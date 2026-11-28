@@ -146,7 +146,7 @@
         <button type="button" class="gnw-close" data-central-widget-remove="news-feed" onclick="window.GaemiGTPWidgetDock.remove('news-feed')" aria-label="뉴스 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
       </div>
       ${SUBS[selected] ? `<div class="gnw-subcategories" role="group" aria-label="${escape(selected)} 세부 분류">
-        ${['',...SUBS[selected]].map(c=>`<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}">${escape(c||'전체')}</button>`).join('')}
+        ${SUBS[selected].map(c=>`<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}">${escape(c)}</button>`).join('')}
       </div>` : ''}
       <div class="gnw-list">
         ${renderAllList()}
@@ -222,7 +222,7 @@
       return;
     }
     const subBtn=e.target.closest('[data-gnw-sub]');
-    if(subBtn){sub=subBtn.dataset.gnwSub;visible=Number.MAX_SAFE_INTEGER;render();return;}
+    if(subBtn){sub=sub===subBtn.dataset.gnwSub?'':subBtn.dataset.gnwSub;visible=Number.MAX_SAFE_INTEGER;render();return;}
     const open=e.target.closest('[data-gnw-open]');
     if(open){detailId=open.dataset.gnwOpen;render();return;}
     if(e.target.closest('[data-gnw-back]')){detailId=null;render();return;}

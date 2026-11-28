@@ -61,7 +61,7 @@ test('분석 tab sits after 전체 and lists only published articles with their 
   const tabs = [...root.querySelectorAll('[data-gnw-cat]')].map(b => b.textContent);
   assert.deepEqual(tabs, ['전체', '속보', '주요뉴스', '종목', '시장']);
   const subs = [...root.querySelectorAll('[data-gnw-sub]')].map(b => b.textContent);
-  assert.deepEqual(subs.slice(0, 2), ['전체', '왜 움직였을까?']);
+  assert.equal(subs[0], '왜 움직였을까?');                      // no 전체 chip in 소분류
   assert.deepEqual([...new Set(requested)].sort(),
     ['/news/ai/us/profiles', '/news/ai/us/top20', '/news/macro/us']);
   const rows = [...root.querySelectorAll('.gnw-ai-item')];
@@ -192,11 +192,14 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   const { root } = await widget(t);
   root.querySelector('[data-gnw-cat="시장"]').click();
   const subs = [...root.querySelectorAll('[data-gnw-sub]')].map(b => b.textContent);
-  assert.deepEqual(subs, ['전체', '지수·마감', '경제지표', '연준', '정책·관세', '국제정세', '채권·환율', '원자재']);
+  assert.deepEqual(subs, ['지수·마감', '경제지표', '연준', '정책·관세', '국제정세', '채권·환율', '원자재']);
   const titles = () => [...root.querySelectorAll('.gnw-item .gnw-title')].map(n => n.textContent);
   assert.deepEqual(titles(), ['연준, FOMC 성명 발표', '2026년 3분기 국내총생산(GDP, 2차 추정치)']);
   root.querySelector('[data-gnw-sub="연준"]').click();
   assert.deepEqual(titles(), ['연준, FOMC 성명 발표']);
+  root.querySelector('[data-gnw-sub="연준"]').click();               // tap again: whole 시장
+  assert.equal(titles().length, 2);
+  assert.equal(root.querySelector('.gnw-subcategory.is-active'), null);
   root.querySelector('[data-gnw-cat="전체"]').click();
   assert.equal(root.querySelector('[data-gnw-sub]'), null);          // 소분류 only under 종목 / 시장
   root.querySelector('[data-gnw-cat="속보"]').click();
