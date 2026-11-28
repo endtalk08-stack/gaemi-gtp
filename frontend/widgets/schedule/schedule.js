@@ -1,103 +1,119 @@
-/* 주요일정: Toss-style weekly calendar (날짜 · 일정 · 발표 · 예측 · 이전) in the left sidebar home.
-   Data: GaemiGTPSchedule.setItems([{ time, title, country, actual, forecast, previous, holiday }]).
-   time is an ISO timestamp; the table is shown in Korean time, grouped by week (Mon–Sun) and
-   labelled by the month of the week's Thursday ("11월 4주차"). */
+/* 주요일정: calendar list (country · period · date · importance) for the left sidebar and the widget.
+   Data: GaemiGTPSchedule.setItems([{ time, title, country: 'US'|'KR', importance: 1-3,
+   actual, forecast, previous, holiday }]). time is an ISO timestamp; shown in Korean time. */
 (function () {
   'use strict';
-  const KST_OFFSET = 9 * 3600 * 1000;
-  const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
+  const KST = 9 * 3600 * 1000;
+  const DAY = 86400000;
+  const WEEKDAYS = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+  const COUNTRY = { US: '미국', KR: '한국' };
   let items = [];
+  const state = { country: 'all', period: 'all', minStars: 0, day: null };   // day: Korean date at 00:00 (UTC ms)
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
-  const kst = ms => new Date(ms + KST_OFFSET);            // read with getUTC* = Korean wall clock
-  const dayKey = d => d.toISOString().slice(0, 10);
+  const kst = ms => new Date(ms + KST);                      // read with getUTC* = Korean wall clock
+  const today = () => { const d = kst(Date.now()); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); };
+  const dayOf = ms => { const d = kst(ms); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); };
+  const pad = n => String(n).padStart(2, '0');
+  const num = v => { const n = parseFloat(String(v ?? '').replace(/[^0-9.+-]/g, '')); return Number.isFinite(n) ? n : null; };
 
-  function weekStart(d) {                                   // Monday of the Korean week
-    const s = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-    s.setUTCDate(s.getUTCDate() - ((s.getUTCDay() + 6) % 7));
-    return s;
-  }
-  function weekLabel(monday) {
-    const thu = new Date(monday); thu.setUTCDate(thu.getUTCDate() + 3);
-    const first = new Date(Date.UTC(thu.getUTCFullYear(), thu.getUTCMonth(), 1));
-    const firstThu = new Date(first); firstThu.setUTCDate(1 + ((4 - first.getUTCDay() + 7) % 7));
-    return (thu.getUTCMonth() + 1) + '월 ' + (Math.round((thu - firstThu) / 604800000) + 1) + '주차';
-  }
-  function timeText(d) {
-    const h = d.getUTCHours(), m = d.getUTCMinutes();
-    return (h < 12 ? '오전 ' : '오후 ') + ((h % 12) || 12) + '시' + (m ? ' ' + m + '분' : '');
-  }
-  function num(v) {
-    const n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.+-]/g, ''));
-    return Number.isFinite(n) ? n : null;
-  }
-  function flag(country) {
-    if (country !== 'US') return '';
-    return '<svg class="gsc-flag" viewBox="0 0 14 10" aria-label="미국"><rect width="14" height="10" fill="#fff"/>'
-      + [0, 2, 4, 6, 8].map(y => '<rect y="' + y + '" width="14" height="1" fill="#d22f3c"/>').join('')
-      + '<rect width="6" height="5" fill="#2d4a8a"/></svg>';
-  }
-  function row(item, showDate, todayKey) {
-    const d = kst(Date.parse(item.time));
-    const key = dayKey(d);
-    const date = showDate ? '<span class="gsc-date' + (key === todayKey ? ' gsc-date--today' : '') + '">'
-      + d.getUTCDate() + '일 (' + DAYS[d.getUTCDay()] + ')</span>' : '<span></span>';
-    if (item.holiday) {
-      return '<div class="gsc-row">' + date + '<span class="gsc-title"><span class="gsc-pin">📍</span>' + esc(item.title) + '</span></div>';
+  function range() {
+    const start = state.day ?? today();
+    if (state.period === 'week') {
+      const d = new Date(start); const monday = start - ((d.getUTCDay() + 6) % 7) * DAY;
+      return [monday, monday + 7 * DAY];
     }
-    const title = '<span class="gsc-title">' + flag(item.country) + '<span>' + esc(item.title) + '</span></span>';
-    const released = item.actual != null && item.actual !== '';
-    if (!released) {
-      return '<div class="gsc-row">' + date + title + '<span class="gsc-pending">' + timeText(d) + ' 발표 예정</span></div>';
+    if (state.period === 'month') {
+      const d = new Date(start);
+      return [Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1), Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)];
     }
-    const a = num(item.actual), f = num(item.forecast);
-    const tone = a != null && f != null && a !== f ? (a > f ? ' gsc-num--up' : ' gsc-num--down') : '';
-    return '<div class="gsc-row">' + date + title
-      + '<span class="gsc-num gsc-num--actual' + tone + '">' + esc(item.actual) + '</span>'
-      + '<span class="gsc-num gsc-num--forecast">' + esc(item.forecast ?? '') + '</span>'
-      + '<span class="gsc-num gsc-num--previous">' + esc(item.previous ?? '') + '</span></div>';
+    return [start, start + 7 * DAY];                         // 전체: the selected day and the next six
   }
-  // The same table in every place it is shown: the left sidebar section and the 주요일정 widget.
-  function render() {
-    document.querySelectorAll('[data-schedule-root]').forEach(renderInto);
-  }
-  function renderInto(host) {
-    const valid = items.filter(i => i && typeof i.title === 'string' && Number.isFinite(Date.parse(i.time)))
+  function visible() {
+    const [from, to] = range();
+    return items.filter(i => i && typeof i.title === 'string' && Number.isFinite(Date.parse(i.time)))
+      .filter(i => { const d = dayOf(Date.parse(i.time)); return d >= from && d < to; })
+      .filter(i => state.country === 'all' || i.country === state.country)
+      .filter(i => i.holiday || !state.minStars || (i.importance || 0) === state.minStars)
       .sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
-    if (!valid.length) { host.innerHTML = '<div class="gsc-placeholder">주요일정이 여기에 표시됩니다</div>'; return; }
-    const todayKey = dayKey(kst(Date.now()));
-    const weeks = new Map();
-    for (const item of valid) {
-      const monday = weekStart(kst(Date.parse(item.time)));
-      const k = dayKey(monday);
-      if (!weeks.has(k)) weeks.set(k, { monday, items: [] });
-      weeks.get(k).items.push(item);
-    }
-    host.innerHTML = '<div class="gsc">' + [...weeks.values()].map(w => {
-      let lastDay = '';
-      const rows = w.items.map(item => {
-        const k = dayKey(kst(Date.parse(item.time)));
-        const html = row(item, k !== lastDay, todayKey);
-        lastDay = k;
-        return html;
-      }).join('');
-      return '<section class="gsc-week"><h3 class="gsc-week__title">' + weekLabel(w.monday) + '</h3><div class="gsc-table">'
-        + '<div class="gsc-row gsc-row--head"><span>날짜</span><span>일정</span><span class="gsc-num">발표</span>'
-        + '<span class="gsc-num">예측</span><span class="gsc-num">이전</span></div>' + rows + '</div></section>';
-    }).join('') + '</div>';
   }
-  function setItems(list) { items = Array.isArray(list) ? list : []; render(); }
-  // Widget title bar: collapse / expand the table.
+  function stars(n) {
+    n = Math.max(0, Math.min(3, n || 0));
+    return n ? '<span class="gsc-stars" aria-label="중요도 ' + n + '">' + '★'.repeat(n) + '<span class="gsc-stars__off">' + '★'.repeat(3 - n) + '</span></span>' : '';
+  }
+  function card(item) {
+    const d = kst(Date.parse(item.time));
+    const time = pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes());
+    if (item.holiday) {
+      return '<div class="gsc-card"><span class="gsc-card__time">휴장</span><div class="gsc-card__body"><div class="gsc-card__title">' + esc(item.title) + '</div></div></div>';
+    }
+    const released = item.actual != null && item.actual !== '';
+    const a = num(item.actual), f = num(item.forecast);
+    const tone = released && a != null && f != null && a !== f ? (a > f ? ' gsc-val--up' : ' gsc-val--down') : '';
+    const extra = [item.forecast != null && item.forecast !== '' ? '예상: ' + esc(item.forecast) : '',
+                   item.previous != null && item.previous !== '' ? '이전: ' + esc(item.previous) : ''].filter(Boolean).join(' ');
+    return '<div class="gsc-card"><span class="gsc-card__time">' + time + '</span><div class="gsc-card__body">'
+      + stars(item.importance) + '<div class="gsc-card__title">' + esc(item.title) + '</div>'
+      + '<div class="gsc-card__line"><span class="gsc-country">' + esc(COUNTRY[item.country] || item.country || '') + '</span>'
+      + (released ? ' · <span class="gsc-val' + tone + '">' + esc(item.actual) + '</span>' : '')
+      + (extra ? ' <span class="gsc-card__extra">(' + extra + ')</span>' : '') + '</div></div></div>';
+  }
+  function list() {
+    const rows = visible();
+    if (!items.length) return '<div class="gsc-placeholder">주요일정이 여기에 표시됩니다</div>';
+    if (!rows.length) return '<div class="gsc-placeholder">일정이 없어요</div>';
+    const days = new Map();
+    for (const item of rows) {
+      const k = dayOf(Date.parse(item.time));
+      if (!days.has(k)) days.set(k, []);
+      days.get(k).push(item);
+    }
+    return [...days].map(([k, dayItems]) => {
+      const d = new Date(k);
+      return '<section class="gsc-day"><h3 class="gsc-day__title">' + (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일 ' + WEEKDAYS[d.getUTCDay()] + '</h3>'
+        + dayItems.map(card).join('') + '</section>';
+    }).join('');
+  }
+  function controls() {
+    const day = new Date(state.day ?? today());
+    const chip = (group, value, label) => '<button type="button" class="gsc-chip' + (state[group] === value ? ' is-active' : '') + '" data-gsc-' + group + '="' + value + '">' + label + '</button>';
+    return '<div class="gsc-controls">'
+      + '<div class="gsc-seg">' + chip('country', 'all', '통합') + chip('country', 'US', '미국') + chip('country', 'KR', '한국') + '</div>'
+      + '<div class="gsc-tabs">' + [['all', '전체'], ['week', '주별'], ['month', '월별']].map(([v, l]) =>
+          '<button type="button" class="gsc-tab' + (state.period === v ? ' is-active' : '') + '" data-gsc-period="' + v + '">' + l + '</button>').join('') + '</div>'
+      + '<div class="gsc-date"><button type="button" class="gsc-icon" data-gsc-move="-1" aria-label="이전 날짜">‹</button>'
+      + '<span class="gsc-date__text">' + day.getUTCFullYear() + '.' + pad(day.getUTCMonth() + 1) + '.' + pad(day.getUTCDate()) + '</span>'
+      + '<button type="button" class="gsc-icon" data-gsc-move="1" aria-label="다음 날짜">›</button>'
+      + '<button type="button" class="gsc-today" data-gsc-today>오늘</button></div>'
+      + '<div class="gsc-stars-filter">' + [[0, '전체'], [3, '★★★'], [2, '★★'], [1, '★']].map(([v, l]) =>
+          '<button type="button" class="gsc-chip' + (state.minStars === v ? ' is-active' : '') + '" data-gsc-stars="' + v + '">' + l + '</button>').join('') + '</div>'
+      + '</div>';
+  }
+  function render() {
+    document.querySelectorAll('[data-schedule-root]').forEach(host => {
+      host.innerHTML = '<div class="gsc">' + controls() + '<div class="gsc-list">' + list() + '</div></div>';
+    });
+  }
+  function setItems(next) { items = Array.isArray(next) ? next : []; render(); }
   document.addEventListener('click', event => {
-    if (event.target.closest?.('[data-schedule-close]')) { window.GaemiGTPWidgetDock?.remove?.('schedule'); return; }
-    const button = event.target.closest?.('[data-schedule-toggle]');
-    if (!button) return;
-    const open = button.getAttribute('aria-expanded') !== 'false';
-    button.setAttribute('aria-expanded', String(!open));
-    button.setAttribute('aria-label', '주요일정 ' + (open ? '펼치기' : '접기'));
-    button.title = button.getAttribute('aria-label');
-    const target = document.getElementById(button.getAttribute('aria-controls'));
-    if (target) target.hidden = open;
+    const t = event.target.closest?.('[data-gsc-country],[data-gsc-period],[data-gsc-move],[data-gsc-today],[data-gsc-stars],[data-schedule-toggle],[data-schedule-close]');
+    if (!t) return;
+    if (t.matches('[data-schedule-close]')) { window.GaemiGTPWidgetDock?.remove?.('schedule'); return; }
+    if (t.matches('[data-schedule-toggle]')) {
+      const open = t.getAttribute('aria-expanded') !== 'false';
+      t.setAttribute('aria-expanded', String(!open));
+      t.setAttribute('aria-label', '주요일정 ' + (open ? '펼치기' : '접기'));
+      t.title = t.getAttribute('aria-label');
+      const target = document.getElementById(t.getAttribute('aria-controls'));
+      if (target) target.hidden = open;
+      return;
+    }
+    if (t.dataset.gscCountry) state.country = t.dataset.gscCountry;
+    if (t.dataset.gscPeriod) state.period = t.dataset.gscPeriod;
+    if (t.dataset.gscStars != null) state.minStars = Number(t.dataset.gscStars);
+    if (t.dataset.gscMove) state.day = (state.day ?? today()) + Number(t.dataset.gscMove) * DAY;
+    if (t.matches('[data-gsc-today]')) state.day = null;
+    render();
   });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
-  window.GaemiGTPSchedule = { setItems, render };
+  window.GaemiGTPSchedule = { setItems, render, setDay: ms => { state.day = ms == null ? null : dayOf(ms); render(); } };
 }());

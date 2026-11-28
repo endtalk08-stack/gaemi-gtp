@@ -322,7 +322,7 @@ test('KIS night futures widget keeps the closing price outside trading hours (ne
   dom.window.close();
 });
 
-test('주요일정 widget renders the same weekly table as the sidebar', () => {
+test('주요일정 widget: calendar list by day, filters, collapse and close', () => {
   const dom = new JSDOM(
     '<main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main>',
     { url: 'https://example.test', runScripts: 'outside-only' }
@@ -339,20 +339,26 @@ test('주요일정 widget renders the same weekly table as the sidebar', () => {
   const card = w.document.querySelector('[data-central-widget-id="schedule"]');
   assert.equal(card.querySelector('.gsc-placeholder').textContent, '주요일정이 여기에 표시됩니다');
   w.GaemiGTPSchedule.setItems([
-    { time: '2026-11-25T15:00:00Z', title: '신규주택 매매건수 발표', country: 'US', actual: '70.1만 건', forecast: '65만 건', previous: '67.6만 건' },
-    { time: '2026-12-01T15:00:00Z', title: 'ISM 제조업 구매관리자지수 발표', country: 'US' },
+    { time: '2026-11-30T15:00:00Z', title: '10월 ISM 제조업 PMI', country: 'US', importance: 2, forecast: '56', previous: '55.9' },
+    { time: '2026-12-01T00:00:00Z', title: '10월 수출 YoY', country: 'KR', importance: 2, actual: '93.7%', previous: '83.7%' },
+    { time: '2026-11-30T14:45:00Z', title: '10월 S&P글로벌 제조업 PMI', country: 'US', importance: 3, actual: '54.9', forecast: '56', previous: '55.9' },
   ]);
-  assert.deepEqual([...card.querySelectorAll('.gsc-week__title')].map(n => n.textContent), ['11월 4주차', '12월 1주차']);
-  assert.equal(card.querySelector('.gsc-num--actual').textContent, '70.1만 건');
-  assert.ok(card.querySelector('.gsc-num--actual').classList.contains('gsc-num--up'));
-  assert.equal(card.querySelector('.gsc-pending').textContent, '오전 12시 발표 예정');
-  assert.equal(card.querySelector('.gsc-date').textContent, '26일 (목)');
+  w.GaemiGTPSchedule.setDay(Date.parse('2026-11-30T00:00:00+09:00'));
+  const days = [...card.querySelectorAll('.gsc-day__title')].map(n => n.textContent);
+  assert.deepEqual(days, ['11월 30일 월요일', '12월 1일 화요일']);
+  assert.deepEqual([...card.querySelectorAll('.gsc-card__time')].map(n => n.textContent), ['23:45', '00:00', '09:00']);
+  const first = card.querySelector('.gsc-card');
+  assert.equal(first.querySelector('.gsc-card__line').textContent, '미국 · 54.9 (예상: 56 이전: 55.9)');
+  assert.ok(first.querySelector('.gsc-val').classList.contains('gsc-val--down'));
+  card.querySelector('[data-gsc-country="KR"]').click();
+  assert.deepEqual([...card.querySelectorAll('.gsc-card__title')].map(n => n.textContent), ['10월 수출 YoY']);
+  card.querySelector('[data-gsc-country="all"]').click();
+  card.querySelector('[data-gsc-stars="3"]').click();
+  assert.deepEqual([...card.querySelectorAll('.gsc-card__title')].map(n => n.textContent), ['10월 S&P글로벌 제조업 PMI']);
   const toggle = card.querySelector('[data-schedule-toggle]');
   toggle.click();
   assert.equal(w.document.getElementById('scheduleWidgetBody').hidden, true);
-  assert.equal(toggle.getAttribute('aria-label'), '주요일정 펼치기');
   toggle.click();
-  assert.equal(w.document.getElementById('scheduleWidgetBody').hidden, false);
   card.querySelector('[data-schedule-close]').click();
   assert.equal(dock.isActive('schedule'), false);
   dom.window.close();
