@@ -2,12 +2,25 @@
 (function () {
   'use strict';
   const AI_CATEGORY = '왜 움직였을까?';
-  const CATEGORIES = ['전체',AI_CATEGORY,'종목','업종·섹터','실적 발표','실적 전망','증권사 평가','계약·수주','제품·기술','정책·규제','연준·금리','경제지표'];
+  // 대분류 (always one row) and 소분류 (shown under 종목 / 시장 only).
+  const MAIN = ['전체','속보','주요뉴스','종목','시장'];
+  const SUBS = {
+    '종목': [AI_CATEGORY,'실적·가이던스','증권사 평가','계약·제휴','제품·기술','재무·주주환원','인수합병·경영','법률·규제','수급·내부자'],
+    '시장': ['지수·마감','경제지표','연준','정책·관세','국제정세','채권·환율','원자재']
+  };
+  // Older category names already stored with articles -> new 소분류.
+  const LEGACY = {'실적 발표':'실적·가이던스','실적 전망':'실적·가이던스','계약·수주':'계약·제휴',
+    '연준·금리':'연준','정책·규제':'정책·관세','관세':'정책·관세','분석':AI_CATEGORY};
+  const subOf = item => LEGACY[item.category] || item.category;
+  const mainOf = item => SUBS['시장'].includes(subOf(item)) ? '시장' : '종목';
+  // 속보: a headline with no body text.
+  const isFlash = item => !String(item.body||'').trim() && !String(item.summary||'').trim();
   // Real articles only: setItems() supplies news; 개미지티피 articles come from the AI loader.
   let items = [];
   const favoriteTickers = new Set();
   let query = '';
   let selected = '전체';
+  let sub = '';
   let detailId = null;
   let visible = Number.MAX_SAFE_INTEGER;
   const escape = value => String(value == null ? '' : value)
@@ -44,9 +57,15 @@
     return extra.length ? [...items, ...extra].sort((a,b)=>(Date.parse(b.published_at)||0)-(Date.parse(a.published_at)||0)) : items;
   }
   function matches(item) {
-    const c=selected === '전체' || item.category === selected;
+    const c=inCategory(item);
     const q=query.trim().toLowerCase();
     return c && (!q || [item.title,item.summary,item.body,item.source,item.category,...(item.tickers||[])].join(' ').toLowerCase().includes(q));
+  }
+  function inCategory(item) {
+    if (selected === '전체') return true;
+    if (selected === '속보') return isFlash(item);
+    if (selected === '주요뉴스') return Boolean(item.important);
+    return mainOf(item) === selected && (!sub || subOf(item) === sub);
   }
   function listTimeText(item) {
     const candidates = [item.published_at, item.publishedAt, item.pubDate, item.date];
@@ -79,7 +98,7 @@
   const ai = () => window.GaemiGTPUsNewsAi;
   function aiItems() {
     const q=query.trim().toLowerCase();
-    return (ai()?.newsItems() || []).filter(item => !q || [item.title,item.body,...item.issues,...item.tickers]
+    return (ai()?.newsItems() || []).filter(item => inCategory(item)).filter(item => !q || [item.title,item.body,...item.issues,...item.tickers]
       .join(' ').toLowerCase().includes(q));
   }
   function renderAiListItem(item) {
@@ -103,14 +122,6 @@
     const rows=allRows().slice(0,visible);
     return rows.map(item=>item.ai ? renderAiListItem(item) : renderListItem(item)).join('');
   }
-  function renderAiList() {
-    const rows=aiItems();
-    if (rows.length) return rows.map(renderAiListItem).join('');
-    // No article yet: leave the list blank (search keeps its usual message).
-    return query.trim()
-      ? '<div class="gnw-empty"><div class="gnw-empty-mark">⌕</div><div>검색 결과가 없습니다</div></div>'
-      : '';
-  }
   let aiRefreshTimer = null;
   function refreshAi() {
     const loads=[ai()?.load?.(), macro()?.load?.()].filter(Boolean);
@@ -126,8 +137,6 @@
   }
 
   function renderList(host) {
-    const matchesAll=currentItems().filter(matches);
-    const rows=matchesAll.slice(0,visible);
     host.innerHTML = `
       <div class="gnw-search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
@@ -135,10 +144,13 @@
         <button type="button" class="gnw-close" data-central-widget-remove="news-feed" onclick="window.GaemiGTPWidgetDock.remove('news-feed')" aria-label="뉴스 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
       </div>
       <div class="gnw-categories" role="group" aria-label="뉴스 분류">
-        ${CATEGORIES.map(c=>`<button type="button" data-gnw-cat="${escape(c)}" class="gnw-category${c===selected?' is-active':''}" aria-pressed="${c===selected?'true':'false'}">${escape(c)}</button>`).join('')}
+        ${MAIN.map(c=>`<button type="button" data-gnw-cat="${escape(c)}" class="gnw-category${c===selected?' is-active':''}" aria-pressed="${c===selected?'true':'false'}">${escape(c)}</button>`).join('')}
       </div>
+      ${SUBS[selected] ? `<div class="gnw-subcategories" role="group" aria-label="${escape(selected)} 세부 분류">
+        ${['',...SUBS[selected]].map(c=>`<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}">${escape(c||'전체')}</button>`).join('')}
+      </div>` : ''}
       <div class="gnw-list">
-        ${selected===AI_CATEGORY ? renderAiList() : selected==='전체' ? renderAllList() : rows.map(renderListItem).join('')}
+        ${renderAllList()}
       </div>
     `;
     const search=host.querySelector('[data-gnw-search]');
@@ -146,13 +158,9 @@
       query=e.target.value;
       visible=Number.MAX_SAFE_INTEGER;
       const list=host.querySelector('.gnw-list');
-      const filtered=currentItems().filter(matches);
       if(!list) return;
-      if(selected===AI_CATEGORY){list.innerHTML=renderAiList();return;}
-      if(selected==='전체'){list.innerHTML=renderAllList() || (query.trim() ? '<div class="gnw-empty"><div class="gnw-empty-mark">⌕</div><div>검색 결과가 없습니다</div></div>' : '');return;}
       // Do not remount the search input while the user is typing.
-      const filteredRows=filtered.slice(0,visible);
-      list.innerHTML=filteredRows.map(renderListItem).join('') || '<div class="gnw-empty"><div class="gnw-empty-mark">⌕</div><div>검색 결과가 없습니다</div></div>';
+      list.innerHTML=renderAllList() || (query.trim() ? '<div class="gnw-empty"><div class="gnw-empty-mark">⌕</div><div>검색 결과가 없습니다</div></div>' : '');
     });
   }
   function renderDetail(host) {
@@ -202,7 +210,7 @@
   window.addEventListener('gaemi:us-company-intros',()=>{ if(detailId !== null) render(); });
   function setItems(raw) {
     items=(Array.isArray(raw)?raw:[]).map(normalize).filter(Boolean).sort((a,b)=>(Date.parse(b.published_at)||0)-(Date.parse(a.published_at)||0));
-    detailId=null;selected='전체';query='';visible=Number.MAX_SAFE_INTEGER;render();
+    detailId=null;selected='전체';sub='';query='';visible=Number.MAX_SAFE_INTEGER;render();
   }
   document.addEventListener('click',e=>{
     const host=e.target.closest('[data-gnw-root]');
@@ -218,11 +226,13 @@
     }
     const cat=e.target.closest('[data-gnw-cat]');
     if(cat){
-      selected=cat.dataset.gnwCat;visible=Number.MAX_SAFE_INTEGER;render();
+      selected=cat.dataset.gnwCat;sub='';visible=Number.MAX_SAFE_INTEGER;render();
       refreshAi();
       syncAiRefresh();
       return;
     }
+    const subBtn=e.target.closest('[data-gnw-sub]');
+    if(subBtn){sub=subBtn.dataset.gnwSub;visible=Number.MAX_SAFE_INTEGER;render();return;}
     const open=e.target.closest('[data-gnw-open]');
     if(open){detailId=open.dataset.gnwOpen;render();return;}
     if(e.target.closest('[data-gnw-back]')){detailId=null;render();return;}
