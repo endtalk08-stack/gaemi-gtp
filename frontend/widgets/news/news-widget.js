@@ -137,11 +137,10 @@
   function renderList(host) {
     host.innerHTML = `
       <div class="gnw-tabbar">
-        <span class="gnw-move" data-widget-drag-handle="news-feed" role="button" tabindex="0" aria-label="뉴스 위젯 이동" title="끌어서 이동"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.4"></circle><circle cx="15" cy="6" r="1.4"></circle><circle cx="9" cy="12" r="1.4"></circle><circle cx="15" cy="12" r="1.4"></circle><circle cx="9" cy="18" r="1.4"></circle><circle cx="15" cy="18" r="1.4"></circle></svg></span>
       <div class="gnw-categories" role="group" aria-label="뉴스 분류">
-        ${MAIN.map(c=>`<button type="button" data-gnw-cat="${escape(c)}" class="gnw-category${c===selected?' is-active':''}" aria-pressed="${c===selected?'true':'false'}">${escape(c)}</button>`).join('')}
+        ${MAIN.map(c=>`<button type="button" data-gnw-cat="${escape(c)}"${c==='전체'?' data-widget-drag-handle="news-feed" title="누른 채로 끌면 위젯 이동"':''} class="gnw-category${c===selected?' is-active':''}" aria-pressed="${c===selected?'true':'false'}">${escape(c)}</button>`).join('')}
       </div>
-        <button type="button" class="gnw-close" data-central-widget-remove="news-feed" onclick="window.GaemiGTPWidgetDock.remove('news-feed')" aria-label="뉴스 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+        <button type="button" class="gnw-close" data-central-widget-remove="news-feed" onclick="window.GaemiGTPWidgetDock.remove('news-feed')" aria-label="뉴스 위젯 닫기" title="닫기">×</button>
       </div>
       ${SUBS[selected] ? `<div class="gnw-subcategories" role="group" aria-label="${escape(selected)} 세부 분류">
         ${SUBS[selected].map(c=>`<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}">${escape(c)}</button>`).join('')}
