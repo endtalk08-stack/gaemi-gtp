@@ -70,7 +70,7 @@ test('분석 tab sits after 전체 and lists only published articles with their 
   assert.equal(rows[0].querySelector('.gnw-title').textContent, '애플, 아이폰16 AI 기능 광고 심의 착수');
   assert.equal(rows[1].querySelector('.gnw-title').textContent, '마이크론, AI 메모리 장기 공급계약 확대');
   // The company intro is not in the list; it sits under 관련 종목 in the detail view.
-  assert.equal(rows[1].querySelector('.gnw-summary').textContent, '원인 문장이에요.\n흐름 문장이에요.');
+  assert.equal(rows[1].querySelector('.gnw-summary'), null);        // list: title only, the text is in the detail
   assert.equal(rows[2].querySelector('.gnw-title').textContent, '테슬라 로보택시 일정 지연');
   assert.ok(!rows.some(r => /%/.test(r.querySelector('.gnw-title').textContent)));   // no change rate
 });
@@ -157,7 +157,7 @@ test('economic data shows the translated release summary, not only the release n
   root.querySelector('[data-gnw-sub="경제지표"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
   const row = root.querySelector('.gnw-item');
-  assert.equal(row.querySelector('.gnw-summary').textContent, '실질 GDP는 3분기에 연율 4.3% 증가했어요.');
+  assert.equal(row.querySelector('.gnw-summary'), null);
   row.click();
   assert.deepEqual([...root.querySelectorAll('.gnw-article-body p')].map(p => p.textContent),
     ['실질 GDP는 3분기에 연율 4.3% 증가했어요.', '투자와 소비 증가가 성장을 이끌었어요.',

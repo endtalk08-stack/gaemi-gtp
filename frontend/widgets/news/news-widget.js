@@ -91,7 +91,6 @@
           <span class="gnw-title">${escape(item.title)}</span>
         </div>
       </div>
-      ${item.summary ? `<p class="gnw-summary">${escape(item.summary)}</p>` : ''}
     </button>`;
   }
   // ---- 분석 tab: 개미지티피 articles on the daily US TOP20, shown like any news ----
@@ -111,7 +110,6 @@
           <span class="gnw-title">${title}</span>
         </div>
       </div>
-      <p class="gnw-summary">${escape(item.summary)}</p>
     </button>`;
   }
   const stamp = item => Date.parse(item.published_at) || 0;
