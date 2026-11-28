@@ -249,7 +249,7 @@ test('left sidebar keeps all market tabs and restores moved widgets after refres
   assert.equal(marketSidebar.includes('시장 시세'), false);
   assert.match(marketSidebar, /const showListHeading = tab === 'value'/);
   assert.match(html, /market-sidebar\.js\?v=20261128-kis-night-futures-v1/);
-  assert.match(html, /widget-dock\.js\?v=20261128-uniform-cards-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261129-calendar-right-v5/);
   secondDom.window.close();
 });
 
@@ -319,5 +319,50 @@ test('KIS night futures widget keeps the closing price outside trading hours (ne
   // A dropped connection afterwards keeps the price on screen.
   w.dispatchEvent(new w.CustomEvent('gaemi:night-futures-quote', { detail: { connected: false, status: 'disconnected' } }));
   assert.equal(card.querySelector('[data-night-futures-price]').textContent, '760.05');
+  dom.window.close();
+});
+
+test('주요일정 widget: 오늘 / 주별 / 월별 tabs, 더보기, drop toggle and close', () => {
+  const dom = new JSDOM(
+    '<main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main>',
+    { url: 'https://example.test', runScripts: 'outside-only' }
+  );
+  const w = dom.window;
+  w.setInterval = () => 0;
+  w.fetch = async () => ({ ok: false });
+  w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
+  w.eval(readFileSync('frontend/widgets/schedule/schedule.js', 'utf8'));
+  w.eval(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js', 'utf8'));
+  const dock = w.GaemiGTPWidgetDock;
+  dock.initialize();
+  assert.equal(dock.add('schedule'), true);
+  assert.equal(dock.getPlacement('schedule'), 'right');                          // opens in the right panel
+  const card = w.document.querySelector('[data-central-widget-id="schedule"]');
+  assert.equal(card.querySelector('.gsc-placeholder').textContent, '주요일정이 여기에 표시됩니다');
+  assert.deepEqual([...card.querySelectorAll('.gsc-tab')].map(n => n.textContent), ['오늘', '주별', '월별']);
+  assert.equal(card.querySelector('[data-gsc-stars]'), null);
+  assert.equal(card.querySelector('[data-gsc-move]'), null);
+  w.GaemiGTPSchedule.setItems([
+    { time: '2026-11-30T15:00:00Z', title: '10월 ISM 제조업 PMI', importance: 2, forecast: '56', previous: '55.9' },
+    { time: '2026-11-30T14:45:00Z', title: '10월 S&P글로벌 제조업 PMI', importance: 3, actual: '54.9', forecast: '56', previous: '55.9' },
+    { kind: 'earnings', time: '2026-12-02T21:05:00Z', title: '엔비디아 실적 발표', session: 'after', eps_forecast: '0.85', revenue_forecast: '570억 달러' },
+  ]);
+  w.GaemiGTPSchedule.setDay(Date.parse('2026-11-30T00:00:00+09:00'));
+  assert.deepEqual([...card.querySelectorAll('.gsc-day__title')].map(n => n.textContent), ['11월 30일 월요일']);
+  const first = card.querySelector('.gsc-row:not(.gsc-row--head)');
+  assert.deepEqual([...first.children].map(n => n.textContent), ['23:45', '10월 S&P글로벌 제조업 PMI', '54.9', '56', '55.9']);
+  assert.ok(first.querySelector('.gsc-cell--actual').classList.contains('gsc-val--down'));
+  assert.equal(card.querySelector('.gsc-stars'), null);
+  card.querySelector('[data-gsc-more]').click();
+  assert.deepEqual([...card.querySelectorAll('.gsc-day__title')].map(n => n.textContent), ['11월 30일 월요일', '12월 1일 화요일', '12월 3일 목요일']);
+  card.querySelector('[data-gsc-period="week"]').click();
+  assert.equal(card.querySelector('[data-gsc-more]'), null);
+  assert.equal([...card.querySelectorAll('.gsc-row:not(.gsc-row--head) .gsc-time')].pop().textContent, '장 후');
+  const toggle = card.querySelector('[data-schedule-toggle]');
+  toggle.click();
+  assert.equal(w.document.getElementById('scheduleWidgetBody').hidden, true);
+  toggle.click();
+  card.querySelector('[data-schedule-close]').click();
+  assert.equal(dock.isActive('schedule'), false);
   dom.window.close();
 });
