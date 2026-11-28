@@ -1,22 +1,26 @@
 /* 주요일정 — calendar list, square corners like the rest of gaemiGTP. */
-.gsc { color: var(--gtp-text); font-size: 15px; padding: 0 6px; }
+.gsc { color: var(--gtp-text); font-size: 15px; padding: 0 6px; container-type: inline-size; }
 .gsc button { font-family: inherit; border-radius: 0; cursor: pointer; }
 .gsc-tabs { display: flex; width: 100%; gap: 0; margin: 0 0 10px; }
 .gsc-tab { flex: 1 1 0; height: 36px; padding: 0 4px; border: 0; background: none; color: var(--gtp-muted); font-size: 15px; font-weight: 500; line-height: 20px; white-space: nowrap; }
 .gsc-tab.is-active { background: var(--gtp-surface-2, #2a2d33); color: var(--gtp-text); }
 .gsc-day { margin: 0 0 12px; }
 .gsc-day__title { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--gtp-text); }
-.gsc-card { display: flex; gap: 12px; padding: 14px 16px; margin-bottom: 8px; background: var(--gtp-surface); border-radius: 0; }
-.gsc-card__time { flex: 0 0 48px; color: var(--gtp-muted); font-size: 15px; font-weight: 400; font-variant-numeric: tabular-nums; line-height: 1.5; }
-.gsc-card__body { min-width: 0; flex: 1; }
-.gsc-stars { display: block; color: #f5b300; font-size: 12px; letter-spacing: 1px; line-height: 14px; margin-bottom: 2px; }
-.gsc-stars__off { color: var(--gtp-faint, #555); }
-.gsc-card__title { font-size: 15px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
-.gsc-card__line { margin-top: 4px; font-size: 15px; line-height: 1.55; color: var(--gtp-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gsc-card__pending { color: var(--gtp-muted); }
-.gsc-val { color: #5b8def; font-weight: 700; }
+.gsc-rows { background: var(--gtp-surface); display: grid; grid-template-columns: 46px minmax(0, 1fr) repeat(3, minmax(44px, max-content)); column-gap: 10px; padding: 0 14px; }
+.gsc-rows > .gsc-row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; padding: 0; }
+.gsc-row { display: grid; grid-template-columns: 46px minmax(0, 1fr) repeat(3, minmax(44px, max-content)); align-items: center; column-gap: 10px;
+  min-height: 44px; padding: 0 14px; font-size: 15px; }
+.gsc-row--head { min-height: 30px; color: var(--gtp-muted); font-size: 13px; }
+.gsc-time { color: var(--gtp-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gsc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gtp-text); }
+.gsc-cell { text-align: right; white-space: nowrap; color: var(--gtp-muted); font-variant-numeric: tabular-nums; }
+.gsc-cell--actual { color: var(--gtp-text); font-weight: 700; }
 .gsc-val--up { color: #ff4d67; }
 .gsc-val--down { color: #3b82f6; }
+@container (max-width: 420px) {
+  .gsc-rows { grid-template-columns: 40px minmax(0, 1fr) repeat(3, minmax(36px, max-content)); column-gap: 6px; padding: 0 10px; }
+  .gsc-row { font-size: 14px; }
+}
 .gsc-placeholder { padding: 12px 4px; color: var(--gtp-faint); font-size: 15px; }
 
 /* As a dock widget: full width, title bar like the news widget's top bar. */

@@ -39,42 +39,34 @@
       .filter(i => { const d = dayOf(Date.parse(i.time)); return d >= from && d < to; })
       .sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
   }
-  function stars(n) {
-    n = Math.max(0, Math.min(3, n || 0));
-    return n ? '<span class="gsc-stars" aria-label="중요도 ' + n + '">' + '★'.repeat(n) + '<span class="gsc-stars__off">' + '★'.repeat(3 - n) + '</span></span>' : '';
+  // One line per event: time · name · 발표 · 예상 · 이전 (the name is cut with … when narrow).
+  function cell(value, cls) {
+    return '<span class="gsc-cell' + (cls || '') + '">' + (value != null && value !== '' ? esc(value) : '–') + '</span>';
+  }
+  function tone(actual, forecast) {
+    const a = num(actual), f = num(forecast);
+    return a != null && f != null && a !== f ? (a > f ? ' gsc-val--up' : ' gsc-val--down') : '';
   }
   function card(item) {
     const d = kst(Date.parse(item.time));
-    const time = pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes());
-    if (item.kind === 'earnings') {
-      const when = item.session === 'before' ? '장 전' : item.session === 'after' ? '장 후' : time;
-      const part = (label, actual, forecast) => {
-        if (actual != null && actual !== '') {
-          const a = num(actual), f = num(forecast);
-          const tone = a != null && f != null && a !== f ? (a > f ? ' gsc-val--up' : ' gsc-val--down') : '';
-          return label + ' <span class="gsc-val' + tone + '">' + esc(actual) + '</span>' + (forecast != null && forecast !== '' ? ' (예상: ' + esc(forecast) + ')' : '');
-        }
-        return forecast != null && forecast !== '' ? label + ' 예상: ' + esc(forecast) : '';
-      };
-      const released = (item.eps_actual != null && item.eps_actual !== '') || (item.revenue_actual != null && item.revenue_actual !== '');
-      const parts = [part('EPS', item.eps_actual, item.eps_forecast), part('매출', item.revenue_actual, item.revenue_forecast)].filter(Boolean).join(' · ');
-      return '<div class="gsc-card"><span class="gsc-card__time">' + when + '</span><div class="gsc-card__body">'
-        + stars(item.importance) + '<div class="gsc-card__title">' + esc(item.title) + '</div>'
-        + '<div class="gsc-card__line">' + (released ? '' : '<span class="gsc-card__pending">발표 예정</span> ') + parts + '</div></div></div>';
-    }
+    let time = pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes());
     if (item.holiday) {
-      return '<div class="gsc-card"><span class="gsc-card__time">휴장</span><div class="gsc-card__body"><div class="gsc-card__title">' + esc(item.title) + '</div></div></div>';
+      return '<div class="gsc-row"><span class="gsc-time">휴장</span><span class="gsc-name">' + esc(item.title) + '</span></div>';
     }
-    const released = item.actual != null && item.actual !== '';
-    const a = num(item.actual), f = num(item.forecast);
-    const tone = released && a != null && f != null && a !== f ? (a > f ? ' gsc-val--up' : ' gsc-val--down') : '';
-    const extra = [item.forecast != null && item.forecast !== '' ? '예상: ' + esc(item.forecast) : '',
-                   item.previous != null && item.previous !== '' ? '이전: ' + esc(item.previous) : ''].filter(Boolean).join(' ');
-    return '<div class="gsc-card"><span class="gsc-card__time">' + time + '</span><div class="gsc-card__body">'
-      + stars(item.importance) + '<div class="gsc-card__title">' + esc(item.title) + '</div>'
-      + '<div class="gsc-card__line">'
-      + (released ? '<span class="gsc-val' + tone + '">' + esc(item.actual) + '</span> ' : '<span class="gsc-card__pending">발표 예정</span> ')
-      + (extra ? '<span class="gsc-card__extra">(' + extra + ')</span>' : '') + '</div></div></div>';
+    let actual = item.actual, forecast = item.forecast, previous = item.previous;
+    if (item.kind === 'earnings') {
+      time = item.session === 'before' ? '장 전' : item.session === 'after' ? '장 후' : time;
+      actual = item.eps_actual; forecast = item.eps_forecast; previous = null;
+    }
+    const released = actual != null && actual !== '';
+    return '<div class="gsc-row"><span class="gsc-time">' + time + '</span>'
+      + '<span class="gsc-name" title="' + esc(item.title) + '">' + esc(item.title) + '</span>'
+      + cell(released ? actual : '', ' gsc-cell--actual' + (released ? tone(actual, forecast) : ''))
+      + cell(forecast) + cell(previous) + '</div>';
+  }
+  function header() {
+    return '<div class="gsc-row gsc-row--head"><span class="gsc-time"></span><span class="gsc-name"></span>'
+      + '<span class="gsc-cell">발표</span><span class="gsc-cell">예상</span><span class="gsc-cell">이전</span></div>';
   }
   function list() {
     const rows = visible();
@@ -90,7 +82,7 @@
     return all.map(([k, dayItems]) => {
       const d = new Date(k);
       return '<section class="gsc-day"><h3 class="gsc-day__title">' + (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일 ' + WEEKDAYS[d.getUTCDay()] + '</h3>'
-        + dayItems.map(card).join('') + '</section>';
+        + '<div class="gsc-rows">' + header() + dayItems.map(card).join('') + '</div></section>';
     }).join('');
   }
   function more() {
