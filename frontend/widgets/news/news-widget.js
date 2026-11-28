@@ -1,7 +1,7 @@
 /* Native News widget. UI modeled on the user-supplied compact news HTML. */
 (function () {
   'use strict';
-  const AI_CATEGORY = '분석';
+  const AI_CATEGORY = '왜 움직였을까?';
   const CATEGORIES = ['전체',AI_CATEGORY,'종목','업종·섹터','실적 발표','실적 전망','증권사 평가','계약·수주','제품·기술','정책·규제','연준·금리','경제지표'];
   // Real articles only: setItems() supplies news; 개미지티피 articles come from the AI loader.
   let items = [];

@@ -50,7 +50,7 @@ async function widget(t) {
   w.GaemiGTPNewsWidget.mount();
   t.after(() => w.close());   // stop the widget's refresh timer
   const root = w.document.querySelector('[data-gnw-root]');
-  root.querySelector('[data-gnw-cat="분석"]').click();
+  root.querySelector('[data-gnw-cat="왜 움직였을까?"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
   return { w, requested, root };
 }
@@ -58,7 +58,7 @@ async function widget(t) {
 test('분석 tab sits after 전체 and lists only published articles with their full body', async (t) => {
   const { requested, root } = await widget(t);
   const tabs = [...root.querySelectorAll('[data-gnw-cat]')].map(b => b.textContent);
-  assert.deepEqual(tabs.slice(0, 2), ['전체', '분석']);
+  assert.deepEqual(tabs.slice(0, 2), ['전체', '왜 움직였을까?']);
   assert.deepEqual([...new Set(requested)].sort(),
     ['/news/ai/us/profiles', '/news/ai/us/top20', '/news/macro/us']);
   const rows = [...root.querySelectorAll('.gnw-ai-item')];
@@ -101,7 +101,7 @@ test('an empty analysis list is left blank', async (t) => {
   w.eval(read('frontend/widgets/news/news-widget.js'));
   w.GaemiGTPNewsWidget.mount();
   const root = w.document.querySelector('[data-gnw-root]');
-  root.querySelector('[data-gnw-cat="분석"]').click();
+  root.querySelector('[data-gnw-cat="왜 움직였을까?"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(root.querySelector('.gnw-list').textContent.trim(), '');
   assert.ok(!root.textContent.includes('뉴스'), 'no "뉴스 없음" style message');
@@ -174,7 +174,7 @@ test('switching tabs never cuts the list to five articles', async (t) => {
   await new Promise(resolve => setTimeout(resolve, 20));
   const root = w.document.querySelector('[data-gnw-root]');
   assert.equal(root.querySelectorAll('.gnw-item').length, 12);
-  root.querySelector('[data-gnw-cat="분석"]').click();
+  root.querySelector('[data-gnw-cat="왜 움직였을까?"]').click();
   root.querySelector('[data-gnw-cat="전체"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(root.querySelectorAll('.gnw-item').length, 12);
