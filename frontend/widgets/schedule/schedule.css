@@ -40,3 +40,10 @@
 .gsc-head__button[aria-expanded="false"] svg { transform: rotate(-90deg); }
 .central-widget-card--schedule [data-schedule-root][hidden] { display: none; }
 .central-widget-card--schedule .gsc { padding: 0; }
+
+/* Sidebar: the same boxed title bar as the widget. */
+.gsc-head--sidebar { margin: 0 6px 8px; }
+.gsc-head--sidebar .gsc-head__title { margin: 0; font-size: 15px; font-weight: 700; }
+.gsc-more { display: block; width: 100%; height: 40px; margin: 2px 0 4px; border: 1px solid var(--gtp-line, rgba(255,255,255,.14));
+  border-radius: 0; background: transparent; color: var(--gtp-muted); font-size: 15px; font-family: inherit; cursor: pointer; }
+.gsc-more:hover { color: var(--gtp-text); background: var(--gtp-hover); }
