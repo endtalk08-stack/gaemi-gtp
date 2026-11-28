@@ -201,7 +201,11 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   assert.equal(titles().length, 2);
   assert.equal(root.querySelector('.gnw-subcategory.is-active'), null);
   root.querySelector('[data-gnw-cat="전체"]').click();
-  assert.equal(root.querySelector('[data-gnw-sub]'), null);          // 소분류 only under 종목 / 시장
+  assert.equal(root.querySelectorAll('[data-gnw-sub]').length, 16);   // 전체 lists every 소분류
+  root.querySelector('[data-gnw-sub="경제지표"]').click();
+  assert.deepEqual(titles(), ['2026년 3분기 국내총생산(GDP, 2차 추정치)']);
+  root.querySelector('[data-gnw-cat="속보"]').click();
+  assert.equal(root.querySelector('[data-gnw-sub]'), null);          // no 소분류 under 속보
   root.querySelector('[data-gnw-cat="속보"]').click();
   assert.deepEqual(titles(), []);              // every sample item has body text, so none is a 속보
 });

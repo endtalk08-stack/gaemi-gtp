@@ -8,6 +8,7 @@
     '종목': [AI_CATEGORY,'실적·가이던스','증권사 평가','계약·제휴','제품·기술','재무·주주환원','인수합병·경영','법률·규제','수급·내부자'],
     '시장': ['지수·마감','경제지표','연준','정책·관세','국제정세','채권·환율','원자재']
   };
+  SUBS['전체'] = [...SUBS['종목'], ...SUBS['시장']];   // 전체 lists every 소분류
   // Older category names already stored with articles -> new 소분류.
   const LEGACY = {'실적 발표':'실적·가이던스','실적 전망':'실적·가이던스','계약·수주':'계약·제휴',
     '연준·금리':'연준','정책·규제':'정책·관세','관세':'정책·관세','분석':AI_CATEGORY};
@@ -62,7 +63,7 @@
     return c && (!q || [item.title,item.summary,item.body,item.source,item.category,...(item.tickers||[])].join(' ').toLowerCase().includes(q));
   }
   function inCategory(item) {
-    if (selected === '전체') return true;
+    if (selected === '전체') return !sub || subOf(item) === sub;
     if (selected === '속보') return isFlash(item);
     if (selected === '주요뉴스') return Boolean(item.important);
     return mainOf(item) === selected && (!sub || subOf(item) === sub);
