@@ -535,7 +535,9 @@
       || typeof quote.received_at_ms !== 'number'
       || !Number.isFinite(quote.received_at_ms)
       || quote.received_at_ms > Date.now() + 5000
-      || Date.now() - quote.received_at_ms > 86400000) {
+      // Same rule as SPY/DIA: a verified regular-session close stays on the board
+      // through weekends and holidays; only unverified ticks expire after a day.
+      || (!isVerifiedMarketCloseQuote(quote) && Date.now() - quote.received_at_ms > 86400000)) {
       qqqCurrent = null;
       updateQqqViews();
       return;
