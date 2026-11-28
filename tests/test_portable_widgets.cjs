@@ -249,7 +249,7 @@ test('left sidebar keeps all market tabs and restores moved widgets after refres
   assert.equal(marketSidebar.includes('시장 시세'), false);
   assert.match(marketSidebar, /const showListHeading = tab === 'value'/);
   assert.match(html, /market-sidebar\.js\?v=20261128-kis-night-futures-v1/);
-  assert.match(html, /widget-dock\.js\?v=20261129-calendar-right-v5/);
+  assert.match(html, /widget-dock\.js\?v=20261129-qqq-close-v1/);
   secondDom.window.close();
 });
 
@@ -364,5 +364,29 @@ test('주요일정 widget: 오늘 / 주별 / 월별 tabs, 더보기, drop toggle
   toggle.click();
   card.querySelector('[data-schedule-close]').click();
   assert.equal(dock.isActive('schedule'), false);
+  dom.window.close();
+});
+
+test('QQQ keeps the verified regular-session close on weekends and holidays (never a dash)', () => {
+  const dom = new JSDOM('<main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main>', { url: 'https://example.test', runScripts: 'outside-only' });
+  const w = dom.window;
+  w.setInterval = () => 0;
+  w.fetch = async () => ({ ok: false });
+  w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
+  w.eval(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js', 'utf8'));
+  const dock = w.GaemiGTPWidgetDock;
+  dock.initialize();
+  dock.add('qqq');
+  const card = w.document.querySelector('[data-central-widget-id="qqq"]');
+  const send = quote => w.dispatchEvent(new w.CustomEvent('gaemi:qqq-quote', { detail: { quote } }));
+  const threeDaysAgo = Date.now() - 3 * 86400000;
+  // Friday's close sent by the server on Monday morning: still on the board.
+  send({ symbol: 'QQQ', price: 650.58, change_pct: 2.63, received_at_ms: threeDaysAgo, stale: true,
+         source: 'kiwoom:regular-last-verified' });
+  assert.equal(card.querySelector('[data-kospi-price]').textContent, '650.58');
+  assert.equal(card.querySelector('[data-kospi-change]').textContent, '+2.63%');
+  // An old unverified tick still expires.
+  send({ symbol: 'QQQ', price: 640, change_pct: 1, received_at_ms: threeDaysAgo, stale: true, source: 'kiwoom:websocket' });
+  assert.equal(card.querySelector('[data-kospi-price]').textContent, '—');
   dom.window.close();
 });
