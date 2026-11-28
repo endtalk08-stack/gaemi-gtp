@@ -8,6 +8,7 @@
     '종목': [AI_CATEGORY,'실적·가이던스','증권사 평가','계약·제휴','제품·기술','재무·주주환원','인수합병·경영','법률·규제','수급·내부자'],
     '시장': ['지수·마감','경제지표','연준','정책·관세','국제정세','채권·환율','원자재']
   };
+  SUBS['전체'] = [...SUBS['종목'], ...SUBS['시장']];   // 전체 lists every 소분류
   // Older category names already stored with articles -> new 소분류.
   const LEGACY = {'실적 발표':'실적·가이던스','실적 전망':'실적·가이던스','계약·수주':'계약·제휴',
     '연준·금리':'연준','정책·규제':'정책·관세','관세':'정책·관세','분석':AI_CATEGORY};
@@ -62,7 +63,7 @@
     return c && (!q || [item.title,item.summary,item.body,item.source,item.category,...(item.tickers||[])].join(' ').toLowerCase().includes(q));
   }
   function inCategory(item) {
-    if (selected === '전체') return true;
+    if (selected === '전체') return !sub || subOf(item) === sub;
     if (selected === '속보') return isFlash(item);
     if (selected === '주요뉴스') return Boolean(item.important);
     return mainOf(item) === selected && (!sub || subOf(item) === sub);
@@ -137,11 +138,10 @@
   function renderList(host) {
     host.innerHTML = `
       <div class="gnw-tabbar">
-        <span class="gnw-move" data-widget-drag-handle="news-feed" role="button" tabindex="0" aria-label="뉴스 위젯 이동" title="끌어서 이동"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.4"></circle><circle cx="15" cy="6" r="1.4"></circle><circle cx="9" cy="12" r="1.4"></circle><circle cx="15" cy="12" r="1.4"></circle><circle cx="9" cy="18" r="1.4"></circle><circle cx="15" cy="18" r="1.4"></circle></svg></span>
       <div class="gnw-categories" role="group" aria-label="뉴스 분류">
-        ${MAIN.map(c=>`<button type="button" data-gnw-cat="${escape(c)}" class="gnw-category${c===selected?' is-active':''}" aria-pressed="${c===selected?'true':'false'}">${escape(c)}</button>`).join('')}
+        ${MAIN.map(c=>`<button type="button" data-gnw-cat="${escape(c)}"${c==='전체'?' data-widget-drag-handle="news-feed" title="누른 채로 끌면 위젯 이동"':''} class="gnw-category${c===selected?' is-active':''}" aria-pressed="${c===selected?'true':'false'}">${escape(c)}</button>`).join('')}
       </div>
-        <button type="button" class="gnw-close" data-central-widget-remove="news-feed" onclick="window.GaemiGTPWidgetDock.remove('news-feed')" aria-label="뉴스 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+        <button type="button" class="gnw-close" data-central-widget-remove="news-feed" onclick="window.GaemiGTPWidgetDock.remove('news-feed')" aria-label="뉴스 위젯 닫기" title="닫기">×</button>
       </div>
       ${SUBS[selected] ? `<div class="gnw-subcategories" role="group" aria-label="${escape(selected)} 세부 분류">
         ${SUBS[selected].map(c=>`<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}">${escape(c)}</button>`).join('')}
