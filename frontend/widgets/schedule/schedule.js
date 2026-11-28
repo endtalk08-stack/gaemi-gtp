@@ -64,8 +64,9 @@
       + cell(released ? actual : '', ' gsc-cell--actual' + (released ? tone(actual, forecast) : ''))
       + cell(forecast) + cell(previous) + '</div>';
   }
-  function header() {
-    return '<div class="gsc-row gsc-row--head"><span class="gsc-time"></span><span class="gsc-name"></span>'
+  // Date on the left and the column labels on the right, on one line.
+  function header(date) {
+    return '<div class="gsc-row gsc-row--head"><h3 class="gsc-day__title">' + date + '</h3>'
       + '<span class="gsc-cell">발표</span><span class="gsc-cell">예상</span><span class="gsc-cell">이전</span></div>';
   }
   function list() {
@@ -81,8 +82,8 @@
     const all = [...days];
     return all.map(([k, dayItems]) => {
       const d = new Date(k);
-      return '<section class="gsc-day"><h3 class="gsc-day__title">' + (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일 ' + WEEKDAYS[d.getUTCDay()] + '</h3>'
-        + '<div class="gsc-rows">' + header() + dayItems.map(card).join('') + '</div></section>';
+      const date = (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일 ' + WEEKDAYS[d.getUTCDay()];
+      return '<section class="gsc-day"><div class="gsc-rows">' + header(date) + dayItems.map(card).join('') + '</div></section>';
     }).join('');
   }
   function more() {
