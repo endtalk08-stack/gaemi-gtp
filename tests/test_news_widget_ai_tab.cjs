@@ -50,7 +50,8 @@ async function widget(t) {
   w.GaemiGTPNewsWidget.mount();
   t.after(() => w.close());   // stop the widget's refresh timer
   const root = w.document.querySelector('[data-gnw-root]');
-  root.querySelector('[data-gnw-cat="분석"]').click();
+  root.querySelector('[data-gnw-cat="종목"]').click();
+  root.querySelector('[data-gnw-sub="왜 움직였을까?"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
   return { w, requested, root };
 }
@@ -58,15 +59,18 @@ async function widget(t) {
 test('분석 tab sits after 전체 and lists only published articles with their full body', async (t) => {
   const { requested, root } = await widget(t);
   const tabs = [...root.querySelectorAll('[data-gnw-cat]')].map(b => b.textContent);
-  assert.deepEqual(tabs.slice(0, 2), ['전체', '분석']);
+  assert.deepEqual(tabs, ['전체', '속보', '주요뉴스', '종목', '시장']);
+  const subs = [...root.querySelectorAll('[data-gnw-sub]')].map(b => b.textContent);
+  assert.equal(subs[0], '왜 움직였을까?');                      // no 전체 chip in 소분류
   assert.deepEqual([...new Set(requested)].sort(),
     ['/news/ai/us/profiles', '/news/ai/us/top20', '/news/macro/us']);
   const rows = [...root.querySelectorAll('.gnw-ai-item')];
   assert.equal(rows.length, 3);                                   // no_news is not an article
-  assert.equal(rows[0].querySelector('.gnw-title').textContent, '마이크론, AI 메모리 장기 공급계약 확대');
+  // Newest first, like every other tab.
+  assert.equal(rows[0].querySelector('.gnw-title').textContent, '애플, 아이폰16 AI 기능 광고 심의 착수');
+  assert.equal(rows[1].querySelector('.gnw-title').textContent, '마이크론, AI 메모리 장기 공급계약 확대');
   // The company intro is not in the list; it sits under 관련 종목 in the detail view.
-  assert.equal(rows[0].querySelector('.gnw-summary'), null);        // list: title only, the text is in the detail
-  assert.equal(rows[1].querySelector('.gnw-title').textContent, '애플, 아이폰16 AI 기능 광고 심의 착수');
+  assert.equal(rows[1].querySelector('.gnw-summary'), null);        // list: title only, the text is in the detail
   assert.equal(rows[2].querySelector('.gnw-title').textContent, '테슬라 로보택시 일정 지연');
   assert.ok(!rows.some(r => /%/.test(r.querySelector('.gnw-title').textContent)));   // no change rate
 });
@@ -101,10 +105,11 @@ test('an empty analysis list is left blank', async (t) => {
   w.eval(read('frontend/widgets/news/news-widget.js'));
   w.GaemiGTPNewsWidget.mount();
   const root = w.document.querySelector('[data-gnw-root]');
-  root.querySelector('[data-gnw-cat="분석"]').click();
+  root.querySelector('[data-gnw-cat="종목"]').click();
+  root.querySelector('[data-gnw-sub="왜 움직였을까?"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(root.querySelector('.gnw-list').textContent.trim(), '');
-  assert.ok(!root.textContent.includes('뉴스'), 'no "뉴스 없음" style message');
+  assert.ok(!root.querySelector('.gnw-list').textContent.includes('뉴스'), 'no "뉴스 없음" style message');
 });
 
 test('전체 shows 개미지티피 articles and no design-file sample news', async (t) => {
@@ -132,7 +137,8 @@ test('company intro: saved sentence first, the article own third line otherwise,
 
 test('translated US macro headlines: own category, original title, official link', async (t) => {
   const { root } = await widget(t);
-  root.querySelector('[data-gnw-cat="연준·금리"]').click();
+  root.querySelector('[data-gnw-cat="시장"]').click();
+  root.querySelector('[data-gnw-sub="연준"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
   const rows = [...root.querySelectorAll('.gnw-item')];
   assert.equal(rows.length, 1);
@@ -147,7 +153,8 @@ test('translated US macro headlines: own category, original title, official link
 
 test('economic data shows the translated release summary, not only the release name', async (t) => {
   const { root } = await widget(t);
-  root.querySelector('[data-gnw-cat="경제지표"]').click();
+  root.querySelector('[data-gnw-cat="시장"]').click();
+  root.querySelector('[data-gnw-sub="경제지표"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
   const row = root.querySelector('.gnw-item');
   assert.equal(row.querySelector('.gnw-summary'), null);
@@ -174,8 +181,27 @@ test('switching tabs never cuts the list to five articles', async (t) => {
   await new Promise(resolve => setTimeout(resolve, 20));
   const root = w.document.querySelector('[data-gnw-root]');
   assert.equal(root.querySelectorAll('.gnw-item').length, 12);
-  root.querySelector('[data-gnw-cat="분석"]').click();
+  root.querySelector('[data-gnw-cat="종목"]').click();
+  root.querySelector('[data-gnw-sub="왜 움직였을까?"]').click();
   root.querySelector('[data-gnw-cat="전체"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(root.querySelectorAll('.gnw-item').length, 12);
+});
+
+test('시장 shows its 소분류 and maps older macro categories into them', async (t) => {
+  const { root } = await widget(t);
+  root.querySelector('[data-gnw-cat="시장"]').click();
+  const subs = [...root.querySelectorAll('[data-gnw-sub]')].map(b => b.textContent);
+  assert.deepEqual(subs, ['지수·마감', '경제지표', '연준', '정책·관세', '국제정세', '채권·환율', '원자재']);
+  const titles = () => [...root.querySelectorAll('.gnw-item .gnw-title')].map(n => n.textContent);
+  assert.deepEqual(titles(), ['연준, FOMC 성명 발표', '2026년 3분기 국내총생산(GDP, 2차 추정치)']);
+  root.querySelector('[data-gnw-sub="연준"]').click();
+  assert.deepEqual(titles(), ['연준, FOMC 성명 발표']);
+  root.querySelector('[data-gnw-sub="연준"]').click();               // tap again: whole 시장
+  assert.equal(titles().length, 2);
+  assert.equal(root.querySelector('.gnw-subcategory.is-active'), null);
+  root.querySelector('[data-gnw-cat="전체"]').click();
+  assert.equal(root.querySelector('[data-gnw-sub]'), null);          // 소분류 only under 종목 / 시장
+  root.querySelector('[data-gnw-cat="속보"]').click();
+  assert.deepEqual(titles(), []);              // every sample item has body text, so none is a 속보
 });

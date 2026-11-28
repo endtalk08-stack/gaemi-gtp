@@ -28,10 +28,20 @@
 .gnw-close:hover,.gnw-close:focus-visible { color:var(--gtp-text); background:var(--gtp-hover); outline:none; }
 .gnw-close svg { width:17px; height:17px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; }
 
-.gnw-categories { display:flex; justify-content:stretch; flex-wrap:wrap; width:100%; gap:6px; margin:0 0 8px; }
-.gnw-category { flex:1 1 auto; min-width:max-content; text-align:center; padding:7px 10px; background:var(--gtp-surface); color:var(--gtp-muted); border:0; border-radius:0; font-size:15px; line-height:20px; font-weight:500; white-space:nowrap; cursor:pointer; }
+.gnw-tabbar { display:flex; align-items:center; gap:6px; width:100%; margin:0 0 8px; }
+.gnw-categories { display:flex; flex:1 1 auto; flex-wrap:nowrap; min-width:0; gap:6px; margin:0; }
+.gnw-move { flex:0 0 26px; width:26px; height:26px; display:flex; align-items:center; justify-content:center; color:var(--gtp-muted); cursor:grab; touch-action:none; }
+.gnw-move:hover,.gnw-move:focus-visible { color:var(--gtp-text); background:var(--gtp-hover); outline:none; }
+.gnw-move:active { cursor:grabbing; }
+.gnw-move svg { width:17px; height:17px; fill:currentColor; stroke:none; }
+.gnw-category { flex:1 1 0; min-width:0; text-align:center; padding:7px 10px; background:var(--gtp-surface); color:var(--gtp-muted); border:0; border-radius:0; font-size:15px; line-height:20px; font-weight:500; white-space:nowrap; cursor:pointer; }
 .gnw-category:hover { background:var(--gtp-hover); color:var(--gtp-text); }
-.gnw-category.is-active { background:var(--gtp-surface-2); color:var(--gtp-text); }
+.gnw-subcategories { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; margin:0 0 10px; }
+.gnw-subcategory { padding:6px 10px; background:var(--gtp-surface); color:var(--gtp-muted); border:0; border-radius:0; font-size:13px; line-height:18px; font-weight:500; white-space:nowrap; cursor:pointer; font-family:inherit; }
+.gnw-subcategory:hover { background:var(--gtp-hover); color:var(--gtp-text); }
+/* Selected tab (대분류 and 소분류 alike): filled with the accent colour, no border. */
+.gnw-category.is-active,.gnw-subcategory.is-active { background:#2B3A5A; color:#8AB4F8; }
+html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-active { background:#DCE7FB; color:#1A56C4; }
 
 .gnw-list { display:flex; flex-direction:column; gap:8px; }
 .gnw-item { display:flex; flex-direction:column; align-items:stretch; gap:8px; width:100%; min-width:0; padding:14px 16px; border:0; border-radius:0; background:var(--gtp-surface); color:var(--gtp-text); text-align:left; font-family:inherit; cursor:pointer; }
@@ -83,7 +93,8 @@
 
 @media (max-width:760px) {
   .gnw-categories { gap:6px; }
-  .gnw-category { flex:1 1 calc(33.333% - 6px); min-width:0; padding:7px 4px; }
+  .gnw-category { padding:7px 2px; font-size:13px; }
+  .gnw-tabbar,.gnw-categories { gap:4px; }
   .gnw-item { padding:12px; }
 }
 
