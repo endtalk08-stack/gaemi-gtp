@@ -4,7 +4,8 @@
      earnings: { kind: 'earnings', time, title, session: 'before'|'after',
                  eps_actual, eps_forecast, revenue_actual, revenue_forecast }
      holiday:  { holiday: true, time, title }
-   time is an ISO timestamp, shown in Korean time. The first day is shown; 더보기 opens the rest. */
+   time is an ISO timestamp, shown in Korean time.
+   Tabs: 오늘 (today, 더보기 opens the next days), 주별 (this week), 월별 (this month). */
 (function () {
   'use strict';
   const KST = 9 * 3600 * 1000;
@@ -12,7 +13,7 @@
   const WEEKDAYS = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
   let items = [];
   // day: Korean date at 00:00 (UTC ms); from/to: 사용자 지정 range (Korean dates).
-  const state = { period: 'all', minStars: 0, day: null, from: null, to: null, more: false };
+  const state = { period: 'today', day: null, more: false };
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
   const kst = ms => new Date(ms + KST);                      // read with getUTC* = Korean wall clock
   const today = () => { const d = kst(Date.now()); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); };
@@ -26,21 +27,16 @@
       const d = new Date(start); const monday = start - ((d.getUTCDay() + 6) % 7) * DAY;
       return [monday, monday + 7 * DAY];
     }
-    if (state.period === 'custom') {
-      const from = state.from ?? start, to = state.to ?? from;
-      return [Math.min(from, to), Math.max(from, to) + DAY];
-    }
     if (state.period === 'month') {
       const d = new Date(start);
       return [Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1), Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)];
     }
-    return [start, start + 7 * DAY];                         // 전체: the selected day and the next six
+    return [start, start + (state.more ? 7 : 1) * DAY];      // 오늘, or today and the next six after 더보기
   }
   function visible() {
     const [from, to] = range();
     return items.filter(i => i && typeof i.title === 'string' && Number.isFinite(Date.parse(i.time)))
       .filter(i => { const d = dayOf(Date.parse(i.time)); return d >= from && d < to; })
-      .filter(i => i.holiday || !state.minStars || (i.importance || 0) === state.minStars)
       .sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
   }
   function stars(n) {
@@ -91,41 +87,27 @@
       days.get(k).push(item);
     }
     const all = [...days];
-    const shown = state.more ? all : all.slice(0, 1);
-    return shown.map(([k, dayItems]) => {
+    return all.map(([k, dayItems]) => {
       const d = new Date(k);
       return '<section class="gsc-day"><h3 class="gsc-day__title">' + (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일 ' + WEEKDAYS[d.getUTCDay()] + '</h3>'
         + dayItems.map(card).join('') + '</section>';
-    }).join('')
-      + (all.length > 1 ? '<button type="button" class="gsc-more" data-gsc-more>' + (state.more ? '접기' : '더보기') + '</button>' : '');
+    }).join('');
+  }
+  function more() {
+    return state.period === 'today' ? '<button type="button" class="gsc-more" data-gsc-more>' + (state.more ? '접기' : '더보기') + '</button>' : '';
   }
   function controls() {
-    const day = new Date(state.day ?? today());
-    const chip = (group, value, label) => '<button type="button" class="gsc-chip' + (state[group] === value ? ' is-active' : '') + '" data-gsc-' + group + '="' + value + '">' + label + '</button>';
-    const iso = ms => { const x = new Date(ms); return x.getUTCFullYear() + '-' + pad(x.getUTCMonth() + 1) + '-' + pad(x.getUTCDate()); };
-    const custom = state.period === 'custom'
-      ? '<div class="gsc-range"><input type="date" data-gsc-from value="' + iso(state.from ?? (state.day ?? today())) + '">'
-        + '<span>~</span><input type="date" data-gsc-to value="' + iso(state.to ?? (state.from ?? (state.day ?? today()))) + '"></div>' : '';
-    return '<div class="gsc-controls">'
-      + '<div class="gsc-tabs">' + [['all', '전체'], ['week', '주별'], ['month', '월별'], ['custom', '사용자 지정']].map(([v, l]) =>
-          '<button type="button" class="gsc-tab' + (state.period === v ? ' is-active' : '') + '" data-gsc-period="' + v + '">' + l + '</button>').join('') + '</div>'
-      + custom
-      + (state.period === 'custom' ? '' : '<div class="gsc-date"><button type="button" class="gsc-icon" data-gsc-move="-1" aria-label="이전 날짜">‹</button>'
-        + '<span class="gsc-date__text">' + day.getUTCFullYear() + '.' + pad(day.getUTCMonth() + 1) + '.' + pad(day.getUTCDate()) + '</span>'
-        + '<button type="button" class="gsc-icon" data-gsc-move="1" aria-label="다음 날짜">›</button>'
-        + '<button type="button" class="gsc-today" data-gsc-today>오늘</button></div>')
-      + '<div class="gsc-stars-filter">' + [[0, '전체'], [3, '★★★'], [2, '★★'], [1, '★']].map(([v, l]) =>
-          '<button type="button" class="gsc-chip' + (state.minStars === v ? ' is-active' : '') + '" data-gsc-stars="' + v + '">' + l + '</button>').join('') + '</div>'
-      + '</div>';
+    return '<div class="gsc-tabs">' + [['today', '오늘'], ['week', '주별'], ['month', '월별']].map(([v, l]) =>
+      '<button type="button" class="gsc-tab' + (state.period === v ? ' is-active' : '') + '" data-gsc-period="' + v + '">' + l + '</button>').join('') + '</div>';
   }
   function render() {
     document.querySelectorAll('[data-schedule-root]').forEach(host => {
-      host.innerHTML = '<div class="gsc">' + controls() + '<div class="gsc-list">' + list() + '</div></div>';
+      host.innerHTML = '<div class="gsc">' + controls() + '<div class="gsc-list">' + list() + '</div>' + (items.length ? more() : '') + '</div>';
     });
   }
   function setItems(next) { items = Array.isArray(next) ? next : []; render(); }
   document.addEventListener('click', event => {
-    const t = event.target.closest?.('[data-gsc-period],[data-gsc-move],[data-gsc-today],[data-gsc-stars],[data-gsc-more],[data-schedule-toggle],[data-schedule-close]');
+    const t = event.target.closest?.('[data-gsc-period],[data-gsc-more],[data-schedule-toggle],[data-schedule-close]');
     if (!t) return;
     if (t.matches('[data-schedule-close]')) { window.GaemiGTPWidgetDock?.remove?.('schedule'); return; }
     if (t.matches('[data-schedule-toggle]')) {
@@ -139,18 +121,6 @@
     }
     if (t.matches('[data-gsc-more]')) { state.more = !state.more; render(); return; }
     if (t.dataset.gscPeriod) { state.period = t.dataset.gscPeriod; state.more = false; }
-    if (t.dataset.gscStars != null) state.minStars = Number(t.dataset.gscStars);
-    if (t.dataset.gscMove) state.day = (state.day ?? today()) + Number(t.dataset.gscMove) * DAY;
-    if (t.matches('[data-gsc-today]')) state.day = null;
-    render();
-  });
-  // 사용자 지정: date inputs (Korean dates).
-  document.addEventListener('change', event => {
-    const input = event.target.closest?.('[data-gsc-from],[data-gsc-to]');
-    if (!input || !input.value) return;
-    const ms = Date.parse(input.value + 'T00:00:00Z');
-    if (!Number.isFinite(ms)) return;
-    if (input.matches('[data-gsc-from]')) state.from = ms; else state.to = ms;
     render();
   });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
