@@ -127,7 +127,7 @@
     const loads=[ai()?.load?.(), macro()?.load?.()].filter(Boolean);
     Promise.all(loads).then(() => {
       // Do not remount the list while the user is typing a search.
-      if (detailId===null && widget() && !document.activeElement?.matches?.('[data-gnw-search]')) render();
+      if (detailId===null && widget()) render();
     });
   }
   function syncAiRefresh() {
@@ -138,13 +138,12 @@
 
   function renderList(host) {
     host.innerHTML = `
-      <div class="gnw-search">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
-        <input type="search" data-gnw-search placeholder="검색어를 입력하세요" aria-label="뉴스 검색" value="${escape(query)}">
-        <button type="button" class="gnw-close" data-central-widget-remove="news-feed" onclick="window.GaemiGTPWidgetDock.remove('news-feed')" aria-label="뉴스 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
-      </div>
+      <div class="gnw-tabbar">
+        <span class="gnw-move" data-widget-drag-handle="news-feed" role="button" tabindex="0" aria-label="뉴스 위젯 이동" title="끌어서 이동"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.4"></circle><circle cx="15" cy="6" r="1.4"></circle><circle cx="9" cy="12" r="1.4"></circle><circle cx="15" cy="12" r="1.4"></circle><circle cx="9" cy="18" r="1.4"></circle><circle cx="15" cy="18" r="1.4"></circle></svg></span>
       <div class="gnw-categories" role="group" aria-label="뉴스 분류">
         ${MAIN.map(c=>`<button type="button" data-gnw-cat="${escape(c)}" class="gnw-category${c===selected?' is-active':''}" aria-pressed="${c===selected?'true':'false'}">${escape(c)}</button>`).join('')}
+      </div>
+        <button type="button" class="gnw-close" data-central-widget-remove="news-feed" onclick="window.GaemiGTPWidgetDock.remove('news-feed')" aria-label="뉴스 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
       </div>
       ${SUBS[selected] ? `<div class="gnw-subcategories" role="group" aria-label="${escape(selected)} 세부 분류">
         ${['',...SUBS[selected]].map(c=>`<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}">${escape(c||'전체')}</button>`).join('')}
@@ -153,15 +152,6 @@
         ${renderAllList()}
       </div>
     `;
-    const search=host.querySelector('[data-gnw-search]');
-    search?.addEventListener('input',e=>{
-      query=e.target.value;
-      visible=Number.MAX_SAFE_INTEGER;
-      const list=host.querySelector('.gnw-list');
-      if(!list) return;
-      // Do not remount the search input while the user is typing.
-      list.innerHTML=renderAllList() || (query.trim() ? '<div class="gnw-empty"><div class="gnw-empty-mark">⌕</div><div>검색 결과가 없습니다</div></div>' : '');
-    });
   }
   function renderDetail(host) {
     // 분석 articles use the same detail view as every other news item.
