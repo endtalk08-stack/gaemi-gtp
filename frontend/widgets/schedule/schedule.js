@@ -1,4 +1,4 @@
-/* 주요일정: calendar list (country · period · date · importance) for the left sidebar and the widget.
+/* 주요일정 widget: US economic and earnings calendar, one line per event.
    US only. Data: GaemiGTPSchedule.setItems([...]) with
      economic: { time, title, importance: 1-3, actual, forecast, previous }
      earnings: { kind: 'earnings', time, title, session: 'before'|'after',
@@ -12,7 +12,7 @@
   const DAY = 86400000;
   const WEEKDAYS = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
   let items = [];
-  // day: Korean date at 00:00 (UTC ms); from/to: 사용자 지정 range (Korean dates).
+  // day: Korean date at 00:00 (UTC ms); null means today.
   const state = { period: 'today', day: null, more: false };
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
   const kst = ms => new Date(ms + KST);                      // read with getUTC* = Korean wall clock
