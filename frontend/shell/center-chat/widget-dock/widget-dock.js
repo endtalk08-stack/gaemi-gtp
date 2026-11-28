@@ -942,7 +942,8 @@
   function add(id) {
     if (id === 'chart' || !catalog()[id] || activeIds.includes(id)) return false;
     activeIds.push(id);
-    if (!placements.has(id)) placements.set(id, 'center');
+    // 주요일정 opens in the right panel; it can be dragged anywhere like the other widgets.
+    if (!placements.has(id)) placements.set(id, id === 'schedule' ? 'right' : 'center');
     savePlacements();
     saveState();
     if (id === 'qqq') window.dispatchEvent(new CustomEvent('gaemi:qqq-placement'));

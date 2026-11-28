@@ -249,7 +249,7 @@ test('left sidebar keeps all market tabs and restores moved widgets after refres
   assert.equal(marketSidebar.includes('시장 시세'), false);
   assert.match(marketSidebar, /const showListHeading = tab === 'value'/);
   assert.match(html, /market-sidebar\.js\?v=20261128-kis-night-futures-v1/);
-  assert.match(html, /widget-dock\.js\?v=20261129-calendar-more-v4/);
+  assert.match(html, /widget-dock\.js\?v=20261129-calendar-right-v5/);
   secondDom.window.close();
 });
 
@@ -336,6 +336,7 @@ test('주요일정 widget: 오늘 / 주별 / 월별 tabs, 더보기, drop toggle
   const dock = w.GaemiGTPWidgetDock;
   dock.initialize();
   assert.equal(dock.add('schedule'), true);
+  assert.equal(dock.getPlacement('schedule'), 'right');                          // opens in the right panel
   const card = w.document.querySelector('[data-central-widget-id="schedule"]');
   assert.equal(card.querySelector('.gsc-placeholder').textContent, '주요일정이 여기에 표시됩니다');
   assert.deepEqual([...card.querySelectorAll('.gsc-tab')].map(n => n.textContent), ['오늘', '주별', '월별']);
