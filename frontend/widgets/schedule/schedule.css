@@ -6,8 +6,12 @@
 .gsc-tab.is-active { background: var(--gtp-surface-2, #2a2d33); color: var(--gtp-text); }
 .gsc-day { margin: 0 0 12px; }
 .gsc-day__title { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--gtp-text); }
-.gsc-rows { background: var(--gtp-surface); display: grid; grid-template-columns: 46px minmax(0, 1fr) repeat(3, minmax(44px, max-content)); column-gap: 10px; padding: 0 14px; }
-.gsc-rows > .gsc-row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; padding: 0; }
+.gsc-rows { display: grid; grid-template-columns: 60px minmax(0, 1fr) repeat(3, minmax(44px, max-content)); column-gap: 10px; row-gap: 8px; }
+/* One box per event with a gap between, like the news list. */
+.gsc-rows > .gsc-row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; padding: 0; background: var(--gtp-surface); }
+.gsc-rows > .gsc-row > :first-child { padding-left: 14px; }
+.gsc-rows > .gsc-row > :last-child { padding-right: 14px; }
+.gsc-rows > .gsc-row--head { background: none; min-height: 22px; }
 .gsc-row { display: grid; grid-template-columns: 46px minmax(0, 1fr) repeat(3, minmax(44px, max-content)); align-items: center; column-gap: 10px;
   min-height: 44px; padding: 0 14px; font-size: 15px; }
 .gsc-row--head { min-height: 30px; color: var(--gtp-muted); font-size: 13px; }
@@ -18,7 +22,9 @@
 .gsc-val--up { color: #ff4d67; }
 .gsc-val--down { color: #3b82f6; }
 @container (max-width: 420px) {
-  .gsc-rows { grid-template-columns: 40px minmax(0, 1fr) repeat(3, minmax(36px, max-content)); column-gap: 6px; padding: 0 10px; }
+  .gsc-rows { grid-template-columns: 50px minmax(0, 1fr) repeat(3, minmax(36px, max-content)); column-gap: 6px; }
+  .gsc-rows > .gsc-row > :first-child { padding-left: 10px; }
+  .gsc-rows > .gsc-row > :last-child { padding-right: 10px; }
   .gsc-row { font-size: 14px; }
 }
 .gsc-placeholder { padding: 12px 4px; color: var(--gtp-faint); font-size: 15px; }
