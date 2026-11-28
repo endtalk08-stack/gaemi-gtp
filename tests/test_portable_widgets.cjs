@@ -249,7 +249,7 @@ test('left sidebar keeps all market tabs and restores moved widgets after refres
   assert.equal(marketSidebar.includes('시장 시세'), false);
   assert.match(marketSidebar, /const showListHeading = tab === 'value'/);
   assert.match(html, /market-sidebar\.js\?v=20261128-kis-night-futures-v1/);
-  assert.match(html, /widget-dock\.js\?v=20261128-schedule-square-v2/);
+  assert.match(html, /widget-dock\.js\?v=20261129-calendar-us-v3/);
   secondDom.window.close();
 });
 
@@ -322,7 +322,7 @@ test('KIS night futures widget keeps the closing price outside trading hours (ne
   dom.window.close();
 });
 
-test('주요일정 widget: calendar list by day, filters, collapse and close', () => {
+test('주요일정 widget: US calendar list by day, period tabs, importance filter and close', () => {
   const dom = new JSDOM(
     '<main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main>',
     { url: 'https://example.test', runScripts: 'outside-only' }
@@ -338,27 +338,23 @@ test('주요일정 widget: calendar list by day, filters, collapse and close', (
   assert.equal(dock.add('schedule'), true);
   const card = w.document.querySelector('[data-central-widget-id="schedule"]');
   assert.equal(card.querySelector('.gsc-placeholder').textContent, '주요일정이 여기에 표시됩니다');
+  assert.equal(card.querySelector('[data-schedule-toggle]'), null);              // only X on the title bar
+  assert.deepEqual([...card.querySelectorAll('.gsc-tab')].map(n => n.textContent), ['전체', '주별', '월별', '사용자 지정']);
+  assert.equal(card.querySelector('[data-gsc-country]'), null);                  // US only
   w.GaemiGTPSchedule.setItems([
-    { time: '2026-11-30T15:00:00Z', title: '10월 ISM 제조업 PMI', country: 'US', importance: 2, forecast: '56', previous: '55.9' },
-    { time: '2026-12-01T00:00:00Z', title: '10월 수출 YoY', country: 'KR', importance: 2, actual: '93.7%', previous: '83.7%' },
-    { time: '2026-11-30T14:45:00Z', title: '10월 S&P글로벌 제조업 PMI', country: 'US', importance: 3, actual: '54.9', forecast: '56', previous: '55.9' },
+    { time: '2026-11-30T15:00:00Z', title: '10월 ISM 제조업 PMI', importance: 2, forecast: '56', previous: '55.9' },
+    { time: '2026-11-30T14:45:00Z', title: '10월 S&P글로벌 제조업 PMI', importance: 3, actual: '54.9', forecast: '56', previous: '55.9' },
   ]);
   w.GaemiGTPSchedule.setDay(Date.parse('2026-11-30T00:00:00+09:00'));
-  const days = [...card.querySelectorAll('.gsc-day__title')].map(n => n.textContent);
-  assert.deepEqual(days, ['11월 30일 월요일', '12월 1일 화요일']);
-  assert.deepEqual([...card.querySelectorAll('.gsc-card__time')].map(n => n.textContent), ['23:45', '00:00', '09:00']);
+  assert.deepEqual([...card.querySelectorAll('.gsc-day__title')].map(n => n.textContent), ['11월 30일 월요일', '12월 1일 화요일']);
   const first = card.querySelector('.gsc-card');
-  assert.equal(first.querySelector('.gsc-card__line').textContent, '미국 · 54.9 (예상: 56 이전: 55.9)');
+  assert.equal(first.querySelector('.gsc-card__line').textContent, '54.9 (예상: 56 이전: 55.9)');
   assert.ok(first.querySelector('.gsc-val').classList.contains('gsc-val--down'));
-  card.querySelector('[data-gsc-country="KR"]').click();
-  assert.deepEqual([...card.querySelectorAll('.gsc-card__title')].map(n => n.textContent), ['10월 수출 YoY']);
-  card.querySelector('[data-gsc-country="all"]').click();
+  assert.equal(card.querySelectorAll('.gsc-card')[1].querySelector('.gsc-card__line').textContent, '발표 예정 (예상: 56 이전: 55.9)');
   card.querySelector('[data-gsc-stars="3"]').click();
   assert.deepEqual([...card.querySelectorAll('.gsc-card__title')].map(n => n.textContent), ['10월 S&P글로벌 제조업 PMI']);
-  const toggle = card.querySelector('[data-schedule-toggle]');
-  toggle.click();
-  assert.equal(w.document.getElementById('scheduleWidgetBody').hidden, true);
-  toggle.click();
+  card.querySelector('[data-gsc-period="custom"]').click();
+  assert.ok(card.querySelector('[data-gsc-from]') && card.querySelector('[data-gsc-to]'));
   card.querySelector('[data-schedule-close]').click();
   assert.equal(dock.isActive('schedule'), false);
   dom.window.close();
