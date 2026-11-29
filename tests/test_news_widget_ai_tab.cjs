@@ -154,7 +154,7 @@ test('translated US macro headlines: own category, original title, official link
 test('economic data shows the translated release summary, not only the release name', async (t) => {
   const { root } = await widget(t);
   root.querySelector('[data-gnw-cat="시장"]').click();
-  root.querySelector('[data-gnw-sub="경제지표"]').click();
+  root.querySelector('[data-gnw-sub="지표"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
   const row = root.querySelector('.gnw-item');
   assert.equal(row.querySelector('.gnw-summary'), null);
@@ -192,7 +192,7 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   const { root } = await widget(t);
   root.querySelector('[data-gnw-cat="시장"]').click();
   const subs = [...root.querySelectorAll('[data-gnw-sub]')].map(b => b.textContent);
-  assert.deepEqual(subs, ['지수·마감', '경제지표', '연준', '정책·관세', '국제정세', '채권·환율', '원자재']);
+  assert.deepEqual(subs, ['지수', '지표', '연준', '정책', '국제', '채권', '원자재']);
   const titles = () => [...root.querySelectorAll('.gnw-item .gnw-title')].map(n => n.textContent);
   assert.deepEqual(titles(), ['연준, FOMC 성명 발표', '2026년 3분기 국내총생산(GDP, 2차 추정치)']);
   root.querySelector('[data-gnw-sub="연준"]').click();
@@ -202,7 +202,7 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   assert.equal(root.querySelector('.gnw-subcategory.is-active'), null);
   root.querySelector('[data-gnw-cat="전체"]').click();
   assert.equal(root.querySelectorAll('[data-gnw-sub]').length, 16);   // 전체 lists every 소분류
-  root.querySelector('[data-gnw-sub="경제지표"]').click();
+  root.querySelector('[data-gnw-sub="지표"]').click();
   assert.deepEqual(titles(), ['2026년 3분기 국내총생산(GDP, 2차 추정치)']);
   root.querySelector('[data-gnw-cat="속보"]').click();
   assert.equal(root.querySelector('[data-gnw-sub]'), null);          // no 소분류 under 속보
