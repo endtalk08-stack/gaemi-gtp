@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/probe_tv_pt_news_20261129.py","request_id":"probe-tv-pt-news-20261129","timeout":90}
+{"operation":"deploy","path":"backend/us_analyst_news.py","target":"backend/us_analyst_news.py"}
