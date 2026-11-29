@@ -1,1 +1,1 @@
-{"operation":"install-translate-keys","request_id":"install-keys-tv-20261129"}
+{"operation":"run","path":"ops/do-gateway/probe_tv_news_categories_20261129.py","request_id":"probe-tv-news-categories-20261129","timeout":120}
