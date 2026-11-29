@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/probe_tv_en_providers_20261130.py","request_id":"probetvenprov20261130","timeout":120}
+{"operation":"run","path":"ops/do-gateway/run_tv_news_collect_once_20261130.py","request_id":"tvcollectonce20261130","timeout":180}
