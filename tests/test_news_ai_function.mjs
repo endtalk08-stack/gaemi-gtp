@@ -63,9 +63,14 @@ test('macro headlines: keeps translated https items only and fixes the category'
     { id: '2123456789abcdef', title: '링크 없음', url: 'javascript:alert(1)', published_at: '2026-11-27T19:00:00Z' },
     { id: '3123456789abcdef', title: '분류 이상', url: 'https://b.example', published_at: '2026-11-27T19:00:00Z',
       category: '<b>' },
+    { id: '4123456789abcdef', title: '유조선 피격', url: 'https://www.financialjuice.com/home', source: 'FinancialJuice',
+      published_at: '2026-11-27T18:00:00Z', category: '국제', tickers: ['AAPL', 7], issues: ['#이란'], markets: ['WTI 유가'] },
   ] }) })).json();
+  // New 소분류 and the 관련 종목 / 이슈 / 시장 labels reach the widget.
+  const wire = body.items.find(i => i.id === 'macro:4123456789abcdef');
+  assert.deepEqual([wire.category, wire.tickers, wire.issues, wire.markets], ['국제', ['AAPL'], ['#이란'], ['WTI 유가']]);
   assert.deepEqual(body.items.map(i => [i.id, i.category]),
-    [['macro:0123456789abcdef', '연준·금리'], ['macro:3123456789abcdef', '정책·규제']]);
+    [['macro:0123456789abcdef', '연준·금리'], ['macro:3123456789abcdef', '정책·규제'], ['macro:4123456789abcdef', '국제']]);
   assert.equal(body.items[0].summary, '연준은 금리를 동결했어요.');
   assert.equal(body.items[1].summary, '');
   assert.deepEqual(await (await macro({ env: env(null) })).json(), { ok: true, generated_at: null, items: [] });
