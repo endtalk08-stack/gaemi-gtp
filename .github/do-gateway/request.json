@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/run_fj_collector_once_20261129.py","request_id":"run-fj-collector-20261129","timeout":180}
+{"operation":"deploy","path":"backend/news_rules.py","target":"backend/news_rules.py"}
