@@ -26,7 +26,10 @@ class ClassifyTest(unittest.TestCase):
                       "Canadian Current Account Actual 4.482B (Forecast 9.4B, Previous 8.84B)",
                       "S&P revises France outlook to negative, affirms A+/A-1 ratings",
                       "PBOC vows to defuse risks and keep Yuan stable",
-                      "Hackers have breached the US Air Force's flagship Cloud One computing platform"]:
+                      "Hackers have breached the US Air Force's flagship Cloud One computing platform",
+                      # No stock and no market to measure a move on.
+                      "Putin will hold a meeting on the development of the Navy's nuclear submarine group",
+                      "Russia's Foreign Ministry: Russia reserves the right to take retaliatory measures"]:
             self.assertIsNone(classify(title), title)
 
     def test_stock_news_gets_ticker_and_sub_category(self):
@@ -42,6 +45,7 @@ class ClassifyTest(unittest.TestCase):
         data = classify("US Advance Goods Trade Balance Actual -149.5B (Forecast -136B, Previous -135.08B)")
         self.assertEqual(data["category"], "지표")
         self.assertEqual(data["markets"], ["나스닥100", "미 국채", "달러"])
+        self.assertEqual(classify("NYMEX Diesel December futures settle at $3.7145 a gallon.")["markets"], ["WTI 유가"])
         oil = classify("NYMEX WTI Crude January futures settle at $83.08 a barrel, down 60 cents, 0.72%.")
         self.assertEqual((oil["category"], oil["markets"]), ("원자재", ["WTI 유가"]))
         war = classify("Iran's revolutionary guards' navy: Tanker hits mine on 'unauthorized' route near Hormuz Strait")

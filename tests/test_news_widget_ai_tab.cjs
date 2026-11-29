@@ -146,14 +146,16 @@ test('translated US macro headlines: own category, original title, official link
   assert.equal(rows[0].querySelector('.gnw-title').textContent, '연준, FOMC 성명 발표');
   assert.equal(rows[0].querySelector('.gnw-summary'), null);        // list: Korean only, nothing to read twice
   rows[0].click();
-  assert.deepEqual([...root.querySelectorAll('.gnw-article-body p')].map(p => p.textContent),
-    ['원문: Federal Reserve issues FOMC statement']);                 // original only in the detail
+  assert.equal(root.querySelector('.gnw-article-body'), null);       // no English text to read aloud
+  assert.ok(!root.textContent.includes('Federal Reserve issues FOMC statement'));
   assert.equal(root.querySelector('.gnw-detail-source').textContent, '연준');
   const sections = [...root.querySelectorAll('.gnw-detail-section h4')].map(h => h.textContent);
   assert.deepEqual(sections, ['관련 이슈', '관련 종목', '관련 시장']);
   assert.equal(root.querySelector('.gnw-stock-name').textContent, '$QQQ');
-  assert.deepEqual([...root.querySelectorAll('.gnw-detail-section:last-of-type .gnw-chip')].map(c => c.textContent),
+  assert.deepEqual([...root.querySelectorAll('.gnw-market-item .gnw-stock-name')].map(c => c.textContent),
     ['나스닥100', '미 국채', '달러']);
+  assert.deepEqual([...root.querySelectorAll('.gnw-market-symbol')].map(c => c.textContent), ['QQQ', 'US10Y', 'DXY']);
+  assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(c => c.textContent), ['#금리']);   // 관련 이슈
   assert.equal(root.querySelector('.gnw-source-link').getAttribute('href'), 'https://www.federalreserve.gov/x');
 });
 
@@ -166,8 +168,7 @@ test('economic data shows the translated release summary, not only the release n
   assert.equal(row.querySelector('.gnw-summary'), null);
   row.click();
   assert.deepEqual([...root.querySelectorAll('.gnw-article-body p')].map(p => p.textContent),
-    ['실질 GDP는 3분기에 연율 4.3% 증가했어요.', '투자와 소비 증가가 성장을 이끌었어요.',
-     '원문: GDP (Second Estimate), 3rd Quarter 2026']);
+    ['실질 GDP는 3분기에 연율 4.3% 증가했어요.', '투자와 소비 증가가 성장을 이끌었어요.']);
 });
 
 test('switching tabs never cuts the list to five articles', async (t) => {
