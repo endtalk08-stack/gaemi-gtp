@@ -194,6 +194,13 @@ def build_earnings(rows, now):
                         "session": sessions.get(session), "eps_actual": eps(actual), "eps_forecast": eps(forecast),
                         # For the 실적 발표 news (the schedule widget shows EPS only).
                         "ticker": ticker, "revenue": revenue, "revenue_forecast": revenue_forecast})
+            if actual is not None:
+                # The quarter after the one just reported (shown in the 실적 발표 news body).
+                nxt = row.get("earnings_release_next_date")
+                out[-1].update(next_eps_forecast=eps(row.get("earnings_per_share_forecast_next_fq")),
+                               next_revenue_forecast=row.get("revenue_forecast_next_fq"),
+                               next_date=dt.datetime.fromtimestamp(nxt, KST).date().isoformat()
+                               if isinstance(nxt, (int, float)) else None)
     return sorted(out, key=lambda i: i["time"])
 
 
@@ -246,8 +253,10 @@ def ko_number(value, scale, unit):
     sign, n = ("-" if n < 0 else ""), abs(n)
     if n >= 1e12:
         text = ("%.1f" % (n / 1e12)).rstrip("0").rstrip(".") + "조"
-    elif n >= 1e8:
+    elif n >= 1e10:
         text = "{:,}".format(int(round(n / 1e8))) + "억"
+    elif n >= 1e8:                       # under 100억: one decimal (16.6억 vs 17억 keeps % gaps readable)
+        text = ("%.1f" % (n / 1e8)).rstrip("0").rstrip(".") + "억"
     elif n >= 1e4:
         man, cheon = int(n // 1e4), int(round((n % 1e4) / 1e3))
         if cheon == 10:
@@ -362,6 +371,54 @@ EARNINGS_DUE_AFTER = dt.timedelta(hours=3)
 EARNINGS_DUE_EVERY = dt.timedelta(minutes=15)
 
 
+def _surprise(actual, forecast):
+    """'7.6% 높았어요' / '3.1% 낮았어요' / '예상과 같았어요', or None without both numbers."""
+    try:
+        a, f = float(actual), float(forecast)
+    except (TypeError, ValueError):
+        return None
+    if a == f:
+        return "예상과 같았어요"
+    if not f:
+        return "높았어요" if a > f else "낮았어요"
+    pct = ("%.1f" % (abs(a - f) / abs(f) * 100)).rstrip("0").rstrip(".")
+    return "%s%% %s" % (pct, "높았어요" if a > f else "낮았어요")
+
+
+def earnings_body(item):
+    """Plain sentences: EPS and revenue against the forecast, then the next quarter's forecast."""
+    from backend.haeyo import _batchim
+    name = item["title"]
+    hangul = [c for c in name if "가" <= c <= "힣"]
+    topic = name + ("은" if hangul and _batchim(hangul[-1]) else "는")
+    when = {"after": "장 후 ", "before": "장 전 "}.get(item.get("session"), "")
+    out = []
+    eps_word = _surprise(item.get("eps_actual"), item.get("eps_forecast"))
+    if eps_word == "예상과 같았어요":
+        out.append("%s %s실적에서 EPS %s달러로 예상과 같았어요." % (topic, when, item["eps_actual"]))
+    elif eps_word:
+        out.append("%s %s실적에서 EPS %s달러로 예상(%s달러)보다 %s." % (topic, when, item["eps_actual"],
+                                                              item["eps_forecast"], eps_word))
+    else:
+        out.append("%s %s실적에서 EPS %s달러를 발표했어요." % (topic, when, item["eps_actual"]))
+    revenue = ko_number(item.get("revenue"), None, "$")
+    revenue_forecast = ko_number(item.get("revenue_forecast"), None, "$")
+    rev_word = _surprise(item.get("revenue"), item.get("revenue_forecast"))
+    if revenue and rev_word == "예상과 같았어요":
+        out.append("매출은 %s로 예상과 같았어요." % revenue)
+    elif revenue and rev_word:
+        out.append("매출은 %s로 예상(%s)보다 %s." % (revenue, revenue_forecast, rev_word))
+    elif revenue:
+        out.append("매출은 %s였어요." % revenue)
+    nxt_eps, nxt_rev = item.get("next_eps_forecast"), ko_number(item.get("next_revenue_forecast"), None, "$")
+    parts = (["EPS %s달러" % nxt_eps] if nxt_eps else []) + (["매출 %s" % nxt_rev] if nxt_rev else [])
+    if parts:
+        day = item.get("next_date")
+        lead = "다음 실적(%d월 %d일 예정) 예상은" % (int(day[5:7]), int(day[8:10])) if day else "다음 분기 예상은"
+        out.append("%s %s예요." % (lead, ", ".join(parts)))
+    return " ".join(out)
+
+
 def earnings_news(item):
     """'엔비디아, 장 후 실적 발표: EPS 2.68달러로 예상(2.49달러)보다 높았어요' + EPS / 매출 line."""
     actual, forecast = item.get("eps_actual"), item.get("eps_forecast")
@@ -376,10 +433,11 @@ def earnings_news(item):
         keyword = "실적 서프라이즈" if a > f else "실적 쇼크" if a < f else "실적 부합"
     except (TypeError, ValueError):
         title, keyword = head, "실적 발표"
-    summary = "EPS 발표 %s달러 · 예상 %s" % (actual, (forecast + "달러") if forecast else "–")
+    numbers = "EPS 발표 %s달러 · 예상 %s" % (actual, (forecast + "달러") if forecast else "–")
     revenue = ko_number(item.get("revenue"), None, "$")
     if revenue:
-        summary += " / 매출 %s · 예상 %s" % (revenue, ko_number(item.get("revenue_forecast"), None, "$") or "–")
+        numbers += " / 매출 %s · 예상 %s" % (revenue, ko_number(item.get("revenue_forecast"), None, "$") or "–")
+    summary = earnings_body(item) + " (" + numbers + ")"
     import hashlib
     return {
         "id": hashlib.sha1(("earn:" + item["id"]).encode()).hexdigest()[:16],
