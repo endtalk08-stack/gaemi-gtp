@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/us_macro_news.py","target":"backend/us_macro_news.py"}
+{"operation":"run","path":"ops/do-gateway/probe_tv_basic_news_20261130.py","request_id":"probetvbasic20261130","timeout":120}
