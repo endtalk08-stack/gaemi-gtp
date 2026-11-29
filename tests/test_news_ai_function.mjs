@@ -75,3 +75,19 @@ test('macro headlines: keeps translated https items only and fixes the category'
   assert.equal(body.items[1].summary, '');
   assert.deepEqual(await (await macro({ env: env(null) })).json(), { ok: true, generated_at: null, items: [] });
 });
+
+test('economic calendar: keeps clean events and number strings only', async () => {
+  const { onRequestGet: calendar } = await import('../functions/news/calendar/us.js');
+  const env = data => ({ DATA_R2: { get: async key => {
+    assert.equal(key, 'news/stocks/us/ECONCAL.json');
+    return data === null ? null : { json: async () => data };
+  } } });
+  const body = await (await calendar({ env: env({ ok: true, generated_at: 'g', items: [
+    { id: '1', time: '2026-12-04T13:30:00.000Z', title: '비농업 고용', importance: 3, actual: null, forecast: '90K', previous: '165K' },
+    { id: '2', time: 'not a date', title: '깨진 시간' },
+    { id: '3', time: '2026-11-27T13:30:00.000Z', title: '상품수지 (속보)', importance: 2, actual: '-149.5B', forecast: '<b>', previous: '-134.9B' },
+  ] }) })).json();
+  assert.deepEqual(body.items.map(i => [i.title, i.importance, i.actual, i.forecast, i.previous]),
+    [['비농업 고용', 3, null, '90K', '165K'], ['상품수지 (속보)', 2, '-149.5B', null, '-134.9B']]);
+  assert.deepEqual(await (await calendar({ env: env(null) })).json(), { ok: true, generated_at: null, items: [] });
+});

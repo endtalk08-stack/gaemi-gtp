@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the US economic calendar every 5 minutes (calls the API hourly, or every 5 minutes around a release)
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=5min
+Unit=gaemigtp-us-econ-calendar.service
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target
