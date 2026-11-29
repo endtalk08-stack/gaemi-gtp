@@ -25,7 +25,12 @@ kis_secret = os.environ.get("KIS_APP_SECRET", "").strip()
 if kis_key or kis_secret:
     if not (re.fullmatch(r"[A-Za-z0-9+/=_-]{16,80}", kis_key) and re.fullmatch(r"[A-Za-z0-9+/=_-]{60,400}", kis_secret)):
         raise SystemExit("KIS_APP_KEY / KIS_APP_SECRET have an unexpected format")
-if not keys and not kis_key:
+tv_key = os.environ.get("TRADINGVIEW_API_KEY", "").strip()
+if tv_key and not re.fullmatch(r"[A-Za-z0-9._~+/=-]{16,300}", tv_key):
+    raise SystemExit("TRADINGVIEW_API_KEY has an unexpected format")
+TV = {"TRADINGVIEW_API_KEY": tv_key} if tv_key else {}
+print("TRADINGVIEW_KEY_PRESENT " + ("yes" if tv_key else "no"))
+if not keys and not kis_key and not tv_key:
     raise SystemExit("no key secret is set")
 print("TRANSLATE_KEYS_PRESENT " + " ".join(sorted(keys)))
 print("KIS_KEYS_PRESENT " + ("yes" if kis_key else "no"))
@@ -35,6 +40,7 @@ JOB = r'''
 import json, os, tempfile, urllib.error, urllib.parse, urllib.request
 KEYS = json.loads(%s)
 KIS = json.loads(%s)
+TV = json.loads(%s)
 def write_env(target, values):
     fd, tmp = tempfile.mkstemp(dir="/var/lib/gaemigtp-news", prefix=".env-")
     with os.fdopen(fd, "w") as f:
@@ -48,6 +54,9 @@ if KEYS:
 if KIS:
     write_env("/var/lib/gaemigtp-news/kis.env", KIS)
     print("KIS_ENV_WRITTEN", flush=True)
+if TV:
+    write_env("/var/lib/gaemigtp-news/tradingview.env", TV)
+    print("TRADINGVIEW_ENV_WRITTEN", flush=True)
 
 def call(request):
     try:
@@ -79,7 +88,13 @@ if "GOOGLE_TRANSLATE_API_KEY" in KEYS:
         "Content-Type": "application/json", "User-Agent": "gaemiGTP-news/1.0"}))
     sample = ((data or {}).get("data") or {}).get("translations") or [{}]
     print("GOOGLE_CHECK status=%%s sample=%%s" %% (status, sample[0].get("translatedText")), flush=True)
-''' % (repr(json.dumps(keys)), repr(json.dumps(KIS)))
+if TV:
+    # One request only: the Korean economic news list, to confirm the key works.
+    status, data = call(urllib.request.Request("https://api.tradingviewapi.com/api/news/economic?lang=ko",
+        headers={"Authorization": "Bearer " + TV["TRADINGVIEW_API_KEY"], "User-Agent": "gaemiGTP-news/1.0"}))
+    rows = data.get("data") if isinstance(data, dict) else data
+    print("TRADINGVIEW_CHECK status=%%s items=%%s" %% (status, len(rows) if isinstance(rows, list) else type(data).__name__), flush=True)
+''' % (repr(json.dumps(keys)), repr(json.dumps(KIS)), repr(json.dumps(TV)))
 
 with open(sys.argv[1], "w", encoding="utf-8") as handle:
     handle.write(JOB)

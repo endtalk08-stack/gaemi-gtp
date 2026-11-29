@@ -135,6 +135,7 @@ jobs:
           GOOGLE_TRANSLATE_API_KEY: ${{ steps.request.outputs.install_keys == '1' && secrets.GOOGLE_TRANSLATE_API_KEY || '' }}
           KIS_APP_KEY: ${{ steps.request.outputs.install_keys == '1' && secrets.KIS_APP_KEY || '' }}
           KIS_APP_SECRET: ${{ steps.request.outputs.install_keys == '1' && secrets.KIS_APP_SECRET || '' }}
+          TRADINGVIEW_API_KEY: ${{ steps.request.outputs.install_keys == '1' && secrets.TRADINGVIEW_API_KEY || '' }}
         run: |
           set -euo pipefail
           SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=12)
