@@ -144,7 +144,7 @@
         <button type="button" class="gnw-close" data-central-widget-remove="news-feed" onclick="window.GaemiGTPWidgetDock.remove('news-feed')" aria-label="뉴스 위젯 닫기" title="닫기">×</button>
       </div>
       ${SUBS[selected] ? `<div class="gnw-subcategories" role="group" aria-label="${escape(selected)} 세부 분류">
-        ${SUBS[selected].map(c=>`<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}">${escape(c)}</button>`).join('')}
+        ${(selected==='전체' ? ['종목','시장'] : [selected]).map(name=>[name,SUBS[name]]).map(([name,group])=>`<div class="gnw-subgroup gnw-subgroup--${name==='종목'?'stock':'market'}">${group.map(c=>`<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}">${escape(c)}</button>`).join('')}</div>`).join('')}
       </div>` : ''}
       <div class="gnw-list">
         ${renderAllList()}

@@ -37,8 +37,15 @@
 .gnw-categories { display:flex; flex:1 1 auto; flex-wrap:nowrap; min-width:0; gap:6px; margin:0; }
 .gnw-category { flex:1 1 0; min-width:0; text-align:center; padding:7px 10px; background:var(--gtp-surface); color:var(--gtp-muted); border:0; border-radius:0; font-size:15px; line-height:20px; font-weight:500; white-space:nowrap; cursor:pointer; }
 .gnw-category:hover { background:var(--gtp-hover); color:var(--gtp-text); }
-.gnw-subcategories { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; margin:0 0 10px; }
-.gnw-subcategory { padding:6px 10px; background:var(--gtp-surface); color:var(--gtp-muted); border:0; border-radius:0; font-size:13px; line-height:18px; font-weight:500; white-space:nowrap; cursor:pointer; font-family:inherit; }
+/* 소분류: one group per 대분류 (종목 first, 시장 second); every line fills the full width. */
+.gnw-subcategories { display:flex; flex-direction:column; gap:6px; margin:0 0 10px; container-type:inline-size; }
+/* Same number of buttons on every line (no lone button on a last line):
+   narrow panel 종목 3×3 · 시장 4+3, wide 종목 5+4 · 시장 4+3, very wide one line each. */
+.gnw-subgroup { --per-row:4; display:flex; flex-wrap:wrap; gap:6px; width:100%; }
+.gnw-subgroup--stock { --per-row:3; }
+@container (min-width:600px) { .gnw-subgroup--stock { --per-row:5; } }
+@container (min-width:960px) { .gnw-subgroup--stock { --per-row:9; } .gnw-subgroup--market { --per-row:7; } }
+.gnw-subcategory { flex:1 1 calc((100% - (var(--per-row) - 1) * 6px) / var(--per-row)); min-width:0; overflow:hidden; text-overflow:ellipsis; text-align:center; padding:6px 4px; background:var(--gtp-surface); color:var(--gtp-muted); border:0; border-radius:0; font-size:13px; line-height:18px; font-weight:500; white-space:nowrap; cursor:pointer; font-family:inherit; }
 .gnw-subcategory:hover { background:var(--gtp-hover); color:var(--gtp-text); }
 /* Selected tab (대분류 and 소분류 alike): filled with the accent colour, no border. */
 .gnw-category.is-active,.gnw-subcategory.is-active { background:#2B3A5A; color:#8AB4F8; }
@@ -51,7 +58,8 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 .gnw-list-row { display:flex; align-items:baseline; justify-content:space-between; gap:16px; min-width:0; width:100%; }
 .gnw-list-heading { display:flex; align-items:baseline; gap:8px; flex:1 1 auto; min-width:0; }
 .gnw-list-time { flex:none; color:var(--gtp-muted); font-size:15px; line-height:1.5; font-weight:400; font-variant-numeric:tabular-nums; white-space:nowrap; }
-.gnw-list-heading .gnw-title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; overflow-wrap:normal; }
+/* Full title on every row: wrap onto more lines instead of cutting it off. */
+.gnw-list-heading .gnw-title { min-width:0; white-space:normal; overflow-wrap:break-word; word-break:keep-all; }
 .gnw-list-row .gnw-source { flex:0 1 auto; max-width:32%; text-align:right; }
 .gnw-meta { display:flex; justify-content:space-between; align-items:center; gap:10px; min-width:0; }
 .gnw-tag { padding:3px 7px; background:var(--gtp-hover); color:var(--gtp-text-2); border:0; border-radius:0; font-size:15px; line-height:20px; font-weight:500; white-space:nowrap; }
