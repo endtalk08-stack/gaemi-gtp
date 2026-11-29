@@ -3,7 +3,7 @@
 classify(title) -> None (dropped) or {"category", "issues", "tickers", "markets"}
 
 * category: one 소분류 of the news widget (종목: 실적 투자의견 계약 제품 재무 인수합병 법률 수급,
-  시장: 지수 지표 연준 정책 국제 채권 원자재). A headline that matches no rule is dropped —
+  시장: 지수 지표 연준 정책 국제 채권 원자재; 대분류 ETF = ETF + 비트코인). A headline that matches no rule is dropped —
   that is the filter.
 * issues: up to three Korean tags for 관련 이슈 (#관세, #유가 ...).
 * tickers: US tickers for 관련 종목 ($AAPL in the text or a known company name).
@@ -19,7 +19,7 @@ import re
 # Noise that never becomes news: paid analysis, order imbalances, option expiries, routine fixings,
 # sentiment gauges, and repeated civil-defence alerts.
 DROP = re.compile(
-    r"FJElite|\bImbalance\b|Options? Expir|Week Ahead|Fear & Greed|"
+    r"FJElite|\bImbalance\b|Options? Expir|Week Ahead|(?<!Crypto )Fear & Greed|"
     r"Effective Fed funds rate|Secured overnight financing rate|"
     r"civil defen[cs]e (issues warning|: danger)|danger (has passed|over)|falling shrapnel|"
     r"^(Watch|Listen|Live|Podcast|Join|Subscribe)\b", re.I)
@@ -66,6 +66,8 @@ STOCK_RULES = [(name, re.compile(p, re.I)) for name, p in STOCK_RULES]
 
 # 시장 소분류, checked in order.
 MARKET_RULES = [
+    ("ETF", r"\bbitcoin\b|\bBTC\b|\bether(eum)?\b|\bETH\b|\bcrypto(currenc(y|ies))?\b|\bstablecoins?\b|\bSolana\b|\bXRP\b|\bdigital assets?\b"),
+    ("ETF", r"\bETFs?\b|\bfund (flows?|inflows?|outflows?)\b|\b(inflows?|outflows?) (into|from) .*\bfunds?\b"),
     ("지표", r"^(US|U\.S\.) .*\bActual\b|\b(CPI|PCE|PPI|nonfarm|payrolls|jobless claims|unemployment rate|"
              r"retail sales|GDP|ISM|PMI|durable goods|housing starts|consumer confidence|trade balance)\b"),
     ("연준", r"\bFed\b|\bFOMC\b|\bFederal Reserve\b|\bPowell\b|\bWaller\b|\bWilliams\b|\bBowman\b|\bJefferson\b|"
@@ -128,6 +130,8 @@ def issues_in(title):
 
 def markets_for(category, title):
     out = list(MARKETS_BY_CATEGORY.get(category, []))
+    if category == "ETF" and not re.search(r"\bbitcoin\b|\bBTC\b|\bether(eum)?\b|\bETH\b|\bcrypto|\bstablecoin|\bSolana\b|\bXRP\b|\bdigital asset", title, re.I):
+        out = ["나스닥100", "S&P500"]
     for pattern, name in MARKET_WORDS:
         if name not in out and pattern.search(title):
             out.append(name)
@@ -215,7 +219,7 @@ STOCK_ONLY = {"투자의견 상향", "투자의견 하향", "목표가 상향", 
               "가이던스 상향", "가이던스 하향", "소송", "반독점", "당국 조사", "벌금", "리콜", "해킹", "합병", "인수",
               "경영진 교체", "감원", "자사주 매입", "배당", "증자", "주식 분할", "주식 병합", "수주", "제휴",
               "FDA 승인", "신제품", "AI 칩", "계약"}
-MARKET_CATEGORIES = {"지수", "지표", "연준", "정책", "국제", "채권", "원자재"}
+MARKET_CATEGORIES = {"지수", "지표", "연준", "정책", "국제", "채권", "원자재", "ETF"}
 
 
 def keyword_for(title, category):
