@@ -474,12 +474,19 @@ def main():
     app_root = str(Path(__file__).resolve().parents[1])
     if app_root not in sys.path:
         sys.path.insert(0, app_root)
+    status = 0
     try:
         run()
     except Exception as exc:
         print("[us-econ-calendar] failed=" + type(exc).__name__, flush=True)
-        return 1
-    return 0
+        status = 1
+    # All TradingView news headlines, once an hour, kept on the server for review only.
+    try:
+        from backend import tv_news_collect
+        tv_news_collect.run()
+    except Exception as exc:
+        print("[tv-news-collect] failed=" + type(exc).__name__, flush=True)
+    return status
 
 
 if __name__ == "__main__":
