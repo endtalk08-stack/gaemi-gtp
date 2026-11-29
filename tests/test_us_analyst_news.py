@@ -1,0 +1,41 @@
+import datetime as dt
+import unittest
+
+import backend.us_analyst_news as job
+
+NOW = dt.datetime(2026, 11, 28, 18, 0, tzinfo=dt.timezone.utc)
+
+
+def item(title, symbol, hours_ago=1, provider="tradingview", id_=None):
+    return {"id": id_ or title, "title": title, "provider": {"id": provider},
+            "published": (NOW - dt.timedelta(hours=hours_ago)).timestamp(), "relatedSymbols": [{"symbol": symbol}]}
+
+
+class AnalystTest(unittest.TestCase):
+    def test_broker_action_and_consensus_sentences(self):
+        r = job.build(item("B. Riley Securities, Zscaler 투자의견 ‘매수’→‘중립’ 하향…목표주가 260달러→245달러 하향", "NASDAQ:ZS"))
+        self.assertEqual(r["title"], "지스케일러, B. Riley Securities 목표주가 245달러로 내렸어요 (260달러→245달러). 투자의견은 매수→중립 하향이에요")
+        self.assertEqual((r["category"], r["tickers"], r["keyword"]), ("투자의견", ["ZS"], "투자의견 하향"))
+        r = job.build(item("Citigroup, HP 투자의견 ‘중립’ 유지…목표주가 25달러→29달러 상향", "NYSE:HPQ"))
+        self.assertEqual(r["title"], "HP, Citigroup 목표주가 29달러로 올렸어요 (25달러→29달러). 투자의견은 중립 유지예요")
+        self.assertEqual(r["keyword"], "목표가 상향")
+        r = job.build(item("Cisco 12개월 목표주가 95.5달러로 상향, 상승 여력 12%", "NASDAQ:CSCO"))
+        self.assertEqual(r["title"], "시스코 평균 목표주가가 95.5달러로 올라갔어요. 상승 여력은 12%예요")
+        self.assertIn("FactSet", r["summary"])
+
+    def test_skips_small_caps_and_other_providers(self):
+        self.assertIsNone(job.build(item("AXT Inc 12개월 목표주가 82.77달러로 하향, 상승 여력 128%", "NASDAQ:AXTI")))
+        self.assertIsNone(job.build(item("Needham, Reddit 투자의견 ‘매수’ 유지…목표주가 150달러→110달러 하향", "NYSE:RDDT", provider="reuters")))
+
+    def test_first_run_takes_only_recent_and_never_repeats(self):
+        state = {}
+        rows = job.new_items([item("Citigroup, HP 투자의견 ‘중립’ 유지…목표주가 25달러→29달러 상향", "NYSE:HPQ", 1),
+                              item("Needham, Reddit 투자의견 ‘매수’ 유지…목표주가 150달러→110달러 하향", "NYSE:RDDT", 30)], state, NOW)
+        self.assertEqual([r["tickers"] for r in rows], [["HPQ"]])
+        again = job.new_items([item("Citigroup, HP 투자의견 ‘중립’ 유지…목표주가 25달러→29달러 상향", "NYSE:HPQ", 1),
+                               item("Morgan Stanley, Abercrombie & Fitch 투자의견 ‘중립’ 유지…목표주가 150달러→165달러 상향", "NYSE:ANF", 30)], state, NOW)
+        self.assertEqual([r["tickers"] for r in again], [["ANF"]])       # after the first run, older new items count
+
+
+if __name__ == "__main__":
+    unittest.main()

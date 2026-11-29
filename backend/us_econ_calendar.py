@@ -14,7 +14,9 @@ is asked every 15 minutes instead of hourly.
 
 개미지티피 own news (R2 news/stocks/us/OWNNEWS.json, shown in the news widget):
   * 경제지표 발표 — when an economic actual arrives (within 3 hours of its time);
-  * 실적 발표 — when a company's EPS arrives (within 6 hours): EPS and revenue vs forecast.
+  * 실적 발표 — when a company's EPS arrives (within 6 hours): EPS and revenue vs forecast;
+  * 투자의견 — once an hour, TradingView's broker actions and consensus target changes
+    (backend/us_analyst_news.py), one more request.
 Template sentences only; each release becomes one news item once.
 
 Only indicators in NAMES are shown, under their Korean name (that list is the filter: mortgage
@@ -402,7 +404,7 @@ def write_state(state, path=STATE_PATH):
 
 
 def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_path=STATE_PATH,
-        earnings_fetcher=fetch_earnings):
+        earnings_fetcher=fetch_earnings, analyst_fetcher=None):
     now = now or dt.datetime.now(dt.timezone.utc)
     state = read_state(state_path)
     go, reason = should_fetch(state, now)
@@ -446,6 +448,17 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
         if fresh_earn:
             add_news(state, fresh_earn, now, upload)
             print("[us-econ-calendar] earnings_news=%d" % len(fresh_earn), flush=True)
+    # 투자의견 news: TradingView's analyst items in the US stock news, once an hour.
+    if reason == "hourly":
+        from backend import us_analyst_news
+        state["requests"] = state.get("requests", 0) + 1
+        try:
+            fresh_analyst = us_analyst_news.new_items((analyst_fetcher or us_analyst_news.fetch)(), state, now)
+            if fresh_analyst:
+                add_news(state, fresh_analyst, now, upload)
+                print("[us-econ-calendar] analyst_news=%d" % len(fresh_analyst), flush=True)
+        except Exception as exc:
+            print("[us-econ-calendar] analyst_error=%s" % (str(exc) or type(exc).__name__), flush=True)
     upload({"ok": True, "generated_at": now.isoformat(),
             "items": sorted(items + earnings, key=lambda i: i["time"])}, OBJECT_KEY)
     state.update(items=items, earnings=earnings, names=cache)
