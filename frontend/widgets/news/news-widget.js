@@ -1,7 +1,7 @@
 /* Native News widget. UI modeled on the user-supplied compact news HTML. */
 (function () {
   'use strict';
-  const AI_CATEGORY = '왜 움직였을까?';
+  const AI_CATEGORY = '움직임';
   // 대분류 (always one row) and 소분류 (shown under 종목 / 시장 only).
   const MAIN = ['전체','속보','주요뉴스','종목','시장'];
   const SUBS = {
@@ -13,7 +13,8 @@
   const LEGACY = {'실적 발표':'실적','실적 전망':'실적','실적·가이던스':'실적','증권사 평가':'투자의견',
     '계약·수주':'계약','계약·제휴':'계약','제품·기술':'제품','재무·주주환원':'재무','인수합병·경영':'인수합병',
     '법률·규제':'법률','수급·내부자':'수급','지수·마감':'지수','경제지표':'지표','연준·금리':'연준',
-    '정책·규제':'정책','정책·관세':'정책','관세':'정책','국제정세':'국제','채권·환율':'채권','분석':AI_CATEGORY};
+    '정책·규제':'정책','정책·관세':'정책','관세':'정책','국제정세':'국제','채권·환율':'채권','분석':AI_CATEGORY,
+    '왜 움직였을까?':AI_CATEGORY};
   const subOf = item => LEGACY[item.category] || item.category;
   // 관련 시장 names (set by the server) -> the symbol each row will track.
   const MARKET_SYMBOLS = {'나스닥100':'QQQ','S&P500':'SPY','미 국채':'US10Y','달러':'DXY','WTI 유가':'WTI','금':'GOLD',

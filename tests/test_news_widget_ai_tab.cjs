@@ -52,7 +52,7 @@ async function widget(t) {
   t.after(() => w.close());   // stop the widget's refresh timer
   const root = w.document.querySelector('[data-gnw-root]');
   root.querySelector('[data-gnw-cat="종목"]').click();
-  root.querySelector('[data-gnw-sub="왜 움직였을까?"]').click();
+  root.querySelector('[data-gnw-sub="움직임"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
   return { w, requested, root };
 }
@@ -62,7 +62,7 @@ test('분석 tab sits after 전체 and lists only published articles with their 
   const tabs = [...root.querySelectorAll('[data-gnw-cat]')].map(b => b.textContent);
   assert.deepEqual(tabs, ['전체', '속보', '주요뉴스', '종목', '시장']);
   const subs = [...root.querySelectorAll('[data-gnw-sub]')].map(b => b.textContent);
-  assert.equal(subs[0], '왜 움직였을까?');                      // no 전체 chip in 소분류
+  assert.equal(subs[0], '움직임');                      // no 전체 chip in 소분류
   assert.deepEqual([...new Set(requested)].sort(),
     ['/news/ai/us/profiles', '/news/ai/us/top20', '/news/macro/us']);
   const rows = [...root.querySelectorAll('.gnw-ai-item')];
@@ -107,7 +107,7 @@ test('an empty analysis list is left blank', async (t) => {
   w.GaemiGTPNewsWidget.mount();
   const root = w.document.querySelector('[data-gnw-root]');
   root.querySelector('[data-gnw-cat="종목"]').click();
-  root.querySelector('[data-gnw-sub="왜 움직였을까?"]').click();
+  root.querySelector('[data-gnw-sub="움직임"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(root.querySelector('.gnw-list').textContent.trim(), '');
   assert.ok(!root.querySelector('.gnw-list').textContent.includes('뉴스'), 'no "뉴스 없음" style message');
@@ -189,7 +189,7 @@ test('switching tabs never cuts the list to five articles', async (t) => {
   const root = w.document.querySelector('[data-gnw-root]');
   assert.equal(root.querySelectorAll('.gnw-item').length, 12);
   root.querySelector('[data-gnw-cat="종목"]').click();
-  root.querySelector('[data-gnw-sub="왜 움직였을까?"]').click();
+  root.querySelector('[data-gnw-sub="움직임"]').click();
   root.querySelector('[data-gnw-cat="전체"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(root.querySelectorAll('.gnw-item').length, 12);

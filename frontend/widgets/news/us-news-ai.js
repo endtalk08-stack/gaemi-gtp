@@ -90,7 +90,7 @@
   function asNewsItem(item) {
     const story = item.lines.slice(0, 2);
     return {
-      id: 'ai:' + item.symbol, category: '왜 움직였을까?', title: titleText(item),
+      id: 'ai:' + item.symbol, category: '움직임', title: titleText(item),
       summary: story.join('\n'), body: story.join('\n\n'),
       source: '개미지티피', published_at: item.generated_at || snapshot?.generated_at || '', time: '',
       url: '', tickers: ['$' + item.symbol], issues: item.keywords.map(k => '#' + k),
