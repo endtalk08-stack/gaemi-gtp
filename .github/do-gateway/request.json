@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/dry_earnings_news_body_20261130.py","request_id":"dryearnbody20261130","timeout":90}
+{"operation":"deploy","path":"backend/us_econ_calendar.py","target":"backend/us_econ_calendar.py"}
