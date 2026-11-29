@@ -1,0 +1,174 @@
+"""Fixed rules (no AI) that decide which wire headlines we keep and how we label them.
+
+classify(title) -> None (dropped) or {"category", "issues", "tickers", "markets"}
+
+* category: one 소분류 of the news widget (종목: 실적 투자의견 계약 제품 재무 인수합병 법률 수급,
+  시장: 지수 지표 연준 정책 국제 채권 원자재). A headline that matches no rule is dropped —
+  that is the filter.
+* issues: up to three Korean tags for 관련 이슈 (#관세, #유가 ...).
+* tickers: US tickers for 관련 종목 ($AAPL in the text or a known company name).
+* markets: index / rate / commodity names for 관련 시장.
+
+Rules are checked top to bottom; the first match wins.
+"""
+from __future__ import annotations
+
+import re
+
+# Noise that never becomes news: paid analysis, order imbalances, option expiries, routine fixings,
+# sentiment gauges, and repeated civil-defence alerts.
+DROP = re.compile(
+    r"FJElite|\bImbalance\b|Options? Expir|Week Ahead|Fear & Greed|"
+    r"Effective Fed funds rate|Secured overnight financing rate|"
+    r"civil defen[cs]e (issues warning|: danger)|danger (has passed|over)|falling shrapnel|"
+    r"^(Watch|Listen|Live|Podcast|Join|Subscribe)\b", re.I)
+
+# Economic releases of other countries ("Canadian Current Account Actual ...").
+FOREIGN_DATA = re.compile(r"^(?!US\b|U\.S\.)[A-Z][A-Za-z.\- ]+ (Actual|Forecast)\b|"
+                          r"^(Canadian|Italian|German|French|UK|British|Japanese|Chinese|Australian|"
+                          r"Swiss|Spanish|Eurozone|EU|New Zealand|Korean|Indian)\b.*\bActual\b")
+# Other countries' domestic politics / ratings / central banks (kept out unless they also hit a
+# market rule below that names the US, oil, or a war zone).
+FOREIGN_ONLY = re.compile(
+    r"\b(France|French|Germany|German|Italy|Italian|Canada|Canadian|Spain|Spanish|Netherlands|Dutch|"
+    r"Japan|Japanese|BoJ|ECB|BoE|SNB|RBA|RBNZ|PBOC|Australia|Latvia|Turkish|Turkey|Poland|Brazil|Mexico|"
+    r"India|Indian|Korea|Korean|Swiss|EU|European Union|Eurozone|S&P on|S&P:)(?=\W|$)")
+
+TICKER = re.compile(r"\$([A-Z]{1,5}(?:\.[A-Z])?)\b")
+COMPANIES = [
+    (r"\bNvidia\b|\bNVIDIA\b", "NVDA"), (r"\bApple\b", "AAPL"), (r"\bMicrosoft\b", "MSFT"),
+    (r"\bAmazon\b", "AMZN"), (r"\bAlphabet\b|\bGoogle\b", "GOOGL"), (r"\bMeta\b|\bFacebook\b", "META"),
+    (r"\bTesla\b", "TSLA"), (r"\bAMD\b", "AMD"), (r"\bBroadcom\b", "AVGO"), (r"\bTSMC\b", "TSM"),
+    (r"\bMicron\b", "MU"), (r"\bIntel\b", "INTC"), (r"\bNetflix\b", "NFLX"), (r"\bPalantir\b", "PLTR"),
+    (r"\bOracle\b", "ORCL"), (r"\bQualcomm\b", "QCOM"), (r"\bBoeing\b", "BA"), (r"\bJPMorgan\b", "JPM"),
+    (r"\bGoldman Sachs\b", "GS"), (r"\bBerkshire\b", "BRK.B"), (r"\bExxon\b", "XOM"), (r"\bChevron\b", "CVX"),
+    (r"\bCoinbase\b", "COIN"), (r"\bMicroStrategy\b|\bStrategy Inc\b", "MSTR"), (r"\bSalesforce\b", "CRM"),
+    (r"\bAdobe\b", "ADBE"), (r"\bWalmart\b", "WMT"), (r"\bCostco\b", "COST"), (r"\bEli Lilly\b", "LLY"),
+    (r"\bNovo Nordisk\b", "NVO"), (r"\bPfizer\b", "PFE"), (r"\bUnitedHealth\b", "UNH"), (r"\bDisney\b", "DIS"),
+    (r"\bUber\b", "UBER"), (r"\bSuper Micro\b", "SMCI"), (r"\bArm Holdings\b", "ARM"), (r"\bSnowflake\b", "SNOW"),
+    (r"\bBank of America\b", "BAC"), (r"\bCitigroup\b", "C"), (r"\bWells Fargo\b", "WFC"),
+]
+COMPANIES = [(re.compile(p), t) for p, t in COMPANIES]
+
+# 종목 소분류, checked in order when a headline names a company.
+STOCK_RULES = [
+    ("실적", r"\bearnings\b|\bEPS\b|\brevenue\b|\bquarterly results\b|\bguidance\b|\bQ[1-4]\b|\bprofit\b|\bsales (rose|fell|beat|miss)"),
+    ("투자의견", r"\bupgrade|\bdowngrade|price target|\bPT\b|\boverweight\b|\bunderweight\b|\boutperform|\bunderperform|\binitiat\w* (coverage|at)"),
+    ("인수합병", r"\bacquir|\bacquisition\b|\bmerger\b|\bmerge\b|\btakeover\b|\bbuyout\b|\bCEO\b|\bresign|\bsteps? down\b|\blayoff|\bjob cuts?\b|\brestructur"),
+    ("재무", r"\bbuyback\b|\brepurchase\b|\bdividend\b|\boffering\b|\bstock split\b|\bconsolidation\b|\bdebt\b|\bbonds? sale\b|\braises? \$"),
+    ("법률", r"\bsues?\b|\bsued\b|\blawsuit\b|\bcountersues?\b|\bprobe\b|\binvestigat|\bantitrust\b|\bfine[ds]?\b|\bsettle(ment|s)?\b|\bSEC\b|\bDOJ\b|\bFTC\b|\brecall\b|\bbreach"),
+    ("수급", r"\bstake\b|\binsider\b|\b13F\b|\bholdings?\b|\bshort interest\b|\bsells? shares\b|\bbuys? shares\b"),
+    ("계약", r"\bcontract\b|\bdeal\b|\bagreement\b|\bpartnership\b|\balliance\b|\bpartners? with\b|\bsupply\b|\border\b|\blease|\bleasing\b"),
+    ("제품", r"."),          # any other company news: products, technology, operations
+]
+STOCK_RULES = [(name, re.compile(p, re.I)) for name, p in STOCK_RULES]
+
+# 시장 소분류, checked in order.
+MARKET_RULES = [
+    ("지표", r"^(US|U\.S\.) .*\bActual\b|\b(CPI|PCE|PPI|nonfarm|payrolls|jobless claims|unemployment rate|"
+             r"retail sales|GDP|ISM|PMI|durable goods|housing starts|consumer confidence|trade balance)\b"),
+    ("연준", r"\bFed\b|\bFOMC\b|\bFederal Reserve\b|\bPowell\b|\bWaller\b|\bWilliams\b|\bBowman\b|\bJefferson\b|"
+             r"\bGoolsbee\b|\bDaly\b|\bHammack\b|\bLogan\b|\bMusalem\b|\bKashkari\b|\bBarkin\b|\bBostic\b|\brate cut\b|\brate hike\b"),
+    ("채권", r"\bTreasury (yield|auction|bill|note|bond)s?\b|\b(2|5|10|30)-year (yield|note|bond)\b|\byields?\b|\bbond market\b"),
+    ("원자재", r"\bcrude\b|\boil\b|\bBrent\b|\bWTI\b|\bOPEC\b|\bnatural gas\b|\bgasoline\b|\bdiesel\b|\bgold\b|\bsilver\b|\bcopper\b|\brefiner(y|ies)\b"),
+    ("정책", r"\bTrump\b|\bWhite House\b|\bBessent\b|\bLutnick\b|\bGreer\b|\btariffs?\b|\bexport (curbs|controls)\b|"
+             r"\bsanctions?\b|\bCongress\b|\bSenate\b|\bHouse passes\b|\bshutdown\b|\bexecutive order\b|\bUS Treasury\b"),
+    ("국제", r"\bIran\b|\bIsrael\b|\bHouthis?\b|\bHormuz\b|\bSaudi\b|\bYemen\b|\bRussia\b|\bUkraine\b|\bPutin\b|"
+             r"\bZelensky\b|\bChina\b|\bChinese\b|\bTaiwan\b|\bNorth Korea\b|\bVenezuela\b|\bIraq\b|\bGaza\b|\bHezbollah\b|\bRed Sea\b|\bUKMTO\b"),
+    ("지수", r"\bS&P 500\b|\bNasdaq\b|\bDow\b|\bRussell\b|\bUS stocks?\b|\bWall Street\b|\bVIX\b"),
+]
+MARKET_RULES = [(name, re.compile(p, re.I)) for name, p in MARKET_RULES]
+
+ISSUES = [
+    (r"\btariffs?\b", "#관세"), (r"\bexport (curbs|controls)\b", "#수출통제"), (r"\bsanctions?\b", "#제재"),
+    (r"\bIran\b", "#이란"), (r"\bHouthis?\b", "#후티반군"), (r"\bHormuz\b", "#호르무즈해협"), (r"\bSaudi\b", "#사우디"),
+    (r"\bIsrael\b", "#이스라엘"), (r"\bRussia\b|\bPutin\b", "#러시아"), (r"\bUkraine\b", "#우크라이나"),
+    (r"\bChina\b|\bChinese\b", "#중국"), (r"\bOPEC\b", "#OPEC"), (r"\bcrude\b|\boil\b|\bBrent\b|\bWTI\b", "#유가"),
+    (r"\bgold\b", "#금"), (r"\bFed\b|\bFOMC\b|\bPowell\b|\brate (cut|hike)s?\b", "#금리"),
+    (r"\bCPI\b|\bPCE\b|\binflation\b", "#물가"), (r"\bpayrolls\b|\bjobless\b|\bunemployment\b|\bjobs\b", "#고용"),
+    (r"\bGDP\b", "#성장률"), (r"\bAI\b|\bGPUs?\b|\bcompute\b", "#AI"), (r"\bchips?\b|\bsemiconductor", "#반도체"),
+    (r"\bBlackwell\b", "#블랙웰"), (r"\bearnings\b|\bEPS\b", "#실적"), (r"\btrade secrets?\b", "#영업비밀"),
+    (r"\bcrypto\w*\b|\bbitcoin\b", "#가상자산"), (r"\bshipping\b|\bvessel\b|\btanker\b|\bcargo ship\b", "#해운"),
+]
+ISSUES = [(re.compile(p, re.I if not p.startswith(r"\bAI") else 0), tag) for p, tag in ISSUES]
+
+# 관련 시장 by 소분류, plus keyword extras.
+MARKETS_BY_CATEGORY = {
+    "지표": ["나스닥100", "미 국채", "달러"], "연준": ["나스닥100", "미 국채", "달러"],
+    "채권": ["미 국채", "달러"], "정책": ["나스닥100", "S&P500"], "지수": ["나스닥100", "S&P500"],
+}
+MARKET_WORDS = [
+    (re.compile(r"\bcrude\b|\boil\b|\bBrent\b|\bWTI\b|\bOPEC\b|\brefiner|\btanker\b|\bHormuz\b|"
+                r"\bIran\b|\bIsrael\b|\bHouthis?\b|\bSaudi\b|\bRed Sea\b", re.I), "WTI 유가"),
+    (re.compile(r"\bgold\b", re.I), "금"), (re.compile(r"\bnatural gas\b", re.I), "천연가스"),
+    (re.compile(r"\bbitcoin\b|\bcrypto", re.I), "비트코인"), (re.compile(r"\bdollar\b|\byuan\b|\byen\b|\bEUR/USD\b", re.I), "달러"),
+    (re.compile(r"\bchips?\b|\bsemiconductor|\bGPUs?\b|\bBlackwell\b", re.I), "필라델피아 반도체"),
+]
+
+
+def tickers_in(title):
+    found = []
+    for symbol in TICKER.findall(title):
+        if symbol not in found:
+            found.append(symbol)
+    for pattern, symbol in COMPANIES:
+        if symbol not in found and pattern.search(title):
+            found.append(symbol)
+    return found[:3]
+
+
+def issues_in(title):
+    out = []
+    for pattern, tag in ISSUES:
+        if tag not in out and pattern.search(title):
+            out.append(tag)
+    return out[:3]
+
+
+def markets_for(category, title):
+    out = list(MARKETS_BY_CATEGORY.get(category, []))
+    for pattern, name in MARKET_WORDS:
+        if name not in out and pattern.search(title):
+            out.append(name)
+    return out[:3]
+
+
+def strip_title(title):
+    """'FinancialJuice: OpenAI countersues Apple - FT. $AAPL' -> 'OpenAI countersues Apple - FT.'"""
+    title = re.sub(r"^\s*FinancialJuice:\s*", "", title or "")
+    title = TICKER.sub("", title)
+    return re.sub(r"\s+", " ", title).strip(" -")
+
+
+def repeat_key(title):
+    """First words of a headline, used to skip a burst of near-identical alerts
+    ("Saudi-led coalition: intercepts and destroys ..." several times an hour)."""
+    words = re.findall(r"[a-z0-9]+", strip_title(title).lower())
+    return " ".join(words[:5])
+
+
+def classify(raw_title):
+    """Return labels for a kept headline, or None when the headline is dropped."""
+    title = re.sub(r"\s+", " ", raw_title or "").strip()
+    title = re.sub(r"^\s*FinancialJuice:\s*", "", title)
+    if not title or DROP.search(title) or FOREIGN_DATA.search(title):
+        return None
+    tickers = tickers_in(title)
+    category = None
+    if tickers:
+        category = next(name for name, pattern in STOCK_RULES if pattern.search(title))
+    else:
+        for name, pattern in MARKET_RULES:
+            if pattern.search(title):
+                category = name
+                break
+    if category is None:
+        return None
+    # Another country's own affairs (ratings, budgets, central banks) are dropped unless the
+    # headline is about oil, a war zone or the US.
+    if category in ("정책", "채권", "지수", "지표") and FOREIGN_ONLY.search(title) and not re.search(r"\bUS\b|\bU\.S\.|\bTrump\b", title):
+        return None
+    if category == "국제" and FOREIGN_ONLY.search(title) and not MARKET_RULES[5][1].search(title):
+        return None
+    return {"category": category, "issues": issues_in(title), "tickers": tickers,
+            "markets": markets_for(category, title)}

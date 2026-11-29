@@ -29,6 +29,7 @@ const intros = { ok: true, items: { MU: '마이크론은 메모리 반도체를 
 
 const macro = { ok: true, items: [
   { id: 'macro:0123456789abcdef', category: '연준·금리', source: '연준', title: '연준, FOMC 성명 발표',
+    tickers: ['QQQ'], issues: ['#금리'], markets: ['나스닥100', '미 국채', '달러'],
     title_en: 'Federal Reserve issues FOMC statement', url: 'https://www.federalreserve.gov/x',
     published_at: '2026-11-27T19:00:00Z' },
   { id: 'macro:1123456789abcdef', category: '경제지표', source: '美 경제분석국',
@@ -148,6 +149,11 @@ test('translated US macro headlines: own category, original title, official link
   assert.deepEqual([...root.querySelectorAll('.gnw-article-body p')].map(p => p.textContent),
     ['원문: Federal Reserve issues FOMC statement']);                 // original only in the detail
   assert.equal(root.querySelector('.gnw-detail-source').textContent, '연준');
+  const sections = [...root.querySelectorAll('.gnw-detail-section h4')].map(h => h.textContent);
+  assert.deepEqual(sections, ['관련 이슈', '관련 종목', '관련 시장']);
+  assert.equal(root.querySelector('.gnw-stock-name').textContent, '$QQQ');
+  assert.deepEqual([...root.querySelectorAll('.gnw-detail-section:last-of-type .gnw-chip')].map(c => c.textContent),
+    ['나스닥100', '미 국채', '달러']);
   assert.equal(root.querySelector('.gnw-source-link').getAttribute('href'), 'https://www.federalreserve.gov/x');
 });
 
@@ -207,5 +213,5 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   root.querySelector('[data-gnw-cat="속보"]').click();
   assert.equal(root.querySelector('[data-gnw-sub]'), null);          // no 소분류 under 속보
   root.querySelector('[data-gnw-cat="속보"]').click();
-  assert.deepEqual(titles(), []);              // every sample item has body text, so none is a 속보
+  assert.deepEqual(titles(), ['연준, FOMC 성명 발표']);   // one-line headline without a summary
 });

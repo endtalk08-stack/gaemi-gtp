@@ -33,6 +33,7 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 from backend.haeyo import haeyo
+from backend import news_rules
 
 STATE_PATH = Path("/var/lib/gaemigtp-news/us-macro-news-state.json")
 OBJECT_KEY = "news/stocks/us/MACROFEED.json"
@@ -40,6 +41,13 @@ KEEP_ITEMS = 200
 SUMMARY_CHARS = 600
 SUMMARY_TRIES = 3
 MAX_AGE = dt.timedelta(days=3)
+# Wire headlines (FinancialJuice) are only worth showing while they are fresh.
+WIRE_MAX_AGE = dt.timedelta(hours=6)
+REPEAT_WINDOW = dt.timedelta(hours=6)
+# Translation budget: the translator's monthly free limit spread over 31 days.
+BUDGET_DAYS = 31
+DEFAULT_MONTHLY_LIMIT = 500000
+KST = dt.timezone(dt.timedelta(hours=9))
 USER_AGENT = "Mozilla/5.0 (compatible; gaemiGTP-news/1.0)"
 
 # Celebrations, ceremonies and people news that never move markets.
@@ -56,14 +64,16 @@ MARKET = re.compile(
     r"ai|deal|agreement|deregulat\w*|regulat\w*|shutdown|minerals?|rare earth)\b", re.I)
 
 # (source label, widget category, feed url, rule, add a summary from the page)
+# rule "rules": backend/news_rules.py decides whether to keep a headline and its 소분류.
 FEEDS = [
-    ("연준", "연준·금리", "https://www.federalreserve.gov/feeds/press_monetary.xml", "all", True),
-    ("연준", "연준·금리", "https://www.federalreserve.gov/feeds/speeches.xml", "all", False),
-    ("연준", "연준·금리", "https://www.federalreserve.gov/feeds/testimony.xml", "all", False),
-    ("백악관", "정책·규제", "https://www.whitehouse.gov/presidential-actions/feed/", "skip", True),
-    ("백악관", "정책·규제", "https://www.whitehouse.gov/news/feed/", "market", True),
-    ("백악관", "정책·규제", "https://www.whitehouse.gov/briefings-statements/feed/", "market", True),
-    ("美 경제분석국", "경제지표", "https://apps.bea.gov/rss/rss.xml", "all", True),
+    ("연준", "연준", "https://www.federalreserve.gov/feeds/press_monetary.xml", "all", True),
+    ("연준", "연준", "https://www.federalreserve.gov/feeds/speeches.xml", "all", False),
+    ("연준", "연준", "https://www.federalreserve.gov/feeds/testimony.xml", "all", False),
+    ("백악관", "정책", "https://www.whitehouse.gov/presidential-actions/feed/", "skip", True),
+    ("백악관", "정책", "https://www.whitehouse.gov/news/feed/", "market", True),
+    ("백악관", "정책", "https://www.whitehouse.gov/briefings-statements/feed/", "market", True),
+    ("美 경제분석국", "지표", "https://apps.bea.gov/rss/rss.xml", "all", True),
+    ("FinancialJuice", None, "https://www.financialjuice.com/feed.ashx?xy=rss", "rules", False),
 ]
 
 # Site chrome that is not part of the release text.
@@ -126,6 +136,7 @@ def keep(title, rule):
 def parse_feed(raw, source, category, rule, now, summary=False):
     root = ET.fromstring(raw)
     rows = []
+    max_age = WIRE_MAX_AGE if rule == "rules" else MAX_AGE
     for item in root.iter("item"):
         title = clean(item.findtext("title"))
         link = (item.findtext("link") or "").strip()
@@ -133,13 +144,29 @@ def parse_feed(raw, source, category, rule, now, summary=False):
             published = parsedate_to_datetime(item.findtext("pubDate") or "").astimezone(dt.timezone.utc)
         except (TypeError, ValueError):
             continue
-        if not title or not link.startswith("https://") or now - published > MAX_AGE or published > now + dt.timedelta(hours=1):
+        if not title or now - published > max_age or published > now + dt.timedelta(hours=1):
             continue
-        if not keep(title, rule):
+        if rule == "rules":
+            labels = news_rules.classify(title)
+            if labels is None:
+                continue
+            key = news_rules.repeat_key(title)
+            title = news_rules.strip_title(title)
+            if not link.startswith("https://"):
+                link = "https://www.financialjuice.com/home"
+            row_id = hashlib.sha1((source + ":" + title + published.isoformat()).encode()).hexdigest()[:16]
+            rows.append({"id": row_id, "source": source, "category": labels["category"],
+                         "title_en": title[:300], "url": link, "published_at": published.isoformat(),
+                         "want_summary": False, "repeat_key": key, "tickers": labels["tickers"],
+                         "issues": labels["issues"], "markets": labels["markets"]})
+            continue
+        if not link.startswith("https://") or not keep(title, rule):
             continue
         rows.append({"id": hashlib.sha1(link.encode()).hexdigest()[:16], "source": source,
                      "category": category, "title_en": title[:300], "url": link,
-                     "published_at": published.isoformat(), "want_summary": bool(summary)})
+                     "published_at": published.isoformat(), "want_summary": bool(summary),
+                     "tickers": news_rules.tickers_in(title), "issues": news_rules.issues_in(title),
+                     "markets": news_rules.markets_for(category, title)})
     return rows
 
 
@@ -250,17 +277,57 @@ def add_summaries(rows, fetcher=fetch):
             print("[us-macro-news] page_error %s %s" % (row["url"], type(exc).__name__), flush=True)
 
 
+def deepl_usage(*, api_key=None, opener=urllib.request.urlopen):
+    """DeepL's own counter for this billing period: (characters used, monthly limit)."""
+    api_key = (api_key or os.environ.get("DEEPL_API_KEY", "")).strip()
+    if not api_key:
+        raise RuntimeError("deepl_key_missing")
+    host = "api-free.deepl.com" if api_key.endswith(":fx") else "api.deepl.com"
+    request = urllib.request.Request("https://%s/v2/usage" % host, headers={
+        "Authorization": "DeepL-Auth-Key " + api_key, "User-Agent": "gaemiGTP-news/1.0"})
+    with opener(request, timeout=20) as response:
+        data = json.load(response)
+    return int(data["character_count"]), int(data["character_limit"])
+
+
+def translation_allowance(state, now, usage=deepl_usage):
+    """Characters we may still translate today: monthly limit / 31 per KST day, and never past
+    what is left of the month. Updates state["translate_budget"] for the new day."""
+    day = now.astimezone(KST).date().isoformat()
+    budget = state.get("translate_budget") if isinstance(state.get("translate_budget"), dict) else {}
+    if budget.get("day") != day:
+        budget = {"day": day, "chars": 0, "limit": budget.get("limit") or DEFAULT_MONTHLY_LIMIT}
+    month_left = None
+    try:
+        used, limit = usage()
+        if limit > 0:
+            budget["limit"] = limit
+            month_left = max(0, limit - used)
+    except Exception as exc:
+        print("[us-macro-news] usage_unavailable=%s" % (str(exc) or type(exc).__name__), flush=True)
+    state["translate_budget"] = budget
+    allowance = max(0, budget["limit"] // BUDGET_DAYS - budget["chars"])
+    return min(allowance, month_left) if month_left is not None else allowance
+
+
 def run(now=None, *, collector=collect, translator=translate, upload=upload_json, state_path=STATE_PATH,
-        page_fetcher=fetch):
+        page_fetcher=fetch, usage=deepl_usage):
     now = now or dt.datetime.now(dt.timezone.utc)
     state = read_state(state_path)
     items = [row for row in state.get("items") or [] if isinstance(row, dict) and row.get("id")]
     known = {row["id"] for row in items}
     fresh, seen = [], set()
-    for row in collector(now):
-        if row["id"] not in known and row["id"] not in seen:
-            seen.add(row["id"])
-            fresh.append(row)
+    # A burst of near-identical wire alerts: keep the first one in REPEAT_WINDOW.
+    recent_keys = {row.get("repeat_key") for row in items if row.get("repeat_key")
+                   and now - dt.datetime.fromisoformat(row["published_at"]) <= REPEAT_WINDOW}
+    for row in sorted(collector(now), key=lambda r: r["published_at"]):
+        key = row.get("repeat_key")
+        if row["id"] in known or row["id"] in seen or (key and key in recent_keys):
+            continue
+        seen.add(row["id"])
+        if key:
+            recent_keys.add(key)
+        fresh.append(row)
     # Published items still waiting for their summary (e.g. pages that failed, or older runs).
     pending = [row for row in items if row.get("want_summary", row.get("source") != "연준")
                and "summary_en" not in row and row.get("summary_tries", 0) < SUMMARY_TRIES
@@ -286,6 +353,27 @@ def run(now=None, *, collector=collect, translator=translate, upload=upload_json
             write_state(dict(state, items=items), state_path)
         print("[us-macro-news] no_new_items", flush=True)
         return {"status": "unchanged", "new": 0}
+    # Daily translation budget: official sources first, then wire headlines newest first.
+    allowance = translation_allowance(state, now, usage)
+    fresh = [r for r in fresh if r.get("source") != "FinancialJuice"] + sorted(
+        [r for r in fresh if r.get("source") == "FinancialJuice"], key=lambda r: r["published_at"], reverse=True)
+    chosen_fresh, chosen_todo, spend = [], [], 0
+    for row in todo:
+        if spend + len(row["summary_en"]) <= allowance:
+            chosen_todo.append(row)
+            spend += len(row["summary_en"])
+        else:
+            row.pop("summary_en", None)
+    for row in fresh:
+        if spend + len(row["title_en"]) <= allowance:
+            chosen_fresh.append(row)
+            spend += len(row["title_en"])
+    skipped = len(fresh) - len(chosen_fresh)
+    fresh, todo = chosen_fresh, chosen_todo
+    if not fresh and not todo:
+        write_state(dict(state, items=items), state_path)
+        print("[us-macro-news] daily_budget_used skipped=%d allowance=%d" % (skipped, allowance), flush=True)
+        return {"status": "budget", "new": 0}
     texts = [row["title_en"] for row in fresh] + [row["summary_en"] for row in todo]
     try:
         korean, provider = translator(texts)
@@ -302,9 +390,11 @@ def run(now=None, *, collector=collect, translator=translate, upload=upload_json
     items = sorted(items + fresh, key=lambda r: r["published_at"], reverse=True)[:KEEP_ITEMS]
     upload({"ok": True, "generated_at": now.isoformat(), "items": items}, OBJECT_KEY)
     state["items"] = items
+    state["translate_budget"]["chars"] += sum(len(t) for t in texts)
     write_state(state, state_path)
-    print("[us-macro-news] published new=%d summaries=%d total=%d chars=%d translator=%s" % (
-        len(fresh), len(todo), len(items), sum(len(t) for t in texts), provider), flush=True)
+    print("[us-macro-news] published new=%d summaries=%d total=%d chars=%d today=%d/%d skipped=%d translator=%s" % (
+        len(fresh), len(todo), len(items), sum(len(t) for t in texts), state["translate_budget"]["chars"],
+        state["translate_budget"]["limit"] // BUDGET_DAYS, skipped, provider), flush=True)
     return {"status": "published", "new": len(fresh)}
 
 

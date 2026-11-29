@@ -16,8 +16,8 @@
     '정책·규제':'정책','정책·관세':'정책','관세':'정책','국제정세':'국제','채권·환율':'채권','분석':AI_CATEGORY};
   const subOf = item => LEGACY[item.category] || item.category;
   const mainOf = item => SUBS['시장'].includes(subOf(item)) ? '시장' : '종목';
-  // 속보: a headline with no body text.
-  const isFlash = item => !String(item.body||'').trim() && !String(item.summary||'').trim();
+  // 속보: a one-line headline (no summary; the detail may still show the original wording).
+  const isFlash = item => !String(item.summary||'').trim();
   // Real articles only: setItems() supplies news; 개미지티피 articles come from the AI loader.
   let items = [];
   const favoriteTickers = new Set();
@@ -43,7 +43,8 @@
       url: typeof raw.url === 'string' && /^https:\/\//.test(raw.url) ? raw.url : '',
       tickers: Array.isArray(raw.tickers) ? raw.tickers.filter(x=>typeof x === 'string').slice(0,20) : [],
       issues: Array.isArray(raw.issues) ? raw.issues.filter(x=>typeof x === 'string').slice(0,20) : [],
-      industries: Array.isArray(raw.industries) ? raw.industries.filter(x=>typeof x === 'string').slice(0,20) : []
+      industries: Array.isArray(raw.industries) ? raw.industries.filter(x=>typeof x === 'string').slice(0,20) : [],
+      markets: Array.isArray(raw.markets) ? raw.markets.filter(x=>typeof x === 'string').slice(0,20) : []
     };
   }
   function timeText(item) {
@@ -186,6 +187,7 @@
       ${bodyHtml}
       ${item.issues?.length ? `<section class="gnw-detail-section"><h4>관련 이슈</h4><div class="gnw-chips">${chips(item.issues)}</div></section>` : ''}
       ${item.tickers?.length ? `<section class="gnw-detail-section"><h4>관련 종목</h4><div class="gnw-stock-list">${stockRows}</div></section>` : ''}
+      ${item.markets?.length ? `<section class="gnw-detail-section"><h4>관련 시장</h4><div class="gnw-chips">${chips(item.markets)}</div></section>` : ''}
       ${item.industries?.length ? `<section class="gnw-detail-section"><h4>관련 산업·테마</h4><div class="gnw-chips">${chips(item.industries)}</div></section>` : ''}
       ${item.url ? `<a class="gnw-source-link" href="${escape(item.url)}" target="_blank" rel="noopener noreferrer">기사 원문 ↗</a>` : ''}
     `;
