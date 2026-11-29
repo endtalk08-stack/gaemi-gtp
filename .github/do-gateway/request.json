@@ -1,1 +1,1 @@
-{"operation":"enable-timer","unit":"gaemigtp-us-econ-calendar.timer"}
+{"operation":"run","path":"ops/do-gateway/probe_econ_timer_state_20261129.py","request_id":"probe-econ-timer-20261129","timeout":60}
