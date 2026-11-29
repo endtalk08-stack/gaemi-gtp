@@ -1,58 +1,43 @@
-// Cloudflare Pages: Korean top stories (Google News RSS, all sections) for the 헤드라인 caption widget.
-// No DigitalOcean server and no R2: the feed is fetched at most once every 10 minutes per data
-// centre (edge cache) and the last good list is kept for a day in case Google is slow or down.
-const FEED = 'https://news.google.com/rss?hl=ko&gl=KR&ceid=KR:ko';
-const FRESH = 600;            // seconds
-const STALE = 86400;
-const MAX = 30;
+// Cloudflare Pages: Korean top stories for the 헤드라인 caption widget. Google refuses the feed
+// when fetched from Cloudflare, so the DigitalOcean job backend/kr_headlines.py reads Google News
+// every 10 minutes and writes R2; this only reads that object. Each data centre keeps the answer
+// for a minute (edge cache), so R2 reads do not grow with the number of viewers.
+const OBJECT_KEY = 'news/stocks/us/HEADLINES.json';
+const EDGE = 60;
+const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
-const decode = s => String(s || '')
-  .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&#039;|&apos;/g, "'")
-  .replace(/&amp;/g, '&').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-const tag = (xml, name) => { const m = xml.match(new RegExp('<' + name + '[^>]*>([\\s\\S]*?)</' + name + '>')); return m ? decode(m[1]) : ''; };
-
-export function parseFeed(xml) {
-  const items = [];
-  for (const block of String(xml).match(/<item>[\s\S]*?<\/item>/g) || []) {
-    const source = tag(block, 'source').slice(0, 40);
-    let title = tag(block, 'title');
-    // Google puts " - 언론사" at the end of the title; the source is shown separately.
-    if (source && title.endsWith(' - ' + source)) title = title.slice(0, -(source.length + 3)).trim();
-    const url = tag(block, 'link');
-    const published = Date.parse(tag(block, 'pubDate'));
-    if (!title || !/^https:\/\//.test(url)) continue;
-    items.push({ title: title.slice(0, 160), source, url: url.slice(0, 600),
-      published_at: Number.isFinite(published) ? new Date(published).toISOString() : null });
-    if (items.length >= MAX) break;
-  }
-  return items;
+export function cleanItems(items) {
+  return (Array.isArray(items) ? items : []).map(raw => {
+    const title = text(raw?.title, 160);
+    const url = text(raw?.url, 600);
+    if (!title || !/^https:\/\//.test(url)) return null;
+    return { title, source: text(raw.source, 40), url, published_at: text(raw.published_at, 40) || null };
+  }).filter(Boolean).slice(0, 30);
 }
 
-const json = (body, maxAge) => new Response(JSON.stringify(body), { headers: {
+const json = (body, maxAge, status = 200) => new Response(JSON.stringify(body), { status, headers: {
   'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=' + maxAge } });
 
-export async function onRequestGet({ request, waitUntil }) {
+export async function onRequestGet({ request, env, waitUntil }) {
   const cache = typeof caches !== 'undefined' ? caches.default : null;
-  const origin = new URL(request.url).origin;
-  const freshKey = new Request(origin + '/__cache/headlines/fresh');
-  const staleKey = new Request(origin + '/__cache/headlines/stale');
-  const hit = cache && await cache.match(freshKey);
+  const key = new Request(new URL(request.url).origin + '/__cache/headlines');
+  const hit = cache && await cache.match(key);
   if (hit) return hit;
+  if (!env.DATA_R2 || typeof env.DATA_R2.get !== 'function') {
+    return json({ ok: false, error: 'headlines_unavailable', items: [] }, 30, 503);
+  }
   try {
-    const response = await fetch(FEED, { headers: { 'User-Agent': 'gaemiGTP-headlines/1.0' }, cf: { cacheTtl: FRESH } });
-    if (!response.ok) throw new Error('feed_' + response.status);
-    const items = parseFeed(await response.text());
-    if (!items.length) throw new Error('feed_empty');
-    const body = { ok: true, generated_at: new Date().toISOString(), items };
+    const object = await env.DATA_R2.get(OBJECT_KEY);
+    if (!object) return json({ ok: true, generated_at: null, items: [] }, 30);
+    const data = await object.json();
+    const body = { ok: true, generated_at: text(data?.generated_at, 40) || null, items: cleanItems(data?.items) };
+    const response = json(body, EDGE);
     if (cache) {
-      const put = Promise.all([cache.put(freshKey, json(body, FRESH)), cache.put(staleKey, json(body, STALE))]);
+      const put = cache.put(key, response.clone());
       if (waitUntil) waitUntil(put); else await put;
     }
-    return json(body, 120);
+    return response;
   } catch (_) {
-    const stale = cache && await cache.match(staleKey);
-    if (stale) return stale;
-    return json({ ok: false, error: 'headlines_unavailable', items: [] }, 60);
+    return json({ ok: false, error: 'headlines_unavailable', items: [] }, 30, 502);
   }
 }
