@@ -176,4 +176,54 @@ def classify(raw_title):
     # after the news can be measured later.
     if not tickers and not markets:
         return None
-    return {"category": category, "issues": issues_in(title), "tickers": tickers, "markets": markets}
+    return {"category": category, "issues": issues_in(title), "tickers": tickers, "markets": markets,
+            "keyword": keyword_for(title, category)}
+
+
+# ---- 키워드: a short Toss-style label for boards where a full title does not fit (no AI) ----
+KEYWORDS = [
+    (r"\bupgrade", "투자의견 상향"), (r"\bdowngrade", "투자의견 하향"),
+    (r"(raises?|lifts?|hikes?|boosts?|increases?)\b.*\b(price target|PT)\b|\b(price target|PT)\b.*\b(raised|to \$)", "목표가 상향"),
+    (r"(cuts?|lowers?|reduces?|trims?)\b.*\b(price target|PT)\b|\b(price target|PT)\b.*\b(cut|lowered)", "목표가 하향"),
+    (r"\b(beats?|tops?|exceeds?|above) (estimates?|expectations|forecasts?|consensus)", "실적 서프라이즈"),
+    (r"\b(miss(es)?|below) (estimates?|expectations|forecasts?|consensus)", "실적 쇼크"),
+    (r"\b(raises?|lifts?|boosts?) (its )?(full[- ]year )?(guidance|outlook|forecast)", "가이던스 상향"),
+    (r"\b(cuts?|lowers?|slashes?) (its )?(full[- ]year )?(guidance|outlook|forecast)", "가이던스 하향"),
+    (r"\b(counter)?sues?\b|\bsued\b|\blawsuit\b", "소송"), (r"\bantitrust\b", "반독점"),
+    (r"\bprobe\b|\binvestigat", "당국 조사"), (r"\bfined?\b|\bpenalty\b", "벌금"), (r"\brecall", "리콜"),
+    (r"\bhack|\bbreach", "해킹"),
+    (r"\bmerger\b|\bmerge\b", "합병"), (r"\bacqui|\btakeover\b|\bbuyout\b", "인수"),
+    (r"\bCEO\b|\bresign|\bsteps? down\b", "경영진 교체"), (r"\blayoff|\bjob cuts?\b", "감원"),
+    (r"\bbuyback\b|\brepurchase\b", "자사주 매입"), (r"\bdividend\b", "배당"), (r"\boffering\b", "증자"),
+    (r"\bstock split\b", "주식 분할"), (r"\bconsolidation\b|\breverse split\b", "주식 병합"),
+    (r"\bcontract\b|\border\b", "수주"), (r"\bpartnership\b|\balliance\b|\bpartners? with\b", "제휴"),
+    (r"\bFDA\b.*\bapprov|\bapprov\w*\b.*\bFDA\b", "FDA 승인"), (r"\blaunch|\bunveil", "신제품"),
+    (r"\bBlackwell\b|\bGPUs?\b|\bAI chips?\b", "AI 칩"),
+    (r"\bdeal\b|\bagreement\b|\blease|\bleasing\b", "계약"),
+    (r"\btariffs?\b", "관세"), (r"\bexport (curbs|controls)\b", "수출 통제"), (r"\bsanctions?\b", "제재"),
+    (r"\bHormuz\b", "호르무즈"), (r"\btanker\b|\bvessel\b|\bcargo ship\b|\bUKMTO\b|\bshipping\b", "해상 리스크"),
+    (r"\bmissiles?\b|\bdrones?\b|\bstrikes?\b|\battack|\bintercept", "군사 충돌"),
+    (r"\bOPEC\b", "OPEC"), (r"\b(crude|WTI|Brent)\b.*\bsettle", "유가 마감"), (r"\bsettle.*\b(gasoline|diesel|natural gas)\b", "에너지 선물 마감"),
+    (r"\bgold\b", "금값"), (r"\brate cut", "금리 인하"), (r"\brate hike", "금리 인상"), (r"\bFOMC\b", "FOMC"),
+    (r"\bPowell\b", "파월 발언"), (r"\bCPI\b|\binflation\b", "물가"), (r"\bpayrolls\b|\bjobless\b|\bunemployment\b", "고용"),
+    (r"\bGDP\b", "GDP"), (r"\byields?\b", "국채 금리"),
+]
+KEYWORDS = [(re.compile(p, re.I), k) for p, k in KEYWORDS]
+# Company words only label stock news; market words only label market news
+# ("missile launched" is not a product launch, a "ceasefire deal" is not a contract).
+STOCK_ONLY = {"투자의견 상향", "투자의견 하향", "목표가 상향", "목표가 하향", "실적 서프라이즈", "실적 쇼크",
+              "가이던스 상향", "가이던스 하향", "소송", "반독점", "당국 조사", "벌금", "리콜", "해킹", "합병", "인수",
+              "경영진 교체", "감원", "자사주 매입", "배당", "증자", "주식 분할", "주식 병합", "수주", "제휴",
+              "FDA 승인", "신제품", "AI 칩", "계약"}
+MARKET_CATEGORIES = {"지수", "지표", "연준", "정책", "국제", "채권", "원자재"}
+
+
+def keyword_for(title, category):
+    """Short label for a headline, or "" when no listed phrase fits (never forced)."""
+    market = category in MARKET_CATEGORIES
+    for pattern, word in KEYWORDS:
+        if (word in STOCK_ONLY) == market:
+            continue
+        if pattern.search(title or ""):
+            return word
+    return ""
