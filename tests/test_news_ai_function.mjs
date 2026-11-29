@@ -96,15 +96,19 @@ test('economic calendar: keeps clean events and number strings only', async () =
   assert.deepEqual(await (await calendar({ env: env(null) })).json(), { ok: true, generated_at: null, items: [] });
 });
 
-test('headlines: Google News RSS titles without the trailing source, https links only, at most 30', async () => {
-  const { parseFeed } = await import('../functions/news/headlines.js');
-  const item = (t, s, link) => `<item><title>${t} - ${s}</title><link>${link}</link><pubDate>Sun, 29 Nov 2026 06:00:00 GMT</pubDate><source url="https://x">${s}</source></item>`;
-  const xml = '<rss><channel>' + item('대구 도심 물들인 푸른 물결…라이온즈 우승 카퍼레이드(종합)', '연합뉴스', 'https://news.google.com/a')
-    + item('링크 이상', 'X', 'javascript:alert(1)') + item('A &amp; B &quot;인용&quot;', 'KBS 뉴스', 'https://news.google.com/b')
-    + Array.from({ length: 40 }, (_, i) => item('기사' + i, '언론사', 'https://news.google.com/c' + i)).join('') + '</channel></rss>';
-  const items = parseFeed(xml);
-  assert.equal(items.length, 30);
-  assert.deepEqual([items[0].title, items[0].source], ['대구 도심 물들인 푸른 물결…라이온즈 우승 카퍼레이드(종합)', '연합뉴스']);
-  assert.equal(items[1].title, 'A & B "인용"');
-  assert.equal(items[0].published_at, '2026-11-29T06:00:00.000Z');
+test('headlines: reads the server-written R2 list, https links only, at most 30', async () => {
+  const { onRequestGet: headlines } = await import('../functions/news/headlines.js');
+  const env = data => ({ DATA_R2: { get: async key => {
+    assert.equal(key, 'news/stocks/us/HEADLINES.json');
+    return data === null ? null : { json: async () => data };
+  } } });
+  const items = [{ title: '대구 도심 물들인 푸른 물결…라이온즈 우승 카퍼레이드(종합)', source: '연합뉴스', url: 'https://news.google.com/a' },
+    { title: '링크 이상', source: 'X', url: 'javascript:alert(1)' },
+    ...Array.from({ length: 40 }, (_, i) => ({ title: '기사' + i, source: '언론사', url: 'https://news.google.com/c' + i }))];
+  const body = await (await headlines({ request: new Request('https://x.test/news/headlines'), env: env({ ok: true, items }) })).json();
+  assert.equal(body.items.length, 30);
+  assert.deepEqual([body.items[0].title, body.items[0].source], ['대구 도심 물들인 푸른 물결…라이온즈 우승 카퍼레이드(종합)', '연합뉴스']);
+  assert.ok(!body.items.some(i => i.title === '링크 이상'));
+  const empty = await (await headlines({ request: new Request('https://x.test/news/headlines'), env: env(null) })).json();
+  assert.deepEqual(empty, { ok: true, generated_at: null, items: [] });
 });
