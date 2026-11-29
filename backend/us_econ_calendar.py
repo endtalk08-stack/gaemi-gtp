@@ -258,6 +258,68 @@ def ko_number(value, scale, unit):
     return sign + text + (" 달러" if unit == "$" else "")
 
 
+def _diff_text(a, b, raw):
+    """Size of a gap: 3만 (33%) for levels, 0.2%p for rates."""
+    unit, scale = raw.get("unit"), raw.get("scale")
+    if unit == "%":
+        return ("%.2f" % abs(a - b)).rstrip("0").rstrip(".") + "%p"
+    gap = ko_number(abs(a - b), scale, unit)
+    if b and gap:
+        return "%s(%s%%)" % (gap, ("%.1f" % (abs(a - b) / abs(b) * 100)).rstrip("0").rstrip("."))
+    return gap or ""
+
+
+def _ro(text):
+    """'12만' -> '12만으로', '3%' -> '3%로', '-1,495억 달러' -> '-1,495억 달러로' (as read aloud)."""
+    last = (text or "").rstrip()[-1:]
+    if last.isdigit():
+        return text + ("으로" if last in "036" else "로")
+    if "가" <= last <= "힣":
+        code = (ord(last) - 0xAC00) % 28
+        return text + ("으로" if code and code != 8 else "로")     # 8 = ㄹ
+    return text + "로"
+
+
+def _gwa(text):
+    """'(16만 5천)' -> '과', '(0.5%)' -> '와' (as read aloud)."""
+    last = (text or "").rstrip(") ")[-1:]
+    if last.isdigit():
+        return "과" if last in "013678" else "와"
+    if "가" <= last <= "힣":
+        return "과" if (ord(last) - 0xAC00) % 28 else "와"
+    return "와"
+
+
+def release_body(name, raw, actual, forecast, previous):
+    """Two plain sentences: against the forecast, then against the previous release."""
+    from backend.haeyo import _batchim
+    hangul = [c for c in name if "가" <= c <= "힣"]
+    topic = name + ("은" if hangul and _batchim(hangul[-1]) else "는")
+    out = []
+    try:
+        a = float(raw.get("actual"))
+    except (TypeError, ValueError):
+        return "%s %s 발표됐어요." % (topic, _ro(actual))
+    try:
+        f = float(raw.get("forecast"))
+        if a == f:
+            out.append("%s %s 예상과 같았어요." % (topic, _ro(actual)))
+        else:
+            out.append("%s %s 예상(%s)보다 %s %s." % (topic, _ro(actual), forecast, _diff_text(a, f, raw),
+                                                    "높았어요" if a > f else "낮았어요"))
+    except (TypeError, ValueError):
+        out.append("%s %s 발표됐어요." % (topic, _ro(actual)))
+    try:
+        b = float(raw.get("previous"))
+        if a == b:
+            out.append("이전(%s)%s 같았어요." % (previous, _gwa(previous)))
+        else:
+            out.append("이전(%s)보다 %s %s." % (previous, _diff_text(a, b, raw), "높아졌어요" if a > b else "낮아졌어요"))
+    except (TypeError, ValueError):
+        pass
+    return " ".join(out)
+
+
 def release_news(item):
     """'미국 비농업 고용 12만, 예상(9만)보다 높았어요' + a 발표·예상·이전 line."""
     raw = item.get("raw") or {}
@@ -285,7 +347,8 @@ def release_news(item):
     return {
         "id": hashlib.sha1(("econ:" + item["id"] + ":" + item["time"]).encode()).hexdigest()[:16],
         "source": "개미지티피", "category": "지표", "title": title,
-        "summary": "발표 %s · 예상 %s · 이전 %s" % (actual, forecast or "–", previous or "–"),
+        "summary": release_body(item["title"], raw, actual, forecast, previous) +
+                   " (발표 %s · 예상 %s · 이전 %s)" % (actual, forecast or "–", previous or "–"),
         "url": "", "published_at": item["time"].replace("Z", "+00:00"),
         "tickers": [], "issues": news_rules.issues_in(item.get("en", "")),
         "markets": news_rules.markets_for("지표", item.get("en", "")),
