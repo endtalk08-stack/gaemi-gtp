@@ -7,7 +7,7 @@ const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, 
 const value = v => (typeof v === 'string' && /^[-+0-9.,%KMBT]{1,16}$/.test(v.trim()) ? v.trim() : null);
 
 function cleanItem(raw) {
-  const title = text(raw?.title, 60);
+  const title = text(raw?.title, 70);
   const time = text(raw?.time, 40);
   if (!title || Number.isNaN(Date.parse(time))) return null;
   if (raw.kind === 'earnings') {
@@ -15,6 +15,13 @@ function cleanItem(raw) {
       id: text(raw.id, 40), kind: 'earnings', time, title,
       session: raw.session === 'before' || raw.session === 'after' ? raw.session : null,
       eps_actual: value(raw.eps_actual), eps_forecast: value(raw.eps_forecast)
+    };
+  }
+  if (raw.kind === 'dividend' || raw.kind === 'ipo') {
+    // 배당: actual = this dividend, previous = the last one. IPO: actual = offer price, forecast = range.
+    return {
+      id: text(raw.id, 40), kind: raw.kind, time, title,
+      actual: value(raw.actual), forecast: value(raw.forecast), previous: value(raw.previous)
     };
   }
   return {

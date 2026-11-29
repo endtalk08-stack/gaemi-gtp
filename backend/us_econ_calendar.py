@@ -580,8 +580,21 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
                 print("[us-econ-calendar] analyst_news=%d" % len(fresh_analyst), flush=True)
         except Exception as exc:
             print("[us-econ-calendar] analyst_error=%s" % (str(exc) or type(exc).__name__), flush=True)
+    # 배당 / IPO: schedule rows and own news, every 6 hours (backend/us_corp_calendar.py).
+    corp = state.get("corp") if isinstance(state.get("corp"), list) else []
+    if reason == "hourly":
+        try:
+            from backend import us_corp_calendar
+            start, end = window(now)
+            corp, corp_news, used = us_corp_calendar.update(state, now, start, end)
+            state["requests"] = state.get("requests", 0) + used
+            if corp_news:
+                add_news(state, corp_news, now, upload)
+                print("[us-econ-calendar] corp_news=%d" % len(corp_news), flush=True)
+        except Exception as exc:
+            print("[us-econ-calendar] corp_error=%s" % (str(exc) or type(exc).__name__), flush=True)
     upload({"ok": True, "generated_at": now.isoformat(),
-            "items": sorted(items + earnings, key=lambda i: i["time"])}, OBJECT_KEY)
+            "items": sorted(items + earnings + corp, key=lambda i: i["time"])}, OBJECT_KEY)
     state.update(items=items, earnings=earnings, names=cache)
     if reason != "earnings_due":
         state["fetched_at"] = now.isoformat()
