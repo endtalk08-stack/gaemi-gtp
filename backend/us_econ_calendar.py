@@ -9,6 +9,13 @@ One request covers this month (from the 1st, KST) for 40 days, US only, importan
 Once an hour a second request brings the earnings calendar for the same window; only the US
 companies in backend/us_earnings_names.py are kept (no Canadian banks, Toyota, Alibaba ...),
 reported (EPS 발표/예상) and upcoming (예상), with 장 전 / 장 후.
+Inside a release window (10 minutes before to 3 hours after, EPS not in yet) the earnings calendar
+is asked every 15 minutes instead of hourly.
+
+개미지티피 own news (R2 news/stocks/us/OWNNEWS.json, shown in the news widget):
+  * 경제지표 발표 — when an economic actual arrives (within 3 hours of its time);
+  * 실적 발표 — when a company's EPS arrives (within 6 hours): EPS and revenue vs forecast.
+Template sentences only; each release becomes one news item once.
 
 Only indicators in NAMES are shown, under their Korean name (that list is the filter: mortgage
 rates, pork exports, bill auctions and the like are left out). A high-importance indicator that is
@@ -170,10 +177,10 @@ def build_earnings(rows, now):
             continue
         name = name_for(symbol, row.get("description"))
         events = [(row.get("earnings_release_date"), row.get("earnings_release_time"), row.get("earnings_per_share_fq"),
-                   row.get("earnings_per_share_forecast_fq")),
+                   row.get("earnings_per_share_forecast_fq"), row.get("revenue_fq"), row.get("revenue_forecast_fq")),
                   (row.get("earnings_release_next_date"), row.get("earnings_release_next_time"), None,
-                   row.get("earnings_per_share_forecast_next_fq"))]
-        for when, session, actual, forecast in events:
+                   row.get("earnings_per_share_forecast_next_fq"), None, row.get("revenue_forecast_next_fq"))]
+        for when, session, actual, forecast, revenue, revenue_forecast in events:
             if not isinstance(when, (int, float)) or not start <= when <= end:
                 continue
             day = dt.datetime.fromtimestamp(when, KST).date().isoformat()
@@ -182,7 +189,9 @@ def build_earnings(rows, now):
             seen.add((name, day))
             out.append({"id": "er:" + ticker + ":" + day, "kind": "earnings", "title": name,
                         "time": dt.datetime.fromtimestamp(when, dt.timezone.utc).isoformat().replace("+00:00", "Z"),
-                        "session": sessions.get(session), "eps_actual": eps(actual), "eps_forecast": eps(forecast)})
+                        "session": sessions.get(session), "eps_actual": eps(actual), "eps_forecast": eps(forecast),
+                        # For the 실적 발표 news (the schedule widget shows EPS only).
+                        "ticker": ticker, "revenue": revenue, "revenue_forecast": revenue_forecast})
     return sorted(out, key=lambda i: i["time"])
 
 
@@ -282,6 +291,61 @@ def release_news(item):
     }
 
 
+EARNINGS_NEWS_WINDOW = dt.timedelta(hours=6)
+EARNINGS_DUE_BEFORE = dt.timedelta(minutes=10)
+EARNINGS_DUE_AFTER = dt.timedelta(hours=3)
+EARNINGS_DUE_EVERY = dt.timedelta(minutes=15)
+
+
+def earnings_news(item):
+    """'엔비디아, 장 후 실적 발표: EPS 2.68달러로 예상(2.49달러)보다 높았어요' + EPS / 매출 line."""
+    actual, forecast = item.get("eps_actual"), item.get("eps_forecast")
+    if actual is None:
+        return None
+    when = {"after": "장 후 ", "before": "장 전 "}.get(item.get("session"), "")
+    head = "%s, %s실적 발표: EPS %s달러" % (item["title"], when, actual)
+    try:
+        a, f = float(actual), float(forecast)
+        verdict = "높았어요" if a > f else "낮았어요" if a < f else None
+        title = head + ("로 예상(%s달러)보다 %s" % (forecast, verdict) if verdict else ", 예상과 같았어요")
+        keyword = "실적 서프라이즈" if a > f else "실적 쇼크" if a < f else "실적 부합"
+    except (TypeError, ValueError):
+        title, keyword = head, "실적 발표"
+    summary = "EPS 발표 %s달러 · 예상 %s" % (actual, (forecast + "달러") if forecast else "–")
+    revenue = ko_number(item.get("revenue"), None, "$")
+    if revenue:
+        summary += " / 매출 %s · 예상 %s" % (revenue, ko_number(item.get("revenue_forecast"), None, "$") or "–")
+    import hashlib
+    return {
+        "id": hashlib.sha1(("earn:" + item["id"]).encode()).hexdigest()[:16],
+        "source": "개미지티피", "category": "실적", "title": title, "summary": summary, "url": "",
+        "published_at": item["time"].replace("Z", "+00:00"), "tickers": [item.get("ticker")] if item.get("ticker") else [],
+        "issues": ["#실적"], "markets": [], "keyword": keyword,
+    }
+
+
+def new_earnings(previous, current, now):
+    """Earnings whose EPS just arrived (was empty, or the row is new) within EARNINGS_NEWS_WINDOW."""
+    before = {i.get("id"): i.get("eps_actual") for i in previous or []}
+    out = []
+    for item in current:
+        if item.get("eps_actual") is None or before.get(item["id"]) is not None:
+            continue
+        when = dt.datetime.fromisoformat(item["time"].replace("Z", "+00:00"))
+        if dt.timedelta(0) <= now - when <= EARNINGS_NEWS_WINDOW:
+            out.append(item)
+    return out
+
+
+def add_news(state, fresh, now, upload):
+    news = state.get("news") if isinstance(state.get("news"), list) else []
+    known = {n["id"] for n in news}
+    news = sorted(news + [n for n in fresh if n["id"] not in known],
+                  key=lambda n: n["published_at"], reverse=True)[:NEWS_KEEP]
+    upload({"ok": True, "generated_at": now.isoformat(), "items": news}, NEWS_KEY)
+    state["news"] = news
+
+
 def new_releases(previous_items, items, now):
     """Items whose actual value just arrived (it was empty, or the item is new) within NEWS_WINDOW."""
     before = {i.get("id"): i.get("actual") for i in previous_items or []}
@@ -310,6 +374,14 @@ def should_fetch(state, now):
         when = dt.datetime.fromisoformat(item["time"].replace("Z", "+00:00"))
         if item.get("actual") is None and when - DUE_BEFORE <= now <= when + DUE_AFTER and now - last >= DUE_EVERY:
             return True, "release_due"
+    # An earnings release window (EPS not in yet): the earnings calendar every 15 minutes.
+    last_earn = state.get("earnings_fetched_at")
+    last_earn = dt.datetime.fromisoformat(last_earn) if last_earn else None
+    for item in state.get("earnings") or []:
+        when = dt.datetime.fromisoformat(item["time"].replace("Z", "+00:00"))
+        if (item.get("eps_actual") is None and when - EARNINGS_DUE_BEFORE <= now <= when + EARNINGS_DUE_AFTER
+                and (last_earn is None or now - last_earn >= EARNINGS_DUE_EVERY)):
+            return True, "earnings_due"
     return False, "not_due"
 
 
@@ -343,36 +415,42 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
     if translate_names is None:
         from backend.us_macro_news import translate
         translate_names = lambda names: translate(names)[0]
-    state["requests"] = state.get("requests", 0) + 1
-    try:
-        rows = fetcher(now)
-    except Exception as exc:
-        write_state(state, state_path)
-        print("[us-econ-calendar] fetch_error=%s" % (str(exc) or type(exc).__name__), flush=True)
-        return {"status": "fetch_failed"}
     cache = state.get("names") if isinstance(state.get("names"), dict) else {}
-    items = build(rows, cache, translate_names)
+    if reason == "earnings_due":
+        rows, items = [], state.get("items") or []        # economic events unchanged this time
+    else:
+        state["requests"] = state.get("requests", 0) + 1
+        try:
+            rows = fetcher(now)
+        except Exception as exc:
+            write_state(state, state_path)
+            print("[us-econ-calendar] fetch_error=%s" % (str(exc) or type(exc).__name__), flush=True)
+            return {"status": "fetch_failed"}
+        items = build(rows, cache, translate_names)
     # 경제지표 발표 뉴스 for releases that just arrived.
     fresh_news = [n for n in (release_news(i) for i in new_releases(state.get("items"), items, now)) if n]
     if fresh_news:
-        news = state.get("news") if isinstance(state.get("news"), list) else []
-        known = {n["id"] for n in news}
-        news = sorted(news + [n for n in fresh_news if n["id"] not in known],
-                      key=lambda n: n["published_at"], reverse=True)[:NEWS_KEEP]
-        upload({"ok": True, "generated_at": now.isoformat(), "items": news}, NEWS_KEY)
-        state["news"] = news
+        add_news(state, fresh_news, now, upload)
         print("[us-econ-calendar] release_news=%d" % len(fresh_news), flush=True)
-    # Earnings: once an hour (not on the extra calls around an economic release).
-    earnings = state.get("earnings") if isinstance(state.get("earnings"), list) else []
-    if reason == "hourly":
-        state["requests"] += 1
+    # Earnings: hourly, and every 15 minutes inside a release window (not on economic-release calls).
+    previous_earnings = state.get("earnings") if isinstance(state.get("earnings"), list) else []
+    earnings = previous_earnings
+    if reason in ("hourly", "earnings_due"):
+        state["requests"] = state.get("requests", 0) + 1
         try:
             earnings = build_earnings(earnings_fetcher(now), now)
+            state["earnings_fetched_at"] = now.isoformat()
         except Exception as exc:
             print("[us-econ-calendar] earnings_error=%s" % (str(exc) or type(exc).__name__), flush=True)
+        fresh_earn = [n for n in (earnings_news(i) for i in new_earnings(previous_earnings, earnings, now)) if n]
+        if fresh_earn:
+            add_news(state, fresh_earn, now, upload)
+            print("[us-econ-calendar] earnings_news=%d" % len(fresh_earn), flush=True)
     upload({"ok": True, "generated_at": now.isoformat(),
             "items": sorted(items + earnings, key=lambda i: i["time"])}, OBJECT_KEY)
-    state.update(items=items, earnings=earnings, names=cache, fetched_at=now.isoformat())
+    state.update(items=items, earnings=earnings, names=cache)
+    if reason != "earnings_due":
+        state["fetched_at"] = now.isoformat()
     write_state(state, state_path)
     print("[us-econ-calendar] published=%d of %d earnings=%d reason=%s requests_today=%d" % (
         len(items), len(rows), len(earnings), reason, state["requests"]), flush=True)

@@ -156,3 +156,48 @@ class ReleaseNewsTest(unittest.TestCase):
         self.assertEqual(job.ko_number(195, "K", None), "19만 5천")
         self.assertEqual(job.ko_number(0.3, None, "%"), "0.3%")
         self.assertEqual(job.ko_number(55.3, None, None), "55.3")
+
+
+class EarningsNewsTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.state = Path(self.tmp.name) / "state.json"
+        self.uploads = []
+        self.earn_calls = 0
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_at(self, now, earn_rows):
+        def earnings_fetcher(n):
+            self.earn_calls += 1
+            return earn_rows
+        return job.run(now, fetcher=lambda n: [], upload=lambda p, k: self.uploads.append((k, p)),
+                       translate_names=lambda names: names, state_path=self.state, earnings_fetcher=earnings_fetcher)
+
+    def test_news_when_eps_arrives_and_15_minute_window(self):
+        release = dt.datetime(2026, 12, 2, 21, 5, tzinfo=dt.timezone.utc)      # 장 후 (06:05 KST)
+        pending = [{"symbol": "NASDAQ:CRWD", "description": "CrowdStrike", "market_cap_basic": 2e11,
+                    "earnings_release_next_date": int(release.timestamp()), "earnings_release_next_time": 1,
+                    "earnings_per_share_forecast_next_fq": 0.3607, "revenue_forecast_next_fq": 1642298892}]
+        reported = [{"symbol": "NASDAQ:CRWD", "description": "CrowdStrike", "market_cap_basic": 2e11,
+                     "earnings_release_date": int(release.timestamp()), "earnings_release_time": 1,
+                     "earnings_per_share_fq": 0.41, "earnings_per_share_forecast_fq": 0.3607,
+                     "revenue_fq": 1701000000, "revenue_forecast_fq": 1642298892}]
+        self.run_at(release - dt.timedelta(hours=2), pending)                # hourly: release scheduled
+        self.run_at(release + dt.timedelta(minutes=5), pending)              # hourly again (2 hours later)
+        self.assertEqual(self.earn_calls, 2)
+        out = self.run_at(release + dt.timedelta(minutes=20), pending)        # inside the window, EPS not in
+        self.assertEqual(self.earn_calls, 3)
+        self.assertEqual(self.run_at(release + dt.timedelta(minutes=25), pending)["reason"], "not_due")   # < 15 min
+        self.run_at(release + dt.timedelta(minutes=40), reported)
+        self.assertEqual(self.earn_calls, 4)
+        news = [p for k, p in self.uploads if k == job.NEWS_KEY][-1]["items"]
+        self.assertEqual(news[0]["title"], "크라우드스트라이크, 장 후 실적 발표: EPS 0.41달러로 예상(0.36달러)보다 높았어요")
+        self.assertEqual(news[0]["summary"], "EPS 발표 0.41달러 · 예상 0.36달러 / 매출 17억 달러 · 예상 16억 달러")
+        self.assertEqual((news[0]["category"], news[0]["tickers"], news[0]["keyword"]), ("실적", ["CRWD"], "실적 서프라이즈"))
+        # EPS in: no more 15-minute calls, and the news is not repeated.
+        calls = self.earn_calls
+        self.run_at(release + dt.timedelta(minutes=60), reported)
+        self.assertEqual(self.earn_calls, calls)
+        self.assertEqual(len([k for k, _ in self.uploads if k == job.NEWS_KEY]), 1)
