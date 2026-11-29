@@ -21,6 +21,7 @@ from pathlib import Path
 API = "https://api.tradingviewapi.com/api/news/"
 CATEGORIES = ("stock", "etf", "crypto", "economic", "bond", "futures", "forex", "index")
 LANGS = ("ko", "en")
+US_ONLY = {"stock"}                         # every other category: all countries
 EVERY = dt.timedelta(minutes=60)
 KEEP = dt.timedelta(days=7)
 STATE_PATH = Path("/var/lib/gaemigtp-news/tv-news-raw.json")
@@ -40,7 +41,10 @@ def fetch(category, lang, *, key=None, opener=urllib.request.urlopen):
     key = key or api_key()
     if not key:
         raise RuntimeError("tradingview_key_missing")
-    url = API + category + "?" + urllib.parse.urlencode({"lang": lang})
+    params = {"lang": lang}
+    if category in US_ONLY:
+        params["market_country"] = "US"      # stock news: US companies only (no ASX / NSE small caps)
+    url = API + category + "?" + urllib.parse.urlencode(params)
     request = urllib.request.Request(url, headers={"Authorization": "Bearer " + key, "User-Agent": "gaemiGTP-news/1.0"})
     with opener(request, timeout=30) as response:
         data = json.load(response)

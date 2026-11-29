@@ -34,5 +34,29 @@ class CollectTest(unittest.TestCase):
         self.assertEqual(job.run(NOW + dt.timedelta(minutes=61), fetcher=fake, state_path=path, publisher=lambda *a: None)["status"], "collected")
 
 
+class UrlTest(unittest.TestCase):
+    def test_only_stock_news_is_limited_to_us(self):
+        seen = []
+
+        class Resp:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self, *a): return b'{"data": {"items": []}}'
+
+        def opener(request, timeout):
+            seen.append(request.full_url)
+            return Resp()
+        import json as _json
+        saved = _json.load
+        _json.load = lambda r: _json.loads(r.read())
+        try:
+            job.fetch("stock", "en", key="k", opener=opener)
+            job.fetch("crypto", "en", key="k", opener=opener)
+        finally:
+            _json.load = saved
+        self.assertIn("market_country=US", seen[0])
+        self.assertNotIn("market_country", seen[1])
+
+
 if __name__ == "__main__":
     unittest.main()
