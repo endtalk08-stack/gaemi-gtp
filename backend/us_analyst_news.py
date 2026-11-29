@@ -60,6 +60,59 @@ def _ticker(item):
     return None
 
 
+def _obj(word):
+    """'매수' -> "'매수'를", '비중확대' -> "'비중확대'를", '보유' -> "'보유'를" (final consonant decides)."""
+    from backend.haeyo import _batchim
+    return "'%s'%s" % (word, "을" if word and _batchim(word[-1]) else "를")
+
+
+def _ro(word):
+    from backend.haeyo import _batchim
+    last = word[-1:] if word else ""
+    code = (ord(last) - 0xAC00) % 28 if "가" <= last <= "힣" else 0
+    return "'%s'%s" % (word, "으로" if code and code != 8 else "로")
+
+
+def _num(text):
+    return float(str(text).replace(",", ""))
+
+
+def broker_body(name, firm, rating_from, rating_to, act, p0, p1, pact):
+    """'Needham, 레딧 목표주가를 150달러에서 110달러로 26.7% 내렸어요. 투자의견 '매수'는 유지했어요.'"""
+    out = []
+    if p0 and p1 and pact in ("상향", "하향"):
+        try:
+            pct = ("%.1f" % (abs(_num(p1) - _num(p0)) / _num(p0) * 100)).rstrip("0").rstrip(".") + "% "
+        except (ValueError, ZeroDivisionError):
+            pct = ""
+        out.append("%s, %s 목표주가를 %s달러에서 %s달러로 %s%s." % (
+            firm, name, p0, p1, pct, "올렸어요" if pact == "상향" else "내렸어요"))
+    elif p1:
+        out.append("%s, %s 목표주가 %s달러를 %s." % (firm, name, p1, "새로 제시했어요" if pact == "제시" else "유지했어요"))
+    rating_from = (rating_from or "").strip()
+    if rating_to:
+        verb = "올렸어요" if act == "상향" else "내렸어요" if act == "하향" else "바꿨어요"
+        out.append("투자의견은 '%s'에서 %s %s." % (rating_from, _ro(rating_to.strip()), verb))
+    elif act == "신규":
+        lead = "투자의견" if out else "%s, %s 투자의견" % (firm, name)
+        out.append("%s %s 분석을 새로 시작했어요." % (lead, _ro(rating_from)))
+    elif rating_from:
+        lead = "투자의견" if out else "%s, %s 투자의견" % (firm, name)
+        out.append("%s %s 유지했어요." % (lead, _obj(rating_from)))
+    return " ".join(out)
+
+
+def consensus_body(name, price, up, upside):
+    """'AXT 평균 목표주가가 82.77달러로 내려갔어요. 현재가보다 128% 높은 수준이에요.'"""
+    text = "%s 애널리스트 평균 목표주가가 %s달러로 %s." % (name, price, "올라갔어요" if up else "내려갔어요")
+    try:
+        u = _num(upside)
+        text += " 현재가보다 %s%% %s 수준이에요." % (str(upside).lstrip("-"), "높은" if u >= 0 else "낮은")
+    except ValueError:
+        pass
+    return text
+
+
 def build(item):
     """One TradingView analyst item -> our news row, or None when it is not one we use."""
     from backend.us_earnings_names import KO
@@ -92,7 +145,8 @@ def build(item):
             keyword = ""
         if m.group("to"):
             keyword = "투자의견 상향" if m.group("act") == "상향" else "투자의견 하향" if m.group("act") == "하향" else keyword
-        summary = "증권사 %s · 투자의견 %s%s" % (firm, rating, (" · 목표주가 %s달러" % p1) if p1 else "")
+        facts = "증권사 %s · 투자의견 %s%s" % (firm, rating, (" · 목표주가 %s달러" % p1) if p1 else "")
+        summary = broker_body(name, firm, m.group("from"), m.group("to"), m.group("act"), p0, p1, pact) + " (" + facts
         source_note = "TradingView"
     else:
         m = CONSENSUS.match(title)
@@ -102,13 +156,14 @@ def build(item):
         up = m.group("act") == "상향"
         text = "%s 평균 목표주가가 %s달러로 %s. 상승 여력은 %s%%예요" % (
             name, m.group("price"), "올라갔어요" if up else "내려갔어요", m.group("upside"))
-        summary = "애널리스트 평균 목표주가 %s달러 · 상승 여력 %s%%" % (m.group("price"), m.group("upside"))
+        facts = "애널리스트 평균 목표주가 %s달러 · 상승 여력 %s%%" % (m.group("price"), m.group("upside"))
+        summary = consensus_body(name, m.group("price"), up, m.group("upside")) + " (" + facts
         keyword = "목표가 상향" if up else "목표가 하향"
         source_note = "FactSet"
     return {
         "id": hashlib.sha1(("analyst:" + str(item.get("id") or title)).encode()).hexdigest()[:16],
         "source": "개미지티피", "category": "투자의견", "title": text,
-        "summary": summary + " (자료: %s)" % source_note, "url": "", "published_at": when,
+        "summary": summary + ", 자료: %s)" % source_note, "url": "", "published_at": when,
         "tickers": [ticker], "issues": ["#투자의견"], "markets": [], "keyword": keyword,
     }
 
