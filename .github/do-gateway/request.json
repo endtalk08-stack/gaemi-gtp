@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/news_rules.py","target":"backend/news_rules.py"}
+{"operation":"deploy","path":"backend/tv_news_feed.py","target":"backend/tv_news_feed.py"}
