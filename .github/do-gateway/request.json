@@ -1,1 +1,1 @@
-{"operation":"restart","unit":"gaemigtp-tradingview-news.service"}
+{"operation":"run","path":"ops/do-gateway/probe_tv_service_state_20261129.py","request_id":"probe-tv-service-state-20261129","timeout":60}
