@@ -1,1 +1,1 @@
-{"operation":"logs","unit":"gaemigtp-us-econ-calendar.service","lines":12}
+{"operation":"run","path":"ops/do-gateway/read_r2_uploader_rules_20261130.py","request_id":"readr2rules20261130","timeout":60}
