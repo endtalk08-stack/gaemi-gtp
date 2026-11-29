@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/dry_analyst_news_body_20261130.py","request_id":"dryanalystbody20261130","timeout":90}
+{"operation":"deploy","path":"backend/us_analyst_news.py","target":"backend/us_analyst_news.py"}
