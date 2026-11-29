@@ -1,0 +1,21 @@
+[Unit]
+Description=gaemiGTP US economic calendar for the schedule widget (TradingView Data API, R2)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=gaemigtp-news
+Group=gaemigtp-news
+EnvironmentFile=/var/lib/gaemigtp-news/r2.env
+EnvironmentFile=-/var/lib/gaemigtp-news/translate.env
+EnvironmentFile=-/var/lib/gaemigtp-news/tradingview.env
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=/opt/gaemigtp-news/app
+ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_econ_calendar
+TimeoutStartSec=120
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/gaemigtp-news

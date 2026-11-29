@@ -1,0 +1,37 @@
+// Cloudflare Pages: US economic calendar for the 주요일정 widget, written to R2 by the
+// DigitalOcean job backend/us_econ_calendar.py (TradingView Data API). Read-only.
+const OBJECT_KEY = 'news/stocks/us/ECONCAL.json';
+const CACHE = { 'Cache-Control': 'public, max-age=60, s-maxage=60' };
+const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+const value = v => (typeof v === 'string' && /^[-+0-9.,%KMBT]{1,16}$/.test(v.trim()) ? v.trim() : null);
+
+function cleanItem(raw) {
+  const title = text(raw?.title, 60);
+  const time = text(raw?.time, 40);
+  if (!title || Number.isNaN(Date.parse(time))) return null;
+  return {
+    id: text(raw.id, 20), time, title, importance: raw.importance === 3 ? 3 : 2,
+    actual: value(raw.actual), forecast: value(raw.forecast), previous: value(raw.previous)
+  };
+}
+
+export async function onRequestGet({ env }) {
+  if (!env.DATA_R2 || typeof env.DATA_R2.get !== 'function') {
+    return Response.json({ ok: false, error: 'calendar_unavailable', items: [] }, { status: 503 });
+  }
+  let object;
+  try {
+    object = await env.DATA_R2.get(OBJECT_KEY);
+  } catch (_) {
+    return Response.json({ ok: false, error: 'calendar_unavailable', items: [] }, { status: 503 });
+  }
+  if (!object) return Response.json({ ok: true, generated_at: null, items: [] }, { headers: CACHE });
+  try {
+    const data = await object.json();
+    if (data?.ok !== true || !Array.isArray(data.items)) throw new Error('invalid');
+    return Response.json({ ok: true, generated_at: text(data.generated_at, 40) || null,
+      items: data.items.map(cleanItem).filter(Boolean).slice(0, 400) }, { headers: CACHE });
+  } catch (_) {
+    return Response.json({ ok: false, error: 'invalid_calendar', items: [] }, { status: 502 });
+  }
+}

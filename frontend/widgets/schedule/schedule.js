@@ -116,6 +116,21 @@
     if (t.dataset.gscPeriod) { state.period = t.dataset.gscPeriod; state.more = false; }
     render();
   });
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
-  window.GaemiGTPSchedule = { setItems, render, setDay: ms => { state.day = ms == null ? null : dayOf(ms); render(); } };
+  // US economic calendar from the server (/news/calendar/us); refreshed every 5 minutes while
+  // the widget is on screen so released numbers (발표) appear without a reload.
+  let loading = null;
+  function load() {
+    if (loading || !document.querySelector('[data-schedule-root]') || typeof fetch !== 'function') return loading;
+    loading = fetch('/news/calendar/us', { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => { if (data?.ok && Array.isArray(data.items)) setItems(data.items); })
+      .catch(() => {})
+      .finally(() => { loading = null; });
+    return loading;
+  }
+  setInterval(load, 300000);
+  window.addEventListener('gaemi:widget-change', load);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { render(); load(); });
+  else { render(); load(); }
+  window.GaemiGTPSchedule = { setItems, render, load, setDay: ms => { state.day = ms == null ? null : dayOf(ms); render(); } };
 }());

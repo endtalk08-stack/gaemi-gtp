@@ -1,0 +1,92 @@
+"""US economic calendar: Korean names as the filter, number format, request pacing and daily cap."""
+import datetime as dt
+import tempfile
+import unittest
+from pathlib import Path
+
+import backend.us_econ_calendar as job
+
+NOW = dt.datetime(2026, 12, 4, 13, 0, tzinfo=dt.timezone.utc)      # 22:00 KST, before payrolls
+
+
+def row(title, when, importance=0, actual=None, forecast=None, previous=None, scale=None, unit=None, id_="1"):
+    return {"id": id_, "title": title, "date": when, "importance": importance, "actual": actual,
+            "forecast": forecast, "previous": previous, "scale": scale, "unit": unit}
+
+
+ROWS = [
+    row("Non Farm Payrolls", "2026-12-04T13:30:00.000Z", 1, None, 90, 165, "K", id_="1"),
+    row("Goods Trade Balance Adv", "2026-11-27T13:30:00.000Z", 0, -149.5, -133, -134.9, "B", "$", id_="2"),
+    row("Retail Inventories Ex Autos MoM Adv", "2026-11-27T13:30:00.000Z", 0, 0.6, None, 0.4, None, "%", id_="3"),
+    row("MBA 30-Year Mortgage Rate", "2026-12-02T12:00:00.000Z", 0, None, None, 7.38, None, "%", id_="4"),
+    row("USDA Pork Net Export Sales", "2026-12-03T13:30:00.000Z", 0, None, None, 34.6, "K", id_="5"),
+    row("Some New High Importance Index", "2026-12-05T15:00:00.000Z", 1, id_="6"),
+]
+
+
+class BuildTest(unittest.TestCase):
+    def test_list_is_the_filter_and_names_are_korean(self):
+        items = job.build(ROWS, {}, translate_names=lambda names: ["새 지표 지수"] * len(names))
+        self.assertEqual([i["title"] for i in items],
+                         ["상품수지 (속보)", "비농업 고용", "새 지표 지수"])   # mortgage, pork, unlisted medium: out
+        trade = items[0]
+        self.assertEqual((trade["actual"], trade["forecast"], trade["previous"]), ("-149.5B", "-133B", "-134.9B"))
+        self.assertEqual(items[1]["importance"], 3)
+        self.assertEqual((items[1]["actual"], items[1]["forecast"]), (None, "90K"))
+
+    def test_unknown_high_importance_is_translated_once(self):
+        cache, calls = {}, []
+        def translate(names):
+            calls.append(names)
+            return ["새 지표 지수"]
+        job.build(ROWS, cache, translate)
+        job.build(ROWS, cache, translate)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(cache["Some New High Importance Index"], "새 지표 지수")
+
+    def test_window_is_this_month_for_40_days(self):
+        start, end = job.window(NOW)
+        self.assertEqual(dt.datetime.fromtimestamp(start, job.KST).strftime("%Y-%m-%d %H:%M"), "2026-12-01 00:00")
+        self.assertLess(end - start, 40 * 86400)
+
+
+class PacingTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.state = Path(self.tmp.name) / "state.json"
+        self.calls = 0
+        self.uploads = []
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_at(self, now):
+        def fetcher(n):
+            self.calls += 1
+            return ROWS
+        return job.run(now, fetcher=fetcher, upload=lambda p, k: self.uploads.append(p),
+                       translate_names=lambda names: ["새 지표 지수"] * len(names), state_path=self.state)
+
+    def test_hourly_and_around_a_release(self):
+        self.assertEqual(self.run_at(NOW)["status"], "published")
+        self.assertEqual(self.run_at(NOW + dt.timedelta(minutes=10))["reason"], "not_due")
+        # Payrolls at 13:30 UTC has no actual yet: fetch every few minutes around it.
+        self.assertEqual(self.run_at(NOW + dt.timedelta(minutes=30))["status"], "published")
+        self.assertEqual(self.run_at(NOW + dt.timedelta(minutes=32))["reason"], "not_due")
+        self.assertEqual(self.run_at(NOW + dt.timedelta(minutes=35))["status"], "published")
+        self.assertEqual(self.calls, 3)
+        self.assertEqual(self.uploads[-1]["items"][1]["title"], "비농업 고용")
+
+    def test_daily_request_cap(self):
+        state = {"day": NOW.astimezone(job.KST).date().isoformat(), "requests": job.DAILY_REQUESTS}
+        job.write_state(state, self.state)
+        self.assertEqual(self.run_at(NOW)["reason"], "daily_limit")
+        self.assertEqual(self.calls, 0)
+
+    def test_no_key_no_request(self):
+        with self.assertRaises(RuntimeError):
+            job.fetch(NOW, api_key=" ")
+
+
+if __name__ == "__main__":
+    unittest.main()

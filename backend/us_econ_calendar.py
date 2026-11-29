@@ -1,0 +1,233 @@
+"""US economic calendar for the 주요일정 widget (TradingView Data API, no AI).
+
+Every 5 minutes (gaemigtp-us-econ-calendar.timer) this decides whether to call the API:
+  * normally once an hour,
+  * every 5 minutes while an event is due (from 5 minutes before to 40 minutes after its
+    time) and its actual value has not arrived yet,
+  * never more than DAILY_REQUESTS times a KST day.
+One request covers this month (from the 1st, KST) for 40 days, US only, importance medium/high.
+
+Only indicators in NAMES are shown, under their Korean name (that list is the filter: mortgage
+rates, pork exports, bill auctions and the like are left out). A high-importance indicator that is
+not in the list is translated once with DeepL and remembered.
+Output: R2 news/stocks/us/ECONCAL.json  {ok, generated_at, items: [{id, time, title, importance,
+actual, forecast, previous}]} — the format GaemiGTPSchedule.setItems() reads.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import re
+import sys
+import tempfile
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+STATE_PATH = Path("/var/lib/gaemigtp-news/us-econ-calendar-state.json")
+OBJECT_KEY = "news/stocks/us/ECONCAL.json"
+API = "https://api.tradingviewapi.com/api/calendar/economic"
+KST = dt.timezone(dt.timedelta(hours=9))
+HOURLY = dt.timedelta(minutes=58)
+DUE_BEFORE = dt.timedelta(minutes=5)
+DUE_AFTER = dt.timedelta(minutes=40)
+DUE_EVERY = dt.timedelta(minutes=4)
+DAILY_REQUESTS = 120
+
+# English indicator -> Korean name. Edition suffixes (Adv, Prel, Final, ...) are handled below.
+NAMES = {
+    "Non Farm Payrolls": "비농업 고용", "Unemployment Rate": "실업률",
+    "Average Hourly Earnings MoM": "시간당 평균임금 (전월비)", "Average Hourly Earnings YoY": "시간당 평균임금 (전년비)",
+    "Participation Rate": "경제활동참가율", "ADP Employment Change": "ADP 민간고용",
+    "Initial Jobless Claims": "신규 실업수당 청구", "Continuing Jobless Claims": "연속 실업수당 청구",
+    "JOLTs Job Openings": "JOLTs 구인건수", "Nonfarm Productivity QoQ": "비농업 생산성",
+    "Unit Labour Costs QoQ": "단위노동비용",
+    "Inflation Rate YoY": "소비자물가(CPI) (전년비)", "Inflation Rate MoM": "소비자물가(CPI) (전월비)",
+    "Core Inflation Rate YoY": "근원 CPI (전년비)", "Core Inflation Rate MoM": "근원 CPI (전월비)",
+    "PPI MoM": "생산자물가(PPI) (전월비)", "PPI YoY": "생산자물가(PPI) (전년비)",
+    "Core PPI MoM": "근원 PPI (전월비)", "Core PPI YoY": "근원 PPI (전년비)",
+    "PCE Price Index MoM": "PCE 물가 (전월비)", "PCE Price Index YoY": "PCE 물가 (전년비)",
+    "Core PCE Price Index MoM": "근원 PCE (전월비)", "Core PCE Price Index YoY": "근원 PCE (전년비)",
+    "Personal Income MoM": "개인소득", "Personal Spending MoM": "개인소비",
+    "GDP Growth Rate QoQ": "GDP 성장률", "GDP Price Index QoQ": "GDP 물가지수",
+    "Retail Sales MoM": "소매판매 (전월비)", "Retail Sales Ex Autos MoM": "소매판매 (자동차 제외)",
+    "Retail Sales YoY": "소매판매 (전년비)",
+    "ISM Manufacturing PMI": "ISM 제조업 PMI", "ISM Services PMI": "ISM 서비스업 PMI",
+    "S&P Global Manufacturing PMI": "S&P 제조업 PMI", "S&P Global Services PMI": "S&P 서비스업 PMI",
+    "S&P Global Composite PMI": "S&P 종합 PMI", "Chicago PMI": "시카고 PMI",
+    "Philadelphia Fed Manufacturing Index": "필라델피아 연은 제조업지수",
+    "NY Empire State Manufacturing Index": "뉴욕 엠파이어 제조업지수",
+    "Dallas Fed Manufacturing Index": "댈러스 연은 제조업지수",
+    "Durable Goods Orders MoM": "내구재 주문", "Durable Goods Orders Ex Transp MoM": "내구재 주문 (운송 제외)",
+    "Factory Orders MoM": "공장 주문", "Industrial Production MoM": "산업생산",
+    "Housing Starts": "주택착공", "Building Permits": "건축허가", "New Home Sales": "신규주택판매",
+    "Existing Home Sales": "기존주택판매", "Pending Home Sales MoM": "잠정주택판매",
+    "CB Consumer Confidence": "소비자신뢰지수 (컨퍼런스보드)",
+    "Michigan Consumer Sentiment": "미시간대 소비자심리",
+    "Michigan 1 Year Inflation Expectations": "미시간대 1년 기대인플레이션",
+    "Goods Trade Balance": "상품수지", "Balance of Trade": "무역수지", "Monthly Budget Statement": "월간 재정수지",
+    "Fed Interest Rate Decision": "연준 기준금리 결정", "FOMC Minutes": "FOMC 의사록",
+    "FOMC Economic Projections": "FOMC 경제전망", "Fed Chair Powell Speech": "파월 의장 연설",
+    "Fed Press Conference": "연준 기자회견",
+    "EIA Crude Oil Stocks Change": "EIA 원유재고",
+    "2-Year Note Auction": "2년물 국채 입찰", "10-Year Note Auction": "10년물 국채 입찰",
+    "30-Year Bond Auction": "30년물 국채 입찰",
+}
+EDITIONS = [(" Adv", "속보"), (" Flash", "속보"), (" Prel", "예비"), (" 2nd Est", "잠정"), (" 3rd Est", "확정"),
+            (" Final", "확정")]
+
+
+def korean_name(title, cache):
+    """'Goods Trade Balance Adv' -> '상품수지 (속보)'; None when the indicator is not in the list."""
+    title = re.sub(r"\s+", " ", title or "").strip()
+    edition = ""
+    for suffix, label in EDITIONS:
+        if title.endswith(suffix):
+            title, edition = title[: -len(suffix)], label
+            break
+    name = NAMES.get(title) or cache.get(title)
+    if not name:
+        return None
+    return name + (" (" + edition + ")" if edition else "")
+
+
+def fmt(value, scale, unit):
+    """0.6 % -> '0.6%', -149.5 B $ -> '-149.5B', 90 K -> '90K'."""
+    if value is None or value == "":
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    text = ("%.3f" % number).rstrip("0").rstrip(".")
+    return text + (scale or "") + ("%" if unit == "%" else "")
+
+
+def window(now):
+    """This month from the 1st (KST) for 40 days, the API's longest span."""
+    local = now.astimezone(KST)
+    start = dt.datetime(local.year, local.month, 1, tzinfo=KST)
+    return int(start.timestamp()), int((start + dt.timedelta(days=40)).timestamp()) - 1
+
+
+def fetch(now, *, api_key=None, opener=urllib.request.urlopen):
+    api_key = (api_key or os.environ.get("TRADINGVIEW_API_KEY", "")).strip()
+    if not api_key:
+        raise RuntimeError("tradingview_key_missing")
+    start, end = window(now)
+    query = {"from": start, "to": end, "countries": "US", "min_importance": 0}
+    request = urllib.request.Request(API + "?" + urllib.parse.urlencode(query), headers={
+        "Authorization": "Bearer " + api_key, "User-Agent": "gaemiGTP-news/1.0"})
+    with opener(request, timeout=30) as response:
+        data = json.load(response)
+    rows = (data.get("data") or {}).get("result") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        raise RuntimeError("tradingview_bad_response")
+    return rows
+
+
+def build(rows, cache, translate_names=None):
+    """API rows -> widget items. High-importance unknown names are translated once (cache)."""
+    unknown = sorted({re.sub(r"\s+", " ", r.get("title") or "").strip() for r in rows
+                      if r.get("importance") == 1 and korean_name(r.get("title"), cache) is None})
+    if unknown and translate_names:
+        try:
+            for english, korean in zip(unknown, translate_names(unknown)):
+                cache[english] = korean
+        except Exception as exc:
+            print("[us-econ-calendar] translate_error=%s" % (str(exc) or type(exc).__name__), flush=True)
+    items = []
+    for row in rows:
+        name = korean_name(row.get("title"), cache) or (cache.get(row.get("title")) if row.get("importance") == 1 else None)
+        when = row.get("date")
+        if not name or not isinstance(when, str):
+            continue
+        items.append({
+            "id": str(row.get("id") or ""), "time": when, "title": name,
+            "importance": 3 if row.get("importance") == 1 else 2,
+            "actual": fmt(row.get("actual"), row.get("scale"), row.get("unit")),
+            "forecast": fmt(row.get("forecast"), row.get("scale"), row.get("unit")),
+            "previous": fmt(row.get("previous"), row.get("scale"), row.get("unit")),
+        })
+    return sorted(items, key=lambda i: i["time"])
+
+
+def should_fetch(state, now):
+    """(fetch?, reason). Hourly, or every few minutes while a release is due without its number."""
+    day = now.astimezone(KST).date().isoformat()
+    if state.get("day") != day:
+        state["day"], state["requests"] = day, 0
+    if state.get("requests", 0) >= DAILY_REQUESTS:
+        return False, "daily_limit"
+    last = state.get("fetched_at")
+    last = dt.datetime.fromisoformat(last) if last else None
+    if last is None or now - last >= HOURLY:
+        return True, "hourly"
+    for item in state.get("items") or []:
+        when = dt.datetime.fromisoformat(item["time"].replace("Z", "+00:00"))
+        if item.get("actual") is None and when - DUE_BEFORE <= now <= when + DUE_AFTER and now - last >= DUE_EVERY:
+            return True, "release_due"
+    return False, "not_due"
+
+
+def read_state(path=STATE_PATH):
+    try:
+        state = json.loads(Path(path).read_text(encoding="utf-8"))
+        return state if isinstance(state, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def write_state(state, path=STATE_PATH):
+    path = Path(path)
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".econcal-", suffix=".json")
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        json.dump(state, handle, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_path=STATE_PATH):
+    now = now or dt.datetime.now(dt.timezone.utc)
+    state = read_state(state_path)
+    go, reason = should_fetch(state, now)
+    if not go:
+        write_state(state, state_path)
+        print("[us-econ-calendar] skip=%s requests_today=%d" % (reason, state.get("requests", 0)), flush=True)
+        return {"status": "skipped", "reason": reason}
+    if upload is None:
+        from backend.us_macro_news import upload_json as upload
+    if translate_names is None:
+        from backend.us_macro_news import translate
+        translate_names = lambda names: translate(names)[0]
+    state["requests"] = state.get("requests", 0) + 1
+    try:
+        rows = fetcher(now)
+    except Exception as exc:
+        write_state(state, state_path)
+        print("[us-econ-calendar] fetch_error=%s" % (str(exc) or type(exc).__name__), flush=True)
+        return {"status": "fetch_failed"}
+    cache = state.get("names") if isinstance(state.get("names"), dict) else {}
+    items = build(rows, cache, translate_names)
+    upload({"ok": True, "generated_at": now.isoformat(), "items": items}, OBJECT_KEY)
+    state.update(items=items, names=cache, fetched_at=now.isoformat())
+    write_state(state, state_path)
+    print("[us-econ-calendar] published=%d of %d reason=%s requests_today=%d" % (
+        len(items), len(rows), reason, state["requests"]), flush=True)
+    return {"status": "published", "items": len(items)}
+
+
+def main():
+    app_root = str(Path(__file__).resolve().parents[1])
+    if app_root not in sys.path:
+        sys.path.insert(0, app_root)
+    try:
+        run()
+    except Exception as exc:
+        print("[us-econ-calendar] failed=" + type(exc).__name__, flush=True)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
