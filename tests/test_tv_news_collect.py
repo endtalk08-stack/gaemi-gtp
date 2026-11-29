@@ -31,7 +31,7 @@ class CollectTest(unittest.TestCase):
                          ("엔비디아 상승", "Nvidia rises", ["stock", "economic"], ["NASDAQ:NVDA"]))
         self.assertEqual(job.read_state(path)["requests"], 16)
         self.assertEqual(job.run(NOW + dt.timedelta(minutes=10), fetcher=fake, state_path=path)["status"], "not_due")
-        self.assertEqual(job.run(NOW + dt.timedelta(minutes=31), fetcher=fake, state_path=path)["status"], "collected")
+        self.assertEqual(job.run(NOW + dt.timedelta(minutes=61), fetcher=fake, state_path=path)["status"], "collected")
 
 
 if __name__ == "__main__":
