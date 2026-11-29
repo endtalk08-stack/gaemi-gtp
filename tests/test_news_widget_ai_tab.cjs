@@ -60,7 +60,7 @@ async function widget(t) {
 test('분석 tab sits after 전체 and lists only published articles with their full body', async (t) => {
   const { requested, root } = await widget(t);
   const tabs = [...root.querySelectorAll('[data-gnw-cat]')].map(b => b.textContent);
-  assert.deepEqual(tabs, ['전체', '속보', '주요뉴스', '종목', '시장']);
+  assert.deepEqual(tabs, ['전체', '속보', '주요뉴스', '종목', '시장', 'ETF']);
   const subs = [...root.querySelectorAll('[data-gnw-sub]')].map(b => b.textContent);
   assert.equal(subs[0], '움직임');                      // no 전체 chip in 소분류
   assert.deepEqual([...new Set(requested)].sort(),
