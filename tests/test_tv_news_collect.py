@@ -22,7 +22,7 @@ def fake(category, lang):
 class CollectTest(unittest.TestCase):
     def test_everything_kept_merged_by_id_and_throttled(self):
         path = Path(tempfile.mkdtemp()) / "raw.json"
-        out = job.run(NOW, fetcher=fake, state_path=path)
+        out = job.run(NOW, fetcher=fake, state_path=path, publisher=lambda *a: None)
         self.assertEqual(out["new"], 2)
         rows = job.read_state(path)["items"]
         self.assertEqual(len(rows), 1)                       # 7-day window drops "old"
@@ -30,8 +30,8 @@ class CollectTest(unittest.TestCase):
         self.assertEqual((r["title_ko"], r["title_en"], r["categories"], r["symbols"]),
                          ("엔비디아 상승", "Nvidia rises", ["stock", "economic"], ["NASDAQ:NVDA"]))
         self.assertEqual(job.read_state(path)["requests"], 16)
-        self.assertEqual(job.run(NOW + dt.timedelta(minutes=10), fetcher=fake, state_path=path)["status"], "not_due")
-        self.assertEqual(job.run(NOW + dt.timedelta(minutes=61), fetcher=fake, state_path=path)["status"], "collected")
+        self.assertEqual(job.run(NOW + dt.timedelta(minutes=10), fetcher=fake, state_path=path, publisher=lambda *a: None)["status"], "not_due")
+        self.assertEqual(job.run(NOW + dt.timedelta(minutes=61), fetcher=fake, state_path=path, publisher=lambda *a: None)["status"], "collected")
 
 
 if __name__ == "__main__":

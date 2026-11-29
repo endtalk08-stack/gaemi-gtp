@@ -4,9 +4,11 @@ const OBJECT_KEY = 'news/stocks/us/MACROFEED.json';
 // 개미지티피 own news (경제지표 발표 ...), written by backend/us_econ_calendar.py. No source link.
 const OWN_KEY = 'news/stocks/us/OWNNEWS.json';
 const OWN_SOURCE = '개미지티피';
+// TradingView headlines (titles only, Korean or translated), written by backend/tv_news_feed.py.
+const TV_KEY = 'news/stocks/us/TVNEWS.json';
 // 소분류 names written by backend/news_rules.py (and the older long names, mapped in the widget).
 const CATEGORIES = new Set(['연준·금리', '정책·규제', '경제지표', '실적', '투자의견', '계약', '제품', '재무', '인수합병',
-  '법률', '수급', '지수', '지표', '연준', '정책', '국제', '채권', '원자재']);
+  '법률', '수급', '지수', '지표', '연준', '정책', '국제', '채권', '원자재', 'ETF', '종목', '시장']);
 const list = (value, max, size) => (Array.isArray(value) ? value : [])
   .filter(v => typeof v === 'string' && v.trim()).map(v => v.trim().slice(0, size)).slice(0, max);
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
@@ -51,7 +53,9 @@ export async function onRequestGet({ env }) {
   // Our own news is optional: a missing or broken object never hides the macro headlines.
   let own = { items: [] };
   try { own = await readItems(env, OWN_KEY); } catch (_) {}
-  const items = [...macro.items, ...own.items].map(cleanItem).filter(Boolean)
-    .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at)).slice(0, 200);
+  let tv = { items: [] };
+  try { tv = await readItems(env, TV_KEY); } catch (_) {}
+  const items = [...macro.items, ...own.items, ...tv.items].map(cleanItem).filter(Boolean)
+    .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at)).slice(0, 500);
   return Response.json({ ok: true, generated_at: macro.generated_at, items }, { headers: CACHE });
 }

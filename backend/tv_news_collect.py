@@ -3,8 +3,8 @@
 Every hour (called from the econ-calendar job, which runs every 5 minutes) read the news
 list of each TradingView category in Korean and English: 8 categories x 2 languages = 16
 requests. Headlines are merged by article id (the same Reuters story comes in both languages)
-and kept for 7 days in /var/lib/gaemigtp-news/tv-news-raw.json. Nothing is translated, filtered
-or published; the file is only for looking at what arrives before deciding how to use it.
+and kept for 7 days in /var/lib/gaemigtp-news/tv-news-raw.json. Nothing is filtered; the news
+widget feed (titles, translated when English only) is built by backend/tv_news_feed.py.
 
 Row: {id, provider, title_ko, title_en, published, symbols, categories, urgency, first_seen}
 """
@@ -79,8 +79,11 @@ def merge(rows, items, category, lang, now):
             row = rows[nid] = {"id": nid, "provider": (item.get("provider") or {}).get("name") or "",
                                "title_ko": "", "title_en": "", "categories": [], "symbols": [],
                                "published": dt.datetime.fromtimestamp(published, dt.timezone.utc).isoformat(),
-                               "urgency": item.get("urgency"), "first_seen": now.isoformat()}
+                               "urgency": item.get("urgency"), "first_seen": now.isoformat(),
+                               "story_path": str(item.get("storyPath") or "")[:300]}
         row["title_" + lang] = row["title_" + lang] or title
+        if not row.get("story_path") and item.get("storyPath"):
+            row["story_path"] = str(item["storyPath"])[:300]
         if category not in row["categories"]:
             row["categories"].append(category)
         for s in item.get("relatedSymbols") or []:
@@ -90,7 +93,7 @@ def merge(rows, items, category, lang, now):
     return new
 
 
-def run(now=None, *, fetcher=fetch, state_path=STATE_PATH, force=False):
+def run(now=None, *, fetcher=fetch, state_path=STATE_PATH, force=False, publisher=None):
     now = now or dt.datetime.now(dt.timezone.utc)
     state = read_state(state_path)
     last = state.get("fetched_at")
@@ -112,6 +115,13 @@ def run(now=None, *, fetcher=fetch, state_path=STATE_PATH, force=False):
     kept = [r for r in rows.values() if dt.datetime.fromisoformat(r["published"]) >= cutoff]
     kept.sort(key=lambda r: r["published"], reverse=True)
     state.update(items=kept, fetched_at=now.isoformat())
+    # News widget: Korean / translated titles with labels (backend/tv_news_feed.py).
+    try:
+        if publisher is None:
+            from backend.tv_news_feed import publish as publisher
+        publisher(kept, state, now)
+    except Exception as exc:
+        print("[tv-news-collect] publish_error=%s" % (str(exc) or type(exc).__name__), flush=True)
     write_state(state, state_path)
     print("[tv-news-collect] new=%d total=%d requests_today=%d errors=%s" % (
         new, len(kept), state["requests"], ",".join(errors) or "-"), flush=True)
