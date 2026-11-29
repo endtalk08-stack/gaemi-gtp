@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/us_analyst_news.py","target":"backend/us_analyst_news.py"}
+{"operation":"run","path":"ops/do-gateway/probe_tv_stock_en_us_20261130.py","request_id":"probestockenus20261130","timeout":60}
