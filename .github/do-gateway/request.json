@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"ops/systemd/gaemigtp-kr-headlines.timer","target":"ops/systemd/gaemigtp-kr-headlines.timer"}
+{"operation":"restart","unit":"gaemigtp-kr-headlines.timer"}
