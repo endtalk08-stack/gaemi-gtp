@@ -26,15 +26,15 @@
 
   // Shaped like any other news item: the translated headline and the translated first
   // paragraph of the official release in the list (nothing else, so it can be read aloud);
-  // the original English title and the official link only in the detail view.
+  // the official link only in the detail view (기사 원문).
   function newsItems() {
     return rows.map(row => {
-      const original = row.title_en ? '원문: ' + row.title_en : '';
       const summary = String(row.summary || '').trim();
       return {
       id: row.id, category: row.category, title: row.title,
       summary: summary ? summary.split(/\n\s*\n/)[0] : '',
-      body: [summary, original].filter(Boolean).join('\n\n'),
+      // Korean only (it is read aloud); the original is reached through the 기사 원문 link.
+      body: summary,
       source: row.source, published_at: row.published_at, time: '', url: row.url,
       // 관련 종목 / 이슈 / 시장 labelled on the server by fixed rules (backend/news_rules.py).
       tickers: (Array.isArray(row.tickers) ? row.tickers : []).map(t => '$' + String(t).replace(/^\$/, '')),

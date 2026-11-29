@@ -8,6 +8,7 @@ classify(title) -> None (dropped) or {"category", "issues", "tickers", "markets"
 * issues: up to three Korean tags for 관련 이슈 (#관세, #유가 ...).
 * tickers: US tickers for 관련 종목 ($AAPL in the text or a known company name).
 * markets: index / rate / commodity names for 관련 시장.
+* A headline with neither a ticker nor a market is dropped (nothing to measure a move on).
 
 Rules are checked top to bottom; the first match wins.
 """
@@ -99,7 +100,7 @@ MARKETS_BY_CATEGORY = {
 }
 MARKET_WORDS = [
     (re.compile(r"\bcrude\b|\boil\b|\bBrent\b|\bWTI\b|\bOPEC\b|\brefiner|\btanker\b|\bHormuz\b|"
-                r"\bIran\b|\bIsrael\b|\bHouthis?\b|\bSaudi\b|\bRed Sea\b", re.I), "WTI 유가"),
+                r"\bIran\b|\bIsrael\b|\bHouthis?\b|\bSaudi\b|\bRed Sea\b|\bgasoline\b|\bdiesel\b", re.I), "WTI 유가"),
     (re.compile(r"\bgold\b", re.I), "금"), (re.compile(r"\bnatural gas\b", re.I), "천연가스"),
     (re.compile(r"\bbitcoin\b|\bcrypto", re.I), "비트코인"), (re.compile(r"\bdollar\b|\byuan\b|\byen\b|\bEUR/USD\b", re.I), "달러"),
     (re.compile(r"\bchips?\b|\bsemiconductor|\bGPUs?\b|\bBlackwell\b", re.I), "필라델피아 반도체"),
@@ -170,5 +171,9 @@ def classify(raw_title):
         return None
     if category == "국제" and FOREIGN_ONLY.search(title) and not MARKET_RULES[5][1].search(title):
         return None
-    return {"category": category, "issues": issues_in(title), "tickers": tickers,
-            "markets": markets_for(category, title)}
+    markets = markets_for(category, title)
+    # Only news tied to something with a price (a stock or a market) is collected, so the move
+    # after the news can be measured later.
+    if not tickers and not markets:
+        return None
+    return {"category": category, "issues": issues_in(title), "tickers": tickers, "markets": markets}

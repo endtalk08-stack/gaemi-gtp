@@ -153,3 +153,7 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
   box-sizing: border-box;
 }
 
+
+/* 관련 시장 rows share the 관련 종목 box; the symbol sits on the right. */
+.gnw-market-item { min-height:44px; }
+.gnw-market-symbol { color:var(--gtp-muted); font-size:13px; font-variant-numeric:tabular-nums; }

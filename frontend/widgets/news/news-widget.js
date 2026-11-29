@@ -15,6 +15,9 @@
     '법률·규제':'법률','수급·내부자':'수급','지수·마감':'지수','경제지표':'지표','연준·금리':'연준',
     '정책·규제':'정책','정책·관세':'정책','관세':'정책','국제정세':'국제','채권·환율':'채권','분석':AI_CATEGORY};
   const subOf = item => LEGACY[item.category] || item.category;
+  // 관련 시장 names (set by the server) -> the symbol each row will track.
+  const MARKET_SYMBOLS = {'나스닥100':'QQQ','S&P500':'SPY','미 국채':'US10Y','달러':'DXY','WTI 유가':'WTI','금':'GOLD',
+    '천연가스':'NG','필라델피아 반도체':'SOXX','비트코인':'BTC'};
   const mainOf = item => SUBS['시장'].includes(subOf(item)) ? '시장' : '종목';
   // 속보: a one-line headline (no summary; the detail may still show the original wording).
   const isFlash = item => !String(item.summary||'').trim();
@@ -175,6 +178,11 @@
         </button>
       </div>${intro ? `<p class="gnw-stock-intro">${escape(intro)}</p>` : ''}</div>`;
     }).join('');
+    // 관련 시장 rows look like 관련 종목 rows; the move after the news will sit on the right later.
+    const marketRows=(item.markets||[]).map(name=>`<div class="gnw-stock-entry"><div class="gnw-stock-item gnw-market-item">
+        <span class="gnw-stock-name">${escape(name)}</span>
+        ${MARKET_SYMBOLS[name] ? `<span class="gnw-market-symbol">${escape(MARKET_SYMBOLS[name])}</span>` : ''}
+      </div></div>`).join('');
     host.innerHTML=`
       <button type="button" class="gnw-back" data-gnw-back aria-label="뉴스 목록으로 돌아가기">←</button>
       <div class="gnw-detail-card">
@@ -187,7 +195,7 @@
       ${bodyHtml}
       ${item.issues?.length ? `<section class="gnw-detail-section"><h4>관련 이슈</h4><div class="gnw-chips">${chips(item.issues)}</div></section>` : ''}
       ${item.tickers?.length ? `<section class="gnw-detail-section"><h4>관련 종목</h4><div class="gnw-stock-list">${stockRows}</div></section>` : ''}
-      ${item.markets?.length ? `<section class="gnw-detail-section"><h4>관련 시장</h4><div class="gnw-chips">${chips(item.markets)}</div></section>` : ''}
+      ${item.markets?.length ? `<section class="gnw-detail-section"><h4>관련 시장</h4><div class="gnw-stock-list">${marketRows}</div></section>` : ''}
       ${item.industries?.length ? `<section class="gnw-detail-section"><h4>관련 산업·테마</h4><div class="gnw-chips">${chips(item.industries)}</div></section>` : ''}
       ${item.url ? `<a class="gnw-source-link" href="${escape(item.url)}" target="_blank" rel="noopener noreferrer">기사 원문 ↗</a>` : ''}
     `;
