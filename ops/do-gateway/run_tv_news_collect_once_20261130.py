@@ -1,6 +1,6 @@
 """Collect every TradingView news headline (no filtering) for review.
 
-Every 30 minutes (called from the econ-calendar job, which runs every 5 minutes) read the news
+Every hour (called from the econ-calendar job, which runs every 5 minutes) read the news
 list of each TradingView category in Korean and English: 8 categories x 2 languages = 16
 requests. Headlines are merged by article id (the same Reuters story comes in both languages)
 and kept for 7 days in /var/lib/gaemigtp-news/tv-news-raw.json. Nothing is translated, filtered
@@ -21,19 +21,19 @@ from pathlib import Path
 API = "https://api.tradingviewapi.com/api/news/"
 CATEGORIES = ("stock", "etf", "crypto", "economic", "bond", "futures", "forex", "index")
 LANGS = ("ko", "en")
-EVERY = dt.timedelta(minutes=30)
+EVERY = dt.timedelta(minutes=60)
 KEEP = dt.timedelta(days=7)
 STATE_PATH = Path("/var/lib/gaemigtp-news/tv-news-raw.json")
 KEY_PATH = Path("/var/lib/gaemigtp-news/tradingview.env")
 
 
 def api_key():
-    key = os.environ.get("TRADINGVIEW_API_KEY", "").strip()
-    if not key and KEY_PATH.exists():
+    # The key file is the one the owner re-issues; it wins over an older value in the environment.
+    if KEY_PATH.exists():
         for line in KEY_PATH.read_text().splitlines():
             if line.strip().startswith("TRADINGVIEW_API_KEY="):
-                key = line.split("=", 1)[1].strip()
-    return key
+                return line.split("=", 1)[1].strip()
+    return os.environ.get("TRADINGVIEW_API_KEY", "").strip()
 
 
 def fetch(category, lang, *, key=None, opener=urllib.request.urlopen):
