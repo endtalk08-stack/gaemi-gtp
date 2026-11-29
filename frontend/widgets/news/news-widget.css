@@ -37,8 +37,14 @@
 .gnw-categories { display:flex; flex:1 1 auto; flex-wrap:nowrap; min-width:0; gap:6px; margin:0; }
 .gnw-category { flex:1 1 0; min-width:0; text-align:center; padding:7px 10px; background:var(--gtp-surface); color:var(--gtp-muted); border:0; border-radius:0; font-size:15px; line-height:20px; font-weight:500; white-space:nowrap; cursor:pointer; }
 .gnw-category:hover { background:var(--gtp-hover); color:var(--gtp-text); }
-.gnw-subcategories { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; margin:0 0 10px; }
-.gnw-subcategory { padding:6px 10px; background:var(--gtp-surface); color:var(--gtp-muted); border:0; border-radius:0; font-size:13px; line-height:18px; font-weight:500; white-space:nowrap; cursor:pointer; font-family:inherit; }
+/* 소분류: one group per 대분류 (종목 first, 시장 second); every line fills the full width. */
+.gnw-subcategories { display:flex; flex-direction:column; gap:0; margin:0 0 4px; container-type:inline-size; }
+/* 소분류 rows fill the full width. 시장 fits one line; 종목 breaks into two lines
+   (4 + 5) until the panel is wide enough for one line. */
+.gnw-subgroup { display:flex; flex-wrap:wrap; column-gap:6px; row-gap:0; width:100%; }
+.gnw-subbreak { flex-basis:100%; height:0; }
+@container (min-width:600px) { .gnw-subbreak { display:none; } }
+.gnw-subcategory { flex:1 1 auto; margin:0 0 6px; text-align:center; padding:6px 6px; background:var(--gtp-surface); color:var(--gtp-muted); border:0; border-radius:0; font-size:13px; line-height:18px; font-weight:500; white-space:nowrap; cursor:pointer; font-family:inherit; }
 .gnw-subcategory:hover { background:var(--gtp-hover); color:var(--gtp-text); }
 /* Selected tab (대분류 and 소분류 alike): filled with the accent colour, no border. */
 .gnw-category.is-active,.gnw-subcategory.is-active { background:#2B3A5A; color:#8AB4F8; }
@@ -51,7 +57,8 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 .gnw-list-row { display:flex; align-items:baseline; justify-content:space-between; gap:16px; min-width:0; width:100%; }
 .gnw-list-heading { display:flex; align-items:baseline; gap:8px; flex:1 1 auto; min-width:0; }
 .gnw-list-time { flex:none; color:var(--gtp-muted); font-size:15px; line-height:1.5; font-weight:400; font-variant-numeric:tabular-nums; white-space:nowrap; }
-.gnw-list-heading .gnw-title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; overflow-wrap:normal; }
+/* Full title on every row: wrap onto more lines instead of cutting it off. */
+.gnw-list-heading .gnw-title { min-width:0; white-space:normal; overflow-wrap:break-word; word-break:keep-all; }
 .gnw-list-row .gnw-source { flex:0 1 auto; max-width:32%; text-align:right; }
 .gnw-meta { display:flex; justify-content:space-between; align-items:center; gap:10px; min-width:0; }
 .gnw-tag { padding:3px 7px; background:var(--gtp-hover); color:var(--gtp-text-2); border:0; border-radius:0; font-size:15px; line-height:20px; font-weight:500; white-space:nowrap; }

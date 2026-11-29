@@ -5,13 +5,15 @@
   // 대분류 (always one row) and 소분류 (shown under 종목 / 시장 only).
   const MAIN = ['전체','속보','주요뉴스','종목','시장'];
   const SUBS = {
-    '종목': [AI_CATEGORY,'실적·가이던스','증권사 평가','계약·제휴','제품·기술','재무·주주환원','인수합병·경영','법률·규제','수급·내부자'],
-    '시장': ['지수·마감','경제지표','연준','정책·관세','국제정세','채권·환율','원자재']
+    '종목': [AI_CATEGORY,'실적','투자의견','계약','제품','재무','인수합병','법률','수급'],
+    '시장': ['지수','지표','연준','정책','국제','채권','원자재']
   };
   SUBS['전체'] = [...SUBS['종목'], ...SUBS['시장']];   // 전체 lists every 소분류
-  // Older category names already stored with articles -> new 소분류.
-  const LEGACY = {'실적 발표':'실적·가이던스','실적 전망':'실적·가이던스','계약·수주':'계약·제휴',
-    '연준·금리':'연준','정책·규제':'정책·관세','관세':'정책·관세','분석':AI_CATEGORY};
+  // Category names already stored with articles (older and longer ones) -> current 소분류.
+  const LEGACY = {'실적 발표':'실적','실적 전망':'실적','실적·가이던스':'실적','증권사 평가':'투자의견',
+    '계약·수주':'계약','계약·제휴':'계약','제품·기술':'제품','재무·주주환원':'재무','인수합병·경영':'인수합병',
+    '법률·규제':'법률','수급·내부자':'수급','지수·마감':'지수','경제지표':'지표','연준·금리':'연준',
+    '정책·규제':'정책','정책·관세':'정책','관세':'정책','국제정세':'국제','채권·환율':'채권','분석':AI_CATEGORY};
   const subOf = item => LEGACY[item.category] || item.category;
   const mainOf = item => SUBS['시장'].includes(subOf(item)) ? '시장' : '종목';
   // 속보: a headline with no body text.
@@ -144,7 +146,7 @@
         <button type="button" class="gnw-close" data-central-widget-remove="news-feed" onclick="window.GaemiGTPWidgetDock.remove('news-feed')" aria-label="뉴스 위젯 닫기" title="닫기">×</button>
       </div>
       ${SUBS[selected] ? `<div class="gnw-subcategories" role="group" aria-label="${escape(selected)} 세부 분류">
-        ${SUBS[selected].map(c=>`<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}">${escape(c)}</button>`).join('')}
+        ${(selected==='전체' ? ['종목','시장'] : [selected]).map(name=>[name,SUBS[name]]).map(([name,group])=>`<div class="gnw-subgroup gnw-subgroup--${name==='종목'?'stock':'market'}">${group.map((c,i)=>`${name==='종목'&&i===4?'<span class="gnw-subbreak" aria-hidden="true"></span>':''}<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}">${escape(c)}</button>`).join('')}</div>`).join('')}
       </div>` : ''}
       <div class="gnw-list">
         ${renderAllList()}
