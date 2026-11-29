@@ -335,11 +335,11 @@ def run(now=None, *, collector=collect, translator=translate, upload=upload_json
                and now - dt.datetime.fromisoformat(row["published_at"]) <= MAX_AGE]
     add_summaries([row for row in fresh if row.get("want_summary")] + pending, page_fetcher)
     todo = [row for row in fresh + pending if row.get("summary_en") and not row.get("summary")]
-    # Items published before 해요체 endings: convert once, no new translation needed.
+    # Summaries published before 해요체 endings: convert once, no new translation needed.
     restyled = False
     for row in items:
         if not row.get("haeyo"):
-            row["title"], row["haeyo"], restyled = haeyo(row.get("title", "")), True, True
+            row["haeyo"], restyled = True, True
             if row.get("summary"):
                 row["summary"] = haeyo(row["summary"])
     for row in fresh:
@@ -385,7 +385,7 @@ def run(now=None, *, collector=collect, translator=translate, upload=upload_json
         print("[us-macro-news] translate_error=" + str(exc), flush=True)
         return {"status": "translate_failed", "new": len(fresh)}
     for row, text in zip(fresh, korean[:len(fresh)]):
-        row["title"] = haeyo(text)[:200]
+        row["title"] = text[:200]          # headlines stay as translated; only summaries get 해요체
     for row, text in zip(todo, korean[len(fresh):]):
         row["summary"] = haeyo(text)[:900]
     items = sorted(items + fresh, key=lambda r: r["published_at"], reverse=True)[:KEEP_ITEMS]
