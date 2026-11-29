@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/dry_tv_news_feed_20261130.py","request_id":"drytvfeed20261130b","timeout":180}
+{"operation":"run","path":"ops/do-gateway/read_deepl_usage_20261130.py","request_id":"readdeeplusage20261130","timeout":60}
