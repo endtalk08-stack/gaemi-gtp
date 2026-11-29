@@ -1,1 +1,1 @@
-{"operation":"stop-tradingview-news"}
+{"operation":"run","path":"ops/do-gateway/backup_tv_worker_20261129.py","request_id":"backup-tv-worker-20261129","timeout":60}
