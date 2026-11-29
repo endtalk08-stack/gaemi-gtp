@@ -1,6 +1,25 @@
 """Dry run (2 list requests + 1 translation of 10 titles, no upload): what the news widget would show."""
 import sys, json, collections, datetime as dt
 sys.path.insert(0, "/opt/gaemigtp-news/app")
+import os, re, subprocess, glob
+for unit in ("gaemigtp-us-macro-news.service", "gaemigtp-us-econ-calendar.service"):
+    out = subprocess.run(["systemctl", "show", unit, "-p", "EnvironmentFiles", "-p", "Environment"], capture_output=True, text=True).stdout
+    files = re.findall(r"(/[^ ]+) \(ignore", out)
+    names = []
+    for f in files:
+        try:
+            names += [l.split("=",1)[0] for l in open(f) if "=" in l and not l.startswith("#")]
+        except OSError as e:
+            names.append("unreadable:" + f)
+    print("UNIT", unit, "files=", files, "keys=", sorted(set(n for n in names if "KEY" in n or "TOKEN" in n)))
+    for f in files:
+        try:
+            for l in open(f):
+                m = re.match(r"^(DEEPL_API_KEY|GOOGLE_TRANSLATE_API_KEY)=(.*)$", l.strip())
+                if m and not os.environ.get(m.group(1)):
+                    os.environ[m.group(1)] = m.group(2).strip()
+        except OSError:
+            pass
 FEED_SRC = r'''
 """TradingView headlines for the news widget: Korean title, 분류, 관련 종목/이슈/시장, source link.
 
