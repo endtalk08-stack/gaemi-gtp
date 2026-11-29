@@ -1,1 +1,1 @@
-{"operation":"logs","unit":"gaemigtp-us-macro-news.service"}
+{"operation":"deploy","path":"backend/news_rules.py","target":"backend/news_rules.py"}
