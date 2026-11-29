@@ -560,6 +560,8 @@
   // The one-line alert widget keeps the same fixed height and text size as the search bar.
   function setNewsHeadline(value) {
     captionHeadline = typeof value === 'string' ? value.trim().slice(0, 500) : '';
+    // The 헤드라인 roller (widgets/headlines) owns the caption once it has Korean top stories.
+    if (window.GaemiGTPHeadlines?.hasItems?.()) return;
     const target = cards.get('news-caption')?.querySelector('[data-news-caption-title]');
     if (target) target.textContent = captionHeadline;
   }
@@ -592,8 +594,8 @@
         </article>`;
       }
       if (id === 'news-caption') {
-        return `<article class="central-widget-card central-widget-card--news-caption" data-central-widget-id="news-caption" aria-label="속보 위젯">
-          <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="news-caption" onclick="window.GaemiGTPWidgetDock.remove('news-caption')" aria-label="속보 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
+        return `<article class="central-widget-card central-widget-card--news-caption" data-central-widget-id="news-caption" aria-label="헤드라인 위젯">
+          <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="news-caption" onclick="window.GaemiGTPWidgetDock.remove('news-caption')" aria-label="헤드라인 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
           <div class="central-widget-card__news-caption-title" data-news-caption-title>${escapeHtml(captionHeadline)}</div>
         </article>`;
       }
