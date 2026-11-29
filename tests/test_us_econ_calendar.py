@@ -144,7 +144,8 @@ class ReleaseNewsTest(unittest.TestCase):
         self.assertEqual(len(news), 1)
         self.assertEqual(news[0]["title"], "미국 비농업 고용 12만, 예상(9만)보다 높았어요")
         self.assertEqual(news[0]["keyword"], "비농업 고용 예상 상회")
-        self.assertEqual(news[0]["summary"], "발표 12만 · 예상 9만 · 이전 16만 5천")
+        self.assertEqual(news[0]["summary"], "비농업 고용은 12만으로 예상(9만)보다 3만(33.3%) 높았어요. "
+                         "이전(16만 5천)보다 4만 5천(27.3%) 낮아졌어요. (발표 12만 · 예상 9만 · 이전 16만 5천)")
         self.assertEqual((news[0]["source"], news[0]["category"], news[0]["url"]), ("개미지티피", "지표", ""))
         self.assertIn("미 국채", news[0]["markets"])
         # The same release is not repeated on the next fetch.
