@@ -4,6 +4,8 @@
      earnings: { kind: 'earnings', time, title, session: 'before'|'after',
                  eps_actual, eps_forecast, revenue_actual, revenue_forecast }
      holiday:  { holiday: true, time, title }
+     dividend: { kind: 'dividend', time (ex-date), title, actual (this), previous (last) }
+     ipo:      { kind: 'ipo', time, title, actual (offer price), forecast (price range) }
    time is an ISO timestamp, shown in Korean time.
    Tabs: 오늘 (today, 더보기 opens the next days), 주별 (this week), 월별 (this month). */
 (function () {
@@ -58,6 +60,8 @@
       time = item.session === 'before' ? '장 전' : item.session === 'after' ? '장 후' : time;
       actual = item.eps_actual; forecast = item.eps_forecast; previous = null;
     }
+    if (item.kind === 'dividend') time = '배당락';
+    if (item.kind === 'ipo') time = '상장';
     const released = actual != null && actual !== '';
     return '<div class="gsc-row"><span class="gsc-time">' + time + '</span>'
       + '<span class="gsc-name" title="' + esc(item.title) + '">' + esc(item.title) + '</span>'

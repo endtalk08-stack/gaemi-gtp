@@ -1,0 +1,57 @@
+import datetime as dt
+import unittest
+
+from backend import us_corp_calendar as corp
+
+NOW = dt.datetime(2026, 11, 30, 0, 0, tzinfo=dt.timezone.utc)
+START, END = int((NOW - dt.timedelta(days=29)).timestamp()), int((NOW + dt.timedelta(days=10)).timestamp())
+EX = int((NOW + dt.timedelta(days=1)).timestamp())
+PAY = int((NOW + dt.timedelta(days=30)).timestamp())
+
+
+def dividends():
+    return [{"symbol": "NYSE:LMT", "type": "stock", "description": "Lockheed Martin", "dividend_ex_date_upcoming": EX,
+             "dividend_amount_upcoming": 3.6, "dividend_amount_recent": 3.45, "dividend_payment_date_upcoming": PAY,
+             "dividends_yield": 2.38},
+            {"symbol": "NYSE:KO", "type": "stock", "description": "Coca-Cola", "dividend_ex_date_upcoming": EX,
+             "dividend_amount_upcoming": 0.53, "dividend_amount_recent": 0.53},
+            {"symbol": "AMEX:IINC", "type": "fund", "dividend_ex_date_upcoming": EX, "dividend_amount_upcoming": 0.2}]
+
+
+def ipos(price=16):
+    return [{"symbol": "NASDAQ:BBTX", "description": "Bambusa Therapeutics, Inc.", "ipo_offer_time": int((NOW - dt.timedelta(hours=10)).timestamp()),
+             "ipo_offer_price_usd": price, "ipo_price_range_usd": "15.00 - 17.00", "ipo_deal_amount_usd": 168888880,
+             "ipo_market_cap_usd": 815078880}]
+
+
+class CorpTest(unittest.TestCase):
+    def test_rows_and_news(self):
+        rows = corp.build_dividends(dividends(), START, END)
+        self.assertEqual([r["ticker"] for r in rows], ["LMT", "KO"])          # fund and unknown tickers dropped
+        self.assertEqual((rows[0]["actual"], rows[0]["previous"]), ("3.60", "3.45"))
+        news = corp.dividend_news(rows[0])
+        self.assertEqual(news["title"], "록히드 마틴, 배당금 3.45달러→3.60달러로 4.3% 인상")
+        self.assertIn("배당수익률은 2.38%예요", news["summary"])
+        self.assertIsNone(corp.dividend_news(rows[1]))                       # unchanged dividend
+        ipo = corp.build_ipos(ipos(), START, END)[0]
+        self.assertEqual((ipo["actual"], ipo["forecast"]), ("16", "15-17"))
+        n = corp.ipo_news(ipo)
+        self.assertEqual(n["title"], "Bambusa Therapeutics, Inc.(BBTX), 나스닥 상장…공모가 16달러")
+        self.assertIn("희망 범위(15~17달러) 안에서", n["summary"])
+        self.assertIn("공모 규모는 1.7억 달러", n["summary"])
+
+    def test_first_run_only_remembers_then_new_ones_become_news(self):
+        state = {}
+        rows, news, used = corp.update(state, NOW, START, END, dividend_fetcher=dividends, ipo_fetcher=ipos)
+        self.assertEqual((len(rows), news, used), (3, [], 2))
+        self.assertEqual(corp.update(state, NOW + dt.timedelta(hours=1), START, END,
+                                     dividend_fetcher=dividends, ipo_fetcher=ipos)[2], 0)     # not due
+        later = NOW + dt.timedelta(hours=7)
+        more = dividends() + [{"symbol": "NYSE:MCD", "type": "stock", "description": "McDonald's",
+                               "dividend_ex_date_upcoming": EX, "dividend_amount_upcoming": 1.93, "dividend_amount_recent": 1.86}]
+        _, news, _ = corp.update(state, later, START, END, dividend_fetcher=lambda: more, ipo_fetcher=ipos)
+        self.assertEqual([n["keyword"] for n in news], ["배당 인상"])
+
+
+if __name__ == "__main__":
+    unittest.main()
