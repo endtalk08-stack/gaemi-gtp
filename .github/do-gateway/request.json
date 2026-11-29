@@ -1,1 +1,1 @@
-{"operation":"logs","unit":"gaemigtp-us-econ-calendar.service","lines":8}
+{"operation":"run","path":"ops/do-gateway/dry_analyst_news_body_20261130.py","request_id":"dryanalystbody20261130","timeout":90}
