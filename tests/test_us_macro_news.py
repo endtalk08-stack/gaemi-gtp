@@ -165,6 +165,19 @@ class SummaryTest(unittest.TestCase):
         self.assertEqual(sent, [])                              # nothing translated twice
 
 
+class HeadlineTest(unittest.TestCase):
+    def test_translated_headline_is_kept_as_is(self):
+        state = Path(tempfile.mkdtemp()) / "state.json"
+        uploads = []
+        ko = "스페이스X의 입장: 이 보도는 명백히 거짓이다."
+        row = {"id": "e" * 16, "source": "FinancialJuice", "category": "법률", "title_en": "SpaceX: false.",
+               "url": "https://www.financialjuice.com/News/1", "published_at": NOW.isoformat(),
+               "want_summary": False}
+        job.run(NOW, collector=lambda now: [dict(row)], translator=lambda t: ([ko], "deepl"),
+                upload=lambda payload, key: uploads.append(payload), state_path=state, usage=lambda: (0, 31000))
+        self.assertEqual(uploads[0]["items"][0]["title"], ko)
+
+
 class HaeyoTest(unittest.TestCase):
     def test_endings_for_broadcast(self):
         from backend.haeyo import haeyo
@@ -184,6 +197,7 @@ class HaeyoTest(unittest.TestCase):
                       upload=lambda payload, key: uploads.append(payload), state_path=state)
         self.assertEqual(out["status"], "restyled")
         self.assertEqual(uploads[0]["items"][0]["summary"], "4.3% 증가했어요.")
+        self.assertEqual(uploads[0]["items"][0]["title"], "제목")
         self.assertEqual(job.run(NOW, collector=lambda now: [], translator=lambda t: (t, "deepl"),
                                  upload=lambda payload, key: uploads.append(payload), state_path=state)["status"],
                          "unchanged")
