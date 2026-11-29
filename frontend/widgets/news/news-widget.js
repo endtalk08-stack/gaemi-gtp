@@ -3,7 +3,7 @@
   'use strict';
   const AI_CATEGORY = '움직임';
   // 대분류 (always one row) and 소분류 (shown under 종목 / 시장 only).
-  const MAIN = ['전체','속보','주요뉴스','종목','시장'];
+  const MAIN = ['전체','속보','주요뉴스','종목','시장','ETF'];
   const SUBS = {
     '종목': [AI_CATEGORY,'실적','투자의견','계약','제품','재무','인수합병','법률','수급'],
     '시장': ['지수','지표','연준','정책','국제','채권','원자재']
@@ -14,12 +14,13 @@
     '계약·수주':'계약','계약·제휴':'계약','제품·기술':'제품','재무·주주환원':'재무','인수합병·경영':'인수합병',
     '법률·규제':'법률','수급·내부자':'수급','지수·마감':'지수','경제지표':'지표','연준·금리':'연준',
     '정책·규제':'정책','정책·관세':'정책','관세':'정책','국제정세':'국제','채권·환율':'채권','분석':AI_CATEGORY,
-    '왜 움직였을까?':AI_CATEGORY};
+    '왜 움직였을까?':AI_CATEGORY,'코인':'ETF'};
   const subOf = item => LEGACY[item.category] || item.category;
   // 관련 시장 names (set by the server) -> the symbol each row will track.
   const MARKET_SYMBOLS = {'나스닥100':'QQQ','S&P500':'SPY','미 국채':'US10Y','달러':'DXY','WTI 유가':'WTI','금':'GOLD',
     '천연가스':'NG','필라델피아 반도체':'SOXX','비트코인':'BTC'};
-  const mainOf = item => SUBS['시장'].includes(subOf(item)) ? '시장' : '종목';
+  const OWN_MAIN = ['ETF'];   // 대분류 without 소분류 (ETF + 비트코인 news)
+  const mainOf = item => OWN_MAIN.includes(subOf(item)) ? subOf(item) : (subOf(item) === '시장' || SUBS['시장'].includes(subOf(item))) ? '시장' : '종목';
   // 속보: a one-line headline (no summary; the detail may still show the original wording).
   const isFlash = item => !String(item.summary||'').trim();
   // Real articles only: setItems() supplies news; 개미지티피 articles come from the AI loader.

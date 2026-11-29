@@ -57,6 +57,18 @@ class ClassifyTest(unittest.TestCase):
         self.assertIn("WTI 유가", war["markets"])
 
 
+class CoinEtfTest(unittest.TestCase):
+    def test_coin_and_etf_categories(self):
+        btc = classify("Bitcoin falls below $80,000 as crypto selloff deepens")
+        self.assertEqual((btc["category"], btc["markets"]), ("ETF", ["비트코인"]))
+        etf = classify("US spot bitcoin ETFs see $500 million of outflows")
+        self.assertEqual(etf["category"], "ETF")
+        flows = classify("US equity ETFs record biggest weekly inflows since 2024")
+        self.assertEqual((flows["category"], flows["markets"]), ("ETF", ["나스닥100", "S&P500"]))
+        self.assertEqual(classify("Crypto Fear & Greed Index: 12/100 - Extreme Fear")["category"], "ETF")
+        self.assertIsNone(classify("Cryptostar Corp plans shift to AI and HPC equipment hosting in Utah"))
+
+
 class CollectorTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
