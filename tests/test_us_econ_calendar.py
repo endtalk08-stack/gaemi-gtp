@@ -61,6 +61,8 @@ EARN = [
      "earnings_release_next_date": 1796468400, "earnings_release_next_time": -1, "earnings_per_share_forecast_next_fq": 5.38},
     {"symbol": "OTC:TCEHY", "description": "Tencent", "market_cap_basic": 4e11, "earnings_release_next_date": 1796468400},
     {"symbol": "NYSE:TINY", "description": "Tiny Corp", "market_cap_basic": 2e9, "earnings_release_next_date": 1796468400},
+    {"symbol": "NYSE:RY", "description": "Royal Bank Of Canada", "market_cap_basic": 2.6e11,
+     "earnings_release_next_date": 1796468400, "earnings_release_next_time": -1},
     {"symbol": "NASDAQ:AVGO", "description": "Broadcom Inc.", "market_cap_basic": 1.5e12,
      "earnings_release_next_date": 1796850900, "earnings_release_next_time": 1, "earnings_per_share_forecast_next_fq": 3.830189},
 ]
@@ -71,7 +73,7 @@ class EarningsTest(unittest.TestCase):
         rows = job.build_earnings(EARN, NOW)
         self.assertEqual([(r["title"], r["session"], r["eps_actual"], r["eps_forecast"]) for r in rows],
                          [("엔비디아", "after", "2.68", "2.49"), ("버크셔 해서웨이", "before", None, "8065.80"),
-                          ("브로드컴", "after", None, "3.83")])    # OTC, small cap, BRK.B duplicate and next-quarter date out
+                          ("브로드컴", "after", None, "3.83")])    # OTC, unlisted, Canadian bank, BRK.B duplicate, next quarter: out
         self.assertTrue(all(r["kind"] == "earnings" for r in rows))
 
 

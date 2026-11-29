@@ -1,5 +1,10 @@
-"""Korean names for large US-listed companies shown in the earnings calendar (fixed list, no AI).
-A company not listed keeps a short English name."""
+"""US companies shown in the earnings calendar, with their Korean names (fixed list, no AI).
+
+The TradingView earnings calendar's market=america also returns foreign companies listed in the
+US (Canadian banks, Toyota, Alibaba ...), and it has no headquarters field. So the calendar asks
+for the whole US market once and keeps only these tickers (any exchange). TSMC and ASML are the
+only non-US companies kept: they trade with US chip stocks.
+"""
 import re
 
 KO = {
@@ -24,9 +29,7 @@ KO = {
     "DELL": "델", "HPQ": "HP", "HPE": "HPE", "ZS": "지스케일러", "DDOG": "데이터독", "MDB": "몽고DB",
     "WDAY": "워크데이", "ADSK": "오토데스크", "SNPS": "시놉시스", "CDNS": "케이던스", "FTNT": "포티넷",
     "ABNB": "에어비앤비", "PYPL": "페이팔", "TGT": "타깃", "DG": "달러제너럴", "DLTR": "달러트리",
-    "LULU": "룰루레몬", "KR": "크로거", "GIS": "제너럴밀스", "CPB": "캠벨", "TM": "도요타", "BABA": "알리바바",
-    "PDD": "핀둬둬", "JD": "징둥닷컴", "SONY": "소니", "ASML": "ASML", "NVO": "노보 노디스크", "SAP": "SAP",
-    "RY": "로열 캐나다은행", "TD": "TD 은행", "BMO": "몬트리올 은행", "MUFG": "미쓰비시UFJ", "ANT": "앤트로픽",
+    "LULU": "룰루레몬", "KR": "크로거", "GIS": "제너럴밀스", "CPB": "캠벨", "ASML": "ASML", "ANT": "앤트로픽",
     "SPCX": "스페이스X", "AXON": "액손", "APP": "앱러빈", "CEG": "컨스텔레이션 에너지", "VST": "비스트라",
     "AVAV": "에어로바이런먼트", "IONQ": "아이온큐", "RKLB": "로켓랩", "CRWV": "코어위브", "SNDK": "샌디스크",
     "WDC": "웨스턴디지털", "STX": "씨게이트", "ON": "온세미", "NXPI": "NXP", "MCHP": "마이크로칩",
@@ -41,3 +44,4 @@ def name_for(symbol, description):
     short = re.sub(r"[,.]?\s+(Inc|Corp|Corporation|Company|Co|Ltd|Limited|plc|PLC|Holdings?|Group|N\.V|S\.A|AG|SE|"
                    r"Class [A-C]|Common Stock|Incorporated|\(The\))\.?(?=\s|$)", "", description or ticker).strip(" ,.")
     return short[:24] or ticker
+

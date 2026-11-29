@@ -6,9 +6,9 @@ Every 5 minutes (gaemigtp-us-econ-calendar.timer) this decides whether to call t
     time) and its actual value has not arrived yet,
   * never more than DAILY_REQUESTS times a KST day.
 One request covers this month (from the 1st, KST) for 40 days, US only, importance medium/high.
-Once an hour a second request brings the earnings calendar for the same window: NYSE/NASDAQ
-companies worth $50B+ (or in backend/us_earnings_names.py), reported (EPS 발표/예상) and upcoming
-(예상), with 장 전 / 장 후.
+Once an hour a second request brings the earnings calendar for the same window; only the US
+companies in backend/us_earnings_names.py are kept (no Canadian banks, Toyota, Alibaba ...),
+reported (EPS 발표/예상) and upcoming (예상), with 장 전 / 장 후.
 
 Only indicators in NAMES are shown, under their Korean name (that list is the filter: mortgage
 rates, pork exports, bill auctions and the like are left out). A high-importance indicator that is
@@ -32,8 +32,7 @@ STATE_PATH = Path("/var/lib/gaemigtp-news/us-econ-calendar-state.json")
 OBJECT_KEY = "news/stocks/us/ECONCAL.json"
 API = "https://api.tradingviewapi.com/api/calendar/economic"
 EARNINGS_API = "https://api.tradingviewapi.com/api/calendar/earnings"
-# Earnings: US exchanges only, large companies (or a company in the Korean name list).
-EARNINGS_MIN_CAP = 50e9
+# Earnings: companies in backend/us_earnings_names.py (US companies, plus TSMC and ASML).
 EARNINGS_EXCHANGES = {"NYSE", "NASDAQ", "AMEX", "NYSE ARCA"}
 KST = dt.timezone(dt.timedelta(hours=9))
 HOURLY = dt.timedelta(minutes=58)
@@ -166,9 +165,8 @@ def build_earnings(rows, now):
     for row in sorted(rows, key=lambda r: -(r.get("market_cap_basic") or 0)):
         symbol = str(row.get("symbol") or "")
         exchange, _, ticker = symbol.partition(":")
-        if exchange not in EARNINGS_EXCHANGES:
-            continue
-        if (row.get("market_cap_basic") or 0) < EARNINGS_MIN_CAP and ticker not in KO:
+        # US companies in our list only (market=america also lists Canadian banks, Toyota, ...).
+        if exchange not in EARNINGS_EXCHANGES or ticker not in KO:
             continue
         name = name_for(symbol, row.get("description"))
         events = [(row.get("earnings_release_date"), row.get("earnings_release_time"), row.get("earnings_per_share_fq"),
