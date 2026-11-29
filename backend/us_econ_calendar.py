@@ -208,8 +208,83 @@ def build(rows, cache, translate_names=None):
             "actual": fmt(row.get("actual"), row.get("scale"), row.get("unit")),
             "forecast": fmt(row.get("forecast"), row.get("scale"), row.get("unit")),
             "previous": fmt(row.get("previous"), row.get("scale"), row.get("unit")),
+            # For the release news (not shown by the schedule widget).
+            "en": re.sub(r"\s+", " ", row.get("title") or "").strip(),
+            "raw": {"actual": row.get("actual"), "forecast": row.get("forecast"), "previous": row.get("previous"),
+                    "scale": row.get("scale"), "unit": row.get("unit")},
         })
     return sorted(items, key=lambda i: i["time"])
+
+
+# ---- 경제지표 발표 뉴스: our own one-line news when a release arrives (template, no AI) ----
+NEWS_KEY = "news/stocks/us/OWNNEWS.json"
+NEWS_WINDOW = dt.timedelta(hours=3)      # only releases this recent become news (no backlog flood)
+NEWS_KEEP = 200
+SCALES = {"K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12}
+
+
+def ko_number(value, scale, unit):
+    """Readable Korean number: 90 K -> '9만', 195 K -> '19만 5천', -149.5 B $ -> '-1,495억 달러', 0.3 % -> '0.3%'."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if unit == "%":
+        return ("%.2f" % number).rstrip("0").rstrip(".") + "%"
+    n = number * SCALES.get(scale or "", 1)
+    sign, n = ("-" if n < 0 else ""), abs(n)
+    if n >= 1e12:
+        text = ("%.1f" % (n / 1e12)).rstrip("0").rstrip(".") + "조"
+    elif n >= 1e8:
+        text = "{:,}".format(int(round(n / 1e8))) + "억"
+    elif n >= 1e4:
+        man, cheon = int(n // 1e4), int(round((n % 1e4) / 1e3))
+        if cheon == 10:
+            man, cheon = man + 1, 0
+        text = "%d만" % man + (" %d천" % cheon if cheon else "")
+    else:
+        text = ("%.3f" % n).rstrip("0").rstrip(".")
+    return sign + text + (" 달러" if unit == "$" else "")
+
+
+def release_news(item):
+    """'미국 비농업 고용 12만, 예상(9만)보다 높았어요' + a 발표·예상·이전 line."""
+    raw = item.get("raw") or {}
+    actual = ko_number(raw.get("actual"), raw.get("scale"), raw.get("unit"))
+    forecast = ko_number(raw.get("forecast"), raw.get("scale"), raw.get("unit"))
+    previous = ko_number(raw.get("previous"), raw.get("scale"), raw.get("unit"))
+    if actual is None:
+        return None
+    name = "미국 " + item["title"]
+    try:
+        a, f = float(raw.get("actual")), float(raw.get("forecast"))
+        verdict = "높았어요" if a > f else "낮았어요" if a < f else None
+        title = "%s %s, 예상(%s)보다 %s" % (name, actual, forecast, verdict) if verdict else "%s %s, 예상과 같았어요" % (name, actual)
+    except (TypeError, ValueError):
+        title = "%s 발표: %s" % (name, actual)
+    from backend import news_rules
+    import hashlib
+    return {
+        "id": hashlib.sha1(("econ:" + item["id"] + ":" + item["time"]).encode()).hexdigest()[:16],
+        "source": "개미지티피", "category": "지표", "title": title,
+        "summary": "발표 %s · 예상 %s · 이전 %s" % (actual, forecast or "–", previous or "–"),
+        "url": "", "published_at": item["time"].replace("Z", "+00:00"),
+        "tickers": [], "issues": news_rules.issues_in(item.get("en", "")),
+        "markets": news_rules.markets_for("지표", item.get("en", "")),
+    }
+
+
+def new_releases(previous_items, items, now):
+    """Items whose actual value just arrived (it was empty, or the item is new) within NEWS_WINDOW."""
+    before = {i.get("id"): i.get("actual") for i in previous_items or []}
+    out = []
+    for item in items:
+        if item.get("actual") is None or before.get(item["id"]) is not None:
+            continue
+        when = dt.datetime.fromisoformat(item["time"].replace("Z", "+00:00"))
+        if dt.timedelta(0) <= now - when <= NEWS_WINDOW:
+            out.append(item)
+    return out
 
 
 def should_fetch(state, now):
@@ -269,6 +344,16 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
         return {"status": "fetch_failed"}
     cache = state.get("names") if isinstance(state.get("names"), dict) else {}
     items = build(rows, cache, translate_names)
+    # 경제지표 발표 뉴스 for releases that just arrived.
+    fresh_news = [n for n in (release_news(i) for i in new_releases(state.get("items"), items, now)) if n]
+    if fresh_news:
+        news = state.get("news") if isinstance(state.get("news"), list) else []
+        known = {n["id"] for n in news}
+        news = sorted(news + [n for n in fresh_news if n["id"] not in known],
+                      key=lambda n: n["published_at"], reverse=True)[:NEWS_KEEP]
+        upload({"ok": True, "generated_at": now.isoformat(), "items": news}, NEWS_KEY)
+        state["news"] = news
+        print("[us-econ-calendar] release_news=%d" % len(fresh_news), flush=True)
     # Earnings: once an hour (not on the extra calls around an economic release).
     earnings = state.get("earnings") if isinstance(state.get("earnings"), list) else []
     if reason == "hourly":

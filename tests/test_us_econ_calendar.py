@@ -117,3 +117,41 @@ class PacingTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReleaseNewsTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.state = Path(self.tmp.name) / "state.json"
+        self.uploads = []
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_with(self, rows, now):
+        return job.run(now, fetcher=lambda n: rows, upload=lambda p, k: self.uploads.append((k, p)),
+                       translate_names=lambda names: names, state_path=self.state,
+                       earnings_fetcher=lambda n: [])
+
+    def test_news_when_a_release_arrives_and_numbers_in_korean(self):
+        before = [row("Non Farm Payrolls", "2026-12-04T13:30:00.000Z", 1, None, 90, 165, "K"),
+                  row("Goods Trade Balance Adv", "2026-11-27T13:30:00.000Z", 0, -149.5, -133, -134.9, "B", "$", id_="2")]
+        self.run_with(before, NOW)
+        self.assertFalse([k for k, _ in self.uploads if k == job.NEWS_KEY])     # old releases: no news flood
+        after = [row("Non Farm Payrolls", "2026-12-04T13:30:00.000Z", 1, 120, 90, 165, "K")] + before[1:]
+        self.run_with(after, NOW + dt.timedelta(minutes=35))
+        news = [p for k, p in self.uploads if k == job.NEWS_KEY][-1]["items"]
+        self.assertEqual(len(news), 1)
+        self.assertEqual(news[0]["title"], "미국 비농업 고용 12만, 예상(9만)보다 높았어요")
+        self.assertEqual(news[0]["summary"], "발표 12만 · 예상 9만 · 이전 16만 5천")
+        self.assertEqual((news[0]["source"], news[0]["category"], news[0]["url"]), ("개미지티피", "지표", ""))
+        self.assertIn("미 국채", news[0]["markets"])
+        # The same release is not repeated on the next fetch.
+        self.run_with(after, NOW + dt.timedelta(minutes=95))
+        self.assertEqual(len([k for k, _ in self.uploads if k == job.NEWS_KEY]), 1)
+
+    def test_korean_numbers(self):
+        self.assertEqual(job.ko_number(-149.5, "B", "$"), "-1,495억 달러")
+        self.assertEqual(job.ko_number(195, "K", None), "19만 5천")
+        self.assertEqual(job.ko_number(0.3, None, "%"), "0.3%")
+        self.assertEqual(job.ko_number(55.3, None, None), "55.3")
