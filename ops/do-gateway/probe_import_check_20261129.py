@@ -6,3 +6,4 @@ print("IMPORT_OK keyword_test=%r" % backend.news_rules.keyword_for("OpenAI count
 for u in ("gaemigtp-us-macro-news.service", "gaemigtp-us-econ-calendar.service"):
     out = subprocess.run("systemctl show %s -p Result -p ExecMainExitTimestamp -p ExecMainStatus" % u, shell=True, capture_output=True, text=True).stdout
     print("SVC %s %s" % (u, out.replace("\n", " | ")), flush=True)
+# after earnings news deploy
