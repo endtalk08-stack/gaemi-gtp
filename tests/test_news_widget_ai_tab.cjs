@@ -63,7 +63,7 @@ test('분석 tab sits after 전체 and lists only published articles with their 
   assert.deepEqual(tabs, ['전체', '속보', '주요뉴스', '종목', '시장', 'ETF']);
   const subs = [...root.querySelectorAll('[data-gnw-sub]')].map(b => b.textContent);
   assert.equal(subs[0], '일정');                        // no 전체 chip; 종목 소분류 in time order
-  assert.deepEqual(subs.slice(0, 11), ['일정', '투자의견', '실적', '움직임', '수급', '특징주', '계약', '제품', '재무', '인수합병', '법률']);
+  assert.deepEqual(subs.slice(0, 10), ['일정', '투자의견', '실적', '움직임', '수급', '계약', '제품', '재무', '인수합병', '법률']);
   assert.deepEqual([...new Set(requested)].sort(),
     ['/news/ai/us/profiles', '/news/ai/us/top20', '/news/macro/us']);
   const rows = [...root.querySelectorAll('.gnw-ai-item')];
@@ -202,7 +202,7 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   // The same 소분류 block stays on every tab (no jump); only 시장's group is enabled here.
   const subs = [...root.querySelectorAll('[data-gnw-sub]:not([disabled])')].map(b => b.textContent);
   assert.deepEqual(subs, ['지수', '지표', '연준', '정책', '국제', '채권', '원자재']);
-  assert.equal(root.querySelectorAll('[data-gnw-sub]').length, 18);
+  assert.equal(root.querySelectorAll('[data-gnw-sub]').length, 17);
   const titles = () => [...root.querySelectorAll('.gnw-item .gnw-title')].map(n => n.textContent);
   assert.deepEqual(titles(), ['연준, FOMC 성명 발표', '2026년 3분기 국내총생산(GDP, 2차 추정치)']);
   root.querySelector('[data-gnw-sub="연준"]').click();
@@ -211,7 +211,7 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   assert.equal(titles().length, 2);
   assert.equal(root.querySelector('.gnw-subcategory.is-active'), null);
   root.querySelector('[data-gnw-cat="전체"]').click();
-  assert.equal(root.querySelectorAll('[data-gnw-sub]:not([disabled])').length, 18);   // 전체 enables every 소분류
+  assert.equal(root.querySelectorAll('[data-gnw-sub]:not([disabled])').length, 17);   // 전체 enables every 소분류
   root.querySelector('[data-gnw-sub="지표"]').click();
   assert.deepEqual(titles(), ['2026년 3분기 국내총생산(GDP, 2차 추정치)']);
   root.querySelector('[data-gnw-cat="ETF"]').click();
