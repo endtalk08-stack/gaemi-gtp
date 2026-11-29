@@ -262,6 +262,13 @@ def release_news(item):
         title = "%s %s, 예상(%s)보다 %s" % (name, actual, forecast, verdict) if verdict else "%s %s, 예상과 같았어요" % (name, actual)
     except (TypeError, ValueError):
         title = "%s 발표: %s" % (name, actual)
+    # 키워드: '비농업 고용 예상 상회' (edition and comparison notes in brackets dropped).
+    short = re.sub(r"\s*\([^)]*\)", "", item["title"]).strip()
+    try:
+        a, f = float(raw.get("actual")), float(raw.get("forecast"))
+        keyword = short + (" 예상 상회" if a > f else " 예상 하회" if a < f else " 예상 부합")
+    except (TypeError, ValueError):
+        keyword = short + " 발표"
     from backend import news_rules
     import hashlib
     return {
@@ -271,6 +278,7 @@ def release_news(item):
         "url": "", "published_at": item["time"].replace("Z", "+00:00"),
         "tickers": [], "issues": news_rules.issues_in(item.get("en", "")),
         "markets": news_rules.markets_for("지표", item.get("en", "")),
+        "keyword": keyword,
     }
 
 

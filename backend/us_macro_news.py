@@ -158,7 +158,7 @@ def parse_feed(raw, source, category, rule, now, summary=False):
             rows.append({"id": row_id, "source": source, "category": labels["category"],
                          "title_en": title[:300], "url": link, "published_at": published.isoformat(),
                          "want_summary": False, "repeat_key": key, "tickers": labels["tickers"],
-                         "issues": labels["issues"], "markets": labels["markets"]})
+                         "issues": labels["issues"], "markets": labels["markets"], "keyword": labels["keyword"]})
             continue
         if not link.startswith("https://") or not keep(title, rule):
             continue
@@ -166,7 +166,8 @@ def parse_feed(raw, source, category, rule, now, summary=False):
                      "category": category, "title_en": title[:300], "url": link,
                      "published_at": published.isoformat(), "want_summary": bool(summary),
                      "tickers": news_rules.tickers_in(title), "issues": news_rules.issues_in(title),
-                     "markets": news_rules.markets_for(category, title)})
+                     "markets": news_rules.markets_for(category, title),
+                     "keyword": news_rules.keyword_for(title, category)})
     return rows
 
 

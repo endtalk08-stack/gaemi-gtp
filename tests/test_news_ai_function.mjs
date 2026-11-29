@@ -121,13 +121,16 @@ test('macro headlines also carry 개미지티피 own news (no source link) and s
       { id: '0123456789abcdef', title: '연준, FOMC 성명 발표', source: '연준', category: '연준', url: 'https://www.federalreserve.gov/x', published_at: '2026-12-04T12:00:00Z' }] },
     'news/stocks/us/OWNNEWS.json': { ok: true, items: [
       { id: 'a123456789abcdef', title: '미국 비농업 고용 12만, 예상(9만)보다 높았어요', source: '개미지티피', category: '지표',
-        summary: '발표 12만 · 예상 9만 · 이전 16만 5천', url: '', published_at: '2026-12-04T13:30:00Z', markets: ['나스닥100'] }] },
+        summary: '발표 12만 · 예상 9만 · 이전 16만 5천', url: '', published_at: '2026-12-04T13:30:00Z', markets: ['나스닥100'],
+        keyword: '비농업 고용 예상 상회' }] },
   };
   const env = broken => ({ DATA_R2: { get: async key => (broken && key.endsWith('OWNNEWS.json')
     ? { json: async () => { throw new Error('bad'); } } : objects[key] ? { json: async () => objects[key] } : null) } });
   const body = await (await macro({ env: env(false) })).json();
   assert.deepEqual(body.items.map(i => [i.source, i.category, i.url]), [['개미지티피', '지표', ''], ['연준', '연준', 'https://www.federalreserve.gov/x']]);
   assert.equal(body.items[0].summary, '발표 12만 · 예상 9만 · 이전 16만 5천');
+  assert.equal(body.items[0].keyword, '비농업 고용 예상 상회');
+  assert.equal(body.items[1].keyword, '');
   const safe = await (await macro({ env: env(true) })).json();
   assert.equal(safe.items.length, 1);
 });

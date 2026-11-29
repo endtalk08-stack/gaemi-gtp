@@ -39,7 +39,9 @@
       // 관련 종목 / 이슈 / 시장 labelled on the server by fixed rules (backend/news_rules.py).
       tickers: (Array.isArray(row.tickers) ? row.tickers : []).map(t => '$' + String(t).replace(/^\$/, '')),
       issues: Array.isArray(row.issues) ? row.issues : [],
-      markets: Array.isArray(row.markets) ? row.markets : [], industries: []
+      markets: Array.isArray(row.markets) ? row.markets : [], industries: [],
+      // Short Toss-style label for boards (empty when no rule fits).
+      keyword: typeof row.keyword === 'string' ? row.keyword : ''
       };
     });
   }

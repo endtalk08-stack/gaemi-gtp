@@ -34,7 +34,7 @@ class ClassifyTest(unittest.TestCase):
 
     def test_stock_news_gets_ticker_and_sub_category(self):
         apple = classify("OpenAI countersues Apple for stealing trade secrets - FT. $AAPL")
-        self.assertEqual((apple["category"], apple["tickers"]), ("법률", ["AAPL"]))
+        self.assertEqual((apple["category"], apple["tickers"], apple["keyword"]), ("법률", ["AAPL"], "소송"))
         self.assertIn("#영업비밀", apple["issues"])
         nvda = classify("Two Chinese firms installed the high-end NVIDIA Blackwell GPUs at the Shanghai site $NVDA")
         self.assertEqual((nvda["category"], nvda["tickers"]), ("제품", ["NVDA"]))
@@ -48,6 +48,9 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual(classify("NYMEX Diesel December futures settle at $3.7145 a gallon.")["markets"], ["WTI 유가"])
         oil = classify("NYMEX WTI Crude January futures settle at $83.08 a barrel, down 60 cents, 0.72%.")
         self.assertEqual((oil["category"], oil["markets"]), ("원자재", ["WTI 유가"]))
+        # Keywords: market words for market news, never forced, never a company word.
+        self.assertEqual(classify("Saudi-led coalition: cruise missile launched by Yemen's Houthis toward Riyadh")["keyword"], "군사 충돌")
+        self.assertEqual(classify("Ukraine's FM: Oil could only be part of a bigger energy ceasefire deal.")["keyword"], "")
         war = classify("Iran's revolutionary guards' navy: Tanker hits mine on 'unauthorized' route near Hormuz Strait")
         self.assertEqual(war["category"], "국제")
         self.assertIn("#호르무즈해협", war["issues"])

@@ -25,7 +25,8 @@ function cleanItem(raw) {
     source: text(raw.source, 20) || '미국 정부',
     category: CATEGORIES.has(raw.category) ? raw.category : '정책·규제',
     // 관련 종목 / 이슈 / 시장 labelled on the server (backend/news_rules.py).
-    tickers: list(raw.tickers, 5, 12), issues: list(raw.issues, 5, 20), markets: list(raw.markets, 5, 20)
+    tickers: list(raw.tickers, 5, 12), issues: list(raw.issues, 5, 20), markets: list(raw.markets, 5, 20),
+    keyword: text(raw.keyword, 20)
   };
 }
 
