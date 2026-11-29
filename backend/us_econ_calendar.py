@@ -601,6 +601,12 @@ def main():
     except Exception as exc:
         print("[us-econ-calendar] failed=" + type(exc).__name__, flush=True)
         status = 1
+    # TradingView headlines for the news widget, once an hour (backend/tv_news_collect.py).
+    try:
+        from backend import tv_news_collect
+        tv_news_collect.run()
+    except Exception as exc:
+        print("[tv-news-collect] failed=" + type(exc).__name__, flush=True)
     return status
 
 
