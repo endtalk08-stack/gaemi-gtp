@@ -50,6 +50,31 @@ class BuildTest(unittest.TestCase):
         self.assertLess(end - start, 40 * 86400)
 
 
+EARN = [
+    {"symbol": "NASDAQ:NVDA", "description": "NVIDIA Corporation", "market_cap_basic": 3.6e12,
+     "earnings_release_date": 1796246460, "earnings_release_time": 1, "earnings_per_share_fq": 2.68,
+     "earnings_per_share_forecast_fq": 2.490013, "earnings_release_next_date": 1803470400,
+     "earnings_release_next_time": 0, "earnings_per_share_forecast_next_fq": 2.88},
+    {"symbol": "NYSE:BRK.A", "description": "Berkshire Hathaway Inc.", "market_cap_basic": 1.2e12,
+     "earnings_release_next_date": 1796468400, "earnings_release_next_time": -1, "earnings_per_share_forecast_next_fq": 8065.8},
+    {"symbol": "NYSE:BRK.B", "description": "Berkshire Hathaway Inc.", "market_cap_basic": 1.2e12,
+     "earnings_release_next_date": 1796468400, "earnings_release_next_time": -1, "earnings_per_share_forecast_next_fq": 5.38},
+    {"symbol": "OTC:TCEHY", "description": "Tencent", "market_cap_basic": 4e11, "earnings_release_next_date": 1796468400},
+    {"symbol": "NYSE:TINY", "description": "Tiny Corp", "market_cap_basic": 2e9, "earnings_release_next_date": 1796468400},
+    {"symbol": "NASDAQ:AVGO", "description": "Broadcom Inc.", "market_cap_basic": 1.5e12,
+     "earnings_release_next_date": 1796850900, "earnings_release_next_time": 1, "earnings_per_share_forecast_next_fq": 3.830189},
+]
+
+
+class EarningsTest(unittest.TestCase):
+    def test_large_us_companies_with_session_and_eps(self):
+        rows = job.build_earnings(EARN, NOW)
+        self.assertEqual([(r["title"], r["session"], r["eps_actual"], r["eps_forecast"]) for r in rows],
+                         [("엔비디아", "after", "2.68", "2.49"), ("버크셔 해서웨이", "before", None, "8065.80"),
+                          ("브로드컴", "after", None, "3.83")])    # OTC, small cap, BRK.B duplicate and next-quarter date out
+        self.assertTrue(all(r["kind"] == "earnings" for r in rows))
+
+
 class PacingTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

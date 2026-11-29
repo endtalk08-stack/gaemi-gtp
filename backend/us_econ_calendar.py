@@ -6,6 +6,9 @@ Every 5 minutes (gaemigtp-us-econ-calendar.timer) this decides whether to call t
     time) and its actual value has not arrived yet,
   * never more than DAILY_REQUESTS times a KST day.
 One request covers this month (from the 1st, KST) for 40 days, US only, importance medium/high.
+Once an hour a second request brings the earnings calendar for the same window: NYSE/NASDAQ
+companies worth $50B+ (or in backend/us_earnings_names.py), reported (EPS 발표/예상) and upcoming
+(예상), with 장 전 / 장 후.
 
 Only indicators in NAMES are shown, under their Korean name (that list is the filter: mortgage
 rates, pork exports, bill auctions and the like are left out). A high-importance indicator that is
@@ -28,12 +31,16 @@ from pathlib import Path
 STATE_PATH = Path("/var/lib/gaemigtp-news/us-econ-calendar-state.json")
 OBJECT_KEY = "news/stocks/us/ECONCAL.json"
 API = "https://api.tradingviewapi.com/api/calendar/economic"
+EARNINGS_API = "https://api.tradingviewapi.com/api/calendar/earnings"
+# Earnings: US exchanges only, large companies (or a company in the Korean name list).
+EARNINGS_MIN_CAP = 50e9
+EARNINGS_EXCHANGES = {"NYSE", "NASDAQ", "AMEX", "NYSE ARCA"}
 KST = dt.timezone(dt.timedelta(hours=9))
 HOURLY = dt.timedelta(minutes=58)
 DUE_BEFORE = dt.timedelta(minutes=5)
 DUE_AFTER = dt.timedelta(minutes=40)
 DUE_EVERY = dt.timedelta(minutes=4)
-DAILY_REQUESTS = 120
+DAILY_REQUESTS = 150
 
 # English indicator -> Korean name. Edition suffixes (Adv, Prel, Final, ...) are handled below.
 NAMES = {
@@ -127,6 +134,60 @@ def fetch(now, *, api_key=None, opener=urllib.request.urlopen):
     return rows
 
 
+def fetch_earnings(now, *, api_key=None, opener=urllib.request.urlopen):
+    api_key = (api_key or os.environ.get("TRADINGVIEW_API_KEY", "")).strip()
+    if not api_key:
+        raise RuntimeError("tradingview_key_missing")
+    start, end = window(now)
+    query = {"from": start, "to": end, "market": "america"}
+    request = urllib.request.Request(EARNINGS_API + "?" + urllib.parse.urlencode(query), headers={
+        "Authorization": "Bearer " + api_key, "User-Agent": "gaemiGTP-news/1.0"})
+    with opener(request, timeout=40) as response:
+        data = json.load(response)
+    rows = (data.get("data") or {}).get("data") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        raise RuntimeError("tradingview_bad_response")
+    return rows
+
+
+def eps(value):
+    try:
+        return "%.2f" % float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def build_earnings(rows, now):
+    """Reported (this window) and upcoming releases -> widget rows. release time 1 = 장 후, -1 = 장 전."""
+    from backend.us_earnings_names import KO, name_for
+    start, end = window(now)
+    sessions = {1: "after", -1: "before"}
+    out, seen = [], set()
+    for row in sorted(rows, key=lambda r: -(r.get("market_cap_basic") or 0)):
+        symbol = str(row.get("symbol") or "")
+        exchange, _, ticker = symbol.partition(":")
+        if exchange not in EARNINGS_EXCHANGES:
+            continue
+        if (row.get("market_cap_basic") or 0) < EARNINGS_MIN_CAP and ticker not in KO:
+            continue
+        name = name_for(symbol, row.get("description"))
+        events = [(row.get("earnings_release_date"), row.get("earnings_release_time"), row.get("earnings_per_share_fq"),
+                   row.get("earnings_per_share_forecast_fq")),
+                  (row.get("earnings_release_next_date"), row.get("earnings_release_next_time"), None,
+                   row.get("earnings_per_share_forecast_next_fq"))]
+        for when, session, actual, forecast in events:
+            if not isinstance(when, (int, float)) or not start <= when <= end:
+                continue
+            day = dt.datetime.fromtimestamp(when, KST).date().isoformat()
+            if (name, day) in seen:          # e.g. BRK.A and BRK.B, or the same date twice
+                continue
+            seen.add((name, day))
+            out.append({"id": "er:" + ticker + ":" + day, "kind": "earnings", "title": name,
+                        "time": dt.datetime.fromtimestamp(when, dt.timezone.utc).isoformat().replace("+00:00", "Z"),
+                        "session": sessions.get(session), "eps_actual": eps(actual), "eps_forecast": eps(forecast)})
+    return sorted(out, key=lambda i: i["time"])
+
+
 def build(rows, cache, translate_names=None):
     """API rows -> widget items. High-importance unknown names are translated once (cache)."""
     unknown = sorted({re.sub(r"\s+", " ", r.get("title") or "").strip() for r in rows
@@ -187,7 +248,8 @@ def write_state(state, path=STATE_PATH):
     os.replace(tmp, path)
 
 
-def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_path=STATE_PATH):
+def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_path=STATE_PATH,
+        earnings_fetcher=fetch_earnings):
     now = now or dt.datetime.now(dt.timezone.utc)
     state = read_state(state_path)
     go, reason = should_fetch(state, now)
@@ -209,12 +271,21 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
         return {"status": "fetch_failed"}
     cache = state.get("names") if isinstance(state.get("names"), dict) else {}
     items = build(rows, cache, translate_names)
-    upload({"ok": True, "generated_at": now.isoformat(), "items": items}, OBJECT_KEY)
-    state.update(items=items, names=cache, fetched_at=now.isoformat())
+    # Earnings: once an hour (not on the extra calls around an economic release).
+    earnings = state.get("earnings") if isinstance(state.get("earnings"), list) else []
+    if reason == "hourly":
+        state["requests"] += 1
+        try:
+            earnings = build_earnings(earnings_fetcher(now), now)
+        except Exception as exc:
+            print("[us-econ-calendar] earnings_error=%s" % (str(exc) or type(exc).__name__), flush=True)
+    upload({"ok": True, "generated_at": now.isoformat(),
+            "items": sorted(items + earnings, key=lambda i: i["time"])}, OBJECT_KEY)
+    state.update(items=items, earnings=earnings, names=cache, fetched_at=now.isoformat())
     write_state(state, state_path)
-    print("[us-econ-calendar] published=%d of %d reason=%s requests_today=%d" % (
-        len(items), len(rows), reason, state["requests"]), flush=True)
-    return {"status": "published", "items": len(items)}
+    print("[us-econ-calendar] published=%d of %d earnings=%d reason=%s requests_today=%d" % (
+        len(items), len(rows), len(earnings), reason, state["requests"]), flush=True)
+    return {"status": "published", "items": len(items), "earnings": len(earnings)}
 
 
 def main():

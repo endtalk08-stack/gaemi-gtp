@@ -1,5 +1,6 @@
 // Cloudflare Pages: US economic calendar for the 주요일정 widget, written to R2 by the
-// DigitalOcean job backend/us_econ_calendar.py (TradingView Data API). Read-only.
+// DigitalOcean job backend/us_econ_calendar.py (TradingView Data API): economic releases and
+// earnings (kind: 'earnings', 장 전/장 후, EPS). Read-only.
 const OBJECT_KEY = 'news/stocks/us/ECONCAL.json';
 const CACHE = { 'Cache-Control': 'public, max-age=60, s-maxage=60' };
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
@@ -9,6 +10,13 @@ function cleanItem(raw) {
   const title = text(raw?.title, 60);
   const time = text(raw?.time, 40);
   if (!title || Number.isNaN(Date.parse(time))) return null;
+  if (raw.kind === 'earnings') {
+    return {
+      id: text(raw.id, 40), kind: 'earnings', time, title,
+      session: raw.session === 'before' || raw.session === 'after' ? raw.session : null,
+      eps_actual: value(raw.eps_actual), eps_forecast: value(raw.eps_forecast)
+    };
+  }
   return {
     id: text(raw.id, 20), time, title, importance: raw.importance === 3 ? 3 : 2,
     actual: value(raw.actual), forecast: value(raw.forecast), previous: value(raw.previous)
