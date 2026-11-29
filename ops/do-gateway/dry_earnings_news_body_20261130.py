@@ -1,0 +1,626 @@
+"""Dry run (1 earnings-calendar request, no upload): new 실적 news text for companies that reported in the window."""
+import os, re, sys, json, types, datetime as dt
+sys.path.insert(0, "/opt/gaemigtp-news/app")
+for f in ("/var/lib/gaemigtp-news/tradingview.env",):
+    for l in open(f):
+        m = re.match(r"^([A-Z0-9_]+)=(.*)$", l.strip())
+        if m: os.environ[m.group(1)] = m.group(2).strip()
+SRC = r'''
+"""US economic calendar for the 주요일정 widget (TradingView Data API, no AI).
+
+Every 5 minutes (gaemigtp-us-econ-calendar.timer) this decides whether to call the API:
+  * normally once an hour,
+  * every 5 minutes while an event is due (from 5 minutes before to 40 minutes after its
+    time) and its actual value has not arrived yet,
+  * never more than DAILY_REQUESTS times a KST day.
+One request covers this month (from the 1st, KST) for 40 days, US only, importance medium/high.
+Once an hour a second request brings the earnings calendar for the same window; only the US
+companies in backend/us_earnings_names.py are kept (no Canadian banks, Toyota, Alibaba ...),
+reported (EPS 발표/예상) and upcoming (예상), with 장 전 / 장 후.
+Inside a release window (10 minutes before to 3 hours after, EPS not in yet) the earnings calendar
+is asked every 15 minutes instead of hourly.
+
+개미지티피 own news (R2 news/stocks/us/OWNNEWS.json, shown in the news widget):
+  * 경제지표 발표 — when an economic actual arrives (within 3 hours of its time);
+  * 실적 발표 — when a company's EPS arrives (within 6 hours): EPS and revenue vs forecast;
+  * 투자의견 — once an hour, TradingView's broker actions and consensus target changes
+    (backend/us_analyst_news.py), one more request.
+Template sentences only; each release becomes one news item once.
+
+Only indicators in NAMES are shown, under their Korean name (that list is the filter: mortgage
+rates, pork exports, bill auctions and the like are left out). A high-importance indicator that is
+not in the list is translated once with DeepL and remembered.
+Output: R2 news/stocks/us/ECONCAL.json  {ok, generated_at, items: [{id, time, title, importance,
+actual, forecast, previous}]} — the format GaemiGTPSchedule.setItems() reads.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import re
+import sys
+import tempfile
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+STATE_PATH = Path("/var/lib/gaemigtp-news/us-econ-calendar-state.json")
+OBJECT_KEY = "news/stocks/us/ECONCAL.json"
+API = "https://api.tradingviewapi.com/api/calendar/economic"
+EARNINGS_API = "https://api.tradingviewapi.com/api/calendar/earnings"
+# Earnings: companies in backend/us_earnings_names.py (US companies, plus TSMC and ASML).
+EARNINGS_EXCHANGES = {"NYSE", "NASDAQ", "AMEX", "NYSE ARCA"}
+KST = dt.timezone(dt.timedelta(hours=9))
+HOURLY = dt.timedelta(minutes=58)
+DUE_BEFORE = dt.timedelta(minutes=5)
+DUE_AFTER = dt.timedelta(minutes=40)
+DUE_EVERY = dt.timedelta(minutes=4)
+DAILY_REQUESTS = 150
+
+# English indicator -> Korean name. Edition suffixes (Adv, Prel, Final, ...) are handled below.
+NAMES = {
+    "Non Farm Payrolls": "비농업 고용", "Unemployment Rate": "실업률",
+    "Average Hourly Earnings MoM": "시간당 평균임금 (전월비)", "Average Hourly Earnings YoY": "시간당 평균임금 (전년비)",
+    "Participation Rate": "경제활동참가율", "ADP Employment Change": "ADP 민간고용",
+    "Initial Jobless Claims": "신규 실업수당 청구", "Continuing Jobless Claims": "연속 실업수당 청구",
+    "JOLTs Job Openings": "JOLTs 구인건수", "Nonfarm Productivity QoQ": "비농업 생산성",
+    "Unit Labour Costs QoQ": "단위노동비용",
+    "Inflation Rate YoY": "소비자물가(CPI) (전년비)", "Inflation Rate MoM": "소비자물가(CPI) (전월비)",
+    "Core Inflation Rate YoY": "근원 CPI (전년비)", "Core Inflation Rate MoM": "근원 CPI (전월비)",
+    "PPI MoM": "생산자물가(PPI) (전월비)", "PPI YoY": "생산자물가(PPI) (전년비)",
+    "Core PPI MoM": "근원 PPI (전월비)", "Core PPI YoY": "근원 PPI (전년비)",
+    "PCE Price Index MoM": "PCE 물가 (전월비)", "PCE Price Index YoY": "PCE 물가 (전년비)",
+    "Core PCE Price Index MoM": "근원 PCE (전월비)", "Core PCE Price Index YoY": "근원 PCE (전년비)",
+    "Personal Income MoM": "개인소득", "Personal Spending MoM": "개인소비",
+    "GDP Growth Rate QoQ": "GDP 성장률", "GDP Price Index QoQ": "GDP 물가지수",
+    "Retail Sales MoM": "소매판매 (전월비)", "Retail Sales Ex Autos MoM": "소매판매 (자동차 제외)",
+    "Retail Sales YoY": "소매판매 (전년비)",
+    "ISM Manufacturing PMI": "ISM 제조업 PMI", "ISM Services PMI": "ISM 서비스업 PMI",
+    "S&P Global Manufacturing PMI": "S&P 제조업 PMI", "S&P Global Services PMI": "S&P 서비스업 PMI",
+    "S&P Global Composite PMI": "S&P 종합 PMI", "Chicago PMI": "시카고 PMI",
+    "Philadelphia Fed Manufacturing Index": "필라델피아 연은 제조업지수",
+    "NY Empire State Manufacturing Index": "뉴욕 엠파이어 제조업지수",
+    "Dallas Fed Manufacturing Index": "댈러스 연은 제조업지수",
+    "Durable Goods Orders MoM": "내구재 주문", "Durable Goods Orders Ex Transp MoM": "내구재 주문 (운송 제외)",
+    "Factory Orders MoM": "공장 주문", "Industrial Production MoM": "산업생산",
+    "Housing Starts": "주택착공", "Building Permits": "건축허가", "New Home Sales": "신규주택판매",
+    "Existing Home Sales": "기존주택판매", "Pending Home Sales MoM": "잠정주택판매",
+    "CB Consumer Confidence": "소비자신뢰지수 (컨퍼런스보드)",
+    "Michigan Consumer Sentiment": "미시간대 소비자심리",
+    "Michigan 1 Year Inflation Expectations": "미시간대 1년 기대인플레이션",
+    "Goods Trade Balance": "상품수지", "Balance of Trade": "무역수지", "Monthly Budget Statement": "월간 재정수지",
+    "Fed Interest Rate Decision": "연준 기준금리 결정", "FOMC Minutes": "FOMC 의사록",
+    "FOMC Economic Projections": "FOMC 경제전망", "Fed Chair Powell Speech": "파월 의장 연설",
+    "Fed Press Conference": "연준 기자회견",
+    "EIA Crude Oil Stocks Change": "EIA 원유재고",
+    "2-Year Note Auction": "2년물 국채 입찰", "10-Year Note Auction": "10년물 국채 입찰",
+    "30-Year Bond Auction": "30년물 국채 입찰",
+}
+EDITIONS = [(" Adv", "속보"), (" Flash", "속보"), (" Prel", "예비"), (" 2nd Est", "잠정"), (" 3rd Est", "확정"),
+            (" Final", "확정")]
+
+
+def korean_name(title, cache):
+    """'Goods Trade Balance Adv' -> '상품수지 (속보)'; None when the indicator is not in the list."""
+    title = re.sub(r"\s+", " ", title or "").strip()
+    edition = ""
+    for suffix, label in EDITIONS:
+        if title.endswith(suffix):
+            title, edition = title[: -len(suffix)], label
+            break
+    name = NAMES.get(title) or cache.get(title)
+    if not name:
+        return None
+    return name + (" (" + edition + ")" if edition else "")
+
+
+def fmt(value, scale, unit):
+    """0.6 % -> '0.6%', -149.5 B $ -> '-149.5B', 90 K -> '90K'."""
+    if value is None or value == "":
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    text = ("%.3f" % number).rstrip("0").rstrip(".")
+    return text + (scale or "") + ("%" if unit == "%" else "")
+
+
+def window(now):
+    """This month from the 1st (KST) for 40 days, the API's longest span."""
+    local = now.astimezone(KST)
+    start = dt.datetime(local.year, local.month, 1, tzinfo=KST)
+    return int(start.timestamp()), int((start + dt.timedelta(days=40)).timestamp()) - 1
+
+
+def fetch(now, *, api_key=None, opener=urllib.request.urlopen):
+    api_key = (api_key or os.environ.get("TRADINGVIEW_API_KEY", "")).strip()
+    if not api_key:
+        raise RuntimeError("tradingview_key_missing")
+    start, end = window(now)
+    query = {"from": start, "to": end, "countries": "US", "min_importance": 0}
+    request = urllib.request.Request(API + "?" + urllib.parse.urlencode(query), headers={
+        "Authorization": "Bearer " + api_key, "User-Agent": "gaemiGTP-news/1.0"})
+    with opener(request, timeout=30) as response:
+        data = json.load(response)
+    rows = (data.get("data") or {}).get("result") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        raise RuntimeError("tradingview_bad_response")
+    return rows
+
+
+def fetch_earnings(now, *, api_key=None, opener=urllib.request.urlopen):
+    api_key = (api_key or os.environ.get("TRADINGVIEW_API_KEY", "")).strip()
+    if not api_key:
+        raise RuntimeError("tradingview_key_missing")
+    start, end = window(now)
+    query = {"from": start, "to": end, "market": "america"}
+    request = urllib.request.Request(EARNINGS_API + "?" + urllib.parse.urlencode(query), headers={
+        "Authorization": "Bearer " + api_key, "User-Agent": "gaemiGTP-news/1.0"})
+    with opener(request, timeout=40) as response:
+        data = json.load(response)
+    rows = (data.get("data") or {}).get("data") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        raise RuntimeError("tradingview_bad_response")
+    return rows
+
+
+def eps(value):
+    try:
+        return "%.2f" % float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def build_earnings(rows, now):
+    """Reported (this window) and upcoming releases -> widget rows. release time 1 = 장 후, -1 = 장 전."""
+    from backend.us_earnings_names import KO, name_for
+    start, end = window(now)
+    sessions = {1: "after", -1: "before"}
+    out, seen = [], set()
+    for row in sorted(rows, key=lambda r: -(r.get("market_cap_basic") or 0)):
+        symbol = str(row.get("symbol") or "")
+        exchange, _, ticker = symbol.partition(":")
+        # US companies in our list only (market=america also lists Canadian banks, Toyota, ...).
+        if exchange not in EARNINGS_EXCHANGES or ticker not in KO:
+            continue
+        name = name_for(symbol, row.get("description"))
+        events = [(row.get("earnings_release_date"), row.get("earnings_release_time"), row.get("earnings_per_share_fq"),
+                   row.get("earnings_per_share_forecast_fq"), row.get("revenue_fq"), row.get("revenue_forecast_fq")),
+                  (row.get("earnings_release_next_date"), row.get("earnings_release_next_time"), None,
+                   row.get("earnings_per_share_forecast_next_fq"), None, row.get("revenue_forecast_next_fq"))]
+        for when, session, actual, forecast, revenue, revenue_forecast in events:
+            if not isinstance(when, (int, float)) or not start <= when <= end:
+                continue
+            day = dt.datetime.fromtimestamp(when, KST).date().isoformat()
+            if (name, day) in seen:          # e.g. BRK.A and BRK.B, or the same date twice
+                continue
+            seen.add((name, day))
+            out.append({"id": "er:" + ticker + ":" + day, "kind": "earnings", "title": name,
+                        "time": dt.datetime.fromtimestamp(when, dt.timezone.utc).isoformat().replace("+00:00", "Z"),
+                        "session": sessions.get(session), "eps_actual": eps(actual), "eps_forecast": eps(forecast),
+                        # For the 실적 발표 news (the schedule widget shows EPS only).
+                        "ticker": ticker, "revenue": revenue, "revenue_forecast": revenue_forecast})
+            if actual is not None:
+                # The quarter after the one just reported (shown in the 실적 발표 news body).
+                nxt = row.get("earnings_release_next_date")
+                out[-1].update(next_eps_forecast=eps(row.get("earnings_per_share_forecast_next_fq")),
+                               next_revenue_forecast=row.get("revenue_forecast_next_fq"),
+                               next_date=dt.datetime.fromtimestamp(nxt, KST).date().isoformat()
+                               if isinstance(nxt, (int, float)) else None)
+    return sorted(out, key=lambda i: i["time"])
+
+
+def build(rows, cache, translate_names=None):
+    """API rows -> widget items. High-importance unknown names are translated once (cache)."""
+    unknown = sorted({re.sub(r"\s+", " ", r.get("title") or "").strip() for r in rows
+                      if r.get("importance") == 1 and korean_name(r.get("title"), cache) is None})
+    if unknown and translate_names:
+        try:
+            for english, korean in zip(unknown, translate_names(unknown)):
+                cache[english] = korean
+        except Exception as exc:
+            print("[us-econ-calendar] translate_error=%s" % (str(exc) or type(exc).__name__), flush=True)
+    items = []
+    for row in rows:
+        name = korean_name(row.get("title"), cache) or (cache.get(row.get("title")) if row.get("importance") == 1 else None)
+        when = row.get("date")
+        if not name or not isinstance(when, str):
+            continue
+        items.append({
+            "id": str(row.get("id") or ""), "time": when, "title": name,
+            "importance": 3 if row.get("importance") == 1 else 2,
+            "actual": fmt(row.get("actual"), row.get("scale"), row.get("unit")),
+            "forecast": fmt(row.get("forecast"), row.get("scale"), row.get("unit")),
+            "previous": fmt(row.get("previous"), row.get("scale"), row.get("unit")),
+            # For the release news (not shown by the schedule widget).
+            "en": re.sub(r"\s+", " ", row.get("title") or "").strip(),
+            "raw": {"actual": row.get("actual"), "forecast": row.get("forecast"), "previous": row.get("previous"),
+                    "scale": row.get("scale"), "unit": row.get("unit")},
+        })
+    return sorted(items, key=lambda i: i["time"])
+
+
+# ---- 경제지표 발표 뉴스: our own one-line news when a release arrives (template, no AI) ----
+NEWS_KEY = "news/stocks/us/OWNNEWS.json"
+NEWS_WINDOW = dt.timedelta(hours=3)      # only releases this recent become news (no backlog flood)
+NEWS_KEEP = 200
+SCALES = {"K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12}
+
+
+def ko_number(value, scale, unit):
+    """Readable Korean number: 90 K -> '9만', 195 K -> '19만 5천', -149.5 B $ -> '-1,495억 달러', 0.3 % -> '0.3%'."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if unit == "%":
+        return ("%.2f" % number).rstrip("0").rstrip(".") + "%"
+    n = number * SCALES.get(scale or "", 1)
+    sign, n = ("-" if n < 0 else ""), abs(n)
+    if n >= 1e12:
+        text = ("%.1f" % (n / 1e12)).rstrip("0").rstrip(".") + "조"
+    elif n >= 1e10:
+        text = "{:,}".format(int(round(n / 1e8))) + "억"
+    elif n >= 1e8:                       # under 100억: one decimal (16.6억 vs 17억 keeps % gaps readable)
+        text = ("%.1f" % (n / 1e8)).rstrip("0").rstrip(".") + "억"
+    elif n >= 1e4:
+        man, cheon = int(n // 1e4), int(round((n % 1e4) / 1e3))
+        if cheon == 10:
+            man, cheon = man + 1, 0
+        text = "%d만" % man + (" %d천" % cheon if cheon else "")
+    else:
+        text = ("%.3f" % n).rstrip("0").rstrip(".")
+    return sign + text + (" 달러" if unit == "$" else "")
+
+
+def _diff_text(a, b, raw):
+    """Size of a gap: 3만 (33%) for levels, 0.2%p for rates."""
+    unit, scale = raw.get("unit"), raw.get("scale")
+    if unit == "%":
+        return ("%.2f" % abs(a - b)).rstrip("0").rstrip(".") + "%p"
+    gap = ko_number(abs(a - b), scale, unit)
+    if b and gap:
+        return "%s(%s%%)" % (gap, ("%.1f" % (abs(a - b) / abs(b) * 100)).rstrip("0").rstrip("."))
+    return gap or ""
+
+
+def _ro(text):
+    """'12만' -> '12만으로', '3%' -> '3%로', '-1,495억 달러' -> '-1,495억 달러로' (as read aloud)."""
+    last = (text or "").rstrip()[-1:]
+    if last.isdigit():
+        return text + ("으로" if last in "036" else "로")
+    if "가" <= last <= "힣":
+        code = (ord(last) - 0xAC00) % 28
+        return text + ("으로" if code and code != 8 else "로")     # 8 = ㄹ
+    return text + "로"
+
+
+def _gwa(text):
+    """'(16만 5천)' -> '과', '(0.5%)' -> '와' (as read aloud)."""
+    last = (text or "").rstrip(") ")[-1:]
+    if last.isdigit():
+        return "과" if last in "013678" else "와"
+    if "가" <= last <= "힣":
+        return "과" if (ord(last) - 0xAC00) % 28 else "와"
+    return "와"
+
+
+def release_body(name, raw, actual, forecast, previous):
+    """Two plain sentences: against the forecast, then against the previous release."""
+    from backend.haeyo import _batchim
+    hangul = [c for c in name if "가" <= c <= "힣"]
+    topic = name + ("은" if hangul and _batchim(hangul[-1]) else "는")
+    out = []
+    try:
+        a = float(raw.get("actual"))
+    except (TypeError, ValueError):
+        return "%s %s 발표됐어요." % (topic, _ro(actual))
+    try:
+        f = float(raw.get("forecast"))
+        if a == f:
+            out.append("%s %s 예상과 같았어요." % (topic, _ro(actual)))
+        else:
+            out.append("%s %s 예상(%s)보다 %s %s." % (topic, _ro(actual), forecast, _diff_text(a, f, raw),
+                                                    "높았어요" if a > f else "낮았어요"))
+    except (TypeError, ValueError):
+        out.append("%s %s 발표됐어요." % (topic, _ro(actual)))
+    try:
+        b = float(raw.get("previous"))
+        if a == b:
+            out.append("이전(%s)%s 같았어요." % (previous, _gwa(previous)))
+        else:
+            out.append("이전(%s)보다 %s %s." % (previous, _diff_text(a, b, raw), "높아졌어요" if a > b else "낮아졌어요"))
+    except (TypeError, ValueError):
+        pass
+    return " ".join(out)
+
+
+def release_news(item):
+    """'미국 비농업 고용 12만, 예상(9만)보다 높았어요' + a 발표·예상·이전 line."""
+    raw = item.get("raw") or {}
+    actual = ko_number(raw.get("actual"), raw.get("scale"), raw.get("unit"))
+    forecast = ko_number(raw.get("forecast"), raw.get("scale"), raw.get("unit"))
+    previous = ko_number(raw.get("previous"), raw.get("scale"), raw.get("unit"))
+    if actual is None:
+        return None
+    name = "미국 " + item["title"]
+    try:
+        a, f = float(raw.get("actual")), float(raw.get("forecast"))
+        verdict = "높았어요" if a > f else "낮았어요" if a < f else None
+        title = "%s %s, 예상(%s)보다 %s" % (name, actual, forecast, verdict) if verdict else "%s %s, 예상과 같았어요" % (name, actual)
+    except (TypeError, ValueError):
+        title = "%s 발표: %s" % (name, actual)
+    # 키워드: '비농업 고용 예상 상회' (edition and comparison notes in brackets dropped).
+    short = re.sub(r"\s*\([^)]*\)", "", item["title"]).strip()
+    try:
+        a, f = float(raw.get("actual")), float(raw.get("forecast"))
+        keyword = short + (" 예상 상회" if a > f else " 예상 하회" if a < f else " 예상 부합")
+    except (TypeError, ValueError):
+        keyword = short + " 발표"
+    from backend import news_rules
+    import hashlib
+    return {
+        "id": hashlib.sha1(("econ:" + item["id"] + ":" + item["time"]).encode()).hexdigest()[:16],
+        "source": "개미지티피", "category": "지표", "title": title,
+        "summary": release_body(item["title"], raw, actual, forecast, previous) +
+                   " (발표 %s · 예상 %s · 이전 %s)" % (actual, forecast or "–", previous or "–"),
+        "url": "", "published_at": item["time"].replace("Z", "+00:00"),
+        "tickers": [], "issues": news_rules.issues_in(item.get("en", "")),
+        "markets": news_rules.markets_for("지표", item.get("en", "")),
+        "keyword": keyword,
+    }
+
+
+EARNINGS_NEWS_WINDOW = dt.timedelta(hours=6)
+EARNINGS_DUE_BEFORE = dt.timedelta(minutes=10)
+EARNINGS_DUE_AFTER = dt.timedelta(hours=3)
+EARNINGS_DUE_EVERY = dt.timedelta(minutes=15)
+
+
+def _surprise(actual, forecast):
+    """'7.6% 높았어요' / '3.1% 낮았어요' / '예상과 같았어요', or None without both numbers."""
+    try:
+        a, f = float(actual), float(forecast)
+    except (TypeError, ValueError):
+        return None
+    if a == f:
+        return "예상과 같았어요"
+    if not f:
+        return "높았어요" if a > f else "낮았어요"
+    pct = ("%.1f" % (abs(a - f) / abs(f) * 100)).rstrip("0").rstrip(".")
+    return "%s%% %s" % (pct, "높았어요" if a > f else "낮았어요")
+
+
+def earnings_body(item):
+    """Plain sentences: EPS and revenue against the forecast, then the next quarter's forecast."""
+    from backend.haeyo import _batchim
+    name = item["title"]
+    hangul = [c for c in name if "가" <= c <= "힣"]
+    topic = name + ("은" if hangul and _batchim(hangul[-1]) else "는")
+    when = {"after": "장 후 ", "before": "장 전 "}.get(item.get("session"), "")
+    out = []
+    eps_word = _surprise(item.get("eps_actual"), item.get("eps_forecast"))
+    if eps_word == "예상과 같았어요":
+        out.append("%s %s실적에서 EPS %s달러로 예상과 같았어요." % (topic, when, item["eps_actual"]))
+    elif eps_word:
+        out.append("%s %s실적에서 EPS %s달러로 예상(%s달러)보다 %s." % (topic, when, item["eps_actual"],
+                                                              item["eps_forecast"], eps_word))
+    else:
+        out.append("%s %s실적에서 EPS %s달러를 발표했어요." % (topic, when, item["eps_actual"]))
+    revenue = ko_number(item.get("revenue"), None, "$")
+    revenue_forecast = ko_number(item.get("revenue_forecast"), None, "$")
+    rev_word = _surprise(item.get("revenue"), item.get("revenue_forecast"))
+    if revenue and rev_word == "예상과 같았어요":
+        out.append("매출은 %s로 예상과 같았어요." % revenue)
+    elif revenue and rev_word:
+        out.append("매출은 %s로 예상(%s)보다 %s." % (revenue, revenue_forecast, rev_word))
+    elif revenue:
+        out.append("매출은 %s였어요." % revenue)
+    nxt_eps, nxt_rev = item.get("next_eps_forecast"), ko_number(item.get("next_revenue_forecast"), None, "$")
+    parts = (["EPS %s달러" % nxt_eps] if nxt_eps else []) + (["매출 %s" % nxt_rev] if nxt_rev else [])
+    if parts:
+        day = item.get("next_date")
+        lead = "다음 실적(%d월 %d일 예정) 예상은" % (int(day[5:7]), int(day[8:10])) if day else "다음 분기 예상은"
+        out.append("%s %s예요." % (lead, ", ".join(parts)))
+    return " ".join(out)
+
+
+def earnings_news(item):
+    """'엔비디아, 장 후 실적 발표: EPS 2.68달러로 예상(2.49달러)보다 높았어요' + EPS / 매출 line."""
+    actual, forecast = item.get("eps_actual"), item.get("eps_forecast")
+    if actual is None:
+        return None
+    when = {"after": "장 후 ", "before": "장 전 "}.get(item.get("session"), "")
+    head = "%s, %s실적 발표: EPS %s달러" % (item["title"], when, actual)
+    try:
+        a, f = float(actual), float(forecast)
+        verdict = "높았어요" if a > f else "낮았어요" if a < f else None
+        title = head + ("로 예상(%s달러)보다 %s" % (forecast, verdict) if verdict else ", 예상과 같았어요")
+        keyword = "실적 서프라이즈" if a > f else "실적 쇼크" if a < f else "실적 부합"
+    except (TypeError, ValueError):
+        title, keyword = head, "실적 발표"
+    numbers = "EPS 발표 %s달러 · 예상 %s" % (actual, (forecast + "달러") if forecast else "–")
+    revenue = ko_number(item.get("revenue"), None, "$")
+    if revenue:
+        numbers += " / 매출 %s · 예상 %s" % (revenue, ko_number(item.get("revenue_forecast"), None, "$") or "–")
+    summary = earnings_body(item) + " (" + numbers + ")"
+    import hashlib
+    return {
+        "id": hashlib.sha1(("earn:" + item["id"]).encode()).hexdigest()[:16],
+        "source": "개미지티피", "category": "실적", "title": title, "summary": summary, "url": "",
+        "published_at": item["time"].replace("Z", "+00:00"), "tickers": [item.get("ticker")] if item.get("ticker") else [],
+        "issues": ["#실적"], "markets": [], "keyword": keyword,
+    }
+
+
+def new_earnings(previous, current, now):
+    """Earnings whose EPS just arrived (was empty, or the row is new) within EARNINGS_NEWS_WINDOW."""
+    before = {i.get("id"): i.get("eps_actual") for i in previous or []}
+    out = []
+    for item in current:
+        if item.get("eps_actual") is None or before.get(item["id"]) is not None:
+            continue
+        when = dt.datetime.fromisoformat(item["time"].replace("Z", "+00:00"))
+        if dt.timedelta(0) <= now - when <= EARNINGS_NEWS_WINDOW:
+            out.append(item)
+    return out
+
+
+def add_news(state, fresh, now, upload):
+    news = state.get("news") if isinstance(state.get("news"), list) else []
+    known = {n["id"] for n in news}
+    news = sorted(news + [n for n in fresh if n["id"] not in known],
+                  key=lambda n: n["published_at"], reverse=True)[:NEWS_KEEP]
+    upload({"ok": True, "generated_at": now.isoformat(), "items": news}, NEWS_KEY)
+    state["news"] = news
+
+
+def new_releases(previous_items, items, now):
+    """Items whose actual value just arrived (it was empty, or the item is new) within NEWS_WINDOW."""
+    before = {i.get("id"): i.get("actual") for i in previous_items or []}
+    out = []
+    for item in items:
+        if item.get("actual") is None or before.get(item["id"]) is not None:
+            continue
+        when = dt.datetime.fromisoformat(item["time"].replace("Z", "+00:00"))
+        if dt.timedelta(0) <= now - when <= NEWS_WINDOW:
+            out.append(item)
+    return out
+
+
+def should_fetch(state, now):
+    """(fetch?, reason). Hourly, or every few minutes while a release is due without its number."""
+    day = now.astimezone(KST).date().isoformat()
+    if state.get("day") != day:
+        state["day"], state["requests"] = day, 0
+    if state.get("requests", 0) >= DAILY_REQUESTS:
+        return False, "daily_limit"
+    last = state.get("fetched_at")
+    last = dt.datetime.fromisoformat(last) if last else None
+    if last is None or now - last >= HOURLY:
+        return True, "hourly"
+    for item in state.get("items") or []:
+        when = dt.datetime.fromisoformat(item["time"].replace("Z", "+00:00"))
+        if item.get("actual") is None and when - DUE_BEFORE <= now <= when + DUE_AFTER and now - last >= DUE_EVERY:
+            return True, "release_due"
+    # An earnings release window (EPS not in yet): the earnings calendar every 15 minutes.
+    last_earn = state.get("earnings_fetched_at")
+    last_earn = dt.datetime.fromisoformat(last_earn) if last_earn else None
+    for item in state.get("earnings") or []:
+        when = dt.datetime.fromisoformat(item["time"].replace("Z", "+00:00"))
+        if (item.get("eps_actual") is None and when - EARNINGS_DUE_BEFORE <= now <= when + EARNINGS_DUE_AFTER
+                and (last_earn is None or now - last_earn >= EARNINGS_DUE_EVERY)):
+            return True, "earnings_due"
+    return False, "not_due"
+
+
+def read_state(path=STATE_PATH):
+    try:
+        state = json.loads(Path(path).read_text(encoding="utf-8"))
+        return state if isinstance(state, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def write_state(state, path=STATE_PATH):
+    path = Path(path)
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".econcal-", suffix=".json")
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        json.dump(state, handle, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_path=STATE_PATH,
+        earnings_fetcher=fetch_earnings, analyst_fetcher=None):
+    now = now or dt.datetime.now(dt.timezone.utc)
+    state = read_state(state_path)
+    go, reason = should_fetch(state, now)
+    if not go:
+        write_state(state, state_path)
+        print("[us-econ-calendar] skip=%s requests_today=%d" % (reason, state.get("requests", 0)), flush=True)
+        return {"status": "skipped", "reason": reason}
+    if upload is None:
+        from backend.us_macro_news import upload_json as upload
+    if translate_names is None:
+        from backend.us_macro_news import translate
+        translate_names = lambda names: translate(names)[0]
+    cache = state.get("names") if isinstance(state.get("names"), dict) else {}
+    if reason == "earnings_due":
+        rows, items = [], state.get("items") or []        # economic events unchanged this time
+    else:
+        state["requests"] = state.get("requests", 0) + 1
+        try:
+            rows = fetcher(now)
+        except Exception as exc:
+            write_state(state, state_path)
+            print("[us-econ-calendar] fetch_error=%s" % (str(exc) or type(exc).__name__), flush=True)
+            return {"status": "fetch_failed"}
+        items = build(rows, cache, translate_names)
+    # 경제지표 발표 뉴스 for releases that just arrived.
+    fresh_news = [n for n in (release_news(i) for i in new_releases(state.get("items"), items, now)) if n]
+    if fresh_news:
+        add_news(state, fresh_news, now, upload)
+        print("[us-econ-calendar] release_news=%d" % len(fresh_news), flush=True)
+    # Earnings: hourly, and every 15 minutes inside a release window (not on economic-release calls).
+    previous_earnings = state.get("earnings") if isinstance(state.get("earnings"), list) else []
+    earnings = previous_earnings
+    if reason in ("hourly", "earnings_due"):
+        state["requests"] = state.get("requests", 0) + 1
+        try:
+            earnings = build_earnings(earnings_fetcher(now), now)
+            state["earnings_fetched_at"] = now.isoformat()
+        except Exception as exc:
+            print("[us-econ-calendar] earnings_error=%s" % (str(exc) or type(exc).__name__), flush=True)
+        fresh_earn = [n for n in (earnings_news(i) for i in new_earnings(previous_earnings, earnings, now)) if n]
+        if fresh_earn:
+            add_news(state, fresh_earn, now, upload)
+            print("[us-econ-calendar] earnings_news=%d" % len(fresh_earn), flush=True)
+    # 투자의견 news: TradingView's analyst items in the US stock news, once an hour.
+    if reason == "hourly":
+        from backend import us_analyst_news
+        state["requests"] = state.get("requests", 0) + 1
+        try:
+            fresh_analyst = us_analyst_news.new_items((analyst_fetcher or us_analyst_news.fetch)(), state, now)
+            if fresh_analyst:
+                add_news(state, fresh_analyst, now, upload)
+                print("[us-econ-calendar] analyst_news=%d" % len(fresh_analyst), flush=True)
+        except Exception as exc:
+            print("[us-econ-calendar] analyst_error=%s" % (str(exc) or type(exc).__name__), flush=True)
+    upload({"ok": True, "generated_at": now.isoformat(),
+            "items": sorted(items + earnings, key=lambda i: i["time"])}, OBJECT_KEY)
+    state.update(items=items, earnings=earnings, names=cache)
+    if reason != "earnings_due":
+        state["fetched_at"] = now.isoformat()
+    write_state(state, state_path)
+    print("[us-econ-calendar] published=%d of %d earnings=%d reason=%s requests_today=%d" % (
+        len(items), len(rows), len(earnings), reason, state["requests"]), flush=True)
+    return {"status": "published", "items": len(items), "earnings": len(earnings)}
+
+
+def main():
+    app_root = str(Path(__file__).resolve().parents[1])
+    if app_root not in sys.path:
+        sys.path.insert(0, app_root)
+    status = 0
+    try:
+        run()
+    except Exception as exc:
+        print("[us-econ-calendar] failed=" + type(exc).__name__, flush=True)
+        status = 1
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+'''
+mod = types.ModuleType("econ_new"); mod.__file__ = "/opt/gaemigtp-news/app/backend/us_econ_calendar.py"; exec(SRC, mod.__dict__)
+now = dt.datetime.now(dt.timezone.utc)
+rows = mod.fetch_earnings(now)
+items = mod.build_earnings(rows, now)
+done = [i for i in items if i.get("eps_actual")]
+print("EARNINGS", len(items), "reported", len(done))
+for i in done[:10]:
+    n = mod.earnings_news(i)
+    print("TITLE", n["title"]); print("BODY ", n["summary"])
