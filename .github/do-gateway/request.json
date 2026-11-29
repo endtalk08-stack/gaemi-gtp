@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/run_tv_news_collect_once_20261130.py","request_id":"tvcollectonce20261130b","timeout":180}
+{"operation":"deploy","path":"backend/tv_news_collect.py","target":"backend/tv_news_collect.py"}
