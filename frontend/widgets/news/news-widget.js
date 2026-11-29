@@ -5,7 +5,8 @@
   // 대분류 (always one row) and 소분류 (shown under 종목 / 시장 only).
   const MAIN = ['전체','속보','주요뉴스','종목','시장','ETF'];
   const SUBS = {
-    '종목': [AI_CATEGORY,'실적','투자의견','계약','제품','재무','인수합병','법률','수급'],
+    // 종목 소분류 in the order things happen: 일정 -> 의견 -> 실적 -> 움직임 -> 수급/특징주 -> 회사 소식.
+    '종목': ['일정','투자의견','실적',AI_CATEGORY,'수급','특징주','계약','제품','재무','인수합병','법률'],
     '시장': ['지수','지표','연준','정책','국제','채권','원자재']
   };
   SUBS['전체'] = [...SUBS['종목'], ...SUBS['시장']];   // 전체 lists every 소분류
@@ -72,8 +73,8 @@
   }
   function inCategory(item) {
     if (selected === '전체') return !sub || subOf(item) === sub;
-    if (selected === '속보') return isFlash(item);
-    if (selected === '주요뉴스') return Boolean(item.important);
+    if (selected === '속보') return isFlash(item) && (!sub || subOf(item) === sub);
+    if (selected === '주요뉴스') return Boolean(item.important) && (!sub || subOf(item) === sub);
     return mainOf(item) === selected && (!sub || subOf(item) === sub);
   }
   function listTimeText(item) {
@@ -143,6 +144,9 @@
     if (!active && aiRefreshTimer) { clearInterval(aiRefreshTimer); aiRefreshTimer = null; }
   }
 
+  // Every 대분류 shows the same 소분류 block (fixed height, so the list never jumps);
+  // groups that do not apply to the selected 대분류 are dimmed and disabled.
+  const subsOn = group => ['전체','속보','주요뉴스'].includes(selected) || selected === group;
   function renderList(host) {
     host.innerHTML = `
       <div class="gnw-tabbar">
@@ -151,9 +155,9 @@
       </div>
         <button type="button" class="gnw-close" data-central-widget-remove="news-feed" onclick="window.GaemiGTPWidgetDock.remove('news-feed')" aria-label="뉴스 위젯 닫기" title="닫기">×</button>
       </div>
-      ${SUBS[selected] ? `<div class="gnw-subcategories" role="group" aria-label="${escape(selected)} 세부 분류">
-        ${(selected==='전체' ? ['종목','시장'] : [selected]).map(name=>[name,SUBS[name]]).map(([name,group])=>`<div class="gnw-subgroup gnw-subgroup--${name==='종목'?'stock':'market'}">${group.map((c,i)=>`${name==='종목'&&i===4?'<span class="gnw-subbreak" aria-hidden="true"></span>':''}<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}">${escape(c)}</button>`).join('')}</div>`).join('')}
-      </div>` : ''}
+      <div class="gnw-subcategories" role="group" aria-label="세부 분류">
+        ${['종목','시장'].map(name=>[name,SUBS[name],subsOn(name)]).map(([name,group,on])=>`<div class="gnw-subgroup gnw-subgroup--${name==='종목'?'stock':'market'}${on?'':' is-off'}">${group.map((c,i)=>`${name==='종목'&&i===6?'<span class="gnw-subbreak" aria-hidden="true"></span>':''}<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}"${on?'':' disabled'}>${escape(c)}</button>`).join('')}</div>`).join('')}
+      </div>
       <div class="gnw-list">
         ${renderAllList()}
       </div>
