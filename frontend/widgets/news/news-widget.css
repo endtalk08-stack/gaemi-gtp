@@ -46,6 +46,8 @@
 @container (min-width:600px) { .gnw-subbreak { display:none; } }
 .gnw-subcategory { flex:1 1 auto; margin:0 0 6px; text-align:center; padding:6px 6px; background:var(--gtp-surface); color:var(--gtp-muted); border:0; border-radius:0; font-size:13px; line-height:18px; font-weight:500; white-space:nowrap; cursor:pointer; font-family:inherit; }
 .gnw-subcategory:hover { background:var(--gtp-hover); color:var(--gtp-text); }
+.gnw-subgroup.is-off .gnw-subcategory { opacity:.35; cursor:default; }
+.gnw-subgroup.is-off .gnw-subcategory:hover { background:var(--gtp-surface); color:var(--gtp-muted); }
 /* Selected tab (대분류 and 소분류 alike): filled with the accent colour, no border. */
 .gnw-category.is-active,.gnw-subcategory.is-active { background:#2B3A5A; color:#8AB4F8; }
 html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-active { background:#DCE7FB; color:#1A56C4; }
