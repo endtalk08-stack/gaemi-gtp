@@ -36,7 +36,10 @@
       summary: summary ? summary.split(/\n\s*\n/)[0] : '',
       body: [summary, original].filter(Boolean).join('\n\n'),
       source: row.source, published_at: row.published_at, time: '', url: row.url,
-      tickers: [], issues: [], industries: []
+      // 관련 종목 / 이슈 / 시장 labelled on the server by fixed rules (backend/news_rules.py).
+      tickers: (Array.isArray(row.tickers) ? row.tickers : []).map(t => '$' + String(t).replace(/^\$/, '')),
+      issues: Array.isArray(row.issues) ? row.issues : [],
+      markets: Array.isArray(row.markets) ? row.markets : [], industries: []
       };
     });
   }
