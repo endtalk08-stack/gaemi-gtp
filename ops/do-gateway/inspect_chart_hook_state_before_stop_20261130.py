@@ -27,7 +27,7 @@ for unit in units:
         if path and not path.is_symlink():
             raw=path.read_bytes()
             print("UNIT_FILE="+json.dumps({"unit":unit,"path":str(path),
-                "git_blob_sha":hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\\0"+raw).hexdigest(),
+                "git_blob_sha":hashlib.sha1(b"blob "+str(len(raw)).encode()+bytes([0])+raw).hexdigest(),
                 "bytes":len(raw),"contents":raw.decode(errors="replace")},ensure_ascii=False),flush=True)
         else:
             print("UNIT_CAT="+json.dumps({"unit":unit,"contents":cat},ensure_ascii=False),flush=True)
