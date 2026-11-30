@@ -202,3 +202,20 @@ class EarningsNewsTest(unittest.TestCase):
         self.run_at(release + dt.timedelta(minutes=60), reported)
         self.assertEqual(self.earn_calls, calls)
         self.assertEqual(len([k for k, _ in self.uploads if k == job.NEWS_KEY]), 1)
+
+
+class UpcomingNewsTest(unittest.TestCase):
+    def test_one_hour_before_once(self):
+        import backend.us_econ_calendar as m
+        now = dt.datetime(2026, 12, 4, 12, 40, tzinfo=dt.timezone.utc)
+        state = {"items": [{"id": "nfp", "time": "2026-12-04T13:30:00Z", "title": "비농업 고용", "actual": None,
+                            "raw": {"forecast": 90, "previous": 70, "scale": "K"}},
+                           {"id": "later", "time": "2026-12-04T15:00:00Z", "title": "ISM 서비스업 PMI", "actual": None}],
+                 "earnings": [{"id": "er:CRWD", "kind": "earnings", "title": "크라우드스트라이크", "time": "2026-12-04T13:05:00Z",
+                               "session": "after", "eps_actual": None, "eps_forecast": "0.36", "ticker": "CRWD"}]}
+        news = m.upcoming_news(state, now)
+        self.assertEqual([n["title"] for n in news], ["1시간 후 미국 비농업 고용 발표 예정",
+                                                      "1시간 후 크라우드스트라이크 장 후 실적 발표 예정"])
+        self.assertEqual(news[0]["summary"], "미국 비농업 고용은 22시 30분(한국시간)에 발표돼요. 예상 9만, 이전 7만이에요.")
+        self.assertEqual(news[0]["category"], "일정")
+        self.assertEqual(m.upcoming_news(state, now + dt.timedelta(minutes=5)), [])     # only once

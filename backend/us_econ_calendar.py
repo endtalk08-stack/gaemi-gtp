@@ -302,8 +302,7 @@ def _gwa(text):
 def release_body(name, raw, actual, forecast, previous):
     """Two plain sentences: against the forecast, then against the previous release."""
     from backend.haeyo import _batchim
-    hangul = [c for c in name if "가" <= c <= "힣"]
-    topic = name + ("은" if hangul and _batchim(hangul[-1]) else "는")
+    topic = _topic(name)
     out = []
     try:
         a = float(raw.get("actual"))
@@ -389,8 +388,7 @@ def earnings_body(item):
     """Plain sentences: EPS and revenue against the forecast, then the next quarter's forecast."""
     from backend.haeyo import _batchim
     name = item["title"]
-    hangul = [c for c in name if "가" <= c <= "힣"]
-    topic = name + ("은" if hangul and _batchim(hangul[-1]) else "는")
+    topic = _topic(name)
     when = {"after": "장 후 ", "before": "장 전 "}.get(item.get("session"), "")
     out = []
     eps_word = _surprise(item.get("eps_actual"), item.get("eps_forecast"))
@@ -469,6 +467,84 @@ def add_news(state, fresh, now, upload):
     state["news"] = news
 
 
+REMIND_BEFORE = dt.timedelta(hours=1)
+
+
+def _final_consonant(text):
+    """Whether the last sound of text, read aloud, ends in a consonant: 'PMI' (피엠아이) no, '고용' yes,
+    'GDP' no, 'ISM' (엠) yes, '7만' yes, '4.4%' (퍼센트) no."""
+    last = re.sub(r"[\s)\]'\"]+$", "", text or "")[-1:]
+    if "가" <= last <= "힣":
+        return (ord(last) - 0xAC00) % 28 != 0
+    if last.isdigit():
+        return last in "0136789"
+    return last.upper() in "LMNR" and last != ""
+
+
+def _topic(name):
+    return name + ("은" if _final_consonant(name) else "는")
+
+
+def _copula_end(text):
+    """'이전 7만' -> '이전 7만이에요', '예상 52.1' -> '예상 52.1이에요', '0.36달러' -> '0.36달러예요' (as read aloud)."""
+    return text + ("이에요" if _final_consonant(text) else "예요")
+
+
+def upcoming_news(state, now):
+    """일정 news an hour before a scheduled 경제지표 release or 실적 발표 (items already in the schedule)."""
+    import hashlib
+    reminded = state.get("reminded") if isinstance(state.get("reminded"), list) else []
+    done = set(reminded)
+    out = []
+    for item in (state.get("items") or []) + (state.get("earnings") or []):
+        key = item.get("id")
+        try:
+            when = dt.datetime.fromisoformat(str(item.get("time")).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if not key or key in done or not dt.timedelta(0) < when - now <= REMIND_BEFORE:
+            continue
+        local = when.astimezone(KST)
+        clock = "%d시" % local.hour + (" %d분" % local.minute if local.minute else "")
+        if item.get("kind") == "earnings":
+            if item.get("eps_actual") is not None:
+                continue
+            name = item["title"]
+            session = {"after": "장 후 ", "before": "장 전 "}.get(item.get("session"), "")
+            title = "1시간 후 %s %s실적 발표 예정" % (name, session)
+            body = "%s 오늘 %s(한국시간) %s실적을 발표할 예정이에요." % (_topic(name), clock, session)
+            facts = (["EPS 예상은 %s달러" % item["eps_forecast"]] if item.get("eps_forecast") else [])
+            revenue_forecast = ko_number(item.get("revenue_forecast"), None, "$")
+            facts += ["매출 예상은 %s" % revenue_forecast] if revenue_forecast else []
+            if facts:
+                body += " " + _copula_end(", ".join(facts)) + "."
+            tickers = [item["ticker"]] if item.get("ticker") else []
+            issues, markets, keyword = ["#실적"], [], "실적 발표 예정"
+        else:
+            if item.get("actual") is not None:
+                continue
+            name = "미국 " + item["title"]
+            title = "1시간 후 %s 발표 예정" % name
+            body = "%s %s(한국시간)에 발표돼요." % (_topic(name), clock)
+            raw = item.get("raw") or {}
+            facts = [("예상", ko_number(raw.get("forecast"), raw.get("scale"), raw.get("unit")) or item.get("forecast")),
+                     ("이전", ko_number(raw.get("previous"), raw.get("scale"), raw.get("unit")) or item.get("previous"))]
+            facts = ["%s %s" % (k, v) for k, v in facts if v]
+            if facts:
+                body += " " + _copula_end(", ".join(facts)) + "."
+            from backend import news_rules
+            tickers, issues, markets = [], news_rules.issues_in(item.get("en", "")), news_rules.markets_for("지표", item.get("en", ""))
+            keyword = re.sub(r"\s*\([^)]*\)", "", item["title"]).strip() + " 발표 예정"
+        done.add(key)
+        reminded.append(key)
+        out.append({"id": hashlib.sha1(("soon:" + key + ":" + item["time"]).encode()).hexdigest()[:16],
+                    "source": "개미지티피", "category": "일정", "title": title, "summary": body, "url": "",
+                    "published_at": now.isoformat(), "tickers": tickers, "issues": issues, "markets": markets,
+                    "keyword": keyword})
+    state["reminded"] = reminded[-500:]
+    return out
+
+
 def new_releases(previous_items, items, now):
     """Items whose actual value just arrived (it was empty, or the item is new) within NEWS_WINDOW."""
     before = {i.get("id"): i.get("actual") for i in previous_items or []}
@@ -528,6 +604,13 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
         earnings_fetcher=fetch_earnings, analyst_fetcher=None):
     now = now or dt.datetime.now(dt.timezone.utc)
     state = read_state(state_path)
+    # 일정 news, checked on every run (every 5 minutes) from the schedule already stored.
+    soon = upcoming_news(state, now)
+    if soon:
+        if upload is None:
+            from backend.us_macro_news import upload_json as upload
+        add_news(state, soon, now, upload)
+        print("[us-econ-calendar] upcoming_news=%d" % len(soon), flush=True)
     go, reason = should_fetch(state, now)
     if not go:
         write_state(state, state_path)
