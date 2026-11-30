@@ -353,7 +353,112 @@ def _last_session_close(symbol, exchange=None, now=None, wait=8.0):
     except Exception:
         return None
 
-def _get_us_industry_map_with_stocks(view="legacy"):
+# Fixed, user-selected heatmap slots, never an automatic TOP100 subscription.
+_FEATURED_INDUSTRY_STOCKS = {
+    "semiconductors": {"NVDA": "ND", "TSM": "NY", "AVGO": "ND",
+                       "AMD": "ND", "MU": "ND", "SKHY": "ND"},
+    "software": {"ANT": "ND", "MSFT": "ND", "AAPL": "ND",
+                 "PLTR": "ND", "ORCL": "NY", "CRM": "NY"},
+}
+_FEATURED_IDENTITY_LOCK = threading.Lock()
+_FEATURED_IDENTITIES = {}
+_FEATURED_RETRY_AT = {}
+
+
+def _featured_identity(row, symbol, exchange):
+    if not isinstance(row, dict):
+        return None
+    name = row.get("name")
+    if (row.get("symbol") != symbol or row.get("exchange") != exchange
+            or not isinstance(name, str) or not name.strip() or len(name) > 100):
+        return None
+    return {"symbol": symbol, "exchange": exchange, "name": name.strip()}
+
+
+def _featured_rank_identities():
+    """Reuse existing local Kiwoom identity metadata, not ranking prices."""
+    found = {}
+    for path, count in ((RANKING_FILE, 20),
+                        (RANKING_FILE.with_name("kiwoom-us-top100-news.json"), 100)):
+        try:
+            if path.is_symlink():
+                continue
+            data = json.loads(path.read_text(encoding="utf-8"))
+            rows = data.get("items")
+            if (data.get("schema_version") != 1 or data.get("source") != "kiwoom"
+                    or data.get("market") != "US" or data.get("rank_type") != "trading_value"
+                    or not isinstance(rows, list) or len(rows) != count
+                    or not all(isinstance(r, dict) for r in rows)
+                    or [r.get("rank") for r in rows] != list(range(1, count+1))
+                    or len({r.get("symbol") for r in rows}) != count):
+                continue
+            for row in rows:
+                symbol = row.get("symbol")
+                if isinstance(symbol, str):
+                    found.setdefault(symbol, row)
+        except (OSError, ValueError, TypeError, AttributeError):
+            continue
+    return found
+
+
+def _get_featured_stock_rows(items, *, resolve_missing=False):
+    """Separate featured slots from legacy candidate lists."""
+    from backend.providers.kiwoom_us_industries import _call_once, _issuer_key
+    by_symbol = {}
+    for sector in items:
+        for stock in sector.get("stocks", []):
+            if isinstance(stock, dict):
+                by_symbol.setdefault(stock.get("symbol"), stock)
+    with _US_INDUSTRY_CACHE_LOCK:
+        for sector in items:
+            if sector.get("key") not in ("semiconductors", "software", "it_hardware"):
+                continue
+            codes = sector.get("codes") or ([sector.get("code")] if sector.get("code") else [])
+            cached = _US_INDUSTRY_STOCK_CACHE.get((tuple(str(code) for code in codes), "marketcap"))
+            if cached:
+                for stock in cached["data"].get("items", []):
+                    if isinstance(stock, dict):
+                        by_symbol.setdefault(stock.get("symbol"), dict(stock))
+    ranking = _featured_rank_identities()
+    featured = {}
+    for group, wanted in _FEATURED_INDUSTRY_STOCKS.items():
+        selected = []
+        for symbol, exchange in wanted.items():
+            stock = by_symbol.get(symbol)
+            identity = _featured_identity(stock, symbol, exchange)
+            if identity is None:
+                identity = _featured_identity(ranking.get(symbol), symbol, exchange)
+            with _FEATURED_IDENTITY_LOCK:
+                if identity is None:
+                    identity = _FEATURED_IDENTITIES.get(symbol)
+                lookup = (identity is None and resolve_missing
+                          and time.monotonic() >= _FEATURED_RETRY_AT.get(symbol, 0))
+                if lookup:
+                    _FEATURED_RETRY_AT[symbol] = time.monotonic() + 300
+            if lookup:
+                # Background membership worker only; never per browser request.
+                try:
+                    record = _call_once("usa20100", {"stex_tp": exchange, "stk_cd": symbol})
+                    identity = _featured_identity({
+                        "symbol": record.get("stk_cd"), "exchange": record.get("stex_tp"),
+                        "name": record.get("stk_nm") or record.get("stk_enm"),
+                    }, symbol, exchange)
+                except Exception:
+                    identity = None
+            if identity is None:
+                continue
+            with _FEATURED_IDENTITY_LOCK:
+                _FEATURED_IDENTITIES[symbol] = identity
+            if _featured_identity(stock, symbol, exchange):
+                selected.append(stock)
+            else:
+                selected.append({**identity,
+                                 "issuer_key": _issuer_key(symbol, "", identity["name"])})
+        featured[group] = selected
+    return featured
+
+
+def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
     source = _get_us_industry_map(view)
     limit = 3
     result = dict(source)
@@ -451,6 +556,11 @@ def _get_us_industry_map_with_stocks(view="legacy"):
         result["etf_quotes"] = etf_quotes
     else:
         result["items"] = [row for row in map(add_stocks, source.get("items", [])) if row]
+    if view == "heatmap":
+        featured = _get_featured_stock_rows(result["items"], resolve_missing=resolve_featured)
+        for row in result["items"]:
+            if row.get("key") in featured:
+                row["featured_stocks"] = featured[row["key"]]
     # Reuse today's already-verified tick rates; never replace them with a
     # vendor percentage calculated from a different regular-close session.
     from backend.us_quote_change import _target, validated_change
@@ -462,8 +572,12 @@ def _get_us_industry_map_with_stocks(view="legacy"):
                      and type(quote.get("change_pct")) in (int, float)}
     # Keep the official usa23000 industry return on each sector row.
     # The verified quote fallback below applies to constituent stocks only.
+    overlaid = set()
     for row in result["items"]:
-        for stock in row.get("stocks", []):
+        for stock in row.get("stocks", []) + row.get("featured_stocks", []):
+            if id(stock) in overlaid:
+                continue
+            overlaid.add(id(stock))
             symbol = str(stock.get("symbol") or "").upper().split(".")[0]
             quote = _us_close_get(symbol, exchange=stock.get("exchange")) or confirmed.get(symbol)
             if quote:
@@ -485,14 +599,14 @@ def _get_us_industry_map_with_stocks(view="legacy"):
 
 
 def get_us_industry_stock_symbols():
-    """Return only the top-three market-cap stocks from each heatmap sector."""
-    result = _get_us_industry_map_with_stocks("heatmap")
+    """Keep old candidates plus verified, explicitly selected heatmap stocks."""
+    result = _get_us_industry_map_with_stocks("heatmap", resolve_featured=True)
     symbols = {}
     for sector in result.get("items", []):
         if not isinstance(sector, dict):
             continue
         stock_limit = 5 if sector.get("key") == "software" else 4 if sector.get("key") == "biotech" else 3
-        for stock in sector.get("stocks", [])[:stock_limit]:
+        for stock in sector.get("stocks", [])[:stock_limit] + sector.get("featured_stocks", []):
             if not isinstance(stock, dict):
                 continue
             symbol = str(stock.get("symbol") or "").strip().upper()
