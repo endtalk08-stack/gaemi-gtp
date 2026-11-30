@@ -1,5 +1,3 @@
 {
-  "operation": "logs",
-  "unit": "gaemigtp-us-news-ai.service",
-  "lines": 80
+  "operation": "status"
 }
