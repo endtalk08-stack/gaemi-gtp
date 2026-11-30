@@ -338,7 +338,7 @@
       // Remember existing row positions before rebuilding, so ETF-driven rank
       // changes can animate vertically without changing quote/order calculations.
       const previousRowTops = new Map();
-      if (Array.isArray(list.children)) {
+      if (list.children && typeof list.children[Symbol.iterator] === 'function') {
         [...list.children].forEach((previousRow) => {
           const key = previousRow.dataset?.industrySectorKey;
           const top = previousRow.getBoundingClientRect?.().top;
