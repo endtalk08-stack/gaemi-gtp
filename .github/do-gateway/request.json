@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/verify_top100_source_and_load_20261130.py",
-  "request_id": "top100-source-load-20261130",
-  "timeout": 90
+  "path": "ops/do-gateway/verify_top100_ranking_only_source_20261130.py",
+  "request_id": "top100-rank-only-source-20261130",
+  "timeout": 60
 }
