@@ -1,5 +1,5 @@
 {
   "operation": "logs",
-  "unit": "gaemigtp-kiwoom-us-value.service",
-  "lines": 100
+  "unit": "gaemigtp-kiwoom-us-chart-bootstrap.service",
+  "lines": 80
 }
