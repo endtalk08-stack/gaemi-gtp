@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/us_econ_calendar.py","target":"backend/us_econ_calendar.py"}
+{"operation":"logs","unit":"gaemigtp-us-econ-calendar.service","lines":40}
