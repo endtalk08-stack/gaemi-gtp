@@ -8,6 +8,33 @@ from backend.providers import kiwoom_us_quotes
 
 
 class OperatingQuoteTests(unittest.TestCase):
+    def test_saved_etf_close_does_not_block_new_verified_rest_quote(self):
+        held = {"symbol": "DIA", "price": 100.0, "change_pct": 1.0,
+                "received_at_ms": 1, "source": "kiwoom:regular-last-verified", "stale": False}
+        with patch.object(api, "_MARKET_WIDGET_REST_CACHE", {}), \
+             patch.object(api, "_market_widget_snapshot", return_value=[held]), \
+             patch.object(api, "_us_close_get", return_value=held), \
+             patch.object(api, "_validated_snapshot_change", return_value=(10.0, "2026-11-27")), \
+             patch.object(api, "_us_close_remember") as remember, \
+             patch.object(kiwoom_us_quotes, "fetch_us_quote", return_value={"current": 110.0}) as fetch:
+            rows = {q["symbol"]: q for q in api._get_market_widget_quotes()}
+            self.assertEqual(rows["DIA"]["price"], 110.0)
+            self.assertEqual(rows["DIA"]["change_pct"], 10.0)
+            self.assertEqual(fetch.call_count, 2)
+            self.assertEqual(remember.call_count, 2)
+
+    def test_etf_rest_failure_keeps_verified_last_quote(self):
+        held = {"symbol": "DIA", "price": 100.0, "change_pct": 1.0,
+                "received_at_ms": 1, "source": "kiwoom:regular-last-verified", "stale": False}
+        with patch.object(api, "_MARKET_WIDGET_REST_CACHE", {}), \
+             patch.object(api, "_market_widget_snapshot", return_value=[]), \
+             patch.object(api, "_us_close_get", side_effect=lambda symbol, **k: dict(held, symbol=symbol)), \
+             patch.object(kiwoom_us_quotes, "fetch_us_quote", side_effect=RuntimeError("unavailable")) as fetch:
+            rows = {q["symbol"]: q for q in api._get_market_widget_quotes()}
+            self.assertEqual(rows["DIA"]["price"], 100.0)
+            self.assertEqual(rows["DIA"]["change_pct"], 1.0)
+            self.assertEqual(fetch.call_count, 2)
+
     def test_quiet_etf_baseline_completion_is_saved_without_another_trade(self):
         import time
         from backend.us_quote_change import _target

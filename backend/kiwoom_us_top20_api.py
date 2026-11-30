@@ -1137,12 +1137,11 @@ def _get_market_widget_quotes():
     """Return current ticks or cached Kiwoom REST prices for SPY and DIA."""
     from backend.providers.kiwoom_us_quotes import fetch_us_quote
 
+    now_ms = int(time.time() * 1000)
     live = {quote["symbol"]: quote for quote in _market_widget_snapshot()
-            if not quote["stale"]}
-    for symbol in MARKET_WIDGET_ETF_EXCHANGES:
-        held = _us_close_get(symbol, exchange=MARKET_WIDGET_ETF_EXCHANGES[symbol])
-        if held:
-            live[symbol] = held
+            if not quote["stale"] and quote.get("source") == "kiwoom:websocket"
+            and 0 <= now_ms - quote["received_at_ms"] <= _QQQ_STALE_MS
+            and quote.get("change_pct") is not None}
     for symbol in MARKET_WIDGET_ETF_EXCHANGES.keys() - live.keys():
         with _MARKET_WIDGET_REST_LOCK:
             refresh_at, quote = _MARKET_WIDGET_REST_CACHE.get(symbol, (0.0, None))
@@ -1162,12 +1161,30 @@ def _get_market_widget_quotes():
                     refresh_at = time.monotonic() + _QQQ_REST_TTL
                     quote = {
                         "symbol": symbol, "price": float(price), "change_pct": change,
+                        "exchange": MARKET_WIDGET_ETF_EXCHANGES[symbol],
                         "reference_close_date": close_date,
                         "received_at_ms": int(time.time() * 1000), "stale": False,
                         "source": "kiwoom:rest",
                     }
                 _MARKET_WIDGET_REST_CACHE[symbol] = (refresh_at, quote)
-            if quote and int(time.time() * 1000) - quote["received_at_ms"] < _MARKET_WIDGET_REST_MAX_AGE_MS:
+            age = int(time.time() * 1000) - quote["received_at_ms"] if quote else None
+            if quote and 0 <= age <= 120000 and quote.get("change_pct") is None:
+                change, close_date = _validated_snapshot_change(
+                    symbol, MARKET_WIDGET_ETF_EXCHANGES[symbol], quote["price"],
+                    snapshot_at=datetime.fromtimestamp(quote["received_at_ms"] / 1000, timezone.utc))
+                if change is not None:
+                    quote.update(change_pct=change, reference_close_date=close_date)
+            if quote and quote.get("change_pct") is not None:
+                _us_close_remember(quote)
+            held = _us_close_get(symbol, exchange=MARKET_WIDGET_ETF_EXCHANGES[symbol])
+            # A saved close must not suppress a newer verified REST quote.
+            if (quote and 0 <= age <= _QQQ_REST_STALE_MS
+                    and (quote.get("change_pct") is not None or not held)
+                    and (not held or quote["received_at_ms"] >= held["received_at_ms"])):
+                live[symbol] = dict(quote)
+            elif held:
+                live[symbol] = held
+            elif quote and 0 <= age < _MARKET_WIDGET_REST_MAX_AGE_MS:
                 live[symbol] = dict(quote)
     return [live[symbol] for symbol in sorted(live)]
 
