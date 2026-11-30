@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/inspect_kr_stock_rss_20261201.py",
-  "request_id": "inspect-kr-stock-rss-20261201",
+  "path": "ops/do-gateway/dryrun_kr_stock_headlines_20261201.py",
+  "request_id": "dryrun-kr-stock-headlines-20261201",
   "timeout": 60
 }
