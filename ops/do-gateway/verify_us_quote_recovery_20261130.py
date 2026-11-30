@@ -5,6 +5,9 @@ import json
 from pathlib import Path
 import subprocess
 import urllib.request
+import ssl
+import socket
+import http.client
 
 APP = Path("/opt/gaemigtp-news/app")
 PATHS = ("backend/kiwoom_us_top20_api.py", "backend/us_quote_change.py",
@@ -38,6 +41,28 @@ def main():
                                   "rows": [{k: r.get(k) for k in FIELDS if k in r} for r in rows[:3]]})
             except Exception as exc:
                 emit("HTTP_ERROR", {"base": base, "route": route, "error": type(exc).__name__, "status": getattr(exc, "code", None)})
+    # Validate the loopback TLS listener with the exact configured certificate.
+    # Hostname and certificate checks remain enabled; no global trust changes.
+    class OriginConnection(http.client.HTTPSConnection):
+        def connect(self):
+            raw = socket.create_connection(("127.0.0.1", 443), timeout=25)
+            self.sock = self._context.wrap_socket(raw, server_hostname=self.host)
+    context = ssl.create_default_context(cafile="/var/lib/gaemigtp-news/quotes-origin.crt")
+    context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+    for route in ("/health", "/market/us-industry-etf-quotes", "/market/us-etf-quotes"):
+        connection = OriginConnection("quotes.gaemigtp.com", timeout=25, context=context)
+        try:
+            connection.request("GET", route, headers={"Origin": "https://gaemigtp-main.pages.dev"})
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            rows = data.get("items", [])
+            emit("ORIGIN_TLS", {"route": route, "status": response.status,
+                                "ok": data.get("ok"), "count": len(rows),
+                                "rows": [{k: r.get(k) for k in FIELDS if k in r} for r in rows[:3]]})
+        except Exception as exc:
+            emit("ORIGIN_TLS_ERROR", {"route": route, "error": type(exc).__name__})
+        finally:
+            connection.close()
     asyncio.run(socket_check())
     cache = json.loads(Path("/var/lib/gaemigtp-news/us-regular-last-verified.json").read_text())
     emit("HELD_CACHE", {"day": cache.get("day"), "count": len(cache.get("items", {})),
