@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/check_top100_backup_locations_20261130.py",
-  "request_id": "check-top100-backup-paths",
+  "path": "ops/do-gateway/backup_top100_files_before_deploy_20261130.py",
+  "request_id": "backup-top100-before-deploy-v2",
   "timeout": 60
 }
