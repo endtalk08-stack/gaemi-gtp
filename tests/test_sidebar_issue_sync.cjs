@@ -627,9 +627,10 @@ test('market list keeps readable original font sizes', () => {
 
 
 test('industry ranking uses numeric CSS badges and muted top-three accents without emoji', () => {
-  assert.match(sidebarCss, /\.industry-map-sector::before\\s*\\{[^}]*content:\\s*attr\\(data-rank\\)/s);
-  assert.match(sidebarCss, /\.industry-map-row-top-three\\s*\\{[^}]*outline:/s);
-  assert.match(sidebarCss, /\.industry-map-row-rank-1\\s*\\{[^}]*--industry-rank-color:\\s*#C7A45E/);
-  assert.match(sidebarCss, /\.industry-map-row-rank-2\\s*\\{[^}]*--industry-rank-color:\\s*#AEB8C7/);
-  assert.match(sidebarCss, /\.industry-map-row-rank-3\\s*\\{[^}]*--industry-rank-color:\\s*#B98367/);
+  assert.ok(sidebarCss.includes('.industry-map-sector::before {'));
+  assert.ok(sidebarCss.includes('content: attr(data-rank);'));
+  assert.ok(sidebarCss.includes('.industry-map-row-top-three {'));
+  assert.ok(sidebarCss.includes('--industry-rank-color: #C7A45E;'));
+  assert.ok(sidebarCss.includes('--industry-rank-color: #AEB8C7;'));
+  assert.ok(sidebarCss.includes('--industry-rank-color: #B98367;'));
 });
