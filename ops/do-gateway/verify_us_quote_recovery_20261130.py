@@ -63,6 +63,13 @@ def main():
             emit("ORIGIN_TLS_ERROR", {"route": route, "error": type(exc).__name__})
         finally:
             connection.close()
+    import sys
+    sys.path.insert(0, str(APP))
+    from backend.us_quote_change import _lookup, _target
+    from datetime import datetime, timezone
+    target, exact = _target(datetime.now(timezone.utc))
+    emit("DIA_BASELINE", {"target": target.isoformat(), "exact": exact,
+                          "result": _lookup("DIA", "NY", target, exact)})
     asyncio.run(socket_check())
     cache = json.loads(Path("/var/lib/gaemigtp-news/us-regular-last-verified.json").read_text())
     emit("HELD_CACHE", {"day": cache.get("day"), "count": len(cache.get("items", {})),
