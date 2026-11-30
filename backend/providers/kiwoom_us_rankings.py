@@ -74,17 +74,16 @@ def _normalize_row(record, position):
         "source": "kiwoom",
     }
 
-def fetch_us_trading_value_top(limit=20, *, token=None):
-    """One source-ranked page of USA stocks; no per-ticker calls."""
-    if type(limit) is not int or not 1 <= limit <= 20:
-        raise ValueError("invalid_rank_limit")
-    access_token = token or issue_access_token()
+def _fetch_rank_page(access_token, *, next_key=None):
+    """Read one usa20540 page using the existing ranking request."""
+    headers = {"Content-Type": "application/json;charset=UTF-8",
+               "authorization": "Bearer " + access_token, "api-id": RANKING_ID}
+    if next_key is not None:
+        headers.update({"cont-yn": "Y", "next-key": next_key})
     try:
         response = requests.post(
             US_RANKING_PATH, json=RANKING_REQUEST,
-            headers={"Content-Type": "application/json;charset=UTF-8",
-                     "authorization": "Bearer " + access_token,
-                     "api-id": RANKING_ID},
+            headers=headers,
             timeout=10, allow_redirects=False,
         )
         if response.status_code != 200:
@@ -101,6 +100,10 @@ def fetch_us_trading_value_top(limit=20, *, token=None):
     records = data.get("result_list")
     if not isinstance(records, list):
         raise KiwoomReadOnlyError("kiwoom_rank_records_missing")
+    return records, response.headers.get("cont-yn", ""), response.headers.get("next-key", "")
+
+
+def _top20_from_records(records, limit=20):
     rows = []
     seen = set()
     for record in records:
@@ -116,3 +119,66 @@ def fetch_us_trading_value_top(limit=20, *, token=None):
     for index, row in enumerate(rows):
         row["rank"] = index + 1
     return rows
+
+
+def fetch_us_trading_value_top(limit=20, *, token=None):
+    """Preserve existing TOP20 consumers and their one-page behavior."""
+    if type(limit) is not int or not 1 <= limit <= 20:
+        raise ValueError("invalid_rank_limit")
+    records, _, _ = _fetch_rank_page(token or issue_access_token())
+    return _top20_from_records(records, limit)
+
+
+def _strict_top100(records):
+    """Accept only explicit source ranks 1..100 and unique ticker identities."""
+    rows, seen = [], set()
+    for record in records[:100]:
+        if isinstance(record, (list, tuple)):
+            record = dict(zip(FIELDS, record))
+        if not isinstance(record, dict):
+            return None
+        try:
+            rank = int(str(record.get("rank")).strip())
+        except (TypeError, ValueError):
+            return None
+        row = _normalize_row(record, len(rows) + 1)
+        if (row is None or rank != len(rows) + 1 or row["symbol"] in seen):
+            return None
+        seen.add(row["symbol"])
+        rows.append({key: row[key] for key in ("rank", "symbol", "name", "exchange")})
+    return rows if len(rows) == 100 else None
+
+
+def fetch_us_trading_value_snapshot(*, token=None):
+    """Get TOP20 and optional complete TOP100 from the same source response.
+
+    Only use official continuation headers when necessary; preserve TOP20 if
+    the extra pages cannot produce a complete, unambiguous 100-rank list.
+    Never perform per-symbol price, chart, or WebSocket calls.
+    """
+    import time
+    access_token = token or issue_access_token()
+    first, cont, key = _fetch_rank_page(access_token)
+    top20 = _top20_from_records(first)
+    records = list(first)
+    used = set()
+    try:
+        # Bounded continuation; the existing timer runs every five minutes.
+        # Keep total additional network waits well below the service timeout.
+        for _ in range(2):
+            if len(records) >= 100 or cont.upper() != "Y":
+                break
+            if not key or len(key) > 50 or key in used:
+                break
+            used.add(key)
+            time.sleep(0.25)
+            page, cont, key = _fetch_rank_page(access_token, next_key=key)
+            if not page:
+                break
+            records.extend(page)
+    except (KiwoomReadOnlyError, ValueError):
+        return top20, None
+    top100 = _strict_top100(records)
+    if top100 and [row["symbol"] for row in top100[:20]] != [row["symbol"] for row in top20]:
+        top100 = None
+    return top20, top100

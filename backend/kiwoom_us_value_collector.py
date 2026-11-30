@@ -7,7 +7,7 @@ import json
 import os
 from zoneinfo import ZoneInfo
 
-from backend.providers.kiwoom_us_rankings import fetch_us_trading_value_top
+from backend.providers.kiwoom_us_rankings import fetch_us_trading_value_snapshot
 
 
 def _write_local_news_top20(rows, captured_at, *, target_path=None):
@@ -66,6 +66,37 @@ def _write_local_news_top20(rows, captured_at, *, target_path=None):
         if temp_name is not None and os.path.exists(temp_name):
             os.unlink(temp_name)
 
+def _write_local_news_top100(rows, captured_at, *, target_path=None):
+    """Store only a complete ranked symbol list, independently of TOP20."""
+    from pathlib import Path
+    import tempfile
+
+    path = Path(target_path) if target_path is not None else Path(
+        "/var/lib/gaemigtp-news/kiwoom-us-top100-news.json")
+    if not path.parent.is_dir() or path.is_symlink():
+        raise RuntimeError("unsafe_local_top100_path")
+    if (len(rows) != 100 or [row.get("rank") for row in rows] != list(range(1, 101))
+            or len({row.get("symbol") for row in rows}) != 100):
+        raise ValueError("incomplete_top100")
+    items = [{key: row[key] for key in ("rank", "symbol", "name", "exchange")} for row in rows]
+    data = {"schema_version": 1, "source": "kiwoom", "market": "US",
+            "rank_type": "trading_value", "captured_at": captured_at.isoformat(),
+            "items": items}
+    temp_name = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=str(path.parent),
+                                        prefix=".kiwoom-news-top100-", delete=False) as handle:
+            temp_name = handle.name
+            os.fchmod(handle.fileno(), 0o600)
+            json.dump(data, handle, ensure_ascii=False, separators=(",", ":"))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp_name, path)
+    finally:
+        if temp_name is not None and os.path.exists(temp_name):
+            os.unlink(temp_name)
+
+
 def main():
     import sys
     from pathlib import Path
@@ -83,7 +114,7 @@ def main():
             print("KIWOOM_US_VALUE_SKIP=outside_us_extended_session", flush=True)
             return 0
 
-    rows = fetch_us_trading_value_top(limit=20)
+    rows, top100 = fetch_us_trading_value_snapshot()
     if len(rows) != 20 or [row["rank"] for row in rows] != list(range(1, 21)):
         print("KIWOOM_US_VALUE_ERROR=incomplete_source_rows", flush=True)
         return 3
@@ -91,6 +122,15 @@ def main():
     captured = dt.datetime.now(dt.timezone.utc)
     _write_local_news_top20(rows, captured)
     print("KIWOOM_US_LOCAL_TOP20_UPDATED=20", flush=True)
+    if top100 is None:
+        print("KIWOOM_US_LOCAL_TOP100_SKIPPED=incomplete_source_rows", flush=True)
+    else:
+        try:
+            _write_local_news_top100(top100, captured)
+            print("KIWOOM_US_LOCAL_TOP100_UPDATED=100", flush=True)
+        except (OSError, RuntimeError, ValueError):
+            # A TOP100 failure must not break existing TOP20 consumers.
+            print("KIWOOM_US_LOCAL_TOP100_SKIPPED=write_failed", flush=True)
     return 0
 
 
