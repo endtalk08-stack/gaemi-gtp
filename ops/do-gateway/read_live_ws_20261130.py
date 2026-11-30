@@ -1,6 +1,8 @@
 """Read-only: listen 15 s to the local Kiwoom live-quote websocket and print a few symbols."""
-import base64, json, os, socket, struct, time, datetime as dt
-s = socket.create_connection(("127.0.0.1", 8765), timeout=10)
+import base64, json, os, socket, ssl, struct, time, datetime as dt
+raw = socket.create_connection(("127.0.0.1", 443), timeout=10)
+ctx = ssl.create_default_context(); ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
+s = ctx.wrap_socket(raw, server_hostname="quotes.gaemigtp.com")
 key = base64.b64encode(os.urandom(16)).decode()
 s.sendall(("GET /ws/us-live-quotes HTTP/1.1\r\nHost: quotes.gaemigtp.com\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
            "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\nOrigin: https://gaemigtp.com\r\n\r\n" % key).encode())
@@ -28,7 +30,7 @@ while time.time() < end:
         chunk = s.recv(65536)
         if not chunk: break
         buf += chunk
-    except socket.timeout:
+    except (socket.timeout, ssl.SSLError):
         continue
     for op, p in list(frames()):
         if op != 1: continue
