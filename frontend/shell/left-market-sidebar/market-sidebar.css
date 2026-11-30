@@ -335,7 +335,7 @@
   min-width: 0;
   color: #b8bbc3;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 800;
   line-height: 1.15;
   text-align: center;
   overflow: hidden;
@@ -346,7 +346,7 @@
   flex: 0 0 auto;
   color: var(--gtp-text);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 900;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   text-align: center;
@@ -420,7 +420,7 @@
   min-width: 0;
   color: #b8bbc3;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 800;
   line-height: 1.15;
   white-space: nowrap;
   overflow: hidden;
@@ -437,7 +437,7 @@
 .industry-map-stock-change {
   display: block;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 900;
   line-height: 1;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
