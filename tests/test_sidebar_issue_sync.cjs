@@ -635,6 +635,9 @@ test('industry rows use whole-row pulse and honor reduced motion', () => {
   assert.ok(sidebarCss.includes('.industry-map-row.industry-map-row-flash-down .industry-map-stock'));
   assert.ok(sidebarCss.includes('@media (prefers-reduced-motion: reduce)'));
   assert.ok(sidebarSource.includes("window.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== true"));
-  assert.ok(sidebarSource.includes("{ duration: 360, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }"));
+  assert.ok(sidebarSource.includes("{ duration: 1000, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }"));
+  assert.match(sidebarCss, /industry-tile-flash-up 3\.5s ease-out/);
+  assert.match(sidebarCss, /background-color: #56303B/);
+  assert.match(sidebarCss, /industry-tile-flash-down 3\.5s ease-out/);
   assert.ok(!sidebarSource.includes('industry-map-row-rank-'));
 });
