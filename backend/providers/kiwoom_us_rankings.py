@@ -178,7 +178,6 @@ def complete_us_trading_value_top100(top20, state):
     access_token, first, cont, key = state
     records = list(first)
     used = set()
-    deadline = time.monotonic() + 18
     print("KIWOOM_US_TOP100_PAGE=1 ROWS=" + str(len(first)), flush=True)
     try:
         for page_number in range(2, 6):
@@ -186,16 +185,12 @@ def complete_us_trading_value_top100(top20, state):
                 break
             if not key or len(key) > 50 or key in used:
                 break
-            if deadline - time.monotonic() < 2:
-                break
             used.add(key)
             time.sleep(0.4)
-            remaining = deadline - time.monotonic()
-            if remaining < 1:
-                break
+            # Four continuation requests are bounded to 4 seconds each.
+            # The existing systemd service has a 50-second start timeout.
             page, cont, key = _fetch_rank_page(
-                access_token, next_key=key,
-                timeout=(min(2, remaining / 3), min(3, remaining * 2 / 3)))
+                access_token, next_key=key, timeout=(1.5, 2.5))
             print("KIWOOM_US_TOP100_PAGE=" + str(page_number) +
                   " ROWS=" + str(len(page)), flush=True)
             if not page:
