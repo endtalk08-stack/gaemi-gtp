@@ -1,5 +1,6 @@
 {
-  "operation": "deploy",
-  "path": "backend/kiwoom_us_value_collector.py",
-  "target": "backend/kiwoom_us_value_collector.py"
+  "operation": "run",
+  "path": "ops/do-gateway/verify_top100_files_and_local_snapshot_20261130.py",
+  "request_id": "verify-top100-files-snapshots",
+  "timeout": 60
 }
