@@ -7,7 +7,9 @@ import json
 import os
 from zoneinfo import ZoneInfo
 
-from backend.providers.kiwoom_us_rankings import fetch_us_trading_value_snapshot
+from backend.providers.kiwoom_us_rankings import (
+    fetch_us_trading_value_first, complete_us_trading_value_top100,
+)
 
 
 def _write_local_news_top20(rows, captured_at, *, target_path=None):
@@ -114,7 +116,7 @@ def main():
             print("KIWOOM_US_VALUE_SKIP=outside_us_extended_session", flush=True)
             return 0
 
-    rows, top100 = fetch_us_trading_value_snapshot()
+    rows, rank_state = fetch_us_trading_value_first()
     if len(rows) != 20 or [row["rank"] for row in rows] != list(range(1, 21)):
         print("KIWOOM_US_VALUE_ERROR=incomplete_source_rows", flush=True)
         return 3
@@ -122,6 +124,13 @@ def main():
     captured = dt.datetime.now(dt.timezone.utc)
     _write_local_news_top20(rows, captured)
     print("KIWOOM_US_LOCAL_TOP20_UPDATED=20", flush=True)
+    # Commit the existing ranking before any optional continuation traffic.
+    try:
+        top100 = complete_us_trading_value_top100(rows, rank_state)
+    except Exception:
+        # Optional list failures must never invalidate the existing TOP20.
+        print("KIWOOM_US_LOCAL_TOP100_SKIPPED=continuation_failed", flush=True)
+        return 0
     if top100 is None:
         print("KIWOOM_US_LOCAL_TOP100_SKIPPED=incomplete_source_rows", flush=True)
     else:

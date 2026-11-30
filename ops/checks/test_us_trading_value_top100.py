@@ -47,8 +47,37 @@ class RankingOnlyTests(unittest.TestCase):
         ]) as fetch, patch("time.sleep"):
             top20, top100 = rankings.fetch_us_trading_value_snapshot(token="test")
         self.assertEqual(fetch.call_count, 2)
-        fetch.assert_called_with("test", next_key="next")
+        self.assertEqual(fetch.call_args.args, ("test",))
+        self.assertEqual(fetch.call_args.kwargs["next_key"], "next")
+        self.assertLessEqual(sum(fetch.call_args.kwargs["timeout"]), 5)
         self.assertEqual([r["rank"] for r in top100], list(range(1,101)))
+
+    def test_five_twenty_row_pages_produce_exactly_one_hundred(self):
+        pages = [(records(start, start+19), "Y" if start < 81 else "N",
+                  "page"+str(start+20) if start < 81 else "")
+                 for start in range(1,101,20)]
+        with patch.object(rankings, "_fetch_rank_page", side_effect=pages) as fetch, patch("time.sleep"):
+            top20, top100 = rankings.fetch_us_trading_value_snapshot(token="test")
+        self.assertEqual(fetch.call_count, 5)
+        self.assertEqual([call.kwargs.get("next_key") for call in fetch.call_args_list],
+                         [None, "page21", "page41", "page61", "page81"])
+        self.assertTrue(all(call.args == ("test",) for call in fetch.call_args_list))
+        self.assertEqual([r["rank"] for r in top100], list(range(1,101)))
+        self.assertEqual([r["symbol"] for r in top20], [r["symbol"] for r in top100[:20]])
+
+    def test_collector_commits_top20_before_optional_continuations(self):
+        rows = rankings._top20_from_records(records(1,20))
+        state = object()
+        order = []
+        def save20(*args):
+            order.append("top20")
+        def complete(*args):
+            order.append("continuation")
+            raise RuntimeError("optional failure")
+        with patch("sys.argv", ["collector"]), patch.object(Path, "is_file", return_value=False), patch.object(collector, "fetch_us_trading_value_first", return_value=(rows, state)), patch.object(collector, "_write_local_news_top20", side_effect=save20), patch.object(collector, "complete_us_trading_value_top100", side_effect=complete), patch.object(collector, "_write_local_news_top100") as save100:
+            self.assertEqual(collector.main(), 0)
+        self.assertEqual(order, ["top20", "continuation"])
+        save100.assert_not_called()
 
     def test_incomplete_or_failed_continuation_preserves_top20(self):
         for pages in [

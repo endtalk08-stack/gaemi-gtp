@@ -74,7 +74,7 @@ def _normalize_row(record, position):
         "source": "kiwoom",
     }
 
-def _fetch_rank_page(access_token, *, next_key=None):
+def _fetch_rank_page(access_token, *, next_key=None, timeout=10):
     """Read one usa20540 page using the existing ranking request."""
     headers = {"Content-Type": "application/json;charset=UTF-8",
                "authorization": "Bearer " + access_token, "api-id": RANKING_ID}
@@ -84,7 +84,7 @@ def _fetch_rank_page(access_token, *, next_key=None):
         response = requests.post(
             US_RANKING_PATH, json=RANKING_REQUEST,
             headers=headers,
-            timeout=10, allow_redirects=False,
+            timeout=timeout, allow_redirects=False,
         )
         if response.status_code != 200:
             raise KiwoomReadOnlyError("kiwoom_rank_http_" + str(response.status_code))
@@ -161,36 +161,58 @@ def _strict_top100(records):
     return rows if len(rows) == 100 else None
 
 
-def fetch_us_trading_value_snapshot(*, token=None):
-    """Get TOP20 and optional complete TOP100 from the same source response.
-
-    Only use official continuation headers when necessary; preserve TOP20 if
-    the extra pages cannot produce a complete, unambiguous 100-rank list.
-    Never perform per-symbol price, chart, or WebSocket calls.
-    """
-    import time
+def fetch_us_trading_value_first(*, token=None):
+    """Return existing TOP20 and continuation state from one request."""
     access_token = token or issue_access_token()
     first, cont, key = _fetch_rank_page(access_token)
-    top20 = _top20_from_records(first)
+    return _top20_from_records(first), (access_token, first, cont, key)
+
+
+def complete_us_trading_value_top100(top20, state):
+    """Continue the same rank query, at most four more 20-row pages.
+
+    Called only after the existing TOP20 file is committed. Credentials and
+    continuation keys remain in memory and are never logged or persisted.
+    """
+    import time
+    access_token, first, cont, key = state
     records = list(first)
     used = set()
+    deadline = time.monotonic() + 18
+    print("KIWOOM_US_TOP100_PAGE=1 ROWS=" + str(len(first)), flush=True)
     try:
-        # Bounded continuation; the existing timer runs every five minutes.
-        # Keep total additional network waits well below the service timeout.
-        for _ in range(2):
+        for page_number in range(2, 6):
             if len(records) >= 100 or cont.upper() != "Y":
                 break
             if not key or len(key) > 50 or key in used:
                 break
+            if deadline - time.monotonic() < 2:
+                break
             used.add(key)
-            time.sleep(0.25)
-            page, cont, key = _fetch_rank_page(access_token, next_key=key)
+            time.sleep(0.4)
+            remaining = deadline - time.monotonic()
+            if remaining < 1:
+                break
+            page, cont, key = _fetch_rank_page(
+                access_token, next_key=key,
+                timeout=(min(2, remaining / 3), min(3, remaining * 2 / 3)))
+            print("KIWOOM_US_TOP100_PAGE=" + str(page_number) +
+                  " ROWS=" + str(len(page)), flush=True)
             if not page:
                 break
             records.extend(page)
     except (KiwoomReadOnlyError, ValueError):
-        return top20, None
+        print("KIWOOM_US_TOP100_CONTINUATION_FAILED", flush=True)
+        return None
     top100 = _strict_top100(records)
     if top100 and [row["symbol"] for row in top100[:20]] != [row["symbol"] for row in top20]:
         top100 = None
-    return top20, top100
+    print("KIWOOM_US_TOP100_RECEIVED_ROWS=" + str(len(records)) +
+          " VALID=" + ("yes" if top100 else "no"), flush=True)
+    return top100
+
+
+def fetch_us_trading_value_snapshot(*, token=None):
+    """Convenience wrapper for callers that do not persist TOP20."""
+    top20, state = fetch_us_trading_value_first(token=token)
+    return top20, complete_us_trading_value_top100(top20, state)
