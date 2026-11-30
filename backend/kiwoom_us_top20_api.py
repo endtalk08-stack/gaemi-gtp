@@ -733,6 +733,13 @@ def _us_close_read_disk():
         return None
 
 
+def _us_close_trim():
+    # Keep the existing on-disk schema bound as ranking membership changes.
+    items = _US_CLOSE_CACHE["items"]
+    for symbol in sorted(items, key=lambda s: int(items[s].get("observed_at_ms") or 0))[:max(0, len(items) - 180)]:
+        del items[symbol]
+
+
 def _us_close_merge(incoming):
     global _US_CLOSE_CACHE
     if not isinstance(incoming, dict) or not isinstance(incoming.get("items"), dict):
@@ -751,14 +758,17 @@ def _us_close_merge(incoming):
     if current_date is not None and incoming_date < current_date:
         return
     if current_date is None or incoming_date > current_date:
-        _US_CLOSE_CACHE = {"day": incoming_day, "items": {}}
+        for item in _US_CLOSE_CACHE["items"].values():
+            item.setdefault("record_day", current_day)
+        _US_CLOSE_CACHE["day"] = incoming_day
     for symbol, item in incoming["items"].items():
         if not SYMBOL.fullmatch(str(symbol)) or not isinstance(item, dict):
             continue
         old = _US_CLOSE_CACHE["items"].get(symbol)
         if (old is None or
                 int(item.get("observed_at_ms") or 0) > int(old.get("observed_at_ms") or 0)):
-            _US_CLOSE_CACHE["items"][symbol] = item
+            _US_CLOSE_CACHE["items"][symbol] = {"record_day": incoming_day, **item}
+    _us_close_trim()
 
 
 def _us_close_save():
@@ -819,16 +829,19 @@ def _us_close_remember(quote, now=None):
     safe = {
         "symbol": symbol, "price": float(price), "change_pct": float(pct),
         "reference_close_date": date, "received_at_ms": stamp,
-        "observed_at_ms": stamp, "extended": phase != "capture",
+        "observed_at_ms": stamp, "extended": phase != "capture", "record_day": day,
         "exchange": exchange if exchange in ("NY", "ND", "NA") else None,
     }
     with _US_CLOSE_LOCK:
         if _US_CLOSE_CACHE["day"] != day:
-            _US_CLOSE_CACHE = {"day": day, "items": {}}
+            for item in _US_CLOSE_CACHE["items"].values():
+                item.setdefault("record_day", _US_CLOSE_CACHE["day"])
+            _US_CLOSE_CACHE["day"] = day
         previous = _US_CLOSE_CACHE["items"].get(symbol)
         if previous and int(previous.get("observed_at_ms") or 0) > stamp:
             return False
         _US_CLOSE_CACHE["items"][symbol] = safe
+        _us_close_trim()
         if time.monotonic() - _US_CLOSE_LAST_SAVE >= 6:
             _us_close_save()
     return True
@@ -865,7 +878,7 @@ def _us_close_get(symbol, now=None, exchange=None):
             _us_close_merge(_us_close_read_disk())
             _US_CLOSE_LAST_READ = time.monotonic()
         saved = _US_CLOSE_CACHE["items"].get(symbol) or {}
-        saved_after_close = (_US_CLOSE_CACHE.get("day") == day
+        saved_after_close = (saved.get("record_day", _US_CLOSE_CACHE.get("day")) == day
                              and saved.get("extended")
                              and type(saved.get("observed_at_ms")) is int
                              and saved["observed_at_ms"] <= now_ms)
@@ -878,10 +891,10 @@ def _us_close_get(symbol, now=None, exchange=None):
         if not _US_CLOSE_CACHE.get("day") or time.monotonic() - _US_CLOSE_LAST_READ >= 3:
             _us_close_merge(_us_close_read_disk())
             _US_CLOSE_LAST_READ = time.monotonic()
-        record_day = _US_CLOSE_CACHE.get("day")
         row = _US_CLOSE_CACHE["items"].get(symbol)
         if not isinstance(row, dict):
             return None
+        record_day = row.get("record_day", _US_CLOSE_CACHE.get("day"))
         try:
             record_date = datetime.strptime(record_day, "%Y-%m-%d").date()
             today = datetime.strptime(day, "%Y-%m-%d").date()
@@ -1035,10 +1048,6 @@ def _feed_snapshot(store):
     from backend.us_quote_change import _target, validated_change
     session = _target(datetime.now(timezone.utc))[0].isoformat()
     for quote in quotes:
-        held = _us_close_get(quote["symbol"], exchange=quote.get("exchange"))
-        if held:
-            quote.update(held)
-            continue
         if quote.get("reference_close_session") != session:
             quote["change_pct"] = None
             quote["reference_close_date"] = None
@@ -1047,7 +1056,16 @@ def _feed_snapshot(store):
             if type(percent) in (int, float) and math.isfinite(percent):
                 quote["change_pct"] = percent
                 quote["reference_close_date"] = close_date
-        quote["stale"] = now_ms - quote["received_at_ms"] > _QQQ_STALE_MS
+        # A baseline can complete between trades. Persist the newly verified
+        # snapshot without requiring another trade in a thin ETF/stock.
+        _us_close_remember(quote)
+        held = _us_close_get(quote["symbol"], exchange=quote.get("exchange"))
+        age = now_ms - quote["received_at_ms"]
+        if held and (quote.get("change_pct") is None or age > _QQQ_STALE_MS
+                     or held["received_at_ms"] > quote["received_at_ms"]):
+            quote.update(held)
+            continue
+        quote["stale"] = age > _QQQ_STALE_MS
     # The file also supplies a last verified quote after a process restart.
     if _us_close_phase()[0] != "capture":
         if store is _TOP20_QUOTES:

@@ -8,6 +8,50 @@ from backend.providers import kiwoom_us_quotes
 
 
 class OperatingQuoteTests(unittest.TestCase):
+    def test_quiet_etf_baseline_completion_is_saved_without_another_trade(self):
+        import time
+        from backend.us_quote_change import _target
+        now = dt.datetime.now(dt.timezone.utc)
+        tick = {"symbol": "SPY", "exchange": "NY", "price": 110.0,
+                "change_pct": None, "reference_close_date": None,
+                "reference_close_session": _target(now)[0].isoformat(),
+                "received_at_ms": int(time.time() * 1000), "source": "kiwoom:websocket"}
+        with patch.object(api, "_US_CLOSE_CACHE", {"day": "", "items": {}}), \
+             patch.object(api, "_us_close_save"), \
+             patch.object(api, "_us_close_read_disk", return_value=None), \
+             patch.object(api, "_MARKET_WIDGET_QUOTES", {"SPY": tick}), \
+             patch("backend.us_quote_change.validated_change", return_value=(10.0, "2026-11-27")):
+            result = api._market_widget_snapshot()[0]
+            self.assertEqual(result["change_pct"], 10.0)
+            self.assertEqual(api._US_CLOSE_CACHE["items"]["SPY"]["price"], 110.0)
+            later = now + dt.timedelta(seconds=40)
+            held = api._us_close_get("SPY", now=later)
+            self.assertEqual(held["price"], 110.0)
+            self.assertEqual(held["received_at_ms"], tick["received_at_ms"])
+
+    def test_new_day_tick_keeps_other_symbols_last_quote_in_memory_and_on_reload(self):
+        import copy
+        ny = ZoneInfo("America/New_York")
+        friday = dt.datetime(2026, 11, 27, 15, 59, tzinfo=ny)
+        monday = dt.datetime(2026, 11, 30, 4, 5, tzinfo=ny)
+        old = {"symbol": "DIA", "price": 100.0, "change_pct": 1.0,
+               "reference_close_date": "2026-11-25", "exchange": "NY",
+               "received_at_ms": int(friday.timestamp() * 1000),
+               "observed_at_ms": int(friday.timestamp() * 1000)}
+        new = {"symbol": "QQQ", "price": 110.0, "change_pct": 2.0,
+               "reference_close_date": "2026-11-27", "exchange": "ND",
+               "received_at_ms": int(monday.timestamp() * 1000)}
+        with patch.object(api, "_US_CLOSE_CACHE", {"day": "2026-11-27", "items": {"DIA": old}}), \
+             patch.object(api, "_us_close_save"), \
+             patch.object(api, "_us_close_read_disk", return_value=None), \
+             patch.object(api, "_MARKET_WIDGET_QUOTES", {}):
+            self.assertTrue(api._us_close_remember(new, now=monday))
+            self.assertEqual(api._us_close_get("DIA", now=monday)["price"], 100.0)
+            saved = copy.deepcopy(api._US_CLOSE_CACHE)
+            with patch.object(api, "_US_CLOSE_CACHE", {"day": "", "items": {}}):
+                api._us_close_merge(saved)
+                self.assertEqual(api._us_close_get("DIA", now=monday)["price"], 100.0)
+
     def test_extended_market_ticks_win_over_saved_close_on_every_board(self):
         from backend.us_quote_change import _target
         ny = ZoneInfo("America/New_York")
