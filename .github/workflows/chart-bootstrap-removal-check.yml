@@ -1,0 +1,21 @@
+name: Chart bootstrap removal safety checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'ops/systemd/gaemigtp-kiwoom-us-value.service'
+      - 'ops/systemd/gaemigtp-kiwoom-us-value.timer'
+      - 'ops/backups/systemd/20261130/gaemigtp-kiwoom-us-value.service.original'
+      - 'ops/checks/test_kiwoom_chart_bootstrap_disabled.py'
+      - '.github/workflows/chart-bootstrap-removal-check.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest ops.checks.test_kiwoom_chart_bootstrap_disabled -v
