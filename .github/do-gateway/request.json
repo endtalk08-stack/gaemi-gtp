@@ -1,6 +1,5 @@
 {
-  "operation": "run",
-  "path": "ops/do-gateway/inspect_gateway_unit_operations_20261130.py",
-  "request_id": "gateway-unit-method-20261130",
-  "timeout": 60
+  "operation": "deploy",
+  "path": "ops/systemd/gaemigtp-kiwoom-us-value.service",
+  "target": "ops/systemd/gaemigtp-kiwoom-us-value.service"
 }
