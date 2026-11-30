@@ -381,12 +381,21 @@ test('industry tiles follow fresh ETF returns and reorder on quote updates', asy
     ({ symbol, price: 100, change_pct, received_at_ms: 1_000_000, stale });
   const firstNames = () => app.industryMap.children.slice(0, 3)
     .map((row) => row.children[0].children[0].textContent);
+  const assertRankBadges = () => {
+    assert.deepEqual(app.industryMap.children.slice(0, 3)
+      .map((row) => row.children[0].dataset.rank), ['01', '02', '03']);
+    assert.ok(app.industryMap.children.slice(0, 3)
+      .every((row) => /industry-map-row-top-three/.test(row.className)));
+    assert.doesNotMatch(app.industryMap.children[3].className, /industry-map-row-top-three/);
+  };
   app.industryQuotes([quote('XBI', 3), quote('XLK', 1.75), quote('XLU', -2), quote('XLF', 9, true)]);
   assert.deepEqual(firstNames(), ['바이오', '정보기술', '유틸리티']);
+  assertRankBadges();
   const handles = () => app.industryMap.children.filter(row => row.children[0].dataset.widgetDragHandle === 'industry').map(row => row.children[0].children[0].textContent);
   assert.deepEqual(handles(), ['바이오']);
   app.industryQuotes([quote('XLU', 4), quote('XBI', 3), quote('XLK', 1.75)]);
   assert.deepEqual(firstNames(), ['유틸리티', '바이오', '정보기술']);
+  assertRankBadges();
   assert.deepEqual(handles(), ['유틸리티']);
 });
 
@@ -614,4 +623,13 @@ test('market list keeps readable original font sizes', () => {
   assert.match(sidebarCss, /\.market-stock-name\s*\{\s*font-size:\s*13px/);
   assert.match(sidebarCss, /\.market-stock-price\s*\{[^}]*font-size:\s*13px/);
   assert.match(sidebarCss, /\.market-stock-third \[data-stock-issue\][\s\S]*font-size:\s*13px/);
+});
+
+
+test('industry ranking uses numeric CSS badges and muted top-three accents without emoji', () => {
+  assert.match(sidebarCss, /\.industry-map-sector::before\\s*\\{[^}]*content:\\s*attr\\(data-rank\\)/s);
+  assert.match(sidebarCss, /\.industry-map-row-top-three\\s*\\{[^}]*outline:/s);
+  assert.match(sidebarCss, /\.industry-map-row-rank-1\\s*\\{[^}]*--industry-rank-color:\\s*#C7A45E/);
+  assert.match(sidebarCss, /\.industry-map-row-rank-2\\s*\\{[^}]*--industry-rank-color:\\s*#AEB8C7/);
+  assert.match(sidebarCss, /\.industry-map-row-rank-3\\s*\\{[^}]*--industry-rank-color:\\s*#B98367/);
 });
