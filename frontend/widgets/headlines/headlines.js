@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const DWELL = 5000;          // ms each headline stays
-  const REFRESH = 600000;      // new list every 10 minutes
+  const REFRESH = 180000;      // new list every 3 minutes
   let items = [];
   let index = -1;
   let timer = null;
