@@ -424,7 +424,7 @@
         const prevSectorChangeText = industryFlashSectorPrev.get(sector.key);
         if (prevSectorChangeText !== undefined && sectorChangeText !== '—'
             && sectorChangeText !== prevSectorChangeText) {
-          // Briefly flash the tile in the direction color, then return to charcoal.
+          // Briefly flash the percentage badge in the direction color (the tile stays still).
           heading.classList.add(flashClassFor(sectorColor.tone));
         }
         industryFlashSectorPrev.set(sector.key, sectorChangeText);
@@ -461,7 +461,7 @@
             const prevStockChangeText = industryFlashStockPrev.get(stockFlashKey);
             if (prevStockChangeText !== undefined && stockChangeText !== '—'
                 && stockChangeText !== prevStockChangeText) {
-              // Briefly flash the tile in the direction color, then return to charcoal.
+              // Briefly flash the percentage badge in the direction color (the tile stays still).
               stockTile.classList.add(flashClassFor(color.tone));
             }
             industryFlashStockPrev.set(stockFlashKey, stockChangeText);
