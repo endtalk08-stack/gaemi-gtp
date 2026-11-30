@@ -49,7 +49,7 @@ class RankingOnlyTests(unittest.TestCase):
         self.assertEqual(fetch.call_count, 2)
         self.assertEqual(fetch.call_args.args, ("test",))
         self.assertEqual(fetch.call_args.kwargs["next_key"], "next")
-        self.assertLessEqual(sum(fetch.call_args.kwargs["timeout"]), 5)
+        self.assertEqual(fetch.call_args.kwargs["timeout"], (1.5, 2.5))
         self.assertEqual([r["rank"] for r in top100], list(range(1,101)))
 
     def test_five_twenty_row_pages_produce_exactly_one_hundred(self):
@@ -62,6 +62,7 @@ class RankingOnlyTests(unittest.TestCase):
         self.assertEqual([call.kwargs.get("next_key") for call in fetch.call_args_list],
                          [None, "page21", "page41", "page61", "page81"])
         self.assertTrue(all(call.args == ("test",) for call in fetch.call_args_list))
+        self.assertTrue(all(call.kwargs["timeout"] == (1.5, 2.5) for call in fetch.call_args_list[1:]))
         self.assertEqual([r["rank"] for r in top100], list(range(1,101)))
         self.assertEqual([r["symbol"] for r in top20], [r["symbol"] for r in top100[:20]])
 
