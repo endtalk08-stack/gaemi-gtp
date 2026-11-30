@@ -1,6 +1,4 @@
-"""Back up current server copies of the two TOP100 files before deployment.
-Runs as the restricted deploy account; no privileged paths or service actions.
-"""
+"""Back up and verify current TOP100 source files before server deployment."""
 import hashlib, json, os
 from pathlib import Path
 
@@ -16,7 +14,9 @@ def blob_sha(data):
 
 if not APP.is_dir() or APP.is_symlink():
     raise RuntimeError("application_directory_unavailable")
-BACKUP.mkdir(mode=0o700, parents=True, exist_ok=False)
+if BACKUP.is_symlink():
+    raise RuntimeError("unsafe_backup_directory")
+BACKUP.mkdir(mode=0o700, parents=False, exist_ok=True)
 os.chmod(BACKUP, 0o700)
 results = []
 for rel, expected in EXPECTED.items():
@@ -27,20 +27,23 @@ for rel, expected in EXPECTED.items():
     digest = blob_sha(data)
     dest = BACKUP / rel
     dest.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    fd = os.open(str(dest), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "wb") as handle:
-        handle.write(data)
-        handle.flush()
-        os.fsync(handle.fileno())
+    if dest.exists():
+        if dest.is_symlink() or not dest.is_file() or dest.read_bytes() != data:
+            raise RuntimeError("existing_backup_mismatch:" + rel)
+    else:
+        fd = os.open(str(dest), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
     if dest.read_bytes() != data:
         raise RuntimeError("backup_verification_failed:" + rel)
     results.append({
         "path": rel, "bytes": len(data), "server_git_blob_sha": digest,
         "matches_main_before_deploy": digest == expected,
-        "backup_relative_path": str(dest.relative_to(Path.home())),
+        "backup_path": str(dest),
     })
 print("TOP100_PREDEPLOY_BACKUP=" + json.dumps({
-    "backup_root": str(BACKUP.relative_to(Path.home())),
-    "files": results,
+    "backup_root": str(BACKUP), "files": results,
 }, ensure_ascii=True), flush=True)
 print("BACKUP_VERIFIED", flush=True)
