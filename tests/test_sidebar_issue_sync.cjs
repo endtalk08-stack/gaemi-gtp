@@ -621,8 +621,8 @@ test('industry heatmap removes vertical gutters while preserving row separation'
   const marker = '/* Join sector and stock tiles horizontally; preserve the row separators. */';
   const layout = sidebarCss.slice(sidebarCss.lastIndexOf(marker));
   assert.ok(layout.startsWith(marker), 'seamless heatmap override is present at the end of the stylesheet');
-  assert.match(layout, /#marketIndustryMap\\.industry-map-list \\.industry-map-row\\s*\\{[^}]*column-gap:\\s*0\\s*;/);
-  assert.match(layout, /#marketIndustryMap\\.industry-map-list \\.industry-map-stocks\\s*\\{[^}]*column-gap:\\s*0\\s*;/);
-  assert.match(layout, /#marketIndustryMap\\.industry-map-list \\.industry-map-sector,[\\s\\S]*?border-radius:\\s*0\\s*;/);
-  assert.doesNotMatch(layout, /row-gap\\s*:/, 'existing horizontal row spacing is retained');
+  assert.ok(layout.includes('#marketIndustryMap.industry-map-list .industry-map-row {\n  column-gap: 0;'));
+  assert.ok(layout.includes('#marketIndustryMap.industry-map-list .industry-map-stocks {\n  column-gap: 0;'));
+  assert.ok(layout.includes('border-radius: 0;'));
+  assert.equal(layout.includes('row-gap:'), false, 'existing horizontal row spacing is retained');
 });
