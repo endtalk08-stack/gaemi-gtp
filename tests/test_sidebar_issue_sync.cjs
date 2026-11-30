@@ -615,3 +615,14 @@ test('market list keeps readable original font sizes', () => {
   assert.match(sidebarCss, /\.market-stock-price\s*\{[^}]*font-size:\s*13px/);
   assert.match(sidebarCss, /\.market-stock-third \[data-stock-issue\][\s\S]*font-size:\s*13px/);
 });
+
+
+test('industry heatmap removes vertical gutters while preserving row separation', () => {
+  const marker = '/* Join sector and stock tiles horizontally; preserve the row separators. */';
+  const layout = sidebarCss.slice(sidebarCss.lastIndexOf(marker));
+  assert.ok(layout.startsWith(marker), 'seamless heatmap override is present at the end of the stylesheet');
+  assert.match(layout, /#marketIndustryMap\\.industry-map-list \\.industry-map-row\\s*\\{[^}]*column-gap:\\s*0\\s*;/);
+  assert.match(layout, /#marketIndustryMap\\.industry-map-list \\.industry-map-stocks\\s*\\{[^}]*column-gap:\\s*0\\s*;/);
+  assert.match(layout, /#marketIndustryMap\\.industry-map-list \\.industry-map-sector,[\\s\\S]*?border-radius:\\s*0\\s*;/);
+  assert.doesNotMatch(layout, /row-gap\\s*:/, 'existing horizontal row spacing is retained');
+});
