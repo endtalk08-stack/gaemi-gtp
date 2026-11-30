@@ -312,6 +312,21 @@
         };
         return rise(b) - rise(a) || (b.market_cap_usd || 0) - (a.market_cap_usd || 0);
       });
+      // Expand only when Kiwoom's existing industry response actually contains
+      // every requested company. Never invent a price or a substitute ticker.
+      const featuredSymbols = {
+        theme_semiconductors: ['NVDA', 'TSM', 'AVGO', 'AMD', 'MU', 'SKHY'],
+        information_technology: ['ANT', 'MSFT', 'AAPL', 'PLTR', 'ORCL', 'CRM']
+      };
+      const selectFeaturedStocks = (key, candidates) => {
+        const wanted = featuredSymbols[key];
+        if (!wanted) return null;
+        const bySymbol = new Map(candidates.filter(stock =>
+          stock && typeof stock.name === 'string' && stock.name.trim()
+        ).map(stock => [industrySymbol(stock.symbol), stock]));
+        const selected = wanted.map(symbol => bySymbol.get(symbol));
+        return selected.every(Boolean) ? selected : null;
+      };
       const sectorEtfs = {
         information_technology: 'XLK', healthcare: 'XLV', finance: 'XLF',
         consumer_discretionary: 'XLY', communication_services: 'XLC',
@@ -354,8 +369,9 @@
           seenIssuers.add(issuerKey);
           return true;
         });
-        const stocks = candidates.slice(0, 3);
-        if (key === 'information_technology') {
+        const featured = selectFeaturedStocks(key, candidates);
+        const stocks = featured || candidates.slice(0, 3);
+        if (key === 'information_technology' && !featured) {
           const anthropic = candidates.find((stock) => industrySymbol(stock.symbol) === 'ANT');
           if (anthropic && !stocks.includes(anthropic)) stocks.splice(2, 1, anthropic);
         }
@@ -374,8 +390,10 @@
       const supplementalThemes = [
         {
           sector: { key: 'theme_semiconductors', name: '반도체', themeTone: 'semiconductor', hideChange: true },
-          stocks: orderSelectedStocks([...(byIndustry.get('semiconductors')?.stocks || [])]
-            .sort((a, b) => (b.market_cap_usd || 0) - (a.market_cap_usd || 0)).slice(0, 3))
+          stocks: orderSelectedStocks(
+            selectFeaturedStocks('theme_semiconductors', byIndustry.get('semiconductors')?.stocks || [])
+            || [...(byIndustry.get('semiconductors')?.stocks || [])]
+              .sort((a, b) => (b.market_cap_usd || 0) - (a.market_cap_usd || 0)).slice(0, 3))
         },
         {
           sector: { key: 'theme_biotech', name: '바이오', themeTone: 'biotech', hideChange: true },
@@ -405,7 +423,8 @@
         // Direction is shown by the percentage text; only actual changes flash.
         const sectorColor = mapTileColor(sectorPct);
         const row = document.createElement('div');
-        row.className = 'industry-map-row';
+        row.className = 'industry-map-row'
+          + (featuredSymbols[sector.key] && ranked.length === 6 ? ' industry-map-row-featured' : '');
         const heading = document.createElement('div');
         heading.className = 'industry-map-sector ' + sectorColor.tone
           + (sector.themeTone ? ' industry-map-sector-theme' : '');
