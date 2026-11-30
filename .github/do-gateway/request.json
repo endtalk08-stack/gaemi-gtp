@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/backup_top100_files_before_deploy_20261130.py",
-  "request_id": "backup-top100-before-deploy-v3",
+  "path": "ops/do-gateway/compare_top100_collector_backup_20261130.py",
+  "request_id": "diff-top100-collector-backup",
   "timeout": 60
 }
