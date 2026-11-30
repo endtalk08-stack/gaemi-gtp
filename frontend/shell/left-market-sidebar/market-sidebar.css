@@ -509,11 +509,11 @@
   border-radius: 3px;
 }
 .industry-map-sector.flash-up,
-.industry-map-stock.flash-up { animation: gtp-industry-tile-flash-up .6s ease-out; }
+.industry-map-stock.flash-up { animation: gtp-industry-tile-flash-up 1.5s ease-out; }
 .industry-map-sector.flash-down,
-.industry-map-stock.flash-down { animation: gtp-industry-tile-flash-down .6s ease-out; }
+.industry-map-stock.flash-down { animation: gtp-industry-tile-flash-down 1.5s ease-out; }
 .industry-map-sector.flash-flat,
-.industry-map-stock.flash-flat { animation: gtp-industry-tile-flash-flat .6s ease-out; }
+.industry-map-stock.flash-flat { animation: gtp-industry-tile-flash-flat 1.5s ease-out; }
 @keyframes gtp-industry-tile-flash-up {
   0%, 35% { background-color: #302126; }
   100% { background-color: var(--gtp-surface); }
