@@ -1,6 +1,5 @@
 {
-  "operation": "run",
-  "path": "ops/do-gateway/verify_headlines_interval_baseline_20261201.py",
-  "request_id": "headlines-interval-baseline-20261201",
-  "timeout": 60
+  "operation": "deploy",
+  "path": "ops/systemd/gaemigtp-kr-headlines.timer",
+  "target": "ops/systemd/gaemigtp-kr-headlines.timer"
 }
