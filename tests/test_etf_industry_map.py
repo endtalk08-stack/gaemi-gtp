@@ -96,6 +96,63 @@ class EtfIndustryMapTests(unittest.TestCase):
         self.assertEqual(industries._issuer_key("BRK.A", "Berkshire Hathaway A", ""),
                          industries._issuer_key("BRK.B", "Berkshire Hathaway B", ""))
 
+    def test_featured_membership_reuses_existing_rows_and_rank_identity_only(self):
+        api._FEATURED_IDENTITIES.clear()
+        api._FEATURED_RETRY_AT.clear()
+        api._US_INDUSTRY_STOCK_CACHE.clear()
+        wanted = {s: e for group in api._FEATURED_INDUSTRY_STOCKS.values()
+                  for s, e in group.items()}
+        rows = {s: {"symbol": s, "name": s, "exchange": e, "price": 100.0}
+                for s, e in wanted.items()}
+        original = [{"key": "semiconductors", "stocks": [rows[s] for s in ("NVDA", "TSM", "AVGO")]},
+                    {"key": "software", "stocks": [rows[s] for s in ("MSFT", "ORCL", "ANT")]},
+                    {"key": "it_hardware", "stocks": [rows["AAPL"]]}]
+        rank = {s: rows[s] for s in ("AMD", "MU", "SKHY", "PLTR")}
+        rank["UNRELATED"] = {"symbol": "UNRELATED", "exchange": "ND", "name": "Other"}
+        with patch.object(api, "_featured_rank_identities", return_value=rank), \
+             patch.object(industries, "_call_once", return_value={
+                 "stk_cd": "CRM", "stex_tp": "NY", "stk_nm": "세일즈포스"}) as lookup:
+            partial = api._get_featured_stock_rows(original)
+            self.assertEqual(len(partial["software"]), 5)
+            lookup.assert_not_called()
+            complete = api._get_featured_stock_rows(original, resolve_missing=True)
+            lookup.assert_called_once_with("usa20100", {"stex_tp": "NY", "stk_cd": "CRM"})
+            self.assertEqual(set(x["symbol"] for group in complete.values() for x in group), set(wanted))
+            self.assertIs(complete["semiconductors"][0], rows["NVDA"])
+            self.assertNotIn("price", next(x for x in complete["semiconductors"] if x["symbol"] == "AMD"))
+            self.assertEqual([x["symbol"] for x in original[0]["stocks"]], ["NVDA", "TSM", "AVGO"])
+        with patch.object(api, "_featured_rank_identities", return_value={}), \
+             patch.object(industries, "_call_once") as lookup:
+            cached = api._get_featured_stock_rows(original, resolve_missing=True)
+            self.assertEqual(set(x["symbol"] for group in cached.values() for x in group), set(wanted))
+            lookup.assert_not_called()
+
+    def test_featured_union_keeps_old_membership_and_reuses_top20(self):
+        original = {"items": [
+            {"key": "semiconductors", "stocks": [{"symbol": s, "exchange": e}
+                for s, e in (("NVDA", "ND"), ("TSM", "NY"), ("AVGO", "ND"))],
+             "featured_stocks": [{"symbol": s, "exchange": e}
+                for s, e in api._FEATURED_INDUSTRY_STOCKS["semiconductors"].items()]},
+            {"key": "software", "stocks": [{"symbol": s, "exchange": "ND"}
+                for s in ("MSFT", "V", "MA", "ANT", "ORCL")],
+             "featured_stocks": [{"symbol": s, "exchange": e}
+                for s, e in api._FEATURED_INDUSTRY_STOCKS["software"].items()]},
+            {"key": "energy", "stocks": [{"symbol": "XOM", "exchange": "NY"}]},
+        ]}
+        with patch.object(api, "_get_us_industry_map_with_stocks", return_value=original) as load:
+            selected = api.get_us_industry_stock_symbols()
+        load.assert_called_once_with("heatmap", resolve_featured=True)
+        self.assertTrue({"V", "MA", "XOM"}.issubset(selected))
+        self.assertEqual(len(selected), 15)
+        top20 = {"NVDA": "ND", "MU": "ND", "SKHY": "ND", "ANT": "ND"}
+        only = _industry_only_symbols(selected, top20)
+        self.assertFalse(set(top20) & set(only))
+        self.assertEqual(_industry_only_symbols(selected, {})["SKHY"], "ND")
+
+    def test_featured_identity_rejects_wrong_exchange_and_ticker(self):
+        self.assertIsNone(api._featured_identity({"symbol": "CRM", "exchange": "ND", "name": "CRM"}, "CRM", "NY"))
+        self.assertIsNone(api._featured_identity({"symbol": "OTHER", "exchange": "NY", "name": "CRM"}, "CRM", "NY"))
+
     def test_shared_market_quotes_are_subscribed_once(self):
         self.assertEqual(_industry_only_symbols(
             {"QQQ": "ND", "NVDA": "ND", "XLU": "NA", "COIN": "ND"},
