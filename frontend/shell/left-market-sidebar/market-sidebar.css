@@ -595,3 +595,16 @@
   border: 0;
   box-shadow: none;
 }
+
+
+/* Join sector and stock tiles horizontally; preserve the row separators. */
+#marketIndustryMap.industry-map-list .industry-map-row {
+  column-gap: 0;
+}
+#marketIndustryMap.industry-map-list .industry-map-stocks {
+  column-gap: 0;
+}
+#marketIndustryMap.industry-map-list .industry-map-sector,
+#marketIndustryMap.industry-map-list .industry-map-stock {
+  border-radius: 0;
+}
