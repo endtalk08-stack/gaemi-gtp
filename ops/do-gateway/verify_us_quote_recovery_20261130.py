@@ -49,20 +49,27 @@ async def socket_check():
         async with connect("wss://quotes.gaemigtp.com/ws/us-live-quotes",
                            origin="https://gaemigtp-main.pages.dev", open_timeout=10,
                            close_timeout=2, max_size=262144) as ws:
-            seen = set()
-            for _ in range(14):
-                message = json.loads(await asyncio.wait_for(ws.recv(), timeout=15))
+            seen, latest, updates = set(), {}, {}
+            loop = asyncio.get_running_loop()
+            deadline = loop.time() + 15
+            while loop.time() < deadline:
+                try:
+                    message = json.loads(await asyncio.wait_for(ws.recv(), timeout=max(0.1, deadline - loop.time())))
+                except asyncio.TimeoutError:
+                    break
                 kind = message.get("type")
-                if kind in seen:
-                    continue
-                seen.add(kind)
+                updates[kind] = updates.get(kind, 0) + 1
                 rows = message.get("items", [])
                 if isinstance(message.get("quote"), dict):
                     rows = [message["quote"]]
-                emit("WS", {"type": kind, "count": len(rows),
-                            "rows": [{k: r.get(k) for k in FIELDS if k in r} for r in rows[:3]]})
-                if len(seen) >= 4:
-                    break
+                sample = {"type": kind, "count": len(rows),
+                          "rows": [{k: r.get(k) for k in FIELDS if k in r} for r in rows[:3]]}
+                latest[kind] = sample
+                if kind not in seen:
+                    seen.add(kind)
+                    emit("WS", sample)
+            for kind, sample in latest.items():
+                emit("WS_FINAL", {**sample, "messages": updates[kind]})
     except Exception as exc:
         emit("WS_ERROR", {"error": type(exc).__name__})
 
