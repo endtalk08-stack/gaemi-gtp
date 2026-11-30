@@ -364,9 +364,12 @@
   letter-spacing: .02em;
   text-align: center;
 }
-.industry-map-sector.is-up .industry-map-sector-change { color: #ff4d67; }
-.industry-map-sector.is-down .industry-map-sector-change { color: #3b82f6; }
-.industry-map-sector.is-flat .industry-map-sector-change { color: #a1a1aa; }
+.industry-map-sector.is-up .industry-map-sector-name,
+.industry-map-sector.is-up .industry-map-sector-change { color: #E26677; }
+.industry-map-sector.is-down .industry-map-sector-name,
+.industry-map-sector.is-down .industry-map-sector-change { color: #6D9DE0; }
+.industry-map-sector.is-flat .industry-map-sector-name,
+.industry-map-sector.is-flat .industry-map-sector-change { color: #92949D; }
 .industry-map-stocks {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -439,13 +442,16 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.industry-map-stock.is-up .industry-map-stock-change { color: #ff4d67; }
-.industry-map-stock.is-down .industry-map-stock-change { color: #3b82f6; }
-/* Same surface and up/down colors as the market cards (시장 위젯); names stay plain text. */
+.industry-map-stock.is-up .industry-map-stock-name,
+.industry-map-stock.is-up .industry-map-stock-change { color: #E26677; }
+.industry-map-stock.is-down .industry-map-stock-name,
+.industry-map-stock.is-down .industry-map-stock-change { color: #6D9DE0; }
+/* Preserve the existing neutral surface; sector/stock names and percentages share a muted tone. */
 .industry-map-sector, .industry-map-stock,
 .industry-map-sector.is-up, .industry-map-stock.is-up,
 .industry-map-sector.is-down, .industry-map-stock.is-down { background-color: var(--gtp-surface); }
-.industry-map-stock.is-flat .industry-map-stock-change { color: #a1a1aa; }
+.industry-map-stock.is-flat .industry-map-stock-name,
+.industry-map-stock.is-flat .industry-map-stock-change { color: #92949D; }
 @media (min-width: 1024px) {
   .industry-map-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .industry-map-row .industry-map-sector {
@@ -493,8 +499,7 @@
 .industry-map-stock-logo .market-stock-logo-fallback { font-size: 7px; }
 .industry-map-sector-change, .industry-map-stock-change { flex: 0 0 auto; margin-inline: 0; }
 
-/* Flash only the percentage badge when the displayed number changes (the tile stays still):
-   a short burst of the direction color behind the number, fading back to the tile. */
+/* Existing change-detection classes now pulse the whole tile without changing its size. */
 .industry-map-sector-change, .industry-map-stock-change {
   justify-self: center;
   align-self: center;
@@ -503,25 +508,31 @@
   padding: 2px 5px;
   border-radius: 3px;
 }
-.industry-map-sector.flash-up .industry-map-sector-change,
-.industry-map-stock.flash-up .industry-map-stock-change { animation: gtp-badge-flash-up .6s ease-out; }
-.industry-map-sector.flash-down .industry-map-sector-change,
-.industry-map-stock.flash-down .industry-map-stock-change { animation: gtp-badge-flash-down .6s ease-out; }
-.industry-map-sector.flash-flat .industry-map-sector-change,
-.industry-map-stock.flash-flat .industry-map-stock-change { animation: gtp-badge-flash-flat .6s ease-out; }
-@keyframes gtp-badge-flash-up {
+.industry-map-sector.flash-up,
+.industry-map-stock.flash-up { animation: gtp-industry-tile-flash-up .6s ease-out; }
+.industry-map-sector.flash-down,
+.industry-map-stock.flash-down { animation: gtp-industry-tile-flash-down .6s ease-out; }
+.industry-map-sector.flash-flat,
+.industry-map-stock.flash-flat { animation: gtp-industry-tile-flash-flat .6s ease-out; }
+@keyframes gtp-industry-tile-flash-up {
   0%, 35% { background-color: #302126; }
-  100% { background-color: transparent; }
+  100% { background-color: var(--gtp-surface); }
 }
-@keyframes gtp-badge-flash-down {
-  0%, 35% { background-color: #1c2434; }
-  100% { background-color: transparent; }
+@keyframes gtp-industry-tile-flash-down {
+  0%, 35% { background-color: #1C2434; }
+  100% { background-color: var(--gtp-surface); }
 }
-@keyframes gtp-badge-flash-flat {
+@keyframes gtp-industry-tile-flash-flat {
   0%, 35% { background-color: #2a2d33; }
-  100% { background-color: transparent; }
+  100% { background-color: var(--gtp-surface); }
 }
 
+
+@media (prefers-reduced-motion: reduce) {
+  .industry-map-sector.flash-up, .industry-map-stock.flash-up,
+  .industry-map-sector.flash-down, .industry-map-stock.flash-down,
+  .industry-map-sector.flash-flat, .industry-map-stock.flash-flat { animation: none; }
+}
 
 /* The original industry map moves as one node; the left tab bar stays in place. */
 .market-industry-widget-slot {
