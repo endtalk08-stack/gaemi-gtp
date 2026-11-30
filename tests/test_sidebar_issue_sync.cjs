@@ -87,7 +87,7 @@ class Element {
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-function setup({ deferred = false, initialOrder = [], sidebarOpen = true } = {}) {
+function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featuredSix = false } = {}) {
   let mockNow = 1_000_000;
   const storage = new Map([[
     'gaemiGTP_market_sidebar_order_us_value_v1', JSON.stringify(initialOrder)
@@ -177,10 +177,24 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true } = {})
             { name: '엔비디아', symbol: 'NVDA.O', rank: 1, change_pct: 2.5, market_cap_usd: 1000 },
             { name: '브로드컴', symbol: 'AVGO.O', change_pct: 1.5, market_cap_usd: 500 },
             { name: '마이크론', symbol: 'MU.O', change_pct: 20, market_cap_usd: 50 },
-          ] },
+          ], featured_stocks: featuredSix ? [
+            { name: '엔비디아', symbol: 'NVDA.O', change_pct: 2.5 },
+            { name: 'TSMC', symbol: 'TSM.N', change_pct: 4 },
+            { name: '브로드컴', symbol: 'AVGO.O', change_pct: 1.5 },
+            { name: 'AMD', symbol: 'AMD.O', change_pct: 5 },
+            { name: '마이크론', symbol: 'MU.O', change_pct: 20 },
+            { name: 'SK하이닉스 ADR', symbol: 'SKHY.O', change_pct: 2 },
+          ] : [] },
           { key: 'software', name: '소프트웨어', stocks: [
             { name: '앤스로픽', symbol: 'ANT.O', change_pct: 3, market_cap_usd: 30 },
-          ] },
+          ], featured_stocks: featuredSix ? [
+            { name: '앤스로픽', symbol: 'ANT.O', change_pct: 3 },
+            { name: '마이크로소프트', symbol: 'MSFT.O', change_pct: 2 },
+            { name: '애플', symbol: 'AAPL.O', change_pct: 1 },
+            { name: '팔란티어', symbol: 'PLTR.O', change_pct: 4 },
+            { name: '오라클', symbol: 'ORCL.N', change_pct: -1 },
+            { name: '세일즈포스', symbol: 'CRM.N', change_pct: 0 },
+          ] : [] },
           { key: 'healthcare', name: '헬스케어', change_pct: -0.8, stocks: [
             { name: '일라이 릴리', symbol: 'LLY.N', rank: 1, change_pct: -1.25, market_cap_usd: 900 },
             { name: '애브비', symbol: 'ABBV.N', change_pct: 1, market_cap_usd: 800 },
@@ -290,6 +304,26 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   assert.deepEqual(themeRows[1].children[1].children.map((tile) => tile.children[0].textContent),
     ['모더나', '길리어드', '리제네론']);
   assert.equal(themeRows[2].children[1].children[0].children[0].textContent, '코인베이스');
+});
+
+test('featured industries expand only from complete Kiwoom stock lists and reuse live quotes', async () => {
+  const app = setup({ featuredSix: true });
+  await flush();
+  app.industryTab.click();
+  await flush();
+  const rowFor = (name) => app.industryMap.children.find(row =>
+    row.children[0]?.children[0]?.textContent === name);
+  const names = row => row.children[1].children.map(tile => tile.children[0].textContent).sort();
+  assert.deepEqual(names(rowFor('반도체')), ['AMD','SK하이닉스 ADR','TSMC','마이크론','브로드컴','엔비디아'].sort());
+  assert.deepEqual(names(rowFor('정보기술')), ['앤스로픽','마이크로소프트','애플','팔란티어','오라클','세일즈포스'].sort());
+  assert.match(rowFor('반도체').className, /industry-map-row-featured/);
+  assert.match(rowFor('정보기술').className, /industry-map-row-featured/);
+  assert.equal(rowFor('헬스케어').children[1].children.length, 3);
+  assert.doesNotMatch(rowFor('헬스케어').className, /industry-map-row-featured/);
+  app.industryQuotes([{symbol: 'SKHY.O', price: 120, change_pct: 7.5,
+    received_at_ms: 1_000_000, stale: false}]);
+  const hynix = rowFor('반도체').children[1].children.find(tile => tile.children[0].textContent === 'SK하이닉스 ADR');
+  assert.equal(hynix.children[1].textContent, '+7.50%');
 });
 
 test('SPY and DIA use their own message on the existing quote socket', async () => {
