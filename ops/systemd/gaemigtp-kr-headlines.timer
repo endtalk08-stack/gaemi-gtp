@@ -1,9 +1,9 @@
 [Unit]
-Description=Refresh Korean top stories for the 헤드라인 caption every 10 minutes
+Description=Refresh Korean top stories for the 헤드라인 caption every 3 minutes
 
 [Timer]
 OnBootSec=2min
-OnUnitActiveSec=10min
+OnUnitActiveSec=3min
 Unit=gaemigtp-kr-headlines.service
 AccuracySec=30s
 
