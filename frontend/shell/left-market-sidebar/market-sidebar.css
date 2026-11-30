@@ -512,22 +512,43 @@
   border-radius: 3px;
 }
 .industry-map-sector.flash-up,
-.industry-map-stock.flash-up { animation: gtp-industry-tile-flash-up 1.5s ease-out; }
+.industry-map-stock.flash-up { animation: gtp-industry-tile-flash-up 3.5s ease-out; }
 .industry-map-sector.flash-down,
-.industry-map-stock.flash-down { animation: gtp-industry-tile-flash-down 1.5s ease-out; }
+.industry-map-stock.flash-down { animation: gtp-industry-tile-flash-down 3.5s ease-out; }
 .industry-map-sector.flash-flat,
-.industry-map-stock.flash-flat { animation: gtp-industry-tile-flash-flat 1.5s ease-out; }
+.industry-map-stock.flash-flat { animation: gtp-industry-tile-flash-flat 3.5s ease-out; }
 @keyframes gtp-industry-tile-flash-up {
-  0%, 35% { background-color: #3A2830; }
-  100% { background-color: var(--industry-tile-bg); }
+  0%, 45% {
+    background-color: #56303B;
+    box-shadow: inset 0 0 0 1px rgba(255, 125, 148, .62), 0 0 14px rgba(255, 95, 125, .24);
+  }
+  65% {
+    background-color: #402B34;
+    box-shadow: inset 0 0 0 1px rgba(255, 125, 148, .32), 0 0 7px rgba(255, 95, 125, .12);
+  }
+  100% { background-color: var(--industry-tile-bg); box-shadow: none; }
 }
 @keyframes gtp-industry-tile-flash-down {
-  0%, 35% { background-color: #253146; }
-  100% { background-color: var(--industry-tile-bg); }
+  0%, 45% {
+    background-color: #29496B;
+    box-shadow: inset 0 0 0 1px rgba(125, 180, 255, .62), 0 0 14px rgba(95, 160, 255, .24);
+  }
+  65% {
+    background-color: #26394F;
+    box-shadow: inset 0 0 0 1px rgba(125, 180, 255, .32), 0 0 7px rgba(95, 160, 255, .12);
+  }
+  100% { background-color: var(--industry-tile-bg); box-shadow: none; }
 }
 @keyframes gtp-industry-tile-flash-flat {
-  0%, 35% { background-color: #2a2d33; }
-  100% { background-color: var(--industry-tile-bg); }
+  0%, 45% {
+    background-color: #454B55;
+    box-shadow: inset 0 0 0 1px rgba(190, 200, 215, .48), 0 0 12px rgba(160, 175, 195, .18);
+  }
+  65% {
+    background-color: #353B45;
+    box-shadow: inset 0 0 0 1px rgba(190, 200, 215, .24), 0 0 6px rgba(160, 175, 195, .09);
+  }
+  100% { background-color: var(--industry-tile-bg); box-shadow: none; }
 }
 
 
@@ -600,15 +621,15 @@
 /* Pulse the complete sector row together when its ETF return changes. */
 .industry-map-row.industry-map-row-flash-up > .industry-map-sector,
 .industry-map-row.industry-map-row-flash-up .industry-map-stock {
-  animation: gtp-industry-tile-flash-up 1.25s ease-out;
+  animation: gtp-industry-tile-flash-up 3.5s ease-out;
 }
 .industry-map-row.industry-map-row-flash-down > .industry-map-sector,
 .industry-map-row.industry-map-row-flash-down .industry-map-stock {
-  animation: gtp-industry-tile-flash-down 1.25s ease-out;
+  animation: gtp-industry-tile-flash-down 3.5s ease-out;
 }
 .industry-map-row.industry-map-row-flash-flat > .industry-map-sector,
 .industry-map-row.industry-map-row-flash-flat .industry-map-stock {
-  animation: gtp-industry-tile-flash-flat 1.25s ease-out;
+  animation: gtp-industry-tile-flash-flat 3.5s ease-out;
 }
 
 /* The row itself moves with FLIP; keep the motion smooth and restrained. */
