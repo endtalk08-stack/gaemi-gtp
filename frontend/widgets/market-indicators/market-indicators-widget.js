@@ -64,7 +64,7 @@
       change.classList.toggle('central-widget-card__kospi-change--up', Number.isFinite(pct) && pct > 0);
       change.classList.toggle('central-widget-card__kospi-change--down', Number.isFinite(pct) && pct < 0);
     }
-    if (source) source.textContent = record?.fresh ? 'BiQuote · 실시간' : '';
+    if (source) source.textContent = '';
     chart?.classList.toggle('central-widget-card__sparkline--up', record?.fresh && record.changePct > 0);
     chart?.classList.toggle('central-widget-card__sparkline--down', record?.fresh && record.changePct < 0);
     draw(card, state[id].points);
