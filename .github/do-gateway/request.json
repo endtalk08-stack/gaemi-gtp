@@ -1,4 +1,6 @@
 {
-  "operation": "restart",
-  "unit": "gaemigtp-kiwoom-us-top20-https.service"
+  "operation": "run",
+  "path": "ops/do-gateway/verify_featured_after_restart_20261130.py",
+  "request_id": "featured-after-restart-20261130",
+  "timeout": 90
 }
