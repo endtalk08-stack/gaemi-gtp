@@ -335,7 +335,7 @@
   min-width: 0;
   color: #b8bbc3;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.15;
   text-align: center;
   overflow: hidden;
@@ -346,7 +346,7 @@
   flex: 0 0 auto;
   color: var(--gtp-text);
   font-size: 15px;
-  font-weight: 900;
+  font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   text-align: center;
@@ -365,9 +365,9 @@
   text-align: center;
 }
 .industry-map-sector.is-up .industry-map-sector-name,
-.industry-map-sector.is-up .industry-map-sector-change { color: #E26677; }
+.industry-map-sector.is-up .industry-map-sector-change { color: #B5707B; }
 .industry-map-sector.is-down .industry-map-sector-name,
-.industry-map-sector.is-down .industry-map-sector-change { color: #6D9DE0; }
+.industry-map-sector.is-down .industry-map-sector-change { color: #7089AE; }
 .industry-map-sector.is-flat .industry-map-sector-name,
 .industry-map-sector.is-flat .industry-map-sector-change { color: #92949D; }
 .industry-map-stocks {
@@ -420,7 +420,7 @@
   min-width: 0;
   color: #b8bbc3;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.15;
   white-space: nowrap;
   overflow: hidden;
@@ -437,15 +437,15 @@
 .industry-map-stock-change {
   display: block;
   font-size: 15px;
-  font-weight: 900;
+  font-weight: 600;
   line-height: 1;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .industry-map-stock.is-up .industry-map-stock-name,
-.industry-map-stock.is-up .industry-map-stock-change { color: #E26677; }
+.industry-map-stock.is-up .industry-map-stock-change { color: #B5707B; }
 .industry-map-stock.is-down .industry-map-stock-name,
-.industry-map-stock.is-down .industry-map-stock-change { color: #6D9DE0; }
+.industry-map-stock.is-down .industry-map-stock-change { color: #7089AE; }
 /* Preserve the existing neutral surface; sector/stock names and percentages share a muted tone. */
 .industry-map-sector, .industry-map-stock,
 .industry-map-sector.is-up, .industry-map-stock.is-up,
@@ -479,7 +479,7 @@
   .industry-map-stock-name { font-size: 14px; }
   .industry-map-stock-change { font-size: 15px; }
 }
-/* Each tile on one line: [마크] 종목명 등락률 (sector tiles: 업종명 등락률). */
+/* Each tile on one line: 종목명 등락률 (sector tiles: 업종명 등락률). */
 .industry-map-stock, .industry-map-sector, .industry-map-row .industry-map-sector {
   display: flex;
   flex-direction: row;
@@ -494,7 +494,7 @@
   width: auto;
   text-align: left;
 }
-.industry-map-stock-logo.market-stock-logo { width: 22px; height: 22px; order: -1; }
+.industry-map-stock .industry-map-stock-logo.market-stock-logo { display: none; }
 .industry-map-stock-logo .market-stock-logo-image { width: 16px; height: 16px; }
 .industry-map-stock-logo .market-stock-logo-fallback { font-size: 7px; }
 .industry-map-sector-change, .industry-map-stock-change { flex: 0 0 auto; margin-inline: 0; }
