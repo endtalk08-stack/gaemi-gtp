@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/verify_featured_industry_baseline_20261130.py",
-  "request_id": "featured-industry-baseline-20261130",
-  "timeout": 120
+  "path": "ops/do-gateway/verify_featured_local_api_20261130.py",
+  "request_id": "featured-local-api-20261130",
+  "timeout": 90
 }
