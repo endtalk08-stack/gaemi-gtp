@@ -30,15 +30,19 @@ def main():
     for base in ("http://127.0.0.1:8765", "https://quotes.gaemigtp.com"):
         for route in ("/health", "/market/trading-value?market=us", "/market/us-industry-etf-quotes", "/market/us-etf-quotes"):
             try:
-                with urllib.request.urlopen(base + route, timeout=18) as response:
+                with urllib.request.urlopen(urllib.request.Request(base + route, headers={"User-Agent": "gaemiGTP-recovery-verifier/1.0", "Origin": "https://gaemigtp-main.pages.dev"}), timeout=18) as response:
                     data = json.load(response)
                     rows = data.get("items", [])
                     emit("HTTP", {"base": base, "route": route, "status": response.status,
                                   "ok": data.get("ok"), "count": len(rows),
                                   "rows": [{k: r.get(k) for k in FIELDS if k in r} for r in rows[:3]]})
             except Exception as exc:
-                emit("HTTP_ERROR", {"base": base, "route": route, "error": type(exc).__name__})
+                emit("HTTP_ERROR", {"base": base, "route": route, "error": type(exc).__name__, "status": getattr(exc, "code", None)})
     asyncio.run(socket_check())
+    cache = json.loads(Path("/var/lib/gaemigtp-news/us-regular-last-verified.json").read_text())
+    emit("HELD_CACHE", {"day": cache.get("day"), "count": len(cache.get("items", {})),
+                        "rows": [{k: row.get(k) for k in (*FIELDS, "record_day", "extended") if k in row}
+                                 for name, row in cache.get("items", {}).items() if name in ("QQQ", "SPY", "DIA", "XLK")]})
 
 async def socket_check():
     try:
