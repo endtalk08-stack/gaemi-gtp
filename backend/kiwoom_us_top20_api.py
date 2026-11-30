@@ -469,7 +469,7 @@ def _get_us_industry_map_with_stocks(view="legacy"):
             if quote:
                 stock["change_pct"] = quote["change_pct"]
                 stock["reference_close_date"] = quote.get("reference_close_date")
-                if quote.get("market_session") == "last_regular_tick":
+                if quote.get("market_session") in ("last_regular_tick", "last_verified_tick"):
                     stock["price"] = quote["price"]
             else:
                 stock["change_pct"] = None
@@ -697,7 +697,10 @@ def _validated_snapshot_change(symbol, exchange, price, *, now=None, snapshot_at
 
     now = now or datetime.now(timezone.utc)
     phase, _ = _us_close_phase(now)
-    if phase == "capture":
+    recent_snapshot = snapshot_at is None or (
+        isinstance(snapshot_at, datetime) and
+        0 <= (now - snapshot_at).total_seconds() <= 120)
+    if phase == "capture" or recent_snapshot:
         baseline_at = now
     else:
         session_day = _last_completed_us_session(now)
@@ -797,7 +800,7 @@ def _us_close_remember(quote, now=None):
     global _US_CLOSE_CACHE
     now = now or datetime.now(timezone.utc)
     phase, day = _us_close_phase(now)
-    if phase != "capture" or not isinstance(quote, dict):
+    if not isinstance(quote, dict):
         return False
     symbol, price, pct = quote.get("symbol"), quote.get("price"), quote.get("change_pct")
     date = quote.get("reference_close_date")
@@ -808,7 +811,7 @@ def _us_close_remember(quote, now=None):
             or type(pct) not in (float, int) or not math.isfinite(pct)
             or not -100 < pct < 10000
             or not isinstance(date, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date)
-            or date >= day
+            or date > day
             or type(stamp) is not int
             or not 0 <= int(now.timestamp() * 1000) - stamp <= 120000):
         return False
@@ -816,7 +819,8 @@ def _us_close_remember(quote, now=None):
     safe = {
         "symbol": symbol, "price": float(price), "change_pct": float(pct),
         "reference_close_date": date, "received_at_ms": stamp,
-        "observed_at_ms": stamp, "exchange": exchange if exchange in ("NY", "ND", "NA") else None,
+        "observed_at_ms": stamp, "extended": phase != "capture",
+        "exchange": exchange if exchange in ("NY", "ND", "NA") else None,
     }
     with _US_CLOSE_LOCK:
         if _US_CLOSE_CACHE["day"] != day:
@@ -834,13 +838,38 @@ def _us_close_get(symbol, now=None, exchange=None):
     global _US_CLOSE_LAST_READ
     now = now or datetime.now(timezone.utc)
     phase, day = _us_close_phase(now)
-    # During the regular session, only a fresh tick may update the displayed
-    # percentage. Outside it, keep the last verified regular-session record.
-    if phase == "capture" or not isinstance(symbol, str) or not SYMBOL.fullmatch(symbol):
+    if not isinstance(symbol, str) or not SYMBOL.fullmatch(symbol):
         return None
+    # A verified current FE tick always wins, including pre/after/day trading.
+    # Never replace it with a saved regular close merely because of the clock.
+    now_ms = int(now.timestamp() * 1000)
+    from backend.us_quote_change import _target
+    session_key = _target(now)[0].isoformat()
+    with _QQQ_LOCK:
+        candidates = [store.get(symbol) for store in
+                      (_TOP20_QUOTES, _INDUSTRY_QUOTES, _ETF_QUOTES, _MARKET_WIDGET_QUOTES)]
+        if symbol == "QQQ":
+            candidates.append(_QQQ_QUOTE)
+        if any(q and q.get("reference_close_session") == session_key
+               and type(q.get("change_pct")) in (int, float)
+               and math.isfinite(q["change_pct"])
+               and q.get("reference_close_date")
+               and type(q.get("received_at_ms")) is int
+               and 0 <= now_ms - q["received_at_ms"] <= _QQQ_STALE_MS
+               for q in candidates):
+            return None
     # The dated Kiwoom daily record takes precedence during the close-hold
     # window. Its previous-close reference is independently checked by Yahoo.
-    if phase == "hold" and exchange in ("ND", "NY", "NA"):
+    with _US_CLOSE_LOCK:
+        if not _US_CLOSE_CACHE.get("day") or time.monotonic() - _US_CLOSE_LAST_READ >= 3:
+            _us_close_merge(_us_close_read_disk())
+            _US_CLOSE_LAST_READ = time.monotonic()
+        saved = _US_CLOSE_CACHE["items"].get(symbol) or {}
+        saved_after_close = (_US_CLOSE_CACHE.get("day") == day
+                             and saved.get("extended")
+                             and type(saved.get("observed_at_ms")) is int
+                             and saved["observed_at_ms"] <= now_ms)
+    if phase == "hold" and not saved_after_close and exchange in ("ND", "NY", "NA"):
         from backend.us_quote_change import official_close_quote
         official = official_close_quote(symbol, exchange, now=now)
         if official is not None:
@@ -862,7 +891,8 @@ def _us_close_get(symbol, now=None, exchange=None):
             age_days = (today - record_date).days
             if (age_days < 0 or age_days > 10
                     or observed.date() != record_date
-                    or not (9 * 60 + 30 <= observed.hour * 60 + observed.minute < 16 * 60)
+                    or (not row.get("extended") and
+                        not (9 * 60 + 30 <= observed.hour * 60 + observed.minute < 16 * 60))
                     or type(price) not in (int, float) or not math.isfinite(price)
                     or not 0 < price < 10000000
                     or type(change_pct) not in (int, float) or not math.isfinite(change_pct)
@@ -870,7 +900,7 @@ def _us_close_get(symbol, now=None, exchange=None):
                     or not isinstance(reference_date, str)):
                 return None
             datetime.strptime(reference_date, "%Y-%m-%d")
-            if reference_date >= record_day:
+            if reference_date > record_day or (reference_date == record_day and not row.get("extended")):
                 return None
         except (KeyError, TypeError, ValueError, OverflowError):
             return None
@@ -880,8 +910,8 @@ def _us_close_get(symbol, now=None, exchange=None):
             "reference_close_date": reference_date,
             "reference_close_session": reference_date,
             "received_at_ms": int(row["observed_at_ms"]),
-            "stale": record_day != day, "source": "kiwoom:regular-last-verified",
-            "market_session": "last_regular_tick",
+            "stale": False, "source": "kiwoom:last-verified" if row.get("extended") else "kiwoom:regular-last-verified",
+            "market_session": "last_verified_tick" if row.get("extended") else "last_regular_tick",
         }
 
 
