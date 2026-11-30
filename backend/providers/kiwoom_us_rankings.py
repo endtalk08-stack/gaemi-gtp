@@ -125,8 +125,20 @@ def fetch_us_trading_value_top(limit=20, *, token=None):
     """Preserve existing TOP20 consumers and their one-page behavior."""
     if type(limit) is not int or not 1 <= limit <= 20:
         raise ValueError("invalid_rank_limit")
-    records, _, _ = _fetch_rank_page(token or issue_access_token())
-    return _top20_from_records(records, limit)
+    records, cont, _ = _fetch_rank_page(token or issue_access_token())
+    rows = _top20_from_records(records, limit)
+    # Observe the existing request only. Never log keys or response data.
+    try:
+        top100 = _strict_top100(records)
+        complete = bool(top100 and [r["symbol"] for r in top100[:20]] ==
+                        [r["symbol"] for r in rows])
+        print("KIWOOM_US_RANK_PAGE_ROWS=" + str(len(records)) +
+              " TOP100_COMPLETE=" + ("yes" if complete else "no") +
+              " CONTINUATION=" + ("yes" if cont.upper() == "Y" else "no"), flush=True)
+    except Exception:
+        # Diagnostics must not change the existing TOP20 result.
+        pass
+    return rows
 
 
 def _strict_top100(records):
