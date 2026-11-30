@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/verify_us_quote_recovery_20261130.py",
-  "request_id": "quotes-20261130-release",
-  "timeout": 180
+  "path": "ops/do-gateway/verify_top100_source_and_load_20261130.py",
+  "request_id": "top100-source-load-20261130",
+  "timeout": 90
 }
