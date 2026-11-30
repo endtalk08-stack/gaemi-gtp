@@ -109,10 +109,8 @@ def validated_change(symbol, exchange, price, *, now=None):
     Prices continue streaming while the read-only baseline is unavailable.
     """
     now = now or dt.datetime.now(dt.timezone.utc)
-    local = now.astimezone(_NY)
-    # Daily candles can still be partial immediately after the closing bell.
-    if local.weekday() < 5 and dt.time(16) <= local.time() < dt.time(16, 30):
-        return None, None
+    # A dated, verified close is required, but the clock must not suppress
+    # genuine after-hours ticks while that close is already available.
     target, exact = _target(now)
     key = (symbol, exchange, target, exact)
     with _LOCK:

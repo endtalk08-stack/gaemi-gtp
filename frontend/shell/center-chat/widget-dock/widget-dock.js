@@ -331,7 +331,8 @@
   }
 
   function isVerifiedMarketCloseQuote(quote) {
-    return (quote?.source === 'kiwoom:regular-last-verified'
+    return (quote?.source === 'kiwoom:last-verified'
+        || quote?.source === 'kiwoom:regular-last-verified'
         || quote?.source === 'kiwoom:regular-close')
       && Number.isFinite(quote.price) && quote.price > 0
       && Number.isFinite(quote.change_pct)
