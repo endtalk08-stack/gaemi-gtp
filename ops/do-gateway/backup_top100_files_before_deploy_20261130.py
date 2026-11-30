@@ -1,18 +1,18 @@
 """Back up current server copies of the two TOP100 files before deployment.
 Runs as the restricted deploy account; no privileged paths or service actions.
 """
-import hashlib, json, os, stat
+import hashlib, json, os
 from pathlib import Path
 
 APP = Path("/opt/gaemigtp-news/app")
-BACKUP = Path.home() / ".gaemi-gateway" / "backups" / "top100-predeploy-20261130"
+BACKUP = Path("/var/lib/gaemigtp-news/.top100-predeploy-20261130")
 EXPECTED = {
     "backend/providers/kiwoom_us_rankings.py": "2691327c7b8412cc963a5707b7025e4f12c294c0",
     "backend/kiwoom_us_value_collector.py": "e347df173ae3bc0edd2303b4b03e012caf0ac8f2",
 }
 
 def blob_sha(data):
-    return hashlib.sha1(b"blob " + str(len(data)).encode() + b"\\0" + data).hexdigest()
+    return hashlib.sha1(b"blob " + str(len(data)).encode() + bytes([0]) + data).hexdigest()
 
 if not APP.is_dir() or APP.is_symlink():
     raise RuntimeError("application_directory_unavailable")
