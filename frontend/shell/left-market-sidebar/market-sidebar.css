@@ -595,3 +595,49 @@
   border: 0;
   box-shadow: none;
 }
+
+
+/* Premium sector ranking: numeric badges only, no emoji or medal icons. */
+.industry-map-sector::before {
+  content: attr(data-rank);
+  display: inline-flex;
+  flex: 0 0 26px;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 26px;
+  height: 20px;
+  border: 1px solid #3b414d;
+  border-radius: 5px;
+  background: rgba(37, 42, 51, .82);
+  color: #aeb6c4;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: .02em;
+  font-variant-numeric: tabular-nums;
+}
+.industry-map-row-top-three {
+  outline: 1px solid var(--industry-rank-color);
+  outline-offset: 0;
+  border-radius: 4px;
+  box-shadow: 0 0 8px var(--industry-rank-glow);
+}
+.industry-map-row-rank-1 {
+  --industry-rank-color: #C7A45E;
+  --industry-rank-glow: rgba(199, 164, 94, .14);
+}
+.industry-map-row-rank-2 {
+  --industry-rank-color: #AEB8C7;
+  --industry-rank-glow: rgba(174, 184, 199, .12);
+}
+.industry-map-row-rank-3 {
+  --industry-rank-color: #B98367;
+  --industry-rank-glow: rgba(185, 131, 103, .13);
+}
+.industry-map-row-top-three .industry-map-sector::before {
+  border-color: var(--industry-rank-color);
+  color: var(--industry-rank-color);
+  background: rgba(0, 0, 0, .16);
+  box-shadow: 0 0 6px var(--industry-rank-glow);
+}
