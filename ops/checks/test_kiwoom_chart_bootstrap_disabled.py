@@ -8,9 +8,9 @@ BACKUP = ROOT / "ops/backups/systemd/20261130/gaemigtp-kiwoom-us-value.service.o
 
 class ChartBootstrapDisabledTests(unittest.TestCase):
     def test_original_service_is_backed_up_byte_for_byte(self):
-        self.assertEqual(UNIT.read_bytes().replace(
+        self.assertEqual(BACKUP.read_bytes().replace(
             b"OnSuccess=gaemigtp-kiwoom-us-chart-bootstrap.service\n", b""),
-            BACKUP.read_bytes())
+            UNIT.read_bytes())
 
     def test_top20_service_no_longer_triggers_chart_bootstrap(self):
         self.assertNotIn(b"OnSuccess=gaemigtp-kiwoom-us-chart-bootstrap.service",
