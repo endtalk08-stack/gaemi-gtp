@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/compare_top100_collector_backup_20261130.py",
-  "request_id": "diff-top100-collector-backup",
+  "path": "ops/do-gateway/compare_top100_provider_backup_20261130.py",
+  "request_id": "diff-top100-provider-backup",
   "timeout": 60
 }
