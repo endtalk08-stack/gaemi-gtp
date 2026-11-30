@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/verify_top20_after_chart_hook_removal_20261130.py",
-  "request_id": "verify-top20-timer-cycle-20261130",
-  "timeout": 420
+  "path": "ops/do-gateway/verify_top100_source_and_load_20261130.py",
+  "request_id": "inspect-top20-timer-state-20261130",
+  "timeout": 90
 }
