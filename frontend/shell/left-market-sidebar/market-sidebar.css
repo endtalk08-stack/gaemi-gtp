@@ -595,3 +595,30 @@
   border: 0;
   box-shadow: none;
 }
+
+
+/* Pulse the complete sector row together when its ETF return changes. */
+.industry-map-row.industry-map-row-flash-up > .industry-map-sector,
+.industry-map-row.industry-map-row-flash-up .industry-map-stock {
+  animation: gtp-industry-tile-flash-up 1.25s ease-out;
+}
+.industry-map-row.industry-map-row-flash-down > .industry-map-sector,
+.industry-map-row.industry-map-row-flash-down .industry-map-stock {
+  animation: gtp-industry-tile-flash-down 1.25s ease-out;
+}
+.industry-map-row.industry-map-row-flash-flat > .industry-map-sector,
+.industry-map-row.industry-map-row-flash-flat .industry-map-stock {
+  animation: gtp-industry-tile-flash-flat 1.25s ease-out;
+}
+
+/* The row itself moves with FLIP; keep the motion smooth and restrained. */
+@media (prefers-reduced-motion: reduce) {
+  .industry-map-row.industry-map-row-flash-up > .industry-map-sector,
+  .industry-map-row.industry-map-row-flash-up .industry-map-stock,
+  .industry-map-row.industry-map-row-flash-down > .industry-map-sector,
+  .industry-map-row.industry-map-row-flash-down .industry-map-stock,
+  .industry-map-row.industry-map-row-flash-flat > .industry-map-sector,
+  .industry-map-row.industry-map-row-flash-flat .industry-map-stock {
+    animation: none !important;
+  }
+}
