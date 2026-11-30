@@ -733,6 +733,13 @@ def _us_close_read_disk():
         return None
 
 
+def _us_close_trim():
+    # Keep the existing on-disk schema bound as ranking membership changes.
+    items = _US_CLOSE_CACHE["items"]
+    for symbol in sorted(items, key=lambda s: int(items[s].get("observed_at_ms") or 0))[:max(0, len(items) - 180)]:
+        del items[symbol]
+
+
 def _us_close_merge(incoming):
     global _US_CLOSE_CACHE
     if not isinstance(incoming, dict) or not isinstance(incoming.get("items"), dict):
@@ -761,6 +768,7 @@ def _us_close_merge(incoming):
         if (old is None or
                 int(item.get("observed_at_ms") or 0) > int(old.get("observed_at_ms") or 0)):
             _US_CLOSE_CACHE["items"][symbol] = {"record_day": incoming_day, **item}
+    _us_close_trim()
 
 
 def _us_close_save():
@@ -833,6 +841,7 @@ def _us_close_remember(quote, now=None):
         if previous and int(previous.get("observed_at_ms") or 0) > stamp:
             return False
         _US_CLOSE_CACHE["items"][symbol] = safe
+        _us_close_trim()
         if time.monotonic() - _US_CLOSE_LAST_SAVE >= 6:
             _us_close_save()
     return True
