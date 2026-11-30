@@ -633,8 +633,8 @@ test('market list keeps readable original font sizes', () => {
 test('industry rows use whole-row pulse and honor reduced motion', () => {
   assert.ok(sidebarCss.includes('.industry-map-row.industry-map-row-flash-up > .industry-map-sector'));
   assert.ok(sidebarCss.includes('.industry-map-row.industry-map-row-flash-down .industry-map-stock'));
-  assert.ok(sidebarCss.includes('duration: 360') === false, 'FLIP duration is controlled by the UI animation code');
   assert.ok(sidebarCss.includes('@media (prefers-reduced-motion: reduce)'));
-  assert.ok(sidebarSource.includes('cubic-bezier(0.22, 1, 0.36, 1)'));
+  assert.ok(sidebarSource.includes("window.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== true"));
+  assert.ok(sidebarSource.includes("{ duration: 360, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }"));
   assert.ok(!sidebarSource.includes('industry-map-row-rank-'));
 });
