@@ -71,6 +71,14 @@ def main():
     emit("DIA_BASELINE", {"target": target.isoformat(), "exact": exact,
                           "result": _lookup("DIA", "NY", target, exact)})
     asyncio.run(socket_check())
+    with urllib.request.urlopen(urllib.request.Request(
+            "https://quotes.gaemigtp.com/market/us-etf-quotes",
+            headers={"User-Agent": "gaemiGTP-recovery-verifier/1.0",
+                     "Origin": "https://gaemigtp-main.pages.dev"}), timeout=20) as response:
+        data = json.load(response)
+        emit("ETF_FINAL", {"status": response.status, "ok": data.get("ok"),
+                            "rows": [{k: row.get(k) for k in FIELDS if k in row}
+                                     for row in data.get("items", [])]})
     cache = json.loads(Path("/var/lib/gaemigtp-news/us-regular-last-verified.json").read_text())
     emit("HELD_CACHE", {"day": cache.get("day"), "count": len(cache.get("items", {})),
                         "rows": [{k: row.get(k) for k in (*FIELDS, "record_day", "extended") if k in row}
