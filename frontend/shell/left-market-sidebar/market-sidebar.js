@@ -451,6 +451,10 @@
           const name = document.createElement('span');
           name.className = 'industry-map-stock-name';
           name.textContent = stock.name;
+          // One line: [마크] 종목명 등락률 (the same mark as the trading-value list).
+          const mark = stockMark({ symbol: industrySymbol(stock.symbol), name: stock.name,
+            identity_status: 'verified', mark_ticker: industrySymbol(stock.symbol) });
+          mark.classList.add('industry-map-stock-logo');
           stockTile.append(name);
           if (stock.hideChange !== true || live) {
             const stockChange = document.createElement('span');
@@ -467,6 +471,8 @@
             industryFlashStockPrev.set(stockFlashKey, stockChangeText);
             stockTile.append(stockChange);
           }
+          // The mark goes last in the DOM (name, change keep their places) and is drawn first.
+          stockTile.append(mark);
           stockTile.addEventListener('click', () => {
             window.openStockInChat?.(stock.name, {
               market: 'us',
