@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/compare_top100_provider_backup_20261130.py",
-  "request_id": "diff-top100-provider-backup",
-  "timeout": 60
+  "path": "ops/do-gateway/verify_top20_after_chart_hook_removal_20261130.py",
+  "request_id": "verify-top20-timer-cycle-20261130",
+  "timeout": 420
 }
