@@ -1,6 +1,5 @@
 {
-  "operation": "run",
-  "path": "ops/do-gateway/verify_top100_files_and_local_snapshot_20261130.py",
-  "request_id": "verify-top100-files-snapshots",
-  "timeout": 60
+  "operation": "logs",
+  "unit": "gaemigtp-kiwoom-us-value.service",
+  "lines": 120
 }
