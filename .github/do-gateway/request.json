@@ -1,5 +1,6 @@
 {
-  "operation": "logs",
-  "unit": "gaemigtp-kiwoom-us-value.service",
-  "lines": 120
+  "operation": "run",
+  "path": "ops/do-gateway/verify_featured_industry_baseline_20261130.py",
+  "request_id": "featured-industry-baseline-20261130",
+  "timeout": 120
 }
