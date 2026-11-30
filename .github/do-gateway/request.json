@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/verify_featured_after_restart_20261130.py",
-  "request_id": "featured-after-warmup-20261130",
-  "timeout": 90
+  "path": "ops/do-gateway/inspect_kr_stock_rss_20261201.py",
+  "request_id": "inspect-kr-stock-rss-20261201",
+  "timeout": 60
 }
