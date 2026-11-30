@@ -15,6 +15,22 @@ def records(start=1, end=100):
 
 
 class RankingOnlyTests(unittest.TestCase):
+    def test_existing_top20_observation_is_single_request_and_preserves_rows(self):
+        for first, cont, expected in [(records(), "N", "yes"), (records(1,20), "Y", "no")]:
+            with self.subTest(complete=expected), patch.object(rankings, "_fetch_rank_page", return_value=(first, cont, "not-logged")) as fetch, patch("builtins.print") as log:
+                rows = rankings.fetch_us_trading_value_top(token="test")
+                self.assertEqual(len(rows), 20)
+                self.assertEqual(rows, rankings._top20_from_records(first))
+                fetch.assert_called_once_with("test")
+                message = log.call_args.args[0]
+                self.assertIn("TOP100_COMPLETE=" + expected, message)
+                self.assertNotIn("not-logged", message)
+                self.assertNotIn("Company", message)
+
+    def test_observation_failure_never_breaks_existing_top20(self):
+        with patch.object(rankings, "_fetch_rank_page", return_value=(records(1,20), "N", "")), patch.object(rankings, "_strict_top100", side_effect=RuntimeError("diagnostic")):
+            self.assertEqual(len(rankings.fetch_us_trading_value_top(token="test")), 20)
+
     def test_single_response_and_no_price_fields_in_top100(self):
         with patch.object(rankings, "_fetch_rank_page", return_value=(records(), "", "")) as fetch:
             top20, top100 = rankings.fetch_us_trading_value_snapshot(token="test")
