@@ -473,6 +473,26 @@
   .industry-map-stock-name { font-size: 14px; }
   .industry-map-stock-change { font-size: 15px; }
 }
+/* Each tile on one line: [마크] 종목명 등락률 (sector tiles: 업종명 등락률). */
+.industry-map-stock, .industry-map-sector, .industry-map-row .industry-map-sector {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 4px 8px;
+  text-align: left;
+}
+.industry-map-stock-name, .industry-map-sector-name {
+  flex: 1 1 auto;
+  width: auto;
+  text-align: left;
+}
+.industry-map-stock-logo.market-stock-logo { width: 22px; height: 22px; order: -1; }
+.industry-map-stock-logo .market-stock-logo-image { width: 16px; height: 16px; }
+.industry-map-stock-logo .market-stock-logo-fallback { font-size: 7px; }
+.industry-map-sector-change, .industry-map-stock-change { flex: 0 0 auto; margin-inline: 0; }
+
 /* Flash only the percentage badge when the displayed number changes (the tile stays still):
    a short burst of the direction color behind the number, fading back to the tile. */
 .industry-map-sector-change, .industry-map-stock-change {
