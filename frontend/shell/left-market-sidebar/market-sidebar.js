@@ -537,7 +537,7 @@
               && Math.abs(deltaY) > 1 && typeof row.animate === 'function') {
             row.animate(
               [{ transform: 'translateY(' + deltaY + 'px)' }, { transform: 'translateY(0)' }],
-              { duration: 360, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+              { duration: 1000, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
             );
           }
         });
