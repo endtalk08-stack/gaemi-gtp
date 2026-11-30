@@ -424,12 +424,15 @@
         // Sector and stock tiles share the trading-value charcoal surface.
         // Direction is shown by the percentage text; only actual changes flash.
         const sectorColor = mapTileColor(sectorPct);
+        const industryRank = index + 1;
         const row = document.createElement('div');
-        row.className = 'industry-map-row'
+        row.className = 'industry-map-row industry-map-row-rank-' + industryRank
+          + (industryRank <= 3 ? ' industry-map-row-top-three' : '')
           + (featuredSymbols[sector.key] && ranked.length === 6 ? ' industry-map-row-featured' : '');
         const heading = document.createElement('div');
         heading.className = 'industry-map-sector ' + sectorColor.tone
           + (sector.themeTone ? ' industry-map-sector-theme' : '');
+        heading.dataset.rank = String(industryRank).padStart(2, '0');
         if (index === 0) {
           heading.dataset.widgetDragHandle = 'industry';
           heading.setAttribute('aria-label', `${sector.name} 박스를 끌어 위젯 이동`);
