@@ -15,6 +15,9 @@ while time.monotonic()<deadline:
     rc3,logs=run(["journalctl","-u","gaemigtp-kiwoom-us-value.service",
         "-u","gaemigtp-kiwoom-us-chart-bootstrap.service",
         "--since",start.isoformat(),"--no-pager","-o","short-iso"])
+    if rc3 != 0:
+        print("JOURNAL_ACCESS=unavailable",flush=True)
+        raise SystemExit("journal_read_unavailable")
     lines=logs.splitlines()
     top20=[x for x in lines if "gaemigtp-kiwoom-us-value.service" in x]
     chart=[x for x in lines if "gaemigtp-kiwoom-us-chart-bootstrap.service" in x
