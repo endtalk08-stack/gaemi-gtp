@@ -36,6 +36,8 @@ STRONG_MARKET = re.compile(r"코스피|코스닥|증시|주식시장|나스닥|�
 
 
 def classify_title(title):
+    # "이번 주가 ..." means "this week", not a share price.
+    title = re.sub(r"(?:이번|지난|다음|첫|둘째|마지막)\s*주가(?=\s|$)", "", title)
     if NONMARKET.search(title) and not STRONG_MARKET.search(title):
         return None
     if STOCK.search(title) or CORPORATE.search(title):
