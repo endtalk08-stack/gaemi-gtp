@@ -23,10 +23,6 @@ def main():
         raw = path.read_bytes()
         emit("FILE", {"path": name, "blob": hashlib.sha1(
             b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()})
-    gateway = Path("/usr/local/sbin/gaemi-do-gateway").read_text()
-    emit("GATEWAY_BACKUP", {"before_copy": 'cp -p -- "$target"' in gateway,
-                           "backup_directory": "/var/backups/gaemi-gateway" in gateway,
-                           "atomic_install": 'mv -f -- "$tmp" "$target"' in gateway})
     for unit in ("gaemigtp-kiwoom-us-top20-api.service", "gaemigtp-kiwoom-us-top20-https.service"):
         result = subprocess.run(["systemctl", "show", unit, "--property=ActiveState,SubState,MainPID,ExecMainStartTimestamp"],
                                 capture_output=True, text=True, timeout=10, check=True)
