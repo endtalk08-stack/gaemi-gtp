@@ -323,7 +323,7 @@
   gap: 3px;
   width: 100%;
   min-width: 0;
-  min-height: 46px;
+  min-height: 32px;
   padding: 4px;
   border: 0;
   border-radius: 2px;
@@ -395,7 +395,7 @@
   justify-content: center;
   gap: 3px;
   min-width: 0;
-  min-height: 46px;
+  min-height: 32px;
   padding: 6px 4px;
   border: 0;
   border-radius: 2px;
@@ -452,7 +452,7 @@
     grid-template-columns: minmax(0, 1fr);
     align-content: center;
     gap: 3px;
-    min-height: 46px;
+    min-height: 32px;
     padding: 4px;
   }
   .industry-map-row .industry-map-stocks {
@@ -466,10 +466,10 @@
   #marketRankingList.industry-map-list,
   #marketIndustryMap.industry-map-list,
   .industry-map-row { gap: 2px; }
-  .industry-map-sector { min-height: 44px; padding: 5px 3px; }
+  .industry-map-sector { min-height: 32px; padding: 4px 6px; }
   .industry-map-sector-name { font-size: 14px; }
   .industry-map-sector-change { font-size: 15px; }
-  .industry-map-stock { min-height: 44px; padding: 5px 3px; }
+  .industry-map-stock { min-height: 32px; padding: 4px 6px; }
   .industry-map-stock-name { font-size: 14px; }
   .industry-map-stock-change { font-size: 15px; }
 }
@@ -546,12 +546,12 @@
 #marketIndustryMap.industry-map-list .industry-map-row,
 #marketIndustryMap.industry-map-list .industry-map-row:nth-child(-n+3) {
   aspect-ratio: auto !important;
-  min-height: 46px;
+  min-height: 32px;
 }
 #marketIndustryMap.industry-map-list .industry-map-row:nth-child(-n+3) .industry-map-sector,
 #marketIndustryMap.industry-map-list .industry-map-row:nth-child(-n+3) .industry-map-stock {
   height: auto !important;
-  min-height: 46px;
+  min-height: 32px;
 }
 
 /* Preserve the original tile separation; remove only the extra widget surface. */
