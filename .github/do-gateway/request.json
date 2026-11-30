@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/inspect_chart_hook_state_before_stop_20261130.py",
-  "request_id": "chart-hook-postdeploy-20261130",
-  "timeout": 60
+  "path": "ops/do-gateway/verify_top20_after_chart_hook_removal_20261130.py",
+  "request_id": "top20-chart-hook-postcycle-20261130",
+  "timeout": 420
 }
