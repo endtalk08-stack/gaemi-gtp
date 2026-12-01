@@ -22,12 +22,13 @@ test('earnings rows show the exact KST release time and keep session as secondar
   window.GaemiGTPSchedule.setItems([{
     id: 'er:MRVL:2026-12-02',
     kind: 'earnings',
-    time: '2026-12-02T21:05:00Z',
+    time: '2026-12-01T21:05:00Z',
     title: '마벨',
     session: 'after',
     eps_actual: null,
     eps_forecast: '1.10'
   }]);
+  window.GaemiGTPSchedule.setDay(Date.parse('2026-12-02T00:00:00+09:00'));
 
   const row = window.document.querySelector('.gsc-row:not(.gsc-row--head)');
   assert.ok(row, 'earnings row should render');
