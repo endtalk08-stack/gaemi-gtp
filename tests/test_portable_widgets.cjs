@@ -32,7 +32,9 @@ test('widgets keep identity and live content while moving without move buttons',
     assert.equal(dock.move('qqq', place), true);
     const slot = place === 'center'
       ? w.document.getElementById('centralWidgetDockBody')
-      : w.document.querySelector('[data-portable-widget-slot="' + place + '"]');
+      : place === 'left'
+        ? w.document.querySelector('[data-portable-widget-slot="left"][data-widget-left-tab="value"]')
+        : w.document.querySelector('[data-portable-widget-slot="' + place + '"]');
     assert.equal(card.parentElement, slot);
   }
   dock.move('qqq', 'right');
@@ -88,7 +90,7 @@ test('dragging a widget into the left market sidebar keeps that sidebar open', (
   dispatchPointer(w, w.document, 'pointermove', 100, 0);
   dispatchPointer(w, w.document, 'pointerup', 100, 0);
 
-  const slot = w.document.querySelector('[data-portable-widget-slot="left"]');
+  const slot = w.document.querySelector('[data-portable-widget-slot="left"][data-widget-left-tab="value"]');
   assert.equal(card.parentElement, slot);
   assert.equal(w.document.body.classList.contains('left-market-open'), true);
   assert.equal(w.document.body.classList.contains('left-plugin-open'), false);
@@ -469,7 +471,7 @@ test('left sidebar keeps all market tabs and restores moved widgets after refres
   assert.equal(marketSidebar.includes('시장 시세'), false);
   assert.match(marketSidebar, /const showListHeading = tab === 'value'/);
   assert.match(html, /market-sidebar\.js\?v=20261201-market-tab-persist-v1/);
-  assert.match(html, /widget-dock\.js\?v=20261201-plugin-default-routes-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261201-plugin-add-no-switch-v2/);
   secondDom.window.close();
 });
 
