@@ -520,33 +520,33 @@
 @keyframes gtp-industry-tile-flash-up {
   0%, 45% {
     background-color: #56303B;
-    box-shadow: inset 0 0 0 1px rgba(255, 125, 148, .62), 0 0 14px rgba(255, 95, 125, .24);
+    box-shadow: none;
   }
   65% {
     background-color: #402B34;
-    box-shadow: inset 0 0 0 1px rgba(255, 125, 148, .32), 0 0 7px rgba(255, 95, 125, .12);
+    box-shadow: none;
   }
   100% { background-color: var(--industry-tile-bg); box-shadow: none; }
 }
 @keyframes gtp-industry-tile-flash-down {
   0%, 45% {
     background-color: #29496B;
-    box-shadow: inset 0 0 0 1px rgba(125, 180, 255, .62), 0 0 14px rgba(95, 160, 255, .24);
+    box-shadow: none;
   }
   65% {
     background-color: #26394F;
-    box-shadow: inset 0 0 0 1px rgba(125, 180, 255, .32), 0 0 7px rgba(95, 160, 255, .12);
+    box-shadow: none;
   }
   100% { background-color: var(--industry-tile-bg); box-shadow: none; }
 }
 @keyframes gtp-industry-tile-flash-flat {
   0%, 45% {
     background-color: #454B55;
-    box-shadow: inset 0 0 0 1px rgba(190, 200, 215, .48), 0 0 12px rgba(160, 175, 195, .18);
+    box-shadow: none;
   }
   65% {
     background-color: #353B45;
-    box-shadow: inset 0 0 0 1px rgba(190, 200, 215, .24), 0 0 6px rgba(160, 175, 195, .09);
+    box-shadow: none;
   }
   100% { background-color: var(--industry-tile-bg); box-shadow: none; }
 }
