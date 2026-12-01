@@ -1,5 +1,3 @@
 {
-  "operation": "logs",
-  "unit": "gaemigtp-us-econ-calendar.service",
-  "lines": 300
+  "operation": "status"
 }
