@@ -13,7 +13,27 @@ const list = (value, max, size) => (Array.isArray(value) ? value : [])
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 const CACHE = { 'Cache-Control': 'public, max-age=60, s-maxage=60' };
 
+// Only hide company-specific news with known foreign issuers. Do not infer nationality
+// from a US listing or from a country mentioned in a macro/policy headline.
+// Keep mixed US/foreign company stories and unclassified symbols to avoid losing US news.
+// This is a display-only denylist, not a complete company-country directory.
+const FOREIGN_ISSUERS = new Set([
+  'TSM', 'ASML', 'ARM', 'SHOP', 'NXPI', 'ACN', 'LULU', 'NVO',
+  'BABA', 'BIDU', 'JD', 'PDD', 'NIO', 'XPEV', 'LI', 'TM', 'SONY', 'SAP',
+]);
+const COMPANY_CATEGORIES = new Set(['실적', '계약', '제품', '재무', '인수합병', '법률', '수급', '종목']);
+function hideForeignCompany(raw) {
+  if (raw?.category === '투자의견') return false;
+  const companyNews = COMPANY_CATEGORIES.has(raw?.category)
+    || (raw?.source === OWN_SOURCE && raw?.category === '일정' && raw?.issues?.includes?.('#실적'));
+  if (!companyNews || !Array.isArray(raw.tickers)) return false;
+  const symbols = raw.tickers.filter(v => typeof v === 'string' && v.trim())
+    .map(v => v.trim().toUpperCase().split(':').pop());
+  return symbols.length > 0 && symbols.every(symbol => FOREIGN_ISSUERS.has(symbol));
+}
+
 function cleanItem(raw) {
+  if (hideForeignCompany(raw)) return null;
   const title = text(raw?.title, 200);
   const url = text(raw?.url, 500);
   const published = text(raw?.published_at, 40);
