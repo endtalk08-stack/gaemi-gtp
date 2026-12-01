@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/verify_headlines_three_minute_20261201.py",
-  "request_id": "verify-headlines-three-minute-20261201",
+  "path": "ops/do-gateway/inspect_tradingview_news_20261201.py",
+  "request_id": "inspect-tv-news-20261201",
   "timeout": 60
 }
