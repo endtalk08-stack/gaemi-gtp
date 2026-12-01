@@ -196,7 +196,8 @@ class PacingTest(unittest.TestCase):
 
     def test_hourly_and_around_a_release(self):
         self.assertEqual(self.run_at(NOW)["status"], "published")
-        self.assertEqual(self.run_at(NOW + dt.timedelta(minutes=28))["status"], "skipped")
+        self.run_at(NOW + dt.timedelta(minutes=28))  # one-hour reminder may publish; no event API call yet
+        self.assertEqual(self.calls, 1)
         # Poll at the event's scheduled minute, then at +1m and +3m.
         self.assertEqual(self.run_at(NOW + dt.timedelta(minutes=29))["status"], "published")
         self.assertEqual(self.run_at(NOW + dt.timedelta(minutes=30))["status"], "published")
