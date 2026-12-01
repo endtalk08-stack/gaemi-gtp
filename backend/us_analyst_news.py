@@ -30,6 +30,63 @@ CONSENSUS = re.compile(
     r"^(?P<company>.+?) 12개월 목표주가 (?P<price>[\d.,]+)달러로 (?P<act>상향|하향), 상승 여력 (?P<upside>-?[\d.,]+)%")
 
 
+# Analyst-news display names only; unknown brokers keep their original identity.
+BROKER_KO = {
+    "argus research": "아거스 리서치",
+    "b of a securities": "뱅크오브아메리카 증권",
+    "b. riley securities": "B. 라일리 증권",
+    "bank of america": "뱅크오브아메리카",
+    "barclays": "바클레이스",
+    "bernstein": "번스타인",
+    "bmo capital": "BMO 캐피털",
+    "bofa securities": "뱅크오브아메리카 증권",
+    "btig": "비티아이지",
+    "cantor fitzgerald": "캔터 피츠제럴드",
+    "chardan capital": "차단 캐피털",
+    "cibc": "씨아이비씨",
+    "citigroup": "씨티그룹",
+    "citizens": "시티즌스",
+    "da davidson": "DA 데이비슨",
+    "deutsche bank": "도이치뱅크",
+    "evercore isi group": "에버코어 ISI 그룹",
+    "freedom broker": "프리덤 브로커",
+    "freedom capital markets": "프리덤 캐피털 마켓",
+    "goldman sachs": "골드만삭스",
+    "guggenheim": "구겐하임",
+    "hc wainwright & co.": "HC 웨인라이트",
+    "hsbc": "에이치에스비씨",
+    "jefferies": "제프리스",
+    "jp morgan": "JP모건",
+    "jpmorgan": "JP모건",
+    "keefe": "키프",
+    "keybanc": "키뱅크",
+    "lake street": "레이크 스트리트",
+    "leerink partners": "리링크 파트너스",
+    "lifesci capital": "라이프사이 캐피털",
+    "mizuho": "미즈호",
+    "moffettnathanson": "모펫네이선슨",
+    "morgan stanley": "모건스탠리",
+    "needham": "니덤",
+    "oppenheimer": "오펜하이머",
+    "piper sandler": "파이퍼 샌들러",
+    "raymond james": "레이먼드 제임스",
+    "rbc capital": "RBC 캐피털",
+    "rosenblatt": "로젠블랫",
+    "scotiabank": "스코샤뱅크",
+    "stephens & co.": "스티븐스",
+    "stifel": "스티펄",
+    "stonex": "스톤엑스",
+    "susquehanna": "서스퀘하나",
+    "td cowen": "TD 코웬",
+    "tigress financial": "타이그리스 파이낸셜",
+    "truist securities": "트루이스트 증권",
+    "ubs": "유비에스",
+    "wedbush": "웨드부시",
+    "wells fargo": "웰스파고",
+    "wolfe research": "울프 리서치",
+}
+
+
 def fetch(*, api_key=None, opener=urllib.request.urlopen):
     api_key = (api_key or os.environ.get("TRADINGVIEW_API_KEY", "")).strip()
     if not api_key:
@@ -130,6 +187,7 @@ def build(item):
     if m:
         name = analyst_name_for(ticker, m.group("company"))
         firm = m.group("firm").strip()
+        firm = BROKER_KO.get(firm.casefold(), firm)
         rating = (m.group("to") or m.group("from")).strip()
         rating_note = ("%s→%s %s" % (m.group("from"), m.group("to"), m.group("act")) if m.group("to")
                        else "%s %s" % (m.group("from"), m.group("act")))
@@ -164,7 +222,8 @@ def build(item):
     return {
         "id": hashlib.sha1(("analyst:" + str(item.get("id") or title)).encode()).hexdigest()[:16],
         "source": "개미지티피", "category": "투자의견", "title": text,
-        "summary": summary + ", 자료: %s)" % source_note, "url": "", "published_at": when,
+        "summary": summary + ")", "url": "", "published_at": when,
+        "data_source": source_note,
         "tickers": [ticker], "issues": ["#투자의견"], "markets": [], "keyword": keyword,
     }
 
