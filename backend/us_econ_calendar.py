@@ -499,12 +499,53 @@ def new_earnings(previous, current, now):
 
 
 def add_news(state, fresh, now, upload):
-    news = state.get("news") if isinstance(state.get("news"), list) else []
-    known = {n["id"] for n in news}
-    news = sorted(news + [n for n in fresh if n["id"] not in known],
-                  key=lambda n: n["published_at"], reverse=True)[:NEWS_KEEP]
+    """Upsert by stable ID; publication time never changes when an article is enriched."""
+    existing = state.get("news") if isinstance(state.get("news"), list) else []
+    by_id = {n.get("id"): n for n in existing if isinstance(n, dict) and n.get("id")}
+    for item in fresh:
+        key = item.get("id")
+        if not key:
+            continue
+        old = by_id.get(key)
+        if old:
+            merged = dict(old)
+            merged.update(item)
+            # Old releases used the scheduled event time as published_at. If a later
+            # enrichment proves this is one of those legacy rows, correct it to the
+            # first observed/published time available now; otherwise preserve it.
+            legacy_planned_time = False
+            if not old.get("received_at") and not old.get("event_time") and item.get("event_time"):
+                try:
+                    old_time = dt.datetime.fromisoformat(str(old.get("published_at", "")).replace("Z", "+00:00"))
+                    event_time = dt.datetime.fromisoformat(str(item["event_time"]).replace("Z", "+00:00"))
+                    legacy_planned_time = old_time == event_time
+                except (TypeError, ValueError):
+                    pass
+            if legacy_planned_time:
+                merged["published_at"] = item.get("published_at") or now.isoformat()
+                merged["received_at"] = item.get("received_at") or now.isoformat()
+            else:
+                merged["published_at"] = old.get("published_at") or item.get("published_at") or now.isoformat()
+                merged["received_at"] = old.get("received_at") or item.get("received_at") or now.isoformat()
+            merged["updated_at"] = item.get("updated_at") or now.isoformat()
+            by_id[key] = merged
+        else:
+            created = dict(item)
+            created.setdefault("published_at", now.isoformat())
+            created.setdefault("received_at", created["published_at"])
+            created.setdefault("updated_at", created["published_at"])
+            by_id[key] = created
+
+    def published_stamp(item):
+        try:
+            return dt.datetime.fromisoformat(str(item.get("published_at", "")).replace("Z", "+00:00")).timestamp()
+        except (TypeError, ValueError, OSError):
+            return 0
+
+    news = sorted(by_id.values(), key=published_stamp, reverse=True)[:NEWS_KEEP]
     upload({"ok": True, "generated_at": now.isoformat(), "items": news}, NEWS_KEY)
     state["news"] = news
+    return len(fresh)
 
 
 REMIND_BEFORE = dt.timedelta(hours=1)
@@ -579,8 +620,9 @@ def upcoming_news(state, now):
         reminded.append(key)
         out.append({"id": hashlib.sha1(("soon:" + key + ":" + item["time"]).encode()).hexdigest()[:16],
                     "source": "개미지티피", "category": "일정", "title": title, "summary": body, "url": "",
-                    "published_at": now.isoformat(), "tickers": tickers, "issues": issues, "markets": markets,
-                    "keyword": keyword})
+                    "published_at": now.isoformat(), "event_time": item["time"],
+                    "received_at": now.isoformat(), "updated_at": now.isoformat(),
+                    "tickers": tickers, "issues": issues, "markets": markets, "keyword": keyword})
     state["reminded"] = reminded[-500:]
     return out
 
@@ -598,31 +640,113 @@ def new_releases(previous_items, items, now):
     return out
 
 
-def should_fetch(state, now):
-    """(fetch?, reason). Hourly, or every few minutes while a release is due without its number."""
-    day = now.astimezone(KST).date().isoformat()
-    if state.get("day") != day:
-        state["day"], state["requests"] = day, 0
-    if state.get("requests", 0) >= DAILY_REQUESTS:
-        return False, "daily_limit"
-    last = state.get("fetched_at")
-    last = dt.datetime.fromisoformat(last) if last else None
-    if last is None or now - last >= HOURLY:
-        return True, "hourly"
-    for item in state.get("items") or []:
-        when = dt.datetime.fromisoformat(item["time"].replace("Z", "+00:00"))
-        if item.get("actual") is None and when - DUE_BEFORE <= now <= when + DUE_AFTER and now - last >= DUE_EVERY:
-            return True, "release_due"
-    # An earnings release window (EPS not in yet): the earnings calendar every 15 minutes.
-    last_earn = state.get("earnings_fetched_at")
-    last_earn = dt.datetime.fromisoformat(last_earn) if last_earn else None
-    for item in state.get("earnings") or []:
-        when = dt.datetime.fromisoformat(item["time"].replace("Z", "+00:00"))
-        if (item.get("eps_actual") is None and when - EARNINGS_DUE_BEFORE <= now <= when + EARNINGS_DUE_AFTER
-                and (last_earn is None or now - last_earn >= EARNINGS_DUE_EVERY)):
-            return True, "earnings_due"
-    return False, "not_due"
+def _parse_datetime(value):
+    try:
+        return dt.datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
 
+
+def _needs_economic_actual(item):
+    return item.get("actual") is None
+
+
+def _needs_earnings_actual(item):
+    return (item.get("eps_actual") is None or
+            (item.get("revenue_forecast") is not None and item.get("revenue") is None))
+
+
+def _active_poll_items(items, now, needs_actual):
+    active = []
+    for item in items or []:
+        when = _parse_datetime(item.get("time"))
+        if not item.get("id") or when is None or not needs_actual(item):
+            continue
+        age = now - when
+        if -dt.timedelta(minutes=1) <= age <= POLL_MAX_AGE:
+            active.append(item)
+    return active
+
+
+def poll_due_items(items, poll_state, now, needs_actual):
+    """Events whose next event-relative TradingView poll time has arrived."""
+    due = []
+    for item in _active_poll_items(items, now, needs_actual):
+        key = item["id"]
+        record = poll_state.get(key) if isinstance(poll_state, dict) else None
+        if record and record.get("time") != item.get("time"):
+            record = None
+        if not record:
+            due.append(item)
+            continue
+        try:
+            index = int(record.get("next_index", 0))
+        except (TypeError, ValueError):
+            index = 0
+        if index >= len(POLL_OFFSETS_MINUTES):
+            continue
+        when = _parse_datetime(item["time"])
+        target = when + dt.timedelta(minutes=POLL_OFFSETS_MINUTES[index])
+        if now >= target:
+            due.append(item)
+    return due
+
+
+def mark_poll_attempt(poll_state, items, now):
+    """Advance each event to the next future offset, skipping missed polls after downtime."""
+    for item in items or []:
+        when = _parse_datetime(item.get("time"))
+        key = item.get("id")
+        if when is None or not key:
+            continue
+        next_index = len(POLL_OFFSETS_MINUTES)
+        for index, offset in enumerate(POLL_OFFSETS_MINUTES):
+            if when + dt.timedelta(minutes=offset) > now:
+                next_index = index
+                break
+        poll_state[key] = {"time": item["time"], "next_index": next_index, "last_at": now.isoformat()}
+
+
+def prune_poll_state(poll_state, items, now, needs_actual):
+    active = {item["id"]: item["time"] for item in _active_poll_items(items, now, needs_actual)}
+    for key, record in list(poll_state.items()):
+        if key not in active or record.get("time") != active[key]:
+            poll_state.pop(key, None)
+
+
+def refresh_due(state, success_key, attempt_key, now):
+    """Hourly full refresh with a five-minute retry after an API failure."""
+    success = _parse_datetime(state.get(success_key))
+    if success is not None and now - success < HOURLY:
+        return False
+    attempted = _parse_datetime(state.get(attempt_key))
+    if attempted is not None and now - attempted < REFRESH_RETRY:
+        return False
+    return True
+
+
+def consume_request(state):
+    if int(state.get("requests", 0) or 0) >= DAILY_REQUESTS:
+        return False
+    state["requests"] = int(state.get("requests", 0) or 0) + 1
+    return True
+
+
+def merge_earnings(previous, updates, symbols=None):
+    """Replace only the requested tickers during targeted polling; full refresh replaces all."""
+    if not symbols:
+        return sorted(updates, key=lambda item: item["time"])
+    tickers = {str(symbol).rsplit(":", 1)[-1] for symbol in symbols}
+    merged = {item.get("id"): item for item in previous or [] if item.get("id") and item.get("ticker") not in tickers}
+    for item in updates:
+        if item.get("id"):
+            merged[item["id"]] = item
+    return sorted(merged.values(), key=lambda item: item["time"])
+
+
+def chunks(values, size):
+    for index in range(0, len(values), size):
+        yield values[index:index + size]
 
 def read_state(path=STATE_PATH):
     try:
