@@ -122,6 +122,50 @@ class EventPollScheduleTest(unittest.TestCase):
         self.assertEqual(late_state["nfp"]["next_index"], 6)
 
 
+class IndependentReleasePollingTest(unittest.TestCase):
+    def test_economic_and_earnings_events_are_polled_in_the_same_minute(self):
+        tmp = tempfile.TemporaryDirectory()
+        try:
+            state_path = Path(tmp.name) / "state.json"
+            now = dt.datetime(2026, 12, 4, 13, 30, tzinfo=dt.timezone.utc)
+            event_time = now.isoformat().replace("+00:00", "Z")
+            economic_pending = row("Non Farm Payrolls", event_time, 1, None, 90, 70, "K")
+            earnings_pending = {"id": "er:CRWD:2026-12-04", "kind": "earnings", "title": "크라우드스트라이크",
+                                "time": event_time, "session": "after", "ticker": "CRWD",
+                                "symbol": "NASDAQ:CRWD", "eps_actual": None, "eps_forecast": "0.36",
+                                "revenue": None, "revenue_forecast": 1642298892}
+            job.write_state({
+                "day": now.astimezone(job.KST).date().isoformat(), "requests": 0,
+                "fetched_at": (now - dt.timedelta(minutes=10)).isoformat(),
+                "earnings_fetched_at": (now - dt.timedelta(minutes=10)).isoformat(),
+                "analyst_fetched_at": now.isoformat(), "corp_fetched_at": now.isoformat(),
+                "items": [job.build([economic_pending], {})[0]], "earnings": [earnings_pending],
+            }, state_path)
+            calls = {"economic": 0, "earnings": 0, "symbols": None}
+            uploads = []
+            def economic_fetcher(_now):
+                calls["economic"] += 1
+                return [row("Non Farm Payrolls", event_time, 1, 120, 90, 70, "K")]
+            def earnings_fetcher(_now, symbols=None):
+                calls["earnings"] += 1
+                calls["symbols"] = symbols
+                return [{"symbol": "NASDAQ:CRWD", "description": "CrowdStrike", "market_cap_basic": 2e11,
+                         "earnings_release_date": int(now.timestamp()), "earnings_release_time": 1,
+                         "earnings_per_share_fq": 0.41, "earnings_per_share_forecast_fq": 0.36,
+                         "revenue_fq": 1701000000, "revenue_forecast_fq": 1642298892}]
+            result = job.run(now, fetcher=economic_fetcher, earnings_fetcher=earnings_fetcher,
+                             analyst_fetcher=lambda: [], translate_names=lambda names: names,
+                             upload=lambda payload, key: uploads.append((key, payload)), state_path=state_path)
+            self.assertEqual(calls["economic"], 1)
+            self.assertEqual(calls["earnings"], 1)
+            self.assertEqual(calls["symbols"], ["NASDAQ:CRWD"])
+            self.assertEqual(result["requests"], 2)
+            own = [item for key, payload in uploads if key == job.NEWS_KEY for item in payload["items"]]
+            self.assertEqual({item["category"] for item in own}, {"지표", "실적"})
+        finally:
+            tmp.cleanup()
+
+
 class PacingTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
