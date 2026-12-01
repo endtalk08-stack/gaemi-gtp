@@ -1,5 +1,5 @@
 {
   "operation": "deploy",
-  "path": "backend/us_analyst_names.py",
-  "target": "backend/us_analyst_names.py"
+  "path": "backend/us_analyst_news.py",
+  "target": "backend/us_analyst_news.py"
 }
