@@ -145,8 +145,8 @@ test('embedded gaemiGTP market sidebar stays visible and each market tab owns it
     assert.equal(w.document.body.classList.contains('right-panel-open'), true);
   };
   for (const [id, name] of [['qqq', 'realtime'], ['spy', 'industry'], ['dia', 'value']]) {
-    tab(name).click();
     dock.add(id);
+    tab(name).click();
     w.document.elementFromPoint = () => market;
     dispatchPointer(w, card(id), 'pointerdown', 700, 0);
     dispatchPointer(w, w.document, 'pointermove', 150, 0);
@@ -231,7 +231,8 @@ test('plugin widgets use their requested default destinations on first add', () 
     const card = w.document.querySelector('[data-central-widget-id="' + id + '"]');
     assert.ok(card, id + ' card was created');
     if (where === 'left') {
-      assert.equal(card.parentElement.dataset.widgetLeftTab, tab, id + ' assigned market tab');
+      if (id === 'industry') assert.equal(card.parentElement.id, 'marketIndustryWidgetSlot');
+      else assert.equal(card.parentElement.dataset.widgetLeftTab, tab, id + ' assigned market tab');
       assert.equal(w.document.querySelector('[data-info-tab-action="' + tab + '"]').getAttribute('aria-pressed'), 'true');
       assert.equal(w.localStorage.getItem('gaemiGTP_market_sidebar_tab_v1'), tab);
     } else if (where === 'center') {
