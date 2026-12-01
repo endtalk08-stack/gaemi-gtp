@@ -116,6 +116,7 @@ def consensus_body(name, price, up, upside):
 def build(item):
     """One TradingView analyst item -> our news row, or None when it is not one we use."""
     from backend.us_earnings_names import KO
+    from backend.us_analyst_names import name_for as analyst_name_for
     provider = (item.get("provider") or {}).get("id") or ""
     if not provider.startswith("tradingview"):
         return None
@@ -127,7 +128,7 @@ def build(item):
     when = dt.datetime.fromtimestamp(published, dt.timezone.utc).isoformat()
     m = BROKER.match(title)
     if m:
-        name = KO.get(ticker) or m.group("company")
+        name = analyst_name_for(ticker, m.group("company"))
         firm = m.group("firm").strip()
         rating = (m.group("to") or m.group("from")).strip()
         rating_note = ("%s→%s %s" % (m.group("from"), m.group("to"), m.group("act")) if m.group("to")
@@ -152,7 +153,7 @@ def build(item):
         m = CONSENSUS.match(title)
         if not m or ticker not in KO:
             return None
-        name = KO[ticker]
+        name = analyst_name_for(ticker, m.group("company"))
         up = m.group("act") == "상향"
         text = "%s 평균 목표주가가 %s달러로 %s. 상승 여력은 %s%%예요" % (
             name, m.group("price"), "올라갔어요" if up else "내려갔어요", m.group("upside"))
