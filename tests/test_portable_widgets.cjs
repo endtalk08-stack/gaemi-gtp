@@ -579,7 +579,9 @@ test('주요일정 widget: 오늘 / 주별 / 월별 tabs, 더보기, drop toggle
   assert.deepEqual([...card.querySelectorAll('.gsc-day__title')].map(n => n.textContent), ['11월 30일 월요일', '12월 1일 화요일', '12월 3일 목요일']);
   card.querySelector('[data-gsc-period="week"]').click();
   assert.equal(card.querySelector('[data-gsc-more]'), null);
-  assert.equal([...card.querySelectorAll('.gsc-row:not(.gsc-row--head) .gsc-time')].pop().textContent, '장 후');
+  const earningsRow = [...card.querySelectorAll('.gsc-row:not(.gsc-row--head)')].pop();
+  assert.equal(earningsRow.querySelector('.gsc-time').textContent, '06:05');
+  assert.equal(earningsRow.querySelector('.gsc-session').textContent, '장 후');
   const toggle = card.querySelector('[data-schedule-toggle]');
   toggle.click();
   assert.equal(w.document.getElementById('scheduleWidgetBody').hidden, true);
