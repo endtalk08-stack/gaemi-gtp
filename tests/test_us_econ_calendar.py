@@ -115,10 +115,6 @@ class PacingTest(unittest.TestCase):
             job.fetch(NOW, api_key=" ")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ReleaseNewsTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -229,3 +225,7 @@ class MainTest(unittest.TestCase):
             self.assertEqual(job.main(), 0)
         calendar_run.assert_called_once()
         category_collect.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
