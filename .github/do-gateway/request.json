@@ -1,6 +1,4 @@
 {
-  "operation": "run",
-  "path": "ops/do-gateway/verify_us_econ_calendar_tv_news_disabled_20261201.py",
-  "request_id": "verify-tv-news-disabled-20261201",
-  "timeout": 180
+  "operation": "upgrade",
+  "path": "ops/do-gateway/gaemi-do-gateway"
 }
