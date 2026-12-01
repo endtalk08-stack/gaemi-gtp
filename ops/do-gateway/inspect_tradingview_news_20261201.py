@@ -41,7 +41,7 @@ for name in unit_names:
     units[name] = {"returncode": result["returncode"], "properties": result["stdout"].splitlines(),
                    "error": result["stderr"]}
 
-listed = run(["systemctl", "list-unit-files", "--type=service", "--type=timer", "--no-legend"])
+listed = run(["systemctl", "list-unit-files", "--no-legend"])
 related = [line.strip() for line in listed["stdout"].splitlines()
            if re.search(r"tradingview|tv-news|us-econ-calendar|us-macro-news", line, re.I)]
 
