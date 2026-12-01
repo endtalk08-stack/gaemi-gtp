@@ -284,7 +284,7 @@ class EarningsNewsTest(unittest.TestCase):
                        translate_names=lambda names: names, state_path=self.state,
                        earnings_fetcher=earnings_fetcher, analyst_fetcher=lambda: [])
 
-    def test_news_when_eps_arrives_and_15_minute_window(self):
+    def test_news_when_eps_arrives_on_event_relative_poll_offsets(self):
         release = dt.datetime(2026, 12, 2, 21, 5, tzinfo=dt.timezone.utc)      # 장 후 (06:05 KST)
         pending = [{"symbol": "NASDAQ:CRWD", "description": "CrowdStrike", "market_cap_basic": 2e11,
                     "earnings_release_next_date": int(release.timestamp()), "earnings_release_next_time": 1,
@@ -308,7 +308,7 @@ class EarningsNewsTest(unittest.TestCase):
         self.assertEqual(news[0]["published_at"], (release + dt.timedelta(minutes=40)).isoformat())
         self.assertEqual(news[0]["event_time"], release.isoformat().replace("+00:00", "Z"))
         self.assertEqual(news[0]["received_at"], news[0]["published_at"])
-        # EPS in: no more 15-minute calls, and the news is not repeated.
+        # EPS and revenue in: stop event polling, and do not repeat the news.
         calls = self.earn_calls
         self.run_at(release + dt.timedelta(minutes=60), reported)
         self.assertEqual(self.earn_calls, calls)
