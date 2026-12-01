@@ -41,10 +41,11 @@ jobs:
           req=({'operation':'status'} if os.environ['GITHUB_EVENT_NAME']=='workflow_dispatch'
                else json.loads(pathlib.Path('.github/do-gateway/request.json').read_text()))
           op=req.get("operation")
-          if op not in ("status","logs","restart","stop-tradingview-news","enable-tradingview-news","link-news-r2-env","deploy","run","upgrade","enable-timer","enable-top20-api","enable-top20-https","remove-render-price-relay","kiwoom-verify","kiwoom-daily-backfill","alpaca-price-remove","alpaca-news-verify","cleanup"):
+          if op not in ("status","logs","restart","disable-tradingview-news-autostart","stop-tradingview-news","enable-tradingview-news","link-news-r2-env","deploy","run","upgrade","enable-timer","enable-top20-api","enable-top20-https","remove-render-price-relay","kiwoom-verify","kiwoom-daily-backfill","alpaca-price-remove","alpaca-news-verify","cleanup"):
               raise ValueError("invalid operation")
           allowed={
               "status":{"operation"},
+              "disable-tradingview-news-autostart":{"operation"},
               "stop-tradingview-news":{"operation"},
               "enable-tradingview-news":{"operation"},
               "link-news-r2-env":{"operation"},
