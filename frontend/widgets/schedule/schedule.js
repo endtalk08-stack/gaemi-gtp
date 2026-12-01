@@ -56,15 +56,19 @@
       return '<div class="gsc-row"><span class="gsc-time">휴장</span><span class="gsc-name">' + esc(item.title) + '</span></div>';
     }
     let actual = item.actual, forecast = item.forecast, previous = item.previous;
+    let sessionLabel = '';
     if (item.kind === 'earnings') {
-      time = item.session === 'before' ? '장 전' : item.session === 'after' ? '장 후' : time;
+      // TradingView's ISO timestamp is the exact scheduled time. Keep it visible;
+      // show 장 전/장 후 as secondary context instead of replacing the clock.
+      sessionLabel = item.session === 'before' ? '장 전' : item.session === 'after' ? '장 후' : '';
       actual = item.eps_actual; forecast = item.eps_forecast; previous = null;
     }
     if (item.kind === 'dividend') time = '배당락';
     if (item.kind === 'ipo') time = '상장';
     const released = actual != null && actual !== '';
     return '<div class="gsc-row"><span class="gsc-time">' + time + '</span>'
-      + '<span class="gsc-name" title="' + esc(item.title) + '">' + esc(item.title) + '</span>'
+      + '<span class="gsc-name" title="' + esc(item.title) + '">' + esc(item.title)
+      + (sessionLabel ? '<span class="gsc-session">' + sessionLabel + '</span>' : '') + '</span>'
       + cell(released ? actual : '', ' gsc-cell--actual' + (released ? tone(actual, forecast) : ''))
       + cell(forecast) + cell(previous) + '</div>';
   }
@@ -120,7 +124,7 @@
     if (t.dataset.gscPeriod) { state.period = t.dataset.gscPeriod; state.more = false; }
     render();
   });
-  // US economic calendar from the server (/news/calendar/us); refreshed every 5 minutes while
+  // US economic calendar from the server (/news/calendar/us); refreshed every 30 seconds while
   // the widget is on screen so released numbers (발표) appear without a reload.
   let loading = null;
   function load() {
@@ -132,7 +136,7 @@
       .finally(() => { loading = null; });
     return loading;
   }
-  setInterval(load, 300000);
+  setInterval(load, 30000);
   window.addEventListener('gaemi:widget-change', load);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { render(); load(); });
   else { render(); load(); }
