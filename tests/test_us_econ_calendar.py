@@ -75,6 +75,9 @@ class EarningsTest(unittest.TestCase):
                          [("엔비디아", "after", "2.68", "2.49"), ("버크셔 해서웨이", "before", None, "8065.80"),
                           ("브로드컴", "after", None, "3.83")])    # OTC, unlisted, Canadian bank, BRK.B duplicate, next quarter: out
         self.assertTrue(all(r["kind"] == "earnings" for r in rows))
+        self.assertEqual(rows[0]["symbol"], "NASDAQ:NVDA")
+        self.assertEqual(rows[0]["time"],
+                         dt.datetime.fromtimestamp(EARN[0]["earnings_release_date"], dt.timezone.utc).isoformat().replace("+00:00", "Z"))
 
 
 class PacingTest(unittest.TestCase):
@@ -91,17 +94,25 @@ class PacingTest(unittest.TestCase):
         def fetcher(n):
             self.calls += 1
             return ROWS
+        if not self.state.exists():
+            job.write_state({"earnings_fetched_at": NOW.isoformat(),
+                             "analyst_fetched_at": NOW.isoformat(),
+                             "corp_fetched_at": NOW.isoformat()}, self.state)
         return job.run(now, fetcher=fetcher, upload=lambda p, k: self.uploads.append(p),
-                       translate_names=lambda names: ["새 지표 지수"] * len(names), state_path=self.state)
+                       translate_names=lambda names: ["새 지표 지수"] * len(names),
+                       earnings_fetcher=lambda n, symbols=None: [], analyst_fetcher=lambda: [],
+                       state_path=self.state)
 
     def test_hourly_and_around_a_release(self):
         self.assertEqual(self.run_at(NOW)["status"], "published")
-        self.assertEqual(self.run_at(NOW + dt.timedelta(minutes=10))["reason"], "not_due")
-        # Payrolls at 13:30 UTC has no actual yet: fetch every few minutes around it.
+        self.assertEqual(self.run_at(NOW + dt.timedelta(minutes=28))["status"], "skipped")
+        # Poll at the event's scheduled minute, then at +1m and +3m.
+        self.assertEqual(self.run_at(NOW + dt.timedelta(minutes=29))["status"], "published")
         self.assertEqual(self.run_at(NOW + dt.timedelta(minutes=30))["status"], "published")
-        self.assertEqual(self.run_at(NOW + dt.timedelta(minutes=32))["reason"], "not_due")
-        self.assertEqual(self.run_at(NOW + dt.timedelta(minutes=35))["status"], "published")
-        self.assertEqual(self.calls, 3)
+        self.assertEqual(self.run_at(NOW + dt.timedelta(minutes=31))["status"], "published")
+        self.assertEqual(self.run_at(NOW + dt.timedelta(minutes=32))["status"], "skipped")
+        self.assertEqual(self.run_at(NOW + dt.timedelta(minutes=33))["status"], "published")
+        self.assertEqual(self.calls, 5)
         self.assertEqual(self.uploads[-1]["items"][1]["title"], "비농업 고용")
 
     def test_daily_request_cap(self):
@@ -125,9 +136,12 @@ class ReleaseNewsTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_with(self, rows, now):
+        if not self.state.exists():
+            job.write_state({"analyst_fetched_at": now.isoformat(),
+                             "corp_fetched_at": now.isoformat()}, self.state)
         return job.run(now, fetcher=lambda n: rows, upload=lambda p, k: self.uploads.append((k, p)),
                        translate_names=lambda names: names, state_path=self.state,
-                       earnings_fetcher=lambda n: [])
+                       earnings_fetcher=lambda n, symbols=None: [], analyst_fetcher=lambda: [])
 
     def test_news_when_a_release_arrives_and_numbers_in_korean(self):
         before = [row("Non Farm Payrolls", "2026-12-04T13:30:00.000Z", 1, None, 90, 165, "K"),
@@ -140,6 +154,9 @@ class ReleaseNewsTest(unittest.TestCase):
         self.assertEqual(len(news), 1)
         self.assertEqual(news[0]["title"], "미국 비농업 고용 12만, 예상(9만)보다 높았어요")
         self.assertEqual(news[0]["keyword"], "비농업 고용 예상 상회")
+        self.assertEqual(news[0]["published_at"], (NOW + dt.timedelta(minutes=35)).isoformat())
+        self.assertEqual(news[0]["event_time"], "2026-12-04T13:30:00.000Z")
+        self.assertEqual(news[0]["received_at"], news[0]["published_at"])
         self.assertEqual(news[0]["summary"], "비농업 고용은 12만으로 예상(9만)보다 3만(33.3%) 높았어요. "
                          "이전(16만 5천)보다 4만 5천(27.3%) 낮아졌어요. (발표 12만 · 예상 9만 · 이전 16만 5천)")
         self.assertEqual((news[0]["source"], news[0]["category"], news[0]["url"]), ("개미지티피", "지표", ""))
@@ -166,11 +183,15 @@ class EarningsNewsTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_at(self, now, earn_rows):
-        def earnings_fetcher(n):
+        def earnings_fetcher(n, symbols=None):
             self.earn_calls += 1
             return earn_rows
+        if not self.state.exists():
+            job.write_state({"analyst_fetched_at": (release if False else now).isoformat(),
+                             "corp_fetched_at": now.isoformat()}, self.state)
         return job.run(now, fetcher=lambda n: [], upload=lambda p, k: self.uploads.append((k, p)),
-                       translate_names=lambda names: names, state_path=self.state, earnings_fetcher=earnings_fetcher)
+                       translate_names=lambda names: names, state_path=self.state,
+                       earnings_fetcher=earnings_fetcher, analyst_fetcher=lambda: [])
 
     def test_news_when_eps_arrives_and_15_minute_window(self):
         release = dt.datetime(2026, 12, 2, 21, 5, tzinfo=dt.timezone.utc)      # 장 후 (06:05 KST)
@@ -193,6 +214,9 @@ class EarningsNewsTest(unittest.TestCase):
         self.assertEqual(news[0]["title"], "크라우드스트라이크, 장 후 실적 발표: EPS 0.41달러로 예상(0.36달러)보다 높았어요")
         self.assertEqual(news[0]["summary"], '크라우드스트라이크는 장 후 실적에서 EPS 0.41달러로 예상(0.36달러)보다 13.9% 높았어요. 매출은 17억 달러로 예상(16.4억 달러)보다 3.6% 높았어요. (EPS 발표 0.41달러 · 예상 0.36달러 / 매출 17억 달러 · 예상 16.4억 달러)')
         self.assertEqual((news[0]["category"], news[0]["tickers"], news[0]["keyword"]), ("실적", ["CRWD"], "실적 서프라이즈"))
+        self.assertEqual(news[0]["published_at"], (release + dt.timedelta(minutes=40)).isoformat())
+        self.assertEqual(news[0]["event_time"], release.isoformat().replace("+00:00", "Z"))
+        self.assertEqual(news[0]["received_at"], news[0]["published_at"])
         # EPS in: no more 15-minute calls, and the news is not repeated.
         calls = self.earn_calls
         self.run_at(release + dt.timedelta(minutes=60), reported)
