@@ -32,7 +32,7 @@ test('earnings rows show the exact KST release time and keep session as secondar
 
   const row = window.document.querySelector('.gsc-row:not(.gsc-row--head)');
   assert.ok(row, 'earnings row should be visible on the selected KST date');
-  assert.equal(row.querySelector('.gsc-time').textContent, '06:05');
+  assert.equal(row.querySelector('.gsc-time').textContent, '06:05'); // UTC 21:05 on Dec 1 equals 06:05 KST on Dec 2.
   assert.equal(row.querySelector('.gsc-name').firstChild.textContent, '마벨');
   assert.equal(row.querySelector('.gsc-session').textContent, '장 후');
   dom.window.close(); // Keep the widget test isolated from later DOM tests.
