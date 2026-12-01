@@ -219,3 +219,13 @@ class UpcomingNewsTest(unittest.TestCase):
         self.assertEqual(news[0]["summary"], "미국 비농업 고용은 22시 30분(한국시간)에 발표돼요. 예상 9만, 이전 7만이에요.")
         self.assertEqual(news[0]["category"], "일정")
         self.assertEqual(m.upcoming_news(state, now + dt.timedelta(minutes=5)), [])     # only once
+
+
+class MainTest(unittest.TestCase):
+    def test_main_does_not_run_tradingview_category_headline_collection(self):
+        from unittest.mock import patch
+        with patch.object(job, "run", return_value={"status": "published"}) as calendar_run, \\
+             patch("backend.tv_news_collect.run") as category_collect:
+            self.assertEqual(job.main(), 0)
+        calendar_run.assert_called_once()
+        category_collect.assert_not_called()
