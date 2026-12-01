@@ -1,3 +1,6 @@
 {
-  "operation": "status"
+  "operation": "run",
+  "path": "ops/do-gateway/diagnose_mrvl_earnings_20261202.py",
+  "request_id": "mrvlcaldiag20261202",
+  "timeout": 120
 }
