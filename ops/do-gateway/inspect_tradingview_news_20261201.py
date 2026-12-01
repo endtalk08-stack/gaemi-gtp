@@ -50,7 +50,7 @@ if app_file.is_file() and not app_file.is_symlink():
     raw = app_file.read_bytes()
     source = raw.decode("utf-8", errors="replace")
     deployed = {"exists": True, "size": len(raw),
-                "git_blob_sha": hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\\0" + raw).hexdigest(),
+                "git_blob_sha": hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest(),
                 "calls_category_collector": "tv_news_collect.run()" in source}
 else:
     deployed = {"exists": False}
