@@ -169,6 +169,16 @@ jobs:
         env:
           DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment-url }}
         run: |
+          set -euo pipefail
+          for path in "/market/qqq-reason" "/stocks/us/instruments.json" "/market/us-daily-chart?symbol=NVDA" "/news/macro/us" "/news/calendar/us"; do
+            code="$(curl -sSL --max-redirs 5 --max-time 20 -H 'Cache-Control: no-cache' "$DEPLOYMENT_URL$path" -o "$RUNNER_TEMP/preview-endpoint.json" -w '%{http_code}')"
+            echo "PREVIEW_ENDPOINT $path HTTP $code"
+            if [ "$code" != "200" ]; then
+              head -c 400 "$RUNNER_TEMP/preview-endpoint.json" || true
+              echo
+              exit 1
+            fi
+          done
           curl -fsS --retry 3 --max-time 20 "$DEPLOYMENT_URL/market/qqq-reason" |
             jq -e '.ok == true and (.items | type == "array")'
           curl -fsS --retry 3 --max-time 20 "$DEPLOYMENT_URL/stocks/us/instruments.json" |
@@ -178,7 +188,7 @@ jobs:
           curl -fsS --retry 3 --max-time 20 "$DEPLOYMENT_URL/news/macro/us" |
             jq -e '.ok == true and (.items | type == "array")'
           curl -fsS --retry 3 --max-time 20 "$DEPLOYMENT_URL/news/calendar/us" |
-            jq -e '.ok == true and (.items | type == "array")'
+            jq -e '.ok == true and (.items | type == "array") and all(.items[]; .kind != "earnings" or (.time | type == "string"))'
       - name: Publish preview URL and verification scope
         if: always()
         env:
