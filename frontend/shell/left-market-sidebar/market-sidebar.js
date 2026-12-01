@@ -91,6 +91,9 @@
     if (!isOpen) window.GaemiGTPMarketSidebar?.refreshLiveQuotes?.();
   }
 
+  const MARKET_TAB_STORAGE_KEY = 'gaemiGTP_market_sidebar_tab_v1';
+  const MARKET_TABS = ['realtime', 'industry', 'value'];
+
   function bindMarketControls() {
     const sidebar = document.getElementById('leftMarketSidebar');
     if (!sidebar || sidebar.dataset.marketControlsBound === 'true') return;
@@ -111,7 +114,16 @@
           });
         });
       });
-      buttons.forEach((button, index) => button.setAttribute('aria-pressed', String(index === defaultIndex)));
+      buttons.forEach((button, index) => {
+        const active = index === defaultIndex;
+        button.classList.toggle('bg-[#eef2f7]', active);
+        button.classList.toggle('dark:bg-[#272a31]', active);
+        button.classList.toggle('gtp-dark-text', active);
+        button.classList.toggle('text-[#0f172a]', active);
+        button.classList.toggle('text-[#64748b]', !active);
+        button.classList.toggle('dark:text-[#a1a1aa]', !active);
+        button.setAttribute('aria-pressed', String(active));
+      });
     }
 
     // Only US market data is requested; static sample rows have been removed.
@@ -126,7 +138,12 @@
       || window.location.hostname === 'gaemigtp-main.pages.dev'
       ? 'https://gaemi-gtp.onrender.com' : window.location.origin;
     const market = 'us';
-    let tab = 'value';
+    let tab = (() => {
+      try {
+        const saved = localStorage.getItem(MARKET_TAB_STORAGE_KEY);
+        return MARKET_TABS.includes(saved) ? saved : 'value';
+      } catch (_) { return 'value'; }
+    })();
     const syncIndustryTabLayout = () => {
       window.GaemiGTPWidgetDock?.syncLeftTabs?.(tab);
       const mapInLeftSlot = Boolean(industrySlot && industryMapElement
@@ -1149,12 +1166,13 @@
       applyChangeSort();
     });
 
-    bindStaticSelection('[data-info-tab-action]', 2);
+    bindStaticSelection('[data-info-tab-action]', MARKET_TABS.indexOf(tab));
     sidebar.querySelectorAll('[data-info-tab-action]').forEach((button) => {
       if (button.disabled) return;
       button.addEventListener('click', () => {
         const nextTab = button.dataset.infoTabAction;
         tab = nextTab;
+        try { localStorage.setItem(MARKET_TAB_STORAGE_KEY, tab); } catch (_) {}
         customOrder = readOrder();
         changeSorted = false;
         syncIndustryTabLayout();
@@ -1163,13 +1181,18 @@
       });
     });
     sidebar.dataset.marketControlsBound = 'true';
+    const selectTab = (nextTab) => {
+      if (!MARKET_TABS.includes(nextTab)) return false;
+      const button = sidebar.querySelector('[data-info-tab-action="' + nextTab + '"]');
+      if (!button) return false;
+      if (tab !== nextTab) button.click();
+      else syncIndustryTabLayout();
+      return true;
+    };
     window.GaemiGTPMarketSidebar.refreshLiveQuotes = refreshOnReturn;
     window.GaemiGTPMarketSidebar.syncIndustryLayout = syncIndustryTabLayout;
-    window.GaemiGTPMarketSidebar.selectIndustryTab = () => {
-      const button = sidebar.querySelector('[data-info-tab-action="industry"]');
-      if (button && tab !== 'industry') button.click();
-      else syncIndustryTabLayout();
-    };
+    window.GaemiGTPMarketSidebar.selectTab = selectTab;
+    window.GaemiGTPMarketSidebar.selectIndustryTab = () => selectTab('industry');
     window.addEventListener('gaemi:widget-placement', syncIndustryTabLayout);
     window.addEventListener('gaemi:widget-change', syncIndustryTabLayout);
     syncIndustryTabLayout();

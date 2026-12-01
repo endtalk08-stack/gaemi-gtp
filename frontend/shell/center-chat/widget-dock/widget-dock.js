@@ -985,10 +985,18 @@
   }
 
   function add(id) {
-    if (id === 'chart' || !catalog()[id] || activeIds.includes(id)) return false;
+    const meta = catalog()[id];
+    if (id === 'chart' || !meta || activeIds.includes(id)) return false;
     activeIds.push(id);
-    // 주요일정 opens in the right panel; it can be dragged anywhere like the other widgets.
-    if (!placements.has(id)) placements.set(id, id === 'schedule' ? 'right' : 'center');
+    // Catalog metadata defines only the first placement. A saved/manual move always wins.
+    if (!placements.has(id)) {
+      const initial = ['left', 'center', 'right'].includes(meta.defaultPlacement)
+        ? meta.defaultPlacement : (id === 'schedule' ? 'right' : 'center');
+      placements.set(id, initial);
+    }
+    if (placements.get(id) === 'left' && !leftTabs.has(id)) {
+      leftTabs.set(id, LEFT_TABS.includes(meta.defaultLeftTab) ? meta.defaultLeftTab : 'value');
+    }
     savePlacements();
     saveState();
     if (id === 'qqq') window.dispatchEvent(new CustomEvent('gaemi:qqq-placement'));
@@ -997,6 +1005,11 @@
       void refreshMarketEtfSnapshot();
     }
     render();
+    if (placements.get(id) === 'left') {
+      const tab = leftTabs.get(id) || 'value';
+      activeLeftTab = tab;
+      window.GaemiGTPMarketSidebar?.selectTab?.(tab);
+    }
     window.GaemiGTPPluginSidebar?.render?.();
     return true;
   }

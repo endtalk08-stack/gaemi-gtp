@@ -79,7 +79,10 @@
       }
       if (window.GaemiGTPWidgetDock?.add) {
         const added = window.GaemiGTPWidgetDock.add(id);
-        if (added) window.enterChatWorkspace?.();
+        if (added) {
+          if (catalog()[id]?.defaultCenterView === 'news') window.GaemiCenterNews?.showNews?.();
+          else window.enterChatWorkspace?.();
+        }
         render();
       }
     });

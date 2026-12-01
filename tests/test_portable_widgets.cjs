@@ -178,6 +178,74 @@ test('embedded gaemiGTP market sidebar stays visible and each market tab owns it
   second.window.close();
 });
 
+test('plugin widgets use their requested default destinations on first add', () => {
+  const html = readFileSync('frontend/index.html', 'utf8');
+  const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
+  const w = dom.window;
+  w.setInterval = () => 0;
+  w.fetch = async () => ({ ok: false, status: 404, json: async () => ({}) });
+  w.WebSocket = undefined;
+  Object.defineProperty(w, 'innerWidth', { value: 1440 });
+  w.GaemiGTPWorkspaceState = { save() {} };
+  w.GaemiGTPAnalysisWidgets = { mount() {} };
+  w.GaemiGTPNewsWidget = { mount() {} };
+  w.GaemiGTPIndustryWidget = { mount() {} };
+  w.GaemiGTPSchedule = { render() {} };
+  w.GaemiGTPMarketQuoteWidgets = { mount() {} };
+  let chatEntries = 0;
+  w.enterChatWorkspace = () => {
+    chatEntries += 1;
+    w.document.getElementById('mainHeroView')?.classList.add('hidden');
+    w.document.getElementById('mainContent')?.classList.remove('is-news-view');
+    w.document.getElementById('gaemiCenterNewsFeed')?.setAttribute('hidden', '');
+  };
+  for (const path of [
+    'frontend/shell/workspace-shell-state.js',
+    'frontend/shell/left-sidebar-home/left-sidebar-home.js',
+    'frontend/widgets/catalog/catalog.js',
+    'frontend/shell/left-market-sidebar/market-sidebar.js',
+    'frontend/shell/center-chat/news-feed.js',
+    'frontend/shell/center-chat/widget-dock/widget-dock.js',
+    'frontend/shell/left-plugin-sidebar/plugin-sidebar.js'
+  ]) w.eval(readFileSync(path, 'utf8'));
+  w.GaemiGTPMarketSidebar.bindMarketControls();
+  w.GaemiGTPWidgetDock.initialize();
+  w.GaemiGTPPluginSidebar.initialize();
+
+  const expected = {
+    qqq: ['left', 'realtime'], spy: ['left', 'realtime'], dia: ['left', 'realtime'],
+    gold: ['left', 'realtime'], usdkrw: ['left', 'realtime'],
+    'dollar-index': ['left', 'realtime'], wti: ['left', 'realtime'],
+    'night-futures': ['left', 'realtime'], industry: ['left', 'industry'],
+    'news-feed': ['center', 'news'], 'news-caption': ['center', 'news'],
+    schedule: ['right', '']
+  };
+  for (const [id, [where, tab]] of Object.entries(expected)) {
+    w.GaemiGTPSidebarHome.showSection('plugin');
+    const button = w.document.querySelector('[data-plugin-widget-id="' + id + '"][data-plugin-widget-action="add"]');
+    assert.ok(button, id + ' is available to add from the plugin list');
+    button.click();
+    assert.equal(w.GaemiGTPWidgetDock.getPlacement(id), where, id + ' initial placement');
+    const card = w.document.querySelector('[data-central-widget-id="' + id + '"]');
+    assert.ok(card, id + ' card was created');
+    if (where === 'left') {
+      assert.equal(card.parentElement.dataset.widgetLeftTab, tab, id + ' assigned market tab');
+      assert.equal(w.document.querySelector('[data-info-tab-action="' + tab + '"]').getAttribute('aria-pressed'), 'true');
+      assert.equal(w.localStorage.getItem('gaemiGTP_market_sidebar_tab_v1'), tab);
+    } else if (where === 'center') {
+      assert.equal(card.parentElement.id, 'centralWidgetDockBody', id + ' is in the central dock');
+      assert.equal(w.document.getElementById('mainContent').classList.contains('is-news-view'), true);
+      assert.equal(w.document.getElementById('gaemiCenterNewsFeed').hidden, false);
+    } else {
+      assert.equal(card.parentElement.dataset.portableWidgetSlot, 'right', id + ' is in the right panel');
+      assert.equal(w.document.body.classList.contains('right-panel-open'), true);
+    }
+  }
+  assert.deepEqual(Object.keys(w.GaemiGTPWidgetCatalog).filter(id => w.GaemiGTPWidgetCatalog[id].title.includes('유가')), ['wti']);
+  assert.ok(chatEntries >= 10, 'non-News widgets retain the existing Chat workspace transition');
+  dom.window.close();
+});
+
 test('the existing semiconductor tile drags the same industry map into a panel', () => {
   const dom = new JSDOM('<aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"><button data-info-tab-action="industry">업종</button><div id="marketIndustryWidgetSlot" data-widget-drop-zone="left"><div id="marketIndustryMap"><div class="industry-map-sector" data-widget-drag-handle="industry">반도체</div></div></div><div id="rankingSection"><div id="marketRankingList"></div></div></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>', { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
@@ -371,8 +439,8 @@ test('left sidebar keeps all market tabs and restores moved widgets after refres
   const marketSidebar = readFileSync('frontend/shell/left-market-sidebar/market-sidebar.js', 'utf8');
   assert.equal(marketSidebar.includes('시장 시세'), false);
   assert.match(marketSidebar, /const showListHeading = tab === 'value'/);
-  assert.match(html, /market-sidebar\.js\?v=20261201-left-tab-sync-v1/);
-  assert.match(html, /widget-dock\.js\?v=20261201-left-tab-placement-v2/);
+  assert.match(html, /market-sidebar\.js\?v=20261201-market-tab-persist-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261201-plugin-default-routes-v1/);
   secondDom.window.close();
 });
 
