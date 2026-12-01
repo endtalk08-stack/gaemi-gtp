@@ -1,6 +1,3 @@
 {
-  "operation": "run",
-  "path": "ops/do-gateway/backup_us_econ_calendar_20261201.py",
-  "request_id": "backup-us-econ-calendar-20261201",
-  "timeout": 60
+  "operation": "stop-tradingview-news"
 }
