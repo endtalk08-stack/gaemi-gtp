@@ -45,13 +45,57 @@ test('widgets keep identity and live content while moving without move buttons',
   dock.setNewsHeadline('테스트 속보');
   assert.equal(w.document.querySelector('[data-news-caption-title]').textContent, '테스트 속보');
   Object.defineProperty(w, 'innerWidth', { value: 390 });
-  w.document.body.classList.add('left-plugin-open');
+  w.document.body.classList.add('left-plugin-open', 'right-panel-open');
   dock.move('spy', 'left');
+  assert.equal(w.document.body.classList.contains('left-market-open'), true);
+  assert.equal(w.document.body.classList.contains('left-home-open'), false);
+  assert.equal(w.document.body.classList.contains('left-context-open'), false);
+  assert.equal(w.document.body.classList.contains('left-plugin-open'), false);
   assert.equal(w.document.body.classList.contains('right-panel-open'), false);
-  assert.equal(w.document.body.classList.contains('left-plugin-open'), true);
+  w.eval(readFileSync('frontend/shell/workspace-shell-state.js', 'utf8'));
+  w.GaemiGTPWorkspaceShellState.apply();
+  assert.equal(w.document.body.classList.contains('left-market-closed'), false);
+  assert.equal(w.document.body.classList.contains('left-plugin-closed'), true);
   dock.remove('qqq');
   assert.equal(card.isConnected, false);
   assert.equal(dock.move('qqq', 'right'), false);
+  dom.window.close();
+});
+
+
+test('dragging a widget into the left market sidebar keeps that sidebar open', () => {
+  const dom = new JSDOM(
+    '<aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>',
+    { url: 'https://example.test', runScripts: 'outside-only' }
+  );
+  const w = dom.window;
+  w.setInterval = () => 0;
+  w.fetch = async () => ({ ok: false });
+  Object.defineProperty(w, 'innerWidth', { value: 1440 });
+  w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
+  w.eval(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js', 'utf8'));
+  w.eval(readFileSync('frontend/shell/workspace-shell-state.js', 'utf8'));
+
+  const dock = w.GaemiGTPWidgetDock;
+  dock.initialize();
+  dock.add('qqq');
+  const card = w.document.querySelector('[data-central-widget-id="qqq"]');
+  assert.ok(card);
+  w.document.body.classList.add('left-plugin-open', 'right-panel-open');
+  w.document.elementFromPoint = () => w.document.getElementById('leftMarketSidebar');
+
+  dispatchPointer(w, card, 'pointerdown', 10, 0);
+  dispatchPointer(w, w.document, 'pointermove', 100, 0);
+  dispatchPointer(w, w.document, 'pointerup', 100, 0);
+
+  const slot = w.document.querySelector('[data-portable-widget-slot="left"]');
+  assert.equal(card.parentElement, slot);
+  assert.equal(w.document.body.classList.contains('left-market-open'), true);
+  assert.equal(w.document.body.classList.contains('left-plugin-open'), false);
+  assert.equal(w.document.body.classList.contains('right-panel-open'), true);
+  w.GaemiGTPWorkspaceShellState.apply();
+  assert.equal(w.document.body.classList.contains('left-market-closed'), false);
+  assert.equal(w.document.body.classList.contains('left-plugin-closed'), true);
   dom.window.close();
 });
 
