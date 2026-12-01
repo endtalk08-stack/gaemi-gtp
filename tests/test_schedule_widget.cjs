@@ -35,5 +35,5 @@ test('earnings rows show the exact KST release time and keep session as secondar
   assert.equal(row.querySelector('.gsc-time').textContent, '06:05');
   assert.equal(row.querySelector('.gsc-name').firstChild.textContent, '마벨');
   assert.equal(row.querySelector('.gsc-session').textContent, '장 후');
-  dom.window.close();
+  dom.window.close(); // Keep the widget test isolated from later DOM tests.
 });
