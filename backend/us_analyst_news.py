@@ -2,9 +2,9 @@
 
 Two kinds, both already Korean and in a fixed shape, rewritten into our sentence (no AI):
   * broker action  "Needham, Reddit 투자의견 ‘매수’ 유지…목표주가 150달러→110달러 하향"
-      -> "레딧, Needham 목표주가 110달러로 내렸어요 (150달러→110달러). 투자의견은 매수 유지예요"
+      -> "레딧 목표주가 하향"
   * consensus      "AXT Inc 12개월 목표주가 82.77달러로 하향, 상승 여력 128%"   (FactSet average)
-      -> "AXT 평균 목표주가가 82.77달러로 내려갔어요. 상승 여력은 128%예요"
+      -> "AXT 평균 목표주가 하향"
 Consensus items are kept only for the companies in backend/us_earnings_names.py (most are small
 caps); broker actions are kept for any US stock (a few a day).
 """
@@ -189,21 +189,25 @@ def build(item):
         firm = m.group("firm").strip()
         firm = BROKER_KO.get(firm.casefold(), firm)
         rating = (m.group("to") or m.group("from")).strip()
-        rating_note = ("%s→%s %s" % (m.group("from"), m.group("to"), m.group("act")) if m.group("to")
-                       else "%s %s" % (m.group("from"), m.group("act")))
+        act = m.group("act")
         p0, p1, pact = m.group("p0"), m.group("p1"), m.group("pact")
-        if p1 and pact in ("상향", "하향") and p0:
-            verb = "올렸어요" if pact == "상향" else "내렸어요"
-            text = "%s, %s 목표주가 %s달러로 %s (%s달러→%s달러). 투자의견은 %s" % (
-                name, firm, p1, verb, p0, p1, _copula(rating_note))
-            keyword = "목표가 상향" if pact == "상향" else "목표가 하향"
+
+        # The headline is reusable as a concise event label. Rating changes
+        # take precedence over price-target changes; the body retains both.
+        if act in ("상향", "하향"):
+            headline_event = "투자의견 " + act
+        elif act == "신규":
+            headline_event = "신규 투자의견"
+        elif p1 and pact in ("상향", "하향", "유지", "제시"):
+            headline_event = "목표주가 " + pact
         else:
-            text = "%s, %s 투자의견 %s" % (name, firm, _copula(rating_note))
-            if p1:
-                text += " (목표주가 %s달러)" % p1
-            keyword = ""
-        if m.group("to"):
-            keyword = "투자의견 상향" if m.group("act") == "상향" else "투자의견 하향" if m.group("act") == "하향" else keyword
+            headline_event = "투자의견 " + act
+        text = name + " " + headline_event
+
+        # Keep the existing keyword field contract for current consumers.
+        keyword = "목표가 " + pact if p0 and p1 and pact in ("상향", "하향") else ""
+        if m.group("to") and act in ("상향", "하향"):
+            keyword = "투자의견 " + act
         facts = "증권사 %s · 투자의견 %s%s" % (firm, rating, (" · 목표주가 %s달러" % p1) if p1 else "")
         summary = broker_body(name, firm, m.group("from"), m.group("to"), m.group("act"), p0, p1, pact) + " (" + facts
         source_note = "TradingView"
@@ -213,8 +217,7 @@ def build(item):
             return None
         name = analyst_name_for(ticker, m.group("company"))
         up = m.group("act") == "상향"
-        text = "%s 평균 목표주가가 %s달러로 %s. 상승 여력은 %s%%예요" % (
-            name, m.group("price"), "올라갔어요" if up else "내려갔어요", m.group("upside"))
+        text = "%s 평균 목표주가 %s" % (name, m.group("act"))
         facts = "애널리스트 평균 목표주가 %s달러 · 상승 여력 %s%%" % (m.group("price"), m.group("upside"))
         summary = consensus_body(name, m.group("price"), up, m.group("upside")) + " (" + facts
         keyword = "목표가 상향" if up else "목표가 하향"
