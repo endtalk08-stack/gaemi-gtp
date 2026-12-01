@@ -45,9 +45,12 @@ EARNINGS_API = "https://api.tradingviewapi.com/api/calendar/earnings"
 EARNINGS_EXCHANGES = {"NYSE", "NASDAQ", "AMEX", "NYSE ARCA"}
 KST = dt.timezone(dt.timedelta(hours=9))
 HOURLY = dt.timedelta(minutes=58)
-DUE_BEFORE = dt.timedelta(minutes=5)
-DUE_AFTER = dt.timedelta(minutes=40)
-DUE_EVERY = dt.timedelta(minutes=4)
+# The timer checks local state every minute; TradingView is called only at these
+# event-relative offsets. A late first discovery is polled immediately, then resumes
+# at the next future offset instead of replaying missed requests.
+POLL_OFFSETS_MINUTES = (-1, 0, 1, 3, 6, 12, 20, 35, 60, 90, 120, 180)
+POLL_MAX_AGE = dt.timedelta(hours=3)
+REFRESH_RETRY = dt.timedelta(minutes=5)
 DAILY_REQUESTS = 150
 
 # English indicator -> Korean name. Edition suffixes (Adv, Prel, Final, ...) are handled below.
@@ -142,12 +145,25 @@ def fetch(now, *, api_key=None, opener=urllib.request.urlopen):
     return rows
 
 
-def fetch_earnings(now, *, api_key=None, opener=urllib.request.urlopen):
+def fetch_earnings(now, *, symbols=None, api_key=None, opener=urllib.request.urlopen):
+    """Fetch the full US calendar hourly, or only due symbols during release tracking.
+
+    TradingView accepts up to 50 comma-separated symbols on the existing earnings endpoint.
+    """
     api_key = (api_key or os.environ.get("TRADINGVIEW_API_KEY", "")).strip()
     if not api_key:
         raise RuntimeError("tradingview_key_missing")
     start, end = window(now)
-    query = {"from": start, "to": end, "market": "america"}
+    query = {"from": start, "to": end}
+    if symbols:
+        symbols = sorted({str(symbol).strip() for symbol in symbols if str(symbol).strip()})
+        if not symbols:
+            raise ValueError("empty_earnings_symbols")
+        if len(symbols) > 50:
+            raise ValueError("too_many_earnings_symbols")
+        query["symbols"] = ",".join(symbols)
+    else:
+        query["market"] = "america"
     request = urllib.request.Request(EARNINGS_API + "?" + urllib.parse.urlencode(query), headers={
         "Authorization": "Bearer " + api_key, "User-Agent": "gaemiGTP-news/1.0"})
     with opener(request, timeout=40) as response:
@@ -192,8 +208,9 @@ def build_earnings(rows, now):
             out.append({"id": "er:" + ticker + ":" + day, "kind": "earnings", "title": name,
                         "time": dt.datetime.fromtimestamp(when, dt.timezone.utc).isoformat().replace("+00:00", "Z"),
                         "session": sessions.get(session), "eps_actual": eps(actual), "eps_forecast": eps(forecast),
-                        # For the 실적 발표 news (the schedule widget shows EPS only).
-                        "ticker": ticker, "revenue": revenue, "revenue_forecast": revenue_forecast})
+                        # Keep the exchange-qualified symbol for targeted event polling.
+                        "symbol": symbol, "ticker": ticker, "revenue": revenue,
+                        "revenue_forecast": revenue_forecast})
             if actual is not None:
                 # The quarter after the one just reported (shown in the 실적 발표 news body).
                 nxt = row.get("earnings_release_next_date")
