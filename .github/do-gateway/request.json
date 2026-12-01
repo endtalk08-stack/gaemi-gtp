@@ -1,6 +1,5 @@
 {
-  "operation": "run",
-  "path": "ops/do-gateway/diagnose_mrvl_earnings_20261202.py",
-  "request_id": "mrvlcaldiag20261202c",
-  "timeout": 120
+  "operation": "logs",
+  "unit": "gaemigtp-us-econ-calendar.service",
+  "lines": 300
 }
