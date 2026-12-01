@@ -177,6 +177,8 @@ jobs:
             jq -e '.ok == true and .symbol == "NVDA" and (.rows | length > 0)'
           curl -fsS --retry 3 --max-time 20 "$DEPLOYMENT_URL/news/macro/us" |
             jq -e '.ok == true and (.items | type == "array")'
+          curl -fsS --retry 3 --max-time 20 "$DEPLOYMENT_URL/news/calendar/us" |
+            jq -e '.ok == true and (.items | type == "array")'
       - name: Publish preview URL and verification scope
         if: always()
         env:
