@@ -345,7 +345,8 @@ def release_body(name, raw, actual, forecast, previous):
     return " ".join(out)
 
 
-def release_news(item):
+def release_news(item, now=None):
+    now = now or dt.datetime.now(dt.timezone.utc)
     """'미국 비농업 고용 12만, 예상(9만)보다 높았어요' + a 발표·예상·이전 line."""
     raw = item.get("raw") or {}
     actual = ko_number(raw.get("actual"), raw.get("scale"), raw.get("unit"))
@@ -374,7 +375,8 @@ def release_news(item):
         "source": "개미지티피", "category": "지표", "title": title,
         "summary": release_body(item["title"], raw, actual, forecast, previous) +
                    " (발표 %s · 예상 %s · 이전 %s)" % (actual, forecast or "–", previous or "–"),
-        "url": "", "published_at": item["time"].replace("Z", "+00:00"),
+        "url": "", "published_at": now.isoformat(), "event_time": item["time"],
+        "received_at": now.isoformat(), "updated_at": now.isoformat(),
         "tickers": [], "issues": news_rules.issues_in(item.get("en", "")),
         "markets": news_rules.markets_for("지표", item.get("en", "")),
         "keyword": keyword,
@@ -382,9 +384,8 @@ def release_news(item):
 
 
 EARNINGS_NEWS_WINDOW = dt.timedelta(hours=6)
-EARNINGS_DUE_BEFORE = dt.timedelta(minutes=10)
-EARNINGS_DUE_AFTER = dt.timedelta(hours=3)
-EARNINGS_DUE_EVERY = dt.timedelta(minutes=15)
+EARNINGS_DUE_BEFORE = dt.timedelta(minutes=1)
+EARNINGS_DUE_AFTER = POLL_MAX_AGE
 
 
 def _surprise(actual, forecast):
@@ -402,20 +403,20 @@ def _surprise(actual, forecast):
 
 
 def earnings_body(item):
-    """Plain sentences: EPS and revenue against the forecast, then the next quarter's forecast."""
-    from backend.haeyo import _batchim
+    """Plain sentences for whichever actual values have arrived, then next-quarter forecasts."""
     name = item["title"]
     topic = _topic(name)
     when = {"after": "장 후 ", "before": "장 전 "}.get(item.get("session"), "")
     out = []
-    eps_word = _surprise(item.get("eps_actual"), item.get("eps_forecast"))
-    if eps_word == "예상과 같았어요":
-        out.append("%s %s실적에서 EPS %s달러로 예상과 같았어요." % (topic, when, item["eps_actual"]))
-    elif eps_word:
-        out.append("%s %s실적에서 EPS %s달러로 예상(%s달러)보다 %s." % (topic, when, item["eps_actual"],
-                                                              item["eps_forecast"], eps_word))
-    else:
-        out.append("%s %s실적에서 EPS %s달러를 발표했어요." % (topic, when, item["eps_actual"]))
+    actual, forecast = item.get("eps_actual"), item.get("eps_forecast")
+    if actual is not None:
+        eps_word = _surprise(actual, forecast)
+        if eps_word == "예상과 같았어요":
+            out.append("%s %s실적에서 EPS %s달러로 예상과 같았어요." % (topic, when, actual))
+        elif eps_word:
+            out.append("%s %s실적에서 EPS %s달러로 예상(%s달러)보다 %s." % (topic, when, actual, forecast, eps_word))
+        else:
+            out.append("%s %s실적에서 EPS %s달러를 발표했어요." % (topic, when, actual))
     revenue = ko_number(item.get("revenue"), None, "$")
     revenue_forecast = ko_number(item.get("revenue_forecast"), None, "$")
     rev_word = _surprise(item.get("revenue"), item.get("revenue_forecast"))
@@ -434,42 +435,64 @@ def earnings_body(item):
     return " ".join(out)
 
 
-def earnings_news(item):
-    """'엔비디아, 장 후 실적 발표: EPS 2.68달러로 예상(2.49달러)보다 높았어요' + EPS / 매출 line."""
+def earnings_news(item, now=None):
+    """Create one own-news item as EPS or revenue arrives; later values update the same article."""
+    now = now or dt.datetime.now(dt.timezone.utc)
     actual, forecast = item.get("eps_actual"), item.get("eps_forecast")
-    if actual is None:
+    revenue_value = item.get("revenue")
+    if actual is None and revenue_value is None:
         return None
     when = {"after": "장 후 ", "before": "장 전 "}.get(item.get("session"), "")
-    head = "%s, %s실적 발표: EPS %s달러" % (item["title"], when, actual)
-    try:
-        a, f = float(actual), float(forecast)
-        verdict = "높았어요" if a > f else "낮았어요" if a < f else None
-        title = head + ("로 예상(%s달러)보다 %s" % (forecast, verdict) if verdict else ", 예상과 같았어요")
-        keyword = "실적 서프라이즈" if a > f else "실적 쇼크" if a < f else "실적 부합"
-    except (TypeError, ValueError):
-        title, keyword = head, "실적 발표"
-    numbers = "EPS 발표 %s달러 · 예상 %s" % (actual, (forecast + "달러") if forecast else "–")
-    revenue = ko_number(item.get("revenue"), None, "$")
+    if actual is not None:
+        head = "%s, %s실적 발표: EPS %s달러" % (item["title"], when, actual)
+        try:
+            a, f = float(actual), float(forecast)
+            verdict = "높았어요" if a > f else "낮았어요" if a < f else None
+            title = head + ("로 예상(%s달러)보다 %s" % (forecast, verdict) if verdict else ", 예상과 같았어요")
+            keyword = "실적 서프라이즈" if a > f else "실적 쇼크" if a < f else "실적 부합"
+        except (TypeError, ValueError):
+            title, keyword = head, "실적 발표"
+    else:
+        revenue = ko_number(revenue_value, None, "$")
+        revenue_forecast = ko_number(item.get("revenue_forecast"), None, "$")
+        title = "%s, %s실적 발표: 매출 %s" % (item["title"], when, revenue)
+        surprise = _surprise(revenue_value, item.get("revenue_forecast"))
+        if surprise:
+            title += "로 예상(%s)보다 %s" % (revenue_forecast, surprise)
+        keyword = "실적 발표"
+    facts = []
+    if actual is not None:
+        facts.append("EPS 발표 %s달러 · 예상 %s" % (actual, (forecast + "달러") if forecast else "–"))
+    revenue = ko_number(revenue_value, None, "$")
+    revenue_forecast = ko_number(item.get("revenue_forecast"), None, "$")
     if revenue:
-        numbers += " / 매출 %s · 예상 %s" % (revenue, ko_number(item.get("revenue_forecast"), None, "$") or "–")
-    summary = earnings_body(item) + " (" + numbers + ")"
+        facts.append("매출 %s · 예상 %s" % (revenue, revenue_forecast or "–"))
+    summary = earnings_body(item) + " (" + " / ".join(facts) + ")"
     import hashlib
     return {
         "id": hashlib.sha1(("earn:" + item["id"]).encode()).hexdigest()[:16],
         "source": "개미지티피", "category": "실적", "title": title, "summary": summary, "url": "",
-        "published_at": item["time"].replace("Z", "+00:00"), "tickers": [item.get("ticker")] if item.get("ticker") else [],
+        "published_at": now.isoformat(), "event_time": item["time"],
+        "received_at": now.isoformat(), "updated_at": now.isoformat(),
+        "tickers": [item.get("ticker")] if item.get("ticker") else [],
         "issues": ["#실적"], "markets": [], "keyword": keyword,
     }
 
 
 def new_earnings(previous, current, now):
-    """Earnings whose EPS just arrived (was empty, or the row is new) within EARNINGS_NEWS_WINDOW."""
-    before = {i.get("id"): i.get("eps_actual") for i in previous or []}
+    """Return an earnings event when any reported actual value first arrives or changes."""
+    before = {i.get("id"): (i.get("eps_actual"), i.get("revenue")) for i in previous or []}
     out = []
     for item in current:
-        if item.get("eps_actual") is None or before.get(item["id"]) is not None:
+        old_eps, old_revenue = before.get(item.get("id"), (None, None))
+        eps_changed = item.get("eps_actual") is not None and item.get("eps_actual") != old_eps
+        revenue_changed = item.get("revenue") is not None and item.get("revenue") != old_revenue
+        if not (eps_changed or revenue_changed):
             continue
-        when = dt.datetime.fromisoformat(item["time"].replace("Z", "+00:00"))
+        try:
+            when = dt.datetime.fromisoformat(item["time"].replace("Z", "+00:00"))
+        except (TypeError, ValueError):
+            continue
         if dt.timedelta(0) <= now - when <= EARNINGS_NEWS_WINDOW:
             out.append(item)
     return out
