@@ -124,13 +124,22 @@ test('macro headlines also carry 개미지티피 own news (no source link) and s
         summary: '발표 12만 · 예상 9만 · 이전 16만 5천', url: '', published_at: '2026-12-04T13:30:00Z', markets: ['나스닥100'],
         keyword: '비농업 고용 예상 상회' }] },
   };
-  const env = broken => ({ DATA_R2: { get: async key => (broken && key.endsWith('OWNNEWS.json')
-    ? { json: async () => { throw new Error('bad'); } } : objects[key] ? { json: async () => objects[key] } : null) } });
+  const requested = [];
+  const env = broken => ({ DATA_R2: { get: async key => {
+    requested.push(key);
+    if (key === 'news/stocks/us/TVNEWS.json') throw new Error('TradingView category feed must not be read');
+    return broken && key.endsWith('OWNNEWS.json')
+      ? { json: async () => { throw new Error('bad'); } }
+      : objects[key] ? { json: async () => objects[key] } : null;
+  } } });
   const body = await (await macro({ env: env(false) })).json();
+  assert.equal(requested.includes('news/stocks/us/TVNEWS.json'), false);
   assert.deepEqual(body.items.map(i => [i.source, i.category, i.url]), [['개미지티피', '지표', ''], ['연준', '연준', 'https://www.federalreserve.gov/x']]);
   assert.equal(body.items[0].summary, '발표 12만 · 예상 9만 · 이전 16만 5천');
   assert.equal(body.items[0].keyword, '비농업 고용 예상 상회');
   assert.equal(body.items[1].keyword, '');
+  requested.length = 0;
   const safe = await (await macro({ env: env(true) })).json();
   assert.equal(safe.items.length, 1);
+  assert.equal(requested.includes('news/stocks/us/TVNEWS.json'), false);
 });
