@@ -18,7 +18,7 @@ const CACHE = { 'Cache-Control': 'public, max-age=60, s-maxage=60' };
 // Keep mixed US/foreign company stories and unclassified symbols to avoid losing US news.
 // This is a display-only denylist, not a complete company-country directory.
 const FOREIGN_ISSUERS = new Set([
-  'TSM', 'ASML', 'ARM', 'SHOP', 'NXPI', 'ACN', 'LULU', 'NVO',
+  'TSM', 'ASML', 'ARM', 'SHOP', 'NXPI', 'ACN', 'LULU', 'NVO', 'MDT', 'LIN',
   'BABA', 'BIDU', 'JD', 'PDD', 'NIO', 'XPEV', 'LI', 'TM', 'SONY', 'SAP',
 ]);
 const COMPANY_CATEGORIES = new Set(['실적', '계약', '제품', '재무', '인수합병', '법률', '수급', '종목']);
