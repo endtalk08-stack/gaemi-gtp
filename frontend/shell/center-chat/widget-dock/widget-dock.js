@@ -4,11 +4,15 @@
 
   const STATE_KEY = 'gaemiGTP_central_widget_dock_v1';
   const PLACEMENT_KEY = 'gaemiGTP_widget_placements_v1';
+  const LEFT_TAB_KEY = 'gaemiGTP_widget_left_tabs_v1';
+  const LEFT_TABS = ['realtime', 'industry', 'value'];
   const DRAG_THRESHOLD = 8;
   let activeIds = [];
   let dragState = null;
   const cards = new Map();
   const placements = new Map();
+  const leftTabs = new Map();
+  let activeLeftTab = 'value';
 
   function readPlacements() {
     try {
@@ -19,10 +23,30 @@
     } catch (_) { return {}; }
   }
   function savePlacements() {
-    try { localStorage.setItem(PLACEMENT_KEY, JSON.stringify(Object.fromEntries(placements))); } catch (_) {}
+    try {
+      localStorage.setItem(PLACEMENT_KEY, JSON.stringify(Object.fromEntries(placements)));
+      localStorage.setItem(LEFT_TAB_KEY, JSON.stringify(Object.fromEntries(leftTabs)));
+    } catch (_) {}
   }
 
-  function ensurePortableSlot(where, id) {
+  function readLeftTabs() {
+    try {
+      const value = JSON.parse(localStorage.getItem(LEFT_TAB_KEY) || '{}');
+      return Object.entries(value || {}).filter(([id, tab]) =>
+        catalog()[id] && placements.get(id) === 'left' && LEFT_TABS.includes(tab));
+    } catch (_) { return []; }
+  }
+
+  function syncLeftTabs(tab = activeLeftTab) {
+    if (LEFT_TABS.includes(tab)) activeLeftTab = tab;
+    document.querySelectorAll('#leftMarketSidebar [data-portable-widget-slot="left"]').forEach(slot => {
+      const visible = slot.dataset.widgetLeftTab === activeLeftTab && slot.children.length > 0;
+      slot.hidden = !visible;
+      slot.style.display = visible ? 'flex' : 'none';
+    });
+  }
+
+  function ensurePortableSlot(where, id, leftTab) {
     if (where === 'left' && id === 'industry') {
       const industrySlot = document.getElementById('marketIndustryWidgetSlot');
       if (industrySlot) return industrySlot;
@@ -31,10 +55,13 @@
       ? document.getElementById('leftMarketSidebar')
       : document.getElementById('rightPanelContent') || document.getElementById('rightPanel');
     if (!host) return null;
-    let slot = host.querySelector('[data-portable-widget-slot="' + where + '"]');
+    const selector = '[data-portable-widget-slot="' + where + '"]'
+      + (where === 'left' ? '[data-widget-left-tab="' + leftTab + '"]' : '');
+    let slot = host.querySelector(selector);
     if (!slot) {
       slot = document.createElement('div');
       slot.dataset.portableWidgetSlot = where;
+      if (where === 'left') slot.dataset.widgetLeftTab = leftTab;
       slot.style.cssText = 'display:flex;flex-direction:column;gap:8px;padding:8px;min-width:0;flex-shrink:0;max-height:70vh;overflow:auto';
       if (where === 'left') {
         const scroll = host.querySelector('.flex-1.overflow-y-auto') || host;
@@ -55,19 +82,26 @@
     return slot;
   }
 
-  function moveWidget(id, where) {
+  function moveWidget(id, where, { restoring = false } = {}) {
     if (!activeIds.includes(id) || !['left', 'center', 'right'].includes(where)) return false;
     const card = cards.get(id);
     if (!card) return false;
-    const target = where === 'center' ? body() : ensurePortableSlot(where, id);
+    // The native industry map always returns to its original industry tab.
+    // Legacy left placements had no tab; retain them in the default TOP20 tab.
+    const leftTab = id === 'industry' ? 'industry'
+      : restoring ? (leftTabs.get(id) || 'value') : activeLeftTab;
+    const target = where === 'center' ? body() : ensurePortableSlot(where, id, leftTab);
     if (!target) return false;
 
     if (where === 'left') {
-      // A widget placed in the market sidebar must switch away from every
-      // other left shell; otherwise plugin-open can hide the target sidebar.
-      document.body.classList.remove('left-home-open', 'left-context-open', 'left-plugin-open');
+      // The gaemiGTP menu embeds the market sidebar inside the home shell.
+      // Keep that actual parent open instead of hiding it with the widget inside.
+      const market = document.getElementById('leftMarketSidebar');
+      const embedded = market?.parentElement?.id === 'leftSidebarHomeSectionContent';
+      document.body.classList.remove('left-context-open', 'left-plugin-open');
       if (window.innerWidth < 1024) document.body.classList.remove('right-panel-open', 'right-panel-maximized');
-      document.body.classList.add('left-market-open');
+      document.body.classList.toggle('left-home-open', embedded);
+      document.body.classList.toggle('left-market-open', !embedded);
     } else if (where === 'right') {
       if (window.innerWidth < 1024) {
         document.body.classList.remove('left-market-open', 'left-home-open', 'left-context-open', 'left-plugin-open');
@@ -82,6 +116,9 @@
 
     target.appendChild(card);
     placements.set(id, where);
+    if (where === 'left') leftTabs.set(id, leftTab);
+    else leftTabs.delete(id);
+    syncLeftTabs();
     savePlacements();
     saveState();
     if (where === 'left' && id === 'industry') {
@@ -691,8 +728,9 @@
       cards.set(id, card);
       addCardActions(card, id);
       bodyEl.appendChild(card);
-      moveWidget(id, placements.get(id) || 'center');
+      moveWidget(id, placements.get(id) || 'center', { restoring: true });
     }
+    syncLeftTabs();
     dock.dataset.count = String(bodyEl.children.length);
     document.querySelectorAll('[data-central-widget-mount]').forEach(node => {
       window.GaemiGTPAnalysisWidgets?.mount?.(node.dataset.centralWidgetMount, node);
@@ -968,6 +1006,7 @@
     activeIds = next;
     if (changed) {
       placements.delete(id);
+      leftTabs.delete(id);
       savePlacements();
       saveState();
       render();
@@ -987,6 +1026,7 @@
       saveState();
     });
     Object.entries(readPlacements()).forEach(([id, where]) => placements.set(id, where));
+    readLeftTabs().forEach(([id, tab]) => leftTabs.set(id, tab));
     activeIds = readState(); render();
     // The plugin sidebar can initialize before the dock restores its saved widgets.
     // Re-sync its add/remove labels after the dock state is ready.
@@ -1007,7 +1047,7 @@
   }
   document.addEventListener('DOMContentLoaded', initialize);
   window.GaemiGTPWidgetDock = {
-    initialize, add, remove, move: moveWidget,
+    initialize, add, remove, move: moveWidget, syncLeftTabs,
     getActiveIds: () => [...activeIds],
     getPlacement: id => placements.get(id) || 'center',
     setNewsHeadline, isActive: id => activeIds.includes(id),
