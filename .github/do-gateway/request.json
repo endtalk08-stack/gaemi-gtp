@@ -1,6 +1,3 @@
 {
-  "operation": "run",
-  "path": "ops/do-gateway/verify_analyst_news_postdeploy_20261202.py",
-  "request_id": "analystpostcheck20261202",
-  "timeout": 120
+  "operation": "status"
 }
