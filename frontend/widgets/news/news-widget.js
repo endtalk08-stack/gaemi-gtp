@@ -132,16 +132,25 @@
   }
   let aiRefreshTimer = null;
   function refreshAi() {
-    const loads=[ai()?.load?.(), macro()?.load?.()].filter(Boolean);
+    const loads=[ai()?.load?.()].filter(Boolean);
     Promise.all(loads).then(() => {
-      // Do not remount the list while the user is typing a search.
+      // AI refresh cadence remains unchanged.
+      if (detailId===null && widget()) render();
+    });
+  }
+  let macroRefreshTimer = null;
+  function refreshMacro() {
+    const load = macro()?.load?.();
+    if (load) Promise.resolve(load).then(() => {
       if (detailId===null && widget()) render();
     });
   }
   function syncAiRefresh() {
     const active = Boolean(widget());
     if (active && !aiRefreshTimer) aiRefreshTimer = setInterval(refreshAi, 60000);
+    if (active && !macroRefreshTimer) macroRefreshTimer = setInterval(refreshMacro, 30000);
     if (!active && aiRefreshTimer) { clearInterval(aiRefreshTimer); aiRefreshTimer = null; }
+    if (!active && macroRefreshTimer) { clearInterval(macroRefreshTimer); macroRefreshTimer = null; }
   }
 
   // Every 대분류 shows the same 소분류 block (fixed height, so the list never jumps);
@@ -211,7 +220,7 @@
     if(!host)return;
     if(detailId !== null)renderDetail(host);else renderList(host);
   }
-  function mount() { render(); refreshAi(); syncAiRefresh(); ai()?.loadIntros?.(); }
+  function mount() { render(); refreshAi(); refreshMacro(); syncAiRefresh(); ai()?.loadIntros?.(); }
   // Intros arrive after the first paint; refresh an open detail view.
   window.addEventListener('gaemi:us-company-intros',()=>{ if(detailId !== null) render(); });
   function setItems(raw) {
