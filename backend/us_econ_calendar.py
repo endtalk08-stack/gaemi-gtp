@@ -341,8 +341,8 @@ def release_body(name, raw, actual, forecast, previous):
 
 
 def release_news(item, now=None):
-    now = now or dt.datetime.now(dt.timezone.utc)
     """'미국 비농업 고용 12만, 예상(9만)보다 높았어요' + a 발표·예상·이전 line."""
+    now = now or dt.datetime.now(dt.timezone.utc)
     raw = item.get("raw") or {}
     actual = ko_number(raw.get("actual"), raw.get("scale"), raw.get("unit"))
     forecast = ko_number(raw.get("forecast"), raw.get("scale"), raw.get("unit"))
