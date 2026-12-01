@@ -1,0 +1,39 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { JSDOM } = require('jsdom');
+
+const source = fs.readFileSync(path.join(__dirname, '../frontend/widgets/schedule/schedule.js'), 'utf8');
+
+test('earnings rows show the exact KST release time and keep session as secondary context', () => {
+  const dom = new JSDOM('<div data-schedule-root></div>', {
+    url: 'https://gaemigtp.test/',
+    runScripts: 'outside-only'
+  });
+  const { window } = dom;
+  window.setInterval = () => 0;
+  window.fetch = () => Promise.resolve({
+    ok: true,
+    json: () => Promise.resolve({ ok: true, items: [] })
+  });
+
+  window.eval(source);
+  window.GaemiGTPSchedule.setItems([{
+    id: 'er:MRVL:2026-12-02',
+    kind: 'earnings',
+    time: '2026-12-01T21:05:00Z',
+    title: '마벨',
+    session: 'after',
+    eps_actual: null,
+    eps_forecast: '1.10'
+  }]);
+  window.GaemiGTPSchedule.setDay(Date.parse('2026-12-02T00:00:00+09:00'));
+
+  const row = window.document.querySelector('.gsc-row:not(.gsc-row--head)');
+  assert.ok(row, 'earnings row should be visible on the selected KST date');
+  assert.equal(row.querySelector('.gsc-time').textContent, '06:05'); // UTC 21:05 on Dec 1 equals 06:05 KST on Dec 2.
+  assert.equal(row.querySelector('.gsc-name').firstChild.textContent, '마벨');
+  assert.equal(row.querySelector('.gsc-session').textContent, '장 후'); // The session must not replace the time.
+  dom.window.close(); // Keep the widget test isolated from later DOM tests.
+});

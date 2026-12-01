@@ -1,7 +1,9 @@
 """US economic calendar: Korean names as the filter, number format, request pacing and daily cap."""
 import datetime as dt
+import io
 import tempfile
 import unittest
+import urllib.parse
 from pathlib import Path
 
 import backend.us_econ_calendar as job
@@ -75,6 +77,98 @@ class EarningsTest(unittest.TestCase):
                          [("엔비디아", "after", "2.68", "2.49"), ("버크셔 해서웨이", "before", None, "8065.80"),
                           ("브로드컴", "after", None, "3.83")])    # OTC, unlisted, Canadian bank, BRK.B duplicate, next quarter: out
         self.assertTrue(all(r["kind"] == "earnings" for r in rows))
+        self.assertEqual(rows[0]["symbol"], "NASDAQ:NVDA")
+        self.assertEqual(rows[0]["time"],
+                         dt.datetime.fromtimestamp(EARN[0]["earnings_release_date"], dt.timezone.utc).isoformat().replace("+00:00", "Z"))
+
+    def test_targeted_earnings_request_uses_existing_endpoint_with_symbols(self):
+        captured = {}
+        class Response(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *args): self.close()
+        def opener(request, timeout):
+            captured["query"] = urllib.parse.parse_qs(urllib.parse.urlsplit(request.full_url).query)
+            return Response(b'{"data":{"data":[]}}')
+        self.assertEqual(job.fetch_earnings(NOW, symbols=["NASDAQ:MRVL", "NASDAQ:NVDA"],
+                                            api_key="test", opener=opener), [])
+        self.assertEqual(captured["query"]["symbols"], ["NASDAQ:MRVL,NASDAQ:NVDA"])
+        self.assertNotIn("market", captured["query"])
+
+
+class EventPollScheduleTest(unittest.TestCase):
+    def test_event_relative_offsets_do_not_replay_missed_polls(self):
+        when = dt.datetime(2026, 12, 4, 13, 30, tzinfo=dt.timezone.utc)
+        item = {"id": "nfp", "time": when.isoformat().replace("+00:00", "Z"), "actual": None}
+        poll_state = {}
+        self.assertEqual(job.poll_due_items([item], poll_state, when - dt.timedelta(minutes=1),
+                                            job._needs_economic_actual), [item])
+        job.mark_poll_attempt(poll_state, [item], when - dt.timedelta(minutes=1))
+        self.assertEqual(poll_state["nfp"]["next_index"], 1)
+        self.assertEqual(job.poll_due_items([item], poll_state, when,
+                                            job._needs_economic_actual), [item])
+        job.mark_poll_attempt(poll_state, [item], when)
+        self.assertEqual(job.poll_due_items([item], poll_state, when + dt.timedelta(minutes=1),
+                                            job._needs_economic_actual), [item])
+        job.mark_poll_attempt(poll_state, [item], when + dt.timedelta(minutes=1))
+        self.assertEqual(job.poll_due_items([item], poll_state, when + dt.timedelta(minutes=2),
+                                            job._needs_economic_actual), [])
+        self.assertEqual(job.poll_due_items([item], poll_state, when + dt.timedelta(minutes=3),
+                                            job._needs_economic_actual), [item])
+        # If the service was offline, it makes one catch-up request and jumps to the next future offset.
+        late_state = {}
+        self.assertEqual(job.poll_due_items([item], late_state, when + dt.timedelta(minutes=17),
+                                            job._needs_economic_actual), [item])
+        job.mark_poll_attempt(late_state, [item], when + dt.timedelta(minutes=17))
+        self.assertEqual(late_state["nfp"]["next_index"], 6)
+        job.mark_poll_failure(late_state, [item], when + dt.timedelta(minutes=17))
+        self.assertEqual(job.poll_due_items([item], late_state, when + dt.timedelta(minutes=17, seconds=30),
+                                            job._needs_economic_actual), [])
+        self.assertEqual(job.poll_due_items([item], late_state, when + dt.timedelta(minutes=18),
+                                            job._needs_economic_actual), [item])
+
+
+class IndependentReleasePollingTest(unittest.TestCase):
+    def test_economic_and_earnings_events_are_polled_in_the_same_minute(self):
+        tmp = tempfile.TemporaryDirectory()
+        try:
+            state_path = Path(tmp.name) / "state.json"
+            now = dt.datetime(2026, 12, 4, 13, 30, tzinfo=dt.timezone.utc)
+            event_time = now.isoformat().replace("+00:00", "Z")
+            economic_pending = row("Non Farm Payrolls", event_time, 1, None, 90, 70, "K")
+            earnings_pending = {"id": "er:CRWD:2026-12-04", "kind": "earnings", "title": "크라우드스트라이크",
+                                "time": event_time, "session": "after", "ticker": "CRWD",
+                                "symbol": "NASDAQ:CRWD", "eps_actual": None, "eps_forecast": "0.36",
+                                "revenue": None, "revenue_forecast": 1642298892}
+            job.write_state({
+                "day": now.astimezone(job.KST).date().isoformat(), "requests": 0,
+                "fetched_at": (now - dt.timedelta(minutes=10)).isoformat(),
+                "earnings_fetched_at": (now - dt.timedelta(minutes=10)).isoformat(),
+                "analyst_fetched_at": now.isoformat(), "corp_fetched_at": now.isoformat(),
+                "items": [job.build([economic_pending], {})[0]], "earnings": [earnings_pending],
+            }, state_path)
+            calls = {"economic": 0, "earnings": 0, "symbols": None}
+            uploads = []
+            def economic_fetcher(_now):
+                calls["economic"] += 1
+                return [row("Non Farm Payrolls", event_time, 1, 120, 90, 70, "K")]
+            def earnings_fetcher(_now, symbols=None):
+                calls["earnings"] += 1
+                calls["symbols"] = symbols
+                return [{"symbol": "NASDAQ:CRWD", "description": "CrowdStrike", "market_cap_basic": 2e11,
+                         "earnings_release_date": int(now.timestamp()), "earnings_release_time": 1,
+                         "earnings_per_share_fq": 0.41, "earnings_per_share_forecast_fq": 0.36,
+                         "revenue_fq": 1701000000, "revenue_forecast_fq": 1642298892}]
+            result = job.run(now, fetcher=economic_fetcher, earnings_fetcher=earnings_fetcher,
+                             analyst_fetcher=lambda: [], translate_names=lambda names: names,
+                             upload=lambda payload, key: uploads.append((key, payload)), state_path=state_path)
+            self.assertEqual(calls["economic"], 1)
+            self.assertEqual(calls["earnings"], 1)
+            self.assertEqual(calls["symbols"], ["NASDAQ:CRWD"])
+            self.assertEqual(result["requests"], 2)
+            own = [item for key, payload in uploads if key == job.NEWS_KEY for item in payload["items"]]
+            self.assertEqual({item["category"] for item in own}, {"지표", "실적"})
+        finally:
+            tmp.cleanup()
 
 
 class PacingTest(unittest.TestCase):
@@ -91,23 +185,32 @@ class PacingTest(unittest.TestCase):
         def fetcher(n):
             self.calls += 1
             return ROWS
+        if not self.state.exists():
+            job.write_state({"earnings_fetched_at": NOW.isoformat(),
+                             "analyst_fetched_at": NOW.isoformat(),
+                             "corp_fetched_at": NOW.isoformat()}, self.state)
         return job.run(now, fetcher=fetcher, upload=lambda p, k: self.uploads.append(p),
-                       translate_names=lambda names: ["새 지표 지수"] * len(names), state_path=self.state)
+                       translate_names=lambda names: ["새 지표 지수"] * len(names),
+                       earnings_fetcher=lambda n, symbols=None: [], analyst_fetcher=lambda: [],
+                       state_path=self.state)
 
     def test_hourly_and_around_a_release(self):
         self.assertEqual(self.run_at(NOW)["status"], "published")
-        self.assertEqual(self.run_at(NOW + dt.timedelta(minutes=10))["reason"], "not_due")
-        # Payrolls at 13:30 UTC has no actual yet: fetch every few minutes around it.
+        self.run_at(NOW + dt.timedelta(minutes=28))  # one-hour reminder may publish; no event API call yet
+        self.assertEqual(self.calls, 1)
+        # Poll at the event's scheduled minute, then at +1m and +3m.
+        self.assertEqual(self.run_at(NOW + dt.timedelta(minutes=29))["status"], "published")
         self.assertEqual(self.run_at(NOW + dt.timedelta(minutes=30))["status"], "published")
-        self.assertEqual(self.run_at(NOW + dt.timedelta(minutes=32))["reason"], "not_due")
-        self.assertEqual(self.run_at(NOW + dt.timedelta(minutes=35))["status"], "published")
-        self.assertEqual(self.calls, 3)
+        self.assertEqual(self.run_at(NOW + dt.timedelta(minutes=31))["status"], "published")
+        self.assertEqual(self.run_at(NOW + dt.timedelta(minutes=32))["status"], "skipped")
+        self.assertEqual(self.run_at(NOW + dt.timedelta(minutes=33))["status"], "published")
+        self.assertEqual(self.calls, 5)
         self.assertEqual(self.uploads[-1]["items"][1]["title"], "비농업 고용")
 
     def test_daily_request_cap(self):
         state = {"day": NOW.astimezone(job.KST).date().isoformat(), "requests": job.DAILY_REQUESTS}
         job.write_state(state, self.state)
-        self.assertEqual(self.run_at(NOW)["reason"], "daily_limit")
+        self.assertEqual(self.run_at(NOW)["status"], "skipped")
         self.assertEqual(self.calls, 0)
 
     def test_no_key_no_request(self):
@@ -125,9 +228,12 @@ class ReleaseNewsTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_with(self, rows, now):
+        if not self.state.exists():
+            job.write_state({"analyst_fetched_at": now.isoformat(),
+                             "corp_fetched_at": now.isoformat()}, self.state)
         return job.run(now, fetcher=lambda n: rows, upload=lambda p, k: self.uploads.append((k, p)),
                        translate_names=lambda names: names, state_path=self.state,
-                       earnings_fetcher=lambda n: [])
+                       earnings_fetcher=lambda n, symbols=None: [], analyst_fetcher=lambda: [])
 
     def test_news_when_a_release_arrives_and_numbers_in_korean(self):
         before = [row("Non Farm Payrolls", "2026-12-04T13:30:00.000Z", 1, None, 90, 165, "K"),
@@ -140,6 +246,9 @@ class ReleaseNewsTest(unittest.TestCase):
         self.assertEqual(len(news), 1)
         self.assertEqual(news[0]["title"], "미국 비농업 고용 12만, 예상(9만)보다 높았어요")
         self.assertEqual(news[0]["keyword"], "비농업 고용 예상 상회")
+        self.assertEqual(news[0]["published_at"], (NOW + dt.timedelta(minutes=35)).isoformat())
+        self.assertEqual(news[0]["event_time"], "2026-12-04T13:30:00.000Z")
+        self.assertEqual(news[0]["received_at"], news[0]["published_at"])
         self.assertEqual(news[0]["summary"], "비농업 고용은 12만으로 예상(9만)보다 3만(33.3%) 높았어요. "
                          "이전(16만 5천)보다 4만 5천(27.3%) 낮아졌어요. (발표 12만 · 예상 9만 · 이전 16만 5천)")
         self.assertEqual((news[0]["source"], news[0]["category"], news[0]["url"]), ("개미지티피", "지표", ""))
@@ -166,13 +275,17 @@ class EarningsNewsTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_at(self, now, earn_rows):
-        def earnings_fetcher(n):
+        def earnings_fetcher(n, symbols=None):
             self.earn_calls += 1
             return earn_rows
+        if not self.state.exists():
+            job.write_state({"analyst_fetched_at": now.isoformat(),
+                             "corp_fetched_at": now.isoformat()}, self.state)
         return job.run(now, fetcher=lambda n: [], upload=lambda p, k: self.uploads.append((k, p)),
-                       translate_names=lambda names: names, state_path=self.state, earnings_fetcher=earnings_fetcher)
+                       translate_names=lambda names: names, state_path=self.state,
+                       earnings_fetcher=earnings_fetcher, analyst_fetcher=lambda: [])
 
-    def test_news_when_eps_arrives_and_15_minute_window(self):
+    def test_news_when_eps_arrives_on_event_relative_poll_offsets(self):
         release = dt.datetime(2026, 12, 2, 21, 5, tzinfo=dt.timezone.utc)      # 장 후 (06:05 KST)
         pending = [{"symbol": "NASDAQ:CRWD", "description": "CrowdStrike", "market_cap_basic": 2e11,
                     "earnings_release_next_date": int(release.timestamp()), "earnings_release_next_time": 1,
@@ -186,18 +299,45 @@ class EarningsNewsTest(unittest.TestCase):
         self.assertEqual(self.earn_calls, 2)
         out = self.run_at(release + dt.timedelta(minutes=20), pending)        # inside the window, EPS not in
         self.assertEqual(self.earn_calls, 3)
-        self.assertEqual(self.run_at(release + dt.timedelta(minutes=25), pending)["reason"], "not_due")   # < 15 min
+        self.assertEqual(self.run_at(release + dt.timedelta(minutes=25), pending)["status"], "skipped")  # next event offset not reached
         self.run_at(release + dt.timedelta(minutes=40), reported)
         self.assertEqual(self.earn_calls, 4)
         news = [p for k, p in self.uploads if k == job.NEWS_KEY][-1]["items"]
         self.assertEqual(news[0]["title"], "크라우드스트라이크, 장 후 실적 발표: EPS 0.41달러로 예상(0.36달러)보다 높았어요")
         self.assertEqual(news[0]["summary"], '크라우드스트라이크는 장 후 실적에서 EPS 0.41달러로 예상(0.36달러)보다 13.9% 높았어요. 매출은 17억 달러로 예상(16.4억 달러)보다 3.6% 높았어요. (EPS 발표 0.41달러 · 예상 0.36달러 / 매출 17억 달러 · 예상 16.4억 달러)')
         self.assertEqual((news[0]["category"], news[0]["tickers"], news[0]["keyword"]), ("실적", ["CRWD"], "실적 서프라이즈"))
-        # EPS in: no more 15-minute calls, and the news is not repeated.
+        self.assertEqual(news[0]["published_at"], (release + dt.timedelta(minutes=40)).isoformat())
+        self.assertEqual(news[0]["event_time"], release.isoformat().replace("+00:00", "Z"))
+        self.assertEqual(news[0]["received_at"], news[0]["published_at"])
+        # EPS and revenue in: stop event polling, and do not repeat the news.
         calls = self.earn_calls
         self.run_at(release + dt.timedelta(minutes=60), reported)
         self.assertEqual(self.earn_calls, calls)
         self.assertEqual(len([k for k, _ in self.uploads if k == job.NEWS_KEY]), 1)
+
+
+class PartialEarningsNewsTest(unittest.TestCase):
+    def test_revenue_first_then_eps_updates_same_article_without_moving_its_publish_time(self):
+        now = dt.datetime(2026, 12, 4, 14, 0, tzinfo=dt.timezone.utc)
+        revenue_only = {"id": "er:MRVL:2026-12-04", "time": "2026-12-04T13:30:00Z",
+                        "title": "마벨", "session": "after", "ticker": "MRVL",
+                        "eps_actual": None, "eps_forecast": "1.10",
+                        "revenue": 3155200000, "revenue_forecast": 3154100000}
+        first = job.earnings_news(revenue_only, now)
+        self.assertIn("매출", first["title"])
+        self.assertEqual(first["published_at"], now.isoformat())
+        later = dict(revenue_only, eps_actual="1.11")
+        later_now = now + dt.timedelta(minutes=2)
+        self.assertEqual(job.new_earnings([revenue_only], [later], later_now), [later])
+        update = job.earnings_news(later, later_now)
+        state, uploads = {"news": [first]}, []
+        job.add_news(state, [update], later_now, lambda payload, key: uploads.append((key, payload)))
+        self.assertEqual(len(state["news"]), 1)
+        self.assertEqual(state["news"][0]["published_at"], first["published_at"])
+        self.assertEqual(state["news"][0]["updated_at"], later_now.isoformat())
+        self.assertIn("EPS", state["news"][0]["title"])
+        self.assertEqual(state["news"][0]["event_time"], revenue_only["time"])
+        self.assertEqual(uploads[-1][0], job.NEWS_KEY)
 
 
 class UpcomingNewsTest(unittest.TestCase):

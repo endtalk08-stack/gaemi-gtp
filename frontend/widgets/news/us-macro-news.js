@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const ENDPOINT = '/news/macro/us';
-  const TTL = 60000;
+  const TTL = 30000;
   let rows = [];
   let fetchedAt = 0;
   let pending = null;

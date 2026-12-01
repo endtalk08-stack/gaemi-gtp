@@ -1,11 +1,11 @@
 [Unit]
-Description=Check the US economic calendar every 5 minutes (calls the API hourly, or every 5 minutes around a release)
+Description=Check saved US calendar events every minute; call TradingView only at scheduled event offsets
 
 [Timer]
 OnBootSec=3min
-OnUnitActiveSec=5min
+OnUnitActiveSec=1min
 Unit=gaemigtp-us-econ-calendar.service
-AccuracySec=30s
+AccuracySec=5s
 
 [Install]
 WantedBy=timers.target

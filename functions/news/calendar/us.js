@@ -2,7 +2,7 @@
 // DigitalOcean job backend/us_econ_calendar.py (TradingView Data API): economic releases and
 // earnings (kind: 'earnings', 장 전/장 후, EPS). Read-only.
 const OBJECT_KEY = 'news/stocks/us/ECONCAL.json';
-const CACHE = { 'Cache-Control': 'public, max-age=60, s-maxage=60' };
+const CACHE = { 'Cache-Control': 'public, max-age=15, s-maxage=15' };
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 const value = v => (typeof v === 'string' && /^[-+0-9.,%KMBT]{1,16}$/.test(v.trim()) ? v.trim() : null);
 

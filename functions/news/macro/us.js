@@ -11,7 +11,7 @@ const CATEGORIES = new Set(['연준·금리', '정책·규제', '경제지표', 
 const list = (value, max, size) => (Array.isArray(value) ? value : [])
   .filter(v => typeof v === 'string' && v.trim()).map(v => v.trim().slice(0, size)).slice(0, max);
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
-const CACHE = { 'Cache-Control': 'public, max-age=60, s-maxage=60' };
+const CACHE = { 'Cache-Control': 'public, max-age=15, s-maxage=15' };
 
 function cleanItem(raw) {
   const title = text(raw?.title, 200);
