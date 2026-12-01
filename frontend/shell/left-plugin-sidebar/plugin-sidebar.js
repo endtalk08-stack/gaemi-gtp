@@ -78,8 +78,8 @@
         return;
       }
       if (window.GaemiGTPWidgetDock?.add) {
-        const added = window.GaemiGTPWidgetDock.add(id);
-        if (added) window.enterChatWorkspace?.();
+        window.GaemiGTPWidgetDock.add(id);
+        // Adding only changes the widget list; keep the plugin catalog open.
         render();
       }
     });
