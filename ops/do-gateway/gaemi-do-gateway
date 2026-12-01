@@ -115,13 +115,13 @@ case "$action" in
     install -d -o root -g root -m 0700 /var/backups/gaemi-gateway
     record="/var/backups/gaemi-gateway/tradingview-news-autostart-20261201.before"
     [[ ! -e "$record" && ! -L "$record" ]] || fail "tradingview_news_state_backup_already_exists"
-    links=$(find /etc/systemd/system -type l -lname "*$unit" -printf '%p -> %l\\n' | sort)
+    links=$(find /etc/systemd/system -type l -lname "*$unit" -printf '%p -> %l\n' | sort)
     {
-      printf 'unit=%s\\n' "$unit"
-      printf 'previous_active_state=inactive\\n'
-      printf 'previous_enablement=%s\\n' "$before"
-      printf 'enablement_links=%s\\n' "$links"
-      printf 'restore_command=systemctl enable %s\\n' "$unit"
+      printf 'unit=%s\n' "$unit"
+      printf 'previous_active_state=inactive\n'
+      printf 'previous_enablement=%s\n' "$before"
+      printf 'enablement_links=%s\n' "$links"
+      printf 'restore_command=systemctl enable %s\n' "$unit"
     } > "$record"
     chmod 0600 "$record"
 
