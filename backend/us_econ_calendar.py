@@ -768,88 +768,187 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
         earnings_fetcher=fetch_earnings, analyst_fetcher=None):
     now = now or dt.datetime.now(dt.timezone.utc)
     state = read_state(state_path)
-    # 일정 news, checked on every run (every 5 minutes) from the schedule already stored.
-    soon = upcoming_news(state, now)
-    if soon:
-        if upload is None:
-            from backend.us_macro_news import upload_json as upload
-        add_news(state, soon, now, upload)
-        print("[us-econ-calendar] upcoming_news=%d" % len(soon), flush=True)
-    go, reason = should_fetch(state, now)
-    if not go:
-        write_state(state, state_path)
-        print("[us-econ-calendar] skip=%s requests_today=%d" % (reason, state.get("requests", 0)), flush=True)
-        return {"status": "skipped", "reason": reason}
+    day = now.astimezone(KST).date().isoformat()
+    if state.get("day") != day:
+        state["day"], state["requests"] = day, 0
+    state["requests"] = int(state.get("requests", 0) or 0)
+
     if upload is None:
         from backend.us_macro_news import upload_json as upload
-    if translate_names is None:
-        from backend.us_macro_news import translate
-        translate_names = lambda names: translate(names)[0]
-    cache = state.get("names") if isinstance(state.get("names"), dict) else {}
-    if reason == "earnings_due":
-        rows, items = [], state.get("items") or []        # economic events unchanged this time
-    else:
-        state["requests"] = state.get("requests", 0) + 1
-        try:
-            rows = fetcher(now)
-        except Exception as exc:
-            write_state(state, state_path)
-            print("[us-econ-calendar] fetch_error=%s" % (str(exc) or type(exc).__name__), flush=True)
-            return {"status": "fetch_failed"}
-        items = build(rows, cache, translate_names)
-    # 경제지표 발표 뉴스 for releases that just arrived.
-    fresh_news = [n for n in (release_news(i) for i in new_releases(state.get("items"), items, now)) if n]
-    if fresh_news:
-        add_news(state, fresh_news, now, upload)
-        print("[us-econ-calendar] release_news=%d" % len(fresh_news), flush=True)
-    # Earnings: hourly, and every 15 minutes inside a release window (not on economic-release calls).
-    previous_earnings = state.get("earnings") if isinstance(state.get("earnings"), list) else []
-    earnings = previous_earnings
-    if reason in ("hourly", "earnings_due"):
-        state["requests"] = state.get("requests", 0) + 1
-        try:
-            earnings = build_earnings(earnings_fetcher(now), now)
-            state["earnings_fetched_at"] = now.isoformat()
-        except Exception as exc:
-            print("[us-econ-calendar] earnings_error=%s" % (str(exc) or type(exc).__name__), flush=True)
-        fresh_earn = [n for n in (earnings_news(i) for i in new_earnings(previous_earnings, earnings, now)) if n]
-        if fresh_earn:
-            add_news(state, fresh_earn, now, upload)
-            print("[us-econ-calendar] earnings_news=%d" % len(fresh_earn), flush=True)
-    # 투자의견 news: TradingView's analyst items in the US stock news, once an hour.
-    if reason == "hourly":
-        from backend import us_analyst_news
-        state["requests"] = state.get("requests", 0) + 1
-        try:
-            fresh_analyst = us_analyst_news.new_items((analyst_fetcher or us_analyst_news.fetch)(), state, now)
-            if fresh_analyst:
-                add_news(state, fresh_analyst, now, upload)
-                print("[us-econ-calendar] analyst_news=%d" % len(fresh_analyst), flush=True)
-        except Exception as exc:
-            print("[us-econ-calendar] analyst_error=%s" % (str(exc) or type(exc).__name__), flush=True)
-    # 배당 / IPO: schedule rows and own news, every 6 hours (backend/us_corp_calendar.py).
-    corp = state.get("corp") if isinstance(state.get("corp"), list) else []
-    if reason == "hourly":
-        try:
-            from backend import us_corp_calendar
-            start, end = window(now)
-            corp, corp_news, used = us_corp_calendar.update(state, now, start, end)
-            state["requests"] = state.get("requests", 0) + used
-            if corp_news:
-                add_news(state, corp_news, now, upload)
-                print("[us-econ-calendar] corp_news=%d" % len(corp_news), flush=True)
-        except Exception as exc:
-            print("[us-econ-calendar] corp_error=%s" % (str(exc) or type(exc).__name__), flush=True)
-    upload({"ok": True, "generated_at": now.isoformat(),
-            "items": sorted(items + earnings + corp, key=lambda i: i["time"])}, OBJECT_KEY)
-    state.update(items=items, earnings=earnings, names=cache)
-    if reason != "earnings_due":
-        state["fetched_at"] = now.isoformat()
-    write_state(state, state_path)
-    print("[us-econ-calendar] published=%d of %d earnings=%d reason=%s requests_today=%d" % (
-        len(items), len(rows), len(earnings), reason, state["requests"]), flush=True)
-    return {"status": "published", "items": len(items), "earnings": len(earnings)}
 
+    changed_news = False
+    changed_schedule = False
+    # The minute timer only checks the saved schedule. No API is called unless a
+    # full refresh is due or an individual event reaches its next poll offset.
+    soon = upcoming_news(state, now)
+    if soon:
+        add_news(state, soon, now, upload)
+        changed_news = True
+        print("[us-econ-calendar] upcoming_news=%d" % len(soon), flush=True)
+
+    cache = state.get("names") if isinstance(state.get("names"), dict) else {}
+    items = state.get("items") if isinstance(state.get("items"), list) else []
+    earnings = state.get("earnings") if isinstance(state.get("earnings"), list) else []
+    corp = state.get("corp") if isinstance(state.get("corp"), list) else []
+    economic_poll = state.get("economic_poll") if isinstance(state.get("economic_poll"), dict) else {}
+    earnings_poll = state.get("earnings_poll") if isinstance(state.get("earnings_poll"), dict) else {}
+
+    # 1) Economic calendar: independent hourly refresh + event-time polling.
+    economic_full_due = refresh_due(state, "fetched_at", "economic_refresh_attempted_at", now)
+    economic_due = poll_due_items(items, economic_poll, now, _needs_economic_actual)
+    if economic_full_due or economic_due:
+        if consume_request(state):
+            if economic_full_due:
+                state["economic_refresh_attempted_at"] = now.isoformat()
+            mark_poll_attempt(economic_poll,
+                              _active_poll_items(items, now, _needs_economic_actual) if economic_full_due else economic_due,
+                              now)
+            if translate_names is None:
+                from backend.us_macro_news import translate
+                translate_names = lambda names: translate(names)[0]
+            try:
+                rows = fetcher(now)
+                updated_items = build(rows, cache, translate_names)
+                fresh_news = [n for n in (release_news(i, now) for i in
+                              new_releases(items, updated_items, now)) if n]
+                if fresh_news:
+                    add_news(state, fresh_news, now, upload)
+                    changed_news = True
+                    print("[us-econ-calendar] release_news=%d" % len(fresh_news), flush=True)
+                items = updated_items
+                state["items"] = items
+                if economic_full_due:
+                    state["fetched_at"] = now.isoformat()
+                    state.pop("economic_refresh_attempted_at", None)
+                # A full refresh also checks events first discovered in this response.
+                if economic_full_due:
+                    mark_poll_attempt(economic_poll,
+                                      _active_poll_items(items, now, _needs_economic_actual), now)
+                prune_poll_state(economic_poll, items, now, _needs_economic_actual)
+                changed_schedule = True
+                print("[us-econ-calendar] economic_poll=%d full=%s" %
+                      (len(economic_due), str(economic_full_due).lower()), flush=True)
+            except Exception as exc:
+                if economic_full_due:
+                    state["economic_refresh_attempted_at"] = now.isoformat()
+                print("[us-econ-calendar] fetch_error=%s" % (str(exc) or type(exc).__name__), flush=True)
+        else:
+            print("[us-econ-calendar] economic_skip=daily_limit", flush=True)
+
+    # 2) Earnings: full market refresh hourly; due releases use targeted batches of
+    # at most 50 symbols. This runs independently from economic polling in the same tick.
+    earnings_full_due = refresh_due(state, "earnings_fetched_at", "earnings_refresh_attempted_at", now)
+    earnings_due = poll_due_items(earnings, earnings_poll, now, _needs_earnings_actual)
+    if earnings_full_due:
+        if consume_request(state):
+            state["earnings_refresh_attempted_at"] = now.isoformat()
+            mark_poll_attempt(earnings_poll,
+                              _active_poll_items(earnings, now, _needs_earnings_actual), now)
+            previous_earnings = earnings
+            try:
+                earn_rows = earnings_fetcher(now)
+                updated_earnings = build_earnings(earn_rows, now)
+                fresh_earn = [n for n in (earnings_news(i, now) for i in
+                              new_earnings(previous_earnings, updated_earnings, now)) if n]
+                if fresh_earn:
+                    add_news(state, fresh_earn, now, upload)
+                    changed_news = True
+                    print("[us-econ-calendar] earnings_news=%d" % len(fresh_earn), flush=True)
+                earnings = updated_earnings
+                state["earnings_fetched_at"] = now.isoformat()
+                state.pop("earnings_refresh_attempted_at", None)
+                mark_poll_attempt(earnings_poll,
+                                  _active_poll_items(earnings, now, _needs_earnings_actual), now)
+                prune_poll_state(earnings_poll, earnings, now, _needs_earnings_actual)
+                changed_schedule = True
+                print("[us-econ-calendar] earnings_full=%d" % len(earn_rows), flush=True)
+            except Exception as exc:
+                state["earnings_refresh_attempted_at"] = now.isoformat()
+                print("[us-econ-calendar] earnings_error=%s" % (str(exc) or type(exc).__name__), flush=True)
+        else:
+            print("[us-econ-calendar] earnings_skip=daily_limit", flush=True)
+    elif earnings_due:
+        due_symbols = sorted({item.get("symbol") for item in earnings_due if item.get("symbol")})
+        missing_symbol = any(not item.get("symbol") for item in earnings_due)
+        batches = [None] if missing_symbol or not due_symbols else list(chunks(due_symbols, 50))
+        for batch in batches:
+            selected = earnings_due if batch is None else [item for item in earnings_due if item.get("symbol") in batch]
+            if not selected:
+                continue
+            if not consume_request(state):
+                print("[us-econ-calendar] earnings_skip=daily_limit remaining=%d" %
+                      len(earnings_due), flush=True)
+                break
+            mark_poll_attempt(earnings_poll, selected, now)
+            previous_earnings = earnings
+            try:
+                earn_rows = earnings_fetcher(now, symbols=batch) if batch else earnings_fetcher(now)
+                updated_earnings = build_earnings(earn_rows, now)
+                merged_earnings = merge_earnings(earnings, updated_earnings, batch)
+                fresh_earn = [n for n in (earnings_news(i, now) for i in
+                              new_earnings(previous_earnings, merged_earnings, now)) if n]
+                if fresh_earn:
+                    add_news(state, fresh_earn, now, upload)
+                    changed_news = True
+                    print("[us-econ-calendar] earnings_news=%d" % len(fresh_earn), flush=True)
+                earnings = merged_earnings
+                prune_poll_state(earnings_poll, earnings, now, _needs_earnings_actual)
+                changed_schedule = True
+                print("[us-econ-calendar] earnings_poll=%d symbols=%d" %
+                      (len(selected), len(batch) if batch else 0), flush=True)
+            except Exception as exc:
+                print("[us-econ-calendar] earnings_error=%s" % (str(exc) or type(exc).__name__), flush=True)
+
+    # 3) Analyst news remains on its existing hourly cadence and is not part of
+    # the event-time release polling path.
+    if refresh_due(state, "analyst_fetched_at", "analyst_refresh_attempted_at", now):
+        if consume_request(state):
+            state["analyst_refresh_attempted_at"] = now.isoformat()
+            try:
+                from backend import us_analyst_news
+                fresh_analyst = us_analyst_news.new_items(
+                    (analyst_fetcher or us_analyst_news.fetch)(), state, now)
+                if fresh_analyst:
+                    add_news(state, fresh_analyst, now, upload)
+                    changed_news = True
+                    print("[us-econ-calendar] analyst_news=%d" % len(fresh_analyst), flush=True)
+                state["analyst_fetched_at"] = now.isoformat()
+                state.pop("analyst_refresh_attempted_at", None)
+            except Exception as exc:
+                print("[us-econ-calendar] analyst_error=%s" % (str(exc) or type(exc).__name__), flush=True)
+        else:
+            print("[us-econ-calendar] analyst_skip=daily_limit", flush=True)
+
+    # 4) Dividend / IPO refresh stays on its existing six-hour schedule.
+    if economic_full_due or earnings_full_due:
+        last_corp = _parse_datetime(state.get("corp_fetched_at"))
+        corp_due = last_corp is None or now - last_corp >= dt.timedelta(hours=6)
+        if corp_due and state["requests"] + 2 <= DAILY_REQUESTS:
+            try:
+                from backend import us_corp_calendar
+                start, end = window(now)
+                corp, corp_news, used = us_corp_calendar.update(state, now, start, end)
+                state["requests"] += used
+                if corp_news:
+                    add_news(state, corp_news, now, upload)
+                    changed_news = True
+                    print("[us-econ-calendar] corp_news=%d" % len(corp_news), flush=True)
+                if used:
+                    changed_schedule = True
+            except Exception as exc:
+                print("[us-econ-calendar] corp_error=%s" % (str(exc) or type(exc).__name__), flush=True)
+
+    state.update(items=items, earnings=earnings, corp=corp, names=cache,
+                 economic_poll=economic_poll, earnings_poll=earnings_poll)
+    if changed_schedule:
+        upload({"ok": True, "generated_at": now.isoformat(),
+                "items": sorted(items + earnings + corp, key=lambda i: i["time"])}, OBJECT_KEY)
+    write_state(state, state_path)
+    print("[us-econ-calendar] status=%s economic=%d earnings=%d requests_today=%d" % (
+        "published" if changed_schedule or changed_news else "skipped",
+        len(items), len(earnings), state["requests"]), flush=True)
+    return {"status": "published" if changed_schedule or changed_news else "skipped",
+            "items": len(items), "earnings": len(earnings), "requests": state["requests"]}
 
 def main():
     app_root = str(Path(__file__).resolve().parents[1])
