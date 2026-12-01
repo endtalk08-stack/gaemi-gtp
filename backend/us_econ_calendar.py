@@ -1,29 +1,24 @@
-"""US economic calendar for the 주요일정 widget (TradingView Data API, no AI).
+"""US economic and earnings calendar for the 주요일정 widget (TradingView Data API, no AI).
 
-Every 5 minutes (gaemigtp-us-econ-calendar.timer) this decides whether to call the API:
-  * normally once an hour,
-  * every 5 minutes while an event is due (from 5 minutes before to 40 minutes after its
-    time) and its actual value has not arrived yet,
+The systemd timer checks saved event state every minute. TradingView is called only:
+  * for the full economic / earnings schedule refresh (about once an hour),
+  * at event-relative offsets (-1, 0, 1, 3, 6, 12, 20, 35, 60, 90, 120, 180 minutes)
+    while the event's actual values are still missing,
   * never more than DAILY_REQUESTS times a KST day.
-One request covers this month (from the 1st, KST) for 40 days, US only, importance medium/high.
-Once an hour a second request brings the earnings calendar for the same window; only the US
-companies in backend/us_earnings_names.py are kept (no Canadian banks, Toyota, Alibaba ...),
-reported (EPS 발표/예상) and upcoming (예상), with 장 전 / 장 후.
-Inside a release window (10 minutes before to 3 hours after, EPS not in yet) the earnings calendar
-is asked every 15 minutes instead of hourly.
+Earnings release polling uses the existing endpoint with up to 50 due symbols per request.
+Economic and earnings polling are independent, so one release type cannot block the other.
+The existing dividend / IPO and analyst-news refresh paths remain separate.
 
-개미지티피 own news (R2 news/stocks/us/OWNNEWS.json, shown in the news widget):
-  * 경제지표 발표 — when an economic actual arrives (within 3 hours of its time);
-  * 실적 발표 — when a company's EPS arrives (within 6 hours): EPS and revenue vs forecast;
-  * 투자의견 — once an hour, TradingView's broker actions and consensus target changes
-    (backend/us_analyst_news.py), one more request.
-Template sentences only; each release becomes one news item once.
+Own news (R2 news/stocks/us/OWNNEWS.json):
+  * economic release news is timestamped when the actual value is received and published;
+  * earnings news is created when EPS or revenue first arrives, then enriched in place if the
+    other actual value arrives later; its original published_at is preserved;
+  * event_time, received_at, published_at and updated_at are separate timestamps.
+All generated release text uses templates, not AI.
 
-Only indicators in NAMES are shown, under their Korean name (that list is the filter: mortgage
-rates, pork exports, bill auctions and the like are left out). A high-importance indicator that is
-not in the list is translated once with DeepL and remembered.
-Output: R2 news/stocks/us/ECONCAL.json  {ok, generated_at, items: [{id, time, title, importance,
-actual, forecast, previous}]} — the format GaemiGTPSchedule.setItems() reads.
+Only indicators in NAMES are shown under their Korean name. Unknown high-importance names are
+translated once and remembered. Output: R2 news/stocks/us/ECONCAL.json, consumed by
+GaemiGTPSchedule.setItems().
 """
 from __future__ import annotations
 
@@ -384,10 +379,6 @@ def release_news(item, now=None):
 
 
 EARNINGS_NEWS_WINDOW = dt.timedelta(hours=6)
-EARNINGS_DUE_BEFORE = dt.timedelta(minutes=1)
-EARNINGS_DUE_AFTER = POLL_MAX_AGE
-
-
 def _surprise(actual, forecast):
     """'7.6% 높았어요' / '3.1% 낮았어요' / '예상과 같았어요', or None without both numbers."""
     try:
@@ -674,6 +665,8 @@ def poll_due_items(items, poll_state, now, needs_actual):
     for item in _active_poll_items(items, now, needs_actual):
         key = item["id"]
         record = poll_state.get(key) if isinstance(poll_state, dict) else None
+        if not isinstance(record, dict):
+            record = None
         if record and record.get("time") != item.get("time"):
             record = None
         if not record:
@@ -710,7 +703,7 @@ def mark_poll_attempt(poll_state, items, now):
 def prune_poll_state(poll_state, items, now, needs_actual):
     active = {item["id"]: item["time"] for item in _active_poll_items(items, now, needs_actual)}
     for key, record in list(poll_state.items()):
-        if key not in active or record.get("time") != active[key]:
+        if key not in active or not isinstance(record, dict) or record.get("time") != active[key]:
             poll_state.pop(key, None)
 
 
@@ -748,6 +741,7 @@ def chunks(values, size):
     for index in range(0, len(values), size):
         yield values[index:index + size]
 
+
 def read_state(path=STATE_PATH):
     try:
         state = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -772,6 +766,9 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
     if state.get("day") != day:
         state["day"], state["requests"] = day, 0
     state["requests"] = int(state.get("requests", 0) or 0)
+    # Preserve the previous hourly analyst cadence when upgrading an older state file.
+    if not state.get("analyst_fetched_at") and state.get("fetched_at"):
+        state["analyst_fetched_at"] = state["fetched_at"]
 
     if upload is None:
         from backend.us_macro_news import upload_json as upload
