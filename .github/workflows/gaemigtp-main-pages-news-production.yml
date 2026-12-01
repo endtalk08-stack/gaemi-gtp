@@ -80,6 +80,7 @@ jobs:
           node --check frontend/widgets/market-indicators/market-indicators-widget.js
           python -m py_compile backend/kis_night_futures_feed.py backend/kiwoom_us_top20_api.py
           python -m unittest discover -s tests -p 'test_us_econ_calendar.py' -v
+          python -m unittest discover -s tests -p 'test_us_analyst_news.py' -v
           node --test tests/test_sidebar_issue_sync.cjs
           grep -Fq 'const renderIndustryMap = (data) =>' frontend/shell/left-market-sidebar/market-sidebar.js
           grep -Fq 'industry-map-sector' frontend/shell/left-market-sidebar/market-sidebar.js
@@ -171,6 +172,8 @@ jobs:
             jq -e '.ok == true and ([.items[] | select((.symbol == "NVDA" or .symbol == "WMT") and (.industry | length > 0))] | length) == 2'
           curl -fsS --retry 3 --max-time 20 "$DEPLOYMENT_URL/market/us-daily-chart?symbol=NVDA" |
             jq -e '.ok == true and .symbol == "NVDA" and (.rows | length > 0)'
+          curl -fsS --retry 3 --max-time 20 "$DEPLOYMENT_URL/news/macro/us" |
+            jq -e '.ok == true and (.items | type == "array")'
       - name: Publish preview URL and verification scope
         if: always()
         env:
