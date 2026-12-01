@@ -335,6 +335,16 @@
         theme_semiconductors: 'SOXX', theme_biotech: 'XBI', theme_bitcoin: 'IBIT'
       };
       list.classList?.add?.('industry-map-list');
+      // Remember existing row positions before rebuilding, so ETF-driven rank
+      // changes can animate vertically without changing quote/order calculations.
+      const previousRowTops = new Map();
+      if (list.children && typeof list.children[Symbol.iterator] === 'function') {
+        [...list.children].forEach((previousRow) => {
+          const key = previousRow.dataset?.industrySectorKey;
+          const top = previousRow.getBoundingClientRect?.().top;
+          if (key && Number.isFinite(top)) previousRowTops.set(key, top);
+        });
+      }
       list.replaceChildren();
       // Present the agreed 11 GICS sectors. Merge existing Kiwoom subgroups
       // into Information Technology and Communication Services without changing the API.
@@ -427,6 +437,7 @@
         const row = document.createElement('div');
         row.className = 'industry-map-row'
           + (featuredSymbols[sector.key] && ranked.length === 6 ? ' industry-map-row-featured' : '');
+        row.dataset.industrySectorKey = sector.key;
         const heading = document.createElement('div');
         heading.className = 'industry-map-sector ' + sectorColor.tone
           + (sector.themeTone ? ' industry-map-sector-theme' : '');
@@ -443,10 +454,11 @@
         const sectorChangeText = formatChange(sectorPct);
         change.textContent = sectorChangeText;
         const prevSectorChangeText = industryFlashSectorPrev.get(sector.key);
-        if (prevSectorChangeText !== undefined && sectorChangeText !== '—'
-            && sectorChangeText !== prevSectorChangeText) {
-          // Briefly flash the percentage badge in the direction color (the tile stays still).
-          heading.classList.add(flashClassFor(sectorColor.tone));
+        const sectorChanged = prevSectorChangeText !== undefined && sectorChangeText !== '—'
+          && sectorChangeText !== prevSectorChangeText;
+        if (sectorChanged) {
+          // Pulse the whole sector row together: sector tile and every stock tile.
+          row.className += ' industry-map-row-' + flashClassFor(sectorColor.tone);
         }
         industryFlashSectorPrev.set(sector.key, sectorChangeText);
         heading.append(label, change);
@@ -484,9 +496,9 @@
             stockChange.textContent = stockChangeText;
             const stockFlashKey = industrySymbol(stock.symbol);
             const prevStockChangeText = industryFlashStockPrev.get(stockFlashKey);
-            if (prevStockChangeText !== undefined && stockChangeText !== '—'
+            if (!sectorChanged && prevStockChangeText !== undefined && stockChangeText !== '—'
                 && stockChangeText !== prevStockChangeText) {
-              // Briefly flash the percentage badge in the direction color (the tile stays still).
+              // Keep individual stock pulses when its sector ETF itself did not move.
               stockTile.classList.add(flashClassFor(color.tone));
             }
             industryFlashStockPrev.set(stockFlashKey, stockChangeText);
@@ -512,6 +524,24 @@
         row.append(heading, stocks);
         list.appendChild(row);
       });
+
+      // FLIP: rows that changed rank slide from their previous vertical
+      // position to the new one, like a headline list reordering.
+      if (previousRowTops.size && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== true) {
+        [...list.children].forEach((row) => {
+          const key = row.dataset?.industrySectorKey;
+          const previousTop = previousRowTops.get(key);
+          const nextTop = row.getBoundingClientRect?.().top;
+          const deltaY = previousTop - nextTop;
+          if (Number.isFinite(previousTop) && Number.isFinite(nextTop)
+              && Math.abs(deltaY) > 1 && typeof row.animate === 'function') {
+            row.animate(
+              [{ transform: 'translateY(' + deltaY + 'px)' }, { transform: 'translateY(0)' }],
+              { duration: 1000, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+            );
+          }
+        });
+      }
     };
     const renderIndustryMap = (data) => {
       if (industryMapElement) renderIndustryMapFor(data, industryMapElement);

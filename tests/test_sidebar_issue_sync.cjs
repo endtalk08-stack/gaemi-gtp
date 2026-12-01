@@ -17,6 +17,7 @@ class Element {
     this.children = [];
     this.listeners = {};
     this.classList = { toggle() {}, add() {}, remove() {} };
+    this.animations = [];
     this.style = {};
     this.hidden = false;
     this.isConnected = true;
@@ -55,6 +56,10 @@ class Element {
     this.children.forEach((node) => { node.parentElement = this; });
   }
   contains(child) { return this.children.some((node) => node === child || node.contains?.(child)); }
+  getBoundingClientRect() {
+    return { top: this.parentElement ? this.parentElement.children.indexOf(this) * 40 : 0 };
+  }
+  animate(keyframes, options) { this.animations.push({ keyframes, options }); }
   getClientRects() {
     let current = this;
     while (current) {
@@ -381,13 +386,21 @@ test('industry tiles follow fresh ETF returns and reorder on quote updates', asy
     ({ symbol, price: 100, change_pct, received_at_ms: 1_000_000, stale });
   const firstNames = () => app.industryMap.children.slice(0, 3)
     .map((row) => row.children[0].children[0].textContent);
+  const rowFor = (name) => app.industryMap.children.find(row =>
+    row.children[0]?.children[0]?.textContent === name);
   app.industryQuotes([quote('XBI', 3), quote('XLK', 1.75), quote('XLU', -2), quote('XLF', 9, true)]);
   assert.deepEqual(firstNames(), ['바이오', '정보기술', '유틸리티']);
+  assert.match(rowFor('바이오').className, /industry-map-row-flash-up/,
+    'an ETF return change pulses the whole sector row');
   const handles = () => app.industryMap.children.filter(row => row.children[0].dataset.widgetDragHandle === 'industry').map(row => row.children[0].children[0].textContent);
   assert.deepEqual(handles(), ['바이오']);
   app.industryQuotes([quote('XLU', 4), quote('XBI', 3), quote('XLK', 1.75)]);
   assert.deepEqual(firstNames(), ['유틸리티', '바이오', '정보기술']);
   assert.deepEqual(handles(), ['유틸리티']);
+  assert.match(rowFor('유틸리티').className, /industry-map-row-flash-up/);
+  assert.ok(rowFor('유틸리티').animations.length > 0,
+    'a sector that changes rank slides vertically to its new position');
+  assert.equal(rowFor('유틸리티').dataset.industrySectorKey, 'utilities');
 });
 
 test('newly stored Eli Lilly issue updates its sidebar row without fetching rankings again', async () => {
@@ -614,4 +627,22 @@ test('market list keeps readable original font sizes', () => {
   assert.match(sidebarCss, /\.market-stock-name\s*\{\s*font-size:\s*13px/);
   assert.match(sidebarCss, /\.market-stock-price\s*\{[^}]*font-size:\s*13px/);
   assert.match(sidebarCss, /\.market-stock-third \[data-stock-issue\][\s\S]*font-size:\s*13px/);
+});
+
+
+test('industry rows use whole-row pulse and honor reduced motion', () => {
+  assert.ok(sidebarCss.includes('.industry-map-row.industry-map-row-flash-up > .industry-map-sector'));
+  assert.ok(sidebarCss.includes('.industry-map-row.industry-map-row-flash-down .industry-map-stock'));
+  assert.ok(sidebarCss.includes('@media (prefers-reduced-motion: reduce)'));
+  assert.ok(sidebarSource.includes("window.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== true"));
+  assert.ok(sidebarSource.includes("{ duration: 1000, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }"));
+  assert.match(sidebarCss, /industry-tile-flash-up 3\.5s ease-out/);
+  assert.match(sidebarCss, /background-color: #56303B/);
+  for (const tone of ['up', 'down', 'flat']) {
+    const frames = sidebarCss.split('@keyframes gtp-industry-tile-flash-' + tone + ' {')[1].split('\n}')[0];
+    const shadows = [...frames.matchAll(/box-shadow:\s*([^;]+);/g)].map(match => match[1]);
+    assert.deepEqual(shadows, ['none', 'none', 'none'], 'pulse must not draw a border or glow');
+  }
+  assert.match(sidebarCss, /industry-tile-flash-down 3\.5s ease-out/);
+  assert.ok(!sidebarSource.includes('industry-map-row-rank-'));
 });
