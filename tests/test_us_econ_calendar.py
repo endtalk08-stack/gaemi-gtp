@@ -120,6 +120,11 @@ class EventPollScheduleTest(unittest.TestCase):
                                             job._needs_economic_actual), [item])
         job.mark_poll_attempt(late_state, [item], when + dt.timedelta(minutes=17))
         self.assertEqual(late_state["nfp"]["next_index"], 6)
+        job.mark_poll_failure(late_state, [item], when + dt.timedelta(minutes=17))
+        self.assertEqual(job.poll_due_items([item], late_state, when + dt.timedelta(minutes=17, seconds=30),
+                                            job._needs_economic_actual), [])
+        self.assertEqual(job.poll_due_items([item], late_state, when + dt.timedelta(minutes=18),
+                                            job._needs_economic_actual), [item])
 
 
 class IndependentReleasePollingTest(unittest.TestCase):
