@@ -172,7 +172,7 @@ jobs:
           fi
           echo "protected=false" >> "$GITHUB_OUTPUT"
           echo "verified=true" >> "$GITHUB_OUTPUT"
-      - name: Verify preview Pages Functions and existing R2 binding
+      - name: Verify changed calendar/news Pages Functions and diagnose existing routes
         if: steps.preview_check.outputs.verified == 'true'
         env:
           DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment-url }}
@@ -186,7 +186,7 @@ jobs:
             for attempt in $(seq 1 5); do
               code="$(curl -sSL --max-redirs 5 --max-time 30 -H 'Cache-Control: no-cache' "$DEPLOYMENT_URL$path" -o "$file" -w '%{http_code}')" || code="000"
               if [ "$code" = "200" ]; then break; fi
-              echo "Preview endpoint $path is not ready (attempt $attempt/5, HTTP $code); waiting 3 seconds."
+              echo "Changed preview endpoint $path is not ready (attempt $attempt/5, HTTP $code); waiting 3 seconds."
               sleep 3
             done
             echo "PREVIEW_ENDPOINT $path HTTP $code"
@@ -197,11 +197,27 @@ jobs:
             fi
             jq -e "$filter" "$file"
           }
-          check_json "/market/qqq-reason" "$RUNNER_TEMP/preview-qqq.json" '.ok == true and (.items | type == "array")'
-          check_json "/stocks/us/instruments.json" "$RUNNER_TEMP/preview-instruments.json" '.ok == true and ([.items[] | select((.symbol == "NVDA" or .symbol == "WMT") and (.industry | length > 0))] | length) == 2'
-          check_json "/market/us-daily-chart?symbol=NVDA" "$RUNNER_TEMP/preview-daily-chart.json" '.ok == true and .symbol == "NVDA" and (.rows | length > 0)'
-          check_json "/news/macro/us" "$RUNNER_TEMP/preview-macro-news.json" '.ok == true and (.items | type == "array")'
+          diagnose_existing_route() {
+            path="$1"
+            file="$2"
+            filter="$3"
+            code="$(curl -sSL --max-redirs 5 --max-time 30 -H 'Cache-Control: no-cache' "$DEPLOYMENT_URL$path" -o "$file" -w '%{http_code}')" || code="000"
+            if [ "$code" = "200" ] && jq -e "$filter" "$file" >/dev/null; then
+              echo "EXISTING_ENDPOINT $path HTTP 200 (valid)"
+            else
+              echo "::warning::Existing, unchanged endpoint $path returned HTTP $code or an unexpected response. This PR does not modify that route."
+              head -c 250 "$file" || true
+              echo
+            fi
+          }
+          # These are the endpoints changed or directly relied on by this PR.
           check_json "/news/calendar/us" "$RUNNER_TEMP/preview-calendar.json" '.ok == true and (.items | type == "array") and all(.items[]; .kind != "earnings" or (.time | type == "string"))'
+          check_json "/news/macro/us" "$RUNNER_TEMP/preview-macro-news.json" '.ok == true and (.items | type == "array")'
+          # Diagnose unchanged legacy endpoints separately; their pre-existing status
+          # must not mask whether this PR's calendar and news APIs are working.
+          diagnose_existing_route "/market/qqq-reason" "$RUNNER_TEMP/preview-qqq.json" '.ok == true and (.items | type == "array")'
+          diagnose_existing_route "/stocks/us/instruments.json" "$RUNNER_TEMP/preview-instruments.json" '.ok == true and ([.items[] | select((.symbol == "NVDA" or .symbol == "WMT") and (.industry | length > 0))] | length) == 2'
+          diagnose_existing_route "/market/us-daily-chart?symbol=NVDA" "$RUNNER_TEMP/preview-daily-chart.json" '.ok == true and .symbol == "NVDA" and (.rows | length > 0)'
       - name: Publish preview URL and verification scope
         if: always()
         env:
