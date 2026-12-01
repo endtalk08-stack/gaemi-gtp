@@ -170,25 +170,24 @@ jobs:
           DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment-url }}
         run: |
           set -euo pipefail
-          for path in "/market/qqq-reason" "/stocks/us/instruments.json" "/market/us-daily-chart?symbol=NVDA" "/news/macro/us" "/news/calendar/us"; do
-            code="$(curl -sSL --max-redirs 5 --max-time 20 -H 'Cache-Control: no-cache' "$DEPLOYMENT_URL$path" -o "$RUNNER_TEMP/preview-endpoint.json" -w '%{http_code}')"
+          check_json() {
+            path="$1"
+            file="$2"
+            filter="$3"
+            code="$(curl -sSL --retry 3 --retry-all-errors --max-redirs 5 --max-time 30 -H 'Cache-Control: no-cache' "$DEPLOYMENT_URL$path" -o "$file" -w '%{http_code}')"
             echo "PREVIEW_ENDPOINT $path HTTP $code"
             if [ "$code" != "200" ]; then
-              head -c 400 "$RUNNER_TEMP/preview-endpoint.json" || true
+              head -c 400 "$file" || true
               echo
-              exit 1
+              return 1
             fi
-          done
-          curl -fsS --retry 3 --max-time 20 "$DEPLOYMENT_URL/market/qqq-reason" |
-            jq -e '.ok == true and (.items | type == "array")'
-          curl -fsS --retry 3 --max-time 20 "$DEPLOYMENT_URL/stocks/us/instruments.json" |
-            jq -e '.ok == true and ([.items[] | select((.symbol == "NVDA" or .symbol == "WMT") and (.industry | length > 0))] | length) == 2'
-          curl -fsS --retry 3 --max-time 20 "$DEPLOYMENT_URL/market/us-daily-chart?symbol=NVDA" |
-            jq -e '.ok == true and .symbol == "NVDA" and (.rows | length > 0)'
-          curl -fsS --retry 3 --max-time 20 "$DEPLOYMENT_URL/news/macro/us" |
-            jq -e '.ok == true and (.items | type == "array")'
-          curl -fsS --retry 3 --max-time 20 "$DEPLOYMENT_URL/news/calendar/us" |
-            jq -e '.ok == true and (.items | type == "array") and all(.items[]; .kind != "earnings" or (.time | type == "string"))'
+            jq -e "$filter" "$file"
+          }
+          check_json "/market/qqq-reason" "$RUNNER_TEMP/preview-qqq.json" '.ok == true and (.items | type == "array")'
+          check_json "/stocks/us/instruments.json" "$RUNNER_TEMP/preview-instruments.json" '.ok == true and ([.items[] | select((.symbol == "NVDA" or .symbol == "WMT") and (.industry | length > 0))] | length) == 2'
+          check_json "/market/us-daily-chart?symbol=NVDA" "$RUNNER_TEMP/preview-daily-chart.json" '.ok == true and .symbol == "NVDA" and (.rows | length > 0)'
+          check_json "/news/macro/us" "$RUNNER_TEMP/preview-macro-news.json" '.ok == true and (.items | type == "array")'
+          check_json "/news/calendar/us" "$RUNNER_TEMP/preview-calendar.json" '.ok == true and (.items | type == "array") and all(.items[]; .kind != "earnings" or (.time | type == "string"))'
       - name: Publish preview URL and verification scope
         if: always()
         env:
