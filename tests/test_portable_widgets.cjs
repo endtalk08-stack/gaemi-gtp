@@ -161,11 +161,13 @@ test('embedded gaemiGTP market sidebar stays visible and each market tab owns it
   assert.equal(market.querySelectorAll('[data-info-tab-action]').length, 3);
   assert.ok(market.querySelector('#marketIndustryWidgetSlot'));
   assert.ok(market.querySelector('#marketRankingList'));
-  const saved = Object.fromEntries(['gaemiGTP_central_widget_dock_v1','gaemiGTP_widget_placements_v1','gaemiGTP_widget_left_tabs_v1'].map(key => [key, w.localStorage.getItem(key)]));
+  assert.equal(w.localStorage.getItem('gaemiGTP_market_sidebar_tab_v1'), 'realtime');
+  const saved = Object.fromEntries(['gaemiGTP_central_widget_dock_v1','gaemiGTP_widget_placements_v1','gaemiGTP_widget_left_tabs_v1','gaemiGTP_market_sidebar_tab_v1'].map(key => [key, w.localStorage.getItem(key)]));
   assert.deepEqual(JSON.parse(saved.gaemiGTP_widget_left_tabs_v1), {qqq:'realtime',spy:'industry',dia:'value'});
   const second = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   for (const [key, value] of Object.entries(saved)) second.window.localStorage.setItem(key, value);
   const restoredDock = boot(second.window);
+  assert.equal(second.window.document.querySelector('[data-info-tab-action="realtime"]').getAttribute('aria-pressed'), 'true');
   for (const [id, name] of [['qqq', 'realtime'], ['spy', 'industry'], ['dia', 'value']]) {
     const restored = second.window.document.querySelector('[data-central-widget-id="' + id + '"]');
     assert.equal(restoredDock.getPlacement(id), 'left');
