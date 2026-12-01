@@ -4,8 +4,10 @@ import json
 import os
 import shlex
 import subprocess
+import sys
 from pathlib import Path
 
+sys.path.insert(0, "/opt/gaemigtp-news/app")
 from backend import us_econ_calendar as job
 
 def load_env(path):
