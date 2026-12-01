@@ -128,6 +128,7 @@
     const market = 'us';
     let tab = 'value';
     const syncIndustryTabLayout = () => {
+      window.GaemiGTPWidgetDock?.syncLeftTabs?.(tab);
       const mapInLeftSlot = Boolean(industrySlot && industryMapElement
         && industrySlot.contains(industryMapElement));
       if (industrySlot) industrySlot.hidden = tab !== 'industry' || !mapInLeftSlot;

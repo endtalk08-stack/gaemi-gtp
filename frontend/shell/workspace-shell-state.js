@@ -35,7 +35,10 @@
     document.body.classList.toggle('right-panel-closed', !panelOpen);
 
     if (home) home.setAttribute('aria-hidden', homeOpen ? 'false' : 'true');
-    if (market) market.setAttribute('aria-hidden', marketOpen ? 'false' : 'true');
+    if (market) {
+      const embeddedMarketOpen = homeOpen && market.parentElement?.id === 'leftSidebarHomeSectionContent';
+      market.setAttribute('aria-hidden', marketOpen || embeddedMarketOpen ? 'false' : 'true');
+    }
     if (context) context.setAttribute('aria-hidden', contextOpen ? 'false' : 'true');
     if (plugin) plugin.setAttribute('aria-hidden', pluginOpen ? 'false' : 'true');
     if (panel) panel.setAttribute('aria-hidden', panelOpen ? 'false' : 'true');
