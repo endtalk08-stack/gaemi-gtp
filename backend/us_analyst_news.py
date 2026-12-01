@@ -2,9 +2,9 @@
 
 Two kinds, both already Korean and in a fixed shape, rewritten into our sentence (no AI):
   * broker action  "Needham, Reddit 투자의견 ‘매수’ 유지…목표주가 150달러→110달러 하향"
-      -> "레딧, Needham 목표주가 110달러로 내렸어요 (150달러→110달러). 투자의견은 매수 유지예요"
+      -> "레딧 목표주가 하향"
   * consensus      "AXT Inc 12개월 목표주가 82.77달러로 하향, 상승 여력 128%"   (FactSet average)
-      -> "AXT 평균 목표주가가 82.77달러로 내려갔어요. 상승 여력은 128%예요"
+      -> "AXT 평균 목표주가 하향"
 Consensus items are kept only for the companies in backend/us_earnings_names.py (most are small
 caps); broker actions are kept for any US stock (a few a day).
 """
@@ -28,6 +28,63 @@ BROKER = re.compile(
     r"(?:…목표주가 (?:(?P<p0>[\d.,]+)달러→)?(?P<p1>[\d.,]+)달러(?: (?P<pact>상향|하향|유지|제시))?)?")
 CONSENSUS = re.compile(
     r"^(?P<company>.+?) 12개월 목표주가 (?P<price>[\d.,]+)달러로 (?P<act>상향|하향), 상승 여력 (?P<upside>-?[\d.,]+)%")
+
+
+# Analyst-news display names only; unknown brokers keep their original identity.
+BROKER_KO = {
+    "argus research": "아거스 리서치",
+    "b of a securities": "뱅크오브아메리카 증권",
+    "b. riley securities": "B. 라일리 증권",
+    "bank of america": "뱅크오브아메리카",
+    "barclays": "바클레이스",
+    "bernstein": "번스타인",
+    "bmo capital": "BMO 캐피털",
+    "bofa securities": "뱅크오브아메리카 증권",
+    "btig": "비티아이지",
+    "cantor fitzgerald": "캔터 피츠제럴드",
+    "chardan capital": "차단 캐피털",
+    "cibc": "씨아이비씨",
+    "citigroup": "씨티그룹",
+    "citizens": "시티즌스",
+    "da davidson": "DA 데이비슨",
+    "deutsche bank": "도이치뱅크",
+    "evercore isi group": "에버코어 ISI 그룹",
+    "freedom broker": "프리덤 브로커",
+    "freedom capital markets": "프리덤 캐피털 마켓",
+    "goldman sachs": "골드만삭스",
+    "guggenheim": "구겐하임",
+    "hc wainwright & co.": "HC 웨인라이트",
+    "hsbc": "에이치에스비씨",
+    "jefferies": "제프리스",
+    "jp morgan": "JP모건",
+    "jpmorgan": "JP모건",
+    "keefe": "키프",
+    "keybanc": "키뱅크",
+    "lake street": "레이크 스트리트",
+    "leerink partners": "리링크 파트너스",
+    "lifesci capital": "라이프사이 캐피털",
+    "mizuho": "미즈호",
+    "moffettnathanson": "모펫네이선슨",
+    "morgan stanley": "모건스탠리",
+    "needham": "니덤",
+    "oppenheimer": "오펜하이머",
+    "piper sandler": "파이퍼 샌들러",
+    "raymond james": "레이먼드 제임스",
+    "rbc capital": "RBC 캐피털",
+    "rosenblatt": "로젠블랫",
+    "scotiabank": "스코샤뱅크",
+    "stephens & co.": "스티븐스",
+    "stifel": "스티펄",
+    "stonex": "스톤엑스",
+    "susquehanna": "서스퀘하나",
+    "td cowen": "TD 코웬",
+    "tigress financial": "타이그리스 파이낸셜",
+    "truist securities": "트루이스트 증권",
+    "ubs": "유비에스",
+    "wedbush": "웨드부시",
+    "wells fargo": "웰스파고",
+    "wolfe research": "울프 리서치",
+}
 
 
 def fetch(*, api_key=None, opener=urllib.request.urlopen):
@@ -130,22 +187,27 @@ def build(item):
     if m:
         name = analyst_name_for(ticker, m.group("company"))
         firm = m.group("firm").strip()
+        firm = BROKER_KO.get(firm.casefold(), firm)
         rating = (m.group("to") or m.group("from")).strip()
-        rating_note = ("%s→%s %s" % (m.group("from"), m.group("to"), m.group("act")) if m.group("to")
-                       else "%s %s" % (m.group("from"), m.group("act")))
+        act = m.group("act")
         p0, p1, pact = m.group("p0"), m.group("p1"), m.group("pact")
-        if p1 and pact in ("상향", "하향") and p0:
-            verb = "올렸어요" if pact == "상향" else "내렸어요"
-            text = "%s, %s 목표주가 %s달러로 %s (%s달러→%s달러). 투자의견은 %s" % (
-                name, firm, p1, verb, p0, p1, _copula(rating_note))
-            keyword = "목표가 상향" if pact == "상향" else "목표가 하향"
+
+        # The headline is reusable as a concise event label. Rating changes
+        # take precedence over price-target changes; the body retains both.
+        if act in ("상향", "하향"):
+            headline_event = "투자의견 " + act
+        elif act == "신규":
+            headline_event = "신규 투자의견"
+        elif p1 and pact in ("상향", "하향", "유지", "제시"):
+            headline_event = "목표주가 " + pact
         else:
-            text = "%s, %s 투자의견 %s" % (name, firm, _copula(rating_note))
-            if p1:
-                text += " (목표주가 %s달러)" % p1
-            keyword = ""
-        if m.group("to"):
-            keyword = "투자의견 상향" if m.group("act") == "상향" else "투자의견 하향" if m.group("act") == "하향" else keyword
+            headline_event = "투자의견 " + act
+        text = name + " " + headline_event
+
+        # Keep the existing keyword field contract for current consumers.
+        keyword = "목표가 " + pact if p0 and p1 and pact in ("상향", "하향") else ""
+        if m.group("to") and act in ("상향", "하향"):
+            keyword = "투자의견 " + act
         facts = "증권사 %s · 투자의견 %s%s" % (firm, rating, (" · 목표주가 %s달러" % p1) if p1 else "")
         summary = broker_body(name, firm, m.group("from"), m.group("to"), m.group("act"), p0, p1, pact) + " (" + facts
         source_note = "TradingView"
@@ -155,8 +217,7 @@ def build(item):
             return None
         name = analyst_name_for(ticker, m.group("company"))
         up = m.group("act") == "상향"
-        text = "%s 평균 목표주가가 %s달러로 %s. 상승 여력은 %s%%예요" % (
-            name, m.group("price"), "올라갔어요" if up else "내려갔어요", m.group("upside"))
+        text = "%s 평균 목표주가 %s" % (name, m.group("act"))
         facts = "애널리스트 평균 목표주가 %s달러 · 상승 여력 %s%%" % (m.group("price"), m.group("upside"))
         summary = consensus_body(name, m.group("price"), up, m.group("upside")) + " (" + facts
         keyword = "목표가 상향" if up else "목표가 하향"
@@ -164,7 +225,8 @@ def build(item):
     return {
         "id": hashlib.sha1(("analyst:" + str(item.get("id") or title)).encode()).hexdigest()[:16],
         "source": "개미지티피", "category": "투자의견", "title": text,
-        "summary": summary + ", 자료: %s)" % source_note, "url": "", "published_at": when,
+        "summary": summary + ")", "url": "", "published_at": when,
+        "data_source": source_note,
         "tickers": [ticker], "issues": ["#투자의견"], "markets": [], "keyword": keyword,
     }
 
