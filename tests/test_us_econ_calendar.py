@@ -1,7 +1,9 @@
 """US economic calendar: Korean names as the filter, number format, request pacing and daily cap."""
 import datetime as dt
+import io
 import tempfile
 import unittest
+import urllib.parse
 from pathlib import Path
 
 import backend.us_econ_calendar as job
@@ -78,6 +80,46 @@ class EarningsTest(unittest.TestCase):
         self.assertEqual(rows[0]["symbol"], "NASDAQ:NVDA")
         self.assertEqual(rows[0]["time"],
                          dt.datetime.fromtimestamp(EARN[0]["earnings_release_date"], dt.timezone.utc).isoformat().replace("+00:00", "Z"))
+
+    def test_targeted_earnings_request_uses_existing_endpoint_with_symbols(self):
+        captured = {}
+        class Response(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *args): self.close()
+        def opener(request, timeout):
+            captured["query"] = urllib.parse.parse_qs(urllib.parse.urlsplit(request.full_url).query)
+            return Response(b'{"data":{"data":[]}}')
+        self.assertEqual(job.fetch_earnings(NOW, symbols=["NASDAQ:MRVL", "NASDAQ:NVDA"],
+                                            api_key="test", opener=opener), [])
+        self.assertEqual(captured["query"]["symbols"], ["NASDAQ:MRVL,NASDAQ:NVDA"])
+        self.assertNotIn("market", captured["query"])
+
+
+class EventPollScheduleTest(unittest.TestCase):
+    def test_event_relative_offsets_do_not_replay_missed_polls(self):
+        when = dt.datetime(2026, 12, 4, 13, 30, tzinfo=dt.timezone.utc)
+        item = {"id": "nfp", "time": when.isoformat().replace("+00:00", "Z"), "actual": None}
+        poll_state = {}
+        self.assertEqual(job.poll_due_items([item], poll_state, when - dt.timedelta(minutes=1),
+                                            job._needs_economic_actual), [item])
+        job.mark_poll_attempt(poll_state, [item], when - dt.timedelta(minutes=1))
+        self.assertEqual(poll_state["nfp"]["next_index"], 1)
+        self.assertEqual(job.poll_due_items([item], poll_state, when,
+                                            job._needs_economic_actual), [item])
+        job.mark_poll_attempt(poll_state, [item], when)
+        self.assertEqual(job.poll_due_items([item], poll_state, when + dt.timedelta(minutes=1),
+                                            job._needs_economic_actual), [item])
+        job.mark_poll_attempt(poll_state, [item], when + dt.timedelta(minutes=1))
+        self.assertEqual(job.poll_due_items([item], poll_state, when + dt.timedelta(minutes=2),
+                                            job._needs_economic_actual), [])
+        self.assertEqual(job.poll_due_items([item], poll_state, when + dt.timedelta(minutes=3),
+                                            job._needs_economic_actual), [item])
+        # If the service was offline, it makes one catch-up request and jumps to the next future offset.
+        late_state = {}
+        self.assertEqual(job.poll_due_items([item], late_state, when + dt.timedelta(minutes=17),
+                                            job._needs_economic_actual), [item])
+        job.mark_poll_attempt(late_state, [item], when + dt.timedelta(minutes=17))
+        self.assertEqual(late_state["nfp"]["next_index"], 6)
 
 
 class PacingTest(unittest.TestCase):
@@ -187,7 +229,7 @@ class EarningsNewsTest(unittest.TestCase):
             self.earn_calls += 1
             return earn_rows
         if not self.state.exists():
-            job.write_state({"analyst_fetched_at": (release if False else now).isoformat(),
+            job.write_state({"analyst_fetched_at": now.isoformat(),
                              "corp_fetched_at": now.isoformat()}, self.state)
         return job.run(now, fetcher=lambda n: [], upload=lambda p, k: self.uploads.append((k, p)),
                        translate_names=lambda names: names, state_path=self.state,
@@ -207,7 +249,7 @@ class EarningsNewsTest(unittest.TestCase):
         self.assertEqual(self.earn_calls, 2)
         out = self.run_at(release + dt.timedelta(minutes=20), pending)        # inside the window, EPS not in
         self.assertEqual(self.earn_calls, 3)
-        self.assertEqual(self.run_at(release + dt.timedelta(minutes=25), pending)["reason"], "not_due")   # < 15 min
+        self.assertEqual(self.run_at(release + dt.timedelta(minutes=25), pending)["status"], "skipped")  # next event offset not reached
         self.run_at(release + dt.timedelta(minutes=40), reported)
         self.assertEqual(self.earn_calls, 4)
         news = [p for k, p in self.uploads if k == job.NEWS_KEY][-1]["items"]
@@ -222,6 +264,30 @@ class EarningsNewsTest(unittest.TestCase):
         self.run_at(release + dt.timedelta(minutes=60), reported)
         self.assertEqual(self.earn_calls, calls)
         self.assertEqual(len([k for k, _ in self.uploads if k == job.NEWS_KEY]), 1)
+
+
+class PartialEarningsNewsTest(unittest.TestCase):
+    def test_revenue_first_then_eps_updates_same_article_without_moving_its_publish_time(self):
+        now = dt.datetime(2026, 12, 4, 14, 0, tzinfo=dt.timezone.utc)
+        revenue_only = {"id": "er:MRVL:2026-12-04", "time": "2026-12-04T13:30:00Z",
+                        "title": "마벨", "session": "after", "ticker": "MRVL",
+                        "eps_actual": None, "eps_forecast": "1.10",
+                        "revenue": 3155200000, "revenue_forecast": 3154100000}
+        first = job.earnings_news(revenue_only, now)
+        self.assertIn("매출", first["title"])
+        self.assertEqual(first["published_at"], now.isoformat())
+        later = dict(revenue_only, eps_actual="1.11")
+        later_now = now + dt.timedelta(minutes=2)
+        self.assertEqual(job.new_earnings([revenue_only], [later], later_now), [later])
+        update = job.earnings_news(later, later_now)
+        state, uploads = {"news": [first]}, []
+        job.add_news(state, [update], later_now, lambda payload, key: uploads.append((key, payload)))
+        self.assertEqual(len(state["news"]), 1)
+        self.assertEqual(state["news"][0]["published_at"], first["published_at"])
+        self.assertEqual(state["news"][0]["updated_at"], later_now.isoformat())
+        self.assertIn("EPS", state["news"][0]["title"])
+        self.assertEqual(state["news"][0]["event_time"], revenue_only["time"])
+        self.assertEqual(uploads[-1][0], job.NEWS_KEY)
 
 
 class UpcomingNewsTest(unittest.TestCase):
