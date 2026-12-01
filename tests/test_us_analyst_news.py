@@ -37,5 +37,36 @@ class AnalystTest(unittest.TestCase):
         self.assertEqual([r["tickers"] for r in again], [["ANF"]])       # after the first run, older new items count
 
 
+    def test_analyst_only_korean_company_names(self):
+        cases = {
+            "EGP": ("EastGroup Properties", "이스트그룹 프로퍼티스"),
+            "DYN": ("Dyne Therapeutics", "다인 테라퓨틱스"),
+            "USAR": ("USA Rare Earth", "USA 레어어스"),
+            "COMP": ("Compass", "컴패스"),
+            "DG": ("Dollar General", "달러 제너럴"),
+            "IREN": ("IREN", "아이렌"),
+            "HMR": ("Heidmar Maritime Holdings", "하이드마 마리타임"),
+            "GRRR": ("Gorilla Technology", "고릴라 테크놀로지"),
+            "ZION": ("Zions Bancorp", "자이언스 뱅코프"),
+        }
+        for ticker, (english, korean) in cases.items():
+            with self.subTest(ticker=ticker):
+                row = job.build(item(
+                    "Morgan Stanley, %s 투자의견 ‘매수’ 유지" % english,
+                    "NYSE:" + ticker,
+                ))
+                self.assertIsNotNone(row)
+                self.assertTrue(row["title"].startswith(korean + ", "), row["title"])
+                self.assertEqual(row["tickers"], [ticker])
+
+    def test_analyst_name_fallback_preserves_existing_and_unknown_names(self):
+        known = job.build(item(
+            "B. Riley Securities, Zscaler 투자의견 ‘매수’ 유지", "NASDAQ:ZS"))
+        self.assertTrue(known["title"].startswith("지스케일러, "))
+        unknown = job.build(item(
+            "Morgan Stanley, Example Systems 투자의견 ‘매수’ 유지", "NYSE:ZZZZ"))
+        self.assertTrue(unknown["title"].startswith("Example Systems, "))
+
+
 if __name__ == "__main__":
     unittest.main()
