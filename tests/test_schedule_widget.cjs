@@ -31,7 +31,7 @@ test('earnings rows show the exact KST release time and keep session as secondar
   window.GaemiGTPSchedule.setDay(Date.parse('2026-12-02T00:00:00+09:00'));
 
   const row = window.document.querySelector('.gsc-row:not(.gsc-row--head)');
-  assert.ok(row, 'earnings row should render');
+  assert.ok(row, 'earnings row should be visible on the selected KST date');
   assert.equal(row.querySelector('.gsc-time').textContent, '06:05');
   assert.equal(row.querySelector('.gsc-name').firstChild.textContent, '마벨');
   assert.equal(row.querySelector('.gsc-session').textContent, '장 후');
