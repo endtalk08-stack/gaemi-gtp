@@ -58,7 +58,7 @@ jobs:
       - name: Verify portable widget lifecycle
         run: |
           npm install --prefix "$RUNNER_TEMP/widget-validation" jsdom@27.2.0 --no-audit --no-fund
-          NODE_PATH="$RUNNER_TEMP/widget-validation/node_modules" node --test tests/test_portable_widgets.cjs tests/test_market_indicators.cjs tests/test_workspace_state.cjs tests/test_chat_stock_name_route.cjs tests/test_news_widget_ai_tab.cjs tests/test_news_ai_function.mjs
+          NODE_PATH="$RUNNER_TEMP/widget-validation/node_modules" node --test tests/test_portable_widgets.cjs tests/test_market_indicators.cjs tests/test_workspace_state.cjs tests/test_chat_stock_name_route.cjs tests/test_news_widget_ai_tab.cjs tests/test_news_ai_function.mjs tests/test_schedule_widget.cjs
       - name: Build Pages Functions from repository root
         run: npx --yes wrangler@4.167.0 pages functions build functions --project-directory . --outdir "$RUNNER_TEMP/pages-functions"
       - name: Preserve critical application checks
@@ -78,6 +78,9 @@ jobs:
           node --check frontend/shell/left-market-sidebar/market-sidebar.js
           node --check frontend/shell/center-chat/widget-dock/widget-dock.js
           node --check frontend/widgets/market-indicators/market-indicators-widget.js
+          node --check frontend/widgets/schedule/schedule.js
+          node --check frontend/widgets/news/news-widget.js
+          node --check frontend/widgets/news/us-macro-news.js
           python -m py_compile backend/kis_night_futures_feed.py backend/kiwoom_us_top20_api.py
           python -m unittest discover -s tests -p 'test_us_econ_calendar.py' -v
           python -m unittest discover -s tests -p 'test_us_analyst_news.py' -v
