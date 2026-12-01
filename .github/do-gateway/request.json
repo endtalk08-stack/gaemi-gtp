@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "tests/test_us_analyst_news.py",
-  "request_id": "analystnamesverify20261202",
+  "path": "ops/do-gateway/verify_analyst_news_names_20261202.py",
+  "request_id": "analystnamesprodverify20261202",
   "timeout": 120
 }
