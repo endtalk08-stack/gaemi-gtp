@@ -143,3 +143,37 @@ test('macro headlines also carry 개미지티피 own news (no source link) and s
   assert.equal(safe.items.length, 1);
   assert.equal(requested.includes('news/stocks/us/TVNEWS.json'), false);
 });
+
+test('macro widget hides known foreign-only company news without touching analyst or market stories', async () => {
+  const { onRequestGet: macro } = await import('../functions/news/macro/us.js');
+  const rows = [
+    ['foreign earnings', '실적', ['TSM'], '개미지티피'],
+    ['foreign dividend', '재무', ['ASML'], '개미지티피'],
+    ['foreign IPO', '재무', ['NASDAQ:ARM'], '개미지티피'],
+    ['foreign reminder', '일정', ['SHOP'], '개미지티피', ['#실적']],
+    ['foreign contract', '계약', ['NVO'], 'FinancialJuice'],
+    ['multiple foreign', '제품', ['TSM', 'ASML'], 'FinancialJuice'],
+    ['US earnings', '실적', ['NVDA'], '개미지티피'],
+    ['mixed contract', '계약', ['TSM', 'NVDA'], 'FinancialJuice'],
+    ['foreign analyst', '투자의견', ['TSM'], '개미지티피'],
+    ['market news', '정책', ['TSM'], '백악관'],
+    ['economic release', '지표', [], '개미지티피'],
+    ['unknown issuer', '재무', ['UNKNOWN'], '개미지티피'],
+  ].map(([title, category, tickers, source, issues], i) => ({
+    id: i.toString(16).padStart(16, '0'), title, category, tickers, source, issues,
+    url: source === '개미지티피' ? '' : 'https://example.com/news',
+    published_at: '2026-12-01T12:00:00Z'
+  }));
+  const keys = [];
+  const response = await macro({ env: { DATA_R2: { get: async key => {
+    keys.push(key);
+    return { json: async () => ({ ok: true, items: rows.filter(row =>
+      key.endsWith('OWNNEWS.json') ? row.source === '개미지티피' : row.source !== '개미지티피') }) };
+  } } } });
+  assert.equal(response.status, 200);
+  const { items } = await response.json();
+  assert.deepEqual(items.map(row => row.title).sort(), [
+    'US earnings', 'mixed contract', 'foreign analyst', 'market news', 'economic release', 'unknown issuer'
+  ].sort());
+  assert.deepEqual(keys, ['news/stocks/us/MACROFEED.json', 'news/stocks/us/OWNNEWS.json']);
+});
