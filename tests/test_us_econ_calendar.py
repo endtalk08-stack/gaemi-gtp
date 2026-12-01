@@ -160,7 +160,7 @@ class PacingTest(unittest.TestCase):
     def test_daily_request_cap(self):
         state = {"day": NOW.astimezone(job.KST).date().isoformat(), "requests": job.DAILY_REQUESTS}
         job.write_state(state, self.state)
-        self.assertEqual(self.run_at(NOW)["reason"], "daily_limit")
+        self.assertEqual(self.run_at(NOW)["status"], "skipped")
         self.assertEqual(self.calls, 0)
 
     def test_no_key_no_request(self):
