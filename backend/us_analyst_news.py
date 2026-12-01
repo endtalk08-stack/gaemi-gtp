@@ -5,8 +5,9 @@ Two kinds, both already Korean and in a fixed shape, rewritten into our sentence
       -> "레딧, Needham 목표주가 110달러로 내렸어요 (150달러→110달러). 투자의견은 매수 유지예요"
   * consensus      "AXT Inc 12개월 목표주가 82.77달러로 하향, 상승 여력 128%"   (FactSet average)
       -> "AXT 평균 목표주가가 82.77달러로 내려갔어요. 상승 여력은 128%예요"
-Consensus items are kept only for the companies in backend/us_earnings_names.py (most are small
-caps); broker actions are kept for any US stock (a few a day).
+Consensus items still require membership in backend/us_earnings_names.py; broker actions
+are not restricted to that list. Both require the company's fundamental country to be US
+before publication. The listing exchange alone does not establish the company's country.
 """
 from __future__ import annotations
 
@@ -21,6 +22,10 @@ import urllib.request
 API = "https://api.tradingviewapi.com/api/news/stock"
 FIRST_RUN_WINDOW = dt.timedelta(hours=6)      # no backlog flood when the job starts
 SEEN_KEEP = 600
+COMPANY_API = "https://api.tradingviewapi.com/api/market-data/{symbol}/company"
+COUNTRY_TTL = dt.timedelta(days=30)
+COUNTRY_LOOKUPS_PER_RUN = 2  # bounded additional calls, only for eligible new analyst items
+COUNTRY_REQUEST_CEILING = 90  # leave at least 60 requests of the existing 150/day budget for other jobs
 
 BROKER = re.compile(
     r"^(?P<firm>[^,]+), (?P<company>.+?) 투자의견 [‘'](?P<from>[^’']+)[’']"
@@ -45,19 +50,46 @@ def fetch(*, api_key=None, opener=urllib.request.urlopen):
     return items
 
 
+def company_country(symbol, *, api_key=None, opener=urllib.request.urlopen):
+    """Use the issuer's fundamental country, never its listing/market country."""
+    api_key = (api_key or os.environ.get("TRADINGVIEW_API_KEY", "")).strip()
+    if not api_key:
+        raise RuntimeError("tradingview_key_missing")
+    url = COMPANY_API.format(symbol=urllib.parse.quote(symbol, safe=":"))
+    request = urllib.request.Request(url, headers={
+        "Authorization": "Bearer " + api_key, "User-Agent": "gaemiGTP-news/1.0"})
+    with opener(request, timeout=6) as response:
+        payload = json.load(response)
+    if not isinstance(payload, dict) or payload.get("success") is not True:
+        return None
+    data = payload.get("data")
+    if not isinstance(data, dict) or data.get("symbol") != symbol:
+        return None
+    company = data.get("company")
+    if not isinstance(company, dict):
+        return None
+    country = company.get("country_code_fund")
+    return country if isinstance(country, str) and re.fullmatch(r"[A-Z]{2}", country) else None
+
+
 def _copula(word):
     """'유지' -> '유지예요', '하향' -> '하향이에요' (final consonant decides)."""
     from backend.haeyo import _batchim
     return word + ("이에요" if word and _batchim(word[-1]) else "예요")
 
 
-def _ticker(item):
+def _listing_symbol(item):
     for row in item.get("relatedSymbols") or []:
         symbol = str(row.get("symbol") or "")
         exchange, _, ticker = symbol.partition(":")
         if exchange in ("NYSE", "NASDAQ", "AMEX") and ticker:
-            return ticker
+            return symbol
     return None
+
+
+def _ticker(item):
+    symbol = _listing_symbol(item)
+    return symbol.split(":", 1)[1] if symbol else None
 
 
 def _obj(word):
@@ -168,24 +200,61 @@ def build(item):
     }
 
 
-def new_items(items, state, now):
-    """Rows for analyst items not seen before. The first run only takes recent ones."""
+def new_items(items, state, now, *, country_lookup=None):
+    """Publish new analyst items only after verifying issuer country; retry unknowns."""
     seen = state.get("analyst_seen") if isinstance(state.get("analyst_seen"), list) else None
     first = seen is None
     seen = seen or []
     known = set(seen)
+    cache = state.get("analyst_country_cache")
+    cache = cache if isinstance(cache, dict) else {}
+    valid = {}
+    for symbol, entry in cache.items():
+        if not isinstance(entry, dict):
+            continue
+        code = entry.get("code")
+        if not isinstance(code, str) or not re.fullmatch(r"[A-Z]{2}", code):
+            continue
+        try:
+            age = now - dt.datetime.fromisoformat(entry["checked_at"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if dt.timedelta(0) <= age < COUNTRY_TTL:
+            valid[symbol] = entry
+    attempted = {}
+    used = 0
     out = []
+    lookup = country_lookup or company_country
     for item in items:
         key = str(item.get("id") or "")
         if not key or key in known:
             continue
+        row = build(item)
+        if row is None or (first and now - dt.datetime.fromisoformat(row["published_at"]) > FIRST_RUN_WINDOW):
+            known.add(key)
+            seen.append(key)
+            continue
+        symbol = _listing_symbol(item)
+        country = (valid.get(symbol) or {}).get("code")
+        if country is None:
+            if symbol not in attempted:
+                if used >= COUNTRY_LOOKUPS_PER_RUN or state.get("requests", 0) >= COUNTRY_REQUEST_CEILING:
+                    continue
+                used += 1
+                state["requests"] = state.get("requests", 0) + 1
+                try:
+                    attempted[symbol] = lookup(symbol)
+                except Exception as exc:
+                    print("[us-analyst-news] country_lookup_error=%s" % type(exc).__name__, flush=True)
+                    attempted[symbol] = None
+            country = attempted[symbol]
+            if not isinstance(country, str) or not re.fullmatch(r"[A-Z]{2}", country):
+                continue  # fail closed, do not mark seen; retry on a later hourly fetch
+            valid[symbol] = {"code": country, "checked_at": now.isoformat()}
         known.add(key)
         seen.append(key)
-        row = build(item)
-        if row is None:
-            continue
-        if first and now - dt.datetime.fromisoformat(row["published_at"]) > FIRST_RUN_WINDOW:
-            continue
-        out.append(row)
+        if country == "US":
+            out.append(row)
     state["analyst_seen"] = seen[-SEEN_KEEP:]
+    state["analyst_country_cache"] = valid
     return out
