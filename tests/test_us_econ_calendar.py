@@ -220,9 +220,9 @@ class UpcomingNewsTest(unittest.TestCase):
 class MainTest(unittest.TestCase):
     def test_main_does_not_run_tradingview_category_headline_collection(self):
         from unittest.mock import patch
-        with patch.object(job, "run", return_value={"status": "published"}) as calendar_run, \\
-             patch("backend.tv_news_collect.run") as category_collect:
-            self.assertEqual(job.main(), 0)
+        with patch.object(job, "run", return_value={"status": "published"}) as calendar_run:
+            with patch("backend.tv_news_collect.run") as category_collect:
+                self.assertEqual(job.main(), 0)
         calendar_run.assert_called_once()
         category_collect.assert_not_called()
 
