@@ -672,6 +672,11 @@ def poll_due_items(items, poll_state, now, needs_actual):
         if not record:
             due.append(item)
             continue
+        retry_at = _parse_datetime(record.get("retry_at"))
+        if retry_at is not None:
+            if now >= retry_at:
+                due.append(item)
+            continue
         try:
             index = int(record.get("next_index", 0))
         except (TypeError, ValueError):
@@ -698,6 +703,15 @@ def mark_poll_attempt(poll_state, items, now):
                 next_index = index
                 break
         poll_state[key] = {"time": item["time"], "next_index": next_index, "last_at": now.isoformat()}
+
+
+def mark_poll_failure(poll_state, items, now):
+    """Retry a failed due-event API call on the next minute tick, not at the next long offset."""
+    retry_at = (now + dt.timedelta(minutes=1)).isoformat()
+    for item in items or []:
+        record = poll_state.get(item.get("id"))
+        if isinstance(record, dict) and record.get("time") == item.get("time"):
+            record["retry_at"] = retry_at
 
 
 def prune_poll_state(poll_state, items, now, needs_actual):
@@ -828,6 +842,9 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
             except Exception as exc:
                 if economic_full_due:
                     state["economic_refresh_attempted_at"] = now.isoformat()
+                mark_poll_failure(economic_poll,
+                                  _active_poll_items(items, now, _needs_economic_actual) if economic_full_due else economic_due,
+                                  now)
                 print("[us-econ-calendar] fetch_error=%s" % (str(exc) or type(exc).__name__), flush=True)
         else:
             print("[us-econ-calendar] economic_skip=daily_limit", flush=True)
@@ -861,6 +878,8 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
                 print("[us-econ-calendar] earnings_full=%d" % len(earn_rows), flush=True)
             except Exception as exc:
                 state["earnings_refresh_attempted_at"] = now.isoformat()
+                mark_poll_failure(earnings_poll,
+                                  _active_poll_items(earnings, now, _needs_earnings_actual), now)
                 print("[us-econ-calendar] earnings_error=%s" % (str(exc) or type(exc).__name__), flush=True)
         else:
             print("[us-econ-calendar] earnings_skip=daily_limit", flush=True)
@@ -894,6 +913,7 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
                 print("[us-econ-calendar] earnings_poll=%d symbols=%d" %
                       (len(selected), len(batch) if batch else 0), flush=True)
             except Exception as exc:
+                mark_poll_failure(earnings_poll, selected, now)
                 print("[us-econ-calendar] earnings_error=%s" % (str(exc) or type(exc).__name__), flush=True)
 
     # 3) Analyst news remains on its existing hourly cadence and is not part of
