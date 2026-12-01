@@ -1,5 +1,6 @@
 {
-  "operation": "deploy",
-  "path": "backend/us_analyst_names.py",
-  "target": "backend/us_analyst_names.py"
+  "operation": "run",
+  "path": "ops/do-gateway/verify_analyst_names_postdeploy_20261202.py",
+  "request_id": "analystnamescheck20261202",
+  "timeout": 120
 }
