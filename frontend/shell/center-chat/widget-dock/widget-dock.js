@@ -82,7 +82,7 @@
     return slot;
   }
 
-  function moveWidget(id, where, { restoring = false } = {}) {
+  function moveWidget(id, where, { restoring = false, preserveWorkspace = false } = {}) {
     if (!activeIds.includes(id) || !['left', 'center', 'right'].includes(where)) return false;
     const card = cards.get(id);
     if (!card) return false;
@@ -93,25 +93,30 @@
     const target = where === 'center' ? body() : ensurePortableSlot(where, id, leftTab);
     if (!target) return false;
 
-    if (where === 'left') {
-      // The gaemiGTP menu embeds the market sidebar inside the home shell.
-      // Keep that actual parent open instead of hiding it with the widget inside.
-      const market = document.getElementById('leftMarketSidebar');
-      const embedded = market?.parentElement?.id === 'leftSidebarHomeSectionContent';
-      document.body.classList.remove('left-context-open', 'left-plugin-open');
-      if (window.innerWidth < 1024) document.body.classList.remove('right-panel-open', 'right-panel-maximized');
-      document.body.classList.toggle('left-home-open', embedded);
-      document.body.classList.toggle('left-market-open', !embedded);
-    } else if (where === 'right') {
-      if (window.innerWidth < 1024) {
-        document.body.classList.remove('left-market-open', 'left-home-open', 'left-context-open', 'left-plugin-open');
+    // Adding a widget from the plugin catalog must not navigate away from the
+    // catalog or switch the active center/side panel. Explicit drag-and-drop
+    // still uses the normal workspace transitions.
+    if (!preserveWorkspace) {
+      if (where === 'left') {
+        // The gaemiGTP menu embeds the market sidebar inside the home shell.
+        // Keep that actual parent open instead of hiding it with the widget inside.
+        const market = document.getElementById('leftMarketSidebar');
+        const embedded = market?.parentElement?.id === 'leftSidebarHomeSectionContent';
+        document.body.classList.remove('left-context-open', 'left-plugin-open');
+        if (window.innerWidth < 1024) document.body.classList.remove('right-panel-open', 'right-panel-maximized');
+        document.body.classList.toggle('left-home-open', embedded);
+        document.body.classList.toggle('left-market-open', !embedded);
+      } else if (where === 'right') {
+        if (window.innerWidth < 1024) {
+          document.body.classList.remove('left-market-open', 'left-home-open', 'left-context-open', 'left-plugin-open');
+        }
+        document.body.classList.add('right-panel-open');
+      } else if (window.innerWidth < 1024) {
+        document.body.classList.remove(
+          'left-market-open', 'left-home-open', 'left-context-open', 'left-plugin-open',
+          'right-panel-open', 'right-panel-maximized'
+        );
       }
-      document.body.classList.add('right-panel-open');
-    } else if (window.innerWidth < 1024) {
-      document.body.classList.remove(
-        'left-market-open', 'left-home-open', 'left-context-open', 'left-plugin-open',
-        'right-panel-open', 'right-panel-maximized'
-      );
     }
 
     target.appendChild(card);
@@ -121,7 +126,7 @@
     syncLeftTabs();
     savePlacements();
     saveState();
-    if (where === 'left' && id === 'industry') {
+    if (where === 'left' && id === 'industry' && !preserveWorkspace) {
       window.GaemiGTPMarketSidebar?.selectIndustryTab?.();
     }
     window.GaemiGTPWorkspaceShellState?.apply?.();
@@ -606,7 +611,7 @@
     if (target) target.textContent = captionHeadline;
   }
 
-  function render() {
+  function render({ preserveWorkspace = false } = {}) {
     const dock = root();
     const bodyEl = body();
     if (!dock || !bodyEl) return;
@@ -728,7 +733,7 @@
       cards.set(id, card);
       addCardActions(card, id);
       bodyEl.appendChild(card);
-      moveWidget(id, placements.get(id) || 'center', { restoring: true });
+      moveWidget(id, placements.get(id) || 'center', { restoring: true, preserveWorkspace });
     }
     syncLeftTabs();
     dock.dataset.count = String(bodyEl.children.length);
@@ -1004,12 +1009,10 @@
       window.dispatchEvent(new CustomEvent('gaemi:market-widget-placement'));
       void refreshMarketEtfSnapshot();
     }
-    render();
-    if (placements.get(id) === 'left') {
-      const tab = leftTabs.get(id) || 'value';
-      activeLeftTab = tab;
-      window.GaemiGTPMarketSidebar?.selectTab?.(tab);
-    }
+    // Keep the plugin catalog and the user's current workspace visible.
+    // The widget is still placed in its configured slot, but adding it is not
+    // a request to navigate to that slot.
+    render({ preserveWorkspace: true });
     window.GaemiGTPPluginSidebar?.render?.();
     return true;
   }
