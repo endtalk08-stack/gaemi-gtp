@@ -326,7 +326,7 @@ class AnalystTest(unittest.TestCase):
                 self.assertEqual(row["data_source"], "TradingView")
                 self.assertEqual(row["source"], "개미지티피")
         row = job.build(item("Unknown Broker, Reddit 투자의견 ‘매수’ 유지", "NYSE:RDDT"))
-        self.assertEqual(row["title"], "Unknown Broker 증권사가 레딧 투자의견 매수는 유지했어요.")
+        self.assertEqual(row["title"], "Unknown Broker 증권사가 레딧에 대한 투자의견 매수를 유지했어요.")
         self.assertEqual(row["summary"], "")
         self.assertEqual(job.BROKER_KO.get("jefferies"), "제프리스")
 
