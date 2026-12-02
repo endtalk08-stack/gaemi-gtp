@@ -141,6 +141,11 @@ def _topic_particle(word):
     return "은" if word and _batchim(word[-1]) else "는"
 
 
+def _object_particle(word):
+    from backend.haeyo import _batchim
+    return "을" if word and _batchim(word[-1]) else "를"
+
+
 def _num(text):
     return float(str(text).replace(",", ""))
 
@@ -179,16 +184,16 @@ def broker_body(name, firm, rating_from, rating_to, act, p0, p1, pact):
         else:
             out.append("%s투자의견을 %s에서 %s 변경했어요." % (lead, rating_from, _ro_plain(rating_to)))
     elif act == "신규":
-        out.append("%s투자의견은 %s로 새로 제시했어요." % (lead, rating_from))
+        out.append("%s투자의견은 %s 새로 제시했어요." % (lead, _ro_plain(rating_from)))
     elif act == "상향":
-        out.append("%s투자의견을 %s로 상향했어요." % (lead, rating_from))
+        out.append("%s투자의견을 %s 상향했어요." % (lead, _ro_plain(rating_from)))
     elif act == "하향":
-        out.append("%s투자의견을 %s로 하향했어요." % (lead, rating_from))
+        out.append("%s투자의견을 %s 하향했어요." % (lead, _ro_plain(rating_from)))
     elif rating_from:
         if out:
             out.append("투자의견 %s%s 유지했어요." % (rating_from, _topic_particle(rating_from)))
         else:
-            out.append("%s투자의견 %s를 유지했어요." % (lead, rating_from))
+            out.append("%s투자의견 %s%s 유지했어요." % (lead, rating_from, _object_particle(rating_from)))
     return " ".join(out)
 
 
