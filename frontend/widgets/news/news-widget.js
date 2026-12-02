@@ -23,7 +23,8 @@
   const OWN_MAIN = ['ETF'];   // 대분류 without 소분류 (ETF + 비트코인 news)
   const mainOf = item => OWN_MAIN.includes(subOf(item)) ? subOf(item) : (subOf(item) === '시장' || SUBS['시장'].includes(subOf(item))) ? '시장' : '종목';
   // 속보: a one-line headline (no summary; the detail may still show the original wording).
-  const isFlash = item => !String(item.summary||'').trim();
+  // Keep generated own news in its existing category; only external one-line RSS items are breaking news.
+  const isFlash = item => item?.source !== '개미지티피' && !String(item.summary||'').trim();
   // Real articles only: setItems() supplies news; 개미지티피 articles come from the AI loader.
   let items = [];
   const favoriteTickers = new Set();

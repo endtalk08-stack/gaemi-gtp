@@ -135,7 +135,7 @@ test('own analyst and earnings news show the complete headline and plain related
     ['실적', '실적예상치상회', 'EPS예상치상회', '매출예상치상회']);
 });
 
-test('legacy own news loaded from the macro R2 feed is rendered as a flash headline', async (t) => {
+test('legacy own news stays in its existing stock opinion category, not breaking news', async (t) => {
   const { root, w } = await widget(t);
   w.GaemiGTPUsMacroNews.newsItems = () => [{
     id: 'macro:legacy-mrvl', source: '개미지티피', category: '투자의견',
@@ -146,6 +146,10 @@ test('legacy own news loaded from the macro R2 feed is rendered as a flash headl
     published_at: '2026-12-02T08:00:00Z', keyword: '목표가 상향'
   }];
   w.GaemiGTPNewsWidget.setItems([]);
+  root.querySelector('[data-gnw-cat="속보"]').click();
+  assert.equal(root.querySelector('[data-gnw-open="macro:legacy-mrvl"]'), null,
+    'generated own news must not appear in breaking news');
+  root.querySelector('[data-gnw-cat="종목"]').click();
   root.querySelector('[data-gnw-sub="투자의견"]').click();
   const row = root.querySelector('[data-gnw-open="macro:legacy-mrvl"]');
   assert.ok(row, 'the existing R2 own-news row remains in the news list');
