@@ -1,3 +1,6 @@
 {
-  "operation": "status"
+  "operation": "run",
+  "path": "ops/do-gateway/inspect_us_ai_nvda_test_20261203.py",
+  "request_id": "usai-nvda-verify-20261203",
+  "timeout": 120
 }
