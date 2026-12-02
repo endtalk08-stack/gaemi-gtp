@@ -22,11 +22,11 @@ def article(title, hours_ago, url_id, source="연합뉴스", description="요약
 
 GOOD = {
     "stories": [
-        {"type": "reason", "tag": "#AI메모리공급확대",
+        {"type": "reason", "tag": "#AI 메모리 공급 확대",
          "lines": ["마이크론의 AI 메모리 공급 확대 소식이 전해졌어요.",
                    "데이터센터 고객사의 수요와 맞물려 메모리 업황 기대를 키우는 내용이에요."],
          "hashtags": ["#HBM", "#데이터센터"], "source_ids": [1]},
-        {"type": "issue", "tag": "#차세대HBM기술경쟁",
+        {"type": "issue", "tag": "#차세대 HBM 기술 경쟁",
          "lines": ["메모리 업체들이 차세대 HBM 기술 개발 경쟁을 이어가고 있어요.",
                    "기술 전환 속도와 공급 능력이 관련 기업들의 중장기 경쟁력에 영향을 줄 수 있어요."],
          "hashtags": ["#반도체산업"], "source_ids": [2]}
@@ -35,7 +35,7 @@ GOOD = {
 }
 NEWS = {
     "stories": [
-        {"type": "issue", "tag": "#AI광고심의",
+        {"type": "issue", "tag": "#AI 광고 심의",
          "lines": ["공정위가 아이폰 AI 기능 광고를 심의한다는 소식이 있어요.",
                    "AI 기능 설명과 실제 제공 범위가 쟁점이 될 수 있어요."],
          "hashtags": ["#애플인텔리전스"], "source_ids": [1]}
@@ -207,7 +207,7 @@ class RunTest(unittest.TestCase):
         self.assertTrue(self.uploads[2][1]["complete"])
         mu = self.uploads[0][1]
         self.assertEqual([story["type"] for story in mu["stories"]], ["reason", "issue"])
-        self.assertEqual(mu["stories"][0]["tag"], "#AI메모리공급확대")
+        self.assertEqual(mu["stories"][0]["tag"], "#AI 메모리 공급 확대")
         self.assertEqual(mu["change_pct"], 6.26)                      # number from Kiwoom, not the model
         self.assertEqual(mu["stories"][0]["sources"][0]["url"], "https://news.example/1")   # stored, not shown
         self.assertEqual(len(mu["stories"]), 2)
