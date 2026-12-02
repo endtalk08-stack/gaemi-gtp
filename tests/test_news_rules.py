@@ -94,11 +94,26 @@ class CollectorTest(unittest.TestCase):
                          "Saudi-led coalition: intercepts and destroys two ballistic missiles launched by Houthis",
                          "OpenAI countersues Apple for stealing trade secrets - FT. $AAPL", "MOC Imbalance"))
         items = self.uploads[-1]["items"]
-        self.assertEqual(len(items), 2)
-        apple = next(i for i in items if i["tickers"] == ["AAPL"])
-        self.assertEqual(apple["category"], "법률")
-        self.assertNotIn("$AAPL", apple["title_en"])
-        self.assertEqual(apple["source"], "FinancialJuice")
+        # Individual company headlines are filtered before translation; broad market
+        # wire headlines remain available to the breaking-news feed.
+        self.assertEqual(len(items), 1)
+        self.assertTrue(all(not item["tickers"] for item in items))
+        self.assertEqual(items[0]["source"], "FinancialJuice")
+        self.assertIn("Saudi-led coalition", items[0]["title_en"])
+
+    def test_financialjuice_drops_company_earnings_and_other_stock_news_before_translation(self):
+        rows = job.parse_feed(rss(
+            "Salesforce reports quarterly earnings and raises revenue guidance $CRM",
+            "Apple price target raised by analyst to $300 $AAPL",
+            "NVIDIA announces new product launch $NVDA",
+            "Microsoft signs cloud contract with major customer $MSFT",
+            "US CPI rises more than expected, lifting Treasury yields",
+            "Fed signals rates will remain higher for longer"
+        ), "FinancialJuice", None, "rules", NOW)
+        self.assertEqual(len(rows), 3)
+        self.assertTrue(all(not row["tickers"] for row in rows))
+        self.assertEqual({row["category"] for row in rows}, {"지표", "연준"})
+        self.assertEqual(self.sent, [])
 
     def test_daily_budget_is_monthly_limit_over_31_days(self):
         long_titles = ["US Retail Sales %d rose more than expected in a long headline about consumers" % i
