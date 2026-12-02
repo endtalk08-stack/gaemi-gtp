@@ -129,23 +129,25 @@ def dividend_news(item):
     pct = ("%.1f" % (abs(amount - prev) / prev * 100)).rstrip("0").rstrip(".")
     word = "인상" if up else "인하"
     title = "%s, 배당금 %s달러→%s달러로 %s%% %s" % (item["name"], _money(prev), _money(amount), pct, word)
-    body = "주당 배당금을 %s달러에서 %s달러로 %s%% %s. 배당락일은 %s" % (
-        _money(prev), _money(amount), pct, "올렸어요" if up else "내렸어요", _day(item["ex_ts"]))
+    body = "%s 주당 배당금을 %s달러에서 %s달러로 %s%% %s. 배당락일은 %s" % (
+        _topic(item["name"]), _money(prev), _money(amount), pct,
+        "올렸어요" if up else "내렸어요", _day(item["ex_ts"]))
     body += (", 지급일은 %s이에요." % _day(item["pay_ts"])) if item.get("pay_ts") else "이에요."
     if isinstance(item.get("yield"), (int, float)) and item["yield"] > 0:
         body += " 배당수익률은 %s%%예요." % ("%.2f" % item["yield"]).rstrip("0").rstrip(".")
     return {"id": hashlib.sha1(("div:" + item["id"]).encode()).hexdigest()[:16], "source": "개미지티피",
-            "category": "재무", "title": title, "summary": "%s %s (자료: TradingView)" % (_topic(item["name"]), body), "url": "",
+            "category": "재무", "title": body, "summary": "", "url": "",
             "published_at": dt.datetime.now(dt.timezone.utc).isoformat(), "tickers": [item["ticker"]],
-            "issues": ["#배당"], "markets": [], "keyword": "배당 " + word}
+            "issues": ["배당"], "markets": [], "keyword": "배당 " + word}
 
 
 def ipo_news(item):
     if not isinstance(item.get("price"), (int, float)):
         return None
     where = EXCHANGES.get(item["exchange"], item["exchange"])
-    title = "%s(%s), %s 상장…공모가 %s달러" % (item["name"], item["ticker"], where, _price(item["price"]))
-    parts = ["%s %s에 상장했어요." % (_day(item["ts"]), where)]
+    title = ""
+    parts = ["%s(%s)가 %s %s에 상장했어요." % (
+        item["name"], item["ticker"], _day(item["ts"]), where)]
     if item.get("price_range"):
         lo, _, hi = item["price_range"].partition("-")
         try:
@@ -163,10 +165,11 @@ def ipo_news(item):
         money.append("상장 시가총액은 %s" % _usd_big(item["mcap"]))
     if money:
         parts.append(", ".join(money) + "예요.")
+    title = " ".join(parts)
     return {"id": hashlib.sha1(("ipo:" + item["id"]).encode()).hexdigest()[:16], "source": "개미지티피",
-            "category": "재무", "title": title, "summary": " ".join(parts) + " (자료: TradingView)", "url": "",
+            "category": "재무", "title": title, "summary": "", "url": "",
             "published_at": dt.datetime.now(dt.timezone.utc).isoformat(), "tickers": [item["ticker"]],
-            "issues": ["#IPO"], "markets": [], "keyword": "IPO"}
+            "issues": ["IPO"], "markets": [], "keyword": "IPO"}
 
 
 def update(state, now, start, end, *, dividend_fetcher=None, ipo_fetcher=None):
