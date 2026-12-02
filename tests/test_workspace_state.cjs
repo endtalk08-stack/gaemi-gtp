@@ -120,6 +120,27 @@ test('left sidebar width is clamped between 360px and the shared 25 percent maxi
   dom.window.close();
 });
 
+test('left sidebar initializes to 360px and restores a saved desktop width', () => {
+  const dom = new JSDOM(`
+    <body>
+      <div id="leftNavRail"></div>
+      <div id="leftPanelResizer"></div>
+      <div id="rightPanel"></div>
+      <div id="rightPanelResizer"></div>
+    </body>`, { url: 'https://gaemigtp-main.pages.dev', runScripts: 'outside-only' });
+  const w = dom.window;
+  Object.defineProperty(w, 'innerWidth', { value: 1920, configurable: true });
+  w.document.getElementById('leftNavRail').getBoundingClientRect = () => ({ width: 58 });
+  w.eval(leftResizerSource);
+
+  w.GaemiGTPLeftPanelShell.initializeLeftPanelResizer();
+  assert.equal(w.document.documentElement.style.getPropertyValue('--left-sidebar-width'), '360px');
+
+  w.localStorage.setItem('gaemiGTP_left_sidebar_width_v1', '420');
+  assert.equal(w.GaemiGTPLeftPanelShell.restoreLeftWidth(), 420);
+  dom.window.close();
+});
+
 test('right panel width is independently resizable with a 360px minimum and shared 25 percent maximum', () => {
   const dom = new JSDOM(`
     <body class="right-panel-open">
