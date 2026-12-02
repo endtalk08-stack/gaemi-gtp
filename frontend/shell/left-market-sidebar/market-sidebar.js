@@ -546,10 +546,11 @@
             // Move any stock-only pulse to the shared outer cell so both visual rows
             // flash together while retaining one continuous background surface.
             const stockPulse = ['flash-up', 'flash-down', 'flash-flat']
-              .find((className) => stockTile.classList.contains(className));
+              .find((className) => stockTile.className.split(/\s+/).includes(className));
             if (stockPulse) {
-              stockCell.classList.add(stockPulse);
-              stockTile.classList.remove(stockPulse);
+              stockCell.className += ' ' + stockPulse;
+              stockTile.className = stockTile.className.split(/\s+/)
+                .filter((className) => className !== stockPulse).join(' ');
             }
             const issueNote = document.createElement('div');
             issueNote.className = 'industry-map-stock-issue';
