@@ -208,9 +208,15 @@ def build(item):
         keyword = "목표가 " + pact if p0 and p1 and pact in ("상향", "하향") else ""
         if m.group("to") and act in ("상향", "하향"):
             keyword = "투자의견 " + act
-        facts = "증권사 %s · 투자의견 %s%s" % (firm, rating, (" · 목표주가 %s달러" % p1) if p1 else "")
-        summary = broker_body(name, firm, m.group("from"), m.group("to"), m.group("act"), p0, p1, pact) + " (" + facts
+        summary = broker_body(name, firm, m.group("from"), m.group("to"), m.group("act"), p0, p1, pact)
         source_note = "TradingView"
+        issues = []
+        if p1 and pact in ("상향", "하향", "유지", "제시"):
+            issues.append("#목표주가" + pact)
+        if act == "신규":
+            issues.append("#신규투자의견")
+        elif act in ("상향", "하향", "유지"):
+            issues.append("#투자의견" + act)
     else:
         m = CONSENSUS.match(title)
         if not m or ticker not in KO:
@@ -218,16 +224,16 @@ def build(item):
         name = analyst_name_for(ticker, m.group("company"))
         up = m.group("act") == "상향"
         text = "%s 평균 목표주가 %s" % (name, m.group("act"))
-        facts = "애널리스트 평균 목표주가 %s달러 · 상승 여력 %s%%" % (m.group("price"), m.group("upside"))
-        summary = consensus_body(name, m.group("price"), up, m.group("upside")) + " (" + facts
+        summary = consensus_body(name, m.group("price"), up, m.group("upside"))
         keyword = "목표가 상향" if up else "목표가 하향"
         source_note = "FactSet"
+        issues = ["#목표주가" + m.group("act")]
     return {
         "id": hashlib.sha1(("analyst:" + str(item.get("id") or title)).encode()).hexdigest()[:16],
         "source": "개미지티피", "category": "투자의견", "title": text,
-        "summary": summary + ")", "url": "", "published_at": when,
+        "summary": summary, "url": "", "published_at": when,
         "data_source": source_note,
-        "tickers": [ticker], "issues": ["#투자의견"], "markets": [], "keyword": keyword,
+        "tickers": [ticker], "issues": issues or ["#투자의견"], "markets": [], "keyword": keyword,
     }
 
 
