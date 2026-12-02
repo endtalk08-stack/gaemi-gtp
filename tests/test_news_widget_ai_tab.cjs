@@ -292,7 +292,8 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   root.querySelector('[data-gnw-cat="ETF"]').click();
   assert.equal(root.querySelector('[data-gnw-sub]:not([disabled])'), null);   // ETF: 소분류 shown but off
   root.querySelector('[data-gnw-cat="속보"]').click();
-  assert.deepEqual(titles(), ['연준, FOMC 성명 발표']);   // one-line headline without a summary
+  assert.deepEqual(titles(), ['연준, FOMC 성명 발표', '2026년 3분기 국내총생산(GDP, 2차 추정치)']);
+  // RSS feed items remain breaking news even when the article has a translated summary.
 });
 
 test('news widget uses compact 32px cells and expands long headlines', () => {
@@ -354,8 +355,8 @@ test('bare metric labels are hidden without dropping useful headline-only news',
   for (let i = 7; i < 12; i++) assert.ok(ids().includes('metric:' + i));
   root.querySelector('[data-gnw-cat="속보"]').click();
   for (let i = 0; i < 7; i++) assert.ok(!ids().includes('metric:' + i));
-  for (let i = 7; i < 11; i++) assert.ok(ids().includes('metric:' + i));
-  assert.ok(!ids().includes('metric:11')); // real content is not classified as flash
+  for (let i = 7; i < 12; i++) assert.ok(ids().includes('metric:' + i));
+  // The breaking-news tab is based on RSS origin, not whether a summary is empty.
   root.querySelector('[data-gnw-cat="시장"]').click();
   root.querySelector('[data-gnw-sub="연준"]').click();
   for (let i = 0; i < 7; i++) assert.ok(!ids().includes('metric:' + i));
