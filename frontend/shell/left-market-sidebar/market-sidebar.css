@@ -546,6 +546,47 @@
 .industry-map-stock-logo .market-stock-logo-fallback { font-size: 7px; }
 .industry-map-sector-change, .industry-map-stock-change { flex: 0 0 auto; margin-inline: 0; }
 
+/* When an issue exists, keep the ticker and change on line one and place the issue
+   on its own full-width line below. This override follows the shared one-line rule. */
+#marketIndustryMap .industry-map-stock.industry-map-stock-has-note {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name change"
+    "note note";
+  align-items: center;
+  column-gap: 6px;
+  row-gap: 4px;
+  min-height: 52px;
+  height: auto !important;
+  padding: 5px 8px;
+}
+#marketIndustryMap .industry-map-stock-has-note .industry-map-stock-name {
+  grid-area: name;
+  width: 100%;
+  min-width: 0;
+}
+#marketIndustryMap .industry-map-stock-has-note .industry-map-stock-change {
+  grid-area: change;
+  justify-self: end;
+  margin: 0;
+  padding: 0;
+}
+#marketIndustryMap .industry-map-stock-has-note .industry-map-stock-note {
+  grid-area: note;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  color: #c6a76a;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Existing change-detection classes now pulse the whole tile without changing its size. */
 .industry-map-sector-change, .industry-map-stock-change {
   justify-self: center;
