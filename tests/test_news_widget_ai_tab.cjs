@@ -69,21 +69,20 @@ test('분석 tab sits after 전체 and lists only published articles with their 
   const rows = [...root.querySelectorAll('.gnw-ai-item')];
   assert.equal(rows.length, 3);                                   // no_news is not an article
   // Newest first, like every other tab.
-  assert.equal(rows[0].querySelector('.gnw-title').textContent, '심의한다는 소식이 있어요. 배경이에요. 애플은 기술 기업이에요.');
+  assert.equal(rows[0].querySelector('.gnw-title').textContent, '심의한다는 소식이 있어요. 배경이에요.');
   assert.equal(rows[1].querySelector('.gnw-title').textContent, '원인 문장이에요. 흐름 문장이에요.');
   // The company intro is not in the list; it sits under 관련 종목 in the detail view.
   assert.equal(rows[1].querySelector('.gnw-summary'), null);        // AI body is displayed as the list text, not a separate summary
-  assert.equal(rows[2].querySelector('.gnw-title').textContent, '하락 원인이에요. 흐름이에요. 회사 소개예요.');
+  assert.equal(rows[2].querySelector('.gnw-title').textContent, '하락 원인이에요. 흐름이에요.');
   assert.ok(!rows.some(r => /%/.test(r.querySelector('.gnw-title').textContent)));   // no change rate
 });
 
 test('opening an article uses the existing news detail view', async (t) => {
   const { root } = await widget(t);
   root.querySelector('[data-gnw-open="ai:MU"]').click();
-  assert.equal(root.querySelector('.gnw-detail-title'), null, 'AI detail has no separate title');
+  assert.equal(root.querySelector('.gnw-detail-title').textContent, '원인 문장이에요.\\n\\n흐름 문장이에요.');
+  assert.equal(root.querySelector('.gnw-article-body'), null, 'AI full text belongs in title area');
   assert.equal(root.querySelector('.gnw-detail-source').textContent, '개미지티피');
-  assert.deepEqual([...root.querySelectorAll('.gnw-article-body p')].map(p => p.textContent),
-    ['원인 문장이에요.', '흐름 문장이에요.']);
   const sections = [...root.querySelectorAll('.gnw-detail-section h4')].map(h => h.textContent);
   assert.deepEqual(sections, ['관련 종목', '관련 산업·테마']);
   assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(c => c.textContent), ['반도체']);
@@ -122,15 +121,14 @@ test('dual AI stories show body text and keep issue tags as metadata only', asyn
   assert.equal(reason.querySelector('.gnw-title').textContent, 'AI 칩 공급 확대 소식이 전해졌어요. 데이터센터 수요와 맞물린 내용이에요.');
   assert.equal(issue.querySelector('.gnw-title').textContent, '주요 기업들이 AI 인프라 투자를 늘리고 있어요. 반도체와 서버 산업에 영향을 줄 수 있어요. 관련 투자는 업계 공급망에도 연결돼요.');
   reason.click();
-  assert.deepEqual([...root.querySelectorAll('.gnw-article-body p')].map(p => p.textContent),
-    ['AI 칩 공급 확대 소식이 전해졌어요.', '데이터센터 수요와 맞물린 내용이에요.']);
-  assert.equal(root.querySelector('.gnw-detail-title'), null);
+  assert.equal(root.querySelector('.gnw-detail-title').textContent, 'AI 칩 공급 확대 소식이 전해졌어요.\\n\\n데이터센터 수요와 맞물린 내용이에요.');
+  assert.equal(root.querySelector('.gnw-article-body'), null);
   assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(node => node.textContent), ['반도체']);
   const nvdaReason = root.ownerDocument.defaultView.GaemiGTPUsNewsAi.newsItems().find(item => item.id === 'ai:NVDA:reason:0');
   assert.deepEqual([...nvdaReason.issues], ['#AI칩공급확대', '#GPU', '#데이터센터']);
   root.querySelector('[data-gnw-back]').click();
   root.querySelector('[data-gnw-open="ai:NVDA:issue:1"]').click();
-  assert.equal(root.querySelectorAll('.gnw-article-body p').length, 3);
+  assert.equal(root.querySelector('.gnw-detail-title').textContent, '주요 기업들이 AI 인프라 투자를 늘리고 있어요.\\n\\n반도체와 서버 산업에 영향을 줄 수 있어요.\\n\\n관련 투자는 업계 공급망에도 연결돼요.');
 });
 
 test('own analyst and earnings news show the complete headline and plain related issue labels', async (t) => {
