@@ -66,8 +66,24 @@
     const extra = macro()?.newsItems() || [];
     return extra.length ? [...items, ...extra].sort((a,b)=>(Date.parse(b.published_at)||0)-(Date.parse(a.published_at)||0)) : items;
   }
+  // Bare metric labels are not news unless the article supplies meaningful content.
+  // Match whole labels, not keywords, so actual numbers and event headlines survive.
+  const bareMetricTitles = [
+    /^(?:미국\s*)?(?:연준|연방준비제도|FOMC)\s*(?:의\s*)?금리\s*결정\s*확률$/i,
+    /^S\s*&\s*P\s*500\s*(?:종목명|종목|구성\s*종목|개별\s*종목)?\s*내재\s*변동성$/i,
+    /^(?:미국|미)\s*(?:\d+\s*년물\s*)?국채\s*(?:수익률|금리)$/i,
+    /^(?:fed(?:eral reserve)?|fomc)\s+(?:interest\s+)?rate\s+decision\s+probabilit(?:y|ies)$/i,
+    /^s\s*&\s*p\s*500\s*(?:(?:stock|constituent)\s+names?\s+|names?\s+)?implied\s+volatility$/i,
+    /^u\.?s\.?\s+(?:\d+[- ]year\s+)?treasury\s+yields?$/i
+  ];
+  function isBareMetric(item) {
+    if (String(item.summary || '').trim() || String(item.body || '').trim()) return false;
+    const title = String(item.title || '').normalize('NFKC').replace(/&amp;/gi, '&')
+      .replace(/[\s:：.!。]+$/u, '').trim();
+    return bareMetricTitles.some(pattern => pattern.test(title));
+  }
   function matches(item) {
-    const c=inCategory(item);
+    const c=!isBareMetric(item) && inCategory(item);
     const q=query.trim().toLowerCase();
     return c && (!q || [item.title,item.summary,item.body,item.source,item.category,...(item.tickers||[])].join(' ').toLowerCase().includes(q));
   }
