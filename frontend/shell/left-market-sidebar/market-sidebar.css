@@ -442,6 +442,7 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+
 .industry-map-stock.is-up .industry-map-stock-name,
 .industry-map-stock.is-up .industry-map-stock-change { color: #B5707B; }
 .industry-map-stock.is-down .industry-map-stock-name,
@@ -501,6 +502,51 @@
 .industry-map-stock-logo .market-stock-logo-image { width: 16px; height: 16px; }
 .industry-map-stock-logo .market-stock-logo-fallback { font-size: 7px; }
 .industry-map-sector-change, .industry-map-stock-change { flex: 0 0 auto; margin-inline: 0; }
+
+/* The issue is a separate layout row but visually part of the same stock tile:
+   one continuous direction-colored background, with no gap or dividing line. */
+#marketIndustryMap .industry-map-stock-cell-with-issue {
+  --industry-tile-bg: var(--gtp-surface);
+  display: grid;
+  grid-template-rows: minmax(32px, auto) auto;
+  gap: 0;
+  min-width: 0;
+  align-self: stretch;
+  overflow: hidden;
+  border-radius: 2px;
+  background-color: var(--industry-tile-bg);
+}
+#marketIndustryMap .industry-map-stock-cell-with-issue.is-up {
+  --industry-tile-bg: #302126;
+}
+#marketIndustryMap .industry-map-stock-cell-with-issue.is-down {
+  --industry-tile-bg: #1C2434;
+}
+#marketIndustryMap .industry-map-stock-cell-with-issue > .industry-map-stock {
+  width: 100%;
+  min-width: 0;
+  border-radius: 0;
+  background: transparent;
+  animation: none !important;
+}
+#marketIndustryMap .industry-map-stock-issue {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 24px;
+  padding: 4px 8px 5px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #c6a76a;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 
 /* Existing change-detection classes now pulse the whole tile without changing its size. */
 .industry-map-sector-change, .industry-map-stock-change {
@@ -618,17 +664,32 @@
 }
 
 
-/* Pulse the complete sector row together when its ETF return changes. */
+/* Pulse the complete sector row together when its ETF return changes.
+   NVIDIA's two internal rows animate on their shared outer surface. */
 .industry-map-row.industry-map-row-flash-up > .industry-map-sector,
-.industry-map-row.industry-map-row-flash-up .industry-map-stock {
+.industry-map-row.industry-map-row-flash-up .industry-map-stock,
+.industry-map-row.industry-map-row-flash-up .industry-map-stock-cell-with-issue {
   animation: gtp-industry-tile-flash-up 3.5s ease-out;
 }
 .industry-map-row.industry-map-row-flash-down > .industry-map-sector,
-.industry-map-row.industry-map-row-flash-down .industry-map-stock {
+.industry-map-row.industry-map-row-flash-down .industry-map-stock,
+.industry-map-row.industry-map-row-flash-down .industry-map-stock-cell-with-issue {
   animation: gtp-industry-tile-flash-down 3.5s ease-out;
 }
 .industry-map-row.industry-map-row-flash-flat > .industry-map-sector,
-.industry-map-row.industry-map-row-flash-flat .industry-map-stock {
+.industry-map-row.industry-map-row-flash-flat .industry-map-stock,
+.industry-map-row.industry-map-row-flash-flat .industry-map-stock-cell-with-issue {
+  animation: gtp-industry-tile-flash-flat 3.5s ease-out;
+}
+
+/* A stock-only change also pulses the combined NVIDIA cell, not just its quote row. */
+#marketIndustryMap .industry-map-stock-cell-with-issue.flash-up {
+  animation: gtp-industry-tile-flash-up 3.5s ease-out;
+}
+#marketIndustryMap .industry-map-stock-cell-with-issue.flash-down {
+  animation: gtp-industry-tile-flash-down 3.5s ease-out;
+}
+#marketIndustryMap .industry-map-stock-cell-with-issue.flash-flat {
   animation: gtp-industry-tile-flash-flat 3.5s ease-out;
 }
 
@@ -636,10 +697,16 @@
 @media (prefers-reduced-motion: reduce) {
   .industry-map-row.industry-map-row-flash-up > .industry-map-sector,
   .industry-map-row.industry-map-row-flash-up .industry-map-stock,
+  .industry-map-row.industry-map-row-flash-up .industry-map-stock-cell-with-issue,
   .industry-map-row.industry-map-row-flash-down > .industry-map-sector,
   .industry-map-row.industry-map-row-flash-down .industry-map-stock,
+  .industry-map-row.industry-map-row-flash-down .industry-map-stock-cell-with-issue,
   .industry-map-row.industry-map-row-flash-flat > .industry-map-sector,
-  .industry-map-row.industry-map-row-flash-flat .industry-map-stock {
+  .industry-map-row.industry-map-row-flash-flat .industry-map-stock,
+  .industry-map-row.industry-map-row-flash-flat .industry-map-stock-cell-with-issue,
+  #marketIndustryMap .industry-map-stock-cell-with-issue.flash-up,
+  #marketIndustryMap .industry-map-stock-cell-with-issue.flash-down,
+  #marketIndustryMap .industry-map-stock-cell-with-issue.flash-flat {
     animation: none !important;
   }
 }

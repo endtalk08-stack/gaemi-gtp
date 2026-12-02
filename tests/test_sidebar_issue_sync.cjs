@@ -303,8 +303,21 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   // Stock tiles show the Korean name only; no ticker text is rendered.
   themeRows.forEach((row) => row.children[1].children.forEach((tile) =>
     assert.ok(!tile.children.some((c) => c.className === 'industry-map-stock-symbol'))));
-  assert.deepEqual(themeRows[0].children[1].children.map((tile) => tile.children[0].textContent),
-    ['AMD', '엔비디아', '브로드컴']);
+  const semiconductorCells = themeRows[0].children[1].children;
+  const semiconductorNames = semiconductorCells.map((cell) =>
+    cell.dataset.industrySymbol === 'NVDA' ? cell.children[0].children[0].textContent
+      : cell.children[0].textContent);
+  assert.deepEqual(semiconductorNames, ['AMD', '엔비디아', '브로드컴']);
+  const nvidiaCell = semiconductorCells.find((cell) => cell.dataset.industrySymbol === 'NVDA');
+  const nvidiaTile = nvidiaCell.children[0];
+  assert.ok(nvidiaTile.className.includes('industry-map-stock '));
+  assert.ok(!nvidiaTile.className.includes('industry-map-stock-has-note'));
+  assert.equal(nvidiaTile.children[0].textContent, '엔비디아');
+  assert.equal(nvidiaCell.children[1].className, 'industry-map-stock-issue');
+  assert.equal(nvidiaCell.children[1].dataset.industryStockNote, 'nvda-export');
+  assert.equal(nvidiaCell.children[1].textContent, '대중국 칩 수출 논란');
+  assert.ok(['is-up', 'is-down', 'is-flat'].some((tone) => nvidiaCell.className.includes(tone)));
+  assert.equal(semiconductorCells.filter((cell) => cell.dataset.industrySymbol === 'NVDA').length, 1);
   assert.equal(themeRows[1].children[1].children[0].children[0].textContent, '모더나');
   assert.deepEqual(themeRows[1].children[1].children.map((tile) => tile.children[0].textContent),
     ['모더나', '길리어드', '리제네론']);
@@ -318,7 +331,9 @@ test('featured industries expand only from complete Kiwoom stock lists and reuse
   await flush();
   const rowFor = (name) => app.industryMap.children.find(row =>
     row.children[0]?.children[0]?.textContent === name);
-  const names = row => row.children[1].children.map(tile => tile.children[0].textContent).sort();
+  const names = row => row.children[1].children.map(cell =>
+    cell.dataset.industrySymbol === 'NVDA' ? cell.children[0].children[0].textContent
+      : cell.children[0].textContent).sort();
   assert.deepEqual(names(rowFor('반도체')), ['AMD','SK하이닉스 ADR','TSMC','마이크론','브로드컴','엔비디아'].sort());
   assert.deepEqual(names(rowFor('정보기술')), ['앤스로픽','마이크로소프트','애플','팔란티어','오라클','세일즈포스'].sort());
   assert.match(rowFor('반도체').className, /industry-map-row-featured/);
@@ -373,8 +388,10 @@ test('industry map consumes fresh Kiwoom websocket quotes for its selected stock
   assert.equal(technology.children[0].children.length, 2);
   assert.equal(technology.children[0].children[1].textContent, '+1.75%');
   const semiconductor = app.industryMap.children.find((row) => row.children[0]?.children[0]?.textContent === '반도체');
-  assert.ok(semiconductor.children[1].children.some((tile) => tile.children[0].textContent === '엔비디아'));
-  assert.equal(semiconductor.children[1].children[2].children[1].textContent, '-3.20%');
+  const nvidiaCell = semiconductor.children[1].children.find((cell) => cell.dataset.industrySymbol === 'NVDA');
+  assert.ok(nvidiaCell);
+  assert.equal(nvidiaCell.children[0].children[0].textContent, '엔비디아');
+  assert.equal(nvidiaCell.children[0].children[1].textContent, '-3.20%');
 });
 
 test('industry tiles follow fresh ETF returns and reorder on quote updates', async () => {
@@ -633,6 +650,15 @@ test('market list keeps readable original font sizes', () => {
 test('industry rows use whole-row pulse and honor reduced motion', () => {
   assert.ok(sidebarCss.includes('.industry-map-row.industry-map-row-flash-up > .industry-map-sector'));
   assert.ok(sidebarCss.includes('.industry-map-row.industry-map-row-flash-down .industry-map-stock'));
+  assert.match(sidebarCss, /#marketIndustryMap \.industry-map-stock-cell-with-issue\s*\{[^}]*grid-template-rows:\s*minmax\(32px,\s*auto\) auto[\s\S]*gap:\s*0/);
+  assert.match(sidebarCss, /#marketIndustryMap \.industry-map-stock-cell-with-issue\.is-down\s*\{[^}]*--industry-tile-bg:\s*#1C2434/);
+  assert.match(sidebarCss, /#marketIndustryMap \.industry-map-stock-cell-with-issue > \.industry-map-stock\s*\{[\s\S]*background:\s*transparent[\s\S]*animation:\s*none !important/);
+  assert.match(sidebarCss, /#marketIndustryMap \.industry-map-stock-issue\s*\{[\s\S]*background:\s*transparent/);
+  assert.match(sidebarCss, /\.industry-map-row\.industry-map-row-flash-down \.industry-map-stock-cell-with-issue/);
+  assert.match(sidebarCss, /#marketIndustryMap \.industry-map-stock-cell-with-issue\.flash-down\s*\{[^}]*animation:\s*gtp-industry-tile-flash-down/);
+  assert.ok(sidebarSource.includes("stockCell.className += ' ' + stockPulse"));
+  assert.ok(sidebarSource.includes("className !== stockPulse"));
+  assert.ok(!sidebarCss.includes('industry-map-stock-has-note'));
   assert.ok(sidebarCss.includes('@media (prefers-reduced-motion: reduce)'));
   assert.ok(sidebarSource.includes("window.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== true"));
   assert.ok(sidebarSource.includes("{ duration: 1000, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }"));

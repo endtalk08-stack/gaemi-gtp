@@ -537,7 +537,30 @@
               source: 'kiwoom'
             });
           });
-          stocks.appendChild(stockTile);
+          // Keep the original stock tile untouched. The test headline gets its own
+          // sibling row directly underneath NVIDIA, like the sidebar's third issue line.
+          if (sector.key === 'theme_semiconductors' && industrySymbol(stock.symbol) === 'NVDA') {
+            const stockCell = document.createElement('div');
+            stockCell.className = 'industry-map-stock-cell industry-map-stock-cell-with-issue ' + color.tone;
+            stockCell.dataset.industrySymbol = 'NVDA';
+            // Move any stock-only pulse to the shared outer cell so both visual rows
+            // flash together while retaining one continuous background surface.
+            const stockPulse = ['flash-up', 'flash-down', 'flash-flat']
+              .find((className) => stockTile.className.split(/\s+/).includes(className));
+            if (stockPulse) {
+              stockCell.className += ' ' + stockPulse;
+              stockTile.className = stockTile.className.split(/\s+/)
+                .filter((className) => className !== stockPulse).join(' ');
+            }
+            const issueNote = document.createElement('div');
+            issueNote.className = 'industry-map-stock-issue';
+            issueNote.dataset.industryStockNote = 'nvda-export';
+            issueNote.textContent = '대중국 칩 수출 논란';
+            stockCell.append(stockTile, issueNote);
+            stocks.appendChild(stockCell);
+          } else {
+            stocks.appendChild(stockTile);
+          }
         });
         row.append(heading, stocks);
         list.appendChild(row);
