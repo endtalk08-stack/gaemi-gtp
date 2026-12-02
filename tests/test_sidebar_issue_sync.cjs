@@ -92,7 +92,7 @@ class Element {
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featuredSix = false } = {}) {
+function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featuredSix = false, newsAi = null } = {}) {
   let mockNow = 1_000_000;
   const storage = new Map([[
     'gaemiGTP_market_sidebar_order_us_value_v1', JSON.stringify(initialOrder)
@@ -150,6 +150,7 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
   }
   const window = {
     WebSocket: MockWebSocket,
+    GaemiGTPUsNewsAi: newsAi,
     innerWidth: 1200,
     location: { hostname: 'gaemi-gtp.onrender.com', origin: 'https://gaemi-gtp.onrender.com' },
     // Fake browser: acknowledge polling without starting a background timer.
@@ -260,9 +261,26 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
     replaceValueRows(rows) { mockNow += 61_000; valueRows = rows; valueTab.click(); },
     advanceTime(milliseconds) { mockNow += milliseconds; },
     event(detail) { for (const handler of listeners['gaemi:analysis-issues-ready'] || []) handler({ detail }); },
+    dispatchNewsAi() { window.dispatchEvent({ type: 'gaemi:us-news-ai' }); },
     resolvePost() { assert.ok(resolveDeferred); resolveDeferred(); }
   };
 }
+
+test('US trading-value sidebar removes hashtag prefixes and preserves AI issue spacing', async () => {
+  const app = setup({ newsAi: {
+    load: async () => {},
+    bySymbol: () => new Map([['LLY', {
+      status: 'ok',
+      stories: [{ type: 'issue', tag: '#엔비디아 CEO 반도체 우회 반출 증언' }]
+    }]])
+  } });
+  await flush();
+  const rows = app.list.querySelectorAll(':scope > button[data-original-index]');
+  assert.equal(rows[0].dataset.stockSymbol, 'LLY');
+  assert.equal(rows[0].querySelector('[data-stock-issue]').textContent,
+    '엔비디아 CEO 반도체 우회 반출 증언');
+  assert.equal(rows[0].querySelector('[data-stock-issue]').textContent.includes('#'), false);
+});
 
 test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never TOP20', async () => {
   const app = setup();
