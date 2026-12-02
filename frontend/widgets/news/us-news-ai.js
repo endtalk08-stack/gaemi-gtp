@@ -87,6 +87,7 @@
 
   // Each AI story becomes its own ordinary news item. The representative hashtag is its title.
   function asNewsItems(item) {
+    const legacy = !Array.isArray(item.stories);
     const stories = Array.isArray(item.stories) ? item.stories : [{
       type: item.type === 'news' ? 'issue' : 'reason',
       tag: item.headline || titleText(item),
@@ -98,7 +99,7 @@
       const related = [...(String(story.tag || '').startsWith('#') ? [story.tag] : []), ...(story.hashtags || [])]
         .filter(Boolean).map(tag => String(tag).replace(/^#?/, '#'));
       return {
-        id: 'ai:' + item.symbol + ':' + story.type + ':' + index,
+        id: legacy ? 'ai:' + item.symbol : 'ai:' + item.symbol + ':' + story.type + ':' + index,
         category: '움직임', title: story.tag,
         summary: lines.join('\n'), body: lines.join('\n\n'),
         source: '개미지티피', published_at: item.generated_at || snapshot?.generated_at || '', time: '',
