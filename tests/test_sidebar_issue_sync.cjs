@@ -306,7 +306,7 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   assert.deepEqual(themeRows[0].children[1].children.map((tile) => tile.children[0].textContent),
     ['AMD', '엔비디아', '브로드컴']);
   const nvidiaTile = themeRows[0].children[1].children.find((tile) => tile.dataset.industrySymbol === 'NVDA');
-  assert.ok(nvidiaTile.classList.contains('industry-map-stock-has-note'));
+  assert.ok(nvidiaTile.className.includes('industry-map-stock-has-note'));
   assert.equal(nvidiaTile.children.find((child) => child.dataset.industryStockNote === 'nvda-export')?.textContent,
     '대중국 칩 수출 논란');
   assert.equal(themeRows[0].children[1].children.some((tile) =>
