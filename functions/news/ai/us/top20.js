@@ -16,6 +16,7 @@ function cleanItem(raw) {
     generated_at: text(raw.generated_at, 40)
   };
   if (status === 'ok') {
+    if (!Array.isArray(raw.stories) && raw.type === 'news' && !text(raw.headline || raw.news_headline, 80)) return null;
     const rawStories = Array.isArray(raw.stories) ? raw.stories : [{
       type: raw.type === 'news' ? 'issue' : 'reason',
       tag: '#' + text(raw.headline_keyword, 36).replace(/^#+/, ''),
