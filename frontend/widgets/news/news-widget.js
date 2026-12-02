@@ -37,6 +37,12 @@
     .replaceAll('"','&quot;').replaceAll("'",'&#039;');
   function widget() { return document.querySelector('[data-central-widget-id="news-feed"]'); }
   const ownIssueText = value => String(value || '').replace(/^#+/, '').trim();
+  function koreanParticle(word, kind) {
+    const last = String(word || '').slice(-1);
+    const code = last >= '가' && last <= '힣' ? (last.charCodeAt(0) - 0xAC00) % 28 : 0;
+    if (kind === 'topic') return code ? '은' : '는';
+    return code && code !== 8 ? '으로' : '로';
+  }
   function ownNewsIssues(item, legacySummary) {
     const original = (item.issues || []).map(ownIssueText).filter(Boolean);
     const detailed = original.some(tag => !['투자의견', '실적'].includes(tag));
@@ -84,9 +90,12 @@
       headline = headline.replace(/\s+\((?:증권사|애널리스트 평균)[^)]*\)\s*$/, '').trim();
       headline = headline.replace(/^([^,]+),\s+(.+?)\s+목표주가/, '$1 증권사가 $2의 목표주가');
       headline = headline.replace(/^([^,]+),\s+(.+?)\s+투자의견/, '$1 증권사가 $2 투자의견');
-      headline = headline.replace(/투자의견\s+'([^']+)'를\s*유지했어요\./g, '투자의견 $1는 유지했어요.');
-      headline = headline.replace(/투자의견은\s+'([^']+)'에서\s+'([^']+)'로\s*내렸어요\./g, '투자의견을 $1에서 $2로 낮췄어요.');
-      headline = headline.replace(/투자의견은\s+'([^']+)'에서\s+'([^']+)'로\s*올렸어요\./g, '투자의견을 $1에서 $2로 높였어요.');
+      headline = headline.replace(/투자의견\s+'([^']+)'(?:를|을)\s*유지했어요\./g,
+        (_, rating) => '투자의견 ' + rating + koreanParticle(rating, 'topic') + ' 유지했어요.');
+      headline = headline.replace(/투자의견은\s+'([^']+)'에서\s+'([^']+)'(?:으로|로)\s*내렸어요\./g,
+        (_, from, to) => '투자의견을 ' + from + '에서 ' + to + koreanParticle(to, 'ro') + ' 낮췄어요.');
+      headline = headline.replace(/투자의견은\s+'([^']+)'에서\s+'([^']+)'(?:으로|로)\s*올렸어요\./g,
+        (_, from, to) => '투자의견을 ' + from + '에서 ' + to + koreanParticle(to, 'ro') + ' 높였어요.');
     } else if (item.category === '실적') {
       headline = headline.replace(/\s+\((?:EPS|매출)[^)]*\)\s*$/, '').trim();
     } else if (item.category === '지표') {
