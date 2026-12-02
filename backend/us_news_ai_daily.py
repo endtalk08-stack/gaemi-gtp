@@ -318,10 +318,11 @@ def validate(result, article_count, company_terms=()):
         if not isinstance(tag, str) or not tag.strip():
             problems.append(prefix + "tag")
         else:
-            # Normalize provider output to one compact representative hashtag.
-            tag = re.sub(r"\s+", "", tag.strip())
+            # Preserve natural Korean word spacing in the representative issue label.
+            tag = re.sub(r"\s+", " ", tag.strip())
             tag = "#" + tag.lstrip("#").replace("#", "")
-            tag = re.sub(r"[^#0-9A-Za-z가-힣_.-]", "", tag)[:40]
+            tag = re.sub(r"[^#0-9A-Za-z가-힣_.\- ]", "", tag)
+            tag = re.sub(r"\s+", " ", tag).strip()[:40]
             if len(tag) < 2:
                 problems.append(prefix + "tag")
             else:
