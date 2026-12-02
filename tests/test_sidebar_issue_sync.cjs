@@ -316,6 +316,7 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   assert.equal(nvidiaCell.children[1].className, 'industry-map-stock-issue');
   assert.equal(nvidiaCell.children[1].dataset.industryStockNote, 'nvda-export');
   assert.equal(nvidiaCell.children[1].textContent, '대중국 칩 수출 논란');
+  assert.ok(nvidiaCell.className.includes('is-down'));
   assert.equal(semiconductorCells.filter((cell) => cell.dataset.industrySymbol === 'NVDA').length, 1);
   assert.equal(themeRows[1].children[1].children[0].children[0].textContent, '모더나');
   assert.deepEqual(themeRows[1].children[1].children.map((tile) => tile.children[0].textContent),
@@ -649,8 +650,14 @@ test('market list keeps readable original font sizes', () => {
 test('industry rows use whole-row pulse and honor reduced motion', () => {
   assert.ok(sidebarCss.includes('.industry-map-row.industry-map-row-flash-up > .industry-map-sector'));
   assert.ok(sidebarCss.includes('.industry-map-row.industry-map-row-flash-down .industry-map-stock'));
-  assert.match(sidebarCss, /#marketIndustryMap \.industry-map-stock-cell-with-issue\s*\{[^}]*grid-template-rows:\s*minmax\(32px,\s*auto\) auto/);
-  assert.match(sidebarCss, /#marketIndustryMap \.industry-map-stock-issue\s*\{[\s\S]*font-size:\s*14px/);
+  assert.match(sidebarCss, /#marketIndustryMap \.industry-map-stock-cell-with-issue\s*\{[^}]*grid-template-rows:\s*minmax\(32px,\s*auto\) auto[\s\S]*gap:\s*0/);
+  assert.match(sidebarCss, /#marketIndustryMap \.industry-map-stock-cell-with-issue\.is-down\s*\{[^}]*--industry-tile-bg:\s*#1C2434/);
+  assert.match(sidebarCss, /#marketIndustryMap \.industry-map-stock-cell-with-issue > \.industry-map-stock\s*\{[\s\S]*background:\s*transparent[\s\S]*animation:\s*none !important/);
+  assert.match(sidebarCss, /#marketIndustryMap \.industry-map-stock-issue\s*\{[\s\S]*background:\s*transparent/);
+  assert.match(sidebarCss, /\.industry-map-row\.industry-map-row-flash-down \.industry-map-stock-cell-with-issue/);
+  assert.match(sidebarCss, /#marketIndustryMap \.industry-map-stock-cell-with-issue\.flash-down\s*\{[^}]*animation:\s*gtp-industry-tile-flash-down/);
+  assert.ok(sidebarSource.includes("stockCell.classList.add(stockPulse)"));
+  assert.ok(sidebarSource.includes("stockTile.classList.remove(stockPulse)"));
   assert.ok(!sidebarCss.includes('industry-map-stock-has-note'));
   assert.ok(sidebarCss.includes('@media (prefers-reduced-motion: reduce)'));
   assert.ok(sidebarSource.includes("window.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== true"));
