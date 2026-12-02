@@ -91,17 +91,26 @@ class ValidateTest(unittest.TestCase):
 
     def test_invalid_story_shapes_are_rejected(self):
         cases = [
-            {**GOOD, "stories": GOOD["stories"][:1] + GOOD["stories"][:1]},
             {**GOOD, "stories": [{**GOOD["stories"][0], "tag": "제목"}]},
             {**GOOD, "stories": [{**GOOD["stories"][0], "lines": ["한 문장만 있어요."]}]},
             {**GOOD, "stories": [{**GOOD["stories"][0], "source_ids": [9]}]},
             {**GOOD, "stories": [{**GOOD["stories"][0], "type": "maybe"}]},
             {**GOOD, "stories": [{**GOOD["stories"][0], "hashtags": "HBM"}]},
             {**GOOD, "company_profile": "x"},
-            {**GOOD, "stories": GOOD["stories"] * 2},
         ]
         for result in cases:
             self.assertTrue(job.validate(result, 3), result)
+
+    def test_more_than_two_model_stories_are_reduced_to_one_per_type(self):
+        result = {**GOOD, "stories": [
+            GOOD["stories"][0],
+            {**GOOD["stories"][0], "tag": "#중복원인뉴스"},
+            GOOD["stories"][1],
+            {**GOOD["stories"][1], "tag": "#중복이슈뉴스"},
+        ]}
+        self.assertEqual(job.validate(result, 3), [])
+        self.assertEqual([story["type"] for story in result["stories"]], ["reason", "issue"])
+        self.assertEqual(len(result["stories"]), 2)
 
     def test_business_numbers_are_allowed_in_news_body(self):
         result = {**NEWS, "stories": [{**NEWS["stories"][0],
