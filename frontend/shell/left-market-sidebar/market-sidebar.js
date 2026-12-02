@@ -525,6 +525,7 @@
           // Fixed copy for the NVIDIA semiconductor-tile layout test only.
           // This is deliberately not sourced from live news or the AI issue feed.
           if (sector.key === 'theme_semiconductors' && industrySymbol(stock.symbol) === 'NVDA') {
+            stockTile.classList.add('industry-map-stock-has-note');
             const issueNote = document.createElement('span');
             issueNote.className = 'industry-map-stock-note';
             issueNote.dataset.industryStockNote = 'nvda-export';
