@@ -144,7 +144,7 @@ def broker_body(name, firm, rating_from, rating_to, act, p0, p1, pact):
         except (ValueError, ZeroDivisionError):
             pct = ""
         verb = "올렸어요" if pact == "상향" else "내렸어요"
-        out.append("%s가 %s의 목표주가를 %s달러에서 %s달러로 %s %s." % (
+        out.append("%s가 %s의 목표주가를 %s달러에서 %s달러로 %s%s." % (
             firm_label, name, p0, p1, (pct + " ") if pct else "", verb))
     elif p1:
         if pact == "제시":
