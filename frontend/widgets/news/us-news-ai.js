@@ -89,7 +89,7 @@
   function asNewsItems(item) {
     const stories = Array.isArray(item.stories) ? item.stories : [{
       type: item.type === 'news' ? 'issue' : 'reason',
-      tag: item.headline_keyword ? '#' + String(item.headline_keyword).replace(/^#+/, '') : titleText(item),
+      tag: item.headline || titleText(item),
       lines: Array.isArray(item.lines) ? item.lines.slice(0, 2) : [],
       hashtags: Array.isArray(item.keywords) ? item.keywords.map(k => '#' + String(k).replace(/^#+/, '')) : []
     }];
