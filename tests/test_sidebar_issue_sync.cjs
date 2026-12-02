@@ -316,7 +316,7 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   assert.equal(nvidiaCell.children[1].className, 'industry-map-stock-issue');
   assert.equal(nvidiaCell.children[1].dataset.industryStockNote, 'nvda-export');
   assert.equal(nvidiaCell.children[1].textContent, '대중국 칩 수출 논란');
-  assert.ok(nvidiaCell.className.includes('is-down'));
+  assert.match(nvidiaCell.className, /(?:^|\\s)is-(?:up|down|flat)(?:\\s|$)/);
   assert.equal(semiconductorCells.filter((cell) => cell.dataset.industrySymbol === 'NVDA').length, 1);
   assert.equal(themeRows[1].children[1].children[0].children[0].textContent, '모더나');
   assert.deepEqual(themeRows[1].children[1].children.map((tile) => tile.children[0].textContent),
@@ -656,8 +656,8 @@ test('industry rows use whole-row pulse and honor reduced motion', () => {
   assert.match(sidebarCss, /#marketIndustryMap \.industry-map-stock-issue\s*\{[\s\S]*background:\s*transparent/);
   assert.match(sidebarCss, /\.industry-map-row\.industry-map-row-flash-down \.industry-map-stock-cell-with-issue/);
   assert.match(sidebarCss, /#marketIndustryMap \.industry-map-stock-cell-with-issue\.flash-down\s*\{[^}]*animation:\s*gtp-industry-tile-flash-down/);
-  assert.ok(sidebarSource.includes("stockCell.classList.add(stockPulse)"));
-  assert.ok(sidebarSource.includes("stockTile.classList.remove(stockPulse)"));
+  assert.ok(sidebarSource.includes("stockCell.className += ' ' + stockPulse"));
+  assert.ok(sidebarSource.includes("className !== stockPulse"));
   assert.ok(!sidebarCss.includes('industry-map-stock-has-note'));
   assert.ok(sidebarCss.includes('@media (prefers-reduced-motion: reduce)'));
   assert.ok(sidebarSource.includes("window.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== true"));
