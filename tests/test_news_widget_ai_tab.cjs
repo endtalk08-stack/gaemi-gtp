@@ -87,13 +87,52 @@ test('opening an article uses the existing news detail view', async (t) => {
   const sections = [...root.querySelectorAll('.gnw-detail-section h4')].map(h => h.textContent);
   assert.deepEqual(sections, ['관련 이슈', '관련 종목', '관련 산업·테마']);
   assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(c => c.textContent),
-    ['#중국 HBM 경쟁', '#장기 공급계약 확대', '#AI 메모리 수요', '반도체']);
+    ['중국 HBM 경쟁', '장기 공급계약 확대', 'AI 메모리 수요', '반도체']);
   assert.equal(root.querySelector('.gnw-stock-name').textContent, '$MU');
   assert.equal(root.querySelector('.gnw-stock-intro').textContent, '마이크론은 메모리 반도체를 만드는 회사예요.');
   assert.equal(root.querySelector('.gnw-source-link'), null);        // own article: no source link
   assert.ok(!root.textContent.includes('왜 올랐을까'));
   root.querySelector('[data-gnw-back]').click();
   assert.equal(root.querySelectorAll('.gnw-ai-item').length, 3);
+});
+
+test('own analyst and earnings news show the complete headline and plain related issue labels', async (t) => {
+  const { root, w } = await widget(t);
+  w.GaemiGTPNewsWidget.setItems([
+    {
+      id: 'legacy-analyst', source: '개미지티피', category: '투자의견',
+      title: '마벨 목표주가 상향',
+      summary: "비티아이지, 마벨 목표주가를 10달러에서 12달러로 20% 올렸어요. 투자의견 '매수'를 유지했어요. (증권사 비티아이지 · 투자의견 매수 · 목표주가 12달러)",
+      issues: ['#투자의견'], tickers: ['MRVL'], published_at: '2026-12-02T08:00:00Z'
+    },
+    {
+      id: 'legacy-earnings', source: '개미지티피', category: '실적',
+      title: '크라우드스트라이크 실적 발표',
+      summary: '크라우드스트라이크는 장 후 실적에서 EPS 0.41달러로 예상(0.36달러)보다 13.9% 높았어요. 매출은 17억 달러로 예상(16.4억 달러)보다 3.6% 높았어요. (EPS 발표 0.41달러 · 예상 0.36달러 / 매출 17억 달러 · 예상 16.4억 달러)',
+      issues: ['#실적'], tickers: ['CRWD'], published_at: '2026-12-02T07:00:00Z'
+    }
+  ]);
+  const analystRow = root.querySelector('[data-gnw-open="legacy-analyst"]');
+  assert.ok(analystRow);
+  assert.equal(analystRow.querySelector('.gnw-title').textContent,
+    '비티아이지 증권사가 마벨의 목표주가를 10달러에서 12달러로 20% 올렸어요. 투자의견 매수는 유지했어요.');
+  analystRow.click();
+  assert.equal(root.querySelector('.gnw-detail-title').textContent,
+    '비티아이지 증권사가 마벨의 목표주가를 10달러에서 12달러로 20% 올렸어요. 투자의견 매수는 유지했어요.');
+  assert.equal(root.querySelector('.gnw-article-body'), null, 'the same sentence must not be repeated as a body');
+  assert.deepEqual([...root.querySelectorAll('.gnw-detail-section h4')].map(n => n.textContent),
+    ['관련 이슈', '관련 종목']);
+  assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(n => n.textContent),
+    ['목표주가상향', '투자의견유지']);
+  root.querySelector('[data-gnw-back]').click();
+
+  const earningsRow = root.querySelector('[data-gnw-open="legacy-earnings"]');
+  assert.ok(earningsRow);
+  assert.ok(earningsRow.querySelector('.gnw-title').textContent.includes('EPS 0.41달러'));
+  earningsRow.click();
+  assert.equal(root.querySelector('.gnw-article-body'), null);
+  assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(n => n.textContent),
+    ['실적', '실적예상치상회', 'EPS예상치상회', '매출예상치상회']);
 });
 
 test('an empty analysis list is left blank', async (t) => {
