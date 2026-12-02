@@ -10,13 +10,13 @@ const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const snapshot = { ok: true, exchange_day: '2026-11-27', generated_at: '2026-11-27T15:30:05Z', items: [
   { status: 'ok', type: 'reason', symbol: 'MU', name: '마이크론 테크놀로지', change_pct: 6.26,
     generated_at: '2026-11-27T15:30:05Z', industry: '반도체',
-    headline: '마이크론, AI 메모리 장기 공급계약 확대', headline_keyword: '장기 공급계약 확대',
+    headline: '원인 문장이에요.', headline_keyword: '장기 공급계약 확대',
     keywords: ['중국 HBM 경쟁', '장기 공급계약 확대', 'AI 메모리 수요'],
     lines: ['원인 문장이에요.', '흐름 문장이에요.', '기업 소개 문장이에요.'] },
   { status: 'no_news', symbol: 'SNDK', name: '샌디스크', change_pct: 10.2 },
   { status: 'ok', type: 'news', symbol: 'AAPL', name: '애플', change_pct: 0.8,
     generated_at: '2026-11-27T15:35:05Z',
-    headline_keyword: 'AI 광고 심의', headline: '애플, 아이폰16 AI 기능 광고 심의 착수',
+    headline_keyword: 'AI 광고 심의', headline: '심의한다는 소식이 있어요.',
     keywords: ['AI 광고 심의', '애플 인텔리전스', '공정위 조사'],
     lines: ['심의한다는 소식이 있어요.', '배경이에요.', '애플은 기술 기업이에요.'] },
   { status: 'ok', type: 'reason', symbol: 'TSLA', name: '테슬라', change_pct: -1.18,
@@ -73,7 +73,7 @@ test('분석 tab sits after 전체 and lists only published articles with their 
   assert.equal(rows[1].querySelector('.gnw-title').textContent, '마이크론, AI 메모리 장기 공급계약 확대');
   // The company intro is not in the list; it sits under 관련 종목 in the detail view.
   assert.equal(rows[1].querySelector('.gnw-summary'), null);        // list: title only, the text is in the detail
-  assert.equal(rows[2].querySelector('.gnw-title').textContent, '테슬라 로보택시 일정 지연');
+  assert.equal(rows[2].querySelector('.gnw-title').textContent, '하락 원인이에요.');
   assert.ok(!rows.some(r => /%/.test(r.querySelector('.gnw-title').textContent)));   // no change rate
 });
 
@@ -85,9 +85,11 @@ test('opening an article uses the existing news detail view', async (t) => {
   assert.deepEqual([...root.querySelectorAll('.gnw-article-body p')].map(p => p.textContent),
     ['원인 문장이에요.', '흐름 문장이에요.']);
   const sections = [...root.querySelectorAll('.gnw-detail-section h4')].map(h => h.textContent);
-  assert.deepEqual(sections, ['관련 이슈', '관련 종목', '관련 산업·테마']);
-  assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(c => c.textContent),
-    ['중국 HBM 경쟁', '장기 공급계약 확대', 'AI 메모리 수요', '반도체']);
+  assert.deepEqual(sections, ['관련 종목', '관련 산업·테마']);
+  assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(c => c.textContent), ['반도체']);
+  const aiItem = root.ownerDocument.defaultView.GaemiGTPUsNewsAi.newsItems().find(item => item.id === 'ai:MU');
+  assert.deepEqual(aiItem.issues, ['#중국 HBM 경쟁', '#장기 공급계약 확대', '#AI 메모리 수요']);
+  assert.equal(root.querySelector('.gnw-article-body h4'), null, 'AI body has no article-title label');
   assert.equal(root.querySelector('.gnw-stock-name').textContent, '$MU');
   assert.equal(root.querySelector('.gnw-stock-intro').textContent, '마이크론은 메모리 반도체를 만드는 회사예요.');
   assert.equal(root.querySelector('.gnw-source-link'), null);        // own article: no source link
@@ -96,16 +98,16 @@ test('opening an article uses the existing news detail view', async (t) => {
   assert.equal(root.querySelectorAll('.gnw-ai-item').length, 3);
 });
 
-test('dual AI stories appear as separate hashtag-titled news items with 2-3 sentence bodies', async (t) => {
+test('dual AI stories show body text and keep issue tags as metadata only', async (t) => {
   const originalLength = snapshot.items.length;
   snapshot.items.push({
     status: 'ok', symbol: 'NVDA', name: '엔비디아', industry: '반도체',
     generated_at: '2026-12-03T01:00:00Z',
     stories: [
-      { type: 'reason', tag: '#AI칩공급확대',
+      { type: 'reason', tag: 'AI 칩 공급 확대 소식이 전해졌어요.',
         lines: ['AI 칩 공급 확대 소식이 전해졌어요.', '데이터센터 수요와 맞물린 내용이에요.'],
         hashtags: ['#GPU', '#데이터센터'] },
-      { type: 'issue', tag: '#AI인프라투자',
+      { type: 'issue', tag: '주요 기업들이 AI 인프라 투자를 늘리고 있어요.',
         lines: ['주요 기업들이 AI 인프라 투자를 늘리고 있어요.', '반도체와 서버 산업에 영향을 줄 수 있어요.',
           '관련 투자는 업계 공급망에도 연결돼요.'],
         hashtags: ['#AI산업'] }
@@ -122,8 +124,10 @@ test('dual AI stories appear as separate hashtag-titled news items with 2-3 sent
   reason.click();
   assert.deepEqual([...root.querySelectorAll('.gnw-article-body p')].map(p => p.textContent),
     ['AI 칩 공급 확대 소식이 전해졌어요.', '데이터센터 수요와 맞물린 내용이에요.']);
-  assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(node => node.textContent),
-    ['AI칩공급확대', 'GPU', '데이터센터', '반도체']);
+  assert.equal(root.querySelector('.gnw-detail-title'), null);
+  assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(node => node.textContent), ['반도체']);
+  const nvdaReason = root.ownerDocument.defaultView.GaemiGTPUsNewsAi.newsItems().find(item => item.id === 'ai:NVDA:reason:0');
+  assert.deepEqual(nvdaReason.issues, ['#AI칩공급확대', '#GPU', '#데이터센터']);
   root.querySelector('[data-gnw-back]').click();
   root.querySelector('[data-gnw-open="ai:NVDA:issue:1"]').click();
   assert.equal(root.querySelectorAll('.gnw-article-body p').length, 3);
