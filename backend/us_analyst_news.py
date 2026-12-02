@@ -159,21 +159,25 @@ def broker_body(name, firm, rating_from, rating_to, act, p0, p1, pact):
             out.append("%s가 %s의 목표주가를 %s달러로 제시했어요." % (firm_label, name, p1))
     rating_from = (rating_from or "").strip()
     rating_to = (rating_to or "").strip()
+    lead = "" if out else "%s가 %s에 대한 " % (firm_label, name)
     if rating_to:
         if act == "상향":
-            out.append("투자의견을 %s에서 %s로 높였어요." % (rating_from, rating_to))
+            out.append("%s투자의견을 %s에서 %s로 높였어요." % (lead, rating_from, rating_to))
         elif act == "하향":
-            out.append("투자의견을 %s에서 %s로 낮췄어요." % (rating_from, rating_to))
+            out.append("%s투자의견을 %s에서 %s로 낮췄어요." % (lead, rating_from, rating_to))
         else:
-            out.append("투자의견을 %s에서 %s로 변경했어요." % (rating_from, rating_to))
+            out.append("%s투자의견을 %s에서 %s로 변경했어요." % (lead, rating_from, rating_to))
     elif act == "신규":
-        out.append("투자의견은 %s로 새로 제시했어요." % rating_from)
+        out.append("%s투자의견은 %s로 새로 제시했어요." % (lead, rating_from))
     elif act == "상향":
-        out.append("투자의견을 %s로 상향했어요." % rating_from)
+        out.append("%s투자의견을 %s로 상향했어요." % (lead, rating_from))
     elif act == "하향":
-        out.append("투자의견을 %s로 하향했어요." % rating_from)
+        out.append("%s투자의견을 %s로 하향했어요." % (lead, rating_from))
     elif rating_from:
-        out.append("투자의견 %s는 유지했어요." % rating_from)
+        if out:
+            out.append("투자의견 %s는 유지했어요." % rating_from)
+        else:
+            out.append("%s투자의견 %s를 유지했어요." % (lead, rating_from))
     return " ".join(out)
 
 
