@@ -212,7 +212,7 @@ jobs:
           }
           # These are the endpoints changed or directly relied on by this PR.
           check_json "/news/calendar/us" "$RUNNER_TEMP/preview-calendar.json" '.ok == true and (.items | type == "array") and all(.items[]; .kind != "earnings" or (.time | type == "string"))'
-          check_json "/news/macro/us" "$RUNNER_TEMP/preview-macro-news.json" '.ok == true and (.items | type == "array")'
+          check_json "/news/macro/us" "$RUNNER_TEMP/preview-macro-news.json" '.ok == true and (.items | type == "array") and (.own_items | type == "array") and all(.items[]; .source != "개미지티피") and all(.own_items[]; .source == "개미지티피")'
           # Diagnose unchanged legacy endpoints separately; their pre-existing status
           # must not mask whether this PR's calendar and news APIs are working.
           diagnose_existing_route "/market/qqq-reason" "$RUNNER_TEMP/preview-qqq.json" '.ok == true and (.items | type == "array")'
