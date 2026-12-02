@@ -14,7 +14,7 @@ const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, 
 const CACHE = { 'Cache-Control': 'public, max-age=15, s-maxage=15' };
 
 function cleanItem(raw) {
-  const title = text(raw?.title, 200);
+  const title = text(raw?.title, 500);
   const url = text(raw?.url, 500);
   const published = text(raw?.published_at, 40);
   const own = raw?.source === OWN_SOURCE;
