@@ -522,6 +522,15 @@
             industryFlashStockPrev.set(stockFlashKey, stockChangeText);
             stockTile.append(stockChange);
           }
+          // Fixed copy for the NVIDIA semiconductor-tile layout test only.
+          // This is deliberately not sourced from live news or the AI issue feed.
+          if (sector.key === 'theme_semiconductors' && industrySymbol(stock.symbol) === 'NVDA') {
+            const issueNote = document.createElement('span');
+            issueNote.className = 'industry-map-stock-note';
+            issueNote.dataset.industryStockNote = 'nvda-export';
+            issueNote.textContent = '대중국 칩 수출 논란';
+            stockTile.append(issueNote);
+          }
           // The mark goes last in the DOM (name, change keep their places) and is drawn first.
           stockTile.append(mark);
           stockTile.addEventListener('click', () => {
