@@ -136,6 +136,11 @@ def _ro_plain(word):
     return word + ("으로" if code and code != 8 else "로")
 
 
+def _topic_particle(word):
+    from backend.haeyo import _batchim
+    return "은" if word and _batchim(word[-1]) else "는"
+
+
 def _num(text):
     return float(str(text).replace(",", ""))
 
@@ -181,7 +186,7 @@ def broker_body(name, firm, rating_from, rating_to, act, p0, p1, pact):
         out.append("%s투자의견을 %s로 하향했어요." % (lead, rating_from))
     elif rating_from:
         if out:
-            out.append("투자의견 %s는 유지했어요." % rating_from)
+            out.append("투자의견 %s%s 유지했어요." % (rating_from, _topic_particle(rating_from)))
         else:
             out.append("%s투자의견 %s를 유지했어요." % (lead, rating_from))
     return " ".join(out)
