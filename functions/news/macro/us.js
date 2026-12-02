@@ -41,18 +41,22 @@ async function readItems(env, key) {
 
 export async function onRequestGet({ env }) {
   if (!env.DATA_R2 || typeof env.DATA_R2.get !== 'function') {
-    return Response.json({ ok: false, error: 'macro_news_unavailable', items: [] }, { status: 503 });
+    return Response.json({ ok: false, error: 'macro_news_unavailable', items: [], own_items: [] }, { status: 503 });
   }
   let macro;
   try {
     macro = await readItems(env, OBJECT_KEY);
   } catch (_) {
-    return Response.json({ ok: false, error: 'macro_news_unavailable', items: [] }, { status: 503 });
+    return Response.json({ ok: false, error: 'macro_news_unavailable', items: [], own_items: [] }, { status: 503 });
   }
   // Our own news is optional: a missing or broken object never hides the macro headlines.
   let own = { items: [] };
   try { own = await readItems(env, OWN_KEY); } catch (_) {}
-  const items = [...macro.items, ...own.items].map(cleanItem).filter(Boolean)
+  // Keep RSS headlines and gaemiGTP-generated own news in separate response arrays.
+  // An own headline must never be inferred to be breaking news because its summary is blank.
+  const sortRecent = rows => rows.map(cleanItem).filter(Boolean)
     .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at)).slice(0, 500);
-  return Response.json({ ok: true, generated_at: macro.generated_at, items }, { headers: CACHE });
+  const items = sortRecent(macro.items.filter(row => row?.source !== OWN_SOURCE));
+  const own_items = sortRecent(own.items.filter(row => row?.source === OWN_SOURCE));
+  return Response.json({ ok: true, generated_at: macro.generated_at, items, own_items }, { headers: CACHE });
 }
