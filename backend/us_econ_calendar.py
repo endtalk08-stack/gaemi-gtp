@@ -406,12 +406,13 @@ def earnings_body(item):
     revenue = ko_number(item.get("revenue"), None, "$")
     revenue_forecast = ko_number(item.get("revenue_forecast"), None, "$")
     rev_word = _surprise(item.get("revenue"), item.get("revenue_forecast"))
+    revenue_lead = "%s %s실적에서 " % (topic, when) if actual is None else ""
     if revenue and rev_word == "예상과 같았어요":
-        out.append("매출은 %s로 예상과 같았어요." % revenue)
+        out.append("%s매출은 %s로 예상과 같았어요." % (revenue_lead, revenue))
     elif revenue and rev_word:
-        out.append("매출은 %s로 예상(%s)보다 %s." % (revenue, revenue_forecast, rev_word))
+        out.append("%s매출은 %s로 예상(%s)보다 %s." % (revenue_lead, revenue, revenue_forecast, rev_word))
     elif revenue:
-        out.append("매출은 %s였어요." % revenue)
+        out.append("%s매출은 %s였어요." % (revenue_lead, revenue))
     nxt_eps, nxt_rev = item.get("next_eps_forecast"), ko_number(item.get("next_revenue_forecast"), None, "$")
     parts = (["EPS %s달러" % nxt_eps] if nxt_eps else []) + (["매출 %s" % nxt_rev] if nxt_rev else [])
     if parts:
