@@ -413,9 +413,11 @@ test('industry tiles show fresh ticker-matched hashtags or a concise title from 
   assert.equal(nvidiaCell.children[1].textContent, '#실적예상치상회 #EPS예상치상회');
   assert.ok(broadcomCell.className.includes('industry-map-stock-cell-with-issue'));
   assert.equal(broadcomCell.children[1].textContent, '#목표주가하향 #투자의견유지');
-  assert.ok(!amdCell.className.includes('industry-map-stock-cell-with-issue'),
-    'generic-only and older issues must not replace a useful current label');
-  assert.equal(amdCell.children[0].textContent, 'AMD');
+  assert.ok(amdCell.className.includes('industry-map-stock-cell-with-issue'));
+  assert.equal(amdCell.children[1].textContent, 'AMD 차세대 GPU 공급 확대',
+    'when no specific hashtag exists, show the current news title instead');
+  assert.ok(!amdCell.children[1].textContent.includes('오래된'),
+    'news older than 24 hours must not appear');
   assert.equal(app.calls.length, before, 'news updates must not trigger quote or ranking requests');
 });
 
