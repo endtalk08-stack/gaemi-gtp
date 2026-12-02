@@ -250,3 +250,39 @@ test('news widget uses compact 32px cells and expands long headlines', () => {
   assert.match(ruleFor('.gnw-subcategory'), /margin:0 0 6px/);
   assert.match(ruleFor('.gnw-tabbar'), /margin:0 0 6px/);
 });
+
+
+test('bare metric labels are hidden without dropping useful headline-only news', async (t) => {
+  const { w, root } = await widget(t);
+  const titleRows = [
+    ['연준 금리 결정 확률', ''],
+    ['연준금리결정확률', ''],
+    ['S&P 500 종목명 내재 변동성', ''],
+    ['S&amp;P 500 종목명 내재 변동성', ''],
+    ['미국 국채 수익률', ''],
+    ['미국 10년물 국채 금리', ''],
+    ['Fed Rate Decision Probabilities', ''],
+    ['연준 금리 인하 확률 85%로 상승', ''],
+    ['미국 10년물 국채 수익률 4.2% 돌파', ''],
+    ['S&P 500 종목 내재 변동성 급등', ''],
+    ['마벨 평균 목표주가 하향', ''],
+    ['연준 금리 결정 확률', '다음 회의 금리 인하 확률은 85%다.']
+  ];
+  const rows = titleRows.map(([title, summary], i) => ({
+    id: 'metric:' + i, title, summary, category: '연준', published_at: '2026-12-02T09:00:00Z'
+  }));
+  // Check both normal news and the independently loaded macro feed.
+  w.GaemiGTPUsMacroNews = { newsItems: () => rows.slice(3, 7) };
+  w.GaemiGTPNewsWidget.setItems([...rows.slice(0, 3), ...rows.slice(7)]);
+  const ids = () => [...root.querySelectorAll('[data-gnw-open]')].map(n => n.dataset.gnwOpen);
+  for (let i = 0; i < 7; i++) assert.ok(!ids().includes('metric:' + i));
+  for (let i = 7; i < 12; i++) assert.ok(ids().includes('metric:' + i));
+  root.querySelector('[data-gnw-cat="속보"]').click();
+  for (let i = 0; i < 7; i++) assert.ok(!ids().includes('metric:' + i));
+  for (let i = 7; i < 11; i++) assert.ok(ids().includes('metric:' + i));
+  assert.ok(!ids().includes('metric:11')); // real content is not classified as flash
+  root.querySelector('[data-gnw-cat="시장"]').click();
+  root.querySelector('[data-gnw-sub="연준"]').click();
+  for (let i = 0; i < 7; i++) assert.ok(!ids().includes('metric:' + i));
+  assert.ok(ids().includes('metric:11'));
+});
