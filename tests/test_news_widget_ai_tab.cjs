@@ -231,12 +231,13 @@ test('news widget list and detail cells use the same 32px tile height', () => {
   for (const selector of selectors) {
     const rule = css.split('}').find(block => block.includes(selector));
     assert.ok(rule, selector + ' rule should exist');
-    assert.match(rule, /height:\\s*32px;/, selector + ' should have a fixed 32px height');
+    assert.ok(rule.includes('height:32px') || rule.includes('height: 32px'),
+      selector + ' should have a fixed 32px height');
   }
 
   const listRow = css.split('}').find(block => block.includes('.gnw-list-row'));
-  assert.match(listRow, /height:\\s*32px;/);
+  assert.ok(listRow.includes('height:32px') || listRow.includes('height: 32px'));
   const title = css.split('}').find(block => block.includes('.gnw-list-heading .gnw-title'));
-  assert.match(title, /white-space:\\s*nowrap;/);
-  assert.match(title, /text-overflow:\\s*ellipsis;/);
+  assert.ok(title.includes('white-space:nowrap') || title.includes('white-space: nowrap'));
+  assert.ok(title.includes('text-overflow:ellipsis') || title.includes('text-overflow: ellipsis'));
 });
