@@ -185,9 +185,11 @@ class AnalystTest(unittest.TestCase):
         r = job.build(item("B. Riley Securities, Zscaler 투자의견 ‘매수’→‘중립’ 하향…목표주가 260달러→245달러 하향", "NASDAQ:ZS"))
         self.assertEqual(r["title"], "지스케일러 투자의견 하향")
         self.assertEqual((r["category"], r["tickers"], r["keyword"]), ("투자의견", ["ZS"], "투자의견 하향"))
+        self.assertEqual(r["issues"], ["#목표주가하향", "#투자의견하향"])
         r = job.build(item("Citigroup, HP 투자의견 ‘중립’ 유지…목표주가 25달러→29달러 상향", "NYSE:HPQ"))
         self.assertEqual(r["title"], "HP 목표주가 상향")
         self.assertEqual(r["keyword"], "목표가 상향")
+        self.assertEqual(r["issues"], ["#목표주가상향", "#투자의견유지"])
         r = job.build(item("Cisco 12개월 목표주가 95.5달러로 상향, 상승 여력 12%", "NASDAQ:CSCO"))
         self.assertEqual(r["title"], "시스코 평균 목표주가 상향")
         self.assertNotIn("자료:", r["summary"])
@@ -312,7 +314,8 @@ class AnalystTest(unittest.TestCase):
                     "%s, Reddit 투자의견 ‘매수’ 유지…목표주가 100달러→120달러 상향" % english,
                     "NYSE:RDDT"))
                 self.assertEqual(row["title"], "레딧 목표주가 상향")
-                self.assertEqual(row["summary"], "%s, 레딧 목표주가를 100달러에서 120달러로 20%% 올렸어요. 투자의견 '매수'를 유지했어요. (증권사 %s · 투자의견 매수 · 목표주가 120달러)" % (korean, korean))
+                self.assertEqual(row["summary"], "%s, 레딧 목표주가를 100달러에서 120달러로 20%% 올렸어요. 투자의견 '매수'를 유지했어요." % korean)
+                self.assertEqual(row["issues"], ["#목표주가상향", "#투자의견유지"])
                 self.assertEqual(row["data_source"], "TradingView")
                 self.assertEqual(row["source"], "개미지티피")
         row = job.build(item("Unknown Broker, Reddit 투자의견 ‘매수’ 유지", "NYSE:RDDT"))
@@ -346,7 +349,8 @@ class AnalystTest(unittest.TestCase):
         row = job.build(item(
             "DA Davidson, Rubrik 투자의견 ‘매수’ 유지…목표주가 135달러→120달러 하향", "NYSE:RBRK"))
         self.assertEqual(row["title"], "루브릭 목표주가 하향")
-        self.assertEqual(row["summary"], "DA 데이비슨, 루브릭 목표주가를 135달러에서 120달러로 11.1% 내렸어요. 투자의견 '매수'를 유지했어요. (증권사 DA 데이비슨 · 투자의견 매수 · 목표주가 120달러)")
+        self.assertEqual(row["summary"], "DA 데이비슨, 루브릭 목표주가를 135달러에서 120달러로 11.1% 내렸어요. 투자의견 '매수'를 유지했어요.")
+        self.assertEqual(row["issues"], ["#목표주가하향", "#투자의견유지"])
         self.assertEqual(row["keyword"], "목표가 하향")
         self.assertEqual(row["data_source"], "TradingView")
         for direction, upside in (("상향", "12"), ("하향", "-3")):
@@ -354,6 +358,7 @@ class AnalystTest(unittest.TestCase):
                 "Cisco 12개월 목표주가 95.5달러로 %s, 상승 여력 %s%%" % (direction, upside),
                 "NASDAQ:CSCO"))
             self.assertEqual(row["title"], "시스코 평균 목표주가 " + direction)
+            self.assertEqual(row["issues"], ["#목표주가" + direction])
             self.assertEqual(row["data_source"], "FactSet")
             self.assertNotIn("자료:", row["summary"])
 
