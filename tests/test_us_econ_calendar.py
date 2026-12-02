@@ -303,8 +303,9 @@ class EarningsNewsTest(unittest.TestCase):
         self.run_at(release + dt.timedelta(minutes=40), reported)
         self.assertEqual(self.earn_calls, 4)
         news = [p for k, p in self.uploads if k == job.NEWS_KEY][-1]["items"]
-        self.assertEqual(news[0]["title"], "크라우드스트라이크, 장 후 실적 발표: EPS 0.41달러로 예상(0.36달러)보다 높았어요")
-        self.assertEqual(news[0]["summary"], '크라우드스트라이크는 장 후 실적에서 EPS 0.41달러로 예상(0.36달러)보다 13.9% 높았어요. 매출은 17억 달러로 예상(16.4억 달러)보다 3.6% 높았어요. (EPS 발표 0.41달러 · 예상 0.36달러 / 매출 17억 달러 · 예상 16.4억 달러)')
+        self.assertEqual(news[0]["title"], "크라우드스트라이크, 장 후 EPS 예상치 상회")
+        self.assertEqual(news[0]["summary"], "크라우드스트라이크는 장 후 실적에서 EPS 0.41달러로 예상(0.36달러)보다 13.9% 높았어요. 매출은 17억 달러로 예상(16.4억 달러)보다 3.6% 높았어요.")
+        self.assertEqual(news[0]["issues"], ["#실적", "#실적예상치상회", "#EPS예상치상회", "#매출예상치상회"])
         self.assertEqual((news[0]["category"], news[0]["tickers"], news[0]["keyword"]), ("실적", ["CRWD"], "실적 서프라이즈"))
         self.assertEqual(news[0]["published_at"], (release + dt.timedelta(minutes=40)).isoformat())
         self.assertEqual(news[0]["event_time"], release.isoformat().replace("+00:00", "Z"))
@@ -336,6 +337,7 @@ class PartialEarningsNewsTest(unittest.TestCase):
         self.assertEqual(state["news"][0]["published_at"], first["published_at"])
         self.assertEqual(state["news"][0]["updated_at"], later_now.isoformat())
         self.assertIn("EPS", state["news"][0]["title"])
+        self.assertEqual(state["news"][0]["issues"], ["#실적", "#실적예상치상회", "#EPS예상치상회", "#매출예상치상회"])
         self.assertEqual(state["news"][0]["event_time"], revenue_only["time"])
         self.assertEqual(uploads[-1][0], job.NEWS_KEY)
 
