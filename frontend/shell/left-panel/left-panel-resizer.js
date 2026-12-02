@@ -8,6 +8,7 @@
   const MAX_PANEL_WIDTH_RATIO = 0.25;
   const MIN_CHAT_WIDTH = 300;
   const RESIZER_WIDTH = 5;
+  const RIGHT_RESIZER_WIDTH = 10;
 
   function getWorkAreaWidth() { return Math.max(0, window.innerWidth); }
   function isDesktop() { return window.innerWidth >= 1024; }
@@ -34,7 +35,7 @@
     const panel = document.getElementById('rightPanel');
     const resizer = document.getElementById('rightPanelResizer');
     return (panel ? panel.getBoundingClientRect().width : 0) +
-      (resizer ? resizer.getBoundingClientRect().width : RESIZER_WIDTH + 5);
+      (resizer ? resizer.getBoundingClientRect().width : RIGHT_RESIZER_WIDTH);
   }
 
   function getSafeMaxLeftWidth() {
@@ -90,8 +91,6 @@
             document.body.classList.contains('right-panel-maximized')) return;
 
         event.preventDefault();
-        const navRail = document.getElementById('leftNavRail');
-        const leftEdge = navRail ? navRail.getBoundingClientRect().right : 0;
         const startX = event.clientX;
         const startWidth = getCurrentLeftWidth();
         let lastWidth = startWidth;
@@ -107,9 +106,6 @@
           localStorage.setItem(LEFT_WIDTH_KEY, String(lastWidth));
         };
 
-        // Keep the handle aligned to the nav rail, matching the right panel's
-        // start-width + pointer-delta interaction model.
-        void leftEdge;
         document.body.classList.add('left-panel-resizing');
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
