@@ -3,7 +3,7 @@
   'use strict';
   const AI_CATEGORY = '움직임';
   // 대분류 (always one row) and 소분류 (shown under 종목 / 시장 only).
-  const MAIN = ['전체','속보','주요뉴스','종목','시장','ETF'];
+  const MAIN = ['전체','속보','자체뉴스','주요뉴스','종목','시장','ETF'];
   const SUBS = {
     // 종목 소분류 in the order things happen: 일정 -> 의견 -> 실적 -> 움직임 -> 수급 -> 회사 소식.
     '종목': ['일정','투자의견','실적',AI_CATEGORY,'수급','계약','제품','재무','인수합병','법률'],
@@ -22,8 +22,11 @@
     '천연가스':'NG','필라델피아 반도체':'SOXX','비트코인':'BTC'};
   const OWN_MAIN = ['ETF'];   // 대분류 without 소분류 (ETF + 비트코인 news)
   const mainOf = item => OWN_MAIN.includes(subOf(item)) ? subOf(item) : (subOf(item) === '시장' || SUBS['시장'].includes(subOf(item))) ? '시장' : '종목';
-  // 속보: a one-line headline (no summary; the detail may still show the original wording).
-  const isFlash = item => !String(item.summary||'').trim();
+  // Own news is produced by gaemiGTP; it is not an RSS breaking-news item.
+  const isOwnNews = item => item?.source === '개미지티피';
+  // 속보: a one-line RSS headline. Own news stays in its own tab even after its
+  // summary/body is cleared to avoid repeating the headline in the detail view.
+  const isFlash = item => !isOwnNews(item) && !String(item.summary||'').trim();
   // Real articles only: setItems() supplies news; 개미지티피 articles come from the AI loader.
   let items = [];
   const favoriteTickers = new Set();
@@ -144,7 +147,11 @@
   // Real articles: setItems() news plus translated US macro headlines (연준·백악관·경제지표).
   const macro = () => window.GaemiGTPUsMacroNews;
   function currentItems() {
-    const extra = (macro()?.newsItems() || []).map(prepareOwnFlash);
+    const feed = macro();
+    const extra = [
+      ...(feed?.newsItems() || []),
+      ...(feed?.ownNewsItems?.() || [])
+    ].map(prepareOwnFlash);
     return extra.length ? [...items, ...extra].sort((a,b)=>(Date.parse(b.published_at)||0)-(Date.parse(a.published_at)||0)) : items;
   }
   // Bare metric labels are not news unless the article supplies meaningful content.
@@ -171,6 +178,7 @@
   function inCategory(item) {
     if (selected === '전체') return !sub || subOf(item) === sub;
     if (selected === '속보') return isFlash(item) && (!sub || subOf(item) === sub);
+    if (selected === '자체뉴스') return isOwnNews(item) && (!sub || subOf(item) === sub);
     if (selected === '주요뉴스') return Boolean(item.important) && (!sub || subOf(item) === sub);
     return mainOf(item) === selected && (!sub || subOf(item) === sub);
   }
@@ -252,7 +260,7 @@
 
   // Every 대분류 shows the same 소분류 block (fixed height, so the list never jumps);
   // groups that do not apply to the selected 대분류 are dimmed and disabled.
-  const subsOn = group => ['전체','속보','주요뉴스'].includes(selected) || selected === group;
+  const subsOn = group => ['전체','속보','자체뉴스','주요뉴스'].includes(selected) || selected === group;
   function renderList(host) {
     host.innerHTML = `
       <div class="gnw-tabbar">
