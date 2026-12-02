@@ -221,6 +221,65 @@
     const industryFlashStockPrev = new Map();
     const flashClassFor = (tone) => tone === 'is-up' ? 'flash-up' : tone === 'is-down' ? 'flash-down' : 'flash-flat';
     const industrySymbol = (symbol) => String(symbol || '').trim().toUpperCase().replace(/\.(?:O|N|K)$/, '');
+    const industryNewsSymbol = (value) => String(value || '').trim().replace(/^\$/, '')
+      .replace(/^US:/i, '').replace(/^[A-Z]+:/i, '').replace(/\.(?:O|N|K)$/i, '').toUpperCase();
+    const industryIssueTag = (value) => {
+      let tag = String(value || '').trim().replace(/^#+/, '').replace(/[\s·_-]+/g, '');
+      if (!tag) return '';
+      const aliases = [
+        [/^목표가(상향|하향|유지|제시)$/, '목표주가$1'],
+        [/^실적(?:서프라이즈|예상치)?상회$/, '실적예상치상회'],
+        [/^실적(?:쇼크|예상치)?하회$/, '실적예상치하회'],
+        [/^실적(?:예상치)?부합$/, '실적예상치부합'],
+        [/^EPS(?:예상치)?(상회|하회|부합)$/, 'EPS예상치$1'],
+        [/^매출(?:예상치)?(상회|하회|부합)$/, '매출예상치$1']
+      ];
+      for (const [pattern, replacement] of aliases) {
+        if (pattern.test(tag)) { tag = tag.replace(pattern, replacement); break; }
+      }
+      if (new Set(['실적', '투자의견', '계약', '제품', '재무', '인수합병',
+        '법률', '수급', '시장', '지표', '정책', '국제', '채권', '원자재',
+        'ETF', '종목', '연준']).has(tag)) return '';
+      return /^[A-Za-z0-9가-힣]{2,20}$/.test(tag) ? '#' + tag : '';
+    };
+    const industryIssueLabels = () => {
+      const now = Date.now();
+      const rows = [];
+      [window.GaemiGTPUsNewsAi, window.GaemiGTPUsMacroNews].forEach((loader) => {
+        try {
+          const items = loader?.newsItems?.();
+          if (Array.isArray(items)) rows.push(...items);
+        } catch (_) {}
+      });
+      const fresh = rows.map((item) => ({
+        item,
+        stamp: Date.parse(item?.published_at || item?.generated_at || '')
+      })).filter(({ stamp }) => Number.isFinite(stamp)
+        && stamp <= now + 5 * 60 * 1000 && now - stamp <= 24 * 60 * 60 * 1000)
+        .sort((a, b) => b.stamp - a.stamp);
+      const bySymbol = new Map();
+      fresh.forEach(({ item }) => {
+        const sourceTags = [
+          ...(Array.isArray(item.issues) ? item.issues : []),
+          item.keyword
+        ];
+        const tags = [...new Set(sourceTags.map(industryIssueTag).filter(Boolean))];
+        const title = String(item.title || '').trim().replace(/\s+/g, ' ');
+        (Array.isArray(item.tickers) ? item.tickers : []).forEach((ticker) => {
+          const symbol = industryNewsSymbol(ticker);
+          if (!symbol) return;
+          const entry = bySymbol.get(symbol) || { tags: [], title: '' };
+          tags.forEach((tag) => {
+            if (entry.tags.length < 2 && !entry.tags.includes(tag)) entry.tags.push(tag);
+          });
+          if (!entry.title && title) entry.title = title.length > 30 ? title.slice(0, 29) + '…' : title;
+          bySymbol.set(symbol, entry);
+        });
+      });
+      return new Map([...bySymbol].map(([symbol, entry]) => [
+        symbol, entry.tags.length ? entry.tags.join(' ') : entry.title
+      ]));
+    };
     // Keep one last valid quote per ETF, including quiet/stale WebSocket
     // snapshots. A subscribed ticker may have no new trade for hours.
     const rememberIndustryEtfQuotes = (items, source) => {
@@ -317,6 +376,7 @@
     };
     const renderIndustryMapFor = (data, list) => {
       const items = Array.isArray(data?.items) ? data.items : [];
+      const issueLabels = industryIssueLabels();
       if (Array.isArray(data?.etf_quotes) && data.etf_quotes.length) {
         rememberIndustryEtfQuotes(data.etf_quotes, 'rest');
         industryRestQuotes = data.etf_quotes;
@@ -537,14 +597,13 @@
               source: 'kiwoom'
             });
           });
-          // Keep the original stock tile untouched. The test headline gets its own
-          // sibling row directly underneath NVIDIA, like the sidebar's third issue line.
-          if (sector.key === 'theme_semiconductors' && industrySymbol(stock.symbol) === 'NVDA') {
+          // Attach the newest source-backed issue tags (or a concise news title)
+          // to every matching ticker. Quote calculations and the stock button stay unchanged.
+          const issueLabel = issueLabels.get(industryNewsSymbol(stock.symbol)) || '';
+          if (issueLabel) {
             const stockCell = document.createElement('div');
             stockCell.className = 'industry-map-stock-cell industry-map-stock-cell-with-issue ' + color.tone;
-            stockCell.dataset.industrySymbol = 'NVDA';
-            // Move any stock-only pulse to the shared outer cell so both visual rows
-            // flash together while retaining one continuous background surface.
+            stockCell.dataset.industrySymbol = industrySymbol(stock.symbol);
             const stockPulse = ['flash-up', 'flash-down', 'flash-flat']
               .find((className) => stockTile.className.split(/\s+/).includes(className));
             if (stockPulse) {
@@ -554,8 +613,8 @@
             }
             const issueNote = document.createElement('div');
             issueNote.className = 'industry-map-stock-issue';
-            issueNote.dataset.industryStockNote = 'nvda-export';
-            issueNote.textContent = '대중국 칩 수출 논란';
+            issueNote.dataset.industryStockNote = 'true';
+            issueNote.textContent = issueLabel;
             stockCell.append(stockTile, issueNote);
             stocks.appendChild(stockCell);
           } else {
@@ -588,6 +647,11 @@
       if (industryMapElement) renderIndustryMapFor(data, industryMapElement);
       syncIndustryTabLayout();
     };
+    const refreshIndustryIssueDisplay = () => {
+      if (industryViewActive() && industryMapData) renderIndustryMap(industryMapData);
+    };
+    window.addEventListener('gaemi:us-news-ai', refreshIndustryIssueDisplay);
+    window.addEventListener('gaemi:us-macro-news', refreshIndustryIssueDisplay);
     const loadIndustryMap = async (id) => {
       if (industryMapData && id === requestId) renderIndustryMap(industryMapData);
       if (industryMapData && Date.now() - industryMapFetchedAt < mapCacheTtl) return;
@@ -1221,12 +1285,32 @@
     syncIndustryTabLayout();
     // Closed panels and background tabs consume no ranking or quote reads.
     if (sidebarActive()) void showUsRanking();
+    let nextIndustryNewsRefreshAt = 0;
+    let industryNewsLoadInFlight = false;
+    const loadIndustryNews = () => {
+      if (!industryViewActive() || industryNewsLoadInFlight) return;
+      const pending = [];
+      [window.GaemiGTPUsNewsAi, window.GaemiGTPUsMacroNews].forEach((loader) => {
+        if (typeof loader?.load !== 'function') return;
+        try {
+          const result = loader.load();
+          if (result && typeof result.then === 'function') pending.push(result);
+        } catch (_) {}
+      });
+      if (!pending.length) return;
+      industryNewsLoadInFlight = true;
+      Promise.allSettled(pending).finally(() => { industryNewsLoadInFlight = false; });
+    };
     window.setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       syncQqqSocket();
       if (industryViewActive()) {
         void loadIndustryMap(requestId);
         void refreshIndustryEtfRates();
+        if (Date.now() >= nextIndustryNewsRefreshAt) {
+          nextIndustryNewsRefreshAt = Date.now() + 60000;
+          loadIndustryNews();
+        }
       }
       if (draggedRow) return;
       if (sidebarActive() && tab === 'value') void showUsRanking();
