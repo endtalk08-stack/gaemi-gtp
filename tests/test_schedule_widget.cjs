@@ -38,6 +38,21 @@ test('earnings rows show the exact KST release time and keep session as secondar
   dom.window.close(); // Keep the widget test isolated from later DOM tests.
 });
 
+
+
+test('all schedule widget boxes use the same 32px height as industry tiles', () => {
+  const scheduleCss = fs.readFileSync(path.join(__dirname, '../frontend/widgets/schedule/schedule.css'), 'utf8');
+  const industryCss = fs.readFileSync(path.join(__dirname, '../frontend/shell/left-market-sidebar/market-sidebar.css'), 'utf8');
+
+  assert.match(scheduleCss, /\.gsc-head\s*\{[^}]*height:\s*32px;/s);
+  assert.match(scheduleCss, /\.gsc-head__button\s*\{[^}]*width:\s*32px;[^}]*height:\s*32px;/s);
+  assert.match(scheduleCss, /\.gsc-tab\s*\{[^}]*height:\s*32px;/s);
+  assert.match(scheduleCss, /\.gsc-rows\s*>\s*\.gsc-row--head\s*\{[^}]*height:\s*32px;[^}]*min-height:\s*32px;/s);
+  assert.match(scheduleCss, /\.gsc-row:not\(\.gsc-row--head\)\s*\{[^}]*height:\s*32px;[^}]*min-height:\s*32px;/s);
+  assert.match(scheduleCss, /\.gsc-more\s*\{[^}]*height:\s*32px;/s);
+  assert.match(industryCss, /\.industry-map-stock\s*\{[^}]*min-height:\s*32px;/s);
+});
+
 test('each schedule event cell matches the 32px height of an industry stock tile', () => {
   const scheduleCss = fs.readFileSync(path.join(__dirname, '../frontend/widgets/schedule/schedule.css'), 'utf8');
   const industryCss = fs.readFileSync(path.join(__dirname, '../frontend/shell/left-market-sidebar/market-sidebar.css'), 'utf8');
