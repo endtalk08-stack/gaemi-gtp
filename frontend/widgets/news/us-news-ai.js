@@ -98,12 +98,20 @@
       const lines = Array.isArray(story.lines) ? story.lines.filter(Boolean) : [];
       const related = [...(String(story.tag || '').startsWith('#') ? [story.tag] : []), ...(story.hashtags || [])]
         .filter(Boolean).map(tag => String(tag).replace(/^#?/, '#'));
+      // Treat labels that differ only by whitespace as the same issue; keep the first, readable wording.
+      const seenIssueKeys = new Set();
+      const uniqueRelated = related.filter(tag => {
+        const key = tag.slice(1).replace(/\\s+/g, '').toLocaleLowerCase();
+        if (!key || seenIssueKeys.has(key)) return false;
+        seenIssueKeys.add(key);
+        return true;
+      });
       return {
         id: legacy ? 'ai:' + item.symbol : 'ai:' + item.symbol + ':' + story.type + ':' + index,
         category: '움직임', title: lines[0] || '',
         summary: lines.join('\n'), body: lines.join('\n\n'),
         source: '개미지티피', published_at: item.generated_at || snapshot?.generated_at || '', time: '',
-        url: '', tickers: ['$' + item.symbol], issues: [...new Set(related)],
+        url: '', tickers: ['$' + item.symbol], issues: uniqueRelated,
         industries: item.industry ? [item.industry] : [], ai: { ...item, story }
       };
     });
