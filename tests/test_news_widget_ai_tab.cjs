@@ -229,7 +229,7 @@ test('news widget list and detail cells use the same 32px tile height', () => {
   ];
 
   for (const selector of selectors) {
-    const rule = css.split('}').find(block => block.includes(selector));
+    const rule = css.split('}').find(block => block.trim().startsWith(selector + ' ') || block.trim().startsWith(selector + '{'));
     assert.ok(rule, selector + ' rule should exist');
     assert.ok(rule.includes('height:32px') || rule.includes('height: 32px'),
       selector + ' should have a fixed 32px height');
