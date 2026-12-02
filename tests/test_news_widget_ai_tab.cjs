@@ -88,7 +88,7 @@ test('opening an article uses the existing news detail view', async (t) => {
   assert.deepEqual(sections, ['관련 종목', '관련 산업·테마']);
   assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(c => c.textContent), ['반도체']);
   const aiItem = root.ownerDocument.defaultView.GaemiGTPUsNewsAi.newsItems().find(item => item.id === 'ai:MU');
-  assert.deepEqual(aiItem.issues, ['#중국 HBM 경쟁', '#장기 공급계약 확대', '#AI 메모리 수요']);
+  assert.deepEqual([...aiItem.issues], ['#중국 HBM 경쟁', '#장기 공급계약 확대', '#AI 메모리 수요']);
   assert.equal(root.querySelector('.gnw-article-body h4'), null, 'AI body has no article-title label');
   assert.equal(root.querySelector('.gnw-stock-name').textContent, '$MU');
   assert.equal(root.querySelector('.gnw-stock-intro').textContent, '마이크론은 메모리 반도체를 만드는 회사예요.');
@@ -127,7 +127,7 @@ test('dual AI stories show body text and keep issue tags as metadata only', asyn
   assert.equal(root.querySelector('.gnw-detail-title'), null);
   assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(node => node.textContent), ['반도체']);
   const nvdaReason = root.ownerDocument.defaultView.GaemiGTPUsNewsAi.newsItems().find(item => item.id === 'ai:NVDA:reason:0');
-  assert.deepEqual(nvdaReason.issues, ['#AI칩공급확대', '#GPU', '#데이터센터']);
+  assert.deepEqual([...nvdaReason.issues], ['#AI칩공급확대', '#GPU', '#데이터센터']);
   root.querySelector('[data-gnw-back]').click();
   root.querySelector('[data-gnw-open="ai:NVDA:issue:1"]').click();
   assert.equal(root.querySelectorAll('.gnw-article-body p').length, 3);
