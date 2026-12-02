@@ -51,41 +51,19 @@ PROFILES_KEY = "news/ai/us/PROFILES.json"
 MANUAL_INTROS_PATH = Path(__file__).resolve().parent / "data" / "us" / "company_intros.json"
 NO_NEWS_LINE = "뚜렷한 이유가 담긴 뉴스는 확인되지 않았어요."
 
-SYSTEM_PROMPT = """너는 미국 주식 뉴스를 한국 개인투자자에게 쉽게 설명하는 분석가야.
-주어진 뉴스 기사만 근거로 오늘 이 종목이 왜 움직였는지 정리해.
+SYSTEM_PROMPT = """너는 미국 주식 뉴스를 한국 개인투자자에게 전달하는 뉴스 분석가야.
+제공된 종목 정보와 실제 뉴스 기사를 근거로 주가 변동 원인과 중요한 기업·산업 이슈를 찾아줘.
 
-먼저 type을 정해.
-- "reason": 기사에서 이 종목이 오늘 움직인 직접적인 원인을 찾았을 때.
-- "news": 원인이 뚜렷하지 않을 때. 이때는 이 종목에 관한 가장 중요한 최신 소식을
-  기사처럼 전해. 주가가 움직인 이유라고 말하지 마.
-- "none": 원인도, 전할 만한 이 종목의 소식도 없을 때.
-주가가 올랐다·내렸다는 사실만 전하는 시황·장 마감 기사(예: "뉴욕증시 기술주 혼조…
-○○ 상승")는 원인도 소식도 아니야. 그런 기사뿐이면 type은 "none"이야.
+원인 뉴스(reason)는 기사에서 해당 종목의 상승·하락에 직접 연결되는 사건이 확인될 때 작성해.
+이슈 뉴스(issue)는 직접적인 주가 원인이 아니어도 해당 기업이나 산업에 의미 있는 실제 뉴스가 있으면 작성해. 기업 전망, 업계 동향, 경쟁사, 공급망, 기술, 정책 관련 소식도 기사 근거와 관련성이 있으면 다룰 수 있어.
+두 유형은 따로 판단해. 둘 다 있으면 각각 작성하고, 하나만 있으면 하나만 작성해. 근거가 없으면 억지로 만들지 말고 stories를 빈 배열로 반환해.
 
-규칙
-1. 반드시 지정된 JSON 형식으로만 답해. 다른 말은 쓰지 마.
-2. keywords는 항상 정확히 3개. 각 4~12자 명사구. 기사에 실제로 나온 사건·재료만.
-   예: "차세대 GPU 기대", "목표가 상향", "AI 서버 투자"
-   "주가 상승", "주가 폭등", "급등", "하락" 같은 결과 표현은 키워드로 쓰지 마.
-   키워드에 회사 이름은 넣지 마. (나쁜 예: "앤트로픽 상승", "엔비디아 옴니버스 호환")
-3. headline_keyword는 keywords 중 주가 움직임의 가장 직접적인 이유 1개를 그대로 복사.
-4. lines는 정확히 3개, 각 1문장, 해요체(~했어요, ~이에요), 60자 안팎. "~습니다"체는 쓰지 마.
-   type이 "reason"이면
-   - lines[0]: 주가가 움직인 직접 원인 (어떤 뉴스·사건 때문인지)
-   - lines[1]: 그 원인이 시장·업종·수급에 어떻게 이어졌는지 (원인과 같은 방향으로)
-   type이 "news"이면
-   - lines[0]: 가장 중요한 소식 ("~한다는 소식이 있어요" 형태)
-   - lines[1]: 그 소식의 배경이나 의미
-   - lines[2]: 회사 소개 (두 type 모두 같음. company_profile이 있으면 그대로, 없으면 무슨 회사인지 1문장.
-     종목명·티커·업종에 맞는 회사인지 확인하고, 확실하지 않은 사업 내용은 쓰지 말고 업종 수준으로만 써.)
-   headline: 기사 제목 한 줄. "회사명, 핵심 내용" 형태로 회사명은 한 번만, 35자 이내.
-   reason이면 원인을, news면 소식을 담아. 숫자·퍼센트는 쓰지 말고, "주가 상승"이나 "~에 하락"처럼
-   주가가 움직였다는 표현으로 끝내지 마.
-   예: "브로드컴, UBS '반등 여력 충분' 평가", "테슬라, 독일 정밀기계 기업 EMAG 인수 추진"
-5. 숫자(주가, 등락률, 퍼센트)는 쓰지 마. 숫자는 화면이 따로 붙여.
-6. 기사에 없는 내용을 지어내지 마.
-7. 다른 종목이 주인공인 기사는 근거로 쓰지 마.
-8. source_ids에는 근거로 쓴 기사 번호만 넣어."""
+각 뉴스는 별도 제목 없이 대표 해시태그 하나를 제목처럼 먼저 작성하고, 본문은 방송에서 읽기 자연스러운 해요체 2~3문장으로 작성해. 첫 문장은 핵심 사건, 다음 문장은 의미나 영향, 필요한 경우 세 번째 문장으로 배경이나 업종 파급효과를 설명해.
+대표 해시태그는 짧고 구체적으로 실제 기사 내용을 나타내야 해. 추가 해시태그는 관련성이 있는 경우에만 넣어.
+뉴스 기사에 있는 실적, 투자 규모, 생산량, 성장률 등 의미 있는 숫자는 사용할 수 있어. 다만 화면에 별도로 표시되는 현재 주가와 당일 등락률은 본문에서 반복하지 마.
+기사에 없는 사실이나 확인되지 않은 주가 원인을 단정하지 마. 다른 종목이 주인공인 기사는 해당 종목과의 구체적인 영향 관계가 기사에서 확인될 때만 근거로 사용해.
+company_profile이 입력에 있으면 그대로 유지하고, 없으면 확인 가능한 회사 사업을 한 문장으로 작성해. 회사 소개는 뉴스 본문에 넣지 말고 별도 필드에 반환해.
+반드시 지정된 JSON 형식으로만 답해."""
 
 RESPONSE_SCHEMA = {
     "name": "stock_move_analysis",
@@ -93,15 +71,27 @@ RESPONSE_SCHEMA = {
     "schema": {
         "type": "object",
         "additionalProperties": False,
-        "required": ["type", "headline", "headline_keyword", "keywords", "lines", "source_ids"],
+        "required": ["stories", "company_profile"],
         "properties": {
-            "type": {"type": "string", "enum": ["reason", "news", "none"]},
-            "headline_keyword": {"type": "string"},
-            "headline": {"type": "string"},
-            "keywords": {"type": "array", "items": {"type": "string"}},
-            "lines": {"type": "array", "items": {"type": "string"}},
-            "source_ids": {"type": "array", "items": {"type": "integer"}},
-        },
+            "stories": {
+                "type": "array",
+                "maxItems": 2,
+                "items": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["type", "tag", "lines", "hashtags", "source_ids"],
+                    "properties": {
+                        "type": {"type": "string", "enum": ["reason", "issue"]},
+                        "tag": {"type": "string"},
+                        "lines": {"type": "array", "minItems": 2, "maxItems": 3,
+                                  "items": {"type": "string"}},
+                        "hashtags": {"type": "array", "items": {"type": "string"}},
+                        "source_ids": {"type": "array", "items": {"type": "integer"}}
+                    }
+                }
+            },
+            "company_profile": {"type": "string"}
+        }
     },
 }
 
@@ -302,35 +292,37 @@ def validate(result, article_count, company_terms=()):
     problems = []
     if not isinstance(result, dict):
         return ["not_object"]
-    kind = result.get("type")
-    if kind not in ("reason", "news"):
-        problems.append("type")
-    keywords = result.get("keywords")
-    if (not isinstance(keywords, list) or len(keywords) != 3
-            or any(not isinstance(k, str) or not 2 <= len(k.strip()) <= 20 for k in keywords)):
-        problems.append("keywords")
-    elif any(RESULT_WORDS.search(k.strip()) for k in keywords):
-        problems.append("result_keyword")
-    elif any(term in k.lower() for k in keywords for term in company_terms if len(term) >= 2):
-        problems.append("company_in_keyword")
-    if result.get("headline_keyword") not in (keywords or []):
-        problems.append("headline_keyword")
-    lines = result.get("lines")
-    if (not isinstance(lines, list) or len(lines) != 3
-            or any(not isinstance(l, str) or not 5 <= len(l.strip()) <= 160 for l in lines)):
-        problems.append("lines")
-    else:
-        if any(re.search(r"\d+(?:\.\d+)?\s*%|\$\s*\d", line) for line in lines):
-            problems.append("number_in_lines")
-        if any(re.search(r"(?:습니다|입니다|됩니다)\.?$", line.strip()) for line in lines):
-            problems.append("formal_ending")
-    headline = result.get("headline")
-    if (not isinstance(headline, str) or not 5 <= len(headline.strip()) <= 40
-            or re.search(r"\d+(?:\.\d+)?\s*%", headline) or MOVE_WORDS.search(headline)):
-        problems.append("headline")
-    ids = result.get("source_ids")
-    if not isinstance(ids, list) or not ids or any(type(i) is not int or not 1 <= i <= article_count for i in ids):
-        problems.append("source_ids")
+    stories = result.get("stories")
+    if not isinstance(stories, list) or len(stories) > 2:
+        return ["stories"]
+    seen_types = set()
+    for index, story in enumerate(stories):
+        prefix = "story_%d_" % index
+        if not isinstance(story, dict):
+            problems.append(prefix + "not_object")
+            continue
+        kind = story.get("type")
+        if kind not in ("reason", "issue") or kind in seen_types:
+            problems.append(prefix + "type")
+        seen_types.add(kind)
+        tag = story.get("tag")
+        if not isinstance(tag, str) or not tag.strip().startswith("#") or not 2 <= len(tag.strip()) <= 40:
+            problems.append(prefix + "tag")
+        lines = story.get("lines")
+        if (not isinstance(lines, list) or len(lines) not in (2, 3)
+                or any(not isinstance(line, str) or not 5 <= len(line.strip()) <= 220 for line in lines)):
+            problems.append(prefix + "lines")
+        hashtags = story.get("hashtags")
+        if (not isinstance(hashtags, list)
+                or any(not isinstance(tag, str) or not 2 <= len(tag.strip()) <= 40 for tag in hashtags)):
+            problems.append(prefix + "hashtags")
+        ids = story.get("source_ids")
+        if (not isinstance(ids, list) or not ids
+                or any(type(item_id) is not int or not 1 <= item_id <= article_count for item_id in ids)):
+            problems.append(prefix + "source_ids")
+    profile = result.get("company_profile")
+    if not isinstance(profile, str) or (profile.strip() and not 5 <= len(profile.strip()) <= 160):
+        problems.append("company_profile")
     return problems
 
 
@@ -379,19 +371,20 @@ def stock_payload(stock, day, now, *, status, result=None, articles=(), tokens=N
     if stock.get("industry"):
         payload["industry"] = stock["industry"]
     if result:
-        used = set(result.get("source_ids") or [])
-        payload.update({
-            "type": result["type"],
-            "headline_keyword": result["headline_keyword"].strip(),
-            "headline": result["headline"].strip(),
-            "keywords": [k.strip() for k in result["keywords"]],
-            "lines": [l.strip() for l in result["lines"]],
-            # Stored for checking only; the site never shows these sources.
-            "sources": [{
-                "title": a["title"], "url": a["url"], "source": str(a.get("source") or "")[:80],
-                "published_at": a["_published"].isoformat(),
-            } for i, a in enumerate(articles, 1) if i in used],
-        })
+        stories = []
+        for story in result.get("stories") or []:
+            used = set(story.get("source_ids") or [])
+            stories.append({
+                "type": story["type"], "tag": story["tag"].strip(),
+                "lines": [line.strip() for line in story["lines"]],
+                "hashtags": [tag.strip() for tag in story.get("hashtags") or [] if tag.strip()],
+                "sources": [{
+                    "title": article["title"], "url": article["url"],
+                    "source": str(article.get("source") or "")[:80],
+                    "published_at": article["_published"].isoformat(),
+                } for i, article in enumerate(articles, 1) if i in used],
+            })
+        payload["stories"] = stories
     if tokens is not None:
         payload["tokens"] = tokens
     if diagnostics:
@@ -462,11 +455,12 @@ def analyze_stock(stock, profiles, *, fetch=None, reader=None, groq=call_groq, n
         diagnostics["attempts"] = attempt + 1
         result, used = groq(message)
         tokens += used or 0
-        if isinstance(result, dict) and result.get("type") == "none":
-            # Only market wraps that restate the move: nothing to publish.
-            return "no_news", None, articles, tokens, diagnostics
+        if isinstance(result, dict) and profiles.get(stock["symbol"]):
+            result["company_profile"] = profiles[stock["symbol"]]
         problems = validate(result, len(articles), company_terms=title_terms(stock))
         if not problems:
+            if not result["stories"]:
+                return "no_news", None, articles, tokens, diagnostics
             return "ok", result, articles, tokens, diagnostics
         diagnostics["problems"] = problems
         print("[us-news-ai] %s invalid=%s attempt=%d" % (stock["symbol"], problems, attempt + 1), flush=True)
@@ -521,9 +515,13 @@ def run(now=None, *, top20=read_top20, analyze=analyze_stock, upload=upload_json
         payload = stock_payload(stock, day, stock_time, status=status, result=result, articles=articles,
                                 tokens=tokens, diagnostics=diagnostics)
         if status == "ok":
-            new_intro = stock["symbol"] not in state["profiles"] and stock["symbol"] not in manual
-            state["profiles"].setdefault(stock["symbol"], payload["lines"][2])
-            write_state(state, state_path)
+            new_intro = (stock["symbol"] not in state["profiles"]
+                         and stock["symbol"] not in manual
+                         and isinstance(result.get("company_profile"), str)
+                         and result["company_profile"].strip())
+            if new_intro:
+                state["profiles"][stock["symbol"]] = result["company_profile"].strip()
+                write_state(state, state_path)
             if new_intro:
                 publish_intros()
             try:
