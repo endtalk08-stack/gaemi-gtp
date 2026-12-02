@@ -1,23 +1,16 @@
-/* Left Sidebar Shell Controller — STEP 2
-   One shared width is used by the market, context, and plugin sidebars.
-   The right-panel controller remains the owner of the right panel width. */
+/* Left Sidebar Shell — mirrors the right panel's independent resize behavior. */
 (function () {
   'use strict';
 
-  const LEFT_WIDTH_KEY = 'gaemiGTP_left_sidebar_width_v1';
-  const DEFAULT_LEFT_WIDTH = 360;
-  const MIN_LEFT_WIDTH = 360;
-  const MIN_CHAT_WIDTH = 300; // Keep the same minimum center width as the right panel.
-  const RESIZER_WIDTH = 5;
+  const LEFT_WIDTH_KEY = 'gaemiGTP_left_sidebar_width_v2';
+  const DEFAULT_PANEL_WIDTH = 360;
+  const MIN_PANEL_WIDTH = 360;
+  const MAX_PANEL_WIDTH_RATIO = 0.25;
+  const MIN_CHAT_WIDTH = 300;
+  const RESIZER_WIDTH = 10;
 
-  function getMaxLeftWidth() {
-    // Both sidebars share the same maximum: 25% of the desktop viewport.
-    return Math.max(MIN_LEFT_WIDTH, Math.round(window.innerWidth * 0.25));
-  }
-
-  function isDesktop() {
-    return window.innerWidth >= 1024;
-  }
+  function getWorkAreaWidth() { return Math.max(0, window.innerWidth); }
+  function isDesktop() { return window.innerWidth >= 1024; }
 
   function isLeftPanelOpen() {
     const body = document.body;
@@ -25,6 +18,10 @@
       body.classList.contains('left-market-open') ||
       body.classList.contains('left-context-open') ||
       body.classList.contains('left-plugin-open');
+  }
+
+  function getMaxLeftWidth() {
+    return Math.max(MIN_PANEL_WIDTH, Math.round(getWorkAreaWidth() * MAX_PANEL_WIDTH_RATIO));
   }
 
   function getRightReservedWidth() {
@@ -43,75 +40,79 @@
   function getSafeMaxLeftWidth() {
     const navRail = document.getElementById('leftNavRail');
     const navWidth = navRail ? navRail.getBoundingClientRect().width : 0;
-    const available = window.innerWidth - navWidth - getRightReservedWidth() -
+    const available = getWorkAreaWidth() - navWidth - getRightReservedWidth() -
       RESIZER_WIDTH - MIN_CHAT_WIDTH;
-    return Math.max(MIN_LEFT_WIDTH, Math.min(getMaxLeftWidth(), Math.floor(available)));
+    return Math.max(MIN_PANEL_WIDTH, Math.min(getMaxLeftWidth(), Math.floor(available)));
   }
 
-  function getRequestedLeftWidth(px) {
-    const value = Number(px);
-    return Math.max(
-      MIN_LEFT_WIDTH,
-      Math.min(Number.isFinite(value) ? value : DEFAULT_LEFT_WIDTH, getMaxLeftWidth())
+  function clampWidth(width) {
+    const value = Number(width);
+    const requested = Number.isFinite(value) ? value : DEFAULT_PANEL_WIDTH;
+    return Math.max(MIN_PANEL_WIDTH, Math.min(Math.round(requested), getSafeMaxLeftWidth()));
+  }
+
+  function getCurrentLeftWidth() {
+    const inlineWidth = parseInt(
+      document.documentElement.style.getPropertyValue('--left-sidebar-width') || '', 10
     );
+    if (Number.isFinite(inlineWidth) && inlineWidth > 0) return inlineWidth;
+    const saved = parseInt(localStorage.getItem(LEFT_WIDTH_KEY) || '', 10);
+    return Number.isFinite(saved) ? saved : DEFAULT_PANEL_WIDTH;
   }
 
-  function applyLeftWidth(px, persist = false) {
+  function applyLeftWidth(width = getCurrentLeftWidth(), persist = false) {
     if (!isDesktop()) return null;
-
-    const requested = getRequestedLeftWidth(px);
-    /* On a narrow desktop, only the rendered width is reduced.  The saved
-       preference remains intact and is restored when space becomes available. */
-    const rounded = Math.round(Math.min(requested, getSafeMaxLeftWidth()));
-
+    const rounded = clampWidth(width);
     document.documentElement.style.setProperty('--left-sidebar-width', `${rounded}px`);
-    if (persist) localStorage.setItem(LEFT_WIDTH_KEY, String(Math.round(requested)));
+    if (persist) localStorage.setItem(LEFT_WIDTH_KEY, String(rounded));
     return rounded;
   }
 
   function restoreLeftWidth() {
     const saved = parseInt(localStorage.getItem(LEFT_WIDTH_KEY) || '', 10);
-    return applyLeftWidth(Number.isFinite(saved) ? saved : DEFAULT_LEFT_WIDTH, false);
+    return applyLeftWidth(Number.isFinite(saved) ? saved : DEFAULT_PANEL_WIDTH, false);
+  }
+
+  function setLeftWidth(width) {
+    return applyLeftWidth(width === undefined ? getCurrentLeftWidth() : width, false);
   }
 
   function initializeLeftPanelResizer() {
     const resizer = document.getElementById('leftPanelResizer');
     if (!resizer || resizer.dataset.leftPanelBound === 'true') return;
 
-    // Apply the 360px default or the user's saved width as soon as the shell initializes.
     restoreLeftWidth();
-
-    resizer.addEventListener('pointerdown', (event) => {
-      if (!isDesktop() || !isLeftPanelOpen()) return;
-      if (document.body.classList.contains('right-panel-maximized')) return;
-
-      event.preventDefault();
-      const navRail = document.getElementById('leftNavRail');
-      const leftEdge = navRail ? navRail.getBoundingClientRect().right : 0;
-      const getPointerWidth = (clientX) => clientX - leftEdge;
-      let lastRequestedWidth = getRequestedLeftWidth(getPointerWidth(event.clientX));
-
-      const onMove = (moveEvent) => {
-        lastRequestedWidth = getRequestedLeftWidth(getPointerWidth(moveEvent.clientX));
-        applyLeftWidth(lastRequestedWidth, false);
-      };
-
-      const onUp = () => {
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onUp);
-        document.body.classList.remove('left-panel-resizing');
-
-        localStorage.setItem(LEFT_WIDTH_KEY, String(Math.round(lastRequestedWidth)));
-      };
-
-      document.body.classList.add('left-panel-resizing');
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', onUp);
-    });
-
     window.addEventListener('resize', restoreLeftWidth);
+
+    if (resizer) {
+      resizer.addEventListener('pointerdown', (event) => {
+        if (!isDesktop() || !isLeftPanelOpen() ||
+            document.body.classList.contains('right-panel-maximized')) return;
+
+        event.preventDefault();
+        const startX = event.clientX;
+        const startWidth = getCurrentLeftWidth();
+        let lastWidth = startWidth;
+
+        const onMove = (moveEvent) => {
+          // The panel is anchored to the left edge: dragging the divider right widens it.
+          lastWidth = applyLeftWidth(startWidth + moveEvent.clientX - startX, false);
+        };
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          document.body.classList.remove('left-panel-resizing');
+          localStorage.setItem(LEFT_WIDTH_KEY, String(lastWidth));
+        };
+
+        document.body.classList.add('left-panel-resizing');
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      });
+    }
+
     if (window.ResizeObserver) {
-      const viewportObserver = new ResizeObserver(restoreLeftWidth);
+      const viewportObserver = new window.ResizeObserver(restoreLeftWidth);
       viewportObserver.observe(document.documentElement);
       resizer.__leftPanelViewportObserver = viewportObserver;
     }
@@ -120,8 +121,11 @@
 
   window.GaemiGTPLeftPanelShell = {
     LEFT_WIDTH_KEY,
+    getMaxLeftWidth,
+    getCurrentLeftWidth,
     applyLeftWidth,
     restoreLeftWidth,
+    setLeftWidth,
     initializeLeftPanelResizer,
   };
 
