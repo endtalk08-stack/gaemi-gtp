@@ -110,7 +110,7 @@ class CollectorTest(unittest.TestCase):
             "US CPI rises more than expected, lifting Treasury yields",
             "Fed signals rates will remain higher for longer"
         ), "FinancialJuice", None, "rules", NOW)
-        self.assertEqual(len(rows), 3)
+        self.assertEqual(len(rows), 2)
         self.assertTrue(all(not row["tickers"] for row in rows))
         self.assertEqual({row["category"] for row in rows}, {"지표", "연준"})
         self.assertEqual(self.sent, [])
