@@ -1,6 +1,5 @@
 {
-  "operation": "run",
-  "path": "ops/do-gateway/inspect_r2_news_uploader_20261203.py",
-  "request_id": "usai-r2inspect-20261203",
-  "timeout": 120
+  "operation": "deploy",
+  "path": "backend/us_news_ai_daily.py",
+  "target": "backend/us_news_ai_daily.py"
 }
