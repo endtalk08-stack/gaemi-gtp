@@ -5,6 +5,15 @@ const SYMBOL = /^[A-Z][A-Z0-9.-]{0,14}$/;
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 const number = value => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
+// Keep legacy compact tags readable; new AI tags retain their own natural spacing.
+const LEGACY_TAG_LABELS = new Map([
+  ['#엔비디아CEO반도체우회반출증언', '#엔비디아 CEO 반도체 우회 반출 증언']
+]);
+const issueTag = value => {
+  const tag = text(value, 42);
+  return LEGACY_TAG_LABELS.get(tag) || tag;
+};
+
 function cleanItem(raw) {
   if (!raw || typeof raw !== 'object' || !SYMBOL.test(String(raw.symbol || ''))) return null;
   const status = raw.status === 'ok' ? 'ok' : raw.status === 'no_news' ? 'no_news' : null;
@@ -27,7 +36,7 @@ function cleanItem(raw) {
     }];
     const stories = rawStories.slice(0, 2).map(story => {
       if (!story || !['reason', 'issue'].includes(story.type)) return null;
-      const tag = text(story.tag, 42);
+      const tag = issueTag(story.tag);
       const lines = Array.isArray(story.lines) ? story.lines.map(line => text(line, 220)).filter(Boolean) : [];
       const hashtags = Array.isArray(story.hashtags)
         ? story.hashtags.map(value => text(value, 42)).filter(value => value.startsWith('#')) : [];

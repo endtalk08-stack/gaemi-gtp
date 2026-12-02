@@ -210,12 +210,13 @@
   }
   function renderAiListItem(item) {
     const time=listTimeText(item);
-    const title = escape(item.title);
+    // AI news is published as a body-only news item: show every generated sentence in the feed.
+    const body = escape(String(item.body || item.summary || item.title || '').replace(/\s*\n+\s*/g, ' ').trim());
     return `<button type="button" class="gnw-item gnw-ai-item" data-gnw-open="${escape(item.id)}">
       <div class="gnw-list-row">
         <div class="gnw-list-heading">
           ${time ? `<time class="gnw-list-time">${escape(time)}</time>` : ''}
-          <span class="gnw-title">${title}</span>
+          <span class="gnw-title gnw-ai-body">${body}</span>
         </div>
       </div>
     </button>`;
@@ -278,10 +279,11 @@
     if(!item){detailId=null;renderList(host);return;}
     const chips=(arr)=>arr?.length ? arr.map(x=>`<span class="gnw-chip">${escape(x)}</span>`).join('') : '';
     const issueChips=(arr)=>arr?.length ? arr.map(x=>`<span class="gnw-chip">${escape(item.source === '개미지티피' ? ownIssueText(x) : x)}</span>`).join('') : '';
+    const isAiNews = Boolean(item.ai);
     const paragraphs=String(item.body||'').split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
-    const bodyHtml=paragraphs.length
+    const bodyHtml=!isAiNews && paragraphs.length
       ? `<div class="gnw-article-body"><h4>기사 본문</h4>${paragraphs.map(p=>`<p>${escape(p).replaceAll('\\n','<br>')}</p>`).join('')}</div>`
-      : (item.summary ? `<div class="gnw-article-body"><p>${escape(item.summary)}</p></div>` : '');
+      : (!isAiNews && item.summary ? `<div class="gnw-article-body"><p>${escape(item.summary)}</p></div>` : '');
     const stockRows=(item.tickers||[]).map(ticker=>{
       const active=favoriteTickers.has(ticker);
       const intro=ai()?.introFor?.(ticker) || '';
@@ -300,7 +302,7 @@
     host.innerHTML=`
       <button type="button" class="gnw-back" data-gnw-back aria-label="뉴스 목록으로 돌아가기">←</button>
       <div class="gnw-detail-card">
-        <h3 class="gnw-detail-title">${escape(item.title)}</h3>
+        ${`<h3 class="gnw-detail-title${isAiNews ? ' gnw-ai-detail-body' : ''}">${escape(isAiNews ? (item.body || item.summary || item.title) : item.title)}</h3>`}
         <div class="gnw-meta">
           ${item.source ? `<span class="gnw-detail-source">${escape(item.source)}</span>` : '<span></span>'}
           <time class="gnw-time">${escape(timeText(item))}</time>
