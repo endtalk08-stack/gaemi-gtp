@@ -148,12 +148,26 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
     constructor(url) { this.url = url; this.readyState = 1; sockets.push(this); }
     close() { this.readyState = 3; this.onclose?.(); }
   }
+  let aiNewsRows = [];
+  let macroNewsRows = [];
+  const aiNewsLoader = {
+    load: async () => null,
+    bySymbol: () => new Map(),
+    newsItems: () => aiNewsRows
+  };
+  const macroNewsLoader = {
+    load: async () => null,
+    newsItems: () => macroNewsRows
+  };
   const window = {
     WebSocket: MockWebSocket,
+    GaemiGTPUsNewsAi: aiNewsLoader,
+    GaemiGTPUsMacroNews: macroNewsLoader,
     innerWidth: 1200,
     location: { hostname: 'gaemi-gtp.onrender.com', origin: 'https://gaemi-gtp.onrender.com' },
     // Fake browser: acknowledge polling without starting a background timer.
     setInterval() { return 1; },
+    clearInterval() {},
     setTimeout() { return 1; },
     clearTimeout() {},
     addEventListener(name, fn) { (listeners[name] ||= []).push(fn); },
@@ -260,6 +274,12 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
     replaceValueRows(rows) { mockNow += 61_000; valueRows = rows; valueTab.click(); },
     advanceTime(milliseconds) { mockNow += milliseconds; },
     event(detail) { for (const handler of listeners['gaemi:analysis-issues-ready'] || []) handler({ detail }); },
+    setIndustryNews(aiRows, macroRows) {
+      aiNewsRows = aiRows || [];
+      macroNewsRows = macroRows || [];
+      for (const handler of listeners['gaemi:us-news-ai'] || []) handler({ type: 'gaemi:us-news-ai' });
+      for (const handler of listeners['gaemi:us-macro-news'] || []) handler({ type: 'gaemi:us-macro-news' });
+    },
     resolvePost() { assert.ok(resolveDeferred); resolveDeferred(); }
   };
 }
@@ -304,20 +324,15 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   themeRows.forEach((row) => row.children[1].children.forEach((tile) =>
     assert.ok(!tile.children.some((c) => c.className === 'industry-map-stock-symbol'))));
   const semiconductorCells = themeRows[0].children[1].children;
-  const semiconductorNames = semiconductorCells.map((cell) =>
-    cell.dataset.industrySymbol === 'NVDA' ? cell.children[0].children[0].textContent
-      : cell.children[0].textContent);
+  const semiconductorNames = semiconductorCells.map((tile) => tile.children[0].textContent);
   assert.deepEqual(semiconductorNames, ['AMD', '엔비디아', '브로드컴']);
-  const nvidiaCell = semiconductorCells.find((cell) => cell.dataset.industrySymbol === 'NVDA');
-  const nvidiaTile = nvidiaCell.children[0];
+  const nvidiaTile = semiconductorCells.find((tile) => tile.dataset.industrySymbol === 'NVDA');
   assert.ok(nvidiaTile.className.includes('industry-map-stock '));
   assert.ok(!nvidiaTile.className.includes('industry-map-stock-has-note'));
   assert.equal(nvidiaTile.children[0].textContent, '엔비디아');
-  assert.equal(nvidiaCell.children[1].className, 'industry-map-stock-issue');
-  assert.equal(nvidiaCell.children[1].dataset.industryStockNote, 'nvda-export');
-  assert.equal(nvidiaCell.children[1].textContent, '대중국 칩 수출 논란');
-  assert.ok(['is-up', 'is-down', 'is-flat'].some((tone) => nvidiaCell.className.includes(tone)));
-  assert.equal(semiconductorCells.filter((cell) => cell.dataset.industrySymbol === 'NVDA').length, 1);
+  assert.equal(nvidiaTile.children.length, 3, 'stock name, quote and logo remain in the original tile');
+  assert.ok(['is-up', 'is-down', 'is-flat'].some((tone) => nvidiaTile.className.includes(tone)));
+  assert.equal(semiconductorCells.filter((tile) => tile.dataset.industrySymbol === 'NVDA').length, 1);
   assert.equal(themeRows[1].children[1].children[0].children[0].textContent, '모더나');
   assert.deepEqual(themeRows[1].children[1].children.map((tile) => tile.children[0].textContent),
     ['모더나', '길리어드', '리제네론']);
@@ -331,9 +346,7 @@ test('featured industries expand only from complete Kiwoom stock lists and reuse
   await flush();
   const rowFor = (name) => app.industryMap.children.find(row =>
     row.children[0]?.children[0]?.textContent === name);
-  const names = row => row.children[1].children.map(cell =>
-    cell.dataset.industrySymbol === 'NVDA' ? cell.children[0].children[0].textContent
-      : cell.children[0].textContent).sort();
+  const names = row => row.children[1].children.map(tile => tile.children[0].textContent).sort();
   assert.deepEqual(names(rowFor('반도체')), ['AMD','SK하이닉스 ADR','TSMC','마이크론','브로드컴','엔비디아'].sort());
   assert.deepEqual(names(rowFor('정보기술')), ['앤스로픽','마이크로소프트','애플','팔란티어','오라클','세일즈포스'].sort());
   assert.match(rowFor('반도체').className, /industry-map-row-featured/);
@@ -369,6 +382,43 @@ test('SPY and DIA use their own message on the existing quote socket', async () 
   assert.equal(app.calls.length, reads);
 });
 
+test('industry tiles show fresh ticker-matched hashtags or a concise title from both news feeds', async () => {
+  const app = setup();
+  await flush();
+  app.industryTab.click();
+  await flush();
+  const now = 1_000_000;
+  const published = age => new Date(now - age).toISOString();
+  const before = app.calls.length;
+  app.setIndustryNews([
+    { id: 'ai:nvda', title: '엔비디아, 분기 실적 예상 상회', tickers: ['$NVDA'],
+      issues: ['#실적', '#실적예상치상회', '#EPS예상치상회', '#매출예상치상회'],
+      published_at: published(60_000) },
+    { id: 'ai:amd', title: 'AMD 차세대 GPU 공급 확대', tickers: ['$AMD'],
+      issues: ['#실적'], published_at: published(120_000) },
+    { id: 'ai:old', title: '오래된 AMD 뉴스', tickers: ['$AMD'],
+      issues: ['#오래된이슈'], published_at: published(25 * 60 * 60 * 1000) }
+  ], [
+    { id: 'analyst:avgo', title: '브로드컴 목표주가 하향', tickers: ['$AVGO'],
+      issues: ['#목표주가하향', '#투자의견유지'], published_at: published(30_000) }
+  ]);
+  await flush();
+  const row = app.industryMap.children.find(item =>
+    item.children[0]?.children[0]?.textContent === '반도체');
+  const cellFor = symbol => row.children[1].children.find(cell => cell.dataset.industrySymbol === symbol);
+  const nvidiaCell = cellFor('NVDA');
+  const broadcomCell = cellFor('AVGO');
+  const amdCell = cellFor('AMD');
+  assert.ok(nvidiaCell.className.includes('industry-map-stock-cell-with-issue'));
+  assert.equal(nvidiaCell.children[1].textContent, '#실적예상치상회 #EPS예상치상회');
+  assert.ok(broadcomCell.className.includes('industry-map-stock-cell-with-issue'));
+  assert.equal(broadcomCell.children[1].textContent, '#목표주가하향 #투자의견유지');
+  assert.ok(!amdCell.className.includes('industry-map-stock-cell-with-issue'),
+    'generic-only and older issues must not replace a useful current label');
+  assert.equal(amdCell.children[0].textContent, 'AMD');
+  assert.equal(app.calls.length, before, 'news updates must not trigger quote or ranking requests');
+});
+
 test('industry map consumes fresh Kiwoom websocket quotes for its selected stock', async () => {
   const app = setup();
   await flush();
@@ -388,10 +438,10 @@ test('industry map consumes fresh Kiwoom websocket quotes for its selected stock
   assert.equal(technology.children[0].children.length, 2);
   assert.equal(technology.children[0].children[1].textContent, '+1.75%');
   const semiconductor = app.industryMap.children.find((row) => row.children[0]?.children[0]?.textContent === '반도체');
-  const nvidiaCell = semiconductor.children[1].children.find((cell) => cell.dataset.industrySymbol === 'NVDA');
-  assert.ok(nvidiaCell);
-  assert.equal(nvidiaCell.children[0].children[0].textContent, '엔비디아');
-  assert.equal(nvidiaCell.children[0].children[1].textContent, '-3.20%');
+  const nvidiaTile = semiconductor.children[1].children.find((tile) => tile.dataset.industrySymbol === 'NVDA');
+  assert.ok(nvidiaTile);
+  assert.equal(nvidiaTile.children[0].textContent, '엔비디아');
+  assert.equal(nvidiaTile.children[1].textContent, '-3.20%');
 });
 
 test('industry tiles follow fresh ETF returns and reorder on quote updates', async () => {
