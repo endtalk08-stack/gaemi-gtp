@@ -8,6 +8,7 @@ const { JSDOM } = require('jsdom');
 const stateSource = readFileSync('frontend/shell/workspace-state.js', 'utf8');
 const shellSource = readFileSync('frontend/shell/workspace-shell-state.js', 'utf8');
 const initializerSource = readFileSync('frontend/shell/workspace-initializer.js', 'utf8');
+const leftResizerSource = readFileSync('frontend/shell/left-panel/left-panel-resizer.js', 'utf8');
 
 function createWindow(saved = null) {
   const dom = new JSDOM(`
@@ -94,4 +95,31 @@ test('center News selection survives page reload without falling back to Chat ho
   assert.equal(second.window.document.getElementById('gaemiCenterNewsFeed').hidden, false);
   assert.equal(second.window.document.getElementById('mainHeroView').classList.contains('hidden'), true);
   second.dom.window.close();
+});
+
+
+test('left sidebar maximum follows right panel viewport cap while preserving center width', () => {
+  const dom = new JSDOM(`
+    <body>
+      <div id="leftNavRail"></div>
+      <div id="leftPanelResizer"></div>
+      <div id="rightPanel"></div>
+      <div id="rightPanelResizer"></div>
+    </body>`, { url: 'https://gaemigtp-main.pages.dev', runScripts: 'outside-only' });
+  const w = dom.window;
+  Object.defineProperty(w, 'innerWidth', { value: 1920, configurable: true });
+  w.document.getElementById('leftNavRail').getBoundingClientRect = () => ({ width: 58 });
+  w.document.getElementById('rightPanel').getBoundingClientRect = () => ({ width: 480 });
+  w.document.getElementById('rightPanelResizer').getBoundingClientRect = () => ({ width: 10 });
+  w.eval(leftResizerSource);
+
+  // Right panel closed: left width can grow to the available space, capped
+  // by the same viewport-minus-300px rule used by the right panel.
+  assert.equal(w.GaemiGTPLeftPanelShell.applyLeftWidth(5000), 1557);
+  assert.equal(w.document.documentElement.style.getPropertyValue('--left-sidebar-width'), '1557px');
+
+  // When the right panel is open, preserve its width and the 300px center minimum.
+  w.document.body.classList.add('right-panel-open');
+  assert.equal(w.GaemiGTPLeftPanelShell.applyLeftWidth(5000), 1067);
+  dom.window.close();
 });
