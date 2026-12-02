@@ -37,3 +37,11 @@ test('earnings rows show the exact KST release time and keep session as secondar
   assert.equal(row.querySelector('.gsc-session').textContent, '장 후'); // The session must not replace the time.
   dom.window.close(); // Keep the widget test isolated from later DOM tests.
 });
+
+test('each schedule event cell matches the 32px height of an industry stock tile', () => {
+  const scheduleCss = fs.readFileSync(path.join(__dirname, '../frontend/widgets/schedule/schedule.css'), 'utf8');
+  const industryCss = fs.readFileSync(path.join(__dirname, '../frontend/shell/left-market-sidebar/market-sidebar.css'), 'utf8');
+
+  assert.match(scheduleCss, /\.gsc-row:not\(\.gsc-row--head\)\s*\{[^}]*height:\s*32px;[^}]*min-height:\s*32px;/s);
+  assert.match(industryCss, /\.industry-map-stock\s*\{[^}]*min-height:\s*32px;/s);
+});
