@@ -55,7 +55,7 @@ test('all schedule widget boxes use the same 32px height as industry tiles', () 
 
 test('earnings session label uses the same font size as the stock name', () => {
   const scheduleCss = fs.readFileSync(path.join(__dirname, '../frontend/widgets/schedule/schedule.css'), 'utf8');
-  assert.match(scheduleCss, /\.gsc-session\\s*\\{[^}]*font-size:\\s*inherit;/s);
+  assert.match(scheduleCss, /\.gsc-session\s*\{[^}]*font-size:\s*inherit;/s);
 });
 
 test('each schedule event cell matches the 32px height of an industry stock tile', () => {
