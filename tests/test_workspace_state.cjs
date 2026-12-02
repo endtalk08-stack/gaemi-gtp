@@ -100,6 +100,20 @@ test('center News selection survives page reload without falling back to Chat ho
 
 
 
+test('left and right panels use identical minimum, maximum and resize handle width', () => {
+  const appCss = readFileSync('frontend/css/app.css', 'utf8');
+  const rightCss = readFileSync('frontend/shell/right-panel/right-panel.css', 'utf8');
+  assert.match(appCss, /--left-sidebar-width:\s*360px/);
+  assert.match(appCss, /#leftPanelResizer\s*\{[^}]*flex:\s*0 0 10px[\s\S]*?width:\s*10px/);
+  assert.match(rightCss, /#rightPanelResizer\s*\{[^}]*flex:\s*0 0 10px[\s\S]*?width:\s*10px/);
+  assert.match(appCss, /--left-sidebar-width:\s*360px/);
+  assert.match(rightCss, /min-width:\s*360px/);
+  assert.match(leftResizerSource, /MAX_PANEL_WIDTH_RATIO = 0\.25/);
+  assert.match(rightPanelSource, /MAX_PANEL_WIDTH_RATIO = 0\.25/);
+  assert.match(leftResizerSource, /LEFT_WIDTH_KEY = 'gaemiGTP_left_sidebar_width_v2'/);
+  assert.match(rightPanelSource, /RIGHT_WIDTH_KEY = 'gaemiGTP_right_panel_width_v2'/);
+});
+
 test('left sidebar matches the right panel 360px minimum and 25 percent maximum', () => {
   const dom = new JSDOM(`
     <body>
@@ -145,9 +159,9 @@ test('left sidebar uses the same drag-and-save behavior as the right panel', () 
   w.dispatchEvent(new w.MouseEvent('pointermove', { bubbles: true, clientX: 480 }));
   assert.equal(w.document.documentElement.style.getPropertyValue('--left-sidebar-width'), '420px');
   w.dispatchEvent(new w.MouseEvent('pointerup', { bubbles: true }));
-  assert.equal(w.localStorage.getItem('gaemiGTP_left_sidebar_width_v1'), '420');
+  assert.equal(w.localStorage.getItem('gaemiGTP_left_sidebar_width_v2'), '420');
 
-  w.localStorage.setItem('gaemiGTP_left_sidebar_width_v1', '1557');
+  w.localStorage.setItem('gaemiGTP_left_sidebar_width_v2', '1557');
   assert.equal(w.GaemiGTPLeftPanelShell.restoreLeftWidth(), 480);
   dom.window.close();
 });
@@ -177,7 +191,7 @@ test('right panel width is independently resizable with a 360px minimum and shar
   w.dispatchEvent(new w.MouseEvent('pointermove', { bubbles: true, clientX: 440 }));
   assert.equal(w.document.getElementById('gaemiWorkspace').style.getPropertyValue('--right-panel-width'), '420px');
   w.dispatchEvent(new w.MouseEvent('pointerup', { bubbles: true }));
-  assert.equal(w.localStorage.getItem('gaemiGTP_right_panel_width_v1'), '420');
+  assert.equal(w.localStorage.getItem('gaemiGTP_right_panel_width_v2'), '420');
   dom.window.close();
 });
 
