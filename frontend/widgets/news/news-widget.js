@@ -278,9 +278,10 @@
     if(!item){detailId=null;renderList(host);return;}
     const chips=(arr)=>arr?.length ? arr.map(x=>`<span class="gnw-chip">${escape(x)}</span>`).join('') : '';
     const issueChips=(arr)=>arr?.length ? arr.map(x=>`<span class="gnw-chip">${escape(item.source === '개미지티피' ? ownIssueText(x) : x)}</span>`).join('') : '';
+    const isAiNews = Boolean(item.ai);
     const paragraphs=String(item.body||'').split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
     const bodyHtml=paragraphs.length
-      ? `<div class="gnw-article-body"><h4>기사 본문</h4>${paragraphs.map(p=>`<p>${escape(p).replaceAll('\\n','<br>')}</p>`).join('')}</div>`
+      ? `<div class="gnw-article-body">${isAiNews ? '' : '<h4>기사 본문</h4>'}${paragraphs.map(p=>`<p>${escape(p).replaceAll('\\n','<br>')}</p>`).join('')}</div>`
       : (item.summary ? `<div class="gnw-article-body"><p>${escape(item.summary)}</p></div>` : '');
     const stockRows=(item.tickers||[]).map(ticker=>{
       const active=favoriteTickers.has(ticker);
@@ -300,14 +301,14 @@
     host.innerHTML=`
       <button type="button" class="gnw-back" data-gnw-back aria-label="뉴스 목록으로 돌아가기">←</button>
       <div class="gnw-detail-card">
-        <h3 class="gnw-detail-title">${escape(item.title)}</h3>
+        ${isAiNews ? '' : `<h3 class="gnw-detail-title">${escape(item.title)}</h3>`}
         <div class="gnw-meta">
           ${item.source ? `<span class="gnw-detail-source">${escape(item.source)}</span>` : '<span></span>'}
           <time class="gnw-time">${escape(timeText(item))}</time>
         </div>
       </div>
       ${bodyHtml}
-      ${item.issues?.length ? `<section class="gnw-detail-section"><h4>관련 이슈</h4><div class="gnw-chips">${issueChips(item.issues)}</div></section>` : ''}
+      ${!isAiNews && item.issues?.length ? `<section class="gnw-detail-section"><h4>관련 이슈</h4><div class="gnw-chips">${issueChips(item.issues)}</div></section>` : ''}
       ${item.tickers?.length ? `<section class="gnw-detail-section"><h4>관련 종목</h4><div class="gnw-stock-list">${stockRows}</div></section>` : ''}
       ${item.markets?.length ? `<section class="gnw-detail-section"><h4>관련 시장</h4><div class="gnw-stock-list">${marketRows}</div></section>` : ''}
       ${item.industries?.length ? `<section class="gnw-detail-section"><h4>관련 산업·테마</h4><div class="gnw-chips">${chips(item.industries)}</div></section>` : ''}
