@@ -16,6 +16,7 @@
         if (data?.ok === true && Array.isArray(data.items)) {
           rows = data.items;
           fetchedAt = Date.now();
+          window.dispatchEvent(new CustomEvent('gaemi:us-macro-news', { detail: data }));
         }
         return rows;
       })
