@@ -717,8 +717,13 @@
           const issue = button.querySelector('[data-stock-issue]');
           const item = bySymbol.get(button.dataset.stockSymbol);
           if (!issue || item?.status !== 'ok') return;
-          issue.textContent = item.headline || item.headline_keyword;
-          issue.title = item.lines?.[0] || '';
+          const stories = Array.isArray(item.stories) ? item.stories : [];
+          const storyTags = stories.map(story => story?.tag).filter(tag => typeof tag === 'string' && tag.trim());
+          issue.textContent = storyTags.length
+            ? storyTags.join(' · ')
+            : (item.headline || item.headline_keyword || '');
+          issue.title = stories.map(story => story?.lines?.[0]).filter(Boolean).join(' · ')
+            || item.lines?.[0] || '';
         });
       });
     };

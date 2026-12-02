@@ -82,6 +82,8 @@ jobs:
           node --check frontend/widgets/news/news-widget.js
           node --check frontend/widgets/news/us-macro-news.js
           python -m py_compile backend/kis_night_futures_feed.py backend/kiwoom_us_top20_api.py
+          python -m py_compile backend/us_news_ai_daily.py
+          python -m unittest discover -s tests -p 'test_us_news_ai_daily.py' -v
           python -m unittest discover -s tests -p 'test_us_econ_calendar.py' -v
           python -m unittest discover -s tests -p 'test_us_analyst_news.py' -v
           node --test tests/test_sidebar_issue_sync.cjs
@@ -213,6 +215,8 @@ jobs:
           # These are the endpoints changed or directly relied on by this PR.
           check_json "/news/calendar/us" "$RUNNER_TEMP/preview-calendar.json" '.ok == true and (.items | type == "array") and all(.items[]; .kind != "earnings" or (.time | type == "string"))'
           check_json "/news/macro/us" "$RUNNER_TEMP/preview-macro-news.json" '.ok == true and (.items | type == "array")'
+          check_json "/news/ai/us/top20" "$RUNNER_TEMP/preview-us-ai-news.json" '.ok == true and (.items | type == "array") and all(.items[]; .status != "ok" or ((.stories | type == "array") and (.stories | length > 0)))'
+          check_json "/news/ai/us/profiles" "$RUNNER_TEMP/preview-us-ai-profiles.json" '.ok == true and (.items | type == "object")'
           # Diagnose unchanged legacy endpoints separately; their pre-existing status
           # must not mask whether this PR's calendar and news APIs are working.
           diagnose_existing_route "/market/qqq-reason" "$RUNNER_TEMP/preview-qqq.json" '.ok == true and (.items | type == "array")'

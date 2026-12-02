@@ -20,19 +20,28 @@ def article(title, hours_ago, url_id, source="연합뉴스", description="요약
             "published_at": (RUN_AT - dt.timedelta(hours=hours_ago)).isoformat()}
 
 
-GOOD = {"type": "reason", "headline": "마이크론, AI 메모리 장기 공급계약 확대", "headline_keyword": "장기 공급계약 확대",
-        "keywords": ["중국 HBM 경쟁", "장기 공급계약 확대", "AI 메모리 수요"],
-        "lines": ["마이크론이 AI 데이터센터용 메모리 장기 공급계약을 확대했어요.",
-                  "고객사 조달 안정성이 높아져 메모리 업종 분위기가 좋아졌어요.",
-                  "마이크론은 HBM 등 고성능 메모리를 만드는 미국 반도체 기업이에요."],
-        "source_ids": [1]}
-NEWS = {"type": "news", "headline_keyword": "AI 광고 심의", "headline": "애플, 아이폰16 AI 기능 광고 심의 착수",
-        "keywords": ["AI 광고 심의", "애플 인텔리전스", "공정위 조사"],
-        "lines": ["공정위가 아이폰16 AI 기능 광고를 심의한다는 소식이 있어요.",
-                  "애플 인텔리전스 기능이 광고와 다르다는 지적이 나온 데 따른 거예요.",
-                  "애플은 아이폰과 맥, 서비스 사업을 하는 미국 기술 기업이에요."],
-        "source_ids": [1]}
-
+GOOD = {
+    "stories": [
+        {"type": "reason", "tag": "#AI메모리공급확대",
+         "lines": ["마이크론의 AI 메모리 공급 확대 소식이 전해졌어요.",
+                   "데이터센터 고객사의 수요와 맞물려 메모리 업황 기대를 키우는 내용이에요."],
+         "hashtags": ["#HBM", "#데이터센터"], "source_ids": [1]},
+        {"type": "issue", "tag": "#차세대HBM기술경쟁",
+         "lines": ["메모리 업체들이 차세대 HBM 기술 개발 경쟁을 이어가고 있어요.",
+                   "기술 전환 속도와 공급 능력이 관련 기업들의 중장기 경쟁력에 영향을 줄 수 있어요."],
+         "hashtags": ["#반도체산업"], "source_ids": [2]}
+    ],
+    "company_profile": "마이크론은 HBM과 D램 등 메모리 반도체를 만드는 미국 기업이에요."
+}
+NEWS = {
+    "stories": [
+        {"type": "issue", "tag": "#AI광고심의",
+         "lines": ["공정위가 아이폰 AI 기능 광고를 심의한다는 소식이 있어요.",
+                   "AI 기능 설명과 실제 제공 범위가 쟁점이 될 수 있어요."],
+         "hashtags": ["#애플인텔리전스"], "source_ids": [1]}
+    ],
+    "company_profile": "애플은 아이폰과 맥, 서비스를 만드는 미국 기술 기업이에요."
+}
 
 class SelectArticlesTest(unittest.TestCase):
     def test_keeps_only_recent_titles_naming_the_company(self):
@@ -71,38 +80,34 @@ class SelectArticlesTest(unittest.TestCase):
 
 
 class ValidateTest(unittest.TestCase):
-    def test_good_results_pass(self):
+    def test_reason_and_issue_can_be_returned_together(self):
         self.assertEqual(job.validate(GOOD, 3), [])
+
+    def test_issue_only_is_valid(self):
         self.assertEqual(job.validate(NEWS, 3), [])
 
-    def test_rule_violations_are_caught(self):
-        cases = {
-            "keywords": {**GOOD, "keywords": GOOD["keywords"][:2]},
-            "headline_keyword": {**GOOD, "headline_keyword": "다른 키워드"},
-            "lines": {**GOOD, "lines": GOOD["lines"][:2]},
-            "number_in_lines": {**GOOD, "lines": ["주가가 6.4% 올랐어요.", *GOOD["lines"][1:]]},
-            "source_ids": {**GOOD, "source_ids": [9]},
-            "type": {**GOOD, "type": "maybe"},
-            "result_keyword": {**GOOD, "keywords": ["앤트로픽 상승", *GOOD["keywords"][1:]],
-                               "headline_keyword": "앤트로픽 상승"},
-            "formal_ending": {**GOOD, "lines": [*GOOD["lines"][:2], "애플은 기술 기업입니다."]},
-            "headline": {**NEWS, "headline": ""},
-            "move_in_headline": None,
-            "company_in_keyword": None,
-        }
-        for problem, result in cases.items():
-            if result is None:
-                continue
-            self.assertIn(problem, job.validate(result, 3), problem)
-        self.assertIn("headline", job.validate({**GOOD, "headline": "앤트로픽, 기술주 반등에 상승"}, 3))
-        self.assertIn("headline", job.validate({**GOOD, "headline": "엔비디아 주가 급락"}, 3))
-        self.assertIn("headline", job.validate({**GOOD, "headline": "마이크론, 공급계약 확대로 6% 올라"}, 3))
-        # A cause that contains a move word is still a valid headline.
-        self.assertEqual(job.validate({**GOOD, "headline": "브로드컴, UBS 상승 가능성 제시"}, 3), [])
-        self.assertEqual(job.validate({**GOOD, "headline": "TSMC, 대만 증시 저가 매수에 반등 기대"}, 3), [])
-        self.assertIn("company_in_keyword", job.validate(
-            {**GOOD, "keywords": ["엔비디아 옴니버스 호환", *GOOD["keywords"][1:]],
-             "headline_keyword": "엔비디아 옴니버스 호환"}, 3, company_terms={"엔비디아"}))
+    def test_empty_stories_means_no_article_not_invalid(self):
+        self.assertEqual(job.validate({"stories": [], "company_profile": ""}, 3), [])
+
+    def test_invalid_story_shapes_are_rejected(self):
+        cases = [
+            {**GOOD, "stories": GOOD["stories"][:1] + GOOD["stories"][:1]},
+            {**GOOD, "stories": [{**GOOD["stories"][0], "tag": "제목"}]},
+            {**GOOD, "stories": [{**GOOD["stories"][0], "lines": ["한 문장만 있어요."]}]},
+            {**GOOD, "stories": [{**GOOD["stories"][0], "source_ids": [9]}]},
+            {**GOOD, "stories": [{**GOOD["stories"][0], "type": "maybe"}]},
+            {**GOOD, "stories": [{**GOOD["stories"][0], "hashtags": "HBM"}]},
+            {**GOOD, "company_profile": "x"},
+            {**GOOD, "stories": GOOD["stories"] * 2},
+        ]
+        for result in cases:
+            self.assertTrue(job.validate(result, 3), result)
+
+    def test_business_numbers_are_allowed_in_news_body(self):
+        result = {**NEWS, "stories": [{**NEWS["stories"][0],
+            "lines": ["회사는 생산능력을 20% 늘릴 계획이라고 발표했어요.",
+                      "이번 투자는 차세대 제품 공급 확대를 위한 조치예요."]}]}
+        self.assertEqual(job.validate(result, 3), [])
 
 
 class CallGroqTest(unittest.TestCase):
@@ -133,7 +138,7 @@ class MarketWrapOnlyTest(unittest.TestCase):
     def test_type_none_publishes_nothing(self):
         stock = {"rank": 3, "symbol": "ANT", "name": "앤트로픽"}
         raw = [article("[속보] 미국 뉴욕 증시 기술주 혼조…테슬라·앤트로픽 상승", 1, 7)]
-        none = {**GOOD, "type": "none"}
+        none = {"stories": [], "company_profile": ""}
         with patch.object(job, "title_terms", return_value={"앤트로픽"}):
             status, result, articles, tokens, diag = job.analyze_stock(
                 stock, {}, fetch=lambda *a, **k: raw, reader=lambda *a, **k: [],
@@ -176,15 +181,16 @@ class RunTest(unittest.TestCase):
                          ["news/ai/us/PROFILES.json", "news/ai/us/PROFILES.json", "news/ai/us/MU.json",
                           "news/ai/us/TOP20.json", "news/ai/us/TOP20.json"])
         self.assertEqual(self.uploads[0][1]["items"], {})
-        self.assertEqual(self.uploads[1][1]["items"]["MU"], {"intro": GOOD["lines"][2], "source": "ai"})
+        self.assertEqual(self.uploads[1][1]["items"]["MU"], {"intro": GOOD["company_profile"], "source": "ai"})
         self.uploads = self.uploads[2:]
         self.assertFalse(self.uploads[1][1]["complete"])
         self.assertTrue(self.uploads[2][1]["complete"])
         mu = self.uploads[0][1]
-        self.assertEqual(mu["headline_keyword"], "장기 공급계약 확대")
+        self.assertEqual([story["type"] for story in mu["stories"]], ["reason", "issue"])
+        self.assertEqual(mu["stories"][0]["tag"], "#AI메모리공급확대")
         self.assertEqual(mu["change_pct"], 6.26)                      # number from Kiwoom, not the model
-        self.assertEqual(mu["sources"][0]["url"], "https://news.example/1")   # stored, not shown
-        self.assertEqual(mu["type"], "reason")
+        self.assertEqual(mu["stories"][0]["sources"][0]["url"], "https://news.example/1")   # stored, not shown
+        self.assertEqual(len(mu["stories"]), 2)
         self.assertEqual(mu["diagnostics"], {"articles": 1, "bodies": 1, "attempts": 1})
         top = self.uploads[2][1]
         self.assertEqual([i["symbol"] for i in top["items"]], ["MU", "SNDK"])

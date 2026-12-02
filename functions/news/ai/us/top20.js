@@ -16,18 +16,26 @@ function cleanItem(raw) {
     generated_at: text(raw.generated_at, 40)
   };
   if (status === 'ok') {
-    const keywords = Array.isArray(raw.keywords) ? raw.keywords.map(k => text(k, 30)).filter(Boolean) : [];
-    const lines = Array.isArray(raw.lines) ? raw.lines.map(l => text(l, 220)).filter(Boolean) : [];
-    const headline = text(raw.headline_keyword, 30);
-    if (keywords.length !== 3 || lines.length !== 3 || !keywords.includes(headline)) return null;
-    item.type = raw.type === 'news' ? 'news' : 'reason';
-    item.headline_keyword = headline;
-    // AI-written article title; runs before this field existed fall back on the client.
-    item.headline = text(raw.headline, 80) || text(raw.news_headline, 80);
-    if (item.type === 'news' && !item.headline) return null;
-    item.keywords = keywords;
-    item.lines = lines;
-    // Source articles stay in R2 for checking; the site publishes its own article only.
+    if (!Array.isArray(raw.stories) && raw.type === 'news' && !text(raw.headline || raw.news_headline, 80)) return null;
+    const rawStories = Array.isArray(raw.stories) ? raw.stories : [{
+      type: raw.type === 'news' ? 'issue' : 'reason',
+      tag: '#' + text(raw.headline_keyword, 36).replace(/^#+/, ''),
+      lines: Array.isArray(raw.lines) ? raw.lines.slice(0, 2) : [],
+      hashtags: Array.isArray(raw.keywords)
+        ? raw.keywords.filter(k => k !== raw.headline_keyword).map(k => '#' + text(k, 36).replace(/^#+/, ''))
+        : []
+    }];
+    const stories = rawStories.slice(0, 2).map(story => {
+      if (!story || !['reason', 'issue'].includes(story.type)) return null;
+      const tag = text(story.tag, 42);
+      const lines = Array.isArray(story.lines) ? story.lines.map(line => text(line, 220)).filter(Boolean) : [];
+      const hashtags = Array.isArray(story.hashtags)
+        ? story.hashtags.map(value => text(value, 42)).filter(value => value.startsWith('#')) : [];
+      if (!tag.startsWith('#') || lines.length < 2 || lines.length > 3) return null;
+      return { type: story.type, tag, lines, hashtags };
+    }).filter(Boolean);
+    if (!stories.length) return null;
+    item.stories = stories;
   }
   const industry = text(raw.industry, 40);
   if (industry) item.industry = industry;

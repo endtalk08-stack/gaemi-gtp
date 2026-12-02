@@ -96,6 +96,39 @@ test('opening an article uses the existing news detail view', async (t) => {
   assert.equal(root.querySelectorAll('.gnw-ai-item').length, 3);
 });
 
+test('dual AI stories appear as separate hashtag-titled news items with 2-3 sentence bodies', async (t) => {
+  const originalLength = snapshot.items.length;
+  snapshot.items.push({
+    status: 'ok', symbol: 'NVDA', name: '엔비디아', industry: '반도체',
+    generated_at: '2026-12-03T01:00:00Z',
+    stories: [
+      { type: 'reason', tag: '#AI칩공급확대',
+        lines: ['AI 칩 공급 확대 소식이 전해졌어요.', '데이터센터 수요와 맞물린 내용이에요.'],
+        hashtags: ['#GPU', '#데이터센터'] },
+      { type: 'issue', tag: '#AI인프라투자',
+        lines: ['주요 기업들이 AI 인프라 투자를 늘리고 있어요.', '반도체와 서버 산업에 영향을 줄 수 있어요.',
+          '관련 투자는 업계 공급망에도 연결돼요.'],
+        hashtags: ['#AI산업'] }
+    ]
+  });
+  t.after(() => snapshot.items.splice(originalLength));
+  const { root } = await widget(t);
+  const reason = root.querySelector('[data-gnw-open="ai:NVDA:reason:0"]');
+  const issue = root.querySelector('[data-gnw-open="ai:NVDA:issue:1"]');
+  assert.ok(reason);
+  assert.ok(issue);
+  assert.equal(reason.querySelector('.gnw-title').textContent, '#AI칩공급확대');
+  assert.equal(issue.querySelector('.gnw-title').textContent, '#AI인프라투자');
+  reason.click();
+  assert.deepEqual([...root.querySelectorAll('.gnw-article-body p')].map(p => p.textContent),
+    ['AI 칩 공급 확대 소식이 전해졌어요.', '데이터센터 수요와 맞물린 내용이에요.']);
+  assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(node => node.textContent),
+    ['AI칩공급확대', 'GPU', '데이터센터', '반도체']);
+  root.querySelector('[data-gnw-back]').click();
+  root.querySelector('[data-gnw-open="ai:NVDA:issue:1"]').click();
+  assert.equal(root.querySelectorAll('.gnw-article-body p').length, 3);
+});
+
 test('own analyst and earnings news show the complete headline and plain related issue labels', async (t) => {
   const { root, w } = await widget(t);
   w.GaemiGTPNewsWidget.setItems([
