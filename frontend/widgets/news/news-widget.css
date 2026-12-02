@@ -28,7 +28,7 @@
 .gnw-close:hover,.gnw-close:focus-visible { color:var(--gtp-text); background:var(--gtp-hover); outline:none; }
 .gnw-close svg { width:17px; height:17px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; }
 
-.gnw-tabbar { position:relative; display:flex; align-items:center; width:100%; height:32px; min-height:32px; margin:0 0 8px; }
+.gnw-tabbar { position:relative; display:flex; align-items:center; width:100%; height:32px; min-height:32px; margin:0 0 6px; }
 /* 전체 doubles as the drag handle: press and drag it to move the widget. */
 .gnw-category[data-widget-drag-handle] { touch-action:none; }
 /* Close sits inside the 시장 box, top-right, like the 업종 widget. */
@@ -44,7 +44,7 @@
 .gnw-subgroup { display:flex; flex-wrap:wrap; column-gap:6px; row-gap:0; width:100%; }
 .gnw-subbreak { flex-basis:100%; height:0; }
 @container (min-width:600px) { .gnw-subbreak { display:none; } }
-.gnw-subcategory { display:inline-flex; align-items:center; justify-content:center; flex:1 1 auto; height:32px; min-height:32px; box-sizing:border-box; margin:0; text-align:center; padding:0 6px; background:var(--gtp-surface); color:var(--gtp-muted); border:0; border-radius:0; font-size:13px; line-height:18px; font-weight:500; white-space:nowrap; cursor:pointer; font-family:inherit; }
+.gnw-subcategory { display:inline-flex; align-items:center; justify-content:center; flex:1 1 auto; height:32px; min-height:32px; box-sizing:border-box; margin:0 0 6px; text-align:center; padding:0 6px; background:var(--gtp-surface); color:var(--gtp-muted); border:0; border-radius:0; font-size:13px; line-height:18px; font-weight:500; white-space:nowrap; cursor:pointer; font-family:inherit; }
 .gnw-subcategory:hover { background:var(--gtp-hover); color:var(--gtp-text); }
 .gnw-subgroup.is-off .gnw-subcategory { opacity:.35; cursor:default; }
 .gnw-subgroup.is-off .gnw-subcategory:hover { background:var(--gtp-surface); color:var(--gtp-muted); }
@@ -53,14 +53,14 @@
 html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-active { background:#DCE7FB; color:#1A56C4; }
 
 .gnw-list { display:flex; flex-direction:column; gap:8px; }
-.gnw-item { display:flex; flex-direction:column; align-items:stretch; justify-content:center; gap:0; width:100%; height:32px; min-height:32px; min-width:0; box-sizing:border-box; overflow:hidden; padding:0 16px; border:0; border-radius:0; background:var(--gtp-surface); color:var(--gtp-text); text-align:left; font-family:inherit; cursor:pointer; }
+.gnw-item { display:flex; flex-direction:column; align-items:stretch; justify-content:center; gap:0; width:100%; height:auto; min-height:32px; min-width:0; box-sizing:border-box; padding:4px 16px; border:0; border-radius:0; background:var(--gtp-surface); color:var(--gtp-text); text-align:left; font-family:inherit; cursor:pointer; }
 .gnw-item:hover,.gnw-item:focus-visible { background:var(--gtp-hover); outline:none; }
 /* Only time, title, source and summary are visible on list cards. */
-.gnw-list-row { display:flex; align-items:center; justify-content:space-between; gap:16px; height:32px; min-height:32px; min-width:0; width:100%; overflow:hidden; }
-.gnw-list-heading { display:flex; align-items:center; gap:8px; flex:1 1 auto; min-width:0; overflow:hidden; }
+.gnw-list-row { display:flex; align-items:baseline; justify-content:space-between; gap:16px; min-width:0; width:100%; }
+.gnw-list-heading { display:flex; align-items:baseline; gap:8px; flex:1 1 auto; min-width:0; }
 .gnw-list-time { flex:none; color:var(--gtp-muted); font-size:15px; line-height:20px; font-weight:400; font-variant-numeric:tabular-nums; white-space:nowrap; }
-/* Keep list rows to one line; open an article to read the full headline. */
-.gnw-list-heading .gnw-title { display:block; flex:1 1 auto; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; overflow-wrap:normal; word-break:normal; }
+/* Single-line rows share the 32px minimum; longer headlines grow without clipping. */
+.gnw-list-heading .gnw-title { display:block; flex:1 1 auto; min-width:0; white-space:normal; overflow-wrap:anywhere; word-break:keep-all; }
 .gnw-list-row .gnw-source { flex:0 1 auto; max-width:32%; text-align:right; }
 .gnw-meta { display:flex; justify-content:space-between; align-items:center; gap:10px; min-width:0; }
 .gnw-tag { display:inline-flex; align-items:center; height:32px; min-height:32px; box-sizing:border-box; padding:0 7px; background:var(--gtp-hover); color:var(--gtp-text-2); border:0; border-radius:0; font-size:15px; line-height:20px; font-weight:500; white-space:nowrap; }
@@ -104,8 +104,7 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 @media (max-width:760px) {
   .gnw-categories { gap:6px; }
   .gnw-category { padding:0 2px; font-size:13px; }
-  .gnw-categories { gap:4px; }
-  .gnw-item { padding:0 12px; }
+  .gnw-item { padding:4px 12px; }
 }
 
 
