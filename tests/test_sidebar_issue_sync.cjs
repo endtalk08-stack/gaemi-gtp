@@ -306,6 +306,7 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   assert.deepEqual(themeRows[0].children[1].children.map((tile) => tile.children[0].textContent),
     ['AMD', '엔비디아', '브로드컴']);
   const nvidiaTile = themeRows[0].children[1].children.find((tile) => tile.dataset.industrySymbol === 'NVDA');
+  assert.ok(nvidiaTile.classList.contains('industry-map-stock-has-note'));
   assert.equal(nvidiaTile.children.find((child) => child.dataset.industryStockNote === 'nvda-export')?.textContent,
     '대중국 칩 수출 논란');
   assert.equal(themeRows[0].children[1].children.some((tile) =>
@@ -640,6 +641,8 @@ test('industry rows use whole-row pulse and honor reduced motion', () => {
   assert.ok(sidebarCss.includes('.industry-map-row.industry-map-row-flash-up > .industry-map-sector'));
   assert.ok(sidebarCss.includes('.industry-map-row.industry-map-row-flash-down .industry-map-stock'));
   assert.match(sidebarCss, /\.industry-map-stock-note[\s\S]*word-break:\s*keep-all/);
+  assert.match(sidebarCss, /\.industry-map-stock-has-note\s*\{[^}]*grid-template-areas:[\s\S]*"name change"[\s\S]*"note note"/);
+  assert.match(sidebarCss, /\.industry-map-stock-has-note \.industry-map-stock-note\s*\{[^}]*font-size:\s*14px/);
   assert.ok(sidebarCss.includes('@media (prefers-reduced-motion: reduce)'));
   assert.ok(sidebarSource.includes("window.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== true"));
   assert.ok(sidebarSource.includes("{ duration: 1000, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }"));
