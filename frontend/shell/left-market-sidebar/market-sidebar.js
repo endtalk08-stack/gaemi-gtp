@@ -718,7 +718,7 @@
           const item = bySymbol.get(button.dataset.stockSymbol);
           if (!issue || item?.status !== 'ok') return;
           const stories = Array.isArray(item.stories) ? item.stories : [];
-          const storyTags = stories.map(story => story?.tag).filter(tag => typeof tag === 'string' && tag.trim());
+          const storyTags = stories.map(story => String(story?.tag || '').replace(/^#+/, '').trim()).filter(Boolean);
           issue.textContent = storyTags.length
             ? storyTags.join(' · ')
             : (item.headline || item.headline_keyword || '');
