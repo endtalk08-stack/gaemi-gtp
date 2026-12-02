@@ -534,18 +534,22 @@
   display: block;
   width: 100%;
   min-width: 0;
-  min-height: 24px;
-  padding: 4px 8px 5px;
+  min-height: 18px;
+  padding: 2px 6px 4px;
   border: 0;
   border-radius: 0;
   background: transparent;
   color: #c6a76a;
-  font-size: 14px;
+  font-size: 10px;
   font-weight: 800;
-  line-height: 1.15;
+  line-height: 1.2;
   text-align: left;
   white-space: normal;
   overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 
 /* Existing change-detection classes now pulse the whole tile without changing its size. */
