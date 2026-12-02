@@ -125,7 +125,7 @@ test('dual AI stories appear as separate hashtag-titled news items with 2-3 sent
   assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(node => node.textContent),
     ['AI칩공급확대', 'GPU', '데이터센터', '반도체']);
   root.querySelector('[data-gnw-back]').click();
-  issue.click();
+  root.querySelector('[data-gnw-open="ai:NVDA:issue:1"]').click();
   assert.equal(root.querySelectorAll('.gnw-article-body p').length, 3);
 });
 
