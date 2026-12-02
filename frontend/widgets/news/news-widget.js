@@ -211,7 +211,7 @@
   function renderAiListItem(item) {
     const time=listTimeText(item);
     // AI news is published as a body-only news item: show every generated sentence in the feed.
-    const body = escape(String(item.body || item.summary || item.title || '').replace(/\\s*\\n+\\s*/g, ' ').trim());
+    const body = escape(String(item.body || item.summary || item.title || '').replace(/\s*\n+\s*/g, ' ').trim());
     return `<button type="button" class="gnw-item gnw-ai-item" data-gnw-open="${escape(item.id)}">
       <div class="gnw-list-row">
         <div class="gnw-list-heading">
