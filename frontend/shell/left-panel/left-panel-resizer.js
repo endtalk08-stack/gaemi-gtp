@@ -2,13 +2,12 @@
 (function () {
   'use strict';
 
-  const LEFT_WIDTH_KEY = 'gaemiGTP_left_sidebar_width_v1';
+  const LEFT_WIDTH_KEY = 'gaemiGTP_left_sidebar_width_v2';
   const DEFAULT_PANEL_WIDTH = 360;
   const MIN_PANEL_WIDTH = 360;
   const MAX_PANEL_WIDTH_RATIO = 0.25;
   const MIN_CHAT_WIDTH = 300;
-  const RESIZER_WIDTH = 5;
-  const RIGHT_RESIZER_WIDTH = 10;
+  const RESIZER_WIDTH = 10;
 
   function getWorkAreaWidth() { return Math.max(0, window.innerWidth); }
   function isDesktop() { return window.innerWidth >= 1024; }
@@ -35,7 +34,7 @@
     const panel = document.getElementById('rightPanel');
     const resizer = document.getElementById('rightPanelResizer');
     return (panel ? panel.getBoundingClientRect().width : 0) +
-      (resizer ? resizer.getBoundingClientRect().width : RIGHT_RESIZER_WIDTH);
+      (resizer ? resizer.getBoundingClientRect().width : RESIZER_WIDTH);
   }
 
   function getSafeMaxLeftWidth() {
