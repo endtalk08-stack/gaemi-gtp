@@ -316,7 +316,7 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   assert.equal(nvidiaCell.children[1].className, 'industry-map-stock-issue');
   assert.equal(nvidiaCell.children[1].dataset.industryStockNote, 'nvda-export');
   assert.equal(nvidiaCell.children[1].textContent, '대중국 칩 수출 논란');
-  assert.match(nvidiaCell.className, /(?:^|\\s)is-(?:up|down|flat)(?:\\s|$)/);
+  assert.ok(['is-up', 'is-down', 'is-flat'].some((tone) => nvidiaCell.className.includes(tone)));
   assert.equal(semiconductorCells.filter((cell) => cell.dataset.industrySymbol === 'NVDA').length, 1);
   assert.equal(themeRows[1].children[1].children[0].children[0].textContent, '모더나');
   assert.deepEqual(themeRows[1].children[1].children.map((tile) => tile.children[0].textContent),
