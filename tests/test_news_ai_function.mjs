@@ -72,9 +72,10 @@ test('macro headlines: keeps translated https items only and fixes the category'
   assert.deepEqual([wire.category, wire.tickers, wire.issues, wire.markets], ['국제', ['AAPL'], ['#이란'], ['WTI 유가']]);
   assert.deepEqual(body.items.map(i => [i.id, i.category]),
     [['macro:0123456789abcdef', '연준·금리'], ['macro:3123456789abcdef', '정책·규제'], ['macro:4123456789abcdef', '국제']]);
+  assert.deepEqual(body.own_items, []);
   assert.equal(body.items[0].summary, '연준은 금리를 동결했어요.');
   assert.equal(body.items[1].summary, '');
-  assert.deepEqual(await (await macro({ env: env(null) })).json(), { ok: true, generated_at: null, items: [] });
+  assert.deepEqual(await (await macro({ env: env(null) })).json(), { ok: true, generated_at: null, items: [], own_items: [] });
 });
 
 test('economic calendar: keeps clean events and number strings only', async () => {
@@ -114,7 +115,7 @@ test('headlines: reads the server-written R2 list, https links only, at most 30'
   assert.deepEqual(empty, { ok: true, generated_at: null, items: [] });
 });
 
-test('macro headlines also carry 개미지티피 own news (no source link) and survive a broken own-news object', async () => {
+test('macro API keeps RSS and 개미지티피 own news in separate arrays and survives a broken own-news object', async () => {
   const { onRequestGet: macro } = await import('../functions/news/macro/us.js');
   const objects = {
     'news/stocks/us/MACROFEED.json': { ok: true, generated_at: 'g', items: [
@@ -134,12 +135,14 @@ test('macro headlines also carry 개미지티피 own news (no source link) and s
   } } });
   const body = await (await macro({ env: env(false) })).json();
   assert.equal(requested.includes('news/stocks/us/TVNEWS.json'), false);
-  assert.deepEqual(body.items.map(i => [i.source, i.category, i.url]), [['개미지티피', '지표', ''], ['연준', '연준', 'https://www.federalreserve.gov/x']]);
-  assert.equal(body.items[0].summary, '발표 12만 · 예상 9만 · 이전 16만 5천');
-  assert.equal(body.items[0].keyword, '비농업 고용 예상 상회');
-  assert.equal(body.items[1].keyword, '');
+  assert.deepEqual(body.items.map(i => [i.source, i.category, i.url]), [['연준', '연준', 'https://www.federalreserve.gov/x']]);
+  assert.deepEqual(body.own_items.map(i => [i.source, i.category, i.url]), [['개미지티피', '지표', '']]);
+  assert.equal(body.own_items[0].summary, '발표 12만 · 예상 9만 · 이전 16만 5천');
+  assert.equal(body.own_items[0].keyword, '비농업 고용 예상 상회');
+  assert.equal(body.items[0].keyword, '');
   requested.length = 0;
   const safe = await (await macro({ env: env(true) })).json();
   assert.equal(safe.items.length, 1);
+  assert.deepEqual(safe.own_items, []);
   assert.equal(requested.includes('news/stocks/us/TVNEWS.json'), false);
 });
