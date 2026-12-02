@@ -443,49 +443,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Static NVIDIA-only headline used to validate the industry-tile layout. */
-.industry-map-stock-note {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  color: #c6a76a;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1.15;
-  text-align: center;
-  white-space: normal;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}
-/* NVIDIA's fixed issue note occupies a full second line below its name/change row. */
-.industry-map-stock-has-note {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    "name change"
-    "note note";
-  align-items: center;
-  column-gap: 6px;
-  row-gap: 4px;
-  min-height: 50px;
-  padding: 5px 8px;
-}
-.industry-map-stock-has-note .industry-map-stock-name {
-  grid-area: name;
-}
-.industry-map-stock-has-note .industry-map-stock-change {
-  grid-area: change;
-  justify-self: end;
-  margin-inline: 0;
-}
-.industry-map-stock-has-note .industry-map-stock-note {
-  grid-area: note;
-  width: 100%;
-  font-size: 14px;
-  font-weight: 800;
-  line-height: 1.15;
-  text-align: left;
-}
 .industry-map-stock.is-up .industry-map-stock-name,
 .industry-map-stock.is-up .industry-map-stock-change { color: #B5707B; }
 .industry-map-stock.is-down .industry-map-stock-name,
@@ -546,45 +503,35 @@
 .industry-map-stock-logo .market-stock-logo-fallback { font-size: 7px; }
 .industry-map-sector-change, .industry-map-stock-change { flex: 0 0 auto; margin-inline: 0; }
 
-/* When an issue exists, keep the ticker and change on line one and place the issue
-   on its own full-width line below. This override follows the shared one-line rule. */
-#marketIndustryMap .industry-map-stock.industry-map-stock-has-note {
+/* Keep the stock tile's original one-line typography. The issue is a separate
+   sibling cell stacked immediately below it, within the same stock-grid column. */
+#marketIndustryMap .industry-map-stock-cell-with-issue {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    "name change"
-    "note note";
-  align-items: center;
-  column-gap: 6px;
-  row-gap: 4px;
-  min-height: 52px;
-  height: auto !important;
-  padding: 5px 8px;
+  grid-template-rows: minmax(32px, auto) auto;
+  gap: 3px;
+  min-width: 0;
+  align-self: stretch;
 }
-#marketIndustryMap .industry-map-stock-has-note .industry-map-stock-name {
-  grid-area: name;
+#marketIndustryMap .industry-map-stock-cell-with-issue > .industry-map-stock {
   width: 100%;
   min-width: 0;
 }
-#marketIndustryMap .industry-map-stock-has-note .industry-map-stock-change {
-  grid-area: change;
-  justify-self: end;
-  margin: 0;
-  padding: 0;
-}
-#marketIndustryMap .industry-map-stock-has-note .industry-map-stock-note {
-  grid-area: note;
+#marketIndustryMap .industry-map-stock-issue {
+  box-sizing: border-box;
   display: block;
   width: 100%;
   min-width: 0;
+  min-height: 24px;
+  padding: 5px 8px;
+  border-radius: 2px;
+  background: var(--industry-tile-bg, #202228);
   color: #c6a76a;
   font-size: 14px;
   font-weight: 800;
   line-height: 1.15;
   text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* Existing change-detection classes now pulse the whole tile without changing its size. */
