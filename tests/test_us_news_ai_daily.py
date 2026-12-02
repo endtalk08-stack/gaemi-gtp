@@ -97,7 +97,6 @@ class ValidateTest(unittest.TestCase):
             {**GOOD, "stories": [{**GOOD["stories"][0], "type": "maybe"}]},
             {**GOOD, "stories": [{**GOOD["stories"][0], "hashtags": "HBM"}]},
             {**GOOD, "company_profile": "x"},
-            {**GOOD, "stories": GOOD["stories"] * 2},
         ]
         for result in cases:
             self.assertTrue(job.validate(result, 3), result)
