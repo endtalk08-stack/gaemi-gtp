@@ -34,8 +34,8 @@
 /* Close sits inside the 시장 box, top-right, like the 업종 widget. */
 .gnw-tabbar > .gnw-close { position:absolute; z-index:2; top:2px; right:2px; width:16px; height:16px; padding:0; font-size:13px; line-height:16px; background:transparent; color:var(--gtp-muted); }
 .gnw-tabbar > .gnw-close:hover,.gnw-tabbar > .gnw-close:focus-visible { color:var(--gtp-text); background:transparent; }
-.gnw-categories { display:flex; flex:1 1 auto; flex-wrap:nowrap; min-width:0; gap:6px; margin:0; }
-.gnw-category { display:flex; align-items:center; justify-content:center; flex:1 1 0; min-width:0; height:32px; min-height:32px; box-sizing:border-box; text-align:center; padding:0 10px; background:var(--gtp-surface); color:var(--gtp-muted); border:0; border-radius:0; font-size:15px; line-height:20px; font-weight:500; white-space:nowrap; cursor:pointer; }
+.gnw-categories { display:flex; flex:1 1 auto; flex-wrap:nowrap; min-width:0; gap:4px; margin:0; padding-right:20px; box-sizing:border-box; }
+.gnw-category { display:flex; align-items:center; justify-content:center; flex:1 1 0; min-width:0; height:32px; min-height:32px; box-sizing:border-box; text-align:center; padding:0 5px; background:var(--gtp-surface); color:var(--gtp-muted); border:0; border-radius:0; font-size:13px; line-height:20px; font-weight:500; white-space:nowrap; cursor:pointer; }
 .gnw-category:hover { background:var(--gtp-hover); color:var(--gtp-text); }
 /* 소분류: one group per 대분류 (종목 first, 시장 second); every line fills the full width. */
 .gnw-subcategories { display:flex; flex-direction:column; gap:0; margin:0 0 4px; container-type:inline-size; }
