@@ -91,7 +91,7 @@ class ValidateTest(unittest.TestCase):
 
     def test_invalid_story_shapes_are_rejected(self):
         cases = [
-            {**GOOD, "stories": [{**GOOD["stories"][0], "tag": "제목"}]},
+            {**GOOD, "stories": [{**GOOD["stories"][0], "tag": ""}]},
             {**GOOD, "stories": [{**GOOD["stories"][0], "lines": ["한 문장만 있어요."]}]},
             {**GOOD, "stories": [{**GOOD["stories"][0], "source_ids": [9]}]},
             {**GOOD, "stories": [{**GOOD["stories"][0], "type": "maybe"}]},
