@@ -11,8 +11,11 @@
   const RESIZER_WIDTH = 5;
 
   function getMaxLeftWidth() {
-    // Match the right panel's dynamic maximum: viewport width minus 300px center space.
-    return Math.max(MIN_LEFT_WIDTH, window.innerWidth - MIN_CHAT_WIDTH);
+    // Match right-panel.js exactly: default panel width is 3/12 (25%) of the viewport,
+    // clamped to preserve the same 300px minimum center area.
+    const viewportWidth = Math.max(0, window.innerWidth);
+    const max = Math.max(MIN_LEFT_WIDTH, viewportWidth - MIN_CHAT_WIDTH);
+    return Math.max(MIN_LEFT_WIDTH, Math.min(Math.round(viewportWidth * 3 / 12), max));
   }
 
   function isDesktop() {
