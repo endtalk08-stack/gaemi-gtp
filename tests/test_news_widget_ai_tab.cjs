@@ -103,10 +103,10 @@ test('dual AI stories show body text and keep issue tags as metadata only', asyn
     status: 'ok', symbol: 'NVDA', name: '엔비디아', industry: '반도체',
     generated_at: '2026-12-03T01:00:00Z',
     stories: [
-      { type: 'reason', tag: '#AI칩공급확대',
+      { type: 'reason', tag: '#AI 칩 공급 확대',
         lines: ['AI 칩 공급 확대 소식이 전해졌어요.', '데이터센터 수요와 맞물린 내용이에요.'],
         hashtags: ['#GPU', '#데이터센터'] },
-      { type: 'issue', tag: '#AI인프라투자',
+      { type: 'issue', tag: '#AI 인프라 투자',
         lines: ['주요 기업들이 AI 인프라 투자를 늘리고 있어요.', '반도체와 서버 산업에 영향을 줄 수 있어요.',
           '관련 투자는 업계 공급망에도 연결돼요.'],
         hashtags: ['#AI산업'] }
@@ -123,9 +123,9 @@ test('dual AI stories show body text and keep issue tags as metadata only', asyn
   reason.click();
   assert.equal(root.querySelector('.gnw-detail-title').textContent, 'AI 칩 공급 확대 소식이 전해졌어요.\n\n데이터센터 수요와 맞물린 내용이에요.');
   assert.equal(root.querySelector('.gnw-article-body'), null);
-  assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(node => node.textContent), ['AI칩공급확대', 'GPU', '데이터센터', '반도체']);
+  assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(node => node.textContent), ['AI 칩 공급 확대', 'GPU', '데이터센터', '반도체']);
   const nvdaReason = root.ownerDocument.defaultView.GaemiGTPUsNewsAi.newsItems().find(item => item.id === 'ai:NVDA:reason:0');
-  assert.deepEqual([...nvdaReason.issues], ['#AI칩공급확대', '#GPU', '#데이터센터']);
+  assert.deepEqual([...nvdaReason.issues], ['#AI 칩 공급 확대', '#GPU', '#데이터센터']);
   root.querySelector('[data-gnw-back]').click();
   root.querySelector('[data-gnw-open="ai:NVDA:issue:1"]').click();
   assert.equal(root.querySelector('.gnw-detail-title').textContent, '주요 기업들이 AI 인프라 투자를 늘리고 있어요.\n\n반도체와 서버 산업에 영향을 줄 수 있어요.\n\n관련 투자는 업계 공급망에도 연결돼요.');
