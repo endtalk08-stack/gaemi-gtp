@@ -46,6 +46,24 @@ test('accepts separate reason and issue stories with 2-3 lines and hashtag title
   assert.equal(JSON.stringify(body).includes('secret.example'), false);
 });
 
+test('related issue labels preserve natural Korean spaces and readable legacy NVDA tag', async () => {
+  const response = await onRequestGet({ env: env({ ok: true, items: [
+    { status: 'ok', symbol: 'NVDA', stories: [
+      { type: 'reason', tag: '#엔비디아 CEO 반도체 우회 반출 증언',
+        lines: ['첫 문장이에요.', '두 번째 문장이에요.'],
+        hashtags: ['#중국 반도체 수출 규제'] }
+    ] },
+    { status: 'ok', symbol: 'AMD', stories: [
+      { type: 'issue', tag: '#엔비디아CEO반도체우회반출증언',
+        lines: ['첫 문장이에요.', '두 번째 문장이에요.'], hashtags: [] }
+    ] }
+  ] }) });
+  const body = await response.json();
+  assert.equal(body.items[0].stories[0].tag, '#엔비디아 CEO 반도체 우회 반출 증언');
+  assert.deepEqual(body.items[0].stories[0].hashtags, ['#중국 반도체 수출 규제']);
+  assert.equal(body.items[1].stories[0].tag, '#엔비디아 CEO 반도체 우회 반출 증언');
+});
+
 test('before the first run it returns an empty list, not an error', async () => {
   const body = await (await onRequestGet({ env: env(null) })).json();
   assert.deepEqual(body, { ok: true, exchange_day: null, generated_at: null, items: [] });
