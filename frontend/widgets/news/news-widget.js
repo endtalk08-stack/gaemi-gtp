@@ -309,7 +309,7 @@
         </div>
       </div>
       ${bodyHtml}
-      ${!isAiNews && item.issues?.length ? `<section class="gnw-detail-section"><h4>관련 이슈</h4><div class="gnw-chips">${issueChips(item.issues)}</div></section>` : ''}
+      ${item.issues?.length ? `<section class="gnw-detail-section"><h4>관련 이슈</h4><div class="gnw-chips">${issueChips(item.issues)}</div></section>` : ''}
       ${item.tickers?.length ? `<section class="gnw-detail-section"><h4>관련 종목</h4><div class="gnw-stock-list">${stockRows}</div></section>` : ''}
       ${item.markets?.length ? `<section class="gnw-detail-section"><h4>관련 시장</h4><div class="gnw-stock-list">${marketRows}</div></section>` : ''}
       ${item.industries?.length ? `<section class="gnw-detail-section"><h4>관련 산업·테마</h4><div class="gnw-chips">${chips(item.industries)}</div></section>` : ''}
