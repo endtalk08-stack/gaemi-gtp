@@ -307,6 +307,8 @@ def validate(result, article_count, company_terms=()):
             seen_types.add(kind)
         if len(stories) == 2:
             break
+    if raw_stories and not stories:
+        return ["stories"]
     result["stories"] = stories
 
     for index, story in enumerate(stories):
