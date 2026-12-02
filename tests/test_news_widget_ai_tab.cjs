@@ -36,7 +36,7 @@ macro.items = [
   { id: 'macro:1123456789abcdef', category: '경제지표', source: '美 경제분석국',
     title: '2026년 3분기 국내총생산(GDP, 2차 추정치)', title_en: 'GDP (Second Estimate), 3rd Quarter 2026',
     summary: '실질 GDP는 3분기에 연율 4.3% 증가했어요.\n\n투자와 소비 증가가 성장을 이끌었어요.',
-    url: 'https://www.bea.gov/gdp', published_at: '2026-11-25T13:30:00Z' }] };
+    url: 'https://www.bea.gov/gdp', published_at: '2026-11-25T13:30:00Z' }];
 
 async function widget(t) {
   const dom = new JSDOM('<div data-central-widget-id="news-feed"><section data-gnw-root></section></div>',
