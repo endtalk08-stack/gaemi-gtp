@@ -9,6 +9,7 @@ const stateSource = readFileSync('frontend/shell/workspace-state.js', 'utf8');
 const shellSource = readFileSync('frontend/shell/workspace-shell-state.js', 'utf8');
 const initializerSource = readFileSync('frontend/shell/workspace-initializer.js', 'utf8');
 const leftResizerSource = readFileSync('frontend/shell/left-panel/left-panel-resizer.js', 'utf8');
+const rightPanelSource = readFileSync('frontend/shell/right-panel/right-panel.js', 'utf8');
 
 function createWindow(saved = null) {
   const dom = new JSDOM(`
@@ -98,7 +99,8 @@ test('center News selection survives page reload without falling back to Chat ho
 });
 
 
-test('left sidebar maximum follows right panel viewport cap while preserving center width', () => {
+
+test('left sidebar width is clamped between 360px and the shared 25 percent maximum', () => {
   const dom = new JSDOM(`
     <body>
       <div id="leftNavRail"></div>
@@ -109,17 +111,47 @@ test('left sidebar maximum follows right panel viewport cap while preserving cen
   const w = dom.window;
   Object.defineProperty(w, 'innerWidth', { value: 1920, configurable: true });
   w.document.getElementById('leftNavRail').getBoundingClientRect = () => ({ width: 58 });
-  w.document.getElementById('rightPanel').getBoundingClientRect = () => ({ width: 480 });
+  w.document.getElementById('rightPanel').getBoundingClientRect = () => ({ width: 360 });
   w.document.getElementById('rightPanelResizer').getBoundingClientRect = () => ({ width: 10 });
   w.eval(leftResizerSource);
 
-  // Right panel closed: left width can grow to the available space, capped
-  // by the same viewport-minus-300px rule used by the right panel.
-  assert.equal(w.GaemiGTPLeftPanelShell.applyLeftWidth(5000), 1557);
-  assert.equal(w.document.documentElement.style.getPropertyValue('--left-sidebar-width'), '1557px');
-
-  // When the right panel is open, preserve its width and the 300px center minimum.
-  w.document.body.classList.add('right-panel-open');
-  assert.equal(w.GaemiGTPLeftPanelShell.applyLeftWidth(5000), 1067);
+  assert.equal(w.GaemiGTPLeftPanelShell.applyLeftWidth(100), 360);
+  assert.equal(w.GaemiGTPLeftPanelShell.applyLeftWidth(5000), 480);
   dom.window.close();
+});
+
+test('right panel width is independently resizable with a 360px minimum and shared 25 percent maximum', () => {
+  const dom = new JSDOM(`
+    <body class="right-panel-open">
+      <div id="gaemiWorkspace">
+        <div id="leftNavRail"></div>
+        <div id="leftPanelResizer"></div>
+        <div id="rightPanelResizer"></div>
+        <aside id="rightPanel"></aside>
+      </div>
+    </body>`, { url: 'https://gaemigtp-main.pages.dev', runScripts: 'outside-only', pretendToBeVisual: true });
+  const w = dom.window;
+  Object.defineProperty(w, 'innerWidth', { value: 1920, configurable: true });
+  const resizer = w.document.getElementById('rightPanelResizer');
+  const panel = w.document.getElementById('rightPanel');
+  w.eval(rightPanelSource);
+
+  assert.equal(w.GaemiGTPRightPanelShell.applyPanelWidth(100), 360);
+  assert.equal(w.GaemiGTPRightPanelShell.applyPanelWidth(1000), 480);
+
+  w.GaemiGTPRightPanelShell.applyPanelWidth(360);
+  w.GaemiGTPRightPanelShell.initializeWorkspaceInteractions();
+  resizer.dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true, clientX: 500 }));
+  w.dispatchEvent(new w.MouseEvent('pointermove', { bubbles: true, clientX: 440 }));
+  assert.equal(w.document.getElementById('gaemiWorkspace').style.getPropertyValue('--right-panel-width'), '420px');
+  w.dispatchEvent(new w.MouseEvent('pointerup', { bubbles: true }));
+  assert.equal(w.localStorage.getItem('gaemiGTP_right_panel_width_v1'), '420');
+  dom.window.close();
+});
+
+test('right panel resizer is an interactive desktop column handle and mobile remains full-screen', () => {
+  const css = readFileSync('frontend/shell/right-panel/right-panel.css', 'utf8');
+  assert.match(css, /#rightPanelResizer[\s\S]*?cursor:\s*col-resize/);
+  assert.match(css, /#rightPanelResizer[\s\S]*?pointer-events:\s*auto/);
+  assert.match(css, /@media \(max-width:\s*1023px\)[\s\S]*?right-panel-open[\s\S]*?#rightPanelResizer[\s\S]*?display:\s*none/);
 });
