@@ -541,8 +541,16 @@
           // sibling row directly underneath NVIDIA, like the sidebar's third issue line.
           if (sector.key === 'theme_semiconductors' && industrySymbol(stock.symbol) === 'NVDA') {
             const stockCell = document.createElement('div');
-            stockCell.className = 'industry-map-stock-cell industry-map-stock-cell-with-issue';
+            stockCell.className = 'industry-map-stock-cell industry-map-stock-cell-with-issue ' + color.tone;
             stockCell.dataset.industrySymbol = 'NVDA';
+            // Move any stock-only pulse to the shared outer cell so both visual rows
+            // flash together while retaining one continuous background surface.
+            const stockPulse = ['flash-up', 'flash-down', 'flash-flat']
+              .find((className) => stockTile.classList.contains(className));
+            if (stockPulse) {
+              stockCell.classList.add(stockPulse);
+              stockTile.classList.remove(stockPulse);
+            }
             const issueNote = document.createElement('div');
             issueNote.className = 'industry-map-stock-issue';
             issueNote.dataset.industryStockNote = 'nvda-export';
