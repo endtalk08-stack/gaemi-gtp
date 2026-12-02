@@ -219,3 +219,34 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   root.querySelector('[data-gnw-cat="속보"]').click();
   assert.deepEqual(titles(), ['연준, FOMC 성명 발표']);   // one-line headline without a summary
 });
+
+test('news widget uses compact 32px cells and expands long headlines', () => {
+  const css = read('frontend/widgets/news/news-widget.css');
+  const selectors = [
+    '.gnw-search', '.gnw-tabbar', '.gnw-category', '.gnw-subcategory',
+    '.gnw-more', '.gnw-back', '.gnw-tag',
+    '.gnw-chip', '.gnw-stock-item', '.gnw-source-link'
+  ];
+
+  for (const selector of selectors) {
+    const rule = css.split('}').find(block => block.trim().startsWith(selector + ' ') || block.trim().startsWith(selector + '{'));
+    assert.ok(rule, selector + ' rule should exist');
+    assert.ok(rule.includes('height:32px') || rule.includes('height: 32px'),
+      selector + ' should have a fixed 32px height');
+  }
+
+  const ruleFor = selector => css.split('\n').find(line => line.startsWith(selector + ' {'));
+  const item = ruleFor('.gnw-item');
+  assert.match(item, /(?:^|[;{]\s*)height:auto/);
+  assert.match(item, /min-height:32px/);
+  assert.doesNotMatch(item, /overflow:hidden/);
+  for (const selector of ['.gnw-list-row', '.gnw-list-heading']) {
+    assert.doesNotMatch(ruleFor(selector), /(?:height:32px|overflow:hidden)/);
+  }
+  const title = ruleFor('.gnw-list-heading .gnw-title');
+  assert.match(title, /white-space:normal/);
+  assert.match(title, /overflow-wrap:anywhere/);
+  assert.doesNotMatch(title, /(?:nowrap|ellipsis|line-clamp|overflow:hidden)/);
+  assert.match(ruleFor('.gnw-subcategory'), /margin:0 0 6px/);
+  assert.match(ruleFor('.gnw-tabbar'), /margin:0 0 6px/);
+});
