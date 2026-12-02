@@ -75,7 +75,6 @@ RESPONSE_SCHEMA = {
         "properties": {
             "stories": {
                 "type": "array",
-                "maxItems": 2,
                 "items": {
                     "type": "object",
                     "additionalProperties": False,
@@ -83,8 +82,7 @@ RESPONSE_SCHEMA = {
                     "properties": {
                         "type": {"type": "string", "enum": ["reason", "issue"]},
                         "tag": {"type": "string"},
-                        "lines": {"type": "array", "minItems": 2, "maxItems": 3,
-                                  "items": {"type": "string"}},
+                        "lines": {"type": "array", "items": {"type": "string"}},
                         "hashtags": {"type": "array", "items": {"type": "string"}},
                         "source_ids": {"type": "array", "items": {"type": "integer"}}
                     }
