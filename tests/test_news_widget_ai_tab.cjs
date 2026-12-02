@@ -135,6 +135,30 @@ test('own analyst and earnings news show the complete headline and plain related
     ['실적', '실적예상치상회', 'EPS예상치상회', '매출예상치상회']);
 });
 
+test('legacy own news loaded from the macro R2 feed is rendered as a flash headline', async (t) => {
+  const { root, w } = await widget(t);
+  w.GaemiGTPUsMacroNews.newsItems = () => [{
+    id: 'macro:legacy-mrvl', source: '개미지티피', category: '투자의견',
+    title: '마벨 목표주가 상향',
+    summary: "비티아이지, 마벨 목표주가를 10달러에서 12달러로 20% 올렸어요. 투자의견 '매수'를 유지했어요. (증권사 비티아이지 · 투자의견 매수 · 목표주가 12달러)",
+    body: "비티아이지, 마벨 목표주가를 10달러에서 12달러로 20% 올렸어요. 투자의견 '매수'를 유지했어요.",
+    issues: ['#투자의견'], tickers: ['$MRVL'], markets: [], industries: [],
+    published_at: '2026-12-02T08:00:00Z', keyword: '목표가 상향'
+  }];
+  w.GaemiGTPNewsWidget.setItems([]);
+  root.querySelector('[data-gnw-sub="투자의견"]').click();
+  const row = root.querySelector('[data-gnw-open="macro:legacy-mrvl"]');
+  assert.ok(row, 'the existing R2 own-news row remains in the news list');
+  assert.equal(row.querySelector('.gnw-title').textContent,
+    '비티아이지 증권사가 마벨의 목표주가를 10달러에서 12달러로 20% 올렸어요. 투자의견 매수는 유지했어요.');
+  row.click();
+  assert.equal(root.querySelector('.gnw-detail-title').textContent,
+    '비티아이지 증권사가 마벨의 목표주가를 10달러에서 12달러로 20% 올렸어요. 투자의견 매수는 유지했어요.');
+  assert.equal(root.querySelector('.gnw-article-body'), null);
+  assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(node => node.textContent),
+    ['목표주가상향', '투자의견유지']);
+});
+
 test('an empty analysis list is left blank', async (t) => {
   const dom = new JSDOM('<div data-central-widget-id="news-feed"><section data-gnw-root></section></div>',
     { url: 'https://example.test', runScripts: 'outside-only' });
