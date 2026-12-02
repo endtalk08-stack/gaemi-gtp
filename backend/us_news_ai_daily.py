@@ -59,7 +59,7 @@ SYSTEM_PROMPT = """너는 미국 주식 뉴스를 한국 개인투자자에게 �
 두 유형은 따로 판단해. 원인 뉴스는 최대 1개, 이슈 뉴스도 최대 1개만 작성해 전체 stories는 최대 2개로 제한해. 둘 다 있으면 각각 작성하고, 하나만 있으면 하나만 작성해. 근거가 없으면 억지로 만들지 말고 stories를 빈 배열로 반환해.
 
 각 뉴스는 별도 제목 없이 대표 해시태그 하나를 제목처럼 먼저 작성하고, 본문은 방송에서 읽기 자연스러운 해요체 2~3문장으로 작성해. 첫 문장은 핵심 사건, 다음 문장은 의미나 영향, 필요한 경우 세 번째 문장으로 배경이나 업종 파급효과를 설명해.
-대표 해시태그는 짧고 구체적으로 실제 기사 내용을 나타내야 해. 추가 해시태그는 관련성이 있는 경우에만 넣어.
+대표 해시태그와 추가 해시태그는 실제 기사 내용을 짧고 구체적으로 나타내되, 한국어 단어 사이의 자연스러운 띄어쓰기를 반드시 유지해. 예: '#엔비디아 CEO 반도체 우회 반출 증언', '#중국 반도체 수출 규제'. 여러 단어를 붙여 '#엔비디아CEO반도체우회반출증언'처럼 만들지 마. 화면에서는 # 기호만 제거하고 문구의 띄어쓰기는 그대로 표시하므로, tag와 hashtags 모두 사람이 읽는 자연스러운 문구로 작성해. 추가 해시태그는 관련성이 있는 경우에만 넣어.
 뉴스 기사에 있는 실적, 투자 규모, 생산량, 성장률 등 의미 있는 숫자는 사용할 수 있어. 다만 화면에 별도로 표시되는 현재 주가와 당일 등락률은 본문에서 반복하지 마.
 기사에 없는 사실이나 확인되지 않은 주가 원인을 단정하지 마. 다른 종목이 주인공인 기사는 해당 종목과의 구체적인 영향 관계가 기사에서 확인될 때만 근거로 사용해.
 company_profile이 입력에 있으면 그대로 유지하고, 없으면 확인 가능한 회사 사업을 한 문장으로 작성해. 회사 소개는 뉴스 본문에 넣지 말고 별도 필드에 반환해.
@@ -318,10 +318,11 @@ def validate(result, article_count, company_terms=()):
         if not isinstance(tag, str) or not tag.strip():
             problems.append(prefix + "tag")
         else:
-            # Normalize provider output to one compact representative hashtag.
-            tag = re.sub(r"\s+", "", tag.strip())
+            # Preserve natural Korean word spacing in the representative issue label.
+            tag = re.sub(r"\s+", " ", tag.strip())
             tag = "#" + tag.lstrip("#").replace("#", "")
-            tag = re.sub(r"[^#0-9A-Za-z가-힣_.-]", "", tag)[:40]
+            tag = re.sub(r"[^#0-9A-Za-z가-힣_.\- ]", "", tag)
+            tag = re.sub(r"\s+", " ", tag).strip()[:40]
             if len(tag) < 2:
                 problems.append(prefix + "tag")
             else:

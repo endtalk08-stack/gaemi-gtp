@@ -78,14 +78,14 @@
     return keyword + (jong === 0 || jong === 8 ? '로' : '으로');
   }
 
-  // Title shown in both the list and the existing detail view: "브로드컴 UBS 상승 가능성".
-  // No change rate: the price at analysis time is not the price when the news broke.
+  // AI news has no separate headline: its first body sentence is used as the list preview.
+  // Keep the representative issue tag and keywords as metadata for other widgets.
   function titleText(item) {
-    if (item?.headline) return item.headline;
-    return [item.name, item.headline_keyword].filter(Boolean).join(' ');
+    const lines = Array.isArray(item?.lines) ? item.lines.filter(Boolean) : [];
+    return lines[0] || '';
   }
 
-  // Each AI story becomes its own ordinary news item. The representative hashtag is its title.
+  // Each AI story becomes its own ordinary news item. Its body, not its issue tag, is the display text.
   function asNewsItems(item) {
     const legacy = !Array.isArray(item.stories);
     const stories = Array.isArray(item.stories) ? item.stories : [{
@@ -96,11 +96,21 @@
     }];
     return stories.map((story, index) => {
       const lines = Array.isArray(story.lines) ? story.lines.filter(Boolean) : [];
-      const related = [...(String(story.tag || '').startsWith('#') ? [story.tag] : []), ...(story.hashtags || [])]
-        .filter(Boolean).map(tag => String(tag).replace(/^#?/, '#'));
+      const related = [];
+      const relatedKeys = new Set();
+      [...(String(story.tag || '').startsWith('#') ? [story.tag] : []), ...(story.hashtags || [])]
+        .filter(Boolean).forEach(value => {
+          const label = String(value).trim().replace(/^#?/, '#').replace(/\s+/g, ' ');
+          // Compare without whitespace so compact legacy tags and spaced labels are one issue.
+          const key = label.replace(/^#/, '').replace(/\s+/g, '').toLocaleLowerCase();
+          if (key && !relatedKeys.has(key)) {
+            relatedKeys.add(key);
+            related.push(label);
+          }
+        });
       return {
         id: legacy ? 'ai:' + item.symbol : 'ai:' + item.symbol + ':' + story.type + ':' + index,
-        category: '움직임', title: story.tag,
+        category: '움직임', title: lines[0] || '',
         summary: lines.join('\n'), body: lines.join('\n\n'),
         source: '개미지티피', published_at: item.generated_at || snapshot?.generated_at || '', time: '',
         url: '', tickers: ['$' + item.symbol], issues: [...new Set(related)],

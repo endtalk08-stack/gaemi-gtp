@@ -158,3 +158,6 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 /* 관련 시장 rows share the 관련 종목 box; the symbol sits on the right. */
 .gnw-market-item { min-height:44px; }
 .gnw-market-symbol { color:var(--gtp-muted); font-size:13px; font-variant-numeric:tabular-nums; }
+
+/* AI news uses its complete generated copy in the normal news title area. */
+.gnw-ai-detail-body { white-space:pre-line; overflow-wrap:anywhere; word-break:keep-all; }

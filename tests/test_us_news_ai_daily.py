@@ -101,10 +101,10 @@ class ValidateTest(unittest.TestCase):
         for result in cases:
             self.assertTrue(job.validate(result, 3), result)
 
-    def test_representative_tag_is_normalized_to_a_compact_hashtag(self):
-        result = {**NEWS, "stories": [{**NEWS["stories"][0], "tag": "AI 메모리 공급 확대"}]}
+    def test_representative_tag_preserves_natural_word_spacing(self):
+        result = {**NEWS, "stories": [{**NEWS["stories"][0], "tag": "AI   메모리 공급 확대"}]}
         self.assertEqual(job.validate(result, 3), [])
-        self.assertEqual(result["stories"][0]["tag"], "#AI메모리공급확대")
+        self.assertEqual(result["stories"][0]["tag"], "#AI 메모리 공급 확대")
 
     def test_representative_tag_is_limited_to_40_characters(self):
         result = {**NEWS, "stories": [{**NEWS["stories"][0], "tag": "AI" + "memory" * 20}]}
