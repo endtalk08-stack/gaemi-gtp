@@ -85,21 +85,31 @@
     return [item.name, item.headline_keyword].filter(Boolean).join(' ');
   }
 
-  // Shape a published analysis like any other news item for the existing widget views.
-  // The third line (company intro) is shown under 관련 종목 instead, as for every news item.
-  function asNewsItem(item) {
-    const story = item.lines.slice(0, 2);
-    return {
-      id: 'ai:' + item.symbol, category: '움직임', title: titleText(item),
-      summary: story.join('\n'), body: story.join('\n\n'),
-      source: '개미지티피', published_at: item.generated_at || snapshot?.generated_at || '', time: '',
-      url: '', tickers: ['$' + item.symbol], issues: item.keywords.map(k => '#' + k),
-      industries: item.industry ? [item.industry] : [], ai: item
-    };
+  // Each AI story becomes its own ordinary news item. The representative hashtag is its title.
+  function asNewsItems(item) {
+    const stories = Array.isArray(item.stories) ? item.stories : [{
+      type: item.type === 'news' ? 'issue' : 'reason',
+      tag: item.headline_keyword ? '#' + String(item.headline_keyword).replace(/^#+/, '') : titleText(item),
+      lines: Array.isArray(item.lines) ? item.lines.slice(0, 2) : [],
+      hashtags: Array.isArray(item.keywords) ? item.keywords.map(k => '#' + String(k).replace(/^#+/, '')) : []
+    }];
+    return stories.map((story, index) => {
+      const lines = Array.isArray(story.lines) ? story.lines.filter(Boolean) : [];
+      const related = [story.tag, ...(story.hashtags || [])]
+        .filter(Boolean).map(tag => String(tag).replace(/^#?/, '#'));
+      return {
+        id: 'ai:' + item.symbol + ':' + story.type + ':' + index,
+        category: '움직임', title: story.tag,
+        summary: lines.join('\\n'), body: lines.join('\\n\\n'),
+        source: '개미지티피', published_at: item.generated_at || snapshot?.generated_at || '', time: '',
+        url: '', tickers: ['$' + item.symbol], issues: [...new Set(related)],
+        industries: item.industry ? [item.industry] : [], ai: { ...item, story }
+      };
+    });
   }
 
   function newsItems() {
-    return (snapshot?.items || []).filter(item => item.status === 'ok').map(asNewsItem);
+    return (snapshot?.items || []).filter(item => item.status === 'ok').flatMap(asNewsItems);
   }
 
   window.GaemiGTPUsNewsAi = { load, bySymbol, get: () => snapshot, moveText, withParticle, titleText, newsItems,
