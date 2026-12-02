@@ -522,16 +522,6 @@
             industryFlashStockPrev.set(stockFlashKey, stockChangeText);
             stockTile.append(stockChange);
           }
-          // Fixed copy for the NVIDIA semiconductor-tile layout test only.
-          // This is deliberately not sourced from live news or the AI issue feed.
-          if (sector.key === 'theme_semiconductors' && industrySymbol(stock.symbol) === 'NVDA') {
-            stockTile.className += ' industry-map-stock-has-note';
-            const issueNote = document.createElement('span');
-            issueNote.className = 'industry-map-stock-note';
-            issueNote.dataset.industryStockNote = 'nvda-export';
-            issueNote.textContent = '대중국 칩 수출 논란';
-            stockTile.append(issueNote);
-          }
           // The mark goes last in the DOM (name, change keep their places) and is drawn first.
           stockTile.append(mark);
           stockTile.addEventListener('click', () => {
@@ -547,7 +537,21 @@
               source: 'kiwoom'
             });
           });
-          stocks.appendChild(stockTile);
+          // Keep the original stock tile untouched. The test headline gets its own
+          // sibling row directly underneath NVIDIA, like the sidebar's third issue line.
+          if (sector.key === 'theme_semiconductors' && industrySymbol(stock.symbol) === 'NVDA') {
+            const stockCell = document.createElement('div');
+            stockCell.className = 'industry-map-stock-cell industry-map-stock-cell-with-issue';
+            stockCell.dataset.industrySymbol = 'NVDA';
+            const issueNote = document.createElement('div');
+            issueNote.className = 'industry-map-stock-issue';
+            issueNote.dataset.industryStockNote = 'nvda-export';
+            issueNote.textContent = '대중국 칩 수출 논란';
+            stockCell.append(stockTile, issueNote);
+            stocks.appendChild(stockCell);
+          } else {
+            stocks.appendChild(stockTile);
+          }
         });
         row.append(heading, stocks);
         list.appendChild(row);
