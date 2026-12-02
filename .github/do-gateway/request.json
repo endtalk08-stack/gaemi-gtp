@@ -1,3 +1,6 @@
 {
-  "operation": "status"
+  "operation": "run",
+  "path": "ops/do-gateway/inspect_us_ai_test_prerequisites_20261203.py",
+  "request_id": "usai-prereq-20261203",
+  "timeout": 120
 }
