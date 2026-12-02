@@ -27,7 +27,8 @@ const snapshot = { ok: true, exchange_day: '2026-11-27', generated_at: '2026-11-
 const intros = { ok: true, items: { MU: '마이크론은 메모리 반도체를 만드는 회사예요.',
   NVDA: '엔비디아는 AI 서버용 GPU를 만드는 회사예요.' } };
 
-const macro = { ok: true, items: [
+const macro = { ok: true, items: [], own_items: [] }; 
+macro.items = [
   { id: 'macro:0123456789abcdef', category: '연준·금리', source: '연준', title: '연준, FOMC 성명 발표',
     tickers: ['QQQ'], issues: ['#금리'], markets: ['나스닥100', '미 국채', '달러'],
     title_en: 'Federal Reserve issues FOMC statement', url: 'https://www.federalreserve.gov/x',
@@ -60,7 +61,7 @@ async function widget(t) {
 test('분석 tab sits after 전체 and lists only published articles with their full body', async (t) => {
   const { requested, root } = await widget(t);
   const tabs = [...root.querySelectorAll('[data-gnw-cat]')].map(b => b.textContent);
-  assert.deepEqual(tabs, ['전체', '속보', '주요뉴스', '종목', '시장', 'ETF']);
+  assert.deepEqual(tabs, ['전체', '속보', '자체뉴스', '주요뉴스', '종목', '시장', 'ETF']);
   const subs = [...root.querySelectorAll('[data-gnw-sub]')].map(b => b.textContent);
   assert.equal(subs[0], '일정');                        // no 전체 chip; 종목 소분류 in time order
   assert.deepEqual(subs.slice(0, 10), ['일정', '투자의견', '실적', '움직임', '수급', '계약', '제품', '재무', '인수합병', '법률']);
@@ -135,9 +136,8 @@ test('own analyst and earnings news show the complete headline and plain related
     ['실적', '실적예상치상회', 'EPS예상치상회', '매출예상치상회']);
 });
 
-test('legacy own news loaded from the macro R2 feed is rendered as a flash headline', async (t) => {
-  const { root, w } = await widget(t);
-  w.GaemiGTPUsMacroNews.newsItems = () => [{
+test('RSS breaking news and generated own news stay in separate tabs', async (t) => {
+  macro.own_items = [{
     id: 'macro:legacy-mrvl', source: '개미지티피', category: '투자의견',
     title: '마벨 목표주가 상향',
     summary: "비티아이지, 마벨 목표주가를 10달러에서 12달러로 20% 올렸어요. 투자의견 '매수'를 유지했어요. (증권사 비티아이지 · 투자의견 매수 · 목표주가 12달러)",
@@ -145,10 +145,22 @@ test('legacy own news loaded from the macro R2 feed is rendered as a flash headl
     issues: ['#투자의견'], tickers: ['$MRVL'], markets: [], industries: [],
     published_at: '2026-12-02T08:00:00Z', keyword: '목표가 상향'
   }];
+  t.after(() => { macro.own_items = []; });
+  const { root, w } = await widget(t);
   w.GaemiGTPNewsWidget.setItems([]);
+
+  root.querySelector('[data-gnw-cat="속보"]').click();
+  assert.ok(root.querySelector('[data-gnw-open="macro:0123456789abcdef"]'),
+    'RSS one-line headlines remain in the breaking-news tab');
+  assert.equal(root.querySelector('[data-gnw-open="macro:legacy-mrvl"]'), null,
+    'generated analyst news must not appear in breaking news');
+
+  root.querySelector('[data-gnw-cat="자체뉴스"]').click();
   root.querySelector('[data-gnw-sub="투자의견"]').click();
   const row = root.querySelector('[data-gnw-open="macro:legacy-mrvl"]');
-  assert.ok(row, 'the existing R2 own-news row remains in the news list');
+  assert.ok(row, 'the existing R2 own-news row appears in its own tab');
+  assert.equal(root.querySelector('[data-gnw-open="macro:0123456789abcdef"]'), null,
+    'RSS headlines must not appear in own news');
   assert.equal(row.querySelector('.gnw-title').textContent,
     '비티아이지 증권사가 마벨의 목표주가를 10달러에서 12달러로 20% 올렸어요. 투자의견 매수는 유지했어요.');
   row.click();
