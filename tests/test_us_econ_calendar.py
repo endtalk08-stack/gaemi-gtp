@@ -244,13 +244,12 @@ class ReleaseNewsTest(unittest.TestCase):
         self.run_with(after, NOW + dt.timedelta(minutes=35))
         news = [p for k, p in self.uploads if k == job.NEWS_KEY][-1]["items"]
         self.assertEqual(len(news), 1)
-        self.assertEqual(news[0]["title"], "미국 비농업 고용 12만, 예상(9만)보다 높았어요")
+        self.assertEqual(news[0]["title"], "미국 비농업 고용은 12만으로 예상(9만)보다 3만(33.3%) 높았어요. 이전(16만 5천)보다 4만 5천(27.3%) 낮아졌어요.")
         self.assertEqual(news[0]["keyword"], "비농업 고용 예상 상회")
         self.assertEqual(news[0]["published_at"], (NOW + dt.timedelta(minutes=35)).isoformat())
         self.assertEqual(news[0]["event_time"], "2026-12-04T13:30:00.000Z")
         self.assertEqual(news[0]["received_at"], news[0]["published_at"])
-        self.assertEqual(news[0]["summary"], "비농업 고용은 12만으로 예상(9만)보다 3만(33.3%) 높았어요. "
-                         "이전(16만 5천)보다 4만 5천(27.3%) 낮아졌어요. (발표 12만 · 예상 9만 · 이전 16만 5천)")
+        self.assertEqual(news[0]["summary"], "")
         self.assertEqual((news[0]["source"], news[0]["category"], news[0]["url"]), ("개미지티피", "지표", ""))
         self.assertIn("미 국채", news[0]["markets"])
         # The same release is not repeated on the next fetch.
@@ -373,7 +372,7 @@ class UpcomingNewsTest(unittest.TestCase):
         news = m.upcoming_news(state, now)
         self.assertEqual([n["title"] for n in news], [
             "미국 비농업 고용은 22시 30분(한국시간)에 발표돼요. 예상 9만, 이전 7만이에요.",
-            "크라우드스트라이크는 오늘 22시 05분(한국시간) 장 후 실적을 발표할 예정이에요. EPS 예상은 0.36달러예요.",
+            "크라우드스트라이크는 오늘 22시 5분(한국시간) 장 후 실적을 발표할 예정이에요. EPS 예상은 0.36달러예요.",
         ])
         self.assertEqual(news[0]["summary"], "")
         self.assertEqual(news[0]["category"], "일정")
