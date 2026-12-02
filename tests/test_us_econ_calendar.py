@@ -344,6 +344,23 @@ class PartialEarningsNewsTest(unittest.TestCase):
         self.assertEqual(uploads[-1][0], job.NEWS_KEY)
 
 
+class ReleaseFlashNewsTest(unittest.TestCase):
+    def test_actual_release_is_a_complete_flash_title_without_duplicate_body(self):
+        item = {
+            "id": "nfp",
+            "time": "2026-12-04T13:30:00Z",
+            "title": "비농업 고용",
+            "en": "Non Farm Payrolls",
+            "raw": {"actual": 120, "forecast": 90, "previous": 165, "scale": "K", "unit": None},
+        }
+        news = job.release_news(item, NOW)
+        self.assertEqual(news["title"],
+            "미국 비농업 고용은 12만으로 예상(9만)보다 3만(33.3%) 높았어요. 이전(16만 5천)보다 4만 5천(27.3%) 낮아졌어요.")
+        self.assertEqual(news["summary"], "")
+        self.assertEqual(news["source"], "개미지티피")
+        self.assertTrue(all(not tag.startswith("#") for tag in news["issues"]))
+
+
 class UpcomingNewsTest(unittest.TestCase):
     def test_one_hour_before_once(self):
         import backend.us_econ_calendar as m
@@ -354,9 +371,11 @@ class UpcomingNewsTest(unittest.TestCase):
                  "earnings": [{"id": "er:CRWD", "kind": "earnings", "title": "크라우드스트라이크", "time": "2026-12-04T13:05:00Z",
                                "session": "after", "eps_actual": None, "eps_forecast": "0.36", "ticker": "CRWD"}]}
         news = m.upcoming_news(state, now)
-        self.assertEqual([n["title"] for n in news], ["1시간 후 미국 비농업 고용 발표 예정",
-                                                      "1시간 후 크라우드스트라이크 장 후 실적 발표 예정"])
-        self.assertEqual(news[0]["summary"], "미국 비농업 고용은 22시 30분(한국시간)에 발표돼요. 예상 9만, 이전 7만이에요.")
+        self.assertEqual([n["title"] for n in news], [
+            "미국 비농업 고용은 22시 30분(한국시간)에 발표돼요. 예상 9만, 이전 7만이에요.",
+            "크라우드스트라이크는 오늘 22시 05분(한국시간) 장 후 실적을 발표할 예정이에요. EPS 예상은 0.36달러예요.",
+        ])
+        self.assertEqual(news[0]["summary"], "")
         self.assertEqual(news[0]["category"], "일정")
         self.assertEqual(m.upcoming_news(state, now + dt.timedelta(minutes=5)), [])     # only once
 
