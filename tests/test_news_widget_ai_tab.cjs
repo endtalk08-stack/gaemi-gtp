@@ -69,11 +69,11 @@ test('분석 tab sits after 전체 and lists only published articles with their 
   const rows = [...root.querySelectorAll('.gnw-ai-item')];
   assert.equal(rows.length, 3);                                   // no_news is not an article
   // Newest first, like every other tab.
-  assert.equal(rows[0].querySelector('.gnw-title').textContent, '심의한다는 소식이 있어요.');
-  assert.equal(rows[1].querySelector('.gnw-title').textContent, '원인 문장이에요.');
+  assert.equal(rows[0].querySelector('.gnw-title').textContent, '심의한다는 소식이 있어요. 배경이에요. 애플은 기술 기업이에요.');
+  assert.equal(rows[1].querySelector('.gnw-title').textContent, '원인 문장이에요. 흐름 문장이에요.');
   // The company intro is not in the list; it sits under 관련 종목 in the detail view.
-  assert.equal(rows[1].querySelector('.gnw-summary'), null);        // list: title only, the text is in the detail
-  assert.equal(rows[2].querySelector('.gnw-title').textContent, '하락 원인이에요.');
+  assert.equal(rows[1].querySelector('.gnw-summary'), null);        // AI body is displayed as the list text, not a separate summary
+  assert.equal(rows[2].querySelector('.gnw-title').textContent, '하락 원인이에요. 흐름이에요. 회사 소개예요.');
   assert.ok(!rows.some(r => /%/.test(r.querySelector('.gnw-title').textContent)));   // no change rate
 });
 
@@ -119,8 +119,8 @@ test('dual AI stories show body text and keep issue tags as metadata only', asyn
   const issue = root.querySelector('[data-gnw-open="ai:NVDA:issue:1"]');
   assert.ok(reason);
   assert.ok(issue);
-  assert.equal(reason.querySelector('.gnw-title').textContent, 'AI 칩 공급 확대 소식이 전해졌어요.');
-  assert.equal(issue.querySelector('.gnw-title').textContent, '주요 기업들이 AI 인프라 투자를 늘리고 있어요.');
+  assert.equal(reason.querySelector('.gnw-title').textContent, 'AI 칩 공급 확대 소식이 전해졌어요. 데이터센터 수요와 맞물린 내용이에요.');
+  assert.equal(issue.querySelector('.gnw-title').textContent, '주요 기업들이 AI 인프라 투자를 늘리고 있어요. 반도체와 서버 산업에 영향을 줄 수 있어요. 관련 투자는 업계 공급망에도 연결돼요.');
   reason.click();
   assert.deepEqual([...root.querySelectorAll('.gnw-article-body p')].map(p => p.textContent),
     ['AI 칩 공급 확대 소식이 전해졌어요.', '데이터센터 수요와 맞물린 내용이에요.']);
