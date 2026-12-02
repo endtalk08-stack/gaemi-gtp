@@ -46,7 +46,7 @@
       const tags = [];
       const target = /목표주가[^.]*?(올렸어요|상향했어요|내렸어요|하향했어요|내려갔어요|올라갔어요)/.exec(text);
       const oldTitle = String(item.title || '');
-      const targetAction = /목표주가\\s*(상향|하향|유지|제시)/.exec(oldTitle)?.[1]
+      const targetAction = /목표주가\s*(상향|하향|유지|제시)/.exec(oldTitle)?.[1]
         || (target?.[1] === '올렸어요' || target?.[1] === '상향했어요' || target?.[1] === '올라갔어요' ? '상향'
           : target ? '하향' : '');
       if (targetAction) tags.push('목표주가' + targetAction);
@@ -81,20 +81,20 @@
     if (!summary) return copy;
     let headline = summary;
     if (item.category === '투자의견') {
-      headline = headline.replace(/\\s+\\((?:증권사|애널리스트 평균)[^)]*\\)\\s*$/, '').trim();
-      headline = headline.replace(/^([^,]+),\\s+(.+?)\\s+목표주가/, '$1 증권사가 $2의 목표주가');
-      headline = headline.replace(/^([^,]+),\\s+(.+?)\\s+투자의견/, '$1 증권사가 $2 투자의견');
-      headline = headline.replace(/투자의견\\s+'([^']+)'를\\s*유지했어요\\./g, '투자의견 $1는 유지했어요.');
-      headline = headline.replace(/투자의견은\\s+'([^']+)'에서\\s+'([^']+)'로\\s*내렸어요\\./g, '투자의견을 $1에서 $2로 낮췄어요.');
-      headline = headline.replace(/투자의견은\\s+'([^']+)'에서\\s+'([^']+)'로\\s*올렸어요\\./g, '투자의견을 $1에서 $2로 높였어요.');
+      headline = headline.replace(/\s+\((?:증권사|애널리스트 평균)[^)]*\)\s*$/, '').trim();
+      headline = headline.replace(/^([^,]+),\s+(.+?)\s+목표주가/, '$1 증권사가 $2의 목표주가');
+      headline = headline.replace(/^([^,]+),\s+(.+?)\s+투자의견/, '$1 증권사가 $2 투자의견');
+      headline = headline.replace(/투자의견\s+'([^']+)'를\s*유지했어요\./g, '투자의견 $1는 유지했어요.');
+      headline = headline.replace(/투자의견은\s+'([^']+)'에서\s+'([^']+)'로\s*내렸어요\./g, '투자의견을 $1에서 $2로 낮췄어요.');
+      headline = headline.replace(/투자의견은\s+'([^']+)'에서\s+'([^']+)'로\s*올렸어요\./g, '투자의견을 $1에서 $2로 높였어요.');
     } else if (item.category === '실적') {
-      headline = headline.replace(/\\s+\\((?:EPS|매출)[^)]*\\)\\s*$/, '').trim();
+      headline = headline.replace(/\s+\((?:EPS|매출)[^)]*\)\s*$/, '').trim();
     } else if (item.category === '지표') {
-      headline = headline.replace(/\\s+\\(발표 [^)]*\\)\\s*$/, '').trim();
+      headline = headline.replace(/\s+\(발표 [^)]*\)\s*$/, '').trim();
     } else if (item.category === '재무') {
-      headline = headline.replace(/\\s+\\(자료: TradingView\\)\\s*$/, '').trim();
+      headline = headline.replace(/\s+\(자료: TradingView\)\s*$/, '').trim();
       if (item.keyword === 'IPO') {
-        const company = String(item.title || '').match(/^(.*\\([A-Z][A-Z0-9.]*\\))/)?.[1]
+        const company = String(item.title || '').match(/^(.*\([A-Z][A-Z0-9.]*\))/)?.[1]
           || String(item.title || '').split(',')[0].trim();
         if (company && headline) headline = company + '가 ' + headline;
       }
@@ -117,7 +117,7 @@
       body: String(raw.article_body || raw.content || raw.body || ''),
       time: String(raw.time || ''), published_at: String(raw.published_at || raw.publishedAt || raw.pubDate || raw.date || ''),
       source: String(raw.source || raw.publisher || ''),
-      url: typeof raw.url === 'string' && /^https:\\/\\//.test(raw.url) ? raw.url : '',
+      url: typeof raw.url === 'string' && /^https:\/\//.test(raw.url) ? raw.url : '',
       tickers: Array.isArray(raw.tickers) ? raw.tickers.filter(x=>typeof x === 'string').slice(0,20) : [],
       issues: Array.isArray(raw.issues) ? raw.issues.filter(x=>typeof x === 'string').slice(0,20) : [],
       industries: Array.isArray(raw.industries) ? raw.industries.filter(x=>typeof x === 'string').slice(0,20) : [],
