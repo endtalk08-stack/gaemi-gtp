@@ -135,27 +135,45 @@ def _num(text):
 
 
 def broker_body(name, firm, rating_from, rating_to, act, p0, p1, pact):
-    """'Needham, 레딧 목표주가를 150달러에서 110달러로 26.7% 내렸어요. 투자의견 '매수'는 유지했어요.'"""
+    """One complete, broadcast-ready sentence pair; explicitly distinguish broker from company."""
     out = []
+    firm_label = firm + "사" if firm.endswith("증권") else firm + " 증권사"
     if p0 and p1 and pact in ("상향", "하향"):
         try:
-            pct = ("%.1f" % (abs(_num(p1) - _num(p0)) / _num(p0) * 100)).rstrip("0").rstrip(".") + "% "
+            pct = ("%.1f" % (abs(_num(p1) - _num(p0)) / _num(p0) * 100)).rstrip("0").rstrip(".") + "%"
         except (ValueError, ZeroDivisionError):
             pct = ""
-        out.append("%s, %s 목표주가를 %s달러에서 %s달러로 %s%s." % (
-            firm, name, p0, p1, pct, "올렸어요" if pact == "상향" else "내렸어요"))
+        verb = "올렸어요" if pact == "상향" else "내렸어요"
+        out.append("%s가 %s의 목표주가를 %s달러에서 %s달러로 %s %s." % (
+            firm_label, name, p0, p1, (pct + " ") if pct else "", verb))
     elif p1:
-        out.append("%s, %s 목표주가 %s달러를 %s." % (firm, name, p1, "새로 제시했어요" if pact == "제시" else "유지했어요"))
+        if pact == "제시":
+            out.append("%s가 %s의 목표주가를 %s달러로 새로 제시했어요." % (firm_label, name, p1))
+        elif pact == "상향":
+            out.append("%s가 %s의 목표주가를 %s달러로 상향했어요." % (firm_label, name, p1))
+        elif pact == "하향":
+            out.append("%s가 %s의 목표주가를 %s달러로 하향했어요." % (firm_label, name, p1))
+        elif pact == "유지":
+            out.append("%s가 %s의 목표주가 %s달러를 유지했어요." % (firm_label, name, p1))
+        else:
+            out.append("%s가 %s의 목표주가를 %s달러로 제시했어요." % (firm_label, name, p1))
     rating_from = (rating_from or "").strip()
+    rating_to = (rating_to or "").strip()
     if rating_to:
-        verb = "올렸어요" if act == "상향" else "내렸어요" if act == "하향" else "바꿨어요"
-        out.append("투자의견은 '%s'에서 %s %s." % (rating_from, _ro(rating_to.strip()), verb))
+        if act == "상향":
+            out.append("투자의견을 %s에서 %s로 높였어요." % (rating_from, rating_to))
+        elif act == "하향":
+            out.append("투자의견을 %s에서 %s로 낮췄어요." % (rating_from, rating_to))
+        else:
+            out.append("투자의견을 %s에서 %s로 변경했어요." % (rating_from, rating_to))
     elif act == "신규":
-        lead = "투자의견" if out else "%s, %s 투자의견" % (firm, name)
-        out.append("%s %s 분석을 새로 시작했어요." % (lead, _ro(rating_from)))
+        out.append("투자의견은 %s로 새로 제시했어요." % rating_from)
+    elif act == "상향":
+        out.append("투자의견을 %s로 상향했어요." % rating_from)
+    elif act == "하향":
+        out.append("투자의견을 %s로 하향했어요." % rating_from)
     elif rating_from:
-        lead = "투자의견" if out else "%s, %s 투자의견" % (firm, name)
-        out.append("%s %s 유지했어요." % (lead, _obj(rating_from)))
+        out.append("투자의견 %s는 유지했어요." % rating_from)
     return " ".join(out)
 
 
@@ -192,48 +210,36 @@ def build(item):
         act = m.group("act")
         p0, p1, pact = m.group("p0"), m.group("p1"), m.group("pact")
 
-        # The headline is reusable as a concise event label. Rating changes
-        # take precedence over price-target changes; the body retains both.
-        if act in ("상향", "하향"):
-            headline_event = "투자의견 " + act
-        elif act == "신규":
-            headline_event = "신규 투자의견"
-        elif p1 and pact in ("상향", "하향", "유지", "제시"):
-            headline_event = "목표주가 " + pact
-        else:
-            headline_event = "투자의견 " + act
-        text = name + " " + headline_event
+        # The title itself is the complete short breaking-news script.
+        text = broker_body(name, firm, m.group("from"), m.group("to"), act, p0, p1, pact)
 
-        # Keep the existing keyword field contract for current consumers.
         keyword = "목표가 " + pact if p0 and p1 and pact in ("상향", "하향") else ""
         if m.group("to") and act in ("상향", "하향"):
             keyword = "투자의견 " + act
-        summary = broker_body(name, firm, m.group("from"), m.group("to"), m.group("act"), p0, p1, pact)
         source_note = "TradingView"
         issues = []
         if p1 and pact in ("상향", "하향", "유지", "제시"):
-            issues.append("#목표주가" + pact)
+            issues.append("목표주가" + pact)
         if act == "신규":
-            issues.append("#신규투자의견")
+            issues.append("신규투자의견")
         elif act in ("상향", "하향", "유지"):
-            issues.append("#투자의견" + act)
+            issues.append("투자의견" + act)
     else:
         m = CONSENSUS.match(title)
         if not m or ticker not in KO:
             return None
         name = analyst_name_for(ticker, m.group("company"))
         up = m.group("act") == "상향"
-        text = "%s 평균 목표주가 %s" % (name, m.group("act"))
-        summary = consensus_body(name, m.group("price"), up, m.group("upside"))
+        text = consensus_body(name, m.group("price"), up, m.group("upside"))
         keyword = "목표가 상향" if up else "목표가 하향"
         source_note = "FactSet"
-        issues = ["#목표주가" + m.group("act")]
+        issues = ["목표주가" + m.group("act")]
     return {
         "id": hashlib.sha1(("analyst:" + str(item.get("id") or title)).encode()).hexdigest()[:16],
         "source": "개미지티피", "category": "투자의견", "title": text,
-        "summary": summary, "url": "", "published_at": when,
+        "summary": "", "url": "", "published_at": when,
         "data_source": source_note,
-        "tickers": [ticker], "issues": issues or ["#투자의견"], "markets": [], "keyword": keyword,
+        "tickers": [ticker], "issues": issues or ["투자의견"], "markets": [], "keyword": keyword,
     }
 
 
