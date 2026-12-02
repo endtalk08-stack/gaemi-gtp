@@ -315,8 +315,17 @@ def validate(result, article_count, company_terms=()):
         prefix = "story_%d_" % index
         kind = story.get("type")
         tag = story.get("tag")
-        if not isinstance(tag, str) or not tag.strip().startswith("#") or not 2 <= len(tag.strip()) <= 40:
+        if not isinstance(tag, str) or not tag.strip():
             problems.append(prefix + "tag")
+        else:
+            # Normalize provider output to one compact representative hashtag.
+            tag = re.sub(r"\s+", "", tag.strip())
+            tag = "#" + tag.lstrip("#").replace("#", "")
+            tag = re.sub(r"[^#0-9A-Za-z가-힣_.-]", "", tag)[:40]
+            if len(tag) < 2:
+                problems.append(prefix + "tag")
+            else:
+                story["tag"] = tag
         lines = story.get("lines")
         if (not isinstance(lines, list) or len(lines) not in (2, 3)
                 or any(not isinstance(line, str) or not 5 <= len(line.strip()) <= 220 for line in lines)):
