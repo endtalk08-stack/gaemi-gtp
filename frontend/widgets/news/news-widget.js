@@ -281,9 +281,9 @@
     const issueChips=(arr)=>arr?.length ? arr.map(x=>`<span class="gnw-chip">${escape(item.source === '개미지티피' ? ownIssueText(x) : x)}</span>`).join('') : '';
     const isAiNews = Boolean(item.ai);
     const paragraphs=String(item.body||'').split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
-    const bodyHtml=paragraphs.length
-      ? `<div class="gnw-article-body">${isAiNews ? '' : '<h4>기사 본문</h4>'}${paragraphs.map(p=>`<p>${escape(p).replaceAll('\\n','<br>')}</p>`).join('')}</div>`
-      : (item.summary ? `<div class="gnw-article-body"><p>${escape(item.summary)}</p></div>` : '');
+    const bodyHtml=!isAiNews && paragraphs.length
+      ? `<div class="gnw-article-body"><h4>기사 본문</h4>${paragraphs.map(p=>`<p>${escape(p).replaceAll('\\n','<br>')}</p>`).join('')}</div>`
+      : (!isAiNews && item.summary ? `<div class="gnw-article-body"><p>${escape(item.summary)}</p></div>` : '');
     const stockRows=(item.tickers||[]).map(ticker=>{
       const active=favoriteTickers.has(ticker);
       const intro=ai()?.introFor?.(ticker) || '';
@@ -302,7 +302,7 @@
     host.innerHTML=`
       <button type="button" class="gnw-back" data-gnw-back aria-label="뉴스 목록으로 돌아가기">←</button>
       <div class="gnw-detail-card">
-        ${isAiNews ? '' : `<h3 class="gnw-detail-title">${escape(item.title)}</h3>`}
+        ${`<h3 class="gnw-detail-title${isAiNews ? ' gnw-ai-detail-body' : ''}">${escape(isAiNews ? (item.body || item.summary || item.title) : item.title)}</h3>`}
         <div class="gnw-meta">
           ${item.source ? `<span class="gnw-detail-source">${escape(item.source)}</span>` : '<span></span>'}
           <time class="gnw-time">${escape(timeText(item))}</time>
