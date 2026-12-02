@@ -78,6 +78,9 @@
     const resizer = document.getElementById('leftPanelResizer');
     if (!resizer || resizer.dataset.leftPanelBound === 'true') return;
 
+    // Apply the 360px default or the user's saved width as soon as the shell initializes.
+    restoreLeftWidth();
+
     resizer.addEventListener('pointerdown', (event) => {
       if (!isDesktop() || !isLeftPanelOpen()) return;
       if (document.body.classList.contains('right-panel-maximized')) return;
