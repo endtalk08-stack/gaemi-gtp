@@ -38,6 +38,14 @@ def cpu_ticks():
     nums = [int(x) for x in fields]
     return sum(nums), nums[3] + (nums[4] if len(nums) > 4 else 0)
 
+def read_pressure():
+    out = {}
+    for name in ("cpu", "memory", "io"):
+        p = Path("/proc/pressure") / name
+        if p.is_file():
+            out[name] = p.read_text().strip().splitlines()
+    return out
+
 def disk_info(path):
     p = Path(path)
     if not p.exists():
@@ -157,7 +165,7 @@ def main():
     if sar:
         for p in sorted(set(candidates)):
             entry = {"file": p.name}
-            for opt in ("-u", "-r", "-d"):
+            for opt in ("-u", "-r", "-d", "-n DEV"):
                 r, out, e = command([sar, opt, "-f", str(p)], timeout=15)
                 averages = [line.strip() for line in out.splitlines() if line.strip().startswith("Average:")]
                 entry[opt] = averages[-3:] if r == 0 and averages else ("no_average" if r == 0 else "unavailable")
