@@ -130,6 +130,12 @@ def _ro(word):
     return "'%s'%s" % (word, "으로" if code and code != 8 else "로")
 
 
+def _ro_plain(word):
+    last = word[-1:] if word else ""
+    code = (ord(last) - 0xAC00) % 28 if "가" <= last <= "힣" else 0
+    return word + ("으로" if code and code != 8 else "로")
+
+
 def _num(text):
     return float(str(text).replace(",", ""))
 
@@ -162,11 +168,11 @@ def broker_body(name, firm, rating_from, rating_to, act, p0, p1, pact):
     lead = "" if out else "%s가 %s에 대한 " % (firm_label, name)
     if rating_to:
         if act == "상향":
-            out.append("%s투자의견을 %s에서 %s로 높였어요." % (lead, rating_from, rating_to))
+            out.append("%s투자의견을 %s에서 %s 높였어요." % (lead, rating_from, _ro_plain(rating_to)))
         elif act == "하향":
-            out.append("%s투자의견을 %s에서 %s로 낮췄어요." % (lead, rating_from, rating_to))
+            out.append("%s투자의견을 %s에서 %s 낮췄어요." % (lead, rating_from, _ro_plain(rating_to)))
         else:
-            out.append("%s투자의견을 %s에서 %s로 변경했어요." % (lead, rating_from, rating_to))
+            out.append("%s투자의견을 %s에서 %s 변경했어요." % (lead, rating_from, _ro_plain(rating_to)))
     elif act == "신규":
         out.append("%s투자의견은 %s로 새로 제시했어요." % (lead, rating_from))
     elif act == "상향":
