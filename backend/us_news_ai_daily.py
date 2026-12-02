@@ -319,7 +319,7 @@ def validate(result, article_count, company_terms=()):
             problems.append(prefix + "tag")
         else:
             # Normalize provider output to one compact representative hashtag.
-            tag = re.sub(r"\\s+", "", tag.strip())
+            tag = re.sub(r"\s+", "", tag.strip())
             tag = "#" + tag.lstrip("#").replace("#", "")
             tag = re.sub(r"[^#0-9A-Za-z가-힣_.-]", "", tag)[:40]
             if len(tag) < 2:
