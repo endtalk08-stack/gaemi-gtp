@@ -30,15 +30,16 @@ class CorpTest(unittest.TestCase):
         self.assertEqual([r["ticker"] for r in rows], ["LMT", "KO"])          # fund and unknown tickers dropped
         self.assertEqual((rows[0]["actual"], rows[0]["previous"]), ("3.60", "3.45"))
         news = corp.dividend_news(rows[0])
-        self.assertEqual(news["title"], "록히드 마틴, 배당금 3.45달러→3.60달러로 4.3% 인상")
-        self.assertIn("배당수익률은 2.38%예요", news["summary"])
+        self.assertEqual(news["title"], "록히드 마틴은 주당 배당금을 3.45달러에서 3.60달러로 4.3% 올렸어요. 배당락일은 12월 1일, 지급일은 12월 30일이에요. 배당수익률은 2.38%예요.")
+        self.assertEqual(news["summary"], "")
+        self.assertEqual(news["issues"], ["배당"])
         self.assertIsNone(corp.dividend_news(rows[1]))                       # unchanged dividend
         ipo = corp.build_ipos(ipos(), START, END)[0]
         self.assertEqual((ipo["actual"], ipo["forecast"]), ("16", "15-17"))
         n = corp.ipo_news(ipo)
-        self.assertEqual(n["title"], "Bambusa Therapeutics, Inc.(BBTX), 나스닥 상장…공모가 16달러")
-        self.assertIn("희망 범위(15~17달러) 안에서", n["summary"])
-        self.assertIn("공모 규모는 1.7억 달러", n["summary"])
+        self.assertEqual(n["title"], "Bambusa Therapeutics, Inc.(BBTX)가 11월 29일 나스닥에 상장했어요. 공모가는 16달러로 희망 범위(15~17달러) 안에서 정해졌어요. 공모 규모는 1.7억 달러, 상장 시가총액은 8.2억 달러예요.")
+        self.assertEqual(n["summary"], "")
+        self.assertEqual(n["issues"], ["IPO"])
 
     def test_first_run_only_remembers_then_new_ones_become_news(self):
         state = {}
