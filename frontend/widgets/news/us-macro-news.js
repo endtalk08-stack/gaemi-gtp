@@ -4,6 +4,7 @@
   const ENDPOINT = '/news/macro/us';
   const TTL = 30000;
   let rows = [];
+  let ownRows = [];
   let fetchedAt = 0;
   let pending = null;
 
@@ -14,7 +15,12 @@
       .then(response => (response.ok ? response.json() : null))
       .then(data => {
         if (data?.ok === true && Array.isArray(data.items)) {
-          rows = data.items;
+          // Backward-compatible split: older cached responses carried own news in items.
+          const legacyOwn = data.items.filter(row => row?.source === '개미지티피');
+          rows = data.items.filter(row => row?.source !== '개미지티피');
+          const separatedOwn = Array.isArray(data.own_items) ? data.own_items : [];
+          const byId = new Map([...legacyOwn, ...separatedOwn].map(row => [row.id, row]));
+          ownRows = [...byId.values()];
           fetchedAt = Date.now();
         }
         return rows;
@@ -46,5 +52,9 @@
     });
   }
 
-  window.GaemiGTPUsMacroNews = { load, newsItems };
+  function ownNewsItems() {
+    return ownRows;
+  }
+
+  window.GaemiGTPUsMacroNews = { load, newsItems, ownNewsItems };
 }());
