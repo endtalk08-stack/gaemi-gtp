@@ -219,3 +219,20 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   root.querySelector('[data-gnw-cat="속보"]').click();
   assert.deepEqual(titles(), ['연준, FOMC 성명 발표']);   // one-line headline without a summary
 });
+
+test('news widget list and detail cells use the same 32px tile height', () => {
+  const css = read('frontend/widgets/news/news-widget.css');
+
+  for (const selector of [
+    '.gnw-search', '.gnw-tabbar', '.gnw-category', '.gnw-subcategory',
+    '.gnw-item', '.gnw-more', '.gnw-back', '.gnw-tag',
+    '.gnw-chip', '.gnw-stock-item', '.gnw-source-link'
+  ]) {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const rule = new RegExp(escaped + '\\s*\\{[^}]*height:\\s*32px;[^}]*', 's');
+    assert.match(css, rule, selector + ' should have a fixed 32px height');
+  }
+
+  assert.match(css, /\\.gnw-list-row\\s*\\{[^}]*height:\\s*32px;/s);
+  assert.match(css, /\\.gnw-list-heading \\.gnw-title\\s*\\{[^}]*white-space:\\s*nowrap;[^}]*text-overflow:\\s*ellipsis;/s);
+});
