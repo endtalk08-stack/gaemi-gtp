@@ -261,7 +261,7 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
   vm.runInNewContext(sidebarSource, {
     AbortController,
     window, document, fetch, console, localStorage,
-    Date: { now: () => mockNow },
+    Date: { now: () => mockNow, parse: value => Date.parse(value) },
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options?.detail; } }
   });
   documentListeners.DOMContentLoaded();
