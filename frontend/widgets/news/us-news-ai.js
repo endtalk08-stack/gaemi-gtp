@@ -95,7 +95,7 @@
     }];
     return stories.map((story, index) => {
       const lines = Array.isArray(story.lines) ? story.lines.filter(Boolean) : [];
-      const related = [story.tag, ...(story.hashtags || [])]
+      const related = [...(String(story.tag || '').startsWith('#') ? [story.tag] : []), ...(story.hashtags || [])]
         .filter(Boolean).map(tag => String(tag).replace(/^#?/, '#'));
       return {
         id: 'ai:' + item.symbol + ':' + story.type + ':' + index,
