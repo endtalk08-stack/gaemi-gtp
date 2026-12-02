@@ -7,9 +7,13 @@
   const LEFT_WIDTH_KEY = 'gaemiGTP_left_sidebar_width_v1';
   const DEFAULT_LEFT_WIDTH = 320;
   const MIN_LEFT_WIDTH = 240;
-  const MAX_LEFT_WIDTH = 520;
-  const MIN_CHAT_WIDTH = 240;
+  const MIN_CHAT_WIDTH = 300; // Keep the same minimum center width as the right panel.
   const RESIZER_WIDTH = 5;
+
+  function getMaxLeftWidth() {
+    // Match the right panel's dynamic maximum: viewport width minus 300px center space.
+    return Math.max(MIN_LEFT_WIDTH, window.innerWidth - MIN_CHAT_WIDTH);
+  }
 
   function isDesktop() {
     return window.innerWidth >= 1024;
@@ -41,14 +45,14 @@
     const navWidth = navRail ? navRail.getBoundingClientRect().width : 0;
     const available = window.innerWidth - navWidth - getRightReservedWidth() -
       RESIZER_WIDTH - MIN_CHAT_WIDTH;
-    return Math.max(0, Math.min(MAX_LEFT_WIDTH, Math.floor(available)));
+    return Math.max(0, Math.min(getMaxLeftWidth(), Math.floor(available)));
   }
 
   function getRequestedLeftWidth(px) {
     const value = Number(px);
     return Math.max(
       MIN_LEFT_WIDTH,
-      Math.min(Number.isFinite(value) ? value : DEFAULT_LEFT_WIDTH, MAX_LEFT_WIDTH)
+      Math.min(Number.isFinite(value) ? value : DEFAULT_LEFT_WIDTH, getMaxLeftWidth())
     );
   }
 
