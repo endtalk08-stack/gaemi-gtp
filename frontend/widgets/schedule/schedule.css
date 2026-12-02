@@ -2,7 +2,7 @@
 .gsc { color: var(--gtp-text); font-size: 15px; padding: 0 6px; container-type: inline-size; }
 .gsc button { font-family: inherit; border-radius: 0; cursor: pointer; }
 .gsc-tabs { display: flex; width: 100%; gap: 0; margin: 0 0 10px; }
-.gsc-tab { flex: 1 1 0; height: 36px; padding: 0 4px; border: 0; background: none; color: var(--gtp-muted); font-size: 15px; font-weight: 500; line-height: 20px; white-space: nowrap; }
+.gsc-tab { flex: 1 1 0; height: 32px; padding: 0 4px; border: 0; background: none; color: var(--gtp-muted); font-size: 15px; font-weight: 500; line-height: 20px; white-space: nowrap; }
 .gsc-tab.is-active { background: var(--gtp-surface-2, #2a2d33); color: var(--gtp-text); }
 .gsc-day { margin: 0 0 12px; }
 .gsc-day__title { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--gtp-text); }
@@ -11,13 +11,13 @@
 .gsc-rows > .gsc-row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; padding: 0; background: var(--gtp-surface); }
 .gsc-rows > .gsc-row > :first-child { padding-left: 14px; }
 .gsc-rows > .gsc-row > :last-child { padding-right: 14px; }
-.gsc-rows > .gsc-row--head { background: none; min-height: 24px; align-items: end; }
+.gsc-rows > .gsc-row--head { background: none; height: 32px; min-height: 32px; align-items: center; }
 .gsc-rows > .gsc-row--head > .gsc-day__title { grid-column: 1 / 3; margin: 0; font-size: 15px; font-weight: 700; color: var(--gtp-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gsc-row { display: grid; grid-template-columns: 46px minmax(0, 1fr) repeat(3, minmax(44px, max-content)); align-items: center; column-gap: 10px;
   min-height: 32px; padding: 0 14px; font-size: 15px; }
-/* Every event cell matches the 32px industry tiles; keep the column header separate. */
+/* Every schedule cell (title, tabs, date header, event rows and more button) matches the 32px industry tiles. */
 .gsc-row:not(.gsc-row--head) { box-sizing: border-box; height: 32px; min-height: 32px; }
-.gsc-row--head { min-height: 30px; color: var(--gtp-muted); font-size: 13px; }
+.gsc-row--head { box-sizing: border-box; height: 32px; min-height: 32px; color: var(--gtp-muted); font-size: 13px; }
 .gsc-time { color: var(--gtp-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gsc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gtp-text); }
 .gsc-session { display: inline-block; margin-left: 6px; color: var(--gtp-muted); font-size: 11px; font-weight: 500; vertical-align: 1px; }
@@ -35,15 +35,15 @@
 
 /* As a dock widget: full width, title bar like the news widget's top bar. */
 .central-widget-card.central-widget-card--schedule { grid-column: 1 / -1; min-width: 0; padding: 0; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
-.gsc-head { display: flex; align-items: center; gap: 6px; height: 46px; box-sizing: border-box; padding: 0 8px 0 14px; background: #202228; margin-bottom: 8px; }
+.gsc-head { display: flex; align-items: center; gap: 6px; height: 32px; box-sizing: border-box; padding: 0 8px 0 14px; background: #202228; margin-bottom: 8px; }
 .gsc-head__title { flex: 1; min-width: 0; color: var(--gtp-text); font-size: 15px; font-weight: 700; }
-.gsc-head__button { flex: 0 0 26px; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; padding: 4px; border: 0; border-radius: 0; background: transparent; color: var(--gtp-muted); cursor: pointer; }
+.gsc-head__button { flex: 0 0 32px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; padding: 4px; border: 0; border-radius: 0; background: transparent; color: var(--gtp-muted); cursor: pointer; }
 .gsc-head__button:hover, .gsc-head__button:focus-visible { color: var(--gtp-text); background: var(--gtp-hover); outline: none; }
 .gsc-head__button svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .16s ease; }
 .gsc-head__button[aria-expanded="false"] svg { transform: rotate(-90deg); }
 .central-widget-card--schedule [data-schedule-root][hidden] { display: none; }
 .central-widget-card--schedule .gsc { padding: 0; }
 
-.gsc-more { display: block; width: 100%; height: 40px; margin: 2px 0 4px; border: 0;
+.gsc-more { display: block; width: 100%; height: 32px; margin: 2px 0 4px; border: 0;
   border-radius: 0; background: var(--gtp-surface); color: var(--gtp-muted); font-size: 15px; font-family: inherit; cursor: pointer; }
 .gsc-more:hover { color: var(--gtp-text); background: var(--gtp-hover); }
