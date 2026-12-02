@@ -442,6 +442,21 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+
+/* Static NVIDIA-only headline used to validate the industry-tile layout. */
+.industry-map-stock-note {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  color: #c6a76a;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 .industry-map-stock.is-up .industry-map-stock-name,
 .industry-map-stock.is-up .industry-map-stock-change { color: #B5707B; }
 .industry-map-stock.is-down .industry-map-stock-name,
