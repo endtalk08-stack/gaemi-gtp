@@ -305,6 +305,12 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
     assert.ok(!tile.children.some((c) => c.className === 'industry-map-stock-symbol'))));
   assert.deepEqual(themeRows[0].children[1].children.map((tile) => tile.children[0].textContent),
     ['AMD', '엔비디아', '브로드컴']);
+  const nvidiaTile = themeRows[0].children[1].children.find((tile) => tile.dataset.industrySymbol === 'NVDA');
+  assert.equal(nvidiaTile.children.find((child) => child.dataset.industryStockNote === 'nvda-export')?.textContent,
+    '대중국 칩 수출 논란');
+  assert.equal(themeRows[0].children[1].children.some((tile) =>
+    tile.children.some((child) => child.dataset.industryStockNote === 'nvda-export')
+      && tile.dataset.industrySymbol !== 'NVDA'), false);
   assert.equal(themeRows[1].children[1].children[0].children[0].textContent, '모더나');
   assert.deepEqual(themeRows[1].children[1].children.map((tile) => tile.children[0].textContent),
     ['모더나', '길리어드', '리제네론']);
@@ -633,6 +639,7 @@ test('market list keeps readable original font sizes', () => {
 test('industry rows use whole-row pulse and honor reduced motion', () => {
   assert.ok(sidebarCss.includes('.industry-map-row.industry-map-row-flash-up > .industry-map-sector'));
   assert.ok(sidebarCss.includes('.industry-map-row.industry-map-row-flash-down .industry-map-stock'));
+  assert.match(sidebarCss, /\.industry-map-stock-note[\s\S]*word-break:\s*keep-all/);
   assert.ok(sidebarCss.includes('@media (prefers-reduced-motion: reduce)'));
   assert.ok(sidebarSource.includes("window.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== true"));
   assert.ok(sidebarSource.includes("{ duration: 1000, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }"));
