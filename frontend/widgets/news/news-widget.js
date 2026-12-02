@@ -24,9 +24,9 @@
   const mainOf = item => OWN_MAIN.includes(subOf(item)) ? subOf(item) : (subOf(item) === '시장' || SUBS['시장'].includes(subOf(item))) ? '시장' : '종목';
   // Own news is produced by gaemiGTP; it is not an RSS breaking-news item.
   const isOwnNews = item => item?.source === '개미지티피';
-  // 속보: a one-line RSS headline. Own news stays in its own tab even after its
-  // summary/body is cleared to avoid repeating the headline in the detail view.
-  const isFlash = item => !isOwnNews(item) && !String(item.summary||'').trim();
+  // 속보 contains the translated external/RSS feed, whether or not an article has a summary.
+  // gaemiGTP-generated items are shown only in 자체뉴스, never inferred from blank summaries.
+  const isFlash = item => !isOwnNews(item);
   // Real articles only: setItems() supplies news; 개미지티피 articles come from the AI loader.
   let items = [];
   const favoriteTickers = new Set();
