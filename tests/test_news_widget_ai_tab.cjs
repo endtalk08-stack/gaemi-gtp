@@ -84,8 +84,8 @@ test('opening an article uses the existing news detail view', async (t) => {
   assert.equal(root.querySelector('.gnw-article-body'), null, 'AI full text belongs in title area');
   assert.equal(root.querySelector('.gnw-detail-source').textContent, '개미지티피');
   const sections = [...root.querySelectorAll('.gnw-detail-section h4')].map(h => h.textContent);
-  assert.deepEqual(sections, ['관련 종목', '관련 산업·테마']);
-  assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(c => c.textContent), ['반도체']);
+  assert.deepEqual(sections, ['관련 이슈', '관련 종목', '관련 산업·테마']);
+  assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(c => c.textContent), ['중국 HBM 경쟁', '장기 공급계약 확대', 'AI 메모리 수요', '반도체']);
   const aiItem = root.ownerDocument.defaultView.GaemiGTPUsNewsAi.newsItems().find(item => item.id === 'ai:MU');
   assert.deepEqual([...aiItem.issues], ['#중국 HBM 경쟁', '#장기 공급계약 확대', '#AI 메모리 수요']);
   assert.equal(root.querySelector('.gnw-article-body h4'), null, 'AI body has no article-title label');
@@ -123,7 +123,7 @@ test('dual AI stories show body text and keep issue tags as metadata only', asyn
   reason.click();
   assert.equal(root.querySelector('.gnw-detail-title').textContent, 'AI 칩 공급 확대 소식이 전해졌어요.\n\n데이터센터 수요와 맞물린 내용이에요.');
   assert.equal(root.querySelector('.gnw-article-body'), null);
-  assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(node => node.textContent), ['반도체']);
+  assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(node => node.textContent), ['AI칩공급확대', 'GPU', '데이터센터', '반도체']);
   const nvdaReason = root.ownerDocument.defaultView.GaemiGTPUsNewsAi.newsItems().find(item => item.id === 'ai:NVDA:reason:0');
   assert.deepEqual([...nvdaReason.issues], ['#AI칩공급확대', '#GPU', '#데이터센터']);
   root.querySelector('[data-gnw-back]').click();
