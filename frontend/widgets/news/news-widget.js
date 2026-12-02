@@ -44,7 +44,7 @@
     const text = String(legacySummary);
     if (item.category === '투자의견') {
       const tags = [];
-      const target = /목표주가[^.]*?(올렸어요|상향했어요|내렸어요|하향했어요|내려갔어요|올라갔어요)/.exec(text);
+      const target = /목표주가[\\s\\S]{0,180}?(올렸어요|상향했어요|내렸어요|하향했어요|내려갔어요|올라갔어요)/.exec(text);
       const oldTitle = String(item.title || '');
       const targetAction = /목표주가\s*(상향|하향|유지|제시)/.exec(oldTitle)?.[1]
         || (target?.[1] === '올렸어요' || target?.[1] === '상향했어요' || target?.[1] === '올라갔어요' ? '상향'
@@ -60,8 +60,8 @@
       const outcomes = [];
       const tags = [];
       for (const [label, pattern] of [
-        ['EPS', /EPS[^.]*?(예상과 같았어요|높았어요|낮았어요)/],
-        ['매출', /매출[^.]*?(예상과 같았어요|높았어요|낮았어요)/]
+        ['EPS', /EPS[\\s\\S]{0,180}?(예상과 같았어요|높았어요|낮았어요)/],
+        ['매출', /매출[\\s\\S]{0,180}?(예상과 같았어요|높았어요|낮았어요)/]
       ]) {
         const match = pattern.exec(text);
         if (!match) continue;
