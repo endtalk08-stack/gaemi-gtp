@@ -100,7 +100,7 @@
       return {
         id: 'ai:' + item.symbol + ':' + story.type + ':' + index,
         category: '움직임', title: story.tag,
-        summary: lines.join('\\n'), body: lines.join('\\n\\n'),
+        summary: lines.join('\n'), body: lines.join('\n\n'),
         source: '개미지티피', published_at: item.generated_at || snapshot?.generated_at || '', time: '',
         url: '', tickers: ['$' + item.symbol], issues: [...new Set(related)],
         industries: item.industry ? [item.industry] : [], ai: { ...item, story }
