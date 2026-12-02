@@ -350,12 +350,8 @@ def release_news(item, now=None):
     if actual is None:
         return None
     name = "미국 " + item["title"]
-    try:
-        a, f = float(raw.get("actual")), float(raw.get("forecast"))
-        verdict = "높았어요" if a > f else "낮았어요" if a < f else None
-        title = "%s %s, 예상(%s)보다 %s" % (name, actual, forecast, verdict) if verdict else "%s %s, 예상과 같았어요" % (name, actual)
-    except (TypeError, ValueError):
-        title = "%s 발표: %s" % (name, actual)
+    # Put the complete actual / forecast / previous comparison in the flash headline.
+    title = release_body(name, raw, actual, forecast, previous)
     # 키워드: '비농업 고용 예상 상회' (edition and comparison notes in brackets dropped).
     short = re.sub(r"\s*\([^)]*\)", "", item["title"]).strip()
     try:
@@ -368,11 +364,10 @@ def release_news(item, now=None):
     return {
         "id": hashlib.sha1(("econ:" + item["id"] + ":" + item["time"]).encode()).hexdigest()[:16],
         "source": "개미지티피", "category": "지표", "title": title,
-        "summary": release_body(item["title"], raw, actual, forecast, previous) +
-                   " (발표 %s · 예상 %s · 이전 %s)" % (actual, forecast or "–", previous or "–"),
+        "summary": "",
         "url": "", "published_at": now.isoformat(), "event_time": item["time"],
         "received_at": now.isoformat(), "updated_at": now.isoformat(),
-        "tickers": [], "issues": news_rules.issues_in(item.get("en", "")),
+        "tickers": [], "issues": [tag.lstrip("#") for tag in news_rules.issues_in(item.get("en", ""))],
         "markets": news_rules.markets_for("지표", item.get("en", "")),
         "keyword": keyword,
     }
@@ -411,12 +406,13 @@ def earnings_body(item):
     revenue = ko_number(item.get("revenue"), None, "$")
     revenue_forecast = ko_number(item.get("revenue_forecast"), None, "$")
     rev_word = _surprise(item.get("revenue"), item.get("revenue_forecast"))
+    revenue_lead = "%s %s실적에서 " % (topic, when) if actual is None else ""
     if revenue and rev_word == "예상과 같았어요":
-        out.append("매출은 %s로 예상과 같았어요." % revenue)
+        out.append("%s매출은 %s로 예상과 같았어요." % (revenue_lead, revenue))
     elif revenue and rev_word:
-        out.append("매출은 %s로 예상(%s)보다 %s." % (revenue, revenue_forecast, rev_word))
+        out.append("%s매출은 %s로 예상(%s)보다 %s." % (revenue_lead, revenue, revenue_forecast, rev_word))
     elif revenue:
-        out.append("매출은 %s였어요." % revenue)
+        out.append("%s매출은 %s였어요." % (revenue_lead, revenue))
     nxt_eps, nxt_rev = item.get("next_eps_forecast"), ko_number(item.get("next_revenue_forecast"), None, "$")
     parts = (["EPS %s달러" % nxt_eps] if nxt_eps else []) + (["매출 %s" % nxt_rev] if nxt_rev else [])
     if parts:
@@ -426,6 +422,33 @@ def earnings_body(item):
     return " ".join(out)
 
 
+def _earnings_outcome(actual, forecast):
+    """Return a factual comparison label only when both actual and forecast exist."""
+    try:
+        actual_value, forecast_value = float(actual), float(forecast)
+    except (TypeError, ValueError):
+        return None
+    return "상회" if actual_value > forecast_value else "하회" if actual_value < forecast_value else "부합"
+
+
+def earnings_issue_tags(item):
+    """Build ticker-level issue tags from reported EPS/revenue versus their forecasts."""
+    tags = ["실적"]
+    outcomes = []
+    for field, forecast_field, label in (
+        ("eps_actual", "eps_forecast", "EPS"),
+        ("revenue", "revenue_forecast", "매출"),
+    ):
+        outcome = _earnings_outcome(item.get(field), item.get(forecast_field))
+        if outcome:
+            outcomes.append(outcome)
+            tags.append("%s예상치%s" % (label, outcome))
+    # A broad beat/miss label is safe only when every reported metric agrees.
+    if outcomes and all(value == outcomes[0] for value in outcomes):
+        tags.insert(1, "실적예상치" + outcomes[0])
+    return tags
+
+
 def earnings_news(item, now=None):
     """Create one own-news item as EPS or revenue arrives; later values update the same article."""
     now = now or dt.datetime.now(dt.timezone.utc)
@@ -433,40 +456,23 @@ def earnings_news(item, now=None):
     revenue_value = item.get("revenue")
     if actual is None and revenue_value is None:
         return None
-    when = {"after": "장 후 ", "before": "장 전 "}.get(item.get("session"), "")
-    if actual is not None:
-        head = "%s, %s실적 발표: EPS %s달러" % (item["title"], when, actual)
-        try:
-            a, f = float(actual), float(forecast)
-            verdict = "높았어요" if a > f else "낮았어요" if a < f else None
-            title = head + ("로 예상(%s달러)보다 %s" % (forecast, verdict) if verdict else ", 예상과 같았어요")
-            keyword = "실적 서프라이즈" if a > f else "실적 쇼크" if a < f else "실적 부합"
-        except (TypeError, ValueError):
-            title, keyword = head, "실적 발표"
-    else:
-        revenue = ko_number(revenue_value, None, "$")
-        revenue_forecast = ko_number(item.get("revenue_forecast"), None, "$")
-        title = "%s, %s실적 발표: 매출 %s" % (item["title"], when, revenue)
-        surprise = _surprise(revenue_value, item.get("revenue_forecast"))
-        if surprise:
-            title += "로 예상(%s)보다 %s" % (revenue_forecast, surprise)
-        keyword = "실적 발표"
-    facts = []
-    if actual is not None:
-        facts.append("EPS 발표 %s달러 · 예상 %s" % (actual, (forecast + "달러") if forecast else "–"))
-    revenue = ko_number(revenue_value, None, "$")
-    revenue_forecast = ko_number(item.get("revenue_forecast"), None, "$")
-    if revenue:
-        facts.append("매출 %s · 예상 %s" % (revenue, revenue_forecast or "–"))
-    summary = earnings_body(item) + " (" + " / ".join(facts) + ")"
+    title = earnings_body(item)
+    outcomes = [
+        _earnings_outcome(actual, forecast) if actual is not None else None,
+        _earnings_outcome(revenue_value, item.get("revenue_forecast")) if revenue_value is not None else None,
+    ]
+    primary = next((value for value in outcomes if value), None)
+    keyword = ("실적 서프라이즈" if primary == "상회" else
+               "실적 쇼크" if primary == "하회" else
+               "실적 부합" if primary == "부합" else "실적 발표")
     import hashlib
     return {
         "id": hashlib.sha1(("earn:" + item["id"]).encode()).hexdigest()[:16],
-        "source": "개미지티피", "category": "실적", "title": title, "summary": summary, "url": "",
+        "source": "개미지티피", "category": "실적", "title": title, "summary": "", "url": "",
         "published_at": now.isoformat(), "event_time": item["time"],
         "received_at": now.isoformat(), "updated_at": now.isoformat(),
         "tickers": [item.get("ticker")] if item.get("ticker") else [],
-        "issues": ["#실적"], "markets": [], "keyword": keyword,
+        "issues": earnings_issue_tags(item), "markets": [], "keyword": keyword,
     }
 
 
@@ -591,7 +597,7 @@ def upcoming_news(state, now):
             if facts:
                 body += " " + _copula_end(", ".join(facts)) + "."
             tickers = [item["ticker"]] if item.get("ticker") else []
-            issues, markets, keyword = ["#실적"], [], "실적 발표 예정"
+            issues, markets, keyword = ["실적"], [], "실적 발표 예정"
         else:
             if item.get("actual") is not None:
                 continue
@@ -605,12 +611,14 @@ def upcoming_news(state, now):
             if facts:
                 body += " " + _copula_end(", ".join(facts)) + "."
             from backend import news_rules
-            tickers, issues, markets = [], news_rules.issues_in(item.get("en", "")), news_rules.markets_for("지표", item.get("en", ""))
+            tickers = []
+            issues = [tag.lstrip("#") for tag in news_rules.issues_in(item.get("en", ""))]
+            markets = news_rules.markets_for("지표", item.get("en", ""))
             keyword = re.sub(r"\s*\([^)]*\)", "", item["title"]).strip() + " 발표 예정"
         done.add(key)
         reminded.append(key)
         out.append({"id": hashlib.sha1(("soon:" + key + ":" + item["time"]).encode()).hexdigest()[:16],
-                    "source": "개미지티피", "category": "일정", "title": title, "summary": body, "url": "",
+                    "source": "개미지티피", "category": "일정", "title": body, "summary": "", "url": "",
                     "published_at": now.isoformat(), "event_time": item["time"],
                     "received_at": now.isoformat(), "updated_at": now.isoformat(),
                     "tickers": tickers, "issues": issues, "markets": markets, "keyword": keyword})

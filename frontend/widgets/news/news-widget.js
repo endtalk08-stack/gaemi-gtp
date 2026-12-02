@@ -36,10 +36,90 @@
     .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
     .replaceAll('"','&quot;').replaceAll("'",'&#039;');
   function widget() { return document.querySelector('[data-central-widget-id="news-feed"]'); }
+  const ownIssueText = value => String(value || '').replace(/^#+/, '').trim();
+  function koreanParticle(word, kind) {
+    const last = String(word || '').slice(-1);
+    const code = last >= '가' && last <= '힣' ? (last.charCodeAt(0) - 0xAC00) % 28 : 0;
+    if (kind === 'topic') return code ? '은' : '는';
+    return code && code !== 8 ? '으로' : '로';
+  }
+  function ownNewsIssues(item, legacySummary) {
+    const original = (item.issues || []).map(ownIssueText).filter(Boolean);
+    const detailed = original.some(tag => !['투자의견', '실적'].includes(tag));
+    if (detailed || !legacySummary) return original;
+    const text = String(legacySummary);
+    if (item.category === '투자의견') {
+      const tags = [];
+      const target = /목표주가[\s\S]{0,180}?(올렸어요|상향했어요|내렸어요|하향했어요|내려갔어요|올라갔어요)/.exec(text);
+      const oldTitle = String(item.title || '');
+      const targetAction = /목표주가\s*(상향|하향|유지|제시)/.exec(oldTitle)?.[1]
+        || (target?.[1] === '올렸어요' || target?.[1] === '상향했어요' || target?.[1] === '올라갔어요' ? '상향'
+          : target ? '하향' : '');
+      if (targetAction) tags.push('목표주가' + targetAction);
+      if (/투자의견[^.]*유지/.test(text)) tags.push('투자의견유지');
+      else if (/투자의견[^.]*(?:내렸어요|낮췄어요|하향)/.test(text)) tags.push('투자의견하향');
+      else if (/투자의견[^.]*올렸어요|투자의견[^.]*높였어요|투자의견[^.]*상향/.test(text)) tags.push('투자의견상향');
+      else if (/투자의견[^.]*(?:신규|새로 시작|새로 제시)/.test(text)) tags.push('신규투자의견');
+      return tags.length ? tags : original;
+    }
+    if (item.category === '실적') {
+      const outcomes = [];
+      const tags = [];
+      for (const [label, pattern] of [
+        ['EPS', /EPS[\s\S]{0,180}?(예상과 같았어요|높았어요|낮았어요)/],
+        ['매출', /매출[\s\S]{0,180}?(예상과 같았어요|높았어요|낮았어요)/]
+      ]) {
+        const match = pattern.exec(text);
+        if (!match) continue;
+        const outcome = match[1] === '높았어요' ? '상회' : match[1] === '낮았어요' ? '하회' : '부합';
+        outcomes.push(outcome);
+        tags.push(label + '예상치' + outcome);
+      }
+      if (outcomes.length && outcomes.every(value => value === outcomes[0])) tags.unshift('실적예상치' + outcomes[0]);
+      return tags.length ? ['실적', ...tags] : original;
+    }
+    return original;
+  }
+  function prepareOwnFlash(item) {
+    if (!item || item.source !== '개미지티피') return item;
+    const summary = String(item.summary || '').trim();
+    const copy = { ...item, issues: ownNewsIssues(item, summary) };
+    if (!summary) return copy;
+    let headline = summary;
+    if (item.category === '투자의견') {
+      headline = headline.replace(/\s+\((?:증권사|애널리스트 평균)[^)]*\)\s*$/, '').trim();
+      headline = headline.replace(/^([^,]+),\s+(.+?)\s+목표주가/, '$1 증권사가 $2의 목표주가');
+      headline = headline.replace(/^([^,]+),\s+(.+?)\s+투자의견/, '$1 증권사가 $2 투자의견');
+      headline = headline.replace(/투자의견\s+'([^']+)'(?:를|을)\s*유지했어요\./g,
+        (_, rating) => '투자의견 ' + rating + koreanParticle(rating, 'topic') + ' 유지했어요.');
+      headline = headline.replace(/투자의견은\s+'([^']+)'에서\s+'([^']+)'(?:으로|로)\s*내렸어요\./g,
+        (_, from, to) => '투자의견을 ' + from + '에서 ' + to + koreanParticle(to, 'ro') + ' 낮췄어요.');
+      headline = headline.replace(/투자의견은\s+'([^']+)'에서\s+'([^']+)'(?:으로|로)\s*올렸어요\./g,
+        (_, from, to) => '투자의견을 ' + from + '에서 ' + to + koreanParticle(to, 'ro') + ' 높였어요.');
+    } else if (item.category === '실적') {
+      headline = headline.replace(/\s+\((?:EPS|매출)[^)]*\)\s*$/, '').trim();
+    } else if (item.category === '지표') {
+      headline = headline.replace(/\s+\(발표 [^)]*\)\s*$/, '').trim();
+    } else if (item.category === '재무') {
+      headline = headline.replace(/\s+\(자료: TradingView\)\s*$/, '').trim();
+      if (item.keyword === 'IPO') {
+        const company = String(item.title || '').match(/^(.*\([A-Z][A-Z0-9.]*\))/)?.[1]
+          || String(item.title || '').split(',')[0].trim();
+        if (company && headline) headline = company + '가 ' + headline;
+      }
+    }
+    // A scheduled alert already carries the full time/forecast in its summary.
+    if (headline) {
+      copy.title = headline;
+      copy.summary = '';
+      copy.body = '';
+    }
+    return copy;
+  }
   function normalize(raw,index) {
     if (!raw || typeof raw.title !== 'string' || !raw.title.trim()) return null;
     const category = String(raw.category || raw.cat || '종목');
-    return {
+    return prepareOwnFlash({
       id: String(raw.id ?? raw.url ?? index), category,
       title: raw.title.trim(),
       summary: String(raw.summary || raw.description || (raw.body ? String(raw.body).slice(0,220) : '')),
@@ -50,8 +130,9 @@
       tickers: Array.isArray(raw.tickers) ? raw.tickers.filter(x=>typeof x === 'string').slice(0,20) : [],
       issues: Array.isArray(raw.issues) ? raw.issues.filter(x=>typeof x === 'string').slice(0,20) : [],
       industries: Array.isArray(raw.industries) ? raw.industries.filter(x=>typeof x === 'string').slice(0,20) : [],
-      markets: Array.isArray(raw.markets) ? raw.markets.filter(x=>typeof x === 'string').slice(0,20) : []
-    };
+      markets: Array.isArray(raw.markets) ? raw.markets.filter(x=>typeof x === 'string').slice(0,20) : [],
+      keyword: String(raw.keyword || '')
+    });
   }
   function timeText(item) {
     if (item.time) return item.time;
@@ -63,7 +144,7 @@
   // Real articles: setItems() news plus translated US macro headlines (연준·백악관·경제지표).
   const macro = () => window.GaemiGTPUsMacroNews;
   function currentItems() {
-    const extra = macro()?.newsItems() || [];
+    const extra = (macro()?.newsItems() || []).map(prepareOwnFlash);
     return extra.length ? [...items, ...extra].sort((a,b)=>(Date.parse(b.published_at)||0)-(Date.parse(a.published_at)||0)) : items;
   }
   // Bare metric labels are not news unless the article supplies meaningful content.
@@ -195,6 +276,7 @@
       : currentItems().find(x=>x.id===detailId);
     if(!item){detailId=null;renderList(host);return;}
     const chips=(arr)=>arr?.length ? arr.map(x=>`<span class="gnw-chip">${escape(x)}</span>`).join('') : '';
+    const issueChips=(arr)=>arr?.length ? arr.map(x=>`<span class="gnw-chip">${escape(item.source === '개미지티피' ? ownIssueText(x) : x)}</span>`).join('') : '';
     const paragraphs=String(item.body||'').split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
     const bodyHtml=paragraphs.length
       ? `<div class="gnw-article-body"><h4>기사 본문</h4>${paragraphs.map(p=>`<p>${escape(p).replaceAll('\\n','<br>')}</p>`).join('')}</div>`
@@ -224,7 +306,7 @@
         </div>
       </div>
       ${bodyHtml}
-      ${item.issues?.length ? `<section class="gnw-detail-section"><h4>관련 이슈</h4><div class="gnw-chips">${chips(item.issues)}</div></section>` : ''}
+      ${item.issues?.length ? `<section class="gnw-detail-section"><h4>관련 이슈</h4><div class="gnw-chips">${issueChips(item.issues)}</div></section>` : ''}
       ${item.tickers?.length ? `<section class="gnw-detail-section"><h4>관련 종목</h4><div class="gnw-stock-list">${stockRows}</div></section>` : ''}
       ${item.markets?.length ? `<section class="gnw-detail-section"><h4>관련 시장</h4><div class="gnw-stock-list">${marketRows}</div></section>` : ''}
       ${item.industries?.length ? `<section class="gnw-detail-section"><h4>관련 산업·테마</h4><div class="gnw-chips">${chips(item.industries)}</div></section>` : ''}

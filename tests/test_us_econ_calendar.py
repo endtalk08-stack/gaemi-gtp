@@ -244,13 +244,12 @@ class ReleaseNewsTest(unittest.TestCase):
         self.run_with(after, NOW + dt.timedelta(minutes=35))
         news = [p for k, p in self.uploads if k == job.NEWS_KEY][-1]["items"]
         self.assertEqual(len(news), 1)
-        self.assertEqual(news[0]["title"], "미국 비농업 고용 12만, 예상(9만)보다 높았어요")
+        self.assertEqual(news[0]["title"], "미국 비농업 고용은 12만으로 예상(9만)보다 3만(33.3%) 높았어요. 이전(16만 5천)보다 4만 5천(27.3%) 낮아졌어요.")
         self.assertEqual(news[0]["keyword"], "비농업 고용 예상 상회")
         self.assertEqual(news[0]["published_at"], (NOW + dt.timedelta(minutes=35)).isoformat())
         self.assertEqual(news[0]["event_time"], "2026-12-04T13:30:00.000Z")
         self.assertEqual(news[0]["received_at"], news[0]["published_at"])
-        self.assertEqual(news[0]["summary"], "비농업 고용은 12만으로 예상(9만)보다 3만(33.3%) 높았어요. "
-                         "이전(16만 5천)보다 4만 5천(27.3%) 낮아졌어요. (발표 12만 · 예상 9만 · 이전 16만 5천)")
+        self.assertEqual(news[0]["summary"], "")
         self.assertEqual((news[0]["source"], news[0]["category"], news[0]["url"]), ("개미지티피", "지표", ""))
         self.assertIn("미 국채", news[0]["markets"])
         # The same release is not repeated on the next fetch.
@@ -303,8 +302,9 @@ class EarningsNewsTest(unittest.TestCase):
         self.run_at(release + dt.timedelta(minutes=40), reported)
         self.assertEqual(self.earn_calls, 4)
         news = [p for k, p in self.uploads if k == job.NEWS_KEY][-1]["items"]
-        self.assertEqual(news[0]["title"], "크라우드스트라이크, 장 후 실적 발표: EPS 0.41달러로 예상(0.36달러)보다 높았어요")
-        self.assertEqual(news[0]["summary"], '크라우드스트라이크는 장 후 실적에서 EPS 0.41달러로 예상(0.36달러)보다 13.9% 높았어요. 매출은 17억 달러로 예상(16.4억 달러)보다 3.6% 높았어요. (EPS 발표 0.41달러 · 예상 0.36달러 / 매출 17억 달러 · 예상 16.4억 달러)')
+        self.assertEqual(news[0]["title"], "크라우드스트라이크는 장 후 실적에서 EPS 0.41달러로 예상(0.36달러)보다 13.9% 높았어요. 매출은 17억 달러로 예상(16.4억 달러)보다 3.6% 높았어요.")
+        self.assertEqual(news[0]["summary"], "")
+        self.assertEqual(news[0]["issues"], ["실적", "실적예상치상회", "EPS예상치상회", "매출예상치상회"])
         self.assertEqual((news[0]["category"], news[0]["tickers"], news[0]["keyword"]), ("실적", ["CRWD"], "실적 서프라이즈"))
         self.assertEqual(news[0]["published_at"], (release + dt.timedelta(minutes=40)).isoformat())
         self.assertEqual(news[0]["event_time"], release.isoformat().replace("+00:00", "Z"))
@@ -324,7 +324,8 @@ class PartialEarningsNewsTest(unittest.TestCase):
                         "eps_actual": None, "eps_forecast": "1.10",
                         "revenue": 3155200000, "revenue_forecast": 3154100000}
         first = job.earnings_news(revenue_only, now)
-        self.assertIn("매출", first["title"])
+        self.assertTrue(first["title"].startswith("마벨은 장 후 실적에서 매출"))
+        self.assertEqual(first["summary"], "")
         self.assertEqual(first["published_at"], now.isoformat())
         later = dict(revenue_only, eps_actual="1.11")
         later_now = now + dt.timedelta(minutes=2)
@@ -336,8 +337,27 @@ class PartialEarningsNewsTest(unittest.TestCase):
         self.assertEqual(state["news"][0]["published_at"], first["published_at"])
         self.assertEqual(state["news"][0]["updated_at"], later_now.isoformat())
         self.assertIn("EPS", state["news"][0]["title"])
+        self.assertEqual(state["news"][0]["summary"], "")
+        self.assertEqual(state["news"][0]["issues"], ["실적", "실적예상치상회", "EPS예상치상회", "매출예상치상회"])
         self.assertEqual(state["news"][0]["event_time"], revenue_only["time"])
         self.assertEqual(uploads[-1][0], job.NEWS_KEY)
+
+
+class ReleaseFlashNewsTest(unittest.TestCase):
+    def test_actual_release_is_a_complete_flash_title_without_duplicate_body(self):
+        item = {
+            "id": "nfp",
+            "time": "2026-12-04T13:30:00Z",
+            "title": "비농업 고용",
+            "en": "Non Farm Payrolls",
+            "raw": {"actual": 120, "forecast": 90, "previous": 165, "scale": "K", "unit": None},
+        }
+        news = job.release_news(item, NOW)
+        self.assertEqual(news["title"],
+            "미국 비농업 고용은 12만으로 예상(9만)보다 3만(33.3%) 높았어요. 이전(16만 5천)보다 4만 5천(27.3%) 낮아졌어요.")
+        self.assertEqual(news["summary"], "")
+        self.assertEqual(news["source"], "개미지티피")
+        self.assertTrue(all(not tag.startswith("#") for tag in news["issues"]))
 
 
 class UpcomingNewsTest(unittest.TestCase):
@@ -350,9 +370,11 @@ class UpcomingNewsTest(unittest.TestCase):
                  "earnings": [{"id": "er:CRWD", "kind": "earnings", "title": "크라우드스트라이크", "time": "2026-12-04T13:05:00Z",
                                "session": "after", "eps_actual": None, "eps_forecast": "0.36", "ticker": "CRWD"}]}
         news = m.upcoming_news(state, now)
-        self.assertEqual([n["title"] for n in news], ["1시간 후 미국 비농업 고용 발표 예정",
-                                                      "1시간 후 크라우드스트라이크 장 후 실적 발표 예정"])
-        self.assertEqual(news[0]["summary"], "미국 비농업 고용은 22시 30분(한국시간)에 발표돼요. 예상 9만, 이전 7만이에요.")
+        self.assertEqual([n["title"] for n in news], [
+            "미국 비농업 고용은 22시 30분(한국시간)에 발표돼요. 예상 9만, 이전 7만이에요.",
+            "크라우드스트라이크는 오늘 22시 5분(한국시간) 장 후 실적을 발표할 예정이에요. EPS 예상은 0.36달러예요.",
+        ])
+        self.assertEqual(news[0]["summary"], "")
         self.assertEqual(news[0]["category"], "일정")
         self.assertEqual(m.upcoming_news(state, now + dt.timedelta(minutes=5)), [])     # only once
 
