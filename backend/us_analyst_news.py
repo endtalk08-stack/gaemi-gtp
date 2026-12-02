@@ -202,7 +202,7 @@ def consensus_body(name, price, up, upside):
     text = "%s 애널리스트 평균 목표주가가 %s달러로 %s." % (name, price, "올라갔어요" if up else "내려갔어요")
     try:
         u = _num(upside)
-        text += " 현재가보다 %s%% %s 수준이에요." % (str(upside).lstrip("-"), "높은" if u >= 0 else "낮은")
+        text += " 현재 주가보다 %s%% %s 수준이에요." % (str(upside).lstrip("-"), "높은" if u >= 0 else "낮은")
     except ValueError:
         pass
     return text
