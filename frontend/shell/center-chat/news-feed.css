@@ -2,7 +2,8 @@
 #mainContent.is-news-view > #mainHeroView,
 #mainContent.is-news-view > #chatArea,
 #mainContent.is-news-view > .gaemi-chat-bottom { display: none !important; }
-/* News and Chat share the same independent plugin dock above their content. */
+/* Keep the saved plugin dock visible only on News; Chat does not remove widgets. */
+#mainContent:not(.is-news-view) > #centralWidgetDock { display: none !important; }
 #mainContent.is-news-view > #centralWidgetDock { display: block; order: 1; }
 /* The News feed precedes the dock in the HTML, so explicitly place the dock
    immediately below the header instead of below the growing feed. */
