@@ -643,6 +643,8 @@ test('industry rows use whole-row pulse and honor reduced motion', () => {
   assert.match(sidebarCss, /\.industry-map-stock-note[\s\S]*word-break:\s*keep-all/);
   assert.match(sidebarCss, /\.industry-map-stock-has-note\s*\{[^}]*grid-template-areas:[\s\S]*"name change"[\s\S]*"note note"/);
   assert.match(sidebarCss, /\.industry-map-stock-has-note \.industry-map-stock-note\s*\{[^}]*font-size:\s*14px/);
+  assert.match(sidebarCss, /#marketIndustryMap \.industry-map-stock\.industry-map-stock-has-note\s*\{[^}]*display:\s*grid[\s\S]*min-height:\s*52px/);
+  assert.match(sidebarCss, /#marketIndustryMap \.industry-map-stock-has-note \.industry-map-stock-note\s*\{[\s\S]*white-space:\s*nowrap[\s\S]*text-overflow:\s*ellipsis/);
   assert.ok(sidebarCss.includes('@media (prefers-reduced-motion: reduce)'));
   assert.ok(sidebarSource.includes("window.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== true"));
   assert.ok(sidebarSource.includes("{ duration: 1000, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }"));
