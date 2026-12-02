@@ -207,7 +207,7 @@ body.left-home-closed #leftSidebarHome.left-sidebar-home {
 }
 
 .left-sidebar-home__sections {
-  margin-top: 24px;
+  margin-top: 0;
   padding: 0 2px;
 }
 
