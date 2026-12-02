@@ -105,7 +105,7 @@ test('dual AI stories show body text and keep issue tags as metadata only', asyn
     stories: [
       { type: 'reason', tag: '#AI 칩 공급 확대',
         lines: ['AI 칩 공급 확대 소식이 전해졌어요.', '데이터센터 수요와 맞물린 내용이에요.'],
-        hashtags: ['#GPU', '#데이터센터'] },
+        hashtags: ['#AI칩공급확대', '#GPU', '#데이터센터'] },
       { type: 'issue', tag: '#AI 인프라 투자',
         lines: ['주요 기업들이 AI 인프라 투자를 늘리고 있어요.', '반도체와 서버 산업에 영향을 줄 수 있어요.',
           '관련 투자는 업계 공급망에도 연결돼요.'],
