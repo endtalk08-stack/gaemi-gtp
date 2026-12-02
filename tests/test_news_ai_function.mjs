@@ -23,10 +23,27 @@ test('keeps valid articles, drops broken ones and never exposes sources', async 
   const body = await response.json();
   assert.equal(body.complete, false);
   assert.deepEqual(body.items.map(i => i.symbol), ['MU', 'SNDK']);
-  assert.equal(body.items[0].type, 'reason');
-  assert.equal(body.items[0].headline, '');
+  assert.equal(body.items[0].stories[0].type, 'reason');
+  assert.equal(body.items[0].stories[0].tag, '#A 키워드');
   assert.equal(body.items[0].industry, '반도체');
   assert.equal('sources' in body.items[0], false);
+});
+
+test('accepts separate reason and issue stories with 2-3 lines and hashtag titles', async () => {
+  const response = await onRequestGet({ env: env({ ok: true, items: [
+    { status: 'ok', symbol: 'NVDA', name: '엔비디아', stories: [
+      { type: 'reason', tag: '#AI칩공급확대', lines: ['첫 문장이에요.', '두 번째 문장이에요.'],
+        hashtags: ['#GPU', '#데이터센터'], sources: [{ url: 'https://secret.example' }] },
+      { type: 'issue', tag: '#AI인프라투자', lines: ['이슈 첫 문장이에요.', '이슈 두 번째 문장이에요.', '세 번째 문장이에요.'],
+        hashtags: ['#AI산업'], sources: [{ url: 'https://secret.example' }] }
+    ] }
+  ] }) });
+  const body = await response.json();
+  assert.equal(body.items.length, 1);
+  assert.deepEqual(body.items[0].stories.map(story => [story.type, story.tag, story.lines.length]),
+    [['reason', '#AI칩공급확대', 2], ['issue', '#AI인프라투자', 3]]);
+  assert.deepEqual(body.items[0].stories[0].hashtags, ['#GPU', '#데이터센터']);
+  assert.equal(JSON.stringify(body).includes('secret.example'), false);
 });
 
 test('before the first run it returns an empty list, not an error', async () => {
