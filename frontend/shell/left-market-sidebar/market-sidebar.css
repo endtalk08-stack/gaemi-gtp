@@ -457,6 +457,35 @@
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
+/* NVIDIA's fixed issue note occupies a full second line below its name/change row. */
+.industry-map-stock-has-note {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name change"
+    "note note";
+  align-items: center;
+  column-gap: 6px;
+  row-gap: 4px;
+  min-height: 50px;
+  padding: 5px 8px;
+}
+.industry-map-stock-has-note .industry-map-stock-name {
+  grid-area: name;
+}
+.industry-map-stock-has-note .industry-map-stock-change {
+  grid-area: change;
+  justify-self: end;
+  margin-inline: 0;
+}
+.industry-map-stock-has-note .industry-map-stock-note {
+  grid-area: note;
+  width: 100%;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: left;
+}
 .industry-map-stock.is-up .industry-map-stock-name,
 .industry-map-stock.is-up .industry-map-stock-change { color: #B5707B; }
 .industry-map-stock.is-down .industry-map-stock-name,
