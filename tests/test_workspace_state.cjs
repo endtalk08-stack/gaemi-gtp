@@ -115,7 +115,8 @@ test('left sidebar matches the right panel 360px minimum and 25 percent maximum'
   w.document.getElementById('rightPanelResizer').getBoundingClientRect = () => ({ width: 10 });
   w.eval(leftResizerSource);
 
-  assert.equal(w.GaemiGTPLeftPanelShell.getMaxLeftWidth(), w.GaemiGTPRightPanelShell?.getMaxPanelWidth?.() ?? 480);
+  w.eval(rightPanelSource);
+  assert.equal(w.GaemiGTPLeftPanelShell.getMaxLeftWidth(), w.GaemiGTPRightPanelShell.getMaxPanelWidth());
   assert.equal(w.GaemiGTPLeftPanelShell.applyLeftWidth(100), 360);
   assert.equal(w.GaemiGTPLeftPanelShell.applyLeftWidth(5000), 480);
   dom.window.close();
