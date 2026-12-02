@@ -181,7 +181,7 @@ class RunTest(unittest.TestCase):
                          ["news/ai/us/PROFILES.json", "news/ai/us/PROFILES.json", "news/ai/us/MU.json",
                           "news/ai/us/TOP20.json", "news/ai/us/TOP20.json"])
         self.assertEqual(self.uploads[0][1]["items"], {})
-        self.assertEqual(self.uploads[1][1]["items"]["MU"], {"intro": GOOD["lines"][2], "source": "ai"})
+        self.assertEqual(self.uploads[1][1]["items"]["MU"], {"intro": GOOD["company_profile"], "source": "ai"})
         self.uploads = self.uploads[2:]
         self.assertFalse(self.uploads[1][1]["complete"])
         self.assertTrue(self.uploads[2][1]["complete"])
@@ -189,7 +189,7 @@ class RunTest(unittest.TestCase):
         self.assertEqual([story["type"] for story in mu["stories"]], ["reason", "issue"])
         self.assertEqual(mu["stories"][0]["tag"], "#AI메모리공급확대")
         self.assertEqual(mu["change_pct"], 6.26)                      # number from Kiwoom, not the model
-        self.assertEqual(mu["sources"][0]["url"], "https://news.example/1")   # stored, not shown
+        self.assertEqual(mu["stories"][0]["sources"][0]["url"], "https://news.example/1")   # stored, not shown
         self.assertEqual(len(mu["stories"]), 2)
         self.assertEqual(mu["diagnostics"], {"articles": 1, "bodies": 1, "attempts": 1})
         top = self.uploads[2][1]
