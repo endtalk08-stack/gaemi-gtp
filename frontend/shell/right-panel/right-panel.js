@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const RIGHT_WIDTH_KEY = 'gaemiGTP_right_panel_width_v1';
+  const RIGHT_WIDTH_KEY = 'gaemiGTP_right_panel_width_v2';
   const DEFAULT_PANEL_WIDTH = 360;
   const MIN_PANEL_WIDTH = 360;
   const MAX_PANEL_WIDTH_RATIO = 0.25;
