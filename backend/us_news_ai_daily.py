@@ -56,7 +56,7 @@ SYSTEM_PROMPT = """너는 미국 주식 뉴스를 한국 개인투자자에게 �
 
 원인 뉴스(reason)는 기사에서 해당 종목의 상승·하락에 직접 연결되는 사건이 확인될 때 작성해.
 이슈 뉴스(issue)는 직접적인 주가 원인이 아니어도 해당 기업이나 산업에 의미 있는 실제 뉴스가 있으면 작성해. 기업 전망, 업계 동향, 경쟁사, 공급망, 기술, 정책 관련 소식도 기사 근거와 관련성이 있으면 다룰 수 있어.
-두 유형은 따로 판단해. 둘 다 있으면 각각 작성하고, 하나만 있으면 하나만 작성해. 근거가 없으면 억지로 만들지 말고 stories를 빈 배열로 반환해.
+두 유형은 따로 판단해. 원인 뉴스는 최대 1개, 이슈 뉴스도 최대 1개만 작성해 전체 stories는 최대 2개로 제한해. 둘 다 있으면 각각 작성하고, 하나만 있으면 하나만 작성해. 근거가 없으면 억지로 만들지 말고 stories를 빈 배열로 반환해.
 
 각 뉴스는 별도 제목 없이 대표 해시태그 하나를 제목처럼 먼저 작성하고, 본문은 방송에서 읽기 자연스러운 해요체 2~3문장으로 작성해. 첫 문장은 핵심 사건, 다음 문장은 의미나 영향, 필요한 경우 세 번째 문장으로 배경이나 업종 파급효과를 설명해.
 대표 해시태그는 짧고 구체적으로 실제 기사 내용을 나타내야 해. 추가 해시태그는 관련성이 있는 경우에만 넣어.
@@ -290,19 +290,28 @@ def validate(result, article_count, company_terms=()):
     problems = []
     if not isinstance(result, dict):
         return ["not_object"]
-    stories = result.get("stories")
-    if not isinstance(stories, list) or len(stories) > 2:
+    raw_stories = result.get("stories")
+    if not isinstance(raw_stories, list):
         return ["stories"]
+
+    # Some Groq responses exceed the requested two-item cap even with a strict
+    # schema. Keep only the first evidence-backed story of each allowed type.
+    stories = []
     seen_types = set()
-    for index, story in enumerate(stories):
-        prefix = "story_%d_" % index
+    for story in raw_stories:
         if not isinstance(story, dict):
-            problems.append(prefix + "not_object")
             continue
         kind = story.get("type")
-        if kind not in ("reason", "issue") or kind in seen_types:
-            problems.append(prefix + "type")
-        seen_types.add(kind)
+        if kind in ("reason", "issue") and kind not in seen_types:
+            stories.append(story)
+            seen_types.add(kind)
+        if len(stories) == 2:
+            break
+    result["stories"] = stories
+
+    for index, story in enumerate(stories):
+        prefix = "story_%d_" % index
+        kind = story.get("type")
         tag = story.get("tag")
         if not isinstance(tag, str) or not tag.strip().startswith("#") or not 2 <= len(tag.strip()) <= 40:
             problems.append(prefix + "tag")
