@@ -101,7 +101,7 @@
       // Treat labels that differ only by whitespace as the same issue; keep the first, readable wording.
       const seenIssueKeys = new Set();
       const uniqueRelated = related.filter(tag => {
-        const key = tag.slice(1).replace(/\\s+/g, '').toLocaleLowerCase();
+        const key = tag.slice(1).replace(/\s+/g, '').toLocaleLowerCase();
         if (!key || seenIssueKeys.has(key)) return false;
         seenIssueKeys.add(key);
         return true;
