@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/data/us/stock_move_analysis_prompt.json","target":"backend/data/us/stock_move_analysis_prompt.json"}
+{"operation":"run","path":"ops/do-gateway/read_news_feed_categories_20261204.py","request_id":"readnewsfeedcats20261204","timeout":60}
