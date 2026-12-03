@@ -8,6 +8,7 @@ const test = require('node:test');
 const sidebarSource = fs.readFileSync('frontend/shell/left-market-sidebar/market-sidebar.js', 'utf8');
 const stockMarksSource = fs.readFileSync('frontend/shell/left-market-sidebar/stock-marks.js', 'utf8');
 const sidebarCss = fs.readFileSync('frontend/shell/left-market-sidebar/market-sidebar.css', 'utf8');
+const appCss = fs.readFileSync('frontend/css/app.css', 'utf8');
 const analysisSource = fs.readFileSync('frontend/shell/center-chat/analysis-flow.js', 'utf8');
 
 class Element {
@@ -671,7 +672,7 @@ test('industry map reuses shared AI news and expands only rows with stories', ()
   assert.ok(sidebarSource.includes("issue.classList.add('hl-roll', 'industry-map-stock-issue-roll')"));
   assert.ok(sidebarSource.includes("next.className = 'hl-item hl-item--enter'"));
   assert.ok(sidebarSource.includes("}, 5000)"));
-  assert.match(sidebarCss, /industry-map-stock-issue\\.hl-roll \\.hl-item--enter[\\s\\S]*translateY\\(100%\\)/);
+  assert.match(appCss, /industry-map-stock-issue\\.hl-roll \\.hl-item--enter[\\s\\S]*translateY\\(100%\\)/);
 });
 
 test('industry rows use whole-row pulse and honor reduced motion', () => {
