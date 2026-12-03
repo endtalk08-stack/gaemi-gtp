@@ -154,6 +154,22 @@
         rankingSection.style.display = tab === 'industry' ? 'none' : '';
       }
     };
+    // The no-price ranking list keeps the industry map's height (last seen in the left slot).
+    const INDUSTRY_HEIGHT_KEY = 'gaemiGTP_industry_map_height_v1';
+    const applyRankingHeight = (height) => {
+      if (Number.isFinite(height) && height >= 200) sidebar.style.setProperty('--industry-map-height', Math.round(height) + 'px');
+    };
+    try { applyRankingHeight(Number(localStorage.getItem(INDUSTRY_HEIGHT_KEY))); } catch (_) {}
+    if (industryMapElement && window.ResizeObserver) {
+      new window.ResizeObserver(() => {
+        // Wherever the industry widget sits (left tab or center card), match its visible height.
+        const card = industryMapElement.closest('[data-central-widget-id="industry"]') || industryMapElement;
+        const height = card.getBoundingClientRect().height;
+        if (height < 200) return;
+        applyRankingHeight(height);
+        try { localStorage.setItem(INDUSTRY_HEIGHT_KEY, String(Math.round(height))); } catch (_) {}
+      }).observe(industryMapElement);
+    }
     const industryViewActive = () => document.visibilityState === 'visible'
       && Boolean(industryMapElement?.isConnected && industryMapElement.getClientRects().length);
     let requestId = 0;
@@ -421,10 +437,8 @@
         { key: 'communication_services', name: '커뮤니케이션', sourceKeys: ['communication', 'internet_platforms'] },
         { key: 'industrials', name: '산업재', sourceKeys: ['industrials'] },
         { key: 'consumer_staples', name: '필수소비재', sourceKeys: ['consumer_staples'] },
-        { key: 'energy', name: '에너지', sourceKeys: ['energy'] },
-        { key: 'utilities', name: '유틸리티', sourceKeys: ['utilities'], themeTone: 'utilities' },
-        { key: 'real_estate', name: '부동산', sourceKeys: ['real_estate'], themeTone: 'realestate' },
-        { key: 'materials', name: '소재', sourceKeys: ['materials'], themeTone: 'materials' }
+        { key: 'energy', name: '에너지', sourceKeys: ['energy'] }
+        // 유틸리티·부동산·소재: removed (no stock in the trading-value TOP100).
       ];
       const byIndustry = new Map(items
         .filter((sector) => sector && typeof sector.key === 'string')
@@ -670,6 +684,7 @@
       }
     };
     let nextRankingReadAt = 0;
+    let rankingBasis = '';
     let rankingRequestInFlight = false;
     let rankingFailureCount = 0;
     const sidebarActive = () => document.visibilityState === 'visible'
@@ -765,7 +780,7 @@
       const titles = {
         realtime: '',
         industry: '',
-        value: '거래대금 TOP 20',
+        value: '거래대금 TOP 100',
       };
       if (!Object.prototype.hasOwnProperty.call(titles, tab)) return;
       if (title?.parentElement) {
@@ -773,8 +788,9 @@
         title.parentElement.hidden = !showListHeading;
         title.parentElement.style.display = showListHeading ? '' : 'none';
       }
-      if (title) title.textContent = titles[tab];
-      if (changeSortButton) changeSortButton.hidden = tab !== 'value';
+      if (title) title.textContent = titles[tab] + (tab === 'value' ? rankingBasis : '');
+      // The no-price ranking has no change rate to sort by.
+      if (changeSortButton) changeSortButton.hidden = true;
       if (tab !== 'value') {
         const displayedRows = [...list.querySelectorAll(':scope > button[data-original-index]')];
         if (displayedRows.length) cachedRankingRows = displayedRows;
@@ -803,8 +819,9 @@
       const timeout = window.setTimeout(() => controller.abort(), 10000);
       nextRankingReadAt = Date.now() + 15000;
       try {
-        const response = await fetch('https://quotes.gaemigtp.com/market/trading-value?market=us', { cache: 'no-store', signal: controller.signal });
-        if (!response.ok) throw new Error(`TOP20 HTTP ${response.status}`);
+        // No-price TOP100 ranking copied to R2 by the news server (never the quote server).
+        const response = await fetch('/market/us-top100', { cache: 'no-store', signal: controller.signal });
+        if (!response.ok) throw new Error(`TOP100 HTTP ${response.status}`);
         const result = await response.json();
         if (id !== requestId) return;
         if (result.ok !== true || !Array.isArray(result.items) || !result.items.length)
@@ -812,9 +829,12 @@
         rankingFailureCount = 0;
         nextRankingReadAt = Date.now() + 60000;
         customOrder = []; // A refreshed ranking supersedes a manually saved layout.
-        if (title) title.textContent = titles[tab];
+        const capturedAt = new Date(result.captured_at || '');
+        rankingBasis = Number.isFinite(capturedAt.getTime())
+          ? ' · ' + capturedAt.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' 기준' : '';
+        if (title) title.textContent = titles[tab] + rankingBasis;
         const signature = JSON.stringify(result.items.map((row) => [
-          row.symbol, row.name, row.exchange, row.rank, row.price, row.change_pct, row.trading_value, row.trading_value_text, row.industry, row.issue_headline
+          row.symbol, row.name, row.exchange, row.rank
         ]));
         if (signature === lastRankingSignature &&
             list.querySelector('button[data-original-index]')) {
@@ -838,7 +858,7 @@
           button.dataset.currentPrice = typeof item.price === 'number' ? String(item.price) : '';
           button.dataset.currentChangePct = typeof item.change_pct === 'number' ? String(item.change_pct) : '';
           button.type = 'button';
-          button.className = 'market-stock-row';
+          button.className = 'market-stock-row market-stock-row--oneline';
           button.setAttribute('aria-label', String(item.name || '') + ' 종목 열기. Alt + 위아래 방향키로 순서 변경');
           button.addEventListener('keydown', (event) => {
             if (!event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
@@ -885,10 +905,9 @@
           });
           });
 
+          // One line, no price: 01 [mark] 엔비디아 ........ AI keyword.
           const content = document.createElement('div');
-          content.className = 'market-stock-content';
-          const top = document.createElement('div');
-          top.className = 'market-stock-top';
+          content.className = 'market-stock-content market-stock-oneline';
           const rank = document.createElement('span');
           rank.className = 'market-stock-rank';
           rank.dataset.marketRank = 'true';
@@ -896,67 +915,13 @@
           const name = document.createElement('span');
           name.className = 'market-stock-name';
           name.textContent = item.name;
-          const price = document.createElement('span');
-          price.className = 'market-stock-price';
-          price.dataset.marketPrice = 'true';
-          price.textContent = typeof item.price === 'number' && Number.isFinite(item.price)
-            ? '$' + item.price.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '';
-          const nameGroup = document.createElement('span');
-          nameGroup.className = 'market-stock-name-group';
-          nameGroup.append(rank, name);
-          top.append(nameGroup, price);
-
-          // Keep industry and turnover in the existing second row.
-          const secondRow = document.createElement('div');
-          secondRow.className = 'market-stock-second';
-          const industry = document.createElement('span');
-          industry.className = 'market-stock-industry';
-          const watchStar = document.createElement('span');
-          watchStar.className = 'market-stock-watch-star';
-          watchStar.textContent = '☆';
-          watchStar.title = '관심종목 (연결 전)';
-          watchStar.setAttribute('role', 'button');
-          watchStar.setAttribute('aria-label', '관심종목 기능 연결 예정');
-          watchStar.tabIndex = 0;
-          // Interactive placeholder only: no watchlist registration or persistence.
-          watchStar.addEventListener('click', (event) => {
-            event.stopPropagation();
-            watchStar.focus();
-          });
-          watchStar.addEventListener('keydown', (event) => {
-            if (event.key !== 'Enter' && event.key !== ' ') return;
-            event.preventDefault();
-            event.stopPropagation();
-            watchStar.focus();
-          });
-          const industryLabel = document.createElement('span');
-          industryLabel.className = 'market-stock-industry-label';
-          industryLabel.dataset.marketIndustry = 'true';
-          // Turnover still determines ranking; show only verified industry metadata.
-          const rankingIndustry = typeof item.industry === 'string' ? item.industry.trim() : '';
-          if (rankingIndustry) rankingIndustryBySymbol.set(button.dataset.stockSymbol, rankingIndustry);
-          industryLabel.textContent = industryFor(button.dataset.stockSymbol, button.dataset.stockExchange);
-          industry.append(watchStar, industryLabel);
-          const change = document.createElement('span');
-          const pct = item.change_pct;
-          change.dataset.marketChange = 'true';
-          change.className = 'market-stock-change' +
-            (pct > 0 ? ' text-rose-500' : pct < 0 ? ' text-sky-500' : ' text-[#64748b] dark:text-[#a1a1aa]');
-          change.textContent = typeof pct === 'number' && Number.isFinite(pct)
-            ? (pct > 0 ? '+' : '') + pct.toFixed(2) + '%' : '';
-          secondRow.append(industry, change);
-
-          // Dedicate the full third row to a single-line AI issue headline.
-          const thirdRow = document.createElement('div');
-          thirdRow.className = 'market-stock-third';
           const issue = document.createElement('span');
           issue.dataset.stockIssue = 'true';
-          issue.className = 'font-semibold text-[#64748b] dark:text-[#a1a1aa] text-right truncate';
-          issue.style.fontSize = '13px';
-          issue.textContent = market === 'us' ? '' : sidebarIssueTitle(item.issue_headline);
-          thirdRow.append(issue);
-          content.append(top, secondRow, thirdRow);
-          button.append(grip, stockMark(item), content);
+          issue.className = 'market-stock-issue';
+          content.append(name, issue);
+          button.append(rank, stockMark(item.identity_status ? item
+            // Kiwoom ranking symbol is the listed ticker itself.
+            : { ...item, identity_status: 'verified', mark_ticker: item.symbol }), content);
           list.appendChild(button);
         });
         applyChangeSort();

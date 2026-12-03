@@ -734,3 +734,38 @@
 #marketIndustryMap .industry-map-sector { justify-content: center; }
 #marketIndustryMap .industry-map-sector > .industry-map-sector-name { flex: 0 1 auto; }
 #marketIndustryMap .industry-map-sector > .industry-map-sector-change { margin-inline: 0; }
+
+/* Trading-value TOP100, no price: one line per stock.
+   The list is as tall as the industry map and scrolls inside. */
+#marketRankingList {
+  max-height: var(--industry-map-height, 620px);
+  overflow-y: auto;
+  gap: 2px;
+  overscroll-behavior: contain;
+}
+#marketRankingList > .market-stock-row--oneline {
+  grid-template-columns: 18px 22px minmax(0, 1fr);
+  gap: 7px;
+  padding: 6px 8px 6px 6px;
+}
+.market-stock-row--oneline .market-stock-logo { width: 22px; height: 22px; }
+.market-stock-row--oneline .market-stock-logo-image { width: 15px; height: 15px; }
+.market-stock-row--oneline .market-stock-logo-fallback { font-size: 7px !important; }
+.market-stock-row--oneline .market-stock-rank { font-size: 11px; text-align: right; }
+.market-stock-oneline {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+  min-width: 0;
+}
+.market-stock-oneline .market-stock-issue {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gtp-muted);
+}

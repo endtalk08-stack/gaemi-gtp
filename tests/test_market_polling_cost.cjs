@@ -21,7 +21,7 @@ const flush=()=>new Promise(r=>setImmediate(r));
  chart=true;intervals[0]();await flush();
  assert.equal(sockets.length,2);
  assert.equal(sockets.at(-1).url,'wss://quotes.gaemigtp.com/ws/us-live-quotes');
- assert.equal(calls.filter(x=>x.includes('trading-value')).length,2);
+ assert.equal(calls.filter(x=>x.includes('/market/us-top100')).length,2);
  assert(!calls.some(url=>url.includes('/market/us-live-quotes')));
  sockets.at(-1).onmessage({data:JSON.stringify({type:'quotes',items:[
    {symbol:'MU',price:123,change_pct:1.2,received_at_ms:now,stale:false},

@@ -985,6 +985,12 @@ def main():
     except Exception as exc:
         print("[us-econ-calendar] failed=" + type(exc).__name__, flush=True)
         status = 1
+    # Separate step: a TOP100 copy failure never affects the calendar run.
+    try:
+        from backend.us_top100_publish import publish_top100
+        print("[us-top100] " + publish_top100(), flush=True)
+    except Exception as exc:
+        print("[us-top100] failed=" + type(exc).__name__, flush=True)
     # TradingView category headlines are intentionally disabled.
     # The separate own-news analyst flow above remains enabled.
     return status
