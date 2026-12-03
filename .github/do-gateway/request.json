@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/reset_us_ai_mark_and_timer_check_20261204.py","request_id":"resetusaimarktimer20261204","timeout":60}
+{"operation":"restart","unit":"gaemigtp-us-news-ai.service"}
