@@ -347,8 +347,6 @@
             tile.replaceWith(cell);
             cell.append(tile, issue);
           });
-          row.classList.toggle('industry-map-row-has-news',
-            Boolean(stocks.querySelector('.industry-map-stock-issue')));
         });
       };
       applySnapshot();
