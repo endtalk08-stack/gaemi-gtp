@@ -377,6 +377,25 @@
   min-width: 0;
   margin-bottom: 0;
 }
+.industry-map-stock-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  min-width: 0;
+}
+.industry-map-stock-column {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  min-width: 0;
+  align-self: start;
+}
+.industry-map-stock-column > .industry-map-stock,
+.industry-map-stock-column > .industry-map-stock-cell-with-issue {
+  width: 100%;
+  min-width: 0;
+}
 .industry-map-row .industry-map-stocks {
   grid-column: span 3;
 }
