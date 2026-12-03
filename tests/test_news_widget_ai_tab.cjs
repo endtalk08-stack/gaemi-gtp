@@ -388,3 +388,24 @@ test('bare metric labels are hidden without dropping useful headline-only news',
   for (let i = 0; i < 7; i++) assert.ok(!ids().includes('metric:' + i));
   assert.ok(ids().includes('metric:11'));
 });
+
+test('actual ANT response displays both complete original stories and its separate profile', async t => {
+  const raw = JSON.parse(read('tests/fixtures/us_ai_actual_ant_20261203.json'));
+  const originalLength = snapshot.items.length;
+  snapshot.items.push({ status: 'ok', symbol: raw.symbol, name: '앤트로픽',
+    generated_at: '2026-12-03T09:16:49Z', stories: raw.stories, industry: '정보기술' });
+  intros.items.ANT = raw.company_profile;
+  t.after(() => { snapshot.items.splice(originalLength); delete intros.items.ANT; });
+  const { root } = await widget(t);
+  for (const [i, story] of raw.stories.entries()) {
+    const row = root.querySelector(`[data-gnw-open="ai:ANT:${story.type}:${i}"]`);
+    assert.ok(row, 'each raw story must be a separate news row');
+    assert.equal(row.querySelector('.gnw-title').textContent, story.lines.join(' '));
+    row.click();
+    assert.equal(root.querySelector('.gnw-detail-title').textContent, story.lines.join('\n\n'));
+    assert.equal(root.querySelector('.gnw-stock-intro').textContent, raw.company_profile);
+    assert.ok([...root.querySelectorAll('.gnw-chip')].some(n => n.textContent === story.tag.slice(1)));
+    assert.equal(root.querySelector('.gnw-article-body'), null);
+    root.querySelector('[data-gnw-back]').click();
+  }
+});

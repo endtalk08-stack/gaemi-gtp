@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/test_us_ai_news_non_nvda_20261203.py",
-  "request_id": "us-ai-non-nvda-dryrun-20261203-01",
-  "timeout": 300
+  "path": "ops/do-gateway/publish_us_ai_raw_test_20261203.py",
+  "request_id": "us-ai-ant-raw-publish-20261203-01",
+  "timeout": 240
 }
