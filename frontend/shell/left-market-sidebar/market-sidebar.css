@@ -422,9 +422,8 @@
   font-size: 14px;
   font-weight: 800;
   line-height: 1.15;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .industry-map-stock-symbol {
   display: block;
@@ -499,12 +498,18 @@
   text-align: left;
 }
 .industry-map-stock .industry-map-stock-logo.market-stock-logo { display: none; }
+/* Only rows containing news expand. Every stock in that row reserves the same
+   second line, while rows without news retain their compact one-line height. */
+#marketIndustryMap .industry-map-row-has-news .industry-map-stocks > .industry-map-stock {
+  min-height: 56px;
+  padding-bottom: 28px;
+}
+
 .industry-map-stock-logo .market-stock-logo-image { width: 16px; height: 16px; }
 .industry-map-stock-logo .market-stock-logo-fallback { font-size: 7px; }
 .industry-map-sector-change, .industry-map-stock-change { flex: 0 0 auto; margin-inline: 0; }
 
-/* The issue is a separate layout row but visually part of the same stock tile:
-   one continuous direction-colored background, with no gap or dividing line. */
+/* Every stock receives the same reserved one-line news slot beneath its tile. */
 #marketIndustryMap .industry-map-stock-cell-with-issue {
   --industry-tile-bg: var(--gtp-surface);
   display: grid;
@@ -539,13 +544,14 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: #c6a76a;
+  color: #aeb4be;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 500;
   line-height: 1.15;
   text-align: left;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Existing change-detection classes now pulse the whole tile without changing its size. */
