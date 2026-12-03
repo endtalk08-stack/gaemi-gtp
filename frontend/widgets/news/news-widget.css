@@ -161,3 +161,9 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 
 /* AI news uses its complete generated copy in the normal news title area. */
 .gnw-ai-detail-body { white-space:pre-line; overflow-wrap:anywhere; word-break:keep-all; }
+
+/* Related-stock live change, sourced only from the existing US quote stream. */
+.gnw-stock-change { flex:0 0 auto; min-width:58px; text-align:right; font-size:13px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.gnw-stock-change.is-up { color:#d17b89; }
+.gnw-stock-change.is-down { color:#8eacd8; }
+.gnw-stock-change.is-flat,.gnw-stock-change.is-unavailable { color:var(--gtp-muted); }
