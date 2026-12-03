@@ -1,1 +1,1 @@
-{"operation":"enable-timer","unit":"gaemigtp-us-news-ai.timer"}
+{"operation":"restart","unit":"gaemigtp-us-news-ai.timer"}
