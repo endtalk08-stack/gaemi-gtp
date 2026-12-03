@@ -23,12 +23,11 @@ PROMPT = '''너는 미국 주식 뉴스를 한국 개인투자자에게 쉽게 �
    - lines[0]: 주가가 움직인 직접 원인 (어떤 뉴스·사건 때문인지)
    - lines[1]: 그 원인이 시장·업종·수급에 어떻게 이어졌는지
    - lines[2]: 회사 소개 (company_profile이 있으면 그대로, 없으면 무슨 회사인지 1문장)
-5. 숫자(주가, 등락률, 퍼센트)는 쓰지 마.
-6. confidence는 이 종목이 주인공인 기사에서 원인을 찾았을 때만 "high".
+5. confidence는 이 종목이 주인공인 기사에서 원인을 찾았을 때만 "high".
    기사에 없는 이유를 지어내지 마. 근거가 약하면 confidence를 "low"로 하고
    lines[0]에 "뚜렷한 이유가 담긴 뉴스는 확인되지 않았어요."라고 써.
-7. 다른 종목이 주인공인 기사는 근거로 쓰지 마.
-8. source_ids에는 근거로 쓴 기사 번호만 넣어.'''
+6. 다른 종목이 주인공인 기사는 근거로 쓰지 마.
+7. source_ids에는 근거로 쓴 기사 번호만 넣어.'''
 SCHEMA = {
     'name': 'stock_move_analysis', 'strict': True,
     'schema': {'type': 'object', 'additionalProperties': False,
@@ -60,8 +59,8 @@ def validate_result(result, article_count, profile=None):
     else:
         if any(not re.search(r'요[.!?。]?\s*$', x) for x in lines):
             problems.append('haeyo_style')
-        if any(re.search(r'\d|%|퍼센트|#', x) for x in lines):
-            problems.append('numbers_or_hashtags')
+        if any('#' in x for x in lines):
+            problems.append('hashtags_in_lines')
         if profile and lines[2] != profile:
             problems.append('saved_profile_changed')
         if result.get('confidence') == 'low' and lines[0] != '뚜렷한 이유가 담긴 뉴스는 확인되지 않았어요.':
