@@ -353,5 +353,22 @@ class RunTest(unittest.TestCase):
         self.assertEqual(job.us_trading_day(RUN_AT), dt.date(2026, 11, 25))
 
 
+class OneKeywordPromptTrialTest(unittest.TestCase):
+    def test_accepts_one_keyword_and_rejects_extra_keyword_or_hashtag(self):
+        import importlib.util
+        path = Path(__file__).resolve().parents[1] / 'ops/do-gateway/test_us_ai_one_keyword_20261203.py'
+        spec = importlib.util.spec_from_file_location('one_keyword_trial', path)
+        trial = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(trial)
+        result = {'headline_keyword': '목표가 상향', 'keywords': ['목표가 상향'],
+                  'lines': ['증권사가 목표가를 높였어요.', '실적 전망을 반영한 평가예요.', '반도체를 만드는 회사예요.'],
+                  'confidence': 'high', 'source_ids': [1]}
+        self.assertEqual(trial.validate_result(result, 1), [])
+        self.assertTrue(trial.validate_result(dict(result, keywords=['목표가 상향', '서버 수요']), 1))
+        self.assertTrue(trial.validate_result(dict(result, hashtags=['#반도체']), 1))
+        self.assertTrue(trial.validate_result(dict(result, headline_keyword='공급 확대'), 1))
+        self.assertTrue(trial.validate_result(dict(result, lines=['발표했습니다.'] * 3), 1))
+
+
 if __name__ == "__main__":
     unittest.main()
