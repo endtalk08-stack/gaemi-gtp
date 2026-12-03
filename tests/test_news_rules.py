@@ -93,14 +93,14 @@ class CollectorTest(unittest.TestCase):
                          "Saudi-led coalition: intercepts and destroys two ballistic missiles launched by Houthis",
                          "OpenAI countersues Apple for stealing trade secrets - FT. $AAPL", "MOC Imbalance"))
         items = self.uploads[-1]["items"]
-        # Individual company headlines are filtered before translation; broad market
-        # wire headlines remain available to the breaking-news feed.
-        self.assertEqual(len(items), 1)
-        self.assertTrue(all(not item["tickers"] for item in items))
-        self.assertEqual(items[0]["source"], "FinancialJuice")
-        self.assertIn("Saudi-led coalition", items[0]["title_en"])
+        # Company headlines other than 실적/투자의견 stay (here a lawsuit: 법률).
+        self.assertEqual(len(items), 2)
+        apple = next(i for i in items if i["tickers"] == ["AAPL"])
+        self.assertEqual(apple["category"], "법률")
+        self.assertNotIn("$AAPL", apple["title_en"])
+        self.assertEqual(apple["source"], "FinancialJuice")
 
-    def test_financialjuice_drops_company_earnings_and_other_stock_news_before_translation(self):
+    def test_financialjuice_drops_only_company_earnings_and_analyst_news_before_translation(self):
         rows = job.parse_feed(rss(
             "Salesforce reports quarterly earnings and raises revenue guidance $CRM",
             "Apple price target raised by analyst to $300 $AAPL",
@@ -109,9 +109,9 @@ class CollectorTest(unittest.TestCase):
             "US CPI rises more than expected, lifting Treasury yields",
             "Fed signals rates will remain higher for longer"
         ), "FinancialJuice", None, "rules", NOW)
-        self.assertEqual(len(rows), 2)
-        self.assertTrue(all(not row["tickers"] for row in rows))
-        self.assertEqual({row["category"] for row in rows}, {"지표", "연준"})
+        # 실적 and 투자의견 are our own news; other company headlines stay.
+        self.assertEqual(sorted(row["category"] for row in rows), sorted(["제품", "계약", "지표", "연준"]))
+        self.assertFalse(any(row["category"] in ("실적", "투자의견") for row in rows))
         self.assertEqual(self.sent, [])
 
     def test_no_internal_daily_budget_blocks_new_wire_headlines(self):
