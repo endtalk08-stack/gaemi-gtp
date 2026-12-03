@@ -1,1 +1,1 @@
-{"operation":"restart","unit":"gaemigtp-us-news-ai.service"}
+{"operation":"run","path":"ops/do-gateway/preview_us_ai_keep24h_20261204.py","request_id":"previewusaikeep24h20261204","timeout":60}
