@@ -661,6 +661,10 @@ test('industry map reuses shared AI news and expands only rows with stories', ()
   assert.ok(sidebarSource.includes('gaemi:us-news-ai'));
   assert.ok(sidebarSource.includes("row.classList.toggle('industry-map-row-has-news'"));
   assert.ok(sidebarCss.includes('industry-map-row-has-news .industry-map-stocks > .industry-map-stock'));
+  assert.ok(sidebarSource.includes("activeTag = (activeTag + 1) % tags.length"));
+  assert.ok(sidebarSource.includes("}, 5000)"));
+  assert.ok(sidebarSource.includes("clearInterval(cell._industryIssueTimer)"));
+  assert.ok(sidebarSource.includes("const tags = [...new Set(stories.map"));
 });
 
 test('industry rows use whole-row pulse and honor reduced motion', () => {
