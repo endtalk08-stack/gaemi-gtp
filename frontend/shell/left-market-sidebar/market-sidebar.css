@@ -422,9 +422,8 @@
   font-size: 14px;
   font-weight: 800;
   line-height: 1.15;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .industry-map-stock-symbol {
   display: block;
@@ -499,6 +498,21 @@
   text-align: left;
 }
 .industry-map-stock .industry-map-stock-logo.market-stock-logo { display: none; }
+/* Reserve a one-line news strip inside each stock tile without changing its DOM
+   or disrupting the live-quote and ranking selectors. */
+#marketIndustryMap .industry-map-stock:not(.industry-map-stock-cell-with-issue > .industry-map-stock) {
+  position: relative;
+  padding-bottom: 28px;
+}
+#marketIndustryMap .industry-map-stock:not(.industry-map-stock-cell-with-issue > .industry-map-stock)::after {
+  content: '';
+  position: absolute;
+  inset-inline: 8px;
+  bottom: 4px;
+  height: 20px;
+  pointer-events: none;
+}
+
 .industry-map-stock-logo .market-stock-logo-image { width: 16px; height: 16px; }
 .industry-map-stock-logo .market-stock-logo-fallback { font-size: 7px; }
 .industry-map-sector-change, .industry-map-stock-change { flex: 0 0 auto; margin-inline: 0; }
@@ -507,7 +521,7 @@
 #marketIndustryMap .industry-map-stock-cell-with-issue {
   --industry-tile-bg: var(--gtp-surface);
   display: grid;
-  grid-template-rows: minmax(32px, auto) 24px;
+  grid-template-rows: minmax(32px, auto) auto;
   gap: 0;
   min-width: 0;
   align-self: stretch;
@@ -533,9 +547,8 @@
   display: block;
   width: 100%;
   min-width: 0;
-  height: 24px;
   min-height: 24px;
-  padding: 4px 8px;
+  padding: 4px 8px 5px;
   border: 0;
   border-radius: 0;
   background: transparent;
