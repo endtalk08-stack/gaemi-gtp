@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/us_news_ai_daily.py","target":"backend/us_news_ai_daily.py"}
+{"operation":"run","path":"ops/do-gateway/reset_us_ai_run_mark_for_restart_20261204.py","request_id":"resetusaimarkrestart20261204","timeout":60}
