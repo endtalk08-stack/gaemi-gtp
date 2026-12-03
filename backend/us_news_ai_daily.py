@@ -54,12 +54,13 @@ NO_NEWS_LINE = "뚜렷한 이유가 담긴 뉴스는 확인되지 않았어요."
 SYSTEM_PROMPT = """너는 미국 주식 뉴스를 한국 개인투자자에게 전달하는 뉴스 분석가야.
 제공된 종목 정보와 실제 뉴스 기사를 근거로 주가 변동 원인과 중요한 기업·산업 이슈를 찾아줘.
 
-원인 뉴스(reason)는 기사에서 해당 종목의 상승·하락에 직접 연결되는 사건이 확인될 때 작성해.
+원인 뉴스(reason)는 기사에서 해당 종목의 상승·하락에 직접 연결되는 사건이 확인될 때 작성해. 왜 올랐어? 왜 하락했어? 에 대한 뉴스야
 이슈 뉴스(issue)는 직접적인 주가 원인이 아니어도 해당 기업이나 산업에 의미 있는 실제 뉴스가 있으면 작성해. 기업 전망, 업계 동향, 경쟁사, 공급망, 기술, 정책 관련 소식도 기사 근거와 관련성이 있으면 다룰 수 있어.
 두 유형은 따로 판단해. 원인 뉴스는 최대 1개, 이슈 뉴스도 최대 1개만 작성해 전체 stories는 최대 2개로 제한해. 둘 다 있으면 각각 작성하고, 하나만 있으면 하나만 작성해. 근거가 없으면 억지로 만들지 말고 stories를 빈 배열로 반환해.
 
 각 뉴스는 별도 제목 없이 대표 해시태그 하나를 제목처럼 먼저 작성하고, 본문은 방송에서 읽기 자연스러운 해요체 2~3문장으로 작성해. 첫 문장은 핵심 사건, 다음 문장은 의미나 영향, 필요한 경우 세 번째 문장으로 배경이나 업종 파급효과를 설명해.
-대표 해시태그와 추가 해시태그는 실제 기사 내용을 짧고 구체적으로 나타내되, 한국어 단어 사이의 자연스러운 띄어쓰기를 반드시 유지해. 예: '#엔비디아 CEO 반도체 우회 반출 증언', '#중국 반도체 수출 규제'. 여러 단어를 붙여 '#엔비디아CEO반도체우회반출증언'처럼 만들지 마. 화면에서는 # 기호만 제거하고 문구의 띄어쓰기는 그대로 표시하므로, tag와 hashtags 모두 사람이 읽는 자연스러운 문구로 작성해. 추가 해시태그는 관련성이 있는 경우에만 넣어.
+대표 해시태그는 실제 기사 내용을 짧고 구체적으로 나타내되, 한국어 단어 사이의 자연스러운 띄어쓰기를 반드시 유지해. 예: '#엔비디아 CEO 반도체 우회 반출 증언', '#중국 반도체 수출 규제'. 여러 단어를 붙여 '#엔비디아CEO반도체우회반출증언'처럼 만들지 마. 화면에서는 # 기호만 제거하고 문구의 띄어쓰기는 그대로 표시하므로, tag는 사람이 읽는 자연스러운 문구로 작성해.
+
 뉴스 기사에 있는 실적, 투자 규모, 생산량, 성장률 등 의미 있는 숫자는 사용할 수 있어. 다만 화면에 별도로 표시되는 현재 주가와 당일 등락률은 본문에서 반복하지 마.
 기사에 없는 사실이나 확인되지 않은 주가 원인을 단정하지 마. 다른 종목이 주인공인 기사는 해당 종목과의 구체적인 영향 관계가 기사에서 확인될 때만 근거로 사용해.
 company_profile이 입력에 있으면 그대로 유지하고, 없으면 확인 가능한 회사 사업을 한 문장으로 작성해. 회사 소개는 뉴스 본문에 넣지 말고 별도 필드에 반환해.
@@ -286,6 +287,37 @@ RESULT_WORDS = re.compile(r"(?:주가\s*)?(?:상승|하락|급등|급락|폭등|
 MOVE_WORDS = re.compile(r"주가\s*(?:상승|하락|급등|급락|폭등|폭락)|(?:에|로|으로)\s*(?:상승|하락|급등|급락|폭등|폭락)\s*$")
 
 
+# Detect market-number repetition without banning business figures (revenue,
+# production growth, margins, investment, etc.). These are conservative language
+# checks, not a replacement for the model's article-grounding instructions.
+PERCENT_NUMBER = re.compile(r"[+−-]?\d+(?:\.\d+)?\s*(?:%|퍼센트)")
+BUSINESS_METRIC = re.compile(r"매출|이익|수익률|영업|마진|생산|출하|판매|수요|공급|점유율|성장률|가동률|투자|비용|관세|금리")
+MARKET_SUBJECT = re.compile(r"주가|주식|종가|시세|거래가|거래되|거래됐|거래되고|전일\s*대비|전장\s*대비|등락률")
+DIRECTION_NUMBER = re.compile(r"(?:상승|하락|급등|급락|폭등|폭락|올랐|내렸|오른|내린|오르|떨어|뛰었|밀렸)")
+CURRENT_PRICE = re.compile(
+    r"(?:현재\s*(?:주가|가격)|주가(?:는|가|를|도)?|주당)\s*(?:약\s*)?"
+    r"(?:\$\s*\d[\d,.]*|\d[\d,.]*\s*달러)"
+    r"|(?:\$\s*\d[\d,.]*|\d[\d,.]*\s*달러)\s*(?:에|선에서)\s*거래")
+
+
+def repeats_market_numbers(text):
+    # Split clauses so a business metric in another clause cannot mask a move.
+    for clause in re.split(r"(?<!\d),(?!\d)|[，;\n]|(?<=[요다])\.\s*", text):
+        if CURRENT_PRICE.search(clause) and not re.search(r"목표\s*주가|목표가|공모가|행사가", clause):
+            return True
+        for number in PERCENT_NUMBER.finditer(clause):
+            before = clause[:number.start()]
+            after = clause[number.end():]
+            subjects = list(re.finditer(
+                MARKET_SUBJECT.pattern + "|" + BUSINESS_METRIC.pattern, before))
+            subject = subjects[-1].group() if subjects else ""
+            if (MARKET_SUBJECT.fullmatch(subject)
+                    or (not BUSINESS_METRIC.fullmatch(subject)
+                        and DIRECTION_NUMBER.search(after))):
+                return True
+    return False
+
+
 def validate(result, article_count, company_terms=()):
     problems = []
     if not isinstance(result, dict):
@@ -331,6 +363,8 @@ def validate(result, article_count, company_terms=()):
         if (not isinstance(lines, list) or len(lines) not in (2, 3)
                 or any(not isinstance(line, str) or not 5 <= len(line.strip()) <= 220 for line in lines)):
             problems.append(prefix + "lines")
+        elif any(repeats_market_numbers(line) for line in lines):
+            problems.append(prefix + "market_numbers")
         hashtags = story.get("hashtags")
         if (not isinstance(hashtags, list)
                 or any(not isinstance(tag, str) or not 2 <= len(tag.strip()) <= 40 for tag in hashtags)):
@@ -482,6 +516,11 @@ def analyze_stock(stock, profiles, *, fetch=None, reader=None, groq=call_groq, n
                 return "no_news", None, articles, tokens, diagnostics
             return "ok", result, articles, tokens, diagnostics
         diagnostics["problems"] = problems
+        # Tell the existing one-time retry exactly what failed. Repeating the
+        # identical prompt gave the model no feedback about prohibited numbers.
+        message += ("\n\n응답 검증 오류: " + ", ".join(problems)
+                    + "\n현재 주가와 당일 등락률 숫자는 본문에서 빼고, 기사 속 핵심 사건과 영향만 다시 작성해."
+                    + " 실적·투자·생산량·성장률 등 사업 관련 숫자는 유지할 수 있어.")
         print("[us-news-ai] %s invalid=%s attempt=%d" % (stock["symbol"], problems, attempt + 1), flush=True)
     return "invalid", None, articles, tokens, diagnostics
 
@@ -561,11 +600,38 @@ def run(now=None, *, top20=read_top20, analyze=analyze_stock, upload=upload_json
     return {"status": "done", "counts": counts}
 
 
+
+def test_single_stock(symbol, *, now=None, top20=read_top20, analyze=analyze_stock):
+    """Analyse exactly one stock; never publish or change saved profiles/state."""
+    symbol = symbol.strip().upper()
+    if not SYMBOL.fullmatch(symbol):
+        raise ValueError("invalid_test_symbol")
+    stock = next((row for row in top20() if row.get("symbol") == symbol), None)
+    if stock is None:
+        raise ValueError("test_symbol_missing_from_current_top20")
+    now = now or dt.datetime.now(dt.timezone.utc)
+    profiles = intro_map(read_state().get("profiles") or {}, read_manual_intros())
+    status, result, articles, tokens, diagnostics = analyze(stock, profiles, now=now)
+    return {"test_run": True, "published": False, "symbol": symbol, "status": status,
+            "stories": (result or {}).get("stories", []),
+            "company_profile": (result or {}).get("company_profile", profiles.get(symbol, "")),
+            "sources": [{"title": a["title"], "url": a["url"]} for a in articles],
+            "tokens": tokens, "diagnostics": diagnostics}
+
+
 def main():
     app_root = str(Path(__file__).resolve().parents[1])
     if app_root not in sys.path:
         sys.path.insert(0, app_root)
     try:
+        if "--test-symbol" in sys.argv[1:]:
+            import argparse
+            parser = argparse.ArgumentParser(description="One-stock AI news test without publishing")
+            parser.add_argument("--test-symbol", required=True)
+            args = parser.parse_args()
+            outcome = test_single_stock(args.test_symbol)
+            print(json.dumps(outcome, ensure_ascii=False, indent=2))
+            return 0 if outcome["status"] in ("ok", "no_news") else 1
         if "--publish-profiles" in sys.argv[1:]:
             # No AI call: republish the saved intros (after a hand edit).
             count = publish_profiles(read_state(STATE_PATH).get("profiles") or {},

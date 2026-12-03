@@ -130,6 +130,90 @@ class ValidateTest(unittest.TestCase):
         self.assertEqual(job.validate(result, 3), [])
 
 
+class MarketNumberTest(unittest.TestCase):
+    def test_market_numbers_are_rejected_but_business_numbers_are_kept(self):
+        rejected = [
+            "주가가 오늘 3.5% 올랐어요.", "오늘 3.5% 상승했어요.",
+            "전일 대비 -2퍼센트 하락했어요.", "현재 주가는 150달러예요.",
+            "주가는 $1,000에 거래되고 있어요.",
+            "매출이 20% 늘었고, 주가는 3% 상승했어요.",
+        ]
+        allowed = [
+            "매출이 20% 증가했어요.", "생산능력이 20% 상승했어요.",
+            "영업이익률은 30%예요.", "투자 규모가 20억 달러예요.",
+            "관세가 10% 올랐어요.", "목표 주가를 200달러로 높였어요.",
+        ]
+        for line in rejected:
+            with self.subTest(line=line):
+                result = {**NEWS, "stories": [{**NEWS["stories"][0],
+                          "lines": [line, "신제품의 시장 경쟁력에 영향을 줄 수 있어요."]}]}
+                self.assertIn("story_0_market_numbers", job.validate(result, 1))
+        for line in allowed:
+            with self.subTest(line=line):
+                self.assertFalse(job.repeats_market_numbers(line))
+
+    def test_retry_explains_the_rejected_numbers(self):
+        raw = [article("애플, 신제품 출시", 1, 1)]
+        bad = {**NEWS, "stories": [{**NEWS["stories"][0],
+               "lines": ["주가는 3% 올랐어요.", "신제품 판매에 대한 기대가 커졌어요."]}]}
+        messages = []
+        def groq(message):
+            messages.append(message)
+            return (bad if len(messages) == 1 else NEWS), 100
+        with patch.object(job, "title_terms", return_value={"애플"}):
+            status, result, _, tokens, diag = job.analyze_stock(
+                {"symbol": "AAPL", "name": "애플", "change_pct": 3}, {},
+                fetch=lambda *a, **k: raw, reader=lambda *a, **k: [], groq=groq, now=RUN_AT)
+        self.assertEqual((status, tokens, diag["attempts"]), ("ok", 200, 2))
+        self.assertIn("story_0_market_numbers", messages[1])
+        self.assertIn("당일 등락률 숫자는 본문에서 빼고", messages[1])
+        self.assertEqual(result["stories"], NEWS["stories"])
+
+    def test_two_invalid_responses_are_not_published(self):
+        raw = [article("애플, 신제품 출시", 1, 1)]
+        bad = {**NEWS, "stories": [{**NEWS["stories"][0],
+               "lines": ["주가는 3% 올랐어요.", "신제품 판매에 대한 기대가 커졌어요."]}]}
+        with patch.object(job, "title_terms", return_value={"애플"}):
+            status, result, *_ = job.analyze_stock(
+                {"symbol": "AAPL", "name": "애플"}, {}, fetch=lambda *a, **k: raw,
+                reader=lambda *a, **k: [], groq=lambda message: (bad, 100), now=RUN_AT)
+        self.assertEqual((status, result), ("invalid", None))
+
+
+class SingleStockTest(unittest.TestCase):
+    def test_apple_only_without_writes_or_uploads(self):
+        stocks = [{"symbol": "NVDA", "name": "엔비디아"}, {"symbol": "AAPL", "name": "애플"}]
+        seen = []
+        def analyze(stock, profiles, **kwargs):
+            seen.append(stock["symbol"])
+            return "ok", NEWS, [], 100, {"attempts": 1}
+        with patch.object(job, "read_state", return_value={}), \
+             patch.object(job, "read_manual_intros", return_value={}), \
+             patch.object(job, "write_state") as write, \
+             patch.object(job, "upload_json") as upload:
+            outcome = job.test_single_stock("aapl", now=RUN_AT, top20=lambda: stocks, analyze=analyze)
+        self.assertEqual(seen, ["AAPL"])
+        self.assertEqual(outcome["stories"], NEWS["stories"])
+        self.assertFalse(outcome["published"])
+        write.assert_not_called()
+        upload.assert_not_called()
+
+    def test_no_evidence_returns_empty_stories(self):
+        with patch.object(job, "read_state", return_value={}), \
+             patch.object(job, "read_manual_intros", return_value={}):
+            outcome = job.test_single_stock("AAPL", now=RUN_AT,
+                top20=lambda: [{"symbol": "AAPL", "name": "애플"}],
+                analyze=lambda *a, **kw: ("no_news", None, [], None, {"articles": 0}))
+        self.assertEqual(outcome["stories"], [])
+        self.assertEqual(outcome["status"], "no_news")
+
+    def test_missing_symbol_does_not_call_model(self):
+        with patch.object(job, "analyze_stock") as analyze:
+            with self.assertRaisesRegex(ValueError, "missing_from_current_top20"):
+                job.test_single_stock("AAPL", top20=lambda: [], analyze=analyze)
+        analyze.assert_not_called()
+
+
 class CallGroqTest(unittest.TestCase):
     def test_retries_once_after_rate_limit(self):
         calls, waits = [], []
