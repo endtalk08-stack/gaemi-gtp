@@ -498,9 +498,9 @@
   text-align: left;
 }
 .industry-map-stock .industry-map-stock-logo.market-stock-logo { display: none; }
-/* Only rows containing news expand. Every stock in that row reserves the same
-   second line, while rows without news retain their compact one-line height. */
-#marketIndustryMap .industry-map-row-has-news .industry-map-stocks > .industry-map-stock {
+/* Only the line of stocks containing news expands. Every stock on that line reserves
+   the same second line; the other line of a featured industry stays one line high. */
+#marketIndustryMap .industry-map-stocks > .industry-map-stock.industry-map-stock-news-line {
   min-height: 56px;
   padding-bottom: 28px;
 }

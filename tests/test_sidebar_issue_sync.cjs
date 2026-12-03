@@ -662,7 +662,10 @@ test('industry map reuses shared AI news and expands only rows with stories', ()
   assert.ok(sidebarSource.includes('loader.renderKeyword(issue, symbol)'));
   assert.ok(sidebarSource.includes('gaemi:us-news-ai'));
   assert.ok(sidebarSource.includes("row.classList.toggle('industry-map-row-has-news'"));
-  assert.ok(sidebarCss.includes('industry-map-row-has-news .industry-map-stocks > .industry-map-stock'));
+  // Only the line of three stocks holding a story grows; the other featured line stays one line.
+  assert.ok(sidebarCss.includes('.industry-map-stocks > .industry-map-stock.industry-map-stock-news-line'));
+  assert.ok(!sidebarCss.includes('industry-map-row-has-news .industry-map-stocks > .industry-map-stock'));
+  assert.ok(sidebarSource.includes("newsLines.has(Math.floor(index / 3))"));
 });
 
 test('industry rows use whole-row pulse and honor reduced motion', () => {
