@@ -37,7 +37,7 @@
       liveUsQuotes.set(symbol, quote.change_pct);
     });
     if (detailId !== null) {
-      const host = widget();
+      const host = widget()?.querySelector('[data-gnw-root]');
       if (host) renderDetail(host);
     }
   });
