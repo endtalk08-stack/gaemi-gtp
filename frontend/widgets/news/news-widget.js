@@ -300,7 +300,7 @@
     const stockRows=(item.tickers||[]).map(ticker=>{
       const active=favoriteTickers.has(ticker);
       const intro=ai()?.introFor?.(ticker) || '';
-      const symbol=String(ticker || '').replace(/^\\$/, '').trim().toUpperCase().replace(/\.(?:O|N|K)$/, '');
+      const symbol=String(ticker || '').replace(/^\$/, '').trim().toUpperCase().replace(/\.(?:O|N|K)$/, '');
       const change=liveUsQuotes.get(symbol);
       const changeText=Number.isFinite(change) ? (change > 0 ? '+' : '') + change.toFixed(2) + '%' : '—';
       const changeTone=Number.isFinite(change) ? (change > 0 ? 'is-up' : change < 0 ? 'is-down' : 'is-flat') : 'is-unavailable';
