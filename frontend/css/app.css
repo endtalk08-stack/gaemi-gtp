@@ -1025,3 +1025,32 @@ body.left-context-open #gaemiWorkspace {
   .gaemi-us-close-index-table th:first-child { padding-left: 9px; }
   .gaemi-us-close-index-table td:last-child { padding-right: 9px; }
 }
+
+/* Industry-map related issues use the same upward ticker motion as Headlines. */
+#marketIndustryMap .industry-map-stock-issue.hl-roll {
+  position: relative;
+  height: 24px;
+  min-height: 24px;
+  line-height: 24px;
+  overflow: hidden;
+}
+#marketIndustryMap .industry-map-stock-issue.hl-roll .hl-item {
+  position: absolute;
+  top: 0;
+  left: 8px;
+  right: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: transform 500ms ease, opacity 500ms ease;
+  transform: translateY(0);
+  opacity: 1;
+}
+#marketIndustryMap .industry-map-stock-issue.hl-roll .hl-item--enter {
+  transform: translateY(100%);
+  opacity: 0;
+}
+#marketIndustryMap .industry-map-stock-issue.hl-roll .hl-item--leave {
+  transform: translateY(-100%);
+  opacity: 0;
+}
