@@ -150,6 +150,12 @@ def parse_feed(raw, source, category, rule, now, summary=False):
             labels = news_rules.classify(title)
             if labels is None:
                 continue
+            # FinancialJuice is the market-wire feed: keep broad market headlines only.
+            # Company-specific headlines (earnings, analyst actions, products, contracts,
+            # etc.) are useful in stock news, but do not belong in this breaking-news feed.
+            # Apply this before translation so excluded stories consume no translation budget.
+            if labels.get("tickers"):
+                continue
             key = news_rules.repeat_key(title)
             title = news_rules.strip_title(title)
             if not link.startswith("https://"):
