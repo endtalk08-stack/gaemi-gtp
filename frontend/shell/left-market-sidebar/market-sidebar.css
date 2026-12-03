@@ -512,10 +512,9 @@
 .industry-map-stock-logo .market-stock-logo-fallback { font-size: 7px; }
 .industry-map-sector-change, .industry-map-stock-change { flex: 0 0 auto; margin-inline: 0; }
 
-/* Every stock receives the same reserved one-line news slot beneath its tile. */
+/* Only stocks with real AI stories receive a second-line wrapper. */
 #marketIndustryMap .industry-map-stock-cell-with-issue {
   --industry-tile-bg: var(--gtp-surface);
-  display: grid;
   display: grid;
   grid-template-rows: minmax(32px, auto) 24px;
   gap: 0;
