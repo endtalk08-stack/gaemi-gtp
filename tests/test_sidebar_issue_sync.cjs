@@ -665,11 +665,14 @@ test('market list keeps readable original font sizes', () => {
 });
 
 
-test('industry row expands all stock tiles together only when a news item exists', () => {
-  assert.match(sidebarSource, /stocks\.querySelector\('\.industry-map-stock-issue'\)/);
-  assert.match(sidebarSource, /row\.classList\.add\('industry-map-row-has-news'\)/);
-  assert.match(sidebarCss, /\.industry-map-row-has-news \.industry-map-stocks > \.industry-map-stock\s*\{[^}]*min-height:\s*56px[\s\S]*padding-bottom:\s*28px/);
-  assert.ok(!sidebarCss.includes('#marketIndustryMap .industry-map-stocks > .industry-map-stock::after'));
+test('industry map reuses shared AI news and expands only rows with stories', () => {
+  assert.match(sidebarSource, /const applyIndustryMapAiNews = \\(list\\) =>/);
+  assert.match(sidebarSource, /window\\.GaemiGTPUsNewsAi/);
+  assert.match(sidebarSource, /loader\\.bySymbol\\(\\)/);
+  assert.match(sidebarSource, /item\\?\\.status !== 'ok'/);
+  assert.match(sidebarSource, /gaemi:us-news-ai/);
+  assert.match(sidebarSource, /row\\.classList\\.toggle\\('industry-map-row-has-news'/);
+  assert.match(sidebarCss, /industry-map-row-has-news \\.industry-map-stocks > \\.industry-map-stock/);
 });
 
 test('industry rows use whole-row pulse and honor reduced motion', () => {
