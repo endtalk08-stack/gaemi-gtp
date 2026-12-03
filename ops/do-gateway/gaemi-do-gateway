@@ -29,7 +29,7 @@ case "$action" in
     [[ "$google_key" =~ ^[A-Za-z0-9_-]{20,256}$ ]] || fail "google_key_format_invalid"
     translate_env=/var/lib/gaemigtp-news/translate.env
     [[ ! -L "$translate_env" ]] || fail "translate_env_symlink_refused"
-    install -d -o root -g root -m 0750 /var/lib/gaemigtp-news
+    install -d -o gaemigtp-news -g gaemigtp-news -m 0750 /var/lib/gaemigtp-news
     tmp=$(mktemp /var/lib/gaemigtp-news/.translate.env.XXXXXXXX)
     trap 'rm -f "$tmp"' EXIT
     if [[ -f "$translate_env" ]]; then
