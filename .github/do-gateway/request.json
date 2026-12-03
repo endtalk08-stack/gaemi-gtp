@@ -1,5 +1,6 @@
 {
-  "operation": "logs",
-  "unit": "gaemigtp-us-macro-news.service",
-  "lines": 300
+  "operation": "run",
+  "path": "ops/do-gateway/inspect_us_macro_translation_budget_20261203.py",
+  "request_id": "budgetcheck20261203",
+  "timeout": 90
 }
