@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/read_us_ai_status_20261203.py","request_id":"readusaistatus20261203","timeout":60}
+{"operation":"run","path":"ops/do-gateway/reset_us_ai_run_mark_20261204.py","request_id":"resetusairunmark20261204","timeout":60}
