@@ -656,13 +656,13 @@ test('market list keeps readable original font sizes', () => {
 
 
 test('industry map reuses shared AI news and expands only rows with stories', () => {
-  assert.match(sidebarSource, /const applyIndustryMapAiNews = \\(list\\) =>/);
-  assert.match(sidebarSource, /window\\.GaemiGTPUsNewsAi/);
-  assert.match(sidebarSource, /loader\\.bySymbol\\(\\)/);
-  assert.match(sidebarSource, /item\\?\\.status !== 'ok'/);
-  assert.match(sidebarSource, /gaemi:us-news-ai/);
-  assert.match(sidebarSource, /row\\.classList\\.toggle\\('industry-map-row-has-news'/);
-  assert.match(sidebarCss, /industry-map-row-has-news \\.industry-map-stocks > \\.industry-map-stock/);
+  assert.ok(sidebarSource.includes('const applyIndustryMapAiNews = (list) =>'));
+  assert.ok(sidebarSource.includes('window.GaemiGTPUsNewsAi'));
+  assert.ok(sidebarSource.includes('loader.bySymbol()'));
+  assert.ok(sidebarSource.includes("item?.status !== 'ok'"));
+  assert.ok(sidebarSource.includes('gaemi:us-news-ai'));
+  assert.ok(sidebarSource.includes("row.classList.toggle('industry-map-row-has-news'"));
+  assert.ok(sidebarCss.includes('industry-map-row-has-news .industry-map-stocks > .industry-map-stock'));
 });
 
 test('industry rows use whole-row pulse and honor reduced motion', () => {
