@@ -498,19 +498,11 @@
   text-align: left;
 }
 .industry-map-stock .industry-map-stock-logo.market-stock-logo { display: none; }
-/* Reserve a one-line news strip inside each stock tile without changing its DOM
-   or disrupting the live-quote and ranking selectors. */
-#marketIndustryMap .industry-map-stocks > .industry-map-stock {
-  position: relative;
+/* Only rows containing news expand. Every stock in that row reserves the same
+   second line, while rows without news retain their compact one-line height. */
+#marketIndustryMap .industry-map-row-has-news .industry-map-stocks > .industry-map-stock {
+  min-height: 56px;
   padding-bottom: 28px;
-}
-#marketIndustryMap .industry-map-stocks > .industry-map-stock::after {
-  content: '';
-  position: absolute;
-  inset-inline: 8px;
-  bottom: 4px;
-  height: 20px;
-  pointer-events: none;
 }
 
 .industry-map-stock-logo .market-stock-logo-image { width: 16px; height: 16px; }
