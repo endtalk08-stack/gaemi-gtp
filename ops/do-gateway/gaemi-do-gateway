@@ -49,7 +49,6 @@ case "$action" in
     echo "GAEMI_GOOGLE_TRANSLATE_KEY_INSTALLED=1"
     ;;
   cleanup)
-  cleanup)
     [[ $# == 0 ]] || fail "unexpected_arguments"
     exec 8>/run/lock/gaemi-gateway.lock
     flock -n 8 || fail "concurrent_operation"
