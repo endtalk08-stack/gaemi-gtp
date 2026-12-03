@@ -667,7 +667,11 @@ test('industry map reuses shared AI news and expands only rows with stories', ()
   assert.ok(sidebarSource.includes("cell.dataset.industryIssueTags"));
   assert.ok(sidebarSource.includes("signature === cell.dataset.industryIssueTags"));
   assert.ok(sidebarSource.includes("Preserve existing wrappers and their 5-second timers"));
-  assert.ok(sidebarSource.includes("const tags = [...new Set(stories.map"));
+  assert.ok(sidebarSource.includes("const tags = [...new Map(stories.map"));
+  assert.ok(sidebarSource.includes("issue.classList.add('hl-roll', 'industry-map-stock-issue-roll')"));
+  assert.ok(sidebarSource.includes("next.className = 'hl-item hl-item--enter'"));
+  assert.ok(sidebarSource.includes("}, 5000)"));
+  assert.match(sidebarCss, /industry-map-stock-issue\\.hl-roll \\.hl-item--enter[\\s\\S]*translateY\\(100%\\)/);
 });
 
 test('industry rows use whole-row pulse and honor reduced motion', () => {
