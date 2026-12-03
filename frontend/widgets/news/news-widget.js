@@ -32,7 +32,7 @@
   window.addEventListener('gaemi:us-live-quotes', event => {
     const quotes = Array.isArray(event.detail?.items) ? event.detail.items : [];
     quotes.forEach(quote => {
-      const symbol = String(quote?.symbol || '').trim().toUpperCase().replace(/\\.(?:O|N|K)$/, '');
+      const symbol = String(quote?.symbol || '').trim().toUpperCase().replace(/\.(?:O|N|K)$/, '');
       if (!symbol || quote.stale === true || !Number.isFinite(quote.change_pct)) return;
       liveUsQuotes.set(symbol, quote.change_pct);
     });
@@ -200,7 +200,7 @@
       }
     }
     const raw = String(item.time || '').trim();
-    const clock = raw.match(/(?:^|\\s)([01]?\\d|2[0-3]):([0-5]\\d)(?:\\s|$)/);
+    const clock = raw.match(/(?:^|\s)([01]?\\d|2[0-3]):([0-5]\\d)(?:\s|$)/);
     return clock ? clock[1].padStart(2, '0') + ':' + clock[2] : '21:00';
   }
   function renderListItem(item) {
@@ -300,7 +300,7 @@
     const stockRows=(item.tickers||[]).map(ticker=>{
       const active=favoriteTickers.has(ticker);
       const intro=ai()?.introFor?.(ticker) || '';
-      const symbol=String(ticker || '').replace(/^\\$/, '').trim().toUpperCase().replace(/\\.(?:O|N|K)$/, '');
+      const symbol=String(ticker || '').replace(/^\\$/, '').trim().toUpperCase().replace(/\.(?:O|N|K)$/, '');
       const change=liveUsQuotes.get(symbol);
       const changeText=Number.isFinite(change) ? (change > 0 ? '+' : '') + change.toFixed(2) + '%' : '—';
       const changeTone=Number.isFinite(change) ? (change > 0 ? 'is-up' : change < 0 ? 'is-down' : 'is-flat') : 'is-unavailable';
