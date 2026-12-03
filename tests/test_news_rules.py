@@ -79,15 +79,14 @@ class CollectorTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_job(self, raw, usage=lambda: (0, 31000), now=NOW):
+    def run_job(self, raw, now=NOW):
         rows = job.parse_feed(raw, "FinancialJuice", None, "rules", now)
 
         def translator(texts):
             self.sent.append(list(texts))
             return ["번역: " + t for t in texts], "deepl"
         return job.run(now, collector=lambda n: [dict(r) for r in rows], translator=translator,
-                       upload=lambda payload, key: self.uploads.append(payload), state_path=self.state,
-                       usage=usage)
+                       upload=lambda payload, key: self.uploads.append(payload), state_path=self.state)
 
     def test_wire_headlines_are_labelled_and_repeats_skipped(self):
         self.run_job(rss("Saudi-led coalition: intercepts and destroys ballistic missile launched by Yemen's Houthis",
@@ -115,21 +114,22 @@ class CollectorTest(unittest.TestCase):
         self.assertEqual({row["category"] for row in rows}, {"지표", "연준"})
         self.assertEqual(self.sent, [])
 
-    def test_daily_budget_is_monthly_limit_over_31_days(self):
+    def test_no_internal_daily_budget_blocks_new_wire_headlines(self):
         long_titles = ["US Retail Sales %d rose more than expected in a long headline about consumers" % i
                        for i in range(20)]
-        out = self.run_job(rss(*long_titles), usage=lambda: (0, 31 * 300))   # 300 characters a day
+        out = self.run_job(rss(*long_titles))
         self.assertEqual(out["status"], "published")
-        self.assertLessEqual(sum(len(t) for t in self.sent[-1]), 300)
-        # The rest waits for tomorrow's budget: nothing more is translated today.
-        out = self.run_job(rss(*long_titles), usage=lambda: (0, 31 * 300))
-        self.assertEqual(out["status"], "budget")
+        self.assertGreater(sum(len(t) for t in self.sent[-1]), 300)
+        # Once published, the same headlines are not translated a second time.
+        out = self.run_job(rss(*long_titles))
+        self.assertEqual(out["status"], "unchanged")
         self.assertEqual(len(self.sent), 1)
 
-    def test_never_past_what_is_left_of_the_month(self):
-        out = self.run_job(rss("US Retail Sales rose more than expected"), usage=lambda: (500000, 500000))
-        self.assertEqual(out["status"], "budget")
-        self.assertEqual(self.sent, [])
+    def test_deepl_usage_does_not_preempt_provider_fallback(self):
+        out = self.run_job(rss("US Retail Sales rose more than expected"))
+        self.assertEqual(out["status"], "published")
+        self.assertEqual(len(self.sent), 1)
+
 
 
 if __name__ == "__main__":

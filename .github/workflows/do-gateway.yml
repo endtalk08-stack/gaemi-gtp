@@ -41,7 +41,7 @@ jobs:
           req=({'operation':'status'} if os.environ['GITHUB_EVENT_NAME']=='workflow_dispatch'
                else json.loads(pathlib.Path('.github/do-gateway/request.json').read_text()))
           op=req.get("operation")
-          if op not in ("status","logs","restart","disable-tradingview-news-autostart","stop-tradingview-news","enable-tradingview-news","link-news-r2-env","deploy","run","upgrade","enable-timer","enable-top20-api","enable-top20-https","remove-render-price-relay","kiwoom-verify","kiwoom-daily-backfill","alpaca-price-remove","alpaca-news-verify","cleanup"):
+          if op not in ("status","logs","restart","disable-tradingview-news-autostart","stop-tradingview-news","enable-tradingview-news","link-news-r2-env","deploy","run","upgrade","enable-timer","enable-top20-api","enable-top20-https","remove-render-price-relay","kiwoom-verify","kiwoom-daily-backfill","alpaca-price-remove","alpaca-news-verify","cleanup","set-google-translation-key"):
               raise ValueError("invalid operation")
           allowed={
               "status":{"operation"},
@@ -50,6 +50,7 @@ jobs:
               "enable-tradingview-news":{"operation"},
               "link-news-r2-env":{"operation"},
               "cleanup":{"operation"},
+              "set-google-translation-key":{"operation"},
               "remove-render-price-relay":{"operation"},
               "enable-top20-api":{"operation"},
               "enable-top20-https":{"operation"},
@@ -124,7 +125,18 @@ jobs:
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
           printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+      - name: Install Google translation key through existing gateway
+        if: steps.request.outputs.operation == 'set-google-translation-key'
+        shell: bash
+        env:
+          GOOGLE_TRANSLATE_API_KEY: ${{ secrets.GOOGLE_TRANSLATE_API_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$GOOGLE_TRANSLATE_API_KEY"
+          SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=12)
+          printf '%s\n' "$GOOGLE_TRANSLATE_API_KEY" | ssh "${SSH_OPTS[@]}" gaemi-deploy@"$DO_HOST" sudo -n /usr/local/sbin/gaemi-do-gateway set-google-translation-key
       - name: Stage content if needed and execute project gateway
+        if: steps.request.outputs.operation != 'set-google-translation-key'
         shell: bash
         env:
           ACTION: ${{ steps.request.outputs.operation }}

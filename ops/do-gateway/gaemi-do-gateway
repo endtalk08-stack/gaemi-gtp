@@ -23,6 +23,32 @@ valid_req() { [[ "$1" =~ ^[a-zA-Z0-9_-]{8,55}$ ]]; }
 valid_timeout() { [[ "$1" =~ ^[0-9]{1,4}$ ]] && (( 30 <= $1 && $1 <= 900 )); }
 
 case "$action" in
+  set-google-translation-key)
+    [[ $# == 0 ]] || fail "unexpected_arguments"
+    IFS= read -r google_key || fail "google_key_missing"
+    [[ "$google_key" =~ ^[A-Za-z0-9_-]{20,256}$ ]] || fail "google_key_format_invalid"
+    translate_env=/var/lib/gaemigtp-news/translate.env
+    [[ ! -L "$translate_env" ]] || fail "translate_env_symlink_refused"
+    install -d -o root -g root -m 0750 /var/lib/gaemigtp-news
+    tmp=$(mktemp /var/lib/gaemigtp-news/.translate.env.XXXXXXXX)
+    trap 'rm -f "$tmp"' EXIT
+    if [[ -f "$translate_env" ]]; then
+      awk '!/^GOOGLE_TRANSLATE_API_KEY=/' "$translate_env" > "$tmp"
+    fi
+    printf 'GOOGLE_TRANSLATE_API_KEY=%s\n' "$google_key" >> "$tmp"
+    chown root:root "$tmp"
+    chmod 0600 "$tmp"
+    mv -f -- "$tmp" "$translate_env"
+    trap - EXIT
+    systemd-run --quiet --wait --pipe --collect \
+      --unit="gaemi-google-translation-check-$(date +%s)" \
+      -p User=gaemigtp-news -p Group=gaemigtp-news \
+      -p WorkingDirectory="$app" -p EnvironmentFile="$translate_env" \
+      -p TimeoutStartSec=60 \
+      /opt/gaemigtp-news/venv/bin/python -c 'from backend.us_macro_news import translate_google; result=translate_google(["gaemiGTP"]); assert result and result[0]; print("GOOGLE_TRANSLATION_TEST=success")'
+    echo "GAEMI_GOOGLE_TRANSLATE_KEY_INSTALLED=1"
+    ;;
+  cleanup)
   cleanup)
     [[ $# == 0 ]] || fail "unexpected_arguments"
     exec 8>/run/lock/gaemi-gateway.lock

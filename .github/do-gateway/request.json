@@ -1,6 +1,4 @@
 {
-  "operation": "run",
-  "path": "ops/do-gateway/check_google_translation_key_20261203.py",
-  "request_id": "googlekeycheck20261203",
-  "timeout": 90
+  "operation": "upgrade",
+  "path": "ops/do-gateway/gaemi-do-gateway"
 }
