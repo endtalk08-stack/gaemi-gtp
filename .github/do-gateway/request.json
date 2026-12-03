@@ -1,1 +1,1 @@
-{"operation":"restart","unit":"gaemigtp-us-news-ai.timer"}
+{"operation":"run","path":"ops/do-gateway/check_us_ai_timer_next_20261203.py","request_id":"checkusaitimernext20261203b","timeout":60}
