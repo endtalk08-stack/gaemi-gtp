@@ -98,16 +98,13 @@
       const lines = Array.isArray(story.lines) ? story.lines.filter(Boolean) : [];
       const related = [];
       const relatedKeys = new Set();
-      [...(String(story.tag || '').startsWith('#') ? [story.tag] : []), ...(story.hashtags || [])]
-        .filter(Boolean).forEach(value => {
-          const label = String(value).trim().replace(/^#?/, '#').replace(/\s+/g, ' ');
-          // Compare without whitespace so compact legacy tags and spaced labels are one issue.
-          const key = label.replace(/^#/, '').replace(/\s+/g, '').toLocaleLowerCase();
-          if (key && !relatedKeys.has(key)) {
-            relatedKeys.add(key);
-            related.push(label);
-          }
-        });
+      // One story is one issue. Its hashtags are supporting keywords, not separate issues.
+      const label = String(story.tag || '').trim().replace(/^#?/, '#').replace(/\s+/g, ' ');
+      const key = label.replace(/^#/, '').replace(/\s+/g, '').toLocaleLowerCase();
+      if (key) {
+        relatedKeys.add(key);
+        related.push(label);
+      }
       return {
         id: legacy ? 'ai:' + item.symbol : 'ai:' + item.symbol + ':' + story.type + ':' + index,
         category: '움직임', title: lines[0] || '',
