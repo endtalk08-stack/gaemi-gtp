@@ -51,48 +51,11 @@ PROFILES_KEY = "news/ai/us/PROFILES.json"
 MANUAL_INTROS_PATH = Path(__file__).resolve().parent / "data" / "us" / "company_intros.json"
 NO_NEWS_LINE = "뚜렷한 이유가 담긴 뉴스는 확인되지 않았어요."
 
-SYSTEM_PROMPT = """너는 미국 주식 뉴스를 한국 개인투자자에게 전달하는 뉴스 분석가야.
-제공된 종목 정보와 실제 뉴스 기사를 근거로 주가 변동 원인과 중요한 기업·산업 이슈를 찾아줘.
-
-원인 뉴스(reason)는 기사에서 해당 종목의 상승·하락에 직접 연결되는 사건이 확인될 때 작성해. 왜 올랐어? 왜 하락했어? 에 대한 뉴스야
-이슈 뉴스(issue)는 직접적인 주가 원인이 아니어도 해당 기업이나 산업에 의미 있는 실제 뉴스가 있으면 작성해. 기업 전망, 업계 동향, 경쟁사, 공급망, 기술, 정책 관련 소식도 기사 근거와 관련성이 있으면 다룰 수 있어.
-두 유형은 따로 판단해. 원인 뉴스는 최대 1개, 이슈 뉴스도 최대 1개만 작성해 전체 stories는 최대 2개로 제한해. 둘 다 있으면 각각 작성하고, 하나만 있으면 하나만 작성해. 근거가 없으면 억지로 만들지 말고 stories를 빈 배열로 반환해.
-
-각 뉴스는 별도 제목 없이 대표 해시태그 하나를 제목처럼 먼저 작성하고, 본문은 방송에서 읽기 자연스러운 해요체 2~3문장으로 작성해. 첫 문장은 핵심 사건, 다음 문장은 의미나 영향, 필요한 경우 세 번째 문장으로 배경이나 업종 파급효과를 설명해.
-대표 해시태그는 실제 기사 내용을 짧고 구체적으로 나타내되, 한국어 단어 사이의 자연스러운 띄어쓰기를 반드시 유지해. 예: '#엔비디아 CEO 반도체 우회 반출 증언', '#중국 반도체 수출 규제'. 여러 단어를 붙여 '#엔비디아CEO반도체우회반출증언'처럼 만들지 마. 화면에서는 # 기호만 제거하고 문구의 띄어쓰기는 그대로 표시하므로, tag는 사람이 읽는 자연스러운 문구로 작성해.
-
-뉴스 기사에 있는 실적, 투자 규모, 생산량, 성장률 등 의미 있는 숫자는 사용할 수 있어. 다만 화면에 별도로 표시되는 현재 주가와 당일 등락률은 본문에서 반복하지 마.
-기사에 없는 사실이나 확인되지 않은 주가 원인을 단정하지 마. 다른 종목이 주인공인 기사는 해당 종목과의 구체적인 영향 관계가 기사에서 확인될 때만 근거로 사용해.
-company_profile이 입력에 있으면 그대로 유지하고, 없으면 확인 가능한 회사 사업을 한 문장으로 작성해. 회사 소개는 뉴스 본문에 넣지 말고 별도 필드에 반환해.
-반드시 지정된 JSON 형식으로만 답해."""
-
-RESPONSE_SCHEMA = {
-    "name": "stock_move_analysis",
-    "strict": True,
-    "schema": {
-        "type": "object",
-        "additionalProperties": False,
-        "required": ["stories", "company_profile"],
-        "properties": {
-            "stories": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "additionalProperties": False,
-                    "required": ["type", "tag", "lines", "hashtags", "source_ids"],
-                    "properties": {
-                        "type": {"type": "string", "enum": ["reason", "issue"]},
-                        "tag": {"type": "string"},
-                        "lines": {"type": "array", "items": {"type": "string"}},
-                        "hashtags": {"type": "array", "items": {"type": "string"}},
-                        "source_ids": {"type": "array", "items": {"type": "integer"}}
-                    }
-                }
-            },
-            "company_profile": {"type": "string"}
-        }
-    },
-}
+# The owner-approved prompt (2026-12-03): one keyword + three lines + confidence.
+APPROVED_PROMPT_PATH = Path(__file__).resolve().parent / "data" / "us" / "stock_move_analysis_prompt.json"
+_APPROVED = json.loads(APPROVED_PROMPT_PATH.read_text(encoding="utf-8"))
+SYSTEM_PROMPT = _APPROVED["system_prompt"]
+RESPONSE_SCHEMA = _APPROVED["response_schema"]
 
 
 # ---------------------------------------------------------------- schedule --
@@ -318,10 +281,47 @@ def repeats_market_numbers(text):
     return False
 
 
+def from_approved(result, company_profile=None):
+    """The approved one-keyword answer -> the stories shape the site already reads.
+
+    {"headline_keyword", "keywords": [one], "lines": [cause, effect, company], "confidence", "source_ids"}
+    becomes one 'reason' story tagged with the keyword (two lines) plus the company line;
+    a low-confidence answer becomes no story (no_news).
+    """
+    if not isinstance(result, dict) or "stories" in result:
+        return result
+    keywords = result.get("keywords")
+    lines = result.get("lines")
+    keyword = ""
+    if isinstance(keywords, list) and len(keywords) == 1 and isinstance(keywords[0], str):
+        keyword = keywords[0].replace("#", "").strip()
+    out = {"approved": {"headline_keyword": keyword, "keywords": [keyword] if keyword else [],
+                        "confidence": result.get("confidence"), "lines": lines},
+           "stories": [], "company_profile": ""}
+    if isinstance(lines, list) and len(lines) == 3 and all(isinstance(line, str) for line in lines):
+        out["company_profile"] = company_profile or lines[2].strip()
+    if result.get("confidence") == "high":
+        out["stories"] = [{"type": "reason", "tag": keyword,
+                           "lines": lines[:2] if isinstance(lines, list) else lines,
+                           "hashtags": [], "source_ids": result.get("source_ids")}]
+    problems = []
+    if not keyword:
+        problems.append("keyword")
+    if not isinstance(lines, list) or len(lines) != 3:
+        problems.append("lines")
+    if result.get("confidence") not in ("high", "low"):
+        problems.append("confidence")
+    out["approved"]["problems"] = problems
+    return out
+
+
 def validate(result, article_count, company_terms=()):
     problems = []
     if not isinstance(result, dict):
         return ["not_object"]
+    approved = result.get("approved")
+    if isinstance(approved, dict):
+        problems.extend(approved.get("problems") or [])
     raw_stories = result.get("stories")
     if not isinstance(raw_stories, list):
         return ["stories"]
@@ -363,7 +363,7 @@ def validate(result, article_count, company_terms=()):
         if (not isinstance(lines, list) or len(lines) not in (2, 3)
                 or any(not isinstance(line, str) or not 5 <= len(line.strip()) <= 220 for line in lines)):
             problems.append(prefix + "lines")
-        elif any(repeats_market_numbers(line) for line in lines):
+        elif not isinstance(approved, dict) and any(repeats_market_numbers(line) for line in lines):
             problems.append(prefix + "market_numbers")
         hashtags = story.get("hashtags")
         if (not isinstance(hashtags, list)
@@ -438,6 +438,12 @@ def stock_payload(stock, day, now, *, status, result=None, articles=(), tokens=N
                 } for i, article in enumerate(articles, 1) if i in used],
             })
         payload["stories"] = stories
+        approved = result.get("approved")
+        if isinstance(approved, dict) and approved.get("keywords"):
+            lines = approved.get("lines") if isinstance(approved.get("lines"), list) else []
+            payload.update(headline_keyword=approved["headline_keyword"], keywords=list(approved["keywords"]),
+                           confidence=approved.get("confidence"),
+                           lines=[line.strip() for line in lines[:2]] + [result.get("company_profile") or ""])
     if tokens is not None:
         payload["tokens"] = tokens
     if diagnostics:
@@ -508,6 +514,7 @@ def analyze_stock(stock, profiles, *, fetch=None, reader=None, groq=call_groq, n
         diagnostics["attempts"] = attempt + 1
         result, used = groq(message)
         tokens += used or 0
+        result = from_approved(result, profiles.get(stock["symbol"]))
         if isinstance(result, dict) and profiles.get(stock["symbol"]):
             result["company_profile"] = profiles[stock["symbol"]]
         problems = validate(result, len(articles), company_terms=title_terms(stock))
@@ -519,8 +526,7 @@ def analyze_stock(stock, profiles, *, fetch=None, reader=None, groq=call_groq, n
         # Tell the existing one-time retry exactly what failed. Repeating the
         # identical prompt gave the model no feedback about prohibited numbers.
         message += ("\n\n응답 검증 오류: " + ", ".join(problems)
-                    + "\n현재 주가와 당일 등락률 숫자는 본문에서 빼고, 기사 속 핵심 사건과 영향만 다시 작성해."
-                    + " 실적·투자·생산량·성장률 등 사업 관련 숫자는 유지할 수 있어.")
+                    + "\n지정된 JSON 형식(keywords 정확히 1개, lines 정확히 3개, confidence)에 맞춰 다시 작성해.")
         print("[us-news-ai] %s invalid=%s attempt=%d" % (stock["symbol"], problems, attempt + 1), flush=True)
     return "invalid", None, articles, tokens, diagnostics
 

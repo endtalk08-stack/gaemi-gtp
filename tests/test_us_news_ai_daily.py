@@ -166,7 +166,7 @@ class MarketNumberTest(unittest.TestCase):
                 fetch=lambda *a, **k: raw, reader=lambda *a, **k: [], groq=groq, now=RUN_AT)
         self.assertEqual((status, tokens, diag["attempts"]), ("ok", 200, 2))
         self.assertIn("story_0_market_numbers", messages[1])
-        self.assertIn("당일 등락률 숫자는 본문에서 빼고", messages[1])
+        self.assertIn("keywords 정확히 1개, lines 정확히 3개", messages[1])
         self.assertEqual(result["stories"], NEWS["stories"])
 
     def test_two_invalid_responses_are_not_published(self):
@@ -376,6 +376,56 @@ class OneKeywordPromptTrialTest(unittest.TestCase):
         self.assertTrue(trial.validate_result(dict(result, hashtags=['#반도체']), 1))
         self.assertTrue(trial.validate_result(dict(result, headline_keyword='공급 확대'), 1))
         self.assertTrue(trial.validate_result(dict(result, lines=['발표했습니다.'] * 3), 1))
+
+
+
+
+class ApprovedPromptTest(unittest.TestCase):
+    """The daily job uses the owner-approved one-keyword prompt saved in backend/data."""
+
+    def stock(self):
+        return {"rank": 1, "symbol": "ANT", "name": "앤스로픽", "price": 91.78, "change_pct": 2.8}
+
+    def articles(self, stock, raw, now=None):
+        return [{"title": "앤트로픽 기업가치 전망", "url": "https://example.com/1", "_published": dt.datetime(2026, 12, 3, tzinfo=dt.timezone.utc),
+                 "source": "x"}]
+
+    def run_one(self, answers):
+        calls = []
+
+        def groq(message):
+            calls.append(message)
+            return answers[min(len(calls), len(answers)) - 1], 100
+        with patch.object(job, "select_articles", self.articles), patch.object(job, "attach_bodies", lambda a, reader=None: a):
+            out = job.analyze_stock(self.stock(), {"ANT": "앤스로픽은 AI 모델을 만드는 회사예요."}, fetch=lambda *a, **k: [{}], groq=groq)
+        return out, calls
+
+    def test_prompt_is_the_saved_approved_one(self):
+        saved = json.loads(job.APPROVED_PROMPT_PATH.read_text(encoding="utf-8"))
+        self.assertEqual((job.SYSTEM_PROMPT, job.RESPONSE_SCHEMA), (saved["system_prompt"], saved["response_schema"]))
+        self.assertIn("keywords는 정확히 1개", job.SYSTEM_PROMPT)
+
+    def test_high_confidence_becomes_one_keyword_story(self):
+        answer = json.loads((Path(__file__).parent / "fixtures" / "us_ai_ant_one_keyword_20261203.json").read_text(encoding="utf-8"))
+        (status, result, articles, tokens, diag), _ = self.run_one([answer])
+        self.assertEqual(status, "ok")
+        payload = job.stock_payload(self.stock(), dt.date(2026, 12, 3), dt.datetime(2026, 12, 3, tzinfo=dt.timezone.utc),
+                                    status=status, result=result, articles=articles, tokens=tokens)
+        self.assertEqual([s["tag"] for s in payload["stories"]], ["#나스닥100 편입 전망"])
+        self.assertEqual(payload["stories"][0]["lines"], answer["lines"][:2])
+        self.assertEqual((payload["headline_keyword"], payload["keywords"], payload["confidence"]),
+                         ("나스닥100 편입 전망", ["나스닥100 편입 전망"], "high"))
+        self.assertEqual(payload["lines"], answer["lines"][:2] + ["앤스로픽은 AI 모델을 만드는 회사예요."])
+
+    def test_low_confidence_is_no_news_and_bad_shape_retries(self):
+        low = {"headline_keyword": "", "keywords": ["실적"], "lines": [job.NO_NEWS_LINE, "b" * 10, "c" * 10],
+               "confidence": "low", "source_ids": []}
+        (status, *_), _ = self.run_one([low])
+        self.assertEqual(status, "no_news")
+        two = {"headline_keyword": "a", "keywords": ["a", "b"], "lines": ["x" * 10] * 3, "confidence": "high", "source_ids": [1]}
+        (status, *_), calls = self.run_one([two, two])
+        self.assertEqual((status, len(calls)), ("invalid", 2))
+        self.assertIn("keyword", calls[1])
 
 
 if __name__ == "__main__":
