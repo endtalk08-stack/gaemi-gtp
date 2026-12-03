@@ -330,13 +330,11 @@
             const symbol = cell.dataset.industrySymbol;
             const item = bySymbol.get(symbol);
             const stories = Array.isArray(item?.stories) ? item.stories : [];
-            // Each story.tag is one related issue. hashtags are keywords belonging to that story,
-            // not additional issues; including both caused duplicate/extra ticker entries.
-            const tags = [...new Map(stories.map(story =>
-              String(story?.tag || '').replace(/^#+/, '').replace(/\s+/g, ' ').trim()
-            ).filter(Boolean).map(tag => [
-              tag.replace(/\s+/g, '').toLocaleLowerCase('ko-KR'), tag
-            ])).values()].slice(0, 2);
+            const tags = [...new Map(stories.flatMap((story) => [
+              story?.tag,
+              ...(Array.isArray(story?.hashtags) ? story.hashtags : [])
+            ]).map(value => String(value || '').replace(/^#+/, '').replace(/\s+/g, ' ').trim())
+              .filter(Boolean).map(tag => [tag.toLocaleLowerCase('ko-KR'), tag])).values()];
             const signature = JSON.stringify(tags);
             if (item?.status === 'ok' && signature === cell.dataset.industryIssueTags) return;
             if (cell._industryIssueTimer) clearInterval(cell._industryIssueTimer);
@@ -348,13 +346,11 @@
             const item = bySymbol.get(symbol);
             if (item?.status !== 'ok') return;
             const stories = Array.isArray(item.stories) ? item.stories : [];
-            // Each story.tag is one related issue. hashtags are keywords belonging to that story,
-            // not additional issues; including both caused duplicate/extra ticker entries.
-            const tags = [...new Map(stories.map(story =>
-              String(story?.tag || '').replace(/^#+/, '').replace(/\s+/g, ' ').trim()
-            ).filter(Boolean).map(tag => [
-              tag.replace(/\s+/g, '').toLocaleLowerCase('ko-KR'), tag
-            ])).values()].slice(0, 2);
+            const tags = [...new Map(stories.flatMap((story) => [
+              story?.tag,
+              ...(Array.isArray(story?.hashtags) ? story.hashtags : [])
+            ]).map(value => String(value || '').replace(/^#+/, '').replace(/\s+/g, ' ').trim())
+              .filter(Boolean).map(tag => [tag.toLocaleLowerCase('ko-KR'), tag])).values()];
             const headline = tags[0] || item.headline || item.headline_keyword || '';
             if (!headline) return;
             const cell = document.createElement('div');

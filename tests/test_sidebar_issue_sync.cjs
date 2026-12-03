@@ -8,6 +8,7 @@ const test = require('node:test');
 const sidebarSource = fs.readFileSync('frontend/shell/left-market-sidebar/market-sidebar.js', 'utf8');
 const stockMarksSource = fs.readFileSync('frontend/shell/left-market-sidebar/stock-marks.js', 'utf8');
 const sidebarCss = fs.readFileSync('frontend/shell/left-market-sidebar/market-sidebar.css', 'utf8');
+const appCss = fs.readFileSync('frontend/css/app.css', 'utf8');
 const analysisSource = fs.readFileSync('frontend/shell/center-chat/analysis-flow.js', 'utf8');
 
 class Element {
@@ -661,6 +662,17 @@ test('industry map reuses shared AI news and expands only rows with stories', ()
   assert.ok(sidebarSource.includes('gaemi:us-news-ai'));
   assert.ok(sidebarSource.includes("row.classList.toggle('industry-map-row-has-news'"));
   assert.ok(sidebarCss.includes('industry-map-row-has-news .industry-map-stocks > .industry-map-stock'));
+  assert.ok(sidebarSource.includes("activeTag = (activeTag + 1) % tags.length"));
+  assert.ok(sidebarSource.includes("}, 5000)"));
+  assert.ok(sidebarSource.includes("clearInterval(cell._industryIssueTimer)"));
+  assert.ok(sidebarSource.includes("cell.dataset.industryIssueTags"));
+  assert.ok(sidebarSource.includes("signature === cell.dataset.industryIssueTags"));
+  assert.ok(sidebarSource.includes("Preserve existing wrappers and their 5-second timers"));
+  assert.ok(sidebarSource.includes("const tags = [...new Map(stories.flatMap((story) => ["));
+  assert.ok(sidebarSource.includes("issue.classList.add('hl-roll', 'industry-map-stock-issue-roll')"));
+  assert.ok(sidebarSource.includes("next.className = 'hl-item hl-item--enter'"));
+  assert.ok(sidebarSource.includes("}, 5000)"));
+  assert.match(appCss, /industry-map-stock-issue\.hl-roll \.hl-item--enter[\s\S]*translateY\(100%\)/);
 });
 
 test('industry rows use whole-row pulse and honor reduced motion', () => {

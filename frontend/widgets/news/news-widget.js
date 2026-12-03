@@ -301,13 +301,8 @@
       const active=favoriteTickers.has(ticker);
       const intro=ai()?.introFor?.(ticker) || '';
       const symbol=String(ticker || '').replace(/^\$/, '').trim().toUpperCase().replace(/\.(?:O|N|K)$/, '');
-      // Prefer the live quote stream; use the same AI snapshot's verified move until
-      // the first live quote arrives so the related-stock row is never blank unnecessarily.
-      const liveChange=liveUsQuotes.get(symbol);
-      const snapshotChange = item.ai?.symbol === symbol && Number.isFinite(item.ai?.change_pct)
-        ? item.ai.change_pct : null;
-      const change = Number.isFinite(liveChange) ? liveChange : snapshotChange;
-      const changeText=Number.isFinite(change) ? (change > 0 ? '+' : '') + change.toFixed(2) + '%' : '시세 대기';
+      const change=liveUsQuotes.get(symbol);
+      const changeText=Number.isFinite(change) ? (change > 0 ? '+' : '') + change.toFixed(2) + '%' : '—';
       const changeTone=Number.isFinite(change) ? (change > 0 ? 'is-up' : change < 0 ? 'is-down' : 'is-flat') : 'is-unavailable';
       return `<div class="gnw-stock-entry"><div class="gnw-stock-item">
         <span class="gnw-stock-name">${escape(ticker)}</span>
