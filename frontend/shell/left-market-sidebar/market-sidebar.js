@@ -315,6 +315,55 @@
       if (!Number.isFinite(value) || Math.abs(value) < 0.005) return { tone: 'is-flat' };
       return value > 0 ? { tone: 'is-up' } : { tone: 'is-down' };
     };
+    // Reuse the exact shared AI-news snapshot already consumed by TOP20.
+    const applyIndustryMapAiNews = (list) => {
+      const loader = window.GaemiGTPUsNewsAi;
+      if (!loader || !list) return;
+      const applySnapshot = () => {
+        const bySymbol = loader.bySymbol();
+        list.querySelectorAll('.industry-map-row').forEach((row) => {
+          const stocks = row.querySelector('.industry-map-stocks');
+          if (!stocks) return;
+          stocks.querySelectorAll('.industry-map-stock-cell-with-issue').forEach((cell) => {
+            const tile = cell.querySelector('.industry-map-stock');
+            if (tile) cell.replaceWith(tile);
+          });
+          stocks.querySelectorAll('.industry-map-stock[data-industry-symbol]').forEach((tile) => {
+            const symbol = tile.dataset.industrySymbol;
+            const item = bySymbol.get(symbol);
+            if (item?.status !== 'ok') return;
+            const stories = Array.isArray(item.stories) ? item.stories : [];
+            const tags = stories.map((story) => String(story?.tag || '').replace(/^#+/, '').trim())
+              .filter(Boolean);
+            const headline = tags.join(' · ') || item.headline || item.headline_keyword || '';
+            if (!headline) return;
+            const cell = document.createElement('div');
+            cell.className = 'industry-map-stock-cell industry-map-stock-cell-with-issue ' +
+              (['is-up', 'is-down', 'is-flat'].find((tone) => tile.classList.contains(tone)) || 'is-flat');
+            cell.dataset.industrySymbol = symbol;
+            const pulse = ['flash-up', 'flash-down', 'flash-flat']
+              .find((className) => tile.classList.contains(className));
+            if (pulse) {
+              cell.classList.add(pulse);
+              tile.classList.remove(pulse);
+            }
+            const issue = document.createElement('div');
+            issue.className = 'industry-map-stock-issue';
+            issue.dataset.industryStockNote = symbol;
+            issue.textContent = headline;
+            issue.title = stories.map((story) => story?.lines?.[0]).filter(Boolean).join(' · ')
+              || item.lines?.[0] || headline;
+            tile.replaceWith(cell);
+            cell.append(tile, issue);
+          });
+          row.classList.toggle('industry-map-row-has-news',
+            Boolean(stocks.querySelector('.industry-map-stock-issue')));
+        });
+      };
+      applySnapshot();
+      loader.load().then(applySnapshot);
+    };
+
     const renderIndustryMapFor = (data, list) => {
       const items = Array.isArray(data?.items) ? data.items : [];
       if (Array.isArray(data?.etf_quotes) && data.etf_quotes.length) {
@@ -537,30 +586,8 @@
               source: 'kiwoom'
             });
           });
-          // Keep the original stock tile untouched. The test headline gets its own
-          // sibling row directly underneath NVIDIA, like the sidebar's third issue line.
-          if (sector.key === 'theme_semiconductors' && industrySymbol(stock.symbol) === 'NVDA') {
-            const stockCell = document.createElement('div');
-            stockCell.className = 'industry-map-stock-cell industry-map-stock-cell-with-issue ' + color.tone;
-            stockCell.dataset.industrySymbol = 'NVDA';
-            // Move any stock-only pulse to the shared outer cell so both visual rows
-            // flash together while retaining one continuous background surface.
-            const stockPulse = ['flash-up', 'flash-down', 'flash-flat']
-              .find((className) => stockTile.className.split(/\s+/).includes(className));
-            if (stockPulse) {
-              stockCell.className += ' ' + stockPulse;
-              stockTile.className = stockTile.className.split(/\s+/)
-                .filter((className) => className !== stockPulse).join(' ');
-            }
-            const issueNote = document.createElement('div');
-            issueNote.className = 'industry-map-stock-issue';
-            issueNote.dataset.industryStockNote = 'nvda-export';
-            issueNote.textContent = '대중국 칩 수출 논란';
-            stockCell.append(stockTile, issueNote);
-            stocks.appendChild(stockCell);
-          } else {
-            stocks.appendChild(stockTile);
-          }
+          // AI news is attached after the shared TOP20 snapshot loads.
+          stocks.appendChild(stockTile);
         });
         // The entire industry row expands together when any stock has a news item.
         // Stocks without news keep an empty second line so all tiles stay aligned.
@@ -571,6 +598,11 @@
         list.appendChild(row);
       });
 
+      applyIndustryMapAiNews(list);
+      if (!list.dataset.aiNewsListenerBound) {
+        window.addEventListener('gaemi:us-news-ai', () => applyIndustryMapAiNews(list));
+        list.dataset.aiNewsListenerBound = 'true';
+      }
       // FLIP: rows that changed rank slide from their previous vertical
       // position to the new one, like a headline list reordering.
       if (previousRowTops.size && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== true) {
