@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/read_us_ai_timer_state_20261203.py","request_id":"readusaitimer20261203","timeout":60}
+{"operation":"deploy","path":"backend/data/us/stock_move_analysis_prompt.json","target":"backend/data/us/stock_move_analysis_prompt.json"}
