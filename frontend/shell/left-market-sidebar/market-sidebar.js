@@ -331,7 +331,7 @@
             const item = bySymbol.get(symbol);
             const stories = Array.isArray(item?.stories) ? item.stories : [];
             const tags = [...new Map(stories.map((story) =>
-              String(story?.tag || '').replace(/^#+/, '').replace(/\\s+/g, ' ').trim())
+              String(story?.tag || '').replace(/^#+/, '').replace(/\s+/g, ' ').trim())
               .filter(Boolean).map(tag => [tag.toLocaleLowerCase('ko-KR'), tag])).values()];
             const signature = JSON.stringify(tags);
             if (item?.status === 'ok' && signature === cell.dataset.industryIssueTags) return;
@@ -345,7 +345,7 @@
             if (item?.status !== 'ok') return;
             const stories = Array.isArray(item.stories) ? item.stories : [];
             const tags = [...new Map(stories.map((story) =>
-              String(story?.tag || '').replace(/^#+/, '').replace(/\\s+/g, ' ').trim())
+              String(story?.tag || '').replace(/^#+/, '').replace(/\s+/g, ' ').trim())
               .filter(Boolean).map(tag => [tag.toLocaleLowerCase('ko-KR'), tag])).values()];
             const headline = tags[0] || item.headline || item.headline_keyword || '';
             if (!headline) return;
