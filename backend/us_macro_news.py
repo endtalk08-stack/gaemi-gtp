@@ -43,11 +43,9 @@ SUMMARY_TRIES = 3
 MAX_AGE = dt.timedelta(days=3)
 # Wire headlines (FinancialJuice) are only worth showing while they are fresh.
 WIRE_MAX_AGE = dt.timedelta(hours=6)
+# Company wire headlines in these 소분류 are skipped: our own news writes them.
+OWN_NEWS_CATEGORIES = ("실적", "투자의견")
 REPEAT_WINDOW = dt.timedelta(hours=6)
-# Translation budget: the translator's monthly free limit spread over 31 days.
-BUDGET_DAYS = 31
-DEFAULT_MONTHLY_LIMIT = 500000
-KST = dt.timezone(dt.timedelta(hours=9))
 USER_AGENT = "Mozilla/5.0 (compatible; gaemiGTP-news/1.0)"
 
 # Celebrations, ceremonies and people news that never move markets.
@@ -149,6 +147,11 @@ def parse_feed(raw, source, category, rule, now, summary=False):
         if rule == "rules":
             labels = news_rules.classify(title)
             if labels is None:
+                continue
+            # Company headlines stay (products, deals, lawsuits, M&A ...: only this wire has them),
+            # except 실적 and 투자의견, which our own news already covers (owner decision).
+            # Apply this before translation so excluded stories consume no translation budget.
+            if labels.get("tickers") and labels.get("category") in OWN_NEWS_CATEGORIES:
                 continue
             key = news_rules.repeat_key(title)
             title = news_rules.strip_title(title)
@@ -278,43 +281,12 @@ def add_summaries(rows, fetcher=fetch):
             print("[us-macro-news] page_error %s %s" % (row["url"], type(exc).__name__), flush=True)
 
 
-def deepl_usage(*, api_key=None, opener=urllib.request.urlopen):
-    """DeepL's own counter for this billing period: (characters used, monthly limit)."""
-    api_key = (api_key or os.environ.get("DEEPL_API_KEY", "")).strip()
-    if not api_key:
-        raise RuntimeError("deepl_key_missing")
-    host = "api-free.deepl.com" if api_key.endswith(":fx") else "api.deepl.com"
-    request = urllib.request.Request("https://%s/v2/usage" % host, headers={
-        "Authorization": "DeepL-Auth-Key " + api_key, "User-Agent": "gaemiGTP-news/1.0"})
-    with opener(request, timeout=20) as response:
-        data = json.load(response)
-    return int(data["character_count"]), int(data["character_limit"])
-
-
-def translation_allowance(state, now, usage=deepl_usage):
-    """Characters we may still translate today: monthly limit / 31 per KST day, and never past
-    what is left of the month. Updates state["translate_budget"] for the new day."""
-    day = now.astimezone(KST).date().isoformat()
-    budget = state.get("translate_budget") if isinstance(state.get("translate_budget"), dict) else {}
-    if budget.get("day") != day:
-        budget = {"day": day, "chars": 0, "limit": budget.get("limit") or DEFAULT_MONTHLY_LIMIT}
-    month_left = None
-    try:
-        used, limit = usage()
-        if limit > 0:
-            budget["limit"] = limit
-            month_left = max(0, limit - used)
-    except Exception as exc:
-        print("[us-macro-news] usage_unavailable=%s" % (str(exc) or type(exc).__name__), flush=True)
-    state["translate_budget"] = budget
-    allowance = max(0, budget["limit"] // BUDGET_DAYS - budget["chars"])
-    return min(allowance, month_left) if month_left is not None else allowance
-
-
 def run(now=None, *, collector=collect, translator=translate, upload=upload_json, state_path=STATE_PATH,
-        page_fetcher=fetch, usage=deepl_usage):
+        page_fetcher=fetch):
     now = now or dt.datetime.now(dt.timezone.utc)
     state = read_state(state_path)
+    # Legacy local budgets could block Google before its Cloud quota was checked.
+    state.pop("translate_budget", None)
     items = [row for row in state.get("items") or [] if isinstance(row, dict) and row.get("id")]
     known = {row["id"] for row in items}
     fresh, seen = [], set()
@@ -354,27 +326,9 @@ def run(now=None, *, collector=collect, translator=translate, upload=upload_json
             write_state(dict(state, items=items), state_path)
         print("[us-macro-news] no_new_items", flush=True)
         return {"status": "unchanged", "new": 0}
-    # Daily translation budget: official sources first, then wire headlines newest first.
-    allowance = translation_allowance(state, now, usage)
+    # Provider APIs enforce their own quotas; DeepL first, Google Cloud as fallback.
     fresh = [r for r in fresh if r.get("source") != "FinancialJuice"] + sorted(
         [r for r in fresh if r.get("source") == "FinancialJuice"], key=lambda r: r["published_at"], reverse=True)
-    chosen_fresh, chosen_todo, spend = [], [], 0
-    for row in todo:
-        if spend + len(row["summary_en"]) <= allowance:
-            chosen_todo.append(row)
-            spend += len(row["summary_en"])
-        else:
-            row.pop("summary_en", None)
-    for row in fresh:
-        if spend + len(row["title_en"]) <= allowance:
-            chosen_fresh.append(row)
-            spend += len(row["title_en"])
-    skipped = len(fresh) - len(chosen_fresh)
-    fresh, todo = chosen_fresh, chosen_todo
-    if not fresh and not todo:
-        write_state(dict(state, items=items), state_path)
-        print("[us-macro-news] daily_budget_used skipped=%d allowance=%d" % (skipped, allowance), flush=True)
-        return {"status": "budget", "new": 0}
     texts = [row["title_en"] for row in fresh] + [row["summary_en"] for row in todo]
     try:
         korean, provider = translator(texts)
@@ -391,11 +345,9 @@ def run(now=None, *, collector=collect, translator=translate, upload=upload_json
     items = sorted(items + fresh, key=lambda r: r["published_at"], reverse=True)[:KEEP_ITEMS]
     upload({"ok": True, "generated_at": now.isoformat(), "items": items}, OBJECT_KEY)
     state["items"] = items
-    state["translate_budget"]["chars"] += sum(len(t) for t in texts)
     write_state(state, state_path)
-    print("[us-macro-news] published new=%d summaries=%d total=%d chars=%d today=%d/%d skipped=%d translator=%s" % (
-        len(fresh), len(todo), len(items), sum(len(t) for t in texts), state["translate_budget"]["chars"],
-        state["translate_budget"]["limit"] // BUDGET_DAYS, skipped, provider), flush=True)
+    print("[us-macro-news] published new=%d summaries=%d total=%d chars=%d translator=%s" % (
+        len(fresh), len(todo), len(items), sum(len(t) for t in texts), provider), flush=True)
     return {"status": "published", "new": len(fresh)}
 
 
