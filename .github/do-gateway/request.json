@@ -1,3 +1,5 @@
 {
-  "operation": "set-google-translation-key"
+  "operation": "logs",
+  "unit": "gaemigtp-us-macro-news.service",
+  "lines": 100
 }
