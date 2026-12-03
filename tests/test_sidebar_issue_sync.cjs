@@ -665,6 +665,13 @@ test('market list keeps readable original font sizes', () => {
 });
 
 
+test('industry row expands all stock tiles together only when a news item exists', () => {
+  assert.match(sidebarSource, /stocks\.querySelector\('\.industry-map-stock-issue'\)/);
+  assert.match(sidebarSource, /row\.classList\.add\('industry-map-row-has-news'\)/);
+  assert.match(sidebarCss, /\.industry-map-row-has-news \.industry-map-stocks > \.industry-map-stock\s*\{[^}]*min-height:\s*56px[\s\S]*padding-bottom:\s*28px/);
+  assert.ok(!sidebarCss.includes('#marketIndustryMap .industry-map-stocks > .industry-map-stock::after'));
+});
+
 test('industry rows use whole-row pulse and honor reduced motion', () => {
   assert.ok(sidebarCss.includes('.industry-map-row.industry-map-row-flash-up > .industry-map-sector'));
   assert.ok(sidebarCss.includes('.industry-map-row.industry-map-row-flash-down .industry-map-stock'));
