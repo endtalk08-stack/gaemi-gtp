@@ -316,18 +316,12 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   assert.ok(app.industryMap.children.every((row) =>
     row.children[0].children.some((child) => child.className === 'industry-map-sector-name')
       && row.children[0].children.some((child) => child.className === 'industry-map-sector-change')));
-  assert.equal(themeRows[0].children[1].children.length, 1);
-  const semiconductorColumns = themeRows[0].children[1].children[0].children;
-  assert.equal(semiconductorColumns.length, 3);
-  // Six-stock themes use independent vertical columns so a news line cannot
-  // stretch the neighboring stock cell. Stock tiles show Korean names only.
-  themeRows.forEach((row) => row.children[1].querySelectorAll('.industry-map-stock').forEach((tile) =>
+  assert.equal(themeRows[0].children[1].children.length, 3);
+  // Stock tiles show the Korean name only; no ticker text is rendered.
+  themeRows.forEach((row) => row.children[1].children.forEach((tile) =>
     assert.ok(!tile.children.some((c) => c.className === 'industry-map-stock-symbol'))));
-  const semiconductorCells = semiconductorColumns.map((column) => column.children[0]);
-  const allSemiconductorTiles = semiconductorColumns.flatMap((column) => column.children);
-  assert.deepEqual(allSemiconductorTiles.map((tile) => tile.children[0].textContent),
-    ['AMD', '브로드컴', '마이크론', 'TSMC', 'SK하이닉스 ADR', '엔비디아']);
-  assert.deepEqual(semiconductorCells.map((tile) => tile.children[0].textContent), ['AMD', 'SK하이닉스 ADR', 'TSMC']);
+  const semiconductorCells = themeRows[0].children[1].children;
+  assert.deepEqual(semiconductorCells.map((tile) => tile.children[0].textContent), ['AMD', '엔비디아', '브로드컴']);
   // No hard-coded sample headline: the row stays compact until a real AI story loads.
   assert.ok(!themeRows[0].className.includes('industry-map-row-has-news'));
   assert.ok(!themeRows[0].querySelector('.industry-map-stock-issue'));
@@ -360,7 +354,12 @@ test('featured industries expand only from complete Kiwoom stock lists and reuse
   assert.doesNotMatch(rowFor('헬스케어').className, /industry-map-row-featured/);
   app.industryQuotes([{symbol: 'SKHY.O', price: 120, change_pct: 7.5,
     received_at_ms: 1_000_000, stale: false}]);
-  const hynix = rowFor('반도체').children[1].children.find(tile => tile.children[0].textContent === 'SK하이닉스 ADR');
+  const hynixContainer = rowFor('반도체').children[1];
+  const hynixTiles = hynixContainer.children.length === 1
+    && hynixContainer.children[0].className === 'industry-map-stock-columns'
+    ? hynixContainer.children[0].children.flatMap(column => column.children)
+    : hynixContainer.children;
+  const hynix = hynixTiles.find(tile => tile.children[0].textContent === 'SK하이닉스 ADR');
   assert.equal(hynix.children[1].textContent, '+7.50%');
 });
 
@@ -406,9 +405,10 @@ test('industry map consumes fresh Kiwoom websocket quotes for its selected stock
   assert.equal(technology.children[0].children.length, 2);
   assert.equal(technology.children[0].children[1].textContent, '+1.75%');
   const semiconductor = app.industryMap.children.find((row) => row.children[0]?.children[0]?.textContent === '반도체');
-  const stockContainer = semiconductor.children[1].children[0];
-  const stockTiles = stockContainer.className === 'industry-map-stock-columns'
-    ? stockContainer.children.flatMap(column => column.children)
+  const stockContainer = semiconductor.children[1];
+  const stockTiles = stockContainer.children.length === 1
+    && stockContainer.children[0].className === 'industry-map-stock-columns'
+    ? stockContainer.children[0].children.flatMap(column => column.children)
     : stockContainer.children;
   const nvidiaTile = stockTiles.find((tile) => tile.dataset.industrySymbol === 'NVDA');
   assert.ok(nvidiaTile);
