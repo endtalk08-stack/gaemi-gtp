@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/read_industry_vs_top100_20261204.py","request_id":"readindustryvstop10020261204","timeout":60}
+{"operation":"run","path":"ops/do-gateway/read_industry_cap_rank_20261204.py","request_id":"readindustrycaprank20261204","timeout":60}
