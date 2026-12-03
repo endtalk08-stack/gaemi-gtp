@@ -526,7 +526,21 @@
           empty.textContent = '상위 종목 데이터 없음';
           stocks.appendChild(empty);
         }
-        ranked.forEach((stock) => {
+        // Six-stock rows use three independent vertical columns. A news line
+        // can then grow only its own stock cell without stretching neighbors.
+        const stockColumns = ranked.length > 3
+          ? (() => {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'industry-map-stock-columns';
+            const columns = Array.from({ length: 3 }, () => {
+              const column = document.createElement('div');
+              column.className = 'industry-map-stock-column';
+              wrapper.appendChild(column);
+              return column;
+            });
+            return { wrapper, columns };
+          })() : null;
+        ranked.forEach((stock, stockIndex) => {
           const live = industryQuoteFor(stock.symbol);
           const pct = live && Number.isFinite(live.change_pct) ? live.change_pct
             : stock.hideChange ? null : Number.isFinite(stock.change_pct) ? stock.change_pct : null;
@@ -576,8 +590,10 @@
             });
           });
           // AI news is attached after the shared TOP20 snapshot loads.
-          stocks.appendChild(stockTile);
+          if (stockColumns) stockColumns.columns[stockIndex % 3].appendChild(stockTile);
+          else stocks.appendChild(stockTile);
         });
+        if (stockColumns) stocks.appendChild(stockColumns.wrapper);
         row.append(heading, stocks);
         list.appendChild(row);
       });
