@@ -330,8 +330,9 @@
             const symbol = cell.dataset.industrySymbol;
             const item = bySymbol.get(symbol);
             const stories = Array.isArray(item?.stories) ? item.stories : [];
-            const tags = [...new Set(stories.map((story) =>
-              String(story?.tag || '').replace(/^#+/, '').trim()).filter(Boolean))];
+            const tags = [...new Map(stories.map((story) =>
+              String(story?.tag || '').replace(/^#+/, '').replace(/\\s+/g, ' ').trim())
+              .filter(Boolean).map(tag => [tag.toLocaleLowerCase('ko-KR'), tag])).values()];
             const signature = JSON.stringify(tags);
             if (item?.status === 'ok' && signature === cell.dataset.industryIssueTags) return;
             if (cell._industryIssueTimer) clearInterval(cell._industryIssueTimer);
@@ -343,8 +344,9 @@
             const item = bySymbol.get(symbol);
             if (item?.status !== 'ok') return;
             const stories = Array.isArray(item.stories) ? item.stories : [];
-            const tags = [...new Set(stories.map((story) =>
-              String(story?.tag || '').replace(/^#+/, '').trim()).filter(Boolean))];
+            const tags = [...new Map(stories.map((story) =>
+              String(story?.tag || '').replace(/^#+/, '').replace(/\\s+/g, ' ').trim())
+              .filter(Boolean).map(tag => [tag.toLocaleLowerCase('ko-KR'), tag])).values()];
             const headline = tags[0] || item.headline || item.headline_keyword || '';
             if (!headline) return;
             const cell = document.createElement('div');
@@ -361,14 +363,17 @@
             const issue = document.createElement('div');
             issue.className = 'industry-map-stock-issue';
             issue.dataset.industryStockNote = symbol;
-            issue.textContent = headline;
+            issue.classList.add('hl-roll', 'industry-map-stock-issue-roll');
+            issue.setAttribute('aria-live', 'polite');
             issue.title = tags.join(' · ') || stories.map((story) => story?.lines?.[0]).filter(Boolean).join(' · ')
               || item.lines?.[0] || headline;
-            issue.setAttribute('aria-live', 'polite');
+            const first = document.createElement('span');
+            first.className = 'hl-item';
+            first.textContent = headline;
+            issue.appendChild(first);
             tile.replaceWith(cell);
             cell.append(tile, issue);
-            // Test mode: rotate multiple related-issue tags like the headline ticker.
-            // One tag stays static; two or more advance every five seconds.
+            // Match the headline widget: the next issue rises from below every five seconds.
             if (tags.length > 1) {
               let activeTag = 0;
               cell._industryIssueTimer = setInterval(() => {
@@ -377,9 +382,16 @@
                   return;
                 }
                 activeTag = (activeTag + 1) % tags.length;
-                issue.classList.add('is-switching');
-                issue.textContent = tags[activeTag];
-                window.setTimeout(() => issue.classList.remove('is-switching'), 180);
+                const next = document.createElement('span');
+                next.className = 'hl-item hl-item--enter';
+                next.textContent = tags[activeTag];
+                issue.querySelectorAll('.hl-item').forEach(old => {
+                  old.classList.add('hl-item--leave');
+                  window.setTimeout(() => old.remove(), 600);
+                });
+                issue.appendChild(next);
+                window.requestAnimationFrame(() => window.requestAnimationFrame(() =>
+                  next.classList.remove('hl-item--enter')));
               }, 5000);
             }
           });
