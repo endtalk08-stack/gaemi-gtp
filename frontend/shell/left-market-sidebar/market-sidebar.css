@@ -550,7 +550,7 @@
   background: transparent;
   color: #aeb4be;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 800;
   line-height: 1.15;
   text-align: left;
   white-space: nowrap;
@@ -729,3 +729,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Sector (ETF) tiles: name and change sit together in the middle, e.g. "반도체 +5.42%". */
+#marketIndustryMap .industry-map-sector { justify-content: center; }
+#marketIndustryMap .industry-map-sector > .industry-map-sector-name { flex: 0 1 auto; }
+#marketIndustryMap .industry-map-sector > .industry-map-sector-change { margin-inline: 0; }
