@@ -320,7 +320,6 @@
       const loader = window.GaemiGTPUsNewsAi;
       if (!loader || !list) return;
       const applySnapshot = () => {
-        const bySymbol = loader.bySymbol();
         list.querySelectorAll('.industry-map-row').forEach((row) => {
           const stocks = row.querySelector('.industry-map-stocks');
           if (!stocks) return;
@@ -330,13 +329,7 @@
           });
           stocks.querySelectorAll('.industry-map-stock[data-industry-symbol]').forEach((tile) => {
             const symbol = tile.dataset.industrySymbol;
-            const item = bySymbol.get(symbol);
-            if (item?.status !== 'ok') return;
-            const stories = Array.isArray(item.stories) ? item.stories : [];
-            const tags = stories.map((story) => String(story?.tag || '').replace(/^#+/, '').trim())
-              .filter(Boolean);
-            const headline = tags.join(' · ') || item.headline || item.headline_keyword || '';
-            if (!headline) return;
+            if (!loader.keywordsFor(symbol).length) return;
             const cell = document.createElement('div');
             cell.className = 'industry-map-stock-cell industry-map-stock-cell-with-issue ' +
               (['is-up', 'is-down', 'is-flat'].find((tone) => tile.classList.contains(tone)) || 'is-flat');
@@ -350,9 +343,7 @@
             const issue = document.createElement('div');
             issue.className = 'industry-map-stock-issue';
             issue.dataset.industryStockNote = symbol;
-            issue.textContent = headline;
-            issue.title = stories.map((story) => story?.lines?.[0]).filter(Boolean).join(' · ')
-              || item.lines?.[0] || headline;
+            loader.renderKeyword(issue, symbol);
             tile.replaceWith(cell);
             cell.append(tile, issue);
           });
@@ -744,23 +735,15 @@
       draggedRow = null;
     });
 
-    // 개미지티피 article title on the third line of each TOP20 row (no icon).
+    // Share the same 24-hour AI keyword rotation with the portable industry map.
     const applyAiHeadlines = () => {
       const loader = window.GaemiGTPUsNewsAi;
       if (!loader || !list || market !== 'us' || tab !== 'value') return;
       loader.load().then(() => {
-        const bySymbol = loader.bySymbol();
         list.querySelectorAll(':scope > button[data-original-index]').forEach((button) => {
           const issue = button.querySelector('[data-stock-issue]');
-          const item = bySymbol.get(button.dataset.stockSymbol);
-          if (!issue || item?.status !== 'ok') return;
-          const stories = Array.isArray(item.stories) ? item.stories : [];
-          const storyTags = stories.map(story => String(story?.tag || '').replace(/^#+/, '').trim()).filter(Boolean);
-          issue.textContent = storyTags.length
-            ? storyTags.join(' · ')
-            : (item.headline || item.headline_keyword || '');
-          issue.title = stories.map(story => story?.lines?.[0]).filter(Boolean).join(' · ')
-            || item.lines?.[0] || '';
+          if (!issue) return;
+          loader.renderKeyword(issue, button.dataset.stockSymbol);
         });
       });
     };
@@ -963,7 +946,7 @@
           issue.dataset.stockIssue = 'true';
           issue.className = 'font-semibold text-[#64748b] dark:text-[#a1a1aa] text-right truncate';
           issue.style.fontSize = '13px';
-          issue.textContent = sidebarIssueTitle(item.issue_headline);
+          issue.textContent = market === 'us' ? '' : sidebarIssueTitle(item.issue_headline);
           thirdRow.append(issue);
           content.append(top, secondRow, thirdRow);
           button.append(grip, stockMark(item), content);
@@ -1198,6 +1181,7 @@
       const detail = event.detail || {};
       const name = String(detail.name || '').trim();
       if (!name || tab !== 'value') return;
+      if (market === 'us') { applyAiHeadlines(); return; }
       if (detail.market && detail.market !== market) return;
       const button = [...list.querySelectorAll(':scope > button[data-original-index]')]
         .find((row) => row.dataset.stockName === name &&

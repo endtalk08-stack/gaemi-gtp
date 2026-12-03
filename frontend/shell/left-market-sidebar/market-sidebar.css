@@ -720,3 +720,12 @@
     animation: none !important;
   }
 }
+
+/* One clipped line for both stock keyword surfaces, including moved widgets. */
+.ai-stock-keyword { position: relative; overflow: hidden; }
+.ai-stock-keyword-line {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

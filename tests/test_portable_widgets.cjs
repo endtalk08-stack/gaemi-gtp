@@ -470,7 +470,7 @@ test('left sidebar keeps all market tabs and restores moved widgets after refres
   const marketSidebar = readFileSync('frontend/shell/left-market-sidebar/market-sidebar.js', 'utf8');
   assert.equal(marketSidebar.includes('시장 시세'), false);
   assert.match(marketSidebar, /const showListHeading = tab === 'value'/);
-  assert.match(html, /market-sidebar\.js\?v=20261202-nvda-layout-test-v8/);
+  assert.match(html, /market-sidebar\.js\?v=20261203-ai-keyword-rotation/);
   assert.match(html, /widget-dock\.js\?v=20261201-plugin-add-no-switch-v2/);
   secondDom.window.close();
 });
