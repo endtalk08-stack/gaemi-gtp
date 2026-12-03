@@ -580,11 +580,6 @@
           // AI news is attached after the shared TOP20 snapshot loads.
           stocks.appendChild(stockTile);
         });
-        // The entire industry row expands together when any stock has a news item.
-        // Stocks without news keep an empty second line so all tiles stay aligned.
-        if (stocks.querySelector('.industry-map-stock-issue')) {
-          row.classList.add('industry-map-row-has-news');
-        }
         row.append(heading, stocks);
         list.appendChild(row);
       });
