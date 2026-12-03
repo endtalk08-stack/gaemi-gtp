@@ -349,6 +349,13 @@
           });
           row.classList.toggle('industry-map-row-has-news',
             Boolean(stocks.querySelector('.industry-map-stock-issue')));
+          // Only the line of three stocks that holds a news story grows to two lines;
+          // the other line of a two-line (featured) industry stays one line high.
+          const cells = [...stocks.children];
+          const newsLines = new Set(cells.map((cell, index) =>
+            cell.classList.contains('industry-map-stock-cell-with-issue') ? Math.floor(index / 3) : -1));
+          cells.forEach((cell, index) => cell.classList.toggle('industry-map-stock-news-line',
+            newsLines.has(Math.floor(index / 3)) && cell.classList.contains('industry-map-stock')));
         });
       };
       applySnapshot();
