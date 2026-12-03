@@ -498,14 +498,12 @@
   text-align: left;
 }
 .industry-map-stock .industry-map-stock-logo.market-stock-logo { display: none; }
-/* Only rows containing news expand. Every stock in that row reserves the same
-   second line, while rows without news retain their compact one-line height. */
-#marketIndustryMap .industry-map-row-has-news .industry-map-stocks > .industry-map-stock {
-  min-height: 56px;
-  padding-bottom: 28px;
-}
-#marketIndustryMap .industry-map-row-has-news .industry-map-stock-cell-with-issue {
-  min-height: 56px;
+/* Keep the existing four-column sector / three-column stock-cell grid.
+   Only a stock with AI news grows to its own second line; neighboring stock
+   tiles stay compact and align to the top of their individual grid cells. */
+#marketIndustryMap .industry-map-stocks > .industry-map-stock,
+#marketIndustryMap .industry-map-stocks > .industry-map-stock-cell-with-issue {
+  align-self: start;
 }
 
 .industry-map-stock-logo .market-stock-logo-image { width: 16px; height: 16px; }
@@ -516,10 +514,12 @@
 #marketIndustryMap .industry-map-stock-cell-with-issue {
   --industry-tile-bg: var(--gtp-surface);
   display: grid;
-  grid-template-rows: minmax(32px, auto) 24px;
+  grid-template-rows: 32px 24px;
   gap: 0;
+  width: 100%;
+  height: 56px;
   min-width: 0;
-  align-self: stretch;
+  align-self: start;
   overflow: hidden;
   border-radius: 2px;
   background-color: var(--industry-tile-bg);
