@@ -369,6 +369,9 @@ class OneKeywordPromptTrialTest(unittest.TestCase):
         numeric = dict(result, keywords=['나스닥100 편입 전망'], headline_keyword='나스닥100 편입 전망',
                        lines=['나스닥100 편입이 예상된다는 소식이에요.', '기사에서는 100억 달러 규모의 수요를 예상했어요.', '인공지능 모델을 개발하는 기업이에요.'])
         self.assertEqual(trial.validate_result(numeric, 1), [])
+        approved = json.loads((path.parents[2] / 'backend/data/us/stock_move_analysis_prompt.json').read_text())
+        self.assertEqual(approved['system_prompt'], trial.PROMPT)
+        self.assertEqual(approved['response_schema'], trial.SCHEMA)
         self.assertTrue(trial.validate_result(dict(result, keywords=['목표가 상향', '서버 수요']), 1))
         self.assertTrue(trial.validate_result(dict(result, hashtags=['#반도체']), 1))
         self.assertTrue(trial.validate_result(dict(result, headline_keyword='공급 확대'), 1))

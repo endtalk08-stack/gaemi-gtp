@@ -409,3 +409,22 @@ test('actual ANT response displays both complete original stories and its separa
     root.querySelector('[data-gnw-back]').click();
   }
 });
+
+test('approved single-keyword ANT analysis has one news row, one issue label, and saved company intro', async t => {
+  const raw = JSON.parse(read('tests/fixtures/us_ai_ant_one_keyword_20261203.json'));
+  const originalLength = snapshot.items.length;
+  const savedIntro = '앤트로픽은 인공지능 챗봇 및 모델을 개발하는 미국 AI 기업이에요.';
+  snapshot.items.push({ status: 'ok', symbol: 'ANT', name: '앤트로픽', generated_at: '2026-12-03T10:30:31Z',
+    stories: [{ type: 'reason', tag: '#' + raw.headline_keyword, lines: raw.lines.slice(0, 2), hashtags: [] }] });
+  intros.items.ANT = savedIntro;
+  t.after(() => { snapshot.items.splice(originalLength); delete intros.items.ANT; });
+  const { root, w } = await widget(t);
+  const rows = root.querySelectorAll('[data-gnw-open^="ai:ANT:"]');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].querySelector('.gnw-title').textContent, raw.lines.slice(0, 2).join(' '));
+  rows[0].click();
+  assert.equal(root.querySelector('.gnw-detail-title').textContent, raw.lines.slice(0, 2).join('\n\n'));
+  assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(n => n.textContent), [raw.headline_keyword]);
+  assert.equal(root.querySelector('.gnw-stock-intro').textContent, savedIntro);
+  assert.deepEqual([...w.GaemiGTPUsNewsAi.newsItems().find(i => i.id === 'ai:ANT:reason:0').issues], ['#' + raw.headline_keyword]);
+});
