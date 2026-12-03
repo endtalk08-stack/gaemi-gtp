@@ -664,6 +664,9 @@ test('industry map reuses shared AI news and expands only rows with stories', ()
   assert.ok(sidebarSource.includes("activeTag = (activeTag + 1) % tags.length"));
   assert.ok(sidebarSource.includes("}, 5000)"));
   assert.ok(sidebarSource.includes("clearInterval(cell._industryIssueTimer)"));
+  assert.ok(sidebarSource.includes("cell.dataset.industryIssueTags"));
+  assert.ok(sidebarSource.includes("signature === cell.dataset.industryIssueTags"));
+  assert.ok(sidebarSource.includes("Preserve existing wrappers and their 5-second timers"));
   assert.ok(sidebarSource.includes("const tags = [...new Set(stories.map"));
 });
 
