@@ -28,6 +28,19 @@
   // Real articles only: setItems() supplies news; 개미지티피 articles come from the AI loader.
   let items = [];
   const favoriteTickers = new Set();
+  const liveUsQuotes = new Map();
+  window.addEventListener('gaemi:us-live-quotes', event => {
+    const quotes = Array.isArray(event.detail?.items) ? event.detail.items : [];
+    quotes.forEach(quote => {
+      const symbol = String(quote?.symbol || '').trim().toUpperCase().replace(/\\.(?:O|N|K)$/, '');
+      if (!symbol || quote.stale === true || !Number.isFinite(quote.change_pct)) return;
+      liveUsQuotes.set(symbol, quote.change_pct);
+    });
+    if (detailId !== null) {
+      const host = widget();
+      if (host) renderDetail(host);
+    }
+  });
   let query = '';
   let selected = '전체';
   let sub = '';
@@ -287,10 +300,15 @@
     const stockRows=(item.tickers||[]).map(ticker=>{
       const active=favoriteTickers.has(ticker);
       const intro=ai()?.introFor?.(ticker) || '';
+      const symbol=String(ticker || '').replace(/^\\$/, '').trim().toUpperCase().replace(/\\.(?:O|N|K)$/, '');
+      const change=liveUsQuotes.get(symbol);
+      const changeText=Number.isFinite(change) ? (change > 0 ? '+' : '') + change.toFixed(2) + '%' : '—';
+      const changeTone=Number.isFinite(change) ? (change > 0 ? 'is-up' : change < 0 ? 'is-down' : 'is-flat') : 'is-unavailable';
       return `<div class="gnw-stock-entry"><div class="gnw-stock-item">
         <span class="gnw-stock-name">${escape(ticker)}</span>
+        <span class="gnw-stock-change ${changeTone}" data-gnw-stock-change="${escape(symbol)}">${escape(changeText)}</span>
         <button type="button" class="gnw-favorite${active?' is-active':''}" data-gnw-favorite="${escape(ticker)}" aria-label="${escape(ticker)} 관심종목" aria-pressed="${active?'true':'false'}">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
         </button>
       </div>${intro ? `<p class="gnw-stock-intro">${escape(intro)}</p>` : ''}</div>`;
     }).join('');
