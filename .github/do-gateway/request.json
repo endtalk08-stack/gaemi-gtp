@@ -1,3 +1,6 @@
 {
-  "operation": "set-google-translation-key"
+  "operation": "run",
+  "path": "ops/do-gateway/diagnose_translation_state_permissions.py",
+  "request_id": "translationpermcheck2",
+  "timeout": 60
 }
