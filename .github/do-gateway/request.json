@@ -1,5 +1,6 @@
 {
-  "operation": "logs",
-  "unit": "gaemigtp-us-macro-news.service",
-  "lines": 101
+  "operation": "run",
+  "path": "ops/do-gateway/diagnose_translation_state_permissions.py",
+  "request_id": "translationpermcheck20261203",
+  "timeout": 60
 }
