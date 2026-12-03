@@ -316,11 +316,14 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   assert.ok(app.industryMap.children.every((row) =>
     row.children[0].children.some((child) => child.className === 'industry-map-sector-name')
       && row.children[0].children.some((child) => child.className === 'industry-map-sector-change')));
-  assert.equal(themeRows[0].children[1].children.length, 3);
-  // Stock tiles show the Korean name only; no ticker text is rendered.
-  themeRows.forEach((row) => row.children[1].children.forEach((tile) =>
+  assert.equal(themeRows[0].children[1].children.length, 1);
+  const semiconductorColumns = themeRows[0].children[1].children[0].children;
+  assert.equal(semiconductorColumns.length, 3);
+  // Six-stock themes use independent vertical columns so a news line cannot
+  // stretch the neighboring stock cell. Stock tiles show Korean names only.
+  themeRows.forEach((row) => row.children[1].querySelectorAll('.industry-map-stock').forEach((tile) =>
     assert.ok(!tile.children.some((c) => c.className === 'industry-map-stock-symbol'))));
-  const semiconductorCells = themeRows[0].children[1].children;
+  const semiconductorCells = semiconductorColumns.map((column) => column.children[0]);
   assert.deepEqual(semiconductorCells.map((tile) => tile.children[0].textContent), ['AMD', '엔비디아', '브로드컴']);
   // No hard-coded sample headline: the row stays compact until a real AI story loads.
   assert.ok(!themeRows[0].className.includes('industry-map-row-has-news'));
@@ -393,7 +396,8 @@ test('industry map consumes fresh Kiwoom websocket quotes for its selected stock
   assert.equal(technology.children[0].children.length, 2);
   assert.equal(technology.children[0].children[1].textContent, '+1.75%');
   const semiconductor = app.industryMap.children.find((row) => row.children[0]?.children[0]?.textContent === '반도체');
-  const nvidiaTile = semiconductor.children[1].children.find((tile) => tile.dataset.industrySymbol === 'NVDA');
+  const nvidiaTile = semiconductor.children[1].querySelectorAll('.industry-map-stock')
+    .find((tile) => tile.dataset.industrySymbol === 'NVDA');
   assert.ok(nvidiaTile);
   assert.equal(nvidiaTile.children[0].textContent, '엔비디아');
   assert.equal(nvidiaTile.children[1].textContent, '-3.20%');
@@ -663,7 +667,8 @@ test('industry map reuses shared AI news and expands only the stock cell with a 
   assert.ok(sidebarSource.includes('gaemi:us-news-ai'));
   assert.ok(sidebarSource.includes("cell.className = 'industry-map-stock-cell industry-map-stock-cell-with-issue '"));
   assert.ok(!sidebarSource.includes("row.classList.toggle('industry-map-row-has-news'"));
-  assert.ok(sidebarCss.includes('.industry-map-stocks > .industry-map-stock-cell-with-issue'));
+  assert.ok(sidebarCss.includes('.industry-map-stock-column > .industry-map-stock-cell-with-issue'));
+  assert.ok(sidebarCss.includes('.industry-map-stock-columns'));
   assert.ok(!sidebarCss.includes('industry-map-row-has-news .industry-map-stocks > .industry-map-stock'));
 });
 
