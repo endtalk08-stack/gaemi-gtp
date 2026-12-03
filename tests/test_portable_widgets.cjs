@@ -646,6 +646,11 @@ test('news widget detail displays ticker-specific issue hashtags for analyst and
     const row = card.querySelector('[data-gnw-open="' + id + '"]');
     assert.ok(row, id + ' article is listed in the news widget');
     row.click();
+    w.dispatchEvent(new w.CustomEvent('gaemi:us-live-quotes', {
+      detail: { items: [{ symbol: 'MRVL', change_pct: -1.25, stale: false }] }
+    }));
+    const stockChange = card.querySelector('[data-gnw-stock-change="MRVL"]');
+    assert.equal(stockChange?.textContent, '-1.25%', 'related stock row displays the existing live quote change');
     const issueSection = [...card.querySelectorAll('.gnw-detail-section')]
       .find(section => section.querySelector('h4')?.textContent === '관련 이슈');
     assert.ok(issueSection, id + ' detail includes the related-issues section');
