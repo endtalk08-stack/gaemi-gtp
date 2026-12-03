@@ -271,10 +271,27 @@ class RunTest(unittest.TestCase):
         return "ok", GOOD, articles, 2586, {"articles": 1, "bodies": 1, "attempts": 1}
 
     def run_job(self, **kw):
+        kw.setdefault("previous", lambda: [])
         return job.run(RUN_AT, top20=lambda: self.stocks, analyze=self.analyze,
                        upload=lambda payload, key: self.uploads.append((key, payload)),
                        state_path=self.state_path, sleeper=self.sleeps.append,
                        manual_path=self.state_path.parent / "no-manual.json", **kw)
+
+    def test_earlier_24h_analyses_stay_after_the_new_ones(self):
+        earlier = [
+            {"symbol": "MU", "status": "ok", "generated_at": (RUN_AT - dt.timedelta(hours=10)).isoformat(),
+             "stories": [{"tag": "#HBM 공급 확대"}]},
+            {"symbol": "ANT", "status": "ok", "generated_at": (RUN_AT - dt.timedelta(hours=20)).isoformat(),
+             "stories": [{"tag": "#나스닥100 편입 전망"}]},
+            {"symbol": "NVDA", "status": "ok", "generated_at": (RUN_AT - dt.timedelta(hours=30)).isoformat()},
+            {"symbol": "AMD", "status": "no_news", "generated_at": (RUN_AT - dt.timedelta(hours=1)).isoformat()},
+        ]
+        with patch.object(job, "us_trading_day", return_value=dt.date(2026, 11, 25)):
+            self.run_job(previous=lambda: earlier)
+        final = [p for key, p in self.uploads if key == "news/ai/us/TOP20.json"][-1]
+        self.assertEqual([(i["symbol"], i["status"]) for i in final["items"]],
+                         [("MU", "ok"), ("SNDK", "no_news"), ("MU", "ok"), ("ANT", "ok")])   # new first, then kept
+        self.assertEqual(final["counts"], {"ok": 1, "no_news": 1})                            # this run only
 
     def test_publishes_each_stock_and_the_top20_list(self):
         with patch.object(job, "us_trading_day", return_value=dt.date(2026, 11, 25)):

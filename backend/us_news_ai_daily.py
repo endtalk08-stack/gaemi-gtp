@@ -451,6 +451,55 @@ def stock_payload(stock, day, now, *, status, result=None, articles=(), tokens=N
     return payload
 
 
+KEEP_HOURS = 24   # earlier analyses stay on the list this long (the site rotates a stock's keywords)
+
+
+def read_previous_items(uploader=None):
+    """The AI list now on R2 (news/ai/us/TOP20.json), or [] when it cannot be read."""
+    try:
+        import hashlib, hmac, urllib.parse
+        if uploader is None:
+            from backend.services import r2_news_uploader as uploader
+        now = dt.datetime.now(dt.timezone.utc)
+        amz_date, day = now.strftime("%Y%m%dT%H%M%SZ"), now.strftime("%Y%m%d")
+        empty = hashlib.sha256(b"").hexdigest()
+        host = f"{uploader.ACCOUNT_ID}.r2.cloudflarestorage.com"
+        uri = f"/{uploader.BUCKET}/news/ai/us/TOP20.json"
+        headers = f"host:{host}\nx-amz-content-sha256:{empty}\nx-amz-date:{amz_date}\n"
+        signed = "host;x-amz-content-sha256;x-amz-date"
+        canonical = "\n".join(("GET", uri, "", headers, signed, empty))
+        scope = f"{day}/auto/s3/aws4_request"
+        to_sign = "\n".join(("AWS4-HMAC-SHA256", amz_date, scope, hashlib.sha256(canonical.encode()).hexdigest()))
+        key = uploader._sign(("AWS4" + os.environ["R2_SECRET_ACCESS_KEY"]).encode(), day)
+        for part in ("auto", "s3", "aws4_request"):
+            key = uploader._sign(key, part)
+        signature = hmac.new(key, to_sign.encode(), hashlib.sha256).hexdigest()
+        request = urllib.request.Request(uploader.ENDPOINT + uri, headers={
+            "Authorization": f"AWS4-HMAC-SHA256 Credential={os.environ['R2_ACCESS_KEY_ID']}/{scope}, "
+                             f"SignedHeaders={signed}, Signature={signature}",
+            "x-amz-content-sha256": empty, "x-amz-date": amz_date})
+        with urllib.request.urlopen(request, timeout=20) as response:
+            data = json.loads(response.read(3_000_000))
+        items = data.get("items") if isinstance(data, dict) else None
+        return items if isinstance(items, list) else []
+    except Exception as exc:
+        print("[us-news-ai] previous_list_unavailable=" + type(exc).__name__, flush=True)
+        return []
+
+
+def recent_items(items, now, hours=KEEP_HOURS):
+    """Earlier 'ok' analyses generated within the last `hours` (kept next to the new ones)."""
+    out = []
+    for item in items or []:
+        try:
+            when = dt.datetime.fromisoformat(str(item.get("generated_at")).replace("Z", "+00:00"))
+        except (AttributeError, ValueError):
+            continue
+        if item.get("status") == "ok" and dt.timedelta(0) <= now - when <= dt.timedelta(hours=hours):
+            out.append(item)
+    return out
+
+
 def upload_json(payload, object_key, uploader=None):
     if uploader is None:
         from backend.services.r2_news_uploader import upload_file as uploader
@@ -533,7 +582,7 @@ def analyze_stock(stock, profiles, *, fetch=None, reader=None, groq=call_groq, n
 
 def run(now=None, *, top20=read_top20, analyze=analyze_stock, upload=upload_json,
         state_path=STATE_PATH, sleeper=time.sleep, force=False, clock=None,
-        read_manual=read_manual_intros, manual_path=MANUAL_INTROS_PATH):
+        read_manual=read_manual_intros, manual_path=MANUAL_INTROS_PATH, previous=read_previous_items):
     now = now or dt.datetime.now(dt.timezone.utc)
     day = us_trading_day(now)
     if day is None:
@@ -552,6 +601,9 @@ def run(now=None, *, top20=read_top20, analyze=analyze_stock, upload=upload_json
     write_state(state, state_path)
     manual = read_manual(manual_path)
     items, counts = [], {}
+    # Earlier analyses of the last 24 hours stay on the list after the new ones,
+    # so a new run never wipes them (the site rotates a stock's keywords).
+    kept = recent_items(previous(), now)
 
     def publish_intros():
         try:
@@ -565,7 +617,9 @@ def run(now=None, *, top20=read_top20, analyze=analyze_stock, upload=upload_json
     def publish_list(done):
         upload({"ok": True, "market": "US", "exchange_day": day.isoformat(),
                 "generated_at": now.isoformat(), "complete": done, "counts": dict(counts),
-                "items": items}, "news/ai/us/TOP20.json")
+                "items": items + [k for k in kept if (k.get("symbol"), k.get("generated_at"))
+                                  not in {(i.get("symbol"), i.get("generated_at")) for i in items}]},
+               "news/ai/us/TOP20.json")
 
     for index, stock in enumerate(stocks):
         if index:
