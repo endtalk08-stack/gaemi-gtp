@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/read_us_ai_timer_file_20261203.py","request_id":"readusaitimerfile20261203","timeout":60}
+{"operation":"deploy","path":"ops/systemd/gaemigtp-us-news-ai.timer","target":"ops/systemd/gaemigtp-us-news-ai.timer"}

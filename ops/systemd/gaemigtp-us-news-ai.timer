@@ -1,11 +1,11 @@
 [Unit]
-Description=Retired: US TOP20 AI move analysis (stopped 2026-11-28 at the owner's request, never fires)
+Description=Run the US TOP20 AI move analysis at 10:30 New York time on weekdays (00:30 KST in winter)
 
 [Timer]
-# A date in the past never elapses again: the AI analysis does not run.
-OnCalendar=2000-01-01 00:00:00 UTC
+OnCalendar=Mon..Fri *-*-* 10:30:00 America/New_York
 Unit=gaemigtp-us-news-ai.service
 Persistent=false
+AccuracySec=1min
 
 [Install]
 WantedBy=timers.target
