@@ -297,9 +297,9 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   const technology = rowFor('정보기술');
   assert.equal(technology.children[0].children[1].textContent, '—');
   assert.equal(technology.children[0].children.length, 2);
-  assert.deepEqual(technology.children[1].children.map((tile) => tile.children[0].textContent),
+  assert.deepEqual(technology.children[1].querySelectorAll('.industry-map-stock').map((tile) => tile.children[0].textContent),
     ['AMD', '앤스로픽', '브로드컴']);
-  assert.equal(technology.children[1].children[0].children[1].textContent, '+5.00%');
+  assert.equal(technology.children[1].querySelectorAll('.industry-map-stock')[0].children[1].textContent, '+5.00%');
   const healthcare = rowFor('헬스케어');
   assert.equal(healthcare.children[0].children[1].textContent, '—');
   assert.deepEqual(healthcare.children[1].children.map((tile) => tile.children[0].textContent),
@@ -324,7 +324,9 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   themeRows.forEach((row) => row.children[1].querySelectorAll('.industry-map-stock').forEach((tile) =>
     assert.ok(!tile.children.some((c) => c.className === 'industry-map-stock-symbol'))));
   const semiconductorCells = semiconductorColumns.map((column) => column.children[0]);
-  assert.deepEqual(semiconductorCells.map((tile) => tile.children[0].textContent), ['AMD', '엔비디아', '브로드컴']);
+  assert.deepEqual(themeRows[0].children[1].querySelectorAll('.industry-map-stock').map((tile) => tile.children[0].textContent),
+    ['AMD', '마이크론', 'SK하이닉스 ADR', '브로드컴', 'TSMC', '엔비디아']);
+  assert.deepEqual(semiconductorCells.map((tile) => tile.children[0].textContent), ['AMD', 'SK하이닉스 ADR', 'TSMC']);
   // No hard-coded sample headline: the row stays compact until a real AI story loads.
   assert.ok(!themeRows[0].className.includes('industry-map-row-has-news'));
   assert.ok(!themeRows[0].querySelector('.industry-map-stock-issue'));
