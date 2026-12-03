@@ -364,6 +364,8 @@ class OneKeywordPromptTrialTest(unittest.TestCase):
                   'lines': ['증권사가 목표가를 높였어요.', '실적 전망을 반영한 평가예요.', '반도체를 만드는 회사예요.'],
                   'confidence': 'high', 'source_ids': [1]}
         self.assertEqual(trial.validate_result(result, 1), [])
+        longer = dict(result, keywords=['마이크론 커버드콜 ETF'], headline_keyword='마이크론 커버드콜 ETF')
+        self.assertEqual(trial.validate_result(longer, 1), [])
         self.assertTrue(trial.validate_result(dict(result, keywords=['목표가 상향', '서버 수요']), 1))
         self.assertTrue(trial.validate_result(dict(result, hashtags=['#반도체']), 1))
         self.assertTrue(trial.validate_result(dict(result, headline_keyword='공급 확대'), 1))

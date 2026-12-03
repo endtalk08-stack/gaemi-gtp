@@ -14,7 +14,7 @@ PROMPT = '''너는 미국 주식 뉴스를 한국 개인투자자에게 쉽게 �
 
 규칙
 1. 반드시 지정된 JSON 형식으로만 답해. 다른 말은 쓰지 마.
-2. keywords는 정확히 1개. 4~12자 명사구로, 기사에 실제로 나온 사건·재료 중 주가 움직임의 가장 직접적인 이유를 골라.
+2. keywords는 정확히 1개. 글자 수 제한 없이, 기사에 실제로 나온 사건·재료 중 주가 움직임의 가장 직접적인 이유를 명사구로 작성해.
    예: "차세대 GPU 기대", "목표가 상향", "AI 서버 투자"
    "주가 상승", "주가 폭등", "급등", "하락" 같은 결과 표현은 키워드로 쓰지 마.
    # 기호나 추가 해시태그는 넣지 마.
@@ -50,8 +50,8 @@ def validate_result(result, article_count, profile=None):
         problems.append('fields')
     keywords = result.get('keywords')
     if (not isinstance(keywords, list) or len(keywords) != 1
-            or not isinstance(keywords[0], str) or not 4 <= len(keywords[0]) <= 12):
-        problems.append('one_keyword_4_to_12_characters')
+            or not isinstance(keywords[0], str) or not keywords[0].strip()):
+        problems.append('one_nonempty_keyword')
     elif result.get('headline_keyword') != keywords[0]:
         problems.append('headline_keyword_mismatch')
     lines = result.get('lines')
@@ -91,13 +91,9 @@ def main():
         raise RuntimeError('server_groq_key_missing')
     now = dt.datetime.now(dt.timezone.utc)
     stocks = job.read_top20()
-    # Prefer a familiar stock different from both prior NVDA and ANT tests.
-    stock = next((row for symbol in ('MU', 'AAPL', 'TSLA', 'AMD', 'AVGO')
-                  for row in stocks if row['symbol'] == symbol), None)
+    stock = next((row for row in stocks if row['symbol'] == 'ANT'), None)
     if stock is None:
-        stock = next((row for row in stocks if row['symbol'] not in ('NVDA', 'ANT')), None)
-    if stock is None:
-        raise RuntimeError('different_stock_not_available')
+        raise RuntimeError('requested_ant_missing_from_current_top20')
     tracked = [job.STATE_PATH, job.MANUAL_INTROS_PATH, APP / 'backend/us_news_ai_daily.py']
     before = [digest(path) for path in tracked]
     profiles = job.intro_map(job.read_state().get('profiles') or {}, job.read_manual_intros())
