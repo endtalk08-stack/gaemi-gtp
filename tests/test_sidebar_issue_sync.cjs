@@ -670,7 +670,7 @@ test('industry map reuses shared AI news and expands only the stock cell with a 
 test('industry rows use whole-row pulse and honor reduced motion', () => {
   assert.ok(sidebarCss.includes('.industry-map-row.industry-map-row-flash-up > .industry-map-sector'));
   assert.ok(sidebarCss.includes('.industry-map-row.industry-map-row-flash-down .industry-map-stock'));
-  assert.match(sidebarCss, /#marketIndustryMap \.industry-map-stock-cell-with-issue\s*\{[^}]*grid-template-rows:\s*32px 24px[\s\S]*height:\s*56px[\s\S]*align-self:\s*start[\s\S]*gap:\s*0/);
+  assert.match(sidebarCss, /#marketIndustryMap \.industry-map-stock-cell-with-issue\s*\{[^}]*grid-template-rows:\s*32px 24px[\s\S]*gap:\s*0[\s\S]*height:\s*56px[\s\S]*align-self:\s*start/);
   assert.match(sidebarCss, /#marketIndustryMap \.industry-map-stock-cell-with-issue\.is-down\s*\{[^}]*--industry-tile-bg:\s*#1C2434/);
   assert.match(sidebarCss, /#marketIndustryMap \.industry-map-stock-cell-with-issue > \.industry-map-stock\s*\{[\s\S]*background:\s*transparent[\s\S]*animation:\s*none !important/);
   assert.match(sidebarCss, /#marketIndustryMap \.industry-map-stock-issue\s*\{[\s\S]*background:\s*transparent/);
