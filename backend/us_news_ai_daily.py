@@ -51,59 +51,11 @@ PROFILES_KEY = "news/ai/us/PROFILES.json"
 MANUAL_INTROS_PATH = Path(__file__).resolve().parent / "data" / "us" / "company_intros.json"
 NO_NEWS_LINE = "뚜렷한 이유가 담긴 뉴스는 확인되지 않았어요."
 
-SYSTEM_PROMPT = """너는 미국 주식 뉴스를 한국 개인투자자에게 쉽게 설명하는 분석가야.
-주어진 뉴스 기사만 근거로 오늘 이 종목이 왜 움직였는지 정리해.
-
-먼저 type을 정해.
-- "reason": 기사에서 이 종목이 오늘 움직인 직접적인 원인을 찾았을 때.
-- "news": 원인이 뚜렷하지 않을 때. 이때는 이 종목에 관한 가장 중요한 최신 소식을
-  기사처럼 전해. 주가가 움직인 이유라고 말하지 마.
-- "none": 원인도, 전할 만한 이 종목의 소식도 없을 때.
-주가가 올랐다·내렸다는 사실만 전하는 시황·장 마감 기사(예: "뉴욕증시 기술주 혼조…
-○○ 상승")는 원인도 소식도 아니야. 그런 기사뿐이면 type은 "none"이야.
-
-규칙
-1. 반드시 지정된 JSON 형식으로만 답해. 다른 말은 쓰지 마.
-2. keywords는 항상 정확히 3개. 각 4~12자 명사구. 기사에 실제로 나온 사건·재료만.
-   예: "차세대 GPU 기대", "목표가 상향", "AI 서버 투자"
-   "주가 상승", "주가 폭등", "급등", "하락" 같은 결과 표현은 키워드로 쓰지 마.
-   키워드에 회사 이름은 넣지 마. (나쁜 예: "앤트로픽 상승", "엔비디아 옴니버스 호환")
-3. headline_keyword는 keywords 중 주가 움직임의 가장 직접적인 이유 1개를 그대로 복사.
-4. lines는 정확히 3개, 각 1문장, 해요체(~했어요, ~이에요), 60자 안팎. "~습니다"체는 쓰지 마.
-   type이 "reason"이면
-   - lines[0]: 주가가 움직인 직접 원인 (어떤 뉴스·사건 때문인지)
-   - lines[1]: 그 원인이 시장·업종·수급에 어떻게 이어졌는지 (원인과 같은 방향으로)
-   type이 "news"이면
-   - lines[0]: 가장 중요한 소식 ("~한다는 소식이 있어요" 형태)
-   - lines[1]: 그 소식의 배경이나 의미
-   - lines[2]: 회사 소개 (두 type 모두 같음. company_profile이 있으면 그대로, 없으면 무슨 회사인지 1문장.
-     종목명·티커·업종에 맞는 회사인지 확인하고, 확실하지 않은 사업 내용은 쓰지 말고 업종 수준으로만 써.)
-   headline: 기사 제목 한 줄. "회사명, 핵심 내용" 형태로 회사명은 한 번만, 35자 이내.
-   reason이면 원인을, news면 소식을 담아. 숫자·퍼센트는 쓰지 말고, "주가 상승"이나 "~에 하락"처럼
-   주가가 움직였다는 표현으로 끝내지 마.
-   예: "브로드컴, UBS '반등 여력 충분' 평가", "테슬라, 독일 정밀기계 기업 EMAG 인수 추진"
-5. 숫자(주가, 등락률, 퍼센트)는 쓰지 마. 숫자는 화면이 따로 붙여.
-6. 기사에 없는 내용을 지어내지 마.
-7. 다른 종목이 주인공인 기사는 근거로 쓰지 마.
-8. source_ids에는 근거로 쓴 기사 번호만 넣어."""
-
-RESPONSE_SCHEMA = {
-    "name": "stock_move_analysis",
-    "strict": True,
-    "schema": {
-        "type": "object",
-        "additionalProperties": False,
-        "required": ["type", "headline", "headline_keyword", "keywords", "lines", "source_ids"],
-        "properties": {
-            "type": {"type": "string", "enum": ["reason", "news", "none"]},
-            "headline_keyword": {"type": "string"},
-            "headline": {"type": "string"},
-            "keywords": {"type": "array", "items": {"type": "string"}},
-            "lines": {"type": "array", "items": {"type": "string"}},
-            "source_ids": {"type": "array", "items": {"type": "integer"}},
-        },
-    },
-}
+# The owner-approved prompt (2026-12-03): one keyword + three lines + confidence.
+APPROVED_PROMPT_PATH = Path(__file__).resolve().parent / "data" / "us" / "stock_move_analysis_prompt.json"
+_APPROVED = json.loads(APPROVED_PROMPT_PATH.read_text(encoding="utf-8"))
+SYSTEM_PROMPT = _APPROVED["system_prompt"]
+RESPONSE_SCHEMA = _APPROVED["response_schema"]
 
 
 # ---------------------------------------------------------------- schedule --
@@ -298,39 +250,132 @@ RESULT_WORDS = re.compile(r"(?:주가\s*)?(?:상승|하락|급등|급락|폭등|
 MOVE_WORDS = re.compile(r"주가\s*(?:상승|하락|급등|급락|폭등|폭락)|(?:에|로|으로)\s*(?:상승|하락|급등|급락|폭등|폭락)\s*$")
 
 
+# Detect market-number repetition without banning business figures (revenue,
+# production growth, margins, investment, etc.). These are conservative language
+# checks, not a replacement for the model's article-grounding instructions.
+PERCENT_NUMBER = re.compile(r"[+−-]?\d+(?:\.\d+)?\s*(?:%|퍼센트)")
+BUSINESS_METRIC = re.compile(r"매출|이익|수익률|영업|마진|생산|출하|판매|수요|공급|점유율|성장률|가동률|투자|비용|관세|금리")
+MARKET_SUBJECT = re.compile(r"주가|주식|종가|시세|거래가|거래되|거래됐|거래되고|전일\s*대비|전장\s*대비|등락률")
+DIRECTION_NUMBER = re.compile(r"(?:상승|하락|급등|급락|폭등|폭락|올랐|내렸|오른|내린|오르|떨어|뛰었|밀렸)")
+CURRENT_PRICE = re.compile(
+    r"(?:현재\s*(?:주가|가격)|주가(?:는|가|를|도)?|주당)\s*(?:약\s*)?"
+    r"(?:\$\s*\d[\d,.]*|\d[\d,.]*\s*달러)"
+    r"|(?:\$\s*\d[\d,.]*|\d[\d,.]*\s*달러)\s*(?:에|선에서)\s*거래")
+
+
+def repeats_market_numbers(text):
+    # Split clauses so a business metric in another clause cannot mask a move.
+    for clause in re.split(r"(?<!\d),(?!\d)|[，;\n]|(?<=[요다])\.\s*", text):
+        if CURRENT_PRICE.search(clause) and not re.search(r"목표\s*주가|목표가|공모가|행사가", clause):
+            return True
+        for number in PERCENT_NUMBER.finditer(clause):
+            before = clause[:number.start()]
+            after = clause[number.end():]
+            subjects = list(re.finditer(
+                MARKET_SUBJECT.pattern + "|" + BUSINESS_METRIC.pattern, before))
+            subject = subjects[-1].group() if subjects else ""
+            if (MARKET_SUBJECT.fullmatch(subject)
+                    or (not BUSINESS_METRIC.fullmatch(subject)
+                        and DIRECTION_NUMBER.search(after))):
+                return True
+    return False
+
+
+def from_approved(result, company_profile=None):
+    """The approved one-keyword answer -> the stories shape the site already reads.
+
+    {"headline_keyword", "keywords": [one], "lines": [cause, effect, company], "confidence", "source_ids"}
+    becomes one 'reason' story tagged with the keyword (two lines) plus the company line;
+    a low-confidence answer becomes no story (no_news).
+    """
+    if not isinstance(result, dict) or "stories" in result:
+        return result
+    keywords = result.get("keywords")
+    lines = result.get("lines")
+    keyword = ""
+    if isinstance(keywords, list) and len(keywords) == 1 and isinstance(keywords[0], str):
+        keyword = keywords[0].replace("#", "").strip()
+    out = {"approved": {"headline_keyword": keyword, "keywords": [keyword] if keyword else [],
+                        "confidence": result.get("confidence"), "lines": lines},
+           "stories": [], "company_profile": ""}
+    if isinstance(lines, list) and len(lines) == 3 and all(isinstance(line, str) for line in lines):
+        out["company_profile"] = company_profile or lines[2].strip()
+    if result.get("confidence") == "high":
+        out["stories"] = [{"type": "reason", "tag": keyword,
+                           "lines": lines[:2] if isinstance(lines, list) else lines,
+                           "hashtags": [], "source_ids": result.get("source_ids")}]
+    problems = []
+    if not keyword:
+        problems.append("keyword")
+    if not isinstance(lines, list) or len(lines) != 3:
+        problems.append("lines")
+    if result.get("confidence") not in ("high", "low"):
+        problems.append("confidence")
+    out["approved"]["problems"] = problems
+    return out
+
+
 def validate(result, article_count, company_terms=()):
     problems = []
     if not isinstance(result, dict):
         return ["not_object"]
-    kind = result.get("type")
-    if kind not in ("reason", "news"):
-        problems.append("type")
-    keywords = result.get("keywords")
-    if (not isinstance(keywords, list) or len(keywords) != 3
-            or any(not isinstance(k, str) or not 2 <= len(k.strip()) <= 20 for k in keywords)):
-        problems.append("keywords")
-    elif any(RESULT_WORDS.search(k.strip()) for k in keywords):
-        problems.append("result_keyword")
-    elif any(term in k.lower() for k in keywords for term in company_terms if len(term) >= 2):
-        problems.append("company_in_keyword")
-    if result.get("headline_keyword") not in (keywords or []):
-        problems.append("headline_keyword")
-    lines = result.get("lines")
-    if (not isinstance(lines, list) or len(lines) != 3
-            or any(not isinstance(l, str) or not 5 <= len(l.strip()) <= 160 for l in lines)):
-        problems.append("lines")
-    else:
-        if any(re.search(r"\d+(?:\.\d+)?\s*%|\$\s*\d", line) for line in lines):
-            problems.append("number_in_lines")
-        if any(re.search(r"(?:습니다|입니다|됩니다)\.?$", line.strip()) for line in lines):
-            problems.append("formal_ending")
-    headline = result.get("headline")
-    if (not isinstance(headline, str) or not 5 <= len(headline.strip()) <= 40
-            or re.search(r"\d+(?:\.\d+)?\s*%", headline) or MOVE_WORDS.search(headline)):
-        problems.append("headline")
-    ids = result.get("source_ids")
-    if not isinstance(ids, list) or not ids or any(type(i) is not int or not 1 <= i <= article_count for i in ids):
-        problems.append("source_ids")
+    approved = result.get("approved")
+    if isinstance(approved, dict):
+        problems.extend(approved.get("problems") or [])
+    raw_stories = result.get("stories")
+    if not isinstance(raw_stories, list):
+        return ["stories"]
+
+    # Some Groq responses exceed the requested two-item cap even with a strict
+    # schema. Keep only the first evidence-backed story of each allowed type.
+    stories = []
+    seen_types = set()
+    for story in raw_stories:
+        if not isinstance(story, dict):
+            continue
+        kind = story.get("type")
+        if kind in ("reason", "issue") and kind not in seen_types:
+            stories.append(story)
+            seen_types.add(kind)
+        if len(stories) == 2:
+            break
+    if raw_stories and not stories:
+        return ["stories"]
+    result["stories"] = stories
+
+    for index, story in enumerate(stories):
+        prefix = "story_%d_" % index
+        kind = story.get("type")
+        tag = story.get("tag")
+        if not isinstance(tag, str) or not tag.strip():
+            problems.append(prefix + "tag")
+        else:
+            # Preserve natural Korean word spacing in the representative issue label.
+            tag = re.sub(r"\s+", " ", tag.strip())
+            tag = "#" + tag.lstrip("#").replace("#", "")
+            tag = re.sub(r"[^#0-9A-Za-z가-힣_.\- ]", "", tag)
+            tag = re.sub(r"\s+", " ", tag).strip()[:40]
+            if len(tag) < 2:
+                problems.append(prefix + "tag")
+            else:
+                story["tag"] = tag
+        lines = story.get("lines")
+        if (not isinstance(lines, list) or len(lines) not in (2, 3)
+                or any(not isinstance(line, str) or not 5 <= len(line.strip()) <= 220 for line in lines)):
+            problems.append(prefix + "lines")
+        elif not isinstance(approved, dict) and any(repeats_market_numbers(line) for line in lines):
+            problems.append(prefix + "market_numbers")
+        hashtags = story.get("hashtags")
+        if (not isinstance(hashtags, list)
+                or any(not isinstance(tag, str) or not 2 <= len(tag.strip()) <= 40 for tag in hashtags)):
+            problems.append(prefix + "hashtags")
+        ids = story.get("source_ids")
+        if (not isinstance(ids, list) or not ids
+                or any(type(item_id) is not int or not 1 <= item_id <= article_count for item_id in ids)):
+            problems.append(prefix + "source_ids")
+    profile = result.get("company_profile")
+    if not isinstance(profile, str) or (profile.strip() and not 5 <= len(profile.strip()) <= 160):
+        problems.append("company_profile")
     return problems
 
 
@@ -379,19 +424,26 @@ def stock_payload(stock, day, now, *, status, result=None, articles=(), tokens=N
     if stock.get("industry"):
         payload["industry"] = stock["industry"]
     if result:
-        used = set(result.get("source_ids") or [])
-        payload.update({
-            "type": result["type"],
-            "headline_keyword": result["headline_keyword"].strip(),
-            "headline": result["headline"].strip(),
-            "keywords": [k.strip() for k in result["keywords"]],
-            "lines": [l.strip() for l in result["lines"]],
-            # Stored for checking only; the site never shows these sources.
-            "sources": [{
-                "title": a["title"], "url": a["url"], "source": str(a.get("source") or "")[:80],
-                "published_at": a["_published"].isoformat(),
-            } for i, a in enumerate(articles, 1) if i in used],
-        })
+        stories = []
+        for story in result.get("stories") or []:
+            used = set(story.get("source_ids") or [])
+            stories.append({
+                "type": story["type"], "tag": story["tag"].strip(),
+                "lines": [line.strip() for line in story["lines"]],
+                "hashtags": [tag.strip() for tag in story.get("hashtags") or [] if tag.strip()],
+                "sources": [{
+                    "title": article["title"], "url": article["url"],
+                    "source": str(article.get("source") or "")[:80],
+                    "published_at": article["_published"].isoformat(),
+                } for i, article in enumerate(articles, 1) if i in used],
+            })
+        payload["stories"] = stories
+        approved = result.get("approved")
+        if isinstance(approved, dict) and approved.get("keywords"):
+            lines = approved.get("lines") if isinstance(approved.get("lines"), list) else []
+            payload.update(headline_keyword=approved["headline_keyword"], keywords=list(approved["keywords"]),
+                           confidence=approved.get("confidence"),
+                           lines=[line.strip() for line in lines[:2]] + [result.get("company_profile") or ""])
     if tokens is not None:
         payload["tokens"] = tokens
     if diagnostics:
@@ -462,13 +514,19 @@ def analyze_stock(stock, profiles, *, fetch=None, reader=None, groq=call_groq, n
         diagnostics["attempts"] = attempt + 1
         result, used = groq(message)
         tokens += used or 0
-        if isinstance(result, dict) and result.get("type") == "none":
-            # Only market wraps that restate the move: nothing to publish.
-            return "no_news", None, articles, tokens, diagnostics
+        result = from_approved(result, profiles.get(stock["symbol"]))
+        if isinstance(result, dict) and profiles.get(stock["symbol"]):
+            result["company_profile"] = profiles[stock["symbol"]]
         problems = validate(result, len(articles), company_terms=title_terms(stock))
         if not problems:
+            if not result["stories"]:
+                return "no_news", None, articles, tokens, diagnostics
             return "ok", result, articles, tokens, diagnostics
         diagnostics["problems"] = problems
+        # Tell the existing one-time retry exactly what failed. Repeating the
+        # identical prompt gave the model no feedback about prohibited numbers.
+        message += ("\n\n응답 검증 오류: " + ", ".join(problems)
+                    + "\n지정된 JSON 형식(keywords 정확히 1개, lines 정확히 3개, confidence)에 맞춰 다시 작성해.")
         print("[us-news-ai] %s invalid=%s attempt=%d" % (stock["symbol"], problems, attempt + 1), flush=True)
     return "invalid", None, articles, tokens, diagnostics
 
@@ -521,9 +579,13 @@ def run(now=None, *, top20=read_top20, analyze=analyze_stock, upload=upload_json
         payload = stock_payload(stock, day, stock_time, status=status, result=result, articles=articles,
                                 tokens=tokens, diagnostics=diagnostics)
         if status == "ok":
-            new_intro = stock["symbol"] not in state["profiles"] and stock["symbol"] not in manual
-            state["profiles"].setdefault(stock["symbol"], payload["lines"][2])
-            write_state(state, state_path)
+            new_intro = (stock["symbol"] not in state["profiles"]
+                         and stock["symbol"] not in manual
+                         and isinstance(result.get("company_profile"), str)
+                         and result["company_profile"].strip())
+            if new_intro:
+                state["profiles"][stock["symbol"]] = result["company_profile"].strip()
+                write_state(state, state_path)
             if new_intro:
                 publish_intros()
             try:
@@ -544,11 +606,38 @@ def run(now=None, *, top20=read_top20, analyze=analyze_stock, upload=upload_json
     return {"status": "done", "counts": counts}
 
 
+
+def test_single_stock(symbol, *, now=None, top20=read_top20, analyze=analyze_stock):
+    """Analyse exactly one stock; never publish or change saved profiles/state."""
+    symbol = symbol.strip().upper()
+    if not SYMBOL.fullmatch(symbol):
+        raise ValueError("invalid_test_symbol")
+    stock = next((row for row in top20() if row.get("symbol") == symbol), None)
+    if stock is None:
+        raise ValueError("test_symbol_missing_from_current_top20")
+    now = now or dt.datetime.now(dt.timezone.utc)
+    profiles = intro_map(read_state().get("profiles") or {}, read_manual_intros())
+    status, result, articles, tokens, diagnostics = analyze(stock, profiles, now=now)
+    return {"test_run": True, "published": False, "symbol": symbol, "status": status,
+            "stories": (result or {}).get("stories", []),
+            "company_profile": (result or {}).get("company_profile", profiles.get(symbol, "")),
+            "sources": [{"title": a["title"], "url": a["url"]} for a in articles],
+            "tokens": tokens, "diagnostics": diagnostics}
+
+
 def main():
     app_root = str(Path(__file__).resolve().parents[1])
     if app_root not in sys.path:
         sys.path.insert(0, app_root)
     try:
+        if "--test-symbol" in sys.argv[1:]:
+            import argparse
+            parser = argparse.ArgumentParser(description="One-stock AI news test without publishing")
+            parser.add_argument("--test-symbol", required=True)
+            args = parser.parse_args()
+            outcome = test_single_stock(args.test_symbol)
+            print(json.dumps(outcome, ensure_ascii=False, indent=2))
+            return 0 if outcome["status"] in ("ok", "no_news") else 1
         if "--publish-profiles" in sys.argv[1:]:
             # No AI call: republish the saved intros (after a hand edit).
             count = publish_profiles(read_state(STATE_PATH).get("profiles") or {},
