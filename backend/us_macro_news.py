@@ -43,6 +43,8 @@ SUMMARY_TRIES = 3
 MAX_AGE = dt.timedelta(days=3)
 # Wire headlines (FinancialJuice) are only worth showing while they are fresh.
 WIRE_MAX_AGE = dt.timedelta(hours=6)
+# Company wire headlines in these 소분류 are skipped: our own news writes them.
+OWN_NEWS_CATEGORIES = ("실적", "투자의견")
 REPEAT_WINDOW = dt.timedelta(hours=6)
 USER_AGENT = "Mozilla/5.0 (compatible; gaemiGTP-news/1.0)"
 
@@ -146,11 +148,10 @@ def parse_feed(raw, source, category, rule, now, summary=False):
             labels = news_rules.classify(title)
             if labels is None:
                 continue
-            # FinancialJuice is the market-wire feed: keep broad market headlines only.
-            # Company-specific headlines (earnings, analyst actions, products, contracts,
-            # etc.) are useful in stock news, but do not belong in this breaking-news feed.
+            # Company headlines stay (products, deals, lawsuits, M&A ...: only this wire has them),
+            # except 실적 and 투자의견, which our own news already covers (owner decision).
             # Apply this before translation so excluded stories consume no translation budget.
-            if labels.get("tickers"):
+            if labels.get("tickers") and labels.get("category") in OWN_NEWS_CATEGORIES:
                 continue
             key = news_rules.repeat_key(title)
             title = news_rules.strip_title(title)

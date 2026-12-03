@@ -60,7 +60,7 @@ async function widget(t) {
 test('분석 tab sits after 전체 and lists only published articles with their full body', async (t) => {
   const { requested, root } = await widget(t);
   const tabs = [...root.querySelectorAll('[data-gnw-cat]')].map(b => b.textContent);
-  assert.deepEqual(tabs, ['전체', '속보', '주요뉴스', '종목', '시장', 'ETF']);
+  assert.deepEqual(tabs, ['전체', '외신', '시장', '업종', '종목']);
   const subs = [...root.querySelectorAll('[data-gnw-sub]')].map(b => b.textContent);
   assert.equal(subs[0], '일정');                        // no 전체 chip; 종목 소분류 in time order
   assert.deepEqual(subs.slice(0, 10), ['일정', '투자의견', '실적', '움직임', '수급', '계약', '제품', '재무', '인수합병', '법률']);
@@ -170,7 +170,7 @@ test('own analyst and earnings news show the complete headline and plain related
     ['실적', '실적예상치상회', 'EPS예상치상회', '매출예상치상회']);
 });
 
-test('legacy own news stays in its existing stock opinion category, not breaking news', async (t) => {
+test('legacy own news stays in its existing stock opinion category, not 외신', async (t) => {
   const { root, w } = await widget(t);
   w.GaemiGTPUsMacroNews.newsItems = () => [{
     id: 'macro:legacy-mrvl', source: '개미지티피', category: '투자의견',
@@ -181,9 +181,9 @@ test('legacy own news stays in its existing stock opinion category, not breaking
     published_at: '2026-12-02T08:00:00Z', keyword: '목표가 상향'
   }];
   w.GaemiGTPNewsWidget.setItems([]);
-  root.querySelector('[data-gnw-cat="속보"]').click();
+  root.querySelector('[data-gnw-cat="외신"]').click();
   assert.equal(root.querySelector('[data-gnw-open="macro:legacy-mrvl"]'), null,
-    'generated own news must not appear in breaking news');
+    'generated own news must not appear in 외신 (translated articles)');
   root.querySelector('[data-gnw-cat="종목"]').click();
   root.querySelector('[data-gnw-sub="투자의견"]').click();
   const row = root.querySelector('[data-gnw-open="macro:legacy-mrvl"]');
@@ -316,10 +316,10 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   assert.equal(root.querySelectorAll('[data-gnw-sub]:not([disabled])').length, 17);   // 전체 enables every 소분류
   root.querySelector('[data-gnw-sub="지표"]').click();
   assert.deepEqual(titles(), ['2026년 3분기 국내총생산(GDP, 2차 추정치)']);
-  root.querySelector('[data-gnw-cat="ETF"]').click();
-  assert.equal(root.querySelector('[data-gnw-sub]:not([disabled])'), null);   // ETF: 소분류 shown but off
-  root.querySelector('[data-gnw-cat="속보"]').click();
-  assert.deepEqual(titles(), ['연준, FOMC 성명 발표']);   // one-line headline without a summary
+  root.querySelector('[data-gnw-cat="업종"]').click();
+  assert.equal(root.querySelector('[data-gnw-sub]:not([disabled])'), null);   // 업종: 소분류 shown but off
+  root.querySelector('[data-gnw-cat="외신"]').click();
+  assert.deepEqual(titles(), ['연준, FOMC 성명 발표', '2026년 3분기 국내총생산(GDP, 2차 추정치)']);   // every translated article
 });
 
 test('news widget uses compact 32px cells and expands long headlines', () => {
@@ -379,10 +379,9 @@ test('bare metric labels are hidden without dropping useful headline-only news',
   const ids = () => [...root.querySelectorAll('[data-gnw-open]')].map(n => n.dataset.gnwOpen);
   for (let i = 0; i < 7; i++) assert.ok(!ids().includes('metric:' + i));
   for (let i = 7; i < 12; i++) assert.ok(ids().includes('metric:' + i));
-  root.querySelector('[data-gnw-cat="속보"]').click();
+  root.querySelector('[data-gnw-cat="외신"]').click();
   for (let i = 0; i < 7; i++) assert.ok(!ids().includes('metric:' + i));
-  for (let i = 7; i < 11; i++) assert.ok(ids().includes('metric:' + i));
-  assert.ok(!ids().includes('metric:11')); // real content is not classified as flash
+  for (let i = 7; i < 12; i++) assert.ok(ids().includes('metric:' + i)); // 외신: with or without a summary
   root.querySelector('[data-gnw-cat="시장"]').click();
   root.querySelector('[data-gnw-sub="연준"]').click();
   for (let i = 0; i < 7; i++) assert.ok(!ids().includes('metric:' + i));
