@@ -325,6 +325,7 @@
           const stocks = row.querySelector('.industry-map-stocks');
           if (!stocks) return;
           stocks.querySelectorAll('.industry-map-stock-cell-with-issue').forEach((cell) => {
+            if (cell._industryIssueTimer) clearInterval(cell._industryIssueTimer);
             const tile = cell.querySelector('.industry-map-stock');
             if (tile) cell.replaceWith(tile);
           });
@@ -333,9 +334,9 @@
             const item = bySymbol.get(symbol);
             if (item?.status !== 'ok') return;
             const stories = Array.isArray(item.stories) ? item.stories : [];
-            const tags = stories.map((story) => String(story?.tag || '').replace(/^#+/, '').trim())
-              .filter(Boolean);
-            const headline = tags.join(' · ') || item.headline || item.headline_keyword || '';
+            const tags = [...new Set(stories.map((story) =>
+              String(story?.tag || '').replace(/^#+/, '').trim()).filter(Boolean))];
+            const headline = tags[0] || item.headline || item.headline_keyword || '';
             if (!headline) return;
             const cell = document.createElement('div');
             cell.className = 'industry-map-stock-cell industry-map-stock-cell-with-issue ' +
@@ -351,10 +352,26 @@
             issue.className = 'industry-map-stock-issue';
             issue.dataset.industryStockNote = symbol;
             issue.textContent = headline;
-            issue.title = stories.map((story) => story?.lines?.[0]).filter(Boolean).join(' · ')
+            issue.title = tags.join(' · ') || stories.map((story) => story?.lines?.[0]).filter(Boolean).join(' · ')
               || item.lines?.[0] || headline;
+            issue.setAttribute('aria-live', 'polite');
             tile.replaceWith(cell);
             cell.append(tile, issue);
+            // Test mode: rotate multiple related-issue tags like the headline ticker.
+            // One tag stays static; two or more advance every five seconds.
+            if (tags.length > 1) {
+              let activeTag = 0;
+              cell._industryIssueTimer = setInterval(() => {
+                if (!issue.isConnected) {
+                  clearInterval(cell._industryIssueTimer);
+                  return;
+                }
+                activeTag = (activeTag + 1) % tags.length;
+                issue.classList.add('is-switching');
+                issue.textContent = tags[activeTag];
+                window.setTimeout(() => issue.classList.remove('is-switching'), 180);
+              }, 5000);
+            }
           });
           row.classList.toggle('industry-map-row-has-news',
             Boolean(stocks.querySelector('.industry-map-stock-issue')));
