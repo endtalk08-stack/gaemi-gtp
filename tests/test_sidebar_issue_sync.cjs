@@ -297,11 +297,9 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   const technology = rowFor('정보기술');
   assert.equal(technology.children[0].children[1].textContent, '—');
   assert.equal(technology.children[0].children.length, 2);
-  const technologyColumns = technology.children[1].children[0].children;
-  assert.equal(technologyColumns.length, 3);
-  assert.deepEqual(technologyColumns.map((column) => column.children[0].children[0].textContent),
+  assert.deepEqual(technology.children[1].children.map((tile) => tile.children[0].textContent),
     ['AMD', '앤스로픽', '브로드컴']);
-  assert.equal(technologyColumns[0].children[0].children[1].textContent, '+5.00%');
+  assert.equal(technology.children[1].children[0].children[1].textContent, '+5.00%');
   const healthcare = rowFor('헬스케어');
   assert.equal(healthcare.children[0].children[1].textContent, '—');
   assert.deepEqual(healthcare.children[1].children.map((tile) => tile.children[0].textContent),
@@ -346,7 +344,14 @@ test('featured industries expand only from complete Kiwoom stock lists and reuse
   await flush();
   const rowFor = (name) => app.industryMap.children.find(row =>
     row.children[0]?.children[0]?.textContent === name);
-  const names = row => row.children[1].children.map(tile => tile.children[0].textContent).sort();
+  const names = row => {
+    const container = row.children[1];
+    const tiles = container.children.length === 1
+      && container.children[0].className === 'industry-map-stock-columns'
+      ? container.children[0].children.flatMap(column => column.children)
+      : container.children;
+    return tiles.map(tile => tile.children[0].textContent).sort();
+  };
   assert.deepEqual(names(rowFor('반도체')), ['AMD','SK하이닉스 ADR','TSMC','마이크론','브로드컴','엔비디아'].sort());
   assert.deepEqual(names(rowFor('정보기술')), ['앤스로픽','마이크로소프트','애플','팔란티어','오라클','세일즈포스'].sort());
   assert.match(rowFor('반도체').className, /industry-map-row-featured/);
@@ -401,8 +406,11 @@ test('industry map consumes fresh Kiwoom websocket quotes for its selected stock
   assert.equal(technology.children[0].children.length, 2);
   assert.equal(technology.children[0].children[1].textContent, '+1.75%');
   const semiconductor = app.industryMap.children.find((row) => row.children[0]?.children[0]?.textContent === '반도체');
-  const nvidiaTile = semiconductor.children[1].querySelectorAll('.industry-map-stock')
-    .find((tile) => tile.dataset.industrySymbol === 'NVDA');
+  const stockContainer = semiconductor.children[1].children[0];
+  const stockTiles = stockContainer.className === 'industry-map-stock-columns'
+    ? stockContainer.children.flatMap(column => column.children)
+    : stockContainer.children;
+  const nvidiaTile = stockTiles.find((tile) => tile.dataset.industrySymbol === 'NVDA');
   assert.ok(nvidiaTile);
   assert.equal(nvidiaTile.children[0].textContent, '엔비디아');
   assert.equal(nvidiaTile.children[1].textContent, '-3.20%');
