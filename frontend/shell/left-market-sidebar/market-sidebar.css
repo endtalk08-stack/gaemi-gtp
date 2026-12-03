@@ -500,11 +500,11 @@
 .industry-map-stock .industry-map-stock-logo.market-stock-logo { display: none; }
 /* Reserve a one-line news strip inside each stock tile without changing its DOM
    or disrupting the live-quote and ranking selectors. */
-#marketIndustryMap #marketIndustryMap .industry-map-stocks > .industry-map-stock {
+#marketIndustryMap .industry-map-stocks > .industry-map-stock {
   position: relative;
   padding-bottom: 28px;
 }
-#marketIndustryMap #marketIndustryMap .industry-map-stocks > .industry-map-stock::after {
+#marketIndustryMap .industry-map-stocks > .industry-map-stock::after {
   content: '';
   position: absolute;
   inset-inline: 8px;
