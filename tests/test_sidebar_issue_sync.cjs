@@ -339,9 +339,7 @@ test('featured industries expand only from complete Kiwoom stock lists and reuse
   await flush();
   const rowFor = (name) => app.industryMap.children.find(row =>
     row.children[0]?.children[0]?.textContent === name);
-  const names = row => row.children[1].children.map(cell =>
-    cell.dataset.industrySymbol === 'NVDA' ? cell.children[0].children[0].textContent
-      : cell.children[0].textContent).sort();
+  const names = row => row.children[1].children.map(tile => tile.children[0].textContent).sort();
   assert.deepEqual(names(rowFor('반도체')), ['AMD','SK하이닉스 ADR','TSMC','마이크론','브로드컴','엔비디아'].sort());
   assert.deepEqual(names(rowFor('정보기술')), ['앤스로픽','마이크로소프트','애플','팔란티어','오라클','세일즈포스'].sort());
   assert.match(rowFor('반도체').className, /industry-map-row-featured/);
@@ -396,10 +394,10 @@ test('industry map consumes fresh Kiwoom websocket quotes for its selected stock
   assert.equal(technology.children[0].children.length, 2);
   assert.equal(technology.children[0].children[1].textContent, '+1.75%');
   const semiconductor = app.industryMap.children.find((row) => row.children[0]?.children[0]?.textContent === '반도체');
-  const nvidiaCell = semiconductor.children[1].children.find((cell) => cell.dataset.industrySymbol === 'NVDA');
-  assert.ok(nvidiaCell);
-  assert.equal(nvidiaCell.children[0].children[0].textContent, '엔비디아');
-  assert.equal(nvidiaCell.children[0].children[1].textContent, '-3.20%');
+  const nvidiaTile = semiconductor.children[1].children.find((tile) => tile.dataset.industrySymbol === 'NVDA');
+  assert.ok(nvidiaTile);
+  assert.equal(nvidiaTile.children[0].textContent, '엔비디아');
+  assert.equal(nvidiaTile.children[1].textContent, '-3.20%');
 });
 
 test('industry tiles follow fresh ETF returns and reorder on quote updates', async () => {
