@@ -269,10 +269,9 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
 test('US trading-value sidebar removes hashtag prefixes and preserves AI issue spacing', async () => {
   const app = setup({ newsAi: {
     load: async () => {},
-    bySymbol: () => new Map([['LLY', {
-      status: 'ok',
-      stories: [{ type: 'issue', tag: '#엔비디아 CEO 반도체 우회 반출 증언' }]
-    }]])
+    renderKeyword: (element, symbol) => {
+      element.textContent = symbol === 'LLY' ? '엔비디아 CEO 반도체 우회 반출 증언' : '';
+    }
   } });
   await flush();
   const rows = app.list.querySelectorAll(':scope > button[data-original-index]');
@@ -426,23 +425,23 @@ test('industry tiles follow fresh ETF returns and reorder on quote updates', asy
   assert.equal(rowFor('유틸리티').dataset.industrySectorKey, 'utilities');
 });
 
-test('newly stored Eli Lilly issue updates its sidebar row without fetching rankings again', async () => {
-  const app = setup();
+test('US analysis refresh keeps AI keywords and never restores legacy issue headlines', async () => {
+  let loads = 0;
+  const app = setup({ newsAi: {
+    load: async () => { loads += 1; },
+    renderKeyword: (element, symbol) => { element.textContent = symbol === 'LLY' ? '사업 제휴' : ''; }
+  } });
   await flush();
-  assert.ok(app.calls[0].url === 'https://quotes.gaemigtp.com/market/trading-value?market=us');
   const before = app.list.querySelectorAll(':scope > button[data-original-index]');
-  assert.equal(before.length, 2);
-  assert.equal(before[0].querySelector('[data-stock-issue]').textContent, '');
   const rankingCalls = app.calls.length;
-
   app.event({ name: '일라이 릴리', market: 'us', symbol: 'LLY' });
   await flush();
-  assert.equal(app.calls.length, rankingCalls + 1);
-  assert.ok(app.calls.at(-1).url.endsWith('/market/issue-headlines'));
+  assert.equal(app.calls.length, rankingCalls);
+  assert.ok(loads > 1);
   const after = app.list.querySelectorAll(':scope > button[data-original-index]');
-  assert.equal(after[0], before[0], 'existing DOM row must stay intact');
-  assert.equal(after[0].querySelector('[data-stock-issue]').textContent, '사업 제휴 이슈');
-  assert.equal(after[1].querySelector('[data-stock-issue]').textContent, '기존 이슈');
+  assert.equal(after[0], before[0]);
+  assert.equal(after[0].querySelector('[data-stock-issue]').textContent, '사업 제휴');
+  assert.equal(after[1].querySelector('[data-stock-issue]').textContent, '');
 });
 
 test('unrelated analysis and wrong market do not make requests', async () => {
@@ -455,14 +454,17 @@ test('unrelated analysis and wrong market do not make requests', async () => {
   assert.equal(app.calls.length, n);
 });
 
-test('stale lookup must not write to the market tab without QQQ', async () => {
-  const app = setup({ deferred: true });
-  await flush();
-  app.event({ name: '일라이 릴리', market: 'us', symbol: 'LLY' });
+test('late AI load must not write to the market tab without QQQ', async () => {
+  let resolveLoad;
+  const pending = new Promise(resolve => { resolveLoad = resolve; });
+  const app = setup({ newsAi: {
+    load: () => pending,
+    renderKeyword: element => { element.textContent = '사업 제휴'; }
+  } });
   await flush();
   app.realtimeTab.click();
   await flush();
-  app.resolvePost();
+  resolveLoad();
   await flush();
   assert.equal(app.list.querySelectorAll(':scope > button[data-original-index]').length, 0);
   assert.equal(app.list.children.length, 0,
@@ -656,8 +658,8 @@ test('market list keeps readable original font sizes', () => {
 test('industry map reuses shared AI news and expands only rows with stories', () => {
   assert.ok(sidebarSource.includes('const applyIndustryMapAiNews = (list) =>'));
   assert.ok(sidebarSource.includes('window.GaemiGTPUsNewsAi'));
-  assert.ok(sidebarSource.includes('loader.bySymbol()'));
-  assert.ok(sidebarSource.includes("item?.status !== 'ok'"));
+  assert.ok(sidebarSource.includes('loader.keywordsFor(symbol)'));
+  assert.ok(sidebarSource.includes('loader.renderKeyword(issue, symbol)'));
   assert.ok(sidebarSource.includes('gaemi:us-news-ai'));
   assert.ok(sidebarSource.includes("row.classList.toggle('industry-map-row-has-news'"));
   assert.ok(sidebarCss.includes('industry-map-row-has-news .industry-map-stocks > .industry-map-stock'));
