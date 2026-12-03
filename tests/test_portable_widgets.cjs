@@ -629,13 +629,13 @@ test('news widget detail displays ticker-specific issue hashtags for analyst and
     {
       id: 'analyst:mrvl', source: '개미지티피', category: '투자의견', title: '마벨 목표주가 하향',
       summary: '증권사가 마벨 목표주가를 내렸어요.',
-      issues: ['#목표주가하향', '#투자의견유지'], tickers: ['MRVL']
+      issues: ['#목표주가하향', '#투자의견유지'], tickers: ['$MRVL']
     },
     {
       id: 'earn:mrvl', source: '개미지티피', category: '실적', title: '마벨 장 후 EPS 예상치 상회',
       summary: 'EPS와 매출이 시장 예상치를 웃돌았어요.',
       issues: ['#실적', '#실적예상치상회', '#EPS예상치상회', '#매출예상치상회'],
-      tickers: ['MRVL']
+      tickers: ['$MRVL']
     }
   ]);
   const card = w.document.querySelector('[data-central-widget-id="news-feed"]');
