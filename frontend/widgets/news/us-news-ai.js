@@ -123,6 +123,73 @@
     return (snapshot?.items || []).filter(item => item.status === 'ok').flatMap(asNewsItems);
   }
 
+  // Only AI representative keywords, timed by generation rather than quote/session time.
+  const KEYWORD_WINDOW = 24 * 60 * 60 * 1000;
+  const keywordViews = new Map();
+  const normalizeSymbol = value => String(value || '').trim().replace(/^\$/, '').replace(/\.(?:O|N|K)$/, '').toUpperCase();
+  function keywordsFor(symbol, now = Date.now()) {
+    const seen = new Set();
+    return (snapshot?.items || []).filter(item => item.status === 'ok' &&
+      normalizeSymbol(item.symbol) === normalizeSymbol(symbol)).flatMap(item => {
+      const generated = Date.parse(item.generated_at);
+      if (!Number.isFinite(generated) || generated > now || now - generated >= KEYWORD_WINDOW) return [];
+      const values = Array.isArray(item.stories)
+        ? item.stories.map(story => story?.tag)
+        : [item.headline_keyword || item.keywords?.[0]];
+      return values.filter(value => typeof value === 'string').map(value => value.replace(/^#+/, '').trim())
+        .filter(value => {
+          const key = value.replace(/\s+/g, '').toLocaleLowerCase();
+          if (!key || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+    });
+  }
+
+  function paintKeyword(element, view, animate = false) {
+    const keywords = keywordsFor(view.symbol);
+    const label = keywords.length ? keywords[Math.floor(Date.now() / 5000) % keywords.length] : '';
+    if (element.textContent === label && element.firstElementChild) return;
+    const previous = element.firstElementChild;
+    const line = document.createElement('span');
+    line.className = 'ai-stock-keyword-line';
+    line.textContent = label;
+    element.replaceChildren(line);
+    element.title = label;
+    // Animate both lines inside the clipped viewport; a single keyword stays still.
+    if (animate && keywords.length > 1 && previous &&
+        !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && line.animate) {
+      previous.style.position = 'absolute';
+      previous.style.inset = '0';
+      element.append(previous);
+      previous.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-100%)' }],
+        { duration: 280, easing: 'ease-in-out' }).onfinish = () => previous.remove();
+      line.animate([{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }],
+        { duration: 280, easing: 'ease-in-out' });
+    }
+  }
+
+  function renderKeyword(element, symbol) {
+    const normalized = normalizeSymbol(symbol);
+    let view = keywordViews.get(element);
+    if (!view || view.symbol !== normalized) {
+      view = { symbol: normalized };
+      keywordViews.set(element, view);
+    }
+    element.classList.add('ai-stock-keyword');
+    paintKeyword(element, view);
+  }
+  window.setInterval(() => {
+    keywordViews.forEach((view, element) => {
+      if (!element.isConnected) { keywordViews.delete(element); return; }
+      if (document.visibilityState === 'hidden') return;
+      paintKeyword(element, view, true);
+    });
+  }, 5000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden') keywordViews.forEach((view, element) => paintKeyword(element, view));
+  });
+
   window.GaemiGTPUsNewsAi = { load, bySymbol, get: () => snapshot, moveText, withParticle, titleText, newsItems,
-    loadIntros, introFor };
+    loadIntros, introFor, keywordsFor, renderKeyword };
 }());

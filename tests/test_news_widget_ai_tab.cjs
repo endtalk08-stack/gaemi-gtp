@@ -428,3 +428,47 @@ test('approved single-keyword ANT analysis has one news row, one issue label, an
   assert.equal(root.querySelector('.gnw-stock-intro').textContent, savedIntro);
   assert.deepEqual([...w.GaemiGTPUsNewsAi.newsItems().find(i => i.id === 'ai:ANT:reason:0').issues], ['#' + raw.headline_keyword]);
 });
+
+test('stock keywords use generation time, representative tags, symbol matching and deduplication', async () => {
+  const dom = new JSDOM('<div id="keyword"></div>', { runScripts: 'outside-only' });
+  const w = dom.window;
+  let now = Date.parse('2026-12-03T10:00:00Z');
+  w.Date.now = () => now;
+  const generated_at = new Date(now - 60000).toISOString();
+  w.fetch = async () => ({ ok: true, json: async () => ({ ok: true, items: [
+    { status: 'ok', symbol: 'NVDA', generated_at, stories: [
+      { tag: '#GPU 공급 확대', hashtags: ['#표시하면 안됨'] },
+      { tag: '#GPU공급확대' }, { tag: '#목표가 상향' }] },
+    { status: 'ok', symbol: 'NVDA', generated_at: new Date(now - 86400000).toISOString(), stories: [{ tag: '#만료' }] },
+    { status: 'ok', symbol: 'NVDA', stories: [{ tag: '#시각없음' }] },
+    { status: 'ok', symbol: 'NVDA', generated_at: new Date(now + 1).toISOString(), stories: [{ tag: '#미래' }] },
+    { status: 'no_news', symbol: 'NVDA', generated_at, headline_keyword: '제외' },
+    { status: 'ok', symbol: 'MU', generated_at, headline_keyword: '메모리 수요', headline: '기사 제목 제외' }
+  ] }) });
+  let tick;
+  w.setInterval = fn => { tick = fn; };
+  w.eval(read('frontend/widgets/news/us-news-ai.js'));
+  const loader = w.GaemiGTPUsNewsAi;
+  await loader.load();
+  assert.deepEqual(Array.from(loader.keywordsFor('$NVDA.O')), ['GPU 공급 확대', '목표가 상향']);
+  assert.deepEqual(Array.from(loader.keywordsFor('MU')), ['메모리 수요']);
+  const element = w.document.getElementById('keyword');
+  loader.renderKeyword(element, 'NVDA');
+  const first = element.textContent;
+  now += 5000;
+  tick();
+  assert.notEqual(element.textContent, first);
+  const replacement = w.document.createElement('div');
+  w.document.body.append(replacement);
+  loader.renderKeyword(replacement, 'NVDA');
+  assert.equal(replacement.textContent, element.textContent, 'quote rerenders retain rotation phase');
+  loader.renderKeyword(element, 'MU');
+  now += 5000;
+  tick();
+  assert.equal(element.textContent, '메모리 수요');
+  now += 86400000;
+  tick();
+  assert.equal(element.textContent, '', 'stale cached data also expires');
+  assert.deepEqual(Array.from(loader.keywordsFor('NVDA')), []);
+  dom.window.close();
+});
