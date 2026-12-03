@@ -1,3 +1,4 @@
 {
-  "operation": "set-google-translation-key"
+  "operation": "upgrade",
+  "path": "ops/do-gateway/gaemi-do-gateway"
 }
