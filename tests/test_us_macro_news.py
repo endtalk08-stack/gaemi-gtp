@@ -65,6 +65,20 @@ class RunTest(unittest.TestCase):
         self.assertEqual(len(self.translated), 1)
         self.assertEqual(len(self.uploads), 1)
 
+    def test_legacy_local_daily_budget_does_not_block_google_fallback(self):
+        self.state.write_text(json.dumps({"translate_budget": {
+            "day": "2026-11-27", "chars": 16129, "limit": 500000
+        }}), encoding="utf-8")
+        calls = []
+        def fallback(texts):
+            calls.append(list(texts))
+            return ["구글 번역 완료"] * len(texts), "google"
+        result = self.run_job(translator=fallback)
+        self.assertEqual(result["status"], "published")
+        self.assertEqual(len(calls), 1)
+        saved = json.loads(self.state.read_text(encoding="utf-8"))
+        self.assertNotIn("translate_budget", saved)
+
     def test_nothing_is_published_without_a_translation(self):
         def broken(texts):
             raise RuntimeError("deepl_key_missing")
@@ -174,7 +188,7 @@ class HeadlineTest(unittest.TestCase):
                "url": "https://www.financialjuice.com/News/1", "published_at": NOW.isoformat(),
                "want_summary": False}
         job.run(NOW, collector=lambda now: [dict(row)], translator=lambda t: ([ko], "deepl"),
-                upload=lambda payload, key: uploads.append(payload), state_path=state, usage=lambda: (0, 31000))
+                upload=lambda payload, key: uploads.append(payload), state_path=state)
         self.assertEqual(uploads[0]["items"][0]["title"], ko)
 
 
