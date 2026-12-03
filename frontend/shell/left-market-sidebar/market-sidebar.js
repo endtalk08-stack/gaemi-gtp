@@ -324,7 +324,16 @@
         list.querySelectorAll('.industry-map-row').forEach((row) => {
           const stocks = row.querySelector('.industry-map-stocks');
           if (!stocks) return;
+          // Preserve existing wrappers and their 5-second timers across quote rerenders.
+          // Rebuild only when the actual AI issue-tag list changes.
           stocks.querySelectorAll('.industry-map-stock-cell-with-issue').forEach((cell) => {
+            const symbol = cell.dataset.industrySymbol;
+            const item = bySymbol.get(symbol);
+            const stories = Array.isArray(item?.stories) ? item.stories : [];
+            const tags = [...new Set(stories.map((story) =>
+              String(story?.tag || '').replace(/^#+/, '').trim()).filter(Boolean))];
+            const signature = JSON.stringify(tags);
+            if (item?.status === 'ok' && signature === cell.dataset.industryIssueTags) return;
             if (cell._industryIssueTimer) clearInterval(cell._industryIssueTimer);
             const tile = cell.querySelector('.industry-map-stock');
             if (tile) cell.replaceWith(tile);
@@ -342,6 +351,7 @@
             cell.className = 'industry-map-stock-cell industry-map-stock-cell-with-issue ' +
               (['is-up', 'is-down', 'is-flat'].find((tone) => tile.classList.contains(tone)) || 'is-flat');
             cell.dataset.industrySymbol = symbol;
+            cell.dataset.industryIssueTags = JSON.stringify(tags);
             const pulse = ['flash-up', 'flash-down', 'flash-flat']
               .find((className) => tile.classList.contains(className));
             if (pulse) {
