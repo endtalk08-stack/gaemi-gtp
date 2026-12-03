@@ -168,8 +168,8 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
   let resolveDeferred = null;
   const fetch = async (url, opts) => {
     calls.push({ url, opts });
-    if (url === 'https://quotes.gaemigtp.com/market/trading-value?market=us') {
-      return { ok: true, json: async () => ({ ok: true, items: valueRows }) };
+    if (url === '/market/us-top100') {
+      return { ok: true, json: async () => ({ ok: true, captured_at: '2026-12-03T23:10:00Z', items: valueRows }) };
     }
     if (url === '/stocks/us/instruments.json') {
       return { ok: true, json: async () => ({ ok: true, items: [] }) };
@@ -248,7 +248,7 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
   vm.runInNewContext(sidebarSource, {
     AbortController,
     window, document, fetch, console, localStorage,
-    Date: { now: () => mockNow },
+    Date: class extends Date { static now() { return mockNow; } },
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options?.detail; } }
   });
   documentListeners.DOMContentLoaded();
@@ -290,8 +290,11 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   assert.ok(app.calls.slice(callsBeforeTab).some((call) =>
     call.url === 'https://quotes.gaemigtp.com/market/us-industries?include_stocks=1&view=heatmap'));
   assert.equal(app.calls.slice(callsBeforeTab).some((call) =>
-    call.url === 'https://quotes.gaemigtp.com/market/trading-value?market=us'), false);
-  assert.equal(app.industryMap.children.length, 14);
+    call.url === '/market/us-top100'), false);
+  // 유틸리티·부동산·소재 removed: no stock in the trading-value TOP100.
+  assert.equal(app.industryMap.children.length, 11);
+  assert.equal(app.industryMap.children.some((row) =>
+    ['유틸리티', '부동산', '소재'].includes(row.children[0]?.children[0]?.textContent)), false);
   const rowFor = (name) => app.industryMap.children.find((row) =>
     row.children[0]?.children[0]?.textContent === name);
   const technology = rowFor('정보기술');
@@ -307,9 +310,6 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   assert.equal(healthcare.children[1].children[1].children[1].textContent, '-1.25%');
   assert.deepEqual(rowFor('커뮤니케이션').children[1].children.map((tile) => tile.children[0].textContent),
     ['알파벳 Class C', '메타', '넷플릭스']);
-  const utilities = rowFor('유틸리티');
-  assert.equal(utilities.children[0].children[1].textContent, '—');
-  assert.equal(utilities.children[1].children[0].textContent, '상위 종목 데이터 없음');
   const themeRows = app.industryMap.children.filter((row) =>
     ['반도체', '바이오', '비트코인'].includes(row.children[0]?.children[0]?.textContent));
   assert.deepEqual(themeRows.map((row) => row.children[0].children[0].textContent), ['반도체', '바이오', '비트코인']);
@@ -410,19 +410,19 @@ test('industry tiles follow fresh ETF returns and reorder on quote updates', asy
     .map((row) => row.children[0].children[0].textContent);
   const rowFor = (name) => app.industryMap.children.find(row =>
     row.children[0]?.children[0]?.textContent === name);
-  app.industryQuotes([quote('XBI', 3), quote('XLK', 1.75), quote('XLU', -2), quote('XLF', 9, true)]);
-  assert.deepEqual(firstNames(), ['바이오', '정보기술', '유틸리티']);
+  app.industryQuotes([quote('XBI', 3), quote('XLK', 1.75), quote('XLE', -2), quote('XLF', 9, true)]);
+  assert.deepEqual(firstNames(), ['바이오', '정보기술', '에너지']);
   assert.match(rowFor('바이오').className, /industry-map-row-flash-up/,
     'an ETF return change pulses the whole sector row');
   const handles = () => app.industryMap.children.filter(row => row.children[0].dataset.widgetDragHandle === 'industry').map(row => row.children[0].children[0].textContent);
   assert.deepEqual(handles(), ['바이오']);
-  app.industryQuotes([quote('XLU', 4), quote('XBI', 3), quote('XLK', 1.75)]);
-  assert.deepEqual(firstNames(), ['유틸리티', '바이오', '정보기술']);
-  assert.deepEqual(handles(), ['유틸리티']);
-  assert.match(rowFor('유틸리티').className, /industry-map-row-flash-up/);
-  assert.ok(rowFor('유틸리티').animations.length > 0,
+  app.industryQuotes([quote('XLE', 4), quote('XBI', 3), quote('XLK', 1.75)]);
+  assert.deepEqual(firstNames(), ['에너지', '바이오', '정보기술']);
+  assert.deepEqual(handles(), ['에너지']);
+  assert.match(rowFor('에너지').className, /industry-map-row-flash-up/);
+  assert.ok(rowFor('에너지').animations.length > 0,
     'a sector that changes rank slides vertically to its new position');
-  assert.equal(rowFor('유틸리티').dataset.industrySectorKey, 'utilities');
+  assert.equal(rowFor('에너지').dataset.industrySectorKey, 'energy');
 });
 
 test('US analysis refresh keeps AI keywords and never restores legacy issue headlines', async () => {
@@ -483,7 +483,9 @@ test('market cards show stock logo slot and allow keyboard reorder without chang
   const before = app.list.querySelectorAll(':scope > button[data-original-index]');
   assert.equal(before[1].dataset.stockSymbol, 'TSLA.O');
   assert.equal(before[1].children[1].className, 'market-stock-logo');
-  assert.equal(before[1].children[0].draggable, true);
+  // One line, no price: rank, mark, name, AI keyword.
+  assert.equal(before[1].children[0].textContent, '02');
+  assert.equal(before[1].querySelector('[data-market-price]'), null);
 
   let prevented = false;
   before[1].listeners.keydown[0]({
@@ -505,7 +507,7 @@ test('switching from QQQ-free market tab immediately restores TOP20 without anot
   await flush();
   const originalRows = app.list.querySelectorAll(':scope > button[data-original-index]');
   const rankingRequests = () => app.calls.filter((call) =>
-    call.url === 'https://quotes.gaemigtp.com/market/trading-value?market=us').length;
+    call.url === '/market/us-top100').length;
   assert.equal(originalRows.length, 2);
   assert.equal(rankingRequests(), 1);
 
