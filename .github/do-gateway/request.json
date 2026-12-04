@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/run_stock_logos_20261204.py","request_id":"runstocklogos20261204a","timeout":300}
+{"operation":"deploy","path":"ops/systemd/gaemigtp-us-stock-logos.service","target":"ops/systemd/gaemigtp-us-stock-logos.service"}

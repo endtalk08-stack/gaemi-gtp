@@ -1,0 +1,21 @@
+[Unit]
+Description=gaemiGTP US stock logo ids (TradingView logoid once per ticker -> R2 news/ai/us/LOGOS.json; no AI)
+After=network-online.target gaemigtp-kiwoom-us-top20-https.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=gaemigtp-news
+Group=gaemigtp-news
+EnvironmentFile=/etc/gaemigtp/news-worker.env
+EnvironmentFile=/var/lib/gaemigtp-news/r2.env
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=/opt/gaemigtp-news/app
+# No timer yet: started by hand.
+ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_stock_logos
+TimeoutStartSec=300
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/gaemigtp-news
