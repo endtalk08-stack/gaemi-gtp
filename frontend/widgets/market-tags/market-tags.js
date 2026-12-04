@@ -56,7 +56,7 @@
         line.dataset.marketTags = '';
         card.appendChild(line);
       }
-      const text = tags.map(t => '#' + t).join(' ');
+      const text = tags.join(' · ');
       if (line.textContent !== text) line.textContent = text;
       line.title = text;
     });

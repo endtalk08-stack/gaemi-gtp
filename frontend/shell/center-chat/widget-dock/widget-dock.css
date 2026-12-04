@@ -460,10 +460,10 @@ body.gaemi-widget-dragging .central-widget-card--tv-chart iframe { pointer-event
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--gtp-faint);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 16px;
+  color: #bfc3cb;   /* same as the QQQ reason line */
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 18px;
 }
 
 /* Market cards moved to a sidebar sit two per row; other widgets keep the full width. */
