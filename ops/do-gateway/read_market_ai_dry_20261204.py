@@ -10,11 +10,12 @@ try:
     print("STOCK_REASONS", json.dumps(ctx.get("stock_reasons"), ensure_ascii=False))
     for r in d.get("results") or []:
         print("=" * 20, r.get("asset"), r.get("status"), r.get("diagnostics"), "tokens", r.get("tokens"))
-        print("TITLE", r.get("title"), "| #" + str(r.get("hashtag")), "|", r.get("confidence"), r.get("source_ids"))
+        print("QUOTE", r.get("quote"))
+        print("TITLE", r.get("title"), "|", r.get("hashtags") or r.get("hashtag"), "|", r.get("confidence"), r.get("source_ids"))
         for l in r.get("lines") or []:
             print(" *", l)
-        for a in r.get("articles") or []:
-            print("  ART", a.get("published_at"), a.get("body"), a.get("title"))
+        for i, a in enumerate(r.get("headlines") or r.get("articles") or [], 1):
+            print("  [%d]" % i, a.get("published_at"), a.get("source"), "|", a.get("title"))
         if r.get("problems"): print("PROBLEMS", r["problems"])
         if r.get("error"): print("ERROR", r["error"])
 except Exception as exc:
