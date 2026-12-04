@@ -132,5 +132,22 @@ class CollectorTest(unittest.TestCase):
 
 
 
+
+class ForeignIndicatorTests(unittest.TestCase):
+    def test_only_us_data_stays_in_indicators(self):
+        from backend import news_rules
+        dropped = ["RBI chief: FY27 real GDP expansion projected at 7.5% (prior 7.1%)",
+                   "Q2 CPI inflation estimated at 5.3%",
+                   "Resilient nonfarm activity could partly counterbalance some effects",
+                   "Russia S&P Global November services PMI at 49.2 versus 50.1 in October",
+                   "Ratingdog China general services PMI at 51.4 in November vs 50.8 in October"]
+        for title in dropped:
+            self.assertIsNone(news_rules.classify(title), title)
+        kept = ["US ISM Services PMI Actual 55.8 (Forecast 54.6, Previous 54.5)",
+                "US Initial Jobless Claims fall to the lowest since 1969.",
+                "Outlook 2027: Barclays forecasts US real GDP growth to slow to 2.0% in 2027"]
+        for title in kept:
+            self.assertEqual(news_rules.classify(title)["category"], "지표", title)
+
 if __name__ == "__main__":
     unittest.main()
