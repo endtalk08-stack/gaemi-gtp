@@ -73,6 +73,29 @@ class MarketAiTests(unittest.TestCase):
         q = m.tv_quote("TVC:US10Y", get=lambda path: data)
         self.assertEqual((q["change"], q["change_pct"]), (-0.021, -0.41))
 
+    def test_naver_prefers_wraps_and_excludes_domestic_gold(self):
+        from email.utils import format_datetime
+        def row(title, hours_ago, url):
+            return {"title": title, "description": "", "link": url, "originallink": url,
+                    "pubDate": format_datetime(NOW - dt.timedelta(hours=hours_ago))}
+        found = [row("금 선물 %d" % i, 1, "https://n/%d" % i) for i in range(6)]
+        found += [row("오늘 금시세 금값 상승", 0.5, "https://x/1"),
+                  row("국제유가·금값 마감…달러 강세에 하락", 8, "https://w/1")]
+        rows, _ = m.collect_naver("gold", NOW, search=lambda q, **k: found, reader=lambda *a, **k: [])
+        urls = [r["url"] for r in rows]
+        self.assertIn("https://w/1", urls)
+        self.assertNotIn("https://x/1", urls)
+        self.assertEqual(len(rows), m.NAVER_MAX)
+
+    def test_dxy_skips_won_dollar_articles(self):
+        from email.utils import format_datetime
+        def row(title, url):
+            return {"title": title, "description": "", "link": url, "originallink": url,
+                    "pubDate": format_datetime(NOW - dt.timedelta(hours=1))}
+        found = [row("원·달러 환율 1316원 마감", "https://a/1"), row("[뉴욕환시] 달러화 강세…고용지표 호조", "https://a/2")]
+        rows, _ = m.collect_naver("dxy", NOW, search=lambda q, **k: found, reader=lambda *a, **k: [])
+        self.assertEqual([r["url"] for r in rows], ["https://a/2"])
+
 
 if __name__ == "__main__":
     unittest.main()
