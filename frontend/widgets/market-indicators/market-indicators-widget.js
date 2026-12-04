@@ -1,4 +1,5 @@
-/* Live Dollar Index and WTI widgets using the same BiQuote quote feed as gold/USD-KRW. */
+/* Live Dollar Index and WTI widgets using the same BiQuote quote feed as gold/USD-KRW,
+   and US 2-year / 10-year Treasury yields (official daily close, /market/us-treasury). */
 (function () {
   'use strict';
   const API = 'https://biquote.io/api/';
@@ -9,6 +10,10 @@
     'dollar-index': { points: [], record: null, historyLoaded: false },
     wti: { points: [], record: null, historyLoaded: false }
   };
+  // 국채: one official value per trading day (U.S. Treasury), refreshed every 10 minutes.
+  const TREASURY = { 'us-2y': 'y2', 'us-10y': 'y10' };
+  const TREASURY_MS = 600000;
+  let treasuryRows = [], treasuryAt = 0;
   let timer = null, busy = false;
   const num = value => { const n = Number(value); return Number.isFinite(n) ? n : null; };
   function timeMs(value) {
@@ -122,12 +127,47 @@
       });
     } finally { busy = false; }
   }
+  function paintTreasury(id) {
+    const card = document.querySelector('[data-market-indicator-widget="' + id + '"]');
+    if (!card) return;
+    const key = TREASURY[id], rows = treasuryRows.filter(r => Number.isFinite(r?.[key]));
+    const last = rows.at(-1), prev = rows.at(-2);
+    const diff = last && prev ? Math.round((last[key] - prev[key]) * 100) / 100 : null;
+    card.classList.toggle('central-widget-card--qqq-muted', !last);
+    const price = card.querySelector('[data-market-indicator-value]');
+    const change = card.querySelector('[data-market-indicator-change]');
+    const source = card.querySelector('[data-market-indicator-source]');
+    const chart = card.querySelector('.central-widget-card__sparkline');
+    if (price) price.textContent = last ? last[key].toFixed(2) + '%' : '—';
+    if (change) {
+      change.textContent = diff === null ? '—' : (diff > 0 ? '+' : '') + diff.toFixed(2) + '%p';
+      change.classList.toggle('central-widget-card__kospi-change--up', diff > 0);
+      change.classList.toggle('central-widget-card__kospi-change--down', diff < 0);
+    }
+    if (source) source.textContent = last ? Number(last.date.slice(5, 7)) + '/' + Number(last.date.slice(8, 10)) + ' 마감' : '';
+    chart?.classList.toggle('central-widget-card__sparkline--up', diff > 0);
+    chart?.classList.toggle('central-widget-card__sparkline--down', diff < 0);
+    draw(card, rows.map(r => ({ value: r[key] })));
+  }
+  async function refreshTreasury() {
+    const active = Object.keys(TREASURY).filter(id => window.GaemiGTPWidgetDock?.isActive?.(id));
+    if (!active.length) return;
+    if (Date.now() - treasuryAt >= TREASURY_MS) {
+      try {
+        const data = await json('/market/us-treasury');
+        if (data?.ok === true && Array.isArray(data.rows)) { treasuryRows = data.rows; treasuryAt = Date.now(); }
+      } catch (_) {}
+    }
+    active.forEach(paintTreasury);
+  }
   function mount() {
+    void refreshTreasury();
     if (!IDS.some(id => window.GaemiGTPWidgetDock?.isActive?.(id))) return;
     void refresh();
     if (!timer) timer = window.setInterval(() => { void refresh(); }, POLL_MS);
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
+  window.setInterval(() => { if (!document.hidden) void refreshTreasury(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { void refresh(); void refreshTreasury(); } });
   window.addEventListener('gaemi:widget-change', mount);
-  window.GaemiGTPMarketIndicators = { mount, refresh };
+  window.GaemiGTPMarketIndicators = { mount, refresh, refreshTreasury };
 }());
