@@ -334,9 +334,9 @@
   display: block;
   min-width: 0;
   color: #b8bbc3;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 800;
-  line-height: 1.15;
+  line-height: 16px;   /* 15px text, tile height unchanged */
   text-align: center;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -419,9 +419,9 @@
   width: 100%;
   min-width: 0;
   color: #b8bbc3;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 800;
-  line-height: 1.15;
+  line-height: 16px;   /* 15px text, tile height unchanged */
   white-space: normal;
   overflow-wrap: anywhere;
 }
