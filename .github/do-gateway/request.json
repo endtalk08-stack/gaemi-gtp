@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/news_unit_state_20261205.py","request_id":"newsunitstate20261205a","timeout":60}
+{"operation":"logs","unit":"gaemigtp-us-news-ai.service","lines":400}
