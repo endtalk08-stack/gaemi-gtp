@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"ops/systemd/gaemigtp-us-news-ai.service","target":"ops/systemd/gaemigtp-us-news-ai.service"}
+{"operation":"run","path":"ops/do-gateway/verify_us_ai_top50_20261204.py","request_id":"verifyusaitop5020261204","timeout":300}
