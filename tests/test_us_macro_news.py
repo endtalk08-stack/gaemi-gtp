@@ -213,5 +213,19 @@ class HaeyoTest(unittest.TestCase):
         self.assertEqual(uploads[0]["items"][0]["summary"], "실질 GDP는 4.3% 증가했다.")
 
 
+
+class OwnReleaseDuplicateTests(unittest.TestCase):
+    def test_wire_release_line_is_skipped_when_our_calendar_reports_it(self):
+        when = dt.datetime(2026, 12, 3, 15, 0, tzinfo=dt.timezone.utc)
+        releases = [(job._release_name("ISM Services PMI"), when),
+                    (job._release_name("Durable Goods Orders Ex Transp MoM Final"), when)]
+        def row(title, minutes=0):
+            return {"source": "FinancialJuice", "category": "지표", "title_en": title,
+                    "published_at": (when + dt.timedelta(minutes=minutes)).isoformat()}
+        self.assertTrue(job.duplicate_of_own(row("US ISM Services PMI Actual 55.8 (Forecast 54.6, Previous 54.5)"), releases))
+        self.assertTrue(job.duplicate_of_own(row("US Core Durable Goods Revised Actual 0.5% (Forecast 0.5%, Previous 0.5%)"), releases))
+        self.assertFalse(job.duplicate_of_own(row("US ISM Services New Orders Actual 61.9 (Forecast 56.1, Previous 55.9)"), releases))
+        self.assertFalse(job.duplicate_of_own(row("US ISM Services PMI Actual 55.8 (Forecast 54.6, Previous 54.5)", 600), releases))
+
 if __name__ == "__main__":
     unittest.main()
