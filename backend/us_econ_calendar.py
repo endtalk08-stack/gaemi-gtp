@@ -344,6 +344,92 @@ def release_body(name, raw, actual, forecast, previous):
     return " ".join(out)
 
 
+# 키워드: what the release means, not just "예상 상회" (owner request 2026-12-04).
+# English indicator -> (keyword when above the forecast, keyword when below).
+_JOBS = ("고용 호조", "고용 둔화")
+_CLAIMS = ("고용 둔화", "고용 견조")
+_MFG = ("제조업 경기 호조", "제조업 경기 부진")
+_SVC = ("서비스업 경기 호조", "서비스업 경기 부진")
+_HOUSING = ("주택 경기 호조", "주택 경기 부진")
+_SENTIMENT = ("소비심리 개선", "소비심리 악화")
+_RETAIL = ("소비 호조", "소비 부진")
+_CPI = ("물가 부담", "물가 둔화")
+MEANING = {
+    "Non Farm Payrolls": _JOBS, "Unemployment Rate": _CLAIMS,
+    "Average Hourly Earnings MoM": ("임금 상승 부담", "임금 둔화"), "Average Hourly Earnings YoY": ("임금 상승 부담", "임금 둔화"),
+    "Participation Rate": ("경제활동참가 증가", "경제활동참가 감소"), "ADP Employment Change": ("민간고용 호조", "민간고용 둔화"),
+    "Initial Jobless Claims": _CLAIMS, "Continuing Jobless Claims": _CLAIMS,
+    "JOLTs Job Openings": ("구인 증가", "구인 감소"), "Nonfarm Productivity QoQ": ("생산성 개선", "생산성 둔화"),
+    "Unit Labour Costs QoQ": ("인건비 부담", "인건비 둔화"),
+    "Inflation Rate YoY": _CPI, "Inflation Rate MoM": _CPI,
+    "Core Inflation Rate YoY": ("근원물가 부담", "근원물가 둔화"), "Core Inflation Rate MoM": ("근원물가 부담", "근원물가 둔화"),
+    "PPI MoM": ("생산자물가 부담", "생산자물가 둔화"), "PPI YoY": ("생산자물가 부담", "생산자물가 둔화"),
+    "Core PPI MoM": ("생산자물가 부담", "생산자물가 둔화"), "Core PPI YoY": ("생산자물가 부담", "생산자물가 둔화"),
+    "PCE Price Index MoM": ("PCE 물가 부담", "PCE 물가 둔화"), "PCE Price Index YoY": ("PCE 물가 부담", "PCE 물가 둔화"),
+    "Core PCE Price Index MoM": ("근원 PCE 부담", "근원 PCE 둔화"), "Core PCE Price Index YoY": ("근원 PCE 부담", "근원 PCE 둔화"),
+    "GDP Price Index QoQ": _CPI, "Michigan 1 Year Inflation Expectations": ("기대인플레 상승", "기대인플레 하락"),
+    "Personal Income MoM": ("소득 증가", "소득 둔화"), "Personal Spending MoM": _RETAIL,
+    "GDP Growth Rate QoQ": ("성장 호조", "성장 둔화"),
+    "Retail Sales MoM": _RETAIL, "Retail Sales Ex Autos MoM": _RETAIL, "Retail Sales YoY": _RETAIL,
+    "ISM Manufacturing PMI": _MFG, "S&P Global Manufacturing PMI": _MFG, "Chicago PMI": _MFG,
+    "Philadelphia Fed Manufacturing Index": _MFG, "NY Empire State Manufacturing Index": _MFG,
+    "Dallas Fed Manufacturing Index": _MFG,
+    "ISM Services PMI": _SVC, "S&P Global Services PMI": _SVC, "S&P Global Composite PMI": ("경기 호조", "경기 부진"),
+    "Durable Goods Orders MoM": ("내구재 주문 호조", "내구재 주문 부진"),
+    "Durable Goods Orders Ex Transp MoM": ("내구재 주문 호조", "내구재 주문 부진"),
+    "Factory Orders MoM": ("공장 주문 호조", "공장 주문 부진"), "Industrial Production MoM": ("산업생산 호조", "산업생산 부진"),
+    "Housing Starts": _HOUSING, "Building Permits": _HOUSING, "New Home Sales": _HOUSING,
+    "Existing Home Sales": _HOUSING, "Pending Home Sales MoM": _HOUSING,
+    "CB Consumer Confidence": _SENTIMENT, "Michigan Consumer Sentiment": _SENTIMENT,
+    "Goods Trade Balance": ("무역적자 축소", "무역적자 확대"), "Balance of Trade": ("무역적자 축소", "무역적자 확대"),
+    "Monthly Budget Statement": ("재정적자 축소", "재정적자 확대"),
+    "EIA Crude Oil Stocks Change": ("원유 재고 증가", "원유 재고 감소"),
+}
+# Markets a release is shown on, when not the 지표 default (나스닥100, 미 국채, 달러).
+RELEASE_MARKETS = {"EIA Crude Oil Stocks Change": ["WTI 유가"]}
+
+
+def _base_name(en):
+    en = re.sub(r"\s+", " ", en or "").strip()
+    for suffix, _label in EDITIONS:
+        if en.endswith(suffix):
+            return en[: -len(suffix)]
+    return en
+
+
+def release_keyword(item, raw):
+    """'고용 견조' for jobless claims below the forecast; '…예상 부합' / '…발표' otherwise."""
+    short = re.sub(r"\s*\([^)]*\)", "", item["title"]).strip()
+    base = _base_name(item.get("en"))
+    try:
+        a = float(raw.get("actual"))
+    except (TypeError, ValueError):
+        return short + " 발표"
+    if base == "Fed Interest Rate Decision":
+        try:
+            b = float(raw.get("previous"))
+        except (TypeError, ValueError):
+            return short + " 발표"
+        return "금리 인상" if a > b else "금리 인하" if a < b else "금리 동결"
+    meaning = MEANING.get(base)
+    try:
+        f = float(raw.get("forecast"))
+    except (TypeError, ValueError):
+        # No forecast: compare with the previous release when we know what the number means.
+        try:
+            b = float(raw.get("previous"))
+        except (TypeError, ValueError):
+            return short + " 발표"
+        if not meaning or a == b:
+            return short + " 발표"
+        return meaning[0] if a > b else meaning[1]
+    if a == f:
+        return short + " 예상 부합"
+    if meaning:
+        return meaning[0] if a > f else meaning[1]
+    return short + (" 예상 상회" if a > f else " 예상 하회")
+
+
 def release_news(item, now=None):
     """'미국 비농업 고용 12만, 예상(9만)보다 높았어요' + a 발표·예상·이전 line."""
     now = now or dt.datetime.now(dt.timezone.utc)
@@ -356,13 +442,19 @@ def release_news(item, now=None):
     name = "미국 " + item["title"]
     # Put the complete actual / forecast / previous comparison in the flash headline.
     title = release_body(name, raw, actual, forecast, previous)
-    # 키워드: '비농업 고용 예상 상회' (edition and comparison notes in brackets dropped).
+    # 키워드 stays as before ('신규 실업수당 청구 예상 하회'); what it means ('고용 견조') goes
+    # first in 관련 이슈 so both show (owner decision 2026-12-04).
     short = re.sub(r"\s*\([^)]*\)", "", item["title"]).strip()
     try:
         a, f = float(raw.get("actual")), float(raw.get("forecast"))
         keyword = short + (" 예상 상회" if a > f else " 예상 하회" if a < f else " 예상 부합")
     except (TypeError, ValueError):
         keyword = short + " 발표"
+    from backend import news_rules
+    meaning = release_keyword(item, raw)
+    issues = [tag.lstrip("#") for tag in news_rules.issues_in(item.get("en", ""))]
+    if meaning and not meaning.startswith(short):
+        issues = [meaning] + [t for t in issues if t != meaning]
     from backend import news_rules
     import hashlib
     return {
@@ -371,8 +463,8 @@ def release_news(item, now=None):
         "summary": "",
         "url": "", "published_at": now.isoformat(), "event_time": item["time"],
         "received_at": now.isoformat(), "updated_at": now.isoformat(),
-        "tickers": [], "issues": [tag.lstrip("#") for tag in news_rules.issues_in(item.get("en", ""))],
-        "markets": news_rules.markets_for("지표", item.get("en", "")),
+        "tickers": [], "issues": issues[:3],
+        "markets": RELEASE_MARKETS.get(_base_name(item.get("en"))) or news_rules.markets_for("지표", item.get("en", "")),
         "keyword": keyword,
     }
 

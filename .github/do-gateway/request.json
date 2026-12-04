@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/read_econ_news_20261204.py","request_id":"readeconnews20261204b","timeout":60}
+{"operation":"deploy","path":"backend/us_econ_calendar.py","target":"backend/us_econ_calendar.py"}
