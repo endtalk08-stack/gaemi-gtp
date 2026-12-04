@@ -8,9 +8,8 @@
 .gtv-head__button svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .16s ease; }
 .gtv-head__button[aria-expanded="false"] svg { transform: rotate(-90deg); }
 
-/* One line per stock; the list is as tall as the industry widget and scrolls inside. */
-.gtv #marketRankingList { display: grid; gap: 8px; max-height: var(--industry-map-height, 620px); overflow-y: auto; overscroll-behavior: contain; padding: 0; scrollbar-width: none; }
-.gtv #marketRankingList::-webkit-scrollbar { display: none; }
+/* One line per stock. Like 주요일정: no height cap, the panel around it scrolls. */
+.gtv #marketRankingList { display: grid; gap: 8px; padding: 0; }
 .gtv #marketRankingList[hidden] { display: none; }
 .gtv #marketRankingList > .market-stock-row {
   box-sizing: border-box; width: 100%; min-width: 0; height: 32px; min-height: 32px;

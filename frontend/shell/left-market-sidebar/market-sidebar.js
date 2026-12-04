@@ -121,22 +121,6 @@
     const rankingVisible = () => document.visibilityState === 'visible'
       && Boolean(list?.isConnected) && !list.hidden
       && (typeof list.getClientRects !== 'function' || list.getClientRects().length > 0);
-    // The no-price ranking list keeps the industry map's height (last seen in the left slot).
-    const INDUSTRY_HEIGHT_KEY = 'gaemiGTP_industry_map_height_v1';
-    const applyRankingHeight = (height) => {
-      if (Number.isFinite(height) && height >= 200) document.documentElement.style.setProperty('--industry-map-height', Math.round(height) + 'px');
-    };
-    try { applyRankingHeight(Number(localStorage.getItem(INDUSTRY_HEIGHT_KEY))); } catch (_) {}
-    if (industryMapElement && window.ResizeObserver) {
-      new window.ResizeObserver(() => {
-        // Wherever the industry widget sits (left tab or center card), match its visible height.
-        const card = industryMapElement.closest('[data-central-widget-id="industry"]') || industryMapElement;
-        const height = card.getBoundingClientRect().height;
-        if (height < 200) return;
-        applyRankingHeight(height);
-        try { localStorage.setItem(INDUSTRY_HEIGHT_KEY, String(Math.round(height))); } catch (_) {}
-      }).observe(industryMapElement);
-    }
     const industryViewActive = () => document.visibilityState === 'visible'
       && Boolean(industryMapElement?.isConnected && industryMapElement.getClientRects().length);
     let requestId = 0;
