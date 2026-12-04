@@ -27,6 +27,29 @@ OBJECT_KEY = "news/ai/us/LOGOS.json"
 SYMBOL = re.compile(r"[A-Z][A-Z0-9.-]{0,14}\Z")
 LOGOID = re.compile(r"[a-z0-9][a-z0-9/-]{0,80}\Z")
 PACE_SECONDS = 1.0
+INDUSTRY_URL = "https://127.0.0.1/market/us-industries?include_stocks=1&view=heatmap"
+TV_API = "https://api.tradingviewapi.com/api/"
+TV_KEY_PATH = Path("/var/lib/gaemigtp-news/tradingview.env")
+
+
+def tv_key():
+    try:
+        for line in TV_KEY_PATH.read_text(encoding="utf-8").splitlines():
+            if line.strip().startswith("TRADINGVIEW_API_KEY="):
+                return line.split("=", 1)[1].strip().strip('"')
+    except OSError:
+        pass
+    return os.environ.get("TRADINGVIEW_API_KEY", "").strip()
+
+
+def tv_get(path, *, key=None, opener=urllib.request.urlopen):
+    key = key or tv_key()
+    if not key:
+        raise RuntimeError("tradingview_key_missing")
+    request = urllib.request.Request(TV_API + path, headers={
+        "Authorization": "Bearer " + key, "User-Agent": "gaemiGTP-logos/1.0"})
+    with opener(request, timeout=30) as response:
+        return json.load(response)
 
 
 def read_state(path=STATE_PATH):
@@ -47,7 +70,6 @@ def write_state(items, path=STATE_PATH):
 
 
 def industry_symbols(opener=None):
-    from backend.us_market_ai import INDUSTRY_URL
     ctx = ssl.create_default_context()
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
@@ -85,7 +107,7 @@ def top100_symbols(path=TOP100_FILE):
 def lookup(symbol, *, get=None):
     """TradingView logo id for a bare ticker, "" when it has none."""
     if get is None:
-        from backend.us_market_ai import tv_get as get
+        get = tv_get
     quote = ((get("quote/" + symbol) or {}).get("data") or {}).get("data") or {}
     logoid = str(quote.get("logoid") or "").strip()
     return logoid if LOGOID.match(logoid) else ""
