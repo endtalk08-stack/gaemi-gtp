@@ -16,31 +16,7 @@
       home.appendChild(node);
     }
     window.GaemiGTPMarketSidebar?.refreshRanking?.();
-    fit();
   }
-
-  // In the left sidebar the list fills down to the sidebar's bottom and scrolls inside.
-  // Elsewhere it keeps the industry widget's height (CSS variable).
-  function fit() {
-    const list = document.getElementById('marketRankingList');
-    if (!list) return;
-    const sidebar = list.closest('#leftMarketSidebar');
-    if (!sidebar) { list.style.maxHeight = ''; return; }
-    const box = list.closest('.overflow-y-auto') || sidebar;
-    const bottom = box.getBoundingClientRect().bottom;
-    const top = list.getBoundingClientRect().top + box.scrollTop;
-    const more = list.parentElement?.querySelector('.gtv-more');
-    const height = Math.floor(bottom - top - 12 - (more ? more.offsetHeight + 12 : 0));
-    list.style.maxHeight = height >= 160 ? height + 'px' : '';
-  }
-
-  window.addEventListener('resize', fit);
-  window.addEventListener('gaemi:widget-placement', () => requestAnimationFrame(fit));
-  window.addEventListener('gaemi:widget-change', () => requestAnimationFrame(fit));
-  document.addEventListener('DOMContentLoaded', () => {
-    const sidebar = document.getElementById('leftMarketSidebar');
-    if (sidebar && window.ResizeObserver) new window.ResizeObserver(() => fit()).observe(sidebar);
-  });
 
   document.addEventListener('click', event => {
     const button = event.target.closest?.('[data-trading-value-toggle],[data-trading-value-close],[data-trading-value-more]');
@@ -51,8 +27,8 @@
       widget.classList.toggle('is-expanded', expanded);
       button.textContent = expanded ? '접기' : '더보기';
       button.setAttribute('aria-expanded', String(expanded));
-      if (!expanded) document.getElementById('marketRankingList')?.scrollTo?.(0, 0);
-      fit();
+      // After folding 100 rows back to 20, keep the widget in view.
+      if (!expanded) widget.scrollIntoView?.({ block: 'nearest' });
       return;
     }
     if (button.matches('[data-trading-value-close]')) {
@@ -67,6 +43,6 @@
     if (list) list.hidden = open;
   });
 
-  window.GaemiGTPTradingValueWidget = { mount, fit };
+  window.GaemiGTPTradingValueWidget = { mount };
   document.addEventListener('DOMContentLoaded', mount);
 }());
