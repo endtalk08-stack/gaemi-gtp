@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/verify_us_ai_top50_20261204.py","request_id":"verifyusaitop5020261204","timeout":300}
+{"operation":"run","path":"ops/do-gateway/probe_industry_value_rank_20261204.py","request_id":"probeindvalue20261204","timeout":180}
