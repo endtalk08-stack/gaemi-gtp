@@ -35,7 +35,7 @@
       if (!tag || !MEANING.test(tag)) continue;
       for (const id of cardsFor(String(r.keyword || ''))) {
         const list = out[id] || (out[id] = []);
-        if (!list.includes(tag) && list.length < MAX_TAGS) list.push(tag);
+        if (!list.some(entry => entry.tag === tag) && list.length < MAX_TAGS) list.push({ tag, at: r.published_at });
       }
     }
     return out;
@@ -56,9 +56,20 @@
         line.dataset.marketTags = '';
         card.appendChild(line);
       }
-      const text = tags.join(' · ');
-      if (line.textContent !== text) line.textContent = text;
-      line.title = text;
+      // One tag at a time, rolling like the 거래대금 keywords (owner 2026-12-05).
+      const loader = window.GaemiGTPUsNewsAi;
+      if (loader?.renderRotating) {
+        if (!line.gaemiTags || line.gaemiTagsKey !== JSON.stringify(tags)) {
+          line.gaemiTagsKey = JSON.stringify(tags);
+          const list = tags;
+          line.gaemiTags = () => list;
+        }
+        loader.renderRotating(line, line.gaemiTags);
+      } else {
+        const text = tags.map(entry => entry.tag).join(' · ');
+        if (line.textContent !== text) line.textContent = text;
+        line.title = text;
+      }
     });
   }
 
