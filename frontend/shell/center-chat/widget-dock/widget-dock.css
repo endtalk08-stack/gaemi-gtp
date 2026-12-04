@@ -453,3 +453,15 @@
 /* 차트 iframe이 마우스를 가져가서 위쪽 띠를 잡아야 끌어서 옮길 수 있다. */
 .central-widget-card__tv-drag { position: absolute; top: 0; left: 0; right: 32px; height: 34px; z-index: 2; cursor: grab; }
 body.gaemi-widget-dragging .central-widget-card--tv-chart iframe { pointer-events: none; }
+
+/* 지표 해시태그 under a market card's value (widgets/market-tags). */
+.central-widget-card__market-tags {
+  margin-top: 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--gtp-faint);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
