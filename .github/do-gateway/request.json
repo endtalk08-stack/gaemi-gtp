@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/check_be_articles_20261205.py","request_id":"checkbearticles20261205b","timeout":150}
+{"operation":"run","path":"ops/do-gateway/check_news_files_20261205.py","request_id":"checknewsfiles20261205a","timeout":60}
