@@ -11,7 +11,7 @@ try:
     for r in d.get("results") or []:
         print("=" * 20, r.get("asset"), r.get("status"), r.get("diagnostics"), "tokens", r.get("tokens"))
         print("QUOTE", r.get("quote"))
-        print("TITLE", r.get("title"), "|", r.get("hashtags") or r.get("hashtag"), "|", r.get("confidence"), r.get("source_ids"))
+        print("TITLE", r.get("title"), "|", r.get("keywords") or r.get("hashtags"), "|", r.get("confidence"), r.get("source_ids"))
         for l in r.get("lines") or []:
             print(" *", l)
         for i, a in enumerate(r.get("headlines") or r.get("articles") or [], 1):
