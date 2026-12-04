@@ -48,7 +48,7 @@ ECON_STATE = Path("/var/lib/gaemigtp-news/us-econ-calendar-state.json")
 DRY_OUTPUT = Path("/var/lib/gaemigtp-news/us-market-ai-dry.json")
 MAX_HEADLINES = 12
 NEWS_HOURS = 20            # headlines since roughly the previous US close
-PACE_SECONDS = 30          # titles only: about 2-3k tokens a request (Groq free tier 8k/min)
+PACE_SECONDS = 70          # six article bodies: about 5k tokens a request (Groq free tier 8k/min)
 
 PROVIDERS = {"reuters", "dow jones newswires", "benzinga", "seeking alpha", "marketwatch",
              "dpa-afx", "cnbc tv18", "stocktwits", "barchart", "tradingview"}
@@ -65,33 +65,42 @@ WRAP = re.compile(r"wall street|stock market today|stocks?\b|midday|markets? (wr
 # news: TradingView symbols whose news is read. words: an English (or Korean) title must
 # contain one of these. market: True for US stock-market assets (sectors + stock reasons).
 ASSETS = {
-    "nasdaq": {"name": "나스닥", "quote": ("tv", "NASDAQ:IXIC"), "news": ["NASDAQ:IXIC", "SP:SPX"],
+    "nasdaq": {"naver_queries": ["뉴욕증시", "뉴욕증시 마감", "나스닥"], "naver_words": re.compile(r"나스닥|뉴욕증시|뉴욕 증시|미 증시|미국 증시|월가|3대 지수", re.I),
+               "name": "나스닥", "quote": ("tv", "NASDAQ:IXIC"), "news": ["NASDAQ:IXIC", "SP:SPX"],
                "words": WRAP, "related": ["sp500", "dow", "sox", "us10y", "dxy"], "market": True},
-    "sp500": {"name": "S&P 500", "quote": ("tv", "SP:SPX"), "news": ["SP:SPX"],
+    "sp500": {"naver_queries": ["뉴욕증시", "뉴욕증시 마감", "S&P500"], "naver_words": re.compile(r"s&p|뉴욕증시|뉴욕 증시|미 증시|미국 증시|월가|3대 지수", re.I),
+               "name": "S&P 500", "quote": ("tv", "SP:SPX"), "news": ["SP:SPX"],
               "words": WRAP, "related": ["nasdaq", "dow", "us10y", "dxy"], "market": True},
-    "dow": {"name": "다우존스", "quote": ("tv", "DJ:DJI"), "news": ["DJ:DJI", "SP:SPX"],
+    "dow": {"naver_queries": ["뉴욕증시", "뉴욕증시 마감", "다우지수"], "naver_words": re.compile(r"다우|뉴욕증시|뉴욕 증시|미 증시|미국 증시|월가|3대 지수", re.I),
+               "name": "다우존스", "quote": ("tv", "DJ:DJI"), "news": ["DJ:DJI", "SP:SPX"],
             "words": WRAP, "related": ["nasdaq", "sp500", "us10y"], "market": True},
-    "sox": {"name": "필라델피아 반도체", "quote": ("tv", "NASDAQ:SOX"), "news": ["NASDAQ:SOX", "NASDAQ:NVDA", "SP:SPX"],
+    "sox": {"naver_queries": ["필라델피아 반도체", "반도체주 뉴욕증시", "미국 반도체주"], "naver_words": re.compile(r"반도체|필라델피아|엔비디아|마이크론|브로드컴|amd", re.I),
+               "name": "필라델피아 반도체", "quote": ("tv", "NASDAQ:SOX"), "news": ["NASDAQ:SOX", "NASDAQ:NVDA", "SP:SPX"],
             "words": re.compile(r"chip|semiconductor|nvidia|amd\b|broadcom|micron|tsmc|intel|qualcomm|wall street|stock market today", re.I),
             "related": ["nasdaq", "sp500"], "market": True},
-    "us10y": {"name": "미국 10년물 국채 금리", "quote": ("tv", "TVC:US10Y"), "news": ["TVC:US10Y", "TVC:US02Y"],
+    "us10y": {"naver_queries": ["미국 국채 금리", "뉴욕채권", "미 국채"], "naver_words": re.compile(r"국채|금리|채권", re.I),
+               "name": "미국 10년물 국채 금리", "quote": ("tv", "TVC:US10Y"), "news": ["TVC:US10Y", "TVC:US02Y"],
               "words": re.compile(r"treasur|yield|bond|fed\b|federal reserve|rate", re.I),
               "related": ["dxy", "sp500", "gold"], "market": False, "unit": "%p"},
-    "gold": {"name": "금", "quote": ("bq", "XAUUSD"), "news": ["TVC:GOLD", "OANDA:XAUUSD"],
+    "gold": {"naver_queries": ["국제 금값", "금 선물", "금값"], "naver_words": re.compile(r"금값|금 가격|국제 금|금 선물|금 현물|귀금속", re.I),
+               "name": "금", "quote": ("tv", "TVC:GOLD"), "news": ["TVC:GOLD", "OANDA:XAUUSD"],
              "words": re.compile(r"\bgold\b|bullion|precious", re.I),
              "related": ["dxy", "us10y", "btc"], "market": False},
-    "wti": {"name": "WTI", "quote": ("bq", "USOIL"), "news": ["TVC:USOIL", "NYMEX:CL1!"],
+    "wti": {"naver_queries": ["국제유가", "WTI 유가"], "naver_words": re.compile(r"유가|원유|wti|브렌트|opec", re.I),
+               "name": "WTI", "quote": ("tv", "TVC:USOIL"), "news": ["TVC:USOIL", "NYMEX:CL1!"],
             "words": re.compile(r"\boil\b|crude|opec|brent|wti|gasoline|barrel", re.I),
             "related": ["dxy", "sp500"], "market": False},
-    "btc": {"name": "비트코인", "quote": ("bq", "BTCUSD"), "news": ["BITSTAMP:BTCUSD", "CRYPTO:BTCUSD"],
+    "btc": {"naver_queries": ["비트코인", "비트코인 시세"], "naver_words": re.compile(r"비트코인|가상자산|암호화폐|btc", re.I),
+               "name": "비트코인", "quote": ("tv", "BITSTAMP:BTCUSD"), "news": ["BITSTAMP:BTCUSD", "CRYPTO:BTCUSD"],
             "words": re.compile(r"bitcoin|crypto|\bbtc\b", re.I),
             "related": ["nasdaq", "gold", "dxy", "us10y"], "market": False},
-    "dxy": {"name": "달러 인덱스", "quote": ("bq", "DXY"), "news": ["TVC:DXY", "FX:EURUSD"],
+    "dxy": {"naver_queries": ["달러 인덱스", "뉴욕환시", "달러 강세"], "naver_words": re.compile(r"달러", re.I),
+               "name": "달러 인덱스", "quote": ("tv", "TVC:DXY"), "news": ["TVC:DXY", "FX:EURUSD"],
             "words": re.compile(r"dollar|\byen\b|\beuro\b|currenc|forex|\bfx\b", re.I),
             "related": ["us10y", "usdkrw", "gold"], "market": False},
-    "usdkrw": {"name": "달러 환율", "quote": ("bq", "USDKRW"), "news": ["FX_IDC:USDKRW"],
+    "usdkrw": {"naver_queries": ["원달러 환율", "환율 마감", "원·달러 환율"], "naver_words": re.compile(r"환율|원·달러|원/달러|원달러|원화", re.I),
+               "name": "달러 환율", "quote": ("tv", "FX_IDC:USDKRW"), "news": ["FX_IDC:USDKRW"],
                "words": re.compile(r"\bwon\b|korea|kospi|환율|원화|원·달러|원/달러|달러", re.I),
-               "naver": ["원달러 환율", "환율 마감"],
                "related": ["dxy", "us10y"], "market": False},
 }
 
@@ -197,6 +206,7 @@ def read_sectors(opener=None):
         stocks = [s for s in item.get("stocks") or [] if type(s.get("change_pct")) in (int, float)]
         stocks.sort(key=lambda s: abs(s["change_pct"]), reverse=True)
         rows.append({"name": item.get("name"), "change_pct": round(change, 2),
+                     "date": next((s.get("reference_close_date") for s in stocks if s.get("reference_close_date")), None),
                      "movers": [(s.get("name"), round(s["change_pct"], 2)) for s in stocks[:3]]})
     rows.sort(key=lambda r: abs(r["change_pct"]), reverse=True)
     return rows
@@ -312,11 +322,63 @@ def collect_headlines(asset_id, now, *, symbol_news=tv_symbol_news, search=None)
     return rows[:MAX_HEADLINES], stats
 
 
+NAVER_NOISE = re.compile(r"순금|한\s?돈|18k|14k|금방|골드바|포토|\[사진\]|운세|광고|코스피.*출발|오늘의 환율 전망|환전", re.I)
+NAVER_MAX = 6
+BODY_CHARS = 1200
+
+
+def naver_since(now):
+    """Like the stock AI: articles since the previous US close."""
+    from backend.us_news_ai_daily import previous_close
+    return previous_close(now)
+
+
+def collect_naver(asset_id, now, *, search=None, reader=None):
+    """Newest Naver articles since the previous US close whose title names the asset, bodies read."""
+    from email.utils import parsedate_to_datetime
+    asset = ASSETS[asset_id]
+    if search is None:
+        from backend.providers.naver_news import search_news as search
+    since = naver_since(now)
+    seen, rows, fetched = set(), [], 0
+    for query in asset["naver_queries"]:
+        found = search(query, display=50, raise_on_error=False) or []
+        fetched += len(found)
+        for row in found:
+            title = _clean(row.get("title"))
+            url = str(row.get("originallink") or row.get("link") or "").strip()
+            try:
+                stamp = parsedate_to_datetime(str(row.get("pubDate") or ""))
+            except Exception:
+                continue
+            key = re.sub(r"[^0-9a-z가-힣]", "", title.lower())[:24]
+            if (not title or not url.startswith("http") or stamp.tzinfo is None or key in seen
+                    or not since <= stamp <= now + dt.timedelta(minutes=5)
+                    or not asset["naver_words"].search(title) or NAVER_NOISE.search(title)):
+                continue
+            seen.add(key)
+            rows.append({"title": title, "url": url, "description": _clean(row.get("description")),
+                         "source": "네이버", "_published": stamp})
+    rows.sort(key=lambda r: r["_published"], reverse=True)
+    rows = rows[:NAVER_MAX]
+    try:
+        if reader is None:
+            from backend.services.news_detail import read_selected_article_details as reader
+        details = reader([{"title": r["title"], "url": r["url"]} for r in rows], limit=len(rows), with_sources=True)
+        for row, detail in zip(rows, details or []):
+            text = str((detail or {}).get("text") or "").strip() if isinstance(detail, dict) else ""
+            if len(text) >= 300:
+                row["body"] = text[:BODY_CHARS]
+    except Exception as exc:
+        print("[market-ai] body_error=" + type(exc).__name__, flush=True)
+    return rows, {"fetched": fetched, "kept": len(rows), "bodies": sum(1 for r in rows if r.get("body")),
+                  "since": since.isoformat()}
+
+
 # ------------------------------------------------------------------- model --
 
 SYSTEM_PROMPT = """너는 미국 시장을 한국 개인투자자에게 쉽게 설명하는 시황 분석가야.
-주어진 시세 자료와 뉴스 제목만 근거로 이 자산이 왜 움직였는지 정리해.
-뉴스 제목은 영어일 수 있어. 한국어로 옮겨서 이해하고, 답은 한국어로만 써.
+주어진 시세 자료와 뉴스 기사만 근거로 이 자산이 왜 움직였는지 정리해.
 
 규칙
 1. 반드시 지정된 JSON 형식으로만 답해.
@@ -329,10 +391,13 @@ SYSTEM_PROMPT = """너는 미국 시장을 한국 개인투자자에게 쉽게 �
    - lines[0]: 가장 직접적인 원인과 그것이 이 자산에 준 영향
    - lines[1]: 함께 움직인 업종·종목·자산이나 구체적인 수치·사실 (자료에 있는 것만)
    - lines[2]: 그 밖의 배경 (경제지표, 금리, 달러, 수급 등)
-5. 자료와 뉴스 제목에 없는 이유를 지어내지 마. 숫자는 자료나 제목에 있는 것만 써.
-   이 자산의 오늘 움직임 방향과 반대되는 설명을 하지 마.
+5. 원인은 이 자산의 움직임 방향과 맞고, 기사와 시세 자료가 함께 뒷받침하는 것으로 골라.
+   예: 반도체 지수가 크게 올랐고 기사에 반도체주 강세가 있으면 그게 원인이야. 하락한 개별 종목 이슈를 상승 원인으로 쓰지 마.
+   자료와 기사에 없는 이유를 지어내지 마. 숫자는 자료나 기사에 있는 것만 써.
+   lines[2]는 기사나 자료가 뒷받침하는 배경만 써. 관련 없는 경제지표를 억지로 붙이지 마.
+   문장에 "기사 1", "Reuters(1)" 같은 출처 표시를 쓰지 마. 사람 이름은 기사에 나온 한국어 표기 그대로 써.
 6. 근거가 약하면 confidence를 "low"로 해.
-7. source_ids에는 근거로 쓴 뉴스 번호만 넣어."""
+7. source_ids에는 근거로 쓴 기사 번호만 넣어."""
 
 RESPONSE_SCHEMA = {
     "name": "market_move_analysis", "strict": True,
@@ -364,7 +429,8 @@ def build_user_message(asset_id, quotes, sectors, econ, stock_reasons, headlines
         lines += [f"- {ASSETS[r]['name']}: {describe(r, quotes[r])}" for r in related]
         lines.append("")
     if asset["market"] and sectors:
-        lines.append("미국 업종 등락 (정규장):")
+        dates = sorted({r.get("date") for r in sectors if r.get("date")})
+        lines.append("미국 업종 등락 (정규장" + (", 기준일 " + dates[-1] if dates else "") + "):")
         for row in sectors[:8]:
             movers = ", ".join(f"{n} {c:+.2f}%" for n, c in row["movers"])
             lines.append(f"- {row['name']} {row['change_pct']:+.2f}%" + (f" (크게 움직인 종목: {movers})" if movers else ""))
@@ -377,10 +443,11 @@ def build_user_message(asset_id, quotes, sectors, econ, stock_reasons, headlines
         lines.append("최근 24시간 미국 경제지표:")
         lines += ["- " + e for e in econ]
         lines.append("")
-    lines.append("뉴스 제목:")
+    lines.append("기사:")
     for index, row in enumerate(headlines, 1):
         stamp = row["_published"].astimezone(KST).strftime("%m-%d %H:%M")
-        lines.append(f"[{index}] ({row['source']}, {stamp} KST) {row['title']}")
+        content = str(row.get("body") or row.get("description") or "")[:BODY_CHARS]
+        lines.append(f"[{index}] ({stamp} KST) {row['title']}" + (f" / {content}" if content else ""))
     return "\n".join(lines)
 
 
@@ -455,14 +522,17 @@ def title(asset_id, quote, cause):
 # --------------------------------------------------------------------- run --
 
 def analyze(asset_id, *, now, quotes, sectors, econ, stock_reasons, groq=call_groq,
-            symbol_news=tv_symbol_news, search=None):
+            symbol_news=tv_symbol_news, search=None, reader=None, source="naver"):
     quote = quotes.get(asset_id)
     out = {"asset": asset_id, "name": ASSETS[asset_id]["name"], "quote": quote}
     if not quote:
         return {**out, "status": "no_quote"}
-    headlines, stats = collect_headlines(asset_id, now, symbol_news=symbol_news, search=search)
+    if source == "naver":
+        headlines, stats = collect_naver(asset_id, now, search=search, reader=reader)
+    else:
+        headlines, stats = collect_headlines(asset_id, now, symbol_news=symbol_news, search=search)
     out["diagnostics"] = stats
-    out["headlines"] = [{"title": h["title"], "source": h["source"],
+    out["headlines"] = [{"title": h["title"], "source": h["source"], "body": bool(h.get("body")),
                          "published_at": h["_published"].isoformat()} for h in headlines]
     if not headlines:
         return {**out, "status": "no_news"}

@@ -50,12 +50,23 @@ class MarketAiTests(unittest.TestCase):
         answer = {"cause": "달러 강세 부담", "hashtags": ["달러 강세", "실질금리", "차익실현"],
                   "lines": ["a했어요.", "b했어요.", "c했어요."], "confidence": "high", "source_ids": [1]}
         out = m.analyze("gold", now=NOW, quotes=quotes, sectors=[], econ=[], stock_reasons=[],
-                        groq=lambda msg: (answer, 100), symbol_news=lambda s: [item("Gold falls", 1)])
+                        groq=lambda msg: (answer, 100), symbol_news=lambda s: [item("Gold falls", 1)], source="tv")
         self.assertEqual(out["status"], "ok")
         self.assertEqual(out["title"], "달러 강세 부담으로 금 1.5% 하락")
         none = m.analyze("gold", now=NOW, quotes=quotes, sectors=[], econ=[], stock_reasons=[],
-                         groq=None, symbol_news=lambda s: [])
+                         groq=None, symbol_news=lambda s: [], source="tv")
         self.assertEqual(none["status"], "no_news")
+
+    def test_naver_keeps_titled_articles_since_previous_close(self):
+        from email.utils import format_datetime
+        def row(title, hours_ago, url):
+            return {"title": title, "description": "요약", "link": url, "originallink": url,
+                    "pubDate": format_datetime(NOW - dt.timedelta(hours=hours_ago))}
+        found = [row("국제 금값 하락…달러 강세", 1, "https://a/1"), row("순금 한 돈 시세", 1, "https://a/2"),
+                 row("국제 금값 하락…달러 강세", 2, "https://b/1"), row("금값 오래된 기사", 40, "https://a/3"),
+                 row("엔비디아 신제품", 1, "https://a/4")]
+        rows, stats = m.collect_naver("gold", NOW, search=lambda q, **k: found, reader=lambda *a, **k: [])
+        self.assertEqual([r["url"] for r in rows], ["https://a/1"])
 
     def test_tv_quote_uses_previous_close(self):
         data = {"data": {"data": {"lp": 5.072, "prev_close_price": 5.093, "ch": -0.021, "chp": -0.41}}}
