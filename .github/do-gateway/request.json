@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/read_market_ai_dry_20261204.py","request_id":"readmarketaidry20261204c","timeout":120}
+{"operation":"deploy","path":"backend/us_market_ai.py","target":"backend/us_market_ai.py"}
