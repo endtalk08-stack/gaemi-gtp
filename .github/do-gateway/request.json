@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"deploy","path":"backend/us_market_ai.py","target":"backend/us_market_ai.py"}
