@@ -170,7 +170,7 @@
   function keywordsFor(symbol, now = Date.now()) {
     return keywordEntriesFor(symbol, now).map(entry => entry.tag);
   }
-  // [{tag, at}] — each keyword with the time of its news (owner 2026-12-05: show the time).
+  // [{tag, at}] — each keyword with the time of its news.
   function keywordEntriesFor(symbol, now = Date.now()) {
     const seen = new Set();
     const ai = (snapshot?.items || []).filter(item => item.status === 'ok' &&
@@ -198,27 +198,15 @@
     return ai.concat(own);
   }
 
-  const clockFormat = new Intl.DateTimeFormat('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Seoul' });
-  function clockOf(at) {
-    const time = Date.parse(at);
-    return Number.isFinite(time) ? clockFormat.format(new Date(time)).replace(/^24:/, '00:') : '';
-  }
-
   function paintKeyword(element, view, animate = false) {
     const keywords = view.provider ? view.provider() : keywordEntriesFor(view.symbol);
     const entry = keywords.length ? keywords[Math.floor(Date.now() / 5000) % keywords.length] : null;
-    const clock = entry ? clockOf(entry.at) : '';
-    const label = entry ? (clock ? clock + ' ' : '') + entry.tag : '';
+    const label = entry ? entry.tag : '';
     if (element.textContent === label && element.firstElementChild) return;
     const previous = element.firstElementChild;
     const line = document.createElement('span');
     line.className = 'ai-stock-keyword-line';
-    if (clock) {
-      const time = document.createElement('span');
-      time.className = 'ai-stock-keyword-time';
-      time.textContent = clock + ' ';
-      line.append(time, entry.tag);
-    } else line.textContent = label;
+    line.textContent = label;
     element.replaceChildren(line);
     element.title = label;
     // Animate both lines inside the clipped viewport; a single keyword stays still.

@@ -722,7 +722,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ai-stock-keyword-time { color: #7d838d; font-variant-numeric: tabular-nums; }
 
 /* Sector (ETF) tiles: name and change sit together in the middle, e.g. "반도체 +5.42%". */
 #marketIndustryMap .industry-map-sector { justify-content: center; }

@@ -1,4 +1,4 @@
-// Market cards: 지표 tags roll one at a time with their time, like the 거래대금 keywords.
+// Market cards: 지표 tags roll one at a time, like the 거래대금 keywords.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -6,7 +6,7 @@ const path = require('node:path');
 const { JSDOM } = require('jsdom');
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
-test('market tags rotate one tag with its KST time', async () => {
+test('market tags rotate one tag at a time', async () => {
   const dom = new JSDOM('<!doctype html><body><div class="central-widget-card--kospi" data-central-widget-id="us-10y"></div></body>', { runScripts: 'outside-only' });
   const w = dom.window;
   let now = Date.parse('2026-12-05T14:00:00Z');
@@ -24,11 +24,10 @@ test('market tags rotate one tag with its KST time', async () => {
   await w.GaemiGTPMarketTags.refresh();
   const line = w.document.querySelector('[data-market-tags]');
   const first = line.textContent;
-  assert.ok(['22:30 고용 견조', '22:00 물가 부담'].includes(first), first);
+  assert.ok(['고용 견조', '물가 부담'].includes(first), first);
   assert.ok(!first.includes('·'), 'one tag at a time');
   now += 5000;
   ticks.forEach(fn => fn());
   assert.notEqual(line.textContent, first);
-  assert.ok(line.querySelector('.ai-stock-keyword-time'));
   dom.window.close();
 });
