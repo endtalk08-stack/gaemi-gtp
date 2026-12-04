@@ -648,6 +648,7 @@
       if (id === 'nasdaq-chart') {
         return `<article class="central-widget-card central-widget-card--tv-chart" data-central-widget-id="nasdaq-chart" aria-label="나스닥100 차트 위젯">
           <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="nasdaq-chart" onclick="window.GaemiGTPWidgetDock.remove('nasdaq-chart')" aria-label="나스닥100 차트 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
+          <div class="central-widget-card__tv-drag" data-widget-drag-handle="nasdaq-chart" title="끌어서 이동" aria-hidden="true"></div>
           <div class="tradingview-widget-container" data-tv-chart-host><div class="tradingview-widget-container__widget"></div></div>
         </article>`;
       }
