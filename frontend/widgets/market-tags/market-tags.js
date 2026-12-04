@@ -2,7 +2,7 @@
    from our own 지표 news (/news/macro/us, written by backend/us_econ_calendar.py). */
 (function () {
   'use strict';
-  const MAX_AGE_MS = 20 * 3600 * 1000;   // roughly one US session
+  const MAX_AGE_MS = 12 * 3600 * 1000;   // owner 2026-12-05: hide tags older than 12 hours
   const MAX_TAGS = 2;
   // Indicator (in the news keyword) -> the cards it moves.
   const GROUPS = [
