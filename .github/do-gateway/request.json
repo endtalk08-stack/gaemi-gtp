@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/check_tv_logo_20261204.py","request_id":"checktvlogo20261204a","timeout":150}
+{"operation":"run","path":"ops/do-gateway/check_logo_inputs_20261204.py","request_id":"checklogoinputs20261204a","timeout":150}
