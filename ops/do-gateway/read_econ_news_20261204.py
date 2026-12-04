@@ -1,16 +1,5 @@
-import json, datetime as dt
-p = "/var/lib/gaemigtp-news/us-econ-calendar-state.json"
-d = json.load(open(p))
-print("KEYS", list(d.keys()))
-now = dt.datetime.now(dt.timezone.utc)
-for it in d.get("items") or []:
-    if it.get("kind") or not it.get("actual"):
-        continue
-    t = dt.datetime.fromisoformat(str(it.get("time")).replace("Z", "+00:00"))
-    if now - t <= dt.timedelta(days=4):
-        r = it.get("raw") or {}
-        print("ECON", it.get("time"), "|", it.get("title"), "|", it.get("en"), "| a", it.get("actual"), "f", it.get("forecast"), "p", it.get("previous"), "| imp", it.get("importance") or r.get("importance"))
-for k, v in d.items():
-    if k != "items" and isinstance(v, (list, dict)):
-        s = json.dumps(v, ensure_ascii=False)
-        print("STATE", k, s[:1500])
+import json
+d = json.load(open("/var/lib/gaemigtp-news/us-econ-calendar-state.json"))
+for n in d.get("news") or []:
+    if n.get("category") in ("지표", "일정"):
+        print("NEWS", n.get("published_at"), n.get("category"), "|", n.get("title"), "| kw", n.get("keyword"), "| issues", n.get("issues"), "| markets", n.get("markets"), "| sum", (n.get("summary") or "")[:200])
