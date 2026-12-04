@@ -18,6 +18,7 @@
     'industry': { title: '업종', icon: 'layout-grid', description: '업종 ETF 등락률 및 시가총액 상위 종목', defaultPlacement: 'center' },
     'trading-value': { title: '거래대금', icon: 'list-ordered', description: '거래대금 TOP 100 순위 (가격 없음)', defaultPlacement: 'left' },
     'dollar-index': { title: 'DXY 달러인덱스', icon: 'chart-no-axes-combined', description: '미국 달러인덱스 실시간 시세', defaultPlacement: 'center' },
+    'nasdaq-chart': { title: '나스닥100 차트', icon: 'chart-line', description: '나스닥100 5분 미니 차트 (트레이딩뷰)', defaultPlacement: 'center' },
     'wti': { title: 'WTI 유가', icon: 'chart-no-axes-combined', description: 'WTI 원유 실시간 시세', defaultPlacement: 'center' },
   });
 }());
