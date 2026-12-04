@@ -29,7 +29,8 @@
     const box = list.closest('.overflow-y-auto') || sidebar;
     const bottom = box.getBoundingClientRect().bottom;
     const top = list.getBoundingClientRect().top + box.scrollTop;
-    const height = Math.floor(bottom - top - 12);
+    const more = list.parentElement?.querySelector('.gtv-more');
+    const height = Math.floor(bottom - top - 12 - (more ? more.offsetHeight + 12 : 0));
     list.style.maxHeight = height >= 160 ? height + 'px' : '';
   }
 
@@ -42,8 +43,18 @@
   });
 
   document.addEventListener('click', event => {
-    const button = event.target.closest?.('[data-trading-value-toggle],[data-trading-value-close]');
+    const button = event.target.closest?.('[data-trading-value-toggle],[data-trading-value-close],[data-trading-value-more]');
     if (!button) return;
+    if (button.matches('[data-trading-value-more]')) {
+      const widget = button.closest('.gtv');
+      const expanded = !widget.classList.contains('is-expanded');
+      widget.classList.toggle('is-expanded', expanded);
+      button.textContent = expanded ? '접기' : '더보기';
+      button.setAttribute('aria-expanded', String(expanded));
+      if (!expanded) document.getElementById('marketRankingList')?.scrollTo?.(0, 0);
+      fit();
+      return;
+    }
     if (button.matches('[data-trading-value-close]')) {
       window.GaemiGTPWidgetDock?.remove?.('trading-value');
       return;

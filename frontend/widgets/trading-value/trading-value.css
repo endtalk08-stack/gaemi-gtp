@@ -30,3 +30,10 @@
 
 /* In the left sidebar the widget sits in the portable slot like the others. */
 #leftMarketSidebar [data-portable-widget-slot="left"] .central-widget-card--trading-value { width: 100%; }
+
+/* 20위까지 보이고, 더보기를 누르면 100위까지 펼쳐 안에서 스크롤 (주요일정 더보기와 같은 버튼). */
+.gtv:not(.is-expanded) #marketRankingList > .market-stock-row:nth-child(n+21) { display: none; }
+.gtv-more { display: block; width: 100%; height: 32px; margin: 8px 0 4px; border: 0; border-radius: 0;
+  background: var(--gtp-surface); color: var(--gtp-muted); font-size: 15px; font-family: inherit; cursor: pointer; }
+.gtv-more:hover, .gtv-more:focus-visible { color: var(--gtp-text); background: var(--gtp-hover); outline: none; }
+.gtv #marketRankingList[hidden] + .gtv-more { display: none; }
