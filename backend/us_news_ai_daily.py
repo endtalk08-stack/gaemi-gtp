@@ -323,7 +323,6 @@ def from_approved(result, company_profile=None):
 
     {"headline_keyword", "keywords": [one], "lines": [cause, effect, company], "source_ids"}
     becomes one 'reason' story tagged with the keyword (two lines) plus the company line.
-    When the first line says no clear reason was found, there is no story (no_news).
     """
     if not isinstance(result, dict) or "stories" in result:
         return result
@@ -338,7 +337,7 @@ def from_approved(result, company_profile=None):
     shaped = isinstance(lines, list) and len(lines) == 3 and all(isinstance(line, str) for line in lines)
     if shaped:
         out["company_profile"] = company_profile or lines[2].strip()
-    if shaped and lines[0].strip() != NO_NEWS_LINE:
+    if shaped:
         out["stories"] = [{"type": "reason", "tag": keyword, "lines": lines[:2],
                            "hashtags": [], "source_ids": result.get("source_ids")}]
     problems = []
