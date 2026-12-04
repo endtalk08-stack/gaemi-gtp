@@ -1,1 +1,1 @@
-{"operation":"logs","unit":"gaemigtp-us-stock-logos.service","lines":20}
+{"operation":"run","path":"ops/do-gateway/check_logo_state_20261204.py","request_id":"checklogostate20261204a","timeout":60}
