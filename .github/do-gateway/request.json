@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/us_macro_news.py","target":"backend/us_macro_news.py"}
+{"operation":"run","path":"ops/do-gateway/probe_kis_rates_20261204.py","request_id":"probekisrates20261204","timeout":90}
