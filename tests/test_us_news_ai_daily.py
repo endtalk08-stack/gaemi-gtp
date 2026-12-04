@@ -410,11 +410,12 @@ class ApprovedPromptTest(unittest.TestCase):
         self.assertNotIn("confidence", payload)
         self.assertEqual(payload["lines"], answer["lines"][:2] + ["앤스로픽은 AI 모델을 만드는 회사예요."])
 
-    def test_no_reason_line_is_no_news_and_bad_shape_is_not_retried(self):
+    def test_no_reason_line_is_still_shown_and_bad_shape_is_not_retried(self):
         none = {"headline_keyword": "실적", "keywords": ["실적"], "lines": [job.NO_NEWS_LINE, "b" * 10, "c" * 10],
-                "source_ids": []}
-        (status, *_), _ = self.run_one([none])
-        self.assertEqual(status, "no_news")
+                "source_ids": [1]}
+        (status, result, *_), _ = self.run_one([none])
+        self.assertEqual(status, "ok")
+        self.assertEqual(result["stories"][0]["lines"][0], job.NO_NEWS_LINE)
         two = {"headline_keyword": "a", "keywords": ["a", "b"], "lines": ["x" * 10] * 3, "source_ids": [1]}
         (status, *_), calls = self.run_one([two, two])
         self.assertEqual((status, len(calls)), ("invalid", 1))
