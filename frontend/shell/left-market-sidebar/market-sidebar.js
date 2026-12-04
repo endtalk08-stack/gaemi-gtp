@@ -91,73 +91,40 @@
     if (!isOpen) window.GaemiGTPMarketSidebar?.refreshLiveQuotes?.();
   }
 
-  const MARKET_TAB_STORAGE_KEY = 'gaemiGTP_market_sidebar_tab_v1';
-  const MARKET_TABS = ['realtime', 'industry', 'value'];
 
   function bindMarketControls() {
     const sidebar = document.getElementById('leftMarketSidebar');
     if (!sidebar || sidebar.dataset.marketControlsBound === 'true') return;
 
-    function bindStaticSelection(selector, defaultIndex = 0) {
-      const buttons = [...sidebar.querySelectorAll(selector)].filter((button) => !button.disabled);
-      buttons.forEach((button) => {
-        button.addEventListener('click', () => {
-          buttons.forEach((item) => {
-            const active = item === button;
-            item.classList.toggle('bg-[#eef2f7]', active);
-            item.classList.toggle('dark:bg-[#272a31]', active);
-            item.classList.toggle('gtp-dark-text', active);
-            item.classList.toggle('text-[#0f172a]', active);
-            item.classList.toggle('text-[#64748b]', !active);
-            item.classList.toggle('dark:text-[#a1a1aa]', !active);
-            item.setAttribute('aria-pressed', String(active));
-          });
-        });
-      });
-      buttons.forEach((button, index) => {
-        const active = index === defaultIndex;
-        button.classList.toggle('bg-[#eef2f7]', active);
-        button.classList.toggle('dark:bg-[#272a31]', active);
-        button.classList.toggle('gtp-dark-text', active);
-        button.classList.toggle('text-[#0f172a]', active);
-        button.classList.toggle('text-[#64748b]', !active);
-        button.classList.toggle('dark:text-[#a1a1aa]', !active);
-        button.setAttribute('aria-pressed', String(active));
-      });
-    }
-
     // Only US market data is requested; static sample rows have been removed.
-    const list = sidebar.querySelector('#marketRankingList');
+    // The 거래대금 widget node may already sit in a dock card, so look it up in the document.
+    const list = document.getElementById('marketRankingList');
     // Ranking rows and the portable industry map are separate; only the map node moves between panels.
     const industryMapElement = sidebar.querySelector('#marketIndustryMap');
     const industrySlot = sidebar.querySelector('#marketIndustryWidgetSlot');
-    const rankingSection = list?.parentElement;
-    const title = sidebar.querySelector('#rightListTitle');
-    const changeSortButton = sidebar.querySelector('#rightListMetric');
+    const title = document.getElementById('rightListTitle');
     const backendUrl = window.location.hostname.endsWith('github.io')
       || window.location.hostname === 'gaemigtp-main.pages.dev'
       ? 'https://gaemi-gtp.onrender.com' : window.location.origin;
     const market = 'us';
-    let tab = (() => {
-      try {
-        const saved = localStorage.getItem(MARKET_TAB_STORAGE_KEY);
-        return MARKET_TABS.includes(saved) ? saved : 'value';
-      } catch (_) { return 'value'; }
-    })();
+    // No more 시장/업종/거래대금 tabs: the ranking is the 거래대금 widget, the map is the 업종 widget.
+    const tab = 'value';
     const syncIndustryTabLayout = () => {
-      window.GaemiGTPWidgetDock?.syncLeftTabs?.(tab);
+      window.GaemiGTPWidgetDock?.syncLeftTabs?.();
       const mapInLeftSlot = Boolean(industrySlot && industryMapElement
         && industrySlot.contains(industryMapElement));
-      if (industrySlot) industrySlot.hidden = tab !== 'industry' || !mapInLeftSlot;
-      if (rankingSection) {
-        rankingSection.hidden = tab === 'industry';
-        rankingSection.style.display = tab === 'industry' ? 'none' : '';
-      }
+      const industryOnLeft = window.GaemiGTPWidgetDock?.isActive?.('industry') === true
+        && window.GaemiGTPWidgetDock?.getPlacement?.('industry') === 'left';
+      if (industrySlot) industrySlot.hidden = !mapInLeftSlot || !industryOnLeft;
     };
+    // The ranking reads only while the 거래대금 widget is on screen and open.
+    const rankingVisible = () => document.visibilityState === 'visible'
+      && Boolean(list?.isConnected) && !list.hidden
+      && (typeof list.getClientRects !== 'function' || list.getClientRects().length > 0);
     // The no-price ranking list keeps the industry map's height (last seen in the left slot).
     const INDUSTRY_HEIGHT_KEY = 'gaemiGTP_industry_map_height_v1';
     const applyRankingHeight = (height) => {
-      if (Number.isFinite(height) && height >= 200) sidebar.style.setProperty('--industry-map-height', Math.round(height) + 'px');
+      if (Number.isFinite(height) && height >= 200) document.documentElement.style.setProperty('--industry-map-height', Math.round(height) + 'px');
     };
     try { applyRankingHeight(Number(localStorage.getItem(INDUSTRY_HEIGHT_KEY))); } catch (_) {}
     if (industryMapElement && window.ResizeObserver) {
@@ -173,6 +140,7 @@
     const industryViewActive = () => document.visibilityState === 'visible'
       && Boolean(industryMapElement?.isConnected && industryMapElement.getClientRects().length);
     let requestId = 0;
+    let rankingRequestId = 0;
     let changeSorted = false;
     let draggedRow = null;
     let lastRankingSignature = '';
@@ -687,11 +655,6 @@
     let rankingBasis = '';
     let rankingRequestInFlight = false;
     let rankingFailureCount = 0;
-    const sidebarActive = () => document.visibilityState === 'visible'
-      && (document.body.classList.contains('left-market-open')
-        || (document.body.classList.contains('left-home-open')
-          && sidebar.parentElement?.id === 'leftSidebarHomeSectionContent'))
-      && !(window.innerWidth < 1024 && document.body.classList.contains('right-panel-open'));
     const orderKey = () => 'gaemiGTP_market_sidebar_order_us_' + tab + '_v1';
     const readOrder = () => {
       try {
@@ -727,7 +690,6 @@
         if (rank) rank.textContent = String(changeSorted ? index + 1 : row.dataset.originalRank).padStart(2, '0');
         list.appendChild(row);
       });
-      changeSortButton?.setAttribute('aria-pressed', String(changeSorted));
     };
     const finishReorder = () => {
       changeSorted = false;
@@ -774,46 +736,17 @@
       typeof value === 'string' ? value.split(/…|\.{3,}/, 1)[0].trim() : '';
 
     const showUsRanking = async () => {
-      if (!sidebarActive()) return;
+      if (!rankingVisible()) return;
       if (!list) return;
-      const id = ++requestId;
-      const titles = {
-        realtime: '',
-        industry: '',
-        value: '거래대금 TOP 100',
-      };
-      if (!Object.prototype.hasOwnProperty.call(titles, tab)) return;
-      if (title?.parentElement) {
-        const showListHeading = tab === 'value';
-        title.parentElement.hidden = !showListHeading;
-        title.parentElement.style.display = showListHeading ? '' : 'none';
-      }
-      if (title) title.textContent = titles[tab] + (tab === 'value' ? rankingBasis : '');
-      // The no-price ranking has no change rate to sort by.
-      if (changeSortButton) changeSortButton.hidden = true;
-      if (tab !== 'value') {
-        const displayedRows = [...list.querySelectorAll(':scope > button[data-original-index]')];
-        if (displayedRows.length) cachedRankingRows = displayedRows;
-        list.replaceChildren();
-      } else if (!list.querySelectorAll(':scope > button[data-original-index]').length && cachedRankingRows.length) {
-        // Restore last verified TOP20 immediately without an extra Neon read.
+      const titles = { value: '거래대금 TOP 100' };
+      if (title) title.textContent = titles.value + rankingBasis;
+      if (!list.querySelectorAll(':scope > button[data-original-index]').length && cachedRankingRows.length) {
         list.replaceChildren(...cachedRankingRows);
         applyChangeSort();
       }
-      syncIndustryTabLayout();
-      if (tab === 'realtime') {
-        // QQQ is a plugin-only live quote card, not a duplicate market-row.
-        list.replaceChildren();
-        return;
-      }
-      if (tab === 'industry') {
-        syncQqqSocket();
-        await loadIndustryMap(id);
-        void refreshIndustryEtfRates();
-        return;
-      }
-      if (tab !== 'value') return;
       if (rankingRequestInFlight || Date.now() < nextRankingReadAt) return;
+      // Own counter: the industry map and the ranking now load side by side.
+      const id = ++rankingRequestId;
       rankingRequestInFlight = true;
       const controller = new AbortController();
       const timeout = window.setTimeout(() => controller.abort(), 10000);
@@ -823,7 +756,7 @@
         const response = await fetch('/market/us-top100', { cache: 'no-store', signal: controller.signal });
         if (!response.ok) throw new Error(`TOP100 HTTP ${response.status}`);
         const result = await response.json();
-        if (id !== requestId) return;
+        if (id !== rankingRequestId) return;
         if (result.ok !== true || !Array.isArray(result.items) || !result.items.length)
           throw new Error('empty market ranking');
         rankingFailureCount = 0;
@@ -832,7 +765,7 @@
         const capturedAt = new Date(result.captured_at || '');
         rankingBasis = Number.isFinite(capturedAt.getTime())
           ? ' · ' + capturedAt.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' 기준' : '';
-        if (title) title.textContent = titles[tab] + rankingBasis;
+        if (title) title.textContent = titles.value + rankingBasis;
         const signature = JSON.stringify(result.items.map((row) => [
           row.symbol, row.name, row.exchange, row.rank
         ]));
@@ -952,7 +885,7 @@
     let qqqReconnectDelay = 1000;
     const qqqSocketWanted = () =>
       document.visibilityState === 'visible'
-      && (qqqWidgetActive() || marketEtfWidgetActive() || nightFuturesWidgetActive() || industryViewActive() || (sidebarActive() && (tab === 'value' || tab === 'industry')) || quoteConsumersActive());
+      && (qqqWidgetActive() || marketEtfWidgetActive() || nightFuturesWidgetActive() || industryViewActive() || quoteConsumersActive());
     const dispatchQqqQuote = (quote) => {
       if (quote?.symbol === 'QQQ') {
         marketQqqQuote = quote;
@@ -1061,7 +994,7 @@
       && Number.isFinite(quote.received_at_ms) && quote.received_at_ms <= now + 5000
       && now - quote.received_at_ms <= 25000;
     const paintLiveQuotes = () => {
-      if (!sidebarActive() || tab !== 'value' || !list) return;
+      if (!rankingVisible()) return;
       const now = Date.now();
       const bySymbol = new Map([...list.querySelectorAll(':scope > button[data-original-index]')]
         .map((button) => [button.dataset.stockSymbol, button]));
@@ -1138,7 +1071,7 @@
     const refreshOnReturn = () => {
       syncQqqSocket();
       if (document.visibilityState !== 'visible') return;
-      if (sidebarActive() && ['value', 'realtime', 'industry'].includes(tab)) void showUsRanking();
+      void showUsRanking();
       paintLiveQuotes();
     };
     window.addEventListener('gaemi:qqq-placement', syncQqqSocket);
@@ -1159,7 +1092,7 @@
         .find((row) => row.dataset.stockName === name &&
           (!detail.symbol || row.dataset.stockSymbol === String(detail.symbol)));
       if (!button) return;
-      const currentRequestId = requestId;
+      const currentRequestId = rankingRequestId;
       try {
         const response = await fetch(backendUrl + '/market/issue-headlines', {
           method: 'POST',
@@ -1168,7 +1101,7 @@
         });
         if (!response.ok) return;
         const data = await response.json();
-        if (currentRequestId !== requestId || !list.contains(button)) return;
+        if (currentRequestId !== rankingRequestId || !list.contains(button)) return;
         const updated = data.ok === true && Array.isArray(data.items) ? data.items[0] : null;
         if (!updated || updated.name !== name || updated.symbol !== button.dataset.stockSymbol) return;
         const issue = button.querySelector('[data-stock-issue]');
@@ -1181,44 +1114,30 @@
       void refreshAnalyzedIssue(event);
     });
 
-    changeSortButton?.addEventListener('click', () => {
-      if (tab !== 'value') return;
-      changeSorted = !changeSorted;
-      applyChangeSort();
-    });
-
-    bindStaticSelection('[data-info-tab-action]', MARKET_TABS.indexOf(tab));
-    sidebar.querySelectorAll('[data-info-tab-action]').forEach((button) => {
-      if (button.disabled) return;
-      button.addEventListener('click', () => {
-        const nextTab = button.dataset.infoTabAction;
-        tab = nextTab;
-        try { localStorage.setItem(MARKET_TAB_STORAGE_KEY, tab); } catch (_) {}
-        customOrder = readOrder();
-        changeSorted = false;
-        syncIndustryTabLayout();
-        void showUsRanking();
-        syncQqqSocket();
-      });
-    });
     sidebar.dataset.marketControlsBound = 'true';
-    const selectTab = (nextTab) => {
-      if (!MARKET_TABS.includes(nextTab)) return false;
-      const button = sidebar.querySelector('[data-info-tab-action="' + nextTab + '"]');
-      if (!button) return false;
-      if (tab !== nextTab) button.click();
-      else syncIndustryTabLayout();
-      return true;
-    };
+    // Old callers asked for a tab; the sidebar has none now.
+    const selectTab = () => false;
     window.GaemiGTPMarketSidebar.refreshLiveQuotes = refreshOnReturn;
     window.GaemiGTPMarketSidebar.syncIndustryLayout = syncIndustryTabLayout;
     window.GaemiGTPMarketSidebar.selectTab = selectTab;
     window.GaemiGTPMarketSidebar.selectIndustryTab = () => selectTab('industry');
-    window.addEventListener('gaemi:widget-placement', syncIndustryTabLayout);
-    window.addEventListener('gaemi:widget-change', syncIndustryTabLayout);
+    window.GaemiGTPMarketSidebar.refreshRanking = () => refreshWidgets();
+    // A widget added, removed or moved: show the industry map and ranking right away.
+    const refreshWidgets = () => {
+      syncIndustryTabLayout();
+      syncQqqSocket();
+      if (industryViewActive()) {
+        void loadIndustryMap(requestId);
+        void refreshIndustryEtfRates();
+      }
+      void showUsRanking();
+    };
+    window.addEventListener('gaemi:widget-placement', refreshWidgets);
+    window.addEventListener('gaemi:widget-change', refreshWidgets);
     syncIndustryTabLayout();
     // Closed panels and background tabs consume no ranking or quote reads.
-    if (sidebarActive()) void showUsRanking();
+    void showUsRanking();
+    if (industryViewActive()) void loadIndustryMap(requestId);
     window.setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       syncQqqSocket();
@@ -1227,7 +1146,7 @@
         void refreshIndustryEtfRates();
       }
       if (draggedRow) return;
-      if (sidebarActive() && tab === 'value') void showUsRanking();
+      void showUsRanking();
     }, 3000);
   }
 

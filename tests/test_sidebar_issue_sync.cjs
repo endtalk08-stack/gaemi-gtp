@@ -132,7 +132,10 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
   const document = {
     visibilityState: 'visible',
     body: { classList: { contains(name) { return sidebarOpen && name === 'left-market-open'; }, remove() {}, toggle() {} } },
-    getElementById(id) { return id === 'leftMarketSidebar' ? sidebar : null; },
+    documentElement: { style: { setProperty() {} } },
+    getElementById(id) {
+      return ({ leftMarketSidebar: sidebar, marketRankingList: list, rightListTitle: title })[id] || null;
+    },
     createElement(tagName) {
       const element = new Element(tagName);
       if (tagName === 'img') logoImages.push(element);
@@ -148,7 +151,14 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
     constructor(url) { this.url = url; this.readyState = 1; sockets.push(this); }
     close() { this.readyState = 3; this.onclose?.(); }
   }
+  // The tabs are gone: these fake buttons stand for which widget is on screen.
+  const shown = { value: sidebarOpen, industry: false };
+  rankingSection.hidden = !shown.value;
   const window = {
+    GaemiGTPWidgetDock: {
+      isActive: id => (id === 'industry' ? shown.industry : false),
+      getPlacement: () => 'left', syncLeftTabs() {}
+    },
     WebSocket: MockWebSocket,
     GaemiGTPUsNewsAi: newsAi,
     innerWidth: 1200,
@@ -252,6 +262,14 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options?.detail; } }
   });
   documentListeners.DOMContentLoaded();
+  const showWidget = (value, industry) => {
+    shown.value = value; shown.industry = industry;
+    rankingSection.hidden = !value;
+    window.dispatchEvent({ type: 'gaemi:widget-placement' });
+  };
+  realtimeTab.addEventListener('click', () => showWidget(false, false));
+  industryTab.addEventListener('click', () => showWidget(false, true));
+  valueTab.addEventListener('click', () => showWidget(true, false));
   return {
     list, industryMap, industrySlot, rankingSection,
     realtimeTab, industryTab, valueTab, gainTab, lossTab, calls, storage, logoImages, sockets,
@@ -466,9 +484,8 @@ test('late AI load must not write to the market tab without QQQ', async () => {
   await flush();
   resolveLoad();
   await flush();
-  assert.equal(app.list.querySelectorAll(':scope > button[data-original-index]').length, 0);
-  assert.equal(app.list.children.length, 0,
-    'market tab must no longer render a duplicate QQQ card');
+  assert.equal(app.list.getClientRects().length, 0, 'a hidden 거래대금 widget shows nothing');
+  assert.equal(app.list.getClientRects().length, 0, 'a hidden 거래대금 widget shows nothing');
 });
 
 test('central analysis announces only completed and populated briefs', () => {
@@ -513,9 +530,8 @@ test('switching from QQQ-free market tab immediately restores TOP20 without anot
 
   app.realtimeTab.click();
   await flush();
-  assert.equal(app.list.querySelectorAll(':scope > button[data-original-index]').length, 0);
-  assert.equal(app.list.children.length, 0,
-    'QQQ is a plugin-only widget; the market tab stays empty');
+  assert.equal(app.list.getClientRects().length, 0, 'a hidden 거래대금 widget shows nothing');
+  assert.equal(app.list.getClientRects().length, 0, 'a hidden 거래대금 widget shows nothing');
   app.valueTab.click();
   await flush();
   const restoredRows = app.list.querySelectorAll(':scope > button[data-original-index]');
@@ -530,7 +546,7 @@ test('fresh ranking ignores stale saved order before and after tab changes', asy
   assert.equal(app.list.querySelectorAll(':scope > button[data-original-index]')[0].dataset.stockSymbol, 'LLY');
   app.realtimeTab.click();
   await flush();
-  assert.equal(app.list.querySelectorAll(':scope > button[data-original-index]').length, 0);
+  assert.equal(app.list.getClientRects().length, 0, 'a hidden 거래대금 widget shows nothing');
   app.advanceTime(61_000);
   app.valueTab.click();
   await flush();
@@ -647,7 +663,7 @@ test('new side menus do not query a fake partial TOP20 ranking', async () => {
   app.realtimeTab.click();
   await flush();
   assert.equal(app.calls.length, existingCalls);
-  assert.equal(app.list.querySelectorAll(':scope > button[data-original-index]').length, 0);
+  assert.equal(app.list.getClientRects().length, 0, 'a hidden 거래대금 widget shows nothing');
 });
 
 test('market list keeps readable original font sizes', () => {
