@@ -32,5 +32,20 @@ class LogoTests(unittest.TestCase):
         self.assertEqual(seen["key"], "news/ai/us/LOGOS.json")
 
 
+class Top100Tests(unittest.TestCase):
+    def test_reads_top100_symbols(self):
+        import json, tempfile, pathlib
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d) / "t.json"
+            p.write_text(json.dumps({"items": [{"symbol": "PLTR"}, {"symbol": "orcl"}, {"symbol": "PLTR"}, {}]}))
+            self.assertEqual(logos.top100_symbols(p), ["PLTR", "ORCL"])
+            self.assertEqual(logos.top100_symbols(pathlib.Path(d) / "none.json"), [])
+
+    def test_featured_matches_industry_map(self):
+        js = open("frontend/shell/left-market-sidebar/market-sidebar.js", encoding="utf-8").read()
+        for symbol in logos.FEATURED:
+            self.assertIn("'" + symbol + "'", js)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -20,6 +20,9 @@ import urllib.request
 from pathlib import Path
 
 STATE_PATH = Path("/var/lib/gaemigtp-news/us-stock-logos.json")
+TOP100_FILE = Path("/var/lib/gaemigtp-news/kiwoom-us-top100-news.json")
+# Shown by the industry map in addition to the server's stocks (market-sidebar.js featuredSymbols).
+FEATURED = ("NVDA", "TSM", "AVGO", "AMD", "MU", "SKHY", "ANT", "MSFT", "AAPL", "PLTR", "ORCL", "CRM")
 OBJECT_KEY = "news/ai/us/LOGOS.json"
 SYMBOL = re.compile(r"[A-Z][A-Z0-9.-]{0,14}\Z")
 LOGOID = re.compile(r"[a-z0-9][a-z0-9/-]{0,80}\Z")
@@ -63,6 +66,20 @@ def industry_symbols(opener=None):
             if SYMBOL.match(symbol) and symbol not in symbols:
                 symbols.append(symbol)
     return symbols
+
+
+def top100_symbols(path=TOP100_FILE):
+    """Tickers of the trading-value TOP100 file; [] when it cannot be read."""
+    try:
+        rows = json.loads(Path(path).read_text(encoding="utf-8")).get("items") or []
+    except (OSError, ValueError, AttributeError):
+        return []
+    out = []
+    for row in rows:
+        symbol = str((row or {}).get("symbol") or "").strip().upper()
+        if SYMBOL.match(symbol) and symbol not in out:
+            out.append(symbol)
+    return out
 
 
 def lookup(symbol, *, get=None):
@@ -116,6 +133,9 @@ def main():
     except Exception as exc:
         print("[logos] industry_error=" + type(exc).__name__, flush=True)
         return 1
+    for symbol in list(FEATURED) + top100_symbols():
+        if symbol not in symbols:
+            symbols.append(symbol)
     items, asked = update(symbols, known)
     if asked:
         write_state(items)
