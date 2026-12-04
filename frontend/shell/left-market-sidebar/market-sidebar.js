@@ -484,13 +484,18 @@
           + (featuredSymbols[sector.key] && ranked.length === 6 ? ' industry-map-row-featured' : '');
         row.dataset.industrySectorKey = sector.key;
         const heading = document.createElement('div');
-        // Heat level by the size of the move (muted shades, sector tiles only).
-        const sectorAbs = Math.abs(Number(sectorPct));
-        const sectorHeat = !Number.isFinite(sectorAbs) || sectorColor.tone === 'is-flat' ? 0
-          : sectorAbs >= 3 ? 4 : sectorAbs >= 1.5 ? 3 : sectorAbs >= 0.5 ? 2 : 1;
         heading.className = 'industry-map-sector ' + sectorColor.tone
-          + (sectorHeat ? ' industry-map-sector-heat-' + sectorHeat : '')
           + (sector.themeTone ? ' industry-map-sector-theme' : '');
+        // Heatmap: the fill deepens continuously with the size of the move (0% grey ->
+        // muted wine / navy at 4% or more). Sector tiles only.
+        const sectorAbs = Math.abs(Number(sectorPct));
+        if (Number.isFinite(sectorAbs) && sectorColor.tone !== 'is-flat') {
+          const t = Math.pow(Math.min(sectorAbs / 4, 1), 0.75);
+          const from = [36, 38, 44];
+          const to = sectorColor.tone === 'is-up' ? [118, 46, 62] : [38, 72, 124];
+          const rgb = from.map((v, i) => Math.round(v + (to[i] - v) * t));
+          heading.style?.setProperty?.('--industry-tile-bg', 'rgb(' + rgb.join(',') + ')');
+        }
         if (index === 0) {
           heading.dataset.widgetDragHandle = 'industry';
           heading.setAttribute('aria-label', `${sector.name} 박스를 끌어 위젯 이동`);

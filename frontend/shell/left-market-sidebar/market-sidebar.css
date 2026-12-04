@@ -746,12 +746,6 @@
 }
 #marketIndustryMap .industry-map-sector-name { flex: 0 0 auto; max-width: 100%; text-align: center; }
 
-/* Sector tiles shade with the size of the move, like a heatmap (muted, low contrast). */
-.industry-map-sector.is-up.industry-map-sector-heat-1 { --industry-tile-bg: #2a2125; }
-.industry-map-sector.is-up.industry-map-sector-heat-2 { --industry-tile-bg: #33242a; }
-.industry-map-sector.is-up.industry-map-sector-heat-3 { --industry-tile-bg: #3d2830; }
-.industry-map-sector.is-up.industry-map-sector-heat-4 { --industry-tile-bg: #482c36; }
-.industry-map-sector.is-down.industry-map-sector-heat-1 { --industry-tile-bg: #1d222d; }
-.industry-map-sector.is-down.industry-map-sector-heat-2 { --industry-tile-bg: #1f2636; }
-.industry-map-sector.is-down.industry-map-sector-heat-3 { --industry-tile-bg: #222b40; }
-.industry-map-sector.is-down.industry-map-sector-heat-4 { --industry-tile-bg: #26304b; }
+/* Heatmap sector tiles carry their own fill (set in market-sidebar.js); light text reads on every shade. */
+#marketIndustryMap .industry-map-sector:is(.is-up, .is-down) .industry-map-sector-name { color: rgba(236, 236, 240, .78); }
+#marketIndustryMap .industry-map-sector:is(.is-up, .is-down) .industry-map-sector-change { color: rgba(246, 246, 250, .92); }
