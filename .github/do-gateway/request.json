@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/check_us_news_collect_20261205.py","request_id":"usnewscollect-check-2","timeout":120}
+{"operation":"logs","unit":"gaemigtp-us-news-ai.service","lines":30}
