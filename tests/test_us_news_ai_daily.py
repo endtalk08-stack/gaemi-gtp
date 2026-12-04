@@ -487,3 +487,51 @@ class Top50Tests(unittest.TestCase):
         message = job.build_user_message({"name": "인텔", "symbol": "INTC", "change_pct": None}, [])
         self.assertIn("오늘 움직임: 확인 안 됨", message)
         self.assertNotIn("보합", message)
+
+
+class CollectTests(unittest.TestCase):
+    def test_new_and_stored_news_are_kept_for_24_hours(self):
+        stored = [
+            {**job.news_item(article("어제 저녁 기사", 20, 1), RUN_AT - dt.timedelta(hours=20))},
+            {**job.news_item(article("이틀 전 기사", 30, 2), RUN_AT - dt.timedelta(hours=30))},
+        ]
+        fresh = [job.news_item(article("방금 기사", 1, 3), RUN_AT),
+                 job.news_item(article("어제 저녁 기사", 20, 1), RUN_AT)]
+        items = job.merge_news(stored, fresh, RUN_AT)
+        self.assertEqual([i["title"] for i in items], ["방금 기사", "어제 저녁 기사"])
+        # The first collection time of a stored link is kept.
+        self.assertEqual(items[1]["collected_at"], (RUN_AT - dt.timedelta(hours=20)).isoformat())
+
+    def test_undated_article_ages_by_collection_time(self):
+        old = {"title": "날짜 없음", "url": "https://news.example/x", "published_at": "",
+               "collected_at": (RUN_AT - dt.timedelta(hours=25)).isoformat()}
+        new = {**old, "url": "https://news.example/y", "collected_at": RUN_AT.isoformat()}
+        self.assertEqual([i["url"] for i in job.merge_news([old, new], [], RUN_AT)],
+                         ["https://news.example/y"])
+
+    def test_collect_stock_uploads_the_original_shape(self):
+        uploads = []
+        count = job.collect_stock(
+            {"symbol": "MU", "name": "마이크론"},
+            fetch=lambda name, **kw: [article("마이크론 기사", 2, 9), {"title": "링크 없음"}],
+            read_stored=lambda symbol: [], upload=lambda p, k: uploads.append((p, k)), now=RUN_AT)
+        self.assertEqual(count, 1)
+        payload, key = uploads[0]
+        self.assertEqual(key, "news/stocks/us/MU.json")
+        self.assertEqual(payload["source"], "existing_us_stock_news")
+        self.assertEqual(payload["count"], 1)
+        self.assertEqual(set(payload["items"][0]),
+                         {"title", "description", "url", "published_at", "source", "collected_at"})
+
+    def test_collect_runs_every_stock_ten_seconds_apart_and_survives_errors(self):
+        stocks = [{"symbol": s, "name": s} for s in ("A", "B", "C")]
+        sleeps = []
+
+        def one(stock, now=None):
+            if stock["symbol"] == "B":
+                raise RuntimeError("boom")
+            return 3
+
+        counts = job.collect(top20=lambda: stocks, collect_one=one, sleeper=sleeps.append)
+        self.assertEqual(counts, {"ok": 2, "empty": 0, "failed": 1})
+        self.assertEqual(sleeps, [10, 10])
