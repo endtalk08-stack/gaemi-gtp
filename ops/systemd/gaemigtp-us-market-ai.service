@@ -13,7 +13,7 @@ Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WorkingDirectory=/opt/gaemigtp-news/app
 # No timer: started by hand only. Never publishes.
 ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_market_ai --dry
-TimeoutStartSec=900
+TimeoutStartSec=1500
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
