@@ -235,6 +235,21 @@ class ReleaseNewsTest(unittest.TestCase):
                        translate_names=lambda names: names, state_path=self.state,
                        earnings_fetcher=lambda n, symbols=None: [], analyst_fetcher=lambda: [])
 
+    def test_release_keyword_says_what_it_means(self):
+        def kw(en, title, a, f, p=None):
+            return job.release_keyword({"title": title, "en": en}, {"actual": a, "forecast": f, "previous": p})
+        self.assertEqual(kw("Initial Jobless Claims", "신규 실업수당 청구", 181, 195), "고용 견조")
+        self.assertEqual(kw("ISM Services PMI", "ISM 서비스업 PMI", 55.8, 54.5), "서비스업 경기 호조")
+        self.assertEqual(kw("ADP Employment Change", "ADP 민간고용", 76, 80), "민간고용 둔화")
+        self.assertEqual(kw("Core Inflation Rate MoM", "근원 CPI (전월비)", 0.4, 0.3), "근원물가 부담")
+        self.assertEqual(kw("EIA Crude Oil Stocks Change", "EIA 원유재고", 3.288, 1), "원유 재고 증가")
+        self.assertEqual(kw("Durable Goods Orders Ex Transp MoM Final", "내구재 주문 (운송 제외) (확정)", 0.5, None, 0.5), "내구재 주문 발표")
+        self.assertEqual(kw("Dallas Fed Manufacturing Index", "댈러스 연은 제조업지수", 6.8, None, 13.4), "제조업 경기 부진")
+        self.assertEqual(kw("Goods Trade Balance Adv", "상품수지 (속보)", -133, -140), "무역적자 축소")
+        self.assertEqual(kw("Factory Orders MoM", "공장 주문", 0.4, 0.4), "공장 주문 예상 부합")
+        self.assertEqual(kw("Fed Interest Rate Decision", "연준 기준금리 결정", 4.5, 4.5, 4.5), "금리 동결")
+        self.assertEqual(kw("Some New Index", "새 지수", 2, 1), "새 지수 예상 상회")
+
     def test_news_when_a_release_arrives_and_numbers_in_korean(self):
         before = [row("Non Farm Payrolls", "2026-12-04T13:30:00.000Z", 1, None, 90, 165, "K"),
                   row("Goods Trade Balance Adv", "2026-11-27T13:30:00.000Z", 0, -149.5, -133, -134.9, "B", "$", id_="2")]
@@ -246,6 +261,7 @@ class ReleaseNewsTest(unittest.TestCase):
         self.assertEqual(len(news), 1)
         self.assertEqual(news[0]["title"], "미국 비농업 고용은 12만으로 예상(9만)보다 3만(33.3%) 높았어요. 이전(16만 5천)보다 4만 5천(27.3%) 낮아졌어요.")
         self.assertEqual(news[0]["keyword"], "비농업 고용 예상 상회")
+        self.assertEqual(news[0]["issues"][0], "고용 호조")
         self.assertEqual(news[0]["published_at"], (NOW + dt.timedelta(minutes=35)).isoformat())
         self.assertEqual(news[0]["event_time"], "2026-12-04T13:30:00.000Z")
         self.assertEqual(news[0]["received_at"], news[0]["published_at"])
