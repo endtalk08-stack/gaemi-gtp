@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/check_logo_state_20261204.py","request_id":"checklogostate20261204a","timeout":60}
+{"operation":"deploy","path":"backend/us_stock_logos.py","target":"backend/us_stock_logos.py"}
