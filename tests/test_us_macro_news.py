@@ -201,20 +201,16 @@ class HaeyoTest(unittest.TestCase):
                          "금리는 3.88%예요. 위험이 있어요. 이는 수요에 따른 거예요.")
         self.assertEqual(haeyo("2026년 10월 개인 소득 및 지출"), "2026년 10월 개인 소득 및 지출")
 
-    def test_old_items_are_restyled_once(self):
+    def test_summary_keeps_the_translation_as_it_is(self):
         state = Path(tempfile.mkdtemp()) / "state.json"
-        state.write_text(json.dumps({"items": [{"id": "d" * 16, "source": "美 경제분석국", "title": "제목",
-            "summary": "4.3% 증가했다.", "summary_en": "x", "title_en": "t", "url": "https://www.bea.gov/a",
-            "published_at": NOW.isoformat()}]}), encoding="utf-8")
+        fresh = {"id": "c" * 16, "source": "美 경제분석국", "category": "경제지표", "title_en": "GDP",
+                 "url": "https://www.bea.gov/gdp", "published_at": NOW.isoformat(), "want_summary": True}
         uploads = []
-        out = job.run(NOW, collector=lambda now: [], translator=lambda t: (t, "deepl"),
-                      upload=lambda payload, key: uploads.append(payload), state_path=state)
-        self.assertEqual(out["status"], "restyled")
-        self.assertEqual(uploads[0]["items"][0]["summary"], "4.3% 증가했어요.")
-        self.assertEqual(uploads[0]["items"][0]["title"], "제목")
-        self.assertEqual(job.run(NOW, collector=lambda now: [], translator=lambda t: (t, "deepl"),
-                                 upload=lambda payload, key: uploads.append(payload), state_path=state)["status"],
-                         "unchanged")
+        job.run(NOW, collector=lambda now: [dict(fresh)],
+                translator=lambda t: (["국내총생산", "실질 GDP는 4.3% 증가했다."], "deepl"),
+                upload=lambda payload, key: uploads.append(payload), state_path=state,
+                page_fetcher=lambda url: BEA_PAGE.encode())
+        self.assertEqual(uploads[0]["items"][0]["summary"], "실질 GDP는 4.3% 증가했다.")
 
 
 if __name__ == "__main__":
