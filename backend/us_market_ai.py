@@ -18,8 +18,8 @@ briefings) whose titles already carry the reason, plus market data. So for each 
   -> one Groq request (same model and key as the stock AI and the US close summary)
   -> validate.
 
-The title is built in code: "{cause}로 {asset} {pct}% {상승/하락}". The model writes the
-cause phrase (no numbers), three hashtags and three lines.
+The title is built in code: "{headline_keyword}로 {asset} {pct}% {상승/하락}". The model writes the
+keyword (no numbers), free keywords and two lines.
 """
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ ECON_STATE = Path("/var/lib/gaemigtp-news/us-econ-calendar-state.json")
 DRY_OUTPUT = Path("/var/lib/gaemigtp-news/us-market-ai-dry.json")
 MAX_HEADLINES = 12
 NEWS_HOURS = 20            # headlines since roughly the previous US close
-PACE_SECONDS = 70          # six article bodies: about 5k tokens a request (Groq free tier 8k/min)
+PACE_SECONDS = 180         # 3 minutes between assets (Groq 8k tokens/min; owner 2026-12-04)
 
 PROVIDERS = {"reuters", "dow jones newswires", "benzinga", "seeking alpha", "marketwatch",
              "dpa-afx", "cnbc tv18", "stocktwits", "barchart", "tradingview"}
@@ -106,6 +106,15 @@ ASSETS = {
                "words": re.compile(r"\bwon\b|korea|kospi|환율|원화|원·달러|원/달러|달러", re.I),
                "related": ["dxy", "us10y"], "market": False},
 }
+
+
+# Close-wrap dry run (owner 2026-12-04): indexes, the US semiconductor sector and bitcoin.
+DEFAULT_ASSETS = ("nasdaq", "sp500", "dow", "sox", "btc")
+LABELS = {"nasdaq": "나스닥 종합지수 (IXIC, 미국 지수)", "sp500": "S&P 500 (SPX, 미국 지수)",
+          "dow": "다우존스 (DJI, 미국 지수)", "sox": "미국 반도체 업종 (SOX, 필라델피아 반도체지수)",
+          "btc": "비트코인 (BTC, 가상자산)"}
+for _id, _label in LABELS.items():
+    ASSETS[_id]["label"] = _label
 
 
 # ------------------------------------------------------------------ quotes --
@@ -389,30 +398,32 @@ def collect_naver(asset_id, now, *, search=None, reader=None):
 # ------------------------------------------------------------------- model --
 
 SYSTEM_PROMPT = """너는 미국 시장 뉴스를 한국 개인투자자에게 쉽게 설명하는 분석가야.
-주어진 뉴스 기사와 시세만 근거로 오늘 이 자산이 왜 움직였는지 정리해.
+주어진 시세와 뉴스 기사만 근거로 오늘 이 대상(지수·업종·자산)이 왜 움직였는지 정리해.
 
 규칙
 1. 반드시 지정된 JSON 형식으로만 답해. 다른 말은 쓰지 마.
-2. cause는 기사에 실제로 나온 사건·재료 중 이 자산이 움직인 가장 직접적인 이유를 명사구로 써.
-   예: "반도체주 강세", "달러 강세 부담", "미국 원유 재고 증가", "AI 보안 공포"
-   숫자나 "상승", "하락", "급등" 같은 결과 표현은 쓰지 말고, 끝에 "로/으로"는 붙이지 마.
-3. hashtags는 정확히 3개. 첫째는 cause, 나머지 둘은 함께 작용한 재료나 배경 (# 없이 짧은 명사구).
-4. lines는 정확히 3개, 각 1문장, 해요체, 60자 안팎.
-   - lines[0]: 이 자산이 움직인 직접 원인
-   - lines[1]: 함께 움직인 자산·업종·종목이나 관련 사실
-   - lines[2]: 그 밖의 배경
-5. 움직인 방향과 맞는 원인을 골라. 기사에 없는 이유를 지어내지 마.
-   이 자산의 등락 수치는 기사 말고 위에 준 시세 수치를 써. 근거가 약하면 confidence를 "low"로 해.
-6. source_ids에는 근거로 쓴 기사 번호만 넣어."""
+2. headline_keyword는 기사에 실제로 나온 사건·재료 중 이 대상이 움직인 가장 직접적인 이유 1개를 명사구로 써.
+   예: "AI 보안 위협", "고용지표 호조", "금리 인상 우려", "메모리 수요 둔화", "현물 ETF 자금 유출"
+   "상승", "하락", "혼조", "급락", "신고가" 같은 결과 표현이나 가격·퍼센트는 쓰지 마.
+3. keywords는 개수 제한 없이, 기사에 나온 핵심 재료·업종·종목을 짧은 명사구로 써.
+   첫째는 headline_keyword를 그대로 복사. # 기호는 넣지 마.
+4. lines는 정확히 2개, 각 1문장, 해요체, 60자 안팎.
+   - lines[0]: 이 대상이 움직인 직접 원인 (어떤 뉴스·사건 때문인지)
+   - lines[1]: 그 원인이 관련 업종·종목·자산에 어떻게 이어졌는지
+5. 등락 수치는 기사 말고 위에 준 시세 수치를 써.
+   기사에 없는 이유를 지어내지 마. 근거가 약하면 confidence를 "low"로 하고
+   lines[0]에 "뚜렷한 이유가 담긴 뉴스는 확인되지 않았어요."라고 써.
+6. 다른 대상이 주인공인 기사는 이 대상과 직접 연결될 때만 근거로 써.
+7. source_ids에는 근거로 쓴 기사 번호만 넣어."""
 
 RESPONSE_SCHEMA = {
     "name": "market_move_analysis", "strict": True,
     "schema": {
         "type": "object", "additionalProperties": False,
-        "required": ["cause", "hashtags", "lines", "confidence", "source_ids"],
+        "required": ["headline_keyword", "keywords", "lines", "confidence", "source_ids"],
         "properties": {
-            "cause": {"type": "string"},
-            "hashtags": {"type": "array", "items": {"type": "string"}},
+            "headline_keyword": {"type": "string"},
+            "keywords": {"type": "array", "items": {"type": "string"}},
             "lines": {"type": "array", "items": {"type": "string"}},
             "confidence": {"type": "string", "enum": ["high", "low"]},
             "source_ids": {"type": "array", "items": {"type": "integer"}},
@@ -426,9 +437,12 @@ def direction(asset_id, quote):
     return "상승" if value > 0 else "하락" if value < 0 else "보합"
 
 
-def build_user_message(asset_id, quotes, sectors, econ, stock_reasons, headlines):
+def build_user_message(asset_id, quotes, sectors, econ, stock_reasons, headlines, now=None):
     asset, quote = ASSETS[asset_id], quotes[asset_id]
-    lines = [f"자산: {asset['name']}", f"이번 움직임: {describe(asset_id, quote)} ({direction(asset_id, quote)})", ""]
+    now = now or dt.datetime.now(dt.timezone.utc)
+    stamp_now = now.astimezone(KST).strftime("%m/%d %H:%M KST") + ", 장 마감 후"
+    lines = [f"대상: {asset.get('label') or asset['name']}", f"기준: {stamp_now}",
+             f"오늘 움직임: {describe(asset_id, quote)} ({direction(asset_id, quote)})", ""]
     related = [r for r in asset["related"] if r in quotes]
     if related:
         lines.append("함께 본 자산:")
@@ -491,25 +505,22 @@ def call_groq(user_message, *, api_key=None, opener=urllib.request.urlopen, slee
 
 
 RESULT_WORD = re.compile(r"(상승|하락|급등|급락|폭등|폭락|반등)$")
-HAEYO_END = re.compile(r"요[.!]?$")
 
 
 def validate(result, headline_count):
+    """Loose checks only: 2 lines, a keyword without result words or numbers, valid source ids."""
     problems = []
     if not isinstance(result, dict):
         return ["not_object"]
-    cause = re.sub(r"(으로|로)$", "", str(result.get("cause") or "").strip()).strip()
-    if not cause or re.search(r"\d", cause) or RESULT_WORD.search(cause) or len(cause) > 30:
-        problems.append("cause")
-    tags = result.get("hashtags")
-    if (not isinstance(tags, list) or len(tags) != 3
-            or not all(isinstance(t, str) and 0 < len(t.strip().lstrip("#")) <= 15 for t in tags)):
-        problems.append("hashtags")
+    head = re.sub(r"(으로|로)$", "", str(result.get("headline_keyword") or "").strip()).strip()
+    if not head or re.search(r"\d", head) or RESULT_WORD.search(head):
+        problems.append("headline_keyword")
+    tags = result.get("keywords")
+    if not isinstance(tags, list) or not tags or not all(isinstance(t, str) and t.strip() for t in tags):
+        problems.append("keywords")
     lines = result.get("lines")
-    if not isinstance(lines, list) or len(lines) != 3 or not all(isinstance(l, str) and l.strip() for l in lines):
+    if not isinstance(lines, list) or len(lines) != 2 or not all(isinstance(l, str) and l.strip() for l in lines):
         problems.append("lines")
-    elif not all(HAEYO_END.search(l.strip()) for l in lines):
-        problems.append("haeyo")
     ids = result.get("source_ids") or []
     if any(type(i) is not int or not 1 <= i <= headline_count for i in ids):
         problems.append("source_ids")
@@ -550,7 +561,7 @@ def analyze(asset_id, *, now, quotes, sectors, econ, stock_reasons, groq=call_gr
                          "published_at": h["_published"].isoformat()} for h in headlines]
     if not headlines:
         return {**out, "status": "no_news"}
-    message = build_user_message(asset_id, quotes, sectors, econ, stock_reasons, headlines)
+    message = build_user_message(asset_id, quotes, sectors, econ, stock_reasons, headlines, now=now)
     out["user_message"] = message
     tokens = 0
     for _attempt in range(2):
@@ -558,13 +569,14 @@ def analyze(asset_id, *, now, quotes, sectors, econ, stock_reasons, groq=call_gr
         tokens += used or 0
         problems = validate(result, len(headlines))
         if not problems:
-            return {**out, "status": "ok", "tokens": tokens, "title": title(asset_id, quote, result["cause"]),
-                    "hashtags": [t.strip().lstrip("#") for t in result["hashtags"]],
+            return {**out, "status": "ok", "tokens": tokens, "title": title(asset_id, quote, result["headline_keyword"]),
+                    "headline_keyword": result["headline_keyword"].strip(),
+                    "keywords": [t.strip().lstrip("#") for t in result["keywords"]],
                     "lines": [l.strip() for l in result["lines"]],
                     "confidence": result.get("confidence"), "source_ids": result.get("source_ids")}
         out.setdefault("problems", []).append(problems)
         message += ("\n\n응답 검증 오류: " + ", ".join(problems)
-                    + "\n지정된 JSON 형식(cause 숫자 없음, hashtags 정확히 3개, lines 정확히 3개 해요체)에 맞춰 다시 작성해.")
+                    + "\n지정된 JSON 형식(headline_keyword 숫자·결과 표현 없음, lines 정확히 2개)에 맞춰 다시 작성해.")
     return {**out, "status": "invalid", "tokens": tokens}
 
 
@@ -604,7 +616,7 @@ def main():
     if "--dry" not in sys.argv[1:]:
         print("[market-ai] only --dry is supported in this version", flush=True)
         return 2
-    asset_ids = [a for a in sys.argv[1:] if a in ASSETS] or list(ASSETS)
+    asset_ids = [a for a in sys.argv[1:] if a in ASSETS] or list(DEFAULT_ASSETS)
     try:
         dry_run(asset_ids)
     except Exception as exc:
