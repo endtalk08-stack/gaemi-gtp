@@ -288,6 +288,10 @@ def run(now=None, *, collector=collect, translator=translate, upload=upload_json
     state.pop("translate_budget", None)
     items = [row for row in state.get("items") or [] if isinstance(row, dict) and row.get("id")]
     known = {row["id"] for row in items}
+    # Stored 지표 wire rows that the current rules no longer keep (foreign data) leave the feed
+    # with the next upload; their ids stay known so they are not collected again.
+    items = [row for row in items if not (row.get("source") == "FinancialJuice" and row.get("category") == "지표"
+                                          and news_rules.classify(row.get("title_en") or "") is None)]
     fresh, seen = [], set()
     # A burst of near-identical wire alerts: keep the first one in REPEAT_WINDOW.
     recent_keys = {row.get("repeat_key") for row in items if row.get("repeat_key")
