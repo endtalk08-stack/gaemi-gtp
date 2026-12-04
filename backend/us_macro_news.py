@@ -45,6 +45,11 @@ WIRE_MAX_AGE = dt.timedelta(hours=6)
 # Company wire headlines in these 소분류 are skipped: our own news writes them.
 OWN_NEWS_CATEGORIES = ("실적", "투자의견")
 REPEAT_WINDOW = dt.timedelta(hours=6)
+# Our own 지표 news (backend/us_econ_calendar.py) already reports releases on its schedule;
+# the wire line for the same release ("US ISM Services PMI Actual ...") is skipped.
+ECON_STATE_PATH = Path("/var/lib/gaemigtp-news/us-econ-calendar-state.json")
+OWN_RELEASE_WINDOW = dt.timedelta(hours=3)
+_EDITION = re.compile(r"\b(final|revised|prel(iminary)?|adv(ance)?|flash|2nd est|3rd est|mom|yoy|qoq|sa|nsa)\b", re.I)
 USER_AGENT = "Mozilla/5.0 (compatible; gaemiGTP-news/1.0)"
 
 # Celebrations, ceremonies and people news that never move markets.
@@ -280,8 +285,53 @@ def add_summaries(rows, fetcher=fetch):
             print("[us-macro-news] page_error %s %s" % (row["url"], type(exc).__name__), flush=True)
 
 
+# Wire name -> calendar name, where the two sources spell an indicator differently.
+_ALIASES = {"core durable goods": "durable goods orders ex transp", "durable goods": "durable goods orders",
+            "continued jobless claims": "continuing jobless claims", "cpi": "inflation rate",
+            "core cpi": "core inflation rate", "nonfarm payrolls": "non farm payrolls",
+            "core pce price index": "core pce price index", "ppi": "ppi", "core ppi": "core ppi"}
+
+
+def _release_name(text):
+    name = " ".join(_EDITION.sub(" ", re.sub(r"[^A-Za-z0-9 ]", " ", text or "")).lower().split())
+    return _ALIASES.get(name, name)
+
+
+def own_releases(path=ECON_STATE_PATH):
+    """[(normalized indicator name, release time)] from the economic calendar."""
+    try:
+        items = json.loads(Path(path).read_text(encoding="utf-8")).get("items") or []
+    except (OSError, ValueError, AttributeError):
+        return []
+    out = []
+    for item in items:
+        if not isinstance(item, dict) or item.get("kind") or not item.get("en"):
+            continue
+        try:
+            when = dt.datetime.fromisoformat(str(item.get("time")).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        out.append((_release_name(item["en"]), when))
+    return out
+
+
+def duplicate_of_own(row, releases):
+    """True for a wire 지표 release line our own 지표 news also reports."""
+    if row.get("source") != "FinancialJuice" or row.get("category") != "지표":
+        return False
+    match = news_rules.RELEASE.search(row.get("title_en") or "")
+    if not match:
+        return False
+    name = _release_name(match.group("name"))
+    try:
+        published = dt.datetime.fromisoformat(row["published_at"])
+    except (KeyError, ValueError):
+        return False
+    return any(name == own and abs(published - when) <= OWN_RELEASE_WINDOW for own, when in releases)
+
+
 def run(now=None, *, collector=collect, translator=translate, upload=upload_json, state_path=STATE_PATH,
-        page_fetcher=fetch):
+        page_fetcher=fetch, econ_path=ECON_STATE_PATH):
     now = now or dt.datetime.now(dt.timezone.utc)
     state = read_state(state_path)
     # Legacy local budgets could block Google before its Cloud quota was checked.
@@ -292,13 +342,15 @@ def run(now=None, *, collector=collect, translator=translate, upload=upload_json
     # with the next upload; their ids stay known so they are not collected again.
     items = [row for row in items if not (row.get("source") == "FinancialJuice" and row.get("category") == "지표"
                                           and news_rules.classify(row.get("title_en") or "") is None)]
+    releases = own_releases(econ_path)
+    items = [row for row in items if not duplicate_of_own(row, releases)]
     fresh, seen = [], set()
     # A burst of near-identical wire alerts: keep the first one in REPEAT_WINDOW.
     recent_keys = {row.get("repeat_key") for row in items if row.get("repeat_key")
                    and now - dt.datetime.fromisoformat(row["published_at"]) <= REPEAT_WINDOW}
     for row in sorted(collector(now), key=lambda r: r["published_at"]):
         key = row.get("repeat_key")
-        if row["id"] in known or row["id"] in seen or (key and key in recent_keys):
+        if row["id"] in known or row["id"] in seen or (key and key in recent_keys) or duplicate_of_own(row, releases):
             continue
         seen.add(row["id"])
         if key:
