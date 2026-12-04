@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/probe_tv_treasury_20261204.py","request_id":"probetvtreasury20261204","timeout":60}
+{"operation":"deploy","path":"backend/us_market_ai.py","target":"backend/us_market_ai.py"}
