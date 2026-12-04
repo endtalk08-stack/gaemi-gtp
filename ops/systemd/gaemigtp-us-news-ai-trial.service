@@ -1,0 +1,20 @@
+[Unit]
+Description=gaemiGTP one-off prompt trial for the US TOP5 (prints only, publishes nothing)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=gaemigtp-news
+Group=gaemigtp-news
+EnvironmentFile=/etc/gaemigtp/news-worker.env
+EnvironmentFile=/var/lib/gaemigtp-news/r2.env
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=/opt/gaemigtp-news/app
+ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_news_ai_prompt_trial
+TimeoutStartSec=1200
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/gaemigtp-news
