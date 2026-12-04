@@ -108,11 +108,13 @@ ASSETS = {
 }
 
 
-# Close-wrap dry run (owner 2026-12-04): indexes, the US semiconductor sector and bitcoin.
-DEFAULT_ASSETS = ("nasdaq", "sp500", "dow", "sox", "btc")
+# Close-wrap dry run (owner 2026-12-04): every asset.
+DEFAULT_ASSETS = ("nasdaq", "sp500", "dow", "sox", "btc", "us10y", "dxy", "gold", "wti", "usdkrw")
 LABELS = {"nasdaq": "나스닥 종합지수 (IXIC, 미국 지수)", "sp500": "S&P 500 (SPX, 미국 지수)",
           "dow": "다우존스 (DJI, 미국 지수)", "sox": "미국 반도체 업종 (SOX, 필라델피아 반도체지수)",
-          "btc": "비트코인 (BTC, 가상자산)"}
+          "btc": "비트코인 (BTC, 가상자산)", "us10y": "미국 10년물 국채 금리 (US10Y, 미국 채권)",
+          "dxy": "달러 인덱스 (DXY, 미국 달러)", "gold": "국제 금 가격 (GOLD, 원자재)",
+          "wti": "WTI 국제 유가 (USOIL, 원자재)", "usdkrw": "원·달러 환율 (USDKRW, 외환)"}
 for _id, _label in LABELS.items():
     ASSETS[_id]["label"] = _label
 

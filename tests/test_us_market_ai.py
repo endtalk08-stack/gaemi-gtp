@@ -52,7 +52,7 @@ class MarketAiTests(unittest.TestCase):
         msg = m.build_user_message("sox", quotes, [], [], [], [{"title": "Chips rally", "_published": NOW, "source": "x"}], now=NOW)
         self.assertIn("대상: 미국 반도체 업종 (SOX, 필라델피아 반도체지수)", msg)
         self.assertIn("기준: ", msg)
-        self.assertEqual(m.DEFAULT_ASSETS, ("nasdaq", "sp500", "dow", "sox", "btc"))
+        self.assertEqual(set(m.DEFAULT_ASSETS), set(m.ASSETS))
         self.assertEqual(m.PACE_SECONDS, 180)
 
     def test_analyze_ok_and_no_news(self):
