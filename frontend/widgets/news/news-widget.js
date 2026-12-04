@@ -83,10 +83,7 @@
   function prepareOwnFlash(item) {
     if (!item || item.source !== '개미지티피') return item;
     const summary = String(item.summary || '').trim();
-    const issues = ownNewsIssues(item, summary);
-    // 투자의견 / 실적: one hashtag only (the same tag the industry map and 거래대금 rotate).
-    const one = window.GaemiGTPUsNewsAi?.ownTag?.(item.category, issues);
-    const copy = { ...item, issues: one ? [one] : issues };
+    const copy = { ...item, issues: ownNewsIssues(item, summary) };
     if (!summary) return copy;
     let headline = summary;
     if (item.category === '투자의견') {
