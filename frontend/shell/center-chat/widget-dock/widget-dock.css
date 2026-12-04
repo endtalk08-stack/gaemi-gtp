@@ -465,3 +465,17 @@ body.gaemi-widget-dragging .central-widget-card--tv-chart iframe { pointer-event
   font-weight: 500;
   line-height: 16px;
 }
+
+/* Market cards moved to a sidebar sit two per row; other widgets keep the full width. */
+[data-portable-widget-slot]:has(> .central-widget-card--kospi) {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+}
+[data-portable-widget-slot] > :not(.central-widget-card--kospi) { grid-column: 1 / -1; }
+[data-portable-widget-slot] > .central-widget-card--kospi { width: auto !important; min-width: 0; }
+[data-portable-widget-slot] > .central-widget-card--kospi .central-widget-card__kospi-market strong,
+[data-portable-widget-slot] > .central-widget-card--kospi .central-widget-card__kospi-change {
+  font-size: 16px !important; line-height: 20px !important; letter-spacing: -.3px;
+}
+[data-portable-widget-slot] > .central-widget-card--kospi .central-widget-card__kospi-market-name { display: none; }
