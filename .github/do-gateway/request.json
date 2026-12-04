@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/ai_nonews_reasons_20261205.py","request_id":"ainonews20261205a","timeout":90}
+{"operation":"run","path":"ops/do-gateway/find_original_stock_ai_20261205.py","request_id":"findorigai20261205a","timeout":120}
