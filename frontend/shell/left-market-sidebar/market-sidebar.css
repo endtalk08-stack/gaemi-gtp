@@ -509,6 +509,8 @@
 }
 
 .industry-map-stock-logo .market-stock-logo-image { width: 16px; height: 16px; }
+/* TradingView logo in front of the stock name (industry map stock tiles only). */
+.industry-map-stock-tvlogo { flex: 0 0 16px; width: 16px; height: 16px; border-radius: 50%; object-fit: cover; }
 .industry-map-stock-logo .market-stock-logo-fallback { font-size: 7px; }
 .industry-map-sector-change, .industry-map-stock-change { flex: 0 0 auto; margin-inline: 0; }
 

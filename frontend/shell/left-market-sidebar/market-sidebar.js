@@ -10,6 +10,39 @@
     return /^[A-Z0-9]+(?:\.[A-Z])?$/.test(ticker) ? ticker : '';
   }
 
+  // TradingView logo ids, looked up once on the server (backend/us_stock_logos.py).
+  // Industry map stock tiles only; a stock without one shows no logo.
+  let tvLogos = null;
+  function tvLogoImage(symbol) {
+    const logoid = tvLogos && tvLogos[symbol];
+    if (!logoid || typeof document === 'undefined') return null;
+    const img = document.createElement('img');
+    img.className = 'industry-map-stock-tvlogo';
+    img.alt = '';
+    img.decoding = 'async';
+    img.referrerPolicy = 'no-referrer';
+    img.src = 'https://s3-symbol-logo.tradingview.com/' + logoid + '.svg';
+    img.addEventListener?.('error', () => img.remove?.());
+    return img;
+  }
+  function addTvLogos() {
+    document.querySelectorAll?.('#marketIndustryMap .industry-map-stock[data-industry-symbol]')?.forEach?.((tile) => {
+      if (tile.querySelector?.('.industry-map-stock-tvlogo')) return;
+      const img = tvLogoImage(tile.dataset.industrySymbol);
+      if (img) tile.prepend(img);
+    });
+  }
+  function loadTvLogos() {
+    if (tvLogos || typeof fetch !== 'function') return;
+    tvLogos = {};
+    fetch('/news/ai/us/logos').then((r) => (r.ok ? r.json() : null)).then((data) => {
+      if (data && data.items && typeof data.items === 'object') {
+        tvLogos = data.items;
+        addTvLogos();
+      }
+    }).catch(() => {});
+  }
+
   function stockMark(item) {
     const ticker = canonicalMarkTicker(item.symbol);
     const mark = document.createElement('span');
@@ -551,6 +584,9 @@
           }
           // The mark goes last in the DOM (name, change keep their places) and is drawn first.
           stockTile.append(mark);
+          loadTvLogos();
+          const tvLogo = tvLogoImage(stockTile.dataset.industrySymbol);
+          if (tvLogo) stockTile.prepend(tvLogo);
           stockTile.addEventListener('click', () => {
             window.openStockInChat?.(stock.name, {
               market: 'us',
