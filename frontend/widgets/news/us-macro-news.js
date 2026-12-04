@@ -14,8 +14,11 @@
       .then(response => (response.ok ? response.json() : null))
       .then(data => {
         if (data?.ok === true && Array.isArray(data.items)) {
+          const changed = JSON.stringify(data.items.map(r => r && r.id)) !== JSON.stringify(rows.map(r => r && r.id));
           rows = data.items;
           fetchedAt = Date.now();
+          // Own 투자의견 / 실적 tags join the AI keyword rotation (industry map, 거래대금).
+          if (changed) window.dispatchEvent(new CustomEvent('gaemi:us-news-ai', { detail: null }));
         }
         return rows;
       })
@@ -46,5 +49,5 @@
     });
   }
 
-  window.GaemiGTPUsMacroNews = { load, newsItems };
+  window.GaemiGTPUsMacroNews = { load, newsItems, rows: () => rows };
 }());

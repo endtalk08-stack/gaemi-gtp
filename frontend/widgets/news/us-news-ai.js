@@ -8,6 +8,7 @@
   let pending = null;
 
   function load() {
+    window.GaemiGTPUsMacroNews?.load?.();
     if (snapshot && Date.now() - fetchedAt < TTL) return Promise.resolve(snapshot);
     if (pending) return pending;
     pending = fetch(ENDPOINT, { cache: 'no-store' })
@@ -123,13 +124,43 @@
     return (snapshot?.items || []).filter(item => item.status === 'ok').flatMap(asNewsItems);
   }
 
-  // Only AI representative keywords, timed by generation rather than quote/session time.
+  // Own news (투자의견 / 실적) shows ONE hashtag. A change beats a hold:
+  // 투자의견상향/하향 > 목표주가상향/하향 > 신규투자의견 > 투자의견유지 > 목표주가유지/제시;
+  // 실적: 실적예상치 > EPS예상치 > 매출예상치 > 실적.
+  const OWN_TAG_ORDER = {
+    투자의견: ['투자의견상향', '투자의견하향', '목표주가상향', '목표주가하향', '신규투자의견',
+      '투자의견유지', '목표주가유지', '목표주가제시', '투자의견'],
+    실적: [/^실적예상치/, /^EPS예상치/, /^매출예상치/, '실적']
+  };
+  function ownTag(category, issues) {
+    const tags = (Array.isArray(issues) ? issues : []).map(tag => String(tag || '').replace(/^#+/, '').trim()).filter(Boolean);
+    const order = OWN_TAG_ORDER[category];
+    if (!order) return '';
+    for (const rule of order) {
+      const found = tags.find(tag => (rule instanceof RegExp ? rule.test(tag) : tag === rule));
+      if (found) return found;
+    }
+    return tags[0] || '';
+  }
+
+  // Own 투자의견 / 실적 news of the last 24 hours (macro loader rows), one tag per article.
+  function ownKeywordsFor(symbol, now) {
+    const rows = window.GaemiGTPUsMacroNews?.rows?.() || [];
+    return rows.filter(row => row && row.source === '개미지티피' && OWN_TAG_ORDER[row.category] &&
+      (row.tickers || []).some(ticker => normalizeSymbol(ticker) === symbol)).filter(row => {
+      const time = Date.parse(row.published_at);
+      return Number.isFinite(time) && time <= now && now - time < KEYWORD_WINDOW;
+    }).sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
+      .map(row => ownTag(row.category, row.issues)).filter(Boolean);
+  }
+
+  // AI representative keywords plus own-news tags, timed by generation rather than quote/session time.
   const KEYWORD_WINDOW = 24 * 60 * 60 * 1000;
   const keywordViews = new Map();
   const normalizeSymbol = value => String(value || '').trim().replace(/^\$/, '').replace(/\.(?:O|N|K)$/, '').toUpperCase();
   function keywordsFor(symbol, now = Date.now()) {
     const seen = new Set();
-    return (snapshot?.items || []).filter(item => item.status === 'ok' &&
+    const ai = (snapshot?.items || []).filter(item => item.status === 'ok' &&
       normalizeSymbol(item.symbol) === normalizeSymbol(symbol)).flatMap(item => {
       const generated = Date.parse(item.generated_at);
       if (!Number.isFinite(generated) || generated > now || now - generated >= KEYWORD_WINDOW) return [];
@@ -144,6 +175,13 @@
           return true;
         });
     });
+    const own = ownKeywordsFor(normalizeSymbol(symbol), now).filter(value => {
+      const key = value.replace(/\s+/g, '').toLocaleLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    return ai.concat(own);
   }
 
   function paintKeyword(element, view, animate = false) {
@@ -191,5 +229,5 @@
   });
 
   window.GaemiGTPUsNewsAi = { load, bySymbol, get: () => snapshot, moveText, withParticle, titleText, newsItems,
-    loadIntros, introFor, keywordsFor, renderKeyword };
+    loadIntros, introFor, keywordsFor, renderKeyword, ownTag };
 }());
