@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/probe_industry_value_rank_20261204.py","request_id":"probeindvalue20261204","timeout":180}
+{"operation":"deploy","path":"backend/kiwoom_us_top20_api.py","target":"backend/kiwoom_us_top20_api.py"}

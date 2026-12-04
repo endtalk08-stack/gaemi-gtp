@@ -353,17 +353,221 @@ def _last_session_close(symbol, exchange=None, now=None, wait=8.0):
     except Exception:
         return None
 
-def _get_us_industry_map_with_stocks(view="legacy"):
+# Fixed, user-selected heatmap slots, never an automatic TOP100 subscription.
+_FEATURED_INDUSTRY_STOCKS = {
+    "semiconductors": {"NVDA": "ND", "TSM": "NY", "AVGO": "ND",
+                       "AMD": "ND", "MU": "ND", "SKHY": "ND"},
+    "software": {"ANT": "ND", "MSFT": "ND", "AAPL": "ND",
+                 "PLTR": "ND", "ORCL": "NY", "CRM": "NY"},
+}
+_FEATURED_IDENTITY_LOCK = threading.Lock()
+_FEATURED_IDENTITIES = {}
+_FEATURED_RETRY_AT = {}
+
+
+def _featured_identity(row, symbol, exchange):
+    if not isinstance(row, dict):
+        return None
+    name = row.get("name")
+    if (row.get("symbol") != symbol or row.get("exchange") != exchange
+            or not isinstance(name, str) or not name.strip() or len(name) > 100):
+        return None
+    return {"symbol": symbol, "exchange": exchange, "name": name.strip()}
+
+
+def _featured_rank_identities():
+    """Reuse existing local Kiwoom identity metadata, not ranking prices."""
+    found = {}
+    for path, count in ((RANKING_FILE, 20),
+                        (RANKING_FILE.with_name("kiwoom-us-top100-news.json"), 100)):
+        try:
+            if path.is_symlink():
+                continue
+            data = json.loads(path.read_text(encoding="utf-8"))
+            rows = data.get("items")
+            if (data.get("schema_version") != 1 or data.get("source") != "kiwoom"
+                    or data.get("market") != "US" or data.get("rank_type") != "trading_value"
+                    or not isinstance(rows, list) or len(rows) != count
+                    or not all(isinstance(r, dict) for r in rows)
+                    or [r.get("rank") for r in rows] != list(range(1, count+1))
+                    or len({r.get("symbol") for r in rows}) != count):
+                continue
+            for row in rows:
+                symbol = row.get("symbol")
+                if isinstance(symbol, str):
+                    found.setdefault(symbol, row)
+        except (OSError, ValueError, TypeError, AttributeError):
+            continue
+    return found
+
+
+def _get_featured_stock_rows(items, *, resolve_missing=False):
+    """Separate featured slots from legacy candidate lists."""
+    from backend.providers.kiwoom_us_industries import _call_once, _issuer_key
+    by_symbol = {}
+    for sector in items:
+        for stock in sector.get("stocks", []):
+            if isinstance(stock, dict):
+                by_symbol.setdefault(stock.get("symbol"), stock)
+    with _US_INDUSTRY_CACHE_LOCK:
+        for sector in items:
+            if sector.get("key") not in ("semiconductors", "software", "it_hardware"):
+                continue
+            codes = sector.get("codes") or ([sector.get("code")] if sector.get("code") else [])
+            cached = _US_INDUSTRY_STOCK_CACHE.get((tuple(str(code) for code in codes), "marketcap"))
+            if cached:
+                for stock in cached["data"].get("items", []):
+                    if isinstance(stock, dict):
+                        by_symbol.setdefault(stock.get("symbol"), dict(stock))
+    ranking = _featured_rank_identities()
+    featured = {}
+    for group, wanted in _FEATURED_INDUSTRY_STOCKS.items():
+        selected = []
+        for symbol, exchange in wanted.items():
+            stock = by_symbol.get(symbol)
+            identity = _featured_identity(stock, symbol, exchange)
+            if identity is None:
+                identity = _featured_identity(ranking.get(symbol), symbol, exchange)
+            with _FEATURED_IDENTITY_LOCK:
+                if identity is None:
+                    identity = _FEATURED_IDENTITIES.get(symbol)
+                lookup = (identity is None and resolve_missing
+                          and time.monotonic() >= _FEATURED_RETRY_AT.get(symbol, 0))
+                if lookup:
+                    _FEATURED_RETRY_AT[symbol] = time.monotonic() + 300
+            if lookup:
+                # Background membership worker only; never per browser request.
+                try:
+                    record = _call_once("usa20100", {"stex_tp": exchange, "stk_cd": symbol})
+                    identity = _featured_identity({
+                        "symbol": record.get("stk_cd"), "exchange": record.get("stex_tp"),
+                        "name": record.get("stk_nm") or record.get("stk_enm"),
+                    }, symbol, exchange)
+                except Exception:
+                    identity = None
+            if identity is None:
+                continue
+            with _FEATURED_IDENTITY_LOCK:
+                _FEATURED_IDENTITIES[symbol] = identity
+            if _featured_identity(stock, symbol, exchange):
+                selected.append(stock)
+            else:
+                selected.append({**identity,
+                                 "issuer_key": _issuer_key(symbol, "", identity["name"])})
+        featured[group] = selected
+    return featured
+
+
+# Heatmap stocks are chosen once a day by trading value (owner decision 2026-12-04).
+# The day turns at 09:00 KST, inside the quiet gap after US after-hours, so the
+# previous session's trading value is final. The list is kept in a file so a
+# restart keeps the same stocks (and the same quote subscriptions) all day.
+_DAILY_PICKS_PATH = Path("/var/lib/gaemigtp-news/us-industry-daily-picks.json")
+_DAILY_PICK_KST = ZoneInfo("Asia/Seoul")
+_DAILY_PICK_HOUR = 9
+_DAILY_PICK_KEEP = 12
+_DAILY_PICK_RETRY_SECONDS = 300
+_DAILY_PICK_LOCK = threading.Lock()
+_DAILY_PICKS = {"day": None, "items": {}, "retry_at": 0.0}
+
+
+def _daily_pick_day(now=None):
+    local = (now or datetime.now(timezone.utc)).astimezone(_DAILY_PICK_KST)
+    day = local.date()
+    return (day if local.hour >= _DAILY_PICK_HOUR else day - timedelta(days=1)).isoformat()
+
+
+def _read_daily_picks(path=None):
+    path = path or _DAILY_PICKS_PATH
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 512000:
+            return None
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("day"), str) or not isinstance(data.get("items"), dict):
+        return None
+    items = {key: [dict(row) for row in rows if isinstance(row, dict)]
+             for key, rows in data["items"].items() if isinstance(key, str) and isinstance(rows, list)}
+    return {"day": data["day"], "items": items}
+
+
+def _write_daily_picks(day, items, path=None):
+    path = path or _DAILY_PICKS_PATH
+    if not path.parent.is_dir() or path.is_symlink():
+        return
+    payload = {"schema_version": 1, "sort": "trading_value", "day": day,
+               "saved_at": datetime.now(timezone.utc).isoformat(), "items": items}
+    temp_name = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=str(path.parent),
+                                         prefix=".us-industry-picks-", delete=False) as handle:
+            temp_name = handle.name
+            json.dump(payload, handle, ensure_ascii=False, separators=(",", ":"))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp_name, path)
+        temp_name = None
+    finally:
+        if temp_name is not None and os.path.exists(temp_name):
+            os.unlink(temp_name)
+
+
+def _get_daily_value_picks(source, *, now=None, fetch=None, path=None):
+    """{industry key: stocks in trading-value order}, fixed for one pick day.
+
+    A sector whose lookup fails keeps the previous day's stocks; if every lookup
+    fails the previous list is used and the pick is retried a few minutes later.
+    """
+    day = _daily_pick_day(now)
+    fetch = fetch or (lambda key: _get_us_industry_stocks(key, "value", sector_map=source))
+    with _DAILY_PICK_LOCK:
+        if _DAILY_PICKS["day"] == day:
+            return _DAILY_PICKS["items"]
+        saved = _read_daily_picks(path)
+        if saved and saved["day"] == day:
+            _DAILY_PICKS.update(day=day, items=saved["items"])
+            return saved["items"]
+        previous = _DAILY_PICKS["items"] or (saved or {}).get("items") or {}
+        if time.monotonic() < _DAILY_PICKS["retry_at"]:
+            return previous
+        picks, fresh = {}, 0
+        for item in source.get("items", []):
+            if not isinstance(item, dict) or not (item.get("codes") or item.get("code")):
+                continue
+            key = str(item.get("key") or "")
+            try:
+                rows = (fetch(key) or {}).get("items") or []
+            except Exception:
+                rows = []
+            rows = [dict(row) for row in rows if isinstance(row, dict)][:_DAILY_PICK_KEEP]
+            if rows:
+                picks[key] = rows
+                fresh += 1
+            elif previous.get(key):
+                picks[key] = previous[key]
+        if not fresh:
+            _DAILY_PICKS["retry_at"] = time.monotonic() + _DAILY_PICK_RETRY_SECONDS
+            return previous
+        _write_daily_picks(day, picks, path)
+        _DAILY_PICKS.update(day=day, items=picks, retry_at=0.0)
+        return picks
+
+
+def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
     source = _get_us_industry_map(view)
     limit = 3
     result = dict(source)
     result["items"] = []
+    daily_picks = {}
     def add_stocks(item):
         if not isinstance(item, dict):
             return None
         row = dict(item)
         candidate_limit = 4 if view == "heatmap" and row.get("key") in ("biotech", "software", "communication") else limit
         row["stocks"] = [dict(stock) for stock in item.get("stocks", [])[:candidate_limit]]
+        if not row["stocks"] and daily_picks.get(row.get("key")):
+            row["stocks"] = [dict(stock) for stock in daily_picks[row["key"]][:candidate_limit]]
         if not row["stocks"] and (row.get("codes") or row.get("code")):
             try:
                 stock_result = _get_us_industry_stocks(str(row.get("key") or ""), "marketcap", sector_map=source)
@@ -443,6 +647,12 @@ def _get_us_industry_map_with_stocks(view="legacy"):
         with ThreadPoolExecutor(max_workers=5) as pool:
             etf_future = pool.submit(_get_us_industry_etf_quotes)
             bitcoin_future = pool.submit(get_bitcoin_stocks)
+            # Today's trading-value picks (read from file; Kiwoom only once a day),
+            # overlapping the ETF and bitcoin reads.
+            try:
+                daily_picks = _get_daily_value_picks(source)
+            except Exception:
+                daily_picks = {}
             result["items"] = [row for row in pool.map(add_stocks, source.get("items", [])) if row]
             bitcoin_stocks = bitcoin_future.result()
             etf_quotes = etf_future.result()
@@ -451,6 +661,11 @@ def _get_us_industry_map_with_stocks(view="legacy"):
         result["etf_quotes"] = etf_quotes
     else:
         result["items"] = [row for row in map(add_stocks, source.get("items", [])) if row]
+    if view == "heatmap":
+        featured = _get_featured_stock_rows(result["items"], resolve_missing=resolve_featured)
+        for row in result["items"]:
+            if row.get("key") in featured:
+                row["featured_stocks"] = featured[row["key"]]
     # Reuse today's already-verified tick rates; never replace them with a
     # vendor percentage calculated from a different regular-close session.
     from backend.us_quote_change import _target, validated_change
@@ -462,14 +677,18 @@ def _get_us_industry_map_with_stocks(view="legacy"):
                      and type(quote.get("change_pct")) in (int, float)}
     # Keep the official usa23000 industry return on each sector row.
     # The verified quote fallback below applies to constituent stocks only.
+    overlaid = set()
     for row in result["items"]:
-        for stock in row.get("stocks", []):
+        for stock in row.get("stocks", []) + row.get("featured_stocks", []):
+            if id(stock) in overlaid:
+                continue
+            overlaid.add(id(stock))
             symbol = str(stock.get("symbol") or "").upper().split(".")[0]
             quote = _us_close_get(symbol, exchange=stock.get("exchange")) or confirmed.get(symbol)
             if quote:
                 stock["change_pct"] = quote["change_pct"]
                 stock["reference_close_date"] = quote.get("reference_close_date")
-                if quote.get("market_session") == "last_regular_tick":
+                if quote.get("market_session") in ("last_regular_tick", "last_verified_tick"):
                     stock["price"] = quote["price"]
             else:
                 stock["change_pct"] = None
@@ -480,19 +699,21 @@ def _get_us_industry_map_with_stocks(view="legacy"):
                     percent, close_date = _validated_snapshot_change(symbol, exchange, price)
                     stock["change_pct"] = percent
                     stock["reference_close_date"] = close_date
-    result["sort"] = "marketcap"
+    result["sort"] = "trading_value" if daily_picks else "marketcap"
+    if daily_picks:
+        result["picked_day"] = _DAILY_PICKS.get("day")
     return result
 
 
 def get_us_industry_stock_symbols():
-    """Return only the top-three market-cap stocks from each heatmap sector."""
-    result = _get_us_industry_map_with_stocks("heatmap")
+    """Keep old candidates plus verified, explicitly selected heatmap stocks."""
+    result = _get_us_industry_map_with_stocks("heatmap", resolve_featured=True)
     symbols = {}
     for sector in result.get("items", []):
         if not isinstance(sector, dict):
             continue
         stock_limit = 5 if sector.get("key") == "software" else 4 if sector.get("key") == "biotech" else 3
-        for stock in sector.get("stocks", [])[:stock_limit]:
+        for stock in sector.get("stocks", [])[:stock_limit] + sector.get("featured_stocks", []):
             if not isinstance(stock, dict):
                 continue
             symbol = str(stock.get("symbol") or "").strip().upper()
@@ -697,7 +918,10 @@ def _validated_snapshot_change(symbol, exchange, price, *, now=None, snapshot_at
 
     now = now or datetime.now(timezone.utc)
     phase, _ = _us_close_phase(now)
-    if phase == "capture":
+    recent_snapshot = snapshot_at is None or (
+        isinstance(snapshot_at, datetime) and
+        0 <= (now - snapshot_at).total_seconds() <= 120)
+    if phase == "capture" or recent_snapshot:
         baseline_at = now
     else:
         session_day = _last_completed_us_session(now)
@@ -730,6 +954,13 @@ def _us_close_read_disk():
         return None
 
 
+def _us_close_trim():
+    # Keep the existing on-disk schema bound as ranking membership changes.
+    items = _US_CLOSE_CACHE["items"]
+    for symbol in sorted(items, key=lambda s: int(items[s].get("observed_at_ms") or 0))[:max(0, len(items) - 180)]:
+        del items[symbol]
+
+
 def _us_close_merge(incoming):
     global _US_CLOSE_CACHE
     if not isinstance(incoming, dict) or not isinstance(incoming.get("items"), dict):
@@ -748,14 +979,17 @@ def _us_close_merge(incoming):
     if current_date is not None and incoming_date < current_date:
         return
     if current_date is None or incoming_date > current_date:
-        _US_CLOSE_CACHE = {"day": incoming_day, "items": {}}
+        for item in _US_CLOSE_CACHE["items"].values():
+            item.setdefault("record_day", current_day)
+        _US_CLOSE_CACHE["day"] = incoming_day
     for symbol, item in incoming["items"].items():
         if not SYMBOL.fullmatch(str(symbol)) or not isinstance(item, dict):
             continue
         old = _US_CLOSE_CACHE["items"].get(symbol)
         if (old is None or
                 int(item.get("observed_at_ms") or 0) > int(old.get("observed_at_ms") or 0)):
-            _US_CLOSE_CACHE["items"][symbol] = item
+            _US_CLOSE_CACHE["items"][symbol] = {"record_day": incoming_day, **item}
+    _us_close_trim()
 
 
 def _us_close_save():
@@ -797,7 +1031,7 @@ def _us_close_remember(quote, now=None):
     global _US_CLOSE_CACHE
     now = now or datetime.now(timezone.utc)
     phase, day = _us_close_phase(now)
-    if phase != "capture" or not isinstance(quote, dict):
+    if not isinstance(quote, dict):
         return False
     symbol, price, pct = quote.get("symbol"), quote.get("price"), quote.get("change_pct")
     date = quote.get("reference_close_date")
@@ -808,7 +1042,7 @@ def _us_close_remember(quote, now=None):
             or type(pct) not in (float, int) or not math.isfinite(pct)
             or not -100 < pct < 10000
             or not isinstance(date, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date)
-            or date >= day
+            or date > day
             or type(stamp) is not int
             or not 0 <= int(now.timestamp() * 1000) - stamp <= 120000):
         return False
@@ -816,15 +1050,19 @@ def _us_close_remember(quote, now=None):
     safe = {
         "symbol": symbol, "price": float(price), "change_pct": float(pct),
         "reference_close_date": date, "received_at_ms": stamp,
-        "observed_at_ms": stamp, "exchange": exchange if exchange in ("NY", "ND", "NA") else None,
+        "observed_at_ms": stamp, "extended": phase != "capture", "record_day": day,
+        "exchange": exchange if exchange in ("NY", "ND", "NA") else None,
     }
     with _US_CLOSE_LOCK:
         if _US_CLOSE_CACHE["day"] != day:
-            _US_CLOSE_CACHE = {"day": day, "items": {}}
+            for item in _US_CLOSE_CACHE["items"].values():
+                item.setdefault("record_day", _US_CLOSE_CACHE["day"])
+            _US_CLOSE_CACHE["day"] = day
         previous = _US_CLOSE_CACHE["items"].get(symbol)
         if previous and int(previous.get("observed_at_ms") or 0) > stamp:
             return False
         _US_CLOSE_CACHE["items"][symbol] = safe
+        _us_close_trim()
         if time.monotonic() - _US_CLOSE_LAST_SAVE >= 6:
             _us_close_save()
     return True
@@ -834,13 +1072,38 @@ def _us_close_get(symbol, now=None, exchange=None):
     global _US_CLOSE_LAST_READ
     now = now or datetime.now(timezone.utc)
     phase, day = _us_close_phase(now)
-    # During the regular session, only a fresh tick may update the displayed
-    # percentage. Outside it, keep the last verified regular-session record.
-    if phase == "capture" or not isinstance(symbol, str) or not SYMBOL.fullmatch(symbol):
+    if not isinstance(symbol, str) or not SYMBOL.fullmatch(symbol):
         return None
+    # A verified current FE tick always wins, including pre/after/day trading.
+    # Never replace it with a saved regular close merely because of the clock.
+    now_ms = int(now.timestamp() * 1000)
+    from backend.us_quote_change import _target
+    session_key = _target(now)[0].isoformat()
+    with _QQQ_LOCK:
+        candidates = [store.get(symbol) for store in
+                      (_TOP20_QUOTES, _INDUSTRY_QUOTES, _ETF_QUOTES, _MARKET_WIDGET_QUOTES)]
+        if symbol == "QQQ":
+            candidates.append(_QQQ_QUOTE)
+        if any(q and q.get("reference_close_session") == session_key
+               and type(q.get("change_pct")) in (int, float)
+               and math.isfinite(q["change_pct"])
+               and q.get("reference_close_date")
+               and type(q.get("received_at_ms")) is int
+               and 0 <= now_ms - q["received_at_ms"] <= _QQQ_STALE_MS
+               for q in candidates):
+            return None
     # The dated Kiwoom daily record takes precedence during the close-hold
     # window. Its previous-close reference is independently checked by Yahoo.
-    if phase == "hold" and exchange in ("ND", "NY", "NA"):
+    with _US_CLOSE_LOCK:
+        if not _US_CLOSE_CACHE.get("day") or time.monotonic() - _US_CLOSE_LAST_READ >= 3:
+            _us_close_merge(_us_close_read_disk())
+            _US_CLOSE_LAST_READ = time.monotonic()
+        saved = _US_CLOSE_CACHE["items"].get(symbol) or {}
+        saved_after_close = (saved.get("record_day", _US_CLOSE_CACHE.get("day")) == day
+                             and saved.get("extended")
+                             and type(saved.get("observed_at_ms")) is int
+                             and saved["observed_at_ms"] <= now_ms)
+    if phase == "hold" and not saved_after_close and exchange in ("ND", "NY", "NA"):
         from backend.us_quote_change import official_close_quote
         official = official_close_quote(symbol, exchange, now=now)
         if official is not None:
@@ -849,10 +1112,10 @@ def _us_close_get(symbol, now=None, exchange=None):
         if not _US_CLOSE_CACHE.get("day") or time.monotonic() - _US_CLOSE_LAST_READ >= 3:
             _us_close_merge(_us_close_read_disk())
             _US_CLOSE_LAST_READ = time.monotonic()
-        record_day = _US_CLOSE_CACHE.get("day")
         row = _US_CLOSE_CACHE["items"].get(symbol)
         if not isinstance(row, dict):
             return None
+        record_day = row.get("record_day", _US_CLOSE_CACHE.get("day"))
         try:
             record_date = datetime.strptime(record_day, "%Y-%m-%d").date()
             today = datetime.strptime(day, "%Y-%m-%d").date()
@@ -862,7 +1125,8 @@ def _us_close_get(symbol, now=None, exchange=None):
             age_days = (today - record_date).days
             if (age_days < 0 or age_days > 10
                     or observed.date() != record_date
-                    or not (9 * 60 + 30 <= observed.hour * 60 + observed.minute < 16 * 60)
+                    or (not row.get("extended") and
+                        not (9 * 60 + 30 <= observed.hour * 60 + observed.minute < 16 * 60))
                     or type(price) not in (int, float) or not math.isfinite(price)
                     or not 0 < price < 10000000
                     or type(change_pct) not in (int, float) or not math.isfinite(change_pct)
@@ -870,7 +1134,7 @@ def _us_close_get(symbol, now=None, exchange=None):
                     or not isinstance(reference_date, str)):
                 return None
             datetime.strptime(reference_date, "%Y-%m-%d")
-            if reference_date >= record_day:
+            if reference_date > record_day or (reference_date == record_day and not row.get("extended")):
                 return None
         except (KeyError, TypeError, ValueError, OverflowError):
             return None
@@ -880,8 +1144,8 @@ def _us_close_get(symbol, now=None, exchange=None):
             "reference_close_date": reference_date,
             "reference_close_session": reference_date,
             "received_at_ms": int(row["observed_at_ms"]),
-            "stale": record_day != day, "source": "kiwoom:regular-last-verified",
-            "market_session": "last_regular_tick",
+            "stale": False, "source": "kiwoom:last-verified" if row.get("extended") else "kiwoom:regular-last-verified",
+            "market_session": "last_verified_tick" if row.get("extended") else "last_regular_tick",
         }
 
 
@@ -1005,10 +1269,6 @@ def _feed_snapshot(store):
     from backend.us_quote_change import _target, validated_change
     session = _target(datetime.now(timezone.utc))[0].isoformat()
     for quote in quotes:
-        held = _us_close_get(quote["symbol"], exchange=quote.get("exchange"))
-        if held:
-            quote.update(held)
-            continue
         if quote.get("reference_close_session") != session:
             quote["change_pct"] = None
             quote["reference_close_date"] = None
@@ -1017,7 +1277,16 @@ def _feed_snapshot(store):
             if type(percent) in (int, float) and math.isfinite(percent):
                 quote["change_pct"] = percent
                 quote["reference_close_date"] = close_date
-        quote["stale"] = now_ms - quote["received_at_ms"] > _QQQ_STALE_MS
+        # A baseline can complete between trades. Persist the newly verified
+        # snapshot without requiring another trade in a thin ETF/stock.
+        _us_close_remember(quote)
+        held = _us_close_get(quote["symbol"], exchange=quote.get("exchange"))
+        age = now_ms - quote["received_at_ms"]
+        if held and (quote.get("change_pct") is None or age > _QQQ_STALE_MS
+                     or held["received_at_ms"] > quote["received_at_ms"]):
+            quote.update(held)
+            continue
+        quote["stale"] = age > _QQQ_STALE_MS
     # The file also supplies a last verified quote after a process restart.
     if _us_close_phase()[0] != "capture":
         if store is _TOP20_QUOTES:
@@ -1089,12 +1358,11 @@ def _get_market_widget_quotes():
     """Return current ticks or cached Kiwoom REST prices for SPY and DIA."""
     from backend.providers.kiwoom_us_quotes import fetch_us_quote
 
+    now_ms = int(time.time() * 1000)
     live = {quote["symbol"]: quote for quote in _market_widget_snapshot()
-            if not quote["stale"]}
-    for symbol in MARKET_WIDGET_ETF_EXCHANGES:
-        held = _us_close_get(symbol, exchange=MARKET_WIDGET_ETF_EXCHANGES[symbol])
-        if held:
-            live[symbol] = held
+            if not quote["stale"] and quote.get("source") == "kiwoom:websocket"
+            and 0 <= now_ms - quote["received_at_ms"] <= _QQQ_STALE_MS
+            and quote.get("change_pct") is not None}
     for symbol in MARKET_WIDGET_ETF_EXCHANGES.keys() - live.keys():
         with _MARKET_WIDGET_REST_LOCK:
             refresh_at, quote = _MARKET_WIDGET_REST_CACHE.get(symbol, (0.0, None))
@@ -1114,12 +1382,30 @@ def _get_market_widget_quotes():
                     refresh_at = time.monotonic() + _QQQ_REST_TTL
                     quote = {
                         "symbol": symbol, "price": float(price), "change_pct": change,
+                        "exchange": MARKET_WIDGET_ETF_EXCHANGES[symbol],
                         "reference_close_date": close_date,
                         "received_at_ms": int(time.time() * 1000), "stale": False,
                         "source": "kiwoom:rest",
                     }
                 _MARKET_WIDGET_REST_CACHE[symbol] = (refresh_at, quote)
-            if quote and int(time.time() * 1000) - quote["received_at_ms"] < _MARKET_WIDGET_REST_MAX_AGE_MS:
+            age = int(time.time() * 1000) - quote["received_at_ms"] if quote else None
+            if quote and 0 <= age <= 120000 and quote.get("change_pct") is None:
+                change, close_date = _validated_snapshot_change(
+                    symbol, MARKET_WIDGET_ETF_EXCHANGES[symbol], quote["price"],
+                    snapshot_at=datetime.fromtimestamp(quote["received_at_ms"] / 1000, timezone.utc))
+                if change is not None:
+                    quote.update(change_pct=change, reference_close_date=close_date)
+            if quote and quote.get("change_pct") is not None:
+                _us_close_remember(quote)
+            held = _us_close_get(symbol, exchange=MARKET_WIDGET_ETF_EXCHANGES[symbol])
+            # A saved close must not suppress a newer verified REST quote.
+            if (quote and 0 <= age <= _QQQ_REST_STALE_MS
+                    and (quote.get("change_pct") is not None or not held)
+                    and (not held or quote["received_at_ms"] >= held["received_at_ms"])):
+                live[symbol] = dict(quote)
+            elif held:
+                live[symbol] = held
+            elif quote and 0 <= age < _MARKET_WIDGET_REST_MAX_AGE_MS:
                 live[symbol] = dict(quote)
     return [live[symbol] for symbol in sorted(live)]
 
