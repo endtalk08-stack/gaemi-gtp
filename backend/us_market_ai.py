@@ -74,15 +74,17 @@ ASSETS = {
     "dow": {"naver_queries": ["뉴욕증시", "뉴욕증시 마감", "다우지수"], "naver_words": re.compile(r"다우|뉴욕증시|뉴욕 증시|미 증시|미국 증시|월가|3대 지수", re.I),
                "name": "다우존스", "quote": ("tv", "DJ:DJI"), "news": ["DJ:DJI", "SP:SPX"],
             "words": WRAP, "related": ["nasdaq", "sp500", "us10y"], "market": True},
-    "sox": {"naver_queries": ["필라델피아 반도체", "반도체주 뉴욕증시", "미국 반도체주"], "naver_words": re.compile(r"반도체|필라델피아|엔비디아|마이크론|브로드컴|amd", re.I),
+    "sox": {"naver_queries": ["필라델피아 반도체", "뉴욕증시 반도체주", "미국 반도체주", "뉴욕증시 마감"], "naver_words": re.compile(r"반도체|필라델피아|엔비디아|마이크론|브로드컴|amd", re.I),
                "name": "필라델피아 반도체", "quote": ("tv", "NASDAQ:SOX"), "news": ["NASDAQ:SOX", "NASDAQ:NVDA", "SP:SPX"],
             "words": re.compile(r"chip|semiconductor|nvidia|amd\b|broadcom|micron|tsmc|intel|qualcomm|wall street|stock market today", re.I),
             "related": ["nasdaq", "sp500"], "market": True},
-    "us10y": {"naver_queries": ["미국 국채 금리", "뉴욕채권", "미 국채"], "naver_words": re.compile(r"국채|금리|채권", re.I),
+    "us10y": {"naver_queries": ["미국 국채 금리", "뉴욕채권", "미 국채 10년물"], "naver_words": re.compile(r"미 국채|미국 국채|美 국채|美국채|뉴욕채권|10년물|국채 금리|국채금리", re.I),
+              "exclude": re.compile(r"日 국채|일본 국채|프랑스|영국 국채|국고채", re.I),
                "name": "미국 10년물 국채 금리", "quote": ("tv", "TVC:US10Y"), "news": ["TVC:US10Y", "TVC:US02Y"],
               "words": re.compile(r"treasur|yield|bond|fed\b|federal reserve|rate", re.I),
               "related": ["dxy", "sp500", "gold"], "market": False, "unit": "%p"},
-    "gold": {"naver_queries": ["국제 금값", "금 선물", "금값"], "naver_words": re.compile(r"금값|금 가격|국제 금|금 선물|금 현물|귀금속", re.I),
+    "gold": {"naver_queries": ["국제 금값", "금 선물", "금값 하락", "금값 상승"],
+             "exclude": re.compile(r"금시세|오늘 금값|오늘 금\b|국내 금|한국거래소 금|금 1g|금값.*\d+만원", re.I), "naver_words": re.compile(r"금값|금 가격|국제 금|금 선물|금 현물|귀금속", re.I),
                "name": "금", "quote": ("tv", "TVC:GOLD"), "news": ["TVC:GOLD", "OANDA:XAUUSD"],
              "words": re.compile(r"\bgold\b|bullion|precious", re.I),
              "related": ["dxy", "us10y", "btc"], "market": False},
@@ -90,15 +92,16 @@ ASSETS = {
                "name": "WTI", "quote": ("tv", "TVC:USOIL"), "news": ["TVC:USOIL", "NYMEX:CL1!"],
             "words": re.compile(r"\boil\b|crude|opec|brent|wti|gasoline|barrel", re.I),
             "related": ["dxy", "sp500"], "market": False},
-    "btc": {"naver_queries": ["비트코인", "비트코인 시세"], "naver_words": re.compile(r"비트코인|가상자산|암호화폐|btc", re.I),
+    "btc": {"naver_queries": ["비트코인", "비트코인 급락", "비트코인 급등", "가상자산 시황"], "naver_words": re.compile(r"비트코인|가상자산|암호화폐|btc", re.I),
                "name": "비트코인", "quote": ("tv", "BITSTAMP:BTCUSD"), "news": ["BITSTAMP:BTCUSD", "CRYPTO:BTCUSD"],
             "words": re.compile(r"bitcoin|crypto|\bbtc\b", re.I),
             "related": ["nasdaq", "gold", "dxy", "us10y"], "market": False},
-    "dxy": {"naver_queries": ["달러 인덱스", "뉴욕환시", "달러 강세"], "naver_words": re.compile(r"달러", re.I),
+    "dxy": {"naver_queries": ["달러 인덱스", "뉴욕환시", "달러화 가치"], "naver_words": re.compile(r"달러\s?인덱스|달러\s?지수|달러화|뉴욕환시|강달러|약달러|달러 강세|달러 약세", re.I),
+            "exclude": re.compile(r"원·달러|원/달러|원달러|원화|환율 (마감|출발)|\d{4}원", re.I),
                "name": "달러 인덱스", "quote": ("tv", "TVC:DXY"), "news": ["TVC:DXY", "FX:EURUSD"],
             "words": re.compile(r"dollar|\byen\b|\beuro\b|currenc|forex|\bfx\b", re.I),
             "related": ["us10y", "usdkrw", "gold"], "market": False},
-    "usdkrw": {"naver_queries": ["원달러 환율", "환율 마감", "원·달러 환율"], "naver_words": re.compile(r"환율|원·달러|원/달러|원달러|원화", re.I),
+    "usdkrw": {"naver_queries": ["원달러 환율", "환율 마감", "원·달러 환율", "서울외환시장"], "naver_words": re.compile(r"환율|원·달러|원/달러|원달러|원화", re.I),
                "name": "달러 환율", "quote": ("tv", "FX_IDC:USDKRW"), "news": ["FX_IDC:USDKRW"],
                "words": re.compile(r"\bwon\b|korea|kospi|환율|원화|원·달러|원/달러|달러", re.I),
                "related": ["dxy", "us10y"], "market": False},
@@ -324,6 +327,11 @@ def collect_headlines(asset_id, now, *, symbol_news=tv_symbol_news, search=None)
 
 NAVER_NOISE = re.compile(r"순금|한\s?돈|18k|14k|금방|골드바|포토|\[사진\]|운세|광고|코스피.*출발|오늘의 환율 전망|환전", re.I)
 NAVER_MAX = 6
+TV_EXTRA = {"us10y", "gold", "wti", "btc", "dxy"}   # Naver is thin here: add wire titles
+TV_EXTRA_MAX = 4
+# Wrap / explainer articles (마감시황 etc.) go first: their titles carry the reason.
+WRAP_KO = re.compile(r"마감|뉴욕증시|뉴욕 증시|\[뉴욕|월가|잠든 사이|간밤|국제유가|국제 유가|국제금값|국제 금값|"
+                     r"시황|브리핑|특징주|종합|이유|왜 |원인|때문|에 (급|상승|하락|강세|약세|반등)|…", re.I)
 BODY_CHARS = 1200
 
 
@@ -354,13 +362,16 @@ def collect_naver(asset_id, now, *, search=None, reader=None):
             key = re.sub(r"[^0-9a-z가-힣]", "", title.lower())[:24]
             if (not title or not url.startswith("http") or stamp.tzinfo is None or key in seen
                     or not since <= stamp <= now + dt.timedelta(minutes=5)
-                    or not asset["naver_words"].search(title) or NAVER_NOISE.search(title)):
+                    or not asset["naver_words"].search(title) or NAVER_NOISE.search(title)
+                    or (asset.get("exclude") and asset["exclude"].search(title))):
                 continue
             seen.add(key)
             rows.append({"title": title, "url": url, "description": _clean(row.get("description")),
                          "source": "네이버", "_published": stamp})
-    rows.sort(key=lambda r: r["_published"], reverse=True)
+    # Wrap/explainer titles first, then newest (the plain newest-6 picked midday filler).
+    rows.sort(key=lambda r: (bool(WRAP_KO.search(r["title"])), r["_published"]), reverse=True)
     rows = rows[:NAVER_MAX]
+    rows.sort(key=lambda r: r["_published"], reverse=True)
     try:
         if reader is None:
             from backend.services.news_detail import read_selected_article_details as reader
@@ -377,27 +388,22 @@ def collect_naver(asset_id, now, *, search=None, reader=None):
 
 # ------------------------------------------------------------------- model --
 
-SYSTEM_PROMPT = """너는 미국 시장을 한국 개인투자자에게 쉽게 설명하는 시황 분석가야.
-주어진 시세 자료와 뉴스 기사만 근거로 이 자산이 왜 움직였는지 정리해.
+SYSTEM_PROMPT = """너는 미국 시장 뉴스를 한국 개인투자자에게 쉽게 설명하는 분석가야.
+주어진 뉴스 기사와 시세만 근거로 오늘 이 자산이 왜 움직였는지 정리해.
 
 규칙
-1. 반드시 지정된 JSON 형식으로만 답해.
-2. cause: 제목 앞부분에 들어갈 원인 구절. 숫자 없이 20자 안팎 명사구. 끝에 "로/으로"는 붙이지 마.
-   예: "반도체주 강세", "달러 강세 부담", "미 국채 금리 상승 부담", "미국 원유 재고 증가"
-   "상승", "하락", "급등" 같은 결과 표현은 쓰지 마.
-3. hashtags: 정확히 3개. 원인과 배경을 나타내는 짧은 명사구, # 기호 없이.
-   예: ["반도체주 강세", "사이버보안주", "암호화 표준 전환"]
-4. lines: 정확히 3개, 각 1문장, 반드시 해요체(~했어요, ~였어요, ~됐어요), 80자 안팎.
-   - lines[0]: 가장 직접적인 원인과 그것이 이 자산에 준 영향
-   - lines[1]: 함께 움직인 업종·종목·자산이나 구체적인 수치·사실 (자료에 있는 것만)
-   - lines[2]: 그 밖의 배경 (경제지표, 금리, 달러, 수급 등)
-5. 원인은 이 자산의 움직임 방향과 맞고, 기사와 시세 자료가 함께 뒷받침하는 것으로 골라.
-   예: 반도체 지수가 크게 올랐고 기사에 반도체주 강세가 있으면 그게 원인이야. 하락한 개별 종목 이슈를 상승 원인으로 쓰지 마.
-   자료와 기사에 없는 이유를 지어내지 마. 숫자는 자료나 기사에 있는 것만 써.
-   lines[2]는 기사나 자료가 뒷받침하는 배경만 써. 관련 없는 경제지표를 억지로 붙이지 마.
-   문장에 "기사 1", "Reuters(1)" 같은 출처 표시를 쓰지 마. 사람 이름은 기사에 나온 한국어 표기 그대로 써.
-6. 근거가 약하면 confidence를 "low"로 해.
-7. source_ids에는 근거로 쓴 기사 번호만 넣어."""
+1. 반드시 지정된 JSON 형식으로만 답해. 다른 말은 쓰지 마.
+2. cause는 기사에 실제로 나온 사건·재료 중 이 자산이 움직인 가장 직접적인 이유를 명사구로 써.
+   예: "반도체주 강세", "달러 강세 부담", "미국 원유 재고 증가", "AI 보안 공포"
+   숫자나 "상승", "하락", "급등" 같은 결과 표현은 쓰지 말고, 끝에 "로/으로"는 붙이지 마.
+3. hashtags는 정확히 3개. 첫째는 cause, 나머지 둘은 함께 작용한 재료나 배경 (# 없이 짧은 명사구).
+4. lines는 정확히 3개, 각 1문장, 해요체, 60자 안팎.
+   - lines[0]: 이 자산이 움직인 직접 원인
+   - lines[1]: 함께 움직인 자산·업종·종목이나 관련 사실
+   - lines[2]: 그 밖의 배경
+5. 움직인 방향과 맞는 원인을 골라. 기사에 없는 이유를 지어내지 마.
+   이 자산의 등락 수치는 기사 말고 위에 준 시세 수치를 써. 근거가 약하면 confidence를 "low"로 해.
+6. source_ids에는 근거로 쓴 기사 번호만 넣어."""
 
 RESPONSE_SCHEMA = {
     "name": "market_move_analysis", "strict": True,
@@ -529,6 +535,14 @@ def analyze(asset_id, *, now, quotes, sectors, econ, stock_reasons, groq=call_gr
         return {**out, "status": "no_quote"}
     if source == "naver":
         headlines, stats = collect_naver(asset_id, now, search=search, reader=reader)
+        if asset_id in TV_EXTRA:
+            try:
+                extra, extra_stats = collect_headlines(asset_id, now, symbol_news=symbol_news)
+            except Exception as exc:
+                print("[market-ai] tv_extra_error=" + type(exc).__name__, flush=True)
+                extra, extra_stats = [], {"kept": 0}
+            headlines = headlines + extra[:TV_EXTRA_MAX]
+            stats["tv_titles"] = len(extra[:TV_EXTRA_MAX])
     else:
         headlines, stats = collect_headlines(asset_id, now, symbol_news=symbol_news, search=search)
     out["diagnostics"] = stats
@@ -557,9 +571,9 @@ def analyze(asset_id, *, now, quotes, sectors, econ, stock_reasons, groq=call_gr
 def dry_run(asset_ids, *, now=None, output=DRY_OUTPUT, sleeper=time.sleep):
     now = now or dt.datetime.now(dt.timezone.utc)
     quotes = fetch_quotes(asset_ids)
-    sectors = read_sectors()
-    econ = read_econ_releases(now)
-    stock_reasons = read_stock_reasons()
+    # Kept simple like the stock AI: articles + the asset's quote and related quotes only.
+    # (Sector data disagreed with SOX on 12/04 and econ lines turned into filler.)
+    sectors, econ, stock_reasons = [], [], []
     results = []
     for index, asset_id in enumerate(asset_ids):
         if index:
