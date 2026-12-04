@@ -6,7 +6,7 @@ try:
     ctx = d.get("context") or {}
     print("QUOTES", json.dumps(ctx.get("quotes"), ensure_ascii=False))
     print("SECTORS", json.dumps(ctx.get("sectors"), ensure_ascii=False)[:1500])
-    print("ECON", json.dumps(ctx.get("econ"), ensure_ascii=False))
+    print("DIAG", [(r.get("asset"), r.get("diagnostics")) for r in d.get("results") or []]); print("ECON", json.dumps(ctx.get("econ"), ensure_ascii=False))
     print("STOCK_REASONS", json.dumps(ctx.get("stock_reasons"), ensure_ascii=False))
     for r in d.get("results") or []:
         print("=" * 20, r.get("asset"), r.get("status"), r.get("diagnostics"), "tokens", r.get("tokens"))
@@ -15,7 +15,7 @@ try:
         for l in r.get("lines") or []:
             print(" *", l)
         for i, a in enumerate(r.get("headlines") or r.get("articles") or [], 1):
-            print("  [%d]" % i, a.get("published_at"), a.get("source"), "|", a.get("title"))
+            print("  [%d]" % i, a.get("published_at"), a.get("body"), "|", a.get("title"))
         if r.get("problems"): print("PROBLEMS", r["problems"])
         if r.get("error"): print("ERROR", r["error"])
 except Exception as exc:
