@@ -6,7 +6,7 @@ async def main():
     except ImportError:
         from websockets.client import connect
     seen = 0
-    async with connect("wss://quotes.gaemigtp.com/ws/us-live-quotes", open_timeout=15) as ws:
+    async with connect("ws://127.0.0.1:8765/ws/us-live-quotes", open_timeout=15, origin="https://gaemigtp.com") as ws:
         end = time.time() + 75
         while time.time() < end:
             try:
