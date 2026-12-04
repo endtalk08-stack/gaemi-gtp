@@ -391,3 +391,22 @@ class MainTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OwnNewsKeepTests(unittest.TestCase):
+    def test_analyst_flood_never_pushes_out_earnings(self):
+        now = dt.datetime(2026, 12, 4, 12, 0, tzinfo=dt.timezone.utc)
+        state = {"news": [{"id": "earn", "category": "실적", "title": "실적",
+                           "published_at": (now - dt.timedelta(days=1)).isoformat()},
+                          {"id": "old", "category": "지표", "title": "오래됨",
+                           "published_at": (now - dt.timedelta(days=4)).isoformat()}]}
+        flood = [{"id": "a%d" % i, "category": "투자의견", "title": "x",
+                  "published_at": (now - dt.timedelta(minutes=i)).isoformat()} for i in range(300)]
+        uploads = []
+        job.add_news(state, flood, now, lambda payload, key: uploads.append(payload))
+        ids = [n["id"] for n in state["news"]]
+        self.assertIn("earn", ids)
+        self.assertNotIn("old", ids)
+        self.assertEqual(sum(1 for n in state["news"] if n["category"] == "투자의견"), job.ANALYST_KEEP)
+        self.assertEqual(ids[0], "a0")
+        self.assertEqual(uploads[-1]["items"], state["news"])

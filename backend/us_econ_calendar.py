@@ -250,6 +250,10 @@ def build(rows, cache, translate_names=None):
 NEWS_KEY = "news/stocks/us/OWNNEWS.json"
 NEWS_WINDOW = dt.timedelta(hours=3)      # only releases this recent become news (no backlog flood)
 NEWS_KEEP = 200
+# 투자의견 arrives ~190 a day and used to push 실적/지표 out of the 200 list within hours.
+# Keep at most this many 투자의견 rows; every other own news row stays for OTHER_NEWS_DAYS.
+ANALYST_KEEP = 150
+OTHER_NEWS_DAYS = dt.timedelta(days=3)
 SCALES = {"K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12}
 
 
@@ -539,7 +543,11 @@ def add_news(state, fresh, now, upload):
         except (TypeError, ValueError, OSError):
             return 0
 
-    news = sorted(by_id.values(), key=published_stamp, reverse=True)[:NEWS_KEEP]
+    ordered = sorted(by_id.values(), key=published_stamp, reverse=True)
+    analyst = [n for n in ordered if n.get("category") == "투자의견"][:ANALYST_KEEP]
+    cutoff = (now - OTHER_NEWS_DAYS).timestamp()
+    others = [n for n in ordered if n.get("category") != "투자의견" and published_stamp(n) >= cutoff][:NEWS_KEEP]
+    news = sorted(analyst + others, key=published_stamp, reverse=True)
     upload({"ok": True, "generated_at": now.isoformat(), "items": news}, NEWS_KEY)
     state["news"] = news
     return len(fresh)
