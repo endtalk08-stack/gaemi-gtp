@@ -447,3 +447,43 @@ class ApprovedPromptTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Top50Tests(unittest.TestCase):
+    def top20(self):
+        return [{"rank": i, "symbol": f"S{i}", "name": f"종목{i}", "price": 10.0, "change_pct": 1.0,
+                 "reference_close_date": "2026-12-03", "industry": ""} for i in range(1, 21)]
+
+    def write_top100(self, folder, symbols):
+        path = Path(folder) / "top100.json"
+        path.write_text(json.dumps({"items": [{"rank": i, "symbol": s, "name": "n" + s}
+                                              for i, s in enumerate(symbols, 1)]}), encoding="utf-8")
+        return path
+
+    def test_adds_ranks_21_to_50_without_prices(self):
+        with tempfile.TemporaryDirectory() as folder:
+            symbols = [f"S{i}" for i in range(1, 21)] + [f"X{i}" for i in range(21, 101)]
+            rows = job.extend_to_top50(self.top20(), path=self.write_top100(folder, symbols))
+        self.assertEqual(len(rows), 50)
+        self.assertEqual(rows[20]["symbol"], "X21")
+        self.assertEqual(rows[-1]["symbol"], "X50")
+        self.assertIsNone(rows[20]["change_pct"])
+        self.assertEqual(rows[0]["change_pct"], 1.0)
+
+    def test_one_share_class_per_company_and_still_fifty(self):
+        with tempfile.TemporaryDirectory() as folder:
+            symbols = [f"S{i}" for i in range(1, 21)] + ["GOOGL", "GOOG"] + [f"X{i}" for i in range(23, 101)]
+            rows = job.extend_to_top50(self.top20(), path=self.write_top100(folder, symbols))
+        found = [r["symbol"] for r in rows]
+        self.assertIn("GOOGL", found)
+        self.assertNotIn("GOOG", found)
+        self.assertEqual(len(rows), 50)
+
+    def test_missing_top100_file_keeps_top20(self):
+        rows = job.extend_to_top50(self.top20(), path=Path("/nonexistent/top100.json"))
+        self.assertEqual(len(rows), 20)
+
+    def test_unknown_change_is_not_called_flat(self):
+        message = job.build_user_message({"name": "인텔", "symbol": "INTC", "change_pct": None}, [])
+        self.assertIn("오늘 움직임: 확인 안 됨", message)
+        self.assertNotIn("보합", message)

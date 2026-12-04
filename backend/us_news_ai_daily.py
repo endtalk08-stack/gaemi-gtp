@@ -1,9 +1,9 @@
-"""Daily Toss-style AI move analysis for the US trading-value TOP20 (DigitalOcean).
+"""Daily Toss-style AI move analysis for the US trading-value TOP50 (DigitalOcean).
 
 Runs once per US trading day at 10:30 New York time (00:30 KST in winter) from
 gaemigtp-us-news-ai.timer, one stock every three minutes in trading-value order so
 the widget receives a new article at a readable pace for live broadcasts.
-For each TOP20 stock:
+For each TOP50 stock (ranks 21-50 come from the local TOP100 file):
 
   Naver news -> keep only articles since the previous US close whose title names the company
   -> article bodies -> one Groq request (JSON schema) -> validate -> R2.
@@ -43,6 +43,10 @@ MODEL = "openai/gpt-oss-120b"
 STATE_PATH = Path("/var/lib/gaemigtp-news/us-news-ai-state.json")
 RANKING_URL = "https://127.0.0.1/market/trading-value?market=us"
 RANKING_FILE = Path("/var/lib/gaemigtp-news/kiwoom-us-top20-news.json")
+TOP100_FILE = Path("/var/lib/gaemigtp-news/kiwoom-us-top100-news.json")
+ANALYSIS_LIMIT = 50          # trading-value TOP50 (owner decision 2026-12-04)
+# Share classes of one company: analyse only the first (saves the daily token limit).
+SAME_COMPANY = {"GOOG": "GOOGL", "GOOGL": "GOOG"}
 SYMBOL = re.compile(r"[A-Z][A-Z0-9.-]{0,14}\Z")
 MAX_ARTICLES = 6
 BODY_CHARS = 1200
@@ -147,7 +151,36 @@ def read_top20(opener=None):
             "industry": (item.get("industry") if isinstance(item.get("industry"), str) else "")
                         or industries.get(symbol, ""),
         })
-    return rows
+    return extend_to_top50(rows)
+
+
+def extend_to_top50(rows, path=TOP100_FILE, limit=ANALYSIS_LIMIT):
+    """Add ranks 21-50 from the local TOP100 file (rank/symbol/name only, no prices).
+
+    Change rates for these rows are unknown (None); the model is told so.
+    If the file is missing or invalid, the TOP20 rows are used as they are.
+    """
+    try:
+        extra = json.loads(path.read_text(encoding="utf-8")).get("items") or []
+    except (OSError, ValueError, AttributeError):
+        extra = []
+    candidates = list(rows)
+    for item in sorted((i for i in extra if isinstance(i, dict) and isinstance(i.get("rank"), int)),
+                       key=lambda i: i["rank"]):
+        symbol = str(item.get("symbol") or "").strip().upper()
+        name = str(item.get("name") or "").strip()
+        if SYMBOL.fullmatch(symbol) and name:
+            candidates.append({"rank": item["rank"], "symbol": symbol, "name": name, "price": None,
+                               "change_pct": None, "reference_close_date": None, "industry": ""})
+    out, seen = [], set()
+    for row in candidates:
+        if len(out) >= limit:
+            break
+        if row["symbol"] in seen or SAME_COMPANY.get(row["symbol"]) in seen:
+            continue
+        seen.add(row["symbol"])
+        out.append(row)
+    return out
 
 
 def published_at(article):
@@ -228,7 +261,8 @@ def attach_bodies(articles, reader=None):
 
 def build_user_message(stock, articles, company_profile=None):
     change = stock.get("change_pct")
-    direction = "상승" if change and change > 0 else "하락" if change and change < 0 else "보합"
+    direction = ("확인 안 됨" if change is None else
+                 "상승" if change > 0 else "하락" if change < 0 else "보합")
     lines = [f"종목: {stock['name']} ({stock['symbol']})", f"오늘 움직임: {direction}"]
     if stock.get("industry"):
         lines.append("업종: " + stock["industry"])
