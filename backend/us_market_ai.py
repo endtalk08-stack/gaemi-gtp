@@ -39,7 +39,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 KST = ZoneInfo("Asia/Seoul")
-MODEL = "openai/gpt-oss-20b"   # separate Groq limit from the stock AI (owner 2026-12-04)
+MODEL = "openai/gpt-oss-120b"   # original US close model (AI lab CLOSE_MODEL; owner 2026-12-05)
 BIQUOTE_API = "https://biquote.io/api/latest?"
 TV_API = "https://api.tradingviewapi.com/api/"
 TV_KEY_PATH = Path("/var/lib/gaemigtp-news/tradingview.env")
