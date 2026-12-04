@@ -1,5 +1,5 @@
 [Unit]
-Description=gaemiGTP market AI analysis (dry run: 나스닥100, 금, 비트코인; writes a local file only)
+Description=gaemiGTP market AI analysis (dry run: ten market assets; writes a local file only)
 After=network-online.target gaemigtp-kiwoom-us-top20-https.service
 Wants=network-online.target
 
@@ -12,7 +12,7 @@ EnvironmentFile=/var/lib/gaemigtp-news/r2.env
 Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WorkingDirectory=/opt/gaemigtp-news/app
 # No timer: started by hand only. Never publishes.
-ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_market_ai --dry nasdaq gold btc
+ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_market_ai --dry
 TimeoutStartSec=900
 NoNewPrivileges=true
 PrivateTmp=true
