@@ -458,17 +458,116 @@ def _get_featured_stock_rows(items, *, resolve_missing=False):
     return featured
 
 
+# Heatmap stocks are chosen once a day by trading value (owner decision 2026-12-04).
+# The day turns at 09:00 KST, inside the quiet gap after US after-hours, so the
+# previous session's trading value is final. The list is kept in a file so a
+# restart keeps the same stocks (and the same quote subscriptions) all day.
+_DAILY_PICKS_PATH = Path("/var/lib/gaemigtp-news/us-industry-daily-picks.json")
+_DAILY_PICK_KST = ZoneInfo("Asia/Seoul")
+_DAILY_PICK_HOUR = 9
+_DAILY_PICK_KEEP = 12
+_DAILY_PICK_RETRY_SECONDS = 300
+_DAILY_PICK_LOCK = threading.Lock()
+_DAILY_PICKS = {"day": None, "items": {}, "retry_at": 0.0}
+
+
+def _daily_pick_day(now=None):
+    local = (now or datetime.now(timezone.utc)).astimezone(_DAILY_PICK_KST)
+    day = local.date()
+    return (day if local.hour >= _DAILY_PICK_HOUR else day - timedelta(days=1)).isoformat()
+
+
+def _read_daily_picks(path=None):
+    path = path or _DAILY_PICKS_PATH
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 512000:
+            return None
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("day"), str) or not isinstance(data.get("items"), dict):
+        return None
+    items = {key: [dict(row) for row in rows if isinstance(row, dict)]
+             for key, rows in data["items"].items() if isinstance(key, str) and isinstance(rows, list)}
+    return {"day": data["day"], "items": items}
+
+
+def _write_daily_picks(day, items, path=None):
+    path = path or _DAILY_PICKS_PATH
+    if not path.parent.is_dir() or path.is_symlink():
+        return
+    payload = {"schema_version": 1, "sort": "trading_value", "day": day,
+               "saved_at": datetime.now(timezone.utc).isoformat(), "items": items}
+    temp_name = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=str(path.parent),
+                                         prefix=".us-industry-picks-", delete=False) as handle:
+            temp_name = handle.name
+            json.dump(payload, handle, ensure_ascii=False, separators=(",", ":"))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp_name, path)
+        temp_name = None
+    finally:
+        if temp_name is not None and os.path.exists(temp_name):
+            os.unlink(temp_name)
+
+
+def _get_daily_value_picks(source, *, now=None, fetch=None, path=None):
+    """{industry key: stocks in trading-value order}, fixed for one pick day.
+
+    A sector whose lookup fails keeps the previous day's stocks; if every lookup
+    fails the previous list is used and the pick is retried a few minutes later.
+    """
+    day = _daily_pick_day(now)
+    fetch = fetch or (lambda key: _get_us_industry_stocks(key, "value", sector_map=source))
+    with _DAILY_PICK_LOCK:
+        if _DAILY_PICKS["day"] == day:
+            return _DAILY_PICKS["items"]
+        saved = _read_daily_picks(path)
+        if saved and saved["day"] == day:
+            _DAILY_PICKS.update(day=day, items=saved["items"])
+            return saved["items"]
+        previous = _DAILY_PICKS["items"] or (saved or {}).get("items") or {}
+        if time.monotonic() < _DAILY_PICKS["retry_at"]:
+            return previous
+        picks, fresh = {}, 0
+        for item in source.get("items", []):
+            if not isinstance(item, dict) or not (item.get("codes") or item.get("code")):
+                continue
+            key = str(item.get("key") or "")
+            try:
+                rows = (fetch(key) or {}).get("items") or []
+            except Exception:
+                rows = []
+            rows = [dict(row) for row in rows if isinstance(row, dict)][:_DAILY_PICK_KEEP]
+            if rows:
+                picks[key] = rows
+                fresh += 1
+            elif previous.get(key):
+                picks[key] = previous[key]
+        if not fresh:
+            _DAILY_PICKS["retry_at"] = time.monotonic() + _DAILY_PICK_RETRY_SECONDS
+            return previous
+        _write_daily_picks(day, picks, path)
+        _DAILY_PICKS.update(day=day, items=picks, retry_at=0.0)
+        return picks
+
+
 def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
     source = _get_us_industry_map(view)
     limit = 3
     result = dict(source)
     result["items"] = []
+    daily_picks = {}
     def add_stocks(item):
         if not isinstance(item, dict):
             return None
         row = dict(item)
         candidate_limit = 4 if view == "heatmap" and row.get("key") in ("biotech", "software", "communication") else limit
         row["stocks"] = [dict(stock) for stock in item.get("stocks", [])[:candidate_limit]]
+        if not row["stocks"] and daily_picks.get(row.get("key")):
+            row["stocks"] = [dict(stock) for stock in daily_picks[row["key"]][:candidate_limit]]
         if not row["stocks"] and (row.get("codes") or row.get("code")):
             try:
                 stock_result = _get_us_industry_stocks(str(row.get("key") or ""), "marketcap", sector_map=source)
@@ -548,6 +647,12 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
         with ThreadPoolExecutor(max_workers=5) as pool:
             etf_future = pool.submit(_get_us_industry_etf_quotes)
             bitcoin_future = pool.submit(get_bitcoin_stocks)
+            # Today's trading-value picks (read from file; Kiwoom only once a day),
+            # overlapping the ETF and bitcoin reads.
+            try:
+                daily_picks = _get_daily_value_picks(source)
+            except Exception:
+                daily_picks = {}
             result["items"] = [row for row in pool.map(add_stocks, source.get("items", [])) if row]
             bitcoin_stocks = bitcoin_future.result()
             etf_quotes = etf_future.result()
@@ -594,7 +699,9 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
                     percent, close_date = _validated_snapshot_change(symbol, exchange, price)
                     stock["change_pct"] = percent
                     stock["reference_close_date"] = close_date
-    result["sort"] = "marketcap"
+    result["sort"] = "trading_value" if daily_picks else "marketcap"
+    if daily_picks:
+        result["picked_day"] = _DAILY_PICKS.get("day")
     return result
 
 
