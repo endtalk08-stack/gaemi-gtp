@@ -430,14 +430,14 @@ test('industry tiles follow fresh ETF returns and reorder on quote updates', asy
     row.children[0]?.children[0]?.textContent === name);
   app.industryQuotes([quote('XBI', 3), quote('XLK', 1.75), quote('XLE', -2), quote('XLF', 9, true)]);
   assert.deepEqual(firstNames(), ['바이오', '정보기술', '에너지']);
-  assert.match(rowFor('바이오').className, /industry-map-row-flash-up/,
-    'an ETF return change pulses the whole sector row');
+  assert.doesNotMatch(rowFor('바이오').className, /flash/,
+    'industry map rows never flash (owner 2026-12-05)');
   const handles = () => app.industryMap.children.filter(row => row.children[0].dataset.widgetDragHandle === 'industry').map(row => row.children[0].children[0].textContent);
   assert.deepEqual(handles(), ['바이오']);
   app.industryQuotes([quote('XLE', 4), quote('XBI', 3), quote('XLK', 1.75)]);
   assert.deepEqual(firstNames(), ['에너지', '바이오', '정보기술']);
   assert.deepEqual(handles(), ['에너지']);
-  assert.match(rowFor('에너지').className, /industry-map-row-flash-up/);
+  assert.doesNotMatch(rowFor('에너지').className, /flash/);
   assert.ok(rowFor('에너지').animations.length > 0,
     'a sector that changes rank slides vertically to its new position');
   assert.equal(rowFor('에너지').dataset.industrySectorKey, 'energy');
