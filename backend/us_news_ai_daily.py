@@ -1,12 +1,12 @@
-"""Daily Toss-style AI move analysis for the US trading-value TOP50 (DigitalOcean).
+"""US trading-value TOP50 news collection and daily AI move analysis (DigitalOcean).
 
-Runs once per US trading day at 10:30 New York time (00:30 KST in winter) from
-gaemigtp-us-news-ai.timer, one stock every three minutes in trading-value order so
-the widget receives a new article at a readable pace for live broadcasts.
-For each TOP50 stock (ranks 21-50 come from the local TOP100 file):
+gaemigtp-us-news-ai.timer collects the TOP50 news at 01,04,07,10,13,16,19,22 New York
+time and keeps 24 hours of it in R2. Once per US trading day (not on holidays), at the
+first collection after 10:30 New York time, the AI analyses one stock every three
+minutes in trading-value order (ranks 21-50 come from the local TOP100 file):
 
-  Naver news -> keep only articles since the previous US close whose title names the company
-  -> article bodies -> one Groq request (JSON schema) -> validate -> R2.
+  stored news -> articles of the last 24 hours, latest 10 (the original analysis)
+  -> article bodies (else the Naver summary) -> one Groq request (JSON schema) -> R2.
 
 R2 objects (allowed by the existing uploader):
   news/ai/us/{SYMBOL}.json   one stock
@@ -39,7 +39,7 @@ from zoneinfo import ZoneInfo
 
 NEW_YORK = ZoneInfo("America/New_York")
 KST = ZoneInfo("Asia/Seoul")
-MODEL = "openai/gpt-oss-120b"
+MODEL = "openai/gpt-oss-20b"      # the original analysis model (owner 2026-12-05)
 STATE_PATH = Path("/var/lib/gaemigtp-news/us-news-ai-state.json")
 RANKING_URL = "https://127.0.0.1/market/trading-value?market=us"
 RANKING_FILE = Path("/var/lib/gaemigtp-news/kiwoom-us-top20-news.json")
@@ -48,8 +48,10 @@ ANALYSIS_LIMIT = 50          # trading-value TOP50 (owner decision 2026-12-04)
 # Share classes of one company: analyse only the first (saves the daily token limit).
 SAME_COMPANY = {"GOOG": "GOOGL", "GOOGL": "GOOG"}
 SYMBOL = re.compile(r"[A-Z][A-Z0-9.-]{0,14}\Z")
-MAX_ARTICLES = 6
-BODY_CHARS = 1200
+MAX_ARTICLES = 10            # the original analysis: latest 10 articles
+BODY_CHARS = 2400            # the original analysis: 2,400 characters an article
+TOTAL_CHARS = 9000           # ... and 9,000 in total
+ARTICLE_HOURS = 24           # the original analysis: articles of the last 24 hours
 PACE_SECONDS = 180           # one article every 3 minutes (Groq free tier: 8,000 tokens a minute)
 PROFILES_KEY = "news/ai/us/PROFILES.json"
 MANUAL_INTROS_PATH = Path(__file__).resolve().parent / "data" / "us" / "company_intros.json"
@@ -63,6 +65,13 @@ RESPONSE_SCHEMA = _APPROVED["response_schema"]
 
 
 # ---------------------------------------------------------------- schedule --
+
+def ai_due(now=None):
+    """True from 10:30 New York time on a weekday (the original analysis' AI slot)."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    ny = now.astimezone(NEW_YORK)
+    return ny.weekday() < 5 and (ny.hour, ny.minute) >= (10, 30)
+
 
 def us_trading_day(now=None):
     """The New York trading date if a regular session is open today, else None."""
@@ -217,24 +226,18 @@ def title_names(title, term):
 
 
 def select_articles(stock, raw, now=None):
-    """Articles since the previous close whose title names this company, newest first."""
+    """The original analysis: articles of the last 24 hours with a title and text, latest 10."""
     now = now or dt.datetime.now(dt.timezone.utc)
-    since = previous_close(now)
-    terms = title_terms(stock)
-    seen, picked = set(), []
+    picked = []
     for article in raw or []:
         if not isinstance(article, dict):
             continue
         title = str(article.get("title") or "").strip()
         url = str(article.get("url") or article.get("originallink") or article.get("link") or "").strip()
         stamp = published_at(article)
-        if (not title or not url.startswith(("https://", "http://")) or stamp is None
-                or not since <= stamp <= now + dt.timedelta(minutes=5)
-                or (url or title) in seen):
+        if (not title or not str(article.get("description") or "").strip() or stamp is None
+                or not dt.timedelta(0) <= now - stamp <= dt.timedelta(hours=ARTICLE_HOURS)):
             continue
-        if not any(title_names(title, term) for term in terms):
-            continue
-        seen.add(url or title)
         picked.append({**article, "title": title, "url": url, "_published": stamp})
     picked.sort(key=lambda a: a["_published"], reverse=True)
     return picked[:MAX_ARTICLES]
@@ -264,14 +267,14 @@ def build_user_message(stock, articles, company_profile=None):
     direction = ("확인 안 됨" if change is None else
                  "상승" if change > 0 else "하락" if change < 0 else "보합")
     lines = [f"종목: {stock['name']} ({stock['symbol']})", f"오늘 움직임: {direction}"]
-    if stock.get("industry"):
-        lines.append("업종: " + stock["industry"])
     if company_profile:
         lines.append("company_profile: " + company_profile)
     lines += ["", "기사:"]
+    budget = TOTAL_CHARS
     for index, article in enumerate(articles, 1):
         stamp = article["_published"].astimezone(KST).strftime("%m-%d %H:%M")
-        content = str(article.get("body") or article.get("description") or "")[:BODY_CHARS]
+        content = str(article.get("body") or article.get("description") or "")[:max(0, min(BODY_CHARS, budget))]
+        budget -= len(content)
         lines.append(f"[{index}] ({article.get('source') or ''}, {stamp}) {article['title']} / {content}")
     return "\n".join(lines)
 
@@ -318,9 +321,9 @@ def repeats_market_numbers(text):
 def from_approved(result, company_profile=None):
     """The approved one-keyword answer -> the stories shape the site already reads.
 
-    {"headline_keyword", "keywords": [one], "lines": [cause, effect, company], "confidence", "source_ids"}
-    becomes one 'reason' story tagged with the keyword (two lines) plus the company line;
-    a low-confidence answer becomes no story (no_news).
+    {"headline_keyword", "keywords": [one], "lines": [cause, effect, company], "source_ids"}
+    becomes one 'reason' story tagged with the keyword (two lines) plus the company line.
+    When the first line says no clear reason was found, there is no story (no_news).
     """
     if not isinstance(result, dict) or "stories" in result:
         return result
@@ -330,21 +333,19 @@ def from_approved(result, company_profile=None):
     if isinstance(keywords, list) and len(keywords) == 1 and isinstance(keywords[0], str):
         keyword = keywords[0].replace("#", "").strip()
     out = {"approved": {"headline_keyword": keyword, "keywords": [keyword] if keyword else [],
-                        "confidence": result.get("confidence"), "lines": lines},
+                        "lines": lines},
            "stories": [], "company_profile": ""}
-    if isinstance(lines, list) and len(lines) == 3 and all(isinstance(line, str) for line in lines):
+    shaped = isinstance(lines, list) and len(lines) == 3 and all(isinstance(line, str) for line in lines)
+    if shaped:
         out["company_profile"] = company_profile or lines[2].strip()
-    if result.get("confidence") == "high":
-        out["stories"] = [{"type": "reason", "tag": keyword,
-                           "lines": lines[:2] if isinstance(lines, list) else lines,
+    if shaped and lines[0].strip() != NO_NEWS_LINE:
+        out["stories"] = [{"type": "reason", "tag": keyword, "lines": lines[:2],
                            "hashtags": [], "source_ids": result.get("source_ids")}]
     problems = []
     if not keyword:
         problems.append("keyword")
-    if not isinstance(lines, list) or len(lines) != 3:
+    if not shaped:
         problems.append("lines")
-    if result.get("confidence") not in ("high", "low"):
-        problems.append("confidence")
     out["approved"]["problems"] = problems
     return out
 
@@ -413,12 +414,12 @@ def validate(result, article_count, company_terms=()):
     return problems
 
 
-def call_groq(user_message, *, api_key=None, opener=urllib.request.urlopen, sleeper=time.sleep):
+def call_groq(user_message, *, api_key=None, opener=urllib.request.urlopen):
     api_key = api_key or os.environ.get("GROQ_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("groq_key_missing")
     payload = {
-        "model": MODEL, "temperature": 0.2, "max_completion_tokens": 1500, "reasoning_effort": "low",
+        "model": MODEL, "temperature": 0.2, "max_completion_tokens": 1000, "reasoning_effort": "low",
         "response_format": {"type": "json_schema", "json_schema": RESPONSE_SCHEMA},
         "messages": [{"role": "system", "content": SYSTEM_PROMPT},
                      {"role": "user", "content": user_message}],
@@ -428,17 +429,12 @@ def call_groq(user_message, *, api_key=None, opener=urllib.request.urlopen, slee
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
         headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json",
                  "User-Agent": "gaemiGTP-us-news-ai/1.0"}, method="POST")
-    for attempt in range(2):
-        try:
-            with opener(request, timeout=60) as response:
-                body = json.load(response)
-            break
-        except urllib.error.HTTPError as exc:
-            if exc.code == 429 and attempt == 0:
-                wait = float(exc.headers.get("retry-after") or 30) if exc.headers else 30
-                sleeper(min(max(wait, 5), 90))
-                continue
-            raise RuntimeError("groq_http_" + str(exc.code)) from None
+    # No automatic repeat of a paid request, like the original analysis.
+    try:
+        with opener(request, timeout=60) as response:
+            body = json.load(response)
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError("groq_http_" + str(exc.code)) from None
     choice = body["choices"][0]
     if choice.get("finish_reason") == "length":
         raise RuntimeError("groq_truncated")
@@ -476,7 +472,6 @@ def stock_payload(stock, day, now, *, status, result=None, articles=(), tokens=N
         if isinstance(approved, dict) and approved.get("keywords"):
             lines = approved.get("lines") if isinstance(approved.get("lines"), list) else []
             payload.update(headline_keyword=approved["headline_keyword"], keywords=list(approved["keywords"]),
-                           confidence=approved.get("confidence"),
                            lines=[line.strip() for line in lines[:2]] + [result.get("company_profile") or ""])
     if tokens is not None:
         payload["tokens"] = tokens
@@ -685,36 +680,33 @@ def publish_profiles(ai_profiles, manual, now, upload=None):
 
 
 def analyze_stock(stock, profiles, *, fetch=None, reader=None, groq=call_groq, now=None):
-    """Returns (status, result, articles, tokens, diagnostics)."""
+    """Returns (status, result, articles, tokens, diagnostics).
+
+    Reads the news collected and kept for 24 hours (news/stocks/us/{SYMBOL}.json).
+    One request only: a wrong answer is not asked again (the original analysis).
+    """
     if fetch is None:
-        from backend.services.news_feed import fetch_stock_news as fetch
-    raw = fetch(stock["name"], market="미국", limit=50, raise_on_error=True) or []
+        fetch = lambda stock: read_stored_news(stock["symbol"])
+    raw = fetch(stock) or []
     articles = attach_bodies(select_articles(stock, raw, now=now), reader=reader)
     diagnostics = {"fetched": len(raw), "articles": len(articles),
                    "bodies": sum(1 for a in articles if a.get("body")), "attempts": 0}
     if not articles:
         return "no_news", None, [], None, diagnostics
     message = build_user_message(stock, articles, profiles.get(stock["symbol"]))
-    tokens = 0
-    for attempt in range(2):
-        diagnostics["attempts"] = attempt + 1
-        result, used = groq(message)
-        tokens += used or 0
-        result = from_approved(result, profiles.get(stock["symbol"]))
-        if isinstance(result, dict) and profiles.get(stock["symbol"]):
-            result["company_profile"] = profiles[stock["symbol"]]
-        problems = validate(result, len(articles), company_terms=title_terms(stock))
-        if not problems:
-            if not result["stories"]:
-                return "no_news", None, articles, tokens, diagnostics
-            return "ok", result, articles, tokens, diagnostics
+    diagnostics["attempts"] = 1
+    result, tokens = groq(message)
+    result = from_approved(result, profiles.get(stock["symbol"]))
+    if isinstance(result, dict) and profiles.get(stock["symbol"]):
+        result["company_profile"] = profiles[stock["symbol"]]
+    problems = validate(result, len(articles))
+    if problems:
         diagnostics["problems"] = problems
-        # Tell the existing one-time retry exactly what failed. Repeating the
-        # identical prompt gave the model no feedback about prohibited numbers.
-        message += ("\n\n응답 검증 오류: " + ", ".join(problems)
-                    + "\n지정된 JSON 형식(keywords 정확히 1개, lines 정확히 3개, confidence)에 맞춰 다시 작성해.")
-        print("[us-news-ai] %s invalid=%s attempt=%d" % (stock["symbol"], problems, attempt + 1), flush=True)
-    return "invalid", None, articles, tokens, diagnostics
+        print("[us-news-ai] %s invalid=%s" % (stock["symbol"], problems), flush=True)
+        return "invalid", None, articles, tokens, diagnostics
+    if not result["stories"]:
+        return "no_news", None, articles, tokens, diagnostics
+    return "ok", result, articles, tokens, diagnostics
 
 
 def run(now=None, *, top20=read_top20, analyze=analyze_stock, upload=upload_json,
@@ -831,6 +823,11 @@ def main():
             return 0 if outcome["status"] in ("ok", "no_news") else 1
         if "--collect" in sys.argv[1:]:
             collect(clock=lambda: dt.datetime.now(dt.timezone.utc))
+            # The original AI rule: once a US trading day, at the first collection
+            # after 10:30 New York time (13:00 on this timetable). run() skips
+            # weekends, US holidays and a day that already ran.
+            if ai_due():
+                run(clock=lambda: dt.datetime.now(dt.timezone.utc))
             return 0
         if "--publish-profiles" in sys.argv[1:]:
             # No AI call: republish the saved intros (after a hand edit).

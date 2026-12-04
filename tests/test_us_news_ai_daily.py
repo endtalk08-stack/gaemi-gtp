@@ -44,19 +44,12 @@ NEWS = {
 }
 
 class SelectArticlesTest(unittest.TestCase):
-    def test_keeps_only_recent_titles_naming_the_company(self):
+    def test_last_24_hours_latest_ten_without_a_title_condition(self):
         stock = {"name": "마이크론 테크놀로지", "symbol": "MU"}
-        raw = [
-            article("[미국 특징주] 마이크론, HBM 시장서 도전 직면", 3, 1),
-            article("코스피·코스닥 동반 급등…외국인 저가 매수", 1, 2),          # no company in title
-            article("Micron raises outlook", 5, 3, source="Reuters"),
-            article("마이크론 전날 장 마감 전 기사", 20, 4),                    # before Tuesday's close
-            article("마이크론, 장기 공급계약 확대", 2, 1),                       # duplicate URL
-        ]
-        with patch.object(job, "title_terms", return_value={"마이크론", "micron", "mu"}):
-            picked = job.select_articles(stock, raw, now=RUN_AT)
-        self.assertEqual([a["title"] for a in picked],
-                         ["[미국 특징주] 마이크론, HBM 시장서 도전 직면", "Micron raises outlook"])
+        raw = [article(f"기사 {i}", i, i) for i in range(1, 13)]          # 1..12 hours ago
+        raw += [article("하루 넘은 기사", 25, 50), article("요약 없음", 1, 51, description="")]
+        picked = job.select_articles(stock, raw, now=RUN_AT)
+        self.assertEqual([a["title"] for a in picked], [f"기사 {i}" for i in range(1, 11)])
 
     def test_window_starts_at_the_previous_us_close(self):
         # Wednesday 10:30 NY -> Tuesday 16:00 NY.
@@ -152,32 +145,18 @@ class MarketNumberTest(unittest.TestCase):
             with self.subTest(line=line):
                 self.assertFalse(job.repeats_market_numbers(line))
 
-    def test_retry_explains_the_rejected_numbers(self):
+    def test_an_invalid_answer_is_not_asked_again(self):
         raw = [article("애플, 신제품 출시", 1, 1)]
         bad = {**NEWS, "stories": [{**NEWS["stories"][0],
                "lines": ["주가는 3% 올랐어요.", "신제품 판매에 대한 기대가 커졌어요."]}]}
-        messages = []
+        calls = []
         def groq(message):
-            messages.append(message)
-            return (bad if len(messages) == 1 else NEWS), 100
-        with patch.object(job, "title_terms", return_value={"애플"}):
-            status, result, _, tokens, diag = job.analyze_stock(
-                {"symbol": "AAPL", "name": "애플", "change_pct": 3}, {},
-                fetch=lambda *a, **k: raw, reader=lambda *a, **k: [], groq=groq, now=RUN_AT)
-        self.assertEqual((status, tokens, diag["attempts"]), ("ok", 200, 2))
-        self.assertIn("story_0_market_numbers", messages[1])
-        self.assertIn("keywords 정확히 1개, lines 정확히 3개", messages[1])
-        self.assertEqual(result["stories"], NEWS["stories"])
-
-    def test_two_invalid_responses_are_not_published(self):
-        raw = [article("애플, 신제품 출시", 1, 1)]
-        bad = {**NEWS, "stories": [{**NEWS["stories"][0],
-               "lines": ["주가는 3% 올랐어요.", "신제품 판매에 대한 기대가 커졌어요."]}]}
-        with patch.object(job, "title_terms", return_value={"애플"}):
-            status, result, *_ = job.analyze_stock(
-                {"symbol": "AAPL", "name": "애플"}, {}, fetch=lambda *a, **k: raw,
-                reader=lambda *a, **k: [], groq=lambda message: (bad, 100), now=RUN_AT)
-        self.assertEqual((status, result), ("invalid", None))
+            calls.append(message)
+            return bad, 100
+        status, result, _, tokens, diag = job.analyze_stock(
+            {"symbol": "AAPL", "name": "애플"}, {}, fetch=lambda stock: raw,
+            reader=lambda *a, **k: [], groq=groq, now=RUN_AT)
+        self.assertEqual((status, result, tokens, len(calls)), ("invalid", None, 100, 1))
 
 
 class SingleStockTest(unittest.TestCase):
@@ -215,26 +194,19 @@ class SingleStockTest(unittest.TestCase):
 
 
 class CallGroqTest(unittest.TestCase):
-    def test_retries_once_after_rate_limit(self):
-        calls, waits = [], []
-        body = {"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(GOOD)}}],
-                "usage": {"total_tokens": 2500}}
-
-        class Response(io.BytesIO):
-            def __enter__(self): return self
-            def __exit__(self, *a): return False
+    def test_original_settings_and_no_repeat_after_rate_limit(self):
+        calls = []
 
         def opener(request, timeout):
             calls.append(request)
-            if len(calls) == 1:
-                raise urllib.error.HTTPError(request.full_url, 429, "rate", {"retry-after": "20"}, None)
-            return Response(json.dumps(body).encode())
+            raise urllib.error.HTTPError(request.full_url, 429, "rate", {"retry-after": "20"}, None)
 
-        result, tokens = job.call_groq("msg", api_key="k", opener=opener, sleeper=waits.append)
-        self.assertEqual(result, GOOD)
-        self.assertEqual(tokens, 2500)
-        self.assertEqual(waits, [20.0])
+        with self.assertRaisesRegex(RuntimeError, "groq_http_429"):
+            job.call_groq("msg", api_key="k", opener=opener)
+        self.assertEqual(len(calls), 1)
         payload = json.loads(calls[0].data)
+        self.assertEqual(payload["model"], "openai/gpt-oss-20b")
+        self.assertEqual(payload["max_completion_tokens"], 1000)
         self.assertEqual(payload["response_format"]["type"], "json_schema")
 
 
@@ -243,10 +215,9 @@ class MarketWrapOnlyTest(unittest.TestCase):
         stock = {"rank": 3, "symbol": "ANT", "name": "앤트로픽"}
         raw = [article("[속보] 미국 뉴욕 증시 기술주 혼조…테슬라·앤트로픽 상승", 1, 7)]
         none = {"stories": [], "company_profile": ""}
-        with patch.object(job, "title_terms", return_value={"앤트로픽"}):
-            status, result, articles, tokens, diag = job.analyze_stock(
-                stock, {}, fetch=lambda *a, **k: raw, reader=lambda *a, **k: [],
-                groq=lambda message: (none, 900), now=RUN_AT)
+        status, result, articles, tokens, diag = job.analyze_stock(
+            stock, {}, fetch=lambda stock: raw, reader=lambda *a, **k: [],
+            groq=lambda message: (none, 900), now=RUN_AT)
         self.assertEqual((status, result, tokens), ("no_news", None, 900))
         self.assertEqual(diag["attempts"], 1)
 
@@ -358,9 +329,14 @@ class RunTest(unittest.TestCase):
         self.assertEqual(profiles[0]["items"],
                          {"MU": {"intro": "마이크론은 메모리 반도체를 만드는 회사예요.", "source": "manual"}})
 
-    def test_industry_is_given_to_the_model(self):
+    def test_industry_is_not_given_to_the_model(self):
         message = job.build_user_message(dict(self.stocks[0], industry="반도체"), [])
-        self.assertIn("업종: 반도체", message)
+        self.assertNotIn("업종", message)
+
+    def test_ai_is_due_from_10_30_new_york_on_weekdays(self):
+        self.assertTrue(job.ai_due(RUN_AT))                                        # Wed 10:30
+        self.assertFalse(job.ai_due(RUN_AT - dt.timedelta(minutes=1)))
+        self.assertFalse(job.ai_due(dt.datetime(2026, 11, 28, 18, 0, tzinfo=UTC)))  # Saturday
 
     def test_skips_holidays_and_weekends(self):
         thanksgiving = dt.datetime(2026, 11, 26, 15, 30, tzinfo=UTC)
@@ -386,9 +362,6 @@ class OneKeywordPromptTrialTest(unittest.TestCase):
         numeric = dict(result, keywords=['나스닥100 편입 전망'], headline_keyword='나스닥100 편입 전망',
                        lines=['나스닥100 편입이 예상된다는 소식이에요.', '기사에서는 100억 달러 규모의 수요를 예상했어요.', '인공지능 모델을 개발하는 기업이에요.'])
         self.assertEqual(trial.validate_result(numeric, 1), [])
-        approved = json.loads((path.parents[2] / 'backend/data/us/stock_move_analysis_prompt.json').read_text())
-        self.assertEqual(approved['system_prompt'], trial.PROMPT)
-        self.assertEqual(approved['response_schema'], trial.SCHEMA)
         self.assertTrue(trial.validate_result(dict(result, keywords=['목표가 상향', '서버 수요']), 1))
         self.assertTrue(trial.validate_result(dict(result, hashtags=['#반도체']), 1))
         self.assertTrue(trial.validate_result(dict(result, headline_keyword='공급 확대'), 1))
@@ -414,35 +387,37 @@ class ApprovedPromptTest(unittest.TestCase):
             calls.append(message)
             return answers[min(len(calls), len(answers)) - 1], 100
         with patch.object(job, "select_articles", self.articles), patch.object(job, "attach_bodies", lambda a, reader=None: a):
-            out = job.analyze_stock(self.stock(), {"ANT": "앤스로픽은 AI 모델을 만드는 회사예요."}, fetch=lambda *a, **k: [{}], groq=groq)
+            out = job.analyze_stock(self.stock(), {"ANT": "앤스로픽은 AI 모델을 만드는 회사예요."}, fetch=lambda stock: [{}], groq=groq)
         return out, calls
 
     def test_prompt_is_the_saved_approved_one(self):
         saved = json.loads(job.APPROVED_PROMPT_PATH.read_text(encoding="utf-8"))
         self.assertEqual((job.SYSTEM_PROMPT, job.RESPONSE_SCHEMA), (saved["system_prompt"], saved["response_schema"]))
         self.assertIn("keywords는 정확히 1개", job.SYSTEM_PROMPT)
+        self.assertNotIn("confidence", job.SYSTEM_PROMPT + json.dumps(job.RESPONSE_SCHEMA))
 
-    def test_high_confidence_becomes_one_keyword_story(self):
+    def test_answer_with_a_reason_becomes_one_keyword_story(self):
         answer = json.loads((Path(__file__).parent / "fixtures" / "us_ai_ant_one_keyword_20261203.json").read_text(encoding="utf-8"))
+        answer.pop("confidence", None)
         (status, result, articles, tokens, diag), _ = self.run_one([answer])
         self.assertEqual(status, "ok")
         payload = job.stock_payload(self.stock(), dt.date(2026, 12, 3), dt.datetime(2026, 12, 3, tzinfo=dt.timezone.utc),
                                     status=status, result=result, articles=articles, tokens=tokens)
         self.assertEqual([s["tag"] for s in payload["stories"]], ["#나스닥100 편입 전망"])
         self.assertEqual(payload["stories"][0]["lines"], answer["lines"][:2])
-        self.assertEqual((payload["headline_keyword"], payload["keywords"], payload["confidence"]),
-                         ("나스닥100 편입 전망", ["나스닥100 편입 전망"], "high"))
+        self.assertEqual((payload["headline_keyword"], payload["keywords"]),
+                         ("나스닥100 편입 전망", ["나스닥100 편입 전망"]))
+        self.assertNotIn("confidence", payload)
         self.assertEqual(payload["lines"], answer["lines"][:2] + ["앤스로픽은 AI 모델을 만드는 회사예요."])
 
-    def test_low_confidence_is_no_news_and_bad_shape_retries(self):
-        low = {"headline_keyword": "", "keywords": ["실적"], "lines": [job.NO_NEWS_LINE, "b" * 10, "c" * 10],
-               "confidence": "low", "source_ids": []}
-        (status, *_), _ = self.run_one([low])
+    def test_no_reason_line_is_no_news_and_bad_shape_is_not_retried(self):
+        none = {"headline_keyword": "실적", "keywords": ["실적"], "lines": [job.NO_NEWS_LINE, "b" * 10, "c" * 10],
+                "source_ids": []}
+        (status, *_), _ = self.run_one([none])
         self.assertEqual(status, "no_news")
-        two = {"headline_keyword": "a", "keywords": ["a", "b"], "lines": ["x" * 10] * 3, "confidence": "high", "source_ids": [1]}
+        two = {"headline_keyword": "a", "keywords": ["a", "b"], "lines": ["x" * 10] * 3, "source_ids": [1]}
         (status, *_), calls = self.run_one([two, two])
-        self.assertEqual((status, len(calls)), ("invalid", 2))
-        self.assertIn("keyword", calls[1])
+        self.assertEqual((status, len(calls)), ("invalid", 1))
 
 
 if __name__ == "__main__":
