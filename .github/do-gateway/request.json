@@ -1,1 +1,1 @@
-{"operation":"restart","unit":"gaemigtp-kiwoom-us-top20-https.service"}
+{"operation":"run","path":"ops/do-gateway/check_night_futures_20261205.py","request_id":"checknightfutures20261205c","timeout":90}
