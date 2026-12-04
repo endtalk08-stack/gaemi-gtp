@@ -674,21 +674,14 @@
 }
 
 
-/* Pulse the complete sector row together when its ETF return changes.
-   NVIDIA's two internal rows animate on their shared outer surface. */
-.industry-map-row.industry-map-row-flash-up > .industry-map-sector,
-.industry-map-row.industry-map-row-flash-up .industry-map-stock,
-.industry-map-row.industry-map-row-flash-up .industry-map-stock-cell-with-issue {
+/* Pulse the sector tile when its ETF return changes; stock tiles never flash (owner 2026-12-05). */
+.industry-map-row.industry-map-row-flash-up > .industry-map-sector {
   animation: gtp-industry-tile-flash-up 3.5s ease-out;
 }
-.industry-map-row.industry-map-row-flash-down > .industry-map-sector,
-.industry-map-row.industry-map-row-flash-down .industry-map-stock,
-.industry-map-row.industry-map-row-flash-down .industry-map-stock-cell-with-issue {
+.industry-map-row.industry-map-row-flash-down > .industry-map-sector {
   animation: gtp-industry-tile-flash-down 3.5s ease-out;
 }
-.industry-map-row.industry-map-row-flash-flat > .industry-map-sector,
-.industry-map-row.industry-map-row-flash-flat .industry-map-stock,
-.industry-map-row.industry-map-row-flash-flat .industry-map-stock-cell-with-issue {
+.industry-map-row.industry-map-row-flash-flat > .industry-map-sector {
   animation: gtp-industry-tile-flash-flat 3.5s ease-out;
 }
 

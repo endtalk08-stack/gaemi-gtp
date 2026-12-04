@@ -186,7 +186,6 @@
     // whether the printed number actually moved and flash the badge only then
     // (not on every 20s/websocket re-render when nothing changed).
     const industryFlashSectorPrev = new Map();
-    const industryFlashStockPrev = new Map();
     const flashClassFor = (tone) => tone === 'is-up' ? 'flash-up' : tone === 'is-down' ? 'flash-down' : 'flash-flat';
     const industrySymbol = (symbol) => String(symbol || '').trim().toUpperCase().replace(/\.(?:O|N|K)$/, '');
     // Keep one last valid quote per ETF, including quiet/stale WebSocket
@@ -539,14 +538,7 @@
             stockChange.className = 'industry-map-stock-change';
             const stockChangeText = formatChange(pct);
             stockChange.textContent = stockChangeText;
-            const stockFlashKey = industrySymbol(stock.symbol);
-            const prevStockChangeText = industryFlashStockPrev.get(stockFlashKey);
-            if (!sectorChanged && prevStockChangeText !== undefined && stockChangeText !== '—'
-                && stockChangeText !== prevStockChangeText) {
-              // Keep individual stock pulses when its sector ETF itself did not move.
-              stockTile.classList.add(flashClassFor(color.tone));
-            }
-            industryFlashStockPrev.set(stockFlashKey, stockChangeText);
+            // Stock tiles do not flash (owner 2026-12-05); only the sector tile does.
             stockTile.append(stockChange);
           }
           // The mark goes last in the DOM (name, change keep their places) and is drawn first.
