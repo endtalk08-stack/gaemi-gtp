@@ -550,7 +550,7 @@
   background: transparent;
   color: #aeb4be;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 500;   /* not bold (owner 2026-12-05) */
   line-height: 1.15;
   text-align: right;
   white-space: nowrap;
