@@ -746,4 +746,3 @@
 }
 #marketIndustryMap .industry-map-sector-name { flex: 0 0 auto; max-width: 100%; text-align: center; }
 
-/* Heatmap sector tiles carry their own fill (set in market-sidebar.js); text keeps the original colors. */
