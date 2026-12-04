@@ -548,7 +548,7 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: #aeb4be;
+  color: var(--gtp-muted);   /* same gray-white as the 거래대금 keyword (owner 2026-12-05) */
   font-size: 14px;
   font-weight: 500;   /* not bold (owner 2026-12-05) */
   line-height: 1.15;
@@ -557,10 +557,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* The keyword line uses its stock's color (owner 2026-12-05). */
-#marketIndustryMap .industry-map-stock-cell-with-issue.is-up .industry-map-stock-issue { color: #B5707B; }
-#marketIndustryMap .industry-map-stock-cell-with-issue.is-down .industry-map-stock-issue { color: #7089AE; }
-#marketIndustryMap .industry-map-stock-cell-with-issue.is-flat .industry-map-stock-issue { color: #b8bbc3; }
 
 /* Existing change-detection classes now pulse the whole tile without changing its size. */
 .industry-map-sector-change, .industry-map-stock-change {
