@@ -35,7 +35,7 @@
   function loadTvLogos() {
     if (tvLogos || typeof fetch !== 'function') return;
     tvLogos = {};
-    fetch('/news/ai/us/logos').then((r) => (r.ok ? r.json() : null)).then((data) => {
+    fetch('/news/ai/us/logos?v=2').then((r) => (r.ok ? r.json() : null)).then((data) => {
       if (data && data.items && typeof data.items === 'object') {
         tvLogos = data.items;
         addTvLogos();
