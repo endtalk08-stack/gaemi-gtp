@@ -154,32 +154,43 @@
       const time = Date.parse(row.published_at);
       return Number.isFinite(time) && time <= now && now - time < KEYWORD_WINDOW;
     }).sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
-      .map(row => spaceAnalystTag(ownTag(row.category, row.issues))).filter(Boolean);
+      .map(row => ({ tag: spaceAnalystTag(ownTag(row.category, row.issues)), at: row.published_at }))
+      .filter(entry => entry.tag);
   }
 
   // AI representative keywords plus own-news tags, timed by generation rather than quote/session time.
   const KEYWORD_WINDOW = 12 * 60 * 60 * 1000;   // owner 2026-12-05: hide tags older than 12 hours
   const keywordViews = new Map();
   const normalizeSymbol = value => String(value || '').trim().replace(/^\$/, '').replace(/\.(?:O|N|K)$/, '').toUpperCase();
+  // Latest source article time of an AI story; the analysis time when it has no sources.
+  function storyTime(story, item) {
+    const times = (story?.sources || []).map(source => Date.parse(source?.published_at)).filter(Number.isFinite);
+    return times.length ? new Date(Math.max(...times)).toISOString() : item.generated_at;
+  }
   function keywordsFor(symbol, now = Date.now()) {
+    return keywordEntriesFor(symbol, now).map(entry => entry.tag);
+  }
+  // [{tag, at}] — each keyword with the time of its news (owner 2026-12-05: show the time).
+  function keywordEntriesFor(symbol, now = Date.now()) {
     const seen = new Set();
     const ai = (snapshot?.items || []).filter(item => item.status === 'ok' &&
       normalizeSymbol(item.symbol) === normalizeSymbol(symbol)).flatMap(item => {
       const generated = Date.parse(item.generated_at);
       if (!Number.isFinite(generated) || generated > now || now - generated >= KEYWORD_WINDOW) return [];
       const values = Array.isArray(item.stories)
-        ? item.stories.map(story => story?.tag)
-        : [item.headline_keyword || item.keywords?.[0]];
-      return values.filter(value => typeof value === 'string').map(value => value.replace(/^#+/, '').trim())
-        .filter(value => {
-          const key = value.replace(/\s+/g, '').toLocaleLowerCase();
+        ? item.stories.map(story => ({ tag: story?.tag, at: storyTime(story, item) }))
+        : [{ tag: item.headline_keyword || item.keywords?.[0], at: item.generated_at }];
+      return values.filter(entry => typeof entry.tag === 'string')
+        .map(entry => ({ tag: entry.tag.replace(/^#+/, '').trim(), at: entry.at }))
+        .filter(entry => {
+          const key = entry.tag.replace(/\s+/g, '').toLocaleLowerCase();
           if (!key || seen.has(key)) return false;
           seen.add(key);
           return true;
         });
     });
-    const own = ownKeywordsFor(normalizeSymbol(symbol), now).filter(value => {
-      const key = value.replace(/\s+/g, '').toLocaleLowerCase();
+    const own = ownKeywordsFor(normalizeSymbol(symbol), now).filter(entry => {
+      const key = entry.tag.replace(/\s+/g, '').toLocaleLowerCase();
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
@@ -187,14 +198,27 @@
     return ai.concat(own);
   }
 
+  const clockFormat = new Intl.DateTimeFormat('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Seoul' });
+  function clockOf(at) {
+    const time = Date.parse(at);
+    return Number.isFinite(time) ? clockFormat.format(new Date(time)).replace(/^24:/, '00:') : '';
+  }
+
   function paintKeyword(element, view, animate = false) {
-    const keywords = keywordsFor(view.symbol);
-    const label = keywords.length ? keywords[Math.floor(Date.now() / 5000) % keywords.length] : '';
+    const keywords = view.provider ? view.provider() : keywordEntriesFor(view.symbol);
+    const entry = keywords.length ? keywords[Math.floor(Date.now() / 5000) % keywords.length] : null;
+    const clock = entry ? clockOf(entry.at) : '';
+    const label = entry ? (clock ? clock + ' ' : '') + entry.tag : '';
     if (element.textContent === label && element.firstElementChild) return;
     const previous = element.firstElementChild;
     const line = document.createElement('span');
     line.className = 'ai-stock-keyword-line';
-    line.textContent = label;
+    if (clock) {
+      const time = document.createElement('span');
+      time.className = 'ai-stock-keyword-time';
+      time.textContent = clock + ' ';
+      line.append(time, entry.tag);
+    } else line.textContent = label;
     element.replaceChildren(line);
     element.title = label;
     // Animate both lines inside the clipped viewport; a single keyword stays still.
@@ -220,6 +244,16 @@
     element.classList.add('ai-stock-keyword');
     paintKeyword(element, view);
   }
+  // Same rotation for any list of [{tag, at}] (market cards).
+  function renderRotating(element, provider) {
+    let view = keywordViews.get(element);
+    if (!view || view.provider !== provider) {
+      view = { provider };
+      keywordViews.set(element, view);
+    }
+    element.classList.add('ai-stock-keyword');
+    paintKeyword(element, view);
+  }
   window.setInterval(() => {
     keywordViews.forEach((view, element) => {
       if (!element.isConnected) { keywordViews.delete(element); return; }
@@ -232,5 +266,5 @@
   });
 
   window.GaemiGTPUsNewsAi = { load, bySymbol, get: () => snapshot, moveText, withParticle, titleText, newsItems,
-    loadIntros, introFor, keywordsFor, renderKeyword, ownTag };
+    loadIntros, introFor, keywordsFor, keywordEntriesFor, renderKeyword, renderRotating, ownTag };
 }());
