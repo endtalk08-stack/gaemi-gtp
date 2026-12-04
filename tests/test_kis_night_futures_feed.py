@@ -152,3 +152,37 @@ class FrontMonthAndClosingPriceTests(unittest.TestCase):
         self.assertEqual(_feed.get_access_token("k", "s", path=path, now=1000, opener=opener), "tok")
         self.assertEqual(_feed.get_access_token("k", "s", path=path, now=2000, opener=opener), "tok")
         self.assertEqual(len(issued), 1)
+
+
+class IdleReconnectTests(unittest.TestCase):
+    def test_silent_connection_raises_so_the_feed_reconnects(self):
+        import asyncio
+        from backend.kis_night_futures_feed import receive_or_reconnect
+
+        class Silent:
+            async def recv(self):
+                await asyncio.sleep(10)
+
+        with self.assertRaises(ConnectionError):
+            asyncio.run(receive_or_reconnect(Silent(), idle_seconds=0.05))
+
+    def test_message_is_returned_when_data_arrives(self):
+        import asyncio
+        from backend.kis_night_futures_feed import receive_or_reconnect
+
+        class Talks:
+            async def recv(self):
+                return "0|H0MFCNT0|001|A01612^045520"
+
+        self.assertEqual(asyncio.run(receive_or_reconnect(Talks(), idle_seconds=1)), "0|H0MFCNT0|001|A01612^045520")
+
+    def test_silence_counts_only_during_trading_hours(self):
+        import datetime as dt
+        from backend.kis_night_futures_feed import trading_hours, SEOUL
+        at = lambda *a: dt.datetime(*a, tzinfo=SEOUL)
+        self.assertTrue(trading_hours(at(2026, 12, 5, 4, 50)))     # Sat 04:50, Friday night session
+        self.assertTrue(trading_hours(at(2026, 12, 4, 20, 0)))     # Fri 20:00
+        self.assertTrue(trading_hours(at(2026, 12, 4, 10, 0)))     # Fri day session
+        self.assertFalse(trading_hours(at(2026, 12, 4, 16, 30)))   # between sessions
+        self.assertFalse(trading_hours(at(2026, 12, 5, 12, 0)))    # Saturday noon
+        self.assertFalse(trading_hours(at(2026, 12, 7, 3, 0)))     # Monday 03:00 (no Sunday night session)
