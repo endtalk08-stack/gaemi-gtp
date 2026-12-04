@@ -1,52 +1,66 @@
 import datetime as dt
 import unittest
-from email.utils import format_datetime
 
 from backend import us_market_ai as m
 
 NOW = dt.datetime(2026, 12, 4, 6, 0, tzinfo=dt.timezone.utc)
 
 
-def row(title, hours_ago, url):
-    return {"title": title, "description": "설명", "link": url, "originallink": url,
-            "pubDate": format_datetime(NOW - dt.timedelta(hours=hours_ago))}
+def item(title, hours_ago, provider="Reuters"):
+    return {"title": title, "provider": {"name": provider},
+            "published": (NOW - dt.timedelta(hours=hours_ago)).timestamp()}
 
 
 class MarketAiTests(unittest.TestCase):
-    def test_collect_keeps_titled_recent_unique_articles(self):
-        rows = [row("국제 금값 1.5% 하락…달러 강세", 1, "https://a/1"),
-                row("국제 금값 1.5% 하락…달러 강세", 2, "https://b/1"),
-                row("금값 오래된 기사", 30, "https://a/2"),
-                row("엔비디아 신제품 발표", 1, "https://a/3")]
-        articles, fetched = m.collect_articles(m.ASSETS["gold"], NOW, search=lambda q, **k: rows)
-        self.assertEqual([a["url"] for a in articles], ["https://a/1"])
-        self.assertEqual(fetched, len(rows) * len(m.ASSETS["gold"]["queries"]))
+    def test_headlines_keep_wire_market_wraps_only(self):
+        items = [item("Wall Street ends mixed as chip stocks rally", 2),
+                 item("Wall Street ends mixed as chip stocks rally", 3),
+                 item("Jefferies downgrades Ashland, lowers price target", 1),
+                 item("Stocks slide in Tokyo", 1, provider="Random Blog"),
+                 item("Wall Street old story", 30),
+                 item("Anthropic Rallies 12%: Stock Market Today", 4, provider="Benzinga")]
+        rows, stats = m.collect_headlines("sp500", NOW, symbol_news=lambda s: items)
+        self.assertEqual([r["title"] for r in rows],
+                         ["Wall Street ends mixed as chip stocks rally", "Anthropic Rallies 12%: Stock Market Today"])
+
+    def test_gold_needs_gold_in_the_title(self):
+        items = [item("Gold slips as dollar firms", 1), item("Wall Street rallies", 1)]
+        rows, _ = m.collect_headlines("gold", NOW, symbol_news=lambda s: items)
+        self.assertEqual([r["title"] for r in rows], ["Gold slips as dollar firms"])
 
     def test_title_is_built_in_code(self):
-        q = {"change_pct": -1.53}
-        self.assertEqual(m.title(m.ASSETS["gold"], q, "달러 강세 부담"), "달러 강세 부담으로 금 1.5% 하락")
-        self.assertEqual(m.title(m.ASSETS["btc"], {"change_pct": 2.1}, "양자 보안 우려"), "양자 보안 우려로 비트코인 2.1% 상승")
+        self.assertEqual(m.title("gold", {"change_pct": -1.53, "change": -50}, "달러 강세 부담"),
+                         "달러 강세 부담으로 금 1.5% 하락")
+        self.assertEqual(m.title("btc", {"change_pct": 2.1, "change": 1}, "양자 보안 우려로"),
+                         "양자 보안 우려로 비트코인 2.1% 상승")
+        self.assertEqual(m.title("us10y", {"change_pct": 0.4, "change": 0.021, "price": 5.07}, "추가 긴축 우려"),
+                         "추가 긴축 우려로 미국 10년물 국채 금리 0.02%p 상승")
 
-    def test_validate_rejects_numbers_and_results_in_the_cause(self):
-        good = {"cause": "반도체주 강세", "hashtag": "반도체강세", "lines": ["a", "b", "c"],
-                "confidence": "high", "source_ids": [1]}
+    def test_validate(self):
+        good = {"cause": "반도체주 강세", "hashtags": ["반도체주 강세", "사이버보안주", "암호화 표준"],
+                "lines": ["올랐어요.", "강세를 보였어요.", "뒷받침했어요."], "confidence": "high", "source_ids": [1]}
         self.assertEqual(m.validate(good, 2), [])
         self.assertIn("cause", m.validate({**good, "cause": "3.5% 급등"}, 2))
-        self.assertIn("lines", m.validate({**good, "lines": ["a", "b"]}, 2))
+        self.assertIn("hashtags", m.validate({**good, "hashtags": ["하나"]}, 2))
+        self.assertIn("haeyo", m.validate({**good, "lines": ["올랐습니다.", "b요.", "c요."]}, 2))
         self.assertIn("source_ids", m.validate({**good, "source_ids": [5]}, 2))
 
     def test_analyze_ok_and_no_news(self):
-        quotes = {"XAUUSD": {"price": 3600, "change_pct": -1.5, "fresh": True}}
-        rows = [row("국제 금값 하락", 1, "https://a/1")]
-        answer = {"cause": "달러 강세 부담", "hashtag": "달러강세", "lines": ["a", "b", "c"],
-                  "confidence": "high", "source_ids": [1]}
+        quotes = {"gold": {"price": 3600, "change_pct": -1.5, "change": -50}}
+        answer = {"cause": "달러 강세 부담", "hashtags": ["달러 강세", "실질금리", "차익실현"],
+                  "lines": ["a했어요.", "b했어요.", "c했어요."], "confidence": "high", "source_ids": [1]}
         out = m.analyze("gold", now=NOW, quotes=quotes, sectors=[], econ=[], stock_reasons=[],
-                        groq=lambda msg: (answer, 100), search=lambda q, **k: rows, reader=lambda *a, **k: [])
+                        groq=lambda msg: (answer, 100), symbol_news=lambda s: [item("Gold falls", 1)])
         self.assertEqual(out["status"], "ok")
         self.assertEqual(out["title"], "달러 강세 부담으로 금 1.5% 하락")
         none = m.analyze("gold", now=NOW, quotes=quotes, sectors=[], econ=[], stock_reasons=[],
-                         groq=None, search=lambda q, **k: [], reader=None)
+                         groq=None, symbol_news=lambda s: [])
         self.assertEqual(none["status"], "no_news")
+
+    def test_tv_quote_uses_previous_close(self):
+        data = {"data": {"data": {"lp": 5.072, "prev_close_price": 5.093, "ch": -0.021, "chp": -0.41}}}
+        q = m.tv_quote("TVC:US10Y", get=lambda path: data)
+        self.assertEqual((q["change"], q["change_pct"]), (-0.021, -0.41))
 
 
 if __name__ == "__main__":
