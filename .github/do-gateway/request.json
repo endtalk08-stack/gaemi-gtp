@@ -1,1 +1,1 @@
-{"operation":"logs","unit":"gaemigtp-us-news-ai.service","lines":400}
+{"operation":"run","path":"ops/do-gateway/check_night_futures_20261205.py","request_id":"checknightfutures20261205a","timeout":90}
