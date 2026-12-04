@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/read_macro_indicator_news_20261204.py","request_id":"readmacroind20261204a","timeout":60}
+{"operation":"deploy","path":"backend/news_rules.py","target":"backend/news_rules.py"}

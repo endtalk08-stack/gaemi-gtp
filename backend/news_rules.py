@@ -35,6 +35,14 @@ FOREIGN_ONLY = re.compile(
     r"Japan|Japanese|BoJ|ECB|BoE|SNB|RBA|RBNZ|PBOC|Australia|Latvia|Turkish|Turkey|Poland|Brazil|Mexico|"
     r"India|Indian|Korea|Korean|Swiss|EU|European Union|Eurozone|S&P on|S&P:)(?=\W|$)")
 
+# 지표 is for US data only. Other countries' releases (India's RBI forecasts, foreign S&P Global
+# PMIs) and their follow-up lines without a country name are dropped unless the US is named.
+US_DATA = re.compile(r"^(US|U\.S\.)\b|\bUS\b|\bU\.S\.|\bAmerican\b|\bFed\b|\bISM\b|\bnonfarm payrolls\b|"
+                     r"\bjobless claims\b|\bChallenger\b|\bADP\b|\bJOLTS?\b|\bPCE\b|\bBeige Book\b|"
+                     r"\bMichigan\b|\bConference Board\b|\bGDPNow\b|\bChicago PMI\b|\bPhilly\b|\bEmpire State\b|"
+                     r"\bTreasury\b|\bBLS\b|\bBEA\b", re.I)
+FOREIGN_DATA_SOURCE = re.compile(r"\bS&P Global\b(?!.*\bUS\b)|\bRatingdog\b|\bCaixin\b|\bRBI\b|\bFY ?\d{2}\b", re.I)
+
 TICKER = re.compile(r"\$([A-Z]{1,5}(?:\.[A-Z])?)\b")
 COMPANIES = [
     (r"\bNvidia\b|\bNVIDIA\b", "NVDA"), (r"\bApple\b", "AAPL"), (r"\bMicrosoft\b", "MSFT"),
@@ -171,6 +179,8 @@ def classify(raw_title):
         return None
     # Another country's own affairs (ratings, budgets, central banks) are dropped unless the
     # headline is about oil, a war zone or the US.
+    if category == "지표" and (FOREIGN_DATA_SOURCE.search(title) or not US_DATA.search(title)):
+        return None
     if category in ("정책", "채권", "지수", "지표") and FOREIGN_ONLY.search(title) and not re.search(r"\bUS\b|\bU\.S\.|\bTrump\b", title):
         return None
     if category == "국제" and FOREIGN_ONLY.search(title) and not MARKET_RULES[5][1].search(title):
