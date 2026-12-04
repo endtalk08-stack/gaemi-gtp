@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/check_us_news_ai_rules_20261205.py","request_id":"usnewsai-rules-check-1","timeout":60}
+{"operation":"deploy","path":"backend/us_news_ai_daily.py","target":"backend/us_news_ai_daily.py"}
