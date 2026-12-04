@@ -160,6 +160,67 @@ def repeat_key(title):
     return " ".join(words[:5])
 
 
+# ---- 지표 뜻 태그: what a US release means ('#고용 견조'), from the wire's own numbers ----
+# Indicator name (checked in order) -> (tag when above the forecast or previous, tag when below).
+DATA_MEANING = [(re.compile(p, re.I), up, down) for p, up, down in [
+    (r"jobless claims|unemployment rate", "고용 둔화", "고용 견조"),
+    (r"challenger|layoffs", "감원 증가", "감원 감소"),
+    (r"prices paid|prices index", "물가 압력 확대", "물가 압력 완화"),
+    (r"core (cpi|pce|inflation)", "근원물가 부담", "근원물가 둔화"),
+    (r"\bcpi\b|inflation|pce price|\bppi\b", "물가 부담", "물가 둔화"),
+    (r"hourly earnings", "임금 상승 부담", "임금 둔화"),
+    (r"employment|payrolls|\badp\b|jolts|job openings", "고용 호조", "고용 둔화"),
+    (r"new orders", "수요 호조", "수요 부진"),
+    (r"bid-to-cover", "입찰 수요 호조", "입찰 수요 부진"),
+    (r"(bill|note|bond|tips)\b.*\byield", "입찰 금리 상승", "입찰 금리 하락"),
+    (r"crude|\beia\b", "원유 재고 증가", "원유 재고 감소"),
+    (r"durable goods|factory orders", "주문 호조", "주문 부진"),
+    (r"retail sales|personal spending", "소비 호조", "소비 부진"),
+    (r"housing|building permits|home sales", "주택 경기 호조", "주택 경기 부진"),
+    (r"consumer confidence|sentiment", "소비심리 개선", "소비심리 악화"),
+    (r"services", "서비스업 경기 호조", "서비스업 경기 부진"),
+    (r"manufacturing|philly|philadelphia|empire|chicago pmi", "제조업 경기 호조", "제조업 경기 부진"),
+    (r"composite", "경기 호조", "경기 부진"),
+    (r"\bgdp\b", "성장 호조", "성장 둔화"),
+    (r"industrial production", "산업생산 호조", "산업생산 부진"),
+    (r"trade balance", "무역적자 축소", "무역적자 확대"),
+]]
+RELEASE = re.compile(r"^(?:US|U\.S\.)\s+(?P<name>.+?)\s+Actual\s+(?P<a>-?[\d.,]+)\s*[%kKMBT]?\s*"
+                     r"\(Forecast\s+(?P<f>[^,)]*),\s*Previous\s+(?P<p>[^,)]*)")
+MOVE_UP = re.compile(r"\b(rises?|rose|jumps?|surges?|climbs?|highest|accelerat\w*|hotter|above)\b", re.I)
+MOVE_DOWN = re.compile(r"\b(falls?|fell|drops?|declines?|slides?|lowest|slows?|cooler|below)\b", re.I)
+
+
+def _number(text):
+    m = re.match(r"\s*(-?[\d.,]+)", text or "")
+    try:
+        return float(m.group(1).replace(",", "")) if m else None
+    except ValueError:
+        return None
+
+
+def data_meaning(title):
+    """'고용 견조' for 'US Initial Jobless Claims Actual 181k (Forecast 191.5k, ...)', else ''."""
+    title = title or ""
+    release = RELEASE.search(title)
+    name = release.group("name") if release else title
+    rule = next(((up, down) for pattern, up, down in DATA_MEANING if pattern.search(name)), None)
+    if not rule:
+        return ""
+    if release:
+        a = _number(release.group("a"))
+        base = _number(release.group("f"))
+        if base is None:
+            base = _number(release.group("p"))
+        if a is None or base is None or a == base:
+            return ""
+        return rule[0] if a > base else rule[1]
+    up, down = MOVE_UP.search(title), MOVE_DOWN.search(title)
+    if bool(up) == bool(down):
+        return ""
+    return rule[0] if up else rule[1]
+
+
 def classify(raw_title):
     """Return labels for a kept headline, or None when the headline is dropped."""
     title = re.sub(r"\s+", " ", raw_title or "").strip()
@@ -190,8 +251,14 @@ def classify(raw_title):
     # after the news can be measured later.
     if not tickers and not markets:
         return None
-    return {"category": category, "issues": issues_in(title), "tickers": tickers, "markets": markets,
-            "keyword": keyword_for(title, category)}
+    issues, keyword = issues_in(title), keyword_for(title, category)
+    if category == "지표":
+        meaning = data_meaning(title)
+        if meaning:
+            issues = ["#" + meaning] + [t for t in issues if t != "#" + meaning][:2]
+            keyword = meaning
+    return {"category": category, "issues": issues, "tickers": tickers, "markets": markets,
+            "keyword": keyword}
 
 
 # ---- 키워드: a short Toss-style label for boards where a full title does not fit (no AI) ----

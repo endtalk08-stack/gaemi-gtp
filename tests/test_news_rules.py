@@ -149,5 +149,22 @@ class ForeignIndicatorTests(unittest.TestCase):
         for title in kept:
             self.assertEqual(news_rules.classify(title)["category"], "지표", title)
 
+
+class IndicatorMeaningTests(unittest.TestCase):
+    def test_us_release_gets_a_meaning_tag(self):
+        from backend import news_rules
+        cases = {
+            "US Initial Jobless Claims Actual 181k (Forecast 191.5k, Previous 189k)": "고용 견조",
+            "US ISM Services Prices Paid Actual 68.5 (Forecast 70.8, Previous 73.0)": "물가 압력 완화",
+            "US ISM Services Employment Actual 48.9 (Forecast 51.4, Previous 51.4)": "고용 둔화",
+            "US Challenger Layoffs Actual 75.321k (Forecast -, Previous 43.994k)": "감원 증가",
+            "US Initial Jobless Claims fall to the lowest since 1969.": "고용 견조",
+        }
+        for title, tag in cases.items():
+            labels = news_rules.classify(title)
+            self.assertEqual((labels["keyword"], labels["issues"][0]), (tag, "#" + tag), title)
+        same = news_rules.classify("US Durable Goods Revised Actual 0.2% (Forecast 0.2%, Previous 0.2%)")
+        self.assertEqual(same["keyword"], "")
+
 if __name__ == "__main__":
     unittest.main()
