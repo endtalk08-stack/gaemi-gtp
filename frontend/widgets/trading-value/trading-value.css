@@ -1,0 +1,32 @@
+/* 거래대금 TOP 100 widget — same look as 주요일정: 32px title bar, 32px rows, square corners. */
+.central-widget-card.central-widget-card--trading-value { grid-column: 1 / -1; min-width: 0; padding: 0; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+.gtv { color: var(--gtp-text); min-width: 0; }
+.gtv-head { display: flex; align-items: center; gap: 6px; height: 32px; box-sizing: border-box; padding: 0 8px 0 14px; background: #202228; margin-bottom: 8px; }
+.gtv-head__title { flex: 1; min-width: 0; color: var(--gtp-text); font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gtv-head__button { flex: 0 0 32px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; padding: 4px; border: 0; border-radius: 0; background: transparent; color: var(--gtp-muted); cursor: pointer; }
+.gtv-head__button:hover, .gtv-head__button:focus-visible { color: var(--gtp-text); background: var(--gtp-hover); outline: none; }
+.gtv-head__button svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .16s ease; }
+.gtv-head__button[aria-expanded="false"] svg { transform: rotate(-90deg); }
+
+/* One line per stock; the list is as tall as the industry widget and scrolls inside. */
+.gtv #marketRankingList { display: grid; gap: 8px; max-height: var(--industry-map-height, 620px); overflow-y: auto; overscroll-behavior: contain; padding: 0; scrollbar-width: none; }
+.gtv #marketRankingList::-webkit-scrollbar { display: none; }
+.gtv #marketRankingList[hidden] { display: none; }
+.gtv #marketRankingList > .market-stock-row {
+  box-sizing: border-box; width: 100%; min-width: 0; height: 32px; min-height: 32px;
+  display: grid; grid-template-columns: 22px 20px minmax(0, 1fr); align-items: center; column-gap: 8px;
+  padding: 0 14px; border: 0; border-radius: 0; background: var(--gtp-surface); color: var(--gtp-text);
+  font-family: inherit; text-align: left; cursor: pointer;
+}
+.gtv #marketRankingList > .market-stock-row:hover,
+.gtv #marketRankingList > .market-stock-row:focus-visible { background: var(--gtp-hover); outline: none; }
+.gtv .market-stock-rank { color: var(--gtp-muted); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
+.gtv .market-stock-logo { width: 20px; height: 20px; }
+.gtv .market-stock-logo-image { width: 14px; height: 14px; }
+.gtv .market-stock-logo-fallback { font-size: 6px !important; }
+.gtv .market-stock-oneline { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); align-items: center; column-gap: 10px; min-width: 0; }
+.gtv .market-stock-name { font-size: 15px; font-weight: 500; color: var(--gtp-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gtv .market-stock-issue { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-size: 14px; font-weight: 500; color: var(--gtp-muted); }
+
+/* In the left sidebar the widget sits in the portable slot like the others. */
+#leftMarketSidebar [data-portable-widget-slot="left"] .central-widget-card--trading-value { width: 100%; }

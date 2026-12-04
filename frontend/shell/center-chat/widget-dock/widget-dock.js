@@ -5,14 +5,13 @@
   const STATE_KEY = 'gaemiGTP_central_widget_dock_v1';
   const PLACEMENT_KEY = 'gaemiGTP_widget_placements_v1';
   const LEFT_TAB_KEY = 'gaemiGTP_widget_left_tabs_v1';
-  const LEFT_TABS = ['realtime', 'industry', 'value'];
+  // The left sidebar has no tabs: left-placed widgets stack in one slot.
+  const TRADING_VALUE_MIGRATION_KEY = 'gaemiGTP_trading_value_widget_added_v1';
   const DRAG_THRESHOLD = 8;
   let activeIds = [];
   let dragState = null;
   const cards = new Map();
   const placements = new Map();
-  const leftTabs = new Map();
-  let activeLeftTab = 'value';
 
   function readPlacements() {
     try {
@@ -25,28 +24,20 @@
   function savePlacements() {
     try {
       localStorage.setItem(PLACEMENT_KEY, JSON.stringify(Object.fromEntries(placements)));
-      localStorage.setItem(LEFT_TAB_KEY, JSON.stringify(Object.fromEntries(leftTabs)));
+      localStorage.removeItem(LEFT_TAB_KEY);
     } catch (_) {}
   }
 
-  function readLeftTabs() {
-    try {
-      const value = JSON.parse(localStorage.getItem(LEFT_TAB_KEY) || '{}');
-      return Object.entries(value || {}).filter(([id, tab]) =>
-        catalog()[id] && placements.get(id) === 'left' && LEFT_TABS.includes(tab));
-    } catch (_) { return []; }
-  }
-
-  function syncLeftTabs(tab = activeLeftTab) {
-    if (LEFT_TABS.includes(tab)) activeLeftTab = tab;
+  // Kept for callers: show the left widget slot only when it holds a widget.
+  function syncLeftTabs() {
     document.querySelectorAll('#leftMarketSidebar [data-portable-widget-slot="left"]').forEach(slot => {
-      const visible = slot.dataset.widgetLeftTab === activeLeftTab && slot.children.length > 0;
+      const visible = slot.children.length > 0;
       slot.hidden = !visible;
       slot.style.display = visible ? 'flex' : 'none';
     });
   }
 
-  function ensurePortableSlot(where, id, leftTab) {
+  function ensurePortableSlot(where, id) {
     if (where === 'left' && id === 'industry') {
       const industrySlot = document.getElementById('marketIndustryWidgetSlot');
       if (industrySlot) return industrySlot;
@@ -55,14 +46,14 @@
       ? document.getElementById('leftMarketSidebar')
       : document.getElementById('rightPanelContent') || document.getElementById('rightPanel');
     if (!host) return null;
-    const selector = '[data-portable-widget-slot="' + where + '"]'
-      + (where === 'left' ? '[data-widget-left-tab="' + leftTab + '"]' : '');
+    const selector = '[data-portable-widget-slot="' + where + '"]';
     let slot = host.querySelector(selector);
     if (!slot) {
       slot = document.createElement('div');
       slot.dataset.portableWidgetSlot = where;
-      if (where === 'left') slot.dataset.widgetLeftTab = leftTab;
-      slot.style.cssText = 'display:flex;flex-direction:column;gap:8px;padding:8px;min-width:0;flex-shrink:0;max-height:70vh;overflow:auto';
+      slot.style.cssText = where === 'left'
+        ? 'display:flex;flex-direction:column;gap:8px;padding:8px 16px;min-width:0;flex-shrink:0'
+        : 'display:flex;flex-direction:column;gap:8px;padding:8px;min-width:0;flex-shrink:0;max-height:70vh;overflow:auto';
       if (where === 'left') {
         const scroll = host.querySelector('.flex-1.overflow-y-auto') || host;
         const industrySlot = document.getElementById('marketIndustryWidgetSlot');
@@ -86,11 +77,7 @@
     if (!activeIds.includes(id) || !['left', 'center', 'right'].includes(where)) return false;
     const card = cards.get(id);
     if (!card) return false;
-    // The native industry map always returns to its original industry tab.
-    // Legacy left placements had no tab; retain them in the default TOP20 tab.
-    const leftTab = id === 'industry' ? 'industry'
-      : restoring ? (leftTabs.get(id) || 'value') : activeLeftTab;
-    const target = where === 'center' ? body() : ensurePortableSlot(where, id, leftTab);
+    const target = where === 'center' ? body() : ensurePortableSlot(where, id);
     if (!target) return false;
 
     // Adding a widget from the plugin catalog must not navigate away from the
@@ -121,14 +108,9 @@
 
     target.appendChild(card);
     placements.set(id, where);
-    if (where === 'left') leftTabs.set(id, leftTab);
-    else leftTabs.delete(id);
     syncLeftTabs();
     savePlacements();
     saveState();
-    if (where === 'left' && id === 'industry' && !preserveWorkspace) {
-      window.GaemiGTPMarketSidebar?.selectIndustryTab?.();
-    }
     window.GaemiGTPWorkspaceShellState?.apply?.();
     const dock = root();
     if (dock) dock.dataset.count = String(body().children.length);
@@ -621,6 +603,9 @@
       if (id === 'industry') {
         return '<article class="central-widget-card central-widget-card--industry" data-central-widget-id="industry" aria-label="업종 위젯"><div data-industry-widget-target="center"></div></article>';
       }
+      if (id === 'trading-value') {
+        return '<article class="central-widget-card central-widget-card--trading-value" data-central-widget-id="trading-value" aria-label="거래대금 위젯"><div data-trading-value-target></div></article>';
+      }
       if (id === 'news-feed') {
         return `<article class="central-widget-card central-widget-card--news-feed" data-central-widget-id="news-feed" aria-label="뉴스 위젯">
           <section class="gnw-root" data-gnw-root aria-label="뉴스 검색과 목록"></section>
@@ -745,6 +730,7 @@
       if (cards.has('news-feed')) cards.get('news-feed').dataset.newsMounted = 'true';
     }
     window.GaemiGTPIndustryWidget?.mount?.();
+    window.GaemiGTPTradingValueWidget?.mount?.();
     if (activeIds.includes('schedule')) window.GaemiGTPSchedule?.render?.();
     window.dispatchEvent(new CustomEvent('gaemi:widget-change'));
     if (window.lucide) window.lucide.createIcons();
@@ -999,9 +985,6 @@
         ? meta.defaultPlacement : (id === 'schedule' ? 'right' : 'center');
       placements.set(id, initial);
     }
-    if (placements.get(id) === 'left' && !leftTabs.has(id)) {
-      leftTabs.set(id, LEFT_TABS.includes(meta.defaultLeftTab) ? meta.defaultLeftTab : 'value');
-    }
     savePlacements();
     saveState();
     if (id === 'qqq') window.dispatchEvent(new CustomEvent('gaemi:qqq-placement'));
@@ -1022,7 +1005,6 @@
     activeIds = next;
     if (changed) {
       placements.delete(id);
-      leftTabs.delete(id);
       savePlacements();
       saveState();
       render();
@@ -1042,8 +1024,24 @@
       saveState();
     });
     Object.entries(readPlacements()).forEach(([id, where]) => placements.set(id, where));
-    readLeftTabs().forEach(([id, tab]) => leftTabs.set(id, tab));
-    activeIds = readState(); render();
+    activeIds = readState();
+    // One time, when the 시장/업종/거래대금 tabs went away: quote widgets saved on the
+    // left move to the center news area, and 거래대금 becomes a left widget.
+    try {
+      if (localStorage.getItem(TRADING_VALUE_MIGRATION_KEY) !== 'true') {
+        for (const [id, where] of placements) {
+          if (where === 'left' && !['industry', 'trading-value'].includes(id)) placements.set(id, 'center');
+        }
+        if (!activeIds.includes('trading-value')) {
+          activeIds.push('trading-value');
+          placements.set('trading-value', 'left');
+        }
+        localStorage.setItem(TRADING_VALUE_MIGRATION_KEY, 'true');
+        savePlacements();
+        saveState();
+      }
+    } catch (_) {}
+    render();
     // The plugin sidebar can initialize before the dock restores its saved widgets.
     // Re-sync its add/remove labels after the dock state is ready.
     window.GaemiGTPPluginSidebar?.render?.();

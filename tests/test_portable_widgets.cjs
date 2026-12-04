@@ -33,7 +33,7 @@ test('widgets keep identity and live content while moving without move buttons',
     const slot = place === 'center'
       ? w.document.getElementById('centralWidgetDockBody')
       : place === 'left'
-        ? w.document.querySelector('[data-portable-widget-slot="left"][data-widget-left-tab="value"]')
+        ? w.document.querySelector('[data-portable-widget-slot="left"]')
         : w.document.querySelector('[data-portable-widget-slot="' + place + '"]');
     assert.equal(card.parentElement, slot);
   }
@@ -90,7 +90,7 @@ test('dragging a widget into the left market sidebar keeps that sidebar open', (
   dispatchPointer(w, w.document, 'pointermove', 100, 0);
   dispatchPointer(w, w.document, 'pointerup', 100, 0);
 
-  const slot = w.document.querySelector('[data-portable-widget-slot="left"][data-widget-left-tab="value"]');
+  const slot = w.document.querySelector('[data-portable-widget-slot="left"]');
   assert.equal(card.parentElement, slot);
   assert.equal(w.document.body.classList.contains('left-market-open'), true);
   assert.equal(w.document.body.classList.contains('left-plugin-open'), false);
@@ -102,7 +102,7 @@ test('dragging a widget into the left market sidebar keeps that sidebar open', (
 });
 
 
-test('embedded gaemiGTP market sidebar stays visible and each market tab owns its own widgets', () => {
+test('embedded gaemiGTP market sidebar has no tabs; left widgets stack and restore after refresh', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
   const boot = (w) => {
     w.setInterval = () => 0;
@@ -114,10 +114,11 @@ test('embedded gaemiGTP market sidebar stays visible and each market tab owns it
       'frontend/shell/left-sidebar-home/left-sidebar-home.js',
       'frontend/widgets/catalog/catalog.js',
       'frontend/shell/left-market-sidebar/market-sidebar.js',
+      'frontend/widgets/trading-value/trading-value-widget.js',
       'frontend/shell/center-chat/widget-dock/widget-dock.js'
     ]) w.eval(readFileSync(path, 'utf8'));
-    w.GaemiGTPWidgetDock.initialize();
     w.GaemiGTPMarketSidebar.bindMarketControls();
+    w.GaemiGTPWidgetDock.initialize();
     w.GaemiGTPSidebarHome.showSection('market');
     w.document.body.classList.add('right-panel-open');
     w.GaemiGTPWorkspaceShellState.apply();
@@ -125,68 +126,53 @@ test('embedded gaemiGTP market sidebar stays visible and each market tab owns it
   };
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
+  // Old layout: QQQ saved under the 시장 tab, SPY under the 업종 tab.
+  w.localStorage.setItem('gaemiGTP_central_widget_dock_v1', JSON.stringify(['qqq', 'spy']));
+  w.localStorage.setItem('gaemiGTP_widget_placements_v1', JSON.stringify({ qqq: 'left', spy: 'left' }));
+  w.localStorage.setItem('gaemiGTP_widget_left_tabs_v1', JSON.stringify({ qqq: 'realtime', spy: 'industry' }));
   const dock = boot(w);
   const market = w.document.getElementById('leftMarketSidebar');
-  const home = w.document.getElementById('leftSidebarHome');
-  const host = w.document.getElementById('leftSidebarHomeSectionContent');
-  const tab = name => market.querySelector('[data-info-tab-action="' + name + '"]');
   const card = id => w.document.querySelector('[data-central-widget-id="' + id + '"]');
-  const slot = name => market.querySelector('[data-widget-left-tab="' + name + '"]');
-  const assertVisible = (name) => {
-    for (const node of market.querySelectorAll('[data-widget-left-tab]')) {
-      assert.equal(node.hidden, node.dataset.widgetLeftTab !== name || !node.children.length);
-      assert.equal(node.style.display, node.hidden ? 'none' : 'flex');
-    }
-    assert.equal(market.parentElement, host);
-    assert.equal(host.classList.contains('hidden'), false);
-    assert.equal(w.document.body.classList.contains('left-home-open'), true);
-    assert.equal(w.document.body.classList.contains('left-home-closed'), false);
-    assert.equal(w.document.body.classList.contains('left-market-open'), false);
-    assert.equal(home.getAttribute('aria-hidden'), 'false');
-    assert.equal(market.getAttribute('aria-hidden'), 'false');
-    assert.equal(w.document.body.classList.contains('right-panel-open'), true);
-  };
-  for (const [id, name] of [['qqq', 'realtime'], ['spy', 'industry'], ['dia', 'value']]) {
-    dock.add(id);
-    tab(name).click();
-    w.document.elementFromPoint = () => market;
-    dispatchPointer(w, card(id), 'pointerdown', 700, 0);
-    dispatchPointer(w, w.document, 'pointermove', 150, 0);
-    dispatchPointer(w, w.document, 'pointerup', 150, 0);
-    assert.equal(card(id).parentElement, slot(name));
-    assertVisible(name);
-  }
-  for (const name of ['realtime', 'industry', 'value', 'realtime']) {
-    tab(name).click();
-    assertVisible(name);
-  }
-  assert.equal(market.querySelectorAll('[data-info-tab-action]').length, 3);
-  assert.ok(market.querySelector('#marketIndustryWidgetSlot'));
-  assert.ok(market.querySelector('#marketRankingList'));
-  assert.equal(w.localStorage.getItem('gaemiGTP_market_sidebar_tab_v1'), 'realtime');
-  const saved = Object.fromEntries(['gaemiGTP_central_widget_dock_v1','gaemiGTP_widget_placements_v1','gaemiGTP_widget_left_tabs_v1','gaemiGTP_market_sidebar_tab_v1'].map(key => [key, w.localStorage.getItem(key)]));
-  assert.deepEqual(JSON.parse(saved.gaemiGTP_widget_left_tabs_v1), {qqq:'realtime',spy:'industry',dia:'value'});
+  assert.equal(market.querySelectorAll('[data-info-tab-action]').length, 0, 'no 시장/업종/거래대금 tabs');
+  // Quote widgets move to the center; 거래대금 becomes a left widget once.
+  assert.equal(dock.getPlacement('qqq'), 'center');
+  assert.equal(dock.getPlacement('spy'), 'center');
+  assert.equal(card('qqq').parentElement.id, 'centralWidgetDockBody');
+  assert.deepEqual(Array.from(dock.getActiveIds()), ['qqq', 'spy', 'trading-value']);
+  assert.equal(dock.getPlacement('trading-value'), 'left');
+  const leftSlot = market.querySelector('[data-portable-widget-slot="left"]');
+  assert.equal(card('trading-value').parentElement, leftSlot);
+  assert.equal(leftSlot.hidden, false);
+  assert.ok(card('trading-value').querySelector('#marketRankingWidget #marketRankingList'), 'the ranking node sits in the widget card');
+  assert.equal(w.localStorage.getItem('gaemiGTP_widget_left_tabs_v1'), null);
+  // Another left widget stacks in the same slot (no tab switching).
+  w.document.elementFromPoint = () => market;
+  dispatchPointer(w, card('qqq'), 'pointerdown', 700, 0);
+  dispatchPointer(w, w.document, 'pointermove', 150, 0);
+  dispatchPointer(w, w.document, 'pointerup', 150, 0);
+  assert.equal(card('qqq').parentElement, leftSlot);
+  assert.equal(market.querySelectorAll('[data-portable-widget-slot="left"]').length, 1);
+  assert.equal(market.parentElement.id, 'leftSidebarHomeSectionContent');
+  assert.equal(w.document.body.classList.contains('left-home-open'), true);
+  // Removing 거래대금 returns its node home hidden; it is not re-added on refresh.
+  dock.remove('trading-value');
+  assert.equal(w.document.getElementById('marketRankingWidget').parentElement.id, 'marketRankingHome');
+  const saved = Object.fromEntries(['gaemiGTP_central_widget_dock_v1', 'gaemiGTP_widget_placements_v1', 'gaemiGTP_trading_value_widget_added_v1']
+    .map(key => [key, w.localStorage.getItem(key)]));
   const second = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   for (const [key, value] of Object.entries(saved)) second.window.localStorage.setItem(key, value);
   const restoredDock = boot(second.window);
-  assert.equal(second.window.document.querySelector('[data-info-tab-action="realtime"]').getAttribute('aria-pressed'), 'true');
-  for (const [id, name] of [['qqq', 'realtime'], ['spy', 'industry'], ['dia', 'value']]) {
-    const restored = second.window.document.querySelector('[data-central-widget-id="' + id + '"]');
-    assert.equal(restoredDock.getPlacement(id), 'left');
-    assert.equal(restored.parentElement.dataset.widgetLeftTab, name);
-    second.window.document.querySelector('[data-info-tab-action="' + name + '"]').click();
-    assert.equal(restored.parentElement.hidden, false);
-    assert.equal(second.window.document.querySelectorAll('[data-portable-widget-slot="left"]:not([hidden])').length, 1);
-  }
+  assert.equal(restoredDock.getPlacement('qqq'), 'left', 'a manual left move is kept after refresh');
+  assert.equal(restoredDock.isActive('trading-value'), false);
   dom.window.close();
   second.window.close();
 });
 
 test('plugin widgets add to their designated slots without switching away from the plugin or center view', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /catalog\.js\?v=20261201-plugin-add-no-switch-v2/);
+  assert.match(html, /catalog\.js\?v=20261204-trading-value-widget/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
-  assert.match(html, /widget-dock\.js\?v=20261201-plugin-add-no-switch-v2/);
+  assert.match(html, /widget-dock\.js\?v=20261204-trading-value-widget/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -227,18 +213,19 @@ test('plugin widgets add to their designated slots without switching away from t
     return realShowNews();
   };
 
+  // Quote widgets start in the center news area; 거래대금 is already a left widget.
+  assert.equal(w.GaemiGTPWidgetDock.getPlacement('trading-value'), 'left');
+  w.GaemiGTPWidgetDock.remove('trading-value');
   const expected = {
-    qqq: ['left', 'realtime'], spy: ['left', 'realtime'], dia: ['left', 'realtime'],
-    gold: ['left', 'realtime'], usdkrw: ['left', 'realtime'],
-    'dollar-index': ['left', 'realtime'], wti: ['left', 'realtime'],
-    'night-futures': ['left', 'realtime'], industry: ['left', 'industry'],
+    qqq: ['center', ''], spy: ['center', ''], dia: ['center', ''],
+    gold: ['center', ''], usdkrw: ['center', ''],
+    'dollar-index': ['center', ''], wti: ['center', ''],
+    'night-futures': ['center', ''], industry: ['center', ''],
     'news-feed': ['center', ''], 'news-caption': ['center', ''],
-    schedule: ['right', '']
+    schedule: ['right', ''], 'trading-value': ['left', '']
   };
   for (const [id, [where, tab]] of Object.entries(expected)) {
     w.GaemiGTPSidebarHome.showSection('plugin');
-    const activeTabBefore = w.document.querySelector('[data-info-tab-action][aria-pressed="true"]')?.dataset.infoTabAction;
-    const savedMarketTabBefore = w.localStorage.getItem('gaemiGTP_market_sidebar_tab_v1');
     const newsModeBefore = w.document.getElementById('mainContent').classList.contains('is-news-view');
     const feedHiddenBefore = w.document.getElementById('gaemiCenterNewsFeed').hidden;
     const rightPanelBefore = w.document.body.classList.contains('right-panel-open');
@@ -251,10 +238,7 @@ test('plugin widgets add to their designated slots without switching away from t
     const card = w.document.querySelector('[data-central-widget-id="' + id + '"]');
     assert.ok(card, id + ' card was created');
     if (where === 'left') {
-      if (id === 'industry') assert.equal(card.parentElement.id, 'marketIndustryWidgetSlot');
-      else assert.equal(card.parentElement.dataset.widgetLeftTab, tab, id + ' assigned market tab');
-      const savedLeftTabs = JSON.parse(w.localStorage.getItem('gaemiGTP_widget_left_tabs_v1') || '{}');
-      assert.equal(savedLeftTabs[id], tab, id + ' remembers its destination tab');
+      assert.equal(card.parentElement.dataset.portableWidgetSlot, 'left', id + ' is in the left sidebar');
     } else if (where === 'center') {
       assert.equal(card.parentElement.id, 'centralWidgetDockBody', id + ' is in the central dock');
     } else {
@@ -265,8 +249,6 @@ test('plugin widgets add to their designated slots without switching away from t
     assert.equal(w.document.body.classList.contains('left-home-open'), true, id + ' keeps the home sidebar open');
     assert.equal(w.document.getElementById('leftSidebarHomeSectionContent').firstElementChild.id, 'leftPluginSidebar');
     assert.equal(w.document.body.classList.contains('right-panel-open'), rightPanelBefore, id + ' does not open the right panel');
-    assert.equal(w.document.querySelector('[data-info-tab-action][aria-pressed="true"]')?.dataset.infoTabAction, activeTabBefore, id + ' does not change market tab');
-    assert.equal(w.localStorage.getItem('gaemiGTP_market_sidebar_tab_v1'), savedMarketTabBefore, id + ' does not overwrite saved market tab');
     assert.equal(w.document.getElementById('mainContent').classList.contains('is-news-view'), newsModeBefore, id + ' keeps the current center mode');
     assert.equal(w.document.getElementById('gaemiCenterNewsFeed').hidden, feedHiddenBefore, id + ' keeps the current news visibility');
     assert.equal(chatEntries, 0, 'adding a widget never forces Chat');
@@ -424,7 +406,7 @@ test('right panel constrains only vertical scrolling and keeps the moved news wi
 });
 
 
-test('left sidebar keeps all market tabs and restores moved widgets after refresh', () => {
+test('left sidebar has no tabs and restores moved widgets after refresh', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
   const boot = (window) => {
     window.setInterval = () => 0;
@@ -444,7 +426,7 @@ test('left sidebar keeps all market tabs and restores moved widgets after refres
   assert.equal(firstDock.move('news-feed', 'left'), true);
   const savedPlacements = first.localStorage.getItem('gaemiGTP_widget_placements_v1');
   assert.equal(JSON.parse(savedPlacements)['news-feed'], 'left');
-  assert.deepEqual(JSON.parse(first.localStorage.getItem('gaemiGTP_central_widget_dock_v1')), ['news-feed']);
+  assert.deepEqual(JSON.parse(first.localStorage.getItem('gaemiGTP_central_widget_dock_v1')), ['trading-value', 'news-feed']);
   firstDom.window.close();
 
   // Simulate a partial/legacy save where the active-ID key is missing but the
@@ -452,26 +434,26 @@ test('left sidebar keeps all market tabs and restores moved widgets after refres
   const secondDom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const second = secondDom.window;
   second.localStorage.setItem('gaemiGTP_widget_placements_v1', savedPlacements);
+  second.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1', 'true');
   const secondDock = boot(second);
 
-  assert.deepEqual(Array.from(secondDock.getActiveIds()), ['news-feed']);
+  // The 거래대금 widget is added once per browser, so a fresh browser gets it too.
+  assert.deepEqual(Array.from(secondDock.getActiveIds()), ['trading-value', 'news-feed']);
   assert.equal(secondDock.getPlacement('news-feed'), 'left');
   const widget = second.document.querySelector('[data-central-widget-id="news-feed"]');
   assert.ok(widget);
   assert.equal(widget.parentElement, second.document.querySelector('[data-portable-widget-slot="left"]'));
   assert.equal(second.document.querySelectorAll('[data-central-widget-id="news-feed"]').length, 1);
 
-  const tabs = Array.from(second.document.querySelectorAll('#rightInfoTabs [data-info-tab-action]'))
-    .map(button => button.dataset.infoTabAction);
-  assert.deepEqual(tabs, ['realtime', 'industry', 'value']);
-  assert.ok(second.document.querySelector('#leftMarketSidebar #marketRankingList'));
+  assert.equal(second.document.querySelectorAll('[data-info-tab-action]').length, 0);
+  assert.ok(second.document.querySelector('#marketRankingList'));
   assert.ok(second.document.querySelector('#leftMarketSidebar #marketIndustryWidgetSlot'));
 
   const marketSidebar = readFileSync('frontend/shell/left-market-sidebar/market-sidebar.js', 'utf8');
   assert.equal(marketSidebar.includes('시장 시세'), false);
-  assert.match(marketSidebar, /const showListHeading = tab === 'value'/);
-  assert.match(html, /market-sidebar\.js\?v=20261204-top100-oneline/);
-  assert.match(html, /widget-dock\.js\?v=20261201-plugin-add-no-switch-v2/);
+  assert.match(marketSidebar, /const rankingVisible = /);
+  assert.match(html, /market-sidebar\.js\?v=20261204-trading-value-widget/);
+  assert.match(html, /widget-dock\.js\?v=20261204-trading-value-widget/);
   secondDom.window.close();
 });
 
