@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"ops/systemd/gaemigtp-us-stock-logos.service","target":"ops/systemd/gaemigtp-us-stock-logos.service"}
+{"operation":"restart","unit":"gaemigtp-us-stock-logos.service"}
