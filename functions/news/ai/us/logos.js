@@ -15,7 +15,7 @@ export async function onRequestGet({ env }) {
   } catch (_) {
     return Response.json({ ok: false, error: 'logos_unavailable', items: {} }, { status: 503 });
   }
-  if (!object) return Response.json({ ok: true, items: {} }, { headers: CACHE });
+  if (!object) return Response.json({ ok: true, items: {} }, { headers: { 'Cache-Control': 'no-store' } });
   try {
     const data = await object.json();
     if (data?.ok !== true || !data.items || typeof data.items !== 'object') throw new Error('invalid');
@@ -23,7 +23,8 @@ export async function onRequestGet({ env }) {
     for (const [symbol, logoid] of Object.entries(data.items)) {
       if (SYMBOL.test(symbol) && typeof logoid === 'string' && LOGOID.test(logoid)) items[symbol] = logoid;
     }
-    return Response.json({ ok: true, items }, { headers: CACHE });
+    // An empty list (job not run yet) must not stick in caches for an hour.
+    return Response.json({ ok: true, items }, { headers: Object.keys(items).length ? CACHE : { 'Cache-Control': 'no-store' } });
   } catch (_) {
     return Response.json({ ok: false, error: 'invalid_logos', items: {} }, { status: 502 });
   }
