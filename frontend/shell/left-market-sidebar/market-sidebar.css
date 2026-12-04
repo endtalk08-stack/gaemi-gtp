@@ -734,3 +734,24 @@
 #marketIndustryMap .industry-map-sector { justify-content: center; }
 #marketIndustryMap .industry-map-sector > .industry-map-sector-name { flex: 0 1 auto; }
 #marketIndustryMap .industry-map-sector > .industry-map-sector-change { margin-inline: 0; }
+
+/* Sector tiles: 업종명 on the first line, 등락률 under it (owner request 2026-12-04). */
+#marketIndustryMap .industry-map-sector,
+#marketIndustryMap .industry-map-row .industry-map-sector {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+}
+#marketIndustryMap .industry-map-sector-name { flex: 0 0 auto; max-width: 100%; text-align: center; }
+
+/* Sector tiles shade with the size of the move, like a heatmap (muted, low contrast). */
+.industry-map-sector.is-up.industry-map-sector-heat-1 { --industry-tile-bg: #2a2125; }
+.industry-map-sector.is-up.industry-map-sector-heat-2 { --industry-tile-bg: #33242a; }
+.industry-map-sector.is-up.industry-map-sector-heat-3 { --industry-tile-bg: #3d2830; }
+.industry-map-sector.is-up.industry-map-sector-heat-4 { --industry-tile-bg: #482c36; }
+.industry-map-sector.is-down.industry-map-sector-heat-1 { --industry-tile-bg: #1d222d; }
+.industry-map-sector.is-down.industry-map-sector-heat-2 { --industry-tile-bg: #1f2636; }
+.industry-map-sector.is-down.industry-map-sector-heat-3 { --industry-tile-bg: #222b40; }
+.industry-map-sector.is-down.industry-map-sector-heat-4 { --industry-tile-bg: #26304b; }

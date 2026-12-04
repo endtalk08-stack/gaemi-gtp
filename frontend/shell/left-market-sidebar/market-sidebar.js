@@ -484,7 +484,12 @@
           + (featuredSymbols[sector.key] && ranked.length === 6 ? ' industry-map-row-featured' : '');
         row.dataset.industrySectorKey = sector.key;
         const heading = document.createElement('div');
+        // Heat level by the size of the move (muted shades, sector tiles only).
+        const sectorAbs = Math.abs(Number(sectorPct));
+        const sectorHeat = !Number.isFinite(sectorAbs) || sectorColor.tone === 'is-flat' ? 0
+          : sectorAbs >= 3 ? 4 : sectorAbs >= 1.5 ? 3 : sectorAbs >= 0.5 ? 2 : 1;
         heading.className = 'industry-map-sector ' + sectorColor.tone
+          + (sectorHeat ? ' industry-map-sector-heat-' + sectorHeat : '')
           + (sector.themeTone ? ' industry-map-sector-theme' : '');
         if (index === 0) {
           heading.dataset.widgetDragHandle = 'industry';
