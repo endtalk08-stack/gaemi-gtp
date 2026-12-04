@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/check_night_futures_20261205.py","request_id":"checknightfutures20261205b","timeout":90}
+{"operation":"deploy","path":"backend/kis_night_futures_feed.py","target":"backend/kis_night_futures_feed.py"}

@@ -28,6 +28,9 @@ LAST_QUOTE_PATH = STATE_DIR / "kis-night-futures-last.json"
 TOKEN_PATH = STATE_DIR / "kis-access-token.json"
 REST_POLL_SECONDS = 60
 LIVE_WINDOW_MS = 90_000
+# A connection that delivers nothing (not even KIS PINGPONG) for this long is
+# treated as dead and opened again; a silent socket otherwise hangs forever.
+IDLE_RECONNECT_SECONDS = 120
 TRADES_TR_ID = "H0MFCNT0"
 QUOTE_TR_ID = "H0MFASP0"
 
@@ -263,6 +266,29 @@ def decode_realtime_frame(
     return result
 
 
+def trading_hours(now: dt.datetime | None = None) -> bool:
+    """KOSPI 200 futures trade (day 08:45-15:45, night 18:00-06:00 KST, Mon-Fri sessions).
+
+    Only then is a silent connection a dead one; outside these hours silence is normal.
+    """
+    now = (now or dt.datetime.now(SEOUL)).astimezone(SEOUL)
+    minutes = now.hour * 60 + now.minute
+    weekday = now.weekday()
+    if weekday < 5 and (8 * 60 + 45 <= minutes < 15 * 60 + 45 or minutes >= 18 * 60):
+        return True
+    # The night session that started the evening before runs until 06:00.
+    return 1 <= weekday <= 5 and minutes < 6 * 60
+
+
+async def receive_or_reconnect(websocket, idle_seconds: float | None = None):
+    """Next message; during trading hours a connection silent too long raises ConnectionError."""
+    limit = idle_seconds if idle_seconds is not None else (IDLE_RECONNECT_SECONDS if trading_hours() else None)
+    try:
+        return await asyncio.wait_for(websocket.recv(), timeout=limit)
+    except asyncio.TimeoutError:
+        raise ConnectionError("kis_websocket_idle") from None
+
+
 async def run_kis_night_futures_feed(
     publish: Callable[[dict[str, Any]], None],
     symbol: str | None = None,
@@ -322,7 +348,8 @@ async def run_kis_night_futures_feed(
                 })
                 logging.info("KIS night-futures WebSocket connected; symbol=%s", target)
                 retry_delay = 5
-                async for raw in websocket:
+                while True:
+                    raw = await receive_or_reconnect(websocket)
                     if not isinstance(raw, str):
                         continue
                     if raw.startswith("{"):
