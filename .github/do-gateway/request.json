@@ -1,1 +1,1 @@
-{"operation":"restart","unit":"gaemigtp-kiwoom-us-top20-api.service"}
+{"operation":"run","path":"ops/do-gateway/check_industry_picks_20261204.py","request_id":"checkindpicks20261204","timeout":150}
