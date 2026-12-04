@@ -488,32 +488,37 @@ def stock_payload(stock, day, now, *, status, result=None, articles=(), tokens=N
 KEEP_HOURS = 24   # earlier analyses stay on the list this long (the site rotates a stock's keywords)
 
 
+def read_r2_json(object_key, uploader=None):
+    """One JSON object from R2 (signed GET). Raises when it cannot be read."""
+    import hashlib, hmac
+    if uploader is None:
+        from backend.services import r2_news_uploader as uploader
+    now = dt.datetime.now(dt.timezone.utc)
+    amz_date, day = now.strftime("%Y%m%dT%H%M%SZ"), now.strftime("%Y%m%d")
+    empty = hashlib.sha256(b"").hexdigest()
+    host = f"{uploader.ACCOUNT_ID}.r2.cloudflarestorage.com"
+    uri = f"/{uploader.BUCKET}/{object_key}"
+    headers = f"host:{host}\nx-amz-content-sha256:{empty}\nx-amz-date:{amz_date}\n"
+    signed = "host;x-amz-content-sha256;x-amz-date"
+    canonical = "\n".join(("GET", uri, "", headers, signed, empty))
+    scope = f"{day}/auto/s3/aws4_request"
+    to_sign = "\n".join(("AWS4-HMAC-SHA256", amz_date, scope, hashlib.sha256(canonical.encode()).hexdigest()))
+    key = uploader._sign(("AWS4" + os.environ["R2_SECRET_ACCESS_KEY"]).encode(), day)
+    for part in ("auto", "s3", "aws4_request"):
+        key = uploader._sign(key, part)
+    signature = hmac.new(key, to_sign.encode(), hashlib.sha256).hexdigest()
+    request = urllib.request.Request(uploader.ENDPOINT + uri, headers={
+        "Authorization": f"AWS4-HMAC-SHA256 Credential={os.environ['R2_ACCESS_KEY_ID']}/{scope}, "
+                         f"SignedHeaders={signed}, Signature={signature}",
+        "x-amz-content-sha256": empty, "x-amz-date": amz_date})
+    with urllib.request.urlopen(request, timeout=20) as response:
+        return json.loads(response.read(3_000_000))
+
+
 def read_previous_items(uploader=None):
     """The AI list now on R2 (news/ai/us/TOP20.json), or [] when it cannot be read."""
     try:
-        import hashlib, hmac, urllib.parse
-        if uploader is None:
-            from backend.services import r2_news_uploader as uploader
-        now = dt.datetime.now(dt.timezone.utc)
-        amz_date, day = now.strftime("%Y%m%dT%H%M%SZ"), now.strftime("%Y%m%d")
-        empty = hashlib.sha256(b"").hexdigest()
-        host = f"{uploader.ACCOUNT_ID}.r2.cloudflarestorage.com"
-        uri = f"/{uploader.BUCKET}/news/ai/us/TOP20.json"
-        headers = f"host:{host}\nx-amz-content-sha256:{empty}\nx-amz-date:{amz_date}\n"
-        signed = "host;x-amz-content-sha256;x-amz-date"
-        canonical = "\n".join(("GET", uri, "", headers, signed, empty))
-        scope = f"{day}/auto/s3/aws4_request"
-        to_sign = "\n".join(("AWS4-HMAC-SHA256", amz_date, scope, hashlib.sha256(canonical.encode()).hexdigest()))
-        key = uploader._sign(("AWS4" + os.environ["R2_SECRET_ACCESS_KEY"]).encode(), day)
-        for part in ("auto", "s3", "aws4_request"):
-            key = uploader._sign(key, part)
-        signature = hmac.new(key, to_sign.encode(), hashlib.sha256).hexdigest()
-        request = urllib.request.Request(uploader.ENDPOINT + uri, headers={
-            "Authorization": f"AWS4-HMAC-SHA256 Credential={os.environ['R2_ACCESS_KEY_ID']}/{scope}, "
-                             f"SignedHeaders={signed}, Signature={signature}",
-            "x-amz-content-sha256": empty, "x-amz-date": amz_date})
-        with urllib.request.urlopen(request, timeout=20) as response:
-            data = json.loads(response.read(3_000_000))
+        data = read_r2_json("news/ai/us/TOP20.json", uploader=uploader)
         items = data.get("items") if isinstance(data, dict) else None
         return items if isinstance(items, list) else []
     except Exception as exc:
@@ -547,6 +552,104 @@ def upload_json(payload, object_key, uploader=None):
     finally:
         if path is not None:
             path.unlink(missing_ok=True)
+
+
+# -------------------------------------------------------------- collection --
+# Owner decision 2026-12-05: collect the trading-value TOP50 news eight times a day
+# at 01,04,07,10,13,16,19,22 New York time (the timer), and keep 24 hours of it in
+# R2 news/stocks/us/{SYMBOL}.json (the original worker's object and item shape).
+
+NEWS_KEEP_HOURS = 24
+COLLECT_PACE_SECONDS = 10    # the original worker's pause between stocks
+
+
+def news_item(article, now):
+    """The original worker's stored article shape, plus when it was first collected."""
+    if not isinstance(article, dict):
+        return None
+    url = str(article.get("url") or article.get("originallink") or article.get("link") or "").strip()
+    title = str(article.get("title") or "").strip()
+    if not title or not url.startswith(("https://", "http://")):
+        return None
+    return {
+        "title": title,
+        "description": str(article.get("description") or ""),
+        "url": url,
+        "published_at": str(article.get("published_at") or article.get("pubDate") or ""),
+        "source": str(article.get("source") or ""),
+        "collected_at": now.isoformat(),
+    }
+
+
+def merge_news(previous, fresh, now, hours=NEWS_KEEP_HOURS):
+    """New articles plus stored ones from the last `hours`; one copy per link, newest first."""
+    merged, seen = [], set()
+    first_seen = {}
+    for item in previous or []:
+        if isinstance(item, dict) and item.get("url") and item.get("collected_at"):
+            first_seen.setdefault(item["url"], item["collected_at"])
+    for item in list(fresh) + list(previous or []):
+        if not isinstance(item, dict) or not item.get("url") or item["url"] in seen:
+            continue
+        item = {**item, "collected_at": first_seen.get(item["url"], item.get("collected_at") or now.isoformat())}
+        stamp = published_at(item)
+        if stamp is None:
+            try:
+                stamp = dt.datetime.fromisoformat(str(item["collected_at"]).replace("Z", "+00:00"))
+            except ValueError:
+                continue
+        if not now - dt.timedelta(hours=hours) <= stamp <= now + dt.timedelta(minutes=5):
+            continue
+        seen.add(item["url"])
+        merged.append((stamp, item))
+    merged.sort(key=lambda pair: pair[0], reverse=True)
+    return [item for _, item in merged]
+
+
+def read_stored_news(symbol, reader=read_r2_json):
+    try:
+        data = reader(f"news/stocks/us/{symbol}.json")
+    except Exception as exc:
+        print("[us-news-collect] %s previous_unavailable=%s" % (symbol, type(exc).__name__), flush=True)
+        return []
+    items = data.get("items") if isinstance(data, dict) else None
+    return items if isinstance(items, list) else []
+
+
+def collect_stock(stock, *, fetch=None, read_stored=read_stored_news, upload=upload_json, now=None):
+    """Fetch one stock's news, add it to the stored 24 hours and upload. Returns the count."""
+    if fetch is None:
+        from backend.services.news_feed import fetch_stock_news as fetch
+    now = now or dt.datetime.now(dt.timezone.utc)
+    raw = fetch(stock["name"], market="미국", limit=50, raise_on_error=True) or []
+    fresh = [item for item in (news_item(a, now) for a in raw) if item]
+    items = merge_news(read_stored(stock["symbol"]), fresh, now)
+    if not items:
+        return 0
+    upload({"ok": True, "source": "existing_us_stock_news", "market": "US",
+            "stock_name": stock["name"], "symbol": stock["symbol"],
+            "generated_at": now.isoformat(), "count": len(items), "items": items},
+           f"news/stocks/us/{stock['symbol']}.json")
+    return len(items)
+
+
+def collect(*, top20=read_top20, collect_one=collect_stock, sleeper=time.sleep, clock=None):
+    stocks = top20()
+    if not stocks:
+        raise RuntimeError("top20_unavailable")
+    counts = {"ok": 0, "empty": 0, "failed": 0}
+    for index, stock in enumerate(stocks):
+        if index:
+            sleeper(COLLECT_PACE_SECONDS)
+        try:
+            kept = collect_one(stock, now=clock() if clock else None)
+            counts["ok" if kept else "empty"] += 1
+            print("[us-news-collect] %s kept=%d" % (stock["symbol"], kept), flush=True)
+        except Exception as exc:
+            counts["failed"] += 1
+            print("[us-news-collect] %s error=%s" % (stock["symbol"], type(exc).__name__), flush=True)
+    print("[us-news-collect] done stocks=%d counts=%s" % (len(stocks), counts), flush=True)
+    return counts
 
 
 # ---------------------------------------------------------------- intros --
@@ -726,6 +829,9 @@ def main():
             outcome = test_single_stock(args.test_symbol)
             print(json.dumps(outcome, ensure_ascii=False, indent=2))
             return 0 if outcome["status"] in ("ok", "no_news") else 1
+        if "--collect" in sys.argv[1:]:
+            collect(clock=lambda: dt.datetime.now(dt.timezone.utc))
+            return 0
         if "--publish-profiles" in sys.argv[1:]:
             # No AI call: republish the saved intros (after a hand edit).
             count = publish_profiles(read_state(STATE_PATH).get("profiles") or {},
