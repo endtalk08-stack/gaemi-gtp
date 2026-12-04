@@ -392,20 +392,32 @@
         { key: 'energy', name: '에너지', sourceKeys: ['energy'] }
         // 유틸리티·부동산·소재: removed (no stock in the trading-value TOP100).
       ];
+      // The server picks each sector's stocks once a day by trading value
+      // (sort: 'trading_value'); older responses are still ranked by market cap.
+      const byTradingValue = data?.sort === 'trading_value';
+      const rankStocks = (stocks) => [...stocks].sort(byTradingValue
+        ? (a, b) => (Number.isFinite(b.trading_value) ? b.trading_value : -1)
+          - (Number.isFinite(a.trading_value) ? a.trading_value : -1)
+        : (a, b) => (b.market_cap_usd || 0) - (a.market_cap_usd || 0));
       const byIndustry = new Map(items
         .filter((sector) => sector && typeof sector.key === 'string')
         .map((sector) => [sector.key, sector]));
+      // 바이오 theme picks; 헬스케어 skips them so the two rows never repeat a company.
+      const biotechPicks = rankStocks(byIndustry.get('biotech')?.stocks || [])
+        .filter((stock) => industrySymbol(stock.symbol) !== 'ABBV').slice(0, 3);
+      const biotechSymbols = new Set(biotechPicks.map((stock) => industrySymbol(stock.symbol)));
       const visibleSectors = expectedIndustries.map(({ key, name, sourceKeys, themeTone }) => {
         const sources = sourceKeys.map((sourceKey) => byIndustry.get(sourceKey)).filter(Boolean);
         const sourceStocks = sources.flatMap((source) =>
           Array.isArray(source.stocks) ? source.stocks : []);
         const seenIssuers = new Set();
-        const candidates = sourceStocks.sort((a, b) => (b.market_cap_usd || 0) - (a.market_cap_usd || 0)).filter((stock) => {
+        const candidates = rankStocks(sourceStocks).filter((stock) => {
           if (!stock || typeof stock.name !== 'string' || !stock.name.trim()) return false;
           const symbolKey = String(stock.symbol || stock.name).trim().toUpperCase().replace(/\.(?:O|N|K)$/, '');
           const issuerKey = stock.issuer_key || (['GOOG', 'GOOGL'].includes(symbolKey) ? 'US:ALPHABET'
             : ['BRK.A', 'BRK.B'].includes(symbolKey) ? 'US:BERKSHIRE' : symbolKey);
           if (key === 'information_technology' && symbolKey === 'NVDA') return false;
+          if (byTradingValue && key === 'healthcare' && biotechSymbols.has(industrySymbol(stock.symbol))) return false;
           if (seenIssuers.has(issuerKey)) return false;
           seenIssuers.add(issuerKey);
           return true;
@@ -414,6 +426,11 @@
           ? selectFeaturedStocks(key, byIndustry.get('software')?.featured_stocks || [])
           : null;
         const stocks = featured || candidates.slice(0, 3);
+        if (key === 'communication_services' && byTradingValue) {
+          // The requested SpaceX slot has no trading value; keep it in the three.
+          const spacex = candidates.find((stock) => industrySymbol(stock.symbol) === 'SPCX');
+          if (spacex && !stocks.includes(spacex)) stocks.splice(2, 1, spacex);
+        }
         if (key === 'information_technology' && !featured) {
           const anthropic = candidates.find((stock) => industrySymbol(stock.symbol) === 'ANT');
           if (anthropic && !stocks.includes(anthropic)) stocks.splice(2, 1, anthropic);
@@ -435,14 +452,11 @@
           sector: { key: 'theme_semiconductors', name: '반도체', themeTone: 'semiconductor', hideChange: true },
           stocks: orderSelectedStocks(
             selectFeaturedStocks('theme_semiconductors', byIndustry.get('semiconductors')?.featured_stocks || [])
-            || [...(byIndustry.get('semiconductors')?.stocks || [])]
-              .sort((a, b) => (b.market_cap_usd || 0) - (a.market_cap_usd || 0)).slice(0, 3))
+            || rankStocks(byIndustry.get('semiconductors')?.stocks || []).slice(0, 3))
         },
         {
           sector: { key: 'theme_biotech', name: '바이오', themeTone: 'biotech', hideChange: true },
-          stocks: orderSelectedStocks([...(byIndustry.get('biotech')?.stocks || [])]
-            .filter((stock) => industrySymbol(stock.symbol) !== 'ABBV')
-            .sort((a, b) => (b.market_cap_usd || 0) - (a.market_cap_usd || 0)).slice(0, 3))
+          stocks: orderSelectedStocks(biotechPicks)
         },
         {
           sector: { key: 'theme_bitcoin', name: '비트코인', themeTone: 'bitcoin', hideChange: true },
