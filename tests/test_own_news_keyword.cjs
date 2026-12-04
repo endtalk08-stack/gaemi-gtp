@@ -40,7 +40,7 @@ test('own tags of the last 24 hours rotate with the AI keywords', async () => {
     { id: 'd', source: '연합뉴스', category: '투자의견', tickers: ['CRM'],
       issues: ['투자의견상향'], published_at: new Date(now - 60e3).toISOString() }
   ]);
-  assert.deepEqual([...w.GaemiGTPUsNewsAi.keywordsFor('CRM', now)], ['목표주가하향']);
+  assert.deepEqual([...w.GaemiGTPUsNewsAi.keywordsFor('CRM', now)], ['목표주가 하향']);
   assert.deepEqual([...w.GaemiGTPUsNewsAi.keywordsFor('$SNOW', now)], ['실적예상치상회']);
   assert.deepEqual([...w.GaemiGTPUsNewsAi.keywordsFor('NVDA', now)], []);
   w.close();
