@@ -78,7 +78,8 @@ test('분석 tab sits after 전체 and lists only published articles with their 
 });
 
 test('opening an article uses the existing news detail view', async (t) => {
-  const { root } = await widget(t);
+  const { root, w } = await widget(t);
+  w.Date.now = () => Date.parse('2026-11-27T15:30:05Z') + 3600000;   // tags show for 12 hours
   root.querySelector('[data-gnw-open="ai:MU"]').click();
   assert.equal(root.querySelector('.gnw-detail-title').textContent, '원인 문장이에요.\n\n흐름 문장이에요.');
   assert.equal(root.querySelector('.gnw-article-body'), null, 'AI full text belongs in title area');
@@ -113,7 +114,8 @@ test('dual AI stories show body text and keep issue tags as metadata only', asyn
     ]
   });
   t.after(() => snapshot.items.splice(originalLength));
-  const { root } = await widget(t);
+  const { root, w } = await widget(t);
+  w.Date.now = () => Date.parse('2026-12-03T01:00:00Z') + 3600000;   // tags show for 12 hours
   const reason = root.querySelector('[data-gnw-open="ai:NVDA:reason:0"]');
   const issue = root.querySelector('[data-gnw-open="ai:NVDA:issue:1"]');
   assert.ok(reason);
@@ -133,6 +135,7 @@ test('dual AI stories show body text and keep issue tags as metadata only', asyn
 
 test('own analyst and earnings news show the complete headline and plain related issue labels', async (t) => {
   const { root, w } = await widget(t);
+  w.Date.now = () => Date.parse('2026-12-02T08:00:00Z') + 3600000;   // tags show for 12 hours
   w.GaemiGTPNewsWidget.setItems([
     {
       id: 'legacy-analyst', source: '개미지티피', category: '투자의견',
@@ -172,6 +175,7 @@ test('own analyst and earnings news show the complete headline and plain related
 
 test('legacy own news stays in its existing stock opinion category, not 외신', async (t) => {
   const { root, w } = await widget(t);
+  w.Date.now = () => Date.parse('2026-12-02T08:00:00Z') + 3600000;   // tags show for 12 hours
   w.GaemiGTPUsMacroNews.newsItems = () => [{
     id: 'macro:legacy-mrvl', source: '개미지티피', category: '투자의견',
     title: '마벨 목표주가 상향',
@@ -240,7 +244,8 @@ test('company intro: saved sentence first, the article own third line otherwise,
 });
 
 test('translated US macro headlines: own category, original title, official link', async (t) => {
-  const { root } = await widget(t);
+  const { root, w } = await widget(t);
+  w.Date.now = () => Date.parse('2026-11-27T19:00:00Z') + 3600000;   // tags show for 12 hours
   root.querySelector('[data-gnw-cat="시장"]').click();
   root.querySelector('[data-gnw-sub="연준"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
@@ -395,7 +400,8 @@ test('actual ANT response displays both complete original stories and its separa
     generated_at: '2026-12-03T09:16:49Z', stories: raw.stories, industry: '정보기술' });
   intros.items.ANT = raw.company_profile;
   t.after(() => { snapshot.items.splice(originalLength); delete intros.items.ANT; });
-  const { root } = await widget(t);
+  const { root, w } = await widget(t);
+  w.Date.now = () => Date.parse('2026-12-03T09:16:49Z') + 3600000;   // tags show for 12 hours
   for (const [i, story] of raw.stories.entries()) {
     const row = root.querySelector(`[data-gnw-open="ai:ANT:${story.type}:${i}"]`);
     assert.ok(row, 'each raw story must be a separate news row');
@@ -418,6 +424,7 @@ test('approved single-keyword ANT analysis has one news row, one issue label, an
   intros.items.ANT = savedIntro;
   t.after(() => { snapshot.items.splice(originalLength); delete intros.items.ANT; });
   const { root, w } = await widget(t);
+  w.Date.now = () => Date.parse('2026-12-03T10:30:31Z') + 3600000;   // tags show for 12 hours
   const rows = root.querySelectorAll('[data-gnw-open^="ai:ANT:"]');
   assert.equal(rows.length, 1);
   assert.equal(rows[0].querySelector('.gnw-title').textContent, raw.lines.slice(0, 2).join(' '));
@@ -470,4 +477,14 @@ test('stock keywords use generation time, representative tags, symbol matching a
   assert.equal(element.textContent, '', 'stale cached data also expires');
   assert.deepEqual(Array.from(loader.keywordsFor('NVDA')), []);
   dom.window.close();
+});
+
+test('news detail hides 관련 이슈 tags 12 hours after the article, keeping the article', async (t) => {
+  const { root, w } = await widget(t);
+  w.Date.now = () => Date.parse('2026-11-27T15:30:05Z') + 13 * 3600000;
+  root.querySelector('[data-gnw-open="ai:MU"]').click();
+  assert.equal(root.querySelector('.gnw-detail-title').textContent, '원인 문장이에요.\n\n흐름 문장이에요.');
+  const sections = [...root.querySelectorAll('.gnw-detail-section h4')].map(h => h.textContent);
+  assert.ok(!sections.includes('관련 이슈'));
+  assert.ok(sections.includes('관련 종목'));
 });

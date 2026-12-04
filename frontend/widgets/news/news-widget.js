@@ -273,6 +273,13 @@
       </div>
     `;
   }
+  // Owner 2026-12-05: hashtags older than 12 hours are hidden; the article itself stays.
+  const TAG_WINDOW_MS = 12 * 60 * 60 * 1000;
+  function tagsFresh(item, now = Date.now()) {
+    const time = Date.parse(item?.published_at || '');
+    return !Number.isFinite(time) || now - time < TAG_WINDOW_MS;   // no time: cannot judge, keep
+  }
+
   function renderDetail(host) {
     // 분석 articles use the same detail view as every other news item.
     const item=String(detailId).startsWith('ai:')
@@ -311,7 +318,7 @@
         </div>
       </div>
       ${bodyHtml}
-      ${item.issues?.length ? `<section class="gnw-detail-section"><h4>관련 이슈</h4><div class="gnw-chips">${issueChips(item.issues)}</div></section>` : ''}
+      ${item.issues?.length && tagsFresh(item) ? `<section class="gnw-detail-section"><h4>관련 이슈</h4><div class="gnw-chips">${issueChips(item.issues)}</div></section>` : ''}
       ${item.tickers?.length ? `<section class="gnw-detail-section"><h4>관련 종목</h4><div class="gnw-stock-list">${stockRows}</div></section>` : ''}
       ${item.markets?.length ? `<section class="gnw-detail-section"><h4>관련 시장</h4><div class="gnw-stock-list">${marketRows}</div></section>` : ''}
       ${item.industries?.length ? `<section class="gnw-detail-section"><h4>관련 산업·테마</h4><div class="gnw-chips">${chips(item.industries)}</div></section>` : ''}

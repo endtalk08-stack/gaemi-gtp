@@ -146,7 +146,7 @@
     return tags[0] || '';
   }
 
-  // Own 투자의견 / 실적 news of the last 24 hours (macro loader rows), one tag per article.
+  // Own 투자의견 / 실적 news of the last 12 hours (macro loader rows), one tag per article.
   function ownKeywordsFor(symbol, now) {
     const rows = window.GaemiGTPUsMacroNews?.rows?.() || [];
     return rows.filter(row => row && row.source === '개미지티피' && OWN_TAG_ORDER[row.category] &&
@@ -158,7 +158,7 @@
   }
 
   // AI representative keywords plus own-news tags, timed by generation rather than quote/session time.
-  const KEYWORD_WINDOW = 24 * 60 * 60 * 1000;
+  const KEYWORD_WINDOW = 12 * 60 * 60 * 1000;   // owner 2026-12-05: hide tags older than 12 hours
   const keywordViews = new Map();
   const normalizeSymbol = value => String(value || '').trim().replace(/^\$/, '').replace(/\.(?:O|N|K)$/, '').toUpperCase();
   function keywordsFor(symbol, now = Date.now()) {
