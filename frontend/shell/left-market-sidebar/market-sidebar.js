@@ -182,11 +182,6 @@
       'XLK', 'XLV', 'XLF', 'XLY', 'XLC', 'XLI', 'XLP',
       'XLE', 'XLU', 'XLRE', 'XLB', 'SOXX', 'XBI', 'IBIT'
     ]);
-    // Last displayed change-% text per sector/stock, so a re-render can tell
-    // whether the printed number actually moved and flash the badge only then
-    // (not on every 20s/websocket re-render when nothing changed).
-    const industryFlashSectorPrev = new Map();
-    const flashClassFor = (tone) => tone === 'is-up' ? 'flash-up' : tone === 'is-down' ? 'flash-down' : 'flash-flat';
     const industrySymbol = (symbol) => String(symbol || '').trim().toUpperCase().replace(/\.(?:O|N|K)$/, '');
     // Keep one last valid quote per ETF, including quiet/stale WebSocket
     // snapshots. A subscribed ticker may have no new trade for hours.
@@ -497,14 +492,7 @@
         change.className = 'industry-map-sector-change';
         const sectorChangeText = formatChange(sectorPct);
         change.textContent = sectorChangeText;
-        const prevSectorChangeText = industryFlashSectorPrev.get(sector.key);
-        const sectorChanged = prevSectorChangeText !== undefined && sectorChangeText !== '—'
-          && sectorChangeText !== prevSectorChangeText;
-        if (sectorChanged) {
-          // Pulse the whole sector row together: sector tile and every stock tile.
-          row.className += ' industry-map-row-' + flashClassFor(sectorColor.tone);
-        }
-        industryFlashSectorPrev.set(sector.key, sectorChangeText);
+        // No flashing in the industry map (owner 2026-12-05): sectors and stocks stay still.
         heading.append(label, change);
         const stocks = document.createElement('div');
         stocks.className = 'industry-map-stocks';
@@ -538,7 +526,6 @@
             stockChange.className = 'industry-map-stock-change';
             const stockChangeText = formatChange(pct);
             stockChange.textContent = stockChangeText;
-            // Stock tiles do not flash (owner 2026-12-05); only the sector tile does.
             stockTile.append(stockChange);
           }
           // The mark goes last in the DOM (name, change keep their places) and is drawn first.

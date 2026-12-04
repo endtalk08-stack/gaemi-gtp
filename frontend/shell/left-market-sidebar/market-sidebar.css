@@ -557,6 +557,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* The keyword line uses its stock's color (owner 2026-12-05). */
+#marketIndustryMap .industry-map-stock-cell-with-issue.is-up .industry-map-stock-issue { color: #B5707B; }
+#marketIndustryMap .industry-map-stock-cell-with-issue.is-down .industry-map-stock-issue { color: #7089AE; }
+#marketIndustryMap .industry-map-stock-cell-with-issue.is-flat .industry-map-stock-issue { color: #b8bbc3; }
 
 /* Existing change-detection classes now pulse the whole tile without changing its size. */
 .industry-map-sector-change, .industry-map-stock-change {
@@ -674,7 +678,7 @@
 }
 
 
-/* Pulse the sector tile when its ETF return changes; stock tiles never flash (owner 2026-12-05). */
+/* Industry map tiles do not flash (owner 2026-12-05); these rules are no longer triggered. */
 .industry-map-row.industry-map-row-flash-up > .industry-map-sector {
   animation: gtp-industry-tile-flash-up 3.5s ease-out;
 }
