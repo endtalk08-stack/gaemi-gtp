@@ -1,1 +1,1 @@
-{"operation":"restart","unit":"gaemigtp-us-market-ai.service"}
+{"operation":"run","path":"ops/do-gateway/read_market_ai_dry_20261204.py","request_id":"readmarketaidry20261204a","timeout":120}
