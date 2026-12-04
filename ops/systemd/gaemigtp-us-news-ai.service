@@ -1,5 +1,5 @@
 [Unit]
-Description=gaemiGTP daily AI move analysis for the US trading-value TOP50 (Naver news, Groq, R2)
+Description=gaemiGTP US trading-value TOP50 news collection (24 hours kept in R2)
 After=network-online.target gaemigtp-kiwoom-us-top20-https.service
 Wants=network-online.target
 
@@ -11,8 +11,8 @@ EnvironmentFile=/etc/gaemigtp/news-worker.env
 EnvironmentFile=/var/lib/gaemigtp-news/r2.env
 Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WorkingDirectory=/opt/gaemigtp-news/app
-ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_news_ai_daily
-# 50 stocks, one every three minutes (about 2.5 hours).
+ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_news_ai_daily --collect
+# 50 stocks, ten seconds apart.
 TimeoutStartSec=12600
 NoNewPrivileges=true
 PrivateTmp=true
