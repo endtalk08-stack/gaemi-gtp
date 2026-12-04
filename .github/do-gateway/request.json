@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/us_stock_logos.py","target":"backend/us_stock_logos.py"}
+{"operation":"restart","unit":"gaemigtp-us-stock-logos.service"}
