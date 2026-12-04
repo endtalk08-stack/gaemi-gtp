@@ -746,6 +746,4 @@
 }
 #marketIndustryMap .industry-map-sector-name { flex: 0 0 auto; max-width: 100%; text-align: center; }
 
-/* Heatmap sector tiles carry their own fill (set in market-sidebar.js); light text reads on every shade. */
-#marketIndustryMap .industry-map-sector:is(.is-up, .is-down) .industry-map-sector-name { color: rgba(236, 236, 240, .78); }
-#marketIndustryMap .industry-map-sector:is(.is-up, .is-down) .industry-map-sector-change { color: rgba(246, 246, 250, .92); }
+/* Heatmap sector tiles carry their own fill (set in market-sidebar.js); text keeps the original colors. */
