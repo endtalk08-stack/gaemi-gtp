@@ -1,6 +1,6 @@
 """Read-only: current night futures snapshot and feed log lines on the quote server."""
 import json, subprocess, time, urllib.request
-for url in ("http://127.0.0.1:8787/market/night-futures", ):
+for url in ():
     pass
 print("now", time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()))
 code = r'''
