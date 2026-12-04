@@ -5,7 +5,7 @@ try:
     d = json.load(open(p, encoding="utf-8"))
 except Exception as exc:
     print("NO_FILE", type(exc).__name__, exc); raise SystemExit
-rows = d.get("rows") if isinstance(d, dict) else d
+rows = d.get("items") if isinstance(d, dict) else d
 if isinstance(rows, dict): rows = list(rows.values())
 print("ROWS", len(rows or []), "MTIME", dt.datetime.fromtimestamp(os.path.getmtime(p)).isoformat())
 c = collections.Counter(r.get("provider") for r in rows)
