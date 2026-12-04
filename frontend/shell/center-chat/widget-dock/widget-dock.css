@@ -435,3 +435,18 @@
 .central-widget-card--kospi .central-widget-card__kospi-change--down { color: #3b82f6 !important; }
 /* Status words only when something is wrong (not for live / closed). */
 .central-widget-card__night-status:not([data-state="disconnected"]):not([data-state="credentials-missing"]) { display: none; }
+
+/* 나스닥100 미니 차트: 시세 카드 줄 + 헤드라인 높이(86 + 8 + 56)에 맞춰 오른쪽 두 칸. */
+.central-widget-card--tv-chart {
+  position: relative;
+  grid-column: -3 / -1;
+  grid-row: 1 / span 2;
+  height: 150px;
+  min-height: 150px;
+  padding: 0;
+  overflow: hidden;
+}
+.central-widget-card--tv-chart .tradingview-widget-container,
+.central-widget-card--tv-chart .tradingview-widget-container__widget { position: absolute; inset: 0; height: 100%; }
+.central-widget-card--tv-chart > .central-widget-card__close--overlay { z-index: 3; }
+.central-widget-dock__body:has(.central-widget-card--tv-chart) > .central-widget-card--news-caption { grid-column: 1 / -3; }

@@ -593,6 +593,22 @@
     if (target) target.textContent = captionHeadline;
   }
 
+  // 트레이딩뷰 무료 미니 차트: 나스닥100 CFD, 1일 범위(5분봉) 선 차트.
+  function mountTvChart(card) {
+    const host = card?.querySelector('[data-tv-chart-host]');
+    if (!host || host.dataset.tvMounted === 'true') return;
+    host.dataset.tvMounted = 'true';
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-mini-symbol-overview.js';
+    script.text = JSON.stringify({
+      symbol: 'FOREXCOM:NSXUSD', width: '100%', height: '100%', locale: 'kr', dateRange: '1D',
+      colorTheme: 'dark', isTransparent: true, autosize: true, largeChartUrl: '', chartOnly: false, noTimeScale: true,
+      trendLineColor: 'rgba(242,54,69,1)', underLineColor: 'rgba(242,54,69,0.22)', underLineBottomColor: 'rgba(242,54,69,0)',
+    });
+    host.appendChild(script);
+  }
+
   function render({ preserveWorkspace = false } = {}) {
     const dock = root();
     const bodyEl = body();
@@ -627,6 +643,12 @@
         return `<article class="central-widget-card central-widget-card--news-caption" data-central-widget-id="news-caption" aria-label="헤드라인 위젯">
           <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="news-caption" onclick="window.GaemiGTPWidgetDock.remove('news-caption')" aria-label="헤드라인 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
           <div class="central-widget-card__news-caption-title" data-news-caption-title>${escapeHtml(captionHeadline)}</div>
+        </article>`;
+      }
+      if (id === 'nasdaq-chart') {
+        return `<article class="central-widget-card central-widget-card--tv-chart" data-central-widget-id="nasdaq-chart" aria-label="나스닥100 차트 위젯">
+          <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="nasdaq-chart" onclick="window.GaemiGTPWidgetDock.remove('nasdaq-chart')" aria-label="나스닥100 차트 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
+          <div class="tradingview-widget-container" data-tv-chart-host><div class="tradingview-widget-container__widget"></div></div>
         </article>`;
       }
       if (['dollar-index', 'wti'].includes(id)) {
@@ -729,6 +751,7 @@
       window.GaemiGTPNewsWidget?.mount?.();
       if (cards.has('news-feed')) cards.get('news-feed').dataset.newsMounted = 'true';
     }
+    mountTvChart(cards.get('nasdaq-chart'));
     window.GaemiGTPIndustryWidget?.mount?.();
     window.GaemiGTPTradingValueWidget?.mount?.();
     if (activeIds.includes('schedule')) window.GaemiGTPSchedule?.render?.();
