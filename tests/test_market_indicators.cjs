@@ -38,7 +38,8 @@ test('Dollar Index and WTI use the BiQuote live quote feed and existing movable 
     assert.equal(card.querySelector('.central-widget-card__kospi-title span').textContent, id === 'dollar-index' ? 'DXY 달러인덱스' : 'WTI 유가');
     assert.ok(card.querySelector('[data-market-indicator-value]'));
   }
-  for (const id of ['us-2y', 'us-10y', 'vix']) assert.equal(w.GaemiGTPWidgetCatalog[id], undefined);
+  assert.equal(w.GaemiGTPWidgetCatalog.vix, undefined);
+  for (const id of ['us-2y', 'us-10y']) assert.ok(w.GaemiGTPWidgetCatalog[id]);
 
   w.eval(readFileSync('frontend/widgets/market-indicators/market-indicators-widget.js', 'utf8'));
   await w.GaemiGTPMarketIndicators.refresh();
