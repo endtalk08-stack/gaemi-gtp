@@ -622,7 +622,7 @@ test('news widget detail displays ticker-specific issue hashtags for analyst and
   ]);
   const card = w.document.querySelector('[data-central-widget-id="news-feed"]');
   for (const [id, expected] of [
-    ['analyst:mrvl', ['목표주가하향', '투자의견유지']],
+    ['analyst:mrvl', ['목표주가 하향', '투자의견 유지']],
     ['earn:mrvl', ['실적', '실적예상치상회', 'EPS예상치상회', '매출예상치상회']]
   ]) {
     const row = card.querySelector('[data-gnw-open="' + id + '"]');

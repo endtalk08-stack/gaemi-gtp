@@ -158,7 +158,7 @@ test('own analyst and earnings news show the complete headline and plain related
   assert.deepEqual([...root.querySelectorAll('.gnw-detail-section h4')].map(n => n.textContent),
     ['관련 이슈', '관련 종목']);
   assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(n => n.textContent),
-    ['목표주가상향', '투자의견유지']);
+    ['목표주가 상향', '투자의견 유지']);
   root.querySelector('[data-gnw-back]').click();
 
   const earningsRow = root.querySelector('[data-gnw-open="legacy-earnings"]');
@@ -195,7 +195,7 @@ test('legacy own news stays in its existing stock opinion category, not 외신',
     '비티아이지 증권사가 마벨의 목표주가를 10달러에서 12달러로 20% 올렸어요. 투자의견 매수는 유지했어요.');
   assert.equal(root.querySelector('.gnw-article-body'), null);
   assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(node => node.textContent),
-    ['목표주가상향', '투자의견유지']);
+    ['목표주가 상향', '투자의견 유지']);
 });
 
 test('an empty analysis list is left blank', async (t) => {

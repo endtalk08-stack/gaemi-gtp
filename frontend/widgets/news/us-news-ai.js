@@ -132,6 +132,9 @@
       '투자의견유지', '목표주가유지', '목표주가제시', '투자의견'],
     실적: [/^실적예상치/, /^EPS예상치/, /^매출예상치/, '실적']
   };
+  // Shown with a space: '목표주가상향' -> '목표주가 상향', '신규투자의견' -> '신규 투자의견'.
+  const spaceAnalystTag = tag => tag === '신규투자의견' ? '신규 투자의견'
+    : String(tag || '').replace(/^(목표주가|투자의견)(상향|하향|유지|제시)$/, '$1 $2');
   function ownTag(category, issues) {
     const tags = (Array.isArray(issues) ? issues : []).map(tag => String(tag || '').replace(/^#+/, '').trim()).filter(Boolean);
     const order = OWN_TAG_ORDER[category];
@@ -151,7 +154,7 @@
       const time = Date.parse(row.published_at);
       return Number.isFinite(time) && time <= now && now - time < KEYWORD_WINDOW;
     }).sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
-      .map(row => ownTag(row.category, row.issues)).filter(Boolean);
+      .map(row => spaceAnalystTag(ownTag(row.category, row.issues))).filter(Boolean);
   }
 
   // AI representative keywords plus own-news tags, timed by generation rather than quote/session time.

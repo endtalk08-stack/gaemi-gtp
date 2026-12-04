@@ -36,7 +36,10 @@
     .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
     .replaceAll('"','&quot;').replaceAll("'",'&#039;');
   function widget() { return document.querySelector('[data-central-widget-id="news-feed"]'); }
-  const ownIssueText = value => String(value || '').replace(/^#+/, '').trim();
+  // 투자의견 tags are stored without spaces ('목표주가상향'); shown as '목표주가 상향'.
+  const spaceAnalystTag = tag => tag === '신규투자의견' ? '신규 투자의견'
+    : tag.replace(/^(목표주가|투자의견)(상향|하향|유지|제시)$/, '$1 $2');
+  const ownIssueText = value => spaceAnalystTag(String(value || '').replace(/^#+/, '').trim());
   function koreanParticle(word, kind) {
     const last = String(word || '').slice(-1);
     const code = last >= '가' && last <= '힣' ? (last.charCodeAt(0) - 0xAC00) % 28 : 0;
