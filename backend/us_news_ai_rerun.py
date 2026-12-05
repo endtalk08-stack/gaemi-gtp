@@ -1,5 +1,5 @@
 """One-off rerun (owner 2026-12-05): drop the SNDK and MSFT analyses from the site list,
-then analyse 10 stocks of the current TOP50 starting at TSLA and publish them
+then analyse 5 stocks of the current TOP50 starting at TSLA and publish them
 (same path and saved prompt as the daily analysis)."""
 import datetime as dt
 import sys
@@ -8,7 +8,7 @@ from backend import us_news_ai_daily as job
 
 DROP = {"SNDK", "MSFT"}
 START = "TSLA"
-COUNT = 10
+COUNT = 5
 
 
 def main():

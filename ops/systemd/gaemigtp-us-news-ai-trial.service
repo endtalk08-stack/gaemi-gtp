@@ -1,5 +1,5 @@
 [Unit]
-Description=One-off AI analysis rerun: 10 stocks from TSLA (owner 2026-12-05)
+Description=One-off AI analysis rerun: 5 stocks from TSLA (owner 2026-12-05)
 After=network-online.target gaemigtp-kiwoom-us-top20-https.service
 Wants=network-online.target
 
