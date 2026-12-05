@@ -44,7 +44,7 @@
   }
 
   // The same Kiwoom TOP20 list the left trading-value sidebar shows.
-  const US_TRADING_VALUE_URL = 'https://quotes.gaemigtp.com/market/trading-value?market=us';
+  const US_TRADING_VALUE_URL = '/market/trading-value?market=us';
 
   function loadUsTradingValue() {
     return fetch(US_TRADING_VALUE_URL, { cache: 'no-store' })

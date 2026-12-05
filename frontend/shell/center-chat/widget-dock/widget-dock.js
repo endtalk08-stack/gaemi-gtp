@@ -496,7 +496,7 @@
         || Date.now() - marketEtfSnapshotAt < 120000) return;
     marketEtfSnapshotAt = Date.now();
     try {
-      const response = await fetch('https://quotes.gaemigtp.com/market/us-etf-quotes', {
+      const response = await fetch('/market/us-etf-quotes', {
         signal: AbortSignal.timeout(20000)
       });
       if (!response.ok) return;

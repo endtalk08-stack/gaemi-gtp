@@ -169,7 +169,6 @@
         .finally(() => { industryPromise = null; });
       return industryPromise;
     };
-    const quoteApiBase = 'https://quotes.gaemigtp.com';
     const mapCacheTtl = 60000;
     let industryMapData = null;
     let industryMapFetchedAt = 0;
@@ -243,7 +242,7 @@
       nextEtfRateRefreshAt = Date.now() + 20000;
       etfRateRefreshInFlight = true;
       try {
-        const response = await fetch(quoteApiBase + '/market/us-industry-etf-quotes', {
+        const response = await fetch('/market/us-industry-etf-quotes', {
           cache: 'no-store'
         });
         if (!response.ok) throw new Error('industry_etf_rates_unavailable');
@@ -611,7 +610,7 @@
       industryMapPromise = (async () => {
         // Industry membership and market-cap ranking come from the existing
         // DigitalOcean Kiwoom industry endpoint. Never derive this map from TOP20.
-        const response = await fetch(quoteApiBase + '/market/us-industries?include_stocks=1&view=heatmap', {
+        const response = await fetch('/market/us-industries?include_stocks=1&view=heatmap', {
           cache: 'no-store'
         });
         if (!response.ok) throw new Error('us_industries_http_' + response.status);
@@ -924,7 +923,7 @@
       const generation = ++qqqSocketGeneration;
       let socket;
       try {
-        socket = new window.WebSocket('wss://quotes.gaemigtp.com/ws/us-live-quotes');
+        socket = new window.WebSocket(window.location.origin.replace(/^http/, 'ws') + '/ws/us-live-quotes');
       } catch (_) {
         scheduleQqqReconnect(generation);
         return;
