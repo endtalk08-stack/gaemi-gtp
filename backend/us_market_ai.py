@@ -379,10 +379,9 @@ def collect_naver(asset_id, now, *, search=None, reader=None):
             seen.add(key)
             rows.append({"title": title, "url": url, "description": _clean(row.get("description")),
                          "source": "네이버", "_published": stamp})
-    # Wrap/explainer titles first, then newest (the plain newest-6 picked midday filler).
-    rows.sort(key=lambda r: (bool(WRAP_KO.search(r["title"])), r["_published"]), reverse=True)
-    rows = rows[:NAVER_MAX]
+    # Like the stock AI: newest first (owner 2026-12-05: Naver only, same structure).
     rows.sort(key=lambda r: r["_published"], reverse=True)
+    rows = rows[:NAVER_MAX]
     try:
         if reader is None:
             from backend.services.news_detail import read_selected_article_details as reader
@@ -536,15 +535,8 @@ def analyze(asset_id, *, now, quotes, sectors, econ, stock_reasons, groq=call_gr
     if not quote:
         return {**out, "status": "no_quote"}
     if source == "naver":
+        # Naver only (owner 2026-12-05): no wire titles added.
         headlines, stats = collect_naver(asset_id, now, search=search, reader=reader)
-        if asset_id in TV_EXTRA:
-            try:
-                extra, extra_stats = collect_headlines(asset_id, now, symbol_news=symbol_news)
-            except Exception as exc:
-                print("[market-ai] tv_extra_error=" + type(exc).__name__, flush=True)
-                extra, extra_stats = [], {"kept": 0}
-            headlines = headlines + extra[:TV_EXTRA_MAX]
-            stats["tv_titles"] = len(extra[:TV_EXTRA_MAX])
     else:
         headlines, stats = collect_headlines(asset_id, now, symbol_news=symbol_news, search=search)
     out["diagnostics"] = stats

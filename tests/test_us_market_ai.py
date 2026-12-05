@@ -95,19 +95,25 @@ class MarketAiTests(unittest.TestCase):
         q = m.tv_quote("TVC:US10Y", get=lambda path: data)
         self.assertEqual((q["change"], q["change_pct"]), (-0.021, -0.41))
 
-    def test_naver_prefers_wraps_and_excludes_domestic_gold(self):
+    def test_naver_newest_first_and_excludes_domestic_gold(self):
         from email.utils import format_datetime
         def row(title, hours_ago, url):
             return {"title": title, "description": "", "link": url, "originallink": url,
                     "pubDate": format_datetime(NOW - dt.timedelta(hours=hours_ago))}
-        found = [row("금 선물 %d" % i, 1, "https://n/%d" % i) for i in range(6)]
+        found = [row("금 선물 %d" % i, 1 + i, "https://n/%d" % i) for i in range(6)]
         found += [row("오늘 금시세 금값 상승", 0.5, "https://x/1"),
                   row("국제유가·금값 마감…달러 강세에 하락", 8, "https://w/1")]
         rows, _ = m.collect_naver("gold", NOW, search=lambda q, **k: found, reader=lambda *a, **k: [])
         urls = [r["url"] for r in rows]
-        self.assertIn("https://w/1", urls)
+        self.assertEqual(urls, ["https://n/%d" % i for i in range(6)])   # newest 6, no wrap priority
         self.assertNotIn("https://x/1", urls)
-        self.assertEqual(len(rows), m.NAVER_MAX)
+
+    def test_naver_only_no_wire_titles(self):
+        quotes = {"gold": {"price": 3600, "change_pct": -1.5, "change": -50}}
+        out = m.analyze("gold", now=NOW, quotes=quotes, sectors=[], econ=[], stock_reasons=[], groq=None,
+                        symbol_news=lambda s: [item("Gold falls", 1)], search=lambda q, **k: [],
+                        reader=lambda *a, **k: [])
+        self.assertEqual(out["status"], "no_news")
 
     def test_dxy_skips_won_dollar_articles(self):
         from email.utils import format_datetime
