@@ -1,6 +1,3 @@
 {
-  "operation": "run",
-  "path": "ops/do-gateway/publish_ant_one_keyword_20261203.py",
-  "request_id": "publish-ant-approved-one-keyword-20261203-01",
-  "timeout": 240
+  "operation": "status"
 }
