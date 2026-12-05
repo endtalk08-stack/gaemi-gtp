@@ -1,6 +1,6 @@
 [Unit]
-Description=gaemiGTP one-off prompt trial for the US TOP5 (prints only, publishes nothing)
-After=network-online.target
+Description=gaemiGTP one-off AI analysis of the US TOP50 now (owner request 2026-12-05, publishes to the site)
+After=network-online.target gaemigtp-kiwoom-us-top20-https.service
 Wants=network-online.target
 
 [Service]
@@ -11,8 +11,7 @@ EnvironmentFile=/etc/gaemigtp/news-worker.env
 EnvironmentFile=/var/lib/gaemigtp-news/r2.env
 Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WorkingDirectory=/opt/gaemigtp-news/app
-ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_news_ai_prompt_trial
-TimeoutStartSec=1200
+ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_news_ai_daily --force
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
