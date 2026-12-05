@@ -612,18 +612,37 @@
   // 트레이딩뷰 무료 차트: 나스닥100 CFD 일봉 캔들 차트. 카드 높이에 꽉 차게(autosize).
   function mountTvDailyChart(card) {
     const host = card?.querySelector('[data-tv-daily-host]');
-    if (!host || host.dataset.tvMounted === 'true') return;
+    const input = card?.querySelector('[data-tv-daily-symbol]');
+    if (!host || !input || host.dataset.tvMounted === 'true') return;
     host.dataset.tvMounted = 'true';
-    const script = document.createElement('script');
-    script.async = true;
-    script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
-    script.text = JSON.stringify({
-      autosize: true, symbol: 'FOREXCOM:NSXUSD', interval: 'D', timezone: 'Asia/Seoul', theme: 'dark',
-      style: '1', locale: 'kr', backgroundColor: 'rgba(0,0,0,0)', hide_top_toolbar: false, hide_legend: false,
-      hide_side_toolbar: true, allow_symbol_change: true, save_image: false, calendar: false,
-      withdateranges: false, support_host: 'https://www.tradingview.com',
+    let saved = '';
+    try { saved = localStorage.getItem('gaemi.dailyChart.symbol') || ''; } catch (_) {}
+    const load = (symbol) => {
+      host.innerHTML = '<div class="tradingview-widget-container__widget"></div>';
+      const script = document.createElement('script');
+      script.async = true;
+      script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
+      script.text = JSON.stringify({
+        autosize: true, symbol, interval: 'D', timezone: 'Asia/Seoul', theme: 'dark',
+        style: '1', locale: 'kr', backgroundColor: 'rgba(0,0,0,0)', hide_top_toolbar: true, hide_legend: false,
+        hide_side_toolbar: true, allow_symbol_change: false, save_image: false, calendar: false,
+        withdateranges: false, support_host: 'https://www.tradingview.com',
+      });
+      host.appendChild(script);
+    };
+    const start = /^[A-Za-z0-9:._!-]{1,30}$/.test(saved) ? saved : 'FOREXCOM:NSXUSD';
+    input.value = start === 'FOREXCOM:NSXUSD' ? '' : start;
+    load(start);
+    // 종목 입력 후 Enter: 티커(AAPL) 또는 거래소:티커(NASDAQ:AAPL). 비우면 나스닥100.
+    input.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      const raw = input.value.trim().toUpperCase();
+      const symbol = raw || 'FOREXCOM:NSXUSD';
+      if (!/^[A-Z0-9:._!-]{1,30}$/.test(symbol)) return;
+      try { localStorage.setItem('gaemi.dailyChart.symbol', symbol); } catch (_) {}
+      load(symbol);
+      input.blur();
     });
-    host.appendChild(script);
   }
 
   function render({ preserveWorkspace = false } = {}) {
@@ -673,6 +692,7 @@
         return `<article class="central-widget-card central-widget-card--tv-chart central-widget-card--tv-daily" data-central-widget-id="daily-chart" aria-label="일봉 차트 위젯">
           <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="daily-chart" onclick="window.GaemiGTPWidgetDock.remove('daily-chart')" aria-label="일봉 차트 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
           <div class="central-widget-card__tv-drag" data-widget-drag-handle="daily-chart" title="끌어서 이동" aria-hidden="true"></div>
+          <input class="central-widget-card__tv-symbol" data-tv-daily-symbol type="text" placeholder="종목 (예: AAPL)" maxlength="30" autocomplete="off" spellcheck="false" aria-label="차트 종목 입력" />
           <div class="tradingview-widget-container" data-tv-daily-host><div class="tradingview-widget-container__widget"></div></div>
         </article>`;
       }

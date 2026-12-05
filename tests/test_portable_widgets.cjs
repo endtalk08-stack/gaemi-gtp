@@ -172,7 +172,7 @@ test('plugin widgets add to their designated slots without switching away from t
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /catalog\.js\?v=20261205-daily-chart-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
-  assert.match(html, /widget-dock\.js\?v=20261205-daily-chart-v2/);
+  assert.match(html, /widget-dock\.js\?v=20261205-daily-chart-v3/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -453,7 +453,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   assert.equal(marketSidebar.includes('시장 시세'), false);
   assert.match(marketSidebar, /const rankingVisible = /);
   assert.match(html, /market-sidebar\.js\?v=20261205-industry-still-v2/);
-  assert.match(html, /widget-dock\.js\?v=20261205-daily-chart-v2/);
+  assert.match(html, /widget-dock\.js\?v=20261205-daily-chart-v3/);
   secondDom.window.close();
 });
 
