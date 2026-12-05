@@ -2,7 +2,7 @@
 달러/원, 미국 10년물), made the same way as the stock AI (backend/us_news_ai_daily.py):
 
   --collect (its own unit and timer, same times as the stock news): Naver search per asset, 24 hours
-  kept in R2 news/markets/us/{asset}.json
+  kept in R2 news/stocks/us/MKT-{ASSET}.json
   analysis: the newest 5 stored articles, bodies read without link text
   -> "대상: 이름 (기호)", "오늘 움직임: 상승/하락" and the articles, nothing else
   -> one Groq request, never asked again -> validate.
@@ -135,14 +135,14 @@ TOTAL_CHARS = 9000
 
 # -------------------------------------------------------------- collection --
 # Like the stock news (us_news_ai_daily --collect): every collection run searches Naver
-# for each asset and keeps 24 hours of articles in R2 news/markets/us/{asset}.json.
+# for each asset and keeps 24 hours of articles in R2 news/stocks/us/MKT-{ASSET}.json.
 # The analysis reads only what is stored.
 
 COLLECT_PACE_SECONDS = 10
 
 
 def market_news_key(asset_id):
-    return f"news/markets/us/{asset_id}.json"
+    return f"news/stocks/us/MKT-{asset_id.upper()}.json"  # the server uploader only accepts news/stocks|ai/us/<UPPERCASE>.json
 
 
 def read_stored_market_news(asset_id, reader=None):

@@ -100,7 +100,7 @@ class MarketAiTests(unittest.TestCase):
         kept = m.collect_asset("gold", now=NOW, search=lambda q, **k: [naver("국제 금값 하락", 1, "https://a/1")],
                                read_stored=lambda a: [old], upload=lambda payload, key: uploaded.update({key: payload}))
         self.assertEqual(kept, 1)
-        self.assertEqual([i["url"] for i in uploaded["news/markets/us/gold.json"]["items"]], ["https://a/1"])
+        self.assertEqual([i["url"] for i in uploaded["news/stocks/us/MKT-GOLD.json"]["items"]], ["https://a/1"])
 
     def test_collect_is_an_error_when_every_naver_search_fails(self):
         def failing(q, **k):
