@@ -44,6 +44,16 @@
       });
   }
 
+  // The AI keywords of one market asset ('sox', 'btc') as [{tag, at}] for the rolling tags.
+  function marketKeywordEntriesFor(asset, now = Date.now()) {
+    const item = marketItems.find(row => row && row.asset === asset && row.status === 'ok');
+    const at = Date.parse(item?.generated_at);
+    if (!item || !Number.isFinite(at) || now - at > 24 * 60 * 60 * 1000 || at - now > 300000) return [];
+    return (Array.isArray(item.keywords) ? item.keywords : [])
+      .map(k => String(k || '').replace(/^#+/, '').trim()).filter(Boolean).slice(0, 3)
+      .map(tag => ({ tag, at: item.generated_at }));
+  }
+
   // The news list re-renders when this resolves: wait for the market analysis too.
   function load() {
     return Promise.all([loadStocks(), loadMarket()]).then(([data]) => data);
@@ -300,5 +310,6 @@
   });
 
   window.GaemiGTPUsNewsAi = { load, bySymbol, get: () => snapshot, moveText, withParticle, titleText, newsItems,
-    loadIntros, introFor, keywordsFor, keywordEntriesFor, renderKeyword, renderRotating, ownTag };
+    loadIntros, introFor, keywordsFor, keywordEntriesFor, renderKeyword, renderRotating, ownTag,
+    marketKeywordEntriesFor };
 }());

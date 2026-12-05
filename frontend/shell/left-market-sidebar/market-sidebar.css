@@ -352,6 +352,18 @@
   text-align: center;
   white-space: nowrap;
 }
+.industry-map-sector-issue {
+  min-width: 0;
+  height: 14px;
+  color: var(--gtp-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 14px;
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.industry-map-sector-issue:empty { display: none; }
 .industry-map-sector-etf {
   display: block;
   max-width: 100%;
