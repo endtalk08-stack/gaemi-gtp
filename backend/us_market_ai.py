@@ -3,7 +3,7 @@
 
   --collect (its own unit and timer, same times as the stock news): Naver search per asset, 24 hours
   kept in R2 news/stocks/us/MKT-{ASSET}.json
-  analysis: the newest 10 stored articles, bodies read without link text
+  analysis: the newest 5 stored (10 for sox) articles, bodies read without link text
   -> "대상: 이름 (기호)", "오늘 움직임: 상승/하락" and the articles, nothing else
   -> one Groq request, never asked again -> validate.
 
@@ -128,7 +128,8 @@ def _clean(value):
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]*>", "", str(value or "")))).strip()
 
 
-NAVER_MAX = 10
+NAVER_MAX = 5
+NAVER_MAX_BY_ASSET = {"sox": 10}
 BODY_CHARS = 1200
 TOTAL_CHARS = 9000
 
@@ -252,7 +253,7 @@ def select_naver(asset_id, raw, now):
                      "source": "네이버", "_published": stamp})
     # Market-wrap articles first, then the newest (nothing else decides the order).
     rows.sort(key=lambda r: (bool(WRAP_TITLE.search(r["title"])), r["_published"]), reverse=True)
-    return rows[:NAVER_MAX], None
+    return rows[:NAVER_MAX_BY_ASSET.get(asset_id, NAVER_MAX)], None
 
 
 def collect_naver(asset_id, now, *, fetch=None, reader=None):
