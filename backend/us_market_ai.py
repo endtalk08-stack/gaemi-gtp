@@ -69,7 +69,7 @@ ASSETS = {
               "naver_words": re.compile("환율|원·달러|원/달러|원달러|원화", re.I)},
 }
 
-DEFAULT_ASSETS = ("nasdaq", "sp500", "dow", "sox", "btc", "us10y", "dxy", "gold", "wti", "usdkrw")
+DEFAULT_ASSETS = ("nasdaq", "sp500", "dow", "sox")   # owner 2026-12-05: only the stock indexes; the others are cancelled for now
 
 
 # ------------------------------------------------------------------ quotes --
