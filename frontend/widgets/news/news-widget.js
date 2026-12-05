@@ -42,7 +42,7 @@
   const TTS_HEALTH_ENDPOINT = 'http://127.0.0.1:7788/v1/health';
   const broadcast = {
     running: false, ready: false, queue: [], seenKeys: new Set(), processing: false,
-    audio: null, objectUrl: null, abortController: null, finishAudio: null, statusText: ''
+    audio: null, objectUrl: null, abortController: null, finishAudio: null, session: 0
   };
   function broadcastIconMarkup() {
     return broadcast.running
@@ -54,9 +54,6 @@
     return `<button type="button" class="gnw-broadcast-button" data-gnw-broadcast
       aria-label="${label}" title="${label}" aria-pressed="${broadcast.running ? 'true' : 'false'}">${broadcastIconMarkup()}</button>`;
   }
-  function broadcastStatusMarkup() {
-    return `<div class="gnw-broadcast-status" data-gnw-broadcast-status aria-live="polite"${broadcast.statusText ? '' : ' hidden'}>${escape(broadcast.statusText)}</div>`;
-  }
   function updateBroadcastUI() {
     const root = widget()?.querySelector('[data-gnw-root]');
     const button = root?.querySelector('[data-gnw-broadcast]');
@@ -67,15 +64,6 @@
       button.setAttribute('aria-pressed', broadcast.running ? 'true' : 'false');
       button.innerHTML = broadcastIconMarkup();
     }
-    const status = root?.querySelector('[data-gnw-broadcast-status]');
-    if (status) {
-      status.textContent = broadcast.statusText;
-      status.hidden = !broadcast.statusText;
-    }
-  }
-  function setBroadcastStatus(message) {
-    broadcast.statusText = String(message || '');
-    updateBroadcastUI();
   }
   // 투자의견 tags are stored without spaces ('목표주가상향'); shown as '목표주가 상향'.
   const spaceAnalystTag = tag => tag === '신규투자의견' ? '신규 투자의견'
@@ -301,10 +289,9 @@
     }).sort((a, b) => stamp(a) - stamp(b));
     if (!incoming.length) return;
     broadcast.queue.push(...incoming);
-    setBroadcastStatus('새 뉴스 ' + incoming.length + '건 도착 · M1 읽기 대기');
     void drainBroadcastQueue();
   }
-  async function speakBroadcastItem(item) {
+  async function speakBroadcastItem(item, session) {
     const text = broadcastText(item);
     if (!text) return;
     const controller = new AbortController();
@@ -327,7 +314,7 @@
       throw new Error(detail || '음성 생성 오류 (' + response.status + ')');
     }
     const blob = await response.blob();
-    if (!broadcast.running) return;
+    if (!broadcast.running || broadcast.session !== session) return;
     const objectUrl = URL.createObjectURL(blob);
     broadcast.objectUrl = objectUrl;
     const audio = new Audio(objectUrl);
@@ -367,40 +354,33 @@
   async function drainBroadcastQueue() {
     if (broadcast.processing || !broadcast.running || !broadcast.ready) return;
     broadcast.processing = true;
+    const session = broadcast.session;
     try {
-      while (broadcast.running && broadcast.queue.length) {
+      while (broadcast.running && broadcast.session === session && broadcast.queue.length) {
         const item = broadcast.queue.shift();
-        const title = String(item?.title || item?.body || item?.summary || '새 뉴스')
-          .replace(/\s+/g, ' ').trim().slice(0, 42);
-        setBroadcastStatus('새 뉴스 읽는 중 · ' + title + ' · M1');
-        await speakBroadcastItem(item);
+        await speakBroadcastItem(item, session);
       }
     } catch (error) {
-      if (broadcast.running) {
+      if (broadcast.running && broadcast.session === session) {
         broadcast.running = false;
         broadcast.ready = false;
         broadcast.queue.length = 0;
-        broadcast.statusText = error?.name === 'TypeError'
-          ? '음성 서버 연결 실패 · CMD 창과 로컬 네트워크 접근 허용을 확인하세요.'
-          : '방송 오류 · ' + (error?.message || '음성을 생성하지 못했습니다.');
+        console.warn('News voice playback failed:', error);
       }
     } finally {
       broadcast.processing = false;
-      if (broadcast.running) {
-        if (broadcast.queue.length) void drainBroadcastQueue();
-        else setBroadcastStatus('새 뉴스 대기 중 · M1');
-      } else {
-        updateBroadcastUI();
-      }
+      updateBroadcastUI();
+      if (broadcast.running && broadcast.queue.length) void drainBroadcastQueue();
     }
   }
   async function startBroadcast() {
     if (broadcast.running) return;
+    const session = ++broadcast.session;
     broadcast.running = true;
     broadcast.ready = false;
     broadcast.queue.length = 0;
     broadcast.seenKeys = new Set();
-    setBroadcastStatus('실시간 뉴스 연결 중 · M1');
+    updateBroadcastUI();
     try {
       const healthResponse = await fetch(TTS_HEALTH_ENDPOINT, {
         method: 'GET', mode: 'cors', targetAddressSpace: 'loopback'
@@ -408,21 +388,18 @@
       if (!healthResponse.ok) throw new Error('음성 서버가 응답하지 않습니다.');
       const health = await healthResponse.json();
       if (health?.status !== 'ok') throw new Error('음성 엔진이 준비되지 않았습니다.');
-      if (!broadcast.running) return;
+      if (!broadcast.running || broadcast.session !== session) return;
       await Promise.all([ai()?.load?.(), macro()?.load?.()]);
-      if (!broadcast.running) return;
+      if (!broadcast.running || broadcast.session !== session) return;
       // Mark current news as seen so only future arrivals are spoken.
       allBroadcastRows().forEach(item => broadcast.seenKeys.add(broadcastKey(item)));
       broadcast.ready = true;
-      setBroadcastStatus('새 뉴스 대기 중 · M1');
       scanIncomingNews();
     } catch (error) {
-      if (broadcast.running) {
+      if (broadcast.running && broadcast.session === session) {
         broadcast.running = false;
         broadcast.ready = false;
-        broadcast.statusText = error?.name === 'TypeError'
-          ? '음성 서버 연결 실패 · CMD 창과 로컬 네트워크 접근 허용을 확인하세요.'
-          : '방송 시작 실패 · ' + (error?.message || '음성 서버를 확인하세요.');
+        console.warn('News voice server connection failed:', error);
       }
     } finally {
       updateBroadcastUI();
@@ -430,6 +407,7 @@
   }
   function stopBroadcast() {
     if (!broadcast.running) return;
+    ++broadcast.session;
     broadcast.running = false;
     broadcast.ready = false;
     broadcast.queue.length = 0;
@@ -441,7 +419,7 @@
     const finish = broadcast.finishAudio;
     broadcast.finishAudio = null;
     finish?.();
-    setBroadcastStatus('실시간 뉴스 방송 정지');
+    updateBroadcastUI();
   }
   let aiRefreshTimer = null;
   function refreshAi() {
@@ -480,7 +458,6 @@
         ${broadcastControlMarkup()}
         <button type="button" class="gnw-close" data-central-widget-remove="news-feed" onclick="window.GaemiGTPWidgetDock.remove('news-feed')" aria-label="뉴스 위젯 닫기" title="닫기">×</button>
       </div>
-      ${broadcastStatusMarkup()}
       <div class="gnw-subcategories" role="group" aria-label="세부 분류">
         ${['종목','시장'].map(name=>[name,SUBS[name],subsOn(name)]).map(([name,group,on])=>`<div class="gnw-subgroup gnw-subgroup--${name==='종목'?'stock':'market'}${on?'':' is-off'}">${group.map((c,i)=>`${name==='종목'&&i===5?'<span class="gnw-subbreak" aria-hidden="true"></span>':''}<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}"${on?'':' disabled'}>${escape(c)}</button>`).join('')}</div>`).join('')}
       </div>
@@ -529,7 +506,6 @@
         <button type="button" class="gnw-back" data-gnw-back aria-label="뉴스 목록으로 돌아가기">←</button>
         ${broadcastControlMarkup()}
       </div>
-      ${broadcastStatusMarkup()}
       <div class="gnw-detail-card">
         ${`<h3 class="gnw-detail-title${isAiNews ? ' gnw-ai-detail-body' : ''}">${escape(isAiNews ? (item.body || item.summary || item.title) : item.title)}</h3>`}
         <div class="gnw-meta">
