@@ -619,8 +619,8 @@
     script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
     script.text = JSON.stringify({
       autosize: true, symbol: 'FOREXCOM:NSXUSD', interval: 'D', timezone: 'Asia/Seoul', theme: 'dark',
-      style: '1', locale: 'kr', backgroundColor: 'rgba(0,0,0,0)', hide_top_toolbar: true, hide_legend: false,
-      hide_side_toolbar: true, allow_symbol_change: false, save_image: false, calendar: false,
+      style: '1', locale: 'kr', backgroundColor: 'rgba(0,0,0,0)', hide_top_toolbar: false, hide_legend: false,
+      hide_side_toolbar: true, allow_symbol_change: true, save_image: false, calendar: false,
       withdateranges: false, support_host: 'https://www.tradingview.com',
     });
     host.appendChild(script);
