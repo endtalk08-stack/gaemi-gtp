@@ -77,12 +77,16 @@ test('분석 tab sits after 전체 and lists only published articles with their 
   assert.ok(!rows.some(r => /%/.test(r.querySelector('.gnw-title').textContent)));   // no change rate
 });
 
-test('news widget plays the latest AI news through the local Supertonic M1 voice', async (t) => {
+test('news widget reads only newly arriving news while live mode is on', async (t) => {
   const { root, w } = await widget(t);
   const calls = [];
   const targetSpaces = [];
   const originalFetch = w.fetch;
   w.fetch = async (url, options = {}) => {
+    if (url === 'http://127.0.0.1:7788/v1/health') {
+      targetSpaces.push(options.targetAddressSpace);
+      return { ok: true, json: async () => ({ status: 'ok' }) };
+    }
     if (url === 'http://127.0.0.1:7788/v1/tts') {
       calls.push(JSON.parse(options.body));
       targetSpaces.push(options.targetAddressSpace);
@@ -99,16 +103,36 @@ test('news widget plays the latest AI news through the local Supertonic M1 voice
     pause() {}
   };
 
+  const loader = w.GaemiGTPUsNewsAi;
+  const previousNews = loader.newsItems.bind(loader);
   const button = root.querySelector('[data-gnw-broadcast]');
-  assert.ok(button, 'broadcast play button is rendered');
+  assert.ok(button, 'live news button is rendered');
   button.click();
-  await new Promise(resolve => setTimeout(resolve, 80));
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.equal(calls.length, 0, 'existing news is marked as seen and is not read on start');
+  assert.match(root.querySelector('[data-gnw-broadcast-status]').textContent, /새 뉴스 대기 중/);
 
-  assert.equal(calls.length, 3, 'the three visible movement stories are read in sequence');
+  const incoming = [
+    { id: 'ai:newer:issue:0', category: '움직임', title: '두 번째 신규 뉴스',
+      summary: '두 번째 신규 뉴스 내용입니다.', body: '두 번째 신규 뉴스 내용입니다.',
+      source: '개미지티피', published_at: '2026-12-06T05:22:00+09:00', ai: { story: {} } },
+    { id: 'ai:newer:reason:0', category: '움직임', title: '첫 번째 신규 뉴스',
+      summary: '첫 번째 신규 뉴스 내용입니다.', body: '첫 번째 신규 뉴스 내용입니다.',
+      source: '개미지티피', published_at: '2026-12-06T05:21:00+09:00', ai: { story: {} } }
+  ];
+  loader.newsItems = () => [...previousNews(), ...incoming];
+  w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
+  await new Promise(resolve => setTimeout(resolve, 100));
+
+  assert.equal(calls.length, 2, 'both newly arriving articles are queued and spoken');
   assert.ok(calls.every(call => call.voice === 'M1' && call.lang === 'ko' && call.response_format === 'wav'));
-  assert.ok(calls.every(call => typeof call.text === 'string' && call.text.length > 0));
+  assert.match(calls[0].text, /첫 번째 신규 뉴스 내용입니다/);
+  assert.match(calls[1].text, /두 번째 신규 뉴스 내용입니다/);
   assert.ok(targetSpaces.every(space => space === 'loopback'));
-  assert.match(root.querySelector('[data-gnw-broadcast-status]').textContent, /방송 완료/);
+  assert.match(root.querySelector('[data-gnw-broadcast-status]').textContent, /새 뉴스 대기 중/);
+
+  root.querySelector('[data-gnw-broadcast]').click();
+  assert.match(root.querySelector('[data-gnw-broadcast-status]').textContent, /방송 정지/);
   assert.equal(root.querySelector('[data-gnw-broadcast]').getAttribute('aria-pressed'), 'false');
 });
 
