@@ -58,8 +58,11 @@ def _find_json_article_body(value):
 
 
 class _ArticleHTMLParser(HTMLParser):
-    def __init__(self):
+    def __init__(self, skip_links=False):
         super().__init__(convert_charrefs=True)
+        # skip_links: paragraphs inside <a> (lists of other articles) are not body text.
+        self.skip_links = skip_links
+        self.link_depth = 0
         self.article_depth = 0
         self.main_depth = 0
         self.current_paragraph = None
@@ -74,7 +77,9 @@ class _ArticleHTMLParser(HTMLParser):
     def handle_starttag(self, tag, attrs):
         tag = str(tag or "").lower()
         attrs_dict = {str(key or "").lower(): value for key, value in attrs}
-        if tag == "article":
+        if tag == "a":
+            self.link_depth += 1
+        elif tag == "article":
             self.article_depth += 1
         elif tag == "main":
             self.main_depth += 1
@@ -83,6 +88,9 @@ class _ArticleHTMLParser(HTMLParser):
             if name in {"description", "og:description", "twitter:description"} and not self.meta_description:
                 self.meta_description = _clean_text(attrs_dict.get("content"))
         elif tag == "p":
+            if self.skip_links and self.link_depth:
+                self.current_paragraph = None
+                return
             self.current_paragraph = []
             self.current_preferred = bool(self.article_depth or self.main_depth)
         elif tag == "script":
@@ -99,6 +107,8 @@ class _ArticleHTMLParser(HTMLParser):
 
     def handle_endtag(self, tag):
         tag = str(tag or "").lower()
+        if tag == "a" and self.link_depth:
+            self.link_depth -= 1
         if tag == "p" and self.current_paragraph is not None:
             paragraph = _clean_text(" ".join(self.current_paragraph))
             if len(paragraph) >= 30:
@@ -122,7 +132,7 @@ class _ArticleHTMLParser(HTMLParser):
             self.main_depth -= 1
 
 
-def _extract_article_text_with_source(payload, charset="utf-8"):
+def _extract_article_text_with_source(payload, charset="utf-8", skip_links=False):
     """Return extracted text and its HTML evidence source."""
     if not payload:
         return "", "fetch_failed"
@@ -131,7 +141,7 @@ def _extract_article_text_with_source(payload, charset="utf-8"):
     except Exception:
         source = payload.decode("utf-8", errors="replace")
 
-    parser = _ArticleHTMLParser()
+    parser = _ArticleHTMLParser(skip_links=skip_links)
     try:
         parser.feed(source)
         parser.close()
@@ -157,10 +167,11 @@ def extract_article_text(payload, charset="utf-8"):
     return _extract_article_text_with_source(payload, charset=charset)[0]
 
 
-def _read_url(url, with_source=False):
+def _read_url(url, with_source=False, skip_links=False):
     now = time.time()
+    key = ("skip_links", url) if skip_links else url
     with _CACHE_LOCK:
-        cached = _CACHE.get(url)
+        cached = _CACHE.get(key)
         if cached and now - cached[0] <= _CACHE_TTL:
             text = cached[1]
             kind = cached[2] if len(cached) > 2 else "unknown"
@@ -181,7 +192,7 @@ def _read_url(url, with_source=False):
                 return {"text": "", "source": "fetch_failed"} if with_source else ""
             charset = response.headers.get_content_charset() or "utf-8"
             payload = response.read(MAX_RESPONSE_BYTES)
-        text, kind = _extract_article_text_with_source(payload, charset=charset)
+        text, kind = _extract_article_text_with_source(payload, charset=charset, skip_links=skip_links)
     except Exception as exc:
         print(
             f"[news detail] failed url={url}: {type(exc).__name__}: {exc}",
@@ -189,7 +200,7 @@ def _read_url(url, with_source=False):
         )
 
     with _CACHE_LOCK:
-        _CACHE[url] = (now, text, kind)
+        _CACHE[key] = (now, text, kind)
     return {"text": text, "source": kind} if with_source else text
 
 
@@ -415,7 +426,7 @@ def extract_structured_article_facts(text, item, stock_name, grounded_tags=None)
     return facts
 
 
-def read_selected_article_details(items, limit=3, with_sources=False):
+def read_selected_article_details(items, limit=3, with_sources=False, skip_links=False):
     """Read selected articles; optionally retain source quality for central display."""
     source_items = list(items or [])
     empty = {"text": "", "source": "fetch_failed"}
@@ -433,8 +444,8 @@ def read_selected_article_details(items, limit=3, with_sources=False):
                 continue
             if parsed.scheme not in {"http", "https"} or not parsed.netloc:
                 continue
-            job = (pool.submit(_read_url, url, with_source=True)
-                   if with_sources else pool.submit(_read_url, url))
+            job = (pool.submit(_read_url, url, with_source=True, skip_links=skip_links)
+                   if with_sources else pool.submit(_read_url, url, skip_links=skip_links))
             jobs[job] = index
 
         for future in as_completed(jobs):
