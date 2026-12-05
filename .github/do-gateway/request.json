@@ -1,4 +1,3 @@
 {
-  "operation": "enable-timer",
-  "unit": "gaemigtp-us-market-ai.timer"
+  "operation": "status"
 }
