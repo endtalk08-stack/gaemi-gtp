@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/collect_btc_20261205.py","request_id":"collect-btc-20261205-01","timeout":120}
+{"operation":"restart","unit":"gaemigtp-us-market-ai.service"}
