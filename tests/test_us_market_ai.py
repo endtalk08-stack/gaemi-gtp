@@ -95,7 +95,7 @@ class MarketAiTests(unittest.TestCase):
         q = m.tv_quote("TVC:US10Y", get=lambda path: data)
         self.assertEqual((q["change"], q["change_pct"]), (-0.021, -0.41))
 
-    def test_naver_newest_first_and_excludes_domestic_gold(self):
+    def test_naver_newest_first(self):
         from email.utils import format_datetime
         def row(title, hours_ago, url):
             return {"title": title, "description": "", "link": url, "originallink": url,
@@ -105,8 +105,7 @@ class MarketAiTests(unittest.TestCase):
                   row("국제유가·금값 마감…달러 강세에 하락", 8, "https://w/1")]
         rows, _ = m.collect_naver("gold", NOW, search=lambda q, **k: found, reader=lambda *a, **k: [])
         urls = [r["url"] for r in rows]
-        self.assertEqual(urls, ["https://n/%d" % i for i in range(6)])   # newest 6, no wrap priority
-        self.assertNotIn("https://x/1", urls)
+        self.assertEqual(urls, ["https://x/1"] + ["https://n/%d" % i for i in range(5)])   # newest 6, no extra filter
 
     def test_naver_only_no_wire_titles(self):
         quotes = {"gold": {"price": 3600, "change_pct": -1.5, "change": -50}}

@@ -373,8 +373,7 @@ def collect_naver(asset_id, now, *, search=None, reader=None):
             key = re.sub(r"[^0-9a-z가-힣]", "", title.lower())[:24]
             if (not title or not url.startswith("http") or stamp.tzinfo is None or key in seen
                     or not since <= stamp <= now + dt.timedelta(minutes=5)
-                    or not asset["naver_words"].search(title) or NAVER_NOISE.search(title)
-                    or (asset.get("exclude") and asset["exclude"].search(title))):
+                    or not asset["naver_words"].search(title)):
                 continue
             seen.add(key)
             rows.append({"title": title, "url": url, "description": _clean(row.get("description")),
