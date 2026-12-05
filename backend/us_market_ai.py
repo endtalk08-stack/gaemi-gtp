@@ -3,7 +3,7 @@
 
   --collect (its own unit and timer, same times as the stock news): Naver search per asset, 24 hours
   kept in R2 news/stocks/us/MKT-{ASSET}.json
-  analysis: the newest 5 stored articles, bodies read without link text
+  analysis: the newest 10 stored articles, bodies read without link text
   -> "대상: 이름 (기호)", "오늘 움직임: 상승/하락" and the articles, nothing else
   -> one Groq request, never asked again -> validate.
 
@@ -128,7 +128,7 @@ def _clean(value):
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]*>", "", str(value or "")))).strip()
 
 
-NAVER_MAX = 5
+NAVER_MAX = 10
 BODY_CHARS = 1200
 TOTAL_CHARS = 9000
 
