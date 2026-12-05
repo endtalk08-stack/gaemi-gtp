@@ -1,4 +1,4 @@
 {
-  "operation": "upgrade",
-  "path": "ops/do-gateway/gaemi-do-gateway"
+  "operation": "enable-timer",
+  "unit": "gaemigtp-us-market-news.timer"
 }
