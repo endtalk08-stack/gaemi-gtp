@@ -7,15 +7,11 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "headline_keyword",
         "keywords",
         "lines",
         "source_ids"
       ],
       "properties": {
-        "headline_keyword": {
-          "type": "string"
-        },
         "keywords": {
           "type": "array",
           "items": {
