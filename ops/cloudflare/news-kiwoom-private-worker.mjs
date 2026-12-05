@@ -8,7 +8,8 @@ export default {
     if (url.origin !== "https://news-quotes.internal" || request.method !== "GET" || !routes.has(url.pathname)) {
       return new Response(null, {status: 404});
     }
-    const upstream = new URL("http://kiwoom.internal");
+    // The private binding dials loopback. This name is only the TLS certificate identity.
+    const upstream = new URL("https://quotes.gaemigtp.com");
     upstream.pathname = url.pathname;
     upstream.search = url.search;
     return env.KIWOOM.fetch(new Request(upstream, {
