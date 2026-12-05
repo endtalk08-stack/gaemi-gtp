@@ -452,7 +452,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   const marketSidebar = readFileSync('frontend/shell/left-market-sidebar/market-sidebar.js', 'utf8');
   assert.equal(marketSidebar.includes('시장 시세'), false);
   assert.match(marketSidebar, /const rankingVisible = /);
-  assert.match(html, /market-sidebar\.js\?v=20261205-sector-ai-v1/);
+  assert.match(html, /market-sidebar\.js\?v=20261205-sector-ai-v2/);
   assert.match(html, /widget-dock\.js\?v=20261205-daily-chart-v4/);
   secondDom.window.close();
 });

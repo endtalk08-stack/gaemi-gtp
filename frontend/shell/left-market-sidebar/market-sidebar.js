@@ -506,6 +506,7 @@
           };
           paintIssue();
           window.GaemiGTPUsNewsAi?.load?.().then(paintIssue);
+          heading.classList.add('industry-map-sector-with-issue');
           heading.append(issue);
         }
         const stocks = document.createElement('div');

@@ -353,15 +353,23 @@
   white-space: nowrap;
 }
 .industry-map-sector-issue {
+  grid-column: 1 / -1;
   min-width: 0;
-  height: 14px;
+  height: 18px;
   color: var(--gtp-muted);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
-  line-height: 14px;
+  line-height: 18px;
   text-align: center;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+/* Name and change on one centered line, the keyword under them (owner 2026-12-05). */
+.industry-map-sector.industry-map-sector-with-issue {
+  grid-template-columns: auto auto;
+  justify-content: center;
+  column-gap: 6px;
+  row-gap: 3px;
 }
 .industry-map-sector-issue:empty { display: none; }
 .industry-map-sector-etf {
