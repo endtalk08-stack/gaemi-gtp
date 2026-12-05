@@ -68,42 +68,10 @@ class MarketAiTests(unittest.TestCase):
         self.assertTrue(seen.get("skip_links"))
         self.assertEqual(rows[0]["body"], "가" * 400)
 
-    def test_naver_keeps_titled_articles_since_previous_close(self):
-        from email.utils import format_datetime
-        def row(title, hours_ago, url):
-            return {"title": title, "description": "요약", "link": url, "originallink": url,
-                    "pubDate": format_datetime(NOW - dt.timedelta(hours=hours_ago))}
-        found = [row("국제 금값 하락…달러 강세", 1, "https://a/1"), row("순금 한 돈 시세", 1, "https://a/2"),
-                 row("국제 금값 하락…달러 강세", 2, "https://b/1"), row("금값 오래된 기사", 40, "https://a/3"),
-                 row("엔비디아 신제품", 1, "https://a/4")]
-        rows, stats = m.collect_naver("gold", NOW, fetch=lambda a: stored(found), reader=lambda *a, **k: [])
-        self.assertEqual([r["url"] for r in rows], ["https://a/1", "https://b/1"])   # one per link, like the stock AI
-
     def test_tv_quote_uses_previous_close(self):
         data = {"data": {"data": {"lp": 5.072, "prev_close_price": 5.093, "ch": -0.021, "chp": -0.41}}}
         q = m.tv_quote("TVC:US10Y", get=lambda path: data)
         self.assertEqual((q["change"], q["change_pct"]), (-0.021, -0.41))
-
-    def test_naver_newest_first(self):
-        from email.utils import format_datetime
-        def row(title, hours_ago, url):
-            return {"title": title, "description": "", "link": url, "originallink": url,
-                    "pubDate": format_datetime(NOW - dt.timedelta(hours=hours_ago))}
-        found = [row("금 선물 %d" % i, 1 + i, "https://n/%d" % i) for i in range(6)]
-        found += [row("오늘 금시세 금값 상승", 0.5, "https://x/1"),
-                  row("국제유가·금값 마감…달러 강세에 하락", 8, "https://w/1")]
-        rows, _ = m.collect_naver("gold", NOW, fetch=lambda a: stored(found), reader=lambda *a, **k: [])
-        urls = [r["url"] for r in rows]
-        self.assertEqual(urls, ["https://x/1"] + ["https://n/%d" % i for i in range(5)])   # newest 6, no extra filter
-
-    def test_dxy_skips_won_dollar_articles(self):
-        from email.utils import format_datetime
-        def row(title, url):
-            return {"title": title, "description": "", "link": url, "originallink": url,
-                    "pubDate": format_datetime(NOW - dt.timedelta(hours=1))}
-        found = [row("원·달러 환율 1316원 마감", "https://a/1"), row("[뉴욕환시] 달러화 강세…고용지표 호조", "https://a/2")]
-        rows, _ = m.collect_naver("dxy", NOW, fetch=lambda a: stored(found), reader=lambda *a, **k: [])
-        self.assertEqual([r["url"] for r in rows], ["https://a/2"])
 
     def test_publish_uploads_ok_items_with_sources(self):
         answer = {"keywords": ["달러 강세"], "lines": ["금이 내렸어요.", "부담이 됐어요."], "source_ids": [1]}
@@ -133,6 +101,11 @@ class MarketAiTests(unittest.TestCase):
                                read_stored=lambda a: [old], upload=lambda payload, key: uploaded.update({key: payload}))
         self.assertEqual(kept, 1)
         self.assertEqual([i["url"] for i in uploaded["news/markets/us/gold.json"]["items"]], ["https://a/1"])
+
+    def test_newest_five_stored_articles_only(self):
+        found = [naver("기사 %d" % i, 1 + i, "https://n/%d" % i) for i in range(7)]
+        rows, _ = m.collect_naver("gold", NOW, fetch=lambda a: stored(found), reader=lambda *a, **k: [])
+        self.assertEqual([r["url"] for r in rows], ["https://n/%d" % i for i in range(5)])
 
 
 if __name__ == "__main__":

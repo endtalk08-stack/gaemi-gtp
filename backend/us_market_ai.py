@@ -3,8 +3,7 @@
 
   --collect (its own unit and timer, same times as the stock news): Naver search per asset, 24 hours
   kept in R2 news/markets/us/{asset}.json
-  analysis: stored articles since the previous US close whose title names the asset,
-  newest 6, bodies read without link text
+  analysis: the newest 5 stored articles, bodies read without link text
   -> "대상: 이름 (기호)", "오늘 움직임: 상승/하락" and the articles, nothing else
   -> one Groq request, never asked again -> validate.
 
@@ -129,15 +128,9 @@ def _clean(value):
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]*>", "", str(value or "")))).strip()
 
 
-NAVER_MAX = 6
+NAVER_MAX = 5
 BODY_CHARS = 1200
 TOTAL_CHARS = 9000
-
-
-def naver_since(now):
-    """Like the stock AI: articles since the previous US close."""
-    from backend.us_news_ai_daily import previous_close
-    return previous_close(now)
 
 
 # -------------------------------------------------------------- collection --
@@ -203,33 +196,27 @@ def collect(asset_ids=DEFAULT_ASSETS, *, collect_one=collect_asset, sleeper=time
 
 
 def select_naver(asset_id, raw, now):
-    """Like the stock select_articles: stored articles since the previous US close whose
-    title names the asset, one per link, newest first, the newest NAVER_MAX."""
+    """Stored articles, newest first, the newest NAVER_MAX (owner 2026-12-05: nothing else)."""
     from backend.us_news_ai_daily import published_at
-    asset = ASSETS[asset_id]
-    since = naver_since(now)
-    seen, rows = set(), []
+    rows = []
     for article in raw or []:
         if not isinstance(article, dict):
             continue
         title = str(article.get("title") or "").strip()
         url = str(article.get("url") or "").strip()
         stamp = published_at(article)
-        if (not title or not url.startswith(("https://", "http://")) or stamp is None
-                or not since <= stamp <= now + dt.timedelta(minutes=5) or url in seen
-                or not asset["naver_words"].search(title)):
+        if not title or not url or stamp is None:
             continue
-        seen.add(url)
         rows.append({"title": title, "url": url, "description": str(article.get("description") or ""),
                      "source": "네이버", "_published": stamp})
     rows.sort(key=lambda r: r["_published"], reverse=True)
-    return rows[:NAVER_MAX], since
+    return rows[:NAVER_MAX], None
 
 
 def collect_naver(asset_id, now, *, fetch=None, reader=None):
     """Stored articles for the asset (selected like the stock AI), bodies read without link text."""
     raw = (fetch or read_stored_market_news)(asset_id) or []
-    rows, since = select_naver(asset_id, raw, now)
+    rows, _ = select_naver(asset_id, raw, now)
     try:
         if reader is None:
             from backend.services.news_detail import read_selected_article_details as reader
@@ -241,7 +228,7 @@ def collect_naver(asset_id, now, *, fetch=None, reader=None):
     except Exception as exc:
         print("[market-ai] body_error=" + type(exc).__name__, flush=True)
     return rows, {"fetched": len(raw), "kept": len(rows), "bodies": sum(1 for r in rows if r.get("body")),
-                  "since": since.isoformat()}
+                  }
 
 
 # ------------------------------------------------------------------- model --
