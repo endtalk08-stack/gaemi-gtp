@@ -182,15 +182,10 @@ class MarketAiTests(unittest.TestCase):
         self.assertEqual(rows[0]["url"], "https://wrap/1")
         self.assertEqual(len(rows), 5)
 
-    def test_newest_five_stored_articles_only(self):
+    def test_newest_ten_stored_articles_only(self):
         found = [naver("금값 기사 %d" % i, 1 + i, "https://n/%d" % i) for i in range(13)]
         rows, _ = m.collect_naver("gold", NOW, fetch=lambda a: stored(found), reader=lambda *a, **k: [])
-        self.assertEqual([r["url"] for r in rows], ["https://n/%d" % i for i in range(5)])
-
-    def test_sox_takes_ten_articles(self):
-        found = [naver("필라델피아 반도체지수 급락 %d" % i, 1 + i, "https://n/%d" % i) for i in range(13)]
-        rows, _ = m.collect_naver("sox", NOW, fetch=lambda a: stored(found), reader=lambda *a, **k: [])
-        self.assertEqual(len(rows), 10)
+        self.assertEqual([r["url"] for r in rows], ["https://n/%d" % i for i in range(10)])
 
 
 if __name__ == "__main__":
