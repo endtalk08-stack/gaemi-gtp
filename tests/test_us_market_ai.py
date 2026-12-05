@@ -37,15 +37,27 @@ class MarketAiTests(unittest.TestCase):
                          "추가 긴축 우려로 미국 10년물 국채 금리 0.02%p 상승")
 
     def test_validate(self):
-        good = {"headline_keyword": "반도체주 강세", "keywords": ["반도체주 강세", "사이버보안주"],
-                "lines": ["올랐어요.", "강세를 보였어요."], "confidence": "high", "source_ids": [1]}
+        good = {"keywords": ["반도체주 강세", "사이버보안주"],
+                "lines": ["올랐어요.", "강세를 보였어요."], "source_ids": [1]}
         self.assertEqual(m.validate(good, 2), [])
-        self.assertEqual(m.validate({**good, "lines": ["올랐습니다.", "강세였다."]}, 2), [])   # loose: no haeyo check
-        self.assertEqual(m.validate({**good, "keywords": ["a", "b", "c", "d", "e"]}, 2), [])   # any count
-        self.assertIn("headline_keyword", m.validate({**good, "headline_keyword": "3.5% 급등"}, 2))
-        self.assertIn("keywords", m.validate({**good, "keywords": []}, 2))
+        self.assertEqual(m.validate({**good, "keywords": []}, 2), [])   # no reason found: allowed
         self.assertIn("lines", m.validate({**good, "lines": ["a요.", "b요.", "c요."]}, 2))
         self.assertIn("source_ids", m.validate({**good, "source_ids": [5]}, 2))
+
+    def test_no_reason_is_not_published_and_never_asked_again(self):
+        quotes = {"gold": {"price": 3600, "change_pct": -1.5, "change": -50}}
+        calls = []
+        def groq(msg):
+            calls.append(msg)
+            return {"keywords": [], "lines": [], "source_ids": []}, 100
+        out = m.analyze("gold", now=NOW, quotes=quotes, sectors=[], econ=[], stock_reasons=[],
+                        groq=groq, symbol_news=lambda s: [item("Gold falls", 1)], source="tv")
+        self.assertEqual(out["status"], "no_reason")
+        bad = m.analyze("gold", now=NOW, quotes=quotes, sectors=[], econ=[], stock_reasons=[],
+                        groq=lambda msg: (calls.append(msg) or {"keywords": ["a"], "lines": ["x"], "source_ids": []}, 10),
+                        symbol_news=lambda s: [item("Gold falls", 1)], source="tv")
+        self.assertEqual(bad["status"], "invalid")
+        self.assertEqual(len(calls), 2)   # one request each, no retry
 
     def test_message_names_the_us_subject_and_time(self):
         quotes = {"sox": {"price": 10000, "change_pct": 3.9, "change": 375}}
@@ -57,8 +69,8 @@ class MarketAiTests(unittest.TestCase):
 
     def test_analyze_ok_and_no_news(self):
         quotes = {"gold": {"price": 3600, "change_pct": -1.5, "change": -50}}
-        answer = {"headline_keyword": "달러 강세 부담", "keywords": ["달러 강세 부담", "실질금리"],
-                  "lines": ["a했어요.", "b했어요."], "confidence": "high", "source_ids": [1]}
+        answer = {"keywords": ["달러 강세 부담", "실질금리"],
+                  "lines": ["a했어요.", "b했어요."], "source_ids": [1]}
         out = m.analyze("gold", now=NOW, quotes=quotes, sectors=[], econ=[], stock_reasons=[],
                         groq=lambda msg: (answer, 100), symbol_news=lambda s: [item("Gold falls", 1)], source="tv")
         self.assertEqual(out["status"], "ok")

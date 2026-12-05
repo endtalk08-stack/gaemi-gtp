@@ -400,34 +400,26 @@ def collect_naver(asset_id, now, *, search=None, reader=None):
 # ------------------------------------------------------------------- model --
 
 SYSTEM_PROMPT = """너는 미국 시장 뉴스를 한국 개인투자자에게 쉽게 설명하는 분석가야.
-주어진 시세와 뉴스 기사만 근거로 오늘 이 대상(지수·업종·자산)이 왜 움직였는지 정리해.
+주어진 뉴스 기사만 근거로 오늘 이 대상(지수, 금, 유가, 비트코인 등)이 왜 상승 또는 하락 했는지 분석해서 규칙에 따라 한국어 해요체로 답변해
 
 규칙
 1. 반드시 지정된 JSON 형식으로만 답해. 다른 말은 쓰지 마.
-2. headline_keyword는 기사에 실제로 나온 사건·재료 중 이 대상이 움직인 가장 직접적인 이유 1개를 명사구로 써.
-   예: "AI 보안 위협", "고용지표 호조", "금리 인상 우려", "메모리 수요 둔화", "현물 ETF 자금 유출"
-   "상승", "하락", "혼조", "급락", "신고가" 같은 결과 표현이나 가격·퍼센트는 쓰지 마.
-3. keywords는 개수 제한 없이, 기사에 나온 핵심 재료·업종·종목을 짧은 명사구로 써.
-   첫째는 headline_keyword를 그대로 복사. # 기호는 넣지 마.
-4. lines는 정확히 2개, 각 1문장, 해요체, 60자 안팎.
-   - lines[0]: 이 대상이 움직인 직접 원인 (어떤 뉴스·사건 때문인지)
-   - lines[1]: 그 원인이 관련 업종·종목·자산에 어떻게 이어졌는지
-5. 등락 수치는 기사 말고 위에 준 시세 수치를 써.
-   기사에 없는 이유를 지어내지 마. 근거가 약하면 confidence를 "low"로 하고
-   lines[0]에 "뚜렷한 이유가 담긴 뉴스는 확인되지 않았어요."라고 써.
-6. 다른 대상이 주인공인 기사는 이 대상과 직접 연결될 때만 근거로 써.
-7. source_ids에는 근거로 쓴 기사 번호만 넣어."""
+2. keywords는 1~3개로 써.
+   - 키워드는 기사에 실제로 나온 사건·재료 중 가격 움직임의 가장 직접적인 이유를 명사구로 써.
+3. lines는 정확히 2개, 각 1문장, 60자 안팎.
+   - lines[0]: 대상 이름으로 시작해서, 가격이 움직인 직접 원인
+   - lines[1]: 그 원인이 대상에 어떻게 영향을 주었는지
+4. source_ids에는 근거로 쓴 기사 번호를 1개 이상 넣어. 근거가 약할 때도 가장 관련 있는 기사 번호를 넣어.
+5. 기사에서 이유를 찾지 못하면 keywords, lines, source_ids를 모두 빈 목록으로 써."""
 
 RESPONSE_SCHEMA = {
     "name": "market_move_analysis", "strict": True,
     "schema": {
         "type": "object", "additionalProperties": False,
-        "required": ["headline_keyword", "keywords", "lines", "confidence", "source_ids"],
+        "required": ["keywords", "lines", "source_ids"],
         "properties": {
-            "headline_keyword": {"type": "string"},
             "keywords": {"type": "array", "items": {"type": "string"}},
             "lines": {"type": "array", "items": {"type": "string"}},
-            "confidence": {"type": "string", "enum": ["high", "low"]},
             "source_ids": {"type": "array", "items": {"type": "integer"}},
         },
     },
@@ -510,15 +502,12 @@ RESULT_WORD = re.compile(r"(상승|하락|급등|급락|폭등|폭락|반등)$")
 
 
 def validate(result, headline_count):
-    """Loose checks only: 2 lines, a keyword without result words or numbers, valid source ids."""
+    """2 lines and valid source ids. An empty keyword list means no reason found."""
     problems = []
     if not isinstance(result, dict):
         return ["not_object"]
-    head = re.sub(r"(으로|로)$", "", str(result.get("headline_keyword") or "").strip()).strip()
-    if not head or re.search(r"\d", head) or RESULT_WORD.search(head):
-        problems.append("headline_keyword")
     tags = result.get("keywords")
-    if not isinstance(tags, list) or not tags or not all(isinstance(t, str) and t.strip() for t in tags):
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
         problems.append("keywords")
     lines = result.get("lines")
     if not isinstance(lines, list) or len(lines) != 2 or not all(isinstance(l, str) and l.strip() for l in lines):
@@ -565,21 +554,20 @@ def analyze(asset_id, *, now, quotes, sectors, econ, stock_reasons, groq=call_gr
         return {**out, "status": "no_news"}
     message = build_user_message(asset_id, quotes, sectors, econ, stock_reasons, headlines, now=now)
     out["user_message"] = message
-    tokens = 0
-    for _attempt in range(2):
-        result, used = groq(message)
-        tokens += used or 0
-        problems = validate(result, len(headlines))
-        if not problems:
-            return {**out, "status": "ok", "tokens": tokens, "title": title(asset_id, quote, result["headline_keyword"]),
-                    "headline_keyword": result["headline_keyword"].strip(),
-                    "keywords": [t.strip().lstrip("#") for t in result["keywords"]],
-                    "lines": [l.strip() for l in result["lines"]],
-                    "confidence": result.get("confidence"), "source_ids": result.get("source_ids")}
-        out.setdefault("problems", []).append(problems)
-        message += ("\n\n응답 검증 오류: " + ", ".join(problems)
-                    + "\n지정된 JSON 형식(headline_keyword 숫자·결과 표현 없음, lines 정확히 2개)에 맞춰 다시 작성해.")
-    return {**out, "status": "invalid", "tokens": tokens}
+    # One request only: a wrong answer is not asked again (owner 2026-12-05).
+    result, tokens = groq(message)
+    raw = result.get("keywords") if isinstance(result, dict) else None
+    keywords = [k.strip().lstrip("#").strip() for k in raw if isinstance(k, str) and k.strip().lstrip("#").strip()] \
+        if isinstance(raw, list) else None
+    if keywords == []:
+        # No reason in the articles (empty answer): nothing is published for this asset.
+        return {**out, "status": "no_reason", "tokens": tokens}
+    problems = validate(result, len(headlines))
+    if problems:
+        return {**out, "status": "invalid", "tokens": tokens, "problems": problems}
+    return {**out, "status": "ok", "tokens": tokens, "title": title(asset_id, quote, keywords[0]),
+            "keywords": keywords, "lines": [l.strip() for l in result["lines"]],
+            "source_ids": result.get("source_ids")}
 
 
 def dry_run(asset_ids, *, now=None, output=DRY_OUTPUT, sleeper=time.sleep):
