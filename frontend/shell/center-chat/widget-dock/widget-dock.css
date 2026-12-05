@@ -448,7 +448,7 @@
 }
 .central-widget-card--tv-chart .tradingview-widget-container,
 .central-widget-card--tv-chart .tradingview-widget-container__widget { position: absolute; inset: 0; height: 100%; }
-.central-widget-card--tv-daily { grid-column: 1 / -1; grid-row: auto; height: 420px; min-height: 420px; }
+.central-widget-card--tv-daily { height: 180px; min-height: 180px; } /* 시세 카드 두 줄(86 + 8 + 86) 높이, 오른쪽 두 칸 */
 .central-widget-card--tv-chart > .central-widget-card__close--overlay { z-index: 3; }
 .central-widget-dock__body:has(.central-widget-card--tv-chart) > .central-widget-card--news-caption { grid-column: 1 / -3; }
 /* 차트 iframe이 마우스를 가져가서 위쪽 띠를 잡아야 끌어서 옮길 수 있다. */
