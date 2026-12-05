@@ -759,3 +759,15 @@
 }
 #marketIndustryMap .industry-map-sector-name { flex: 0 0 auto; max-width: 100%; text-align: center; }
 
+
+/* 반도체·비트코인: name and change on ONE centered line, the AI keyword under them (owner 2026-12-05). */
+#marketIndustryMap .industry-map-row .industry-map-sector.industry-map-sector-with-issue {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  align-content: center;
+  align-items: center;
+  column-gap: 6px;
+  row-gap: 3px;
+}
+#marketIndustryMap .industry-map-sector-with-issue > .industry-map-sector-name { max-width: none; }
