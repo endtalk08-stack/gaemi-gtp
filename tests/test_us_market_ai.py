@@ -169,6 +169,13 @@ class MarketAiTests(unittest.TestCase):
         self.assertEqual(kept, 1)
         self.assertEqual([i["url"] for i in uploaded["news/stocks/us/MKT-GOLD.json"]["items"]], ["https://a/1"])
 
+    def test_market_wrap_articles_come_first(self):
+        found = [naver("국제유가 하락 소식 %d" % i, 1 + i, "https://n/%d" % i) for i in range(4)] + \
+                [naver("[뉴욕유가] 고용 부진에 WTI 81달러대", 20, "https://wrap/1")]
+        rows, _ = m.select_naver("wti", stored(found), NOW)
+        self.assertEqual(rows[0]["url"], "https://wrap/1")
+        self.assertEqual(len(rows), 5)
+
     def test_newest_five_stored_articles_only(self):
         found = [naver("금값 기사 %d" % i, 1 + i, "https://n/%d" % i) for i in range(7)]
         rows, _ = m.collect_naver("gold", NOW, fetch=lambda a: stored(found), reader=lambda *a, **k: [])

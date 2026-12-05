@@ -53,19 +53,19 @@ ASSETS = {
               "naver_queries": ["비트코인", "비트코인 급락", "비트코인 급등", "가상자산 시황"],
               "naver_words": re.compile("비트코인|가상자산|암호화폐|btc", re.I)},
     "us10y": {"name": "미국 10년물 국채 금리", "symbol": "US10Y", "quote": ("tv", "TVC:US10Y"),
-              "naver_queries": ["미국 국채 금리", "뉴욕채권", "미 국채 10년물"],
+              "naver_queries": ["미국 국채 금리", "뉴욕채권", "미 국채 10년물", "미 국채 금리 마감"],
               "naver_words": re.compile("미 국채|미국 국채|美 국채|美국채|뉴욕채권|10년물|국채 금리|국채금리", re.I), "unit": "%p"},
     "dxy": {"name": "달러 인덱스", "symbol": "DXY", "quote": ("tv", "TVC:DXY"),
-              "naver_queries": ["달러 인덱스", "뉴욕환시", "달러화 가치"],
+              "naver_queries": ["달러 인덱스", "뉴욕환시", "달러화 가치", "달러인덱스 마감"],
               "naver_words": re.compile("달러\\s?인덱스|달러\\s?지수|달러화|뉴욕환시|강달러|약달러|달러 강세|달러 약세", re.I)},
     "gold": {"name": "금", "symbol": "GOLD", "quote": ("tv", "TVC:GOLD"),
-              "naver_queries": ["국제 금값", "금 선물", "금값 하락", "금값 상승"],
+              "naver_queries": ["국제 금값", "금 선물", "금값 하락", "금값 상승", "뉴욕 금값 마감"],
               "naver_words": re.compile("금값|금 가격|국제 금|금 선물|금 현물|귀금속", re.I)},
     "wti": {"name": "WTI", "symbol": "USOIL", "quote": ("tv", "TVC:USOIL"),
-              "naver_queries": ["국제유가", "WTI 유가"],
+              "naver_queries": ["국제유가", "WTI 유가", "뉴욕유가", "국제유가 마감"],
               "naver_words": re.compile("유가|원유|wti|브렌트|opec", re.I)},
     "usdkrw": {"name": "달러 환율", "symbol": "USDKRW", "quote": ("tv", "FX_IDC:USDKRW"),
-              "naver_queries": ["원달러 환율", "환율 마감", "원·달러 환율", "서울외환시장"],
+              "naver_queries": ["원달러 환율", "환율 마감", "원·달러 환율", "서울외환시장", "원·달러 환율 마감"],
               "naver_words": re.compile("환율|원·달러|원/달러|원달러|원화", re.I)},
 }
 
@@ -171,6 +171,8 @@ SKIP = {
     "gold": re.compile("비트코인|코인|돌반지\\s?이벤트", re.I),
 }
 NEEDS_MOVE = {"nasdaq", "sp500", "dow", "sox"}
+# The daily market-wrap articles ("[뉴욕유가] ...", "[국제유가] ...", "뉴욕증시 마감") explain the move: they come first.
+WRAP_TITLE = re.compile("^\\s*\\[(?:뉴욕|국제|해외|미국|美)[^\\]]{0,12}\\]|뉴욕\\s?(?:증시|채권|환시|유가)[^\\n]{0,12}(?:마감|종합|상보)|마감\\s?시황|해외\\s?시황", re.I)
 
 
 def title_ok(asset_id, title):
@@ -248,7 +250,8 @@ def select_naver(asset_id, raw, now):
             continue
         rows.append({"title": title, "url": url, "description": str(article.get("description") or ""),
                      "source": "네이버", "_published": stamp})
-    rows.sort(key=lambda r: r["_published"], reverse=True)
+    # Market-wrap articles first, then the newest (nothing else decides the order).
+    rows.sort(key=lambda r: (bool(WRAP_TITLE.search(r["title"])), r["_published"]), reverse=True)
     return rows[:NAVER_MAX], None
 
 
