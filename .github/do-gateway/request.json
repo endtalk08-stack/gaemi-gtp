@@ -1,5 +1,5 @@
 {
   "operation": "logs",
-  "unit": "gaemigtp-us-market-ai.service",
-  "lines": 60
+  "unit": "gaemigtp-us-news-ai.service",
+  "lines": 300
 }
