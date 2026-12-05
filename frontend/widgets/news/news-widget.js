@@ -39,10 +39,10 @@
 
   // Local Supertonic voice server: the broadcaster's own PC generates speech.
   const TTS_ENDPOINT = 'http://127.0.0.1:7788/v1/tts';
-  const BROADCAST_LIMIT = 5;
+  const TTS_HEALTH_ENDPOINT = 'http://127.0.0.1:7788/v1/health';
   const broadcast = {
-    running: false, items: [], index: 0, audio: null,
-    objectUrl: null, abortController: null, finishAudio: null, statusText: ''
+    running: false, ready: false, queue: [], seenKeys: new Set(), processing: false,
+    audio: null, objectUrl: null, abortController: null, finishAudio: null, statusText: ''
   };
   function broadcastIconMarkup() {
     return broadcast.running
@@ -50,7 +50,7 @@
       : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"></path></svg>';
   }
   function broadcastControlMarkup() {
-    const label = broadcast.running ? 'AI 뉴스 방송 정지' : 'AI 뉴스 방송 시작';
+    const label = broadcast.running ? '실시간 뉴스 자동 읽기 정지' : '실시간 뉴스 자동 읽기 시작';
     return `<button type="button" class="gnw-broadcast-button" data-gnw-broadcast
       aria-label="${label}" title="${label}" aria-pressed="${broadcast.running ? 'true' : 'false'}">${broadcastIconMarkup()}</button>`;
   }
@@ -61,7 +61,7 @@
     const root = widget()?.querySelector('[data-gnw-root]');
     const button = root?.querySelector('[data-gnw-broadcast]');
     if (button) {
-      const label = broadcast.running ? 'AI 뉴스 방송 정지' : 'AI 뉴스 방송 시작';
+      const label = broadcast.running ? '실시간 뉴스 자동 읽기 정지' : '실시간 뉴스 자동 읽기 시작';
       button.setAttribute('aria-label', label);
       button.setAttribute('title', label);
       button.setAttribute('aria-pressed', broadcast.running ? 'true' : 'false');
@@ -273,121 +273,175 @@
     return rows.map(item=>item.ai ? renderAiListItem(item) : renderListItem(item)).join('');
   }
 
-  function broadcastText(item, index) {
+  function broadcastKey(item) {
+    const id = String(item?.id || '').trim();
+    const time = String(item?.published_at || '').trim();
+    const title = String(item?.title || item?.body || item?.summary || '').replace(/\s+/g, ' ').trim();
+    return [id, time, title].join('|');
+  }
+  function broadcastText(item) {
     const title = String(item?.title || '').replace(/\s+/g, ' ').trim();
     const detail = String(item?.ai ? (item.body || item.summary || '') : (item.summary || item.body || ''))
       .replace(/\s+/g, ' ').trim();
     const copy = item?.ai ? (detail || title) : [title, detail && detail !== title ? detail : ''].filter(Boolean).join('. ');
-    return (`${index + 1}번째 뉴스입니다. ${copy}`).slice(0, 1200).trim();
+    return copy.slice(0, 1200).trim();
   }
-  async function startBroadcast() {
-    if (broadcast.running) return;
-    const scripts = allRows().slice(0, BROADCAST_LIMIT)
-      .map((item, index) => broadcastText(item, index)).filter(Boolean);
-    if (!scripts.length) {
-      setBroadcastStatus('재생할 뉴스가 없습니다.');
-      return;
+  function allBroadcastRows() {
+    return [...currentItems(), ...(ai()?.newsItems() || [])]
+      .filter(item => item && !isBareMetric(item) && broadcastText(item))
+      .sort((a, b) => stamp(b) - stamp(a));
+  }
+  function scanIncomingNews() {
+    if (!broadcast.running || !broadcast.ready) return;
+    const incoming = allBroadcastRows().filter(item => {
+      const key = broadcastKey(item);
+      if (broadcast.seenKeys.has(key)) return false;
+      broadcast.seenKeys.add(key);
+      return true;
+    }).sort((a, b) => stamp(a) - stamp(b));
+    if (!incoming.length) return;
+    broadcast.queue.push(...incoming);
+    setBroadcastStatus('새 뉴스 ' + incoming.length + '건 도착 · M1 읽기 대기');
+    void drainBroadcastQueue();
+  }
+  async function speakBroadcastItem(item) {
+    const text = broadcastText(item);
+    if (!text) return;
+    const controller = new AbortController();
+    broadcast.abortController = controller;
+    const response = await fetch(TTS_ENDPOINT, {
+      method: 'POST',
+      mode: 'cors',
+      targetAddressSpace: 'loopback',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, voice: 'M1', lang: 'ko', response_format: 'wav' }),
+      signal: controller.signal
+    });
+    if (broadcast.abortController === controller) broadcast.abortController = null;
+    if (!response.ok) {
+      let detail = '';
+      try {
+        const payload = await response.json();
+        detail = payload?.error?.message || payload?.detail || '';
+      } catch (_) {}
+      throw new Error(detail || '음성 생성 오류 (' + response.status + ')');
     }
-    broadcast.running = true;
-    broadcast.items = scripts;
-    broadcast.index = 0;
-    setBroadcastStatus(`방송 준비 중 · ${scripts.length}건`);
+    const blob = await response.blob();
+    if (!broadcast.running) return;
+    const objectUrl = URL.createObjectURL(blob);
+    broadcast.objectUrl = objectUrl;
+    const audio = new Audio(objectUrl);
+    broadcast.audio = audio;
+    let finish = null;
+    const playback = new Promise((resolve, reject) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        if (broadcast.finishAudio === done) broadcast.finishAudio = null;
+        resolve();
+      };
+      const fail = () => {
+        if (settled) return;
+        settled = true;
+        if (broadcast.finishAudio === done) broadcast.finishAudio = null;
+        reject(new Error('음성 재생에 실패했습니다.'));
+      };
+      finish = done;
+      broadcast.finishAudio = done;
+      audio.addEventListener('ended', done, { once: true });
+      audio.addEventListener('error', fail, { once: true });
+      Promise.resolve(audio.play()).catch(fail);
+    });
     try {
-      while (broadcast.running && broadcast.index < scripts.length) {
-        const index = broadcast.index;
-        setBroadcastStatus(`방송 중 ${index + 1}/${scripts.length} · 남성 M1`);
-        const controller = new AbortController();
-        broadcast.abortController = controller;
-        const response = await fetch(TTS_ENDPOINT, {
-          method: 'POST',
-          mode: 'cors',
-          targetAddressSpace: 'loopback',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            text: scripts[index], voice: 'M1', lang: 'ko', response_format: 'wav'
-          }),
-          signal: controller.signal
-        });
-        if (!response.ok) {
-          let detail = '';
-          try {
-            const payload = await response.json();
-            detail = payload?.error?.message || payload?.detail || '';
-          } catch (_) {}
-          throw new Error(detail || `음성 생성 오류 (${response.status})`);
-        }
-        const blob = await response.blob();
-        if (!broadcast.running) break;
-        const objectUrl = URL.createObjectURL(blob);
-        broadcast.objectUrl = objectUrl;
-        const audio = new Audio(objectUrl);
-        broadcast.audio = audio;
-        await new Promise((resolve, reject) => {
-          let settled = false;
-          const done = () => {
-            if (settled) return;
-            settled = true;
-            if (broadcast.finishAudio === done) broadcast.finishAudio = null;
-            resolve();
-          };
-          const fail = () => {
-            if (settled) return;
-            settled = true;
-            if (broadcast.finishAudio === done) broadcast.finishAudio = null;
-            reject(new Error('음성 재생에 실패했습니다.'));
-          };
-          broadcast.finishAudio = done;
-          audio.addEventListener('ended', done, { once: true });
-          audio.addEventListener('error', fail, { once: true });
-          Promise.resolve(audio.play()).catch(fail);
-        });
-        if (broadcast.audio === audio) broadcast.audio = null;
-        if (broadcast.objectUrl === objectUrl) {
-          URL.revokeObjectURL(objectUrl);
-          broadcast.objectUrl = null;
-        }
-        broadcast.abortController = null;
-        broadcast.index += 1;
+      await playback;
+    } finally {
+      if (broadcast.finishAudio === finish) broadcast.finishAudio = null;
+      if (broadcast.audio === audio) broadcast.audio = null;
+      if (broadcast.objectUrl === objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+        broadcast.objectUrl = null;
       }
-      if (broadcast.running) {
-        broadcast.running = false;
-        broadcast.statusText = `방송 완료 · ${scripts.length}건`;
+    }
+  }
+  async function drainBroadcastQueue() {
+    if (broadcast.processing || !broadcast.running || !broadcast.ready) return;
+    broadcast.processing = true;
+    try {
+      while (broadcast.running && broadcast.queue.length) {
+        const item = broadcast.queue.shift();
+        const title = String(item?.title || item?.body || item?.summary || '새 뉴스')
+          .replace(/\s+/g, ' ').trim().slice(0, 42);
+        setBroadcastStatus('새 뉴스 읽는 중 · ' + title + ' · M1');
+        await speakBroadcastItem(item);
       }
     } catch (error) {
       if (broadcast.running) {
         broadcast.running = false;
+        broadcast.ready = false;
+        broadcast.queue.length = 0;
         broadcast.statusText = error?.name === 'TypeError'
-          ? '음성 서버 연결 실패 · CMD 창과 브라우저의 로컬 네트워크 접근 허용을 확인하세요.'
-          : `방송 오류 · ${error?.message || '음성을 생성하지 못했습니다.'}`;
+          ? '음성 서버 연결 실패 · CMD 창과 로컬 네트워크 접근 허용을 확인하세요.'
+          : '방송 오류 · ' + (error?.message || '음성을 생성하지 못했습니다.');
       }
     } finally {
-      broadcast.abortController?.abort();
-      broadcast.abortController = null;
-      if (broadcast.audio) {
-        try { broadcast.audio.pause(); } catch (_) {}
-        broadcast.audio = null;
+      broadcast.processing = false;
+      if (broadcast.running) {
+        if (broadcast.queue.length) void drainBroadcastQueue();
+        else setBroadcastStatus('새 뉴스 대기 중 · M1');
+      } else {
+        updateBroadcastUI();
       }
-      if (broadcast.objectUrl) {
-        URL.revokeObjectURL(broadcast.objectUrl);
-        broadcast.objectUrl = null;
+    }
+  }
+  async function startBroadcast() {
+    if (broadcast.running) return;
+    broadcast.running = true;
+    broadcast.ready = false;
+    broadcast.queue.length = 0;
+    broadcast.seenKeys = new Set();
+    setBroadcastStatus('실시간 뉴스 연결 중 · M1');
+    try {
+      const healthResponse = await fetch(TTS_HEALTH_ENDPOINT, {
+        method: 'GET', mode: 'cors', targetAddressSpace: 'loopback'
+      });
+      if (!healthResponse.ok) throw new Error('음성 서버가 응답하지 않습니다.');
+      const health = await healthResponse.json();
+      if (health?.status !== 'ok') throw new Error('음성 엔진이 준비되지 않았습니다.');
+      if (!broadcast.running) return;
+      await Promise.all([ai()?.load?.(), macro()?.load?.()]);
+      if (!broadcast.running) return;
+      // Mark current news as seen so only future arrivals are spoken.
+      allBroadcastRows().forEach(item => broadcast.seenKeys.add(broadcastKey(item)));
+      broadcast.ready = true;
+      setBroadcastStatus('새 뉴스 대기 중 · M1');
+      scanIncomingNews();
+    } catch (error) {
+      if (broadcast.running) {
+        broadcast.running = false;
+        broadcast.ready = false;
+        broadcast.statusText = error?.name === 'TypeError'
+          ? '음성 서버 연결 실패 · CMD 창과 로컬 네트워크 접근 허용을 확인하세요.'
+          : '방송 시작 실패 · ' + (error?.message || '음성 서버를 확인하세요.');
       }
-      broadcast.finishAudio?.();
-      broadcast.finishAudio = null;
-      broadcast.items = [];
+    } finally {
       updateBroadcastUI();
     }
   }
   function stopBroadcast() {
     if (!broadcast.running) return;
     broadcast.running = false;
+    broadcast.ready = false;
+    broadcast.queue.length = 0;
     broadcast.abortController?.abort();
     broadcast.abortController = null;
     if (broadcast.audio) {
       try { broadcast.audio.pause(); broadcast.audio.currentTime = 0; } catch (_) {}
     }
-    broadcast.finishAudio?.();
+    const finish = broadcast.finishAudio;
     broadcast.finishAudio = null;
-    setBroadcastStatus('방송 정지');
+    finish?.();
+    setBroadcastStatus('실시간 뉴스 방송 정지');
   }
   let aiRefreshTimer = null;
   function refreshAi() {
@@ -395,6 +449,7 @@
     Promise.all(loads).then(() => {
       // AI refresh cadence remains unchanged.
       if (detailId===null && widget()) render();
+      scanIncomingNews();
     });
   }
   let macroRefreshTimer = null;
@@ -402,6 +457,7 @@
     const load = macro()?.load?.();
     if (load) Promise.resolve(load).then(() => {
       if (detailId===null && widget()) render();
+      scanIncomingNews();
     });
   }
   function syncAiRefresh() {
@@ -497,9 +553,10 @@
   function mount() { render(); refreshAi(); refreshMacro(); syncAiRefresh(); ai()?.loadIntros?.(); }
   // Intros arrive after the first paint; refresh an open detail view.
   window.addEventListener('gaemi:us-company-intros',()=>{ if(detailId !== null) render(); });
+  window.addEventListener('gaemi:us-news-ai', scanIncomingNews);
   function setItems(raw) {
     items=(Array.isArray(raw)?raw:[]).map(normalize).filter(Boolean).sort((a,b)=>(Date.parse(b.published_at)||0)-(Date.parse(a.published_at)||0));
-    detailId=null;selected='전체';sub='';query='';visible=Number.MAX_SAFE_INTEGER;render();
+    detailId=null;selected='전체';sub='';query='';visible=Number.MAX_SAFE_INTEGER;render();scanIncomingNews();
   }
   document.addEventListener('click',e=>{
     const host=e.target.closest('[data-gnw-root]');
