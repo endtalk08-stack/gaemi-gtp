@@ -1,1 +1,1 @@
-{"operation":"logs","unit":"gaemigtp-us-market-news.service","lines":30}
+{"operation":"restart","unit":"gaemigtp-us-market-ai.service"}
