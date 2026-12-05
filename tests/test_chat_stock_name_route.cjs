@@ -20,7 +20,7 @@ async function typeInChat(query) {
   const calls = [];
   const charts = [];
   win.fetch = async (url) => {
-    assert.equal(url, 'https://quotes.gaemigtp.com/market/trading-value?market=us');
+    assert.equal(url, '/market/trading-value?market=us');
     return { ok: true, json: async () => ({ ok: true, items }) };
   };
   win.GaemiGTPApp = { requestStock: (name, selection) => calls.push({ name, selection }) };

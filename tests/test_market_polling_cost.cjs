@@ -22,7 +22,7 @@ const flush=()=>new Promise(r=>setImmediate(r));
  chart=true;intervals[0]();await flush();
  // The no-price ranking never opens the quote socket; only the chart does.
  assert.equal(sockets.length,1);
- assert.equal(sockets.at(-1).url,'wss://quotes.gaemigtp.com/ws/us-live-quotes');
+ assert.equal(sockets.at(-1).url,'ws://local/ws/us-live-quotes');
  assert.equal(calls.filter(x=>x.includes('/market/us-top100')).length,2);
  assert(!calls.some(url=>url.includes('/market/us-live-quotes')));
  sockets.at(-1).onmessage({data:JSON.stringify({type:'quotes',items:[

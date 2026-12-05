@@ -99,7 +99,7 @@ jobs:
           grep -Fq '.industry-map-sector.is-down' frontend/shell/left-market-sidebar/market-sidebar.css
           grep -Fq '.industry-map-stock.is-up' frontend/shell/left-market-sidebar/market-sidebar.css
           grep -Fq '.industry-map-stock.is-down' frontend/shell/left-market-sidebar/market-sidebar.css
-          grep -Fq 'wss://quotes.gaemigtp.com/ws/us-live-quotes' frontend/shell/left-market-sidebar/market-sidebar.js
+          grep -Fq '/ws/us-live-quotes' frontend/shell/left-market-sidebar/market-sidebar.js
           grep -Fq "window.addEventListener('gaemi:qqq-quote', onQqqQuote)" frontend/shell/center-chat/widget-dock/widget-dock.js
           grep -Fq "window.addEventListener('gaemi:night-futures-quote', onNightFuturesQuote)" frontend/shell/center-chat/widget-dock/widget-dock.js
           grep -Fq "message?.type === 'night-futures-quote'" frontend/shell/left-market-sidebar/market-sidebar.js

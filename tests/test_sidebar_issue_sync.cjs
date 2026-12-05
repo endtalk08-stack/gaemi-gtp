@@ -184,7 +184,7 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
     if (url === '/stocks/us/instruments.json') {
       return { ok: true, json: async () => ({ ok: true, items: [] }) };
     }
-    if (url === 'https://quotes.gaemigtp.com/market/us-industries?include_stocks=1&view=heatmap') {
+    if (url === '/market/us-industries?include_stocks=1&view=heatmap') {
       return { ok: true, json: async () => ({
         ok: true, source: 'kiwoom:usa10101+usa23000', sort: 'marketcap',
         items: [
@@ -306,7 +306,7 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   app.industryTab.click();
   await flush();
   assert.ok(app.calls.slice(callsBeforeTab).some((call) =>
-    call.url === 'https://quotes.gaemigtp.com/market/us-industries?include_stocks=1&view=heatmap'));
+    call.url === '/market/us-industries?include_stocks=1&view=heatmap'));
   assert.equal(app.calls.slice(callsBeforeTab).some((call) =>
     call.url === '/market/us-top100'), false);
   // 유틸리티·부동산·소재 removed: no stock in the trading-value TOP100.
