@@ -362,6 +362,14 @@ def meaningful_keywords(words):
     return out[:3]
 
 
+def polite(result):
+    """Both lines are 해요체: every sentence ends with 요 (반말 like "~이야." fails)."""
+    lines = result.get("lines") if isinstance(result, dict) else None
+    if not isinstance(lines, list) or not lines:
+        return True   # nothing to check (an empty answer or a bad shape is handled elsewhere)
+    return all(isinstance(l, str) and re.search("요[.!?]?\\s*$", l.strip()) for l in lines)
+
+
 def validate(result, headline_count):
     """2 lines and valid source ids. An empty keyword list means no reason found."""
     problems = []
@@ -394,8 +402,13 @@ def analyze(asset_id, *, now, quotes, groq=call_groq, fetch=None, reader=None):
         return {**out, "status": "no_news"}
     message = build_user_message(asset_id, quotes, headlines)
     out["user_message"] = message
-    # One request only: a wrong answer is not asked again (owner 2026-12-05).
+    # One request; only a 반말 answer is asked once more, and still 반말 -> not published (owner 2026-12-05).
     result, tokens = groq(message)
+    if not polite(result):
+        result, more = groq(message)
+        tokens = (tokens or 0) + (more or 0)
+        if not polite(result):
+            return {**out, "status": "bad_tone", "tokens": tokens}
     raw = result.get("keywords") if isinstance(result, dict) else None
     keywords = meaningful_keywords([k for k in raw if isinstance(k, str)]) if isinstance(raw, list) else None
     if keywords == []:

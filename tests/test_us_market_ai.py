@@ -36,10 +36,28 @@ class MarketAiTests(unittest.TestCase):
         out = m.analyze("gold", now=NOW, quotes=quotes, groq=groq, fetch=lambda a: stored(news()), reader=lambda *a, **k: [])
         self.assertEqual(out["status"], "no_reason")
         bad = m.analyze("gold", now=NOW, quotes=quotes,
-                        groq=lambda msg: (calls.append(msg) or {"keywords": ["달러 강세"], "lines": ["x"], "source_ids": []}, 10),
+                        groq=lambda msg: (calls.append(msg) or {"keywords": ["달러 강세"], "lines": ["x요."], "source_ids": []}, 10),
                         fetch=lambda a: stored(news()), reader=lambda *a, **k: [])
         self.assertEqual(bad["status"], "invalid")
         self.assertEqual(len(calls), 2)   # one request each, no retry
+
+    def test_banmal_is_asked_once_more_then_dropped(self):
+        quotes = {"sp500": {"price": 7297, "change_pct": -1.47, "change": -108}}
+        found = lambda a: stored([naver("뉴욕증시 하락 마감", 1, "https://a/1")])
+        banmal = {"keywords": ["AI 수익성 우려"], "lines": ["내렸어.", "하락했어요."], "source_ids": [1]}
+        good = {"keywords": ["AI 수익성 우려"], "lines": ["내렸어요.", "하락했어요."], "source_ids": [1]}
+        calls = []
+        def twice(answers):
+            def groq(msg):
+                calls.append(msg)
+                return answers[len(calls) - 1 if len(calls) <= len(answers) else -1], 10
+            return groq
+        ok = m.analyze("sp500", now=NOW, quotes=quotes, groq=twice([banmal, good]), fetch=found, reader=lambda *a, **k: [])
+        self.assertEqual((ok["status"], len(calls)), ("ok", 2))
+        calls.clear()
+        dropped = m.analyze("sp500", now=NOW, quotes=quotes, groq=twice([banmal, banmal]), fetch=found, reader=lambda *a, **k: [])
+        self.assertEqual((dropped["status"], len(calls)), ("bad_tone", 2))
+        self.assertTrue(m.polite(good) and not m.polite(banmal))
 
     def test_message_is_like_the_stock_message(self):
         quotes = {"sox": {"price": 10000, "change_pct": 3.9, "change": 375}}
@@ -94,7 +112,7 @@ class MarketAiTests(unittest.TestCase):
         self.assertEqual(item["sources"][0]["url"], "https://a/1")
 
     def test_publish_uploads_after_each_finished_asset(self):
-        answer = {"keywords": ["금리 인상 우려"], "lines": ["a.", "b."], "source_ids": [1]}
+        answer = {"keywords": ["금리 인상 우려"], "lines": ["a요.", "b요."], "source_ids": [1]}
         counts = []
         orig = (m.fetch_quotes, m.analyze)
         m.fetch_quotes = lambda ids: {"gold": {"price": 1, "change_pct": -1.5, "change": -50},
