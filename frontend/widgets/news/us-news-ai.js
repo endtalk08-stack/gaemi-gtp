@@ -99,7 +99,9 @@
       const lines = Array.isArray(story.lines) ? story.lines.filter(Boolean) : [];
       const related = [];
       const relatedKeys = new Set();
-      [...(String(story.tag || '').startsWith('#') ? [story.tag] : []), ...(story.hashtags || [])]
+      // Every keyword the AI gave on the first story (owner 2026-12-05), after its tag.
+      const extra = !legacy && index === 0 && Array.isArray(item.keywords) ? item.keywords : [];
+      [...(String(story.tag || '').startsWith('#') ? [story.tag] : []), ...(story.hashtags || []), ...extra]
         .filter(Boolean).forEach(value => {
           const label = String(value).trim().replace(/^#?/, '#').replace(/\s+/g, ' ');
           // Compare without whitespace so compact legacy tags and spaced labels are one issue.

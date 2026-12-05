@@ -45,6 +45,11 @@ function cleanItem(raw) {
     }).filter(Boolean);
     if (!stories.length) return null;
     item.stories = stories;
+    // Every keyword the AI gave (owner 2026-12-05: all of them shown).
+    if (Array.isArray(raw.keywords)) {
+      const keywords = raw.keywords.filter(k => typeof k === 'string').map(k => k.trim().replace(/^#+/, '').trim()).filter(Boolean);
+      if (keywords.length) item.keywords = keywords;
+    }
   }
   const industry = text(raw.industry, 40);
   if (industry) item.industry = industry;
