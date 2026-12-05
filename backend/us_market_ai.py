@@ -162,14 +162,23 @@ def collect_asset(asset_id, *, search=None, read_stored=read_stored_market_news,
     if search is None:
         from backend.providers.naver_news import search_news as search
     now = now or dt.datetime.now(dt.timezone.utc)
-    fresh = []
-    for query in ASSETS[asset_id]["naver_queries"]:
-        for row in search(query, display=50, raise_on_error=False) or []:
+    fresh, failures = [], 0
+    queries = ASSETS[asset_id]["naver_queries"]
+    for query in queries:
+        try:
+            rows = search(query, display=50, raise_on_error=True) or []
+        except Exception:
+            failures += 1
+            continue
+        for row in rows:
             item = news_item({"title": _clean(row.get("title")), "description": _clean(row.get("description")),
                               "url": str(row.get("originallink") or row.get("link") or "").strip(),
                               "published_at": str(row.get("pubDate") or ""), "source": "네이버"}, now)
             if item:
                 fresh.append(item)
+    if failures == len(queries):
+        # Like the stock news: when every search failed it is an error, not "0 articles".
+        raise RuntimeError("all_naver_news_queries_failed")
     items = merge_news(read_stored(asset_id), fresh, now)
     if not items:
         return 0
@@ -240,11 +249,11 @@ SYSTEM_PROMPT = """너는 미국 시장 뉴스를 한국 개인투자자에게 �
 1. 반드시 지정된 JSON 형식으로만 답해. 다른 말은 쓰지 마.
 2. keywords는 1~3개로 써.
    - 키워드는 기사에 실제로 나온 사건·재료 중 가격 움직임의 가장 직접적인 이유를 명사구로 써.
-3. lines는 정확히 2개, 각 1문장, 60자 안팎.
+3. lines는 정확히 2개, 각 1문장, 해요체.
    - lines[0]: 대상 이름으로 시작해서, 가격이 움직인 직접 원인
    - lines[1]: 그 원인이 대상에 어떻게 영향을 주었는지
 4. source_ids에는 근거로 쓴 기사 번호를 1개 이상 넣어. 근거가 약할 때도 가장 관련 있는 기사 번호를 넣어.
-5. 기사에서 이유를 찾지 못하면 keywords, lines, source_ids를 모두 빈 목록으로 써."""
+5. 기사에서 이 대상이 상승 또는 하락한 이유를 찾지 못하면 keywords, lines, source_ids를 모두 빈 목록으로 써."""
 
 RESPONSE_SCHEMA = {
     "name": "market_move_analysis", "strict": True,

@@ -102,6 +102,27 @@ class MarketAiTests(unittest.TestCase):
         self.assertEqual(kept, 1)
         self.assertEqual([i["url"] for i in uploaded["news/markets/us/gold.json"]["items"]], ["https://a/1"])
 
+    def test_collect_is_an_error_when_every_naver_search_fails(self):
+        def failing(q, **k):
+            raise RuntimeError("naver_down")
+        with self.assertRaisesRegex(RuntimeError, "all_naver_news_queries_failed"):
+            m.collect_asset("gold", now=NOW, search=failing, read_stored=lambda a: [], upload=lambda p, k: None)
+
+    def test_one_failed_search_is_not_an_error_when_others_work(self):
+        calls = []
+        def partly(q, **k):
+            calls.append(q)
+            if len(calls) == 1:
+                raise RuntimeError("naver_down")
+            return [naver("국제 금값 하락", 1, "https://a/1")]
+        kept = m.collect_asset("gold", now=NOW, search=partly, read_stored=lambda a: [], upload=lambda p, k: None)
+        self.assertEqual(kept, 1)
+
+    def test_prompt_matches_the_stock_prompt_rules(self):
+        self.assertIn("각 1문장, 해요체.", m.SYSTEM_PROMPT)
+        self.assertNotIn("60자", m.SYSTEM_PROMPT)
+        self.assertIn("이유를 찾지 못하면 keywords, lines, source_ids를 모두 빈 목록으로 써", m.SYSTEM_PROMPT)
+
     def test_newest_five_stored_articles_only(self):
         found = [naver("기사 %d" % i, 1 + i, "https://n/%d" % i) for i in range(7)]
         rows, _ = m.collect_naver("gold", NOW, fetch=lambda a: stored(found), reader=lambda *a, **k: [])
