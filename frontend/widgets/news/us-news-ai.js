@@ -9,6 +9,7 @@
 
   function load() {
     window.GaemiGTPUsMacroNews?.load?.();
+    loadMarket();
     if (snapshot && Date.now() - fetchedAt < TTL) return Promise.resolve(snapshot);
     if (pending) return pending;
     pending = fetch(ENDPOINT, { cache: 'no-store' })
@@ -24,6 +25,51 @@
       .catch(() => snapshot)
       .finally(() => { pending = null; });
     return pending;
+  }
+
+  // Market AI (나스닥, 금, 유가 ...): same article shape, shown in 뉴스 and on the market cards.
+  const MARKET_ENDPOINT = '/news/ai/us/market';
+  let market = [];
+  let marketAt = 0;
+  let marketPending = null;
+  function loadMarket() {
+    if (marketAt && Date.now() - marketAt < TTL) return Promise.resolve(market);
+    if (marketPending) return marketPending;
+    marketPending = fetch(MARKET_ENDPOINT, { cache: 'no-store' })
+      .then(response => (response.ok ? response.json() : null))
+      .then(data => {
+        if (data?.ok === true && Array.isArray(data.items)) {
+          const changed = JSON.stringify(data.items) !== JSON.stringify(market);
+          market = data.items.filter(row => row && typeof row.asset === 'string' &&
+            Array.isArray(row.lines) && row.lines.length && Array.isArray(row.keywords) && row.keywords.length);
+          marketAt = Date.now();
+          if (changed) window.dispatchEvent(new CustomEvent('gaemi:us-news-ai', { detail: null }));
+        }
+        return market;
+      })
+      .catch(() => market)
+      .finally(() => { marketPending = null; });
+    return marketPending;
+  }
+  function marketNewsItems() {
+    return market.map(item => ({
+      id: 'ai:market:' + item.asset, category: '시장', title: item.lines[0] || '',
+      summary: item.lines.join('\n'), body: item.lines.join('\n\n'),
+      source: '개미지티피', published_at: item.generated_at || '', time: '', url: '',
+      tickers: [], markets: [item.name], issues: item.keywords.map(k => '#' + k), industries: [],
+      ai: { ...item, story: { type: 'reason', tag: '#' + item.keywords[0], lines: item.lines, sources: item.sources } }
+    }));
+  }
+  // Market card id (or 업종 theme row) -> market AI asset.
+  const CARD_ASSET = { qqq: 'nasdaq', spy: 'sp500', dia: 'dow', gold: 'gold', wti: 'wti',
+    'us-10y': 'us10y', 'dollar-index': 'dxy', usdkrw: 'usdkrw',
+    theme_semiconductors: 'sox', theme_bitcoin: 'btc' };   // 업종 theme rows
+  function marketEntriesFor(cardId, now = Date.now()) {
+    const asset = CARD_ASSET[cardId];
+    const item = asset && market.find(row => row.asset === asset);
+    const generated = Date.parse(item?.generated_at);
+    if (!item || !Number.isFinite(generated) || generated > now || now - generated >= KEYWORD_WINDOW) return [];
+    return item.keywords.map(tag => ({ tag, at: item.generated_at }));
   }
 
   // One-sentence company intros (관련 종목 in news details), shared by every news item.
@@ -123,7 +169,7 @@
   }
 
   function newsItems() {
-    return (snapshot?.items || []).filter(item => item.status === 'ok').flatMap(asNewsItems);
+    return (snapshot?.items || []).filter(item => item.status === 'ok').flatMap(asNewsItems).concat(marketNewsItems());
   }
 
   // Own news (투자의견 / 실적) shows ONE hashtag. A change beats a hold:
@@ -258,6 +304,6 @@
     if (document.visibilityState !== 'hidden') keywordViews.forEach((view, element) => paintKeyword(element, view));
   });
 
-  window.GaemiGTPUsNewsAi = { load, bySymbol, get: () => snapshot, moveText, withParticle, titleText, newsItems,
+  window.GaemiGTPUsNewsAi = { load, loadMarket, marketEntriesFor, bySymbol, get: () => snapshot, moveText, withParticle, titleText, newsItems,
     loadIntros, introFor, keywordsFor, keywordEntriesFor, renderKeyword, renderRotating, ownTag };
 }());

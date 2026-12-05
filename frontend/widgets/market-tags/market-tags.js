@@ -46,7 +46,9 @@
     document.querySelectorAll('.central-widget-card--kospi[data-central-widget-id]').forEach(card => {
       const id = card.dataset.centralWidgetId;
       let line = card.querySelector('[data-market-tags]');
-      const tags = latest[id] || [];
+      // Market AI keywords first (owner 2026-12-05), then the 지표 tags.
+      const aiTags = window.GaemiGTPUsNewsAi?.marketEntriesFor?.(id) || [];
+      const tags = [...aiTags, ...(latest[id] || []).filter(entry => !aiTags.some(a => a.tag === entry.tag))];
       // QQQ shows its AI reason on this line; tags only when there is none.
       const reason = card.querySelector('[data-qqq-reason]');
       if (!tags.length || (reason && !reason.hidden)) { line?.remove(); return; }
@@ -75,12 +77,14 @@
 
   async function refresh() {
     const feed = window.GaemiGTPUsMacroNews;
+    window.GaemiGTPUsNewsAi?.loadMarket?.();
     if (!feed?.load) return;
     try { latest = tagsByCard(await feed.load()); } catch (_) {}
     paint();
   }
 
   window.addEventListener('gaemi:widget-change', () => { paint(); void refresh(); });
+  window.addEventListener('gaemi:us-news-ai', () => paint());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
   window.setInterval(() => { if (!document.hidden) void refresh(); }, 60000);
   window.GaemiGTPMarketTags = { refresh, paint, tagsByCard };
