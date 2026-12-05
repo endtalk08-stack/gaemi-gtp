@@ -641,7 +641,7 @@ def collect_stock(stock, *, fetch=None, read_stored=read_stored_news, upload=upl
     return len(items)
 
 
-def collect(*, top20=read_top20, collect_one=collect_stock, sleeper=time.sleep, clock=None):
+def collect(*, top20=read_top20, collect_one=collect_stock, sleeper=time.sleep, clock=None, collect_market=True):
     stocks = top20()
     if not stocks:
         raise RuntimeError("top20_unavailable")
@@ -657,6 +657,13 @@ def collect(*, top20=read_top20, collect_one=collect_stock, sleeper=time.sleep, 
             counts["failed"] += 1
             print("[us-news-collect] %s error=%s" % (stock["symbol"], type(exc).__name__), flush=True)
     print("[us-news-collect] done stocks=%d counts=%s" % (len(stocks), counts), flush=True)
+    # Market news (나스닥, 금, 유가 ...) is collected in the same run, same timer (owner 2026-12-05).
+    if collect_market:
+        try:
+            from backend.us_market_ai import collect as collect_market_news
+            collect_market_news()
+        except Exception as exc:
+            print("[us-news-collect] market_error=" + type(exc).__name__, flush=True)
     return counts
 
 

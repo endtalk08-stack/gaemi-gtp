@@ -1,8 +1,10 @@
 """Market AI analysis (나스닥, S&P500, 다우, 반도체, 비트코인, 금, WTI, 달러인덱스,
 달러/원, 미국 10년물), made the same way as the stock AI (backend/us_news_ai_daily.py):
 
-  Naver articles since the previous US close whose title names the asset, newest 6,
-  bodies read without link text
+  --collect (with the stock news collection, same timer): Naver search per asset, 24 hours
+  kept in R2 news/markets/us/{asset}.json
+  analysis: stored articles since the previous US close whose title names the asset,
+  newest 6, bodies read without link text
   -> "대상: 이름 (기호)", "오늘 움직임: 상승/하락" and the articles, nothing else
   -> one Groq request, never asked again -> validate.
 
@@ -138,35 +140,96 @@ def naver_since(now):
     return previous_close(now)
 
 
-def collect_naver(asset_id, now, *, search=None, reader=None):
-    """Newest Naver articles since the previous US close whose title names the asset, bodies read."""
-    from email.utils import parsedate_to_datetime
-    asset = ASSETS[asset_id]
+# -------------------------------------------------------------- collection --
+# Like the stock news (us_news_ai_daily --collect): every collection run searches Naver
+# for each asset and keeps 24 hours of articles in R2 news/markets/us/{asset}.json.
+# The analysis reads only what is stored.
+
+COLLECT_PACE_SECONDS = 10
+
+
+def market_news_key(asset_id):
+    return f"news/markets/us/{asset_id}.json"
+
+
+def read_stored_market_news(asset_id, reader=None):
+    from backend.us_news_ai_daily import read_r2_json
+    try:
+        data = (reader or read_r2_json)(market_news_key(asset_id))
+    except Exception as exc:
+        print("[market-news-collect] %s previous_unavailable=%s" % (asset_id, type(exc).__name__), flush=True)
+        return []
+    items = data.get("items") if isinstance(data, dict) else None
+    return items if isinstance(items, list) else []
+
+
+def collect_asset(asset_id, *, search=None, read_stored=read_stored_market_news, upload=None, now=None):
+    """Search Naver for one asset, add it to the stored 24 hours and upload. Returns the count."""
+    from backend.us_news_ai_daily import merge_news, news_item, upload_json
     if search is None:
         from backend.providers.naver_news import search_news as search
+    now = now or dt.datetime.now(dt.timezone.utc)
+    fresh = []
+    for query in ASSETS[asset_id]["naver_queries"]:
+        for row in search(query, display=50, raise_on_error=False) or []:
+            item = news_item({"title": _clean(row.get("title")), "description": _clean(row.get("description")),
+                              "url": str(row.get("originallink") or row.get("link") or "").strip(),
+                              "published_at": str(row.get("pubDate") or ""), "source": "네이버"}, now)
+            if item:
+                fresh.append(item)
+    items = merge_news(read_stored(asset_id), fresh, now)
+    if not items:
+        return 0
+    (upload or upload_json)({"ok": True, "source": "naver", "market": "US", "asset": asset_id,
+                             "name": ASSETS[asset_id]["name"], "generated_at": now.isoformat(),
+                             "count": len(items), "items": items}, market_news_key(asset_id))
+    return len(items)
+
+
+def collect(asset_ids=DEFAULT_ASSETS, *, collect_one=collect_asset, sleeper=time.sleep):
+    counts = {"ok": 0, "empty": 0, "failed": 0}
+    for index, asset_id in enumerate(asset_ids):
+        if index:
+            sleeper(COLLECT_PACE_SECONDS)
+        try:
+            kept = collect_one(asset_id)
+            counts["ok" if kept else "empty"] += 1
+            print("[market-news-collect] %s kept=%d" % (asset_id, kept), flush=True)
+        except Exception as exc:
+            counts["failed"] += 1
+            print("[market-news-collect] %s error=%s" % (asset_id, type(exc).__name__), flush=True)
+    print("[market-news-collect] done counts=%s" % counts, flush=True)
+    return counts
+
+
+def select_naver(asset_id, raw, now):
+    """Like the stock select_articles: stored articles since the previous US close whose
+    title names the asset, one per link, newest first, the newest NAVER_MAX."""
+    from backend.us_news_ai_daily import published_at
+    asset = ASSETS[asset_id]
     since = naver_since(now)
-    seen, rows, fetched = set(), [], 0
-    for query in asset["naver_queries"]:
-        found = search(query, display=50, raise_on_error=False) or []
-        fetched += len(found)
-        for row in found:
-            title = _clean(row.get("title"))
-            url = str(row.get("originallink") or row.get("link") or "").strip()
-            try:
-                stamp = parsedate_to_datetime(str(row.get("pubDate") or ""))
-            except Exception:
-                continue
-            key = re.sub(r"[^0-9a-z가-힣]", "", title.lower())[:24]
-            if (not title or not url.startswith("http") or stamp.tzinfo is None or key in seen
-                    or not since <= stamp <= now + dt.timedelta(minutes=5)
-                    or not asset["naver_words"].search(title)):
-                continue
-            seen.add(key)
-            rows.append({"title": title, "url": url, "description": _clean(row.get("description")),
-                         "source": "네이버", "_published": stamp})
-    # Like the stock AI: newest first (owner 2026-12-05: Naver only, same structure).
+    seen, rows = set(), []
+    for article in raw or []:
+        if not isinstance(article, dict):
+            continue
+        title = str(article.get("title") or "").strip()
+        url = str(article.get("url") or "").strip()
+        stamp = published_at(article)
+        if (not title or not url.startswith(("https://", "http://")) or stamp is None
+                or not since <= stamp <= now + dt.timedelta(minutes=5) or url in seen
+                or not asset["naver_words"].search(title)):
+            continue
+        seen.add(url)
+        rows.append({"title": title, "url": url, "description": str(article.get("description") or ""),
+                     "source": "네이버", "_published": stamp})
     rows.sort(key=lambda r: r["_published"], reverse=True)
-    rows = rows[:NAVER_MAX]
+    return rows[:NAVER_MAX], since
+
+
+def collect_naver(asset_id, now, *, fetch=None, reader=None):
+    """Stored articles for the asset (selected like the stock AI), bodies read without link text."""
+    raw = (fetch or read_stored_market_news)(asset_id) or []
+    rows, since = select_naver(asset_id, raw, now)
     try:
         if reader is None:
             from backend.services.news_detail import read_selected_article_details as reader
@@ -177,7 +240,7 @@ def collect_naver(asset_id, now, *, search=None, reader=None):
                 row["body"] = text[:BODY_CHARS]
     except Exception as exc:
         print("[market-ai] body_error=" + type(exc).__name__, flush=True)
-    return rows, {"fetched": fetched, "kept": len(rows), "bodies": sum(1 for r in rows if r.get("body")),
+    return rows, {"fetched": len(raw), "kept": len(rows), "bodies": sum(1 for r in rows if r.get("body")),
                   "since": since.isoformat()}
 
 
@@ -276,12 +339,12 @@ def validate(result, headline_count):
 
 # --------------------------------------------------------------------- run --
 
-def analyze(asset_id, *, now, quotes, groq=call_groq, search=None, reader=None):
+def analyze(asset_id, *, now, quotes, groq=call_groq, fetch=None, reader=None):
     quote = quotes.get(asset_id)
     out = {"asset": asset_id, "name": ASSETS[asset_id]["name"], "quote": quote}
     if not quote:
         return {**out, "status": "no_quote"}
-    headlines, stats = collect_naver(asset_id, now, search=search, reader=reader)
+    headlines, stats = collect_naver(asset_id, now, fetch=fetch, reader=reader)
     out["diagnostics"] = stats
     out["headlines"] = [{"title": h["title"], "url": h["url"], "source": h["source"], "body": bool(h.get("body")),
                          "published_at": h["_published"].isoformat()} for h in headlines]
@@ -337,13 +400,15 @@ def run(asset_ids, *, now=None, output=DRY_OUTPUT, sleeper=time.sleep, publish=F
     payload = {"dry_run": not publish, "generated_at": now.isoformat(), "model": MODEL,
                "quotes": quotes,
                "results": results}
-    output = Path(output)
-    fd, tmp = tempfile.mkstemp(dir=str(output.parent), prefix=".market-ai-", suffix=".json")
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        json.dump(payload, handle, ensure_ascii=False, indent=1)
-    os.chmod(tmp, 0o644)
-    os.replace(tmp, output)
-    if publish:
+    if not publish:
+        # --dry only: a local file for checking. --publish keeps nothing on the server.
+        output = Path(output)
+        fd, tmp = tempfile.mkstemp(dir=str(output.parent), prefix=".market-ai-", suffix=".json")
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle, ensure_ascii=False, indent=1)
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, output)
+    else:
         if upload is None:
             from backend.us_news_ai_daily import upload_json as upload
         items = [site_item(r, now.isoformat()) for r in results if r.get("status") == "ok"]
@@ -361,10 +426,13 @@ def main():
     if app_root not in sys.path:
         sys.path.insert(0, app_root)
     args = sys.argv[1:]
-    if "--dry" not in args and "--publish" not in args:
-        print("[market-ai] use --dry (local file only) or --publish (site)", flush=True)
-        return 2
     asset_ids = [a for a in args if a in ASSETS] or list(DEFAULT_ASSETS)
+    if "--collect" in args:
+        collect(asset_ids)
+        return 0
+    if "--dry" not in args and "--publish" not in args:
+        print("[market-ai] use --collect, --dry (local file only) or --publish (site)", flush=True)
+        return 2
     try:
         run(asset_ids, publish="--publish" in args)
     except Exception as exc:

@@ -513,6 +513,6 @@ class CollectTests(unittest.TestCase):
                 raise RuntimeError("boom")
             return 3
 
-        counts = job.collect(top20=lambda: stocks, collect_one=one, sleeper=sleeps.append)
+        counts = job.collect(top20=lambda: stocks, collect_one=one, sleeper=sleeps.append, collect_market=False)
         self.assertEqual(counts, {"ok": 2, "empty": 0, "failed": 1})
         self.assertEqual(sleeps, [10, 10])
