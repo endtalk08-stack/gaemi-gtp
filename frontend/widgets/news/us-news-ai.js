@@ -177,7 +177,10 @@
       normalizeSymbol(item.symbol) === normalizeSymbol(symbol)).flatMap(item => {
       const generated = Date.parse(item.generated_at);
       if (!Number.isFinite(generated) || generated > now || now - generated >= KEYWORD_WINDOW) return [];
-      const values = Array.isArray(item.stories)
+      // Every keyword the AI gave (owner 2026-12-05: one or more, all shown), else the story tags.
+      const values = Array.isArray(item.keywords) && item.keywords.length && Array.isArray(item.stories) && item.stories.length
+        ? item.keywords.map(tag => ({ tag, at: storyTime(item.stories[0], item) }))
+        : Array.isArray(item.stories)
         ? item.stories.map(story => ({ tag: story?.tag, at: storyTime(story, item) }))
         : [{ tag: item.headline_keyword || item.keywords?.[0], at: item.generated_at }];
       return values.filter(entry => typeof entry.tag === 'string')
