@@ -1,8 +1,8 @@
 [Unit]
-Description=Collect market news separately, at the same times as the stock news (01,04,07,10,13,16,19,22 New York time)
+Description=Collect market news separately, at the same times as the stock news (01,04,07,10,13,16,19,22 Korea time)
 
 [Timer]
-OnCalendar=*-*-* 01,04,07,10,13,16,19,22:00:00 America/New_York
+OnCalendar=*-*-* 01,04,07,10,13,16,19,22:00:00 Asia/Seoul
 Unit=gaemigtp-us-market-news.service
 Persistent=false
 AccuracySec=1min

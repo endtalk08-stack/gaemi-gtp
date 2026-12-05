@@ -1,8 +1,8 @@
 [Unit]
-Description=Collect the US trading-value TOP50 news at 01,04,07,10,13,16,19,22 New York time (owner 2026-12-05)
+Description=Collect the US trading-value TOP50 news at 01,04,07,10,13,16,19,22 Korea time (owner 2026-12-05)
 
 [Timer]
-OnCalendar=*-*-* 01,04,07,10,13,16,19,22:00:00 America/New_York
+OnCalendar=*-*-* 01,04,07,10,13,16,19,22:00:00 Asia/Seoul
 Unit=gaemigtp-us-news-ai.service
 Persistent=false
 AccuracySec=1min

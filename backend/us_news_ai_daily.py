@@ -1,6 +1,6 @@
 """US trading-value TOP50 news collection and daily AI move analysis (DigitalOcean).
 
-gaemigtp-us-news-ai.timer collects the TOP50 news at 01,04,07,10,13,16,19,22 New York
+gaemigtp-us-news-ai.timer collects the TOP50 news at 01,04,07,10,13,16,19,22 Korea
 time and keeps 24 hours of it in R2. Once per US trading day (not on holidays), at the
 first collection after 10:30 New York time, the AI analyses one stock every three
 minutes in trading-value order (ranks 21-50 come from the local TOP100 file):
@@ -561,7 +561,7 @@ def upload_json(payload, object_key, uploader=None):
 
 # -------------------------------------------------------------- collection --
 # Owner decision 2026-12-05: collect the trading-value TOP50 news eight times a day
-# at 01,04,07,10,13,16,19,22 New York time (the timer), and keep 24 hours of it in
+# at 01,04,07,10,13,16,19,22 Korea time (the timer), and keep 24 hours of it in
 # R2 news/stocks/us/{SYMBOL}.json (the original worker's object and item shape).
 
 NEWS_KEEP_HOURS = 24
@@ -834,7 +834,7 @@ def main():
         if "--collect" in sys.argv[1:]:
             collect(clock=lambda: dt.datetime.now(dt.timezone.utc))
             # The original AI rule: once a US trading day, at the first collection
-            # after 10:30 New York time (13:00 on this timetable). run() skips
+            # after 10:30 New York time (01:00 Korea time on this timetable). run() skips
             # weekends, US holidays and a day that already ran.
             if ai_due():
                 run(clock=lambda: dt.datetime.now(dt.timezone.utc))
