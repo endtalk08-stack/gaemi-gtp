@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"ops/systemd/gaemigtp-us-market-ai.timer","target":"ops/systemd/gaemigtp-us-market-ai.timer"}
+{"operation":"restart","unit":"gaemigtp-us-news-ai.timer"}
