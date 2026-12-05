@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/probe_market_queries_20261205.py","request_id":"probe-market-queries-20261205-01","timeout":300}
+{"operation":"run","path":"ops/do-gateway/probe_tv_news_20261205.py","request_id":"probe-tv-news-20261205-01","timeout":120}
