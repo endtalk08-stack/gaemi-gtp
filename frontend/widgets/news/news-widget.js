@@ -300,6 +300,8 @@
         broadcast.abortController = controller;
         const response = await fetch(TTS_ENDPOINT, {
           method: 'POST',
+          mode: 'cors',
+          targetAddressSpace: 'loopback',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             text: scripts[index], voice: 'M1', lang: 'ko', response_format: 'wav'
