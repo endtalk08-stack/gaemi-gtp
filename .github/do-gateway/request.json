@@ -1,1 +1,1 @@
-{"operation":"restart","unit":"gaemigtp-us-news-ai-trial.service"}
+{"operation":"run","path":"ops/do-gateway/diag_tsla_input_20261205.py","request_id":"diag-tsla-input-1","timeout":180}
