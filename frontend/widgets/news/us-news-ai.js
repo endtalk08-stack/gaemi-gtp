@@ -60,9 +60,10 @@
       ai: { ...item, story: { type: 'reason', tag: '#' + item.keywords[0], lines: item.lines, sources: item.sources } }
     }));
   }
-  // Market card id -> market AI asset.
+  // Market card id (or 업종 theme row) -> market AI asset.
   const CARD_ASSET = { qqq: 'nasdaq', spy: 'sp500', dia: 'dow', gold: 'gold', wti: 'wti',
-    'us-10y': 'us10y', 'dollar-index': 'dxy', usdkrw: 'usdkrw' };
+    'us-10y': 'us10y', 'dollar-index': 'dxy', usdkrw: 'usdkrw',
+    theme_semiconductors: 'sox', theme_bitcoin: 'btc' };   // 업종 theme rows
   function marketEntriesFor(cardId, now = Date.now()) {
     const asset = CARD_ASSET[cardId];
     const item = asset && market.find(row => row.asset === asset);

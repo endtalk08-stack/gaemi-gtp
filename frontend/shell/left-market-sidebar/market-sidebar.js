@@ -283,6 +283,23 @@
       if (!loader || !list) return;
       const applySnapshot = () => {
         list.querySelectorAll('.industry-map-row').forEach((row) => {
+          // 반도체 / 비트코인 themes: the market AI keywords under the name (owner 2026-12-05).
+          const sectorKey = row.dataset.industrySectorKey;
+          const heading = row.querySelector('.industry-map-sector');
+          if (heading && loader.marketEntriesFor) {
+            let note = heading.querySelector('.industry-map-sector-issue');
+            if (!loader.marketEntriesFor(sectorKey).length) {
+              note?.remove();
+            } else {
+              if (!note) {
+                note = document.createElement('span');
+                note.className = 'industry-map-sector-issue';
+                note.gaemiTags = () => loader.marketEntriesFor(sectorKey);
+                heading.append(note);
+              }
+              loader.renderRotating(note, note.gaemiTags);
+            }
+          }
           const stocks = row.querySelector('.industry-map-stocks');
           if (!stocks) return;
           stocks.querySelectorAll('.industry-map-stock-cell-with-issue').forEach((cell) => {

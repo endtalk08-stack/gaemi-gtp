@@ -739,3 +739,14 @@
 }
 #marketIndustryMap .industry-map-sector-name { flex: 0 0 auto; max-width: 100%; text-align: center; }
 
+
+/* Market AI keyword under the 반도체 / 비트코인 theme name (one line, rolling). */
+#marketIndustryMap .industry-map-sector-issue {
+  display: block;
+  min-width: 0;
+  color: var(--gtp-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.15;
+  text-align: center;
+}
