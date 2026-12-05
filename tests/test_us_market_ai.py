@@ -100,6 +100,26 @@ class MarketAiTests(unittest.TestCase):
         rows, _ = m.collect_naver("dxy", NOW, search=lambda q, **k: found, reader=lambda *a, **k: [])
         self.assertEqual([r["url"] for r in rows], ["https://a/2"])
 
+    def test_publish_uploads_ok_items_with_sources(self):
+        answer = {"keywords": ["달러 강세"], "lines": ["금이 내렸어요.", "부담이 됐어요."], "source_ids": [1]}
+        uploaded = {}
+        orig = (m.fetch_quotes, m.analyze)
+        m.fetch_quotes = lambda ids: {"gold": {"price": 1, "change_pct": -1.5, "change": -50}}
+        real = orig[1]
+        m.analyze = lambda a, **k: real(a, groq=lambda msg: (answer, 10),
+                                        search=lambda q, **kw: [naver("국제 금값 하락", 1, "https://a/1")],
+                                        reader=lambda *x, **kw: [], **k)
+        try:
+            import tempfile, os
+            with tempfile.TemporaryDirectory() as d:
+                m.run(["gold"], now=NOW, output=os.path.join(d, "o.json"), publish=True,
+                      upload=lambda payload, key: uploaded.update({key: payload}))
+        finally:
+            m.fetch_quotes, m.analyze = orig
+        item = uploaded["news/ai/us/MARKET.json"]["items"][0]
+        self.assertEqual((item["asset"], item["keywords"], item["change_pct"]), ("gold", ["달러 강세"], -1.5))
+        self.assertEqual(item["sources"][0]["url"], "https://a/1")
+
 
 if __name__ == "__main__":
     unittest.main()
