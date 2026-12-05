@@ -281,7 +281,8 @@ SYSTEM_PROMPT = """너는 미국 시장 뉴스를 한국 개인투자자에게 �
 규칙
 1. 반드시 지정된 JSON 형식으로만 답해. 다른 말은 쓰지 마.
 2. keywords는 1~3개로 써.
-   - 키워드는 기사에 실제로 나온 사건·재료 중 가격 움직임의 가장 직접적인 이유를 명사구로 써.
+   - 키워드는 기사에 실제로 나온 사건·재료 중 가격 움직임의 가장 직접적인 이유를 "이슈 + 시장에 주는 뜻" 형태의 짧은 명사구로 써. 예: 물가 부담, 고용 견조, 금리 인상 우려, 실적 기대.
+   - 이슈 이름만 쓰지 마. (예: "AI", "비트코인", "금리"는 안 돼)
 3. lines는 정확히 2개, 각 1문장, 해요체.
    - lines[0]: 대상 이름으로 시작해서, 가격이 움직인 직접 원인
    - lines[1]: 그 원인이 대상에 어떻게 영향을 주었는지
@@ -349,6 +350,19 @@ def call_groq(user_message, *, api_key=None, opener=urllib.request.urlopen):
     return json.loads(choice["message"]["content"]), usage.get("total_tokens")
 
 
+# A keyword is "issue + what it means for the market" ("물가 부담", "고용 견조"), like the 지표 tags.
+KEYWORD_MEANING = re.compile("(호조|부진|둔화|견조|증가|감소|부담|개선|악화|축소|확대|인상|인하|동결|상승|하락|우려|기대|압박|충격|쇼크|강세|약세|반등|급락|급등|위험|불안|훈풍|호재|악재|리스크|위협|공포)$")
+
+
+def meaningful_keywords(words):
+    out = []
+    for word in words or []:
+        word = str(word or "").strip().lstrip("#").strip()
+        if len(word.split()) >= 2 and KEYWORD_MEANING.search(word) and word not in out:
+            out.append(word)
+    return out[:3]
+
+
 def validate(result, headline_count):
     """2 lines and valid source ids. An empty keyword list means no reason found."""
     problems = []
@@ -384,8 +398,7 @@ def analyze(asset_id, *, now, quotes, groq=call_groq, fetch=None, reader=None):
     # One request only: a wrong answer is not asked again (owner 2026-12-05).
     result, tokens = groq(message)
     raw = result.get("keywords") if isinstance(result, dict) else None
-    keywords = [k.strip().lstrip("#").strip() for k in raw if isinstance(k, str) and k.strip().lstrip("#").strip()] \
-        if isinstance(raw, list) else None
+    keywords = meaningful_keywords([k for k in raw if isinstance(k, str)]) if isinstance(raw, list) else None
     if keywords == []:
         # No reason in the articles (empty answer): nothing is published for this asset.
         return {**out, "status": "no_reason", "tokens": tokens}

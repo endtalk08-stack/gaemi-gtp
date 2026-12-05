@@ -36,7 +36,7 @@ class MarketAiTests(unittest.TestCase):
         out = m.analyze("gold", now=NOW, quotes=quotes, groq=groq, fetch=lambda a: stored(news()), reader=lambda *a, **k: [])
         self.assertEqual(out["status"], "no_reason")
         bad = m.analyze("gold", now=NOW, quotes=quotes,
-                        groq=lambda msg: (calls.append(msg) or {"keywords": ["a"], "lines": ["x"], "source_ids": []}, 10),
+                        groq=lambda msg: (calls.append(msg) or {"keywords": ["달러 강세"], "lines": ["x"], "source_ids": []}, 10),
                         fetch=lambda a: stored(news()), reader=lambda *a, **k: [])
         self.assertEqual(bad["status"], "invalid")
         self.assertEqual(len(calls), 2)   # one request each, no retry
@@ -49,11 +49,11 @@ class MarketAiTests(unittest.TestCase):
 
     def test_analyze_ok_keeps_keywords_and_no_news(self):
         quotes = {"gold": {"price": 3600, "change_pct": -1.5, "change": -50}}
-        answer = {"keywords": ["달러 강세 부담", "실질금리"], "lines": ["a했어요.", "b했어요."], "source_ids": [1]}
+        answer = {"keywords": ["달러 강세 부담", "실질금리 상승"], "lines": ["a했어요.", "b했어요."], "source_ids": [1]}
         out = m.analyze("gold", now=NOW, quotes=quotes, groq=lambda msg: (answer, 100),
                         fetch=lambda a: stored([naver("국제 금값 하락", 1, "https://a/1")]), reader=lambda *a, **k: [])
         self.assertEqual(out["status"], "ok")
-        self.assertEqual(out["keywords"], ["달러 강세 부담", "실질금리"])
+        self.assertEqual(out["keywords"], ["달러 강세 부담", "실질금리 상승"])
         self.assertNotIn("title", out)
         none = m.analyze("gold", now=NOW, quotes=quotes, groq=None, fetch=lambda a: stored([]),
                          reader=lambda *a, **k: [])
@@ -94,7 +94,7 @@ class MarketAiTests(unittest.TestCase):
         self.assertEqual(item["sources"][0]["url"], "https://a/1")
 
     def test_publish_uploads_after_each_finished_asset(self):
-        answer = {"keywords": ["x"], "lines": ["a.", "b."], "source_ids": [1]}
+        answer = {"keywords": ["금리 인상 우려"], "lines": ["a.", "b."], "source_ids": [1]}
         counts = []
         orig = (m.fetch_quotes, m.analyze)
         m.fetch_quotes = lambda ids: {"gold": {"price": 1, "change_pct": -1.5, "change": -50},
@@ -168,6 +168,12 @@ class MarketAiTests(unittest.TestCase):
                                read_stored=lambda a: [old], upload=lambda p, k: uploaded.update({k: p}))
         self.assertEqual(kept, 1)
         self.assertEqual([i["url"] for i in uploaded["news/stocks/us/MKT-GOLD.json"]["items"]], ["https://a/1"])
+
+    def test_keywords_must_be_issue_plus_meaning(self):
+        self.assertEqual(m.meaningful_keywords(["물가 부담", "AI", "비트코인", "#고용 견조", "금리"]), ["물가 부담", "고용 견조"])
+        self.assertEqual(m.meaningful_keywords(["양자컴퓨터 보안"]), [])
+        self.assertEqual(m.meaningful_keywords(["비트코인 급등", "물가 부담", "금리 인상 우려", "실적 기대"]),
+                         ["비트코인 급등", "물가 부담", "금리 인상 우려"])
 
     def test_market_wrap_articles_come_first(self):
         found = [naver("국제유가 하락 소식 %d" % i, 1 + i, "https://n/%d" % i) for i in range(4)] + \
