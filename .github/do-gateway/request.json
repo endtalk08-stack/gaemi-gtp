@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/find_original_news_worker_20261205.py",
-  "request_id": "find-original-news-worker-20261205-01",
+  "path": "ops/do-gateway/find_auto_deploy_20261205.py",
+  "request_id": "find-auto-deploy-20261205-01",
   "timeout": 60
 }
