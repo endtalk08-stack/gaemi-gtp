@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/inspect_us_ai_model_20261205.py",
-  "request_id": "inspect-us-ai-model-20261205-01",
-  "timeout": 120
+  "path": "ops/do-gateway/find_original_news_worker_20261205.py",
+  "request_id": "find-original-news-worker-20261205-01",
+  "timeout": 60
 }
