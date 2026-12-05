@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/check_news_timers_20261205.py",
-  "request_id": "check-news-timers-20261205-02",
-  "timeout": 60
+  "path": "ops/do-gateway/read_us_ai_results_20261205.py",
+  "request_id": "read-us-ai-results-20261205-01",
+  "timeout": 120
 }
