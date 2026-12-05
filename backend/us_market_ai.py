@@ -400,13 +400,15 @@ def run(asset_ids, *, now=None, output=DRY_OUTPUT, sleeper=time.sleep, publish=F
     payload = {"dry_run": not publish, "generated_at": now.isoformat(), "model": MODEL,
                "quotes": quotes,
                "results": results}
-    output = Path(output)
-    fd, tmp = tempfile.mkstemp(dir=str(output.parent), prefix=".market-ai-", suffix=".json")
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        json.dump(payload, handle, ensure_ascii=False, indent=1)
-    os.chmod(tmp, 0o644)
-    os.replace(tmp, output)
-    if publish:
+    if not publish:
+        # --dry only: a local file for checking. --publish keeps nothing on the server.
+        output = Path(output)
+        fd, tmp = tempfile.mkstemp(dir=str(output.parent), prefix=".market-ai-", suffix=".json")
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle, ensure_ascii=False, indent=1)
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, output)
+    else:
         if upload is None:
             from backend.us_news_ai_daily import upload_json as upload
         items = [site_item(r, now.isoformat()) for r in results if r.get("status") == "ok"]
