@@ -1,5 +1,6 @@
 {
-  "operation": "logs",
-  "unit": "gaemigtp-us-news-ai-trial.service",
-  "lines": 200
+  "operation": "run",
+  "path": "ops/do-gateway/inspect_us_ai_model_20261205.py",
+  "request_id": "inspect-us-ai-model-20261205-01",
+  "timeout": 120
 }
