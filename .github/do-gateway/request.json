@@ -1,6 +1,1 @@
-{
-  "operation": "run",
-  "path": "ops/do-gateway/check_deployed_files_20261205.py",
-  "request_id": "check-deployed-files-20261205-01",
-  "timeout": 60
-}
+{"operation":"deploy","path":"backend/data/us/stock_move_analysis_prompt.json","target":"backend/data/us/stock_move_analysis_prompt.json"}
