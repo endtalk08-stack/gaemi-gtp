@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/replay_market_ai_20261205.py","request_id":"replay-market-ai-20261205-01","timeout":300}
+{"operation":"deploy","path":"backend/us_market_ai.py","target":"backend/us_market_ai.py"}
