@@ -1,5 +1,6 @@
 {
-  "operation": "logs",
-  "unit": "gaemigtp-us-market-news.service",
-  "lines": 40
+  "operation": "run",
+  "path": "ops/do-gateway/inspect_r2_news_uploader_20261203.py",
+  "request_id": "inspect-r2-uploader-20261205-01",
+  "timeout": 60
 }
