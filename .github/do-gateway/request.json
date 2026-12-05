@@ -1,1 +1,1 @@
-{"operation":"restart","unit":"gaemigtp-us-market-ai.service"}
+{"operation":"deploy","path":"backend/us_market_ai.py","target":"backend/us_market_ai.py"}
