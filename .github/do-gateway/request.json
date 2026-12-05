@@ -1,1 +1,1 @@
-{"operation":"logs","unit":"gaemigtp-us-news-ai-trial.service","lines":8}
+{"operation":"deploy","path":"ops/systemd/gaemigtp-us-news-ai-trial.service","target":"ops/systemd/gaemigtp-us-news-ai-trial.service"}
