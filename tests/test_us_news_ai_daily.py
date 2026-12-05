@@ -49,7 +49,7 @@ class SelectArticlesTest(unittest.TestCase):
         raw = [article(f"마이크론 기사 {i}", i, i) for i in range(1, 13)]   # 1..12 hours ago
         raw += [article("비트코인 급락", 1, 50), article("마이크론 옛 기사", 30, 51)]
         picked = job.select_articles(stock, raw, now=RUN_AT)
-        self.assertEqual([a["title"] for a in picked], [f"마이크론 기사 {i}" for i in range(1, 7)])
+        self.assertEqual([a['title'] for a in picked], ['마이크론 기사 1', '비트코인 급락', '마이크론 기사 2', '마이크론 기사 3', '마이크론 기사 4'])   # newest 5, no title check (owner)
 
     def test_window_starts_at_the_previous_us_close(self):
         # Wednesday 10:30 NY -> Tuesday 16:00 NY.
@@ -205,7 +205,7 @@ class CallGroqTest(unittest.TestCase):
             job.call_groq("msg", api_key="k", opener=opener)
         self.assertEqual(len(calls), 1)
         payload = json.loads(calls[0].data)
-        self.assertEqual(payload["model"], "openai/gpt-oss-120b")
+        self.assertEqual(payload["model"], "openai/gpt-oss-20b")
         self.assertEqual(payload["max_completion_tokens"], 1500)
         self.assertEqual(payload["response_format"]["type"], "json_schema")
 
@@ -513,6 +513,6 @@ class CollectTests(unittest.TestCase):
                 raise RuntimeError("boom")
             return 3
 
-        counts = job.collect(top20=lambda: stocks, collect_one=one, sleeper=sleeps.append, collect_market=False)
+        counts = job.collect(top20=lambda: stocks, collect_one=one, sleeper=sleeps.append)
         self.assertEqual(counts, {"ok": 2, "empty": 0, "failed": 1})
         self.assertEqual(sleeps, [10, 10])
