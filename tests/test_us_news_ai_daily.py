@@ -44,12 +44,12 @@ NEWS = {
 }
 
 class SelectArticlesTest(unittest.TestCase):
-    def test_last_24_hours_latest_ten_without_a_title_condition(self):
+    def test_last_24_hours_latest_five_without_a_title_condition(self):
         stock = {"name": "마이크론 테크놀로지", "symbol": "MU"}
         raw = [article(f"기사 {i}", i, i) for i in range(1, 13)]          # 1..12 hours ago
         raw += [article("하루 넘은 기사", 25, 50), article("요약 없음", 1, 51, description="")]
         picked = job.select_articles(stock, raw, now=RUN_AT)
-        self.assertEqual([a["title"] for a in picked], [f"기사 {i}" for i in range(1, 11)])
+        self.assertEqual([a["title"] for a in picked], [f"기사 {i}" for i in range(1, 6)])
 
     def test_window_starts_at_the_previous_us_close(self):
         # Wednesday 10:30 NY -> Tuesday 16:00 NY.
