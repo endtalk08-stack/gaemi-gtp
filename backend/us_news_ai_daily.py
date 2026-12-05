@@ -329,10 +329,15 @@ def from_approved(result, company_profile=None):
     keywords = result.get("keywords")
     lines = result.get("lines")
     keyword = ""
-    # The owner prompt (2026-12-05) does not fix the number of keywords: the first one is the tag.
-    if isinstance(keywords, list) and keywords and isinstance(keywords[0], str):
-        keyword = keywords[0].replace("#", "").strip()
-    out = {"approved": {"headline_keyword": keyword, "keywords": [keyword] if keyword else [],
+    # The owner prompt (2026-12-05) does not fix the number of keywords: all of them are kept,
+    # the first is the story tag and the rest are its hashtags.
+    words = []
+    for word in keywords if isinstance(keywords, list) else []:
+        word = str(word).replace("#", "").strip() if isinstance(word, str) else ""
+        if word and word not in words:
+            words.append(word)
+    keyword = words[0] if words else ""
+    out = {"approved": {"headline_keyword": keyword, "keywords": words,
                         "lines": lines},
            "stories": [], "company_profile": ""}
     shaped = isinstance(lines, list) and len(lines) == 3 and all(isinstance(line, str) for line in lines)
@@ -340,7 +345,8 @@ def from_approved(result, company_profile=None):
         out["company_profile"] = company_profile or lines[2].strip()
     if shaped:
         out["stories"] = [{"type": "reason", "tag": keyword, "lines": lines[:2],
-                           "hashtags": [], "source_ids": result.get("source_ids")}]
+                           "hashtags": ["#" + word for word in words[1:]],
+                           "source_ids": result.get("source_ids")}]
     problems = []
     if not keyword:
         problems.append("keyword")
