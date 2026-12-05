@@ -44,12 +44,12 @@ NEWS = {
 }
 
 class SelectArticlesTest(unittest.TestCase):
-    def test_last_24_hours_latest_five_without_a_title_condition(self):
-        stock = {"name": "마이크론 테크놀로지", "symbol": "MU"}
-        raw = [article(f"기사 {i}", i, i) for i in range(1, 13)]          # 1..12 hours ago
-        raw += [article("하루 넘은 기사", 25, 50), article("요약 없음", 1, 51, description="")]
+    def test_title_names_the_company_since_previous_close_latest_six(self):
+        stock = {"name": "마이크론", "symbol": "MU"}
+        raw = [article(f"마이크론 기사 {i}", i, i) for i in range(1, 13)]   # 1..12 hours ago
+        raw += [article("비트코인 급락", 1, 50), article("마이크론 옛 기사", 30, 51)]
         picked = job.select_articles(stock, raw, now=RUN_AT)
-        self.assertEqual([a["title"] for a in picked], [f"기사 {i}" for i in range(1, 6)])
+        self.assertEqual([a["title"] for a in picked], [f"마이크론 기사 {i}" for i in range(1, 7)])
 
     def test_window_starts_at_the_previous_us_close(self):
         # Wednesday 10:30 NY -> Tuesday 16:00 NY.
@@ -205,8 +205,8 @@ class CallGroqTest(unittest.TestCase):
             job.call_groq("msg", api_key="k", opener=opener)
         self.assertEqual(len(calls), 1)
         payload = json.loads(calls[0].data)
-        self.assertEqual(payload["model"], "openai/gpt-oss-20b")
-        self.assertEqual(payload["max_completion_tokens"], 1000)
+        self.assertEqual(payload["model"], "openai/gpt-oss-120b")
+        self.assertEqual(payload["max_completion_tokens"], 1500)
         self.assertEqual(payload["response_format"]["type"], "json_schema")
 
 
