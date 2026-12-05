@@ -39,7 +39,7 @@ from zoneinfo import ZoneInfo
 
 NEW_YORK = ZoneInfo("America/New_York")
 KST = ZoneInfo("Asia/Seoul")
-MODEL = "openai/gpt-oss-20b"      # the original analysis model (owner 2026-12-05)
+MODEL = "openai/gpt-oss-120b"     # restored: the setting of the good NVDA run (owner 2026-12-05)
 STATE_PATH = Path("/var/lib/gaemigtp-news/us-news-ai-state.json")
 RANKING_URL = "https://127.0.0.1/market/trading-value?market=us"
 RANKING_FILE = Path("/var/lib/gaemigtp-news/kiwoom-us-top20-news.json")
@@ -48,8 +48,8 @@ ANALYSIS_LIMIT = 50          # trading-value TOP50 (owner decision 2026-12-04)
 # Share classes of one company: analyse only the first (saves the daily token limit).
 SAME_COMPANY = {"GOOG": "GOOGL", "GOOGL": "GOOG"}
 SYMBOL = re.compile(r"[A-Z][A-Z0-9.-]{0,14}\Z")
-MAX_ARTICLES = 5             # latest 5 articles (owner 2026-12-05)
-BODY_CHARS = 2400            # the original analysis: 2,400 characters an article
+MAX_ARTICLES = 6             # restored: the good NVDA run (owner 2026-12-05)
+BODY_CHARS = 1200            # restored: the good NVDA run (owner 2026-12-05)
 TOTAL_CHARS = 9000           # ... and 9,000 in total
 ARTICLE_HOURS = 24           # the original analysis: articles of the last 24 hours
 PACE_SECONDS = 180           # one article every 3 minutes (Groq free tier: 8,000 tokens a minute)
@@ -226,18 +226,25 @@ def title_names(title, term):
 
 
 def select_articles(stock, raw, now=None):
-    """The original analysis: articles of the last 24 hours with a title and text, latest 10."""
+    """Restored (owner 2026-12-05, the good NVDA run): articles since the previous close
+    whose title names this company, newest first."""
     now = now or dt.datetime.now(dt.timezone.utc)
-    picked = []
+    since = previous_close(now)
+    terms = title_terms(stock)
+    seen, picked = set(), []
     for article in raw or []:
         if not isinstance(article, dict):
             continue
         title = str(article.get("title") or "").strip()
         url = str(article.get("url") or article.get("originallink") or article.get("link") or "").strip()
         stamp = published_at(article)
-        if (not title or not str(article.get("description") or "").strip() or stamp is None
-                or not dt.timedelta(0) <= now - stamp <= dt.timedelta(hours=ARTICLE_HOURS)):
+        if (not title or not url.startswith(("https://", "http://")) or stamp is None
+                or not since <= stamp <= now + dt.timedelta(minutes=5)
+                or (url or title) in seen):
             continue
+        if not any(title_names(title, term) for term in terms):
+            continue
+        seen.add(url or title)
         picked.append({**article, "title": title, "url": url, "_published": stamp})
     picked.sort(key=lambda a: a["_published"], reverse=True)
     return picked[:MAX_ARTICLES]
@@ -425,7 +432,7 @@ def call_groq(user_message, *, api_key=None, opener=urllib.request.urlopen):
     if not api_key:
         raise RuntimeError("groq_key_missing")
     payload = {
-        "model": MODEL, "temperature": 0.2, "max_completion_tokens": 1000, "reasoning_effort": "low",
+        "model": MODEL, "temperature": 0.2, "max_completion_tokens": 1500, "reasoning_effort": "low",
         "response_format": {"type": "json_schema", "json_schema": RESPONSE_SCHEMA},
         "messages": [{"role": "system", "content": SYSTEM_PROMPT},
                      {"role": "user", "content": user_message}],
