@@ -19,6 +19,7 @@
     'trading-value': { title: '거래대금', icon: 'list-ordered', description: '거래대금 TOP 100 순위 (가격 없음)', defaultPlacement: 'left' },
     'dollar-index': { title: 'DXY 달러인덱스', icon: 'chart-no-axes-combined', description: '미국 달러인덱스 실시간 시세', defaultPlacement: 'center' },
     'nasdaq-chart': { title: '나스닥100 차트', icon: 'chart-line', description: '나스닥100 5분 미니 차트 (트레이딩뷰)', defaultPlacement: 'center' },
+    'daily-chart': { title: '일봉 차트', icon: 'chart-candlestick', description: '나스닥100 일봉 차트 (트레이딩뷰)', defaultPlacement: 'center' },
     'us-2y': { title: '미국 2년물', icon: 'chart-no-axes-combined', description: '미국 2년물 국채 금리 (재무부 일간 마감)', defaultPlacement: 'center' },
     'us-10y': { title: '미국 10년물', icon: 'chart-no-axes-combined', description: '미국 10년물 국채 금리 (재무부 일간 마감)', defaultPlacement: 'center' },
     'wti': { title: 'WTI 유가', icon: 'chart-no-axes-combined', description: 'WTI 원유 실시간 시세', defaultPlacement: 'center' },

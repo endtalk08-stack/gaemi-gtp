@@ -609,6 +609,23 @@
     host.appendChild(script);
   }
 
+  // 트레이딩뷰 무료 차트: 나스닥100 CFD 일봉 캔들 차트. 카드 높이에 꽉 차게(autosize).
+  function mountTvDailyChart(card) {
+    const host = card?.querySelector('[data-tv-daily-host]');
+    if (!host || host.dataset.tvMounted === 'true') return;
+    host.dataset.tvMounted = 'true';
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
+    script.text = JSON.stringify({
+      autosize: true, symbol: 'FOREXCOM:NSXUSD', interval: 'D', timezone: 'Asia/Seoul', theme: 'dark',
+      style: '1', locale: 'kr', backgroundColor: 'rgba(0,0,0,0)', hide_top_toolbar: true, hide_legend: false,
+      hide_side_toolbar: true, allow_symbol_change: false, save_image: false, calendar: false,
+      withdateranges: false, support_host: 'https://www.tradingview.com',
+    });
+    host.appendChild(script);
+  }
+
   function render({ preserveWorkspace = false } = {}) {
     const dock = root();
     const bodyEl = body();
@@ -650,6 +667,13 @@
           <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="nasdaq-chart" onclick="window.GaemiGTPWidgetDock.remove('nasdaq-chart')" aria-label="나스닥100 차트 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
           <div class="central-widget-card__tv-drag" data-widget-drag-handle="nasdaq-chart" title="끌어서 이동" aria-hidden="true"></div>
           <div class="tradingview-widget-container" data-tv-chart-host><div class="tradingview-widget-container__widget"></div></div>
+        </article>`;
+      }
+      if (id === 'daily-chart') {
+        return `<article class="central-widget-card central-widget-card--tv-chart central-widget-card--tv-daily" data-central-widget-id="daily-chart" aria-label="일봉 차트 위젯">
+          <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="daily-chart" onclick="window.GaemiGTPWidgetDock.remove('daily-chart')" aria-label="일봉 차트 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
+          <div class="central-widget-card__tv-drag" data-widget-drag-handle="daily-chart" title="끌어서 이동" aria-hidden="true"></div>
+          <div class="tradingview-widget-container" data-tv-daily-host><div class="tradingview-widget-container__widget"></div></div>
         </article>`;
       }
       if (['dollar-index', 'wti', 'us-2y', 'us-10y'].includes(id)) {
@@ -753,6 +777,7 @@
       if (cards.has('news-feed')) cards.get('news-feed').dataset.newsMounted = 'true';
     }
     mountTvChart(cards.get('nasdaq-chart'));
+    mountTvDailyChart(cards.get('daily-chart'));
     window.GaemiGTPIndustryWidget?.mount?.();
     window.GaemiGTPTradingValueWidget?.mount?.();
     if (activeIds.includes('schedule')) window.GaemiGTPSchedule?.render?.();
