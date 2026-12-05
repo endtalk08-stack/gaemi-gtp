@@ -5,8 +5,8 @@ Two kinds, both already Korean and in a fixed shape, rewritten into our sentence
       -> "레딧 목표주가 하향"
   * consensus      "AXT Inc 12개월 목표주가 82.77달러로 하향, 상승 여력 128%"   (FactSet average)
       -> "AXT 평균 목표주가 하향"
-Consensus items are kept only for the companies in backend/us_earnings_names.py (most are small
-caps); broker actions are kept for any US stock (a few a day).
+Consensus items are kept only for the companies in backend/us_earnings_names.py; broker actions
+only for the stocks with a registered Korean name (us_analyst_names.py or us_earnings_names.py).
 """
 from __future__ import annotations
 
@@ -223,6 +223,10 @@ def build(item):
     when = dt.datetime.fromtimestamp(published, dt.timezone.utc).isoformat()
     m = BROKER.match(title)
     if m:
+        # Owner 2026-12-05: only the stocks registered with a Korean name (no English names).
+        from backend.us_analyst_names import KO as ANALYST_KO
+        if ticker not in ANALYST_KO and ticker not in KO:
+            return None
         name = analyst_name_for(ticker, m.group("company"))
         firm = m.group("firm").strip()
         firm = BROKER_KO.get(firm.casefold(), firm)
