@@ -48,7 +48,7 @@ ANALYSIS_LIMIT = 50          # trading-value TOP50 (owner decision 2026-12-04)
 # Share classes of one company: analyse only the first (saves the daily token limit).
 SAME_COMPANY = {"GOOG": "GOOGL", "GOOGL": "GOOG"}
 SYMBOL = re.compile(r"[A-Z][A-Z0-9.-]{0,14}\Z")
-MAX_ARTICLES = 10            # the original analysis: latest 10 articles
+MAX_ARTICLES = 5             # latest 5 articles (owner 2026-12-05)
 BODY_CHARS = 2400            # the original analysis: 2,400 characters an article
 TOTAL_CHARS = 9000           # ... and 9,000 in total
 ARTICLE_HOURS = 24           # the original analysis: articles of the last 24 hours
