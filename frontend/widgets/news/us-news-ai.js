@@ -10,17 +10,19 @@
   // Market AI (나스닥, 금, 유가 ...): shown in the news feed like the stock analysis.
   let marketItems = [];
   let marketAt = 0;
+  let marketPending = null;
   function loadMarket() {
-    if (marketAt && Date.now() - marketAt < TTL) return;
+    if (marketAt && Date.now() - marketAt < TTL) return marketPending || Promise.resolve();
     marketAt = Date.now();
-    fetch('/news/ai/us/market', { cache: 'no-store' })
+    marketPending = fetch('/news/ai/us/market', { cache: 'no-store' })
       .then(response => (response.ok ? response.json() : null))
       .then(data => {
         if (data?.ok === true && Array.isArray(data.items)) {
           marketItems = data.items;
           window.dispatchEvent(new CustomEvent('gaemi:us-news-ai', { detail: data }));
         }
-      }).catch(() => {});
+      }).catch(() => {}).finally(() => { marketPending = null; });
+    return marketPending;
   }
   // Names the 관련 시장 rows already know (news-widget MARKET_SYMBOLS) so the symbol badge shows.
   const MARKET_NAME = { nasdaq: '나스닥100', sp500: 'S&P500', sox: '필라델피아 반도체', btc: '비트코인', us10y: '미 국채', dxy: '달러', gold: '금', wti: 'WTI 유가' };
@@ -42,8 +44,11 @@
       });
   }
 
+  // The news list re-renders when this resolves: wait for the market analysis too.
   function load() {
-    loadMarket();
+    return Promise.all([loadStocks(), loadMarket()]).then(([data]) => data);
+  }
+  function loadStocks() {
     window.GaemiGTPUsMacroNews?.load?.();
     if (snapshot && Date.now() - fetchedAt < TTL) return Promise.resolve(snapshot);
     if (pending) return pending;
