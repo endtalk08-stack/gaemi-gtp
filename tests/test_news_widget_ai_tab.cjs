@@ -77,6 +77,38 @@ test('분석 tab sits after 전체 and lists only published articles with their 
   assert.ok(!rows.some(r => /%/.test(r.querySelector('.gnw-title').textContent)));   // no change rate
 });
 
+test('news widget plays the latest AI news through the local Supertonic M1 voice', async (t) => {
+  const { root, w } = await widget(t);
+  const calls = [];
+  const originalFetch = w.fetch;
+  w.fetch = async (url, options = {}) => {
+    if (url === 'http://127.0.0.1:7788/v1/tts') {
+      calls.push(JSON.parse(options.body));
+      return { ok: true, blob: async () => new w.Blob(['RIFF'], { type: 'audio/wav' }) };
+    }
+    return originalFetch(url, options);
+  };
+  w.URL.createObjectURL = () => 'blob:supertonic-test';
+  w.URL.revokeObjectURL = () => {};
+  w.Audio = class {
+    constructor(src) { this.src = src; this.listeners = {}; }
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+    play() { queueMicrotask(() => this.listeners.ended?.()); return Promise.resolve(); }
+    pause() {}
+  };
+
+  const button = root.querySelector('[data-gnw-broadcast]');
+  assert.ok(button, 'broadcast play button is rendered');
+  button.click();
+  await new Promise(resolve => setTimeout(resolve, 80));
+
+  assert.equal(calls.length, 3, 'the three visible movement stories are read in sequence');
+  assert.ok(calls.every(call => call.voice === 'M1' && call.lang === 'ko' && call.response_format === 'wav'));
+  assert.ok(calls.every(call => typeof call.text === 'string' && call.text.length > 0));
+  assert.match(root.querySelector('[data-gnw-broadcast-status]').textContent, /방송 완료/);
+  assert.equal(root.querySelector('[data-gnw-broadcast]').getAttribute('aria-pressed'), 'false');
+});
+
 test('opening an article uses the existing news detail view', async (t) => {
   const { root, w } = await widget(t);
   w.Date.now = () => Date.parse('2026-11-27T15:30:05Z') + 3600000;   // tags show for 12 hours
