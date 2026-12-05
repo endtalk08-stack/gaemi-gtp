@@ -329,7 +329,8 @@ def from_approved(result, company_profile=None):
     keywords = result.get("keywords")
     lines = result.get("lines")
     keyword = ""
-    if isinstance(keywords, list) and len(keywords) == 1 and isinstance(keywords[0], str):
+    # The owner prompt (2026-12-05) does not fix the number of keywords: the first one is the tag.
+    if isinstance(keywords, list) and keywords and isinstance(keywords[0], str):
         keyword = keywords[0].replace("#", "").strip()
     out = {"approved": {"headline_keyword": keyword, "keywords": [keyword] if keyword else [],
                         "lines": lines},
