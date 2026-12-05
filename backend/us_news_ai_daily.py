@@ -250,7 +250,7 @@ def attach_bodies(articles, reader=None):
         if reader is None:
             from backend.services.news_detail import read_selected_article_details as reader
         details = reader([{"title": a["title"], "url": a["url"]} for a in articles],
-                         limit=len(articles), with_sources=True)
+                         limit=len(articles), with_sources=True, skip_links=True)
         for article, detail in zip(articles, details or []):
             text = str((detail or {}).get("text") or "").strip() if isinstance(detail, dict) else ""
             if len(text) >= 300:
