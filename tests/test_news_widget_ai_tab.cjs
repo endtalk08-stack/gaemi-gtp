@@ -488,3 +488,22 @@ test('news detail hides 관련 이슈 tags 12 hours after the article, keeping t
   assert.ok(!sections.includes('관련 이슈'));
   assert.ok(sections.includes('관련 종목'));
 });
+
+test('every keyword the AI gave rotates, one or more (owner 2026-12-05)', async () => {
+  const dom = new JSDOM('<div></div>', { runScripts: 'outside-only' });
+  const w = dom.window;
+  const now = Date.parse('2026-12-05T01:00:00Z');
+  w.Date.now = () => now;
+  const generated_at = new Date(now - 60000).toISOString();
+  w.fetch = async () => ({ ok: true, json: async () => ({ ok: true, items: [
+    { status: 'ok', symbol: 'MU', generated_at, keywords: ['HBM 공급 확대', '목표가 상향'],
+      stories: [{ tag: '#HBM 공급 확대', hashtags: [] }] },
+    { status: 'ok', symbol: 'AMD', generated_at, keywords: ['AI 칩 수요'],
+      stories: [{ tag: '#AI 칩 수요', hashtags: [] }] }
+  ] }) });
+  w.setInterval = () => {};
+  w.eval(read('frontend/widgets/news/us-news-ai.js'));
+  await w.GaemiGTPUsNewsAi.load();
+  assert.deepEqual(Array.from(w.GaemiGTPUsNewsAi.keywordsFor('MU')), ['HBM 공급 확대', '목표가 상향']);
+  assert.deepEqual(Array.from(w.GaemiGTPUsNewsAi.keywordsFor('AMD')), ['AI 칩 수요']);
+});
