@@ -419,7 +419,8 @@ class ApprovedPromptTest(unittest.TestCase):
         two = {"headline_keyword": "a", "keywords": ["목표가 상향", "b"], "lines": ["x" * 10] * 3, "source_ids": [1]}
         (status, result, *_), calls = self.run_one([two])
         self.assertEqual((status, result["stories"][0]["tag"]), ("ok", "#목표가 상향"))   # first keyword is the tag
-        self.assertEqual(result["stories"][0]["hashtags"], ["#b"])                          # the rest are kept
+        self.assertEqual(result["stories"][0]["hashtags"], [])
+        self.assertEqual(result["approved"]["keywords"], ["목표가 상향", "b"])              # all kept
         bad = {"headline_keyword": "a", "keywords": [], "lines": ["x" * 10] * 2, "source_ids": [1]}
         (status, *_), calls = self.run_one([bad, bad])
         self.assertEqual((status, len(calls)), ("invalid", 1))
