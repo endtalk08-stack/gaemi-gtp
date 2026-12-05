@@ -80,10 +80,12 @@ test('분석 tab sits after 전체 and lists only published articles with their 
 test('news widget plays the latest AI news through the local Supertonic M1 voice', async (t) => {
   const { root, w } = await widget(t);
   const calls = [];
+  const targetSpaces = [];
   const originalFetch = w.fetch;
   w.fetch = async (url, options = {}) => {
     if (url === 'http://127.0.0.1:7788/v1/tts') {
       calls.push(JSON.parse(options.body));
+      targetSpaces.push(options.targetAddressSpace);
       return { ok: true, blob: async () => new w.Blob(['RIFF'], { type: 'audio/wav' }) };
     }
     return originalFetch(url, options);
@@ -105,6 +107,7 @@ test('news widget plays the latest AI news through the local Supertonic M1 voice
   assert.equal(calls.length, 3, 'the three visible movement stories are read in sequence');
   assert.ok(calls.every(call => call.voice === 'M1' && call.lang === 'ko' && call.response_format === 'wav'));
   assert.ok(calls.every(call => typeof call.text === 'string' && call.text.length > 0));
+  assert.ok(targetSpaces.every(space => space === 'loopback'));
   assert.match(root.querySelector('[data-gnw-broadcast-status]').textContent, /방송 완료/);
   assert.equal(root.querySelector('[data-gnw-broadcast]').getAttribute('aria-pressed'), 'false');
 });
