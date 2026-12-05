@@ -1,1 +1,1 @@
-{"operation":"restart","unit":"gaemigtp-us-market-ai.service"}
+{"operation":"deploy","path":"backend/data/us/stock_move_analysis_prompt.json","target":"backend/data/us/stock_move_analysis_prompt.json"}
