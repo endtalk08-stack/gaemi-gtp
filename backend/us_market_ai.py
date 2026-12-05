@@ -384,6 +384,9 @@ def run(asset_ids, *, now=None, output=DRY_OUTPUT, sleeper=time.sleep, publish=F
     now = now or dt.datetime.now(dt.timezone.utc)
     quotes = fetch_quotes(asset_ids)
     results = []
+    if publish and upload is None:
+        from backend.us_news_ai_daily import upload_json as upload
+    items = []
     for index, asset_id in enumerate(asset_ids):
         if index:
             sleeper(PACE_SECONDS)
@@ -393,6 +396,13 @@ def run(asset_ids, *, now=None, output=DRY_OUTPUT, sleeper=time.sleep, publish=F
             result = {"asset": asset_id, "status": "error", "error": type(exc).__name__ + ": " + str(exc)[:200]}
         print("[market-ai] %s status=%s" % (asset_id, result.get("status")), flush=True)
         results.append(result)
+        if publish and result.get("status") == "ok":
+            # Each finished asset goes to the site right away (the whole run takes ~30 minutes).
+            items.append(site_item(result, now.isoformat()))
+            try:
+                upload({"ok": True, "generated_at": now.isoformat(), "items": list(items)}, MARKET_KEY)
+            except Exception as exc:
+                print("[market-ai] %s publish_failed=%s" % (asset_id, type(exc).__name__), flush=True)
     payload = {"dry_run": not publish, "generated_at": now.isoformat(), "model": MODEL,
                "quotes": quotes,
                "results": results}
@@ -405,10 +415,6 @@ def run(asset_ids, *, now=None, output=DRY_OUTPUT, sleeper=time.sleep, publish=F
         os.chmod(tmp, 0o644)
         os.replace(tmp, output)
     else:
-        if upload is None:
-            from backend.us_news_ai_daily import upload_json as upload
-        items = [site_item(r, now.isoformat()) for r in results if r.get("status") == "ok"]
-        upload({"ok": True, "generated_at": now.isoformat(), "items": items}, MARKET_KEY)
         print("[market-ai] published items=%d" % len(items), flush=True)
     return payload
 
