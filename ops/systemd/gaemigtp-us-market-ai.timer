@@ -1,0 +1,11 @@
+[Unit]
+Description=Market AI analysis twice a day, 01:10 and 07:10 Korea time (after the 01:00 and 07:00 market news collection)
+
+[Timer]
+OnCalendar=*-*-* 01,07:10:00 Asia/Seoul
+Unit=gaemigtp-us-market-ai.service
+Persistent=false
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

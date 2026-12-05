@@ -208,9 +208,15 @@ case "$action" in
   restart)
     [[ $# == 1 ]] || fail "restart_requires_unit"
     valid_unit "$1" || fail "invalid_service"
-    systemctl restart "$1"
-    systemctl is-active --quiet "$1" || fail "service_not_active"
-    echo "GAEMI_SERVICE_RESTARTED=$1"
+    if [[ "$1" == "gaemigtp-us-market-ai.service" ]]; then
+      # A 30 minute analysis: start it and return, do not wait for it to finish.
+      systemctl restart --no-block "$1"
+      echo "GAEMI_SERVICE_STARTED_NO_BLOCK=$1"
+    else
+      systemctl restart "$1"
+      systemctl is-active --quiet "$1" || fail "service_not_active"
+      echo "GAEMI_SERVICE_RESTARTED=$1"
+    fi
     ;;
   deploy)
     [[ $# == 2 ]] || fail "deploy_requires_destination_and_sha"
@@ -345,6 +351,7 @@ PY
   enable-timer)
     [[ $# == 1 && ( "$1" == "gaemigtp-kiwoom-us-value.timer" ||
                     "$1" == "gaemigtp-us-market-news.timer" ||
+                    "$1" == "gaemigtp-us-market-ai.timer" ||
                     "$1" == "gaemigtp-kiwoom-us-fe.service" ||
                     "$1" == "gaemigtp-kiwoom-us-daily.timer" ) ]] || fail "invalid_kiwoom_us_market_unit"
     [[ -f /etc/systemd/system/"$1" ]] || fail "market_unit_not_installed"

@@ -1,6 +1,4 @@
 {
-  "operation": "run",
-  "path": "ops/do-gateway/sum_us_ai_tokens_20261205.py",
-  "request_id": "sum-us-ai-tokens-20261205-01",
-  "timeout": 120
+  "operation": "upgrade",
+  "path": "ops/do-gateway/gaemi-do-gateway"
 }

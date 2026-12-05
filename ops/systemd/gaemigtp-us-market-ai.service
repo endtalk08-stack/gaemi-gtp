@@ -11,7 +11,7 @@ EnvironmentFile=/etc/gaemigtp/news-worker.env
 EnvironmentFile=/var/lib/gaemigtp-news/r2.env
 Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WorkingDirectory=/opt/gaemigtp-news/app
-# No timer: started by hand only. 10 assets x 3 minutes apart.
+# Started by gaemigtp-us-market-ai.timer (01:10 and 07:10 Korea time). 10 assets x 3 minutes apart.
 ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_market_ai --publish
 TimeoutStartSec=2400
 NoNewPrivileges=true
