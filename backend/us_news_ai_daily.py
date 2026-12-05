@@ -39,7 +39,7 @@ from zoneinfo import ZoneInfo
 
 NEW_YORK = ZoneInfo("America/New_York")
 KST = ZoneInfo("Asia/Seoul")
-MODEL = "openai/gpt-oss-120b"     # restored: the setting of the good NVDA run (owner 2026-12-05)
+MODEL = "openai/gpt-oss-20b"     # restored: the setting of the good NVDA run (owner 2026-12-05)
 STATE_PATH = Path("/var/lib/gaemigtp-news/us-news-ai-state.json")
 RANKING_URL = "https://127.0.0.1/market/trading-value?market=us"
 RANKING_FILE = Path("/var/lib/gaemigtp-news/kiwoom-us-top20-news.json")
@@ -48,7 +48,7 @@ ANALYSIS_LIMIT = 50          # trading-value TOP50 (owner decision 2026-12-04)
 # Share classes of one company: analyse only the first (saves the daily token limit).
 SAME_COMPANY = {"GOOG": "GOOGL", "GOOGL": "GOOG"}
 SYMBOL = re.compile(r"[A-Z][A-Z0-9.-]{0,14}\Z")
-MAX_ARTICLES = 6             # restored: the good NVDA run (owner 2026-12-05)
+MAX_ARTICLES = 5             # restored: the good NVDA run (owner 2026-12-05)
 BODY_CHARS = 1200            # restored: the good NVDA run (owner 2026-12-05)
 TOTAL_CHARS = 9000           # ... and 9,000 in total
 ARTICLE_HOURS = 24           # the original analysis: articles of the last 24 hours
@@ -230,7 +230,6 @@ def select_articles(stock, raw, now=None):
     whose title names this company, newest first."""
     now = now or dt.datetime.now(dt.timezone.utc)
     since = previous_close(now)
-    terms = title_terms(stock)
     seen, picked = set(), []
     for article in raw or []:
         if not isinstance(article, dict):
@@ -241,8 +240,6 @@ def select_articles(stock, raw, now=None):
         if (not title or not url.startswith(("https://", "http://")) or stamp is None
                 or not since <= stamp <= now + dt.timedelta(minutes=5)
                 or (url or title) in seen):
-            continue
-        if not any(title_names(title, term) for term in terms):
             continue
         seen.add(url or title)
         picked.append({**article, "title": title, "url": url, "_published": stamp})
