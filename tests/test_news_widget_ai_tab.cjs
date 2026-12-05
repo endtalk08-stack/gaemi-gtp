@@ -65,7 +65,7 @@ test('분석 tab sits after 전체 and lists only published articles with their 
   assert.equal(subs[0], '일정');                        // no 전체 chip; 종목 소분류 in time order
   assert.deepEqual(subs.slice(0, 10), ['일정', '투자의견', '실적', '움직임', '수급', '계약', '제품', '재무', '인수합병', '법률']);
   assert.deepEqual([...new Set(requested)].sort(),
-    ['/news/ai/us/profiles', '/news/ai/us/top20', '/news/macro/us']);
+    ['/news/ai/us/market', '/news/ai/us/profiles', '/news/ai/us/top20', '/news/macro/us']);
   const rows = [...root.querySelectorAll('.gnw-ai-item')];
   assert.equal(rows.length, 3);                                   // no_news is not an article
   // Newest first, like every other tab.
