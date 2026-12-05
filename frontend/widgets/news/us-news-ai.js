@@ -7,7 +7,41 @@
   let fetchedAt = 0;
   let pending = null;
 
+  // Market AI (나스닥, 금, 유가 ...): shown in the news feed like the stock analysis.
+  let marketItems = [];
+  let marketAt = 0;
+  function loadMarket() {
+    if (marketAt && Date.now() - marketAt < TTL) return;
+    marketAt = Date.now();
+    fetch('/news/ai/us/market', { cache: 'no-store' })
+      .then(response => (response.ok ? response.json() : null))
+      .then(data => {
+        if (data?.ok === true && Array.isArray(data.items)) {
+          marketItems = data.items;
+          window.dispatchEvent(new CustomEvent('gaemi:us-news-ai', { detail: data }));
+        }
+      }).catch(() => {});
+  }
+  const MARKET_CATEGORY = { gold: '원자재', wti: '원자재', us10y: '채권' };
+  function marketNewsItems() {
+    const now = Date.now();
+    return marketItems.filter(item => item && item.status === 'ok' && Array.isArray(item.lines) && item.lines.length &&
+      Number.isFinite(Date.parse(item.generated_at)) && now - Date.parse(item.generated_at) < 24 * 60 * 60 * 1000)
+      .map(item => {
+        const lines = item.lines.filter(Boolean);
+        return {
+          id: 'ai:market:' + item.asset, category: MARKET_CATEGORY[item.asset] || '지수',
+          title: lines[0] || '', summary: lines.join('\n'), body: lines.join('\n\n'),
+          source: '개미지티피', published_at: item.generated_at, time: '', url: '',
+          tickers: [], markets: [item.name].filter(Boolean),
+          issues: (item.keywords || []).map(k => '#' + String(k).replace(/^#+/, '')),
+          industries: [], ai: { market: true, asset: item.asset, name: item.name, story: { type: 'market', lines } }
+        };
+      });
+  }
+
   function load() {
+    loadMarket();
     window.GaemiGTPUsMacroNews?.load?.();
     if (snapshot && Date.now() - fetchedAt < TTL) return Promise.resolve(snapshot);
     if (pending) return pending;
@@ -123,7 +157,7 @@
   }
 
   function newsItems() {
-    return (snapshot?.items || []).filter(item => item.status === 'ok').flatMap(asNewsItems);
+    return [...(snapshot?.items || []).filter(item => item.status === 'ok').flatMap(asNewsItems), ...marketNewsItems()];
   }
 
   // Own news (투자의견 / 실적) shows ONE hashtag. A change beats a hold:
