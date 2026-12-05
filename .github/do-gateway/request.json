@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/us_market_ai.py","target":"backend/us_market_ai.py"}
+{"operation":"run","path":"ops/do-gateway/sox_filter_study_20261205.py","request_id":"sox-filter-study-20261205-01","timeout":200}
