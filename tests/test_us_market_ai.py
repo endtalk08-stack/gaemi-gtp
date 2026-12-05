@@ -6,66 +6,62 @@ from backend import us_market_ai as m
 NOW = dt.datetime(2026, 12, 4, 6, 0, tzinfo=dt.timezone.utc)
 
 
-def item(title, hours_ago, provider="Reuters"):
-    return {"title": title, "provider": {"name": provider},
-            "published": (NOW - dt.timedelta(hours=hours_ago)).timestamp()}
+def naver(title, hours_ago, url):
+    from email.utils import format_datetime
+    return {"title": title, "description": "요약", "link": url, "originallink": url,
+            "pubDate": format_datetime(NOW - dt.timedelta(hours=hours_ago))}
 
 
 class MarketAiTests(unittest.TestCase):
-    def test_headlines_keep_wire_market_wraps_only(self):
-        items = [item("Wall Street ends mixed as chip stocks rally", 2),
-                 item("Wall Street ends mixed as chip stocks rally", 3),
-                 item("Jefferies downgrades Ashland, lowers price target", 1),
-                 item("Stocks slide in Tokyo", 1, provider="Random Blog"),
-                 item("Wall Street old story", 30),
-                 item("Anthropic Rallies 12%: Stock Market Today", 4, provider="Benzinga")]
-        rows, stats = m.collect_headlines("sp500", NOW, symbol_news=lambda s: items)
-        self.assertEqual([r["title"] for r in rows],
-                         ["Wall Street ends mixed as chip stocks rally", "Anthropic Rallies 12%: Stock Market Today"])
-
-    def test_gold_needs_gold_in_the_title(self):
-        items = [item("Gold slips as dollar firms", 1), item("Wall Street rallies", 1)]
-        rows, _ = m.collect_headlines("gold", NOW, symbol_news=lambda s: items)
-        self.assertEqual([r["title"] for r in rows], ["Gold slips as dollar firms"])
-
-    def test_title_is_built_in_code(self):
-        self.assertEqual(m.title("gold", {"change_pct": -1.53, "change": -50}, "달러 강세 부담"),
-                         "달러 강세 부담으로 금 1.5% 하락")
-        self.assertEqual(m.title("btc", {"change_pct": 2.1, "change": 1}, "양자 보안 우려로"),
-                         "양자 보안 우려로 비트코인 2.1% 상승")
-        self.assertEqual(m.title("us10y", {"change_pct": 0.4, "change": 0.021, "price": 5.07}, "추가 긴축 우려"),
-                         "추가 긴축 우려로 미국 10년물 국채 금리 0.02%p 상승")
-
     def test_validate(self):
-        good = {"headline_keyword": "반도체주 강세", "keywords": ["반도체주 강세", "사이버보안주"],
-                "lines": ["올랐어요.", "강세를 보였어요."], "confidence": "high", "source_ids": [1]}
+        good = {"keywords": ["반도체주 강세", "사이버보안주"],
+                "lines": ["올랐어요.", "강세를 보였어요."], "source_ids": [1]}
         self.assertEqual(m.validate(good, 2), [])
-        self.assertEqual(m.validate({**good, "lines": ["올랐습니다.", "강세였다."]}, 2), [])   # loose: no haeyo check
-        self.assertEqual(m.validate({**good, "keywords": ["a", "b", "c", "d", "e"]}, 2), [])   # any count
-        self.assertIn("headline_keyword", m.validate({**good, "headline_keyword": "3.5% 급등"}, 2))
-        self.assertIn("keywords", m.validate({**good, "keywords": []}, 2))
+        self.assertEqual(m.validate({**good, "keywords": []}, 2), [])   # no reason found: allowed
         self.assertIn("lines", m.validate({**good, "lines": ["a요.", "b요.", "c요."]}, 2))
         self.assertIn("source_ids", m.validate({**good, "source_ids": [5]}, 2))
 
-    def test_message_names_the_us_subject_and_time(self):
-        quotes = {"sox": {"price": 10000, "change_pct": 3.9, "change": 375}}
-        msg = m.build_user_message("sox", quotes, [], [], [], [{"title": "Chips rally", "_published": NOW, "source": "x"}], now=NOW)
-        self.assertIn("대상: 미국 반도체 업종 (SOX, 필라델피아 반도체지수)", msg)
-        self.assertIn("기준: ", msg)
-        self.assertEqual(set(m.DEFAULT_ASSETS), set(m.ASSETS))
-        self.assertEqual(m.PACE_SECONDS, 180)
-
-    def test_analyze_ok_and_no_news(self):
+    def test_no_reason_is_not_published_and_never_asked_again(self):
         quotes = {"gold": {"price": 3600, "change_pct": -1.5, "change": -50}}
-        answer = {"headline_keyword": "달러 강세 부담", "keywords": ["달러 강세 부담", "실질금리"],
-                  "lines": ["a했어요.", "b했어요."], "confidence": "high", "source_ids": [1]}
-        out = m.analyze("gold", now=NOW, quotes=quotes, sectors=[], econ=[], stock_reasons=[],
-                        groq=lambda msg: (answer, 100), symbol_news=lambda s: [item("Gold falls", 1)], source="tv")
+        news = lambda q, **k: [naver("국제 금값 하락", 1, "https://a/1")]
+        calls = []
+        def groq(msg):
+            calls.append(msg)
+            return {"keywords": [], "lines": [], "source_ids": []}, 100
+        out = m.analyze("gold", now=NOW, quotes=quotes, groq=groq, search=news, reader=lambda *a, **k: [])
+        self.assertEqual(out["status"], "no_reason")
+        bad = m.analyze("gold", now=NOW, quotes=quotes,
+                        groq=lambda msg: (calls.append(msg) or {"keywords": ["a"], "lines": ["x"], "source_ids": []}, 10),
+                        search=news, reader=lambda *a, **k: [])
+        self.assertEqual(bad["status"], "invalid")
+        self.assertEqual(len(calls), 2)   # one request each, no retry
+
+    def test_message_is_like_the_stock_message(self):
+        quotes = {"sox": {"price": 10000, "change_pct": 3.9, "change": 375}}
+        msg = m.build_user_message("sox", quotes, [{"title": "반도체 강세", "_published": NOW, "source": "네이버", "body": "본문"}])
+        self.assertEqual(msg, "대상: 필라델피아 반도체 (SOX)\n오늘 움직임: 상승\n\n기사:\n[1] (네이버, 12-04 15:00) 반도체 강세 / 본문")
+        self.assertEqual(set(m.DEFAULT_ASSETS), set(m.ASSETS))
+
+    def test_analyze_ok_keeps_keywords_and_no_news(self):
+        quotes = {"gold": {"price": 3600, "change_pct": -1.5, "change": -50}}
+        answer = {"keywords": ["달러 강세 부담", "실질금리"], "lines": ["a했어요.", "b했어요."], "source_ids": [1]}
+        out = m.analyze("gold", now=NOW, quotes=quotes, groq=lambda msg: (answer, 100),
+                        search=lambda q, **k: [naver("국제 금값 하락", 1, "https://a/1")], reader=lambda *a, **k: [])
         self.assertEqual(out["status"], "ok")
-        self.assertEqual(out["title"], "달러 강세 부담으로 금 1.5% 하락")
-        none = m.analyze("gold", now=NOW, quotes=quotes, sectors=[], econ=[], stock_reasons=[],
-                         groq=None, symbol_news=lambda s: [], source="tv")
+        self.assertEqual(out["keywords"], ["달러 강세 부담", "실질금리"])
+        self.assertNotIn("title", out)
+        none = m.analyze("gold", now=NOW, quotes=quotes, groq=None, search=lambda q, **k: [],
+                         reader=lambda *a, **k: [])
         self.assertEqual(none["status"], "no_news")
+
+    def test_bodies_are_read_without_link_text(self):
+        seen = {}
+        def reader(items, **kw):
+            seen.update(kw)
+            return [{"text": "가" * 400}]
+        rows, _ = m.collect_naver("gold", NOW, search=lambda q, **k: [naver("국제 금값 하락", 1, "https://a/1")], reader=reader)
+        self.assertTrue(seen.get("skip_links"))
+        self.assertEqual(rows[0]["body"], "가" * 400)
 
     def test_naver_keeps_titled_articles_since_previous_close(self):
         from email.utils import format_datetime
@@ -83,19 +79,17 @@ class MarketAiTests(unittest.TestCase):
         q = m.tv_quote("TVC:US10Y", get=lambda path: data)
         self.assertEqual((q["change"], q["change_pct"]), (-0.021, -0.41))
 
-    def test_naver_prefers_wraps_and_excludes_domestic_gold(self):
+    def test_naver_newest_first(self):
         from email.utils import format_datetime
         def row(title, hours_ago, url):
             return {"title": title, "description": "", "link": url, "originallink": url,
                     "pubDate": format_datetime(NOW - dt.timedelta(hours=hours_ago))}
-        found = [row("금 선물 %d" % i, 1, "https://n/%d" % i) for i in range(6)]
+        found = [row("금 선물 %d" % i, 1 + i, "https://n/%d" % i) for i in range(6)]
         found += [row("오늘 금시세 금값 상승", 0.5, "https://x/1"),
                   row("국제유가·금값 마감…달러 강세에 하락", 8, "https://w/1")]
         rows, _ = m.collect_naver("gold", NOW, search=lambda q, **k: found, reader=lambda *a, **k: [])
         urls = [r["url"] for r in rows]
-        self.assertIn("https://w/1", urls)
-        self.assertNotIn("https://x/1", urls)
-        self.assertEqual(len(rows), m.NAVER_MAX)
+        self.assertEqual(urls, ["https://x/1"] + ["https://n/%d" % i for i in range(5)])   # newest 6, no extra filter
 
     def test_dxy_skips_won_dollar_articles(self):
         from email.utils import format_datetime
