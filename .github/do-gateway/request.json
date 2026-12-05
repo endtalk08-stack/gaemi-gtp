@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/show_market_ai_input_20261205.py","request_id":"show-market-ai-input-20261205-01","timeout":180}
+{"operation":"run","path":"ops/do-gateway/replay_market_ai_20261205.py","request_id":"replay-market-ai-20261205-01","timeout":300}
