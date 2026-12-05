@@ -1,4 +1,6 @@
 {
-  "operation": "enable-timer",
-  "unit": "gaemigtp-us-market-news.timer"
+  "operation": "run",
+  "path": "ops/do-gateway/check_news_timers_20261205.py",
+  "request_id": "check-news-timers-20261205-01",
+  "timeout": 60
 }
