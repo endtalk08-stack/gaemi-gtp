@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/diag_groq_error_20261205.py","request_id":"diag-groq-err-1","timeout":120}
+{"operation":"logs","unit":"gaemigtp-us-news-ai-trial.service","lines":9}
