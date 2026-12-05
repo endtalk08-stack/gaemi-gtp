@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/us_market_ai.py","target":"backend/us_market_ai.py"}
+{"operation":"run","path":"ops/do-gateway/probe_market_queries_20261205.py","request_id":"probe-market-queries-20261205-01","timeout":300}
