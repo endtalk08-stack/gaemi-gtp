@@ -45,7 +45,7 @@ class MarketAiTests(unittest.TestCase):
         quotes = {"sox": {"price": 10000, "change_pct": 3.9, "change": 375}}
         msg = m.build_user_message("sox", quotes, [{"title": "반도체 강세", "_published": NOW, "source": "네이버", "body": "본문"}])
         self.assertEqual(msg, "대상: 필라델피아 반도체 (SOX)\n오늘 움직임: 상승\n\n기사:\n[1] (네이버, 12-04 15:00) 반도체 강세 / 본문")
-        self.assertEqual(set(m.DEFAULT_ASSETS), {"nasdaq", "sp500", "dow", "sox"})
+        self.assertEqual(set(m.DEFAULT_ASSETS), {"nasdaq", "sp500", "dow", "sox", "btc"})
 
     def test_analyze_ok_keeps_keywords_and_no_news(self):
         quotes = {"gold": {"price": 3600, "change_pct": -1.5, "change": -50}}

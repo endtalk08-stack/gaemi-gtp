@@ -69,7 +69,7 @@ ASSETS = {
               "naver_words": re.compile("환율|원·달러|원/달러|원달러|원화", re.I)},
 }
 
-DEFAULT_ASSETS = ("nasdaq", "sp500", "dow", "sox")   # owner 2026-12-05: only the stock indexes; the others are cancelled for now
+DEFAULT_ASSETS = ("nasdaq", "sp500", "dow", "sox", "btc")   # owner 2026-12-05: the stock indexes + bitcoin; the others are cancelled for now
 
 
 # ------------------------------------------------------------------ quotes --
@@ -170,7 +170,7 @@ SKIP = {
     "us10y": re.compile("국고채|국채선물|한국 국채|비트코인|코인", re.I),
     "gold": re.compile("비트코인|코인|돌반지\\s?이벤트", re.I),
 }
-NEEDS_MOVE = {"nasdaq", "sp500", "dow", "sox"}
+NEEDS_MOVE = {"nasdaq", "sp500", "dow", "sox", "btc"}
 # The daily market-wrap articles ("[뉴욕유가] ...", "[국제유가] ...", "뉴욕증시 마감") explain the move: they come first.
 WRAP_TITLE = re.compile("^\\s*\\[(?:뉴욕|국제|해외|미국|美)[^\\]]{0,12}\\]|뉴욕\\s?(?:증시|채권|환시|유가)[^\\n]{0,12}(?:마감|종합|상보)|마감\\s?시황|해외\\s?시황", re.I)
 
