@@ -107,10 +107,20 @@ test('news widget reads only newly arriving news while live mode is on', async (
   const previousNews = loader.newsItems.bind(loader);
   const button = root.querySelector('[data-gnw-broadcast]');
   assert.ok(button, 'live news button is rendered');
-  button.click();
+  assert.equal(button.getAttribute('aria-pressed'), 'false');
+  assert.equal(root.querySelector('[data-gnw-broadcast-status]'), null);
+  const beforeStart = { id: 'ai:before-start', category: '움직임', title: '재생 전 뉴스',
+    summary: '재생 전 뉴스', body: '재생 전 뉴스', source: '개미지티피',
+    published_at: '2026-12-06T05:20:00+09:00', ai: { story: {} } };
+  loader.newsItems = () => [...previousNews(), beforeStart];
+  w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.equal(calls.length, 0, 'new arrivals are silent until play is clicked');
+  root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 30));
   assert.equal(calls.length, 0, 'existing news is marked as seen and is not read on start');
-  assert.match(root.querySelector('[data-gnw-broadcast-status]').textContent, /새 뉴스 대기 중/);
+  assert.equal(root.querySelector('[data-gnw-broadcast-status]'), null);
+  assert.equal(root.querySelector('[data-gnw-broadcast]').getAttribute('aria-pressed'), 'true');
 
   const incoming = [
     { id: 'ai:newer:issue:0', category: '움직임', title: '두 번째 신규 뉴스',
@@ -120,7 +130,7 @@ test('news widget reads only newly arriving news while live mode is on', async (
       summary: '첫 번째 신규 뉴스 내용입니다.', body: '첫 번째 신규 뉴스 내용입니다.',
       source: '개미지티피', published_at: '2026-12-06T05:21:00+09:00', ai: { story: {} } }
   ];
-  loader.newsItems = () => [...previousNews(), ...incoming];
+  loader.newsItems = () => [...previousNews(), beforeStart, ...incoming];
   w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
   await new Promise(resolve => setTimeout(resolve, 100));
 
@@ -129,11 +139,21 @@ test('news widget reads only newly arriving news while live mode is on', async (
   assert.match(calls[0].text, /첫 번째 신규 뉴스 내용입니다/);
   assert.match(calls[1].text, /두 번째 신규 뉴스 내용입니다/);
   assert.ok(targetSpaces.every(space => space === 'loopback'));
-  assert.match(root.querySelector('[data-gnw-broadcast-status]').textContent, /새 뉴스 대기 중/);
+  assert.equal(root.querySelector('[data-gnw-broadcast-status]'), null);
+  assert.equal(root.querySelector('[data-gnw-broadcast]').getAttribute('aria-pressed'), 'true');
 
+  w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.equal(calls.length, 2, 'repeated refresh does not replay the same articles');
   root.querySelector('[data-gnw-broadcast]').click();
-  assert.match(root.querySelector('[data-gnw-broadcast-status]').textContent, /방송 정지/);
+  assert.equal(root.querySelector('[data-gnw-broadcast-status]'), null);
   assert.equal(root.querySelector('[data-gnw-broadcast]').getAttribute('aria-pressed'), 'false');
+  loader.newsItems = () => [...previousNews(), beforeStart, ...incoming, {
+    ...beforeStart, id: 'ai:after-stop', title: '정지 후 뉴스', body: '정지 후 뉴스'
+  }];
+  w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.equal(calls.length, 2, 'news arriving after stop stays silent');
 });
 
 test('opening an article uses the existing news detail view', async (t) => {
