@@ -1,3 +1,5 @@
 {
-  "operation": "status"
+  "operation": "logs",
+  "unit": "gaemigtp-us-market-ai.service",
+  "lines": 60
 }
