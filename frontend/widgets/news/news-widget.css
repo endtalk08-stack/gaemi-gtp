@@ -177,11 +177,6 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 }
 .gnw-broadcast-button[aria-pressed="true"] { color:var(--gtp-text); }
 .gnw-broadcast-button svg { width:17px; height:17px; fill:currentColor; stroke:none; }
-.gnw-broadcast-status {
-  margin:0 0 8px; padding:5px 10px;
-  background:var(--gtp-surface); color:var(--gtp-muted);
-  font-size:12px; line-height:18px; overflow-wrap:anywhere;
-}
 .gnw-detail-toolbar {
   display:flex; align-items:center; justify-content:space-between;
   gap:8px; margin-bottom:10px;
