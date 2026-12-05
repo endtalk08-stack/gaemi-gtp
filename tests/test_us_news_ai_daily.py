@@ -393,7 +393,7 @@ class ApprovedPromptTest(unittest.TestCase):
     def test_prompt_is_the_saved_approved_one(self):
         saved = json.loads(job.APPROVED_PROMPT_PATH.read_text(encoding="utf-8"))
         self.assertEqual((job.SYSTEM_PROMPT, job.RESPONSE_SCHEMA), (saved["system_prompt"], saved["response_schema"]))
-        self.assertIn("keywords는 정확히 1개", job.SYSTEM_PROMPT)
+        self.assertIn("keywords는 핵심 키워드로 작성해.", job.SYSTEM_PROMPT)
         self.assertNotIn("confidence", job.SYSTEM_PROMPT + json.dumps(job.RESPONSE_SCHEMA))
 
     def test_answer_with_a_reason_becomes_one_keyword_story(self):
@@ -416,8 +416,13 @@ class ApprovedPromptTest(unittest.TestCase):
         (status, result, *_), _ = self.run_one([none])
         self.assertEqual(status, "ok")
         self.assertEqual(result["stories"][0]["lines"][0], job.NO_NEWS_LINE)
-        two = {"headline_keyword": "a", "keywords": ["a", "b"], "lines": ["x" * 10] * 3, "source_ids": [1]}
-        (status, *_), calls = self.run_one([two, two])
+        two = {"headline_keyword": "a", "keywords": ["목표가 상향", "b"], "lines": ["x" * 10] * 3, "source_ids": [1]}
+        (status, result, *_), calls = self.run_one([two])
+        self.assertEqual((status, result["stories"][0]["tag"]), ("ok", "#목표가 상향"))   # first keyword is the tag
+        self.assertEqual(result["stories"][0]["hashtags"], [])
+        self.assertEqual(result["approved"]["keywords"], ["목표가 상향", "b"])              # all kept
+        bad = {"headline_keyword": "a", "keywords": [], "lines": ["x" * 10] * 2, "source_ids": [1]}
+        (status, *_), calls = self.run_one([bad, bad])
         self.assertEqual((status, len(calls)), ("invalid", 1))
 
 
