@@ -1,5 +1,5 @@
 [Unit]
-Description=One-off AI analysis rerun: 5 stocks from TSLA (owner 2026-12-05)
+Description=Stopped: one-off AI analysis (owner stopped it 2026-12-05)
 After=network-online.target gaemigtp-kiwoom-us-top20-https.service
 Wants=network-online.target
 
@@ -11,7 +11,7 @@ EnvironmentFile=/etc/gaemigtp/news-worker.env
 EnvironmentFile=/var/lib/gaemigtp-news/r2.env
 Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WorkingDirectory=/opt/gaemigtp-news/app
-ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_news_ai_rerun
+ExecStart=/bin/true
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
