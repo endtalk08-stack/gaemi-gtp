@@ -156,9 +156,33 @@ def read_stored_market_news(asset_id, reader=None):
     return items if isinstance(items, list) else []
 
 
+# Market news filter (own design, not the stock one). The title must
+#   1. name the asset (naver_words),
+#   2. for the stock indexes also say the market moved (MOVE_WORDS): "야간거래 도입" is not a reason,
+#   3. not match naver_skip: articles that use the word but are about something else
+#      (주유소 기름값 is not WTI, 원·엔 환율 is not 원/달러, 국고채 is not the US 10 year).
+MOVE_WORDS = re.compile("마감|하락|상승|급락|급등|혼조|출렁|약세|강세|반등|보합|폭락|폭등|랠리|쇼크|충격|내려|올라|떨어|뛰|밀려|꺾|사상", re.I)
+SKIP_ALL = re.compile("야간\\s?거래|23시간|서학개미|무료\\s?(?:세미나|강의)|광고", re.I)
+SKIP = {
+    "wti": re.compile("주유소|기름값|휘발유|경유|등유|LPG|연료비|유류세", re.I),
+    "usdkrw": re.compile("원·엔|원/엔|엔화|위안|유로|원·위안|파운드|비트코인|코인", re.I),
+    "dxy": re.compile("원·엔|원/엔|엔화환율|비트코인|코인", re.I),
+    "us10y": re.compile("국고채|국채선물|한국 국채|비트코인|코인", re.I),
+    "gold": re.compile("비트코인|코인|돌반지\\s?이벤트", re.I),
+}
+NEEDS_MOVE = {"nasdaq", "sp500", "dow", "sox"}
+
+
 def title_ok(asset_id, title):
-    """Like the stock check: the article title must name the asset (naver_words)."""
-    return bool(ASSETS[asset_id]["naver_words"].search(str(title or "")))
+    title = str(title or "")
+    if not ASSETS[asset_id]["naver_words"].search(title) or SKIP_ALL.search(title):
+        return False
+    skip = SKIP.get(asset_id)
+    if skip and skip.search(title):
+        return False
+    if asset_id in NEEDS_MOVE and not MOVE_WORDS.search(title):
+        return False
+    return True
 
 
 def collect_asset(asset_id, *, search=None, read_stored=read_stored_market_news, upload=None, now=None):
