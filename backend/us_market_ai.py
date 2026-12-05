@@ -1,7 +1,7 @@
 """Market AI analysis (나스닥, S&P500, 다우, 반도체, 비트코인, 금, WTI, 달러인덱스,
 달러/원, 미국 10년물), made the same way as the stock AI (backend/us_news_ai_daily.py):
 
-  --collect (with the stock news collection, same timer): Naver search per asset, 24 hours
+  --collect (its own unit and timer, same times as the stock news): Naver search per asset, 24 hours
   kept in R2 news/markets/us/{asset}.json
   analysis: stored articles since the previous US close whose title names the asset,
   newest 6, bodies read without link text
