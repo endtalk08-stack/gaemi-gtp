@@ -1,1 +1,1 @@
-{"operation":"logs","unit":"gaemigtp-us-news-ai-trial.service","lines":10}
+{"operation":"deploy","path":"backend/data/us/stock_move_analysis_prompt.json","target":"backend/data/us/stock_move_analysis_prompt.json"}
