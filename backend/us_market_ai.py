@@ -6,7 +6,8 @@
   -> "대상: 이름 (기호)", "오늘 움직임: 상승/하락" and the articles, nothing else
   -> one Groq request, never asked again -> validate.
 
-DRY RUN only: it never publishes; it writes the results to a local file.
+--dry writes the results to a local file only; --publish also uploads the 'ok' ones to
+R2 news/ai/us/MARKET.json for the site (functions/news/ai/us/market.js).
 """
 from __future__ import annotations
 
@@ -282,7 +283,7 @@ def analyze(asset_id, *, now, quotes, groq=call_groq, search=None, reader=None):
         return {**out, "status": "no_quote"}
     headlines, stats = collect_naver(asset_id, now, search=search, reader=reader)
     out["diagnostics"] = stats
-    out["headlines"] = [{"title": h["title"], "source": h["source"], "body": bool(h.get("body")),
+    out["headlines"] = [{"title": h["title"], "url": h["url"], "source": h["source"], "body": bool(h.get("body")),
                          "published_at": h["_published"].isoformat()} for h in headlines]
     if not headlines:
         return {**out, "status": "no_news"}
@@ -304,7 +305,23 @@ def analyze(asset_id, *, now, quotes, groq=call_groq, search=None, reader=None):
             "source_ids": result.get("source_ids")}
 
 
-def dry_run(asset_ids, *, now=None, output=DRY_OUTPUT, sleeper=time.sleep):
+MARKET_KEY = "news/ai/us/MARKET.json"
+
+
+def site_item(result, generated_at):
+    """An 'ok' result in the shape the site reads (news/ai/us/MARKET.json)."""
+    quote = result.get("quote") or {}
+    heads = result.get("headlines") or []
+    sources = [heads[i - 1] for i in result.get("source_ids") or [] if 1 <= i <= len(heads)]
+    return {"asset": result["asset"], "name": result["name"], "status": "ok",
+            "change_pct": quote.get("change_pct"), "change": quote.get("change"),
+            "unit": ASSETS[result["asset"]].get("unit") or "%",
+            "keywords": result["keywords"], "lines": result["lines"],
+            "sources": [{"title": h["title"], "url": h["url"], "published_at": h["published_at"]} for h in sources],
+            "generated_at": generated_at}
+
+
+def run(asset_ids, *, now=None, output=DRY_OUTPUT, sleeper=time.sleep, publish=False, upload=None):
     now = now or dt.datetime.now(dt.timezone.utc)
     quotes = fetch_quotes(asset_ids)
     results = []
@@ -317,7 +334,7 @@ def dry_run(asset_ids, *, now=None, output=DRY_OUTPUT, sleeper=time.sleep):
             result = {"asset": asset_id, "status": "error", "error": type(exc).__name__ + ": " + str(exc)[:200]}
         print("[market-ai] %s status=%s" % (asset_id, result.get("status")), flush=True)
         results.append(result)
-    payload = {"dry_run": True, "generated_at": now.isoformat(), "model": MODEL,
+    payload = {"dry_run": not publish, "generated_at": now.isoformat(), "model": MODEL,
                "quotes": quotes,
                "results": results}
     output = Path(output)
@@ -326,19 +343,30 @@ def dry_run(asset_ids, *, now=None, output=DRY_OUTPUT, sleeper=time.sleep):
         json.dump(payload, handle, ensure_ascii=False, indent=1)
     os.chmod(tmp, 0o644)
     os.replace(tmp, output)
+    if publish:
+        if upload is None:
+            from backend.us_news_ai_daily import upload_json as upload
+        items = [site_item(r, now.isoformat()) for r in results if r.get("status") == "ok"]
+        upload({"ok": True, "generated_at": now.isoformat(), "items": items}, MARKET_KEY)
+        print("[market-ai] published items=%d" % len(items), flush=True)
     return payload
+
+
+def dry_run(asset_ids, **kwargs):
+    return run(asset_ids, publish=False, **kwargs)
 
 
 def main():
     app_root = str(Path(__file__).resolve().parents[1])
     if app_root not in sys.path:
         sys.path.insert(0, app_root)
-    if "--dry" not in sys.argv[1:]:
-        print("[market-ai] only --dry is supported in this version", flush=True)
+    args = sys.argv[1:]
+    if "--dry" not in args and "--publish" not in args:
+        print("[market-ai] use --dry (local file only) or --publish (site)", flush=True)
         return 2
-    asset_ids = [a for a in sys.argv[1:] if a in ASSETS] or list(DEFAULT_ASSETS)
+    asset_ids = [a for a in args if a in ASSETS] or list(DEFAULT_ASSETS)
     try:
-        dry_run(asset_ids)
+        run(asset_ids, publish="--publish" in args)
     except Exception as exc:
         print("[market-ai] failed=" + type(exc).__name__ + ": " + str(exc)[:200], flush=True)
         return 1
