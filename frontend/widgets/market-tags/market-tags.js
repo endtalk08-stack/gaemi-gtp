@@ -41,6 +41,27 @@
     return out;
   }
 
+  // Market AI keywords (backend/us_market_ai.py -> /news/ai/us/market): same one-line rolling tags.
+  const AI_CARDS = { nasdaq: 'qqq', sp500: 'spy', dow: 'dia', us10y: 'us-10y', dxy: 'dollar-index', gold: 'gold', wti: 'wti', usdkrw: 'usdkrw' };
+  function aiTagsByCard(items, now = Date.now()) {
+    const out = {};
+    for (const item of Array.isArray(items) ? items : []) {
+      const id = AI_CARDS[item?.asset];
+      const at = Date.parse(item?.generated_at);
+      if (!id || item.status !== 'ok' || !Number.isFinite(at) || now - at > MAX_AGE_MS || at - now > 300000) continue;
+      const tags = (Array.isArray(item.keywords) ? item.keywords : []).map(k => String(k || '').replace(/^#+/, '').trim()).filter(Boolean).slice(0, 3);
+      if (tags.length) out[id] = tags.map(tag => ({ tag, at: item.generated_at }));
+    }
+    return out;
+  }
+  async function loadAi() {
+    try {
+      const response = await fetch('/news/ai/us/market', { cache: 'no-store' });
+      const data = response.ok ? await response.json() : null;
+      return data?.ok === true ? aiTagsByCard(data.items) : {};
+    } catch (_) { return {}; }
+  }
+
   let latest = {};
   function paint() {
     document.querySelectorAll('.central-widget-card--kospi[data-central-widget-id]').forEach(card => {
@@ -76,12 +97,16 @@
   async function refresh() {
     const feed = window.GaemiGTPUsMacroNews;
     if (!feed?.load) return;
-    try { latest = tagsByCard(await feed.load()); } catch (_) {}
+    let macro = {};
+    try { macro = tagsByCard(await feed.load()); } catch (_) {}
+    const ai = await loadAi();
+    latest = {};
+    for (const id of new Set([...Object.keys(macro), ...Object.keys(ai)])) latest[id] = [...(ai[id] || []), ...(macro[id] || [])];
     paint();
   }
 
   window.addEventListener('gaemi:widget-change', () => { paint(); void refresh(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
   window.setInterval(() => { if (!document.hidden) void refresh(); }, 60000);
-  window.GaemiGTPMarketTags = { refresh, paint, tagsByCard };
+  window.GaemiGTPMarketTags = { refresh, paint, tagsByCard, aiTagsByCard };
 }());
