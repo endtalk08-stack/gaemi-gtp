@@ -222,6 +222,21 @@ class MarketWrapOnlyTest(unittest.TestCase):
         self.assertEqual(diag["attempts"], 1)
 
 
+class EmptyAnswerTest(unittest.TestCase):
+    def test_empty_lists_mean_no_reason_in_the_articles_and_nothing_is_published(self):
+        stock = {"rank": 3, "symbol": "ANT", "name": "앤트로픽"}
+        raw = [article("앤트로픽 신형 모델 공개", 1, 7)]
+        empty = {"keywords": [], "lines": [], "source_ids": []}
+        status, result, articles, tokens, diag = job.analyze_stock(
+            stock, {}, fetch=lambda stock: raw, reader=lambda *a, **k: [],
+            groq=lambda message: (empty, 700), now=RUN_AT)
+        self.assertEqual((status, result, tokens), ("no_news", None, 700))
+        self.assertEqual(diag["attempts"], 1)
+
+    def test_prompt_tells_the_ai_to_answer_empty_when_no_reason(self):
+        self.assertIn("빈 목록", job.SYSTEM_PROMPT)
+
+
 class RunTest(unittest.TestCase):
     def setUp(self):
         self.state_path = Path(tempfile.mkdtemp()) / "state.json"

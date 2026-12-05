@@ -706,6 +706,10 @@ def analyze_stock(stock, profiles, *, fetch=None, reader=None, groq=call_groq, n
     message = build_user_message(stock, articles, profiles.get(stock["symbol"]))
     diagnostics["attempts"] = 1
     result, tokens = groq(message)
+    if (isinstance(result, dict) and "stories" not in result
+            and not result.get("keywords") and not result.get("lines")):
+        # The prompt's "no reason in the articles" answer (empty lists): nothing is published.
+        return "no_news", None, articles, tokens, diagnostics
     result = from_approved(result, profiles.get(stock["symbol"]))
     if isinstance(result, dict) and profiles.get(stock["symbol"]):
         result["company_profile"] = profiles[stock["symbol"]]
