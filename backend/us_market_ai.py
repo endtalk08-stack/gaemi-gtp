@@ -156,6 +156,11 @@ def read_stored_market_news(asset_id, reader=None):
     return items if isinstance(items, list) else []
 
 
+def title_ok(asset_id, title):
+    """Like the stock check: the article title must name the asset (naver_words)."""
+    return bool(ASSETS[asset_id]["naver_words"].search(str(title or "")))
+
+
 def collect_asset(asset_id, *, search=None, read_stored=read_stored_market_news, upload=None, now=None):
     """Search Naver for one asset, add it to the stored 24 hours and upload. Returns the count."""
     from backend.us_news_ai_daily import merge_news, news_item, upload_json
@@ -174,12 +179,13 @@ def collect_asset(asset_id, *, search=None, read_stored=read_stored_market_news,
             item = news_item({"title": _clean(row.get("title")), "description": _clean(row.get("description")),
                               "url": str(row.get("originallink") or row.get("link") or "").strip(),
                               "published_at": str(row.get("pubDate") or ""), "source": "네이버"}, now)
-            if item:
+            if item and title_ok(asset_id, item["title"]):
                 fresh.append(item)
     if failures == len(queries):
         # Like the stock news: when every search failed it is an error, not "0 articles".
         raise RuntimeError("all_naver_news_queries_failed")
-    items = merge_news(read_stored(asset_id), fresh, now)
+    stored = [x for x in (read_stored(asset_id) or []) if isinstance(x, dict) and title_ok(asset_id, x.get("title"))]
+    items = merge_news(stored, fresh, now)
     if not items:
         return 0
     (upload or upload_json)({"ok": True, "source": "naver", "market": "US", "asset": asset_id,
@@ -214,7 +220,7 @@ def select_naver(asset_id, raw, now):
         title = str(article.get("title") or "").strip()
         url = str(article.get("url") or "").strip()
         stamp = published_at(article)
-        if not title or not url or stamp is None:
+        if not title or not url or stamp is None or not title_ok(asset_id, title):
             continue
         rows.append({"title": title, "url": url, "description": str(article.get("description") or ""),
                      "source": "네이버", "_published": stamp})

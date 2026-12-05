@@ -142,8 +142,23 @@ class MarketAiTests(unittest.TestCase):
         self.assertNotIn("60자", m.SYSTEM_PROMPT)
         self.assertIn("이유를 찾지 못하면 keywords, lines, source_ids를 모두 빈 목록으로 써", m.SYSTEM_PROMPT)
 
+    def test_title_must_name_the_asset(self):
+        self.assertTrue(m.title_ok("gold", "[금시세]금값 5일 가격은?"))
+        self.assertFalse(m.title_ok("gold", "서브컬처 축제 AGF 개막"))
+        self.assertFalse(m.title_ok("usdkrw", "[서학개미 레이더] 코스피 5% 급락 여진…비트코인 4만 4,000달러대로"))
+        self.assertTrue(m.title_ok("usdkrw", "원·달러 환율 1,322원 마감"))
+
+    def test_collect_drops_articles_without_the_asset_in_the_title(self):
+        uploaded = {}
+        old = {"title": "한화오션 6%대 하락", "url": "https://old/1", "published_at": (NOW - dt.timedelta(hours=2)).isoformat(),
+               "collected_at": (NOW - dt.timedelta(hours=2)).isoformat()}
+        kept = m.collect_asset("gold", now=NOW, search=lambda q, **k: [naver("국제 금값 하락", 1, "https://a/1"), naver("삼천당제약 하락", 1, "https://a/2")],
+                               read_stored=lambda a: [old], upload=lambda p, k: uploaded.update({k: p}))
+        self.assertEqual(kept, 1)
+        self.assertEqual([i["url"] for i in uploaded["news/stocks/us/MKT-GOLD.json"]["items"]], ["https://a/1"])
+
     def test_newest_five_stored_articles_only(self):
-        found = [naver("기사 %d" % i, 1 + i, "https://n/%d" % i) for i in range(7)]
+        found = [naver("금값 기사 %d" % i, 1 + i, "https://n/%d" % i) for i in range(7)]
         rows, _ = m.collect_naver("gold", NOW, fetch=lambda a: stored(found), reader=lambda *a, **k: [])
         self.assertEqual([r["url"] for r in rows], ["https://n/%d" % i for i in range(5)])
 
