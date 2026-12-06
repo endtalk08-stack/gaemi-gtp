@@ -113,7 +113,8 @@ class MarketAiTests(unittest.TestCase):
 
     def test_publish_uploads_after_each_finished_asset(self):
         answer = {"keywords": ["금리 인상 우려"], "lines": ["a요.", "b요."], "source_ids": [1]}
-        counts = []
+        counts, stamps = [], []
+        ticks = iter(NOW + dt.timedelta(minutes=3 * n) for n in range(1, 5))
         orig = (m.fetch_quotes, m.analyze)
         m.fetch_quotes = lambda ids: {"gold": {"price": 1, "change_pct": -1.5, "change": -50},
                                       "wti": {"price": 1, "change_pct": 1.0, "change": 1}}
@@ -125,10 +126,13 @@ class MarketAiTests(unittest.TestCase):
             import tempfile, os
             with tempfile.TemporaryDirectory() as d:
                 m.run(["gold", "wti"], now=NOW, output=os.path.join(d, "o.json"), publish=True,
-                      sleeper=lambda s: None, upload=lambda payload, key: counts.append(len(payload["items"])))
+                      sleeper=lambda s: None, clock=lambda: next(ticks),
+                      upload=lambda payload, key: (counts.append(len(payload["items"])),
+                                                   stamps.append([i["generated_at"] for i in payload["items"]])))
         finally:
             m.fetch_quotes, m.analyze = orig
         self.assertEqual(counts, [1, 2])
+        self.assertEqual(len(set(stamps[-1])), 2)   # each item has its own finish time
 
     def test_collect_keeps_24_hours_in_r2(self):
         uploaded = {}

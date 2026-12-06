@@ -438,7 +438,8 @@ def site_item(result, generated_at):
             "generated_at": generated_at}
 
 
-def run(asset_ids, *, now=None, output=DRY_OUTPUT, sleeper=time.sleep, publish=False, upload=None):
+def run(asset_ids, *, now=None, output=DRY_OUTPUT, sleeper=time.sleep, publish=False, upload=None,
+        clock=lambda: dt.datetime.now(dt.timezone.utc)):
     now = now or dt.datetime.now(dt.timezone.utc)
     quotes = fetch_quotes(asset_ids)
     results = []
@@ -456,9 +457,11 @@ def run(asset_ids, *, now=None, output=DRY_OUTPUT, sleeper=time.sleep, publish=F
         results.append(result)
         if publish and result.get("status") == "ok":
             # Each finished asset goes to the site right away (the whole run takes ~30 minutes).
-            items.append(site_item(result, now.isoformat()))
+            # Each item carries its OWN finish time (not the run start), so the site shows when it was made.
+            done_at = clock().isoformat()
+            items.append(site_item(result, done_at))
             try:
-                upload({"ok": True, "generated_at": now.isoformat(), "items": list(items)}, MARKET_KEY)
+                upload({"ok": True, "generated_at": done_at, "items": list(items)}, MARKET_KEY)
             except Exception as exc:
                 print("[market-ai] %s publish_failed=%s" % (asset_id, type(exc).__name__), flush=True)
     payload = {"dry_run": not publish, "generated_at": now.isoformat(), "model": MODEL,
