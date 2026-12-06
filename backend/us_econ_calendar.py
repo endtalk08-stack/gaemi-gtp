@@ -468,7 +468,7 @@ def release_news(item, now=None):
     meaning = release_keyword(item, raw)
     # A release is never a company's 실적 ("Average Hourly Earnings" is wages).
     issues = [tag.lstrip("#") for tag in news_rules.issues_in(item.get("en", "")) if tag.lstrip("#") != "실적"]
-    if meaning and not meaning.startswith(short):
+    if meaning and not meaning.endswith((" 발표", " 예상 부합", " 예상 상회", " 예상 하회")):
         gap = _signed_gap(raw)
         issues = [meaning + (" " + gap if gap else "")] + [t for t in issues if t != meaning]
     if not issues and short:
