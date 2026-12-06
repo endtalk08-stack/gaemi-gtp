@@ -403,6 +403,7 @@ test('right panel constrains only vertical scrolling and keeps the moved news wi
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /dashboard\.css\?v=20261125-right-news-height-scroll-v2/);
   assert.match(html, /news-widget\.css\?v=20261206-news-category-anchors-v2/);
+  assert.match(html, /news-widget\.js\?v=20261207-category-announcement-3min-v1/);
 });
 
 
