@@ -533,6 +533,7 @@
     const session = ++broadcast.session;
     const mode = broadcast.mode;
     broadcast.running = true;
+    broadcast.notice = '';
     broadcast.ready = false;
     broadcast.queue.length = 0;
     broadcast.seenKeys = new Set();
@@ -568,6 +569,7 @@
       if (broadcast.running && broadcast.session === session) {
         broadcast.running = false;
         broadcast.ready = false;
+        broadcast.notice = error?.message || '음성 서버 연결에 실패했습니다.';
         console.warn('News voice server connection failed:', error);
       }
     } finally {
