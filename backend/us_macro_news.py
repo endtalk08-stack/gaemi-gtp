@@ -65,17 +65,14 @@ MARKET = re.compile(
     r"invest\w*|manufactur\w*|steel|alumin\w*|auto\w*|pharma\w*|drug pric\w*|artificial intelligence|"
     r"ai|deal|agreement|deregulat\w*|regulat\w*|shutdown|minerals?|rare earth)\b", re.I)
 
+WIRE_CATEGORY = "속보"   # the widget shows it under 대분류 속보 only; the rule label is kept as rule_category
+
 # (source label, widget category, feed url, rule, add a summary from the page)
 # rule "rules": backend/news_rules.py decides whether to keep a headline and its 소분류.
 FEEDS = [
-    ("연준", "연준", "https://www.federalreserve.gov/feeds/press_monetary.xml", "all", True),
-    ("연준", "연준", "https://www.federalreserve.gov/feeds/speeches.xml", "all", False),
-    ("연준", "연준", "https://www.federalreserve.gov/feeds/testimony.xml", "all", False),
-    ("백악관", "정책", "https://www.whitehouse.gov/presidential-actions/feed/", "skip", True),
-    ("백악관", "정책", "https://www.whitehouse.gov/news/feed/", "market", True),
-    ("백악관", "정책", "https://www.whitehouse.gov/briefings-statements/feed/", "market", True),
-    ("美 경제분석국", "지표", "https://apps.bea.gov/rss/rss.xml", "all", True),
-    ("FinancialJuice", None, "https://www.financialjuice.com/feed.ashx?xy=rss", "rules", False),
+    # Owner 2026-12-06: only the FinancialJuice wire is translated; Fed, White House and BEA are
+    # covered by our own news. Every headline goes to 대분류 속보 (no 소분류).
+    ("FinancialJuice", WIRE_CATEGORY, "https://www.financialjuice.com/feed.ashx?xy=rss", "rules", False),
 ]
 
 # Site chrome that is not part of the release text.
@@ -149,20 +146,15 @@ def parse_feed(raw, source, category, rule, now, summary=False):
         if not title or now - published > max_age or published > now + dt.timedelta(hours=1):
             continue
         if rule == "rules":
-            labels = news_rules.classify(title)
-            if labels is None:
-                continue
-            # Company headlines stay (products, deals, lawsuits, M&A ...: only this wire has them),
-            # except 실적 and 투자의견, which our own news already covers (owner decision).
-            # Apply this before translation so excluded stories consume no translation budget.
-            if labels.get("tickers") and labels.get("category") in OWN_NEWS_CATEGORIES:
-                continue
+            # Every wire headline is kept (owner 2026-12-06). The rule labels stay on the row
+            # (rule_category, tickers, issues, markets, keyword) for the own news built later.
+            labels = news_rules.classify(title) or {"category": "", "tickers": [], "issues": [], "markets": [], "keyword": ""}
             key = news_rules.repeat_key(title)
             title = news_rules.strip_title(title)
             if not link.startswith("https://"):
                 link = "https://www.financialjuice.com/home"
             row_id = hashlib.sha1((source + ":" + title + published.isoformat()).encode()).hexdigest()[:16]
-            rows.append({"id": row_id, "source": source, "category": labels["category"],
+            rows.append({"id": row_id, "source": source, "category": category, "rule_category": labels["category"],
                          "title_en": title[:300], "url": link, "published_at": published.isoformat(),
                          "want_summary": False, "repeat_key": key, "tickers": labels["tickers"],
                          "issues": labels["issues"], "markets": labels["markets"], "keyword": labels["keyword"]})
@@ -317,7 +309,7 @@ def own_releases(path=ECON_STATE_PATH):
 
 def duplicate_of_own(row, releases):
     """True for a wire 지표 release line our own 지표 news also reports."""
-    if row.get("source") != "FinancialJuice" or row.get("category") != "지표":
+    if row.get("source") != "FinancialJuice" or (row.get("rule_category") or row.get("category")) != "지표":
         return False
     match = news_rules.RELEASE.search(row.get("title_en") or "")
     if not match:
@@ -338,10 +330,13 @@ def run(now=None, *, collector=collect, translator=translate, upload=upload_json
     state.pop("translate_budget", None)
     items = [row for row in state.get("items") or [] if isinstance(row, dict) and row.get("id")]
     known = {row["id"] for row in items}
-    # Stored 지표 wire rows that the current rules no longer keep (foreign data) leave the feed
-    # with the next upload; their ids stay known so they are not collected again.
-    items = [row for row in items if not (row.get("source") == "FinancialJuice" and row.get("category") == "지표"
-                                          and news_rules.classify(row.get("title_en") or "") is None)]
+    # Only the wire stays; rows kept from the government feeds leave with the next upload, and an old
+    # wire row moves to 속보 (its old 소분류 is kept as rule_category).
+    items = [row for row in items if row.get("source") == "FinancialJuice"]
+    for row in items:
+        if row.get("category") != WIRE_CATEGORY:
+            row["rule_category"] = row.get("rule_category") or row.get("category") or ""
+            row["category"] = WIRE_CATEGORY
     releases = own_releases(econ_path)
     items = [row for row in items if not duplicate_of_own(row, releases)]
     fresh, seen = [], set()
