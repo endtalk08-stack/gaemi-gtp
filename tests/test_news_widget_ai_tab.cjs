@@ -483,6 +483,20 @@ test('translated US macro headlines: own category, original title, official link
   assert.equal(root.querySelector('.gnw-source-link').getAttribute('href'), 'https://www.federalreserve.gov/x');
 });
 
+test('White House news: body is the content without the repeated title, the title is the 관련 이슈', async (t) => {
+  const { w } = await widget(t);
+  const shaped = w.GaemiGTPUsMacroNews.shape({
+    id: 'wh1', category: '정책', source: '백악관', published_at: '2026-12-06T01:55:30+00:00', url: 'https://x',
+    title: '트럼프 대통령, 미국의 기술 주도권 강화를 위한 역사적인 투자 발표',
+    summary: '트럼프 대통령, 미국의 기술 주도권을 위한 역사적인 투자 발표 백악관 2026년 12월 5일 트럼프 대통령은 기업 및 기술계 지도자들과 함께 착공식을 가졌다.\n\n둘째 문단.'
+  });
+  assert.equal(shaped.title, '트럼프 대통령은 기업 및 기술계 지도자들과 함께 착공식을 가졌다.');
+  assert.equal(shaped.summary, '');
+  assert.deepEqual([...shaped.issues], ['#트럼프 대통령, 미국의 기술 주도권 강화를 위한 역사적인 투자 발표']);
+  const other = w.GaemiGTPUsMacroNews.shape({ id: 'f1', category: '연준', source: '연준', title: '연준 성명', summary: '성명 본문', published_at: '2026-12-06T01:55:30+00:00' });
+  assert.equal(other.title, '연준 성명');   // only the White House is reshaped
+});
+
 test('economic data shows the translated release summary, not only the release name', async (t) => {
   const { root } = await widget(t);
   root.querySelector('[data-gnw-cat="시장"]').click();

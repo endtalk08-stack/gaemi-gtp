@@ -30,24 +30,39 @@
   // Shaped like any other news item: the translated headline and the translated first
   // paragraph of the official release in the list (nothing else, so it can be read aloud);
   // the official link only in the detail view (기사 원문).
-  function newsItems() {
-    return rows.map(row => {
-      const summary = String(row.summary || '').trim();
-      return {
-      id: row.id, category: row.category, title: row.title,
-      summary: summary ? summary.split(/\n\s*\n/)[0] : '',
+  // 백악관 news reads like our own news (owner 2026-12-06): the body is the headline text, the page
+  // title that the translated body repeats up front is cut off, and the title becomes the 관련 이슈.
+  const WH_DATE = /^[\s\S]{0,160}?(?:백악관\s*)?20\d\d년\s*\d{1,2}월\s*\d{1,2}일\s*/;
+  function whiteHouseView(row, summary) {
+    const first = summary.split(/\n\s*\n/)[0].trim();
+    const cut = first.replace(WH_DATE, '').trim();
+    const text = cut.length >= 20 ? cut : first;
+    if (!text) return null;
+    return { title: text, summary: '', body: '', issues: ['#' + String(row.title || '').replace(/^#+/, '').trim()].filter(tag => tag.length > 1) };
+  }
+
+  function shape(row) {
+    const summary = String(row.summary || '').trim();
+    const own = row.source === '백악관' && summary ? whiteHouseView(row, summary) : null;
+    return {
+      id: row.id, category: row.category, title: own ? own.title : row.title,
+      summary: own ? own.summary : (summary ? summary.split(/\n\s*\n/)[0] : ''),
       // Korean only (it is read aloud); the original is reached through the 기사 원문 link.
-      body: summary,
+      body: own ? own.body : summary,
       source: row.source, published_at: row.published_at, time: '', url: row.url,
       // 관련 종목 / 이슈 / 시장 labelled on the server by fixed rules (backend/news_rules.py).
       tickers: (Array.isArray(row.tickers) ? row.tickers : []).map(t => '$' + String(t).replace(/^\$/, '')),
-      issues: Array.isArray(row.issues) ? row.issues : [],
+      issues: own ? own.issues : (Array.isArray(row.issues) ? row.issues : []),
       markets: Array.isArray(row.markets) ? row.markets : [], industries: [],
       // Short Toss-style label for boards (empty when no rule fits).
       keyword: typeof row.keyword === 'string' ? row.keyword : ''
-      };
-    });
+    };
   }
 
-  window.GaemiGTPUsMacroNews = { load, newsItems, rows: () => rows };
+  // Shaped like any other news item (the official link only in the detail view, 기사 원문).
+  function newsItems() {
+    return rows.map(shape);
+  }
+
+  window.GaemiGTPUsMacroNews = { load, newsItems, shape, rows: () => rows };
 }());
