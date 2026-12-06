@@ -186,20 +186,20 @@ class AnalystTest(unittest.TestCase):
         self.assertEqual(r["title"], "B. 라일리 증권사가 지스케일러의 목표주가를 260달러에서 245달러로 5.8% 내렸다. 투자의견을 매수에서 중립으로 낮췄다.")
         self.assertEqual(r["summary"], "")
         self.assertEqual((r["category"], r["tickers"], r["keyword"]), ("투자의견", ["ZS"], "투자의견 하향"))
-        self.assertEqual(r["issues"], ["목표주가하향", "투자의견하향"])
+        self.assertEqual(r["issues"], ["지스케일러 투자의견 중립 하향"])
         r = job.build(item("BTIG, Marvell Technology 투자의견 ‘매수’ 유지…목표주가 10달러→12달러 상향", "NASDAQ:MRVL"))
         self.assertEqual(r["title"], "비티아이지 증권사가 마벨의 목표주가를 10달러에서 12달러로 20% 올렸다. 투자의견 매수는 유지했다.")
         r = job.build(item("Needham, MongoDB 투자의견 ‘매수’ 유지…목표주가 300달러→250달러 하향", "NASDAQ:MDB"))
         self.assertEqual(r["title"], "니덤 증권사가 몽고DB의 목표주가를 300달러에서 250달러로 16.7% 내렸다. 투자의견 매수는 유지했다.")
-        self.assertEqual(r["issues"], ["목표주가하향", "투자의견유지"])
+        self.assertEqual(r["issues"], ["몽고DB 목표주가 16.7% 하향"])
         r = job.build(item("Citigroup, HP 투자의견 ‘중립’ 유지…목표주가 25달러→29달러 상향", "NYSE:HPQ"))
         self.assertEqual(r["title"], "씨티그룹 증권사가 HP의 목표주가를 25달러에서 29달러로 16% 올렸다. 투자의견 중립은 유지했다.")
         self.assertEqual(r["keyword"], "목표가 상향")
-        self.assertEqual(r["issues"], ["목표주가상향", "투자의견유지"])
+        self.assertEqual(r["issues"], ["HP 목표주가 16% 상향"])
         r = job.build(item("Cisco 12개월 목표주가 95.5달러로 상향, 상승 여력 12%", "NASDAQ:CSCO"))
         self.assertEqual(r["title"], "시스코 애널리스트 평균 목표주가가 95.5달러로 올라갔다. 현재 주가보다 12% 높은 수준이다.")
         self.assertEqual(r["summary"], "")
-        self.assertEqual(r["issues"], ["목표주가상향"])
+        self.assertEqual(r["issues"], ["시스코 평균 목표주가 95.5달러 상향"])
         self.assertEqual(r["data_source"], "FactSet")
 
     def test_skips_small_caps_and_other_providers(self):
@@ -327,7 +327,7 @@ class AnalystTest(unittest.TestCase):
                 self.assertEqual(row["title"],
                     "%s가 레딧의 목표주가를 100달러에서 120달러로 20%% 올렸다. 투자의견 매수는 유지했다." % firm_label)
                 self.assertEqual(row["summary"], "")
-                self.assertEqual(row["issues"], ["목표주가상향", "투자의견유지"])
+                self.assertEqual(row["issues"], ["레딧 목표주가 20% 상향"])
                 self.assertEqual(row["data_source"], "TradingView")
                 self.assertEqual(row["source"], "개미지티피")
         row = job.build(item("Unknown Broker, Reddit 투자의견 ‘매수’ 유지", "NYSE:RDDT"))
@@ -360,7 +360,7 @@ class AnalystTest(unittest.TestCase):
             "DA Davidson, Rubrik 투자의견 ‘매수’ 유지…목표주가 135달러→120달러 하향", "NYSE:RBRK"))
         self.assertEqual(row["title"], "DA 데이비슨 증권사가 루브릭의 목표주가를 135달러에서 120달러로 11.1% 내렸다. 투자의견 매수는 유지했다.")
         self.assertEqual(row["summary"], "")
-        self.assertEqual(row["issues"], ["목표주가하향", "투자의견유지"])
+        self.assertEqual(row["issues"], ["루브릭 목표주가 11.1% 하향"])
         self.assertEqual(row["keyword"], "목표가 하향")
         self.assertEqual(row["data_source"], "TradingView")
         for direction, upside in (("상향", "12"), ("하향", "-3")):
@@ -368,7 +368,7 @@ class AnalystTest(unittest.TestCase):
                 "Cisco 12개월 목표주가 95.5달러로 %s, 상승 여력 %s%%" % (direction, upside),
                 "NASDAQ:CSCO"))
             self.assertTrue(row["title"].startswith("시스코 애널리스트 평균 목표주가가"))
-            self.assertEqual(row["issues"], ["목표주가" + direction])
+            self.assertEqual(row["issues"], ["시스코 평균 목표주가 95.5달러 " + direction])
             self.assertEqual(row["data_source"], "FactSet")
             self.assertEqual(row["summary"], "")
 
