@@ -284,6 +284,7 @@ SYSTEM_PROMPT = """당신은 미국 시장 뉴스를 한국 개인투자자에�
 3. lines는 정확히 2개, 각 1문장, 뉴스 기사체로 쓰세요.
    - lines[0]: 대상 이름으로 시작해서, 가격이 움직인 직접 원인
    - lines[1]: 그 원인이 대상에 어떻게 영향을 주었는지
+4. 기사에 나온 기간이 긴 등락(한 달, 일주일, 연초 이후)은 오늘 움직인 이유로 쓰지 않는다.
 5. 기사에서 이 대상이 상승 또는 하락한 이유를 찾지 못하면 keywords, lines, source_ids를 모두 빈 목록으로 쓰세요."""
 
 RESPONSE_SCHEMA = {
@@ -368,6 +369,20 @@ def polite(result):
     return all(isinstance(l, str) and re.search("다[.!?]?\\s*$", l.strip()) for l in lines)
 
 
+def percent_off(asset_id, quote, result):
+    """True when a % figure in keywords/lines is far bigger than today's move (e.g. a one-month 19% fall
+    written as today's move). Limit: the larger of 2 and 3x today's move (owner 2026-12-06)."""
+    ref = quote["change"] if ASSETS[asset_id].get("unit") == "%p" else quote["change_pct"]
+    limit = max(2.0, 3 * abs(ref))
+    texts = [t for t in (result.get("keywords") or []) if isinstance(t, str)]
+    texts += [t for t in (result.get("lines") or []) if isinstance(t, str)]
+    for text in texts:
+        for number in re.findall(r"(\d+(?:\.\d+)?)\s*(?:%|퍼센트|프로)", text):
+            if float(number) > limit:
+                return True
+    return False
+
+
 def validate(result, headline_count):
     """2 lines and valid source ids. An empty keyword list means no reason found."""
     problems = []
@@ -412,6 +427,8 @@ def analyze(asset_id, *, now, quotes, groq=call_groq, fetch=None, reader=None):
     if keywords == []:
         # No reason in the articles (empty answer): nothing is published for this asset.
         return {**out, "status": "no_reason", "tokens": tokens}
+    if isinstance(result, dict) and percent_off(asset_id, quote, result):
+        return {**out, "status": "wrong_number", "tokens": tokens}
     problems = validate(result, len(headlines))
     if problems:
         return {**out, "status": "invalid", "tokens": tokens, "problems": problems}

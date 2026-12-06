@@ -219,6 +219,14 @@ class MarketAiTests(unittest.TestCase):
         rows, _ = m.collect_naver("gold", NOW, fetch=lambda a: stored(found), reader=lambda *a, **k: [])
         self.assertEqual([r["url"] for r in rows], ["https://n/%d" % i for i in range(10)])
 
+    def test_percent_far_bigger_than_todays_move_is_wrong(self):
+        quote = {"change": -1.27, "change_pct": -1.51}
+        bad = {"keywords": ["브렌트유 19% 하락"], "lines": ["WTI가 하락했다.", "압박했다."]}
+        ok = {"keywords": ["고용 부진"], "lines": ["WTI가 1.5% 하락했다.", "CPI 0.3% 상승 영향이다."]}
+        self.assertTrue(m.percent_off("wti", quote, bad))
+        self.assertFalse(m.percent_off("wti", quote, ok))
+        self.assertIn("한 달", m.SYSTEM_PROMPT)
+
 
 if __name__ == "__main__":
     unittest.main()
