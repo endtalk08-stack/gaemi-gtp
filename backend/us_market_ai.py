@@ -158,18 +158,8 @@ def read_stored_market_news(asset_id, reader=None):
 
 # Market news filter (own design, not the stock one). The title must
 #   1. name the asset (naver_words),
-#   2. for the stock indexes also say the market moved (MOVE_WORDS): "야간거래 도입" is not a reason,
-#   3. not match naver_skip: articles that use the word but are about something else
-#      (주유소 기름값 is not WTI, 원·엔 환율 is not 원/달러, 국고채 is not the US 10 year).
+#   2. for the stock indexes also say the market moved (MOVE_WORDS),
 MOVE_WORDS = re.compile("마감|하락|상승|급락|급등|혼조|출렁|약세|강세|반등|보합|폭락|폭등|랠리|쇼크|충격|내려|올라|떨어|뛰|밀려|꺾|사상", re.I)
-SKIP_ALL = re.compile("야간\\s?거래|23시간|서학개미|무료\\s?(?:세미나|강의)|광고", re.I)
-SKIP = {
-    "wti": re.compile("주유소|기름값|휘발유|경유|등유|LPG|연료비|유류세", re.I),
-    "usdkrw": re.compile("원·엔|원/엔|엔화|위안|유로|원·위안|파운드|비트코인|코인", re.I),
-    "dxy": re.compile("원·엔|원/엔|엔화환율|비트코인|코인", re.I),
-    "us10y": re.compile("국고채|국채선물|한국 국채|비트코인|코인", re.I),
-    "gold": re.compile("비트코인|코인|돌반지\\s?이벤트", re.I),
-}
 NEEDS_MOVE = {"nasdaq", "sp500", "dow", "sox", "btc"}
 # The daily market-wrap articles ("[뉴욕유가] ...", "[국제유가] ...", "뉴욕증시 마감") explain the move: they come first.
 WRAP_TITLE = re.compile("^\\s*\\[(?:뉴욕|국제|해외|미국|美)[^\\]]{0,12}\\]|뉴욕\\s?(?:증시|채권|환시|유가)[^\\n]{0,12}(?:마감|종합|상보)|마감\\s?시황|해외\\s?시황", re.I)
@@ -177,10 +167,7 @@ WRAP_TITLE = re.compile("^\\s*\\[(?:뉴욕|국제|해외|미국|美)[^\\]]{0,12}
 
 def title_ok(asset_id, title):
     title = str(title or "")
-    if not ASSETS[asset_id]["naver_words"].search(title) or SKIP_ALL.search(title):
-        return False
-    skip = SKIP.get(asset_id)
-    if skip and skip.search(title):
+    if not ASSETS[asset_id]["naver_words"].search(title):
         return False
     if asset_id in NEEDS_MOVE and not MOVE_WORDS.search(title):
         return False

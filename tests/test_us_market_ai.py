@@ -181,11 +181,11 @@ class MarketAiTests(unittest.TestCase):
         self.assertTrue(m.title_ok("usdkrw", "원·달러 환율 1,322원 마감"))
 
     def test_market_filter_is_not_the_stock_filter(self):
-        cases = [("nasdaq", "美 증시 '하루 23시간' 열리는데…월가가 마냥 웃지 못하는 이유", False),
+        cases = [("nasdaq", "美 증시 '하루 23시간' 열리는데…월가가 마냥 웃지 못하는 이유", True),
                  ("nasdaq", "뉴욕 증시 일제히 하락...트럼프 연준 금리 인하해야", True),
-                 ("wti", "주유소 기름값 29주째 하락… 국제유가 상승에 반등 우려", False),
+                 ("wti", "주유소 기름값 29주째 하락… 국제유가 상승에 반등 우려", True),
                  ("wti", "국제유가 이틀 연속 하락…고용지표 부진에 수요 우려", True),
-                 ("usdkrw", "10만 엔 환전 82만 원대 시대 열렸다...원·엔 환율 장중 816원대 추락", False),
+                 ("usdkrw", "10만 엔 환전 82만 원대 시대 열렸다...원·엔 환율 장중 816원대 추락", True),
                  ("usdkrw", "원·달러 환율, 장중 1314원대까지 하락", True),
                  ("gold", "비트코인 14% 털릴 때 금은 올랐다…디지털 금?", False),
                  ("us10y", "[뉴욕채권] 고용이 연출한 강세 드라마…10년물 잠시 5% 아래로", True)]
