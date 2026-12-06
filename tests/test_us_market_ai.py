@@ -20,10 +20,10 @@ def stored(rows):
 class MarketAiTests(unittest.TestCase):
     def test_validate(self):
         good = {"keywords": ["반도체주 강세", "사이버보안주"],
-                "lines": ["올랐어요.", "강세를 보였어요."], "source_ids": [1]}
+                "lines": ["올랐다.", "강세를 보였다."], "source_ids": [1]}
         self.assertEqual(m.validate(good, 2), [])
         self.assertEqual(m.validate({**good, "keywords": []}, 2), [])   # no reason found: allowed
-        self.assertIn("lines", m.validate({**good, "lines": ["a요.", "b요.", "c요."]}, 2))
+        self.assertIn("lines", m.validate({**good, "lines": ["a다.", "b다.", "c다."]}, 2))
         self.assertIn("source_ids", m.validate({**good, "source_ids": [5]}, 2))
 
     def test_no_reason_is_not_published_and_never_asked_again(self):
@@ -36,7 +36,7 @@ class MarketAiTests(unittest.TestCase):
         out = m.analyze("gold", now=NOW, quotes=quotes, groq=groq, fetch=lambda a: stored(news()), reader=lambda *a, **k: [])
         self.assertEqual(out["status"], "no_reason")
         bad = m.analyze("gold", now=NOW, quotes=quotes,
-                        groq=lambda msg: (calls.append(msg) or {"keywords": ["달러 강세"], "lines": ["x요."], "source_ids": []}, 10),
+                        groq=lambda msg: (calls.append(msg) or {"keywords": ["달러 강세"], "lines": ["x다."], "source_ids": []}, 10),
                         fetch=lambda a: stored(news()), reader=lambda *a, **k: [])
         self.assertEqual(bad["status"], "invalid")
         self.assertEqual(len(calls), 2)   # one request each, no retry
@@ -44,8 +44,8 @@ class MarketAiTests(unittest.TestCase):
     def test_banmal_is_asked_once_more_then_dropped(self):
         quotes = {"sp500": {"price": 7297, "change_pct": -1.47, "change": -108}}
         found = lambda a: stored([naver("뉴욕증시 하락 마감", 1, "https://a/1")])
-        banmal = {"keywords": ["AI 수익성 우려"], "lines": ["내렸어.", "하락했어요."], "source_ids": [1]}
-        good = {"keywords": ["AI 수익성 우려"], "lines": ["내렸어요.", "하락했어요."], "source_ids": [1]}
+        banmal = {"keywords": ["AI 수익성 우려"], "lines": ["내렸어요.", "하락했어요."], "source_ids": [1]}
+        good = {"keywords": ["AI 수익성 우려"], "lines": ["내렸다.", "하락했다."], "source_ids": [1]}
         calls = []
         def twice(answers):
             def groq(msg):
@@ -74,7 +74,7 @@ class MarketAiTests(unittest.TestCase):
 
     def test_analyze_ok_keeps_keywords_and_no_news(self):
         quotes = {"gold": {"price": 3600, "change_pct": -1.5, "change": -50}}
-        answer = {"keywords": ["달러 강세 부담", "실질금리 상승"], "lines": ["a했어요.", "b했어요."], "source_ids": [1]}
+        answer = {"keywords": ["달러 강세 부담", "실질금리 상승"], "lines": ["a했다.", "b했다."], "source_ids": [1]}
         out = m.analyze("gold", now=NOW, quotes=quotes, groq=lambda msg: (answer, 100),
                         fetch=lambda a: stored([naver("국제 금값 하락", 1, "https://a/1")]), reader=lambda *a, **k: [])
         self.assertEqual(out["status"], "ok")
@@ -99,7 +99,7 @@ class MarketAiTests(unittest.TestCase):
         self.assertEqual((q["change"], q["change_pct"]), (-0.021, -0.41))
 
     def test_publish_uploads_ok_items_with_sources(self):
-        answer = {"keywords": ["달러 강세"], "lines": ["금이 내렸어요.", "부담이 됐어요."], "source_ids": [1]}
+        answer = {"keywords": ["달러 강세"], "lines": ["금이 내렸다.", "부담이 됐다."], "source_ids": [1]}
         uploaded = {}
         orig = (m.fetch_quotes, m.analyze)
         m.fetch_quotes = lambda ids: {"gold": {"price": 1, "change_pct": -1.5, "change": -50}}
@@ -119,7 +119,7 @@ class MarketAiTests(unittest.TestCase):
         self.assertEqual(item["sources"][0]["url"], "https://a/1")
 
     def test_publish_uploads_after_each_finished_asset(self):
-        answer = {"keywords": ["금리 인상 우려"], "lines": ["a요.", "b요."], "source_ids": [1]}
+        answer = {"keywords": ["금리 인상 우려"], "lines": ["a다.", "b다."], "source_ids": [1]}
         counts, stamps = [], []
         ticks = iter(NOW + dt.timedelta(minutes=3 * n) for n in range(1, 5))
         orig = (m.fetch_quotes, m.analyze)
@@ -166,10 +166,13 @@ class MarketAiTests(unittest.TestCase):
         kept = m.collect_asset("gold", now=NOW, search=partly, read_stored=lambda a: [], upload=lambda p, k: None)
         self.assertEqual(kept, 1)
 
-    def test_prompt_matches_the_stock_prompt_rules(self):
-        self.assertIn("각 1문장, 해요체.", m.SYSTEM_PROMPT)
+    def test_prompt_is_polite_instructions_with_news_style_output(self):
+        self.assertIn("뉴스 기사체", m.SYSTEM_PROMPT)
+        self.assertIn("~했다", m.SYSTEM_PROMPT)
+        self.assertNotIn("해요체", m.SYSTEM_PROMPT)
         self.assertNotIn("60자", m.SYSTEM_PROMPT)
-        self.assertIn("이유를 찾지 못하면 keywords, lines, source_ids를 모두 빈 목록으로 써", m.SYSTEM_PROMPT)
+        self.assertNotIn("근거가 약할 때", m.SYSTEM_PROMPT)
+        self.assertIn("이유를 찾지 못하면 keywords, lines, source_ids를 모두 빈 목록으로 쓰세요", m.SYSTEM_PROMPT)
 
     def test_title_must_name_the_asset(self):
         self.assertTrue(m.title_ok("gold", "[금시세]금값 5일 가격은?"))

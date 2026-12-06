@@ -275,18 +275,18 @@ def collect_naver(asset_id, now, *, fetch=None, reader=None):
 
 # ------------------------------------------------------------------- model --
 
-SYSTEM_PROMPT = """너는 미국 시장 뉴스를 한국 개인투자자에게 쉽게 설명하는 분석가야.
-주어진 뉴스 기사만 근거로 오늘 이 대상(지수, 금, 유가, 비트코인 등)이 왜 상승 또는 하락 했는지 분석해서 규칙에 따라 한국어 해요체로 답변해
+SYSTEM_PROMPT = """당신은 미국 시장 뉴스를 한국 개인투자자에게 쉽게 전달하는 분석가입니다.
+주어진 뉴스 기사만 근거로 오늘 이 대상(지수, 금, 유가, 비트코인 등)이 왜 상승 또는 하락했는지 분석해 주세요. 답변은 한국어 뉴스 기사체로 작성합니다.
 
 규칙
-1. 반드시 지정된 JSON 형식으로만 답해. 다른 말은 쓰지 마.
-2. 키워드는 기사에 실제로 나온 사건·재료 중 가격 움직임의 직접적인 이유를 1개~3개까지 "이슈 + 시장에 주는 뜻" 형태의 짧은 명사구로 써. 예: 물가 부담, 고용 견조, 금리 인상 우려, 실적 기대.
-   - 이슈 이름만 쓰지 마. (예: "AI", "비트코인", "금리"는 안 돼)
-3. lines는 정확히 2개, 각 1문장, 해요체.
+1. 반드시 지정된 JSON 형식으로만 답하세요. 다른 말은 쓰지 마세요.
+2. 키워드는 기사에 실제로 나온 사건·재료 중 가격 움직임의 직접적인 이유를 1개~3개까지 "이슈 + 시장에 주는 뜻" 형태의 짧은 명사구로 쓰세요. 예: 물가 부담, 고용 견조, 금리 인상 우려, 실적 기대.
+   - 이슈 이름만 쓰지 마세요. (예: "AI", "비트코인", "금리"는 안 됩니다)
+3. lines는 정확히 2개이며, 각 1문장의 뉴스 기사체로 쓰세요. 문장은 "~했다", "~하락했다", "~영향을 줬다"처럼 끝냅니다.
    - lines[0]: 대상 이름으로 시작해서, 가격이 움직인 직접 원인
    - lines[1]: 그 원인이 대상에 어떻게 영향을 주었는지
-4. source_ids에는 근거로 쓴 기사 번호를 1개 이상 넣어.
-5. 기사에서 이 대상이 상승 또는 하락한 이유를 찾지 못하면 keywords, lines, source_ids를 모두 빈 목록으로 써."""
+4. source_ids에는 근거로 쓴 기사 번호를 1개 이상 넣으세요.
+5. 기사에서 이 대상이 상승 또는 하락한 이유를 찾지 못하면 keywords, lines, source_ids를 모두 빈 목록으로 쓰세요."""
 
 RESPONSE_SCHEMA = {
     "name": "market_move_analysis", "strict": True,
@@ -363,11 +363,11 @@ def meaningful_keywords(words):
 
 
 def polite(result):
-    """Both lines are 해요체: every sentence ends with 요 (반말 like "~이야." fails)."""
+    """Both lines are 뉴스 기사체: every sentence ends with 다 ("~했다."); 해요체 ("~했어요.") and 반말 ("~했어.") fail."""
     lines = result.get("lines") if isinstance(result, dict) else None
     if not isinstance(lines, list) or not lines:
         return True   # nothing to check (an empty answer or a bad shape is handled elsewhere)
-    return all(isinstance(l, str) and re.search("요[.!?]?\\s*$", l.strip()) for l in lines)
+    return all(isinstance(l, str) and re.search("다[.!?]?\\s*$", l.strip()) for l in lines)
 
 
 def validate(result, headline_count):
@@ -402,7 +402,7 @@ def analyze(asset_id, *, now, quotes, groq=call_groq, fetch=None, reader=None):
         return {**out, "status": "no_news"}
     message = build_user_message(asset_id, quotes, headlines)
     out["user_message"] = message
-    # One request; only a 반말 answer is asked once more, and still 반말 -> not published (owner 2026-12-05).
+    # One request; a wrong tone (not 뉴스 기사체) is asked once more, and still wrong -> not published (owner 2026-12-05).
     result, tokens = groq(message)
     if not polite(result):
         result, more = groq(message)
