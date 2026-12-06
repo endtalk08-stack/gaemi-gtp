@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/us_econ_calendar.py","target":"backend/us_econ_calendar.py"}
+{"operation":"run","path":"ops/do-gateway/start_ai_runs_20261206.py","request_id":"start-ai-runs-20261206-01","timeout":60}
