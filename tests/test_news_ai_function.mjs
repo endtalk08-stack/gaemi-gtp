@@ -104,7 +104,7 @@ test('macro headlines: keeps translated https items only and fixes the category'
   ] }) })).json();
   // New 소분류 and the 관련 종목 / 이슈 / 시장 labels reach the widget.
   const wire = body.items.find(i => i.id === 'macro:4123456789abcdef');
-  assert.deepEqual([wire.category, wire.tickers, wire.issues, wire.markets], ['국제', ['AAPL'], ['#이란'], ['WTI 유가']]);
+  assert.deepEqual([wire.category, wire.tickers, wire.issues, wire.markets], ['국제', ['AAPL'], [], ['WTI 유가']]);
   assert.deepEqual(body.items.map(i => [i.id, i.category]),
     [['macro:0123456789abcdef', '연준·금리'], ['macro:3123456789abcdef', '정책·규제'], ['macro:4123456789abcdef', '국제']]);
   assert.equal(body.items[0].summary, '연준은 금리를 동결했어요.');
@@ -177,4 +177,103 @@ test('macro headlines also carry 개미지티피 own news (no source link) and s
   const safe = await (await macro({ env: env(true) })).json();
   assert.equal(safe.items.length, 1);
   assert.equal(requested.includes('news/stocks/us/TVNEWS.json'), false);
+});
+
+test('FinancialJuice only: extract factual issues, never drop an article or fall back to old tags', async () => {
+  const { onRequestGet: macro } = await import('../functions/news/macro/us.js');
+  const cases = [
+  [
+    "Nvidia board probes CEO Huang over conflict of interest",
+    "엔비디아 이사회, CEO 이해충돌 조사"
+  ],
+  [
+    "Meta declares quarterly cash dividend of $0.525 a share payable Dec. 22, 2026",
+    "메타 분기 현금배당 주당 0.525달러 발표"
+  ],
+  [
+    "Morgan Stanley cuts Citigroup target price to $154 from $164",
+    "모건스탠리 씨티그룹 목표가 164→154달러 하향"
+  ],
+  [
+    "Deutsche Bank cuts ASML target price to €1750 from €2150",
+    "도이체방크 ASML 목표가 2150→1750유로 하향"
+  ],
+  [
+    "US Private Payrolls Actual 6k (Forecast 89k, Previous 159k ,Revision 141k)",
+    "미 민간고용 6,000명 예상치 하회"
+  ],
+  [
+    "US Government Payrolls Actual -12k (Forecast -, Previous 6k)",
+    "미 정부고용 -12,000명 이전치 하회"
+  ],
+  [
+    "Nvidia Corporation: Material weaknesses did not result in a misstatement of Nvidia's previously issued historical consolidated financial statements.",
+    "엔비디아, 기존 재무제표 오류 없었다고 발표"
+  ],
+  [
+    "Tesla CEO Elon Musk: Will probably get approval for FSD in EU, China this month.",
+    "머스크, 이달 EU·중국 FSD 승인 전망"
+  ],
+  [
+    "Nvidia CEO speaks at conference",
+    ""
+  ],
+  [
+    "Nvidia denies reports it delays launch of AI chips",
+    ""
+  ],
+  [
+    "US Private Payrolls Actual 6k (Forecast 89M, Previous 159k)",
+    ""
+  ],
+  [
+    "Morgan Stanley cuts Citigroup target price to $164 from $154",
+    ""
+  ],
+  [
+    "Tesla 2026 annual shareholder meeting concludes",
+    ""
+  ],
+  [
+    "",
+    ""
+  ],
+  [
+    "China cbank injects 223 billion yuan via overnight reverse repos at 1.25%: statement",
+    ""
+  ],
+  [
+    "Microsoft signs a cloud contract with Amazon.",
+    "마이크로소프트·아마존 클라우드 계약 체결"
+  ],
+  [
+    "Nvidia delays the launch of its next-generation AI chips.",
+    "엔비디아 AI칩 출시 연기"
+  ],
+  [
+    "OPEC+ extends oil production cuts",
+    "OPEC+ 원유 감산 연장"
+  ]
+];
+  const base = {title:'기존 번역 제목',source:'FinancialJuice',category:'속보',url:'https://www.financialjuice.com/home',published_at:'2026-12-06T05:00:00Z',tickers:['NVDA'],markets:['나스닥100'],issues:['#AI'],keyword:'AI'};
+  const items = cases.map(([title_en],i)=>({...base,title_en,id:i.toString(16).padStart(16,'0')}));
+  items.push({...base,id:'ffffffffffffffff',source:'백악관',category:'정책',title_en:'Unmatched official headline'});
+  items.push({...base,id:'eeeeeeeeeeeeeeee',source:'개미지티피',category:'지표',title_en:'Unmatched own headline',url:''});
+  const env={DATA_R2:{get:async key=>key==='news/stocks/us/MACROFEED.json'?{json:async()=>({ok:true,items})}:null}};
+  const body=await(await macro({env})).json();
+  assert.equal(body.items.length,items.length);
+  for(let i=0;i<cases.length;i++){
+    const row=body.items.find(r=>r.id==='macro:'+items[i].id);
+    const issue=cases[i][1];
+    assert.equal(row.keyword,issue);
+    assert.deepEqual(row.issues,issue?[issue]:[]);
+    assert.equal(row.title,base.title);
+    assert.deepEqual(row.tickers,base.tickers);
+    assert.deepEqual(row.markets,base.markets);
+  }
+  for(const source of ['백악관','개미지티피']){
+    const row=body.items.find(r=>r.source===source);
+    assert.deepEqual(row.issues,['#AI']);
+    assert.equal(row.keyword,'AI');
+  }
 });
