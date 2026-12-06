@@ -294,6 +294,20 @@ def _diff_text(a, b, raw):
     return gap or ""
 
 
+def _signed_gap(raw):
+    """Actual minus forecast with its sign: '+2.7', '-3만', '+0.1%p'; '' when it cannot be told."""
+    try:
+        a, f = float(raw.get("actual")), float(raw.get("forecast"))
+    except (TypeError, ValueError):
+        return ""
+    if a == f:
+        return ""
+    if raw.get("unit") == "%":
+        return ("%+.2f" % (a - f)).rstrip("0").rstrip(".") + "%p"
+    gap = ko_number(a - f, raw.get("scale"), raw.get("unit"))
+    return ("" if not gap else gap if gap.startswith("-") else "+" + gap)
+
+
 def _ro(text):
     """'12만' -> '12만으로', '3%' -> '3%로', '-1,495억 달러' -> '-1,495억 달러로' (as read aloud)."""
     last = (text or "").rstrip()[-1:]
@@ -454,7 +468,8 @@ def release_news(item, now=None):
     meaning = release_keyword(item, raw)
     issues = [tag.lstrip("#") for tag in news_rules.issues_in(item.get("en", ""))]
     if meaning and not meaning.startswith(short):
-        issues = [meaning] + [t for t in issues if t != meaning]
+        gap = _signed_gap(raw)
+        issues = [meaning + (" " + gap if gap else "")] + [t for t in issues if t != meaning]
     from backend import news_rules
     import hashlib
     return {
