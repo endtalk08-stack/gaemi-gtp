@@ -234,16 +234,16 @@ test('news widget selects and remembers an anchor voice for each news category',
   button.click();
   await new Promise(resolve => setTimeout(resolve, 220));
 
-  assert.ok(calls.some(call => call.voice === 'F4' && /연준/.test(call.text)),
-    'external-source news uses the configured breaking anchor');
+  assert.ok(calls.some(call => call.voice === 'M2' && /연준/.test(call.text)),
+    'Fed news is not 속보: it uses the market anchor');
   assert.ok(calls.some(call => call.voice === 'M2' && /시장 자체 분석 뉴스/.test(call.text)),
     'own market-category news uses the configured market anchor');
   assert.ok(calls.some(call => call.voice === 'F2' && /업종 자체 분석 뉴스/.test(call.text)),
     'own industry-category news uses the configured industry anchor');
   assert.ok(calls.some(call => call.voice === 'F5' && /심의한다는 소식/.test(call.text)),
     'our own stock-category news uses the configured stock anchor');
-  assert.ok(calls.some(call => call.voice === 'F4' && /국내총생산/.test(call.text)),
-    'external economic news also uses the breaking anchor');
+  assert.ok(calls.some(call => call.voice === 'M2' && /국내총생산/.test(call.text)),
+    'BEA economic news also uses the market anchor');
   assert.ok(calls.every(call => call.lang === 'ko' && call.response_format === 'wav'));
   assert.equal(button.getAttribute('aria-pressed'), 'false', 'the one-time current-news queue stops when complete');
   assert.equal(mode.value, 'current');
@@ -556,7 +556,7 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   root.querySelector('[data-gnw-cat="업종"]').click();
   assert.equal(root.querySelector('[data-gnw-sub]:not([disabled])'), null);   // 업종: 소분류 shown but off
   root.querySelector('[data-gnw-cat="속보"]').click();
-  assert.deepEqual(titles(), ['연준, FOMC 성명 발표', '2026년 3분기 국내총생산(GDP, 2차 추정치)']);   // every translated article
+  assert.deepEqual(titles(), []);   // 속보 is the FinancialJuice wire only
 });
 
 test('news widget uses compact 32px cells and expands long headlines', () => {
@@ -617,8 +617,7 @@ test('bare metric labels are hidden without dropping useful headline-only news',
   for (let i = 0; i < 7; i++) assert.ok(!ids().includes('metric:' + i));
   for (let i = 7; i < 12; i++) assert.ok(ids().includes('metric:' + i));
   root.querySelector('[data-gnw-cat="속보"]').click();
-  for (let i = 0; i < 7; i++) assert.ok(!ids().includes('metric:' + i));
-  for (let i = 7; i < 12; i++) assert.ok(ids().includes('metric:' + i)); // 속보: with or without a summary
+  for (let i = 0; i < 12; i++) assert.ok(!ids().includes('metric:' + i)); // 속보: FinancialJuice only
   root.querySelector('[data-gnw-cat="시장"]').click();
   root.querySelector('[data-gnw-sub="연준"]').click();
   for (let i = 0; i < 7; i++) assert.ok(!ids().includes('metric:' + i));
