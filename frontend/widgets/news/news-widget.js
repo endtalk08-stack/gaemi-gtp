@@ -25,6 +25,8 @@
   const mainOf = item => (item && item.source === 'FinancialJuice') ? '속보' : OWN_MAIN.includes(subOf(item)) ? '업종' : (subOf(item) === '시장' || SUBS['시장'].includes(subOf(item))) ? '시장' : '종목';
   // 속보: every translated/external article (not written by 개미지티피), with or without a summary.
   const isForeign = item => Boolean(item) && item.source !== '개미지티피';
+  // White House news is not 속보 (owner 2026-12-06); it stays under 시장 > 정책.
+  const isWire = item => isForeign(item) && item.source !== '백악관';
   // Real articles only: setItems() supplies news; 개미지티피 articles come from the AI loader.
   let items = [];
   const favoriteTickers = new Set();
@@ -387,7 +389,7 @@
   }
   function inCategory(item) {
     if (selected === '전체') return !sub || subOf(item) === sub;
-    if (selected === '속보') return isForeign(item) && (!sub || subOf(item) === sub);
+    if (selected === '속보') return isWire(item) && (!sub || subOf(item) === sub);
     return mainOf(item) === selected && (!sub || subOf(item) === sub);
   }
   function listTimeText(item) {
@@ -459,7 +461,7 @@
     return copy.slice(0, 1200).trim();
   }
   function broadcastCategory(item) {
-    if (isForeign(item)) return '속보';
+    if (isWire(item)) return '속보';
     const category = mainOf(item);
     return BROADCAST_CATEGORIES.includes(category) ? category : '종목';
   }
