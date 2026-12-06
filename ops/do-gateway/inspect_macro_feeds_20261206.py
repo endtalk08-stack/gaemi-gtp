@@ -12,6 +12,8 @@ import json, collections, datetime as dt
 from backend import us_macro_news as mn
 from backend import us_news_ai_daily as job
 now = dt.datetime.now(dt.timezone.utc)
+print("SERVER_FEEDS=" + json.dumps([f[0] for f in mn.FEEDS], ensure_ascii=False))
+print("SERVER_FILE=" + mn.__file__)
 data = job.read_r2_json("news/stocks/us/MACROFEED.json")
 items = data.get("items") or []
 print("R2_GENERATED_AT=%s TOTAL=%d" % (data.get("generated_at"), len(items)))
