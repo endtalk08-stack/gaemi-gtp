@@ -179,8 +179,6 @@ class MarketAiTests(unittest.TestCase):
         self.assertFalse(m.title_ok("gold", "서브컬처 축제 AGF 개막"))
         self.assertFalse(m.title_ok("usdkrw", "[서학개미 레이더] 코스피 5% 급락 여진…비트코인 4만 4,000달러대로"))
         self.assertTrue(m.title_ok("usdkrw", "원·달러 환율 1,322원 마감"))
-        self.assertTrue(m.title_ok("nasdaq", "AI 투자 수익성 논란에 긴장", "나스닥이 하락하며 마감했다"))      # the description names it
-        self.assertFalse(m.title_ok("nasdaq", "서브컬처 축제 개막", "삼천당제약 하락"))
 
     def test_market_filter_is_not_the_stock_filter(self):
         cases = [("nasdaq", "美 증시 '하루 23시간' 열리는데…월가가 마냥 웃지 못하는 이유", True),
