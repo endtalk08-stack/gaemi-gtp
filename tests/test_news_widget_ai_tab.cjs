@@ -266,7 +266,7 @@ test('opening an article uses the existing news detail view', async (t) => {
   const aiItem = root.ownerDocument.defaultView.GaemiGTPUsNewsAi.newsItems().find(item => item.id === 'ai:MU');
   assert.deepEqual([...aiItem.issues], ['#중국 HBM 경쟁', '#장기 공급계약 확대', '#AI 메모리 수요']);
   assert.equal(root.querySelector('.gnw-article-body h4'), null, 'AI body has no article-title label');
-  assert.equal(root.querySelector('.gnw-stock-name').textContent, '$MU');
+  assert.equal(root.querySelector('.gnw-stock-name').textContent, 'MU');
   assert.equal(root.querySelector('.gnw-stock-intro').textContent, '마이크론은 메모리 반도체를 만드는 회사예요.');
   assert.equal(root.querySelector('.gnw-source-link'), null);        // own article: no source link
   assert.ok(!root.textContent.includes('왜 올랐을까'));
@@ -475,7 +475,7 @@ test('translated US macro headlines: own category, original title, official link
   assert.equal(root.querySelector('.gnw-detail-source').textContent, '연준');
   const sections = [...root.querySelectorAll('.gnw-detail-section h4')].map(h => h.textContent);
   assert.deepEqual(sections, ['관련 이슈', '관련 종목', '관련 시장']);
-  assert.equal(root.querySelector('.gnw-stock-name').textContent, '$QQQ');
+  assert.equal(root.querySelector('.gnw-stock-name').textContent, 'QQQ');
   assert.deepEqual([...root.querySelectorAll('.gnw-market-item .gnw-stock-name')].map(c => c.textContent),
     ['나스닥100', '미 국채', '달러']);
   assert.deepEqual([...root.querySelectorAll('.gnw-market-symbol')].map(c => c.textContent), ['QQQ', 'US10Y', 'DXY']);
