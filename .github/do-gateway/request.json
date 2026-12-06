@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/collect_market_news_20261206.py","request_id":"collect-market-news-20261206-01","timeout":180}
+{"operation":"run","path":"ops/do-gateway/run_market_ai_forced_20261206.py","request_id":"run-market-ai-forced-20261206-02","timeout":900}
