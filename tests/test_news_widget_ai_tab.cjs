@@ -253,6 +253,45 @@ test('news widget selects and remembers an anchor voice for each news category',
   assert.equal(stockVoice.value, 'F5');
 });
 
+test('White House policy detail removes a repeated headline only from the displayed body', async (t) => {
+  const { root, w } = await widget(t);
+  const loader = w.GaemiGTPUsMacroNews;
+  const originalNews = loader.newsItems.bind(loader);
+  const tsmcTitle = '트럼프 대통령, 미국의 기술 주도권 강화를 위한 역사적인 투자 발표';
+  const tsmcBody = '트럼프 대통령, 미국의 기술 주도권을 위한 역사적인 투자 발표 백악관 2026년 12월 5일 도널드 J. 트럼프 대통령은 기업 및 기술계 지도자들과 함께 TSMC 애리조나의 대규모 확장 프로젝트 착공식을 가졌으며, 이를 통해 미국이 반도체 제조 분야에서 세계 선두 주자로 자리매김할 미래를 확보했다.';
+  const policyTitle = '트럼프 대통령, 에너지 비용 절감과 미국의 건설 산업 재가동을 위한 획기적인 허가 제도 개혁안에 서명';
+  const policyBody = '트럼프 대통령, 에너지 비용 절감 및 미국의 재건 촉진을 위한 획기적인 허가 제도 개혁 법안에 서명 백악관 2026년 12월 3일 오늘, 도널드 J. 트럼프 대통령은 미국 생활비 부담 완화 및 일자리 창출 법안에 공식 서명했다.';
+  const legalTitle = '미국의 상징인 존 웨인의 유산을 기리기 위해 캘리포니아주의 지명 변경';
+  const legalBody = '미국 헌법 및 법률에 따라 대통령으로서 저에게 부여된 권한에 의거하여, 다음과 같이 명령합니다. 제1조. 캘리포니아주에 위치한 샌버나디노 국립산림은 존 웨인 국립산림으로 명칭이 변경된다.';
+  loader.newsItems = () => [...originalNews(),
+    { id: 'macro:wh-tsmc', category: '정책', source: '백악관', title: tsmcTitle, summary: tsmcBody, body: tsmcBody, published_at: '2026-12-06T06:00:00Z' },
+    { id: 'macro:wh-permit', category: '정책', source: '백악관', title: policyTitle, summary: policyBody, body: policyBody, published_at: '2026-12-06T05:00:00Z' },
+    { id: 'macro:wh-legal', category: '정책', source: '백악관', title: legalTitle, summary: legalBody, body: legalBody, published_at: '2026-12-06T04:00:00Z' }
+  ];
+  root.querySelector('[data-gnw-cat="시장"]').click();
+  root.querySelector('[data-gnw-sub="정책"]').click();
+
+  const tsmcRow = root.querySelector('[data-gnw-open="macro:wh-tsmc"]');
+  assert.ok(tsmcRow);
+  assert.equal(tsmcRow.querySelector('.gnw-title').textContent, tsmcTitle, 'the original headline remains unchanged in the list');
+  tsmcRow.click();
+  assert.equal(root.querySelector('.gnw-detail-title').textContent, tsmcTitle, 'the original headline remains unchanged in the detail view');
+  assert.equal(root.querySelector('.gnw-article-body p').textContent,
+    '도널드 J. 트럼프 대통령은 기업 및 기술계 지도자들과 함께 TSMC 애리조나의 대규모 확장 프로젝트 착공식을 가졌으며, 이를 통해 미국이 반도체 제조 분야에서 세계 선두 주자로 자리매김할 미래를 확보했다.');
+  assert.ok(!root.querySelector('.gnw-article-body').textContent.includes('백악관 2026년 12월 5일'));
+
+  root.querySelector('[data-gnw-back]').click();
+  root.querySelector('[data-gnw-open="macro:wh-permit"]').click();
+  assert.equal(root.querySelector('.gnw-detail-title').textContent, policyTitle);
+  assert.equal(root.querySelector('.gnw-article-body p').textContent,
+    '오늘, 도널드 J. 트럼프 대통령은 미국 생활비 부담 완화 및 일자리 창출 법안에 공식 서명했다.');
+
+  root.querySelector('[data-gnw-back]').click();
+  root.querySelector('[data-gnw-open="macro:wh-legal"]').click();
+  assert.equal(root.querySelector('.gnw-article-body p').textContent, legalBody,
+    'a White House policy body without a repeated headline is left exactly as received');
+});
+
 test('opening an article uses the existing news detail view', async (t) => {
   const { root, w } = await widget(t);
   w.Date.now = () => Date.parse('2026-11-27T15:30:05Z') + 3600000;   // tags show for 12 hours

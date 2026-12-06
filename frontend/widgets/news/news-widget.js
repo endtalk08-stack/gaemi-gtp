@@ -682,6 +682,38 @@
       </div>
     `;
   }
+  // Display-only cleanup for White House policy releases whose scraped first paragraph
+  // repeats a near-identical translated headline before the official dateline.
+  function compactArticleText(value) {
+    return String(value || '').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
+  }
+  function articleHeadlineSimilarity(left, right) {
+    const a = compactArticleText(left), b = compactArticleText(right);
+    const max = Math.max(a.length, b.length);
+    if (!max || Math.abs(a.length - b.length) / max > 0.35) return 0;
+    let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const current = [i];
+      for (let j = 1; j <= b.length; j++) {
+        current[j] = Math.min(current[j - 1] + 1, previous[j] + 1,
+          previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      previous = current;
+    }
+    return 1 - previous[b.length] / max;
+  }
+  function articleBodyForDisplay(item) {
+    const body = String(item?.body || item?.summary || '');
+    if (!body || item?.source !== '백악관' || item?.category !== '정책') return body;
+    const dateline = /백악관\s*20\d{2}년\s*\d{1,2}월\s*\d{1,2}일\s*/u.exec(body);
+    if (!dateline || dateline.index > 280) return body;
+    const repeatedLead = body.slice(0, dateline.index).trim();
+    if (articleHeadlineSimilarity(repeatedLead, item.title) < 0.74) return body;
+    const remaining = body.slice(dateline.index + dateline[0].length)
+      .replace(/^[\s:：,，.。·—–-]+/u, '').trim();
+    return remaining || body;
+  }
+
   function renderDetail(host) {
     // 분석 articles use the same detail view as every other news item.
     const item=String(detailId).startsWith('ai:')
@@ -691,7 +723,8 @@
     const chips=(arr)=>arr?.length ? arr.map(x=>`<span class="gnw-chip">${escape(x)}</span>`).join('') : '';
     const issueChips=(arr)=>arr?.length ? arr.map(x=>`<span class="gnw-chip">${escape(item.source === '개미지티피' ? ownIssueText(x) : x)}</span>`).join('') : '';
     const isAiNews = Boolean(item.ai);
-    const paragraphs=String(item.body||'').split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
+    const displayBody=articleBodyForDisplay(item);
+    const paragraphs=String(displayBody||'').split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
     const bodyHtml=!isAiNews && paragraphs.length
       ? `<div class="gnw-article-body"><h4>기사 본문</h4>${paragraphs.map(p=>`<p>${escape(p).replaceAll('\\n','<br>')}</p>`).join('')}</div>`
       : (!isAiNews && item.summary ? `<div class="gnw-article-body"><p>${escape(item.summary)}</p></div>` : '');
