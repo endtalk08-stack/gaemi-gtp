@@ -714,13 +714,13 @@ def upcoming_news(state, now):
             if facts:
                 body += " " + _copula_end(", ".join(facts)) + "."
             tickers = [item["ticker"]] if item.get("ticker") else []
-            issues, markets, keyword = ["실적"], [], "실적 발표 예정"
+            issues, markets, keyword = [], [], "실적 발표 예정"
         else:
             if item.get("actual") is not None:
                 continue
             name = "미국 " + item["title"]
             title = "1시간 후 %s 발표 예정" % name
-            body = "%s %s(한국시간)에 발표돼요." % (_topic(name), clock)
+            body = "%s %s(한국시간)에 발표된다." % (_topic(name), clock)
             raw = item.get("raw") or {}
             facts = [("예상", ko_number(raw.get("forecast"), raw.get("scale"), raw.get("unit")) or item.get("forecast")),
                      ("이전", ko_number(raw.get("previous"), raw.get("scale"), raw.get("unit")) or item.get("previous"))]
@@ -729,9 +729,10 @@ def upcoming_news(state, now):
                 body += " " + _copula_end(", ".join(facts)) + "."
             from backend import news_rules
             tickers = []
-            issues = [tag.lstrip("#") for tag in news_rules.issues_in(item.get("en", ""))]
+            issues = []
             markets = news_rules.markets_for("지표", item.get("en", ""))
             keyword = re.sub(r"\s*\([^)]*\)", "", item["title"]).strip() + " 발표 예정"
+        issues = ["%02d:%02d 발표 예정" % (local.hour, local.minute)]    # Korean time; same time groups together
         done.add(key)
         reminded.append(key)
         out.append({"id": hashlib.sha1(("soon:" + key + ":" + item["time"]).encode()).hexdigest()[:16],

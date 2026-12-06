@@ -387,10 +387,12 @@ class UpcomingNewsTest(unittest.TestCase):
                                "session": "after", "eps_actual": None, "eps_forecast": "0.36", "ticker": "CRWD"}]}
         news = m.upcoming_news(state, now)
         self.assertEqual([n["title"] for n in news], [
-            "미국 비농업 고용은 22시 30분(한국시간)에 발표돼요. 예상 9만, 이전 7만이다.",
+            "미국 비농업 고용은 22시 30분(한국시간)에 발표된다. 예상 9만, 이전 7만이다.",
             "크라우드스트라이크는 오늘 22시 5분(한국시간) 장 후 실적을 발표할 예정이다. EPS 예상은 0.36달러다.",
         ])
         self.assertEqual(news[0]["summary"], "")
+        self.assertEqual(news[0]["issues"], ["22:30 발표 예정"])
+        self.assertEqual(news[1]["issues"], ["22:05 발표 예정"])
         self.assertEqual(news[0]["category"], "일정")
         self.assertEqual(m.upcoming_news(state, now + dt.timedelta(minutes=5)), [])     # only once
 
