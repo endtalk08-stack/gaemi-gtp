@@ -30,7 +30,8 @@
    Keep the original four columns and the existing keyword/pulse DOM lifecycle. */
 #marketIndustryMap.industry-map-list .industry-map-row .industry-map-stock,
 #marketIndustryMap.industry-map-list .industry-map-row:nth-child(-n+3) .industry-map-stock,
-#marketIndustryMap .industry-map-stocks > .industry-map-stock.industry-map-stock-news-line {
+#marketIndustryMap .industry-map-stocks > .industry-map-stock.industry-map-stock-news-line,
+#marketIndustryMap.industry-map-list .industry-map-row .industry-map-sector {
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr) auto;
   grid-template-rows: 20px 18px;
@@ -43,19 +44,32 @@
   padding: 8px;
   text-align: left;
 }
-#marketIndustryMap .industry-map-stock .industry-map-stock-logo.market-stock-logo {
+#marketIndustryMap .industry-map-stock .industry-map-stock-logo.market-stock-logo,
+#marketIndustryMap .industry-map-sector-logo {
   display: flex;
   grid-column: 1;
   grid-row: 1 / 3;
   width: 32px;
   height: 32px;
 }
-#marketIndustryMap .industry-map-stock-logo .market-stock-logo-image {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+#marketIndustryMap .industry-ticker-mark {
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #101114;
+  color: #f4f4f5;
+  font-family: Arial, sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
 }
-#marketIndustryMap .industry-map-stock-name {
+#marketIndustryMap .industry-ticker-mark-long {
+  font-size: 8px;
+}
+#marketIndustryMap .industry-map-stock-name,
+#marketIndustryMap.industry-map-list .industry-map-row .industry-map-sector-name {
   grid-column: 2;
   grid-row: 1;
   width: 100%;
@@ -65,12 +79,20 @@
   white-space: nowrap;
   text-align: left;
 }
-#marketIndustryMap .industry-map-stock-change {
+#marketIndustryMap .industry-map-stock-change,
+#marketIndustryMap.industry-map-list .industry-map-row .industry-map-sector-change {
   grid-column: 3;
   grid-row: 1;
   justify-self: end;
   margin: 0;
   padding: 0;
+}
+#marketIndustryMap .industry-map-sector-issue {
+  grid-column: 2 / 4;
+  grid-row: 2;
+  width: 100%;
+  text-align: left;
+  overflow: hidden;
 }
 /* Overlay the existing keyword on the button's second line so the complete
    two-line card remains clickable, including the keyword and logo. */
