@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/us_market_ai.py","target":"backend/us_market_ai.py"}
+{"operation":"run","path":"ops/do-gateway/run_market_ai_new5_dry_20261206.py","request_id":"market-new5-dry-20261206-01","timeout":900}
