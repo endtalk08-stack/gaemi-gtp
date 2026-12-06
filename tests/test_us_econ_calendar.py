@@ -261,7 +261,7 @@ class ReleaseNewsTest(unittest.TestCase):
         self.assertEqual(len(news), 1)
         self.assertEqual(news[0]["title"], "미국 비농업 고용은 12만으로 예상(9만)보다 3만(33.3%) 높았다. 이전(16만 5천)보다 4만 5천(27.3%) 낮아졌다.")
         self.assertEqual(news[0]["keyword"], "비농업 고용 예상 상회")
-        self.assertEqual(news[0]["issues"][0], "비농업 고용 12만")
+        self.assertEqual(news[0]["issues"][0], "비농업 고용 12만 예상 상회")
         self.assertEqual(news[0]["published_at"], (NOW + dt.timedelta(minutes=35)).isoformat())
         self.assertEqual(news[0]["event_time"], "2026-12-04T13:30:00.000Z")
         self.assertEqual(news[0]["received_at"], news[0]["published_at"])

@@ -463,8 +463,15 @@ def release_news(item, now=None):
     except (TypeError, ValueError):
         keyword = short + " 발표"
     from backend import news_rules
-    # One 관련 이슈 only, facts without interpretation: indicator name + the released number.
-    issues = [(short + " " + actual).strip()]
+    # One 관련 이슈 only, facts without interpretation: indicator name + the released number
+    # + 상회/부합/하회 against the forecast (nothing when there is no forecast).
+    word = ""
+    try:
+        a, f = float(raw.get("actual")), float(raw.get("forecast"))
+        word = " 예상 상회" if a > f else " 예상 하회" if a < f else " 예상 부합"
+    except (TypeError, ValueError):
+        pass
+    issues = [(short + " " + actual + word).strip()]
     from backend import news_rules
     import hashlib
     return {
