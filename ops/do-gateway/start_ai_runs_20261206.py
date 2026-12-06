@@ -6,7 +6,11 @@ from pathlib import Path
 
 env = dict(os.environ)
 for name in ("/etc/gaemigtp/news-worker.env", "/var/lib/gaemigtp-news/r2.env"):
-    for line in Path(name).read_text(encoding="utf-8").splitlines():
+    try:
+        text = Path(name).read_text(encoding="utf-8")
+    except OSError:
+        continue                    # not readable here; the other env file / this process env is used
+    for line in text.splitlines():
         line = line.strip()
         if line and not line.startswith("#") and "=" in line:
             k, v = line.removeprefix("export ").split("=", 1)
