@@ -402,7 +402,7 @@ class ApprovedPromptTest(unittest.TestCase):
             calls.append(message)
             return answers[min(len(calls), len(answers)) - 1], 100
         with patch.object(job, "select_articles", self.articles), patch.object(job, "attach_bodies", lambda a, reader=None: a):
-            out = job.analyze_stock(self.stock(), {"ANT": "앤스로픽은 AI 모델을 만드는 회사예요."}, fetch=lambda stock: [{}], groq=groq)
+            out = job.analyze_stock(self.stock(), {"ANT": "앤스로픽은 AI 모델을 만드는 회사다."}, fetch=lambda stock: [{}], groq=groq)
         return out, calls
 
     def test_prompt_is_the_saved_approved_one(self):
@@ -414,6 +414,9 @@ class ApprovedPromptTest(unittest.TestCase):
     def test_answer_with_a_reason_becomes_one_keyword_story(self):
         answer = json.loads((Path(__file__).parent / "fixtures" / "us_ai_ant_one_keyword_20261203.json").read_text(encoding="utf-8"))
         answer.pop("confidence", None)
+        answer["lines"] = ["폴리마켓에서 앤트로픽의 기업가치가 1조 7,500억 달러를 넘길 확률이 55%로 상승했다.",
+                           "이 기대감이 나스닥100 편입 가능성을 높여 주가 상승으로 이어졌다.",
+                           "앤트로픽은 AI 챗봇 및 모델을 개발하는 미국 AI 기업이다."]
         (status, result, articles, tokens, diag), _ = self.run_one([answer])
         self.assertEqual(status, "ok")
         payload = job.stock_payload(self.stock(), dt.date(2026, 12, 3), dt.datetime(2026, 12, 3, tzinfo=dt.timezone.utc),
@@ -423,22 +426,33 @@ class ApprovedPromptTest(unittest.TestCase):
         self.assertEqual((payload["headline_keyword"], payload["keywords"]),
                          ("나스닥100 편입 전망", ["나스닥100 편입 전망"]))
         self.assertNotIn("confidence", payload)
-        self.assertEqual(payload["lines"], answer["lines"][:2] + ["앤스로픽은 AI 모델을 만드는 회사예요."])
+        self.assertEqual(payload["lines"], answer["lines"][:2] + ["앤스로픽은 AI 모델을 만드는 회사다."])
 
     def test_no_reason_line_is_still_shown_and_bad_shape_is_not_retried(self):
-        none = {"headline_keyword": "실적", "keywords": ["실적"], "lines": [job.NO_NEWS_LINE, "b" * 10, "c" * 10],
+        none = {"headline_keyword": "실적", "keywords": ["실적"], "lines": [job.NO_NEWS_LINE, "b" * 9 + "다.", "c" * 9 + "다."],
                 "source_ids": [1]}
         (status, result, *_), _ = self.run_one([none])
         self.assertEqual(status, "ok")
         self.assertEqual(result["stories"][0]["lines"][0], job.NO_NEWS_LINE)
-        two = {"headline_keyword": "a", "keywords": ["목표가 상향", "b"], "lines": ["x" * 10] * 3, "source_ids": [1]}
+        two = {"headline_keyword": "a", "keywords": ["목표가 상향", "b"], "lines": ["x" * 9 + "다."] * 3, "source_ids": [1]}
         (status, result, *_), calls = self.run_one([two])
         self.assertEqual((status, result["stories"][0]["tag"]), ("ok", "#목표가 상향"))   # first keyword is the tag
         self.assertEqual(result["stories"][0]["hashtags"], [])
         self.assertEqual(result["approved"]["keywords"], ["목표가 상향", "b"])              # all kept
-        bad = {"headline_keyword": "a", "keywords": [], "lines": ["x" * 10] * 2, "source_ids": [1]}
+        bad = {"headline_keyword": "a", "keywords": [], "lines": ["x" * 9 + "다."] * 2, "source_ids": [1]}
         (status, *_), calls = self.run_one([bad, bad])
         self.assertEqual((status, len(calls)), ("invalid", 1))
+
+    def test_wrong_tone_is_asked_once_more_then_dropped(self):
+        def answer(tail):
+            return {"keywords": ["실적 호조"], "lines": ["앤스로픽은 실적이 좋아 상승" + tail, "매수세가 이어져 주가가 올랐" + tail, "x" * 9 + tail],
+                    "source_ids": [1]}
+        (status, _, _, _, _), calls = self.run_one([answer("했어요."), answer("했다.")])
+        self.assertEqual((status, len(calls)), ("ok", 2))
+        (status, _, _, _, diag), calls = self.run_one([answer("했어요."), answer("했어.")])
+        self.assertEqual((status, len(calls), diag["problems"]), ("invalid", 2, ["tone"]))
+        (status, *_), calls = self.run_one([answer("했다.")])   # the stored profile line is not checked
+        self.assertEqual((status, len(calls)), ("ok", 1))
 
 
 if __name__ == "__main__":

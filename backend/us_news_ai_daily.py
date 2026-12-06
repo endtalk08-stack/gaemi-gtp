@@ -55,7 +55,7 @@ ARTICLE_HOURS = 24           # the original analysis: articles of the last 24 ho
 PACE_SECONDS = 180           # one article every 3 minutes (Groq free tier: 8,000 tokens a minute)
 PROFILES_KEY = "news/ai/us/PROFILES.json"
 MANUAL_INTROS_PATH = Path(__file__).resolve().parent / "data" / "us" / "company_intros.json"
-NO_NEWS_LINE = "뚜렷한 이유가 담긴 뉴스는 확인되지 않았어요."
+NO_NEWS_LINE = "뚜렷한 이유가 담긴 뉴스는 확인되지 않았다."
 
 # The owner-approved prompt (2026-12-03): one keyword + three lines + confidence.
 APPROVED_PROMPT_PATH = Path(__file__).resolve().parent / "data" / "us" / "stock_move_analysis_prompt.json"
@@ -689,11 +689,23 @@ def publish_profiles(ai_profiles, manual, now, upload=None):
     return len(items)
 
 
+def news_style(result, has_profile=False):
+    """뉴스 기사체: the cause and effect lines (and the company line the AI wrote itself) end with "다."
+
+    해요체 ("~했어요.") and 반말 ("~했어.") fail. The stored company profile is not checked.
+    """
+    lines = result.get("lines") if isinstance(result, dict) else None
+    if not isinstance(lines, list) or not lines:
+        return True   # nothing to check (an empty answer or a bad shape is handled elsewhere)
+    checked = lines[:2] if has_profile else lines[:3]
+    return all(isinstance(l, str) and re.search("다[.!?]?\\s*$", l.strip()) for l in checked)
+
+
 def analyze_stock(stock, profiles, *, fetch=None, reader=None, groq=call_groq, now=None):
     """Returns (status, result, articles, tokens, diagnostics).
 
     Reads the news collected and kept for 24 hours (news/stocks/us/{SYMBOL}.json).
-    One request only: a wrong answer is not asked again (the original analysis).
+    One request; only a wrong tone (not 뉴스 기사체) is asked once more, and still wrong -> not published.
     """
     if fetch is None:
         fetch = lambda stock: read_stored_news(stock["symbol"])
@@ -706,6 +718,15 @@ def analyze_stock(stock, profiles, *, fetch=None, reader=None, groq=call_groq, n
     message = build_user_message(stock, articles, profiles.get(stock["symbol"]))
     diagnostics["attempts"] = 1
     result, tokens = groq(message)
+    has_profile = bool(profiles.get(stock["symbol"]))
+    if not news_style(result, has_profile):
+        diagnostics["attempts"] = 2
+        result, more = groq(message)
+        tokens = (tokens or 0) + (more or 0)
+        if not news_style(result, has_profile):
+            diagnostics["problems"] = ["tone"]
+            print("[us-news-ai] %s invalid=['tone']" % stock["symbol"], flush=True)
+            return "invalid", None, articles, tokens, diagnostics
     if (isinstance(result, dict) and "stories" not in result
             and not result.get("keywords") and not result.get("lines")):
         # The prompt's "no reason in the articles" answer (empty lists): nothing is published.
