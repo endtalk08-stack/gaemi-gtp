@@ -208,28 +208,28 @@ def consensus_body(name, price, up, upside):
     return text
 
 
-def one_issue(name, act, rating_to, rating_from, p0, p1, pact):
-    """The ONE 관련 이슈 of an analyst news item: Korean name + what changed, with the numbers.
+def one_issue(act, rating_to, rating_from, p0, p1, pact):
+    """The ONE 관련 이슈 of an analyst news item: what changed, with the numbers.
     A rating change beats a target-price change, which beats a new rating, which beats a hold."""
     rating_to, rating_from = (rating_to or "").strip(), (rating_from or "").strip()
     target = ""
     if p1 and pact in ("상향", "하향"):
         try:
             pct = ("%.1f" % (abs(_num(p1) - _num(p0)) / _num(p0) * 100)).rstrip("0").rstrip(".")
-            target = "%s 목표주가 %s%% %s" % (name, pct, pact)
+            target = "목표주가 %s%% %s" % (pct, pact)
         except (ValueError, ZeroDivisionError, TypeError):
-            target = "%s 목표주가 %s달러 %s" % (name, p1, pact)
+            target = "목표주가 %s달러 %s" % (p1, pact)
     elif p1 and pact in ("유지", "제시"):
-        target = "%s 목표주가 %s달러 %s" % (name, p1, pact)
+        target = "목표주가 %s달러 %s" % (p1, pact)
     if act in ("상향", "하향") and (rating_to or rating_from):
-        return "%s 투자의견 %s %s" % (name, rating_to or rating_from, act)
+        return "투자의견 %s %s" % (rating_to or rating_from, act)
     if target and pact in ("상향", "하향"):
         return target
     if act == "신규":
-        return "%s 신규 투자의견 %s" % (name, rating_from or rating_to)
+        return "신규 투자의견 %s" % (rating_from or rating_to)
     if act == "유지" and (rating_from or rating_to):
-        return "%s 투자의견 %s 유지" % (name, rating_from or rating_to)
-    return target or "%s 투자의견" % name
+        return "투자의견 %s 유지" % (rating_from or rating_to)
+    return target or "투자의견"
 
 
 def build(item):
@@ -261,7 +261,7 @@ def build(item):
         if m.group("to") and act in ("상향", "하향"):
             keyword = "투자의견 " + act
         source_note = "TradingView"
-        issues = [one_issue(name, act, m.group("to"), m.group("from"), p0, p1, pact)]
+        issues = [one_issue(act, m.group("to"), m.group("from"), p0, p1, pact)]
     else:
         m = CONSENSUS.match(title)
         if not m or ticker not in KO:
@@ -271,7 +271,7 @@ def build(item):
         text = consensus_body(name, m.group("price"), up, m.group("upside"))
         keyword = "목표가 상향" if up else "목표가 하향"
         source_note = "FactSet"
-        issues = ["%s 평균 목표주가 %s달러 %s" % (name, m.group("price"), m.group("act"))]
+        issues = ["평균 목표주가 %s달러 %s" % (m.group("price"), m.group("act"))]
     return {
         "id": hashlib.sha1(("analyst:" + str(item.get("id") or title)).encode()).hexdigest()[:16],
         "source": "개미지티피", "category": "투자의견", "title": text,
