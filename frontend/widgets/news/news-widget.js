@@ -265,15 +265,15 @@
     const text = String(legacySummary);
     if (item.category === '투자의견') {
       const tags = [];
-      const target = /목표주가[\s\S]{0,180}?(올렸어요|상향했어요|내렸어요|하향했어요|내려갔어요|올라갔어요)/.exec(text);
+      const target = /목표주가[\s\S]{0,180}?(올렸|상향했|내렸|하향했|내려갔|올라갔)(?:어요|다)/.exec(text);
       const oldTitle = String(item.title || '');
       const targetAction = /목표주가\s*(상향|하향|유지|제시)/.exec(oldTitle)?.[1]
-        || (target?.[1] === '올렸어요' || target?.[1] === '상향했어요' || target?.[1] === '올라갔어요' ? '상향'
+        || (target?.[1] === '올렸' || target?.[1] === '상향했' || target?.[1] === '올라갔' ? '상향'
           : target ? '하향' : '');
       if (targetAction) tags.push('목표주가' + targetAction);
       if (/투자의견[^.]*유지/.test(text)) tags.push('투자의견유지');
-      else if (/투자의견[^.]*(?:내렸어요|낮췄어요|하향)/.test(text)) tags.push('투자의견하향');
-      else if (/투자의견[^.]*올렸어요|투자의견[^.]*높였어요|투자의견[^.]*상향/.test(text)) tags.push('투자의견상향');
+      else if (/투자의견[^.]*(?:내렸|낮췄|하향)/.test(text)) tags.push('투자의견하향');
+      else if (/투자의견[^.]*올렸|투자의견[^.]*높였|투자의견[^.]*상향/.test(text)) tags.push('투자의견상향');
       else if (/투자의견[^.]*(?:신규|새로 시작|새로 제시)/.test(text)) tags.push('신규투자의견');
       return tags.length ? tags : original;
     }
@@ -281,12 +281,12 @@
       const outcomes = [];
       const tags = [];
       for (const [label, pattern] of [
-        ['EPS', /EPS[\s\S]{0,180}?(예상과 같았어요|높았어요|낮았어요)/],
-        ['매출', /매출[\s\S]{0,180}?(예상과 같았어요|높았어요|낮았어요)/]
+        ['EPS', /EPS[\s\S]{0,180}?(예상과 같았|높았|낮았)(?:어요|다)/],
+        ['매출', /매출[\s\S]{0,180}?(예상과 같았|높았|낮았)(?:어요|다)/]
       ]) {
         const match = pattern.exec(text);
         if (!match) continue;
-        const outcome = match[1] === '높았어요' ? '상회' : match[1] === '낮았어요' ? '하회' : '부합';
+        const outcome = match[1] === '높았' ? '상회' : match[1] === '낮았' ? '하회' : '부합';
         outcomes.push(outcome);
         tags.push(label + '예상치' + outcome);
       }
@@ -305,12 +305,12 @@
       headline = headline.replace(/\s+\((?:증권사|애널리스트 평균)[^)]*\)\s*$/, '').trim();
       headline = headline.replace(/^([^,]+),\s+(.+?)\s+목표주가/, '$1 증권사가 $2의 목표주가');
       headline = headline.replace(/^([^,]+),\s+(.+?)\s+투자의견/, '$1 증권사가 $2 투자의견');
-      headline = headline.replace(/투자의견\s+'([^']+)'(?:를|을)\s*유지했어요\./g,
-        (_, rating) => '투자의견 ' + rating + koreanParticle(rating, 'topic') + ' 유지했어요.');
-      headline = headline.replace(/투자의견은\s+'([^']+)'에서\s+'([^']+)'(?:으로|로)\s*내렸어요\./g,
-        (_, from, to) => '투자의견을 ' + from + '에서 ' + to + koreanParticle(to, 'ro') + ' 낮췄어요.');
-      headline = headline.replace(/투자의견은\s+'([^']+)'에서\s+'([^']+)'(?:으로|로)\s*올렸어요\./g,
-        (_, from, to) => '투자의견을 ' + from + '에서 ' + to + koreanParticle(to, 'ro') + ' 높였어요.');
+      headline = headline.replace(/투자의견\s+'([^']+)'(?:를|을)\s*유지했(어요|다)\./g,
+        (_, rating, end) => '투자의견 ' + rating + koreanParticle(rating, 'topic') + ' 유지했' + end + '.');
+      headline = headline.replace(/투자의견은\s+'([^']+)'에서\s+'([^']+)'(?:으로|로)\s*내렸(어요|다)\./g,
+        (_, from, to, end) => '투자의견을 ' + from + '에서 ' + to + koreanParticle(to, 'ro') + ' 낮췄' + end + '.');
+      headline = headline.replace(/투자의견은\s+'([^']+)'에서\s+'([^']+)'(?:으로|로)\s*올렸(어요|다)\./g,
+        (_, from, to, end) => '투자의견을 ' + from + '에서 ' + to + koreanParticle(to, 'ro') + ' 높였' + end + '.');
     } else if (item.category === '실적') {
       headline = headline.replace(/\s+\((?:EPS|매출)[^)]*\)\s*$/, '').trim();
     } else if (item.category === '지표') {
