@@ -1,1 +1,1 @@
-{"operation":"logs","unit":"gaemigtp-us-news-ai-trial.service","lines":300}
+{"operation":"run","path":"ops/do-gateway/collect_market_news_20261206.py","request_id":"collect-market-news-20261206-01","timeout":180}
