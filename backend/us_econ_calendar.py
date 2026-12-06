@@ -466,10 +466,13 @@ def release_news(item, now=None):
         keyword = short + " 발표"
     from backend import news_rules
     meaning = release_keyword(item, raw)
-    issues = [tag.lstrip("#") for tag in news_rules.issues_in(item.get("en", ""))]
+    # A release is never a company's 실적 ("Average Hourly Earnings" is wages).
+    issues = [tag.lstrip("#") for tag in news_rules.issues_in(item.get("en", "")) if tag.lstrip("#") != "실적"]
     if meaning and not meaning.startswith(short):
         gap = _signed_gap(raw)
         issues = [meaning + (" " + gap if gap else "")] + [t for t in issues if t != meaning]
+    if not issues and short:
+        issues = [short]
     from backend import news_rules
     import hashlib
     return {
