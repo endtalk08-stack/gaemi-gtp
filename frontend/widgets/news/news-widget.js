@@ -21,7 +21,8 @@
   const MARKET_SYMBOLS = {'나스닥100':'QQQ','S&P500':'SPY','미 국채':'US10Y','달러':'DXY','WTI 유가':'WTI','금':'GOLD',
     '천연가스':'NG','필라델피아 반도체':'SOXX','비트코인':'BTC'};
   const OWN_MAIN = ['ETF'];   // ETF + 비트코인 news: 대분류 업종 (no 소분류)
-  const mainOf = item => OWN_MAIN.includes(subOf(item)) ? '업종' : (subOf(item) === '시장' || SUBS['시장'].includes(subOf(item))) ? '시장' : '종목';
+  // FinancialJuice wire news is 대분류 속보 only, whatever label it carries (owner 2026-12-06).
+  const mainOf = item => (item && item.source === 'FinancialJuice') ? '속보' : OWN_MAIN.includes(subOf(item)) ? '업종' : (subOf(item) === '시장' || SUBS['시장'].includes(subOf(item))) ? '시장' : '종목';
   // 속보: every translated/external article (not written by 개미지티피), with or without a summary.
   const isForeign = item => Boolean(item) && item.source !== '개미지티피';
   // Real articles only: setItems() supplies news; 개미지티피 articles come from the AI loader.
