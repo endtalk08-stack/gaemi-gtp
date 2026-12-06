@@ -81,6 +81,8 @@ test('news widget reads only newly arriving news while live mode is on', async (
   const { root, w } = await widget(t);
   const calls = [];
   const targetSpaces = [];
+  let fakeNow = Date.parse('2026-12-07T00:00:00Z');
+  w.Date.now = () => fakeNow;
   const originalFetch = w.fetch;
   w.fetch = async (url, options = {}) => {
     if (url === 'http://127.0.0.1:7788/v1/health') {
@@ -139,15 +141,28 @@ test('news widget reads only newly arriving news while live mode is on', async (
 
   assert.equal(calls.length, 2, 'both newly arriving articles are queued and spoken');
   assert.ok(calls.every(call => call.voice === 'F1' && call.lang === 'ko' && call.response_format === 'wav'), 'own generated stock news uses the default stock anchor F1');
+  assert.ok(calls[0].text.startsWith('종목 뉴스입니다.'), 'the first news item starts with its category announcement');
   assert.match(calls[0].text, /첫 번째 신규 뉴스 내용입니다/);
+  assert.ok(!calls[1].text.startsWith('종목 뉴스입니다.'), 'the same category is not announced again while news continues');
   assert.match(calls[1].text, /두 번째 신규 뉴스 내용입니다/);
   assert.ok(targetSpaces.every(space => space === 'loopback'));
+
+  fakeNow += 180001;
+  const afterGap = { id: 'ai:after-three-minute-gap', category: '움직임', title: '3분 공백 후 신규 뉴스',
+    summary: '3분 공백 후 신규 뉴스 내용입니다.', body: '3분 공백 후 신규 뉴스 내용입니다.',
+    source: '개미지티피', published_at: '2026-12-06T05:23:00+09:00', ai: { story: {} } };
+  loader.newsItems = () => [...previousNews(), beforeStart, ...incoming, afterGap];
+  w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(calls.length, 3, 'the new article after a quiet gap is spoken');
+  assert.ok(calls[2].text.startsWith('종목 뉴스입니다.'), 'the same category is announced again after three quiet minutes');
+  assert.match(calls[2].text, /3분 공백 후 신규 뉴스 내용입니다/);
   assert.equal(root.querySelector('[data-gnw-broadcast-status]').hidden, true);
   assert.equal(root.querySelector('[data-gnw-broadcast]').getAttribute('aria-pressed'), 'true');
 
   w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
   await new Promise(resolve => setTimeout(resolve, 30));
-  assert.equal(calls.length, 2, 'repeated refresh does not replay the same articles');
+  assert.equal(calls.length, 3, 'repeated refresh does not replay the same articles');
   root.querySelector('[data-gnw-broadcast]').click();
   assert.equal(root.querySelector('[data-gnw-broadcast-status]').hidden, true);
   assert.equal(root.querySelector('[data-gnw-broadcast]').getAttribute('aria-pressed'), 'false');
@@ -156,7 +171,7 @@ test('news widget reads only newly arriving news while live mode is on', async (
   }];
   w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
   await new Promise(resolve => setTimeout(resolve, 30));
-  assert.equal(calls.length, 2, 'news arriving after stop stays silent');
+  assert.equal(calls.length, 3, 'news arriving after stop stays silent');
 });
 
 test('news widget selects and remembers an anchor voice for each news category', async (t) => {
@@ -236,12 +251,15 @@ test('news widget selects and remembers an anchor voice for each news category',
 
   assert.ok(calls.some(call => call.voice === 'M2' && /연준/.test(call.text)),
     'Fed news is not 속보: it uses the market anchor');
-  assert.ok(calls.some(call => call.voice === 'M2' && /시장 자체 분석 뉴스/.test(call.text)),
-    'own market-category news uses the configured market anchor');
-  assert.ok(calls.some(call => call.voice === 'F2' && /업종 자체 분석 뉴스/.test(call.text)),
-    'own industry-category news uses the configured industry anchor');
-  assert.ok(calls.some(call => call.voice === 'F5' && /심의한다는 소식/.test(call.text)),
-    'our own stock-category news uses the configured stock anchor');
+  const ownMarketCall = calls.find(call => /시장 자체 분석 뉴스/.test(call.text));
+  const ownIndustryCall = calls.find(call => /업종 자체 분석 뉴스/.test(call.text));
+  const ownStockCall = calls.find(call => /심의한다는 소식/.test(call.text));
+  assert.ok(ownMarketCall?.voice === 'M2' && ownMarketCall.text.startsWith('시장 뉴스입니다.'),
+    'market category changes trigger the market announcement with its configured anchor');
+  assert.ok(ownIndustryCall?.voice === 'F2' && ownIndustryCall.text.startsWith('업종 뉴스입니다.'),
+    'industry category changes trigger the industry announcement with its configured anchor');
+  assert.ok(ownStockCall?.voice === 'F5' && ownStockCall.text.startsWith('종목 뉴스입니다.'),
+    'stock category changes trigger the stock announcement with its configured anchor');
   assert.ok(calls.some(call => call.voice === 'M2' && /국내총생산/.test(call.text)),
     'BEA economic news also uses the market anchor');
   assert.ok(calls.every(call => call.lang === 'ko' && call.response_format === 'wav'));

@@ -76,6 +76,7 @@
   const broadcast = {
     running: false, ready: false, mode: 'live', voiceByCategory: loadCategoryVoices(),
     settingsOpen: false, notice: '', queue: [], seenKeys: new Set(), processing: false,
+    lastSpokenCategory: null, lastSpokenAt: 0,
     audio: null, objectUrl: null, abortController: null, finishAudio: null, session: 0,
     previewing: false, previewCategory: null, previewSession: 0,
     previewController: null, previewAudio: null, previewObjectUrl: null, finishPreview: null
@@ -486,9 +487,25 @@
     broadcast.queue.push(...incoming);
     void drainBroadcastQueue();
   }
+  const BROADCAST_REINTRO_GAP_MS = 3 * 60 * 1000;
+  const BROADCAST_CATEGORY_INTROS = {
+    속보: '속보입니다.',
+    시장: '시장 뉴스입니다.',
+    업종: '업종 뉴스입니다.',
+    종목: '종목 뉴스입니다.'
+  };
   async function speakBroadcastItem(item, session) {
     const text = broadcastText(item);
     if (!text) return;
+    const category = broadcastCategory(item);
+    const now = Date.now();
+    const silentForThreeMinutes = broadcast.lastSpokenAt > 0
+      && now - broadcast.lastSpokenAt >= BROADCAST_REINTRO_GAP_MS;
+    const categoryChanged = broadcast.lastSpokenCategory !== category;
+    const intro = BROADCAST_CATEGORY_INTROS[category];
+    const spokenText = intro && (categoryChanged || silentForThreeMinutes)
+      ? `${intro} ${text}`
+      : text;
     const controller = new AbortController();
     broadcast.abortController = controller;
     const response = await fetch(TTS_ENDPOINT, {
@@ -496,7 +513,7 @@
       mode: 'cors',
       targetAddressSpace: 'loopback',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, voice: voiceForBroadcastItem(item), lang: 'ko', response_format: 'wav' }),
+      body: JSON.stringify({ text: spokenText, voice: voiceForBroadcastItem(item), lang: 'ko', response_format: 'wav' }),
       signal: controller.signal
     });
     if (broadcast.abortController === controller) broadcast.abortController = null;
@@ -537,6 +554,10 @@
     });
     try {
       await playback;
+      if (broadcast.running && broadcast.session === session) {
+        broadcast.lastSpokenCategory = category;
+        broadcast.lastSpokenAt = Date.now();
+      }
     } finally {
       if (broadcast.finishAudio === finish) broadcast.finishAudio = null;
       if (broadcast.audio === audio) broadcast.audio = null;
@@ -580,6 +601,8 @@
     broadcast.running = true;
     broadcast.notice = '';
     broadcast.ready = false;
+    broadcast.lastSpokenCategory = null;
+    broadcast.lastSpokenAt = 0;
     broadcast.queue.length = 0;
     broadcast.seenKeys = new Set();
     updateBroadcastUI();
