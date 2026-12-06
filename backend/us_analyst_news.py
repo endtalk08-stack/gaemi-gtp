@@ -103,9 +103,9 @@ def fetch(*, api_key=None, opener=urllib.request.urlopen):
 
 
 def _copula(word):
-    """'유지' -> '유지예요', '하향' -> '하향이에요' (final consonant decides)."""
+    """'유지' -> '유지다', '하향' -> '하향이다' (final consonant decides)."""
     from backend.haeyo import _batchim
-    return word + ("이에요" if word and _batchim(word[-1]) else "예요")
+    return word + ("이다" if word and _batchim(word[-1]) else "다")
 
 
 def _ticker(item):
@@ -159,50 +159,50 @@ def broker_body(name, firm, rating_from, rating_to, act, p0, p1, pact):
             pct = ("%.1f" % (abs(_num(p1) - _num(p0)) / _num(p0) * 100)).rstrip("0").rstrip(".") + "%"
         except (ValueError, ZeroDivisionError):
             pct = ""
-        verb = "올렸어요" if pact == "상향" else "내렸어요"
+        verb = "올렸다" if pact == "상향" else "내렸다"
         out.append("%s가 %s의 목표주가를 %s달러에서 %s달러로 %s%s." % (
             firm_label, name, p0, p1, (pct + " ") if pct else "", verb))
     elif p1:
         if pact == "제시":
-            out.append("%s가 %s의 목표주가를 %s달러로 새로 제시했어요." % (firm_label, name, p1))
+            out.append("%s가 %s의 목표주가를 %s달러로 새로 제시했다." % (firm_label, name, p1))
         elif pact == "상향":
-            out.append("%s가 %s의 목표주가를 %s달러로 상향했어요." % (firm_label, name, p1))
+            out.append("%s가 %s의 목표주가를 %s달러로 상향했다." % (firm_label, name, p1))
         elif pact == "하향":
-            out.append("%s가 %s의 목표주가를 %s달러로 하향했어요." % (firm_label, name, p1))
+            out.append("%s가 %s의 목표주가를 %s달러로 하향했다." % (firm_label, name, p1))
         elif pact == "유지":
-            out.append("%s가 %s의 목표주가 %s달러를 유지했어요." % (firm_label, name, p1))
+            out.append("%s가 %s의 목표주가 %s달러를 유지했다." % (firm_label, name, p1))
         else:
-            out.append("%s가 %s의 목표주가를 %s달러로 제시했어요." % (firm_label, name, p1))
+            out.append("%s가 %s의 목표주가를 %s달러로 제시했다." % (firm_label, name, p1))
     rating_from = (rating_from or "").strip()
     rating_to = (rating_to or "").strip()
     lead = "" if out else "%s가 %s에 대한 " % (firm_label, name)
     if rating_to:
         if act == "상향":
-            out.append("%s투자의견을 %s에서 %s 높였어요." % (lead, rating_from, _ro_plain(rating_to)))
+            out.append("%s투자의견을 %s에서 %s 높였다." % (lead, rating_from, _ro_plain(rating_to)))
         elif act == "하향":
-            out.append("%s투자의견을 %s에서 %s 낮췄어요." % (lead, rating_from, _ro_plain(rating_to)))
+            out.append("%s투자의견을 %s에서 %s 낮췄다." % (lead, rating_from, _ro_plain(rating_to)))
         else:
-            out.append("%s투자의견을 %s에서 %s 변경했어요." % (lead, rating_from, _ro_plain(rating_to)))
+            out.append("%s투자의견을 %s에서 %s 변경했다." % (lead, rating_from, _ro_plain(rating_to)))
     elif act == "신규":
-        out.append("%s투자의견은 %s 새로 제시했어요." % (lead, _ro_plain(rating_from)))
+        out.append("%s투자의견은 %s 새로 제시했다." % (lead, _ro_plain(rating_from)))
     elif act == "상향":
-        out.append("%s투자의견을 %s 상향했어요." % (lead, _ro_plain(rating_from)))
+        out.append("%s투자의견을 %s 상향했다." % (lead, _ro_plain(rating_from)))
     elif act == "하향":
-        out.append("%s투자의견을 %s 하향했어요." % (lead, _ro_plain(rating_from)))
+        out.append("%s투자의견을 %s 하향했다." % (lead, _ro_plain(rating_from)))
     elif rating_from:
         if out:
-            out.append("투자의견 %s%s 유지했어요." % (rating_from, _topic_particle(rating_from)))
+            out.append("투자의견 %s%s 유지했다." % (rating_from, _topic_particle(rating_from)))
         else:
-            out.append("%s투자의견 %s%s 유지했어요." % (lead, rating_from, _object_particle(rating_from)))
+            out.append("%s투자의견 %s%s 유지했다." % (lead, rating_from, _object_particle(rating_from)))
     return " ".join(out)
 
 
 def consensus_body(name, price, up, upside):
-    """'AXT 평균 목표주가가 82.77달러로 내려갔어요. 현재가보다 128% 높은 수준이에요.'"""
-    text = "%s 애널리스트 평균 목표주가가 %s달러로 %s." % (name, price, "올라갔어요" if up else "내려갔어요")
+    """'AXT 평균 목표주가가 82.77달러로 내려갔다. 현재가보다 128% 높은 수준이다.'"""
+    text = "%s 애널리스트 평균 목표주가가 %s달러로 %s." % (name, price, "올라갔다" if up else "내려갔다")
     try:
         u = _num(upside)
-        text += " 현재 주가보다 %s%% %s 수준이에요." % (str(upside).lstrip("-"), "높은" if u >= 0 else "낮은")
+        text += " 현재 주가보다 %s%% %s 수준이다." % (str(upside).lstrip("-"), "높은" if u >= 0 else "낮은")
     except ValueError:
         pass
     return text

@@ -323,22 +323,22 @@ def release_body(name, raw, actual, forecast, previous):
     try:
         a = float(raw.get("actual"))
     except (TypeError, ValueError):
-        return "%s %s 발표됐어요." % (topic, _ro(actual))
+        return "%s %s 발표됐다." % (topic, _ro(actual))
     try:
         f = float(raw.get("forecast"))
         if a == f:
-            out.append("%s %s 예상과 같았어요." % (topic, _ro(actual)))
+            out.append("%s %s 예상과 같았다." % (topic, _ro(actual)))
         else:
             out.append("%s %s 예상(%s)보다 %s %s." % (topic, _ro(actual), forecast, _diff_text(a, f, raw),
-                                                    "높았어요" if a > f else "낮았어요"))
+                                                    "높았다" if a > f else "낮았다"))
     except (TypeError, ValueError):
-        out.append("%s %s 발표됐어요." % (topic, _ro(actual)))
+        out.append("%s %s 발표됐다." % (topic, _ro(actual)))
     try:
         b = float(raw.get("previous"))
         if a == b:
-            out.append("이전(%s)%s 같았어요." % (previous, _gwa(previous)))
+            out.append("이전(%s)%s 같았다." % (previous, _gwa(previous)))
         else:
-            out.append("이전(%s)보다 %s %s." % (previous, _diff_text(a, b, raw), "높아졌어요" if a > b else "낮아졌어요"))
+            out.append("이전(%s)보다 %s %s." % (previous, _diff_text(a, b, raw), "높아졌다" if a > b else "낮아졌다"))
     except (TypeError, ValueError):
         pass
     return " ".join(out)
@@ -431,7 +431,7 @@ def release_keyword(item, raw):
 
 
 def release_news(item, now=None):
-    """'미국 비농업 고용 12만, 예상(9만)보다 높았어요' + a 발표·예상·이전 line."""
+    """'미국 비농업 고용 12만, 예상(9만)보다 높았다' + a 발표·예상·이전 line."""
     now = now or dt.datetime.now(dt.timezone.utc)
     raw = item.get("raw") or {}
     actual = ko_number(raw.get("actual"), raw.get("scale"), raw.get("unit"))
@@ -471,17 +471,17 @@ def release_news(item, now=None):
 
 EARNINGS_NEWS_WINDOW = dt.timedelta(hours=6)
 def _surprise(actual, forecast):
-    """'7.6% 높았어요' / '3.1% 낮았어요' / '예상과 같았어요', or None without both numbers."""
+    """'7.6% 높았다' / '3.1% 낮았다' / '예상과 같았다', or None without both numbers."""
     try:
         a, f = float(actual), float(forecast)
     except (TypeError, ValueError):
         return None
     if a == f:
-        return "예상과 같았어요"
+        return "예상과 같았다"
     if not f:
-        return "높았어요" if a > f else "낮았어요"
+        return "높았다" if a > f else "낮았다"
     pct = ("%.1f" % (abs(a - f) / abs(f) * 100)).rstrip("0").rstrip(".")
-    return "%s%% %s" % (pct, "높았어요" if a > f else "낮았어요")
+    return "%s%% %s" % (pct, "높았다" if a > f else "낮았다")
 
 
 def earnings_body(item):
@@ -493,28 +493,28 @@ def earnings_body(item):
     actual, forecast = item.get("eps_actual"), item.get("eps_forecast")
     if actual is not None:
         eps_word = _surprise(actual, forecast)
-        if eps_word == "예상과 같았어요":
-            out.append("%s %s실적에서 EPS %s달러로 예상과 같았어요." % (topic, when, actual))
+        if eps_word == "예상과 같았다":
+            out.append("%s %s실적에서 EPS %s달러로 예상과 같았다." % (topic, when, actual))
         elif eps_word:
             out.append("%s %s실적에서 EPS %s달러로 예상(%s달러)보다 %s." % (topic, when, actual, forecast, eps_word))
         else:
-            out.append("%s %s실적에서 EPS %s달러를 발표했어요." % (topic, when, actual))
+            out.append("%s %s실적에서 EPS %s달러를 발표했다." % (topic, when, actual))
     revenue = ko_number(item.get("revenue"), None, "$")
     revenue_forecast = ko_number(item.get("revenue_forecast"), None, "$")
     rev_word = _surprise(item.get("revenue"), item.get("revenue_forecast"))
     revenue_lead = "%s %s실적에서 " % (topic, when) if actual is None else ""
-    if revenue and rev_word == "예상과 같았어요":
-        out.append("%s매출은 %s로 예상과 같았어요." % (revenue_lead, revenue))
+    if revenue and rev_word == "예상과 같았다":
+        out.append("%s매출은 %s로 예상과 같았다." % (revenue_lead, revenue))
     elif revenue and rev_word:
         out.append("%s매출은 %s로 예상(%s)보다 %s." % (revenue_lead, revenue, revenue_forecast, rev_word))
     elif revenue:
-        out.append("%s매출은 %s였어요." % (revenue_lead, revenue))
+        out.append("%s매출은 %s였다." % (revenue_lead, revenue))
     nxt_eps, nxt_rev = item.get("next_eps_forecast"), ko_number(item.get("next_revenue_forecast"), None, "$")
     parts = (["EPS %s달러" % nxt_eps] if nxt_eps else []) + (["매출 %s" % nxt_rev] if nxt_rev else [])
     if parts:
         day = item.get("next_date")
         lead = "다음 실적(%d월 %d일 예정) 예상은" % (int(day[5:7]), int(day[8:10])) if day else "다음 분기 예상은"
-        out.append("%s %s예요." % (lead, ", ".join(parts)))
+        out.append("%s %s다." % (lead, ", ".join(parts)))
     return " ".join(out)
 
 
@@ -664,8 +664,8 @@ def _topic(name):
 
 
 def _copula_end(text):
-    """'이전 7만' -> '이전 7만이에요', '예상 52.1' -> '예상 52.1이에요', '0.36달러' -> '0.36달러예요' (as read aloud)."""
-    return text + ("이에요" if _final_consonant(text) else "예요")
+    """'이전 7만' -> '이전 7만이다', '예상 52.1' -> '예상 52.1이다', '0.36달러' -> '0.36달러다' (as read aloud)."""
+    return text + ("이다" if _final_consonant(text) else "다")
 
 
 def upcoming_news(state, now):
@@ -690,7 +690,7 @@ def upcoming_news(state, now):
             name = item["title"]
             session = {"after": "장 후 ", "before": "장 전 "}.get(item.get("session"), "")
             title = "1시간 후 %s %s실적 발표 예정" % (name, session)
-            body = "%s 오늘 %s(한국시간) %s실적을 발표할 예정이에요." % (_topic(name), clock, session)
+            body = "%s 오늘 %s(한국시간) %s실적을 발표할 예정이다." % (_topic(name), clock, session)
             facts = (["EPS 예상은 %s달러" % item["eps_forecast"]] if item.get("eps_forecast") else [])
             revenue_forecast = ko_number(item.get("revenue_forecast"), None, "$")
             facts += ["매출 예상은 %s" % revenue_forecast] if revenue_forecast else []

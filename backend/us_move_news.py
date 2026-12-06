@@ -3,12 +3,12 @@
 Every minute during the regular session (gaemigtp-us-move-news.timer) the live
 Kiwoom change rates of the TOP20 are compared with the previous check:
 
-  crossed +2/+5/+10%      -> "엔비디아가 상승률 5%를 돌파했어요"
-  crossed -2/-5/-10%      -> "테슬라가 하락률 5%를 돌파했어요"
-  back under +2% after 2% -> "엔비디아가 상승폭을 줄여 2% 아래로 내려왔어요"
-  back above -2% after -2%-> "테슬라가 하락폭을 줄여 -2% 위로 회복했어요"
-  sign change after ±1%   -> "애플이 하락 전환했어요" / "상승 전환했어요"
-Sentences are 해요체 so they can be read aloud on broadcast.
+  crossed +2/+5/+10%      -> "엔비디아가 상승률 5%를 돌파했다"
+  crossed -2/-5/-10%      -> "테슬라가 하락률 5%를 돌파했다"
+  back under +2% after 2% -> "엔비디아가 상승폭을 줄여 2% 아래로 내려왔다"
+  back above -2% after -2%-> "테슬라가 하락폭을 줄여 -2% 위로 회복했다"
+  sign change after ±1%   -> "애플이 하락 전환했다" / "상승 전환했다"
+Sentences are 뉴스 기사체 ("~했다") so they read like the other news.
 
 Each event is published at most once per stock per day, with a 0.3%p margin so
 a price hovering on a line does not repeat it. Output: R2
@@ -62,18 +62,18 @@ def events(name, prev, cur, done):
             out.append((key, text))
     for level in LEVELS:
         if cur >= level and prev < level:
-            fire("up%g" % level, "%s 상승률 %g%%를 돌파했어요" % (who, level))
+            fire("up%g" % level, "%s 상승률 %g%%를 돌파했다" % (who, level))
         if cur <= -level and prev > -level:
-            fire("down%g" % level, "%s 하락률 %g%%를 돌파했어요" % (who, level))
+            fire("down%g" % level, "%s 하락률 %g%%를 돌파했다" % (who, level))
     first = LEVELS[0]
     if "up%g" % first in done and prev >= first and cur < first - MARGIN:
-        fire("fade_up", "%s 상승폭을 줄여 %g%% 아래로 내려왔어요" % (who, first))
+        fire("fade_up", "%s 상승폭을 줄여 %g%% 아래로 내려왔다" % (who, first))
     if "down%g" % first in done and prev <= -first and cur > -first + MARGIN:
-        fire("fade_down", "%s 하락폭을 줄여 -%g%% 위로 회복했어요" % (who, first))
+        fire("fade_down", "%s 하락폭을 줄여 -%g%% 위로 회복했다" % (who, first))
     if prev >= 1.0 and cur < -MARGIN:
-        fire("turn_down", "%s 하락 전환했어요" % who)
+        fire("turn_down", "%s 하락 전환했다" % who)
     if prev <= -1.0 and cur > MARGIN:
-        fire("turn_up", "%s 상승 전환했어요" % who)
+        fire("turn_up", "%s 상승 전환했다" % who)
     return out
 
 

@@ -131,10 +131,10 @@ def dividend_news(item):
     title = "%s, 배당금 %s달러→%s달러로 %s%% %s" % (item["name"], _money(prev), _money(amount), pct, word)
     body = "%s 주당 배당금을 %s달러에서 %s달러로 %s%% %s. 배당락일은 %s" % (
         _topic(item["name"]), _money(prev), _money(amount), pct,
-        "올렸어요" if up else "내렸어요", _day(item["ex_ts"]))
-    body += (", 지급일은 %s이에요." % _day(item["pay_ts"])) if item.get("pay_ts") else "이에요."
+        "올렸다" if up else "내렸다", _day(item["ex_ts"]))
+    body += (", 지급일은 %s이다." % _day(item["pay_ts"])) if item.get("pay_ts") else "이다."
     if isinstance(item.get("yield"), (int, float)) and item["yield"] > 0:
-        body += " 배당수익률은 %s%%예요." % ("%.2f" % item["yield"]).rstrip("0").rstrip(".")
+        body += " 배당수익률은 %s%%다." % ("%.2f" % item["yield"]).rstrip("0").rstrip(".")
     return {"id": hashlib.sha1(("div:" + item["id"]).encode()).hexdigest()[:16], "source": "개미지티피",
             "category": "재무", "title": body, "summary": "", "url": "",
             "published_at": dt.datetime.now(dt.timezone.utc).isoformat(), "tickers": [item["ticker"]],
@@ -146,25 +146,25 @@ def ipo_news(item):
         return None
     where = EXCHANGES.get(item["exchange"], item["exchange"])
     title = ""
-    parts = ["%s(%s)가 %s %s에 상장했어요." % (
+    parts = ["%s(%s)가 %s %s에 상장했다." % (
         item["name"], item["ticker"], _day(item["ts"]), where)]
     if item.get("price_range"):
         lo, _, hi = item["price_range"].partition("-")
         try:
             lo_f, hi_f = float(lo), float(hi)
             place = " 안에서" if lo_f <= item["price"] <= hi_f else "보다 높게" if item["price"] > hi_f else "보다 낮게"
-            parts.append("공모가는 %s달러로 희망 범위(%s~%s달러)%s 정해졌어요." % (_price(item["price"]), lo, hi, place))
+            parts.append("공모가는 %s달러로 희망 범위(%s~%s달러)%s 정해졌다." % (_price(item["price"]), lo, hi, place))
         except ValueError:
-            parts.append("공모가는 %s달러예요." % _price(item["price"]))
+            parts.append("공모가는 %s달러다." % _price(item["price"]))
     else:
-        parts.append("공모가는 %s달러예요." % _price(item["price"]))
+        parts.append("공모가는 %s달러다." % _price(item["price"]))
     money = []
     if item.get("deal"):
         money.append("공모 규모는 %s" % _usd_big(item["deal"]))
     if item.get("mcap"):
         money.append("상장 시가총액은 %s" % _usd_big(item["mcap"]))
     if money:
-        parts.append(", ".join(money) + "예요.")
+        parts.append(", ".join(money) + "다.")
     title = " ".join(parts)
     return {"id": hashlib.sha1(("ipo:" + item["id"]).encode()).hexdigest()[:16], "source": "개미지티피",
             "category": "재무", "title": title, "summary": "", "url": "",
