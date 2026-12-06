@@ -25,8 +25,8 @@
   const mainOf = item => (item && item.source === 'FinancialJuice') ? '속보' : OWN_MAIN.includes(subOf(item)) ? '업종' : (subOf(item) === '시장' || SUBS['시장'].includes(subOf(item))) ? '시장' : '종목';
   // 속보: every translated/external article (not written by 개미지티피), with or without a summary.
   const isForeign = item => Boolean(item) && item.source !== '개미지티피';
-  // White House news is not 속보 (owner 2026-12-06); it stays under 시장 > 정책.
-  const isWire = item => isForeign(item) && item.source !== '백악관';
+  // 속보 is the FinancialJuice wire only (owner 2026-12-06); Fed, White House and BEA stay under 시장.
+  const isWire = item => Boolean(item) && item.source === 'FinancialJuice';
   // Real articles only: setItems() supplies news; 개미지티피 articles come from the AI loader.
   let items = [];
   const favoriteTickers = new Set();
