@@ -106,7 +106,9 @@ test('news widget reads only newly arriving news while live mode is on', async (
   const loader = w.GaemiGTPUsNewsAi;
   const previousNews = loader.newsItems.bind(loader);
   const button = root.querySelector('[data-gnw-broadcast]');
-  assert.ok(button, 'live news button is rendered');
+  assert.ok(button, 'live news button is rendered inside the settings menu');
+  assert.ok(root.querySelector('[data-gnw-settings-toggle]'), 'only the three-dot settings trigger is shown in the header');
+  assert.equal(root.querySelector('[data-gnw-settings-menu]').hidden, true, 'broadcast controls are hidden until the menu is opened');
   assert.equal(button.getAttribute('aria-pressed'), 'false');
   assert.equal(root.querySelector('[data-gnw-broadcast-status]'), null);
   const beforeStart = { id: 'ai:before-start', category: '움직임', title: '재생 전 뉴스',
@@ -116,6 +118,7 @@ test('news widget reads only newly arriving news while live mode is on', async (
   w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
   await new Promise(resolve => setTimeout(resolve, 30));
   assert.equal(calls.length, 0, 'new arrivals are silent until play is clicked');
+  root.querySelector('[data-gnw-settings-toggle]').click();
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 30));
   assert.equal(calls.length, 0, 'existing news is marked as seen and is not read on start');
@@ -179,29 +182,36 @@ test('news widget reads the current news queue once with the selected female voi
     pause() {}
   };
 
+  root.querySelector('[data-gnw-settings-toggle]').click();
   const mode = root.querySelector('[data-gnw-mode]');
   const voice = root.querySelector('[data-gnw-voice]');
   const button = root.querySelector('[data-gnw-broadcast]');
-  assert.ok(mode, 'the reading mode selector is rendered');
-  assert.ok(voice, 'the male/female voice selector is rendered');
+  const preview = root.querySelector('[data-gnw-voice-preview]');
+  assert.ok(mode, 'the reading mode selector is rendered in the menu');
+  assert.ok(voice, 'the voice selector is rendered in the menu');
   assert.equal(mode.value, 'live');
   assert.equal(voice.value, 'M1');
+  assert.equal(voice.options.length, 10, 'all five male and five female presets are selectable');
+
+  voice.value = 'F4';
+  voice.dispatchEvent(new w.Event('change', { bubbles: true }));
+  preview.click();
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.ok(calls.some(call => call.voice === 'F4' && /안녕하세요/.test(call.text)), 'selected voice can be previewed');
 
   mode.value = 'current';
   mode.dispatchEvent(new w.Event('change', { bubbles: true }));
-  voice.value = 'F1';
-  voice.dispatchEvent(new w.Event('change', { bubbles: true }));
   button.click();
   await new Promise(resolve => setTimeout(resolve, 180));
 
-  assert.ok(calls.length > 0, 'currently available news is read');
-  assert.ok(calls.every(call => call.voice === 'F1'), 'the selected female voice is sent to Supertonic');
+  assert.ok(calls.length > 1, 'currently available news is read after the voice preview');
+  assert.ok(calls.every(call => call.voice === 'F4'), 'the selected female voice is sent to Supertonic');
   assert.ok(calls.every(call => call.lang === 'ko' && call.response_format === 'wav'));
   assert.ok(calls.some(call => /심의한다는 소식/.test(call.text)), 'existing AI news is included');
   assert.ok(calls.some(call => /연준/.test(call.text)), 'existing macro news is included');
   assert.equal(button.getAttribute('aria-pressed'), 'false', 'the one-time current-news queue stops when complete');
   assert.equal(mode.value, 'current');
-  assert.equal(voice.value, 'F1');
+  assert.equal(voice.value, 'F4');
 });
 
 test('opening an article uses the existing news detail view', async (t) => {
