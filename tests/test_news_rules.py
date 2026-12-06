@@ -80,7 +80,7 @@ class CollectorTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_job(self, raw, now=NOW):
-        rows = job.parse_feed(raw, "FinancialJuice", None, "rules", now)
+        rows = job.parse_feed(raw, "FinancialJuice", "속보", "rules", now)
 
         def translator(texts):
             self.sent.append(list(texts))
@@ -93,14 +93,15 @@ class CollectorTest(unittest.TestCase):
                          "Saudi-led coalition: intercepts and destroys two ballistic missiles launched by Houthis",
                          "OpenAI countersues Apple for stealing trade secrets - FT. $AAPL", "MOC Imbalance"))
         items = self.uploads[-1]["items"]
-        # Company headlines other than 실적/투자의견 stay (here a lawsuit: 법률).
-        self.assertEqual(len(items), 2)
+        # Every wire headline stays under 속보 (owner 2026-12-06): the repeat is skipped, "MOC Imbalance"
+        # has no rule label but is kept. The lawsuit keeps its rule label as rule_category.
+        self.assertEqual(len(items), 3)
         apple = next(i for i in items if i["tickers"] == ["AAPL"])
-        self.assertEqual(apple["category"], "법률")
+        self.assertEqual((apple["category"], apple["rule_category"]), ("속보", "법률"))
         self.assertNotIn("$AAPL", apple["title_en"])
         self.assertEqual(apple["source"], "FinancialJuice")
 
-    def test_financialjuice_drops_only_company_earnings_and_analyst_news_before_translation(self):
+    def test_financialjuice_keeps_every_headline_under_속보_with_its_rule_label(self):
         rows = job.parse_feed(rss(
             "Salesforce reports quarterly earnings and raises revenue guidance $CRM",
             "Apple price target raised by analyst to $300 $AAPL",
@@ -108,11 +109,12 @@ class CollectorTest(unittest.TestCase):
             "Microsoft signs cloud contract with major customer $MSFT",
             "US CPI rises more than expected, lifting Treasury yields",
             "Fed signals rates will remain higher for longer"
-        ), "FinancialJuice", None, "rules", NOW)
-        # 실적 and 투자의견 are our own news; other company headlines stay.
-        self.assertEqual(sorted(row["category"] for row in rows), sorted(["제품", "계약", "지표", "연준"]))
-        self.assertFalse(any(row["category"] in ("실적", "투자의견") for row in rows))
-        self.assertEqual(self.sent, [])
+        ), "FinancialJuice", "속보", "rules", NOW)
+        # Nothing is dropped any more; the 소분류 only stays as rule_category for the own news built later.
+        self.assertEqual(len(rows), 6)
+        self.assertTrue(all(row["category"] == "속보" for row in rows))
+        self.assertEqual(sorted(row["rule_category"] for row in rows),
+                         sorted(["실적", "투자의견", "제품", "계약", "지표", "연준"]))
 
     def test_no_internal_daily_budget_blocks_new_wire_headlines(self):
         long_titles = ["US Retail Sales %d rose more than expected in a long headline about consumers" % i
