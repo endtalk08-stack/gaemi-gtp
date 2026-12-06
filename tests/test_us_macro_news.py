@@ -154,10 +154,10 @@ class SummaryTest(unittest.TestCase):
 
     def test_summary_is_translated_with_the_title_and_old_items_are_filled_in(self):
         state = Path(tempfile.mkdtemp()) / "state.json"
-        old = {"id": "b" * 16, "source": "FinancialJuice", "category": "경제지표", "title_en": "Personal Income",
+        old = {"id": "b" * 16, "source": "美 경제분석국", "category": "경제지표", "title_en": "Personal Income",
                "title": "개인 소득", "url": "https://www.bea.gov/old", "published_at": NOW.isoformat()}
         state.write_text(json.dumps({"items": [old]}), encoding="utf-8")
-        fresh = {"id": "c" * 16, "source": "FinancialJuice", "category": "경제지표", "title_en": "GDP, 3rd Quarter",
+        fresh = {"id": "c" * 16, "source": "美 경제분석국", "category": "경제지표", "title_en": "GDP, 3rd Quarter",
                  "url": "https://www.bea.gov/gdp", "published_at": NOW.isoformat(), "want_summary": True}
         sent, uploads = [], []
 
@@ -177,42 +177,6 @@ class SummaryTest(unittest.TestCase):
                 upload=lambda payload, key: uploads.append(payload), state_path=state,
                 page_fetcher=lambda url: BEA_PAGE.encode())
         self.assertEqual(sent, [])                              # nothing translated twice
-
-
-class WireOnlyTest(unittest.TestCase):
-    RSS = """<rss><channel>%s</channel></rss>"""
-    ITEM = "<item><title>%s</title><link>https://www.financialjuice.com/news/1</link><pubDate>%s</pubDate></item>"
-
-    def test_only_the_wire_is_collected(self):
-        self.assertEqual([feed[0] for feed in job.FEEDS], ["FinancialJuice"])
-        self.assertEqual(job.FEEDS[0][1], "속보")
-
-    def test_every_wire_headline_is_kept_under_속보_even_company_earnings(self):
-        from email.utils import format_datetime
-        stamp = format_datetime(NOW)
-        raw = (self.RSS % (self.ITEM % ("Nvidia Q3 EPS $1.30 vs $1.20 Expected", stamp)
-                           + self.ITEM % ("Some random headline with no rule", stamp))).encode()
-        rows = job.collect(NOW, fetcher=lambda url: raw)
-        self.assertEqual(len(rows), 2)
-        self.assertTrue(all(row["category"] == "속보" and row["source"] == "FinancialJuice" for row in rows))
-        self.assertIn("rule_category", rows[0])
-
-    def test_old_government_rows_leave_and_old_wire_rows_move_to_속보(self):
-        state = Path(tempfile.mkdtemp()) / "state.json"
-        gov = {"id": "d" * 16, "source": "연준", "category": "연준", "title_en": "Fed", "title": "연준",
-               "url": "https://www.federalreserve.gov/x", "published_at": NOW.isoformat()}
-        wire = {"id": "e" * 16, "source": "FinancialJuice", "category": "지표", "title_en": "US CPI", "title": "미국 CPI",
-                "url": "https://www.financialjuice.com/home", "published_at": NOW.isoformat()}
-        state.write_text(json.dumps({"items": [gov, wire]}), encoding="utf-8")
-        fresh = {"id": "f" * 16, "source": "FinancialJuice", "category": "속보", "title_en": "Oil jumps",
-                 "url": "https://www.financialjuice.com/home", "published_at": NOW.isoformat(), "want_summary": False}
-        uploads = []
-        job.run(NOW, collector=lambda now: [dict(fresh)], translator=lambda texts: (["번역"] * len(texts), "deepl"),
-                upload=lambda payload, key: uploads.append(payload), state_path=state,
-                page_fetcher=lambda url: b"")
-        by_id = {row["id"]: row for row in uploads[0]["items"]}
-        self.assertEqual(set(by_id), {"e" * 16, "f" * 16})
-        self.assertEqual((by_id["e" * 16]["category"], by_id["e" * 16]["rule_category"]), ("속보", "지표"))
 
 
 class HeadlineTest(unittest.TestCase):

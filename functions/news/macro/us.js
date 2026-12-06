@@ -7,7 +7,7 @@ const OWN_SOURCE = '개미지티피';
 // TradingView category-title feed is intentionally excluded. Official-source and own news remain.
 // 소분류 names written by backend/news_rules.py (and the older long names, mapped in the widget).
 const CATEGORIES = new Set(['연준·금리', '정책·규제', '경제지표', '실적', '투자의견', '계약', '제품', '재무', '인수합병',
-  '법률', '수급', '지수', '지표', '일정', '연준', '정책', '국제', '채권', '원자재', 'ETF', '종목', '시장', '속보']);
+  '법률', '수급', '지수', '지표', '일정', '연준', '정책', '국제', '채권', '원자재', 'ETF', '종목', '시장']);
 const list = (value, max, size) => (Array.isArray(value) ? value : [])
   .filter(v => typeof v === 'string' && v.trim()).map(v => v.trim().slice(0, size)).slice(0, max);
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');

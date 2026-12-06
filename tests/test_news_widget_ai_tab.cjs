@@ -462,9 +462,10 @@ test('company intro: saved sentence first, the article own third line otherwise,
 test('translated US macro headlines: own category, original title, official link', async (t) => {
   const { root, w } = await widget(t);
   w.Date.now = () => Date.parse('2026-11-27T19:00:00Z') + 3600000;   // tags show for 12 hours
-  root.querySelector('[data-gnw-cat="속보"]').click();   // translated wire news: 대분류 속보 only (owner 2026-12-06)
+  root.querySelector('[data-gnw-cat="시장"]').click();
+  root.querySelector('[data-gnw-sub="연준"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
-  const rows = [...root.querySelectorAll('.gnw-item')].filter(row => row.textContent.includes('FOMC'));
+  const rows = [...root.querySelectorAll('.gnw-item')];
   assert.equal(rows.length, 1);
   assert.equal(rows[0].querySelector('.gnw-title').textContent, '연준, FOMC 성명 발표');
   assert.equal(rows[0].querySelector('.gnw-summary'), null);        // list: Korean only, nothing to read twice
@@ -484,9 +485,10 @@ test('translated US macro headlines: own category, original title, official link
 
 test('economic data shows the translated release summary, not only the release name', async (t) => {
   const { root } = await widget(t);
-  root.querySelector('[data-gnw-cat="속보"]').click();
+  root.querySelector('[data-gnw-cat="시장"]').click();
+  root.querySelector('[data-gnw-sub="지표"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
-  const row = [...root.querySelectorAll('.gnw-item')].find(item => item.textContent.includes('국내총생산'));
+  const row = root.querySelector('.gnw-item');
   assert.equal(row.querySelector('.gnw-summary'), null);
   row.click();
   assert.deepEqual([...root.querySelectorAll('.gnw-article-body p')].map(p => p.textContent),
@@ -525,9 +527,16 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   assert.deepEqual(subs, ['지수', '지표', '연준', '정책', '국제', '채권', '원자재']);
   assert.equal(root.querySelectorAll('[data-gnw-sub]').length, 17);
   const titles = () => [...root.querySelectorAll('.gnw-item .gnw-title')].map(n => n.textContent);
-  assert.deepEqual(titles(), []);                                      // translated wire news never shows under 시장
+  assert.deepEqual(titles(), ['연준, FOMC 성명 발표', '2026년 3분기 국내총생산(GDP, 2차 추정치)']);
+  root.querySelector('[data-gnw-sub="연준"]').click();
+  assert.deepEqual(titles(), ['연준, FOMC 성명 발표']);
+  root.querySelector('[data-gnw-sub="연준"]').click();               // tap again: whole 시장
+  assert.equal(titles().length, 2);
+  assert.equal(root.querySelector('.gnw-subcategory.is-active'), null);
   root.querySelector('[data-gnw-cat="전체"]').click();
   assert.equal(root.querySelectorAll('[data-gnw-sub]:not([disabled])').length, 17);   // 전체 enables every 소분류
+  root.querySelector('[data-gnw-sub="지표"]').click();
+  assert.deepEqual(titles(), ['2026년 3분기 국내총생산(GDP, 2차 추정치)']);
   root.querySelector('[data-gnw-cat="업종"]').click();
   assert.equal(root.querySelector('[data-gnw-sub]:not([disabled])'), null);   // 업종: 소분류 shown but off
   root.querySelector('[data-gnw-cat="속보"]').click();
@@ -595,7 +604,9 @@ test('bare metric labels are hidden without dropping useful headline-only news',
   for (let i = 0; i < 7; i++) assert.ok(!ids().includes('metric:' + i));
   for (let i = 7; i < 12; i++) assert.ok(ids().includes('metric:' + i)); // 속보: with or without a summary
   root.querySelector('[data-gnw-cat="시장"]').click();
-  for (let i = 0; i < 12; i++) assert.ok(!ids().includes('metric:' + i));   // wire news is 속보 only
+  root.querySelector('[data-gnw-sub="연준"]').click();
+  for (let i = 0; i < 7; i++) assert.ok(!ids().includes('metric:' + i));
+  assert.ok(ids().includes('metric:11'));
 });
 
 test('actual ANT response displays both complete original stories and its separate profile', async t => {
