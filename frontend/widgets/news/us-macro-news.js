@@ -38,7 +38,7 @@
     const cut = first.replace(WH_DATE, '').trim();
     const text = cut.length >= 20 ? cut : first;
     if (!text) return null;
-    return { title: text, summary: '', body: '', issues: ['#' + String(row.title || '').replace(/^#+/, '').trim()].filter(tag => tag.length > 1) };
+    return { title: text, summary: '', body: '', issues: [String(row.title || '').replace(/^#+/, '').trim()].filter(Boolean) };
   }
 
   function shape(row) {

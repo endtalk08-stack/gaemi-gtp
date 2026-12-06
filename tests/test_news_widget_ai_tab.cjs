@@ -492,7 +492,7 @@ test('White House news: body is the content without the repeated title, the titl
   });
   assert.equal(shaped.title, '트럼프 대통령은 기업 및 기술계 지도자들과 함께 착공식을 가졌다.');
   assert.equal(shaped.summary, '');
-  assert.deepEqual([...shaped.issues], ['#트럼프 대통령, 미국의 기술 주도권 강화를 위한 역사적인 투자 발표']);
+  assert.deepEqual([...shaped.issues], ['트럼프 대통령, 미국의 기술 주도권 강화를 위한 역사적인 투자 발표']);   // the title as it is, no #
   const other = w.GaemiGTPUsMacroNews.shape({ id: 'f1', category: '연준', source: '연준', title: '연준 성명', summary: '성명 본문', published_at: '2026-12-06T01:55:30+00:00' });
   assert.equal(other.title, '연준 성명');   // only the White House is reshaped
 });
