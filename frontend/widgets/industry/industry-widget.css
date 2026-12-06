@@ -52,12 +52,13 @@
   width: 32px;
   height: 32px;
 }
-#marketIndustryMap .industry-ticker-mark {
+#marketIndustryMap .industry-map-stock .industry-ticker-mark,
+#marketIndustryMap .industry-map-sector .industry-ticker-mark {
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
-  background: #101114;
-  color: #f4f4f5;
+  border-radius: 8px;
+  background: var(--industry-mark-bg, #202228);
+  color: var(--industry-mark-color, #92949D);
   font-family: Arial, sans-serif;
   font-size: 10px;
   font-weight: 700;
@@ -65,8 +66,31 @@
   white-space: nowrap;
   overflow: hidden;
 }
-#marketIndustryMap .industry-ticker-mark-long {
+#marketIndustryMap .industry-map-stock .industry-ticker-mark-long,
+#marketIndustryMap .industry-map-sector .industry-ticker-mark-long {
   font-size: 8px;
+}
+/* Keep the card neutral; the ticker badge carries the original direction fill. */
+#marketIndustryMap .industry-map-stock,
+#marketIndustryMap .industry-map-sector,
+#marketIndustryMap .industry-map-stock-cell-with-issue {
+  background-color: var(--gtp-surface, #18191d);
+}
+#marketIndustryMap .is-up {
+  --industry-mark-bg: #302126;
+  --industry-mark-color: #B5707B;
+}
+#marketIndustryMap .is-down {
+  --industry-mark-bg: #1C2434;
+  --industry-mark-color: #7089AE;
+}
+#marketIndustryMap .is-flat {
+  --industry-mark-bg: #202228;
+  --industry-mark-color: #92949D;
+}
+#marketIndustryMap .industry-map-stock .industry-map-stock-name,
+#marketIndustryMap.industry-map-list .industry-map-row .industry-map-sector-name {
+  color: var(--gtp-text-2, #b8bbc3);
 }
 #marketIndustryMap .industry-map-stock-name,
 #marketIndustryMap.industry-map-list .industry-map-row .industry-map-sector-name {
