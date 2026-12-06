@@ -494,8 +494,14 @@ def main():
         collect(asset_ids)
         return 0
     if "--dry" not in args and "--publish" not in args:
-        print("[market-ai] use --collect, --dry (local file only) or --publish (site)", flush=True)
+        print("[market-ai] use --collect, --dry (local file only) or --publish (site; --force also on a closed day)", flush=True)
         return 2
+    if "--publish" in args and "--force" not in args:
+        # No analysis when the US market is closed (weekend, holiday): owner 2026-12-06.
+        from backend.us_news_ai_daily import us_trading_day
+        if us_trading_day() is None:
+            print("[market-ai] skipped: US market closed today (New York date)", flush=True)
+            return 0
     try:
         run(asset_ids, publish="--publish" in args)
     except Exception as exc:
