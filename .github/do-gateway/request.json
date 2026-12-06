@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/run_market_dry_b_20261206.py","request_id":"market-dry-b-20261206-01","timeout":900}
+{"operation":"run","path":"ops/do-gateway/run_market_publish_20261206.py","request_id":"market-publish-20261206-01","timeout":900}
