@@ -3,7 +3,7 @@
   'use strict';
   const AI_CATEGORY = '움직임';
   // 대분류 (always one row) and 소분류 (shown under 종목 / 시장 only).
-  const MAIN = ['전체','외신','시장','업종','종목'];
+  const MAIN = ['전체','속보','시장','업종','종목'];
   const SUBS = {
     // 종목 소분류 in the order things happen: 일정 -> 의견 -> 실적 -> 움직임 -> 수급 -> 회사 소식.
     '종목': ['일정','투자의견','실적',AI_CATEGORY,'수급','계약','제품','재무','인수합병','법률'],
@@ -22,7 +22,7 @@
     '천연가스':'NG','필라델피아 반도체':'SOXX','비트코인':'BTC'};
   const OWN_MAIN = ['ETF'];   // ETF + 비트코인 news: 대분류 업종 (no 소분류)
   const mainOf = item => OWN_MAIN.includes(subOf(item)) ? '업종' : (subOf(item) === '시장' || SUBS['시장'].includes(subOf(item))) ? '시장' : '종목';
-  // 외신: every translated article (not written by 개미지티피), with or without a summary.
+  // 속보: every translated/external article (not written by 개미지티피), with or without a summary.
   const isForeign = item => Boolean(item) && item.source !== '개미지티피';
   // Real articles only: setItems() supplies news; 개미지티피 articles come from the AI loader.
   let items = [];
@@ -40,18 +40,6 @@
   // Local Supertonic voice server: the broadcaster's own PC generates speech.
   const TTS_ENDPOINT = 'http://127.0.0.1:7788/v1/tts';
   const TTS_HEALTH_ENDPOINT = 'http://127.0.0.1:7788/v1/health';
-  const broadcast = {
-    running: false, ready: false, mode: 'live', voice: 'M1', settingsOpen: false, notice: '',
-    queue: [], seenKeys: new Set(), processing: false, audio: null, objectUrl: null,
-    abortController: null, finishAudio: null, session: 0,
-    previewing: false, previewSession: 0, previewController: null, previewAudio: null,
-    previewObjectUrl: null, finishPreview: null
-  };
-  function broadcastIconMarkup() {
-    return broadcast.running
-      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"></rect></svg>'
-      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"></path></svg>';
-  }
   const VOICE_OPTIONS = [
     { value: 'M1', label: '남성 1 (M1)' },
     { value: 'M2', label: '남성 2 (M2)' },
@@ -64,9 +52,55 @@
     { value: 'F4', label: '여성 4 (F4)' },
     { value: 'F5', label: '여성 5 (F5)' }
   ];
+  const BROADCAST_CATEGORIES = ['속보', '시장', '업종', '종목'];
+  const DEFAULT_CATEGORY_VOICES = { 속보: 'M1', 시장: 'F1', 업종: 'F1', 종목: 'F1' };
+  const VOICE_PREFS_KEY = 'gaemiGTP_news_anchor_voices_v1';
+  function loadCategoryVoices() {
+    const voices = { ...DEFAULT_CATEGORY_VOICES };
+    try {
+      const saved = JSON.parse(localStorage.getItem(VOICE_PREFS_KEY) || '{}');
+      for (const category of BROADCAST_CATEGORIES) {
+        if (VOICE_OPTIONS.some(option => option.value === saved?.[category])) {
+          voices[category] = saved[category];
+        }
+      }
+    } catch (_) {}
+    return voices;
+  }
+  function saveCategoryVoices() {
+    try { localStorage.setItem(VOICE_PREFS_KEY, JSON.stringify(broadcast.voiceByCategory)); } catch (_) {}
+  }
+  const broadcast = {
+    running: false, ready: false, mode: 'live', voiceByCategory: loadCategoryVoices(),
+    settingsOpen: false, notice: '', queue: [], seenKeys: new Set(), processing: false,
+    audio: null, objectUrl: null, abortController: null, finishAudio: null, session: 0,
+    previewing: false, previewCategory: null, previewSession: 0,
+    previewController: null, previewAudio: null, previewObjectUrl: null, finishPreview: null
+  };
+  function broadcastIconMarkup() {
+    return broadcast.running
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"></rect></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"></path></svg>';
+  }
   function broadcastSettingsMarkup() {
     const locked = broadcast.running || broadcast.previewing;
     const label = broadcast.running ? '방송 정지' : '방송 시작';
+    const categoryVoices = BROADCAST_CATEGORIES.map(category => {
+      const selectedVoice = broadcast.voiceByCategory[category] || DEFAULT_CATEGORY_VOICES[category];
+      const previewing = broadcast.previewing && broadcast.previewCategory === category;
+      return `<div class="gnw-broadcast-voice-row">
+        <label class="gnw-broadcast-field">
+          <span>${category} 앵커</span>
+          <select class="gnw-broadcast-select" data-gnw-category-voice="${escape(category)}"
+            aria-label="${escape(category)} 앵커 목소리" ${locked ? 'disabled' : ''}>
+            ${VOICE_OPTIONS.map(voice => `<option value="${voice.value}" ${selectedVoice === voice.value ? 'selected' : ''}>${voice.label}</option>`).join('')}
+          </select>
+        </label>
+        <button type="button" class="gnw-broadcast-preview" data-gnw-voice-preview="${escape(category)}"
+          aria-label="${escape(category)} 앵커 목소리 미리 듣기" title="${escape(category)} 앵커 목소리 미리 듣기"
+          ${locked ? 'disabled' : ''}>${previewing ? '재생 중…' : '미리 듣기'}</button>
+      </div>`;
+    }).join('');
     return `<div class="gnw-broadcast-settings">
       <button type="button" class="gnw-settings-toggle" data-gnw-settings-toggle
         aria-label="뉴스 방송 설정" title="뉴스 방송 설정"
@@ -82,16 +116,9 @@
             <option value="current" ${broadcast.mode === 'current' ? 'selected' : ''}>현재 뉴스 모아 읽기</option>
           </select>
         </label>
-        <label class="gnw-broadcast-field">
-          <span>앵커 목소리</span>
-          <select class="gnw-broadcast-select" data-gnw-voice aria-label="앵커 목소리" ${locked ? 'disabled' : ''}>
-            ${VOICE_OPTIONS.map(voice => `<option value="${voice.value}" ${broadcast.voice === voice.value ? 'selected' : ''}>${voice.label}</option>`).join('')}
-          </select>
-        </label>
+        <div class="gnw-broadcast-category-title">분류별 앵커 목소리</div>
+        <div class="gnw-broadcast-voice-list">${categoryVoices}</div>
         <div class="gnw-broadcast-menu-actions">
-          <button type="button" class="gnw-broadcast-preview" data-gnw-voice-preview ${locked ? 'disabled' : ''}>
-            ${broadcast.previewing ? '미리 듣는 중…' : '목소리 미리 듣기'}
-          </button>
           <button type="button" class="gnw-broadcast-button" data-gnw-broadcast
             aria-label="${label}" title="${label}" aria-pressed="${broadcast.running ? 'true' : 'false'}" ${broadcast.previewing ? 'disabled' : ''}>
             ${broadcast.running ? '방송 정지' : '방송 시작'} ${broadcastIconMarkup()}
@@ -106,8 +133,7 @@
     const toggle = root?.querySelector('[data-gnw-settings-toggle]');
     const menu = root?.querySelector('[data-gnw-settings-menu]');
     const modeSelect = root?.querySelector('[data-gnw-mode]');
-    const voiceSelect = root?.querySelector('[data-gnw-voice]');
-    const previewButton = root?.querySelector('[data-gnw-voice-preview]');
+    const previewButtons = root?.querySelectorAll('[data-gnw-voice-preview]');
     const button = root?.querySelector('[data-gnw-broadcast]');
     const status = root?.querySelector('[data-gnw-broadcast-status]');
     const locked = broadcast.running || broadcast.previewing;
@@ -117,14 +143,17 @@
       modeSelect.value = broadcast.mode;
       modeSelect.disabled = locked;
     }
-    if (voiceSelect) {
-      voiceSelect.value = broadcast.voice;
-      voiceSelect.disabled = locked;
-    }
-    if (previewButton) {
+    root?.querySelectorAll('[data-gnw-category-voice]').forEach(select => {
+      const category = select.dataset.gnwCategoryVoice;
+      select.value = broadcast.voiceByCategory[category] || DEFAULT_CATEGORY_VOICES[category] || 'M1';
+      select.disabled = locked;
+    });
+    previewButtons?.forEach(previewButton => {
+      const category = previewButton.dataset.gnwVoicePreview;
+      const isPreviewing = broadcast.previewing && broadcast.previewCategory === category;
       previewButton.disabled = locked;
-      previewButton.textContent = broadcast.previewing ? '미리 듣는 중…' : '목소리 미리 듣기';
-    }
+      previewButton.textContent = isPreviewing ? '재생 중…' : '미리 듣기';
+    });
     if (button) {
       const label = broadcast.running ? '방송 정지' : '방송 시작';
       button.setAttribute('aria-label', label);
@@ -151,16 +180,19 @@
     if (broadcast.previewObjectUrl) URL.revokeObjectURL(broadcast.previewObjectUrl);
     broadcast.previewObjectUrl = null;
     broadcast.previewAudio = null;
+    broadcast.previewCategory = null;
     broadcast.previewing = false;
   }
-  async function previewBroadcastVoice() {
-    if (broadcast.running || broadcast.previewing) return;
+  async function previewBroadcastVoice(category) {
+    if (broadcast.running || broadcast.previewing || !BROADCAST_CATEGORIES.includes(category)) return;
     stopVoicePreview();
     const session = ++broadcast.previewSession;
+    const voice = broadcast.voiceByCategory[category] || DEFAULT_CATEGORY_VOICES[category];
     const controller = new AbortController();
     broadcast.previewController = controller;
+    broadcast.previewCategory = category;
     broadcast.previewing = true;
-    broadcast.notice = `${broadcast.voice} 목소리를 준비하고 있습니다.`;
+    broadcast.notice = `${category} · ${voice} 목소리를 준비하고 있습니다.`;
     updateBroadcastUI();
     try {
       const response = await fetch(TTS_ENDPOINT, {
@@ -168,7 +200,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           text: '안녕하세요. 오늘의 주요 시장 뉴스와 증시 소식을 전해드리겠습니다.',
-          voice: broadcast.voice, lang: 'ko', response_format: 'wav'
+          voice, lang: 'ko', response_format: 'wav'
         }),
         signal: controller.signal
       });
@@ -198,7 +230,7 @@
         audio.addEventListener('error', fail, { once: true });
         Promise.resolve(audio.play()).catch(fail);
       });
-      if (session === broadcast.previewSession) broadcast.notice = `${broadcast.voice} 미리 듣기가 끝났습니다.`;
+      if (session === broadcast.previewSession) broadcast.notice = `${category} · ${voice} 미리 듣기가 끝났습니다.`;
     } catch (error) {
       if (session === broadcast.previewSession && error?.name !== 'AbortError') {
         broadcast.notice = error?.message || '목소리 미리 듣기에 실패했습니다.';
@@ -209,6 +241,7 @@
         broadcast.previewAudio = null;
         if (broadcast.previewObjectUrl) URL.revokeObjectURL(broadcast.previewObjectUrl);
         broadcast.previewObjectUrl = null;
+        broadcast.previewCategory = null;
         broadcast.finishPreview = null;
         broadcast.previewing = false;
         updateBroadcastUI();
@@ -353,7 +386,7 @@
   }
   function inCategory(item) {
     if (selected === '전체') return !sub || subOf(item) === sub;
-    if (selected === '외신') return isForeign(item) && (!sub || subOf(item) === sub);
+    if (selected === '속보') return isForeign(item) && (!sub || subOf(item) === sub);
     return mainOf(item) === selected && (!sub || subOf(item) === sub);
   }
   function listTimeText(item) {
@@ -424,6 +457,15 @@
     const copy = item?.ai ? (detail || title) : [title, detail && detail !== title ? detail : ''].filter(Boolean).join('. ');
     return copy.slice(0, 1200).trim();
   }
+  function broadcastCategory(item) {
+    if (isForeign(item)) return '속보';
+    const category = mainOf(item);
+    return BROADCAST_CATEGORIES.includes(category) ? category : '종목';
+  }
+  function voiceForBroadcastItem(item) {
+    const category = broadcastCategory(item);
+    return broadcast.voiceByCategory[category] || DEFAULT_CATEGORY_VOICES[category] || 'F1';
+  }
   function allBroadcastRows() {
     return [...currentItems(), ...(ai()?.newsItems() || [])]
       .filter(item => item && !isBareMetric(item) && broadcastText(item))
@@ -451,7 +493,7 @@
       mode: 'cors',
       targetAddressSpace: 'loopback',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, voice: broadcast.voice, lang: 'ko', response_format: 'wav' }),
+      body: JSON.stringify({ text, voice: voiceForBroadcastItem(item), lang: 'ko', response_format: 'wav' }),
       signal: controller.signal
     });
     if (broadcast.abortController === controller) broadcast.abortController = null;
@@ -619,7 +661,7 @@
 
   // Every 대분류 shows the same 소분류 block (fixed height, so the list never jumps);
   // groups that do not apply to the selected 대분류 are dimmed and disabled.
-  const subsOn = group => ['전체','외신'].includes(selected) || selected === group;
+  const subsOn = group => ['전체','속보'].includes(selected) || selected === group;
   function renderList(host) {
     host.innerHTML = `
       <div class="gnw-tabbar">
@@ -726,7 +768,7 @@
     }
     const previewButton = e.target.closest('[data-gnw-voice-preview]');
     if (previewButton) {
-      void previewBroadcastVoice();
+      void previewBroadcastVoice(previewButton.dataset.gnwVoicePreview);
       return;
     }
     const broadcastButton = e.target.closest('[data-gnw-broadcast]');
@@ -767,11 +809,12 @@
       updateBroadcastUI();
       return;
     }
-    const voiceSelect = e.target.closest('[data-gnw-voice]');
-    if (voiceSelect) {
-      if (VOICE_OPTIONS.some(voice => voice.value === voiceSelect.value)) {
-        stopVoicePreview();
-        broadcast.voice = voiceSelect.value;
+    const categoryVoiceSelect = e.target.closest('[data-gnw-category-voice]');
+    if (categoryVoiceSelect) {
+      const category = categoryVoiceSelect.dataset.gnwCategoryVoice;
+      if (BROADCAST_CATEGORIES.includes(category) && VOICE_OPTIONS.some(voice => voice.value === categoryVoiceSelect.value)) {
+        broadcast.voiceByCategory[category] = categoryVoiceSelect.value;
+        saveCategoryVoices();
         broadcast.notice = '';
         updateBroadcastUI();
       }
