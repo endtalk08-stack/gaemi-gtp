@@ -182,7 +182,7 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 .gnw-settings-toggle svg { width:17px; height:17px; fill:currentColor; }
 .gnw-broadcast-menu {
   position:absolute; top:calc(100% + 7px); right:0; z-index:60;
-  width:276px; max-width:calc(100vw - 48px);
+  width:306px; max-width:calc(100vw - 48px);
   box-sizing:border-box; padding:13px;
   background:var(--gtp-surface);
   border:1px solid rgba(128,128,128,.28);
@@ -210,8 +210,19 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
   outline:1px solid var(--gtp-muted); outline-offset:1px;
 }
 .gnw-broadcast-select:disabled { opacity:.6; cursor:default; }
+.gnw-broadcast-category-title {
+  margin:12px 0 8px; color:var(--gtp-muted);
+  font-size:12px; line-height:18px; font-weight:600;
+}
+.gnw-broadcast-voice-list { display:flex; flex-direction:column; gap:8px; }
+.gnw-broadcast-voice-row {
+  display:grid; grid-template-columns:minmax(0,1fr) 76px;
+  align-items:end; gap:8px;
+}
+.gnw-broadcast-voice-row .gnw-broadcast-field { min-width:0; margin:0; }
+.gnw-broadcast-voice-row .gnw-broadcast-select { width:100%; }
 .gnw-broadcast-menu-actions {
-  display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-top:12px;
+  display:grid; grid-template-columns:1fr; gap:7px; margin-top:13px;
 }
 .gnw-broadcast-preview,.gnw-broadcast-button {
   display:flex; align-items:center; justify-content:center; gap:6px;
@@ -219,6 +230,9 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
   border:0; border-radius:0; background:var(--gtp-hover);
   color:var(--gtp-text); font-family:inherit; font-size:12px;
   line-height:18px; font-weight:500; cursor:pointer;
+}
+.gnw-broadcast-voice-row .gnw-broadcast-preview {
+  min-height:34px; margin-bottom:0; white-space:nowrap;
 }
 .gnw-broadcast-preview:hover,.gnw-broadcast-button:hover,
 .gnw-broadcast-preview:focus-visible,.gnw-broadcast-button:focus-visible {
@@ -244,5 +258,6 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 @media (max-width:760px) {
   .gnw-categories { gap:6px; padding-right:48px; }
   .gnw-category { padding:0 2px; font-size:13px; }
-  .gnw-broadcast-menu { width:260px; }
+  .gnw-broadcast-menu { width:286px; }
+  .gnw-broadcast-voice-row { grid-template-columns:minmax(0,1fr) 72px; }
 }

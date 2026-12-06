@@ -60,7 +60,7 @@ async function widget(t) {
 test('분석 tab sits after 전체 and lists only published articles with their full body', async (t) => {
   const { requested, root } = await widget(t);
   const tabs = [...root.querySelectorAll('[data-gnw-cat]')].map(b => b.textContent);
-  assert.deepEqual(tabs, ['전체', '외신', '시장', '업종', '종목']);
+  assert.deepEqual(tabs, ['전체', '속보', '시장', '업종', '종목']);
   const subs = [...root.querySelectorAll('[data-gnw-sub]')].map(b => b.textContent);
   assert.equal(subs[0], '일정');                        // no 전체 chip; 종목 소분류 in time order
   assert.deepEqual(subs.slice(0, 10), ['일정', '투자의견', '실적', '움직임', '수급', '계약', '제품', '재무', '인수합병', '법률']);
@@ -138,7 +138,7 @@ test('news widget reads only newly arriving news while live mode is on', async (
   await new Promise(resolve => setTimeout(resolve, 100));
 
   assert.equal(calls.length, 2, 'both newly arriving articles are queued and spoken');
-  assert.ok(calls.every(call => call.voice === 'M1' && call.lang === 'ko' && call.response_format === 'wav'));
+  assert.ok(calls.every(call => call.voice === 'F1' && call.lang === 'ko' && call.response_format === 'wav'), 'own generated stock news uses the default stock anchor F1');
   assert.match(calls[0].text, /첫 번째 신규 뉴스 내용입니다/);
   assert.match(calls[1].text, /두 번째 신규 뉴스 내용입니다/);
   assert.ok(targetSpaces.every(space => space === 'loopback'));
@@ -159,7 +159,7 @@ test('news widget reads only newly arriving news while live mode is on', async (
   assert.equal(calls.length, 2, 'news arriving after stop stays silent');
 });
 
-test('news widget reads the current news queue once with the selected female voice', async (t) => {
+test('news widget selects and remembers an anchor voice for each news category', async (t) => {
   const { root, w } = await widget(t);
   const calls = [];
   const originalFetch = w.fetch;
@@ -173,7 +173,7 @@ test('news widget reads the current news queue once with the selected female voi
     }
     return originalFetch(url, options);
   };
-  w.URL.createObjectURL = () => 'blob:supertonic-current-test';
+  w.URL.createObjectURL = () => 'blob:supertonic-category-test';
   w.URL.revokeObjectURL = () => {};
   w.Audio = class {
     constructor(src) { this.src = src; this.listeners = {}; }
@@ -184,34 +184,73 @@ test('news widget reads the current news queue once with the selected female voi
 
   root.querySelector('[data-gnw-settings-toggle]').click();
   const mode = root.querySelector('[data-gnw-mode]');
-  const voice = root.querySelector('[data-gnw-voice]');
+  const breakingVoice = root.querySelector('[data-gnw-category-voice="속보"]');
+  const marketVoice = root.querySelector('[data-gnw-category-voice="시장"]');
+  const industryVoice = root.querySelector('[data-gnw-category-voice="업종"]');
+  const stockVoice = root.querySelector('[data-gnw-category-voice="종목"]');
   const button = root.querySelector('[data-gnw-broadcast]');
-  const preview = root.querySelector('[data-gnw-voice-preview]');
-  assert.ok(mode, 'the reading mode selector is rendered in the menu');
-  assert.ok(voice, 'the voice selector is rendered in the menu');
+  const preview = root.querySelector('[data-gnw-voice-preview="속보"]');
+  assert.ok(mode);
+  assert.ok(breakingVoice && marketVoice && industryVoice && stockVoice,
+    'each of the four main news categories has its own anchor selector');
   assert.equal(mode.value, 'live');
-  assert.equal(voice.value, 'M1');
-  assert.equal(voice.options.length, 10, 'all five male and five female presets are selectable');
+  assert.equal(breakingVoice.value, 'M1', 'breaking news defaults to male M1');
+  assert.equal(marketVoice.value, 'F1');
+  assert.equal(industryVoice.value, 'F1');
+  assert.equal(stockVoice.value, 'F1');
+  assert.ok([breakingVoice, marketVoice, industryVoice, stockVoice].every(select => select.options.length === 10));
 
-  voice.value = 'F4';
-  voice.dispatchEvent(new w.Event('change', { bubbles: true }));
+  breakingVoice.value = 'F4';
+  breakingVoice.dispatchEvent(new w.Event('change', { bubbles: true }));
+  marketVoice.value = 'M2';
+  marketVoice.dispatchEvent(new w.Event('change', { bubbles: true }));
+  industryVoice.value = 'F2';
+  industryVoice.dispatchEvent(new w.Event('change', { bubbles: true }));
+  stockVoice.value = 'F5';
+  stockVoice.dispatchEvent(new w.Event('change', { bubbles: true }));
+
   preview.click();
   await new Promise(resolve => setTimeout(resolve, 30));
-  assert.ok(calls.some(call => call.voice === 'F4' && /안녕하세요/.test(call.text)), 'selected voice can be previewed');
+  assert.ok(calls.some(call => call.voice === 'F4' && /안녕하세요/.test(call.text)),
+    'the breaking category preview uses its own selected voice');
+
+  const saved = JSON.parse(w.localStorage.getItem('gaemiGTP_news_anchor_voices_v1'));
+  assert.deepEqual(saved, { 속보: 'F4', 시장: 'M2', 업종: 'F2', 종목: 'F5' },
+    'all category voice selections are persisted on this PC/browser');
+
+  const macroLoader = w.GaemiGTPUsMacroNews;
+  const originalMacroNews = macroLoader.newsItems.bind(macroLoader);
+  macroLoader.newsItems = () => [...originalMacroNews(),
+    { id: 'own:market-anchor', category: '지표', source: '개미지티피',
+      title: '시장 자체 분석 뉴스', summary: '시장 자체 분석 뉴스 내용입니다.',
+      body: '시장 자체 분석 뉴스 내용입니다.', published_at: '2026-12-06T05:30:00Z' },
+    { id: 'own:industry-anchor', category: 'ETF', source: '개미지티피',
+      title: '업종 자체 분석 뉴스', summary: '업종 자체 분석 뉴스 내용입니다.',
+      body: '업종 자체 분석 뉴스 내용입니다.', published_at: '2026-12-06T05:31:00Z' }
+  ];
 
   mode.value = 'current';
   mode.dispatchEvent(new w.Event('change', { bubbles: true }));
   button.click();
-  await new Promise(resolve => setTimeout(resolve, 180));
+  await new Promise(resolve => setTimeout(resolve, 220));
 
-  assert.ok(calls.length > 1, 'currently available news is read after the voice preview');
-  assert.ok(calls.every(call => call.voice === 'F4'), 'the selected female voice is sent to Supertonic');
+  assert.ok(calls.some(call => call.voice === 'F4' && /연준/.test(call.text)),
+    'external-source news uses the configured breaking anchor');
+  assert.ok(calls.some(call => call.voice === 'M2' && /시장 자체 분석 뉴스/.test(call.text)),
+    'own market-category news uses the configured market anchor');
+  assert.ok(calls.some(call => call.voice === 'F2' && /업종 자체 분석 뉴스/.test(call.text)),
+    'own industry-category news uses the configured industry anchor');
+  assert.ok(calls.some(call => call.voice === 'F5' && /심의한다는 소식/.test(call.text)),
+    'our own stock-category news uses the configured stock anchor');
+  assert.ok(calls.some(call => call.voice === 'F4' && /국내총생산/.test(call.text)),
+    'external economic news also uses the breaking anchor');
   assert.ok(calls.every(call => call.lang === 'ko' && call.response_format === 'wav'));
-  assert.ok(calls.some(call => /심의한다는 소식/.test(call.text)), 'existing AI news is included');
-  assert.ok(calls.some(call => /연준/.test(call.text)), 'existing macro news is included');
   assert.equal(button.getAttribute('aria-pressed'), 'false', 'the one-time current-news queue stops when complete');
   assert.equal(mode.value, 'current');
-  assert.equal(voice.value, 'F4');
+  assert.equal(breakingVoice.value, 'F4');
+  assert.equal(marketVoice.value, 'M2');
+  assert.equal(industryVoice.value, 'F2');
+  assert.equal(stockVoice.value, 'F5');
 });
 
 test('opening an article uses the existing news detail view', async (t) => {
@@ -310,7 +349,7 @@ test('own analyst and earnings news show the complete headline and plain related
     ['실적', '실적예상치상회', 'EPS예상치상회', '매출예상치상회']);
 });
 
-test('legacy own news stays in its existing stock opinion category, not 외신', async (t) => {
+test('legacy own news stays in its existing stock opinion category, not 속보', async (t) => {
   const { root, w } = await widget(t);
   w.Date.now = () => Date.parse('2026-12-02T08:00:00Z') + 3600000;   // tags show for 12 hours
   w.GaemiGTPUsMacroNews.newsItems = () => [{
@@ -322,9 +361,9 @@ test('legacy own news stays in its existing stock opinion category, not 외신',
     published_at: '2026-12-02T08:00:00Z', keyword: '목표가 상향'
   }];
   w.GaemiGTPNewsWidget.setItems([]);
-  root.querySelector('[data-gnw-cat="외신"]').click();
+  root.querySelector('[data-gnw-cat="속보"]').click();
   assert.equal(root.querySelector('[data-gnw-open="macro:legacy-mrvl"]'), null,
-    'generated own news must not appear in 외신 (translated articles)');
+    'generated own news must not appear in 속보 (translated articles)');
   root.querySelector('[data-gnw-cat="종목"]').click();
   root.querySelector('[data-gnw-sub="투자의견"]').click();
   const row = root.querySelector('[data-gnw-open="macro:legacy-mrvl"]');
@@ -460,7 +499,7 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   assert.deepEqual(titles(), ['2026년 3분기 국내총생산(GDP, 2차 추정치)']);
   root.querySelector('[data-gnw-cat="업종"]').click();
   assert.equal(root.querySelector('[data-gnw-sub]:not([disabled])'), null);   // 업종: 소분류 shown but off
-  root.querySelector('[data-gnw-cat="외신"]').click();
+  root.querySelector('[data-gnw-cat="속보"]').click();
   assert.deepEqual(titles(), ['연준, FOMC 성명 발표', '2026년 3분기 국내총생산(GDP, 2차 추정치)']);   // every translated article
 });
 
@@ -521,9 +560,9 @@ test('bare metric labels are hidden without dropping useful headline-only news',
   const ids = () => [...root.querySelectorAll('[data-gnw-open]')].map(n => n.dataset.gnwOpen);
   for (let i = 0; i < 7; i++) assert.ok(!ids().includes('metric:' + i));
   for (let i = 7; i < 12; i++) assert.ok(ids().includes('metric:' + i));
-  root.querySelector('[data-gnw-cat="외신"]').click();
+  root.querySelector('[data-gnw-cat="속보"]').click();
   for (let i = 0; i < 7; i++) assert.ok(!ids().includes('metric:' + i));
-  for (let i = 7; i < 12; i++) assert.ok(ids().includes('metric:' + i)); // 외신: with or without a summary
+  for (let i = 7; i < 12; i++) assert.ok(ids().includes('metric:' + i)); // 속보: with or without a summary
   root.querySelector('[data-gnw-cat="시장"]').click();
   root.querySelector('[data-gnw-sub="연준"]').click();
   for (let i = 0; i < 7; i++) assert.ok(!ids().includes('metric:' + i));
