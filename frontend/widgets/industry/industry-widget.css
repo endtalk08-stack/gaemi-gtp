@@ -72,11 +72,11 @@
 }
 /* Preserve the original heatmap card colors; badges use the same direction palette. */
 #marketIndustryMap .is-up {
-  --industry-mark-bg: #302126;
+  --industry-mark-bg: #56303B;
   --industry-mark-color: #B5707B;
 }
 #marketIndustryMap .is-down {
-  --industry-mark-bg: #1C2434;
+  --industry-mark-bg: #29496B;
   --industry-mark-color: #7089AE;
 }
 #marketIndustryMap .is-flat {
