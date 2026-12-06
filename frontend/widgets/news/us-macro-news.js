@@ -38,7 +38,20 @@
     const cut = first.replace(WH_DATE, '').trim();
     const text = cut.length >= 20 ? cut : first;
     if (!text) return null;
-    return { title: text, summary: '', body: '', issues: [String(row.title || '').replace(/^#+/, '').trim()].filter(Boolean) };
+    return { title: text, summary: '', body: '', issues: [whiteHouseIssue(row.title, first)] };
+  }
+
+  // One short fixed 관련 이슈 for White House news, so the same kind of news groups together.
+  const WH_ISSUES = [
+    ['관세', /관세|무역|tariff|trade/i],
+    ['법안 서명', /법안|법률|법으로|서명|bill|act\b/i],
+    ['인사', /임명|지명|임기|이사회|지휘관|장관|대사|appoint|nominat/i],
+    ['행정명령', /행정명령|명령|포고|지침|executive order|proclamation|memorand/i]
+  ];
+  function whiteHouseIssue(title, content) {
+    const head = String(title || '');
+    const hit = WH_ISSUES.find(([, re]) => re.test(head)) || WH_ISSUES.find(([, re]) => re.test(String(content || '').slice(0, 300)));
+    return hit ? hit[0] : '백악관 발표';
   }
 
   function shape(row) {
