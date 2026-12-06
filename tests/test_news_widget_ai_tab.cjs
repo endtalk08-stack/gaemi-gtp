@@ -709,13 +709,13 @@ test('stock keywords use generation time, representative tags, symbol matching a
   dom.window.close();
 });
 
-test('news detail hides 관련 이슈 tags 12 hours after the article, keeping the article', async (t) => {
+test('news detail keeps 관련 이슈 tags however old the article is', async (t) => {
   const { root, w } = await widget(t);
   w.Date.now = () => Date.parse('2026-11-27T15:30:05Z') + 13 * 3600000;
   root.querySelector('[data-gnw-open="ai:MU"]').click();
   assert.equal(root.querySelector('.gnw-detail-title').textContent, '원인 문장이에요.\n\n흐름 문장이에요.');
   const sections = [...root.querySelectorAll('.gnw-detail-section h4')].map(h => h.textContent);
-  assert.ok(!sections.includes('관련 이슈'));
+  assert.ok(sections.includes('관련 이슈'));
   assert.ok(sections.includes('관련 종목'));
 });
 
