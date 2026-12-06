@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/trace_market_counts_20261206.py","request_id":"trace-market-counts-20261206-01","timeout":240}
+{"operation":"deploy","path":"backend/us_market_ai.py","target":"backend/us_market_ai.py"}
