@@ -156,20 +156,12 @@ def read_stored_market_news(asset_id, reader=None):
     return items if isinstance(items, list) else []
 
 
-# Market news filter (own design, not the stock one). The title must
-#   1. name the asset (naver_words),
-#   2. for the stock indexes also say the market moved (MOVE_WORDS),
-MOVE_WORDS = re.compile("마감|하락|상승|급락|급등|혼조|출렁|약세|강세|반등|보합|폭락|폭등|랠리|쇼크|충격|내려|올라|떨어|뛰|밀려|꺾|사상", re.I)
-NEEDS_MOVE = {"nasdaq", "sp500", "dow", "sox", "btc"}
-# The daily market-wrap articles ("[뉴욕유가] ...", "[국제유가] ...", "뉴욕증시 마감") explain the move: they come first.
-WRAP_TITLE = re.compile("^\\s*\\[(?:뉴욕|국제|해외|미국|美)[^\\]]{0,12}\\]|뉴욕\\s?(?:증시|채권|환시|유가)[^\\n]{0,12}(?:마감|종합|상보)|마감\\s?시황|해외\\s?시황", re.I)
+# Market news filter: the title must name the asset (naver_words), like the stock name check.
 
 
 def title_ok(asset_id, title):
     title = str(title or "")
     if not ASSETS[asset_id]["naver_words"].search(title):
-        return False
-    if asset_id in NEEDS_MOVE and not MOVE_WORDS.search(title):
         return False
     return True
 
@@ -237,8 +229,7 @@ def select_naver(asset_id, raw, now):
             continue
         rows.append({"title": title, "url": url, "description": str(article.get("description") or ""),
                      "source": "네이버", "_published": stamp})
-    # Market-wrap articles first, then the newest (nothing else decides the order).
-    rows.sort(key=lambda r: (bool(WRAP_TITLE.search(r["title"])), r["_published"]), reverse=True)
+    rows.sort(key=lambda r: r["_published"], reverse=True)
     return rows[:NAVER_MAX], None
 
 
