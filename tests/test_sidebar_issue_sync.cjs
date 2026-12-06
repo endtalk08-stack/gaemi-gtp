@@ -317,7 +317,8 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
     row.children[0]?.children[0]?.textContent === name);
   const technology = rowFor('정보기술');
   assert.equal(technology.children[0].children[1].textContent, '—');
-  assert.equal(technology.children[0].children.length, 2);
+  assert.equal(technology.children[0].children.length, 3);
+  assert.equal(technology.children[0].children[2].textContent, 'XLK');
   assert.deepEqual(technology.children[1].children.map((tile) => tile.children[0].textContent),
     ['AMD', '앤스로픽', '브로드컴']);
   assert.equal(technology.children[1].children[0].children[1].textContent, '+5.00%');
@@ -408,13 +409,16 @@ test('industry map consumes fresh Kiwoom websocket quotes for its selected stock
   assert.deepEqual(technology.children[1].children.map((tile) => tile.children[0].textContent),
     ['AMD', '앤스로픽', '브로드컴']);
   assert.equal(technology.children[1].children[1].children[1].textContent, '+3.00%');
-  assert.equal(technology.children[0].children.length, 2);
+  assert.equal(technology.children[0].children.length, 3);
+  assert.equal(technology.children[0].children[2].textContent, 'XLK');
   assert.equal(technology.children[0].children[1].textContent, '+1.75%');
   const semiconductor = app.industryMap.children.find((row) => row.children[0]?.children[0]?.textContent === '반도체');
   const nvidiaTile = semiconductor.children[1].children.find((tile) => tile.dataset.industrySymbol === 'NVDA');
   assert.ok(nvidiaTile);
   assert.equal(nvidiaTile.children[0].textContent, '엔비디아');
   assert.equal(nvidiaTile.children[1].textContent, '-3.20%');
+  assert.equal(nvidiaTile.children[2].textContent, 'NVDA');
+  assert.equal(nvidiaTile.children[2].children.length, 0);
 });
 
 test('industry tiles follow fresh ETF returns and reorder on quote updates', async () => {

@@ -70,6 +70,17 @@
     return mark;
   }
 
+  // Industry cards use a consistent text badge without requesting company artwork.
+  function industryTickerMark(symbol) {
+    const ticker = canonicalMarkTicker(symbol);
+    const mark = document.createElement('span');
+    mark.className = 'industry-ticker-mark';
+    mark.textContent = ticker || '—';
+    mark.title = ticker;
+    if (ticker.length > 4) mark.classList.add('industry-ticker-mark-long');
+    return mark;
+  }
+
   function applyState() {
     window.GaemiGTPWorkspaceShellState?.apply?.();
   }
@@ -493,6 +504,9 @@
         change.textContent = sectorChangeText;
         // No flashing in the industry map (owner 2026-12-05): sectors and stocks stay still.
         heading.append(label, change);
+        const etfMark = industryTickerMark(etf);
+        etfMark.classList.add('industry-map-sector-logo');
+        heading.append(etfMark);
         // The market AI keywords of 반도체 (SOX) and 비트코인 (BTC) roll under the sector name (owner 2026-12-05).
         const marketAsset = { theme_semiconductors: 'sox', theme_bitcoin: 'btc' }[sector.key];
         if (marketAsset) {
@@ -530,10 +544,8 @@
           const name = document.createElement('span');
           name.className = 'industry-map-stock-name';
           name.textContent = stock.name;
-          // One line: [마크] 종목명 등락률 (the same mark as the trading-value list).
-          const mark = stockMark({ symbol: industrySymbol(stock.symbol), name: stock.name,
-            identity_status: 'verified', mark_ticker: industrySymbol(stock.symbol) });
-          mark.classList.add('industry-map-stock-logo');
+          const mark = industryTickerMark(stock.symbol);
+          mark.classList.add('industry-map-stock-logo', 'market-stock-logo');
           stockTile.append(name);
           if (stock.hideChange !== true || live) {
             const stockChange = document.createElement('span');
