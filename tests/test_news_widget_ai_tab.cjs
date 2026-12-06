@@ -218,6 +218,17 @@ test('news widget selects and remembers an anchor voice for each news category',
   assert.deepEqual(saved, { 속보: 'F4', 시장: 'M2', 업종: 'F2', 종목: 'F5' },
     'all category voice selections are persisted on this PC/browser');
 
+  const macroLoader = w.GaemiGTPUsMacroNews;
+  const originalMacroNews = macroLoader.newsItems.bind(macroLoader);
+  macroLoader.newsItems = () => [...originalMacroNews(),
+    { id: 'own:market-anchor', category: '지표', source: '개미지티피',
+      title: '시장 자체 분석 뉴스', summary: '시장 자체 분석 뉴스 내용입니다.',
+      body: '시장 자체 분석 뉴스 내용입니다.', published_at: '2026-12-06T05:30:00Z' },
+    { id: 'own:industry-anchor', category: 'ETF', source: '개미지티피',
+      title: '업종 자체 분석 뉴스', summary: '업종 자체 분석 뉴스 내용입니다.',
+      body: '업종 자체 분석 뉴스 내용입니다.', published_at: '2026-12-06T05:31:00Z' }
+  ];
+
   mode.value = 'current';
   mode.dispatchEvent(new w.Event('change', { bubbles: true }));
   button.click();
@@ -225,6 +236,10 @@ test('news widget selects and remembers an anchor voice for each news category',
 
   assert.ok(calls.some(call => call.voice === 'F4' && /연준/.test(call.text)),
     'external-source news uses the configured breaking anchor');
+  assert.ok(calls.some(call => call.voice === 'M2' && /시장 자체 분석 뉴스/.test(call.text)),
+    'own market-category news uses the configured market anchor');
+  assert.ok(calls.some(call => call.voice === 'F2' && /업종 자체 분석 뉴스/.test(call.text)),
+    'own industry-category news uses the configured industry anchor');
   assert.ok(calls.some(call => call.voice === 'F5' && /심의한다는 소식/.test(call.text)),
     'our own stock-category news uses the configured stock anchor');
   assert.ok(calls.some(call => call.voice === 'F4' && /국내총생산/.test(call.text)),
