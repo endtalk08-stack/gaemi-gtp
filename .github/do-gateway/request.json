@@ -1,1 +1,1 @@
-{"operation":"logs","unit":"gaemigtp-us-market-news.service","lines":120}
+{"operation":"run","path":"ops/do-gateway/trace_market_counts_20261206.py","request_id":"trace-market-counts-20261206-01","timeout":240}
