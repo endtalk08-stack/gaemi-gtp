@@ -456,8 +456,6 @@ def release_news(item, now=None):
     name = "미국 " + item["title"]
     # Put the complete actual / forecast / previous comparison in the flash headline.
     title = release_body(name, raw, actual, forecast, previous)
-    # 키워드 stays as before ('신규 실업수당 청구 예상 하회'); what it means ('고용 견조') goes
-    # first in 관련 이슈 so both show (owner decision 2026-12-04).
     short = re.sub(r"\s*\([^)]*\)", "", item["title"]).strip()
     try:
         a, f = float(raw.get("actual")), float(raw.get("forecast"))
@@ -465,14 +463,8 @@ def release_news(item, now=None):
     except (TypeError, ValueError):
         keyword = short + " 발표"
     from backend import news_rules
-    meaning = release_keyword(item, raw)
-    # One 관련 이슈 only: what the release means with its gap to the forecast (no keyword-rule tags).
-    issues = []
-    if meaning and not meaning.endswith((" 발표", " 예상 부합", " 예상 상회", " 예상 하회")):
-        gap = _signed_gap(raw)
-        issues = [meaning + (" " + gap if gap else "")]
-    if not issues and short:
-        issues = [short]
+    # One 관련 이슈 only, facts without interpretation: indicator name + the released number.
+    issues = [(short + " " + actual).strip()]
     from backend import news_rules
     import hashlib
     return {
