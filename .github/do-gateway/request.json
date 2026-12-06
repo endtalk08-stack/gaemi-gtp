@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/inspect_own_indicator_20261206.py","request_id":"inspect-own-indicator-20261206-01","timeout":60}
+{"operation":"deploy","path":"backend/us_econ_calendar.py","target":"backend/us_econ_calendar.py"}
