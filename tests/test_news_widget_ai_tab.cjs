@@ -156,6 +156,54 @@ test('news widget reads only newly arriving news while live mode is on', async (
   assert.equal(calls.length, 2, 'news arriving after stop stays silent');
 });
 
+test('news widget reads the current news queue once with the selected female voice', async (t) => {
+  const { root, w } = await widget(t);
+  const calls = [];
+  const originalFetch = w.fetch;
+  w.fetch = async (url, options = {}) => {
+    if (url === 'http://127.0.0.1:7788/v1/health') {
+      return { ok: true, json: async () => ({ status: 'ok', voices_loaded: 10 }) };
+    }
+    if (url === 'http://127.0.0.1:7788/v1/tts') {
+      calls.push(JSON.parse(options.body));
+      return { ok: true, blob: async () => new w.Blob(['RIFF'], { type: 'audio/wav' }) };
+    }
+    return originalFetch(url, options);
+  };
+  w.URL.createObjectURL = () => 'blob:supertonic-current-test';
+  w.URL.revokeObjectURL = () => {};
+  w.Audio = class {
+    constructor(src) { this.src = src; this.listeners = {}; }
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+    play() { queueMicrotask(() => this.listeners.ended?.()); return Promise.resolve(); }
+    pause() {}
+  };
+
+  const mode = root.querySelector('[data-gnw-mode]');
+  const voice = root.querySelector('[data-gnw-voice]');
+  const button = root.querySelector('[data-gnw-broadcast]');
+  assert.ok(mode, 'the reading mode selector is rendered');
+  assert.ok(voice, 'the male/female voice selector is rendered');
+  assert.equal(mode.value, 'live');
+  assert.equal(voice.value, 'M1');
+
+  mode.value = 'current';
+  mode.dispatchEvent(new w.Event('change', { bubbles: true }));
+  voice.value = 'F1';
+  voice.dispatchEvent(new w.Event('change', { bubbles: true }));
+  button.click();
+  await new Promise(resolve => setTimeout(resolve, 180));
+
+  assert.ok(calls.length > 0, 'currently available news is read');
+  assert.ok(calls.every(call => call.voice === 'F1'), 'the selected female voice is sent to Supertonic');
+  assert.ok(calls.every(call => call.lang === 'ko' && call.response_format === 'wav'));
+  assert.ok(calls.some(call => /심의한다는 소식/.test(call.text)), 'existing AI news is included');
+  assert.ok(calls.some(call => /연준/.test(call.text)), 'existing macro news is included');
+  assert.equal(button.getAttribute('aria-pressed'), 'false', 'the one-time current-news queue stops when complete');
+  assert.equal(mode.value, 'current');
+  assert.equal(voice.value, 'F1');
+});
+
 test('opening an article uses the existing news detail view', async (t) => {
   const { root, w } = await widget(t);
   w.Date.now = () => Date.parse('2026-11-27T15:30:05Z') + 3600000;   // tags show for 12 hours

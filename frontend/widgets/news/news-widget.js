@@ -41,7 +41,7 @@
   const TTS_ENDPOINT = 'http://127.0.0.1:7788/v1/tts';
   const TTS_HEALTH_ENDPOINT = 'http://127.0.0.1:7788/v1/health';
   const broadcast = {
-    running: false, ready: false, queue: [], seenKeys: new Set(), processing: false,
+    running: false, ready: false, mode: 'live', voice: 'M1', queue: [], seenKeys: new Set(), processing: false,
     audio: null, objectUrl: null, abortController: null, finishAudio: null, session: 0
   };
   function broadcastIconMarkup() {
@@ -50,15 +50,37 @@
       : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"></path></svg>';
   }
   function broadcastControlMarkup() {
-    const label = broadcast.running ? '실시간 뉴스 자동 읽기 정지' : '실시간 뉴스 자동 읽기 시작';
-    return `<button type="button" class="gnw-broadcast-button" data-gnw-broadcast
-      aria-label="${label}" title="${label}" aria-pressed="${broadcast.running ? 'true' : 'false'}">${broadcastIconMarkup()}</button>`;
+    const label = broadcast.running ? '뉴스 낭독 정지'
+      : broadcast.mode === 'current' ? '현재 뉴스 읽기 시작' : '새 뉴스 자동 낭독 시작';
+    return `<div class="gnw-broadcast-toolbar" role="group" aria-label="뉴스 음성 설정">
+      <select class="gnw-broadcast-select" data-gnw-mode aria-label="낭독 방식" ${broadcast.running ? 'disabled' : ''}>
+        <option value="live" ${broadcast.mode === 'live' ? 'selected' : ''}>새 뉴스 자동</option>
+        <option value="current" ${broadcast.mode === 'current' ? 'selected' : ''}>현재 뉴스 읽기</option>
+      </select>
+      <select class="gnw-broadcast-select" data-gnw-voice aria-label="앵커 목소리" ${broadcast.running ? 'disabled' : ''}>
+        <option value="M1" ${broadcast.voice === 'M1' ? 'selected' : ''}>남성 앵커</option>
+        <option value="F1" ${broadcast.voice === 'F1' ? 'selected' : ''}>여성 앵커</option>
+      </select>
+      <button type="button" class="gnw-broadcast-button" data-gnw-broadcast
+        aria-label="${label}" title="${label}" aria-pressed="${broadcast.running ? 'true' : 'false'}">${broadcastIconMarkup()}</button>
+    </div>`;
   }
   function updateBroadcastUI() {
     const root = widget()?.querySelector('[data-gnw-root]');
+    const modeSelect = root?.querySelector('[data-gnw-mode]');
+    const voiceSelect = root?.querySelector('[data-gnw-voice]');
     const button = root?.querySelector('[data-gnw-broadcast]');
+    if (modeSelect) {
+      modeSelect.value = broadcast.mode;
+      modeSelect.disabled = broadcast.running;
+    }
+    if (voiceSelect) {
+      voiceSelect.value = broadcast.voice;
+      voiceSelect.disabled = broadcast.running;
+    }
     if (button) {
-      const label = broadcast.running ? '실시간 뉴스 자동 읽기 정지' : '실시간 뉴스 자동 읽기 시작';
+      const label = broadcast.running ? '뉴스 낭독 정지'
+        : broadcast.mode === 'current' ? '현재 뉴스 읽기 시작' : '새 뉴스 자동 낭독 시작';
       button.setAttribute('aria-label', label);
       button.setAttribute('title', label);
       button.setAttribute('aria-pressed', broadcast.running ? 'true' : 'false');
@@ -280,7 +302,7 @@
       .sort((a, b) => stamp(b) - stamp(a));
   }
   function scanIncomingNews() {
-    if (!broadcast.running || !broadcast.ready) return;
+    if (!broadcast.running || !broadcast.ready || broadcast.mode !== 'live') return;
     const incoming = allBroadcastRows().filter(item => {
       const key = broadcastKey(item);
       if (broadcast.seenKeys.has(key)) return false;
@@ -301,7 +323,7 @@
       mode: 'cors',
       targetAddressSpace: 'loopback',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, voice: 'M1', lang: 'ko', response_format: 'wav' }),
+      body: JSON.stringify({ text, voice: broadcast.voice, lang: 'ko', response_format: 'wav' }),
       signal: controller.signal
     });
     if (broadcast.abortController === controller) broadcast.abortController = null;
@@ -360,6 +382,11 @@
         const item = broadcast.queue.shift();
         await speakBroadcastItem(item, session);
       }
+      // "현재 뉴스 읽기" is a one-time queue. It does not switch into live monitoring.
+      if (broadcast.mode === 'current' && broadcast.running && broadcast.session === session && !broadcast.queue.length) {
+        broadcast.running = false;
+        broadcast.ready = false;
+      }
     } catch (error) {
       if (broadcast.running && broadcast.session === session) {
         broadcast.running = false;
@@ -376,6 +403,7 @@
   async function startBroadcast() {
     if (broadcast.running) return;
     const session = ++broadcast.session;
+    const mode = broadcast.mode;
     broadcast.running = true;
     broadcast.ready = false;
     broadcast.queue.length = 0;
@@ -391,10 +419,23 @@
       if (!broadcast.running || broadcast.session !== session) return;
       await Promise.all([ai()?.load?.(), macro()?.load?.()]);
       if (!broadcast.running || broadcast.session !== session) return;
-      // Mark current news as seen so only future arrivals are spoken.
-      allBroadcastRows().forEach(item => broadcast.seenKeys.add(broadcastKey(item)));
-      broadcast.ready = true;
-      scanIncomingNews();
+      const rows = allBroadcastRows();
+      if (mode === 'current') {
+        // Read the news currently available, newest first, exactly once.
+        broadcast.seenKeys = new Set(rows.map(broadcastKey));
+        broadcast.queue.push(...rows);
+        broadcast.ready = true;
+        if (rows.length) void drainBroadcastQueue();
+        else {
+          broadcast.running = false;
+          broadcast.ready = false;
+        }
+      } else {
+        // Live mode skips everything already present and waits for future arrivals.
+        rows.forEach(item => broadcast.seenKeys.add(broadcastKey(item)));
+        broadcast.ready = true;
+        scanIncomingNews();
+      }
     } catch (error) {
       if (broadcast.running && broadcast.session === session) {
         broadcast.running = false;
@@ -455,9 +496,9 @@
       <div class="gnw-categories" role="group" aria-label="뉴스 분류">
         ${MAIN.map(c=>`<button type="button" data-gnw-cat="${escape(c)}"${c==='전체'?' data-widget-drag-handle="news-feed" title="누른 채로 끌면 위젯 이동"':''} class="gnw-category${c===selected?' is-active':''}" aria-pressed="${c===selected?'true':'false'}">${escape(c)}</button>`).join('')}
       </div>
-        ${broadcastControlMarkup()}
         <button type="button" class="gnw-close" data-central-widget-remove="news-feed" onclick="window.GaemiGTPWidgetDock.remove('news-feed')" aria-label="뉴스 위젯 닫기" title="닫기">×</button>
       </div>
+      ${broadcastControlMarkup()}
       <div class="gnw-subcategories" role="group" aria-label="세부 분류">
         ${['종목','시장'].map(name=>[name,SUBS[name],subsOn(name)]).map(([name,group,on])=>`<div class="gnw-subgroup gnw-subgroup--${name==='종목'?'stock':'market'}${on?'':' is-off'}">${group.map((c,i)=>`${name==='종목'&&i===5?'<span class="gnw-subbreak" aria-hidden="true"></span>':''}<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}"${on?'':' disabled'}>${escape(c)}</button>`).join('')}</div>`).join('')}
       </div>
@@ -564,6 +605,21 @@
     const open=e.target.closest('[data-gnw-open]');
     if(open){detailId=open.dataset.gnwOpen;render();return;}
     if(e.target.closest('[data-gnw-back]')){detailId=null;render();return;}
+  });
+  document.addEventListener('change', e => {
+    const host = e.target.closest('[data-gnw-root]');
+    if (!host || broadcast.running) return;
+    const modeSelect = e.target.closest('[data-gnw-mode]');
+    if (modeSelect) {
+      broadcast.mode = modeSelect.value === 'current' ? 'current' : 'live';
+      updateBroadcastUI();
+      return;
+    }
+    const voiceSelect = e.target.closest('[data-gnw-voice]');
+    if (voiceSelect) {
+      broadcast.voice = voiceSelect.value === 'F1' ? 'F1' : 'M1';
+      updateBroadcastUI();
+    }
   });
   window.GaemiGTPNewsWidget={mount,setItems};
 }());
