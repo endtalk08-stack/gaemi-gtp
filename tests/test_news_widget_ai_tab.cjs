@@ -483,21 +483,20 @@ test('translated US macro headlines: own category, original title, official link
   assert.equal(root.querySelector('.gnw-source-link').getAttribute('href'), 'https://www.federalreserve.gov/x');
 });
 
-test('White House news: body is the content without the repeated title, the title is the 관련 이슈', async (t) => {
+test('White House news: title and body as they are, 관련 이슈 is one short fixed word', async (t) => {
   const { w } = await widget(t);
   const shaped = w.GaemiGTPUsMacroNews.shape({
     id: 'wh1', category: '정책', source: '백악관', published_at: '2026-12-06T01:55:30+00:00', url: 'https://x',
     title: '트럼프 대통령, 미국의 기술 주도권 강화를 위한 역사적인 투자 발표',
-    summary: '트럼프 대통령, 미국의 기술 주도권을 위한 역사적인 투자 발표 백악관 2026년 12월 5일 트럼프 대통령은 기업 및 기술계 지도자들과 함께 착공식을 가졌다.\n\n둘째 문단.'
+    summary: '트럼프 대통령은 기업 및 기술계 지도자들과 함께 착공식을 가졌다.\n\n둘째 문단.'
   });
-  assert.equal(shaped.title, '트럼프 대통령은 기업 및 기술계 지도자들과 함께 착공식을 가졌다.');
-  assert.equal(shaped.summary, '');
-  assert.deepEqual([...shaped.issues], ['백악관 발표']);   // one short fixed word, no #
+  assert.equal(shaped.title, '트럼프 대통령, 미국의 기술 주도권 강화를 위한 역사적인 투자 발표');
+  assert.equal(shaped.summary, '트럼프 대통령은 기업 및 기술계 지도자들과 함께 착공식을 가졌다.');
+  assert.equal(shaped.body, '트럼프 대통령은 기업 및 기술계 지도자들과 함께 착공식을 가졌다.\n\n둘째 문단.');
+  assert.deepEqual([...shaped.issues], ['백악관 발표']);
   const order = w.GaemiGTPUsMacroNews.shape({ id: 'wh2', category: '정책', source: '백악관', published_at: '2026-12-06T01:55:30+00:00',
-    title: '대통령 행정명령: 관세 부과', summary: '대통령 행정명령: 관세 부과 백악관 2026년 12월 5일 대통령은 관세를 부과하는 명령에 서명했다.' });
+    title: '대통령 행정명령: 관세 부과', summary: '대통령은 관세를 부과하는 명령에 서명했다.' });
   assert.deepEqual([...order.issues], ['관세']);
-  const other = w.GaemiGTPUsMacroNews.shape({ id: 'f1', category: '연준', source: '연준', title: '연준 성명', summary: '성명 본문', published_at: '2026-12-06T01:55:30+00:00' });
-  assert.equal(other.title, '연준 성명');   // only the White House is reshaped
 });
 
 test('economic data shows the translated release summary, not only the release name', async (t) => {
