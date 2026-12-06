@@ -166,11 +166,11 @@ class MarketAiTests(unittest.TestCase):
         kept = m.collect_asset("gold", now=NOW, search=partly, read_stored=lambda a: [], upload=lambda p, k: None)
         self.assertEqual(kept, 1)
 
-    def test_prompt_is_polite_instructions_with_news_style_output(self):
-        self.assertIn("뉴스 기사체", m.SYSTEM_PROMPT)
-        self.assertIn("~했다", m.SYSTEM_PROMPT)
+    def test_prompt_is_the_owner_prompt_in_polite_form_with_news_style_output(self):
+        self.assertIn("한국어 뉴스 기사체로 답변하세요", m.SYSTEM_PROMPT)
+        self.assertIn("각 1문장, 뉴스 기사체로 쓰세요.", m.SYSTEM_PROMPT)
+        self.assertIn("직접적인 이유를 1개~3개까지 명사구로 쓰세요.", m.SYSTEM_PROMPT)
         self.assertNotIn("해요체", m.SYSTEM_PROMPT)
-        self.assertNotIn("60자", m.SYSTEM_PROMPT)
         self.assertNotIn("근거가 약할 때", m.SYSTEM_PROMPT)
         self.assertIn("이유를 찾지 못하면 keywords, lines, source_ids를 모두 빈 목록으로 쓰세요", m.SYSTEM_PROMPT)
 

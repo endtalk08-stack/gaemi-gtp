@@ -408,7 +408,8 @@ class ApprovedPromptTest(unittest.TestCase):
     def test_prompt_is_the_saved_approved_one(self):
         saved = json.loads(job.APPROVED_PROMPT_PATH.read_text(encoding="utf-8"))
         self.assertEqual((job.SYSTEM_PROMPT, job.RESPONSE_SCHEMA), (saved["system_prompt"], saved["response_schema"]))
-        self.assertIn("직접적인 이유를 1개~3개까지 \"이슈 + 주가에 주는 뜻\"", job.SYSTEM_PROMPT)
+        self.assertIn("직접적인 이유를 1개~3개까지 명사구로 쓰세요.", job.SYSTEM_PROMPT)
+        self.assertIn("한국어 뉴스 기사체로 답변하세요", job.SYSTEM_PROMPT)
         self.assertNotIn("confidence", job.SYSTEM_PROMPT + json.dumps(job.RESPONSE_SCHEMA))
 
     def test_answer_with_a_reason_becomes_one_keyword_story(self):
