@@ -163,25 +163,44 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 .gnw-ai-detail-body { white-space:pre-line; overflow-wrap:anywhere; word-break:keep-all; }
 
 
-/* Local Supertonic AI news playback control. */
-.gnw-categories { padding-right:48px; box-sizing:border-box; }
+/* Local Supertonic news reading controls: live/current mode and male/female voice. */
+.gnw-broadcast-toolbar {
+  display:flex; align-items:center; gap:6px; width:100%; min-width:0;
+  margin:0 0 8px; box-sizing:border-box;
+}
+.gnw-broadcast-select {
+  flex:1 1 0; min-width:0; height:32px; box-sizing:border-box;
+  padding:0 8px; border:0; border-radius:0;
+  background:var(--gtp-surface); color:var(--gtp-text);
+  font-family:inherit; font-size:13px; line-height:20px;
+}
+.gnw-broadcast-select:focus-visible {
+  outline:1px solid var(--gtp-muted); outline-offset:1px;
+}
+.gnw-broadcast-select:disabled { opacity:.65; cursor:default; }
 .gnw-broadcast-button {
-  position:absolute; z-index:3; top:2px; right:24px;
+  position:static; z-index:1; flex:0 0 32px;
   display:flex; align-items:center; justify-content:center;
-  width:22px; height:26px; padding:3px;
-  border:0; border-radius:4px; background:transparent;
-  color:var(--gtp-muted); cursor:pointer;
+  width:32px; height:32px; padding:5px;
+  border:0; border-radius:0; background:var(--gtp-surface);
+  color:var(--gtp-text); cursor:pointer;
 }
 .gnw-broadcast-button:hover,.gnw-broadcast-button:focus-visible {
   color:var(--gtp-text); background:var(--gtp-hover); outline:none;
 }
-.gnw-broadcast-button[aria-pressed="true"] { color:var(--gtp-text); }
+.gnw-broadcast-button[aria-pressed="true"] { color:var(--gtp-text); background:var(--gtp-hover); }
 .gnw-broadcast-button svg { width:17px; height:17px; fill:currentColor; stroke:none; }
 .gnw-detail-toolbar {
   display:flex; align-items:center; justify-content:space-between;
   gap:8px; margin-bottom:10px;
 }
-.gnw-detail-toolbar .gnw-back { margin-bottom:0; }
-.gnw-detail-toolbar .gnw-broadcast-button {
-  position:static; flex:0 0 32px; width:32px; height:32px;
+.gnw-detail-toolbar .gnw-back { margin-bottom:0; flex:0 0 32px; }
+.gnw-detail-toolbar .gnw-broadcast-toolbar {
+  flex:1 1 auto; width:auto; margin:0; justify-content:flex-end;
+}
+.gnw-detail-toolbar .gnw-broadcast-select { max-width:150px; }
+@media (max-width:760px) {
+  .gnw-broadcast-toolbar { gap:4px; }
+  .gnw-broadcast-select { padding:0 5px; font-size:12px; }
+  .gnw-detail-toolbar .gnw-broadcast-select { max-width:120px; }
 }
