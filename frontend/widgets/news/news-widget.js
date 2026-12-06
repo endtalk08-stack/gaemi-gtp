@@ -64,11 +64,6 @@
     { value: 'F4', label: '여성 4 (F4)' },
     { value: 'F5', label: '여성 5 (F5)' }
   ];
-  function broadcastIconMarkup() {
-    return broadcast.running
-      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"></rect></svg>'
-      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"></path></svg>';
-  }
   function broadcastSettingsMarkup() {
     const locked = broadcast.running || broadcast.previewing;
     const label = broadcast.running ? '방송 정지' : '방송 시작';
