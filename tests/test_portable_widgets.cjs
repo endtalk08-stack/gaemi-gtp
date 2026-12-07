@@ -722,13 +722,13 @@ test('daily TradingView chart moves across panels and saves a bounded size witho
   const slot=card.parentElement; Object.defineProperty(slot,'clientWidth',{value:300});
   card.getBoundingClientRect=()=>({width:300,height:470,top:0});
   dispatchPointer(w,grip,'pointerdown',300,470); dispatchPointer(w,w.document,'pointermove',500,520); dispatchPointer(w,w.document,'pointerup',500,520);
-  assert.equal(card.style.getPropertyValue('--daily-chart-width'),'300px');
+  assert.equal(card.style.getPropertyValue('--daily-chart-width'),'284px'); // 300px minus the slot's 8px padding on both sides
   assert.equal(card.style.getPropertyValue('--daily-chart-height'),'520px');
   const saved=Object.fromEntries(['gaemiGTP_central_widget_dock_v1','gaemiGTP_widget_placements_v1','gaemiGTP_daily_chart_size_v1'].map(k=>[k,w.localStorage.getItem(k)]));
   const next=boot(saved);
   const restored=next.w.document.querySelector('[data-central-widget-id="daily-chart"]');
   assert.equal(next.dock.getPlacement('daily-chart'),'right');
-  assert.equal(restored.style.getPropertyValue('--daily-chart-width'),'300px');
+  assert.equal(restored.style.getPropertyValue('--daily-chart-width'),'284px');
   assert.equal(restored.style.getPropertyValue('--daily-chart-height'),'520px');
   assert.equal(next.w.document.querySelector('[data-central-widget-id="nasdaq-chart"] [data-daily-chart-resize]'),null);
   dock.move('daily-chart','center',{beforeId:'qqq'});
