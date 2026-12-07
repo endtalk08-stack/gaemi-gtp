@@ -37,14 +37,14 @@ const macro = { ok: true, items: [
     summary: '실질 GDP는 3분기에 연율 4.3% 증가했어요.\n\n투자와 소비 증가가 성장을 이끌었어요.',
     url: 'https://www.bea.gov/gdp', published_at: '2026-11-25T13:30:00Z' }] };
 
-async function widget(t) {
+async function widget(t, marketSnapshot = snapshot) {
   const dom = new JSDOM('<div data-central-widget-id="news-feed"><section data-gnw-root></section></div>',
     { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   const requested = [];
   w.fetch = async (url) => { requested.push(url);
     return { ok: true, json: async () => (url === '/news/ai/us/profiles' ? intros
-      : url === '/news/macro/us' ? macro : snapshot) }; };
+      : url === '/news/macro/us' ? macro : url === '/news/ai/us/market' ? marketSnapshot : snapshot) }; };
   w.eval(read('frontend/widgets/news/us-news-ai.js'));
   w.eval(read('frontend/widgets/news/us-macro-news.js'));
   w.eval(read('frontend/widgets/news/news-widget.js'));
@@ -794,4 +794,20 @@ test('every keyword the AI gave rotates, one or more (owner 2026-12-05)', async 
   await w.GaemiGTPUsNewsAi.load();
   assert.deepEqual(Array.from(w.GaemiGTPUsNewsAi.keywordsFor('MU')), ['HBM 공급 확대', '목표가 상향']);
   assert.deepEqual(Array.from(w.GaemiGTPUsNewsAi.keywordsFor('AMD')), ['AI 칩 수요']);
+});
+
+
+test('Bitcoin market AI appears only under 시장 and 전체, while SOX stays in 업종', async (t) => {
+  const generated_at = new Date().toISOString();
+  const item = (asset, name, title) => ({asset, name, status:'ok', generated_at, lines:[title,'분석 내용'], keywords:['수급 변화']});
+  const { root, w } = await widget(t, {ok:true,items:[item('btc','비트코인','비트코인 분석'),item('sox','반도체','반도체 분석'),item('nasdaq','나스닥','나스닥 분석')]});
+  const select = cat => root.querySelector('[data-gnw-cat="'+cat+'"]').click();
+  const shown = asset => Boolean(root.querySelector('[data-gnw-open="ai:market:'+asset+'"]'));
+  const btc = w.GaemiGTPUsNewsAi.newsItems().find(row => row.id === 'ai:market:btc');
+  assert.equal(btc.category,'시장');
+  assert.equal(btc.issues[0],'#수급 변화');
+  select('시장'); assert.ok(shown('btc')); assert.ok(shown('nasdaq')); assert.ok(!shown('sox'));
+  select('업종'); assert.ok(!shown('btc')); assert.ok(shown('sox'));
+  select('전체'); assert.ok(shown('btc')); assert.ok(shown('sox'));
+  select('종목'); assert.ok(!shown('btc'));
 });
