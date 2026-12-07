@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/test_investing_sec_rss_20261207.py","request_id":"investing-sec-rss-top100-20261207","timeout":60}
+{"operation":"run","path":"ops/do-gateway/test_investing_stock_rss_20261207.py","request_id":"investing-stock-rss-top100-20261207","timeout":60}
