@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/us_market_ai.py","target":"backend/us_market_ai.py" }
+{"operation":"logs","unit":"gaemigtp-us-news-ai.service","lines":300,"note":"stock-fail-20261207"}
