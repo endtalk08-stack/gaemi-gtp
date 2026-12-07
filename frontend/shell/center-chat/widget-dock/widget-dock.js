@@ -108,6 +108,10 @@
 
     target.appendChild(card);
     placements.set(id, where);
+    // A manual move appends to the destination in the DOM. Persist that same
+    // relative order, so restoring from activeIds cannot undo the move.
+    // Initial rendering must not mutate the saved order while mounting cards.
+    if (!restoring) activeIds = [...activeIds.filter(widgetId => widgetId !== id), id];
     syncLeftTabs();
     savePlacements();
     saveState();
