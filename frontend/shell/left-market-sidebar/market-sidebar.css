@@ -668,7 +668,7 @@
 }
 
 /* Two complete rows for featured industries; all other rows remain compact.
-   The sector card spans both rows without changing the existing column widths. */
+   The sector card spans both rows while the stock grid follows the active breakpoint. */
 #marketIndustryMap.industry-map-list .industry-map-row.industry-map-row-featured {
   min-height: 67px;
 }
