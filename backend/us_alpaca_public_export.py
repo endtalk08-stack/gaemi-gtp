@@ -3,6 +3,7 @@ import datetime as dt
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import sqlite3
 
@@ -10,9 +11,45 @@ DB = Path("/var/lib/gaemigtp-news/alpaca-private/pilot.sqlite3")
 KEY = "news/stocks/us/ALPACAOWN.json"
 CATEGORIES = {"계약", "제품", "재무", "인수합병", "법률", "수급", "움직임", "일정"}
 
+
+def paragraphs(result):
+    """Canonical two paragraphs; retain every sentence of already saved legacy news."""
+    lines = result.get("lines")
+    if isinstance(lines, list) and len(lines) == 2 and all(isinstance(s,str) and s.strip() for s in lines):
+        return [" ".join(s.split()) for s in lines]
+    summary = str(result.get("summary") or "").strip()
+    parts = [s.strip() for s in re.split(r"\n\s*\n|(?<=[다요죠음됨함]\.)\s+", summary) if s.strip()]
+    return [parts[0], " ".join(parts[1:])] if len(parts) >= 2 else parts
+
+def valid_profile(value):
+    return isinstance(value, str) and 5 <= len(value.strip()) <= 160 and "\n" not in value and "\r" not in value
+
+def shared_profiles(db_path=DB):
+    """Read the existing stock-analysis introductions without changing its state."""
+    out = {}
+    paths = [(Path(db_path).parent.parent / "us-news-ai-state.json", True),
+             (Path(__file__).resolve().parent / "data/us/company_intros.json", False)]
+    for path, state in paths:
+        try:
+            obj = json.loads(path.read_text(encoding="utf-8"))
+            if state: obj = obj.get("profiles", {})
+            if isinstance(obj, dict):
+                out.update({k:v.strip() for k,v in obj.items() if valid_profile(v)})
+        except (OSError, ValueError, AttributeError, TypeError):
+            pass
+    return out
+
+def cached_profiles(db):
+    try:
+        return {k:v for k,v in db.execute("SELECT symbol,intro FROM company_profiles") if valid_profile(v)}
+    except sqlite3.OperationalError:
+        return {}
+
+
 def build_feed(db_path=DB, now=None):
     now = now or dt.datetime.now(dt.timezone.utc)
     with sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=ro", uri=True) as db:
+        profiles = {**cached_profiles(db), **shared_profiles(db_path)}
         rows = db.execute(
             "SELECT id, created, ticker, input, result FROM news "
             "WHERE status='private_ready' AND created>=? AND created<=? "
@@ -23,7 +60,9 @@ def build_feed(db_path=DB, now=None):
     for ident, created, ticker, inp, out in rows:
         try:
             raw, result = json.loads(inp), json.loads(out)
-            title, summary, keyword = (str(result.get(k) or "").strip() for k in ("title", "summary", "keyword"))
+            title, keyword = (str(result.get(k) or "").strip() for k in ("title", "keyword"))
+            lines = paragraphs(result)
+            summary = "\n\n".join(lines)
             category = result.get("category")
             if result.get("publish") is not True or not all((title, summary, keyword)) or category not in CATEGORIES:
                 continue
@@ -33,7 +72,9 @@ def build_feed(db_path=DB, now=None):
                 continue
             items.append({"id": hashlib.sha256(("alpaca:"+str(ident)).encode()).hexdigest()[:16],
                           "source": "개미지티피", "category": category, "title": title,
-                          "summary": summary, "keyword": keyword[:60], "issues": [keyword[:40]],
+                          "summary": summary, "body": summary, "article_format": "ai_body",
+                          "company_profiles": {s:profiles[s] for s in tickers if s in profiles},
+                          "keyword": keyword[:60], "issues": [keyword[:40]],
                           "tickers": tickers, "url": "", "markets": [],
                           "published_at": dt.datetime.fromtimestamp(created, dt.timezone.utc).isoformat()})
         except (ValueError, TypeError, AttributeError):
