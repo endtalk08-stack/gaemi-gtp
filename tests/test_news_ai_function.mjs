@@ -293,3 +293,20 @@ test('FinancialJuice only: extract factual issues, never drop an article or fall
     assert.equal(row.keyword,'AI');
   }
 });
+
+test('macro feed excludes recurring FinancialJuice tables but preserves actual decision news', async () => {
+  const { onRequestGet: macro } = await import('../functions/news/macro/us.js');
+  const titles = ['SNB Rate Decision Probabilities', 'RBA Rate Decision Probabilities',
+    'Commodities Implied Volatility', 'FX Implied Volatility', 'US Index Futures Implied Volatility',
+    'S&P 500 Stocks Implied Volatility', '30-Day Correlation Matrix', '120-Day Correlation Matrix',
+    '스위스 국립은행(SNB) 금리 결정 확률', '90일 상관 행렬', 'FX 내재 변동성',
+    'ECB leaves interest rates unchanged', 'FX implied volatility jumps after BoJ decision'];
+  const items = titles.map((title, i) => ({ id: i.toString(16).padStart(16,'0'), source:'FinancialJuice', category:'속보',
+    title, title_en:title, url:'https://www.financialjuice.com/News/'+i,
+    published_at:'2026-12-07T06:00:00Z' }));
+  items.push({...items[0], id:'ffffffffffffffff', source:'연준'});
+  const env = {DATA_R2:{get:async key=>key==='news/stocks/us/MACROFEED.json'
+    ? {json:async()=>({ok:true,items})}:null}};
+  const body=await(await macro({env})).json();
+  assert.deepEqual(body.items.map(row=>row.id).sort(), ['macro:000000000000000b','macro:000000000000000c','macro:ffffffffffffffff'].sort());
+});

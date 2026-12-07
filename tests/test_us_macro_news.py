@@ -19,6 +19,25 @@ OLD = "Sun, 15 Nov 2026 14:00:00 GMT"
 
 
 class RulesTest(unittest.TestCase):
+    def test_repeated_wire_tables_are_dropped_before_translation(self):
+        blocked = ["SNB Rate Decision Probabilities", "RBNZ Rate Decision Probabilities",
+                   "RBA Rate Decision Probabilities", "BoJ Rate Decision Probabilities",
+                   "BoC Rate Decision Probabilities", "BoE Rate Decision Probabilities",
+                   "ECB Rate Decision Probabilities", "Commodities Implied Volatility",
+                   "FX Implied Volatility", "US Index Futures Implied Volatility",
+                   "S&P 500 Stocks Implied Volatility"] + [
+                   f"{days}-Day Correlation Matrix" for days in (30, 60, 90, 120)]
+        for title in blocked:
+            with self.subTest(title=title):
+                raw = rss(("FinancialJuice: " + title.replace("&", "&amp;"),
+                           "https://www.financialjuice.com/News/1", RECENT))
+                self.assertEqual(job.parse_feed(raw, "FinancialJuice", "속보", "rules", NOW), [])
+        for title in ["ECB leaves interest rates unchanged", "SNB cuts interest rate to 0%",
+                      "Traders raise ECB rate decision probabilities after inflation data",
+                      "FX implied volatility jumps after BoJ decision"]:
+            self.assertFalse(job.statistical_post({"source": "FinancialJuice", "title_en": title}))
+        self.assertFalse(job.statistical_post({"source": "연준", "title_en": blocked[0]}))
+
     def test_white_house_keeps_market_topics_only(self):
         rows = job.parse_feed(rss(
             ("Thanksgiving Day, 2026", "https://www.whitehouse.gov/a", RECENT),
@@ -56,6 +75,16 @@ class RunTest(unittest.TestCase):
         return job.run(NOW, collector=lambda now: [dict(r) for r in self.rows],
                        translator=translator or self.translator,
                        upload=lambda payload, key: self.uploads.append((key, payload)), state_path=self.state)
+
+    def test_existing_tables_are_removed_even_without_new_articles(self):
+        old = dict(self.rows[0], source="FinancialJuice", title_en="30-Day Correlation Matrix",
+                   title="30일 상관 행렬", want_summary=False)
+        self.state.write_text(json.dumps({"items": [old]}))
+        self.rows = [old]
+        self.assertEqual(self.run_job()["status"], "published")
+        self.assertEqual(self.translated, [])
+        self.assertEqual(self.uploads[-1][1]["items"], [])
+        self.assertEqual(json.loads(self.state.read_text())["items"], [])
 
     def test_translates_only_new_headlines_once(self):
         self.assertEqual(self.run_job()["new"], 1)

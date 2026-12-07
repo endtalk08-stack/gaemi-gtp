@@ -138,6 +138,24 @@ def keep(title, rule):
     return rule == "skip" or bool(MARKET.search(title))
 
 
+# Repeated chart/table labels, not reports about actual policy decisions.
+STATISTICAL_POST = re.compile(
+    r"^(?:.{0,80}\brate decision probabilit(?:y|ies)"
+    r"|(?:30|60|90|120)[ -]day correlation matri(?:x|ces)"
+    r"|(?:commodit(?:y|ies)|fx|forex|(?:us|u\.s\.) (?:equity )?index futures|s&?p ?500(?: (?:index )?(?:stocks?|constituents?|components?))?) implied volatilit(?:y|ies)"
+    r"|.{0,60}금리\s*결정\s*확률"
+    r"|(?:30|60|90|120)일\s*상관(?:관계)?\s*행렬"
+    r"|(?:원자재|fx|미국 지수 선물|s&p 500 지수 내 주요 종목의)\s*내재\s*변동성)"
+    r"[. :–—-]*$", re.I)
+
+
+def statistical_post(row):
+    if row.get("source") != "FinancialJuice":
+        return False
+    return any(STATISTICAL_POST.fullmatch(news_rules.strip_title(clean(row.get(key) or "")))
+               for key in ("title_en", "title"))
+
+
 def parse_feed(raw, source, category, rule, now, summary=False):
     root = ET.fromstring(raw)
     rows = []
@@ -150,6 +168,8 @@ def parse_feed(raw, source, category, rule, now, summary=False):
         except (TypeError, ValueError):
             continue
         if not title or now - published > max_age or published > now + dt.timedelta(hours=1):
+            continue
+        if statistical_post({"source": source, "title_en": title}):
             continue
         if rule == "rules":
             # Every wire headline is kept (owner 2026-12-06). The rule labels stay on the row
@@ -335,6 +355,9 @@ def run(now=None, *, collector=collect, translator=translate, upload=upload_json
     # Legacy local budgets could block Google before its Cloud quota was checked.
     state.pop("translate_budget", None)
     items = [row for row in state.get("items") or [] if isinstance(row, dict) and row.get("id")]
+    before_filter = len(items)
+    items = [row for row in items if not statistical_post(row)]
+    removed_statistics = before_filter != len(items)
     known = {row["id"] for row in items}
     # An old FinancialJuice row moves to 속보 (its old 소분류 is kept as rule_category).
     for row in items:
@@ -348,6 +371,8 @@ def run(now=None, *, collector=collect, translator=translate, upload=upload_json
     recent_keys = {row.get("repeat_key") for row in items if row.get("repeat_key")
                    and now - dt.datetime.fromisoformat(row["published_at"]) <= REPEAT_WINDOW}
     for row in sorted(collector(now), key=lambda r: r["published_at"]):
+        if statistical_post(row):
+            continue
         key = row.get("repeat_key")
         if row["id"] in known or row["id"] in seen or (key and key in recent_keys) or duplicate_of_own(row, releases):
             continue
@@ -361,7 +386,7 @@ def run(now=None, *, collector=collect, translator=translate, upload=upload_json
                and now - dt.datetime.fromisoformat(row["published_at"]) <= MAX_AGE]
     add_summaries([row for row in fresh if row.get("want_summary")] + pending, page_fetcher)
     todo = [row for row in fresh + pending if row.get("summary_en") and not row.get("summary")]
-    if not fresh and not todo:
+    if not fresh and not todo and not removed_statistics:
         if any(row.get("summary_tries") for row in pending):
             write_state(dict(state, items=items), state_path)
         print("[us-macro-news] no_new_items", flush=True)
@@ -371,7 +396,7 @@ def run(now=None, *, collector=collect, translator=translate, upload=upload_json
         [r for r in fresh if r.get("source") == "FinancialJuice"], key=lambda r: r["published_at"], reverse=True)
     texts = [row["title_en"] for row in fresh] + [row["summary_en"] for row in todo]
     try:
-        korean, provider = translator(texts)
+        korean, provider = translator(texts) if texts else ([], "none")
     except Exception as exc:
         # Untranslated items are not published; they are retried next run.
         for row in todo:
