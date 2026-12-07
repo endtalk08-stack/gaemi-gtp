@@ -260,3 +260,7 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 .central-widget-card--news-feed [data-gnw-root][hidden] { display:none !important; }
 .central-widget-card--news-feed .gnw-head [data-widget-drag-handle] { cursor:grab; touch-action:none; user-select:none; }
 .central-widget-card--news-feed .gnw-head:has([aria-expanded="false"]) { margin-bottom:0; }
+
+/* Related stocks only: keep the existing row, intro and favorite control. */
+.gnw-stock-label { display:flex; align-items:center; gap:8px; min-width:0; flex:1 1 auto; }
+.gnw-stock-ticker { flex:0 0 auto; color:var(--gtp-muted); font-size:12px; line-height:18px; font-weight:400; white-space:nowrap; }
