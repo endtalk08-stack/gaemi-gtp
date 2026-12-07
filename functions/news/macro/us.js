@@ -110,22 +110,6 @@ function cleanItem(raw) {
   const own = raw?.source === OWN_SOURCE;
   const wire = raw?.source === 'FinancialJuice';
   const factIssue = wire ? wireFactIssue(raw.title_en) : '';
-  // Recognize the alternate wire phrasing for the detail chip only; leave board keywords intact.
-  const alternateTarget = wire && !factIssue && /^([A-Za-z ]+?) (cuts|raises) target price of ([A-Za-z]+) to ([$€])([\d.,]+) from \4([\d.,]+)\.?$/i.exec(String(raw.title_en || '').trim());
-  const detailIssue = alternateTarget ? wireFactIssue(alternateTarget[1]+' '+alternateTarget[2]+' '+alternateTarget[3]+' target price to '+alternateTarget[4]+alternateTarget[5]+' from '+alternateTarget[4]+alternateTarget[6]) : factIssue;
-  // Correct already-stored own analyst tags at read time, without rewriting the shared news object.
-  let ownIssues = list(raw.issues, 5, 40);
-  if (own && raw.category === '투자의견' && ownIssues.length === 1 && /^투자의견\s/.test(ownIssues[0])) {
-    const move = /^.+?목표주가를 ([\d,.]+)달러에서 ([\d,.]+)달러로 ([\d.]+)% (올렸다|내렸다)\./.exec(title);
-    if (move) {
-      const oldPrice = Number(move[1].replace(/,/g, '')), newPrice = Number(move[2].replace(/,/g, ''));
-      const up = move[4] === '올렸다';
-      if (oldPrice > 0 && newPrice > 0 && (up ? newPrice > oldPrice : newPrice < oldPrice)) {
-        const pct = Number((Math.abs(newPrice-oldPrice)/oldPrice*100).toFixed(1));
-        if (pct === Number(move[3])) ownIssues = [`목표주가 ${pct}% ${up ? '상향' : '하향'}`];
-      }
-    }
-  }
   if (!title || (!own && !/^https:\/\//.test(url)) || Number.isNaN(Date.parse(published))) return null;
   if (!/^[a-f0-9]{16}$/.test(String(raw.id || ''))) return null;
   return {
@@ -134,7 +118,7 @@ function cleanItem(raw) {
     source: text(raw.source, 20) || '미국 정부',
     category: CATEGORIES.has(raw.category) ? raw.category : '정책·규제',
     // 관련 종목 / 이슈 / 시장 labelled on the server (backend/news_rules.py).
-    tickers: list(raw.tickers, 5, 12), issues: wire ? (detailIssue ? [detailIssue] : []) : ownIssues, markets: list(raw.markets, 5, 20),
+    tickers: list(raw.tickers, 5, 12), issues: wire ? (factIssue ? [factIssue] : []) : list(raw.issues, 5, 40), markets: list(raw.markets, 5, 20),
     keyword: wire ? factIssue : text(raw.keyword, 20)
   };
 }
