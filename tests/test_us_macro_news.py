@@ -28,7 +28,9 @@ class RulesTest(unittest.TestCase):
                    "BoC Rate Decision Probabilities", "BoE Rate Decision Probabilities",
                    "ECB Rate Decision Probabilities", "Commodities Implied Volatility",
                    "FX Implied Volatility", "US Index Futures Implied Volatility",
-                   "S&P 500 Stocks Implied Volatility"] + [
+                   "S&P 500 Stocks Implied Volatility",
+                   "Currency Strength Chart", "Currency Strength Chart: Strongest: NZD, AUD - Weakest: CHF",
+                   "통화 강세 차트: 가장 강한 통화: NZD, AUD - 가장 약한 통화"] + [
                    f"{days}-Day Correlation Matrix" for days in (30, 60, 90, 120)]
         for title in blocked:
             with self.subTest(title=title):
@@ -37,7 +39,9 @@ class RulesTest(unittest.TestCase):
                 self.assertEqual(job.parse_feed(raw, "FinancialJuice", "속보", "rules", NOW), [])
         for title in ["ECB leaves interest rates unchanged", "SNB cuts interest rate to 0%",
                       "Traders raise ECB rate decision probabilities after inflation data",
-                      "FX implied volatility jumps after BoJ decision"]:
+                      "FX implied volatility jumps after BoJ decision",
+                      "Dollar strengthens after jobs data", "Currency strength chart shows dollar gains",
+                      "달러 강세 지속, 엔화 약세"]:
             self.assertFalse(job.statistical_post({"source": "FinancialJuice", "title_en": title}))
         self.assertFalse(job.statistical_post({"source": "연준", "title_en": blocked[0]}))
 
