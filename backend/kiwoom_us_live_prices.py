@@ -110,10 +110,17 @@ def _industry_only_symbols(industry, ranked):
     return {symbol: exchange for symbol, exchange in industry.items()
              if symbol != "QQQ" and symbol not in ranked}
 
+def _kiwoom_fe_symbol(symbol, exchange):
+    """Translate the app's canonical ticker to Kiwoom's case-sensitive FE code."""
+    if symbol == "BRKB" and exchange == "NY":
+        return "BRKb"
+    return symbol
+
+
 async def _register_fe(ws, group, symbols, *, refresh, on_tick=None):
     await ws.send(json.dumps({
         "trnm": "REG", "grp_no": group, "refresh": refresh,
-        "data": [{"item": [{"jmcode": symbol, "stex_tp": exchange}
+        "data": [{"item": [{"jmcode": _kiwoom_fe_symbol(symbol, exchange), "stex_tp": exchange}
                           for symbol, exchange in symbols.items()], "type": ["FE"]}],
     }))
     loop = asyncio.get_running_loop()
