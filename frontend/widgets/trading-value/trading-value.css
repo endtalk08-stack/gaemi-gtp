@@ -27,6 +27,11 @@
 .gtv .market-stock-name { font-size: 15px; font-weight: 500; color: var(--gtp-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gtv .market-stock-issue { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-size: 14px; font-weight: 500; color: var(--gtp-muted); }
 
+/* 거래대금만: 시간 없이 키워드를 우측 정렬. 공유 회전/만료 로직과 업종맵은 그대로. */
+.gtv .market-stock-issue .ai-stock-keyword-line { gap: 0; }
+.gtv .market-stock-issue .ai-stock-keyword-text { text-align: right; }
+.gtv .market-stock-issue .ai-stock-keyword-age { display: none; }
+
 /* In the left sidebar the widget sits in the portable slot like the others. */
 #leftMarketSidebar [data-portable-widget-slot="left"] .central-widget-card--trading-value { width: 100%; }
 
