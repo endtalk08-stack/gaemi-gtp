@@ -1,1 +1,1 @@
-{"operation":"logs","unit":"gaemigtp-us-news-ai.service","lines":60}
+{"operation":"run","path":"ops/do-gateway/read_nvda_item_20261207.py","request_id":"read-nvda-item-20261207-01","timeout":60}
