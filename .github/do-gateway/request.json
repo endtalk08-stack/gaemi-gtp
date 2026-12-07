@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/publish_repaired_analyst_issues_20261207.py","request_id":"publish-repaired-analyst-issues-20261207","timeout":60}
+{"operation":"run","path":"ops/do-gateway/publish_repaired_analyst_issues_20261207_v2.py","request_id":"publish-repaired-analyst-issues-v2-20261207","timeout":60}
