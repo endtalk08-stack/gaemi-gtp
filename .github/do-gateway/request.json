@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/test_alpaca_four_symbols_20261207.py","request_id":"alpaca-four-symbols-20261207","timeout":60}
+{"operation":"run","path":"ops/do-gateway/test_alpaca_market_news_20261207.py","request_id":"alpaca-market-sample-20261207","timeout":60}
