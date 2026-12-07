@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/verify_kiwoom_probe_backup_20261208.py","request_id":"verify-probe-backup-20261208","timeout":35}
+{"operation":"logs","unit":"gaemigtp-kiwoom-us-top20-https.service","lines":300}
