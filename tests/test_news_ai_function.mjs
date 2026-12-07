@@ -314,7 +314,7 @@ test('macro feed excludes recurring FinancialJuice tables but preserves actual d
 
 test('rate probability labels without Decision are excluded in English and Korean', async () => {
   const {onRequestGet:macro}=await import('../functions/news/macro/us.js');
-  const blocked=['SNB Rate Probabilities','Fed Interest Rate Probabilities','SNB 금리 확률',
+  const blocked=['MOO Imbalance','MOO 불균형','MOC Imbalances','MOC 불균형','MOO Imbalance: Buy $1bn','SNB Rate Probabilities','Fed Interest Rate Probabilities','SNB 금리 확률',
     '뉴질랜드 중앙은행 금리 확률','호주중앙은행(RBA) 금리 확률','일본은행 금리 확률',
     '캐나다 중앙은행 금리 확률','영란은행 금리 확률','ECB 금리 확률','연준 금리 확률',
     'S&P 500 Top Stocks Implied Volatility','S&P 500 주요 종목의 내재 변동성',
@@ -322,7 +322,7 @@ test('rate probability labels without Decision are excluded in English and Korea
     '통화 강세 차트: 가장 강한 통화: NZD, AUD - 가장 약한 통화'];
   const kept=['Fed keeps interest rates unchanged','연준, 기준금리 동결',
     'Traders price a 75% probability of a Fed rate cut','연준 금리 인하 확률 75%로 상승', 'Dollar strengthens after jobs data',
-    'Currency strength chart shows dollar gains', '달러 강세 지속, 엔화 약세'];
+    'Currency strength chart shows dollar gains', '달러 강세 지속, 엔화 약세', 'MOO imbalance rises after jobs data'];
   const items=[...blocked,...kept].map((title,i)=>({id:i.toString(16).padStart(16,'0'),source:'FinancialJuice',category:'속보',title,title_en:title,
     url:'https://www.financialjuice.com/News/'+i,published_at:'2026-12-07T06:00:00Z'}));
   const env={DATA_R2:{get:async key=>key==='news/stocks/us/MACROFEED.json'?{json:async()=>({ok:true,items})}:null}};

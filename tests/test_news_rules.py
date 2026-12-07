@@ -93,9 +93,9 @@ class CollectorTest(unittest.TestCase):
                          "Saudi-led coalition: intercepts and destroys two ballistic missiles launched by Houthis",
                          "OpenAI countersues Apple for stealing trade secrets - FT. $AAPL", "MOC Imbalance"))
         items = self.uploads[-1]["items"]
-        # Every wire headline stays under 속보 (owner 2026-12-06): the repeat is skipped, "MOC Imbalance"
-        # has no rule label but is kept. The lawsuit keeps its rule label as rule_category.
-        self.assertEqual(len(items), 3)
+        # The repeat and recurring MOC table are skipped; the lawsuit retains its rule label.
+        self.assertEqual(len(items), 2)
+        self.assertFalse(any("MOC Imbalance" in i["title_en"] for i in items))
         apple = next(i for i in items if i["tickers"] == ["AAPL"])
         self.assertEqual((apple["category"], apple["rule_category"]), ("속보", "법률"))
         self.assertNotIn("$AAPL", apple["title_en"])
