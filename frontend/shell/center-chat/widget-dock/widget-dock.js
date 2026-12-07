@@ -678,13 +678,13 @@
       }
       if (['dollar-index', 'wti', 'us-2y', 'us-10y', 'sox', 'btc-usd', 'btc-krw'].includes(id)) {
         const meta = catalog()[id];
-        const marketNames = { 'dollar-index': 'DXY 달러인덱스', wti: 'WTI 유가', sox: '필라델피아 반도체지수', 'btc-usd': '비트코인 달러', 'btc-krw': '비트코인 원화', 'us-2y': '미국 2년물', 'us-10y': '미국 10년물' };
+        const marketNames = { 'dollar-index': 'DXY 달러인덱스', wti: 'WTI 유가', sox: 'SOX', 'btc-usd': 'BTC/USD', 'btc-krw': 'BTC/KRW', 'us-2y': '미국 2년물', 'us-10y': '미국 10년물' };
         return `
         <article class="central-widget-card central-widget-card--kospi central-widget-card--qqq-muted" data-central-widget-id="${escapeHtml(id)}" data-market-indicator-widget="${escapeHtml(id)}">
           <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="${escapeHtml(id)}" onclick="window.GaemiGTPWidgetDock.remove('${escapeHtml(id)}')" aria-label="${escapeHtml(meta.title)} 위젯 삭제" title="위젯 삭제">
             <i data-lucide="x" class="w-3 h-3"></i>
           </button>
-          <div class="central-widget-card__kospi-title"><span>${marketNames[id]}</span><span class="central-widget-card__kospi-market-name" data-market-indicator-source></span></div>
+          <div class="central-widget-card__kospi-title"><span>${marketNames[id]}</span><span class="central-widget-card__kospi-market-name" data-market-indicator-source hidden></span></div>
           <div class="central-widget-card__kospi-body" aria-label="${escapeHtml(meta.title)} 시세 흐름">
             <svg class="central-widget-card__sparkline" viewBox="0 0 72 28" preserveAspectRatio="none" aria-hidden="true">
               <defs>

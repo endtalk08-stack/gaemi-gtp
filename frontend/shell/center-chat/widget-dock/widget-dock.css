@@ -481,3 +481,16 @@ body.gaemi-widget-dragging .central-widget-card--tv-chart iframe { pointer-event
   font-size: 16px !important; line-height: 20px !important; letter-spacing: -.3px;
 }
 [data-portable-widget-slot] > .central-widget-card--kospi .central-widget-card__kospi-market-name { display: none; }
+
+/* Compact indicator cards: detail stays in the tooltip, numbers fit the existing column. */
+.central-widget-card[data-market-indicator-widget] [data-market-indicator-source] { display: none !important; }
+.central-widget-card[data-market-indicator-widget] .central-widget-card__kospi-title {
+  white-space: nowrap; padding-right: 16px;
+}
+.central-widget-card[data-market-indicator-widget] .central-widget-card__kospi-title > span:first-child {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis;
+}
+.central-widget-card[data-market-indicator-widget="btc-krw"] .central-widget-card__kospi-market strong,
+.central-widget-card[data-market-indicator-widget="btc-krw"] .central-widget-card__kospi-change {
+  font-size: 16px !important; letter-spacing: -.5px; white-space: nowrap;
+}

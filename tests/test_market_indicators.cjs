@@ -67,7 +67,8 @@ test('Bitcoin currency cards refresh independently and retain but mute quotes af
   const card=id=>w.document.querySelector('[data-market-indicator-widget="'+id+'"]');
   assert.equal(card('btc-usd').querySelector('[data-market-indicator-value]').textContent,'$50,000.00');
   assert.equal(card('btc-krw').querySelector('[data-market-indicator-value]').textContent,'₩70,000,000');
-  assert.equal(card('btc-usd').querySelector('[data-market-indicator-source]').textContent,'USD · 24시간');
+  assert.equal(card('btc-usd').querySelector('[data-market-indicator-source]').textContent,'');
+  assert.match(card('btc-usd').title,/Coinbase.*24시간/);
   assert.equal(dock.move('btc-krw','right'),true);
   await new Promise(r=>setImmediate(r));fail=true;await api.refreshCrypto();
   assert.equal(card('btc-usd').querySelector('[data-market-indicator-value]').textContent,'$50,000.00');
@@ -91,9 +92,12 @@ test('SOX and 10-year use dated KIS quotes; 2-year stays on Treasury and failed 
   const api=w.GaemiGTPMarketIndicators;await api.refreshTreasury();await api.refreshKis();
   const text=(id,field)=>w.document.querySelector('[data-market-indicator-widget="'+id+'"] [data-market-indicator-'+field+']').textContent;
   assert.equal(text('sox','value'),'9,362.48');assert.equal(text('us-10y','value'),'5.01%');
-  assert.equal(text('us-10y','change'),'-0.07%p');assert.match(text('us-10y','source'),/12\/4 한투/);
-  assert.equal(text('us-2y','value'),'4.86%');assert.match(text('us-2y','source'),/12\/3 재무부/);
+  assert.equal(text('us-10y','change'),'-0.07%p');assert.equal(text('us-10y','source'),'');
+  assert.match(w.document.querySelector('[data-market-indicator-widget="us-10y"]').title,/한국투자증권.*2026-12-04/);
+  assert.equal(text('us-2y','value'),'4.86%');assert.equal(text('us-2y','source'),'');
+  assert.match(w.document.querySelector('[data-market-indicator-widget="us-2y"]').title,/미국 재무부.*2026-12-03/);
   fail=true;const now=w.Date.now;w.Date.now=()=>now()+61000;await api.refreshKis();
-  assert.equal(text('sox','value'),'9,362.48');assert.match(text('sox','source'),/재조회 중/);
+  assert.equal(text('sox','value'),'9,362.48');assert.equal(text('sox','source'),'');
+  assert.match(w.document.querySelector('[data-market-indicator-widget="sox"]').title,/재조회 중/);
   dom.window.close();
 });

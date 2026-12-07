@@ -75,8 +75,12 @@
       change.classList.toggle('central-widget-card__kospi-change--up', Number.isFinite(pct) && pct > 0);
       change.classList.toggle('central-widget-card__kospi-change--down', Number.isFinite(pct) && pct < 0);
     }
-    if (source && id === 'sox') source.textContent = record ? '한투 · ' + record.asOf + ' 기준' + (record.fresh ? '' : ' · 재조회 중') : '시세 확인 중';
-    else if (source) source.textContent = CRYPTO[id] ? (record?.fresh ? (id === 'btc-usd' ? 'USD · 24시간' : 'KRW · UTC 종가 대비') : '시세 확인 중') : '';
+    if (source) source.textContent = '';
+    if (id === 'sox') card.title = record
+      ? '한국투자증권 · ' + record.asOf + ' 기준' + (record.fresh ? '' : ' · 재조회 중') : 'SOX 시세 확인 중';
+    if (CRYPTO[id]) card.title = (id === 'btc-usd'
+      ? 'Coinbase · BTC/USD · 24시간 대비' : '업비트 · BTC/KRW · UTC 전일 종가 대비')
+      + (record?.fresh ? '' : ' · 시세 확인 중');
     chart?.classList.toggle('central-widget-card__sparkline--up', record?.fresh && record.changePct > 0);
     chart?.classList.toggle('central-widget-card__sparkline--down', record?.fresh && record.changePct < 0);
     draw(card, state[id].points);
@@ -205,7 +209,8 @@
       change.classList.toggle('central-widget-card__kospi-change--up', diff > 0);
       change.classList.toggle('central-widget-card__kospi-change--down', diff < 0);
     }
-    if (source) source.textContent = last ? Number(last.date.slice(5, 7)) + '/' + Number(last.date.slice(8, 10)) + (useKis ? ' 한투 기준' : ' 재무부 마감') : '';
+    if (source) source.textContent = '';
+    card.title = last ? (useKis ? '한국투자증권' : '미국 재무부') + ' · ' + last.date + ' 기준' : '국채 수익률 확인 중';
     chart?.classList.toggle('central-widget-card__sparkline--up', diff > 0);
     chart?.classList.toggle('central-widget-card__sparkline--down', diff < 0);
     draw(card, rows.map(r => ({ value: r[key] })));
