@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/test_alpaca_qwen_20261207.py","request_id":"alpaca-qwen-eval-20261207","timeout":90}
+{"operation":"run","path":"ops/do-gateway/check_qwen_model_access_20261207.py","request_id":"qwen-model-access-20261207","timeout":45}
