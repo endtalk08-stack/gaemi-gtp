@@ -26,11 +26,23 @@
   overflow: visible !important;
 }
 
-/* One stock card: the logo spans both lines; name/change sit above the AI keyword.
-   Keep the original four columns and the existing keyword/pulse DOM lifecycle. */
+/* Stock cards use the full width for the company name, quote and AI keyword.
+   Ticker marks are removed from stock tiles; ETF sector headings keep their own layout. */
 #marketIndustryMap.industry-map-list .industry-map-row .industry-map-stock,
 #marketIndustryMap.industry-map-list .industry-map-row:nth-child(-n+3) .industry-map-stock,
-#marketIndustryMap .industry-map-stocks > .industry-map-stock.industry-map-stock-news-line,
+#marketIndustryMap .industry-map-stocks > .industry-map-stock.industry-map-stock-news-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 20px 18px;
+  align-content: center;
+  align-items: center;
+  column-gap: 6px;
+  row-gap: 2px;
+  width: 100%;
+  min-height: 48px;
+  padding: 4px 8px;
+  text-align: left;
+}
 #marketIndustryMap.industry-map-list .industry-map-row .industry-map-sector {
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr) auto;
@@ -44,7 +56,9 @@
   padding: 4px 8px;
   text-align: left;
 }
-#marketIndustryMap .industry-map-stock .industry-map-stock-logo.market-stock-logo,
+#marketIndustryMap .industry-map-stock .industry-map-stock-logo.market-stock-logo {
+  display: none !important;
+}
 #marketIndustryMap .industry-map-sector-logo {
   display: flex;
   grid-column: 1;
@@ -83,7 +97,16 @@
   --industry-mark-bg: #202228;
   --industry-mark-color: #92949D;
 }
-#marketIndustryMap .industry-map-stock-name,
+#marketIndustryMap .industry-map-stock-name {
+  grid-column: 1;
+  grid-row: 1;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
 #marketIndustryMap.industry-map-list .industry-map-row .industry-map-sector-name {
   grid-column: 2;
   grid-row: 1;
@@ -94,7 +117,13 @@
   white-space: nowrap;
   text-align: left;
 }
-#marketIndustryMap .industry-map-stock-change,
+#marketIndustryMap .industry-map-stock-change {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  margin: 0;
+  padding: 0;
+}
 #marketIndustryMap.industry-map-list .industry-map-row .industry-map-sector-change {
   grid-column: 3;
   grid-row: 1;
@@ -122,7 +151,7 @@
 }
 #marketIndustryMap .industry-map-stock-issue {
   position: absolute;
-  inset: auto 8px 4px 46px;
+  inset: auto 8px 4px 8px;
   width: auto;
   height: 18px;
   min-height: 18px;
@@ -132,8 +161,8 @@
   pointer-events: none;
 }
 
-/* ETF headings only: hide the ticker mark and center name/change in the full card.
-   Stock tiles keep their existing marks, three-column layout and keyword row. */
+/* ETF headings hide their mark and center name/change in the full card.
+   Stock tiles use two columns after removing their left-side ticker marks. */
 #marketIndustryMap.industry-map-list .industry-map-row .industry-map-sector {
   grid-template-columns: minmax(0, 1fr);
   justify-content: center;
