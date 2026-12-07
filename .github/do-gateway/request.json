@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/us_alpaca_private.py","target":"backend/us_alpaca_private.py"}
+{"operation":"deploy","path":"ops/systemd/gaemigtp-alpaca-private.service","target":"ops/systemd/gaemigtp-alpaca-private.service"}
