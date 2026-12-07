@@ -476,7 +476,8 @@
 .industry-map-stock.is-flat .industry-map-stock-name,
 .industry-map-stock.is-flat .industry-map-stock-change { color: #92949D; }
 @media (min-width: 1024px) {
-  .industry-map-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  /* Match the five-column market quote row: one sector and four stock tiles. */
+  .industry-map-row { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .industry-map-row .industry-map-sector {
     grid-template-columns: minmax(0, 1fr);
     align-content: center;
@@ -485,7 +486,8 @@
     padding: 4px;
   }
   .industry-map-row .industry-map-stocks {
-    grid-column: span 3;
+    grid-column: span 4;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     margin-bottom: 0;
   }
 }
