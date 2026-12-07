@@ -211,6 +211,9 @@ async def run_qqq_fe_stream(
                 # Never log token, raw trade values, or full response payloads.
                 _diag = {"frames": 0, "real": 0, "items": 0, "fe": 0, "parsed": 0}
                 _diag_next = loop.time() + 60
+                # Diagnostic counters only: observe existing frames, never subscribe again.
+                _brk_trace = {"raw": {}, "price_valid": 0, "parsed": 0, "forwarded": 0,
+                              "controls_raw": {}, "other_raw_symbols": []}
 
                 def publish(frame):
                     from backend.us_quote_change import validated_change
@@ -222,6 +225,28 @@ async def run_qqq_fe_stream(
                             if isinstance(data, list):
                                 _diag["items"] += len(data)
                                 _diag["fe"] += sum(1 for item in data if isinstance(item, dict) and item.get("type") == "FE")
+                                for item in data:
+                                    if not isinstance(item, dict) or item.get("type") != "FE":
+                                        continue
+                                    raw = str(item.get("item") or "").strip().upper()
+                                    if not re.fullmatch(r"[A-Z0-9.: /_-]{1,32}", raw):
+                                        continue
+                                    compact = re.sub(r"[^A-Z0-9]", "", raw)
+                                    if "BRK" in compact or "BERKSHIRE" in compact:
+                                        counts = _brk_trace["raw"]
+                                        if raw in counts or len(counts) < 24:
+                                            counts[raw] = counts.get(raw, 0) + 1
+                                        fields = item.get("values")
+                                        price = _num(fields.get("10")) if isinstance(fields, dict) else None
+                                        if price is not None and 0 < abs(price) < 10000000:
+                                            _brk_trace["price_valid"] += 1
+                                    elif raw in ("F", "JPM", "BAC", "INSM"):
+                                        controls = _brk_trace["controls_raw"]
+                                        controls[raw] = controls.get(raw, 0) + 1
+                                    elif raw not in selected:
+                                        others = _brk_trace["other_raw_symbols"]
+                                        if len(others) < 100 and raw not in others:
+                                            others.append(raw)
                             if _diag["real"] <= 3:
                                 sample = next((item for item in data if isinstance(item, dict)), {}) if isinstance(data, list) else {}
                                 values = sample.get("values")
@@ -234,11 +259,15 @@ async def run_qqq_fe_stream(
                                 }, separators=(",", ":")), flush=True)
                     parsed = _parse_price_event(frame, selected)
                     _diag["parsed"] += len(parsed)
+                    if "BRKB" in parsed:
+                        _brk_trace["parsed"] += 1
                     for symbol, (price, change_pct, high, low) in parsed.items():
                         verified_pct, close_date = validated_change(symbol, selected[symbol], price)
                         on_quote({"symbol": symbol, "exchange": selected[symbol], "price": price, "change_pct": verified_pct,
                                   "reference_close_date": close_date,
                                   "high": high, "low": low})
+                        if symbol == "BRKB":
+                            _brk_trace["forwarded"] += 1
                         if symbol not in seen_symbols:
                             if symbol == "BRKB":
                                 print("KIWOOM_BRKB_FIRST_FE_TICK", flush=True)
@@ -389,6 +418,13 @@ async def run_qqq_fe_stream(
                     if loop.time() >= _diag_next:
                         print("KIWOOM_FE_RX_COUNTS=" + json.dumps(_diag, separators=(",", ":"))
                               + " selected=" + str(len(selected)), flush=True)
+                        print("KIWOOM_BRKB_RAW_TRACE=" + json.dumps({
+                            **_brk_trace, "selected": selected.get("BRKB"),
+                            "group3": industry_registered.get("BRKB"),
+                            "frames": _diag["real"],
+                        }, separators=(",", ":")), flush=True)
+                        _brk_trace = {"raw": {}, "price_valid": 0, "parsed": 0, "forwarded": 0,
+                                      "controls_raw": {}, "other_raw_symbols": []}
                         _diag = {"frames": 0, "real": 0, "items": 0, "fe": 0, "parsed": 0}
                         _diag_next = loop.time() + 60
         except asyncio.CancelledError:
