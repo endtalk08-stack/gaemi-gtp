@@ -102,9 +102,36 @@ function statisticalPost(raw) {
     pattern.test(value.replace(/^\s*FinancialJuice:\s*/i, '').trim()));
 }
 
-function cleanItem(raw) {
+// Display only: use the existing Kiwoom TOP100 Korean company name in own analyst scripts.
+// Already-Korean company names, other news, and all metadata stay unchanged.
+function koreanAnalystTitle(raw, title, names) {
+  if (raw?.source !== OWN_SOURCE || raw.category !== '투자의견' || !Array.isArray(raw.tickers) || raw.tickers.length !== 1) return title;
+  const name = names.get(String(raw.tickers[0]).toUpperCase());
+  if (!name) return title;
+  return title.replace(/^(.+?증권사가 )([A-Za-z0-9][A-Za-z0-9 .,&'’()\-]*?)(의 목표주가|에 대한 투자의견)/u, (_, prefix, company, suffix) => prefix + name + suffix)
+    .replace(/^([A-Za-z0-9][A-Za-z0-9 .,&'’()\-]*?)( 애널리스트 평균 목표주가)/u, (_, company, suffix) => name + suffix);
+}
+
+async function analystKoreanNames(env, items) {
+  const names = new Map();
+  if (!items.some(row => row?.source === OWN_SOURCE && row.category === '투자의견')) return names;
+  try {
+    const object = await env.DATA_R2.get('news/stocks/us/TOP100.json');
+    if (!object) return names;
+    const data = await object.json();
+    if (data?.ok !== true || !Array.isArray(data.items)) return names;
+    for (const row of data.items) {
+      const symbol = typeof row?.symbol === 'string' ? row.symbol.toUpperCase() : '';
+      const name = typeof row?.name === 'string' ? row.name.trim() : '';
+      if (/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol) && /[가-힣]/.test(name)) names.set(symbol, name);
+    }
+  } catch (_) { /* An unavailable ranking must never interrupt news. */ }
+  return names;
+}
+
+function cleanItem(raw, names) {
   if (statisticalPost(raw)) return null;
-  const title = text(raw?.title, 500);
+  const title = koreanAnalystTitle(raw, text(raw?.title, 500), names);
   const url = text(raw?.url, 500);
   const published = text(raw?.published_at, 40);
   const own = raw?.source === OWN_SOURCE;
@@ -144,7 +171,8 @@ export async function onRequestGet({ env }) {
   // Our own news is optional: a missing or broken object never hides the macro headlines.
   let own = { items: [] };
   try { own = await readItems(env, OWN_KEY); } catch (_) {}
-  const items = [...macro.items, ...own.items].map(cleanItem).filter(Boolean)
+  const names = await analystKoreanNames(env, own.items);
+  const items = [...macro.items, ...own.items].map(raw => cleanItem(raw, names)).filter(Boolean)
     .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at)).slice(0, 500);
   return Response.json({ ok: true, generated_at: macro.generated_at, items }, { headers: CACHE });
 }
