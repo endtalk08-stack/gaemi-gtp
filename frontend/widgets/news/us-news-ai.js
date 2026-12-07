@@ -152,11 +152,12 @@
       const relatedKeys = new Set();
       // Every keyword the AI gave on the first story (owner 2026-12-05), after its tag.
       const extra = !legacy && index === 0 && Array.isArray(item.keywords) ? item.keywords : [];
-      [...(String(story.tag || '').startsWith('#') ? [story.tag] : []), ...(story.hashtags || []), ...extra]
+      // The AI's own keyword comes before the saved tag (the tag lost characters such as · and %).
+      [...extra, ...(String(story.tag || '').startsWith('#') ? [story.tag] : []), ...(story.hashtags || [])]
         .filter(Boolean).forEach(value => {
           const label = String(value).trim().replace(/^#?/, '#').replace(/\s+/g, ' ');
           // Compare without whitespace so compact legacy tags and spaced labels are one issue.
-          const key = label.replace(/^#/, '').replace(/\s+/g, '').toLocaleLowerCase();
+          const key = label.replace(/[^0-9A-Za-z가-힣]/g, '').toLocaleLowerCase();
           if (key && !relatedKeys.has(key)) {
             relatedKeys.add(key);
             related.push(label);
@@ -254,7 +255,7 @@
         const at = Date.parse(entry.at);
         return Number.isFinite(at) && at <= now && now - at < KEYWORD_WINDOW;
       }).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).filter(entry => {
-        const key = entry.tag.replace(/\s+/g, '').toLocaleLowerCase();
+        const key = entry.tag.replace(/[^0-9A-Za-z가-힣]/g, '').toLocaleLowerCase();
         if (!key || seen.has(key)) return false;
         seen.add(key);
         return true;
