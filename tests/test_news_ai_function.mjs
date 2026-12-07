@@ -342,5 +342,5 @@ test('repair exact legacy analyst issue and alternate Apple wire target wording 
   assert.equal(mu.keyword,'투자의견 하향');
   assert.equal(ap.category,'속보');
   assert.equal(ap.keyword,'');
-  assert.deepEqual(ap.issues,['모건스탠리 애플 목표가 350.00→373.00달러 상향']);
+  assert.deepEqual(ap.issues,['목표주가 상향']);
 });
