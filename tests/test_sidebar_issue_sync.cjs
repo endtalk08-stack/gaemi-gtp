@@ -189,9 +189,9 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
         ok: true, source: 'kiwoom:usa10101+usa23000', sort: 'marketcap',
         items: [
           { key: 'semiconductors', name: '반도체', change_pct: 1.8, stocks: [
-            { name: 'AMD', symbol: 'AMD.O', change_pct: 5, market_cap_usd: 100 },
+            { name: 'AMD', symbol: 'AMD.O', change_pct: 5, market_cap_usd: 100, trading_value: 300 },
             { name: '엔비디아', symbol: 'NVDA.O', rank: 1, change_pct: 2.5, market_cap_usd: 1000 },
-            { name: '브로드컴', symbol: 'AVGO.O', change_pct: 1.5, market_cap_usd: 500 },
+            { name: '브로드컴', symbol: 'AVGO.O', change_pct: 1.5, market_cap_usd: 500, trading_value: 100 },
             { name: '마이크론', symbol: 'MU.O', change_pct: 20, market_cap_usd: 50 },
           ], featured_stocks: featuredSix ? [
             { name: '엔비디아', symbol: 'NVDA.O', change_pct: 2.5 },
@@ -202,7 +202,7 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
             { name: 'SK하이닉스 ADR', symbol: 'SKHY.O', change_pct: 2 },
           ] : [] },
           { key: 'software', name: '소프트웨어', stocks: [
-            { name: '앤스로픽', symbol: 'ANT.O', change_pct: 3, market_cap_usd: 30 },
+            { name: '앤스로픽', symbol: 'ANT.O', change_pct: 3, market_cap_usd: 30, trading_value: 200 },
           ], featured_stocks: featuredSix ? [
             { name: '앤스로픽', symbol: 'ANT.O', change_pct: 3 },
             { name: '마이크로소프트', symbol: 'MSFT.O', change_pct: 2 },
@@ -325,8 +325,8 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   const healthcare = rowFor('헬스케어');
   assert.equal(healthcare.children[0].children[1].textContent, '—');
   assert.deepEqual(healthcare.children[1].children.map((tile) => tile.children[0].textContent),
-    ['애브비', '일라이 릴리', '모더나']);
-  assert.equal(healthcare.children[1].children[1].children[1].textContent, '-1.25%');
+    ['일라이 릴리', '애브비', '모더나']);
+  assert.equal(healthcare.children[1].children[0].children[1].textContent, '-1.25%');
   assert.deepEqual(rowFor('커뮤니케이션').children[1].children.map((tile) => tile.children[0].textContent),
     ['알파벳 Class C', '메타', '넷플릭스']);
   const themeRows = app.industryMap.children.filter((row) =>
@@ -340,7 +340,7 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   themeRows.forEach((row) => row.children[1].children.forEach((tile) =>
     assert.ok(!tile.children.some((c) => c.className === 'industry-map-stock-symbol'))));
   const semiconductorCells = themeRows[0].children[1].children;
-  assert.deepEqual(semiconductorCells.map((tile) => tile.children[0].textContent), ['AMD', '엔비디아', '브로드컴']);
+  assert.deepEqual(semiconductorCells.map((tile) => tile.children[0].textContent), ['AMD', '브로드컴', '엔비디아']);
   // No hard-coded sample headline: the row stays compact until a real AI story loads.
   assert.ok(!themeRows[0].className.includes('industry-map-row-has-news'));
   assert.ok(!themeRows[0].querySelector('.industry-map-stock-issue'));
@@ -419,6 +419,24 @@ test('industry map consumes fresh Kiwoom websocket quotes for its selected stock
   assert.equal(nvidiaTile.children[1].textContent, '-3.20%');
   assert.equal(nvidiaTile.children[2].textContent, 'NVDA');
   assert.equal(nvidiaTile.children[2].children.length, 0);
+});
+
+test('industry stock positions stay fixed in initial trading-value order when returns cross', async () => {
+  const app = setup();
+  await flush();
+  app.industryTab.click();
+  await flush();
+  const tiles = () => app.industryMap.children.find(row =>
+    row.children[0]?.children[0]?.textContent === '정보기술').children[1].children;
+  const names = () => tiles().map(tile => tile.children[0].textContent);
+  assert.deepEqual(names(), ['AMD', '앤스로픽', '브로드컴']);
+  app.industryQuotes([
+    { symbol: 'AMD.O', price: 100, change_pct: -20, received_at_ms: 1_000_000, stale: false },
+    { symbol: 'AVGO.O', price: 100, change_pct: 25, received_at_ms: 1_000_000, stale: false },
+  ]);
+  assert.deepEqual(names(), ['AMD', '앤스로픽', '브로드컴']);
+  assert.equal(tiles()[0].children[1].textContent, '-20.00%');
+  assert.equal(tiles()[2].children[1].textContent, '+25.00%');
 });
 
 test('industry tiles follow fresh ETF returns and reorder on quote updates', async () => {
