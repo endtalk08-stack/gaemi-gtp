@@ -119,7 +119,7 @@ test('left and right panels use identical shared maximum and preserve five marke
   assert.match(dockCss, /--central-widget-column-gap:\s*8px/);
   assert.match(dockCss, /--central-widget-inline-padding:\s*12px/);
   assert.match(dockCss, /--central-widget-max-width:\s*1143px/);
-  assert.match(dockCss, /max-width:\s*var\\(--central-widget-max-width\\)/);
+  assert.match(dockCss, /max-width:\s*var\(--central-widget-max-width\)/);
   assert.match(leftResizerSource, /getSharedMaxSidebarWidth/);
   assert.match(rightPanelSource, /getSharedMaxSidebarWidth/);
   assert.match(leftResizerSource, /LEFT_WIDTH_KEY = 'gaemiGTP_left_sidebar_width_v2'/);
