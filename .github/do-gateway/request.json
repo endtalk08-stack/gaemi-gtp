@@ -1,1 +1,1 @@
-{"operation":"kiwoom-verify"}
+{"operation":"run","path":"ops/do-gateway/read_berkshire_state_20261208.py","request_id":"readberkshire20261208","timeout":60}
