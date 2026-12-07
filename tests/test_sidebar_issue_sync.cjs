@@ -439,6 +439,29 @@ test('industry stock positions stay fixed in initial trading-value order when re
   assert.equal(tiles()[2].children[1].textContent, '+25.00%');
 });
 
+test('only changed displayed returns receive a subtle background pulse', async () => {
+  const app = setup();
+  await flush();
+  app.industryTab.click();
+  await flush();
+  const tiles = () => app.industryMap.children.find(row =>
+    row.children[0]?.children[0]?.textContent === '정보기술').children[1].children;
+  assert.ok(tiles().every(tile => tile.animations.length === 0), 'initial render stays still');
+  const quote = pct => ({ symbol: 'AMD.O', price: 100, change_pct: pct,
+    received_at_ms: 1_000_000, stale: false });
+  app.industryQuotes([quote(6)]);
+  const pulse = tiles()[0].animations[0];
+  assert.equal(pulse.options.duration, 600);
+  assert.match(pulse.keyframes[1].backgroundColor, /72%, black/);
+  assert.ok(pulse.keyframes.every(frame => Object.keys(frame).every(key =>
+    key === 'backgroundColor' || key === 'offset')), 'text, opacity and position stay unchanged');
+  assert.ok(tiles().slice(1).every(tile => tile.animations.length === 0));
+  app.industryQuotes([quote(6)]);
+  assert.ok(tiles().every(tile => tile.animations.length === 0), 'same value never pulses');
+  app.industryQuotes([quote(6.001)]);
+  assert.ok(tiles().every(tile => tile.animations.length === 0), 'invisible precision changes never pulse');
+});
+
 test('industry tiles follow fresh ETF returns and reorder on quote updates', async () => {
   const app = setup();
   await flush();

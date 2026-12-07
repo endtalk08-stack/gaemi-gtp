@@ -183,6 +183,7 @@
     const mapCacheTtl = 60000;
     let industryMapData = null;
     const industryStockPositions = new Map();
+    const industryPulseSnapshots = new WeakMap();
     let industryMapFetchedAt = 0;
     let industryMapPromise = null;
     let industryWarmupRetryScheduled = false;
@@ -336,6 +337,15 @@
     };
 
     const renderIndustryMapFor = (data, list) => {
+      const previousChanges = industryPulseSnapshots.get(list) || new Map();
+      const currentChanges = new Map();
+      const changedTiles = [];
+      const trackChange = (key, value, tile) => {
+        const displayed = Number.isFinite(value) ? formatChange(value) : null;
+        currentChanges.set(key, displayed);
+        if (displayed !== null && previousChanges.get(key) != null
+            && previousChanges.get(key) !== displayed) changedTiles.push(tile);
+      };
       const items = Array.isArray(data?.items) ? data.items : [];
       if (Array.isArray(data?.etf_quotes) && data.etf_quotes.length) {
         rememberIndustryEtfQuotes(data.etf_quotes, 'rest');
@@ -509,7 +519,7 @@
         change.className = 'industry-map-sector-change';
         const sectorChangeText = formatChange(sectorPct);
         change.textContent = sectorChangeText;
-        // No flashing in the industry map (owner 2026-12-05): sectors and stocks stay still.
+        trackChange('sector:' + sector.key, sectorPct, heading);
         heading.append(label, change);
         const etfMark = industryTickerMark(etf);
         etfMark.classList.add('industry-map-sector-logo');
@@ -548,6 +558,7 @@
             + (stock.themeTone ? ' industry-map-stock-theme' : '');
           stockTile.title = stock.name + (stock.hideChange ? '' : ' ' + formatChange(pct));
           stockTile.dataset.industrySymbol = industrySymbol(stock.symbol);
+          trackChange('stock:' + sector.key + ':' + industrySymbol(stock.symbol), pct, stockTile);
           const name = document.createElement('span');
           name.className = 'industry-map-stock-name';
           name.textContent = stock.name;
@@ -588,7 +599,18 @@
         list.appendChild(row);
       });
 
+      industryPulseSnapshots.set(list, currentChanges);
       applyIndustryMapAiNews(list);
+      // Animate only the background of changed cards, without dimming text/marks.
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== true) {
+        changedTiles.forEach(tile => {
+          tile.animate?.([
+            { backgroundColor: 'var(--industry-tile-bg)' },
+            { backgroundColor: 'color-mix(in srgb, var(--industry-tile-bg) 72%, black)', offset: 0.18 },
+            { backgroundColor: 'var(--industry-tile-bg)' }
+          ], { duration: 600, easing: 'ease-out' });
+        });
+      }
       if (!list.dataset.aiNewsListenerBound) {
         window.addEventListener('gaemi:us-news-ai', () => applyIndustryMapAiNews(list));
         list.dataset.aiNewsListenerBound = 'true';
