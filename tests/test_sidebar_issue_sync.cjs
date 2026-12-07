@@ -739,7 +739,7 @@ test('industry map adds a fourth stock column when its own width fits five marke
   assert.match(sidebarCss, /\.industry-map-stocks\s*\{\s*display:\s*grid;\s*grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\);/);
   assert.ok(sidebarSource.includes('(list.getBoundingClientRect?.().width || 0) >= 932 ? 4 : 3'));
   assert.ok(sidebarSource.includes('new window.ResizeObserver'));
-});;
+});
 
 test('industry rows use whole-row pulse and honor reduced motion', () => {
   assert.ok(sidebarCss.includes('.industry-map-row.industry-map-row-flash-up > .industry-map-sector'));
