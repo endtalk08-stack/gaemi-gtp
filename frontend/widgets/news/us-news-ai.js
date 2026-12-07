@@ -199,15 +199,20 @@
     return tags[0] || '';
   }
 
-  // Own 투자의견 / 실적 news of the last 24 hours, one tag per article.
+  // All own stock news with a factual keyword, one tag per article. Preserve analyst/earnings priorities.
   function ownKeywordsFor(symbol, now) {
     const rows = window.GaemiGTPUsMacroNews?.rows?.() || [];
-    return rows.filter(row => row && row.source === '개미지티피' && OWN_TAG_ORDER[row.category] &&
+    return rows.filter(row => row && row.source === '개미지티피' && row.category !== '속보' &&
       (row.tickers || []).some(ticker => normalizeSymbol(ticker) === symbol)).filter(row => {
       const time = Date.parse(row.published_at);
       return Number.isFinite(time) && time <= now && now - time < KEYWORD_WINDOW;
     }).sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
-      .map(row => ({ tag: spaceAnalystTag(ownTag(row.category, row.issues)), at: row.published_at }))
+      .map(row => ({
+        tag: OWN_TAG_ORDER[row.category]
+          ? spaceAnalystTag(ownTag(row.category, row.issues))
+          : (typeof row.keyword === 'string' ? row.keyword.replace(/^#+/, '').trim() : ''),
+        at: row.published_at
+      }))
       .filter(entry => entry.tag);
   }
 
