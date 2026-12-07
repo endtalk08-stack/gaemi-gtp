@@ -338,9 +338,9 @@
           });
           row.classList.toggle('industry-map-row-has-news',
             Boolean(stocks.querySelector('.industry-map-stock-issue')));
-          // Keep keyword rows aligned with the active responsive stock-grid columns.
-          applyIndustryMapNewsLineLayout(list);
         });
+        // Recompute once after every stock tile has been wrapped.
+        applyIndustryMapNewsLineLayout(list);
       };
       applySnapshot();
       if (!industryMapNewsResizeBound) {
