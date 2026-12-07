@@ -3,6 +3,7 @@
   'use strict';
 
   let industryMapNewsResizeBound = false;
+  let industryMapNewsResizeObserver = null;
 
   // The ranking API already registers source ticker/name pairs into Neon.
   // Key the mark only by the returned ticker, never by a handwritten name map.
@@ -292,7 +293,7 @@
       return value > 0 ? { tone: 'is-up' } : { tone: 'is-down' };
     };
     const applyIndustryMapNewsLineLayout = (list) => {
-      const columns = window.matchMedia?.('(min-width: 1024px)')?.matches === true ? 4 : 3;
+      const columns = (list.getBoundingClientRect?.().width || 0) >= 932 ? 4 : 3;
       list.querySelectorAll('.industry-map-row').forEach((row) => {
         const stocks = row.querySelector('.industry-map-stocks');
         if (!stocks) return;
@@ -343,7 +344,10 @@
         applyIndustryMapNewsLineLayout(list);
       };
       applySnapshot();
-      if (!industryMapNewsResizeBound) {
+      if (window.ResizeObserver && !industryMapNewsResizeObserver) {
+        industryMapNewsResizeObserver = new window.ResizeObserver(() => applyIndustryMapNewsLineLayout(list));
+        industryMapNewsResizeObserver.observe(list);
+      } else if (!window.ResizeObserver && !industryMapNewsResizeBound) {
         window.addEventListener?.('resize', () => {
           const currentList = document.getElementById('marketIndustryMap');
           if (currentList) applyIndustryMapNewsLineLayout(currentList);
