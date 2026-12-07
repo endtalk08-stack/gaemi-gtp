@@ -40,8 +40,8 @@
   column-gap: 6px;
   row-gap: 2px;
   width: 100%;
-  min-height: 44px;
-  padding: 2px 8px;
+  min-height: 48px;
+  padding: 4px 8px;
   text-align: left;
 }
 #marketIndustryMap .industry-map-stock .industry-map-stock-logo.market-stock-logo,
@@ -115,14 +115,14 @@
 #marketIndustryMap .industry-map-row-has-news .industry-map-stock-cell-with-issue {
   position: relative;
   display: block;
-  min-height: 44px;
+  min-height: 48px;
 }
 #marketIndustryMap .industry-map-stock-cell-with-issue > .industry-map-stock {
   height: 100%;
 }
 #marketIndustryMap .industry-map-stock-issue {
   position: absolute;
-  inset: auto 8px 2px 46px;
+  inset: auto 8px 4px 46px;
   width: auto;
   height: 18px;
   min-height: 18px;

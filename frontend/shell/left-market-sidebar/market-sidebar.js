@@ -182,6 +182,7 @@
     };
     const mapCacheTtl = 60000;
     let industryMapData = null;
+    const industryStockPositions = new Map();
     let industryMapFetchedAt = 0;
     let industryMapPromise = null;
     let industryWarmupRetryScheduled = false;
@@ -340,15 +341,21 @@
         rememberIndustryEtfQuotes(data.etf_quotes, 'rest');
         industryRestQuotes = data.etf_quotes;
       }
-      // Select companies by market cap first; order only the selected three by return.
-      const orderSelectedStocks = (stocks) => [...stocks].sort((a, b) => {
-        const rise = (stock) => {
-          const live = industryQuoteFor(stock.symbol);
-          return Number.isFinite(live?.change_pct) ? live.change_pct
-            : Number.isFinite(stock.change_pct) ? stock.change_pct : -Infinity;
-        };
-        return rise(b) - rise(a) || (b.market_cap_usd || 0) - (a.market_cap_usd || 0);
-      });
+      // Fix each sector's initial trading-value order. Quote refreshes update
+      // prices/colors without moving companies; new members append at the end.
+      const orderSelectedStocks = (key, stocks) => {
+        const positions = industryStockPositions.get(key) || new Map();
+        [...stocks].sort((a, b) =>
+          (Number.isFinite(b.trading_value) ? b.trading_value : -1)
+          - (Number.isFinite(a.trading_value) ? a.trading_value : -1)
+        ).forEach(stock => {
+          const symbol = industrySymbol(stock.symbol);
+          if (!positions.has(symbol)) positions.set(symbol, positions.size);
+        });
+        industryStockPositions.set(key, positions);
+        return [...stocks].sort((a, b) =>
+          positions.get(industrySymbol(a.symbol)) - positions.get(industrySymbol(b.symbol)));
+      };
       // Expand only when Kiwoom's existing industry response actually contains
       // every requested company. Never invent a price or a substitute ticker.
       const featuredSymbols = {
@@ -448,23 +455,23 @@
             hideChange: changes.length === 0,
             ...(themeTone ? { themeTone } : {})
           },
-          stocks: orderSelectedStocks(stocks)
+          stocks: orderSelectedStocks(key, stocks)
         };
       });
       const supplementalThemes = [
         {
           sector: { key: 'theme_semiconductors', name: '반도체', themeTone: 'semiconductor', hideChange: true },
-          stocks: orderSelectedStocks(
+          stocks: orderSelectedStocks('theme_semiconductors',
             selectFeaturedStocks('theme_semiconductors', byIndustry.get('semiconductors')?.featured_stocks || [])
             || rankStocks(byIndustry.get('semiconductors')?.stocks || []).slice(0, 3))
         },
         {
           sector: { key: 'theme_biotech', name: '바이오', themeTone: 'biotech', hideChange: true },
-          stocks: orderSelectedStocks(biotechPicks)
+          stocks: orderSelectedStocks('theme_biotech', biotechPicks)
         },
         {
           sector: { key: 'theme_bitcoin', name: '비트코인', themeTone: 'bitcoin', hideChange: true },
-          stocks: orderSelectedStocks([...(byIndustry.get('bitcoin_related')?.stocks || [])]
+          stocks: orderSelectedStocks('theme_bitcoin', [...(byIndustry.get('bitcoin_related')?.stocks || [])]
             .sort((a, b) => (b.market_cap_usd || 0) - (a.market_cap_usd || 0)).slice(0, 3))
         }
       ];
