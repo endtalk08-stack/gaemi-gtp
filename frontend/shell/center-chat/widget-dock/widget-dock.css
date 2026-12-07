@@ -490,7 +490,15 @@ body.gaemi-widget-dragging .central-widget-card--tv-chart iframe { pointer-event
 .central-widget-card[data-market-indicator-widget] .central-widget-card__kospi-title > span:first-child {
   min-width: 0; overflow: hidden; text-overflow: ellipsis;
 }
-.central-widget-card[data-market-indicator-widget="btc-krw"] .central-widget-card__kospi-market strong,
-.central-widget-card[data-market-indicator-widget="btc-krw"] .central-widget-card__kospi-change {
-  font-size: 16px !important; letter-spacing: -.5px; white-space: nowrap;
+/* Keep both Bitcoin quotes and their percentages on one line at narrow widths. */
+.central-widget-card[data-market-indicator-widget^="btc-"] { container-type: inline-size; }
+.central-widget-card[data-market-indicator-widget^="btc-"] .central-widget-card__kospi-market strong,
+.central-widget-card[data-market-indicator-widget^="btc-"] .central-widget-card__kospi-change {
+  font-size: 14px !important;
+  font-size: clamp(11px, 8cqi, 14px) !important;
+  line-height: 20px !important;
+  letter-spacing: -.3px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
