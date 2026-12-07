@@ -26,7 +26,7 @@
   }
   // Names the 관련 시장 rows already know (news-widget MARKET_SYMBOLS) so the symbol badge shows.
   const MARKET_NAME = { nasdaq: '나스닥100', sp500: 'S&P500', sox: '필라델피아 반도체', btc: '비트코인', us10y: '미 국채', dxy: '달러', gold: '금', wti: 'WTI 유가' };
-  const MARKET_CATEGORY = { gold: '원자재', wti: '원자재', us10y: '채권', sox: 'ETF', btc: 'ETF' };   // ETF = 대분류 업종
+  const MARKET_CATEGORY = { gold: '원자재', wti: '원자재', us10y: '채권', sox: 'ETF', btc: '시장' };   // SOX = 업종; BTC = 시장 (no new subcategory)
   function marketNewsItems() {
     const now = Date.now();
     return marketItems.filter(item => item && item.status === 'ok' && Array.isArray(item.lines) && item.lines.length &&
