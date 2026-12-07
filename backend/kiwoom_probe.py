@@ -20,7 +20,7 @@ async def check(token):
                 break
         else:return
         for i,symbol in enumerate(("BRKB","BRK.B","BRK-B"),1):
-            await ws.send(json.dumps({"trnm":"REG","grp_no":str(i),"refresh":"1","data":[{"item":[{"jmcode":symbol,"stex_tp":"NY"},{"jmcode":"F","stex_tp":"NY"}],"type":["FE"]}]}))
+            await ws.send(json.dumps({"trnm":"REG","grp_no":"1","refresh":"1","data":[{"item":[{"jmcode":symbol,"stex_tp":"NY"},{"jmcode":"F","stex_tp":"NY"}],"type":["FE"]}]}))
             emit("REGISTER_SENT",symbol)
             end=time.monotonic()+7; counts=Counter();valid=Counter();examples={};ack=None
             while time.monotonic()<end:
@@ -34,7 +34,7 @@ async def check(token):
                 for x in m.get("data",[]):
                     if not isinstance(x,dict) or x.get("type")!="FE":continue
                     raw=str(x.get("item",""))[:40]
-                    if not raw.upper().startswith(("BRK","NY:BRK")) and raw not in ("F","F.NY","NY:F"):continue
+                    if not raw or not all(ch.isalnum() or ch in ".-:/ " for ch in raw):continue
                     counts[raw]+=1
                     v=x.get("values") or {}
                     if isinstance(v,dict):
@@ -42,8 +42,6 @@ async def check(token):
                         if parsed:valid[raw]+=1
                         examples[raw]={"price":str(v.get("10"))[:30],"pct":str(v.get("12"))[:30],"parsed":sorted(parsed)}
             emit("TRACE",{"requested":symbol,"ack":ack,"raw_counts":dict(counts),"parsed_counts":dict(valid),"samples":examples})
-            # Remove only the probe's own group; never touch the existing service connection.
-            await ws.send(json.dumps({"trnm":"REMOVE","grp_no":str(i),"data":[{"item":[{"jmcode":symbol,"stex_tp":"NY"},{"jmcode":"F","stex_tp":"NY"}],"type":["FE"]}]}))
 def main():
     try:
         token=issue_access_token()
