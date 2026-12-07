@@ -6,14 +6,16 @@ const path = require('node:path');
 const { JSDOM } = require('jsdom');
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
-async function load(ownRows) {
+async function load(ownRows, aiItems = [], now = Date.now()) {
   const dom = new JSDOM('<!doctype html><body></body>', { runScripts: 'outside-only' });
   const w = dom.window;
+  w.Date.now = () => now;
   w.fetch = async url => ({ ok: true, json: async () => (String(url).includes('/news/macro/us')
-    ? { ok: true, items: ownRows } : { ok: true, items: [] }) });
+    ? { ok: true, items: ownRows } : { ok: true, items: String(url).includes('/market') ? [] : aiItems }) });
   w.eval(read('frontend/widgets/news/us-macro-news.js'));
   w.eval(read('frontend/widgets/news/us-news-ai.js'));
   await w.GaemiGTPUsMacroNews.load();
+  await w.GaemiGTPUsNewsAi.load();
   return w;
 }
 
@@ -25,6 +27,69 @@ test('one tag: a change beats a hold', async () => {
   assert.equal(tag('투자의견', ['#목표주가하향', '#투자의견유지']), '목표주가하향');
   assert.equal(tag('실적', ['실적', '실적예상치상회', 'EPS예상치상회']), '실적예상치상회');
   assert.equal(tag('실적', ['실적', 'EPS예상치하회', '매출예상치상회']), 'EPS예상치하회');
+  w.close();
+});
+
+test('24-hour boundary uses source publication time and keeps 13-hour-old issues', async () => {
+  const now = Date.parse('2026-12-07T00:10:00Z');
+  const stamp = hours => new Date(now - hours * 3600e3).toISOString();
+  const own = (tag, hours) => ({ source: '개미지티피', category: '투자의견', tickers: ['CRM'],
+    issues: [tag], published_at: stamp(hours) });
+  const w = await load([own('목표주가상향', 13), own('목표주가하향', 24)], [
+    { status: 'ok', symbol: 'CRM', generated_at: stamp(0.1), stories: [
+      { tag: '#오래된 뉴스', published_at: stamp(25) },
+      { tag: '#공급 계약', published_at: stamp(14) }
+    ] }
+  ], now);
+  assert.deepEqual([...w.GaemiGTPUsNewsAi.keywordsFor('CRM')], ['목표주가 상향', '공급 계약']);
+  w.close();
+});
+
+test('rolling labels show elapsed minutes or whole hours without extra prefixes', async () => {
+  const now = Date.parse('2026-12-07T00:10:00Z'); // 09:10 KST
+  const w = await load([], [], now);
+  const el = w.document.createElement('div');
+  w.document.body.append(el);
+  const render = entry => w.GaemiGTPUsNewsAi.renderRotating(el, () => [entry]);
+  render({ tag: '목표주가 상향', at: '2026-12-07T00:00:00Z' });
+  assert.equal(el.textContent, '목표주가 상향 10분 전');
+  assert.equal(el.querySelector('.ai-stock-keyword-text').textContent, '목표주가 상향');
+  assert.equal(el.querySelector('.ai-stock-keyword-age').textContent, '10분 전');
+  render({ tag: '공급 계약', at: '2026-12-06T14:59:00Z' });
+  assert.equal(el.textContent, '공급 계약 9시간 전');
+  render({ tag: 'AI 수요', at: '2026-12-07T00:01:00Z', timeKind: 'analysis' });
+  assert.equal(el.textContent, 'AI 수요 9분 전');
+  render({ tag: '새 소식', at: new Date(now - 59000).toISOString() });
+  assert.equal(el.textContent, '새 소식 방금');
+  for (const [minutes, label] of [[1, '1분 전'], [12, '12분 전'], [59, '59분 전'],
+    [60, '1시간 전'], [180, '3시간 전'], [1080, '18시간 전'], [1439, '23시간 전']]) {
+    render({ tag: '이슈', at: new Date(now - minutes * 60000).toISOString() });
+    assert.equal(el.textContent, '이슈 ' + label);
+  }
+  render({ tag: '만료', at: '2026-12-06T00:10:00Z' });
+  assert.equal(el.textContent, '');
+  render({ tag: '미래', at: '2026-12-07T01:00:00Z' });
+  assert.equal(el.textContent, '');
+  w.close();
+});
+
+test('elapsed labels advance in place and expire from cached data at 24 hours', async () => {
+  const now = Date.parse('2026-12-07T00:10:00Z');
+  const w = await load([], [], now);
+  let tick;
+  w.setInterval = fn => { tick = fn; };
+  // Re-register the loader with a controllable rotation tick.
+  w.eval(read('frontend/widgets/news/us-news-ai.js'));
+  const el = w.document.createElement('div');
+  w.document.body.append(el);
+  w.GaemiGTPUsNewsAi.renderRotating(el, () => [{ tag: '계약 체결', at: new Date(now - 59000).toISOString() }]);
+  assert.equal(el.textContent, '계약 체결 방금');
+  w.Date.now = () => now + 1000;
+  tick();
+  assert.equal(el.textContent, '계약 체결 1분 전');
+  w.Date.now = () => now + 24 * 3600e3;
+  tick();
+  assert.equal(el.textContent, '');
   w.close();
 });
 

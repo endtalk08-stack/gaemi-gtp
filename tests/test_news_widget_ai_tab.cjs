@@ -735,7 +735,7 @@ test('stock keywords use generation time, representative tags, symbol matching a
       { tag: '#GPU공급확대' }, { tag: '#목표가 상향' }] },
     { status: 'ok', symbol: 'NVDA', generated_at: new Date(now - 86400000).toISOString(), stories: [{ tag: '#만료' }] },
     { status: 'ok', symbol: 'NVDA', stories: [{ tag: '#시각없음' }] },
-    { status: 'ok', symbol: 'NVDA', generated_at: new Date(now + 1).toISOString(), stories: [{ tag: '#미래' }] },
+    { status: 'ok', symbol: 'NVDA', generated_at: new Date(now + 2 * 86400000).toISOString(), stories: [{ tag: '#미래' }] },
     { status: 'no_news', symbol: 'NVDA', generated_at, headline_keyword: '제외' },
     { status: 'ok', symbol: 'MU', generated_at, headline_keyword: '메모리 수요', headline: '기사 제목 제외' }
   ] }) });
@@ -759,7 +759,7 @@ test('stock keywords use generation time, representative tags, symbol matching a
   loader.renderKeyword(element, 'MU');
   now += 5000;
   tick();
-  assert.equal(element.textContent, '메모리 수요');
+  assert.equal(element.textContent, '메모리 수요 1분 전');
   now += 86400000;
   tick();
   assert.equal(element.textContent, '', 'stale cached data also expires');

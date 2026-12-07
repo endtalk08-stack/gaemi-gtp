@@ -69,6 +69,22 @@ test('before the first run it returns an empty list, not an error', async () => 
   assert.deepEqual(body, { ok: true, exchange_day: null, generated_at: null, items: [] });
 });
 
+test('passes latest valid source publication time without exposing sources', async () => {
+  const response = await onRequestGet({ env: env({ ok: true, items: [
+    { status: 'ok', symbol: 'NVDA', generated_at: '2026-12-07T01:00:00Z', stories: [
+      { type: 'reason', tag: '#AI 수요', lines: ['첫 문장', '둘째 문장'], sources: [
+        { published_at: '2026-12-06T23:00:00Z', url: 'https://private.example/a' },
+        { published_at: '2026-12-07T00:00:00Z', url: 'https://private.example/b' },
+        { published_at: 'invalid' }
+      ] }
+    ] }
+  ] }) });
+  const body = await response.json();
+  assert.equal(body.items[0].stories[0].published_at, '2026-12-07T00:00:00.000Z');
+  assert.equal('sources' in body.items[0].stories[0], false);
+  assert.equal(JSON.stringify(body).includes('private.example'), false);
+});
+
 test('company intros: only well-formed sentences, source label never exposed', async () => {
   const { onRequestGet: profiles } = await import('../functions/news/ai/us/profiles.js');
   const env = data => ({ DATA_R2: { get: async key => {

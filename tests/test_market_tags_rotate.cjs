@@ -24,10 +24,13 @@ test('market tags rotate one tag at a time', async () => {
   await w.GaemiGTPMarketTags.refresh();
   const line = w.document.querySelector('[data-market-tags]');
   const first = line.textContent;
-  assert.ok(['고용 견조', '물가 부담'].includes(first), first);
+  assert.ok(['고용 견조 30분 전', '물가 부담 1시간 전'].includes(first), first);
   assert.ok(!first.includes('·'), 'one tag at a time');
   now += 5000;
   ticks.forEach(fn => fn());
   assert.notEqual(line.textContent, first);
+  const issue = line.querySelector('.ai-stock-keyword-text').textContent;
+  const age = line.querySelector('.ai-stock-keyword-age').textContent;
+  assert.equal(age, issue === '고용 견조' ? '30분 전' : '1시간 전', 'issue and age rotate as one pair');
   dom.window.close();
 });
