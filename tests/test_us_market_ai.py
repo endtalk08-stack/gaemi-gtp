@@ -28,7 +28,7 @@ class MarketAiTests(unittest.TestCase):
 
     def test_no_reason_is_not_published_and_never_asked_again(self):
         quotes = {"gold": {"price": 3600, "change_pct": -1.5, "change": -50}}
-        news = lambda: [naver("국제 금값 하락", 1, "https://a/1")]
+        news = lambda: [naver("국제 금값 하락 달러 강세", 1, "https://a/1")]
         calls = []
         def groq(msg):
             calls.append(msg)
@@ -43,7 +43,7 @@ class MarketAiTests(unittest.TestCase):
 
     def test_banmal_is_asked_once_more_then_dropped(self):
         quotes = {"sp500": {"price": 7297, "change_pct": -1.47, "change": -108}}
-        found = lambda a: stored([naver("뉴욕증시 하락 마감", 1, "https://a/1")])
+        found = lambda a: stored([naver("뉴욕증시 하락 마감 AI 수익성 우려", 1, "https://a/1")])
         banmal = {"keywords": ["AI 수익성 우려"], "lines": ["내렸어요.", "하락했어요."], "source_ids": [1]}
         good = {"keywords": ["AI 수익성 우려"], "lines": ["내렸다.", "하락했다."], "source_ids": [1]}
         calls = []
@@ -76,7 +76,7 @@ class MarketAiTests(unittest.TestCase):
         quotes = {"gold": {"price": 3600, "change_pct": -1.5, "change": -50}}
         answer = {"keywords": ["달러 강세 부담", "실질금리 상승"], "lines": ["a했다.", "b했다."], "source_ids": [1]}
         out = m.analyze("gold", now=NOW, quotes=quotes, groq=lambda msg: (answer, 100),
-                        fetch=lambda a: stored([naver("국제 금값 하락", 1, "https://a/1")]), reader=lambda *a, **k: [])
+                        fetch=lambda a: stored([naver("국제 금값 하락 달러 강세 부담 실질금리 상승", 1, "https://a/1")]), reader=lambda *a, **k: [])
         self.assertEqual(out["status"], "ok")
         self.assertEqual(out["keywords"], ["달러 강세 부담", "실질금리 상승"])
         self.assertNotIn("title", out)
@@ -105,7 +105,7 @@ class MarketAiTests(unittest.TestCase):
         m.fetch_quotes = lambda ids: {"gold": {"price": 1, "change_pct": -1.5, "change": -50}}
         real = orig[1]
         m.analyze = lambda a, **k: real(a, groq=lambda msg: (answer, 10),
-                                        fetch=lambda a: stored([naver("국제 금값 하락", 1, "https://a/1")]),
+                                        fetch=lambda a: stored([naver("국제 금값 하락 달러 강세", 1, "https://a/1")]),
                                         reader=lambda *x, **kw: [], **k)
         try:
             import tempfile, os
@@ -127,7 +127,7 @@ class MarketAiTests(unittest.TestCase):
                                       "wti": {"price": 1, "change_pct": 1.0, "change": 1}}
         real = orig[1]
         m.analyze = lambda a, **k: real(a, groq=lambda msg: (answer, 10),
-                                        fetch=lambda a: stored([naver("국제 금값 하락 유가 하락", 1, "https://a/1")]),
+                                        fetch=lambda a: stored([naver("국제 금값 하락 유가 하락 금리 인상 우려", 1, "https://a/1")]),
                                         reader=lambda *x, **kw: [], **k)
         try:
             import tempfile, os
@@ -227,6 +227,13 @@ class MarketAiTests(unittest.TestCase):
         self.assertTrue(m.percent_off("wti", quote, bad))
         self.assertFalse(m.percent_off("wti", quote, ok))
         self.assertIn("한 달", m.SYSTEM_PROMPT)
+
+    def test_keywords_must_be_in_the_cited_titles(self):
+        heads = [{"title": "미 달러화 하락…엔비디아 불확실성 고조에 기술주 약세"}, {"title": "금값 상승"}]
+        kept = m.keywords_in_titles(["기술주 약세", "미국 경제 성장세 둔화", "엔비디아 불확실성"], heads, [1])
+        self.assertEqual(kept, ["기술주 약세", "엔비디아 불확실성"])
+        self.assertEqual(m.keywords_in_titles(["금값 상승"], heads, [1]), [])
+        self.assertEqual(m.keywords_in_titles(["금값 상승"], heads, []), ["금값 상승"])
 
 
 if __name__ == "__main__":

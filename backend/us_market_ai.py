@@ -383,6 +383,20 @@ def percent_off(asset_id, quote, result):
     return False
 
 
+def keywords_in_titles(keywords, headlines, source_ids):
+    """Keep only keywords whose words (2+ letters) all appear in the titles of the cited articles
+    (all given articles when none is cited). Drops the AI's own interpretations (owner 2026-12-07)."""
+    ids = [i for i in (source_ids or []) if type(i) is int and 1 <= i <= len(headlines)]
+    titles = " ".join(headlines[i - 1]["title"] for i in ids) if ids else " ".join(h["title"] for h in headlines)
+    titles = titles.replace(" ", "").lower()
+    kept = []
+    for keyword in keywords:
+        words = [w for w in re.split(r"[\s·,/]+", keyword) if len(w) >= 2]
+        if words and all(w.lower() in titles for w in words):
+            kept.append(keyword)
+    return kept
+
+
 def validate(result, headline_count):
     """2 lines and valid source ids. An empty keyword list means no reason found."""
     problems = []
@@ -424,8 +438,10 @@ def analyze(asset_id, *, now, quotes, groq=call_groq, fetch=None, reader=None):
             return {**out, "status": "bad_tone", "tokens": tokens}
     raw = result.get("keywords") if isinstance(result, dict) else None
     keywords = meaningful_keywords([k for k in raw if isinstance(k, str)]) if isinstance(raw, list) else None
+    if keywords:
+        keywords = keywords_in_titles(keywords, out["headlines"], result.get("source_ids"))
     if keywords == []:
-        # No reason in the articles (empty answer): nothing is published for this asset.
+        # No reason in the articles (empty answer, or no keyword found in the cited titles): nothing is published.
         return {**out, "status": "no_reason", "tokens": tokens}
     if isinstance(result, dict) and percent_off(asset_id, quote, result):
         return {**out, "status": "wrong_number", "tokens": tokens}
