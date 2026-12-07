@@ -10,6 +10,10 @@
   const DRAG_THRESHOLD = 8;
   let activeIds = [];
   let dragState = null;
+  let dailyResize = null;
+  const DAILY_SIZE_KEY = 'gaemiGTP_daily_chart_size_v1';
+  const DAILY_DEFAULT_SIZE = { width: 360, height: 320 };
+  let dailySize = { ...DAILY_DEFAULT_SIZE };
   const cards = new Map();
   const placements = new Map();
 
@@ -73,7 +77,53 @@
     return slot;
   }
 
-  function moveWidget(id, where, { restoring = false, preserveWorkspace = false } = {}) {
+  // The embedded TradingView chart fills this outer card; only the outer card is resized.
+  function boundedDailySize(width, height) {
+    return {
+      width: Math.min(2400, Math.max(180, Math.round(Number(width) || DAILY_DEFAULT_SIZE.width))),
+      height: Math.min(1400, Math.max(180, Math.round(Number(height) || DAILY_DEFAULT_SIZE.height)))
+    };
+  }
+  function loadDailySize() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(DAILY_SIZE_KEY) || 'null');
+      if (saved) dailySize = boundedDailySize(saved.width, saved.height);
+    } catch (_) {}
+  }
+  function saveDailySize() {
+    try { localStorage.setItem(DAILY_SIZE_KEY, JSON.stringify(dailySize)); } catch (_) {}
+  }
+  function applyDailySize(card = cards.get('daily-chart')) {
+    if (!card) return;
+    card.style.setProperty('--daily-chart-width', dailySize.width + 'px');
+    card.style.setProperty('--daily-chart-height', dailySize.height + 'px');
+    const parent = card.parentElement;
+    if (parent === body()) {
+      // Reserve only the required grid tracks, clamped to the actual available columns.
+      const style = window.getComputedStyle(parent);
+      const tracks = (style.gridTemplateColumns || '').trim().split(/\s+/).map(v => /^\d+(?:\.\d+)?px$/.test(v) ? parseFloat(v) : 0).filter(v => v > 0);
+      const gap = parseFloat(style.columnGap) || 0;
+      let span = 2;
+      if (tracks.length) {
+        const track = Math.min(...tracks);
+        span = Math.max(1, Math.min(tracks.length, Math.ceil((dailySize.width + gap) / (track + gap))));
+      }
+      card.style.setProperty('--daily-chart-span', String(span));
+    } else {
+      card.style.removeProperty('--daily-chart-span');
+    }
+  }
+  function dailyAvailableWidth(card) {
+    const parent = card.parentElement;
+    if (!parent || !parent.clientWidth) return 2400;
+    const style = window.getComputedStyle(parent);
+    return Math.max(180, parent.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0));
+  }
+  function resizeDailyBy(card, width, height) {
+    dailySize = boundedDailySize(Math.min(width, dailyAvailableWidth(card)), height);
+    applyDailySize(card);
+  }
+  function moveWidget(id, where, { restoring = false, preserveWorkspace = false, beforeId = null } = {}) {
     if (!activeIds.includes(id) || !['left', 'center', 'right'].includes(where)) return false;
     const card = cards.get(id);
     if (!card) return false;
@@ -106,12 +156,22 @@
       }
     }
 
-    target.appendChild(card);
+    const before = id === 'daily-chart' && beforeId !== id && cards.get(beforeId)?.parentElement === target
+      ? cards.get(beforeId) : null;
+    // Where available, an atomic DOM move preserves the embedded iframe's browsing context.
+    if (id === 'daily-chart' && !restoring && card.isConnected && target.isConnected && typeof target.moveBefore === 'function') {
+      try { target.moveBefore(card, before); } catch (_) { target.insertBefore(card, before); }
+    } else {
+      target.insertBefore(card, before);
+    }
     placements.set(id, where);
-    // A manual move appends to the destination in the DOM. Persist that same
-    // relative order, so restoring from activeIds cannot undo the move.
-    // Initial rendering must not mutate the saved order while mounting cards.
-    if (!restoring) activeIds = [...activeIds.filter(widgetId => widgetId !== id), id];
+    // Persist DOM order, without mutating the saved order during initial rendering.
+    if (!restoring) {
+      activeIds = activeIds.filter(widgetId => widgetId !== id);
+      if (before) activeIds.splice(activeIds.indexOf(beforeId), 0, id);
+      else activeIds.push(id);
+    }
+    if (id === 'daily-chart') applyDailySize(card);
     syncLeftTabs();
     savePlacements();
     saveState();
@@ -167,8 +227,21 @@
 
   function onWidgetPointerDown(event) {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    const grip = event.target?.closest?.('[data-daily-chart-resize]');
+    if (grip) {
+      const card = cards.get('daily-chart');
+      if (!card || !card.contains(grip)) return;
+      const rect = card.getBoundingClientRect();
+      dailyResize = { card, pointerId: event.pointerId, x: event.clientX, y: event.clientY,
+        width: rect.width || dailySize.width, height: rect.height || dailySize.height, previous: { ...dailySize } };
+      grip.setPointerCapture?.(event.pointerId);
+      document.body.classList.add('gaemi-daily-chart-resizing');
+      event.preventDefault();
+      return;
+    }
     const source = dragSource(event);
     if (!source || !catalog()[source.id]) return;
+    if (source.id === 'daily-chart') source.handle.setPointerCapture?.(event.pointerId);
     dragState = {
       id: source.id,
       handle: source.handle,
@@ -180,6 +253,12 @@
   }
 
   function onWidgetPointerMove(event) {
+    if (dailyResize && dailyResize.pointerId === event.pointerId) {
+      const r = dailyResize;
+      resizeDailyBy(r.card, r.width + event.clientX - r.x, r.height + event.clientY - r.y);
+      event.preventDefault();
+      return;
+    }
     if (!dragState || dragState.pointerId !== event.pointerId) return;
     const dx = event.clientX - dragState.startX;
     const dy = event.clientY - dragState.startY;
@@ -191,13 +270,25 @@
   }
 
   function onWidgetPointerUp(event) {
+    if (dailyResize && dailyResize.pointerId === event.pointerId) {
+      const r = dailyResize;
+      if (event.clientX !== r.x || event.clientY !== r.y) resizeDailyBy(r.card, r.width + event.clientX - r.x, r.height + event.clientY - r.y);
+      dailyResize = null;
+      document.body.classList.remove('gaemi-daily-chart-resizing');
+      saveDailySize();
+      event.preventDefault();
+      return;
+    }
     if (!dragState || dragState.pointerId !== event.pointerId) return;
     const current = dragState;
     if (current.dragging) {
       const where = dropWhereAt(event.clientX, event.clientY);
       if (where && (where !== 'left' || activeIds.includes(current.id))) {
         if (!activeIds.includes(current.id)) add(current.id);
-        moveWidget(current.id, where);
+        const hovered = current.id === 'daily-chart'
+          ? document.elementFromPoint?.(event.clientX, event.clientY)?.closest?.('[data-central-widget-id]') : null;
+        const beforeId = hovered?.dataset.centralWidgetId;
+        if (beforeId !== current.id) moveWidget(current.id, where, { beforeId });
         if (where === 'center') window.enterChatWorkspace?.();
       }
       event.preventDefault();
@@ -212,7 +303,31 @@
     document.addEventListener('pointerdown', onWidgetPointerDown, true);
     document.addEventListener('pointermove', onWidgetPointerMove, true);
     document.addEventListener('pointerup', onWidgetPointerUp, true);
-    document.addEventListener('pointercancel', clearWidgetDrag, true);
+    document.addEventListener('pointercancel', event => {
+      if (dailyResize?.pointerId === event.pointerId) {
+        dailySize = dailyResize.previous;
+        applyDailySize(dailyResize.card);
+        dailyResize = null;
+        document.body.classList.remove('gaemi-daily-chart-resizing');
+      }
+      clearWidgetDrag();
+    }, true);
+    document.addEventListener('keydown', event => {
+      if (!event.target?.closest?.('[data-daily-chart-resize]')) return;
+      const card = cards.get('daily-chart');
+      if (!card || !['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return;
+      const rect = card.getBoundingClientRect();
+      const step = event.shiftKey ? 80 : 20;
+      resizeDailyBy(card, (rect.width || dailySize.width) + (event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0),
+        (rect.height || dailySize.height) + (event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0));
+      saveDailySize();
+      event.preventDefault();
+    });
+    window.addEventListener('resize', () => applyDailySize());
+    if (window.ResizeObserver && body()) {
+      const observer = new window.ResizeObserver(() => applyDailySize());
+      observer.observe(body());
+    }
   }
   let captionHeadline = '';
   let chartSymbol = '';
@@ -677,7 +792,9 @@
       if (id === 'daily-chart') {
         return `<article class="central-widget-card central-widget-card--tv-chart central-widget-card--tv-daily" data-central-widget-id="daily-chart" aria-label="일봉 차트 위젯">
           <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="daily-chart" onclick="window.GaemiGTPWidgetDock.remove('daily-chart')" aria-label="일봉 차트 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
+          <div class="central-widget-card__daily-drag" data-widget-drag-handle="daily-chart" title="끌어서 위젯 이동">일봉 차트 <span aria-hidden="true">⠿</span></div>
           <div class="tradingview-widget-container" data-tv-daily-host><div class="tradingview-widget-container__widget"></div></div>
+          <button type="button" class="central-widget-card__daily-resize" data-daily-chart-resize aria-label="일봉 차트 크기 조절 (방향키 사용 가능)" title="끌어서 가로·세로 크기 조절"></button>
         </article>`;
       }
       if (['dollar-index', 'wti', 'us-2y', 'us-10y', 'sox', 'btc-usd', 'btc-krw'].includes(id)) {
@@ -1071,10 +1188,12 @@
     const dock = root();
     if (!dock || dock.dataset.bound === 'true') return;
     dock.dataset.bound = 'true';
+    loadDailySize();
     initializeWidgetDragging();
     window.addEventListener('pagehide', () => {
       savePlacements();
       saveState();
+      if (activeIds.includes('daily-chart')) saveDailySize();
     });
     Object.entries(readPlacements()).forEach(([id, where]) => placements.set(id, where));
     activeIds = readState();
