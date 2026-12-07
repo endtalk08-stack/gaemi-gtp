@@ -162,7 +162,7 @@ def statistical_post(row):
         return False
     for key in ("title_en", "title"):
         title = news_rules.strip_title(clean(row.get(key) or ""))
-        if STATISTICAL_POST.fullmatch(title) or ORDER_IMBALANCE_POST.match(title):
+        if re.search(r"\bFJ\s*Elite\b", title, re.I) or STATISTICAL_POST.fullmatch(title) or ORDER_IMBALANCE_POST.match(title):
             return True
     return False
 
