@@ -24,7 +24,7 @@ except Exception as exc:
     print("KIS_AUTH_ERROR=" + type(exc).__name__)
     raise SystemExit(0)
 today = dt.datetime.now(dt.timezone.utc).date()
-for market, symbol in [("N","PSOX"),("I","BY0202")]:
+for market, symbol in [("N","SOX"),("I","Y0202")]:
     params = {"FID_COND_MRKT_DIV_CODE":market,"FID_INPUT_ISCD":symbol,
               "FID_INPUT_DATE_1":(today-dt.timedelta(days=10)).strftime("%Y%m%d"),
               "FID_INPUT_DATE_2":today.strftime("%Y%m%d"),"FID_PERIOD_DIV_CODE":"D"}
