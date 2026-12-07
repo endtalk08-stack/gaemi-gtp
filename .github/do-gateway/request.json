@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/us_macro_news.py","target":"backend/us_macro_news.py"}
+{"operation":"run","path":"ops/do-gateway/probe_kis_market_indicators_20261207.py","request_id":"kis-market-indicators-20261207-01","timeout":90}
