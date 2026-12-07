@@ -119,7 +119,7 @@ async function analystKoreanNames(env, items) {
     const object = await env.DATA_R2.get('news/stocks/us/TOP100.json');
     if (!object) return names;
     const data = await object.json();
-    if (data?.ok !== true || !Array.isArray(data.items)) return names;
+    if (data?.source !== 'kiwoom' || data.market !== 'US' || data.rank_type !== 'trading_value' || !Array.isArray(data.items)) return names;
     for (const row of data.items) {
       const symbol = typeof row?.symbol === 'string' ? row.symbol.toUpperCase() : '';
       const name = typeof row?.name === 'string' ? row.name.trim() : '';
