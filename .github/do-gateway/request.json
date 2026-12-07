@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/check_alpaca_live_site_20261207.py","request_id":"alpaca-live-site-check-20261207","timeout":45}
+{"operation":"run","path":"ops/do-gateway/check_alpaca_merger_20261207.py","request_id":"alpaca-merger-check-20261207","timeout":90}
