@@ -113,6 +113,15 @@ class CollectorTest(unittest.TestCase):
                               "FinancialJuice", "속보", "rules", NOW)
         self.assertEqual(len(rows), 2)
 
+    def test_fjelite_paid_analysis_is_excluded_but_regular_bank_news_stays(self):
+        rows = job.parse_feed(rss("Deutsche Bank on institutional investor outflows - FJElite",
+                                  "Goldman Sachs on the Fed outlook - FJELite",
+                                  "Deutsche Bank raises Apple target price to $300 $AAPL"),
+                              "FinancialJuice", "속보", "rules", NOW)
+        self.assertEqual(len(rows), 1)
+        self.assertTrue(job.statistical_post({"source": "FinancialJuice", "title": "도이체방크, 기관 투자자 자금 유출에 대해 - FJElite"}))
+        self.assertFalse(job.statistical_post({"source": "개미지티피", "title": "도이체방크 - FJElite"}))
+
     def test_financialjuice_keeps_every_headline_under_속보_with_its_rule_label(self):
         rows = job.parse_feed(rss(
             "Salesforce reports quarterly earnings and raises revenue guidance $CRM",
