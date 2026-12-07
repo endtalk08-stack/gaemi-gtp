@@ -105,6 +105,11 @@ test('left and right panels use identical shared maximum and preserve five marke
   const appCss = readFileSync('frontend/css/app.css', 'utf8');
   const rightCss = readFileSync('frontend/shell/right-panel/right-panel.css', 'utf8');
   const dockCss = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
+  const indexHtml = readFileSync('frontend/index.html', 'utf8');
+  const helperIndex = indexHtml.indexOf('workspace-width-limits.js');
+  const rightControllerIndex = indexHtml.indexOf('right-panel.js?v=20261208-five-column-sidebar-budget-v1');
+  const leftControllerIndex = indexHtml.indexOf('left-panel-resizer.js?v=20261208-five-column-sidebar-budget-v1');
+  assert.ok(helperIndex >= 0 && helperIndex < rightControllerIndex && rightControllerIndex < leftControllerIndex);
   assert.match(appCss, /--left-sidebar-width:\s*360px/);
   assert.match(appCss, /#leftPanelResizer\s*\{[^}]*flex:\s*0 0 10px[\s\S]*?width:\s*10px/);
   assert.match(rightCss, /#rightPanelResizer\s*\{[^}]*flex:\s*0 0 10px[\s\S]*?width:\s*10px/);
@@ -196,6 +201,7 @@ test('right panel width is independently resizable with the shared five-column m
   w.eval(rightPanelSource);
 
   assert.equal(w.GaemiGTPWorkspaceWidthLimits.getCenterMinimumWidth(), 956);
+  assert.equal(w.GaemiGTPWorkspaceWidthLimits.getSharedMaxSidebarWidth(1728), 376);
   assert.equal(w.GaemiGTPRightPanelShell.applyPanelWidth(100), 360);
   assert.equal(w.GaemiGTPRightPanelShell.applyPanelWidth(1000), 472);
 
