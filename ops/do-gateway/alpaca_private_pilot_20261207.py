@@ -1,5 +1,5 @@
 """Private Alpaca/Qwen pilot. No public API, R2, DB of existing news, or broadcast writes."""
-import asyncio, datetime as dt, hashlib, html, json, os, re, sqlite3, time
+import asyncio, datetime as dt, hashlib, html, json, os, re, sqlite3, time, fcntl
 import urllib.request, urllib.parse, urllib.error
 from pathlib import Path
 from collections import Counter
@@ -57,21 +57,42 @@ def accept(db,r,names,now,stats):
     ident=str(r.get("id") or "")
     created=ts(r.get("created_at"))
     syms=sorted(set(str(x).upper() for x in r.get("symbols",[]) if str(x).upper() in names))
-    if not ident or not title or not created or created<now-DAY or created>now+300 or not syms:
-        stats["out_of_scope"]+=1;return
+    if not ident or not title or not created:
+        stats["invalid_article"]+=1;return
+    if created<now-DAY or created>now+300:
+        stats["out_of_window"]+=1;return
+    if not syms:
+        stats["outside_top100"]+=1;return
     if EXCLUDE.search(title):stats["existing_category"]+=1;return
     summary=clean(r.get("summary"));body=clean(r.get("content"))
     if not summary and not body:stats["no_content"]+=1;return
     url=str(r.get("url") or "")
     if len(url)>2048 or not url.startswith("https://"):url=""
     fingerprint=digest(norm(title))
-    obj={"ticker":syms[0],"name":names[syms[0]],"headline":title[:240],"summary":summary[:300],"body":body[:250]}
+    obj={"ticker":syms[0],"tickers":syms,"name":names[syms[0]],"headline":title[:240],"summary":summary[:300],"body":body[:250]}
     try:
         db.execute("INSERT INTO news VALUES(?,?,?,?,?,?,?,?,?,?,?)",(ident,fingerprint,url,created,syms[0],title[:300],"queued",json.dumps(obj,ensure_ascii=False),None,None,now));db.commit()
         stats["queued"]+=1
     except sqlite3.IntegrityError:db.rollback();stats["duplicate"]+=1
+def own_news(stats):
+    try:
+        data=json.loads(OWN.read_text())
+        rows=data.get("news",[])
+        if not isinstance(rows,list):raise ValueError("invalid_news")
+        stats["own_news_rows_read"]=len(rows)
+        return [r for r in rows if isinstance(r,dict) and ts(r.get("published_at"))>time.time()-DAY]
+    except (OSError,ValueError,TypeError):
+        stats["own_news_read_unavailable"]+=1
+        return []
+def cross_match(rows,tickers,title,keyword,category):
+    symbols=set(tickers)
+    for r in rows:
+        if not symbols.intersection(r.get("tickers") or []):continue
+        if norm(title) and norm(title)==norm(r.get("title") or ""):return True
+        if r.get("category")==category and norm(keyword) and norm(keyword)==norm(r.get("keyword") or ""):return True
+    return False
 def process(db,groq,stats):
-    rows=db.execute("SELECT id,input FROM news WHERE status='queued' AND created>? ORDER BY created DESC LIMIT 5",(time.time()-DAY,)).fetchall()
+    rows=db.execute("SELECT id,input FROM news WHERE status='queued' AND created>? ORDER BY created ASC LIMIT 5",(time.time()-DAY,)).fetchall()
     if not rows:return
     while rows:
         inputs=[dict(json.loads(x[1]),id=i+1) for i,x in enumerate(rows)]
@@ -81,6 +102,7 @@ def process(db,groq,stats):
         if amount<=MINUTE_TOKENS:break
         rows.pop()
     if not rows:return
+    existing=own_news(stats)
     now=time.time();usage_id=reserve(db,amount,now)
     if usage_id is None:stats["budget_blocked"]+=1;return
     # Mark before request: no automatic retry of an uncertain or billed call.
@@ -109,6 +131,7 @@ def process(db,groq,stats):
                     event=digest(inp["ticker"]+"|"+str(cat)+"|"+norm(keyword))
                     prior=db.execute("SELECT 1 FROM news WHERE event=? AND status='private_ready' AND created>?",(event,time.time()-DAY)).fetchone()
                     state="review_duplicate" if prior else "private_ready"
+                    if cross_match(existing,inp.get("tickers") or [inp["ticker"]],title,keyword,cat):state="review_existing_news"
             db.execute("UPDATE news SET status=?,result=?,event=? WHERE id=?",(state,json.dumps(x,ensure_ascii=False),event,ident))
             stats[state]+=1
             log("PRIVATE_RESULT",{"ticker":inp["ticker"],"status":state,"category":cat,"keyword":keyword,"title":title})
@@ -123,7 +146,7 @@ def catchup(db,names,key,secret,stats):
     now=time.time()
     # Bounded initial recovery window, not an ongoing polling source.
     q={"start":dt.datetime.fromtimestamp(now-3600,dt.timezone.utc).isoformat(),"end":dt.datetime.fromtimestamp(now,dt.timezone.utc).isoformat(),"limit":50,"include_content":"true","sort":"desc"}
-    for _ in range(3):
+    for _ in range(6):
         req=urllib.request.Request("https://data.alpaca.markets/v1beta1/news?"+urllib.parse.urlencode(q),headers={"APCA-API-KEY-ID":key,"APCA-API-SECRET-KEY":secret,"Accept":"application/json"})
         with urllib.request.urlopen(req,timeout=10) as res:d=json.load(res)
         for r in d.get("news",[]):stats["rest_received"]+=1;accept(db,r,names,now,stats)
@@ -165,13 +188,17 @@ def selftest():
     accept(db,dict(r,id=124),{"AAPL":"애플"},n,s)
     accept(db,dict(r,id=125,headline="Analyst upgrades Apple"),{"AAPL":"애플"},n,s)
     accept(db,dict(r,id=126,symbols=["XYZ"]),{"AAPL":"애플"},n,s)
-    assert s==Counter(queued=1,duplicate=2,existing_category=1,out_of_scope=1),s
+    assert s==Counter(queued=1,duplicate=2,existing_category=1,outside_top100=1),s
+    prior=[{"tickers":["AAPL"],"category":"제품","title":"예제","keyword":"앱스토어 검토"}]
+    assert cross_match(prior,["AAPL"],"다른 제목","앱스토어 검토","제품")
+    assert not cross_match(prior,["AAPL"],"다른 제목","앱스토어 출시","제품")
+    assert not cross_match(prior,["MSFT"],"다른 제목","앱스토어 검토","제품")
     assert reserve(db,6300,n) is not None
     assert reserve(db,100,n+1) is None
     assert reserve(db,6500,n+61) is None
     db.execute("DELETE FROM usage");db.execute("INSERT INTO usage(at,reserved) VALUES(?,?)",(n-100,159999));db.commit()
     assert reserve(db,10,n) is None
-    log("PRIVATE_SELFTEST",{"duplicate":True,"excluded_category":True,"top100":True,"minute_cap":True,"daily_cap":True})
+    log("PRIVATE_SELFTEST",{"duplicate":True,"excluded_category":True,"top100":True,"minute_cap":True,"daily_cap":True,"cross_source_exact_match":True})
 def main():
     selftest()
     key=first("APCA_API_KEY_ID","ALPACA_API_KEY_ID","ALPACA_API_KEY","ALPACA_KEY_ID","ALPACA_KEY")
@@ -183,11 +210,17 @@ def main():
     if ROOT.is_symlink() or ROOT.stat().st_mode & 0o077:raise SystemExit("private_directory_permissions")
     path=ROOT/"pilot.sqlite3"
     if path.is_symlink():raise SystemExit("private_db_symlink")
+    lockpath=ROOT/"pilot.lock"
+    fd=os.open(lockpath,os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+    try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    except BlockingIOError:raise SystemExit("private_pilot_already_running")
     db=connect_db(path);stats=Counter()
+    log("PRIVATE_BEFORE",{"stored":dict(db.execute("SELECT status,count(*) FROM news GROUP BY status")),"usage_24h":db.execute("SELECT count(*),coalesce(sum(reserved),0),coalesce(sum(actual),0) FROM usage WHERE at>?",(time.time()-DAY,)).fetchone()})
     names=ranking()
     catchup(db,names,key,secret,stats)
-    asyncio.run(stream(db,key,secret,stats,35))
+    asyncio.run(stream(db,key,secret,stats,65))
     process(db,groq,stats)
     log("PRIVATE_PILOT",{"counts":dict(stats),"stored":dict(db.execute("SELECT status,count(*) FROM news GROUP BY status")),"published":False,"state_permissions":oct(path.stat().st_mode&0o777)})
-    db.close()
+    log("PRIVATE_BUDGET_TOTAL",dict(zip(("requests","reserved","actual"),db.execute("SELECT count(*),coalesce(sum(reserved),0),coalesce(sum(actual),0) FROM usage WHERE at>?",(time.time()-DAY,)).fetchone())))
+    db.close();os.close(fd)
 if __name__=="__main__":main()
