@@ -24,16 +24,10 @@
 .gnw-search svg { width:18px; height:18px; color:var(--gtp-muted); flex-shrink:0; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
 .gnw-search input { flex:1; width:100%; min-width:0; height:100%; background:none; color:var(--gtp-text); border:0; outline:0; font-size:15px; line-height:18px; font-family:inherit; }
 .gnw-search input::placeholder { color:var(--gtp-muted); }
-.gnw-close { flex:0 0 26px; width:26px; height:26px; display:flex; align-items:center; justify-content:center; padding:4px; border:0; border-radius:0; background:transparent; color:var(--gtp-muted); cursor:pointer; }
-.gnw-close:hover,.gnw-close:focus-visible { color:var(--gtp-text); background:var(--gtp-hover); outline:none; }
-.gnw-close svg { width:17px; height:17px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; }
 
 .gnw-tabbar { position:relative; display:flex; align-items:center; width:100%; height:32px; min-height:32px; margin:0 0 6px; }
 /* 전체 doubles as the drag handle: press and drag it to move the widget. */
 .gnw-category[data-widget-drag-handle] { touch-action:none; }
-/* Close sits inside the 시장 box, top-right, like the 업종 widget. */
-.gnw-tabbar > .gnw-close { position:absolute; z-index:2; top:2px; right:2px; width:16px; height:16px; padding:0; font-size:13px; line-height:16px; background:transparent; color:var(--gtp-muted); }
-.gnw-tabbar > .gnw-close:hover,.gnw-tabbar > .gnw-close:focus-visible { color:var(--gtp-text); background:transparent; }
 .gnw-categories { display:flex; flex:1 1 auto; flex-wrap:nowrap; min-width:0; gap:6px; margin:0; }
 .gnw-category { display:flex; align-items:center; justify-content:center; flex:1 1 0; min-width:0; height:32px; min-height:32px; box-sizing:border-box; text-align:center; padding:0 10px; background:var(--gtp-surface); color:var(--gtp-muted); border:0; border-radius:0; font-size:15px; line-height:20px; font-weight:500; white-space:nowrap; cursor:pointer; }
 .gnw-category:hover { background:var(--gtp-hover); color:var(--gtp-text); }
@@ -164,9 +158,9 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 
 
 /* Keep the category row clean: only the compact three-dot settings icon is visible. */
-.gnw-categories { padding-right:48px; box-sizing:border-box; }
+.gnw-categories { padding-right:30px; box-sizing:border-box; }
 .gnw-broadcast-settings {
-  position:absolute; top:3px; right:20px; z-index:40;
+  position:absolute; top:3px; right:2px; z-index:40;
   display:flex; align-items:center; justify-content:center;
 }
 .gnw-settings-toggle {
@@ -256,8 +250,13 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
   position:relative; top:auto; right:auto; margin-left:auto;
 }
 @media (max-width:760px) {
-  .gnw-categories { gap:6px; padding-right:48px; }
+  .gnw-categories { gap:6px; padding-right:30px; }
   .gnw-category { padding:0 2px; font-size:13px; }
   .gnw-broadcast-menu { width:286px; }
   .gnw-broadcast-voice-row { grid-template-columns:minmax(0,1fr) 72px; }
 }
+
+/* Same 32px header and controls as the schedule widget (shared gsc-head styles). */
+.central-widget-card--news-feed [data-gnw-root][hidden] { display:none !important; }
+.central-widget-card--news-feed .gnw-head [data-widget-drag-handle] { cursor:grab; touch-action:none; user-select:none; }
+.central-widget-card--news-feed .gnw-head:has([aria-expanded="false"]) { margin-bottom:0; }
