@@ -1,4 +1,4 @@
-"""Private continuous Alpaca news pilot. Never publishes to public endpoints."""
+"""Alpaca receiver; publication uses the separate operator-enabled exporter."""
 import asyncio, datetime as dt, hashlib, html, json, os, re, sqlite3, time, fcntl, signal
 import urllib.request, urllib.parse, urllib.error
 from pathlib import Path
@@ -184,6 +184,10 @@ async def processor(path,groq,stop):
     while not stop.is_set():
         try:await asyncio.to_thread(work_batch,path,groq)
         except Exception as e:log("PRIVATE_PROCESS_ERROR",type(e).__name__)
+        try:
+            from backend.us_alpaca_public_export import publish_if_changed
+            await asyncio.to_thread(publish_if_changed,path)
+        except Exception as e:log("ALPACA_EXPORT_ERROR",type(e).__name__)
         try:await asyncio.wait_for(stop.wait(),timeout=15)
         except asyncio.TimeoutError:pass
 async def stream_forever(path,key,secret,stop):
@@ -229,7 +233,7 @@ async def stream_forever(path,key,secret,stop):
                             db.execute("INSERT OR REPLACE INTO control VALUES('last_stream_seen',?)",(now,));db.commit()
                             since=now-60
                             if now-last_status>=60:
-                                log("PRIVATE_HEARTBEAT",{"connected":True,"metrics":dict(db.execute("SELECT key,value FROM metrics")),"stored":dict(db.execute("SELECT status,count(*) FROM news GROUP BY status")),"usage_24h":dict(zip(("requests","reserved","actual"),db.execute("SELECT count(*),coalesce(sum(reserved),0),coalesce(sum(actual),0) FROM usage WHERE at>?",(now-DAY,)).fetchone())),"published":False})
+                                log("PRIVATE_HEARTBEAT",{"connected":True,"metrics":dict(db.execute("SELECT key,value FROM metrics")),"stored":dict(db.execute("SELECT status,count(*) FROM news GROUP BY status")),"usage_24h":dict(zip(("requests","reserved","actual"),db.execute("SELECT count(*),coalesce(sum(reserved),0),coalesce(sum(actual),0) FROM usage WHERE at>?",(now-DAY,)).fetchone())),"publication_enabled":os.environ.get("ALPACA_PUBLIC_NEWS_ENABLED")=="true"})
                                 last_status=now
                             try:raw=await asyncio.wait_for(ws.recv(),5)
                             except asyncio.TimeoutError:raw="[]"
@@ -283,7 +287,7 @@ def main():
     try:
         db=connect_db(path)
         db.close()
-        log("PRIVATE_DAEMON_START",{"mode":"private","model":MODEL,"public_write":False,"state_permissions":oct(path.stat().st_mode&0o777)})
+        log("PRIVATE_DAEMON_START",{"mode":"private","model":MODEL,"publication_enabled":os.environ.get("ALPACA_PUBLIC_NEWS_ENABLED")=="true","state_permissions":oct(path.stat().st_mode&0o777)})
         asyncio.run(serve(path,key,secret,groq))
     finally:os.close(fd)
 if __name__=="__main__":main()

@@ -1,5 +1,5 @@
 [Unit]
-Description=ChartistMJ private Alpaca news evaluation (no public publication)
+Description=ChartistMJ Alpaca news receiver and separate site feed
 Wants=network-online.target
 After=network-online.target
 
@@ -8,6 +8,8 @@ Type=simple
 User=gaemigtp-news
 Group=gaemigtp-news
 EnvironmentFile=/etc/gaemigtp/news-worker.env
+EnvironmentFile=/var/lib/gaemigtp-news/r2.env
+Environment=ALPACA_PUBLIC_NEWS_ENABLED=true
 Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WorkingDirectory=/opt/gaemigtp-news/app
 ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_alpaca_private
