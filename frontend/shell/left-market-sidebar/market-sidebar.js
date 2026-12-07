@@ -418,7 +418,7 @@
       ];
       const approvedBitcoin = [
         ['MSTR', '스트래티지'], ['COIN', '코인베이스 글로벌'],
-        ['HOOD', '로빈후드', true]
+        ['HOOD', '로빈후드', true], ['IREN', '아이렌', true]
       ];
       const selectApprovedRoster = (roster, candidates) => {
         const bySymbol = new Map(candidates.filter(stock =>
