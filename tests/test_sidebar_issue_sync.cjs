@@ -781,12 +781,15 @@ test('semiconductor and bitcoin sector headings never render market AI issue tag
 });
 
 
-test('ETF heading hides only its mark and centers stacked name/change without changing stock tiles', () => {
+test('industry map removes stock ticker marks and gives the keyword line the full card width', () => {
   const css = fs.readFileSync('frontend/widgets/industry/industry-widget.css', 'utf8');
   assert.match(css, /#marketIndustryMap\.industry-map-list \.industry-map-row \.industry-map-sector\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\);\s*justify-content:\s*center;/);
   assert.match(css, /#marketIndustryMap\.industry-map-list \.industry-map-row \.industry-map-sector > \.industry-map-sector-logo\s*\{\s*display:\s*none;/);
   assert.match(css, /#marketIndustryMap\.industry-map-list \.industry-map-row \.industry-map-sector-name\s*\{\s*grid-column:\s*1;\s*grid-row:\s*1;\s*text-align:\s*center;/);
   assert.match(css, /#marketIndustryMap\.industry-map-list \.industry-map-row \.industry-map-sector-change\s*\{\s*grid-column:\s*1;\s*grid-row:\s*2;\s*justify-self:\s*center;/);
-  assert.match(css, /\.industry-map-stock-logo\.market-stock-logo,[\s\S]*?display:\s*flex;/);
-  assert.match(css, /\.industry-map-stock-change,[\s\S]*?grid-column:\s*3;\s*grid-row:\s*1;/);
+  assert.match(css, /#marketIndustryMap \.industry-map-stock \.industry-map-stock-logo\.market-stock-logo\s*\{\s*display:\s*none !important;/);
+  assert.match(css, /#marketIndustryMap\.industry-map-list \.industry-map-row \.industry-map-stock\s*\{\s*display:\s*grid;\s*grid-template-columns:\s*minmax\(0, 1fr\) auto;/);
+  assert.match(css, /#marketIndustryMap \.industry-map-stock-name\s*\{\s*grid-column:\s*1;/);
+  assert.match(css, /#marketIndustryMap \.industry-map-stock-change\s*\{\s*grid-column:\s*2;/);
+  assert.match(css, /inset:\s*auto 8px 4px 8px;/);
 });
