@@ -110,3 +110,33 @@ test('own tags of the last 24 hours rotate with the AI keywords', async () => {
   assert.deepEqual([...w.GaemiGTPUsNewsAi.keywordsFor('NVDA', now)], []);
   w.close();
 });
+
+test('all own stock categories use their actual keyword, excluding breaking news and absent keywords', async () => {
+  const now = Date.parse('2026-12-07T14:00:00Z');
+  const categories = ['계약','제품','재무','인수합병','법률','수급','움직임','일정','정책·규제'];
+  const rows = categories.map((category,i) => ({
+    source:'개미지티피', category, tickers:['AMZN'],
+    keyword:'사실형 키워드 '+i, issues:['다른 표시'],
+    published_at:new Date(now-(i+1)*60000).toISOString()
+  }));
+  const row = (keyword, source, category, tickers, minutes) => ({
+    keyword, source, category, tickers, published_at:new Date(now-minutes*60000).toISOString()
+  });
+  rows.push(
+    row('속보 키워드','FinancialJuice','계약',['AMZN'],1),
+    row('속보 분류','개미지티피','속보',['AMZN'],1),
+    row('다른 종목','개미지티피','제품',['TSLA'],1),
+    row('24시간 만료','개미지티피','제품',['AMZN'],1440),
+    row('미래 기사','개미지티피','제품',['AMZN'],-1),
+    row('','개미지티피','제품',['AMZN'],1),
+    row('사실형 키워드 0','개미지티피','제품',['AMZN'],30)
+  );
+  const w=await load(rows,[],now);
+  assert.deepEqual([...w.GaemiGTPUsNewsAi.keywordsFor('AMZN',now)],categories.map((_,i)=>'사실형 키워드 '+i));
+  const el=w.document.createElement('div');
+  w.document.body.append(el);
+  w.GaemiGTPUsNewsAi.renderKeyword(el,'TSLA');
+  assert.equal(el.querySelector('.ai-stock-keyword-text').textContent,'다른 종목');
+  assert.equal(el.querySelector('.ai-stock-keyword-age').textContent,'1분 전');
+  w.close();
+});
