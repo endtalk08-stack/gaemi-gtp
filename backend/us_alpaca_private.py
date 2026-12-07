@@ -3,7 +3,7 @@ import asyncio, datetime as dt, hashlib, html, json, os, re, sqlite3, time, fcnt
 import urllib.request, urllib.parse, urllib.error
 from pathlib import Path
 from collections import Counter
-from backend.us_alpaca_public_export import paragraphs, valid_profile, shared_profiles, cached_profiles
+from backend.us_alpaca_public_export import valid_profile, shared_profiles, cached_profiles
 
 MODEL="qwen/qwen3.8-27b"
 UA="gaemiGTP-ai-test/1.0"
@@ -99,12 +99,15 @@ def process(db,groq,stats):
     rows=db.execute("SELECT id,input FROM news WHERE status='queued' AND created>? ORDER BY created ASC LIMIT 3",(time.time()-DAY,)).fetchall()
     if not rows:return
     profiles={**cached_profiles(db), **shared_profiles(ROOT/"pilot.sqlite3")}
+    try:names=ranking()
+    except (OSError,ValueError,TypeError,KeyError):names={}
     while rows:
         inputs=[dict(json.loads(x[1]),id=i+1) for i,x in enumerate(rows)]
         for inp in inputs:
             syms=inp.get("tickers") or [inp["ticker"]]
             inp["company_profiles"]={s:profiles[s] for s in syms if s in profiles}
             inp["missing_profiles"]=[s for s in syms if s not in profiles]
+            inp["company_names"]={s:names.get(s,inp["name"] if s==inp["ticker"] else s) for s in syms}
         payload={"model":MODEL,"messages":[{"role":"system","content":PROMPT},{"role":"user","content":json.dumps(inputs,ensure_ascii=False)}],"max_completion_tokens":MAX_OUTPUT,"temperature":0.2,"reasoning_effort":"none","response_format":{"type":"json_object"},"stream":False}
         raw=json.dumps(payload,ensure_ascii=False).encode()
         amount=len(raw)+MAX_OUTPUT+256
