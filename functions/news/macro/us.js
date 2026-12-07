@@ -97,7 +97,7 @@ function wireFactIssue(rawTitle) {
 // Hide previously collected table posts while the collector rolls out its filter.
 function statisticalPost(raw) {
   if (raw?.source !== 'FinancialJuice') return false;
-  const pattern = /^(?:.{0,80}\brate decision probabilit(?:y|ies)|(?:30|60|90|120)[ -]day correlation matri(?:x|ces)|(?:commodit(?:y|ies)|fx|forex|(?:us|u\.s\.) (?:equity )?index futures|s&?p ?500(?: (?:index )?(?:stocks?|constituents?|components?))?) implied volatilit(?:y|ies)|.{0,60}금리\s*결정\s*확률|(?:30|60|90|120)일\s*상관(?:관계)?\s*행렬|(?:원자재|fx|미국 지수 선물|s&p 500 지수 내 주요 종목의)\s*내재\s*변동성)[. :–—-]*$/i;
+  const pattern = /^(?:.{0,80}\b(?:interest )?rate (?:decision )?probabilit(?:y|ies)|(?:30|60|90|120)[ -]day correlation matri(?:x|ces)|(?:commodit(?:y|ies)|fx|forex|(?:us|u\.s\.) (?:equity )?index futures|s&?p ?500(?: (?:index )?(?:(?:top|major) )?(?:stocks?|constituents?|components?))?) implied volatilit(?:y|ies)|.{0,60}금리\s*(?:결정\s*)?확률|(?:30|60|90|120)일\s*상관(?:관계)?\s*행렬|(?:원자재|fx|미국 지수 선물|s&p 500 (?:지수 내 )?주요 종목의)\s*내재\s*변동성)[. :–—-]*$/i;
   return [raw.title_en, raw.title].some(value => typeof value === 'string' &&
     pattern.test(value.replace(/^\s*FinancialJuice:\s*/i, '').trim()));
 }

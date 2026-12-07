@@ -310,3 +310,19 @@ test('macro feed excludes recurring FinancialJuice tables but preserves actual d
   const body=await(await macro({env})).json();
   assert.deepEqual(body.items.map(row=>row.id).sort(), ['macro:000000000000000b','macro:000000000000000c','macro:ffffffffffffffff'].sort());
 });
+
+
+test('rate probability labels without Decision are excluded in English and Korean', async () => {
+  const {onRequestGet:macro}=await import('../functions/news/macro/us.js');
+  const blocked=['SNB Rate Probabilities','Fed Interest Rate Probabilities','SNB 금리 확률',
+    '뉴질랜드 중앙은행 금리 확률','호주중앙은행(RBA) 금리 확률','일본은행 금리 확률',
+    '캐나다 중앙은행 금리 확률','영란은행 금리 확률','ECB 금리 확률','연준 금리 확률',
+    'S&P 500 Top Stocks Implied Volatility','S&P 500 주요 종목의 내재 변동성'];
+  const kept=['Fed keeps interest rates unchanged','연준, 기준금리 동결',
+    'Traders price a 75% probability of a Fed rate cut','연준 금리 인하 확률 75%로 상승'];
+  const items=[...blocked,...kept].map((title,i)=>({id:i.toString(16).padStart(16,'0'),source:'FinancialJuice',category:'속보',title,title_en:title,
+    url:'https://www.financialjuice.com/News/'+i,published_at:'2026-12-07T06:00:00Z'}));
+  const env={DATA_R2:{get:async key=>key==='news/stocks/us/MACROFEED.json'?{json:async()=>({ok:true,items})}:null}};
+  const body=await(await macro({env})).json();
+  assert.deepEqual(body.items.map(row=>row.title),kept);
+});

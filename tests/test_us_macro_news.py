@@ -20,7 +20,10 @@ OLD = "Sun, 15 Nov 2026 14:00:00 GMT"
 
 class RulesTest(unittest.TestCase):
     def test_repeated_wire_tables_are_dropped_before_translation(self):
-        blocked = ["SNB Rate Decision Probabilities", "RBNZ Rate Decision Probabilities",
+        blocked = ["SNB Rate Probabilities", "Fed Interest Rate Probabilities",
+                   "SNB 금리 확률", "연준 금리 확률", "뉴질랜드 중앙은행 금리 확률",
+                   "S&P 500 Top Stocks Implied Volatility", "S&P 500 주요 종목의 내재 변동성",
+                   "SNB Rate Decision Probabilities", "RBNZ Rate Decision Probabilities",
                    "RBA Rate Decision Probabilities", "BoJ Rate Decision Probabilities",
                    "BoC Rate Decision Probabilities", "BoE Rate Decision Probabilities",
                    "ECB Rate Decision Probabilities", "Commodities Implied Volatility",
