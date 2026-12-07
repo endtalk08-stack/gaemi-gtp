@@ -1,6 +1,7 @@
 """US economic calendar: Korean names as the filter, number format, request pacing and daily cap."""
 import datetime as dt
 import io
+import json
 import tempfile
 import unittest
 import urllib.parse
@@ -428,3 +429,65 @@ class OwnNewsKeepTests(unittest.TestCase):
         self.assertEqual(sum(1 for n in state["news"] if n["category"] == "투자의견"), job.ANALYST_KEEP)
         self.assertEqual(ids[0], "a0")
         self.assertEqual(uploads[-1]["items"], state["news"])
+
+ 
+class AnalystTop100Test(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.state = Path(self.tmp.name) / "state.json"
+        self.ranking = Path(self.tmp.name) / "ranking.json"
+        self.uploads = []
+        self.calls = []
+        self.now = NOW
+        self.write_ranking("NVDA")
+        job.write_state({"day": NOW.astimezone(job.KST).date().isoformat(),
+                         "fetched_at": NOW.isoformat(), "earnings_fetched_at": NOW.isoformat(),
+                         "corp_fetched_at": NOW.isoformat(), "analyst_fetched_at": (NOW-dt.timedelta(hours=2)).isoformat(),
+                         "news": [self.old("keep", "NVDA"), self.old("drop", "HPE"),
+                                  {"id":"earn","category":"실적","tickers":["HPE"],"published_at":NOW.isoformat(),"title":"실적"}]}, self.state)
+
+    def old(self, key, ticker):
+        return {"id":key,"category":"투자의견","tickers":[ticker],"published_at":NOW.isoformat(),"title":"투자의견"}
+
+    def write_ranking(self, ticker):
+        rows = [{"rank":i,"symbol": "S%d" % i} for i in range(1,100)] + [{"rank":100,"symbol":ticker}]
+        self.ranking.write_text(json.dumps({"source":"kiwoom","market":"US","rank_type":"trading_value","items":rows}))
+
+    def fetch(self):
+        self.calls.append(True)
+        def item(ticker, name):
+            return {"id":"new-"+ticker,"provider":{"id":"tradingview"},"title":"Needham, "+name+" 투자의견 ‘매수’ 유지…목표주가 150달러→110달러 하향",
+                    "relatedSymbols":[{"symbol":"NASDAQ:"+ticker}],"published":int(self.now.timestamp())}
+        return [item("NVDA","엔비디아"),item("HPE","HPE")]
+
+    def run_job(self):
+        return job.run(self.now, fetcher=lambda n: [], earnings_fetcher=lambda n, symbols=None: [],
+                       analyst_fetcher=self.fetch, analyst_top100_path=self.ranking,
+                       translate_names=lambda names:names, state_path=self.state,
+                       upload=lambda payload,key:self.uploads.append((key,payload)))
+
+    def test_filter_new_and_existing_only_analyst_and_refresh_rank(self):
+        self.run_job()
+        rows = job.read_state(self.state)["news"]
+        self.assertEqual(len(self.calls),1)
+        self.assertEqual([r["tickers"] for r in rows if r["category"]=="투자의견"], [["NVDA"],["NVDA"]])
+        self.assertNotIn("drop",[r["id"] for r in rows])
+        self.assertEqual(next(r for r in rows if r["id"]=="earn"),{"id":"earn","category":"실적","tickers":["HPE"],"published_at":NOW.isoformat(),"title":"실적"})
+        self.write_ranking("HPE")
+        self.now += dt.timedelta(minutes=1)
+        self.run_job()
+        self.assertEqual(len(self.calls),1, "rank changes must not trigger an extra TradingView call")
+        self.assertEqual([r["id"] for r in job.read_state(self.state)["news"]],["earn"])
+
+    def test_missing_or_incomplete_ranking_skips_analyst_without_deleting_saved_news(self):
+        self.ranking.unlink()
+        before=job.read_state(self.state)["news"]
+        self.run_job()
+        self.assertEqual(self.calls,[])
+        self.assertEqual(job.read_state(self.state)["news"],before)
+        self.ranking.write_text('{"source":"kiwoom","market":"US","rank_type":"trading_value","items":[]}')
+        self.assertIsNone(job.analyst_top100_symbols(self.ranking))
+        self.run_job()
+        self.assertEqual(self.calls,[])
+        self.assertEqual(job.read_state(self.state)["news"],before)
