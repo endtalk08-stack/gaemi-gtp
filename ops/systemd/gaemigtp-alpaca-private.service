@@ -1,0 +1,29 @@
+[Unit]
+Description=ChartistMJ private Alpaca news evaluation (no public publication)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=gaemigtp-news
+Group=gaemigtp-news
+EnvironmentFile=/etc/gaemigtp/news-worker.env
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=/opt/gaemigtp-news/app
+ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_alpaca_private
+Restart=on-failure
+RestartSec=15
+TimeoutStopSec=45
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/gaemigtp-news/alpaca-private
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+MemoryMax=192M
+TasksMax=24
+
+[Install]
+WantedBy=multi-user.target
