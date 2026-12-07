@@ -132,20 +132,23 @@
   pointer-events: none;
 }
 
-/* ETF headings only: center the ticker mark beside the two stacked text lines.
-   Stock tiles keep their original three-column layout and keyword row. */
+/* ETF headings only: hide the ticker mark and center name/change in the full card.
+   Stock tiles keep their existing marks, three-column layout and keyword row. */
 #marketIndustryMap.industry-map-list .industry-map-row .industry-map-sector {
-  grid-template-columns: 32px minmax(0, max-content);
+  grid-template-columns: minmax(0, 1fr);
   justify-content: center;
   text-align: center;
 }
+#marketIndustryMap.industry-map-list .industry-map-row .industry-map-sector > .industry-map-sector-logo {
+  display: none;
+}
 #marketIndustryMap.industry-map-list .industry-map-row .industry-map-sector-name {
-  grid-column: 2;
+  grid-column: 1;
   grid-row: 1;
   text-align: center;
 }
 #marketIndustryMap.industry-map-list .industry-map-row .industry-map-sector-change {
-  grid-column: 2;
+  grid-column: 1;
   grid-row: 2;
   justify-self: center;
   text-align: center;
