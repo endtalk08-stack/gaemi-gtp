@@ -186,7 +186,7 @@ class AnalystTest(unittest.TestCase):
         self.assertEqual(r["title"], "B. 라일리 증권사가 지스케일러의 목표주가를 260달러에서 245달러로 5.8% 내렸다. 투자의견을 매수에서 중립으로 낮췄다.")
         self.assertEqual(r["summary"], "")
         self.assertEqual((r["category"], r["tickers"], r["keyword"]), ("투자의견", ["ZS"], "투자의견 하향"))
-        self.assertEqual(r["issues"], ["투자의견 중립 하향"])
+        self.assertEqual(r["issues"], ["목표주가 5.8% 하향"])
         r = job.build(item("BTIG, Marvell Technology 투자의견 ‘매수’ 유지…목표주가 10달러→12달러 상향", "NASDAQ:MRVL"))
         self.assertEqual(r["title"], "비티아이지 증권사가 마벨의 목표주가를 10달러에서 12달러로 20% 올렸다. 투자의견 매수는 유지했다.")
         r = job.build(item("Needham, MongoDB 투자의견 ‘매수’ 유지…목표주가 300달러→250달러 하향", "NASDAQ:MDB"))
@@ -201,6 +201,22 @@ class AnalystTest(unittest.TestCase):
         self.assertEqual(r["summary"], "")
         self.assertEqual(r["issues"], ["평균 목표주가 95.5달러 상향"])
         self.assertEqual(r["data_source"], "FactSet")
+
+    def test_target_price_move_takes_priority_over_rating_change(self):
+        r = job.build(item(
+            "Bernstein, Micron Technology 투자의견 ‘시장수익률 상회’→‘시장수익률’ 하향…목표주가 1,300달러→760달러 하향",
+            "NASDAQ:MU",
+        ))
+        self.assertEqual(r["issues"], ["목표주가 41.5% 하향"])
+        # The separate keyword field is intentionally unchanged in this scoped fix.
+        self.assertEqual(r["keyword"], "투자의견 하향")
+
+    def test_rating_only_change_remains_the_related_issue(self):
+        r = job.build(item(
+            "Bernstein, Micron Technology 투자의견 ‘시장수익률 상회’→‘시장수익률’ 하향",
+            "NASDAQ:MU",
+        ))
+        self.assertEqual(r["issues"], ["투자의견 시장수익률 하향"])
 
     def test_skips_small_caps_and_other_providers(self):
         self.assertIsNone(job.build(item("AXT Inc 12개월 목표주가 82.77달러로 하향, 상승 여력 128%", "NASDAQ:AXTI")))
