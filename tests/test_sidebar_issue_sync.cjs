@@ -725,10 +725,20 @@ test('industry map reuses shared AI news and expands only rows with stories', ()
   assert.ok(sidebarSource.includes('loader.renderKeyword(issue, symbol)'));
   assert.ok(sidebarSource.includes('gaemi:us-news-ai'));
   assert.ok(sidebarSource.includes("row.classList.toggle('industry-map-row-has-news'"));
-  // Only the line of three stocks holding a story grows; the other featured line stays one line.
+  // A keyword expands only the stock cards sharing its visual row.
   assert.ok(sidebarCss.includes('.industry-map-stocks > .industry-map-stock.industry-map-stock-news-line'));
   assert.ok(!sidebarCss.includes('industry-map-row-has-news .industry-map-stocks > .industry-map-stock'));
-  assert.ok(sidebarSource.includes("newsLines.has(Math.floor(index / 3))"));
+  assert.ok(sidebarSource.includes('newsLines.has(Math.floor(index / columns))'));
+});
+
+test('industry map adds a fourth stock column when its own width fits five market tiles', () => {
+  const wide = sidebarCss.match(/@container \(min-width: 932px\) \{([\s\S]*?)\n\}/)?.[1] || '';
+  assert.match(wide, /\.industry-map-row\s*\{\s*grid-template-columns:\s*repeat\(5, minmax\(0, 1fr\)\);/);
+  assert.match(wide, /\.industry-map-row \.industry-map-stocks\s*\{\s*grid-column:\s*span 4;\s*grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\);/);
+  assert.match(sidebarCss, /#marketIndustryMap\.industry-map-list\s*\{\s*container-type:\s*inline-size;/);
+  assert.match(sidebarCss, /\.industry-map-stocks\s*\{\s*display:\s*grid;\s*grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\);/);
+  assert.ok(sidebarSource.includes('(list.getBoundingClientRect?.().width || 0) >= 932 ? 4 : 3'));
+  assert.ok(sidebarSource.includes('new window.ResizeObserver'));
 });
 
 test('industry rows use whole-row pulse and honor reduced motion', () => {
