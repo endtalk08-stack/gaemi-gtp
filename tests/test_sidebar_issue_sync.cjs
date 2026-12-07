@@ -772,7 +772,7 @@ test('semiconductor and bitcoin sector headings never render market AI issue tag
 
 
 test('ETF heading layout centers its mark and stacked name/change without changing stock tiles', () => {
-  const css = fs.readFileSync(path.join(__dirname, '../frontend/widgets/industry/industry-widget.css'), 'utf8');
+  const css = fs.readFileSync('frontend/widgets/industry/industry-widget.css', 'utf8');
   assert.match(css, /#marketIndustryMap\.industry-map-list \.industry-map-row \.industry-map-sector\s*\{\s*grid-template-columns:\s*32px minmax\(0, max-content\);\s*justify-content:\s*center;/);
   assert.match(css, /#marketIndustryMap\.industry-map-list \.industry-map-row \.industry-map-sector-name\s*\{\s*grid-column:\s*2;\s*grid-row:\s*1;\s*text-align:\s*center;/);
   assert.match(css, /#marketIndustryMap\.industry-map-list \.industry-map-row \.industry-map-sector-change\s*\{\s*grid-column:\s*2;\s*grid-row:\s*2;\s*justify-self:\s*center;/);
