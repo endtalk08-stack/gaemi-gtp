@@ -45,7 +45,7 @@ test('24-hour boundary uses source publication time and keeps 13-hour-old issues
   w.close();
 });
 
-test('rolling labels show Korean publication time, yesterday and analysis fallback', async () => {
+test('rolling labels show only Korean time without yesterday or analysis prefixes', async () => {
   const now = Date.parse('2026-12-07T00:10:00Z'); // 09:10 KST
   const w = await load([], [], now);
   const el = w.document.createElement('div');
@@ -54,9 +54,9 @@ test('rolling labels show Korean publication time, yesterday and analysis fallba
   render({ tag: '목표주가 상향', at: '2026-12-07T00:00:00Z' });
   assert.equal(el.textContent, '09:00 목표주가 상향');
   render({ tag: '공급 계약', at: '2026-12-06T14:59:00Z' });
-  assert.equal(el.textContent, '어제 23:59 공급 계약');
+  assert.equal(el.textContent, '23:59 공급 계약');
   render({ tag: 'AI 수요', at: '2026-12-07T00:01:00Z', timeKind: 'analysis' });
-  assert.equal(el.textContent, '분석 09:01 AI 수요');
+  assert.equal(el.textContent, '09:01 AI 수요');
   render({ tag: '만료', at: '2026-12-06T00:10:00Z' });
   assert.equal(el.textContent, '');
   render({ tag: '미래', at: '2026-12-07T01:00:00Z' });

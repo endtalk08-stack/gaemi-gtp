@@ -759,7 +759,7 @@ test('stock keywords use generation time, representative tags, symbol matching a
   loader.renderKeyword(element, 'MU');
   now += 5000;
   tick();
-  assert.equal(element.textContent, '분석 18:59 메모리 수요');
+  assert.equal(element.textContent, '18:59 메모리 수요');
   now += 86400000;
   tick();
   assert.equal(element.textContent, '', 'stale cached data also expires');

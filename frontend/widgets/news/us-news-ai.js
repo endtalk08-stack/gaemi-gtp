@@ -259,16 +259,11 @@
   const keywordClock = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
   });
-  const keywordDay = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit'
-  });
-  function keywordLabel(entry, now) {
+  function keywordLabel(entry) {
     if (!entry) return '';
     const at = Date.parse(entry.at);
     if (!Number.isFinite(at)) return entry.tag;
-    const day = keywordDay.format(at) === keywordDay.format(now) ? '' : '어제 ';
-    const kind = entry.timeKind === 'analysis' ? '분석 ' : '';
-    return day + kind + keywordClock.format(at) + ' ' + entry.tag;
+    return keywordClock.format(at) + ' ' + entry.tag;
   }
 
   function paintKeyword(element, view, animate = false) {
@@ -279,7 +274,7 @@
         return Number.isFinite(at) && at <= now && now - at < KEYWORD_WINDOW;
       }).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
     const entry = keywords.length ? keywords[Math.floor(Date.now() / 5000) % keywords.length] : null;
-    const label = keywordLabel(entry, now);
+    const label = keywordLabel(entry);
     if (element.textContent === label && element.firstElementChild) return;
     const previous = element.firstElementChild;
     const line = document.createElement('span');
