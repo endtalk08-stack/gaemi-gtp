@@ -3,6 +3,17 @@ import datetime as dt, json, os, sys, urllib.parse, urllib.request
 from pathlib import Path
 sys.path.insert(0, "/opt/gaemigtp-news/app")
 from backend.kis_night_futures_feed import get_access_token, REST_BASE
+# Same credential file already used by the live quote service; no key is logged.
+import shlex
+try:
+    for line in Path("/var/lib/gaemigtp-news/kis.env").read_text().splitlines():
+        parts=shlex.split(line, comments=True)
+        for part in parts:
+            if "=" in part:
+                name,value=part.split("=",1)
+                if name in ("KIS_APP_KEY","KIS_APP_SECRET"): os.environ.setdefault(name,value)
+except (OSError, ValueError):
+    pass
 key, secret = os.getenv("KIS_APP_KEY","").strip(), os.getenv("KIS_APP_SECRET","").strip()
 print("KIS_CREDENTIALS_PRESENT=" + str(bool(key and secret)))
 if not key or not secret:
