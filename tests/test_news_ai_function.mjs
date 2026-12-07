@@ -329,3 +329,25 @@ test('rate probability labels without Decision are excluded in English and Korea
   const body=await(await macro({env})).json();
   assert.deepEqual(body.items.map(row=>row.title),kept);
 });
+
+test('own analyst English company names use existing Kiwoom names, preserving every other field', async () => {
+  const {onRequestGet:macro}=await import('../functions/news/macro/us.js');
+  const companies=[['RBLX','Roblox','로블록스'],['S','SentinelOne','센티넬원'],['VRT','Vertiv Holdings','버티브 홀딩스'],['CRCL','Circle Internet Group','써클 인터넷 그룹'],['MU','마이크론','마이크론 테크놀로지']];
+  const own=companies.map(([symbol,english],i)=>({id:i.toString(16).padStart(16,'0'),source:'개미지티피',category:'투자의견',title:'모건스탠리 증권사가 '+english+'의 목표주가를 50달러에서 68달러로 36% 올렸다. 투자의견 비중확대는 유지했다.',published_at:'2026-12-07T11:10:41Z',issues:['목표주가 36% 상향'],keyword:'목표가 상향',tickers:[symbol],summary:''}));
+  const wire={...own[0],id:'ffffffffffffffff',source:'FinancialJuice',category:'속보',url:'https://www.financialjuice.com/News/test',title_en:'Unmatched title'};
+  const other={...own[0],id:'eeeeeeeeeeeeeeee',category:'실적'};
+  const env=ranking=>({DATA_R2:{get:async key=>{
+    if(key.endsWith('TOP100.json')) return ranking?{json:async()=>({schema_version:1,source:'kiwoom',market:'US',rank_type:'trading_value',count:companies.length,items:companies.map(([symbol,,name],i)=>({symbol,name,rank:i+1}))})}:null;
+    return {json:async()=>({ok:true,items:key.endsWith('OWNNEWS.json')?[...own,other]:[wire]})};
+  }}});
+  const original=(await(await macro({env:env(false)})).json()).items;
+  const changed=(await(await macro({env:env(true)})).json()).items;
+  assert.equal(changed.length,original.length);
+  for(const row of changed){
+    const before=original.find(x=>x.id===row.id);
+    const match=companies.find(x=>x[0]===row.tickers[0]);
+    const expected=row.source==='개미지티피'&&row.category==='투자의견'&&match[0]!=='MU'
+      ? before.title.replace(match[1],match[2]):before.title;
+    assert.deepEqual(row,{...before,title:expected});
+  }
+});
