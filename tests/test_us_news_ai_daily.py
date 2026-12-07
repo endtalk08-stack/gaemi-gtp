@@ -392,7 +392,7 @@ class ApprovedPromptTest(unittest.TestCase):
         return {"rank": 1, "symbol": "ANT", "name": "앤스로픽", "price": 91.78, "change_pct": 2.8}
 
     def articles(self, stock, raw, now=None):
-        return [{"title": "앤트로픽 기업가치 전망", "url": "https://example.com/1", "_published": dt.datetime(2026, 12, 3, tzinfo=dt.timezone.utc),
+        return [{"title": "앤트로픽 기업가치 전망 나스닥100 편입 전망 실적 호조 목표가 상향", "url": "https://example.com/1", "_published": dt.datetime(2026, 12, 3, tzinfo=dt.timezone.utc),
                  "source": "x"}]
 
     def run_one(self, answers):
@@ -408,7 +408,8 @@ class ApprovedPromptTest(unittest.TestCase):
     def test_prompt_is_the_saved_approved_one(self):
         saved = json.loads(job.APPROVED_PROMPT_PATH.read_text(encoding="utf-8"))
         self.assertEqual((job.SYSTEM_PROMPT, job.RESPONSE_SCHEMA), (saved["system_prompt"], saved["response_schema"]))
-        self.assertIn("직접적인 이유를 1개~3개까지 명사구로 쓰세요.", job.SYSTEM_PROMPT)
+        self.assertIn("이유를 1개만, '주체 + 사건' 형태의 6~12자 명사구로 쓰세요.", job.SYSTEM_PROMPT)
+        self.assertIn("lines[0]을 반복하지 말고", job.SYSTEM_PROMPT)
         self.assertIn("한국어 뉴스 기사체로 답변하세요", job.SYSTEM_PROMPT)
         self.assertNotIn("source_ids에는", job.SYSTEM_PROMPT)   # rule 7 removed (owner 2026-12-06)
         self.assertNotIn("confidence", job.SYSTEM_PROMPT + json.dumps(job.RESPONSE_SCHEMA))
@@ -416,7 +417,7 @@ class ApprovedPromptTest(unittest.TestCase):
     def test_answer_with_a_reason_becomes_one_keyword_story(self):
         answer = json.loads((Path(__file__).parent / "fixtures" / "us_ai_ant_one_keyword_20261203.json").read_text(encoding="utf-8"))
         answer.pop("confidence", None)
-        answer["lines"] = ["폴리마켓에서 앤트로픽의 기업가치가 1조 7,500억 달러를 넘길 확률이 55%로 상승했다.",
+        answer["lines"] = ["폴리마켓에서 앤트로픽의 기업가치가 1조 7,500억 달러를 넘길 확률이 5%로 상승했다.",
                            "이 기대감이 나스닥100 편입 가능성을 높여 주가 상승으로 이어졌다.",
                            "앤트로픽은 AI 챗봇 및 모델을 개발하는 미국 AI 기업이다."]
         (status, result, articles, tokens, diag), _ = self.run_one([answer])
@@ -440,7 +441,7 @@ class ApprovedPromptTest(unittest.TestCase):
         (status, result, *_), calls = self.run_one([two])
         self.assertEqual((status, result["stories"][0]["tag"]), ("ok", "#목표가 상향"))   # first keyword is the tag
         self.assertEqual(result["stories"][0]["hashtags"], [])
-        self.assertEqual(result["approved"]["keywords"], ["목표가 상향", "b"])              # all kept
+        self.assertEqual(result["approved"]["keywords"], ["목표가 상향"])                   # one keyword only (owner 2026-12-07)
         bad = {"headline_keyword": "a", "keywords": [], "lines": ["x" * 9 + "다."] * 2, "source_ids": [1]}
         (status, *_), calls = self.run_one([bad, bad])
         self.assertEqual((status, len(calls)), ("invalid", 1))
@@ -455,6 +456,29 @@ class ApprovedPromptTest(unittest.TestCase):
         self.assertEqual((status, len(calls), diag["problems"]), ("invalid", 2, ["tone"]))
         (status, *_), calls = self.run_one([answer("했다.")])   # the stored profile line is not checked
         self.assertEqual((status, len(calls)), ("ok", 1))
+
+    def test_keyword_must_be_a_plain_event_found_in_the_cited_titles(self):
+        arts = [{"title": "엔비디아 분기보고서 제출 지연"}, {"title": "금값 상승"}]
+        self.assertTrue(job.keyword_in_titles("분기보고서 제출 지연", arts, [1]))
+        self.assertFalse(job.keyword_in_titles("엔비디아 주가 급락", arts, [1]))   # price words
+        self.assertFalse(job.keyword_in_titles("순매수금액", arts, []))              # flow word
+        self.assertFalse(job.keyword_in_titles("경제 성장 둔화", arts, [1]))         # not in the titles
+
+    def test_big_percent_is_dropped_but_business_numbers_stay(self):
+        self.assertTrue(job.percent_off(-1.5, ["브렌트유가 한 달 새 19% 하락했다."]))
+        self.assertFalse(job.percent_off(-1.5, ["주가가 1.5% 하락했다."]))
+        self.assertFalse(job.percent_off(2.0, ["매출이 55% 증가했다."]))
+
+    def test_failed_request_is_asked_once_more(self):
+        calls = []
+
+        def groq(message):
+            calls.append(message)
+            if len(calls) == 1:
+                raise RuntimeError("groq_http_429")
+            return {"keywords": []}, 5
+        self.assertEqual(job.ask_ai(groq, "m", sleeper=lambda s: None), ({"keywords": []}, 5))
+        self.assertEqual(len(calls), 2)
 
 
 if __name__ == "__main__":

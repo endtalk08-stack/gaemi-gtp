@@ -340,6 +340,7 @@ def from_approved(result, company_profile=None):
         word = str(word).replace("#", "").strip() if isinstance(word, str) else ""
         if word and word not in words:
             words.append(word)
+    words = words[:1]   # owner 2026-12-07: one keyword only
     keyword = words[0] if words else ""
     out = {"approved": {"headline_keyword": keyword, "keywords": words,
                         "lines": lines},
@@ -689,6 +690,45 @@ def publish_profiles(ai_profiles, manual, now, upload=None):
     return len(items)
 
 
+BAD_KEYWORD = re.compile(r"주가|상승|하락|급등|급락|폭등|폭락|반등|순매수|순매도|평균|거래량|이동평균")
+
+
+def keyword_in_titles(keyword, articles, source_ids):
+    """The keyword is a plain event: no price/flow/chart words, and all its words (2+ letters) are in the
+    titles of the cited articles (all given articles when none is cited). Owner 2026-12-07."""
+    if not keyword or BAD_KEYWORD.search(keyword):
+        return False
+    ids = [i for i in (source_ids or []) if type(i) is int and 1 <= i <= len(articles)]
+    titles = " ".join(articles[i - 1]["title"] for i in ids) if ids else " ".join(a["title"] for a in articles)
+    titles = titles.replace(" ", "").lower()
+    words = [w for w in re.split(r"[\s·,/]+", keyword) if len(w) >= 2]
+    return bool(words) and all(w.lower() in titles for w in words)
+
+
+def percent_off(change_pct, lines):
+    """A % figure far bigger than today's move (e.g. a month-long fall written as today's), business
+    figures (sales, profit...) excepted. Limit: the larger of 2 and 3x today's move."""
+    limit = max(2.0, 3 * abs(change_pct or 0))
+    for line in lines:
+        for clause in re.split(r"(?<!\d),(?!\d)|[，;\n]", line):
+            if BUSINESS_METRIC.search(clause):
+                continue
+            for number in re.findall(r"(\d+(?:\.\d+)?)\s*(?:%|퍼센트|프로)", clause):
+                if float(number) > limit:
+                    return True
+    return False
+
+
+def ask_ai(groq, message, sleeper=time.sleep):
+    """One request; a failed request (RuntimeError, e.g. groq_http_429) is asked once more after a pause."""
+    try:
+        return groq(message)
+    except RuntimeError as exc:
+        print("[us-news-ai] ai_request_failed=%s retry" % exc, flush=True)
+        sleeper(30)
+        return groq(message)
+
+
 def news_style(result, has_profile=False):
     """뉴스 기사체: the cause and effect lines (and the company line the AI wrote itself) end with "다."
 
@@ -717,11 +757,11 @@ def analyze_stock(stock, profiles, *, fetch=None, reader=None, groq=call_groq, n
         return "no_news", None, [], None, diagnostics
     message = build_user_message(stock, articles, profiles.get(stock["symbol"]))
     diagnostics["attempts"] = 1
-    result, tokens = groq(message)
+    result, tokens = ask_ai(groq, message)
     has_profile = bool(profiles.get(stock["symbol"]))
     if not news_style(result, has_profile):
         diagnostics["attempts"] = 2
-        result, more = groq(message)
+        result, more = ask_ai(groq, message)
         tokens = (tokens or 0) + (more or 0)
         if not news_style(result, has_profile):
             diagnostics["problems"] = ["tone"]
@@ -731,6 +771,13 @@ def analyze_stock(stock, profiles, *, fetch=None, reader=None, groq=call_groq, n
             and not result.get("keywords") and not result.get("lines")):
         # The prompt's "no reason in the articles" answer (empty lists): nothing is published.
         return "no_news", None, articles, tokens, diagnostics
+    if isinstance(result, dict) and "stories" not in result:
+        first = [k for k in (result.get("keywords") or []) if isinstance(k, str)]
+        lines = [l for l in (result.get("lines") or []) if isinstance(l, str)]
+        if (first and not keyword_in_titles(first[0].replace("#", "").strip(), articles, result.get("source_ids"))) \
+                or percent_off(stock.get("change_pct"), lines[:2]):
+            diagnostics["dropped"] = "keyword_or_number"
+            return "no_news", None, articles, tokens, diagnostics
     result = from_approved(result, profiles.get(stock["symbol"]))
     if isinstance(result, dict) and profiles.get(stock["symbol"]):
         result["company_profile"] = profiles[stock["symbol"]]
@@ -792,7 +839,7 @@ def run(now=None, *, top20=read_top20, analyze=analyze_stock, upload=upload_json
         try:
             status, result, articles, tokens, diagnostics = analyze(stock, intro_map(state["profiles"], manual))
         except Exception as exc:
-            print("[us-news-ai] %s error=%s" % (stock["symbol"], type(exc).__name__), flush=True)
+            print("[us-news-ai] %s error=%s %s" % (stock["symbol"], type(exc).__name__, str(exc)[:80]), flush=True)
             status, result, articles, tokens, diagnostics = "failed", None, [], None, None
         payload = stock_payload(stock, day, stock_time, status=status, result=result, articles=articles,
                                 tokens=tokens, diagnostics=diagnostics)
