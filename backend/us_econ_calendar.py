@@ -33,6 +33,7 @@ import urllib.request
 from pathlib import Path
 
 STATE_PATH = Path("/var/lib/gaemigtp-news/us-econ-calendar-state.json")
+ANALYST_TOP100_PATH = Path("/var/lib/gaemigtp-news/kiwoom-us-top100-news.json")
 OBJECT_KEY = "news/stocks/us/ECONCAL.json"
 API = "https://api.tradingviewapi.com/api/calendar/economic"
 EARNINGS_API = "https://api.tradingviewapi.com/api/calendar/earnings"
@@ -608,6 +609,47 @@ def new_earnings(previous, current, now):
     return out
 
 
+def analyst_top100_symbols(path=None):
+    """Read the same complete Kiwoom ranking used by the TOP100 widget; no API call.
+    Keep the last valid ranking during market closure. An invalid/missing file is
+    not permission to collect all US stocks.
+    """
+    try:
+        data = json.loads(Path(path or ANALYST_TOP100_PATH).read_text(encoding="utf-8"))
+        if (data.get("source"), data.get("market"), data.get("rank_type")) != ("kiwoom", "US", "trading_value"):
+            return None
+        rows = data["items"]
+        if not isinstance(rows, list) or len(rows) != 100:
+            return None
+        if sorted(row["rank"] for row in rows) != list(range(1, 101)):
+            return None
+        symbols = {str(row["symbol"]).strip().upper() for row in rows}
+        if len(symbols) != 100 or not all(re.fullmatch(r"[A-Z][A-Z0-9.-]{0,14}", symbol) for symbol in symbols):
+            return None
+        return symbols
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return None
+
+
+def analyst_in_top100(item, symbols):
+    tickers = item.get("tickers")
+    return isinstance(tickers, list) and any(str(t).strip().upper() in symbols for t in tickers)
+
+
+def prune_analyst_news(state, symbols, now, upload):
+    """Remove out-of-ranking analyst rows only, preserving every other row verbatim."""
+    if symbols is None or not isinstance(state.get("news"), list):
+        return 0
+    existing = state["news"]
+    kept = [row for row in existing if not isinstance(row, dict)
+            or row.get("category") != "투자의견" or analyst_in_top100(row, symbols)]
+    removed = len(existing) - len(kept)
+    if removed:
+        upload({"ok": True, "generated_at": now.isoformat(), "items": kept}, NEWS_KEY)
+        state["news"] = kept
+    return removed
+
+
 def add_news(state, fresh, now, upload):
     """Upsert by stable ID; publication time never changes when an article is enriched."""
     existing = state.get("news") if isinstance(state.get("news"), list) else []
@@ -899,7 +941,7 @@ def write_state(state, path=STATE_PATH):
 
 
 def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_path=STATE_PATH,
-        earnings_fetcher=fetch_earnings, analyst_fetcher=None):
+        earnings_fetcher=fetch_earnings, analyst_fetcher=None, analyst_top100_path=None):
     now = now or dt.datetime.now(dt.timezone.utc)
     state = read_state(state_path)
     day = now.astimezone(KST).date().isoformat()
@@ -915,6 +957,16 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
 
     changed_news = False
     changed_schedule = False
+    analyst_symbols = analyst_top100_symbols(analyst_top100_path)
+    # The minute timer already runs; synchronize existing analyst news with the
+    # latest complete ranking without touching the TradingView request cadence.
+    try:
+        removed = prune_analyst_news(state, analyst_symbols, now, upload)
+        if removed:
+            changed_news = True
+            print("[us-econ-calendar] analyst_top100_removed=%d" % removed, flush=True)
+    except Exception as exc:
+        print("[us-econ-calendar] analyst_top100_prune_error=%s" % type(exc).__name__, flush=True)
     # The minute timer only checks the saved schedule. No API is called unless a
     # full refresh is due or an individual event reaches its next poll offset.
     soon = upcoming_news(state, now)
@@ -1045,12 +1097,17 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
     # 3) Analyst news remains on its existing hourly cadence and is not part of
     # the event-time release polling path.
     if refresh_due(state, "analyst_fetched_at", "analyst_refresh_attempted_at", now):
-        if consume_request(state):
+        if analyst_symbols is None:
+            print("[us-econ-calendar] analyst_skip=top100_unavailable", flush=True)
+        elif consume_request(state):
             state["analyst_refresh_attempted_at"] = now.isoformat()
             try:
                 from backend import us_analyst_news
-                fresh_analyst = us_analyst_news.new_items(
+                candidates = us_analyst_news.new_items(
                     (analyst_fetcher or us_analyst_news.fetch)(), state, now)
+                fresh_analyst = [row for row in candidates if analyst_in_top100(row, analyst_symbols)]
+                print("[us-econ-calendar] analyst_top100 candidates=%d accepted=%d" %
+                      (len(candidates), len(fresh_analyst)), flush=True)
                 if fresh_analyst:
                     add_news(state, fresh_analyst, now, upload)
                     changed_news = True
