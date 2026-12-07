@@ -101,3 +101,26 @@ test('SOX and 10-year use dated KIS quotes; 2-year stays on Treasury and failed 
   assert.match(w.document.querySelector('[data-market-indicator-widget="sox"]').title,/재조회 중/);
   dom.window.close();
 });
+
+
+test('BTC market analysis appears on both currency widgets, not SOXX or IBIT', async () => {
+  const dom = new JSDOM(['btc-usd','btc-krw','qqq','sox','ibit','soxx'].map(id => '<article class="central-widget-card--kospi" data-central-widget-id="'+id+'"></article>').join(''), {url:'https://example.test',runScripts:'outside-only'});
+  const w = dom.window; w.setInterval = () => 0;
+  const now = new Date().toISOString();
+  const item = (asset, tag, at=now) => ({asset,status:'ok',generated_at:at,keywords:[tag]});
+  let items = [item('btc','기관 매수'),item('nasdaq','AI 투자'),item('sox','반도체 수요')];
+  w.GaemiGTPUsMacroNews = {load:async()=>[]};
+  w.fetch = async () => ({ok:true,json:async()=>({ok:true,items})});
+  w.eval(readFileSync('frontend/widgets/market-tags/market-tags.js','utf8'));
+  const tags = w.GaemiGTPMarketTags;
+  await tags.refresh();
+  const line = id => w.document.querySelector('[data-central-widget-id="'+id+'"] [data-market-tags]');
+  assert.equal(line('btc-usd').textContent,'기관 매수');
+  assert.equal(line('btc-krw').textContent,'기관 매수');
+  assert.equal(line('qqq').textContent,'AI 투자');
+  for(const id of ['sox','ibit','soxx']) assert.equal(line(id),null);
+  items = [item('btc','오래된 뉴스',new Date(Date.now()-25*3600000).toISOString())];
+  await tags.refresh();
+  assert.equal(line('btc-usd'),null); assert.equal(line('btc-krw'),null);
+  dom.window.close();
+});
