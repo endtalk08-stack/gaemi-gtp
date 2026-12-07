@@ -1,6 +1,8 @@
 """Recover the single previously verified merger article using the existing queue and AI processor."""
 import json, time, urllib.parse, urllib.request
 from collections import Counter
+import sys
+sys.path.insert(0, '/opt/gaemigtp-news/app')
 from backend.us_alpaca_private import ROOT, first, ranking, connect_db, accept, clean
 ident="138231584"
 names=ranking()
