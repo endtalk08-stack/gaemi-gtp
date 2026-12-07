@@ -150,11 +150,21 @@ STATISTICAL_POST = re.compile(
     r"[. :–—-]*$", re.I)
 
 
+# FJ order-imbalance dashboard updates are not breaking news. Keep real
+# reporting about trade, supply or demand imbalances.
+ORDER_IMBALANCE_POST = re.compile(
+    r"^(?:(?:FJ(?:['’]s)?|MOC|MO[O]|NYSE|Nasdaq|market[ -]on[ -](?:close|open)|(?:buy|sell|order))\s*[-:：]?\s*(?:(?:market|order|매수|매도|주문)\s+)?(?:imbalance[s]?|불\s*균\s*형)|(?:매수|매도|주문|장\s*마감|장\s*시작|시장\s*마감)\s*(?:주문\s*)?불\s*균\s*형|imbalance[s]?\s*[:：]|불\s*균\s*형\s*[:：])",
+    re.I)
+
+
 def statistical_post(row):
     if row.get("source") != "FinancialJuice":
         return False
-    return any(STATISTICAL_POST.fullmatch(news_rules.strip_title(clean(row.get(key) or "")))
-               for key in ("title_en", "title"))
+    for key in ("title_en", "title"):
+        title = news_rules.strip_title(clean(row.get(key) or ""))
+        if STATISTICAL_POST.fullmatch(title) or ORDER_IMBALANCE_POST.match(title):
+            return True
+    return False
 
 
 def parse_feed(raw, source, category, rule, now, summary=False):
