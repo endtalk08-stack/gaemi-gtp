@@ -737,7 +737,7 @@ test('daily TradingView chart moves across panels and saves a bounded size witho
   dom.window.close(); next.dom.window.close();
 });
 
-test('news and schedule share the same header, and collapsing news preserves its mounted body and controls', () => {
+test('news and schedule share the same header, and collapsing news preserves its mounted body and controls', async () => {
   const dom = new JSDOM(readFileSync('frontend/index.html','utf8'), {url:'https://example.test',runScripts:'outside-only'});
   const w=dom.window; w.setInterval=()=>0; w.fetch=async()=>({ok:false});
   w.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1','true');
@@ -761,5 +761,6 @@ test('news and schedule share the same header, and collapsing news preserves its
   toggle.click(); assert.equal(body.hidden,false); assert.equal(toggle.getAttribute('aria-expanded'),'true');
   header.querySelector('[data-news-close]').click(); assert.equal(dock.isActive('news-feed'),false);
   assert.equal(dock.isActive('schedule'),true);
+  await new Promise(resolve => setTimeout(resolve, 30)); // let mocked news/calendar refreshes settle before closing the DOM
   dom.window.close();
 });
