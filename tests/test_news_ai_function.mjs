@@ -351,3 +351,32 @@ test('own analyst English company names use existing Kiwoom names, preserving ev
     assert.deepEqual(row,{...before,title:expected});
   }
 });
+
+test('Alpaca feed is isolated and opt-in, ignores unapproved, expired and duplicate articles', async () => {
+  const {onRequestGet: macro}=await import('../functions/news/macro/us.js');
+  const now = new Date().toISOString();
+  const existing={id:'aaaaaaaaaaaaaaaa',source:'개미지티피',category:'제품',title:'기존 뉴스',published_at:now,tickers:['AAPL'],url:''};
+  const article={id:'bbbbbbbbbbbbbbbb',source:'개미지티피',category:'움직임',title:'테스트용 사건',summary:'테스트 문장입니다. 실제 기사가 아닙니다.',keyword:'가상 합병 협상 종료',issues:['가상 합병 협상 종료'],published_at:now,tickers:['TSLA'],url:'https://example.invalid/private'};
+  const requested=[];
+  const env=(enabled,approved,broken=false)=>({
+    ALPACA_PUBLIC_NEWS_ENABLED:enabled,DATA_R2:{get:async key=>{
+      requested.push(key);
+      if(key.endsWith('/MACROFEED.json'))return {json:async()=>({ok:true,items:[]})};
+      if(key.endsWith('/OWNNEWS.json'))return {json:async()=>({ok:true,items:[existing]})};
+      if(key.endsWith('/ALPACAOWN.json')){
+        if(broken)throw new Error('unavailable');
+        return {json:async()=>({ok:true,publication_authorized:approved,items:[article,article,existing,{...article,id:'cccccccccccccccc',published_at:new Date(Date.now()-172800000).toISOString()}]})};
+      }
+      return null;
+    }}
+  });
+  const get=async e=>(await macro({env:e})).json();
+  assert.deepEqual((await get(env(undefined,true))).items.map(x=>x.id),['macro:'+existing.id]);
+  assert.equal(requested.some(k=>k.endsWith('/ALPACAOWN.json')),false);
+  assert.equal((await get(env('true',false))).items.length,1);
+  assert.equal((await get(env('true',true,true))).items.length,1);
+  const body=await get(env('true',true));
+  assert.equal(body.items.length,2);
+  const added=body.items.find(x=>x.id==='macro:'+article.id);
+  assert.deepEqual([added.category,added.keyword,added.tickers,added.url],['움직임','가상 합병 협상 종료',['TSLA'],'']);
+});
