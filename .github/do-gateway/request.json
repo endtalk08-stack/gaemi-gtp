@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/kiwoom_us_live_prices.py","target":"backend/kiwoom_us_live_prices.py"}
+{"operation":"run","path":"ops/do-gateway/read_berkshire_state_20261208.py","request_id":"postdeployread20261208","timeout":60}
