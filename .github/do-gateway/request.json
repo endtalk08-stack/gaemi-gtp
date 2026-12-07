@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"ops/systemd/gaemigtp-alpaca-private.service","target":"ops/systemd/gaemigtp-alpaca-private.service"}
+{"operation":"restart","unit":"gaemigtp-alpaca-private.service"}
