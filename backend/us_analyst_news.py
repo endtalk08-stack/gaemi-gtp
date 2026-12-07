@@ -209,8 +209,7 @@ def consensus_body(name, price, up, upside):
 
 
 def one_issue(act, rating_to, rating_from, p0, p1, pact):
-    """The ONE 관련 이슈 of an analyst news item: what changed, with the numbers.
-    A rating change beats a target-price change, which beats a new rating, which beats a hold."""
+    """Choose the most concrete change: target-price move, then rating action, then hold/new rating."""
     rating_to, rating_from = (rating_to or "").strip(), (rating_from or "").strip()
     target = ""
     if p1 and pact in ("상향", "하향"):
@@ -221,10 +220,12 @@ def one_issue(act, rating_to, rating_from, p0, p1, pact):
             target = "목표주가 %s달러 %s" % (p1, pact)
     elif p1 and pact in ("유지", "제시"):
         target = "목표주가 %s달러 %s" % (p1, pact)
-    if act in ("상향", "하향") and (rating_to or rating_from):
-        return "투자의견 %s %s" % (rating_to or rating_from, act)
+    # When both a target price and a rating change, the quantified target-price
+    # move is the more informative related issue (e.g. 41.5% target cut).
     if target and pact in ("상향", "하향"):
         return target
+    if act in ("상향", "하향") and (rating_to or rating_from):
+        return "투자의견 %s %s" % (rating_to or rating_from, act)
     if act == "신규":
         return "신규 투자의견 %s" % (rating_from or rating_to)
     if act == "유지" and (rating_from or rating_to):
