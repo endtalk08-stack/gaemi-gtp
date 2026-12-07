@@ -448,9 +448,9 @@
 }
 .central-widget-card--tv-chart .tradingview-widget-container,
 .central-widget-card--tv-chart .tradingview-widget-container__widget { position: absolute; inset: 0; height: 100%; }
-.central-widget-card--tv-daily { height: 180px; min-height: 180px; } /* 시세 카드 두 줄(86 + 8 + 86) 높이, 오른쪽 두 칸 */
+/* Daily chart has its own adjustable frame below. */
 .central-widget-card--tv-chart > .central-widget-card__close--overlay { z-index: 3; }
-.central-widget-dock__body:has(.central-widget-card--tv-chart) > .central-widget-card--news-caption { grid-column: 1 / -3; }
+.central-widget-dock__body:has(> .central-widget-card--tv-chart:not(.central-widget-card--tv-daily)) > .central-widget-card--news-caption { grid-column: 1 / -3; }
 /* 차트 iframe이 마우스를 가져가서 위쪽 띠를 잡아야 끌어서 옮길 수 있다. */
 .central-widget-card__tv-drag { position: absolute; top: 0; left: 0; right: 32px; height: 34px; z-index: 2; cursor: grab; }
 body.gaemi-widget-dragging .central-widget-card--tv-chart iframe { pointer-events: none; }
@@ -502,3 +502,69 @@ body.gaemi-widget-dragging .central-widget-card--tv-chart iframe { pointer-event
   white-space: nowrap;
   flex-shrink: 0;
 }
+
+/* Only the daily TradingView widget is resizable; the mini chart stays unchanged. */
+.central-widget-card.central-widget-card--tv-daily {
+  box-sizing: border-box;
+  grid-column: span var(--daily-chart-span, 2);
+  grid-row: auto;
+  width: min(100%, var(--daily-chart-width, 360px));
+  max-width: 100%;
+  min-width: 0;
+  height: var(--daily-chart-height, 320px);
+  min-height: 180px;
+  max-height: 1400px;
+  align-self: start;
+  justify-self: start;
+  flex-shrink: 0;
+  padding: 0;
+  overflow: hidden;
+}
+[data-portable-widget-slot] > .central-widget-card--tv-daily {
+  grid-column: 1 / -1;
+  grid-row: auto;
+  max-width: 100%;
+}
+.central-widget-card--tv-daily > .central-widget-card__daily-drag {
+  position: absolute;
+  inset: 0 30px auto 0;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gtp-muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  z-index: 2;
+}
+.central-widget-card--tv-daily > .central-widget-card__daily-drag:active { cursor: grabbing; }
+.central-widget-card--tv-daily > .tradingview-widget-container {
+  inset: 26px 0 12px;
+  height: auto;
+  width: 100%;
+}
+.central-widget-card--tv-daily .tradingview-widget-container__widget {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.central-widget-card--tv-daily > .central-widget-card__daily-resize {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  padding: 0;
+  background: linear-gradient(135deg, transparent 49%, var(--gtp-muted) 50%, var(--gtp-muted) 55%, transparent 56%, transparent 67%, var(--gtp-muted) 68%, var(--gtp-muted) 73%, transparent 74%);
+  cursor: nwse-resize;
+  touch-action: none;
+  z-index: 4;
+}
+.central-widget-card__daily-resize:focus-visible { outline: 1px solid var(--gtp-text); }
+body.gaemi-daily-chart-resizing { cursor: nwse-resize; user-select: none; }
+body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-events: none; }
