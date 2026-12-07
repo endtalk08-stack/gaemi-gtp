@@ -44,6 +44,13 @@ def _parse_price_event(message, selected):
                 if raw == candidate + "." + exchange or raw == exchange + ":" + candidate:
                     symbol = candidate
                     break
+        # Kiwoom's ranking uses BRKB; class-B share aliases must resolve
+        # only to the registered NYSE BRKB, never to class A or another venue.
+        if not symbol and selected.get("BRKB") == "NY":
+            for alias in ("BRK.B", "BRK-B"):
+                if raw in (alias, alias + ".NY", "NY:" + alias):
+                    symbol = "BRKB"
+                    break
         if not symbol:
             continue
         fields = item.get("values")
@@ -233,6 +240,8 @@ async def run_qqq_fe_stream(
                                   "reference_close_date": close_date,
                                   "high": high, "low": low})
                         if symbol not in seen_symbols:
+                            if symbol == "BRKB":
+                                print("KIWOOM_BRKB_FIRST_FE_TICK", flush=True)
                             seen_symbols.add(symbol)
                             if len(seen_symbols) in (1, 2, 10, 20, 40, 60):
                                 print("KIWOOM_FE_DISTINCT_TICKS=" + str(len(seen_symbols)), flush=True)
@@ -304,6 +313,11 @@ async def run_qqq_fe_stream(
                                     for early in early_frames:
                                         publish(early)
                                     print("KIWOOM_INDUSTRY_STOCK_FE_REGISTERED=" + str(len(industry_registered)), flush=True)
+                                    print("KIWOOM_BRKB_FE_MEMBERSHIP=" + json.dumps({
+                                        "industry": wanted_industry.get("BRKB"),
+                                        "group3": subscribed_industry.get("BRKB"),
+                                        "top20": ranked.get("BRKB"),
+                                    }, separators=(",", ":")), flush=True)
                                 else:
                                     print("KIWOOM_INDUSTRY_STOCK_FE_REGISTRATION_FAILED", flush=True)
                                     next_industry_check = loop.time() + 120
