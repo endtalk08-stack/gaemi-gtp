@@ -323,7 +323,8 @@ test('opening an article uses the existing news detail view', async (t) => {
   const aiItem = root.ownerDocument.defaultView.GaemiGTPUsNewsAi.newsItems().find(item => item.id === 'ai:MU');
   assert.deepEqual([...aiItem.issues], ['#중국 HBM 경쟁', '#장기 공급계약 확대', '#AI 메모리 수요']);
   assert.equal(root.querySelector('.gnw-article-body h4'), null, 'AI body has no article-title label');
-  assert.equal(root.querySelector('.gnw-stock-name').textContent, 'MU');
+  assert.equal(root.querySelector('.gnw-stock-name').textContent, '마이크론 테크놀로지');
+  assert.equal(root.querySelector('.gnw-stock-ticker').textContent, 'MU');
   assert.equal(root.querySelector('.gnw-stock-intro').textContent, '마이크론은 메모리 반도체를 만드는 회사예요.');
   assert.equal(root.querySelector('.gnw-source-link'), null);        // own article: no source link
   assert.ok(!root.textContent.includes('왜 올랐을까'));
@@ -810,4 +811,21 @@ test('Bitcoin market AI appears only under 시장 and 전체, while SOX stays in
   select('업종'); assert.ok(!shown('btc')); assert.ok(shown('sox'));
   select('전체'); assert.ok(shown('btc')); assert.ok(shown('sox'));
   select('종목'); assert.ok(!shown('btc'));
+});
+
+test('related stocks display Korean names with small tickers, retaining unknown ticker and favorite identity', async t=>{
+  const {w,root}=await widget(t);
+  const prior=w.fetch;
+  let calls=0;
+  w.fetch=async (url,...args)=>url==='/market/us-top100'?(calls++,{ok:true,json:async()=>({ok:true,captured_at:'2026-12-07T10:00:00Z',items:[{symbol:'XYZNEW',name:'테스트 종목'}]})}):prior(url,...args);
+  w.GaemiGTPNewsWidget.setItems([{id:'related-names',title:'종목 뉴스',category:'종목',tickers:['$NVDA','$MU','$XYZNEW','$ZZZZ'],published_at:'2026-12-07T10:00:00Z'}]);
+  root.querySelector('[data-gnw-open="related-names"]').click();
+  await new Promise(resolve=>setTimeout(resolve,20));
+  const rows=[...root.querySelectorAll('.gnw-stock-item')];
+  assert.deepEqual(rows.map(r=>r.querySelector('.gnw-stock-name').textContent),['엔비디아','마이크론 테크놀로지','테스트 종목','ZZZZ']);
+  assert.deepEqual(rows.map(r=>r.querySelector('.gnw-stock-ticker')?.textContent||''),['NVDA','MU','XYZNEW','']);
+  assert.equal(rows[0].querySelector('[data-gnw-favorite]').dataset.gnwFavorite,'$NVDA');
+  rows[0].querySelector('[data-gnw-favorite]').click();
+  assert.equal(rows[0].querySelector('[data-gnw-favorite]').getAttribute('aria-pressed'),'true');
+  assert.equal(calls,1);
 });

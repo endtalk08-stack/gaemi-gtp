@@ -736,6 +736,94 @@
     return remaining || body;
   }
 
+  // Display-only fallback copied from the existing earnings/analyst Korean name tables.
+  // Current AI names and Kiwoom TOP100 names are preferred; never infer a company from a headline.
+  const RELATED_STOCK_NAMES = Object.freeze({
+    "AAPL": "애플", "ABBV": "애브비", "ABNB": "에어비앤비", "ABT": "애보트", "ACN": "액센츄어",
+    "ADAM": "아다마스 트러스트", "ADBE": "어도비", "ADI": "아날로그 디바이스", "ADSK": "오토데스크", "AEE": "애머런",
+    "AFYA": "아피야", "AHR": "아메리칸 헬스케어 REIT", "AKR": "아카디아 리얼티 트러스트", "ALB": "앨버말", "ALL": "올스테이트",
+    "AMAT": "어플라이드 머티리얼즈", "AMGN": "암젠", "AMTM": "아멘텀 홀딩스", "AMZN": "아마존", "ANET": "아리스타 네트웍스",
+    "ANT": "앤트로픽", "AORT": "아티비온", "APA": "APA 코퍼레이션", "APP": "앱러빈", "ARR": "아머 레지던셜 리츠",
+    "ASH": "애쉬랜드", "ASO": "아카데미 스포츠 앤 아웃도어스", "ATNM": "악티늄 파마슈티컬스", "AVA": "아비스타", "AVAV": "에어로바이런먼트",
+    "AVGO": "브로드컴", "AXON": "액손", "AZO": "오토존", "BA": "보잉", "BAC": "뱅크오브아메리카",
+    "BANC": "캘리포니아 은행", "BBOT": "브릿지바이오 온콜로지 테라퓨틱스", "BF.A": "브라운포먼", "BIRK": "버컨스톡 홀딩", "BKNG": "부킹홀딩스",
+    "BLK": "블랙록", "BOKF": "BOK 파이낸셜", "BRK.A": "버크셔 해서웨이", "BRK.B": "버크셔 해서웨이", "BRX": "브릭스모어 프로퍼티 그룹",
+    "C": "씨티그룹", "CADL": "캔델 테라퓨틱스", "CALC": "캘시메디카", "CAPR": "캐프리코 테라퓨틱스", "CASY": "케이시스 제너럴 스토어스",
+    "CAT": "캐터필러", "CBIO": "크레센트 바이오파마", "CDNS": "케이던스", "CEG": "컨스텔레이션 에너지", "CHH": "초이스 호텔스 인터내셔널",
+    "CHMI": "체리힐 모기지 인베스트먼트", "CNM": "코어 & 메인", "COGT": "코젠트 바이오사이언시스", "COIN": "코인베이스", "COLB": "컬럼비아 뱅킹 시스템",
+    "COMP": "컴패스", "COST": "코스트코", "CPA": "코파 홀딩스", "CPB": "캠벨", "CPT": "캠든 프로퍼티 트러스트",
+    "CQP": "셰니어 에너지 파트너스", "CRM": "세일즈포스", "CROX": "크록스", "CRWD": "크라우드스트라이크", "CRWV": "코어위브",
+    "CSCO": "시스코", "CUBE": "큐브스마트", "CVX": "셰브론", "DBI": "디자이너 브랜즈", "DC": "다코타 골드",
+    "DDOG": "데이터독", "DE": "디어", "DEI": "더글러스 에밋", "DELL": "델", "DG": "달러 제너럴",
+    "DIS": "디즈니", "DLTR": "달러트리", "DOC": "헬스피크 프로퍼티스", "DPZ": "도미노피자", "DRH": "다이아몬드락 하스피탈리티",
+    "DXCM": "덱스컴", "DYN": "다인 테라퓨틱스", "EGP": "이스트그룹 프로퍼티스", "EVRG": "에버지", "EW": "에드워즈 라이프사이언시스",
+    "EXE": "익스팬드 에너지", "EXR": "엑스트라 스페이스 스토리지", "FCNCA": "퍼스트 시티즌스 뱅크셰어스", "FHB": "퍼스트 하와이안", "FHN": "퍼스트 호라이즌",
+    "FRBT": "포브라이트", "FTNT": "포티넷", "FUN": "식스 플래그스 엔터테인먼트", "GE": "GE 에어로스페이스", "GH": "가단트 헬쓰",
+    "GILD": "길리어드", "GIS": "제너럴밀스", "GOOG": "알파벳", "GOOGL": "알파벳", "GOSS": "고사머 바이오",
+    "GPC": "제뉴인 파츠", "GPK": "그래픽 패키징 홀딩", "GPOR": "걸프포트 에너지", "GRRR": "고릴라 테크놀로지", "GS": "골드만삭스",
+    "H": "하얏트 호텔", "HD": "홈디포", "HGV": "힐튼 그랜드 베케이션스", "HIMS": "힘스 & 허즈", "HLT": "힐튼 월드와이드 홀딩스",
+    "HMR": "하이드마 마리타임", "HON": "하니웰", "HOOD": "로빈후드", "HPP": "허드슨 퍼시픽 프로퍼티즈", "HST": "호스트 호텔스 & 리조트",
+    "HYMC": "하이크로프트 마이닝 홀딩", "IBP": "인스톨드 빌딩 프로덕츠", "IDYA": "아이디야 바이오사이언스", "INTC": "인텔", "INTU": "인튜이트",
+    "IONQ": "아이온큐", "IP": "인터내셔널 페이퍼", "IREN": "아이렌", "ISRG": "인튜이티브 서지컬", "IVT": "인벤트러스트 프로퍼티스",
+    "JAN": "야누스 리빙", "JNJ": "존슨앤드존슨", "JPM": "JP모건", "KIM": "킴코 리얼티", "KNTK": "키네틱 홀딩스",
+    "KO": "코카콜라", "KR": "크로거", "KRG": "카이트 리얼티 그룹 트러스트", "KSS": "콜스", "KTOS": "크라토스 디펜스 & 시큐리티 솔",
+    "LIN": "린데", "LINC": "링컨 에듀케이셔널 서비스", "LIND": "린드블라드 익스퍼디션스 홀딩스", "LLY": "일라이 릴리", "LMT": "록히드 마틴",
+    "LNG": "셰니어 에너지", "LOW": "로우스", "LRCX": "램리서치", "LULU": "룰루레몬", "MA": "마스터카드",
+    "MAA": "미드아메리카 아파트 커뮤니티", "MAR": "메리어트 인터내셔널", "MCD": "맥도날드", "MCHP": "마이크로칩", "MDB": "몽고DB",
+    "MDT": "메드트로닉", "META": "메타", "MLTX": "문레이크 이뮤노테라퓨틱스", "MRK": "머크", "MRVL": "마벨",
+    "MS": "모건스탠리", "MSFT": "마이크로소프트", "MSTR": "스트래티지", "MU": "마이크론", "NEE": "넥스트에라 에너지",
+    "NEO": "네오지노믹스", "NFLX": "넷플릭스", "NKE": "나이키", "NNE": "나노 뉴클리어 에너지", "NOW": "서비스나우",
+    "NU": "누 홀딩스", "NVDA": "엔비디아", "OHI": "오메가 헬스케어 인베스터스", "OKLO": "오클로", "OMC": "옴니콤 그룹",
+    "ON": "온세미", "ONB": "올드 내셔널 뱅코프", "OPTU": "옵티멈 커뮤니케이션스", "ORCL": "오라클", "PAGS": "파그세구로 디지털",
+    "PANW": "팔로알토 네트웍스", "PAYX": "페이첵스", "PD": "페이져듀티", "PEB": "페블브룩 호텔 트러스트", "PEP": "펩시코",
+    "PFE": "화이자", "PGR": "프로그레시브", "PK": "파크 호텔 & 리조트", "PKG": "패키징 코퍼레이션 오브 아메리카", "PLTR": "팔란티어",
+    "PM": "필립모리스", "PNFP": "피너클 파이낸셜 파트너스", "PPTA": "퍼페투아 리소시스", "PRKS": "유나이티드 파크 & 리조트", "PYPL": "페이팔",
+    "QCOM": "퀄컴", "RBRK": "루브릭", "RDDT": "레딧", "REG": "리젠시 센터스", "RHP": "라이먼 호스피탤리티 프로퍼티스",
+    "RKLB": "로켓랩", "RLJ": "RLJ 로징 트러스트", "SBRA": "사브라 헬스케어 리츠", "SBUX": "스타벅스", "SCHW": "찰스 슈왑",
+    "SHO": "선스톤 호텔 인베스터스", "SHOP": "쇼피파이", "SLGN": "실간 홀딩스", "SM": "SM 에너지", "SMCI": "슈퍼마이크로",
+    "SMMT": "서밋 테라퓨틱스 ADR", "SNAP": "스냅", "SNDK": "샌디스크", "SNOW": "스노우플레이크", "SNPS": "시놉시스",
+    "SO": "서던", "SPCX": "스페이스X", "SPGI": "S&P 글로벌", "SPOT": "스포티파이 테크놀러지", "SSB": "사우스스테이트 뱅크",
+    "STDN": "스탠더드 뉴클리어", "STNE": "스톤코", "STX": "씨게이트", "SW": "스머핏 웨스트락", "SYK": "스트라이커",
+    "TEM": "템퍼스 AI", "TGT": "타깃", "TLSA": "티지아나 라이프 사이언스 ADR", "TMO": "써모피셔", "TRGP": "타르가 리소스",
+    "TSLA": "테슬라", "TTWO": "테이크-투 인터랙티브 소프트웨어", "TXN": "텍사스 인스트루먼트", "UBER": "우버", "ULTA": "울타 뷰티",
+    "UMBF": "UMB 파이낸셜", "UNH": "유나이티드헬스", "UNP": "유니언 퍼시픽", "USAR": "USA 레어어스", "V": "비자",
+    "VAC": "메리어트 버케이션 월드와이드", "VG": "벤처 글로벌", "VICR": "비코", "VST": "비스트라", "VTEX": "브이텍스",
+    "VTR": "벤타스", "VZ": "버라이즌", "W": "웨이페어", "WAL": "웨스턴 얼라이언스 뱅코프", "WDAY": "워크데이",
+    "WDC": "웨스턴디지털", "WEC": "WEC 에너지 그룹", "WELL": "웰타워", "WFC": "웰스파고", "WH": "윈덤 호텔 & 리조트",
+    "WMT": "월마트", "WSM": "윌리엄 소노마", "XIFR": "XPLR 인프라스트럭처", "XOM": "엑손모빌", "XYZ": "블록",
+    "Z": "질로우 그룹 Class C", "ZBH": "짐머 바이오멧 홀딩스", "ZGN": "에르메네질도 제냐", "ZIM": "ZIM 인티그레이티드 시핑 서비시스", "ZION": "자이언스 뱅코프",
+    "ZIONP": "자이언스 뱅코프 우선주 시리즈 A", "ZS": "지스케일러"
+  });
+  let relatedRankingNames = new Map();
+  let relatedRankingAt = 0;
+  let relatedRankingPending = null;
+  function relatedSymbol(ticker) {
+    const symbol = String(ticker || '').trim().toUpperCase();
+    return symbol.startsWith('$') ? symbol.slice(1) : symbol;
+  }
+  function relatedStockName(ticker) {
+    const symbol = relatedSymbol(ticker);
+    const aiName = ai()?.bySymbol?.().get(symbol)?.name;
+    const name = relatedRankingNames.get(symbol) || (typeof aiName === 'string' && /[가-힣]/.test(aiName) ? aiName : '') ||
+      (Object.prototype.hasOwnProperty.call(RELATED_STOCK_NAMES,symbol) ? RELATED_STOCK_NAMES[symbol] : '');
+    return typeof name === 'string' && name !== symbol ? name : '';
+  }
+  function loadRelatedRankingNames() {
+    if (relatedRankingPending || (relatedRankingAt && Date.now()-relatedRankingAt<300000)) return;
+    relatedRankingAt = Date.now();
+    relatedRankingPending = Promise.resolve().then(()=>fetch('/market/us-top100',{cache:'default'}))
+      .then(response=>response.ok?response.json():null)
+      .then(data=>{
+        if(data?.ok!==true || !data.captured_at || !Array.isArray(data.items)) return;
+        const next = new Map(data.items.filter(row=>typeof row?.name==='string' && /[가-힣]/.test(row.name))
+          .map(row=>[relatedSymbol(row.symbol),row.name.trim()]));
+        const changed = [...next].some(([symbol,name])=>relatedRankingNames.get(symbol)!==name);
+        // Keep known names if a symbol leaves the current trading-value ranking.
+        next.forEach((name,symbol)=>relatedRankingNames.set(symbol,name));
+        if(changed && detailId!==null && window.document?.querySelector('[data-gnw-root]')) render();
+      }).catch(()=>{}).finally(()=>{relatedRankingPending=null;});
+  }
+
   function renderDetail(host) {
     // 분석 articles use the same detail view as every other news item.
     const item=String(detailId).startsWith('ai:')
@@ -750,11 +838,14 @@
     const bodyHtml=!isAiNews && paragraphs.length
       ? `<div class="gnw-article-body"><h4>기사 본문</h4>${paragraphs.map(p=>`<p>${escape(p).replaceAll('\\n','<br>')}</p>`).join('')}</div>`
       : (!isAiNews && item.summary ? `<div class="gnw-article-body"><p>${escape(item.summary)}</p></div>` : '');
+    if ((item.tickers||[]).some(ticker=>!relatedStockName(ticker))) loadRelatedRankingNames();
     const stockRows=(item.tickers||[]).map(ticker=>{
       const active=favoriteTickers.has(ticker);
       const intro=ai()?.introFor?.(ticker) || '';
+      const symbol=relatedSymbol(ticker);
+      const name=relatedStockName(ticker);
       return `<div class="gnw-stock-entry"><div class="gnw-stock-item">
-        <span class="gnw-stock-name">${escape(String(ticker).replace(/^\$/, ''))}</span>
+        <span class="gnw-stock-label"><span class="gnw-stock-name" title="${escape(name || symbol)}">${escape(name || symbol)}</span>${name ? `<span class="gnw-stock-ticker">${escape(symbol)}</span>` : ''}</span>
         <button type="button" class="gnw-favorite${active?' is-active':''}" data-gnw-favorite="${escape(ticker)}" aria-label="${escape(ticker)} 관심종목" aria-pressed="${active?'true':'false'}">
           <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
         </button>
