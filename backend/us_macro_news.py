@@ -143,6 +143,7 @@ STATISTICAL_POST = re.compile(
     r"^(?:.{0,80}\b(?:interest )?rate (?:decision )?probabilit(?:y|ies)"
     r"|(?:30|60|90|120)[ -]day correlation matri(?:x|ces)"
     r"|(?:commodit(?:y|ies)|fx|forex|(?:us|u\.s\.) (?:equity )?index futures|s&?p ?500(?: (?:index )?(?:(?:top|major) )?(?:stocks?|constituents?|components?))?) implied volatilit(?:y|ies)"
+    r"|(?:currency\s+strength\s+chart|통화\s*강세\s*차트)(?:\s*[:：]\s*.*)?"
     r"|.{0,60}금리\s*(?:결정\s*)?확률"
     r"|(?:30|60|90|120)일\s*상관(?:관계)?\s*행렬"
     r"|(?:원자재|fx|미국 지수 선물|s&p 500 (?:지수 내 )?주요 종목의)\s*내재\s*변동성)"
