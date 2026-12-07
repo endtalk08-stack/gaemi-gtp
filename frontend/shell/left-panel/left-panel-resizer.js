@@ -7,8 +7,8 @@
   const MIN_PANEL_WIDTH = 360;
   const RESIZER_WIDTH = 10;
 
-  function getCenterMinimumWidth() {
-    return window.GaemiGTPWorkspaceWidthLimits?.getCenterMinimumWidth?.() || 956;
+  function getCenterMaximumWidth() {
+    return window.GaemiGTPWorkspaceWidthLimits?.getCenterMaximumWidth?.() || 1143;
   }
 
   function getWorkAreaWidth() { return Math.max(0, window.innerWidth); }
@@ -46,7 +46,7 @@
     const navRail = document.getElementById('leftNavRail');
     const navWidth = navRail ? navRail.getBoundingClientRect().width : 0;
     const available = getWorkAreaWidth() - navWidth - getRightReservedWidth() -
-      RESIZER_WIDTH - getCenterMinimumWidth();
+      RESIZER_WIDTH - getCenterMaximumWidth();
     return Math.max(MIN_PANEL_WIDTH, Math.min(getMaxLeftWidth(), Math.floor(available)));
   }
 
