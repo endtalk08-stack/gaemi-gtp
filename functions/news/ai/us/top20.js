@@ -41,7 +41,12 @@ function cleanItem(raw) {
       const hashtags = Array.isArray(story.hashtags)
         ? story.hashtags.map(value => text(value, 42)).filter(value => value.startsWith('#')) : [];
       if (!tag.startsWith('#') || lines.length < 2 || lines.length > 3) return null;
-      return { type: story.type, tag, lines, hashtags };
+      const cleaned = { type: story.type, tag, lines, hashtags };
+      // Pass only the publication time; source URLs and titles remain private.
+      const times = (Array.isArray(story.sources) ? story.sources : [])
+        .map(source => Date.parse(source?.published_at)).filter(Number.isFinite);
+      if (times.length) cleaned.published_at = new Date(Math.max(...times)).toISOString();
+      return cleaned;
     }).filter(Boolean);
     if (!stories.length) return null;
     item.stories = stories;

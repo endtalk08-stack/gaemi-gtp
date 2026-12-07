@@ -2,7 +2,7 @@
    from our own 지표 news (/news/macro/us, written by backend/us_econ_calendar.py). */
 (function () {
   'use strict';
-  const MAX_AGE_MS = 12 * 3600 * 1000;   // owner 2026-12-05: hide tags older than 12 hours
+  const MAX_AGE_MS = 24 * 3600 * 1000;
   const MAX_TAGS = 2;
   // Indicator (in the news keyword) -> the cards it moves.
   const GROUPS = [
@@ -50,7 +50,7 @@
       const at = Date.parse(item?.generated_at);
       if (!id || item.status !== 'ok' || !Number.isFinite(at) || now - at > MAX_AGE_MS || at - now > 300000) continue;
       const tags = (Array.isArray(item.keywords) ? item.keywords : []).map(k => String(k || '').replace(/^#+/, '').trim()).filter(Boolean).slice(0, 3);
-      if (tags.length) out[id] = tags.map(tag => ({ tag, at: item.generated_at }));
+      if (tags.length) out[id] = tags.map(tag => ({ tag, at: item.generated_at, timeKind: 'analysis' }));
     }
     return out;
   }

@@ -51,7 +51,7 @@
     if (!item || !Number.isFinite(at) || now - at > 24 * 60 * 60 * 1000 || at - now > 300000) return [];
     return (Array.isArray(item.keywords) ? item.keywords : [])
       .map(k => String(k || '').replace(/^#+/, '').trim()).filter(Boolean).slice(0, 3)
-      .map(tag => ({ tag, at: item.generated_at }));
+      .map(tag => ({ tag, at: item.generated_at, timeKind: 'analysis' }));
   }
 
   // The news list re-renders when this resolves: wait for the market analysis too.
@@ -199,7 +199,7 @@
     return tags[0] || '';
   }
 
-  // Own 투자의견 / 실적 news of the last 12 hours (macro loader rows), one tag per article.
+  // Own 투자의견 / 실적 news of the last 24 hours, one tag per article.
   function ownKeywordsFor(symbol, now) {
     const rows = window.GaemiGTPUsMacroNews?.rows?.() || [];
     return rows.filter(row => row && row.source === '개미지티피' && OWN_TAG_ORDER[row.category] &&
@@ -211,12 +211,13 @@
       .filter(entry => entry.tag);
   }
 
-  // AI representative keywords plus own-news tags, timed by generation rather than quote/session time.
-  const KEYWORD_WINDOW = 12 * 60 * 60 * 1000;   // owner 2026-12-05: hide tags older than 12 hours
+  // AI representative keywords plus own-news tags expire 24 hours after their news time.
+  const KEYWORD_WINDOW = 24 * 60 * 60 * 1000;
   const keywordViews = new Map();
   const normalizeSymbol = value => String(value || '').trim().replace(/^\$/, '').replace(/\.(?:O|N|K)$/, '').toUpperCase();
   // Latest source article time of an AI story; the analysis time when it has no sources.
   function storyTime(story, item) {
+    if (Number.isFinite(Date.parse(story?.published_at))) return story.published_at;
     const times = (story?.sources || []).map(source => Date.parse(source?.published_at)).filter(Number.isFinite);
     return times.length ? new Date(Math.max(...times)).toISOString() : item.generated_at;
   }
@@ -225,39 +226,60 @@
   }
   // [{tag, at}] — each keyword with the time of its news.
   function keywordEntriesFor(symbol, now = Date.now()) {
-    const seen = new Set();
     const ai = (snapshot?.items || []).filter(item => item.status === 'ok' &&
       normalizeSymbol(item.symbol) === normalizeSymbol(symbol)).flatMap(item => {
       const generated = Date.parse(item.generated_at);
       if (!Number.isFinite(generated) || generated > now || now - generated >= KEYWORD_WINDOW) return [];
       // Every keyword the AI gave (owner 2026-12-05: one or more, all shown), else the story tags.
       const values = Array.isArray(item.keywords) && item.keywords.length && Array.isArray(item.stories) && item.stories.length
-        ? item.keywords.map(tag => ({ tag, at: storyTime(item.stories[0], item) }))
+        ? item.keywords.map(tag => ({ tag, at: storyTime(item.stories[0], item),
+          timeKind: Number.isFinite(Date.parse(item.stories[0]?.published_at)) ||
+            item.stories[0]?.sources?.some(source => Number.isFinite(Date.parse(source?.published_at))) ? 'news' : 'analysis' }))
         : Array.isArray(item.stories)
-        ? item.stories.map(story => ({ tag: story?.tag, at: storyTime(story, item) }))
-        : [{ tag: item.headline_keyword || item.keywords?.[0], at: item.generated_at }];
+        ? item.stories.map(story => ({ tag: story?.tag, at: storyTime(story, item),
+          timeKind: Number.isFinite(Date.parse(story?.published_at)) ||
+            story?.sources?.some(source => Number.isFinite(Date.parse(source?.published_at))) ? 'news' : 'analysis' }))
+        : [{ tag: item.headline_keyword || item.keywords?.[0], at: item.generated_at, timeKind: 'analysis' }];
       return values.filter(entry => typeof entry.tag === 'string')
-        .map(entry => ({ tag: entry.tag.replace(/^#+/, '').trim(), at: entry.at }))
-        .filter(entry => {
-          const key = entry.tag.replace(/\s+/g, '').toLocaleLowerCase();
-          if (!key || seen.has(key)) return false;
-          seen.add(key);
-          return true;
-        });
+        .map(entry => ({ ...entry, tag: entry.tag.replace(/^#+/, '').trim() }));
     });
-    const own = ownKeywordsFor(normalizeSymbol(symbol), now).filter(entry => {
-      const key = entry.tag.replace(/\s+/g, '').toLocaleLowerCase();
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-    return ai.concat(own);
+    const seen = new Set();
+    return ai.concat(ownKeywordsFor(normalizeSymbol(symbol), now))
+      .filter(entry => {
+        const at = Date.parse(entry.at);
+        return Number.isFinite(at) && at <= now && now - at < KEYWORD_WINDOW;
+      }).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).filter(entry => {
+        const key = entry.tag.replace(/\s+/g, '').toLocaleLowerCase();
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+  }
+
+  const keywordClock = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  });
+  const keywordDay = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit'
+  });
+  function keywordLabel(entry, now) {
+    if (!entry) return '';
+    const at = Date.parse(entry.at);
+    if (!Number.isFinite(at)) return entry.tag;
+    const day = keywordDay.format(at) === keywordDay.format(now) ? '' : '어제 ';
+    const kind = entry.timeKind === 'analysis' ? '분석 ' : '';
+    return day + kind + keywordClock.format(at) + ' ' + entry.tag;
   }
 
   function paintKeyword(element, view, animate = false) {
-    const keywords = view.provider ? view.provider() : keywordEntriesFor(view.symbol);
+    const now = Date.now();
+    const keywords = (view.provider ? view.provider() : keywordEntriesFor(view.symbol))
+      .filter(entry => {
+        const at = Date.parse(entry.at);
+        return Number.isFinite(at) && at <= now && now - at < KEYWORD_WINDOW;
+      }).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
     const entry = keywords.length ? keywords[Math.floor(Date.now() / 5000) % keywords.length] : null;
-    const label = entry ? entry.tag : '';
+    const label = keywordLabel(entry, now);
     if (element.textContent === label && element.firstElementChild) return;
     const previous = element.firstElementChild;
     const line = document.createElement('span');
