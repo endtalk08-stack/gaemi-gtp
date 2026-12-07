@@ -1,3 +1,5 @@
+import asyncio
+import json
 import time
 import unittest
 import threading
@@ -6,7 +8,41 @@ from unittest.mock import patch
 
 from backend.providers import kiwoom_us_industries as industries
 from backend import kiwoom_us_top20_api as api
-from backend.kiwoom_us_live_prices import _industry_only_symbols
+from backend.kiwoom_us_live_prices import (
+    _industry_only_symbols, _kiwoom_fe_symbol, _parse_price_event, _register_fe,
+)
+
+
+    def test_berkshire_b_subscription_uses_case_sensitive_kiwoom_code(self):
+        class FakeWebSocket:
+            def __init__(self):
+                self.sent = None
+
+            async def send(self, payload):
+                self.sent = json.loads(payload)
+
+            async def recv(self):
+                return json.dumps({"trnm": "REG", "return_code": "0"})
+
+        ws = FakeWebSocket()
+        registered = asyncio.run(_register_fe(
+            ws, "3", {"BRKB": "NY", "AAPL": "ND"}, refresh="0"
+        ))
+        self.assertTrue(registered)
+        self.assertEqual(
+            ws.sent["data"][0]["item"],
+            [{"jmcode": "BRKb", "stex_tp": "NY"},
+             {"jmcode": "AAPL", "stex_tp": "ND"}],
+        )
+        self.assertEqual(_kiwoom_fe_symbol("BRKA", "NY"), "BRKA")
+        self.assertEqual(_kiwoom_fe_symbol("BRKB", "ND"), "BRKB")
+
+        event = {"trnm": "REAL", "data": [{
+            "type": "FE", "item": "BRKb",
+            "values": {"10": "576.88", "12": "-0.87", "17": "580.00", "18": "575.00"},
+        }]}
+        parsed = _parse_price_event(event, {"BRKB": "NY"})
+        self.assertEqual(parsed["BRKB"], (576.88, -0.87, 580.0, 575.0))
 
 
 class EtfIndustryMapTests(unittest.TestCase):
