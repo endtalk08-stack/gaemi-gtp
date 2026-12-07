@@ -524,21 +524,7 @@
         const etfMark = industryTickerMark(etf);
         etfMark.classList.add('industry-map-sector-logo');
         heading.append(etfMark);
-        // The market AI keywords of 반도체 (SOX) and 비트코인 (BTC) roll under the sector name (owner 2026-12-05).
-        const marketAsset = { theme_semiconductors: 'sox', theme_bitcoin: 'btc' }[sector.key];
-        if (marketAsset) {
-          const issue = document.createElement('div');
-          issue.className = 'industry-map-sector-issue';
-          const paintIssue = () => {
-            const loader = window.GaemiGTPUsNewsAi;
-            if (!loader?.renderRotating || !loader.marketKeywordEntriesFor) return;
-            loader.renderRotating(issue, () => loader.marketKeywordEntriesFor(marketAsset));
-          };
-          paintIssue();
-          window.GaemiGTPUsNewsAi?.load?.().then(paintIssue);
-          heading.classList.add('industry-map-sector-with-issue');
-          heading.append(issue);
-        }
+        // Sector headings show ETF quotes only; asset AI tags belong on market cards.
         const stocks = document.createElement('div');
         stocks.className = 'industry-map-stocks';
         if (!ranked.length) {

@@ -756,3 +756,16 @@ test('industry rows use whole-row pulse and honor reduced motion', () => {
   assert.match(sidebarCss, /industry-tile-flash-down 3\.5s ease-out/);
   assert.ok(!sidebarSource.includes('industry-map-row-rank-'));
 });
+
+
+test('semiconductor and bitcoin sector headings never render market AI issue tags', async () => {
+  const app = setup({newsAi:{load:async()=>{},keywordsFor:()=>[],renderKeyword:()=>{},
+    marketKeywordEntriesFor:asset=>[{tag:asset+' 분석'}],renderRotating:(element,get)=>{element.textContent=get()[0].tag;}}});
+  await flush(); app.industryTab.click(); await flush();
+  for(const name of ['반도체','비트코인']) {
+    const row=app.industryMap.children.find(r=>r.children[0]?.children[0]?.textContent===name);
+    assert.ok(row);
+    assert.equal(row.children[0].children.length,3);
+    assert.ok(!row.children[0].querySelector('.industry-map-sector-issue'));
+  }
+});

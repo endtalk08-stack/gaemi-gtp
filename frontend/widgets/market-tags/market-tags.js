@@ -42,15 +42,17 @@
   }
 
   // Market AI keywords (backend/us_market_ai.py -> /news/ai/us/market): same one-line rolling tags.
-  const AI_CARDS = { nasdaq: 'qqq', sp500: 'spy', dow: 'dia', us10y: 'us-10y', dxy: 'dollar-index', gold: 'gold', wti: 'wti', usdkrw: 'usdkrw' };
+  const AI_CARDS = { nasdaq: 'qqq', sp500: 'spy', dow: 'dia', us10y: 'us-10y', dxy: 'dollar-index', gold: 'gold', wti: 'wti', usdkrw: 'usdkrw', btc: ['btc-usd', 'btc-krw'] };
   function aiTagsByCard(items, now = Date.now()) {
     const out = {};
     for (const item of Array.isArray(items) ? items : []) {
-      const id = AI_CARDS[item?.asset];
+      const ids = AI_CARDS[item?.asset];
       const at = Date.parse(item?.generated_at);
-      if (!id || item.status !== 'ok' || !Number.isFinite(at) || now - at > MAX_AGE_MS || at - now > 300000) continue;
+      if (!ids || item.status !== 'ok' || !Number.isFinite(at) || now - at > MAX_AGE_MS || at - now > 300000) continue;
       const tags = (Array.isArray(item.keywords) ? item.keywords : []).map(k => String(k || '').replace(/^#+/, '').trim()).filter(Boolean).slice(0, 3);
-      if (tags.length) out[id] = tags.map(tag => ({ tag, at: item.generated_at, timeKind: 'analysis' }));
+      if (tags.length) for (const id of Array.isArray(ids) ? ids : [ids]) {
+        out[id] = tags.map(tag => ({ tag, at: item.generated_at, timeKind: 'analysis' }));
+      }
     }
     return out;
   }
