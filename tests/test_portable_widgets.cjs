@@ -172,7 +172,7 @@ test('plugin widgets add to their designated slots without switching away from t
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /catalog\.js\?v=20261207-compact-bitcoin-v3/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
-  assert.match(html, /widget-dock\.js\?v=20261207-compact-indicators-v6/);
+  assert.match(html, /widget-dock\.js\?v=20261207-persist-widget-order-v7/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -454,7 +454,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   assert.equal(marketSidebar.includes('시장 시세'), false);
   assert.match(marketSidebar, /const rankingVisible = /);
   assert.match(html, /market-sidebar\.js\?v=20261207-sector-quote-only-v5/);
-  assert.match(html, /widget-dock\.js\?v=20261207-compact-indicators-v6/);
+  assert.match(html, /widget-dock\.js\?v=20261207-persist-widget-order-v7/);
   secondDom.window.close();
 });
 
@@ -636,4 +636,43 @@ test('news widget detail displays ticker-specific issue hashtags for analyst and
     card.querySelector('[data-gnw-back]').click();
   }
   dom.window.close();
+});
+
+ 
+test('manual SPY and DIA moves preserve actual panel order across reloads and quote updates', () => {
+  const html = '<aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>';
+  const keys = ['gaemiGTP_central_widget_dock_v1','gaemiGTP_widget_placements_v1','gaemiGTP_trading_value_widget_added_v1'];
+  const boot = saved => {
+    const dom = new JSDOM(html, {url:'https://example.test',runScripts:'outside-only'});
+    const w = dom.window; w.setInterval=()=>0; w.fetch=async()=>({ok:false});
+    for(const [key,value] of Object.entries(saved)) w.localStorage.setItem(key,value);
+    w.eval(readFileSync('frontend/widgets/catalog/catalog.js','utf8'));
+    w.eval(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js','utf8'));
+    const dock = w.GaemiGTPWidgetDock; dock.initialize();
+    const order = where => Array.from((where==='center'?w.document.getElementById('centralWidgetDockBody'):w.document.querySelector('[data-portable-widget-slot="'+where+'"]'))?.children||[], card=>card.dataset.centralWidgetId);
+    const save = () => Object.fromEntries(keys.map(key=>[key,w.localStorage.getItem(key)]));
+    return {dom,w,dock,order,save};
+  };
+  const ids=['qqq','spy','gold','dia','btc-usd','news-caption'];
+  const initial = {[keys[0]]:JSON.stringify(ids),[keys[1]]:JSON.stringify(Object.fromEntries(ids.map(id=>[id,'center']))),[keys[2]]:'true'};
+  const a=boot(initial);
+  a.dock.move('spy','center'); a.dock.move('dia','right'); a.dock.move('dia','center');
+  a.dock.move('btc-usd','right'); a.dock.move('news-caption','right');
+  a.dock.move('btc-usd','right');
+  assert.deepEqual(a.order('center'),['qqq','gold','spy','dia']);
+  assert.deepEqual(a.order('right'),['news-caption','btc-usd']);
+  // Saving occurs immediately, even without relying on a pagehide event.
+  const b=boot(a.save());
+  assert.deepEqual(b.order('center'),a.order('center'));
+  assert.deepEqual(b.order('right'),a.order('right'));
+  b.w.dispatchEvent(new b.w.CustomEvent('gaemi:market-etf-quotes',{detail:{items:['SPY','DIA'].map(symbol=>({symbol,price:500,change_pct:1,received_at_ms:Date.now(),stale:false}))}}));
+  assert.deepEqual(b.order('center'),a.order('center'));
+  b.dock.add('usdkrw'); b.dock.remove('gold');
+  assert.deepEqual(b.order('center'),['qqq','spy','dia','usdkrw']);
+  b.w.dispatchEvent(new b.w.Event('pagehide'));
+  const c=boot(b.save());
+  assert.deepEqual(c.order('center'),b.order('center'));
+  assert.deepEqual(c.order('right'),b.order('right'));
+  assert.equal(c.dock.isActive('gold'),false);
+  for(const x of [a,b,c]) x.dom.window.close();
 });
