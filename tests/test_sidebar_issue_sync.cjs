@@ -731,14 +731,15 @@ test('industry map reuses shared AI news and expands only rows with stories', ()
   assert.ok(sidebarSource.includes('newsLines.has(Math.floor(index / columns))'));
 });
 
-test('industry map adds a fourth stock column on desktop and preserves the narrow layout', () => {
-  const desktop = sidebarCss.match(/@media \(min-width: 1024px\) \{([\s\S]*?)\n\}/)?.[1] || '';
-  assert.match(desktop, /\.industry-map-row\s*\{\s*grid-template-columns:\s*repeat\(5, minmax\(0, 1fr\)\);/);
-  assert.match(desktop, /\.industry-map-row \.industry-map-stocks\s*\{\s*grid-column:\s*span 4;\s*grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\);/);
+test('industry map adds a fourth stock column when its own width fits five market tiles', () => {
+  const wide = sidebarCss.match(/@container \(min-width: 932px\) \{([\s\S]*?)\n\}/)?.[1] || '';
+  assert.match(wide, /\.industry-map-row\s*\{\s*grid-template-columns:\s*repeat\(5, minmax\(0, 1fr\)\);/);
+  assert.match(wide, /\.industry-map-row \.industry-map-stocks\s*\{\s*grid-column:\s*span 4;\s*grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\);/);
+  assert.match(sidebarCss, /#marketIndustryMap\.industry-map-list\s*\{\s*container-type:\s*inline-size;/);
   assert.match(sidebarCss, /\.industry-map-stocks\s*\{\s*display:\s*grid;\s*grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\);/);
-  assert.ok(sidebarSource.includes("window.matchMedia?.('(min-width: 1024px)')?.matches === true ? 4 : 3"));
-  assert.ok(sidebarSource.includes('Math.floor(index / columns)'));
-});
+  assert.ok(sidebarSource.includes('(list.getBoundingClientRect?.().width || 0) >= 932 ? 4 : 3'));
+  assert.ok(sidebarSource.includes('new window.ResizeObserver'));
+});;
 
 test('industry rows use whole-row pulse and honor reduced motion', () => {
   assert.ok(sidebarCss.includes('.industry-map-row.industry-map-row-flash-up > .industry-map-sector'));
