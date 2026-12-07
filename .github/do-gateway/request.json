@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/alpaca_private_pilot_20261207.py","request_id":"alpaca-private-repeat-20261207","timeout":180}
+{"operation":"deploy","path":"backend/us_alpaca_private.py","target":"backend/us_alpaca_private.py"}
