@@ -1,1 +1,1 @@
-{"operation":"logs","unit":"gaemigtp-us-news-ai.service","lines":300}
+{"operation":"run","path":"ops/do-gateway/probe_stock_fail_20261207.py","request_id":"probe-stock-fail-20261207-01","timeout":120}
