@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/read_kiwoom_probe_layout_20261208.py","request_id":"brkb-probe-layout-20261208","timeout":30}
+{"operation":"run","path":"ops/do-gateway/trace_missing_industry_quotes_20261208.py","request_id":"industry-three-missing-20261208","timeout":60}
