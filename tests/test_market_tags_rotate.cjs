@@ -24,7 +24,7 @@ test('market tags rotate one tag at a time', async () => {
   await w.GaemiGTPMarketTags.refresh();
   const line = w.document.querySelector('[data-market-tags]');
   const first = line.textContent;
-  assert.ok(['22:30 고용 견조', '22:00 물가 부담'].includes(first), first);
+  assert.ok(['30분 전 고용 견조', '1시간 전 물가 부담'].includes(first), first);
   assert.ok(!first.includes('·'), 'one tag at a time');
   now += 5000;
   ticks.forEach(fn => fn());

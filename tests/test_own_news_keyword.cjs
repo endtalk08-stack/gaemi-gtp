@@ -45,21 +45,48 @@ test('24-hour boundary uses source publication time and keeps 13-hour-old issues
   w.close();
 });
 
-test('rolling labels show only Korean time without yesterday or analysis prefixes', async () => {
+test('rolling labels show elapsed minutes or whole hours without extra prefixes', async () => {
   const now = Date.parse('2026-12-07T00:10:00Z'); // 09:10 KST
   const w = await load([], [], now);
   const el = w.document.createElement('div');
   w.document.body.append(el);
   const render = entry => w.GaemiGTPUsNewsAi.renderRotating(el, () => [entry]);
   render({ tag: '목표주가 상향', at: '2026-12-07T00:00:00Z' });
-  assert.equal(el.textContent, '09:00 목표주가 상향');
+  assert.equal(el.textContent, '10분 전 목표주가 상향');
   render({ tag: '공급 계약', at: '2026-12-06T14:59:00Z' });
-  assert.equal(el.textContent, '23:59 공급 계약');
+  assert.equal(el.textContent, '9시간 전 공급 계약');
   render({ tag: 'AI 수요', at: '2026-12-07T00:01:00Z', timeKind: 'analysis' });
-  assert.equal(el.textContent, '09:01 AI 수요');
+  assert.equal(el.textContent, '9분 전 AI 수요');
+  render({ tag: '새 소식', at: new Date(now - 59000).toISOString() });
+  assert.equal(el.textContent, '방금 새 소식');
+  for (const [minutes, label] of [[1, '1분 전'], [12, '12분 전'], [59, '59분 전'],
+    [60, '1시간 전'], [180, '3시간 전'], [1080, '18시간 전'], [1439, '23시간 전']]) {
+    render({ tag: '이슈', at: new Date(now - minutes * 60000).toISOString() });
+    assert.equal(el.textContent, label + ' 이슈');
+  }
   render({ tag: '만료', at: '2026-12-06T00:10:00Z' });
   assert.equal(el.textContent, '');
   render({ tag: '미래', at: '2026-12-07T01:00:00Z' });
+  assert.equal(el.textContent, '');
+  w.close();
+});
+
+test('elapsed labels advance in place and expire from cached data at 24 hours', async () => {
+  const now = Date.parse('2026-12-07T00:10:00Z');
+  const w = await load([], [], now);
+  let tick;
+  w.setInterval = fn => { tick = fn; };
+  // Re-register the loader with a controllable rotation tick.
+  w.eval(read('frontend/widgets/news/us-news-ai.js'));
+  const el = w.document.createElement('div');
+  w.document.body.append(el);
+  w.GaemiGTPUsNewsAi.renderRotating(el, () => [{ tag: '계약 체결', at: new Date(now - 59000).toISOString() }]);
+  assert.equal(el.textContent, '방금 계약 체결');
+  w.Date.now = () => now + 1000;
+  tick();
+  assert.equal(el.textContent, '1분 전 계약 체결');
+  w.Date.now = () => now + 24 * 3600e3;
+  tick();
   assert.equal(el.textContent, '');
   w.close();
 });

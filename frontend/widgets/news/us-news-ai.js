@@ -256,14 +256,14 @@
       });
   }
 
-  const keywordClock = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-  });
-  function keywordLabel(entry) {
+  function keywordLabel(entry, now) {
     if (!entry) return '';
     const at = Date.parse(entry.at);
     if (!Number.isFinite(at)) return entry.tag;
-    return keywordClock.format(at) + ' ' + entry.tag;
+    const minutes = Math.floor((now - at) / 60000);
+    const elapsed = minutes < 1 ? '방금' : minutes < 60 ? minutes + '분 전'
+      : Math.floor(minutes / 60) + '시간 전';
+    return elapsed + ' ' + entry.tag;
   }
 
   function paintKeyword(element, view, animate = false) {
@@ -274,7 +274,7 @@
         return Number.isFinite(at) && at <= now && now - at < KEYWORD_WINDOW;
       }).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
     const entry = keywords.length ? keywords[Math.floor(Date.now() / 5000) % keywords.length] : null;
-    const label = keywordLabel(entry);
+    const label = keywordLabel(entry, now);
     if (element.textContent === label && element.firstElementChild) return;
     const previous = element.firstElementChild;
     const line = document.createElement('span');
