@@ -54,8 +54,6 @@ function wireFactIssue(rawTitle) {
     [new RegExp('^'+company+": Company created 'fleet intelligence' technology to verify identity and location of chips\\.?$",'i'),m=>name(m[1])+' 칩 식별·위치 확인 기술 개발 발표'],
     [new RegExp('^'+company+': Established global intelligence organization monitoring global supply chain\\.?$','i'),m=>name(m[1])+' 글로벌 공급망 감시 조직 신설 발표'],
     [/^YouTube TV raises base plan to \$([\d.]+)\/mo from \$([\d.]+) - TechCrunch\.?$/i,m=>n(m[1])>n(m[2])?'유튜브 TV 월요금 '+m[2]+'→'+m[1]+'달러 인상 보도':''],
-    // The wire uses both "Apple target price" and "target price of Apple".
-    [new RegExp('^(Morgan Stanley|Deutsche Bank|Goldman Sachs|JPMorgan|Barclays|UBS|Citigroup) (cuts|raises) target price of '+company+' to ([$€])([\\d.,]+) from \\4([\\d.,]+)\\.?$','i'),m=>wireFactIssue(m[1]+' '+m[2]+' '+m[3]+' target price to '+m[4]+m[5]+' from '+m[4]+m[6])],
     [new RegExp('^(Morgan Stanley|Deutsche Bank|Goldman Sachs|JPMorgan|Barclays|UBS|Citigroup) (cuts|raises) '+company+' target price to ([$€])([\\d.,]+) from \\4([\\d.,]+)\\.?$','i'),m=>{
       const brokers={'morgan stanley':'모건스탠리','deutsche bank':'도이체방크','goldman sachs':'골드만삭스',jpmorgan:'JP모건',barclays:'바클레이스',ubs:'UBS',citigroup:'씨티그룹'};
       const down=m[2].toLowerCase()==='cuts';if(down?n(m[5])>=n(m[6]):n(m[5])<=n(m[6]))return '';
@@ -112,6 +110,9 @@ function cleanItem(raw) {
   const own = raw?.source === OWN_SOURCE;
   const wire = raw?.source === 'FinancialJuice';
   const factIssue = wire ? wireFactIssue(raw.title_en) : '';
+  // Recognize the alternate wire phrasing for the detail chip only; leave board keywords intact.
+  const alternateTarget = wire && !factIssue && /^([A-Za-z ]+?) (cuts|raises) target price of ([A-Za-z]+) to ([$€])([\d.,]+) from \4([\d.,]+)\.?$/i.exec(String(raw.title_en || '').trim());
+  const detailIssue = alternateTarget ? wireFactIssue(alternateTarget[1]+' '+alternateTarget[2]+' '+alternateTarget[3]+' target price to '+alternateTarget[4]+alternateTarget[5]+' from '+alternateTarget[4]+alternateTarget[6]) : factIssue;
   // Correct already-stored own analyst tags at read time, without rewriting the shared news object.
   let ownIssues = list(raw.issues, 5, 40);
   if (own && raw.category === '투자의견' && ownIssues.length === 1 && /^투자의견\s/.test(ownIssues[0])) {
@@ -133,7 +134,7 @@ function cleanItem(raw) {
     source: text(raw.source, 20) || '미국 정부',
     category: CATEGORIES.has(raw.category) ? raw.category : '정책·규제',
     // 관련 종목 / 이슈 / 시장 labelled on the server (backend/news_rules.py).
-    tickers: list(raw.tickers, 5, 12), issues: wire ? (factIssue ? [factIssue] : []) : ownIssues, markets: list(raw.markets, 5, 20),
+    tickers: list(raw.tickers, 5, 12), issues: wire ? (detailIssue ? [detailIssue] : []) : ownIssues, markets: list(raw.markets, 5, 20),
     keyword: wire ? factIssue : text(raw.keyword, 20)
   };
 }
