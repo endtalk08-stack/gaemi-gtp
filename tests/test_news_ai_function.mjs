@@ -329,3 +329,17 @@ test('rate probability labels without Decision are excluded in English and Korea
   const body=await(await macro({env})).json();
   assert.deepEqual(body.items.map(row=>row.title),kept);
 });
+
+test('repair exact legacy analyst issue and alternate Apple wire target wording without changing categories', async () => {
+  const {onRequestGet:macro}=await import('../functions/news/macro/us.js');
+  const own={id:'af0d43a4f2c3162e',source:'개미지티피',category:'투자의견',title:'번스타인 증권사가 마이크론의 목표주가를 1300달러에서 760달러로 41.5% 내렸다. 투자의견을 시장수익률 상회에서 시장수익률로 낮췄다.',published_at:'2026-12-07T10:31:21Z',issues:['투자의견 시장수익률 하향'],keyword:'투자의견 하향',tickers:['MU']};
+  const apple={id:'1234567890abcdef',source:'FinancialJuice',category:'속보',title:'애플 목표주가 상향',title_en:'Morgan Stanley raises target price of Apple to $373.00 from $350.00',published_at:'2026-12-07T11:31:56Z',url:'https://www.financialjuice.com/News/test',tickers:['AAPL']};
+  const env={DATA_R2:{get:async key=>({json:async()=>({ok:true,items:key.endsWith('OWNNEWS.json')?[own]:[apple]})})}};
+  const body=await(await macro({env})).json();
+  const mu=body.items.find(x=>x.tickers.includes('MU')), ap=body.items.find(x=>x.tickers.includes('AAPL'));
+  assert.deepEqual(mu.issues,['목표주가 41.5% 하향']);
+  assert.equal(mu.category,'투자의견');
+  assert.equal(mu.keyword,'투자의견 하향');
+  assert.equal(ap.category,'속보');
+  assert.deepEqual(ap.issues,['모건스탠리 애플 목표가 350.00→373.00달러 상향']);
+});
