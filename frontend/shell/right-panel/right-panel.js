@@ -7,8 +7,8 @@
   const MIN_PANEL_WIDTH = 360;
   const RESIZER_WIDTH = 10;
 
-  function getCenterMinimumWidth() {
-    return window.GaemiGTPWorkspaceWidthLimits?.getCenterMinimumWidth?.() || 956;
+  function getCenterMaximumWidth() {
+    return window.GaemiGTPWorkspaceWidthLimits?.getCenterMaximumWidth?.() || 1143;
   }
 
   function getWorkspace() { return document.getElementById('gaemiWorkspace'); }
@@ -48,7 +48,7 @@
 
   function getSafeMaxPanelWidth() {
     const available = getWorkAreaWidth() - getLeftReservedWidth() -
-      RESIZER_WIDTH - getCenterMinimumWidth();
+      RESIZER_WIDTH - getCenterMaximumWidth();
     return Math.max(MIN_PANEL_WIDTH, Math.min(getMaxPanelWidth(), Math.floor(available)));
   }
 
