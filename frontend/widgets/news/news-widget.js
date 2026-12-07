@@ -300,7 +300,7 @@
     return original;
   }
   function prepareOwnFlash(item) {
-    if (!item || item.source !== '개미지티피') return item;
+    if (!item || item.source !== '개미지티피' || item.ai?.alpaca) return item;
     const summary = String(item.summary || '').trim();
     const copy = { ...item, issues: ownNewsIssues(item, summary) };
     if (!summary) return copy;
@@ -841,8 +841,8 @@
     if ((item.tickers||[]).some(ticker=>!relatedStockName(ticker))) loadRelatedRankingNames();
     const stockRows=(item.tickers||[]).map(ticker=>{
       const active=favoriteTickers.has(ticker);
-      const intro=ai()?.introFor?.(ticker) || '';
       const symbol=relatedSymbol(ticker);
+      const intro=ai()?.introFor?.(ticker) || item.company_profiles?.[symbol] || '';
       const name=relatedStockName(ticker);
       return `<div class="gnw-stock-entry"><div class="gnw-stock-item">
         <span class="gnw-stock-label"><span class="gnw-stock-name" title="${escape(name || symbol)}">${escape(name || symbol)}</span>${name ? `<span class="gnw-stock-ticker">${escape(symbol)}</span>` : ''}</span>

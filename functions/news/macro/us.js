@@ -176,7 +176,7 @@ async function enabledAlpacaItems(env) {
       Date.parse(row.published_at) <= now + 300000 && Date.parse(row.published_at) >= now - 86400000
     ).map(row => ({
       id: row.id, source: OWN_SOURCE, category: row.category,
-      title: row.title, summary: row.summary, url: '', published_at: row.published_at,
+      title: row.title, summary: row.summary, body: row.body, article_format: row.article_format, company_profiles: row.company_profiles, url: '', published_at: row.published_at,
       tickers: row.tickers, issues: row.issues, keyword: row.keyword, markets: []
     }));
   } catch (_) { return []; }
@@ -200,7 +200,14 @@ export async function onRequestGet({ env }) {
   const extra = (await enabledAlpacaItems(env)).map(raw => {
     const item = cleanItem(raw, names);
     // Only the new feed may use the existing widget's company-movement category.
-    return item ? { ...item, category: raw.category, keyword: text(raw.keyword, 60) } : null;
+    if (!item) return null;
+    const body = text(raw.body || raw.summary, 900);
+    const company_profiles = Object.fromEntries(item.tickers.flatMap(symbol => {
+      const intro = text(raw.company_profiles?.[symbol], 160);
+      return intro ? [[symbol, intro]] : [];
+    }));
+    return { ...item, category: raw.category, keyword: text(raw.keyword, 60), summary: body,
+      body, article_format: 'ai_body', company_profiles };
   }).filter(row => row && !seen.has(row.id) && seen.add(row.id));
   const items = [...existing, ...extra]
     .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at)).slice(0, 500);

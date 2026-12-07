@@ -829,3 +829,23 @@ test('related stocks display Korean names with small tickers, retaining unknown 
   assert.equal(rows[0].querySelector('[data-gnw-favorite]').getAttribute('aria-pressed'),'true');
   assert.equal(calls,1);
 });
+
+test('Alpaca news uses the same two-paragraph body and related-company intro layout', async t => {
+  const id='macro:9876543210abcdef';
+  const body='테스트 회사가 신제품을 공개했습니다.\n\n새 제품은 기존 서비스를 지원합니다.';
+  macro.items.push({id,category:'제품',source:'개미지티피',title:'별도 제목',
+    article_format:'ai_body',body,summary:body,tickers:['NVDA','ZZZZ'],
+    keyword:'신제품 공개',issues:['신제품 공개'],published_at:'2026-11-27T19:30:00Z',
+    company_profiles:{NVDA:'이 소개는 기존 저장 소개보다 우선하지 않습니다.',ZZZZ:'테스트용 서비스를 개발하는 회사입니다.'}});
+  t.after(()=>{macro.items=macro.items.filter(x=>x.id!==id);});
+  const {root}=await widget(t);
+  root.querySelector('[data-gnw-sub="제품"]').click();
+  const row=root.querySelector('[data-gnw-open="'+id+'"]');
+  assert.ok(row);
+  assert.equal(row.querySelector('.gnw-title').textContent,body.replace(/\n\n/g,' '));
+  row.click();
+  assert.equal(root.querySelector('.gnw-detail-title').textContent,body);
+  assert.equal(root.querySelector('.gnw-article-body'),null);
+  assert.deepEqual([...root.querySelectorAll('.gnw-stock-intro')].map(x=>x.textContent),
+    [intros.items.NVDA,'테스트용 서비스를 개발하는 회사입니다.']);
+});
