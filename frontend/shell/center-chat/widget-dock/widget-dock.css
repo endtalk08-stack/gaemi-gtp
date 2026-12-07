@@ -5,10 +5,18 @@
 }
 
 .central-widget-dock__body {
+  --central-widget-min-columns: 5;
+  --central-widget-min-column-width: 180px;
+  --central-widget-column-gap: 8px;
+  --central-widget-inline-padding: 12px;
+  --central-widget-max-width: 1143px;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 8px;
-  padding: 10px 12px;
+  grid-template-columns: repeat(auto-fill, minmax(var(--central-widget-min-column-width), 1fr));
+  gap: var(--central-widget-column-gap);
+  width: 100%;
+  max-width: var(--central-widget-max-width);
+  margin-inline: auto;
+  padding: 10px var(--central-widget-inline-padding);
 }
 .central-widget-dock__body:empty { display: none; }
 

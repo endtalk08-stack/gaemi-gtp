@@ -10,6 +10,7 @@ const shellSource = readFileSync('frontend/shell/workspace-shell-state.js', 'utf
 const initializerSource = readFileSync('frontend/shell/workspace-initializer.js', 'utf8');
 const leftResizerSource = readFileSync('frontend/shell/left-panel/left-panel-resizer.js', 'utf8');
 const rightPanelSource = readFileSync('frontend/shell/right-panel/right-panel.js', 'utf8');
+const widthLimitsSource = readFileSync('frontend/shell/workspace-width-limits.js', 'utf8');
 
 function createWindow(saved = null) {
   const dom = new JSDOM(`
@@ -100,21 +101,34 @@ test('center News selection survives page reload without falling back to Chat ho
 
 
 
-test('left and right panels use identical minimum, maximum and resize handle width', () => {
+test('left and right panels use identical shared maximum and preserve five market columns', () => {
   const appCss = readFileSync('frontend/css/app.css', 'utf8');
   const rightCss = readFileSync('frontend/shell/right-panel/right-panel.css', 'utf8');
+  const dockCss = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
+  const indexHtml = readFileSync('frontend/index.html', 'utf8');
+  const helperIndex = indexHtml.indexOf('workspace-width-limits.js');
+  const rightControllerIndex = indexHtml.indexOf('right-panel.js?v=20261208-five-column-sidebar-budget-v1');
+  const leftControllerIndex = indexHtml.indexOf('left-panel-resizer.js?v=20261208-five-column-sidebar-budget-v1');
+  assert.ok(helperIndex >= 0 && helperIndex < rightControllerIndex && rightControllerIndex < leftControllerIndex);
   assert.match(appCss, /--left-sidebar-width:\s*360px/);
   assert.match(appCss, /#leftPanelResizer\s*\{[^}]*flex:\s*0 0 10px[\s\S]*?width:\s*10px/);
   assert.match(rightCss, /#rightPanelResizer\s*\{[^}]*flex:\s*0 0 10px[\s\S]*?width:\s*10px/);
-  assert.match(appCss, /--left-sidebar-width:\s*360px/);
   assert.match(rightCss, /min-width:\s*360px/);
-  assert.match(leftResizerSource, /MAX_PANEL_WIDTH_RATIO = 0\.25/);
-  assert.match(rightPanelSource, /MAX_PANEL_WIDTH_RATIO = 0\.25/);
+  assert.match(dockCss, /--central-widget-min-columns:\s*5/);
+  assert.match(dockCss, /--central-widget-min-column-width:\s*180px/);
+  assert.match(dockCss, /--central-widget-column-gap:\s*8px/);
+  assert.match(dockCss, /--central-widget-inline-padding:\s*12px/);
+  assert.match(dockCss, /--central-widget-max-width:\s*1143px/);
+  assert.match(dockCss, /max-width:\s*var\(--central-widget-max-width\)/);
+  assert.match(leftResizerSource, /getSharedMaxSidebarWidth/);
+  assert.match(rightPanelSource, /getSharedMaxSidebarWidth/);
   assert.match(leftResizerSource, /LEFT_WIDTH_KEY = 'gaemiGTP_left_sidebar_width_v2'/);
   assert.match(rightPanelSource, /RIGHT_WIDTH_KEY = 'gaemiGTP_right_panel_width_v2'/);
+  assert.match(widthLimitsSource, /FALLBACK_COLUMNS = 5/);
+  assert.match(widthLimitsSource, /FALLBACK_CARD_MIN_WIDTH = 180/);
 });
 
-test('left sidebar matches the right panel 360px minimum and 25 percent maximum', () => {
+test('left sidebar maximum is the shared five-column width budget', () => {
   const dom = new JSDOM(`
     <body>
       <div id="leftNavRail"></div>
@@ -124,15 +138,20 @@ test('left sidebar matches the right panel 360px minimum and 25 percent maximum'
     </body>`, { url: 'https://gaemigtp-main.pages.dev', runScripts: 'outside-only' });
   const w = dom.window;
   Object.defineProperty(w, 'innerWidth', { value: 1920, configurable: true });
-  w.document.getElementById('leftNavRail').getBoundingClientRect = () => ({ width: 58 });
+  w.document.getElementById('leftNavRail').getBoundingClientRect = () => ({ width: 0 });
   w.document.getElementById('rightPanel').getBoundingClientRect = () => ({ width: 360 });
   w.document.getElementById('rightPanelResizer').getBoundingClientRect = () => ({ width: 10 });
+  w.eval(widthLimitsSource);
   w.eval(leftResizerSource);
-
   w.eval(rightPanelSource);
-  assert.equal(w.GaemiGTPLeftPanelShell.getMaxLeftWidth(), w.GaemiGTPRightPanelShell.getMaxPanelWidth());
+  assert.equal(w.GaemiGTPWorkspaceWidthLimits.getCenterMinimumWidth(), 956);
+  assert.equal(w.GaemiGTPWorkspaceWidthLimits.getCenterMaximumWidth(), 1143);
+  assert.equal(w.GaemiGTPWorkspaceWidthLimits.getSharedMaxSidebarWidth(), 378);
+  assert.equal(w.GaemiGTPLeftPanelShell.getMaxLeftWidth(), 378);
+  assert.equal(w.GaemiGTPRightPanelShell.getMaxPanelWidth(), 378);
+  assert.equal(1920 - 378 * 2 - 10 * 2, 1144);
   assert.equal(w.GaemiGTPLeftPanelShell.applyLeftWidth(100), 360);
-  assert.equal(w.GaemiGTPLeftPanelShell.applyLeftWidth(5000), 480);
+  assert.equal(w.GaemiGTPLeftPanelShell.applyLeftWidth(5000), 378);
   dom.window.close();
 });
 
@@ -146,27 +165,28 @@ test('left sidebar uses the same drag-and-save behavior as the right panel', () 
     </body>`, { url: 'https://gaemigtp-main.pages.dev', runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window;
   Object.defineProperty(w, 'innerWidth', { value: 1920, configurable: true });
-  w.document.getElementById('leftNavRail').getBoundingClientRect = () => ({ width: 58 });
+  w.document.getElementById('leftNavRail').getBoundingClientRect = () => ({ width: 0 });
   w.document.getElementById('rightPanel').getBoundingClientRect = () => ({ width: 360 });
   w.document.getElementById('rightPanelResizer').getBoundingClientRect = () => ({ width: 10 });
   const resizer = w.document.getElementById('leftPanelResizer');
+  w.eval(widthLimitsSource);
   w.eval(leftResizerSource);
 
   w.GaemiGTPLeftPanelShell.initializeLeftPanelResizer();
   assert.equal(w.document.documentElement.style.getPropertyValue('--left-sidebar-width'), '360px');
 
   resizer.dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true, clientX: 420 }));
-  w.dispatchEvent(new w.MouseEvent('pointermove', { bubbles: true, clientX: 480 }));
-  assert.equal(w.document.documentElement.style.getPropertyValue('--left-sidebar-width'), '420px');
+  w.dispatchEvent(new w.MouseEvent('pointermove', { bubbles: true, clientX: 438 }));
+  assert.equal(w.document.documentElement.style.getPropertyValue('--left-sidebar-width'), '378px');
   w.dispatchEvent(new w.MouseEvent('pointerup', { bubbles: true }));
-  assert.equal(w.localStorage.getItem('gaemiGTP_left_sidebar_width_v2'), '420');
+  assert.equal(w.localStorage.getItem('gaemiGTP_left_sidebar_width_v2'), '378');
 
   w.localStorage.setItem('gaemiGTP_left_sidebar_width_v2', '1557');
-  assert.equal(w.GaemiGTPLeftPanelShell.restoreLeftWidth(), 480);
+  assert.equal(w.GaemiGTPLeftPanelShell.restoreLeftWidth(), 378);
   dom.window.close();
 });
 
-test('right panel width is independently resizable with a 360px minimum and shared 25 percent maximum', () => {
+test('right panel width is independently resizable with the shared five-column maximum', () => {
   const dom = new JSDOM(`
     <body class="right-panel-open">
       <div id="gaemiWorkspace">
@@ -180,18 +200,22 @@ test('right panel width is independently resizable with a 360px minimum and shar
   Object.defineProperty(w, 'innerWidth', { value: 1920, configurable: true });
   const resizer = w.document.getElementById('rightPanelResizer');
   const panel = w.document.getElementById('rightPanel');
+  w.eval(widthLimitsSource);
   w.eval(rightPanelSource);
 
+  assert.equal(w.GaemiGTPWorkspaceWidthLimits.getCenterMinimumWidth(), 956);
+  assert.equal(w.GaemiGTPWorkspaceWidthLimits.getCenterMaximumWidth(), 1143);
+  assert.equal(w.GaemiGTPWorkspaceWidthLimits.getSharedMaxSidebarWidth(1728), 282);
   assert.equal(w.GaemiGTPRightPanelShell.applyPanelWidth(100), 360);
-  assert.equal(w.GaemiGTPRightPanelShell.applyPanelWidth(1000), 480);
+  assert.equal(w.GaemiGTPRightPanelShell.applyPanelWidth(1000), 378);
 
   w.GaemiGTPRightPanelShell.applyPanelWidth(360);
   w.GaemiGTPRightPanelShell.initializeWorkspaceInteractions();
   resizer.dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true, clientX: 500 }));
-  w.dispatchEvent(new w.MouseEvent('pointermove', { bubbles: true, clientX: 440 }));
-  assert.equal(w.document.getElementById('gaemiWorkspace').style.getPropertyValue('--right-panel-width'), '420px');
+  w.dispatchEvent(new w.MouseEvent('pointermove', { bubbles: true, clientX: 482 }));
+  assert.equal(w.document.getElementById('gaemiWorkspace').style.getPropertyValue('--right-panel-width'), '378px');
   w.dispatchEvent(new w.MouseEvent('pointerup', { bubbles: true }));
-  assert.equal(w.localStorage.getItem('gaemiGTP_right_panel_width_v2'), '420');
+  assert.equal(w.localStorage.getItem('gaemiGTP_right_panel_width_v2'), '378');
   dom.window.close();
 });
 
