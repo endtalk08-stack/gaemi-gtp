@@ -1,8 +1,4 @@
-"""Export explicitly licensed, reviewed private Alpaca news into a separate R2 feed.
-
-No public export without both the explicit deployment setting and operator-reviewed
-article status. This module never mutates the private database or existing news.
-"""
+"""Export operator-enabled AI-written news to a separate R2 feed. Provider licensing is not asserted by this setting."""
 import datetime as dt
 import hashlib
 import json
@@ -19,7 +15,7 @@ def build_feed(db_path=DB, now=None):
     with sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=ro", uri=True) as db:
         rows = db.execute(
             "SELECT id, created, ticker, input, result FROM news "
-            "WHERE status='publication_reviewed' AND created>=? AND created<=? "
+            "WHERE status='private_ready' AND created>=? AND created<=? "
             "ORDER BY created DESC LIMIT 200",
             (now.timestamp()-86400, now.timestamp()+300),
         ).fetchall()
@@ -42,16 +38,30 @@ def build_feed(db_path=DB, now=None):
                           "published_at": dt.datetime.fromtimestamp(created, dt.timezone.utc).isoformat()})
         except (ValueError, TypeError, AttributeError):
             continue
-    return {"ok": True, "publication_authorized": True, "generated_at": now.isoformat(), "items": items}
+    return {"ok": True, "publication_enabled": True, "generated_at": now.isoformat(), "items": items}
+
+_last_signature = None
+
+def publish_if_changed(db_path=DB, uploader=None):
+    global _last_signature
+    if os.environ.get("ALPACA_PUBLIC_NEWS_ENABLED") != "true":
+        return False
+    feed = build_feed(db_path)
+    signature = hashlib.sha256(json.dumps(feed["items"], ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+    if signature == _last_signature:
+        return False
+    if uploader is None:
+        from backend.us_macro_news import upload_json as uploader
+    uploader(feed, KEY)
+    _last_signature = signature
+    print("ALPACA_EXPORT_COUNT="+str(len(feed["items"])), flush=True)
+    return True
 
 def main():
     if os.environ.get("ALPACA_PUBLIC_NEWS_ENABLED") != "true":
         print("ALPACA_EXPORT_DISABLED", flush=True)
         return 0
-    from backend.us_macro_news import upload_json
-    feed = build_feed()
-    upload_json(feed, KEY)
-    print("ALPACA_EXPORT_COUNT="+str(len(feed["items"])), flush=True)
+    publish_if_changed()
     return 0
 
 if __name__ == "__main__":
