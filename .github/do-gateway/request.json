@@ -1,1 +1,1 @@
-{"operation":"restart","unit":"gaemigtp-alpaca-private.service"}
+{"operation":"logs","unit":"gaemigtp-alpaca-private.service","lines":30}
