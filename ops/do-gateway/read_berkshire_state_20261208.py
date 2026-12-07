@@ -15,7 +15,7 @@ for rel in ("backend/kiwoom_us_live_prices.py", "backend/kiwoom_probe.py"):
     p = APP / rel
     raw = p.read_bytes() if p.exists() else b""
     emit("FILE", {"path": rel, "exists": p.exists(), "size": p.stat().st_size if p.exists() else None,
-                  "git_blob_sha1": hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\\0" + raw).hexdigest() if p.exists() else None,
+                  "git_blob_sha1": hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest() if p.exists() else None,
                   "sha256": hashlib.sha256(raw).hexdigest() if p.exists() else None,
                   "mtime": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(p.stat().st_mtime)) if p.exists() else None})
 found = []
