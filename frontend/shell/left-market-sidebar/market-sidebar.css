@@ -475,8 +475,8 @@
 .industry-map-sector.is-down, .industry-map-stock.is-down { --industry-tile-bg: #1C2434; }
 .industry-map-stock.is-flat .industry-map-stock-name,
 .industry-map-stock.is-flat .industry-map-stock-change { color: #92949D; }
-@media (min-width: 1024px) {
-  /* Match the five-column market quote row: one sector and four stock tiles. */
+@container (min-width: 932px) {
+  /* Five market tiles fit at 180px each with four 8px gaps. */
   .industry-map-row { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .industry-map-row .industry-map-sector {
     grid-template-columns: minmax(0, 1fr);
@@ -681,6 +681,7 @@
 
 /* Preserve the original tile separation; remove only the extra widget surface. */
 #marketIndustryMap.industry-map-list {
+  container-type: inline-size;
   padding: 0;
   background: transparent;
 }
