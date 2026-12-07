@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/test_alpaca_daily_volume_20261207.py","request_id":"alpaca-daily-volume-20261207","timeout":180}
+{"operation":"run","path":"ops/do-gateway/test_alpaca_qwen_20261207.py","request_id":"alpaca-qwen-eval-20261207","timeout":90}
