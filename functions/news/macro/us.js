@@ -102,6 +102,12 @@ function statisticalPost(raw) {
     pattern.test(value.replace(/^\s*FinancialJuice:\s*/i, '').trim()));
 }
 
+// Related-issue display only: a target-price change without a percentage needs no dollar amount.
+function compactTargetIssue(issue) {
+  const match = /^(?:.*\s)?(?:평균\s+)?목표(?:주)가\s+[\d,.]+(?:→[\d,.]+)?(?:달러|유로)\s+(상향|하향)$/.exec(issue);
+  return match ? '목표주가 ' + match[1] : issue;
+}
+
 function cleanItem(raw) {
   if (statisticalPost(raw)) return null;
   const title = text(raw?.title, 500);
@@ -134,7 +140,7 @@ function cleanItem(raw) {
     source: text(raw.source, 20) || '미국 정부',
     category: CATEGORIES.has(raw.category) ? raw.category : '정책·규제',
     // 관련 종목 / 이슈 / 시장 labelled on the server (backend/news_rules.py).
-    tickers: list(raw.tickers, 5, 12), issues: wire ? (detailIssue ? [detailIssue] : []) : ownIssues, markets: list(raw.markets, 5, 20),
+    tickers: list(raw.tickers, 5, 12), issues: (wire ? (detailIssue ? [detailIssue] : []) : ownIssues).map(compactTargetIssue), markets: list(raw.markets, 5, 20),
     keyword: wire ? factIssue : text(raw.keyword, 20)
   };
 }
