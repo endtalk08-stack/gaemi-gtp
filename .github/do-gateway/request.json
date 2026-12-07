@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/us_macro_news.py","target":"backend/us_macro_news.py"}
+{"operation":"run","path":"ops/do-gateway/inspect_berkshire_quotes_20261207.py","request_id":"brkb-quote-check-20261207","timeout":75}
