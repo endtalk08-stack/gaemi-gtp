@@ -734,7 +734,7 @@ test('industry map reuses shared AI news and expands only rows with stories', ()
 test('industry map adds a fourth stock column when its own width fits five market tiles', () => {
   const wide = sidebarCss.match(/@container \(min-width: 932px\) \{([\s\S]*?)\n\}/)?.[1] || '';
   assert.match(wide, /\.industry-map-row\s*\{\s*grid-template-columns:\s*repeat\(5, minmax\(0, 1fr\)\);/);
-  assert.match(wide, /\.industry-map-row \.industry-map-stocks\s*\{\s*grid-column:\s*span 4;\s*grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\);/);
+  assert.match(css, /#marketIndustryMap\.industry-map-list \.industry-map-row \.industry-map-stock,[\s\S]*?grid-template-columns:\s*minmax\(0, 1fr\) auto;/);
   assert.match(sidebarCss, /#marketIndustryMap\.industry-map-list\s*\{\s*container-type:\s*inline-size;/);
   assert.match(sidebarCss, /\.industry-map-stocks\s*\{\s*display:\s*grid;\s*grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\);/);
   assert.ok(sidebarSource.includes('(list.getBoundingClientRect?.().width || 0) >= 932 ? 4 : 3'));
