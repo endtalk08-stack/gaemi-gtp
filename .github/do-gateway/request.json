@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/probe_stock_fail_20261207.py","request_id":"probe-stock-fail-20261207-02","timeout":120}
+{"operation":"run","path":"ops/do-gateway/probe_r2_groq_20261207.py","request_id":"probe-r2-groq-20261207-01","timeout":90}
