@@ -52,17 +52,19 @@ test('rolling labels show elapsed minutes or whole hours without extra prefixes'
   w.document.body.append(el);
   const render = entry => w.GaemiGTPUsNewsAi.renderRotating(el, () => [entry]);
   render({ tag: '목표주가 상향', at: '2026-12-07T00:00:00Z' });
-  assert.equal(el.textContent, '10분 전 목표주가 상향');
+  assert.equal(el.textContent, '목표주가 상향 10분 전');
+  assert.equal(el.querySelector('.ai-stock-keyword-text').textContent, '목표주가 상향');
+  assert.equal(el.querySelector('.ai-stock-keyword-age').textContent, '10분 전');
   render({ tag: '공급 계약', at: '2026-12-06T14:59:00Z' });
-  assert.equal(el.textContent, '9시간 전 공급 계약');
+  assert.equal(el.textContent, '공급 계약 9시간 전');
   render({ tag: 'AI 수요', at: '2026-12-07T00:01:00Z', timeKind: 'analysis' });
-  assert.equal(el.textContent, '9분 전 AI 수요');
+  assert.equal(el.textContent, 'AI 수요 9분 전');
   render({ tag: '새 소식', at: new Date(now - 59000).toISOString() });
-  assert.equal(el.textContent, '방금 새 소식');
+  assert.equal(el.textContent, '새 소식 방금');
   for (const [minutes, label] of [[1, '1분 전'], [12, '12분 전'], [59, '59분 전'],
     [60, '1시간 전'], [180, '3시간 전'], [1080, '18시간 전'], [1439, '23시간 전']]) {
     render({ tag: '이슈', at: new Date(now - minutes * 60000).toISOString() });
-    assert.equal(el.textContent, label + ' 이슈');
+    assert.equal(el.textContent, '이슈 ' + label);
   }
   render({ tag: '만료', at: '2026-12-06T00:10:00Z' });
   assert.equal(el.textContent, '');
@@ -81,10 +83,10 @@ test('elapsed labels advance in place and expire from cached data at 24 hours', 
   const el = w.document.createElement('div');
   w.document.body.append(el);
   w.GaemiGTPUsNewsAi.renderRotating(el, () => [{ tag: '계약 체결', at: new Date(now - 59000).toISOString() }]);
-  assert.equal(el.textContent, '방금 계약 체결');
+  assert.equal(el.textContent, '계약 체결 방금');
   w.Date.now = () => now + 1000;
   tick();
-  assert.equal(el.textContent, '1분 전 계약 체결');
+  assert.equal(el.textContent, '계약 체결 1분 전');
   w.Date.now = () => now + 24 * 3600e3;
   tick();
   assert.equal(el.textContent, '');

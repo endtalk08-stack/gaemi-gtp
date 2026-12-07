@@ -256,14 +256,14 @@
       });
   }
 
-  function keywordLabel(entry, now) {
+  function keywordAge(entry, now) {
     if (!entry) return '';
     const at = Date.parse(entry.at);
-    if (!Number.isFinite(at)) return entry.tag;
+    if (!Number.isFinite(at)) return '';
     const minutes = Math.floor((now - at) / 60000);
     const elapsed = minutes < 1 ? '방금' : minutes < 60 ? minutes + '분 전'
       : Math.floor(minutes / 60) + '시간 전';
-    return elapsed + ' ' + entry.tag;
+    return elapsed;
   }
 
   function paintKeyword(element, view, animate = false) {
@@ -274,12 +274,21 @@
         return Number.isFinite(at) && at <= now && now - at < KEYWORD_WINDOW;
       }).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
     const entry = keywords.length ? keywords[Math.floor(Date.now() / 5000) % keywords.length] : null;
-    const label = keywordLabel(entry, now);
+    const age = keywordAge(entry, now);
+    const label = entry ? entry.tag + (age ? ' ' + age : '') : '';
     if (element.textContent === label && element.firstElementChild) return;
     const previous = element.firstElementChild;
     const line = document.createElement('span');
     line.className = 'ai-stock-keyword-line';
-    line.textContent = label;
+    if (entry) {
+      const text = document.createElement('span');
+      text.className = 'ai-stock-keyword-text';
+      text.textContent = entry.tag;
+      const time = document.createElement('span');
+      time.className = 'ai-stock-keyword-age';
+      time.textContent = age;
+      line.append(text, ' ', time);
+    }
     element.replaceChildren(line);
     element.title = label;
     // Animate both lines inside the clipped viewport; a single keyword stays still.

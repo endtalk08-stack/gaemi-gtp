@@ -737,9 +737,26 @@
 /* One clipped line for both stock keyword surfaces, including moved widgets. */
 .ai-stock-keyword { position: relative; overflow: hidden; }
 .ai-stock-keyword-line {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+}
+.ai-stock-keyword-text {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.ai-stock-keyword-age {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 400;
+  text-align: right;
   white-space: nowrap;
 }
 
