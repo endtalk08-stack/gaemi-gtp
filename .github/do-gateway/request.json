@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/data/us/company_intros.json","target":"backend/data/us/company_intros.json" }
+{"operation":"run","path":"ops/do-gateway/reset_stock_ai_today_20261207.py","request_id":"reset-stock-ai-20261207-01","timeout":120}
