@@ -3,7 +3,7 @@
 const OBJECT_KEY = 'news/stocks/us/MACROFEED.json';
 // 개미지티피 own news (경제지표 발표 ...), written by backend/us_econ_calendar.py. No source link.
 const OWN_KEY = 'news/stocks/us/OWNNEWS.json';
-// Independent, explicitly authorized corporate-news feed; never reads the private pilot database.
+// Independent operator-enabled corporate-news feed; never reads the private database.
 const ALPACA_KEY = 'news/stocks/us/ALPACAOWN.json';
 const ALPACA_CATEGORIES = new Set(['계약','제품','재무','인수합병','법률','수급','움직임','일정']);
 const OWN_SOURCE = '개미지티피';
@@ -161,14 +161,14 @@ async function readItems(env, key) {
   return { items: data.items, generated_at: text(data.generated_at, 40) || null };
 }
 
-async function authorizedAlpacaItems(env) {
-  // Public feed stays off until the operator confirms the provider's display rights.
-  if (env.ALPACA_PUBLIC_NEWS_ENABLED !== 'true') return [];
+async function enabledAlpacaItems(env) {
+  // An explicit false provides an emergency display switch. The exporter opts in via its feed flag.
+  if (env.ALPACA_PUBLIC_NEWS_ENABLED === 'false') return [];
   try {
     const object = await env.DATA_R2.get(ALPACA_KEY);
     if (!object) return [];
     const data = await object.json();
-    if (data?.ok !== true || data.publication_authorized !== true || !Array.isArray(data.items)) return [];
+    if (data?.ok !== true || data.publication_enabled !== true || !Array.isArray(data.items)) return [];
     const now = Date.now();
     return data.items.slice(0, 200).filter(row =>
       row && row.source === OWN_SOURCE && ALPACA_CATEGORIES.has(row.category) &&
@@ -197,7 +197,7 @@ export async function onRequestGet({ env }) {
   const names = await analystKoreanNames(env, own.items);
   const existing = [...macro.items, ...own.items].map(raw => cleanItem(raw, names)).filter(Boolean);
   const seen = new Set(existing.map(row => row.id));
-  const extra = (await authorizedAlpacaItems(env)).map(raw => {
+  const extra = (await enabledAlpacaItems(env)).map(raw => {
     const item = cleanItem(raw, names);
     // Only the new feed may use the existing widget's company-movement category.
     return item ? { ...item, category: raw.category, keyword: text(raw.keyword, 60) } : null;
