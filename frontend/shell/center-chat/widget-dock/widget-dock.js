@@ -761,7 +761,12 @@
       }
       if (id === 'news-feed') {
         return `<article class="central-widget-card central-widget-card--news-feed" data-central-widget-id="news-feed" aria-label="뉴스 위젯">
-          <section class="gnw-root" data-gnw-root aria-label="뉴스 검색과 목록"></section>
+          <div class="gsc-head gnw-head">
+            <span class="gsc-head__title" data-widget-drag-handle="news-feed" title="끌어서 이동">뉴스</span>
+            <button type="button" class="gsc-head__button" data-news-toggle aria-expanded="true" aria-controls="newsWidgetBody" aria-label="뉴스 접기" title="뉴스 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+            <button type="button" class="gsc-head__button" data-news-close aria-label="뉴스 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+          </div>
+          <section id="newsWidgetBody" class="gnw-root" data-gnw-root aria-label="뉴스 검색과 목록"></section>
         </article>`;
       }
       if (id === 'schedule') {

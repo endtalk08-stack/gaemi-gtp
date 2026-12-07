@@ -172,7 +172,7 @@ test('plugin widgets add to their designated slots without switching away from t
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /catalog\.js\?v=20261207-compact-bitcoin-v3/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
-  assert.match(html, /widget-dock\.js\?v=20261207-daily-chart-resize-v8/);
+  assert.match(html, /widget-dock\.js\?v=20261207-news-header-v9/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -402,8 +402,8 @@ test('right panel constrains only vertical scrolling and keeps the moved news wi
   assert.match(dashboardCss, /panel-workspace\/panel-workspace\.css\?v=20261125-right-news-height-scroll-v2/);
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /dashboard\.css\?v=20261125-right-news-height-scroll-v2/);
-  assert.match(html, /news-widget\.css\?v=20261206-news-category-anchors-v2/);
-  assert.match(html, /news-widget\.js\?v=20261207-category-announcement-3min-v1/);
+  assert.match(html, /news-widget\.css\?v=20261207-news-header-v3/);
+  assert.match(html, /news-widget\.js\?v=20261207-news-header-v2/);
 });
 
 
@@ -454,7 +454,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   assert.equal(marketSidebar.includes('시장 시세'), false);
   assert.match(marketSidebar, /const rankingVisible = /);
   assert.match(html, /market-sidebar\.js\?v=20261207-sector-quote-only-v5/);
-  assert.match(html, /widget-dock\.js\?v=20261207-daily-chart-resize-v8/);
+  assert.match(html, /widget-dock\.js\?v=20261207-news-header-v9/);
   secondDom.window.close();
 });
 
@@ -735,4 +735,32 @@ test('daily TradingView chart moves across panels and saves a bounded size witho
   assert.equal(center.firstElementChild,card);
   assert.equal(JSON.parse(w.localStorage.getItem('gaemiGTP_central_widget_dock_v1'))[0],'daily-chart');
   dom.window.close(); next.dom.window.close();
+});
+
+test('news and schedule share the same header, and collapsing news preserves its mounted body and controls', async () => {
+  const dom = new JSDOM(readFileSync('frontend/index.html','utf8'), {url:'https://example.test',runScripts:'outside-only'});
+  const w=dom.window; w.setInterval=()=>0; w.fetch=async()=>({ok:false});
+  w.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1','true');
+  for(const path of ['frontend/widgets/catalog/catalog.js','frontend/widgets/schedule/schedule.js','frontend/widgets/news/news-widget.js','frontend/shell/center-chat/widget-dock/widget-dock.js']) w.eval(readFileSync(path,'utf8'));
+  const dock=w.GaemiGTPWidgetDock; dock.initialize();
+  dock.add('schedule'); dock.add('news-feed');
+  const news=w.document.querySelector('[data-central-widget-id="news-feed"]');
+  const schedule=w.document.querySelector('[data-central-widget-id="schedule"]');
+  const header=news.querySelector('.gsc-head');
+  assert.equal(header.querySelector('.gsc-head__title').textContent,'뉴스');
+  assert.equal(header.querySelectorAll('.gsc-head__button').length,schedule.querySelectorAll('.gsc-head__button').length);
+  assert.match(readFileSync('frontend/widgets/schedule/schedule.css','utf8'),/\.gsc-head\s*\{[^}]*height:\s*32px/);
+  const body=news.querySelector('[data-gnw-root]');
+  const toggle=header.querySelector('[data-news-toggle]');
+  assert.ok(body.querySelector('[data-gnw-settings-toggle]'));
+  assert.equal(body.querySelector('.gnw-close'),null);
+  toggle.click(); assert.equal(body.hidden,true); assert.equal(toggle.getAttribute('aria-expanded'),'false');
+  w.GaemiGTPNewsWidget.setItems([]);
+  assert.equal(body.hidden,true); assert.equal(news.querySelector('[data-gnw-root]'),body);
+  dock.move('news-feed','right'); assert.equal(body.hidden,true);
+  toggle.click(); assert.equal(body.hidden,false); assert.equal(toggle.getAttribute('aria-expanded'),'true');
+  header.querySelector('[data-news-close]').click(); assert.equal(dock.isActive('news-feed'),false);
+  assert.equal(dock.isActive('schedule'),true);
+  await new Promise(resolve => setTimeout(resolve, 30)); // let mocked news/calendar refreshes settle before closing the DOM
+  dom.window.close();
 });

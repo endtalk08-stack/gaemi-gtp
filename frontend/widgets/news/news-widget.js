@@ -694,9 +694,8 @@
       <div class="gnw-categories" role="group" aria-label="뉴스 분류">
         ${MAIN.map(c=>`<button type="button" data-gnw-cat="${escape(c)}"${c==='전체'?' data-widget-drag-handle="news-feed" title="누른 채로 끌면 위젯 이동"':''} class="gnw-category${c===selected?' is-active':''}" aria-pressed="${c===selected?'true':'false'}">${escape(c)}</button>`).join('')}
       </div>
-        <button type="button" class="gnw-close" data-central-widget-remove="news-feed" onclick="window.GaemiGTPWidgetDock.remove('news-feed')" aria-label="뉴스 위젯 닫기" title="닫기">×</button>
+        ${broadcastSettingsMarkup()}
       </div>
-      ${broadcastSettingsMarkup()}
       <div class="gnw-subcategories" role="group" aria-label="세부 분류">
         ${['종목','시장'].map(name=>[name,SUBS[name],subsOn(name)]).map(([name,group,on])=>`<div class="gnw-subgroup gnw-subgroup--${name==='종목'?'stock':'market'}${on?'':' is-off'}">${group.map((c,i)=>`${name==='종목'&&i===5?'<span class="gnw-subbreak" aria-hidden="true"></span>':''}<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}"${on?'':' disabled'}>${escape(c)}</button>`).join('')}</div>`).join('')}
       </div>
@@ -800,6 +799,18 @@
     detailId=null;selected='전체';sub='';query='';visible=Number.MAX_SAFE_INTEGER;render();scanIncomingNews();
   }
   document.addEventListener('click',e=>{
+    const toggle=e.target.closest('[data-news-toggle]');
+    if(toggle) {
+      const open=toggle.getAttribute('aria-expanded')!=='false';
+      toggle.setAttribute('aria-expanded',String(!open));
+      toggle.setAttribute('aria-label','뉴스 '+(open?'펼치기':'접기'));
+      toggle.title=toggle.getAttribute('aria-label');
+      const target=document.getElementById(toggle.getAttribute('aria-controls'));
+      if(target) target.hidden=open;
+      if(broadcast.settingsOpen) { broadcast.settingsOpen=false; updateBroadcastUI(); }
+      return;
+    }
+    if(e.target.closest('[data-news-close]')) { window.GaemiGTPWidgetDock?.remove?.('news-feed'); return; }
     const host=e.target.closest('[data-gnw-root]');
     if(!host) {
       if (broadcast.settingsOpen) {
