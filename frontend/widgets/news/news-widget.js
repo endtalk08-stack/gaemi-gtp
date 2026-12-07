@@ -798,7 +798,8 @@
   let relatedRankingAt = 0;
   let relatedRankingPending = null;
   function relatedSymbol(ticker) {
-    return String(ticker || '').trim().replace(/^\\$/, '').toUpperCase();
+    const symbol = String(ticker || '').trim().toUpperCase();
+    return symbol.startsWith('$') ? symbol.slice(1) : symbol;
   }
   function relatedStockName(ticker) {
     const symbol = relatedSymbol(ticker);
