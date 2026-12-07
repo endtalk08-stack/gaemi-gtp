@@ -402,12 +402,38 @@
         const selected = wanted.map(symbol => bySymbol.get(symbol));
         return selected.every(Boolean) ? selected : null;
       };
+      // Owner-approved display membership. New tiles are identity-only until
+      // a separate quote integration is approved; no subscriptions are changed.
+      const approvedSemiconductors = [
+        ['NVDA', '엔비디아'], ['MU', '마이크론 테크놀로지'],
+        ['SNDK', '샌디스크', true], ['AMD', 'AMD'], ['AVGO', '브로드컴'],
+        ['INTC', '인텔', true], ['TSM', 'TSMC(ADR)'],
+        ['MRVL', '마벨 테크놀로지', true], ['ASML', 'ASML 홀딩(ADR)', true],
+        ['LRCX', '램 리서치', true], ['AMAT', '어플라이드 머티어리얼즈', true],
+        ['SKHY', 'SK하이닉스(ADR)']
+      ];
+      const approvedHealthcare = [
+        ['LLY', '일라이 릴리'], ['GILD', '길리어드 사이언스'],
+        ['MRNA', '모더나'], ['UNH', '유나이티드헬스 그룹']
+      ];
+      const approvedBitcoin = [
+        ['MSTR', '스트래티지'], ['COIN', '코인베이스 글로벌'],
+        ['HOOD', '로빈후드', true]
+      ];
+      const selectApprovedRoster = (roster, candidates) => {
+        const bySymbol = new Map(candidates.filter(stock =>
+          stock && typeof stock.name === 'string' && stock.name.trim()
+        ).map(stock => [industrySymbol(stock.symbol), stock]));
+        return roster.map(([symbol, name, pendingQuote]) =>
+          pendingQuote ? { symbol, name, pendingQuote: true }
+            : bySymbol.get(symbol) || { symbol, name });
+      };
       const sectorEtfs = {
         information_technology: 'XLK', healthcare: 'XLV', finance: 'XLF',
         consumer_discretionary: 'XLY', communication_services: 'XLC',
         industrials: 'XLI', consumer_staples: 'XLP', energy: 'XLE',
         utilities: 'XLU', real_estate: 'XLRE', materials: 'XLB',
-        theme_semiconductors: 'SOXX', theme_biotech: 'XBI', theme_bitcoin: 'IBIT'
+        theme_semiconductors: 'SOXX', theme_bitcoin: 'IBIT'
       };
       list.classList?.add?.('industry-map-list');
       // Remember existing row positions before rebuilding, so ETF-driven rank
@@ -444,10 +470,6 @@
       const byIndustry = new Map(items
         .filter((sector) => sector && typeof sector.key === 'string')
         .map((sector) => [sector.key, sector]));
-      // 바이오 theme picks; 헬스케어 skips them so the two rows never repeat a company.
-      const biotechPicks = rankStocks(byIndustry.get('biotech')?.stocks || [])
-        .filter((stock) => industrySymbol(stock.symbol) !== 'ABBV').slice(0, 3);
-      const biotechSymbols = new Set(biotechPicks.map((stock) => industrySymbol(stock.symbol)));
       const visibleSectors = expectedIndustries.map(({ key, name, sourceKeys, themeTone }) => {
         const sources = sourceKeys.map((sourceKey) => byIndustry.get(sourceKey)).filter(Boolean);
         const sourceStocks = sources.flatMap((source) =>
@@ -459,7 +481,6 @@
           const issuerKey = stock.issuer_key || (['GOOG', 'GOOGL'].includes(symbolKey) ? 'US:ALPHABET'
             : ['BRK.A', 'BRK.B'].includes(symbolKey) ? 'US:BERKSHIRE' : symbolKey);
           if (key === 'information_technology' && symbolKey === 'NVDA') return false;
-          if (byTradingValue && key === 'healthcare' && biotechSymbols.has(industrySymbol(stock.symbol))) return false;
           if (seenIssuers.has(issuerKey)) return false;
           seenIssuers.add(issuerKey);
           return true;
@@ -467,7 +488,9 @@
         const featured = key === 'information_technology'
           ? selectFeaturedStocks(key, byIndustry.get('software')?.featured_stocks || [])
           : null;
-        const stocks = featured || candidates.slice(0, 3);
+        const stocks = key === 'healthcare'
+          ? selectApprovedRoster(approvedHealthcare, sourceStocks)
+          : featured || candidates.slice(0, 3);
         if (key === 'communication_services' && byTradingValue) {
           // The requested SpaceX slot has no trading value; keep it in the three.
           const spacex = candidates.find((stock) => industrySymbol(stock.symbol) === 'SPCX');
@@ -476,6 +499,11 @@
         if (key === 'information_technology' && !featured) {
           const anthropic = candidates.find((stock) => industrySymbol(stock.symbol) === 'ANT');
           if (anthropic && !stocks.includes(anthropic)) stocks.splice(2, 1, anthropic);
+        }
+        if (key === 'information_technology') {
+          if (!stocks.some(stock => industrySymbol(stock.symbol) === 'SHOP')) {
+            stocks.push({ symbol: 'SHOP', name: '쇼피파이', pendingQuote: true });
+          }
         }
         const changes = sources.map((source) => source.change_pct).filter(Number.isFinite);
         const changePct = changes.length
@@ -486,24 +514,20 @@
             hideChange: changes.length === 0,
             ...(themeTone ? { themeTone } : {})
           },
-          stocks: orderSelectedStocks(key, stocks)
+          stocks: key === 'healthcare' ? stocks : orderSelectedStocks(key, stocks)
         };
       });
       const supplementalThemes = [
         {
           sector: { key: 'theme_semiconductors', name: '반도체', themeTone: 'semiconductor', hideChange: true },
-          stocks: orderSelectedStocks('theme_semiconductors',
-            selectFeaturedStocks('theme_semiconductors', byIndustry.get('semiconductors')?.featured_stocks || [])
-            || rankStocks(byIndustry.get('semiconductors')?.stocks || []).slice(0, 3))
-        },
-        {
-          sector: { key: 'theme_biotech', name: '바이오', themeTone: 'biotech', hideChange: true },
-          stocks: orderSelectedStocks('theme_biotech', biotechPicks)
+          stocks: selectApprovedRoster(approvedSemiconductors, [
+            ...(byIndustry.get('semiconductors')?.stocks || []),
+            ...(byIndustry.get('semiconductors')?.featured_stocks || [])
+          ])
         },
         {
           sector: { key: 'theme_bitcoin', name: '비트코인', themeTone: 'bitcoin', hideChange: true },
-          stocks: orderSelectedStocks('theme_bitcoin', [...(byIndustry.get('bitcoin_related')?.stocks || [])]
-            .sort((a, b) => (b.market_cap_usd || 0) - (a.market_cap_usd || 0)).slice(0, 3))
+          stocks: selectApprovedRoster(approvedBitcoin, byIndustry.get('bitcoin_related')?.stocks || [])
         }
       ];
       const etfChange = ({ sector }) => {
@@ -523,7 +547,7 @@
         const sectorColor = mapTileColor(sectorPct);
         const row = document.createElement('div');
         row.className = 'industry-map-row'
-          + (featuredSymbols[sector.key] && ranked.length === 6 ? ' industry-map-row-featured' : '');
+          + (featuredSymbols[sector.key] && ranked.length >= 6 ? ' industry-map-row-featured' : '');
         row.dataset.industrySectorKey = sector.key;
         const heading = document.createElement('div');
         heading.className = 'industry-map-sector ' + sectorColor.tone
@@ -555,7 +579,7 @@
           stocks.appendChild(empty);
         }
         ranked.forEach((stock) => {
-          const live = industryQuoteFor(stock.symbol);
+          const live = stock.pendingQuote ? null : industryQuoteFor(stock.symbol);
           const pct = live && Number.isFinite(live.change_pct) ? live.change_pct
             : stock.hideChange ? null : Number.isFinite(stock.change_pct) ? stock.change_pct : null;
           const color = mapTileColor(pct);

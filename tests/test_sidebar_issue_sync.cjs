@@ -310,7 +310,7 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   assert.equal(app.calls.slice(callsBeforeTab).some((call) =>
     call.url === '/market/us-top100'), false);
   // 유틸리티·부동산·소재 removed: no stock in the trading-value TOP100.
-  assert.equal(app.industryMap.children.length, 11);
+  assert.equal(app.industryMap.children.length, 10);
   assert.equal(app.industryMap.children.some((row) =>
     ['유틸리티', '부동산', '소재'].includes(row.children[0]?.children[0]?.textContent)), false);
   const rowFor = (name) => app.industryMap.children.find((row) =>
@@ -320,34 +320,37 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   assert.equal(technology.children[0].children.length, 3);
   assert.equal(technology.children[0].children[2].textContent, 'XLK');
   assert.deepEqual(technology.children[1].children.map((tile) => tile.children[0].textContent),
-    ['AMD', '앤스로픽', '브로드컴']);
+    ['AMD', '앤스로픽', '브로드컴', '쇼피파이']);
   assert.equal(technology.children[1].children[0].children[1].textContent, '+5.00%');
   const healthcare = rowFor('헬스케어');
   assert.equal(healthcare.children[0].children[1].textContent, '—');
   assert.deepEqual(healthcare.children[1].children.map((tile) => tile.children[0].textContent),
-    ['일라이 릴리', '애브비', '모더나']);
+    ['일라이 릴리', '길리어드', '모더나', '유나이티드헬스 그룹']);
   assert.equal(healthcare.children[1].children[0].children[1].textContent, '-1.25%');
   assert.deepEqual(rowFor('커뮤니케이션').children[1].children.map((tile) => tile.children[0].textContent),
     ['알파벳 Class C', '메타', '넷플릭스']);
   const themeRows = app.industryMap.children.filter((row) =>
-    ['반도체', '바이오', '비트코인'].includes(row.children[0]?.children[0]?.textContent));
-  assert.deepEqual(themeRows.map((row) => row.children[0].children[0].textContent), ['반도체', '바이오', '비트코인']);
+    ['반도체', '비트코인'].includes(row.children[0]?.children[0]?.textContent));
+  assert.deepEqual(themeRows.map((row) => row.children[0].children[0].textContent), ['반도체', '비트코인']);
   assert.ok(app.industryMap.children.every((row) =>
     row.children[0].children.some((child) => child.className === 'industry-map-sector-name')
       && row.children[0].children.some((child) => child.className === 'industry-map-sector-change')));
-  assert.equal(themeRows[0].children[1].children.length, 3);
+  assert.equal(themeRows[0].children[1].children.length, 12);
   // Stock tiles show the Korean name only; no ticker text is rendered.
   themeRows.forEach((row) => row.children[1].children.forEach((tile) =>
     assert.ok(!tile.children.some((c) => c.className === 'industry-map-stock-symbol'))));
   const semiconductorCells = themeRows[0].children[1].children;
-  assert.deepEqual(semiconductorCells.map((tile) => tile.children[0].textContent), ['AMD', '브로드컴', '엔비디아']);
+  assert.deepEqual(semiconductorCells.map(tile => tile.dataset.industrySymbol),
+    ['NVDA','MU','SNDK','AMD','AVGO','INTC','TSM','MRVL','ASML','LRCX','AMAT','SKHY']);
+  for (const ticker of ['SNDK','INTC','MRVL','ASML','LRCX','AMAT']) {
+    assert.equal(semiconductorCells.find(tile => tile.dataset.industrySymbol === ticker).children[1].textContent, '—');
+  }
   // No hard-coded sample headline: the row stays compact until a real AI story loads.
   assert.ok(!themeRows[0].className.includes('industry-map-row-has-news'));
   assert.ok(!themeRows[0].querySelector('.industry-map-stock-issue'));
-  assert.equal(themeRows[1].children[1].children[0].children[0].textContent, '모더나');
-  assert.deepEqual(themeRows[1].children[1].children.map((tile) => tile.children[0].textContent),
-    ['모더나', '길리어드', '리제네론']);
-  assert.equal(themeRows[2].children[1].children[0].children[0].textContent, '코인베이스');
+  assert.equal(app.industryMap.children.some(row => row.children[0]?.children[0]?.textContent === '바이오'), false);
+  assert.deepEqual(themeRows[1].children[1].children.map(tile => tile.dataset.industrySymbol), ['MSTR','COIN','HOOD']);
+  assert.equal(themeRows[1].children[1].children[2].children[1].textContent, '—');
 });
 
 test('featured industries expand only from complete Kiwoom stock lists and reuse live quotes', async () => {
@@ -358,14 +361,18 @@ test('featured industries expand only from complete Kiwoom stock lists and reuse
   const rowFor = (name) => app.industryMap.children.find(row =>
     row.children[0]?.children[0]?.textContent === name);
   const names = row => row.children[1].children.map(tile => tile.children[0].textContent).sort();
-  assert.deepEqual(names(rowFor('반도체')), ['AMD','SK하이닉스 ADR','TSMC','마이크론','브로드컴','엔비디아'].sort());
-  assert.deepEqual(names(rowFor('정보기술')), ['앤스로픽','마이크로소프트','애플','팔란티어','오라클','세일즈포스'].sort());
+  assert.deepEqual(names(rowFor('반도체')), ['AMD','SK하이닉스 ADR','TSMC','마이크론','브로드컴','엔비디아','샌디스크','인텔','마벨 테크놀로지','ASML 홀딩(ADR)','램 리서치','어플라이드 머티어리얼즈'].sort());
+  assert.deepEqual(names(rowFor('정보기술')), ['앤스로픽','마이크로소프트','애플','팔란티어','오라클','세일즈포스','쇼피파이'].sort());
   assert.match(rowFor('반도체').className, /industry-map-row-featured/);
   assert.match(rowFor('정보기술').className, /industry-map-row-featured/);
-  assert.equal(rowFor('헬스케어').children[1].children.length, 3);
+  assert.equal(rowFor('헬스케어').children[1].children.length, 4);
   assert.doesNotMatch(rowFor('헬스케어').className, /industry-map-row-featured/);
   app.industryQuotes([{symbol: 'SKHY.O', price: 120, change_pct: 7.5,
-    received_at_ms: 1_000_000, stale: false}]);
+    received_at_ms: 1_000_000, stale: false},
+    {symbol: 'SNDK.O', price: 100, change_pct: 9,
+      received_at_ms: 1_000_000, stale: false}]);
+  const pending = rowFor('반도체').children[1].children.find(tile => tile.dataset.industrySymbol === 'SNDK');
+  assert.equal(pending.children[1].textContent, '—');
   const hynix = rowFor('반도체').children[1].children.find(tile => tile.children[0].textContent === 'SK하이닉스 ADR');
   assert.equal(hynix.children[1].textContent, '+7.50%');
 });
@@ -407,7 +414,7 @@ test('industry map consumes fresh Kiwoom websocket quotes for its selected stock
   ]);
   const technology = app.industryMap.children.find((row) => row.children[0]?.children[0]?.textContent === '정보기술');
   assert.deepEqual(technology.children[1].children.map((tile) => tile.children[0].textContent),
-    ['AMD', '앤스로픽', '브로드컴']);
+    ['AMD', '앤스로픽', '브로드컴', '쇼피파이']);
   assert.equal(technology.children[1].children[1].children[1].textContent, '+3.00%');
   assert.equal(technology.children[0].children.length, 3);
   assert.equal(technology.children[0].children[2].textContent, 'XLK');
@@ -429,12 +436,12 @@ test('industry stock positions stay fixed in initial trading-value order when re
   const tiles = () => app.industryMap.children.find(row =>
     row.children[0]?.children[0]?.textContent === '정보기술').children[1].children;
   const names = () => tiles().map(tile => tile.children[0].textContent);
-  assert.deepEqual(names(), ['AMD', '앤스로픽', '브로드컴']);
+  assert.deepEqual(names(), ['AMD', '앤스로픽', '브로드컴', '쇼피파이']);
   app.industryQuotes([
     { symbol: 'AMD.O', price: 100, change_pct: -20, received_at_ms: 1_000_000, stale: false },
     { symbol: 'AVGO.O', price: 100, change_pct: 25, received_at_ms: 1_000_000, stale: false },
   ]);
-  assert.deepEqual(names(), ['AMD', '앤스로픽', '브로드컴']);
+  assert.deepEqual(names(), ['AMD', '앤스로픽', '브로드컴', '쇼피파이']);
   assert.equal(tiles()[0].children[1].textContent, '-20.00%');
   assert.equal(tiles()[2].children[1].textContent, '+25.00%');
 });
@@ -473,14 +480,14 @@ test('industry tiles follow fresh ETF returns and reorder on quote updates', asy
     .map((row) => row.children[0].children[0].textContent);
   const rowFor = (name) => app.industryMap.children.find(row =>
     row.children[0]?.children[0]?.textContent === name);
-  app.industryQuotes([quote('XBI', 3), quote('XLK', 1.75), quote('XLE', -2), quote('XLF', 9, true)]);
-  assert.deepEqual(firstNames(), ['바이오', '정보기술', '에너지']);
-  assert.doesNotMatch(rowFor('바이오').className, /flash/,
+  app.industryQuotes([quote('XLV', 3), quote('XLK', 1.75), quote('XLE', -2), quote('XLF', 9, true)]);
+  assert.deepEqual(firstNames(), ['헬스케어', '정보기술', '에너지']);
+  assert.doesNotMatch(rowFor('헬스케어').className, /flash/,
     'industry map rows never flash (owner 2026-12-05)');
   const handles = () => app.industryMap.children.filter(row => row.children[0].dataset.widgetDragHandle === 'industry').map(row => row.children[0].children[0].textContent);
-  assert.deepEqual(handles(), ['바이오']);
-  app.industryQuotes([quote('XLE', 4), quote('XBI', 3), quote('XLK', 1.75)]);
-  assert.deepEqual(firstNames(), ['에너지', '바이오', '정보기술']);
+  assert.deepEqual(handles(), ['헬스케어']);
+  app.industryQuotes([quote('XLE', 4), quote('XLV', 3), quote('XLK', 1.75)]);
+  assert.deepEqual(firstNames(), ['에너지', '헬스케어', '정보기술']);
   assert.deepEqual(handles(), ['에너지']);
   assert.doesNotMatch(rowFor('에너지').className, /flash/);
   assert.ok(rowFor('에너지').animations.length > 0,
