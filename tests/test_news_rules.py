@@ -93,13 +93,25 @@ class CollectorTest(unittest.TestCase):
                          "Saudi-led coalition: intercepts and destroys two ballistic missiles launched by Houthis",
                          "OpenAI countersues Apple for stealing trade secrets - FT. $AAPL", "MOC Imbalance"))
         items = self.uploads[-1]["items"]
-        # Every wire headline stays under 속보 (owner 2026-12-06): the repeat is skipped, "MOC Imbalance"
-        # has no rule label but is kept. The lawsuit keeps its rule label as rule_category.
-        self.assertEqual(len(items), 3)
+        # Repeated alerts and FJ order-imbalance dashboard updates are skipped.
+        # The lawsuit keeps its rule label as rule_category.
+        self.assertEqual(len(items), 2)
         apple = next(i for i in items if i["tickers"] == ["AAPL"])
         self.assertEqual((apple["category"], apple["rule_category"]), ("속보", "법률"))
         self.assertNotIn("$AAPL", apple["title_en"])
         self.assertEqual(apple["source"], "FinancialJuice")
+
+    def test_order_imbalance_updates_are_excluded_only_from_financialjuice(self):
+        for title in ("FJ Imbalance: Buy $500M", "FJ 불균형: 매수 5억 달러",
+                      "MOC Imbalance", "NYSE Order Imbalance: Sell $100M",
+                      "매수 불균형: 5억 달러"):
+            self.assertTrue(job.statistical_post({"source": "FinancialJuice", "title": title}), title)
+            self.assertFalse(job.statistical_post({"source": "연준", "title": title}), title)
+        rows = job.parse_feed(rss("FJ Imbalance: Buy $500M",
+                                  "Fed discusses global trade imbalances",
+                                  "NVIDIA announces new product launch $NVDA"),
+                              "FinancialJuice", "속보", "rules", NOW)
+        self.assertEqual(len(rows), 2)
 
     def test_financialjuice_keeps_every_headline_under_속보_with_its_rule_label(self):
         rows = job.parse_feed(rss(
