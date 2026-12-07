@@ -20,8 +20,11 @@
     'dollar-index': { title: 'DXY 달러인덱스', icon: 'chart-no-axes-combined', description: '미국 달러인덱스 실시간 시세', defaultPlacement: 'center' },
     'nasdaq-chart': { title: '나스닥100 차트', icon: 'chart-line', description: '나스닥100 5분 미니 차트 (트레이딩뷰)', defaultPlacement: 'center' },
     'daily-chart': { title: '일봉 차트', icon: 'chart-candlestick', description: '나스닥100 일봉 차트 (트레이딩뷰)', defaultPlacement: 'center' },
+    'sox': { title: '필라델피아 반도체지수', icon: 'chart-no-axes-combined', description: 'SOX · 한국투자증권 · 기준일 표시', defaultPlacement: 'center' },
+    'btc-usd': { title: '비트코인 달러', icon: 'chart-no-axes-combined', description: 'BTC/USD · Coinbase · 24시간 대비', defaultPlacement: 'center' },
+    'btc-krw': { title: '비트코인 원화', icon: 'chart-no-axes-combined', description: 'BTC/KRW · 업비트 · UTC 전일 종가 대비', defaultPlacement: 'center' },
     'us-2y': { title: '미국 2년물', icon: 'chart-no-axes-combined', description: '미국 2년물 국채 금리 (재무부 일간 마감)', defaultPlacement: 'center' },
-    'us-10y': { title: '미국 10년물', icon: 'chart-no-axes-combined', description: '미국 10년물 국채 금리 (재무부 일간 마감)', defaultPlacement: 'center' },
+    'us-10y': { title: '미국 10년물', icon: 'chart-no-axes-combined', description: '미국 10년물 국채 금리 (한투 우선 · 기준일 표시)', defaultPlacement: 'center' },
     'wti': { title: 'WTI 유가', icon: 'chart-no-axes-combined', description: 'WTI 원유 실시간 시세', defaultPlacement: 'center' },
   });
 }());

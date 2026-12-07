@@ -1645,6 +1645,11 @@ class Handler(BaseHTTPRequestHandler):
             if not getattr(self.server, "qqq_feed_enabled", False):
                 return self._json(503, {"ok": False, "items": []})
             return self._json(200, {"ok": True, "items": _get_us_industry_etf_quotes()})
+        if path.path == "/market/us-etf-quotes" and "indicator" in parse_qs(path.query):
+            from backend.kis_market_indicators import snapshot
+            indicator = parse_qs(path.query).get("indicator", [""])[0]
+            result = snapshot(indicator)
+            return self._json(200 if result.get("ok") else 503, result)
         if path.path == "/market/us-etf-quotes":
             if not getattr(self.server, "qqq_feed_enabled", False):
                 return self._json(503, {"ok": False, "items": []})

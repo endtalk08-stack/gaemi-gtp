@@ -52,3 +52,48 @@ test('Dollar Index and WTI use the BiQuote live quote feed and existing movable 
   }
   dom.window.close();
 });
+
+test('Bitcoin currency cards refresh independently and retain but mute quotes after failure', async () => {
+  const dom=new JSDOM('<main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><aside id="rightPanel"><div id="rightPanelContent"></div></aside>',
+    {url:'https://example.test',runScripts:'outside-only'});
+  const w=dom.window;w.setInterval=()=>0;
+  Object.defineProperty(w.document,'hidden',{value:false,configurable:true});
+  let fail=false;const calls=[];
+  w.fetch=async url=>{calls.push(url);if(fail)throw new Error('offline');const krw=String(url).endsWith('KRW');return {ok:true,json:async()=>({ok:true,currency:krw?'KRW':'USD',price:krw?70000000:50000,change_pct:krw?-1:2,quote_at:krw?new Date().toISOString():null,retrieved_at:new Date().toISOString()})};};
+  for(const path of ['frontend/widgets/catalog/catalog.js','frontend/shell/center-chat/widget-dock/widget-dock.js'])w.eval(readFileSync(path,'utf8'));
+  const dock=w.GaemiGTPWidgetDock;dock.initialize();dock.add('btc-usd');dock.add('btc-krw');
+  w.eval(readFileSync('frontend/widgets/market-indicators/market-indicators-widget.js','utf8'));
+  const api=w.GaemiGTPMarketIndicators;await api.refreshCrypto();
+  const card=id=>w.document.querySelector('[data-market-indicator-widget="'+id+'"]');
+  assert.equal(card('btc-usd').querySelector('[data-market-indicator-value]').textContent,'$50,000.00');
+  assert.equal(card('btc-krw').querySelector('[data-market-indicator-value]').textContent,'₩70,000,000');
+  assert.equal(card('btc-usd').querySelector('[data-market-indicator-source]').textContent,'USD · 24시간');
+  assert.equal(dock.move('btc-krw','right'),true);
+  await new Promise(r=>setImmediate(r));fail=true;await api.refreshCrypto();
+  assert.equal(card('btc-usd').querySelector('[data-market-indicator-value]').textContent,'$50,000.00');
+  assert.ok(card('btc-usd').classList.contains('central-widget-card--qqq-muted'));
+  const before=calls.length;Object.defineProperty(w.document,'hidden',{value:true});await api.refreshCrypto();assert.equal(calls.length,before);
+  dom.window.close();
+});
+
+test('SOX and 10-year use dated KIS quotes; 2-year stays on Treasury and failed KIS keeps dated value', async () => {
+  const dom=new JSDOM('<main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><aside id="rightPanel"><div id="rightPanelContent"></div></aside>',{url:'https://example.test',runScripts:'outside-only'});
+  const w=dom.window;w.setInterval=()=>0;Object.defineProperty(w.document,'hidden',{value:false});
+  let fail=false;
+  w.fetch=async url=>({ok:true,json:async()=>{
+    if(url==='/market/us-treasury')return {ok:true,rows:[{date:'2026-12-02',y2:4.86,y10:5.07},{date:'2026-12-03',y2:4.86,y10:5.08}]};
+    if(fail)throw new Error('offline');const id=String(url).split('indicator=')[1];
+    return {ok:true,indicator:id,price:id==='sox'?9362.48:5.01,change_pct:-6.4,as_of:'2026-12-04',rows:[{date:'2026-12-03',value:id==='sox'?10002.29:5.08},{date:'2026-12-04',value:id==='sox'?9362.48:5.01}]};
+  }});
+  for(const path of ['frontend/widgets/catalog/catalog.js','frontend/shell/center-chat/widget-dock/widget-dock.js'])w.eval(readFileSync(path,'utf8'));
+  w.GaemiGTPWidgetDock.initialize();for(const id of ['sox','us-2y','us-10y'])w.GaemiGTPWidgetDock.add(id);
+  w.eval(readFileSync('frontend/widgets/market-indicators/market-indicators-widget.js','utf8'));
+  const api=w.GaemiGTPMarketIndicators;await api.refreshTreasury();await api.refreshKis();
+  const text=(id,field)=>w.document.querySelector('[data-market-indicator-widget="'+id+'"] [data-market-indicator-'+field+']').textContent;
+  assert.equal(text('sox','value'),'9,362.48');assert.equal(text('us-10y','value'),'5.01%');
+  assert.equal(text('us-10y','change'),'-0.07%p');assert.match(text('us-10y','source'),/12\/4 한투/);
+  assert.equal(text('us-2y','value'),'4.86%');assert.match(text('us-2y','source'),/12\/3 재무부/);
+  fail=true;const now=w.Date.now;w.Date.now=()=>now()+61000;await api.refreshKis();
+  assert.equal(text('sox','value'),'9,362.48');assert.match(text('sox','source'),/재조회 중/);
+  dom.window.close();
+});

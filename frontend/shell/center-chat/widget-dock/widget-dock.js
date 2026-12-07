@@ -676,9 +676,9 @@
           <div class="tradingview-widget-container" data-tv-daily-host><div class="tradingview-widget-container__widget"></div></div>
         </article>`;
       }
-      if (['dollar-index', 'wti', 'us-2y', 'us-10y'].includes(id)) {
+      if (['dollar-index', 'wti', 'us-2y', 'us-10y', 'sox', 'btc-usd', 'btc-krw'].includes(id)) {
         const meta = catalog()[id];
-        const marketNames = { 'dollar-index': 'DXY 달러인덱스', wti: 'WTI 유가', 'us-2y': '미국 2년물', 'us-10y': '미국 10년물' };
+        const marketNames = { 'dollar-index': 'DXY 달러인덱스', wti: 'WTI 유가', sox: '필라델피아 반도체지수', 'btc-usd': '비트코인 달러', 'btc-krw': '비트코인 원화', 'us-2y': '미국 2년물', 'us-10y': '미국 10년물' };
         return `
         <article class="central-widget-card central-widget-card--kospi central-widget-card--qqq-muted" data-central-widget-id="${escapeHtml(id)}" data-market-indicator-widget="${escapeHtml(id)}">
           <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="${escapeHtml(id)}" onclick="window.GaemiGTPWidgetDock.remove('${escapeHtml(id)}')" aria-label="${escapeHtml(meta.title)} 위젯 삭제" title="위젯 삭제">
@@ -788,7 +788,7 @@
     if (activeIds.includes('gold') || activeIds.includes('usdkrw')) {
       window.GaemiGTPMarketQuoteWidgets?.mount?.();
     }
-    if (activeIds.some(id => ['us-2y', 'us-10y', 'dollar-index', 'vix', 'wti'].includes(id))) {
+    if (activeIds.some(id => ['us-2y', 'us-10y', 'dollar-index', 'vix', 'wti', 'sox', 'btc-usd', 'btc-krw'].includes(id))) {
       window.GaemiGTPMarketIndicators?.mount?.();
     }
     for (const symbol of Object.keys(marketEtfs)) {

@@ -4,16 +4,22 @@
   'use strict';
   const API = 'https://biquote.io/api/';
   const POLL_MS = 5000;
+  const CRYPTO = { 'btc-usd': 'USD', 'btc-krw': 'KRW' };
   const IDS = ['dollar-index', 'wti'];
   const SYMBOLS = { 'dollar-index': 'DXY', wti: 'USOIL' };
   const state = {
     'dollar-index': { points: [], record: null, historyLoaded: false },
-    wti: { points: [], record: null, historyLoaded: false }
+    wti: { points: [], record: null, historyLoaded: false },
+    sox: { points: [], record: null },
+    'btc-usd': { points: [], record: null },
+    'btc-krw': { points: [], record: null }
   };
   // 국채: one official value per trading day (U.S. Treasury), refreshed every 10 minutes.
   const TREASURY = { 'us-2y': 'y2', 'us-10y': 'y10' };
   const TREASURY_MS = 600000;
   let treasuryRows = [], treasuryAt = 0;
+  let kisTenYear = null;
+  const kisAt = {}, kisBusy = new Set();
   let timer = null, busy = false;
   const num = value => { const n = Number(value); return Number.isFinite(n) ? n : null; };
   function timeMs(value) {
@@ -61,7 +67,7 @@
     const chart = card.querySelector('.central-widget-card__sparkline');
     card.classList.toggle('central-widget-card--qqq-muted', !record?.fresh);
     if (price) price.textContent = record
-      ? (id === 'wti' ? '$' : '') + record.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      ? (id === 'wti' || id === 'btc-usd' ? '$' : id === 'btc-krw' ? '₩' : '') + record.price.toLocaleString('en-US', { minimumFractionDigits: id === 'btc-krw' ? 0 : 2, maximumFractionDigits: id === 'btc-krw' ? 0 : 2 })
       : '—';
     if (change) {
       const pct = record?.changePct;
@@ -69,7 +75,8 @@
       change.classList.toggle('central-widget-card__kospi-change--up', Number.isFinite(pct) && pct > 0);
       change.classList.toggle('central-widget-card__kospi-change--down', Number.isFinite(pct) && pct < 0);
     }
-    if (source) source.textContent = '';
+    if (source && id === 'sox') source.textContent = record ? '한투 · ' + record.asOf + ' 기준' + (record.fresh ? '' : ' · 재조회 중') : '시세 확인 중';
+    else if (source) source.textContent = CRYPTO[id] ? (record?.fresh ? (id === 'btc-usd' ? 'USD · 24시간' : 'KRW · UTC 종가 대비') : '시세 확인 중') : '';
     chart?.classList.toggle('central-widget-card__sparkline--up', record?.fresh && record.changePct > 0);
     chart?.classList.toggle('central-widget-card__sparkline--down', record?.fresh && record.changePct < 0);
     draw(card, state[id].points);
@@ -127,13 +134,67 @@
       });
     } finally { busy = false; }
   }
+  let cryptoBusy = false;
+  async function refreshCrypto() {
+    if (cryptoBusy || document.hidden) return;
+    const active = Object.keys(CRYPTO).filter(id => window.GaemiGTPWidgetDock?.isActive?.(id));
+    if (!active.length) return;
+    cryptoBusy = true;
+    try {
+      await Promise.all(active.map(async id => {
+        try {
+          const quote = await json('/market/bitcoin?currency=' + CRYPTO[id]);
+          const price = num(quote?.price), changePct = num(quote?.change_pct);
+          const retrieved = timeMs(quote?.retrieved_at), traded = timeMs(quote?.quote_at);
+          const age = Date.now() - retrieved;
+          if (quote?.ok !== true || quote.currency !== CRYPTO[id] || price === null || price <= 0
+              || changePct === null || !retrieved || age < -5000 || age > 90000
+              || (id === 'btc-krw' && (!traded || Date.now() - traded > 90000 || traded > Date.now() + 5000))) throw new Error('invalid_crypto_quote');
+          state[id].record = { price, changePct, fresh: true };
+          addPoint(id, price, traded || retrieved);
+        } catch (_) {
+          if (state[id].record) state[id].record.fresh = false;
+        }
+        paint(id);
+      }));
+    } finally { cryptoBusy = false; }
+  }
+  async function refreshKis() {
+    if (document.hidden) return;
+    await Promise.all(['sox', 'us-10y'].map(async id => {
+      if (!window.GaemiGTPWidgetDock?.isActive?.(id) || kisBusy.has(id)) return;
+      if (Date.now() - (kisAt[id] || 0) < 60000) { if (id === 'sox') paint(id); return; }
+      kisBusy.add(id);
+      try {
+        const data = await json('/market/us-etf-quotes?indicator=' + id);
+        if (data?.ok !== true || data.indicator !== id || !Array.isArray(data.rows)
+            || !/^\d{4}-\d{2}-\d{2}$/.test(data.as_of) || !Number.isFinite(data.price) || data.price <= 0) throw new Error('invalid_kis_quote');
+        kisAt[id] = Date.now();
+        if (id === 'sox') {
+          state.sox.record = { price: data.price, changePct: num(data.change_pct), fresh: data.stale !== true, asOf: data.as_of };
+          state.sox.points = data.rows.filter(r => Number.isFinite(r.value)).map(r => ({value:r.value}));
+          paint(id);
+        } else {
+          kisTenYear = data;
+          paintTreasury(id);
+        }
+      } catch (_) {
+        kisAt[id] = Date.now() - 45000;
+        if (id === 'sox' && state.sox.record) { state.sox.record.fresh = false; paint(id); }
+        if (id === 'us-10y' && kisTenYear) { kisTenYear.stale = true; paintTreasury(id); }
+      } finally { kisBusy.delete(id); }
+    }));
+  }
   function paintTreasury(id) {
     const card = document.querySelector('[data-market-indicator-widget="' + id + '"]');
     if (!card) return;
-    const key = TREASURY[id], rows = treasuryRows.filter(r => Number.isFinite(r?.[key]));
+    const key = TREASURY[id];
+    const official = treasuryRows.filter(r => Number.isFinite(r?.[key]));
+    const useKis = id === 'us-10y' && kisTenYear?.rows?.length && kisTenYear.as_of >= (official.at(-1)?.date || '');
+    const rows = useKis ? kisTenYear.rows.filter(r => Number.isFinite(r.value)).map(r => ({date:r.date, y10:r.value})) : official;
     const last = rows.at(-1), prev = rows.at(-2);
     const diff = last && prev ? Math.round((last[key] - prev[key]) * 100) / 100 : null;
-    card.classList.toggle('central-widget-card--qqq-muted', !last);
+    card.classList.toggle('central-widget-card--qqq-muted', !last || Boolean(useKis && kisTenYear.stale));
     const price = card.querySelector('[data-market-indicator-value]');
     const change = card.querySelector('[data-market-indicator-change]');
     const source = card.querySelector('[data-market-indicator-source]');
@@ -144,7 +205,7 @@
       change.classList.toggle('central-widget-card__kospi-change--up', diff > 0);
       change.classList.toggle('central-widget-card__kospi-change--down', diff < 0);
     }
-    if (source) source.textContent = last ? Number(last.date.slice(5, 7)) + '/' + Number(last.date.slice(8, 10)) + ' 마감' : '';
+    if (source) source.textContent = last ? Number(last.date.slice(5, 7)) + '/' + Number(last.date.slice(8, 10)) + (useKis ? ' 한투 기준' : ' 재무부 마감') : '';
     chart?.classList.toggle('central-widget-card__sparkline--up', diff > 0);
     chart?.classList.toggle('central-widget-card__sparkline--down', diff < 0);
     draw(card, rows.map(r => ({ value: r[key] })));
@@ -162,12 +223,14 @@
   }
   function mount() {
     void refreshTreasury();
+    void refreshCrypto();
+    void refreshKis();
+    if (!timer) timer = window.setInterval(() => { void refresh(); void refreshCrypto(); void refreshKis(); }, POLL_MS);
     if (!IDS.some(id => window.GaemiGTPWidgetDock?.isActive?.(id))) return;
     void refresh();
-    if (!timer) timer = window.setInterval(() => { void refresh(); }, POLL_MS);
   }
   window.setInterval(() => { if (!document.hidden) void refreshTreasury(); }, 60000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { void refresh(); void refreshTreasury(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { void refresh(); void refreshCrypto(); void refreshKis(); void refreshTreasury(); } });
   window.addEventListener('gaemi:widget-change', mount);
-  window.GaemiGTPMarketIndicators = { mount, refresh, refreshTreasury };
+  window.GaemiGTPMarketIndicators = { mount, refresh, refreshCrypto, refreshKis, refreshTreasury };
 }());
