@@ -13,6 +13,7 @@ from backend.kiwoom_us_live_prices import (
 )
 
 
+class EtfIndustryMapTests(unittest.TestCase):
     def test_berkshire_b_subscription_uses_case_sensitive_kiwoom_code(self):
         class FakeWebSocket:
             def __init__(self):
@@ -44,8 +45,6 @@ from backend.kiwoom_us_live_prices import (
         parsed = _parse_price_event(event, {"BRKB": "NY"})
         self.assertEqual(parsed["BRKB"], (576.88, -0.87, 580.0, 575.0))
 
-
-class EtfIndustryMapTests(unittest.TestCase):
     def test_heatmap_overlaps_independent_stock_reads_and_keeps_order(self):
         barrier = threading.Barrier(3)
         source = {"items": [{"key": key, "codes": [key]} for key in ("one", "two", "three")]}
