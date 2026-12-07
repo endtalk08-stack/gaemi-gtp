@@ -61,7 +61,7 @@ def main():
         emit("NYSE_MASTER",{"page":page+1,"rows":len(rows),"more":bool(next_key),"matches":hits,**result})
         if hits or not next_key or time.monotonic()-start>15:
             break
-    candidates=list(dict.fromkeys(["F","BRKB","BRK.B","BRK-B","BRK/B","BRK B"]+
+    candidates=list(dict.fromkeys(["BRKb","F","BRKB"]+
                     [x["stk_cd"] for x in found if x["stk_cd"]]))
     for symbol in candidates[:9]:
         if time.monotonic()-start>30:
