@@ -337,7 +337,7 @@ test('own analyst English company names use existing Kiwoom names, preserving ev
   const wire={...own[0],id:'ffffffffffffffff',source:'FinancialJuice',category:'속보',url:'https://www.financialjuice.com/News/test',title_en:'Unmatched title'};
   const other={...own[0],id:'eeeeeeeeeeeeeeee',category:'실적'};
   const env=ranking=>({DATA_R2:{get:async key=>{
-    if(key.endsWith('TOP100.json')) return ranking?{json:async()=>({ok:true,items:companies.map(([symbol,,name])=>({symbol,name}))})}:null;
+    if(key.endsWith('TOP100.json')) return ranking?{json:async()=>({schema_version:1,source:'kiwoom',market:'US',rank_type:'trading_value',count:companies.length,items:companies.map(([symbol,,name],i)=>({symbol,name,rank:i+1}))})}:null;
     return {json:async()=>({ok:true,items:key.endsWith('OWNNEWS.json')?[...own,other]:[wire]})};
   }}});
   const original=(await(await macro({env:env(false)})).json()).items;
