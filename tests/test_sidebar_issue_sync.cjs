@@ -335,8 +335,25 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   assert.deepEqual(healthcare.children[1].children.map((tile) => tile.children[0].textContent),
     ['일라이 릴리', '길리어드', '모더나', '유나이티드헬스 그룹']);
   assert.equal(healthcare.children[1].children[0].children[1].textContent, '-1.25%');
-  assert.deepEqual(rowFor('커뮤니케이션').children[1].children.map((tile) => tile.children[0].textContent),
-    ['알파벳 Class C', '메타', '넷플릭스']);
+  const approvedRows = [
+    ['에너지', ['GEV','LNG','XOM','CVX'], ['GEV','LNG']],
+    ['커뮤니케이션', ['SPCX','META','GOOGL','APP'], ['APP']],
+    ['금융', ['JPM','V','BRKB','MA'], ['V','MA']],
+    ['필수소비재', ['WMT','COST','KO','PEP'], ['WMT']],
+    ['산업재', ['BE','UBER','CAT','VRT'], ['VRT']],
+    ['경기소비재', ['TSLA','AMZN','HD','BKNG'], ['AMZN','HD','BKNG']]
+  ];
+  for (const [name, symbols, pending] of approvedRows) {
+    const tiles = rowFor(name).children[1].children;
+    assert.deepEqual(tiles.map(tile => tile.dataset.industrySymbol), symbols);
+    for (const symbol of pending) {
+      assert.equal(tiles.find(tile => tile.dataset.industrySymbol === symbol).children[1].textContent, '—');
+    }
+  }
+  const allTiles = app.industryMap.children.flatMap(row => row.children[1].children);
+  assert.equal(allTiles.length, 52);
+  assert.equal(new Set(allTiles.map(tile => tile.dataset.industrySymbol)).size, 52);
+  assert.ok(app.industryMap.children.every(row => row.children[1].children.length % 4 === 0));
   const themeRows = app.industryMap.children.filter((row) =>
     ['반도체', '비트코인'].includes(row.children[0]?.children[0]?.textContent));
   assert.deepEqual(themeRows.map((row) => row.children[0].children[0].textContent), ['반도체', '비트코인']);

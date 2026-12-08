@@ -185,7 +185,6 @@
     };
     const mapCacheTtl = 60000;
     let industryMapData = null;
-    const industryStockPositions = new Map();
     const industryPulseSnapshots = new WeakMap();
     let industryMapFetchedAt = 0;
     let industryMapPromise = null;
@@ -372,21 +371,6 @@
         rememberIndustryEtfQuotes(data.etf_quotes, 'rest');
         industryRestQuotes = data.etf_quotes;
       }
-      // Fix each sector's initial trading-value order. Quote refreshes update
-      // prices/colors without moving companies; new members append at the end.
-      const orderSelectedStocks = (key, stocks) => {
-        const positions = industryStockPositions.get(key) || new Map();
-        [...stocks].sort((a, b) =>
-          (Number.isFinite(b.trading_value) ? b.trading_value : -1)
-          - (Number.isFinite(a.trading_value) ? a.trading_value : -1)
-        ).forEach(stock => {
-          const symbol = industrySymbol(stock.symbol);
-          if (!positions.has(symbol)) positions.set(symbol, positions.size);
-        });
-        industryStockPositions.set(key, positions);
-        return [...stocks].sort((a, b) =>
-          positions.get(industrySymbol(a.symbol)) - positions.get(industrySymbol(b.symbol)));
-      };
       const featuredSectorKeys = new Set(['theme_semiconductors', 'information_technology']);
       // Owner-approved display membership. New tiles are identity-only until
       // a separate quote integration is approved; no subscriptions are changed.
@@ -412,6 +396,36 @@
         ['MSTR', '스트래티지'], ['COIN', '코인베이스 글로벌'],
         ['HOOD', '로빈후드', true], ['IREN', '아이렌', true]
       ];
+      // Approved 2026-12-08 TOP100 snapshot. Preserve existing quote paths;
+      // newly introduced symbols remain display-only until explicitly connected.
+      const approvedSectors = {
+        information_technology: approvedTechnology,
+        healthcare: approvedHealthcare,
+        energy: [
+          ['GEV', 'GE 버노바', true], ['LNG', '셰니어 에너지', true],
+          ['XOM', '엑슨 모빌 홀딩스'], ['CVX', '셰브론']
+        ],
+        communication_services: [
+          ['SPCX', '스페이스X'], ['META', '메타 플랫폼스(페이스북)'],
+          ['GOOGL', '알파벳 A'], ['APP', '앱러빈', true]
+        ],
+        finance: [
+          ['JPM', '제이피모간 체이스'], ['V', '비자', true],
+          ['BRKB', '버크셔 해서웨이 B'], ['MA', '마스타카드', true]
+        ],
+        consumer_staples: [
+          ['WMT', '월마트', true], ['COST', '코스트코 홀세일'],
+          ['KO', '코카콜라'], ['PEP', '펩시코']
+        ],
+        industrials: [
+          ['BE', '블룸 에너지'], ['UBER', '우버 테크놀로지스'],
+          ['CAT', '캐터필러'], ['VRT', '버티브 홀딩스', true]
+        ],
+        consumer_discretionary: [
+          ['TSLA', '테슬라'], ['AMZN', '아마존닷컴', true],
+          ['HD', '홈 디포', true], ['BKNG', '부킹 홀딩스', true]
+        ]
+      };
       const selectApprovedRoster = (roster, candidates) => {
         const bySymbol = new Map(candidates.filter(stock =>
           stock && typeof stock.name === 'string' && stock.name.trim()
@@ -452,13 +466,6 @@
         { key: 'energy', name: '에너지', sourceKeys: ['energy'] }
         // 유틸리티·부동산·소재: removed (no stock in the trading-value TOP100).
       ];
-      // The server picks each sector's stocks once a day by trading value
-      // (sort: 'trading_value'); older responses are still ranked by market cap.
-      const byTradingValue = data?.sort === 'trading_value';
-      const rankStocks = (stocks) => [...stocks].sort(byTradingValue
-        ? (a, b) => (Number.isFinite(b.trading_value) ? b.trading_value : -1)
-          - (Number.isFinite(a.trading_value) ? a.trading_value : -1)
-        : (a, b) => (b.market_cap_usd || 0) - (a.market_cap_usd || 0));
       const byIndustry = new Map(items
         .filter((sector) => sector && typeof sector.key === 'string')
         .map((sector) => [sector.key, sector]));
@@ -466,29 +473,10 @@
         const sources = sourceKeys.map((sourceKey) => byIndustry.get(sourceKey)).filter(Boolean);
         const sourceStocks = sources.flatMap((source) =>
           Array.isArray(source.stocks) ? source.stocks : []);
-        const seenIssuers = new Set();
-        const candidates = rankStocks(sourceStocks).filter((stock) => {
-          if (!stock || typeof stock.name !== 'string' || !stock.name.trim()) return false;
-          const symbolKey = String(stock.symbol || stock.name).trim().toUpperCase().replace(/\.(?:O|N|K)$/, '');
-          const issuerKey = stock.issuer_key || (['GOOG', 'GOOGL'].includes(symbolKey) ? 'US:ALPHABET'
-            : ['BRK.A', 'BRK.B'].includes(symbolKey) ? 'US:BERKSHIRE' : symbolKey);
-          if (key === 'information_technology' && symbolKey === 'NVDA') return false;
-          if (seenIssuers.has(issuerKey)) return false;
-          seenIssuers.add(issuerKey);
-          return true;
-        });
-        const stocks = key === 'healthcare'
-          ? selectApprovedRoster(approvedHealthcare, sourceStocks)
-          : key === 'information_technology'
-            ? selectApprovedRoster(approvedTechnology, [
-              ...sourceStocks, ...(byIndustry.get('software')?.featured_stocks || [])
-            ])
-            : candidates.slice(0, 3);
-        if (key === 'communication_services' && byTradingValue) {
-          // The requested SpaceX slot has no trading value; keep it in the three.
-          const spacex = candidates.find((stock) => industrySymbol(stock.symbol) === 'SPCX');
-          if (spacex && !stocks.includes(spacex)) stocks.splice(2, 1, spacex);
-        }
+        const stocks = selectApprovedRoster(approvedSectors[key], [
+          ...sourceStocks,
+          ...(key === 'information_technology' ? byIndustry.get('software')?.featured_stocks || [] : [])
+        ]);
         const changes = sources.map((source) => source.change_pct).filter(Number.isFinite);
         const changePct = changes.length
           ? changes.reduce((total, value) => total + value, 0) / changes.length : null;
@@ -498,7 +486,7 @@
             hideChange: changes.length === 0,
             ...(themeTone ? { themeTone } : {})
           },
-          stocks: ['healthcare', 'information_technology'].includes(key) ? stocks : orderSelectedStocks(key, stocks)
+          stocks
         };
       });
       const supplementalThemes = [
