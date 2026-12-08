@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/trace_alpaca_news_20261209.py",
-  "request_id": "trace-alpaca-news-20261209",
-  "timeout": 300
+  "path": "ops/do-gateway/diagnose_alpaca_budget_20261209.py",
+  "request_id": "diagnose-alpaca-budget-20261209",
+  "timeout": 90
 }
