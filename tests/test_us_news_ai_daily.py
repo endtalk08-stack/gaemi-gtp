@@ -1,8 +1,11 @@
 import datetime as dt
 import io
 import json
+import sqlite3
 import tempfile
+import time
 import unittest
+from collections import Counter
 import urllib.error
 from pathlib import Path
 from unittest.mock import patch
@@ -685,3 +688,94 @@ class AlpacaTokenAccountingTest(unittest.TestCase):
 
     def test_existing_worker_selftest(self):
         self.alpaca.selftest()
+
+
+class AlpacaAnalysisTimestampTest(unittest.TestCase):
+    """The public Alpaca feed must carry the exact model-completion time."""
+    def setUp(self):
+        from backend import us_alpaca_private as alpaca
+        self.alpaca = alpaca
+        self.db = alpaca.connect_db(":memory:")
+        self.addCleanup(self.db.close)
+
+    def test_worker_stores_time_when_valid_ai_response_finishes(self):
+        now = time.time()
+        payload = {"choices": [{"finish_reason": "stop", "message": {"content": json.dumps({
+            "items": [{"id": 1, "publish": True, "title": "애플 신제품 공개",
+                       "lines": ["애플이 신제품을 공개했어요.", "새 제품군을 확대하는 내용이에요."],
+                       "category": "제품", "keyword": "신제품 공개", "company_profiles": {}}]
+        }, ensure_ascii=False)}}], "usage": {"total_tokens": 123}}
+
+        class Response:
+            headers = {}
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, *args): return json.dumps(payload).encode()
+
+        self.db.execute(
+            "INSERT INTO news(id,fingerprint,source_url,created,ticker,title,status,input,result,event,recorded) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+            ("article-1", "fingerprint-1", "", now, "AAPL", "애플 신제품", "queued",
+             json.dumps({"ticker": "AAPL", "tickers": ["AAPL"], "name": "애플",
+                         "headline": "애플 신제품", "summary": "요약", "body": "본문"},
+                        ensure_ascii=False), None, None, now)
+        )
+        self.db.commit()
+        with patch.object(self.alpaca, "ranking", return_value={"AAPL": "애플"}), \\
+             patch.object(self.alpaca, "own_news", return_value=[]), \\
+             patch.object(self.alpaca, "reserve", return_value=1), \\
+             patch.object(self.alpaca.urllib.request, "urlopen", return_value=Response()):
+            self.alpaca.process(self.db, "test-key", Counter())
+
+        status, analyzed_at = self.db.execute(
+            "SELECT status,analyzed_at FROM news WHERE id='article-1'"
+        ).fetchone()
+        self.assertEqual(status, "private_ready")
+        self.assertIsNotNone(analyzed_at)
+        self.assertGreaterEqual(analyzed_at, now)
+        self.assertLessEqual(analyzed_at, time.time())
+
+    def test_existing_database_gets_nullable_analysis_time_column(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "pilot.sqlite3"
+            with sqlite3.connect(path) as db:
+                db.execute("CREATE TABLE news(id TEXT PRIMARY KEY, fingerprint TEXT UNIQUE, source_url TEXT, "
+                           "created REAL, ticker TEXT, title TEXT, status TEXT, input TEXT, result TEXT, "
+                           "event TEXT, recorded REAL)")
+            upgraded = self.alpaca.connect_db(str(path))
+            try:
+                columns = {row[1] for row in upgraded.execute("PRAGMA table_info(news)")}
+                self.assertIn("analyzed_at", columns)
+                self.assertIsNone(upgraded.execute("SELECT analyzed_at FROM news").fetchone())
+            finally:
+                upgraded.close()
+
+    def test_public_export_distinguishes_analysis_time_from_source_time(self):
+        from backend import us_alpaca_public_export as exporter
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "pilot.sqlite3"
+            db = self.alpaca.connect_db(str(path))
+            try:
+                now = time.time()
+                source_time = now - 3600
+                analysis_time = now - 30
+                raw = {"ticker": "AAPL", "tickers": ["AAPL"], "name": "애플"}
+                result = {"publish": True, "title": "애플 신제품 공개", "keyword": "신제품 공개",
+                          "category": "제품", "lines": ["애플이 신제품을 공개했어요.",
+                                                        "새 제품군을 확대하는 내용이에요."]}
+                db.execute(
+                    "INSERT INTO news(id,fingerprint,source_url,created,ticker,title,status,input,result,event,recorded,analyzed_at) "
+                    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                    ("article-2", "fingerprint-2", "", source_time, "AAPL", "애플 신제품",
+                     "private_ready", json.dumps(raw, ensure_ascii=False),
+                     json.dumps(result, ensure_ascii=False), None, now, analysis_time)
+                )
+                db.commit()
+            finally:
+                db.close()
+            feed = exporter.build_feed(str(path), now=dt.datetime.fromtimestamp(now, UTC))
+            item = feed["items"][0]
+            self.assertEqual(item["published_at"],
+                             dt.datetime.fromtimestamp(source_time, UTC).isoformat())
+            self.assertEqual(item["ai_analyzed_at"],
+                             dt.datetime.fromtimestamp(analysis_time, UTC).isoformat())
