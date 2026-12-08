@@ -349,8 +349,9 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   assert.ok(!themeRows[0].className.includes('industry-map-row-has-news'));
   assert.ok(!themeRows[0].querySelector('.industry-map-stock-issue'));
   assert.equal(app.industryMap.children.some(row => row.children[0]?.children[0]?.textContent === '바이오'), false);
-  assert.deepEqual(themeRows[1].children[1].children.map(tile => tile.dataset.industrySymbol), ['MSTR','COIN','HOOD']);
+  assert.deepEqual(themeRows[1].children[1].children.map(tile => tile.dataset.industrySymbol), ['MSTR','COIN','HOOD','IREN']);
   assert.equal(themeRows[1].children[1].children[2].children[1].textContent, '—');
+  assert.equal(themeRows[1].children[1].children[3].children[1].textContent, '—');
 });
 
 test('featured industries expand only from complete Kiwoom stock lists and reuse live quotes', async () => {
