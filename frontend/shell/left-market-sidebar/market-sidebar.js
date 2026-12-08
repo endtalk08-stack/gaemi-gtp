@@ -387,21 +387,7 @@
         return [...stocks].sort((a, b) =>
           positions.get(industrySymbol(a.symbol)) - positions.get(industrySymbol(b.symbol)));
       };
-      // Expand only when Kiwoom's existing industry response actually contains
-      // every requested company. Never invent a price or a substitute ticker.
-      const featuredSymbols = {
-        theme_semiconductors: ['NVDA', 'TSM', 'AVGO', 'AMD', 'MU', 'SKHY'],
-        information_technology: ['ANT', 'MSFT', 'AAPL', 'PLTR', 'ORCL', 'CRM']
-      };
-      const selectFeaturedStocks = (key, candidates) => {
-        const wanted = featuredSymbols[key];
-        if (!wanted) return null;
-        const bySymbol = new Map(candidates.filter(stock =>
-          stock && typeof stock.name === 'string' && stock.name.trim()
-        ).map(stock => [industrySymbol(stock.symbol), stock]));
-        const selected = wanted.map(symbol => bySymbol.get(symbol));
-        return selected.every(Boolean) ? selected : null;
-      };
+      const featuredSectorKeys = new Set(['theme_semiconductors', 'information_technology']);
       // Owner-approved display membership. New tiles are identity-only until
       // a separate quote integration is approved; no subscriptions are changed.
       const approvedSemiconductors = [
@@ -411,6 +397,12 @@
         ['MRVL', '마벨 테크놀로지', true], ['ASML', 'ASML 홀딩(ADR)', true],
         ['LRCX', '램 리서치', true], ['AMAT', '어플라이드 머티어리얼즈', true],
         ['SKHY', 'SK하이닉스(ADR)']
+      ];
+      // Fixed display order from the owner's approved TOP100 snapshot.
+      const approvedTechnology = [
+        ['ANT', '앤트로픽'], ['AAPL', '애플'], ['MSFT', '마이크로소프트'],
+        ['PANW', '팔로 알토 네트웍스', true], ['CRWD', '크라우드스트라이크 홀딩스', true],
+        ['ORCL', '오라클'], ['CSCO', '시스코 시스템즈', true], ['PLTR', '팔란티어 테크']
       ];
       const approvedHealthcare = [
         ['LLY', '일라이 릴리'], ['GILD', '길리어드 사이언스'],
@@ -485,25 +477,17 @@
           seenIssuers.add(issuerKey);
           return true;
         });
-        const featured = key === 'information_technology'
-          ? selectFeaturedStocks(key, byIndustry.get('software')?.featured_stocks || [])
-          : null;
         const stocks = key === 'healthcare'
           ? selectApprovedRoster(approvedHealthcare, sourceStocks)
-          : featured || candidates.slice(0, 3);
+          : key === 'information_technology'
+            ? selectApprovedRoster(approvedTechnology, [
+              ...sourceStocks, ...(byIndustry.get('software')?.featured_stocks || [])
+            ])
+            : candidates.slice(0, 3);
         if (key === 'communication_services' && byTradingValue) {
           // The requested SpaceX slot has no trading value; keep it in the three.
           const spacex = candidates.find((stock) => industrySymbol(stock.symbol) === 'SPCX');
           if (spacex && !stocks.includes(spacex)) stocks.splice(2, 1, spacex);
-        }
-        if (key === 'information_technology' && !featured) {
-          const anthropic = candidates.find((stock) => industrySymbol(stock.symbol) === 'ANT');
-          if (anthropic && !stocks.includes(anthropic)) stocks.splice(2, 1, anthropic);
-        }
-        if (key === 'information_technology') {
-          if (!stocks.some(stock => industrySymbol(stock.symbol) === 'SHOP')) {
-            stocks.push({ symbol: 'SHOP', name: '쇼피파이', pendingQuote: true });
-          }
         }
         const changes = sources.map((source) => source.change_pct).filter(Number.isFinite);
         const changePct = changes.length
@@ -514,7 +498,7 @@
             hideChange: changes.length === 0,
             ...(themeTone ? { themeTone } : {})
           },
-          stocks: key === 'healthcare' ? stocks : orderSelectedStocks(key, stocks)
+          stocks: ['healthcare', 'information_technology'].includes(key) ? stocks : orderSelectedStocks(key, stocks)
         };
       });
       const supplementalThemes = [
@@ -547,7 +531,7 @@
         const sectorColor = mapTileColor(sectorPct);
         const row = document.createElement('div');
         row.className = 'industry-map-row'
-          + (featuredSymbols[sector.key] && ranked.length >= 6 ? ' industry-map-row-featured' : '');
+          + (featuredSectorKeys.has(sector.key) && ranked.length >= 6 ? ' industry-map-row-featured' : '');
         row.dataset.industrySectorKey = sector.key;
         const heading = document.createElement('div');
         heading.className = 'industry-map-sector ' + sectorColor.tone
