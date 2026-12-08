@@ -353,22 +353,15 @@
       keyword: String(raw.keyword || '')
     });
   }
-  function aiAnalysisTimeText(item, includeDate = false) {
-    if (!item?.ai) return '';
-    // Alpaca's published_at is the source article time, not the model completion time.
-    // Never substitute it when an Alpaca result has no recorded analysis timestamp.
-    const value = item.ai_analyzed_at || (item.ai.alpaca ? '' : item.published_at);
-    if (!value) return '';
-    const date = new Date(value);
+  function alpacaAnalysisTimeText(item) {
+    const date = new Date(item.ai_analyzed_at || '');
     if (Number.isNaN(date.getTime())) return '';
-    const options = { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false };
-    if (includeDate) { options.month = 'numeric'; options.day = 'numeric'; }
-    return 'AI 분석 ' + new Intl.DateTimeFormat('ko-KR', options).format(date);
+    return new Intl.DateTimeFormat('ko-KR', {
+      timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false
+    }).format(date);
   }
   function timeText(item) {
-    const analysisTime = aiAnalysisTimeText(item, false);
-    if (analysisTime) return analysisTime;
-    if (item?.ai?.alpaca) return '';
+    if (item?.ai?.alpaca) return alpacaAnalysisTimeText(item);
     if (item.time) return item.time;
     if (!item.published_at) return '';
     const date=new Date(item.published_at);
@@ -409,9 +402,7 @@
     return mainOf(item) === selected && (!sub || subOf(item) === sub);
   }
   function listTimeText(item) {
-    const analysisTime = aiAnalysisTimeText(item, false);
-    if (analysisTime) return analysisTime;
-    if (item?.ai?.alpaca) return '';
+    if (item?.ai?.alpaca) return alpacaAnalysisTimeText(item);
     const candidates = [item.published_at, item.publishedAt, item.pubDate, item.date];
     for (const value of candidates) {
       if (!value) continue;
@@ -874,6 +865,7 @@
         <span class="gnw-stock-name">${escape(name)}</span>
         ${MARKET_SYMBOLS[name] ? `<span class="gnw-market-symbol">${escape(MARKET_SYMBOLS[name])}</span>` : ''}
       </div></div>`).join('');
+    const detailTime = timeText(item);
     host.innerHTML=`
       <div class="gnw-detail-toolbar">
         <button type="button" class="gnw-back" data-gnw-back aria-label="뉴스 목록으로 돌아가기">←</button>
@@ -883,7 +875,7 @@
         ${`<h3 class="gnw-detail-title${isAiNews ? ' gnw-ai-detail-body' : ''}">${escape(isAiNews ? (item.body || item.summary || item.title) : item.title)}</h3>`}
         <div class="gnw-meta">
           ${item.source ? `<span class="gnw-detail-source">${escape(item.source)}</span>` : '<span></span>'}
-          <time class="gnw-time">${escape(timeText(item))}</time>
+          ${detailTime || !item.ai?.alpaca ? `<time class="gnw-time">${escape(detailTime)}</time>` : ''}
         </div>
       </div>
       ${bodyHtml}
