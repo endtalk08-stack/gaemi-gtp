@@ -247,5 +247,16 @@ class MarketAiTests(unittest.TestCase):
         self.assertIn("grep -Fq 'OnCalendar=*-*-* 07:10:00 Asia/Seoul'", gateway)
 
 
+    def test_gateway_request_is_ready_for_schedule_apply(self):
+        import json
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        request = json.loads((root / ".github" / "do-gateway" / "request.json").read_text(encoding="utf-8"))
+        self.assertEqual(request, {
+            "post_upgrade_action": "apply-ai-schedule",
+            "operation": "upgrade",
+            "path": "ops/do-gateway/gaemi-do-gateway",
+        })
+
 if __name__ == "__main__":
     unittest.main()
