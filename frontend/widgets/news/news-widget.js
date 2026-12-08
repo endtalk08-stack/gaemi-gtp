@@ -350,7 +350,13 @@
       issues: Array.isArray(raw.issues) ? raw.issues.filter(x=>typeof x === 'string').slice(0,20) : [],
       industries: Array.isArray(raw.industries) ? raw.industries.filter(x=>typeof x === 'string').slice(0,20) : [],
       markets: Array.isArray(raw.markets) ? raw.markets.filter(x=>typeof x === 'string').slice(0,20) : [],
-      keyword: String(raw.keyword || '')
+      keyword: String(raw.keyword || ''),
+      // Preserve the Alpaca-only analysis timestamp through the widget normalizer.
+      // Other AI/news sources retain their existing shape and time handling.
+      ...(raw.ai?.alpaca === true ? {
+        ai: { alpaca: true },
+        ai_analyzed_at: String(raw.ai_analyzed_at || '')
+      } : {})
     });
   }
   function alpacaAnalysisTimeText(item) {
