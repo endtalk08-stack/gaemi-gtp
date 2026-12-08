@@ -1,5 +1,6 @@
 {
-  "post_upgrade_action": "apply-ai-schedule",
-  "operation": "upgrade",
-  "path": "ops/do-gateway/gaemi-do-gateway"
+  "operation": "run",
+  "path": "ops/do-gateway/trace_alpaca_news_20261209.py",
+  "request_id": "trace-alpaca-news-20261209",
+  "timeout": 300
 }
