@@ -1,6 +1,7 @@
 /* Central Widget Dock — display/remove shell only. Additions come from Plugin sidebar. */
 .central-widget-dock {
   flex-shrink: 0;
+  container: central-dock / inline-size;
   background: transparent;
 }
 
@@ -9,6 +10,10 @@
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   gap: 8px;
   padding: 10px 12px;
+}
+/* Keep two rows for the ten market cards as the desktop sidebars open or close. */
+@container central-dock (min-width: 724px) {
+  .central-widget-dock__body { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 .central-widget-dock__body:empty { display: none; }
 
@@ -435,6 +440,13 @@
 .central-widget-card--kospi .central-widget-card__kospi-change--down { color: #3b82f6 !important; }
 /* Status words only when something is wrong (not for live / closed). */
 .central-widget-card__night-status:not([data-state="disconnected"]):not([data-state="credentials-missing"]) { display: none; }
+
+@container central-dock (724px <= width < 956px) {
+  .central-widget-dock__body > .central-widget-card--kospi:not([data-market-indicator-widget^="btc-"]) .central-widget-card__kospi-market strong,
+  .central-widget-dock__body > .central-widget-card--kospi:not([data-market-indicator-widget^="btc-"]) .central-widget-card__kospi-change {
+    font-size: 15px !important;
+  }
+}
 
 /* 나스닥100 미니 차트: 시세 카드 줄 + 헤드라인 높이(86 + 8 + 56)에 맞춰 오른쪽 두 칸. */
 .central-widget-card--tv-chart {
