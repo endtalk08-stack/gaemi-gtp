@@ -1862,4 +1862,8 @@ def main():
 
 
 if __name__ == "__main__":
+    # The systemd entry point uses -m. Baseline helpers must read the running
+    # process's Kiwoom capture cache, including the final unsaved trade.
+    import sys
+    sys.modules["backend.kiwoom_us_top20_api"] = sys.modules[__name__]
     main()
