@@ -366,7 +366,7 @@
     return 'AI 분석 ' + new Intl.DateTimeFormat('ko-KR', options).format(date);
   }
   function timeText(item) {
-    const analysisTime = aiAnalysisTimeText(item, true);
+    const analysisTime = aiAnalysisTimeText(item, false);
     if (analysisTime) return analysisTime;
     if (item?.ai?.alpaca) return '';
     if (item.time) return item.time;
