@@ -138,6 +138,26 @@ class CollectorTest(unittest.TestCase):
         self.assertEqual([f[1] for f in job.FEEDS if f[0] == "FinancialJuice"], ["속보"])
         self.assertEqual({f[0] for f in job.FEEDS}, {"연준", "백악관", "美 경제분석국", "FinancialJuice"})   # the others stay
 
+
+    def test_confirmed_local_wire_headlines_are_excluded_before_translation(self):
+        excluded = (
+            "RBI: sets cut-off rate at 6.01% in 14-day VRR auction",
+            "India central bank allocates bids at repo auction",
+            "‼ BREAKING: RBA CASH RATE ACTUAL 4.85%",
+            "RBA Governor Bullock: offshore events affecting oil prices are a concern",
+            "Canada's PM Carney: more steps may be needed to support the domestic auto industry",
+        )
+        retained = (
+            "China retail car sales drop in November",
+            "Japanese Economy Watchers Poll Actual 45.7",
+            "Nvidia put a Malaysian customer on its no-sell list $NVDA",
+            "LNG tanker struck while transiting the Strait of Hormuz",
+            "OPEC output falls after Saudi production setback",
+            "Current inflation is neither margin-driven nor wage-driven",
+        )
+        self.run_job(rss(*excluded, *retained))
+        self.assertCountEqual(self.sent[0], [job.news_rules.strip_title(title) for title in retained])
+
     def test_no_internal_daily_budget_blocks_new_wire_headlines(self):
         long_titles = ["US Retail Sales %d rose more than expected in a long headline about consumers" % i
                        for i in range(20)]
