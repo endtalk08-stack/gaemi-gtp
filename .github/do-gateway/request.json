@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/kis_market_indicators.py","target":"backend/kis_market_indicators.py"}
+{"operation":"deploy","path":"backend/kiwoom_us_top20_api.py","target":"backend/kiwoom_us_top20_api.py"}
