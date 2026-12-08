@@ -141,6 +141,7 @@ function cleanItem(raw, names) {
   const title = koreanAnalystTitle(raw, text(raw?.title, 500), names);
   const url = text(raw?.url, 500);
   const published = text(raw?.published_at, 40);
+  const aiAnalyzed = text(raw?.ai_analyzed_at, 40);
   const own = raw?.source === OWN_SOURCE;
   const wire = raw?.source === 'FinancialJuice';
   const factIssue = wire ? wireFactIssue(raw.title_en) : '';
@@ -149,6 +150,7 @@ function cleanItem(raw, names) {
   return {
     id: 'macro:' + raw.id, title, title_en: text(raw.title_en, 300), summary: text(raw.summary, 900),
     url: own ? '' : url, published_at: published,
+    ai_analyzed_at: Number.isFinite(Date.parse(aiAnalyzed)) ? aiAnalyzed : '',
     source: text(raw.source, 20) || '미국 정부',
     category: CATEGORIES.has(raw.category) ? raw.category : '정책·규제',
     // 관련 종목 / 이슈 / 시장 labelled on the server (backend/news_rules.py).
@@ -181,6 +183,7 @@ async function enabledAlpacaItems(env) {
     ).map(row => ({
       id: row.id, source: OWN_SOURCE, category: row.category,
       title: row.title, summary: row.summary, body: row.body, article_format: row.article_format, company_profiles: row.company_profiles, url: '', published_at: row.published_at,
+      ai_analyzed_at: row.ai_analyzed_at,
       tickers: row.tickers, issues: row.issues, keyword: row.keyword, markets: []
     }));
   } catch (_) { return []; }
