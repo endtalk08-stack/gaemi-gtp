@@ -99,12 +99,16 @@ test('Alpaca AI news displays only the AI completion time, not the source articl
   assert.equal(row.querySelector('.gnw-list-time').textContent, '05:39');
   const legacy = root.querySelector('[data-gnw-open="macro:alpaca-legacy"]');
   assert.ok(legacy);
-  assert.equal(legacy.querySelector('.gnw-list-time').textContent, '시간 미기록',
+  assert.equal(legacy.querySelector('.gnw-list-time'), null,
     'legacy Alpaca rows without a stored analysis time must not fall back to source publication time');
   row.click();
   const detailTime = root.querySelector('.gnw-time').textContent;
   assert.equal(detailTime, '05:39');
   assert.ok(!detailTime.includes('01:01'), 'the source article time is never shown for Alpaca AI news');
+  root.querySelector('[data-gnw-back]').click();
+  root.querySelector('[data-gnw-open="macro:alpaca-legacy"]').click();
+  assert.equal(root.querySelector('.gnw-time'), null);
+  assert.equal(root.querySelector('.gnw-detail-title').textContent, '이전 뉴스 본문입니다.');
 });
 
 test('news widget reads only newly arriving news while live mode is on', async (t) => {

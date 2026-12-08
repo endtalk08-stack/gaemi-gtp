@@ -355,7 +355,7 @@
   }
   function alpacaAnalysisTimeText(item) {
     const date = new Date(item.ai_analyzed_at || '');
-    if (Number.isNaN(date.getTime())) return '시간 미기록';
+    if (Number.isNaN(date.getTime())) return '';
     return new Intl.DateTimeFormat('ko-KR', {
       timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false
     }).format(date);
@@ -865,6 +865,7 @@
         <span class="gnw-stock-name">${escape(name)}</span>
         ${MARKET_SYMBOLS[name] ? `<span class="gnw-market-symbol">${escape(MARKET_SYMBOLS[name])}</span>` : ''}
       </div></div>`).join('');
+    const detailTime = timeText(item);
     host.innerHTML=`
       <div class="gnw-detail-toolbar">
         <button type="button" class="gnw-back" data-gnw-back aria-label="뉴스 목록으로 돌아가기">←</button>
@@ -874,7 +875,7 @@
         ${`<h3 class="gnw-detail-title${isAiNews ? ' gnw-ai-detail-body' : ''}">${escape(isAiNews ? (item.body || item.summary || item.title) : item.title)}</h3>`}
         <div class="gnw-meta">
           ${item.source ? `<span class="gnw-detail-source">${escape(item.source)}</span>` : '<span></span>'}
-          <time class="gnw-time">${escape(timeText(item))}</time>
+          ${detailTime || !item.ai?.alpaca ? `<time class="gnw-time">${escape(detailTime)}</time>` : ''}
         </div>
       </div>
       ${bodyHtml}
