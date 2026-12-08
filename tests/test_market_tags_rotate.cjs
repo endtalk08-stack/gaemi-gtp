@@ -68,6 +68,6 @@ test('economic release meaning labels route to their related market cards', () =
     source: '개미지티피', category: '지표', keyword: '비농업 고용 예상 상회',
     issues: ['비농업 고용 12만 예상 상회'], published_at: at
   }], now);
-  assert.deepEqual(factOnly, {}, 'numeric comparison text is not a market meaning tag');
+  assert.equal(Object.keys(factOnly).length, 0, 'numeric comparison text is not a market meaning tag');
   dom.window.close();
 });
