@@ -1,27 +1,20 @@
-/* 지표 해시태그 on the market cards: what today's US releases mean (#고용 견조, #물가 부담),
-   from our own 지표 news (/news/macro/us, written by backend/us_econ_calendar.py). */
+/* 지표 자체뉴스의 기존 관련 이슈를 저장된 관련 시장에 연결해 시장 카드에 표시한다. */
 (function () {
   'use strict';
   const MAX_AGE_MS = 24 * 3600 * 1000;
   const MAX_TAGS = 2;
-  // Indicator (in the news keyword) -> the cards it moves.
-  const GROUPS = [
-    [/원유재고/, ['wti']],
-    [/CPI|PCE|PPI|물가|임금|인플레/, ['us-2y', 'us-10y', 'dollar-index', 'gold', 'qqq']],
-    [/고용|실업|ADP|JOLT|구인|경제활동/, ['us-2y', 'us-10y', 'dollar-index', 'qqq']],
-    [/주택|건축/, ['us-10y']],
-    [/소비자신뢰|소비자심리|미시간/, ['spy', 'dia']],
-    [/무역|상품수지|재정수지/, ['dollar-index', 'usdkrw']],
-    [/기준금리|FOMC|연준|파월/, ['us-2y', 'us-10y', 'dollar-index', 'qqq', 'gold']],
-    [/ISM|PMI|GDP|소매|산업생산|주문|내구재|연은|제조업|개인소득|개인소비|생산성/, ['spy', 'dia', 'us-10y', 'dollar-index']],
-  ];
-  // The first 관련 이슈 of a release carries its meaning ('고용 견조'); older rows do not.
-  const MEANING = /(호조|부진|둔화|견조|증가|감소|부담|개선|악화|축소|확대|인상|인하|동결|상승|하락)$/;
-
-  function cardsFor(keyword) {
-    for (const [pattern, ids] of GROUPS) if (pattern.test(keyword)) return ids;
-    return [];
-  }
+  // Use the related markets already saved on each own-news row; do not infer from keyword text.
+  const MARKET_CARDS = {
+    '나스닥100': ['qqq'],
+    'S&P500': ['spy'],
+    '다우': ['dia'],
+    '미 국채': ['us-2y', 'us-10y'],
+    '달러': ['dollar-index', 'usdkrw'],
+    'WTI 유가': ['wti'],
+    '금': ['gold'],
+    '필라델피아 반도체': ['sox'],
+    '비트코인': ['btc-usd', 'btc-krw']
+  };
 
   function tagsByCard(rows, now = Date.now()) {
     const out = {};
@@ -32,10 +25,14 @@
       .sort((a, b) => b.t - a.t);
     for (const { r } of fresh) {
       const tag = String((r.issues || [])[0] || '').replace(/^#+/, '').trim();
-      if (!tag || !MEANING.test(tag)) continue;
-      for (const id of cardsFor(String(r.keyword || ''))) {
+      if (!tag) continue;
+      const ids = new Set((Array.isArray(r.markets) ? r.markets : [])
+        .flatMap(name => MARKET_CARDS[String(name || '').trim()] || []));
+      for (const id of ids) {
         const list = out[id] || (out[id] = []);
-        if (!list.some(entry => entry.tag === tag) && list.length < MAX_TAGS) list.push({ tag, at: r.published_at });
+        if (!list.some(entry => entry.tag === tag) && list.length < MAX_TAGS) {
+          list.push({ tag, at: r.published_at });
+        }
       }
     }
     return out;
