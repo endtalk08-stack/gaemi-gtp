@@ -1,4 +1,4 @@
-"""Validated regular-close change for the shared US live quote feed."""
+"""Validated after-hours close change for the shared US live quote feed."""
 import datetime as dt
 import json
 import math
@@ -26,16 +26,43 @@ def _is_trading_day(day):
         return True
 
 
-def _target(now):
+def _previous_trading_day(day):
+    day -= dt.timedelta(days=1)
+    while not _is_trading_day(day):
+        day -= dt.timedelta(days=1)
+    return day
+
+
+def next_pre_market(day):
+    next_day = day + dt.timedelta(days=1)
+    while not _is_trading_day(next_day):
+        next_day += dt.timedelta(days=1)
+    return dt.datetime.combine(next_day, dt.time(4), _NY)
+
+
+def _session_open(now):
     local = now.astimezone(_NY)
-    day = local.date()
-    # After the regular close, do not substitute yesterday's close while
-    # today's official record is still being published. A weekend or market
-    # holiday (e.g. Thanksgiving) has no close of its own, so its evening and
-    # overnight ticks compare with the latest earlier close instead.
-    if _is_trading_day(day) and local.time() >= dt.time(16):
-        return day, True
-    return day - dt.timedelta(days=1), False
+    return _is_trading_day(local.date()) and dt.time(4) <= local.time() < dt.time(20)
+
+
+def _completed_session(now):
+    local = now.astimezone(_NY)
+    if _is_trading_day(local.date()) and local.time() >= dt.time(20):
+        return local.date()
+    return _previous_trading_day(local.date())
+
+
+def _target(now):
+    # A finished session keeps its own return until the next pre-market.
+    session = now.astimezone(_NY).date() if _session_open(now) else _completed_session(now)
+    return _previous_trading_day(session), True
+
+
+def _after_hours_close(symbol, day):
+    """Use only the dated last trade captured by the existing Kiwoom feed."""
+    from backend.kiwoom_us_top20_api import _read_after_hours_trade
+
+    return _read_after_hours_trade(symbol, day.isoformat())
 
 
 def _lookup(symbol, exchange, target, exact):
@@ -84,22 +111,18 @@ def _lookup(symbol, exchange, target, exact):
 
 
 def _verified_baseline(symbol, exchange, target, exact):
-    baseline = _lookup(symbol, exchange, target, exact)
-    if baseline is not None or not exact:
-        return baseline
-    # The dated regular-session record can be available before the daily
-    # chart updates. Never use usa20100's undated previous-close field.
-    from backend.providers.kiwoom_us_quotes import fetch_us_close
-    try:
-        record = fetch_us_close(symbol, exchange, target)
-        price = record.get("close") if record else None
-        if (record and record.get("session_date") == target.isoformat()
-                and type(price) in (int, float) and math.isfinite(price)
-                and 0 < price < 10000000):
-            return float(price), target.isoformat()
-    except (OSError, RuntimeError, ValueError, TypeError):
-        pass
-    return None
+    price = _after_hours_close(symbol, target)
+    return (price, target.isoformat()) if price is not None else None
+
+
+def after_hours_close_summary(symbol, day):
+    previous_day = _previous_trading_day(day)
+    price = _after_hours_close(symbol, day)
+    if price is None:
+        return None
+    previous_price = _after_hours_close(symbol, previous_day)
+    change = (price / previous_price - 1) * 100 if previous_price is not None else None
+    return price, change, previous_day.isoformat() if previous_price is not None else None
 
 
 def validated_change(symbol, exchange, price, *, now=None):
@@ -109,8 +132,6 @@ def validated_change(symbol, exchange, price, *, now=None):
     Prices continue streaming while the read-only baseline is unavailable.
     """
     now = now or dt.datetime.now(dt.timezone.utc)
-    # A dated, verified close is required, but the clock must not suppress
-    # genuine after-hours ticks while that close is already available.
     target, exact = _target(now)
     key = (symbol, exchange, target, exact)
     with _LOCK:
@@ -128,7 +149,7 @@ def validated_change(symbol, exchange, price, *, now=None):
         baseline = future.result()
         if baseline is None:
             if time.monotonic() >= entry["retry"]:
-                entry["retry"] = time.monotonic() + (10 if exact else 300)
+                entry["retry"] = time.monotonic() + 60
                 entry["future"] = _POOL.submit(_verified_baseline, symbol, exchange, target, exact)
             return None, None
     close, date = baseline

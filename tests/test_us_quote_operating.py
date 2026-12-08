@@ -8,13 +8,25 @@ from backend.providers import kiwoom_us_quotes
 
 
 class OperatingQuoteTests(unittest.TestCase):
+    def setUp(self):
+        import time
+        self.now = dt.datetime(2026, 12, 8, 15, tzinfo=dt.timezone.utc)
+        class FrozenDateTime(dt.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return self.now.astimezone(tz) if tz else self.now.replace(tzinfo=None)
+        for mock in (patch.object(api, "datetime", FrozenDateTime),
+                     patch.object(time, "time", return_value=self.now.timestamp())):
+            mock.start()
+            self.addCleanup(mock.stop)
+
     def test_saved_etf_close_does_not_block_new_verified_rest_quote(self):
         held = {"symbol": "DIA", "price": 100.0, "change_pct": 1.0,
                 "received_at_ms": 1, "source": "kiwoom:regular-last-verified", "stale": False}
         with patch.object(api, "_MARKET_WIDGET_REST_CACHE", {}), \
              patch.object(api, "_market_widget_snapshot", return_value=[held]), \
              patch.object(api, "_us_close_get", return_value=held), \
-             patch.object(api, "_validated_snapshot_change", return_value=(10.0, "2026-11-27")), \
+             patch.object(api, "_validated_snapshot_change", return_value=(10.0, "2026-12-07")), \
              patch.object(api, "_us_close_remember") as remember, \
              patch.object(kiwoom_us_quotes, "fetch_us_quote", return_value={"current": 110.0}) as fetch:
             rows = {q["symbol"]: q for q in api._get_market_widget_quotes()}
@@ -38,7 +50,7 @@ class OperatingQuoteTests(unittest.TestCase):
     def test_quiet_etf_baseline_completion_is_saved_without_another_trade(self):
         import time
         from backend.us_quote_change import _target
-        now = dt.datetime.now(dt.timezone.utc)
+        now = self.now
         tick = {"symbol": "SPY", "exchange": "NY", "price": 110.0,
                 "change_pct": None, "reference_close_date": None,
                 "reference_close_session": _target(now)[0].isoformat(),
@@ -47,7 +59,7 @@ class OperatingQuoteTests(unittest.TestCase):
              patch.object(api, "_us_close_save"), \
              patch.object(api, "_us_close_read_disk", return_value=None), \
              patch.object(api, "_MARKET_WIDGET_QUOTES", {"SPY": tick}), \
-             patch("backend.us_quote_change.validated_change", return_value=(10.0, "2026-11-27")):
+             patch("backend.us_quote_change.validated_change", return_value=(10.0, "2026-12-07")):
             result = api._market_widget_snapshot()[0]
             self.assertEqual(result["change_pct"], 10.0)
             self.assertEqual(api._US_CLOSE_CACHE["items"]["SPY"]["price"], 110.0)
@@ -56,7 +68,7 @@ class OperatingQuoteTests(unittest.TestCase):
             self.assertEqual(held["price"], 110.0)
             self.assertEqual(held["received_at_ms"], tick["received_at_ms"])
 
-    def test_new_day_tick_keeps_other_symbols_last_quote_in_memory_and_on_reload(self):
+    def test_old_quote_is_preserved_on_disk_but_not_shown_in_new_pre_market(self):
         import copy
         ny = ZoneInfo("America/New_York")
         friday = dt.datetime(2026, 11, 27, 15, 59, tzinfo=ny)
@@ -73,16 +85,16 @@ class OperatingQuoteTests(unittest.TestCase):
              patch.object(api, "_us_close_read_disk", return_value=None), \
              patch.object(api, "_MARKET_WIDGET_QUOTES", {}):
             self.assertTrue(api._us_close_remember(new, now=monday))
-            self.assertEqual(api._us_close_get("DIA", now=monday)["price"], 100.0)
+            self.assertIsNone(api._us_close_get("DIA", now=monday))
             saved = copy.deepcopy(api._US_CLOSE_CACHE)
             with patch.object(api, "_US_CLOSE_CACHE", {"day": "", "items": {}}):
                 api._us_close_merge(saved)
-                self.assertEqual(api._us_close_get("DIA", now=monday)["price"], 100.0)
+                self.assertIsNone(api._us_close_get("DIA", now=monday))
 
     def test_extended_market_ticks_win_over_saved_close_on_every_board(self):
         from backend.us_quote_change import _target
         ny = ZoneInfo("America/New_York")
-        for hour in (4, 10, 16, 18, 22):
+        for hour in (4, 10, 16, 18):
             now = dt.datetime(2026, 11, 30, hour, 5, tzinfo=ny)
             stamp = int(now.timestamp() * 1000)
             for symbol, store_name in (("NVDA", "_TOP20_QUOTES"),
@@ -103,35 +115,30 @@ class OperatingQuoteTests(unittest.TestCase):
                     disk.assert_not_called()
                     official.assert_not_called()
 
-    def test_after_hours_last_tick_survives_close_and_restart_then_new_tick_wins(self):
-        now = dt.datetime(2026, 11, 30, 18, tzinfo=ZoneInfo("America/New_York"))
-        stamp = int(now.timestamp() * 1000)
+    def test_after_hours_close_replaces_the_live_tick_until_the_next_pre_market(self):
+        now = dt.datetime(2026, 11, 30, 19, 59, tzinfo=ZoneInfo("America/New_York"))
         tick = {"symbol": "QQQ", "exchange": "ND", "price": 110.0,
-                "change_pct": 10.0, "reference_close_date": "2026-11-30",
-                "received_at_ms": stamp}
+                "change_pct": 10.0, "reference_close_date": "2026-11-27",
+                "received_at_ms": int(now.timestamp() * 1000)}
         with patch.object(api, "_US_CLOSE_CACHE", {"day": "", "items": {}}), \
              patch.object(api, "_us_close_save"), \
              patch.object(api, "_us_close_read_disk", return_value=None), \
-             patch.object(api, "_QQQ_QUOTE", None):
+             patch.object(api, "_QQQ_QUOTE", tick), \
+             patch.object(api, "_LAST_SESSION_CLOSE", {}), \
+             patch("backend.us_quote_change.after_hours_close_summary",
+                   return_value=(112.0, 12.0, "2026-11-27")):
             self.assertTrue(api._us_close_remember(tick, now=now))
-            for elapsed in (dt.timedelta(hours=4), dt.timedelta(hours=12)):
-                held = api._us_close_get("QQQ", now=now + elapsed)
-                self.assertEqual(held["price"], 110.0)
-                self.assertEqual(held["change_pct"], 10.0)
-                self.assertEqual(held["received_at_ms"], stamp)
-                self.assertEqual(held["source"], "kiwoom:last-verified")
-            new_time = now + dt.timedelta(hours=12)
-            from backend.us_quote_change import _target
-            next_tick = dict(tick, price=115.0, change_pct=15.0,
-                             received_at_ms=int(new_time.timestamp() * 1000),
-                             reference_close_session=_target(new_time)[0].isoformat())
-            with patch.object(api, "_QQQ_QUOTE", next_tick):
-                self.assertIsNone(api._us_close_get("QQQ", now=new_time))
+            closed = now + dt.timedelta(minutes=1)
+            held = api._last_session_close("QQQ", "ND", now=closed)
+            self.assertEqual(api._us_close_get("QQQ", now=closed), held)
+            self.assertEqual(held["price"], 112.0)
+            self.assertEqual(held["market_session"], "after_hours_close")
+            self.assertIsNone(api._us_close_get("QQQ", now=closed + dt.timedelta(hours=8)))
 
     def test_verified_after_hours_tick_is_not_replaced_by_official_close_when_quiet(self):
         now = dt.datetime(2026, 11, 30, 16, 5, tzinfo=ZoneInfo("America/New_York"))
         tick = {"symbol": "QQQ", "exchange": "ND", "price": 110.0,
-                "change_pct": 10.0, "reference_close_date": "2026-11-30",
+                "change_pct": 10.0, "reference_close_date": "2026-11-27",
                 "received_at_ms": int(now.timestamp() * 1000)}
         with patch.object(api, "_US_CLOSE_CACHE", {"day": "", "items": {}}), \
              patch.object(api, "_us_close_save"), \
