@@ -285,11 +285,14 @@
     // so every up tile matches every other up tile, every down tile matches
     // every other down tile, and the only other difference is the sector
     // boost applied separately below.
-    const mapTileColor = (value) => {
-      // Match the trading-value list: the tile surface stays charcoal;
-      // only the percentage text carries direction color.
+    const mapTileColor = (value, sector = false) => {
       if (!Number.isFinite(value) || Math.abs(value) < 0.005) return { tone: 'is-flat' };
-      return value > 0 ? { tone: 'is-up' } : { tone: 'is-down' };
+      const direction = value > 0 ? 'is-up' : 'is-down';
+      if (sector) return { tone: direction };
+      // Use the displayed two-decimal magnitude for the 1% and 3% boundaries.
+      const magnitude = Math.round(Math.abs(value) * 100) / 100;
+      const intensity = magnitude >= 3 ? 'heat-high' : magnitude >= 1 ? 'heat-mid' : 'heat-low';
+      return { tone: direction + ' ' + intensity };
     };
     const applyIndustryMapNewsLineLayout = (list) => {
       const columns = (list.getBoundingClientRect?.().width || 0) >= 932 ? 4 : 3;
@@ -322,6 +325,9 @@
             const cell = document.createElement('div');
             cell.className = 'industry-map-stock-cell industry-map-stock-cell-with-issue ' +
               (['is-up', 'is-down', 'is-flat'].find((tone) => tile.classList.contains(tone)) || 'is-flat');
+            const intensity = ['heat-low', 'heat-mid', 'heat-high']
+              .find(tone => tile.classList.contains(tone));
+            if (intensity) cell.classList.add(intensity);
             cell.dataset.industrySymbol = symbol;
             const pulse = ['flash-up', 'flash-down', 'flash-flat']
               .find((className) => tile.classList.contains(className));
@@ -438,16 +444,6 @@
         theme_semiconductors: 'SOXX', theme_bitcoin: 'IBIT'
       };
       list.classList?.add?.('industry-map-list');
-      // Remember existing row positions before rebuilding, so ETF-driven rank
-      // changes can animate vertically without changing quote/order calculations.
-      const previousRowTops = new Map();
-      if (list.children && typeof list.children[Symbol.iterator] === 'function') {
-        [...list.children].forEach((previousRow) => {
-          const key = previousRow.dataset?.industrySectorKey;
-          const top = previousRow.getBoundingClientRect?.().top;
-          if (key && Number.isFinite(top)) previousRowTops.set(key, top);
-        });
-      }
       list.replaceChildren();
       // Present the agreed 11 GICS sectors. Merge existing Kiwoom subgroups
       // into Information Technology and Communication Services without changing the API.
@@ -501,21 +497,21 @@
           ])
         }
       ];
-      const etfChange = ({ sector }) => {
-        const quote = industryQuoteFor(sectorEtfs[sector.key]);
-        return Number.isFinite(quote?.change_pct) ? quote.change_pct : -Infinity;
-      };
-      [...visibleSectors, ...supplementalThemes].sort((a, b) => {
-        const left = etfChange(a);
-        const right = etfChange(b);
-        return left === right ? 0 : right - left;
-      }).forEach(({ sector, stocks: ranked }, index) => {
+      // Fixed owner-approved sector order. Quotes change only text and color.
+      const sectorOrder = [
+        'theme_semiconductors', 'information_technology', 'communication_services',
+        'consumer_discretionary', 'theme_bitcoin', 'industrials', 'energy',
+        'finance', 'healthcare', 'consumer_staples'
+      ];
+      const rowsByKey = new Map([...visibleSectors, ...supplementalThemes]
+        .map(row => [row.sector.key, row]));
+      sectorOrder.map(key => rowsByKey.get(key)).filter(Boolean).forEach(({ sector, stocks: ranked }, index) => {
         const etf = sectorEtfs[sector.key];
         const etfQuote = industryQuoteFor(etf);
         const sectorPct = etfQuote && Number.isFinite(etfQuote.change_pct) ? etfQuote.change_pct : null;
         // Sector and stock tiles share the trading-value charcoal surface.
         // Direction is shown by the percentage text; only actual changes flash.
-        const sectorColor = mapTileColor(sectorPct);
+        const sectorColor = mapTileColor(sectorPct, true);
         const row = document.createElement('div');
         row.className = 'industry-map-row'
           + (featuredSectorKeys.has(sector.key) && ranked.length >= 6 ? ' industry-map-row-featured' : '');
@@ -616,23 +612,6 @@
       if (!list.dataset.aiNewsListenerBound) {
         window.addEventListener('gaemi:us-news-ai', () => applyIndustryMapAiNews(list));
         list.dataset.aiNewsListenerBound = 'true';
-      }
-      // FLIP: rows that changed rank slide from their previous vertical
-      // position to the new one, like a headline list reordering.
-      if (previousRowTops.size && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== true) {
-        [...list.children].forEach((row) => {
-          const key = row.dataset?.industrySectorKey;
-          const previousTop = previousRowTops.get(key);
-          const nextTop = row.getBoundingClientRect?.().top;
-          const deltaY = previousTop - nextTop;
-          if (Number.isFinite(previousTop) && Number.isFinite(nextTop)
-              && Math.abs(deltaY) > 1 && typeof row.animate === 'function') {
-            row.animate(
-              [{ transform: 'translateY(' + deltaY + 'px)' }, { transform: 'translateY(0)' }],
-              { duration: 1000, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
-            );
-          }
-        });
       }
     };
     const renderIndustryMap = (data) => {
