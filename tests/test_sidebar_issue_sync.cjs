@@ -203,6 +203,11 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
           ] : [] },
           { key: 'software', name: '소프트웨어', stocks: [
             { name: '앤스로픽', symbol: 'ANT.O', change_pct: 3, market_cap_usd: 30, trading_value: 200 },
+            { name: '애플', symbol: 'AAPL.O', change_pct: 1 },
+            { name: '마이크로소프트', symbol: 'MSFT.O', change_pct: 2 },
+            { name: '오라클', symbol: 'ORCL.N', change_pct: -1 },
+            { name: '팔란티어', symbol: 'PLTR.O', change_pct: 4 },
+            { name: '팔로 알토 네트웍스', symbol: 'PANW.O', change_pct: 9 },
           ], featured_stocks: featuredSix ? [
             { name: '앤스로픽', symbol: 'ANT.O', change_pct: 3 },
             { name: '마이크로소프트', symbol: 'MSFT.O', change_pct: 2 },
@@ -320,8 +325,11 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   assert.equal(technology.children[0].children.length, 3);
   assert.equal(technology.children[0].children[2].textContent, 'XLK');
   assert.deepEqual(technology.children[1].children.map((tile) => tile.children[0].textContent),
-    ['AMD', '앤스로픽', '브로드컴', '쇼피파이']);
-  assert.equal(technology.children[1].children[0].children[1].textContent, '+5.00%');
+    ['앤스로픽', '애플', '마이크로소프트', '팔로 알토 네트웍스', '크라우드스트라이크 홀딩스', '오라클', '시스코 시스템즈', '팔란티어']);
+  assert.equal(technology.children[1].children[0].children[1].textContent, '+3.00%');
+  assert.deepEqual(technology.children[1].children.map(tile => tile.dataset.industrySymbol),
+    ['ANT','AAPL','MSFT','PANW','CRWD','ORCL','CSCO','PLTR']);
+  for (const index of [3,4,6]) assert.equal(technology.children[1].children[index].children[1].textContent, '—');
   const healthcare = rowFor('헬스케어');
   assert.equal(healthcare.children[0].children[1].textContent, '—');
   assert.deepEqual(healthcare.children[1].children.map((tile) => tile.children[0].textContent),
@@ -363,7 +371,7 @@ test('featured industries expand only from complete Kiwoom stock lists and reuse
     row.children[0]?.children[0]?.textContent === name);
   const names = row => row.children[1].children.map(tile => tile.children[0].textContent).sort();
   assert.deepEqual(names(rowFor('반도체')), ['AMD','SK하이닉스 ADR','TSMC','마이크론','브로드컴','엔비디아','샌디스크','인텔','마벨 테크놀로지','ASML 홀딩(ADR)','램 리서치','어플라이드 머티어리얼즈'].sort());
-  assert.deepEqual(names(rowFor('정보기술')), ['앤스로픽','마이크로소프트','애플','팔란티어','오라클','세일즈포스','쇼피파이'].sort());
+  assert.deepEqual(names(rowFor('정보기술')), ['앤스로픽', '애플', '마이크로소프트', '팔로 알토 네트웍스', '크라우드스트라이크 홀딩스', '오라클', '시스코 시스템즈', '팔란티어'].sort());
   assert.match(rowFor('반도체').className, /industry-map-row-featured/);
   assert.match(rowFor('정보기술').className, /industry-map-row-featured/);
   assert.equal(rowFor('헬스케어').children[1].children.length, 4);
@@ -372,6 +380,9 @@ test('featured industries expand only from complete Kiwoom stock lists and reuse
     received_at_ms: 1_000_000, stale: false},
     {symbol: 'SNDK.O', price: 100, change_pct: 9,
       received_at_ms: 1_000_000, stale: false}]);
+  app.industryQuotes([{symbol: 'PANW.O', price: 100, change_pct: 9,
+    received_at_ms: 1_000_000, stale: false}]);
+  assert.equal(rowFor('정보기술').children[1].children[3].children[1].textContent, '—');
   const pending = rowFor('반도체').children[1].children.find(tile => tile.dataset.industrySymbol === 'SNDK');
   assert.equal(pending.children[1].textContent, '—');
   const hynix = rowFor('반도체').children[1].children.find(tile => tile.children[0].textContent === 'SK하이닉스 ADR');
@@ -415,8 +426,8 @@ test('industry map consumes fresh Kiwoom websocket quotes for its selected stock
   ]);
   const technology = app.industryMap.children.find((row) => row.children[0]?.children[0]?.textContent === '정보기술');
   assert.deepEqual(technology.children[1].children.map((tile) => tile.children[0].textContent),
-    ['AMD', '앤스로픽', '브로드컴', '쇼피파이']);
-  assert.equal(technology.children[1].children[1].children[1].textContent, '+3.00%');
+    ['앤스로픽', '애플', '마이크로소프트', '팔로 알토 네트웍스', '크라우드스트라이크 홀딩스', '오라클', '시스코 시스템즈', '팔란티어']);
+  assert.equal(technology.children[1].children[0].children[1].textContent, '+3.00%');
   assert.equal(technology.children[0].children.length, 3);
   assert.equal(technology.children[0].children[2].textContent, 'XLK');
   assert.equal(technology.children[0].children[1].textContent, '+1.75%');
@@ -437,12 +448,12 @@ test('industry stock positions stay fixed in initial trading-value order when re
   const tiles = () => app.industryMap.children.find(row =>
     row.children[0]?.children[0]?.textContent === '정보기술').children[1].children;
   const names = () => tiles().map(tile => tile.children[0].textContent);
-  assert.deepEqual(names(), ['AMD', '앤스로픽', '브로드컴', '쇼피파이']);
+  assert.deepEqual(names(), ['앤스로픽', '애플', '마이크로소프트', '팔로 알토 네트웍스', '크라우드스트라이크 홀딩스', '오라클', '시스코 시스템즈', '팔란티어']);
   app.industryQuotes([
-    { symbol: 'AMD.O', price: 100, change_pct: -20, received_at_ms: 1_000_000, stale: false },
-    { symbol: 'AVGO.O', price: 100, change_pct: 25, received_at_ms: 1_000_000, stale: false },
+    { symbol: 'ANT.O', price: 100, change_pct: -20, received_at_ms: 1_000_000, stale: false },
+    { symbol: 'MSFT.O', price: 100, change_pct: 25, received_at_ms: 1_000_000, stale: false },
   ]);
-  assert.deepEqual(names(), ['AMD', '앤스로픽', '브로드컴', '쇼피파이']);
+  assert.deepEqual(names(), ['앤스로픽', '애플', '마이크로소프트', '팔로 알토 네트웍스', '크라우드스트라이크 홀딩스', '오라클', '시스코 시스템즈', '팔란티어']);
   assert.equal(tiles()[0].children[1].textContent, '-20.00%');
   assert.equal(tiles()[2].children[1].textContent, '+25.00%');
 });
@@ -455,7 +466,7 @@ test('only changed displayed returns receive a subtle background pulse', async (
   const tiles = () => app.industryMap.children.find(row =>
     row.children[0]?.children[0]?.textContent === '정보기술').children[1].children;
   assert.ok(tiles().every(tile => tile.animations.length === 0), 'initial render stays still');
-  const quote = pct => ({ symbol: 'AMD.O', price: 100, change_pct: pct,
+  const quote = pct => ({ symbol: 'ANT.O', price: 100, change_pct: pct,
     received_at_ms: 1_000_000, stale: false });
   app.industryQuotes([quote(6)]);
   const pulse = tiles()[0].animations[0];
