@@ -54,7 +54,8 @@
       summary: aiBody ? body : (summary ? summary.split(/\n\s*\n/)[0] : ''),
       // Korean only (it is read aloud); the original is reached through the 기사 원문 link.
       body,
-      ...(aiBody ? { ai: { alpaca: true }, company_profiles: row.company_profiles || {} } : {}),
+      ...(aiBody ? { ai: { alpaca: true }, company_profiles: row.company_profiles || {},
+        ai_analyzed_at: String(row.ai_analyzed_at || '') } : {}),
       source: row.source, published_at: row.published_at, time: '', url: row.url,
       // 관련 종목 / 이슈 / 시장 labelled on the server by fixed rules (backend/news_rules.py).
       tickers: (Array.isArray(row.tickers) ? row.tickers : []).map(t => '$' + String(t).replace(/^\$/, '')),
