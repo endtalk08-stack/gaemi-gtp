@@ -62,7 +62,8 @@ test('saved issues are mapped by saved related markets and still rotate one at a
   assert.equal(byCard.qqq[0].tag, '나스닥 지표 발표');
   assert.equal(byCard.dia[0].tag, '다우 지표 발표');
   assert.equal(byCard.gold[0].tag, '금 지표 발표');
-  assert.equal(byCard.vix, undefined, 'keyword-only news must not be guessed onto a market');
+  assert.ok(!Object.values(byCard).flat().some(entry => entry.tag === '키워드 추측으로 표시되면 안 됨'),
+    'keyword-only news must not be guessed onto a market');
   assert.ok(!Object.values(byCard).flat().some(entry => entry.tag === '외부 뉴스는 제외'));
 
   await w.GaemiGTPMarketTags.refresh();
