@@ -251,7 +251,7 @@ def make_public_feed_preview(item, source_row, source_input, profiles):
         symbol for symbol in raw_tickers if isinstance(symbol, str) and symbol
     ))[:5]
     return {
-        "id": alpaca.digest(("alpaca:" + str(source_row[0])).encode().hex())[:16],
+        "id": alpaca.digest("alpaca:" + str(source_row[0]))[:16],
         "source": "개미지티피",
         "category": item.get("category"),
         "title": alpaca.clean(item.get("title")),
