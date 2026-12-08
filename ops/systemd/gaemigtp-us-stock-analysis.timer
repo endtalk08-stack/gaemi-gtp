@@ -1,0 +1,12 @@
+[Unit]
+Description=US TOP50 stock AI analysis at 00:30 Korea time (once per US trading day)
+PartOf=gaemigtp-us-news-ai.timer
+
+[Timer]
+OnCalendar=*-*-* 00:30:00 Asia/Seoul
+Unit=gaemigtp-us-stock-analysis.service
+Persistent=false
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

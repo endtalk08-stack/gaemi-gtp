@@ -261,7 +261,8 @@ class RunTest(unittest.TestCase):
         return job.run(RUN_AT, top20=lambda: self.stocks, analyze=self.analyze,
                        upload=lambda payload, key: self.uploads.append((key, payload)),
                        state_path=self.state_path, sleeper=self.sleeps.append,
-                       manual_path=self.state_path.parent / "no-manual.json", **kw)
+                       manual_path=self.state_path.parent / "no-manual.json",
+                       monotonic=lambda: 0, **kw)
 
     def test_earlier_24h_analyses_stay_after_the_new_ones(self):
         earlier = [
@@ -348,10 +349,65 @@ class RunTest(unittest.TestCase):
         message = job.build_user_message(dict(self.stocks[0], industry="반도체"), [])
         self.assertNotIn("업종", message)
 
-    def test_ai_is_due_from_10_30_new_york_on_weekdays(self):
-        self.assertTrue(job.ai_due(RUN_AT))                                        # Wed 10:30
+    def test_ai_is_due_only_at_0030_kst_on_us_trading_days(self):
+        self.assertTrue(job.ai_due(RUN_AT))
         self.assertFalse(job.ai_due(RUN_AT - dt.timedelta(minutes=1)))
-        self.assertFalse(job.ai_due(dt.datetime(2026, 11, 28, 18, 0, tzinfo=UTC)))  # Saturday
+        self.assertFalse(job.ai_due(RUN_AT + dt.timedelta(minutes=1)))
+        self.assertFalse(job.ai_due(RUN_AT + dt.timedelta(hours=11)))
+        self.assertFalse(job.ai_due(dt.datetime(2026, 11, 26, 15, 30, tzinfo=UTC)))  # Thanksgiving
+        self.assertFalse(job.ai_due(dt.datetime(2026, 11, 28, 15, 30, tzinfo=UTC)))  # Saturday NY
+        self.assertTrue(job.ai_due(dt.datetime(2026, 7, 8, 15, 30, tzinfo=UTC)))     # Summer: still 00:30 KST
+
+    def test_force_and_late_start_do_not_touch_state_or_call_ai(self):
+        for now, force, expected in [(RUN_AT, True, "force_disabled"),
+                                     (RUN_AT + dt.timedelta(hours=10), False, "not_due"),
+                                     (RUN_AT + dt.timedelta(hours=10), True, "force_disabled")]:
+            outcome = job.run(now, force=force, state_path=self.state_path,
+                              top20=lambda: self.fail("must not read ranks"),
+                              analyze=lambda *a: self.fail("must not call AI"),
+                              upload=lambda *a: self.fail("must not upload"))
+            self.assertEqual(outcome["status"], expected)
+            self.assertFalse(self.state_path.exists())
+
+    def test_collect_never_triggers_ai_and_manual_force_is_disabled(self):
+        with patch.object(job, "collect") as collect, patch.object(job, "run") as run:
+            with patch.object(job.sys, "argv", ["worker", "--collect"]):
+                self.assertEqual(job.main(), 0)
+            collect.assert_called_once()
+            run.assert_not_called()
+            for args in ([], ["--force"], ["--scheduled", "--force"]):
+                with patch.object(job.sys, "argv", ["worker", *args]):
+                    self.assertEqual(job.main(), 2)
+            run.assert_not_called()
+            with patch.object(job.sys, "argv", ["worker", "--scheduled"]):
+                self.assertEqual(job.main(), 0)
+            run.assert_called_once()
+
+    def test_three_minute_start_to_start_pace(self):
+        fake = [0.0]
+        starts = []
+        def analyze(stock, profiles):
+            starts.append(fake[0])
+            fake[0] += 7
+            return self.analyze(stock, profiles)
+        def sleep(seconds):
+            fake[0] += seconds
+        job.run(RUN_AT, top20=lambda: self.stocks, analyze=analyze,
+                upload=lambda *a: None, state_path=self.state_path,
+                sleeper=sleep, monotonic=lambda: fake[0],
+                manual_path=self.state_path.parent / "no-manual.json", previous=lambda: [])
+        self.assertEqual(starts, [0, 180])
+
+    def test_collection_and_analysis_timers_are_independent(self):
+        root = Path(__file__).resolve().parents[1] / "ops" / "systemd"
+        collector = (root / "gaemigtp-us-news-ai.timer").read_text()
+        analysis = (root / "gaemigtp-us-stock-analysis.timer").read_text()
+        worker = (root / "gaemigtp-us-stock-analysis.service").read_text()
+        self.assertIn("01,04,07,10,13,16,19,22:00:00 Asia/Seoul", collector)
+        self.assertIn("Wants=gaemigtp-us-stock-analysis.timer", collector)
+        self.assertIn("00:30:00 Asia/Seoul", analysis)
+        self.assertIn("Persistent=false", analysis)
+        self.assertIn("backend.us_news_ai_daily --scheduled", worker)
 
     def test_skips_holidays_and_weekends(self):
         thanksgiving = dt.datetime(2026, 11, 26, 15, 30, tzinfo=UTC)
