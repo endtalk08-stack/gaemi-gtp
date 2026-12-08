@@ -633,7 +633,7 @@
         const quote = data.items.find(item => item.symbol === symbol);
         if (quote && Number.isFinite(quote.price) && quote.price > 0
             && Number.isFinite(quote.received_at_ms)
-            && (Number.isFinite(quote.change_pct) || isVerifiedMarketCloseQuote(quote))
+            && (quote.stale === false || isVerifiedMarketCloseQuote(quote))
             && (!state.current || quote.received_at_ms >= state.current.received_at_ms)) {
           state.current = {
             ...quote,

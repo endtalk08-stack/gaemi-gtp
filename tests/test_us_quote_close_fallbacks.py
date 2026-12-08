@@ -50,9 +50,9 @@ class LastSessionCloseTest(_Base):
     def test_holiday_shows_last_session_close_for_every_sector_etf(self):
         reads = []
 
-        def extended_close(symbol, day):
+        def extended_close(symbol, day, *, exchange=None):
             reads.append(day.isoformat())
-            return (100.0, -0.45 if symbol == "XLE" else 1.23, "2026-11-24")
+            return (100.0, -0.45 if symbol == "XLE" else 1.23, "2026-11-24", "kiwoom:after-hours-close")
 
         with patch.object(us_quote_change, "after_hours_close_summary", extended_close), \
                 patch.object(industries, "fetch_us_etf_quotes", lambda **k: []), \
