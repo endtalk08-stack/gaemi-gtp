@@ -50,7 +50,7 @@ MAX_FUTURE = dt.timedelta(minutes=10)
 MAX_PER_MARKET = 1
 MIN_BODY_CHARS = 300
 BODY_LIMIT = 1200
-TEST_PACE_SECONDS = 10
+TEST_PACE_SECONDS = 45
 
 # These are market-widget assets, not individual company stocks.
 # "미국 증시" is represented by the existing Nasdaq market asset.
@@ -272,7 +272,33 @@ def read_full_bodies(candidates, *, reader=None):
     return ready
 
 
-def analyze_market(row, quotes):
+class PacedGroq:
+    """Space every paid request, including a bad-tone retry, to protect the existing model limit."""
+    def __init__(self, *, interval=TEST_PACE_SECONDS, call=None, clock=time.monotonic, sleeper=time.sleep):
+        self.interval = interval
+        self.call = call or market_ai.call_groq
+        self.clock = clock
+        self.sleeper = sleeper
+        self.last_call_at = None
+        self.calls = 0
+        self.total_tokens = 0
+
+    def __call__(self, user_message):
+        if self.last_call_at is not None:
+            wait = self.interval - (self.clock() - self.last_call_at)
+            if wait > 0:
+                self.sleeper(wait)
+        self.calls += 1
+        try:
+            result, tokens = self.call(user_message)
+            if isinstance(tokens, (int, float)):
+                self.total_tokens += int(tokens)
+            return result, tokens
+        finally:
+            self.last_call_at = self.clock()
+
+
+def analyze_market(row, quotes, groq):
     asset_id = row["asset_id"]
     quote = quotes.get(asset_id)
     if not quote:
@@ -292,10 +318,10 @@ def analyze_market(row, quotes):
         "_published": row["_published"],
     }]
     message = market_ai.build_user_message(asset_id, quotes, headlines)
-    result, tokens = market_ai.call_groq(message)
+    result, tokens = groq(message)
 
     if not market_ai.polite(result):
-        result, more_tokens = market_ai.call_groq(message)
+        result, more_tokens = groq(message)
         tokens = (tokens or 0) + (more_tokens or 0)
         if not market_ai.polite(result):
             return {
@@ -401,14 +427,24 @@ def main():
     asset_ids = list(dict.fromkeys(row["asset_id"] for row in with_bodies))
     quotes = market_ai.fetch_quotes(asset_ids)
     results = []
+    groq = PacedGroq()
     for row in with_bodies:
-        if results:
-            time.sleep(TEST_PACE_SECONDS)
-        result = analyze_market(row, quotes)
+        try:
+            result = analyze_market(row, quotes, groq)
+        except Exception as exc:
+            result = {
+                "market": row["market"],
+                "asset": row["asset_id"],
+                "status": "error",
+                "error": type(exc).__name__ + ": " + str(exc)[:200],
+                "article": row["title"],
+                "url": row["url"],
+            }
         results.append(result)
         print("AI_RESULT=" + json.dumps(result, ensure_ascii=False), flush=True)
 
-    print("AI_CALLS=" + str(sum(1 for row in results if row.get("status") not in {"no_quote"})), flush=True)
+    print("AI_CALLS=" + str(groq.calls), flush=True)
+    print("AI_TOTAL_TOKENS=" + str(groq.total_tokens), flush=True)
     print("PUBLISHED_FORMAT_VALID=" + str(all(
         row.get("status") != "ok" or (len(row.get("lines", [])) == 2 and bool(row.get("keyword")))
         for row in results
