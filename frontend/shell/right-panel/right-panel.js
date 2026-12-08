@@ -5,21 +5,16 @@
   const RIGHT_WIDTH_KEY = 'gaemiGTP_right_panel_width_v2';
   const DEFAULT_PANEL_WIDTH = 360;
   const MIN_PANEL_WIDTH = 360;
+  const MAX_PANEL_WIDTH_RATIO = 0.25;
+  const MIN_CHAT_WIDTH = 300;
   const RESIZER_WIDTH = 10;
-
-  function getCenterMaximumWidth() {
-    return window.GaemiGTPWorkspaceWidthLimits?.getCenterMaximumWidth?.() || 1143;
-  }
 
   function getWorkspace() { return document.getElementById('gaemiWorkspace'); }
   function getWorkAreaWidth() { return Math.max(0, window.innerWidth); }
   function isDesktop() { return window.innerWidth >= 1024; }
 
   function getMaxPanelWidth() {
-    const sharedMax = window.GaemiGTPWorkspaceWidthLimits?.getSharedMaxSidebarWidth?.(getWorkAreaWidth());
-    return Math.max(MIN_PANEL_WIDTH, Number.isFinite(sharedMax)
-      ? Math.floor(sharedMax)
-      : Math.round(getWorkAreaWidth() * 0.25));
+    return Math.max(MIN_PANEL_WIDTH, Math.round(getWorkAreaWidth() * MAX_PANEL_WIDTH_RATIO));
   }
 
   function getLeftReservedWidth() {
@@ -42,13 +37,13 @@
       .find(Boolean);
     const leftWidth = leftPanel ? leftPanel.getBoundingClientRect().width : 0;
     const leftResizer = document.getElementById('leftPanelResizer');
-    const leftResizerWidth = leftResizer?.getBoundingClientRect?.().width || RESIZER_WIDTH;
+    const leftResizerWidth = leftResizer ? leftResizer.getBoundingClientRect().width : 5;
     return navWidth + leftWidth + leftResizerWidth;
   }
 
   function getSafeMaxPanelWidth() {
     const available = getWorkAreaWidth() - getLeftReservedWidth() -
-      RESIZER_WIDTH - getCenterMaximumWidth();
+      RESIZER_WIDTH - MIN_CHAT_WIDTH;
     return Math.max(MIN_PANEL_WIDTH, Math.min(getMaxPanelWidth(), Math.floor(available)));
   }
 
