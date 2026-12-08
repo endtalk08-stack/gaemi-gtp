@@ -89,6 +89,8 @@ jobs:
           python -m unittest discover -s tests -p 'test_us_econ_calendar.py' -v
           python -m unittest discover -s tests -p 'test_us_analyst_news.py' -v
           python -m unittest discover -s tests -p 'test_news_rules.py' -v
+          python -m py_compile ops/backfill_alpaca_analysis_times.py
+          python -m unittest discover -s tests -p 'test_alpaca_time_backfill.py' -v
           node --test tests/test_sidebar_issue_sync.cjs
           grep -Fq 'const renderIndustryMap = (data) =>' frontend/shell/left-market-sidebar/market-sidebar.js
           grep -Fq 'industry-map-sector' frontend/shell/left-market-sidebar/market-sidebar.js
