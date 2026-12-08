@@ -355,10 +355,19 @@ def _last_session_close(symbol, exchange=None, now=None, wait=8.0):
 
 # Fixed, user-selected heatmap slots, never an automatic TOP100 subscription.
 _FEATURED_INDUSTRY_STOCKS = {
-    "semiconductors": {"NVDA": "ND", "TSM": "NY", "AVGO": "ND",
-                       "AMD": "ND", "MU": "ND", "SKHY": "ND"},
-    "software": {"ANT": "ND", "MSFT": "ND", "AAPL": "ND",
-                 "PLTR": "ND", "ORCL": "NY", "CRM": "NY"},
+    "semiconductors": {"NVDA": "ND", "MU": "ND", "SNDK": "ND", "AMD": "ND",
+                       "AVGO": "ND", "INTC": "ND", "TSM": "NY", "MRVL": "ND",
+                       "ASML": "ND", "LRCX": "ND", "AMAT": "ND", "SKHY": "ND"},
+    "software": {"ANT": "ND", "AAPL": "ND", "MSFT": "ND", "PANW": "ND",
+                 "CRWD": "ND", "ORCL": "NY", "CSCO": "ND", "PLTR": "ND"},
+    "healthcare": {"LLY": "NY", "GILD": "ND", "MRNA": "ND", "UNH": "NY"},
+    "bitcoin_related": {"MSTR": "ND", "COIN": "ND", "HOOD": "ND", "IREN": "ND"},
+    "energy": {"GEV": "NY", "LNG": "NY", "XOM": "NY", "CVX": "NY"},
+    "communication": {"SPCX": "ND", "META": "ND", "GOOGL": "ND", "APP": "ND"},
+    "finance": {"JPM": "NY", "V": "NY", "BRKB": "NY", "MA": "NY"},
+    "consumer_staples": {"WMT": "ND", "COST": "ND", "KO": "NY", "PEP": "ND"},
+    "industrials": {"BE": "NY", "UBER": "NY", "CAT": "NY", "VRT": "NY"},
+    "consumer_discretionary": {"TSLA": "ND", "AMZN": "ND", "HD": "NY", "BKNG": "ND"},
 }
 _FEATURED_IDENTITY_LOCK = threading.Lock()
 _FEATURED_IDENTITIES = {}
@@ -706,19 +715,20 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
 
 
 def get_us_industry_stock_symbols():
-    """Keep old candidates plus verified, explicitly selected heatmap stocks."""
+    """Subscribe only the verified, owner-selected 52 heatmap stocks."""
     result = _get_us_industry_map_with_stocks("heatmap", resolve_featured=True)
+    approved = {symbol: exchange for group in _FEATURED_INDUSTRY_STOCKS.values()
+                for symbol, exchange in group.items()}
     symbols = {}
     for sector in result.get("items", []):
         if not isinstance(sector, dict):
             continue
-        stock_limit = 5 if sector.get("key") == "software" else 4 if sector.get("key") == "biotech" else 3
-        for stock in sector.get("stocks", [])[:stock_limit] + sector.get("featured_stocks", []):
+        for stock in sector.get("featured_stocks", []) + sector.get("stocks", []):
             if not isinstance(stock, dict):
                 continue
             symbol = str(stock.get("symbol") or "").strip().upper()
             exchange = str(stock.get("exchange") or "").strip().upper()
-            if SYMBOL.fullmatch(symbol) and exchange in ("ND", "NY", "NA"):
+            if SYMBOL.fullmatch(symbol) and approved.get(symbol) == exchange:
                 symbols[symbol] = exchange
     return symbols
 

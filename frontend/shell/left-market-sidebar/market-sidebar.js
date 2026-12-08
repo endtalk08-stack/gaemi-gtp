@@ -372,21 +372,20 @@
         industryRestQuotes = data.etf_quotes;
       }
       const featuredSectorKeys = new Set(['theme_semiconductors', 'information_technology']);
-      // Owner-approved display membership. New tiles are identity-only until
-      // a separate quote integration is approved; no subscriptions are changed.
+      // Owner-approved display membership and trading-value order.
       const approvedSemiconductors = [
         ['NVDA', '엔비디아'], ['MU', '마이크론 테크놀로지'],
-        ['SNDK', '샌디스크', true], ['AMD', 'AMD'], ['AVGO', '브로드컴'],
-        ['INTC', '인텔', true], ['TSM', 'TSMC(ADR)'],
-        ['MRVL', '마벨 테크놀로지', true], ['ASML', 'ASML 홀딩(ADR)', true],
-        ['LRCX', '램 리서치', true], ['AMAT', '어플라이드 머티어리얼즈', true],
+        ['SNDK', '샌디스크'], ['AMD', 'AMD'], ['AVGO', '브로드컴'],
+        ['INTC', '인텔'], ['TSM', 'TSMC(ADR)'],
+        ['MRVL', '마벨 테크놀로지'], ['ASML', 'ASML 홀딩(ADR)'],
+        ['LRCX', '램 리서치'], ['AMAT', '어플라이드 머티어리얼즈'],
         ['SKHY', 'SK하이닉스(ADR)']
       ];
       // Fixed display order from the owner's approved TOP100 snapshot.
       const approvedTechnology = [
         ['ANT', '앤트로픽'], ['AAPL', '애플'], ['MSFT', '마이크로소프트'],
-        ['PANW', '팔로 알토 네트웍스', true], ['CRWD', '크라우드스트라이크 홀딩스', true],
-        ['ORCL', '오라클'], ['CSCO', '시스코 시스템즈', true], ['PLTR', '팔란티어 테크']
+        ['PANW', '팔로 알토 네트웍스'], ['CRWD', '크라우드스트라이크 홀딩스'],
+        ['ORCL', '오라클'], ['CSCO', '시스코 시스템즈'], ['PLTR', '팔란티어 테크']
       ];
       const approvedHealthcare = [
         ['LLY', '일라이 릴리'], ['GILD', '길리어드 사이언스'],
@@ -394,45 +393,42 @@
       ];
       const approvedBitcoin = [
         ['MSTR', '스트래티지'], ['COIN', '코인베이스 글로벌'],
-        ['HOOD', '로빈후드', true], ['IREN', '아이렌', true]
+        ['HOOD', '로빈후드'], ['IREN', '아이렌']
       ];
-      // Approved 2026-12-08 TOP100 snapshot. Preserve existing quote paths;
-      // newly introduced symbols remain display-only until explicitly connected.
+      // Approved 2026-12-08 TOP100 snapshot; all quotes use the verified shared feed.
       const approvedSectors = {
         information_technology: approvedTechnology,
         healthcare: approvedHealthcare,
         energy: [
-          ['GEV', 'GE 버노바', true], ['LNG', '셰니어 에너지', true],
+          ['GEV', 'GE 버노바'], ['LNG', '셰니어 에너지'],
           ['XOM', '엑슨 모빌 홀딩스'], ['CVX', '셰브론']
         ],
         communication_services: [
           ['SPCX', '스페이스X'], ['META', '메타 플랫폼스(페이스북)'],
-          ['GOOGL', '알파벳 A'], ['APP', '앱러빈', true]
+          ['GOOGL', '알파벳 A'], ['APP', '앱러빈']
         ],
         finance: [
-          ['JPM', '제이피모간 체이스'], ['V', '비자', true],
-          ['BRKB', '버크셔 해서웨이 B'], ['MA', '마스타카드', true]
+          ['JPM', '제이피모간 체이스'], ['V', '비자'],
+          ['BRKB', '버크셔 해서웨이 B'], ['MA', '마스타카드']
         ],
         consumer_staples: [
-          ['WMT', '월마트', true], ['COST', '코스트코 홀세일'],
+          ['WMT', '월마트'], ['COST', '코스트코 홀세일'],
           ['KO', '코카콜라'], ['PEP', '펩시코']
         ],
         industrials: [
           ['BE', '블룸 에너지'], ['UBER', '우버 테크놀로지스'],
-          ['CAT', '캐터필러'], ['VRT', '버티브 홀딩스', true]
+          ['CAT', '캐터필러'], ['VRT', '버티브 홀딩스']
         ],
         consumer_discretionary: [
-          ['TSLA', '테슬라'], ['AMZN', '아마존닷컴', true],
-          ['HD', '홈 디포', true], ['BKNG', '부킹 홀딩스', true]
+          ['TSLA', '테슬라'], ['AMZN', '아마존닷컴'],
+          ['HD', '홈 디포'], ['BKNG', '부킹 홀딩스']
         ]
       };
       const selectApprovedRoster = (roster, candidates) => {
         const bySymbol = new Map(candidates.filter(stock =>
           stock && typeof stock.name === 'string' && stock.name.trim()
         ).map(stock => [industrySymbol(stock.symbol), stock]));
-        return roster.map(([symbol, name, pendingQuote]) =>
-          pendingQuote ? { symbol, name, pendingQuote: true }
-            : bySymbol.get(symbol) || { symbol, name });
+        return roster.map(([symbol, name]) => bySymbol.get(symbol) || { symbol, name });
       };
       const sectorEtfs = {
         information_technology: 'XLK', healthcare: 'XLV', finance: 'XLF',
@@ -475,7 +471,7 @@
           Array.isArray(source.stocks) ? source.stocks : []);
         const stocks = selectApprovedRoster(approvedSectors[key], [
           ...sourceStocks,
-          ...(key === 'information_technology' ? byIndustry.get('software')?.featured_stocks || [] : [])
+          ...sources.flatMap(source => Array.isArray(source.featured_stocks) ? source.featured_stocks : [])
         ]);
         const changes = sources.map((source) => source.change_pct).filter(Number.isFinite);
         const changePct = changes.length
@@ -499,7 +495,10 @@
         },
         {
           sector: { key: 'theme_bitcoin', name: '비트코인', themeTone: 'bitcoin', hideChange: true },
-          stocks: selectApprovedRoster(approvedBitcoin, byIndustry.get('bitcoin_related')?.stocks || [])
+          stocks: selectApprovedRoster(approvedBitcoin, [
+            ...(byIndustry.get('bitcoin_related')?.stocks || []),
+            ...(byIndustry.get('bitcoin_related')?.featured_stocks || [])
+          ])
         }
       ];
       const etfChange = ({ sector }) => {
@@ -551,7 +550,7 @@
           stocks.appendChild(empty);
         }
         ranked.forEach((stock) => {
-          const live = stock.pendingQuote ? null : industryQuoteFor(stock.symbol);
+          const live = industryQuoteFor(stock.symbol);
           const pct = live && Number.isFinite(live.change_pct) ? live.change_pct
             : stock.hideChange ? null : Number.isFinite(stock.change_pct) ? stock.change_pct : null;
           const color = mapTileColor(pct);
