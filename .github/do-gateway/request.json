@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/test_alpaca_private_ai_format_20261208.py","request_id":"alpacaai20261208","timeout":240}
