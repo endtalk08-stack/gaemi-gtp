@@ -18,7 +18,7 @@ class AlpacaPrivateAiFormatTest(unittest.TestCase):
         self.assertIn('"company_profiles"', MODULE.alpaca.PROMPT)
         self.assertIn("2~4어절", MODULE.alpaca.PROMPT)
 
-    def test_production_accept_filter_runs_in_memory_and_limits_to_three(self):
+    def test_production_accept_filter_runs_in_memory(self):
         now = dt.datetime(2026, 12, 8, 10, 0, tzinfo=dt.timezone.utc).timestamp()
         names = {"AAPL": "애플"}
         good = {
@@ -42,6 +42,25 @@ class AlpacaPrivateAiFormatTest(unittest.TestCase):
         self.assertEqual(stats["existing_category"], 1)
         self.assertEqual(stats["no_content"], 1)
         self.assertEqual(stats["duplicate"], 1)
+
+
+    def test_queue_batch_matches_the_production_three_article_limit(self):
+        now = dt.datetime(2026, 12, 8, 10, 0, tzinfo=dt.timezone.utc).timestamp()
+        names = {"AAPL": "애플", "MSFT": "마이크로소프트", "NVDA": "엔비디아", "AMZN": "아마존"}
+        articles = []
+        for index, (symbol, company) in enumerate(names.items(), start=1):
+            articles.append({
+                "id": 2000 + index,
+                "headline": company + " announces a verified product event",
+                "symbols": [symbol],
+                "created_at": dt.datetime.fromtimestamp(now - index * 10, dt.timezone.utc).isoformat(),
+                "summary": "A factual summary for " + company,
+                "content": "A factual article body for " + company,
+                "url": "https://example.com/article-" + str(index),
+            })
+        rows, stats = MODULE.build_memory_queue(articles, names, now)
+        self.assertEqual(stats["queued"], 4)
+        self.assertEqual(len(rows), 3)
 
     def test_input_shape_matches_production_processor(self):
         now = 1_797_000_000.0
@@ -91,6 +110,10 @@ class AlpacaPrivateAiFormatTest(unittest.TestCase):
         invalid = json.loads(json.dumps(valid, ensure_ascii=False))
         invalid["items"][0]["category"] = "지표"
         with self.assertRaisesRegex(RuntimeError, "invalid_category"):
+            MODULE.validate_result(invalid, inputs)
+        invalid = json.loads(json.dumps(valid, ensure_ascii=False))
+        invalid["items"][0]["keyword"] = "제품"
+        with self.assertRaisesRegex(RuntimeError, "invalid_keyword"):
             MODULE.validate_result(invalid, inputs)
 
 
