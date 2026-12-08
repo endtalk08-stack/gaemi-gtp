@@ -841,11 +841,11 @@ test('industry map removes stock ticker marks and gives the keyword line the ful
 });
 
 
-test('heatmap caps stock colors at existing sector fills and mutes text', () => {
+test('heatmap uses sector fills for strongest moves and lighter desaturated colors for smaller moves', () => {
   const palette = sidebarCss.slice(sidebarCss.indexOf('/* Fixed heatmap: sector colors'));
   const colors = {
-    'up.heat-low': '#1B191C', 'up.heat-mid': '#251E23', 'up.heat-high': '#302126',
-    'down.heat-low': '#191C21', 'down.heat-mid': '#1C202A', 'down.heat-high': '#1C2434'
+    'up.heat-low': '#383538', 'up.heat-mid': '#342C30', 'up.heat-high': '#302126',
+    'down.heat-low': '#35383E', 'down.heat-mid': '#292E37', 'down.heat-high': '#1C2434'
   };
   for (const [tone, color] of Object.entries(colors)) {
     assert.ok(palette.includes('.industry-map-stock.is-' + tone + ','));
