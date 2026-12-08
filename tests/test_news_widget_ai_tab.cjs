@@ -102,8 +102,7 @@ test('Alpaca AI news displays only the AI completion time, not the source articl
     'legacy Alpaca rows without a stored analysis time must not fall back to source publication time');
   row.click();
   const detailTime = root.querySelector('.gnw-time').textContent;
-  assert.ok(detailTime.startsWith('AI 분석 '));
-  assert.ok(detailTime.includes('05:39'));
+  assert.equal(detailTime, 'AI 분석 05:39');
   assert.ok(!detailTime.includes('01:01'), 'the source article time is never shown for Alpaca AI news');
 });
 
