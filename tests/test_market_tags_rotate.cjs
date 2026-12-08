@@ -49,9 +49,9 @@ test('saved issues are mapped by saved related markets and still rotate one at a
   w.eval(read('frontend/widgets/market-tags/market-tags.js'));
 
   const byCard = w.GaemiGTPMarketTags.tagsByCard(rows, now);
-  assert.deepEqual(Array.from(byCard['us-10y'], entry => entry.tag),
-    ['비농업 고용 12만 예상 상회', '신규 실업수당 청구 18만 예상 하회']);
-  assert.deepEqual(Array.from(byCard['us-2y'], entry => entry.tag), Array.from(byCard['us-10y'], entry => entry.tag));
+  const treasuryTags = JSON.stringify(byCard['us-10y'].map(entry => entry.tag));
+  assert.equal(treasuryTags, JSON.stringify(['비농업 고용 12만 예상 상회', '신규 실업수당 청구 18만 예상 하회']));
+  assert.equal(JSON.stringify(byCard['us-2y'].map(entry => entry.tag)), treasuryTags);
   assert.equal(byCard['dollar-index'][0].tag, '상품수지 -1,300억 달러');
   assert.equal(byCard.usdkrw[0].tag, '상품수지 -1,300억 달러');
   assert.equal(byCard.wti[0].tag, '원유 재고 320만 배럴');
