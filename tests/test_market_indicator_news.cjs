@@ -57,6 +57,7 @@ test('indicator-news routing uses related markets, not keyword or issues fields'
   w.setInterval = () => 0;
   w.GaemiGTPUsMacroNews = { load: async () => [] };
   w.eval(source);
+  await w.GaemiGTPIndicatorOwnNews.refresh();
   const rows = [{
     id: 'macro:existing', source: '개미지티피', category: '지표',
     title: '기존 지표 자체뉴스 본문',
