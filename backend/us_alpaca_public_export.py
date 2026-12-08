@@ -51,13 +51,13 @@ def build_feed(db_path=DB, now=None):
     with sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=ro", uri=True) as db:
         profiles = {**cached_profiles(db), **shared_profiles(db_path)}
         rows = db.execute(
-            "SELECT id, created, ticker, input, result FROM news "
+            "SELECT id, created, ticker, input, result, analyzed_at FROM news "
             "WHERE status='private_ready' AND created>=? AND created<=? "
             "ORDER BY created DESC LIMIT 200",
             (now.timestamp()-86400, now.timestamp()+300),
         ).fetchall()
     items = []
-    for ident, created, ticker, inp, out in rows:
+    for ident, created, ticker, inp, out, analyzed_at in rows:
         try:
             raw, result = json.loads(inp), json.loads(out)
             title, keyword = (str(result.get(k) or "").strip() for k in ("title", "keyword"))
@@ -76,7 +76,8 @@ def build_feed(db_path=DB, now=None):
                           "company_profiles": {s:profiles[s] for s in tickers if s in profiles},
                           "keyword": keyword[:60], "issues": [keyword[:40]],
                           "tickers": tickers, "url": "", "markets": [],
-                          "published_at": dt.datetime.fromtimestamp(created, dt.timezone.utc).isoformat()})
+                          "published_at": dt.datetime.fromtimestamp(created, dt.timezone.utc).isoformat(),
+                          "ai_analyzed_at": dt.datetime.fromtimestamp(analyzed_at, dt.timezone.utc).isoformat() if analyzed_at else ""})
         except (ValueError, TypeError, AttributeError):
             continue
     return {"ok": True, "publication_enabled": True, "generated_at": now.isoformat(), "items": items}
