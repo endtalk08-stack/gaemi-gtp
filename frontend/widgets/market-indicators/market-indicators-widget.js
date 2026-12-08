@@ -210,6 +210,24 @@
       change.classList.toggle('central-widget-card__kospi-change--down', diff < 0);
     }
     if (source) source.textContent = '';
+    // Daily observations are closing values, not live ticks. A same-day KIS
+    // row is only confirmed once the official daily curve agrees with it.
+    const nyDate = new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(new Date(Date.now()));
+    const confirmedClose = Boolean(last && (!useKis || last.date < nyDate
+      || official.some(row => row.date === last.date && row[key] === last[key])));
+    const title = card.querySelector('.central-widget-card__kospi-title');
+    let status = card.querySelector('[data-treasury-close-status]');
+    if (title && !status) {
+      status = document.createElement('span');
+      status.setAttribute('data-treasury-close-status', '');
+      title.appendChild(status);
+    }
+    if (status) {
+      status.textContent = confirmedClose ? '마감' : '';
+      status.hidden = !confirmedClose;
+    }
     card.title = last ? (useKis ? '한국투자증권' : '미국 재무부') + ' · ' + last.date + ' 기준' : '국채 수익률 확인 중';
     chart?.classList.toggle('central-widget-card__sparkline--up', diff > 0);
     chart?.classList.toggle('central-widget-card__sparkline--down', diff < 0);
