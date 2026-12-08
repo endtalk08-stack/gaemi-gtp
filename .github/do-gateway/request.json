@@ -1,5 +1,5 @@
 {
-  "operation": "logs",
-  "unit": "gaemigtp-alpaca-private.service",
-  "lines": 149
+  "operation": "deploy",
+  "path": "backend/us_alpaca_private.py",
+  "target": "backend/us_alpaca_private.py"
 }
