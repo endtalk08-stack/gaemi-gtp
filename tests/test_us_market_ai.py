@@ -247,16 +247,19 @@ class MarketAiTests(unittest.TestCase):
         self.assertIn("grep -Fq 'OnCalendar=*-*-* 07:10:00 Asia/Seoul'", gateway)
 
 
-    def test_gateway_request_is_ready_for_schedule_apply(self):
-        import json
+    def test_gateway_preserves_schedule_apply_contract(self):
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
-        request = json.loads((root / ".github" / "do-gateway" / "request.json").read_text(encoding="utf-8"))
-        self.assertEqual(request, {
-            "post_upgrade_action": "apply-ai-schedule",
-            "operation": "upgrade",
-            "path": "ops/do-gateway/gaemi-do-gateway",
-        })
+        # The request file is a reusable operation inbox, not a permanent
+        # market-schedule setting. Verify the actual dispatch contract instead.
+        workflow = (root / ".github" / "workflows" / "do-gateway.yml").read_text(encoding="utf-8")
+        gateway = (root / "ops" / "do-gateway" / "gaemi-do-gateway").read_text(encoding="utf-8")
+        self.assertIn('post_action!="apply-ai-schedule"', workflow)
+        self.assertIn('req.get("path")!="ops/do-gateway/gaemi-do-gateway"', workflow)
+        self.assertIn('gaemi-do-gateway apply-ai-schedule', workflow)
+        self.assertIn('apply-ai-schedule)', gateway)
+        self.assertIn('systemctl restart gaemigtp-us-market-ai.timer', gateway)
+        self.assertIn('GAEMI_AI_SCHEDULE_APPLIED=1', gateway)
 
 if __name__ == "__main__":
     unittest.main()

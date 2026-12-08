@@ -1,6 +1,5 @@
 {
-  "operation": "run",
-  "path": "ops/do-gateway/diagnose_alpaca_budget_20261209.py",
-  "request_id": "diagnose-alpaca-budget-20261209",
-  "timeout": 90
+  "operation": "deploy",
+  "path": "backend/us_alpaca_private.py",
+  "target": "backend/us_alpaca_private.py"
 }
