@@ -272,6 +272,7 @@ async def run_qqq_fe_stream(
                         verified_pct, close_date = validated_change(symbol, selected[symbol], price)
                         on_quote({"symbol": symbol, "exchange": selected[symbol], "price": price, "change_pct": verified_pct,
                                   "reference_close_date": close_date,
+                                  "kiwoom_change_pct": change_pct,
                                   "high": high, "low": low})
                         if symbol == "BRKB":
                             _brk_trace["forwarded"] += 1

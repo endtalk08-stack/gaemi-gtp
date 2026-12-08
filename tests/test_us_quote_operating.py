@@ -159,6 +159,15 @@ class OperatingQuoteTests(unittest.TestCase):
         self.assertEqual(quote["price"], 625.31)
         self.assertIsNone(quote["change_pct"])
 
+    def test_display_fallback_is_used_only_without_a_verified_close_rate(self):
+        original = {"price": 111.0, "change_pct": None, "kiwoom_change_pct": 1.2}
+        self.assertEqual(api._display_kiwoom_rate(original)["change_pct"], 1.2)
+        self.assertIsNone(original["change_pct"])
+        self.assertEqual(api._display_kiwoom_rate(dict(original, change_pct=3))["change_pct"], 3)
+        self.assertIsNone(api._display_kiwoom_rate(dict(original, stale=True))["change_pct"])
+        self.assertIsNone(api._display_kiwoom_rate(
+            dict(original, market_session="after_hours_close"))["change_pct"])
+
     def test_industry_rest_percent_is_hidden_until_live_verification(self):
         with patch.object(api, "_etf_snapshot", return_value=[]), \
              patch("backend.providers.kiwoom_us_industries.fetch_us_etf_quotes", return_value=[{

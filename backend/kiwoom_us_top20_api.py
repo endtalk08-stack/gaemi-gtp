@@ -163,6 +163,16 @@ def _get_us_industry_stocks(industry_key_or_code, sort="marketcap", *, sector_ma
         return dict(result)
 
 
+def _display_kiwoom_rate(quote):
+    """Use the provider rate only for display while the new baseline is missing."""
+    fallback = quote.get("kiwoom_change_pct")
+    if (quote.get("change_pct") is None and type(fallback) in (int, float)
+            and -100 < fallback < 10000 and not quote.get("stale")
+            and quote.get("market_session") != "after_hours_close"):
+        return dict(quote, change_pct=fallback, change_basis="kiwoom")
+    return quote
+
+
 def _get_us_industry_etf_quotes(background=False):
     """Use verified live ticks, then compute missing ETF rates from Kiwoom REST prices."""
     from backend.providers.kiwoom_us_industries import ETF_TICKERS, fetch_us_etf_quotes
@@ -237,9 +247,14 @@ def _get_us_industry_etf_quotes(background=False):
                         symbol, quote["exchange"], quote["price"])
                 except (ValueError, TypeError, ArithmeticError):
                     pass
+        display = _display_kiwoom_rate({
+            "change_pct": percent, "kiwoom_change_pct": quote.get("change_pct") if quote.get("price") else None,
+            "stale": _us_close_phase()[0] == "none",
+        })
         item = {
             "symbol": symbol,
-            "change_pct": percent,
+            "change_pct": display["change_pct"],
+            "change_basis": quote.get("change_basis") or display.get("change_basis"),
             "reference_close_date": close_date,
             "received_at_ms": quote.get("received_at_ms", 0),
             "price": quote.get("price"),
@@ -667,7 +682,7 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
                      list(_INDUSTRY_QUOTES.values()) + list(_TOP20_QUOTES.values())
                      if session_open
                      and quote.get("reference_close_session") == session_key
-                     and type(quote.get("change_pct")) in (int, float)}
+                     and 0 <= int(now.timestamp() * 1000) - quote["received_at_ms"] <= _QQQ_STALE_MS}
     # Keep the official usa23000 industry return on each sector row.
     # The verified quote fallback below applies to constituent stocks only.
     overlaid = set()
@@ -679,6 +694,7 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
             symbol = str(stock.get("symbol") or "").upper().split(".")[0]
             quote = _us_close_get(symbol, exchange=stock.get("exchange")) or confirmed.get(symbol)
             if quote:
+                quote = _display_kiwoom_rate(quote)
                 stock["change_pct"] = quote["change_pct"]
                 stock["reference_close_date"] = quote.get("reference_close_date")
                 if quote.get("market_session"):
@@ -1204,6 +1220,7 @@ def _publish_live_quote(quote):
         "symbol": symbol, "exchange": quote.get("exchange"), "price": float(price),
         "change_pct": float(change) if change is not None and quote.get("reference_close_date") else None,
         "reference_close_date": quote.get("reference_close_date"),
+        "kiwoom_change_pct": quote.get("kiwoom_change_pct"),
         "reference_close_session": session_key,
         "received_at_ms": int(now.timestamp() * 1000), "stale": False,
         "source": "kiwoom:websocket",
@@ -1328,7 +1345,7 @@ def _feed_snapshot(store):
             held = _us_close_get(symbol, exchange=_CLOSE_EXCHANGES.get(symbol))
             if held:
                 quotes.append(held)
-    return quotes
+    return [_display_kiwoom_rate(quote) for quote in quotes]
 
 
 def _top20_snapshot():
@@ -1367,6 +1384,7 @@ def _get_qqq_rest_snapshot():
                 "received_at_ms": int(time.time() * 1000),
                 "stale": False,
                 "source": "kiwoom:rest",
+                "kiwoom_change_pct": result.get("change_pct"),
             }
             _QQQ_REST_CACHE["data"] = quote
             _QQQ_REST_CACHE["expires_at"] = now + _QQQ_REST_TTL
@@ -1420,6 +1438,7 @@ def _get_market_widget_quotes():
                         "reference_close_date": close_date,
                         "received_at_ms": int(time.time() * 1000), "stale": False,
                         "source": "kiwoom:rest",
+                        "kiwoom_change_pct": result.get("change_pct"),
                     }
                 _MARKET_WIDGET_REST_CACHE[symbol] = (refresh_at, quote)
             age = int(time.time() * 1000) - quote["received_at_ms"] if quote else None
@@ -1441,7 +1460,7 @@ def _get_market_widget_quotes():
                 live[symbol] = held
             elif quote and 0 <= age < _MARKET_WIDGET_REST_MAX_AGE_MS:
                 live[symbol] = dict(quote)
-    return [live[symbol] for symbol in sorted(live)]
+    return [_display_kiwoom_rate(live[symbol]) for symbol in sorted(live)]
 
 
 def _qqq_snapshot():
@@ -1453,7 +1472,7 @@ def _qqq_snapshot():
         live = dict(_QQQ_QUOTE) if _QQQ_QUOTE else None
     if live is not None and now_ms - live["received_at_ms"] <= _QQQ_STALE_MS:
         live["stale"] = False
-        return live
+        return _display_kiwoom_rate(live)
 
     fallback = _get_qqq_rest_snapshot()
     candidates = [quote for quote in (live, fallback) if quote is not None]
@@ -1462,7 +1481,7 @@ def _qqq_snapshot():
     quote = max(candidates, key=lambda item: item["received_at_ms"])
     max_age = _QQQ_REST_STALE_MS if quote.get("source") == "kiwoom:rest" else _QQQ_STALE_MS
     quote["stale"] = now_ms - quote["received_at_ms"] > max_age
-    return quote
+    return _display_kiwoom_rate(quote)
 
 
 def _recv_exact(sock, length):
@@ -1599,7 +1618,7 @@ def read_top20(path=RANKING_FILE):
         confirmed = {symbol: quote for symbol, quote in _TOP20_QUOTES.items()
                      if session_open
                      and quote.get("reference_close_session") == session_key
-                     and type(quote.get("change_pct")) in (int, float)}
+                     and 0 <= int(now.timestamp() * 1000) - quote["received_at_ms"] <= _QQQ_STALE_MS}
     for index, row in enumerate(rows, 1):
         if not isinstance(row, dict):
             raise ValueError("top20_invalid_row")
@@ -1617,7 +1636,7 @@ def read_top20(path=RANKING_FILE):
             close_date = held["reference_close_date"]
         elif symbol in confirmed:
             current_price = confirmed[symbol]["price"]
-            current_pct = confirmed[symbol]["change_pct"]
+            current_pct = _display_kiwoom_rate(confirmed[symbol])["change_pct"]
             close_date = confirmed[symbol].get("reference_close_date")
         else:
             current_price = row.get("price")
