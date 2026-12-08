@@ -721,10 +721,12 @@ class AlpacaAnalysisTimestampTest(unittest.TestCase):
                         ensure_ascii=False), None, None, now)
         )
         self.db.commit()
-        with patch.object(self.alpaca, "ranking", return_value={"AAPL": "애플"}), \\
-             patch.object(self.alpaca, "own_news", return_value=[]), \\
-             patch.object(self.alpaca, "reserve", return_value=1), \\
-             patch.object(self.alpaca.urllib.request, "urlopen", return_value=Response()):
+        with (
+            patch.object(self.alpaca, "ranking", return_value={"AAPL": "애플"}),
+            patch.object(self.alpaca, "own_news", return_value=[]),
+            patch.object(self.alpaca, "reserve", return_value=1),
+            patch.object(self.alpaca.urllib.request, "urlopen", return_value=Response()),
+        ):
             self.alpaca.process(self.db, "test-key", Counter())
 
         status, analyzed_at = self.db.execute(
