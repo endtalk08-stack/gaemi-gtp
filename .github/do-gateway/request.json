@@ -1,6 +1,1 @@
-{
-  "operation": "run",
-  "path": "ops/do-gateway/test_investinglive_market_ai_20b_20261208.py",
-  "request_id": "investlive6mkt20261209",
-  "timeout": 900
-}
+{"operation":"status"}
