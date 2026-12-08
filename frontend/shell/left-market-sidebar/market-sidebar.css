@@ -825,3 +825,22 @@
 #marketIndustryMap .industry-map-sector.is-flat .industry-map-sector-change { color: #92949D; }
 #marketIndustryMap .industry-map-stock-issue { color: #8E919B; }
 #marketIndustryMap .industry-map-stock-issue * { color: inherit; }
+
+/* Preserve roster/DOM order; fill down each column only in these two sectors.
+   Narrow panels still use three columns, wide panels keep the existing four. */
+#marketIndustryMap.industry-map-list .industry-map-row[data-industry-sector-key="theme_semiconductors"] .industry-map-stocks {
+  grid-auto-flow: column;
+  grid-template-rows: repeat(4, minmax(32px, auto));
+}
+#marketIndustryMap.industry-map-list .industry-map-row[data-industry-sector-key="information_technology"] .industry-map-stocks {
+  grid-auto-flow: column;
+  grid-template-rows: repeat(3, minmax(32px, auto));
+}
+@container (min-width: 932px) {
+  #marketIndustryMap.industry-map-list .industry-map-row[data-industry-sector-key="theme_semiconductors"] .industry-map-stocks {
+    grid-template-rows: repeat(3, minmax(32px, auto));
+  }
+  #marketIndustryMap.industry-map-list .industry-map-row[data-industry-sector-key="information_technology"] .industry-map-stocks {
+    grid-template-rows: repeat(2, minmax(32px, auto));
+  }
+}

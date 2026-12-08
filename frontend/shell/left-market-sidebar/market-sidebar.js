@@ -301,10 +301,14 @@
         const stocks = row.querySelector('.industry-map-stocks');
         if (!stocks) return;
         const cells = [...stocks.children];
+        // Featured sectors fill down each column in trading-value order.
+        const vertical = ['theme_semiconductors', 'information_technology'].includes(row.dataset.industrySectorKey);
+        const rows = Math.max(1, Math.ceil(cells.length / columns));
+        const visualRow = index => vertical ? index % rows : Math.floor(index / columns);
         const newsLines = new Set(cells.map((cell, index) =>
-          cell.classList.contains('industry-map-stock-cell-with-issue') ? Math.floor(index / columns) : -1));
+          cell.classList.contains('industry-map-stock-cell-with-issue') ? visualRow(index) : -1));
         cells.forEach((cell, index) => cell.classList.toggle('industry-map-stock-news-line',
-          newsLines.has(Math.floor(index / columns)) && cell.classList.contains('industry-map-stock')));
+          newsLines.has(visualRow(index)) && cell.classList.contains('industry-map-stock')));
       });
     };
 
