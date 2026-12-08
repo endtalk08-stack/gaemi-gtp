@@ -305,7 +305,7 @@ def main():
                 (remaining is not None and int(remaining) < 2000)
                 or (requests_left is not None and int(requests_left) < 50)
             ):
-                db.execute("INSERT OR REPLACE INTO control VALUES('pause',?)', (time.time() + 3600,)")
+                db.execute("INSERT OR REPLACE INTO control VALUES('pause',?)", (time.time() + 3600,))
             db.commit()
 
             choice = reply["choices"][0]
