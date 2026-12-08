@@ -104,6 +104,31 @@ class InvestingLiveSixMarketTest(unittest.TestCase):
         self.assertIn("lines는 정확히 2개", MODULE.market_ai.SYSTEM_PROMPT)
         self.assertIn("source_ids", MODULE.market_ai.RESPONSE_SCHEMA["schema"]["required"])
 
+    def test_paced_groq_spaces_all_calls_and_counts_actual_tokens(self):
+        now = [0.0]
+        sleeps = []
+        messages = []
+
+        def clock():
+            return now[0]
+
+        def sleeper(seconds):
+            sleeps.append(seconds)
+            now[0] += seconds
+
+        def fake_call(message):
+            messages.append(message)
+            now[0] += 5
+            return ({"ok": True}, 123)
+
+        groq = MODULE.PacedGroq(interval=45, call=fake_call, clock=clock, sleeper=sleeper)
+        groq("first")
+        groq("second")
+        self.assertEqual(sleeps, [45])
+        self.assertEqual(messages, ["first", "second"])
+        self.assertEqual(groq.calls, 2)
+        self.assertEqual(groq.total_tokens, 246)
+
 
 if __name__ == "__main__":
     unittest.main()
