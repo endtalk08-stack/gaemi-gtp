@@ -20,7 +20,8 @@ except KeyError:
     username = str(uid)
 print("IDENTITY=" + json.dumps({"uid": uid, "user": username, "groups": os.getgroups()}))
 
-cutoff = time.time() - 86400
+cutoff = time.time() - 2 * 86400
+usage_cutoff = time.time() - 7 * 86400
 with sqlite3.connect("file:" + DB + "?mode=ro", uri=True) as db:
     cols = [x[1] for x in db.execute("PRAGMA table_info(news)")]
     rows = db.execute(
@@ -30,7 +31,7 @@ with sqlite3.connect("file:" + DB + "?mode=ro", uri=True) as db:
     ).fetchall()
     usage_rows = db.execute(
         "SELECT id,at,reserved,actual FROM usage WHERE at>=? ORDER BY at ASC",
-        (cutoff,),
+        (usage_cutoff,),
     ).fetchall()
     usage_out = [{
         "id": row[0], "at_utc": iso(row[1]), "reserved": row[2], "actual": row[3]
@@ -48,7 +49,7 @@ with sqlite3.connect("file:" + DB + "?mode=ro", uri=True) as db:
             "analyzed_at_utc": iso(analyzed_at),
         })
 print("DB_SUMMARY=" + json.dumps({
-    "rows_24h": len(out),
+    "rows_48h": len(out),
     "private_ready": sum(x["status"] == "private_ready" for x in out),
     "private_ready_missing_analyzed_at": sum(x["status"] == "private_ready" and not x["analyzed_at_utc"] for x in out),
     "columns": cols,
