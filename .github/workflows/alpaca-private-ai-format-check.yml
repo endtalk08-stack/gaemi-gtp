@@ -1,0 +1,31 @@
+name: Alpaca private AI format checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'ops/do-gateway/test_alpaca_private_ai_format_20261208.py'
+      - 'tests/test_alpaca_private_ai_format.py'
+      - '.github/workflows/alpaca-private-ai-format-check.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'ops/do-gateway/test_alpaca_private_ai_format_20261208.py'
+      - 'tests/test_alpaca_private_ai_format.py'
+      - '.github/workflows/alpaca-private-ai-format-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile isolated Alpaca AI test
+        run: python -m py_compile ops/do-gateway/test_alpaca_private_ai_format_20261208.py
+      - name: Run Alpaca production-format tests
+        run: python -m unittest discover -s tests -p 'test_alpaca_private_ai_format.py' -v
