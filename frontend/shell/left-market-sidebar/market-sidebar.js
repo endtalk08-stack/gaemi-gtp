@@ -288,10 +288,11 @@
     const mapTileColor = (value, sector = false) => {
       if (!Number.isFinite(value) || Math.abs(value) < 0.005) return { tone: 'is-flat' };
       const direction = value > 0 ? 'is-up' : 'is-down';
-      if (sector) return { tone: direction };
-      // Use the displayed two-decimal magnitude for the 1% and 3% boundaries.
+      // Sector ETFs usually move less: use 0.5% / 1% for sectors, 1% / 3% for stocks.
       const magnitude = Math.round(Math.abs(value) * 100) / 100;
-      const intensity = magnitude >= 3 ? 'heat-high' : magnitude >= 1 ? 'heat-mid' : 'heat-low';
+      const high = sector ? 1 : 3;
+      const mid = sector ? 0.5 : 1;
+      const intensity = magnitude >= high ? 'heat-high' : magnitude >= mid ? 'heat-mid' : 'heat-low';
       return { tone: direction + ' ' + intensity };
     };
     const applyIndustryMapNewsLineLayout = (list) => {
