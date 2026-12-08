@@ -379,8 +379,8 @@ test('featured industries expand only from complete Kiwoom stock lists and reuse
   app.industryQuotes([{symbol: 'SKHY.O', price: 120, change_pct: 7.5,
     received_at_ms: 1_000_000, stale: false},
     {symbol: 'SNDK.O', price: 100, change_pct: 9,
-      received_at_ms: 1_000_000, stale: false}]);
-  app.industryQuotes([{symbol: 'PANW.O', price: 100, change_pct: 9,
+      received_at_ms: 1_000_000, stale: false},
+    {symbol: 'PANW.O', price: 100, change_pct: 9,
     received_at_ms: 1_000_000, stale: false}]);
   assert.equal(rowFor('정보기술').children[1].children[3].children[1].textContent, '—');
   const pending = rowFor('반도체').children[1].children.find(tile => tile.dataset.industrySymbol === 'SNDK');
