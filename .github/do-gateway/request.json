@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/run_market_dow_dry_20261208.py","request_id":"market-dow-dry-20261208-01","timeout":120}
+{"operation":"run","path":"ops/do-gateway/probe_r2_groq_20261207.py","request_id":"probe-groq-limit-20261208-01","timeout":90}
