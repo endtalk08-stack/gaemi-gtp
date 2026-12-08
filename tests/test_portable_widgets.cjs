@@ -172,7 +172,7 @@ test('plugin widgets add to their designated slots without switching away from t
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /catalog\.js\?v=20261207-compact-bitcoin-v3/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
-  assert.match(html, /widget-dock\.js\?v=20261207-news-header-v9/);
+  assert.match(html, /widget-dock\.js\?v=20261209-after-hours-close/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -453,9 +453,9 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   const marketSidebar = readFileSync('frontend/shell/left-market-sidebar/market-sidebar.js', 'utf8');
   assert.equal(marketSidebar.includes('시장 시세'), false);
   assert.match(marketSidebar, /const rankingVisible = /);
-  assert.match(html, /market-sidebar\.css\?v=20261208-vertical-featured-v1/);
-  assert.match(html, /market-sidebar\.js\?v=20261208-vertical-featured-v1/);
-  assert.match(html, /widget-dock\.js\?v=20261207-news-header-v9/);
+  assert.match(html, /market-sidebar\.css\?v=20261209-after-hours-close/);
+  assert.match(html, /market-sidebar\.js\?v=20261209-after-hours-close/);
+  assert.match(html, /widget-dock\.js\?v=20261209-after-hours-close/);
   secondDom.window.close();
 });
 
