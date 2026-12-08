@@ -1,8 +1,8 @@
 """US trading-value TOP50 news collection and daily AI move analysis (DigitalOcean).
 
 gaemigtp-us-news-ai.timer collects the TOP50 news at 01,04,07,10,13,16,19,22 Korea
-time and keeps 24 hours of it in R2. Once per US trading day (not on holidays), at the
-first collection after 10:30 New York time, the AI analyses one stock every three
+time and keeps 24 hours of it in R2. A separate analysis timer starts at 00:30 Korea
+time, once per US trading day (not on holidays), and analyses one stock every three
 minutes in trading-value order (ranks 21-50 come from the local TOP100 file):
 
   stored news -> articles of the last 24 hours, latest 10 (the original analysis)
@@ -67,10 +67,10 @@ RESPONSE_SCHEMA = _APPROVED["response_schema"]
 # ---------------------------------------------------------------- schedule --
 
 def ai_due(now=None):
-    """True from 10:30 New York time on a weekday (the original analysis' AI slot)."""
+    """Only the 00:30 KST start minute; never catch up a missed analysis."""
     now = now or dt.datetime.now(dt.timezone.utc)
-    ny = now.astimezone(NEW_YORK)
-    return ny.weekday() < 5 and (ny.hour, ny.minute) >= (10, 30)
+    local = now.astimezone(KST)
+    return (local.hour, local.minute) == (0, 30) and us_trading_day(now) is not None
 
 
 def us_trading_day(now=None):
@@ -793,14 +793,21 @@ def analyze_stock(stock, profiles, *, fetch=None, reader=None, groq=call_groq, n
 
 def run(now=None, *, top20=read_top20, analyze=analyze_stock, upload=upload_json,
         state_path=STATE_PATH, sleeper=time.sleep, force=False, clock=None,
-        read_manual=read_manual_intros, manual_path=MANUAL_INTROS_PATH, previous=read_previous_items):
+        read_manual=read_manual_intros, manual_path=MANUAL_INTROS_PATH, previous=read_previous_items,
+        monotonic=time.monotonic):
+    if force:
+        print("[us-news-ai] force_disabled", flush=True)
+        return {"status": "force_disabled"}
     now = now or dt.datetime.now(dt.timezone.utc)
     day = us_trading_day(now)
     if day is None:
         print("[us-news-ai] not_a_trading_day", flush=True)
         return {"status": "not_trading_day"}
+    if not ai_due(now):
+        print("[us-news-ai] outside_0030_kst_slot", flush=True)
+        return {"status": "not_due"}
     state = read_state(state_path)
-    if state.get("last_day") == day.isoformat() and not force:
+    if state.get("last_day") == day.isoformat():
         print("[us-news-ai] already_ran day=" + day.isoformat(), flush=True)
         return {"status": "already_ran"}
     stocks = top20()
@@ -832,9 +839,13 @@ def run(now=None, *, top20=read_top20, analyze=analyze_stock, upload=upload_json
                                   not in {(i.get("symbol"), i.get("generated_at")) for i in items}]},
                "news/ai/us/TOP20.json")
 
-    for index, stock in enumerate(stocks):
-        if index:
-            sleeper(PACE_SECONDS)
+    last_start = None
+    for stock in stocks:
+        if last_start is not None:
+            remaining = PACE_SECONDS - (monotonic() - last_start)
+            if remaining > 0:
+                sleeper(remaining)
+        last_start = monotonic()
         stock_time = clock() if clock else now
         try:
             status, result, articles, tokens, diagnostics = analyze(stock, intro_map(state["profiles"], manual))
@@ -895,6 +906,9 @@ def main():
     if app_root not in sys.path:
         sys.path.insert(0, app_root)
     try:
+        if "--force" in sys.argv[1:]:
+            print("[us-news-ai] force_disabled", flush=True)
+            return 2
         if "--test-symbol" in sys.argv[1:]:
             import argparse
             parser = argparse.ArgumentParser(description="One-stock AI news test without publishing")
@@ -903,13 +917,12 @@ def main():
             outcome = test_single_stock(args.test_symbol)
             print(json.dumps(outcome, ensure_ascii=False, indent=2))
             return 0 if outcome["status"] in ("ok", "no_news") else 1
-        if "--collect" in sys.argv[1:]:
+        if sys.argv[1:] == ["--collect"]:
+            # Collection never invokes AI, even during the analysis start minute.
             collect(clock=lambda: dt.datetime.now(dt.timezone.utc))
-            # The original AI rule: once a US trading day, at the first collection
-            # after 10:30 New York time (01:00 Korea time on this timetable). run() skips
-            # weekends, US holidays and a day that already ran.
-            if ai_due():
-                run(clock=lambda: dt.datetime.now(dt.timezone.utc))
+            return 0
+        if sys.argv[1:] == ["--scheduled"]:
+            run(clock=lambda: dt.datetime.now(dt.timezone.utc))
             return 0
         if "--publish-profiles" in sys.argv[1:]:
             # No AI call: republish the saved intros (after a hand edit).
@@ -917,7 +930,8 @@ def main():
                                      read_manual_intros(), dt.datetime.now(dt.timezone.utc))
             print("[us-news-ai] profiles_published=%d" % count, flush=True)
             return 0
-        run(force="--force" in sys.argv[1:], clock=lambda: dt.datetime.now(dt.timezone.utc))
+        print("[us-news-ai] use --collect or --scheduled; manual analysis disabled", flush=True)
+        return 2
     except Exception as exc:
         print("[us-news-ai] failed=" + type(exc).__name__, flush=True)
         return 1
