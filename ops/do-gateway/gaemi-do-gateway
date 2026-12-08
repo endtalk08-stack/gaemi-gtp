@@ -425,7 +425,7 @@ PY
     systemctl is-active --quiet gaemigtp-us-market-ai.timer || fail "market_ai_timer_not_active_after_update"
     systemctl is-enabled --quiet gaemigtp-us-market-ai.timer || fail "market_ai_timer_not_enabled_after_update"
     market_calendar=$(systemctl show gaemigtp-us-market-ai.timer --property=TimersCalendar --value)
-    [[ "$market_calendar" == "*-*-* 07:10:00 Asia/Seoul" ]] || fail "market_ai_calendar_verification_failed:$market_calendar"
+    grep -Fq 'OnCalendar=*-*-* 07:10:00 Asia/Seoul' <<< "$market_calendar" || fail "market_ai_calendar_verification_failed:$market_calendar"
 
     stock_timer_enabled=$(systemctl is-enabled gaemigtp-us-stock-analysis.timer || true)
     stock_timer_active=$(systemctl is-active gaemigtp-us-stock-analysis.timer || true)
