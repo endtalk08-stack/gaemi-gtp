@@ -1,1 +1,1 @@
-{"operation":"logs","unit":"gaemigtp-us-market-ai.service","lines":40}
+{"operation":"run","path":"ops/do-gateway/run_market_dow_dry_20261208.py","request_id":"market-dow-dry-20261208-01","timeout":120}
