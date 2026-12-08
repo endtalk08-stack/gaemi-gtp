@@ -1,5 +1,5 @@
 {
+  "post_upgrade_action": "apply-ai-schedule",
   "operation": "upgrade",
-  "path": "ops/do-gateway/gaemi-do-gateway",
-  "post_upgrade_action": "apply-ai-schedule"
+  "path": "ops/do-gateway/gaemi-do-gateway"
 }
