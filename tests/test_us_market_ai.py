@@ -243,7 +243,7 @@ class MarketAiTests(unittest.TestCase):
         self.assertIn("OnCalendar=*-*-* 07:10:00 Asia/Seoul", timer)
         self.assertNotIn("01,07:10:00 Asia/Seoul", timer)
         self.assertIn("once by gaemigtp-us-market-ai.timer at 07:10 Korea time", service)
-        gateway = (root.parents[1] / "do-gateway" / "gaemi-do-gateway").read_text(encoding="utf-8")
+        gateway = (root.parent / "do-gateway" / "gaemi-do-gateway").read_text(encoding="utf-8")
         self.assertIn("grep -Fq 'OnCalendar=*-*-* 07:10:00 Asia/Seoul'", gateway)
 
 
