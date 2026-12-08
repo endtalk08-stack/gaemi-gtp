@@ -68,6 +68,7 @@ test('분석 tab sits after 전체 and lists only published articles with their 
   assert.deepEqual([...new Set(requested)].sort(),
     ['/news/ai/us/market', '/news/ai/us/profiles', '/news/ai/us/top20', '/news/macro/us']);
   const rows = [...root.querySelectorAll('.gnw-ai-item')];
+  assert.equal(rows[0].querySelector('.gnw-list-time').textContent, '00:35');
   assert.equal(rows.length, 3);                                   // no_news is not an article
   // Newest first, like every other tab.
   assert.equal(rows[0].querySelector('.gnw-title').textContent, '심의한다는 소식이 있어요. 배경이에요.');
@@ -95,14 +96,14 @@ test('Alpaca AI news displays only the AI completion time, not the source articl
   w.GaemiGTPNewsWidget.setItems([]);
   const row = root.querySelector('[data-gnw-open="macro:alpaca-time"]');
   assert.ok(row, 'the Alpaca AI item is visible in the stock movement list');
-  assert.equal(row.querySelector('.gnw-list-time').textContent, 'AI 분석 05:39');
+  assert.equal(row.querySelector('.gnw-list-time').textContent, '05:39');
   const legacy = root.querySelector('[data-gnw-open="macro:alpaca-legacy"]');
   assert.ok(legacy);
-  assert.equal(legacy.querySelector('.gnw-list-time'), null,
+  assert.equal(legacy.querySelector('.gnw-list-time').textContent, '시간 미기록',
     'legacy Alpaca rows without a stored analysis time must not fall back to source publication time');
   row.click();
   const detailTime = root.querySelector('.gnw-time').textContent;
-  assert.equal(detailTime, 'AI 분석 05:39');
+  assert.equal(detailTime, '05:39');
   assert.ok(!detailTime.includes('01:01'), 'the source article time is never shown for Alpaca AI news');
 });
 
@@ -837,6 +838,7 @@ test('Bitcoin market AI appears only under 시장 and 전체, while SOX stays in
   assert.equal(btc.category,'시장');
   assert.equal(btc.issues[0],'#수급 변화');
   select('시장'); assert.ok(shown('btc')); assert.ok(shown('nasdaq')); assert.ok(!shown('sox'));
+  assert.doesNotMatch(root.querySelector('[data-gnw-open="ai:market:btc"] .gnw-list-time').textContent, /AI 분석/);
   select('업종'); assert.ok(!shown('btc')); assert.ok(shown('sox'));
   select('전체'); assert.ok(shown('btc')); assert.ok(shown('sox'));
   select('종목'); assert.ok(!shown('btc'));
