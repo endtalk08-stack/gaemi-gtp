@@ -1,0 +1,22 @@
+name: InvestingLive six-market AI test checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'ops/do-gateway/test_investinglive_market_ai_20b_20261208.py'
+      - 'tests/test_investinglive_market_ai_20b.py'
+      - '.github/workflows/investinglive-market-ai-check.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile the isolated live-test script
+        run: python -m py_compile ops/do-gateway/test_investinglive_market_ai_20b_20261208.py backend/us_market_ai.py
+      - name: Run deterministic market classification and format tests
+        run: python -m unittest discover -s tests -p 'test_investinglive_market_ai_20b.py' -v
