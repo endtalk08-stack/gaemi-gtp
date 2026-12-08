@@ -839,3 +839,19 @@ test('industry map removes stock ticker marks and gives the keyword line the ful
   assert.match(css, /#marketIndustryMap \.industry-map-stock-change\s*\{\s*grid-column:\s*2;/);
   assert.match(css, /inset:\s*auto 8px 4px 8px;/);
 });
+
+
+test('heatmap caps stock colors at existing sector fills and mutes text', () => {
+  const palette = sidebarCss.slice(sidebarCss.indexOf('/* Fixed heatmap: sector colors'));
+  const colors = {
+    'up.heat-low': '#1B191C', 'up.heat-mid': '#251E23', 'up.heat-high': '#302126',
+    'down.heat-low': '#191C21', 'down.heat-mid': '#1C202A', 'down.heat-high': '#1C2434'
+  };
+  for (const [tone, color] of Object.entries(colors)) {
+    assert.ok(palette.includes('.industry-map-stock.is-' + tone + ','));
+    assert.ok(palette.includes('.industry-map-stock-cell-with-issue.is-' + tone + ' { --industry-tile-bg: ' + color + '; }'));
+  }
+  assert.ok(sidebarCss.includes('.industry-map-sector.is-up, .industry-map-stock.is-up { --industry-tile-bg: #302126; }'));
+  assert.ok(sidebarCss.includes('.industry-map-sector.is-down, .industry-map-stock.is-down { --industry-tile-bg: #1C2434; }'));
+  for (const color of ['#A7AAB3', '#A47780', '#7185A3', '#8E919B']) assert.ok(palette.includes(color));
+});
