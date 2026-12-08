@@ -42,7 +42,7 @@ load_env(Path("/etc/gaemigtp/news-worker.env"))
 load_env(Path("/var/lib/gaemigtp-news/r2.env"))
 
 from backend import us_alpaca_private as alpaca  # noqa: E402
-from backend.us_alpaca_public_export import cached_profiles, shared_profiles  # noqa: E402
+from backend.us_alpaca_public_export import cached_profiles, shared_profiles, valid_profile  # noqa: E402
 
 MAX_PAGES = 6
 PAGE_SIZE = 50
@@ -233,6 +233,43 @@ def would_be_status(item, source, db, existing_own, now):
     return state, summary
 
 
+def make_public_feed_preview(item, source_row, source_input, profiles):
+    """Build the exact public Alpaca exporter item in memory; never upload it."""
+    lines = item.get("lines")
+    lines = [alpaca.clean(line) for line in lines] if isinstance(lines, list) and len(lines) == 2 else []
+    if not all(lines):
+        return None
+    summary = "\n\n".join(lines)
+    effective_profiles = dict(profiles)
+    generated = item.get("company_profiles")
+    if isinstance(generated, dict):
+        for symbol in source_input.get("missing_profiles", []):
+            if symbol not in effective_profiles and valid_profile(generated.get(symbol)):
+                effective_profiles[symbol] = generated[symbol].strip()
+    raw_tickers = source_input.get("tickers") or [source_input["ticker"]]
+    tickers = list(dict.fromkeys(
+        symbol for symbol in raw_tickers if isinstance(symbol, str) and symbol
+    ))[:5]
+    return {
+        "id": alpaca.digest(("alpaca:" + str(source_row[0])).encode().hex())[:16],
+        "source": "개미지티피",
+        "category": item.get("category"),
+        "title": alpaca.clean(item.get("title")),
+        "summary": summary,
+        "body": summary,
+        "article_format": "ai_body",
+        "company_profiles": {
+            symbol: effective_profiles[symbol] for symbol in tickers if symbol in effective_profiles
+        },
+        "keyword": alpaca.clean(item.get("keyword"))[:60],
+        "issues": [alpaca.clean(item.get("keyword"))[:40]],
+        "tickers": tickers,
+        "url": "",
+        "markets": [],
+        "published_at": utc_iso(source_row[1]),
+    }
+
+
 def main():
     if alpaca.MODEL != "qwen/qwen3.8-27b":
         raise RuntimeError("unexpected_alpaca_model:" + str(alpaca.MODEL))
@@ -322,8 +359,11 @@ def main():
             items = validate_result(result, inputs)
             existing_own = alpaca.own_news(Counter())
             reported = []
+            public_preview = []
             for item in items:
-                source = inputs[item["id"] - 1]
+                source_index = item["id"] - 1
+                source = inputs[source_index]
+                source_row = rows[source_index]
                 state, summary = would_be_status(item, source, db, existing_own, now)
                 reported.append({
                     "id": item["id"],
@@ -336,6 +376,10 @@ def main():
                     "keyword": item.get("keyword"),
                     "company_profiles": item.get("company_profiles", {}),
                 })
+                if state == "private_ready":
+                    preview = make_public_feed_preview(item, source_row, source, profiles)
+                    if preview:
+                        public_preview.append(preview)
 
             print("ARTICLE_INPUTS=" + json.dumps([
                 {
@@ -355,6 +399,9 @@ def main():
             print("AI_RESULT_BEGIN", flush=True)
             print(json.dumps({"items": reported}, ensure_ascii=False, indent=2), flush=True)
             print("AI_RESULT_END", flush=True)
+            print("PUBLIC_FEED_PREVIEW_BEGIN", flush=True)
+            print(json.dumps({"items": public_preview}, ensure_ascii=False, indent=2), flush=True)
+            print("PUBLIC_FEED_PREVIEW_END", flush=True)
             print(
                 "WRITE_SCOPE=usage_accounting_only;NEWS_ROWS=0;PROFILE_ROWS=0;R2=0;PUBLICATION=0;SERVICE_CHANGES=0",
                 flush=True,
