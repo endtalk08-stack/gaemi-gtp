@@ -499,30 +499,34 @@ test('only changed displayed returns receive a subtle background pulse', async (
   assert.ok(tiles().every(tile => tile.animations.length === 0), 'invisible precision changes never pulse');
 });
 
-test('industry tiles follow fresh ETF returns and reorder on quote updates', async () => {
+test('industry sectors stay fixed and stock heat follows displayed magnitude', async () => {
   const app = setup();
   await flush();
   app.industryTab.click();
   await flush();
   const quote = (symbol, change_pct, stale = false) =>
     ({ symbol, price: 100, change_pct, received_at_ms: 1_000_000, stale });
-  const firstNames = () => app.industryMap.children.slice(0, 3)
-    .map((row) => row.children[0].children[0].textContent);
-  const rowFor = (name) => app.industryMap.children.find(row =>
-    row.children[0]?.children[0]?.textContent === name);
-  app.industryQuotes([quote('XLV', 3), quote('XLK', 1.75), quote('XLE', -2), quote('XLF', 9, true)]);
-  assert.deepEqual(firstNames(), ['헬스케어', '정보기술', '에너지']);
-  assert.doesNotMatch(rowFor('헬스케어').className, /flash/,
-    'industry map rows never flash (owner 2026-12-05)');
+  const order = ['반도체','정보기술','커뮤니케이션','경기소비재','비트코인','산업재','에너지','금융','헬스케어','필수소비재'];
+  const names = () => app.industryMap.children.map(row => row.children[0].children[0].textContent);
+  const rowFor = name => app.industryMap.children.find(row => row.children[0]?.children[0]?.textContent === name);
   const handles = () => app.industryMap.children.filter(row => row.children[0].dataset.widgetDragHandle === 'industry').map(row => row.children[0].children[0].textContent);
-  assert.deepEqual(handles(), ['헬스케어']);
+  assert.deepEqual(names(), order);
+  app.industryQuotes([quote('XLV', 3), quote('XLK', 1.75), quote('XLE', -2), quote('XLF', 9, true)]);
+  assert.deepEqual(names(), order);
+  assert.deepEqual(handles(), ['반도체']);
+  assert.match(rowFor('에너지').children[0].className, /is-down/);
+  assert.doesNotMatch(rowFor('에너지').children[0].className, /heat-/);
   app.industryQuotes([quote('XLE', 4), quote('XLV', 3), quote('XLK', 1.75)]);
-  assert.deepEqual(firstNames(), ['에너지', '헬스케어', '정보기술']);
-  assert.deepEqual(handles(), ['에너지']);
-  assert.doesNotMatch(rowFor('에너지').className, /flash/);
-  assert.ok(rowFor('에너지').animations.length > 0,
-    'a sector that changes rank slides vertically to its new position');
-  assert.equal(rowFor('에너지').dataset.industrySectorKey, 'energy');
+  assert.deepEqual(names(), order);
+  assert.deepEqual(handles(), ['반도체']);
+  assert.match(rowFor('에너지').children[0].className, /is-up/);
+  assert.equal(rowFor('에너지').animations.length, 0);
+  assert.equal(rowFor('에너지').children[0].children[1].textContent, '+4.00%');
+  for (const [pct, expected] of [[0,'is-flat'],[0.99,'is-up heat-low'],[1,'is-up heat-mid'],[2.99,'is-up heat-mid'],[3,'is-up heat-high'],[-0.99,'is-down heat-low'],[-1,'is-down heat-mid'],[-2.99,'is-down heat-mid'],[-3,'is-down heat-high']]) {
+    app.industryQuotes([quote('ANT.O', pct)]);
+    assert.ok(rowFor('정보기술').children[1].children[0].className.includes(expected), String(pct));
+    assert.deepEqual(names(), order);
+  }
 });
 
 test('US analysis refresh keeps AI keywords and never restores legacy issue headlines', async () => {
@@ -792,7 +796,12 @@ test('industry rows use whole-row pulse and honor reduced motion', () => {
   assert.ok(!sidebarCss.includes('industry-map-stock-has-note'));
   assert.ok(sidebarCss.includes('@media (prefers-reduced-motion: reduce)'));
   assert.ok(sidebarSource.includes("window.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== true"));
-  assert.ok(sidebarSource.includes("{ duration: 1000, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }"));
+  assert.ok(!sidebarSource.includes('previousRowTops'));
+  for (const tone of ['heat-low', 'heat-mid', 'heat-high']) {
+    assert.ok(sidebarCss.includes('.industry-map-stock-cell-with-issue.is-up.' + tone));
+    assert.ok(sidebarCss.includes('.industry-map-stock-cell-with-issue.is-down.' + tone));
+  }
+  assert.ok(sidebarSource.includes('cell.classList.add(intensity)'));
   assert.match(sidebarCss, /industry-tile-flash-up 3\.5s ease-out/);
   assert.match(sidebarCss, /background-color: #56303B/);
   for (const tone of ['up', 'down', 'flat']) {
