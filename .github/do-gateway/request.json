@@ -1,5 +1,6 @@
 {
-  "operation": "logs",
-  "unit": "gaemigtp-alpaca-private.service",
-  "lines": 300
+  "operation": "run",
+  "path": "ops/read_alpaca_historical_times.py",
+  "request_id": "alpaca-hist-times-20261209",
+  "timeout": 180
 }
