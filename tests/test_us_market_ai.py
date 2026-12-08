@@ -236,5 +236,14 @@ class MarketAiTests(unittest.TestCase):
         self.assertEqual(m.keywords_in_titles(["금값 상승"], heads, []), ["금값 상승"])
 
 
+    def test_market_ai_timer_runs_once_after_close(self):
+        root = __import__("pathlib").Path(__file__).resolve().parents[1] / "ops" / "systemd"
+        timer = (root / "gaemigtp-us-market-ai.timer").read_text(encoding="utf-8")
+        service = (root / "gaemigtp-us-market-ai.service").read_text(encoding="utf-8")
+        self.assertIn("OnCalendar=*-*-* 07:10:00 Asia/Seoul", timer)
+        self.assertNotIn("01,07:10:00 Asia/Seoul", timer)
+        self.assertIn("once by gaemigtp-us-market-ai.timer at 07:10 Korea time", service)
+
+
 if __name__ == "__main__":
     unittest.main()
