@@ -302,7 +302,7 @@
       return { tone: direction + ' ' + intensity };
     };
     const applyIndustryMapNewsLineLayout = (list) => {
-      const columns = (list.getBoundingClientRect?.().width || 0) >= 932 ? 4 : 3;
+      const columns = (list.getBoundingClientRect?.().width || 0) >= 700 ? 4 : 3;
       list.querySelectorAll('.industry-map-row').forEach((row) => {
         const stocks = row.querySelector('.industry-map-stocks');
         if (!stocks) return;
