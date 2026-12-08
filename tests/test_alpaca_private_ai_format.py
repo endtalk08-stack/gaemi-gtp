@@ -1,5 +1,6 @@
 import datetime as dt
 import json
+import hashlib
 import unittest
 from collections import Counter
 from pathlib import Path
@@ -92,6 +93,39 @@ class AlpacaPrivateAiFormatTest(unittest.TestCase):
         self.assertEqual(payload["messages"][1]["content"], json.dumps(inputs, ensure_ascii=False))
         self.assertEqual(payload["response_format"], {"type": "json_object"})
         self.assertEqual(payload["reasoning_effort"], "none")
+
+
+    def test_public_preview_matches_alpaca_ai_body_export_shape(self):
+        now = 1_797_000_000.0
+        item = {
+            "id": 1,
+            "publish": True,
+            "category": "제품",
+            "title": "애플 AI 앱스토어 검토",
+            "lines": ["애플이 AI 앱스토어 도입을 검토하고 있다.", "회사는 앱 개발자 생태계 확대 방안을 살피고 있다."],
+            "keyword": "AI 앱스토어 검토",
+            "company_profiles": {"MSFT": "마이크로소프트는 윈도우와 클라우드 서비스를 제공하는 기업이다."},
+        }
+        source_row = ("abc123", now, "AAPL", "{}", "https://example.com/a")
+        source_input = {"ticker": "AAPL", "tickers": ["AAPL", "MSFT"], "missing_profiles": ["MSFT"]}
+        preview = MODULE.make_public_feed_preview(
+            item,
+            source_row,
+            source_input,
+            {"AAPL": "애플은 아이폰과 맥을 만드는 기술 기업이다."},
+        )
+        self.assertEqual(preview["id"], hashlib.sha256(b"alpaca:abc123").hexdigest()[:16])
+        self.assertEqual(preview["source"], "개미지티피")
+        self.assertEqual(preview["article_format"], "ai_body")
+        self.assertEqual(preview["summary"], item["lines"][0] + "\n\n" + item["lines"][1])
+        self.assertEqual(preview["body"], preview["summary"])
+        self.assertEqual(preview["company_profiles"], {
+            "AAPL": "애플은 아이폰과 맥을 만드는 기술 기업이다.",
+            "MSFT": item["company_profiles"]["MSFT"],
+        })
+        self.assertEqual(preview["keyword"], "AI 앱스토어 검토")
+        self.assertEqual(preview["issues"], ["AI 앱스토어 검토"])
+        self.assertEqual(preview["tickers"], ["AAPL", "MSFT"])
 
     def test_published_output_requires_two_lines_and_alpaca_categories(self):
         inputs = [{"id": 1}]
