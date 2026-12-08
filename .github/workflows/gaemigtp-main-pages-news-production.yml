@@ -82,8 +82,10 @@ jobs:
           node --check frontend/widgets/news/news-widget.js
           node --check frontend/widgets/news/us-macro-news.js
           python -m py_compile backend/kis_night_futures_feed.py backend/kiwoom_us_top20_api.py
-          python -m py_compile backend/us_news_ai_daily.py
+          python -m py_compile backend/us_news_ai_daily.py backend/us_market_ai.py
           python -m unittest discover -s tests -p 'test_us_news_ai_daily.py' -v
+          python -m unittest discover -s tests -p 'test_us_market_ai.py' -v
+          bash -n ops/do-gateway/gaemi-do-gateway
           python -m unittest discover -s tests -p 'test_us_econ_calendar.py' -v
           python -m unittest discover -s tests -p 'test_us_analyst_news.py' -v
           python -m unittest discover -s tests -p 'test_news_rules.py' -v

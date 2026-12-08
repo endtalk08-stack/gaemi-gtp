@@ -404,8 +404,12 @@ class RunTest(unittest.TestCase):
         analysis = (root / "gaemigtp-us-stock-analysis.timer").read_text()
         worker = (root / "gaemigtp-us-stock-analysis.service").read_text()
         self.assertIn("01,04,07,10,13,16,19,22:00:00 Asia/Seoul", collector)
-        self.assertIn("Wants=gaemigtp-us-stock-analysis.timer", collector)
+        self.assertNotIn("Wants=gaemigtp-us-stock-analysis.timer", collector)
         self.assertIn("00:30:00 Asia/Seoul", analysis)
+        gateway = (Path(__file__).resolve().parents[1] / "ops" / "do-gateway" / "gaemi-do-gateway").read_text()
+        self.assertIn("apply-ai-schedule)", gateway)
+        self.assertIn("systemctl disable --now gaemigtp-us-stock-analysis.timer", gateway)
+        self.assertIn("systemctl stop gaemigtp-us-stock-analysis.service", gateway)
         self.assertIn("Persistent=false", analysis)
         self.assertIn("backend.us_news_ai_daily --scheduled", worker)
 

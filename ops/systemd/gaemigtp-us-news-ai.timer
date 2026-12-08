@@ -1,7 +1,6 @@
 [Unit]
 Description=Collect the US trading-value TOP50 news at 01,04,07,10,13,16,19,22 Korea time (owner 2026-12-05)
-# The enabled collection timer also starts the independent analysis timer at boot.
-Wants=gaemigtp-us-stock-analysis.timer
+# News collection remains independent; this timer does not start the separate 120B stock-analysis timer.
 
 [Timer]
 OnCalendar=*-*-* 01,04,07,10,13,16,19,22:00:00 Asia/Seoul

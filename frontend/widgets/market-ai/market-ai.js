@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const ENDPOINT = '/news/ai/us/market';
-  const MAX_AGE_MS = 24 * 3600 * 1000;   // the analysis runs twice a day (01:10 and 07:10 Korea time)
+  const MAX_AGE_MS = 24 * 3600 * 1000;   // one after-close analysis each US trading day (07:10 KST)
   const CARD_BY_ASSET = {
     nasdaq: 'qqq', sp500: 'spy', dow: 'dia', us10y: 'us-10y', dxy: 'dollar-index', gold: 'gold', wti: 'wti', usdkrw: 'usdkrw'
   };
