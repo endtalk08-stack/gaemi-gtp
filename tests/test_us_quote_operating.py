@@ -36,6 +36,26 @@ class OperatingQuoteTests(unittest.TestCase):
             self.assertEqual(fetch.call_count, 2)
             self.assertEqual(remember.call_count, 2)
 
+    def test_fresh_etf_price_survives_while_the_baseline_is_pending(self):
+        now_ms = int(self.now.timestamp() * 1000)
+        tick = {"symbol": "SPY", "exchange": "NY", "price": 110.0, "change_pct": None,
+                "reference_close_session": "2026-12-07", "received_at_ms": now_ms,
+                "source": "kiwoom:websocket"}
+        held = dict(tick, price=100.0, change_pct=1.0, received_at_ms=now_ms - 10_000,
+                    source="kiwoom:last-verified")
+        with patch.object(api, "_MARKET_WIDGET_QUOTES", {"SPY": tick}), \
+             patch.object(api, "_MARKET_WIDGET_REST_CACHE", {}), \
+             patch.object(api, "_us_close_get", return_value=held), \
+             patch.object(api, "_us_close_remember"), \
+             patch("backend.us_quote_change.validated_change", return_value=(None, None)), \
+             patch.object(kiwoom_us_quotes, "fetch_us_quote", side_effect=RuntimeError):
+            snapshot = api._market_widget_snapshot()[0]
+            self.assertEqual(snapshot["price"], 110.0)
+            self.assertIsNone(snapshot["change_pct"])
+            rows = {row["symbol"]: row for row in api._get_market_widget_quotes()}
+            self.assertEqual(rows["SPY"]["price"], 110.0)
+            self.assertIsNone(rows["SPY"]["change_pct"])
+
     def test_etf_rest_failure_keeps_verified_last_quote(self):
         held = {"symbol": "DIA", "price": 100.0, "change_pct": 1.0,
                 "received_at_ms": 1, "source": "kiwoom:regular-last-verified", "stale": False}

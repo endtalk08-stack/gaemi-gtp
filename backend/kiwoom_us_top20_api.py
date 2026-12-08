@@ -1333,11 +1333,11 @@ def _feed_snapshot(store):
         held = _us_close_get(quote["symbol"], now=now, exchange=quote.get("exchange"))
         age = now_ms - quote["received_at_ms"]
         if held and (held.get("market_session") == "after_hours_close"
-                     or quote.get("change_pct") is None or age > _QQQ_STALE_MS
+                     or not 0 <= age <= _QQQ_STALE_MS
                      or held["received_at_ms"] > quote["received_at_ms"]):
             quote.update(held)
             continue
-        quote["stale"] = age > _QQQ_STALE_MS or closed
+        quote["stale"] = closed or not 0 <= age <= _QQQ_STALE_MS
     # The file also supplies a last verified quote after a process restart.
     if closed:
         if store is _TOP20_QUOTES:
@@ -1420,8 +1420,7 @@ def _get_market_widget_quotes():
     now_ms = int(time.time() * 1000)
     live = {quote["symbol"]: quote for quote in _market_widget_snapshot()
             if not quote["stale"] and quote.get("source") == "kiwoom:websocket"
-            and 0 <= now_ms - quote["received_at_ms"] <= _QQQ_STALE_MS
-            and quote.get("change_pct") is not None}
+            and 0 <= now_ms - quote["received_at_ms"] <= _QQQ_STALE_MS}
     for symbol in MARKET_WIDGET_ETF_EXCHANGES.keys() - live.keys():
         with _MARKET_WIDGET_REST_LOCK:
             refresh_at, quote = _MARKET_WIDGET_REST_CACHE.get(symbol, (0.0, None))
@@ -1462,7 +1461,6 @@ def _get_market_widget_quotes():
             held = _us_close_get(symbol, exchange=MARKET_WIDGET_ETF_EXCHANGES[symbol])
             # A saved close must not suppress a newer verified REST quote.
             if (quote and 0 <= age <= _QQQ_REST_STALE_MS
-                    and (quote.get("change_pct") is not None or not held)
                     and (not held or quote["received_at_ms"] >= held["received_at_ms"])):
                 live[symbol] = dict(quote)
             elif held:
@@ -1696,7 +1694,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(503, {"ok": False, "items": []})
             return self._json(200, {"ok": True, "items": _get_us_industry_etf_quotes()})
         if path.path == "/market/us-etf-quotes" and "indicator" in parse_qs(path.query):
-            from backend.kis_market_indicators import snapshot
+            try:
+                from backend.kis_market_indicators import snapshot
+            except ModuleNotFoundError as exc:
+                if exc.name != "backend.kis_market_indicators":
+                    raise
+                return self._json(503, {"ok": False, "error": "kis_indicator_module_unavailable"})
             indicator = parse_qs(path.query).get("indicator", [""])[0]
             result = snapshot(indicator)
             return self._json(200 if result.get("ok") else 503, result)
