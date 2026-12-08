@@ -1,4 +1,4 @@
-// Market cards: 지표 tags roll one at a time, like the 거래대금 keywords.
+// Market cards: display the saved own-news issue on the markets saved with that news.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -6,31 +6,79 @@ const path = require('node:path');
 const { JSDOM } = require('jsdom');
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
-test('market tags rotate one tag at a time', async () => {
-  const dom = new JSDOM('<!doctype html><body><div class="central-widget-card--kospi" data-central-widget-id="us-10y"></div></body>', { runScripts: 'outside-only' });
+test('saved issues are mapped by saved related markets and still rotate one at a time', async () => {
+  const cardIds = ['us-10y', 'us-2y', 'dollar-index', 'usdkrw', 'wti', 'sox',
+    'btc-usd', 'btc-krw', 'qqq', 'spy', 'dia', 'gold'];
+  const cards = cardIds.map(id =>
+    '<div class="central-widget-card--kospi" data-central-widget-id="' + id + '"></div>').join('');
+  const dom = new JSDOM('<!doctype html><body>' + cards + '</body>', { runScripts: 'outside-only' });
   const w = dom.window;
   let now = Date.parse('2026-12-05T14:00:00Z');
   w.Date.now = () => now;
   const ticks = [];
   w.setInterval = fn => { ticks.push(fn); };
   const rows = [
-    { source: '개미지티피', category: '지표', keyword: '고용보고서', issues: ['#고용 견조'], published_at: '2026-12-05T13:30:00Z' },
-    { source: '개미지티피', category: '지표', keyword: 'CPI', issues: ['#물가 부담'], published_at: '2026-12-05T13:00:00Z' }
+    { source: '개미지티피', category: '지표', keyword: '비농업 고용 예상 상회',
+      issues: ['비농업 고용 12만 예상 상회'], markets: ['미 국채'], published_at: '2026-12-05T13:30:00Z' },
+    { source: '개미지티피', category: '지표', keyword: '신규 실업수당 청구 예상 하회',
+      issues: ['신규 실업수당 청구 18만 예상 하회'], markets: ['미 국채'], published_at: '2026-12-05T13:00:00Z' },
+    { source: '개미지티피', category: '지표', keyword: '상품수지 발표',
+      issues: ['상품수지 -1,300억 달러'], markets: ['달러'], published_at: '2026-12-05T12:50:00Z' },
+    { source: '개미지티피', category: '지표', keyword: '원유재고 발표',
+      issues: ['원유 재고 320만 배럴'], markets: ['WTI 유가'], published_at: '2026-12-05T12:40:00Z' },
+    { source: '개미지티피', category: '지표', keyword: '반도체 지표',
+      issues: ['반도체 지수 발표'], markets: ['필라델피아 반도체'], published_at: '2026-12-05T12:30:00Z' },
+    { source: '개미지티피', category: '지표', keyword: '가상자산 지표',
+      issues: ['비트코인 관련 지표'], markets: ['비트코인'], published_at: '2026-12-05T12:20:00Z' },
+    { source: '개미지티피', category: '지표', keyword: '물가 지표',
+      issues: ['물가 지표 발표'], markets: ['S&P500'], published_at: '2026-12-05T12:10:00Z' },
+    { source: '개미지티피', category: '지표', keyword: '나스닥 지표',
+      issues: ['나스닥 지표 발표'], markets: ['나스닥100'], published_at: '2026-12-05T12:00:00Z' },
+    { source: '개미지티피', category: '지표', keyword: '다우 지표',
+      issues: ['다우 지표 발표'], markets: ['다우'], published_at: '2026-12-05T11:50:00Z' },
+    { source: '개미지티피', category: '지표', keyword: '금 지표',
+      issues: ['금 지표 발표'], markets: ['금'], published_at: '2026-12-05T11:40:00Z' },
+    { source: '개미지티피', category: '지표', keyword: '키워드만 있는 뉴스',
+      issues: ['키워드 추측으로 표시되면 안 됨'], markets: [], published_at: '2026-12-05T11:30:00Z' },
+    { source: 'FinancialJuice', category: '지표', keyword: '외부 속보',
+      issues: ['외부 뉴스는 제외'], markets: ['나스닥100'], published_at: '2026-12-05T11:20:00Z' }
   ];
   w.GaemiGTPUsMacroNews = { load: async () => rows, rows: () => rows };
   w.fetch = async () => ({ ok: true, json: async () => ({ ok: true, items: [] }) });
   w.eval(read('frontend/widgets/news/us-news-ai.js'));
   w.eval(read('frontend/widgets/market-tags/market-tags.js'));
+
+  const byCard = w.GaemiGTPMarketTags.tagsByCard(rows, now);
+  assert.deepEqual(byCard['us-10y'].map(entry => entry.tag),
+    ['비농업 고용 12만 예상 상회', '신규 실업수당 청구 18만 예상 하회']);
+  assert.deepEqual(byCard['us-2y'].map(entry => entry.tag), byCard['us-10y'].map(entry => entry.tag));
+  assert.equal(byCard['dollar-index'][0].tag, '상품수지 -1,300억 달러');
+  assert.equal(byCard.usdkrw[0].tag, '상품수지 -1,300억 달러');
+  assert.equal(byCard.wti[0].tag, '원유 재고 320만 배럴');
+  assert.equal(byCard.sox[0].tag, '반도체 지수 발표');
+  assert.equal(byCard['btc-usd'][0].tag, '비트코인 관련 지표');
+  assert.equal(byCard['btc-krw'][0].tag, '비트코인 관련 지표');
+  assert.equal(byCard.spy[0].tag, '물가 지표 발표');
+  assert.equal(byCard.qqq[0].tag, '나스닥 지표 발표');
+  assert.equal(byCard.dia[0].tag, '다우 지표 발표');
+  assert.equal(byCard.gold[0].tag, '금 지표 발표');
+  assert.equal(byCard.vix, undefined, 'keyword-only news must not be guessed onto a market');
+  assert.ok(!Object.values(byCard).flat().some(entry => entry.tag === '외부 뉴스는 제외'));
+
   await w.GaemiGTPMarketTags.refresh();
   const line = w.document.querySelector('[data-market-tags]');
   const first = line.textContent;
-  assert.ok(['고용 견조 30분 전', '물가 부담 1시간 전'].includes(first), first);
+  assert.ok([
+    '비농업 고용 12만 예상 상회 30분 전',
+    '신규 실업수당 청구 18만 예상 하회 1시간 전'
+  ].includes(first), first);
   assert.ok(!first.includes('·'), 'one tag at a time');
   now += 5000;
   ticks.forEach(fn => fn());
   assert.notEqual(line.textContent, first);
   const issue = line.querySelector('.ai-stock-keyword-text').textContent;
   const age = line.querySelector('.ai-stock-keyword-age').textContent;
-  assert.equal(age, issue === '고용 견조' ? '30분 전' : '1시간 전', 'issue and age rotate as one pair');
+  assert.equal(age, issue === '비농업 고용 12만 예상 상회' ? '30분 전' : '1시간 전',
+    'issue and age rotate as one pair');
   dom.window.close();
 });
