@@ -205,7 +205,7 @@ class CallGroqTest(unittest.TestCase):
             job.call_groq("msg", api_key="k", opener=opener)
         self.assertEqual(len(calls), 1)
         payload = json.loads(calls[0].data)
-        self.assertEqual(payload["model"], "openai/gpt-oss-20b")
+        self.assertEqual(payload["model"], "openai/gpt-oss-120b")
         self.assertEqual(payload["max_completion_tokens"], 1500)
         self.assertEqual(payload["response_format"]["type"], "json_schema")
 

@@ -39,7 +39,7 @@ from zoneinfo import ZoneInfo
 
 NEW_YORK = ZoneInfo("America/New_York")
 KST = ZoneInfo("Asia/Seoul")
-MODEL = "openai/gpt-oss-20b"     # restored: the setting of the good NVDA run (owner 2026-12-05)
+MODEL = "openai/gpt-oss-120b"    # stock AI 120b, market AI 20b: separate Groq limits (owner 2026-12-08)
 STATE_PATH = Path("/var/lib/gaemigtp-news/us-news-ai-state.json")
 RANKING_URL = "https://127.0.0.1/market/trading-value?market=us"
 RANKING_FILE = Path("/var/lib/gaemigtp-news/kiwoom-us-top20-news.json")
