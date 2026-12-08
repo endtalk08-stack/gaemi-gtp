@@ -1,1 +1,1 @@
-{"operation":"logs","unit":"gaemigtp-kiwoom-us-top20-https.service","lines":120}
+{"operation":"deploy","path":"backend/kis_market_indicators.py","target":"backend/kis_market_indicators.py"}
