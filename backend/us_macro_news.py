@@ -167,6 +167,35 @@ def statistical_post(row):
     return False
 
 
+
+# Exclude confirmed local wire stories before translation. Match the subject of
+# the headline so cross-border company and global supply stories can still pass.
+LOCAL_WIRE_SUBJECT = re.compile(
+    r"^(?:(?:RBI|RBA)\s*(?=:|Governor\b|cash rate\b|repo rate\b)|"
+    r"Reserve Bank of (?:India|Australia)\b|"
+    r"(?:India(?:'s|n)?|Australia(?:'s|n)?)\s+(?:central bank|(?:cash rate|repo rate|CPI|GDP|PMI|"
+    r"retail sales|unemployment(?: rate)?|trade balance)\b)|"
+    r"Canada(?:'s)?\s+(?:PM|Prime Minister)\s+Carney\b.*\bdomestic auto industry\b)",
+    re.I,
+)
+CROSS_BORDER_WIRE_EVENT = re.compile(
+    r"\b(?:tariffs?|export controls?|sanctions?|supply agreement|contract)\b.*"
+    r"\b(?:U\.?S\.?|United States|China|Japan|South Korea|EU|European Union|UK)\b|"
+    r"\b(?:U\.?S\.?|United States|China|Japan|South Korea|EU|European Union|UK)\b.*"
+    r"\b(?:tariffs?|export controls?|sanctions?|supply agreement|contract)\b",
+    re.I,
+)
+
+
+def local_wire_post(row):
+    if row.get("source") != "FinancialJuice":
+        return False
+    title = row.get("title_en") or ""
+    title = re.sub(r"^\s*FinancialJuice:\s*", "", title, flags=re.I)
+    title = re.sub(r"^[\W_]*(?:BREAKING\s*:\s*)?", "", title, flags=re.I)
+    return bool(LOCAL_WIRE_SUBJECT.search(title) and not CROSS_BORDER_WIRE_EVENT.search(title))
+
+
 def parse_feed(raw, source, category, rule, now, summary=False):
     root = ET.fromstring(raw)
     rows = []
@@ -180,10 +209,11 @@ def parse_feed(raw, source, category, rule, now, summary=False):
             continue
         if not title or now - published > max_age or published > now + dt.timedelta(hours=1):
             continue
-        if statistical_post({"source": source, "title_en": title}):
+        wire_row = {"source": source, "title_en": title}
+        if statistical_post(wire_row) or local_wire_post(wire_row):
             continue
         if rule == "rules":
-            # Every wire headline is kept (owner 2026-12-06). The rule labels stay on the row
+            # The rule labels stay on the row
             # (rule_category, tickers, issues, markets, keyword) for the own news built later.
             labels = news_rules.classify(title) or {"category": "", "tickers": [], "issues": [], "markets": [], "keyword": ""}
             key = news_rules.repeat_key(title)
@@ -367,8 +397,8 @@ def run(now=None, *, collector=collect, translator=translate, upload=upload_json
     state.pop("translate_budget", None)
     items = [row for row in state.get("items") or [] if isinstance(row, dict) and row.get("id")]
     before_filter = len(items)
-    items = [row for row in items if not statistical_post(row)]
-    removed_statistics = before_filter != len(items)
+    items = [row for row in items if not statistical_post(row) and not local_wire_post(row)]
+    removed_wire_posts = before_filter != len(items)
     known = {row["id"] for row in items}
     # An old FinancialJuice row moves to 속보 (its old 소분류 is kept as rule_category).
     for row in items:
@@ -382,7 +412,7 @@ def run(now=None, *, collector=collect, translator=translate, upload=upload_json
     recent_keys = {row.get("repeat_key") for row in items if row.get("repeat_key")
                    and now - dt.datetime.fromisoformat(row["published_at"]) <= REPEAT_WINDOW}
     for row in sorted(collector(now), key=lambda r: r["published_at"]):
-        if statistical_post(row):
+        if statistical_post(row) or local_wire_post(row):
             continue
         key = row.get("repeat_key")
         if row["id"] in known or row["id"] in seen or (key and key in recent_keys) or duplicate_of_own(row, releases):
@@ -397,7 +427,7 @@ def run(now=None, *, collector=collect, translator=translate, upload=upload_json
                and now - dt.datetime.fromisoformat(row["published_at"]) <= MAX_AGE]
     add_summaries([row for row in fresh if row.get("want_summary")] + pending, page_fetcher)
     todo = [row for row in fresh + pending if row.get("summary_en") and not row.get("summary")]
-    if not fresh and not todo and not removed_statistics:
+    if not fresh and not todo and not removed_wire_posts:
         if any(row.get("summary_tries") for row in pending):
             write_state(dict(state, items=items), state_path)
         print("[us-macro-news] no_new_items", flush=True)
