@@ -7,7 +7,7 @@
   // Indicator (in the news keyword) -> the cards it moves.
   const GROUPS = [
     [/원유재고/, ['wti']],
-    [/CPI|PCE|PPI|물가|임금|인플레/, ['us-2y', 'us-10y', 'dollar-index', 'gold', 'qqq']],
+    [/CPI|PCE|PPI|물가|임금|인플레|노동비용|인건비/, ['us-2y', 'us-10y', 'dollar-index', 'gold', 'qqq']],
     [/고용|실업|ADP|JOLT|구인|경제활동/, ['us-2y', 'us-10y', 'dollar-index', 'qqq']],
     [/주택|건축/, ['us-10y']],
     [/소비자신뢰|소비자심리|미시간/, ['spy', 'dia']],
