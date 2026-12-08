@@ -631,3 +631,57 @@ class CollectTests(unittest.TestCase):
         counts = job.collect(top20=lambda: stocks, collect_one=one, sleeper=sleeps.append)
         self.assertEqual(counts, {"ok": 2, "empty": 0, "failed": 1})
         self.assertEqual(sleeps, [10, 10])
+
+
+class AlpacaTokenAccountingTest(unittest.TestCase):
+    """Run the Alpaca budget regression in the existing news-AI CI suite."""
+    def setUp(self):
+        from backend import us_alpaca_private as alpaca
+        self.alpaca = alpaca
+        self.db = alpaca.connect_db(":memory:")
+        self.addCleanup(self.db.close)
+        self.now = 1800000000.0
+
+    def add_usage(self, age, reserved, actual=None):
+        self.db.execute("INSERT INTO usage(at,reserved,actual) VALUES(?,?,?)",
+                        (self.now-age, reserved, actual))
+        self.db.commit()
+
+    def test_incident_replay_uses_actual_instead_of_stale_reservation(self):
+        self.add_usage(120, 154352, 35355)
+        self.assertIsNotNone(self.alpaca.reserve(self.db, 5682, self.now))
+
+    def test_actual_daily_cap_remains_enforced(self):
+        self.add_usage(120, 155000, 155000)
+        self.assertIsNone(self.alpaca.reserve(self.db, 5682, self.now))
+
+    def test_unknown_or_invalid_usage_keeps_full_reservation(self):
+        for actual in (None, 0, -1, "bad"):
+            with self.subTest(actual=actual):
+                self.db.execute("DELETE FROM usage")
+                self.add_usage(120, 155000, actual)
+                self.assertIsNone(self.alpaca.reserve(self.db, 5682, self.now))
+
+    def test_actual_above_reservation_is_fully_counted(self):
+        self.add_usage(120, 1000, 159000)
+        self.assertIsNone(self.alpaca.reserve(self.db, 5682, self.now))
+
+    def test_per_minute_and_minimum_interval_remain_enforced(self):
+        self.add_usage(30, 6000, 1000)
+        self.assertIsNone(self.alpaca.reserve(self.db, 1000, self.now))
+        self.assertIsNone(self.alpaca.reserve(self.db, 6401, self.now+61))
+        self.assertIsNotNone(self.alpaca.reserve(self.db, 6400, self.now+61))
+
+    def test_request_count_cap_and_rolling_expiry(self):
+        for i in range(160):
+            self.add_usage(120+i*60, 1, 1)
+        self.assertIsNone(self.alpaca.reserve(self.db, 1000, self.now))
+        self.assertIsNotNone(self.alpaca.reserve(self.db, 1000, self.now+86400))
+
+    def test_pause_is_not_bypassed(self):
+        self.db.execute("INSERT INTO control VALUES('pause',?)",(self.now+3600,))
+        self.db.commit()
+        self.assertIsNone(self.alpaca.reserve(self.db, 1000, self.now))
+
+    def test_existing_worker_selftest(self):
+        self.alpaca.selftest()
