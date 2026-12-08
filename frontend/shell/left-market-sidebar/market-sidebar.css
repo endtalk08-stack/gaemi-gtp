@@ -792,31 +792,31 @@
 }
 #marketIndustryMap .industry-map-sector > .industry-map-sector-name { max-width: none; }
 
-/* Fixed heatmap: low luminance, increasing color saturation, never white text.
+/* Fixed heatmap: sector colors are the maximum at 3%; lower moves stay near black.
    Sector headers retain their existing two direction fills. Keyword cells
    share exactly the same stock palette as their unwrapped neighbors. */
 #marketIndustryMap .industry-map-stock.is-up.heat-low,
-#marketIndustryMap .industry-map-stock-cell-with-issue.is-up.heat-low { --industry-tile-bg: #35292D; }
+#marketIndustryMap .industry-map-stock-cell-with-issue.is-up.heat-low { --industry-tile-bg: #1B191C; }
 #marketIndustryMap .industry-map-stock.is-up.heat-mid,
-#marketIndustryMap .industry-map-stock-cell-with-issue.is-up.heat-mid { --industry-tile-bg: #48252E; }
+#marketIndustryMap .industry-map-stock-cell-with-issue.is-up.heat-mid { --industry-tile-bg: #251E23; }
 #marketIndustryMap .industry-map-stock.is-up.heat-high,
-#marketIndustryMap .industry-map-stock-cell-with-issue.is-up.heat-high { --industry-tile-bg: #60232E; }
+#marketIndustryMap .industry-map-stock-cell-with-issue.is-up.heat-high { --industry-tile-bg: #302126; }
 #marketIndustryMap .industry-map-stock.is-down.heat-low,
-#marketIndustryMap .industry-map-stock-cell-with-issue.is-down.heat-low { --industry-tile-bg: #292E38; }
+#marketIndustryMap .industry-map-stock-cell-with-issue.is-down.heat-low { --industry-tile-bg: #191C21; }
 #marketIndustryMap .industry-map-stock.is-down.heat-mid,
-#marketIndustryMap .industry-map-stock-cell-with-issue.is-down.heat-mid { --industry-tile-bg: #24364F; }
+#marketIndustryMap .industry-map-stock-cell-with-issue.is-down.heat-mid { --industry-tile-bg: #1C202A; }
 #marketIndustryMap .industry-map-stock.is-down.heat-high,
-#marketIndustryMap .industry-map-stock-cell-with-issue.is-down.heat-high { --industry-tile-bg: #203E65; }
+#marketIndustryMap .industry-map-stock-cell-with-issue.is-down.heat-high { --industry-tile-bg: #1C2434; }
 #marketIndustryMap .industry-map-stock.is-flat,
 #marketIndustryMap .industry-map-stock-cell-with-issue.is-flat { --industry-tile-bg: #27282C; }
 #marketIndustryMap .industry-map-sector.is-flat { --industry-tile-bg: #27282C; }
 #marketIndustryMap .industry-map-stock .industry-map-stock-name,
-#marketIndustryMap .industry-map-sector .industry-map-sector-name { color: #B9BAC2; }
+#marketIndustryMap .industry-map-sector .industry-map-sector-name { color: #A7AAB3; }
 #marketIndustryMap .industry-map-stock.is-up .industry-map-stock-change,
-#marketIndustryMap .industry-map-sector.is-up .industry-map-sector-change { color: #C69AA3; }
+#marketIndustryMap .industry-map-sector.is-up .industry-map-sector-change { color: #A47780; }
 #marketIndustryMap .industry-map-stock.is-down .industry-map-stock-change,
-#marketIndustryMap .industry-map-sector.is-down .industry-map-sector-change { color: #9FB4D1; }
+#marketIndustryMap .industry-map-sector.is-down .industry-map-sector-change { color: #7185A3; }
 #marketIndustryMap .industry-map-stock.is-flat .industry-map-stock-change,
-#marketIndustryMap .industry-map-sector.is-flat .industry-map-sector-change { color: #A0A2AC; }
-#marketIndustryMap .industry-map-stock-issue { color: #B2B2BB; }
+#marketIndustryMap .industry-map-sector.is-flat .industry-map-sector-change { color: #92949D; }
+#marketIndustryMap .industry-map-stock-issue { color: #8E919B; }
 #marketIndustryMap .industry-map-stock-issue * { color: inherit; }
