@@ -1,5 +1,5 @@
 {
   "operation": "deploy",
-  "path": "backend/us_alpaca_private.py",
-  "target": "backend/us_alpaca_private.py"
+  "path": "backend/us_alpaca_public_export.py",
+  "target": "backend/us_alpaca_public_export.py"
 }
