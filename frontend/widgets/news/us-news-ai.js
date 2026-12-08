@@ -36,7 +36,7 @@
         return {
           id: 'ai:market:' + item.asset, category: MARKET_CATEGORY[item.asset] || '지수',
           title: lines[0] || '', summary: lines.join('\n'), body: lines.join('\n\n'),
-          source: '개미지티피', published_at: item.generated_at, time: '', url: '',
+          source: '개미지티피', published_at: item.generated_at, ai_analyzed_at: item.generated_at, time: '', url: '',
           tickers: [], markets: [MARKET_NAME[item.asset] || item.name].filter(Boolean),
           issues: (item.keywords || []).map(k => '#' + String(k).replace(/^#+/, '')),
           industries: [], ai: { market: true, asset: item.asset, name: item.name, story: { type: 'market', lines } }
@@ -167,7 +167,8 @@
         id: legacy ? 'ai:' + item.symbol : 'ai:' + item.symbol + ':' + story.type + ':' + index,
         category: '움직임', title: lines[0] || '',
         summary: lines.join('\n'), body: lines.join('\n\n'),
-        source: '개미지티피', published_at: item.generated_at || snapshot?.generated_at || '', time: '',
+        source: '개미지티피', published_at: item.generated_at || snapshot?.generated_at || '',
+        ai_analyzed_at: item.generated_at || snapshot?.generated_at || '', time: '',
         url: '', tickers: ['$' + item.symbol], issues: [...new Set(related)],
         industries: item.industry ? [item.industry] : [], ai: { ...item, story }
       };
