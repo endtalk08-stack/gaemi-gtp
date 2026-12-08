@@ -3,7 +3,6 @@ import tempfile
 import json
 import time
 import unittest
-from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
@@ -39,65 +38,69 @@ class VerifiedQuoteChangeTests(unittest.TestCase):
             self.assertIsNone(baseline._read_official_close("QQQ", "ND", dt.date(2026, 11, 23)))
             lookup.assert_not_called()
 
-    def test_new_session_uses_dated_regular_close_when_chart_lags(self):
-        from backend.providers import kiwoom_us_quotes
-        now = dt.datetime(2026, 11, 23, 16, 30, tzinfo=ZoneInfo("America/New_York"))
-        with patch.object(baseline, "_lookup", return_value=None), \
-             patch.object(kiwoom_us_quotes, "fetch_us_close", return_value={
-                 "session_date": "2026-11-23", "close": 100.0}):
-            self.assertEqual(baseline._verified_baseline("QQQ", "ND", now.date(), True),
-                             (100.0, "2026-11-23"))
+    def test_after_hours_end_and_next_pre_market_have_distinct_transitions(self):
+        ny = ZoneInfo("America/New_York")
+        friday = dt.datetime(2026, 12, 4, 16, tzinfo=ny)
+        final = friday.replace(hour=20)
+        monday = dt.datetime(2026, 12, 7, 4, tzinfo=ny)
+        thursday = dt.date(2026, 12, 3)
+        for now in (friday, final - dt.timedelta(seconds=1), final, monday - dt.timedelta(seconds=1)):
+            self.assertEqual(baseline._target(now), (thursday, True))
+        self.assertEqual(baseline._target(monday), (friday.date(), True))
+        self.assertEqual(baseline._completed_session(final), friday.date())
+        self.assertTrue(baseline._session_open(final - dt.timedelta(seconds=1)))
+        self.assertFalse(baseline._session_open(final))
+        self.assertEqual(baseline.next_pre_market(friday.date()), monday)
+
+    def test_close_reads_only_recorded_after_hours_trades_from_the_requested_day(self):
+        ny = ZoneInfo("America/New_York")
+        day = dt.date(2026, 12, 4)
+        at = dt.datetime.combine(day, dt.time(19, 58), ny)
+        cache = {"day": day.isoformat(), "items": {}}
+        with patch.object(api, "_US_CLOSE_CACHE", cache), \
+             patch.object(api, "_us_close_save"), \
+             patch.object(api, "_us_close_read_disk", return_value=None), \
+             patch.object(baseline.urllib.request, "urlopen") as remote:
+            api._remember_after_hours_trade("QQQ", 104, at)
+            api._remember_after_hours_trade("QQQ", 100, at.replace(hour=15))
+            api._remember_after_hours_trade("QQQ", 200, at.replace(hour=20))
+            api._remember_after_hours_trade("QQQ", 103, at.replace(minute=57))
+            self.assertEqual(baseline._after_hours_close("QQQ", day), 104)
+            self.assertIsNone(baseline._after_hours_close("QQQ", day - dt.timedelta(days=1)))
+            remote.assert_not_called()
+            restored = {"day": "", "items": {}}
+            with patch.object(api, "_US_CLOSE_CACHE", restored):
+                api._us_close_merge(cache)
+                self.assertEqual(baseline._after_hours_close("QQQ", day), 104)
+
+    def test_rate_and_close_use_same_after_hours_baseline(self):
         from concurrent.futures import Future
-        completed = Future()
-        completed.set_result((100.0, "2026-11-23"))
-        with patch.object(baseline, "_POOL") as pool:
-            pool.submit.return_value = completed
-            _, _ = baseline.validated_change("QQQ", "ND", 102.0, now=now)
-            rate, date = baseline.validated_change("QQQ", "ND", 102.0, now=now)
-        self.assertAlmostEqual(rate, 2.0)
-        self.assertEqual(date, "2026-11-23")
-
-    def test_market_snapshot_holds_close_without_live_tick(self):
-        hold = dt.datetime(2026, 11, 23, 16, 5, tzinfo=ZoneInfo("America/New_York"))
-        official = {"symbol": "QQQ", "exchange": "ND", "price": 102.5,
-                    "change_pct": 2.5, "reference_close_date": "2026-11-20",
-                    "received_at_ms": int(hold.timestamp() * 1000),
-                    "stale": False, "source": "kiwoom:regular-close"}
-        with patch.object(baseline, "official_close_quote", return_value=official):
-            self.assertEqual(api._us_close_get("QQQ", now=hold, exchange="ND"), official)
-
-    def test_monday_day_market_uses_friday_regular_close(self):
-        monday = dt.datetime(2026, 11, 23, 11, tzinfo=ZoneInfo("America/New_York"))
-        expected = dt.date(2026, 11, 20)
-        self.assertEqual(baseline._target(monday), (dt.date(2026, 11, 22), False))
-        payload = {"chart": {"error": None, "result": [{
-            "meta": {"symbol": "QQQ", "currency": "USD", "exchangeTimezoneName": "America/New_York"},
-            "timestamp": [int(dt.datetime(2026, 11, 20, 9, 30, tzinfo=dt.timezone(dt.timedelta(hours=-5))).timestamp())],
-            "indicators": {"quote": [{"close": [608.45]}]},
-        }]}}
-        with patch.object(baseline.urllib.request, "urlopen", return_value=BytesIO(json.dumps(payload).encode())) as fetch:
-            self.assertEqual(baseline._lookup("QQQ", "ND", monday.date() - dt.timedelta(days=1), False),
-                             (608.45, expected.isoformat()))
-            self.assertEqual(fetch.call_count, 1)
-        with patch.object(baseline, "_POOL") as pool:
-            from concurrent.futures import Future
+        ny = ZoneInfo("America/New_York")
+        now = dt.datetime(2026, 12, 7, 4, tzinfo=ny)
+        prior = dt.date(2026, 12, 4)
+        before = dt.date(2026, 12, 3)
+        with patch.object(baseline, "_after_hours_close", side_effect=lambda _, day: {
+                prior: 104, before: 100}.get(day)):
+            closed_price, closed_pct, ref = baseline.after_hours_close_summary("QQQ", prior)
+            self.assertEqual(closed_price, 104)
+            self.assertAlmostEqual(closed_pct, 4.0)
+            self.assertEqual(ref, before.isoformat())
             completed = Future()
-            completed.set_result((608.45, expected.isoformat()))
-            pool.submit.return_value = completed
-            baseline.validated_change("QQQ", "ND", 625.31, now=monday)
-            percent, date = baseline.validated_change("QQQ", "ND", 625.31, now=monday)
-        self.assertAlmostEqual(percent, 2.771, places=2)
-        self.assertEqual(date, "2026-11-20")
-        pool.submit.assert_called_once()
-
-    def test_after_close_never_substitutes_old_session(self):
-        friday = dt.datetime(2026, 11, 20, 16, 5, tzinfo=ZoneInfo("America/New_York"))
-        self.assertEqual(baseline._target(friday), (friday.date(), True))
-        with patch.object(baseline.urllib.request, "urlopen", side_effect=OSError("unavailable")) as fetch:
-            self.assertIsNone(baseline._lookup("QQQ", "ND", friday.date(), True))
-            fetch.assert_called_once()
+            completed.set_result(baseline._verified_baseline("QQQ", "ND", prior, True))
+            with patch.object(baseline, "_POOL") as pool:
+                pool.submit.return_value = completed
+                percent, date = baseline.validated_change("QQQ", "ND", 106.08, now=now)
+        self.assertAlmostEqual(percent, 2)
+        self.assertEqual(date, prior.isoformat())
 
     def test_unverified_stream_and_ranking_do_not_show_percentage(self):
+        patcher = patch("backend.us_quote_change._session_open", return_value=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        phase = patch.object(api, "_us_close_phase", return_value=("capture", "2026-12-08"))
+        phase.start()
+        self.addCleanup(phase.stop)
+        self.addCleanup(api._set_top20_symbols, set())
         api._set_top20_symbols({"NVDA"})
         api._publish_live_quote({"symbol": "NVDA", "price": 100, "change_pct": -9.55})
         self.assertIsNone(api._top20_snapshot()[0]["change_pct"])

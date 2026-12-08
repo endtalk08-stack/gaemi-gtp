@@ -469,18 +469,22 @@
 
   function isQqqQuoteFresh(quote) {
     const maxAge = quote?.source === 'kiwoom:rest' ? 65000 : 25000;
-    return quote?.stale === false
+    return quote?.stale === false && quote.market_session !== 'after_hours_close'
       && Number.isFinite(quote.received_at_ms)
       && quote.received_at_ms <= Date.now() + 5000
       && Date.now() - quote.received_at_ms <= maxAge;
   }
 
+  function isAfterHoursClose(quote) {
+    return quote?.market_session === 'after_hours_close' && Date.now() < quote.close_display_until_ms;
+  }
+
   function isVerifiedMarketCloseQuote(quote) {
-    return (quote?.source === 'kiwoom:last-verified'
+    return (isAfterHoursClose(quote)
+        || quote?.source === 'kiwoom:last-verified'
         || quote?.source === 'kiwoom:regular-last-verified'
         || quote?.source === 'kiwoom:regular-close')
       && Number.isFinite(quote.price) && quote.price > 0
-      && Number.isFinite(quote.change_pct)
       && Number.isFinite(quote.received_at_ms)
       && quote.received_at_ms <= Date.now() + 5000;
   }
@@ -492,14 +496,16 @@
     const changeNode = card.querySelector('[data-kospi-change]');
     const chartNode = card.querySelector('.central-widget-card__sparkline');
     const quote = qqqCurrent;
-    const valid = quote && Number.isFinite(quote.price) && quote.price > 0;
+    const valid = quote && Number.isFinite(quote.price) && quote.price > 0
+      && (quote.market_session !== 'after_hours_close' || isAfterHoursClose(quote));
     const fresh = valid && isQqqQuoteFresh(quote);
     const change = valid && Number.isFinite(quote.change_pct) ? quote.change_pct : null;
     card.classList.toggle('central-widget-card--qqq-muted', !fresh);
     if (priceNode) priceNode.textContent = valid
       ? quote.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       : '—';
-    changeNode.textContent = change === null ? '—' : (change > 0 ? '+' : '') + change.toFixed(2) + '%';
+    changeNode.textContent = (isAfterHoursClose(quote) ? '종가 ' : '')
+      + (change === null ? '—' : (change > 0 ? '+' : '') + change.toFixed(2) + '%');
     // Every card colours a known change the same way, live or closed.
     changeNode.classList.toggle('central-widget-card__kospi-change--up', change !== null && change > 0);
     changeNode.classList.toggle('central-widget-card__kospi-change--down', change !== null && change < 0);
@@ -524,13 +530,15 @@
       && Number.isFinite(quote.received_at_ms) && quote.received_at_ms <= Date.now() + 5000
       && Date.now() - quote.received_at_ms <= 180000;
     // Keep a verified regular-session close visible after live ticks stop.
-    const display = fresh || recentTick || retainedClose;
+    const display = quote?.market_session === 'after_hours_close' ? retainedClose
+      : fresh || recentTick || retainedClose;
     const change = display && Number.isFinite(quote.change_pct) ? quote.change_pct : null;
     card.classList.toggle('central-widget-card--qqq-muted', !fresh);
     card.querySelector('[data-kospi-price]').textContent = display
       ? quote.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—';
     const changeNode = card.querySelector('[data-kospi-change]');
-    changeNode.textContent = change === null ? '—' : (change > 0 ? '+' : '') + change.toFixed(2) + '%';
+    changeNode.textContent = (isAfterHoursClose(quote) ? '종가 ' : '')
+      + (change === null ? '—' : (change > 0 ? '+' : '') + change.toFixed(2) + '%');
     changeNode.classList.toggle('central-widget-card__kospi-change--up', change > 0);
     changeNode.classList.toggle('central-widget-card__kospi-change--down', change < 0);
     const chart = card.querySelector('.central-widget-card__sparkline');
@@ -624,9 +632,9 @@
       for (const [symbol, state] of Object.entries(marketEtfs)) {
         const quote = data.items.find(item => item.symbol === symbol);
         if (quote && Number.isFinite(quote.price) && quote.price > 0
-            && Number.isFinite(quote.change_pct) && Number.isFinite(quote.received_at_ms)
-            && (!state.current || (!isQqqQuoteFresh(state.current)
-              && !isVerifiedMarketCloseQuote(state.current)))) {
+            && Number.isFinite(quote.received_at_ms)
+            && (Number.isFinite(quote.change_pct) || isVerifiedMarketCloseQuote(quote))
+            && (!state.current || quote.received_at_ms >= state.current.received_at_ms)) {
           state.current = {
             ...quote,
             stale: quote.stale === true,

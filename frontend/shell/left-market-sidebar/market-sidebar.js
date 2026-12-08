@@ -199,6 +199,10 @@
     const industrySymbol = (symbol) => String(symbol || '').trim().toUpperCase().replace(/\.(?:O|N|K)$/, '');
     // Keep one last valid quote per ETF, including quiet/stale WebSocket
     // snapshots. A subscribed ticker may have no new trade for hours.
+    const isAfterHoursClose = (quote, now = Date.now()) =>
+      quote?.market_session === 'after_hours_close' && now < quote.close_display_until_ms;
+    const closeExpired = (quote, now = Date.now()) =>
+      quote?.market_session === 'after_hours_close' && !isAfterHoursClose(quote, now);
     const rememberIndustryEtfQuotes = (items, source) => {
       if (!Array.isArray(items)) return;
       const now = Date.now();
@@ -206,7 +210,7 @@
         const symbol = industrySymbol(quote?.symbol);
         // A stale-only first packet is not a verified last-good value.
         // If a prior value exists, leave it untouched when the feed marks it stale.
-        if (quote?.stale === true) return;
+        if (quote?.stale === true || closeExpired(quote, now)) return;
         if (!industryEtfSymbols.has(symbol)
             || !Number.isFinite(quote?.price) || quote.price <= 0
             || !Number.isFinite(quote?.change_pct)
@@ -218,6 +222,7 @@
         // A fresh REST snapshot must not override a confirmed live FE rate.
         // After a day, allow a newer REST close to replace an older session.
         if (previous?.fromWebSocket && !fromWebSocket
+            && quote.market_session !== 'after_hours_close'
             && now - previous.received_at_ms < 24 * 60 * 60 * 1000) return;
         if (previous?.fromWebSocket === fromWebSocket
             && previous.received_at_ms > quote.received_at_ms) return;
@@ -229,7 +234,7 @@
       const key = industrySymbol(symbol);
       const live = industryLiveQuotes.find((quote) =>
         industrySymbol(quote.symbol) === key && freshQuote(quote, now)
-        && Number.isFinite(quote.change_pct));
+        && (Number.isFinite(quote.change_pct) || quote.market_session === 'after_hours_close'));
       if (live) return live;
       // A quiet ETF/stock keeps its last verified return for the rest of this
       // close session -- no 30-minute expiry. The Kiwoom feed is genuinely
@@ -240,9 +245,10 @@
       // changing) should replace it -- never just the clock running out.
       const retained = industryLastVerifiedQuotes.get(key);
       const referenceDate = marketQqqQuote?.reference_close_date;
-      if (retained && (!referenceDate || !retained.reference_close_date || retained.reference_close_date === referenceDate)) return retained;
+      if (retained && !closeExpired(retained, now) && (!referenceDate || !retained.reference_close_date || retained.reference_close_date === referenceDate)) return retained;
       return industryRestQuotes.find((quote) =>
-        industrySymbol(quote.symbol) === key
+        industrySymbol(quote.symbol) === key && !closeExpired(quote, now)
+        && (!referenceDate || !quote.reference_close_date || quote.reference_close_date === referenceDate)
         && Number.isFinite(quote.change_pct)
         && Number.isFinite(quote.received_at_ms)
         && quote.received_at_ms <= now + 5000
@@ -534,7 +540,7 @@
         label.title = label.textContent;
         const change = document.createElement('span');
         change.className = 'industry-map-sector-change';
-        const sectorChangeText = formatChange(sectorPct);
+        const sectorChangeText = (isAfterHoursClose(etfQuote) ? '종가 ' : '') + formatChange(sectorPct);
         change.textContent = sectorChangeText;
         trackChange('sector:' + sector.key, sectorPct, heading);
         heading.append(label, change);
@@ -552,8 +558,8 @@
         }
         ranked.forEach((stock) => {
           const live = industryQuoteFor(stock.symbol);
-          const pct = live && Number.isFinite(live.change_pct) ? live.change_pct
-            : stock.hideChange ? null : Number.isFinite(stock.change_pct) ? stock.change_pct : null;
+          const pct = live ? (Number.isFinite(live.change_pct) ? live.change_pct : null)
+            : stock.hideChange || closeExpired(stock) ? null : Number.isFinite(stock.change_pct) ? stock.change_pct : null;
           const color = mapTileColor(pct);
           const stockTile = document.createElement('button');
           stockTile.type = 'button';
@@ -571,7 +577,7 @@
           if (stock.hideChange !== true || live) {
             const stockChange = document.createElement('span');
             stockChange.className = 'industry-map-stock-change';
-            const stockChangeText = formatChange(pct);
+            const stockChangeText = (isAfterHoursClose(live || stock) ? '종가 ' : '') + formatChange(pct);
             stockChange.textContent = stockChangeText;
             stockTile.append(stockChange);
           }
@@ -1010,7 +1016,8 @@
     const freshQuote = (quote, now) => quote && quote.stale === false
       && typeof quote.symbol === 'string' && Number.isFinite(quote.price) && quote.price > 0
       && Number.isFinite(quote.received_at_ms) && quote.received_at_ms <= now + 5000
-      && now - quote.received_at_ms <= 25000;
+      && (quote.market_session === 'after_hours_close'
+        ? isAfterHoursClose(quote, now) : now - quote.received_at_ms <= 25000);
     const paintLiveQuotes = () => {
       if (!rankingVisible()) return;
       const now = Date.now();

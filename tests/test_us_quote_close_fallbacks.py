@@ -50,11 +50,11 @@ class LastSessionCloseTest(_Base):
     def test_holiday_shows_last_session_close_for_every_sector_etf(self):
         reads = []
 
-        def official(symbol, exchange, day):
+        def extended_close(symbol, day):
             reads.append(day.isoformat())
             return (100.0, -0.45 if symbol == "XLE" else 1.23, "2026-11-24")
 
-        with patch.object(us_quote_change, "_read_official_close", official), \
+        with patch.object(us_quote_change, "after_hours_close_summary", extended_close), \
                 patch.object(industries, "fetch_us_etf_quotes", lambda **k: []), \
                 patch.object(industries, "fetch_us_etf_exchanges",
                              lambda **k: {s: "NY" for s in industries.ETF_TICKERS}), \
@@ -68,7 +68,7 @@ class LastSessionCloseTest(_Base):
             self.assertIsNotNone(quote["change_pct"])
             self.assertIsNotNone(quote["price"])
             self.assertFalse(quote["stale"])
-            self.assertEqual(quote["source"], "kiwoom:last-session-close")
+            self.assertEqual(quote["source"], "kiwoom:after-hours-close")
             self.assertEqual(quote["reference_close_date"], "2026-11-24")
         self.assertEqual(quotes["XLE"]["change_pct"], -0.45)
         self.assertEqual(set(reads), {"2026-11-25"})
@@ -82,7 +82,7 @@ class LastSessionCloseTest(_Base):
             (dt.datetime(2026, 11, 26, 16, 0, tzinfo=UTC), "2026-11-25"),   # Thanksgiving
             (dt.datetime(2026, 11, 28, 15, 0, tzinfo=UTC), "2026-11-27"),   # Saturday
             (dt.datetime(2026, 11, 30, 13, 0, tzinfo=UTC), "2026-11-27"),   # Monday pre-market
-            (dt.datetime(2026, 11, 25, 22, 0, tzinfo=UTC), "2026-11-25"),   # after the close
+            (dt.datetime(2026, 11, 25, 22, 0, tzinfo=UTC), "2026-11-24"),   # after the close
         )
         for now, expected in cases:
             self.assertEqual(api._last_completed_us_session(now).isoformat(), expected, now)
@@ -102,12 +102,12 @@ class Top20RankingFileTest(_Base):
         return path
 
     def _first_row(self, now, captured):
-        with patch.object(us_quote_change, "_lookup", lambda *a, **k: None), \
+        with patch.object(us_quote_change, "_after_hours_close", return_value=None), \
                 patch.object(api, "_us_close_get", lambda *a, **k: None), \
                 patch.object(api, "datetime", _frozen_datetime(now)):
             return api.read_top20(self._ranking_file(captured))["items"][0]
 
-    def test_rates_kept_when_file_refreshed_after_the_close(self):
+    def test_vendor_rates_are_not_used_as_after_hours_returns(self):
         cases = (
             ("holiday", dt.datetime(2026, 11, 26, 15, 40, tzinfo=UTC),
              dt.datetime(2026, 11, 26, 15, 20, tzinfo=UTC), "2026-11-24"),
@@ -118,8 +118,8 @@ class Top20RankingFileTest(_Base):
         )
         for name, now, captured, reference in cases:
             row = self._first_row(now, captured)
-            self.assertEqual(row["change_pct"], -3.91, name)
-            self.assertEqual(row["reference_close_date"], reference, name)
+            self.assertIsNone(row["change_pct"], name)
+            self.assertIsNone(row["reference_close_date"], name)
 
     def test_file_from_before_the_last_close_is_not_used(self):
         row = self._first_row(dt.datetime(2026, 11, 26, 15, 40, tzinfo=UTC),
@@ -166,42 +166,11 @@ class EtfRefreshDoesNotBlockViewersTest(_Base):
 
 
 class HolidayBaselineTest(_Base):
-    def test_holiday_evening_compares_with_previous_trading_close(self):
-        # Thanksgiving 20:33 ET: overnight ticks must use Wednesday's close,
-        # not a Thanksgiving close that does not exist.
-        target, exact = us_quote_change._target(dt.datetime(2026, 11, 27, 1, 33, tzinfo=UTC))
-        self.assertFalse(exact)
-        self.assertEqual(target, dt.date(2026, 11, 25))
-
-        closes = {"2026-11-24": 100.0, "2026-11-25": 110.0}
-
-        def lookup(symbol, exchange, day, exact):
-            if exact:
-                return None
-            candidates = [d for d in closes if d <= day.isoformat()]
-            return (closes[max(candidates)], max(candidates)) if candidates else None
-
-        with patch.object(us_quote_change, "_lookup", lookup):
-            now = dt.datetime(2026, 11, 27, 1, 33, tzinfo=UTC)
-            us_quote_change.validated_change("SPY", "NY", 121.0, now=now)
-            deadline = time.time() + 5
-            result = (None, None)
-            while result == (None, None) and time.time() < deadline:
-                result = us_quote_change.validated_change("SPY", "NY", 121.0, now=now)
-                time.sleep(0.05)
-        self.assertAlmostEqual(result[0], 10.0)
-        self.assertEqual(result[1], "2026-11-25")
-
-    def test_regular_trading_day_after_close_still_waits_for_todays_close(self):
-        target, exact = us_quote_change._target(dt.datetime(2026, 11, 25, 22, 0, tzinfo=UTC))
-        self.assertTrue(exact)
-        self.assertEqual(target, dt.date(2026, 11, 25))
-
-    def test_weekend_uses_previous_close(self):
-        target, exact = us_quote_change._target(dt.datetime(2026, 11, 28, 22, 0, tzinfo=UTC))
-        self.assertFalse(exact)
-        self.assertEqual(target, dt.date(2026, 11, 27))
-
+    def test_holiday_hold_retains_wednesdays_return_until_friday_pre_market(self):
+        holiday = dt.datetime(2026, 11, 27, 1, 33, tzinfo=UTC)
+        friday_pre = dt.datetime(2026, 11, 27, 9, tzinfo=UTC)
+        self.assertEqual(us_quote_change._target(holiday), (dt.date(2026, 11, 24), True))
+        self.assertEqual(us_quote_change._target(friday_pre), (dt.date(2026, 11, 25), True))
 
 if __name__ == "__main__":
     unittest.main()
