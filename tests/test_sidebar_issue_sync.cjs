@@ -329,7 +329,8 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   assert.equal(technology.children[1].children[0].children[1].textContent, '+3.00%');
   assert.deepEqual(technology.children[1].children.map(tile => tile.dataset.industrySymbol),
     ['ANT','AAPL','MSFT','PANW','CRWD','ORCL','CSCO','PLTR']);
-  for (const index of [3,4,6]) assert.equal(technology.children[1].children[index].children[1].textContent, '—');
+  assert.equal(technology.children[1].children[3].children[1].textContent, '+9.00%');
+  for (const index of [4,6]) assert.equal(technology.children[1].children[index].children[1].textContent, '—');
   const healthcare = rowFor('헬스케어');
   assert.equal(healthcare.children[0].children[1].textContent, '—');
   assert.deepEqual(healthcare.children[1].children.map((tile) => tile.children[0].textContent),
@@ -399,9 +400,9 @@ test('featured industries expand only from complete Kiwoom stock lists and reuse
       received_at_ms: 1_000_000, stale: false},
     {symbol: 'PANW.O', price: 100, change_pct: 9,
     received_at_ms: 1_000_000, stale: false}]);
-  assert.equal(rowFor('정보기술').children[1].children[3].children[1].textContent, '—');
+  assert.equal(rowFor('정보기술').children[1].children[3].children[1].textContent, '+9.00%');
   const pending = rowFor('반도체').children[1].children.find(tile => tile.dataset.industrySymbol === 'SNDK');
-  assert.equal(pending.children[1].textContent, '—');
+  assert.equal(pending.children[1].textContent, '+9.00%');
   const hynix = rowFor('반도체').children[1].children.find(tile => tile.children[0].textContent === 'SK하이닉스 ADR');
   assert.equal(hynix.children[1].textContent, '+7.50%');
 });

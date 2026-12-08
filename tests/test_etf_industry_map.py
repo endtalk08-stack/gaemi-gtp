@@ -142,16 +142,18 @@ class EtfIndustryMapTests(unittest.TestCase):
         original = [{"key": "semiconductors", "stocks": [rows[s] for s in ("NVDA", "TSM", "AVGO")]},
                     {"key": "software", "stocks": [rows[s] for s in ("MSFT", "ORCL", "ANT")]},
                     {"key": "it_hardware", "stocks": [rows["AAPL"]]}]
-        rank = {s: rows[s] for s in ("AMD", "MU", "SKHY", "PLTR")}
+        existing = {x["symbol"] for sector in original for x in sector["stocks"]}
+        rank = {s: row for s, row in rows.items() if s not in existing and s != "IREN"}
         rank["UNRELATED"] = {"symbol": "UNRELATED", "exchange": "ND", "name": "Other"}
+        self.assertEqual(len(wanted), 52)
         with patch.object(api, "_featured_rank_identities", return_value=rank), \
              patch.object(industries, "_call_once", return_value={
-                 "stk_cd": "CRM", "stex_tp": "NY", "stk_nm": "세일즈포스"}) as lookup:
+                 "stk_cd": "IREN", "stex_tp": "ND", "stk_nm": "아이렌"}) as lookup:
             partial = api._get_featured_stock_rows(original)
-            self.assertEqual(len(partial["software"]), 5)
+            self.assertEqual(sum(len(group) for group in partial.values()), 51)
             lookup.assert_not_called()
             complete = api._get_featured_stock_rows(original, resolve_missing=True)
-            lookup.assert_called_once_with("usa20100", {"stex_tp": "NY", "stk_cd": "CRM"})
+            lookup.assert_called_once_with("usa20100", {"stex_tp": "ND", "stk_cd": "IREN"})
             self.assertEqual(set(x["symbol"] for group in complete.values() for x in group), set(wanted))
             self.assertIs(complete["semiconductors"][0], rows["NVDA"])
             self.assertNotIn("price", next(x for x in complete["semiconductors"] if x["symbol"] == "AMD"))
@@ -162,23 +164,21 @@ class EtfIndustryMapTests(unittest.TestCase):
             self.assertEqual(set(x["symbol"] for group in cached.values() for x in group), set(wanted))
             lookup.assert_not_called()
 
-    def test_featured_union_keeps_old_membership_and_reuses_top20(self):
+    def test_featured_union_matches_approved_membership_and_reuses_top20(self):
+        approved = {s: e for group in api._FEATURED_INDUSTRY_STOCKS.values()
+                    for s, e in group.items()}
         original = {"items": [
-            {"key": "semiconductors", "stocks": [{"symbol": s, "exchange": e}
-                for s, e in (("NVDA", "ND"), ("TSM", "NY"), ("AVGO", "ND"))],
+            {"key": key, "stocks": [{"symbol": "UNRELATED", "exchange": "ND"}],
              "featured_stocks": [{"symbol": s, "exchange": e}
-                for s, e in api._FEATURED_INDUSTRY_STOCKS["semiconductors"].items()]},
-            {"key": "software", "stocks": [{"symbol": s, "exchange": "ND"}
-                for s in ("MSFT", "V", "MA", "ANT", "ORCL")],
-             "featured_stocks": [{"symbol": s, "exchange": e}
-                for s, e in api._FEATURED_INDUSTRY_STOCKS["software"].items()]},
-            {"key": "energy", "stocks": [{"symbol": "XOM", "exchange": "NY"}]},
+                                 for s, e in wanted.items()]}
+            for key, wanted in api._FEATURED_INDUSTRY_STOCKS.items()
         ]}
         with patch.object(api, "_get_us_industry_map_with_stocks", return_value=original) as load:
             selected = api.get_us_industry_stock_symbols()
         load.assert_called_once_with("heatmap", resolve_featured=True)
-        self.assertTrue({"V", "MA", "XOM"}.issubset(selected))
-        self.assertEqual(len(selected), 15)
+        self.assertEqual(selected, approved)
+        self.assertEqual(len(selected), 52)
+        self.assertNotIn("CRM", selected)
         top20 = {"NVDA": "ND", "MU": "ND", "SKHY": "ND", "ANT": "ND"}
         only = _industry_only_symbols(selected, top20)
         self.assertFalse(set(top20) & set(only))
