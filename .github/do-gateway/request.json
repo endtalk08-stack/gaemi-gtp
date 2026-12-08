@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/us_news_ai_rerun.py","target":"backend/us_news_ai_rerun.py"}
+{"operation":"run","path":"ops/do-gateway/check_stock_ai_schedule_20261208.py","request_id":"verify-stock-ai-schedule-20261208-01","timeout":120}
