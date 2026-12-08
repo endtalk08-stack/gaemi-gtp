@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/verify_featured_after_restart_20261130.py","request_id":"kiwoom-close-fix-558-verify","timeout":120}
+{"operation":"logs","unit":"gaemigtp-kiwoom-us-top20-https.service","lines":120}
