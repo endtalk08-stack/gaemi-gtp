@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/test_investinglive_market_ai_20b_20261208.py","request_id":"investinglive20b20261208","timeout":240}
