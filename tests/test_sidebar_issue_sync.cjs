@@ -774,7 +774,8 @@ test('industry map reuses shared AI news and expands only rows with stories', ()
   // A keyword expands only the stock cards sharing its visual row.
   assert.ok(sidebarCss.includes('.industry-map-stocks > .industry-map-stock.industry-map-stock-news-line'));
   assert.ok(!sidebarCss.includes('industry-map-row-has-news .industry-map-stocks > .industry-map-stock'));
-  assert.ok(sidebarSource.includes('newsLines.has(Math.floor(index / columns))'));
+  assert.ok(sidebarSource.includes('newsLines.has(visualRow(index))'));
+  assert.ok(sidebarSource.includes('vertical ? index % rows : Math.floor(index / columns)'));
 });
 
 test('industry map adds a fourth stock column when its own width fits five market tiles', () => {
@@ -860,4 +861,16 @@ test('heatmap uses sector fills for strongest moves and lighter desaturated colo
   assert.ok(sidebarCss.includes('.industry-map-sector.is-up, .industry-map-stock.is-up { --industry-tile-bg: #302126; }'));
   assert.ok(sidebarCss.includes('.industry-map-sector.is-down, .industry-map-stock.is-down { --industry-tile-bg: #1C2434; }'));
   for (const color of ['#A7AAB3', '#A47780', '#7185A3', '#8E919B']) assert.ok(palette.includes(color));
+});
+
+
+test('only semiconductor and technology fill their existing grids column-first', () => {
+  const rules = sidebarCss.slice(sidebarCss.indexOf('/* Preserve roster/DOM order'));
+  assert.equal((rules.match(/grid-auto-flow: column/g) || []).length, 2);
+  for (const [key, narrow, wide] of [['theme_semiconductors',4,3],['information_technology',3,2]]) {
+    const selector = '[data-industry-sector-key="' + key + '"] .industry-map-stocks';
+    assert.ok(rules.includes(selector + ' {\n  grid-auto-flow: column;\n  grid-template-rows: repeat(' + narrow + ', minmax(32px, auto));'));
+    assert.ok(rules.includes(selector + ' {\n    grid-template-rows: repeat(' + wide + ', minmax(32px, auto));'));
+  }
+  assert.ok(sidebarSource.includes("['theme_semiconductors', 'information_technology'].includes(row.dataset.industrySectorKey)"));
 });
