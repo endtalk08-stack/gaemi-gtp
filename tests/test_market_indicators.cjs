@@ -81,6 +81,7 @@ test('SOX and 10-year use dated KIS quotes; 2-year stays on Treasury and failed 
   const dom=new JSDOM('<main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><aside id="rightPanel"><div id="rightPanelContent"></div></aside>',{url:'https://example.test',runScripts:'outside-only'});
   const w=dom.window;w.setInterval=()=>0;Object.defineProperty(w.document,'hidden',{value:false});
   let fail=false;
+  w.Date.now = () => Date.parse('2026-12-07T12:00:00Z');
   w.fetch=async url=>({ok:true,json:async()=>{
     if(url==='/market/us-treasury')return {ok:true,rows:[{date:'2026-12-02',y2:4.86,y10:5.07},{date:'2026-12-03',y2:4.86,y10:5.08}]};
     if(fail)throw new Error('offline');const id=String(url).split('indicator=')[1];
@@ -95,6 +96,12 @@ test('SOX and 10-year use dated KIS quotes; 2-year stays on Treasury and failed 
   assert.equal(text('us-10y','change'),'-0.07%p');assert.equal(text('us-10y','source'),'');
   assert.match(w.document.querySelector('[data-market-indicator-widget="us-10y"]').title,/한국투자증권.*2026-12-04/);
   assert.equal(text('us-2y','value'),'4.86%');assert.equal(text('us-2y','source'),'');
+  for (const id of ['us-2y', 'us-10y']) {
+    const status = w.document.querySelector('[data-market-indicator-widget="'+id+'"] [data-treasury-close-status]');
+    assert.equal(status.textContent, '마감');
+    assert.equal(status.hidden, false);
+  }
+  assert.equal(w.document.querySelector('[data-market-indicator-widget="sox"] [data-treasury-close-status]'), null);
   assert.match(w.document.querySelector('[data-market-indicator-widget="us-2y"]').title,/미국 재무부.*2026-12-03/);
   fail=true;const now=w.Date.now;w.Date.now=()=>now()+61000;await api.refreshKis();
   assert.equal(text('sox','value'),'9,362.48');assert.equal(text('sox','source'),'');
@@ -122,5 +129,38 @@ test('BTC market analysis appears on both currency widgets, not SOXX or IBIT', a
   items = [item('btc','오래된 뉴스',new Date(Date.now()-25*3600000).toISOString())];
   await tags.refresh();
   assert.equal(line('btc-usd'),null); assert.equal(line('btc-krw'),null);
+  dom.window.close();
+});
+
+
+test('Treasury close status is only visible for confirmed daily observations, preserves zero and updates with new data', async () => {
+  const dom = new JSDOM(['us-2y','us-10y','sox'].map(id =>
+    '<article data-market-indicator-widget="'+id+'"><div class="central-widget-card__kospi-title"><span>'+id+'</span><span data-market-indicator-source hidden></span></div><strong data-market-indicator-value></strong><span data-market-indicator-change></span></article>').join(''),
+    {url:'https://example.test',runScripts:'outside-only'});
+  const w=dom.window;w.setInterval=()=>0;Object.defineProperty(w.document,'hidden',{value:false});
+  let now=Date.parse('2026-12-07T15:00:00Z'), official=[], kis=null;
+  w.Date.now=()=>now;
+  w.GaemiGTPWidgetDock={isActive:id=>['us-2y','us-10y'].includes(id)};
+  w.fetch=async url=>({ok:true,json:async()=>url==='/market/us-treasury'?{ok:true,rows:official}:kis});
+  w.eval(readFileSync('frontend/widgets/market-indicators/market-indicators-widget.js','utf8'));
+  const api=w.GaemiGTPMarketIndicators, card=id=>w.document.querySelector('[data-market-indicator-widget="'+id+'"]');
+  const status=id=>card(id).querySelector('[data-treasury-close-status]');
+  await api.refreshTreasury();
+  for(const id of ['us-2y','us-10y']) {assert.equal(status(id).hidden,true);assert.equal(status(id).textContent,'');}
+  official=[{date:'2026-12-03',y2:4.86,y10:5.08},{date:'2026-12-04',y2:4.79,y10:5.01}];
+  kis={ok:true,indicator:'us-10y',price:5.02,as_of:'2026-12-07',rows:[{date:'2026-12-04',value:5.01},{date:'2026-12-07',value:5.02}]};
+  now+=601000;await api.refreshTreasury();await api.refreshKis();
+  assert.equal(status('us-2y').textContent,'마감');
+  assert.equal(status('us-10y').hidden,true);
+  official.push({date:'2026-12-07',y2:4.79,y10:5.01});
+  kis={...kis,price:5.01,rows:[{date:'2026-12-04',value:5.01},{date:'2026-12-07',value:5.01}]};
+  now+=601000;await api.refreshTreasury();await api.refreshKis();
+  for(const id of ['us-2y','us-10y']){
+    assert.equal(status(id).textContent,'마감');assert.equal(status(id).hidden,false);
+    assert.equal(card(id).querySelector('[data-market-indicator-change]').textContent,'0.00%p');
+    assert.equal(card(id).querySelector('[data-market-indicator-source]').textContent,'');
+    assert.equal(card(id).querySelectorAll('[data-treasury-close-status]').length,1);
+  }
+  assert.equal(status('sox'),null);
   dom.window.close();
 });
