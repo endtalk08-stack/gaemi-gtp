@@ -16,7 +16,8 @@ class OperatingQuoteTests(unittest.TestCase):
             def now(cls, tz=None):
                 return self.now.astimezone(tz) if tz else self.now.replace(tzinfo=None)
         for mock in (patch.object(api, "datetime", FrozenDateTime),
-                     patch.object(time, "time", return_value=self.now.timestamp())):
+                     patch.object(time, "time", return_value=self.now.timestamp()),
+                     patch("backend.us_quote_change._kiwoom_daily_close", return_value=None)):
             mock.start()
             self.addCleanup(mock.stop)
 
@@ -126,7 +127,7 @@ class OperatingQuoteTests(unittest.TestCase):
              patch.object(api, "_QQQ_QUOTE", tick), \
              patch.object(api, "_LAST_SESSION_CLOSE", {}), \
              patch("backend.us_quote_change.after_hours_close_summary",
-                   return_value=(112.0, 12.0, "2026-11-27")):
+                   return_value=(112.0, 12.0, "2026-11-27", "kiwoom:after-hours-close")):
             self.assertTrue(api._us_close_remember(tick, now=now))
             closed = now + dt.timedelta(minutes=1)
             held = api._last_session_close("QQQ", "ND", now=closed)

@@ -301,10 +301,17 @@ def _read_last_session_close(symbol, exchange, session_day):
 
 def _read_last_session_close_unsafe(symbol, exchange, session_day):
     from backend.us_quote_change import after_hours_close_summary, next_pre_market
-    result = after_hours_close_summary(symbol, session_day)
+    if exchange not in ("ND", "NY", "NA"):
+        exchange = _CLOSE_EXCHANGES.get(symbol) or MARKET_WIDGET_ETF_EXCHANGES.get(symbol)
+    result = after_hours_close_summary(symbol, session_day, exchange=exchange)
+    record_day = session_day
     if not result:
-        return None
-    price, change_pct, previous_date = result
+        from backend.us_quote_change import _previous_trading_day
+        record_day = _previous_trading_day(session_day)
+        result = after_hours_close_summary(symbol, record_day, exchange=exchange)
+        if not result:
+            return None
+    price, change_pct, previous_date, source = result
     if change_pct is not None and not -100 < change_pct < 10000:
         change_pct = None
     return {
@@ -312,11 +319,11 @@ def _read_last_session_close_unsafe(symbol, exchange, session_day):
         "change_pct": change_pct,
         "reference_close_date": previous_date,
         "reference_close_session": previous_date,
-        "session_date": session_day.isoformat(),
+        "session_date": record_day.isoformat(),
         "close_display_until_ms": int(next_pre_market(session_day).timestamp() * 1000),
         # Record retrieval time is used only to order payload refreshes.
         "received_at_ms": int(time.time() * 1000),
-        "stale": False, "source": "kiwoom:after-hours-close",
+        "stale": False, "source": source,
         "market_session": "after_hours_close",
     }
 
@@ -333,7 +340,8 @@ def _last_session_close(symbol, exchange=None, now=None, wait=8.0):
         entry = _LAST_SESSION_CLOSE.get(key)
         cached = entry["future"].result() if entry and entry["future"].done() else None
         if entry is None or (entry["future"].done()
-                             and (not cached or cached["change_pct"] is None)
+                             and (not cached or cached["change_pct"] is None
+                                  or cached["session_date"] != session_day.isoformat())
                              and time.monotonic() >= entry["retry"]):
             entry = {"future": _LAST_SESSION_CLOSE_POOL.submit(
                          _read_last_session_close, symbol, exchange, session_day),
@@ -1342,7 +1350,8 @@ def _feed_snapshot(store):
             wanted = frozenset(MARKET_WIDGET_ETF_EXCHANGES)
         present = {item["symbol"] for item in quotes}
         for symbol in wanted - present:
-            held = _us_close_get(symbol, exchange=_CLOSE_EXCHANGES.get(symbol))
+            held = _us_close_get(symbol, exchange=_CLOSE_EXCHANGES.get(symbol)
+                                 or MARKET_WIDGET_ETF_EXCHANGES.get(symbol))
             if held:
                 quotes.append(held)
     return [_display_kiwoom_rate(quote) for quote in quotes]

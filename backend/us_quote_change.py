@@ -14,6 +14,7 @@ _LOCK = threading.Lock()
 _POOL = ThreadPoolExecutor(max_workers=6, thread_name_prefix="us-close-baseline")
 _CACHE = {}
 _OFFICIAL_CACHE = {}
+_KIWOOM_CLOSE_CACHE = {}
 
 
 def _is_trading_day(day):
@@ -110,19 +111,50 @@ def _lookup(symbol, exchange, target, exact):
         return None
 
 
+def _kiwoom_daily_close(symbol, exchange, day):
+    """Cache only positive, exactly dated Kiwoom closing records."""
+    if exchange not in ("NY", "ND", "NA"):
+        return None
+    key = symbol, exchange, day
+    with _LOCK:
+        cached = _KIWOOM_CLOSE_CACHE.get(key)
+    if cached is not None:
+        return cached
+    from backend.providers.kiwoom_us_quotes import fetch_us_close
+    try:
+        row = fetch_us_close(symbol, exchange, day)
+        if not row or row.get("session_date") != day.isoformat():
+            return None
+        close = row.get("close")
+        if type(close) not in (int, float) or not 0 < close < 10000000:
+            return None
+    except (OSError, RuntimeError, ValueError, TypeError):
+        return None
+    with _LOCK:
+        if len(_KIWOOM_CLOSE_CACHE) >= 512:
+            _KIWOOM_CLOSE_CACHE.pop(next(iter(_KIWOOM_CLOSE_CACHE)))
+        return _KIWOOM_CLOSE_CACHE.setdefault(key, row)
+
+
 def _verified_baseline(symbol, exchange, target, exact):
     price = _after_hours_close(symbol, target)
+    if price is None:
+        row = _kiwoom_daily_close(symbol, exchange, target)
+        price = row["close"] if row else None
     return (price, target.isoformat()) if price is not None else None
 
 
-def after_hours_close_summary(symbol, day):
+def after_hours_close_summary(symbol, day, *, exchange=None):
     previous_day = _previous_trading_day(day)
     price = _after_hours_close(symbol, day)
     if price is None:
-        return None
-    previous_price = _after_hours_close(symbol, previous_day)
-    change = (price / previous_price - 1) * 100 if previous_price is not None else None
-    return price, change, previous_day.isoformat() if previous_price is not None else None
+        row = _kiwoom_daily_close(symbol, exchange, day)
+        if row is None:
+            return None
+        return row["close"], row.get("change_pct"), previous_day.isoformat(), "kiwoom:usa20590"
+    previous = _verified_baseline(symbol, exchange, previous_day, True)
+    change = (price / previous[0] - 1) * 100 if previous is not None else None
+    return price, change, previous_day.isoformat() if previous is not None else None, "kiwoom:after-hours-close"
 
 
 def validated_change(symbol, exchange, price, *, now=None):
