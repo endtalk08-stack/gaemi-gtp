@@ -51,7 +51,7 @@ test('economic indicator own news appears on the market cards listed in related 
   dom.window.close();
 });
 
-test('indicator-news routing uses related markets, not keyword or issues fields', () => {
+test('indicator-news routing uses related markets, not keyword or issues fields', async () => {
   const dom = new JSDOM('<!doctype html><body><article class="central-widget-card--kospi" data-central-widget-id="qqq"></article></body>', { runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
