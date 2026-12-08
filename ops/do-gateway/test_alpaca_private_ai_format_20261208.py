@@ -164,7 +164,9 @@ def validate_result(result, inputs):
     if not isinstance(items, list) or len(items) != len(inputs):
         raise RuntimeError("invalid_result_item_count")
     expected = list(range(1, len(inputs) + 1))
-    actual = sorted(item.get("id") for item in items if isinstance(item, dict))
+    if not all(isinstance(item, dict) and type(item.get("id")) is int for item in items):
+        raise RuntimeError("invalid_result_ids")
+    actual = sorted(item["id"] for item in items)
     if actual != expected:
         raise RuntimeError("invalid_result_ids")
     for item in items:
@@ -184,7 +186,12 @@ def validate_result(result, inputs):
             raise RuntimeError("empty_body_sentence")
         if category not in alpaca.CATEGORIES:
             raise RuntimeError("invalid_category")
-        if not keyword or len(keyword) > 100 or alpaca.norm(keyword) in GENERIC_KEYWORDS:
+        if (
+            not keyword
+            or len(keyword) > 100
+            or not 2 <= len(keyword.split()) <= 4
+            or alpaca.norm(keyword) in GENERIC_KEYWORDS
+        ):
             raise RuntimeError("invalid_keyword")
         if not isinstance(item.get("company_profiles", {}), dict):
             raise RuntimeError("invalid_company_profiles")
