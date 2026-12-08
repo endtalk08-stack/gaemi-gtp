@@ -82,7 +82,7 @@ def accept(db,r,names,now,stats):
     fingerprint=digest(norm(title))
     obj={"ticker":syms[0],"tickers":syms,"name":names[syms[0]],"headline":title[:240],"summary":summary[:300],"body":body[:250]}
     try:
-        db.execute("INSERT INTO news VALUES(?,?,?,?,?,?,?,?,?,?,?)",(ident,fingerprint,url,created,syms[0],title[:300],"queued",json.dumps(obj,ensure_ascii=False),None,None,now));db.commit()
+        db.execute("INSERT INTO news(id,fingerprint,source_url,created,ticker,title,status,input,result,event,recorded) VALUES(?,?,?,?,?,?,?,?,?,?,?)",(ident,fingerprint,url,created,syms[0],title[:300],"queued",json.dumps(obj,ensure_ascii=False),None,None,now));db.commit()
         stats["queued"]+=1
     except sqlite3.IntegrityError:db.rollback();stats["duplicate"]+=1
 def own_news(stats):
