@@ -262,7 +262,7 @@ class ReleaseNewsTest(unittest.TestCase):
         self.assertEqual(len(news), 1)
         self.assertEqual(news[0]["title"], "미국 비농업 고용은 12만으로 예상(9만)보다 3만(33.3%) 높았다. 이전(16만 5천)보다 4만 5천(27.3%) 낮아졌다.")
         self.assertEqual(news[0]["keyword"], "비농업 고용 예상 상회")
-        self.assertEqual(news[0]["issues"][0], "비농업 고용 12만 예상 상회")
+        self.assertEqual(news[0]["issues"], ["고용 호조"])
         self.assertEqual(news[0]["published_at"], (NOW + dt.timedelta(minutes=35)).isoformat())
         self.assertEqual(news[0]["event_time"], "2026-12-04T13:30:00.000Z")
         self.assertEqual(news[0]["received_at"], news[0]["published_at"])
@@ -374,7 +374,21 @@ class ReleaseFlashNewsTest(unittest.TestCase):
             "미국 비농업 고용은 12만으로 예상(9만)보다 3만(33.3%) 높았다. 이전(16만 5천)보다 4만 5천(27.3%) 낮아졌다.")
         self.assertEqual(news["summary"], "")
         self.assertEqual(news["source"], "개미지티피")
-        self.assertTrue(all(not tag.startswith("#") for tag in news["issues"]))
+        self.assertEqual(news["keyword"], "비농업 고용 예상 상회")
+        self.assertEqual(news["issues"], ["고용 호조"])
+
+    def test_trade_balance_release_keeps_meaning_for_market_cards(self):
+        item = {
+            "id": "trade",
+            "time": "2026-12-04T13:30:00Z",
+            "title": "상품수지 (속보)",
+            "en": "Goods Trade Balance Adv",
+            "raw": {"actual": -133, "forecast": -140, "previous": -134.9, "scale": "B", "unit": "$"},
+        }
+        news = job.release_news(item, NOW)
+        self.assertEqual(news["keyword"], "상품수지 예상 상회")
+        self.assertEqual(news["issues"], ["무역적자 축소"])
+        self.assertIn("달러", news["markets"])
 
 
 class UpcomingNewsTest(unittest.TestCase):
