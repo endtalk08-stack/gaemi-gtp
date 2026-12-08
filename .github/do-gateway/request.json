@@ -1,1 +1,1 @@
-{"operation":"restart","unit":"gaemigtp-kiwoom-us-top20-api.service"}
+{"operation":"run","path":"ops/do-gateway/verify_featured_after_restart_20261130.py","request_id":"kiwoom-close-prod-20261209-01","timeout":120}
