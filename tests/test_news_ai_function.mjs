@@ -356,7 +356,7 @@ test('Alpaca feed is isolated and opt-in, ignores disabled, expired and duplicat
   const {onRequestGet: macro}=await import('../functions/news/macro/us.js');
   const now = new Date().toISOString();
   const existing={id:'aaaaaaaaaaaaaaaa',source:'개미지티피',category:'제품',title:'기존 뉴스',published_at:now,tickers:['AAPL'],url:''};
-  const article={id:'bbbbbbbbbbbbbbbb',source:'개미지티피',category:'움직임',title:'테스트용 사건',summary:'테스트 문장입니다.\n\n실제 기사가 아닙니다.',body:'테스트 문장입니다.\n\n실제 기사가 아닙니다.',article_format:'ai_body',company_profiles:{TSLA:'전기차를 만드는 회사입니다.',OTHER:'관련 없는 소개입니다.'},keyword:'가상 합병 협상 종료',issues:['가상 합병 협상 종료'],published_at:now,tickers:['TSLA'],url:'https://example.invalid/private'};
+  const article={id:'bbbbbbbbbbbbbbbb',source:'개미지티피',category:'움직임',title:'테스트용 사건',summary:'테스트 문장입니다.\n\n실제 기사가 아닙니다.',body:'테스트 문장입니다.\n\n실제 기사가 아닙니다.',article_format:'ai_body',company_profiles:{TSLA:'전기차를 만드는 회사입니다.',OTHER:'관련 없는 소개입니다.'},keyword:'가상 합병 협상 종료',issues:['가상 합병 협상 종료'],published_at:now,ai_analyzed_at:new Date(Date.now()-60000).toISOString(),tickers:['TSLA'],url:'https://example.invalid/private'};
   const requested=[];
   const env=(enabled,approved,broken=false)=>({
     ALPACA_PUBLIC_NEWS_ENABLED:enabled,DATA_R2:{get:async key=>{
@@ -380,6 +380,8 @@ test('Alpaca feed is isolated and opt-in, ignores disabled, expired and duplicat
   const added=body.items.find(x=>x.id==='macro:'+article.id);
   assert.deepEqual([added.category,added.keyword,added.tickers,added.url],['움직임','가상 합병 협상 종료',['TSLA'],'']);
   assert.equal(added.article_format,'ai_body');
+  assert.equal(added.ai_analyzed_at,article.ai_analyzed_at,
+    'the API preserves the AI completion time separately from the source article time');
   assert.equal(added.body,article.body);
   assert.equal(added.summary,article.body);
   assert.deepEqual(added.company_profiles,{TSLA:article.company_profiles.TSLA});

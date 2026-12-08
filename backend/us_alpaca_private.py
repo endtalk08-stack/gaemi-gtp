@@ -33,12 +33,16 @@ def connect_db(path):
     db=sqlite3.connect(path,timeout=5)
     db.execute("PRAGMA busy_timeout=5000")
     if path != ":memory:":db.execute("PRAGMA journal_mode=WAL")
-    db.executescript("""CREATE TABLE IF NOT EXISTS news(id TEXT PRIMARY KEY, fingerprint TEXT UNIQUE, source_url TEXT, created REAL, ticker TEXT, title TEXT, status TEXT, input TEXT, result TEXT, event TEXT, recorded REAL);
+    db.executescript("""CREATE TABLE IF NOT EXISTS news(id TEXT PRIMARY KEY, fingerprint TEXT UNIQUE, source_url TEXT, created REAL, ticker TEXT, title TEXT, status TEXT, input TEXT, result TEXT, event TEXT, recorded REAL, analyzed_at REAL);
     CREATE UNIQUE INDEX IF NOT EXISTS url_unique ON news(source_url) WHERE source_url!='';
     CREATE TABLE IF NOT EXISTS usage(id INTEGER PRIMARY KEY, at REAL, reserved INTEGER, actual INTEGER);
     CREATE TABLE IF NOT EXISTS control(key TEXT PRIMARY KEY,value REAL);
     CREATE TABLE IF NOT EXISTS metrics(key TEXT PRIMARY KEY,value INTEGER);
     CREATE TABLE IF NOT EXISTS company_profiles(symbol TEXT PRIMARY KEY,intro TEXT NOT NULL);""")
+    columns={row[1] for row in db.execute("PRAGMA table_info(news)")}
+    if "analyzed_at" not in columns:
+        db.execute("ALTER TABLE news ADD COLUMN analyzed_at REAL")
+        db.commit()
     return db
 def reserve(db,amount,now):
     db.execute("BEGIN IMMEDIATE")
@@ -78,7 +82,7 @@ def accept(db,r,names,now,stats):
     fingerprint=digest(norm(title))
     obj={"ticker":syms[0],"tickers":syms,"name":names[syms[0]],"headline":title[:240],"summary":summary[:300],"body":body[:250]}
     try:
-        db.execute("INSERT INTO news VALUES(?,?,?,?,?,?,?,?,?,?,?)",(ident,fingerprint,url,created,syms[0],title[:300],"queued",json.dumps(obj,ensure_ascii=False),None,None,now));db.commit()
+        db.execute("INSERT INTO news(id,fingerprint,source_url,created,ticker,title,status,input,result,event,recorded) VALUES(?,?,?,?,?,?,?,?,?,?,?)",(ident,fingerprint,url,created,syms[0],title[:300],"queued",json.dumps(obj,ensure_ascii=False),None,None,now));db.commit()
         stats["queued"]+=1
     except sqlite3.IntegrityError:db.rollback();stats["duplicate"]+=1
 def own_news(stats):
@@ -138,6 +142,7 @@ def process(db,groq,stats):
         if c.get("finish_reason")=="length":raise ValueError("truncated")
         output=json.loads(c["message"]["content"])["items"]
         if sorted(x["id"] for x in output)!=list(range(1,len(rows)+1)):raise ValueError("invalid_ids")
+        analysis_completed_at=time.time()
         for x in output:
             ident=rows[x["id"]-1][0];inp=inputs[x["id"]-1]
             title=clean(x.get("title"));lines=x.get("lines");keyword=clean(x.get("keyword"))
@@ -159,7 +164,7 @@ def process(db,groq,stats):
                             intro=generated[s].strip()
                             db.execute("INSERT OR IGNORE INTO company_profiles VALUES(?,?)",(s,intro))
                             profiles[s]=intro
-            db.execute("UPDATE news SET status=?,result=?,event=? WHERE id=?",(state,json.dumps(x,ensure_ascii=False),event,ident))
+            db.execute("UPDATE news SET status=?,result=?,event=?,analyzed_at=? WHERE id=?",(state,json.dumps(x,ensure_ascii=False),event,analysis_completed_at,ident))
             stats[state]+=1
             log("PRIVATE_RESULT",{"ticker":inp["ticker"],"status":state,"category":cat})
         db.commit();log("PRIVATE_AI_USAGE",{"actual":actual,"reserved":amount,"remaining_tokens_minute":remaining,"remaining_requests":requests})
