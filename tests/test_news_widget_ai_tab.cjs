@@ -36,13 +36,7 @@ const macro = { ok: true, items: [
     title: '2026년 3분기 국내총생산(GDP, 2차 추정치)', title_en: 'GDP (Second Estimate), 3rd Quarter 2026',
     summary: '실질 GDP는 3분기에 연율 4.3% 증가했어요.\n\n투자와 소비 증가가 성장을 이끌었어요.',
     url: 'https://www.bea.gov/gdp', published_at: '2026-11-25T13:30:00Z' },
-  { id: 'macro:alpaca-time', category: '움직임', source: '개미지티피', title: '알파카 AI 분석 뉴스',
-    summary: 'AI 분석 본문 첫 문장입니다.', body: 'AI 분석 본문 첫 문장입니다.',
-    article_format: 'ai_body', ai_analyzed_at: '2026-12-08T20:39:00Z',
-    published_at: '2026-12-08T16:01:00Z', tickers: ['TSLA'], issues: ['AI 이슈'], url: '' },
-  { id: 'macro:alpaca-legacy', category: '움직임', source: '개미지티피', title: '분석 시간 없는 이전 알파카 뉴스',
-    summary: '이전 뉴스 본문입니다.', body: '이전 뉴스 본문입니다.', article_format: 'ai_body',
-    published_at: '2026-12-08T16:02:00Z', tickers: ['AAPL'], issues: ['이전 이슈'], url: '' }] };
+] };
 
 async function widget(t, marketSnapshot = snapshot) {
   const dom = new JSDOM('<div data-central-widget-id="news-feed"><section data-gnw-root></section></div>',
@@ -86,7 +80,19 @@ test('분석 tab sits after 전체 and lists only published articles with their 
 
 
 test('Alpaca AI news displays only the AI completion time, not the source article time', async (t) => {
-  const { root } = await widget(t);
+  const { root, w } = await widget(t);
+  const loader = w.GaemiGTPUsMacroNews;
+  const previous = loader.newsItems.bind(loader);
+  loader.newsItems = () => [...previous(),
+    { id: 'macro:alpaca-time', category: '움직임', source: '개미지티피', title: '알파카 AI 분석 뉴스',
+      summary: 'AI 분석 본문 첫 문장입니다.', body: 'AI 분석 본문 첫 문장입니다.',
+      ai: { alpaca: true }, ai_analyzed_at: '2026-12-08T20:39:00Z',
+      published_at: '2026-12-08T16:01:00Z', tickers: ['$TSLA'], issues: ['AI 이슈'] },
+    { id: 'macro:alpaca-legacy', category: '움직임', source: '개미지티피', title: '분석 시간 없는 이전 알파카 뉴스',
+      summary: '이전 뉴스 본문입니다.', body: '이전 뉴스 본문입니다.', ai: { alpaca: true },
+      ai_analyzed_at: '', published_at: '2026-12-08T16:02:00Z', tickers: ['$AAPL'], issues: ['이전 이슈'] }
+  ];
+  w.GaemiGTPNewsWidget.setItems([]);
   const row = root.querySelector('[data-gnw-open="macro:alpaca-time"]');
   assert.ok(row, 'the Alpaca AI item is visible in the stock movement list');
   assert.equal(row.querySelector('.gnw-list-time').textContent, 'AI 분석 05:39');
