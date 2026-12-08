@@ -582,3 +582,20 @@ body.gaemi-widget-dragging .central-widget-card--tv-chart iframe { pointer-event
 .central-widget-card__daily-resize:focus-visible { outline: 1px solid var(--gtp-text); }
 body.gaemi-daily-chart-resizing { cursor: nwse-resize; user-select: none; }
 body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-events: none; }
+
+/* Existing economic-indicator own news, routed by its related-markets field. */
+.central-widget-card__indicator-own-news {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: 5px;
+  min-width: 0;
+  color: var(--gtp-muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 15px;
+  text-align: left;
+  white-space: normal;
+  word-break: keep-all;
+}
