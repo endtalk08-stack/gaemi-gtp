@@ -19,7 +19,7 @@ APP = Path("/opt/gaemigtp-news/app")
 if str(APP) not in sys.path:
     sys.path.insert(0, str(APP))
 
-# Load the same worker environment used by the existing market AI.
+
 def load_env(path: Path) -> None:
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
@@ -30,7 +30,8 @@ def load_env(path: Path) -> None:
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, value = line.removeprefix("export ").split("=", 1)
-        os.environ.setdefault(key.strip(), value.strip().strip("'\\""))
+        os.environ.setdefault(key.strip(), value.strip().strip("'\""))
+
 
 load_env(Path("/etc/gaemigtp/news-worker.env"))
 load_env(Path("/var/lib/gaemigtp-news/r2.env"))
@@ -40,23 +41,23 @@ from backend import us_market_ai as market_ai  # noqa: E402
 RSS_URL = "https://investinglive.com/feed"
 MAX_AGE = dt.timedelta(hours=24)
 MAX_PER_CATEGORY = 3
-BODY_LIMIT = 1400
-TOTAL_LIMIT = 8500
+BODY_LIMIT = 1000
+TOTAL_LIMIT = 7000
 
-FED = re.compile(r"\\b(?:Fed|Federal Reserve|FOMC|Federal Open Market Committee)\\b", re.I)
+FED = re.compile(r"\b(?:Fed|Federal Reserve|FOMC|Federal Open Market Committee)\b", re.I)
 INDICATOR = re.compile(
-    r"\\b(?:CPI|PCE|PPI|GDP|PMI|ISM|JOLTS|NFP|nonfarm payrolls?|"
+    r"\b(?:CPI|PCE|PPI|GDP|PMI|ISM|JOLTS|NFP|nonfarm payrolls?|"
     r"jobless claims|unemployment|employment report|retail sales|"
     r"industrial production|durable goods|consumer confidence|"
-    r"producer prices|consumer prices|wage growth|inflation data)\\b",
+    r"producer prices|consumer prices|wage growth|inflation data)\b",
     re.I,
 )
-US = re.compile(r"\\b(?:U\\.?S\\.?|United States|American)\\b", re.I)
+US = re.compile(r"\b(?:U\.?S\.?|United States|American)\b", re.I)
 
 
 def clean(value: str) -> str:
     value = re.sub(r"<[^>]*>", " ", str(value or ""))
-    return re.sub(r"\\s+", " ", html.unescape(value)).strip()
+    return re.sub(r"\s+", " ", html.unescape(value)).strip()
 
 
 def local_name(tag: str) -> str:
@@ -73,11 +74,14 @@ def child_text(item, wanted: str) -> str:
 def parse_date(value: str):
     try:
         parsed = email.utils.parsedate_to_datetime(value)
-        if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=dt.timezone.utc)
-        return parsed.astimezone(dt.timezone.utc)
     except (TypeError, ValueError, OverflowError):
-        return None
+        try:
+            parsed = dt.datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        except (TypeError, ValueError, OverflowError):
+            return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=dt.timezone.utc)
+    return parsed.astimezone(dt.timezone.utc)
 
 
 def fetch_candidates(now: dt.datetime):
@@ -124,7 +128,7 @@ def fetch_candidates(now: dt.datetime):
             "title": title[:300],
             "url": link[:1000],
             "published_at": published.isoformat(),
-            "description": description[:1800],
+            "description": description[:1600],
             "feed_categories": categories[:6],
         })
     candidates.sort(key=lambda row: row["published_at"], reverse=True)
@@ -240,7 +244,7 @@ def main():
             f"발행={row['published_at']} | 제목={row['title']} | "
             f"기사내용={content}"
         )
-    user_message = "\\n".join(prompt_lines)
+    user_message = "\n".join(prompt_lines)
 
     # Reuse the production market AI's Groq client and exact 20B model.
     # Prompt/schema overrides exist only in this process; nothing is written back.
