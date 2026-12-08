@@ -28,6 +28,13 @@ with sqlite3.connect("file:" + DB + "?mode=ro", uri=True) as db:
         "FROM news WHERE created>=? ORDER BY created ASC,rowid ASC",
         (cutoff,),
     ).fetchall()
+    usage_rows = db.execute(
+        "SELECT id,at,reserved,actual FROM usage WHERE at>=? ORDER BY at ASC",
+        (cutoff,),
+    ).fetchall()
+    usage_out = [{
+        "id": row[0], "at_utc": iso(row[1]), "reserved": row[2], "actual": row[3]
+    } for row in usage_rows]
     out = []
     for ident, created, ticker, title, status, recorded, analyzed_at, result in rows:
         try:
@@ -47,6 +54,7 @@ print("DB_SUMMARY=" + json.dumps({
     "columns": cols,
 }, ensure_ascii=False))
 print("DB_ROWS=" + json.dumps(out, ensure_ascii=False))
+print("USAGE_ROWS=" + json.dumps(usage_out, ensure_ascii=False))
 
 cmd = ["journalctl", "--no-pager", "--utc", "--unit", UNIT,
        "--since", "2026-12-07 00:00:00 UTC", "--output=json"]
