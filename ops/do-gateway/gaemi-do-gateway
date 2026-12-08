@@ -360,6 +360,95 @@ PY
     systemctl is-active --quiet "$1" || fail "timer_not_active"
     echo "GAEMI_KIWOOM_VALUE_TIMER_ENABLED=$1"
     ;;
+  apply-ai-schedule)
+    [[ $# == 3 ]] || fail "apply_ai_schedule_requires_three_shas"
+    valid_sha "$1" && valid_sha "$2" && valid_sha "$3" || fail "invalid_ai_schedule_sha"
+
+    market_timer_payload=/home/gaemi-deploy/.gaemi-gateway/market-ai.timer
+    market_service_payload=/home/gaemi-deploy/.gaemi-gateway/market-ai.service
+    news_timer_payload=/home/gaemi-deploy/.gaemi-gateway/news-ai.timer
+    for payload in "$market_timer_payload" "$market_service_payload" "$news_timer_payload"; do
+      [[ -f "$payload" && ! -L "$payload" ]] || fail "ai_schedule_payload_missing_or_unsafe"
+    done
+    [[ "$(blob_sha "$market_timer_payload")" == "$1" ]] || fail "market_timer_sha_mismatch"
+    [[ "$(blob_sha "$market_service_payload")" == "$2" ]] || fail "market_service_sha_mismatch"
+    [[ "$(blob_sha "$news_timer_payload")" == "$3" ]] || fail "news_timer_sha_mismatch"
+
+    grep -Fq 'OnCalendar=*-*-* 07:10:00 Asia/Seoul' "$market_timer_payload" || fail "market_timer_not_close_only"
+    ! grep -Fq '01,07:10:00 Asia/Seoul' "$market_timer_payload" || fail "market_intraday_run_still_configured"
+    grep -Fq 'OnCalendar=*-*-* 01,04,07,10,13,16,19,22:00:00 Asia/Seoul' "$news_timer_payload" || fail "top50_news_collection_schedule_missing"
+    ! grep -Fq 'Wants=gaemigtp-us-stock-analysis.timer' "$news_timer_payload" || fail "top50_analysis_still_linked_to_collection"
+    grep -Fq 'ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_market_ai --publish' "$market_service_payload" || fail "market_ai_service_command_changed"
+
+    for unit in gaemigtp-alpaca-private.service gaemigtp-us-news-ai.timer gaemigtp-us-market-news.timer gaemigtp-us-market-ai.timer; do
+      systemctl is-active --quiet "$unit" || fail "required_existing_unit_not_active:$unit"
+    done
+    for unit in gaemigtp-us-market-ai.timer gaemigtp-us-market-ai.service gaemigtp-us-news-ai.timer; do
+      target="/etc/systemd/system/$unit"
+      [[ -f "$target" && ! -L "$target" ]] || fail "ai_schedule_target_missing_or_unsafe:$unit"
+    done
+
+    stamp=$(date -u +%Y%m%dT%H%M%S)
+    backup_dir="/var/backups/gaemi-gateway/ai-schedule-$stamp"
+    install -d -o root -g root -m 0700 /var/backups/gaemi-gateway "$backup_dir"
+    cp -p -- /etc/systemd/system/gaemigtp-us-market-ai.timer "$backup_dir/"
+    cp -p -- /etc/systemd/system/gaemigtp-us-market-ai.service "$backup_dir/"
+    cp -p -- /etc/systemd/system/gaemigtp-us-news-ai.timer "$backup_dir/"
+    {
+      printf 'previous_stock_analysis_timer_enabled=%s\n' "$(systemctl is-enabled gaemigtp-us-stock-analysis.timer || true)"
+      printf 'previous_stock_analysis_timer_active=%s\n' "$(systemctl is-active gaemigtp-us-stock-analysis.timer || true)"
+      printf 'previous_stock_analysis_service_active=%s\n' "$(systemctl is-active gaemigtp-us-stock-analysis.service || true)"
+      printf 'rollback_files=%s\n' "$backup_dir"
+    } > "$backup_dir/state.before"
+    chmod 0600 "$backup_dir/state.before"
+
+    tmp_market_timer=$(mktemp /etc/systemd/system/.gaemi-market-ai.timer.XXXXXXXX)
+    tmp_market_service=$(mktemp /etc/systemd/system/.gaemi-market-ai.service.XXXXXXXX)
+    tmp_news_timer=$(mktemp /etc/systemd/system/.gaemi-news-ai.timer.XXXXXXXX)
+    trap 'rm -f "$tmp_market_timer" "$tmp_market_service" "$tmp_news_timer"' EXIT
+    install -o root -g root -m 0644 -- "$market_timer_payload" "$tmp_market_timer"
+    install -o root -g root -m 0644 -- "$market_service_payload" "$tmp_market_service"
+    install -o root -g root -m 0644 -- "$news_timer_payload" "$tmp_news_timer"
+    [[ "$(blob_sha "$tmp_market_timer")" == "$1" ]] || fail "market_timer_install_sha_mismatch"
+    [[ "$(blob_sha "$tmp_market_service")" == "$2" ]] || fail "market_service_install_sha_mismatch"
+    [[ "$(blob_sha "$tmp_news_timer")" == "$3" ]] || fail "news_timer_install_sha_mismatch"
+    mv -f -- "$tmp_market_timer" /etc/systemd/system/gaemigtp-us-market-ai.timer
+    mv -f -- "$tmp_market_service" /etc/systemd/system/gaemigtp-us-market-ai.service
+    mv -f -- "$tmp_news_timer" /etc/systemd/system/gaemigtp-us-news-ai.timer
+    trap - EXIT
+
+    systemctl daemon-reload
+    systemctl disable --now gaemigtp-us-stock-analysis.timer
+    systemctl stop gaemigtp-us-stock-analysis.service || true
+    systemctl restart gaemigtp-us-market-ai.timer
+
+    systemctl is-active --quiet gaemigtp-us-market-ai.timer || fail "market_ai_timer_not_active_after_update"
+    systemctl is-enabled --quiet gaemigtp-us-market-ai.timer || fail "market_ai_timer_not_enabled_after_update"
+    market_calendar=$(systemctl show gaemigtp-us-market-ai.timer --property=TimersCalendar --value)
+    [[ "$market_calendar" == "*-*-* 07:10:00 Asia/Seoul" ]] || fail "market_ai_calendar_verification_failed:$market_calendar"
+
+    stock_timer_enabled=$(systemctl is-enabled gaemigtp-us-stock-analysis.timer || true)
+    stock_timer_active=$(systemctl is-active gaemigtp-us-stock-analysis.timer || true)
+    stock_service_active=$(systemctl is-active gaemigtp-us-stock-analysis.service || true)
+    [[ "$stock_timer_enabled" != "enabled" ]] || fail "120b_stock_analysis_timer_still_enabled"
+    [[ "$stock_timer_active" != "active" ]] || fail "120b_stock_analysis_timer_still_active"
+    [[ "$stock_service_active" != "active" ]] || fail "120b_stock_analysis_service_still_active"
+
+    for unit in gaemigtp-us-news-ai.timer gaemigtp-us-market-news.timer gaemigtp-alpaca-private.service; do
+      systemctl is-active --quiet "$unit" || fail "preserved_unit_not_active:$unit"
+    done
+    ! grep -Fq 'Wants=gaemigtp-us-stock-analysis.timer' /etc/systemd/system/gaemigtp-us-news-ai.timer || fail "news_collection_still_starts_stock_analysis"
+
+    echo "GAEMI_AI_SCHEDULE_APPLIED=1"
+    echo "GAEMI_MARKET_AI_CALENDAR=$market_calendar"
+    echo "GAEMI_120B_TOP50_ANALYSIS_TIMER_ENABLED=$stock_timer_enabled"
+    echo "GAEMI_120B_TOP50_ANALYSIS_TIMER_ACTIVE=$stock_timer_active"
+    echo "GAEMI_120B_TOP50_ANALYSIS_SERVICE_ACTIVE=$stock_service_active"
+    echo "GAEMI_TOP50_NEWS_COLLECTION=preserved"
+    echo "GAEMI_MARKET_NEWS_COLLECTION=preserved"
+    echo "GAEMI_ALPACA_PRIVATE_SERVICE=preserved"
+    echo "GAEMI_AI_SCHEDULE_BACKUP=$backup_dir"
+    ;;
   upgrade)
     [[ $# == 1 ]] || fail "upgrade_requires_sha"
     valid_sha "$1" || fail "invalid_sha"
