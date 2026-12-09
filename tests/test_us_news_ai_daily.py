@@ -737,6 +737,60 @@ class AlpacaAnalysisTimestampTest(unittest.TestCase):
         self.assertGreaterEqual(analyzed_at, now)
         self.assertLessEqual(analyzed_at, time.time())
 
+    def test_worker_submits_only_oldest_article_per_ai_request(self):
+        now = time.time()
+        response_payload = {"choices": [{"finish_reason": "stop", "message": {"content": json.dumps({
+            "items": [{"id": 1, "publish": True, "title": "애플 기사 1",
+                       "lines": ["애플이 신제품을 공개했어요.", "새 제품군을 확대하는 내용이에요."],
+                       "category": "제품", "keyword": "신제품 공개", "company_profiles": {}}]
+        }, ensure_ascii=False)}}], "usage": {"total_tokens": 123}}
+
+        class Response:
+            headers = {}
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, *args): return json.dumps(response_payload).encode()
+
+        for index in range(3):
+            created = now - 30 + index
+            ident = f"article-{index + 1}"
+            self.db.execute(
+                "INSERT INTO news(id,fingerprint,source_url,created,ticker,title,status,input,result,event,recorded) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                (ident, f"fingerprint-{index + 1}", "", created, "AAPL",
+                 f"애플 기사 {index + 1}", "queued",
+                 json.dumps({"ticker": "AAPL", "tickers": ["AAPL"], "name": "애플",
+                             "headline": f"애플 기사 {index + 1}", "summary": "요약", "body": "본문"},
+                            ensure_ascii=False), None, None, now)
+            )
+        self.db.commit()
+        requests = []
+
+        def opener(request, timeout):
+            requests.append(json.loads(request.data))
+            return Response()
+
+        with (
+            patch.object(self.alpaca, "ranking", return_value={"AAPL": "애플"}),
+            patch.object(self.alpaca, "own_news", return_value=[]),
+            patch.object(self.alpaca, "cached_profiles", return_value={}),
+            patch.object(self.alpaca, "shared_profiles", return_value={}),
+            patch.object(self.alpaca, "reserve", return_value=1),
+            patch.object(self.alpaca.urllib.request, "urlopen", side_effect=opener),
+        ):
+            self.alpaca.process(self.db, "test-key", Counter())
+
+        self.assertEqual(len(requests), 1)
+        submitted = json.loads(requests[0]["messages"][1]["content"])
+        self.assertEqual([item["headline"] for item in submitted], ["애플 기사 1"])
+        rows = self.db.execute(
+            "SELECT id,status,analyzed_at FROM news ORDER BY created ASC"
+        ).fetchall()
+        self.assertEqual([row[1] for row in rows],
+                         ["private_ready", "queued", "queued"])
+        self.assertIsNotNone(rows[0][2])
+        self.assertEqual([row[2] for row in rows[1:]], [None, None])
+
     def test_existing_database_gets_nullable_analysis_time_column(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "pilot.sqlite3"
