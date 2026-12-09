@@ -140,9 +140,14 @@ test('economic calendar: keeps clean events and number strings only', async () =
     { id: '3', time: '2026-11-27T13:30:00.000Z', title: '상품수지 (속보)', importance: 2, actual: '-149.5B', forecast: '<b>', previous: '-134.9B' },
     { id: 'er:NVDA:2026-12-03', kind: 'earnings', time: '2026-12-02T21:21:00Z', title: '엔비디아', session: 'after',
       eps_actual: '2.68', eps_forecast: '2.49' },
+    { id: 'fed:abc123', kind: 'fed_event', event_type: 'speech', time: '2026-12-11T19:15:00Z',
+      title: '연준 위원 발언 · 리사 쿡', speaker: '리사 쿡', detail: 'Continuous Improvement in Financial Stability Analysis' },
   ] }) })).json();
   const nvda = body.items.find(i => i.kind === 'earnings');
+  const fed = body.items.find(i => i.kind === 'fed_event');
   assert.deepEqual([nvda.title, nvda.session, nvda.eps_actual, nvda.eps_forecast], ['엔비디아', 'after', '2.68', '2.49']);
+  assert.deepEqual([fed.event_type, fed.title, fed.speaker, fed.detail, fed.source],
+    ['speech', '연준 위원 발언 · 리사 쿡', '리사 쿡', 'Continuous Improvement in Financial Stability Analysis', '연준 공식 일정']);
   assert.deepEqual(body.items.filter(i => !i.kind).map(i => [i.title, i.importance, i.actual, i.forecast, i.previous]),
     [['비농업 고용', 3, null, '90K', '165K'], ['상품수지 (속보)', 2, '-149.5B', null, '-134.9B']]);
   assert.deepEqual(await (await calendar({ env: env(null) })).json(), { ok: true, generated_at: null, items: [] });
