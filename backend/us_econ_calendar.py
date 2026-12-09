@@ -464,31 +464,19 @@ def release_news(item, now=None):
     except (TypeError, ValueError):
         keyword = short + " 발표"
     from backend import news_rules
-    # Compact 관련 이슈: remove raw figures, but preserve the release's meaning.
+    # Compact related-issue label: indicator name + forecast comparison only.
+    # Never add interpretation (e.g. deficit expansion) or released figures.
     base = _base_name(item.get("en"))
     issue_name = {
         "Initial Jobless Claims": "신규 실업수당",
         "Continuing Jobless Claims": "계속 실업수당",
     }.get(base, short)
-    outcome = release_keyword(item, raw)
-    # For indicators with an established meaning, show that outcome instead of
-    # a misleading generic "예상 상회/하회" label (e.g. trade deficit expansion).
-    semantic_suffix = {
-        "Goods Trade Balance": {"무역적자 축소": "적자 축소", "무역적자 확대": "적자 확대"},
-        "Balance of Trade": {"무역적자 축소": "적자 축소", "무역적자 확대": "적자 확대"},
-        "Monthly Budget Statement": {"재정적자 축소": "적자 축소", "재정적자 확대": "적자 확대"},
-    }
-    if outcome in semantic_suffix.get(base, {}):
-        issue = issue_name + " " + semantic_suffix[base][outcome]
-    elif outcome.startswith(issue_name + " "):
-        issue = outcome
-    elif outcome.startswith(short + " "):
-        issue = outcome
-    elif outcome == short + " 발표":
-        issue = outcome
-    else:
-        issue = issue_name + " " + outcome
-    issues = [issue.strip()]
+    try:
+        a, f = float(raw.get("actual")), float(raw.get("forecast"))
+        comparison = "예상 상회" if a > f else "예상 하회" if a < f else "예상 부합"
+    except (TypeError, ValueError):
+        comparison = "발표"
+    issues = [issue_name + " " + comparison]
     from backend import news_rules
     import hashlib
     return {
