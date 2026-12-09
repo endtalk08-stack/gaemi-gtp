@@ -56,7 +56,7 @@ class BuildTest(unittest.TestCase):
 
 FED_DECEMBER_HTML = """
 <html><body>
-<h1>December 2026</h1>
+<h1>Calendar</h1><h1>December 2026</h1>
 <h2>Speeches</h2><div>Time:</div><div>Release Date(s):</div>
 <div>2:15 p.m.</div><div>Speech - Governor Lisa D. Cook</div>
 <div>Continuous Improvement in Financial Stability Analysis</div>
@@ -96,7 +96,7 @@ class FedCalendarScheduleTest(unittest.TestCase):
 
     def test_eastern_daylight_saving_conversion_is_applied(self):
         june_html = """
-        <html><body><h2>Speeches</h2><div>Time:</div><div>Release Date(s):</div>
+        <html><body><h1>Calendar</h1><h1>June 2026</h1><h2>Speeches</h2><div>Time:</div><div>Release Date(s):</div>
         <div>2:15 p.m.</div><div>Speech - Governor Lisa D. Cook</div>
         <div>June policy remarks</div><div>11</div></body></html>
         """
