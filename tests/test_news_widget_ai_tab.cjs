@@ -884,3 +884,19 @@ test('Alpaca news uses the same two-paragraph body and related-company intro lay
   assert.deepEqual([...root.querySelectorAll('.gnw-stock-intro')].map(x=>x.textContent),
     [intros.items.NVDA,'테스트용 서비스를 개발하는 회사입니다.']);
 });
+
+
+test('legacy indicator related-issue labels show only indicator name and forecast comparison', async t => {
+  const id='macro:indicator-legacy-label-test';
+  macro.items.push({
+    id, category:'지표', source:'개미지티피',
+    title:'상품수지 90억 달러, 예상(95억 달러)보다 5억 달러 낮았다.',
+    issues:['상품수지'], published_at:'2026-12-08T13:30:00Z'
+  });
+  t.after(()=>{ macro.items=macro.items.filter(x=>x.id!==id); });
+  const {root}=await widget(t);
+  const row=root.querySelector('[data-gnw-open="'+id+'"]');
+  assert.ok(row);
+  row.click();
+  assert.equal(root.querySelector('.gnw-detail-section .gnw-chip')?.textContent, '상품수지 예상 하회');
+});
