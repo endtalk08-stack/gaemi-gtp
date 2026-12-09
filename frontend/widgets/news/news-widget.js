@@ -537,6 +537,7 @@
     broadcast.queue.push(...incoming);
     void drainBroadcastQueue();
   }
+  const BROADCAST_RENDER_SETTLE_MS = 50;
   const BROADCAST_REINTRO_GAP_MS = 3 * 60 * 1000;
   const BROADCAST_CATEGORY_INTROS = {
     속보: '속보입니다.',
@@ -622,6 +623,8 @@
     broadcast.processing = true;
     const session = broadcast.session;
     try {
+      // Let the news widget paint the newly rendered article before starting its audio.
+      await new Promise(resolve => setTimeout(resolve, BROADCAST_RENDER_SETTLE_MS));
       while (broadcast.running && broadcast.session === session && broadcast.queue.length) {
         const item = broadcast.queue.shift();
         await speakBroadcastItem(item, session);
@@ -935,7 +938,12 @@
   function mount() { render(); refreshAi(); refreshMacro(); syncAiRefresh(); ai()?.loadIntros?.(); }
   // Intros arrive after the first paint; refresh an open detail view.
   window.addEventListener('gaemi:us-company-intros',()=>{ if(detailId !== null) render(); });
-  window.addEventListener('gaemi:us-news-ai', scanIncomingNews);
+  window.addEventListener('gaemi:us-news-ai', () => {
+    // The AI loader dispatches this event as soon as its data changes. Refresh the
+    // visible feed first; drainBroadcastQueue then gives the browser a paint window.
+    if (detailId === null && widget()) render();
+    scanIncomingNews();
+  });
   function setItems(raw) {
     items=(Array.isArray(raw)?raw:[]).map(normalize).filter(Boolean).sort((a,b)=>(Date.parse(b.published_at)||0)-(Date.parse(a.published_at)||0));
     detailId=null;selected='전체';sub='';query='';visible=Number.MAX_SAFE_INTEGER;render();scanIncomingNews();
