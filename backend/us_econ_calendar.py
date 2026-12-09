@@ -336,7 +336,8 @@ def build_fed_events(pages, now):
         year, month = int(page["year"]), int(page["month"])
         lines = _fed_text_lines(page.get("html", ""))
         if (not any("calendar" in line.casefold() for line in lines)
-                or not any(str(year) in line for line in lines)):
+                or not any(str(year) in line for line in lines)
+                or not any(line in FED_SECTION_HEADINGS for line in lines)):
             raise RuntimeError("fed_calendar_unexpected_page")
         for heading, event_type in (("Speeches", "speech"), ("Testimony", "testimony"),
                                     ("FOMC Meetings", "fomc_press_conference")):
