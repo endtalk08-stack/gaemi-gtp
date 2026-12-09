@@ -1,6 +1,1 @@
-{
-  "operation": "run",
-  "path": "ops/backfill_alpaca_analysis_times.py",
-  "request_id": "alpaca-journal-times-20261209",
-  "timeout": 180
-}
+{"operation":"status"}
