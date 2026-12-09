@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import math
 import os
 import re
 import sys
@@ -577,21 +578,28 @@ def _earnings_outcome(actual, forecast):
 
 
 def earnings_issue_tags(item):
-    """Build ticker-level issue tags from reported EPS/revenue versus their forecasts."""
-    tags = ["실적"]
-    outcomes = []
+    """Return one compact map/news keyword: EPS first, then revenue."""
     for field, forecast_field, label in (
         ("eps_actual", "eps_forecast", "EPS"),
         ("revenue", "revenue_forecast", "매출"),
     ):
-        outcome = _earnings_outcome(item.get(field), item.get(forecast_field))
-        if outcome:
-            outcomes.append(outcome)
-            tags.append("%s예상치%s" % (label, outcome))
-    # A broad beat/miss label is safe only when every reported metric agrees.
-    if outcomes and all(value == outcomes[0] for value in outcomes):
-        tags.insert(1, "실적예상치" + outcomes[0])
-    return tags
+        try:
+            actual = float(item.get(field))
+            forecast = float(item.get(forecast_field))
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(actual) or not math.isfinite(forecast):
+            continue
+        if actual == forecast:
+            return ["%s 예상치 부합" % label]
+        outcome = "상회" if actual > forecast else "하회"
+        if forecast != 0:
+            surprise = abs(actual - forecast) / abs(forecast) * 100
+            # Keep small but real differences visible instead of rounding them to 0.0%.
+            precision = 2 if surprise < 0.1 else 1
+            return ["%s 예상치 %.*f%% %s" % (label, precision, surprise, outcome)]
+        return ["%s 예상치 %s" % (label, outcome)]
+    return ["실적 발표"]
 
 
 def earnings_news(item, now=None):
