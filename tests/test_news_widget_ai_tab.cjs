@@ -901,3 +901,12 @@ test('legacy indicator related-issue labels show only indicator name and forecas
   row.click();
   assert.equal(root.querySelector('.gnw-detail-section .gnw-chip')?.textContent, '상품수지 예상 하회');
 });
+
+test('saved goods trade release with no forecast displays the previous comparison', async t => {
+  const {root,w}=await widget(t);
+  w.GaemiGTPNewsWidget.setItems([{id:'goods-previous',category:'지표',source:'개미지티피',
+    title:'미국 상품수지는 -1,497억 달러로 발표됐다. 이전(-1,351억 달러)보다 146억 달러(10.8%) 낮아졌다.',
+    issues:['상품수지'],published_at:'2026-12-08T13:30:00Z'}]);
+  root.querySelector('[data-gnw-open="goods-previous"]').click();
+  assert.equal(root.querySelector('.gnw-detail-section .gnw-chip')?.textContent,'상품수지 이전치 하회');
+});

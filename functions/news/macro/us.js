@@ -136,6 +136,29 @@ async function analystKoreanNames(env, items) {
   return names;
 }
 
+// Own calendar releases only: shorten the existing fact, not the headline or raw data.
+function indicatorIssues(raw, title) {
+  const original = list(raw.issues, 5, 40);
+  if (raw.source !== OWN_SOURCE || raw.category !== '지표') return original;
+  // Generated release headlines state the forecast first; the previous value is the fallback.
+  const forecast = title.match(/예상(?:\s*\([^)]*\))?보다[^。]{0,100}?(높았다|낮았다)/u);
+  const previous = title.match(/이전\s*\([^)]*\)보다[^。]{0,100}?(높아졌다|낮아졌다)/u);
+  let result = '';
+  if (/예상과\s*같았다/u.test(title)) result = '예상 부합';
+  else if (forecast) result = forecast[1] === '높았다' ? '예상 상회' : '예상 하회';
+  else if (previous) result = previous[1] === '높아졌다' ? '이전치 상회' : '이전치 하회';
+  else if (/이전\s*\([^)]*\)(?:과|와)\s*같았다/u.test(title)) result = '이전치 부합';
+  // Never derive a comparison from an unrelated headline or from an absent forecast.
+  const match = title.match(/^미국\s+(.+?)(?:은|는)\s+(?=[+\-−]?\d)/u);
+  if (!match) return original;
+  let name = match[1].replace(/\s*\([^)]*\)/g, '').trim();
+  name = name.replace(/^신규 실업수당 청구$/, '신규 실업수당')
+    .replace(/^(?:연속|계속) 실업수당 청구$/, '계속 실업수당');
+  if (!name) return original;
+  if (!result && /발표됐다\./u.test(title)) result = '발표';
+  return result ? [name + ' ' + result] : original;
+}
+
 function cleanItem(raw, names) {
   if (statisticalPost(raw)) return null;
   const title = koreanAnalystTitle(raw, text(raw?.title, 500), names);
@@ -154,7 +177,7 @@ function cleanItem(raw, names) {
     source: text(raw.source, 20) || '미국 정부',
     category: CATEGORIES.has(raw.category) ? raw.category : '정책·규제',
     // 관련 종목 / 이슈 / 시장 labelled on the server (backend/news_rules.py).
-    tickers: list(raw.tickers, 5, 12), issues: wire ? (factIssue ? [factIssue] : []) : list(raw.issues, 5, 40), markets: list(raw.markets, 5, 20),
+    tickers: list(raw.tickers, 5, 12), issues: wire ? (factIssue ? [factIssue] : []) : indicatorIssues(raw, title), markets: list(raw.markets, 5, 20),
     keyword: wire ? factIssue : text(raw.keyword, 20)
   };
 }

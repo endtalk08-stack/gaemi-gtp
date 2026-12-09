@@ -300,21 +300,21 @@
     return original;
   }
   function indicatorIssueText(item, value) {
-    const label = String(value || '').trim();
-    if (item?.category !== '지표' || item?.source !== '개미지티피') return ownIssueText(label);
-    // Legacy saved indicator rows may contain only the indicator name.
-    // Derive only the forecast comparison from the published release headline.
+    const label = ownIssueText(value);
+    if (item?.category !== '지표' || item?.source !== '개미지티피') return label;
     const title = String(item.title || '');
+    const forecast = title.match(/예상(?:\s*\([^)]*\))?보다[^。]{0,100}?(높았다|낮았다)/u);
+    const previous = title.match(/이전\s*\([^)]*\)보다[^。]{0,100}?(높아졌다|낮아졌다)/u);
     let comparison = '';
-    if (/예상과\s*같았다/.test(title)) comparison = '예상 부합';
-    else if (/예상(?:\s*\([^)]*\))?보다[\s\S]{0,100}?높았다/.test(title)) comparison = '예상 상회';
-    else if (/예상(?:\s*\([^)]*\))?보다[\s\S]{0,100}?낮았다/.test(title)) comparison = '예상 하회';
-    if (!comparison) return ownIssueText(label);
-    const name = label
-      .replace(/\s+(?:적자|흑자)\s*(?:확대|축소|전환).*$/, '')
-      .replace(/\s+(?:예상\s*(?:상회|하회|부합)|발표).*$/, '')
-      .trim();
-    return name ? name + ' ' + comparison : ownIssueText(label);
+    if (/예상과\s*같았다/u.test(title)) comparison = '예상 부합';
+    else if (forecast) comparison = forecast[1] === '높았다' ? '예상 상회' : '예상 하회';
+    else if (previous) comparison = previous[1] === '높아졌다' ? '이전치 상회' : '이전치 하회';
+    else if (/이전\s*\([^)]*\)(?:과|와)\s*같았다/u.test(title)) comparison = '이전치 부합';
+    if (!comparison) return label;
+    const match = title.match(/^미국\s+(.+?)(?:은|는)\s+(?=[+\-−]?\d)/u);
+    let name = match ? match[1].replace(/\s*\([^)]*\)/g, '').trim() : label.replace(/\s+(?:(?:예상|이전치)\s*(?:상회|하회|부합)|발표)$/, '');
+    name = name.replace(/^신규 실업수당 청구$/, '신규 실업수당').replace(/^(?:연속|계속) 실업수당 청구$/, '계속 실업수당');
+    return name ? name + ' ' + comparison : label;
   }
   function prepareOwnFlash(item) {
     if (!item || item.source !== '개미지티피' || item.ai?.alpaca) return item;

@@ -475,7 +475,11 @@ def release_news(item, now=None):
         a, f = float(raw.get("actual")), float(raw.get("forecast"))
         comparison = "예상 상회" if a > f else "예상 하회" if a < f else "예상 부합"
     except (TypeError, ValueError):
-        comparison = "발표"
+        try:
+            a, p = float(raw.get("actual")), float(raw.get("previous"))
+            comparison = "이전치 상회" if a > p else "이전치 하회" if a < p else "이전치 부합"
+        except (TypeError, ValueError):
+            comparison = "발표"
     issues = [issue_name + " " + comparison]
     from backend import news_rules
     import hashlib

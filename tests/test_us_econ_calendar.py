@@ -386,6 +386,8 @@ class ReleaseFlashNewsTest(unittest.TestCase):
                     "scale": "B", "unit": "USD"},
         }
         self.assertEqual(job.release_news(item, NOW)["issues"], ["상품수지 예상 하회"])
+        item["raw"]["forecast"] = None
+        self.assertEqual(job.release_news(item, NOW)["issues"], ["상품수지 이전치 하회"])
 
     def test_jobless_claim_issue_tags_are_short_and_distinct(self):
         cases = (
