@@ -189,11 +189,11 @@ def fetch_press_conference_transcript(event, *, opener=urllib.request.urlopen):
         raise ValueError("fed_press_conference_time_missing")
     local_day = when.astimezone(FED_TZ).strftime("%Y%m%d")
     url = "https://www.federalreserve.gov/mediacenter/files/FOMCpresconf%s.pdf" % local_day
-    final_url, raw = fetch_official(url, opener=opener, limit=8_000_000)
     try:
         from pypdf import PdfReader
     except ImportError:
         raise RuntimeError("fed_pdf_parser_unavailable") from None
+    final_url, raw = fetch_official(url, opener=opener, limit=8_000_000)
     reader = PdfReader(io.BytesIO(raw))
     pages = [page.extract_text() or "" for page in reader.pages]
     body = "\n".join(pages)
@@ -571,7 +571,11 @@ def run_scheduled_events(events, now=None, *, on_news=None, state_path=STATE_PAT
             # One paid request per calendar-timer invocation.
             break
         except Exception as exc:
-            record["last_error"] = (str(exc) or type(exc).__name__)[:500]
+            error_text = (str(exc) or type(exc).__name__)[:500]
+            record["last_error"] = error_text
+            if error_text.startswith("fed_pdf_parser_unavailable"):
+                # Missing optional PDF support should not trigger a large download every five minutes.
+                record["last_source_check_at"] = (now + dt.timedelta(hours=6)).isoformat()
             write_state(state, state_path)
             print("[fed-own-news] event_error=%s type=%s error=%s" % (
                 ident, event.get("event_type"), record["last_error"]), flush=True)
