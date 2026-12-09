@@ -435,14 +435,41 @@ def _refresh_targeted_live_quotes(*, force=False):
             if (price is None or not 0 < price < 10_000_000
                     or change is None or not -100 < change < 10_000):
                 continue
+            now = datetime.now(timezone.utc)
+            now_ms = int(now.timestamp() * 1000)
+            from backend.us_quote_change import _target
+            session_key = _target(now)[0].isoformat()
+            validated_pct, close_date = _validated_snapshot_change(
+                symbol, exchange, price, now=now
+            )
+            has_validated_pct = (
+                type(validated_pct) in (int, float)
+                and math.isfinite(validated_pct) and validated_pct > -100
+            )
             quote = {
                 "symbol": symbol, "exchange": exchange, "price": price,
-                "change_pct": None, "kiwoom_change_pct": change,
-                "received_at_ms": int(time.time() * 1000),
+                "change_pct": float(validated_pct if has_validated_pct else change),
+                "change_basis": "validated" if has_validated_pct else "kiwoom",
+                "reference_close_date": close_date if has_validated_pct else None,
+                "reference_close_session": session_key,
+                "kiwoom_change_pct": change,
+                "received_at_ms": now_ms,
                 "stale": False, "source": "kiwoom:rest",
             }
             with _TARGETED_LIVE_QUOTES_LOCK:
-                _TARGETED_LIVE_QUOTES[symbol] = quote
+                _TARGETED_LIVE_QUOTES[symbol] = dict(quote)
+            # Publish the REST fallback through the same in-memory stores that
+            # back the existing quotes/industry-quotes WebSocket messages.
+            with _QQQ_CHANGED:
+                published = False
+                if symbol in _TOP20_SYMBOLS:
+                    _TOP20_QUOTES[symbol] = dict(quote)
+                    published = True
+                if symbol in _INDUSTRY_SYMBOLS:
+                    _INDUSTRY_QUOTES[symbol] = dict(quote)
+                    published = True
+                if published:
+                    _QQQ_CHANGED.notify_all()
             refreshed += 1
         except Exception:
             # Keep the last good value only until its short freshness TTL expires.
