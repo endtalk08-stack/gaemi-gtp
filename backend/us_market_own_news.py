@@ -35,7 +35,7 @@ USER_AGENT = "Mozilla/5.0 (compatible; gaemiGTP-market-own-news/1.0)"
 KST = dt.timezone(dt.timedelta(hours=9))
 ARTICLE_AGE = dt.timedelta(hours=24)
 MAX_FUTURE = dt.timedelta(minutes=10)
-MIN_BODY_CHARS = 220
+MIN_BODY_CHARS = 180
 BODY_CHARS = 1800
 MAX_BODY_FETCH_PER_RUN = 8
 MAX_PENDING = 20
