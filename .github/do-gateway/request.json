@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/update_yesterday_indicator_issue_labels_20261208.py",
-  "request_id": "updateindicator1208b",
+  "path": "ops/do-gateway/inspect_r2_news_uploader_20261203.py",
+  "request_id": "inspectr2uploader",
   "timeout": 120
 }
