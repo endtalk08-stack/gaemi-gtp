@@ -43,6 +43,8 @@ OBJECT_KEY = "news/stocks/us/ECONCAL.json"
 API = "https://api.tradingviewapi.com/api/calendar/economic"
 EARNINGS_API = "https://api.tradingviewapi.com/api/calendar/earnings"
 FED_CALENDAR_URL = "https://www.federalreserve.gov/newsevents/{year}-{month}.htm"
+FED_MONTH_NAMES = ("january", "february", "march", "april", "may", "june",
+                   "july", "august", "september", "october", "november", "december")
 FED_TIMEZONE = ZoneInfo("America/New_York")
 FED_SPEAKER_NAMES = {
     "Jerome H. Powell": "제롬 파월", "Jerome Powell": "제롬 파월",
@@ -240,7 +242,7 @@ def fetch_fed_calendar(now, *, opener=urllib.request.urlopen):
 
     pages = []
     for index, (year, month) in enumerate(months):
-        month_name = dt.date(year, month, 1).strftime("%B").lower()
+        month_name = FED_MONTH_NAMES[month - 1]
         url = FED_CALENDAR_URL.format(year=year, month=month_name)
         request = urllib.request.Request(url, headers={
             "User-Agent": "Mozilla/5.0 (compatible; gaemiGTP-calendar/1.0)",
@@ -333,6 +335,9 @@ def build_fed_events(pages, now):
     for page in pages or []:
         year, month = int(page["year"]), int(page["month"])
         lines = _fed_text_lines(page.get("html", ""))
+        if (not any("calendar" in line.casefold() for line in lines)
+                or not any(str(year) in line for line in lines)):
+            raise RuntimeError("fed_calendar_unexpected_page")
         for heading, event_type in (("Speeches", "speech"), ("Testimony", "testimony"),
                                     ("FOMC Meetings", "fomc_press_conference")):
             for record in _fed_records(_fed_section(lines, heading)):
