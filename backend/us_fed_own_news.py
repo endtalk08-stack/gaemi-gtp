@@ -9,6 +9,7 @@ import datetime as dt
 import json
 import os
 import re
+import urllib.error
 import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
@@ -153,10 +154,22 @@ def summarize(article, *, api_key=None, opener=urllib.request.urlopen):
     }
     req = urllib.request.Request(
         ENDPOINT, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-        headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+        headers={"Authorization": "Bearer " + key, "Content-Type": "application/json",
+                 # Match the exact known-good request header used by the existing 20B market AI.
+                 "User-Agent": "gaemiGTP-market-ai/1.0"},
         method="POST")
-    with opener(req, timeout=60) as response:
-        data = json.load(response)
+    try:
+        with opener(req, timeout=60) as response:
+            data = json.load(response)
+    except urllib.error.HTTPError as exc:
+        # Capture the provider error message without logging request headers or the API key.
+        raw = exc.read(2048).decode("utf-8", errors="replace")
+        try:
+            error = json.loads(raw).get("error", {}).get("message", raw)
+        except (ValueError, AttributeError):
+            error = raw
+        error = re.sub(r"\\s+", " ", str(error)).strip()[:500]
+        raise RuntimeError("groq_http_" + str(exc.code) + ": " + error) from None
     choice = data["choices"][0]
     if choice.get("finish_reason") != "stop":
         raise RuntimeError("incomplete_ai_response")
