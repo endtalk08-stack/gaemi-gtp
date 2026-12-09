@@ -130,9 +130,18 @@ def classify_market(title: str):
     if not title or TECHNICAL_ONLY.search(title) or news_rules.RELEASE.search(title):
         return None
     labels = news_rules.classify(title)
-    if not labels or labels.get("category") not in CATEGORIES or labels.get("tickers"):
-        return None
-    return labels["category"]
+    if labels and labels.get("category") in CATEGORIES and not labels.get("tickers"):
+        return labels["category"]
+    # The legacy fixed classifier's international branch is narrower than its own
+    # headline rules. Preserve clearly named geopolitical market events without
+    # loosening the filters for foreign economic releases or unrelated politics.
+    international_rule = next((pattern for name, pattern in news_rules.MARKET_RULES if name == "국제"), None)
+    if (international_rule and international_rule.search(title)
+            and not news_rules.DROP.search(title)
+            and not news_rules.FOREIGN_DATA.search(title)
+            and not news_rules.FOREIGN_DATA_SOURCE.search(title)):
+        return "국제"
+    return None
 
 
 def related_markets(category: str, title: str) -> list[str]:

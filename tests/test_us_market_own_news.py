@@ -66,10 +66,12 @@ class MarketOwnNewsTests(unittest.TestCase):
                           "The article describes the comments and the countries involved.")
                + "</channel></rss>").encode()
         body_rows = [
-            {"text": "Federal Reserve Governor Waller discussed the current policy outlook. "
-                     "The article reports his remarks about the timing of future decisions.", "source": "article"},
-            {"text": "OPEC officials discussed production levels and the supply outlook. "
-                     "The article describes the comments and the countries involved.", "source": "article"},
+            {"text": "Federal Reserve Governor Waller discussed the current policy outlook in detail. "
+                     "The article reports his remarks about the timing of future decisions and the context "
+                     "surrounding the discussion.", "source": "article"},
+            {"text": "OPEC officials discussed production levels and the supply outlook in a detailed statement. "
+                     "The article describes the comments, the countries involved, and the next steps "
+                     "being considered by the group.", "source": "article"},
         ]
         calls, uploads = [], []
 
