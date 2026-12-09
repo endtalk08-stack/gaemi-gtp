@@ -300,7 +300,7 @@ def _read_last_session_close(symbol, exchange, session_day):
 
 
 def _read_last_session_close_unsafe(symbol, exchange, session_day):
-    from backend.us_quote_change import after_hours_close_summary, next_pre_market
+    from backend.us_quote_change import after_hours_close_summary, next_session_open
     if exchange not in ("ND", "NY", "NA"):
         exchange = _CLOSE_EXCHANGES.get(symbol) or MARKET_WIDGET_ETF_EXCHANGES.get(symbol)
     result = after_hours_close_summary(symbol, session_day, exchange=exchange)
@@ -320,7 +320,7 @@ def _read_last_session_close_unsafe(symbol, exchange, session_day):
         "reference_close_date": previous_date,
         "reference_close_session": previous_date,
         "session_date": record_day.isoformat(),
-        "close_display_until_ms": int(next_pre_market(session_day).timestamp() * 1000),
+        "close_display_until_ms": int(next_session_open(session_day).timestamp() * 1000),
         # Record retrieval time is used only to order payload refreshes.
         "received_at_ms": int(time.time() * 1000),
         "stale": False, "source": source,
@@ -908,13 +908,15 @@ def _us_close_phase(now=None):
     now = now or datetime.now(timezone.utc)
     local = now.astimezone(_US_CLOSE_NY)
     minute = local.hour * 60 + local.minute
-    if local.weekday() >= 5 or _is_us_market_holiday(local.date()):
+    if 20 * 60 <= minute < 21 * 60:
         return "none", local.date().isoformat()
+    session_day = (local.date() + timedelta(days=1)
+                   if minute >= 21 * 60 else local.date())
+    if session_day.weekday() >= 5 or _is_us_market_holiday(session_day):
+        return "none", session_day.isoformat()
     if 9 * 60 + 30 <= minute < 16 * 60:
-        return "capture", local.date().isoformat()
-    if 4 * 60 <= minute < 20 * 60:
-        return "extended", local.date().isoformat()
-    return "none", local.date().isoformat()
+        return "capture", session_day.isoformat()
+    return "extended", session_day.isoformat()
 
 
 def _last_completed_us_session(now=None):

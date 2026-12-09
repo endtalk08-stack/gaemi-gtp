@@ -38,19 +38,58 @@ class VerifiedQuoteChangeTests(unittest.TestCase):
             self.assertIsNone(baseline._read_official_close("QQQ", "ND", dt.date(2026, 11, 23)))
             lookup.assert_not_called()
 
-    def test_after_hours_end_and_next_pre_market_have_distinct_transitions(self):
+    def test_after_hours_end_and_overnight_session_have_distinct_transitions(self):
         ny = ZoneInfo("America/New_York")
         friday = dt.datetime(2026, 12, 4, 16, tzinfo=ny)
         final = friday.replace(hour=20)
+        sunday_before = dt.datetime(2026, 12, 6, 20, 59, tzinfo=ny)
+        sunday_open = dt.datetime(2026, 12, 6, 21, tzinfo=ny)
         monday = dt.datetime(2026, 12, 7, 4, tzinfo=ny)
+        monday_maintenance = dt.datetime(2026, 12, 7, 20, 59, tzinfo=ny)
+        monday_overnight = dt.datetime(2026, 12, 7, 21, tzinfo=ny)
+        tuesday_overnight = dt.datetime(2026, 12, 8, 0, 30, tzinfo=ny)
+        friday_overnight = dt.datetime(2026, 12, 4, 21, tzinfo=ny)
         thursday = dt.date(2026, 12, 3)
-        for now in (friday, final - dt.timedelta(seconds=1), final, monday - dt.timedelta(seconds=1)):
+
+        for now in (friday, final - dt.timedelta(seconds=1), final, sunday_before):
             self.assertEqual(baseline._target(now), (thursday, True))
+        self.assertEqual(baseline._target(sunday_open), (friday.date(), True))
         self.assertEqual(baseline._target(monday), (friday.date(), True))
+        self.assertEqual(baseline._target(monday_maintenance), (friday.date(), True))
+        self.assertEqual(baseline._target(monday_overnight), (monday.date(), True))
+        self.assertEqual(baseline._target(tuesday_overnight), (monday.date(), True))
+
         self.assertEqual(baseline._completed_session(final), friday.date())
         self.assertTrue(baseline._session_open(final - dt.timedelta(seconds=1)))
         self.assertFalse(baseline._session_open(final))
-        self.assertEqual(baseline.next_pre_market(friday.date()), monday)
+        self.assertFalse(baseline._session_open(sunday_before))
+        self.assertTrue(baseline._session_open(sunday_open))
+        self.assertTrue(baseline._session_open(monday))
+        self.assertFalse(baseline._session_open(monday_maintenance))
+        self.assertTrue(baseline._session_open(monday_overnight))
+        self.assertTrue(baseline._session_open(tuesday_overnight))
+        self.assertFalse(baseline._session_open(friday_overnight))
+
+        self.assertEqual(baseline.next_session_open(friday.date()), sunday_open)
+        self.assertEqual(baseline.next_session_open(monday.date()), monday_overnight)
+
+    def test_us_close_phase_reopens_at_2100_et_and_keeps_maintenance_closed(self):
+        ny = ZoneInfo("America/New_York")
+        sunday_before = dt.datetime(2026, 12, 6, 20, 59, tzinfo=ny)
+        sunday_open = dt.datetime(2026, 12, 6, 21, tzinfo=ny)
+        monday = dt.datetime(2026, 12, 7, 4, tzinfo=ny)
+        monday_capture = dt.datetime(2026, 12, 7, 9, 30, tzinfo=ny)
+        monday_maintenance = dt.datetime(2026, 12, 7, 20, 59, tzinfo=ny)
+        monday_overnight = dt.datetime(2026, 12, 7, 21, tzinfo=ny)
+        friday_overnight = dt.datetime(2026, 12, 4, 21, tzinfo=ny)
+
+        self.assertEqual(api._us_close_phase(sunday_before), ("none", "2026-12-06"))
+        self.assertEqual(api._us_close_phase(sunday_open), ("extended", "2026-12-07"))
+        self.assertEqual(api._us_close_phase(monday), ("extended", "2026-12-07"))
+        self.assertEqual(api._us_close_phase(monday_capture), ("capture", "2026-12-07"))
+        self.assertEqual(api._us_close_phase(monday_maintenance), ("none", "2026-12-07"))
+        self.assertEqual(api._us_close_phase(monday_overnight), ("extended", "2026-12-08"))
+        self.assertEqual(api._us_close_phase(friday_overnight), ("none", "2026-12-05"))
 
     def test_close_reads_only_recorded_after_hours_trades_from_the_requested_day(self):
         ny = ZoneInfo("America/New_York")
