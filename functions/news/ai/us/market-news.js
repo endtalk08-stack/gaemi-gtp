@@ -6,7 +6,7 @@ const MARKETS = new Set(['나스닥100', 'S&P500', '다우', '미 국채', '달�
   '금', '천연가스', '필라델피아 반도체', '비트코인']);
 const text = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 const list = (value, allowed, max) => Array.isArray(value)
-  ? [...new Set(value.filter(item => typeof item === 'string' && allowed.has(item))].slice(0, max)) : [];
+  ? [...new Set(value.filter(item => typeof item === 'string' && allowed.has(item)))].slice(0, max) : [];
 
 function cleanItem(raw) {
   if (!raw || typeof raw !== 'object' || raw.status !== 'ok') return null;
