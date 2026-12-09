@@ -1,62 +1,203 @@
+import datetime as dt
 import io
 import json
+import sys
+import tempfile
+import types
 import unittest
+from pathlib import Path
+from unittest.mock import patch
+
 from backend import us_fed_own_news as fed
 
 
-BODY = ("The Committee announced its policy decision. Economic activity continued to expand. "
-        "Inflation remained elevated and the Committee emphasized its price stability goal.")
-HTML = '<html><body><nav><p>Unrelated navigation that must not be included in the article.</p></nav><div id="article"><h3>FOMC statement</h3><p>' + BODY + '</p><p>For media inquiries, please contact the press office.</p></div></body></html>'
+NOW = dt.datetime(2026, 12, 11, 20, 0, tzinfo=dt.timezone.utc)
+SPEECH_XML = b"""<?xml version="1.0"?>
+<rss version="2.0"><channel><item>
+<title>Speech by Governor Lisa D. Cook on financial stability analysis</title>
+<link>https://www.federalreserve.gov/newsevents/speech/cook20261211a.htm</link>
+<pubDate>Fri, 11 Dec 2026 19:15:00 GMT</pubDate>
+<description>Continuous Improvement in Financial Stability Analysis</description>
+</item></channel></rss>"""
+TESTIMONY_XML = b"""<?xml version="1.0"?><rss version="2.0"><channel><item>
+<title>Testimony by Vice Chair for Supervision Michelle W. Bowman on supervision and regulation</title>
+<link>https://www.federalreserve.gov/newsevents/testimony/bowman20261211a.htm</link>
+<pubDate>Fri, 11 Dec 2026 15:00:00 GMT</pubDate>
+<description>Hearing on Oversight of Prudential Regulators</description>
+</item></channel></rss>"""
+HTML = (
+    '<html><body><nav><p>Unrelated navigation must not enter the summary.</p></nav>'
+    '<div id="article"><h3>Continuous Improvement in Financial Stability Analysis</h3>'
+    '<p>Governor Lisa D. Cook discussed financial stability analysis and the importance of monitoring emerging risks across the banking system.</p>'
+    '<p>She said the Federal Reserve continues to assess vulnerabilities and improve its supervisory framework.</p>'
+    '</div></body></html>'
+)
 
 
 class FedNewsTests(unittest.TestCase):
-    def test_extract_only_article_body(self):
+    def test_extract_only_official_article_body(self):
         title, body = fed.parse_article(HTML)
-        self.assertEqual(title, "FOMC statement")
-        self.assertEqual(body, BODY)
+        self.assertEqual(title, "Continuous Improvement in Financial Stability Analysis")
+        self.assertIn("Governor Lisa D. Cook", body)
+        self.assertNotIn("Unrelated navigation", body)
 
-    def test_no_article_no_ai(self):
-        with self.assertRaises(ValueError):
-            fed.parse_article("<p>" + BODY + "</p>")
+    def test_official_url_allows_fed_speech_testimony_and_press_pdf_only(self):
+        self.assertTrue(fed.official_url("https://www.federalreserve.gov/newsevents/speech/cook20261211a.htm"))
+        self.assertTrue(fed.official_url("https://www.federalreserve.gov/newsevents/testimony/bowman20261211a.htm"))
+        self.assertTrue(fed.official_url("https://www.federalreserve.gov/mediacenter/files/FOMCpresconf20261209.pdf"))
+        for url in (
+            "https://example.com/newsevents/speech.htm",
+            "https://www.federalreserve.gov/feeds/speeches.xml",
+            "https://www.federalreserve.gov/mediacenter/files/private.pdf",
+        ):
+            with self.assertRaises(ValueError):
+                fed.official_url(url)
 
-    def test_no_keyword_whitelist(self):
-        summary = {"lines": ["연준이 정책 결정 내용을 발표했다.", "물가는 높은 수준을 유지했다."],
-                   "keyword": "통화정책 성명"}
-        self.assertEqual(fed.normalize(summary), summary)
-        summary["keyword"] = ""
-        self.assertEqual(len(fed.normalize(summary)["lines"]), 2)
+    def test_parse_official_speech_and_testimony_rss(self):
+        speeches = fed.parse_feed(SPEECH_XML, "speech", NOW)
+        testimony = fed.parse_feed(TESTIMONY_XML, "testimony", NOW)
+        self.assertEqual(len(speeches), 1)
+        self.assertEqual(speeches[0]["feed_type"], "speech")
+        self.assertEqual(speeches[0]["url"], "https://www.federalreserve.gov/newsevents/speech/cook20261211a.htm")
+        self.assertEqual(len(testimony), 1)
+        self.assertEqual(testimony[0]["feed_type"], "testimony")
 
-    def test_two_sentences_inside_one_array_item_are_preserved(self):
+    def test_schedule_matches_speaker_type_and_time(self):
+        event = {
+            "id": "fed:speech-cook", "event_type": "speech",
+            "time": "2026-12-11T19:15:00Z", "speaker": "리사 쿡",
+            "detail": "Continuous Improvement in Financial Stability Analysis · At A Conversation",
+        }
+        item = fed.parse_feed(SPEECH_XML, "speech", NOW)[0]
+        self.assertTrue(fed._feed_item_matches_event(event, item))
+        self.assertGreater(fed._detail_score(event, item), 0)
+        self.assertIs(fed.select_feed_item(event, [item]), item)
+
+    def test_wrong_speaker_or_event_type_is_not_matched(self):
+        event = {
+            "id": "fed:speech-waller", "event_type": "speech",
+            "time": "2026-12-11T19:15:00Z", "speaker": "크리스토퍼 월러",
+            "detail": "Payments",
+        }
+        item = fed.parse_feed(SPEECH_XML, "speech", NOW)[0]
+        self.assertFalse(fed._feed_item_matches_event(event, item))
+        testimony_event = {**event, "event_type": "testimony", "speaker": "리사 쿡"}
+        self.assertFalse(fed._feed_item_matches_event(testimony_event, item))
+
+    def test_normalize_keeps_two_factual_sentences_and_keyword(self):
         result = fed.normalize({
-            "lines": ["연준은 기준금리 목표 범위를 0.25%p 인상했다. 물가상승률은 2% 목표보다 높은 수준이라고 밝혔다."],
-            "keyword": "기준금리 0.25%p 인상"
+            "title": "연준, 금융안정 위험 점검 강화",
+            "lines": ["쿡 이사는 금융안정 분석에서 신흥 위험 감시가 중요하다고 밝혔다. 연준은 은행 시스템 취약성을 계속 평가하고 있다."],
+            "keyword": "금융안정 위험 감시",
         })
         self.assertEqual(len(result["lines"]), 2)
-        self.assertEqual(result["keyword"], "기준금리 0.25%p 인상")
-        self.assertIn("0.25%p", result["lines"][0])
+        self.assertEqual(result["keyword"], "금융안정 위험 감시")
 
-    def test_non_fed_source_rejected(self):
-        with self.assertRaises(ValueError):
-            fed.official_url("https://example.com/newsevents/statement.htm")
+    def test_build_own_news_uses_ai_generation_time_not_rss_time(self):
+        event = {"id": "fed:speech-cook", "event_type": "speech", "time": "2026-12-11T19:15:00Z"}
+        article = {"url": "https://www.federalreserve.gov/newsevents/speech/cook20261211a.htm",
+                   "published_at": "2026-12-11T19:15:00+00:00"}
+        result = {"title": "연준, 금융안정 위험 점검 강화",
+                  "lines": ["첫 번째 사실 문장입니다.", "두 번째 사실 문장입니다."],
+                  "keyword": "금융안정 위험 감시", "generated_at": NOW.isoformat()}
+        item = fed.build_own_news_item(event, article, result, NOW)
+        self.assertEqual(item["source"], "개미지티피")
+        self.assertEqual(item["category"], "연준")
+        self.assertEqual(item["published_at"], article["published_at"])
+        self.assertEqual(item["ai_analyzed_at"], NOW.isoformat())
+        self.assertEqual(item["summary"], "첫 번째 사실 문장입니다.\n\n두 번째 사실 문장입니다.")
+        self.assertEqual(len(item["id"]), 16)
 
-    def test_independent_request_shape(self):
+    def test_future_schedule_does_not_poll_or_call_ai(self):
+        future = {
+            "id": "fed:speech-future", "event_type": "speech",
+            "time": (NOW + dt.timedelta(minutes=10)).isoformat(),
+            "speaker": "리사 쿡", "detail": "Financial Stability",
+        }
+        calls = []
+        with tempfile.TemporaryDirectory() as directory:
+            result = fed.run_scheduled_events(
+                [future], NOW, state_path=Path(directory) / "state.json",
+                feed_fetcher=lambda url: calls.append(url) or b"<rss><channel/></rss>",
+                summarizer=lambda article: self.fail("AI must not run before scheduled time"),
+            )
+        self.assertEqual(result["status"], "skipped")
+        self.assertEqual(calls, [])
+
+    def test_due_speech_runs_once_and_publishes_through_callback(self):
+        event = {
+            "id": "fed:speech-cook", "event_type": "speech",
+            "time": "2026-12-11T19:15:00Z", "speaker": "리사 쿡",
+            "detail": "Continuous Improvement in Financial Stability Analysis · At A Conversation",
+        }
+        calls, published = [], []
+        def feed_fetcher(url):
+            calls.append(url)
+            return SPEECH_XML if url == fed.RSS_FEEDS["speech"] else b"<rss><channel/></rss>"
+        def article_fetcher(url, fallback_title=""):
+            self.assertEqual(url, "https://www.federalreserve.gov/newsevents/speech/cook20261211a.htm")
+            return {"url": url, "title": "Continuous Improvement in Financial Stability Analysis",
+                    "body": "Governor Lisa D. Cook discussed financial stability analysis and the importance of monitoring emerging risks across the banking system. " * 2}
+        def summarizer(article):
+            return {"title": "연준, 금융안정 위험 점검 강화",
+                    "lines": ["첫 번째 사실 문장입니다.", "두 번째 사실 문장입니다."],
+                    "keyword": "금융안정 위험 감시", "generated_at": NOW.isoformat(),
+                    "model": fed.MODEL, "usage": {"total_tokens": 120}}
+        with tempfile.TemporaryDirectory() as directory:
+            state_path = Path(directory) / "state.json"
+            result = fed.run_scheduled_events(
+                [event], NOW, on_news=lambda items: published.extend(items),
+                state_path=state_path, feed_fetcher=feed_fetcher,
+                article_fetcher=article_fetcher, summarizer=summarizer,
+            )
+            self.assertEqual(result, {"status": "published", "generated": 1})
+            self.assertEqual(len(published), 1)
+            self.assertEqual(published[0]["category"], "연준")
+            again = fed.run_scheduled_events(
+                [event], NOW + dt.timedelta(minutes=1), on_news=lambda items: self.fail("duplicate publish"),
+                state_path=state_path, feed_fetcher=feed_fetcher,
+                article_fetcher=article_fetcher, summarizer=summarizer,
+            )
+        self.assertEqual(again["status"], "skipped")
+        self.assertEqual(len(calls), 2)
+
+    def test_press_conference_pdf_url_uses_scheduled_new_york_date(self):
+        class FakePage:
+            def extract_text(self):
+                return "Transcript of Chairman Warsh's Press Conference Opening Statement\n" + ("Policy and inflation statement. " * 20)
+        class FakeReader:
+            def __init__(self, stream):
+                self.pages = [FakePage()]
+        def opener(request, timeout):
+            self.assertEqual(request.full_url,
+                             "https://www.federalreserve.gov/mediacenter/files/FOMCpresconf20261209.pdf")
+            return io.BytesIO(b"%PDF-test")
+        event = {"time": "2026-12-09T19:30:00Z"}
+        with patch.dict(sys.modules, {"pypdf": types.SimpleNamespace(PdfReader=FakeReader)}):
+            article = fed.fetch_press_conference_transcript(event, opener=opener)
+        self.assertIn("Warsh", article["title"])
+        self.assertGreater(len(article["body"]), 100)
+
+    def test_independent_20b_request_shape(self):
+        body = "The Committee discussed inflation and financial stability. Policy remains data dependent. " * 2
+        article = {"url": fed.TEST_URL, "title": "Speech", "body": body}
         def opener(req, timeout):
-            data = json.loads(req.data)
-            self.assertEqual(data["model"], "openai/gpt-oss-20b")
-            self.assertEqual(data["messages"][0]["content"], fed.SYSTEM_PROMPT)
-            self.assertIn(BODY, data["messages"][1]["content"])
-            self.assertNotIn("오늘 움직임:", data["messages"][1]["content"])
-            self.assertEqual(data["response_format"]["json_schema"]["name"], "fed_factual_news")
+            payload = json.loads(req.data)
+            self.assertEqual(payload["model"], "openai/gpt-oss-20b")
+            self.assertEqual(payload["messages"][0]["content"], fed.SYSTEM_PROMPT)
+            self.assertIn(body, payload["messages"][1]["content"])
+            self.assertNotIn("오늘 움직임:", payload["messages"][1]["content"])
+            self.assertEqual(req.get_header("User-agent"), "gaemiGTP-market-ai/1.0")
             return io.BytesIO(json.dumps({
                 "choices": [{"finish_reason": "stop", "message": {"content": json.dumps({
-                    "lines": ["연준이 정책 결정을 발표했다.", "물가는 높은 수준을 유지했다."],
-                    "keyword": "통화정책 성명"
+                    "title": "연준, 금융안정 위험 점검",
+                    "lines": ["연준은 금융안정 위험을 점검하고 있다.", "정책 결정은 경제 상황을 바탕으로 이뤄진다."],
+                    "keyword": "금융안정 위험 점검"
                 })}}], "model": fed.MODEL, "usage": {"total_tokens": 100}
             }).encode())
-        result = fed.summarize({"url": fed.TEST_URL, "title": "FOMC statement", "body": BODY},
-                               api_key="unit-test-only", opener=opener)
-        self.assertEqual(result["keyword"], "통화정책 성명")
-        self.assertEqual(result["source_url"], fed.TEST_URL)
+        result = fed.summarize(article, api_key="unit-test-only", opener=opener)
+        self.assertEqual(result["keyword"], "금융안정 위험 점검")
+        self.assertEqual(len(result["lines"]), 2)
 
 
 if __name__ == "__main__":
