@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/verify_featured_after_restart_20261130.py","request_id":"usquote-origin-verify-20261209","timeout":180}
