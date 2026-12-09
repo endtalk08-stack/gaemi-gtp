@@ -53,6 +53,27 @@
     }
     return out;
   }
+  function marketOwnTagsByCard(items, now = Date.now()) {
+    const out = {};
+    const fresh = (Array.isArray(items) ? items : [])
+      .filter(item => item && item.source === '개미지티피' && item.ai?.market === true && item.status === 'ok')
+      .map(item => ({ item, at: Date.parse(item.generated_at || item.ai_analyzed_at) }))
+      .filter(row => Number.isFinite(row.at) && now - row.at <= MAX_AGE_MS && now - row.at >= -300000)
+      .sort((a, b) => b.at - a.at);
+    for (const { item } of fresh) {
+      const tag = String(item.keyword || (item.issues || [])[0] || '').replace(/^#+/, '').trim();
+      if (!tag) continue;
+      const ids = new Set((Array.isArray(item.markets) ? item.markets : [])
+        .flatMap(name => MARKET_CARDS[String(name || '').trim()] || []));
+      for (const id of ids) {
+        const list = out[id] || (out[id] = []);
+        if (!list.some(entry => entry.tag === tag) && list.length < MAX_TAGS) {
+          list.push({ tag, at: item.generated_at || item.ai_analyzed_at, timeKind: 'analysis' });
+        }
+      }
+    }
+    return out;
+  }
   async function loadAi() {
     try {
       const response = await fetch('/news/ai/us/market', { cache: 'no-store' });
@@ -95,17 +116,25 @@
 
   async function refresh() {
     const feed = window.GaemiGTPUsMacroNews;
-    if (!feed?.load) return;
-    let macro = {};
-    try { macro = tagsByCard(await feed.load()); } catch (_) {}
+    let macro = {}, own = {};
+    try { if (feed?.load) macro = tagsByCard(await feed.load()); } catch (_) {}
+    try {
+      const ownFeed = window.GaemiGTPUsMarketOwnNews;
+      if (ownFeed?.load) {
+        await ownFeed.load();
+        own = marketOwnTagsByCard(ownFeed.newsItems?.() || []);
+      }
+    } catch (_) {}
     const ai = await loadAi();
     latest = {};
-    for (const id of new Set([...Object.keys(macro), ...Object.keys(ai)])) latest[id] = [...(ai[id] || []), ...(macro[id] || [])];
+    for (const id of new Set([...Object.keys(own), ...Object.keys(ai), ...Object.keys(macro)])) {
+      latest[id] = [...(own[id] || []), ...(ai[id] || []), ...(macro[id] || [])];
+    }
     paint();
   }
 
   window.addEventListener('gaemi:widget-change', () => { paint(); void refresh(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
   window.setInterval(() => { if (!document.hidden) void refresh(); }, 60000);
-  window.GaemiGTPMarketTags = { refresh, paint, tagsByCard, aiTagsByCard };
+  window.GaemiGTPMarketTags = { refresh, paint, tagsByCard, aiTagsByCard, marketOwnTagsByCard };
 }());

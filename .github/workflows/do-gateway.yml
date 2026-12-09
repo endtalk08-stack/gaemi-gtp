@@ -41,7 +41,7 @@ jobs:
           req=({'operation':'status'} if os.environ['GITHUB_EVENT_NAME']=='workflow_dispatch'
                else json.loads(pathlib.Path('.github/do-gateway/request.json').read_text()))
           op=req.get("operation")
-          if op not in ("status","logs","restart","disable-tradingview-news-autostart","stop-tradingview-news","enable-tradingview-news","link-news-r2-env","deploy","run","upgrade","enable-timer","enable-top20-api","enable-top20-https","remove-render-price-relay","kiwoom-verify","kiwoom-daily-backfill","alpaca-price-remove","alpaca-news-verify","cleanup","set-google-translation-key"):
+          if op not in ("status","logs","restart","disable-tradingview-news-autostart","stop-tradingview-news","enable-tradingview-news","link-news-r2-env","deploy","run","upgrade","enable-timer","install-market-own-news","enable-top20-api","enable-top20-https","remove-render-price-relay","kiwoom-verify","kiwoom-daily-backfill","alpaca-price-remove","alpaca-news-verify","cleanup","set-google-translation-key"):
               raise ValueError("invalid operation")
           allowed={
               "status":{"operation"},
@@ -61,6 +61,7 @@ jobs:
               "restart":{"operation","unit"},
               "enable-timer":{"operation","unit"},
               "deploy":{"operation","path","target"},
+              "install-market-own-news":{"operation"},
               "run":{"operation","path","request_id","timeout"},
               "kiwoom-daily-backfill":{"operation","path","request_id","timeout"},
               "upgrade":{"operation","path"},
@@ -79,7 +80,10 @@ jobs:
           out={"operation":op,"arg1":"","arg2":"","arg3":"","source":"",
                "post_action":"","market_timer_source":"","market_timer_sha":"",
                "market_service_source":"","market_service_sha":"",
-               "news_timer_source":"","news_timer_sha":""}
+               "news_timer_source":"","news_timer_sha":"",
+               "market_own_backend_source":"","market_own_backend_sha":"",
+               "market_own_service_source":"","market_own_service_sha":"",
+               "market_own_timer_source":"","market_own_timer_sha":""}
           if op in ("logs","restart","enable-timer"):
               u=req["unit"]
               if not isinstance(u,str) or not re.fullmatch(r'gaemigtp-[A-Za-z0-9_.@-]{1,100}\.(service|timer)',u):
@@ -135,6 +139,18 @@ jobs:
                   out[key+"_source"]=path2
                   out[key+"_sha"]=subprocess.check_output(["git","hash-object","--",path2],text=True).strip()
               out["post_action"]=post_action
+          if op=="install-market-own-news":
+              sources={
+                  "market_own_backend": "backend/us_market_own_news.py",
+                  "market_own_service": "ops/systemd/gaemigtp-us-market-own-news.service",
+                  "market_own_timer": "ops/systemd/gaemigtp-us-market-own-news.timer",
+              }
+              for key,path2 in sources.items():
+                  p2=pathlib.Path(path2)
+                  if not p2.is_file() or p2.is_symlink() or p2.stat().st_size>256000:
+                      raise ValueError("market own-news source missing or too large: "+path2)
+                  out[key+"_source"]=path2
+                  out[key+"_sha"]=subprocess.check_output(["git","hash-object","--",path2],text=True).strip()
           with open(os.environ["GITHUB_OUTPUT"],"a") as f:
               for k,v in out.items():
                   f.write(k+'='+v+'\n')
@@ -176,14 +192,28 @@ jobs:
           MARKET_SERVICE_SHA: ${{ steps.request.outputs.market_service_sha }}
           NEWS_TIMER_SOURCE: ${{ steps.request.outputs.news_timer_source }}
           NEWS_TIMER_SHA: ${{ steps.request.outputs.news_timer_sha }}
+          MARKET_OWN_BACKEND_SOURCE: ${{ steps.request.outputs.market_own_backend_source }}
+          MARKET_OWN_BACKEND_SHA: ${{ steps.request.outputs.market_own_backend_sha }}
+          MARKET_OWN_SERVICE_SOURCE: ${{ steps.request.outputs.market_own_service_source }}
+          MARKET_OWN_SERVICE_SHA: ${{ steps.request.outputs.market_own_service_sha }}
+          MARKET_OWN_TIMER_SOURCE: ${{ steps.request.outputs.market_own_timer_source }}
+          MARKET_OWN_TIMER_SHA: ${{ steps.request.outputs.market_own_timer_sha }}
         run: |
           set -euo pipefail
           SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=12)
-          if [[ -n "$SOURCE" ]]; then
-            ssh "${SSH_OPTS[@]}" gaemi-deploy@"$DO_HOST" 'install -d -m 0700 "$HOME/.gaemi-gateway"'
-            scp "${SSH_OPTS[@]}" "$SOURCE" gaemi-deploy@"$DO_HOST":.gaemi-gateway/payload
+          if [[ "$ACTION" == "install-market-own-news" ]]; then
+            ssh "${SSH_OPTS[@]}" gaemi-deploy@"$DO_HOST" 'install -d -m 0700 "$HOME/.gaemi-gateway/market-own-news"'
+            scp "${SSH_OPTS[@]}" "$MARKET_OWN_BACKEND_SOURCE" gaemi-deploy@"$DO_HOST":.gaemi-gateway/market-own-news/us_market_own_news.py
+            scp "${SSH_OPTS[@]}" "$MARKET_OWN_SERVICE_SOURCE" gaemi-deploy@"$DO_HOST":.gaemi-gateway/market-own-news/gaemigtp-us-market-own-news.service
+            scp "${SSH_OPTS[@]}" "$MARKET_OWN_TIMER_SOURCE" gaemi-deploy@"$DO_HOST":.gaemi-gateway/market-own-news/gaemigtp-us-market-own-news.timer
+            ssh "${SSH_OPTS[@]}" gaemi-deploy@"$DO_HOST" sudo -n /usr/local/sbin/gaemi-do-gateway "$ACTION" "$MARKET_OWN_BACKEND_SHA" "$MARKET_OWN_SERVICE_SHA" "$MARKET_OWN_TIMER_SHA"
+          else
+            if [[ -n "$SOURCE" ]]; then
+              ssh "${SSH_OPTS[@]}" gaemi-deploy@"$DO_HOST" 'install -d -m 0700 "$HOME/.gaemi-gateway"'
+              scp "${SSH_OPTS[@]}" "$SOURCE" gaemi-deploy@"$DO_HOST":.gaemi-gateway/payload
+            fi
+            ssh "${SSH_OPTS[@]}" gaemi-deploy@"$DO_HOST" sudo -n /usr/local/sbin/gaemi-do-gateway "$ACTION" ${ARG1:+"$ARG1"} ${ARG2:+"$ARG2"} ${ARG3:+"$ARG3"}
           fi
-          ssh "${SSH_OPTS[@]}" gaemi-deploy@"$DO_HOST" sudo -n /usr/local/sbin/gaemi-do-gateway "$ACTION" ${ARG1:+"$ARG1"} ${ARG2:+"$ARG2"} ${ARG3:+"$ARG3"}
           if [[ "$POST_ACTION" == "apply-ai-schedule" ]]; then
             ssh "${SSH_OPTS[@]}" gaemi-deploy@"$DO_HOST" 'install -d -m 0700 "$HOME/.gaemi-gateway"'
             scp "${SSH_OPTS[@]}" "$MARKET_TIMER_SOURCE" gaemi-deploy@"$DO_HOST":.gaemi-gateway/market-ai.timer

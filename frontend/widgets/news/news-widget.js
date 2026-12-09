@@ -341,7 +341,7 @@
     return name ? name + ' ' + comparison : label;
   }
   function prepareOwnFlash(item) {
-    if (!item || item.source !== '개미지티피' || item.ai?.alpaca) return item;
+    if (!item || item.source !== '개미지티피' || item.ai?.alpaca || item.ai?.market) return item;
     const summary = String(item.summary || '').trim();
     const copy = { ...item, issues: ownNewsIssues(item, summary) };
     if (!summary) return copy;
@@ -386,6 +386,7 @@
       body: String(raw.article_body || raw.content || raw.body || ''),
       time: String(raw.time || ''), published_at: String(raw.published_at || raw.publishedAt || raw.pubDate || raw.date || ''),
       source: String(raw.source || raw.publisher || ''),
+      provider: String(raw.provider || ''),
       url: typeof raw.url === 'string' && /^https:\/\//.test(raw.url) ? raw.url : '',
       tickers: Array.isArray(raw.tickers) ? raw.tickers.filter(x=>typeof x === 'string').slice(0,20) : [],
       issues: Array.isArray(raw.issues) ? raw.issues.filter(x=>typeof x === 'string').slice(0,20) : [],
@@ -402,17 +403,21 @@
     }).format(date);
   }
   function timeText(item) {
-    if (item?.ai?.alpaca) return alpacaAnalysisTimeText(item);
+    if (item?.ai?.alpaca || item?.ai?.marketOwn) return alpacaAnalysisTimeText(item);
     if (item.time) return item.time;
     if (!item.published_at) return '';
     const date=new Date(item.published_at);
     if (Number.isNaN(date.getTime())) return '';
     return new Intl.DateTimeFormat('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Seoul'}).format(date);
   }
-  // Real articles: setItems() news plus translated US macro headlines (연준·백악관·경제지표).
+  // Real articles: existing macro headlines plus the separate RSS market own-news feed.
   const macro = () => window.GaemiGTPUsMacroNews;
+  const marketOwn = () => window.GaemiGTPUsMarketOwnNews;
   function currentItems() {
-    const extra = (macro()?.newsItems() || []).map(prepareOwnFlash);
+    const extra = [
+      ...(macro()?.newsItems() || []).map(prepareOwnFlash),
+      ...(marketOwn()?.newsItems() || [])
+    ];
     return extra.length ? [...items, ...extra].sort((a,b)=>(Date.parse(b.published_at)||0)-(Date.parse(a.published_at)||0)) : items;
   }
   // Bare metric labels are not news unless the article supplies meaningful content.
@@ -443,7 +448,7 @@
     return mainOf(item) === selected && (!sub || subOf(item) === sub);
   }
   function listTimeText(item) {
-    if (item?.ai?.alpaca) return alpacaAnalysisTimeText(item);
+    if (item?.ai?.alpaca || item?.ai?.marketOwn) return alpacaAnalysisTimeText(item);
     const candidates = [item.published_at, item.publishedAt, item.pubDate, item.date];
     for (const value of candidates) {
       if (!value) continue;
@@ -489,7 +494,7 @@
       </div>
     </button>`;
   }
-  const stamp = item => Date.parse(item.published_at) || 0;
+  const stamp = item => Date.parse(item?.ai?.marketOwn ? item.ai_analyzed_at : item.published_at) || 0;
   function allRows() {
     return [...currentItems().filter(matches), ...aiItems()].sort((a,b)=>stamp(b)-stamp(a));
   }
@@ -667,7 +672,7 @@
       const health = await healthResponse.json();
       if (health?.status !== 'ok') throw new Error('음성 엔진이 준비되지 않았습니다.');
       if (!broadcast.running || broadcast.session !== session) return;
-      await Promise.all([ai()?.load?.(), macro()?.load?.()]);
+      await Promise.all([ai()?.load?.(), macro()?.load?.(), marketOwn()?.load?.()]);
       if (!broadcast.running || broadcast.session !== session) return;
       const rows = allBroadcastRows();
       if (mode === 'current') {
@@ -730,12 +735,22 @@
       scanIncomingNews();
     });
   }
+  let marketOwnRefreshTimer = null;
+  function refreshMarketOwn() {
+    const load = marketOwn()?.load?.();
+    if (load) Promise.resolve(load).then(() => {
+      if (detailId===null && widget()) render();
+      scanIncomingNews();
+    }).catch(() => {});
+  }
   function syncAiRefresh() {
     const active = Boolean(widget());
     if (active && !aiRefreshTimer) aiRefreshTimer = setInterval(refreshAi, 60000);
     if (active && !macroRefreshTimer) macroRefreshTimer = setInterval(refreshMacro, 30000);
+    if (active && !marketOwnRefreshTimer) marketOwnRefreshTimer = setInterval(refreshMarketOwn, 30000);
     if (!active && aiRefreshTimer) { clearInterval(aiRefreshTimer); aiRefreshTimer = null; }
     if (!active && macroRefreshTimer) { clearInterval(macroRefreshTimer); macroRefreshTimer = null; }
+    if (!active && marketOwnRefreshTimer) { clearInterval(marketOwnRefreshTimer); marketOwnRefreshTimer = null; }
   }
 
   // Every 대분류 shows the same 소분류 block (fixed height, so the list never jumps);
@@ -918,7 +933,7 @@
       <div class="gnw-detail-card">
         ${`<h3 class="gnw-detail-title${isAiNews ? ' gnw-ai-detail-body' : ''}">${escape(isAiNews ? (item.body || item.summary || item.title) : item.title)}</h3>`}
         <div class="gnw-meta">
-          ${item.source ? `<span class="gnw-detail-source">${escape(item.source)}</span>` : '<span></span>'}
+          ${item.source ? `<span class="gnw-detail-source">${escape(item.source)}${item.ai?.marketOwn && item.provider ? ' · ' + escape(item.provider) : ''}</span>` : '<span></span>'}
           ${detailTime || !item.ai?.alpaca ? `<time class="gnw-time">${escape(detailTime)}</time>` : ''}
         </div>
       </div>
@@ -935,12 +950,16 @@
     if(!host)return;
     if(detailId !== null)renderDetail(host);else renderList(host);
   }
-  function mount() { render(); refreshAi(); refreshMacro(); syncAiRefresh(); ai()?.loadIntros?.(); }
-  // Intros arrive after the first paint; refresh an open detail view.
+  function mount() { render(); refreshAi(); refreshMacro(); refreshMarketOwn(); syncAiRefresh(); ai()?.loadIntros?.(); }
+  // Intros and market RSS news arrive independently; neither feed replaces the other.
   window.addEventListener('gaemi:us-company-intros',()=>{ if(detailId !== null) render(); });
   window.addEventListener('gaemi:us-news-ai', () => {
     // The AI loader dispatches this event as soon as its data changes. Refresh the
     // visible feed first; drainBroadcastQueue then gives the browser a paint window.
+    if (detailId === null && widget()) render();
+    scanIncomingNews();
+  });
+  window.addEventListener('gaemi:market-own-news', () => {
     if (detailId === null && widget()) render();
     scanIncomingNews();
   });

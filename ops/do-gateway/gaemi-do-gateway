@@ -218,6 +218,67 @@ case "$action" in
       echo "GAEMI_SERVICE_RESTARTED=$1"
     fi
     ;;
+  install-market-own-news)
+    [[ $# == 3 ]] || fail "market_own_news_requires_three_shas"
+    valid_sha "$1" && valid_sha "$2" && valid_sha "$3" || fail "invalid_market_own_news_sha"
+    bundle=/home/gaemi-deploy/.gaemi-gateway/market-own-news
+    backend_payload="$bundle/us_market_own_news.py"
+    service_payload="$bundle/gaemigtp-us-market-own-news.service"
+    timer_payload="$bundle/gaemigtp-us-market-own-news.timer"
+    for payload in "$backend_payload" "$service_payload" "$timer_payload"; do
+      [[ -f "$payload" && ! -L "$payload" ]] || fail "market_own_news_payload_missing_or_unsafe"
+    done
+    [[ "$(blob_sha "$backend_payload")" == "$1" ]] || fail "market_own_news_backend_sha_mismatch"
+    [[ "$(blob_sha "$service_payload")" == "$2" ]] || fail "market_own_news_service_sha_mismatch"
+    [[ "$(blob_sha "$timer_payload")" == "$3" ]] || fail "market_own_news_timer_sha_mismatch"
+    [[ -f "$envfile" && -f /var/lib/gaemigtp-news/r2.env ]] || fail "market_own_news_environment_missing"
+    id gaemigtp-news >/dev/null || fail "service_user_missing"
+    [[ -d "$app/backend" ]] || fail "backend_directory_missing"
+    [[ ! -L "$app/backend/us_market_own_news.py" ]] || fail "market_own_news_backend_symlink"
+    for unit in gaemigtp-us-market-own-news.service gaemigtp-us-market-own-news.timer; do
+      [[ ! -L "/etc/systemd/system/$unit" ]] || fail "market_own_news_unit_symlink:$unit"
+      [[ ! -e "/etc/systemd/system/$unit" || -f "/etc/systemd/system/$unit" ]] || fail "market_own_news_unit_not_file:$unit"
+    done
+    exec 8>/run/lock/gaemi-gateway.lock
+    flock -n 8 || fail "concurrent_operation"
+    stamp=$(date -u +%Y%m%dT%H%M%S)
+    install -d -o root -g root -m 0700 /var/backups/gaemi-gateway
+    if [[ -f "$app/backend/us_market_own_news.py" ]]; then
+      cp -p -- "$app/backend/us_market_own_news.py" "/var/backups/gaemi-gateway/us_market_own_news.py.$stamp.before"
+    fi
+    if [[ -f /etc/systemd/system/gaemigtp-us-market-own-news.service ]]; then
+      cp -p -- /etc/systemd/system/gaemigtp-us-market-own-news.service "/var/backups/gaemi-gateway/gaemigtp-us-market-own-news.service.$stamp.before"
+    fi
+    if [[ -f /etc/systemd/system/gaemigtp-us-market-own-news.timer ]]; then
+      cp -p -- /etc/systemd/system/gaemigtp-us-market-own-news.timer "/var/backups/gaemi-gateway/gaemigtp-us-market-own-news.timer.$stamp.before"
+    fi
+    tmp_backend=$(mktemp "$app/backend/.market-own-news.XXXXXXXX")
+    tmp_service=$(mktemp /etc/systemd/system/.market-own-news-service.XXXXXXXX)
+    tmp_timer=$(mktemp /etc/systemd/system/.market-own-news-timer.XXXXXXXX)
+    trap 'rm -f "$tmp_backend" "$tmp_service" "$tmp_timer"' EXIT
+    install -o root -g root -m 0644 -- "$backend_payload" "$tmp_backend"
+    install -o root -g root -m 0644 -- "$service_payload" "$tmp_service"
+    install -o root -g root -m 0644 -- "$timer_payload" "$tmp_timer"
+    [[ "$(blob_sha "$tmp_backend")" == "$1" ]] || fail "market_own_news_backend_install_sha_mismatch"
+    [[ "$(blob_sha "$tmp_service")" == "$2" ]] || fail "market_own_news_service_install_sha_mismatch"
+    [[ "$(blob_sha "$tmp_timer")" == "$3" ]] || fail "market_own_news_timer_install_sha_mismatch"
+    /opt/gaemigtp-news/venv/bin/python -m py_compile "$tmp_backend"
+    mv -f -- "$tmp_backend" "$app/backend/us_market_own_news.py"
+    mv -f -- "$tmp_service" /etc/systemd/system/gaemigtp-us-market-own-news.service
+    mv -f -- "$tmp_timer" /etc/systemd/system/gaemigtp-us-market-own-news.timer
+    trap - EXIT
+    systemctl daemon-reload
+    systemctl enable --now gaemigtp-us-market-own-news.timer
+    systemctl is-enabled --quiet gaemigtp-us-market-own-news.timer || fail "market_own_news_timer_not_enabled"
+    systemctl is-active --quiet gaemigtp-us-market-own-news.timer || fail "market_own_news_timer_not_active"
+    grep -Fq 'OnUnitActiveSec=5min' /etc/systemd/system/gaemigtp-us-market-own-news.timer || fail "market_own_news_interval_invalid"
+    grep -Fq 'ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_market_own_news' /etc/systemd/system/gaemigtp-us-market-own-news.service || fail "market_own_news_service_command_invalid"
+    echo "GAEMI_MARKET_OWN_NEWS_BACKEND_INSTALLED=$1"
+    echo "GAEMI_MARKET_OWN_NEWS_SERVICE_INSTALLED=$2"
+    echo "GAEMI_MARKET_OWN_NEWS_TIMER_INSTALLED=$3"
+    echo "GAEMI_MARKET_OWN_NEWS_TIMER_ENABLED=1"
+    echo "GAEMI_EXISTING_MARKET_AI_AND_NEWS_UNITS=UNCHANGED"
+    ;;
   deploy)
     [[ $# == 2 ]] || fail "deploy_requires_destination_and_sha"
     dest="$1"
