@@ -1,3 +1,5 @@
 {
-  "operation": "status"
+  "operation": "deploy",
+  "target": "backend/us_macro_news.py",
+  "path": "backend/us_macro_news.py"
 }
