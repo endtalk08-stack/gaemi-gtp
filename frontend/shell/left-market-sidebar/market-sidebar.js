@@ -540,7 +540,7 @@
         label.title = label.textContent;
         const change = document.createElement('span');
         change.className = 'industry-map-sector-change';
-        const sectorChangeText = (isAfterHoursClose(etfQuote) ? '종가 ' : '') + formatChange(sectorPct);
+        const sectorChangeText = formatChange(sectorPct);
         change.textContent = sectorChangeText;
         trackChange('sector:' + sector.key, sectorPct, heading);
         heading.append(label, change);
@@ -577,7 +577,7 @@
           if (stock.hideChange !== true || live) {
             const stockChange = document.createElement('span');
             stockChange.className = 'industry-map-stock-change';
-            const stockChangeText = (isAfterHoursClose(live || stock) ? '종가 ' : '') + formatChange(pct);
+            const stockChangeText = formatChange(pct);
             stockChange.textContent = stockChangeText;
             stockTile.append(stockChange);
           }
