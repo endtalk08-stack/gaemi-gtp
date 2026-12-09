@@ -114,6 +114,43 @@ class FedCalendarScheduleTest(unittest.TestCase):
         self.assertEqual([item["id"] for item in combined], ["tv:rate", "fed:press"])
 
 
+
+
+
+class FedCalendarRunTest(unittest.TestCase):
+    def test_official_events_publish_to_existing_calendar_without_news_generation(self):
+        now = dt.datetime(2026, 12, 10, 12, 0, tzinfo=dt.timezone.utc)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state_path = Path(tmp.name) / "state.json"
+        press_time = "2026-12-09T19:30:00Z"
+        job.write_state({
+            "day": now.astimezone(job.KST).date().isoformat(), "requests": 0,
+            "fetched_at": now.isoformat(), "earnings_fetched_at": now.isoformat(),
+            "analyst_fetched_at": now.isoformat(), "corp_fetched_at": now.isoformat(),
+            "items": [{"id": "tv:press", "time": press_time, "title": "연준 기자회견",
+                       "importance": 2, "actual": None}],
+            "earnings": [], "corp": [],
+        }, state_path)
+        uploads = []
+        pages = [{"year": 2026, "month": 12, "html": FED_DECEMBER_HTML}]
+        job.run(
+            now, fetcher=lambda _now: self.fail("Fed schedule must not call TradingView economic API"),
+            earnings_fetcher=lambda _now, symbols=None: [],
+            analyst_fetcher=lambda: [], analyst_top100_path=Path(tmp.name) / "missing-ranking.json",
+            translate_names=lambda names: names, state_path=state_path,
+            fed_calendar_fetcher=lambda _now: pages,
+            upload=lambda payload, key: uploads.append((key, payload)),
+        )
+        calendar = next(payload for key, payload in uploads if key == job.OBJECT_KEY)
+        self.assertEqual(sum(item.get("kind") == "fed_event" for item in calendar["items"]), 4)
+        self.assertNotIn("tv:press", [item["id"] for item in calendar["items"]])
+        saved = job.read_state(state_path)
+        self.assertEqual(saved["items"][0]["id"], "tv:press")  # Keep the TradingView source state intact.
+        self.assertEqual(len(saved["fed_events"]), 4)
+        self.assertFalse(any(key == job.NEWS_KEY for key, _ in uploads))
+
+
 EARN = [
     {"symbol": "NASDAQ:NVDA", "description": "NVIDIA Corporation", "market_cap_basic": 3.6e12,
      "earnings_release_date": 1796246460, "earnings_release_time": 1, "earnings_per_share_fq": 2.68,
@@ -648,7 +685,7 @@ class AnalystTop100Test(unittest.TestCase):
                        analyst_fetcher=self.fetch, analyst_top100_path=self.ranking,
                        translate_names=lambda names:names, state_path=self.state,
                        upload=lambda payload,key:self.uploads.append((key,payload)),
-                       fed_calendar_fetcher=lambda _now: []))
+                       fed_calendar_fetcher=lambda _now: [])
 
     def test_filter_new_and_existing_only_analyst_and_refresh_rank(self):
         self.run_job()
