@@ -1,1 +1,5 @@
-{"operation":"status"}
+{
+  "operation": "deploy",
+  "path": "backend/us_alpaca_private.py",
+  "target": "backend/us_alpaca_private.py"
+}
