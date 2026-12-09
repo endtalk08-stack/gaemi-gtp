@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/test_investinglive_market_ai_20b_20261208.py",
-  "request_id": "marketai20b-live-20261210a",
-  "timeout": 900
+  "path": "backend/us_fed_own_news.py",
+  "request_id": "fed20b-live-20261210a",
+  "timeout": 180
 }
