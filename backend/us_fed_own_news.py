@@ -128,7 +128,7 @@ def sentence_parts(value):
     """Split a sentence string at sentence-ending punctuation, not decimal points."""
     if not isinstance(value, str):
         return []
-    return [part.strip() for part in re.split(r"(?<=[.!?])\\s+(?=[가-힣A-Z(])", value.strip()) if part.strip()]
+    return [part.strip() for part in re.split(r"(?<=[.!?])\s+(?=[가-힣A-Z(])", value.strip()) if part.strip()]
 
 
 def normalize(result):
