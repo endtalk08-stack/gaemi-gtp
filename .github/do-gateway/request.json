@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/update_yesterday_indicator_issue_labels_20261208.py",
-  "request_id": "updateindicator1208e",
+  "path": "ops/do-gateway/inspect_own_indicator_20261206.py",
+  "request_id": "verifyindicator1208",
   "timeout": 120
 }
