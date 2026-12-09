@@ -25,8 +25,10 @@ test('one tag: a change beats a hold', async () => {
   assert.equal(tag('투자의견', ['목표주가상향', '투자의견유지']), '목표주가상향');
   assert.equal(tag('투자의견', ['목표주가유지', '투자의견상향']), '투자의견상향');
   assert.equal(tag('투자의견', ['#목표주가하향', '#투자의견유지']), '목표주가하향');
-  assert.equal(tag('실적', ['실적', '실적예상치상회', 'EPS예상치상회']), '실적예상치상회');
+  assert.equal(tag('실적', ['실적', '실적예상치상회', 'EPS예상치상회']), 'EPS예상치상회');
   assert.equal(tag('실적', ['실적', 'EPS예상치하회', '매출예상치상회']), 'EPS예상치하회');
+  assert.equal(tag('실적', ['매출 예상치 2.1% 상회']), '매출 예상치 2.1% 상회');
+  assert.equal(tag('실적', ['실적예상치상회', 'EPS 예상치 7.3% 상회']), 'EPS 예상치 7.3% 상회');
   w.close();
 });
 
@@ -101,12 +103,12 @@ test('own tags of the last 24 hours rotate with the AI keywords', async () => {
     { id: 'b', source: '개미지티피', category: '투자의견', tickers: ['CRM'],
       issues: ['목표주가상향'], published_at: new Date(now - 30 * 3600e3).toISOString() },
     { id: 'c', source: '개미지티피', category: '실적', tickers: ['SNOW'],
-      issues: ['실적', '실적예상치상회'], published_at: new Date(now - 7200e3).toISOString() },
+      issues: ['EPS 예상치 7.3% 상회'], published_at: new Date(now - 7200e3).toISOString() },
     { id: 'd', source: '연합뉴스', category: '투자의견', tickers: ['CRM'],
       issues: ['투자의견상향'], published_at: new Date(now - 60e3).toISOString() }
   ]);
   assert.deepEqual([...w.GaemiGTPUsNewsAi.keywordsFor('CRM', now)], ['목표주가 하향']);
-  assert.deepEqual([...w.GaemiGTPUsNewsAi.keywordsFor('$SNOW', now)], ['실적예상치상회']);
+  assert.deepEqual([...w.GaemiGTPUsNewsAi.keywordsFor('$SNOW', now)], ['EPS 예상치 7.3% 상회']);
   assert.deepEqual([...w.GaemiGTPUsNewsAi.keywordsFor('NVDA', now)], []);
   w.close();
 });

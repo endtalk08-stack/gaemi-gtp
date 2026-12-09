@@ -111,6 +111,27 @@ test('Alpaca AI news displays only the AI completion time, not the source articl
   assert.equal(root.querySelector('.gnw-detail-title').textContent, '이전 뉴스 본문입니다.');
 });
 
+test('종목-실적 자체뉴스 displays one consolidated related-issue keyword', async (t) => {
+  const { root, w } = await widget(t);
+  const loader = w.GaemiGTPUsMacroNews;
+  const previous = loader.newsItems.bind(loader);
+  loader.newsItems = () => [...previous(), {
+    id: 'macro:earnings-single', category: '실적', source: '개미지티피',
+    title: '시놉시스 실적 발표', summary: '', body: '',
+    published_at: '2026-12-09T13:30:00Z', url: '', tickers: ['SNPS'],
+    issues: ['EPS 예상치 7.3% 상회'], markets: [], industries: []
+  }];
+  w.GaemiGTPNewsWidget.setItems([]);
+  root.querySelector('[data-gnw-cat="종목"]').click();
+  root.querySelector('[data-gnw-sub="실적"]').click();
+  const row = root.querySelector('[data-gnw-open="macro:earnings-single"]');
+  assert.ok(row, 'the generated earnings item remains in 종목 > 실적');
+  row.click();
+  const issueSection = [...root.querySelectorAll('.gnw-detail-section')]
+    .find(section => section.querySelector('h4')?.textContent === '관련 이슈');
+  assert.deepEqual([...issueSection.querySelectorAll('.gnw-chip')].map(chip => chip.textContent), ['EPS 예상치 7.3% 상회']);
+});
+
 test('news widget reads only newly arriving news while live mode is on', async (t) => {
   const { root, w } = await widget(t);
   const calls = [];
@@ -415,7 +436,7 @@ test('own analyst and earnings news show the complete headline and plain related
       id: 'legacy-earnings', source: '개미지티피', category: '실적',
       title: '크라우드스트라이크 실적 발표',
       summary: '크라우드스트라이크는 장 후 실적에서 EPS 0.41달러로 예상(0.36달러)보다 13.9% 높았어요. 매출은 17억 달러로 예상(16.4억 달러)보다 3.6% 높았어요. (EPS 발표 0.41달러 · 예상 0.36달러 / 매출 17억 달러 · 예상 16.4억 달러)',
-      issues: ['#실적'], tickers: ['CRWD'], published_at: '2026-12-02T07:00:00Z'
+      issues: ['EPS 예상치 13.9% 상회'], tickers: ['CRWD'], published_at: '2026-12-02T07:00:00Z'
     }
   ]);
   const analystRow = root.querySelector('[data-gnw-open="legacy-analyst"]');
@@ -438,7 +459,7 @@ test('own analyst and earnings news show the complete headline and plain related
   earningsRow.click();
   assert.equal(root.querySelector('.gnw-article-body'), null);
   assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(n => n.textContent),
-    ['실적', '실적예상치상회', 'EPS예상치상회', '매출예상치상회']);
+    ['EPS 예상치 13.9% 상회']);
 });
 
 test('own analyst and earnings news in 뉴스 기사체 (~했다) are read the same way', async (t) => {
@@ -455,7 +476,7 @@ test('own analyst and earnings news in 뉴스 기사체 (~했다) are read the s
       id: 'news-earnings', source: '개미지티피', category: '실적',
       title: '크라우드스트라이크 실적 발표',
       summary: '크라우드스트라이크는 장 후 실적에서 EPS 0.41달러로 예상(0.36달러)보다 13.9% 높았다. 매출은 17억 달러로 예상(16.4억 달러)보다 3.6% 높았다. (EPS 발표 0.41달러 · 예상 0.36달러 / 매출 17억 달러 · 예상 16.4억 달러)',
-      issues: ['#실적'], tickers: ['CRWD'], published_at: '2026-12-02T07:00:00Z'
+      issues: ['EPS 예상치 13.9% 상회'], tickers: ['CRWD'], published_at: '2026-12-02T07:00:00Z'
     }
   ]);
   const analystRow = root.querySelector('[data-gnw-open="news-analyst"]');
@@ -478,7 +499,7 @@ test('own analyst and earnings news in 뉴스 기사체 (~했다) are read the s
   earningsRow.click();
   assert.equal(root.querySelector('.gnw-article-body'), null);
   assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(n => n.textContent),
-    ['실적', '실적예상치상회', 'EPS예상치상회', '매출예상치상회']);
+    ['EPS 예상치 13.9% 상회']);
 });
 
 test('legacy own news stays in its existing stock opinion category, not 속보', async (t) => {

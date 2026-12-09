@@ -195,6 +195,43 @@ test('macro headlines also carry 개미지티피 own news (no source link) and s
   assert.equal(requested.includes('news/stocks/us/TVNEWS.json'), false);
 });
 
+test('code-generated stock earnings news shows one consolidated issue keyword only', async () => {
+  const { onRequestGet: macro } = await import('../functions/news/macro/us.js');
+  const own = [
+    { id: 'a123456789abcdef', source: '개미지티피', category: '실적', title: '시놉시스는 장 후 실적에서 EPS 4.42달러로 예상(4.12달러)보다 7.3% 높았다. 매출은 26.1억 달러로 예상(25.6억 달러)보다 2.1% 높았다.',
+      published_at: '2026-12-09T13:30:00Z', tickers: ['SNPS'], keyword: '실적 서프라이즈',
+      issues: ['실적', '실적예상치상회', 'EPS예상치상회', '매출예상치상회'] },
+    { id: 'b123456789abcdef', source: '개미지티피', category: '실적', title: '혼합 실적 발표에서 EPS 1.74달러로 예상(1.01달러)보다 72.3% 높았다. 매출은 예상보다 낮았다.',
+      published_at: '2026-12-09T13:31:00Z', tickers: ['MIX'], keyword: '실적 서프라이즈',
+      issues: ['실적', 'EPS예상치상회', '매출예상치하회'] },
+    { id: 'c123456789abcdef', source: '개미지티피', category: '실적', title: '비교값 없는 실적 발표',
+      published_at: '2026-12-09T13:32:00Z', tickers: ['RAW'], keyword: '실적 발표', issues: ['실적'] },
+    { id: 'd123456789abcdef', source: '개미지티피', category: '투자의견', title: '증권사 목표주가 상향',
+      published_at: '2026-12-09T13:33:00Z', issues: ['목표주가상향', '투자의견유지'] },
+    { id: 'e123456789abcdef', source: 'Reuters', category: '실적', title: 'Reuters earnings report',
+      url: 'https://www.reuters.com/example', published_at: '2026-12-09T13:34:00Z', issues: ['실적', 'EPS예상치상회'] },
+    { id: 'f123456789abcdef', source: '개미지티피', category: '실적', title: 'EPS 비교 실적',
+      published_at: '2026-12-09T13:35:00Z', tickers: ['PCT'], issues: ['EPS 예상치 7.3% 상회'] },
+    { id: '7123456789abcdef', source: '개미지티피', category: '실적',
+      title: '회사는 실적에서 매출은 11억 달러로 예상(10.8억 달러)보다 2.0% 높았다.',
+      published_at: '2026-12-09T13:36:00Z', tickers: ['REV'], issues: ['실적'] }
+  ];
+  const env = { DATA_R2: { get: async key => {
+    if (key.endsWith('/MACROFEED.json')) return { json: async () => ({ ok: true, items: [] }) };
+    if (key.endsWith('/OWNNEWS.json')) return { json: async () => ({ ok: true, items: own }) };
+    return null;
+  } } };
+  const body = await (await macro({ env })).json();
+  const issueFor = id => body.items.find(row => row.id === 'macro:' + id)?.issues;
+  assert.deepEqual(issueFor('a123456789abcdef'), ['EPS 예상치 7.3% 상회']);
+  assert.deepEqual(issueFor('b123456789abcdef'), ['EPS 예상치 72.3% 상회']);
+  assert.deepEqual(issueFor('c123456789abcdef'), ['실적 발표']);
+  assert.deepEqual(issueFor('d123456789abcdef'), ['목표주가상향', '투자의견유지']);
+  assert.deepEqual(issueFor('e123456789abcdef'), ['실적', 'EPS예상치상회']);
+  assert.deepEqual(issueFor('f123456789abcdef'), ['EPS 예상치 7.3% 상회']);
+  assert.deepEqual(issueFor('7123456789abcdef'), ['매출 예상치 2.0% 상회']);
+});
+
 test('FinancialJuice only: extract factual issues, never drop an article or fall back to old tags', async () => {
   const { onRequestGet: macro } = await import('../functions/news/macro/us.js');
   const cases = [

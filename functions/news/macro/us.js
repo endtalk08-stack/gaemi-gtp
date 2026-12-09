@@ -184,6 +184,46 @@ function indicatorIssues(raw, title) {
   return result ? [name + ' ' + result] : original;
 }
 
+// Normalize generated and legacy own-earnings rows to one EPS-first display keyword.
+// Existing R2 objects stay untouched; only the Pages API response is normalized.
+function earningsIssues(raw) {
+  const original = list(raw.issues, 5, 40);
+  if (raw.source !== OWN_SOURCE || raw.category !== '실적') return original;
+  const title = text(raw.title, 500);
+  // Older R2 rows already contain the actual-vs-forecast percentage in their generated sentence.
+  // Recover it for display without rewriting the stored R2 object.
+  for (const [label, metric] of [['EPS', 'EPS'], ['매출', '매출']]) {
+    const offset = title.indexOf(metric);
+    const rest = offset >= 0 ? title.slice(offset, offset + 180) : '';
+    const sentenceEnd = rest.search(/[.!?]\s/u);
+    const sentence = sentenceEnd >= 0 ? rest.slice(0, sentenceEnd) : rest;
+    const percentage = /([\d]+(?:\.[\d]+)?)%\s*(높았다|낮았다)/u.exec(sentence);
+    if (percentage) {
+      return [label + ' 예상치 ' + percentage[1] + '% ' + (percentage[2] === '높았다' ? '상회' : '하회')];
+    }
+    if (/예상과\s*같았다/u.test(sentence)) return [label + ' 예상치 부합'];
+    const direction = /예상\([^)]*\)보다\s*(높았다|낮았다)/u.exec(sentence);
+    if (direction) return [label + ' 예상치 ' + (direction[1] === '높았다' ? '상회' : '하회')];
+  }
+
+  const tags = original.map(value => value.replace(/^#+/, '').replace(/\s+/g, '').trim());
+  const priorities = [
+    ['EPS', /^EPS예상치(?:(\d+(?:\.\d+)?%)?)?(상회|하회|부합)$/u],
+    ['매출', /^매출예상치(?:(\d+(?:\.\d+)?%)?)?(상회|하회|부합)$/u],
+    ['실적', /^실적예상치(상회|하회|부합)$/u]
+  ];
+  for (const [label, pattern] of priorities) {
+    const match = tags.map(tag => pattern.exec(tag)).find(Boolean);
+    if (match) {
+      const outcome = label === '실적' ? match[1] : match[2];
+      const percent = label !== '실적' && match[1] ? ' ' + match[1] : '';
+      return [label + ' 예상치' + percent + ' ' + outcome];
+    }
+  }
+  if (tags.includes('실적')) return ['실적 발표'];
+  return original.slice(0, 1);
+}
+
 function cleanItem(raw, names) {
   if (statisticalPost(raw)) return null;
   const title = koreanAnalystTitle(raw, text(raw?.title, 500), names);
@@ -202,7 +242,9 @@ function cleanItem(raw, names) {
     source: text(raw.source, 20) || '미국 정부',
     category: CATEGORIES.has(raw.category) ? raw.category : '정책·규제',
     // 관련 종목 / 이슈 / 시장 labelled on the server (backend/news_rules.py).
-    tickers: list(raw.tickers, 5, 12), issues: wire ? (factIssue ? [factIssue] : []) : indicatorIssues(raw, title), markets: list(raw.markets, 5, 20),
+    tickers: list(raw.tickers, 5, 12), issues: wire ? (factIssue ? [factIssue] : [])
+      : raw.source === OWN_SOURCE && raw.category === '실적' ? earningsIssues(raw) : indicatorIssues(raw, title),
+    markets: list(raw.markets, 5, 20),
     keyword: wire ? factIssue : text(raw.keyword, 20)
   };
 }

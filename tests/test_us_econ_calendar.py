@@ -321,7 +321,7 @@ class EarningsNewsTest(unittest.TestCase):
         news = [p for k, p in self.uploads if k == job.NEWS_KEY][-1]["items"]
         self.assertEqual(news[0]["title"], "크라우드스트라이크는 장 후 실적에서 EPS 0.41달러로 예상(0.36달러)보다 13.9% 높았다. 매출은 17억 달러로 예상(16.4억 달러)보다 3.6% 높았다.")
         self.assertEqual(news[0]["summary"], "")
-        self.assertEqual(news[0]["issues"], ["실적", "실적예상치상회", "EPS예상치상회", "매출예상치상회"])
+        self.assertEqual(news[0]["issues"], ["EPS 예상치 13.9% 상회"])
         self.assertEqual((news[0]["category"], news[0]["tickers"], news[0]["keyword"]), ("실적", ["CRWD"], "실적 서프라이즈"))
         self.assertEqual(news[0]["published_at"], (release + dt.timedelta(minutes=40)).isoformat())
         self.assertEqual(news[0]["event_time"], release.isoformat().replace("+00:00", "Z"))
@@ -331,6 +331,38 @@ class EarningsNewsTest(unittest.TestCase):
         self.run_at(release + dt.timedelta(minutes=60), reported)
         self.assertEqual(self.earn_calls, calls)
         self.assertEqual(len([k for k, _ in self.uploads if k == job.NEWS_KEY]), 1)
+
+
+class EarningsIssueKeywordTest(unittest.TestCase):
+    def test_eps_is_one_primary_keyword_with_percentage_and_revenue_fallback(self):
+        self.assertEqual(job.earnings_issue_tags({
+            "eps_actual": 4.42, "eps_forecast": 4.12,
+            "revenue": 11.0, "revenue_forecast": 10.0,
+        }), ["EPS 예상치 7.3% 상회"])
+        self.assertEqual(job.earnings_issue_tags({
+            "eps_actual": 1.74, "eps_forecast": 1.01,
+            "revenue": 23.4, "revenue_forecast": 23.1,
+        }), ["EPS 예상치 72.3% 상회"])
+        self.assertEqual(job.earnings_issue_tags({
+            "eps_actual": -0.7, "eps_forecast": -0.5,
+            "revenue": 11.0, "revenue_forecast": 10.0,
+        }), ["EPS 예상치 40.0% 하회"])
+        self.assertEqual(job.earnings_issue_tags({
+            "eps_actual": None, "eps_forecast": 1.1,
+            "revenue": 10.2, "revenue_forecast": 10.0,
+        }), ["매출 예상치 2.0% 상회"])
+        self.assertEqual(job.earnings_issue_tags({
+            "eps_actual": 1.1, "eps_forecast": 1.1,
+            "revenue": 12.0, "revenue_forecast": 10.0,
+        }), ["EPS 예상치 부합"])
+        self.assertEqual(job.earnings_issue_tags({
+            "eps_actual": 1.0, "eps_forecast": 0,
+            "revenue": 12.0, "revenue_forecast": 10.0,
+        }), ["EPS 예상치 상회"])
+        self.assertEqual(job.earnings_issue_tags({
+            "eps_actual": 1.0, "eps_forecast": None,
+            "revenue": None, "revenue_forecast": None,
+        }), ["실적 발표"])
 
 
 class PartialEarningsNewsTest(unittest.TestCase):
@@ -344,6 +376,7 @@ class PartialEarningsNewsTest(unittest.TestCase):
         self.assertTrue(first["title"].startswith("마벨은 장 후 실적에서 매출"))
         self.assertEqual(first["summary"], "")
         self.assertEqual(first["published_at"], now.isoformat())
+        self.assertEqual(first["issues"], ["매출 예상치 0.03% 상회"])
         later = dict(revenue_only, eps_actual="1.11")
         later_now = now + dt.timedelta(minutes=2)
         self.assertEqual(job.new_earnings([revenue_only], [later], later_now), [later])
@@ -355,7 +388,7 @@ class PartialEarningsNewsTest(unittest.TestCase):
         self.assertEqual(state["news"][0]["updated_at"], later_now.isoformat())
         self.assertIn("EPS", state["news"][0]["title"])
         self.assertEqual(state["news"][0]["summary"], "")
-        self.assertEqual(state["news"][0]["issues"], ["실적", "실적예상치상회", "EPS예상치상회", "매출예상치상회"])
+        self.assertEqual(state["news"][0]["issues"], ["EPS 예상치 0.9% 상회"])
         self.assertEqual(state["news"][0]["event_time"], revenue_only["time"])
         self.assertEqual(uploads[-1][0], job.NEWS_KEY)
 

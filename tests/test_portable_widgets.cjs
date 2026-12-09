@@ -618,14 +618,14 @@ test('news widget detail displays ticker-specific issue hashtags for analyst and
     {
       id: 'earn:mrvl', source: '개미지티피', category: '실적', title: '마벨 장 후 EPS 예상치 상회',
       summary: 'EPS와 매출이 시장 예상치를 웃돌았어요.',
-      issues: ['#실적', '#실적예상치상회', '#EPS예상치상회', '#매출예상치상회'],
+      issues: ['#EPS 예상치 13.9% 상회'],
       tickers: ['MRVL']
     }
   ]);
   const card = w.document.querySelector('[data-central-widget-id="news-feed"]');
   for (const [id, expected] of [
     ['analyst:mrvl', ['목표주가 하향', '투자의견 유지']],
-    ['earn:mrvl', ['실적', '실적예상치상회', 'EPS예상치상회', '매출예상치상회']]
+    ['earn:mrvl', ['EPS 예상치 13.9% 상회']]
   ]) {
     const row = card.querySelector('[data-gnw-open="' + id + '"]');
     assert.ok(row, id + ' article is listed in the news widget');
