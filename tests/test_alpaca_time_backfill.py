@@ -17,6 +17,13 @@ class AlpacaTimeBackfillTests(unittest.TestCase):
             ("SPCX", "재무", "2026-12-08T20:47:03+00:00"),
         )
 
+    def test_journal_recovery_batch_is_complete(self):
+        self.assertEqual(len(backfill.RECOVERY), 63)
+        self.assertEqual(
+            backfill.RECOVERY["f0a3fae384d579c4"],
+            ("PEP", "제품", "2026-12-08T20:42:56+00:00"),
+        )
+
     def make_db(self, existing=False):
         temp = tempfile.TemporaryDirectory()
         db = Path(temp.name) / "pilot.sqlite3"
