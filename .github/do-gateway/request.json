@@ -1,6 +1,3 @@
 {
-  "operation": "run",
-  "path": "ops/do-gateway/inspect_tradingview_news_units_20261201.py",
-  "request_id": "fedcalverify20261210",
-  "timeout": 300
+  "operation": "status"
 }
