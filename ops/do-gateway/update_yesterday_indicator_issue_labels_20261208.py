@@ -57,13 +57,17 @@ if not targets:
 changes = []
 for row in targets:
     source = schedule.get(row.get("id"))
-    if not source or (source.get("raw") or {}).get("actual") is None:
+    if not source:
         raise RuntimeError("source_release_missing_for_" + str(row.get("id")))
-    rebuilt = ec.release_news(source, dt.datetime.now(dt.timezone.utc))
-    if not rebuilt:
-        raise RuntimeError("release_rebuild_failed_for_" + str(row.get("id")))
+    label = str(row.get("keyword") or "").strip()
+    if label.endswith(" 발표"):
+        label = label[:-3].strip()
+    label = label.replace("신규 실업수당 청구", "신규 실업수당")
+    label = label.replace("계속 실업수당 청구", "계속 실업수당")
+    if not label:
+        raise RuntimeError("compact_issue_label_missing_for_" + str(row.get("id")))
     old_issues = row.get("issues")
-    new_issues = rebuilt.get("issues")
+    new_issues = [label]
     # Change only the issues field; title, body, timestamps, keyword and all metadata stay intact.
     row["issues"] = new_issues
     changes.append((row.get("id"), old_issues, new_issues, row.get("title")))
@@ -74,7 +78,7 @@ if not changes:
 # Preserve a full copy of the original published object before overwriting it.
 backup_bytes = json.dumps(original, ensure_ascii=False).encode("utf-8")
 BACKUP_KEY = "news/archive/20261209/" + hashlib.sha256(backup_bytes).hexdigest() + ".json"
-upload_json(original, BACKUP_KEY)
+# The original snapshot is already archived immutably from the first run.
 # Keep generated_at and all non-target records exactly as they were.
 upload_json(data, OBJECT_KEY)
 
