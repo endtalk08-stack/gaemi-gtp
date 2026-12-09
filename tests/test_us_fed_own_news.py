@@ -26,6 +26,15 @@ class FedNewsTests(unittest.TestCase):
         summary["keyword"] = ""
         self.assertEqual(len(fed.normalize(summary)["lines"]), 2)
 
+    def test_two_sentences_inside_one_array_item_are_preserved(self):
+        result = fed.normalize({
+            "lines": ["연준은 기준금리 목표 범위를 0.25%p 인상했다. 물가상승률은 2% 목표보다 높은 수준이라고 밝혔다."],
+            "keyword": "기준금리 0.25%p 인상"
+        })
+        self.assertEqual(len(result["lines"]), 2)
+        self.assertEqual(result["keyword"], "기준금리 0.25%p 인상")
+        self.assertIn("0.25%p", result["lines"][0])
+
     def test_non_fed_source_rejected(self):
         with self.assertRaises(ValueError):
             fed.official_url("https://example.com/newsevents/statement.htm")
