@@ -386,3 +386,18 @@ test('Alpaca feed is isolated and opt-in, ignores disabled, expired and duplicat
   assert.equal(added.summary,article.body);
   assert.deepEqual(added.company_profiles,{TSLA:article.company_profiles.TSLA});
 });
+
+test('own indicator labels use forecast or previous release, never fabricated forecast', async () => {
+  const { onRequestGet: macro } = await import('../functions/news/macro/us.js');
+  const base = {source:'개미지티피', category:'지표', published_at:'2026-12-08T13:30:00Z'};
+  const rows = [
+    {...base,id:'b773bad665c5c994', title:'미국 상품수지는 -1,497억 달러로 발표됐다. 이전(-1,351억 달러)보다 146억 달러(10.8%) 낮아졌다.',issues:['상품수지'],keyword:'상품수지 발표'},
+    {...base,id:'d81d86a24af5a30d', title:'미국 무역수지는 -1,203억 달러로 예상(-1,194억 달러)보다 9억 달러(0.8%) 낮았다. 이전(-1,045억 달러)보다 158억 달러(15.1%) 낮아졌다.',issues:['무역수지 -1,203억 달러 예상 하회']},
+    {...base,id:'0123456789abcde1', title:'미국 연속 실업수당 청구는 180만으로 예상(170만)보다 10만 높았다.',issues:['연속 실업수당 청구 180만 예상 상회']},
+    {...base,id:'0123456789abcde2', title:'미국 신규 실업수당 청구는 19만으로 예상과 같았다.',issues:['신규 실업수당 청구 19만 예상 부합']}
+  ];
+  const env = {DATA_R2:{get:async key=>({json:async()=>({ok:true,items:key.endsWith('/OWNNEWS.json')?rows:[]})})}};
+  const body=await (await macro({env})).json();
+  assert.deepEqual(body.items.map(r=>r.issues[0]),['상품수지 이전치 하회','무역수지 예상 하회','계속 실업수당 예상 상회','신규 실업수당 예상 부합']);
+  assert.deepEqual(body.items.map(r=>r.title), rows.map(r=>r.title));
+});

@@ -464,19 +464,23 @@ def release_news(item, now=None):
     except (TypeError, ValueError):
         keyword = short + " 발표"
     from backend import news_rules
-    # Compact 관련 이슈: indicator name + forecast comparison, without the released value.
-    # Distinguish initial and continuing jobless claims while keeping both labels short.
+    # Compact related-issue label: indicator name + forecast comparison only.
+    # Never add interpretation (e.g. deficit expansion) or released figures.
+    base = _base_name(item.get("en"))
     issue_name = {
         "Initial Jobless Claims": "신규 실업수당",
         "Continuing Jobless Claims": "계속 실업수당",
-    }.get(_base_name(item.get("en")), short)
-    word = ""
+    }.get(base, short)
     try:
         a, f = float(raw.get("actual")), float(raw.get("forecast"))
-        word = " 예상 상회" if a > f else " 예상 하회" if a < f else " 예상 부합"
+        comparison = "예상 상회" if a > f else "예상 하회" if a < f else "예상 부합"
     except (TypeError, ValueError):
-        pass
-    issues = [(issue_name + word).strip()]
+        try:
+            a, p = float(raw.get("actual")), float(raw.get("previous"))
+            comparison = "이전치 상회" if a > p else "이전치 하회" if a < p else "이전치 부합"
+        except (TypeError, ValueError):
+            comparison = "발표"
+    issues = [issue_name + " " + comparison]
     from backend import news_rules
     import hashlib
     return {

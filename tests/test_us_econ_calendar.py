@@ -376,6 +376,19 @@ class ReleaseFlashNewsTest(unittest.TestCase):
         self.assertEqual(news["source"], "개미지티피")
         self.assertTrue(all(not tag.startswith("#") for tag in news["issues"]))
 
+    def test_trade_balance_issue_uses_forecast_comparison_only(self):
+        item = {
+            "id": "goods-trade-balance",
+            "time": "2026-12-08T13:30:00Z",
+            "title": "상품수지",
+            "en": "Goods Trade Balance",
+            "raw": {"actual": -149.7, "forecast": -140.0, "previous": -135.1,
+                    "scale": "B", "unit": "USD"},
+        }
+        self.assertEqual(job.release_news(item, NOW)["issues"], ["상품수지 예상 하회"])
+        item["raw"]["forecast"] = None
+        self.assertEqual(job.release_news(item, NOW)["issues"], ["상품수지 이전치 하회"])
+
     def test_jobless_claim_issue_tags_are_short_and_distinct(self):
         cases = (
             ("Initial Jobless Claims", "신규 실업수당 청구", "신규 실업수당 예상 하회"),
