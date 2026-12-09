@@ -54,10 +54,20 @@ class EtfIndustryMapTests(unittest.TestCase):
             "symbol": "BRKB", "exchange": "NY", "name": "버크셔 해서웨이 B",
         })
 
+    def test_lng_fe_price_is_accepted_without_a_percentage(self):
+        event = {"trnm": "REAL", "data": [{
+            "type": "FE", "item": "LNG",
+            "values": {"10": "245.75", "12": ""},
+        }]}
+        self.assertEqual(
+            _parse_price_event(event, {"LNG": "NY"}),
+            {"LNG": (245.75, None, None, None)},
+        )
+
     def test_targeted_quote_fallback_uses_exact_kiwoom_codes(self):
         api._TARGETED_LIVE_QUOTES.clear()
         calls = []
-        prices = {"HD": "390.25", "CIEN": "265.50", "BRKb": "577.75"}
+        prices = {"HD": "390.25", "CIEN": "265.50", "BRKb": "577.75", "LNG": "245.75"}
 
         def read(api_id, body):
             calls.append((api_id, dict(body)))
@@ -75,7 +85,7 @@ class EtfIndustryMapTests(unittest.TestCase):
             patch.dict(api._INDUSTRY_QUOTES, {}, clear=True),
             patch.dict(api._TOP20_QUOTES, {}, clear=True),
         ):
-            self.assertEqual(api._refresh_targeted_live_quotes(force=True), 3)
+            self.assertEqual(api._refresh_targeted_live_quotes(force=True), 4)
 
             self.assertEqual(
                 calls,
@@ -83,9 +93,10 @@ class EtfIndustryMapTests(unittest.TestCase):
                     ("usa20100", {"stex_tp": "NY", "stk_cd": "HD"}),
                     ("usa20100", {"stex_tp": "NY", "stk_cd": "CIEN"}),
                     ("usa20100", {"stex_tp": "NY", "stk_cd": "BRKb"}),
+                    ("usa20100", {"stex_tp": "NY", "stk_cd": "LNG"}),
                 ],
             )
-            for symbol, expected_price in (("HD", 390.25), ("CIEN", 265.50), ("BRKB", 577.75)):
+            for symbol, expected_price in (("HD", 390.25), ("CIEN", 265.50), ("BRKB", 577.75), ("LNG", 245.75)):
                 quote = api._targeted_live_quote(symbol)
                 self.assertEqual(quote["price"], expected_price)
                 self.assertEqual(quote["change_pct"], 0.4)
@@ -93,6 +104,36 @@ class EtfIndustryMapTests(unittest.TestCase):
                 self.assertEqual(api._INDUSTRY_QUOTES[symbol]["price"], expected_price)
                 self.assertEqual(api._INDUSTRY_QUOTES[symbol]["source"], "kiwoom:rest")
             self.assertEqual(api._TOP20_QUOTES["BRKB"]["price"], 577.75)
+        api._TARGETED_LIVE_QUOTES.clear()
+
+    def test_lng_fallback_keeps_price_when_change_is_missing_only_for_lng(self):
+        api._TARGETED_LIVE_QUOTES.clear()
+        calls = []
+
+        def read(api_id, body):
+            calls.append((api_id, dict(body)))
+            return {
+                "stk_cd": body["stk_cd"], "stex_tp": "NY",
+                "cur_prc": "245.75", "flu_rt": None,
+            }
+
+        with (
+            patch.object(api, "_TARGETED_LIVE_STOCKS", {"LNG": "NY", "HD": "NY"}),
+            patch.object(industries, "_call_once", side_effect=read),
+            patch.object(api, "_validated_snapshot_change", return_value=(None, None)),
+            patch.object(api, "_INDUSTRY_SYMBOLS", frozenset({"LNG", "HD"})),
+            patch.object(api, "_TOP20_SYMBOLS", frozenset()),
+            patch.dict(api._INDUSTRY_QUOTES, {}, clear=True),
+            patch.dict(api._TOP20_QUOTES, {}, clear=True),
+        ):
+            self.assertEqual(api._refresh_targeted_live_quotes(force=True), 1)
+            self.assertEqual([body["stk_cd"] for _, body in calls], ["LNG", "HD"])
+            lng = api._targeted_live_quote("LNG")
+            self.assertEqual(lng["price"], 245.75)
+            self.assertIsNone(lng["change_pct"])
+            self.assertEqual(api._INDUSTRY_QUOTES["LNG"]["price"], 245.75)
+            self.assertNotIn("HD", api._INDUSTRY_QUOTES)
+
         api._TARGETED_LIVE_QUOTES.clear()
 
     def test_cached_targeted_quote_is_published_after_membership_initializes(self):
@@ -118,6 +159,43 @@ class EtfIndustryMapTests(unittest.TestCase):
             self.assertEqual(api._INDUSTRY_QUOTES["HD"], cached)
 
         api._TARGETED_LIVE_QUOTES.clear()
+
+    def test_lng_websocket_price_is_copied_to_featured_energy_slot(self):
+        from datetime import date
+        from backend import us_quote_change
+
+        now_ms = int(time.time() * 1000)
+        session_key = date(2026, 12, 9).isoformat()
+        source = {"items": [{
+            "key": "energy", "name": "에너지",
+            "stocks": [{"symbol": "LNG", "exchange": "NY", "name": "셰니어 에너지"}],
+        }]}
+        featured = {"energy": [
+            {"symbol": "LNG", "exchange": "NY", "name": "셰니어 에너지"},
+        ]}
+        quote = {
+            "symbol": "LNG", "exchange": "NY", "price": 245.75,
+            "change_pct": None, "kiwoom_change_pct": None,
+            "reference_close_session": session_key,
+            "received_at_ms": now_ms, "stale": False,
+            "source": "kiwoom:websocket",
+        }
+        with (
+            patch.object(api, "_get_us_industry_map", return_value=source),
+            patch.object(api, "_get_us_industry_etf_quotes", return_value=[]),
+            patch.object(api, "_get_daily_value_picks", return_value={}),
+            patch.object(api, "_get_featured_stock_rows", return_value=featured),
+            patch.object(industries, "fetch_us_bitcoin_related_stocks", return_value=[]),
+            patch.object(us_quote_change, "_session_open", return_value=True),
+            patch.object(us_quote_change, "_target", return_value=(date(2026, 12, 9), None)),
+            patch.dict(api._INDUSTRY_QUOTES, {"LNG": quote}, clear=True),
+            patch.dict(api._TOP20_QUOTES, {}, clear=True),
+        ):
+            result = api._get_us_industry_map_with_stocks("heatmap")
+        energy = next(row for row in result["items"] if row["key"] == "energy")
+        self.assertEqual(energy["featured_stocks"][0]["price"], 245.75)
+        self.assertEqual(energy["featured_stocks"][0]["source"], "kiwoom:websocket")
+        self.assertIsNone(energy["featured_stocks"][0]["change_pct"])
 
     def test_heatmap_overlaps_independent_stock_reads_and_keeps_order(self):
         barrier = threading.Barrier(3)
