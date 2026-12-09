@@ -1,1 +1,1 @@
-{"operation":"logs","unit":"gaemigtp-kiwoom-us-top20-api.service","lines":300}
+{"operation":"run","path":"ops/do-gateway/trace_missing_industry_quotes_20261208.py","request_id":"missing-quotes-20261209","timeout":60}
