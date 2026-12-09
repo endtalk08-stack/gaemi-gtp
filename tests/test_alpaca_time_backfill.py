@@ -11,6 +11,12 @@ from ops import backfill_alpaca_analysis_times as backfill
 
 
 class AlpacaTimeBackfillTests(unittest.TestCase):
+    def test_spacex_completion_time_is_in_recovery_map(self):
+        self.assertEqual(
+            backfill.RECOVERY["93009a11d400f57f"],
+            ("SPCX", "재무", "2026-12-08T20:47:03+00:00"),
+        )
+
     def make_db(self, existing=False):
         temp = tempfile.TemporaryDirectory()
         db = Path(temp.name) / "pilot.sqlite3"

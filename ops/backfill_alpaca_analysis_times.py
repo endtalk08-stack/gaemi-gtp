@@ -13,6 +13,7 @@ DB = Path("/var/lib/gaemigtp-news/alpaca-private/pilot.sqlite3")
 # reservation record (about one second before the PRIVATE_RESULT log).
 RECOVERY = {
     "97bbfb590e05fe27": ("CAT", "움직임", "2026-12-08T20:47:03+00:00"),
+    "93009a11d400f57f": ("SPCX", "재무", "2026-12-08T20:47:03+00:00"),
     "0ed256e429ecd540": ("ZS", "제품", "2026-12-08T20:47:03+00:00"),
     "6e60aa8f9db4c275": ("SCHW", "제품", "2026-12-08T20:48:05+00:00"),
     "18aa896b6928ca66": ("JPM", "법률", "2026-12-08T20:48:05+00:00"),
