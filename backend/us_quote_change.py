@@ -34,16 +34,22 @@ def _previous_trading_day(day):
     return day
 
 
-def next_pre_market(day):
+def next_session_open(day):
+    """Return the next 21:00 ET overnight-session opening."""
     next_day = day + dt.timedelta(days=1)
     while not _is_trading_day(next_day):
         next_day += dt.timedelta(days=1)
-    return dt.datetime.combine(next_day, dt.time(4), _NY)
+    start_day = next_day - dt.timedelta(days=1)
+    return dt.datetime.combine(start_day, dt.time(21), _NY)
 
 
 def _session_open(now):
     local = now.astimezone(_NY)
-    return _is_trading_day(local.date()) and dt.time(4) <= local.time() < dt.time(20)
+    minute = local.hour * 60 + local.minute
+    if 20 * 60 <= minute < 21 * 60:
+        return False
+    session_day = local.date() + dt.timedelta(days=1) if minute >= 21 * 60 else local.date()
+    return _is_trading_day(session_day)
 
 
 def _completed_session(now):
@@ -54,8 +60,12 @@ def _completed_session(now):
 
 
 def _target(now):
-    # A finished session keeps its own return until the next pre-market.
-    session = now.astimezone(_NY).date() if _session_open(now) else _completed_session(now)
+    # The 21:00 ET overnight window belongs to the following trading date.
+    local = now.astimezone(_NY)
+    if _session_open(now):
+        session = local.date() + dt.timedelta(days=1) if local.hour >= 21 else local.date()
+    else:
+        session = _completed_session(now)
     return _previous_trading_day(session), True
 
 
