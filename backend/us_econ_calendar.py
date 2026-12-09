@@ -464,19 +464,31 @@ def release_news(item, now=None):
     except (TypeError, ValueError):
         keyword = short + " 발표"
     from backend import news_rules
-    # Compact 관련 이슈: indicator name + forecast comparison, without the released value.
-    # Distinguish initial and continuing jobless claims while keeping both labels short.
+    # Compact 관련 이슈: remove raw figures, but preserve the release's meaning.
+    base = _base_name(item.get("en"))
     issue_name = {
         "Initial Jobless Claims": "신규 실업수당",
         "Continuing Jobless Claims": "계속 실업수당",
-    }.get(_base_name(item.get("en")), short)
-    word = ""
-    try:
-        a, f = float(raw.get("actual")), float(raw.get("forecast"))
-        word = " 예상 상회" if a > f else " 예상 하회" if a < f else " 예상 부합"
-    except (TypeError, ValueError):
-        pass
-    issues = [(issue_name + word).strip()]
+    }.get(base, short)
+    outcome = release_keyword(item, raw)
+    # For indicators with an established meaning, show that outcome instead of
+    # a misleading generic "예상 상회/하회" label (e.g. trade deficit expansion).
+    semantic_suffix = {
+        "Goods Trade Balance": {"무역적자 축소": "적자 축소", "무역적자 확대": "적자 확대"},
+        "Balance of Trade": {"무역적자 축소": "적자 축소", "무역적자 확대": "적자 확대"},
+        "Monthly Budget Statement": {"재정적자 축소": "적자 축소", "재정적자 확대": "적자 확대"},
+    }
+    if outcome in semantic_suffix.get(base, {}):
+        issue = issue_name + " " + semantic_suffix[base][outcome]
+    elif outcome.startswith(issue_name + " "):
+        issue = outcome
+    elif outcome.startswith(short + " "):
+        issue = outcome
+    elif outcome == short + " 발표":
+        issue = outcome
+    else:
+        issue = issue_name + " " + outcome
+    issues = [issue.strip()]
     from backend import news_rules
     import hashlib
     return {
