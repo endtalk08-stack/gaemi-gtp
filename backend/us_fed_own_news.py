@@ -528,9 +528,14 @@ def run_scheduled_events(events, now=None, *, on_news=None, state_path=STATE_PAT
                 write_state(state, state_path)
                 article = pdf_fetcher(event)
             else:
+                last_source_check = parse_datetime(record.get("last_source_check_at"))
+                if last_source_check and now - last_source_check < POLL_INTERVAL:
+                    continue
                 feed_item = select_feed_item(event, feed_items)
                 if not feed_item or feed_item["url"] in state["processed_urls"]:
                     continue
+                record["last_source_check_at"] = now.isoformat()
+                write_state(state, state_path)
                 article = article_fetcher(feed_item["url"], fallback_title=feed_item["title"])
                 article["published_at"] = feed_item["published_at"]
                 # Confirm the scheduled speaker and topic against the fetched official page.
