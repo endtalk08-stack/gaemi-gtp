@@ -1,1 +1,1 @@
-{"operation":"logs","unit":"gaemigtp-kiwoom-us-top20-api.service","lines":250}
+{"operation":"run","path":"ops/do-gateway/verify_52_industry_quotes_20261208.py","request_id":"verify-live-now-20261209","timeout":120}
