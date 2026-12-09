@@ -17,8 +17,9 @@ Own news (R2 news/stocks/us/OWNNEWS.json):
 All generated release text uses templates, not AI.
 
 Only indicators in NAMES are shown under their Korean name. Unknown high-importance names are
-translated once and remembered. Output: R2 news/stocks/us/ECONCAL.json, consumed by
-GaemiGTPSchedule.setItems().
+translated once and remembered. The Fed's official speeches, testimony and FOMC press-conference
+schedule is merged into the same ECONCAL object without creating news. Output: R2
+news/stocks/us/ECONCAL.json, consumed by GaemiGTPSchedule.setItems().
 """
 from __future__ import annotations
 
