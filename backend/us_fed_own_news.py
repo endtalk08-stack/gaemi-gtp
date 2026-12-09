@@ -19,7 +19,7 @@ ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
 TEST_URL = "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm"
 SYSTEM_PROMPT = """연준의 공식 원문을 읽고 핵심 사실을 한국어 뉴스 기사체 2문장으로 전달하라.
 원문에 있는 수치와 발표 주체, 시점, 전망을 정확하게 보존하라. 전망은 전망으로 표현하라.
-본문 내용에 맞는 짧은 핵심 키워드 1개를 작성하라.
+핵심 키워드는 "연준" 같은 기관명만 쓰지 말고, 이번 발표의 실제 핵심 사실을 드러내는 구체적인 짧은 명사구 1개로 작성하라. 예: 기준금리 0.25%p 인상. 정해진 단어 사전 없이 원문 내용에 맞게 작성하라.
 원문에 없는 사실이나 해석, 시장 상승·하락 원인, 투자 의견은 추가하지 마라.
 지정된 JSON 형식으로만 응답하라."""
 SCHEMA = {
@@ -124,15 +124,31 @@ def fetch_article(url, *, opener=urllib.request.urlopen):
     return {"url": url, "title": title, "body": body}
 
 
+def sentence_parts(value):
+    """Split a sentence string at sentence-ending punctuation, not decimal points."""
+    if not isinstance(value, str):
+        return []
+    return [part.strip() for part in re.split(r"(?<=[.!?])\\s+(?=[가-힣A-Z(])", value.strip()) if part.strip()]
+
+
 def normalize(result):
     if not isinstance(result, dict):
         raise ValueError("invalid_summary")
-    lines = result.get("lines")
-    if not isinstance(lines, list) or len(lines) != 2 or not all(isinstance(x, str) and x.strip() for x in lines):
+    raw_lines = result.get("lines")
+    if isinstance(raw_lines, str):
+        raw_lines = [raw_lines]
+    if not isinstance(raw_lines, list) or not raw_lines or not all(isinstance(x, str) and x.strip() for x in raw_lines):
+        raise ValueError("invalid_summary_lines")
+    # Some model responses put two valid sentences in one array item.
+    # Split those sentences instead of rejecting the whole factual summary.
+    lines = []
+    for value in raw_lines:
+        lines.extend(sentence_parts(value))
+    if len(lines) != 2:
         raise ValueError("invalid_summary_lines")
     keyword = result.get("keyword")
-    # A missing keyword never discards a valid summary. No lexical whitelist or title match.
-    return {"lines": [x.strip() for x in lines],
+    # A missing or broad keyword never discards a valid summary. No lexical whitelist or title match.
+    return {"lines": lines,
             "keyword": keyword.strip().lstrip("#").strip() if isinstance(keyword, str) else ""}
 
 
