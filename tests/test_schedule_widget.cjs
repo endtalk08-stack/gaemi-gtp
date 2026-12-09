@@ -65,3 +65,37 @@ test('each schedule event cell matches the 32px height of an industry stock tile
   assert.match(scheduleCss, /\.gsc-row:not\(\.gsc-row--head\)\s*\{[^}]*height:\s*32px;[^}]*min-height:\s*32px;/s);
   assert.match(industryCss, /\.industry-map-stock\s*\{[^}]*min-height:\s*32px;/s);
 });
+
+test('Fed official schedule rows show the converted KST time without economic result columns', () => {
+  const dom = new JSDOM('<div data-schedule-root></div>', {
+    url: 'https://gaemigtp.test/',
+    runScripts: 'outside-only'
+  });
+  const { window } = dom;
+  window.setInterval = () => 0;
+  window.fetch = () => Promise.resolve({
+    ok: true,
+    json: () => Promise.resolve({ ok: true, items: [] })
+  });
+
+  window.eval(source);
+  window.GaemiGTPSchedule.setItems([{
+    id: 'fed:abc123',
+    kind: 'fed_event',
+    event_type: 'speech',
+    time: '2026-12-11T19:15:00Z',
+    title: '연준 위원 발언 · 리사 쿡',
+    detail: 'Continuous Improvement in Financial Stability Analysis'
+  }]);
+  window.GaemiGTPSchedule.setDay(Date.parse('2026-12-12T00:00:00+09:00'));
+
+  const row = window.document.querySelector('.gsc-row--event');
+  assert.ok(row, 'Fed schedule event should be visible on its Korean calendar date');
+  assert.equal(row.querySelector('.gsc-time').textContent, '04:15');
+  assert.equal(row.querySelector('.gsc-name').textContent, '연준 위원 발언 · 리사 쿡');
+  assert.match(row.querySelector('.gsc-name').title, /Continuous Improvement/);
+  assert.equal(row.querySelector('.gsc-event-label').textContent, '연준');
+  assert.equal(row.querySelectorAll('.gsc-cell').length, 0);
+  dom.window.close();
+});
+
