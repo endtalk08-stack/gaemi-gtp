@@ -83,15 +83,13 @@ def recover(db_path=DB, apply=False):
 
 
 def main():
-    if os.environ.get("ALPACA_PUBLIC_NEWS_ENABLED") != "true":
-        raise RuntimeError("alpaca_publication_not_enabled")
+    # The existing Alpaca private worker owns publication and exports the feed
+    # on its normal 15-second processor cycle with its full service environment.
+    # This one-time gateway job only repairs the private DB; it does not start,
+    # restart, or reconfigure the worker and does not invoke a second exporter.
     result = recover(apply=True)
     print("ALPACA_TIME_BACKFILL=" + json.dumps(result, ensure_ascii=False), flush=True)
-    from backend.us_alpaca_public_export import publish_if_changed
-    if result["to_restore"]:
-        if not publish_if_changed():
-            raise RuntimeError("alpaca_feed_export_not_confirmed")
-    print("ALPACA_TIME_BACKFILL_EXPORT=confirmed", flush=True)
+    print("ALPACA_TIME_BACKFILL_EXPORT=delegated_to_existing_worker_cycle", flush=True)
 
 
 if __name__ == "__main__":
