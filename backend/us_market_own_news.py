@@ -86,7 +86,12 @@ FED_VERB = r"(?:says?|said|tells?|warns?|signals?|calls? for|urges?|backs?|suppo
 FED_EVENT = re.compile(
     rf"\b(?:(?:the )?(?:Fed|FOMC|Federal Reserve)(?:\s+(?:Chair|Governor|officials?|policymakers?))?"
     rf"(?:\s+{FED_PERSON})?|Fed\s+(?:Chair|Governor)\s+{FED_PERSON}|{FED_PERSON})"
-    rf"\s+{FED_VERB}\b|\b(?:FOMC|Fed) minutes?\s+(?:show|indicate)\b",
+    rf"\s+{FED_VERB}\b|\b(?:FOMC|Fed) minutes?\s+(?:show|indicate)\b|"
+    r"\b(?:Fed|FOMC|Federal Reserve)\b.{0,100}\b(?:rate decision|interest[- ]rate decision|"
+    r"rate hike|rate cut|rates? (?:remain|stay|hold|held|unchanged|steady)|"
+    r"interest rates? (?:remain|stay|hold|held|unchanged|steady)|policy rate)\b|"
+    r"\b(?:Fed|FOMC|Federal Reserve)\s+(?:raises?|hikes?|cuts?|lowers?|holds?)\b"
+    r".{0,60}\b(?:rates?|interest rates?)\b",
     re.I,
 )
 POLICY_EVENT = re.compile(

@@ -22,6 +22,8 @@ class MarketOwnNewsTests(unittest.TestCase):
         cases = [
             ("Nasdaq adds Acme to the Nasdaq 100 index", "지수"),
             ("Fed Governor Waller discusses the path of interest rates", "연준"),
+            ("Federal Reserve rate decision: A 25 basis point rate hike, as expected", "연준"),
+            ("Fed holds interest rates steady after its policy meeting", "연준"),
             ("White House announces new tariffs on steel imports", "정책"),
             ("US Treasury yields rise after a weak bond auction", "채권"),
             ("OPEC agrees to extend oil production cuts", "원자재"),
@@ -48,6 +50,12 @@ class MarketOwnNewsTests(unittest.TestCase):
             "US CPI Actual 2.7% (Forecast 2.8%, Previous 2.9%)"))
         self.assertEqual(job.classify_market(
             "Fed Governor Waller says CPI remains too high"), "연준")
+        self.assertEqual(job.classify_market(
+            "Federal Reserve rate decision: A 25 basis point rate hike, as expected"), "연준")
+        self.assertIsNone(job.classify_market(
+            "Final thoughts before the FOMC decision at 2 pm ET"))
+        self.assertIsNone(job.classify_market(
+            "For reference: The FOMC statement from October 28, 2026"))
         self.assertIsNone(job.classify_market(
             "Dollar holds steady ahead of the Fed but USD/JPY keeps pushing its luck"))
         self.assertIsNone(job.classify_market(
