@@ -914,8 +914,8 @@ test('saved goods trade release with no forecast displays the previous compariso
 test('news widget keeps the indicator comparison period in related issues', async t => {
   const {root,w}=await widget(t);
   const rows=[
-    ['monthly','미국 소비자물가(CPI) (전월비)는 0.3%로 예상(0.2%)보다 0.1%p 높았다.','소비자물가 예상 상회','소비자물가 전월비 예상 상회'],
-    ['yearly','미국 소비자물가(CPI) (전년비)는 2.5%로 예상(2.6%)보다 0.1%p 낮았다.','소비자물가 예상 하회','소비자물가 전년비 예상 하회']
+    ['monthly','미국 소비자물가(CPI) (전월비)는 0.3%로 예상(0.2%)보다 0.1%p 높았다.','소비자물가 예상 상회','CPI 전월비 예상 상회'],
+    ['yearly','미국 소비자물가(CPI) (전년비)는 2.5%로 예상(2.6%)보다 0.1%p 낮았다.','소비자물가 예상 하회','CPI 전년비 예상 하회']
   ];
   for(const [id,title,old,expected] of rows){
     w.GaemiGTPNewsWidget.setItems([{id,category:'지표',source:'개미지티피',title,issues:[old],published_at:'2026-12-08T13:30:00Z'}]);
@@ -923,4 +923,12 @@ test('news widget keeps the indicator comparison period in related issues', asyn
     assert.equal(root.querySelector('.gnw-detail-section .gnw-chip')?.textContent,expected);
     root.querySelector('[data-gnw-back]').click();
   }
+});
+
+test('news widget shortens the Fed rate decision related issue only', async t => {
+  const {root,w}=await widget(t);
+  const title='미국 연준 기준금리 결정은 3.5%로 예상과 같았다.';
+  w.GaemiGTPNewsWidget.setItems([{id:'fed-short-issue',category:'지표',source:'개미지티피',title,issues:['연준 기준금리 결정 예상 부합'],published_at:'2026-12-08T13:30:00Z'}]);
+  root.querySelector('[data-gnw-open="fed-short-issue"]').click();
+  assert.equal(root.querySelector('.gnw-detail-section .gnw-chip')?.textContent,'금리 결정 예상 부합');
 });

@@ -471,6 +471,29 @@ def release_news(item, now=None):
         "Initial Jobless Claims": "신규 실업수당",
         "Continuing Jobless Claims": "계속 실업수당",
     }.get(base, re.sub(r"\s*\([^)]*\)", "", re.sub(r"\s*\((전월비|전년비)\)", r" \1", item["title"])).strip())
+    # Only the approved related-issue names are shortened; preserve comparison period.
+    issue_base, _, period = issue_name.rpartition(" ")
+    if period not in ("전월비", "전년비"):
+        issue_base, period = issue_name, ""
+    issue_base = {
+        "연준 기준금리 결정": "금리 결정",
+        "시간당 평균임금": "평균임금",
+        "경제활동참가율": "경제활동률",
+        "JOLTs 구인건수": "JOLTs 구인",
+        "소비자물가": "CPI",
+        "생산자물가": "PPI",
+        "PCE 물가": "PCE",
+        "필라델피아 연은 제조업지수": "필라델피아 제조업",
+        "뉴욕 엠파이어 제조업지수": "뉴욕 제조업",
+        "댈러스 연은 제조업지수": "댈러스 제조업",
+        "미시간대 소비자심리": "미시간 소비심리",
+        "미시간대 1년 기대인플레이션": "1년 기대물가",
+        "월간 재정수지": "재정수지",
+        "2년물 국채 입찰": "2년물 입찰",
+        "10년물 국채 입찰": "10년물 입찰",
+        "30년물 국채 입찰": "30년물 입찰",
+    }.get(issue_base, issue_base)
+    issue_name = issue_base + (" " + period if period else "")
     try:
         a, f = float(raw.get("actual")), float(raw.get("forecast"))
         comparison = "예상 상회" if a > f else "예상 하회" if a < f else "예상 부합"

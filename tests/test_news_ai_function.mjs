@@ -413,6 +413,16 @@ test('own indicator issues retain month-over-month and year-over-year periods', 
   ];
   const env={DATA_R2:{get:async key=>({json:async()=>({ok:true,items:key.endsWith('/OWNNEWS.json')?rows:[]})})}};
   const body=await(await macro({env})).json();
-  assert.deepEqual(body.items.map(r=>r.issues[0]),['소비자물가 전월비 예상 상회','소비자물가 전년비 예상 하회','근원 PCE 전년비 예상 부합','소매판매 예상 부합']);
+  assert.deepEqual(body.items.map(r=>r.issues[0]),['CPI 전월비 예상 상회','CPI 전년비 예상 하회','근원 PCE 전년비 예상 부합','소매판매 예상 부합']);
+  assert.deepEqual(body.items.map(r=>r.title),rows.map(r=>r.title));
+});
+
+test('approved short indicator issue aliases preserve comparison results', async () => {
+  const {onRequestGet:macro}=await import('../functions/news/macro/us.js');
+  const cases=[["연준 기준금리 결정","금리 결정"],["시간당 평균임금","평균임금"],["경제활동참가율","경제활동률"],["JOLTs 구인건수","JOLTs 구인"],["소비자물가","CPI"],["생산자물가","PPI"],["PCE 물가","PCE"],["필라델피아 연은 제조업지수","필라델피아 제조업"],["뉴욕 엠파이어 제조업지수","뉴욕 제조업"],["댈러스 연은 제조업지수","댈러스 제조업"],["미시간대 소비자심리","미시간 소비심리"],["미시간대 1년 기대인플레이션","1년 기대물가"],["월간 재정수지","재정수지"],["2년물 국채 입찰","2년물 입찰"],["10년물 국채 입찰","10년물 입찰"],["30년물 국채 입찰","30년물 입찰"]];
+  const rows=cases.map(([name],i)=>({id:(i+200).toString(16).padStart(16,'0'),source:'개미지티피',category:'지표',title:'미국 '+name+'은 2%로 예상과 같았다.',issues:[name+' 예상 부합'],published_at:'2026-12-08T13:30:00Z'}));
+  const env={DATA_R2:{get:async key=>({json:async()=>({ok:true,items:key.endsWith('/OWNNEWS.json')?rows:[]})})}};
+  const body=await(await macro({env})).json();
+  assert.deepEqual(body.items.map(r=>r.issues[0]),cases.map(([,name])=>name+' 예상 부합'));
   assert.deepEqual(body.items.map(r=>r.title),rows.map(r=>r.title));
 });

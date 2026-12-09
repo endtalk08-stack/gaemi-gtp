@@ -396,6 +396,11 @@ class ReleaseFlashNewsTest(unittest.TestCase):
                 continue
             expected = re.sub(r"\s*\((?:CPI|PPI)\)", "", title)
             expected = re.sub(r"\s*\((전월비|전년비)\)", r" \1", expected)
+            for old, new in (("시간당 평균임금", "평균임금"), ("소비자물가", "CPI"),
+                             ("생산자물가", "PPI"), ("PCE 물가", "PCE")):
+                if expected.startswith(old + " "):
+                    expected = new + expected[len(old):]
+                    break
             item = {
                 "id": en, "time": "2026-12-08T13:30:00Z",
                 "title": title, "en": en,
@@ -403,6 +408,41 @@ class ReleaseFlashNewsTest(unittest.TestCase):
             }
             with self.subTest(en=en):
                 self.assertEqual(job.release_news(item, NOW)["issues"], [expected + " 예상 상회"])
+
+    def test_approved_short_indicator_names_only(self):
+        aliases = {
+            "연준 기준금리 결정": "금리 결정",
+            "시간당 평균임금": "평균임금",
+            "경제활동참가율": "경제활동률",
+            "JOLTs 구인건수": "JOLTs 구인",
+            "소비자물가": "CPI",
+            "생산자물가": "PPI",
+            "PCE 물가": "PCE",
+            "필라델피아 연은 제조업지수": "필라델피아 제조업",
+            "뉴욕 엠파이어 제조업지수": "뉴욕 제조업",
+            "댈러스 연은 제조업지수": "댈러스 제조업",
+            "미시간대 소비자심리": "미시간 소비심리",
+            "미시간대 1년 기대인플레이션": "1년 기대물가",
+            "월간 재정수지": "재정수지",
+            "2년물 국채 입찰": "2년물 입찰",
+            "10년물 국채 입찰": "10년물 입찰",
+            "30년물 국채 입찰": "30년물 입찰",
+        }
+        import re
+        for en, title in job.NAMES.items():
+            original = re.sub(r"\s*\((전월비|전년비)\)", r" \1", title)
+            original = re.sub(r"\s*\([^)]*\)", "", original).strip()
+            name, _, period = original.rpartition(" ")
+            if period not in ("전월비", "전년비"):
+                name, period = original, ""
+            if name not in aliases:
+                continue
+            expected = aliases[name] + (" " + period if period else "")
+            for actual, forecast, result in [(2, 1, "예상 상회"), (1, 2, "예상 하회"), (1, 1, "예상 부합")]:
+                item = {"id": en, "time": "2026-12-08T13:30:00Z", "title": title, "en": en,
+                        "raw": {"actual": actual, "forecast": forecast, "previous": 1, "unit": "%"}}
+                with self.subTest(en=en, result=result):
+                    self.assertEqual(job.release_news(item, NOW)["issues"], [expected + " " + result])
 
     def test_jobless_claim_issue_tags_are_short_and_distinct(self):
         cases = (

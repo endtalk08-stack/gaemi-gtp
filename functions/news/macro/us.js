@@ -137,6 +137,30 @@ async function analystKoreanNames(env, items) {
 }
 
 // Own calendar releases only: shorten the existing fact, not the headline or raw data.
+function shortIndicatorIssueName(name) {
+  const aliases = {
+    '연준 기준금리 결정': '금리 결정',
+    '시간당 평균임금': '평균임금',
+    '경제활동참가율': '경제활동률',
+    'JOLTs 구인건수': 'JOLTs 구인',
+    '소비자물가': 'CPI',
+    '생산자물가': 'PPI',
+    'PCE 물가': 'PCE',
+    '필라델피아 연은 제조업지수': '필라델피아 제조업',
+    '뉴욕 엠파이어 제조업지수': '뉴욕 제조업',
+    '댈러스 연은 제조업지수': '댈러스 제조업',
+    '미시간대 소비자심리': '미시간 소비심리',
+    '미시간대 1년 기대인플레이션': '1년 기대물가',
+    '월간 재정수지': '재정수지',
+    '2년물 국채 입찰': '2년물 입찰',
+    '10년물 국채 입찰': '10년물 입찰',
+    '30년물 국채 입찰': '30년물 입찰',
+  };
+  const period = name.match(/ (전월비|전년비)$/u);
+  const base = period ? name.slice(0, -period[0].length) : name;
+  return (Object.hasOwn(aliases, base) ? aliases[base] : base) + (period ? period[0] : '');
+}
+
 function indicatorIssues(raw, title) {
   const original = list(raw.issues, 5, 40);
   if (raw.source !== OWN_SOURCE || raw.category !== '지표') return original;
@@ -154,6 +178,7 @@ function indicatorIssues(raw, title) {
   let name = match[1].replace(/\s*\((전월비|전년비)\)/g, ' $1').replace(/\s*\([^)]*\)/g, '').trim();
   name = name.replace(/^신규 실업수당 청구$/, '신규 실업수당')
     .replace(/^(?:연속|계속) 실업수당 청구$/, '계속 실업수당');
+  name = shortIndicatorIssueName(name);
   if (!name) return original;
   if (!result && /발표됐다\./u.test(title)) result = '발표';
   return result ? [name + ' ' + result] : original;
