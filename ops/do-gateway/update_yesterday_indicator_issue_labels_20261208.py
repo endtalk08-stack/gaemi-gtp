@@ -3,6 +3,7 @@
 import copy
 import datetime as dt
 import json
+import hashlib
 import os
 import shutil
 import sys
@@ -21,7 +22,7 @@ from backend.us_macro_news import upload_json
 from backend import us_news_ai_daily as reader
 
 OBJECT_KEY = "news/stocks/us/OWNNEWS.json"
-BACKUP_KEY = "news/stocks/us/OWNNEWS_BACKUP.json"
+BACKUP_KEY = None
 TARGET_DAY = dt.date(2026, 12, 8)
 SEOUL = ZoneInfo("Asia/Seoul")
 
@@ -71,6 +72,8 @@ if not changes:
     raise RuntimeError("nothing_to_update")
 
 # Preserve a full copy of the original published object before overwriting it.
+backup_bytes = json.dumps(original, ensure_ascii=False).encode("utf-8")
+BACKUP_KEY = "news/archive/20261209/" + hashlib.sha256(backup_bytes).hexdigest() + ".json"
 upload_json(original, BACKUP_KEY)
 # Keep generated_at and all non-target records exactly as they were.
 upload_json(data, OBJECT_KEY)
