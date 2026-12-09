@@ -55,6 +55,12 @@
     if (item.holiday) {
       return '<div class="gsc-row"><span class="gsc-time">휴장</span><span class="gsc-name">' + esc(item.title) + '</span></div>';
     }
+    if (item.kind === 'fed_event') {
+      const detail = [item.title, item.detail].filter(Boolean).join(' · ');
+      return '<div class="gsc-row gsc-row--event"><span class="gsc-time">' + time + '</span>'
+        + '<span class="gsc-name" title="' + esc(detail) + '">' + esc(item.title) + '</span>'
+        + '<span class="gsc-event-label">연준</span></div>';
+    }
     let actual = item.actual, forecast = item.forecast, previous = item.previous;
     let sessionLabel = '';
     if (item.kind === 'earnings') {
