@@ -53,6 +53,130 @@ class BuildTest(unittest.TestCase):
         self.assertLess(end - start, 40 * 86400)
 
 
+
+FED_DECEMBER_HTML = """
+<html><body>
+<h1>Calendar</h1><h1>December 2026</h1>
+<h2>Speeches</h2><div>Time:</div><div>Release Date(s):</div>
+<div>2:15 p.m.</div><div>Speech - Governor Lisa D. Cook</div>
+<div>Continuous Improvement in Financial Stability Analysis</div>
+<div>At A Conversation with Governor Lisa D. Cook hosted by NYABE</div><div>11</div>
+<div>2:00 p.m.</div><div>Discussion - Governor Christopher J. Waller</div>
+<div>Payments</div><div>At the Atlantic Council's 2026 Transatlantic Forum</div><div>11</div>
+<h2>Testimony</h2><div>Time:</div><div>Release Date(s):</div>
+<div>10:00 a.m.</div><div>Testimony - Vice Chair for Supervision Michelle W. Bowman</div>
+<div>Hearing on Oversight of Prudential Regulators</div><div>Before the U.S. House Financial Services Committee</div><div>1</div>
+<h2>FOMC Meetings</h2><div>Time:</div><div>Release Date(s):</div>
+<div>2:30 p.m.</div><div>FOMC Press Conference</div><div>9</div>
+<div>2:00 p.m.</div><div>FOMC Meeting</div><div>Two-day meeting, December 8 - 9</div><div>Press Conference</div><div>9</div>
+<h2>Board Meetings</h2><div>Time:</div><div>Release Date(s):</div>
+<div>10:00 a.m.</div><div>Open Board Meeting</div><div>10</div>
+</body></html>
+"""
+
+
+class FedCalendarScheduleTest(unittest.TestCase):
+    def test_official_speeches_testimony_and_fomc_press_conference_use_eastern_time(self):
+        now = dt.datetime(2026, 12, 10, 12, 0, tzinfo=dt.timezone.utc)
+        events = job.build_fed_events([{"year": 2026, "month": 12, "html": FED_DECEMBER_HTML}], now)
+        self.assertEqual([item["event_type"] for item in events],
+                         ["testimony", "fomc_press_conference", "speech", "speech"])
+        testimony = next(item for item in events if item["event_type"] == "testimony")
+        press = next(item for item in events if item["event_type"] == "fomc_press_conference")
+        lisa = next(item for item in events if item.get("speaker") == "리사 쿡")
+        waller = next(item for item in events if item.get("speaker") == "크리스토퍼 월러")
+        self.assertEqual(testimony["title"], "연준 의회 증언 · 미셸 보먼")
+        self.assertEqual(testimony["time"], "2026-12-01T15:00:00Z")
+        self.assertEqual(press["title"], "연준 기자회견")
+        self.assertEqual(press["time"], "2026-12-09T19:30:00Z")
+        self.assertEqual(lisa["time"], "2026-12-11T19:15:00Z")  # 14:15 EST -> 04:15 KST next day.
+        self.assertIn("Continuous Improvement", lisa["detail"])
+        self.assertEqual(waller["time"], "2026-12-11T19:00:00Z")
+        self.assertTrue(all(item["kind"] == "fed_event" and item["id"].startswith("fed:") for item in events))
+
+    def test_eastern_daylight_saving_conversion_is_applied(self):
+        june_html = """
+        <html><body><h1>Calendar</h1><h1>June 2026</h1><h2>Speeches</h2><div>Time:</div><div>Release Date(s):</div>
+        <div>2:15 p.m.</div><div>Speech - Governor Lisa D. Cook</div>
+        <div>June policy remarks</div><div>11</div></body></html>
+        """
+        now = dt.datetime(2026, 6, 10, 12, 0, tzinfo=dt.timezone.utc)
+        events = job.build_fed_events([{"year": 2026, "month": 6, "html": june_html}], now)
+        self.assertEqual(events[0]["time"], "2026-06-11T18:15:00Z")  # 14:15 EDT -> 03:15 KST next day.
+
+    def test_official_press_conference_replaces_only_the_matching_tradingview_row(self):
+        now = dt.datetime(2026, 12, 10, 12, 0, tzinfo=dt.timezone.utc)
+        fed = {"id": "fed:press", "kind": "fed_event", "event_type": "fomc_press_conference",
+               "time": "2026-12-09T19:30:00Z", "title": "연준 기자회견"}
+        tv_duplicate = {"id": "tv:press", "time": fed["time"], "title": "연준 기자회견"}
+        other = {"id": "tv:rate", "time": fed["time"], "title": "연준 기준금리 결정"}
+        combined = job.combine_schedule_items([tv_duplicate, other], [], [], [fed])
+        self.assertEqual([item["id"] for item in combined], ["tv:rate", "fed:press"])
+
+
+
+
+
+
+
+
+class FedCalendarFetchTest(unittest.TestCase):
+    def test_fetches_current_and_next_kst_month_pages(self):
+        now = dt.datetime(2026, 12, 10, 12, 0, tzinfo=dt.timezone.utc)
+        requested = []
+
+        class Response(io.BytesIO):
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                self.close()
+
+        def opener(request, timeout):
+            requested.append(request.full_url)
+            return Response(b"<html>Calendar</html>")
+
+        pages = job.fetch_fed_calendar(now, opener=opener)
+        self.assertEqual([(page["year"], page["month"]) for page in pages], [(2026, 12), (2027, 1)])
+        self.assertEqual(requested, [
+            "https://www.federalreserve.gov/newsevents/2026-december.htm",
+            "https://www.federalreserve.gov/newsevents/2027-january.htm",
+        ])
+
+
+class FedCalendarRunTest(unittest.TestCase):
+    def test_official_events_publish_to_existing_calendar_without_news_generation(self):
+        now = dt.datetime(2026, 12, 10, 12, 0, tzinfo=dt.timezone.utc)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state_path = Path(tmp.name) / "state.json"
+        press_time = "2026-12-09T19:30:00Z"
+        job.write_state({
+            "day": now.astimezone(job.KST).date().isoformat(), "requests": 0,
+            "fetched_at": now.isoformat(), "earnings_fetched_at": now.isoformat(),
+            "analyst_fetched_at": now.isoformat(), "corp_fetched_at": now.isoformat(),
+            "items": [{"id": "tv:press", "time": press_time, "title": "연준 기자회견",
+                       "importance": 2, "actual": None}],
+            "earnings": [], "corp": [],
+        }, state_path)
+        uploads = []
+        pages = [{"year": 2026, "month": 12, "html": FED_DECEMBER_HTML}]
+        job.run(
+            now, fetcher=lambda _now: self.fail("Fed schedule must not call TradingView economic API"),
+            earnings_fetcher=lambda _now, symbols=None: [],
+            analyst_fetcher=lambda: [], analyst_top100_path=Path(tmp.name) / "missing-ranking.json",
+            translate_names=lambda names: names, state_path=state_path,
+            fed_calendar_fetcher=lambda _now: pages,
+            upload=lambda payload, key: uploads.append((key, payload)),
+        )
+        calendar = next(payload for key, payload in uploads if key == job.OBJECT_KEY)
+        self.assertEqual(sum(item.get("kind") == "fed_event" for item in calendar["items"]), 4)
+        self.assertNotIn("tv:press", [item["id"] for item in calendar["items"]])
+        saved = job.read_state(state_path)
+        self.assertEqual(saved["items"][0]["id"], "tv:press")  # Keep the TradingView source state intact.
+        self.assertEqual(len(saved["fed_events"]), 4)
+        self.assertFalse(any(key == job.NEWS_KEY for key, _ in uploads))
+
+
 EARN = [
     {"symbol": "NASDAQ:NVDA", "description": "NVIDIA Corporation", "market_cap_basic": 3.6e12,
      "earnings_release_date": 1796246460, "earnings_release_time": 1, "earnings_per_share_fq": 2.68,
@@ -161,7 +285,8 @@ class IndependentReleasePollingTest(unittest.TestCase):
                          "revenue_fq": 1701000000, "revenue_forecast_fq": 1642298892}]
             result = job.run(now, fetcher=economic_fetcher, earnings_fetcher=earnings_fetcher,
                              analyst_fetcher=lambda: [], translate_names=lambda names: names,
-                             upload=lambda payload, key: uploads.append((key, payload)), state_path=state_path)
+                             upload=lambda payload, key: uploads.append((key, payload)), state_path=state_path,
+                             fed_calendar_fetcher=lambda _now: [])
             self.assertEqual(calls["economic"], 1)
             self.assertEqual(calls["earnings"], 1)
             self.assertEqual(calls["symbols"], ["NASDAQ:CRWD"])
@@ -193,7 +318,7 @@ class PacingTest(unittest.TestCase):
         return job.run(now, fetcher=fetcher, upload=lambda p, k: self.uploads.append(p),
                        translate_names=lambda names: ["새 지표 지수"] * len(names),
                        earnings_fetcher=lambda n, symbols=None: [], analyst_fetcher=lambda: [],
-                       state_path=self.state)
+                       state_path=self.state, fed_calendar_fetcher=lambda _now: [])
 
     def test_hourly_and_around_a_release(self):
         self.assertEqual(self.run_at(NOW)["status"], "published")
@@ -234,7 +359,8 @@ class ReleaseNewsTest(unittest.TestCase):
                              "corp_fetched_at": now.isoformat()}, self.state)
         return job.run(now, fetcher=lambda n: rows, upload=lambda p, k: self.uploads.append((k, p)),
                        translate_names=lambda names: names, state_path=self.state,
-                       earnings_fetcher=lambda n, symbols=None: [], analyst_fetcher=lambda: [])
+                       earnings_fetcher=lambda n, symbols=None: [], analyst_fetcher=lambda: [],
+                       fed_calendar_fetcher=lambda _now: [])
 
     def test_release_keyword_says_what_it_means(self):
         def kw(en, title, a, f, p=None):
@@ -299,7 +425,8 @@ class EarningsNewsTest(unittest.TestCase):
                              "corp_fetched_at": now.isoformat()}, self.state)
         return job.run(now, fetcher=lambda n: [], upload=lambda p, k: self.uploads.append((k, p)),
                        translate_names=lambda names: names, state_path=self.state,
-                       earnings_fetcher=earnings_fetcher, analyst_fetcher=lambda: [])
+                       earnings_fetcher=earnings_fetcher, analyst_fetcher=lambda: [],
+                       fed_calendar_fetcher=lambda _now: [])
 
     def test_news_when_eps_arrives_on_event_relative_poll_offsets(self):
         release = dt.datetime(2026, 12, 2, 21, 5, tzinfo=dt.timezone.utc)      # 장 후 (06:05 KST)
@@ -583,7 +710,8 @@ class AnalystTop100Test(unittest.TestCase):
         return job.run(self.now, fetcher=lambda n: [], earnings_fetcher=lambda n, symbols=None: [],
                        analyst_fetcher=self.fetch, analyst_top100_path=self.ranking,
                        translate_names=lambda names:names, state_path=self.state,
-                       upload=lambda payload,key:self.uploads.append((key,payload)))
+                       upload=lambda payload,key:self.uploads.append((key,payload)),
+                       fed_calendar_fetcher=lambda _now: [])
 
     def test_filter_new_and_existing_only_analyst_and_refresh_rank(self):
         self.run_job()
