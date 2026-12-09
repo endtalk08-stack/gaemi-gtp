@@ -103,7 +103,7 @@ def cross_match(rows,tickers,title,keyword,category):
         if r.get("category")==category and norm(keyword) and norm(keyword)==norm(r.get("keyword") or ""):return True
     return False
 def process(db,groq,stats):
-    rows=db.execute("SELECT id,input FROM news WHERE status='queued' AND created>? ORDER BY created ASC LIMIT 3",(time.time()-DAY,)).fetchall()
+    rows=db.execute("SELECT id,input FROM news WHERE status='queued' AND created>? ORDER BY created ASC LIMIT 1",(time.time()-DAY,)).fetchall()
     if not rows:return
     profiles={**cached_profiles(db), **shared_profiles(ROOT/"pilot.sqlite3")}
     try:names=ranking()
