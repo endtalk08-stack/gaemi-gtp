@@ -145,6 +145,8 @@ test('news widget reads only newly arriving news while live mode is on', async (
       return { ok: true, json: async () => ({ status: 'ok' }) };
     }
     if (url === 'http://127.0.0.1:7788/v1/tts') {
+      assert.ok([...root.querySelectorAll('[data-gnw-open]')].some(row => row.dataset.gnwOpen === 'ai:newer:reason:0'),
+        'the newly arrived article is visible in the news widget before voice generation starts');
       calls.push(JSON.parse(options.body));
       targetSpaces.push(options.targetAddressSpace);
       return { ok: true, blob: async () => new w.Blob(['RIFF'], { type: 'audio/wav' }) };
