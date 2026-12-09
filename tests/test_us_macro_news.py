@@ -228,6 +228,71 @@ class HeadlineTest(unittest.TestCase):
         self.assertEqual(uploads[0]["items"][0]["title"], ko)
 
 
+class WireTranslationWindowTest(unittest.TestCase):
+    def test_kst_boundaries(self):
+        for timestamp, allowed in [
+            ("2026-12-09T08:59:59+00:00", False),  # 17:59:59 KST
+            ("2026-12-09T09:00:00+00:00", True),   # 18:00 KST
+            ("2026-12-09T15:00:00+00:00", True),   # 00:00 KST
+            ("2026-12-09T22:59:59+00:00", True),   # 07:59:59 KST
+            ("2026-12-09T23:00:00+00:00", False),  # 08:00 KST
+        ]:
+            with self.subTest(timestamp=timestamp):
+                now = dt.datetime.fromisoformat(timestamp)
+                self.assertEqual(job.wire_translation_allowed(
+                    {"source": "FinancialJuice", "published_at": timestamp}, now), allowed)
+                self.assertTrue(job.wire_translation_allowed(
+                    {"source": "연준", "published_at": timestamp}, now))
+
+    def test_evening_resume_does_not_translate_daytime_articles(self):
+        now = dt.datetime(2026, 12, 9, 9, 5, tzinfo=dt.timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "state.json"
+            sent, uploads = [], []
+            rows = [
+                {"id": "a" * 16, "source": "FinancialJuice", "category": "속보",
+                 "title_en": "US stocks rise", "published_at": "2026-12-09T08:59:59Z",
+                 "want_summary": False},
+                {"id": "b" * 16, "source": "FinancialJuice", "category": "속보",
+                 "title_en": "US stocks fall", "published_at": "2026-12-09T09:00:00Z",
+                 "want_summary": False},
+            ]
+            def translate(texts):
+                sent.extend(texts)
+                return ["번역"] * len(texts), "google"
+            job.run(now, collector=lambda _: rows, translator=translate,
+                    upload=lambda p, k: uploads.append(p), state_path=state,
+                    econ_path=Path(tmp)/"no-econ.json")
+            self.assertEqual(sent, ["US stocks fall"])
+            self.assertEqual([r["id"] for r in uploads[0]["items"]], ["b" * 16])
+
+    def test_daytime_preserves_existing_wire_and_other_sources(self):
+        now = dt.datetime(2026, 12, 9, 23, 1, tzinfo=dt.timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "state.json"
+            old = {"id": "a"*16, "source": "FinancialJuice", "category": "속보",
+                   "title": "기존 속보", "title_en": "US stocks rise",
+                   "published_at": "2026-12-09T22:58:00+00:00", "want_summary": False}
+            state.write_text(json.dumps({"items": [old]}))
+            rows = [
+                {"id": "b"*16, "source": "FinancialJuice", "category": "속보",
+                 "title_en": "US stocks fall", "published_at": "2026-12-09T22:59:00+00:00",
+                 "want_summary": False},
+                {"id": "c"*16, "source": "연준", "category": "연준",
+                 "title_en": "Federal Reserve statement", "published_at": now.isoformat(),
+                 "want_summary": False},
+            ]
+            sent, uploads = [], []
+            def translate(texts):
+                sent.extend(texts)
+                return ["번역"] * len(texts), "google"
+            job.run(now, collector=lambda _: rows, translator=translate,
+                    upload=lambda p, k: uploads.append(p), state_path=state,
+                    econ_path=Path(tmp)/"no-econ.json")
+            self.assertEqual(sent, ["Federal Reserve statement"])
+            self.assertEqual({r["id"] for r in uploads[0]["items"]}, {"a"*16, "c"*16})
+
+
 class HaeyoTest(unittest.TestCase):
     def test_endings_for_broadcast(self):
         from backend.haeyo import haeyo
