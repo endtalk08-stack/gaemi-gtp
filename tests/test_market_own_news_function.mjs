@@ -1,7 +1,9 @@
 // Pages Function /news/ai/us/market-news serves the independent RSS market own-news feed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { onRequestGet } from '../functions/news/ai/us/market-news.js';
+import fs from 'node:fs';
+const functionSource = fs.readFileSync(new URL('../functions/news/ai/us/market-news.js', import.meta.url), 'utf8');
+const { onRequestGet } = await import('data:text/javascript;base64,' + Buffer.from(functionSource).toString('base64'));
 
 const env = data => ({ DATA_R2: { get: async key => {
   assert.equal(key, 'news/ai/us/MARKET_NEWS.json');
