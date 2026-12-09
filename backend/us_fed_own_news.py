@@ -168,7 +168,7 @@ def summarize(article, *, api_key=None, opener=urllib.request.urlopen):
             error = json.loads(raw).get("error", {}).get("message", raw)
         except (ValueError, AttributeError):
             error = raw
-        error = re.sub(r"\\s+", " ", str(error)).strip()[:500]
+        error = re.sub(r"\s+", " ", str(error)).strip()[:500]
         raise RuntimeError("groq_http_" + str(exc.code) + ": " + error) from None
     choice = data["choices"][0]
     if choice.get("finish_reason") != "stop":
