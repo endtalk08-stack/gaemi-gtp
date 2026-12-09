@@ -1,5 +1,5 @@
 {
   "operation": "deploy",
-  "path": "backend/us_econ_calendar.py",
-  "target": "backend/us_econ_calendar.py"
+  "path": "backend/kiwoom_us_top20_api.py",
+  "target": "backend/kiwoom_us_top20_api.py"
 }

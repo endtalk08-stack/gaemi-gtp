@@ -377,10 +377,10 @@ _FEATURED_IDENTITY_LOCK = threading.Lock()
 _FEATURED_IDENTITIES = {}
 _FEATURED_RETRY_AT = {}
 
-# Keep only these three requested symbols on the existing Kiwoom stream and
+# Keep the explicitly targeted symbols on the existing Kiwoom stream and
 # use the same read-only quote TR as a fallback when their FE ticks are absent.
-# This does not add or reorder any visible heatmap slot.
-_TARGETED_LIVE_STOCKS = {"HD": "NY", "CIEN": "NY", "BRKB": "NY"}
+# LNG is already a visible energy slot; this only guarantees its feed/fallback.
+_TARGETED_LIVE_STOCKS = {"HD": "NY", "CIEN": "NY", "BRKB": "NY", "LNG": "NY"}
 _TARGETED_LIVE_QUOTES_LOCK = threading.Lock()
 _TARGETED_LIVE_QUOTES = {}
 _TARGETED_LIVE_QUOTE_TTL_MS = 90_000
@@ -417,7 +417,7 @@ def _publish_targeted_live_quote(symbol, quote):
 
 
 def _refresh_targeted_live_quotes(*, force=False):
-    """Refresh only HD, CIEN and BRKB through Kiwoom's existing read-only TR."""
+    """Refresh only HD, CIEN, BRKB and LNG through Kiwoom's existing read-only TR."""
     if not force and not _open_us_session():
         return 0
     from backend.providers.kiwoom_us_industries import _call_once, _number, _positive_price
@@ -454,9 +454,14 @@ def _refresh_targeted_live_quotes(*, force=False):
                 continue
             price = _positive_price(record.get("cur_prc"))
             change = _number(record.get("flu_rt"))
-            if (price is None or not 0 < price < 10_000_000
-                    or change is None or not -100 < change < 10_000):
+            if price is None or not 0 < price < 10_000_000:
                 continue
+            if change is None or not -100 < change < 10_000:
+                # Only LNG may display a valid live price while its percentage
+                # is unavailable. All other targeted symbols keep the old gate.
+                if symbol != "LNG":
+                    continue
+                change = None
             now = datetime.now(timezone.utc)
             now_ms = int(now.timestamp() * 1000)
             from backend.us_quote_change import _target
@@ -468,10 +473,12 @@ def _refresh_targeted_live_quotes(*, force=False):
                 type(validated_pct) in (int, float)
                 and math.isfinite(validated_pct) and validated_pct > -100
             )
+            selected_pct = validated_pct if has_validated_pct else change
             quote = {
                 "symbol": symbol, "exchange": exchange, "price": price,
-                "change_pct": float(validated_pct if has_validated_pct else change),
-                "change_basis": "validated" if has_validated_pct else "kiwoom",
+                "change_pct": float(selected_pct) if selected_pct is not None else None,
+                "change_basis": ("validated" if has_validated_pct else
+                                 "kiwoom" if change is not None else None),
                 "reference_close_date": close_date if has_validated_pct else None,
                 "reference_close_session": session_key,
                 "kiwoom_change_pct": change,
@@ -836,6 +843,13 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
                     stock["price"] = quote["price"]
                     stock["market_session"] = quote["market_session"]
                     stock["close_display_until_ms"] = quote.get("close_display_until_ms")
+                elif symbol == "LNG" and quote.get("source") == "kiwoom:websocket":
+                    # LNG's featured identity row has no price of its own;
+                    # carry its validated FE trade into the visible energy slot.
+                    stock["price"] = quote["price"]
+                    stock["received_at_ms"] = quote.get("received_at_ms")
+                    stock["stale"] = False
+                    stock["source"] = quote["source"]
             else:
                 stock["change_pct"] = None
                 price, exchange = stock.get("price"), stock.get("exchange")
@@ -852,7 +866,7 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
 
 
 def get_us_industry_stock_symbols():
-    """Subscribe the 52 heatmap stocks plus the three explicitly requested live targets."""
+    """Subscribe the 52 heatmap stocks plus the explicitly targeted live symbols."""
     result = _get_us_industry_map_with_stocks("heatmap", resolve_featured=True)
     approved = {symbol: exchange for group in _FEATURED_INDUSTRY_STOCKS.values()
                 for symbol, exchange in group.items()}
