@@ -1,7 +1,7 @@
 // Cloudflare Pages: independent RSS-based market own-news feed.
 // This endpoint never reads or writes the existing market-move analysis MARKET.json.
 const OBJECT_KEY = 'news/ai/us/MARKET-NEWS.json';
-const CATEGORIES = new Set(['지수', '지표', '연준', '정책', '국제', '채권', '원자재']);
+const CATEGORIES = new Set(['지수', '연준', '정책', '국제', '채권', '원자재']);
 const MARKETS = new Set(['나스닥100', 'S&P500', '다우', '미 국채', '달러', 'WTI 유가',
   '금', '천연가스', '필라델피아 반도체', '비트코인']);
 const text = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';

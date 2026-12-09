@@ -21,6 +21,10 @@ test('serves only valid market own-news and keeps it separate from the market an
       published_at: '2026-12-09T07:50:00Z', generated_at: '2026-12-09T07:55:00Z' },
     { id: 'bad-2', status: 'rejected', category: '정책', title: '미게시',
       body: '본문', keyword: '정책', url: 'https://investinglive.com/no',
+      published_at: '2026-12-09T07:50:00Z', generated_at: '2026-12-09T07:55:00Z' },
+    { id: 'bad-3', status: 'ok', category: '지표', title: 'CPI 발표',
+      body: '지표 발표 본문이다.\n\n기존 일정 시스템에서 처리한다.',
+      keyword: '소비자물가 발표', markets: ['나스닥100'], url: 'https://investinglive.com/cpi',
       published_at: '2026-12-09T07:50:00Z', generated_at: '2026-12-09T07:55:00Z' }
   ] }) });
   const body = await response.json();
