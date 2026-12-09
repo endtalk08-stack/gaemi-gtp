@@ -45,6 +45,45 @@ class EtfIndustryMapTests(unittest.TestCase):
         parsed = _parse_price_event(event, {"BRKB": "NY"})
         self.assertEqual(parsed["BRKB"], (576.88, -0.87, 580.0, 575.0))
 
+    def test_featured_identity_accepts_case_sensitive_kiwoom_symbol(self):
+        identity = api._featured_identity(
+            {"symbol": "BRKb", "exchange": "NY", "name": "버크셔 해서웨이 B"},
+            "BRKB", "NY",
+        )
+        self.assertEqual(identity, {
+            "symbol": "BRKB", "exchange": "NY", "name": "버크셔 해서웨이 B",
+        })
+
+    def test_targeted_quote_fallback_uses_exact_kiwoom_codes(self):
+        api._TARGETED_LIVE_QUOTES.clear()
+        calls = []
+        prices = {"HD": "390.25", "CIEN": "265.50", "BRKb": "577.75"}
+
+        def read(api_id, body):
+            calls.append((api_id, dict(body)))
+            code = body["stk_cd"]
+            return {
+                "stk_cd": code, "stex_tp": "NY",
+                "cur_prc": prices[code], "flu_rt": "0.45",
+            }
+
+        with patch.object(industries, "_call_once", side_effect=read):
+            self.assertEqual(api._refresh_targeted_live_quotes(force=True), 3)
+
+        self.assertEqual(
+            calls,
+            [
+                ("usa20100", {"stex_tp": "NY", "stk_cd": "HD"}),
+                ("usa20100", {"stex_tp": "NY", "stk_cd": "CIEN"}),
+                ("usa20100", {"stex_tp": "NY", "stk_cd": "BRKb"}),
+            ],
+        )
+        for symbol, expected_price in (("HD", 390.25), ("CIEN", 265.50), ("BRKB", 577.75)):
+            quote = api._targeted_live_quote(symbol)
+            self.assertEqual(quote["price"], expected_price)
+            self.assertEqual(api._display_kiwoom_rate(quote)["change_pct"], 0.45)
+        api._TARGETED_LIVE_QUOTES.clear()
+
     def test_heatmap_overlaps_independent_stock_reads_and_keeps_order(self):
         barrier = threading.Barrier(3)
         source = {"items": [{"key": key, "codes": [key]} for key in ("one", "two", "three")]}
@@ -167,6 +206,7 @@ class EtfIndustryMapTests(unittest.TestCase):
     def test_featured_union_matches_approved_membership_and_reuses_top20(self):
         approved = {s: e for group in api._FEATURED_INDUSTRY_STOCKS.values()
                     for s, e in group.items()}
+        approved.update(api._TARGETED_LIVE_STOCKS)
         original = {"items": [
             {"key": key, "stocks": [{"symbol": "UNRELATED", "exchange": "ND"}],
              "featured_stocks": [{"symbol": s, "exchange": e}
@@ -177,7 +217,10 @@ class EtfIndustryMapTests(unittest.TestCase):
             selected = api.get_us_industry_stock_symbols()
         load.assert_called_once_with("heatmap", resolve_featured=True)
         self.assertEqual(selected, approved)
-        self.assertEqual(len(selected), 52)
+        self.assertEqual(len(selected), 53)
+        self.assertEqual(selected["HD"], "NY")
+        self.assertEqual(selected["CIEN"], "NY")
+        self.assertEqual(selected["BRKB"], "NY")
         self.assertNotIn("CRM", selected)
         top20 = {"NVDA": "ND", "MU": "ND", "SKHY": "ND", "ANT": "ND"}
         only = _industry_only_symbols(selected, top20)
