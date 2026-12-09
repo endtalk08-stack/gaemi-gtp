@@ -13,7 +13,7 @@ for line in Path("/var/lib/gaemigtp-news/r2.env").read_text(encoding="utf-8").sp
     line = line.strip()
     if line and not line.startswith("#") and "=" in line:
         k, v = line.removeprefix("export ").split("=", 1)
-        os.environ.setdefault(k.strip(), v.strip().strip("'\\""))
+        os.environ.setdefault(k.strip(), v.strip().strip("'").strip('"'))
 
 sys.path.insert(0, "/opt/gaemigtp-news/app")
 from backend import us_econ_calendar as ec
