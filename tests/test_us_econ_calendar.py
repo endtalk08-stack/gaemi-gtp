@@ -117,6 +117,32 @@ class FedCalendarScheduleTest(unittest.TestCase):
 
 
 
+
+
+
+class FedCalendarFetchTest(unittest.TestCase):
+    def test_fetches_current_and_next_kst_month_pages(self):
+        now = dt.datetime(2026, 12, 10, 12, 0, tzinfo=dt.timezone.utc)
+        requested = []
+
+        class Response(io.BytesIO):
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                self.close()
+
+        def opener(request, timeout):
+            requested.append(request.full_url)
+            return Response(b"<html>Calendar</html>")
+
+        pages = job.fetch_fed_calendar(now, opener=opener)
+        self.assertEqual([(page["year"], page["month"]) for page in pages], [(2026, 12), (2027, 1)])
+        self.assertEqual(requested, [
+            "https://www.federalreserve.gov/newsevents/2026-december.htm",
+            "https://www.federalreserve.gov/newsevents/2027-january.htm",
+        ])
+
+
 class FedCalendarRunTest(unittest.TestCase):
     def test_official_events_publish_to_existing_calendar_without_news_generation(self):
         now = dt.datetime(2026, 12, 10, 12, 0, tzinfo=dt.timezone.utc)
