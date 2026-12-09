@@ -262,7 +262,7 @@ class ReleaseNewsTest(unittest.TestCase):
         self.assertEqual(len(news), 1)
         self.assertEqual(news[0]["title"], "미국 비농업 고용은 12만으로 예상(9만)보다 3만(33.3%) 높았다. 이전(16만 5천)보다 4만 5천(27.3%) 낮아졌다.")
         self.assertEqual(news[0]["keyword"], "비농업 고용 예상 상회")
-        self.assertEqual(news[0]["issues"][0], "비농업 고용 12만 예상 상회")
+        self.assertEqual(news[0]["issues"][0], "비농업 고용 예상 상회")
         self.assertEqual(news[0]["published_at"], (NOW + dt.timedelta(minutes=35)).isoformat())
         self.assertEqual(news[0]["event_time"], "2026-12-04T13:30:00.000Z")
         self.assertEqual(news[0]["received_at"], news[0]["published_at"])
@@ -375,6 +375,23 @@ class ReleaseFlashNewsTest(unittest.TestCase):
         self.assertEqual(news["summary"], "")
         self.assertEqual(news["source"], "개미지티피")
         self.assertTrue(all(not tag.startswith("#") for tag in news["issues"]))
+
+    def test_jobless_claim_issue_tags_are_short_and_distinct(self):
+        cases = (
+            ("Initial Jobless Claims", "신규 실업수당 청구", "신규 실업수당 예상 하회"),
+            ("Continuing Jobless Claims", "계속 실업수당 청구", "계속 실업수당 예상 상회"),
+        )
+        for en, title, expected in cases:
+            item = {
+                "id": en,
+                "time": "2026-12-04T13:30:00Z",
+                "title": title,
+                "en": en,
+                "raw": {"actual": 180, "forecast": 190 if en == "Initial Jobless Claims" else 175,
+                        "previous": 185, "scale": "K", "unit": None},
+            }
+            with self.subTest(en=en):
+                self.assertEqual(job.release_news(item, NOW)["issues"], [expected])
 
 
 class UpcomingNewsTest(unittest.TestCase):
