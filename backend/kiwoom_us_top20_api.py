@@ -399,6 +399,23 @@ def _targeted_live_quote(symbol, now_ms=None):
     return quote if 0 <= age <= _TARGETED_LIVE_QUOTE_TTL_MS else None
 
 
+def _publish_targeted_live_quote(symbol, quote):
+    """Publish a cached or freshly fetched fallback once its FE membership is ready."""
+    if not isinstance(quote, dict):
+        return False
+    with _QQQ_CHANGED:
+        published = False
+        if symbol in _TOP20_SYMBOLS:
+            _TOP20_QUOTES[symbol] = dict(quote)
+            published = True
+        if symbol in _INDUSTRY_SYMBOLS:
+            _INDUSTRY_QUOTES[symbol] = dict(quote)
+            published = True
+        if published:
+            _QQQ_CHANGED.notify_all()
+    return published
+
+
 def _refresh_targeted_live_quotes(*, force=False):
     """Refresh only HD, CIEN and BRKB through Kiwoom's existing read-only TR."""
     if not force and not _open_us_session():
@@ -413,7 +430,12 @@ def _refresh_targeted_live_quotes(*, force=False):
                 live = _TOP20_QUOTES.get(symbol) or _INDUSTRY_QUOTES.get(symbol)
             if (live and 0 <= now_ms - int(live.get("received_at_ms") or 0) <= _QQQ_STALE_MS):
                 continue
-            if _targeted_live_quote(symbol, now_ms):
+            cached = _targeted_live_quote(symbol, now_ms)
+            if cached:
+                # The first warmer pass can run before the WebSocket feed has
+                # completed FE registration. Re-publish the cached REST value
+                # after membership becomes available instead of waiting for TTL.
+                _publish_targeted_live_quote(symbol, cached)
                 continue
         try:
             record = _call_once("usa20100", {
@@ -458,18 +480,8 @@ def _refresh_targeted_live_quotes(*, force=False):
             }
             with _TARGETED_LIVE_QUOTES_LOCK:
                 _TARGETED_LIVE_QUOTES[symbol] = dict(quote)
-            # Publish the REST fallback through the same in-memory stores that
-            # back the existing quotes/industry-quotes WebSocket messages.
-            with _QQQ_CHANGED:
-                published = False
-                if symbol in _TOP20_SYMBOLS:
-                    _TOP20_QUOTES[symbol] = dict(quote)
-                    published = True
-                if symbol in _INDUSTRY_SYMBOLS:
-                    _INDUSTRY_QUOTES[symbol] = dict(quote)
-                    published = True
-                if published:
-                    _QQQ_CHANGED.notify_all()
+            # Publish to the existing WebSocket stores when membership is ready.
+            _publish_targeted_live_quote(symbol, quote)
             refreshed += 1
         except Exception:
             # Keep the last good value only until its short freshness TTL expires.
