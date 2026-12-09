@@ -1,6 +1,6 @@
 // Cloudflare Pages: US economic calendar for the 주요일정 widget, written to R2 by the
-// DigitalOcean job backend/us_econ_calendar.py (TradingView Data API): economic releases and
-// earnings (kind: 'earnings', 장 전/장 후, EPS). Read-only.
+// DigitalOcean job backend/us_econ_calendar.py: TradingView economic releases and earnings,
+// plus official Fed speech, testimony and FOMC press-conference schedule rows. Read-only.
 const OBJECT_KEY = 'news/stocks/us/ECONCAL.json';
 const CACHE = { 'Cache-Control': 'public, max-age=15, s-maxage=15' };
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
