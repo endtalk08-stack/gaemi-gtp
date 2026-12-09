@@ -8,6 +8,7 @@ Type=oneshot
 User=gaemigtp-news
 Group=gaemigtp-news
 EnvironmentFile=/var/lib/gaemigtp-news/r2.env
+EnvironmentFile=-/etc/gaemigtp/news-worker.env
 EnvironmentFile=-/var/lib/gaemigtp-news/translate.env
 EnvironmentFile=-/var/lib/gaemigtp-news/tradingview.env
 Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
