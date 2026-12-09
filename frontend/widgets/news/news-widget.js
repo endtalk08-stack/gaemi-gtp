@@ -299,6 +299,23 @@
     }
     return original;
   }
+  function indicatorIssueText(item, value) {
+    const label = String(value || '').trim();
+    if (item?.category !== '지표' || item?.source !== '개미지티피') return ownIssueText(label);
+    // Legacy saved indicator rows may contain only the indicator name.
+    // Derive only the forecast comparison from the published release headline.
+    const title = String(item.title || '');
+    let comparison = '';
+    if (/예상과\s*같았다/.test(title)) comparison = '예상 부합';
+    else if (/예상(?:\s*\([^)]*\))?보다[\s\S]{0,100}?높았다/.test(title)) comparison = '예상 상회';
+    else if (/예상(?:\s*\([^)]*\))?보다[\s\S]{0,100}?낮았다/.test(title)) comparison = '예상 하회';
+    if (!comparison) return ownIssueText(label);
+    const name = label
+      .replace(/\s+(?:적자|흑자)\s*(?:확대|축소|전환).*$/, '')
+      .replace(/\s+(?:예상\s*(?:상회|하회|부합)|발표).*$/, '')
+      .trim();
+    return name ? name + ' ' + comparison : ownIssueText(label);
+  }
   function prepareOwnFlash(item) {
     if (!item || item.source !== '개미지티피' || item.ai?.alpaca) return item;
     const summary = String(item.summary || '').trim();
@@ -840,7 +857,7 @@
       : currentItems().find(x=>x.id===detailId);
     if(!item){detailId=null;renderList(host);return;}
     const chips=(arr)=>arr?.length ? arr.map(x=>`<span class="gnw-chip">${escape(x)}</span>`).join('') : '';
-    const issueChips=(arr)=>arr?.length ? arr.map(x=>`<span class="gnw-chip">${escape(item.source === '개미지티피' ? ownIssueText(x) : x)}</span>`).join('') : '';
+    const issueChips=(arr)=>arr?.length ? arr.map(x=>`<span class="gnw-chip">${escape(item.source === '개미지티피' ? indicatorIssueText(item, x) : x)}</span>`).join('') : '';
     const isAiNews = Boolean(item.ai);
     const displayBody=articleBodyForDisplay(item);
     const paragraphs=String(displayBody||'').split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
