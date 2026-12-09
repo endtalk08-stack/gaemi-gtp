@@ -115,17 +115,18 @@ class OperatingQuoteTests(unittest.TestCase):
     def test_extended_market_ticks_win_over_saved_close_on_every_board(self):
         from backend.us_quote_change import _target
         ny = ZoneInfo("America/New_York")
-        for hour in (4, 10, 16, 18):
+        for hour in (0, 4, 10, 16, 18, 21, 23):
             now = dt.datetime(2026, 11, 30, hour, 5, tzinfo=ny)
             stamp = int(now.timestamp() * 1000)
+            session_key = _target(now)[0].isoformat()
             for symbol, store_name in (("NVDA", "_TOP20_QUOTES"),
                                        ("AAPL", "_INDUSTRY_QUOTES"),
                                        ("XLK", "_ETF_QUOTES"),
                                        ("SPY", "_MARKET_WIDGET_QUOTES"),
                                        ("QQQ", "_QQQ_QUOTE")):
                 tick = {"symbol": symbol, "price": 110.0, "change_pct": 10.0,
-                        "reference_close_date": "2026-11-27",
-                        "reference_close_session": _target(now)[0].isoformat(),
+                        "reference_close_date": session_key,
+                        "reference_close_session": session_key,
                         "received_at_ms": stamp}
                 value = tick if symbol == "QQQ" else {symbol: tick}
                 with self.subTest(hour=hour, symbol=symbol), \
