@@ -10,6 +10,14 @@ function cleanItem(raw) {
   const title = text(raw?.title, 70);
   const time = text(raw?.time, 40);
   if (!title || Number.isNaN(Date.parse(time))) return null;
+  if (raw.kind === 'fed_event') {
+    const eventType = ['fomc_press_conference', 'testimony', 'speech'].includes(raw.event_type) ? raw.event_type : null;
+    if (!eventType) return null;
+    return {
+      id: text(raw.id, 40), kind: 'fed_event', event_type: eventType, time, title,
+      speaker: text(raw.speaker, 80), detail: text(raw.detail, 600), source: '연준 공식 일정'
+    };
+  }
   if (raw.kind === 'earnings') {
     return {
       id: text(raw.id, 40), kind: 'earnings', time, title,
