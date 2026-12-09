@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 
-from backend.kiwoom_us_live_prices import MARKET_WIDGET_ETF_EXCHANGES
+from backend.kiwoom_us_live_prices import MARKET_WIDGET_ETF_EXCHANGES, _kiwoom_fe_symbol, _open_us_session
 
 RANKING_FILE = Path("/var/lib/gaemigtp-news/kiwoom-us-top20-news.json")
 
@@ -377,12 +377,86 @@ _FEATURED_IDENTITY_LOCK = threading.Lock()
 _FEATURED_IDENTITIES = {}
 _FEATURED_RETRY_AT = {}
 
+# Keep only these three requested symbols on the existing Kiwoom stream and
+# use the same read-only quote TR as a fallback when their FE ticks are absent.
+# This does not add or reorder any visible heatmap slot.
+_TARGETED_LIVE_STOCKS = {"HD": "NY", "CIEN": "NY", "BRKB": "NY"}
+_TARGETED_LIVE_QUOTES_LOCK = threading.Lock()
+_TARGETED_LIVE_QUOTES = {}
+_TARGETED_LIVE_QUOTE_TTL_MS = 90_000
+
+
+def _targeted_live_quote(symbol, now_ms=None):
+    if symbol not in _TARGETED_LIVE_STOCKS:
+        return None
+    now_ms = int(time.time() * 1000) if now_ms is None else now_ms
+    with _TARGETED_LIVE_QUOTES_LOCK:
+        quote = _TARGETED_LIVE_QUOTES.get(symbol)
+        quote = dict(quote) if isinstance(quote, dict) else None
+    if not quote:
+        return None
+    age = now_ms - int(quote.get("received_at_ms") or 0)
+    return quote if 0 <= age <= _TARGETED_LIVE_QUOTE_TTL_MS else None
+
+
+def _refresh_targeted_live_quotes(*, force=False):
+    """Refresh only HD, CIEN and BRKB through Kiwoom's existing read-only TR."""
+    if not force and not _open_us_session():
+        return 0
+    from backend.providers.kiwoom_us_industries import _call_once, _number, _positive_price
+
+    refreshed = 0
+    for symbol, exchange in _TARGETED_LIVE_STOCKS.items():
+        now_ms = int(time.time() * 1000)
+        if not force:
+            with _QQQ_LOCK:
+                live = _TOP20_QUOTES.get(symbol) or _INDUSTRY_QUOTES.get(symbol)
+            if (live and 0 <= now_ms - int(live.get("received_at_ms") or 0) <= _QQQ_STALE_MS):
+                continue
+            if _targeted_live_quote(symbol, now_ms):
+                continue
+        try:
+            record = _call_once("usa20100", {
+                "stex_tp": exchange,
+                "stk_cd": _kiwoom_fe_symbol(symbol, exchange),
+            })
+            if not isinstance(record, dict):
+                continue
+            if str(record.get("stk_cd") or "").strip().upper() != symbol:
+                continue
+            returned_exchange = str(record.get("stex_tp") or "").strip().upper()
+            returned_exchange = {"1": "NY", "2": "ND", "3": "NA"}.get(
+                returned_exchange, returned_exchange
+            )
+            if returned_exchange and returned_exchange != exchange:
+                continue
+            price = _positive_price(record.get("cur_prc"))
+            change = _number(record.get("flu_rt"))
+            if (price is None or not 0 < price < 10_000_000
+                    or change is None or not -100 < change < 10_000):
+                continue
+            quote = {
+                "symbol": symbol, "exchange": exchange, "price": price,
+                "change_pct": None, "kiwoom_change_pct": change,
+                "received_at_ms": int(time.time() * 1000),
+                "stale": False, "source": "kiwoom:rest",
+            }
+            with _TARGETED_LIVE_QUOTES_LOCK:
+                _TARGETED_LIVE_QUOTES[symbol] = quote
+            refreshed += 1
+        except Exception:
+            # Keep the last good value only until its short freshness TTL expires.
+            continue
+    return refreshed
+
 
 def _featured_identity(row, symbol, exchange):
     if not isinstance(row, dict):
         return None
     name = row.get("name")
-    if (row.get("symbol") != symbol or row.get("exchange") != exchange
+    row_symbol = str(row.get("symbol") or "").strip().upper()
+    row_exchange = str(row.get("exchange") or "").strip().upper()
+    if (row_symbol != symbol or row_exchange != exchange
             or not isinstance(name, str) or not name.strip() or len(name) > 100):
         return None
     return {"symbol": symbol, "exchange": exchange, "name": name.strip()}
@@ -451,11 +525,15 @@ def _get_featured_stock_rows(items, *, resolve_missing=False):
             if lookup:
                 # Background membership worker only; never per browser request.
                 try:
-                    record = _call_once("usa20100", {"stex_tp": exchange, "stk_cd": symbol})
-                    identity = _featured_identity({
-                        "symbol": record.get("stk_cd"), "exchange": record.get("stex_tp"),
-                        "name": record.get("stk_nm") or record.get("stk_enm"),
-                    }, symbol, exchange)
+                    record = _call_once("usa20100", {
+                        "stex_tp": exchange,
+                        "stk_cd": _kiwoom_fe_symbol(symbol, exchange),
+                    })
+                    if str(record.get("stk_cd") or "").strip().upper() == symbol:
+                        identity = _featured_identity({
+                            "symbol": symbol, "exchange": exchange,
+                            "name": record.get("stk_nm") or record.get("stk_enm"),
+                        }, symbol, exchange)
                 except Exception:
                     identity = None
             if identity is None:
@@ -700,12 +778,22 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
                 continue
             overlaid.add(id(stock))
             symbol = str(stock.get("symbol") or "").upper().split(".")[0]
-            quote = _us_close_get(symbol, exchange=stock.get("exchange")) or confirmed.get(symbol)
+            if symbol in _TARGETED_LIVE_STOCKS:
+                quote = confirmed.get(symbol) or _targeted_live_quote(symbol) or _us_close_get(
+                    symbol, exchange=stock.get("exchange")
+                )
+            else:
+                quote = _us_close_get(symbol, exchange=stock.get("exchange")) or confirmed.get(symbol)
             if quote:
                 quote = _display_kiwoom_rate(quote)
                 stock["change_pct"] = quote["change_pct"]
                 stock["reference_close_date"] = quote.get("reference_close_date")
-                if quote.get("market_session"):
+                if quote.get("source") == "kiwoom:rest":
+                    stock["price"] = quote["price"]
+                    stock["received_at_ms"] = quote["received_at_ms"]
+                    stock["stale"] = False
+                    stock["source"] = quote["source"]
+                elif quote.get("market_session"):
                     stock["price"] = quote["price"]
                     stock["market_session"] = quote["market_session"]
                     stock["close_display_until_ms"] = quote.get("close_display_until_ms")
@@ -725,11 +813,12 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
 
 
 def get_us_industry_stock_symbols():
-    """Subscribe only the verified, owner-selected 52 heatmap stocks."""
+    """Subscribe the 52 heatmap stocks plus the three explicitly requested live targets."""
     result = _get_us_industry_map_with_stocks("heatmap", resolve_featured=True)
     approved = {symbol: exchange for group in _FEATURED_INDUSTRY_STOCKS.values()
                 for symbol, exchange in group.items()}
-    symbols = {}
+    approved.update(_TARGETED_LIVE_STOCKS)
+    symbols = dict(_TARGETED_LIVE_STOCKS)
     for sector in result.get("items", []):
         if not isinstance(sector, dict):
             continue
@@ -1555,6 +1644,7 @@ def _start_industry_warmer():
     def runner():
         while True:
             try:
+                _refresh_targeted_live_quotes()
                 _get_us_industry_etf_quotes(background=True)
                 _get_us_industry_map_with_stocks("heatmap")
             except Exception:
