@@ -1,5 +1,6 @@
 {
-  "operation": "logs",
-  "unit": "gaemigtp-alpaca-private.service",
-  "lines": 120
+  "operation": "run",
+  "path": "ops/do-gateway/verify_52_industry_quotes_20261208.py",
+  "request_id": "bkng-live-quote-check-20261209",
+  "timeout": 120
 }
