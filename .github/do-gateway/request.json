@@ -1,6 +1,5 @@
 {
-  "operation": "run",
-  "path": "ops/do-gateway/inspect_own_indicator_20261206.py",
-  "request_id": "verifyindicator1208",
-  "timeout": 120
+  "operation": "deploy",
+  "path": "backend/us_econ_calendar.py",
+  "target": "backend/us_econ_calendar.py"
 }
