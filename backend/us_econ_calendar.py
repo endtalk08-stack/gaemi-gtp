@@ -1451,24 +1451,25 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
                 "items": combine_schedule_items(items, earnings, corp, fed_events)}, OBJECT_KEY)
     write_state(state, state_path)
 
-    # The existing one-minute calendar timer also checks Fed speech/testimony events.
+    # Opt-in via the existing calendar service unit; test/dev invocations stay read-only.
     # The AI engine, prompt, retries and its own dedupe state remain separate.
-    try:
-        from backend.us_fed_own_news import run_scheduled_events
+    if os.environ.get("GAEMI_FED_OWN_NEWS_ENABLED") == "1":
+        try:
+            from backend.us_fed_own_news import run_scheduled_events
 
-        def publish_fed_own_news(fresh):
-            add_news(state, fresh, now, upload)
-            write_state(state, state_path)
+            def publish_fed_own_news(fresh):
+                add_news(state, fresh, now, upload)
+                write_state(state, state_path)
 
-        fed_ai = run_scheduled_events(fed_events, now, on_news=publish_fed_own_news)
-        if fed_ai.get("generated"):
-            changed_news = True
-        print("[us-econ-calendar] fed_own_news=%s generated=%d" % (
-            fed_ai.get("status", "unknown"), int(fed_ai.get("generated", 0) or 0)), flush=True)
-    except Exception as exc:
-        # A Fed AI failure must never stop the existing calendar or economic releases.
-        print("[us-econ-calendar] fed_own_news_error=%s" %
-              (str(exc) or type(exc).__name__), flush=True)
+            fed_ai = run_scheduled_events(fed_events, now, on_news=publish_fed_own_news)
+            if fed_ai.get("generated"):
+                changed_news = True
+            print("[us-econ-calendar] fed_own_news=%s generated=%d" % (
+                fed_ai.get("status", "unknown"), int(fed_ai.get("generated", 0) or 0)), flush=True)
+        except Exception as exc:
+            # A Fed AI failure must never stop the existing calendar or economic releases.
+            print("[us-econ-calendar] fed_own_news_error=%s" %
+                  (str(exc) or type(exc).__name__), flush=True)
 
     print("[us-econ-calendar] status=%s economic=%d earnings=%d requests_today=%d" % (
         "published" if changed_schedule or changed_news else "skipped",
