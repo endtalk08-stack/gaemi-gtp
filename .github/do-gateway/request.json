@@ -1,6 +1,5 @@
 {
-  "operation": "run",
-  "path": "ops/read_alpaca_historical_times.py",
-  "request_id": "alpaca-sequential-audit-20261209",
-  "timeout": 180
+  "operation": "logs",
+  "unit": "gaemigtp-alpaca-private.service",
+  "lines": 120
 }
