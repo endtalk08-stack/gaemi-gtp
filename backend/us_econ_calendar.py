@@ -470,7 +470,7 @@ def release_news(item, now=None):
     issue_name = {
         "Initial Jobless Claims": "신규 실업수당",
         "Continuing Jobless Claims": "계속 실업수당",
-    }.get(base, short)
+    }.get(base, re.sub(r"\s*\([^)]*\)", "", re.sub(r"\s*\((전월비|전년비)\)", r" \1", item["title"])).strip())
     try:
         a, f = float(raw.get("actual")), float(raw.get("forecast"))
         comparison = "예상 상회" if a > f else "예상 하회" if a < f else "예상 부합"

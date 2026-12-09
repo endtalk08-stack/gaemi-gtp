@@ -312,7 +312,7 @@
     else if (/이전\s*\([^)]*\)(?:과|와)\s*같았다/u.test(title)) comparison = '이전치 부합';
     if (!comparison) return label;
     const match = title.match(/^미국\s+(.+?)(?:은|는)\s+(?=[+\-−]?\d)/u);
-    let name = match ? match[1].replace(/\s*\([^)]*\)/g, '').trim() : label.replace(/\s+(?:(?:예상|이전치)\s*(?:상회|하회|부합)|발표)$/, '');
+    let name = match ? match[1].replace(/\s*\((전월비|전년비)\)/g, ' $1').replace(/\s*\([^)]*\)/g, '').trim() : label.replace(/\s+(?:(?:예상|이전치)\s*(?:상회|하회|부합)|발표)$/, '');
     name = name.replace(/^신규 실업수당 청구$/, '신규 실업수당').replace(/^(?:연속|계속) 실업수당 청구$/, '계속 실업수당');
     return name ? name + ' ' + comparison : label;
   }

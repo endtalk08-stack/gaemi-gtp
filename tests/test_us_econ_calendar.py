@@ -389,6 +389,21 @@ class ReleaseFlashNewsTest(unittest.TestCase):
         item["raw"]["forecast"] = None
         self.assertEqual(job.release_news(item, NOW)["issues"], ["상품수지 이전치 하회"])
 
+    def test_month_and_year_comparison_periods_are_preserved_in_issues(self):
+        import re
+        for en, title in job.NAMES.items():
+            if not re.search(r"\((전월비|전년비)\)", title):
+                continue
+            expected = re.sub(r"\s*\((?:CPI|PPI)\)", "", title)
+            expected = re.sub(r"\s*\((전월비|전년비)\)", r" \1", expected)
+            item = {
+                "id": en, "time": "2026-12-08T13:30:00Z",
+                "title": title, "en": en,
+                "raw": {"actual": 1.2, "forecast": 1.1, "previous": 1.0, "unit": "%"},
+            }
+            with self.subTest(en=en):
+                self.assertEqual(job.release_news(item, NOW)["issues"], [expected + " 예상 상회"])
+
     def test_jobless_claim_issue_tags_are_short_and_distinct(self):
         cases = (
             ("Initial Jobless Claims", "신규 실업수당 청구", "신규 실업수당 예상 하회"),
