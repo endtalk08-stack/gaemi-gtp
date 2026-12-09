@@ -95,6 +95,30 @@ class EtfIndustryMapTests(unittest.TestCase):
             self.assertEqual(api._TOP20_QUOTES["BRKB"]["price"], 577.75)
         api._TARGETED_LIVE_QUOTES.clear()
 
+    def test_cached_targeted_quote_is_published_after_membership_initializes(self):
+        api._TARGETED_LIVE_QUOTES.clear()
+        cached = {
+            "symbol": "HD", "exchange": "NY", "price": 390.25,
+            "change_pct": 0.4, "received_at_ms": int(time.time() * 1000),
+            "stale": False, "source": "kiwoom:rest",
+        }
+        api._TARGETED_LIVE_QUOTES["HD"] = dict(cached)
+
+        with (
+            patch.object(api, "_open_us_session", return_value=True),
+            patch.object(api, "_TARGETED_LIVE_STOCKS", {"HD": "NY"}),
+            patch.object(api, "_INDUSTRY_SYMBOLS", frozenset({"HD"})),
+            patch.object(api, "_TOP20_SYMBOLS", frozenset()),
+            patch.dict(api._INDUSTRY_QUOTES, {}, clear=True),
+            patch.dict(api._TOP20_QUOTES, {}, clear=True),
+            patch.object(industries, "_call_once") as read,
+        ):
+            self.assertEqual(api._refresh_targeted_live_quotes(), 0)
+            read.assert_not_called()
+            self.assertEqual(api._INDUSTRY_QUOTES["HD"], cached)
+
+        api._TARGETED_LIVE_QUOTES.clear()
+
     def test_heatmap_overlaps_independent_stock_reads_and_keeps_order(self):
         barrier = threading.Barrier(3)
         source = {"items": [{"key": key, "codes": [key]} for key in ("one", "two", "three")]}
