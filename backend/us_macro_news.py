@@ -389,6 +389,23 @@ def duplicate_of_own(row, releases):
     return any(name == own and abs(published - when) <= OWN_RELEASE_WINDOW for own, when in releases)
 
 
+def wire_translation_allowed(row, now):
+    """Only FinancialJuice: translate 18:00–08:00 KST, for articles published in that window."""
+    if row.get("source") != "FinancialJuice":
+        return True
+    kst = dt.timezone(dt.timedelta(hours=9))
+    def in_window(when):
+        hour = when.astimezone(kst).hour
+        return hour >= 18 or hour < 8
+    if not in_window(now):
+        return False
+    try:
+        published = dt.datetime.fromisoformat(row["published_at"].replace("Z", "+00:00"))
+        return published.tzinfo is not None and in_window(published)
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return False
+
+
 def run(now=None, *, collector=collect, translator=translate, upload=upload_json, state_path=STATE_PATH,
         page_fetcher=fetch, econ_path=ECON_STATE_PATH):
     now = now or dt.datetime.now(dt.timezone.utc)
@@ -412,6 +429,8 @@ def run(now=None, *, collector=collect, translator=translate, upload=upload_json
     recent_keys = {row.get("repeat_key") for row in items if row.get("repeat_key")
                    and now - dt.datetime.fromisoformat(row["published_at"]) <= REPEAT_WINDOW}
     for row in sorted(collector(now), key=lambda r: r["published_at"]):
+        if not wire_translation_allowed(row, now):
+            continue
         if statistical_post(row) or local_wire_post(row):
             continue
         key = row.get("repeat_key")
@@ -423,6 +442,7 @@ def run(now=None, *, collector=collect, translator=translate, upload=upload_json
         fresh.append(row)
     # Published items still waiting for their summary (e.g. pages that failed, or older runs).
     pending = [row for row in items if row.get("want_summary", row.get("source") != "연준")
+               and wire_translation_allowed(row, now)
                and "summary_en" not in row and row.get("summary_tries", 0) < SUMMARY_TRIES
                and now - dt.datetime.fromisoformat(row["published_at"]) <= MAX_AGE]
     add_summaries([row for row in fresh if row.get("want_summary")] + pending, page_fetcher)
