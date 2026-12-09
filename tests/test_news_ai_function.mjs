@@ -401,3 +401,18 @@ test('own indicator labels use forecast or previous release, never fabricated fo
   assert.deepEqual(body.items.map(r=>r.issues[0]),['상품수지 이전치 하회','무역수지 예상 하회','계속 실업수당 예상 상회','신규 실업수당 예상 부합']);
   assert.deepEqual(body.items.map(r=>r.title), rows.map(r=>r.title));
 });
+
+test('own indicator issues retain month-over-month and year-over-year periods', async () => {
+  const { onRequestGet: macro } = await import('../functions/news/macro/us.js');
+  const base={source:'개미지티피',category:'지표',published_at:'2026-12-08T13:30:00Z'};
+  const rows=[
+    {...base,id:'0123456789abcde3',title:'미국 소비자물가(CPI) (전월비)는 0.3%로 예상(0.2%)보다 0.1%p 높았다.',issues:['소비자물가 예상 상회']},
+    {...base,id:'0123456789abcde4',title:'미국 소비자물가(CPI) (전년비)는 2.5%로 예상(2.6%)보다 0.1%p 낮았다.',issues:['소비자물가 예상 하회']},
+    {...base,id:'0123456789abcde5',title:'미국 근원 PCE (전년비) (잠정)은 2.5%로 예상과 같았다.',issues:['근원 PCE 예상 부합']},
+    {...base,id:'0123456789abcde6',title:'미국 소매판매 (자동차 제외)는 0.3%로 예상과 같았다.',issues:['소매판매 예상 부합']}
+  ];
+  const env={DATA_R2:{get:async key=>({json:async()=>({ok:true,items:key.endsWith('/OWNNEWS.json')?rows:[]})})}};
+  const body=await(await macro({env})).json();
+  assert.deepEqual(body.items.map(r=>r.issues[0]),['소비자물가 전월비 예상 상회','소비자물가 전년비 예상 하회','근원 PCE 전년비 예상 부합','소매판매 예상 부합']);
+  assert.deepEqual(body.items.map(r=>r.title),rows.map(r=>r.title));
+});

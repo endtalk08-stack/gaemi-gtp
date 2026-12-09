@@ -151,7 +151,7 @@ function indicatorIssues(raw, title) {
   // Never derive a comparison from an unrelated headline or from an absent forecast.
   const match = title.match(/^미국\s+(.+?)(?:은|는)\s+(?=[+\-−]?\d)/u);
   if (!match) return original;
-  let name = match[1].replace(/\s*\([^)]*\)/g, '').trim();
+  let name = match[1].replace(/\s*\((전월비|전년비)\)/g, ' $1').replace(/\s*\([^)]*\)/g, '').trim();
   name = name.replace(/^신규 실업수당 청구$/, '신규 실업수당')
     .replace(/^(?:연속|계속) 실업수당 청구$/, '계속 실업수당');
   if (!name) return original;
