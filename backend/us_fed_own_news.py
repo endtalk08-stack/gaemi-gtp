@@ -31,7 +31,6 @@ RSS_FEEDS = {
     "speech": "https://www.federalreserve.gov/feeds/speeches.xml",
     "testimony": "https://www.federalreserve.gov/feeds/testimony.xml",
 }
-OWN_NEWS_KEY = "news/stocks/us/OWNNEWS.json"
 STATE_PATH = Path("/var/lib/gaemigtp-news/us-fed-own-news-state.json")
 FED_TZ = ZoneInfo("America/New_York")
 POLL_INTERVAL = dt.timedelta(minutes=5)
@@ -40,7 +39,6 @@ AI_RETRY_INTERVAL = dt.timedelta(minutes=20)
 MAX_AI_ATTEMPTS = 3
 MAX_BODY_CHARS = 36000
 MAX_FEED_ITEMS = 250
-MAX_OWN_NEWS = 500
 
 SYSTEM_PROMPT = """연방준비제도(Fed)의 공식 원문을 읽고 한국어 자체뉴스를 작성하라.
 1) title: 발표의 핵심 사실을 드러내는 간결한 한국어 뉴스 제목.
@@ -471,9 +469,12 @@ def run_scheduled_events(events, now=None, *, on_news=None, state_path=STATE_PAT
     """Check the existing Fed schedule; summarize only official source material after its event."""
     now = now or dt.datetime.now(dt.timezone.utc)
     state = read_state(state_path)
-    state.setdefault("events", {})
-    state.setdefault("feed_items", [])
-    state.setdefault("processed_urls", [])
+    if not isinstance(state.get("events"), dict):
+        state["events"] = {}
+    if not isinstance(state.get("feed_items"), list):
+        state["feed_items"] = []
+    if not isinstance(state.get("processed_urls"), list):
+        state["processed_urls"] = []
     due = []
     for event in events or []:
         if event.get("event_type") not in {"speech", "testimony", "fomc_press_conference"}:
@@ -483,6 +484,9 @@ def run_scheduled_events(events, now=None, *, on_news=None, state_path=STATE_PAT
         if not ident or when is None or when > now or now - when > EVENT_MAX_AGE:
             continue
         record = state["events"].get(ident, {})
+        if not isinstance(record, dict):
+            record = {}
+            state["events"][ident] = record
         if record.get("processed_at") or int(record.get("attempts", 0) or 0) >= MAX_AI_ATTEMPTS:
             continue
         last_attempt = parse_datetime(record.get("last_attempt_at"))
@@ -519,6 +523,9 @@ def run_scheduled_events(events, now=None, *, on_news=None, state_path=STATE_PAT
     for event in sorted(due, key=lambda row: row["time"]):
         ident = str(event["id"])
         record = state["events"].setdefault(ident, {"attempts": 0})
+        if not isinstance(record, dict):
+            record = {"attempts": 0}
+            state["events"][ident] = record
         try:
             if event.get("event_type") == "fomc_press_conference":
                 last_source_check = parse_datetime(record.get("last_source_check_at"))
@@ -538,11 +545,7 @@ def run_scheduled_events(events, now=None, *, on_news=None, state_path=STATE_PAT
                 write_state(state, state_path)
                 article = article_fetcher(feed_item["url"], fallback_title=feed_item["title"])
                 article["published_at"] = feed_item["published_at"]
-                # Confirm the scheduled speaker and topic against the fetched official page.
-                last_name = _speaker_last_name(event.get("speaker"))
-                page_text = (article.get("title", "") + " " + article.get("body", "")[:5000]).lower()
-                if not last_name or not re.search(r"(?<![a-z])" + re.escape(last_name) + r"(?![a-z])", page_text):
-                    continue
+                # The official RSS item has already matched the scheduled speaker and date.
                 if len([x for x in feed_items if _feed_item_matches_event(event, x)]) > 1:
                     if _detail_score(event, {"title": article.get("title", ""), "description": article.get("body", "")}) == 0:
                         continue
