@@ -29,15 +29,30 @@ import os
 import re
 import sys
 import tempfile
+import hashlib
+import urllib.error
 import urllib.parse
 import urllib.request
+from html.parser import HTMLParser
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 STATE_PATH = Path("/var/lib/gaemigtp-news/us-econ-calendar-state.json")
 ANALYST_TOP100_PATH = Path("/var/lib/gaemigtp-news/kiwoom-us-top100-news.json")
 OBJECT_KEY = "news/stocks/us/ECONCAL.json"
 API = "https://api.tradingviewapi.com/api/calendar/economic"
 EARNINGS_API = "https://api.tradingviewapi.com/api/calendar/earnings"
+FED_CALENDAR_URL = "https://www.federalreserve.gov/newsevents/{year}-{month}.htm"
+FED_TIMEZONE = ZoneInfo("America/New_York")
+FED_SPEAKER_NAMES = {
+    "Jerome H. Powell": "제롬 파월", "Jerome Powell": "제롬 파월",
+    "Kevin Warsh": "케빈 워시", "Michelle W. Bowman": "미셸 보먼",
+    "Lisa D. Cook": "리사 쿡", "Christopher J. Waller": "크리스토퍼 월러",
+    "Philip N. Jefferson": "필립 제퍼슨", "Michael S. Barr": "마이클 바",
+    "Mary C. Daly": "메리 데일리", "Austan D. Goolsbee": "오스턴 굴스비",
+    "Neel Kashkari": "닐 카시카리", "Raphael W. Bostic": "라파엘 보스틱",
+    "Beth M. Hammack": "베스 해맥", "Lorie K. Logan": "로리 로건",
+}
 # Earnings: companies in backend/us_earnings_names.py (US companies, plus TSMC and ASML).
 EARNINGS_EXCHANGES = {"NYSE", "NASDAQ", "AMEX", "NYSE ARCA"}
 KST = dt.timezone(dt.timedelta(hours=9))
@@ -169,6 +184,197 @@ def fetch_earnings(now, *, symbols=None, api_key=None, opener=urllib.request.url
     if not isinstance(rows, list):
         raise RuntimeError("tradingview_bad_response")
     return rows
+
+
+class _FedCalendarHTML(HTMLParser):
+    """Extract readable text from the Fed's monthly calendar without third-party packages."""
+    BLOCK_TAGS = {
+        "a", "article", "br", "dd", "div", "dl", "dt", "footer", "h1", "h2", "h3", "h4",
+        "h5", "h6", "header", "hr", "li", "main", "ol", "p", "section", "td", "th", "tr", "ul",
+    }
+    SKIP_TAGS = {"script", "style", "noscript", "svg"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts = []
+        self.skip_stack = []
+
+    def handle_starttag(self, tag, attrs):
+        if self.skip_stack:
+            if tag in self.SKIP_TAGS:
+                self.skip_stack.append(tag)
+            return
+        if tag in self.SKIP_TAGS:
+            self.skip_stack.append(tag)
+        elif tag in self.BLOCK_TAGS:
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if self.skip_stack:
+            if tag == self.skip_stack[-1]:
+                self.skip_stack.pop()
+            return
+        if tag in self.BLOCK_TAGS:
+            self.parts.append("\n")
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+        self.handle_endtag(tag)
+
+    def handle_data(self, data):
+        if not self.skip_stack:
+            self.parts.append(data)
+
+
+def fetch_fed_calendar(now, *, opener=urllib.request.urlopen):
+    """Fetch the current and next KST month from the Fed's official monthly calendar pages."""
+    local = now.astimezone(KST)
+    months = []
+    year, month = local.year, local.month
+    for _ in range(2):
+        months.append((year, month))
+        if month == 12:
+            year, month = year + 1, 1
+        else:
+            month += 1
+
+    pages = []
+    for index, (year, month) in enumerate(months):
+        month_name = dt.date(year, month, 1).strftime("%B").lower()
+        url = FED_CALENDAR_URL.format(year=year, month=month_name)
+        request = urllib.request.Request(url, headers={
+            "User-Agent": "Mozilla/5.0 (compatible; gaemiGTP-calendar/1.0)",
+            "Accept": "text/html",
+        })
+        try:
+            with opener(request, timeout=25) as response:
+                body = response.read()
+        except urllib.error.HTTPError as exc:
+            # The next month may not have been published by the Fed yet.
+            if index == 1 and exc.code == 404:
+                continue
+            raise
+        pages.append({"year": year, "month": month, "html": body.decode("utf-8", "replace")})
+    if not pages:
+        raise RuntimeError("fed_calendar_unavailable")
+    return pages
+
+
+def _fed_text_lines(page):
+    parser = _FedCalendarHTML()
+    parser.feed(page or "")
+    text = "".join(parser.parts)
+    return [re.sub(r"\s+", " ", line).strip() for line in text.splitlines() if line.strip()]
+
+
+FED_SECTION_HEADINGS = (
+    "Speeches", "Testimony", "FOMC Meetings", "Board Meetings", "Statistical Releases", "Other",
+)
+FED_TIME_RE = re.compile(r"^(?P<hour>\d{1,2}):(?P<minute>\d{2})\s*(?P<ampm>[ap])\.?\s*m\.?$", re.I)
+FED_DAYS_RE = re.compile(r"^(?:[1-9]|[12]\d|3[01])(?:\s*,\s*(?:[1-9]|[12]\d|3[01]))*$")
+
+
+def _fed_section(lines, heading):
+    """Return the section whose heading is followed by the Fed calendar's Time/Release Date labels."""
+    for index, line in enumerate(lines):
+        if line.casefold() != heading.casefold():
+            continue
+        if not any(value in {"Time:", "Release Date(s):"} for value in lines[index + 1:index + 10]):
+            continue
+        end = next((j for j in range(index + 1, len(lines)) if lines[j] in FED_SECTION_HEADINGS), len(lines))
+        return lines[index + 1:end]
+    return []
+
+
+def _fed_records(lines):
+    """Read time -> event text -> day-number blocks from a monthly Fed calendar section."""
+    records, current = [], None
+    for line in lines:
+        match = FED_TIME_RE.fullmatch(line)
+        if match:
+            if current:
+                records.append(current)
+            current = {"hour": int(match.group("hour")), "minute": int(match.group("minute")),
+                       "ampm": match.group("ampm").lower(), "lines": [], "days": []}
+            continue
+        if current is None:
+            continue
+        if FED_DAYS_RE.fullmatch(line):
+            current["days"] = [int(value.strip()) for value in line.split(",")]
+            records.append(current)
+            current = None
+            continue
+        if line.casefold() not in {"watch live", "watch video", "video", "audio"}:
+            current["lines"].append(line)
+    if current:
+        records.append(current)
+    return records
+
+
+def _fed_speaker(raw_title):
+    text = re.sub(
+        r"^(?:speech|testimony|discussion|remarks|opening remarks|conversation|panel discussion|fireside chat)"
+        r"\s*(?:[-:]\s*|by\s+)", "", raw_title or "", flags=re.I,
+    ).strip()
+    text = re.sub(
+        r"^(?:by\s+)?(?:Vice Chair for Supervision|Vice Chair|Chairman|Chair|Governor|President)\s+",
+        "", text, flags=re.I,
+    ).strip(" -:")
+    for english, korean in sorted(FED_SPEAKER_NAMES.items(), key=lambda pair: len(pair[0]), reverse=True):
+        if english.casefold() in text.casefold():
+            return korean
+    return text[:80]
+
+
+def build_fed_events(pages, now):
+    """Convert official Fed speech, testimony and FOMC press-conference schedule rows to UTC items."""
+    start, end = window(now)
+    out, seen = [], set()
+    for page in pages or []:
+        year, month = int(page["year"]), int(page["month"])
+        lines = _fed_text_lines(page.get("html", ""))
+        for heading, event_type in (("Speeches", "speech"), ("Testimony", "testimony"),
+                                    ("FOMC Meetings", "fomc_press_conference")):
+            for record in _fed_records(_fed_section(lines, heading)):
+                raw_lines = record["lines"]
+                raw_title = raw_lines[0] if raw_lines else ""
+                block_text = " ".join(raw_lines)
+                if event_type == "fomc_press_conference":
+                    if not re.search(r"\bFOMC\s+Press\s+Conference\b", block_text, re.I):
+                        continue
+                    speaker = ""
+                    title = "연준 기자회견"
+                else:
+                    if not raw_title:
+                        continue
+                    speaker = _fed_speaker(raw_title)
+                    if event_type == "testimony":
+                        title = "연준 의회 증언" + ((" · " + speaker) if speaker else "")
+                    else:
+                        title = "연준 위원 발언" + ((" · " + speaker) if speaker else "")
+                detail = " · ".join(raw_lines[1:])[:600]
+                hour = record["hour"] % 12 + (12 if record["ampm"] == "p" else 0)
+                for day in record["days"]:
+                    try:
+                        local = dt.datetime(year, month, day, hour, record["minute"], tzinfo=FED_TIMEZONE)
+                    except ValueError:
+                        continue
+                    timestamp = int(local.timestamp())
+                    if not start <= timestamp <= end:
+                        continue
+                    utc = local.astimezone(dt.timezone.utc)
+                    time = utc.isoformat(timespec="seconds").replace("+00:00", "Z")
+                    identity = "%s|%s|%s" % (event_type, time, raw_title)
+                    event_id = "fed:" + hashlib.sha1(identity.encode("utf-8")).hexdigest()[:20]
+                    if event_id in seen:
+                        continue
+                    seen.add(event_id)
+                    out.append({
+                        "id": event_id, "kind": "fed_event", "event_type": event_type,
+                        "time": time, "title": title, "speaker": speaker,
+                        "detail": detail, "source": "연준 공식 일정", "importance": 3,
+                    })
+    return sorted(out, key=lambda item: item["time"])
 
 
 def eps(value):
@@ -946,6 +1152,41 @@ def consume_request(state):
     return True
 
 
+def combine_schedule_items(items, earnings, corp, fed_events):
+    """Merge all schedule sources and suppress only same-time Fed events already in TradingView."""
+    def duplicate_of_fed(item):
+        title = str(item.get("title") or "")
+        if item.get("kind") in {"earnings", "dividend", "ipo", "fed_event"}:
+            return False
+        when = _parse_datetime(item.get("time"))
+        if when is None:
+            return False
+        for event in fed_events or []:
+            event_when = _parse_datetime(event.get("time"))
+            if event_when is None or abs((when - event_when).total_seconds()) > 30 * 60:
+                continue
+            if event.get("event_type") == "fomc_press_conference" and title == "연준 기자회견":
+                return True
+            if (event.get("event_type") == "speech" and title == "파월 의장 연설"
+                    and event.get("speaker") == "제롬 파월"):
+                return True
+        return False
+
+    merged = [item for item in items or [] if not duplicate_of_fed(item)]
+    merged.extend(earnings or [])
+    merged.extend(corp or [])
+    merged.extend(fed_events or [])
+    out, seen = [], set()
+    for item in merged:
+        key = item.get("id")
+        if key and key in seen:
+            continue
+        if key:
+            seen.add(key)
+        out.append(item)
+    return sorted(out, key=lambda item: item.get("time") or "")
+
+
 def merge_earnings(previous, updates, symbols=None):
     """Replace only the requested tickers during targeted polling; full refresh replaces all."""
     if not symbols:
@@ -980,7 +1221,8 @@ def write_state(state, path=STATE_PATH):
 
 
 def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_path=STATE_PATH,
-        earnings_fetcher=fetch_earnings, analyst_fetcher=None, analyst_top100_path=None):
+        earnings_fetcher=fetch_earnings, analyst_fetcher=None, analyst_top100_path=None,
+        fed_calendar_fetcher=fetch_fed_calendar):
     now = now or dt.datetime.now(dt.timezone.utc)
     state = read_state(state_path)
     day = now.astimezone(KST).date().isoformat()
@@ -1020,6 +1262,24 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
     corp = state.get("corp") if isinstance(state.get("corp"), list) else []
     economic_poll = state.get("economic_poll") if isinstance(state.get("economic_poll"), dict) else {}
     earnings_poll = state.get("earnings_poll") if isinstance(state.get("earnings_poll"), dict) else {}
+    fed_events = state.get("fed_events") if isinstance(state.get("fed_events"), list) else []
+
+    # 0) Fed official schedule: independent hourly refresh; no TradingView quota or AI calls.
+    if refresh_due(state, "fed_calendar_fetched_at", "fed_calendar_refresh_attempted_at", now):
+        state["fed_calendar_refresh_attempted_at"] = now.isoformat()
+        try:
+            fed_pages = fed_calendar_fetcher(now)
+            updated_fed_events = build_fed_events(fed_pages, now)
+            if updated_fed_events != fed_events:
+                fed_events = updated_fed_events
+                changed_schedule = True
+            state["fed_calendar_fetched_at"] = now.isoformat()
+            state.pop("fed_calendar_refresh_attempted_at", None)
+            print("[us-econ-calendar] fed_calendar=%d changed=%s" %
+                  (len(fed_events), str(updated_fed_events != state.get("fed_events", [])).lower()), flush=True)
+        except Exception as exc:
+            print("[us-econ-calendar] fed_calendar_error=%s" %
+                  (str(exc) or type(exc).__name__), flush=True)
 
     # 1) Economic calendar: independent hourly refresh + event-time polling.
     economic_full_due = refresh_due(state, "fetched_at", "economic_refresh_attempted_at", now)
@@ -1177,11 +1437,11 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
             except Exception as exc:
                 print("[us-econ-calendar] corp_error=%s" % (str(exc) or type(exc).__name__), flush=True)
 
-    state.update(items=items, earnings=earnings, corp=corp, names=cache,
+    state.update(items=items, earnings=earnings, corp=corp, fed_events=fed_events, names=cache,
                  economic_poll=economic_poll, earnings_poll=earnings_poll)
     if changed_schedule:
         upload({"ok": True, "generated_at": now.isoformat(),
-                "items": sorted(items + earnings + corp, key=lambda i: i["time"])}, OBJECT_KEY)
+                "items": combine_schedule_items(items, earnings, corp, fed_events)}, OBJECT_KEY)
     write_state(state, state_path)
     print("[us-econ-calendar] status=%s economic=%d earnings=%d requests_today=%d" % (
         "published" if changed_schedule or changed_news else "skipped",
