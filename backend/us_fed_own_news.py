@@ -173,7 +173,17 @@ def summarize(article, *, api_key=None, opener=urllib.request.urlopen):
     choice = data["choices"][0]
     if choice.get("finish_reason") != "stop":
         raise RuntimeError("incomplete_ai_response")
-    result = normalize(json.loads(choice["message"]["content"]))
+    raw_content = choice["message"]["content"]
+    try:
+        parsed = json.loads(raw_content)
+    except (TypeError, ValueError):
+        raise RuntimeError("groq_invalid_json: " + str(raw_content)[:2000]) from None
+    try:
+        result = normalize(parsed)
+    except ValueError as exc:
+        # Log only the model's response body (never request headers or credentials) for diagnosis.
+        diagnostic = json.dumps(parsed, ensure_ascii=False)[:3000]
+        raise RuntimeError(str(exc) + ": " + diagnostic) from None
     result.update(source_url=article["url"], source_title=article.get("title", ""),
                   generated_at=dt.datetime.now(dt.timezone.utc).isoformat(),
                   model=data.get("model") or MODEL, usage=data.get("usage") or {})
