@@ -21,7 +21,7 @@ from backend.us_macro_news import upload_json
 from backend import us_news_ai_daily as reader
 
 OBJECT_KEY = "news/stocks/us/OWNNEWS.json"
-BACKUP_KEY = "news/backups/OWNNEWS-before-indicator-issues-20261208.json"
+BACKUP_KEY = "news/stocks/us/OWNNEWS_BACKUP.json"
 TARGET_DAY = dt.date(2026, 12, 8)
 SEOUL = ZoneInfo("Asia/Seoul")
 
