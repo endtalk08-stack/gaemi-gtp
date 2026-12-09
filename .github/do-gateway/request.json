@@ -1,5 +1,6 @@
 {
-  "operation": "logs",
-  "unit": "gaemigtp-alpaca-private.service",
-  "lines": 120
+  "operation": "run",
+  "path": "ops/do-gateway/inspect_own_indicator_20261206.py",
+  "request_id": "inspectindicator1209",
+  "timeout": 120
 }
