@@ -67,21 +67,32 @@ class EtfIndustryMapTests(unittest.TestCase):
                 "cur_prc": prices[code], "flu_rt": "0.45",
             }
 
-        with patch.object(industries, "_call_once", side_effect=read):
+        with (
+            patch.object(industries, "_call_once", side_effect=read),
+            patch.object(api, "_validated_snapshot_change", return_value=(0.4, "2026-12-08")),
+            patch.object(api, "_INDUSTRY_SYMBOLS", frozenset(api._TARGETED_LIVE_STOCKS)),
+            patch.object(api, "_TOP20_SYMBOLS", frozenset({"BRKB"})),
+            patch.dict(api._INDUSTRY_QUOTES, {}, clear=True),
+            patch.dict(api._TOP20_QUOTES, {}, clear=True),
+        ):
             self.assertEqual(api._refresh_targeted_live_quotes(force=True), 3)
 
-        self.assertEqual(
-            calls,
-            [
-                ("usa20100", {"stex_tp": "NY", "stk_cd": "HD"}),
-                ("usa20100", {"stex_tp": "NY", "stk_cd": "CIEN"}),
-                ("usa20100", {"stex_tp": "NY", "stk_cd": "BRKb"}),
-            ],
-        )
-        for symbol, expected_price in (("HD", 390.25), ("CIEN", 265.50), ("BRKB", 577.75)):
-            quote = api._targeted_live_quote(symbol)
-            self.assertEqual(quote["price"], expected_price)
-            self.assertEqual(api._display_kiwoom_rate(quote)["change_pct"], 0.45)
+            self.assertEqual(
+                calls,
+                [
+                    ("usa20100", {"stex_tp": "NY", "stk_cd": "HD"}),
+                    ("usa20100", {"stex_tp": "NY", "stk_cd": "CIEN"}),
+                    ("usa20100", {"stex_tp": "NY", "stk_cd": "BRKb"}),
+                ],
+            )
+            for symbol, expected_price in (("HD", 390.25), ("CIEN", 265.50), ("BRKB", 577.75)):
+                quote = api._targeted_live_quote(symbol)
+                self.assertEqual(quote["price"], expected_price)
+                self.assertEqual(quote["change_pct"], 0.4)
+                self.assertEqual(quote["source"], "kiwoom:rest")
+                self.assertEqual(api._INDUSTRY_QUOTES[symbol]["price"], expected_price)
+                self.assertEqual(api._INDUSTRY_QUOTES[symbol]["source"], "kiwoom:rest")
+            self.assertEqual(api._TOP20_QUOTES["BRKB"]["price"], 577.75)
         api._TARGETED_LIVE_QUOTES.clear()
 
     def test_heatmap_overlaps_independent_stock_reads_and_keeps_order(self):
