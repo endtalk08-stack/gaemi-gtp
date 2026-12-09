@@ -1,1 +1,1 @@
-{"operation":"restart","unit":"gaemigtp-kiwoom-us-top20-https.service"}
+{"operation":"run","path":"ops/do-gateway/verify_52_industry_quotes_20261208.py","request_id":"verify-52-live-20261209","timeout":90}
