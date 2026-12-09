@@ -20,13 +20,12 @@ def rss_item(title, url, description, published="Wed, 09 Dec 2026 07:50:00 GMT")
 class MarketOwnNewsTests(unittest.TestCase):
     def test_market_categories_are_separate_from_stock_move_analysis(self):
         cases = [
-            ("Nasdaq futures retreat as investors assess rates", "지수"),
+            ("Nasdaq adds Acme to the Nasdaq 100 index", "지수"),
             ("Fed Governor Waller discusses the path of interest rates", "연준"),
             ("White House announces new tariffs on steel imports", "정책"),
             ("US Treasury yields rise after a weak bond auction", "채권"),
-            ("WTI crude oil supply concerns return to focus", "원자재"),
-            ("Iran tensions raise risks around the Strait of Hormuz", "국제"),
-            ("US consumer confidence falls in December", "지표"),
+            ("OPEC agrees to extend oil production cuts", "원자재"),
+            ("Iran seizes a tanker in the Strait of Hormuz", "국제"),
         ]
         for title, expected in cases:
             with self.subTest(title=title):
@@ -36,7 +35,26 @@ class MarketOwnNewsTests(unittest.TestCase):
         release = "US Initial Jobless Claims Actual 215k (Forecast 210k, Previous 212k)"
         self.assertIsNone(job.classify_market(release))
         self.assertIsNone(job.classify_market("Nasdaq support level and RSI technical analysis"))
+        self.assertIsNone(job.classify_market("Nasdaq futures retreat as investors assess rates"))
         self.assertIsNone(job.classify_market("Apple shares rise amid Iran tensions"))
+        self.assertIsNone(job.classify_market(
+            "Atlanta Fed GDPNow falls to 1.6% from 3.1% for the fourth quarter"))
+        self.assertIsNone(job.classify_market(
+            "EIA weekly US crude oil inventories +2361K vs +1313K expected"))
+        self.assertIsNone(job.classify_market("US consumer confidence falls in December"))
+        self.assertIsNone(job.classify_market(
+            "US Initial Jobless Claims Actual 215k (Forecast 210k, Previous 212k)"))
+        self.assertIsNone(job.classify_market(
+            "US CPI Actual 2.7% (Forecast 2.8%, Previous 2.9%)"))
+        self.assertEqual(job.classify_market(
+            "Fed Governor Waller says CPI remains too high"), "연준")
+        self.assertIsNone(job.classify_market(
+            "Dollar holds steady ahead of the Fed but USD/JPY keeps pushing its luck"))
+        self.assertIsNone(job.classify_market(
+            "Oil remains rangebound amid lack of new major developments; the FOMC decision could extend losses"))
+        self.assertIsNone(job.classify_market(
+            "Prop trading: Gold pulls back to its 100-bar MA. Can buyers hold the line?",
+            "https://investinglive.com/education/prop-trading-gold-pulls-back-to-its-100-bar-ma-can-buyers-hold-the-line"))
 
     def test_korean_keyword_is_not_compared_literally_with_english_source_title(self):
         article = {
@@ -57,24 +75,102 @@ class MarketOwnNewsTests(unittest.TestCase):
         self.assertEqual(result["keyword"], "금리 인하 시점 논의")
         self.assertEqual(result["markets"], ["나스닥100", "미 국채", "달러"])
 
+    def test_market_keyword_must_describe_an_event_not_a_source_name(self):
+        article = {
+            "id": "abc123", "category": "연준",
+            "title_en": "Fed officials discuss the timing of rate cuts",
+            "body": "GDPNow model estimate for fourth-quarter real GDP growth fell from 3.1% to 1.6%.",
+            "url": "https://investinglive.com/gdpnow", "published_at": NOW.isoformat(),
+            "markets": ["나스닥100", "미 국채", "달러"],
+        }
+        result = {
+            "id": 1, "publish": True, "title": "4분기 GDP 성장 전망 하향",
+            "lines": ["애틀랜타 연준의 GDPNow 모델에서 4분기 GDP 성장률 추정치가 3.1%에서 1.6%로 낮아졌다.",
+                      "이는 실제 확정 성장률이 아닌 모델의 추정치다."],
+            "keyword": "4분기 GDP 성장 전망 하향",
+        }
+        self.assertIsNotNone(job.validate_ai_result(result, article))
+        for weak in ("애틀랜타 연준 GDPNow", "금 가격 변동", "연준 정책", "GDP"):
+            with self.subTest(keyword=weak):
+                bad = dict(result, keyword=weak)
+                with self.assertRaisesRegex(ValueError, "ai_keyword_not_event_specific"):
+                    job.validate_ai_result(bad, article)
+        bad_forecast = dict(result, title="4분기 GDP 성장률 1.6%로 하락",
+                            lines=["애틀랜타 연준의 GDPNow 모델이 4분기 GDP 성장률을 3.1%에서 1.6%로 낮췄다.",
+                                   "소비자 지출 성장률도 3.3%에서 2.5%로 감소했다."])
+        with self.assertRaisesRegex(ValueError, "ai_forecast_misrepresented"):
+            job.validate_ai_result(bad_forecast, article)
+
+    def test_full_article_reader_uses_bounded_longer_timeout_and_real_article_text(self):
+        body = ("<html><head><meta name='description' content='Short meta description only'></head>"
+                "<body><article><p>" + ("The Federal Reserve Governor discussed the policy outlook in detail. " * 5)
+                + "</p><p>" + ("The official explained the reasons behind the current policy stance. " * 5)
+                + "</p></article></body></html>").encode()
+        class Headers:
+            def get(self, key, default=None):
+                return "text/html; charset=utf-8" if key.lower() == "content-type" else default
+            def get_content_charset(self):
+                return "utf-8"
+        class Response:
+            headers = Headers()
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, limit): return body[:limit]
+        calls = []
+        def opener(request, timeout):
+            calls.append((request.full_url, timeout))
+            return Response()
+        row = {"url": "https://investinglive.com/fed-story", "title_en": "Fed Governor Waller discusses policy"}
+        result = job.read_market_article_details([row], opener=opener)[0]
+        self.assertEqual(calls[0][1], job.ARTICLE_FETCH_TIMEOUT)
+        self.assertEqual(result["source"], "article_or_main_paragraphs")
+        self.assertIn("Federal Reserve Governor discussed", result["text"])
+        self.assertGreaterEqual(len(result["text"]), job.MIN_BODY_CHARS)
+
+    def test_meta_description_is_not_misreported_as_full_article(self):
+        body = b"<html><head><meta name='description' content='This is only a short summary of the article.'></head><body></body></html>"
+        class Headers:
+            def get(self, key, default=None):
+                return "text/html" if key.lower() == "content-type" else default
+            def get_content_charset(self): return "utf-8"
+        class Response:
+            headers = Headers()
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, limit): return body
+        result = job.read_market_article_details(
+            [{"url": "https://investinglive.com/fed-story"}],
+            opener=lambda request, timeout: Response())[0]
+        self.assertEqual(result, {"text": "", "source": "fetch_failed"})
+
+    def test_rss_description_fallback_requires_substantive_excerpt(self):
+        short = {"title_en": "Fed Governor Waller discusses rate policy",
+                 "url": "https://investinglive.com/fed", "description": "Short excerpt.",
+                 "category": "연준", "published_at": NOW.isoformat(), "id": "x"}
+        self.assertEqual(job.read_article_bodies([short], reader=lambda *a, **k: [
+            {"text": "", "source": "fetch_failed"}]), [])
+        long = dict(short, description=("Federal Reserve Governor Waller discussed the policy outlook. " * 15))
+        self.assertEqual(job.read_article_bodies([long], reader=lambda *a, **k: [
+            {"text": "", "source": "fetch_failed"}])[0]["body_source"], "rss_description")
+
     def test_rss_pipeline_publishes_two_sentence_fact_news_to_separate_object(self):
         raw = ("<rss><channel>"
                + rss_item("Fed Governor Waller discusses rate policy",
                           "https://investinglive.com/fed-story",
                           "Federal Reserve Governor Waller discussed the current policy outlook. "
                           "The article reports his remarks about the timing of future decisions.")
-               + rss_item("WTI crude supply outlook changes after OPEC comments",
+               + rss_item("OPEC agrees to extend oil production cuts",
                           "https://investinglive.com/oil-story",
                           "OPEC officials discussed production levels and the supply outlook. "
                           "The article describes the comments and the countries involved.")
                + "</channel></rss>").encode()
         body_rows = [
-            {"text": "Federal Reserve Governor Waller discussed the current policy outlook in detail. "
-                     "The article reports his remarks about the timing of future decisions and the context "
-                     "surrounding the discussion.", "source": "article"},
-            {"text": "OPEC officials discussed production levels and the supply outlook in a detailed statement. "
-                     "The article describes the comments, the countries involved, and the next steps "
-                     "being considered by the group.", "source": "article"},
+            {"text": ("Federal Reserve Governor Waller discussed the current policy outlook in detail. "
+                      + ("The article reports his remarks about the timing of future decisions and the context "
+                         "surrounding the discussion. " * 4)), "source": "article_or_main_paragraphs"},
+            {"text": ("OPEC officials discussed production levels and the supply outlook in a detailed statement. "
+                      + ("The article describes the comments, the countries involved, and the next steps "
+                         "being considered by the group. " * 4)), "source": "article_or_main_paragraphs"},
         ]
         calls, uploads = [], []
         ticks = [NOW]
