@@ -165,7 +165,7 @@ class EtfIndustryMapTests(unittest.TestCase):
         from backend import us_quote_change
 
         now_ms = int(time.time() * 1000)
-        session_key = date(2026, 12, 9).isoformat()
+        session_key = date.today().isoformat()
         source = {"items": [{
             "key": "energy", "name": "에너지",
             "stocks": [{"symbol": "LNG", "exchange": "NY", "name": "셰니어 에너지"}],
@@ -187,7 +187,7 @@ class EtfIndustryMapTests(unittest.TestCase):
             patch.object(api, "_get_featured_stock_rows", return_value=featured),
             patch.object(industries, "fetch_us_bitcoin_related_stocks", return_value=[]),
             patch.object(us_quote_change, "_session_open", return_value=True),
-            patch.object(us_quote_change, "_target", return_value=(date(2026, 12, 9), None)),
+            patch.object(us_quote_change, "_target", return_value=(date.today(), None)),
             patch.dict(api._INDUSTRY_QUOTES, {"LNG": quote}, clear=True),
             patch.dict(api._TOP20_QUOTES, {}, clear=True),
         ):

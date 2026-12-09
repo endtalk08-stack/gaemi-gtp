@@ -417,7 +417,7 @@ def _publish_targeted_live_quote(symbol, quote):
 
 
 def _refresh_targeted_live_quotes(*, force=False):
-    """Refresh only HD, CIEN and BRKB through Kiwoom's existing read-only TR."""
+    """Refresh only HD, CIEN, BRKB and LNG through Kiwoom's existing read-only TR."""
     if not force and not _open_us_session():
         return 0
     from backend.providers.kiwoom_us_industries import _call_once, _number, _positive_price
