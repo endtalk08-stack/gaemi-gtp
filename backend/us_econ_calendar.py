@@ -469,6 +469,7 @@ NEWS_KEEP = 200
 # Keep at most this many 투자의견 rows; every other own news row stays for OTHER_NEWS_DAYS.
 ANALYST_KEEP = 150
 OTHER_NEWS_DAYS = dt.timedelta(days=3)
+FED_OWN_NEWS_KEEP_DAYS = dt.timedelta(days=14)
 SCALES = {"K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12}
 
 
@@ -949,8 +950,18 @@ def add_news(state, fresh, now, upload):
     ordered = sorted(by_id.values(), key=published_stamp, reverse=True)
     analyst = [n for n in ordered if n.get("category") == "투자의견"][:ANALYST_KEEP]
     cutoff = (now - OTHER_NEWS_DAYS).timestamp()
-    others = [n for n in ordered if n.get("category") != "투자의견" and published_stamp(n) >= cutoff][:NEWS_KEEP]
-    news = sorted(analyst + others, key=published_stamp, reverse=True)
+    # Fed official-source summaries can be published after the event has already passed.
+    # Keep only this dedicated two-sentence format for 14 days; all other categories retain
+    # the existing three-day window.
+    fed_cutoff = (now - FED_OWN_NEWS_KEEP_DAYS).timestamp()
+    fed_own = [n for n in ordered
+               if n.get("article_format") == "fed_two_sentence_summary"
+               and published_stamp(n) >= fed_cutoff]
+    others = [n for n in ordered
+              if n.get("category") != "투자의견"
+              and n.get("article_format") != "fed_two_sentence_summary"
+              and published_stamp(n) >= cutoff][:NEWS_KEEP]
+    news = sorted(analyst + fed_own + others, key=published_stamp, reverse=True)
     upload({"ok": True, "generated_at": now.isoformat(), "items": news}, NEWS_KEY)
     state["news"] = news
     return len(fresh)

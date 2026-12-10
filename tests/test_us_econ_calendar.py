@@ -653,6 +653,31 @@ class MainTest(unittest.TestCase):
         category_collect.assert_not_called()
 
 
+class FedOwnNewsKeepTests(unittest.TestCase):
+    def test_fed_two_sentence_news_kept_14_days_without_extending_other_categories(self):
+        now = dt.datetime(2026, 12, 10, 12, 0, tzinfo=dt.timezone.utc)
+        state = {"news": [
+            {"id": "fed-nine-days", "category": "연준",
+             "article_format": "fed_two_sentence_summary",
+             "published_at": (now - dt.timedelta(days=9)).isoformat()},
+            {"id": "old-indicator", "category": "지표",
+             "published_at": (now - dt.timedelta(days=4)).isoformat()},
+            {"id": "recent-indicator", "category": "지표",
+             "published_at": (now - dt.timedelta(days=1)).isoformat()},
+            {"id": "fed-too-old", "category": "연준",
+             "article_format": "fed_two_sentence_summary",
+             "published_at": (now - dt.timedelta(days=15)).isoformat()},
+        ]}
+        uploads = []
+        job.add_news(state, [], now, lambda payload, key: uploads.append(payload))
+        ids = [row["id"] for row in state["news"]]
+        self.assertIn("fed-nine-days", ids)
+        self.assertNotIn("old-indicator", ids)
+        self.assertIn("recent-indicator", ids)
+        self.assertNotIn("fed-too-old", ids)
+        self.assertEqual(uploads[-1]["items"], state["news"])
+
+
 if __name__ == "__main__":
     unittest.main()
 
