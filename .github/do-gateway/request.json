@@ -1,6 +1,6 @@
 {
   "operation": "run",
   "path": "ops/do-gateway/test_nas100_daily_quote_20261210.py",
-  "request_id": "nas100-daily-quote-20261210a",
+  "request_id": "nas100-daily-quote-20261210b",
   "timeout": 90
 }
