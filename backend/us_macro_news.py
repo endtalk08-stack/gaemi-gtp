@@ -489,9 +489,7 @@ def generate_gemini_wire_keywords(rows, *, state, now, state_path=STATE_PATH,
             "headline_keyword만 한국어로 작성해. 핵심 사건을 한눈에 알 수 있는 짧은 헤드라인형 명사구 "
             "(대략 12~32자) 하나로 만들어. 지표는 지표명과 국가·만기를 살리고, "
             "근거 없는 상승·하락이나 원인을 만들지 마. 해시태그·설명은 금지. "
-            "아래 id를 유지한 JSON만 반환해: "
-            "{\\"items\\":[{\\"id\\":\\"...\\",\\"title\\":\\"입력 영어 제목 그대로\\","
-            "\\"headline_keyword\\":\\"짧은 한국어 헤드라인\\\"}]}. "
+                        "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환해. "
             "입력=" + json.dumps({"items": input_items}, ensure_ascii=False, separators=(",", ":"))
         )
         reservation, blocked_reason = _reserve_gemini_request(state, now, prompt, state_path)
@@ -777,9 +775,9 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
     write_state(state, state_path)
     translated_wire_texts = [row["title_en"] for row in wire_fresh if row["id"] in wire_results]
     translated_texts = (other_texts if other_ok else []) + translated_wire_texts
-    print("[us-macro-news] published new=%d summaries=%d total=%d chars=%d translator=%s wire_translator=%s" % (
+    print("[us-macro-news] published new=%d summaries=%d total=%d chars=%d translator=%s wire_translator=%s wire_keyword_provider=%s" % (
         len(published_fresh), len(todo) if other_ok else 0, len(items),
-        sum(len(t) for t in translated_texts), provider, wire_provider), flush=True)
+        sum(len(t) for t in translated_texts), provider, wire_provider, keyword_provider), flush=True)
     return {"status": "published", "new": len(published_fresh)}
 
 
