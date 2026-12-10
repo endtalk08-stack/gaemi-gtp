@@ -172,6 +172,10 @@ test('headline widget mixes article keywords in time order and displays only the
   };
   const window = {
     addEventListener() {},
+    GaemiGTPNewsWidget: {
+      loadRelatedRankingNames: async () => {},
+      relatedStockName: symbol => symbol === 'DIS' ? '디즈니' : ''
+    },
     GaemiGTPUsMacroNews: {
       load: async () => {},
       newsItems: () => [
@@ -185,7 +189,7 @@ test('headline widget mixes article keywords in time order and displays only the
       newsItems: () => [
         { source: '개미지티피', ai: { market: true }, markets: ['금'], issues: ['#안전자산 수요'], published_at: stamp(4) },
         { source: '개미지티피', ai: { market: true }, markets: ['반도체'], issues: ['#반도체 투자 확대'], published_at: stamp(2) },
-        { source: '개미지티피', ai: { name: '디즈니' }, issues: ['#목표주가 상향'], published_at: stamp(5) }
+        { source: '개미지티피', tickers: ['$DIS'], issues: ['#목표주가 상향'], published_at: stamp(5) }
       ]
     }
   };
