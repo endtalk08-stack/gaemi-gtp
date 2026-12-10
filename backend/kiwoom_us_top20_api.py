@@ -385,6 +385,34 @@ def _last_session_close(symbol, exchange=None, now=None, wait=8.0):
         )
     return quote
 
+# Fixed, user-selected heatmap slots, never an automatic TOP100 subscription.
+_FEATURED_INDUSTRY_STOCKS = {
+    "semiconductors": {"NVDA": "ND", "MU": "ND", "SNDK": "ND", "AMD": "ND",
+                       "AVGO": "ND", "INTC": "ND", "TSM": "NY", "MRVL": "ND",
+                       "ASML": "ND", "LRCX": "ND", "AMAT": "ND", "SKHY": "ND"},
+    "software": {"ANT": "ND", "AAPL": "ND", "MSFT": "ND", "PANW": "ND",
+                 "CRWD": "ND", "ORCL": "NY", "CSCO": "ND", "PLTR": "ND"},
+    "healthcare": {"LLY": "NY", "GILD": "ND", "MRNA": "ND", "UNH": "NY"},
+    "bitcoin_related": {"MSTR": "ND", "COIN": "ND", "HOOD": "ND", "IREN": "ND"},
+    "energy": {"GEV": "NY", "LNG": "NY", "XOM": "NY", "CVX": "NY"},
+    "communication": {"SPCX": "ND", "META": "ND", "GOOGL": "ND", "APP": "ND"},
+    "finance": {"JPM": "NY", "V": "NY", "BRKB": "NY", "MA": "NY"},
+    "consumer_staples": {"WMT": "ND", "COST": "ND", "KO": "NY", "PEP": "ND"},
+    "industrials": {"BE": "NY", "UBER": "NY", "CAT": "NY", "VRT": "NY"},
+    "consumer_discretionary": {"TSLA": "ND", "AMZN": "ND", "HD": "NY", "BKNG": "ND"},
+}
+_FEATURED_IDENTITY_LOCK = threading.Lock()
+_FEATURED_IDENTITIES = {}
+_FEATURED_RETRY_AT = {}
+
+# Keep the explicitly targeted symbols on the existing Kiwoom stream and
+# use the same read-only quote TR as a fallback when their FE ticks are absent.
+# LNG is already a visible energy slot; this only guarantees its feed/fallback.
+_TARGETED_LIVE_STOCKS = {"HD": "NY", "CIEN": "NY", "BRKB": "NY", "LNG": "NY"}
+_TARGETED_LIVE_QUOTES_LOCK = threading.Lock()
+_TARGETED_LIVE_QUOTES = {}
+_TARGETED_LIVE_QUOTE_TTL_MS = 90_000
+
 
 def _targeted_live_quote(symbol, now_ms=None):
     if symbol not in _TARGETED_LIVE_STOCKS:
@@ -1510,7 +1538,9 @@ def _feed_snapshot(store):
         ):
             quote.update(held)
             continue
-        if held and quote.get("change_pct") is None and held.get("change_pct") is not None:
+        if (held and quote.get("change_pct") is None
+                and held.get("change_pct") is not None
+                and held.get("reference_close_date") == session):
             quote["change_pct"] = held["change_pct"]
             quote["reference_close_date"] = held.get("reference_close_date")
         # The last trade is still the current price when no newer trade arrives.
