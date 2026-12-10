@@ -557,6 +557,20 @@ body.gaemi-widget-dragging .central-widget-card--tv-chart iframe { pointer-event
   height: 100%;
   width: 100%;
 }
+/* Invisible top-left grab zone: keeps all TradingView chart controls clickable elsewhere. */
+.central-widget-card--tv-daily > [data-daily-chart-drag-handle] {
+  position: absolute;
+  top: 44px;
+  left: 0;
+  width: 36px;
+  height: 36px;
+  z-index: 5;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.central-widget-card--tv-daily > [data-daily-chart-drag-handle]:active { cursor: grabbing; }
 .central-widget-card--tv-daily > .central-widget-card__close--overlay {
   top: 44px;
   right: 6px;

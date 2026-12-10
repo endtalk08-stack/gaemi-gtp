@@ -129,7 +129,7 @@
   }
   function moveWidget(id, where, { restoring = false, preserveWorkspace = false, beforeId = null } = {}) {
     if (!activeIds.includes(id) || !['left', 'center', 'right'].includes(where)) return false;
-    if (id === 'daily-chart' && where !== 'right') return false;
+    if (id === 'daily-chart' && !['left', 'right'].includes(where)) return false;
     const card = cards.get(id);
     if (!card) return false;
     const target = where === 'center' ? body() : ensurePortableSlot(where, id);
@@ -204,7 +204,8 @@
   function dropWhereAt(x, y) {
     const point = document.elementFromPoint?.(x, y);
     const zone = point?.closest?.('[data-widget-drop-zone]');
-    return zone?.dataset.widgetDropZone || '';
+    const where = zone?.dataset.widgetDropZone || '';
+    return dragState?.id === 'daily-chart' && !['left', 'right'].includes(where) ? '' : where;
   }
 
   function highlightDropZone(where) {
@@ -216,7 +217,11 @@
   function dragSource(event) {
     const origin = event.target?.nodeType === 1 ? event.target : event.target?.parentElement;
     if (!origin?.closest) return null;
-    if (origin.closest('[data-central-widget-id="daily-chart"]')) return null;
+    const dailyCard = origin.closest('[data-central-widget-id="daily-chart"]');
+    if (dailyCard) {
+      const handle = origin.closest('[data-daily-chart-drag-handle]');
+      return handle && dailyCard.contains(handle) ? { id: 'daily-chart', handle } : null;
+    }
     const explicit = origin.closest('[data-widget-drag-handle]');
     if (explicit) return { id: explicit.dataset.widgetDragHandle, handle: explicit };
 
@@ -810,6 +815,7 @@
       if (id === 'daily-chart') {
         return `<article class="central-widget-card central-widget-card--tv-chart central-widget-card--tv-daily" data-central-widget-id="daily-chart" aria-label="나스닥100 일봉 차트">
           <div class="tradingview-widget-container" data-tv-daily-host><div class="tradingview-widget-container__widget"></div></div>
+          <div data-daily-chart-drag-handle title="사이드바로 이동" aria-hidden="true"></div>
           <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="daily-chart" onclick="window.GaemiGTPWidgetDock.remove('daily-chart')" aria-label="일봉 차트 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
           <button type="button" class="central-widget-card__daily-resize" data-daily-chart-resize aria-label="일봉 차트 크기 조절 (방향키 사용 가능)" title="끌어서 가로·세로 크기 조절"></button>
         </article>`;
@@ -1220,7 +1226,7 @@
     try {
       if (localStorage.getItem(TRADING_VALUE_MIGRATION_KEY) !== 'true') {
         for (const [id, where] of placements) {
-          if (where === 'left' && !['industry', 'trading-value'].includes(id)) placements.set(id, 'center');
+          if (where === 'left' && !['industry', 'trading-value', 'daily-chart'].includes(id)) placements.set(id, 'center');
         }
         if (!activeIds.includes('trading-value')) {
           activeIds.push('trading-value');
@@ -1231,11 +1237,6 @@
         saveState();
       }
     } catch (_) {}
-    // The daily chart is now a fixed, top-pinned right-panel widget for every saved session.
-    if (activeIds.includes('daily-chart')) {
-      placements.set('daily-chart', 'right');
-      savePlacements();
-    }
     render();
     // The plugin sidebar can initialize before the dock restores its saved widgets.
     // Re-sync its add/remove labels after the dock state is ready.
