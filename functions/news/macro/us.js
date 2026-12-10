@@ -248,7 +248,7 @@ function cleanItem(raw, names) {
     summary: fedBodyOnly ? '' : rawSummary,
     ...(fedBodyOnly ? { body: rawSummary, body_only: true } : {}),
     url: own ? '' : url, published_at: published,
-    translated_at: wire && Number.isFinite(Date.parse(translatedAt)) ? translatedAt : '',
+    ...(wire && Number.isFinite(Date.parse(translatedAt)) ? { translated_at: translatedAt } : {}),
     ai_analyzed_at: Number.isFinite(Date.parse(aiAnalyzed)) ? aiAnalyzed : '',
     source: text(raw.source, 20) || '미국 정부',
     category: CATEGORIES.has(raw.category) ? raw.category : '정책·규제',
