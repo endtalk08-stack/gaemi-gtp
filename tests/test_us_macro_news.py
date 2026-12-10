@@ -243,31 +243,43 @@ class HeadlineTest(unittest.TestCase):
 
 
 class WireTranslationWindowTest(unittest.TestCase):
-    def test_financialjuice_is_allowed_24_hours(self):
-        for timestamp in [
-            "2026-12-09T00:05:00+00:00",  # 09:05 KST
-            "2026-12-09T08:05:00+00:00",  # 17:05 KST
-            "2026-12-09T15:05:00+00:00",  # 00:05 KST
-            "2026-12-09T23:05:00+00:00",  # 08:05 KST
-        ]:
-            with self.subTest(timestamp=timestamp):
-                now = dt.datetime.fromisoformat(timestamp)
+    def test_financialjuice_is_allowed_only_for_fresh_headlines_in_korean_window(self):
+        allowed = [
+            ("2026-12-09T09:05:00+00:00", "2026-12-09T09:00:00+00:00"),  # 18:05 KST
+            ("2026-12-09T15:05:00+00:00", "2026-12-09T15:00:00+00:00"),  # 00:05 KST
+            ("2026-12-09T22:59:00+00:00", "2026-12-09T22:55:00+00:00"),  # 07:59 KST
+        ]
+        blocked = [
+            ("2026-12-09T08:05:00+00:00", "2026-12-09T08:00:00+00:00"),  # 17:05 KST
+            ("2026-12-09T23:00:00+00:00", "2026-12-09T22:59:00+00:00"),  # 08:00 KST
+            ("2026-12-09T09:05:00+00:00", "2026-12-09T08:59:00+00:00"),  # before 18:00 session open
+            ("2026-12-09T09:20:00+00:00", "2026-12-09T09:00:00+00:00"),  # older than 15 minutes
+        ]
+        for now_text, published_text in allowed:
+            with self.subTest(now=now_text, published=published_text):
+                now = dt.datetime.fromisoformat(now_text)
                 self.assertTrue(job.wire_translation_allowed(
-                    {"source": "FinancialJuice", "published_at": timestamp}, now))
-                self.assertTrue(job.wire_translation_allowed(
-                    {"source": "연준", "published_at": timestamp}, now))
+                    {"source": "FinancialJuice", "published_at": published_text}, now))
+        for now_text, published_text in blocked:
+            with self.subTest(now=now_text, published=published_text):
+                now = dt.datetime.fromisoformat(now_text)
+                self.assertFalse(job.wire_translation_allowed(
+                    {"source": "FinancialJuice", "published_at": published_text}, now))
+        daytime = dt.datetime.fromisoformat("2026-12-09T08:05:00+00:00")
+        self.assertTrue(job.wire_translation_allowed(
+            {"source": "연준", "published_at": daytime.isoformat()}, daytime))
 
-    def test_daytime_financialjuice_is_translated(self):
-        now = dt.datetime(2026, 12, 9, 0, 5, tzinfo=dt.timezone.utc)  # 09:05 KST
+    def test_pre_18_headlines_are_not_backfilled_when_session_opens(self):
+        now = dt.datetime(2026, 12, 9, 9, 5, tzinfo=dt.timezone.utc)  # 18:05 KST
         with tempfile.TemporaryDirectory() as tmp:
             state = Path(tmp) / "state.json"
             sent, uploads = [], []
             rows = [
                 {"id": "a" * 16, "source": "FinancialJuice", "category": "속보",
-                 "title_en": "US stocks rise", "published_at": "2026-12-08T23:59:00Z",
+                 "title_en": "US stocks rise before session", "published_at": "2026-12-09T08:59:00Z",
                  "want_summary": False},
                 {"id": "b" * 16, "source": "FinancialJuice", "category": "속보",
-                 "title_en": "US stocks fall", "published_at": "2026-12-09T00:00:00Z",
+                 "title_en": "US stocks rise after session opens", "published_at": "2026-12-09T09:00:00Z",
                  "want_summary": False},
             ]
 
@@ -281,11 +293,44 @@ class WireTranslationWindowTest(unittest.TestCase):
             job.run(now, collector=lambda _: rows, translator=unused_general_translator,
                     wire_translator=google, upload=lambda p, k: uploads.append(p),
                     state_path=state, econ_path=Path(tmp)/"no-econ.json")
-            self.assertEqual(sent, ["US stocks rise", "US stocks fall"])
-            self.assertEqual({r["id"] for r in uploads[0]["items"]}, {"a" * 16, "b" * 16})
+            self.assertEqual(sent, ["US stocks rise after session opens"])
+            self.assertEqual([r["id"] for r in uploads[0]["items"]], ["b" * 16])
+
+    def test_daytime_does_not_translate_wire_but_keeps_fed_and_existing_items(self):
+        now = dt.datetime(2026, 12, 9, 23, 5, tzinfo=dt.timezone.utc)  # 08:05 KST
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "state.json"
+            old = {"id": "a"*16, "source": "FinancialJuice", "category": "속보",
+                   "title": "기존 속보", "title_en": "US stocks rise",
+                   "published_at": "2026-12-09T22:58:00+00:00", "want_summary": False}
+            state.write_text(json.dumps({"items": [old]}))
+            rows = [
+                {"id": "b"*16, "source": "FinancialJuice", "category": "속보",
+                 "title_en": "US stocks fall after 08:00", "published_at": "2026-12-09T23:04:00Z",
+                 "want_summary": False},
+                {"id": "c"*16, "source": "연준", "category": "연준",
+                 "title_en": "Federal Reserve statement", "published_at": now.isoformat(),
+                 "want_summary": False},
+            ]
+            general_sent, google_sent, uploads = [], [], []
+
+            def general(texts):
+                general_sent.extend(texts)
+                return ["기존 번역"] * len(texts), "deepl"
+
+            def google(texts):
+                google_sent.extend(texts)
+                return ["구글 번역"] * len(texts), "google"
+
+            job.run(now, collector=lambda _: rows, translator=general, wire_translator=google,
+                    upload=lambda p, k: uploads.append(p), state_path=state,
+                    econ_path=Path(tmp)/"no-econ.json")
+            self.assertEqual(general_sent, ["Federal Reserve statement"])
+            self.assertEqual(google_sent, [])
+            self.assertEqual({r["id"] for r in uploads[0]["items"]}, {"a"*16, "c"*16})
 
     def test_paused_white_house_and_bea_are_not_published_or_translated(self):
-        now = dt.datetime(2026, 12, 9, 0, 5, tzinfo=dt.timezone.utc)
+        now = dt.datetime(2026, 12, 9, 9, 5, tzinfo=dt.timezone.utc)  # 18:05 KST
         with tempfile.TemporaryDirectory() as tmp:
             state = Path(tmp) / "state.json"
             sent, uploads = [], []
@@ -313,41 +358,8 @@ class WireTranslationWindowTest(unittest.TestCase):
             self.assertEqual({source for source, *_ in job.FEEDS}, {"연준", "FinancialJuice"})
             self.assertEqual(job.PAUSED_RSS_SOURCES, {"백악관", "美 경제분석국"})
 
-    def test_daytime_preserves_existing_wire_and_other_sources(self):
-        now = dt.datetime(2026, 12, 9, 23, 1, tzinfo=dt.timezone.utc)  # 08:01 KST
-        with tempfile.TemporaryDirectory() as tmp:
-            state = Path(tmp) / "state.json"
-            old = {"id": "a"*16, "source": "FinancialJuice", "category": "속보",
-                   "title": "기존 속보", "title_en": "US stocks rise",
-                   "published_at": "2026-12-09T22:58:00+00:00", "want_summary": False}
-            state.write_text(json.dumps({"items": [old]}))
-            rows = [
-                {"id": "b"*16, "source": "FinancialJuice", "category": "속보",
-                 "title_en": "US stocks fall", "published_at": "2026-12-09T22:59:00+00:00",
-                 "want_summary": False},
-                {"id": "c"*16, "source": "연준", "category": "연준",
-                 "title_en": "Federal Reserve statement", "published_at": now.isoformat(),
-                 "want_summary": False},
-            ]
-            general_sent, google_sent, uploads = [], [], []
-
-            def general(texts):
-                general_sent.extend(texts)
-                return ["기존 번역"] * len(texts), "deepl"
-
-            def google(texts):
-                google_sent.extend(texts)
-                return ["구글 번역"] * len(texts), "google"
-
-            job.run(now, collector=lambda _: rows, translator=general, wire_translator=google,
-                    upload=lambda p, k: uploads.append(p), state_path=state,
-                    econ_path=Path(tmp)/"no-econ.json")
-            self.assertEqual(general_sent, ["Federal Reserve statement"])
-            self.assertEqual(google_sent, ["US stocks fall"])
-            self.assertEqual({r["id"] for r in uploads[0]["items"]}, {"a"*16, "b"*16, "c"*16})
-
     def test_google_quota_failure_does_not_block_other_rss(self):
-        now = dt.datetime(2026, 12, 9, 23, 1, tzinfo=dt.timezone.utc)
+        now = dt.datetime(2026, 12, 9, 9, 1, tzinfo=dt.timezone.utc)  # 18:01 KST
         with tempfile.TemporaryDirectory() as tmp:
             uploads = []
             rows = [
