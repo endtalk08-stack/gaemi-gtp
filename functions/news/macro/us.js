@@ -1,4 +1,4 @@
-import { isFinancialJuiceIndicatorRelease } from '../financialjuice-filter.js';
+import { isFinancialJuiceIndicatorRelease } from '../../_lib/financialjuice-filter.js';
 // Cloudflare Pages: US macro and FinancialJuice news, with the wire's translated title
 // and separately generated headline keyword read from R2.
 // written to R2 by the DigitalOcean job backend/us_macro_news.py. Read-only.
