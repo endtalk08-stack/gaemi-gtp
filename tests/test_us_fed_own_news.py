@@ -95,10 +95,10 @@ class FedNewsTests(unittest.TestCase):
     def test_normalize_corrects_observed_fed_proper_noun_misspelling(self):
         result = fed.normalize({
             "lines": [
-                "연준은 시리콘밸리은행(SVB) 실패에 대한 독립 검토를 언급했다.",
+                "연준은 시리콘밸리 은행(SVB) 실패에 대한 독립 검토를 언급했다.",
                 "감독 체계의 책임 구조를 개선하겠다고 밝혔다.",
             ],
-            "keyword": "시리콘밸리은행 감독 실패",
+            "keyword": "시리콘밸리 은행 감독 실패",
         })
         self.assertIn("실리콘밸리은행(SVB)", result["lines"][0])
         self.assertNotIn("시리콘밸리은행", result["lines"][0])
