@@ -58,7 +58,6 @@
           ? items.find(item => item && item.symbol === ticker) : null;
         if (!quote || quote.stale !== false || !Number.isFinite(quote.price)
             || quote.price <= 0 || !Number.isFinite(quote.received_at_ms)
-            || Date.now() - quote.received_at_ms > 25000
             || quote.received_at_ms > Date.now() + 5000) return;
         current.textContent = '현재 주가는 $' +
           quote.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
