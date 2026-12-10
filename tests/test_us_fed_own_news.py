@@ -86,7 +86,6 @@ class FedNewsTests(unittest.TestCase):
 
     def test_normalize_keeps_two_factual_sentences_and_keyword(self):
         result = fed.normalize({
-            "title": "연준, 금융안정 위험 점검 강화",
             "lines": ["쿡 이사는 금융안정 분석에서 신흥 위험 감시가 중요하다고 밝혔다. 연준은 은행 시스템 취약성을 계속 평가하고 있다."],
             "keyword": "금융안정 위험 감시",
         })
@@ -95,7 +94,6 @@ class FedNewsTests(unittest.TestCase):
 
     def test_sentence_split_does_not_split_english_middle_initial(self):
         result = fed.normalize({
-            "title": "연준, 감독·규제 현대화 진행 상황 보고",
             "lines": [
                 "미국 연방준비제도 부위원장 미셸 W. 보우먼은 감독·규제 현대화 진행 상황을 보고했다.",
                 "보우먼은 감독 부서의 책임과 권한이 분산돼 있음을 지적했다.",
@@ -105,23 +103,28 @@ class FedNewsTests(unittest.TestCase):
         self.assertEqual(len(result["lines"]), 2)
         self.assertIn("미셸 W. 보우먼", result["lines"][0])
 
-    def test_missing_keyword_falls_back_to_headline_topic(self):
+    def test_missing_keyword_does_not_require_or_create_a_headline(self):
         result = fed.normalize({
-            "title": "보먼 이사, 은행 감독체계 개선 강조",
             "lines": ["첫 번째 사실 문장입니다.", "두 번째 사실 문장입니다."],
         })
-        self.assertEqual(result["keyword"], "은행 감독체계 개선 강조")
+        self.assertEqual(result, {
+            "lines": ["첫 번째 사실 문장입니다.", "두 번째 사실 문장입니다."],
+            "keyword": "",
+        })
+        self.assertNotIn("title", result)
 
     def test_build_own_news_uses_ai_generation_time_not_rss_time(self):
         event = {"id": "fed:speech-cook", "event_type": "speech", "time": "2026-12-11T19:15:00Z"}
         article = {"url": "https://www.federalreserve.gov/newsevents/speech/cook20261211a.htm",
                    "published_at": "2026-12-11T19:15:00+00:00"}
-        result = {"title": "연준, 금융안정 위험 점검 강화",
-                  "lines": ["첫 번째 사실 문장입니다.", "두 번째 사실 문장입니다."],
+        result = {"lines": ["첫 번째 사실 문장입니다.", "두 번째 사실 문장입니다."],
                   "keyword": "금융안정 위험 감시", "generated_at": NOW.isoformat()}
         item = fed.build_own_news_item(event, article, result, NOW)
         self.assertEqual(item["source"], "개미지티피")
         self.assertEqual(item["category"], "연준")
+        self.assertEqual(item["title"], "")
+        self.assertEqual(item["article_format"], "fed_two_sentence_summary")
+        self.assertEqual(item["summary"], "첫 번째 사실 문장입니다.\\n\\n두 번째 사실 문장입니다.")
         self.assertEqual(item["published_at"], article["published_at"])
         self.assertEqual(item["ai_analyzed_at"], NOW.isoformat())
         self.assertEqual(item["summary"], "첫 번째 사실 문장입니다.\n\n두 번째 사실 문장입니다.")
@@ -158,8 +161,7 @@ class FedNewsTests(unittest.TestCase):
             return {"url": url, "title": "Continuous Improvement in Financial Stability Analysis",
                     "body": "Governor Lisa D. Cook discussed financial stability analysis and the importance of monitoring emerging risks across the banking system. " * 2}
         def summarizer(article):
-            return {"title": "연준, 금융안정 위험 점검 강화",
-                    "lines": ["첫 번째 사실 문장입니다.", "두 번째 사실 문장입니다."],
+            return {"lines": ["첫 번째 사실 문장입니다.", "두 번째 사실 문장입니다."],
                     "keyword": "금융안정 위험 감시", "generated_at": NOW.isoformat(),
                     "model": fed.MODEL, "usage": {"total_tokens": 120}}
         with tempfile.TemporaryDirectory() as directory:
@@ -210,7 +212,6 @@ class FedNewsTests(unittest.TestCase):
             self.assertEqual(req.get_header("User-agent"), "gaemiGTP-market-ai/1.0")
             return io.BytesIO(json.dumps({
                 "choices": [{"finish_reason": "stop", "message": {"content": json.dumps({
-                    "title": "연준, 금융안정 위험 점검",
                     "lines": ["연준은 금융안정 위험을 점검하고 있다.", "정책 결정은 경제 상황을 바탕으로 이뤄진다."],
                     "keyword": "금융안정 위험 점검"
                 })}}], "model": fed.MODEL, "usage": {"total_tokens": 100}
@@ -218,6 +219,7 @@ class FedNewsTests(unittest.TestCase):
         result = fed.summarize(article, api_key="unit-test-only", opener=opener)
         self.assertEqual(result["keyword"], "금융안정 위험 점검")
         self.assertEqual(len(result["lines"]), 2)
+        self.assertNotIn("title", result)
 
 
 if __name__ == "__main__":
