@@ -156,18 +156,22 @@ class CollectorTest(unittest.TestCase):
             "Current inflation is neither margin-driven nor wage-driven",
         )
         self.run_job(rss(*excluded, *retained))
-        self.assertCountEqual(self.sent[0], [job.news_rules.strip_title(title) for title in retained])
+        self.assertTrue(all(len(batch) == 1 for batch in self.sent))
+        self.assertCountEqual([batch[0] for batch in self.sent],
+                              [job.news_rules.strip_title(title) for title in retained])
 
     def test_no_internal_daily_budget_blocks_new_wire_headlines(self):
         long_titles = ["US Retail Sales %d rose more than expected in a long headline about consumers" % i
                        for i in range(20)]
         out = self.run_job(rss(*long_titles))
         self.assertEqual(out["status"], "published")
-        self.assertGreater(sum(len(t) for t in self.sent[-1]), 300)
+        self.assertEqual(len(self.sent), len(long_titles))
+        self.assertTrue(all(len(batch) == 1 for batch in self.sent))
+        self.assertGreater(sum(len(batch[0]) for batch in self.sent), 300)
         # Once published, the same headlines are not translated a second time.
         out = self.run_job(rss(*long_titles))
         self.assertEqual(out["status"], "unchanged")
-        self.assertEqual(len(self.sent), 1)
+        self.assertEqual(len(self.sent), len(long_titles))
 
     def test_financialjuice_uses_google_directly_without_deepl(self):
         out = self.run_job(rss("US Retail Sales rose more than expected"))
