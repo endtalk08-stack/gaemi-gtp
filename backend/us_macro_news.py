@@ -2,7 +2,8 @@
 
 FinancialJuice headlines are processed all day only when published within 15 minutes.
 Each wire title is sent to Google Cloud Translation in its own sequential request;
-the actual per-item completion time is stored as translated_at.
+the actual per-item completion time is stored as translated_at. Gemini only creates
+the existing short headline keyword; it does not translate the title.
 Fed RSS, its separate AI workflow, existing filters and deduplication are preserved.
 White House and BEA RSS remain paused.
 """
@@ -73,7 +74,7 @@ PAUSED_RSS_SOURCES = frozenset({"백악관", "美 경제분석국"})
 
 # (source label, widget category, feed url, rule, add a summary from the page)
 # White House and BEA feeds are paused until their AI-summary workflow is ready.
-# Fed entries are unchanged; FinancialJuice titles use Google one-by-one.
+# Fed entries are unchanged; FinancialJuice titles use Google one-by-one, Gemini only adds keywords.
 FEEDS = [
     ("연준", "연준", "https://www.federalreserve.gov/feeds/press_monetary.xml", "all", True),
     ("연준", "연준", "https://www.federalreserve.gov/feeds/speeches.xml", "all", False),
@@ -472,49 +473,30 @@ def _parse_gemini_wire_output(output, expected_ids):
     return result
 
 
-def _google_wire_fallback(rows, fallback_translator):
-    """Legacy Gemini fallback; Google is still called once per wire headline."""
-    results, providers = {}, []
-    for row in rows:
-        translations, provider = fallback_translator([row["title_en"]])
-        if len(translations) != 1 or not str(translations[0] or "").strip():
-            raise RuntimeError("google_fallback_bad_response")
-        results[row["id"]] = {
-            "title": str(translations[0]).strip()[:200],
-            "headline_keyword": "",
-            "provider": provider,
-        }
-        providers.append(provider)
-    return results, "+".join(dict.fromkeys(providers)) if providers else "google"
-
-
-def translate_gemini_wire(rows, *, state, now, state_path=STATE_PATH,
-                          fallback_translator=translate_google_only, api_key=None,
-                          opener=urllib.request.urlopen):
-    """Faithfully translate each title and separately create one concise headline-style keyword."""
+def generate_gemini_wire_keywords(rows, *, state, now, state_path=STATE_PATH,
+                                   api_key=None, opener=urllib.request.urlopen):
+    """Generate the existing short headline keywords only; Google translates titles separately."""
     api_key = (api_key or os.environ.get("GEMINI_API_KEY", "")).strip()
     if not api_key:
-        return _google_wire_fallback(rows, fallback_translator)
+        return {}, "none"
 
     results, providers = {}, []
     for offset in range(0, len(rows), GEMINI_BATCH_SIZE):
         batch = rows[offset:offset + GEMINI_BATCH_SIZE]
         input_items = [{"id": row["id"], "title": row["title_en"]} for row in batch]
         prompt = (
-            "각 영어 제목을 한국 경제 뉴스 기사체로 충실히 번역해. 제목은 요약하거나 줄이지 말고 "
-            "원문의 사실·발언자·수치·단위를 보존해. 별도 headline_keyword는 핵심 사건을 한눈에 알 수 있는 "
-            "짧은 헤드라인형 문구(대략 12~32자) 하나로 만들어. 지표는 지표명과 국가·만기를 살리고, "
-            "실제·예상·이전 수치의 의미를 혼동하지 말며 근거 없는 상승·하락이나 원인을 만들지 마. "
-            "해시태그·설명은 금지. 아래 id를 유지한 JSON만 반환해: "
-            "{\"items\":[{\"id\":\"...\",\"title\":\"번역 제목\",\"headline_keyword\":\"짧은 헤드라인\"}]}. "
+            "영어 제목을 번역하지 마. title 필드에는 입력의 영어 title을 글자 그대로 복사해. "
+            "headline_keyword만 한국어로 작성해. 핵심 사건을 한눈에 알 수 있는 짧은 헤드라인형 명사구 "
+            "(대략 12~32자) 하나로 만들어. 지표는 지표명과 국가·만기를 살리고, "
+            "근거 없는 상승·하락이나 원인을 만들지 마. 해시태그·설명은 금지. "
+            "아래 id를 유지한 JSON만 반환해: "
+            "{\\"items\\":[{\\"id\\":\\"...\\",\\"title\\":\\"입력 영어 제목 그대로\\","
+            "\\"headline_keyword\\":\\"짧은 한국어 헤드라인\\\"}]}. "
             "입력=" + json.dumps({"items": input_items}, ensure_ascii=False, separators=(",", ":"))
         )
         reservation, blocked_reason = _reserve_gemini_request(state, now, prompt, state_path)
         if reservation is None:
-            fallback_rows, provider = _google_wire_fallback(batch, fallback_translator)
-            results.update(fallback_rows)
-            providers.append(provider)
-            print("[us-macro-news] gemini_fallback reason=%s" % blocked_reason, flush=True)
+            print("[us-macro-news] gemini_keyword_skipped reason=%s" % blocked_reason, flush=True)
             continue
 
         request_time, estimated_input, estimated_total = reservation
@@ -532,7 +514,7 @@ def translate_gemini_wire(rows, *, state, now, state_path=STATE_PATH,
             for row in batch:
                 generated = parsed[row["id"]]
                 results[row["id"]] = {
-                    "title": generated["title"],
+                    "title": row["title_en"],
                     "headline_keyword": generated["headline_keyword"],
                     "provider": "gemini",
                 }
@@ -540,17 +522,12 @@ def translate_gemini_wire(rows, *, state, now, state_path=STATE_PATH,
         except GeminiAPIError as exc:
             if exc.status in (401, 403, 404, 429):
                 _pause_gemini_for_day(state, now, "http_%d" % exc.status, state_path)
-            fallback_rows, provider = _google_wire_fallback(batch, fallback_translator)
-            results.update(fallback_rows)
-            providers.append(provider)
-            print("[us-macro-news] gemini_fallback reason=http_%d" % exc.status, flush=True)
+                break
+            print("[us-macro-news] gemini_keyword_error=http_%d" % exc.status, flush=True)
         except Exception as exc:
-            fallback_rows, provider = _google_wire_fallback(batch, fallback_translator)
-            results.update(fallback_rows)
-            providers.append(provider)
-            print("[us-macro-news] gemini_fallback reason=%s" % type(exc).__name__, flush=True)
+            print("[us-macro-news] gemini_keyword_error=%s" % type(exc).__name__, flush=True)
 
-    return results, "+".join(dict.fromkeys(providers)) if providers else "google"
+    return results, "+".join(dict.fromkeys(providers)) if providers else "none"
 
 
 def read_state(path=STATE_PATH):
@@ -657,7 +634,7 @@ def wire_translation_allowed(row, now):
 
 
 def run(now=None, *, collector=collect, translator=translate, wire_translator=translate_google_only,
-        upload=upload_json, state_path=STATE_PATH,
+        keyword_translator=None, upload=upload_json, state_path=STATE_PATH,
         page_fetcher=fetch, econ_path=ECON_STATE_PATH):
     now = now or dt.datetime.now(dt.timezone.utc)
     state = read_state(state_path)
@@ -752,6 +729,19 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
         if wire_errors:
             errors.append("wire=" + ",".join(wire_errors))
 
+    wire_keywords = {}
+    keyword_provider = "none"
+    translated_wire_rows = [row for row in wire_fresh if row["id"] in wire_results]
+    if translated_wire_rows and keyword_translator is not None:
+        try:
+            generated_keywords, keyword_provider = keyword_translator(
+                translated_wire_rows, state=state, now=now, state_path=state_path
+            )
+            if isinstance(generated_keywords, dict):
+                wire_keywords = generated_keywords
+        except Exception as exc:
+            errors.append("wire_keyword=" + (str(exc) or type(exc).__name__))
+
     if errors:
         print("[us-macro-news] translate_partial_error=" + ";".join(errors), flush=True)
     has_successful_translation = (other_ok and bool(other_texts)) or (wire_ok and bool(wire_texts))
@@ -774,6 +764,10 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
             row["title"] = translated["title"]
             row["translation_provider"] = translated["provider"]
             row["translated_at"] = translated["translated_at"]
+            generated_keyword = wire_keywords.get(row["id"], {}).get("headline_keyword")
+            if generated_keyword:
+                row["headline_keyword"] = clean(generated_keyword)[:60]
+                row["headline_keyword_generated_at"] = now.isoformat()
 
     published_wire = [row for row in wire_fresh if row["id"] in wire_results]
     published_fresh = (other_fresh if other_ok else []) + published_wire
@@ -794,7 +788,7 @@ def main():
     if app_root not in sys.path:
         sys.path.insert(0, app_root)
     try:
-        run()
+        run(keyword_translator=generate_gemini_wire_keywords)
     except Exception as exc:
         print("[us-macro-news] failed=" + type(exc).__name__, flush=True)
         return 1
