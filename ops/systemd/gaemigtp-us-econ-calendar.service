@@ -8,9 +8,11 @@ Type=oneshot
 User=gaemigtp-news
 Group=gaemigtp-news
 EnvironmentFile=/var/lib/gaemigtp-news/r2.env
+EnvironmentFile=-/etc/gaemigtp/news-worker.env
 EnvironmentFile=-/var/lib/gaemigtp-news/translate.env
 EnvironmentFile=-/var/lib/gaemigtp-news/tradingview.env
 Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+Environment=GAEMI_FED_OWN_NEWS_ENABLED=1
 WorkingDirectory=/opt/gaemigtp-news/app
 ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_econ_calendar
 TimeoutStartSec=120
