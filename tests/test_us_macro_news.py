@@ -3,6 +3,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import backend.us_macro_news as job
 
@@ -190,11 +191,11 @@ class SummaryTest(unittest.TestCase):
 
     def test_summary_is_translated_with_the_title_and_old_items_are_filled_in(self):
         state = Path(tempfile.mkdtemp()) / "state.json"
-        old = {"id": "b" * 16, "source": "美 경제분석국", "category": "경제지표", "title_en": "Personal Income",
-               "title": "개인 소득", "url": "https://www.bea.gov/old", "published_at": NOW.isoformat()}
+        old = {"id": "b" * 16, "source": "연준", "category": "연준", "title_en": "Personal Income",
+               "title": "개인 소득", "url": "https://www.federalreserve.gov/old", "published_at": NOW.isoformat()}
         state.write_text(json.dumps({"items": [old]}), encoding="utf-8")
-        fresh = {"id": "c" * 16, "source": "美 경제분석국", "category": "경제지표", "title_en": "GDP, 3rd Quarter",
-                 "url": "https://www.bea.gov/gdp", "published_at": NOW.isoformat(), "want_summary": True}
+        fresh = {"id": "c" * 16, "source": "연준", "category": "연준", "title_en": "GDP, 3rd Quarter",
+                 "url": "https://www.federalreserve.gov/gdp", "published_at": NOW.isoformat(), "want_summary": True}
         sent, uploads = [], []
 
         def translator(texts):
@@ -216,58 +217,103 @@ class SummaryTest(unittest.TestCase):
 
 
 class HeadlineTest(unittest.TestCase):
-    def test_translated_headline_is_kept_as_is(self):
+    def test_financialjuice_uses_google_only_and_keeps_the_translation(self):
         state = Path(tempfile.mkdtemp()) / "state.json"
         uploads = []
         ko = "스페이스X의 입장: 이 보도는 명백히 거짓이다."
-        row = {"id": "e" * 16, "source": "FinancialJuice", "category": "법률", "title_en": "SpaceX: false.",
+        row = {"id": "e" * 16, "source": "FinancialJuice", "category": "속보", "title_en": "SpaceX: false.",
                "url": "https://www.financialjuice.com/News/1", "published_at": NOW.isoformat(),
                "want_summary": False}
-        job.run(NOW, collector=lambda now: [dict(row)], translator=lambda t: ([ko], "deepl"),
+
+        def unused_general_translator(texts):
+            raise AssertionError("FinancialJuice must not use the shared DeepL-first translator")
+
+        job.run(NOW, collector=lambda now: [dict(row)], translator=unused_general_translator,
+                wire_translator=lambda texts: ([ko], "google"),
                 upload=lambda payload, key: uploads.append(payload), state_path=state)
         self.assertEqual(uploads[0]["items"][0]["title"], ko)
 
+    def test_google_only_helper_never_calls_deepl(self):
+        with patch.object(job, "translate_google", return_value=["구글 번역"]) as google, \
+             patch.object(job, "translate_deepl", side_effect=AssertionError("DeepL must not be called")) as deepl:
+            self.assertEqual(job.translate_google_only(["hello"]), (["구글 번역"], "google"))
+            google.assert_called_once_with(["hello"])
+            deepl.assert_not_called()
+
 
 class WireTranslationWindowTest(unittest.TestCase):
-    def test_kst_boundaries(self):
-        for timestamp, allowed in [
-            ("2026-12-09T08:59:59+00:00", False),  # 17:59:59 KST
-            ("2026-12-09T09:00:00+00:00", True),   # 18:00 KST
-            ("2026-12-09T15:00:00+00:00", True),   # 00:00 KST
-            ("2026-12-09T22:59:59+00:00", True),   # 07:59:59 KST
-            ("2026-12-09T23:00:00+00:00", False),  # 08:00 KST
+    def test_financialjuice_is_allowed_24_hours(self):
+        for timestamp in [
+            "2026-12-09T00:05:00+00:00",  # 09:05 KST
+            "2026-12-09T08:05:00+00:00",  # 17:05 KST
+            "2026-12-09T15:05:00+00:00",  # 00:05 KST
+            "2026-12-09T23:05:00+00:00",  # 08:05 KST
         ]:
             with self.subTest(timestamp=timestamp):
                 now = dt.datetime.fromisoformat(timestamp)
-                self.assertEqual(job.wire_translation_allowed(
-                    {"source": "FinancialJuice", "published_at": timestamp}, now), allowed)
+                self.assertTrue(job.wire_translation_allowed(
+                    {"source": "FinancialJuice", "published_at": timestamp}, now))
                 self.assertTrue(job.wire_translation_allowed(
                     {"source": "연준", "published_at": timestamp}, now))
 
-    def test_evening_resume_does_not_translate_daytime_articles(self):
-        now = dt.datetime(2026, 12, 9, 9, 5, tzinfo=dt.timezone.utc)
+    def test_daytime_financialjuice_is_translated(self):
+        now = dt.datetime(2026, 12, 9, 0, 5, tzinfo=dt.timezone.utc)  # 09:05 KST
         with tempfile.TemporaryDirectory() as tmp:
             state = Path(tmp) / "state.json"
             sent, uploads = [], []
             rows = [
                 {"id": "a" * 16, "source": "FinancialJuice", "category": "속보",
-                 "title_en": "US stocks rise", "published_at": "2026-12-09T08:59:59Z",
+                 "title_en": "US stocks rise", "published_at": "2026-12-08T23:59:00Z",
                  "want_summary": False},
                 {"id": "b" * 16, "source": "FinancialJuice", "category": "속보",
-                 "title_en": "US stocks fall", "published_at": "2026-12-09T09:00:00Z",
+                 "title_en": "US stocks fall", "published_at": "2026-12-09T00:00:00Z",
                  "want_summary": False},
             ]
-            def translate(texts):
+
+            def unused_general_translator(texts):
+                raise AssertionError("FinancialJuice must use Google directly")
+
+            def google(texts):
                 sent.extend(texts)
-                return ["번역"] * len(texts), "google"
-            job.run(now, collector=lambda _: rows, translator=translate,
-                    upload=lambda p, k: uploads.append(p), state_path=state,
-                    econ_path=Path(tmp)/"no-econ.json")
-            self.assertEqual(sent, ["US stocks fall"])
-            self.assertEqual([r["id"] for r in uploads[0]["items"]], ["b" * 16])
+                return ["번역:" + text for text in texts], "google"
+
+            job.run(now, collector=lambda _: rows, translator=unused_general_translator,
+                    wire_translator=google, upload=lambda p, k: uploads.append(p),
+                    state_path=state, econ_path=Path(tmp)/"no-econ.json")
+            self.assertEqual(sent, ["US stocks rise", "US stocks fall"])
+            self.assertEqual({r["id"] for r in uploads[0]["items"]}, {"a" * 16, "b" * 16})
+
+    def test_paused_white_house_and_bea_are_not_published_or_translated(self):
+        now = dt.datetime(2026, 12, 9, 0, 5, tzinfo=dt.timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "state.json"
+            sent, uploads = [], []
+            rows = [
+                {"id": "a" * 16, "source": "백악관", "category": "정책", "title_en": "White House tariff action",
+                 "published_at": now.isoformat(), "want_summary": True},
+                {"id": "b" * 16, "source": "美 경제분석국", "category": "지표", "title_en": "GDP release",
+                 "published_at": now.isoformat(), "want_summary": True},
+                {"id": "c" * 16, "source": "FinancialJuice", "category": "속보", "title_en": "US stocks rise",
+                 "published_at": now.isoformat(), "want_summary": False},
+            ]
+
+            def unused_general_translator(texts):
+                raise AssertionError("paused government RSS must not be translated")
+
+            def google(texts):
+                sent.extend(texts)
+                return ["구글 번역"] * len(texts), "google"
+
+            job.run(now, collector=lambda _: rows, translator=unused_general_translator,
+                    wire_translator=google, upload=lambda p, k: uploads.append(p),
+                    state_path=state, econ_path=Path(tmp)/"no-econ.json")
+            self.assertEqual(sent, ["US stocks rise"])
+            self.assertEqual({r["source"] for r in uploads[0]["items"]}, {"FinancialJuice"})
+            self.assertEqual({source for source, *_ in job.FEEDS}, {"연준", "FinancialJuice"})
+            self.assertEqual(job.PAUSED_RSS_SOURCES, {"백악관", "美 경제분석국"})
 
     def test_daytime_preserves_existing_wire_and_other_sources(self):
-        now = dt.datetime(2026, 12, 9, 23, 1, tzinfo=dt.timezone.utc)
+        now = dt.datetime(2026, 12, 9, 23, 1, tzinfo=dt.timezone.utc)  # 08:01 KST
         with tempfile.TemporaryDirectory() as tmp:
             state = Path(tmp) / "state.json"
             old = {"id": "a"*16, "source": "FinancialJuice", "category": "속보",
@@ -282,15 +328,22 @@ class WireTranslationWindowTest(unittest.TestCase):
                  "title_en": "Federal Reserve statement", "published_at": now.isoformat(),
                  "want_summary": False},
             ]
-            sent, uploads = [], []
-            def translate(texts):
-                sent.extend(texts)
-                return ["번역"] * len(texts), "google"
-            job.run(now, collector=lambda _: rows, translator=translate,
+            general_sent, google_sent, uploads = [], [], []
+
+            def general(texts):
+                general_sent.extend(texts)
+                return ["기존 번역"] * len(texts), "deepl"
+
+            def google(texts):
+                google_sent.extend(texts)
+                return ["구글 번역"] * len(texts), "google"
+
+            job.run(now, collector=lambda _: rows, translator=general, wire_translator=google,
                     upload=lambda p, k: uploads.append(p), state_path=state,
                     econ_path=Path(tmp)/"no-econ.json")
-            self.assertEqual(sent, ["Federal Reserve statement"])
-            self.assertEqual({r["id"] for r in uploads[0]["items"]}, {"a"*16, "c"*16})
+            self.assertEqual(general_sent, ["Federal Reserve statement"])
+            self.assertEqual(google_sent, ["US stocks fall"])
+            self.assertEqual({r["id"] for r in uploads[0]["items"]}, {"a"*16, "b"*16, "c"*16})
 
 
 class HaeyoTest(unittest.TestCase):
@@ -304,8 +357,8 @@ class HaeyoTest(unittest.TestCase):
 
     def test_summary_keeps_the_translation_as_it_is(self):
         state = Path(tempfile.mkdtemp()) / "state.json"
-        fresh = {"id": "c" * 16, "source": "美 경제분석국", "category": "경제지표", "title_en": "GDP",
-                 "url": "https://www.bea.gov/gdp", "published_at": NOW.isoformat(), "want_summary": True}
+        fresh = {"id": "c" * 16, "source": "연준", "category": "연준", "title_en": "GDP",
+                 "url": "https://www.federalreserve.gov/gdp", "published_at": NOW.isoformat(), "want_summary": True}
         uploads = []
         job.run(NOW, collector=lambda now: [dict(fresh)],
                 translator=lambda t: (["국내총생산", "실질 GDP는 4.3% 증가했다."], "deepl"),
