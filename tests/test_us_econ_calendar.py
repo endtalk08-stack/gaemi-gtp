@@ -677,6 +677,29 @@ class FedOwnNewsKeepTests(unittest.TestCase):
         self.assertNotIn("fed-too-old", ids)
         self.assertEqual(uploads[-1]["items"], state["news"])
 
+    def test_fed_publication_upserts_existing_stable_id_without_duplicate(self):
+        now = dt.datetime(2026, 12, 10, 12, 0, tzinfo=dt.timezone.utc)
+        published = (now - dt.timedelta(days=9)).isoformat()
+        state = {"news": [
+            {"id": "fed-bowman-id", "source": "개미지티피", "category": "연준",
+             "article_format": "fed_two_sentence_summary", "published_at": published,
+             "summary": "기존 두 문장", "keyword": "기존 키워드"},
+            {"id": "keep-indicator", "category": "지표",
+             "published_at": (now - dt.timedelta(days=1)).isoformat()},
+        ]}
+        fresh = [{"id": "fed-bowman-id", "source": "개미지티피", "category": "연준",
+                  "article_format": "fed_two_sentence_summary", "published_at": now.isoformat(),
+                  "summary": "수정한 두 문장", "keyword": "연준 감독 체계"}]
+        uploads = []
+        job.add_news(state, fresh, now, lambda payload, key: uploads.append(payload))
+        rows = [row for row in state["news"] if row["id"] == "fed-bowman-id"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["summary"], "수정한 두 문장")
+        self.assertEqual(rows[0]["keyword"], "연준 감독 체계")
+        self.assertEqual(rows[0]["published_at"], published)
+        self.assertIn("keep-indicator", [row["id"] for row in state["news"]])
+        self.assertEqual(uploads[-1]["items"], state["news"])
+
 
 if __name__ == "__main__":
     unittest.main()

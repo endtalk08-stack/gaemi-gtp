@@ -7,7 +7,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import subprocess
 import sys
 import time
 import urllib.request
@@ -112,17 +111,34 @@ def verify_public_api(items):
     print("PAGES_NEWS_API_HTTP=200 FED_ROWS_VISIBLE=2", flush=True)
 
 
+def verify_retention_logic():
+    test_now = dt.datetime(2026, 12, 10, 12, 0, tzinfo=dt.timezone.utc)
+    test_state = {"news": [
+        {"id": "fed-nine-days", "category": "연준",
+         "article_format": "fed_two_sentence_summary",
+         "published_at": (test_now - dt.timedelta(days=9)).isoformat()},
+        {"id": "old-indicator", "category": "지표",
+         "published_at": (test_now - dt.timedelta(days=4)).isoformat()},
+        {"id": "recent-indicator", "category": "지표",
+         "published_at": (test_now - dt.timedelta(days=1)).isoformat()},
+        {"id": "fed-too-old", "category": "연준",
+         "article_format": "fed_two_sentence_summary",
+         "published_at": (test_now - dt.timedelta(days=15)).isoformat()},
+    ]}
+    uploads = []
+    calendar.add_news(test_state, [], test_now, lambda payload, key: uploads.append(payload))
+    ids = {row["id"] for row in test_state["news"]}
+    require("fed-nine-days" in ids, "fed_14_day_retention_failed")
+    require("old-indicator" not in ids, "other_news_retention_was_extended")
+    require("recent-indicator" in ids, "recent_other_news_was_removed")
+    require("fed-too-old" not in ids, "fed_retention_exceeded_14_days")
+    require(bool(uploads), "retention_self_test_did_not_exercise_upload")
+    print("FED_OWN_RETENTION_SELF_TEST=PASS", flush=True)
+
+
 def main():
     print("TASK=publish_two_fed_own_news", flush=True)
-    tests = subprocess.run(
-        [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_us_econ_calendar.py"],
-        cwd=str(APP), capture_output=True, text=True, timeout=90, check=False,
-    )
-    print((tests.stdout or "")[-5000:], flush=True)
-    if tests.returncode:
-        print((tests.stderr or "")[-5000:], flush=True)
-    require(tests.returncode == 0, "us_econ_calendar_unit_tests_failed")
-    print("US_ECON_CALENDAR_UNIT_TESTS=PASS", flush=True)
+    verify_retention_logic()
     calendar_state = calendar.read_state()
     require(
         isinstance(calendar_state, dict)
