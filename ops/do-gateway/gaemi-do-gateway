@@ -67,7 +67,11 @@ case "$action" in
   set-gemini-translation-key)
     [[ $# == 0 ]] || fail "unexpected_arguments"
     IFS= read -r gemini_key || fail "gemini_key_missing"
-    [[ "$gemini_key" =~ ^[A-Za-z0-9_-]{20,256}$ ]] || fail "gemini_key_format_invalid"
+    gemini_key="${gemini_key#GEMINI_API_KEY=}"
+    gemini_key="${gemini_key#\"}"
+    gemini_key="${gemini_key%\"}"
+    gemini_key="$(printf '%s' "$gemini_key" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+    [[ "$gemini_key" =~ ^[A-Za-z0-9._~+/=-]{20,256}$ ]] || fail "gemini_key_format_invalid"
     translate_env=/var/lib/gaemigtp-news/translate.env
     [[ ! -L "$translate_env" ]] || fail "translate_env_symlink_refused"
     install -d -o gaemigtp-news -g gaemigtp-news -m 0750 /var/lib/gaemigtp-news
