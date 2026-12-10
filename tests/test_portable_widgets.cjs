@@ -428,6 +428,24 @@ test('right panel constrains only vertical scrolling and keeps the moved news wi
 });
 
 
+test('daily TradingView chart hides its top-left legend while preserving chart controls and price scale', () => {
+  const js = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js', 'utf8');
+  const start = js.indexOf('function mountTvDailyChart(card)');
+  assert.notEqual(start, -1, 'daily TradingView chart mount function exists');
+  const end = js.indexOf('\n  }', start);
+  const mount = js.slice(start, end);
+  assert.match(mount, /symbol:\s*'FOREXCOM:NSXUSD'/);
+  assert.match(mount, /interval:\s*'D'/);
+  assert.match(mount, /hide_top_toolbar:\s*false/);
+  assert.match(mount, /hide_legend:\s*true/);
+  assert.match(mount, /hide_side_toolbar:\s*true/);
+  assert.match(mount, /allow_symbol_change:\s*true/);
+  assert.doesNotMatch(mount, /fetch\s*\(|\/market\/nas100-chart-quote/);
+  const html = readFileSync('frontend/index.html', 'utf8');
+  assert.match(html, /widget-dock\.js\?v=20261210-hide-daily-chart-legend-v1/);
+});
+
+
 test('left sidebar has no tabs and restores moved widgets after refresh', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
   const boot = (window) => {
