@@ -20,7 +20,7 @@ import urllib.request
 
 MODULE_URL = (
     "https://raw.githubusercontent.com/endtalk08-stack/gaemi-gtp/"
-    "feat/20b-fed-speeches-testimony-20261210/backend/us_fed_own_news.py"
+    "main/backend/us_fed_own_news.py"
 )
 TESTIMONY_URL = (
     "https://www.federalreserve.gov/newsevents/testimony/bowman20261201a.htm"
