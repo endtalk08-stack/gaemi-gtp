@@ -93,6 +93,18 @@ class FedNewsTests(unittest.TestCase):
         self.assertEqual(len(result["lines"]), 2)
         self.assertEqual(result["keyword"], "금융안정 위험 감시")
 
+    def test_sentence_split_does_not_split_english_middle_initial(self):
+        result = fed.normalize({
+            "title": "연준, 감독·규제 현대화 진행 상황 보고",
+            "lines": [
+                "미국 연방준비제도 부위원장 미셸 W. 보우먼은 감독·규제 현대화 진행 상황을 보고했다.",
+                "보우먼은 감독 부서의 책임과 권한이 분산돼 있음을 지적했다.",
+            ],
+            "keyword": "감독·규제 현대화",
+        })
+        self.assertEqual(len(result["lines"]), 2)
+        self.assertIn("미셸 W. 보우먼", result["lines"][0])
+
     def test_missing_keyword_falls_back_to_headline_topic(self):
         result = fed.normalize({
             "title": "보먼 이사, 은행 감독체계 개선 강조",
