@@ -92,6 +92,23 @@ class FedNewsTests(unittest.TestCase):
         self.assertEqual(len(result["lines"]), 2)
         self.assertEqual(result["keyword"], "금융안정 위험 감시")
 
+    def test_normalize_corrects_observed_fed_proper_noun_misspelling(self):
+        result = fed.normalize({
+            "lines": [
+                "연준은 시리콘밸리은행(SVB) 실패에 대한 독립 검토를 언급했다.",
+                "감독 체계의 책임 구조를 개선하겠다고 밝혔다.",
+            ],
+            "keyword": "시리콘밸리은행 감독 실패",
+        })
+        self.assertIn("실리콘밸리은행(SVB)", result["lines"][0])
+        self.assertNotIn("시리콘밸리은행", result["lines"][0])
+        self.assertEqual(result["keyword"], "실리콘밸리은행 감독 실패")
+
+    def test_fed_prompt_requires_source_based_proper_noun_spelling(self):
+        self.assertIn("원문 철자를 기준으로 확인하라", fed.SYSTEM_PROMPT)
+        self.assertIn("확실하지 않으면 원문 영어 이름과 약어를 그대로 병기하라", fed.SYSTEM_PROMPT)
+        self.assertIn("임의 음역하거나 비슷한 이름으로 바꾸지 마라", fed.SYSTEM_PROMPT)
+
     def test_normalize_extracts_keyword_appended_after_two_sentences(self):
         result = fed.normalize({
             "lines": [
