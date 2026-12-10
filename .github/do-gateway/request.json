@@ -1,4 +1,3 @@
 {
-  "operation": "restart",
-  "unit": "gaemigtp-us-macro-news.service"
+  "operation": "status"
 }
