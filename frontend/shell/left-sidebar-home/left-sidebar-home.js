@@ -194,7 +194,18 @@
       embedded.style.flexBasis = '100%';
     }
     if (section === 'plugin') window.GaemiGTPPluginSidebar?.render?.();
-    if (title) title.textContent = 'gaemiGTP';
+    const sectionTitle = ({
+      market: 'LIVE',
+      context: '관심종목',
+      plugin: '플러그인'
+    })[section] || 'gaemiGTP';
+    if (title) title.textContent = sectionTitle;
+    const menuToggle = document.querySelector('[data-left-sidebar-home-menu-toggle]');
+    if (menuToggle) {
+      const menuLabel = sectionTitle + ' 메뉴';
+      menuToggle.setAttribute('aria-label', menuLabel);
+      menuToggle.setAttribute('title', menuLabel);
+    }
     applyState();
   }
 
