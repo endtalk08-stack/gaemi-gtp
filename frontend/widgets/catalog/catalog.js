@@ -19,7 +19,7 @@
     'trading-value': { title: '거래대금', icon: 'list-ordered', description: '거래대금 TOP 100 순위 (가격 없음)', defaultPlacement: 'left' },
     'dollar-index': { title: 'DXY 달러인덱스', icon: 'chart-no-axes-combined', description: '미국 달러인덱스 실시간 시세', defaultPlacement: 'center' },
     'nasdaq-chart': { title: '나스닥100 차트', icon: 'chart-line', description: '나스닥100 5분 미니 차트 (트레이딩뷰)', defaultPlacement: 'center' },
-    'daily-chart': { title: '일봉 차트', icon: 'chart-candlestick', description: '나스닥100 일봉 차트 (트레이딩뷰)', defaultPlacement: 'center' },
+    'daily-chart': { title: '일봉 차트', icon: 'chart-candlestick', description: '나스닥100 일봉 차트 (트레이딩뷰)', defaultPlacement: 'right' },
     'sox': { title: 'SOX', icon: 'chart-no-axes-combined', description: '필라델피아 반도체지수', defaultPlacement: 'center' },
     'btc-usd': { title: 'BTC/USD', icon: 'chart-no-axes-combined', description: '비트코인 달러 시세', defaultPlacement: 'center' },
     'btc-krw': { title: 'BTC/KRW', icon: 'chart-no-axes-combined', description: '비트코인 원화 시세', defaultPlacement: 'center' },
