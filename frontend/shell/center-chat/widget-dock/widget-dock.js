@@ -468,11 +468,9 @@
   }
 
   function isQqqQuoteFresh(quote) {
-    const maxAge = quote?.source === 'kiwoom:rest' ? 65000 : 25000;
     return quote?.stale === false && quote.market_session !== 'after_hours_close'
       && Number.isFinite(quote.received_at_ms)
-      && quote.received_at_ms <= Date.now() + 5000
-      && Date.now() - quote.received_at_ms <= maxAge;
+      && quote.received_at_ms <= Date.now() + 5000;
   }
 
   function isAfterHoursClose(quote) {
@@ -481,6 +479,7 @@
 
   function isVerifiedMarketCloseQuote(quote) {
     return (isAfterHoursClose(quote)
+        || quote?.market_session === 'session_baseline'
         || quote?.source === 'kiwoom:last-verified'
         || quote?.source === 'kiwoom:regular-last-verified'
         || quote?.source === 'kiwoom:regular-close')
@@ -981,8 +980,7 @@
       const fresh = quote && quote.symbol === symbol && quote.stale === false
         && Number.isFinite(quote.price) && quote.price > 0
         && Number.isFinite(quote.received_at_ms)
-        && quote.received_at_ms <= now + 5000
-        && now - quote.received_at_ms <= 25000;
+        && quote.received_at_ms <= now + 5000;
       if (fresh) showPercentage(quote.change_pct);
     };
     if (inlineChart?.target === target && inlineChart.symbol === symbol) {
