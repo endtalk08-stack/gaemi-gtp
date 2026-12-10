@@ -452,6 +452,26 @@ class GeminiWireTests(unittest.TestCase):
         self.assertEqual(results["10"]["title"], "번역 제목 10")
         self.assertTrue(results["10"]["translated_at"])
 
+    def test_gemini_keeps_valid_titles_when_other_items_are_missing_or_have_no_keyword(self):
+        rows = [{"id": str(i), "title_en": "English headline %d" % i} for i in range(4)]
+        output = json.dumps({"items": [
+            {"id": "0", "title": "매각 검토", "headline_keyword": "매각 검토"},
+            {"id": "1", "title": "자세한 내용 추후 발표", "headline_keyword": ""},
+            {"id": "2", "title": "", "headline_keyword": "잘못된 응답"},
+        ]})
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(job, "_gemini_generate", return_value=(output, 100, 150)):
+            results, provider = job.generate_gemini_wire_keywords(
+                rows, state={}, now=NOW, state_path=Path(tmp) / "state.json",
+                api_key="test", translate_titles=True,
+            )
+
+        self.assertEqual(provider, "gemini")
+        self.assertEqual(set(results), {"0", "1"})
+        self.assertEqual(results["0"]["headline_keyword"], "매각 검토")
+        self.assertEqual(results["1"]["title"], "자세한 내용 추후 발표")
+        self.assertEqual(results["1"]["headline_keyword"], "")
+
     def test_500_daily_requests_skip_only_keyword_generation(self):
         row = {"id": "b" * 16, "title_en": "US inflation cools"}
         state = {"gemini_quota": {
