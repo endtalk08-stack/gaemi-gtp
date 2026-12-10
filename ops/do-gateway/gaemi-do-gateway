@@ -23,6 +23,15 @@ valid_req() { [[ "$1" =~ ^[a-zA-Z0-9_-]{8,55}$ ]]; }
 valid_timeout() { [[ "$1" =~ ^[0-9]{1,4}$ ]] && (( 30 <= $1 && $1 <= 900 )); }
 
 case "$action" in
+  stop-us-macro-news)
+    [[ $# == 0 ]] || fail "unexpected_arguments"
+    # Pause only the US macro translation timer/service; leave the main news worker untouched.
+    systemctl disable --now gaemigtp-us-macro-news.timer
+    systemctl stop gaemigtp-us-macro-news.service || true
+    [[ "$(systemctl is-active gaemigtp-us-macro-news.timer || true)" != "active" ]] || fail "us_macro_timer_still_active"
+    [[ "$(systemctl is-active gaemigtp-us-macro-news.service || true)" != "active" ]] || fail "us_macro_service_still_active"
+    echo "GAEMI_US_MACRO_NEWS_STOPPED_TIMER_DISABLED=1"
+    ;;
   set-google-translation-key)
     [[ $# == 0 ]] || fail "unexpected_arguments"
     IFS= read -r google_key || fail "google_key_missing"
