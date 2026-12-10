@@ -1,6 +1,4 @@
 {
-  "operation": "run",
-  "path": "tests/test_us_macro_news.py",
-  "request_id": "fjrssunitcheck20261210",
-  "timeout": 120
+  "operation": "upgrade",
+  "path": "ops/do-gateway/gaemi-do-gateway"
 }
