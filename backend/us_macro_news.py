@@ -186,9 +186,9 @@ WIRE_INDICATOR_TERMS = re.compile(
 WIRE_RELEASE_NUMBER = re.compile(r"[-+]?\d[\d,]*(?:\.\d+)?\s*(?:%|[kmb]|bn|mn|billion|million|thousand)?", re.I)
 WIRE_RELEASE_ACTUAL = re.compile(r"\bactual(?:\s+(?:value|result))?\b|실제(?:치)?|발표치|확정치", re.I)
 WIRE_RELEASE_COMPARISON = re.compile(
-    r"\b(?:vs|versus)\\.?\\s*.{0,100}\b(?:forecast|previous|prior|expected|consensus)\b|"
-    r"\b(?:forecast|previous|prior|expected|consensus)\b.{0,100}\b(?:vs|versus)\\.?\\s*|"
-    r"\b(?:vs|versus)\\.?\\s*.{0,50}[-+]?\d|(?:예상치|이전치|직전치|예상|이전)\s*[:：]?\s*[-+]?\d",
+    r"\b(?:vs|versus)\.?\s*.{0,100}\b(?:forecast|previous|prior|expected|consensus)\b|"
+    r"\b(?:forecast|previous|prior|expected|consensus)\b.{0,100}\b(?:vs|versus)\.?\s*|"
+    r"\b(?:vs|versus)\.?\s*.{0,50}[-+]?\d|(?:예상치|이전치|직전치|예상|이전)\s*[:：]?\s*[-+]?\d",
     re.I,
 )
 WIRE_RELEASE_PERIOD = re.compile(
@@ -199,7 +199,7 @@ WIRE_RELEASE_EDITION = re.compile(
     r"\b(?:final|flash|preliminary|prelim|advance|seasonally adjusted)\b|최종|잠정|예비|속보치", re.I,
 )
 WIRE_DAILY_FIXING = re.compile(
-    r"\b(?:effective fed funds rate|secured overnight financing rate|sofr|sonia|euribor|tonar)\b.*\bvs\\.?\\s+.*\d",
+    r"\b(?:effective fed funds rate|secured overnight financing rate|sofr|sonia|euribor|tonar)\b.*\bvs\.?\s+.*\d",
     re.I,
 )
 
