@@ -199,7 +199,8 @@ WIRE_RELEASE_EDITION = re.compile(
     r"\b(?:final|flash|preliminary|prelim|advance|seasonally adjusted)\b|최종|잠정|예비|속보치", re.I,
 )
 WIRE_AUCTION_RELEASE = re.compile(
-    r"\b(?:bond|gilt|treasury|debt)\b.{0,40}\b(?:auction|issuance|issued|yield)\b|"
+    r"\b(?:bond|gilt|treasury|debt)\b.{0,40}\b(?:auction|issuance)\b|"
+    r"\b(?:issue|issues|issued)\b.{0,40}\b(?:bond|gilt|treasury|debt)\b|"
     r"\b(?:average yield|auction result|bid[- ]to[- ]cover)\b|(?:채권|국채).{0,30}(?:입찰|발행|낙찰)|(?:평균 낙찰 금리|낙찰 수익률)",
     re.I,
 )
