@@ -1628,24 +1628,21 @@ def _get_market_widget_quotes():
                         "kiwoom_change_pct": result.get("change_pct"),
                     }
                 _MARKET_WIDGET_REST_CACHE[symbol] = (refresh_at, quote)
-            age = int(time.time() * 1000) - quote["received_at_ms"] if quote else None
-            if quote and 0 <= age <= 120000 and quote.get("change_pct") is None:
+            if quote and quote.get("reference_close_session") == reference_session and quote.get("change_pct") is None:
                 change, close_date = _validated_snapshot_change(
                     symbol, MARKET_WIDGET_ETF_EXCHANGES[symbol], quote["price"],
                     snapshot_at=datetime.fromtimestamp(quote["received_at_ms"] / 1000, timezone.utc))
                 if change is not None:
                     quote.update(change_pct=change, reference_close_date=close_date)
-            if quote and quote.get("change_pct") is not None:
+            if quote and quote.get("reference_close_session") == reference_session:
                 _us_close_remember(quote)
             held = _us_close_get(symbol, exchange=MARKET_WIDGET_ETF_EXCHANGES[symbol])
-            # A saved close must not suppress a newer verified REST quote.
-            if (quote and 0 <= age <= _QQQ_REST_STALE_MS
+            # Keep the newest quote from this session; no-trade time is not expiry.
+            if (quote and quote.get("reference_close_session") == reference_session
                     and (not held or quote["received_at_ms"] >= held["received_at_ms"])):
                 live[symbol] = dict(quote)
             elif held:
                 live[symbol] = held
-            elif quote and 0 <= age < _MARKET_WIDGET_REST_MAX_AGE_MS:
-                live[symbol] = dict(quote)
     return [_display_kiwoom_rate(live[symbol]) for symbol in sorted(live)]
 
 
