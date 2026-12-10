@@ -1559,7 +1559,7 @@ def _feed_snapshot(store):
             symbol, exchange=_CLOSE_EXCHANGES.get(symbol)
             or MARKET_WIDGET_ETF_EXCHANGES.get(symbol), now=now
         )
-        if held:
+        if held and held.get("symbol") == symbol:
             quotes.append(held)
     return [_display_kiwoom_rate(quote) for quote in quotes]
 
