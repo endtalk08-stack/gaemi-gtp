@@ -21,7 +21,7 @@
   const label = item => {
     const time = translatedTime(item);
     return item.title + (item.source ? '  ·  ' + item.source : '')
-      + (time ? '  ·  번역 ' + time : '');
+      + (time ? '  ·  ' + time : '');
   };
 
   function show() {
