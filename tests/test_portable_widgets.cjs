@@ -170,7 +170,7 @@ test('embedded gaemiGTP market sidebar has no tabs; left widgets stack and resto
 
 test('plugin widgets add to their designated slots without switching away from the plugin or center view', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /catalog\.js\?v=20261210-daily-chart-sidebar-drag-v1/);
+  assert.match(html, /catalog\.js\?v=20261210-daily-chart-right-pinned-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
   assert.match(html, /widget-dock\.js\?v=20261210-daily-chart-sidebar-drag-v1/);
   assert.match(html, /widget-dock\.css\?v=20261210-daily-chart-sidebar-drag-v1/);
