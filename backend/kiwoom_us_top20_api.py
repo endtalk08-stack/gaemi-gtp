@@ -837,15 +837,45 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
     now = datetime.now(timezone.utc)
     session_key = _target(now)[0].isoformat()
     session_open = _session_open(now)
+    from backend.us_quote_change import validated_change
     with _QQQ_LOCK:
-        confirmed = {quote["symbol"]: quote for quote in
-                     list(_INDUSTRY_QUOTES.values()) + list(_TOP20_QUOTES.values())
-                     if session_open
-                     and quote.get("reference_close_session") == session_key
-                     and type(quote.get("price")) in (int, float)
-                     and math.isfinite(quote["price"]) and quote["price"] > 0
-                     and type(quote.get("received_at_ms")) is int
-                     and quote["received_at_ms"] <= int(now.timestamp() * 1000) + 5000}
+        current_quotes = [dict(quote) for quote in
+                          list(_INDUSTRY_QUOTES.values()) + list(_TOP20_QUOTES.values())]
+    confirmed = {}
+    if session_open:
+        now_ms = int(now.timestamp() * 1000)
+        for quote in current_quotes:
+            symbol = quote.get("symbol")
+            price = quote.get("price")
+            stamp = quote.get("received_at_ms")
+            if (not isinstance(symbol, str)
+                    or quote.get("reference_close_session") != session_key
+                    or type(price) not in (int, float)
+                    or not math.isfinite(price) or price <= 0
+                    or type(stamp) is not int or stamp <= 0 or stamp > now_ms + 5000):
+                continue
+            percent = quote.get("change_pct")
+            close_date = quote.get("reference_close_date")
+            if (type(percent) not in (int, float) or not math.isfinite(percent)
+                    or close_date != session_key):
+                exchange = quote.get("exchange")
+                if exchange in ("NY", "ND", "NA"):
+                    percent, close_date = validated_change(
+                        symbol, exchange, price, now=now
+                    )
+                    if (type(percent) in (int, float) and math.isfinite(percent)
+                            and close_date == session_key):
+                        quote["change_pct"] = percent
+                        quote["reference_close_date"] = close_date
+                    else:
+                        quote["change_pct"] = None
+                        quote["reference_close_date"] = None
+                else:
+                    quote["change_pct"] = None
+                    quote["reference_close_date"] = None
+            previous = confirmed.get(symbol)
+            if not previous or stamp >= previous.get("received_at_ms", 0):
+                confirmed[symbol] = quote
     # Keep the official usa23000 industry return on each sector row.
     # The verified quote fallback below applies to constituent stocks only.
     overlaid = set()
