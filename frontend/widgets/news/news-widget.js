@@ -386,6 +386,7 @@
       body: String(raw.article_body || raw.content || raw.body || ''),
       body_only: raw.body_only === true,
       time: String(raw.time || ''), published_at: String(raw.published_at || raw.publishedAt || raw.pubDate || raw.date || ''),
+      translated_at: String(raw.translated_at || raw.translatedAt || ''),
       source: String(raw.source || raw.publisher || ''),
       url: typeof raw.url === 'string' && /^https:\/\//.test(raw.url) ? raw.url : '',
       tickers: Array.isArray(raw.tickers) ? raw.tickers.filter(x=>typeof x === 'string').slice(0,20) : [],
@@ -402,8 +403,18 @@
       timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false
     }).format(date);
   }
+  function wireTranslationTimeText(item, includeDate = false) {
+    if (item?.source !== 'FinancialJuice') return '';
+    const date = new Date(item.translated_at || '');
+    if (Number.isNaN(date.getTime())) return '';
+    const options = { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false };
+    if (includeDate) { options.month = 'numeric'; options.day = 'numeric'; }
+    return '번역 ' + new Intl.DateTimeFormat('ko-KR', options).format(date);
+  }
   function timeText(item) {
     if (item?.ai?.alpaca) return alpacaAnalysisTimeText(item);
+    const wireTime = wireTranslationTimeText(item, true);
+    if (wireTime) return wireTime;
     if (item.time) return item.time;
     if (!item.published_at) return '';
     const date=new Date(item.published_at);
@@ -445,6 +456,8 @@
   }
   function listTimeText(item) {
     if (item?.ai?.alpaca) return alpacaAnalysisTimeText(item);
+    const wireTime = wireTranslationTimeText(item, false);
+    if (wireTime) return wireTime;
     const candidates = [item.published_at, item.publishedAt, item.pubDate, item.date];
     for (const value of candidates) {
       if (!value) continue;
