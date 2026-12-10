@@ -1,9 +1,9 @@
 """US macro and wire RSS ingestion.
 
 FinancialJuice headlines are processed all day only when published within 15 minutes.
-Gemini translates the full title and creates a separate concise headline keyword;
-Google Cloud Translation is the fallback when Gemini is unavailable or capped.
-Existing feed filters, deduplication, Fed RSS, and the separate Fed AI worker are preserved.
+Each wire title is sent to Google Cloud Translation in its own sequential request;
+the actual per-item completion time is stored as translated_at.
+Fed RSS, its separate AI workflow, existing filters and deduplication are preserved.
 White House and BEA RSS remain paused.
 """
 from __future__ import annotations
@@ -73,7 +73,7 @@ PAUSED_RSS_SOURCES = frozenset({"백악관", "美 경제분석국"})
 
 # (source label, widget category, feed url, rule, add a summary from the page)
 # White House and BEA feeds are paused until their AI-summary workflow is ready.
-# Fed entries are unchanged; FinancialJuice uses Gemini with Google translation fallback.
+# Fed entries are unchanged; FinancialJuice titles use Google one-by-one.
 FEEDS = [
     ("연준", "연준", "https://www.federalreserve.gov/feeds/press_monetary.xml", "all", True),
     ("연준", "연준", "https://www.federalreserve.gov/feeds/speeches.xml", "all", False),
@@ -305,7 +305,9 @@ def translate(texts, *, providers=(("deepl", translate_deepl), ("google", transl
 
 
 def translate_google_only(texts):
-    """Google Cloud Translation fallback for FinancialJuice; never call DeepL here."""
+    """Google Cloud Translation for exactly one FinancialJuice headline."""
+    if len(texts) != 1:
+        raise RuntimeError("google_wire_requires_one_item")
     return translate_google(texts), "google"
 
 
@@ -471,18 +473,19 @@ def _parse_gemini_wire_output(output, expected_ids):
 
 
 def _google_wire_fallback(rows, fallback_translator):
-    texts = [row["title_en"] for row in rows]
-    translations, provider = fallback_translator(texts)
-    if len(translations) != len(rows) or not all(str(value or "").strip() for value in translations):
-        raise RuntimeError("google_fallback_bad_response")
-    return {
-        row["id"]: {
-            "title": str(translation).strip()[:200],
+    """Legacy Gemini fallback; Google is still called once per wire headline."""
+    results, providers = {}, []
+    for row in rows:
+        translations, provider = fallback_translator([row["title_en"]])
+        if len(translations) != 1 or not str(translations[0] or "").strip():
+            raise RuntimeError("google_fallback_bad_response")
+        results[row["id"]] = {
+            "title": str(translations[0]).strip()[:200],
             "headline_keyword": "",
             "provider": provider,
         }
-        for row, translation in zip(rows, translations)
-    }, provider
+        providers.append(provider)
+    return results, "+".join(dict.fromkeys(providers)) if providers else "google"
 
 
 def translate_gemini_wire(rows, *, state, now, state_path=STATE_PATH,
@@ -654,7 +657,7 @@ def wire_translation_allowed(row, now):
 
 
 def run(now=None, *, collector=collect, translator=translate, wire_translator=translate_google_only,
-        gemini_translator=None, upload=upload_json, state_path=STATE_PATH,
+        upload=upload_json, state_path=STATE_PATH,
         page_fetcher=fetch, econ_path=ECON_STATE_PATH):
     now = now or dt.datetime.now(dt.timezone.utc)
     state = read_state(state_path)
@@ -711,7 +714,7 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
     other_fresh = [row for row in fresh if row.get("source") != "FinancialJuice"]
     wire_texts = [row["title_en"] for row in wire_fresh]
     other_texts = [row["title_en"] for row in other_fresh] + [row["summary_en"] for row in todo]
-    wire_korean, other_korean = [], []
+    other_korean = []
     wire_provider = provider = "none"
     wire_ok = not wire_texts
     other_ok = not other_texts
@@ -727,25 +730,27 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
             for row in todo:
                 row.pop("summary_en", None)
 
-    wire_gemini_results = None
+    wire_results = {}
     if wire_texts:
-        try:
-            if gemini_translator is not None:
-                wire_gemini_results, wire_provider = gemini_translator(
-                    wire_fresh, state=state, now=now, state_path=state_path,
-                    fallback_translator=wire_translator
-                )
-                if not isinstance(wire_gemini_results, dict) or any(
-                    row["id"] not in wire_gemini_results
-                    or not wire_gemini_results[row["id"]].get("title")
-                    for row in wire_fresh
-                ):
-                    raise RuntimeError("gemini_wire_result_missing")
-            else:
-                wire_korean, wire_provider = wire_translator(wire_texts)
-            wire_ok = True
-        except Exception as exc:
-            errors.append("wire=" + (str(exc) or type(exc).__name__))
+        wire_providers, wire_errors = [], []
+        # One Google request per headline, strictly sequential; never send a batch.
+        for row in wire_fresh:
+            try:
+                translated, item_provider = wire_translator([row["title_en"]])
+                if len(translated) != 1 or not str(translated[0] or "").strip():
+                    raise RuntimeError("google_wire_bad_response")
+                wire_results[row["id"]] = {
+                    "title": str(translated[0]).strip()[:200],
+                    "provider": str(item_provider or "google"),
+                    "translated_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+                }
+                wire_providers.append(str(item_provider or "google"))
+            except Exception as exc:
+                wire_errors.append(str(exc) or type(exc).__name__)
+        wire_provider = "+".join(dict.fromkeys(wire_providers)) if wire_providers else "none"
+        wire_ok = bool(wire_results)
+        if wire_errors:
+            errors.append("wire=" + ",".join(wire_errors))
 
     if errors:
         print("[us-macro-news] translate_partial_error=" + ";".join(errors), flush=True)
@@ -762,29 +767,22 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
             # Official release summaries keep the translation as it is (no 해요체).
             row["summary"] = text[:900]
     if wire_ok:
-        if wire_gemini_results is not None:
-            for row in wire_fresh:
-                generated = wire_gemini_results[row["id"]]
-                row["title"] = str(generated["title"]).strip()[:200]
-                headline_keyword = clean(generated.get("headline_keyword") or "")
-                if headline_keyword:
-                    row["headline_keyword"] = headline_keyword[:60]
-                    row["headline_keyword_generated_at"] = now.isoformat()
-                else:
-                    row.pop("headline_keyword", None)
-                    row.pop("headline_keyword_generated_at", None)
-                row["translation_provider"] = generated.get("provider") or wire_provider
-        else:
-            for row, text in zip(wire_fresh, wire_korean):
-                row["title"] = text[:200]
-                row["translation_provider"] = wire_provider
+        for row in wire_fresh:
+            translated = wire_results.get(row["id"])
+            if not translated:
+                continue
+            row["title"] = translated["title"]
+            row["translation_provider"] = translated["provider"]
+            row["translated_at"] = translated["translated_at"]
 
-    published_fresh = (other_fresh if other_ok else []) + (wire_fresh if wire_ok else [])
+    published_wire = [row for row in wire_fresh if row["id"] in wire_results]
+    published_fresh = (other_fresh if other_ok else []) + published_wire
     items = sorted(items + published_fresh, key=lambda r: r["published_at"], reverse=True)[:KEEP_ITEMS]
     upload({"ok": True, "generated_at": now.isoformat(), "items": items}, OBJECT_KEY)
     state["items"] = items
     write_state(state, state_path)
-    translated_texts = (other_texts if other_ok else []) + (wire_texts if wire_ok else [])
+    translated_wire_texts = [row["title_en"] for row in wire_fresh if row["id"] in wire_results]
+    translated_texts = (other_texts if other_ok else []) + translated_wire_texts
     print("[us-macro-news] published new=%d summaries=%d total=%d chars=%d translator=%s wire_translator=%s" % (
         len(published_fresh), len(todo) if other_ok else 0, len(items),
         sum(len(t) for t in translated_texts), provider, wire_provider), flush=True)
@@ -796,7 +794,7 @@ def main():
     if app_root not in sys.path:
         sys.path.insert(0, app_root)
     try:
-        run(gemini_translator=translate_gemini_wire)
+        run()
     except Exception as exc:
         print("[us-macro-news] failed=" + type(exc).__name__, flush=True)
         return 1
