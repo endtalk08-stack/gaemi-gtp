@@ -127,11 +127,10 @@ def main():
     require(
         isinstance(calendar_state, dict)
         and isinstance(calendar_state.get("items"), list)
-        and isinstance(calendar_state.get("earnings"), list)
-        and isinstance(calendar_state.get("fed_events"), list),
+        and isinstance(calendar_state.get("earnings"), list),
         "existing_economic_calendar_state_incomplete",
     )
-    events = calendar_state.get("fed_events")
+    events = calendar_state.get("fed_events") if isinstance(calendar_state.get("fed_events"), list) else []
     try:
         bowman_event = find_event(
             events, "testimony", "2026-12-01", speaker="보먼",
@@ -144,6 +143,7 @@ def main():
     except RuntimeError:
         pages = calendar.fetch_fed_calendar(NOW)
         events = calendar.build_fed_events(pages, NOW)
+        calendar_state["fed_events"] = events
         bowman_event = find_event(
             events, "testimony", "2026-12-01", speaker="보먼",
             exact_time="2026-12-01T15:00:00Z",
