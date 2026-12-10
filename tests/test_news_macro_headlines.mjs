@@ -13,6 +13,9 @@ test('headline ticker shows only fresh FinancialJuice keywords, with translated-
       translated_at: new Date(now - 30_000).toISOString() },
     { source: 'FinancialJuice', category: '속보', title: 'Google 번역 제목 B',
       headline_keyword: '', url, published_at: new Date(now - 120_000).toISOString() },
+    { source: 'FinancialJuice', category: '속보', title: '노르웨이 CPI 전년비 실제 3.3%',
+      title_en: 'Norway CPI YoY Actual 3.3% (Forecast 3.3%, Previous 3.6%)',
+      headline_keyword: '노르웨이 CPI 발표', url, published_at: new Date(now - 90_000).toISOString() },
     { source: '연준', category: '연준', title: '연준 발언', url, published_at: new Date(now - 30_000).toISOString() },
     { source: 'FinancialJuice', category: '시장', title: '시장 분류 기사',
       headline_keyword: '시장 기사 키워드', url, published_at: new Date(now - 30_000).toISOString() },
@@ -32,13 +35,24 @@ test('/news/headlines reads MACROFEED and exposes the short headline text', asyn
     keys.push(key);
     return { json: async () => ({
       ok: true, generated_at: new Date(now).toISOString(),
-      items: [{
-        id: 'a'.repeat(16), source: 'FinancialJuice', category: '속보',
-        title: '영국 3년물 국채 수익률 실제 4.852%, 이전 4.463%',
-        headline_keyword: '영국 3년물 국채 수익률 상승',
-        url, published_at: new Date(now - 60_000).toISOString(),
-        translated_at: new Date(now - 25_000).toISOString(),
-      }],
+      items: [
+        {
+          id: 'a'.repeat(16), source: 'FinancialJuice', category: '속보',
+          title: '영국 3년물 국채 수익률 실제 4.852%, 이전 4.463%',
+          title_en: 'UK 3-year Gilt Yield Actual 4.852% (Forecast -, Previous 4.463%)',
+          headline_keyword: '영국 3년물 국채 수익률 상승',
+          url, published_at: new Date(now - 60_000).toISOString(),
+          translated_at: new Date(now - 25_000).toISOString(),
+        },
+        {
+          id: 'c'.repeat(16), source: 'FinancialJuice', category: '속보',
+          title: '연준, 고금리 장기화 시사',
+          title_en: 'Fed signals rates will remain higher for longer',
+          headline_keyword: '고금리 장기화 시사',
+          url, published_at: new Date(now - 30_000).toISOString(),
+          translated_at: new Date(now - 20_000).toISOString(),
+        },
+      ],
     }) };
   } } };
   const response = await getHeadlines({
@@ -47,17 +61,64 @@ test('/news/headlines reads MACROFEED and exposes the short headline text', asyn
   const data = await response.json();
   assert.equal(response.status, 200);
   assert.deepEqual(keys, ['news/stocks/us/MACROFEED.json']);
-  assert.equal(data.items[0].title, '영국 3년물 국채 수익률 상승');
+  assert.equal(data.items.length, 1, 'the existing indicator release is hidden');
+  assert.equal(data.items[0].title, '고금리 장기화 시사');
   assert.equal(data.items[0].source, '속보');
   assert.equal(data.items[0].translated_at, new Date(now - 25_000).toISOString());
 });
 
+
+test('macro news hides stored global indicator releases but preserves own calendar and wire commentary', async () => {
+  const macroRows = [
+    {
+      id: 'd'.repeat(16), source: 'FinancialJuice', category: '속보',
+      title_en: 'Norway CPI YoY Actual 3.3% (Forecast 3.3%, Previous 3.6%)',
+      title: '노르웨이 CPI 전년비 실제 3.3%', headline_keyword: '노르웨이 CPI 발표',
+      url, published_at: new Date(now - 180_000).toISOString(),
+      translated_at: new Date(now - 170_000).toISOString(),
+    },
+    {
+      id: 'e'.repeat(16), source: 'FinancialJuice', category: '속보',
+      title_en: 'UK 3-year Gilt Yield Actual 4.852% (Forecast -, Previous 4.463%)',
+      title: '영국 3년물 국채 수익률 실제 4.852%',
+      url, published_at: new Date(now - 120_000).toISOString(),
+      translated_at: new Date(now - 110_000).toISOString(),
+    },
+    {
+      id: 'f'.repeat(16), source: 'FinancialJuice', category: '속보',
+      title_en: 'Fed signals rates will remain higher for longer',
+      title: '연준, 고금리 장기화 시사', headline_keyword: '고금리 장기화 시사',
+      url, published_at: new Date(now - 60_000).toISOString(),
+      translated_at: new Date(now - 50_000).toISOString(),
+    },
+  ];
+  const ownRow = {
+    id: '1'.repeat(16), source: '개미지티피', category: '지표',
+    title: '미국 소비자물가 일정 발표', summary: '', url: '',
+    published_at: new Date(now - 30_000).toISOString(),
+  };
+  const env = { DATA_R2: { get: async key => {
+    if (key === 'news/stocks/us/MACROFEED.json') {
+      return { json: async () => ({ ok: true, generated_at: new Date(now).toISOString(), items: macroRows }) };
+    }
+    if (key === 'news/stocks/us/OWNNEWS.json') {
+      return { json: async () => ({ ok: true, items: [ownRow] }) };
+    }
+    return null;
+  } } };
+  const response = await getMacroNews({ env });
+  const data = await response.json();
+  assert.equal(data.items.length, 2);
+  assert.deepEqual(data.items.map(item => item.source).sort(), ['FinancialJuice', '개미지티피']);
+  assert.ok(data.items.every(item => !/Norway CPI|UK 3-year Gilt/i.test(item.title_en)));
+});
+
 test('FinancialJuice detail keeps the translated title and shows AI keyword as related issue only', async () => {
   const macroRow = {
-    id: 'b'.repeat(16), source: 'FinancialJuice', category: '속보', rule_category: '지표',
-    title_en: 'UK 3-year gilt yield actual 4.852% previous 4.463%',
-    title: '영국 3년물 국채 수익률 실제 4.852%, 이전 4.463%',
-    headline_keyword: '영국 3년물 국채 수익률 상승',
+     id: 'b'.repeat(16), source: 'FinancialJuice', category: '속보', rule_category: '연준',
+    title_en: 'Fed signals rates will remain higher for longer',
+    title: '연준, 고금리 장기화 시사',
+    headline_keyword: '고금리 장기화 시사',
     url, published_at: new Date(now - 60_000).toISOString(),
     translated_at: new Date(now - 20_000).toISOString(),
   };
@@ -75,8 +136,8 @@ test('FinancialJuice detail keeps the translated title and shows AI keyword as r
   assert.equal(data.items.length, 1);
   assert.equal(data.items[0].title, macroRow.title);
   assert.equal(data.items[0].category, '속보');
-  assert.deepEqual(data.items[0].issues, ['영국 3년물 국채 수익률 상승']);
-  assert.equal(data.items[0].keyword, '영국 3년물 국채 수익률 상승');
+  assert.deepEqual(data.items[0].issues, ['고금리 장기화 시사']);
+  assert.equal(data.items[0].keyword, '고금리 장기화 시사');
   assert.equal(data.items[0].translated_at, macroRow.translated_at);
   assert.deepEqual(data.items[0].markets, []);
 });
