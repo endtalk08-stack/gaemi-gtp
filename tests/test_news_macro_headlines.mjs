@@ -9,7 +9,8 @@ const url = 'https://www.financialjuice.com/News/1';
 test('headline ticker shows only fresh FinancialJuice keywords, with translated-title fallback', () => {
   const items = cleanHeadlines([
     { source: 'FinancialJuice', category: '속보', title: '번역 제목 A',
-      headline_keyword: '영국 3년물 국채 수익률 상승', url, published_at: new Date(now - 60_000).toISOString() },
+      headline_keyword: '영국 3년물 국채 수익률 상승', url, published_at: new Date(now - 60_000).toISOString(),
+      translated_at: new Date(now - 30_000).toISOString() },
     { source: 'FinancialJuice', category: '속보', title: 'Google 번역 제목 B',
       headline_keyword: '', url, published_at: new Date(now - 120_000).toISOString() },
     { source: '연준', category: '연준', title: '연준 발언', url, published_at: new Date(now - 30_000).toISOString() },
@@ -20,6 +21,7 @@ test('headline ticker shows only fresh FinancialJuice keywords, with translated-
   ], now);
   assert.equal(items.length, 2);
   assert.equal(items[0].title, '영국 3년물 국채 수익률 상승');
+  assert.equal(items[0].translated_at, new Date(now - 30_000).toISOString());
   assert.equal(items[1].title, 'Google 번역 제목 B');
   assert.deepEqual(items.map(item => item.source), ['속보', '속보']);
 });
@@ -35,6 +37,7 @@ test('/news/headlines reads MACROFEED and exposes the short headline text', asyn
         title: '영국 3년물 국채 수익률 실제 4.852%, 이전 4.463%',
         headline_keyword: '영국 3년물 국채 수익률 상승',
         url, published_at: new Date(now - 60_000).toISOString(),
+        translated_at: new Date(now - 25_000).toISOString(),
       }],
     }) };
   } } };
@@ -46,6 +49,7 @@ test('/news/headlines reads MACROFEED and exposes the short headline text', asyn
   assert.deepEqual(keys, ['news/stocks/us/MACROFEED.json']);
   assert.equal(data.items[0].title, '영국 3년물 국채 수익률 상승');
   assert.equal(data.items[0].source, '속보');
+  assert.equal(data.items[0].translated_at, new Date(now - 25_000).toISOString());
 });
 
 test('FinancialJuice detail keeps the translated title and shows AI keyword as related issue only', async () => {
@@ -55,6 +59,7 @@ test('FinancialJuice detail keeps the translated title and shows AI keyword as r
     title: '영국 3년물 국채 수익률 실제 4.852%, 이전 4.463%',
     headline_keyword: '영국 3년물 국채 수익률 상승',
     url, published_at: new Date(now - 60_000).toISOString(),
+    translated_at: new Date(now - 20_000).toISOString(),
   };
   const env = { DATA_R2: { get: async key => {
     if (key === 'news/stocks/us/MACROFEED.json') {
@@ -72,5 +77,6 @@ test('FinancialJuice detail keeps the translated title and shows AI keyword as r
   assert.equal(data.items[0].category, '속보');
   assert.deepEqual(data.items[0].issues, ['영국 3년물 국채 수익률 상승']);
   assert.equal(data.items[0].keyword, '영국 3년물 국채 수익률 상승');
+  assert.equal(data.items[0].translated_at, macroRow.translated_at);
   assert.deepEqual(data.items[0].markets, []);
 });
