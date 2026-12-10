@@ -41,16 +41,18 @@ MAX_BODY_CHARS = 36000
 MAX_FEED_ITEMS = 250
 
 SYSTEM_PROMPT = """연방준비제도(Fed)의 공식 원문을 읽고 한국어 자체뉴스를 작성하라.
-1) title: 발표의 핵심 사실을 드러내는 간결한 한국어 뉴스 제목.
-2) lines: 원문에 근거한 핵심 사실을 한국어 기사체 정확히 두 문장으로 작성.
-3) keyword: 본문 핵심 사실을 나타내는 짧고 구체적인 명사구 하나.
+별도의 뉴스 제목이나 헤드라인은 만들지 마라.
+lines에는 원문 전체 내용을 읽고 발표의 내용과 설명을 자연스럽게 이어 쓴 한국어 요약을 정확히 두 문장으로 작성하라.
+키워드 나열이나 한 줄짜리 핵심 문구가 아니라, 원문에서 확인되는 사실을 독자가 이해할 수 있는 완결된 서술형 문장 두 개로 요약하라.
+첫 문장에는 발표의 주요 내용과 중요한 수치·결정을 담고, 두 번째 문장에는 원문에 이어지는 세부 내용·근거·전망을 자연스럽게 연결하라. 원문에 없는 내용을 억지로 채우지 마라.
+keyword에는 두 문장 요약의 중심 사실을 나타내는 짧고 구체적인 명사구 하나만 별도로 작성하라.
 발언자의 직함·이름, 발표 내용, 수치와 전망을 원문대로 구분하라.
 원문에 없는 원인·해석·시장 방향·투자 의견을 만들지 마라.
 인사말, 행사 소개, 반복 문구보다 실제 정책·경제·금융 관련 발언을 우선하라.
 원문에 실질적인 경제·통화·금융 관련 내용이 부족하면 내용을 지어내지 말고 생성하지 마라.
-반드시 title, lines, keyword 세 키를 모두 포함한 JSON 객체로 응답하라.
-형식 예시: {"title":"핵심 사실 제목","lines":["첫 번째 사실 문장.","두 번째 사실 문장."],"keyword":"핵심 명사구"}
-키워드가 별도로 떠오르지 않으면 제목의 핵심 명사구를 keyword에 넣어라.
+반드시 lines와 keyword만 포함한 JSON 객체로 응답하라.
+형식 예시: {"lines":["원문에서 확인되는 주요 내용을 설명하는 첫 번째 완결된 문장.","원문에서 확인되는 관련 세부 내용과 전망을 설명하는 두 번째 완결된 문장."],"keyword":"짧고 구체적인 명사구"}
+키워드를 만들기 어렵다면 keyword는 빈 문자열로 두고, 두 문장 요약은 반드시 작성하라.
 지정된 JSON 객체 외의 설명이나 마크다운은 출력하지 마라."""
 
 SPEAKER_NAMES = {
@@ -206,12 +208,9 @@ def sentence_parts(value):
 def normalize(result):
     if not isinstance(result, dict):
         raise ValueError("invalid_summary")
-    title = result.get("title")
     raw_lines = result.get("lines")
     if isinstance(raw_lines, str):
         raw_lines = [raw_lines]
-    if not isinstance(title, str) or not title.strip():
-        raise ValueError("invalid_summary_title")
     if not isinstance(raw_lines, list) or not raw_lines or not all(isinstance(x, str) and x.strip() for x in raw_lines):
         raise ValueError("invalid_summary_lines")
     lines = []
@@ -220,15 +219,10 @@ def normalize(result):
     if len(lines) != 2:
         raise ValueError("invalid_summary_lines")
     keyword = result.get("keyword")
-    if not isinstance(keyword, str) or not keyword.strip():
-        # Some 20B responses omit the optional keyword field even in JSON mode.
-        # Reuse the factual headline topic rather than discarding a valid summary.
-        headline = title.strip()
-        keyword = headline.split(",", 1)[1].strip() if "," in headline else headline
+    keyword = keyword.strip().lstrip("#").strip()[:60] if isinstance(keyword, str) else ""
     return {
-        "title": title.strip()[:120],
         "lines": lines,
-        "keyword": keyword.strip().lstrip("#").strip()[:60],
+        "keyword": keyword,
     }
 
 
@@ -424,7 +418,7 @@ def build_own_news_item(event, article, result, now):
     ident = hashlib.sha1(("fed-own:" + article["url"]).encode("utf-8")).hexdigest()[:16]
     return {
         "id": ident, "source": "개미지티피", "category": "연준",
-        "title": result["title"], "summary": summary,
+        "title": "", "summary": summary, "article_format": "fed_two_sentence_summary",
         "url": "", "source_url": article["url"],
         "published_at": published.isoformat(),
         "event_time": event_time.isoformat().replace("+00:00", "Z") if event_time else "",

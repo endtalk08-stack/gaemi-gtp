@@ -226,17 +226,24 @@ function earningsIssues(raw) {
 
 function cleanItem(raw, names) {
   if (statisticalPost(raw)) return null;
-  const title = koreanAnalystTitle(raw, text(raw?.title, 500), names);
+  const own = raw?.source === OWN_SOURCE;
+  // Fed's title-free two-sentence summary is passed through the existing title field
+  // only for compatibility with the current news widget; the UI renders it body-only.
+  const fedBodyOnly = own && raw?.category === '연준'
+    && raw?.article_format === 'fed_two_sentence_summary';
+  const rawSummary = text(raw?.summary, 900);
+  const title = fedBodyOnly ? rawSummary : koreanAnalystTitle(raw, text(raw?.title, 500), names);
   const url = text(raw?.url, 500);
   const published = text(raw?.published_at, 40);
   const aiAnalyzed = text(raw?.ai_analyzed_at, 40);
-  const own = raw?.source === OWN_SOURCE;
   const wire = raw?.source === 'FinancialJuice';
   const factIssue = wire ? wireFactIssue(raw.title_en) : '';
   if (!title || (!own && !/^https:\/\//.test(url)) || Number.isNaN(Date.parse(published))) return null;
   if (!/^[a-f0-9]{16}$/.test(String(raw.id || ''))) return null;
   return {
-    id: 'macro:' + raw.id, title, title_en: text(raw.title_en, 300), summary: text(raw.summary, 900),
+    id: 'macro:' + raw.id, title, title_en: text(raw.title_en, 300),
+    summary: fedBodyOnly ? '' : rawSummary,
+    ...(fedBodyOnly ? { body: rawSummary, body_only: true } : {}),
     url: own ? '' : url, published_at: published,
     ai_analyzed_at: Number.isFinite(Date.parse(aiAnalyzed)) ? aiAnalyzed : '',
     source: text(raw.source, 20) || '미국 정부',

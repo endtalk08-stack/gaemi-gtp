@@ -384,6 +384,7 @@
       title: raw.title.trim(),
       summary: String(raw.summary || raw.description || (raw.body ? String(raw.body).slice(0,220) : '')),
       body: String(raw.article_body || raw.content || raw.body || ''),
+      body_only: raw.body_only === true,
       time: String(raw.time || ''), published_at: String(raw.published_at || raw.publishedAt || raw.pubDate || raw.date || ''),
       source: String(raw.source || raw.publisher || ''),
       url: typeof raw.url === 'string' && /^https:\/\//.test(raw.url) ? raw.url : '',
@@ -460,11 +461,13 @@
   }
   function renderListItem(item) {
     const time = listTimeText(item);
+    const bodyOnly = item.body_only === true;
+    const displayText = bodyOnly ? (item.body || item.title) : item.title;
     return `<button type="button" class="gnw-item" data-gnw-open="${escape(item.id)}">
       <div class="gnw-list-row">
         <div class="gnw-list-heading">
           ${time ? `<time class="gnw-list-time">${escape(time)}</time>` : ''}
-          <span class="gnw-title">${escape(item.title)}</span>
+          <span class="gnw-title${bodyOnly ? ' gnw-ai-body' : ''}">${escape(displayText)}</span>
         </div>
       </div>
     </button>`;
@@ -506,9 +509,10 @@
   }
   function broadcastText(item) {
     const title = String(item?.title || '').replace(/\s+/g, ' ').trim();
-    const detail = String(item?.ai ? (item.body || item.summary || '') : (item.summary || item.body || ''))
+    const bodyOnly = Boolean(item?.ai) || item?.body_only === true;
+    const detail = String(bodyOnly ? (item.body || item.summary || '') : (item.summary || item.body || ''))
       .replace(/\s+/g, ' ').trim();
-    const copy = item?.ai ? (detail || title) : [title, detail && detail !== title ? detail : ''].filter(Boolean).join('. ');
+    const copy = bodyOnly ? (detail || title) : [title, detail && detail !== title ? detail : ''].filter(Boolean).join('. ');
     return copy.slice(0, 1200).trim();
   }
   function broadcastCategory(item) {
@@ -885,7 +889,7 @@
     if(!item){detailId=null;renderList(host);return;}
     const chips=(arr)=>arr?.length ? arr.map(x=>`<span class="gnw-chip">${escape(x)}</span>`).join('') : '';
     const issueChips=(arr)=>arr?.length ? arr.map(x=>`<span class="gnw-chip">${escape(item.source === '개미지티피' ? indicatorIssueText(item, x) : x)}</span>`).join('') : '';
-    const isAiNews = Boolean(item.ai);
+    const isAiNews = Boolean(item.ai) || item.body_only === true;
     const displayBody=articleBodyForDisplay(item);
     const paragraphs=String(displayBody||'').split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
     const bodyHtml=!isAiNews && paragraphs.length
