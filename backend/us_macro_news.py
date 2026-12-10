@@ -1,9 +1,8 @@
 """US macro and wire RSS ingestion.
 
 FinancialJuice headlines are processed all day only when published within 15 minutes.
-Each wire title is sent to Google Cloud Translation in its own sequential request;
-the actual per-item completion time is stored as translated_at. Gemini only creates
-the existing short headline keyword; it does not translate the title.
+Gemini translates up to ten available wire titles per request and generates their
+headline keywords. Google Cloud Translation handles titles missing a Gemini result.
 Fed RSS, its separate AI workflow, existing filters and deduplication are preserved.
 White House and BEA RSS remain paused.
 """
@@ -74,7 +73,7 @@ PAUSED_RSS_SOURCES = frozenset({"백악관", "美 경제분석국"})
 
 # (source label, widget category, feed url, rule, add a summary from the page)
 # White House and BEA feeds are paused until their AI-summary workflow is ready.
-# Fed entries are unchanged; FinancialJuice titles use Google one-by-one, Gemini only adds keywords.
+# Fed entries use their existing path. FinancialJuice uses Gemini with Google fallback.
 FEEDS = [
     ("연준", "연준", "https://www.federalreserve.gov/feeds/press_monetary.xml", "all", True),
     ("연준", "연준", "https://www.federalreserve.gov/feeds/speeches.xml", "all", False),
@@ -541,8 +540,8 @@ def _parse_gemini_wire_output(output, expected_ids):
 
 
 def generate_gemini_wire_keywords(rows, *, state, now, state_path=STATE_PATH,
-                                   api_key=None, opener=urllib.request.urlopen):
-    """Generate the existing short headline keywords only; Google translates titles separately."""
+                                   api_key=None, opener=urllib.request.urlopen, translate_titles=False):
+    """Generate headline keywords and optionally translate titles in the same request."""
     api_key = (api_key or os.environ.get("GEMINI_API_KEY", "")).strip()
     if not api_key:
         return {}, "none"
@@ -551,9 +550,13 @@ def generate_gemini_wire_keywords(rows, *, state, now, state_path=STATE_PATH,
     for offset in range(0, len(rows), GEMINI_BATCH_SIZE):
         batch = rows[offset:offset + GEMINI_BATCH_SIZE]
         input_items = [{"id": row["id"], "title": row["title_en"]} for row in batch]
-        prompt = (
+        title_instruction = (
+            "영어 제목의 사실, 고유명사, 숫자를 유지해 자연스러운 한국어 title로 번역해. "
+            if translate_titles else
             "영어 제목을 번역하지 마. title 필드에는 입력의 영어 title을 글자 그대로 복사해. "
-            "headline_keyword만 한국어로 작성해. 핵심 사건을 한눈에 알 수 있는 짧은 헤드라인형 명사구 "
+        )
+        prompt = title_instruction + (
+            "headline_keyword는 한국어로 작성해. 핵심 사건을 한눈에 알 수 있는 짧은 헤드라인형 명사구 "
             "(대략 12~32자) 하나로 만들어. 지표는 지표명과 국가·만기를 살리고, "
             "근거 없는 상승·하락이나 원인을 만들지 마. 해시태그·설명은 금지. "
             "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환해. "
@@ -576,13 +579,18 @@ def generate_gemini_wire_keywords(rows, *, state, now, state_path=STATE_PATH,
                 state_path,
             )
             parsed = _parse_gemini_wire_output(output, {row["id"] for row in batch})
+            completed_at = dt.datetime.now(dt.timezone.utc).isoformat()
             for row in batch:
                 generated = parsed[row["id"]]
+                if translate_titles and generated["title"] == row["title_en"]:
+                    continue
                 results[row["id"]] = {
-                    "title": row["title_en"],
+                    "title": generated["title"] if translate_titles else row["title_en"],
                     "headline_keyword": generated["headline_keyword"],
                     "provider": "gemini",
                 }
+                if translate_titles:
+                    results[row["id"]]["translated_at"] = completed_at
             providers.append("gemini")
         except GeminiAPIError as exc:
             if exc.status in (401, 403, 404, 429):
@@ -699,7 +707,7 @@ def wire_translation_allowed(row, now):
 
 
 def run(now=None, *, collector=collect, translator=translate, wire_translator=translate_google_only,
-        keyword_translator=None, upload=upload_json, state_path=STATE_PATH,
+        keyword_translator=None, wire_batch_translator=None, upload=upload_json, state_path=STATE_PATH,
         page_fetcher=fetch, econ_path=ECON_STATE_PATH):
     now = now or dt.datetime.now(dt.timezone.utc)
     state = read_state(state_path)
@@ -772,11 +780,25 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
             for row in todo:
                 row.pop("summary_en", None)
 
-    wire_results = {}
+    wire_results, wire_keywords = {}, {}
+    keyword_provider = "none"
     if wire_texts:
         wire_providers, wire_errors = [], []
-        # One Google request per headline, strictly sequential; never send a batch.
+        if wire_batch_translator is not None:
+            try:
+                wire_results, keyword_provider = wire_batch_translator(
+                    wire_fresh, state=state, now=now, state_path=state_path,
+                    translate_titles=True,
+                )
+                wire_keywords = dict(wire_results)
+                if wire_results:
+                    wire_providers.append(keyword_provider)
+            except Exception as exc:
+                errors.append("wire_batch=" + type(exc).__name__)
+        # Google continues processing the titles for which Gemini returned no result.
         for row in wire_fresh:
+            if row["id"] in wire_results:
+                continue
             try:
                 translated, item_provider = wire_translator([row["title_en"]])
                 if len(translated) != 1 or not str(translated[0] or "").strip():
@@ -794,16 +816,15 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
         if wire_errors:
             errors.append("wire=" + ",".join(wire_errors))
 
-    wire_keywords = {}
-    keyword_provider = "none"
-    translated_wire_rows = [row for row in wire_fresh if row["id"] in wire_results]
+    translated_wire_rows = [row for row in wire_fresh
+                            if row["id"] in wire_results and row["id"] not in wire_keywords]
     if translated_wire_rows and keyword_translator is not None:
         try:
             generated_keywords, keyword_provider = keyword_translator(
                 translated_wire_rows, state=state, now=now, state_path=state_path
             )
             if isinstance(generated_keywords, dict):
-                wire_keywords = generated_keywords
+                wire_keywords.update(generated_keywords)
         except Exception as exc:
             errors.append("wire_keyword=" + (str(exc) or type(exc).__name__))
 
@@ -853,7 +874,7 @@ def main():
     if app_root not in sys.path:
         sys.path.insert(0, app_root)
     try:
-        run(keyword_translator=generate_gemini_wire_keywords)
+        run(wire_batch_translator=generate_gemini_wire_keywords)
     except Exception as exc:
         print("[us-macro-news] failed=" + type(exc).__name__, flush=True)
         return 1
