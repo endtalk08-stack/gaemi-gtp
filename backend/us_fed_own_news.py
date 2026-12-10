@@ -211,7 +211,7 @@ def correct_known_name_variants(value):
     """Correct only the Fed proper-noun misspelling observed in live 20B output."""
     if not isinstance(value, str):
         return value
-    return value.replace("시리콘밸리은행", "실리콘밸리은행")
+    return value.replace("시리콘밸리은행", "실리콘밸리은행").replace("시리콘밸리 은행", "실리콘밸리은행")
 
 
 def normalize(result):

@@ -82,9 +82,9 @@ def test_one(fed, category, article):
         raise RuntimeError(category + "_unexpected_model:" + str(result.get("model")))
     if len(result.get("lines") or []) != 2:
         raise RuntimeError(category + "_summary_format_invalid")
-    if any("시리콘밸리은행" in value for value in result.get("lines", [])):
+    if any(("시리콘밸리은행" in value or "시리콘밸리 은행" in value) for value in result.get("lines", [])):
         raise RuntimeError(category + "_known_proper_noun_misspelling_not_corrected")
-    if "시리콘밸리은행" in str(result.get("keyword") or ""):
+    if "시리콘밸리은행" in str(result.get("keyword") or "") or "시리콘밸리 은행" in str(result.get("keyword") or ""):
         raise RuntimeError(category + "_known_keyword_misspelling_not_corrected")
     if "title" in result:
         raise RuntimeError(category + "_unexpected_generated_title")
