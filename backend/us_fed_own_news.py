@@ -48,22 +48,10 @@ SYSTEM_PROMPT = """연방준비제도(Fed)의 공식 원문을 읽고 한국어 
 원문에 없는 원인·해석·시장 방향·투자 의견을 만들지 마라.
 인사말, 행사 소개, 반복 문구보다 실제 정책·경제·금융 관련 발언을 우선하라.
 원문에 실질적인 경제·통화·금융 관련 내용이 부족하면 내용을 지어내지 말고 생성하지 마라.
-지정된 JSON 형식으로만 응답하라."""
-
-SCHEMA = {
-    "name": "fed_factual_news",
-    "strict": True,
-    "schema": {
-        "type": "object",
-        "properties": {
-            "title": {"type": "string"},
-            "lines": {"type": "array", "items": {"type": "string"}},
-            "keyword": {"type": "string"},
-        },
-        "required": ["title", "lines", "keyword"],
-        "additionalProperties": False,
-    },
-}
+반드시 title, lines, keyword 세 키를 모두 포함한 JSON 객체로 응답하라.
+형식 예시: {"title":"핵심 사실 제목","lines":["첫 번째 사실 문장.","두 번째 사실 문장."],"keyword":"핵심 명사구"}
+키워드가 별도로 떠오르지 않으면 제목의 핵심 명사구를 keyword에 넣어라.
+지정된 JSON 객체 외의 설명이나 마크다운은 출력하지 마라."""
 
 SPEAKER_NAMES = {
     "Jerome H. Powell": "제롬 파월", "Jerome Powell": "제롬 파월",
@@ -232,10 +220,15 @@ def normalize(result):
     if len(lines) != 2:
         raise ValueError("invalid_summary_lines")
     keyword = result.get("keyword")
+    if not isinstance(keyword, str) or not keyword.strip():
+        # Some 20B responses omit the optional keyword field even in JSON mode.
+        # Reuse the factual headline topic rather than discarding a valid summary.
+        headline = title.strip()
+        keyword = headline.split(",", 1)[1].strip() if "," in headline else headline
     return {
         "title": title.strip()[:120],
         "lines": lines,
-        "keyword": keyword.strip().lstrip("#").strip()[:60] if isinstance(keyword, str) else "",
+        "keyword": keyword.strip().lstrip("#").strip()[:60],
     }
 
 
@@ -250,7 +243,7 @@ def summarize(article, *, api_key=None, opener=urllib.request.urlopen):
     payload = {
         "model": MODEL, "temperature": 0.2, "max_completion_tokens": 1800,
         "reasoning_effort": "low",
-        "response_format": {"type": "json_schema", "json_schema": SCHEMA},
+        "response_format": {"type": "json_object"},
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": "공식 출처: " + article["url"] +
