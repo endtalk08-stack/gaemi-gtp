@@ -247,6 +247,8 @@ class HeadlineTest(unittest.TestCase):
             self.assertEqual(job.translate_google_only(["hello"]), (["구글 번역"], "google"))
             google.assert_called_once_with(["hello"])
             deepl.assert_not_called()
+            with self.assertRaisesRegex(RuntimeError, "google_wire_requires_one_item"):
+                job.translate_google_only(["first", "second"])
 
 
 class WireTranslationWindowTest(unittest.TestCase):
@@ -287,53 +289,74 @@ class WireTranslationWindowTest(unittest.TestCase):
                 {"id": "b" * 16, "source": "FinancialJuice", "category": "속보",
                  "title_en": "UK three-year gilt yield rises", "published_at": "2026-12-09T23:04:00Z",
                  "want_summary": False},
+                {"id": "c" * 16, "source": "FinancialJuice", "category": "속보",
+                 "title_en": "US Treasury yields ease", "published_at": "2026-12-09T23:03:00Z",
+                 "want_summary": False},
             ]
 
             def unused_general_translator(texts):
                 raise AssertionError("FinancialJuice must use its wire translation path")
 
             def google(texts):
-                sent.extend(texts)
+                sent.append(list(texts))
                 return ["구글 번역:" + text for text in texts], "google"
 
             job.run(now, collector=lambda _: rows, translator=unused_general_translator,
                     wire_translator=google, upload=lambda p, k: uploads.append(p),
                     state_path=state, econ_path=Path(tmp) / "no-econ.json")
-            self.assertEqual(sent, ["UK three-year gilt yield rises"])
-            self.assertEqual([row["id"] for row in uploads[0]["items"]], ["b" * 16])
+            self.assertEqual(sent, [
+                ["UK three-year gilt yield rises"],
+                ["US Treasury yields ease"],
+            ], "each headline must be sent in its own sequential Google request")
+            self.assertEqual([row["id"] for row in uploads[0]["items"]], ["b" * 16, "c" * 16])
+            for row in uploads[0]["items"]:
+                self.assertEqual(row["translation_provider"], "google")
+                self.assertTrue(dt.datetime.fromisoformat(row["translated_at"]))
 
-    def test_gemini_translation_and_headline_keyword_are_saved_separately(self):
+    def test_wire_google_translates_one_headline_per_request_and_saves_completion_time(self):
         now = dt.datetime(2026, 12, 9, 23, 5, tzinfo=dt.timezone.utc)
         with tempfile.TemporaryDirectory() as tmp:
             state = Path(tmp) / "state.json"
-            uploads = []
-            row = {"id": "f" * 16, "source": "FinancialJuice", "category": "속보",
-                   "title_en": "UK 3-year gilt yield actual 4.852% (forecast -, previous 4.463%)",
-                   "url": "https://www.financialjuice.com/News/1",
-                   "published_at": "2026-12-09T23:04:00Z", "want_summary": False}
+            uploads, calls = [], []
+            rows = [
+                {"id": "f" * 16, "source": "FinancialJuice", "category": "속보",
+                 "title_en": "UK 3-year gilt yield actual 4.852% (forecast -, previous 4.463%)",
+                 "url": "https://www.financialjuice.com/News/1",
+                 "published_at": "2026-12-09T23:04:00Z", "want_summary": False},
+                {"id": "g" * 16, "source": "FinancialJuice", "category": "속보",
+                 "title_en": "US Treasury yields ease",
+                 "url": "https://www.financialjuice.com/News/2",
+                 "published_at": "2026-12-09T23:03:00Z", "want_summary": False},
+            ]
 
-            def gemini(rows, **kwargs):
-                self.assertEqual([item["id"] for item in rows], [row["id"]])
-                return {row["id"]: {
-                    "title": "영국 3년물 국채 수익률 실제 4.852%, 이전 4.463%",
-                    "headline_keyword": "영국 3년물 국채 수익률 상승",
-                    "provider": "gemini",
-                }}, "gemini"
+            def google(texts):
+                self.assertEqual(len(texts), 1, "Google must receive exactly one headline per request")
+                calls.append(list(texts))
+                return ["구글 번역:" + texts[0]], "google"
 
-            def should_not_translate_with_google(texts):
-                raise AssertionError("Gemini succeeded; Google fallback must not run")
+            keyword_calls = []
+            def keywords(keyword_rows, **kwargs):
+                keyword_calls.append([row["id"] for row in keyword_rows])
+                return {row["id"]: {"headline_keyword": "핵심 사건 키워드"} for row in keyword_rows}, "gemini"
 
-            result = job.run(now, collector=lambda _: [dict(row)], translator=lambda _: [],
-                             wire_translator=should_not_translate_with_google,
-                             gemini_translator=gemini,
+            result = job.run(now, collector=lambda _: [dict(row) for row in rows], translator=lambda _: [],
+                             wire_translator=google, keyword_translator=keywords,
                              upload=lambda payload, key: uploads.append(payload),
                              state_path=state, econ_path=Path(tmp) / "no-econ.json")
-            saved = uploads[0]["items"][0]
-            self.assertEqual(result["new"], 1)
-            self.assertEqual(saved["title"], "영국 3년물 국채 수익률 실제 4.852%, 이전 4.463%")
-            self.assertEqual(saved["headline_keyword"], "영국 3년물 국채 수익률 상승")
-            self.assertEqual(saved["translation_provider"], "gemini")
-            self.assertEqual(saved["category"], "속보")
+            saved = {row["id"]: row for row in uploads[0]["items"]}
+            self.assertEqual(result["new"], 2)
+            self.assertEqual(calls, [
+                ["UK 3-year gilt yield actual 4.852% (forecast -, previous 4.463%)"],
+                ["US Treasury yields ease"],
+            ])
+            self.assertEqual(keyword_calls, [["f" * 16, "g" * 16]],
+                             "the existing Gemini keyword step remains separate from Google translation")
+            for row_id in ("f" * 16, "g" * 16):
+                self.assertTrue(saved[row_id]["title"].startswith("구글 번역:"))
+                self.assertEqual(saved[row_id]["translation_provider"], "google")
+                self.assertEqual(saved[row_id]["headline_keyword"], "핵심 사건 키워드")
+                self.assertTrue(dt.datetime.fromisoformat(saved[row_id]["translated_at"]))
+            self.assertEqual(saved["f" * 16]["category"], "속보")
 
 
 class GeminiWireTests(unittest.TestCase):
@@ -347,9 +370,6 @@ class GeminiWireTests(unittest.TestCase):
         def read(self):
             return json.dumps(self.payload, ensure_ascii=False).encode("utf-8")
 
-    def fallback(self, texts):
-        return ["구글 번역:" + text for text in texts], "google"
-
     def test_google_quota_day_resets_at_17_kst_winter_and_16_kst_summer(self):
         winter_before = dt.datetime.fromisoformat("2026-12-10T16:59:00+09:00")
         winter_after = dt.datetime.fromisoformat("2026-12-10T17:00:00+09:00")
@@ -358,10 +378,9 @@ class GeminiWireTests(unittest.TestCase):
         self.assertNotEqual(job.gemini_quota_day(winter_before), job.gemini_quota_day(winter_after))
         self.assertNotEqual(job.gemini_quota_day(summer_before), job.gemini_quota_day(summer_after))
 
-    def test_gemini_translates_title_and_creates_short_headline_keyword(self):
+    def test_gemini_generates_keyword_only_and_copies_the_english_title(self):
         row = {"id": "a" * 16, "title_en": "UK 3-year gilt yield actual 4.852% (previous 4.463%)"}
-        output = {"items": [{"id": row["id"],
-                             "title": "영국 3년물 국채 수익률 실제 4.852%, 이전 4.463%",
+        output = {"items": [{"id": row["id"], "title": row["title_en"],
                              "headline_keyword": "영국 3년물 국채 수익률 상승"}]}
         seen = {}
         def opener(request, timeout):
@@ -375,22 +394,22 @@ class GeminiWireTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             state_path = Path(tmp) / "state.json"
             state = {}
-            results, provider = job.translate_gemini_wire(
+            results, provider = job.generate_gemini_wire_keywords(
                 [row], state=state, now=NOW, state_path=state_path,
                 api_key="AIzaSyTestGeminiKeyForUnitTests123456", opener=opener,
-                fallback_translator=self.fallback,
             )
             self.assertEqual(provider, "gemini")
-            self.assertEqual(results[row["id"]]["title"], output["items"][0]["title"])
+            self.assertEqual(results[row["id"]]["title"], row["title_en"])
             self.assertEqual(results[row["id"]]["headline_keyword"], output["items"][0]["headline_keyword"])
             self.assertIn("/models/gemini-3.1-flash-lite:generateContent", seen["url"])
             self.assertEqual(seen["key"], "AIzaSyTestGeminiKeyForUnitTests123456")
-            self.assertEqual(seen["body"]["generationConfig"]["responseMimeType"], "application/json")
+            prompt = seen["body"]["contents"][0]["parts"][0]["text"]
+            self.assertIn("번역하지 마", prompt)
             saved = json.loads(state_path.read_text(encoding="utf-8"))
             self.assertEqual(saved["gemini_quota"]["requests"], 1)
             self.assertEqual(saved["gemini_quota"]["tokens"], 175)
 
-    def test_500_daily_requests_switch_to_google_and_pause_until_reset(self):
+    def test_500_daily_requests_skip_only_keyword_generation(self):
         row = {"id": "b" * 16, "title_en": "US inflation cools"}
         state = {"gemini_quota": {
             "day": job.gemini_quota_day(NOW), "requests": 500, "tokens": 0,
@@ -400,18 +419,17 @@ class GeminiWireTests(unittest.TestCase):
         def opener(*args, **kwargs):
             calls.append(True)
             raise AssertionError("Gemini must stop at 500 requests")
-        results, provider = job.translate_gemini_wire(
+        results, provider = job.generate_gemini_wire_keywords(
             [row], state=state, now=NOW, state_path=Path(tempfile.mkdtemp()) / "state.json",
             api_key="AIzaSyTestGeminiKeyForUnitTests123456", opener=opener,
-            fallback_translator=self.fallback,
         )
-        self.assertEqual(provider, "google")
-        self.assertEqual(results[row["id"]]["provider"], "google")
+        self.assertEqual(results, {})
+        self.assertEqual(provider, "none")
         self.assertEqual(calls, [])
         self.assertTrue(state["gemini_quota"]["disabled"])
         self.assertEqual(state["gemini_quota"]["disabled_reason"], "daily_requests")
 
-    def test_150000_daily_tokens_switch_to_google(self):
+    def test_150000_daily_tokens_skip_only_keyword_generation(self):
         row = {"id": "c" * 16, "title_en": "US inflation cools"}
         state = {"gemini_quota": {
             "day": job.gemini_quota_day(NOW), "requests": 1, "tokens": 150000,
@@ -421,34 +439,33 @@ class GeminiWireTests(unittest.TestCase):
         def opener(*args, **kwargs):
             calls.append(True)
             raise AssertionError("Gemini must stop at the daily token cap")
-        results, provider = job.translate_gemini_wire(
+        results, provider = job.generate_gemini_wire_keywords(
             [row], state=state, now=NOW, state_path=Path(tempfile.mkdtemp()) / "state.json",
             api_key="AIzaSyTestGeminiKeyForUnitTests123456", opener=opener,
-            fallback_translator=self.fallback,
         )
-        self.assertEqual(provider, "google")
-        self.assertEqual(results[row["id"]]["provider"], "google")
+        self.assertEqual(results, {})
+        self.assertEqual(provider, "none")
         self.assertEqual(calls, [])
         self.assertTrue(state["gemini_quota"]["disabled"])
         self.assertEqual(state["gemini_quota"]["disabled_reason"], "daily_tokens")
 
-    def test_rpm_limit_uses_google_for_this_run_without_disabling_the_day(self):
+    def test_rpm_limit_skips_keyword_generation_without_disabling_the_day(self):
         row = {"id": "d" * 16, "title_en": "Treasury yields move"}
         now_ts = NOW.timestamp()
         state = {"gemini_quota": {
             "day": job.gemini_quota_day(NOW), "requests": 1, "tokens": 0,
             "request_times": [now_ts - 1] * 15, "token_events": [], "disabled": False,
         }}
-        results, provider = job.translate_gemini_wire(
+        results, provider = job.generate_gemini_wire_keywords(
             [row], state=state, now=NOW, state_path=Path(tempfile.mkdtemp()) / "state.json",
             api_key="AIzaSyTestGeminiKeyForUnitTests123456",
-            opener=lambda *a, **k: (_ for _ in ()).throw(AssertionError("RPM must use Google fallback")),
-            fallback_translator=self.fallback,
+            opener=lambda *a, **k: (_ for _ in ()).throw(AssertionError("RPM must skip this keyword batch")),
         )
-        self.assertEqual(provider, "google")
+        self.assertEqual(results, {})
+        self.assertEqual(provider, "none")
         self.assertFalse(state["gemini_quota"]["disabled"])
 
-    def test_gemini_429_pauses_for_the_rest_of_the_quota_day(self):
+    def test_gemini_429_pauses_keyword_generation_for_the_rest_of_the_quota_day(self):
         row = {"id": "e" * 16, "title_en": "Fed signals policy hold"}
         state = {}
         calls = []
@@ -456,15 +473,17 @@ class GeminiWireTests(unittest.TestCase):
             calls.append(True)
             raise job.GeminiAPIError(429, "quota exhausted")
         with patch.object(job, "_gemini_generate", side_effect=rate_limited):
-            first, provider = job.translate_gemini_wire(
+            first, provider = job.generate_gemini_wire_keywords(
                 [row], state=state, now=NOW, state_path=Path(tempfile.mkdtemp()) / "state.json",
-                api_key="AIzaSyTestGeminiKeyForUnitTests123456", fallback_translator=self.fallback)
-            second, provider2 = job.translate_gemini_wire(
+                api_key="AIzaSyTestGeminiKeyForUnitTests123456")
+            second, provider2 = job.generate_gemini_wire_keywords(
                 [row], state=state, now=NOW + dt.timedelta(minutes=5),
                 state_path=Path(tempfile.mkdtemp()) / "state.json",
-                api_key="AIzaSyTestGeminiKeyForUnitTests123456", fallback_translator=self.fallback)
-        self.assertEqual(provider, "google")
-        self.assertEqual(provider2, "google")
+                api_key="AIzaSyTestGeminiKeyForUnitTests123456")
+        self.assertEqual(first, {})
+        self.assertEqual(second, {})
+        self.assertEqual(provider, "none")
+        self.assertEqual(provider2, "none")
         self.assertEqual(len(calls), 1)
         self.assertTrue(state["gemini_quota"]["disabled"])
 
