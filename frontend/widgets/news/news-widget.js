@@ -57,6 +57,7 @@
   ];
   const BROADCAST_CATEGORIES = ['속보', '시장', '업종', '종목'];
   const DEFAULT_CATEGORY_VOICES = { 속보: 'M1', 시장: 'F1', 업종: 'F1', 종목: 'F1' };
+  const categoryLabel = category => category === '속보' ? '외신' : category;
   const VOICE_PREFS_KEY = 'gaemiGTP_news_anchor_voices_v1';
   function loadCategoryVoices() {
     const voices = { ...DEFAULT_CATEGORY_VOICES };
@@ -75,7 +76,7 @@
   }
   const broadcast = {
     running: false, ready: false, mode: 'live', voiceByCategory: loadCategoryVoices(),
-    settingsOpen: false, notice: '', queue: [], seenKeys: new Set(), processing: false,
+    settingsOpen: false, notice: '', queue: [], incomingQueue: [], seenKeys: new Set(), processing: false,
     lastSpokenCategory: null, lastSpokenAt: 0,
     audio: null, objectUrl: null, abortController: null, finishAudio: null, session: 0,
     previewing: false, previewCategory: null, previewSession: 0,
@@ -94,14 +95,14 @@
       const previewing = broadcast.previewing && broadcast.previewCategory === category;
       return `<div class="gnw-broadcast-voice-row">
         <label class="gnw-broadcast-field">
-          <span>${category} 앵커</span>
+          <span>${categoryLabel(category)} 앵커</span>
           <select class="gnw-broadcast-select" data-gnw-category-voice="${escape(category)}"
-            aria-label="${escape(category)} 앵커 목소리" ${locked ? 'disabled' : ''}>
+            aria-label="${escape(categoryLabel(category))} 앵커 목소리" ${locked ? 'disabled' : ''}>
             ${VOICE_OPTIONS.map(voice => `<option value="${voice.value}" ${selectedVoice === voice.value ? 'selected' : ''}>${voice.label}</option>`).join('')}
           </select>
         </label>
         <button type="button" class="gnw-broadcast-preview" data-gnw-voice-preview="${escape(category)}"
-          aria-label="${escape(category)} 앵커 목소리 미리 듣기" title="${escape(category)} 앵커 목소리 미리 듣기"
+          aria-label="${escape(categoryLabel(category))} 앵커 목소리 미리 듣기" title="${escape(categoryLabel(category))} 앵커 목소리 미리 듣기"
           ${locked ? 'disabled' : ''}>${previewing ? '재생 중…' : '미리 듣기'}</button>
       </div>`;
     }).join('');
@@ -196,7 +197,7 @@
     broadcast.previewController = controller;
     broadcast.previewCategory = category;
     broadcast.previewing = true;
-    broadcast.notice = `${category} · ${voice} 목소리를 준비하고 있습니다.`;
+    broadcast.notice = `${categoryLabel(category)} · ${voice} 목소리를 준비하고 있습니다.`;
     updateBroadcastUI();
     try {
       const response = await fetch(TTS_ENDPOINT, {
@@ -234,7 +235,7 @@
         audio.addEventListener('error', fail, { once: true });
         Promise.resolve(audio.play()).catch(fail);
       });
-      if (session === broadcast.previewSession) broadcast.notice = `${category} · ${voice} 미리 듣기가 끝났습니다.`;
+      if (session === broadcast.previewSession) broadcast.notice = `${categoryLabel(category)} · ${voice} 미리 듣기가 끝났습니다.`;
     } catch (error) {
       if (session === broadcast.previewSession && error?.name !== 'AbortError') {
         broadcast.notice = error?.message || '목소리 미리 듣기에 실패했습니다.';
@@ -543,7 +544,7 @@
       .sort((a, b) => stamp(b) - stamp(a));
   }
   function scanIncomingNews() {
-    if (!broadcast.running || !broadcast.ready || broadcast.mode !== 'live') return;
+    if (!broadcast.running || !broadcast.ready) return;
     const incoming = allBroadcastRows().filter(item => {
       const key = broadcastKey(item);
       if (broadcast.seenKeys.has(key)) return false;
@@ -551,18 +552,18 @@
       return true;
     }).sort((a, b) => stamp(a) - stamp(b));
     if (!incoming.length) return;
-    broadcast.queue.push(...incoming);
+    broadcast.incomingQueue.push(...incoming);
     void drainBroadcastQueue();
   }
   const BROADCAST_RENDER_SETTLE_MS = 50;
   const BROADCAST_REINTRO_GAP_MS = 3 * 60 * 1000;
   const BROADCAST_CATEGORY_INTROS = {
-    속보: '속보입니다.',
+    속보: '외신입니다.',
     시장: '시장 뉴스입니다.',
     업종: '업종 뉴스입니다.',
     종목: '종목 뉴스입니다.'
   };
-  async function speakBroadcastItem(item, session) {
+  async function speakBroadcastItem(item, session, breaking) {
     const text = broadcastText(item);
     if (!text) return;
     const category = broadcastCategory(item);
@@ -571,9 +572,8 @@
       && now - broadcast.lastSpokenAt >= BROADCAST_REINTRO_GAP_MS;
     const categoryChanged = broadcast.lastSpokenCategory !== category;
     const intro = BROADCAST_CATEGORY_INTROS[category];
-    const spokenText = intro && (categoryChanged || silentForThreeMinutes)
-      ? `${intro} ${text}`
-      : text;
+    const spokenText = breaking ? `속보입니다. ${text}`
+      : intro && (categoryChanged || silentForThreeMinutes) ? `${intro} ${text}` : text;
     const controller = new AbortController();
     broadcast.abortController = controller;
     const response = await fetch(TTS_ENDPOINT, {
@@ -623,7 +623,7 @@
     try {
       await playback;
       if (broadcast.running && broadcast.session === session) {
-        broadcast.lastSpokenCategory = category;
+        broadcast.lastSpokenCategory = breaking ? null : category;
         broadcast.lastSpokenAt = Date.now();
       }
     } finally {
@@ -642,26 +642,24 @@
     try {
       // Let the news widget paint the newly rendered article before starting its audio.
       await new Promise(resolve => setTimeout(resolve, BROADCAST_RENDER_SETTLE_MS));
-      while (broadcast.running && broadcast.session === session && broadcast.queue.length) {
-        const item = broadcast.queue.shift();
-        await speakBroadcastItem(item, session);
-      }
-      // "현재 뉴스 읽기" is a one-time queue. It does not switch into live monitoring.
-      if (broadcast.mode === 'current' && broadcast.running && broadcast.session === session && !broadcast.queue.length) {
-        broadcast.running = false;
-        broadcast.ready = false;
+      while (broadcast.running && broadcast.session === session
+        && (broadcast.incomingQueue.length || broadcast.queue.length)) {
+        const incoming = broadcast.incomingQueue.shift();
+        const item = incoming || broadcast.queue.shift();
+        await speakBroadcastItem(item, session, Boolean(incoming) && broadcast.mode === 'current');
       }
     } catch (error) {
       if (broadcast.running && broadcast.session === session) {
         broadcast.running = false;
         broadcast.ready = false;
         broadcast.queue.length = 0;
+        broadcast.incomingQueue.length = 0;
         console.warn('News voice playback failed:', error);
       }
     } finally {
       broadcast.processing = false;
       updateBroadcastUI();
-      if (broadcast.running && broadcast.queue.length) void drainBroadcastQueue();
+      if (broadcast.running && (broadcast.incomingQueue.length || broadcast.queue.length)) void drainBroadcastQueue();
     }
   }
   async function startBroadcast() {
@@ -674,6 +672,7 @@
     broadcast.lastSpokenCategory = null;
     broadcast.lastSpokenAt = 0;
     broadcast.queue.length = 0;
+    broadcast.incomingQueue.length = 0;
     broadcast.seenKeys = new Set();
     updateBroadcastUI();
     try {
@@ -687,22 +686,14 @@
       await Promise.all([ai()?.load?.(), macro()?.load?.()]);
       if (!broadcast.running || broadcast.session !== session) return;
       const rows = allBroadcastRows();
-      if (mode === 'current') {
-        // Read the news currently available, newest first, exactly once.
-        broadcast.seenKeys = new Set(rows.map(broadcastKey));
-        broadcast.queue.push(...rows);
-        broadcast.ready = true;
-        if (rows.length) void drainBroadcastQueue();
-        else {
-          broadcast.running = false;
-          broadcast.ready = false;
-        }
-      } else {
-        // Live mode skips everything already present and waits for future arrivals.
-        rows.forEach(item => broadcast.seenKeys.add(broadcastKey(item)));
-        broadcast.ready = true;
-        scanIncomingNews();
+      for (const item of rows) {
+        const key = broadcastKey(item);
+        if (broadcast.seenKeys.has(key)) continue;
+        broadcast.seenKeys.add(key);
+        if (mode === 'current') broadcast.queue.push(item);
       }
+      broadcast.ready = true;
+      if (broadcast.queue.length) void drainBroadcastQueue();
     } catch (error) {
       if (broadcast.running && broadcast.session === session) {
         broadcast.running = false;
@@ -720,6 +711,7 @@
     broadcast.running = false;
     broadcast.ready = false;
     broadcast.queue.length = 0;
+    broadcast.incomingQueue.length = 0;
     broadcast.abortController?.abort();
     broadcast.abortController = null;
     if (broadcast.audio) {
@@ -762,7 +754,7 @@
     host.innerHTML = `
       <div class="gnw-tabbar">
       <div class="gnw-categories" role="group" aria-label="뉴스 분류">
-        ${MAIN.map(c=>`<button type="button" data-gnw-cat="${escape(c)}"${c==='전체'?' data-widget-drag-handle="news-feed" title="누른 채로 끌면 위젯 이동"':''} class="gnw-category${c===selected?' is-active':''}" aria-pressed="${c===selected?'true':'false'}">${escape(c)}</button>`).join('')}
+        ${MAIN.map(c=>`<button type="button" data-gnw-cat="${escape(c)}"${c==='전체'?' data-widget-drag-handle="news-feed" title="누른 채로 끌면 위젯 이동"':''} class="gnw-category${c===selected?' is-active':''}" aria-pressed="${c===selected?'true':'false'}">${escape(categoryLabel(c))}</button>`).join('')}
       </div>
         ${broadcastSettingsMarkup()}
       </div>

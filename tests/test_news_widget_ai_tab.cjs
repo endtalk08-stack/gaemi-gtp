@@ -61,7 +61,7 @@ async function widget(t, marketSnapshot = snapshot) {
 test('분석 tab sits after 전체 and lists only published articles with their full body', async (t) => {
   const { requested, root } = await widget(t);
   const tabs = [...root.querySelectorAll('[data-gnw-cat]')].map(b => b.textContent);
-  assert.deepEqual(tabs, ['전체', '속보', '시장', '업종', '종목']);
+  assert.deepEqual(tabs, ['전체', '외신', '시장', '업종', '종목']);
   const subs = [...root.querySelectorAll('[data-gnw-sub]')].map(b => b.textContent);
   assert.equal(subs[0], '일정');                        // no 전체 chip; 종목 소분류 in time order
   assert.deepEqual(subs.slice(0, 10), ['일정', '투자의견', '실적', '움직임', '수급', '계약', '제품', '재무', '인수합병', '법률']);
@@ -271,10 +271,15 @@ test('news widget selects and remembers an anchor voice for each news category',
   };
   w.URL.createObjectURL = () => 'blob:supertonic-category-test';
   w.URL.revokeObjectURL = () => {};
+  let finishFirstArticle;
   w.Audio = class {
     constructor(src) { this.src = src; this.listeners = {}; }
     addEventListener(name, callback) { this.listeners[name] = callback; }
-    play() { queueMicrotask(() => this.listeners.ended?.()); return Promise.resolve(); }
+    play() {
+      if (calls.length === 2) finishFirstArticle = this.listeners.ended;
+      else queueMicrotask(() => this.listeners.ended?.());
+      return Promise.resolve();
+    }
     pause() {}
   };
 
@@ -328,7 +333,20 @@ test('news widget selects and remembers an anchor voice for each news category',
   mode.value = 'current';
   mode.dispatchEvent(new w.Event('change', { bubbles: true }));
   button.click();
-  await new Promise(resolve => setTimeout(resolve, 220));
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(typeof finishFirstArticle, 'function');
+  const originalRows = macroLoader.newsItems;
+  macroLoader.newsItems = () => [...originalRows(), {
+    id: 'wire:new-during-broadcast', source: 'FinancialJuice', category: '속보',
+    title: '방송 중 신규 외신', published_at: new Date().toISOString()
+  }];
+  w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai'));
+  assert.equal(calls.length, 2, 'the current article plays to the end');
+  finishFirstArticle();
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(calls[2].text, '속보입니다. 방송 중 신규 외신');
+  assert.equal(calls[2].voice, 'F4');
+  assert.equal(calls.filter(call => /방송 중 신규 외신/.test(call.text)).length, 1);
 
   assert.ok(calls.some(call => call.voice === 'M2' && /연준/.test(call.text)),
     'Fed news is not 속보: it uses the market anchor');
@@ -344,7 +362,8 @@ test('news widget selects and remembers an anchor voice for each news category',
   assert.ok(calls.some(call => call.voice === 'M2' && /국내총생산/.test(call.text)),
     'BEA economic news also uses the market anchor');
   assert.ok(calls.every(call => call.lang === 'ko' && call.response_format === 'wav'));
-  assert.equal(button.getAttribute('aria-pressed'), 'false', 'the one-time current-news queue stops when complete');
+  assert.equal(button.getAttribute('aria-pressed'), 'true', 'the broadcast waits for further news after the backlog');
+  button.click();
   assert.equal(mode.value, 'current');
   assert.equal(breakingVoice.value, 'F4');
   assert.equal(marketVoice.value, 'M2');
