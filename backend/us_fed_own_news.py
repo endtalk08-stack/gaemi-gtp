@@ -220,11 +220,11 @@ def normalize(result):
     # Recover that separate field instead of treating it as a third sentence.
     if len(raw_lines) > 2:
         tail = [part.strip() for part in raw_lines[2:] if part.strip()]
-        marker = re.match(r"^(?:keyword|키워드)\\s*[:：]?\\s*(.*)$", tail[0], flags=re.IGNORECASE) if tail else None
+        marker = re.match(r"^(?:keyword|키워드)\s*[:：]?\s*(.*)$", tail[0], flags=re.IGNORECASE) if tail else None
         if not marker:
             raise ValueError("invalid_summary_lines")
         tail_keyword = " ".join([marker.group(1), *tail[1:]]).strip()
-        tail_keyword = re.sub(r"^[:：]\\s*", "", tail_keyword).strip()
+        tail_keyword = re.sub(r"^[:：]\s*", "", tail_keyword).strip()
         if tail_keyword and not keyword:
             keyword = tail_keyword[:60]
         raw_lines = raw_lines[:2]
