@@ -107,22 +107,34 @@ def main():
             raise RuntimeError("unexpected_fed_model:" + str(fed.MODEL))
 
         ensure_pdf_parser(temp_root)
-        testimony = fed.fetch_article(TESTIMONY_URL)
-        testimony_result = test_one(fed, "TESTIMONY", testimony)
-
-        # Separate the two paid calls to avoid consuming the same minute window.
-        time.sleep(8)
-        press_conference = fed.fetch_press_conference_transcript(
-            PRESS_CONFERENCE_EVENT
-        )
-        press_result = test_one(fed, "FOMC_PRESS_CONFERENCE", press_conference)
+        tests = [
+            ("TESTIMONY", lambda: fed.fetch_article(TESTIMONY_URL)),
+            ("FOMC_PRESS_CONFERENCE", lambda: fed.fetch_press_conference_transcript(
+                PRESS_CONFERENCE_EVENT
+            )),
+        ]
+        results = []
+        errors = []
+        for index, (category, fetch_article) in enumerate(tests):
+            if index:
+                # Separate the two paid calls to avoid consuming the same minute window.
+                time.sleep(8)
+            try:
+                article = fetch_article()
+                results.append(test_one(fed, category, article))
+            except Exception as exc:
+                message = str(exc).replace("\\n", " ")[:1800]
+                errors.append(category + ": " + message)
+                print(category + "_ERROR=" + message, flush=True)
 
     print("AI_CALLS_ATTEMPTED=2", flush=True)
-    print("AI_CALLS_SUCCEEDED=2", flush=True)
+    print("AI_CALLS_SUCCEEDED=" + str(len(results)), flush=True)
     print("TOTAL_TOKENS=" + str(sum(
         int((item.get("usage") or {}).get("total_tokens") or 0)
-        for item in (testimony_result, press_result)
+        for item in results
     )), flush=True)
+    if errors:
+        raise RuntimeError("Fed live test failures: " + " | ".join(errors))
     print(
         "PRODUCTION_WRITE=NONE R2_WRITE=NONE DB_WRITE=NONE "
         "SITE_PUBLISH=NONE TIMER_CHANGE=NONE SERVER_APP_FILE_CHANGE=NONE",
