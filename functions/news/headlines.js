@@ -1,18 +1,24 @@
-// Cloudflare Pages: Korean top stories for the 헤드라인 caption widget. Google refuses the feed
-// when fetched from Cloudflare, so the DigitalOcean job backend/kr_headlines.py reads Google News
-// every 10 minutes and writes R2; this only reads that object. Each data centre keeps the answer
-// for a minute (edge cache), so R2 reads do not grow with the number of viewers.
-const OBJECT_KEY = 'news/stocks/us/HEADLINES.json';
-const EDGE = 60;
+// Cloudflare Pages: the broadcast headline ticker uses FinancialJuice breaking news.
+// The worker writes translated titles and optional AI headline keywords to MACROFEED.json.
+const OBJECT_KEY = 'news/stocks/us/MACROFEED.json';
+const EDGE = 30;
 const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
-export function cleanItems(items) {
+export function cleanItems(items, now = Date.now()) {
   return (Array.isArray(items) ? items : []).map(raw => {
-    const title = text(raw?.title, 160);
-    const url = text(raw?.url, 600);
+    if (raw?.source !== 'FinancialJuice' || raw?.category !== '속보') return null;
+    const published = text(raw.published_at, 40);
+    const publishedMs = Date.parse(published);
+    if (!published || !Number.isFinite(publishedMs)
+        || publishedMs > now + 300000 || publishedMs < now - 86400000) return null;
+    // Gemini keyword is the short headline; Google fallback uses the translated title.
+    const title = text(raw.headline_keyword, 80) || text(raw.title, 160);
+    const url = text(raw.url, 600);
     if (!title || !/^https:\/\//.test(url)) return null;
-    return { title, source: text(raw.source, 40), url, published_at: text(raw.published_at, 40) || null };
-  }).filter(Boolean).slice(0, 30);
+    return { title, source: '속보', url, published_at: published };
+  }).filter(Boolean)
+    .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
+    .slice(0, 30);
 }
 
 const json = (body, maxAge, status = 200) => new Response(JSON.stringify(body), { status, headers: {
@@ -20,7 +26,7 @@ const json = (body, maxAge, status = 200) => new Response(JSON.stringify(body), 
 
 export async function onRequestGet({ request, env, waitUntil }) {
   const cache = typeof caches !== 'undefined' ? caches.default : null;
-  const key = new Request(new URL(request.url).origin + '/__cache/headlines');
+  const key = new Request(new URL(request.url).origin + '/__cache/headlines-v2');
   const hit = cache && await cache.match(key);
   if (hit) return hit;
   if (!env.DATA_R2 || typeof env.DATA_R2.get !== 'function') {
@@ -30,7 +36,11 @@ export async function onRequestGet({ request, env, waitUntil }) {
     const object = await env.DATA_R2.get(OBJECT_KEY);
     if (!object) return json({ ok: true, generated_at: null, items: [] }, 30);
     const data = await object.json();
-    const body = { ok: true, generated_at: text(data?.generated_at, 40) || null, items: cleanItems(data?.items) };
+    const body = {
+      ok: true,
+      generated_at: text(data?.generated_at, 40) || null,
+      items: cleanItems(data?.items),
+    };
     const response = json(body, EDGE);
     if (cache) {
       const put = cache.put(key, response.clone());

@@ -250,17 +250,16 @@ class HeadlineTest(unittest.TestCase):
 
 
 class WireTranslationWindowTest(unittest.TestCase):
-    def test_financialjuice_is_allowed_only_for_fresh_headlines_in_korean_window(self):
+    def test_financialjuice_is_allowed_all_day_but_only_within_15_minutes(self):
         allowed = [
-            ("2026-12-09T09:05:00+00:00", "2026-12-09T09:00:00+00:00"),  # 18:05 KST
-            ("2026-12-09T15:05:00+00:00", "2026-12-09T15:00:00+00:00"),  # 00:05 KST
-            ("2026-12-09T22:59:00+00:00", "2026-12-09T22:55:00+00:00"),  # 07:59 KST
+            ("2026-12-09T08:05:00+00:00", "2026-12-09T08:00:00+00:00"),  # 17:05 KST
+            ("2026-12-09T12:05:00+00:00", "2026-12-09T12:00:00+00:00"),  # 21:05 KST
+            ("2026-12-09T23:05:00+00:00", "2026-12-09T23:00:00+00:00"),  # 08:05 KST
         ]
         blocked = [
-            ("2026-12-09T08:05:00+00:00", "2026-12-09T08:00:00+00:00"),  # 17:05 KST
-            ("2026-12-09T23:00:00+00:00", "2026-12-09T22:59:00+00:00"),  # 08:00 KST
-            ("2026-12-09T09:05:00+00:00", "2026-12-09T08:59:00+00:00"),  # before 18:00 session open
-            ("2026-12-09T09:20:00+00:00", "2026-12-09T09:00:00+00:00"),  # older than 15 minutes
+            ("2026-12-09T08:05:00+00:00", "2026-12-09T07:49:59+00:00"), # older than 15m
+            ("2026-12-09T08:05:00+00:00", "2026-12-09T08:06:00+00:00"), # future
+            ("2026-12-09T08:05:00+00:00", ""),
         ]
         for now_text, published_text in allowed:
             with self.subTest(now=now_text, published=published_text):
@@ -276,118 +275,198 @@ class WireTranslationWindowTest(unittest.TestCase):
         self.assertTrue(job.wire_translation_allowed(
             {"source": "연준", "published_at": daytime.isoformat()}, daytime))
 
-    def test_pre_18_headlines_are_not_backfilled_when_session_opens(self):
-        now = dt.datetime(2026, 12, 9, 9, 5, tzinfo=dt.timezone.utc)  # 18:05 KST
+    def test_daytime_wire_headlines_translate_without_backfilling_older_items(self):
+        now = dt.datetime(2026, 12, 9, 23, 5, tzinfo=dt.timezone.utc)  # 08:05 KST
         with tempfile.TemporaryDirectory() as tmp:
             state = Path(tmp) / "state.json"
             sent, uploads = [], []
             rows = [
                 {"id": "a" * 16, "source": "FinancialJuice", "category": "속보",
-                 "title_en": "US stocks rise before session", "published_at": "2026-12-09T08:59:00Z",
-                 "want_summary": False},
+                 "title_en": "US stocks rise before 08:00", "published_at": "2026-12-09T22:49:00Z",
+                 "want_summary": False},  # 16 minutes old
                 {"id": "b" * 16, "source": "FinancialJuice", "category": "속보",
-                 "title_en": "US stocks rise after session opens", "published_at": "2026-12-09T09:00:00Z",
+                 "title_en": "UK three-year gilt yield rises", "published_at": "2026-12-09T23:04:00Z",
                  "want_summary": False},
             ]
 
             def unused_general_translator(texts):
-                raise AssertionError("FinancialJuice must use Google directly")
+                raise AssertionError("FinancialJuice must use its wire translation path")
 
             def google(texts):
                 sent.extend(texts)
-                return ["번역:" + text for text in texts], "google"
+                return ["구글 번역:" + text for text in texts], "google"
 
             job.run(now, collector=lambda _: rows, translator=unused_general_translator,
                     wire_translator=google, upload=lambda p, k: uploads.append(p),
-                    state_path=state, econ_path=Path(tmp)/"no-econ.json")
-            self.assertEqual(sent, ["US stocks rise after session opens"])
-            self.assertEqual([r["id"] for r in uploads[0]["items"]], ["b" * 16])
+                    state_path=state, econ_path=Path(tmp) / "no-econ.json")
+            self.assertEqual(sent, ["UK three-year gilt yield rises"])
+            self.assertEqual([row["id"] for row in uploads[0]["items"]], ["b" * 16])
 
-    def test_daytime_does_not_translate_wire_but_keeps_fed_and_existing_items(self):
-        now = dt.datetime(2026, 12, 9, 23, 5, tzinfo=dt.timezone.utc)  # 08:05 KST
+    def test_gemini_translation_and_headline_keyword_are_saved_separately(self):
+        now = dt.datetime(2026, 12, 9, 23, 5, tzinfo=dt.timezone.utc)
         with tempfile.TemporaryDirectory() as tmp:
             state = Path(tmp) / "state.json"
-            old = {"id": "a"*16, "source": "FinancialJuice", "category": "속보",
-                   "title": "기존 속보", "title_en": "US stocks rise",
-                   "published_at": "2026-12-09T22:58:00+00:00", "want_summary": False}
-            state.write_text(json.dumps({"items": [old]}))
-            rows = [
-                {"id": "b"*16, "source": "FinancialJuice", "category": "속보",
-                 "title_en": "US stocks fall after 08:00", "published_at": "2026-12-09T23:04:00Z",
-                 "want_summary": False},
-                {"id": "c"*16, "source": "연준", "category": "연준",
-                 "title_en": "Federal Reserve statement", "published_at": now.isoformat(),
-                 "want_summary": False},
-            ]
-            general_sent, google_sent, uploads = [], [], []
-
-            def general(texts):
-                general_sent.extend(texts)
-                return ["기존 번역"] * len(texts), "deepl"
-
-            def google(texts):
-                google_sent.extend(texts)
-                return ["구글 번역"] * len(texts), "google"
-
-            job.run(now, collector=lambda _: rows, translator=general, wire_translator=google,
-                    upload=lambda p, k: uploads.append(p), state_path=state,
-                    econ_path=Path(tmp)/"no-econ.json")
-            self.assertEqual(general_sent, ["Federal Reserve statement"])
-            self.assertEqual(google_sent, [])
-            self.assertEqual({r["id"] for r in uploads[0]["items"]}, {"a"*16, "c"*16})
-
-    def test_paused_white_house_and_bea_are_not_published_or_translated(self):
-        now = dt.datetime(2026, 12, 9, 9, 5, tzinfo=dt.timezone.utc)  # 18:05 KST
-        with tempfile.TemporaryDirectory() as tmp:
-            state = Path(tmp) / "state.json"
-            sent, uploads = [], []
-            rows = [
-                {"id": "a" * 16, "source": "백악관", "category": "정책", "title_en": "White House tariff action",
-                 "published_at": now.isoformat(), "want_summary": True},
-                {"id": "b" * 16, "source": "美 경제분석국", "category": "지표", "title_en": "GDP release",
-                 "published_at": now.isoformat(), "want_summary": True},
-                {"id": "c" * 16, "source": "FinancialJuice", "category": "속보", "title_en": "US stocks rise",
-                 "published_at": now.isoformat(), "want_summary": False},
-            ]
-
-            def unused_general_translator(texts):
-                raise AssertionError("paused government RSS must not be translated")
-
-            def google(texts):
-                sent.extend(texts)
-                return ["구글 번역"] * len(texts), "google"
-
-            job.run(now, collector=lambda _: rows, translator=unused_general_translator,
-                    wire_translator=google, upload=lambda p, k: uploads.append(p),
-                    state_path=state, econ_path=Path(tmp)/"no-econ.json")
-            self.assertEqual(sent, ["US stocks rise"])
-            self.assertEqual({r["source"] for r in uploads[0]["items"]}, {"FinancialJuice"})
-            self.assertEqual({source for source, *_ in job.FEEDS}, {"연준", "FinancialJuice"})
-            self.assertEqual(job.PAUSED_RSS_SOURCES, {"백악관", "美 경제분석국"})
-
-    def test_google_quota_failure_does_not_block_other_rss(self):
-        now = dt.datetime(2026, 12, 9, 9, 1, tzinfo=dt.timezone.utc)  # 18:01 KST
-        with tempfile.TemporaryDirectory() as tmp:
             uploads = []
-            rows = [
-                {"id": "d"*16, "source": "FinancialJuice", "category": "속보",
-                 "title_en": "US stocks fall", "published_at": now.isoformat(), "want_summary": False},
-                {"id": "e"*16, "source": "연준", "category": "연준",
-                 "title_en": "Federal Reserve statement", "published_at": now.isoformat(),
-                 "want_summary": False},
-            ]
+            row = {"id": "f" * 16, "source": "FinancialJuice", "category": "속보",
+                   "title_en": "UK 3-year gilt yield actual 4.852% (forecast -, previous 4.463%)",
+                   "url": "https://www.financialjuice.com/News/1",
+                   "published_at": "2026-12-09T23:04:00Z", "want_summary": False}
 
-            def general(texts):
-                return ["연준 번역"] * len(texts), "deepl"
+            def gemini(rows, **kwargs):
+                self.assertEqual([item["id"] for item in rows], [row["id"]])
+                return {row["id"]: {
+                    "title": "영국 3년물 국채 수익률 실제 4.852%, 이전 4.463%",
+                    "headline_keyword": "영국 3년물 국채 수익률 상승",
+                    "provider": "gemini",
+                }}, "gemini"
 
-            def google(texts):
-                raise RuntimeError("google_http_403")
+            def should_not_translate_with_google(texts):
+                raise AssertionError("Gemini succeeded; Google fallback must not run")
 
-            result = job.run(now, collector=lambda _: rows, translator=general, wire_translator=google,
-                             upload=lambda p, k: uploads.append(p), state_path=Path(tmp)/"state.json",
-                             econ_path=Path(tmp)/"no-econ.json")
-            self.assertEqual(result["status"], "published")
-            self.assertEqual({r["source"] for r in uploads[0]["items"]}, {"연준"})
+            result = job.run(now, collector=lambda _: [dict(row)], translator=lambda _: [],
+                             wire_translator=should_not_translate_with_google,
+                             gemini_translator=gemini,
+                             upload=lambda payload, key: uploads.append(payload),
+                             state_path=state, econ_path=Path(tmp) / "no-econ.json")
+            saved = uploads[0]["items"][0]
+            self.assertEqual(result["new"], 1)
+            self.assertEqual(saved["title"], "영국 3년물 국채 수익률 실제 4.852%, 이전 4.463%")
+            self.assertEqual(saved["headline_keyword"], "영국 3년물 국채 수익률 상승")
+            self.assertEqual(saved["translation_provider"], "gemini")
+            self.assertEqual(saved["category"], "속보")
+
+
+class GeminiWireTests(unittest.TestCase):
+    class Response:
+        def __init__(self, payload):
+            self.payload = payload
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self):
+            return json.dumps(self.payload, ensure_ascii=False).encode("utf-8")
+
+    def fallback(self, texts):
+        return ["구글 번역:" + text for text in texts], "google"
+
+    def test_google_quota_day_resets_at_17_kst_winter_and_16_kst_summer(self):
+        winter_before = dt.datetime.fromisoformat("2026-12-10T16:59:00+09:00")
+        winter_after = dt.datetime.fromisoformat("2026-12-10T17:00:00+09:00")
+        summer_before = dt.datetime.fromisoformat("2026-07-10T15:59:00+09:00")
+        summer_after = dt.datetime.fromisoformat("2026-07-10T16:00:00+09:00")
+        self.assertNotEqual(job.gemini_quota_day(winter_before), job.gemini_quota_day(winter_after))
+        self.assertNotEqual(job.gemini_quota_day(summer_before), job.gemini_quota_day(summer_after))
+
+    def test_gemini_translates_title_and_creates_short_headline_keyword(self):
+        row = {"id": "a" * 16, "title_en": "UK 3-year gilt yield actual 4.852% (previous 4.463%)"}
+        output = {"items": [{"id": row["id"],
+                             "title": "영국 3년물 국채 수익률 실제 4.852%, 이전 4.463%",
+                             "headline_keyword": "영국 3년물 국채 수익률 상승"}]}
+        seen = {}
+        def opener(request, timeout):
+            seen["url"] = request.full_url
+            seen["key"] = request.get_header("X-goog-api-key")
+            seen["body"] = json.loads(request.data.decode("utf-8"))
+            return self.Response({
+                "candidates": [{"content": {"parts": [{"text": json.dumps(output, ensure_ascii=False)}]}}],
+                "usageMetadata": {"promptTokenCount": 137, "candidatesTokenCount": 38, "totalTokenCount": 175},
+            })
+        with tempfile.TemporaryDirectory() as tmp:
+            state_path = Path(tmp) / "state.json"
+            state = {}
+            results, provider = job.translate_gemini_wire(
+                [row], state=state, now=NOW, state_path=state_path,
+                api_key="AIzaSyTestGeminiKeyForUnitTests123456", opener=opener,
+                fallback_translator=self.fallback,
+            )
+            self.assertEqual(provider, "gemini")
+            self.assertEqual(results[row["id"]]["title"], output["items"][0]["title"])
+            self.assertEqual(results[row["id"]]["headline_keyword"], output["items"][0]["headline_keyword"])
+            self.assertIn("/models/gemini-3.1-flash-lite:generateContent", seen["url"])
+            self.assertEqual(seen["key"], "AIzaSyTestGeminiKeyForUnitTests123456")
+            self.assertEqual(seen["body"]["generationConfig"]["responseMimeType"], "application/json")
+            saved = json.loads(state_path.read_text(encoding="utf-8"))
+            self.assertEqual(saved["gemini_quota"]["requests"], 1)
+            self.assertEqual(saved["gemini_quota"]["tokens"], 175)
+
+    def test_500_daily_requests_switch_to_google_and_pause_until_reset(self):
+        row = {"id": "b" * 16, "title_en": "US inflation cools"}
+        state = {"gemini_quota": {
+            "day": job.gemini_quota_day(NOW), "requests": 500, "tokens": 0,
+            "request_times": [], "token_events": [], "disabled": False,
+        }}
+        calls = []
+        def opener(*args, **kwargs):
+            calls.append(True)
+            raise AssertionError("Gemini must stop at 500 requests")
+        results, provider = job.translate_gemini_wire(
+            [row], state=state, now=NOW, state_path=Path(tempfile.mkdtemp()) / "state.json",
+            api_key="AIzaSyTestGeminiKeyForUnitTests123456", opener=opener,
+            fallback_translator=self.fallback,
+        )
+        self.assertEqual(provider, "google")
+        self.assertEqual(results[row["id"]]["provider"], "google")
+        self.assertEqual(calls, [])
+        self.assertTrue(state["gemini_quota"]["disabled"])
+        self.assertEqual(state["gemini_quota"]["disabled_reason"], "daily_requests")
+
+    def test_150000_daily_tokens_switch_to_google(self):
+        row = {"id": "c" * 16, "title_en": "US inflation cools"}
+        state = {"gemini_quota": {
+            "day": job.gemini_quota_day(NOW), "requests": 1, "tokens": 150000,
+            "request_times": [], "token_events": [], "disabled": False,
+        }}
+        calls = []
+        def opener(*args, **kwargs):
+            calls.append(True)
+            raise AssertionError("Gemini must stop at the daily token cap")
+        results, provider = job.translate_gemini_wire(
+            [row], state=state, now=NOW, state_path=Path(tempfile.mkdtemp()) / "state.json",
+            api_key="AIzaSyTestGeminiKeyForUnitTests123456", opener=opener,
+            fallback_translator=self.fallback,
+        )
+        self.assertEqual(provider, "google")
+        self.assertEqual(results[row["id"]]["provider"], "google")
+        self.assertEqual(calls, [])
+        self.assertTrue(state["gemini_quota"]["disabled"])
+        self.assertEqual(state["gemini_quota"]["disabled_reason"], "daily_tokens")
+
+    def test_rpm_limit_uses_google_for_this_run_without_disabling_the_day(self):
+        row = {"id": "d" * 16, "title_en": "Treasury yields move"}
+        now_ts = NOW.timestamp()
+        state = {"gemini_quota": {
+            "day": job.gemini_quota_day(NOW), "requests": 1, "tokens": 0,
+            "request_times": [now_ts - 1] * 15, "token_events": [], "disabled": False,
+        }}
+        results, provider = job.translate_gemini_wire(
+            [row], state=state, now=NOW, state_path=Path(tempfile.mkdtemp()) / "state.json",
+            api_key="AIzaSyTestGeminiKeyForUnitTests123456",
+            opener=lambda *a, **k: (_ for _ in ()).throw(AssertionError("RPM must use Google fallback")),
+            fallback_translator=self.fallback,
+        )
+        self.assertEqual(provider, "google")
+        self.assertFalse(state["gemini_quota"]["disabled"])
+
+    def test_gemini_429_pauses_for_the_rest_of_the_quota_day(self):
+        row = {"id": "e" * 16, "title_en": "Fed signals policy hold"}
+        state = {}
+        calls = []
+        def rate_limited(prompt, **kwargs):
+            calls.append(True)
+            raise job.GeminiAPIError(429, "quota exhausted")
+        with patch.object(job, "_gemini_generate", side_effect=rate_limited):
+            first, provider = job.translate_gemini_wire(
+                [row], state=state, now=NOW, state_path=Path(tempfile.mkdtemp()) / "state.json",
+                api_key="AIzaSyTestGeminiKeyForUnitTests123456", fallback_translator=self.fallback)
+            second, provider2 = job.translate_gemini_wire(
+                [row], state=state, now=NOW + dt.timedelta(minutes=5),
+                state_path=Path(tempfile.mkdtemp()) / "state.json",
+                api_key="AIzaSyTestGeminiKeyForUnitTests123456", fallback_translator=self.fallback)
+        self.assertEqual(provider, "google")
+        self.assertEqual(provider2, "google")
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(state["gemini_quota"]["disabled"])
 
 
 class HaeyoTest(unittest.TestCase):

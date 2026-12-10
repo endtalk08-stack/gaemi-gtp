@@ -1,4 +1,5 @@
-// Cloudflare Pages: US macro headlines (Fed, White House, BEA) translated to Korean,
+// Cloudflare Pages: US macro and FinancialJuice news, with the wire's translated title
+// and separately generated headline keyword read from R2.
 // written to R2 by the DigitalOcean job backend/us_macro_news.py. Read-only.
 const OBJECT_KEY = 'news/stocks/us/MACROFEED.json';
 // 개미지티피 own news (경제지표 발표 ...), written by backend/us_econ_calendar.py. No source link.
@@ -238,6 +239,7 @@ function cleanItem(raw, names) {
   const aiAnalyzed = text(raw?.ai_analyzed_at, 40);
   const wire = raw?.source === 'FinancialJuice';
   const factIssue = wire ? wireFactIssue(raw.title_en) : '';
+  const headlineKeyword = wire ? text(raw.headline_keyword, 60) : '';
   if (!title || (!own && !/^https:\/\//.test(url)) || Number.isNaN(Date.parse(published))) return null;
   if (!/^[a-f0-9]{16}$/.test(String(raw.id || ''))) return null;
   return {
@@ -248,11 +250,13 @@ function cleanItem(raw, names) {
     ai_analyzed_at: Number.isFinite(Date.parse(aiAnalyzed)) ? aiAnalyzed : '',
     source: text(raw.source, 20) || '미국 정부',
     category: CATEGORIES.has(raw.category) ? raw.category : '정책·규제',
-    // 관련 종목 / 이슈 / 시장 labelled on the server (backend/news_rules.py).
-    tickers: list(raw.tickers, 5, 12), issues: wire ? (factIssue ? [factIssue] : [])
+    // FinancialJuice stays in the 속보 main category; its AI headline keyword is not a market mapping.
+    tickers: list(raw.tickers, 5, 12),
+    issues: wire ? (headlineKeyword ? [headlineKeyword] : factIssue ? [factIssue] : [])
       : raw.source === OWN_SOURCE && raw.category === '실적' ? earningsIssues(raw) : indicatorIssues(raw, title),
     markets: list(raw.markets, 5, 20),
-    keyword: wire ? factIssue : text(raw.keyword, 20)
+    keyword: wire ? (headlineKeyword || factIssue) : text(raw.keyword, 20),
+    headline_keyword: headlineKeyword
   };
 }
 

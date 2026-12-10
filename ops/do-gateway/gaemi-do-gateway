@@ -64,6 +64,26 @@ case "$action" in
       /opt/gaemigtp-news/venv/bin/python -c 'from backend.us_macro_news import translate_google; result=translate_google(["gaemiGTP"]); assert result and result[0]; print("GOOGLE_TRANSLATION_TEST=success")'
     echo "GAEMI_GOOGLE_TRANSLATE_KEY_INSTALLED=1"
     ;;
+  set-gemini-translation-key)
+    [[ $# == 0 ]] || fail "unexpected_arguments"
+    IFS= read -r gemini_key || fail "gemini_key_missing"
+    [[ "$gemini_key" =~ ^[A-Za-z0-9_-]{20,256}$ ]] || fail "gemini_key_format_invalid"
+    translate_env=/var/lib/gaemigtp-news/translate.env
+    [[ ! -L "$translate_env" ]] || fail "translate_env_symlink_refused"
+    install -d -o gaemigtp-news -g gaemigtp-news -m 0750 /var/lib/gaemigtp-news
+    tmp=$(mktemp /var/lib/gaemigtp-news/.translate.env.XXXXXXXX)
+    trap 'rm -f "$tmp"' EXIT
+    if [[ -f "$translate_env" ]]; then
+      awk '!/^GEMINI_API_KEY=/' "$translate_env" > "$tmp"
+    fi
+    printf 'GEMINI_API_KEY=%s\n' "$gemini_key" >> "$tmp"
+    chown root:root "$tmp"
+    chmod 0600 "$tmp"
+    mv -f -- "$tmp" "$translate_env"
+    trap - EXIT
+    grep -q "^GEMINI_API_KEY=" "$translate_env" || fail "gemini_key_install_check_failed"
+    echo "GAEMI_GEMINI_TRANSLATE_KEY_INSTALLED=1"
+    ;;
   cleanup)
     [[ $# == 0 ]] || fail "unexpected_arguments"
     exec 8>/run/lock/gaemi-gateway.lock

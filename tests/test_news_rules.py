@@ -1,4 +1,4 @@
-"""Wire-headline filters, labels, repeats and Google-only 24-hour translation."""
+"""Wire-headline filters, labels, repeats and 15-minute freshness."""
 import datetime as dt
 import tempfile
 import unittest
@@ -8,7 +8,7 @@ import backend.us_macro_news as job
 from backend.news_rules import classify
 
 NOW = dt.datetime(2026, 11, 27, 18, 0, tzinfo=dt.timezone.utc)
-RECENT = "Fri, 27 Nov 2026 17:00:00 GMT"
+RECENT = "Fri, 27 Nov 2026 17:55:00 GMT"
 
 
 def rss(*titles, when=RECENT):
