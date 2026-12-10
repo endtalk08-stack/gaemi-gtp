@@ -1,11 +1,10 @@
 """US macro and wire RSS ingestion.
 
-FinancialJuice breaking headlines are translated directly with Google Cloud Translation
-only from 18:00 to 08:00 Asia/Seoul. Only fresh headlines published during the
-current session are eligible; daytime and older backlog items are never backfilled.
-Fed RSS handling remains on its existing path. White House and BEA RSS are temporarily
-paused while their future AI-summary workflow is prepared. The dedicated Fed AI worker
-is separate and is not changed here.
+FinancialJuice headlines are processed all day only when published within 15 minutes.
+Gemini translates the full title and creates a separate concise headline keyword;
+Google Cloud Translation is the fallback when Gemini is unavailable or capped.
+Existing feed filters, deduplication, Fed RSS, and the separate Fed AI worker are preserved.
+White House and BEA RSS remain paused.
 """
 from __future__ import annotations
 
@@ -37,6 +36,15 @@ MAX_AGE = dt.timedelta(days=3)
 WIRE_MAX_AGE = dt.timedelta(hours=6)
 WIRE_MAX_TRANSLATION_LAG = dt.timedelta(minutes=15)
 SEOUL_TZ = ZoneInfo("Asia/Seoul")
+GEMINI_RESET_TZ = ZoneInfo("America/Los_Angeles")
+GEMINI_MODEL = "gemini-3.1-flash-lite"
+GEMINI_DAILY_REQUEST_LIMIT = 500
+# Local safety cap requested by the operator; Google has separate RPM/TPM/RPD quotas.
+GEMINI_DAILY_TOKEN_LIMIT = 150_000
+GEMINI_RPM_LIMIT = 15
+GEMINI_TPM_LIMIT = 250_000
+GEMINI_BATCH_SIZE = 10
+GEMINI_MAX_OUTPUT_TOKENS = 2048
 # Company wire headlines in these 소분류 are skipped: our own news writes them.
 OWN_NEWS_CATEGORIES = ("실적", "투자의견")
 REPEAT_WINDOW = dt.timedelta(hours=6)
@@ -65,7 +73,7 @@ PAUSED_RSS_SOURCES = frozenset({"백악관", "美 경제분석국"})
 
 # (source label, widget category, feed url, rule, add a summary from the page)
 # White House and BEA feeds are paused until their AI-summary workflow is ready.
-# Fed entries are unchanged; FinancialJuice is translated by Google only.
+# Fed entries are unchanged; FinancialJuice uses Gemini with Google translation fallback.
 FEEDS = [
     ("연준", "연준", "https://www.federalreserve.gov/feeds/press_monetary.xml", "all", True),
     ("연준", "연준", "https://www.federalreserve.gov/feeds/speeches.xml", "all", False),
@@ -297,8 +305,249 @@ def translate(texts, *, providers=(("deepl", translate_deepl), ("google", transl
 
 
 def translate_google_only(texts):
-    """FinancialJuice headlines use Google directly; never call the exhausted DeepL key."""
+    """Google Cloud Translation fallback for FinancialJuice; never call DeepL here."""
     return translate_google(texts), "google"
+
+
+class GeminiAPIError(RuntimeError):
+    def __init__(self, status, detail=""):
+        self.status = int(status)
+        self.detail = str(detail or "")
+        super().__init__("gemini_http_%d" % self.status)
+
+
+def gemini_quota_day(now):
+    """Google quota day: midnight America/Los_Angeles (17:00 KST winter, 16:00 summer)."""
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=dt.timezone.utc)
+    return now.astimezone(GEMINI_RESET_TZ).date().isoformat()
+
+
+def _gemini_quota(state, now):
+    day = gemini_quota_day(now)
+    quota = state.get("gemini_quota")
+    if not isinstance(quota, dict) or quota.get("day") != day:
+        quota = {
+            "day": day, "requests": 0, "tokens": 0,
+            "request_times": [], "token_events": [],
+            "disabled": False, "disabled_reason": "",
+        }
+    quota["requests"] = max(0, int(quota.get("requests") or 0))
+    quota["tokens"] = max(0, int(quota.get("tokens") or 0))
+    quota["request_times"] = list(quota.get("request_times") or [])
+    quota["token_events"] = list(quota.get("token_events") or [])
+    state["gemini_quota"] = quota
+    return quota
+
+
+def _estimate_gemini_tokens(text):
+    # Conservative multilingual preflight estimate, including the short shared prompt.
+    return max(1, (len(str(text)) * 3 + 1) // 2)
+
+
+def _reserve_gemini_request(state, now, prompt, state_path):
+    quota = _gemini_quota(state, now)
+    if quota.get("disabled"):
+        return None, quota.get("disabled_reason") or "daily_paused"
+    if quota["requests"] >= GEMINI_DAILY_REQUEST_LIMIT:
+        quota["disabled"] = True
+        quota["disabled_reason"] = "daily_requests"
+        write_state(state, state_path)
+        return None, "daily_requests"
+
+    now_ts = now.timestamp()
+    quota["request_times"] = [
+        float(value) for value in quota["request_times"]
+        if 0 <= now_ts - float(value) < 60
+    ]
+    quota["token_events"] = [
+        event for event in quota["token_events"]
+        if isinstance(event, dict) and 0 <= now_ts - float(event.get("at") or 0) < 60
+    ]
+    estimated_input = _estimate_gemini_tokens(prompt)
+    estimated_total = estimated_input + GEMINI_MAX_OUTPUT_TOKENS
+    if quota["tokens"] + estimated_total > GEMINI_DAILY_TOKEN_LIMIT:
+        quota["disabled"] = True
+        quota["disabled_reason"] = "daily_tokens"
+        write_state(state, state_path)
+        return None, "daily_tokens"
+    if len(quota["request_times"]) >= GEMINI_RPM_LIMIT:
+        return None, "rpm"
+    used_input = sum(max(0, int(event.get("input_tokens") or 0)) for event in quota["token_events"])
+    if used_input + estimated_input > GEMINI_TPM_LIMIT:
+        return None, "tpm"
+
+    # Count attempts before dispatch; a timeout must not allow unlimited retries.
+    quota["requests"] += 1
+    quota["tokens"] += estimated_total
+    quota["request_times"].append(now_ts)
+    quota["token_events"].append({
+        "at": now_ts, "input_tokens": estimated_input, "total_tokens": estimated_total,
+    })
+    write_state(state, state_path)
+    return (now_ts, estimated_input, estimated_total), ""
+
+
+def _record_gemini_usage(state, request_time, actual_input, actual_total, state_path):
+    quota = state.get("gemini_quota") or {}
+    event = next((item for item in reversed(quota.get("token_events") or [])
+                  if float(item.get("at") or 0) == float(request_time)), None)
+    if event is not None:
+        reserved_total = max(0, int(event.get("total_tokens") or 0))
+        quota["tokens"] = max(0, int(quota.get("tokens") or 0) + int(actual_total) - reserved_total)
+        event["input_tokens"] = max(0, int(actual_input))
+        event["total_tokens"] = max(0, int(actual_total))
+    else:
+        quota["tokens"] = max(0, int(quota.get("tokens") or 0) + int(actual_total))
+    if quota["tokens"] >= GEMINI_DAILY_TOKEN_LIMIT:
+        quota["disabled"] = True
+        quota["disabled_reason"] = "daily_tokens"
+    write_state(state, state_path)
+
+
+def _pause_gemini_for_day(state, now, reason, state_path):
+    quota = _gemini_quota(state, now)
+    quota["disabled"] = True
+    quota["disabled_reason"] = str(reason or "api_unavailable")
+    write_state(state, state_path)
+
+
+def _gemini_generate(prompt, *, api_key, opener=urllib.request.urlopen):
+    url = "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % GEMINI_MODEL
+    body = json.dumps({
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "temperature": 0,
+            "maxOutputTokens": GEMINI_MAX_OUTPUT_TOKENS,
+            "responseMimeType": "application/json",
+        },
+    }, ensure_ascii=False).encode("utf-8")
+    request = urllib.request.Request(
+        url, data=body, method="POST",
+        headers={"x-goog-api-key": api_key, "Content-Type": "application/json",
+                 "User-Agent": "gaemiGTP-news/1.0"},
+    )
+    try:
+        with opener(request, timeout=30) as response:
+            data = json.load(response)
+    except urllib.error.HTTPError as exc:
+        detail = ""
+        try:
+            detail = exc.read(1200).decode("utf-8", "replace")
+        except Exception:
+            pass
+        raise GeminiAPIError(exc.code, detail) from None
+    candidates = data.get("candidates") or []
+    parts = ((candidates[0].get("content") or {}).get("parts") or []) if candidates else []
+    output = "\n".join(str(part.get("text") or "") for part in parts if part.get("text"))
+    if not output.strip():
+        raise RuntimeError("gemini_empty_response")
+    usage = data.get("usageMetadata") or {}
+    prompt_tokens = int(usage.get("promptTokenCount") or 0)
+    total_tokens = int(usage.get("totalTokenCount") or (
+        prompt_tokens + int(usage.get("candidatesTokenCount") or 0)
+        + int(usage.get("thoughtsTokenCount") or 0)
+    ))
+    return output.strip(), prompt_tokens, total_tokens
+
+
+def _parse_gemini_wire_output(output, expected_ids):
+    parsed = json.loads(str(output or "").strip())
+    entries = parsed.get("items") if isinstance(parsed, dict) else parsed
+    if not isinstance(entries, list):
+        raise RuntimeError("gemini_json_items_missing")
+    result = {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        row_id = str(entry.get("id") or "").strip()
+        title = clean(entry.get("title") or "")
+        keyword = clean(entry.get("headline_keyword") or "").lstrip("#").strip()
+        if row_id in expected_ids and title and keyword and row_id not in result:
+            result[row_id] = {"title": title[:200], "headline_keyword": keyword[:60]}
+    if set(result) != set(expected_ids):
+        raise RuntimeError("gemini_incomplete_batch")
+    return result
+
+
+def _google_wire_fallback(rows, fallback_translator):
+    texts = [row["title_en"] for row in rows]
+    translations, provider = fallback_translator(texts)
+    if len(translations) != len(rows) or not all(str(value or "").strip() for value in translations):
+        raise RuntimeError("google_fallback_bad_response")
+    return {
+        row["id"]: {
+            "title": str(translation).strip()[:200],
+            "headline_keyword": "",
+            "provider": provider,
+        }
+        for row, translation in zip(rows, translations)
+    }, provider
+
+
+def translate_gemini_wire(rows, *, state, now, state_path=STATE_PATH,
+                          fallback_translator=translate_google_only, api_key=None,
+                          opener=urllib.request.urlopen):
+    """Faithfully translate each title and separately create one concise headline-style keyword."""
+    api_key = (api_key or os.environ.get("GEMINI_API_KEY", "")).strip()
+    if not api_key:
+        return _google_wire_fallback(rows, fallback_translator)
+
+    results, providers = {}, []
+    for offset in range(0, len(rows), GEMINI_BATCH_SIZE):
+        batch = rows[offset:offset + GEMINI_BATCH_SIZE]
+        input_items = [{"id": row["id"], "title": row["title_en"]} for row in batch]
+        prompt = (
+            "각 영어 제목을 한국 경제 뉴스 기사체로 충실히 번역해. 제목은 요약하거나 줄이지 말고 "
+            "원문의 사실·발언자·수치·단위를 보존해. 별도 headline_keyword는 핵심 사건을 한눈에 알 수 있는 "
+            "짧은 헤드라인형 문구(대략 12~32자) 하나로 만들어. 지표는 지표명과 국가·만기를 살리고, "
+            "실제·예상·이전 수치의 의미를 혼동하지 말며 근거 없는 상승·하락이나 원인을 만들지 마. "
+            "해시태그·설명은 금지. 아래 id를 유지한 JSON만 반환해: "
+            "{\"items\":[{\"id\":\"...\",\"title\":\"번역 제목\",\"headline_keyword\":\"짧은 헤드라인\"}]}. "
+            "입력=" + json.dumps({"items": input_items}, ensure_ascii=False, separators=(",", ":"))
+        )
+        reservation, blocked_reason = _reserve_gemini_request(state, now, prompt, state_path)
+        if reservation is None:
+            fallback_rows, provider = _google_wire_fallback(batch, fallback_translator)
+            results.update(fallback_rows)
+            providers.append(provider)
+            print("[us-macro-news] gemini_fallback reason=%s" % blocked_reason, flush=True)
+            continue
+
+        request_time, estimated_input, estimated_total = reservation
+        try:
+            output, actual_input, actual_total = _gemini_generate(
+                prompt, api_key=api_key, opener=opener
+            )
+            _record_gemini_usage(
+                state, request_time,
+                actual_input or estimated_input,
+                actual_total or estimated_total,
+                state_path,
+            )
+            parsed = _parse_gemini_wire_output(output, {row["id"] for row in batch})
+            for row in batch:
+                generated = parsed[row["id"]]
+                results[row["id"]] = {
+                    "title": generated["title"],
+                    "headline_keyword": generated["headline_keyword"],
+                    "provider": "gemini",
+                }
+            providers.append("gemini")
+        except GeminiAPIError as exc:
+            if exc.status in (401, 403, 404, 429):
+                _pause_gemini_for_day(state, now, "http_%d" % exc.status, state_path)
+            fallback_rows, provider = _google_wire_fallback(batch, fallback_translator)
+            results.update(fallback_rows)
+            providers.append(provider)
+            print("[us-macro-news] gemini_fallback reason=http_%d" % exc.status, flush=True)
+        except Exception as exc:
+            fallback_rows, provider = _google_wire_fallback(batch, fallback_translator)
+            results.update(fallback_rows)
+            providers.append(provider)
+            print("[us-macro-news] gemini_fallback reason=%s" % type(exc).__name__, flush=True)
+
+    return results, "+".join(dict.fromkeys(providers)) if providers else "google"
 
 
 def read_state(path=STATE_PATH):
@@ -388,15 +637,12 @@ def duplicate_of_own(row, releases):
 
 
 def wire_translation_allowed(row, now):
-    """Allow only fresh FinancialJuice headlines published inside the current 18:00-08:00 KST session."""
+    """Allow FinancialJuice headlines at any hour only if published within the last 15 minutes."""
     if row.get("source") != "FinancialJuice":
         return True
     if now.tzinfo is None:
         now = now.replace(tzinfo=dt.timezone.utc)
     now_utc = now.astimezone(dt.timezone.utc)
-    local_now = now_utc.astimezone(SEOUL_TZ)
-    if not (local_now.hour >= 18 or local_now.hour < 8):
-        return False
     try:
         published = dt.datetime.fromisoformat(str(row.get("published_at") or "").replace("Z", "+00:00"))
     except ValueError:
@@ -404,16 +650,12 @@ def wire_translation_allowed(row, now):
     if published.tzinfo is None:
         published = published.replace(tzinfo=dt.timezone.utc)
     published_utc = published.astimezone(dt.timezone.utc)
-    session_date = local_now.date() if local_now.hour >= 18 else local_now.date() - dt.timedelta(days=1)
-    session_start = dt.datetime.combine(
-        session_date, dt.time(18, 0), tzinfo=SEOUL_TZ
-    ).astimezone(dt.timezone.utc)
-    return (session_start <= published_utc <= now_utc
-            and now_utc - published_utc <= WIRE_MAX_TRANSLATION_LAG)
+    return published_utc <= now_utc and now_utc - published_utc <= WIRE_MAX_TRANSLATION_LAG
 
 
 def run(now=None, *, collector=collect, translator=translate, wire_translator=translate_google_only,
-        upload=upload_json, state_path=STATE_PATH, page_fetcher=fetch, econ_path=ECON_STATE_PATH):
+        gemini_translator=None, upload=upload_json, state_path=STATE_PATH,
+        page_fetcher=fetch, econ_path=ECON_STATE_PATH):
     now = now or dt.datetime.now(dt.timezone.utc)
     state = read_state(state_path)
     # Legacy local budgets could block Google before its Cloud quota was checked.
@@ -485,12 +727,25 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
             for row in todo:
                 row.pop("summary_en", None)
 
+    wire_gemini_results = None
     if wire_texts:
         try:
-            wire_korean, wire_provider = wire_translator(wire_texts)
+            if gemini_translator is not None:
+                wire_gemini_results, wire_provider = gemini_translator(
+                    wire_fresh, state=state, now=now, state_path=state_path,
+                    fallback_translator=wire_translator
+                )
+                if not isinstance(wire_gemini_results, dict) or any(
+                    row["id"] not in wire_gemini_results
+                    or not wire_gemini_results[row["id"]].get("title")
+                    for row in wire_fresh
+                ):
+                    raise RuntimeError("gemini_wire_result_missing")
+            else:
+                wire_korean, wire_provider = wire_translator(wire_texts)
             wire_ok = True
         except Exception as exc:
-            errors.append("google=" + (str(exc) or type(exc).__name__))
+            errors.append("wire=" + (str(exc) or type(exc).__name__))
 
     if errors:
         print("[us-macro-news] translate_partial_error=" + ";".join(errors), flush=True)
@@ -507,8 +762,22 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
             # Official release summaries keep the translation as it is (no 해요체).
             row["summary"] = text[:900]
     if wire_ok:
-        for row, text in zip(wire_fresh, wire_korean):
-            row["title"] = text[:200]
+        if wire_gemini_results is not None:
+            for row in wire_fresh:
+                generated = wire_gemini_results[row["id"]]
+                row["title"] = str(generated["title"]).strip()[:200]
+                headline_keyword = clean(generated.get("headline_keyword") or "")
+                if headline_keyword:
+                    row["headline_keyword"] = headline_keyword[:60]
+                    row["headline_keyword_generated_at"] = now.isoformat()
+                else:
+                    row.pop("headline_keyword", None)
+                    row.pop("headline_keyword_generated_at", None)
+                row["translation_provider"] = generated.get("provider") or wire_provider
+        else:
+            for row, text in zip(wire_fresh, wire_korean):
+                row["title"] = text[:200]
+                row["translation_provider"] = wire_provider
 
     published_fresh = (other_fresh if other_ok else []) + (wire_fresh if wire_ok else [])
     items = sorted(items + published_fresh, key=lambda r: r["published_at"], reverse=True)[:KEEP_ITEMS]
@@ -527,7 +796,7 @@ def main():
     if app_root not in sys.path:
         sys.path.insert(0, app_root)
     try:
-        run()
+        run(gemini_translator=translate_gemini_wire)
     except Exception as exc:
         print("[us-macro-news] failed=" + type(exc).__name__, flush=True)
         return 1
