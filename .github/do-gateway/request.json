@@ -1,3 +1,5 @@
 {
-  "operation": "stop-us-macro-news"
+  "operation": "logs",
+  "unit": "gaemigtp-us-macro-news.service",
+  "lines": 300
 }
