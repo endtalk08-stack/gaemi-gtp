@@ -16,6 +16,9 @@ test('headline ticker shows only fresh FinancialJuice keywords, with translated-
     { source: 'FinancialJuice', category: '속보', title: '노르웨이 CPI 전년비 실제 3.3%',
       title_en: 'Norway CPI YoY Actual 3.3% (Forecast 3.3%, Previous 3.6%)',
       headline_keyword: '노르웨이 CPI 발표', url, published_at: new Date(now - 90_000).toISOString() },
+    { source: 'FinancialJuice', category: '속보', title: 'WASDE 면화 최종 재고량 실제 300만',
+      title_en: 'WASDE Cotton Final Stocks Actual 3.0M (Forecast 3.4M, Previous 3.7M)',
+      headline_keyword: 'WASDE 면화 재고 발표', url, published_at: new Date(now - 80_000).toISOString() },
     { source: '연준', category: '연준', title: '연준 발언', url, published_at: new Date(now - 30_000).toISOString() },
     { source: 'FinancialJuice', category: '시장', title: '시장 분류 기사',
       headline_keyword: '시장 기사 키워드', url, published_at: new Date(now - 30_000).toISOString() },
@@ -43,6 +46,14 @@ test('/news/headlines reads MACROFEED and exposes the short headline text', asyn
           headline_keyword: '영국 3년물 국채 수익률 상승',
           url, published_at: new Date(now - 60_000).toISOString(),
           translated_at: new Date(now - 25_000).toISOString(),
+        },
+        {
+          id: 'g'.repeat(16), source: 'FinancialJuice', category: '속보',
+          title: 'WASDE 면화 최종 재고량 실제 300만',
+          title_en: 'WASDE Cotton Final Stocks Actual 3.0M (Forecast 3.4M, Previous 3.7M)',
+          headline_keyword: 'WASDE 면화 재고 발표',
+          url, published_at: new Date(now - 40_000).toISOString(),
+          translated_at: new Date(now - 35_000).toISOString(),
         },
         {
           id: 'c'.repeat(16), source: 'FinancialJuice', category: '속보',
@@ -85,6 +96,13 @@ test('macro news hides stored global indicator releases but preserves own calend
       translated_at: new Date(now - 110_000).toISOString(),
     },
     {
+      id: '7'.repeat(16), source: 'FinancialJuice', category: '속보',
+      title_en: 'WASDE Cotton Final Stocks Actual 3.0M (Forecast 3.4M, Previous 3.7M)',
+      title: 'WASDE 면화 최종 재고량 실제 300만',
+      url, published_at: new Date(now - 90_000).toISOString(),
+      translated_at: new Date(now - 80_000).toISOString(),
+    },
+    {
       id: 'f'.repeat(16), source: 'FinancialJuice', category: '속보',
       title_en: 'Fed signals rates will remain higher for longer',
       title: '연준, 고금리 장기화 시사', headline_keyword: '고금리 장기화 시사',
@@ -110,7 +128,7 @@ test('macro news hides stored global indicator releases but preserves own calend
   const data = await response.json();
   assert.equal(data.items.length, 2);
   assert.deepEqual(data.items.map(item => item.source).sort(), ['FinancialJuice', '개미지티피']);
-  assert.ok(data.items.every(item => !/Norway CPI|UK 3-year Gilt/i.test(item.title_en)));
+  assert.ok(data.items.every(item => !/Norway CPI|UK 3-year Gilt|WASDE Cotton/i.test(item.title_en)));
 });
 
 test('FinancialJuice detail keeps the translated title and shows AI keyword as related issue only', async () => {
