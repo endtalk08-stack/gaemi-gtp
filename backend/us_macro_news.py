@@ -159,6 +159,67 @@ ORDER_IMBALANCE_POST = re.compile(
     re.I)
 
 
+# Structured economic-data releases are noise in the translated breaking-news feed.
+# Apply across every country; preserve commentary, policy statements and market reaction stories.
+WIRE_INDICATOR_TERMS = re.compile(
+    r"\b(?:consumer price(?:s)?(?: index)?|cpi|hicp|producer price(?:s)?(?: index)?|ppi|pce|gdp|pmi|ism|"
+    r"inflation|retail sales|trade balance|balance of trade|exports?|imports?|industrial production|industrial output|"
+    r"manufacturing production|factory orders|durable goods|jobless claims|unemployment(?: rate)?|payrolls?|"
+    r"employment (?:change|rate)|wage growth|average earnings|hourly earnings|average weekly earnings|"
+    r"labor force|labour force|job openings|vacancies|adp|jolts|challenger layoffs|"
+    r"consumer confidence|consumer sentiment|business confidence|economic sentiment|"
+    r"housing starts|building permits|home sales|house prices?|house price index|current account|"
+    r"budget balance|fiscal balance|budget deficit|government borrowing|public sector net borrowing|"
+    r"interest rates?|policy rates?|cash rates?|repo rates?|bank rates?|refinancing rates?|deposit rates?|lending rates?|"
+    r"bid[- ]to[- ]cover|bond yields?|gilt yields?|treasury yields?|auction yields?|government bond yields?|"
+    r"retail price index|rpi|industrial orders|capacity utilization|capacity utilisation|"
+    r"business inventories|wholesale inventories|vehicle sales|auto sales|car sales|"
+    r"construction output|construction pmi|services pmi|manufacturing pmi|purchasing managers(?:'|’) index|"
+    r"zew|ifo|gfk|sentix|empire state|philadelphia fed|philly fed|chicago pmi|"
+    r"effective fed funds rate|secured overnight financing rate|sofr|sonia|euribor|tonar)\b|"
+    r"소비자물가(?:지수)?|생산자물가(?:지수)?|국내총생산|경제성장률|구매관리자지수|실업수당|실업률|비농업고용|고용지표|고용변화|"
+    r"평균임금|시간당임금|임금상승률|소매판매|무역수지|수출|수입|산업생산|공장주문|내구재|소비자신뢰|소비자심리|"
+    r"기업신뢰|경기심리|주택착공|건축허가|주택판매|경상수지|재정수지|재정적자|기준금리|정책금리|현금금리|레포금리|"
+    r"국채입찰|국채수익률|국채금리|낙찰금리|입찰수요|채권수익률|산업주문|설비가동률|자동차판매|건설생산",
+    re.I,
+)
+WIRE_RELEASE_NUMBER = re.compile(r"[-+]?\d[\d,]*(?:\.\d+)?\s*(?:%|[kmb]|bn|mn|billion|million|thousand)?", re.I)
+WIRE_RELEASE_ACTUAL = re.compile(r"\bactual(?:\s+(?:value|result))?\b|실제(?:치)?|발표치|확정치", re.I)
+WIRE_RELEASE_COMPARISON = re.compile(
+    r"\b(?:vs|versus)\.?\s*.{0,100}\b(?:forecast|previous|prior|expected|consensus)\b|"
+    r"\b(?:forecast|previous|prior|expected|consensus)\b.{0,100}\b(?:vs|versus)\.?\s*|"
+    r"\b(?:vs|versus)\.?\s*.{0,50}[-+]?\d|(?:예상치|이전치|직전치|예상|이전)\s*[:：]?\s*[-+]?\d",
+    re.I,
+)
+WIRE_RELEASE_PERIOD = re.compile(
+    r"\b(?:yoy|mom|qoq|y/y|m/m|q/q|year[- ]on[- ]year|month[- ]on[- ]month|quarter[- ]on[- ]quarter)\b|"
+    r"전년비|전월비|전분기비|전년동기|전월대비|전분기대비", re.I,
+)
+WIRE_RELEASE_EDITION = re.compile(
+    r"\b(?:final|flash|preliminary|prelim|advance|seasonally adjusted)\b|최종|잠정|예비|속보치", re.I,
+)
+WIRE_DAILY_FIXING = re.compile(
+    r"\b(?:effective fed funds rate|secured overnight financing rate|sofr|sonia|euribor|tonar)\b.*\bvs\.?\s+.*\d",
+    re.I,
+)
+
+
+def economic_indicator_release(row):
+    """True only for structured economic-data releases in the FinancialJuice wire feed."""
+    if row.get("source") != "FinancialJuice":
+        return False
+    for key in ("title_en", "title"):
+        title = clean(row.get(key) or "")
+        title = re.sub(r"^\s*FinancialJuice:\s*", "", title, flags=re.I)
+        if not title or not WIRE_INDICATOR_TERMS.search(title) or not WIRE_RELEASE_NUMBER.search(title):
+            continue
+        if (WIRE_DAILY_FIXING.search(title) or WIRE_RELEASE_ACTUAL.search(title)
+                or WIRE_RELEASE_COMPARISON.search(title) or WIRE_RELEASE_PERIOD.search(title)
+                or WIRE_RELEASE_EDITION.search(title)):
+            return True
+    return False
+
+
 def statistical_post(row):
     if row.get("source") != "FinancialJuice":
         return False
@@ -212,7 +273,7 @@ def parse_feed(raw, source, category, rule, now, summary=False):
         if not title or now - published > max_age or published > now + dt.timedelta(hours=1):
             continue
         wire_row = {"source": source, "title_en": title}
-        if statistical_post(wire_row) or local_wire_post(wire_row):
+        if statistical_post(wire_row) or local_wire_post(wire_row) or economic_indicator_release(wire_row):
             continue
         if rule == "rules":
             # The rule labels stay on the row
@@ -640,7 +701,7 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
     state.pop("translate_budget", None)
     items = [row for row in state.get("items") or [] if isinstance(row, dict) and row.get("id")]
     before_filter = len(items)
-    items = [row for row in items if not statistical_post(row) and not local_wire_post(row)]
+    items = [row for row in items if not statistical_post(row) and not local_wire_post(row) and not economic_indicator_release(row)]
     removed_wire_posts = before_filter != len(items)
     known = {row["id"] for row in items}
     # An old FinancialJuice row moves to 속보 (its old 소분류 is kept as rule_category).
@@ -659,7 +720,7 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
             continue
         if not wire_translation_allowed(row, now):
             continue
-        if statistical_post(row) or local_wire_post(row):
+        if statistical_post(row) or local_wire_post(row) or economic_indicator_release(row):
             continue
         key = row.get("repeat_key")
         if row["id"] in known or row["id"] in seen or (key and key in recent_keys) or duplicate_of_own(row, releases):

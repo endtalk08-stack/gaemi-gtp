@@ -1,3 +1,4 @@
+import { isFinancialJuiceIndicatorRelease } from '../../_lib/financialjuice-filter.js';
 // Cloudflare Pages: US macro and FinancialJuice news, with the wire's translated title
 // and separately generated headline keyword read from R2.
 // written to R2 by the DigitalOcean job backend/us_macro_news.py. Read-only.
@@ -226,7 +227,7 @@ function earningsIssues(raw) {
 }
 
 function cleanItem(raw, names) {
-  if (statisticalPost(raw)) return null;
+  if (statisticalPost(raw) || isFinancialJuiceIndicatorRelease(raw)) return null;
   const own = raw?.source === OWN_SOURCE;
   // Fed's title-free two-sentence summary is passed through the existing title field
   // only for compatibility with the current news widget; the UI renders it body-only.

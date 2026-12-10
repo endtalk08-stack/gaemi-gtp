@@ -1,5 +1,6 @@
 """Wire-headline filters, labels, repeats and 15-minute freshness."""
 import datetime as dt
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -213,6 +214,78 @@ class IndicatorMeaningTests(unittest.TestCase):
             self.assertEqual((labels["keyword"], labels["issues"][0]), (tag, "#" + tag), title)
         same = news_rules.classify("US Durable Goods Revised Actual 0.2% (Forecast 0.2%, Previous 0.2%)")
         self.assertEqual(same["keyword"], "")
+
+
+class GlobalIndicatorReleaseFilterTests(unittest.TestCase):
+    def test_structured_indicator_releases_from_all_countries_are_skipped_before_google(self):
+        excluded = (
+            "Norway CPI YoY Actual 3.3% (Forecast 3.3%, Previous 3.6%)",
+            "Germany HICP Final MoM Actual -0.6% (Forecast -0.6%, Previous -0.6%)",
+            "Germany Exports MoM Actual -2.1% (Forecast 0.3%, Previous 2.0%)",
+            "Turkey Weekly Repo Rate Actual 36% (Forecast 36%, Previous 36.00%)",
+            "UK 3-year Gilt Bid-to-Cover Actual 3.24 (Forecast -, Previous 3.42)",
+            "UK 3-year Gilt Yield Actual 4.852% (Forecast -, Previous 4.463%)",
+            "Switzerland Interest Rate Actual 0% (Forecast 0%, Previous 0.00%)",
+            "US Continuing Jobless Claims Actual 1.661M (Forecast 1.71M, Previous 1.73M)",
+            "US Supercore CPI YoY: 3.79%",
+            "US Effective Fed Funds Rate: Dec 9 3.89% vs Dec 8 3.89%",
+        )
+        retained = (
+            "SNB Governor says Swiss inflation pressure remains moderate",
+            "SNB: Swiss GDP growth forecast at 1.5% for 2027",
+            "Fed signals rates will remain higher for longer",
+            "US CPI rises more than expected, lifting Treasury yields",
+            "NVIDIA announces new product launch $NVDA",
+        )
+        raw = rss(*(excluded + retained))
+        rows = job.parse_feed(raw, "FinancialJuice", "속보", "rules", NOW)
+        self.assertCountEqual([row["title_en"] for row in rows],
+                              [job.news_rules.strip_title(title) for title in retained])
+
+        calls, uploads = [], []
+        def google_one_at_a_time(texts):
+            self.assertEqual(len(texts), 1)
+            calls.append(texts[0])
+            return ["번역: " + texts[0]], "google"
+        state_path = Path(tempfile.mkdtemp()) / "state.json"
+        result = job.run(
+            NOW, collector=lambda now: job.parse_feed(raw, "FinancialJuice", "속보", "rules", now),
+            wire_translator=google_one_at_a_time,
+            upload=lambda payload, key: uploads.append(payload),
+            state_path=state_path,
+        )
+        self.assertEqual(result["status"], "published")
+        self.assertEqual(len(calls), len(retained))
+        self.assertEqual(len(uploads[0]["items"]), len(retained))
+
+    def test_old_saved_indicator_releases_are_pruned_without_touching_other_wire_news(self):
+        state_path = Path(tempfile.mkdtemp()) / "state.json"
+        published = NOW.isoformat()
+        release = {
+            "id": "a" * 16, "source": "FinancialJuice", "category": "속보",
+            "title_en": "Germany HICP Final MoM Actual -0.6% (Forecast -0.6%, Previous -0.6%)",
+            "title": "독일 HICP 최종 전월비 실제 -0.6%",
+            "url": "https://www.financialjuice.com/News/1", "published_at": published,
+            "want_summary": False,
+        }
+        commentary = {
+            "id": "b" * 16, "source": "FinancialJuice", "category": "속보",
+            "title_en": "SNB Governor says Swiss inflation pressure remains moderate",
+            "title": "스위스 중앙은행 총재, 물가 압력 완만하다고 발언",
+            "url": "https://www.financialjuice.com/News/2", "published_at": published,
+            "want_summary": False,
+        }
+        state_path.write_text(json.dumps({"items": [release, commentary]}), encoding="utf-8")
+        uploads = []
+        result = job.run(
+            NOW, collector=lambda now: [],
+            upload=lambda payload, key: uploads.append(payload),
+            state_path=state_path,
+        )
+        self.assertEqual(result["status"], "published")
+        self.assertEqual([row["id"] for row in uploads[0]["items"]], ["b" * 16])
+        saved = json.loads(state_path.read_text(encoding="utf-8"))
+        self.assertEqual([row["id"] for row in saved["items"]], ["b" * 16])
 
 if __name__ == "__main__":
     unittest.main()

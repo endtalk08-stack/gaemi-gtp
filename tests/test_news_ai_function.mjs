@@ -272,7 +272,7 @@ test('code-generated stock earnings news shows one consolidated issue keyword on
   assert.deepEqual(issueFor('7123456789abcdef'), ['매출 예상치 2.0% 상회']);
 });
 
-test('FinancialJuice only: extract factual issues, never drop an article or fall back to old tags', async () => {
+test('FinancialJuice: hide structured indicator releases and preserve other factual issue extraction', async () => {
   const { onRequestGet: macro } = await import('../functions/news/macro/us.js');
   const cases = [
   [
@@ -354,9 +354,14 @@ test('FinancialJuice only: extract factual issues, never drop an article or fall
   items.push({...base,id:'eeeeeeeeeeeeeeee',source:'개미지티피',category:'지표',title_en:'Unmatched own headline',url:''});
   const env={DATA_R2:{get:async key=>key==='news/stocks/us/MACROFEED.json'?{json:async()=>({ok:true,items})}:null}};
   const body=await(await macro({env})).json();
-  assert.equal(body.items.length,items.length);
+  const filteredIndicatorIndexes = new Set([4, 5, 10]);
+  assert.equal(body.items.length, items.length - filteredIndicatorIndexes.size);
   for(let i=0;i<cases.length;i++){
     const row=body.items.find(r=>r.id==='macro:'+items[i].id);
+    if (filteredIndicatorIndexes.has(i)) {
+      assert.equal(row, undefined, 'structured US indicator release should not appear in translated wire news');
+      continue;
+    }
     const issue=cases[i][1];
     assert.equal(row.keyword,issue);
     assert.deepEqual(row.issues,issue?[issue]:[]);
