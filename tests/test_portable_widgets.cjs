@@ -830,6 +830,31 @@ test('daily TradingView chart drags from its invisible top-left hotspot to the l
   dom.window.close(); next.dom.window.close();
 });
 
+test('left sidebar header shows LIVE while the real-time section is selected and restores section labels', () => {
+  const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url: 'https://example.test', runScripts: 'outside-only' });
+  const w = dom.window;
+  w.eval(readFileSync('frontend/shell/left-sidebar-home/left-sidebar-home.js', 'utf8'));
+  const title = w.document.querySelector('.left-sidebar-home__title');
+  const menuToggle = w.document.querySelector('[data-left-sidebar-home-menu-toggle]');
+  const home = w.GaemiGTPSidebarHome;
+
+  assert.equal(title.textContent, 'gaemiGTP');
+  home.showSection('market');
+  assert.equal(title.textContent, 'LIVE', 'the broadcast-facing header replaces the gaemiGTP brand on the real-time page');
+  assert.equal(menuToggle.getAttribute('aria-label'), 'LIVE 메뉴');
+  assert.equal(menuToggle.getAttribute('title'), 'LIVE 메뉴');
+  assert.equal(w.document.getElementById('leftMarketSidebar').parentElement.id, 'leftSidebarHomeSectionContent');
+
+  home.showSection('context');
+  assert.equal(title.textContent, '관심종목');
+  home.showSection('plugin');
+  assert.equal(title.textContent, '플러그인');
+  home.showSection('home');
+  assert.equal(title.textContent, 'gaemiGTP');
+  assert.equal(menuToggle.getAttribute('aria-label'), 'gaemiGTP 메뉴');
+  dom.window.close();
+});
+
 test('news and schedule share the same header, and collapsing news preserves its mounted body and controls', async () => {
   const dom = new JSDOM(readFileSync('frontend/index.html','utf8'), {url:'https://example.test',runScripts:'outside-only'});
   const w=dom.window; w.setInterval=()=>0; w.fetch=async()=>({ok:false});
