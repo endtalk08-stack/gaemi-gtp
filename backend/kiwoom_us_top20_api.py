@@ -173,8 +173,9 @@ def _get_us_industry_etf_quotes(background=False):
     from backend.providers.kiwoom_us_industries import ETF_TICKERS, fetch_us_etf_quotes
     def current_ticks():
         return {quote["symbol"]: quote for quote in _etf_snapshot()
-                if not quote["stale"] and (quote["change_pct"] is not None
-                    or quote.get("market_session") == "after_hours_close")}
+                if not quote.get("stale")
+                and type(quote.get("price")) in (int, float)
+                and math.isfinite(quote["price"]) and quote["price"] > 0}
 
     live = current_ticks()
     fallback = {}
