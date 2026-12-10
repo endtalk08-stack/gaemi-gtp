@@ -538,7 +538,7 @@ body.gaemi-widget-dragging .central-widget-card--tv-chart iframe { pointer-event
   width: min(100%, var(--daily-chart-width, 360px));
   max-width: 100%;
   min-width: 0;
-  height: var(--daily-chart-height, 320px);
+  height: var(--daily-chart-height, 244px);
   min-height: 180px;
   max-height: 1400px;
   align-self: start;
@@ -552,27 +552,16 @@ body.gaemi-widget-dragging .central-widget-card--tv-chart iframe { pointer-event
   grid-row: auto;
   max-width: 100%;
 }
-.central-widget-card--tv-daily > .central-widget-card__daily-drag {
-  position: absolute;
-  inset: 0 30px auto 0;
-  height: 26px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 8px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--gtp-muted);
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-  z-index: 2;
-}
-.central-widget-card--tv-daily > .central-widget-card__daily-drag:active { cursor: grabbing; }
 .central-widget-card--tv-daily > .tradingview-widget-container {
-  inset: 26px 0 12px;
-  height: auto;
+  inset: 0;
+  height: 100%;
   width: 100%;
+}
+.central-widget-card--tv-daily > .central-widget-card__close--overlay {
+  top: 44px;
+  right: 6px;
+  background: rgba(18, 19, 22, .88);
+  border-radius: 6px;
 }
 .central-widget-card--tv-daily .tradingview-widget-container__widget {
   inset: 0;
