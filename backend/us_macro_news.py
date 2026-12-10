@@ -1,19 +1,10 @@
-"""US macro headlines from primary sources, translated to Korean (no AI).
+"""US macro and wire RSS ingestion.
 
-Every few minutes (gaemigtp-us-macro-news.timer):
-
-  Fed / White House / economic-data RSS -> keep market-related items by fixed rules
-  -> the first paragraphs of the official page (the numbers: "Real GDP increased at an
-     annual rate of 4.3 percent ...") -> headline + summary translated -> R2
-     news/stocks/us/MACROFEED.json
-
-Headline and summary are shown as they are, only translated, with the original English
-title and a link to the official page. Sources are US government publications.
-Fed speeches keep the headline only (their first paragraph is usually a greeting).
-Only new headlines are translated, so the free tiers are far more than enough.
-DeepL (DEEPL_API_KEY, 500,000 characters a month free) is tried first; when it
-fails or its monthly limit is used up, Google Translation (GOOGLE_TRANSLATE_API_KEY)
-takes over. Without a working translator nothing is published and new items wait.
+FinancialJuice breaking headlines are translated directly with Google Cloud Translation
+and may publish 24/7. The Google Cloud quota controls the available daily volume.
+Fed RSS handling remains on its existing path. White House and BEA RSS are temporarily
+paused while their future AI-summary workflow is prepared. The dedicated Fed AI worker
+is separate and is not changed here.
 """
 from __future__ import annotations
 
@@ -66,18 +57,16 @@ MARKET = re.compile(
     r"ai|deal|agreement|deregulat\w*|regulat\w*|shutdown|minerals?|rare earth)\b", re.I)
 
 WIRE_CATEGORY = "속보"   # FinancialJuice rows; the rule label is kept as rule_category
+PAUSED_RSS_SOURCES = frozenset({"백악관", "美 경제분석국"})
 
 # (source label, widget category, feed url, rule, add a summary from the page)
-# rule "rules": backend/news_rules.py decides whether to keep a headline and its 소분류.
+# White House and BEA feeds are paused until their AI-summary workflow is ready.
+# Fed entries are unchanged; FinancialJuice is translated by Google only.
 FEEDS = [
     ("연준", "연준", "https://www.federalreserve.gov/feeds/press_monetary.xml", "all", True),
     ("연준", "연준", "https://www.federalreserve.gov/feeds/speeches.xml", "all", False),
     ("연준", "연준", "https://www.federalreserve.gov/feeds/testimony.xml", "all", False),
-    ("백악관", "정책", "https://www.whitehouse.gov/presidential-actions/feed/", "skip", True),
-    ("백악관", "정책", "https://www.whitehouse.gov/news/feed/", "market", True),
-    ("백악관", "정책", "https://www.whitehouse.gov/briefings-statements/feed/", "market", True),
-    ("美 경제분석국", "지표", "https://apps.bea.gov/rss/rss.xml", "all", True),
-    # Owner 2026-12-06: every FinancialJuice headline goes to 대분류 속보 (no 소분류); the other feeds stay as they are.
+    # Every FinancialJuice headline goes to 대분류 속보 (no 소분류).
     ("FinancialJuice", WIRE_CATEGORY, "https://www.financialjuice.com/feed.ashx?xy=rss", "rules", False),
 ]
 
@@ -293,7 +282,7 @@ def translate_google(texts, *, api_key=None, opener=urllib.request.urlopen):
 
 
 def translate(texts, *, providers=(("deepl", translate_deepl), ("google", translate_google))):
-    """DeepL first; Google when DeepL fails (e.g. monthly limit, HTTP 456). Returns (texts, provider)."""
+    """Existing DeepL-first translator retained for non-wire callers (including TradingView)."""
     errors = []
     for name, provider in providers:
         try:
@@ -301,6 +290,11 @@ def translate(texts, *, providers=(("deepl", translate_deepl), ("google", transl
         except Exception as exc:
             errors.append(str(exc) or type(exc).__name__)
     raise RuntimeError("all_translators_failed:" + ",".join(errors))
+
+
+def translate_google_only(texts):
+    """FinancialJuice headlines use Google directly; never call the exhausted DeepL key."""
+    return translate_google(texts), "google"
 
 
 def read_state(path=STATE_PATH):
@@ -390,24 +384,12 @@ def duplicate_of_own(row, releases):
 
 
 def wire_translation_allowed(row, now):
-    """Only FinancialJuice: translate 18:00–08:00 KST, for articles published in that window."""
-    if row.get("source") != "FinancialJuice":
-        return True
-    kst = dt.timezone(dt.timedelta(hours=9))
-    def in_window(when):
-        hour = when.astimezone(kst).hour
-        return hour >= 18 or hour < 8
-    if not in_window(now):
-        return False
-    try:
-        published = dt.datetime.fromisoformat(row["published_at"].replace("Z", "+00:00"))
-        return published.tzinfo is not None and in_window(published)
-    except (KeyError, TypeError, ValueError, AttributeError):
-        return False
+    """FinancialJuice may be translated 24/7; parse_feed separately enforces its 6-hour freshness."""
+    return True
 
 
-def run(now=None, *, collector=collect, translator=translate, upload=upload_json, state_path=STATE_PATH,
-        page_fetcher=fetch, econ_path=ECON_STATE_PATH):
+def run(now=None, *, collector=collect, translator=translate, wire_translator=translate_google_only,
+        upload=upload_json, state_path=STATE_PATH, page_fetcher=fetch, econ_path=ECON_STATE_PATH):
     now = now or dt.datetime.now(dt.timezone.utc)
     state = read_state(state_path)
     # Legacy local budgets could block Google before its Cloud quota was checked.
@@ -429,6 +411,8 @@ def run(now=None, *, collector=collect, translator=translate, upload=upload_json
     recent_keys = {row.get("repeat_key") for row in items if row.get("repeat_key")
                    and now - dt.datetime.fromisoformat(row["published_at"]) <= REPEAT_WINDOW}
     for row in sorted(collector(now), key=lambda r: r["published_at"]):
+        if row.get("source") in PAUSED_RSS_SOURCES:
+            continue
         if not wire_translation_allowed(row, now):
             continue
         if statistical_post(row) or local_wire_post(row):
@@ -441,7 +425,8 @@ def run(now=None, *, collector=collect, translator=translate, upload=upload_json
             recent_keys.add(key)
         fresh.append(row)
     # Published items still waiting for their summary (e.g. pages that failed, or older runs).
-    pending = [row for row in items if row.get("want_summary", row.get("source") != "연준")
+    pending = [row for row in items if row.get("source") not in PAUSED_RSS_SOURCES
+               and row.get("want_summary", row.get("source") != "연준")
                and wire_translation_allowed(row, now)
                and "summary_en" not in row and row.get("summary_tries", 0) < SUMMARY_TRIES
                and now - dt.datetime.fromisoformat(row["published_at"]) <= MAX_AGE]
@@ -452,30 +437,65 @@ def run(now=None, *, collector=collect, translator=translate, upload=upload_json
             write_state(dict(state, items=items), state_path)
         print("[us-macro-news] no_new_items", flush=True)
         return {"status": "unchanged", "new": 0}
-    # Provider APIs enforce their own quotas; DeepL first, Google Cloud as fallback.
+    # FinancialJuice wire headlines are Google-only. Keep the existing translator
+    # unchanged for Fed and any other non-wire callers.
     fresh = [r for r in fresh if r.get("source") != "FinancialJuice"] + sorted(
         [r for r in fresh if r.get("source") == "FinancialJuice"], key=lambda r: r["published_at"], reverse=True)
-    texts = [row["title_en"] for row in fresh] + [row["summary_en"] for row in todo]
-    try:
-        korean, provider = translator(texts) if texts else ([], "none")
-    except Exception as exc:
-        # Untranslated items are not published; they are retried next run.
-        for row in todo:
-            row.pop("summary_en", None)
-        print("[us-macro-news] translate_error=" + str(exc), flush=True)
-        return {"status": "translate_failed", "new": len(fresh)}
-    for row, text in zip(fresh, korean[:len(fresh)]):
-        row["title"] = text[:200]          # headlines stay as translated
-    for row, text in zip(todo, korean[len(fresh):]):
-        # Owner decision 2026-12-04: official releases keep the translation as it is (no 해요체).
-        row["summary"] = text[:900]
-    items = sorted(items + fresh, key=lambda r: r["published_at"], reverse=True)[:KEEP_ITEMS]
+    wire_fresh = [row for row in fresh if row.get("source") == "FinancialJuice"]
+    other_fresh = [row for row in fresh if row.get("source") != "FinancialJuice"]
+    wire_texts = [row["title_en"] for row in wire_fresh]
+    other_texts = [row["title_en"] for row in other_fresh] + [row["summary_en"] for row in todo]
+    wire_korean, other_korean = [], []
+    wire_provider = provider = "none"
+    wire_ok = not wire_texts
+    other_ok = not other_texts
+    errors = []
+
+    if other_texts:
+        try:
+            other_korean, provider = translator(other_texts)
+            other_ok = True
+        except Exception as exc:
+            errors.append("other=" + (str(exc) or type(exc).__name__))
+            # Existing pending summaries will be fetched again on the next run.
+            for row in todo:
+                row.pop("summary_en", None)
+
+    if wire_texts:
+        try:
+            wire_korean, wire_provider = wire_translator(wire_texts)
+            wire_ok = True
+        except Exception as exc:
+            errors.append("google=" + (str(exc) or type(exc).__name__))
+
+    if errors:
+        print("[us-macro-news] translate_partial_error=" + ";".join(errors), flush=True)
+    has_successful_translation = (other_ok and bool(other_texts)) or (wire_ok and bool(wire_texts))
+    if not has_successful_translation and not removed_wire_posts:
+        if any(row.get("summary_tries") for row in pending):
+            write_state(dict(state, items=items), state_path)
+        return {"status": "translate_failed", "new": 0}
+
+    if other_ok:
+        for row, text in zip(other_fresh, other_korean[:len(other_fresh)]):
+            row["title"] = text[:200]
+        for row, text in zip(todo, other_korean[len(other_fresh):]):
+            # Official release summaries keep the translation as it is (no 해요체).
+            row["summary"] = text[:900]
+    if wire_ok:
+        for row, text in zip(wire_fresh, wire_korean):
+            row["title"] = text[:200]
+
+    published_fresh = (other_fresh if other_ok else []) + (wire_fresh if wire_ok else [])
+    items = sorted(items + published_fresh, key=lambda r: r["published_at"], reverse=True)[:KEEP_ITEMS]
     upload({"ok": True, "generated_at": now.isoformat(), "items": items}, OBJECT_KEY)
     state["items"] = items
     write_state(state, state_path)
-    print("[us-macro-news] published new=%d summaries=%d total=%d chars=%d translator=%s" % (
-        len(fresh), len(todo), len(items), sum(len(t) for t in texts), provider), flush=True)
-    return {"status": "published", "new": len(fresh)}
+    translated_texts = (other_texts if other_ok else []) + (wire_texts if wire_ok else [])
+    print("[us-macro-news] published new=%d summaries=%d total=%d chars=%d translator=%s wire_translator=%s" % (
+        len(published_fresh), len(todo) if other_ok else 0, len(items),
+        sum(len(t) for t in translated_texts), provider, wire_provider), flush=True)
+    return {"status": "published", "new": len(published_fresh)}
 
 
 def main():
