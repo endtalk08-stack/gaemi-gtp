@@ -507,8 +507,19 @@
     </button>`;
   }
   const stamp = item => Date.parse(item.published_at) || 0;
+  function listTimestamp(item) {
+    const completionTime = item?.ai?.alpaca ? item.ai_analyzed_at
+      : item.source === 'FinancialJuice' ? item.translated_at : null;
+    const candidates = [completionTime, item.published_at, item.publishedAt, item.pubDate, item.date];
+    for (const value of candidates) {
+      const timestamp = Date.parse(value);
+      if (Number.isFinite(timestamp)) return timestamp;
+    }
+    return -Infinity;
+  }
   function allRows() {
-    return [...currentItems().filter(matches), ...aiItems()].sort((a,b)=>stamp(b)-stamp(a));
+    return [...currentItems().filter(matches), ...aiItems()]
+      .sort((a, b) => listTimestamp(b) - listTimestamp(a));
   }
   function renderAllList() {
     const rows=allRows().slice(0,visible);
