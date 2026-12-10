@@ -92,6 +92,41 @@ class FedNewsTests(unittest.TestCase):
         self.assertEqual(len(result["lines"]), 2)
         self.assertEqual(result["keyword"], "금융안정 위험 감시")
 
+    def test_normalize_extracts_keyword_appended_after_two_sentences(self):
+        result = fed.normalize({
+            "lines": [
+                "보먼 부의장은 감독 체계 개선을 보고했다.",
+                "연준은 스트레스 테스트 규칙을 개정할 계획이라고 밝혔다。",
+                "keyword", ":", "스트레스 테스트 최종 규칙",
+            ],
+        })
+        self.assertEqual(result["lines"], [
+            "보먼 부의장은 감독 체계 개선을 보고했다.",
+            "연준은 스트레스 테스트 규칙을 개정할 계획이라고 밝혔다.",
+        ])
+        self.assertEqual(result["keyword"], "스트레스 테스트 최종 규칙")
+
+    def test_normalize_extracts_keyword_from_single_label_item(self):
+        result = fed.normalize({
+            "lines": [
+                "첫 번째 사실 문장입니다.",
+                "두 번째 사실 문장입니다.",
+                "keyword: 금융안정 감독체계",
+            ],
+        })
+        self.assertEqual(result["keyword"], "금융안정 감독체계")
+        self.assertEqual(len(result["lines"]), 2)
+
+    def test_normalize_rejects_unrecognized_extra_sentence(self):
+        with self.assertRaises(ValueError):
+            fed.normalize({
+                "lines": [
+                    "첫 번째 사실 문장입니다.",
+                    "두 번째 사실 문장입니다.",
+                    "세 번째 사실 문장입니다.",
+                ],
+            })
+
     def test_sentence_split_does_not_split_english_middle_initial(self):
         result = fed.normalize({
             "lines": [
