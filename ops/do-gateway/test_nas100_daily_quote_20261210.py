@@ -1,5 +1,7 @@
 """Read-only check of the exact TradingView NAS100 chart symbol's daily return."""
 import json
+import sys
+sys.path.insert(0, "/opt/gaemigtp-news/app")
 from backend.us_market_ai import tv_quote
 
 symbol = "FOREXCOM:NSXUSD"
