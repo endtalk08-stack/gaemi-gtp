@@ -7,7 +7,9 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 
@@ -85,6 +87,30 @@ def backup_file(source: Path, destination: Path):
         with destination.open("xb") as handle:
             handle.write(source.read_bytes())
         os.chmod(destination, 0o600)
+
+
+def ensure_pdf_parser(temp_root: Path):
+    try:
+        import pypdf  # noqa: F401
+        return
+    except ImportError:
+        pass
+    target = temp_root / "pdf-deps"
+    target.mkdir(mode=0o700)
+    completed = subprocess.run(
+        [
+            sys.executable, "-m", "pip", "install", "--quiet",
+            "--disable-pip-version-check", "--target", str(target), "pypdf>=5,<7",
+        ],
+        capture_output=True, text=True, timeout=90, check=False,
+    )
+    if completed.returncode:
+        raise RuntimeError(
+            "temporary_pypdf_install_failed: " + (completed.stderr or "")[-500:]
+        )
+    sys.path.insert(0, str(target))
+    import pypdf  # noqa: F401
+    print("PDF_PARSER_TEMPORARY=READY", flush=True)
 
 
 def verify_public_api(items):
@@ -169,17 +195,19 @@ def main():
             exact_time="2026-12-09T19:30:00Z",
         )
 
-    bowman_article = fed.fetch_article(BOWMAN_URL)
-    require(bowman_article["url"] == BOWMAN_URL, "bowman_source_url_mismatch")
-    bowman_hash = hashlib.sha256(bowman_article["body"].encode("utf-8")).hexdigest()
-    require(bowman_hash == EXPECTED_BOWMAN_SHA256, "bowman_source_changed_since_20b_test")
-    bowman_article["published_at"] = bowman_event["time"]
+    with tempfile.TemporaryDirectory(prefix="gaemi-fed-publish-") as directory:
+        ensure_pdf_parser(Path(directory))
+        bowman_article = fed.fetch_article(BOWMAN_URL)
+        require(bowman_article["url"] == BOWMAN_URL, "bowman_source_url_mismatch")
+        bowman_hash = hashlib.sha256(bowman_article["body"].encode("utf-8")).hexdigest()
+        require(bowman_hash == EXPECTED_BOWMAN_SHA256, "bowman_source_changed_since_20b_test")
+        bowman_article["published_at"] = bowman_event["time"]
 
-    fomc_article = fed.fetch_press_conference_transcript(fomc_event)
-    require(fomc_article["url"] == FOMC_URL, "fomc_source_url_mismatch")
-    fomc_hash = hashlib.sha256(fomc_article["body"].encode("utf-8")).hexdigest()
-    require(fomc_hash == EXPECTED_FOMC_SHA256, "fomc_source_changed_since_20b_test")
-    fomc_article["published_at"] = fomc_event["time"]
+        fomc_article = fed.fetch_press_conference_transcript(fomc_event)
+        require(fomc_article["url"] == FOMC_URL, "fomc_source_url_mismatch")
+        fomc_hash = hashlib.sha256(fomc_article["body"].encode("utf-8")).hexdigest()
+        require(fomc_hash == EXPECTED_FOMC_SHA256, "fomc_source_changed_since_20b_test")
+        fomc_article["published_at"] = fomc_event["time"]
 
     bowman_result = fed.normalize(BOWMAN_RESULT)
     fomc_result = fed.normalize(FOMC_RESULT)
