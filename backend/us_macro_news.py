@@ -470,7 +470,8 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
 
     if errors:
         print("[us-macro-news] translate_partial_error=" + ";".join(errors), flush=True)
-    if not other_ok and not wire_ok and not removed_wire_posts:
+    has_successful_translation = (other_ok and bool(other_texts)) or (wire_ok and bool(wire_texts))
+    if not has_successful_translation and not removed_wire_posts:
         if any(row.get("summary_tries") for row in pending):
             write_state(dict(state, items=items), state_path)
         return {"status": "translate_failed", "new": 0}
