@@ -320,7 +320,7 @@ class WireTranslationWindowTest(unittest.TestCase):
             uploads, calls = [], []
             rows = [
                 {"id": "f" * 16, "source": "FinancialJuice", "category": "속보",
-                 "title_en": "UK 3-year gilt yield actual 4.852% (forecast -, previous 4.463%)",
+                 "title_en": "UK government plans new bond issuance",
                  "url": "https://www.financialjuice.com/News/1",
                  "published_at": "2026-12-09T23:04:00Z", "want_summary": False},
                 {"id": "g" * 16, "source": "FinancialJuice", "category": "속보",
@@ -346,7 +346,7 @@ class WireTranslationWindowTest(unittest.TestCase):
             saved = {row["id"]: row for row in uploads[0]["items"]}
             self.assertEqual(result["new"], 2)
             self.assertEqual(calls, [
-                ["UK 3-year gilt yield actual 4.852% (forecast -, previous 4.463%)"],
+                ["UK government plans new bond issuance"],
                 ["US Treasury yields ease"],
             ])
             self.assertEqual(keyword_calls, [["f" * 16, "g" * 16]],
