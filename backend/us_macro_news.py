@@ -489,7 +489,7 @@ def generate_gemini_wire_keywords(rows, *, state, now, state_path=STATE_PATH,
             "headline_keyword만 한국어로 작성해. 핵심 사건을 한눈에 알 수 있는 짧은 헤드라인형 명사구 "
             "(대략 12~32자) 하나로 만들어. 지표는 지표명과 국가·만기를 살리고, "
             "근거 없는 상승·하락이나 원인을 만들지 마. 해시태그·설명은 금지. "
-                        "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환해. "
+            "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환해. "
             "입력=" + json.dumps({"items": input_items}, ensure_ascii=False, separators=(",", ":"))
         )
         reservation, blocked_reason = _reserve_gemini_request(state, now, prompt, state_path)
