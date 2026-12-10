@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/verify_52_industry_quotes_20261208.py",
-  "request_id": "quote-final-20261210c",
-  "timeout": 120
+  "path": "ops/do-gateway/test_nas100_daily_quote_20261210.py",
+  "request_id": "nas100-daily-quote-20261210a",
+  "timeout": 90
 }
