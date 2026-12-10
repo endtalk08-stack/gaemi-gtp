@@ -367,7 +367,7 @@ test('news widget in the right panel uses the panel scroll instead of its old vi
 });
 
 
-test('left NAS100 mini chart matches the central quote card height without resizing other placements', () => {
+test('left NAS100 mini chart matches the combined height of QQQ and DXY rows only in the left sidebar', () => {
   const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
   const leftSelector = '[data-portable-widget-slot="left"] > .central-widget-card--tv-chart:not(.central-widget-card--tv-daily)';
   const leftStart = css.indexOf(leftSelector);
@@ -375,8 +375,8 @@ test('left NAS100 mini chart matches the central quote card height without resiz
   const leftOpen = css.indexOf('{', leftStart);
   const leftClose = css.indexOf('}', leftOpen);
   const leftRule = css.slice(leftOpen + 1, leftClose);
-  assert.ok(leftRule.includes('height: 86px'));
-  assert.ok(leftRule.includes('min-height: 86px'));
+  assert.ok(leftRule.includes('height: 180px'), '86px QQQ + 8px row gap + 86px DXY = 180px');
+  assert.ok(leftRule.includes('min-height: 180px'));
   assert.ok(leftRule.includes('grid-row: auto'));
   const centralStart = css.indexOf('.central-widget-card--tv-chart {');
   assert.notEqual(centralStart, -1, 'central NAS100 mini chart keeps its own layout');
@@ -384,7 +384,7 @@ test('left NAS100 mini chart matches the central quote card height without resiz
   const centralClose = css.indexOf('}', centralOpen);
   assert.ok(css.slice(centralOpen + 1, centralClose).includes('height: 150px'));
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.ok(html.includes('widget-dock.css?v=20261210-left-nasdaq-86px-v1'));
+  assert.ok(html.includes('widget-dock.css?v=20261210-left-nasdaq-two-rows-v2'));
 });
 
 
