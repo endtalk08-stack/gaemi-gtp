@@ -224,7 +224,6 @@ def normalize(result):
         raise ValueError("invalid_summary_lines")
     keyword = result.get("keyword")
     keyword = keyword.strip().lstrip("#").strip()[:60] if isinstance(keyword, str) else ""
-    keyword = correct_known_name_variants(keyword)
     # GPT-OSS 20B can append a "keyword: ..." label as extra array elements.
     # Recover that separate field instead of treating it as a third sentence.
     if len(raw_lines) > 2:
@@ -237,6 +236,7 @@ def normalize(result):
         if tail_keyword and not keyword:
             keyword = tail_keyword[:60]
         raw_lines = raw_lines[:2]
+    keyword = correct_known_name_variants(keyword)
     lines = []
     for value in raw_lines:
         lines.extend(correct_known_name_variants(part) for part in sentence_parts(value.replace("。", ".")))
