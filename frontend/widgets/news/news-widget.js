@@ -869,9 +869,9 @@
     return typeof name === 'string' && name !== symbol ? name : '';
   }
   function loadRelatedRankingNames() {
-    if (relatedRankingPending || (relatedRankingAt && Date.now()-relatedRankingAt<300000)) return;
+    if (relatedRankingPending || (relatedRankingAt && Date.now()-relatedRankingAt<300000)) return relatedRankingPending;
     relatedRankingAt = Date.now();
-    relatedRankingPending = Promise.resolve().then(()=>fetch('/market/us-top100',{cache:'default'}))
+    return relatedRankingPending = Promise.resolve().then(()=>fetch('/market/us-top100',{cache:'default'}))
       .then(response=>response.ok?response.json():null)
       .then(data=>{
         if(data?.ok!==true || !data.captured_at || !Array.isArray(data.items)) return;
@@ -1040,5 +1040,5 @@
       }
     }
   });
-  window.GaemiGTPNewsWidget={mount,setItems};
+  window.GaemiGTPNewsWidget={mount,setItems,relatedStockName,loadRelatedRankingNames};
 }());
