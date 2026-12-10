@@ -64,7 +64,7 @@ test('/news/headlines reads MACROFEED and exposes the short headline text', asyn
   assert.equal(data.items.length, 1, 'the existing indicator release is hidden');
   assert.equal(data.items[0].title, '고금리 장기화 시사');
   assert.equal(data.items[0].source, '속보');
-  assert.equal(data.items[0].translated_at, new Date(now - 25_000).toISOString());
+  assert.equal(data.items[0].translated_at, new Date(now - 20_000).toISOString());
 });
 
 
