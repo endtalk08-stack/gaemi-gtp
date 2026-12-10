@@ -135,6 +135,25 @@ test('FinancialJuice news displays the actual Google translation time, not RSS p
   assert.ok(!detailTime.includes('01:01'));
 });
 
+test('mixed news is ordered by analysis, translation, and publication time', async (t) => {
+  const { root, w } = await widget(t);
+  const loader = w.GaemiGTPUsMacroNews;
+  loader.newsItems = () => [
+    { id: 'sort:wire', title: '외신 기사', source: 'FinancialJuice', category: '속보',
+      published_at: '2026-12-09T18:00:00Z', translated_at: '2026-12-09T19:12:00Z' },
+    { id: 'sort:own', title: '일반 기사', source: '개미지티피', category: '움직임',
+      published_at: '2026-12-09T19:07:00Z' },
+    { id: 'sort:alpaca', title: '분석 기사', source: '개미지티피', category: '움직임',
+      ai: { alpaca: true }, ai_analyzed_at: '2026-12-09T19:14:00Z',
+      published_at: '2026-12-09T17:00:00Z' }
+  ];
+  root.querySelector('[data-gnw-cat="전체"]').click();
+  w.GaemiGTPNewsWidget.setItems([]);
+  const times = [...root.querySelectorAll('[data-gnw-open^="sort:"] .gnw-list-time')]
+    .map(time => time.textContent);
+  assert.deepEqual(times, ['04:14', '04:12', '04:07']);
+});
+
 test('종목-실적 자체뉴스 displays one consolidated related-issue keyword', async (t) => {
   const { root, w } = await widget(t);
   const loader = w.GaemiGTPUsMacroNews;
