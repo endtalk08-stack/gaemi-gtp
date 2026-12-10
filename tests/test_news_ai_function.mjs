@@ -200,6 +200,32 @@ test('macro headlines also carry 개미지티피 own news (no source link) and s
   assert.equal(requested.includes('news/stocks/us/TVNEWS.json'), false);
 });
 
+test('Fed own news is delivered as a title-free two-sentence body', async () => {
+  const { onRequestGet: macro } = await import('../functions/news/macro/us.js');
+  const summary = '연준은 금융안정 위험을 점검하고 감독 체계를 개선하고 있다고 밝혔다. 보먼 부의장은 은행별 위험 평가와 감독 기준 개정을 진행하고 있다고 설명했다.';
+  const objects = {
+    'news/stocks/us/MACROFEED.json': { ok: true, generated_at: 'g', items: [] },
+    'news/stocks/us/OWNNEWS.json': { ok: true, items: [{
+      id: 'f123456789abcdef', title: '', source: '개미지티피', category: '연준',
+      article_format: 'fed_two_sentence_summary', summary,
+      published_at: '2026-12-10T19:00:00Z', ai_analyzed_at: '2026-12-10T19:01:00Z',
+      keyword: '금융안정 감독체계', issues: ['금융안정 감독체계'], url: ''
+    }] }
+  };
+  const response = await macro({ env: { DATA_R2: { get: async key =>
+    objects[key] ? { json: async () => objects[key] } : null
+  } } });
+  const body = await response.json();
+  assert.equal(body.items.length, 1);
+  const fed = body.items[0];
+  assert.equal(fed.category, '연준');
+  assert.equal(fed.title, summary);
+  assert.equal(fed.body, summary);
+  assert.equal(fed.summary, '');
+  assert.equal(fed.body_only, true);
+  assert.equal(fed.keyword, '금융안정 감독체계');
+});
+
 test('code-generated stock earnings news shows one consolidated issue keyword only', async () => {
   const { onRequestGet: macro } = await import('../functions/news/macro/us.js');
   const own = [
