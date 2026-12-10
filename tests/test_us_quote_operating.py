@@ -1,5 +1,6 @@
 import unittest
 import datetime as dt
+import time
 from zoneinfo import ZoneInfo
 from unittest.mock import patch
 
@@ -169,6 +170,21 @@ class OperatingQuoteTests(unittest.TestCase):
             self.assertEqual(next_session["change_pct"], 0.0)
             self.assertEqual(next_session["reference_close_date"], "2026-11-30")
             self.assertEqual(next_session["market_session"], "session_baseline")
+
+    def test_industry_etf_keeps_price_when_close_baseline_is_pending(self):
+        from backend.providers import kiwoom_us_industries
+        now_ms = int(self.now.timestamp() * 1000)
+        tick = {"symbol": "XLK", "price": 230.0, "change_pct": None,
+                "reference_close_date": None, "received_at_ms": now_ms,
+                "stale": False, "source": "kiwoom:websocket"}
+        with patch.object(api, "_etf_snapshot", return_value=[tick]), \
+             patch.object(kiwoom_us_industries, "ETF_TICKERS", frozenset({"XLK"})), \
+             patch.object(kiwoom_us_industries, "fetch_us_etf_quotes") as fetch:
+            rows = {row["symbol"]: row for row in api._get_us_industry_etf_quotes()}
+        self.assertEqual(rows["XLK"]["price"], 230.0)
+        self.assertIsNone(rows["XLK"]["change_pct"])
+        self.assertFalse(rows["XLK"]["stale"])
+        fetch.assert_not_called()
 
     def test_quiet_industry_quote_remains_current_after_25_seconds(self):
         from backend.us_quote_change import _target
