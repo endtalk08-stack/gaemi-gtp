@@ -831,7 +831,9 @@ test('daily TradingView chart drags from its invisible top-left hotspot to the l
 });
 
 test('left sidebar header shows LIVE while the real-time section is selected and restores section labels', () => {
-  const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url: 'https://example.test', runScripts: 'outside-only' });
+  const html = readFileSync('frontend/index.html', 'utf8');
+  assert.match(html, /left-sidebar-home\\.js\\?v=20261210-live-header-v1/);
+  const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.eval(readFileSync('frontend/shell/left-sidebar-home/left-sidebar-home.js', 'utf8'));
   const title = w.document.querySelector('.left-sidebar-home__title');
