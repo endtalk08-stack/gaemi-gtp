@@ -126,11 +126,11 @@ test('FinancialJuice news displays the actual Google translation time, not RSS p
   const row = root.querySelector('[data-gnw-open="macro:2123456789abcdef"]');
   assert.ok(row, 'the FinancialJuice headline is visible in 속보');
   const listTime = row.querySelector('.gnw-list-time').textContent;
-  assert.equal(listTime, '번역 05:39');
+  assert.equal(listTime, '05:39');
   assert.ok(!listTime.includes('01:01'), 'the RSS publication time is not shown as the translation time');
   row.click();
   const detailTime = root.querySelector('.gnw-time').textContent;
-  assert.ok(detailTime.includes('번역'));
+  assert.ok(!detailTime.includes('번역'));
   assert.ok(detailTime.includes('05:39'));
   assert.ok(!detailTime.includes('01:01'));
 });
