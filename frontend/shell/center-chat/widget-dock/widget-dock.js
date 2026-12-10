@@ -744,7 +744,7 @@
     // 위쪽 도구 막대(종목 검색 · 분/일/주봉 선택)를 켜 둔다. 이 카드 위에는 아무것도 덮지 않아 클릭이 그대로 된다.
     script.text = JSON.stringify({
       autosize: true, symbol: 'FOREXCOM:NSXUSD', interval: 'D', timezone: 'Asia/Seoul', theme: 'dark',
-      style: '1', locale: 'kr', backgroundColor: 'rgba(0,0,0,0)', hide_top_toolbar: false, hide_legend: false,
+      style: '1', locale: 'kr', backgroundColor: 'rgba(0,0,0,0)', hide_top_toolbar: false, hide_legend: true,
       hide_side_toolbar: true, allow_symbol_change: true, save_image: false, calendar: false,
       withdateranges: false, support_host: 'https://www.tradingview.com',
     });
