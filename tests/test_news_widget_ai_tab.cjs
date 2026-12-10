@@ -36,6 +36,10 @@ const macro = { ok: true, items: [
     title: '2026년 3분기 국내총생산(GDP, 2차 추정치)', title_en: 'GDP (Second Estimate), 3rd Quarter 2026',
     summary: '실질 GDP는 3분기에 연율 4.3% 증가했어요.\n\n투자와 소비 증가가 성장을 이끌었어요.',
     url: 'https://www.bea.gov/gdp', published_at: '2026-11-25T13:30:00Z' },
+  { id: 'macro:2123456789abcdef', category: '속보', source: 'FinancialJuice',
+    title: '영국 3년물 국채 수익률 상승', title_en: 'UK three-year gilt yield rises',
+    url: 'https://www.financialjuice.com/News/1',
+    published_at: '2026-12-09T16:01:00Z', translated_at: '2026-12-09T20:39:00Z' },
 ] };
 
 async function widget(t, marketSnapshot = snapshot) {
@@ -109,6 +113,22 @@ test('Alpaca AI news displays only the AI completion time, not the source articl
   root.querySelector('[data-gnw-open="macro:alpaca-legacy"]').click();
   assert.equal(root.querySelector('.gnw-time'), null);
   assert.equal(root.querySelector('.gnw-detail-title').textContent, '이전 뉴스 본문입니다.');
+});
+
+test('FinancialJuice news displays the actual Google translation time, not RSS publication time', async (t) => {
+  const { root, w } = await widget(t);
+  w.GaemiGTPNewsWidget.setItems([]);
+  root.querySelector('[data-gnw-cat="속보"]').click();
+  const row = root.querySelector('[data-gnw-open="macro:2123456789abcdef"]');
+  assert.ok(row, 'the FinancialJuice headline is visible in 속보');
+  const listTime = row.querySelector('.gnw-list-time').textContent;
+  assert.equal(listTime, '번역 05:39');
+  assert.ok(!listTime.includes('01:01'), 'the RSS publication time is not shown as the translation time');
+  row.click();
+  const detailTime = root.querySelector('.gnw-time').textContent;
+  assert.ok(detailTime.includes('번역'));
+  assert.ok(detailTime.includes('05:39'));
+  assert.ok(!detailTime.includes('01:01'));
 });
 
 test('종목-실적 자체뉴스 displays one consolidated related-issue keyword', async (t) => {
