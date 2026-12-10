@@ -29,6 +29,8 @@
 - `ops/systemd/gaemigtp-us-econ-calendar.service`: 기존 `news-worker.env`를 선택적으로 읽고 `GAEMI_FED_OWN_NEWS_ENABLED=1` 설정. 기존 timer 재사용.
 - `requirements.txt`: 공식 기자회견 PDF 텍스트 추출용 `pypdf` 선언.
 - `tests/test_us_fed_own_news.py`: RSS·발언자/일정 매칭·HTML/PDF·중복·20B 요청 형태 테스트.
+- `ops/do-gateway/test_fed_20b_non_speech_20261210.py`: 실제 운영 `GROQ_API_KEY`를 사용하는 증언·FOMC 기자회견 원문 2건의 읽기 전용 20B 호출. R2/DB/OWNNEWS/사이트 게시 없음.
+- `.github/do-gateway/request.json`: 승인 후 main 병합 시 기존 DigitalOcean 게이트웨이로 위 단발 테스트만 실행하도록 요청.
 
 ## 영향 없음
 - `backend/us_market_ai.py` 및 시장분석 프롬프트/검증.
@@ -43,12 +45,15 @@
 - [x] 기존 1분 일정 timer에 opt-in 연결. 별도 timer/service 추가 없음.
 - [x] 기존 OWNNEWS 목록에 병합하는 방식으로 연결. 새 전용 뉴스 저장소를 만들지 않음.
 - [x] 단위 테스트 작성 및 Pages CI에 실행 단계 추가.
+- [x] 증언 원문(2026-12-01 Bowman) 및 FOMC 기자회견 개회사 PDF(2026-12-09) 확인.
+- [x] 기존 DO 게이트웨이에서 실제 20B 호출 2건을 실행할 읽기 전용 테스트 스크립트와 main 병합 후 실행 요청 준비.
 - [ ] PR Actions·미리보기 검증.
-- [ ] 사용자 승인 후 main 병합.
-- [ ] 기존 통합 배포 경로로 DO 파일과 기존 calendar service 반영.
-- [ ] DO venv에 pypdf 설치 여부 확인. 없으면 기존 배포 경로에서 해당 의존성만 설치.
-- [ ] 실제 공식 연설 원문으로 20B 호출, OWNNEWS 병합, 운영 시간 라벨 검증.
+- [ ] 사용자 승인 후 main 병합 및 단발 테스트 실행.
+- [ ] 실제 20B 출력의 사실성·2문장·키워드 품질 검토.
+- [ ] 테스트 통과 후 별도 운영 반영 승인 및 기존 통합 배포 경로 적용.
+- [ ] OWNNEWS 병합·AI 분석시간 표시·운영 사이트 반영 검증.
 
-## 이전 FOMC 성명 테스트 기록
-- 2026-12-10 공식 FOMC 성명 861자에 GPT-OSS 20B 실제 호출 성공.
-- 결과는 두 문장과 키워드로 생성됨. 이번 연설/증언 자동 연동은 별도 프롬프트 출력 스키마(title + lines + keyword)를 사용하므로 실제 연설 테스트가 추가로 필요.
+## 이전 실제 호출 기록
+- 2026-12-10 공식 FOMC 성명 861자에 GPT-OSS 20B 실제 호출 성공(총 659토큰).
+- 위 호출은 금리결정 성명 테스트이며, 증언·기자회견 개회사 테스트를 통과한 것으로 간주하지 않는다.
+- 이번 단발 테스트는 증언과 기자회견 PDF 각각 실제 원문을 넣어 20B 호출만 확인한다. 뉴스 게시·R2/DB 쓰기는 하지 않는다.
