@@ -85,9 +85,16 @@ class OperatingQuoteTests(unittest.TestCase):
             self.assertEqual(result["change_pct"], 10.0)
             self.assertEqual(api._US_CLOSE_CACHE["items"]["SPY"]["price"], 110.0)
             later = now + dt.timedelta(seconds=40)
-            held = api._us_close_get("SPY", now=later)
+            class LaterDateTime(dt.datetime):
+                @classmethod
+                def now(cls, tz=None):
+                    return later.astimezone(tz) if tz else later.replace(tzinfo=None)
+            with patch.object(api, "datetime", LaterDateTime), \
+                 patch("time.time", return_value=later.timestamp()):
+                held = api._feed_snapshot(api._MARKET_WIDGET_QUOTES)[0]
             self.assertEqual(held["price"], 110.0)
             self.assertEqual(held["received_at_ms"], tick["received_at_ms"])
+            self.assertFalse(held["stale"])
 
     def test_old_quote_is_preserved_on_disk_but_not_shown_in_new_pre_market(self):
         import copy
@@ -137,7 +144,7 @@ class OperatingQuoteTests(unittest.TestCase):
                     disk.assert_not_called()
                     official.assert_not_called()
 
-    def test_after_hours_close_replaces_the_live_tick_until_the_next_pre_market(self):
+    def test_after_hours_close_becomes_zero_change_baseline_for_the_next_session(self):
         now = dt.datetime(2026, 11, 30, 19, 59, tzinfo=ZoneInfo("America/New_York"))
         tick = {"symbol": "QQQ", "exchange": "ND", "price": 110.0,
                 "change_pct": 10.0, "reference_close_date": "2026-11-27",
@@ -155,7 +162,49 @@ class OperatingQuoteTests(unittest.TestCase):
             self.assertEqual(api._us_close_get("QQQ", now=closed), held)
             self.assertEqual(held["price"], 112.0)
             self.assertEqual(held["market_session"], "after_hours_close")
-            self.assertIsNone(api._us_close_get("QQQ", now=closed + dt.timedelta(hours=8)))
+            next_session = api._us_close_get("QQQ", now=closed + dt.timedelta(hours=8))
+            self.assertEqual(next_session["price"], 112.0)
+            self.assertEqual(next_session["change_pct"], 0.0)
+            self.assertEqual(next_session["reference_close_date"], "2026-11-30")
+            self.assertEqual(next_session["market_session"], "session_baseline")
+
+    def test_quiet_industry_quote_remains_current_after_25_seconds(self):
+        from backend.us_quote_change import _target
+        now = self.now
+        session = _target(now)[0].isoformat()
+        tick = {"symbol": "AAPL", "exchange": "ND", "price": 205.0, "change_pct": 1.25,
+                "reference_close_date": session, "reference_close_session": session,
+                "received_at_ms": int(now.timestamp() * 1000) - 40_000,
+                "source": "kiwoom:websocket"}
+        with patch.object(api, "_INDUSTRY_QUOTES", {"AAPL": tick}), \
+             patch.object(api, "_us_close_remember", return_value=True), \
+             patch.object(api, "_us_close_get", return_value=None):
+            quote = api._feed_snapshot(api._INDUSTRY_QUOTES)[0]
+        self.assertEqual(quote["price"], 205.0)
+        self.assertEqual(quote["change_pct"], 1.25)
+        self.assertFalse(quote["stale"])
+
+    def test_overnight_cached_trade_uses_us_session_day_not_calendar_day(self):
+        ny = ZoneInfo("America/New_York")
+        observed = dt.datetime(2026, 12, 8, 21, 30, tzinfo=ny)
+        now = dt.datetime(2026, 12, 9, 0, 30, tzinfo=ny)
+        row = {"symbol": "AAPL", "price": 205.0, "change_pct": 1.25,
+               "reference_close_date": "2026-12-08",
+               "observed_at_ms": int(observed.timestamp() * 1000),
+               "received_at_ms": int(observed.timestamp() * 1000),
+               "record_day": "2026-12-09", "extended": True, "exchange": "ND"}
+        with patch.object(api, "_US_CLOSE_CACHE", {"day": "2026-12-09", "items": {"AAPL": row}}), \
+             patch.object(api, "_US_CLOSE_LAST_READ", time.monotonic()), \
+             patch.object(api, "_TOP20_QUOTES", {}), \
+             patch.object(api, "_INDUSTRY_QUOTES", {}), \
+             patch.object(api, "_ETF_QUOTES", {}), \
+             patch.object(api, "_MARKET_WIDGET_QUOTES", {}), \
+             patch.object(api, "_us_close_read_disk", return_value=None):
+            quote = api._us_close_get("AAPL", now=now, exchange="ND")
+        self.assertEqual(quote["price"], 205.0)
+        self.assertEqual(quote["change_pct"], 1.25)
+        self.assertEqual(quote["reference_close_date"], "2026-12-08")
+        self.assertFalse(quote["stale"])
 
     def test_verified_after_hours_tick_is_not_replaced_by_official_close_when_quiet(self):
         now = dt.datetime(2026, 11, 30, 16, 5, tzinfo=ZoneInfo("America/New_York"))
@@ -181,9 +230,9 @@ class OperatingQuoteTests(unittest.TestCase):
         self.assertEqual(quote["price"], 625.31)
         self.assertIsNone(quote["change_pct"])
 
-    def test_display_fallback_is_used_only_without_a_verified_close_rate(self):
+    def test_vendor_change_rate_is_never_mixed_with_close_based_rate(self):
         original = {"price": 111.0, "change_pct": None, "kiwoom_change_pct": 1.2}
-        self.assertEqual(api._display_kiwoom_rate(original)["change_pct"], 1.2)
+        self.assertIsNone(api._display_kiwoom_rate(original)["change_pct"])
         self.assertIsNone(original["change_pct"])
         self.assertEqual(api._display_kiwoom_rate(dict(original, change_pct=3))["change_pct"], 3)
         self.assertIsNone(api._display_kiwoom_rate(dict(original, stale=True))["change_pct"])
