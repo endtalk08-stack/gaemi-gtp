@@ -409,7 +409,7 @@
     if (Number.isNaN(date.getTime())) return '';
     const options = { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false };
     if (includeDate) { options.month = 'numeric'; options.day = 'numeric'; }
-    return '번역 ' + new Intl.DateTimeFormat('ko-KR', options).format(date);
+    return new Intl.DateTimeFormat('ko-KR', options).format(date);
   }
   function timeText(item) {
     if (item?.ai?.alpaca) return alpacaAnalysisTimeText(item);
