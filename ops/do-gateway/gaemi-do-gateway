@@ -23,6 +23,13 @@ valid_req() { [[ "$1" =~ ^[a-zA-Z0-9_-]{8,55}$ ]]; }
 valid_timeout() { [[ "$1" =~ ^[0-9]{1,4}$ ]] && (( 30 <= $1 && $1 <= 900 )); }
 
 case "$action" in
+  start-us-macro-news)
+    [[ $# == 0 ]] || fail "unexpected_arguments"
+    systemctl enable --now gaemigtp-us-macro-news.timer
+    systemctl is-enabled --quiet gaemigtp-us-macro-news.timer || fail "us_macro_timer_not_enabled"
+    systemctl is-active --quiet gaemigtp-us-macro-news.timer || fail "us_macro_timer_not_active"
+    echo "GAEMI_US_MACRO_NEWS_TIMER_ENABLED=1"
+    ;;
   stop-us-macro-news)
     [[ $# == 0 ]] || fail "unexpected_arguments"
     # Pause only the US macro translation timer/service; leave the main news worker untouched.
