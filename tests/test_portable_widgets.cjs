@@ -726,7 +726,7 @@ test('manual SPY and DIA moves preserve actual panel order across reloads and qu
   for(const x of [a,b,c]) x.dom.window.close();
 });
 
-test('daily TradingView chart is fixed at the top of the right panel and keeps bounded resizing without remounting its host', () => {
+test('daily TradingView chart drags from its invisible top-left hotspot to the left sidebar and restores its placement', () => {
   const html = '<aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>';
   const boot = (saved = {}) => {
     const dom = new JSDOM(html, {url:'https://example.test',runScripts:'outside-only'});
