@@ -192,7 +192,8 @@ class SummaryTest(unittest.TestCase):
     def test_summary_is_translated_with_the_title_and_old_items_are_filled_in(self):
         state = Path(tempfile.mkdtemp()) / "state.json"
         old = {"id": "b" * 16, "source": "연준", "category": "연준", "title_en": "Personal Income",
-               "title": "개인 소득", "url": "https://www.federalreserve.gov/old", "published_at": NOW.isoformat()}
+               "title": "개인 소득", "url": "https://www.federalreserve.gov/old", "published_at": NOW.isoformat(),
+               "want_summary": True}
         state.write_text(json.dumps({"items": [old]}), encoding="utf-8")
         fresh = {"id": "c" * 16, "source": "연준", "category": "연준", "title_en": "GDP, 3rd Quarter",
                  "url": "https://www.federalreserve.gov/gdp", "published_at": NOW.isoformat(), "want_summary": True}
@@ -344,6 +345,30 @@ class WireTranslationWindowTest(unittest.TestCase):
             self.assertEqual(general_sent, ["Federal Reserve statement"])
             self.assertEqual(google_sent, ["US stocks fall"])
             self.assertEqual({r["id"] for r in uploads[0]["items"]}, {"a"*16, "b"*16, "c"*16})
+
+    def test_google_quota_failure_does_not_block_other_rss(self):
+        now = dt.datetime(2026, 12, 9, 23, 1, tzinfo=dt.timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            uploads = []
+            rows = [
+                {"id": "d"*16, "source": "FinancialJuice", "category": "속보",
+                 "title_en": "US stocks fall", "published_at": now.isoformat(), "want_summary": False},
+                {"id": "e"*16, "source": "연준", "category": "연준",
+                 "title_en": "Federal Reserve statement", "published_at": now.isoformat(),
+                 "want_summary": False},
+            ]
+
+            def general(texts):
+                return ["연준 번역"] * len(texts), "deepl"
+
+            def google(texts):
+                raise RuntimeError("google_http_403")
+
+            result = job.run(now, collector=lambda _: rows, translator=general, wire_translator=google,
+                             upload=lambda p, k: uploads.append(p), state_path=Path(tmp)/"state.json",
+                             econ_path=Path(tmp)/"no-econ.json")
+            self.assertEqual(result["status"], "published")
+            self.assertEqual({r["source"] for r in uploads[0]["items"]}, {"연준"})
 
 
 class HaeyoTest(unittest.TestCase):
