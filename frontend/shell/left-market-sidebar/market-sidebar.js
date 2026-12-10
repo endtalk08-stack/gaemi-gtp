@@ -911,11 +911,9 @@
       document.visibilityState === 'visible'
       && (qqqWidgetActive() || marketEtfWidgetActive() || nightFuturesWidgetActive() || industryViewActive() || quoteConsumersActive());
     const dispatchQqqQuote = (quote) => {
-      if (quote?.symbol === 'QQQ') {
-        marketQqqQuote = quote;
-      } else if (!marketQqqQuote || Date.now() - marketQqqQuote.received_at_ms > 180000) {
-        marketQqqQuote = null;
-      }
+      if (quote?.symbol === 'QQQ') marketQqqQuote = quote;
+      // Keep the last valid QQQ reference session until the server publishes
+      // the next session baseline; elapsed time alone must not clear it.
       window.dispatchEvent(new CustomEvent('gaemi:qqq-quote', {
         detail: { quote: marketQqqQuote || null }
       }));
@@ -1017,7 +1015,7 @@
       && typeof quote.symbol === 'string' && Number.isFinite(quote.price) && quote.price > 0
       && Number.isFinite(quote.received_at_ms) && quote.received_at_ms <= now + 5000
       && (quote.market_session === 'after_hours_close'
-        ? isAfterHoursClose(quote, now) : now - quote.received_at_ms <= 25000);
+        ? isAfterHoursClose(quote, now) : true);
     const paintLiveQuotes = () => {
       if (!rankingVisible()) return;
       const now = Date.now();
@@ -1073,8 +1071,7 @@
         if (industryEtfSymbols.has(industrySymbol(quote?.symbol))) return;
         if (Number.isFinite(quote?.change_pct) && quote.reference_close_date
             && Number.isFinite(quote.received_at_ms)
-            && quote.received_at_ms <= now + 5000
-            && now - quote.received_at_ms <= 30 * 60 * 1000) {
+            && quote.received_at_ms <= now + 5000) {
           industryLastVerifiedQuotes.set(industrySymbol(quote.symbol), quote);
         }
       });
