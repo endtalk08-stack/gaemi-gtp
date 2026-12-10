@@ -173,6 +173,7 @@ test('plugin widgets add to their designated slots without switching away from t
   assert.match(html, /catalog\.js\?v=20261210-daily-chart-right-pinned-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
   assert.match(html, /widget-dock\.js\?v=20261210-daily-chart-right-pinned-v1/);
+  assert.match(html, /widget-dock\\.css\\?v=20261210-daily-chart-right-pinned-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -237,6 +238,7 @@ test('plugin widgets add to their designated slots without switching away from t
 
     assert.equal(w.GaemiGTPWidgetDock.getPlacement(id), where, id + ' initial placement');
     const card = w.document.querySelector('[data-central-widget-id="' + id + '"]');
+    assert.ok(card, id + ' card was created');
     if (id === 'daily-chart') {
       assert.equal(card.parentElement.firstElementChild, card, 'daily chart is pinned above the existing right-panel widgets');
       assert.equal(card.querySelector('.central-widget-card__daily-drag'), null, 'daily chart title and move grip are hidden');
@@ -244,7 +246,6 @@ test('plugin widgets add to their designated slots without switching away from t
       assert.equal(card.style.getPropertyValue('--daily-chart-height'), '244px', 'old saved height is migrated to the three-widget combined height');
       assert.equal(w.GaemiGTPWidgetDock.move('daily-chart', 'center'), false, 'daily chart cannot be manually moved');
     }
-    assert.ok(card, id + ' card was created');
     if (where === 'left') {
       assert.equal(card.parentElement.dataset.portableWidgetSlot, 'left', id + ' is in the left sidebar');
     } else if (where === 'center') {
