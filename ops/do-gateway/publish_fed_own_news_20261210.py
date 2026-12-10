@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import time
 import urllib.request
@@ -113,6 +114,15 @@ def verify_public_api(items):
 
 def main():
     print("TASK=publish_two_fed_own_news", flush=True)
+    tests = subprocess.run(
+        [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_us_econ_calendar.py"],
+        cwd=str(APP), capture_output=True, text=True, timeout=90, check=False,
+    )
+    print((tests.stdout or "")[-5000:], flush=True)
+    if tests.returncode:
+        print((tests.stderr or "")[-5000:], flush=True)
+    require(tests.returncode == 0, "us_econ_calendar_unit_tests_failed")
+    print("US_ECON_CALENDAR_UNIT_TESTS=PASS", flush=True)
     calendar_state = calendar.read_state()
     require(
         isinstance(calendar_state, dict)
