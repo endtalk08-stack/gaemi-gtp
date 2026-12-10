@@ -1,9 +1,16 @@
 import datetime as dt
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+
+APP_ROOT = Path("/opt/gaemigtp-news/app")
+if APP_ROOT.is_dir():
+    sys.path.insert(0, str(APP_ROOT))
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import backend.us_macro_news as job
 
