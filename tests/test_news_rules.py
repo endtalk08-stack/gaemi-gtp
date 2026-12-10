@@ -229,6 +229,9 @@ class GlobalIndicatorReleaseFilterTests(unittest.TestCase):
             "US Continuing Jobless Claims Actual 1.661M (Forecast 1.71M, Previous 1.73M)",
             "US Supercore CPI YoY: 3.79%",
             "US Effective Fed Funds Rate: Dec 9 3.89% vs Dec 8 3.89%",
+            "WASDE Cotton Final Stocks Actual 3.0M (Forecast 3.4M, Previous 3.7M)",
+            "EIA Crude Oil Inventories Actual 2.36M (Forecast 1.5M, Previous 3.288M)",
+            "Austria issues 2033 government bond at average yield 3.23% (Previous 3.10%)",
         )
         retained = (
             "SNB Governor says Swiss inflation pressure remains moderate",
@@ -275,7 +278,14 @@ class GlobalIndicatorReleaseFilterTests(unittest.TestCase):
             "url": "https://www.financialjuice.com/News/2", "published_at": published,
             "want_summary": False,
         }
-        state_path.write_text(json.dumps({"items": [release, commentary]}), encoding="utf-8")
+        commodity_release = {
+            "id": "c" * 16, "source": "FinancialJuice", "category": "속보",
+            "title_en": "WASDE Cotton Final Stocks Actual 3.0M (Forecast 3.4M, Previous 3.7M)",
+            "title": "WASDE 면화 최종 재고량 실제 300만",
+            "url": "https://www.financialjuice.com/News/3", "published_at": published,
+            "want_summary": False,
+        }
+        state_path.write_text(json.dumps({"items": [release, commodity_release, commentary]}), encoding="utf-8")
         uploads = []
         result = job.run(
             NOW, collector=lambda now: [],
