@@ -1,4 +1,4 @@
-"""Wire-headline filter, 소분류, 관련 이슈/종목/시장, repeat skipping and the daily translation budget."""
+"""Wire-headline filters, labels, repeats and Google-only 24-hour translation."""
 import datetime as dt
 import tempfile
 import unittest
@@ -82,10 +82,10 @@ class CollectorTest(unittest.TestCase):
     def run_job(self, raw, now=NOW):
         rows = job.parse_feed(raw, "FinancialJuice", "속보", "rules", now)
 
-        def translator(texts):
+        def google_translator(texts):
             self.sent.append(list(texts))
-            return ["번역: " + t for t in texts], "deepl"
-        return job.run(now, collector=lambda n: [dict(r) for r in rows], translator=translator,
+            return ["번역: " + t for t in texts], "google"
+        return job.run(now, collector=lambda n: [dict(r) for r in rows], wire_translator=google_translator,
                        upload=lambda payload, key: self.uploads.append(payload), state_path=self.state)
 
     def test_wire_headlines_are_labelled_and_repeats_skipped(self):
@@ -136,7 +136,7 @@ class CollectorTest(unittest.TestCase):
         self.assertEqual(sorted(row["rule_category"] for row in rows),
                          sorted(["실적", "투자의견", "제품", "계약", "지표", "연준"]))
         self.assertEqual([f[1] for f in job.FEEDS if f[0] == "FinancialJuice"], ["속보"])
-        self.assertEqual({f[0] for f in job.FEEDS}, {"연준", "백악관", "美 경제분석국", "FinancialJuice"})   # the others stay
+        self.assertEqual({f[0] for f in job.FEEDS}, {"연준", "FinancialJuice"})   # White House and BEA are paused
 
 
     def test_confirmed_local_wire_headlines_are_excluded_before_translation(self):
@@ -169,7 +169,7 @@ class CollectorTest(unittest.TestCase):
         self.assertEqual(out["status"], "unchanged")
         self.assertEqual(len(self.sent), 1)
 
-    def test_deepl_usage_does_not_preempt_provider_fallback(self):
+    def test_financialjuice_uses_google_directly_without_deepl(self):
         out = self.run_job(rss("US Retail Sales rose more than expected"))
         self.assertEqual(out["status"], "published")
         self.assertEqual(len(self.sent), 1)
