@@ -13,9 +13,11 @@ export function cleanItems(items, now = Date.now()) {
         || publishedMs > now + 300000 || publishedMs < now - 86400000) return null;
     // Gemini keyword is the short headline; Google fallback uses the translated title.
     const title = text(raw.headline_keyword, 80) || text(raw.title, 160);
+    const translated = text(raw.translated_at, 40);
+    const translatedAt = Number.isFinite(Date.parse(translated)) ? translated : '';
     const url = text(raw.url, 600);
     if (!title || !/^https:\/\//.test(url)) return null;
-    return { title, source: '속보', url, published_at: published };
+    return { title, source: '속보', url, published_at: published, translated_at: translatedAt };
   }).filter(Boolean)
     .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
     .slice(0, 30);
