@@ -1,4 +1,4 @@
-import { isFinancialJuiceIndicatorRelease } from './financialjuice-filter.js';
+import { isFinancialJuiceIndicatorRelease } from '../_lib/financialjuice-filter.js';
 // Cloudflare Pages: the broadcast headline ticker uses FinancialJuice breaking news.
 // The worker writes translated titles and optional AI headline keywords to MACROFEED.json.
 const OBJECT_KEY = 'news/stocks/us/MACROFEED.json';
