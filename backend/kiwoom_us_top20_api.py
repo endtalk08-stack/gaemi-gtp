@@ -164,12 +164,7 @@ def _get_us_industry_stocks(industry_key_or_code, sort="marketcap", *, sector_ma
 
 
 def _display_kiwoom_rate(quote):
-    """Use the provider rate only for display while the new baseline is missing."""
-    fallback = quote.get("kiwoom_change_pct")
-    if (quote.get("change_pct") is None and type(fallback) in (int, float)
-            and -100 < fallback < 10000 and not quote.get("stale")
-            and quote.get("market_session") != "after_hours_close"):
-        return dict(quote, change_pct=fallback, change_basis="kiwoom")
+    """Never mix Kiwoom's vendor percentage with the verified close-based return."""
     return quote
 
 
@@ -329,18 +324,34 @@ def _read_last_session_close_unsafe(symbol, exchange, session_day):
 
 
 def _last_session_close(symbol, exchange=None, now=None, wait=8.0):
-    """Reuse one background after-hours close read per symbol and session."""
+    """Return the held after-hours close, or a zero-change baseline for the new session."""
     now = now or datetime.now(timezone.utc)
-    phase, _ = _us_close_phase(now)
-    if phase != "none" or not isinstance(symbol, str) or not SYMBOL.fullmatch(symbol):
+    phase, phase_day = _us_close_phase(now)
+    if not isinstance(symbol, str) or not SYMBOL.fullmatch(symbol):
         return None
-    session_day = _last_completed_us_session(now)
+    local = now.astimezone(_US_CLOSE_NY)
+    if phase == "none":
+        session_day = _last_completed_us_session(now)
+        mode = "after_hours_close"
+    elif phase == "capture":
+        from backend.us_quote_change import _target
+        session_day = _target(now)[0]
+        mode = "session_baseline"
+    elif phase == "extended":
+        if 16 <= local.hour < 20:
+            session_day = local.date()
+            mode = "after_hours_close"
+        else:
+            session_day = _last_completed_us_session(now)
+            mode = "session_baseline"
+    else:
+        return None
     key = (symbol, session_day)
     with _LAST_SESSION_CLOSE_LOCK:
         entry = _LAST_SESSION_CLOSE.get(key)
         cached = entry["future"].result() if entry and entry["future"].done() else None
         if entry is None or (entry["future"].done()
-                             and (not cached or cached["change_pct"] is None
+                             and (not cached or cached.get("change_pct") is None
                                   or cached["session_date"] != session_day.isoformat())
                              and time.monotonic() >= entry["retry"]):
             entry = {"future": _LAST_SESSION_CLOSE_POOL.submit(
@@ -353,37 +364,25 @@ def _last_session_close(symbol, exchange=None, now=None, wait=8.0):
         future = entry["future"]
         last_good = entry["last_good"]
     try:
-        return future.result(timeout=max(0.0, wait)) or last_good
+        quote = future.result(timeout=max(0.0, wait)) or last_good
     except Exception:
-        return last_good
-
-# Fixed, user-selected heatmap slots, never an automatic TOP100 subscription.
-_FEATURED_INDUSTRY_STOCKS = {
-    "semiconductors": {"NVDA": "ND", "MU": "ND", "SNDK": "ND", "AMD": "ND",
-                       "AVGO": "ND", "INTC": "ND", "TSM": "NY", "MRVL": "ND",
-                       "ASML": "ND", "LRCX": "ND", "AMAT": "ND", "SKHY": "ND"},
-    "software": {"ANT": "ND", "AAPL": "ND", "MSFT": "ND", "PANW": "ND",
-                 "CRWD": "ND", "ORCL": "NY", "CSCO": "ND", "PLTR": "ND"},
-    "healthcare": {"LLY": "NY", "GILD": "ND", "MRNA": "ND", "UNH": "NY"},
-    "bitcoin_related": {"MSTR": "ND", "COIN": "ND", "HOOD": "ND", "IREN": "ND"},
-    "energy": {"GEV": "NY", "LNG": "NY", "XOM": "NY", "CVX": "NY"},
-    "communication": {"SPCX": "ND", "META": "ND", "GOOGL": "ND", "APP": "ND"},
-    "finance": {"JPM": "NY", "V": "NY", "BRKB": "NY", "MA": "NY"},
-    "consumer_staples": {"WMT": "ND", "COST": "ND", "KO": "NY", "PEP": "ND"},
-    "industrials": {"BE": "NY", "UBER": "NY", "CAT": "NY", "VRT": "NY"},
-    "consumer_discretionary": {"TSLA": "ND", "AMZN": "ND", "HD": "NY", "BKNG": "ND"},
-}
-_FEATURED_IDENTITY_LOCK = threading.Lock()
-_FEATURED_IDENTITIES = {}
-_FEATURED_RETRY_AT = {}
-
-# Keep the explicitly targeted symbols on the existing Kiwoom stream and
-# use the same read-only quote TR as a fallback when their FE ticks are absent.
-# LNG is already a visible energy slot; this only guarantees its feed/fallback.
-_TARGETED_LIVE_STOCKS = {"HD": "NY", "CIEN": "NY", "BRKB": "NY", "LNG": "NY"}
-_TARGETED_LIVE_QUOTES_LOCK = threading.Lock()
-_TARGETED_LIVE_QUOTES = {}
-_TARGETED_LIVE_QUOTE_TTL_MS = 90_000
+        quote = last_good
+    if not quote:
+        return None
+    if mode == "session_baseline":
+        from backend.us_quote_change import next_session_open
+        current_session_day = datetime.strptime(phase_day, "%Y-%m-%d").date()
+        quote = dict(
+            quote,
+            change_pct=0.0,
+            reference_close_date=session_day.isoformat(),
+            reference_close_session=session_day.isoformat(),
+            session_date=current_session_day.isoformat(),
+            close_display_until_ms=int(next_session_open(current_session_day).timestamp() * 1000),
+            stale=False,
+            market_session="session_baseline",
+        )
+    return quote
 
 
 def _targeted_live_quote(symbol, now_ms=None):
@@ -1234,24 +1233,38 @@ def _us_close_remember(quote, now=None):
     phase, day = _us_close_phase(now)
     if phase == "none" or not isinstance(quote, dict):
         return False
-    symbol, price, pct = quote.get("symbol"), quote.get("price"), quote.get("change_pct")
-    date = quote.get("reference_close_date")
+    symbol, price = quote.get("symbol"), quote.get("price")
+    pct = quote.get("change_pct")
+    reference_date = quote.get("reference_close_date")
     stamp = quote.get("received_at_ms")
+    from backend.us_quote_change import _target
+    session_key = _target(now)[0].isoformat()
+    reference_session = quote.get("reference_close_session") or session_key
     if (not isinstance(symbol, str) or not SYMBOL.fullmatch(symbol)
             or type(price) not in (float, int) or not math.isfinite(price)
             or not 0 < price < 10000000
-            or type(pct) not in (float, int) or not math.isfinite(pct)
-            or not -100 < pct < 10000
-            or not isinstance(date, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date)
-            or date > day
-            or type(stamp) is not int
-            or not 0 <= int(now.timestamp() * 1000) - stamp <= 120000):
+            or (pct is not None and (
+                type(pct) not in (float, int) or not math.isfinite(pct)
+                or not -100 < pct < 10000
+            ))
+            or (pct is None and reference_date not in (None, session_key))
+            or (pct is not None and reference_date != session_key)
+            or reference_session != session_key
+            or type(stamp) is not int or stamp <= 0
+            or stamp > int(now.timestamp() * 1000) + 5000):
+        return False
+    observed = datetime.fromtimestamp(stamp / 1000, timezone.utc)
+    observed_phase, observed_session_day = _us_close_phase(observed)
+    if observed_phase == "none" or observed_session_day != day:
         return False
     exchange = quote.get("exchange")
     safe = {
-        "symbol": symbol, "price": float(price), "change_pct": float(pct),
-        "reference_close_date": date, "received_at_ms": stamp,
-        "observed_at_ms": stamp, "extended": phase != "capture", "record_day": day,
+        "symbol": symbol, "price": float(price),
+        "change_pct": float(pct) if pct is not None else None,
+        "reference_close_date": reference_date,
+        "reference_close_session": session_key,
+        "received_at_ms": stamp, "observed_at_ms": stamp,
+        "extended": phase != "capture", "record_day": day,
         "exchange": exchange if exchange in ("NY", "ND", "NA") else None,
     }
     with _US_CLOSE_LOCK:
@@ -1277,21 +1290,21 @@ def _us_close_get(symbol, now=None, exchange=None):
         return None
     if phase == "none":
         return _last_session_close(symbol, exchange, now=now, wait=0)
-    # An available current tick wins from pre-market through after-hours.
     now_ms = int(now.timestamp() * 1000)
-    from backend.us_quote_change import _target
+    from backend.us_quote_change import _target, validated_change
     session_key = _target(now)[0].isoformat()
     with _QQQ_LOCK:
         candidates = [store.get(symbol) for store in
                       (_TOP20_QUOTES, _INDUSTRY_QUOTES, _ETF_QUOTES, _MARKET_WIDGET_QUOTES)]
         if symbol == "QQQ":
             candidates.append(_QQQ_QUOTE)
+        # A current-session trade remains the quote even when the symbol has
+        # not traded again for hours. Do not expire it by the wall clock.
         if any(q and q.get("reference_close_session") == session_key
-               and type(q.get("change_pct")) in (int, float)
-               and math.isfinite(q["change_pct"])
-               and q.get("reference_close_date")
+               and type(q.get("price")) in (int, float)
+               and math.isfinite(q["price"]) and 0 < q["price"] < 10000000
                and type(q.get("received_at_ms")) is int
-               and 0 <= now_ms - q["received_at_ms"] <= _QQQ_STALE_MS
+               and 0 < q["received_at_ms"] <= now_ms + 5000
                for q in candidates):
             return None
     with _US_CLOSE_LOCK:
@@ -1299,40 +1312,58 @@ def _us_close_get(symbol, now=None, exchange=None):
             _us_close_merge(_us_close_read_disk())
             _US_CLOSE_LAST_READ = time.monotonic()
         row = _US_CLOSE_CACHE["items"].get(symbol)
-        if not isinstance(row, dict):
-            return None
-        record_day = row.get("record_day", _US_CLOSE_CACHE.get("day"))
+        stored = dict(row) if isinstance(row, dict) else None
+        record_day = (stored or {}).get("record_day", _US_CLOSE_CACHE.get("day"))
+    if stored:
         try:
             record_date = datetime.strptime(record_day, "%Y-%m-%d").date()
             today = datetime.strptime(day, "%Y-%m-%d").date()
-            observed = datetime.fromtimestamp(row["observed_at_ms"] / 1000, _US_CLOSE_NY)
-            price, change_pct = row["price"], row["change_pct"]
-            reference_date = row.get("reference_close_date")
-            age_days = (today - record_date).days
-            if (age_days != 0
-                    or observed.date() != record_date
-                    or (not row.get("extended") and
-                        not (9 * 60 + 30 <= observed.hour * 60 + observed.minute < 16 * 60))
+            observed = datetime.fromtimestamp(stored["observed_at_ms"] / 1000, _US_CLOSE_NY)
+            observed_phase, observed_session_day = _us_close_phase(observed.astimezone(timezone.utc))
+            price = stored["price"]
+            change_pct = stored.get("change_pct")
+            reference_date = stored.get("reference_close_date")
+            if (today != record_date or observed_phase == "none"
+                    or observed_session_day != record_day
                     or type(price) not in (int, float) or not math.isfinite(price)
                     or not 0 < price < 10000000
-                    or type(change_pct) not in (int, float) or not math.isfinite(change_pct)
-                    or not -100 < change_pct < 10000
-                    or not isinstance(reference_date, str)):
-                return None
-            datetime.strptime(reference_date, "%Y-%m-%d")
-            if reference_date != session_key:
-                return None
+                    or (change_pct is not None and (
+                        type(change_pct) not in (int, float) or not math.isfinite(change_pct)
+                        or not -100 < change_pct < 10000 or reference_date != session_key
+                    ))
+                    or (change_pct is None and reference_date not in (None, session_key))):
+                stored = None
         except (KeyError, TypeError, ValueError, OverflowError):
-            return None
+            stored = None
+    if stored:
+        price = float(stored["price"])
+        change_pct = stored.get("change_pct")
+        reference_date = stored.get("reference_close_date")
+        if change_pct is None:
+            percent, close_date = validated_change(
+                symbol, stored.get("exchange") or exchange or _CLOSE_EXCHANGES.get(symbol),
+                price, now=now
+            )
+            if type(percent) in (int, float) and math.isfinite(percent):
+                change_pct, reference_date = percent, close_date
+                _us_close_remember({
+                    "symbol": symbol, "exchange": stored.get("exchange") or exchange,
+                    "price": price, "change_pct": percent,
+                    "reference_close_date": close_date,
+                    "reference_close_session": session_key,
+                    "received_at_ms": int(stored["observed_at_ms"]),
+                }, now=now)
         return {
-            "symbol": symbol, "exchange": row.get("exchange"),
-            "price": float(price), "change_pct": float(change_pct),
+            "symbol": symbol, "exchange": stored.get("exchange") or exchange,
+            "price": price, "change_pct": change_pct,
             "reference_close_date": reference_date,
-            "reference_close_session": reference_date,
-            "received_at_ms": int(row["observed_at_ms"]),
-            "stale": False, "source": "kiwoom:last-verified" if row.get("extended") else "kiwoom:regular-last-verified",
-            "market_session": "last_verified_tick" if row.get("extended") else "last_regular_tick",
+            "reference_close_session": session_key,
+            "received_at_ms": int(stored["observed_at_ms"]),
+            "stale": False,
+            "source": "kiwoom:last-verified" if stored.get("extended") else "kiwoom:regular-last-verified",
+            "market_session": "last_verified_tick" if stored.get("extended") else "last_regular_tick",
         }
+    return _last_session_close(symbol, exchange, now=now, wait=0)
 
 
 
@@ -1453,52 +1484,58 @@ def _set_etf_symbols(symbols):
 
 
 def _feed_snapshot(store):
-    """Fill completed close lookups using the last Kiwoom tick, without another tick."""
+    """Return each session's last verified Kiwoom trade; quiet periods do not expire it."""
     now = datetime.now(timezone.utc)
-    now_ms = int(time.time() * 1000)
     closed = _us_close_phase(now)[0] == "none"
     with _QQQ_LOCK:
         quotes = [dict(quote) for quote in store.values()]
     from backend.us_quote_change import _target, validated_change
     session = _target(now)[0].isoformat()
     for quote in quotes:
-        if quote.get("reference_close_session") != session:
+        same_session = quote.get("reference_close_session") == session
+        if not same_session:
             quote["change_pct"] = None
             quote["reference_close_date"] = None
         elif not closed and quote.get("change_pct") is None and quote.get("exchange") in ("ND", "NY", "NA"):
-            percent, close_date = validated_change(quote["symbol"], quote["exchange"], quote["price"])
+            percent, close_date = validated_change(
+                quote["symbol"], quote["exchange"], quote["price"], now=now
+            )
             if type(percent) in (int, float) and math.isfinite(percent):
                 quote["change_pct"] = percent
                 quote["reference_close_date"] = close_date
-        # A baseline can complete between trades. Persist the newly verified
-        # snapshot without requiring another trade in a thin ETF/stock.
         if not closed:
+            # Persist the latest trade even if its close baseline is still loading.
             _us_close_remember(quote, now=now)
         held = _us_close_get(quote["symbol"], now=now, exchange=quote.get("exchange"))
-        age = now_ms - quote["received_at_ms"]
-        if held and (held.get("market_session") == "after_hours_close"
-                     or not 0 <= age <= _QQQ_STALE_MS
-                     or held["received_at_ms"] > quote["received_at_ms"]):
+        if held and (
+            held.get("market_session") in ("after_hours_close", "session_baseline")
+            or held.get("received_at_ms", 0) > quote.get("received_at_ms", 0)
+        ):
             quote.update(held)
             continue
-        quote["stale"] = closed or not 0 <= age <= _QQQ_STALE_MS
-    # The file also supplies a last verified quote after a process restart.
-    if closed:
-        if store is _TOP20_QUOTES:
-            wanted = _TOP20_SYMBOLS
-        elif store is _INDUSTRY_QUOTES:
-            wanted = _INDUSTRY_SYMBOLS
-        elif store is _ETF_QUOTES:
-            wanted = _ETF_SYMBOLS
-        else:
-            wanted = frozenset(MARKET_WIDGET_ETF_EXCHANGES)
-        present = {item["symbol"] for item in quotes}
-        for symbol in wanted - present:
-            held = _us_close_get(symbol, exchange=_CLOSE_EXCHANGES.get(symbol)
-                                 or MARKET_WIDGET_ETF_EXCHANGES.get(symbol))
-            if held:
-                quotes.append(held)
+        if held and quote.get("change_pct") is None and held.get("change_pct") is not None:
+            quote["change_pct"] = held["change_pct"]
+            quote["reference_close_date"] = held.get("reference_close_date")
+        # The last trade is still the current price when no newer trade arrives.
+        quote["stale"] = closed or not same_session
+    if store is _TOP20_QUOTES:
+        wanted = _TOP20_SYMBOLS
+    elif store is _INDUSTRY_QUOTES:
+        wanted = _INDUSTRY_SYMBOLS
+    elif store is _ETF_QUOTES:
+        wanted = _ETF_SYMBOLS
+    else:
+        wanted = frozenset(MARKET_WIDGET_ETF_EXCHANGES)
+    present = {item["symbol"] for item in quotes}
+    for symbol in wanted - present:
+        held = _us_close_get(
+            symbol, exchange=_CLOSE_EXCHANGES.get(symbol)
+            or MARKET_WIDGET_ETF_EXCHANGES.get(symbol), now=now
+        )
+        if held:
+            quotes.append(held)
     return [_display_kiwoom_rate(quote) for quote in quotes]
+
 
 
 def _top20_snapshot():
