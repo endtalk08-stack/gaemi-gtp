@@ -369,16 +369,22 @@ test('news widget in the right panel uses the panel scroll instead of its old vi
 
 test('left NAS100 mini chart matches the central quote card height without resizing other placements', () => {
   const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
-  const leftChart = css.match(/\\[data-portable-widget-slot="left"\\]\\s*>\\s*\\.central-widget-card--tv-chart:not\\(\\.central-widget-card--tv-daily\\)\\s*\\{([^}]*)\\}/);
-  assert.ok(leftChart, 'left-sidebar-specific NAS100 mini chart rule exists');
-  assert.match(leftChart[1], /height:\\s*86px/);
-  assert.match(leftChart[1], /min-height:\\s*86px/);
-  assert.match(leftChart[1], /grid-row:\\s*auto/);
-  const centralChart = css.match(/\\.central-widget-card--tv-chart\\s*\\{([^}]*)\\}/);
-  assert.ok(centralChart, 'central NAS100 mini chart keeps its own layout');
-  assert.match(centralChart[1], /height:\\s*150px/);
+  const leftSelector = '[data-portable-widget-slot="left"] > .central-widget-card--tv-chart:not(.central-widget-card--tv-daily)';
+  const leftStart = css.indexOf(leftSelector);
+  assert.notEqual(leftStart, -1, 'left-sidebar-specific NAS100 mini chart rule exists');
+  const leftOpen = css.indexOf('{', leftStart);
+  const leftClose = css.indexOf('}', leftOpen);
+  const leftRule = css.slice(leftOpen + 1, leftClose);
+  assert.ok(leftRule.includes('height: 86px'));
+  assert.ok(leftRule.includes('min-height: 86px'));
+  assert.ok(leftRule.includes('grid-row: auto'));
+  const centralStart = css.indexOf('.central-widget-card--tv-chart {');
+  assert.notEqual(centralStart, -1, 'central NAS100 mini chart keeps its own layout');
+  const centralOpen = css.indexOf('{', centralStart);
+  const centralClose = css.indexOf('}', centralOpen);
+  assert.ok(css.slice(centralOpen + 1, centralClose).includes('height: 150px'));
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /widget-dock\\.css\\?v=20261210-left-nasdaq-86px-v1/);
+  assert.ok(html.includes('widget-dock.css?v=20261210-left-nasdaq-86px-v1'));
 });
 
 
