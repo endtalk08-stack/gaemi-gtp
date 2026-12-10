@@ -153,18 +153,27 @@ test('economic calendar: keeps clean events and number strings only', async () =
   assert.deepEqual(await (await calendar({ env: env(null) })).json(), { ok: true, generated_at: null, items: [] });
 });
 
-test('headlines: reads the server-written R2 list, https links only, at most 30', async () => {
+test('headlines: reads FinancialJuice headline keywords from MACROFEED, https links only, at most 30', async () => {
   const { onRequestGet: headlines } = await import('../functions/news/headlines.js');
   const env = data => ({ DATA_R2: { get: async key => {
-    assert.equal(key, 'news/stocks/us/HEADLINES.json');
+    assert.equal(key, 'news/stocks/us/MACROFEED.json');
     return data === null ? null : { json: async () => data };
   } } });
-  const items = [{ title: '대구 도심 물들인 푸른 물결…라이온즈 우승 카퍼레이드(종합)', source: '연합뉴스', url: 'https://news.google.com/a' },
-    { title: '링크 이상', source: 'X', url: 'javascript:alert(1)' },
-    ...Array.from({ length: 40 }, (_, i) => ({ title: '기사' + i, source: '언론사', url: 'https://news.google.com/c' + i }))];
-  const body = await (await headlines({ request: new Request('https://x.test/news/headlines'), env: env({ ok: true, items }) })).json();
+  const published = new Date(Date.now() - 60_000).toISOString();
+  const items = [
+    { title: '번역 제목', headline_keyword: '영국 3년물 국채 수익률 상승',
+      source: 'FinancialJuice', category: '속보', url: 'https://www.financialjuice.com/a', published_at: published },
+    { title: '링크 이상', headline_keyword: '잘못된 링크',
+      source: 'FinancialJuice', category: '속보', url: 'javascript:alert(1)', published_at: published },
+    ...Array.from({ length: 40 }, (_, i) => ({
+      title: '번역 기사' + i, headline_keyword: '속보 키워드' + i,
+      source: 'FinancialJuice', category: '속보',
+      url: 'https://www.financialjuice.com/c' + i, published_at: published,
+    })),
+  ];
+  const body = await (await headlines({ request: new Request('https://x.test/news/headlines'), env: env({ ok: true, generated_at: 'g', items }) })).json();
   assert.equal(body.items.length, 30);
-  assert.deepEqual([body.items[0].title, body.items[0].source], ['대구 도심 물들인 푸른 물결…라이온즈 우승 카퍼레이드(종합)', '연합뉴스']);
+  assert.deepEqual([body.items[0].title, body.items[0].source], ['영국 3년물 국채 수익률 상승', '속보']);
   assert.ok(!body.items.some(i => i.title === '링크 이상'));
   const empty = await (await headlines({ request: new Request('https://x.test/news/headlines'), env: env(null) })).json();
   assert.deepEqual(empty, { ok: true, generated_at: null, items: [] });
