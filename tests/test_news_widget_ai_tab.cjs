@@ -36,10 +36,6 @@ const macro = { ok: true, items: [
     title: '2026년 3분기 국내총생산(GDP, 2차 추정치)', title_en: 'GDP (Second Estimate), 3rd Quarter 2026',
     summary: '실질 GDP는 3분기에 연율 4.3% 증가했어요.\n\n투자와 소비 증가가 성장을 이끌었어요.',
     url: 'https://www.bea.gov/gdp', published_at: '2026-11-25T13:30:00Z' },
-  { id: 'macro:2123456789abcdef', category: '속보', source: 'FinancialJuice',
-    title: '영국 3년물 국채 수익률 상승', title_en: 'UK three-year gilt yield rises',
-    url: 'https://www.financialjuice.com/News/1',
-    published_at: '2026-12-09T16:01:00Z', translated_at: '2026-12-09T20:39:00Z' },
 ] };
 
 async function widget(t, marketSnapshot = snapshot) {
@@ -117,6 +113,14 @@ test('Alpaca AI news displays only the AI completion time, not the source articl
 
 test('FinancialJuice news displays the actual Google translation time, not RSS publication time', async (t) => {
   const { root, w } = await widget(t);
+  const loader = w.GaemiGTPUsMacroNews;
+  const previous = loader.newsItems.bind(loader);
+  loader.newsItems = () => [...previous(), {
+    id: 'macro:2123456789abcdef', category: '속보', source: 'FinancialJuice',
+    title: '영국 3년물 국채 수익률 상승', title_en: 'UK three-year gilt yield rises',
+    url: 'https://www.financialjuice.com/News/1',
+    published_at: '2026-12-09T16:01:00Z', translated_at: '2026-12-09T20:39:00Z'
+  }];
   w.GaemiGTPNewsWidget.setItems([]);
   root.querySelector('[data-gnw-cat="속보"]').click();
   const row = root.querySelector('[data-gnw-open="macro:2123456789abcdef"]');
