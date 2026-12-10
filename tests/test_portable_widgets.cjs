@@ -172,7 +172,7 @@ test('plugin widgets add to their designated slots without switching away from t
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /catalog\.js\?v=20261207-compact-bitcoin-v3/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
-  assert.match(html, /widget-dock\.js\?v=20261209-kiwoom-price-fallback/);
+  assert.match(html, /widget-dock\.js\?v=20261210-hide-daily-chart-legend-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -494,7 +494,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   assert.match(marketSidebar, /const rankingVisible = /);
   assert.match(html, /market-sidebar\.css\?v=20261209-news-columns-v1/);
   assert.match(html, /market-sidebar\.js\?v=20261209-news-columns-v1/);
-  assert.match(html, /widget-dock\.js\?v=20261209-kiwoom-price-fallback/);
+  assert.match(html, /widget-dock\.js\?v=20261210-hide-daily-chart-legend-v1/);
   secondDom.window.close();
 });
 
