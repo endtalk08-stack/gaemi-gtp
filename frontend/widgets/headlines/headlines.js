@@ -11,19 +11,6 @@
   let loading = null;
 
   const host = () => document.querySelector('[data-central-widget-id="news-caption"] [data-news-caption-title]');
-  function publishedTime(item) {
-    const date = new Date(item?.published_at || '');
-    if (Number.isNaN(date.getTime())) return '';
-    return new Intl.DateTimeFormat('ko-KR', {
-      timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false
-    }).format(date);
-  }
-  const label = item => {
-    const time = publishedTime(item);
-    return item.title + (item.source ? '  ·  ' + item.source : '')
-      + (time ? '  ·  ' + time : '');
-  };
-
   function show() {
     const box = host();
     if (!box || !items.length) { schedule(DWELL); return; }
@@ -31,7 +18,7 @@
     box.classList.add('hl-roll');
     const next = document.createElement('span');
     next.className = 'hl-item hl-item--enter';
-    next.textContent = label(items[index]);
+    next.textContent = items[index].title;
     box.querySelectorAll('.hl-item').forEach(old => {
       old.classList.add('hl-item--leave');
       setTimeout(() => old.remove(), 600);
