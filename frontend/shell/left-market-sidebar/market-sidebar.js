@@ -990,10 +990,9 @@
       socket.onclose = () => {
         if (qqqSocket === socket) qqqSocket = null;
         if (generation !== qqqSocketGeneration) return;
+        // A socket interruption is not a zero-price event. Keep the last
+        // verified values on screen while the reconnect loop restores the feed.
         dispatchQqqQuote(null);
-        publishLiveQuotes([]);
-        publishIndustryQuotes([]);
-        publishMarketEtfQuotes([]);
         if (nightFuturesWidgetActive()) {
           window.dispatchEvent(new CustomEvent('gaemi:night-futures-quote', {
             detail: { connected: false, status: 'disconnected' }
