@@ -11,15 +11,15 @@
   let loading = null;
 
   const host = () => document.querySelector('[data-central-widget-id="news-caption"] [data-news-caption-title]');
-  function translatedTime(item) {
-    const date = new Date(item?.translated_at || '');
+  function publishedTime(item) {
+    const date = new Date(item?.published_at || '');
     if (Number.isNaN(date.getTime())) return '';
     return new Intl.DateTimeFormat('ko-KR', {
       timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false
     }).format(date);
   }
   const label = item => {
-    const time = translatedTime(item);
+    const time = publishedTime(item);
     return item.title + (item.source ? '  ·  ' + item.source : '')
       + (time ? '  ·  ' + time : '');
   };

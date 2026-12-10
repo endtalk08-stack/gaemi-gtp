@@ -358,6 +358,26 @@ class WireTranslationWindowTest(unittest.TestCase):
                 self.assertTrue(dt.datetime.fromisoformat(saved[row_id]["translated_at"]))
             self.assertEqual(saved["f" * 16]["category"], "속보")
 
+            def batch(batch_rows, **kwargs):
+                self.assertTrue(kwargs["translate_titles"])
+                self.assertEqual(len(batch_rows), 2)
+                return {batch_rows[0]["id"]: {
+                    "title": "영국 신규 국채 발행 계획", "headline_keyword": "국채 발행 계획",
+                    "provider": "gemini", "translated_at": now.isoformat(),
+                }}, "gemini"
+
+            calls.clear()
+            result = job.run(now, collector=lambda _: [dict(row) for row in rows], translator=lambda _: [],
+                             wire_translator=google, wire_batch_translator=batch,
+                             upload=lambda payload, key: uploads.append(payload),
+                             state_path=Path(tmp) / "batch-state.json", econ_path=Path(tmp) / "no-econ.json")
+            saved = {row["id"]: row for row in uploads[-1]["items"]}
+            self.assertEqual(result["new"], 2)
+            self.assertEqual(calls, [["US Treasury yields ease"]])
+            self.assertEqual(saved["f" * 16]["translation_provider"], "gemini")
+            self.assertEqual(saved["f" * 16]["headline_keyword"], "국채 발행 계획")
+            self.assertEqual(saved["g" * 16]["translation_provider"], "google")
+
 
 class GeminiWireTests(unittest.TestCase):
     class Response:
@@ -408,6 +428,29 @@ class GeminiWireTests(unittest.TestCase):
             saved = json.loads(state_path.read_text(encoding="utf-8"))
             self.assertEqual(saved["gemini_quota"]["requests"], 1)
             self.assertEqual(saved["gemini_quota"]["tokens"], 175)
+
+    def test_gemini_translates_up_to_ten_titles_without_waiting_for_a_full_batch(self):
+        rows = [{"id": str(i), "title_en": "English headline %d" % i} for i in range(11)]
+        requests = []
+
+        def generate(prompt, **kwargs):
+            batch = json.loads(prompt.split("입력=", 1)[1])["items"]
+            requests.append([row["id"] for row in batch])
+            return json.dumps({"items": [
+                {"id": row["id"], "title": "번역 제목 " + row["id"], "headline_keyword": "핵심 키워드"}
+                for row in batch
+            ]}), 100, 150
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(job, "_gemini_generate", side_effect=generate):
+            results, provider = job.generate_gemini_wire_keywords(
+                rows, state={}, now=NOW, state_path=Path(tmp) / "state.json",
+                api_key="test", translate_titles=True,
+            )
+
+        self.assertEqual([len(batch) for batch in requests], [10, 1])
+        self.assertEqual(provider, "gemini")
+        self.assertEqual(results["10"]["title"], "번역 제목 10")
+        self.assertTrue(results["10"]["translated_at"])
 
     def test_500_daily_requests_skip_only_keyword_generation(self):
         row = {"id": "b" * 16, "title_en": "US inflation cools"}
