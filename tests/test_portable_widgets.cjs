@@ -173,7 +173,7 @@ test('plugin widgets add to their designated slots without switching away from t
   assert.match(html, /catalog\.js\?v=20261210-daily-chart-right-pinned-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
   assert.match(html, /widget-dock\.js\?v=20261210-daily-chart-right-pinned-v1/);
-  assert.match(html, /widget-dock\\.css\\?v=20261210-daily-chart-right-pinned-v1/);
+  assert.match(html, /widget-dock\.css\?v=20261210-daily-chart-right-pinned-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
