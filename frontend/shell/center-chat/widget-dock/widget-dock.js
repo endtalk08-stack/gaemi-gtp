@@ -11,8 +11,10 @@
   let activeIds = [];
   let dragState = null;
   let dailyResize = null;
-  const DAILY_SIZE_KEY = 'gaemiGTP_daily_chart_size_v1';
-  const DAILY_DEFAULT_SIZE = { width: 360, height: 320 };
+  const DAILY_SIZE_KEY = 'gaemiGTP_daily_chart_size_v2';
+  const LEGACY_DAILY_SIZE_KEY = 'gaemiGTP_daily_chart_size_v1';
+  // 86px gold + 8px gap + 86px dollar + 8px gap + 56px headline.
+  const DAILY_DEFAULT_SIZE = { width: 360, height: 244 };
   let dailySize = { ...DAILY_DEFAULT_SIZE };
   const cards = new Map();
   const placements = new Map();
@@ -87,7 +89,9 @@
   function loadDailySize() {
     try {
       const saved = JSON.parse(localStorage.getItem(DAILY_SIZE_KEY) || 'null');
+      const legacy = JSON.parse(localStorage.getItem(LEGACY_DAILY_SIZE_KEY) || 'null');
       if (saved) dailySize = boundedDailySize(saved.width, saved.height);
+      else if (legacy) dailySize = boundedDailySize(legacy.width, DAILY_DEFAULT_SIZE.height);
     } catch (_) {}
   }
   function saveDailySize() {
@@ -125,6 +129,7 @@
   }
   function moveWidget(id, where, { restoring = false, preserveWorkspace = false, beforeId = null } = {}) {
     if (!activeIds.includes(id) || !['left', 'center', 'right'].includes(where)) return false;
+    if (id === 'daily-chart' && where !== 'right') return false;
     const card = cards.get(id);
     if (!card) return false;
     const target = where === 'center' ? body() : ensurePortableSlot(where, id);
@@ -156,8 +161,10 @@
       }
     }
 
-    const before = id === 'daily-chart' && beforeId !== id && cards.get(beforeId)?.parentElement === target
-      ? cards.get(beforeId) : null;
+    const before = id === 'daily-chart' && where === 'right'
+      ? (target.firstElementChild === card ? card.nextElementSibling : target.firstElementChild)
+      : id === 'daily-chart' && beforeId !== id && cards.get(beforeId)?.parentElement === target
+        ? cards.get(beforeId) : null;
     // Where available, an atomic DOM move preserves the embedded iframe's browsing context.
     if (id === 'daily-chart' && !restoring && card.isConnected && target.isConnected && typeof target.moveBefore === 'function') {
       try { target.moveBefore(card, before); } catch (_) { target.insertBefore(card, before); }
@@ -209,6 +216,7 @@
   function dragSource(event) {
     const origin = event.target?.nodeType === 1 ? event.target : event.target?.parentElement;
     if (!origin?.closest) return null;
+    if (origin.closest('[data-central-widget-id="daily-chart"]')) return null;
     const explicit = origin.closest('[data-widget-drag-handle]');
     if (explicit) return { id: explicit.dataset.widgetDragHandle, handle: explicit };
 
@@ -800,10 +808,9 @@
         </article>`;
       }
       if (id === 'daily-chart') {
-        return `<article class="central-widget-card central-widget-card--tv-chart central-widget-card--tv-daily" data-central-widget-id="daily-chart" aria-label="일봉 차트 위젯">
-          <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="daily-chart" onclick="window.GaemiGTPWidgetDock.remove('daily-chart')" aria-label="일봉 차트 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
-          <div class="central-widget-card__daily-drag" data-widget-drag-handle="daily-chart" title="끌어서 위젯 이동">일봉 차트 <span aria-hidden="true">⠿</span></div>
+        return `<article class="central-widget-card central-widget-card--tv-chart central-widget-card--tv-daily" data-central-widget-id="daily-chart" aria-label="나스닥100 일봉 차트">
           <div class="tradingview-widget-container" data-tv-daily-host><div class="tradingview-widget-container__widget"></div></div>
+          <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="daily-chart" onclick="window.GaemiGTPWidgetDock.remove('daily-chart')" aria-label="일봉 차트 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
           <button type="button" class="central-widget-card__daily-resize" data-daily-chart-resize aria-label="일봉 차트 크기 조절 (방향키 사용 가능)" title="끌어서 가로·세로 크기 조절"></button>
         </article>`;
       }
@@ -1159,7 +1166,9 @@
     if (id === 'chart' || !meta || activeIds.includes(id)) return false;
     activeIds.push(id);
     // Catalog metadata defines only the first placement. A saved/manual move always wins.
-    if (!placements.has(id)) {
+    if (id === 'daily-chart') {
+      placements.set(id, 'right');
+    } else if (!placements.has(id)) {
       const initial = ['left', 'center', 'right'].includes(meta.defaultPlacement)
         ? meta.defaultPlacement : (id === 'schedule' ? 'right' : 'center');
       placements.set(id, initial);
@@ -1222,6 +1231,11 @@
         saveState();
       }
     } catch (_) {}
+    // The daily chart is now a fixed, top-pinned right-panel widget for every saved session.
+    if (activeIds.includes('daily-chart')) {
+      placements.set('daily-chart', 'right');
+      savePlacements();
+    }
     render();
     // The plugin sidebar can initialize before the dock restores its saved widgets.
     // Re-sync its add/remove labels after the dock state is ready.
