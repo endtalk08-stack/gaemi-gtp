@@ -1,5 +1,6 @@
 {
-  "operation": "deploy",
-  "path": "backend/us_macro_news.py",
-  "target": "backend/us_macro_news.py"
+  "operation": "run",
+  "path": "tests/test_us_macro_news.py",
+  "request_id": "fjschedulecheck20261210",
+  "timeout": 120
 }
