@@ -813,7 +813,10 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
                      list(_INDUSTRY_QUOTES.values()) + list(_TOP20_QUOTES.values())
                      if session_open
                      and quote.get("reference_close_session") == session_key
-                     and 0 <= int(now.timestamp() * 1000) - quote["received_at_ms"] <= _QQQ_STALE_MS}
+                     and type(quote.get("price")) in (int, float)
+                     and math.isfinite(quote["price"]) and quote["price"] > 0
+                     and type(quote.get("received_at_ms")) is int
+                     and quote["received_at_ms"] <= int(now.timestamp() * 1000) + 5000}
     # Keep the official usa23000 industry return on each sector row.
     # The verified quote fallback below applies to constituent stocks only.
     overlaid = set()
@@ -833,22 +836,15 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
                 quote = _display_kiwoom_rate(quote)
                 stock["change_pct"] = quote["change_pct"]
                 stock["reference_close_date"] = quote.get("reference_close_date")
-                if quote.get("source") == "kiwoom:rest":
-                    stock["price"] = quote["price"]
-                    stock["received_at_ms"] = quote["received_at_ms"]
-                    stock["stale"] = False
-                    stock["source"] = quote["source"]
-                elif quote.get("market_session"):
-                    stock["price"] = quote["price"]
-                    stock["market_session"] = quote["market_session"]
-                    stock["close_display_until_ms"] = quote.get("close_display_until_ms")
-                elif symbol == "LNG" and quote.get("source") == "kiwoom:websocket":
-                    # LNG's featured identity row has no price of its own;
-                    # carry its validated FE trade into the visible energy slot.
+                if type(quote.get("price")) in (int, float) and quote["price"] > 0:
                     stock["price"] = quote["price"]
                     stock["received_at_ms"] = quote.get("received_at_ms")
-                    stock["stale"] = False
-                    stock["source"] = quote["source"]
+                    stock["stale"] = quote.get("stale", False)
+                    stock["source"] = quote.get("source")
+                if quote.get("market_session"):
+                    stock["market_session"] = quote["market_session"]
+                    stock["close_display_until_ms"] = quote.get("close_display_until_ms")
+
             else:
                 stock["change_pct"] = None
                 price, exchange = stock.get("price"), stock.get("exchange")
@@ -1566,11 +1562,13 @@ def _get_qqq_rest_snapshot():
             if isinstance(price, bool) or not isinstance(price, (int, float)) or not 0 < price < 10000000:
                 raise ValueError("qqq_rest_price_missing")
             change, close_date = _validated_snapshot_change("QQQ", "ND", float(price))
+            from backend.us_quote_change import _target
             quote = {
                 "symbol": "QQQ",
                 "price": float(price),
                 "change_pct": float(change) if change is not None else None,
                 "reference_close_date": close_date,
+                "reference_close_session": _target(datetime.now(timezone.utc))[0].isoformat(),
                 "received_at_ms": int(time.time() * 1000),
                 "stale": False,
                 "source": "kiwoom:rest",
@@ -1600,8 +1598,7 @@ def _get_market_widget_quotes():
     reference_session = _target(datetime.now(timezone.utc))[0].isoformat()
     now_ms = int(time.time() * 1000)
     live = {quote["symbol"]: quote for quote in _market_widget_snapshot()
-            if not quote["stale"] and quote.get("source") == "kiwoom:websocket"
-            and 0 <= now_ms - quote["received_at_ms"] <= _QQQ_STALE_MS}
+            if not quote["stale"] and quote.get("reference_close_session") == reference_session}
     for symbol in MARKET_WIDGET_ETF_EXCHANGES.keys() - live.keys():
         with _MARKET_WIDGET_REST_LOCK:
             refresh_at, quote = _MARKET_WIDGET_REST_CACHE.get(symbol, (0.0, None))
@@ -1625,6 +1622,7 @@ def _get_market_widget_quotes():
                         "symbol": symbol, "price": float(price), "change_pct": change,
                         "exchange": MARKET_WIDGET_ETF_EXCHANGES[symbol],
                         "reference_close_date": close_date,
+                        "reference_close_session": reference_session,
                         "received_at_ms": int(time.time() * 1000), "stale": False,
                         "source": "kiwoom:rest",
                         "kiwoom_change_pct": result.get("change_pct"),
@@ -1658,7 +1656,10 @@ def _qqq_snapshot():
     now_ms = int(time.time() * 1000)
     with _QQQ_LOCK:
         live = dict(_QQQ_QUOTE) if _QQQ_QUOTE else None
-    if live is not None and now_ms - live["received_at_ms"] <= _QQQ_STALE_MS:
+    from backend.us_quote_change import _target
+    session_key = _target(datetime.now(timezone.utc))[0].isoformat()
+    if (live is not None and live.get("reference_close_session") == session_key
+            and type(live.get("price")) in (int, float) and live["price"] > 0):
         live["stale"] = False
         return _display_kiwoom_rate(live)
 
@@ -1667,8 +1668,7 @@ def _qqq_snapshot():
     if not candidates:
         return None
     quote = max(candidates, key=lambda item: item["received_at_ms"])
-    max_age = _QQQ_REST_STALE_MS if quote.get("source") == "kiwoom:rest" else _QQQ_STALE_MS
-    quote["stale"] = now_ms - quote["received_at_ms"] > max_age
+    quote["stale"] = quote.get("reference_close_session") != session_key
     return _display_kiwoom_rate(quote)
 
 
@@ -1807,7 +1807,10 @@ def read_top20(path=RANKING_FILE):
         confirmed = {symbol: quote for symbol, quote in _TOP20_QUOTES.items()
                      if session_open
                      and quote.get("reference_close_session") == session_key
-                     and 0 <= int(now.timestamp() * 1000) - quote["received_at_ms"] <= _QQQ_STALE_MS}
+                     and type(quote.get("price")) in (int, float)
+                     and math.isfinite(quote["price"]) and quote["price"] > 0
+                     and type(quote.get("received_at_ms")) is int
+                     and quote["received_at_ms"] <= int(now.timestamp() * 1000) + 5000}
     for index, row in enumerate(rows, 1):
         if not isinstance(row, dict):
             raise ValueError("top20_invalid_row")
