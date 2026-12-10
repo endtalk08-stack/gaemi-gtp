@@ -56,9 +56,10 @@
     if (loading || typeof fetch !== 'function') return loading;
     const macro = window.GaemiGTPUsMacroNews;
     const ai = window.GaemiGTPUsNewsAi;
+    const news = window.GaemiGTPNewsWidget;
     const wire = fetch('/news/headlines', { cache: 'no-store' })
       .then(r => (r.ok ? r.json() : null));
-    loading = Promise.allSettled([wire, macro?.load?.(), ai?.load?.()])
+    loading = Promise.allSettled([wire, macro?.load?.(), ai?.load?.(), news?.loadRelatedRankingNames?.()])
       .then(([wireResult]) => {
         if (wireResult.status === 'fulfilled' && Array.isArray(wireResult.value?.items)) {
           wireItems = wireResult.value.items;
@@ -70,8 +71,9 @@
               || cleanKeyword(row.keyword) || cleanKeyword(row.ai?.headline_keyword)
               || (row.issues || []).map(cleanKeyword).find(Boolean);
             if (!keyword) return null;
+            const symbol = (row.tickers?.[0] || row.ai?.symbol || '').replace(/^\$/, '');
             const subject = row.ai?.market ? row.markets?.[0]
-              : row.ai?.name || row.tickers?.[0]?.replace(/^\$/, '');
+              : news?.relatedStockName?.(symbol) || row.ai?.name || symbol;
             const title = subject && !keyword.toLowerCase().includes(subject.toLowerCase())
               ? subject + ' ' + keyword : keyword;
             return { title, published_at: row.ai_analyzed_at || row.published_at };
