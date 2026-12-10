@@ -18,8 +18,11 @@
       timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false
     }).format(date);
   }
-  const label = item => item.title + (item.source ? '  ·  ' + item.source : '')
-    + (translatedTime(item) ? '  ·  번역 ' + translatedTime(item) : '');
+  const label = item => {
+    const time = translatedTime(item);
+    return item.title + (item.source ? '  ·  ' + item.source : '')
+      + (time ? '  ·  번역 ' + time : '');
+  };
 
   function show() {
     const box = host();
