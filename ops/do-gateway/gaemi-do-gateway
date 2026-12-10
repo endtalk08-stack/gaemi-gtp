@@ -81,7 +81,10 @@ case "$action" in
     chmod 0600 "$tmp"
     mv -f -- "$tmp" "$translate_env"
     trap - EXIT
-    grep -Eq '^GEMINI_API_KEY=[A-Za-z0-9_-]{20,256}  cleanup)
+    grep -q "^GEMINI_API_KEY=[A-Za-z0-9_-]" "$translate_env" || fail "gemini_key_install_check_failed"
+    echo "GAEMI_GEMINI_TRANSLATE_KEY_INSTALLED=1"
+    ;;
+  cleanup)
     [[ $# == 0 ]] || fail "unexpected_arguments"
     exec 8>/run/lock/gaemi-gateway.lock
     flock -n 8 || fail "concurrent_operation"
