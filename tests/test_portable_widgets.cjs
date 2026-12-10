@@ -773,6 +773,12 @@ test('daily TradingView chart is fixed at the top of the right panel and keeps b
   assert.ok(chartFrameRule);
   assert.match(chartFrameRule[1],/inset:\s*0/,'chart fills the card after the title row is removed');
   assert.match(css,/height:\s*var\(--daily-chart-height,\s*244px\)/);
+  const dragRule=css.match(/\.central-widget-card--tv-daily > \[data-daily-chart-drag-handle\]\s*\{([^}]*)\}/);
+  assert.ok(dragRule,'daily chart has a dedicated invisible drag hotspot');
+  assert.match(dragRule[1],/top:\s*44px/);
+  assert.match(dragRule[1],/left:\s*0/);
+  assert.match(dragRule[1],/width:\s*36px/);
+  assert.match(dragRule[1],/cursor:\s*grab/);
 
   card.getBoundingClientRect=()=>({width:360,height:244,top:0,left:0,bottom:244,right:360});
   dispatchPointer(w,grip,'pointerdown',360,244);
@@ -817,6 +823,8 @@ test('daily TradingView chart is fixed at the top of the right panel and keeps b
   assert.equal(restored.parentElement.dataset.portableWidgetSlot,'left');
   assert.equal(restored.style.getPropertyValue('--daily-chart-width'),'284px');
   assert.equal(restored.style.getPropertyValue('--daily-chart-height'),'520px');
+  assert.equal(next.dock.move('daily-chart','right'),true,'the chart can also be moved back to the right sidebar');
+  assert.equal(next.dock.getPlacement('daily-chart'),'right');
   assert.equal(next.w.document.querySelector('[data-central-widget-id="nasdaq-chart"] [data-daily-chart-resize]'),null);
   dom.window.close(); next.dom.window.close();
 });
