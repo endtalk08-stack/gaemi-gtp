@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { cleanItems as cleanHeadlines, onRequestGet as getHeadlines } from '../functions/news/headlines.js';
 import { onRequestGet as getMacroNews } from '../functions/news/macro/us.js';
 
@@ -158,4 +160,48 @@ test('FinancialJuice detail keeps the translated title and shows AI keyword as r
   assert.equal(data.items[0].keyword, '고금리 장기화 시사');
   assert.equal(data.items[0].translated_at, macroRow.translated_at);
   assert.deepEqual(data.items[0].markets, []);
+});
+
+
+test('headline widget mixes article keywords in time order and displays only the text', async () => {
+  const stamp = seconds => new Date(Date.now() - seconds * 1000).toISOString();
+  let rendered;
+  const box = {
+    classList: { add() {} }, querySelectorAll: () => [], querySelector: () => null,
+    appendChild: element => { rendered = element.textContent; }
+  };
+  const window = {
+    addEventListener() {},
+    GaemiGTPUsMacroNews: {
+      load: async () => {},
+      newsItems: () => [
+        { source: '개미지티피', keyword: '재정수지 예상 상회', published_at: stamp(3) },
+        { source: '개미지티피', title: '키워드 없는 자체뉴스', published_at: stamp(1) },
+        { source: 'FinancialJuice', keyword: '외신 중복', published_at: stamp(1) }
+      ]
+    },
+    GaemiGTPUsNewsAi: {
+      load: async () => {},
+      newsItems: () => [
+        { source: '개미지티피', ai: { market: true }, markets: ['금'], issues: ['#안전자산 수요'], published_at: stamp(4) },
+        { source: '개미지티피', ai: { market: true }, markets: ['반도체'], issues: ['#반도체 투자 확대'], published_at: stamp(2) },
+        { source: '개미지티피', ai: { name: '디즈니' }, issues: ['#목표주가 상향'], published_at: stamp(5) }
+      ]
+    }
+  };
+  runInNewContext(readFileSync(new URL('../frontend/widgets/headlines/headlines.js', import.meta.url), 'utf8'), {
+    window, document: {
+      readyState: 'loading', addEventListener() {}, querySelector: () => box,
+      createElement: () => ({ classList: { remove() {} }, scrollWidth: 0 })
+    },
+    fetch: async () => ({ ok: true, json: async () => ({
+      items: [{ title: '한미 협의 재개', source: '속보', published_at: stamp(1) }]
+    }) }),
+    requestAnimationFrame() {}, setInterval() {}, setTimeout() {}, clearTimeout() {}
+  });
+  await window.GaemiGTPHeadlines.load();
+  assert.deepEqual(Array.from(window.GaemiGTPHeadlines.items(), item => item.title), [
+    '한미 협의 재개', '반도체 투자 확대', '재정수지 예상 상회', '금 안전자산 수요', '디즈니 목표주가 상향'
+  ]);
+  assert.equal(rendered, '한미 협의 재개');
 });

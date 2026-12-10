@@ -532,10 +532,8 @@ def _parse_gemini_wire_output(output, expected_ids):
         row_id = str(entry.get("id") or "").strip()
         title = clean(entry.get("title") or "")
         keyword = clean(entry.get("headline_keyword") or "").lstrip("#").strip()
-        if row_id in expected_ids and title and keyword and row_id not in result:
+        if row_id in expected_ids and title and row_id not in result:
             result[row_id] = {"title": title[:200], "headline_keyword": keyword[:60]}
-    if set(result) != set(expected_ids):
-        raise RuntimeError("gemini_incomplete_batch")
     return result
 
 
@@ -556,9 +554,9 @@ def generate_gemini_wire_keywords(rows, *, state, now, state_path=STATE_PATH,
             "영어 제목을 번역하지 마. title 필드에는 입력의 영어 title을 글자 그대로 복사해. "
         )
         prompt = title_instruction + (
-            "headline_keyword는 한국어로 작성해. 핵심 사건을 한눈에 알 수 있는 짧은 헤드라인형 명사구 "
-            "(대략 12~32자) 하나로 만들어. 지표는 지표명과 국가·만기를 살리고, "
-            "근거 없는 상승·하락이나 원인을 만들지 마. 해시태그·설명은 금지. "
+            "headline_keyword는 헤드라인에 쓸 수 있도록 해당 제목의 핵심 사실을 짧은 한국어 문구 하나로 요약해. "
+            "검토, 전망, 발언, 확정 등 제목의 표현을 유지하고 새로운 정보나 해석을 추가하지 마. "
+            "요약할 구체적인 사실이 없으면 headline_keyword는 빈 문자열로 반환해. "
             "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환해. "
             "입력=" + json.dumps({"items": input_items}, ensure_ascii=False, separators=(",", ":"))
         )
@@ -581,8 +579,8 @@ def generate_gemini_wire_keywords(rows, *, state, now, state_path=STATE_PATH,
             parsed = _parse_gemini_wire_output(output, {row["id"] for row in batch})
             completed_at = dt.datetime.now(dt.timezone.utc).isoformat()
             for row in batch:
-                generated = parsed[row["id"]]
-                if translate_titles and generated["title"] == row["title_en"]:
+                generated = parsed.get(row["id"])
+                if not generated or (translate_titles and generated["title"] == row["title_en"]):
                     continue
                 results[row["id"]] = {
                     "title": generated["title"] if translate_titles else row["title_en"],

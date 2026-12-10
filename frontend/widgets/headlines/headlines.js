@@ -1,29 +1,17 @@
-/* 헤드라인 caption widget: Korean top stories (/news/headlines, Google News RSS) rolling up one
-   line at a time, for the broadcast. A long title slides sideways so it can be read to the end.
-   Uses the existing news-caption card ([data-news-caption-title]). */
+/* Rotates existing FinancialJuice, market, industry, and stock news keywords. */
 (function () {
   'use strict';
   const DWELL = 5000;          // ms each headline stays
   const REFRESH = 180000;      // new list every 3 minutes
+  const MAX_AGE = 24 * 60 * 60 * 1000;
+  const MAX_ITEMS = 30;
   let items = [];
+  let wireItems = [];
   let index = -1;
   let timer = null;
   let loading = null;
 
   const host = () => document.querySelector('[data-central-widget-id="news-caption"] [data-news-caption-title]');
-  function publishedTime(item) {
-    const date = new Date(item?.published_at || '');
-    if (Number.isNaN(date.getTime())) return '';
-    return new Intl.DateTimeFormat('ko-KR', {
-      timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false
-    }).format(date);
-  }
-  const label = item => {
-    const time = publishedTime(item);
-    return item.title + (item.source ? '  ·  ' + item.source : '')
-      + (time ? '  ·  ' + time : '');
-  };
-
   function show() {
     const box = host();
     if (!box || !items.length) { schedule(DWELL); return; }
@@ -31,7 +19,7 @@
     box.classList.add('hl-roll');
     const next = document.createElement('span');
     next.className = 'hl-item hl-item--enter';
-    next.textContent = label(items[index]);
+    next.textContent = items[index].title;
     box.querySelectorAll('.hl-item').forEach(old => {
       old.classList.add('hl-item--leave');
       setTimeout(() => old.remove(), 600);
@@ -61,17 +49,51 @@
     timer = setTimeout(show, ms);
   }
 
+  const cleanKeyword = value => typeof value === 'string'
+    ? value.replace(/^#+/, '').trim().replace(/\s+/g, ' ') : '';
+
   function load() {
     if (loading || typeof fetch !== 'function') return loading;
-    loading = fetch('/news/headlines', { cache: 'no-store' })
-      .then(r => (r.ok ? r.json() : null))
-      .then(data => {
-        const next = (data?.items || []).filter(i => i && typeof i.title === 'string' && i.title.trim());
-        if (next.length) {
-          const first = !items.length;
-          items = next;
-          if (first) { index = -1; show(); }
+    const macro = window.GaemiGTPUsMacroNews;
+    const ai = window.GaemiGTPUsNewsAi;
+    const wire = fetch('/news/headlines', { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null));
+    loading = Promise.allSettled([wire, macro?.load?.(), ai?.load?.()])
+      .then(([wireResult]) => {
+        if (wireResult.status === 'fulfilled' && Array.isArray(wireResult.value?.items)) {
+          wireItems = wireResult.value.items;
         }
+        const own = [...(macro?.newsItems?.() || []), ...(ai?.newsItems?.() || [])]
+          .filter(row => row.source === '개미지티피')
+          .map(row => {
+            const keyword = cleanKeyword(ai?.ownTag?.(row.category, row.issues))
+              || cleanKeyword(row.keyword) || cleanKeyword(row.ai?.headline_keyword)
+              || (row.issues || []).map(cleanKeyword).find(Boolean);
+            if (!keyword) return null;
+            const subject = row.ai?.market ? row.markets?.[0]
+              : row.ai?.name || row.tickers?.[0]?.replace(/^\$/, '');
+            const title = subject && !keyword.toLowerCase().includes(subject.toLowerCase())
+              ? subject + ' ' + keyword : keyword;
+            return { title, published_at: row.ai_analyzed_at || row.published_at };
+          }).filter(Boolean);
+        const now = Date.now();
+        const seen = new Set();
+        const currentTitle = items[index]?.title;
+        const next = [...wireItems, ...own].filter(item => {
+          const at = Date.parse(item?.published_at);
+          return typeof item?.title === 'string' && item.title.trim()
+            && at >= now - MAX_AGE && at <= now + 300000;
+        }).sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
+          .filter(item => {
+            const key = item.title.replace(/\s+/g, '').toLowerCase();
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          }).slice(0, MAX_ITEMS);
+        const first = !items.length;
+        items = next;
+        index = items.findIndex(item => item.title === currentTitle);
+        if (first && items.length) show();
       })
       .catch(() => {})
       .finally(() => { loading = null; });
