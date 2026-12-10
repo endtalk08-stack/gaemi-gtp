@@ -93,6 +93,13 @@ class FedNewsTests(unittest.TestCase):
         self.assertEqual(len(result["lines"]), 2)
         self.assertEqual(result["keyword"], "금융안정 위험 감시")
 
+    def test_missing_keyword_falls_back_to_headline_topic(self):
+        result = fed.normalize({
+            "title": "보먼 이사, 은행 감독체계 개선 강조",
+            "lines": ["첫 번째 사실 문장입니다.", "두 번째 사실 문장입니다."],
+        })
+        self.assertEqual(result["keyword"], "은행 감독체계 개선 강조")
+
     def test_build_own_news_uses_ai_generation_time_not_rss_time(self):
         event = {"id": "fed:speech-cook", "event_type": "speech", "time": "2026-12-11T19:15:00Z"}
         article = {"url": "https://www.federalreserve.gov/newsevents/speech/cook20261211a.htm",
@@ -184,6 +191,7 @@ class FedNewsTests(unittest.TestCase):
         def opener(req, timeout):
             payload = json.loads(req.data)
             self.assertEqual(payload["model"], "openai/gpt-oss-20b")
+            self.assertEqual(payload["response_format"], {"type": "json_object"})
             self.assertEqual(payload["messages"][0]["content"], fed.SYSTEM_PROMPT)
             self.assertIn(body, payload["messages"][1]["content"])
             self.assertNotIn("오늘 움직임:", payload["messages"][1]["content"])
