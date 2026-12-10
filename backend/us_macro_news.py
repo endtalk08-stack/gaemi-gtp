@@ -176,11 +176,11 @@ WIRE_INDICATOR_TERMS = re.compile(
     r"business inventories|wholesale inventories|vehicle sales|auto sales|car sales|"
     r"construction output|construction pmi|services pmi|manufacturing pmi|purchasing managers(?:'|’) index|"
     r"zew|ifo|gfk|sentix|empire state|philadelphia fed|philly fed|chicago pmi|"
-    r"effective fed funds rate|secured overnight financing rate|sofr|sonia|euribor|tonar)\b|"
+    r"effective fed funds rate|secured overnight financing rate|sofr|sonia|euribor|tonar|wasde|usda|crop production|crop yield|crop progress|grain stocks|cotton stocks|cotton exports?|soybean stocks|corn stocks|wheat stocks|export sales|cattle on feed|livestock inventories|milk production|coffee stocks|sugar stocks|palm oil stocks|crude oil inventories|crude oil stocks|oil inventories|oil stockpiles|gasoline inventories|distillate inventories|refinery utilization|refinery utilisation|natural gas storage|natural gas inventories|eia petroleum status|api crude oil|money supply|credit growth|bank lending|loan growth|mortgage approvals|new loans|total social financing|foreign exchange reserves|foreign reserves|fx reserves|official reserves|bond issuance|bond auction|gilt auction|treasury auction|debt auction|auction result|average yield)\b|"
     r"소비자물가(?:지수)?|생산자물가(?:지수)?|국내총생산|경제성장률|구매관리자지수|실업수당|실업률|비농업고용|고용지표|고용변화|"
     r"평균임금|시간당임금|임금상승률|소매판매|무역수지|수출|수입|산업생산|공장주문|내구재|소비자신뢰|소비자심리|"
     r"기업신뢰|경기심리|주택착공|건축허가|주택판매|경상수지|재정수지|재정적자|기준금리|정책금리|현금금리|레포금리|"
-    r"국채입찰|국채수익률|국채금리|낙찰금리|입찰수요|채권수익률|산업주문|설비가동률|자동차판매|건설생산",
+    r"국채입찰|국채수익률|국채금리|낙찰금리|입찰수요|채권수익률|산업주문|설비가동률|자동차판매|건설생산|농작물 생산|작물 생산|작황|곡물 재고|면화 재고|대두 재고|옥수수 재고|밀 재고|수출 판매|가축 사육|우유 생산|커피 재고|설탕 재고|팜유 재고|원유 재고|휘발유 재고|정제 가동률|천연가스 저장|천연가스 재고|통화량|신규 대출|외환보유액|채권 발행|국채 입찰|평균 낙찰 금리|낙찰 수익률",
     re.I,
 )
 WIRE_RELEASE_NUMBER = re.compile(r"[-+]?\d[\d,]*(?:\.\d+)?\s*(?:%|[kmb]|bn|mn|billion|million|thousand)?", re.I)
@@ -197,6 +197,11 @@ WIRE_RELEASE_PERIOD = re.compile(
 )
 WIRE_RELEASE_EDITION = re.compile(
     r"\b(?:final|flash|preliminary|prelim|advance|seasonally adjusted)\b|최종|잠정|예비|속보치", re.I,
+)
+WIRE_AUCTION_RELEASE = re.compile(
+    r"\b(?:bond|gilt|treasury|debt)\b.{0,40}\b(?:auction|issuance|issued|yield)\b|"
+    r"\b(?:average yield|auction result|bid[- ]to[- ]cover)\b|(?:채권|국채).{0,30}(?:입찰|발행|낙찰)|(?:평균 낙찰 금리|낙찰 수익률)",
+    re.I,
 )
 WIRE_DAILY_FIXING = re.compile(
     r"\b(?:effective fed funds rate|secured overnight financing rate|sofr|sonia|euribor|tonar)\b.*\bvs\.?\s+.*\d",
@@ -215,7 +220,7 @@ def economic_indicator_release(row):
             continue
         if (WIRE_DAILY_FIXING.search(title) or WIRE_RELEASE_ACTUAL.search(title)
                 or WIRE_RELEASE_COMPARISON.search(title) or WIRE_RELEASE_PERIOD.search(title)
-                or WIRE_RELEASE_EDITION.search(title)):
+                or WIRE_RELEASE_EDITION.search(title) or WIRE_AUCTION_RELEASE.search(title)):
             return True
     return False
 
