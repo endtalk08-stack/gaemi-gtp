@@ -1599,7 +1599,12 @@ def _get_market_widget_quotes():
     reference_session = _target(datetime.now(timezone.utc))[0].isoformat()
     now_ms = int(time.time() * 1000)
     live = {quote["symbol"]: quote for quote in _market_widget_snapshot()
-            if not quote["stale"] and quote.get("reference_close_session") == reference_session}
+            if not quote.get("stale")
+            and quote.get("reference_close_session") == reference_session
+            and type(quote.get("price")) in (int, float)
+            and math.isfinite(quote["price"]) and quote["price"] > 0
+            and type(quote.get("received_at_ms")) is int
+            and quote["received_at_ms"] <= now_ms + 5000}
     for symbol in MARKET_WIDGET_ETF_EXCHANGES.keys() - live.keys():
         with _MARKET_WIDGET_REST_LOCK:
             refresh_at, quote = _MARKET_WIDGET_REST_CACHE.get(symbol, (0.0, None))
