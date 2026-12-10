@@ -114,7 +114,14 @@ def verify_public_api(items):
 def main():
     print("TASK=publish_two_fed_own_news", flush=True)
     calendar_state = calendar.read_state()
-    events = calendar_state.get("fed_events") if isinstance(calendar_state.get("fed_events"), list) else []
+    require(
+        isinstance(calendar_state, dict)
+        and isinstance(calendar_state.get("items"), list)
+        and isinstance(calendar_state.get("earnings"), list)
+        and isinstance(calendar_state.get("fed_events"), list),
+        "existing_economic_calendar_state_incomplete",
+    )
+    events = calendar_state.get("fed_events")
     try:
         bowman_event = find_event(
             events, "testimony", "2026-12-01", speaker="보먼",
@@ -166,7 +173,7 @@ def main():
 
     backup_dir = Path("/var/lib/gaemigtp-news/backups")
     backup_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    stamp = NOW.strftime("%Y%m%dT%H%M%SZ")
+    stamp = NOW.strftime("%Y%m%dT%H%M%S%fZ")
     backup_file(
         Path("/var/lib/gaemigtp-news/us-econ-calendar-state.json"),
         backup_dir / ("us-econ-calendar-state-before-fed-" + stamp + ".json"),
