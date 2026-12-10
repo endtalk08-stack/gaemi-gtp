@@ -236,6 +236,7 @@ function cleanItem(raw, names) {
   const title = fedBodyOnly ? rawSummary : koreanAnalystTitle(raw, text(raw?.title, 500), names);
   const url = text(raw?.url, 500);
   const published = text(raw?.published_at, 40);
+  const translatedAt = text(raw?.translated_at, 40);
   const aiAnalyzed = text(raw?.ai_analyzed_at, 40);
   const wire = raw?.source === 'FinancialJuice';
   const factIssue = wire ? wireFactIssue(raw.title_en) : '';
@@ -247,6 +248,7 @@ function cleanItem(raw, names) {
     summary: fedBodyOnly ? '' : rawSummary,
     ...(fedBodyOnly ? { body: rawSummary, body_only: true } : {}),
     url: own ? '' : url, published_at: published,
+    translated_at: wire && Number.isFinite(Date.parse(translatedAt)) ? translatedAt : '',
     ai_analyzed_at: Number.isFinite(Date.parse(aiAnalyzed)) ? aiAnalyzed : '',
     source: text(raw.source, 20) || '미국 정부',
     category: CATEGORIES.has(raw.category) ? raw.category : '정책·규제',
