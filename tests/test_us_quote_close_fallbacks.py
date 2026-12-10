@@ -73,9 +73,24 @@ class LastSessionCloseTest(_Base):
         self.assertEqual(quotes["XLE"]["change_pct"], -0.45)
         self.assertEqual(set(reads), {"2026-11-25"})
 
-    def test_no_last_session_fallback_during_regular_session(self):
+    def test_regular_session_without_a_trade_uses_last_close_as_zero_baseline(self):
+        from concurrent.futures import Future
         regular = dt.datetime(2026, 11, 25, 15, 0, tzinfo=UTC)   # 10:00 ET Wednesday
-        self.assertIsNone(api._last_session_close("XLK", "NY", now=regular))
+        completed = Future()
+        completed.set_result({
+            "symbol": "XLK", "price": 100.0, "change_pct": 1.2,
+            "reference_close_date": "2026-11-23", "session_date": "2026-11-24",
+            "received_at_ms": int(regular.timestamp() * 1000),
+            "source": "kiwoom:after-hours-close", "market_session": "after_hours_close",
+        })
+        with patch.object(api, "_LAST_SESSION_CLOSE", {}), \
+                patch.object(api, "_LAST_SESSION_CLOSE_POOL") as pool:
+            pool.submit.return_value = completed
+            quote = api._last_session_close("XLK", "NY", now=regular, wait=0)
+        self.assertEqual(quote["price"], 100.0)
+        self.assertEqual(quote["change_pct"], 0.0)
+        self.assertEqual(quote["reference_close_date"], "2026-11-24")
+        self.assertEqual(quote["market_session"], "session_baseline")
 
     def test_last_completed_session_skips_weekends_and_holidays(self):
         cases = (
