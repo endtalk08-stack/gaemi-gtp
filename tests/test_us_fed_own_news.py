@@ -92,6 +92,41 @@ class FedNewsTests(unittest.TestCase):
         self.assertEqual(len(result["lines"]), 2)
         self.assertEqual(result["keyword"], "금융안정 위험 감시")
 
+    def test_normalize_extracts_keyword_appended_after_two_sentences(self):
+        result = fed.normalize({
+            "lines": [
+                "보먼 부의장은 감독 체계 개선을 보고했다.",
+                "연준은 스트레스 테스트 규칙을 개정할 계획이라고 밝혔다。",
+                "keyword", ":", "스트레스 테스트 최종 규칙",
+            ],
+        })
+        self.assertEqual(result["lines"], [
+            "보먼 부의장은 감독 체계 개선을 보고했다.",
+            "연준은 스트레스 테스트 규칙을 개정할 계획이라고 밝혔다.",
+        ])
+        self.assertEqual(result["keyword"], "스트레스 테스트 최종 규칙")
+
+    def test_normalize_extracts_keyword_from_single_label_item(self):
+        result = fed.normalize({
+            "lines": [
+                "첫 번째 사실 문장입니다.",
+                "두 번째 사실 문장입니다.",
+                "keyword: 금융안정 감독체계",
+            ],
+        })
+        self.assertEqual(result["keyword"], "금융안정 감독체계")
+        self.assertEqual(len(result["lines"]), 2)
+
+    def test_normalize_rejects_unrecognized_extra_sentence(self):
+        with self.assertRaises(ValueError):
+            fed.normalize({
+                "lines": [
+                    "첫 번째 사실 문장입니다.",
+                    "두 번째 사실 문장입니다.",
+                    "세 번째 사실 문장입니다.",
+                ],
+            })
+
     def test_sentence_split_does_not_split_english_middle_initial(self):
         result = fed.normalize({
             "lines": [
@@ -206,7 +241,8 @@ class FedNewsTests(unittest.TestCase):
             self.assertEqual(payload["model"], "openai/gpt-oss-20b")
             self.assertEqual(payload["response_format"], {"type": "json_object"})
             self.assertEqual(payload["messages"][0]["content"], fed.SYSTEM_PROMPT)
-            self.assertIn("정확히 두 문장", fed.SYSTEM_PROMPT)
+            self.assertIn("한국어 요약 문장 두 개만 넣어라", fed.SYSTEM_PROMPT)
+            self.assertIn("keyword는 배열 바깥에 있는 별도 문자열 필드다", fed.SYSTEM_PROMPT)
             self.assertIn("별도의 뉴스 제목이나 헤드라인은 만들지 마라", fed.SYSTEM_PROMPT)
             self.assertNotIn('"title"', fed.SYSTEM_PROMPT)
             self.assertIn(body, payload["messages"][1]["content"])
