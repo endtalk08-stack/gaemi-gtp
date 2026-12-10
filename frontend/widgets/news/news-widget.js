@@ -404,19 +404,9 @@
       timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false
     }).format(date);
   }
-  function wireTranslationTimeText(item, includeDate = false) {
-    if (item?.source !== 'FinancialJuice') return '';
-    const date = new Date(item.translated_at || '');
-    if (Number.isNaN(date.getTime())) return '';
-    const options = { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false };
-    if (includeDate) { options.month = 'numeric'; options.day = 'numeric'; }
-    return new Intl.DateTimeFormat('ko-KR', options).format(date);
-  }
   function timeText(item) {
     if (item?.ai?.alpaca) return alpacaAnalysisTimeText(item);
-    const wireTime = wireTranslationTimeText(item, true);
-    if (wireTime) return wireTime;
-    if (item.time) return item.time;
+    if (!isWire(item) && item.time) return item.time;
     if (!item.published_at) return '';
     const date=new Date(item.published_at);
     if (Number.isNaN(date.getTime())) return '';
@@ -457,8 +447,6 @@
   }
   function listTimeText(item) {
     if (item?.ai?.alpaca) return alpacaAnalysisTimeText(item);
-    const wireTime = wireTranslationTimeText(item, false);
-    if (wireTime) return wireTime;
     const candidates = [item.published_at, item.publishedAt, item.pubDate, item.date];
     for (const value of candidates) {
       if (!value) continue;
@@ -508,8 +496,7 @@
   }
   const stamp = item => Date.parse(item.published_at) || 0;
   function listTimestamp(item) {
-    const completionTime = item?.ai?.alpaca ? item.ai_analyzed_at
-      : item.source === 'FinancialJuice' ? item.translated_at : null;
+    const completionTime = item?.ai?.alpaca ? item.ai_analyzed_at : null;
     const candidates = [completionTime, item.published_at, item.publishedAt, item.pubDate, item.date];
     for (const value of candidates) {
       const timestamp = Date.parse(value);
