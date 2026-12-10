@@ -41,7 +41,7 @@ jobs:
           req=({'operation':'status'} if os.environ['GITHUB_EVENT_NAME']=='workflow_dispatch'
                else json.loads(pathlib.Path('.github/do-gateway/request.json').read_text()))
           op=req.get("operation")
-          if op not in ("status","logs","restart","start-us-macro-news","stop-us-macro-news","disable-tradingview-news-autostart","stop-tradingview-news","enable-tradingview-news","link-news-r2-env","deploy","run","upgrade","enable-timer","enable-top20-api","enable-top20-https","remove-render-price-relay","kiwoom-verify","kiwoom-daily-backfill","alpaca-price-remove","alpaca-news-verify","cleanup","set-google-translation-key"):
+          if op not in ("status","logs","restart","start-us-macro-news","stop-us-macro-news","disable-tradingview-news-autostart","stop-tradingview-news","enable-tradingview-news","link-news-r2-env","deploy","run","upgrade","enable-timer","enable-top20-api","enable-top20-https","remove-render-price-relay","kiwoom-verify","kiwoom-daily-backfill","alpaca-price-remove","alpaca-news-verify","cleanup","set-google-translation-key","set-gemini-translation-key"):
               raise ValueError("invalid operation")
           allowed={
               "status":{"operation"},
@@ -53,6 +53,7 @@ jobs:
               "link-news-r2-env":{"operation"},
               "cleanup":{"operation"},
               "set-google-translation-key":{"operation"},
+              "set-gemini-translation-key":{"operation"},
               "remove-render-price-relay":{"operation"},
               "enable-top20-api":{"operation"},
               "enable-top20-https":{"operation"},
@@ -162,8 +163,18 @@ jobs:
           test -n "$GOOGLE_TRANSLATE_API_KEY"
           SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=12)
           printf '%s\n' "$GOOGLE_TRANSLATE_API_KEY" | ssh "${SSH_OPTS[@]}" gaemi-deploy@"$DO_HOST" sudo -n /usr/local/sbin/gaemi-do-gateway set-google-translation-key
+      - name: Install Gemini translation key through existing gateway
+        if: steps.request.outputs.operation == 'set-gemini-translation-key'
+        shell: bash
+        env:
+          GEMINI_API_KEY: \${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$GEMINI_API_KEY"
+          SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=12)
+          printf '%s\n' "$GEMINI_API_KEY" | ssh "\${SSH_OPTS[@]}" gaemi-deploy@"$DO_HOST" sudo -n /usr/local/sbin/gaemi-do-gateway set-gemini-translation-key
       - name: Stage content if needed and execute project gateway
-        if: steps.request.outputs.operation != 'set-google-translation-key'
+        if: steps.request.outputs.operation != 'set-google-translation-key' && steps.request.outputs.operation != 'set-gemini-translation-key'
         shell: bash
         env:
           ACTION: ${{ steps.request.outputs.operation }}
