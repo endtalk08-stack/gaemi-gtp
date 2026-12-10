@@ -757,12 +757,12 @@ test('daily TradingView chart drags from its invisible top-left hotspot to the l
   assert.equal(rightSlot.dataset.portableWidgetSlot,'right');
   assert.equal(rightSlot.firstElementChild,card,'daily chart stays above other right-panel widgets');
   assert.ok(close);
-  assert.equal(dragHandle.previousElementSibling,host,'drag hotspot overlays the chart rather than creating a separate title row');
-  assert.equal(close.previousElementSibling,dragHandle,'close control remains over the chart, not in a separate title row');
   assert.equal(card.querySelector('.central-widget-card__daily-drag'),null,'visible title and move grip are removed');
   assert.equal(card.querySelector('[data-widget-drag-handle]'),null,'daily chart has no generic visible drag handle');
   const dragHandle=card.querySelector('[data-daily-chart-drag-handle]');
   assert.ok(dragHandle,'an invisible drag hotspot is available at the chart top-left');
+  assert.equal(dragHandle.previousElementSibling,host,'drag hotspot overlays the chart rather than creating a separate title row');
+  assert.equal(close.previousElementSibling,dragHandle,'close control remains over the chart, not in a separate title row');
   assert.equal(card.style.getPropertyValue('--daily-chart-width'),'360px');
   assert.equal(card.style.getPropertyValue('--daily-chart-height'),'244px','legacy 320px height is migrated to the combined gold, dollar and headline height');
 
