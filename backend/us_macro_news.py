@@ -1,7 +1,8 @@
 """US macro and wire RSS ingestion.
 
 FinancialJuice breaking headlines are translated directly with Google Cloud Translation
-and may publish 24/7. The Google Cloud quota controls the available daily volume.
+only from 18:00 to 08:00 Asia/Seoul. Only fresh headlines published during the
+current session are eligible; daytime and older backlog items are never backfilled.
 Fed RSS handling remains on its existing path. White House and BEA RSS are temporarily
 paused while their future AI-summary workflow is prepared. The dedicated Fed AI worker
 is separate and is not changed here.
@@ -22,6 +23,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from backend import news_rules
 
@@ -33,6 +35,8 @@ SUMMARY_TRIES = 3
 MAX_AGE = dt.timedelta(days=3)
 # Wire headlines (FinancialJuice) are only worth showing while they are fresh.
 WIRE_MAX_AGE = dt.timedelta(hours=6)
+WIRE_MAX_TRANSLATION_LAG = dt.timedelta(minutes=15)
+SEOUL_TZ = ZoneInfo("Asia/Seoul")
 # Company wire headlines in these 소분류 are skipped: our own news writes them.
 OWN_NEWS_CATEGORIES = ("실적", "투자의견")
 REPEAT_WINDOW = dt.timedelta(hours=6)
@@ -384,8 +388,28 @@ def duplicate_of_own(row, releases):
 
 
 def wire_translation_allowed(row, now):
-    """FinancialJuice may be translated 24/7; parse_feed separately enforces its 6-hour freshness."""
-    return True
+    """Allow only fresh FinancialJuice headlines published inside the current 18:00-08:00 KST session."""
+    if row.get("source") != "FinancialJuice":
+        return True
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=dt.timezone.utc)
+    now_utc = now.astimezone(dt.timezone.utc)
+    local_now = now_utc.astimezone(SEOUL_TZ)
+    if not (local_now.hour >= 18 or local_now.hour < 8):
+        return False
+    try:
+        published = dt.datetime.fromisoformat(str(row.get("published_at") or "").replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if published.tzinfo is None:
+        published = published.replace(tzinfo=dt.timezone.utc)
+    published_utc = published.astimezone(dt.timezone.utc)
+    session_date = local_now.date() if local_now.hour >= 18 else local_now.date() - dt.timedelta(days=1)
+    session_start = dt.datetime.combine(
+        session_date, dt.time(18, 0), tzinfo=SEOUL_TZ
+    ).astimezone(dt.timezone.utc)
+    return (session_start <= published_utc <= now_utc
+            and now_utc - published_utc <= WIRE_MAX_TRANSLATION_LAG)
 
 
 def run(now=None, *, collector=collect, translator=translate, wire_translator=translate_google_only,
