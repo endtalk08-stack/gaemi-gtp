@@ -7,7 +7,7 @@ const ACTUAL = /\bactual(?:\s+(?:value|result))?\b|실제(?:치)?|발표치|확�
 const COMPARISON = /\b(?:vs|versus)\.?\s*.{0,100}\b(?:forecast|previous|prior|expected|consensus)\b|\b(?:forecast|previous|prior|expected|consensus)\b.{0,100}\b(?:vs|versus)\.?\s*|\b(?:vs|versus)\.?\s*.{0,50}[-+]?\d|(?:예상치|이전치|직전치|예상|이전)\s*[:：]?\s*[-+]?\d/i;
 const PERIOD = /\b(?:yoy|mom|qoq|y\/y|m\/m|q\/q|year[- ]on[- ]year|month[- ]on[- ]month|quarter[- ]on[- ]quarter)\b|전년비|전월비|전분기비|전년동기|전월대비|전분기대비/i;
 const EDITION = /\b(?:final|flash|preliminary|prelim|advance|seasonally adjusted)\b|최종|잠정|예비|속보치/i;
-const AUCTION_RELEASE = /\b(?:bond|gilt|treasury|debt)\b.{0,40}\b(?:auction|issuance|issued|yield)\b|\b(?:average yield|auction result|bid[- ]to[- ]cover)\b|(?:채권|국채).{0,30}(?:입찰|발행|낙찰)|(?:평균 낙찰 금리|낙찰 수익률)/i;
+const AUCTION_RELEASE = /\b(?:bond|gilt|treasury|debt)\b.{0,40}\b(?:auction|issuance)\b|\b(?:issue|issues|issued)\b.{0,40}\b(?:bond|gilt|treasury|debt)\b|\b(?:average yield|auction result|bid[- ]to[- ]cover)\b|(?:채권|국채).{0,30}(?:입찰|발행|낙찰)|(?:평균 낙찰 금리|낙찰 수익률)/i;
 const DAILY_FIXING = /\b(?:effective fed funds rate|secured overnight financing rate|sofr|sonia|euribor|tonar)\b.*\bvs\.?\s+.*\d/i;
 
 function isReleaseTitle(value) {
