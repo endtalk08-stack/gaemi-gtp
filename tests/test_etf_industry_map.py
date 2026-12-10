@@ -188,6 +188,7 @@ class EtfIndustryMapTests(unittest.TestCase):
             patch.object(industries, "fetch_us_bitcoin_related_stocks", return_value=[]),
             patch.object(us_quote_change, "_session_open", return_value=True),
             patch.object(us_quote_change, "_target", return_value=(date.today(), None)),
+            patch.object(us_quote_change, "validated_change", return_value=(None, None)),
             patch.dict(api._INDUSTRY_QUOTES, {"LNG": quote}, clear=True),
             patch.dict(api._TOP20_QUOTES, {}, clear=True),
         ):
@@ -196,6 +197,44 @@ class EtfIndustryMapTests(unittest.TestCase):
         self.assertEqual(energy["featured_stocks"][0]["price"], 245.75)
         self.assertEqual(energy["featured_stocks"][0]["source"], "kiwoom:websocket")
         self.assertIsNone(energy["featured_stocks"][0]["change_pct"])
+
+    def test_initial_heatmap_uses_validated_rate_when_store_rate_is_pending(self):
+        from datetime import date
+        from backend import us_quote_change
+        session_key = date.today().isoformat()
+        now_ms = int(time.time() * 1000)
+        source_stock = {"symbol": "LRCX", "exchange": "NY", "name": "램리서치"}
+        featured_stock = dict(source_stock)
+        quote = {
+            "symbol": "LRCX", "exchange": "NY", "price": 120.0,
+            "change_pct": None, "reference_close_date": None,
+            "reference_close_session": session_key,
+            "received_at_ms": now_ms, "stale": False,
+            "source": "kiwoom:websocket",
+        }
+        source = {"items": [{
+            "key": "semiconductors", "name": "반도체", "stocks": [source_stock],
+        }]}
+        featured = {"semiconductors": [featured_stock]}
+        with (
+            patch.object(api, "_get_us_industry_map", return_value=source),
+            patch.object(api, "_get_us_industry_etf_quotes", return_value=[]),
+            patch.object(api, "_get_daily_value_picks", return_value={}),
+            patch.object(api, "_get_featured_stock_rows", return_value=featured),
+            patch.object(industries, "fetch_us_bitcoin_related_stocks", return_value=[]),
+            patch.object(us_quote_change, "_session_open", return_value=True),
+            patch.object(us_quote_change, "_target", return_value=(date.today(), None)),
+            patch.object(us_quote_change, "validated_change", return_value=(2.5, session_key)),
+            patch.object(api, "_us_close_get", return_value=None),
+            patch.dict(api._INDUSTRY_QUOTES, {"LRCX": quote}, clear=True),
+            patch.dict(api._TOP20_QUOTES, {}, clear=True),
+        ):
+            result = api._get_us_industry_map_with_stocks("heatmap")
+        row = next(item for item in result["items"] if item["key"] == "semiconductors")
+        self.assertEqual(row["stocks"][0]["price"], 120.0)
+        self.assertEqual(row["stocks"][0]["change_pct"], 2.5)
+        self.assertEqual(row["featured_stocks"][0]["change_pct"], 2.5)
+        self.assertEqual(row["featured_stocks"][0]["reference_close_date"], session_key)
 
     def test_heatmap_overlaps_independent_stock_reads_and_keeps_order(self):
         barrier = threading.Barrier(3)
