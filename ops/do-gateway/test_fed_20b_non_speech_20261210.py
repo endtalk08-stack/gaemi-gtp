@@ -74,20 +74,21 @@ def test_one(fed, category, article):
     if len(body) < 100:
         raise RuntimeError(category + "_official_body_too_short")
     print(category + "_OFFICIAL_SOURCE=" + article["url"], flush=True)
-    print(category + "_SOURCE_TITLE=" + article.get("title", ""), flush=True)
+    print(category + "_OFFICIAL_PAGE_TITLE=" + article.get("title", ""), flush=True)
     print(category + "_BODY_CHARS=" + str(len(body)), flush=True)
     print(category + "_BODY_SHA256=" + hashlib.sha256(body.encode("utf-8")).hexdigest(), flush=True)
     result = fed.summarize(article)
     if result.get("model") != "openai/gpt-oss-20b":
         raise RuntimeError(category + "_unexpected_model:" + str(result.get("model")))
-    if len(result.get("lines") or []) != 2 or not result.get("keyword"):
+    if len(result.get("lines") or []) != 2:
         raise RuntimeError(category + "_summary_format_invalid")
+    if "title" in result:
+        raise RuntimeError(category + "_unexpected_generated_title")
     output = {
         "category": category,
         "model": result.get("model"),
-        "title": result.get("title"),
         "lines": result.get("lines"),
-        "keyword": result.get("keyword"),
+        "keyword": result.get("keyword", ""),
         "usage": result.get("usage"),
         "generated_at": result.get("generated_at"),
     }
