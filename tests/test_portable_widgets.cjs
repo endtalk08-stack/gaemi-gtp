@@ -170,10 +170,10 @@ test('embedded gaemiGTP market sidebar has no tabs; left widgets stack and resto
 
 test('plugin widgets add to their designated slots without switching away from the plugin or center view', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /catalog\.js\?v=20261210-daily-chart-right-pinned-v1/);
+  assert.match(html, /catalog\.js\?v=20261210-daily-chart-sidebar-drag-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
-  assert.match(html, /widget-dock\.js\?v=20261210-daily-chart-right-pinned-v1/);
-  assert.match(html, /widget-dock\.css\?v=20261210-daily-chart-right-pinned-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261210-daily-chart-sidebar-drag-v1/);
+  assert.match(html, /widget-dock\.css\?v=20261210-daily-chart-sidebar-drag-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -393,7 +393,7 @@ test('left NAS100 mini chart matches the combined height of QQQ and DXY rows onl
   const centralClose = css.indexOf('}', centralOpen);
   assert.ok(css.slice(centralOpen + 1, centralClose).includes('height: 150px'));
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.ok(html.includes('widget-dock.css?v=20261210-daily-chart-right-pinned-v1'));
+  assert.ok(html.includes('widget-dock.css?v=20261210-daily-chart-sidebar-drag-v1'));
 });
 
 
@@ -451,7 +451,7 @@ test('daily TradingView chart hides its top-left legend while preserving chart c
   assert.match(mount, /allow_symbol_change:\s*true/);
   assert.doesNotMatch(mount, /fetch\s*\(|\/market\/nas100-chart-quote/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /widget-dock\.js\?v=20261210-daily-chart-right-pinned-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261210-daily-chart-sidebar-drag-v1/);
 });
 
 
@@ -503,7 +503,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   assert.match(marketSidebar, /const rankingVisible = /);
   assert.match(html, /market-sidebar\.css\?v=20261209-news-columns-v1/);
   assert.match(html, /market-sidebar\.js\?v=20261209-news-columns-v1/);
-  assert.match(html, /widget-dock\.js\?v=20261210-daily-chart-right-pinned-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261210-daily-chart-sidebar-drag-v1/);
   secondDom.window.close();
 });
 
@@ -759,7 +759,9 @@ test('daily TradingView chart is fixed at the top of the right panel and keeps b
   assert.ok(close);
   assert.equal(close.previousElementSibling,host,'close control sits over the chart, not in a separate title row');
   assert.equal(card.querySelector('.central-widget-card__daily-drag'),null,'visible title and move grip are removed');
-  assert.equal(card.querySelector('[data-widget-drag-handle]'),null,'daily chart has no drag handle');
+  assert.equal(card.querySelector('[data-widget-drag-handle]'),null,'daily chart has no generic visible drag handle');
+  const dragHandle=card.querySelector('[data-daily-chart-drag-handle]');
+  assert.ok(dragHandle,'an invisible drag hotspot is available at the chart top-left');
   assert.equal(card.style.getPropertyValue('--daily-chart-width'),'360px');
   assert.equal(card.style.getPropertyValue('--daily-chart-height'),'244px','legacy 320px height is migrated to the combined gold, dollar and headline height');
 
@@ -782,17 +784,26 @@ test('daily TradingView chart is fixed at the top of the right panel and keeps b
 
   const left=w.document.getElementById('leftMarketSidebar');
   w.document.elementFromPoint=()=>left;
+  // Clicking the chart body must not start a drag or interfere with TradingView.
   dispatchPointer(w,card,'pointerdown',20,0);
   dispatchPointer(w,w.document,'pointermove',100,0);
   dispatchPointer(w,w.document,'pointerup',100,0);
-  assert.equal(dock.getPlacement('daily-chart'),'right','daily chart cannot be dragged to another panel');
-  assert.equal(dock.move('daily-chart','left'),false);
-  assert.equal(dock.move('daily-chart','center',{beforeId:'qqq'}),false);
-  assert.equal(card.parentElement.firstElementChild,card);
-  assert.equal(card.querySelector('[data-tv-daily-host]'),host);
-  assert.equal(host.querySelector('script'),script,'the TradingView embed is not remounted');
+  assert.equal(dock.getPlacement('daily-chart'),'right');
+  assert.equal(card.parentElement, rightSlot);
 
-  const slot=card.parentElement; Object.defineProperty(slot,'clientWidth',{value:300});
+  // The invisible top-left hotspot is the only area that starts a daily-chart drag.
+  dispatchPointer(w,dragHandle,'pointerdown',4,48);
+  dispatchPointer(w,w.document,'pointermove',100,0);
+  dispatchPointer(w,w.document,'pointerup',100,0);
+  assert.equal(dock.getPlacement('daily-chart'),'left','daily chart can be moved into the left sidebar');
+  const leftSlot=card.parentElement;
+  assert.equal(leftSlot.dataset.portableWidgetSlot,'left');
+  assert.equal(leftSlot.firstElementChild,card);
+  assert.equal(dock.move('daily-chart','center',{beforeId:'qqq'}),false,'daily chart is limited to the sidebars');
+  assert.equal(card.querySelector('[data-tv-daily-host]'),host);
+  assert.equal(host.querySelector('script'),script,'moving the chart does not remount the TradingView embed');
+
+  const slot=card.parentElement; Object.defineProperty(slot,'clientWidth',{value:316});
   card.getBoundingClientRect=()=>({width:300,height:470,top:0});
   dispatchPointer(w,grip,'pointerdown',300,470);
   dispatchPointer(w,w.document,'pointermove',500,520);
@@ -802,8 +813,8 @@ test('daily TradingView chart is fixed at the top of the right panel and keeps b
   const saved=Object.fromEntries(['gaemiGTP_central_widget_dock_v1','gaemiGTP_widget_placements_v1','gaemiGTP_daily_chart_size_v2'].map(k=>[k,w.localStorage.getItem(k)]));
   const next=boot(saved);
   const restored=next.w.document.querySelector('[data-central-widget-id="daily-chart"]');
-  assert.equal(next.dock.getPlacement('daily-chart'),'right');
-  assert.equal(restored.parentElement.firstElementChild,restored);
+  assert.equal(next.dock.getPlacement('daily-chart'),'left','the left-sidebar placement survives refresh');
+  assert.equal(restored.parentElement.dataset.portableWidgetSlot,'left');
   assert.equal(restored.style.getPropertyValue('--daily-chart-width'),'284px');
   assert.equal(restored.style.getPropertyValue('--daily-chart-height'),'520px');
   assert.equal(next.w.document.querySelector('[data-central-widget-id="nasdaq-chart"] [data-daily-chart-resize]'),null);
