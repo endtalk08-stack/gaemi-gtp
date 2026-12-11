@@ -8,7 +8,7 @@ import { onRequestGet as getMacroNews } from '../functions/news/macro/us.js';
 const now = Date.now();
 const url = 'https://www.financialjuice.com/News/1';
 
-test('headline ticker shows only fresh FinancialJuice keywords, with translated-title fallback', () => {
+test('headline ticker shows only fresh FinancialJuice keywords', () => {
   const items = cleanHeadlines([
     { source: 'FinancialJuice', category: '속보', title: '번역 제목 A',
       headline_keyword: '영국 3년물 국채 수익률 상승', url, published_at: new Date(now - 60_000).toISOString(),
@@ -27,11 +27,10 @@ test('headline ticker shows only fresh FinancialJuice keywords, with translated-
     { source: 'FinancialJuice', category: '속보', title: '오래된 기사',
       headline_keyword: '오래된 키워드', url, published_at: new Date(now - 25 * 60 * 60_000).toISOString() },
   ], now);
-  assert.equal(items.length, 2);
+  assert.equal(items.length, 1);
   assert.equal(items[0].title, '영국 3년물 국채 수익률 상승');
   assert.equal(items[0].translated_at, new Date(now - 30_000).toISOString());
-  assert.equal(items[1].title, 'Google 번역 제목 B');
-  assert.deepEqual(items.map(item => item.source), ['속보', '속보']);
+  assert.deepEqual(items.map(item => item.source), ['속보']);
 });
 
 test('/news/headlines reads MACROFEED and exposes the short headline text', async () => {
