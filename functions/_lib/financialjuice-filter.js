@@ -32,7 +32,7 @@ const POLICY = /\b(?:government|senate|parliament|regulators?|federal trade comm
 const EMPTY_ALERT = /^(?:watch live|live stream|생중계)\s*[:：].+(?:\bspeaks|발언|연설)\s*[.!]?$/i;
 const INCOMPLETE_QUOTE = /^(?:fed['’]s\s+[^:]+:\s*)?in an?\s.+\b(?:labor|labour) market with the workforce not growing\s*[,.]?$/i;
 const OPTIONS_EXPIRY = /\boptions?\s+expir\w*\b|옵션\s*만기/i;
-const CFTC_POSITION_REPORT = /^(?:CFTC\s+(?:positions?\b|commitments?\s+of\s+traders\b|traders?\s+in\s+financial\s+futures\b|COT\s+report\b)|(?:CFTC\s+)?commitments?\s+of\s+traders\b|(?:CFTC\s+)?COT\s+report\b|CFTC\s+(?:주간\s*)?(?:투기적\s*)?포지션(?:\s*(?:보고|현황|데이터|리포트))?)/i;
+const CFTC_POSITION_REPORT = /^(?:CFTC\s+(?:(?:weekly\s+)?positions\b|position(?:ing)?\s+report\b|commitments?\s+of\s+traders\b|traders?\s+in\s+financial\s+futures\b|COT\s+report\b)|(?:CFTC\s+)?commitments?\s+of\s+traders\b|(?:CFTC\s+)?COT\s+report\b|CFTC\s+(?:주간\s*)?(?:투기적\s*)?포지션(?:\s*(?:보고|현황|데이터|리포트))?)/i;
 const MAJOR_STOCK_IMPLIED_VOLATILITY = /^(?:(?=.*\b(?:s&p\s*500|top|major)\b)(?=.*\bstocks?\b)(?=.*\bimplied\s+volatilit(?:y|ies)\b).*|(?=.*(?:s&p\s*500|주요|대표))(?=.*종목)(?=.*내재\s*변동성).*)$/i;
 
 function isExcludedTitle(value) {
