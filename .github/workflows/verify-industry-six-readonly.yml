@@ -1,0 +1,48 @@
+name: Read-only featured industry quote verification
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/verify-industry-six-readonly.yml'
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Inspect existing public quote and instrument endpoints without registering any symbols
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request, urllib.error
+          wanted = {'NVDA','TSM','AVGO','AMD','MU','SKHY','ANT','MSFT','AAPL','PLTR','ORCL','CRM'}
+          def symbol(row):
+              s = str(row.get('symbol') or '').upper()
+              return s[:-2] if s.endswith(('.O','.N','.K')) else s
+          def read(url):
+              try:
+                  req=urllib.request.Request(url, headers={'Origin':'https://gaemigtp-main.pages.dev','User-Agent':'gaemiGTP-readonly-check/1.0'})
+                  with urllib.request.urlopen(req, timeout=40) as resp:
+                      data=json.load(resp)
+                      print('HTTP', resp.status, url, 'ok=',data.get('ok'))
+                      return data
+              except Exception as exc:
+                  print('READ_ERROR', url, type(exc).__name__, getattr(exc,'code',None))
+                  return {}
+          base='https://quotes.gaemigtp.com'
+          data=read(base+'/market/us-industries?include_stocks=1&view=heatmap')
+          for group in data.get('items',[]):
+              stocks=group.get('stocks',[])
+              print('GROUP',group.get('key'),len(stocks),[symbol(s) for s in stocks])
+              for row in stocks:
+                  if symbol(row) in wanted:
+                      print('MAP_MATCH',json.dumps({k:row.get(k) for k in ('symbol','name','exchange','price','change_pct','reference_close_date')},ensure_ascii=False))
+          top=read(base+'/market/trading-value?market=us')
+          print('TOP20_MATCHES',sorted({symbol(s) for s in top.get('items',[])} & wanted))
+          catalog=read('https://gaemigtp-main.pages.dev/stocks/us/instruments.json')
+          for row in catalog.get('items',[]):
+              if symbol(row) in wanted:
+                  print('CATALOG_MATCH',json.dumps({k:row.get(k) for k in ('symbol','name','exchange','industry')},ensure_ascii=False))
+          print('CATALOG_MISSING',sorted(wanted-{symbol(s) for s in catalog.get('items',[])}))
+          PY
