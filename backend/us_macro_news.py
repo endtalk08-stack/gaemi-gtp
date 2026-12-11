@@ -233,6 +233,25 @@ def economic_indicator_release(row):
     return False
 
 
+# Exclude routine corporate results from the translated wire only.
+WIRE_EARNINGS_CONTEXT = re.compile(r"^(?:(?:the\s+)?(?:fed(?:eral reserve)?|ecb|boj|boe|us|u\.s\.|uk|china|japan|white house|opec|iea|s&p\s*500|nasdaq|dow|wall street|corporate|global|aggregate|sector|industry|market)\b|(?:미국|연준|백악관|유럽중앙은행|일본은행|중국|일본|영국|시장|업종|전체|기업\s*전체)(?:\s|[:：]))|\b(?:shares?|stocks?)\s+(?:rise[sn]?|rose|fall[s]?|fell|jump[s]?|jumped|drop[s]?|dropped|gain[s]?|gained|slide[s]?|slid|rall(?:y|ies|ied)|plunge[sd]?)\b|\b(?:after|following|ahead of|on the back of)\s+(?:(?:its|the)\s+)?(?:Q[1-4]|quarterly|full[- ]year)\s+(?:earnings|results)\b", re.I)
+WIRE_EARNINGS_POST = re.compile(
+    r"^.{1,80}?\s+(?:(?:FY\s*\d{2,4}\s+)?Q[1-4]|[1-4](?:st|nd|rd|th)\s+quarter|quarterly|full[- ]year|annual|FY\s*\d{2,4})\s+(?:adjusted\s+|reported\s+|diluted\s+|net\s+)?(?:earnings|results|EPS|revenue|sales|profit)(?:\s*[.!]?$|\s*[:：]|\s+(?:of\b|at\b|was\b|is\b|actual\b|[$€£]|\d|beat[sn]?\b|miss(?:es|ed)?\b|rose\b|fell\b|up\b|down\b|vs\b|report(?:ed|s)?\b|release[sd]?\b|announcement\b))"
+    r"|^.{1,80}?\s+(?:reports?|reported|posts?|posted|announces?|announced|releases?|released|publishes?|published|to report|to release|to announce)\s+(?:(?:its|the)\s+)?(?:(?:fiscal\s+)?(?:Q[1-4]|[1-4](?:st|nd|rd|th)\s+quarter|quarterly|full[- ]year|annual|FY\s*\d{2,4})\s+)?(?:quarterly\s+)?(?:earnings|results|EPS|revenue|sales|net profit|net income)\b"
+    r"|^.{1,80}?\s+(?:adjusted\s+|diluted\s+|reported\s+)?(?:EPS|earnings per share|revenue|net income|net profit)\s*(?:[:：]\s*|\s+)(?:[$€£]|\d|actual\b|of\s+[$€£]|\bbeat[sn]?\b|\bmiss(?:es|ed)?\b)"
+    r"|^.{1,80}?\s*(?:[1-4]\s*분기|분기|연간|회계연도\s*\d{2,4}년?)\s*(?:조정\s*)?(?:실적|EPS|주당순이익|매출(?:액)?|순이익|영업이익)(?:\s*[.!]?$|\s*[:：]|\s*(?:발표|공개|공시|예정|실제|[0-9₩$]|상회|하회|증가|감소))"
+    r"|^.{1,80}?\s+(?:실적\s*발표|실적\s*공시)(?:\s*[.!]?$|\s*[:：]|\s*예정)", re.I,
+)
+
+
+def corporate_earnings_post(row):
+    if row.get("source") != "FinancialJuice":
+        return False
+    # The original wire title is authoritative when available; use Korean for legacy rows.
+    title = news_rules.strip_title(clean(row.get("title_en") or row.get("title") or ""))
+    return bool(title and not WIRE_EARNINGS_CONTEXT.search(title) and WIRE_EARNINGS_POST.search(title))
+
+
 def statistical_post(row):
     if row.get("source") != "FinancialJuice":
         return False
@@ -286,7 +305,7 @@ def parse_feed(raw, source, category, rule, now, summary=False):
         if not title or now - published > max_age or published > now + dt.timedelta(hours=1):
             continue
         wire_row = {"source": source, "title_en": title}
-        if statistical_post(wire_row) or local_wire_post(wire_row) or economic_indicator_release(wire_row):
+        if statistical_post(wire_row) or local_wire_post(wire_row) or economic_indicator_release(wire_row) or corporate_earnings_post(wire_row):
             continue
         if rule == "rules":
             # The rule labels stay on the row
@@ -731,7 +750,7 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
     state.pop("translate_budget", None)
     items = [row for row in state.get("items") or [] if isinstance(row, dict) and row.get("id")]
     before_filter = len(items)
-    items = [row for row in items if not statistical_post(row) and not local_wire_post(row) and not economic_indicator_release(row)]
+    items = [row for row in items if not statistical_post(row) and not local_wire_post(row) and not economic_indicator_release(row) and not corporate_earnings_post(row)]
     removed_wire_posts = before_filter != len(items)
     known = {row["id"] for row in items}
     # An old FinancialJuice row moves to 속보 (its old 소분류 is kept as rule_category).
@@ -750,7 +769,7 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
             continue
         if not wire_translation_allowed(row, now):
             continue
-        if statistical_post(row) or local_wire_post(row) or economic_indicator_release(row):
+        if statistical_post(row) or local_wire_post(row) or economic_indicator_release(row) or corporate_earnings_post(row):
             continue
         key = row.get("repeat_key")
         if row["id"] in known or row["id"] in seen or (key and key in recent_keys) or duplicate_of_own(row, releases):

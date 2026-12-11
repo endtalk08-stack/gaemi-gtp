@@ -35,6 +35,15 @@ const OPTIONS_EXPIRY = /\boptions?\s+expir\w*\b|옵션\s*만기/i;
 const CFTC_POSITION_REPORT = /^(?:CFTC\s+(?:(?:weekly\s+)?positions\b|position(?:ing)?\s+report\b|commitments?\s+of\s+traders\b|traders?\s+in\s+financial\s+futures\b|COT\s+report\b)|(?:CFTC\s+)?commitments?\s+of\s+traders\b|(?:CFTC\s+)?COT\s+report\b|CFTC\s+(?:주간\s*)?(?:투기적\s*)?포지션(?:\s*(?:보고|현황|데이터|리포트))?)/i;
 const MAJOR_STOCK_IMPLIED_VOLATILITY = /^(?:(?=.*\b(?:s&p\s*500|top|major)\b)(?=.*\bstocks?\b)(?=.*\bimplied\s+volatilit(?:y|ies)\b).*|(?=.*(?:s&p\s*500|주요|대표))(?=.*종목)(?=.*내재\s*변동성).*)$/i;
 
+// Corporate results are already covered by own news; do not discard market commentary.
+const EARNINGS_CONTEXT = /^(?:(?:the\s+)?(?:fed(?:eral reserve)?|ecb|boj|boe|us|u\.s\.|uk|china|japan|white house|opec|iea|s&p\s*500|nasdaq|dow|wall street|corporate|global|aggregate|sector|industry|market)\b|(?:미국|연준|백악관|유럽중앙은행|일본은행|중국|일본|영국|시장|업종|전체|기업\s*전체)(?:\s|[:：]))|\b(?:shares?|stocks?)\s+(?:rise[sn]?|rose|fall[s]?|fell|jump[s]?|jumped|drop[s]?|dropped|gain[s]?|gained|slide[s]?|slid|rall(?:y|ies|ied)|plunge[sd]?)\b|\b(?:after|following|ahead of|on the back of)\s+(?:(?:its|the)\s+)?(?:Q[1-4]|quarterly|full[- ]year)\s+(?:earnings|results)\b/i;
+const CORPORATE_EARNINGS = /^.{1,80}?\s+(?:(?:FY\s*\d{2,4}\s+)?Q[1-4]|[1-4](?:st|nd|rd|th)\s+quarter|quarterly|full[- ]year|annual|FY\s*\d{2,4})\s+(?:adjusted\s+|reported\s+|diluted\s+|net\s+)?(?:earnings|results|EPS|revenue|sales|profit)(?:\s*[.!]?$|\s*[:：]|\s+(?:of\b|at\b|was\b|is\b|actual\b|[$€£]|\d|beat[sn]?\b|miss(?:es|ed)?\b|rose\b|fell\b|up\b|down\b|vs\b|report(?:ed|s)?\b|release[sd]?\b|announcement\b))|^.{1,80}?\s+(?:reports?|reported|posts?|posted|announces?|announced|releases?|released|publishes?|published|to report|to release|to announce)\s+(?:(?:its|the)\s+)?(?:(?:fiscal\s+)?(?:Q[1-4]|[1-4](?:st|nd|rd|th)\s+quarter|quarterly|full[- ]year|annual|FY\s*\d{2,4})\s+)?(?:quarterly\s+)?(?:earnings|results|EPS|revenue|sales|net profit|net income)\b|^.{1,80}?\s+(?:adjusted\s+|diluted\s+|reported\s+)?(?:EPS|earnings per share|revenue|net income|net profit)\s*(?:[:：]\s*|\s+)(?:[$€£]|\d|actual\b|of\s+[$€£]|\bbeat[sn]?\b|\bmiss(?:es|ed)?\b)|^.{1,80}?\s*(?:[1-4]\s*분기|분기|연간|회계연도\s*\d{2,4}년?)\s*(?:조정\s*)?(?:실적|EPS|주당순이익|매출(?:액)?|순이익|영업이익)(?:\s*[.!]?$|\s*[:：]|\s*(?:발표|공개|공시|예정|실제|[0-9₩$]|상회|하회|증가|감소))|^.{1,80}?\s+(?:실적\s*발표|실적\s*공시)(?:\s*[.!]?$|\s*[:：]|\s*예정)/i;
+
+function isCorporateEarnings(raw) {
+  const title = String(raw.title_en || raw.title || '').replace(/^\s*FinancialJuice:\s*/i, '').replace(/\s+/g, ' ').trim();
+  return !EARNINGS_CONTEXT.test(title) && CORPORATE_EARNINGS.test(title);
+}
+
 function isExcludedTitle(value) {
   const title = String(value || '').replace(/^\s*FinancialJuice:\s*/i, '').replace(/\s+/g, ' ').trim();
   return ANALYST.test(title) || SENTIMENT_PRINT.test(title) || RATE_BETS.test(title)
@@ -48,5 +57,5 @@ function isExcludedTitle(value) {
 export function isExcludedFinancialJuiceNews(raw) {
   if (raw?.source !== 'FinancialJuice') return false;
   return isFinancialJuiceIndicatorRelease(raw) || raw.rule_category === '투자의견'
-    || isExcludedTitle(raw.title_en) || isExcludedTitle(raw.title);
+    || isCorporateEarnings(raw) || isExcludedTitle(raw.title_en) || isExcludedTitle(raw.title);
 }

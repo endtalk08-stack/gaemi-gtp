@@ -325,6 +325,22 @@ test('both news surfaces exclude only option-expiry calendars, CFTC position rep
   assert.deepEqual(cleanHeadlines(items, now).map(item => item.title), retained);
 });
 
+test('corporate earnings releases are excluded from FinancialJuice only', async () => {
+  const { isExcludedFinancialJuiceNews } = await import('../functions/_lib/financialjuice-filter.js');
+  const blocked = ["Costco Q1 Earnings","Nvidia Q3 adjusted EPS $1.20","Acme reports quarterly earnings","Acme announces Q4 results","Acme Q2 revenue beats estimates","Acme EPS: $2.00","Acme to report earnings","코스트코 1분기 실적","엔비디아 3분기 매출 발표","코스트코 실적 발표 예정"];
+  const retained = ["Fed's Waller: Q4 growth may be around 2.5%","Fed's Cook: Corporate earnings are resilient","US Q3 corporate profits rise","S&P 500 Q3 earnings growth accelerates","Nvidia Q3 earnings outlook improves on AI demand","Nvidia shares rise after Q3 earnings","Nvidia wins AI data center contract","US tightens semiconductor export licensing rules"];
+  for (const title of blocked) {
+    assert.equal(isExcludedFinancialJuiceNews({ source: 'FinancialJuice', title_en: title }), true, title);
+    assert.equal(isExcludedFinancialJuiceNews({ source: '개미지티피', title_en: title }), false, title);
+  }
+  for (const title of retained) assert.equal(isExcludedFinancialJuiceNews({ source: 'FinancialJuice', title_en: title }), false, title);
+  const titles = ['Costco Q1 Earnings', 'Acme Q2 revenue beats estimates', 'Nvidia wins AI data center contract', "Fed's Cook: Corporate earnings are resilient"];
+  const items = titles.map((title, index) => ({ id: index.toString(16).padStart(16, 'a'), source: 'FinancialJuice', category: '속보', title, title_en: title, headline_keyword: title, url, published_at: new Date(now - index * 1000).toISOString() }));
+  const macro = await getMacroNews({ env: { DATA_R2: { async get(key) { return key.endsWith('MACROFEED.json') ? { async json() { return { ok: true, items }; } } : null; } } } });
+  assert.deepEqual((await macro.json()).items.map(item => item.title_en), titles.slice(2));
+  assert.deepEqual(cleanHeadlines(items, now).map(item => item.title), titles.slice(2));
+});
+
 test('securities headlines exclude price-move questions and return the publisher separately', async () => {
   const { cleanItems } = await import('../functions/news/securities-headlines.js');
   const published_at = new Date(now).toISOString();

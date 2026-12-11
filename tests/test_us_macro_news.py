@@ -81,6 +81,39 @@ class RulesTest(unittest.TestCase):
             with self.subTest(title=title):
                 self.assertFalse(job.statistical_post({"source": "FinancialJuice", "title_en": title}), title)
 
+    def test_corporate_earnings_only(self):
+        blocked = [
+            "Costco Q1 Earnings",
+            "Nvidia Q3 adjusted EPS $1.20",
+            "Acme reports quarterly earnings",
+            "Acme announces Q4 results",
+            "Acme Q2 revenue beats estimates",
+            "Acme EPS: $2.00",
+            "Acme to report earnings",
+            "코스트코 1분기 실적",
+            "엔비디아 3분기 매출 발표",
+            "코스트코 실적 발표 예정",
+        ]
+        retained = [
+            "Fed's Waller: Q4 growth may be around 2.5%",
+            "Fed's Cook: Corporate earnings are resilient",
+            "US Q3 corporate profits rise",
+            "S&P 500 Q3 earnings growth accelerates",
+            "Nvidia Q3 earnings outlook improves on AI demand",
+            "Nvidia shares rise after Q3 earnings",
+            "Nvidia wins AI data center contract",
+            "US tightens semiconductor export licensing rules",
+        ]
+        for title in blocked:
+            with self.subTest(title=title):
+                self.assertTrue(job.corporate_earnings_post({"source": "FinancialJuice", "title_en": title}))
+                raw = rss(("FinancialJuice: " + title, "https://www.financialjuice.com/News/1", NOW.strftime("%a, %d %b %Y %H:%M:%S GMT")))
+                self.assertEqual(job.parse_feed(raw, "FinancialJuice", "속보", "rules", NOW), [])
+                self.assertFalse(job.corporate_earnings_post({"source": "개미지티피", "title_en": title}))
+        for title in retained:
+            with self.subTest(title=title):
+                self.assertFalse(job.corporate_earnings_post({"source": "FinancialJuice", "title_en": title}))
+
     def test_white_house_keeps_market_topics_only(self):
         rows = job.parse_feed(rss(
             ("Thanksgiving Day, 2026", "https://www.whitehouse.gov/a", RECENT),
@@ -122,6 +155,15 @@ class RunTest(unittest.TestCase):
     def test_existing_tables_are_removed_even_without_new_articles(self):
         old = dict(self.rows[0], source="FinancialJuice", title_en="30-Day Correlation Matrix",
                    title="30일 상관 행렬", want_summary=False)
+        self.state.write_text(json.dumps({"items": [old]}))
+        self.rows = [old]
+        self.assertEqual(self.run_job()["status"], "published")
+        self.assertEqual(self.translated, [])
+        self.assertEqual(self.uploads[-1][1]["items"], [])
+        self.assertEqual(json.loads(self.state.read_text())["items"], [])
+
+    def test_existing_corporate_earnings_removed_without_translation(self):
+        old = dict(self.rows[0], source="FinancialJuice", category="속보", title_en="Costco Q1 Earnings", title="코스트코 1분기 실적", want_summary=False)
         self.state.write_text(json.dumps({"items": [old]}))
         self.rows = [old]
         self.assertEqual(self.run_job()["status"], "published")
