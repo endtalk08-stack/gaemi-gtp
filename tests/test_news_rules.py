@@ -123,7 +123,7 @@ class CollectorTest(unittest.TestCase):
         self.assertTrue(job.statistical_post({"source": "FinancialJuice", "title": "도이체방크, 기관 투자자 자금 유출에 대해 - FJElite"}))
         self.assertFalse(job.statistical_post({"source": "개미지티피", "title": "도이체방크 - FJElite"}))
 
-    def test_financialjuice_keeps_every_headline_under_속보_with_its_rule_label(self):
+    def test_financialjuice_keeps_non_earnings_headlines_under_속보_with_rule_label(self):
         rows = job.parse_feed(rss(
             "Salesforce reports quarterly earnings and raises revenue guidance $CRM",
             "Apple price target raised by analyst to $300 $AAPL",
@@ -132,10 +132,11 @@ class CollectorTest(unittest.TestCase):
             "US CPI rises more than expected, lifting Treasury yields",
             "Fed signals rates will remain higher for longer"
         ), "FinancialJuice", "속보", "rules", NOW)
-        self.assertEqual(len(rows), 6)
+        self.assertEqual(len(rows), 5)
+        self.assertFalse(any("Salesforce reports quarterly earnings" in row["title_en"] for row in rows))
         self.assertTrue(all(row["category"] == "속보" for row in rows))
         self.assertEqual(sorted(row["rule_category"] for row in rows),
-                         sorted(["실적", "투자의견", "제품", "계약", "지표", "연준"]))
+                         sorted(["투자의견", "제품", "계약", "지표", "연준"]))
         self.assertEqual([f[1] for f in job.FEEDS if f[0] == "FinancialJuice"], ["속보"])
         self.assertEqual({f[0] for f in job.FEEDS}, {"연준", "FinancialJuice"})   # White House and BEA are paused
 
