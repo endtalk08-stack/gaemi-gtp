@@ -305,7 +305,7 @@ test('both news surfaces exclude only option-expiry calendars, CFTC position rep
   const retained = [
     'CFTC proposes new derivatives position limits',
     'CFTC opens enforcement action against a crypto exchange',
-    'US tightens export licensing requirements for semiconductor technologies',
+    'US tightens semiconductor export licensing rules',
     'OpenAI debuts a new AI model',
     'Fed warns about financial stability risks from AI financing',
   ];
