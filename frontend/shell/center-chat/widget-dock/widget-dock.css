@@ -363,6 +363,18 @@
 }
 
 
+/* Fill the remaining 30px below the bottom caption in the 1080p broadcast layout. */
+@media (width: 1920px) and (height: 1080px) {
+  .central-widget-dock__body > [data-central-widget-id="industry"] + [data-central-widget-id="securities-caption"]:last-child {
+    min-height: 86px;
+    height: 86px;
+  }
+  .central-widget-dock__body > [data-central-widget-id="industry"] + [data-central-widget-id="securities-caption"]:last-child .hl-roll {
+    line-height: 86px;
+  }
+}
+
+
 /* Native News widget panel; its detail/search/list styles live in widgets/news/news-widget.css. */
 .central-widget-card--news-feed {
   grid-column: 1 / -1;
