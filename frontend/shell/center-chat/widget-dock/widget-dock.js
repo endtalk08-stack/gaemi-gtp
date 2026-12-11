@@ -799,10 +799,11 @@
           <div id="scheduleWidgetBody" data-schedule-root></div>
         </article>`;
       }
-      if (id === 'news-caption') {
-        return `<article class="central-widget-card central-widget-card--news-caption" data-central-widget-id="news-caption" aria-label="헤드라인 위젯">
-          <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="news-caption" onclick="window.GaemiGTPWidgetDock.remove('news-caption')" aria-label="헤드라인 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
-          <div class="central-widget-card__news-caption-title" data-news-caption-title>${escapeHtml(captionHeadline)}</div>
+      if (id === 'news-caption' || id === 'securities-caption') {
+        const label = meta.title;
+        return `<article class="central-widget-card central-widget-card--news-caption" data-central-widget-id="${id}" aria-label="${label} 위젯">
+          <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="${id}" onclick="window.GaemiGTPWidgetDock.remove('${id}')" aria-label="${label} 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
+          <div class="central-widget-card__news-caption-title" data-news-caption-title>${escapeHtml(id === 'news-caption' ? captionHeadline : '증권 헤드라인 불러오는 중')}</div>
         </article>`;
       }
       if (id === 'nasdaq-chart') {
