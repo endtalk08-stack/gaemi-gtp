@@ -283,12 +283,19 @@
     const entry = keywords.length ? keywords[Math.floor(Date.now() / 5000) % keywords.length] : null;
     const age = keywordAge(entry, now);
     const label = entry ? entry.tag + (age ? ' ' + age : '') : '';
-    if (element.textContent === label && element.firstElementChild) return;
+    const href = /^https:\/\//i.test(entry?.href || '') ? entry.href : '';
+    if (element.textContent === label && element.firstElementChild
+        && (element.firstElementChild.querySelector('a')?.getAttribute('href') || '') === href) return;
     const previous = element.firstElementChild;
     const line = document.createElement('span');
     line.className = 'ai-stock-keyword-line';
     if (entry) {
-      const text = document.createElement('span');
+      const text = document.createElement(href ? 'a' : 'span');
+      if (href) {
+        text.href = href;
+        text.target = '_blank';
+        text.rel = 'noopener noreferrer';
+      }
       text.className = 'ai-stock-keyword-text';
       text.textContent = entry.tag;
       const time = document.createElement('span');

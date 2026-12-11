@@ -454,6 +454,7 @@
     }
     if (node.textContent !== reason.text) node.textContent = reason.text;
     node.href = reason.url;
+    node.dataset.publishedAt = new Date(reason.publishedAt).toISOString();
     node.title = reason.text + ' · ' + reason.source;
     refreshQqqReasons();
   }

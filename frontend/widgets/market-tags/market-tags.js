@@ -71,25 +71,30 @@
     document.querySelectorAll('.central-widget-card--kospi[data-central-widget-id]').forEach(card => {
       const id = card.dataset.centralWidgetId;
       let line = card.querySelector('[data-market-tags]');
-      const indicators = macro[id] || [];
-      const tags = [...indicators, ...(ai[id] || [])];
+      const tags = [...(macro[id] || []), ...(ai[id] || [])];
       if (!tags.length) { line?.remove(); return; }
       if (!line) {
         line = document.createElement('div');
         line.className = 'central-widget-card__market-tags';
         card.appendChild(line);
       }
-      line.dataset.marketTags = indicators.length ? 'indicator' : '';
       // One tag at a time, rolling like the 거래대금 keywords (owner 2026-12-05).
       const loader = window.GaemiGTPUsNewsAi;
       if (loader?.renderRotating) {
+        line.dataset.marketTags = 'rotating';
         if (!line.gaemiTags || line.gaemiTagsKey !== JSON.stringify(tags)) {
           line.gaemiTagsKey = JSON.stringify(tags);
-          const list = tags;
-          line.gaemiTags = () => list;
+          line.gaemiTags = () => {
+            const reason = card.querySelector('[data-qqq-reason]:not([hidden])');
+            const tag = reason?.textContent.trim();
+            const at = reason?.dataset.publishedAt;
+            const href = reason?.getAttribute('href');
+            return tag && at && href ? [...tags, { tag, at, href }] : tags;
+          };
         }
         loader.renderRotating(line, line.gaemiTags);
       } else {
+        line.dataset.marketTags = '';
         const text = tags.map(entry => entry.tag).join(' · ');
         if (line.textContent !== text) line.textContent = text;
         line.title = text;

@@ -492,10 +492,13 @@ body.gaemi-widget-dragging .central-widget-card--tv-chart iframe { pointer-event
   line-height: 18px;
 }
 
-/* The active indicator rotation uses the same single line as the QQQ reason. */
-[data-central-widget-id="qqq"]:has(> [data-market-tags="indicator"]) > [data-qqq-reason],
-[data-central-widget-id="qqq"] > [data-qqq-reason]:not([hidden]) ~ [data-market-tags=""] {
+/* The QQQ reason is included in the market keyword rotation when it is active. */
+[data-central-widget-id="qqq"]:has(> [data-market-tags="rotating"]) > [data-qqq-reason] {
   display: none;
+}
+.central-widget-card__market-tags a.ai-stock-keyword-text {
+  color: inherit;
+  text-decoration: none;
 }
 
 /* Market cards moved to a sidebar sit two per row; other widgets keep the full width. */
