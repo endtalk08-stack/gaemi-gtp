@@ -393,7 +393,7 @@ test('left NAS100 mini chart matches the combined height of QQQ and DXY rows onl
   const centralClose = css.indexOf('}', centralOpen);
   assert.ok(css.slice(centralOpen + 1, centralClose).includes('height: 150px'));
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.ok(html.includes('widget-dock.css?v=20261210-daily-chart-sidebar-drag-v1'));
+  assert.ok(html.includes('widget-dock.css?v=20261212-broadcast-caption-height'));
 });
 
 
