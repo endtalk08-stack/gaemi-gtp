@@ -1,4 +1,6 @@
 import datetime as dt
+import io
+import json
 import unittest
 
 from backend import us_market_ai as m
@@ -18,6 +20,28 @@ def stored(rows):
 
 
 class MarketAiTests(unittest.TestCase):
+    def test_market_ai_uses_gpt_oss_20b_request_model(self):
+        self.assertEqual(m.MODEL, "openai/gpt-oss-20b")
+        captured = {}
+        response_body = {
+            "choices": [{
+                "finish_reason": "stop",
+                "message": {"content": json.dumps({"keywords": [], "lines": [], "source_ids": []})},
+            }],
+            "usage": {"total_tokens": 17},
+        }
+
+        def opener(request, timeout):
+            captured["payload"] = json.loads(request.data.decode("utf-8"))
+            captured["timeout"] = timeout
+            return io.BytesIO(json.dumps(response_body).encode("utf-8"))
+
+        result, tokens = m.call_groq("model verification", api_key="test-key", opener=opener)
+        self.assertEqual(captured["payload"]["model"], "openai/gpt-oss-20b")
+        self.assertEqual(captured["timeout"], 60)
+        self.assertEqual(result, {"keywords": [], "lines": [], "source_ids": []})
+        self.assertEqual(tokens, 17)
+
     def test_validate(self):
         good = {"keywords": ["반도체주 강세", "사이버보안주"],
                 "lines": ["올랐다.", "강세를 보였다."], "source_ids": [1]}
