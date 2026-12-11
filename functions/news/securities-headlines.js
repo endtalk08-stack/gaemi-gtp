@@ -5,7 +5,7 @@ const CORPORATE = /(?:반도체|AI|인공지능|자동차|바이오|제약|로�
 const NONMARKET = /프로야구|프로축구|골프대회|연예인|방송인|드라마|예능|가수|배우|사건[· ]?사고|살인|음주운전|교통사고|날씨|운세|로또/;
 const STRONG_MARKET = /코스피|코스닥|증시|주식시장|나스닥|목표주가|(?<![가-힣])주가|시총|시가총액|\b(?:ETF|IPO)\b|영업이익|매출|공시|상장/i;
 
-const RISE_REASON_QUESTION = /(?:상승\s*(?:하(?:는|고\s*있는|나|했나|는지)|한|세|\s*중)?|오르는|오른|급등\s*(?:하는|한)?)\s*(?:이유|까닭)\s*(?:는|가\s*뭘까|가\s*뭔가요)?\s*[?？]/;
+const PRICE_MOVE_REASON_QUESTION = /(?:상승|하락|급등|급락|반등|반락|오르|내리|오른|내린)[^?？.!…]{0,18}(?:이유|까닭)\s*(?:는|가\s*뭘까|가\s*뭔가요)?\s*[?？]|왜\s*[^?？.!…]{0,12}(?:(?:상승|하락|급등|급락|반등|반락)(?:했나|하나|했을까|할까|하는가)|(?:오르|내리|떨어지)(?:나|는가)|(?:올랐|내렸|떨어졌)(?:나|을까))\s*[?？]/;
 
 export function cleanItems(items, now = Date.now()) {
   return (Array.isArray(items) ? items : []).flatMap(item => {
@@ -14,7 +14,7 @@ export function cleanItems(items, now = Date.now()) {
     const suffix = source ? ' - ' + source : '';
     const headline = suffix && title.endsWith(suffix) ? title.slice(0, -suffix.length).trim() : title;
     const published = Date.parse(item?.published_at);
-    if (!headline || RISE_REASON_QUESTION.test(headline) || !Number.isFinite(published) || published < now - 86400000 || published > now + 300000) return [];
+    if (!headline || PRICE_MOVE_REASON_QUESTION.test(headline) || !Number.isFinite(published) || published < now - 86400000 || published > now + 300000) return [];
 
     const subject = headline.replace(/(?:이번|지난|다음|첫|둘째|마지막)\s*주가(?=\s|$)/g, '');
     if (NONMARKET.test(subject) && !STRONG_MARKET.test(subject)) return [];
