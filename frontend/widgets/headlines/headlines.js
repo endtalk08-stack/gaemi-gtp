@@ -118,7 +118,8 @@
   const showSecurities = createRoller(securitiesHost, () => {
     if (!securities.length) return '';
     securitiesIndex = (securitiesIndex + 1) % securities.length;
-    return securities[securitiesIndex].title;
+    const { title, source } = securities[securitiesIndex];
+    return source ? title + ' - ' + source : title;
   });
 
   async function loadSecurities() {
