@@ -269,3 +269,19 @@ test('both news surfaces exclude routine wire items while preserving policy and 
   assert.deepEqual((await response.json()).items.map(item => item.title), titles.slice(7));
   assert.deepEqual(cleanHeadlines(items, now).map(item => item.title), titles.slice(7));
 });
+
+test('securities headlines exclude rise-reason questions and return the publisher separately', async () => {
+  const { cleanItems } = await import('../functions/news/securities-headlines.js');
+  const published_at = new Date(now).toISOString();
+  const items = [
+    { title: '삼성전자 주가가 상승하는 이유는?', source: '한국경제', published_at },
+    { title: '코스피가 오르는 이유는？ - 매일경제', source: '매일경제', published_at },
+    { title: '코스피 상승 이유는 외국인 순매수 - 한국경제', source: '한국경제', published_at },
+    { title: '코스닥 거래대금 증가', published_at },
+  ];
+
+  assert.deepEqual(cleanItems(items, now), [
+    { title: '코스피 상승 이유는 외국인 순매수', source: '한국경제', published_at },
+    { title: '코스닥 거래대금 증가', published_at },
+  ]);
+});
