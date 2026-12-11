@@ -12,8 +12,7 @@ export function cleanItems(items, now = Date.now()) {
     const publishedMs = Date.parse(published);
     if (!published || !Number.isFinite(publishedMs)
         || publishedMs > now + 300000 || publishedMs < now - 86400000) return null;
-    // Keep an existing short keyword when present; otherwise use the translated title.
-    const title = text(raw.headline_keyword, 80) || text(raw.title, 160);
+    const title = text(raw.headline_keyword, 80);
     const translated = text(raw.translated_at, 40);
     const translatedAt = Number.isFinite(Date.parse(translated)) ? translated : '';
     const url = text(raw.url, 600);
@@ -30,7 +29,7 @@ const json = (body, maxAge, status = 200) => new Response(JSON.stringify(body), 
 
 export async function onRequestGet({ request, env, waitUntil }) {
   const cache = typeof caches !== 'undefined' ? caches.default : null;
-  const key = new Request(new URL(request.url).origin + '/__cache/headlines-v2');
+  const key = new Request(new URL(request.url).origin + '/__cache/headlines-v3');
   const hit = cache && await cache.match(key);
   if (hit) return hit;
   if (!env.DATA_R2 || typeof env.DATA_R2.get !== 'function') {
