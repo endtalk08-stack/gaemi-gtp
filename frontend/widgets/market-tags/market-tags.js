@@ -40,7 +40,7 @@
   }
 
   // Market AI keywords (backend/us_market_ai.py -> /news/ai/us/market): same one-line rolling tags.
-  const AI_CARDS = { nasdaq: 'qqq', sp500: 'spy', dow: 'dia', us10y: 'us-10y', dxy: 'dollar-index', gold: 'gold', wti: 'wti', usdkrw: 'usdkrw', btc: ['btc-usd', 'btc-krw'] };
+  const AI_CARDS = { nasdaq: 'qqq', sp500: 'spy', dow: 'dia', sox: 'sox', us10y: 'us-10y', dxy: 'dollar-index', gold: 'gold', wti: 'wti', usdkrw: 'usdkrw', btc: ['btc-usd', 'btc-krw'] };
   function aiTagsByCard(items, now = Date.now()) {
     const out = {};
     for (const item of Array.isArray(items) ? items : []) {
@@ -48,8 +48,10 @@
       const at = Date.parse(item?.generated_at);
       if (!ids || item.status !== 'ok' || !Number.isFinite(at) || now - at > MAX_AGE_MS || at - now > 300000) continue;
       const tags = (Array.isArray(item.keywords) ? item.keywords : []).map(k => String(k || '').replace(/^#+/, '').trim()).filter(Boolean).slice(0, 3);
-      if (tags.length) for (const id of Array.isArray(ids) ? ids : [ids]) {
-        out[id] = tags.map(tag => ({ tag, at: item.generated_at, timeKind: 'analysis' }));
+      const headline = typeof item.headline === 'string' ? item.headline.trim() : '';
+      const labels = headline ? [headline] : tags;
+      if (labels.length) for (const id of Array.isArray(ids) ? ids : [ids]) {
+        out[id] = labels.map(tag => ({ tag, at: item.generated_at, timeKind: 'analysis' }));
       }
     }
     return out;
