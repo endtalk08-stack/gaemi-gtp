@@ -209,6 +209,9 @@ test('headline widget mixes article keywords in time order and displays only the
     GaemiGTPUsNewsAi: {
       load: async () => {},
       newsItems: () => [
+        { source: '개미지티피', ai: { market: true, asset: 'dxy', name: '달러 인덱스' }, markets: ['달러'], issues: ['#중동 긴장 완화 기대와 유가 급락으로 하락'], published_at: stamp(7) },
+        { source: '개미지티피', ai: { market: true, asset: 'gold', name: '금' }, markets: ['금'], issues: ['#금리 인하 기대로 상승'], published_at: stamp(8) },
+        { source: '개미지티피', ai: { market: true, asset: 'nasdaq', name: '나스닥' }, markets: ['나스닥100'], issues: ['#반도체주 반등으로 상승'], published_at: stamp(9) },
         { source: '개미지티피', ai: { market: true, asset: 'sp500' }, markets: ['S&P500'], issues: ['#반도체 주 반등으로 상승'], published_at: stamp(6) },
         { source: '개미지티피', ai: { market: true }, markets: ['금'], issues: ['#안전자산 수요'], published_at: stamp(4) },
         { source: '개미지티피', ai: { market: true }, markets: ['반도체'], issues: ['#반도체 투자 확대'], published_at: stamp(2) },
@@ -228,7 +231,8 @@ test('headline widget mixes article keywords in time order and displays only the
   });
   await window.GaemiGTPHeadlines.load();
   assert.deepEqual(Array.from(window.GaemiGTPHeadlines.items(), item => item.title), [
-    '한미 협의 재개', '반도체 투자 확대', '재정수지 예상 상회', '금 안전자산 수요', '디즈니 목표주가 상향', 'S&P500 반도체 주 반등으로 상승'
+    '한미 협의 재개', '반도체 투자 확대', '재정수지 예상 상회', '금 안전자산 수요', '디즈니 목표주가 상향', 'S&P500 반도체 주 반등으로 상승',
+    '달러 인덱스 중동 긴장 완화 기대와 유가 급락으로 하락', '금 금리 인하 기대로 상승', '나스닥 반도체주 반등으로 상승'
   ]);
   assert.equal(rendered, '한미 협의 재개');
 });

@@ -81,10 +81,12 @@
               || (row.issues || []).map(cleanKeyword).find(Boolean);
             if (!keyword) return null;
             const symbol = (row.tickers?.[0] || row.ai?.symbol || '').replace(/^\$/, '');
-            const subject = row.ai?.market ? row.markets?.[0]
+            const subject = row.ai?.market ? row.ai.name || row.markets?.[0]
               : news?.relatedStockName?.(symbol) || row.ai?.name || symbol;
-            const title = subject && !keyword.toLowerCase().includes(subject.toLowerCase())
-              ? subject + ' ' + keyword : keyword;
+            const hasSubject = subject && (row.ai?.market
+              ? keyword.toLowerCase() === subject.toLowerCase() || keyword.toLowerCase().startsWith(subject.toLowerCase() + ' ')
+              : keyword.toLowerCase().includes(subject.toLowerCase()));
+            const title = subject && !hasSubject ? subject + ' ' + keyword : keyword;
             return { title, published_at: row.ai_analyzed_at || row.published_at };
           }).filter(Boolean);
         const now = Date.now();
