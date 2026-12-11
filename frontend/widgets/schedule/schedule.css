@@ -21,7 +21,15 @@
 .gsc-time { color: var(--gtp-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gsc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gtp-text); }
 .gsc-session { display: inline-block; margin-left: 6px; color: var(--gtp-muted); font-size: inherit; font-weight: 500; vertical-align: 1px; }
-.gsc-row--event .gsc-name { grid-column: 2 / -1; }
+.gsc-row--event .gsc-name {
+  grid-column: 2 / -1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 15px;
+}
 .gsc-cell { text-align: right; white-space: nowrap; color: var(--gtp-muted); font-variant-numeric: tabular-nums; }
 .gsc-cell--actual { color: var(--gtp-text); font-weight: 700; }
 .gsc-val--up { color: #ff4d67; }
