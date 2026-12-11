@@ -101,3 +101,26 @@ test('index cards display two grounded causes as a single market headline', () =
   }
   dom.window.close();
 });
+
+test('fresh indicator news reaches QQQ with an active reason and keeps all mapped releases', async () => {
+  const dom = new JSDOM('<div class="central-widget-card--kospi" data-central-widget-id="qqq">' +
+    '<a data-qqq-reason>별도 상승 사유</a></div>', { runScripts: 'outside-only' });
+  const w = dom.window;
+  const now = Date.now();
+  const labels = ['재정수지 예상 상회', '물가 예상 부합', '고용 예상 상회'];
+  const rows = labels.map((keyword, index) => ({
+    source: '개미지티피', category: '지표', keyword, markets: ['나스닥100'],
+    published_at: new Date(now - (index + 1) * 60000).toISOString()
+  }));
+  rows.push({ ...rows[0], keyword: '만료 지표', published_at: new Date(now - 86460000).toISOString() });
+  w.GaemiGTPUsMacroNews = { load: async () => rows };
+  w.fetch = async () => ({ ok: true, json: async () => ({ ok: true, items: [] }) });
+  w.eval(read('frontend/widgets/market-tags/market-tags.js'));
+
+  await w.GaemiGTPMarketTags.refresh();
+  const line = w.document.querySelector('[data-market-tags="indicator"]');
+  assert.ok(line);
+  assert.deepEqual(line.textContent.split(' · '), labels);
+  assert.equal(w.document.querySelector('[data-qqq-reason]').textContent, '별도 상승 사유');
+  dom.window.close();
+});

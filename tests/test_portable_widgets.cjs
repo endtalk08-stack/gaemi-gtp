@@ -173,7 +173,7 @@ test('plugin widgets add to their designated slots without switching away from t
   assert.match(html, /catalog\.js\?v=20261211-securities-headline-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
   assert.match(html, /widget-dock\.js\?v=20261211-securities-headline-v1/);
-  assert.match(html, /widget-dock\.css\?v=20261212-broadcast-caption-height/);
+  assert.match(html, /widget-dock\.css\?v=20261212-market-indicator-tags/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -393,7 +393,7 @@ test('left NAS100 mini chart matches the combined height of QQQ and DXY rows onl
   const centralClose = css.indexOf('}', centralOpen);
   assert.ok(css.slice(centralOpen + 1, centralClose).includes('height: 150px'));
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.ok(html.includes('widget-dock.css?v=20261212-broadcast-caption-height'));
+  assert.ok(html.includes('widget-dock.css?v=20261212-market-indicator-tags'));
 });
 
 

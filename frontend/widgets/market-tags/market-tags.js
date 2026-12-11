@@ -2,7 +2,6 @@
 (function () {
   'use strict';
   const MAX_AGE_MS = 24 * 3600 * 1000;
-  const MAX_TAGS = 2;
   // Use the related markets already saved on each own-news row; do not infer from keyword text.
   const MARKET_CARDS = {
     '나스닥100': ['qqq'],
@@ -27,11 +26,11 @@
       const ids = new Set((Array.isArray(r.markets) ? r.markets : [])
         .flatMap(name => MARKET_CARDS[String(name || '').trim()] || []));
       for (const id of ids) {
-        const tag = String((r.issues || [])[0] || (id === 'wti' ? r.keyword : '') || '')
+        const tag = String((r.issues || [])[0] || r.keyword || '')
           .replace(/^#+/, '').trim();
         if (!tag) continue;
         const list = out[id] || (out[id] = []);
-        if (!list.some(entry => entry.tag === tag) && list.length < MAX_TAGS) {
+        if (!list.some(entry => entry.tag === tag)) {
           list.push({ tag, at: r.published_at });
         }
       }
@@ -65,21 +64,22 @@
     } catch (_) { return {}; }
   }
 
-  let latest = {};
+  let macro = {};
+  let ai = {};
+  let pending = null;
   function paint() {
     document.querySelectorAll('.central-widget-card--kospi[data-central-widget-id]').forEach(card => {
       const id = card.dataset.centralWidgetId;
       let line = card.querySelector('[data-market-tags]');
-      const tags = latest[id] || [];
-      // QQQ shows its AI reason on this line; tags only when there is none.
-      const reason = card.querySelector('[data-qqq-reason]');
-      if (!tags.length || (reason && !reason.hidden)) { line?.remove(); return; }
+      const indicators = macro[id] || [];
+      const tags = [...indicators, ...(ai[id] || [])];
+      if (!tags.length) { line?.remove(); return; }
       if (!line) {
         line = document.createElement('div');
         line.className = 'central-widget-card__market-tags';
-        line.dataset.marketTags = '';
         card.appendChild(line);
       }
+      line.dataset.marketTags = indicators.length ? 'indicator' : '';
       // One tag at a time, rolling like the 거래대금 keywords (owner 2026-12-05).
       const loader = window.GaemiGTPUsNewsAi;
       if (loader?.renderRotating) {
@@ -97,18 +97,20 @@
     });
   }
 
-  async function refresh() {
+  function refresh() {
+    if (pending) return pending;
     const feed = window.GaemiGTPUsMacroNews;
     if (!feed?.load) return;
-    let macro = {};
-    try { macro = tagsByCard(await feed.load()); } catch (_) {}
-    const ai = await loadAi();
-    latest = {};
-    for (const id of new Set([...Object.keys(macro), ...Object.keys(ai)])) latest[id] = [...(ai[id] || []), ...(macro[id] || [])];
-    paint();
+    const indicatorLoad = Promise.resolve().then(() => feed.load())
+      .then(rows => { macro = tagsByCard(rows); paint(); })
+      .catch(() => {});
+    const analysisLoad = loadAi().then(tags => { ai = tags; paint(); });
+    pending = Promise.all([indicatorLoad, analysisLoad]).finally(() => { pending = null; });
+    return pending;
   }
 
   window.addEventListener('gaemi:widget-change', () => { paint(); void refresh(); });
+  document.addEventListener('DOMContentLoaded', refresh);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
   window.setInterval(() => { if (!document.hidden) void refresh(); }, 60000);
   window.GaemiGTPMarketTags = { refresh, paint, tagsByCard, aiTagsByCard };
