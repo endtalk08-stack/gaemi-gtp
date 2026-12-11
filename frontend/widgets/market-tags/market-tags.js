@@ -24,11 +24,12 @@
       .filter(x => Number.isFinite(x.t) && now - x.t <= MAX_AGE_MS && now - x.t >= -300000)
       .sort((a, b) => b.t - a.t);
     for (const { r } of fresh) {
-      const tag = String((r.issues || [])[0] || '').replace(/^#+/, '').trim();
-      if (!tag) continue;
       const ids = new Set((Array.isArray(r.markets) ? r.markets : [])
         .flatMap(name => MARKET_CARDS[String(name || '').trim()] || []));
       for (const id of ids) {
+        const tag = String((r.issues || [])[0] || (id === 'wti' ? r.keyword : '') || '')
+          .replace(/^#+/, '').trim();
+        if (!tag) continue;
         const list = out[id] || (out[id] = []);
         if (!list.some(entry => entry.tag === tag) && list.length < MAX_TAGS) {
           list.push({ tag, at: r.published_at });
