@@ -228,7 +228,7 @@ test('headline widget mixes article keywords in time order and displays only the
   });
   await window.GaemiGTPHeadlines.load();
   assert.deepEqual(Array.from(window.GaemiGTPHeadlines.items(), item => item.title), [
-    '한미 협의 재개', '반도체 투자 확대', '재정수지 예상 상회', '금 안전자산 수요', '디즈니 목표주가 상향', '반도체 주 반등으로 상승'
+    '한미 협의 재개', '반도체 투자 확대', '재정수지 예상 상회', '금 안전자산 수요', '디즈니 목표주가 상향', 'S&P500 반도체 주 반등으로 상승'
   ]);
   assert.equal(rendered, '한미 협의 재개');
 });
