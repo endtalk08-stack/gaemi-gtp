@@ -36,7 +36,11 @@ class RulesTest(unittest.TestCase):
                    "BoC Rate Decision Probabilities", "BoE Rate Decision Probabilities",
                    "ECB Rate Decision Probabilities", "Commodities Implied Volatility",
                    "FX Implied Volatility", "US Index Futures Implied Volatility",
-                   "S&P 500 Stocks Implied Volatility",
+                   "S&P 500 Stocks Implied Volatility", "Major Stocks Implied Volatility",
+                   "Top Stocks Implied Volatility", "주요 종목 내재 변동성", "S&P 500 주요 종목 내재 변동성",
+                   "Monday FX Options Expiries", "FX Options Expiry", "월요일 외환 옵션 만기",
+                   "CFTC Positions in the Week Ended December 8th", "CFTC Commitment of Traders Report",
+                   "CFTC Traders in Financial Futures", "CFTC 주간 포지션 보고",
                    "Currency Strength Chart", "Currency Strength Chart: Strongest: NZD, AUD - Weakest: CHF",
                    "통화 강세 차트: 가장 강한 통화: NZD, AUD - 가장 약한 통화"] + [
                    f"{days}-Day Correlation Matrix" for days in (30, 60, 90, 120)]
@@ -52,6 +56,29 @@ class RulesTest(unittest.TestCase):
                       "달러 강세 지속, 엔화 약세"]:
             self.assertFalse(job.statistical_post({"source": "FinancialJuice", "title_en": title}))
         self.assertFalse(job.statistical_post({"source": "연준", "title_en": blocked[0]}))
+
+    def test_targeted_wire_noise_is_filtered_without_blocking_real_market_news(self):
+        blocked = [
+            "Monday FX Options Expiries",
+            "CFTC Positions in the Week Ended December 8th",
+            "CFTC Commitment of Traders Report",
+            "Major Stocks Implied Volatility",
+            "Top Stocks Implied Volatility",
+            "주요 종목 내재 변동성",
+        ]
+        for title in blocked:
+            with self.subTest(title=title):
+                row = {"source": "FinancialJuice", "title_en": title}
+                self.assertTrue(job.statistical_post(row), title)
+
+        # Do not block actual CFTC policy/enforcement news or ordinary option-market reporting.
+        for title in [
+            "CFTC proposes new derivatives position limits",
+            "CFTC opens enforcement action against a crypto exchange",
+            "FX options trading volume rises after the Fed decision",
+        ]:
+            with self.subTest(title=title):
+                self.assertFalse(job.statistical_post({"source": "FinancialJuice", "title_en": title}), title)
 
     def test_white_house_keeps_market_topics_only(self):
         rows = job.parse_feed(rss(
