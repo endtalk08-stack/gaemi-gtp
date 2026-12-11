@@ -83,3 +83,21 @@ test('saved issues are mapped by saved related markets and still rotate one at a
     'issue and age rotate as one pair');
   dom.window.close();
 });
+
+
+test('index cards display two grounded causes as a single market headline', () => {
+  const dom = new JSDOM('', { runScripts: 'outside-only' });
+  const w = dom.window;
+  const now = Date.now();
+  w.eval(read('frontend/widgets/market-tags/market-tags.js'));
+  const headline = 'AI 자금난·금리 인상 우려로 하락';
+  const rows = ['nasdaq', 'sp500', 'dow', 'sox'].map(asset => ({
+    asset, status: 'ok', generated_at: new Date(now).toISOString(),
+    keywords: ['AI 자금난', '금리 인상 우려'], headline
+  }));
+  const cards = w.GaemiGTPMarketTags.aiTagsByCard(rows, now);
+  for (const id of ['qqq', 'spy', 'dia', 'sox']) {
+    assert.deepEqual(Array.from(cards[id], entry => entry.tag), [headline]);
+  }
+  dom.window.close();
+});

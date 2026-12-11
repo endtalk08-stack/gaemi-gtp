@@ -2,6 +2,7 @@
 // the DigitalOcean job (backend/us_market_ai.py --publish). Read-only, like top20.js.
 const OBJECT_KEY = 'news/ai/us/MARKET.json';
 const ASSET = /^[a-z0-9]{2,12}$/;
+const INDEX_ASSETS = new Set(['nasdaq', 'sp500', 'dow', 'sox']);
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 const number = value => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
@@ -11,7 +12,10 @@ function cleanItem(raw) {
     ? raw.keywords.filter(k => typeof k === 'string').map(k => k.trim().replace(/^#+/, '').trim()).filter(Boolean).slice(0, 3) : [];
   const lines = Array.isArray(raw.lines) ? raw.lines.map(line => text(line, 220)).filter(Boolean) : [];
   if (!keywords.length || lines.length < 1 || lines.length > 3) return null;
+  const headline = text(raw.headline, 150);
+  if (INDEX_ASSETS.has(raw.asset) && !headline) return null;
   return {
+    ...(headline ? { headline } : {}),
     asset: raw.asset, name: text(raw.name, 40) || raw.asset, status: 'ok',
     change_pct: number(raw.change_pct), change: number(raw.change),
     unit: raw.unit === '%p' ? '%p' : '%',
