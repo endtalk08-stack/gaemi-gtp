@@ -135,10 +135,11 @@ def dividend_news(item):
     body += (", 지급일은 %s이다." % _day(item["pay_ts"])) if item.get("pay_ts") else "이다."
     if isinstance(item.get("yield"), (int, float)) and item["yield"] > 0:
         body += " 배당수익률은 %s%%다." % ("%.2f" % item["yield"]).rstrip("0").rstrip(".")
+    keyword = "배당금 " + word
     return {"id": hashlib.sha1(("div:" + item["id"]).encode()).hexdigest()[:16], "source": "개미지티피",
             "category": "재무", "title": body, "summary": "", "url": "",
             "published_at": dt.datetime.now(dt.timezone.utc).isoformat(), "tickers": [item["ticker"]],
-            "issues": ["배당"], "markets": [], "keyword": "배당 " + word}
+            "issues": [keyword], "markets": [], "keyword": keyword}
 
 
 def ipo_news(item):

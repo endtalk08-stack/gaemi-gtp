@@ -209,3 +209,38 @@ test('headline widget mixes article keywords in time order and displays only the
   ]);
   assert.equal(rendered, '한미 협의 재개');
 });
+
+
+test('own dividend changes reach the matching stock and own crude inventory reaches WTI', async () => {
+  const published_at = new Date(now - 60000).toISOString();
+  const rows = [
+    { id: '1'.repeat(16), source: '개미지티피', category: '재무', tickers: ['LMT'],
+      title: '록히드 마틴은 주당 배당금을 3.45달러에서 3.60달러로 4.3% 올렸다.',
+      keyword: '배당 인상', issues: ['배당'], published_at },
+    { id: '2'.repeat(16), source: '개미지티피', category: '재무', tickers: ['ABC'],
+      title: 'ABC는 주당 배당금을 1.00달러에서 0.90달러로 10% 내렸다.',
+      keyword: '배당', issues: ['배당'], published_at },
+    { id: '3'.repeat(16), source: '개미지티피', category: '지표', markets: [],
+      title: '미국 EIA 원유재고는 320만 배럴로 예상(100만 배럴)보다 높았다.',
+      keyword: 'EIA 원유재고 예상 상회', issues: [], published_at }
+  ];
+  const response = await getMacroNews({ env: { DATA_R2: { get: async key =>
+    ({ json: async () => ({ ok: true, items: key.endsWith('/OWNNEWS.json') ? rows : [] }) })
+  } } });
+  const { items } = await response.json();
+  const [increase, cut, oil] = rows.map(row => items.find(item => item.id === 'macro:' + row.id));
+  assert.deepEqual([increase.keyword, increase.issues, increase.tickers], ['배당금 인상', ['배당금 인상'], ['LMT']]);
+  assert.deepEqual([cut.keyword, cut.issues], ['배당금 인하', ['배당금 인하']]);
+  assert.deepEqual(oil.issues, ['원유 재고 예상 상회']);
+  assert.deepEqual(oil.markets, ['WTI 유가']);
+
+  const window = { addEventListener() {}, setInterval() {}, GaemiGTPUsMacroNews: { rows: () => items } };
+  const context = { window, document: { addEventListener() {} } };
+  for (const widget of ['market-tags/market-tags.js', 'news/us-news-ai.js']) {
+    runInNewContext(readFileSync(new URL('../frontend/widgets/' + widget, import.meta.url), 'utf8'), context);
+  }
+  assert.equal(window.GaemiGTPMarketTags.tagsByCard(items, now).wti[0].tag, '원유 재고 예상 상회');
+  assert.equal(window.GaemiGTPMarketTags.tagsByCard([{ ...oil, issues: [] }], now).wti[0].tag, oil.keyword);
+  assert.equal(window.GaemiGTPUsNewsAi.keywordsFor('LMT', now)[0], '배당금 인상');
+  assert.equal(window.GaemiGTPUsNewsAi.keywordsFor('ABC', now)[0], '배당금 인하');
+});

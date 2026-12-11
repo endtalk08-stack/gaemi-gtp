@@ -154,6 +154,9 @@ function shortIndicatorIssueName(name) {
     '미시간대 소비자심리': '미시간 소비심리',
     '미시간대 1년 기대인플레이션': '1년 기대물가',
     '월간 재정수지': '재정수지',
+    'EIA 원유재고': '원유 재고',
+    'EIA 원유 재고': '원유 재고',
+    '원유재고': '원유 재고',
     '2년물 국채 입찰': '2년물 입찰',
     '10년물 국채 입찰': '10년물 입찰',
     '30년물 국채 입찰': '30년물 입찰',
@@ -226,6 +229,23 @@ function earningsIssues(raw) {
   return original.slice(0, 1);
 }
 
+function dividendKeyword(raw, title) {
+  if (raw.source !== OWN_SOURCE || raw.category !== '재무') return '';
+  const action = /^배당(?:금)?\s+(인상|인하)$/u.exec(text(raw.keyword, 20))?.[1];
+  if (action) return '배당금 ' + action;
+  if (!list(raw.issues, 5, 40).includes('배당')) return '';
+  const verb = /주당 배당금을 .{0,100}?(올렸다|내렸다)/u.exec(title)?.[1];
+  return verb ? '배당금 ' + (verb === '올렸다' ? '인상' : '인하') : '';
+}
+
+function cleanMarkets(raw, title, issues) {
+  const markets = list(raw.markets, 5, 20);
+  if (raw.source !== OWN_SOURCE || raw.category !== '지표') return markets;
+  const inventory = /^(?:미국\s+)?(?:(?:EIA|API)\s+)?원유\s*재고/u;
+  return [title, ...issues, text(raw.keyword, 40)].some(value => inventory.test(value))
+    ? [...new Set([...markets, 'WTI 유가'])] : markets;
+}
+
 function cleanItem(raw, names) {
   if (statisticalPost(raw) || isFinancialJuiceIndicatorRelease(raw)) return null;
   const own = raw?.source === OWN_SOURCE;
@@ -244,6 +264,9 @@ function cleanItem(raw, names) {
   const headlineKeyword = wire ? text(raw.headline_keyword, 60) : '';
   if (!title || (!own && !/^https:\/\//.test(url)) || Number.isNaN(Date.parse(published))) return null;
   if (!/^[a-f0-9]{16}$/.test(String(raw.id || ''))) return null;
+  const dividend = dividendKeyword(raw, title);
+  const issues = wire ? (headlineKeyword ? [headlineKeyword] : factIssue ? [factIssue] : [])
+    : dividend ? [dividend] : own && raw.category === '실적' ? earningsIssues(raw) : indicatorIssues(raw, title);
   return {
     id: 'macro:' + raw.id, title, title_en: text(raw.title_en, 300),
     summary: fedBodyOnly ? '' : rawSummary,
@@ -255,10 +278,9 @@ function cleanItem(raw, names) {
     category: CATEGORIES.has(raw.category) ? raw.category : '정책·규제',
     // FinancialJuice stays in the 속보 main category; its AI headline keyword is not a market mapping.
     tickers: list(raw.tickers, 5, 12),
-    issues: wire ? (headlineKeyword ? [headlineKeyword] : factIssue ? [factIssue] : [])
-      : raw.source === OWN_SOURCE && raw.category === '실적' ? earningsIssues(raw) : indicatorIssues(raw, title),
-    markets: list(raw.markets, 5, 20),
-    keyword: wire ? (headlineKeyword || factIssue) : text(raw.keyword, 20),
+    issues,
+    markets: cleanMarkets(raw, title, issues),
+    keyword: wire ? (headlineKeyword || factIssue) : dividend || text(raw.keyword, 20),
     headline_keyword: headlineKeyword
   };
 }
