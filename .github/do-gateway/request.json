@@ -1,4 +1,5 @@
 {
-  "operation": "restart",
-  "unit": "gaemigtp-us-market-ai.service"
+  "operation": "logs",
+  "unit": "gaemigtp-us-market-ai.service",
+  "lines": 180
 }
