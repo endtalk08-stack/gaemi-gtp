@@ -169,7 +169,14 @@ class FedCalendarRunTest(unittest.TestCase):
             upload=lambda payload, key: uploads.append((key, payload)),
         )
         calendar = next(payload for key, payload in uploads if key == job.OBJECT_KEY)
-        self.assertEqual(sum(item.get("kind") == "fed_event" for item in calendar["items"]), 4)
+        fed_items = [item for item in calendar["items"] if item.get("kind") == "fed_event"]
+        self.assertEqual(len(fed_items), 8)
+        self.assertEqual(
+            {item["title"] for item in fed_items if item["time"] == "2026-12-11T14:40:00Z"},
+            {"연준 대담 · 오스턴 굴스비", "연준 대담 · 톰 바킨"},
+        )
+        self.assertIn("연준 대담 · 크리스토퍼 월러", {item["title"] for item in fed_items})
+        self.assertIn("연준 연설 · 리사 쿡", {item["title"] for item in fed_items})
         self.assertNotIn("tv:press", [item["id"] for item in calendar["items"]])
         saved = job.read_state(state_path)
         self.assertEqual(saved["items"][0]["id"], "tv:press")  # Keep the TradingView source state intact.
@@ -334,7 +341,8 @@ class PacingTest(unittest.TestCase):
         self.assertEqual(self.uploads[-1]["items"][1]["title"], "비농업 고용")
 
     def test_daily_request_cap(self):
-        state = {"day": NOW.astimezone(job.KST).date().isoformat(), "requests": job.DAILY_REQUESTS}
+        state = {"day": NOW.astimezone(job.KST).date().isoformat(), "requests": job.DAILY_REQUESTS,
+                 "fed_schedule_supplements": job.fed_schedule_supplements(NOW, [])}
         job.write_state(state, self.state)
         self.assertEqual(self.run_at(NOW)["status"], "skipped")
         self.assertEqual(self.calls, 0)
