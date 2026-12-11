@@ -99,7 +99,7 @@ class MarketAiTests(unittest.TestCase):
         self.assertEqual((q["change"], q["change_pct"]), (-0.021, -0.41))
 
     def test_publish_uploads_ok_items_with_sources(self):
-        answer = {"keywords": ["달러 강세"], "lines": ["금이 내렸다.", "부담이 됐다."], "source_ids": [1]}
+        answer = {"keywords": ["달러 강세"], "lines": ["금이 달러 강세로 하락했다.", "부담이 됐다."], "source_ids": [1]}
         uploaded = {}
         orig = (m.fetch_quotes, m.analyze)
         m.fetch_quotes = lambda ids: {"gold": {"price": 1, "change_pct": -1.5, "change": -50}}
@@ -115,7 +115,7 @@ class MarketAiTests(unittest.TestCase):
         finally:
             m.fetch_quotes, m.analyze = orig
         item = uploaded["news/ai/us/MARKET.json"]["items"][0]
-        self.assertEqual((item["asset"], item["keywords"], item["change_pct"]), ("gold", ["달러 강세"], -1.5))
+        self.assertEqual((item["asset"], item["keywords"], item["change_pct"]), ("gold", ["달러 강세로 하락"], -1.5))
         self.assertEqual(item["sources"][0]["url"], "https://a/1")
 
     def test_publish_uploads_after_each_finished_asset(self):
@@ -242,7 +242,8 @@ class MarketAiTests(unittest.TestCase):
         self.assertEqual(item["keywords"], ["AI 자금난과 금리 인상 우려로 하락"])
         self.assertEqual(item["headline"], item["keywords"][0])
         self.assertEqual(item["lines"], answer["lines"])
-        self.assertEqual(m.index_body_label("sp500", ["S&P 500 지수는 반도체 주 반등으로 상승했다."]), "반도체 주 반등으로 상승")
+        self.assertEqual(m.market_body_label("sp500", ["S&P 500 지수는 반도체 주 반등으로 상승했다."]), "반도체 주 반등으로 상승")
+        self.assertEqual(m.market_body_label("dxy", ["달러 인덱스(DXY)가 중동 긴장 완화 기대와 유가 급락으로 하락했다."]), "중동 긴장 완화 기대와 유가 급락으로 하락")
 
     def test_keywords_must_be_in_the_cited_titles(self):
         heads = [{"title": "미 달러화 하락…엔비디아 불확실성 고조에 기술주 약세"}, {"title": "금값 상승"}]

@@ -418,7 +418,7 @@ def index_keywords_in_sources(keywords, headlines, source_ids):
     return list(kept.values())[:3]
 
 
-def index_body_label(asset_id, lines):
+def market_body_label(asset_id, lines):
     """Use the existing first analysis sentence verbatim, shortened for the issue label."""
     if not lines:
         return ""
@@ -427,10 +427,19 @@ def index_body_label(asset_id, lines):
         "sp500": r"(?:S\s*&\s*P\s*500|S&P500|스탠더드앤드푸어스\s*500)(?:\s*지수)?",
         "dow": r"다우(?:\s*존스)?(?:\s*산업평균)?(?:\s*지수)?",
         "sox": r"(?:필라델피아\s*반도체(?:\s*지수)?|SOX)",
+        "dxy": r"(?:미국\s*)?(?:달러\s*(?:인덱스|지수)|달러화(?:\s*가치)?|달러|DXY)",
+        "us10y": r"(?:(?:미국|미|美)\s*)?(?:(?:10년(?:물|\s*만기)?\s*)?국채(?:\s*10년물)?\s*(?:금리|수익률)|10년물\s*(?:금리|수익률)|금리|US10Y)",
+        "btc": r"(?:비트코인|BTC(?:/USD|/KRW)?)(?:\s*(?:가격|시세))?",
+        "gold": r"(?:국제\s*)?(?:금(?:값|\s*(?:가격|선물|현물))?|GOLD)",
+        "wti": r"(?:국제\s*)?(?:WTI(?:\s*(?:유가|원유|가격|선물))?|유가|원유(?:\s*가격)?)",
+        "usdkrw": r"(?:원[·/\-]?달러|달러[·/\-]?원|달러|USDKRW)(?:\s*환율)?",
+
     }
     first = str(lines[0]).strip()
-    label = re.sub(r"^" + subjects[asset_id] + r"\s*(?:은|는|이|가|[,，])\s*", "", first, flags=re.I)
+    label = re.sub(r"^" + subjects[asset_id] + r"\s*(?:\([^)]*\)\s*)?(?:은|는|이|가|[,，])\s*", "", first, flags=re.I)
     label = re.sub(r"(상승|하락|반등|급등|급락|강세|약세|보합)(?:했(?:다|어요)|하였다|였다|이다|세를 보였다)[.!?。]?\s*$", r"\1", label)
+    label = re.sub(r"(?:올랐다|올랐어요)[.!?。]?\s*$", "상승", label)
+    label = re.sub(r"(?:내렸다|내렸어요|떨어졌다|떨어졌어요)[.!?。]?\s*$", "하락", label)
     label = label.rstrip(".!?。 ")
     if label in {"상승", "하락", "반등", "급등", "급락", "강세", "약세", "보합"}:
         return ""
@@ -505,11 +514,11 @@ def site_item(result, generated_at):
     quote = result.get("quote") or {}
     heads = result.get("headlines") or []
     sources = [heads[i - 1] for i in result.get("source_ids") or [] if 1 <= i <= len(heads)]
-    label = index_body_label(result["asset"], result["lines"]) if result["asset"] in INDEX_ASSETS else ""
+    label = market_body_label(result["asset"], result["lines"])
     return {"asset": result["asset"], "name": result["name"], "status": "ok",
             "change_pct": quote.get("change_pct"), "change": quote.get("change"),
             "unit": ASSETS[result["asset"]].get("unit") or "%",
-            "keywords": ([label] if label else []) if result["asset"] in INDEX_ASSETS else result["keywords"],
+            "keywords": [label] if label else [],
             "lines": result["lines"],
             **({"headline": label} if label else {}),
             "sources": [{"title": h["title"], "url": h["url"], "published_at": h["published_at"]} for h in sources],
