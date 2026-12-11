@@ -49,6 +49,7 @@
       if (!ids || item.status !== 'ok' || !Number.isFinite(at) || now - at > MAX_AGE_MS || at - now > 300000) continue;
       const tags = (Array.isArray(item.keywords) ? item.keywords : []).map(k => String(k || '').replace(/^#+/, '').trim()).filter(Boolean).slice(0, 3);
       const headline = typeof item.headline === 'string' ? item.headline.trim() : '';
+      if (item.asset === 'sox' && !headline) continue;
       const labels = headline ? [headline] : tags;
       if (labels.length) for (const id of Array.isArray(ids) ? ids : [ids]) {
         out[id] = labels.map(tag => ({ tag, at: item.generated_at, timeKind: 'analysis' }));
