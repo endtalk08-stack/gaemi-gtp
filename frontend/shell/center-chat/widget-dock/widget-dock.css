@@ -455,7 +455,7 @@
 
 @container central-dock (724px <= width < 956px) {
   .central-widget-dock__body > .central-widget-card--kospi:not([data-market-indicator-widget^="btc-"]) .central-widget-card__kospi-market strong,
-  .central-widget-dock__body > .central-widget-card--kospi:not([data-market-indicator-widget^="btc-"]) .central-widget-card__kospi-change {
+  .central-widget-dock__body > .central-widget-card--kospi .central-widget-card__kospi-change {
     font-size: 15px !important;
   }
 }
@@ -538,10 +538,9 @@ body.gaemi-widget-dragging .central-widget-card--tv-chart iframe { pointer-event
 .central-widget-card[data-market-indicator-widget] .central-widget-card__kospi-title > span:first-child {
   min-width: 0; overflow: hidden; text-overflow: ellipsis;
 }
-/* Keep both Bitcoin quotes and their percentages on one line at narrow widths. */
+/* Keep Bitcoin prices compact so the shared percentage style fits beside them. */
 .central-widget-card[data-market-indicator-widget^="btc-"] { container-type: inline-size; }
-.central-widget-card[data-market-indicator-widget^="btc-"] .central-widget-card__kospi-market strong,
-.central-widget-card[data-market-indicator-widget^="btc-"] .central-widget-card__kospi-change {
+.central-widget-card[data-market-indicator-widget^="btc-"] .central-widget-card__kospi-market strong {
   font-size: 14px !important;
   font-size: clamp(11px, 8cqi, 14px) !important;
   line-height: 20px !important;
