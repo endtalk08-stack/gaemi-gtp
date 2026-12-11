@@ -72,6 +72,9 @@ ASSETS = {
 DEFAULT_ASSETS = ("nasdaq", "sp500", "dow", "sox", "btc", "us10y", "dxy", "gold", "usdkrw")   # owner 2026-12-06: all market-widget assets except oil (wti) for now
 
 
+INDEX_ASSETS = frozenset(("nasdaq", "sp500", "dow", "sox"))
+
+
 # ------------------------------------------------------------------ quotes --
 
 def tv_key():
@@ -310,7 +313,15 @@ def build_user_message(asset_id, quotes, headlines):
     """Same shape as the stock AI message: subject, direction, articles."""
     asset = ASSETS[asset_id]
     lines = [f"대상: {asset['name']} ({asset['symbol']})",
-             f"오늘 움직임: {direction(asset_id, quotes[asset_id])}", "", "기사:"]
+             f"오늘 움직임: {direction(asset_id, quotes[asset_id])}"]
+    if asset_id in INDEX_ASSETS:
+        lines.extend([
+            "지수 전용 키워드 규칙: 인용한 기사 제목·요약·본문에 근거가 있는 직접 원인을 각각 짧은 구절로 쓰세요.",
+            "독립 원인이 둘이면 둘 다 쓰고, 하나면 하나만 쓰세요. 최대 3개이며 같은 원인은 합치세요.",
+            "우려·검토·전망 같은 의미를 유지하세요. 키워드에는 지수의 등락 결과나 등락률을 넣지 마세요.",
+            "첫 문장에서 keywords에 담은 원인을 모두 설명하고, keywords에 없는 별도 원인은 추가하지 마세요.",
+        ])
+    lines.extend(["", "기사:"])
     budget = TOTAL_CHARS
     for index, row in enumerate(headlines, 1):
         stamp = row["_published"].astimezone(KST).strftime("%m-%d %H:%M")
@@ -397,6 +408,33 @@ def keywords_in_titles(keywords, headlines, source_ids):
     return kept
 
 
+def index_keywords_in_sources(keywords, headlines, source_ids):
+    """Keep a distinct cause when its words occur together in one cited article."""
+    sources = []
+    budget = TOTAL_CHARS
+    for index, row in enumerate(headlines, 1):
+        content = str(row.get("body") or row.get("description") or "")[:max(0, min(BODY_CHARS, budget))]
+        budget -= len(content)
+        if index in source_ids:
+            sources.append(re.sub(r"\s+", "", row["title"] + " " + content).casefold())
+    kept = {}
+    for keyword in keywords:
+        keyword = " ".join(keyword.strip().lstrip("#").split())
+        words = [part.casefold() for part in re.findall(r"[\w]+", keyword) if len(part) >= 2]
+        if len(words) >= 2 and any(all(word in source for word in words) for source in sources):
+            kept.setdefault("".join(words), keyword)
+    return list(kept.values())[:3]
+
+
+def index_headline(keywords, move):
+    reasons = "·".join(keywords)
+    if move == "보합":
+        return reasons
+    code = ord(reasons[-1]) - 0xAC00
+    batchim = code % 28 if 0 <= code <= 11171 else 0
+    return reasons + ("로 " if batchim in (0, 8) else "으로 ") + move
+
+
 def validate(result, headline_count):
     """2 lines and valid source ids. An empty keyword list means no reason found."""
     problems = []
@@ -438,7 +476,11 @@ def analyze(asset_id, *, now, quotes, groq=call_groq, fetch=None, reader=None):
             return {**out, "status": "bad_tone", "tokens": tokens}
     raw = result.get("keywords") if isinstance(result, dict) else None
     keywords = meaningful_keywords([k for k in raw if isinstance(k, str)]) if isinstance(raw, list) else None
-    if keywords:
+    if asset_id in INDEX_ASSETS and isinstance(raw, list):
+        ids = result.get("source_ids")
+        keywords = index_keywords_in_sources([k for k in raw if isinstance(k, str)], headlines,
+                                             ids if isinstance(ids, list) else [])
+    elif keywords:
         keywords = keywords_in_titles(keywords, out["headlines"], result.get("source_ids"))
     if keywords == []:
         # No reason in the articles (empty answer, or no keyword found in the cited titles): nothing is published.
@@ -465,6 +507,8 @@ def site_item(result, generated_at):
             "change_pct": quote.get("change_pct"), "change": quote.get("change"),
             "unit": ASSETS[result["asset"]].get("unit") or "%",
             "keywords": result["keywords"], "lines": result["lines"],
+            **({"headline": index_headline(result["keywords"], direction(result["asset"], quote))}
+               if result["asset"] in INDEX_ASSETS else {}),
             "sources": [{"title": h["title"], "url": h["url"], "published_at": h["published_at"]} for h in sources],
             "generated_at": generated_at}
 
