@@ -55,7 +55,22 @@ FED_SPEAKER_NAMES = {
     "Mary C. Daly": "메리 데일리", "Austan D. Goolsbee": "오스턴 굴스비",
     "Neel Kashkari": "닐 카시카리", "Raphael W. Bostic": "라파엘 보스틱",
     "Beth M. Hammack": "베스 해맥", "Lorie K. Logan": "로리 로건",
+    "Tom Barkin": "톰 바킨", "Thomas I. Barkin": "톰 바킨",
+    "John C. Williams": "존 윌리엄스", "John Williams": "존 윌리엄스",
+    "Alberto Musalem": "알베르토 무살렘",
 }
+# Dated appearances confirmed outside the Board calendar. These go to the
+# schedule only because they do not have a Board speech transcript to process.
+FED_SCHEDULE_SUPPLEMENTS = (
+    ("goolsbee", "2026-12-11T14:40:00Z", "오스턴 굴스비", "대담",
+     "시카고 연은 경제전망 심포지엄", "시카고 연은"),
+    ("barkin", "2026-12-11T14:40:00Z", "톰 바킨", "대담",
+     "워싱턴 DC 상공회의소 연례회의", "워싱턴 DC 상공회의소 · Wrightson"),
+    ("musalem", "2026-12-14T13:30:00Z", "알베르토 무살렘", "인터뷰",
+     "CNBC 출연 예정", "Wrightson 일정표"),
+    ("williams", "2026-12-15T18:15:00Z", "존 윌리엄스", "기조연설",
+     "GIC 중앙은행 심포지엄 기조연설 및 질의응답", "뉴욕 연은"),
+)
 # Earnings: companies in backend/us_earnings_names.py (US companies, plus TSMC and ASML).
 EARNINGS_EXCHANGES = {"NYSE", "NASDAQ", "AMEX", "NYSE ARCA"}
 KST = dt.timezone(dt.timedelta(hours=9))
@@ -358,7 +373,13 @@ def build_fed_events(pages, now):
                     if event_type == "testimony":
                         title = "연준 의회 증언" + ((" · " + speaker) if speaker else "")
                     else:
-                        title = "연준 위원 발언" + ((" · " + speaker) if speaker else "")
+                        if re.match(r"^(discussion|conversation|panel discussion|fireside chat)\b", raw_title, re.I):
+                            label = "연준 대담"
+                        elif re.search(r"\bopening remarks\b", block_text, re.I):
+                            label = "연준 개회사"
+                        else:
+                            label = "연준 연설"
+                        title = label + ((" · " + speaker) if speaker else "")
                 detail = " · ".join(raw_lines[1:])[:600]
                 hour = record["hour"] % 12 + (12 if record["ampm"] == "p" else 0)
                 for day in record["days"]:
@@ -1170,6 +1191,22 @@ def consume_request(state):
     return True
 
 
+def fed_schedule_supplements(now, fed_events):
+    start, end = window(now)
+    existing = {(event.get("speaker"), _parse_datetime(event.get("time"))) for event in fed_events}
+    supplements = []
+    for slug, time, speaker, label, detail, source in FED_SCHEDULE_SUPPLEMENTS:
+        when = _parse_datetime(time)
+        if not start <= when.timestamp() <= end or (speaker, when) in existing:
+            continue
+        supplements.append({
+            "id": f"fed:{slug}:{when:%Y%m%d%H%M}", "kind": "fed_event", "event_type": "speech",
+            "time": time, "title": f"연준 {label} · {speaker}", "speaker": speaker,
+            "detail": detail, "source": source, "importance": 3,
+        })
+    return supplements
+
+
 def combine_schedule_items(items, earnings, corp, fed_events):
     """Merge all schedule sources and suppress only same-time Fed events already in TradingView."""
     def duplicate_of_fed(item):
@@ -1185,6 +1222,13 @@ def combine_schedule_items(items, earnings, corp, fed_events):
                 continue
             if event.get("event_type") == "fomc_press_conference" and title == "연준 기자회견":
                 return True
+            if when == event_when and event.get("event_type") == "speech":
+                raw = str(item.get("en") or "")
+                speaker = str(event.get("speaker") or "")
+                if re.search(r"\b(?:speech|speaks|remarks|interview)\b", raw, re.I):
+                    if any(korean == speaker and re.search(r"\b" + re.escape(english.split()[-1]) + r"\b", raw, re.I)
+                           for english, korean in FED_SPEAKER_NAMES.items()):
+                        return True
             if (event.get("event_type") == "speech" and title == "파월 의장 연설"
                     and event.get("speaker") == "제롬 파월"):
                 return True
@@ -1457,9 +1501,13 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
 
     state.update(items=items, earnings=earnings, corp=corp, fed_events=fed_events, names=cache,
                  economic_poll=economic_poll, earnings_poll=earnings_poll)
+    supplements = fed_schedule_supplements(now, fed_events)
+    if supplements != state.get("fed_schedule_supplements", []):
+        changed_schedule = True
     if changed_schedule:
         upload({"ok": True, "generated_at": now.isoformat(),
-                "items": combine_schedule_items(items, earnings, corp, fed_events)}, OBJECT_KEY)
+                "items": combine_schedule_items(items, earnings, corp, fed_events + supplements)}, OBJECT_KEY)
+        state["fed_schedule_supplements"] = supplements
     write_state(state, state_path)
 
     # Opt-in via the existing calendar service unit; test/dev invocations stay read-only.
