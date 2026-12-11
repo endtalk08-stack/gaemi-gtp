@@ -357,12 +357,12 @@ test('FinancialJuice: hide structured indicator releases and preserve other fact
   items.push({...base,id:'eeeeeeeeeeeeeeee',source:'개미지티피',category:'지표',title_en:'Unmatched own headline',url:''});
   const env={DATA_R2:{get:async key=>key==='news/stocks/us/MACROFEED.json'?{json:async()=>({ok:true,items})}:null}};
   const body=await(await macro({env})).json();
-  const filteredIndicatorIndexes = new Set([4, 5, 10]);
-  assert.equal(body.items.length, items.length - filteredIndicatorIndexes.size);
+  const excludedWireIndexes = new Set([1, 2, 3, 4, 5, 10, 11]);
+  assert.equal(body.items.length, items.length - excludedWireIndexes.size);
   for(let i=0;i<cases.length;i++){
     const row=body.items.find(r=>r.id==='macro:'+items[i].id);
-    if (filteredIndicatorIndexes.has(i)) {
-      assert.equal(row, undefined, 'structured US indicator release should not appear in translated wire news');
+    if (excludedWireIndexes.has(i)) {
+      assert.equal(row, undefined, 'excluded wire item should not appear in translated news');
       continue;
     }
     const issue=cases[i][1];
@@ -404,9 +404,10 @@ test('rate probability labels without Decision are excluded in English and Korea
     '캐나다 중앙은행 금리 확률','영란은행 금리 확률','ECB 금리 확률','연준 금리 확률',
     'S&P 500 Top Stocks Implied Volatility','S&P 500 주요 종목의 내재 변동성',
     'Currency Strength Chart: Strongest: NZD, AUD - Weakest: CHF', 'Currency Strength Chart',
-    '통화 강세 차트: 가장 강한 통화: NZD, AUD - 가장 약한 통화'];
+    '통화 강세 차트: 가장 강한 통화: NZD, AUD - 가장 약한 통화',
+    'Traders price a 75% probability of a Fed rate cut', '연준 금리 인하 확률 75%로 상승'];
   const kept=['Fed keeps interest rates unchanged','연준, 기준금리 동결',
-    'Traders price a 75% probability of a Fed rate cut','연준 금리 인하 확률 75%로 상승', 'Dollar strengthens after jobs data',
+    'Dollar strengthens after jobs data',
     'Currency strength chart shows dollar gains', '달러 강세 지속, 엔화 약세'];
   const items=[...blocked,...kept].map((title,i)=>({id:i.toString(16).padStart(16,'0'),source:'FinancialJuice',category:'속보',title,title_en:title,
     url:'https://www.financialjuice.com/News/'+i,published_at:'2026-12-07T06:00:00Z'}));
