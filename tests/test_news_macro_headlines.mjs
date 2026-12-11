@@ -293,6 +293,38 @@ test('both news surfaces exclude routine wire items while preserving policy and 
   assert.deepEqual(cleanHeadlines(items, now).map(item => item.title), titles.slice(7));
 });
 
+test('both news surfaces exclude only option-expiry calendars, CFTC position reports and major-stock implied volatility', async () => {
+  const blocked = [
+    'Monday FX Options Expiries',
+    'CFTC Positions in the Week Ended December 8th',
+    'CFTC Commitment of Traders Report',
+    'S&P 500 Major Stocks Implied Volatility',
+    'Top Stocks Implied Volatility',
+    '주요 종목 내재 변동성',
+  ];
+  const retained = [
+    'CFTC proposes new derivatives position limits',
+    'CFTC opens enforcement action against a crypto exchange',
+    'US tightens export licensing requirements for semiconductor technologies',
+    'OpenAI debuts a new AI model',
+    'Fed warns about financial stability risks from AI financing',
+  ];
+  const titles = [...blocked, ...retained];
+  const items = titles.map((title, index) => ({
+    id: index.toString(16).padStart(16, 'a'),
+    source: 'FinancialJuice', category: '속보',
+    title, title_en: title, headline_keyword: title,
+    url, published_at: new Date(now - index * 1000).toISOString(),
+  }));
+  const env = { DATA_R2: { get: async key => key.endsWith('MACROFEED.json')
+    ? { json: async () => ({ ok: true, generated_at: new Date(now).toISOString(), items }) }
+    : null } };
+  const macro = await getMacroNews({ env });
+  const macroData = await macro.json();
+  assert.deepEqual(macroData.items.map(item => item.title_en), retained);
+  assert.deepEqual(cleanHeadlines(items, now).map(item => item.title), retained);
+});
+
 test('securities headlines exclude price-move questions and return the publisher separately', async () => {
   const { cleanItems } = await import('../functions/news/securities-headlines.js');
   const published_at = new Date(now).toISOString();
