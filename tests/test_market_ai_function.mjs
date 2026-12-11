@@ -32,3 +32,18 @@ test('empty list before the first analysis and 503 without R2', async () => {
   const none = await onRequestGet({ env: {} });
   assert.equal(none.status, 503);
 });
+
+
+test('removes previous index analyses while retaining new index and other market analyses', async () => {
+  const headline = 'AI 자금난·금리 인상 우려로 하락';
+  const analysis = { status: 'ok', keywords: ['금리 인상 우려'], lines: ['지수가 하락했다.'] };
+  const assets = ['nasdaq', 'sp500', 'dow', 'sox'];
+  const response = await onRequestGet({ env: env({ ok: true, items: [
+    ...assets.map(asset => ({ ...analysis, asset })),
+    { ...analysis, asset: 'nasdaq', headline, keywords: ['AI 자금난', '금리 인상 우려'] },
+    { ...analysis, asset: 'gold' }
+  ] }) });
+  const body = await response.json();
+  assert.deepEqual(body.items.map(i => i.asset), ['nasdaq', 'gold']);
+  assert.equal(body.items[0].headline, headline);
+});
