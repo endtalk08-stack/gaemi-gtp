@@ -69,9 +69,7 @@ class MarketAiTests(unittest.TestCase):
     def test_message_is_like_the_stock_message(self):
         quotes = {"sox": {"price": 10000, "change_pct": 3.9, "change": 375}}
         msg = m.build_user_message("sox", quotes, [{"title": "반도체 강세", "_published": NOW, "source": "네이버", "body": "본문"}])
-        self.assertTrue(msg.startswith("대상: 필라델피아 반도체 (SOX)\n오늘 움직임: 상승\n"))
-        self.assertIn("독립 원인이 둘이면 둘 다 쓰고", msg)
-        self.assertIn("[1] (네이버, 12-04 15:00) 반도체 강세 / 본문", msg)
+        self.assertEqual(msg, "대상: 필라델피아 반도체 (SOX)\n오늘 움직임: 상승\n\n기사:\n[1] (네이버, 12-04 15:00) 반도체 강세 / 본문")
         self.assertEqual(set(m.DEFAULT_ASSETS), set(m.ASSETS) - {"wti"})
 
     def test_analyze_ok_keeps_keywords_and_no_news(self):
@@ -241,10 +239,10 @@ class MarketAiTests(unittest.TestCase):
         with patch.object(m, "collect_naver", return_value=(heads, {})):
             result = m.analyze("nasdaq", now=NOW, quotes=quotes, groq=lambda message: (answer, 10))
         item = m.site_item(result, NOW.isoformat())
-        self.assertEqual(item["keywords"], ["AI 자금난", "금리 인상 우려"])
-        self.assertEqual(item["headline"], "AI 자금난·금리 인상 우려로 하락")
-        self.assertEqual(m.index_headline(["투자 확대"], "상승"), "투자 확대로 상승")
-        self.assertEqual(m.index_headline(["투자 확대"], "보합"), "투자 확대")
+        self.assertEqual(item["keywords"], ["AI 자금난과 금리 인상 우려로 하락"])
+        self.assertEqual(item["headline"], item["keywords"][0])
+        self.assertEqual(item["lines"], answer["lines"])
+        self.assertEqual(m.index_body_label("sp500", ["S&P 500 지수는 반도체 주 반등으로 상승했다."]), "반도체 주 반등으로 상승")
 
     def test_keywords_must_be_in_the_cited_titles(self):
         heads = [{"title": "미 달러화 하락…엔비디아 불확실성 고조에 기술주 약세"}, {"title": "금값 상승"}]

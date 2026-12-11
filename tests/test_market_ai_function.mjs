@@ -34,16 +34,22 @@ test('empty list before the first analysis and 503 without R2', async () => {
 });
 
 
-test('removes previous index analyses while retaining new index and other market analyses', async () => {
-  const headline = 'AI 자금난·금리 인상 우려로 하락';
-  const analysis = { status: 'ok', keywords: ['금리 인상 우려'], lines: ['지수가 하락했다.'] };
-  const assets = ['nasdaq', 'sp500', 'dow', 'sox'];
+test('index analysis keeps its body and uses exactly one body-grounded keyword', async () => {
+  const lines = ['S&P 500 지수는 반도체 주 반등으로 상승했다.', 'AI 수요 기대가 지수 상승을 견인했다.'];
+  const analysis = { status: 'ok', keywords: ['반도체 주 반등', '유가 급락'], lines, change_pct: 0.62 };
   const response = await onRequestGet({ env: env({ ok: true, items: [
-    ...assets.map(asset => ({ ...analysis, asset })),
-    { ...analysis, asset: 'nasdaq', headline, keywords: ['AI 자금난', '금리 인상 우려'] },
+    { ...analysis, asset: 'sp500', headline: '반도체 주 반등·유가 급락으로 상승' },
+    { ...analysis, asset: 'sp500' },
+    { ...analysis, asset: 'sox', lines: ['필라델피아 반도체지수는 AI 데이터센터 투자 차질 우려가 완화되면서 반등했다.', '매수세가 가속화됐다.'] },
     { ...analysis, asset: 'gold' }
   ] }) });
   const body = await response.json();
-  assert.deepEqual(body.items.map(i => i.asset), ['nasdaq', 'gold']);
-  assert.equal(body.items[0].headline, headline);
+  assert.deepEqual(body.items.map(i => i.asset), ['sp500', 'sp500', 'sox', 'gold']);
+  for (const item of body.items.slice(0, 2)) {
+    assert.deepEqual(item.lines, lines);
+    assert.deepEqual(item.keywords, ['반도체 주 반등으로 상승']);
+    assert.equal(item.headline, item.keywords[0]);
+  }
+  assert.deepEqual(body.items[2].keywords, ['AI 데이터센터 투자 차질 우려가 완화되면서 반등']);
+  assert.deepEqual(body.items[3].keywords, analysis.keywords);
 });

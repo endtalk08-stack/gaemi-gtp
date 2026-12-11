@@ -76,6 +76,7 @@
         const own = [...(macro?.newsItems?.() || []), ...(ai?.newsItems?.() || [])]
           .filter(row => row.source === '개미지티피')
           .map(row => {
+            const index = row.ai?.market && ['nasdaq', 'sp500', 'dow', 'sox'].includes(row.ai.asset);
             const keyword = cleanKeyword(ai?.ownTag?.(row.category, row.issues))
               || cleanKeyword(row.keyword) || cleanKeyword(row.ai?.headline_keyword)
               || (row.issues || []).map(cleanKeyword).find(Boolean);
@@ -83,7 +84,7 @@
             const symbol = (row.tickers?.[0] || row.ai?.symbol || '').replace(/^\$/, '');
             const subject = row.ai?.market ? row.markets?.[0]
               : news?.relatedStockName?.(symbol) || row.ai?.name || symbol;
-            const title = subject && !keyword.toLowerCase().includes(subject.toLowerCase())
+            const title = !index && subject && !keyword.toLowerCase().includes(subject.toLowerCase())
               ? subject + ' ' + keyword : keyword;
             return { title, published_at: row.ai_analyzed_at || row.published_at };
           }).filter(Boolean);

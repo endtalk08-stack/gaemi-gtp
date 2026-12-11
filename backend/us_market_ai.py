@@ -313,15 +313,7 @@ def build_user_message(asset_id, quotes, headlines):
     """Same shape as the stock AI message: subject, direction, articles."""
     asset = ASSETS[asset_id]
     lines = [f"대상: {asset['name']} ({asset['symbol']})",
-             f"오늘 움직임: {direction(asset_id, quotes[asset_id])}"]
-    if asset_id in INDEX_ASSETS:
-        lines.extend([
-            "지수 전용 키워드 규칙: 인용한 기사 제목·요약·본문에 근거가 있는 직접 원인을 각각 짧은 구절로 쓰세요.",
-            "독립 원인이 둘이면 둘 다 쓰고, 하나면 하나만 쓰세요. 최대 3개이며 같은 원인은 합치세요.",
-            "우려·검토·전망 같은 의미를 유지하세요. 키워드에는 지수의 등락 결과나 등락률을 넣지 마세요.",
-            "첫 문장에서 keywords에 담은 원인을 모두 설명하고, keywords에 없는 별도 원인은 추가하지 마세요.",
-        ])
-    lines.extend(["", "기사:"])
+             f"오늘 움직임: {direction(asset_id, quotes[asset_id])}", "", "기사:"]
     budget = TOTAL_CHARS
     for index, row in enumerate(headlines, 1):
         stamp = row["_published"].astimezone(KST).strftime("%m-%d %H:%M")
@@ -426,13 +418,23 @@ def index_keywords_in_sources(keywords, headlines, source_ids):
     return list(kept.values())[:3]
 
 
-def index_headline(keywords, move):
-    reasons = "·".join(keywords)
-    if move == "보합":
-        return reasons
-    code = ord(reasons[-1]) - 0xAC00
-    batchim = code % 28 if 0 <= code <= 11171 else 0
-    return reasons + ("로 " if batchim in (0, 8) else "으로 ") + move
+def index_body_label(asset_id, lines):
+    """Use the existing first analysis sentence verbatim, shortened for the issue label."""
+    if not lines:
+        return ""
+    subjects = {
+        "nasdaq": r"나스닥(?:\s*(?:100|종합))?(?:\s*지수)?",
+        "sp500": r"(?:S\s*&\s*P\s*500|S&P500|스탠더드앤드푸어스\s*500)(?:\s*지수)?",
+        "dow": r"다우(?:\s*존스)?(?:\s*산업평균)?(?:\s*지수)?",
+        "sox": r"(?:필라델피아\s*반도체(?:\s*지수)?|SOX)",
+    }
+    first = str(lines[0]).strip()
+    label = re.sub(r"^" + subjects[asset_id] + r"\s*(?:은|는|이|가|[,，])\s*", "", first, flags=re.I)
+    label = re.sub(r"(상승|하락|반등|급등|급락|강세|약세|보합)(?:했(?:다|어요)|하였다|였다|이다|세를 보였다)[.!?。]?\s*$", r"\1", label)
+    label = label.rstrip(".!?。 ")
+    if label in {"상승", "하락", "반등", "급등", "급락", "강세", "약세", "보합"}:
+        return ""
+    return label
 
 
 def validate(result, headline_count):
@@ -503,12 +505,13 @@ def site_item(result, generated_at):
     quote = result.get("quote") or {}
     heads = result.get("headlines") or []
     sources = [heads[i - 1] for i in result.get("source_ids") or [] if 1 <= i <= len(heads)]
+    label = index_body_label(result["asset"], result["lines"]) if result["asset"] in INDEX_ASSETS else ""
     return {"asset": result["asset"], "name": result["name"], "status": "ok",
             "change_pct": quote.get("change_pct"), "change": quote.get("change"),
             "unit": ASSETS[result["asset"]].get("unit") or "%",
-            "keywords": result["keywords"], "lines": result["lines"],
-            **({"headline": index_headline(result["keywords"], direction(result["asset"], quote))}
-               if result["asset"] in INDEX_ASSETS else {}),
+            "keywords": ([label] if label else []) if result["asset"] in INDEX_ASSETS else result["keywords"],
+            "lines": result["lines"],
+            **({"headline": label} if label else {}),
             "sources": [{"title": h["title"], "url": h["url"], "published_at": h["published_at"]} for h in sources],
             "generated_at": generated_at}
 
