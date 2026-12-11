@@ -1,6 +1,4 @@
-// Shared FinancialJuice filter: remove structured economic indicator releases
-// before translation and from every public news surface. Narrative reporting and
-// central-bank commentary remain eligible.
+// Apply the same exclusions to the news widget and the headline ticker.
 const INDICATOR = /\b(?:consumer price(?:s)?(?: index)?|cpi|hicp|producer price(?:s)?(?: index)?|ppi|pce|gdp|pmi|ism|inflation|retail sales|trade balance|balance of trade|exports?|imports?|industrial production|industrial output|manufacturing production|factory orders|durable goods|jobless claims|unemployment(?: rate)?|payrolls?|employment (?:change|rate)|wage growth|average earnings|hourly earnings|average weekly earnings|labor force|labour force|job openings|vacancies|adp|jolts|challenger layoffs|consumer confidence|consumer sentiment|business confidence|economic sentiment|housing starts|building permits|home sales|house prices?|house price index|current account|budget balance|fiscal balance|budget deficit|government borrowing|public sector net borrowing|interest rates?|policy rates?|cash rates?|repo rates?|bank rates?|refinancing rates?|deposit rates?|lending rates?|bid[- ]to[- ]cover|bond yields?|gilt yields?|treasury yields?|auction yields?|government bond yields?|retail price index|rpi|industrial orders|capacity utilization|capacity utilisation|business inventories|wholesale inventories|vehicle sales|auto sales|car sales|construction output|construction pmi|services pmi|manufacturing pmi|purchasing managers(?:'|’) index|zew|ifo|gfk|sentix|empire state|philadelphia fed|philly fed|chicago pmi|effective fed funds rate|secured overnight financing rate|sofr|sonia|euribor|tonar|wasde|usda|crop production|crop yield|crop progress|grain stocks|cotton stocks|cotton exports?|soybean stocks|corn stocks|wheat stocks|export sales|cattle on feed|livestock inventories|milk production|coffee stocks|sugar stocks|palm oil stocks|crude oil inventories|crude oil stocks|oil inventories|oil stockpiles|gasoline inventories|distillate inventories|refinery utilization|refinery utilisation|natural gas storage|natural gas inventories|eia petroleum status|api crude oil|money supply|credit growth|bank lending|loan growth|mortgage approvals|new loans|total social financing|foreign exchange reserves|foreign reserves|fx reserves|official reserves|bond issuance|bond auction|gilt auction|treasury auction|debt auction|auction result|average yield)\b|소비자물가(?:지수)?|생산자물가(?:지수)?|국내총생산|경제성장률|구매관리자지수|실업수당|실업률|비농업고용|고용지표|고용변화|평균임금|시간당임금|임금상승률|소매판매|무역수지|수출|수입|산업생산|공장주문|내구재|소비자신뢰|소비자심리|기업신뢰|경기심리|주택착공|건축허가|주택판매|경상수지|재정수지|재정적자|기준금리|정책금리|현금금리|레포금리|국채입찰|국채수익률|국채금리|낙찰금리|입찰수요|채권수익률|산업주문|설비가동률|자동차판매|건설생산|농작물 생산|작물 생산|작황|곡물 재고|면화 재고|대두 재고|옥수수 재고|밀 재고|수출 판매|가축 사육|우유 생산|커피 재고|설탕 재고|팜유 재고|원유 재고|휘발유 재고|정제 가동률|천연가스 저장|천연가스 재고|통화량|신규 대출|외환보유액|채권 발행|국채 입찰|평균 낙찰 금리|낙찰 수익률/i;
 const NUMBER = /[-+]?\d[\d,]*(?:\.\d+)?\s*(?:%|[kmb]|bn|mn|billion|million|thousand)?/i;
 const ACTUAL = /\bactual(?:\s+(?:value|result))?\b|실제(?:치)?|발표치|확정치/i;
@@ -23,4 +21,27 @@ function isReleaseTitle(value) {
 export function isFinancialJuiceIndicatorRelease(raw) {
   if (!raw || typeof raw !== 'object' || raw.source !== 'FinancialJuice') return false;
   return isReleaseTitle(raw.title_en) || isReleaseTitle(raw.title);
+}
+
+const ANALYST = /\b(?:price target|target price)\b|목표\s*(?:주가|가격)|\b(?:upgrades?|downgrades?|initiates? coverage|reiterates? (?:a )?(?:buy|sell|hold|neutral|overweight|underweight|outperform|underperform)(?: rating)?)\b.{0,100}\b(?:to (?:buy|sell|hold|neutral|overweight|underweight|outperform|underperform)|rating|coverage)\b|투자의견.{0,50}(?:상향|하향|유지|개시)/i;
+const RIG_COUNT = /\b(?:baker hughes.{0,40})?(?:oil|gas|total) rig counts?\b|(?:베이커\s*휴즈.{0,20})?(?:석유|원유|가스|총|전체)\s*시추기\s*(?:수|개수)/i;
+const SENTIMENT_PRINT = /^(?:(?:crypto|stock market|cnn)\s+)?fear\s*(?:&|and)\s*greed index\s*[:：]|^(?:(?:주식|코인|가상자산)\s*)?공포\s*(?:및|·|와)?\s*탐욕\s*지수\s*[:：]/i;
+const RATE_BETS = /^(?:traders|money markets|rate futures|fed funds futures|markets)\b(?=.*\b(?:bets?|wagers?|odds|probability|pricing|priced?)\b)(?=.*\b(?:rate (?:cuts?|hikes?)|fed (?:cuts?|hikes?))\b)|^(?:트레이더들|시장|금리선물|연준).{0,90}(?:금리\s*(?:인상|인하)).{0,50}(?:베팅|확률)/i;
+const COMPANY_NEWS = /\b(?:reports?|posts?|beats?|misses?)\b.{0,45}\b(?:quarterly earnings|earnings estimates|eps estimates)\b|\b(?:declares?|raises?|cuts?)\b.{0,30}\b(?:quarterly|cash) dividend\b|\b(?:ceo|cto|cfo)\b[^:]{0,80}:\s*(?:adds?|added|launch(?:es|ed)|rolls? out)\b|\b(?:donating|donates?) stock to Trump Accounts\b|분기 (?:실적|배당금).{0,35}(?:발표|인상|인하)|CEO[^:：]{0,80}[:：].{0,110}(?:보안|WAF).{0,30}규칙 추가/i;
+const POLICY = /\b(?:government|senate|parliament|regulators?|federal trade commission|department of justice|antitrust|sanctions?)\b|정부|상원|의회|규제당국|반독점|제재/i;
+const EMPTY_ALERT = /^(?:watch live|live stream|생중계)\s*[:：].+(?:\bspeaks|발언|연설)\s*[.!]?$/i;
+const INCOMPLETE_QUOTE = /^(?:fed['’]s\s+[^:]+:\s*)?in an?\s.+\b(?:labor|labour) market with the workforce not growing\s*[,.]?$/i;
+
+function isExcludedTitle(value) {
+  const title = String(value || '').replace(/^\s*FinancialJuice:\s*/i, '').replace(/\s+/g, ' ').trim();
+  return ANALYST.test(title) || SENTIMENT_PRINT.test(title) || RATE_BETS.test(title)
+    || EMPTY_ALERT.test(title) || INCOMPLETE_QUOTE.test(title)
+    || (RIG_COUNT.test(title) && NUMBER.test(title) && (ACTUAL.test(title) || COMPARISON.test(title)))
+    || (COMPANY_NEWS.test(title) && !POLICY.test(title));
+}
+
+export function isExcludedFinancialJuiceNews(raw) {
+  if (raw?.source !== 'FinancialJuice') return false;
+  return isFinancialJuiceIndicatorRelease(raw) || raw.rule_category === '투자의견'
+    || isExcludedTitle(raw.title_en) || isExcludedTitle(raw.title);
 }

@@ -1,4 +1,4 @@
-import { isFinancialJuiceIndicatorRelease } from '../_lib/financialjuice-filter.js';
+import { isExcludedFinancialJuiceNews } from '../_lib/financialjuice-filter.js';
 // Cloudflare Pages: the broadcast headline ticker uses FinancialJuice breaking news.
 // The worker writes translated titles and optional AI headline keywords to MACROFEED.json.
 const OBJECT_KEY = 'news/stocks/us/MACROFEED.json';
@@ -7,7 +7,7 @@ const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 export function cleanItems(items, now = Date.now()) {
   return (Array.isArray(items) ? items : []).map(raw => {
-    if (raw?.source !== 'FinancialJuice' || raw?.category !== '속보' || isFinancialJuiceIndicatorRelease(raw)) return null;
+    if (raw?.source !== 'FinancialJuice' || raw?.category !== '속보' || isExcludedFinancialJuiceNews(raw)) return null;
     const published = text(raw.published_at, 40);
     const publishedMs = Date.parse(published);
     if (!published || !Number.isFinite(publishedMs)
