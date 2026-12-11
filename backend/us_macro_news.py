@@ -534,6 +534,9 @@ def _parse_gemini_wire_output(output, expected_ids):
         keyword = clean(entry.get("headline_keyword") or "").lstrip("#").strip()
         if row_id in expected_ids and title and row_id not in result:
             result[row_id] = {"title": title[:200], "headline_keyword": keyword[:60]}
+            speaker = entry.get("speaker")
+            if isinstance(speaker, str) and clean(speaker):
+                result[row_id]["speaker"] = clean(speaker)[:32]
     return result
 
 
@@ -558,6 +561,9 @@ def generate_gemini_wire_keywords(rows, *, state, now, state_path=STATE_PATH,
             "검토, 전망, 발언, 확정 등 제목의 표현을 유지하고 새로운 정보나 해석을 추가하지 마. "
             "요약할 구체적인 사실이 없으면 headline_keyword는 빈 문자열로 반환해. "
             "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환해. "
+            "각 항목에 speaker 필드도 추가해. 원문 제목에 실제 발언자가 명시된 경우에만 짧은 한국어 이름이나 직함을 넣어. "
+            "인용 내용에 언급된 사람과 실제 발언자를 구분해. 바킨이 트럼프 측근에 대해 말했다면 speaker는 바킨 연은 총재야. "
+            "발언자가 확인되지 않으면 speaker는 빈 문자열로 반환해. title과 headline_keyword는 위 지시대로 작성해. "
             "입력=" + json.dumps({"items": input_items}, ensure_ascii=False, separators=(",", ":"))
         )
         reservation, blocked_reason = _reserve_gemini_request(state, now, prompt, state_path)
@@ -587,6 +593,8 @@ def generate_gemini_wire_keywords(rows, *, state, now, state_path=STATE_PATH,
                     "headline_keyword": generated["headline_keyword"],
                     "provider": "gemini",
                 }
+                if generated.get("speaker"):
+                    results[row["id"]]["speaker"] = generated["speaker"]
                 if translate_titles:
                     results[row["id"]]["translated_at"] = completed_at
             providers.append("gemini")
@@ -848,10 +856,13 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
             row["title"] = translated["title"]
             row["translation_provider"] = translated["provider"]
             row["translated_at"] = translated["translated_at"]
-            generated_keyword = wire_keywords.get(row["id"], {}).get("headline_keyword")
+            generated = wire_keywords.get(row["id"], {})
+            generated_keyword = generated.get("headline_keyword")
             if generated_keyword:
                 row["headline_keyword"] = clean(generated_keyword)[:60]
                 row["headline_keyword_generated_at"] = now.isoformat()
+                if generated.get("speaker"):
+                    row["wire_speaker"] = clean(generated["speaker"])[:32]
 
     published_wire = [row for row in wire_fresh if row["id"] in wire_results]
     published_fresh = (other_fresh if other_ok else []) + published_wire
