@@ -160,6 +160,11 @@ class FedCalendarRunTest(unittest.TestCase):
         }, state_path)
         uploads = []
         pages = [{"year": 2026, "month": 12, "html": FED_DECEMBER_HTML}]
+        public_event = {
+            "type": "President Schedule", "date": "2026-12-12", "time": "15:00:00",
+            "details": "The President attends the 127th Army-Navy Football Game",
+            "coverage": "Out-of-Town Travel Pool", "location": "MetLife Stadium",
+        }
         job.run(
             now, fetcher=lambda _now: self.fail("Fed schedule must not call TradingView economic API"),
             earnings_fetcher=lambda _now, symbols=None: [],
@@ -174,9 +179,19 @@ class FedCalendarRunTest(unittest.TestCase):
                     ("Waller", "2026-12-11T14:00:00-05:00"),
                 )
             ],
+            trump_calendar_fetcher=lambda _now: [
+                public_event, public_event,
+                {**public_event, "time": None},
+                {**public_event, "coverage": "Closed Press"},
+                {**public_event, "details": "The President departs the White House"},
+                {**public_event, "type": "Pool Report"},
+            ],
             upload=lambda payload, key: uploads.append((key, payload)),
         )
         calendar = next(payload for key, payload in uploads if key == job.OBJECT_KEY)
+        trump_items = [item for item in calendar["items"] if item.get("kind") == "president_event"]
+        self.assertEqual([(item["time"], item["title"]) for item in trump_items],
+                         [("2026-12-12T20:00:00Z", "트럼프 육군·해군 풋볼 경기 참석")])
         fed_items = [item for item in calendar["items"] if item.get("kind") == "fed_event"]
         self.assertEqual(len(fed_items), 6)
         self.assertEqual(

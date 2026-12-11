@@ -59,6 +59,7 @@ FED_SPEAKER_NAMES = {
     "John C. Williams": "존 윌리엄스", "John Williams": "존 윌리엄스",
     "Alberto Musalem": "알베르토 무살렘",
 }
+TRUMP_CALENDAR_URL = "https://media-cdn.rollcall.com/rss/json/trump/calendar-{month}-{year}.json"
 FED_WEEKLY_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
 FED_WEEKLY_TITLE = re.compile(
     r"^(?:FOMC Member|Fed(?: Chair| Governor| Vice Chair)?) (.+?) (Speaks|Testifies)$",
@@ -1223,6 +1224,83 @@ def build_fed_weekly_events(rows, now):
     return sorted(events.values(), key=lambda event: (event["time"], event["id"]))
 
 
+def fetch_trump_calendar(now, *, opener=urllib.request.urlopen):
+    start, end = window(now)
+    months = sorted({(day.year, day.month) for day in (
+        dt.datetime.fromtimestamp(start, FED_TIMEZONE),
+        now.astimezone(FED_TIMEZONE),
+        dt.datetime.fromtimestamp(end, FED_TIMEZONE),
+    )})
+    def fetch_month(year, month):
+        url = TRUMP_CALENDAR_URL.format(year=year, month=FED_MONTH_NAMES[month - 1])
+        with opener(url, timeout=10) as response:
+            data = json.load(response)
+        if not isinstance(data, dict) or not isinstance(data.get("data"), list):
+            raise RuntimeError("trump_calendar_unexpected_response")
+        return data
+
+    current = now.astimezone(FED_TIMEZONE)
+    data = fetch_month(current.year, current.month)
+    rows = data["data"]
+    metadata = data.get("meta") or {}
+    linked_months = {metadata.get("last_month"), metadata.get("next_month")}
+    for year, month in months:
+        name = f"{FED_MONTH_NAMES[month - 1]}-{year}"
+        if name in linked_months or f"{name}.json" in linked_months:
+            rows.extend(fetch_month(year, month)["data"])
+    return rows
+
+
+def build_trump_events(rows, now):
+    start, end = window(now)
+    events = {}
+    for row in rows:
+        if not isinstance(row, dict) or row.get("type") != "President Schedule":
+            continue
+        details = re.sub(r"\s+", " ", str(row.get("details") or "")).strip()
+        coverage = str(row.get("coverage") or "").casefold()
+        if "closed press" in coverage or not re.search(
+            r"open press|on camera|credentialed media|\bpool\b", coverage,
+        ):
+            continue
+        if not re.match(r"^the president\b", details, re.I) or re.search(
+            r"\b(?:departs|arrives|travels|motorcade|pool call|executive time|photo opportunity)\b",
+            details, re.I,
+        ):
+            continue
+        date, time = row.get("date"), row.get("time")
+        if not isinstance(date, str) or not isinstance(time, str):
+            continue
+        try:
+            local = dt.datetime.strptime(f"{date} {time}", "%Y-%m-%d %H:%M:%S").replace(tzinfo=FED_TIMEZONE)
+        except ValueError:
+            continue
+        if not start <= local.timestamp() <= end:
+            continue
+        if re.search(r"\b(?:press conference|press briefing|news conference)\b", details, re.I):
+            label = "기자회견"
+        elif re.search(r"\b(?:remarks|speech|address)\b", details, re.I):
+            label = "공개 연설"
+        elif re.search(r"\b(?:meeting|meets)\b", details, re.I):
+            label = "공개 회담"
+        elif re.search(r"\b(?:signs|signing)\b", details, re.I):
+            label = "공개 서명"
+        elif "army-navy football game" in details.casefold():
+            label = "육군·해군 풋볼 경기 참석"
+        else:
+            label = "공개 행사"
+        utc = local.astimezone(dt.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+        identity = f"{utc}|{details.casefold()}"
+        event_id = "trump:" + hashlib.sha1(identity.encode("utf-8")).hexdigest()[:20]
+        location = str(row.get("location") or "").strip()
+        events[event_id] = {
+            "id": event_id, "kind": "president_event", "time": utc,
+            "title": f"트럼프 {label}", "detail": " · ".join(filter(None, (details, location))),
+            "source": "Roll Call",
+        }
+    return sorted(events.values(), key=lambda event: (event["time"], event["id"]))
+
+
 def combine_schedule_items(items, earnings, corp, fed_events):
     """Merge all schedule sources and suppress only same-time Fed events already in TradingView."""
     def duplicate_of_fed(item):
@@ -1300,7 +1378,7 @@ def write_state(state, path=STATE_PATH):
 
 def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_path=STATE_PATH,
         earnings_fetcher=fetch_earnings, analyst_fetcher=None, analyst_top100_path=None,
-        fed_calendar_fetcher=fetch_fed_calendar, fed_weekly_fetcher=None):
+        fed_calendar_fetcher=fetch_fed_calendar, fed_weekly_fetcher=None, trump_calendar_fetcher=None):
     now = now or dt.datetime.now(dt.timezone.utc)
     state = read_state(state_path)
     day = now.astimezone(KST).date().isoformat()
@@ -1528,6 +1606,16 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
             weekly = state["fed_weekly_events"] = updated
         except Exception as exc:
             print("[us-econ-calendar] fed_weekly_error=%s" % type(exc).__name__, flush=True)
+    trump_events = state.get("trump_schedule_events", [])
+    trump_attempted = _parse_datetime(state.get("trump_schedule_attempted_at"))
+    if trump_calendar_fetcher and (trump_attempted is None or now - trump_attempted >= dt.timedelta(hours=1)):
+        state["trump_schedule_attempted_at"] = now.isoformat()
+        try:
+            updated = build_trump_events(trump_calendar_fetcher(now), now)
+            changed_schedule |= updated != trump_events
+            trump_events = state["trump_schedule_events"] = updated
+        except Exception as exc:
+            print("[us-econ-calendar] trump_calendar_error=%s" % type(exc).__name__, flush=True)
     if changed_schedule:
         official_keys = {(event.get("speaker"), event.get("time")) for event in fed_events}
         start, end = window(now)
@@ -1537,7 +1625,7 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
             and start <= _parse_datetime(event["time"]).timestamp() <= end
         ]
         upload({"ok": True, "generated_at": now.isoformat(),
-                "items": combine_schedule_items(items, earnings, corp, fed_events + supplements)}, OBJECT_KEY)
+                "items": combine_schedule_items(items, earnings, corp + trump_events, fed_events + supplements)}, OBJECT_KEY)
     write_state(state, state_path)
 
     # Opt-in via the existing calendar service unit; test/dev invocations stay read-only.
@@ -1572,7 +1660,7 @@ def main():
         sys.path.insert(0, app_root)
     status = 0
     try:
-        run(fed_weekly_fetcher=fetch_fed_weekly)
+        run(fed_weekly_fetcher=fetch_fed_weekly, trump_calendar_fetcher=fetch_trump_calendar)
     except Exception as exc:
         print("[us-econ-calendar] failed=" + type(exc).__name__, flush=True)
         status = 1

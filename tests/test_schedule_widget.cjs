@@ -85,6 +85,7 @@ test('Fed official schedule rows show the converted KST time without economic re
     event_type: 'speech',
     time: '2026-12-11T19:15:00Z',
     title: '연준 위원 발언 · 리사 쿡',
+    speaker: '리사 쿡',
     detail: 'Continuous Improvement in Financial Stability Analysis'
   }]);
   window.GaemiGTPSchedule.setDay(Date.parse('2026-12-12T00:00:00+09:00'));
@@ -92,10 +93,20 @@ test('Fed official schedule rows show the converted KST time without economic re
   const row = window.document.querySelector('.gsc-row--event');
   assert.ok(row, 'Fed schedule event should be visible on its Korean calendar date');
   assert.equal(row.querySelector('.gsc-time').textContent, '04:15');
-  assert.equal(row.querySelector('.gsc-name').textContent, '연준 위원 발언 · 리사 쿡');
+  assert.equal(row.querySelector('.gsc-name').textContent, '연준 위원 리사 쿡');
   assert.match(row.querySelector('.gsc-name').title, /Continuous Improvement/);
-  assert.equal(row.querySelector('.gsc-event-label').textContent, '연준');
+  assert.equal(row.children.length, 2);
   assert.equal(row.querySelectorAll('.gsc-cell').length, 0);
+
+  window.GaemiGTPSchedule.setItems([{
+    id: 'trump:1', kind: 'president_event', time: '2026-12-12T20:00:00Z',
+    title: '트럼프 공개 행사', detail: 'MetLife Stadium'
+  }]);
+  window.GaemiGTPSchedule.setDay(Date.parse('2026-12-13T00:00:00+09:00'));
+  const trump = window.document.querySelector('.gsc-row--event');
+  assert.equal(trump.querySelector('.gsc-time').textContent, '05:00');
+  assert.equal(trump.querySelector('.gsc-name').textContent, '트럼프 공개 행사');
+  assert.equal(trump.children.length, 2);
   dom.window.close();
 });
 
