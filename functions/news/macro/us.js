@@ -267,7 +267,11 @@ function cleanItem(raw, names) {
   const dividend = dividendKeyword(raw, title);
   const issues = wire ? (headlineKeyword ? [headlineKeyword] : factIssue ? [factIssue] : [])
     : dividend ? [dividend] : own && raw.category === '실적' ? earningsIssues(raw) : indicatorIssues(raw, title);
-  const subject = wire && headlineKeyword ? text(raw.wire_subject, 32) : '';
+  // Older Fed headlines have the speaker in the translated title only.
+  const fedSpeaker = wire && headlineKeyword
+    ? /^((?:연준\s+[^:：,]{1,22}\s+(?:이사|의장|부의장|위원)|[^:：,]{1,18}\s+연은\s+총재))\s*[:：]/u.exec(title)?.[1]
+    : '';
+  const subject = wire && headlineKeyword ? text(raw.wire_subject, 32) || fedSpeaker || '' : '';
   const suffix = headlineKeyword.startsWith(subject) ? headlineKeyword.slice(subject.length) : null;
   const subjectAlreadyPresent = suffix !== null && /^(?:$|[\s,:·]|[은는이가](?:$|\s))/.test(suffix);
   const displayIssues = subject && !subjectAlreadyPresent ? [subject + ', ' + headlineKeyword] : issues;
