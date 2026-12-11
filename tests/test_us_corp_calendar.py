@@ -32,7 +32,7 @@ class CorpTest(unittest.TestCase):
         news = corp.dividend_news(rows[0])
         self.assertEqual(news["title"], "록히드 마틴은 주당 배당금을 3.45달러에서 3.60달러로 4.3% 올렸다. 배당락일은 12월 1일, 지급일은 12월 30일이다. 배당수익률은 2.38%다.")
         self.assertEqual(news["summary"], "")
-        self.assertEqual(news["issues"], ["배당"])
+        self.assertEqual(news["issues"], ["배당금 인상"])
         self.assertIsNone(corp.dividend_news(rows[1]))                       # unchanged dividend
         ipo = corp.build_ipos(ipos(), START, END)[0]
         self.assertEqual((ipo["actual"], ipo["forecast"]), ("16", "15-17"))
@@ -51,7 +51,7 @@ class CorpTest(unittest.TestCase):
         more = dividends() + [{"symbol": "NYSE:MCD", "type": "stock", "description": "McDonald's",
                                "dividend_ex_date_upcoming": EX, "dividend_amount_upcoming": 1.93, "dividend_amount_recent": 1.86}]
         _, news, _ = corp.update(state, later, START, END, dividend_fetcher=lambda: more, ipo_fetcher=ipos)
-        self.assertEqual([n["keyword"] for n in news], ["배당 인상"])
+        self.assertEqual([n["keyword"] for n in news], ["배당금 인상"])
 
 
 if __name__ == "__main__":
