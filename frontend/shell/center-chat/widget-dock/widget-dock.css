@@ -492,6 +492,12 @@ body.gaemi-widget-dragging .central-widget-card--tv-chart iframe { pointer-event
   line-height: 18px;
 }
 
+/* The active indicator rotation uses the same single line as the QQQ reason. */
+[data-central-widget-id="qqq"]:has(> [data-market-tags="indicator"]) > [data-qqq-reason],
+[data-central-widget-id="qqq"] > [data-qqq-reason]:not([hidden]) ~ [data-market-tags=""] {
+  display: none;
+}
+
 /* Market cards moved to a sidebar sit two per row; other widgets keep the full width. */
 [data-portable-widget-slot]:has(> .central-widget-card--kospi) {
   display: grid !important;
