@@ -1,5 +1,5 @@
 [Unit]
-Description=One-off AI analysis of all 50 (owner 2026-12-05)
+Description=One-off: remove analyses before the 12:13 KST run (owner 2026-12-05)
 After=network-online.target gaemigtp-kiwoom-us-top20-https.service
 Wants=network-online.target
 
@@ -11,7 +11,7 @@ EnvironmentFile=/etc/gaemigtp/news-worker.env
 EnvironmentFile=/var/lib/gaemigtp-news/r2.env
 Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WorkingDirectory=/opt/gaemigtp-news/app
-ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_news_ai_daily --force
+ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_news_ai_cleanup
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
