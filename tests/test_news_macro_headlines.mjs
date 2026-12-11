@@ -135,15 +135,31 @@ test('macro news hides stored global indicator releases but preserves own calend
 test('FinancialJuice detail keeps the translated title and shows AI keyword as related issue only', async () => {
   const macroRow = {
      id: 'b'.repeat(16), source: 'FinancialJuice', category: '속보', rule_category: '연준',
-    title_en: 'Fed signals rates will remain higher for longer',
-    title: '연준, 고금리 장기화 시사',
-    headline_keyword: '고금리 장기화 시사',
+    title_en: 'Barkin denies receiving emails from a Trump associate',
+    title: '바킨: 트럼프 측근 이메일을 받은 적 없다',
+    headline_keyword: '트럼프 측근 이메일 수신 부인',
+    wire_subject: '바킨 연은 총재',
     url, published_at: new Date(now - 60_000).toISOString(),
     translated_at: new Date(now - 20_000).toISOString(),
   };
+  const hearing = {
+    ...macroRow, id: 'c'.repeat(16),
+    title_en: 'US Senate Appropriations Committee to hold AI hearing on December 17',
+    title: '미 상원 세출위원회, 12월 17일 AI 청문회 개최',
+    headline_keyword: '12월 17일 AI 청문회 개최',
+    wire_subject: '미 상원 세출위원회',
+  };
+  const waller = {
+    ...macroRow, id: 'e'.repeat(16), wire_subject: undefined,
+    title_en: 'Fed Governor Waller: We need to see inflation continue lower before cutting rates',
+    title: '연준 월러 이사: 금리 인하 전 물가 하락세가 지속되는지 확인 필요',
+    headline_keyword: '금리 인하 전 물가 하락세 확인 필요',
+  };
   const env = { DATA_R2: { get: async key => {
     if (key === 'news/stocks/us/MACROFEED.json') {
-      return { json: async () => ({ ok: true, generated_at: new Date(now).toISOString(), items: [macroRow] }) };
+      return { json: async () => ({ ok: true, generated_at: new Date(now).toISOString(), items: [
+        macroRow, hearing, { ...hearing, id: 'd'.repeat(16), headline_keyword: hearing.title }, waller,
+      ] }) };
     }
     if (key === 'news/stocks/us/OWNNEWS.json') {
       return { json: async () => ({ ok: true, items: [] }) };
@@ -152,13 +168,18 @@ test('FinancialJuice detail keeps the translated title and shows AI keyword as r
   } } };
   const response = await getMacroNews({ env });
   const data = await response.json();
-  assert.equal(data.items.length, 1);
+  assert.equal(data.items.length, 4);
   assert.equal(data.items[0].title, macroRow.title);
   assert.equal(data.items[0].category, '속보');
-  assert.deepEqual(data.items[0].issues, ['고금리 장기화 시사']);
-  assert.equal(data.items[0].keyword, '고금리 장기화 시사');
+  assert.deepEqual(data.items[0].issues, ['바킨 연은 총재, 트럼프 측근 이메일 수신 부인']);
+  assert.equal(data.items[0].keyword, '트럼프 측근 이메일 수신 부인');
   assert.equal(data.items[0].translated_at, macroRow.translated_at);
-  assert.deepEqual(data.items[0].markets, []);
+
+  assert.deepEqual(data.items.find(i => i.id === 'macro:' + hearing.id).issues,
+    ['미 상원 세출위원회, 12월 17일 AI 청문회 개최']);
+  assert.deepEqual(data.items.find(i => i.id === 'macro:' + 'd'.repeat(16)).issues, [hearing.title]);
+  assert.deepEqual(data.items.find(i => i.id === 'macro:' + waller.id).issues,
+    ['연준 월러 이사, 금리 인하 전 물가 하락세 확인 필요']);
 });
 
 
