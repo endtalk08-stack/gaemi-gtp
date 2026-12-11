@@ -155,20 +155,20 @@ test('FinancialJuice detail keeps the translated title and shows AI keyword as r
     title: '연준 월러 이사: 금리 인하 전 물가 하락세가 지속되는지 확인 필요',
     headline_keyword: '금리 인하 전 물가 하락세 확인 필요',
   };
+  const items = [
+    macroRow, hearing, { ...hearing, id: 'd'.repeat(16), headline_keyword: hearing.title }, waller,
+    { ...waller, id: '9'.repeat(16), title: '월러 연준 이사: 4분기 성장률 전망',
+      wire_subject: '연준 월러 이사', headline_keyword: '월러 연준 이사, 4분기 성장률 전망' },
+  ];
   const env = { DATA_R2: { get: async key => {
     if (key === 'news/stocks/us/MACROFEED.json') {
-      return { json: async () => ({ ok: true, generated_at: new Date(now).toISOString(), items: [
-        macroRow, hearing, { ...hearing, id: 'd'.repeat(16), headline_keyword: hearing.title }, waller,
-      ] }) };
-    }
-    if (key === 'news/stocks/us/OWNNEWS.json') {
-      return { json: async () => ({ ok: true, items: [] }) };
+      return { json: async () => ({ ok: true, generated_at: new Date(now).toISOString(), items }) };
     }
     return null;
   } } };
   const response = await getMacroNews({ env });
   const data = await response.json();
-  assert.equal(data.items.length, 4);
+  assert.equal(data.items.length, 5);
   assert.equal(data.items[0].title, macroRow.title);
   assert.equal(data.items[0].category, '속보');
   assert.deepEqual(data.items[0].issues, ['바킨 연은 총재, 트럼프 측근 이메일 수신 부인']);
@@ -180,6 +180,8 @@ test('FinancialJuice detail keeps the translated title and shows AI keyword as r
   assert.deepEqual(data.items.find(i => i.id === 'macro:' + 'd'.repeat(16)).issues, [hearing.title]);
   assert.deepEqual(data.items.find(i => i.id === 'macro:' + waller.id).issues,
     ['연준 월러 이사, 금리 인하 전 물가 하락세 확인 필요']);
+  assert.deepEqual(cleanHeadlines(items, now).map(item => item.title), data.items.map(item => item.issues[0]));
+  assert.equal(data.items.at(-1).issues[0], '월러 연준 이사, 4분기 성장률 전망');
 });
 
 
@@ -276,7 +278,7 @@ test('both news surfaces exclude routine wire items while preserving policy and 
     "Fed's Barkin: In an \"odd\" labor market with the workforce not growing",
     'TikTok no longer banned on Senate devices or network',
     'OPEC cuts crude oil supply as a pipeline outage continues',
-    "Fed's Goolsbee: CPI services inflation still very high, not improving.",
+    "Fed's Goolsbee: CPI services inflation remains high.",
   ];
   const items = titles.map((title, index) => ({
     id: index.toString(16).padStart(16, 'a'), source: 'FinancialJuice', category: '속보',

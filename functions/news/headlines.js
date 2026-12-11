@@ -1,3 +1,4 @@
+import { financialJuiceDisplayKeyword } from '../_lib/financialjuice-keyword.js';
 import { isExcludedFinancialJuiceNews } from '../_lib/financialjuice-filter.js';
 // Cloudflare Pages: the broadcast headline ticker uses FinancialJuice breaking news.
 // The worker writes translated titles and optional AI headline keywords to MACROFEED.json.
@@ -12,7 +13,7 @@ export function cleanItems(items, now = Date.now()) {
     const publishedMs = Date.parse(published);
     if (!published || !Number.isFinite(publishedMs)
         || publishedMs > now + 300000 || publishedMs < now - 86400000) return null;
-    const title = text(raw.headline_keyword, 80);
+    const title = financialJuiceDisplayKeyword(raw, text(raw.headline_keyword, 60));
     const translated = text(raw.translated_at, 40);
     const translatedAt = Number.isFinite(Date.parse(translated)) ? translated : '';
     const url = text(raw.url, 600);
@@ -29,7 +30,7 @@ const json = (body, maxAge, status = 200) => new Response(JSON.stringify(body), 
 
 export async function onRequestGet({ request, env, waitUntil }) {
   const cache = typeof caches !== 'undefined' ? caches.default : null;
-  const key = new Request(new URL(request.url).origin + '/__cache/headlines-v3');
+  const key = new Request(new URL(request.url).origin + '/__cache/headlines-v4');
   const hit = cache && await cache.match(key);
   if (hit) return hit;
   if (!env.DATA_R2 || typeof env.DATA_R2.get !== 'function') {

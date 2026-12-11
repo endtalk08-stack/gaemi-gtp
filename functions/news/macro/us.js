@@ -1,3 +1,4 @@
+import { financialJuiceDisplayKeyword } from '../../_lib/financialjuice-keyword.js';
 import { isExcludedFinancialJuiceNews } from '../../_lib/financialjuice-filter.js';
 // Cloudflare Pages: US macro and FinancialJuice news, with the wire's translated title
 // and separately generated headline keyword read from R2.
@@ -265,16 +266,9 @@ function cleanItem(raw, names) {
   if (!title || (!own && !/^https:\/\//.test(url)) || Number.isNaN(Date.parse(published))) return null;
   if (!/^[a-f0-9]{16}$/.test(String(raw.id || ''))) return null;
   const dividend = dividendKeyword(raw, title);
-  const issues = wire ? (headlineKeyword ? [headlineKeyword] : factIssue ? [factIssue] : [])
+  const displayKeyword = wire ? financialJuiceDisplayKeyword(raw, headlineKeyword) : '';
+  const issues = wire ? (displayKeyword ? [displayKeyword] : factIssue ? [factIssue] : [])
     : dividend ? [dividend] : own && raw.category === '실적' ? earningsIssues(raw) : indicatorIssues(raw, title);
-  // Older Fed headlines have the speaker in the translated title only.
-  const fedSpeaker = wire && headlineKeyword
-    ? /^((?:연준\s+[^:：,]{1,22}\s+(?:이사|의장|부의장|위원)|[^:：,]{1,18}\s+연은\s+총재))\s*[:：]/u.exec(title)?.[1]
-    : '';
-  const subject = wire && headlineKeyword ? text(raw.wire_subject, 32) || fedSpeaker || '' : '';
-  const suffix = headlineKeyword.startsWith(subject) ? headlineKeyword.slice(subject.length) : null;
-  const subjectAlreadyPresent = suffix !== null && /^(?:$|[\s,:·]|[은는이가](?:$|\s))/.test(suffix);
-  const displayIssues = subject && !subjectAlreadyPresent ? [subject + ', ' + headlineKeyword] : issues;
   return {
     id: 'macro:' + raw.id, title, title_en: text(raw.title_en, 300),
     summary: fedBodyOnly ? '' : rawSummary,
@@ -286,7 +280,7 @@ function cleanItem(raw, names) {
     category: CATEGORIES.has(raw.category) ? raw.category : '정책·규제',
     // FinancialJuice stays in the 속보 main category; its AI headline keyword is not a market mapping.
     tickers: list(raw.tickers, 5, 12),
-    issues: displayIssues,
+    issues,
     markets: cleanMarkets(raw, title, issues),
     keyword: wire ? (headlineKeyword || factIssue) : dividend || text(raw.keyword, 20),
     headline_keyword: headlineKeyword
