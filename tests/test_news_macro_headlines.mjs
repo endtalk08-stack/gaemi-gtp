@@ -243,3 +243,29 @@ test('own dividend changes reach the matching stock and own crude inventory reac
   assert.equal(window.GaemiGTPUsNewsAi.keywordsFor('LMT', now)[0], '배당금 인상');
   assert.equal(window.GaemiGTPUsNewsAi.keywordsFor('ABC', now)[0], '배당금 인하');
 });
+
+test('both news surfaces exclude routine wire items while preserving policy and supply news', async () => {
+  const titles = [
+    'JPMorgan cuts target price of SK Hynix to $175 from $260',
+    "Cloudflare CEO Matthew Prince: Added a Cloudflare WAF rule to protect customers against Microsoft's IIS flaw.",
+    'US Baker Hughes Oil Rig Count Actual 472 (Forecast -, Previous 470)',
+    'Crypto Fear & Greed Index: 5/100 - Extreme Fear',
+    'Traders mostly erase wagers on more than two Fed hikes in 2027.',
+    'WATCH LIVE: US Energy Secretary Wright Speaks',
+    "Fed's Barkin: In an \"odd\" labor market with the workforce not growing",
+    'TikTok no longer banned on Senate devices or network',
+    'OPEC cuts crude oil supply as a pipeline outage continues',
+    "Fed's Goolsbee: CPI services inflation still very high, not improving.",
+  ];
+  const items = titles.map((title, index) => ({
+    id: index.toString(16).padStart(16, 'a'), source: 'FinancialJuice', category: '속보',
+    title, title_en: title, headline_keyword: title, url, published_at: new Date(now - index * 1000).toISOString()
+  }));
+  const response = await getMacroNews({
+    env: { DATA_R2: { async get(key) {
+      return key.endsWith('MACROFEED.json') ? { async json() { return { ok: true, items }; } } : null;
+    } } }
+  });
+  assert.deepEqual((await response.json()).items.map(item => item.title), titles.slice(7));
+  assert.deepEqual(cleanHeadlines(items, now).map(item => item.title), titles.slice(7));
+});
