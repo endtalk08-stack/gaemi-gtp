@@ -19,10 +19,11 @@ def stored(rows):
 
 class MarketAiTests(unittest.TestCase):
     def test_validate(self):
-        good = {"keywords": ["반도체주 강세", "사이버보안주"],
+        good = {"keywords": ["반도체주 강세로 상승"],
                 "lines": ["올랐다.", "강세를 보였다."], "source_ids": [1]}
         self.assertEqual(m.validate(good, 2), [])
         self.assertEqual(m.validate({**good, "keywords": []}, 2), [])   # no reason found: allowed
+        self.assertIn("keywords", m.validate({**good, "keywords": ["반도체주 반등", "유가 급락"]}, 2))
         self.assertIn("lines", m.validate({**good, "lines": ["a다.", "b다.", "c다."]}, 2))
         self.assertIn("source_ids", m.validate({**good, "source_ids": [5]}, 2))
 
@@ -69,18 +70,16 @@ class MarketAiTests(unittest.TestCase):
     def test_message_is_like_the_stock_message(self):
         quotes = {"sox": {"price": 10000, "change_pct": 3.9, "change": 375}}
         msg = m.build_user_message("sox", quotes, [{"title": "반도체 강세", "_published": NOW, "source": "네이버", "body": "본문"}])
-        self.assertTrue(msg.startswith("대상: 필라델피아 반도체 (SOX)\n오늘 움직임: 상승\n"))
-        self.assertIn("독립 원인이 둘이면 둘 다 쓰고", msg)
-        self.assertIn("[1] (네이버, 12-04 15:00) 반도체 강세 / 본문", msg)
+        self.assertEqual(msg, "대상: 필라델피아 반도체 (SOX)\n오늘 움직임: 상승\n\n기사:\n[1] (네이버, 12-04 15:00) 반도체 강세 / 본문")
         self.assertEqual(set(m.DEFAULT_ASSETS), set(m.ASSETS) - {"wti"})
 
     def test_analyze_ok_keeps_keywords_and_no_news(self):
         quotes = {"gold": {"price": 3600, "change_pct": -1.5, "change": -50}}
-        answer = {"keywords": ["달러 강세 부담", "실질금리 상승"], "lines": ["a했다.", "b했다."], "source_ids": [1]}
+        answer = {"keywords": ["달러 강세와 실질금리 상승으로 하락"], "lines": ["a했다.", "b했다."], "source_ids": [1]}
         out = m.analyze("gold", now=NOW, quotes=quotes, groq=lambda msg: (answer, 100),
                         fetch=lambda a: stored([naver("국제 금값 하락 달러 강세 부담 실질금리 상승", 1, "https://a/1")]), reader=lambda *a, **k: [])
         self.assertEqual(out["status"], "ok")
-        self.assertEqual(out["keywords"], ["달러 강세 부담", "실질금리 상승"])
+        self.assertEqual(out["keywords"], ["달러 강세와 실질금리 상승으로 하락"])
         self.assertNotIn("title", out)
         none = m.analyze("gold", now=NOW, quotes=quotes, groq=None, fetch=lambda a: stored([]),
                          reader=lambda *a, **k: [])
@@ -101,7 +100,7 @@ class MarketAiTests(unittest.TestCase):
         self.assertEqual((q["change"], q["change_pct"]), (-0.021, -0.41))
 
     def test_publish_uploads_ok_items_with_sources(self):
-        answer = {"keywords": ["달러 강세"], "lines": ["금이 내렸다.", "부담이 됐다."], "source_ids": [1]}
+        answer = {"keywords": ["달러 강세로 하락"], "lines": ["금이 달러 강세로 하락했다.", "부담이 됐다."], "source_ids": [1]}
         uploaded = {}
         orig = (m.fetch_quotes, m.analyze)
         m.fetch_quotes = lambda ids: {"gold": {"price": 1, "change_pct": -1.5, "change": -50}}
@@ -117,7 +116,7 @@ class MarketAiTests(unittest.TestCase):
         finally:
             m.fetch_quotes, m.analyze = orig
         item = uploaded["news/ai/us/MARKET.json"]["items"][0]
-        self.assertEqual((item["asset"], item["keywords"], item["change_pct"]), ("gold", ["달러 강세"], -1.5))
+        self.assertEqual((item["asset"], item["keywords"], item["change_pct"]), ("gold", ["달러 강세로 하락"], -1.5))
         self.assertEqual(item["sources"][0]["url"], "https://a/1")
 
     def test_publish_uploads_after_each_finished_asset(self):
@@ -172,7 +171,8 @@ class MarketAiTests(unittest.TestCase):
         self.assertIn("한국어 뉴스 기사체로 답변하세요", m.SYSTEM_PROMPT)
         self.assertIn("각 1문장, 뉴스 기사체로 쓰세요.", m.SYSTEM_PROMPT)
         self.assertIn("lines[0]을 반복하지 말고", m.SYSTEM_PROMPT)
-        self.assertIn("직접적인 이유를 1개~3개까지 짧은 명사구(10자 안팎)로 쓰세요.", m.SYSTEM_PROMPT)
+        self.assertIn("완성된 짧은 문구 하나만 작성하세요.", m.SYSTEM_PROMPT)
+        self.assertIn("두 개 이상이면 본문에 나온 직접 원인을 모두 한 문구에 포함하세요.", m.SYSTEM_PROMPT)
         self.assertNotIn("해요체", m.SYSTEM_PROMPT)
         self.assertNotIn("근거가 약할 때", m.SYSTEM_PROMPT)
         self.assertIn("이유를 찾지 못하면 keywords, lines, source_ids를 모두 빈 목록으로 쓰세요", m.SYSTEM_PROMPT)
@@ -230,21 +230,21 @@ class MarketAiTests(unittest.TestCase):
         self.assertFalse(m.percent_off("wti", quote, ok))
         self.assertIn("한 달", m.SYSTEM_PROMPT)
 
-    def test_index_keeps_both_grounded_causes_and_combines_them_with_quote_direction(self):
+    def test_keeps_the_single_ai_keyword_with_both_causes_verbatim(self):
         from unittest.mock import patch
         quotes = {"nasdaq": {"price": 21000, "change_pct": -3.03, "change": -640}}
         heads = [{"title": "뉴욕증시 하락 마감", "body": "AI 자금난과 금리 인상 우려로 나스닥 지수가 하락했다.",
                   "url": "https://example.com/market", "source": "시험", "_published": NOW}]
-        answer = {"keywords": ["AI 자금난", "금리 인상 우려", "원유 공급 차질"],
+        answer = {"keywords": ["AI 자금난·금리 인상 우려로 하락"],
                   "lines": ["나스닥은 AI 자금난과 금리 인상 우려로 하락했다.",
                             "기술주에 매도세가 몰렸다."], "source_ids": [1]}
         with patch.object(m, "collect_naver", return_value=(heads, {})):
             result = m.analyze("nasdaq", now=NOW, quotes=quotes, groq=lambda message: (answer, 10))
         item = m.site_item(result, NOW.isoformat())
-        self.assertEqual(item["keywords"], ["AI 자금난", "금리 인상 우려"])
-        self.assertEqual(item["headline"], "AI 자금난·금리 인상 우려로 하락")
-        self.assertEqual(m.index_headline(["투자 확대"], "상승"), "투자 확대로 상승")
-        self.assertEqual(m.index_headline(["투자 확대"], "보합"), "투자 확대")
+        self.assertEqual(item["keywords"], ["AI 자금난·금리 인상 우려로 하락"])
+        self.assertEqual(item["headline"], item["keywords"][0])
+        self.assertEqual(item["lines"], answer["lines"])
+        self.assertEqual(item["keywords"], answer["keywords"])
 
     def test_keywords_must_be_in_the_cited_titles(self):
         heads = [{"title": "미 달러화 하락…엔비디아 불확실성 고조에 기술주 약세"}, {"title": "금값 상승"}]

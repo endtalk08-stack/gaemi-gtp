@@ -72,9 +72,6 @@ ASSETS = {
 DEFAULT_ASSETS = ("nasdaq", "sp500", "dow", "sox", "btc", "us10y", "dxy", "gold", "usdkrw")   # owner 2026-12-06: all market-widget assets except oil (wti) for now
 
 
-INDEX_ASSETS = frozenset(("nasdaq", "sp500", "dow", "sox"))
-
-
 # ------------------------------------------------------------------ quotes --
 
 def tv_key():
@@ -283,7 +280,7 @@ SYSTEM_PROMPT = """당신은 미국 시장 뉴스를 한국 개인투자자에�
 
 규칙
 1. 반드시 지정된 JSON 형식으로만 답하세요. 다른 말은 쓰지 마세요.
-2. 키워드는 기사에 실제로 나온 사건·재료 중 가격 움직임의 직접적인 이유를 1개~3개까지 짧은 명사구(10자 안팎)로 쓰세요. 기사에 없는 해석은 쓰지 마세요.
+2. keywords는 분석 본문의 직접 원인과 상승·하락 방향을 함께 담은 완성된 짧은 문구 하나만 작성하세요. 원인이 하나면 하나를, 두 개 이상이면 본문에 나온 직접 원인을 모두 한 문구에 포함하세요. 시장명은 제외하고, 기사와 본문에 없는 원인은 추가하지 마세요. 예: "반도체주 반등으로 상승", "중동 긴장 완화 기대와 유가 급락으로 하락".
 3. lines는 정확히 2개, 각 1문장, 뉴스 기사체로 쓰세요. 짧게 쓰고 원인은 한 단계만 쓰세요.
    - lines[0]: 대상 이름으로 시작해서, 가격이 움직인 직접 원인
    - lines[1]: lines[0]을 반복하지 말고, 그 원인이 대상에 어떻게 영향을 주었는지 한 가지만
@@ -313,15 +310,7 @@ def build_user_message(asset_id, quotes, headlines):
     """Same shape as the stock AI message: subject, direction, articles."""
     asset = ASSETS[asset_id]
     lines = [f"대상: {asset['name']} ({asset['symbol']})",
-             f"오늘 움직임: {direction(asset_id, quotes[asset_id])}"]
-    if asset_id in INDEX_ASSETS:
-        lines.extend([
-            "지수 전용 키워드 규칙: 인용한 기사 제목·요약·본문에 근거가 있는 직접 원인을 각각 짧은 구절로 쓰세요.",
-            "독립 원인이 둘이면 둘 다 쓰고, 하나면 하나만 쓰세요. 최대 3개이며 같은 원인은 합치세요.",
-            "우려·검토·전망 같은 의미를 유지하세요. 키워드에는 지수의 등락 결과나 등락률을 넣지 마세요.",
-            "첫 문장에서 keywords에 담은 원인을 모두 설명하고, keywords에 없는 별도 원인은 추가하지 마세요.",
-        ])
-    lines.extend(["", "기사:"])
+             f"오늘 움직임: {direction(asset_id, quotes[asset_id])}", "", "기사:"]
     budget = TOTAL_CHARS
     for index, row in enumerate(headlines, 1):
         stamp = row["_published"].astimezone(KST).strftime("%m-%d %H:%M")
@@ -408,40 +397,13 @@ def keywords_in_titles(keywords, headlines, source_ids):
     return kept
 
 
-def index_keywords_in_sources(keywords, headlines, source_ids):
-    """Keep a distinct cause when its words occur together in one cited article."""
-    sources = []
-    budget = TOTAL_CHARS
-    for index, row in enumerate(headlines, 1):
-        content = str(row.get("body") or row.get("description") or "")[:max(0, min(BODY_CHARS, budget))]
-        budget -= len(content)
-        if index in source_ids:
-            sources.append(re.sub(r"\s+", "", row["title"] + " " + content).casefold())
-    kept = {}
-    for keyword in keywords:
-        keyword = " ".join(keyword.strip().lstrip("#").split())
-        words = [part.casefold() for part in re.findall(r"[\w]+", keyword) if len(part) >= 2]
-        if len(words) >= 2 and any(all(word in source for word in words) for source in sources):
-            kept.setdefault("".join(words), keyword)
-    return list(kept.values())[:3]
-
-
-def index_headline(keywords, move):
-    reasons = "·".join(keywords)
-    if move == "보합":
-        return reasons
-    code = ord(reasons[-1]) - 0xAC00
-    batchim = code % 28 if 0 <= code <= 11171 else 0
-    return reasons + ("로 " if batchim in (0, 8) else "으로 ") + move
-
-
 def validate(result, headline_count):
     """2 lines and valid source ids. An empty keyword list means no reason found."""
     problems = []
     if not isinstance(result, dict):
         return ["not_object"]
     tags = result.get("keywords")
-    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+    if not isinstance(tags, list) or len(tags) > 1 or not all(isinstance(t, str) and t.strip() for t in tags):
         problems.append("keywords")
     lines = result.get("lines")
     if not isinstance(lines, list) or len(lines) != 2 or not all(isinstance(l, str) and l.strip() for l in lines):
@@ -475,15 +437,7 @@ def analyze(asset_id, *, now, quotes, groq=call_groq, fetch=None, reader=None):
         if not polite(result):
             return {**out, "status": "bad_tone", "tokens": tokens}
     raw = result.get("keywords") if isinstance(result, dict) else None
-    keywords = meaningful_keywords([k for k in raw if isinstance(k, str)]) if isinstance(raw, list) else None
-    if asset_id in INDEX_ASSETS and isinstance(raw, list):
-        ids = result.get("source_ids")
-        keywords = index_keywords_in_sources([k for k in raw if isinstance(k, str)], headlines,
-                                             ids if isinstance(ids, list) else [])
-    elif keywords:
-        keywords = keywords_in_titles(keywords, out["headlines"], result.get("source_ids"))
-    if keywords == []:
-        # No reason in the articles (empty answer, or no keyword found in the cited titles): nothing is published.
+    if raw == []:
         return {**out, "status": "no_reason", "tokens": tokens}
     if isinstance(result, dict) and percent_off(asset_id, quote, result):
         return {**out, "status": "wrong_number", "tokens": tokens}
@@ -491,7 +445,7 @@ def analyze(asset_id, *, now, quotes, groq=call_groq, fetch=None, reader=None):
     if problems:
         return {**out, "status": "invalid", "tokens": tokens, "problems": problems}
     return {**out, "status": "ok", "tokens": tokens,
-            "keywords": keywords, "lines": [l.strip() for l in result["lines"]],
+            "keywords": [raw[0].strip()], "lines": [l.strip() for l in result["lines"]],
             "source_ids": result.get("source_ids")}
 
 
@@ -503,12 +457,13 @@ def site_item(result, generated_at):
     quote = result.get("quote") or {}
     heads = result.get("headlines") or []
     sources = [heads[i - 1] for i in result.get("source_ids") or [] if 1 <= i <= len(heads)]
+    label = result["keywords"][0]
     return {"asset": result["asset"], "name": result["name"], "status": "ok",
             "change_pct": quote.get("change_pct"), "change": quote.get("change"),
             "unit": ASSETS[result["asset"]].get("unit") or "%",
-            "keywords": result["keywords"], "lines": result["lines"],
-            **({"headline": index_headline(result["keywords"], direction(result["asset"], quote))}
-               if result["asset"] in INDEX_ASSETS else {}),
+            "keywords": [label] if label else [],
+            "lines": result["lines"],
+            **({"headline": label} if label else {}),
             "sources": [{"title": h["title"], "url": h["url"], "published_at": h["published_at"]} for h in sources],
             "generated_at": generated_at}
 

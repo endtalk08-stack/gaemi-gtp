@@ -2,24 +2,51 @@
 // the DigitalOcean job (backend/us_market_ai.py --publish). Read-only, like top20.js.
 const OBJECT_KEY = 'news/ai/us/MARKET.json';
 const ASSET = /^[a-z0-9]{2,12}$/;
-const INDEX_ASSETS = new Set(['nasdaq', 'sp500', 'dow', 'sox']);
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 const number = value => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+
+// Legacy snapshots predate the single completed AI keyword. Only those need a display fallback.
+const MARKET_SUBJECT = {
+  nasdaq: /나스닥(?:\s*(?:100|종합))?(?:\s*지수)?/i,
+  sp500: /(?:S\s*&\s*P\s*500|스탠더드앤드푸어스\s*500)(?:\s*지수)?/i,
+  dow: /다우(?:\s*존스)?(?:\s*산업평균)?(?:\s*지수)?/i,
+  sox: /(?:필라델피아\s*반도체(?:\s*지수)?|SOX)/i,
+  dxy: /(?:미국\s*)?(?:달러\s*(?:인덱스|지수)|달러화(?:\s*가치)?|달러|DXY)/i,
+  us10y: /(?:(?:미국|미|美)\s*)?(?:(?:10년(?:물|\s*만기)?\s*)?국채(?:\s*10년물)?\s*(?:금리|수익률)|10년물\s*(?:금리|수익률)|금리|US10Y)/i,
+  btc: /(?:비트코인|BTC(?:\/USD|\/KRW)?)(?:\s*(?:가격|시세))?/i,
+  gold: /(?:국제\s*)?(?:금(?:값|\s*(?:가격|선물|현물))?|GOLD)/i,
+  wti: /(?:국제\s*)?(?:WTI(?:\s*(?:유가|원유|가격|선물))?|유가|원유(?:\s*가격)?)/i,
+  usdkrw: /(?:원[·/\-]?달러|달러[·/\-]?원|달러|USDKRW)(?:\s*환율)?/i,
+};
+function marketLabel(asset, lines) {
+  const subject = new RegExp('^' + MARKET_SUBJECT[asset].source
+    + String.raw`\s*(?:\([^)]*\)\s*)?(?:은|는|이|가|[,，])\s*`, 'i');
+  const first = lines[0] || '';
+  const label = first.replace(subject, '')
+    .replace(/(상승|하락|반등|급등|급락|강세|약세|보합)(?:했(?:다|어요)|하였다|였다|이다|세를 보였다)[.!?。]?\s*$/, '$1')
+    .replace(/(?:올랐다|올랐어요)[.!?。]?\s*$/, '상승')
+    .replace(/(?:내렸다|내렸어요|떨어졌다|떨어졌어요)[.!?。]?\s*$/, '하락')
+    .replace(/[.!?。\s]+$/, '');
+  return /^(?:상승|하락|반등|급등|급락|강세|약세|보합)$/.test(label) ? '' : label;
+}
 
 function cleanItem(raw) {
   if (!raw || typeof raw !== 'object' || raw.status !== 'ok' || !ASSET.test(String(raw.asset || ''))) return null;
   const keywords = Array.isArray(raw.keywords)
     ? raw.keywords.filter(k => typeof k === 'string').map(k => k.trim().replace(/^#+/, '').trim()).filter(Boolean).slice(0, 3) : [];
   const lines = Array.isArray(raw.lines) ? raw.lines.map(line => text(line, 220)).filter(Boolean) : [];
-  if (!keywords.length || lines.length < 1 || lines.length > 3) return null;
-  const headline = text(raw.headline, 150);
-  if (INDEX_ASSETS.has(raw.asset) && !headline) return null;
+  const market = Object.hasOwn(MARKET_SUBJECT, raw.asset);
+  if (lines.length < 1 || lines.length > 3) return null;
+  const savedHeadline = typeof raw.headline === 'string' ? raw.headline.trim() : '';
+  const completed = keywords.length === 1 && savedHeadline === keywords[0];
+  const headline = market && !completed ? marketLabel(raw.asset, lines) : savedHeadline;
+  if (!keywords.length && (!headline || !/[가-힣]/.test(headline))) return null;
   return {
     ...(headline ? { headline } : {}),
     asset: raw.asset, name: text(raw.name, 40) || raw.asset, status: 'ok',
     change_pct: number(raw.change_pct), change: number(raw.change),
     unit: raw.unit === '%p' ? '%p' : '%',
-    keywords, lines, generated_at: text(raw.generated_at, 40)
+    keywords: market ? (headline ? [headline] : []) : keywords, lines, generated_at: text(raw.generated_at, 40)
   };
 }
 
