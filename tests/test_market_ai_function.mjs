@@ -55,3 +55,15 @@ test('index analysis keeps its body and uses exactly one body-grounded keyword',
   assert.deepEqual(body.items[3].keywords, ['중동 긴장 완화 기대와 유가 급락으로 하락']);
   assert.deepEqual(body.items[4].keywords, ['달러 강세와 금리 인상 우려로 하락']);
 });
+
+test('new completed AI keyword is returned verbatim without rebuilding from the body', async () => {
+  const keyword = '중동 긴장 완화 기대·유가 급락으로 하락';
+  const lines = ['달러 인덱스(DXY)가 중동 긴장 완화 기대와 유가 급락으로 하락했다.', '달러 가치가 떨어졌다.'];
+  const response = await onRequestGet({ env: env({ ok: true, items: [
+    { asset: 'dxy', status: 'ok', keywords: [keyword], headline: keyword, lines }
+  ] }) });
+  const { items } = await response.json();
+  assert.deepEqual(items[0].keywords, [keyword]);
+  assert.equal(items[0].headline, keyword);
+  assert.deepEqual(items[0].lines, lines);
+});

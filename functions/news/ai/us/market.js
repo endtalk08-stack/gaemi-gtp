@@ -5,7 +5,7 @@ const ASSET = /^[a-z0-9]{2,12}$/;
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 const number = value => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
-// Use the first analysis sentence for the same single issue on every market surface.
+// Legacy snapshots predate the single completed AI keyword. Only those need a display fallback.
 const MARKET_SUBJECT = {
   nasdaq: /나스닥(?:\s*(?:100|종합))?(?:\s*지수)?/i,
   sp500: /(?:S\s*&\s*P\s*500|스탠더드앤드푸어스\s*500)(?:\s*지수)?/i,
@@ -37,7 +37,9 @@ function cleanItem(raw) {
   const lines = Array.isArray(raw.lines) ? raw.lines.map(line => text(line, 220)).filter(Boolean) : [];
   const market = Object.hasOwn(MARKET_SUBJECT, raw.asset);
   if (lines.length < 1 || lines.length > 3) return null;
-  const headline = market ? marketLabel(raw.asset, lines) : text(raw.headline, 150);
+  const savedHeadline = typeof raw.headline === 'string' ? raw.headline.trim() : '';
+  const completed = keywords.length === 1 && savedHeadline === keywords[0];
+  const headline = market && !completed ? marketLabel(raw.asset, lines) : savedHeadline;
   if (!keywords.length && (!headline || !/[가-힣]/.test(headline))) return null;
   return {
     ...(headline ? { headline } : {}),

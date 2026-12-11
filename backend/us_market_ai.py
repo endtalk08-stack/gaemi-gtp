@@ -72,9 +72,6 @@ ASSETS = {
 DEFAULT_ASSETS = ("nasdaq", "sp500", "dow", "sox", "btc", "us10y", "dxy", "gold", "usdkrw")   # owner 2026-12-06: all market-widget assets except oil (wti) for now
 
 
-INDEX_ASSETS = frozenset(("nasdaq", "sp500", "dow", "sox"))
-
-
 # ------------------------------------------------------------------ quotes --
 
 def tv_key():
@@ -283,7 +280,7 @@ SYSTEM_PROMPT = """당신은 미국 시장 뉴스를 한국 개인투자자에�
 
 규칙
 1. 반드시 지정된 JSON 형식으로만 답하세요. 다른 말은 쓰지 마세요.
-2. 키워드는 기사에 실제로 나온 사건·재료 중 가격 움직임의 직접적인 이유를 1개~3개까지 짧은 명사구(10자 안팎)로 쓰세요. 기사에 없는 해석은 쓰지 마세요.
+2. keywords는 분석 본문의 직접 원인과 상승·하락 방향을 함께 담은 완성된 짧은 문구 하나만 작성하세요. 원인이 하나면 하나를, 두 개 이상이면 본문에 나온 직접 원인을 모두 한 문구에 포함하세요. 시장명은 제외하고, 기사와 본문에 없는 원인은 추가하지 마세요. 예: "반도체주 반등으로 상승", "중동 긴장 완화 기대와 유가 급락으로 하락".
 3. lines는 정확히 2개, 각 1문장, 뉴스 기사체로 쓰세요. 짧게 쓰고 원인은 한 단계만 쓰세요.
    - lines[0]: 대상 이름으로 시작해서, 가격이 움직인 직접 원인
    - lines[1]: lines[0]을 반복하지 말고, 그 원인이 대상에 어떻게 영향을 주었는지 한 가지만
@@ -400,59 +397,13 @@ def keywords_in_titles(keywords, headlines, source_ids):
     return kept
 
 
-def index_keywords_in_sources(keywords, headlines, source_ids):
-    """Keep a distinct cause when its words occur together in one cited article."""
-    sources = []
-    budget = TOTAL_CHARS
-    for index, row in enumerate(headlines, 1):
-        content = str(row.get("body") or row.get("description") or "")[:max(0, min(BODY_CHARS, budget))]
-        budget -= len(content)
-        if index in source_ids:
-            sources.append(re.sub(r"\s+", "", row["title"] + " " + content).casefold())
-    kept = {}
-    for keyword in keywords:
-        keyword = " ".join(keyword.strip().lstrip("#").split())
-        words = [part.casefold() for part in re.findall(r"[\w]+", keyword) if len(part) >= 2]
-        if len(words) >= 2 and any(all(word in source for word in words) for source in sources):
-            kept.setdefault("".join(words), keyword)
-    return list(kept.values())[:3]
-
-
-def market_body_label(asset_id, lines):
-    """Use the existing first analysis sentence verbatim, shortened for the issue label."""
-    if not lines:
-        return ""
-    subjects = {
-        "nasdaq": r"나스닥(?:\s*(?:100|종합))?(?:\s*지수)?",
-        "sp500": r"(?:S\s*&\s*P\s*500|S&P500|스탠더드앤드푸어스\s*500)(?:\s*지수)?",
-        "dow": r"다우(?:\s*존스)?(?:\s*산업평균)?(?:\s*지수)?",
-        "sox": r"(?:필라델피아\s*반도체(?:\s*지수)?|SOX)",
-        "dxy": r"(?:미국\s*)?(?:달러\s*(?:인덱스|지수)|달러화(?:\s*가치)?|달러|DXY)",
-        "us10y": r"(?:(?:미국|미|美)\s*)?(?:(?:10년(?:물|\s*만기)?\s*)?국채(?:\s*10년물)?\s*(?:금리|수익률)|10년물\s*(?:금리|수익률)|금리|US10Y)",
-        "btc": r"(?:비트코인|BTC(?:/USD|/KRW)?)(?:\s*(?:가격|시세))?",
-        "gold": r"(?:국제\s*)?(?:금(?:값|\s*(?:가격|선물|현물))?|GOLD)",
-        "wti": r"(?:국제\s*)?(?:WTI(?:\s*(?:유가|원유|가격|선물))?|유가|원유(?:\s*가격)?)",
-        "usdkrw": r"(?:원[·/\-]?달러|달러[·/\-]?원|달러|USDKRW)(?:\s*환율)?",
-
-    }
-    first = str(lines[0]).strip()
-    label = re.sub(r"^" + subjects[asset_id] + r"\s*(?:\([^)]*\)\s*)?(?:은|는|이|가|[,，])\s*", "", first, flags=re.I)
-    label = re.sub(r"(상승|하락|반등|급등|급락|강세|약세|보합)(?:했(?:다|어요)|하였다|였다|이다|세를 보였다)[.!?。]?\s*$", r"\1", label)
-    label = re.sub(r"(?:올랐다|올랐어요)[.!?。]?\s*$", "상승", label)
-    label = re.sub(r"(?:내렸다|내렸어요|떨어졌다|떨어졌어요)[.!?。]?\s*$", "하락", label)
-    label = label.rstrip(".!?。 ")
-    if label in {"상승", "하락", "반등", "급등", "급락", "강세", "약세", "보합"}:
-        return ""
-    return label
-
-
 def validate(result, headline_count):
     """2 lines and valid source ids. An empty keyword list means no reason found."""
     problems = []
     if not isinstance(result, dict):
         return ["not_object"]
     tags = result.get("keywords")
-    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+    if not isinstance(tags, list) or len(tags) > 1 or not all(isinstance(t, str) and t.strip() for t in tags):
         problems.append("keywords")
     lines = result.get("lines")
     if not isinstance(lines, list) or len(lines) != 2 or not all(isinstance(l, str) and l.strip() for l in lines):
@@ -486,15 +437,7 @@ def analyze(asset_id, *, now, quotes, groq=call_groq, fetch=None, reader=None):
         if not polite(result):
             return {**out, "status": "bad_tone", "tokens": tokens}
     raw = result.get("keywords") if isinstance(result, dict) else None
-    keywords = meaningful_keywords([k for k in raw if isinstance(k, str)]) if isinstance(raw, list) else None
-    if asset_id in INDEX_ASSETS and isinstance(raw, list):
-        ids = result.get("source_ids")
-        keywords = index_keywords_in_sources([k for k in raw if isinstance(k, str)], headlines,
-                                             ids if isinstance(ids, list) else [])
-    elif keywords:
-        keywords = keywords_in_titles(keywords, out["headlines"], result.get("source_ids"))
-    if keywords == []:
-        # No reason in the articles (empty answer, or no keyword found in the cited titles): nothing is published.
+    if raw == []:
         return {**out, "status": "no_reason", "tokens": tokens}
     if isinstance(result, dict) and percent_off(asset_id, quote, result):
         return {**out, "status": "wrong_number", "tokens": tokens}
@@ -502,7 +445,7 @@ def analyze(asset_id, *, now, quotes, groq=call_groq, fetch=None, reader=None):
     if problems:
         return {**out, "status": "invalid", "tokens": tokens, "problems": problems}
     return {**out, "status": "ok", "tokens": tokens,
-            "keywords": keywords, "lines": [l.strip() for l in result["lines"]],
+            "keywords": [raw[0].strip()], "lines": [l.strip() for l in result["lines"]],
             "source_ids": result.get("source_ids")}
 
 
@@ -514,7 +457,7 @@ def site_item(result, generated_at):
     quote = result.get("quote") or {}
     heads = result.get("headlines") or []
     sources = [heads[i - 1] for i in result.get("source_ids") or [] if 1 <= i <= len(heads)]
-    label = market_body_label(result["asset"], result["lines"])
+    label = result["keywords"][0]
     return {"asset": result["asset"], "name": result["name"], "status": "ok",
             "change_pct": quote.get("change_pct"), "change": quote.get("change"),
             "unit": ASSETS[result["asset"]].get("unit") or "%",
