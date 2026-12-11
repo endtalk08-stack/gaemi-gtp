@@ -11,7 +11,9 @@ function cleanItem(raw) {
     ? raw.keywords.filter(k => typeof k === 'string').map(k => k.trim().replace(/^#+/, '').trim()).filter(Boolean).slice(0, 3) : [];
   const lines = Array.isArray(raw.lines) ? raw.lines.map(line => text(line, 220)).filter(Boolean) : [];
   if (!keywords.length || lines.length < 1 || lines.length > 3) return null;
+  const headline = text(raw.headline, 150);
   return {
+    ...(headline ? { headline } : {}),
     asset: raw.asset, name: text(raw.name, 40) || raw.asset, status: 'ok',
     change_pct: number(raw.change_pct), change: number(raw.change),
     unit: raw.unit === '%p' ? '%p' : '%',
