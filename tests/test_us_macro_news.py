@@ -362,7 +362,7 @@ class WireTranslationWindowTest(unittest.TestCase):
                 self.assertTrue(kwargs["translate_titles"])
                 self.assertEqual(len(batch_rows), 2)
                 return {batch_rows[0]["id"]: {
-                    "title": "영국 신규 국채 발행 계획", "headline_keyword": "국채 발행 계획",
+                    "title": "영국 신규 국채 발행 계획", "headline_keyword": "국채 발행 계획", "speaker": "영국 재무장관",
                     "provider": "gemini", "translated_at": now.isoformat(),
                 }}, "gemini"
 
@@ -376,6 +376,7 @@ class WireTranslationWindowTest(unittest.TestCase):
             self.assertEqual(calls, [["US Treasury yields ease"]])
             self.assertEqual(saved["f" * 16]["translation_provider"], "gemini")
             self.assertEqual(saved["f" * 16]["headline_keyword"], "국채 발행 계획")
+            self.assertEqual(saved["f" * 16]["wire_speaker"], "영국 재무장관")
             self.assertEqual(saved["g" * 16]["translation_provider"], "google")
 
 
@@ -425,6 +426,7 @@ class GeminiWireTests(unittest.TestCase):
             self.assertEqual(seen["key"], "AIzaSyTestGeminiKeyForUnitTests123456")
             prompt = seen["body"]["contents"][0]["parts"][0]["text"]
             self.assertIn("번역하지 마", prompt)
+            self.assertIn("각 항목에 speaker 필드도 추가해", prompt)
             saved = json.loads(state_path.read_text(encoding="utf-8"))
             self.assertEqual(saved["gemini_quota"]["requests"], 1)
             self.assertEqual(saved["gemini_quota"]["tokens"], 175)

@@ -267,6 +267,11 @@ function cleanItem(raw, names) {
   const dividend = dividendKeyword(raw, title);
   const issues = wire ? (headlineKeyword ? [headlineKeyword] : factIssue ? [factIssue] : [])
     : dividend ? [dividend] : own && raw.category === '실적' ? earningsIssues(raw) : indicatorIssues(raw, title);
+  const speaker = wire && headlineKeyword ? text(raw.wire_speaker, 32) : '';
+  const speakerName = speaker.split(/\s+/)[0];
+  const firstWord = headlineKeyword.split(/[\s,:·]/)[0];
+  const speakerAlreadyPresent = ['','은','는','이','가'].some(particle => firstWord === speakerName + particle);
+  const displayIssues = speaker && !speakerAlreadyPresent ? [speaker + ', ' + headlineKeyword] : issues;
   return {
     id: 'macro:' + raw.id, title, title_en: text(raw.title_en, 300),
     summary: fedBodyOnly ? '' : rawSummary,
@@ -278,7 +283,7 @@ function cleanItem(raw, names) {
     category: CATEGORIES.has(raw.category) ? raw.category : '정책·규제',
     // FinancialJuice stays in the 속보 main category; its AI headline keyword is not a market mapping.
     tickers: list(raw.tickers, 5, 12),
-    issues,
+    issues: displayIssues,
     markets: cleanMarkets(raw, title, issues),
     keyword: wire ? (headlineKeyword || factIssue) : dividend || text(raw.keyword, 20),
     headline_keyword: headlineKeyword

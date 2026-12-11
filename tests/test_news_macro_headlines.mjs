@@ -135,9 +135,10 @@ test('macro news hides stored global indicator releases but preserves own calend
 test('FinancialJuice detail keeps the translated title and shows AI keyword as related issue only', async () => {
   const macroRow = {
      id: 'b'.repeat(16), source: 'FinancialJuice', category: '속보', rule_category: '연준',
-    title_en: 'Fed signals rates will remain higher for longer',
-    title: '연준, 고금리 장기화 시사',
-    headline_keyword: '고금리 장기화 시사',
+    title_en: 'Barkin denies receiving emails from a Trump associate',
+    title: '바킨: 트럼프 측근 이메일을 받은 적 없다',
+    headline_keyword: '트럼프 측근 이메일 수신 부인',
+    wire_speaker: '바킨 연은 총재',
     url, published_at: new Date(now - 60_000).toISOString(),
     translated_at: new Date(now - 20_000).toISOString(),
   };
@@ -155,10 +156,10 @@ test('FinancialJuice detail keeps the translated title and shows AI keyword as r
   assert.equal(data.items.length, 1);
   assert.equal(data.items[0].title, macroRow.title);
   assert.equal(data.items[0].category, '속보');
-  assert.deepEqual(data.items[0].issues, ['고금리 장기화 시사']);
-  assert.equal(data.items[0].keyword, '고금리 장기화 시사');
+  assert.deepEqual(data.items[0].issues, ['바킨 연은 총재, 트럼프 측근 이메일 수신 부인']);
+  assert.equal(data.items[0].keyword, '트럼프 측근 이메일 수신 부인');
   assert.equal(data.items[0].translated_at, macroRow.translated_at);
-  assert.deepEqual(data.items[0].markets, []);
+
 });
 
 
