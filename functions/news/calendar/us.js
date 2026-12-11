@@ -18,6 +18,10 @@ function cleanItem(raw) {
       speaker: text(raw.speaker, 80), detail: text(raw.detail, 600), source: '연준 공식 일정'
     };
   }
+  if (raw.kind === 'president_event') {
+    return { id: text(raw.id, 40), kind: 'president_event', time, title,
+      detail: text(raw.detail, 600), source: 'Roll Call' };
+  }
   if (raw.kind === 'earnings') {
     return {
       id: text(raw.id, 40), kind: 'earnings', time, title,

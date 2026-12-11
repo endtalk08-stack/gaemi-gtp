@@ -1,5 +1,5 @@
 {
   "operation": "deploy",
-  "target": "backend/us_market_ai.py",
-  "path": "backend/us_market_ai.py"
+  "target": "backend/us_econ_calendar.py",
+  "path": "backend/us_econ_calendar.py"
 }

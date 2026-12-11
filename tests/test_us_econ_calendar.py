@@ -160,16 +160,46 @@ class FedCalendarRunTest(unittest.TestCase):
         }, state_path)
         uploads = []
         pages = [{"year": 2026, "month": 12, "html": FED_DECEMBER_HTML}]
+        public_event = {
+            "type": "President Schedule", "date": "2026-12-12", "time": "15:00:00",
+            "details": "The President attends the 127th Army-Navy Football Game",
+            "coverage": "Out-of-Town Travel Pool", "location": "MetLife Stadium",
+        }
         job.run(
             now, fetcher=lambda _now: self.fail("Fed schedule must not call TradingView economic API"),
             earnings_fetcher=lambda _now, symbols=None: [],
             analyst_fetcher=lambda: [], analyst_top100_path=Path(tmp.name) / "missing-ranking.json",
             translate_names=lambda names: names, state_path=state_path,
             fed_calendar_fetcher=lambda _now: pages,
+            fed_weekly_fetcher=lambda: [
+                {"country": "USD", "title": f"FOMC Member {speaker} Speaks", "date": time}
+                for speaker, time in (
+                    ("Goolsbee", "2026-12-11T09:40:00-05:00"),
+                    ("Barkin", "2026-12-11T09:40:00-05:00"),
+                    ("Waller", "2026-12-11T14:00:00-05:00"),
+                )
+            ],
+            trump_calendar_fetcher=lambda _now: [
+                public_event, public_event,
+                {**public_event, "time": None},
+                {**public_event, "coverage": "Closed Press"},
+                {**public_event, "details": "The President departs the White House"},
+                {**public_event, "type": "Pool Report"},
+            ],
             upload=lambda payload, key: uploads.append((key, payload)),
         )
         calendar = next(payload for key, payload in uploads if key == job.OBJECT_KEY)
-        self.assertEqual(sum(item.get("kind") == "fed_event" for item in calendar["items"]), 4)
+        trump_items = [item for item in calendar["items"] if item.get("kind") == "president_event"]
+        self.assertEqual([(item["time"], item["title"]) for item in trump_items],
+                         [("2026-12-12T20:00:00Z", "트럼프 육군·해군 풋볼 경기 참석")])
+        fed_items = [item for item in calendar["items"] if item.get("kind") == "fed_event"]
+        self.assertEqual(len(fed_items), 6)
+        self.assertEqual(
+            {item["title"] for item in fed_items if item["time"] == "2026-12-11T14:40:00Z"},
+            {"연준 발언 · 오스턴 굴스비", "연준 발언 · 톰 바킨"},
+        )
+        self.assertIn("연준 대담 · 크리스토퍼 월러", {item["title"] for item in fed_items})
+        self.assertIn("연준 연설 · 리사 쿡", {item["title"] for item in fed_items})
         self.assertNotIn("tv:press", [item["id"] for item in calendar["items"]])
         saved = job.read_state(state_path)
         self.assertEqual(saved["items"][0]["id"], "tv:press")  # Keep the TradingView source state intact.

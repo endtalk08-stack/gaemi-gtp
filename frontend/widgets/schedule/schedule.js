@@ -55,11 +55,11 @@
     if (item.holiday) {
       return '<div class="gsc-row"><span class="gsc-time">휴장</span><span class="gsc-name">' + esc(item.title) + '</span></div>';
     }
-    if (item.kind === 'fed_event') {
+    if (item.kind === 'fed_event' || item.kind === 'president_event') {
+      const title = item.kind === 'fed_event' && item.speaker ? '연준 위원 ' + item.speaker : item.title;
       const detail = [item.title, item.detail].filter(Boolean).join(' · ');
       return '<div class="gsc-row gsc-row--event"><span class="gsc-time">' + time + '</span>'
-        + '<span class="gsc-name" title="' + esc(detail) + '">' + esc(item.title) + '</span>'
-        + '<span class="gsc-event-label">연준</span></div>';
+        + '<span class="gsc-name" title="' + esc(detail) + '">' + esc(title) + '</span></div>';
     }
     let actual = item.actual, forecast = item.forecast, previous = item.previous;
     let sessionLabel = '';

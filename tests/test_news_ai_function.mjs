@@ -142,9 +142,12 @@ test('economic calendar: keeps clean events and number strings only', async () =
       eps_actual: '2.68', eps_forecast: '2.49' },
     { id: 'fed:abc123', kind: 'fed_event', event_type: 'speech', time: '2026-12-11T19:15:00Z',
       title: '연준 위원 발언 · 리사 쿡', speaker: '리사 쿡', detail: 'Continuous Improvement in Financial Stability Analysis' },
+    { id: 'trump:1', kind: 'president_event', time: '2026-12-12T20:00:00Z', title: '트럼프 공개 행사', detail: 'MetLife Stadium' },
   ] }) })).json();
   const nvda = body.items.find(i => i.kind === 'earnings');
   const fed = body.items.find(i => i.kind === 'fed_event');
+  const trump = body.items.find(i => i.kind === 'president_event');
+  assert.deepEqual([trump.title, trump.detail, trump.source], ['트럼프 공개 행사', 'MetLife Stadium', 'Roll Call']);
   assert.deepEqual([nvda.title, nvda.session, nvda.eps_actual, nvda.eps_forecast], ['엔비디아', 'after', '2.68', '2.49']);
   assert.deepEqual([fed.event_type, fed.title, fed.speaker, fed.detail, fed.source],
     ['speech', '연준 위원 발언 · 리사 쿡', '리사 쿡', 'Continuous Improvement in Financial Stability Analysis', '연준 공식 일정']);
