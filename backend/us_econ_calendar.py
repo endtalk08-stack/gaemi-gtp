@@ -1518,14 +1518,14 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
     state.update(items=items, earnings=earnings, corp=corp, fed_events=fed_events, names=cache,
                  economic_poll=economic_poll, earnings_poll=earnings_poll)
     weekly = state.get("fed_weekly_events", [])
-    if fed_weekly_fetcher and refresh_due(state, "fed_weekly_fetched_at", "fed_weekly_attempted_at", now):
+    weekly_attempted = _parse_datetime(state.get("fed_weekly_attempted_at"))
+    # Poll the public export at most once an hour, including after rate limits.
+    if fed_weekly_fetcher and (weekly_attempted is None or now - weekly_attempted >= dt.timedelta(hours=1)):
         state["fed_weekly_attempted_at"] = now.isoformat()
         try:
             updated = build_fed_weekly_events(fed_weekly_fetcher(), now)
             changed_schedule |= updated != weekly
             weekly = state["fed_weekly_events"] = updated
-            state["fed_weekly_fetched_at"] = now.isoformat()
-            state.pop("fed_weekly_attempted_at", None)
         except Exception as exc:
             print("[us-econ-calendar] fed_weekly_error=%s" % type(exc).__name__, flush=True)
     if changed_schedule:
