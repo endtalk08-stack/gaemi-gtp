@@ -69,7 +69,9 @@ class MarketAiTests(unittest.TestCase):
     def test_message_is_like_the_stock_message(self):
         quotes = {"sox": {"price": 10000, "change_pct": 3.9, "change": 375}}
         msg = m.build_user_message("sox", quotes, [{"title": "반도체 강세", "_published": NOW, "source": "네이버", "body": "본문"}])
-        self.assertEqual(msg, "대상: 필라델피아 반도체 (SOX)\n오늘 움직임: 상승\n\n기사:\n[1] (네이버, 12-04 15:00) 반도체 강세 / 본문")
+        self.assertTrue(msg.startswith("대상: 필라델피아 반도체 (SOX)\n오늘 움직임: 상승\n"))
+        self.assertIn("독립 원인이 둘이면 둘 다 쓰고", msg)
+        self.assertIn("[1] (네이버, 12-04 15:00) 반도체 강세 / 본문", msg)
         self.assertEqual(set(m.DEFAULT_ASSETS), set(m.ASSETS) - {"wti"})
 
     def test_analyze_ok_keeps_keywords_and_no_news(self):
@@ -227,6 +229,22 @@ class MarketAiTests(unittest.TestCase):
         self.assertTrue(m.percent_off("wti", quote, bad))
         self.assertFalse(m.percent_off("wti", quote, ok))
         self.assertIn("한 달", m.SYSTEM_PROMPT)
+
+    def test_index_keeps_both_grounded_causes_and_combines_them_with_quote_direction(self):
+        from unittest.mock import patch
+        quotes = {"nasdaq": {"price": 21000, "change_pct": -3.03, "change": -640}}
+        heads = [{"title": "뉴욕증시 하락 마감", "body": "AI 자금난과 금리 인상 우려로 나스닥 지수가 하락했다.",
+                  "url": "https://example.com/market", "source": "시험", "_published": NOW}]
+        answer = {"keywords": ["AI 자금난", "금리 인상 우려", "원유 공급 차질"],
+                  "lines": ["나스닥은 AI 자금난과 금리 인상 우려로 하락했다.",
+                            "기술주에 매도세가 몰렸다."], "source_ids": [1]}
+        with patch.object(m, "collect_naver", return_value=(heads, {})):
+            result = m.analyze("nasdaq", now=NOW, quotes=quotes, groq=lambda message: (answer, 10))
+        item = m.site_item(result, NOW.isoformat())
+        self.assertEqual(item["keywords"], ["AI 자금난", "금리 인상 우려"])
+        self.assertEqual(item["headline"], "AI 자금난·금리 인상 우려로 하락")
+        self.assertEqual(m.index_headline(["투자 확대"], "상승"), "투자 확대로 상승")
+        self.assertEqual(m.index_headline(["투자 확대"], "보합"), "투자 확대")
 
     def test_keywords_must_be_in_the_cited_titles(self):
         heads = [{"title": "미 달러화 하락…엔비디아 불확실성 고조에 기술주 약세"}, {"title": "금값 상승"}]
