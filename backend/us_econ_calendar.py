@@ -59,17 +59,10 @@ FED_SPEAKER_NAMES = {
     "John C. Williams": "존 윌리엄스", "John Williams": "존 윌리엄스",
     "Alberto Musalem": "알베르토 무살렘",
 }
-# Dated appearances confirmed outside the Board calendar. These go to the
-# schedule only because they do not have a Board speech transcript to process.
-FED_SCHEDULE_SUPPLEMENTS = (
-    ("goolsbee", "2026-12-11T14:40:00Z", "오스턴 굴스비", "대담",
-     "시카고 연은 경제전망 심포지엄", "시카고 연은"),
-    ("barkin", "2026-12-11T14:40:00Z", "톰 바킨", "대담",
-     "워싱턴 DC 상공회의소 연례회의", "워싱턴 DC 상공회의소 · Wrightson"),
-    ("musalem", "2026-12-14T13:30:00Z", "알베르토 무살렘", "인터뷰",
-     "CNBC 출연 예정", "Wrightson 일정표"),
-    ("williams", "2026-12-15T18:15:00Z", "존 윌리엄스", "기조연설",
-     "GIC 중앙은행 심포지엄 기조연설 및 질의응답", "뉴욕 연은"),
+FED_WEEKLY_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
+FED_WEEKLY_TITLE = re.compile(
+    r"^(?:FOMC Member|Fed(?: Chair| Governor| Vice Chair)?) (.+?) (Speaks|Testifies)$",
+    re.IGNORECASE,
 )
 # Earnings: companies in backend/us_earnings_names.py (US companies, plus TSMC and ASML).
 EARNINGS_EXCHANGES = {"NYSE", "NASDAQ", "AMEX", "NYSE ARCA"}
@@ -1191,20 +1184,43 @@ def consume_request(state):
     return True
 
 
-def fed_schedule_supplements(now, fed_events):
+def fetch_fed_weekly(*, opener=urllib.request.urlopen):
+    request = urllib.request.Request(FED_WEEKLY_URL, headers={"User-Agent": "gaemiGTP-calendar/1.0"})
+    with opener(request, timeout=10) as response:
+        rows = json.load(response)
+    if not isinstance(rows, list) or not any(
+        isinstance(row, dict) and row.get("country") and row.get("date") for row in rows
+    ):
+        raise RuntimeError("fed_weekly_unexpected_response")
+    return rows
+
+
+def build_fed_weekly_events(rows, now):
     start, end = window(now)
-    existing = {(event.get("speaker"), _parse_datetime(event.get("time"))) for event in fed_events}
-    supplements = []
-    for slug, time, speaker, label, detail, source in FED_SCHEDULE_SUPPLEMENTS:
-        when = _parse_datetime(time)
-        if not start <= when.timestamp() <= end or (speaker, when) in existing:
+    events = {}
+    for row in rows:
+        if not isinstance(row, dict) or row.get("country") != "USD":
             continue
-        supplements.append({
-            "id": f"fed:{slug}:{when:%Y%m%d%H%M}", "kind": "fed_event", "event_type": "speech",
+        raw_title = str(row.get("title") or "")
+        match = FED_WEEKLY_TITLE.fullmatch(raw_title.strip())
+        when = _parse_datetime(row.get("date"))
+        if not match or when is None or when.tzinfo is None or not start <= when.timestamp() <= end:
+            continue
+        name, action = match.groups()
+        surname = name.split()[-1].casefold()
+        speaker = next((value for english, value in FED_SPEAKER_NAMES.items()
+                        if english.split()[-1].casefold() == surname), name)
+        event_type = "testimony" if action.casefold() == "testifies" else "speech"
+        label = "의회 증언" if event_type == "testimony" else "발언"
+        time = when.astimezone(dt.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+        identity = f"{event_type}|{surname}|{time}"
+        event_id = "fed:weekly:" + hashlib.sha1(identity.encode("utf-8")).hexdigest()[:20]
+        events[event_id] = {
+            "id": event_id, "kind": "fed_event", "event_type": event_type,
             "time": time, "title": f"연준 {label} · {speaker}", "speaker": speaker,
-            "detail": detail, "source": source, "importance": 3,
-        })
-    return supplements
+            "detail": "", "source": "Forex Factory", "importance": 3,
+        }
+    return sorted(events.values(), key=lambda event: (event["time"], event["id"]))
 
 
 def combine_schedule_items(items, earnings, corp, fed_events):
@@ -1284,7 +1300,7 @@ def write_state(state, path=STATE_PATH):
 
 def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_path=STATE_PATH,
         earnings_fetcher=fetch_earnings, analyst_fetcher=None, analyst_top100_path=None,
-        fed_calendar_fetcher=fetch_fed_calendar):
+        fed_calendar_fetcher=fetch_fed_calendar, fed_weekly_fetcher=None):
     now = now or dt.datetime.now(dt.timezone.utc)
     state = read_state(state_path)
     day = now.astimezone(KST).date().isoformat()
@@ -1501,13 +1517,27 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
 
     state.update(items=items, earnings=earnings, corp=corp, fed_events=fed_events, names=cache,
                  economic_poll=economic_poll, earnings_poll=earnings_poll)
-    supplements = fed_schedule_supplements(now, fed_events)
-    if supplements != state.get("fed_schedule_supplements", []):
-        changed_schedule = True
+    weekly = state.get("fed_weekly_events", [])
+    if fed_weekly_fetcher and refresh_due(state, "fed_weekly_fetched_at", "fed_weekly_attempted_at", now):
+        state["fed_weekly_attempted_at"] = now.isoformat()
+        try:
+            updated = build_fed_weekly_events(fed_weekly_fetcher(), now)
+            changed_schedule |= updated != weekly
+            weekly = state["fed_weekly_events"] = updated
+            state["fed_weekly_fetched_at"] = now.isoformat()
+            state.pop("fed_weekly_attempted_at", None)
+        except Exception as exc:
+            print("[us-econ-calendar] fed_weekly_error=%s" % type(exc).__name__, flush=True)
     if changed_schedule:
+        official_keys = {(event.get("speaker"), event.get("time")) for event in fed_events}
+        start, end = window(now)
+        supplements = [
+            event for event in weekly
+            if (event["speaker"], event["time"]) not in official_keys
+            and start <= _parse_datetime(event["time"]).timestamp() <= end
+        ]
         upload({"ok": True, "generated_at": now.isoformat(),
                 "items": combine_schedule_items(items, earnings, corp, fed_events + supplements)}, OBJECT_KEY)
-        state["fed_schedule_supplements"] = supplements
     write_state(state, state_path)
 
     # Opt-in via the existing calendar service unit; test/dev invocations stay read-only.
@@ -1542,7 +1572,7 @@ def main():
         sys.path.insert(0, app_root)
     status = 0
     try:
-        run()
+        run(fed_weekly_fetcher=fetch_fed_weekly)
     except Exception as exc:
         print("[us-econ-calendar] failed=" + type(exc).__name__, flush=True)
         status = 1
