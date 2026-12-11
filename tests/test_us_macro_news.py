@@ -74,6 +74,7 @@ class RulesTest(unittest.TestCase):
         # Do not block actual CFTC policy/enforcement news or ordinary option-market reporting.
         for title in [
             "CFTC proposes new derivatives position limits",
+            "CFTC Position Limits Rule Proposal",
             "CFTC opens enforcement action against a crypto exchange",
             "FX options trading volume rises after the Fed decision",
         ]:
