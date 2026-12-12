@@ -1,6 +1,6 @@
 {
   "operation": "run",
   "path": "ops/do-gateway/recover_six_wire_headlines_20261213.py",
-  "request_id": "wire-six-recovery-20261213",
-  "timeout": 210
+  "request_id": "wire-six-publish-20261213",
+  "timeout": 180
 }
