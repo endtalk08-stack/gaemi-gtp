@@ -458,7 +458,7 @@ class WireTranslationWindowTest(unittest.TestCase):
             self.assertEqual(calls, [["US Treasury yields ease"]])
             self.assertEqual(saved["f" * 16]["translation_provider"], "gemini")
             self.assertEqual(saved["f" * 16]["headline_keyword"], "국채 발행 계획")
-            self.assertEqual(saved["f" * 16]["wire_subject"], "영국 재무장관")
+            self.assertNotIn("wire_subject", saved["f" * 16])
             self.assertEqual(saved["g" * 16]["translation_provider"], "google")
 
 
@@ -549,7 +549,7 @@ class WireTranslationWindowTest(unittest.TestCase):
             self.assertNotIn(rows[3]["id"], saved)
             self.assertEqual(saved[rows[0]["id"]]["translation_provider"], "google")
             self.assertEqual(saved[rows[0]["id"]]["headline_keyword"], "금리 동결 검토")
-            self.assertEqual(saved[rows[0]["id"]]["wire_subject"], "영국중앙은행")
+            self.assertNotIn("wire_subject", saved[rows[0]["id"]])
             self.assertEqual(saved[rows[1]["id"]]["translation_provider"], "gemini")
             self.assertEqual(saved[rows[2]["id"]]["translation_provider"], "google")
             self.assertEqual(saved[rows[2]["id"]]["headline_keyword"], "국채 수익률 하락")
@@ -638,7 +638,8 @@ class GeminiWireTests(unittest.TestCase):
             self.assertEqual(seen["key"], "AIzaSyTestGeminiKeyForUnitTests123456")
             prompt = seen["body"]["contents"][0]["parts"][0]["text"]
             self.assertIn("번역하지 마세요", prompt)
-            self.assertIn("각 항목에 subject 필드도 추가하세요", prompt)
+            self.assertNotIn("subject", prompt.split("입력=", 1)[0])
+            self.assertIn("핵심 행위 주체는 필요한 경우 한 번만 포함하세요.", prompt)
             saved = json.loads(state_path.read_text(encoding="utf-8"))
             self.assertEqual(saved["gemini_quota"]["requests"], 1)
             self.assertEqual(saved["gemini_quota"]["tokens"], 175)
@@ -697,19 +698,17 @@ class GeminiWireTests(unittest.TestCase):
             prompt,
         )
         self.assertNotIn("원문에 없는 발언·발표 사실이나 주체를 만들어", prompt)
-        # Verify the complete polite keyword and subject instructions.
+        # Verify the complete keyword instructions without a separate subject.
         keyword_instruction = (
             "headline_keyword는 헤드라인에 쓸 수 있도록 해당 제목의 핵심 사실을 짧은 한국어 문구 하나로 요약하세요. "
+            "핵심 행위 주체는 필요한 경우 한 번만 포함하세요. "
             "검토, 전망, 발언, 확정 등 제목의 표현을 유지하고 새로운 정보나 해석을 추가하지 마세요. "
             "요약할 구체적인 사실이 없으면 headline_keyword는 빈 문자열로 반환하세요. "
             "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환하세요. "
-            "각 항목에 subject 필드도 추가하세요. "
-            "원문 제목에서 핵심 행동을 한 사람, 기관, 회사 또는 국가가 명시되면 짧은 한국어 이름을 넣으세요. "
-            "발언 기사에서는 실제 발언자를, 발표·개최 기사에서는 발표하거나 개최한 주체를 넣으세요. "
-            "기사에 언급됐다는 이유만으로 주체로 정하지 마세요. "
-            "행위 주체가 원문에서 확인되지 않으면 subject는 빈 문자열로 반환하세요. "
         )
         self.assertIn(keyword_instruction, prompt)
+        self.assertNotIn("subject", prompt.split("입력=", 1)[0])
+        self.assertNotIn("subject", results[row["id"]])
 
     def test_gemini_keeps_valid_titles_when_other_items_are_missing_or_have_no_keyword(self):
         rows = [{"id": str(i), "title_en": "English headline %d" % i} for i in range(4)]
