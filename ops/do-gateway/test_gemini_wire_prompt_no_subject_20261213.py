@@ -16,16 +16,16 @@ import backend.us_macro_news as job
 
 
 ROWS = [
-    {"id": "fed_cook", "category": "연준 인사 발언",
-     "title_en": "Fed's Cook: At least two or three more hikes are in order."},
-    {"id": "white_house_ai", "category": "정부·정책 발표",
-     "title_en": "White House issues memo on AI, bolstering US cybersecurity."},
-    {"id": "microsoft_patches", "category": "기업 제품·사업 업데이트",
-     "title_en": "Microsoft released patches for two critical vulnerabilities."},
-    {"id": "senate_funding", "category": "법안 승인·입법",
-     "title_en": "US Senate approves bill to finance government through March 19, avoiding shutdown, sends to Trump to sign into law"},
-    {"id": "saudi_drones", "category": "지정학·사고 속보",
-     "title_en": "Saudi-led coalition: intercepted and destroyed two drones launched by Yemen's Houthis towards Riyadh, western regions"},
+    {
+        "id": "db01def3c84e39e0",
+        "category": "사우디아라비아·사우디 중복 사례",
+        "title_en": "no immediate Saudi confirmation of Houthi claim"
+    },
+    {
+        "id": "e26cae15ef62ecb2",
+        "category": "도널드 트럼프·트럼프 중복 사례",
+        "title_en": "Trump accuses Zelenskyy of blocking peace talks in tense call - FT"
+    }
 ]
 
 BASE = (
@@ -100,7 +100,7 @@ def main():
         "status": "ok",
         "model": job.GEMINI_MODEL,
         "api_calls": len(VARIANTS),
-        "same_five_input_titles_for_all_variants": True,
+        "same_two_input_titles_for_all_variants": True,
         "production_code_changed": False,
         "production_news_or_database_written": False,
         "persistent_quota_state_written": False,
