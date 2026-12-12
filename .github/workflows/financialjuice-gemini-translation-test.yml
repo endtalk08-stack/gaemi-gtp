@@ -14,104 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  select-rss-headlines:
-    runs-on: ubuntu-latest
-    environment: production
-    timeout-minutes: 5
-    env:
-      CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
-      CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Select five real FinancialJuice headlines without earnings or analyst news
-        run: |
-          python3 - <<'PY'
-          import datetime as dt
-          import json
-          import os
-          import re
-          import time
-          import urllib.request
-
-          url = "https://gaemigtp-main.pages.dev/news/macro/us?wire_translation_test=" + str(time.time_ns())
-          request = urllib.request.Request(url, headers={
-              "CF-Access-Client-Id": os.environ["CF_ACCESS_CLIENT_ID"],
-              "CF-Access-Client-Secret": os.environ["CF_ACCESS_CLIENT_SECRET"],
-              "Cache-Control": "no-cache",
-              "User-Agent": "gaemiGTP-wire-translation-test/1.0",
-          })
-          with urllib.request.urlopen(request, timeout=30) as response:
-              print("PAGES_API_HTTP=" + str(response.status), flush=True)
-              data = json.load(response)
-          if data.get("ok") is not True:
-              raise RuntimeError("macro_news_api_not_ok")
-
-          now = dt.datetime.now(dt.timezone.utc)
-          rows = []
-          for row in data.get("items", []):
-              if not isinstance(row, dict) or row.get("source") != "FinancialJuice":
-                  continue
-              title = str(row.get("title_en") or "").strip()
-              if not title:
-                  continue
-              if row.get("category") in {"실적", "투자의견"}:
-                  continue
-              if re.search(r"\b(?:analyst|price target|target price|rating|upgrade|downgrade|EPS|earnings|revenue|quarterly results|financial results|guidance)\b", title, re.I):
-                  continue
-              try:
-                  published = dt.datetime.fromisoformat(str(row.get("published_at", "")).replace("Z", "+00:00"))
-                  if published.tzinfo is None:
-                      published = published.replace(tzinfo=dt.timezone.utc)
-              except ValueError:
-                  continue
-              age = now - published.astimezone(dt.timezone.utc)
-              if age < dt.timedelta(0) or age > dt.timedelta(days=3):
-                  continue
-              rows.append({
-                  "id": str(row.get("id") or ""),
-                  "title": title,
-                  "published_at": published.isoformat(),
-                  "url": str(row.get("url") or ""),
-              })
-          rows.sort(key=lambda row: row["published_at"], reverse=True)
-
-          categories = [
-              ("연준 인사 발언", re.compile(r"\b(?:Fed|Federal Reserve|FOMC|Powell|Waller|Cook|Bowman|Barkin|Goolsbee|Kashkari|Bostic|Daly|Williams|Jefferson|Miran|Warsh|Musalem|Hammack|Schmid)\b", re.I)),
-              ("정부·정책 발표", re.compile(r"\b(?:White House|Trump|US Treasury|Treasury Department|Commerce Department|US Senate|Senate|House|Congress|USTR|SEC|FTC|DOJ|Pentagon|US lawmakers|lawmakers|government|President)\b", re.I)),
-              ("기업 제품·사업 발표", re.compile(r"\b(?:launch(?:es|ed|ing)?|unveil(?:s|ed|ing)?|release(?:s|d)?|introduc(?:e|es|ed|ing)|rolls? out|rollout|open(?:s|ed|ing)?|expand(?:s|ed|ing)?|deploy(?:s|ed|ing)?|develop(?:s|ed|ing)?|platform|product|service)\b", re.I)),
-              ("인수합병·계약·승인", re.compile(r"\b(?:merger|acquisition|acquires?|acquired|buyout|takeover|contract|agreement|deal|bid|stake|purchase|approved|approval|awarded|award|partners? with|to acquire|to buy)\b", re.I)),
-              ("지정학·사고 속보", re.compile(r"\b(?:attack|strike|missile|drone|tanker|ship|vessel|Hormuz|Iran|Israel|Ukraine|Russia|Yemen|Houthi|Gaza|war|military|explosion|fire|crash|incident|UKMTO|NATO|China|Taiwan|sanctions?)\b", re.I)),
-          ]
-
-          selected = []
-          used = set()
-          for label, pattern in categories:
-              match = next((row for row in rows if row["id"] not in used and pattern.search(row["title"])), None)
-              if match:
-                  selected.append({"category": label, **match})
-                  used.add(match["id"])
-                  print("SELECTED_" + str(len(selected)) + "=" + label + " | " + match["title"], flush=True)
-              else:
-                  print("MISSING_CATEGORY=" + label, flush=True)
-
-          if len(selected) < 5:
-              print("AVAILABLE_RECENT_FINANCIALJUICE_TITLES:", flush=True)
-              for row in rows[:35]:
-                  print(row["title"], flush=True)
-              raise RuntimeError("not_enough_distinct_rss_categories_for_test")
-
-          with open("wire-translation-input.json", "w", encoding="utf-8") as handle:
-              json.dump(selected, handle, ensure_ascii=False, indent=2)
-          print("RSS_ITEMS_SELECTED=" + str(len(selected)), flush=True)
-          PY
-      - uses: actions/upload-artifact@v4
-        with:
-          name: wire-translation-input
-          path: wire-translation-input.json
-          retention-days: 1
-
-  translate-with-production-gemini:
-    needs: select-rss-headlines
+  translate-real-rss-headlines:
     runs-on: ubuntu-latest
     environment: digitalocean-news-worker
     timeout-minutes: 5
@@ -119,11 +22,7 @@ jobs:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: wire-translation-input
-          path: .
-      - name: Translate titles with the production Gemini model and exact title instruction
+      - name: Translate five real FinancialJuice source titles with production Gemini model
         run: |
           python3 - <<'PY'
           import json
@@ -147,8 +46,45 @@ jobs:
 
           if not os.environ.get("GEMINI_API_KEY", "").strip():
               raise RuntimeError("GEMINI_API_KEY_missing")
-          with open("wire-translation-input.json", encoding="utf-8") as handle:
-              items = json.load(handle)
+
+          items = [
+              {
+                  "id": "eb737ef70c08fe15",
+                  "category": "연준 인사 발언",
+                  "title": "Fed's Cook: At least two or three more hikes are in order.",
+                  "published_at": "2026-12-11T19:59:07+00:00",
+                  "url": "https://www.financialjuice.com/News/9890966/Feds-Cook-At-least-two-or-three-more-hikes-are-in-order.aspx?xy=rss",
+              },
+              {
+                  "id": "900e065e4f106700",
+                  "category": "정부·정책 발표",
+                  "title": "White House issues memo on AI, bolstering US cybersecurity.",
+                  "published_at": "2026-12-11T21:42:56+00:00",
+                  "url": "https://www.financialjuice.com/News/9891072/White-House-issues-memo-on-AI-bolstering-US-cybersecurity.aspx?xy=rss",
+              },
+              {
+                  "id": "eb7e16d51b7464c3",
+                  "category": "기업 제품·사업 업데이트",
+                  "title": "Microsoft released patches for two critical vulnerabilities.",
+                  "published_at": "2026-12-11T21:43:42+00:00",
+                  "url": "https://www.financialjuice.com/News/9891073/Microsoft-released-patches-for-two-critical-vulnerabilities-MSFT.aspx?xy=rss",
+              },
+              {
+                  "id": "025da7ce6965a97c",
+                  "category": "법안 승인·입법",
+                  "title": "US Senate approves bill to finance government through March 19, avoiding shutdown, sends to Trump to sign into law",
+                  "published_at": "2026-12-12T01:56:13+00:00",
+                  "url": "https://www.financialjuice.com/News/9891261/US-Senate-approves-bill-to-finance-government-through-March-19-avoiding-shutdown-sends-to-Trump-to-sign-into-law.aspx?xy=rss",
+              },
+              {
+                  "id": "b9b6d557d11493c5",
+                  "category": "지정학·사고 속보",
+                  "title": "Saudi-led coalition: intercepted and destroyed two drones launched by Yemen's Houthis towards Riyadh, western regions",
+                  "published_at": "2026-12-12T03:00:54+00:00",
+                  "url": "https://www.financialjuice.com/News/9891396/Saudi-led-coalition-intercepted-and-destroyed-two-drones-launched-by-Yemens-Houthis-towards-Riyadh-western-regions.aspx?xy=rss",
+              },
+          ]
+
           prompt = instruction + (
               "각 항목의 id를 유지하고 title만 포함해 최상위 items 배열로 된 JSON만 반환해. "
               "입력=" + json.dumps({
@@ -198,11 +134,10 @@ jobs:
           print("INPUT_TOKENS=" + str(usage.get("promptTokenCount", "")), flush=True)
           print("TOTAL_TOKENS=" + str(usage.get("totalTokenCount", "")), flush=True)
           for row in items:
-              print("\n[" + row["category"] + "]", flush=True)
+              print("\\n[" + row["category"] + "]", flush=True)
               print("원문: " + row["title"], flush=True)
               print("번역: " + by_id[row["id"]], flush=True)
               print("게시시각: " + row["published_at"], flush=True)
-              if row.get("url"):
-                  print("원문 링크: " + row["url"], flush=True)
+              print("원문 링크: " + row["url"], flush=True)
           print("PRODUCTION_WRITE=NONE R2_WRITE=NONE DB_WRITE=NONE SITE_PUBLISH=NONE", flush=True)
           PY
