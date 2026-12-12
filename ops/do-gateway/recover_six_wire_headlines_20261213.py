@@ -101,7 +101,6 @@ def main():
         if recovered:
             # Preserve every existing row, apart from the normal 200-item retention boundary.
             merged=sorted(items+recovered,key=lambda r:r["published_at"],reverse=True)[:job.KEEP_ITEMS]
-            job.upload_json({"ok":True,"generated_at":dt.datetime.now(dt.timezone.utc).isoformat(),"items":merged},job.OBJECT_KEY)
             state["items"]=merged
         if recovered:
             job.write_state(state,state_path)
@@ -111,6 +110,9 @@ def main():
                 "quota_disabled":bool((state.get("gemini_quota") or {}).get("disabled")),
                 "provider":provider,
                 "retention_limit":job.KEEP_ITEMS}
+        report["recovered_rows"]=recovered
+        report["saved_count"]=len(state["items"])
+        report["state_only"]=True
         print("WIRE_RECOVERY_RESULT="+json.dumps(report,ensure_ascii=False),flush=True)
 if __name__=="__main__":
     main()
