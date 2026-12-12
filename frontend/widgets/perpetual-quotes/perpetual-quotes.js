@@ -7,6 +7,8 @@
   const CANDLE_INTERVAL = '5m';
   const CANDLE_LIMIT = 60;
   const CANDLE_MS = 5 * 60 * 1000;
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const SEOUL_TIME_ZONE = 'Asia/Seoul';
   // Current Bitget Unified Trading Account public feed. Public market data needs no API key.
   const WS_URL = 'wss://ws.bitget.com/v3/ws/public';
   const SPECS = Object.freeze({
@@ -19,6 +21,7 @@
   });
   const state = Object.fromEntries(Object.keys(SPECS).map(id => [id, {
     record: null, candles: [], historyLoaded: false, historyAt: 0,
+    dailyOpen: null, dailyOpenAt: 0, dailyOpenBusy: false,
     lastWsAt: 0, lastKlineWsAt: 0,
     tickerSubscribed: false, klineSubscribed: false, wsError: '',
     tickerBusy: false, historyBusy: false
@@ -35,6 +38,17 @@
     const result = Number(value);
     return Number.isFinite(result) ? result : null;
   };
+
+  function seoulSessionStart(now = Date.now()) {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: SEOUL_TIME_ZONE,
+      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23'
+    }).formatToParts(new Date(now));
+    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    // Korea is UTC+9 year-round, so 09:00 KST is 00:00 UTC on the same calendar date.
+    const todayAtNineKst = Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day));
+    return Number(values.hour) < 9 ? todayAtNineKst - DAY_MS : todayAtNineKst;
+  }
 
   function svgMarkup(id, width, height) {
     const safeId = id.replace(/[^a-z0-9-]/gi, '-');
@@ -210,18 +224,12 @@
   }
 
   function parseTicker(row, messageTimestamp) {
-    // Bitget v3 futures ticker fields: lastPrice, openPrice24h, price24hPcnt.
-    // Keep v2 aliases as a defensive fallback while the REST endpoint remains v2.
+    // Use the live ticker only for the current price. Daily change is calculated
+    // against the fixed 09:00 Asia/Seoul session-open candle, not Bitget's rolling 24h field.
     const price = num(row?.lastPrice ?? row?.lastPr);
     if (price === null || price <= 0) return null;
-    const open = num(row?.openPrice24h ?? row?.open24h);
-    const rawChange = num(row?.price24hPcnt ?? row?.change24h);
-    const changePct = open !== null && open > 0
-      ? ((price / open) - 1) * 100
-      : rawChange !== null ? rawChange * 100 : null;
     return {
       price,
-      changePct,
       timestamp: num(row?.ts) || num(messageTimestamp) || Date.now()
     };
   }
@@ -229,10 +237,13 @@
   function applyTicker(id, row, source, messageTimestamp) {
     const record = parseTicker(row, messageTimestamp);
     if (!record) return;
-    const current = state[id].record;
+    const item = state[id];
+    const current = item.record;
     if (current && record.timestamp + 1000 < current.timestamp) return;
-    state[id].record = { price: record.price, changePct: record.changePct, ts: record.timestamp };
-    if (source === 'ws') state[id].lastWsAt = Date.now();
+    const sessionOpen = item.dailyOpenAt === seoulSessionStart() ? item.dailyOpen : null;
+    const changePct = sessionOpen > 0 ? ((record.price / sessionOpen) - 1) * 100 : null;
+    item.record = { price: record.price, changePct, ts: record.timestamp };
+    if (source === 'ws') item.lastWsAt = Date.now();
     paint(id);
   }
 
@@ -258,6 +269,44 @@
     const payload = await response.json();
     if (payload?.code && payload.code !== '00000') throw new Error('Bitget market data ' + payload.code);
     return payload;
+  }
+
+  async function refreshDailyOpen(id) {
+    const item = state[id];
+    const sessionStart = seoulSessionStart();
+    if (item.dailyOpenAt !== sessionStart && item.dailyOpen !== null) {
+      item.dailyOpen = null;
+      item.dailyOpenAt = 0;
+      if (item.record) {
+        item.record.changePct = null;
+        paint(id);
+      }
+    }
+    if (item.dailyOpenAt === sessionStart && item.dailyOpen > 0) return;
+    if (item.dailyOpenBusy) return;
+    item.dailyOpenBusy = true;
+    try {
+      const symbol = SPECS[id].symbol;
+      const query = 'productType=USDT-FUTURES&symbol=' + encodeURIComponent(symbol)
+        + '&granularity=' + encodeURIComponent(CANDLE_INTERVAL)
+        + '&startTime=' + (sessionStart - CANDLE_MS)
+        + '&endTime=' + (sessionStart + CANDLE_MS * 2)
+        + '&limit=5';
+      const payload = await fetchJson(REST_BASE + '/api/v2/mix/market/candles?' + query);
+      const rows = Array.isArray(payload.data) ? payload.data : [];
+      const baseline = rows.map(row => parseCandle(row, 'rest')).find(candle => candle?.time === sessionStart);
+      if (!baseline || seoulSessionStart() !== sessionStart) return;
+      item.dailyOpen = baseline.open;
+      item.dailyOpenAt = sessionStart;
+      if (item.record) {
+        item.record.changePct = ((item.record.price / item.dailyOpen) - 1) * 100;
+        paint(id);
+      }
+    } catch (_) {
+      // Retry on the next fallback tick; never substitute a rolling 24-hour percentage.
+    } finally {
+      item.dailyOpenBusy = false;
+    }
   }
 
   async function refreshTicker(id) {
@@ -391,6 +440,7 @@
         const now = Date.now();
         for (const id of activeIds()) {
           const item = state[id];
+          void refreshDailyOpen(id);
           if (!item.lastWsAt || now - item.lastWsAt > 12000) void refreshTicker(id);
           const klineStale = !item.lastKlineWsAt || now - item.lastKlineWsAt > 12000;
           if (!item.historyLoaded || (klineStale && now - item.historyAt >= 5000)
@@ -420,6 +470,7 @@
     if (host.dataset.perpMounted !== 'true') {
       host.dataset.perpMounted = 'true';
       host.innerHTML = markup(id);
+      void refreshDailyOpen(id);
       void refreshTicker(id);
       void refreshHistory(id);
     }
@@ -443,6 +494,7 @@
     if (!document.hidden) {
       sync();
       for (const id of activeIds()) {
+        void refreshDailyOpen(id);
         void refreshTicker(id);
         void refreshHistory(id);
       }
