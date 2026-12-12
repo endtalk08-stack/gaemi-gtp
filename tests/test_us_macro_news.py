@@ -492,6 +492,9 @@ class WireTranslationWindowTest(unittest.TestCase):
                 {"id": "j" * 16, "source": "FinancialJuice", "category": "속보",
                  "title_en": "US Treasury yields ease",
                  "published_at": "2026-12-09T23:02:00Z", "want_summary": False},
+                {"id": "l" * 16, "source": "FinancialJuice", "category": "속보",
+                 "title_en": "US retail sales growth outlook",
+                 "published_at": "2026-12-09T23:01:00Z", "want_summary": False},
             ]
 
             def batch(batch_rows, **kwargs):
@@ -500,7 +503,7 @@ class WireTranslationWindowTest(unittest.TestCase):
                     rows[0]["id"]: {
                         "title": "영국중앙은행은 금리 동결을 검토",
                         "headline_keyword": "금리 동결 검토",
-                        "subject": "인도중앙은행",
+                        "subject": "영국중앙은행",
                         "provider": "gemini",
                         "translated_at": now.isoformat(),
                     },
@@ -517,8 +520,9 @@ class WireTranslationWindowTest(unittest.TestCase):
                 self.assertEqual(len(texts), 1)
                 google_calls.append(texts[0])
                 translations = {
-                    rows[0]["title_en"]: "영국중앙은행은 금리 동결을 검토",
+                    rows[0]["title_en"]: "영국중앙은행은 금리 동결을 검토했다.",
                     rows[2]["title_en"]: "미국 국채 수익률은 하락했다.",
+                    rows[3]["title_en"]: "미국 소매판매 증가 전망",
                 }
                 return [translations[texts[0]]], "google"
 
@@ -540,13 +544,18 @@ class WireTranslationWindowTest(unittest.TestCase):
                 econ_path=Path(tmp) / "no-econ.json",
             )
             saved = {row["id"]: row for row in uploads[0]["items"]}
-            self.assertEqual(result["new"], 2)
-            self.assertEqual(set(saved), {rows[1]["id"], rows[2]["id"]})
-            self.assertNotIn(rows[0]["id"], saved)
+            self.assertEqual(result["new"], 3)
+            self.assertEqual(set(saved), {rows[0]["id"], rows[1]["id"], rows[2]["id"]})
+            self.assertNotIn(rows[3]["id"], saved)
+            self.assertEqual(saved[rows[0]["id"]]["translation_provider"], "google")
+            self.assertEqual(saved[rows[0]["id"]]["headline_keyword"], "금리 동결 검토")
+            self.assertEqual(saved[rows[0]["id"]]["wire_subject"], "영국중앙은행")
             self.assertEqual(saved[rows[1]["id"]]["translation_provider"], "gemini")
             self.assertEqual(saved[rows[2]["id"]]["translation_provider"], "google")
             self.assertEqual(saved[rows[2]["id"]]["headline_keyword"], "국채 수익률 하락")
-            self.assertEqual(set(google_calls), {rows[0]["title_en"], rows[2]["title_en"]})
+            self.assertEqual(set(google_calls), {
+                rows[0]["title_en"], rows[2]["title_en"], rows[3]["title_en"]
+            })
             self.assertEqual(keyword_calls, [[rows[2]["id"]]])
 
     def test_wire_titles_without_da_are_not_published_even_if_both_translators_return_them(self):
