@@ -85,7 +85,7 @@ class CollectorTest(unittest.TestCase):
 
         def google_translator(texts):
             self.sent.append(list(texts))
-            return ["번역: " + t for t in texts], "google"
+            return ["번역: " + t + "했다." for t in texts], "google"
         return job.run(now, collector=lambda n: [dict(r) for r in rows], wire_translator=google_translator,
                        upload=lambda payload, key: self.uploads.append(payload), state_path=self.state)
 
@@ -250,7 +250,7 @@ class GlobalIndicatorReleaseFilterTests(unittest.TestCase):
         def google_one_at_a_time(texts):
             self.assertEqual(len(texts), 1)
             calls.append(texts[0])
-            return ["번역: " + texts[0]], "google"
+            return ["번역: " + texts[0] + "했다."], "google"
         state_path = Path(tempfile.mkdtemp()) / "state.json"
         result = job.run(
             NOW, collector=lambda now: job.parse_feed(raw, "FinancialJuice", "속보", "rules", now),
