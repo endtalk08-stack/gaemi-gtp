@@ -579,23 +579,22 @@ def generate_gemini_wire_keywords(rows, *, state, now, state_path=STATE_PATH,
         batch = rows[offset:offset + GEMINI_BATCH_SIZE]
         input_items = [{"id": row["id"], "title": row["title_en"]} for row in batch]
         title_instruction = (
-            "영어 제목의 사실, 고유명사, 숫자를 유지해 자연스러운 한국어 title로 번역해. "
-            "기업명과 사람 이름은 반드시 통용되는 한글 명칭 또는 한글 음역으로 표기하고 영문 철자를 남기지 마. "
-            "기관명도 통용되는 한국어 명칭을 사용해. 원문의 핵심 사실을 빠짐없이 포함해. "
-            "모든 제목은 주어에 '은/는/이/가'를 붙인 자연스러운 완결형 한국어 기사체로 작성해. "
+            "영어 제목의 사실, 고유명사, 숫자를 유지해 자연스러운 한국어 title로 번역하세요. "
+            "기업명과 사람 이름은 반드시 통용되는 한글 명칭 또는 한글 음역으로 표기하고 영문 철자를 남기지 마세요. "
+            "기관명도 통용되는 한국어 명칭을 사용하세요. "
             if translate_titles else
-            "영어 제목을 번역하지 마. title 필드에는 입력의 영어 title을 글자 그대로 복사해. "
+            "영어 제목을 번역하지 마세요. title 필드에는 입력의 영어 title을 글자 그대로 복사하세요. "
         )
         prompt = title_instruction + (
-            "headline_keyword는 헤드라인에 쓸 수 있도록 해당 제목의 핵심 사실을 짧은 한국어 문구 하나로 요약해. "
-            "검토, 전망, 발언, 확정 등 제목의 표현을 유지하고 새로운 정보나 해석을 추가하지 마. "
-            "요약할 구체적인 사실이 없으면 headline_keyword는 빈 문자열로 반환해. "
-            "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환해. "
-            "각 항목에 subject 필드도 추가해. 원문 제목에서 핵심 행동을 한 사람, 기관, 회사 또는 국가가 명시되면 짧은 한국어 이름을 넣어. "
-            "발언 기사에서는 실제 발언자를, 발표·개최 기사에서는 발표하거나 개최한 주체를 넣어. "
-            "바킨이 트럼프 측근에 대해 말했다면 바킨 연은 총재, 미 상원 세출위원회가 청문회를 열면 미 상원 세출위원회야. "
-            "베이커 휴즈가 시추기 수를 발표하면 베이커 휴즈야. 기사에 언급됐다는 이유만으로 주체로 정하지 마. "
-            "행위 주체가 원문에서 확인되지 않으면 subject는 빈 문자열로 반환해. title과 headline_keyword는 위 지시대로 작성해. "
+            "headline_keyword는 헤드라인에 쓸 수 있도록 해당 제목의 핵심 사실을 짧은 한국어 문구 하나로 요약하세요. "
+            "검토, 전망, 발언, 확정 등 제목의 표현을 유지하고 새로운 정보나 해석을 추가하지 마세요. "
+            "요약할 구체적인 사실이 없으면 headline_keyword는 빈 문자열로 반환하세요. "
+            "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환하세요. "
+            "각 항목에 subject 필드도 추가하세요. "
+            "원문 제목에서 핵심 행동을 한 사람, 기관, 회사 또는 국가가 명시되면 짧은 한국어 이름을 넣으세요. "
+            "발언 기사에서는 실제 발언자를, 발표·개최 기사에서는 발표하거나 개최한 주체를 넣으세요. "
+            "기사에 언급됐다는 이유만으로 주체로 정하지 마세요. "
+            "행위 주체가 원문에서 확인되지 않으면 subject는 빈 문자열로 반환하세요. "
             "입력=" + json.dumps({"items": input_items}, ensure_ascii=False, separators=(",", ":"))
         )
         reservation, blocked_reason = _reserve_gemini_request(state, now, prompt, state_path)
@@ -744,6 +743,15 @@ def wire_translation_allowed(row, now):
     return published_utc <= now_utc and now_utc - published_utc <= WIRE_MAX_TRANSLATION_LAG
 
 
+_WIRE_TITLE_TRAILING_PUNCTUATION = re.compile(r"""[\\s"'“”‘’「」『』【】)\\]}.,!?…:;。！？]+$""")
+
+
+def wire_title_ends_with_da(title):
+    """True when a translated wire headline ends as a complete Korean sentence."""
+    normalized = _WIRE_TITLE_TRAILING_PUNCTUATION.sub("", clean(title or ""))
+    return normalized.endswith("다")
+
+
 def run(now=None, *, collector=collect, translator=translate, wire_translator=translate_google_only,
         keyword_translator=None, wire_batch_translator=None, upload=upload_json, state_path=STATE_PATH,
         page_fetcher=fetch, econ_path=ECON_STATE_PATH):
@@ -820,6 +828,8 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
 
     wire_results, wire_keywords = {}, {}
     keyword_provider = "none"
+    gemini_title_retry_count = 0
+    rejected_wire_title_count = 0
     if wire_texts:
         wire_providers, wire_errors = [], []
         if wire_batch_translator is not None:
@@ -833,8 +843,15 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
                     wire_providers.append(keyword_provider)
             except Exception as exc:
                 errors.append("wire_batch=" + type(exc).__name__)
-        # Google continues processing the titles for which Gemini returned no result.
+        # A Gemini translation without the requested Korean sentence ending is retried
+        # through the existing Google fallback instead of being published as-is.
         for row in wire_fresh:
+            generated = wire_results.get(row["id"])
+            if generated and not wire_title_ends_with_da(generated.get("title")):
+                wire_results.pop(row["id"], None)
+                wire_keywords.pop(row["id"], None)
+                gemini_title_retry_count += 1
+        # Google continues processing titles with no valid Gemini result.
             if row["id"] in wire_results:
                 continue
             try:
@@ -849,6 +866,16 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
                 wire_providers.append(str(item_provider or "google"))
             except Exception as exc:
                 wire_errors.append(str(exc) or type(exc).__name__)
+        # Final publication gate applies equally to Gemini and Google translations.
+        for row in wire_fresh:
+            translated = wire_results.get(row["id"])
+            if translated and not wire_title_ends_with_da(translated.get("title")):
+                wire_results.pop(row["id"], None)
+                wire_keywords.pop(row["id"], None)
+                rejected_wire_title_count += 1
+        if gemini_title_retry_count or rejected_wire_title_count:
+            print("[us-macro-news] wire_title_ending_filter gemini_retry=%d rejected=%d" % (
+                gemini_title_retry_count, rejected_wire_title_count), flush=True)
         wire_provider = "+".join(dict.fromkeys(wire_providers)) if wire_providers else "none"
         wire_ok = bool(wire_results)
         if wire_errors:
