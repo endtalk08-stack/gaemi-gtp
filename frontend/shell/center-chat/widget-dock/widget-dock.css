@@ -658,3 +658,34 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
   height: 100%;
 }
 .central-widget-card--market-ticker > .central-widget-card__close--overlay { z-index: 5; }
+
+/* Match the site's market change colors using TradingView's public theme tokens. */
+.central-widget-card--tv-mini,
+.central-widget-card--tv-nasdaq-cfd,
+.central-widget-card--market-ticker {
+  --tv-widget-positive-color: #ff4d67;
+  --tv-widget-negative-color: #3b82f6;
+  --tv-widget-positive-area-top-color: rgba(255, 77, 103, .22);
+  --tv-widget-positive-area-bottom-color: rgba(255, 77, 103, 0);
+  --tv-widget-negative-area-top-color: rgba(59, 130, 246, .22);
+  --tv-widget-negative-area-bottom-color: rgba(59, 130, 246, 0);
+}
+[data-portable-widget-slot] > .central-widget-card--tv-nasdaq-cfd {
+  grid-column: 1 / -1;
+  grid-row: auto;
+  width: 100%;
+}
+
+/* Keep the restored large chart's 150px frame and native quote/chart layout. */
+.central-widget-card--tv-nasdaq-cfd > [data-tv-chart-host] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 174px;
+}
+.central-widget-card--tv-nasdaq-cfd tv-mini-chart {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

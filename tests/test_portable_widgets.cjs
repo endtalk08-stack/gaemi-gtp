@@ -170,10 +170,10 @@ test('embedded gaemiGTP market sidebar has no tabs; left widgets stack and resto
 
 test('plugin widgets add to their designated slots without switching away from the plugin or center view', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /catalog\.js\?v=20261212-market-ticker/);
+  assert.match(html, /catalog\.js\?v=20261212-nasdaq-cfd-colors/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
-  assert.match(html, /widget-dock\.js\?v=20261212-market-ticker-v3/);
-  assert.match(html, /widget-dock\.css\?v=20261212-market-ticker-v4/);
+  assert.match(html, /widget-dock\.js\?v=20261212-nasdaq-cfd-colors-v2/);
+  assert.match(html, /widget-dock\.css\?v=20261212-nasdaq-cfd-colors-v2/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -446,7 +446,7 @@ test('daily TradingView chart hides its top-left legend while preserving chart c
   assert.match(mount, /allow_symbol_change:\s*true/);
   assert.doesNotMatch(mount, /fetch\s*\(|\/market\/nas100-chart-quote/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /widget-dock\.js\?v=20261212-market-ticker-v3/);
+  assert.match(html, /widget-dock\.js\?v=20261212-nasdaq-cfd-colors-v2/);
 });
 
 
@@ -498,7 +498,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   assert.match(marketSidebar, /const rankingVisible = /);
   assert.match(html, /market-sidebar\.css\?v=20261209-news-columns-v1/);
   assert.match(html, /market-sidebar\.js\?v=20261209-news-columns-v1/);
-  assert.match(html, /widget-dock\.js\?v=20261212-market-ticker-v3/);
+  assert.match(html, /widget-dock\.js\?v=20261212-nasdaq-cfd-colors-v2/);
   secondDom.window.close();
 });
 
@@ -935,4 +935,26 @@ test('market ticker is an independent center plugin with nine 24-hour symbols', 
   assert.ok(!widget.hasAttribute('hide-logo'));
   dock.remove('market-ticker-tape');
   assert.equal(w.document.querySelector('tv-ticker-tape'),null);
+});
+
+test('restored large Nasdaq CFD chart is independent of the USDT mini chart and ticker', t => {
+  const dom = new JSDOM(readFileSync('frontend/index.html','utf8'), {url:'https://example.test',runScripts:'outside-only'});
+  const w=dom.window; t.after(()=>dom.window.close()); w.setInterval=()=>0; w.fetch=async()=>({ok:false});
+  w.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1','true');
+  w.eval(readFileSync('frontend/widgets/catalog/catalog.js','utf8'));
+  w.eval(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js','utf8'));
+  const dock=w.GaemiGTPWidgetDock; dock.initialize();
+  assert.equal(dock.add('nasdaq-chart'), true);
+  assert.equal(dock.add('nasdaq-cfd-chart'), true);
+  assert.equal(dock.add('market-ticker-tape'), true);
+  const card=w.document.querySelector('[data-central-widget-id="nasdaq-cfd-chart"]');
+  assert.equal(dock.getPlacement('nasdaq-cfd-chart'),'left');
+  assert.equal(card.querySelector('tv-mini-chart').getAttribute('symbol'),'FOREXCOM:NSXUSD');
+  assert.equal(w.document.querySelector('[data-central-widget-id="nasdaq-chart"] tv-mini-chart').getAttribute('symbol'),'MEXC:NAS100USDT.P');
+  assert.equal(w.document.querySelector('tv-ticker-tape').getAttribute('symbols').split(',').length,9);
+  dock.remove('nasdaq-cfd-chart');
+  assert.ok(w.document.querySelector('[data-central-widget-id="nasdaq-chart"] tv-mini-chart'));
+  const css=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8');
+  assert.match(css,/--tv-widget-positive-color: #ff4d67/);
+  assert.match(css,/--tv-widget-negative-color: #3b82f6/);
 });
