@@ -561,9 +561,6 @@ def _parse_gemini_wire_output(output, expected_ids):
         keyword = clean(entry.get("headline_keyword") or "").lstrip("#").strip()
         if row_id in expected_ids and title and row_id not in result:
             result[row_id] = {"title": title[:200], "headline_keyword": keyword[:60]}
-            subject = entry.get("subject")
-            if isinstance(subject, str) and clean(subject):
-                result[row_id]["subject"] = clean(subject)[:32]
     return result
 
 
@@ -587,14 +584,10 @@ def generate_gemini_wire_keywords(rows, *, state, now, state_path=STATE_PATH,
         )
         prompt = title_instruction + (
             "headline_keyword는 헤드라인에 쓸 수 있도록 해당 제목의 핵심 사실을 짧은 한국어 문구 하나로 요약하세요. "
+            "핵심 행위 주체는 필요한 경우 한 번만 포함하세요. "
             "검토, 전망, 발언, 확정 등 제목의 표현을 유지하고 새로운 정보나 해석을 추가하지 마세요. "
             "요약할 구체적인 사실이 없으면 headline_keyword는 빈 문자열로 반환하세요. "
             "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환하세요. "
-            "각 항목에 subject 필드도 추가하세요. "
-            "원문 제목에서 핵심 행동을 한 사람, 기관, 회사 또는 국가가 명시되면 짧은 한국어 이름을 넣으세요. "
-            "발언 기사에서는 실제 발언자를, 발표·개최 기사에서는 발표하거나 개최한 주체를 넣으세요. "
-            "기사에 언급됐다는 이유만으로 주체로 정하지 마세요. "
-            "행위 주체가 원문에서 확인되지 않으면 subject는 빈 문자열로 반환하세요. "
             "입력=" + json.dumps({"items": input_items}, ensure_ascii=False, separators=(",", ":"))
         )
         reservation, blocked_reason = _reserve_gemini_request(state, now, prompt, state_path)
@@ -624,8 +617,6 @@ def generate_gemini_wire_keywords(rows, *, state, now, state_path=STATE_PATH,
                     "headline_keyword": generated["headline_keyword"],
                     "provider": "gemini",
                 }
-                if generated.get("subject"):
-                    results[row["id"]]["subject"] = generated["subject"]
                 if translate_titles:
                     results[row["id"]]["translated_at"] = completed_at
             providers.append("gemini")
@@ -849,7 +840,7 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
             generated = wire_results.get(row["id"])
             if generated and not wire_title_ends_with_da(generated.get("title")):
                 wire_results.pop(row["id"], None)
-                # Keep Gemini's keyword/subject if the Google title fallback succeeds.
+                # Keep Gemini's keyword if the Google title fallback succeeds.
                 gemini_title_retry_count += 1
         # Google continues processing titles with no valid Gemini result.
         for row in wire_fresh:
@@ -921,8 +912,6 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
             if generated_keyword:
                 row["headline_keyword"] = clean(generated_keyword)[:60]
                 row["headline_keyword_generated_at"] = now.isoformat()
-                if generated.get("subject"):
-                    row["wire_subject"] = clean(generated["subject"])[:32]
 
     published_wire = [row for row in wire_fresh if row["id"] in wire_results]
     published_fresh = (other_fresh if other_ok else []) + published_wire
