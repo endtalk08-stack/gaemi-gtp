@@ -676,13 +676,18 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
   width: 100%;
 }
 
-/* Keep the restored large chart's 150px frame and native quote/chart layout. */
+/* Match two 86px market cards plus their 8px gap. */
+.central-widget-card--tv-nasdaq-cfd {
+  height: 180px;
+  min-height: 180px;
+  box-sizing: border-box;
+}
 .central-widget-card--tv-nasdaq-cfd > [data-tv-chart-host] {
   position: absolute;
   top: 0;
   left: 0;
   width: 100%;
-  height: 174px;
+  height: 204px;
 }
 .central-widget-card--tv-nasdaq-cfd tv-mini-chart {
   display: block;
