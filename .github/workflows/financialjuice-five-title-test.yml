@@ -12,7 +12,7 @@ jobs:
   test-five-titles:
     runs-on: ubuntu-latest
     env:
-      GEMINI_API_KEY: \${{ secrets.GEMINI_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - name: Test exact production title prompt on five different headline types
