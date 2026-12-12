@@ -12,8 +12,10 @@
     'nasdaq-chart': 'MEXC:NAS100USDT.P',
     'treasury-10y-chart': 'HIP3PARA:10YUSDC.P',
     'semiconductor-chart': 'BYBIT:SOXXUSDT.P',
-    'skhynix-chart': null, // retained in widget order; rendered by the Bitget data widget
   });
+  // SK Hynix remains in the mini-chart placement order, but is rendered by the Bitget adapter.
+  const MINI_CHART_ORDER = Object.freeze([...Object.keys(MINI_CHARTS), 'skhynix-chart']);
+  const isMiniChart = id => MINI_CHART_ORDER.includes(id);
   const TICKER_SYMBOLS = [
     'MEXC:NAS100USDT.P', 'MEXC:SP500USDT.P', 'BYBIT:SOXXUSDT.P',
     'HIP3PARA:30YUSDC.P', 'BYBIT:CLUSDT.P', 'BINANCE:SKHYNIXUSDT.P',
@@ -172,11 +174,11 @@
       }
     }
 
-    const miniOrder = Object.keys(MINI_CHARTS);
-    const before = MINI_CHARTS[id] && where !== 'center'
-      ? Array.from(target.children).find(child => child !== card && (!MINI_CHARTS[child.dataset.centralWidgetId] || miniOrder.indexOf(child.dataset.centralWidgetId) > miniOrder.indexOf(id))) || null
+    const miniOrder = MINI_CHART_ORDER;
+    const before = isMiniChart(id) && where !== 'center'
+      ? Array.from(target.children).find(child => child !== card && (!isMiniChart(child.dataset.centralWidgetId) || miniOrder.indexOf(child.dataset.centralWidgetId) > miniOrder.indexOf(id))) || null
       : id === 'daily-chart' && where === 'right'
-      ? Array.from(target.children).find(child => child !== card && !MINI_CHARTS[child.dataset.centralWidgetId]) || null
+      ? Array.from(target.children).find(child => child !== card && !isMiniChart(child.dataset.centralWidgetId)) || null
       : id === 'daily-chart' && beforeId !== id && cards.get(beforeId)?.parentElement === target
         ? cards.get(beforeId) : null;
     // Where available, an atomic DOM move preserves the embedded iframe's browsing context.
@@ -189,7 +191,7 @@
     // Persist DOM order, without mutating the saved order during initial rendering.
     if (!restoring) {
       activeIds = activeIds.filter(widgetId => widgetId !== id);
-      if (before) activeIds.splice(Math.max(0, activeIds.indexOf(MINI_CHARTS[id] ? before.dataset.centralWidgetId : beforeId)), 0, id);
+      if (before) activeIds.splice(Math.max(0, activeIds.indexOf(isMiniChart(id) ? before.dataset.centralWidgetId : beforeId)), 0, id);
       else activeIds.push(id);
     }
     if (id === 'daily-chart') applyDailySize(card);

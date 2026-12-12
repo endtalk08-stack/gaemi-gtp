@@ -224,6 +224,7 @@
     const item = state[id];
     if (item.historyBusy) return;
     item.historyBusy = true;
+    item.historyAt = Date.now();
     try {
       const symbol = SPECS[id].symbol;
       const query = 'productType=USDT-FUTURES&symbol=' + encodeURIComponent(symbol) + '&granularity=1m&limit=60';
