@@ -185,29 +185,41 @@ test('FinancialJuice detail keeps the translated title and shows AI keyword as r
 });
 
 
-test('headline widget mixes article keywords in time order and displays only the text', async () => {
+test('upper headline keeps wire and market/industry only; lower headline uses own stock keywords only', async () => {
   const stamp = seconds => new Date(Date.now() - seconds * 1000).toISOString();
-  let rendered;
-  const box = {
+  let renderedTop;
+  let renderedBottom;
+  const makeBox = setter => ({
     classList: { add() {} }, querySelectorAll: () => [], querySelector: () => null,
-    appendChild: element => { rendered = element.textContent; }
-  };
+    appendChild: element => { setter(element.textContent); }
+  });
+  const topBox = makeBox(value => { renderedTop = value; });
+  const bottomBox = makeBox(value => { renderedBottom = value; });
+  const requested = [];
   const window = {
     addEventListener() {},
     GaemiGTPNewsWidget: {
       loadRelatedRankingNames: async () => {},
-      relatedStockName: symbol => symbol === 'DIS' ? '디즈니' : ''
+      relatedStockName: symbol => ({
+        DIS: '디즈니', AAPL: '애플', NVDA: '엔비디아', TSLA: '테슬라'
+      })[symbol] || ''
     },
     GaemiGTPUsMacroNews: {
       load: async () => {},
       newsItems: () => [
-        { source: '개미지티피', keyword: '재정수지 예상 상회', published_at: stamp(3) },
-        { source: '개미지티피', title: '키워드 없는 자체뉴스', published_at: stamp(1) },
-        { source: 'FinancialJuice', keyword: '외신 중복', published_at: stamp(1) }
+        { source: '개미지티피', category: '지표', keyword: '재정수지 예상 상회', published_at: stamp(3) },
+        { source: '개미지티피', category: '실적', tickers: ['$TSLA'], title: '키워드 없는 자체뉴스', published_at: stamp(1) },
+        { source: 'FinancialJuice', category: '속보', keyword: '외신 중복', published_at: stamp(1) }
       ]
     },
     GaemiGTPUsNewsAi: {
       load: async () => {},
+      ownTag: (category, issues) => {
+        const tags = Array.isArray(issues) ? issues.map(value => String(value).replace(/^#/, '')) : [];
+        if (category === '투자의견') return tags.find(tag => /목표주가|투자의견/.test(tag)) || tags[0] || '';
+        if (category === '실적') return tags.find(tag => /^EPS\s*예상치|^매출\s*예상치|^실적\s*예상치/.test(tag)) || tags[0] || '';
+        return '';
+      },
       newsItems: () => [
         { source: '개미지티피', ai: { market: true, asset: 'dxy', name: '달러 인덱스' }, markets: ['달러'], issues: ['#중동 긴장 완화 기대와 유가 급락으로 하락'], published_at: stamp(7) },
         { source: '개미지티피', ai: { market: true, asset: 'gold', name: '금' }, markets: ['금'], issues: ['#금리 인하 기대로 상승'], published_at: stamp(8) },
@@ -215,28 +227,47 @@ test('headline widget mixes article keywords in time order and displays only the
         { source: '개미지티피', ai: { market: true, asset: 'sp500' }, markets: ['S&P500'], issues: ['#반도체 주 반등으로 상승'], published_at: stamp(6) },
         { source: '개미지티피', ai: { market: true }, markets: ['금'], issues: ['#안전자산 수요'], published_at: stamp(4) },
         { source: '개미지티피', ai: { market: true }, markets: ['반도체'], issues: ['#반도체 투자 확대'], published_at: stamp(2) },
-        { source: '개미지티피', tickers: ['$DIS'], issues: ['#목표주가 상향'], published_at: stamp(5) }
+        { source: '개미지티피', category: '투자의견', tickers: ['$DIS'], issues: ['#목표주가 상향'], published_at: stamp(5) },
+        { source: '개미지티피', category: '실적', tickers: ['$AAPL'], keyword: '실적 발표',
+          issues: ['EPS 예상치 7.3% 상회'], published_at: stamp(10) },
+        { source: '개미지티피', category: '제품', tickers: ['$NVDA'], keyword: '엔비디아 신제품 공개',
+          ai: { headline_keyword: '신제품 공개' }, issues: ['#신제품'], published_at: stamp(11) },
+        { source: '개미지티피', category: '움직임', tickers: ['$TSLA'],
+          ai: { name: '테슬라', headline_keyword: '로보택시 일정 지연' },
+          issues: ['#로보택시 일정 지연'], published_at: stamp(12) }
       ]
     }
   };
   runInNewContext(readFileSync(new URL('../frontend/widgets/headlines/headlines.js', import.meta.url), 'utf8'), {
     window, document: {
-      readyState: 'loading', addEventListener() {}, querySelector: () => box,
+      readyState: 'loading', addEventListener() {},
+      querySelector: selector => selector.includes('securities-caption') ? bottomBox : topBox,
       createElement: () => ({ classList: { remove() {} }, scrollWidth: 0 })
     },
-    fetch: async () => ({ ok: true, json: async () => ({
-      items: [{ title: '한미 협의 재개', source: '속보', published_at: stamp(1) }]
-    }) }),
+    fetch: async path => {
+      requested.push(path);
+      return { ok: true, json: async () => ({
+        items: [{ title: '한미 협의 재개', source: '속보', published_at: stamp(1) }]
+      }) };
+    },
     requestAnimationFrame() {}, setInterval() {}, setTimeout() {}, clearTimeout() {}
   });
   await window.GaemiGTPHeadlines.load();
   assert.deepEqual(Array.from(window.GaemiGTPHeadlines.items(), item => item.title), [
-    '한미 협의 재개', '반도체 투자 확대', '재정수지 예상 상회', '금 안전자산 수요', '디즈니 목표주가 상향', 'S&P500 반도체 주 반등으로 상승',
-    '달러 인덱스 중동 긴장 완화 기대와 유가 급락으로 하락', '금 금리 인하 기대로 상승', '나스닥 반도체주 반등으로 상승'
+    '한미 협의 재개', '반도체 투자 확대', '재정수지 예상 상회', '금 안전자산 수요',
+    'S&P500 반도체 주 반등으로 상승',
+    '달러 인덱스 중동 긴장 완화 기대와 유가 급락으로 하락',
+    '금 금리 인하 기대로 상승', '나스닥 반도체주 반등으로 상승'
   ]);
-  assert.equal(rendered, '한미 협의 재개');
+  assert.deepEqual(Array.from(window.GaemiGTPHeadlines.securitiesItems(), item => item.title), [
+    '디즈니 목표주가 상향', '애플 EPS 예상치 7.3% 상회',
+    '엔비디아 신제품 공개', '테슬라 로보택시 일정 지연'
+  ]);
+  assert.ok(!requested.includes('/news/securities-headlines'), 'the lower ticker no longer requests Google RSS headlines');
+  assert.deepEqual(requested, ['/news/headlines']);
+  assert.equal(renderedTop, '한미 협의 재개');
+  assert.equal(renderedBottom, '디즈니 목표주가 상향');
 });
-
 
 test('own dividend changes reach the matching stock and own crude inventory reaches WTI', async () => {
   const published_at = new Date(now - 60000).toISOString();
