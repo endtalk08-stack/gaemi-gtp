@@ -138,7 +138,8 @@ jobs:
           print("TOTAL_TOKENS=" + str(usage.get("totalTokenCount", "")), flush=True)
           print("PROMPT=" + prompt_instruction, flush=True)
           for row in items:
-              print("\\n[" + row["category"] + "]", flush=True)
+              print("", flush=True)
+              print("[" + row["category"] + "]", flush=True)
               print("원문: " + row["title"], flush=True)
               print("결과: " + by_id[row["id"]], flush=True)
               print("게시시각: " + row["published_at"], flush=True)
