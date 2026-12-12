@@ -100,7 +100,7 @@ jobs:
                   "category": "기업 공시·인수합병",
                   "title": "SpaceX discontinues evaluation of potential combination with Tesla; companies unable to reach agreement on price and other terms - SEC Filing",
                   "published_at": "2026-12-07 12:29 UTC",
-                  "url": "https://beta.financialjuice.com/news/7kTBD1/spacex-discontinues-evaluation-of-potential-combination-with-tesla",
+                  "url": "https://beta.financialjuice.com/news/2C9rfK/spacex-discontinues-evaluation-of-potential-combination-with-tesla-companies",
               },
               {
                   "id": "technology_launch",
@@ -108,6 +108,13 @@ jobs:
                   "title": "Google launches intelligent eyewear, available for sale now",
                   "published_at": "2026-12-10 14:04 UTC",
                   "url": "https://beta.financialjuice.com/news/07bxNO/google-launches-intelligent-eyewear-available-for-sale-now",
+              },
+              {
+                  "id": "clinical_trial",
+                  "category": "바이오·임상시험",
+                  "title": "Lilly's Retatrutide beats Zepbound in Phase 3 weight-loss trial: 50.0% vs 32.7% exit obesity, discontinuations 7.9% vs 3.9%; FDA filing by Q1 2027",
+                  "published_at": "2026-12-07 11:30 UTC",
+                  "url": "https://beta.financialjuice.com/news/1WOTea/lillys-retatrutide-beats-zepbound-in-phase-3-weight-loss-trial-50-0-vs-32-7-exit",
               },
           ]
 
