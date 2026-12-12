@@ -155,10 +155,12 @@ test('FinancialJuice detail keeps the translated title and shows AI keyword as r
     title: '연준 월러 이사: 금리 인하 전 물가 하락세가 지속되는지 확인 필요',
     headline_keyword: '금리 인하 전 물가 하락세 확인 필요',
   };
+  const duplicateSaudi = { ...macroRow, id: '7'.repeat(16), title_en: 'Saudi Arabia has not confirmed Houthi claim', title: '사우디아라비아는 후티 주장을 확인하지 않았다.', wire_subject: '사우디아라비아', headline_keyword: '사우디, 후티 주장 미확인' };
+  const duplicateTrump = { ...macroRow, id: '8'.repeat(16), title_en: 'Donald Trump criticises Zelensky for obstructing peace talks', title: '도널드 트럼프는 젤렌스키의 평화 회담 방해를 비난했다.', wire_subject: '도널드 트럼프', headline_keyword: '트럼프, 젤렌스키의 평화 회담 방해 비난' };
   const items = [
     macroRow, hearing, { ...hearing, id: 'd'.repeat(16), headline_keyword: hearing.title }, waller,
     { ...waller, id: '9'.repeat(16), title: '월러 연준 이사: 4분기 성장률 전망',
-      wire_subject: '연준 월러 이사', headline_keyword: '월러 연준 이사, 4분기 성장률 전망' },
+      wire_subject: '연준 월러 이사', headline_keyword: '월러 연준 이사, 4분기 성장률 전망' }, duplicateSaudi, duplicateTrump,
   ];
   const env = { DATA_R2: { get: async key => {
     if (key === 'news/stocks/us/MACROFEED.json') {
@@ -168,20 +170,22 @@ test('FinancialJuice detail keeps the translated title and shows AI keyword as r
   } } };
   const response = await getMacroNews({ env });
   const data = await response.json();
-  assert.equal(data.items.length, 5);
+  assert.equal(data.items.length, 7);
   assert.equal(data.items[0].title, macroRow.title);
   assert.equal(data.items[0].category, '속보');
-  assert.deepEqual(data.items[0].issues, ['바킨 연은 총재, 트럼프 측근 이메일 수신 부인']);
+  assert.deepEqual(data.items[0].issues, ['트럼프 측근 이메일 수신 부인']);
   assert.equal(data.items[0].keyword, '트럼프 측근 이메일 수신 부인');
   assert.equal(data.items[0].translated_at, macroRow.translated_at);
 
   assert.deepEqual(data.items.find(i => i.id === 'macro:' + hearing.id).issues,
-    ['미 상원 세출위원회, 12월 17일 AI 청문회 개최']);
+    ['12월 17일 AI 청문회 개최']);
   assert.deepEqual(data.items.find(i => i.id === 'macro:' + 'd'.repeat(16)).issues, [hearing.title]);
   assert.deepEqual(data.items.find(i => i.id === 'macro:' + waller.id).issues,
-    ['연준 월러 이사, 금리 인하 전 물가 하락세 확인 필요']);
+    ['금리 인하 전 물가 하락세 확인 필요']);
   assert.deepEqual(cleanHeadlines(items, now).map(item => item.title), data.items.map(item => item.issues[0]));
-  assert.equal(data.items.at(-1).issues[0], '월러 연준 이사, 4분기 성장률 전망');
+  assert.equal(data.items.find(i => i.id === 'macro:' + '9'.repeat(16)).issues[0], '월러 연준 이사, 4분기 성장률 전망');
+  assert.deepEqual(data.items.find(i => i.id === 'macro:' + duplicateSaudi.id).issues, [duplicateSaudi.headline_keyword]);
+  assert.deepEqual(data.items.find(i => i.id === 'macro:' + duplicateTrump.id).issues, [duplicateTrump.headline_keyword]);
 });
 
 
