@@ -13,6 +13,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+# Gateway jobs run from /run; explicitly add the deployed application root.
+sys.path.insert(0, "/opt/gaemigtp-news/app")
+
 import backend.us_macro_news as job
 
 ROWS = [
