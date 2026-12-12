@@ -992,6 +992,8 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
   const intervals = [];
   w.setInterval = (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; };
   w.clearInterval = () => {};
+  const fixedNow = Date.UTC(2026, 11, 11, 23, 59); // 2026-12-12 08:59 KST, one minute before reset.
+  w.Date.now = () => fixedNow;
   const requests = [];
   let candleFetches = 0;
   const candleStart = Math.floor(Date.now() / 300000) * 300000 - 59 * 300000;
@@ -1021,6 +1023,14 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
       };
     }
     if (parsed.pathname.endsWith('/candles')) {
+      if (parsed.searchParams.has('startTime')) {
+        const sessionStart = Number(parsed.searchParams.get('startTime')) + 300000;
+        const dailyOpen = sessionStart >= Date.UTC(2026, 11, 12) ? '600' : '500';
+        return {
+          ok: true,
+          json: async () => ({ code: '00000', data: [[String(sessionStart), dailyOpen, dailyOpen, dailyOpen, dailyOpen, '0', '0']] })
+        };
+      }
       candleFetches += 1;
       const rows = candleRows.map(row => row.slice());
       if (candleFetches > 2) rows[0][4] = '170';
@@ -1068,8 +1078,15 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
   ]);
   assert.equal(subscribe.args.filter(arg => arg.topic === 'ticker').length, 2);
 
-  const candleRequests = () => requests.filter(url => url.pathname.endsWith('/candles'));
+  const candleRequests = () => requests.filter(url => url.pathname.endsWith('/candles') && !url.searchParams.has('startTime'));
+  const dailyOpenRequests = () => requests.filter(url => url.pathname.endsWith('/candles') && url.searchParams.has('startTime'));
   assert.equal(candleRequests().length, 2);
+  assert.equal(dailyOpenRequests().length, 2, 'both symbols load a fixed 09:00 Seoul session-open candle');
+  for (const url of dailyOpenRequests()) {
+    assert.equal(url.searchParams.get('granularity'), '5m');
+    assert.equal(Number(url.searchParams.get('startTime')) + 300000, Date.UTC(2026, 11, 11), 'before 09:00 KST, the active session began at the previous day 09:00 KST');
+    assert.equal(url.searchParams.get('productType'), 'USDT-FUTURES');
+  }
   for (const url of candleRequests()) {
     assert.equal(url.searchParams.get('granularity'), '5m');
     assert.equal(url.searchParams.get('limit'), '60');
@@ -1107,6 +1124,7 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
     data: [{ lastPrice: '499.0', openPrice24h: '400.0', price24hPcnt: '0.2475' }]
   });
   assert.equal(nasdaq.querySelector('[data-perp-price]').textContent, '499.0');
+  assert.equal(nasdaq.querySelector('[data-perp-change]').textContent, '-0.20%', 'the displayed change uses the 09:00 KST open, not the rolling 24-hour ticker field');
 
   const fallback = intervals.find(timer => timer.ms === 5000);
   assert.ok(fallback, 'the REST fallback timer runs every five seconds');
@@ -1119,6 +1137,21 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
   assert.ok(candleRequests().length > beforeFallback, 'stale kline WebSocket data triggers REST candle refresh');
   assert.ok(requests.filter(url => url.pathname.endsWith('/ticker')).length > beforeTickerFallback, 'stale ticker WebSocket data triggers REST quote refresh');
   assert.notEqual(line.getAttribute('d'), after, 'REST fallback replaces the stale WebSocket candle in the plotted series');
+  w.Date.now = () => fixedNow + 60000; // 09:00 KST: begin the next Seoul session.
+  ws.push({
+    arg: { instType: 'usdt-futures', topic: 'ticker', symbol: 'NDX100USDT' },
+    action: 'update', ts: String(Date.now()), data: [{ lastPrice: '499.0' }]
+  });
+  ws.push({
+    arg: { instType: 'usdt-futures', topic: 'ticker', symbol: 'SKHYNIXUSDT' },
+    action: 'update', ts: String(Date.now()), data: [{ lastPrice: '160.0' }]
+  });
+  const beforeReset = dailyOpenRequests().length;
+  fallback.fn();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(dailyOpenRequests().length > beforeReset, 'the daily baseline is fetched again at 09:00 KST');
+  assert.equal(nasdaq.querySelector('[data-perp-change]').textContent, '-16.83%', 'Nasdaq percentage resets against the new 09:00 KST open');
+  assert.equal(skhynix.querySelector('[data-perp-change]').textContent, '-73.33%', 'SK Hynix percentage resets against the same 09:00 KST boundary');
   w.Date.now = realNow;
   w.dispatchEvent(new w.Event('pagehide'));
 });
