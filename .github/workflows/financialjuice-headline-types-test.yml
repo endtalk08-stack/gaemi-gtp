@@ -1,0 +1,184 @@
+name: Temporary FinancialJuice headline type translation test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/financialjuice-headline-types-test.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: financialjuice-headline-types-test
+  cancel-in-progress: false
+
+jobs:
+  test-headline-types:
+    runs-on: ubuntu-latest
+    environment: digitalocean-news-worker
+    timeout-minutes: 5
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test one concise translation prompt on ten real FinancialJuice headlines
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import urllib.error
+          import urllib.request
+
+          prompt_instruction = (
+              "영어 제목의 핵심 사실을 파악해 자연스러운 한국어 뉴스 헤드라인 한 문장으로 작성해. "
+              "기업명·인명·기관명은 통용되는 한글 명칭으로 표기하고, 숫자와 핵심 사실은 유지해. "
+              "원문에 없는 내용은 추가하지 말고, 사건에 맞는 자연스러운 서술어로 간결하게 표현해."
+          )
+
+          # Real FinancialJuice headline titles and publication dates, selected to cover different wire-news types.
+          # Analyst target-price and routine earnings items are omitted because those are handled as Alpaca own-news in this product.
+          items = [
+              {
+                  "id": "fed_speaker",
+                  "category": "연준 인사 발언",
+                  "title": "Fed's Goolsbee: It may warrant more aggressiveness as we go forward",
+                  "published_at": "2026-12-11 15:08 UTC",
+                  "url": "https://beta.financialjuice.com/news/3gVRIV/feds-goolsbee-it-may-warrant-more-aggressiveness-as-we-go-forward",
+              },
+              {
+                  "id": "government_political",
+                  "category": "정부·정치",
+                  "title": "French government survives second no-confidence motion",
+                  "published_at": "2026-12-11 10:59 UTC",
+                  "url": "https://beta.financialjuice.com/news/29F832/french-government-survives-second-no-confidence-motion",
+              },
+              {
+                  "id": "company_product",
+                  "category": "기업 서비스 출시",
+                  "title": "American Express: Amex Offers plugin launched in ChatGPT",
+                  "published_at": "2026-12-11 14:00 UTC",
+                  "url": "https://beta.financialjuice.com/news/4cP5Ai/american-express-amex-offers-plugin-launched-in-chatgpt",
+              },
+              {
+                  "id": "corporate_partnership",
+                  "category": "기업 제휴·기술 협력",
+                  "title": "Palantir and Thinking Machines Lab announce partnership for AI model training platform",
+                  "published_at": "2026-12-10 11:59 UTC",
+                  "url": "https://beta.financialjuice.com/news/1wC5iI/palantir-and-thinking-machines-lab-announce-partnership-for-ai-model-training",
+              },
+              {
+                  "id": "industrial_agreement",
+                  "category": "기업·정부 계약",
+                  "title": "Stellantis: Canada, Ontario and Unifor sign three-year agreement for Brampton assembly plant; federal government to contribute two-thirds, provincial government one-third of funding",
+                  "published_at": "2026-12-11 06:59 UTC",
+                  "url": "https://beta.financialjuice.com/news/1btcVU/stellantis-canada-ontario-and-unifor-sign-three-year-agreement-for-brampton",
+              },
+              {
+                  "id": "commodity_market",
+                  "category": "원자재·시장 가격",
+                  "title": "Brent crude futures fall 6% to $84.77/bbl",
+                  "published_at": "2026-12-11 12:25 UTC",
+                  "url": "https://beta.financialjuice.com/news/1j6ptA/brent-crude-futures-fall-6-to-84-77-bbl",
+              },
+              {
+                  "id": "energy_incident",
+                  "category": "에너지·시설 사고",
+                  "title": "Fire at Russian port of Ust-Luga put out - Authorities",
+                  "published_at": "2026-12-11 11:29 UTC",
+                  "url": "https://beta.financialjuice.com/news/4cPDmC/fire-at-russian-port-of-ust-luga-put-out-authorities",
+              },
+              {
+                  "id": "legislation",
+                  "category": "법안·규제",
+                  "title": "US House unanimously approves legislation to ban Chinese vehicles from the American market through at least 2042",
+                  "published_at": "2026-12-09 21:21 UTC",
+                  "url": "https://beta.financialjuice.com/news/483DXD/us-house-unanimously-approves-legislation-to-ban-chinese-vehicles-from-the",
+              },
+              {
+                  "id": "corporate_sec",
+                  "category": "기업 공시·인수합병",
+                  "title": "SpaceX discontinues evaluation of potential combination with Tesla; companies unable to reach agreement on price and other terms - SEC Filing",
+                  "published_at": "2026-12-07 12:29 UTC",
+                  "url": "https://beta.financialjuice.com/news/7kTBD1/spacex-discontinues-evaluation-of-potential-combination-with-tesla",
+              },
+              {
+                  "id": "technology_launch",
+                  "category": "기술·제품 출시",
+                  "title": "Google launches intelligent eyewear, available for sale now",
+                  "published_at": "2026-12-10 14:04 UTC",
+                  "url": "https://beta.financialjuice.com/news/07bxNO/google-launches-intelligent-eyewear-available-for-sale-now",
+              },
+          ]
+
+          if not os.environ.get("GEMINI_API_KEY", "").strip():
+              raise RuntimeError("GEMINI_API_KEY_missing")
+
+          prompt = prompt_instruction + (
+              "\\n\\n입력된 각 항목의 id를 유지하고 title에 한국어 헤드라인만 작성해. "
+              "최상위 JSON 객체의 items 배열로 반환하고, 번역문 외 설명은 추가하지 마. "
+              "입력=" + json.dumps(
+                  {"items": [{"id": row["id"], "title": row["title"]} for row in items]},
+                  ensure_ascii=False,
+                  separators=(",", ":"),
+              )
+          )
+
+          model = "gemini-3.1-flash-lite"
+          payload = json.dumps({
+              "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+              "generationConfig": {
+                  "temperature": 0,
+                  "maxOutputTokens": 3072,
+                  "responseMimeType": "application/json",
+              },
+          }, ensure_ascii=False).encode("utf-8")
+          request = urllib.request.Request(
+              "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
+              data=payload,
+              method="POST",
+              headers={
+                  "x-goog-api-key": os.environ["GEMINI_API_KEY"],
+                  "Content-Type": "application/json",
+                  "User-Agent": "gaemiGTP-financialjuice-headline-type-test/1.0",
+              },
+          )
+          try:
+              with urllib.request.urlopen(request, timeout=60) as response:
+                  result = json.load(response)
+          except urllib.error.HTTPError as error:
+              raise RuntimeError(
+                  "Gemini HTTP " + str(error.code) + ": " +
+                  error.read(1500).decode("utf-8", "replace")
+              ) from None
+
+          candidates = result.get("candidates") or []
+          parts = ((candidates[0].get("content") or {}).get("parts") or []) if candidates else []
+          output = "\\n".join(str(part.get("text") or "") for part in parts if part.get("text"))
+          parsed = json.loads(output)
+          translated = parsed.get("items") if isinstance(parsed, dict) else parsed
+          if not isinstance(translated, list):
+              raise RuntimeError("Gemini returned no items array")
+          by_id = {
+              str(row.get("id")): str(row.get("title") or "").strip()
+              for row in translated if isinstance(row, dict)
+          }
+          if len(by_id) != len(items) or any(not by_id.get(row["id"]) for row in items):
+              raise RuntimeError("Gemini translation output incomplete")
+
+          usage = result.get("usageMetadata") or {}
+          print("MODEL=" + model, flush=True)
+          print("GEMINI_API_CALLS=1", flush=True)
+          print("PROMPT_CHARS=" + str(len(prompt)), flush=True)
+          print("INPUT_TOKENS=" + str(usage.get("promptTokenCount", "")), flush=True)
+          print("TOTAL_TOKENS=" + str(usage.get("totalTokenCount", "")), flush=True)
+          print("PROMPT=" + prompt_instruction, flush=True)
+          for row in items:
+              print("", flush=True)
+              print("[" + row["category"] + "]", flush=True)
+              print("원문: " + row["title"], flush=True)
+              print("결과: " + by_id[row["id"]], flush=True)
+              print("게시시각: " + row["published_at"], flush=True)
+              print("원문 링크: " + row["url"], flush=True)
+          print("PRODUCTION_CODE_WRITE=NONE R2_WRITE=NONE DB_WRITE=NONE SITE_PUBLISH=NONE", flush=True)
+          PY
