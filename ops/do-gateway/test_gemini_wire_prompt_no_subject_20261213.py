@@ -1,15 +1,5 @@
 #!/usr/bin/env python3
-"""Controlled live Gemini A/B tests for removed FinancialJuice prompt instructions.
-
-A: exact concise prompt supplied by the user.
-B: A + the five subject instructions previously identified.
-C: A + the removed complete-sentence Korean news style instruction.
-D: A + the removed full-fact-preservation instruction.
-
-All variants use the same five source titles, same Gemini model, temperature and JSON mode.
-This script makes four real Gemini API requests and does not write production news, R2,
-database, quota state, or production code.
-"""
+"""One isolated Gemini request using exact deployed prompt at 2026-12-13 00:00 KST."""
 import json
 import os
 import re
@@ -39,34 +29,22 @@ ROWS = [
 ]
 
 BASE = (
-    "영어 제목의 사실, 고유명사, 숫자를 유지해 자연스러운 한국어 뉴스 기사체 title로 번역하세요.\n\n"
-    "기관명도 통용되는 한국어 명칭을 사용하세요.\n\n"
-    "headline_keyword는 헤드라인에 쓸 수 있도록 해당 제목의 핵심 사실을 짧은 한국어 문구 하나로 요약하세요.\n\n"
-    "요약할 구체적인 사실이 없으면 headline_keyword는 빈 문자열로 반환하세요.\n\n"
-    "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환하세요.\n\n"
+            "영어 제목의 사실, 고유명사, 숫자를 유지해 자연스러운 한국어 title로 번역해. "
+            "기업명과 사람 이름은 반드시 통용되는 한글 명칭 또는 한글 음역으로 표기하고 영문 철자를 남기지 마. "
+            "기관명도 통용되는 한국어 명칭을 사용해. 원문의 핵심 사실을 빠짐없이 포함해. "
+            "모든 제목은 주어에 '은/는/이/가'를 붙인 자연스러운 완결형 한국어 기사체로 작성해. "
+            "headline_keyword는 헤드라인에 쓸 수 있도록 해당 제목의 핵심 사실을 짧은 한국어 문구 하나로 요약해. "
+            "검토, 전망, 발언, 확정 등 제목의 표현을 유지하고 새로운 정보나 해석을 추가하지 마. "
+            "요약할 구체적인 사실이 없으면 headline_keyword는 빈 문자열로 반환해. "
+            "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환해. "
+            "각 항목에 subject 필드도 추가해. 원문 제목에서 핵심 행동을 한 사람, 기관, 회사 또는 국가가 명시되면 짧은 한국어 이름을 넣어. "
+            "발언 기사에서는 실제 발언자를, 발표·개최 기사에서는 발표하거나 개최한 주체를 넣어. "
+            "바킨이 트럼프 측근에 대해 말했다면 바킨 연은 총재, 미 상원 세출위원회가 청문회를 열면 미 상원 세출위원회야. "
+            "베이커 휴즈가 시추기 수를 발표하면 베이커 휴즈야. 기사에 언급됐다는 이유만으로 주체로 정하지 마. "
+            "행위 주체가 원문에서 확인되지 않으면 subject는 빈 문자열로 반환해. title과 headline_keyword는 위 지시대로 작성해. "
 )
 
-SUBJECT_FIVE = (
-    "각 항목에 subject 필드도 추가하세요.\n"
-    "원문 제목에서 핵심 행동을 한 사람, 기관, 회사 또는 국가가 명시되면 짧은 한국어 이름을 넣으세요.\n"
-    "발언 기사에서는 실제 발언자를, 발표·개최 기사에서는 발표하거나 개최한 주체를 넣으세요.\n"
-    "기사에 언급됐다는 이유만으로 주체로 정하지 마세요.\n"
-    "행위 주체가 원문에서 확인되지 않으면 subject는 빈 문자열로 반환하세요.\n\n"
-)
-
-VARIANTS = {
-    "A_user_exact_prompt": (BASE, ["id", "title", "headline_keyword"]),
-    "B_add_five_subject_rules": (BASE + SUBJECT_FIVE, ["id", "title", "headline_keyword", "subject"]),
-    "C_add_removed_complete_sentence_rule": (
-        BASE + "모든 제목은 주어에 '은/는/이/가'를 붙인 자연스러운 완결형 한국어 기사체로 작성하세요.\n\n",
-        ["id", "title", "headline_keyword"],
-    ),
-    "D_add_removed_full_fact_rule": (
-        BASE + "원문의 핵심 사실을 빠짐없이 포함하세요.\n\n",
-        ["id", "title", "headline_keyword"],
-    ),
-}
-
+VARIANTS = {"midnight_production_exact": (BASE, ["id", "title", "headline_keyword", "subject"])}
 
 def build_prompt(instruction, fields):
     payload = {
@@ -75,10 +53,7 @@ def build_prompt(instruction, fields):
             for row in ROWS
         ]
     }
-    schema_line = "각 항목에 " + ", ".join(fields) + " 필드를 포함하세요.\n"
-    if "subject" not in fields:
-        schema_line = ""
-    return instruction + schema_line + "입력=" + json.dumps(
+    return instruction + "입력=" + json.dumps(
         payload, ensure_ascii=False, separators=(",", ":")
     )
 
