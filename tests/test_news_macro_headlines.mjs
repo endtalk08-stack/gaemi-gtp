@@ -396,3 +396,24 @@ test('securities headlines exclude price-move questions and return the publisher
     { title: '코스닥 거래대금 증가', published_at },
   ]);
 });
+
+
+test('new FinancialJuice keywords already include the subject and are displayed unchanged', async () => {
+  const rows = [
+    { id: 'a'.repeat(16), source: 'FinancialJuice', category: '속보',
+      title: '사우디는 후티 반군의 주장에 대해 즉각적인 확인을 하지 않았다.',
+      headline_keyword: '사우디 후티 반군 주장 미확인',
+      headline_keyword_includes_subject: true, wire_subject: '사우디아라비아',
+      url, published_at: new Date(now - 60_000).toISOString() },
+    { id: 'b'.repeat(16), source: 'FinancialJuice', category: '속보',
+      title: '트럼프는 긴장된 통화에서 젤렌스키가 평화 회담을 방해하고 있다고 비난했다고 파이낸셜타임스가 보도했다.',
+      headline_keyword: '트럼프 젤렌스키 평화 회담 방해 비난',
+      headline_keyword_includes_subject: true, wire_subject: '도널드 트럼프',
+      url, published_at: new Date(now - 90_000).toISOString() },
+  ];
+  const env = { DATA_R2: { get: async key => key === 'news/stocks/us/MACROFEED.json'
+    ? { json: async () => ({ ok: true, items: rows }) } : null } };
+  const data = await (await getMacroNews({ env })).json();
+  assert.deepEqual(cleanHeadlines(rows, now).map(item => item.title), rows.map(row => row.headline_keyword));
+  assert.deepEqual(data.items.map(item => item.issues[0]), rows.map(row => row.headline_keyword));
+});
