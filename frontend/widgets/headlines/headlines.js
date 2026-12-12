@@ -141,7 +141,8 @@
         securitiesIndex = securities.findIndex(item => item.title === currentStockTitle);
         const securitiesBox = securitiesHost();
         if (securities.length) showSecurities();
-        else if (securitiesBox && !securitiesBox.querySelector('.hl-item')) {
+        else if (securitiesBox) {
+          securitiesBox.querySelectorAll('.hl-item').forEach(item => item.remove());
           securitiesBox.textContent = '최근 종목 헤드라인이 없습니다';
         }
         if (first && items.length) show();
