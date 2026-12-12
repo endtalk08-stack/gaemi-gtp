@@ -548,9 +548,12 @@ class GeminiWireTests(unittest.TestCase):
         self.assertEqual(results[row["id"]]["title"], output["items"][0]["title"])
         self.assertEqual(results[row["id"]]["headline_keyword"], output["items"][0]["headline_keyword"])
         prompt = seen["prompt"]
-        self.assertIn("한국 경제·금융 뉴스의 자연스러운 기사체 한국어 제목", prompt)
-        self.assertIn("원문에 없는 발언·발표 사실이나 주체를 만들어", prompt)
-        self.assertIn("번역 결과는 title 필드에만 작성해.", prompt)
+        self.assertIn(
+            "영어 제목의 사실, 고유명사, 숫자를 유지해 자연스러운 한국어 title로 번역해. "
+            "영어식 명사 나열을 피하고, 주어와 서술어가 있는 자연스러운 완결형 한국어 기사체 문장으로 번역해. ",
+            prompt,
+        )
+        self.assertNotIn("원문에 없는 발언·발표 사실이나 주체를 만들어", prompt)
         # Keep the existing keyword and subject instructions byte-for-byte unchanged.
         keyword_instruction = (
             "headline_keyword는 헤드라인에 쓸 수 있도록 해당 제목의 핵심 사실을 짧은 한국어 문구 하나로 요약해. "
