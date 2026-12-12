@@ -173,7 +173,7 @@ test('plugin widgets add to their designated slots without switching away from t
   assert.match(html, /catalog\.js\?v=20261212-nasdaq-cfd-colors/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
   assert.match(html, /widget-dock\.js\?v=20261212-nasdaq-cfd-colors-v2/);
-  assert.match(html, /widget-dock\.css\?v=20261212-nasdaq-cfd-colors-v2/);
+  assert.match(html, /widget-dock\.css\?v=20261212-nasdaq-height-180/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -957,4 +957,13 @@ test('restored large Nasdaq CFD chart is independent of the USDT mini chart and 
   const css=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8');
   assert.match(css,/--tv-widget-positive-color: #ff4d67/);
   assert.match(css,/--tv-widget-negative-color: #3b82f6/);
+});
+
+test('large Nasdaq chart matches two market rows and their gap', () => {
+  const css=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8');
+  const frame=css.match(/\n\.central-widget-card--tv-nasdaq-cfd\s*\{([^}]*)\}/);
+  assert.ok(frame);
+  assert.match(frame[1], /height: 180px;/);
+  assert.match(frame[1], /min-height: 180px;/);
+  assert.match(css, /\.central-widget-card--tv-nasdaq-cfd > \[data-tv-chart-host\][^}]*height: 204px;/);
 });
