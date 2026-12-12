@@ -694,3 +694,130 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
   width: 100%;
   height: 100%;
 }
+
+
+/* Bitget USDT perpetual widgets: same outer card sizes as the replaced TradingView cards. */
+.central-widget-card--tv-nasdaq-cfd > [data-perp-widget-host],
+.central-widget-card--tv-mini > [data-perp-widget-host] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.gtp-perp-widget {
+  box-sizing: border-box;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: #f3f4f6;
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+}
+.gtp-perp-widget__heading,
+.gtp-perp-widget__quote {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.gtp-perp-widget__heading {
+  gap: 7px;
+  color: #e5e7eb;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 22px;
+  white-space: nowrap;
+}
+.gtp-perp-widget__badge {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #1683bd;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: -.3px;
+}
+.gtp-perp-widget__quote {
+  gap: 8px;
+  margin-top: 5px;
+  white-space: nowrap;
+}
+.gtp-perp-widget__price {
+  color: #f4f4f5;
+  font-size: 18px;
+  font-weight: 750;
+  letter-spacing: -.45px;
+}
+.gtp-perp-widget__unit {
+  color: #aeb4bf;
+  font-size: 10px;
+  font-weight: 600;
+}
+.gtp-perp-widget__change {
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: -.2px;
+}
+.gtp-perp-widget[data-direction="up"] .gtp-perp-widget__change { color: #ff4d67; }
+.gtp-perp-widget[data-direction="down"] .gtp-perp-widget__change { color: #3b82f6; }
+.gtp-perp-widget[data-direction="flat"] .gtp-perp-widget__change { color: #aeb4bf; }
+.gtp-perp-widget__chart {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow: visible;
+}
+.gtp-perp-widget--large {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 30px 8px 12px;
+}
+.gtp-perp-widget--large .gtp-perp-widget__chart {
+  flex: 1 1 auto;
+  min-height: 48px;
+  margin-top: 4px;
+}
+.gtp-perp-widget--mini {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 9px 25px 8px 10px;
+}
+.gtp-perp-widget--mini .gtp-perp-widget__info {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+}
+.gtp-perp-widget--mini .gtp-perp-widget__heading {
+  gap: 6px;
+  font-size: 12px;
+  line-height: 17px;
+}
+.gtp-perp-widget--mini .gtp-perp-widget__badge {
+  width: 18px;
+  height: 18px;
+  background: #d9dde5;
+  color: #24272d;
+  font-size: 10px;
+}
+.gtp-perp-widget--mini .gtp-perp-widget__quote {
+  gap: 5px;
+  margin-top: 0;
+}
+.gtp-perp-widget--mini .gtp-perp-widget__price { font-size: 13px; }
+.gtp-perp-widget--mini .gtp-perp-widget__unit { font-size: 9px; }
+.gtp-perp-widget--mini .gtp-perp-widget__change { font-size: 11px; }
+.gtp-perp-widget--mini .gtp-perp-widget__chart {
+  flex: 0 0 39%;
+  width: 39%;
+  height: 46px;
+  max-width: 142px;
+}

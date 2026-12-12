@@ -881,7 +881,7 @@ test('news and schedule share the same header, and collapsing news preserves its
   dom.window.close();
 });
 
-test('four mini chart plugins independently mount verified symbols and default to their intended side', t => {
+test('TradingView mini charts remain unchanged while SK Hynix uses its Bitget widget host', t => {
   const dom = new JSDOM(readFileSync('frontend/index.html','utf8'), {url:'https://example.test',runScripts:'outside-only'});
   const w = dom.window;
   t.after(() => dom.window.close());
@@ -890,12 +890,12 @@ test('four mini chart plugins independently mount verified symbols and default t
   w.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1','true');
   w.eval(readFileSync('frontend/widgets/catalog/catalog.js','utf8'));
   w.eval(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js','utf8'));
+  w.eval(readFileSync('frontend/widgets/perpetual-quotes/perpetual-quotes.js','utf8'));
   const dock = w.GaemiGTPWidgetDock; dock.initialize();
   const expected = [
     ['nasdaq-chart','MEXC:NAS100USDT.P','left'],
     ['treasury-10y-chart','HIP3PARA:10YUSDC.P','left'],
-    ['semiconductor-chart','BYBIT:SOXXUSDT.P','right'],
-    ['skhynix-chart','BINANCE:SKHYNIXUSDT.P','right']
+    ['semiconductor-chart','BYBIT:SOXXUSDT.P','right']
   ];
   dock.add('schedule'); dock.move('schedule','left'); dock.add('qqq'); dock.move('qqq','right');
   for(const [id,symbol,where] of [...expected].reverse()) {
@@ -905,14 +905,21 @@ test('four mini chart plugins independently mount verified symbols and default t
     assert.equal(card.querySelector('tv-mini-chart').getAttribute('symbol'),symbol);
     assert.equal(card.querySelectorAll('tv-mini-chart').length,1);
   }
+  assert.equal(dock.add('skhynix-chart'),true);
+  const skhynix=w.document.querySelector('[data-central-widget-id="skhynix-chart"]');
+  assert.equal(dock.getPlacement('skhynix-chart'),'right');
+  assert.equal(skhynix.querySelector('[data-perp-widget-host] [data-perp-symbol]').getAttribute('data-perp-symbol'),'SKHYNIXUSDT');
+  assert.equal(skhynix.querySelector('tv-mini-chart'),null);
   assert.equal(w.document.querySelectorAll('script[data-tv-mini-module]').length,1);
   for(const where of ['left','right']) {
     const slot=w.document.querySelector('[data-portable-widget-slot='+where+']');
-    assert.deepEqual(Array.from(slot.children).slice(0,2).map(card=>card.dataset.centralWidgetId),expected.filter(x=>x[2]===where).map(x=>x[0]));
+    const expectedIds=expected.filter(x=>x[2]===where).map(x=>x[0]);
+    if(where==='right') expectedIds.push('skhynix-chart');
+    assert.deepEqual(Array.from(slot.children).slice(0,expectedIds.length).map(card=>card.dataset.centralWidgetId),expectedIds);
   }
   dock.remove('treasury-10y-chart');
   assert.equal(w.document.querySelector('[data-central-widget-id="treasury-10y-chart"]'),null);
-  assert.equal(w.document.querySelectorAll('tv-mini-chart').length,3);
+  assert.equal(w.document.querySelectorAll('tv-mini-chart').length,2);
   dom.window.close();
 });
 
@@ -937,19 +944,21 @@ test('market ticker is an independent center plugin with nine 24-hour symbols', 
   assert.equal(w.document.querySelector('tv-ticker-tape'),null);
 });
 
-test('restored large Nasdaq CFD chart is independent of the USDT mini chart and ticker', t => {
+test('restored large Nasdaq widget uses Bitget USDT data and stays independent of the MEXC mini chart', t => {
   const dom = new JSDOM(readFileSync('frontend/index.html','utf8'), {url:'https://example.test',runScripts:'outside-only'});
   const w=dom.window; t.after(()=>dom.window.close()); w.setInterval=()=>0; w.fetch=async()=>({ok:false});
   w.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1','true');
   w.eval(readFileSync('frontend/widgets/catalog/catalog.js','utf8'));
   w.eval(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js','utf8'));
+  w.eval(readFileSync('frontend/widgets/perpetual-quotes/perpetual-quotes.js','utf8'));
   const dock=w.GaemiGTPWidgetDock; dock.initialize();
   assert.equal(dock.add('nasdaq-chart'), true);
   assert.equal(dock.add('nasdaq-cfd-chart'), true);
   assert.equal(dock.add('market-ticker-tape'), true);
   const card=w.document.querySelector('[data-central-widget-id="nasdaq-cfd-chart"]');
   assert.equal(dock.getPlacement('nasdaq-cfd-chart'),'left');
-  assert.equal(card.querySelector('tv-mini-chart').getAttribute('symbol'),'FOREXCOM:NSXUSD');
+  assert.equal(card.querySelector('[data-perp-widget-host] [data-perp-symbol]').getAttribute('data-perp-symbol'),'NDX100USDT');
+  assert.equal(card.querySelector('tv-mini-chart'),null);
   assert.equal(w.document.querySelector('[data-central-widget-id="nasdaq-chart"] tv-mini-chart').getAttribute('symbol'),'MEXC:NAS100USDT.P');
   assert.equal(w.document.querySelector('tv-ticker-tape').getAttribute('symbols').split(',').length,9);
   dock.remove('nasdaq-cfd-chart');
@@ -965,5 +974,5 @@ test('large Nasdaq chart matches two market rows and their gap', () => {
   assert.ok(frame);
   assert.match(frame[1], /height: 180px;/);
   assert.match(frame[1], /min-height: 180px;/);
-  assert.match(css, /\.central-widget-card--tv-nasdaq-cfd > \[data-tv-chart-host\][^}]*height: 204px;/);
+  assert.match(css, /\.central-widget-card--tv-nasdaq-cfd > \[data-perp-widget-host\][^}]*height: 100%;/);
 });

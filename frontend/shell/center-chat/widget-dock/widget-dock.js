@@ -12,7 +12,7 @@
     'nasdaq-chart': 'MEXC:NAS100USDT.P',
     'treasury-10y-chart': 'HIP3PARA:10YUSDC.P',
     'semiconductor-chart': 'BYBIT:SOXXUSDT.P',
-    'skhynix-chart': 'BINANCE:SKHYNIXUSDT.P',
+    'skhynix-chart': null, // retained in widget order; rendered by the Bitget data widget
   });
   const TICKER_SYMBOLS = [
     'MEXC:NAS100USDT.P', 'MEXC:SP500USDT.P', 'BYBIT:SOXXUSDT.P',
@@ -749,7 +749,7 @@
   function mountTvChart(card) {
     const host = card?.querySelector('[data-tv-chart-host]');
     if (!host || host.dataset.tvMounted === 'true') return;
-    const symbol = card.dataset.centralWidgetId === 'nasdaq-cfd-chart' ? 'FOREXCOM:NSXUSD' : MINI_CHARTS[card.dataset.centralWidgetId];
+    const symbol = MINI_CHARTS[card.dataset.centralWidgetId];
     if (!symbol) return;
     host.dataset.tvMounted = 'true';
     if (!document.querySelector('script[data-tv-mini-module]')) {
@@ -853,10 +853,19 @@
         </article>`;
       }
       if (id === 'nasdaq-cfd-chart') {
-        return `<article class="central-widget-card central-widget-card--tv-chart central-widget-card--tv-nasdaq-cfd" data-central-widget-id="nasdaq-cfd-chart" aria-label="나스닥100 차트 위젯">
-          <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="nasdaq-cfd-chart" onclick="window.GaemiGTPWidgetDock.remove('nasdaq-cfd-chart')" aria-label="나스닥100 차트 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
+        const label = escapeHtml(meta.title);
+        return `<article class="central-widget-card central-widget-card--tv-chart central-widget-card--tv-nasdaq-cfd" data-central-widget-id="nasdaq-cfd-chart" aria-label="${label} 위젯">
+          <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="nasdaq-cfd-chart" onclick="window.GaemiGTPWidgetDock.remove('nasdaq-cfd-chart')" aria-label="${label} 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
           <div class="central-widget-card__tv-drag" data-widget-drag-handle="nasdaq-cfd-chart" title="끌어서 이동" aria-hidden="true"></div>
-          <div data-tv-chart-host></div>
+          <div data-perp-widget-host></div>
+        </article>`;
+      }
+      if (id === 'skhynix-chart') {
+        const label = escapeHtml(meta.title);
+        return `<article class="central-widget-card central-widget-card--tv-chart central-widget-card--tv-mini central-widget-card--perp-mini" data-central-widget-id="skhynix-chart" aria-label="${label} 위젯">
+          <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="skhynix-chart" onclick="window.GaemiGTPWidgetDock.remove('skhynix-chart')" aria-label="${label} 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
+          <div class="central-widget-card__tv-drag" data-widget-drag-handle="skhynix-chart" title="끌어서 이동" aria-hidden="true"></div>
+          <div data-perp-widget-host></div>
         </article>`;
       }
       if (MINI_CHARTS[id]) {
@@ -976,7 +985,8 @@
       if (cards.has('news-feed')) cards.get('news-feed').dataset.newsMounted = 'true';
     }
     for (const id of Object.keys(MINI_CHARTS)) mountTvChart(cards.get(id));
-    mountTvChart(cards.get('nasdaq-cfd-chart'));
+    window.GaemiGTPPerpetualWidgets?.mount?.(cards.get('nasdaq-cfd-chart'));
+    window.GaemiGTPPerpetualWidgets?.mount?.(cards.get('skhynix-chart'));
     mountTvDailyChart(cards.get('daily-chart'));
     mountMarketTicker(cards.get('market-ticker-tape'));
     window.GaemiGTPIndustryWidget?.mount?.();
