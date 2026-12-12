@@ -4,7 +4,8 @@
   'use strict';
 
   const REST_BASE = 'https://api.bitget.com';
-  const WS_URL = 'wss://ws.bitget.com/v2/ws/public';
+  // Current Bitget Unified Trading Account public feed. Public market data needs no API key.
+  const WS_URL = 'wss://ws.bitget.com/v3/ws/public';
   const SPECS = Object.freeze({
     'nasdaq-cfd-chart': { symbol: 'NDX100USDT', title: '나스닥선물 100', precision: 1, layout: 'large', badge: '100', width: 320, height: 76 },
     'skhynix-chart': { symbol: 'SKHYNIXUSDT', title: 'SK하이닉스', precision: 2, layout: 'mini', badge: 'H', width: 142, height: 46 }
@@ -15,7 +16,8 @@
   });
   const state = Object.fromEntries(Object.keys(SPECS).map(id => [id, {
     record: null, points: [], historyLoaded: false, historyAt: 0,
-    lastWsAt: 0, tickerBusy: false, historyBusy: false
+    lastWsAt: 0, wsSubscribed: false, wsError: '',
+    tickerBusy: false, historyBusy: false
   }]));
 
   let active = false;
@@ -161,23 +163,25 @@
     draw(id, root);
   }
 
-  function parseTicker(row) {
-    const price = num(row?.lastPr ?? row?.lastPrice);
+  function parseTicker(row, messageTimestamp) {
+    // Bitget v3 futures ticker fields: lastPrice, openPrice24h, price24hPcnt.
+    // Keep v2 aliases as a defensive fallback while the REST endpoint remains v2.
+    const price = num(row?.lastPrice ?? row?.lastPr);
     if (price === null || price <= 0) return null;
-    const open = num(row?.open24h ?? row?.openPrice24h);
-    const rawChange = num(row?.change24h ?? row?.price24hPcnt);
+    const open = num(row?.openPrice24h ?? row?.open24h);
+    const rawChange = num(row?.price24hPcnt ?? row?.change24h);
     const changePct = open !== null && open > 0
       ? ((price / open) - 1) * 100
       : rawChange !== null ? rawChange * 100 : null;
     return {
       price,
       changePct,
-      timestamp: num(row?.ts) || Date.now()
+      timestamp: num(row?.ts) || num(messageTimestamp) || Date.now()
     };
   }
 
-  function applyTicker(id, row, source) {
-    const record = parseTicker(row);
+  function applyTicker(id, row, source, messageTimestamp) {
+    const record = parseTicker(row, messageTimestamp);
     if (!record) return;
     const current = state[id].record;
     if (current && record.timestamp + 1000 < current.timestamp) return;
@@ -259,14 +263,19 @@
     try {
       const ws = new window.WebSocket(WS_URL);
       socket = ws;
+      for (const item of Object.values(state)) {
+        item.wsSubscribed = false;
+        item.wsError = '';
+      }
       ws.onopen = () => {
         if (socket !== ws || !active) { ws.close(); return; }
+        // Bitget v3 uses topic/symbol and lowercase product type (not v2 channel/instId).
         ws.send(JSON.stringify({
           op: 'subscribe',
           args: Object.values(SPECS).map(spec => ({
-            instType: 'USDT-FUTURES',
-            channel: 'ticker',
-            instId: spec.symbol
+            instType: 'usdt-futures',
+            topic: 'ticker',
+            symbol: spec.symbol
           }))
         }));
         if (heartbeatTimer) window.clearInterval(heartbeatTimer);
@@ -278,17 +287,30 @@
         if (event.data === 'pong') return;
         let message;
         try { message = JSON.parse(event.data); } catch (_) { return; }
+        const arg = message?.arg || {};
+        const symbolFromArg = arg.symbol || arg.instId;
+        const ackId = ID_BY_SYMBOL[symbolFromArg];
+        if (message?.event === 'subscribe' && ackId) {
+          state[ackId].wsSubscribed = true;
+          state[ackId].wsError = '';
+          return;
+        }
+        if (message?.event === 'error') {
+          const errorId = ID_BY_SYMBOL[symbolFromArg];
+          if (errorId) state[errorId].wsError = String(message?.msg || message?.code || 'subscription error');
+          return;
+        }
         if (!Array.isArray(message?.data)) return;
-        const fallbackSymbol = message?.arg?.instId;
         for (const row of message.data) {
-          const symbol = row?.instId || row?.symbol || fallbackSymbol;
+          const symbol = row?.symbol || row?.instId || symbolFromArg;
           const id = ID_BY_SYMBOL[symbol];
-          if (id) applyTicker(id, row, 'ws');
+          if (id) applyTicker(id, row, 'ws', message?.ts);
         }
       };
       ws.onerror = () => { try { ws.close(); } catch (_) {} };
       ws.onclose = () => {
         if (socket === ws) socket = null;
+        for (const item of Object.values(state)) item.wsSubscribed = false;
         if (heartbeatTimer) window.clearInterval(heartbeatTimer);
         heartbeatTimer = 0;
         if (active) {
