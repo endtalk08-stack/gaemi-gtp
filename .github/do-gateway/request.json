@@ -1,6 +1,5 @@
 {
-  "operation": "run",
-  "path": "ops/do-gateway/list_financialjuice_titles_20261212.py",
-  "request_id": "wire-titles-read-20261212",
-  "timeout": 90
+  "operation": "logs",
+  "unit": "gaemigtp-us-macro-news.service",
+  "lines": 50
 }
