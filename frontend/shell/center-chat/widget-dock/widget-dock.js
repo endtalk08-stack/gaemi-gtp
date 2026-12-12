@@ -780,8 +780,7 @@
     const widget = document.createElement('tv-ticker-tape');
     widget.setAttribute('symbols', TICKER_SYMBOLS.join(','));
     widget.setAttribute('direction', 'horizontal');
-    widget.setAttribute('item-size', 'compact');
-    widget.setAttribute('hide-chart', '');
+    widget.setAttribute('item-size', 'normal');
     widget.setAttribute('theme', 'dark');
     widget.setAttribute('transparent', '');
     host.appendChild(widget);

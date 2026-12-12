@@ -639,21 +639,20 @@ body.gaemi-widget-dragging .central-widget-card--tv-chart iframe { pointer-event
 body.gaemi-daily-chart-resizing { cursor: nwse-resize; user-select: none; }
 body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-events: none; }
 
-/* Optional 24-hour market tape. Keep official attribution visible. */
+/* Full-size 24-hour ticker with charts for the 86px broadcast strip.
+   The embedded widget's own TradingView corner logo stays visible. */
 .central-widget-card--market-ticker {
   grid-column: 1 / -1;
   width: 100%;
-  height: 56px;
-  min-height: 56px;
+  height: 86px;
+  min-height: 86px;
   padding: 0;
   overflow: hidden;
   box-sizing: border-box;
 }
 .central-widget-card--market-ticker > [data-market-ticker-host] {
-  width: 142.857143%;
-  height: 80px;
-  transform: scale(.7);
-  transform-origin: top left;
+  width: 100%;
+  height: 121px;
 }
 .central-widget-card--market-ticker tv-ticker-tape {
   display: block;
@@ -661,14 +660,3 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
   height: 100%;
 }
 .central-widget-card--market-ticker > .central-widget-card__close--overlay { z-index: 5; }
-@media (width: 1920px) and (height: 1080px) {
-  .central-widget-dock__body > [data-central-widget-id="industry"] + [data-central-widget-id="market-ticker-tape"]:last-child {
-    height: 86px;
-    min-height: 86px;
-  }
-  .central-widget-dock__body > [data-central-widget-id="industry"] + [data-central-widget-id="market-ticker-tape"]:last-child > [data-market-ticker-host] {
-    width: 100%;
-    height: 86px;
-    transform: none;
-  }
-}
