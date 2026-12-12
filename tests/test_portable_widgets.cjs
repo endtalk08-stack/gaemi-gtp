@@ -1025,7 +1025,7 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
     if (parsed.pathname.endsWith('/candles')) {
       if (parsed.searchParams.has('startTime')) {
         const sessionStart = Number(parsed.searchParams.get('startTime')) + 300000;
-        const dailyOpen = sessionStart >= Date.UTC(2026, 11, 10, 23) ? '600' : sessionStart >= Date.UTC(2026, 6, 13, 23) ? '700' : '500';
+        const dailyOpen = sessionStart === Date.UTC(2026, 6, 13, 23) ? '700' : sessionStart >= Date.UTC(2026, 11, 10, 23) ? '600' : '500';
         return {
           ok: true,
           json: async () => ({ code: '00000', data: [[String(sessionStart), dailyOpen, dailyOpen, dailyOpen, dailyOpen, '0', '0']] })
