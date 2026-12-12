@@ -766,6 +766,22 @@
     host.appendChild(widget);
   }
 
+  // 트레이딩뷰 무료 미니 차트: 나스닥100 CFD, 1일 범위(5분봉) 선 차트.
+  function mountNasdaqCfdChart(card) {
+    const host = card?.querySelector('[data-tv-chart-host]');
+    if (!host || host.dataset.tvMounted === 'true') return;
+    host.dataset.tvMounted = 'true';
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-mini-symbol-overview.js';
+    script.text = JSON.stringify({
+      symbol: 'FOREXCOM:NSXUSD', width: '100%', height: '100%', locale: 'kr', dateRange: '1D',
+      colorTheme: 'dark', isTransparent: true, autosize: true, largeChartUrl: '', chartOnly: false, noTimeScale: true,
+      trendLineColor: 'rgba(242,54,69,1)', underLineColor: 'rgba(242,54,69,0.22)', underLineBottomColor: 'rgba(242,54,69,0)',
+    });
+    host.appendChild(script);
+  }
+
   function mountMarketTicker(card) {
     const host = card?.querySelector('[data-market-ticker-host]');
     if (!host || host.dataset.tvMounted === 'true') return;
@@ -850,6 +866,13 @@
         return `<article class="central-widget-card central-widget-card--news-caption" data-central-widget-id="${id}" aria-label="${label} 위젯">
           <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="${id}" onclick="window.GaemiGTPWidgetDock.remove('${id}')" aria-label="${label} 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
           <div class="central-widget-card__news-caption-title" data-news-caption-title>${escapeHtml(id === 'news-caption' ? captionHeadline : '증권 헤드라인 불러오는 중')}</div>
+        </article>`;
+      }
+      if (id === 'nasdaq-cfd-chart') {
+        return `<article class="central-widget-card central-widget-card--tv-chart central-widget-card--tv-nasdaq-cfd" data-central-widget-id="nasdaq-cfd-chart" aria-label="나스닥100 차트 위젯">
+          <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="nasdaq-cfd-chart" onclick="window.GaemiGTPWidgetDock.remove('nasdaq-cfd-chart')" aria-label="나스닥100 차트 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
+          <div class="central-widget-card__tv-drag" data-widget-drag-handle="nasdaq-cfd-chart" title="끌어서 이동" aria-hidden="true"></div>
+          <div class="tradingview-widget-container" data-tv-chart-host><div class="tradingview-widget-container__widget"></div></div>
         </article>`;
       }
       if (MINI_CHARTS[id]) {
@@ -969,6 +992,7 @@
       if (cards.has('news-feed')) cards.get('news-feed').dataset.newsMounted = 'true';
     }
     for (const id of Object.keys(MINI_CHARTS)) mountTvChart(cards.get(id));
+    mountNasdaqCfdChart(cards.get('nasdaq-cfd-chart'));
     mountTvDailyChart(cards.get('daily-chart'));
     mountMarketTicker(cards.get('market-ticker-tape'));
     window.GaemiGTPIndustryWidget?.mount?.();
