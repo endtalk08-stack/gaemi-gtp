@@ -14,6 +14,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 APP_ROOT = Path("/opt/gaemigtp-news/app")
@@ -83,7 +84,9 @@ def build_prompt(instruction, fields):
 
 
 def ends_with_da(title):
-    normalized = re.sub(r"""[\\s"'“”‘’「」『』【】)\\]}.,!?…:;。！？]+$""", "", str(title or "").strip())
+    normalized = str(title or "").strip()
+    while normalized and (normalized[-1].isspace() or unicodedata.category(normalized[-1]).startswith("P")):
+        normalized = normalized[:-1]
     return normalized.endswith("다")
 
 
