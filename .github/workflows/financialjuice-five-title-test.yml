@@ -1,0 +1,80 @@
+name: Temporary FinancialJuice five-title prompt test
+
+on:
+  push:
+    paths:
+      - ".github/workflows/financialjuice-five-title-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test-five-titles:
+    runs-on: ubuntu-latest
+    env:
+      GEMINI_API_KEY: \${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test exact production title prompt on five different headline types
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import urllib.request
+          import urllib.error
+
+          instruction = (
+              "영어 제목의 사실, 고유명사, 숫자를 유지해 자연스러운 한국어 title로 번역해. "
+              "기업명과 사람 이름은 반드시 통용되는 한글 명칭 또는 한글 음역으로 표기하고 영문 철자를 남기지 마. "
+              "기관명도 통용되는 한국어 명칭을 사용해. 원문의 핵심 사실을 빠짐없이 포함해. "
+              "모든 제목은 주어에 '은/는/이/가'를 붙인 자연스러운 완결형 한국어 기사체로 작성해. "
+          )
+          items = [
+              {"id": "fed", "category": "연준 인사 발언", "title": "Fed's Cook: At least two or three more hikes are in order."},
+              {"id": "government", "category": "정부·정책 발표", "title": "White House issues memo on AI, bolstering US cybersecurity."},
+              {"id": "company", "category": "기업 뉴스", "title": "Microsoft released patches for two critical vulnerabilities."},
+              {"id": "legislation", "category": "법안·입법", "title": "US Senate approves bill to finance government through March 19, avoiding shutdown, sends to Trump to sign into law"},
+              {"id": "geopolitics", "category": "지정학·사고 속보", "title": "Saudi-led coalition: intercepted and destroyed two drones launched by Yemen's Houthis towards Riyadh, western regions"},
+          ]
+          prompt = instruction + (
+              "\n입력된 각 항목의 id를 유지하고 title에 한국어 제목만 작성해. "
+              "최상위 JSON 객체의 items 배열로 반환하고 번역문 외 설명은 추가하지 마. "
+              "입력=" + json.dumps({"items": [{"id": x["id"], "title": x["title"]} for x in items]}, ensure_ascii=False)
+          )
+          if not os.environ.get("GEMINI_API_KEY", "").strip():
+              raise RuntimeError("GEMINI_API_KEY_missing")
+          model = "gemini-3.1-flash-lite"
+          body = json.dumps({
+              "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+              "generationConfig": {"temperature": 0, "maxOutputTokens": 2048, "responseMimeType": "application/json"}
+          }, ensure_ascii=False).encode("utf-8")
+          req = urllib.request.Request(
+              "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
+              data=body, method="POST",
+              headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"], "Content-Type": "application/json"}
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=60) as response:
+                  result = json.load(response)
+          except urllib.error.HTTPError as e:
+              raise RuntimeError("Gemini HTTP " + str(e.code) + ": " + e.read(1000).decode("utf-8", "replace"))
+          candidates = result.get("candidates") or []
+          parts = ((candidates[0].get("content") or {}).get("parts") or []) if candidates else []
+          raw = "\n".join(str(p.get("text") or "") for p in parts if p.get("text"))
+          translated = json.loads(raw).get("items", [])
+          by_id = {str(x.get("id")): str(x.get("title") or "").strip() for x in translated if isinstance(x, dict)}
+          if len(by_id) != len(items) or any(not by_id.get(x["id"]) for x in items):
+              raise RuntimeError("Gemini translation output incomplete")
+          usage = result.get("usageMetadata") or {}
+          print("MODEL=" + model)
+          print("GEMINI_API_CALLS=1")
+          print("PROMPT_CHARS=" + str(len(prompt)))
+          print("INPUT_TOKENS=" + str(usage.get("promptTokenCount", "")))
+          print("TOTAL_TOKENS=" + str(usage.get("totalTokenCount", "")))
+          print("PROMPT=" + instruction)
+          for item in items:
+              print("\n[" + item["category"] + "]")
+              print("원문: " + item["title"])
+              print("결과: " + by_id[item["id"]])
+          print("PRODUCTION_CODE_WRITE=NONE R2_WRITE=NONE DB_WRITE=NONE SITE_PUBLISH=NONE")
+          PY
