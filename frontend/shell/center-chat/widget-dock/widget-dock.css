@@ -474,7 +474,7 @@
 .central-widget-card--tv-chart .tradingview-widget-container__widget { position: absolute; inset: 0; height: 100%; }
 /* Daily chart has its own adjustable frame below. */
 .central-widget-card--tv-chart > .central-widget-card__close--overlay { z-index: 3; }
-.central-widget-dock__body:has(> .central-widget-card--tv-chart:not(.central-widget-card--tv-daily)) > .central-widget-card--news-caption { grid-column: 1 / -3; }
+
 /* 차트 iframe이 마우스를 가져가서 위쪽 띠를 잡아야 끌어서 옮길 수 있다. */
 .central-widget-card__tv-drag { position: absolute; top: 0; left: 0; right: 32px; height: 34px; z-index: 2; cursor: grab; }
 body.gaemi-widget-dragging .central-widget-card--tv-chart iframe { pointer-events: none; }
@@ -515,13 +515,33 @@ body.gaemi-widget-dragging .central-widget-card--tv-chart iframe { pointer-event
 }
 [data-portable-widget-slot] > .central-widget-card--kospi .central-widget-card__kospi-market-name { display: none; }
 
-/* Left NAS100 chart matches the two central quote rows: QQQ 86px + 8px gap + DXY 86px = 180px. Other placements remain unchanged. */
-[data-portable-widget-slot="left"] > .central-widget-card--tv-chart:not(.central-widget-card--tv-daily) {
-  grid-column: 1 / -1;
+/* One mini-chart card matches one 86px market quote row in either sidebar.
+   Render the official widget at 110px (chart visible), then scale the entire
+   widget including attribution, rather than clipping the chart or its logo. */
+.central-widget-card.central-widget-card--tv-mini {
+  grid-column: auto;
   grid-row: auto;
   width: 100%;
-  height: 180px;
-  min-height: 180px;
+  height: 86px;
+  min-height: 86px;
+  flex-shrink: 0;
+}
+[data-portable-widget-slot] > .central-widget-card--tv-mini {
+  grid-column: 1 / -1;
+}
+.central-widget-card--tv-mini > [data-tv-chart-host] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 127.907%;
+  height: 110px;
+  transform: scale(0.7818181818);
+  transform-origin: top left;
+}
+.central-widget-card--tv-mini tv-mini-chart {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 /* Compact indicator cards: detail stays in the tooltip, numbers fit the existing column. */

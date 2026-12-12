@@ -170,10 +170,10 @@ test('embedded gaemiGTP market sidebar has no tabs; left widgets stack and resto
 
 test('plugin widgets add to their designated slots without switching away from the plugin or center view', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /catalog\.js\?v=20261211-securities-headline-v1/);
+  assert.match(html, /catalog\.js\?v=20261212-mini-market-charts/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
-  assert.match(html, /widget-dock\.js\?v=20261212-equal-market-rotation/);
-  assert.match(html, /widget-dock\.css\?v=20261212-bitcoin-change-size/);
+  assert.match(html, /widget-dock\.js\?v=20261212-mini-market-charts/);
+  assert.match(html, /widget-dock\.css\?v=20261212-mini-market-charts-v2/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -376,24 +376,14 @@ test('news widget in the right panel uses the panel scroll instead of its old vi
 });
 
 
-test('left NAS100 mini chart matches the combined height of QQQ and DXY rows only in the left sidebar', () => {
+test('four compact mini charts match one 86px market row while retaining the full chart', () => {
   const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
-  const leftSelector = '[data-portable-widget-slot="left"] > .central-widget-card--tv-chart:not(.central-widget-card--tv-daily)';
-  const leftStart = css.indexOf(leftSelector);
-  assert.notEqual(leftStart, -1, 'left-sidebar-specific NAS100 mini chart rule exists');
-  const leftOpen = css.indexOf('{', leftStart);
-  const leftClose = css.indexOf('}', leftOpen);
-  const leftRule = css.slice(leftOpen + 1, leftClose);
-  assert.ok(leftRule.includes('height: 180px'), '86px QQQ + 8px row gap + 86px DXY = 180px');
-  assert.ok(leftRule.includes('min-height: 180px'));
-  assert.ok(leftRule.includes('grid-row: auto'));
-  const centralStart = css.indexOf('.central-widget-card--tv-chart {');
-  assert.notEqual(centralStart, -1, 'central NAS100 mini chart keeps its own layout');
-  const centralOpen = css.indexOf('{', centralStart);
-  const centralClose = css.indexOf('}', centralOpen);
-  assert.ok(css.slice(centralOpen + 1, centralClose).includes('height: 150px'));
-  const html = readFileSync('frontend/index.html', 'utf8');
-  assert.ok(html.includes('widget-dock.css?v=20261212-bitcoin-change-size'));
+  const rule = css.match(/\.central-widget-card\.central-widget-card--tv-mini\s*\{([^}]*)\}/);
+  assert.ok(rule);
+  assert.match(rule[1], /height: 86px/);
+  assert.match(rule[1], /min-height: 86px/);
+  assert.match(css, /\[data-portable-widget-slot\] > \.central-widget-card--tv-mini/);
+  assert.match(css, /height: 110px;\s*transform: scale\(0\.7818181818\)/);
 });
 
 
@@ -451,7 +441,7 @@ test('daily TradingView chart hides its top-left legend while preserving chart c
   assert.match(mount, /allow_symbol_change:\s*true/);
   assert.doesNotMatch(mount, /fetch\s*\(|\/market\/nas100-chart-quote/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /widget-dock\.js\?v=20261212-equal-market-rotation/);
+  assert.match(html, /widget-dock\.js\?v=20261212-mini-market-charts/);
 });
 
 
@@ -503,7 +493,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   assert.match(marketSidebar, /const rankingVisible = /);
   assert.match(html, /market-sidebar\.css\?v=20261209-news-columns-v1/);
   assert.match(html, /market-sidebar\.js\?v=20261209-news-columns-v1/);
-  assert.match(html, /widget-dock\.js\?v=20261212-equal-market-rotation/);
+  assert.match(html, /widget-dock\.js\?v=20261212-mini-market-charts/);
   secondDom.window.close();
 });
 
@@ -742,6 +732,7 @@ test('daily TradingView chart drags from its invisible top-left hotspot to the l
     'gaemiGTP_daily_chart_size_v1': JSON.stringify({width:360,height:320})
   });
   dock.add('qqq'); dock.add('schedule'); dock.add('daily-chart'); dock.add('nasdaq-chart');
+  dock.move('nasdaq-chart','center'); // isolate the daily-chart drag test from the new default left mini chart
   const card=w.document.querySelector('[data-central-widget-id="daily-chart"]');
   const host=card.querySelector('[data-tv-daily-host]');
   const grip=card.querySelector('[data-daily-chart-resize]');
@@ -882,5 +873,40 @@ test('news and schedule share the same header, and collapsing news preserves its
   header.querySelector('[data-news-close]').click(); assert.equal(dock.isActive('news-feed'),false);
   assert.equal(dock.isActive('schedule'),true);
   await new Promise(resolve => setTimeout(resolve, 30)); // let mocked news/calendar refreshes settle before closing the DOM
+  dom.window.close();
+});
+
+test('four mini chart plugins independently mount verified symbols and default to their intended side', t => {
+  const dom = new JSDOM(readFileSync('frontend/index.html','utf8'), {url:'https://example.test',runScripts:'outside-only'});
+  const w = dom.window;
+  t.after(() => dom.window.close());
+  w.setInterval = () => 0;
+  w.fetch = async () => ({ok:false});
+  w.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1','true');
+  w.eval(readFileSync('frontend/widgets/catalog/catalog.js','utf8'));
+  w.eval(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js','utf8'));
+  const dock = w.GaemiGTPWidgetDock; dock.initialize();
+  const expected = [
+    ['nasdaq-chart','MEXC:NAS100USDT.P','left'],
+    ['treasury-10y-chart','HIP3PARA:10YUSDC.P','left'],
+    ['semiconductor-chart','BYBIT:SOXXUSDT.P','right'],
+    ['skhynix-chart','BINANCE:SKHYNIXUSDT.P','right']
+  ];
+  dock.add('schedule'); dock.move('schedule','left'); dock.add('qqq'); dock.move('qqq','right');
+  for(const [id,symbol,where] of [...expected].reverse()) {
+    assert.equal(dock.add(id),true);
+    const card=w.document.querySelector('[data-central-widget-id="'+id+'"]');
+    assert.equal(dock.getPlacement(id),where);
+    assert.equal(card.querySelector('tv-mini-chart').getAttribute('symbol'),symbol);
+    assert.equal(card.querySelectorAll('tv-mini-chart').length,1);
+  }
+  assert.equal(w.document.querySelectorAll('script[data-tv-mini-module]').length,1);
+  for(const where of ['left','right']) {
+    const slot=w.document.querySelector('[data-portable-widget-slot='+where+']');
+    assert.deepEqual(Array.from(slot.children).slice(0,2).map(card=>card.dataset.centralWidgetId),expected.filter(x=>x[2]===where).map(x=>x[0]));
+  }
+  dock.remove('treasury-10y-chart');
+  assert.equal(w.document.querySelector('[data-central-widget-id="treasury-10y-chart"]'),null);
+  assert.equal(w.document.querySelectorAll('tv-mini-chart').length,3);
   dom.window.close();
 });
