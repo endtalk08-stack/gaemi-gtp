@@ -4,6 +4,9 @@
   'use strict';
 
   const REST_BASE = 'https://api.bitget.com';
+  const CANDLE_INTERVAL = '5m';
+  const CANDLE_LIMIT = 60;
+  const CANDLE_MS = 5 * 60 * 1000;
   // Current Bitget Unified Trading Account public feed. Public market data needs no API key.
   const WS_URL = 'wss://ws.bitget.com/v3/ws/public';
   const SPECS = Object.freeze({
@@ -15,8 +18,9 @@
     SKHYNIXUSDT: 'skhynix-chart'
   });
   const state = Object.fromEntries(Object.keys(SPECS).map(id => [id, {
-    record: null, points: [], historyLoaded: false, historyAt: 0,
-    lastWsAt: 0, wsSubscribed: false, wsError: '',
+    record: null, candles: [], historyLoaded: false, historyAt: 0,
+    lastWsAt: 0, lastKlineWsAt: 0,
+    tickerSubscribed: false, klineSubscribed: false, wsError: '',
     tickerBusy: false, historyBusy: false
   }]));
 
@@ -98,33 +102,75 @@
     return value > 0 ? 'up' : 'down';
   }
 
-  function addPoint(id, price, timestamp) {
-    const points = state[id].points;
-    const minute = Math.floor((timestamp || Date.now()) / 60000) * 60000;
-    const last = points[points.length - 1];
-    if (!last || minute > last.time) {
-      points.push({ time: minute, value: price });
-    } else if (minute === last.time) {
-      last.value = price;
-    } else {
-      const existing = points.find(point => point.time === minute);
-      if (existing) existing.value = price;
+  function parseCandle(row, source, messageTimestamp) {
+    const time = num(row?.start ?? row?.[0]);
+    const open = num(row?.open ?? row?.[1]);
+    const high = num(row?.high ?? row?.[2]);
+    const low = num(row?.low ?? row?.[3]);
+    const close = num(row?.close ?? row?.[4]);
+    if (time === null || time <= 0 || open === null || high === null || low === null || close === null
+        || open <= 0 || high <= 0 || low <= 0 || close <= 0) return null;
+    return {
+      time: Math.floor(time / CANDLE_MS) * CANDLE_MS,
+      open, high, low, close,
+      volume: num(row?.volume ?? row?.[5]),
+      turnover: num(row?.turnover ?? row?.[6]),
+      source,
+      updatedAt: num(messageTimestamp) || Date.now()
+    };
+  }
+
+  function mergeCandleValues(existing, incoming, source) {
+    if (source === 'ws' && existing) {
+      return {
+        time: incoming.time,
+        open: existing.open ?? incoming.open,
+        high: Math.max(existing.high, incoming.high),
+        low: Math.min(existing.low, incoming.low),
+        close: incoming.close,
+        volume: incoming.volume ?? existing.volume,
+        turnover: incoming.turnover ?? existing.turnover,
+        source: 'ws',
+        updatedAt: incoming.updatedAt
+      };
     }
-    if (points.length > 60) points.splice(0, points.length - 60);
+    return { ...incoming, source };
+  }
+
+  function mergeCandles(id, incoming, source, replaceHistory, preserveWebSocket = false) {
+    const item = state[id];
+    const byTime = new Map();
+    const retained = replaceHistory
+      ? (preserveWebSocket ? item.candles.filter(candle => candle.source === 'ws') : [])
+      : item.candles;
+    for (const candle of retained) byTime.set(candle.time, candle);
+    for (const candle of incoming) {
+      const existing = byTime.get(candle.time);
+      if (source === 'ws') {
+        byTime.set(candle.time, mergeCandleValues(existing, candle, 'ws'));
+      } else if (!existing || existing.source !== 'ws') {
+        byTime.set(candle.time, mergeCandleValues(existing, candle, 'rest'));
+      }
+    }
+    item.candles = [...byTime.values()]
+      .sort((a, b) => a.time - b.time)
+      .slice(-CANDLE_LIMIT);
   }
 
   function draw(id, root) {
     const spec = SPECS[id];
-    const points = state[id].points;
+    const candles = state[id].candles;
     const line = root.querySelector('[data-perp-line]');
     const area = root.querySelector('[data-perp-area]');
+    root.dataset.candleInterval = CANDLE_INTERVAL;
+    root.dataset.candleCount = String(candles.length);
     if (!line || !area) return;
-    if (points.length < 2) {
+    if (candles.length < 2) {
       line.setAttribute('d', '');
       area.setAttribute('d', '');
       return;
     }
-    const values = points.map(point => point.value);
+    const values = candles.map(candle => candle.close);
     const low = Math.min(...values);
     const high = Math.max(...values);
     const span = high - low;
@@ -187,7 +233,14 @@
     if (current && record.timestamp + 1000 < current.timestamp) return;
     state[id].record = { price: record.price, changePct: record.changePct, ts: record.timestamp };
     if (source === 'ws') state[id].lastWsAt = Date.now();
-    addPoint(id, record.price, record.timestamp);
+    paint(id);
+  }
+
+  function applyCandle(id, row, source, messageTimestamp) {
+    const candle = parseCandle(row, source, messageTimestamp);
+    if (!candle) return;
+    mergeCandles(id, [candle], source, false);
+    if (source === 'ws') state[id].lastKlineWsAt = Date.now();
     paint(id);
   }
 
@@ -231,23 +284,20 @@
     item.historyAt = Date.now();
     try {
       const symbol = SPECS[id].symbol;
-      const query = 'productType=USDT-FUTURES&symbol=' + encodeURIComponent(symbol) + '&granularity=1m&limit=60';
+      const query = 'productType=USDT-FUTURES&symbol=' + encodeURIComponent(symbol)
+        + '&granularity=' + encodeURIComponent(CANDLE_INTERVAL) + '&limit=' + CANDLE_LIMIT;
       const payload = await fetchJson(REST_BASE + '/api/v2/mix/market/candles?' + query);
       const rows = Array.isArray(payload.data) ? payload.data : [];
-      const points = rows.map(row => {
-        const time = num(row?.[0]);
-        const close = num(row?.[4]);
-        return time !== null && close !== null && close > 0 ? { time, value: close } : null;
-      }).filter(Boolean).sort((a, b) => a.time - b.time);
-      if (points.length) {
-        item.points = points.slice(-60);
-        if (item.record) addPoint(id, item.record.price, item.record.ts);
+      const candles = rows.map(row => parseCandle(row, 'rest')).filter(Boolean);
+      if (candles.length) {
+        const preserveWebSocket = item.lastKlineWsAt > 0 && Date.now() - item.lastKlineWsAt <= 12000;
+        mergeCandles(id, candles, 'rest', true, preserveWebSocket);
         item.historyLoaded = true;
         item.historyAt = Date.now();
         paint(id);
       }
     } catch (_) {
-      // The live ticker remains usable even if historical candles are temporarily unavailable.
+      // Keep the last valid bars. The 5-second fallback will retry while the kline stream is stale.
     } finally {
       item.historyBusy = false;
     }
@@ -264,20 +314,19 @@
       const ws = new window.WebSocket(WS_URL);
       socket = ws;
       for (const item of Object.values(state)) {
-        item.wsSubscribed = false;
+        item.tickerSubscribed = false;
+        item.klineSubscribed = false;
         item.wsError = '';
       }
       ws.onopen = () => {
         if (socket !== ws || !active) { ws.close(); return; }
-        // Bitget v3 uses topic/symbol and lowercase product type (not v2 channel/instId).
-        ws.send(JSON.stringify({
-          op: 'subscribe',
-          args: Object.values(SPECS).map(spec => ({
-            instType: 'usdt-futures',
-            topic: 'ticker',
-            symbol: spec.symbol
-          }))
-        }));
+        // UTA v3: ticker and 5-minute K-line subscriptions share one public connection.
+        const args = [];
+        for (const spec of Object.values(SPECS)) {
+          args.push({ instType: 'usdt-futures', topic: 'ticker', symbol: spec.symbol });
+          args.push({ instType: 'usdt-futures', topic: 'kline', symbol: spec.symbol, interval: CANDLE_INTERVAL });
+        }
+        ws.send(JSON.stringify({ op: 'subscribe', args }));
         if (heartbeatTimer) window.clearInterval(heartbeatTimer);
         heartbeatTimer = window.setInterval(() => {
           if (socket === ws && ws.readyState === window.WebSocket.OPEN) ws.send('ping');
@@ -289,28 +338,37 @@
         try { message = JSON.parse(event.data); } catch (_) { return; }
         const arg = message?.arg || {};
         const symbolFromArg = arg.symbol || arg.instId;
-        const ackId = ID_BY_SYMBOL[symbolFromArg];
-        if (message?.event === 'subscribe' && ackId) {
-          state[ackId].wsSubscribed = true;
-          state[ackId].wsError = '';
+        const topic = arg.topic || arg.channel || '';
+        const idFromArg = ID_BY_SYMBOL[symbolFromArg];
+        if (message?.event === 'subscribe' && idFromArg) {
+          if (topic === 'ticker') state[idFromArg].tickerSubscribed = true;
+          if (topic === 'kline') state[idFromArg].klineSubscribed = true;
+          state[idFromArg].wsError = '';
           return;
         }
         if (message?.event === 'error') {
-          const errorId = ID_BY_SYMBOL[symbolFromArg];
-          if (errorId) state[errorId].wsError = String(message?.msg || message?.code || 'subscription error');
+          if (idFromArg) state[idFromArg].wsError = String(message?.msg || message?.code || 'subscription error');
           return;
         }
         if (!Array.isArray(message?.data)) return;
         for (const row of message.data) {
           const symbol = row?.symbol || row?.instId || symbolFromArg;
           const id = ID_BY_SYMBOL[symbol];
-          if (id) applyTicker(id, row, 'ws', message?.ts);
+          if (!id) continue;
+          if (topic === 'kline' || row?.start !== undefined) {
+            applyCandle(id, row, 'ws', message?.ts);
+          } else if (topic === 'ticker' || row?.lastPrice !== undefined || row?.lastPr !== undefined) {
+            applyTicker(id, row, 'ws', message?.ts);
+          }
         }
       };
       ws.onerror = () => { try { ws.close(); } catch (_) {} };
       ws.onclose = () => {
         if (socket === ws) socket = null;
-        for (const item of Object.values(state)) item.wsSubscribed = false;
+        for (const item of Object.values(state)) {
+          item.tickerSubscribed = false;
+          item.klineSubscribed = false;
+        }
         if (heartbeatTimer) window.clearInterval(heartbeatTimer);
         heartbeatTimer = 0;
         if (active) {
@@ -332,8 +390,11 @@
         if (!active || document.hidden) return;
         const now = Date.now();
         for (const id of activeIds()) {
-          if (!state[id].lastWsAt || now - state[id].lastWsAt > 12000) void refreshTicker(id);
-          if (!state[id].historyLoaded || now - state[id].historyAt > 60000) void refreshHistory(id);
+          const item = state[id];
+          if (!item.lastWsAt || now - item.lastWsAt > 12000) void refreshTicker(id);
+          const klineStale = !item.lastKlineWsAt || now - item.lastKlineWsAt > 12000;
+          if (!item.historyLoaded || (klineStale && now - item.historyAt >= 5000)
+              || now - item.historyAt >= 60000) void refreshHistory(id);
         }
       }, 5000);
     }
@@ -381,7 +442,10 @@
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       sync();
-      for (const id of activeIds()) void refreshTicker(id);
+      for (const id of activeIds()) {
+        void refreshTicker(id);
+        void refreshHistory(id);
+      }
     }
   });
   document.addEventListener('DOMContentLoaded', sync);

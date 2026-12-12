@@ -173,7 +173,7 @@ test('plugin widgets add to their designated slots without switching away from t
   assert.match(html, /catalog\.js\?v=20261212-bitget-perps-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
   assert.match(html, /widget-dock\.js\?v=20261212-bitget-perps-v1/);
-  assert.match(html, /widget-dock\.css\?v=20261212-bitget-perps-v1/);
+  assert.match(html, /widget-dock\.css\?v=20261212-bitget-perps-font14-v2/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -979,3 +979,147 @@ test('large Nasdaq chart matches two market rows and their gap', () => {
   assert.match(frame[1], /min-height: 180px;/);
   assert.match(css, /\.central-widget-card--tv-nasdaq-cfd > \[data-perp-widget-host\][^}]*height: 100%;/);
 });
+
+test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline updates and 5-second REST fallback', async t => {
+  const dom = new JSDOM(
+    '<aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>',
+    { url: 'https://example.test', runScripts: 'outside-only' }
+  );
+  const w = dom.window;
+  Object.defineProperty(w.document, 'hidden', { value: false, configurable: true });
+  t.after(() => dom.window.close());
+
+  const intervals = [];
+  w.setInterval = (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; };
+  w.clearInterval = () => {};
+  const requests = [];
+  let candleFetches = 0;
+  const candleStart = Math.floor(Date.now() / 300000) * 300000 - 59 * 300000;
+  const candleRows = Array.from({ length: 60 }, (_, index) => {
+    const price = 100 + index;
+    return [
+      String(candleStart + index * 300000),
+      String(price), String(price + 2), String(price - 2), String(price + 1),
+      '10', '1000'
+    ];
+  }).reverse();
+
+  w.fetch = async url => {
+    const parsed = new URL(url);
+    requests.push(parsed);
+    const symbol = parsed.searchParams.get('symbol');
+    if (parsed.pathname.endsWith('/ticker')) {
+      return {
+        ok: true,
+        json: async () => ({
+          code: '00000',
+          data: [{
+            symbol, lastPrice: '160.0', openPrice24h: '150.0',
+            price24hPcnt: '0.0666', ts: String(Date.now())
+          }]
+        })
+      };
+    }
+    if (parsed.pathname.endsWith('/candles')) {
+      candleFetches += 1;
+      const rows = candleRows.map(row => row.slice());
+      if (candleFetches > 2) rows[0][4] = '170';
+      return { ok: true, json: async () => ({ code: '00000', data: rows }) };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+
+  class FakeWebSocket {
+    static CONNECTING = 0;
+    static OPEN = 1;
+    constructor(url) {
+      this.url = url;
+      this.readyState = FakeWebSocket.CONNECTING;
+      this.sent = [];
+      FakeWebSocket.last = this;
+    }
+    send(value) { this.sent.push(value); }
+    close() { this.readyState = 3; }
+    open() { this.readyState = FakeWebSocket.OPEN; this.onopen?.(); }
+    push(value) { this.onmessage?.({ data: JSON.stringify(value) }); }
+  }
+  w.WebSocket = FakeWebSocket;
+
+  w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
+  w.eval(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js', 'utf8'));
+  w.eval(readFileSync('frontend/widgets/perpetual-quotes/perpetual-quotes.js', 'utf8'));
+  const dock = w.GaemiGTPWidgetDock;
+  dock.initialize();
+  assert.equal(dock.add('nasdaq-cfd-chart'), true);
+  assert.equal(dock.add('skhynix-chart'), true);
+  await new Promise(resolve => setImmediate(resolve));
+
+  const ws = FakeWebSocket.last;
+  assert.ok(ws);
+  assert.equal(ws.url, 'wss://ws.bitget.com/v3/ws/public');
+  ws.open();
+  const subscribe = ws.sent.map(value => {
+    try { return JSON.parse(value); } catch (_) { return null; }
+  }).find(value => value?.op === 'subscribe');
+  assert.ok(subscribe);
+  const klineArgs = subscribe.args.filter(arg => arg.topic === 'kline');
+  assert.deepEqual(klineArgs.map(arg => [arg.symbol, arg.interval]), [
+    ['NDX100USDT', '5m'], ['SKHYNIXUSDT', '5m']
+  ]);
+  assert.equal(subscribe.args.filter(arg => arg.topic === 'ticker').length, 2);
+
+  const candleRequests = () => requests.filter(url => url.pathname.endsWith('/candles'));
+  assert.equal(candleRequests().length, 2);
+  for (const url of candleRequests()) {
+    assert.equal(url.searchParams.get('granularity'), '5m');
+    assert.equal(url.searchParams.get('limit'), '60');
+    assert.equal(url.searchParams.get('productType'), 'USDT-FUTURES');
+  }
+
+  const nasdaq = w.document.querySelector('[data-central-widget-id="nasdaq-cfd-chart"]');
+  const skhynix = w.document.querySelector('[data-central-widget-id="skhynix-chart"]');
+  const root = nasdaq.querySelector('[data-perp-root]');
+  const line = root.querySelector('[data-perp-line]');
+  assert.equal(root.dataset.candleInterval, '5m');
+  assert.equal(root.dataset.candleCount, '60');
+  assert.equal(skhynix.querySelector('[data-perp-root]').dataset.candleInterval, '5m');
+  assert.equal(skhynix.querySelector('[data-perp-root]').dataset.candleCount, '60');
+  const before = line.getAttribute('d');
+  assert.ok(before.includes('L '), 'the 60 historical closes render a chart line');
+
+  const latest = candleRows[0];
+  ws.push({
+    arg: { instType: 'usdt-futures', topic: 'kline', symbol: 'NDX100USDT', interval: '5m' },
+    action: 'update',
+    ts: String(Date.now()),
+    data: [{
+      start: latest[0], open: latest[1], high: '500', low: latest[3], close: '499',
+      volume: '20', turnover: '9000'
+    }]
+  });
+  const after = line.getAttribute('d');
+  assert.notEqual(after, before, 'the live 5-minute candle update changes the plotted close');
+
+  ws.push({
+    arg: { instType: 'usdt-futures', topic: 'ticker', symbol: 'NDX100USDT' },
+    action: 'snapshot',
+    ts: String(Date.now()),
+    data: [{ lastPrice: '499.0', openPrice24h: '400.0', price24hPcnt: '0.2475' }]
+  });
+  assert.equal(nasdaq.querySelector('[data-perp-price]').textContent, '499.0');
+
+  const fallback = intervals.find(timer => timer.ms === 5000);
+  assert.ok(fallback, 'the REST fallback timer runs every five seconds');
+  const realNow = w.Date.now.bind(w.Date);
+  w.Date.now = () => realNow() + 15000;
+  const beforeFallback = candleRequests().length;
+  const beforeTickerFallback = requests.filter(url => url.pathname.endsWith('/ticker')).length;
+  fallback.fn();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(candleRequests().length > beforeFallback, 'stale kline WebSocket data triggers REST candle refresh');
+  assert.ok(requests.filter(url => url.pathname.endsWith('/ticker')).length > beforeTickerFallback, 'stale ticker WebSocket data triggers REST quote refresh');
+  assert.notEqual(line.getAttribute('d'), after, 'REST fallback replaces the stale WebSocket candle in the plotted series');
+  w.Date.now = realNow;
+  w.dispatchEvent(new w.Event('pagehide'));
+});
+

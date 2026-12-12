@@ -748,17 +748,17 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 }
 .gtp-perp-widget__price {
   color: #f4f4f5;
-  font-size: 18px;
+  font-size: 14px;
   font-weight: 750;
-  letter-spacing: -.45px;
+  letter-spacing: -.2px;
 }
 .gtp-perp-widget__unit {
   color: #aeb4bf;
-  font-size: 10px;
+  font-size: 14px;
   font-weight: 600;
 }
 .gtp-perp-widget__change {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 750;
   letter-spacing: -.2px;
 }
@@ -798,7 +798,7 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 }
 .gtp-perp-widget--mini .gtp-perp-widget__heading {
   gap: 6px;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 17px;
 }
 .gtp-perp-widget--mini .gtp-perp-widget__badge {
@@ -812,9 +812,9 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
   gap: 5px;
   margin-top: 0;
 }
-.gtp-perp-widget--mini .gtp-perp-widget__price { font-size: 13px; }
-.gtp-perp-widget--mini .gtp-perp-widget__unit { font-size: 9px; }
-.gtp-perp-widget--mini .gtp-perp-widget__change { font-size: 11px; }
+.gtp-perp-widget--mini .gtp-perp-widget__price { font-size: 14px; }
+.gtp-perp-widget--mini .gtp-perp-widget__unit { font-size: 14px; }
+.gtp-perp-widget--mini .gtp-perp-widget__change { font-size: 14px; }
 .gtp-perp-widget--mini .gtp-perp-widget__chart {
   flex: 0 0 39%;
   width: 39%;
