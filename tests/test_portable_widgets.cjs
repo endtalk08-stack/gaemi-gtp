@@ -993,6 +993,7 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
   w.setInterval = (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; };
   w.clearInterval = () => {};
   const requests = [];
+  let candleFetches = 0;
   const candleStart = Math.floor(Date.now() / 300000) * 300000 - 59 * 300000;
   const candleRows = Array.from({ length: 60 }, (_, index) => {
     const price = 100 + index;
@@ -1020,7 +1021,10 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
       };
     }
     if (parsed.pathname.endsWith('/candles')) {
-      return { ok: true, json: async () => ({ code: '00000', data: candleRows }) };
+      candleFetches += 1;
+      const rows = candleRows.map(row => row.slice());
+      if (candleFetches > 2) rows[0][4] = '170';
+      return { ok: true, json: async () => ({ code: '00000', data: rows }) };
     }
     return { ok: false, status: 404, json: async () => ({}) };
   };
@@ -1114,6 +1118,7 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
   await new Promise(resolve => setImmediate(resolve));
   assert.ok(candleRequests().length > beforeFallback, 'stale kline WebSocket data triggers REST candle refresh');
   assert.ok(requests.filter(url => url.pathname.endsWith('/ticker')).length > beforeTickerFallback, 'stale ticker WebSocket data triggers REST quote refresh');
+  assert.notEqual(line.getAttribute('d'), after, 'REST fallback replaces the stale WebSocket candle in the plotted series');
   w.Date.now = realNow;
   w.dispatchEvent(new w.Event('pagehide'));
 });
