@@ -170,10 +170,10 @@ test('embedded gaemiGTP market sidebar has no tabs; left widgets stack and resto
 
 test('plugin widgets add to their designated slots without switching away from the plugin or center view', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /catalog\.js\?v=20261212-mini-market-charts/);
+  assert.match(html, /catalog\.js\?v=20261212-market-ticker/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
-  assert.match(html, /widget-dock\.js\?v=20261212-mini-market-charts/);
-  assert.match(html, /widget-dock\.css\?v=20261212-mini-market-charts-v2/);
+  assert.match(html, /widget-dock\.js\?v=20261212-market-ticker-v3/);
+  assert.match(html, /widget-dock\.css\?v=20261212-market-ticker-v4/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -383,7 +383,12 @@ test('four compact mini charts match one 86px market row while retaining the ful
   assert.match(rule[1], /height: 86px/);
   assert.match(rule[1], /min-height: 86px/);
   assert.match(css, /\[data-portable-widget-slot\] > \.central-widget-card--tv-mini/);
-  assert.match(css, /height: 110px;\s*transform: scale\(0\.7818181818\)/);
+  assert.match(rule[1], /overflow: hidden/);
+  const host = css.match(/\.central-widget-card--tv-mini > \[data-tv-chart-host\]\s*\{([^}]*)\}/);
+  assert.ok(host);
+  assert.match(host[1], /width: 100%/);
+  assert.match(host[1], /height: 110px/);
+  assert.doesNotMatch(host[1], /transform:/);
 });
 
 
@@ -441,7 +446,7 @@ test('daily TradingView chart hides its top-left legend while preserving chart c
   assert.match(mount, /allow_symbol_change:\s*true/);
   assert.doesNotMatch(mount, /fetch\s*\(|\/market\/nas100-chart-quote/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /widget-dock\.js\?v=20261212-mini-market-charts/);
+  assert.match(html, /widget-dock\.js\?v=20261212-market-ticker-v3/);
 });
 
 
@@ -493,7 +498,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   assert.match(marketSidebar, /const rankingVisible = /);
   assert.match(html, /market-sidebar\.css\?v=20261209-news-columns-v1/);
   assert.match(html, /market-sidebar\.js\?v=20261209-news-columns-v1/);
-  assert.match(html, /widget-dock\.js\?v=20261212-mini-market-charts/);
+  assert.match(html, /widget-dock\.js\?v=20261212-market-ticker-v3/);
   secondDom.window.close();
 });
 
@@ -909,4 +914,25 @@ test('four mini chart plugins independently mount verified symbols and default t
   assert.equal(w.document.querySelector('[data-central-widget-id="treasury-10y-chart"]'),null);
   assert.equal(w.document.querySelectorAll('tv-mini-chart').length,3);
   dom.window.close();
+});
+
+test('market ticker is an independent center plugin with nine 24-hour symbols', t => {
+  const dom = new JSDOM('<main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main>', {url:'https://example.test',runScripts:'outside-only'});
+  const w=dom.window; t.after(()=>dom.window.close()); w.setInterval=()=>0; w.fetch=async()=>({ok:false});
+  w.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1','true');
+  w.eval(readFileSync('frontend/widgets/catalog/catalog.js','utf8'));
+  w.eval(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js','utf8'));
+  const dock=w.GaemiGTPWidgetDock; dock.initialize();
+  assert.equal(dock.add('market-ticker-tape'),true);
+  const card=w.document.querySelector('[data-central-widget-id="market-ticker-tape"]');
+  const widget=card.querySelector('tv-ticker-tape');
+  assert.equal(dock.getPlacement('market-ticker-tape'),'center');
+  assert.equal(widget.getAttribute('symbols').split(',').length,9);
+  assert.match(widget.getAttribute('symbols'),/HIP3PARA:30YUSDC.P/);
+  assert.equal(widget.getAttribute('direction'),'horizontal');
+  assert.equal(widget.getAttribute('item-size'),'normal');
+  assert.ok(!widget.hasAttribute('hide-chart'));
+  assert.ok(!widget.hasAttribute('hide-logo'));
+  dock.remove('market-ticker-tape');
+  assert.equal(w.document.querySelector('tv-ticker-tape'),null);
 });

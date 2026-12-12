@@ -13,6 +13,7 @@
     'dia': { title: 'DIA', icon: 'chart-no-axes-combined', description: '다우 ETF 실시간 시세', defaultPlacement: 'center' },
     'night-futures': { title: '코스피200 야간선물', icon: 'moon-star', description: '야간 선물 흐름', defaultPlacement: 'center' },
     'news-caption': { title: '헤드라인', icon: 'radio-tower', description: '오늘의 주요뉴스 제목이 아래에서 위로 한 줄씩 (방송 자막)', defaultPlacement: 'center' },
+    'market-ticker-tape': { title: '24시간 시장 티커', icon: 'chart-line', description: '주말에도 움직이는 USDT·USDC 시장 시세', defaultPlacement: 'center' },
     'securities-caption': { title: '증권 헤드라인', icon: 'radio-tower', description: 'Google 뉴스의 증권 기사 제목', defaultPlacement: 'center' },
     'news-feed': { title: '뉴스', icon: 'newspaper', description: '검색·분류별 뉴스 피드', defaultPlacement: 'center' },
     'schedule': { title: '주요일정', icon: 'calendar-days', description: '경제지표·실적 발표 일정 (발표·예측·이전)', defaultPlacement: 'right' },
