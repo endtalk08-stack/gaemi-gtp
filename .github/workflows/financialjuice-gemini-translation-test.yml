@@ -56,7 +56,7 @@ jobs:
                   continue
               if row.get("category") in {"실적", "투자의견"}:
                   continue
-              if re.search(r"\\b(?:analyst|price target|target price|rating|upgrade|downgrade|EPS|earnings|revenue|quarterly results|financial results|guidance)\\b", title, re.I):
+              if re.search(r"\b(?:analyst|price target|target price|rating|upgrade|downgrade|EPS|earnings|revenue|quarterly results|financial results|guidance)\b", title, re.I):
                   continue
               try:
                   published = dt.datetime.fromisoformat(str(row.get("published_at", "")).replace("Z", "+00:00"))
@@ -76,11 +76,11 @@ jobs:
           rows.sort(key=lambda row: row["published_at"], reverse=True)
 
           categories = [
-              ("연준 인사 발언", re.compile(r"\\b(?:Fed|Federal Reserve|FOMC|Powell|Waller|Cook|Bowman|Barkin|Goolsbee|Kashkari|Bostic|Daly|Williams|Jefferson|Miran|Warsh|Musalem|Hammack|Schmid)\\b", re.I)),
-              ("정부·정책 발표", re.compile(r"\\b(?:White House|Trump|US Treasury|Treasury Department|Commerce Department|US Senate|Senate|House|Congress|USTR|SEC|FTC|DOJ|Pentagon|US lawmakers|lawmakers|government|President)\\b", re.I)),
-              ("기업 제품·사업 발표", re.compile(r"\\b(?:launch(?:es|ed|ing)?|unveil(?:s|ed|ing)?|release(?:s|d)?|introduc(?:e|es|ed|ing)|rolls? out|rollout|open(?:s|ed|ing)?|expand(?:s|ed|ing)?|deploy(?:s|ed|ing)?|develop(?:s|ed|ing)?|platform|product|service)\\b", re.I)),
-              ("인수합병·계약·승인", re.compile(r"\\b(?:merger|acquisition|acquires?|acquired|buyout|takeover|contract|agreement|deal|bid|stake|purchase|approved|approval|awarded|award|partners? with|to acquire|to buy)\\b", re.I)),
-              ("지정학·사고 속보", re.compile(r"\\b(?:attack|strike|missile|drone|tanker|ship|vessel|Hormuz|Iran|Israel|Ukraine|Russia|Yemen|Houthi|Gaza|war|military|explosion|fire|crash|incident|UKMTO|NATO|China|Taiwan|sanctions?)\\b", re.I)),
+              ("연준 인사 발언", re.compile(r"\b(?:Fed|Federal Reserve|FOMC|Powell|Waller|Cook|Bowman|Barkin|Goolsbee|Kashkari|Bostic|Daly|Williams|Jefferson|Miran|Warsh|Musalem|Hammack|Schmid)\b", re.I)),
+              ("정부·정책 발표", re.compile(r"\b(?:White House|Trump|US Treasury|Treasury Department|Commerce Department|US Senate|Senate|House|Congress|USTR|SEC|FTC|DOJ|Pentagon|US lawmakers|lawmakers|government|President)\b", re.I)),
+              ("기업 제품·사업 발표", re.compile(r"\b(?:launch(?:es|ed|ing)?|unveil(?:s|ed|ing)?|release(?:s|d)?|introduc(?:e|es|ed|ing)|rolls? out|rollout|open(?:s|ed|ing)?|expand(?:s|ed|ing)?|deploy(?:s|ed|ing)?|develop(?:s|ed|ing)?|platform|product|service)\b", re.I)),
+              ("인수합병·계약·승인", re.compile(r"\b(?:merger|acquisition|acquires?|acquired|buyout|takeover|contract|agreement|deal|bid|stake|purchase|approved|approval|awarded|award|partners? with|to acquire|to buy)\b", re.I)),
+              ("지정학·사고 속보", re.compile(r"\b(?:attack|strike|missile|drone|tanker|ship|vessel|Hormuz|Iran|Israel|Ukraine|Russia|Yemen|Houthi|Gaza|war|military|explosion|fire|crash|incident|UKMTO|NATO|China|Taiwan|sanctions?)\b", re.I)),
           ]
 
           selected = []
@@ -198,7 +198,7 @@ jobs:
           print("INPUT_TOKENS=" + str(usage.get("promptTokenCount", "")), flush=True)
           print("TOTAL_TOKENS=" + str(usage.get("totalTokenCount", "")), flush=True)
           for row in items:
-              print("\\n[" + row["category"] + "]", flush=True)
+              print("\n[" + row["category"] + "]", flush=True)
               print("원문: " + row["title"], flush=True)
               print("번역: " + by_id[row["id"]], flush=True)
               print("게시시각: " + row["published_at"], flush=True)
