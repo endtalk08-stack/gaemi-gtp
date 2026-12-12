@@ -1,5 +1,5 @@
 {
-  "operation": "logs",
-  "unit": "gaemigtp-us-macro-news.service",
-  "lines": 50
+  "operation": "deploy",
+  "path": "backend/us_macro_news.py",
+  "target": "backend/us_macro_news.py"
 }
