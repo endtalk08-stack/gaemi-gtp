@@ -369,7 +369,11 @@ class WireTranslationWindowTest(unittest.TestCase):
 
             def google(texts):
                 sent.append(list(texts))
-                return ["구글 번역:" + text for text in texts], "google"
+                translations = {
+                    "UK three-year gilt yield rises": "영국 3년물 국채 수익률은 상승했다.",
+                    "US Treasury yields ease": "미국 국채 수익률은 하락했다.",
+                }
+                return [translations[text] for text in texts], "google"
 
             job.run(now, collector=lambda _: rows, translator=unused_general_translator,
                     wire_translator=google, upload=lambda p, k: uploads.append(p),
@@ -402,7 +406,11 @@ class WireTranslationWindowTest(unittest.TestCase):
             def google(texts):
                 self.assertEqual(len(texts), 1, "Google must receive exactly one headline per request")
                 calls.append(list(texts))
-                return ["구글 번역:" + texts[0]], "google"
+                translations = {
+                    "UK government plans new bond issuance": "영국 정부는 신규 국채 발행을 계획하고 있다.",
+                    "US Treasury yields ease": "미국 국채 수익률은 하락했다.",
+                }
+                return [translations[texts[0]]], "google"
 
             keyword_calls = []
             def keywords(keyword_rows, **kwargs):
@@ -432,7 +440,7 @@ class WireTranslationWindowTest(unittest.TestCase):
                 self.assertTrue(kwargs["translate_titles"])
                 self.assertEqual(len(batch_rows), 2)
                 return {batch_rows[0]["id"]: {
-                    "title": "영국 신규 국채 발행 계획", "headline_keyword": "국채 발행 계획", "subject": "영국 재무장관",
+                    "title": "영국 정부는 신규 국채 발행을 계획하고 있다.", "headline_keyword": "국채 발행 계획", "subject": "영국 재무장관",
                     "provider": "gemini", "translated_at": now.isoformat(),
                 }}, "gemini"
 
@@ -448,6 +456,127 @@ class WireTranslationWindowTest(unittest.TestCase):
             self.assertEqual(saved["f" * 16]["headline_keyword"], "국채 발행 계획")
             self.assertEqual(saved["f" * 16]["wire_subject"], "영국 재무장관")
             self.assertEqual(saved["g" * 16]["translation_provider"], "google")
+
+
+    def test_wire_title_ending_filter_accepts_da_with_trailing_punctuation_only(self):
+        accepted = [
+            "인도중앙은행은 기준금리를 동결했다",
+            "인도중앙은행은 기준금리를 동결했다.",
+            "인도중앙은행은 기준금리를 동결했습니다。",
+            "미국 국채 수익률은 하락했다”",
+        ]
+        rejected = ["인도중앙은행의 금리 동결 검토", "금리 인상 전망", "자세한 내용 추후 발표", "", None]
+        for title in accepted:
+            with self.subTest(title=title):
+                self.assertTrue(job.wire_title_ends_with_da(title))
+        for title in rejected:
+            with self.subTest(title=title):
+                self.assertFalse(job.wire_title_ends_with_da(title))
+
+    def test_wire_posts_only_titles_ending_in_da_after_gemini_and_google_fallback(self):
+        now = dt.datetime(2026, 12, 9, 23, 5, tzinfo=dt.timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "state.json"
+            uploads, google_calls, keyword_calls = [], [], []
+            rows = [
+                {"id": "h" * 16, "source": "FinancialJuice", "category": "속보",
+                 "title_en": "India central bank considers rate hold",
+                 "published_at": "2026-12-09T23:04:00Z", "want_summary": False},
+                {"id": "i" * 16, "source": "FinancialJuice", "category": "속보",
+                 "title_en": "India central bank holds rates",
+                 "published_at": "2026-12-09T23:03:00Z", "want_summary": False},
+                {"id": "j" * 16, "source": "FinancialJuice", "category": "속보",
+                 "title_en": "US Treasury yields ease",
+                 "published_at": "2026-12-09T23:02:00Z", "want_summary": False},
+            ]
+
+            def batch(batch_rows, **kwargs):
+                self.assertTrue(kwargs["translate_titles"])
+                return {
+                    rows[0]["id"]: {
+                        "title": "인도중앙은행은 금리 동결을 검토",
+                        "headline_keyword": "금리 동결 검토",
+                        "subject": "인도중앙은행",
+                        "provider": "gemini",
+                        "translated_at": now.isoformat(),
+                    },
+                    rows[1]["id"]: {
+                        "title": "인도중앙은행은 기준금리를 동결했다.",
+                        "headline_keyword": "기준금리 동결",
+                        "subject": "인도중앙은행",
+                        "provider": "gemini",
+                        "translated_at": now.isoformat(),
+                    },
+                }, "gemini"
+
+            def google(texts):
+                self.assertEqual(len(texts), 1)
+                google_calls.append(texts[0])
+                translations = {
+                    rows[0]["title_en"]: "인도중앙은행은 금리 동결을 검토",
+                    rows[2]["title_en"]: "미국 국채 수익률은 하락했다.",
+                }
+                return [translations[texts[0]]], "google"
+
+            def keywords(keyword_rows, **kwargs):
+                keyword_calls.append([row["id"] for row in keyword_rows])
+                return {
+                    rows[2]["id"]: {"headline_keyword": "국채 수익률 하락"}
+                }, "gemini"
+
+            result = job.run(
+                now,
+                collector=lambda _: [dict(row) for row in rows],
+                translator=lambda _: [],
+                wire_translator=google,
+                wire_batch_translator=batch,
+                keyword_translator=keywords,
+                upload=lambda payload, key: uploads.append(payload),
+                state_path=state,
+                econ_path=Path(tmp) / "no-econ.json",
+            )
+            saved = {row["id"]: row for row in uploads[0]["items"]}
+            self.assertEqual(result["new"], 2)
+            self.assertEqual(set(saved), {rows[1]["id"], rows[2]["id"]})
+            self.assertNotIn(rows[0]["id"], saved)
+            self.assertEqual(saved[rows[1]["id"]]["translation_provider"], "gemini")
+            self.assertEqual(saved[rows[2]["id"]]["translation_provider"], "google")
+            self.assertEqual(saved[rows[2]["id"]]["headline_keyword"], "국채 수익률 하락")
+            self.assertEqual(set(google_calls), {rows[0]["title_en"], rows[2]["title_en"]})
+            self.assertEqual(keyword_calls, [[rows[2]["id"]]])
+
+    def test_wire_titles_without_da_are_not_published_even_if_both_translators_return_them(self):
+        now = dt.datetime(2026, 12, 9, 23, 5, tzinfo=dt.timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "state.json"
+            uploads = []
+            row = {
+                "id": "k" * 16, "source": "FinancialJuice", "category": "속보",
+                "title_en": "India central bank considers rate hold",
+                "published_at": "2026-12-09T23:04:00Z", "want_summary": False,
+            }
+
+            def batch(batch_rows, **kwargs):
+                return {
+                    row["id"]: {
+                        "title": "인도중앙은행의 금리 동결 검토",
+                        "headline_keyword": "금리 동결 검토",
+                        "provider": "gemini",
+                    }
+                }, "gemini"
+
+            result = job.run(
+                now,
+                collector=lambda _: [dict(row)],
+                translator=lambda _: [],
+                wire_translator=lambda texts: (["인도중앙은행은 금리 동결을 검토"], "google"),
+                wire_batch_translator=batch,
+                upload=lambda payload, key: uploads.append(payload),
+                state_path=state,
+                econ_path=Path(tmp) / "no-econ.json",
+            )
+            self.assertEqual(result, {"status": "translate_failed", "new": 0})
+            self.assertEqual(uploads, [])
 
 
 class GeminiWireTests(unittest.TestCase):
@@ -495,8 +624,8 @@ class GeminiWireTests(unittest.TestCase):
             self.assertIn("/models/gemini-3.1-flash-lite:generateContent", seen["url"])
             self.assertEqual(seen["key"], "AIzaSyTestGeminiKeyForUnitTests123456")
             prompt = seen["body"]["contents"][0]["parts"][0]["text"]
-            self.assertIn("번역하지 마", prompt)
-            self.assertIn("각 항목에 subject 필드도 추가해", prompt)
+            self.assertIn("번역하지 마세요", prompt)
+            self.assertIn("각 항목에 subject 필드도 추가하세요", prompt)
             saved = json.loads(state_path.read_text(encoding="utf-8"))
             self.assertEqual(saved["gemini_quota"]["requests"], 1)
             self.assertEqual(saved["gemini_quota"]["tokens"], 175)
@@ -549,24 +678,23 @@ class GeminiWireTests(unittest.TestCase):
         self.assertEqual(results[row["id"]]["headline_keyword"], output["items"][0]["headline_keyword"])
         prompt = seen["prompt"]
         self.assertIn(
-            "영어 제목의 사실, 고유명사, 숫자를 유지해 자연스러운 한국어 title로 번역해. "
-            "기업명과 사람 이름은 반드시 통용되는 한글 명칭 또는 한글 음역으로 표기하고 영문 철자를 남기지 마. "
-            "기관명도 통용되는 한국어 명칭을 사용해. 원문의 핵심 사실을 빠짐없이 포함해. "
-            "모든 제목은 주어에 '은/는/이/가'를 붙인 자연스러운 완결형 한국어 기사체로 작성해. ",
+            "영어 제목의 사실, 고유명사, 숫자를 유지해 자연스러운 한국어 title로 번역하세요. "
+            "기업명과 사람 이름은 반드시 통용되는 한글 명칭 또는 한글 음역으로 표기하고 영문 철자를 남기지 마세요. "
+            "기관명도 통용되는 한국어 명칭을 사용하세요. ",
             prompt,
         )
         self.assertNotIn("원문에 없는 발언·발표 사실이나 주체를 만들어", prompt)
-        # Keep the existing keyword and subject instructions byte-for-byte unchanged.
+        # Verify the complete polite keyword and subject instructions.
         keyword_instruction = (
-            "headline_keyword는 헤드라인에 쓸 수 있도록 해당 제목의 핵심 사실을 짧은 한국어 문구 하나로 요약해. "
-            "검토, 전망, 발언, 확정 등 제목의 표현을 유지하고 새로운 정보나 해석을 추가하지 마. "
-            "요약할 구체적인 사실이 없으면 headline_keyword는 빈 문자열로 반환해. "
-            "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환해. "
-            "각 항목에 subject 필드도 추가해. 원문 제목에서 핵심 행동을 한 사람, 기관, 회사 또는 국가가 명시되면 짧은 한국어 이름을 넣어. "
-            "발언 기사에서는 실제 발언자를, 발표·개최 기사에서는 발표하거나 개최한 주체를 넣어. "
-            "바킨이 트럼프 측근에 대해 말했다면 바킨 연은 총재, 미 상원 세출위원회가 청문회를 열면 미 상원 세출위원회야. "
-            "베이커 휴즈가 시추기 수를 발표하면 베이커 휴즈야. 기사에 언급됐다는 이유만으로 주체로 정하지 마. "
-            "행위 주체가 원문에서 확인되지 않으면 subject는 빈 문자열로 반환해. title과 headline_keyword는 위 지시대로 작성해. "
+            "headline_keyword는 헤드라인에 쓸 수 있도록 해당 제목의 핵심 사실을 짧은 한국어 문구 하나로 요약하세요. "
+            "검토, 전망, 발언, 확정 등 제목의 표현을 유지하고 새로운 정보나 해석을 추가하지 마세요. "
+            "요약할 구체적인 사실이 없으면 headline_keyword는 빈 문자열로 반환하세요. "
+            "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환하세요. "
+            "각 항목에 subject 필드도 추가하세요. "
+            "원문 제목에서 핵심 행동을 한 사람, 기관, 회사 또는 국가가 명시되면 짧은 한국어 이름을 넣으세요. "
+            "발언 기사에서는 실제 발언자를, 발표·개최 기사에서는 발표하거나 개최한 주체를 넣으세요. "
+            "기사에 언급됐다는 이유만으로 주체로 정하지 마세요. "
+            "행위 주체가 원문에서 확인되지 않으면 subject는 빈 문자열로 반환하세요. "
         )
         self.assertIn(keyword_instruction, prompt)
 
