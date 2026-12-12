@@ -550,7 +550,7 @@ class GeminiWireTests(unittest.TestCase):
         prompt = seen["prompt"]
         self.assertIn(
             "영어 제목의 사실, 고유명사, 숫자를 유지해 자연스러운 한국어 title로 번역해. "
-            "영어식 명사 나열을 피하고, 주어와 서술어가 있는 자연스러운 완결형 한국어 기사체 문장으로 번역해. ",
+            "원문에 발언·발표가 명시된 경우에는 '밝혔다·말했다·발표했다' 등으로 마무리하고, 그 외에는 사건 자체를 주어와 서술어가 있는 완결형 기사체로 번역해. ",
             prompt,
         )
         self.assertNotIn("원문에 없는 발언·발표 사실이나 주체를 만들어", prompt)
