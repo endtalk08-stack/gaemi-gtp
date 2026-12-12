@@ -524,6 +524,47 @@ class GeminiWireTests(unittest.TestCase):
         self.assertEqual(results["10"]["title"], "번역 제목 10")
         self.assertTrue(results["10"]["translated_at"])
 
+    def test_wire_article_style_changes_only_the_title_translation_instruction(self):
+        row = {"id": "wire-article-1", "title_en": "US Senate passes bill to avert shutdown, sends it to president for signature"}
+        output = {"items": [{
+            "id": row["id"],
+            "title": "미 상원은 연방정부 셧다운 방지 법안을 가결하고 대통령 서명을 위해 송부했다.",
+            "headline_keyword": "셧다운 방지 법안 가결",
+            "subject": "미 상원",
+        }]}
+        seen = {}
+
+        def generate(prompt, **kwargs):
+            seen["prompt"] = prompt
+            return json.dumps(output, ensure_ascii=False), 100, 150
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(job, "_gemini_generate", side_effect=generate):
+            results, provider = job.generate_gemini_wire_keywords(
+                [row], state={}, now=NOW, state_path=Path(tmp) / "state.json",
+                api_key="test", translate_titles=True,
+            )
+
+        self.assertEqual(provider, "gemini")
+        self.assertEqual(results[row["id"]]["title"], output["items"][0]["title"])
+        self.assertEqual(results[row["id"]]["headline_keyword"], output["items"][0]["headline_keyword"])
+        prompt = seen["prompt"]
+        self.assertIn("한국 경제·금융 뉴스의 자연스러운 기사체 한국어 제목", prompt)
+        self.assertIn("원문에 없는 발언·발표 사실이나 주체를 만들어", prompt)
+        self.assertIn("번역 결과는 title 필드에만 작성해.", prompt)
+        # Keep the existing keyword and subject instructions byte-for-byte unchanged.
+        keyword_instruction = (
+            "headline_keyword는 헤드라인에 쓸 수 있도록 해당 제목의 핵심 사실을 짧은 한국어 문구 하나로 요약해. "
+            "검토, 전망, 발언, 확정 등 제목의 표현을 유지하고 새로운 정보나 해석을 추가하지 마. "
+            "요약할 구체적인 사실이 없으면 headline_keyword는 빈 문자열로 반환해. "
+            "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환해. "
+            "각 항목에 subject 필드도 추가해. 원문 제목에서 핵심 행동을 한 사람, 기관, 회사 또는 국가가 명시되면 짧은 한국어 이름을 넣어. "
+            "발언 기사에서는 실제 발언자를, 발표·개최 기사에서는 발표하거나 개최한 주체를 넣어. "
+            "바킨이 트럼프 측근에 대해 말했다면 바킨 연은 총재, 미 상원 세출위원회가 청문회를 열면 미 상원 세출위원회야. "
+            "베이커 휴즈가 시추기 수를 발표하면 베이커 휴즈야. 기사에 언급됐다는 이유만으로 주체로 정하지 마. "
+            "행위 주체가 원문에서 확인되지 않으면 subject는 빈 문자열로 반환해. title과 headline_keyword는 위 지시대로 작성해. "
+        )
+        self.assertIn(keyword_instruction, prompt)
+
     def test_gemini_keeps_valid_titles_when_other_items_are_missing_or_have_no_keyword(self):
         rows = [{"id": str(i), "title_en": "English headline %d" % i} for i in range(4)]
         output = json.dumps({"items": [
