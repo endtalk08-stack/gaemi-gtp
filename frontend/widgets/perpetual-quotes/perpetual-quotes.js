@@ -137,11 +137,11 @@
     return { ...incoming, source };
   }
 
-  function mergeCandles(id, incoming, source, replaceHistory) {
+  function mergeCandles(id, incoming, source, replaceHistory, preserveWebSocket = false) {
     const item = state[id];
     const byTime = new Map();
     const retained = replaceHistory
-      ? item.candles.filter(candle => candle.source === 'ws')
+      ? (preserveWebSocket ? item.candles.filter(candle => candle.source === 'ws') : [])
       : item.candles;
     for (const candle of retained) byTime.set(candle.time, candle);
     for (const candle of incoming) {
@@ -290,7 +290,8 @@
       const rows = Array.isArray(payload.data) ? payload.data : [];
       const candles = rows.map(row => parseCandle(row, 'rest')).filter(Boolean);
       if (candles.length) {
-        mergeCandles(id, candles, 'rest', true);
+        const preserveWebSocket = item.lastKlineWsAt > 0 && Date.now() - item.lastKlineWsAt <= 12000;
+        mergeCandles(id, candles, 'rest', true, preserveWebSocket);
         item.historyLoaded = true;
         item.historyAt = Date.now();
         paint(id);
