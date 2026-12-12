@@ -1153,7 +1153,7 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
   assert.equal(nasdaq.querySelector('[data-perp-change]').textContent, '-16.83%', 'Nasdaq percentage resets against the winter reset candle at 08:00 KST');
   assert.equal(skhynix.querySelector('[data-perp-change]').textContent, '-73.33%', 'SK Hynix percentage resets against the winter reset candle at 08:00 KST');
 
-  // During US DST both perpetual widgets reset daily at 07:00 KST.
+  // During US DST Nasdaq resets at 07:00 KST; SK Hynix remains at 08:00 KST.
   const beforeSummer = dailyOpenRequests().length;
   w.Date.now = () => Date.UTC(2026, 6, 13, 21, 59); // 2026-07-14 06:59 KST.
   fallback.fn();
@@ -1161,22 +1161,26 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
   const preReset = dailyOpenRequests().slice(beforeSummer);
   assert.equal(preReset.length, 2);
   for (const url of preReset) {
-    assert.equal(Number(url.searchParams.get('startTime')) + 300000, Date.UTC(2026, 6, 12, 22));
+    const hour = url.searchParams.get('symbol') === 'SKHYNIXUSDT' ? 23 : 22;
+    assert.equal(Number(url.searchParams.get('startTime')) + 300000, Date.UTC(2026, 6, 12, hour));
   }
   const beforeResetAtSeven = dailyOpenRequests().length;
   w.Date.now = () => Date.UTC(2026, 6, 13, 22); // 2026-07-14 07:00 KST.
   fallback.fn();
   await new Promise(resolve => setImmediate(resolve));
   const resetAtSeven = dailyOpenRequests().slice(beforeResetAtSeven);
-  assert.equal(resetAtSeven.length, 2);
-  assert.deepEqual(resetAtSeven.map(url => url.searchParams.get('symbol')).sort(), ['NDX100USDT', 'SKHYNIXUSDT']);
+  assert.equal(resetAtSeven.length, 1);
+  assert.equal(resetAtSeven[0].searchParams.get('symbol'), 'NDX100USDT');
   for (const url of resetAtSeven) {
     assert.equal(Number(url.searchParams.get('startTime')) + 300000, Date.UTC(2026, 6, 13, 22));
   }
   w.Date.now = () => Date.UTC(2026, 6, 13, 23);
   fallback.fn();
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(dailyOpenRequests().length, beforeResetAtSeven + 2, 'no second reset at 08:00 KST in summer');
+  const resetAtEight = dailyOpenRequests().slice(beforeResetAtSeven + 1);
+  assert.equal(resetAtEight.length, 1, 'only SK Hynix resets at 08:00 KST in summer');
+  assert.equal(resetAtEight[0].searchParams.get('symbol'), 'SKHYNIXUSDT');
+  assert.equal(Number(resetAtEight[0].searchParams.get('startTime')) + 300000, Date.UTC(2026, 6, 13, 23));
   w.Date.now = realNow;
   w.dispatchEvent(new w.Event('pagehide'));
 });
