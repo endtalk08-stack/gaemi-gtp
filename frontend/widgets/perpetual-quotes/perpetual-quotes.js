@@ -8,7 +8,7 @@
   const CANDLE_LIMIT = 60;
   const CANDLE_MS = 5 * 60 * 1000;
   const DAY_MS = 24 * 60 * 60 * 1000;
-  const SEOUL_TIME_ZONE = 'Asia/Seoul';
+  const US_TIME_ZONE = 'America/New_York';
   // Current Bitget Unified Trading Account public feed. Public market data needs no API key.
   const WS_URL = 'wss://ws.bitget.com/v3/ws/public';
   const SPECS = Object.freeze({
@@ -39,19 +39,20 @@
     return Number.isFinite(result) ? result : null;
   };
 
-  // Both Bitget USDT perpetual widgets use the same daily reset boundary:
-  // 08:00 Korea Standard Time, every calendar day (including weekends).
+  // Both perpetual widgets reset daily at 18:00 New York time:
+  // 07:00 KST in US daylight-saving time, 08:00 KST otherwise.
   function sessionStartFor(_id, now = Date.now()) {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: SEOUL_TIME_ZONE,
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: US_TIME_ZONE,
       year: 'numeric', month: '2-digit', day: '2-digit',
       hour: '2-digit', hourCycle: 'h23'
-    }).formatToParts(new Date(now));
-    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
-    const todayAtEightKst = Date.UTC(
-      Number(values.year), Number(values.month) - 1, Number(values.day), -1
-    );
-    return Number(values.hour) < 8 ? todayAtEightKst - DAY_MS : todayAtEightKst;
+    });
+    const values = Object.fromEntries(formatter.formatToParts(new Date(now)).map(part => [part.type, part.value]));
+    const candidate = Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day), 22)
+      - (Number(values.hour) < 18 ? DAY_MS : 0);
+    // Resolve the offset on the session date itself, including DST transition days.
+    const candidateHour = formatter.formatToParts(new Date(candidate)).find(part => part.type === 'hour').value;
+    return Number(candidateHour) === 18 ? candidate : candidate + 60 * 60 * 1000;
   }
 
   function svgMarkup(id, width, height) {
@@ -229,7 +230,7 @@
 
   function parseTicker(row, messageTimestamp) {
     // Use the live ticker only for the current price. Daily change uses the
-    // 08:00 KST daily reset candle for this Bitget USDT perpetual, not its rolling 24h field.
+    // 07:00/08:00 KST session reset candle for this Bitget USDT perpetual, not its rolling 24h field.
     const price = num(row?.lastPrice ?? row?.lastPr);
     if (price === null || price <= 0) return null;
     return {
