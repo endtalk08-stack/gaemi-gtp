@@ -13,8 +13,11 @@ import sys
 import tempfile
 from pathlib import Path
 
-# Gateway jobs run from /run; explicitly add the deployed application root.
-sys.path.insert(0, "/opt/gaemigtp-news/app")
+# Use the deployed app root on the worker, or the repository root on the isolated Actions runner.
+APP_ROOT = Path("/opt/gaemigtp-news/app")
+if not (APP_ROOT / "backend").is_dir():
+    APP_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(APP_ROOT))
 
 import backend.us_macro_news as job
 
