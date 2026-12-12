@@ -14,6 +14,11 @@
     'semiconductor-chart': 'BYBIT:SOXXUSDT.P',
     'skhynix-chart': 'BINANCE:SKHYNIXUSDT.P',
   });
+  const TICKER_SYMBOLS = [
+    'MEXC:NAS100USDT.P', 'MEXC:SP500USDT.P', 'BYBIT:SOXXUSDT.P',
+    'HIP3PARA:30YUSDC.P', 'BYBIT:CLUSDT.P', 'BINANCE:SKHYNIXUSDT.P',
+    'BINANCE:SAMSUNGUSDT.P', 'BINANCE:BTCUSDT', 'BINANCE:ETHUSDT',
+  ];
   let activeIds = [];
   let dragState = null;
   let dailyResize = null;
@@ -761,6 +766,27 @@
     host.appendChild(widget);
   }
 
+  function mountMarketTicker(card) {
+    const host = card?.querySelector('[data-market-ticker-host]');
+    if (!host || host.dataset.tvMounted === 'true') return;
+    host.dataset.tvMounted = 'true';
+    if (!document.querySelector('script[data-tv-ticker-module]')) {
+      const script = document.createElement('script');
+      script.type = 'module';
+      script.dataset.tvTickerModule = '';
+      script.src = 'https://widgets.tradingview-widget.com/w/en/tv-ticker-tape.js';
+      document.head.appendChild(script);
+    }
+    const widget = document.createElement('tv-ticker-tape');
+    widget.setAttribute('symbols', TICKER_SYMBOLS.join(','));
+    widget.setAttribute('direction', 'horizontal');
+    widget.setAttribute('item-size', 'compact');
+    widget.setAttribute('hide-chart', '');
+    widget.setAttribute('theme', 'dark');
+    widget.setAttribute('transparent', '');
+    host.appendChild(widget);
+  }
+
   // 트레이딩뷰 무료 차트: 나스닥100 CFD 일봉 캔들 차트. 카드 높이에 꽉 차게(autosize).
   function mountTvDailyChart(card) {
     const host = card?.querySelector('[data-tv-daily-host]');
@@ -812,6 +838,12 @@
             </button>
           </div>
           <div id="scheduleWidgetBody" data-schedule-root></div>
+        </article>`;
+      }
+      if (id === 'market-ticker-tape') {
+        return `<article class="central-widget-card central-widget-card--market-ticker" data-central-widget-id="market-ticker-tape" aria-label="24시간 시장 티커 위젯">
+          <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="market-ticker-tape" onclick="window.GaemiGTPWidgetDock.remove('market-ticker-tape')" aria-label="24시간 시장 티커 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
+          <div data-market-ticker-host></div>
         </article>`;
       }
       if (id === 'news-caption' || id === 'securities-caption') {
@@ -939,6 +971,7 @@
     }
     for (const id of Object.keys(MINI_CHARTS)) mountTvChart(cards.get(id));
     mountTvDailyChart(cards.get('daily-chart'));
+    mountMarketTicker(cards.get('market-ticker-tape'));
     window.GaemiGTPIndustryWidget?.mount?.();
     window.GaemiGTPTradingValueWidget?.mount?.();
     if (activeIds.includes('schedule')) window.GaemiGTPSchedule?.render?.();
