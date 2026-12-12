@@ -48,23 +48,18 @@ ROWS = [
 
 
 def build_prompt(rows):
-    # Exact current production title and keyword instructions.
-    # The subject field and all subject-specific instructions are intentionally absent.
-    title_instruction = (
-        "영어 제목의 사실, 고유명사, 숫자를 유지해 자연스러운 한국어 기사체 title로 번역하세요. "
-        "기업명과 사람 이름은 반드시 통용되는 한글 명칭 또는 한글 음역으로 표기하고 영문 철자를 남기지 마세요. "
-        "기관명도 통용되는 한국어 명칭을 사용하세요. "
+    # Exact user-supplied prompt; no additional translation or subject instructions.
+    instruction = (
+        "영어 제목의 사실, 고유명사, 숫자를 유지해 자연스러운 한국어 뉴스 기사체 title로 번역하세요.\n\n"
+        "기관명도 통용되는 한국어 명칭을 사용하세요.\n\n"
+        "headline_keyword는 헤드라인에 쓸 수 있도록 해당 제목의 핵심 사실을 짧은 한국어 문구 하나로 요약하세요.\n\n"
+        "요약할 구체적인 사실이 없으면 headline_keyword는 빈 문자열로 반환하세요.\n\n"
+        "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환하세요.\n\n"
     )
-    return title_instruction + (
-        "headline_keyword는 헤드라인에 쓸 수 있도록 해당 제목의 핵심 사실을 짧은 한국어 문구 하나로 요약하세요. "
-        "검토, 전망, 발언, 확정 등 제목의 표현을 유지하고 새로운 정보나 해석을 추가하지 마세요. "
-        "요약할 구체적인 사실이 없으면 headline_keyword는 빈 문자열로 반환하세요. "
-        "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환하세요. "
-        "입력=" + json.dumps(
-            {"items": [{"id": row["id"], "title": row["title_en"]} for row in rows]},
-            ensure_ascii=False,
-            separators=(",", ":"),
-        )
+    return instruction + "입력=" + json.dumps(
+        {"items": [{"id": row["id"], "title": row["title_en"]} for row in rows]},
+        ensure_ascii=False,
+        separators=(",", ":"),
     )
 
 
