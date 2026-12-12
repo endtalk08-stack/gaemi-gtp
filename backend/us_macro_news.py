@@ -561,9 +561,6 @@ def _parse_gemini_wire_output(output, expected_ids):
         keyword = clean(entry.get("headline_keyword") or "").lstrip("#").strip()
         if row_id in expected_ids and title and row_id not in result:
             result[row_id] = {"title": title[:200], "headline_keyword": keyword[:60]}
-            subject = entry.get("subject")
-            if isinstance(subject, str) and clean(subject):
-                result[row_id]["subject"] = clean(subject)[:32]
     return result
 
 
@@ -579,22 +576,18 @@ def generate_gemini_wire_keywords(rows, *, state, now, state_path=STATE_PATH,
         batch = rows[offset:offset + GEMINI_BATCH_SIZE]
         input_items = [{"id": row["id"], "title": row["title_en"]} for row in batch]
         title_instruction = (
-            "영어 제목의 사실, 고유명사, 숫자를 유지해 자연스러운 한국어 title로 번역하세요. "
-            "기업명과 사람 이름은 반드시 통용되는 한글 명칭 또는 한글 음역으로 표기하고 영문 철자를 남기지 마세요. "
-            "기관명도 통용되는 한국어 명칭을 사용하세요. "
+            "영어 제목의 사실, 고유명사, 숫자를 유지해 자연스러운 한국어 title로 번역해. "
+            "기업명과 사람 이름은 반드시 통용되는 한글 명칭 또는 한글 음역으로 표기하고 영문 철자를 남기지 마. "
+            "기관명도 통용되는 한국어 명칭을 사용해. 원문의 핵심 사실을 빠짐없이 포함해. "
+            "모든 제목은 주어에 '은/는/이/가'를 붙인 자연스러운 완결형 한국어 기사체로 작성해. "
             if translate_titles else
             "영어 제목을 번역하지 마세요. title 필드에는 입력의 영어 title을 글자 그대로 복사하세요. "
         )
         prompt = title_instruction + (
-            "headline_keyword는 헤드라인에 쓸 수 있도록 해당 제목의 핵심 사실을 짧은 한국어 문구 하나로 요약하세요. "
-            "검토, 전망, 발언, 확정 등 제목의 표현을 유지하고 새로운 정보나 해석을 추가하지 마세요. "
-            "요약할 구체적인 사실이 없으면 headline_keyword는 빈 문자열로 반환하세요. "
-            "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환하세요. "
-            "각 항목에 subject 필드도 추가하세요. "
-            "원문 제목에서 핵심 행동을 한 사람, 기관, 회사 또는 국가가 명시되면 짧은 한국어 이름을 넣으세요. "
-            "발언 기사에서는 실제 발언자를, 발표·개최 기사에서는 발표하거나 개최한 주체를 넣으세요. "
-            "기사에 언급됐다는 이유만으로 주체로 정하지 마세요. "
-            "행위 주체가 원문에서 확인되지 않으면 subject는 빈 문자열로 반환하세요. "
+            "headline_keyword는 헤드라인에 쓸 수 있도록 핵심 주체와 핵심 사실을 포함한 짧은 한국어 문구 하나로 요약해. "
+            "검토, 전망, 발언, 확정 등 제목의 표현을 유지하고 새로운 정보나 해석을 추가하지 마. "
+            "요약할 구체적인 사실이 없으면 headline_keyword는 빈 문자열로 반환해. "
+            "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환해. "
             "입력=" + json.dumps({"items": input_items}, ensure_ascii=False, separators=(",", ":"))
         )
         reservation, blocked_reason = _reserve_gemini_request(state, now, prompt, state_path)
@@ -624,8 +617,6 @@ def generate_gemini_wire_keywords(rows, *, state, now, state_path=STATE_PATH,
                     "headline_keyword": generated["headline_keyword"],
                     "provider": "gemini",
                 }
-                if generated.get("subject"):
-                    results[row["id"]]["subject"] = generated["subject"]
                 if translate_titles:
                     results[row["id"]]["translated_at"] = completed_at
             providers.append("gemini")
@@ -849,7 +840,7 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
             generated = wire_results.get(row["id"])
             if generated and not wire_title_ends_with_da(generated.get("title")):
                 wire_results.pop(row["id"], None)
-                # Keep Gemini's keyword/subject if the Google title fallback succeeds.
+                # Keep Gemini's keyword if the Google title fallback succeeds.
                 gemini_title_retry_count += 1
         # Google continues processing titles with no valid Gemini result.
         for row in wire_fresh:
@@ -921,8 +912,9 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
             if generated_keyword:
                 row["headline_keyword"] = clean(generated_keyword)[:60]
                 row["headline_keyword_generated_at"] = now.isoformat()
-                if generated.get("subject"):
-                    row["wire_subject"] = clean(generated["subject"])[:32]
+                # The new Gemini keyword already includes its core subject.
+                row["headline_keyword_includes_subject"] = True
+                row.pop("wire_subject", None)
 
     published_wire = [row for row in wire_fresh if row["id"] in wire_results]
     published_fresh = (other_fresh if other_ok else []) + published_wire
