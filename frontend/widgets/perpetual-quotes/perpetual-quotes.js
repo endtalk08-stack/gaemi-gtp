@@ -39,93 +39,19 @@
     return Number.isFinite(result) ? result : null;
   };
 
-  const NEW_YORK_TIME_ZONE = 'America/New_York';
-  const NXT_PREMARKET_HOUR_KST = 8;
-  const CME_NASDAQ_SESSION_OPEN_HOUR_ET = 18;
-
-  function zonedParts(now, timeZone) {
+  // Both Bitget USDT perpetual widgets use the same daily reset boundary:
+  // 08:00 Korea Standard Time, every calendar day (including weekends).
+  function sessionStartFor(_id, now = Date.now()) {
     const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone,
+      timeZone: SEOUL_TIME_ZONE,
       year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', second: '2-digit',
-      hourCycle: 'h23'
+      hour: '2-digit', hourCycle: 'h23'
     }).formatToParts(new Date(now));
-    return Object.fromEntries(parts.map(part => [part.type, part.value]));
-  }
-
-  // Convert a wall-clock time in an IANA time zone to its UTC timestamp.
-  // Iteration handles EST/EDT automatically, without hard-coded UTC offsets.
-  function zonedHourToUtc(year, month, day, hour, timeZone) {
-    const targetWallTime = Date.UTC(year, month - 1, day, hour);
-    let guess = targetWallTime;
-    for (let attempt = 0; attempt < 4; attempt += 1) {
-      const parts = zonedParts(guess, timeZone);
-      const representedWallTime = Date.UTC(
-        Number(parts.year), Number(parts.month) - 1, Number(parts.day),
-        Number(parts.hour), Number(parts.minute), Number(parts.second)
-      );
-      const adjustment = targetWallTime - representedWallTime;
-      guess += adjustment;
-      if (adjustment === 0) break;
-    }
-    return guess;
-  }
-
-  function nxtSessionStart(now = Date.now()) {
-    const parts = zonedParts(now, SEOUL_TIME_ZONE);
-    const year = Number(parts.year);
-    const month = Number(parts.month);
-    const dayOfMonth = Number(parts.day);
-    const hour = Number(parts.hour);
-    const weekday = new Date(Date.UTC(year, month - 1, dayOfMonth)).getUTCDay();
-    let daysBack = 0;
-
-    // NXT is closed on weekends. Before the 08:00 KST pre-market, retain
-    // the previous trading day's 08:00 KST reference point.
-    if (weekday === 6) daysBack = 1;
-    else if (weekday === 0) daysBack = 2;
-    else if (hour < NXT_PREMARKET_HOUR_KST) daysBack = weekday === 1 ? 3 : 1;
-
-    const sessionDate = new Date(Date.UTC(year, month - 1, dayOfMonth - daysBack));
-    return zonedHourToUtc(
-      sessionDate.getUTCFullYear(),
-      sessionDate.getUTCMonth() + 1,
-      sessionDate.getUTCDate(),
-      NXT_PREMARKET_HOUR_KST,
-      SEOUL_TIME_ZONE
+    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    const todayAtEightKst = Date.UTC(
+      Number(values.year), Number(values.month) - 1, Number(values.day), -1
     );
-  }
-
-  function nasdaqFuturesSessionStart(now = Date.now()) {
-    const parts = zonedParts(now, NEW_YORK_TIME_ZONE);
-    const year = Number(parts.year);
-    const month = Number(parts.month);
-    const dayOfMonth = Number(parts.day);
-    const hour = Number(parts.hour);
-    const weekday = new Date(Date.UTC(year, month - 1, dayOfMonth)).getUTCDay();
-    let daysBack;
-
-    // CME E-mini Nasdaq-100 reopens at 18:00 New York time after its
-    // daily 17:00-18:00 maintenance break. Skip the Friday close/weekend.
-    if (weekday === 6) daysBack = 2; // Saturday -> Thursday 18:00 ET.
-    else if (weekday === 0) daysBack = hour >= CME_NASDAQ_SESSION_OPEN_HOUR_ET ? 0 : 3;
-    else if (weekday === 5 && hour >= 17) daysBack = 1; // Friday close -> Thursday session.
-    else daysBack = hour >= CME_NASDAQ_SESSION_OPEN_HOUR_ET ? 0 : 1;
-
-    const sessionDate = new Date(Date.UTC(year, month - 1, dayOfMonth - daysBack));
-    return zonedHourToUtc(
-      sessionDate.getUTCFullYear(),
-      sessionDate.getUTCMonth() + 1,
-      sessionDate.getUTCDate(),
-      CME_NASDAQ_SESSION_OPEN_HOUR_ET,
-      NEW_YORK_TIME_ZONE
-    );
-  }
-
-  function sessionStartFor(id, now = Date.now()) {
-    return id === 'nasdaq-cfd-chart'
-      ? nasdaqFuturesSessionStart(now)
-      : nxtSessionStart(now);
+    return Number(values.hour) < 8 ? todayAtEightKst - DAY_MS : todayAtEightKst;
   }
 
   function svgMarkup(id, width, height) {
@@ -303,8 +229,7 @@
 
   function parseTicker(row, messageTimestamp) {
     // Use the live ticker only for the current price. Daily change uses the
-    // relevant exchange-session open (CME Nasdaq reopen or NXT pre-market),
-    // not Bitget's rolling 24h field.
+    // 08:00 KST daily reset candle for this Bitget USDT perpetual, not its rolling 24h field.
     const price = num(row?.lastPrice ?? row?.lastPr);
     if (price === null || price <= 0) return null;
     return {
