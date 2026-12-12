@@ -986,6 +986,7 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
     { url: 'https://example.test', runScripts: 'outside-only' }
   );
   const w = dom.window;
+  Object.defineProperty(w.document, 'hidden', { value: false, configurable: true });
   t.after(() => dom.window.close());
 
   const intervals = [];
@@ -1072,10 +1073,13 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
   }
 
   const nasdaq = w.document.querySelector('[data-central-widget-id="nasdaq-cfd-chart"]');
+  const skhynix = w.document.querySelector('[data-central-widget-id="skhynix-chart"]');
   const root = nasdaq.querySelector('[data-perp-root]');
   const line = root.querySelector('[data-perp-line]');
   assert.equal(root.dataset.candleInterval, '5m');
   assert.equal(root.dataset.candleCount, '60');
+  assert.equal(skhynix.querySelector('[data-perp-root]').dataset.candleInterval, '5m');
+  assert.equal(skhynix.querySelector('[data-perp-root]').dataset.candleCount, '60');
   const before = line.getAttribute('d');
   assert.ok(before.includes('L '), 'the 60 historical closes render a chart line');
 
@@ -1105,9 +1109,11 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
   const realNow = w.Date.now.bind(w.Date);
   w.Date.now = () => realNow() + 15000;
   const beforeFallback = candleRequests().length;
+  const beforeTickerFallback = requests.filter(url => url.pathname.endsWith('/ticker')).length;
   fallback.fn();
   await new Promise(resolve => setImmediate(resolve));
   assert.ok(candleRequests().length > beforeFallback, 'stale kline WebSocket data triggers REST candle refresh');
+  assert.ok(requests.filter(url => url.pathname.endsWith('/ticker')).length > beforeTickerFallback, 'stale ticker WebSocket data triggers REST quote refresh');
   w.Date.now = realNow;
   w.dispatchEvent(new w.Event('pagehide'));
 });
