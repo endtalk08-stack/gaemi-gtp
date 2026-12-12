@@ -1025,7 +1025,7 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
     if (parsed.pathname.endsWith('/candles')) {
       if (parsed.searchParams.has('startTime')) {
         const sessionStart = Number(parsed.searchParams.get('startTime')) + 300000;
-        const dailyOpen = sessionStart >= Date.UTC(2026, 11, 10, 23) ? '600' : '500';
+        const dailyOpen = sessionStart >= Date.UTC(2026, 11, 10, 23) ? '600' : sessionStart >= Date.UTC(2026, 6, 13, 23) ? '700' : '500';
         return {
           ok: true,
           json: async () => ({ code: '00000', data: [[String(sessionStart), dailyOpen, dailyOpen, dailyOpen, dailyOpen, '0', '0']] })
@@ -1153,33 +1153,28 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
   assert.equal(nasdaq.querySelector('[data-perp-change]').textContent, '-16.83%', 'Nasdaq percentage resets against the CME winter reopen at 08:00 KST');
   assert.equal(skhynix.querySelector('[data-perp-change]').textContent, '-73.33%', 'SK Hynix percentage resets against the NXT pre-market at 08:00 KST');
 
-  // In US daylight-saving time, CME Nasdaq reopens at 07:00 KST while NXT remains 08:00 KST.
+  // Both USDT perpetual widgets reset every calendar day at 08:00 KST,
+  // including US daylight-saving time and weekends.
   const beforeSummer = dailyOpenRequests().length;
-  w.Date.now = () => Date.UTC(2026, 6, 13, 21, 59); // 2026-07-14 06:59 KST / 2026-07-13 17:59 EDT.
+  w.Date.now = () => Date.UTC(2026, 6, 13, 22, 59); // 2026-07-14 07:59 KST.
   fallback.fn();
   await new Promise(resolve => setImmediate(resolve));
-  const summerOpenRequests = dailyOpenRequests().slice(beforeSummer);
-  const summerOpens = new Map(summerOpenRequests.map(url => [url.searchParams.get('symbol'), Number(url.searchParams.get('startTime')) + 300000]));
-  assert.equal(summerOpens.get('NDX100USDT'), Date.UTC(2026, 6, 12, 22), 'Nasdaq keeps the previous CME open until 07:00 KST during US daylight-saving time');
-  assert.equal(summerOpens.get('SKHYNIXUSDT'), Date.UTC(2026, 6, 12, 23), 'SK Hynix keeps the previous NXT 08:00 KST open during US daylight-saving time');
+  const beforeEightRequests = dailyOpenRequests().slice(beforeSummer);
+  const beforeEightOpens = new Map(beforeEightRequests.map(url => [url.searchParams.get('symbol'), Number(url.searchParams.get('startTime')) + 300000]));
+  assert.equal(beforeEightOpens.get('NDX100USDT'), Date.UTC(2026, 6, 12, 23), 'Nasdaq retains the previous calendar-day 08:00 KST baseline at 07:59');
+  assert.equal(beforeEightOpens.get('SKHYNIXUSDT'), Date.UTC(2026, 6, 12, 23), 'SK Hynix retains the same previous calendar-day 08:00 KST baseline at 07:59');
 
-  const beforeSeven = dailyOpenRequests().length;
-  w.Date.now = () => Date.UTC(2026, 6, 13, 22, 0); // 2026-07-14 07:00 KST: CME summer reopen.
+  const beforeResetAtEight = dailyOpenRequests().length;
+  w.Date.now = () => Date.UTC(2026, 6, 13, 23, 0); // 2026-07-14 08:00 KST, regardless of US DST.
   fallback.fn();
   await new Promise(resolve => setImmediate(resolve));
-  const sevenAmRequests = dailyOpenRequests().slice(beforeSeven);
-  assert.equal(sevenAmRequests.length, 1, 'only Nasdaq resets at 07:00 KST during US daylight-saving time');
-  assert.equal(sevenAmRequests[0].searchParams.get('symbol'), 'NDX100USDT');
-  assert.equal(Number(sevenAmRequests[0].searchParams.get('startTime')) + 300000, Date.UTC(2026, 6, 13, 22));
-
-  const beforeEight = dailyOpenRequests().length;
-  w.Date.now = () => Date.UTC(2026, 6, 13, 23, 0); // 2026-07-14 08:00 KST: NXT pre-market.
-  fallback.fn();
-  await new Promise(resolve => setImmediate(resolve));
-  const eightAmRequests = dailyOpenRequests().slice(beforeEight);
-  assert.equal(eightAmRequests.length, 1, 'only SK Hynix resets at 08:00 KST during US daylight-saving time');
-  assert.equal(eightAmRequests[0].searchParams.get('symbol'), 'SKHYNIXUSDT');
-  assert.equal(Number(eightAmRequests[0].searchParams.get('startTime')) + 300000, Date.UTC(2026, 6, 13, 23));
+  const resetAtEight = dailyOpenRequests().slice(beforeResetAtEight);
+  assert.equal(resetAtEight.length, 2, 'both USDT perpetual widgets reset together at 08:00 KST in US daylight-saving time');
+  const resetSymbols = new Set(resetAtEight.map(url => url.searchParams.get('symbol')));
+  assert.deepEqual([...resetSymbols].sort(), ['NDX100USDT', 'SKHYNIXUSDT']);
+  for (const url of resetAtEight) {
+    assert.equal(Number(url.searchParams.get('startTime')) + 300000, Date.UTC(2026, 6, 13, 23), 'both widgets use the same 08:00 KST candle open');
+  }
   w.Date.now = realNow;
   w.dispatchEvent(new w.Event('pagehide'));
 });
