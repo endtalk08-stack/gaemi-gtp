@@ -429,8 +429,12 @@ class WireTranslationWindowTest(unittest.TestCase):
             ])
             self.assertEqual(keyword_calls, [["f" * 16, "g" * 16]],
                              "the existing Gemini keyword step remains separate from Google translation")
+            expected_titles = {
+                "f" * 16: "영국 정부는 신규 국채 발행을 계획하고 있다.",
+                "g" * 16: "미국 국채 수익률은 하락했다.",
+            }
             for row_id in ("f" * 16, "g" * 16):
-                self.assertTrue(saved[row_id]["title"].startswith("구글 번역:"))
+                self.assertEqual(saved[row_id]["title"], expected_titles[row_id])
                 self.assertEqual(saved[row_id]["translation_provider"], "google")
                 self.assertEqual(saved[row_id]["headline_keyword"], "핵심 사건 키워드")
                 self.assertTrue(dt.datetime.fromisoformat(saved[row_id]["translated_at"]))
@@ -480,10 +484,10 @@ class WireTranslationWindowTest(unittest.TestCase):
             uploads, google_calls, keyword_calls = [], [], []
             rows = [
                 {"id": "h" * 16, "source": "FinancialJuice", "category": "속보",
-                 "title_en": "India central bank considers rate hold",
+                 "title_en": "UK central bank considers rate hold",
                  "published_at": "2026-12-09T23:04:00Z", "want_summary": False},
                 {"id": "i" * 16, "source": "FinancialJuice", "category": "속보",
-                 "title_en": "India central bank holds rates",
+                 "title_en": "UK central bank holds rates",
                  "published_at": "2026-12-09T23:03:00Z", "want_summary": False},
                 {"id": "j" * 16, "source": "FinancialJuice", "category": "속보",
                  "title_en": "US Treasury yields ease",
@@ -494,14 +498,14 @@ class WireTranslationWindowTest(unittest.TestCase):
                 self.assertTrue(kwargs["translate_titles"])
                 return {
                     rows[0]["id"]: {
-                        "title": "인도중앙은행은 금리 동결을 검토",
+                        "title": "영국중앙은행은 금리 동결을 검토",
                         "headline_keyword": "금리 동결 검토",
                         "subject": "인도중앙은행",
                         "provider": "gemini",
                         "translated_at": now.isoformat(),
                     },
                     rows[1]["id"]: {
-                        "title": "인도중앙은행은 기준금리를 동결했다.",
+                        "title": "영국중앙은행은 기준금리를 동결했다.",
                         "headline_keyword": "기준금리 동결",
                         "subject": "인도중앙은행",
                         "provider": "gemini",
@@ -513,7 +517,7 @@ class WireTranslationWindowTest(unittest.TestCase):
                 self.assertEqual(len(texts), 1)
                 google_calls.append(texts[0])
                 translations = {
-                    rows[0]["title_en"]: "인도중앙은행은 금리 동결을 검토",
+                    rows[0]["title_en"]: "영국중앙은행은 금리 동결을 검토",
                     rows[2]["title_en"]: "미국 국채 수익률은 하락했다.",
                 }
                 return [translations[texts[0]]], "google"
@@ -552,7 +556,7 @@ class WireTranslationWindowTest(unittest.TestCase):
             uploads = []
             row = {
                 "id": "k" * 16, "source": "FinancialJuice", "category": "속보",
-                "title_en": "India central bank considers rate hold",
+                "title_en": "UK central bank considers rate hold",
                 "published_at": "2026-12-09T23:04:00Z", "want_summary": False,
             }
 
@@ -569,7 +573,7 @@ class WireTranslationWindowTest(unittest.TestCase):
                 now,
                 collector=lambda _: [dict(row)],
                 translator=lambda _: [],
-                wire_translator=lambda texts: (["인도중앙은행은 금리 동결을 검토"], "google"),
+                wire_translator=lambda texts: (["영국중앙은행은 금리 동결을 검토"], "google"),
                 wire_batch_translator=batch,
                 upload=lambda payload, key: uploads.append(payload),
                 state_path=state,
