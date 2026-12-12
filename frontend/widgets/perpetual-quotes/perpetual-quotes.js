@@ -9,6 +9,7 @@
   const CANDLE_MS = 5 * 60 * 1000;
   const DAY_MS = 24 * 60 * 60 * 1000;
   const US_TIME_ZONE = 'America/New_York';
+  const SEOUL_TIME_ZONE = 'Asia/Seoul';
   // Current Bitget Unified Trading Account public feed. Public market data needs no API key.
   const WS_URL = 'wss://ws.bitget.com/v3/ws/public';
   const SPECS = Object.freeze({
@@ -39,9 +40,18 @@
     return Number.isFinite(result) ? result : null;
   };
 
-  // Both perpetual widgets reset daily at 18:00 New York time:
-  // 07:00 KST in US daylight-saving time, 08:00 KST otherwise.
-  function sessionStartFor(_id, now = Date.now()) {
+  // SK Hynix resets at 08:00 KST year-round; Nasdaq follows 18:00 New York time.
+  function sessionStartFor(id, now = Date.now()) {
+    if (id === 'skhynix-chart') {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: SEOUL_TIME_ZONE,
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', hourCycle: 'h23'
+      }).formatToParts(new Date(now));
+      const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+      const todayAtEightKst = Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day), -1);
+      return Number(values.hour) < 8 ? todayAtEightKst - DAY_MS : todayAtEightKst;
+    }
     const formatter = new Intl.DateTimeFormat('en-US', {
       timeZone: US_TIME_ZONE,
       year: 'numeric', month: '2-digit', day: '2-digit',
@@ -230,7 +240,7 @@
 
   function parseTicker(row, messageTimestamp) {
     // Use the live ticker only for the current price. Daily change uses the
-    // 07:00/08:00 KST session reset candle for this Bitget USDT perpetual, not its rolling 24h field.
+    // symbol-specific session reset candle for this Bitget USDT perpetual, not its rolling 24h field.
     const price = num(row?.lastPrice ?? row?.lastPr);
     if (price === null || price <= 0) return null;
     return {
