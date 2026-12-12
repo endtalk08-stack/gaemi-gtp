@@ -1,0 +1,32 @@
+name: Isolated Gemini wire prompt without subject test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ops/do-gateway/test_gemini_wire_prompt_no_subject_20261213.py'
+      - '.github/workflows/gemini-wire-prompt-no-subject-test.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gemini-wire-prompt-no-subject-test
+  cancel-in-progress: false
+
+jobs:
+  live-gemini:
+    runs-on: ubuntu-latest
+    environment: digitalocean-news-worker
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run one isolated Gemini API call with subject rules removed
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -euo pipefail
+          python ops/do-gateway/test_gemini_wire_prompt_no_subject_20261213.py
