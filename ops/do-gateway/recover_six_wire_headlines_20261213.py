@@ -33,12 +33,12 @@ def safe_window(seconds):
     deadline = int(raw[-1])/1_000_000
     return deadline - time.monotonic() > seconds
 
+GENERATED = json.loads("{\"results\":{\"028573f08040f19a\":{\"title\":\"예멘 후티 반군이 사우디아라비아 동서 송유관의 펌프장을 공격했다\",\"headline_keyword\":\"예멘 후티 반군, 사우디 송유관 공격\",\"provider\":\"gemini\",\"translated_at\":\"2026-12-12T23:40:16.385521+00:00\"},\"2d112bf717445779\":{\"title\":\"예멘 후티 반군이 사우디아라비아 제다 항구를 공격했다\",\"headline_keyword\":\"예멘 후티 반군, 사우디 제다 항구 공격\",\"provider\":\"gemini\",\"translated_at\":\"2026-12-12T23:40:16.385521+00:00\"},\"16ae3a363fa7486f\":{\"title\":\"캐나다와 인도가 포괄적 자유무역협정 협상을 타결했다\",\"headline_keyword\":\"캐나다·인도, 자유무역협정 타결\",\"provider\":\"gemini\",\"translated_at\":\"2026-12-12T23:40:16.385521+00:00\"},\"f4ab298e97269f54\":{\"title\":\"이스라엘 총리가 론 프로서를 차기 주미 이스라엘 대사로 임명했다\",\"headline_keyword\":\"이스라엘, 차기 주미 대사 임명\",\"provider\":\"gemini\",\"translated_at\":\"2026-12-12T23:40:16.385521+00:00\"},\"f2e1287e670edcc0\":{\"title\":\"인도 정부가 캐나다와 포괄적 경제동반자 협정 협상을 마무리했다\",\"headline_keyword\":\"인도·캐나다, 경제동반자 협정 마무리\",\"provider\":\"gemini\",\"translated_at\":\"2026-12-12T23:40:16.385521+00:00\"},\"4e460b910ef9b508\":{\"title\":\"인도 정부가 캐나다와의 무역 협정을 통해 2030년까지 양국 교역액 700억 캐나다 달러를 목표로 한다\",\"headline_keyword\":\"인도·캐나다, 2030년 교역액 700억 달러 목표\",\"provider\":\"gemini\",\"translated_at\":\"2026-12-12T23:40:16.385521+00:00\"}},\"missing\":[],\"provider\":\"gemini\",\"quota\":{\"day\":\"2026-12-12\",\"requests\":1,\"tokens\":982,\"request_times\":[1797118814.864484],\"token_events\":[{\"at\":1797118814.864484,\"input_tokens\":466,\"total_tokens\":982}],\"disabled\":false,\"disabled_reason\":\"\"}}")
+
 def main():
-    if not os.environ.get("GEMINI_API_KEY","").strip():
-        raise SystemExit("GEMINI_KEY_MISSING")
     # Avoid concurrent changes with the existing five-minute production timer.
-    for i in range(20):
-        if safe_window(100):
+    for i in range(25):
+        if safe_window(65):
             break
         time.sleep(4)
     else:
@@ -66,13 +66,26 @@ def main():
     if not pending:
         print("WIRE_RECOVERY_RESULT="+json.dumps({"published":[],"already_present":sorted(TARGETS&known),"missing":sorted(TARGETS-known)},ensure_ascii=False),flush=True)
         return
-    if not safe_window(70):
+    if not safe_window(40):
         raise SystemExit("TIMER_WINDOW_TOO_SHORT")
     with tempfile.TemporaryDirectory(prefix="wire-recovery-") as tmp:
         temp_state=Path(tmp)/"state.json"
-        generated,provider=job.generate_gemini_wire_keywords(pending,state=state,now=now,state_path=temp_state,translate_titles=True)
-        if not generated and not (state.get("gemini_quota") or {}).get("disabled") and safe_window(45):
-            generated,provider=job.generate_gemini_wire_keywords(pending,state=state,now=dt.datetime.now(dt.timezone.utc),state_path=temp_state,translate_titles=True)
+        generated=GENERATED["results"]
+        provider=GENERATED["provider"]
+        # Account for the actual one-off Gemini call, without resetting any live quota.
+        quota=job._gemini_quota(state,now)
+        used=GENERATED["quota"]
+        if quota["day"]==used["day"]:
+            quota["requests"]+=used["requests"]
+            quota["tokens"]+=used["tokens"]
+            quota["request_times"].extend(used["request_times"])
+            quota["token_events"].extend(used["token_events"])
+            if quota["tokens"]>=job.GEMINI_DAILY_TOKEN_LIMIT:
+                quota["disabled"]=True
+                quota["disabled_reason"]="daily_tokens"
+            if quota["requests"]>=job.GEMINI_DAILY_REQUEST_LIMIT:
+                quota["disabled"]=True
+                quota["disabled_reason"]="daily_requests"
         recovered=[]
         for r in pending:
             g=generated.get(r["id"],{})
@@ -90,7 +103,7 @@ def main():
             merged=sorted(items+recovered,key=lambda r:r["published_at"],reverse=True)[:job.KEEP_ITEMS]
             job.upload_json({"ok":True,"generated_at":dt.datetime.now(dt.timezone.utc).isoformat(),"items":merged},job.OBJECT_KEY)
             state["items"]=merged
-        if temp_state.exists() or recovered:
+        if recovered:
             job.write_state(state,state_path)
         report={"published":[{k:r[k] for k in ("id","title","headline_keyword","published_at","translated_at")} for r in recovered],
                 "already_present":sorted(TARGETS&known),
