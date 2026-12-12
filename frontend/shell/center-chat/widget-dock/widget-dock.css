@@ -650,9 +650,9 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
   box-sizing: border-box;
 }
 .central-widget-card--market-ticker > [data-market-ticker-host] {
-  width: 128.5714%;
-  height: 72px;
-  transform: scale(.777777778);
+  width: 142.857143%;
+  height: 80px;
+  transform: scale(.7);
   transform-origin: top left;
 }
 .central-widget-card--market-ticker tv-ticker-tape {
