@@ -51,7 +51,7 @@ def build_prompt(rows):
     # Exact current production title and keyword instructions.
     # The subject field and all subject-specific instructions are intentionally absent.
     title_instruction = (
-        "영어 제목의 사실, 고유명사, 숫자를 유지해 자연스러운 한국어 title로 번역하세요. "
+        "영어 제목의 사실, 고유명사, 숫자를 유지해 자연스러운 한국어 기사체 title로 번역하세요. "
         "기업명과 사람 이름은 반드시 통용되는 한글 명칭 또는 한글 음역으로 표기하고 영문 철자를 남기지 마세요. "
         "기관명도 통용되는 한국어 명칭을 사용하세요. "
     )
