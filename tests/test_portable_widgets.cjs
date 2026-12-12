@@ -173,7 +173,7 @@ test('plugin widgets add to their designated slots without switching away from t
   assert.match(html, /catalog\.js\?v=20261212-market-ticker/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
   assert.match(html, /widget-dock\.js\?v=20261212-market-ticker-v3/);
-  assert.match(html, /widget-dock\.css\?v=20261212-market-ticker-v3/);
+  assert.match(html, /widget-dock\.css\?v=20261212-market-ticker-v4/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -383,7 +383,12 @@ test('four compact mini charts match one 86px market row while retaining the ful
   assert.match(rule[1], /height: 86px/);
   assert.match(rule[1], /min-height: 86px/);
   assert.match(css, /\[data-portable-widget-slot\] > \.central-widget-card--tv-mini/);
-  assert.match(css, /height: 110px;\s*transform: scale\(0\.7818181818\)/);
+  assert.match(rule[1], /overflow: hidden/);
+  const host = css.match(/\.central-widget-card--tv-mini > \[data-tv-chart-host\]\s*\{([^}]*)\}/);
+  assert.ok(host);
+  assert.match(host[1], /width: 100%/);
+  assert.match(host[1], /height: 110px/);
+  assert.doesNotMatch(host[1], /transform:/);
 });
 
 
