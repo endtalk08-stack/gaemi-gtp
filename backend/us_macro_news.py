@@ -849,7 +849,7 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
             generated = wire_results.get(row["id"])
             if generated and not wire_title_ends_with_da(generated.get("title")):
                 wire_results.pop(row["id"], None)
-                wire_keywords.pop(row["id"], None)
+                # Keep Gemini's keyword/subject if the Google title fallback succeeds.
                 gemini_title_retry_count += 1
         # Google continues processing titles with no valid Gemini result.
         for row in wire_fresh:
