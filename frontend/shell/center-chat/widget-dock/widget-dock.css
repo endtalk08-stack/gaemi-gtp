@@ -516,7 +516,7 @@ body.gaemi-widget-dragging .central-widget-card--tv-chart iframe { pointer-event
 [data-portable-widget-slot] > .central-widget-card--kospi .central-widget-card__kospi-market-name { display: none; }
 
 /* One mini-chart card matches one 86px market quote row in either sidebar.
-   Render the official widget at 140px (chart visible), then scale the entire
+   Render the official widget at 110px (chart visible), then scale the entire
    widget including attribution, rather than clipping the chart or its logo. */
 .central-widget-card.central-widget-card--tv-mini {
   grid-column: auto;
@@ -533,9 +533,9 @@ body.gaemi-widget-dragging .central-widget-card--tv-chart iframe { pointer-event
   position: absolute;
   top: 0;
   left: 0;
-  width: 162.7907%;
-  height: 140px;
-  transform: scale(0.6142857143);
+  width: 127.907%;
+  height: 110px;
+  transform: scale(0.7818181818);
   transform-origin: top left;
 }
 .central-widget-card--tv-mini tv-mini-chart {

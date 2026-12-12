@@ -173,7 +173,7 @@ test('plugin widgets add to their designated slots without switching away from t
   assert.match(html, /catalog\.js\?v=20261212-mini-market-charts/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
   assert.match(html, /widget-dock\.js\?v=20261212-mini-market-charts/);
-  assert.match(html, /widget-dock\.css\?v=20261212-mini-market-charts/);
+  assert.match(html, /widget-dock\.css\?v=20261212-mini-market-charts-v2/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -383,7 +383,7 @@ test('four compact mini charts match one 86px market row while retaining the ful
   assert.match(rule[1], /height: 86px/);
   assert.match(rule[1], /min-height: 86px/);
   assert.match(css, /\[data-portable-widget-slot\] > \.central-widget-card--tv-mini/);
-  assert.match(css, /height: 140px;\s*transform: scale\(0\.6142857143\)/);
+  assert.match(css, /height: 110px;\s*transform: scale\(0\.7818181818\)/);
 });
 
 
