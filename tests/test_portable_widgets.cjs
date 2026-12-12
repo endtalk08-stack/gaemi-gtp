@@ -170,10 +170,10 @@ test('embedded gaemiGTP market sidebar has no tabs; left widgets stack and resto
 
 test('plugin widgets add to their designated slots without switching away from the plugin or center view', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /catalog\.js\?v=20261212-nasdaq-cfd-colors/);
+  assert.match(html, /catalog\.js\?v=20261212-bitget-perps-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
-  assert.match(html, /widget-dock\.js\?v=20261212-nasdaq-cfd-colors-v2/);
-  assert.match(html, /widget-dock\.css\?v=20261212-nasdaq-height-180/);
+  assert.match(html, /widget-dock\.js\?v=20261212-bitget-perps-v1/);
+  assert.match(html, /widget-dock\.css\?v=20261212-bitget-perps-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -376,7 +376,7 @@ test('news widget in the right panel uses the panel scroll instead of its old vi
 });
 
 
-test('four compact mini charts match one 86px market row while retaining the full chart', () => {
+test('three remaining TradingView mini charts keep one 86px market row; SK Hynix uses the same-height own-data host', () => {
   const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
   const rule = css.match(/\.central-widget-card\.central-widget-card--tv-mini\s*\{([^}]*)\}/);
   assert.ok(rule);
@@ -389,6 +389,9 @@ test('four compact mini charts match one 86px market row while retaining the ful
   assert.match(host[1], /width: 100%/);
   assert.match(host[1], /height: 110px/);
   assert.doesNotMatch(host[1], /transform:/);
+  const ownHost = css.match(/\.central-widget-card--tv-mini > \[data-perp-widget-host\]\s*\{([^}]*)\}/);
+  assert.ok(ownHost, 'SK Hynix own-data widget uses the same mini-card frame');
+  assert.match(ownHost[1], /height: 100%/);
 });
 
 
@@ -446,7 +449,7 @@ test('daily TradingView chart hides its top-left legend while preserving chart c
   assert.match(mount, /allow_symbol_change:\s*true/);
   assert.doesNotMatch(mount, /fetch\s*\(|\/market\/nas100-chart-quote/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /widget-dock\.js\?v=20261212-nasdaq-cfd-colors-v2/);
+  assert.match(html, /widget-dock\.js\?v=20261212-bitget-perps-v1/);
 });
 
 
@@ -498,7 +501,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   assert.match(marketSidebar, /const rankingVisible = /);
   assert.match(html, /market-sidebar\.css\?v=20261209-news-columns-v1/);
   assert.match(html, /market-sidebar\.js\?v=20261209-news-columns-v1/);
-  assert.match(html, /widget-dock\.js\?v=20261212-nasdaq-cfd-colors-v2/);
+  assert.match(html, /widget-dock\.js\?v=20261212-bitget-perps-v1/);
   secondDom.window.close();
 });
 
