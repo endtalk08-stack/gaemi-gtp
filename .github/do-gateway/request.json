@@ -1,3 +1,6 @@
 {
-  "operation": "status"
+  "operation": "run",
+  "path": "ops/do-gateway/check_wire_recovery_20261213.py",
+  "request_id": "wire-recovery-check-20261213",
+  "timeout": 90
 }
