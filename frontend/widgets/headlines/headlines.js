@@ -1,4 +1,4 @@
-/* Rotates existing FinancialJuice, market, industry, and stock news keywords. */
+/* Upper ticker: FinancialJuice + market/industry. Lower ticker: own stock-news keywords. */
 (function () {
   'use strict';
   const DWELL = 5000;          // ms each headline stays
@@ -73,39 +73,77 @@
         if (wireResult.status === 'fulfilled' && Array.isArray(wireResult.value?.items)) {
           wireItems = wireResult.value.items;
         }
-        const own = [...(macro?.newsItems?.() || []), ...(ai?.newsItems?.() || [])]
+        const marketCategories = new Set(['시장', '지수', '지표', '연준', '정책', '국제', '채권', '원자재', 'ETF']);
+        const legacyCategories = {
+          '실적 발표': '실적', '실적 전망': '실적', '실적·가이던스': '실적',
+          '증권사 평가': '투자의견', '계약·수주': '계약', '계약·제휴': '계약',
+          '제품·기술': '제품', '재무·주주환원': '재무', '인수합병·경영': '인수합병',
+          '법률·규제': '법률', '수급·내부자': '수급', '지수·마감': '지수',
+          '경제지표': '지표', '연준·금리': '연준', '정책·규제': '정책',
+          '정책·관세': '정책', '관세': '정책', '국제정세': '국제',
+          '채권·환율': '채권', '분석': '움직임', '왜 움직였을까?': '움직임', '코인': 'ETF'
+        };
+        const ownRows = [...(macro?.newsItems?.() || []), ...(ai?.newsItems?.() || [])]
           .filter(row => row.source === '개미지티피')
           .map(row => {
-            const keyword = cleanKeyword(ai?.ownTag?.(row.category, row.issues))
+            const issues = Array.isArray(row.issues) ? row.issues : [];
+            // Preserve existing keyword priority: analyst/earnings tag, stored keyword,
+            // AI headline keyword, then the first related-issue keyword.
+            const keyword = cleanKeyword(ai?.ownTag?.(row.category, issues))
               || cleanKeyword(row.keyword) || cleanKeyword(row.ai?.headline_keyword)
-              || (row.issues || []).map(cleanKeyword).find(Boolean);
+              || issues.map(cleanKeyword).find(Boolean);
             if (!keyword) return null;
-            const symbol = (row.tickers?.[0] || row.ai?.symbol || '').replace(/^\$/, '');
-            const subject = row.ai?.market ? row.ai.name || row.markets?.[0]
-              : news?.relatedStockName?.(symbol) || row.ai?.name || symbol;
-            const hasSubject = subject && (row.ai?.market
+            const category = legacyCategories[row.category] || row.category || '';
+            const marketOrIndustry = row.ai?.market === true || marketCategories.has(category);
+            const symbol = String(row.tickers?.[0] || row.ai?.symbol || '').replace(/^\$/, '');
+            const subject = marketOrIndustry
+              ? row.ai?.name || row.markets?.[0] || row.industries?.[0] || ''
+              : news?.relatedStockName?.(symbol) || row.ai?.name || row.name || symbol;
+            // Stock rows need a resolvable company/ticker; don't misfile unlabelled rows.
+            if (!marketOrIndustry && !subject) return null;
+            // Some keywords already contain the company/market name. Never add it twice.
+            const hasSubject = subject && (marketOrIndustry
               ? keyword.toLowerCase() === subject.toLowerCase() || keyword.toLowerCase().startsWith(subject.toLowerCase() + ' ')
               : keyword.toLowerCase().includes(subject.toLowerCase()));
             const title = subject && !hasSubject ? subject + ' ' + keyword : keyword;
-            return { title, published_at: row.ai_analyzed_at || row.published_at };
+            return {
+              title,
+              published_at: row.ai_analyzed_at || row.published_at,
+              bucket: marketOrIndustry ? 'market-industry' : 'stock'
+            };
           }).filter(Boolean);
+        const topOwn = ownRows.filter(row => row.bucket === 'market-industry')
+          .map(({ bucket, ...row }) => row);
+        const stockOwn = ownRows.filter(row => row.bucket === 'stock')
+          .map(({ bucket, ...row }) => row);
         const now = Date.now();
-        const seen = new Set();
+        const freshUnique = list => {
+          const seen = new Set();
+          return list.filter(item => {
+            const at = Date.parse(item?.published_at);
+            return typeof item?.title === 'string' && item.title.trim()
+              && at >= now - MAX_AGE && at <= now + 300000;
+          }).sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
+            .filter(item => {
+              const key = item.title.replace(/\s+/g, '').toLowerCase();
+              if (seen.has(key)) return false;
+              seen.add(key);
+              return true;
+            }).slice(0, MAX_ITEMS);
+        };
         const currentTitle = items[index]?.title;
-        const next = [...wireItems, ...own].filter(item => {
-          const at = Date.parse(item?.published_at);
-          return typeof item?.title === 'string' && item.title.trim()
-            && at >= now - MAX_AGE && at <= now + 300000;
-        }).sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
-          .filter(item => {
-            const key = item.title.replace(/\s+/g, '').toLowerCase();
-            if (seen.has(key)) return false;
-            seen.add(key);
-            return true;
-          }).slice(0, MAX_ITEMS);
+        const next = freshUnique([...wireItems, ...topOwn]);
         const first = !items.length;
         items = next;
         index = items.findIndex(item => item.title === currentTitle);
+        const currentStockTitle = securities[securitiesIndex]?.title;
+        securities = freshUnique(stockOwn);
+        securitiesIndex = securities.findIndex(item => item.title === currentStockTitle);
+        const securitiesBox = securitiesHost();
+        if (securities.length) showSecurities();
+        else if (securitiesBox && !securitiesBox.querySelector('.hl-item')) {
+          securitiesBox.textContent = '최근 종목 헤드라인이 없습니다';
+        }
         if (first && items.length) show();
       })
       .catch(() => {})
@@ -116,43 +154,23 @@
   const securitiesHost = () => document.querySelector('[data-central-widget-id="securities-caption"] [data-news-caption-title]');
   let securities = [];
   let securitiesIndex = -1;
-  let securitiesLoading = false;
   const showSecurities = createRoller(securitiesHost, () => {
     if (!securities.length) return '';
     securitiesIndex = (securitiesIndex + 1) % securities.length;
-    const { title, source } = securities[securitiesIndex];
-    return source ? title + ' - ' + source : title;
+    return securities[securitiesIndex].title;
   });
-
-  async function loadSecurities() {
-    const box = securitiesHost();
-    if (!box || securitiesLoading) return;
-    securitiesLoading = true;
-    try {
-      const response = await fetch('/news/securities-headlines');
-      if (!response.ok) throw new Error('securities_headlines_unavailable');
-      const data = await response.json();
-      const current = securities[securitiesIndex]?.title;
-      securities = data.items;
-      securitiesIndex = securities.findIndex(item => item.title === current);
-      if (securities.length) showSecurities();
-      else box.textContent = '최근 증권 헤드라인이 없습니다';
-    } catch (_) {
-      if (!securities.length) box.textContent = '증권 헤드라인을 불러오지 못했습니다';
-    } finally {
-      securitiesLoading = false;
-    }
-  }
 
   function startSecurities() {
     const box = securitiesHost();
-    if (box && !box.querySelector('.hl-item')) loadSecurities();
+    if (box && !box.querySelector('.hl-item')) load();
   }
   window.addEventListener('gaemi:widget-change', startSecurities);
   document.addEventListener('DOMContentLoaded', startSecurities);
-  setInterval(loadSecurities, REFRESH);
 
-  window.GaemiGTPHeadlines = { load, hasItems: () => items.length > 0, items: () => items.slice() };
+  window.GaemiGTPHeadlines = {
+    load, hasItems: () => items.length > 0, items: () => items.slice(),
+    securitiesItems: () => securities.slice()
+  };
   window.addEventListener('gaemi:widget-change', () => { if (host() && !items.length) load(); });
   setInterval(load, REFRESH);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', load); else load();
