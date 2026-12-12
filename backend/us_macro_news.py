@@ -743,7 +743,7 @@ def wire_translation_allowed(row, now):
     return published_utc <= now_utc and now_utc - published_utc <= WIRE_MAX_TRANSLATION_LAG
 
 
-_WIRE_TITLE_TRAILING_PUNCTUATION = re.compile(r"""[\\s"'“”‘’「」『』【】)\\]}.,!?…:;。！？]+$""")
+_WIRE_TITLE_TRAILING_PUNCTUATION = re.compile(r"""[\s"'“”‘’「」『』【】)\]}.,!?…:;。！？]+$""")
 
 
 def wire_title_ends_with_da(title):
@@ -852,6 +852,7 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
                 wire_keywords.pop(row["id"], None)
                 gemini_title_retry_count += 1
         # Google continues processing titles with no valid Gemini result.
+        for row in wire_fresh:
             if row["id"] in wire_results:
                 continue
             try:
