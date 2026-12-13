@@ -192,20 +192,26 @@ test('home News displays only three actual articles with independent original ac
   assert.equal(area.querySelector('.gtp-chat-user'),null);
   assert.equal(articles().length,3);
   assert.deepEqual(articles().map(body),[first,second,third].map(flat));
-  assert.deepEqual(articles().map(a=>a.querySelector('time').textContent),['12/13','12/13','12/12']);
+  assert.deepEqual(articles().map(a=>a.querySelector('[data-chat-news-time]').textContent),['16:04','16:03','23:02']);
+  assert.deepEqual(articles().map(a=>a.querySelector('[data-chat-news-date]').textContent),['12/13','12/13','12/12']);
   assert.equal(articles()[0].querySelector('time').dateTime,'2026-12-13T07:04:00.000Z');
   for(const a of articles()){
     const copy=a.querySelector('.gtp-chat-copy');
-    const time=a.querySelector('time');
+    const time=a.querySelector('[data-chat-news-time]');
+    const date=a.querySelector('[data-chat-news-date]');
     const bodyNode=copy.querySelector('[data-chat-news-body]');
     const tags=a.querySelector('[data-chat-news-tags]');
     assert.equal(a.querySelector('[data-chat-news-header]'),null);
     assert.equal(time.parentElement,copy);
-    assert.equal(copy.firstElementChild,bodyNode);
-    assert.equal(bodyNode.nextElementSibling,time);
-    assert.equal(copy.lastElementChild,time);
-    assert.equal(time.style.float,'right');
-    assert.equal(time.style.textAlign,'right');
+    assert.equal(copy.firstElementChild,time);
+    assert.equal(time.nextElementSibling,bodyNode);
+    assert.equal(bodyNode.nextElementSibling,date);
+    assert.equal(copy.lastElementChild,date);
+    assert.equal(time.style.float,'');
+    assert.equal(date.style.float,'right');
+    assert.equal(date.style.textAlign,'right');
+    assert.equal(date.className,time.className);
+    assert.equal(date.dateTime,time.dateTime);
     assert.equal(copy.style.display,'flow-root');
     assert.equal(bodyNode.textContent.includes('\n'),false);
     assert.equal(copy.style.fontSize,'');
@@ -216,7 +222,10 @@ test('home News displays only three actual articles with independent original ac
     assert.equal(tags.querySelector('[data-main-category-mark],[data-category-mark]'),null);
     assert.ok(tags.classList.contains('gtp-chat-copy'));
     assert.ok(!time.classList.contains('text-xs'));
-    for (const key of ['fontSize','fontFamily','fontWeight','lineHeight']) assert.equal(time.style[key],'inherit');
+    for (const key of ['fontSize','fontFamily','fontWeight','lineHeight']) {
+      assert.equal(time.style[key],'inherit');
+      assert.equal(date.style[key],'inherit');
+    }
     for (const mark of tags.children) {
       assert.ok(mark.textContent.startsWith('#'));
       assert.equal(mark.style.width,'');
