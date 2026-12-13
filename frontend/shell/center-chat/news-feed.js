@@ -7,11 +7,18 @@
   if (!main || !feed || !list) return;
 
   // Switch only the center presentation. Never unmount or reinitialize broadcast widgets.
-  function showView(articleView) {
-    document.body.classList.add('analysis-mode');
+  function showView(articleView, homeView = articleView) {
+    const hero = document.getElementById('mainHeroView');
+    const home = articleView && homeView && !!hero;
+    if (hero) {
+      hero.hidden = !home;
+      hero.classList.toggle('hidden', !home);
+    }
+    document.body.classList.toggle('analysis-mode', !home);
     main.classList.toggle('is-news-view', !articleView);
     main.classList.toggle('is-article-view', articleView);
-    feed.hidden = false;
+    main.classList.toggle('is-chat-home', home);
+    feed.hidden = home;
     document.querySelectorAll('[data-center-mode]').forEach(button => {
       const active = button.dataset.centerMode === (articleView ? 'chat' : 'news');
       if (active) button.setAttribute('aria-current', 'page');
@@ -22,6 +29,28 @@
   }
   function showNews() { showView(false); }
   function showChat() { showView(true); }
+
+  // Preserve both search fields. The next news-feed phase supplies search results;
+  // this route never calls the former analysis or AI chat endpoints.
+  function submitSearch(inputId) {
+    const query = String(document.getElementById(inputId)?.value || '').trim();
+    if (!query) return;
+    showView(true, false);
+    const bottom = document.getElementById('bottomStockInput');
+    if (bottom) bottom.value = query;
+    const empty = document.getElementById('gaemiCenterNewsEmpty');
+    if (empty) {
+      empty.textContent = '뉴스 검색 기능 준비 중';
+      empty.hidden = false;
+    }
+    window.dispatchEvent(new CustomEvent('gaemi:news-search', { detail: { query } }));
+  }
+
+  function focusSearch() {
+    if (!main.classList.contains('is-article-view')) showChat();
+    const id = main.classList.contains('is-chat-home') ? 'heroStockInput' : 'bottomStockInput';
+    document.getElementById(id)?.focus();
+  }
 
   let pendingScrollTop = 0;
   function restoreScroll(value) {
@@ -78,5 +107,5 @@
     } else if (nearTop) feed.scrollTop = 0;
   }
 
-  window.GaemiCenterNews = { showNews: showNews, showChat: showChat, setItems: setItems, restoreScroll: restoreScroll };
+  window.GaemiCenterNews = { showNews: showNews, showChat: showChat, submitSearch, focusSearch, setItems: setItems, restoreScroll: restoreScroll };
 }());

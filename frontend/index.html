@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="theme/theme.css?v=20261005-header-system-v1">
   <link rel="stylesheet" href="css/app.css?v=20261202-equal-sidebar-width-v1">
   <link rel="stylesheet" href="css/chat-tools.css?v=20261009-low-high-range-v1">
-  <link rel="stylesheet" href="shell/center-chat/news-feed.css?v=20261213-restore-switch-v1">
+  <link rel="stylesheet" href="shell/center-chat/news-feed.css?v=20261213-search-shell-v1">
   <link rel="stylesheet" href="css/stock-calculator.css?v=20261005-v4">
   <link rel="stylesheet" href="css/memo-pad.css?v=20261005-v2">
   <link rel="stylesheet" href="css/sketch-pad.css?v=20261005-v1">
@@ -48,7 +48,7 @@
         <i data-lucide="chevron-down" aria-hidden="true"></i>
       </button>
       <div class="left-sidebar-home__actions">
-        <button type="button" class="left-sidebar-home__icon-button" disabled aria-label="뉴스 검색 준비 중" title="뉴스 검색 준비 중">
+        <button type="button" class="left-sidebar-home__icon-button" onclick="window.GaemiCenterNews?.focusSearch()" aria-label="뉴스 검색" title="뉴스 검색">
           <i data-lucide="search" aria-hidden="true"></i>
         </button>
         <button type="button" class="left-sidebar-home__icon-button" onclick="closeLeftSidebarHome()" aria-label="사이드바 닫기" title="사이드바 닫기">
@@ -169,7 +169,72 @@
   <div id="gaemiWorkspace" class="gaemi-workspace min-w-0 flex-1 flex h-full overflow-hidden relative">
   <main id="mainContent" class="is-news-view gaemi-main-content relative flex-1 flex flex-col h-full bg-[#f8fafc] dark:bg-[#0f1013] overflow-hidden min-w-0">
 
-  <!-- News-only center. Legacy chat UI is no longer mounted. -->
+  <!-- Original Chat home layout, reused for news search. -->
+  <div id="mainHeroView" hidden class="hidden absolute inset-0 z-30 bg-[#f8fafc] dark:bg-[#0f1013] text-[#0f172a] gtp-dark-text flex flex-col justify-between overflow-hidden">
+    <header class="gaemi-app-header relative z-50 flex items-center justify-between shrink-0">
+      <nav class="gaemi-center-mode-nav absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 flex items-center gap-1 rounded-full bg-[#e9ebef] p-1 dark:bg-[#25262b]" aria-label="메인 화면"><button type="button" data-center-mode="news" onclick="window.GaemiCenterNews?.showNews()"><span>News</span></button><button type="button" data-center-mode="chat" onclick="window.GaemiCenterNews?.showChat()" aria-current="page">Chat</button></nav>
+      <div class="flex items-center gap-3">
+        <button type="button" data-left-sidebar-toggle data-left-sidebar-top="hero" class="icon-hit text-[#64748b] dark:text-[#a1a1aa] hover:text-[#0f172a] gtp-dark-hover-text rounded-full cursor-pointer" aria-label="왼쪽 메뉴 열기"><i data-lucide="panel-left" class="w-5 h-5"></i></button>
+        
+      </div>
+      <div class="flex items-center gap-1">
+        <button type="button" onclick="toggleTheme()" class="theme-toggle icon-hit relative z-[70] pointer-events-auto flex items-center justify-center rounded-full text-[#64748b] dark:text-[#a1a1aa] hover:bg-[#f1f5f9] dark:hover:bg-[#282a30] hover:text-[#0f172a] gtp-dark-hover-text transition cursor-pointer" aria-label="라이트/다크 모드 전환" title="라이트/다크 모드 전환"><i data-theme-icon data-lucide="sun" class="w-4 h-4"></i></button>
+        <button type="button" onclick="toggleRightPanel()" data-panel-header-toggle data-panel-top="hero" class="icon-hit relative z-[70] text-[#64748b] dark:text-[#a1a1aa] hover:bg-[#f1f5f9] dark:hover:bg-[#282a30] hover:text-[#0f172a] gtp-dark-hover-text transition cursor-pointer rounded-full" aria-label="패널 열기/닫기" title="패널 열기/닫기"><i data-panel-toggle-icon="closed" data-lucide="panel-right" class="w-4 h-4"></i><i data-panel-toggle-icon="open" data-lucide="x" class="w-4 h-4 hidden"></i></button>
+      </div>
+    </header>
+
+    <div class="gaemi-home-center">
+      <h1 class="gaemi-home-heading">시장이 움직인 순간</h1>
+
+      <div class="gaemi-home-search">
+        <form class="gaemi-home-composer" onsubmit="event.preventDefault(); window.GaemiCenterNews?.submitSearch('heroStockInput');">
+          <div class="gaemi-home-composer__field">
+            <input
+              id="heroStockInput"
+              type="text"
+              autocomplete="off"
+              placeholder="종목명 또는 뉴스 검색"
+              aria-label="뉴스 검색"
+            >
+          </div>
+
+          <div class="gaemi-home-composer__toolbar">
+            <div class="gaemi-home-toolbar__left">
+              <button type="button" class="gaemi-home-more" onclick="showLeftSidebarHomeSection('home')" aria-label="기능 더보기" title="기능 더보기">
+                <i data-lucide="plus" aria-hidden="true"></i>
+              </button>
+            </div>
+
+            <nav class="gaemi-home-toolbar__center" aria-label="홈 바로가기">
+              <button type="button" class="gaemi-home-tool" onclick="openLeftSidebarSection('plugin')">
+                <i data-lucide="blocks" aria-hidden="true"></i><span>플러그인</span>
+              </button>
+              <button type="button" class="gaemi-home-tool" onclick="openLeftSidebarSection('context')">
+                <i data-lucide="star" aria-hidden="true"></i><span>관심종목</span>
+              </button>
+              <button type="button" class="gaemi-home-tool" onclick="openLeftSidebarSection('market')">
+                <i data-lucide="activity" aria-hidden="true"></i><span>실시간</span>
+              </button>
+              <button type="button" class="gaemi-home-tool" onclick="showLeftSidebarHomeSection('home')">
+                <i data-lucide="folder-kanban" aria-hidden="true"></i><span>프로젝트</span>
+              </button>
+            </nav>
+
+            <div class="gaemi-home-toolbar__right">
+              <button type="submit" class="gaemi-home-submit" aria-label="뉴스 검색">
+                <i data-lucide="search" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+        </form>
+
+      </div>
+
+    </div>
+    <div class="gaemi-home-spacer" aria-hidden="true"></div>
+  </div>
+
+
     <header class="gaemi-app-header gaemi-chat-top relative flex items-center justify-between shrink-0 z-10">
       <nav class="gaemi-center-mode-nav absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 flex items-center gap-1 rounded-full bg-[#e9ebef] p-1 dark:bg-[#25262b]" aria-label="메인 화면"><button type="button" data-center-mode="news" onclick="window.GaemiCenterNews?.showNews()" aria-current="page"><span>News</span></button><button type="button" data-center-mode="chat" onclick="window.GaemiCenterNews?.showChat()">Chat</button></nav>
 
@@ -194,6 +259,25 @@
       <div id="centralWidgetDockBody" class="central-widget-dock__body"></div>
     </section>
 
+    <div class="gaemi-chat-bottom shrink-0 p-3 sm:p-4 pb-5 sm:pb-6 bg-white/95 dark:bg-[#16171b]/95 backdrop-blur border-t border-[#e2e8f0] dark:border-[#27272a] z-20">
+      <div class="max-w-3xl mx-auto relative">
+        <form class="relative flex items-center w-full" onsubmit="event.preventDefault(); window.GaemiCenterNews?.submitSearch('bottomStockInput');">
+
+          <input 
+            id="bottomStockInput" 
+            type="text" 
+            placeholder="종목명 또는 뉴스 검색" aria-label="뉴스 검색" autocomplete="off" 
+            class="w-full bg-white dark:bg-[#1e1f24] border border-[#cbd5e1] dark:border-[#282a30] hover:border-[#94a3b8] dark:hover:border-[#3a3d46] focus:border-[#0f172a] dark:focus:border-[#4a4e5a] rounded-full px-5 sm:px-6 py-3.5 sm:py-4 text-sm sm:text-base text-[#0f172a] gtp-dark-text placeholder-[#94a3b8] dark:placeholder-[#71717a] focus:outline-none pr-14 shadow-md transition"
+          >
+          <div class="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
+            <button type="submit" aria-label="뉴스 검색" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#0f172a] dark:bg-[#2a2b30] hover:bg-[#334155] dark:hover:bg-white text-white dark:text-[#a1a1aa] dark:hover:text-black flex items-center justify-center transition cursor-pointer shadow">
+              <i data-lucide="search" class="w-4 h-4" aria-hidden="true"></i>
+            </button>
+          </div>
+        </form>
+
+      </div>
+    </div>
   </main>
 
     <div id="rightPanelResizer" class="panel-resizer" role="presentation" aria-hidden="true"></div>
@@ -252,7 +336,7 @@
   <script src="widgets/news/us-macro-news.js?v=20261213-reuters-own-v1"></script>
   <script src="shell/left-market-sidebar/market-sidebar.js?v=20261213-news-selection-stage1-v1"></script>
 
-  <script src="pages/watchlist/watchlist.js?v=20261213-news-only-stage2-v1"></script>
+  <script src="pages/watchlist/watchlist.js?v=20261213-search-shell-v1"></script>
   <script src="shell/right-panel/right-panel-tabs.js?v=20261114-detach-right-news-v1"></script>
   <script src="widgets/catalog/catalog.js?v=20261212-bitget-perps-v1"></script>
   <script src="widgets/analysis-data/analysis-data.js?v=20261020-disclosures-split-v1"></script>
@@ -275,6 +359,6 @@
   <script src="js/external-link-modal.js?v=20260930-chat-split-v1"></script>
   <script src="shell/center-chat/news-selection.js?v=20261213-news-only-stage2-v1"></script>
   <script src="shell/workspace-startup.js?v=20261213-news-only-stage2-v1"></script>
-  <script src="shell/center-chat/news-feed.js?v=20261213-restore-switch-v1"></script>
+  <script src="shell/center-chat/news-feed.js?v=20261213-search-shell-v1"></script>
 </body>
 </html>
