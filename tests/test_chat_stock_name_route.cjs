@@ -239,6 +239,9 @@ test('home News displays only three actual articles with independent original ac
   assert.equal(articles()[1].querySelector('[data-ticker-mark]').style.getPropertyValue('--news-tag-color'),'#2563eb');
   assert.equal(articles()[0].querySelector('[data-news-tag="keyword"]').style.borderRadius,'');
   assert.equal(articles()[0].querySelector('[data-news-tag="keyword"]').tagName,'SPAN');
+  assert.equal(articles()[0].querySelector('[data-news-tag="keyword"]').className,'text-[#85611e] dark:text-[#e5c078]');
+  assert.equal(articles()[0].querySelector('[data-news-tag="sector"]').className,'text-[#42679c] dark:text-[#8da8ce]');
+  assert.equal(articles()[0].querySelector('time').className,'inline-block whitespace-nowrap text-[#64748b] dark:text-[#a1a1aa]');
   const secondNode=articles()[1];
   action(secondNode,'copy').click();
   action(secondNode,'share').click();
