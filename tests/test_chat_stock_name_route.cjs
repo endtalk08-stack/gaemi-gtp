@@ -179,13 +179,18 @@ test('home News displays only three actual articles with independent original ac
   w.eval(read('js/news-app.js'));
   w.eval(d.getElementById('heroNewsButton').getAttribute('onclick'));
   const articles=()=>[...area.querySelectorAll('[data-chat-news-article]')];
-  const body=node=>node.querySelector('.gtp-chat-copy').textContent;
+  const body=node=>node.querySelector('[data-chat-news-body]').textContent;
   const action=(node,name)=>node.querySelector('[data-first-reply-action="'+name+'"]');
   assert.equal(area.querySelector('.gtp-chat-user'),null);
   assert.equal(articles().length,3);
   assert.deepEqual(articles().map(body),[first,second,third].map(x=>x.display_body));
   assert.deepEqual(articles().map(a=>a.querySelector('time').textContent),['16:04','16:03','16:02']);
   for(const a of articles()){
+    const time=a.querySelector('time');
+    assert.equal(time.parentElement,a.querySelector('.gtp-chat-copy'));
+    assert.equal(time.nextElementSibling,a.querySelector('[data-chat-news-body]'));
+    assert.ok(time.classList.contains('inline-block'));
+    assert.equal(time.style.marginInlineEnd,'8px');
     assert.deepEqual([...a.querySelectorAll('[data-first-reply-action]')].map(b=>b.dataset.firstReplyAction),['copy','share','read','like','dislike']);
     assert.equal(a.querySelector('.gtp-chat-copy').nextElementSibling.dataset.replyActions,'news-article');
   }
