@@ -23,6 +23,48 @@
     return canonicalCompanyTicker(symbol) === 'GOOGL' ? '알파벳' : String(name || '');
   }
 
+  // Trading-value TOP100 display aliases: short, consistent Korean company names.
+  // These labels affect only the visible name; source name/ticker remain intact
+  // for quote subscriptions, chart selection, news lookup, and stock search.
+  const TRADING_VALUE_DISPLAY_NAMES = Object.freeze({
+    SPCX: '스페이스X', NVDA: '엔비디아', MU: '마이크론', AVGO: '브로드컴',
+    ANT: '앤트로픽', SHOP: '쇼피파이', AAPL: '애플', META: '메타',
+    MSFT: '마이크로소프트', GOOGL: '알파벳', TSLA: '테슬라', AMD: 'AMD',
+    AMZN: '아마존', SNDK: '샌디스크', GOOG: '알파벳', INTC: '인텔',
+    PANW: '팔로알토', DDOG: '데이터독', NXPI: 'NXP', NFLX: '넷플릭스',
+    PLTR: '팔란티어', SNOW: '스노우플레이크', CSCO: '시스코', TSM: 'TSMC',
+    DELL: '델', NET: '클라우드플레어', HONA: '하니웰', LITE: '루멘텀',
+    MRNA: '모더나', MRVL: '마벨', COST: '코스트코', CRWD: '크라우드스트라이크',
+    LLY: '일라이 릴리', GEV: 'GE버노바', FROG: '제이프로그', LRCX: '램리서치',
+    FER: '페로비알', AMAT: '어플라이드', BTSG: '브라이트스프링', APP: '앱러빈',
+    WMT: '월마트', SKHY: 'SK하이닉스', TXN: '텍사스인스트.', KYMR: '키메라',
+    CRWV: '코어위브', NBIS: '네비우스', ORCL: '오라클', UNH: '유나이티드헬스',
+    NOW: '서비스나우', ASML: 'ASML', MPC: '마라톤정유', XOM: '엑슨모빌',
+    MSTR: '스트래티지', ADBE: '어도비', ADI: '아나로그디바이스',
+    CEG: '컨스텔레이션', TMUS: 'T모바일', BKNG: '부킹홀딩스',
+    WDC: '웨스턴디지털', GKOS: '글라우코스', PEP: '펩시코', JPM: 'JP모건',
+    TWST: '트위스트바이오', BAC: '뱅크오브아메리카', VSAT: '비아샛',
+    UMBF: 'UMB파이낸셜', IBM: 'IBM', COHR: '코히런트', STX: '씨게이트',
+    V: '비자', KLAC: 'KLA', BRKB: '버크셔', TEVA: '테바', CVX: '셰브론',
+    JNJ: '존슨앤드존슨', ISRG: '인튜이티브', BE: '블룸에너지',
+    GE: 'GE에어로', WCN: '웨이스트커넥션스', QCOM: '퀄컴',
+    RCL: '로열캐리비안', GILD: '길리어드', CRM: '세일즈포스',
+    FTNT: '포티넷', GS: '골드만삭스', CIEN: '시에나', HOOD: '로빈후드',
+    SNPS: '시놉시스', AAL: '아메리칸항공', PDD: '핀둬둬', MOD: '모딘',
+    MPWR: '모놀리식파워', CAT: '캐터필러', UBER: '우버',
+    HBAN: '헌팅턴', INTU: '인튜이트', MA: '마스터카드', MAR: '메리어트',
+    LIN: '린데', IREN: '아이렌'
+  });
+
+  function tradingValueDisplayName(item) {
+    const sourceTicker = canonicalMarkTicker(item?.symbol);
+    const displayTicker = canonicalMarkTicker(item?.display_ticker) || sourceTicker;
+    const companyTicker = canonicalCompanyTicker(displayTicker) || displayTicker;
+    return TRADING_VALUE_DISPLAY_NAMES[companyTicker]
+      || TRADING_VALUE_DISPLAY_NAMES[sourceTicker]
+      || String(item?.name || '');
+  }
+
   function collapseAlphabetShareClasses(rows) {
     const output = [];
     const positions = new Map();
@@ -37,16 +79,25 @@
       const position = positions.get(key);
       if (position === undefined) {
         positions.set(key, output.length);
-        output.push({ ...row, name: '알파벳', company_key: key, display_ticker: 'GOOGL', rank });
+        output.push({
+          ...row, name: '알파벳',
+          source_names: [String(row.name || '알파벳')],
+          company_key: key, display_ticker: 'GOOGL', rank
+        });
         return;
       }
       const previous = output[position];
       const previousRank = Number.isFinite(Number(previous.rank)) && Number(previous.rank) > 0
         ? Number(previous.rank) : rank;
       const representative = rank < previousRank ? row : previous;
+      const sourceNames = [...new Set([
+        ...(previous.source_names || [previous.name]),
+        row.name
+      ].map(value => String(value || '').trim()).filter(Boolean))];
       output[position] = {
-        ...representative, name: '알파벳', company_key: key,
-        display_ticker: 'GOOGL', rank: Math.min(previousRank, rank)
+        ...representative, name: '알파벳', source_names: sourceNames,
+        company_key: key, display_ticker: 'GOOGL',
+        rank: Math.min(previousRank, rank)
       };
     });
     return output;
@@ -931,7 +982,12 @@
           rank.textContent = String(item.rank || index + 1).padStart(2, '0');
           const name = document.createElement('span');
           name.className = 'market-stock-name';
-          name.textContent = item.name;
+          const displayName = tradingValueDisplayName(item);
+          const sourceName = Array.isArray(item.source_names)
+            ? item.source_names.filter(Boolean).join(' / ')
+            : String(item.name || displayName);
+          name.textContent = displayName;
+          name.title = sourceName;
           const issue = document.createElement('span');
           issue.dataset.stockIssue = 'true';
           issue.className = 'market-stock-issue';
