@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/test_oilprice_two_line_prompt_20261213.py",
-  "request_id": "oilprice-two-line-20261213",
+  "path": "ops/do-gateway/test_reuters_market_tokens_20261213.py",
+  "request_id": "reuters-market-tokens-20261213",
   "timeout": 100
 }
