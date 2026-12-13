@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/verify_bitcoin_live_feed_20261213.py",
-  "request_id": "bitcoin-live-feed-verify-20261213",
+  "path": "ops/do-gateway/check_bitcoin_public_api_20261213.py",
+  "request_id": "btc-public-api-check-20261213",
   "timeout": 60
 }
