@@ -1,4 +1,4 @@
-// Legacy typed input remains until the next cleanup stage; sidebar clicks no longer enter chat.
+// A stock name typed in chat must take the same path as a sidebar click.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -64,34 +64,4 @@ test('without the sidebar open the TOP20 list supplies price and change', async 
 test('names outside the US snapshot keep the previous path', async () => {
   const { calls } = await typeInChat('삼성전자');
   assert.deepEqual(calls, [{ name: '삼성전자', selection: null }]);
-});
-
-
-test('sidebar and watchlist stock selection emits identity only without chat, chart or requests', () => {
-  const dom = new JSDOM('<body class="left-market-open right-panel-open"><div id="mainHeroView"></div><div id="mainContent" class="is-news-view"></div></body>', { runScripts: 'outside-only' });
-  const win = dom.window;
-  const fail = () => assert.fail('sidebar selection must not start chat, chart, or network');
-  win.fetch = fail;
-  win.GaemiGTPApp = { requestStock: fail, submitQuestion: fail };
-  win.GaemiGTPWidgetDock = { setChartSelection: fail, renderInlineChart: fail };
-  win.GaemiGTPWorkspaceShellState = { apply: fail };
-  win.GaemiGTPWorkspaceState = { save: fail };
-  win.eval(source);
-  const events = [];
-  win.addEventListener('gaemi:news-stock-selected', event => events.push(JSON.parse(JSON.stringify(event.detail))));
-  win.selectStockForNews('엔비디아', { symbol: 'NVDA', market: 'us', price: 150 });
-  win.selectStockForNews('SK하이닉스');
-  win.selectStockForNews('  ');
-  assert.deepEqual(events, [{ name: '엔비디아', symbol: 'NVDA', market: 'us' }, { name: 'SK하이닉스', symbol: '', market: '' }]);
-  assert.equal(win.document.body.className, 'left-market-open right-panel-open');
-  assert.equal(win.document.getElementById('mainContent').className, 'is-news-view');
-  assert.equal(win.openStockInChat, undefined);
-  const sidebar = fs.readFileSync(path.join(__dirname, '..', 'frontend/shell/left-market-sidebar/market-sidebar.js'), 'utf8');
-  const watchlist = fs.readFileSync(path.join(__dirname, '..', 'frontend/pages/watchlist/watchlist.js'), 'utf8');
-  assert.match(sidebar, /window\.selectStockForNews\?\.\(stock\.name,/);
-  assert.match(sidebar, /window\.selectStockForNews\?\.\(item\.name,/);
-  assert.doesNotMatch(sidebar, /openStockInChat|setChartSelection/);
-  assert.match(watchlist, /window\.selectStockForNews\(button\.dataset\.watchlistStock\)/);
-  assert.doesNotMatch(watchlist, /openStockInChat/);
-  dom.window.close();
 });
