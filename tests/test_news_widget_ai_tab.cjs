@@ -1073,3 +1073,49 @@ test('market AI keeps the compact list and preserves two paragraphs in detail', 
   row.click();
   assert.equal(root.querySelector('.gnw-detail-title').textContent,lines.join('\n\n'));
 });
+
+
+test('shared news data reads existing articles independently of the widget UI without fetching', () => {
+  const dom = new JSDOM('<div data-central-widget-id="news-feed"><section data-gnw-root></section></div><div id="chatArea">뉴스 검색 기능 준비 중</div>',
+    { url: 'https://example.test', runScripts: 'outside-only' });
+  const w=dom.window,d=w.document;
+  let requests=0;
+  w.fetch=()=>{requests++;throw new Error('shared data must not fetch');};
+  const wire={id:'bridge-wire',title:'기존 속보',source:'FinancialJuice',category:'속보',published_at:'2026-12-13T00:00:00Z',tickers:['$NVDA']};
+  let macroRows=[{id:'bridge-macro',title:'금리 뉴스',body:'금리 뉴스 본문입니다. 시장 관련 사실입니다.',source:'개미지티피',category:'금리',published_at:'2026-12-13T01:00:00Z',issues:['금리'],tickers:[]}];
+  const stock={id:'ai:bridge',title:'엔비디아 뉴스 첫 문장입니다.',body:'엔비디아 뉴스 첫 문장입니다.\n\n둘째 문장입니다.',source:'개미지티피',category:'움직임',published_at:'2026-12-13T02:00:00Z',tickers:['$NVDA'],issues:['공급 확대'],ai:{story:{lines:['첫 문장','둘째 문장']}}};
+  w.GaemiGTPUsMacroNews={newsItems:()=>macroRows};
+  w.GaemiGTPUsNewsAi={newsItems:()=>[stock]};
+  w.eval(read('frontend/widgets/news/news-data.js'));
+  assert.equal(w.GaemiGTPNewsData.getLatest(),null);
+  w.eval(read('frontend/widgets/news/news-widget.js'));
+  const data=w.GaemiGTPNewsData;
+  let updates=0;
+  const unsubscribe=data.subscribe(()=>{updates++;});
+  w.GaemiGTPNewsWidget.setItems([wire]);
+  assert.equal(updates,1);
+  const rows=data.getItems();
+  assert.equal(rows.map(x=>x.id).join(','),'ai:bridge,bridge-macro,bridge-wire');
+  assert.equal(data.getLatest().display_body,stock.body);
+  assert.equal(data.getLatest().main_category,'종목');
+  rows[0].ai.story.lines[0]='수정 금지';
+  rows[0].tickers.push('$AAPL');
+  assert.equal(stock.ai.story.lines[0],'첫 문장');
+  assert.equal(stock.tickers.length,1);
+  const root=d.querySelector('[data-gnw-root]');
+  root.querySelector('[data-gnw-cat="속보"]').click();
+  assert.equal(data.getItems().length,3,'widget selection must not filter the shared snapshot');
+  const newest={...macroRows[0],id:'bridge-new',published_at:'2026-12-13T03:00:00Z'};
+  macroRows=[...macroRows,newest];
+  w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai'));
+  assert.equal(updates,2);
+  assert.equal(data.getLatest().id,'bridge-new');
+  unsubscribe();
+  w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai'));
+  assert.equal(updates,2);
+  d.querySelector('[data-central-widget-id="news-feed"]').remove();
+  assert.equal(data.getLatest().id,'bridge-new','data reader must not depend on mounted widget DOM');
+  assert.equal(d.getElementById('chatArea').textContent,'뉴스 검색 기능 준비 중');
+  assert.equal(requests,0);
+  w.close();
+});
