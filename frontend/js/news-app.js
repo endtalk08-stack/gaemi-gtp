@@ -47,10 +47,11 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         const date = new Date(value);
         if (!Number.isFinite(date.getTime())) continue;
         const parts = Object.fromEntries(newsDateFormatter.formatToParts(date).map(p => [p.type, p.value]));
-        return { label: parts.year + '.' + parts.month + '.' + parts.day + ' ' + parts.hour + ':' + parts.minute,
+        return { label: parts.hour + ':' + parts.minute,
           iso: date.toISOString() };
       }
-      return item.display_time ? {label: item.display_time, iso: ''} : null;
+      const clock = String(item.display_time || '').match(/\b(?:[01]?\d|2[0-3]):[0-5]\d\b/);
+      return clock ? {label: clock[0], iso: ''} : null;
     }
     // Temporary UI trial: only the home News shortcut shows the newest three
     // articles. Reuse the shared snapshot and existing per-reply actions.
@@ -70,10 +71,11 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
           if (!body) continue;
           const mark = window.GaemiGTPTickerMarks?.forNews(item) || null;
           const date = formatNewsDate(item);
-          const key = JSON.stringify([item.id, item.sort_timestamp, body, date, mark]);
+          const category = window.GaemiGTPTickerMarks?.forCategory(item) || null;
+          const key = JSON.stringify([item.id, item.sort_timestamp, body, date, mark, category]);
           if (seen.has(key)) continue;
           seen.add(key);
-          latest.push({ item, body, key, mark, date });
+          latest.push({ item, body, key, mark, date, category });
           if (latest.length === 3) break;
         }
         if (!latest.length) {
@@ -91,31 +93,39 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         for (const [key, node] of entries) {
           if (!seen.has(key)) { node.remove(); entries.delete(key); }
         }
-        latest.forEach(({ item, body, key, mark, date }, index) => {
+        latest.forEach(({ item, body, key, mark, date, category }, index) => {
           let article = entries.get(key);
           if (!article) {
             article = document.createElement('article');
             article.dataset.chatNewsArticle = String(item.id || '');
             article.className = 'w-full min-w-0';
-            const copy = document.createElement('div');
-            copy.className = 'gtp-chat-copy whitespace-pre-wrap break-words';
-            copy.style.whiteSpace = 'pre-wrap';
-            const tickerMark = window.GaemiGTPTickerMarks?.create(mark);
-            if (tickerMark) copy.appendChild(tickerMark);
-            const bodyText = document.createElement('span');
-            bodyText.dataset.chatNewsBody = 'true';
-            bodyText.textContent = body;
-            copy.appendChild(bodyText);
+            const header = document.createElement('div');
+            header.dataset.chatNewsHeader = 'true';
+            header.className = 'flex items-center gap-2 mb-3';
             if (date) {
               const time = document.createElement('time');
               time.className = 'inline-block whitespace-nowrap text-xs text-[#64748b] dark:text-[#a1a1aa]';
-              time.style.float = 'right';
-              time.style.marginInlineStart = '8px';
               time.textContent = date.label;
               if (date.iso) time.dateTime = date.iso;
-              copy.style.display = 'flow-root';
-              copy.appendChild(time);
+              header.appendChild(time);
             }
+            // Do not duplicate a generic fallback category as a ticker.
+            const tickerMark = mark?.label !== category?.label ? window.GaemiGTPTickerMarks?.create(mark) : null;
+            const categoryMark = window.GaemiGTPTickerMarks?.create(category, 'category');
+            for (const badge of [tickerMark, categoryMark]) {
+              if (!badge) continue;
+              badge.style.marginInlineEnd = '0';
+              badge.style.flexShrink = '0';
+              header.appendChild(badge);
+            }
+            if (header.childElementCount) article.appendChild(header);
+            const copy = document.createElement('div');
+            copy.className = 'gtp-chat-copy break-words';
+            const bodyText = document.createElement('span');
+            bodyText.dataset.chatNewsBody = 'true';
+            // Join paragraphs for the Chat list only; stored news and reply actions keep original text.
+            bodyText.textContent = body.replace(/\s*[\r\n]+\s*/g, ' ');
+            copy.appendChild(bodyText);
             article.appendChild(copy);
             // The complete article, not each sentence, owns one set of actions.
             window.GaemiGTPFirstReplyActions?.appendFirstReplyActions?.(copy, body, 'news-article', '뉴스');
