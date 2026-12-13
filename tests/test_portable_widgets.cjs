@@ -1185,3 +1185,15 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
   w.dispatchEvent(new w.Event('pagehide'));
 });
 
+
+
+test('collapsed trading-value card uses the same natural header height and spacing as news', () => {
+  const css = readFileSync('frontend/widgets/trading-value/trading-value.css', 'utf8');
+  const news = readFileSync('frontend/widgets/news/news-widget.css', 'utf8');
+  assert.match(css, /\.central-widget-card\.central-widget-card--trading-value\s*\{[^}]*min-height:\s*0\s*;/);
+  assert.match(news, /\.central-widget-card--news-feed\s*\{[^}]*min-height:\s*0\s*;/);
+  assert.match(css, /\.gtv-head:has\(\[data-trading-value-toggle\]\[aria-expanded="false"\]\)\s*\{\s*margin-bottom:\s*0\s*;/);
+  assert.match(css, /\.gtv-head\s*\{[^}]*height:\s*32px[^}]*margin-bottom:\s*8px/);
+  assert.match(css, /\.gtv #marketRankingList\[hidden\]\s*\{\s*display:\s*none/);
+  assert.match(css, /\.gtv #marketRankingList\[hidden\] \+ \.gtv-more\s*\{\s*display:\s*none/);
+});
