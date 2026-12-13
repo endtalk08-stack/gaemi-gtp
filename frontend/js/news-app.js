@@ -57,6 +57,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         if (!latest.length) {
           if (host.isConnected) {
             host.replaceWith(loading);
+            host.replaceChildren();
             entries.clear();
           }
           line.classList.remove('animate-pulse');
