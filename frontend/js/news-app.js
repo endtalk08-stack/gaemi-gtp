@@ -32,6 +32,26 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       window.GaemiGTPSidebarHome?.renderRecent?.();
       return true;
     }
+    const newsDateFormatter = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    });
+    function formatNewsDate(item) {
+      // Preserve the existing timestamp policy: Alpaca uses AI completion,
+      // never the original publication time when the completion time is absent.
+      const candidates = item.ai?.alpaca
+        ? [item.ai_analyzed_at]
+        : [item.published_at, item.publishedAt, item.pubDate, item.date, item.sort_timestamp];
+      for (const value of candidates) {
+        if (value == null || value === '') continue;
+        const date = new Date(value);
+        if (!Number.isFinite(date.getTime())) continue;
+        const parts = Object.fromEntries(newsDateFormatter.formatToParts(date).map(p => [p.type, p.value]));
+        return { label: parts.year + '.' + parts.month + '.' + parts.day + ' ' + parts.hour + ':' + parts.minute,
+          iso: date.toISOString() };
+      }
+      return item.display_time ? {label: item.display_time, iso: ''} : null;
+    }
     // Temporary UI trial: only the home News shortcut shows the newest three
     // articles. Reuse the shared snapshot and existing per-reply actions.
     function connectNewsPreview(loading, line, id) {
@@ -49,10 +69,11 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
           const body = String(item.display_body || item.body || item.summary || item.title || '').trim();
           if (!body) continue;
           const mark = window.GaemiGTPTickerMarks?.forNews(item) || null;
-          const key = JSON.stringify([item.id, item.sort_timestamp, body, item.display_time, mark]);
+          const date = formatNewsDate(item);
+          const key = JSON.stringify([item.id, item.sort_timestamp, body, date, mark]);
           if (seen.has(key)) continue;
           seen.add(key);
-          latest.push({ item, body, key, mark });
+          latest.push({ item, body, key, mark, date });
           if (latest.length === 3) break;
         }
         if (!latest.length) {
@@ -70,7 +91,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         for (const [key, node] of entries) {
           if (!seen.has(key)) { node.remove(); entries.delete(key); }
         }
-        latest.forEach(({ item, body, key, mark }, index) => {
+        latest.forEach(({ item, body, key, mark, date }, index) => {
           let article = entries.get(key);
           if (!article) {
             article = document.createElement('article');
@@ -85,12 +106,13 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
             bodyText.dataset.chatNewsBody = 'true';
             bodyText.textContent = body;
             copy.appendChild(bodyText);
-            if (item.display_time) {
+            if (date) {
               const time = document.createElement('time');
               time.className = 'inline-block whitespace-nowrap text-xs text-[#64748b] dark:text-[#a1a1aa]';
               time.style.float = 'right';
               time.style.marginInlineStart = '8px';
-              time.textContent = item.display_time;
+              time.textContent = date.label;
+              if (date.iso) time.dateTime = date.iso;
               copy.style.display = 'flow-root';
               copy.appendChild(time);
             }
