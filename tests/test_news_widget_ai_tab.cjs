@@ -113,7 +113,7 @@ test('news ticker marks collapse Alphabet share classes to the canonical GOOGL l
   const marks = dom.window.GaemiGTPTickerMarks.forNewsList({
     main_category: '종목', tickers: ['$GOOG', '$GOOGL']
   });
-  assert.deepEqual(marks.map(mark => mark.label), ['GOOGL']);
+  assert.deepEqual(Array.from(marks, mark => mark.label), ['GOOGL']);
 });
 
 test('Alpaca AI news displays only the AI completion time, not the source article time', async (t) => {
