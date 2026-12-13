@@ -92,7 +92,7 @@ class Element {
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featuredSix = false, newsAi = null } = {}) {
+function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featuredSix = false, newsAi = null, valueRows: initialValueRows = null } = {}) {
   let mockNow = 1_000_000;
   const storage = new Map([[
     'gaemiGTP_market_sidebar_order_us_value_v1', JSON.stringify(initialOrder)
@@ -171,7 +171,7 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
     dispatchEvent(event) { for (const fn of listeners[event.type] || []) fn(event); }
   };
   const calls = [];
-  let valueRows = [
+  let valueRows = initialValueRows || [
     { name: '일라이 릴리', symbol: 'LLY', mark_ticker: 'LLY', identity_status: 'verified', issue_headline: '' },
     { name: '테슬라', symbol: 'TSLA.O', mark_ticker: 'TSLA', identity_status: 'verified', issue_headline: '기존 이슈' }
   ];
@@ -302,6 +302,28 @@ test('US trading-value sidebar removes hashtag prefixes and preserves AI issue s
   assert.equal(rows[0].querySelector('[data-stock-issue]').textContent,
     '엔비디아 CEO 반도체 우회 반출 증언');
   assert.equal(rows[0].querySelector('[data-stock-issue]').textContent.includes('#'), false);
+});
+
+test('GOOG and GOOGL appear as one Alphabet trading-value row without merging the quote ticker', async () => {
+  const app = setup({ valueRows: [
+    { rank: 1, name: '엔비디아', symbol: 'NVDA', exchange: 'ND' },
+    { rank: 2, name: '알파벳 Class C', symbol: 'GOOG', exchange: 'ND' },
+    { rank: 3, name: '알파벳 Class A', symbol: 'GOOGL', exchange: 'ND' },
+    { rank: 4, name: '브로드컴', symbol: 'AVGO', exchange: 'ND' }
+  ] });
+  await flush();
+  const rows = app.list.querySelectorAll(':scope > button[data-original-index]');
+  assert.equal(rows.length, 3);
+  assert.equal(rows[1].dataset.stockName, '알파벳');
+  assert.equal(rows[1].dataset.companyKey, 'US:ALPHABET');
+  assert.equal(rows[1].dataset.displayTicker, 'GOOGL');
+  assert.equal(rows[1].dataset.stockSymbol, 'GOOG',
+    'keep the higher-ranked actual share-class ticker for its live quote and chart');
+  assert.equal(rows[1].dataset.originalRank, '2');
+  assert.equal(rows[1].querySelector('[data-market-rank]').textContent, '02');
+  assert.equal(rows[1].children[1].children[0].textContent, 'GOOGL',
+    'show the canonical Class A ticker label for the combined company');
+  assert.equal(rows[2].dataset.stockSymbol, 'AVGO');
 });
 
 test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never TOP20', async () => {
