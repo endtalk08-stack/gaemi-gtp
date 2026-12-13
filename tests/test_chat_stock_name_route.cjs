@@ -65,3 +65,12 @@ test('names outside the US snapshot keep the previous path', async () => {
   const { calls } = await typeInChat('삼성전자');
   assert.deepEqual(calls, [{ name: '삼성전자', selection: null }]);
 });
+
+
+test('chat stock selection no longer renders an inline chart; shared widget chart and follow-up controls remain', () => {
+  const flow = fs.readFileSync(path.join(__dirname, '..', 'frontend/shell/center-chat/analysis-flow.js'), 'utf8');
+  const dock = fs.readFileSync(path.join(__dirname, '..', 'frontend/shell/center-chat/widget-dock/widget-dock.js'), 'utf8');
+  assert.doesNotMatch(flow, /renderInlineChart|chartHost|us-daily-chart--inline/);
+  assert.match(flow, /startTypewriterFlow\(stockName, \[\{/);
+  assert.match(dock, /function renderInlineChart\(/);
+});
