@@ -99,28 +99,25 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
             article = document.createElement('article');
             article.dataset.chatNewsArticle = String(item.id || '');
             article.className = 'w-full min-w-0';
-            const header = document.createElement('div');
-            header.dataset.chatNewsHeader = 'true';
-            header.className = 'flex items-center gap-2 mb-3';
+            // Keep all metadata inline with the original responsive chat typography.
+            // Normal inline flow lets every continuation line use the full article width.
+            const copy = document.createElement('div');
+            copy.className = 'gtp-chat-copy break-words';
             if (date) {
               const time = document.createElement('time');
               time.className = 'inline-block whitespace-nowrap text-xs text-[#64748b] dark:text-[#a1a1aa]';
+              time.style.verticalAlign = 'middle';
+              time.style.marginInlineEnd = '8px';
               time.textContent = date.label;
               if (date.iso) time.dateTime = date.iso;
-              header.appendChild(time);
+              copy.appendChild(time);
             }
             // Do not duplicate a generic fallback category as a ticker.
             const tickerMark = mark?.label !== category?.label ? window.GaemiGTPTickerMarks?.create(mark) : null;
             const categoryMark = window.GaemiGTPTickerMarks?.create(category, 'category');
             for (const badge of [tickerMark, categoryMark]) {
-              if (!badge) continue;
-              badge.style.marginInlineEnd = '0';
-              badge.style.flexShrink = '0';
-              header.appendChild(badge);
+              if (badge) copy.appendChild(badge);
             }
-            if (header.childElementCount) article.appendChild(header);
-            const copy = document.createElement('div');
-            copy.className = 'gtp-chat-copy break-words';
             const bodyText = document.createElement('span');
             bodyText.dataset.chatNewsBody = 'true';
             // Join paragraphs for the Chat list only; stored news and reply actions keep original text.
