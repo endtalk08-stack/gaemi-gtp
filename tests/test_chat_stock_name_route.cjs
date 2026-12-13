@@ -205,11 +205,13 @@ test('home News displays only three actual articles with independent original ac
     assert.equal(time.parentElement,copy);
     assert.equal(copy.firstElementChild,time);
     assert.equal(time.nextElementSibling,bodyNode);
-    assert.equal(bodyNode.nextElementSibling,date);
-    assert.equal(copy.lastElementChild,date);
+    assert.equal(copy.lastElementChild,bodyNode);
+    assert.equal(date.parentElement,tags);
+    assert.equal(tags.lastElementChild,date);
     assert.equal(time.style.float,'');
-    assert.equal(date.style.float,'right');
-    assert.equal(date.style.textAlign,'right');
+    assert.equal(date.style.float,'');
+    assert.equal(date.style.marginInlineStart,'auto');
+    assert.equal(date.style.flex,'0 0 auto');
     assert.equal(date.className,time.className);
     assert.equal(date.dateTime,time.dateTime);
     assert.equal(copy.style.display,'flow-root');
@@ -220,7 +222,7 @@ test('home News displays only three actual articles with independent original ac
     assert.ok(!copy.className.includes('flex'));
     assert.equal(copy.nextElementSibling,tags);
     assert.ok(tags.classList.contains('flex-wrap'));
-    assert.ok(tags.children.length <= 4);
+    assert.ok(tags.querySelectorAll('[data-news-tag]').length <= 4);
     assert.equal(tags.querySelector('[data-main-category-mark],[data-category-mark]'),null);
     assert.ok(tags.classList.contains('gtp-chat-copy'));
     assert.ok(!time.classList.contains('text-xs'));
