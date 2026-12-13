@@ -192,7 +192,7 @@ test('home News displays only three actual articles with independent original ac
   assert.equal(area.querySelector('.gtp-chat-user'),null);
   assert.equal(articles().length,3);
   assert.deepEqual(articles().map(body),[first,second,third].map(flat));
-  assert.deepEqual(articles().map(a=>a.querySelector('time').textContent),['12/13','12/13','12/12']);
+  assert.deepEqual(articles().map(a=>a.querySelector('time').textContent),['12/13 16:04','12/13 16:03','12/12 23:02']);
   assert.equal(articles()[0].querySelector('time').dateTime,'2026-12-13T07:04:00.000Z');
   for(const a of articles()){
     const copy=a.querySelector('.gtp-chat-copy');
