@@ -54,7 +54,7 @@
       summary: aiBody ? body : (summary ? summary.split(/\n\s*\n/)[0] : ''),
       // Korean only (it is read aloud); the original is reached through the 기사 원문 link.
       body,
-      ...(row.article_format === 'bitcoin_two_sentence_summary' ? { body: String(row.body || row.title || '').trim(), body_only: true, ai_analyzed_at: String(row.ai_analyzed_at || ''), article_format: row.article_format, provider: row.provider } : {}),
+      ...(['bitcoin_two_sentence_summary', 'reuters_two_sentence_summary'].includes(row.article_format) ? { body: String(row.body || row.title || '').trim(), body_only: true, ai_analyzed_at: String(row.ai_analyzed_at || ''), article_format: row.article_format, provider: row.provider } : {}),
       ...(aiBody ? { ai: { alpaca: true }, company_profiles: row.company_profiles || {},
         ai_analyzed_at: String(row.ai_analyzed_at || '') } : {}),
       source: row.source, published_at: row.published_at,
