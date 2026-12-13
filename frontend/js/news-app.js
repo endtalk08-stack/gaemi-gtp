@@ -164,7 +164,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
           tag.style.color = tags.mark.color;
           tag.style.color = 'color-mix(in srgb, ' + tags.mark.color + ' 50%, var(--gtp-text-2))';
         } else {
-          tag.className = kind === 'sector' ? 'text-[#42679c] dark:text-[#8da8ce]' : 'text-[#64748b] dark:text-[#a1a1aa]';
+          tag.className = kind === 'sector' ? 'text-[#42679c] dark:text-[#8da8ce]' : 'text-[#85611e] dark:text-[#e5c078]';
         }
         row.appendChild(tag);
       }
