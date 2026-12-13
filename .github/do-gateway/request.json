@@ -1,5 +1,6 @@
 {
-  "operation": "deploy",
-  "path": "backend/us_reuters_own_news.py",
-  "target": "backend/us_reuters_own_news.py"
+  "operation": "run",
+  "path": "ops/do-gateway/check_rate_keywords_20261213.py",
+  "request_id": "rate-keyword-audit-20261213",
+  "timeout": 60
 }
