@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/check_bitcoin_news_sources_20261213.py",
-  "request_id": "bitcoin-source-check-20261213",
-  "timeout": 70
+  "path": "ops/do-gateway/compare_bitcoin_rss_titles_20261213.py",
+  "request_id": "bitcoin-rss-titles-20261213",
+  "timeout": 60
 }
