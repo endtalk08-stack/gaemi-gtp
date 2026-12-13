@@ -1672,6 +1672,15 @@ def main():
         print("[us-top100] failed=" + type(exc).__name__, flush=True)
     # TradingView category headlines are intentionally disabled.
     # The separate own-news analyst flow above remains enabled.
+    # Independent The Block feed: five-minute gate and separate state/object.
+    if os.environ.get("GROQ_API_KEY"):
+        try:
+            from backend.us_bitcoin_own_news import run as run_bitcoin_news
+            btc_news = run_bitcoin_news()
+            if btc_news.get("status") != "not_due":
+                print("[bitcoin-own-news] " + json.dumps(btc_news, ensure_ascii=False), flush=True)
+        except Exception as exc:
+            print("[bitcoin-own-news] failed=" + type(exc).__name__, flush=True)
     return status
 
 
