@@ -7,6 +7,8 @@ const OBJECT_KEY = 'news/stocks/us/MACROFEED.json';
 // 개미지티피 own news (경제지표 발표 ...), written by backend/us_econ_calendar.py. No source link.
 const OWN_KEY = 'news/stocks/us/OWNNEWS.json';
 const BITCOIN_KEY = 'news/stocks/us/BITCOINOWN.json';
+const REUTERS_KEY = 'news/stocks/us/REUTERSOWN.json';
+const REUTERS_CATEGORIES = new Set(['지수','지표','금리','정책','원자재','국제']);
 // Independent operator-enabled corporate-news feed; never reads the private database.
 const ALPACA_KEY = 'news/stocks/us/ALPACAOWN.json';
 const ALPACA_CATEGORIES = new Set(['계약','제품','재무','인수합병','법률','수급','움직임','일정']);
@@ -345,6 +347,21 @@ export async function onRequestGet({ env }) {
       if (row) existing.push({ ...row, summary: '', body, body_only: true, article_format: raw.article_format, keyword, issues: [keyword], markets: ['비트코인'], url: raw.source_url, provider: raw.provider });
     }
   } catch (_) {}
+  // Reuters is isolated, optional, and never replaces any existing object.
+  if (env.REUTERS_PUBLIC_NEWS_ENABLED !== 'false') {
+    try {
+      const reuters = await readItems(env, REUTERS_KEY);
+      const now = Date.now();
+      for (const raw of reuters.items.slice(0, 200)) {
+        if (raw?.source !== OWN_SOURCE || raw.provider !== 'Reuters' || !REUTERS_CATEGORIES.has(raw.category) || raw.article_format !== 'reuters_two_sentence_summary' || !/^https:\/\/www\.tradingview\.com\/news\//.test(raw.source_url || '') || !(Date.parse(raw.published_at) >= now - 86400000 && Date.parse(raw.published_at) <= now + 300000)) continue;
+        const body = text(raw.summary, 900);
+        const keyword = text(raw.keyword, 80);
+        if (body.split(/\n\s*\n/).filter(Boolean).length !== 2 || !keyword) continue;
+        const row = cleanItem({ ...raw, title: body }, names);
+        if (row) existing.push({ ...row, category: raw.category, summary: '', body, body_only: true, article_format: raw.article_format, keyword, issues: [keyword], markets: list(raw.markets, 5, 20), url: raw.source_url, provider: raw.provider });
+      }
+    } catch (_) {}
+  }
   const seen = new Set(existing.map(row => row.id));
   const extra = (await enabledAlpacaItems(env)).map(raw => {
     const item = cleanItem(raw, names);
