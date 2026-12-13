@@ -213,6 +213,8 @@ test('home News displays only three actual articles with independent original ac
     assert.equal(date.className,time.className);
     assert.equal(date.dateTime,time.dateTime);
     assert.equal(copy.style.display,'flow-root');
+    assert.equal(copy.style.textAlign,'justify');
+    assert.equal(copy.style.textAlignLast,'start');
     assert.equal(bodyNode.textContent.includes('\n'),false);
     assert.equal(copy.style.fontSize,'');
     assert.ok(!copy.className.includes('flex'));
