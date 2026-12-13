@@ -1,4 +1,6 @@
 {
-  "operation": "enable-timer",
-  "unit": "gaemigtp-us-reuters-own-news.timer"
+  "operation": "run",
+  "path": "ops/do-gateway/verify_reuters_live_20261213.py",
+  "request_id": "reuters-live-verify-20261213",
+  "timeout": 60
 }
