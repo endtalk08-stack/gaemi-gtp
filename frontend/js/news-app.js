@@ -100,6 +100,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
     const searchNorm = value => String(value ?? '').normalize('NFKC').trim().toLowerCase().replace(/^[$#]+/, '').replace(/\s+/g, '');
     function findNews(rows, query, selection) {
       const term = searchNorm(query);
+      if (!term) return [];
       const ui = window.GaemiGTPTickerMarks;
       const knownName = symbol => window.GaemiGTPNewsWidget?.relatedStockName?.(symbol) || '';
       const symbolsFor = item => [...new Set([
@@ -143,7 +144,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         if (session?.id !== id || !host.isConnected || index >= queue.length) return;
         const {article,body,chars,tail} = queue[index++];
         article.hidden = false;
-        tail.forEach(node=>{node.hidden=true;});
+        tail.forEach(node=>{node.hidden=true; node.style.display='none';});
         let pos=0;
         const chunk=Math.max(1,Math.ceil(chars.length/frames));
         function tick() {
@@ -151,7 +152,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
           pos=Math.min(chars.length,pos+chunk);
           body.textContent=chars.slice(0,pos).join('');
           if(pos<chars.length) loadingTimer=setTimeout(tick,24);
-          else {tail.forEach(node=>{node.hidden=false;}); next();}
+          else {tail.forEach(node=>{node.hidden=false; node.style.removeProperty('display');}); next();}
         }
         tick();
       }
@@ -287,7 +288,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       loading.appendChild(line);
       area.appendChild(loading);
       const id = session.id;
-      // Temporary transition state until the existing news source is connected.
+      // Both inputs share the existing news source and result renderer.
       // No requests to price, analysis, model, or chart endpoints.
       if (!connectNewsPreview(loading, line, id, all ? null : {query, selection})) loadingTimer = setTimeout(() => {
         if (session?.id !== id || !loading.isConnected) return;
