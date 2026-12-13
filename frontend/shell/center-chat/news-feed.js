@@ -6,50 +6,36 @@
   const list = document.getElementById('gaemiCenterNewsList');
   if (!main || !feed || !list) return;
 
-  // Switch only the center presentation. Never unmount or reinitialize broadcast widgets.
-  function showView(articleView, homeView = articleView) {
-    const hero = document.getElementById('mainHeroView');
-    const home = articleView && homeView && !!hero;
-    if (hero) {
-      hero.hidden = !home;
-      hero.classList.toggle('hidden', !home);
-    }
-    document.body.classList.toggle('analysis-mode', !home);
-    main.classList.toggle('is-news-view', !articleView);
-    main.classList.toggle('is-article-view', articleView);
-    main.classList.toggle('is-chat-home', home);
-    feed.hidden = home;
-    document.querySelectorAll('[data-center-mode]').forEach(button => {
-      const active = button.dataset.centerMode === (articleView ? 'chat' : 'news');
+  function updateTabs(newsMode) {
+    document.querySelectorAll('[data-center-mode]').forEach(function (button) {
+      const active = button.dataset.centerMode === (newsMode ? 'news' : 'chat');
       if (active) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     });
+  }
+
+  function showNews() {
+    document.getElementById('mainHeroView')?.classList.add('hidden');
+    document.body.classList.add('analysis-mode');
+    main.classList.add('is-news-view');
+    feed.hidden = false;
     window.GaemiGTPWorkspaceState?.save?.();
+    updateTabs(true);
+    // Hiding the hero changes which shared header controls must be visible.
+    // Reuse the existing shell-state sync; do not manipulate panel buttons here.
     window.GaemiGTPWorkspaceShellState?.apply?.();
   }
-  function showNews() { showView(false); }
-  function showChat() { showView(true); }
 
-  // Preserve both search fields. The next news-feed phase supplies search results;
-  // this route never calls the former analysis or AI chat endpoints.
-  function submitSearch(inputId) {
-    const query = String(document.getElementById(inputId)?.value || '').trim();
-    if (!query) return;
-    showView(true, false);
-    const bottom = document.getElementById('bottomStockInput');
-    if (bottom) bottom.value = query;
-    const empty = document.getElementById('gaemiCenterNewsEmpty');
-    if (empty) {
-      empty.textContent = '뉴스 검색 기능 준비 중';
-      empty.hidden = false;
-    }
-    window.dispatchEvent(new CustomEvent('gaemi:news-search', { detail: { query } }));
-  }
-
-  function focusSearch() {
-    if (!main.classList.contains('is-article-view')) showChat();
-    const id = main.classList.contains('is-chat-home') ? 'heroStockInput' : 'bottomStockInput';
-    document.getElementById(id)?.focus();
+  function showChat() {
+    main.classList.remove('is-news-view');
+    feed.hidden = true;
+    updateTabs(false);
+    // Return only the center to Chat home. resetToHome() also closes both side
+    // panels, so do not use it for switching between News and Chat.
+    document.getElementById('mainHeroView')?.classList.remove('hidden');
+    document.body.classList.remove('analysis-mode');
+    window.GaemiGTPWorkspaceState?.save?.();
+    window.GaemiGTPWorkspaceShellState?.apply?.();
   }
 
   let pendingScrollTop = 0;
@@ -107,5 +93,5 @@
     } else if (nearTop) feed.scrollTop = 0;
   }
 
-  window.GaemiCenterNews = { showNews: showNews, showChat: showChat, submitSearch, focusSearch, setItems: setItems, restoreScroll: restoreScroll };
+  window.GaemiCenterNews = { showNews: showNews, showChat: showChat, setItems: setItems, restoreScroll: restoreScroll };
 }());
