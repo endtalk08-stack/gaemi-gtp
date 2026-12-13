@@ -38,14 +38,14 @@ const macro = { ok: true, items: [
     url: 'https://www.bea.gov/gdp', published_at: '2026-11-25T13:30:00Z' },
 ] };
 
-async function widget(t, marketSnapshot = snapshot) {
+async function widget(t, marketSnapshot = snapshot, stockSnapshot = snapshot) {
   const dom = new JSDOM('<div data-central-widget-id="news-feed"><section data-gnw-root></section></div>',
     { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   const requested = [];
   w.fetch = async (url) => { requested.push(url);
     return { ok: true, json: async () => (url === '/news/ai/us/profiles' ? intros
-      : url === '/news/macro/us' ? macro : url === '/news/ai/us/market' ? marketSnapshot : snapshot) }; };
+      : url === '/news/macro/us' ? macro : url === '/news/ai/us/market' ? marketSnapshot : stockSnapshot) }; };
   w.eval(read('frontend/widgets/news/us-news-ai.js'));
   w.eval(read('frontend/widgets/news/us-macro-news.js'));
   w.eval(read('frontend/widgets/news/news-widget.js'));
@@ -90,7 +90,7 @@ test('GOOG and GOOGL share one AI news item, keyword stream, and related-stock r
       generated_at: new Date(now - 5000).toISOString(), industry: '커뮤니케이션',
       keywords: ['중복 광고 이슈'], lines: ['이전 알파벳 분석이에요.', '같은 회사의 다른 주식 종류예요.', '알파벳은 구글의 모회사예요.'] }
   ] };
-  const { root, w } = await widget(t, alphabet);
+  const { root, w } = await widget(t, snapshot, alphabet);
   const ai = w.GaemiGTPUsNewsAi;
   const bySymbol = ai.bySymbol();
   assert.strictEqual(bySymbol.get('GOOG'), bySymbol.get('GOOGL'));
