@@ -1,0 +1,79 @@
+/* Colored text marks: no image downloads, no quote requests, stable colors. */
+(function () {
+  'use strict';
+  const stockColors = Object.freeze({
+    NVDA:'#548b16', TSLA:'#d8212c', AAPL:'#55565b', MSFT:'#0078d4',
+    AMZN:'#c47700', META:'#0866ff', PLTR:'#222222', AMD:'#b91c1c',
+    MU:'#284a91', AVGO:'#cc092f', GOOGL:'#2563eb', GOOG:'#2563eb',
+    INTC:'#0071c5', SPCX:'#374151'
+  });
+  const palette = ['#475569','#315c94','#176b60','#7550a2','#9b3955','#a15c23','#41643d','#3d5780'];
+  const markets = [
+    ['100','#2563eb','나스닥100',['nasdaq','NDX','나스닥100','나스닥 100','나스닥100선물','NQ']],
+    ['500','#dc2626','S&P500',['sp500','SPX','S&P500','S&P 500','ES']],
+    ['30','#475569','다우존스',['DJI','다우존스','다우','Dow Jones']],
+    ['SOX','#475569','필라델피아 반도체',['sox','SOX','필라델피아 반도체','필라델피아 반도체 지수']],
+    ['₿','#e77d12','비트코인',['btc','BTC','비트코인','BTCUSD','BTC-USD']],
+    ['$','#16845b','달러인덱스',['dxy','DXY','달러','달러인덱스']],
+    ['WTI','#374151','국제유가',['wti','WTI','WTI 유가','국제유가']],
+    ['Au','#a67c20','금',['gold','GOLD','XAU','XAUUSD','금']],
+    ['10Y','#475569','미국 10년 국채',['us10y','US10Y','미 국채','미국 국채','미국 10년 국채']],
+    ['2Y','#475569','미국 2년 국채',['us02y','US02Y','US2Y','미국 2년 국채']],
+    ['NG','#41643d','천연가스',['NG','천연가스']],
+    ['2000','#7550a2','러셀2000',['RUT','러셀2000','러셀 2000']]
+  ];
+  const normalized = value => String(value || '').trim().toUpperCase();
+  function stock(symbol) {
+    const ticker = normalized(symbol).replace(/^\$/, '').replace(/^US:/,'');
+    if (!/^[A-Z0-9]{1,10}(?:[.-][A-Z0-9]{1,3})?$/.test(ticker)) return null;
+    let hash = 0;
+    for (const char of ticker) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+    return { label:ticker, color:stockColors[ticker] || palette[hash % palette.length], name:ticker };
+  }
+  function market(value) {
+    const key = normalized(value);
+    const match = markets.find(row => row[3].some(alias => normalized(alias) === key));
+    return match ? { label:match[0], color:match[1], name:match[2] } : null;
+  }
+  function forNews(item) {
+    const group = item.main_category || '';
+    const generic = {
+      '속보':{label:'속보',color:'#b91c1c',name:'속보'},
+      '시장':{label:'시장',color:'#315c94',name:'시장'},
+      '업종':{label:'업종',color:'#176b60',name:'업종'},
+      '종목':{label:'종목',color:'#475569',name:'종목'}
+    };
+    if (group === '속보') return generic['속보'];
+    // Prefer a specific analyzed asset, not an arbitrary related market.
+    const primary = market(item.ai?.asset);
+    if (primary) return primary;
+    if (group === '종목' || group === '업종') {
+      const tickers = [...new Set((item.tickers || []).map(t => stock(t)?.label).filter(Boolean))];
+      if (tickers.length === 1) return stock(tickers[0]);
+      if (tickers.length > 1) return generic[group];
+    }
+    if (group === '시장' || group === '업종') {
+      if (item.article_format === 'bitcoin_two_sentence_summary' || item.category === '비트코인') return market('BTC');
+      const related = [...new Set((item.markets || []).map(m => market(m)?.name).filter(Boolean))];
+      if (related.length === 1 && (item.markets || []).length === 1) return market(related[0]) || market(item.markets[0]);
+    }
+    return generic[group] || null;
+  }
+  function create(mark) {
+    if (!mark) return null;
+    const el = document.createElement('span');
+    el.dataset.tickerMark = mark.label;
+    el.title = mark.name;
+    el.textContent = mark.label;
+    Object.assign(el.style,{
+      display:'inline-flex', alignItems:'center', justifyContent:'center',
+      width:'34px', height:'34px', boxSizing:'border-box', borderRadius:'8px',
+      verticalAlign:'middle', marginInlineEnd:'8px', backgroundColor:mark.color,
+      color:'#fff', fontSize:mark.label.length > 5 ? '8px' : mark.label.length > 4 ? '9px' : '11px',
+      fontWeight:'700', lineHeight:'1', whiteSpace:'nowrap',
+      overflow:'hidden', textOverflow:'ellipsis', fontFamily:'inherit'
+    });
+    return el;
+  }
+  window.GaemiGTPTickerMarks = Object.freeze({stock,market,forNews,create});
+}());
