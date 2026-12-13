@@ -209,10 +209,16 @@ test('home News displays only three actual articles with independent original ac
     assert.equal(copy.nextElementSibling,tags);
     assert.ok(tags.classList.contains('flex-wrap'));
     assert.ok(tags.querySelector('[data-main-category-mark]'));
-    for (const mark of tags.querySelectorAll('[data-ticker-mark],[data-main-category-mark],[data-category-mark]')) {
-      assert.equal(mark.style.width,'46px');
-      assert.equal(mark.style.height,'23px');
-      assert.equal(mark.style.borderRadius,'4px');
+    assert.ok(tags.classList.contains('gtp-chat-copy'));
+    assert.ok(!time.classList.contains('text-xs'));
+    for (const key of ['fontSize','fontFamily','fontWeight','lineHeight']) assert.equal(time.style[key],'inherit');
+    for (const mark of tags.children) {
+      assert.ok(mark.textContent.startsWith('#'));
+      assert.equal(mark.style.width,'');
+      assert.equal(mark.style.height,'');
+      assert.equal(mark.style.borderRadius,'');
+      assert.equal(mark.style.backgroundColor,'transparent');
+      for (const key of ['fontSize','fontFamily','fontWeight','lineHeight']) assert.equal(mark.style[key],'inherit');
     }
     assert.deepEqual([...a.querySelectorAll('[data-first-reply-action]')].map(b=>b.dataset.firstReplyAction),['copy','share','read','like','dislike']);
     assert.equal(tags.nextElementSibling.dataset.replyActions,'news-article');
@@ -221,17 +227,17 @@ test('home News displays only three actual articles with independent original ac
   assert.match(read('theme/theme.css'),/@media \(max-width: 640px\)\s*\{\s*:root\s*\{[^}]*--gtp-type-body: 14px/);
   assert.match(read('css/app.css'),/\.gtp-chat-copy\s*\{[^}]*font-size: var\(--gtp-type-body\)/);
   const labels=(a,selector)=>[...a.querySelectorAll(selector)].map(el=>el.textContent);
-  assert.deepEqual(articles().map(a=>labels(a,'[data-ticker-mark]')),[['NVDA','AAPL'],['NDX'],[]]);
-  assert.deepEqual(articles().map(a=>labels(a,'[data-main-category-mark]')),[['종목'],['시장'],['속보']]);
-  assert.deepEqual(articles().map(a=>labels(a,'[data-category-mark]')),[['법률'],['지수'],[]]);
-  assert.deepEqual(articles().map(a=>labels(a,'[data-news-tag="keyword"]')),[['증권 집단소송'],['금리 우려'],[]]);
-  assert.deepEqual(articles().map(a=>labels(a,'[data-news-tag="sector"]')),[['소프트웨어'],[],[]]);
-  assert.deepEqual(articles().map(a=>labels(a,'[data-chat-news-tags] > span')),[['NVDA','AAPL','종목','법률','증권 집단소송','소프트웨어'],['NDX','시장','지수','금리 우려'],['속보']]);
-  assert.equal(articles()[0].querySelector('[data-ticker-mark]').style.backgroundColor,'rgb(84, 139, 22)');
-  assert.equal(articles()[0].querySelector('[data-main-category-mark]').style.backgroundColor,'rgb(71, 85, 105)');
-  assert.equal(articles()[0].querySelector('[data-category-mark]').style.backgroundColor,'rgb(112, 75, 150)');
-  assert.equal(articles()[1].querySelector('[data-ticker-mark]').style.backgroundColor,'rgb(37, 99, 235)');
-  assert.equal(articles()[0].querySelector('[data-news-tag="keyword"]').style.borderRadius,'4px');
+  assert.deepEqual(articles().map(a=>labels(a,'[data-ticker-mark]')),[['#NVDA','#AAPL'],['#NDX'],[]]);
+  assert.deepEqual(articles().map(a=>labels(a,'[data-main-category-mark]')),[['#종목'],['#시장'],['#속보']]);
+  assert.deepEqual(articles().map(a=>labels(a,'[data-category-mark]')),[['#법률'],['#지수'],[]]);
+  assert.deepEqual(articles().map(a=>labels(a,'[data-news-tag="keyword"]')),[['#증권 집단소송'],['#금리 우려'],[]]);
+  assert.deepEqual(articles().map(a=>labels(a,'[data-news-tag="sector"]')),[['#소프트웨어'],[],[]]);
+  assert.deepEqual(articles().map(a=>labels(a,'[data-chat-news-tags] > span')),[['#NVDA','#AAPL','#종목','#법률','#증권 집단소송','#소프트웨어'],['#NDX','#시장','#지수','#금리 우려'],['#속보']]);
+  assert.equal(articles()[0].querySelector('[data-ticker-mark]').style.getPropertyValue('--news-tag-color'),'#548b16');
+  assert.equal(articles()[0].querySelector('[data-main-category-mark]').style.getPropertyValue('--news-tag-color'),'#475569');
+  assert.equal(articles()[0].querySelector('[data-category-mark]').style.getPropertyValue('--news-tag-color'),'#704b96');
+  assert.equal(articles()[1].querySelector('[data-ticker-mark]').style.getPropertyValue('--news-tag-color'),'#2563eb');
+  assert.equal(articles()[0].querySelector('[data-news-tag="keyword"]').style.borderRadius,'');
   assert.equal(articles()[0].querySelector('[data-news-tag="keyword"]').tagName,'SPAN');
   const secondNode=articles()[1];
   action(secondNode,'copy').click();

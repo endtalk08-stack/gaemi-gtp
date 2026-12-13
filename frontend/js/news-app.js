@@ -66,31 +66,37 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
     function createNewsTags(tags, marks, main, sub) {
       const row = document.createElement('div');
       row.dataset.chatNewsTags = 'true';
-      row.className = 'flex flex-wrap items-center gap-2 mt-3 min-w-0';
+      row.className = 'gtp-chat-copy flex flex-wrap items-baseline gap-2 mt-3 min-w-0';
       const markUi = window.GaemiGTPTickerMarks;
       const badges = [
-        ...marks.map(mark => markUi?.create(mark)),
-        markUi?.create(main, 'main-category'),
-        markUi?.create(sub, 'category')
+        ...marks.map(mark => [mark, 'ticker']),
+        [main, 'main-category'],
+        [sub, 'category']
       ];
-      for (const badge of badges) {
+      const textStyle = {
+        fontFamily: 'inherit', fontSize: 'inherit', fontWeight: 'inherit',
+        lineHeight: 'inherit', backgroundColor: 'transparent',
+        minWidth: '0', maxWidth: '100%', overflowWrap: 'anywhere'
+      };
+      for (const [mark, kind] of badges) {
+        const badge = markUi?.create(mark, kind);
         if (!badge) continue;
-        badge.style.marginInlineEnd = '0';
-        badge.style.flexShrink = '0';
+        // Reuse existing labels, colors and metadata; only this news view loses its boxes.
+        badge.style.cssText = '';
+        badge.textContent = '#' + mark.label.replace(/^#+/, '');
+        Object.assign(badge.style, textStyle);
+        badge.style.setProperty('--news-tag-color', mark.color);
+        badge.style.color = mark.color;
+        badge.style.color = 'color-mix(in srgb, ' + mark.color + ' 50%, var(--gtp-text-2))';
         row.appendChild(badge);
       }
       for (const [kind, labels] of [['keyword', tags.keywords], ['sector', tags.sectors]]) {
         for (const label of labels) {
           const tag = document.createElement('span');
           tag.dataset.newsTag = kind;
-          tag.textContent = label;
-          tag.className = 'inline-flex items-center justify-center bg-[#e5e7eb] dark:bg-[#292b30] ' +
-            (kind === 'keyword' ? 'text-[#475569] dark:text-[#d1d5db]' : 'text-[#42679c] dark:text-[#8da8ce]');
-          Object.assign(tag.style, {
-            minHeight: '23px', maxWidth: '100%', padding: '3px 8px',
-            boxSizing: 'border-box', borderRadius: '4px', fontSize: '11px',
-            fontWeight: '500', lineHeight: '17px', overflowWrap: 'anywhere'
-          });
+          tag.textContent = '#' + label;
+          tag.className = kind === 'keyword' ? 'text-[#64748b] dark:text-[#a1a1aa]' : 'text-[#42679c] dark:text-[#8da8ce]';
+          Object.assign(tag.style, textStyle);
           row.appendChild(tag);
         }
       }
@@ -212,8 +218,8 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
             copy.className = 'gtp-chat-copy break-words';
             if (date) {
               const time = document.createElement('time');
-              time.className = 'inline-block whitespace-nowrap text-xs text-[#64748b] dark:text-[#a1a1aa]';
-              time.style.verticalAlign = 'middle';
+              time.className = 'inline-block whitespace-nowrap text-[#64748b] dark:text-[#a1a1aa]';
+              Object.assign(time.style, {fontFamily:'inherit', fontSize:'inherit', fontWeight:'inherit', lineHeight:'inherit', verticalAlign:'baseline'});
               time.style.marginInlineEnd = '8px';
               time.textContent = date.label;
               if (date.iso) time.dateTime = date.iso;
