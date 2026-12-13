@@ -361,7 +361,18 @@ test('GOOG and GOOGL appear as one Alphabet trading-value row without merging th
 });
 
 test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never TOP20', async () => {
-  const app = setup();
+  const aiCalls = [];
+  const app = setup({ newsAi: {
+    load: async () => {},
+    keywordsFor: symbol => {
+      aiCalls.push(['keywords', symbol]);
+      return symbol === 'GOOGL' ? ['제미나이 광고 확대'] : [];
+    },
+    renderKeyword: (element, symbol) => {
+      aiCalls.push(['render', symbol]);
+      element.textContent = '제미나이 광고 확대';
+    }
+  } });
   await flush();
   const callsBeforeTab = app.calls.length;
   app.industryTab.click();
@@ -394,7 +405,7 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   assert.equal(healthcare.children[1].children[0].children[1].textContent, '-1.25%');
   const approvedRows = [
     ['에너지', ['GEV','LNG','XOM','CVX'], ['GEV','LNG']],
-    ['커뮤니케이션', ['SPCX','META','GOOGL','APP'], ['APP']],
+    ['커뮤니케이션', ['SPCX','META','GOOG','APP'], ['APP']],
     ['금융', ['JPM','V','BRKB','MA'], ['V','MA']],
     ['필수소비재', ['WMT','COST','KO','PEP'], ['WMT']],
     ['산업재', ['BE','UBER','CAT','VRT'], ['VRT']],
@@ -407,6 +418,16 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
       assert.equal(tiles.find(tile => tile.dataset.industrySymbol === symbol).children[1].textContent, '—');
     }
   }
+  const communication = rowFor('커뮤니케이션');
+  const alphabetCell = communication.children[1].children.find(tile => tile.dataset.industrySymbol === 'GOOG');
+  assert.ok(alphabetCell, 'the industry roster must match the GOOG Class C source row to the approved Alphabet company slot');
+  assert.equal(alphabetCell.dataset.industryNewsSymbol, 'GOOGL');
+  const alphabetTile = alphabetCell.classList.contains('industry-map-stock-cell-with-issue')
+    ? alphabetCell.children[0] : alphabetCell;
+  assert.equal(alphabetTile.children[0].textContent, '알파벳');
+  assert.ok(aiCalls.some(([kind, symbol]) => kind === 'render' && symbol === 'GOOGL'),
+    'a GOOG/Class C AI news item must be rendered against the unified Alphabet keyword identity');
+  assert.equal(alphabetCell.children[1]?.textContent, '제미나이 광고 확대');
   const allTiles = app.industryMap.children.flatMap(row => row.children[1].children);
   assert.equal(allTiles.length, 52);
   assert.equal(new Set(allTiles.map(tile => tile.dataset.industrySymbol)).size, 52);
@@ -823,8 +844,9 @@ test('market list keeps readable original font sizes', () => {
 test('industry map reuses shared AI news and expands only rows with stories', () => {
   assert.ok(sidebarSource.includes('const applyIndustryMapAiNews = (list) =>'));
   assert.ok(sidebarSource.includes('window.GaemiGTPUsNewsAi'));
-  assert.ok(sidebarSource.includes('loader.keywordsFor(symbol)'));
-  assert.ok(sidebarSource.includes('loader.renderKeyword(issue, symbol)'));
+  assert.ok(sidebarSource.includes('const newsSymbol = canonicalCompanyTicker(symbol) || symbol'));
+  assert.ok(sidebarSource.includes('loader.keywordsFor(newsSymbol)'));
+  assert.ok(sidebarSource.includes('loader.renderKeyword(issue, newsSymbol)'));
   assert.ok(sidebarSource.includes('gaemi:us-news-ai'));
   assert.ok(sidebarSource.includes("row.classList.toggle('industry-map-row-has-news'"));
   // A keyword expands only the stock cards sharing its visual row.
