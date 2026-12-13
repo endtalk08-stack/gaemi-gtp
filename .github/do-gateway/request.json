@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/check_market_news_providers_20261213.py",
-  "request_id": "market-news-providers-20261213",
-  "timeout": 180
+  "path": "ops/do-gateway/check_market_rss_candidates_20261213.py",
+  "request_id": "market-rss-candidates-20261213",
+  "timeout": 80
 }
