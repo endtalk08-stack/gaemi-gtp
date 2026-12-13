@@ -53,52 +53,120 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       const clock = String(item.display_time || '').match(/\b(?:[01]?\d|2[0-3]):[0-5]\d\b/);
       return clock ? {label: clock[0], iso: ''} : null;
     }
-    function newsMetadataTags(item) {
-      // Prefer the existing headline keyword, with existing issue labels as fallback.
-      // Never invent a sector or request additional data for the preview.
+    // The approved display groups from the existing industry map take priority
+    // over the broader official classifications (e.g. semiconductors and bitcoin).
+    const newsSectorGroups = [
+      ['반도체','NVDA MU SNDK AMD AVGO INTC TSM MRVL ASML LRCX AMAT SKHY'],
+      ['정보기술','ANT AAPL MSFT PANW CRWD ORCL CSCO PLTR'],
+      ['커뮤니케이션','SPCX META GOOGL GOOG APP'],
+      ['경기소비재','TSLA AMZN HD BKNG'],
+      ['비트코인','MSTR COIN HOOD IREN'],
+      ['산업재','BE UBER CAT VRT'],
+      ['에너지','GEV LNG XOM CVX'],
+      ['금융','JPM V BRKB BRK.B MA'],
+      ['헬스케어','LLY GILD MRNA UNH'],
+      ['필수소비재','WMT COST KO PEP']
+    ];
+    const newsSectorOverrides = new Map(newsSectorGroups.flatMap(([sector, symbols]) =>
+      symbols.split(' ').map(symbol => [symbol, sector])));
+    // Reuse the official instrument industry labels; only recognized categories
+    // are converted to the heatmap's common sector names.
+    const newsSectorAliases = [
+      ['반도체', ['반도체','semiconductor','chip equipment']],
+      ['정보기술', ['정보기술','IT하드웨어','소프트웨어','정보 기술','컴퓨터','전자장비','IT서비스','기술 하드웨어','software','hardware','information technology','it services','electronic equipment','electronic components']],
+      ['커뮤니케이션', ['커뮤니케이션','인터넷플랫폼','인터넷 플랫폼','통신','미디어','엔터테인먼트','communication services','telecommunication','interactive media','internet platform','media','entertainment']],
+      ['경기소비재', ['경기소비재','자동차','의류','호텔','레저','전문 소매','외식','consumer discretionary','consumer cyclical','automobile','apparel','restaurants','hotels','leisure','specialty retail']],
+      ['비트코인', ['비트코인','bitcoin']],
+      ['산업재', ['산업재','기계','항공우주','방산','운송','건설','전기장비','industrials','aerospace','defense','machinery','transportation','electrical equipment','construction']],
+      ['에너지', ['에너지','석유','천연가스','energy','oil and gas','oil & gas']],
+      ['금융', ['금융','은행','보험','증권','financial','bank','insurance','capital markets']],
+      ['헬스케어', ['헬스케어','바이오','제약','의료','생명과학','healthcare','health care','biotech','pharmaceutical','medical devices','life sciences']],
+      ['필수소비재', ['필수소비재','식품','음료','담배','생활용품','종합 소매','consumer staples','consumer defensive','food products','beverages','household products','tobacco']],
+      ['유틸리티', ['유틸리티','공익사업','전력 유틸리티','utilities']],
+      ['부동산', ['부동산','리츠','real estate','reit']],
+      ['소재', ['소재','화학','금속','광업','건축자재','materials','chemicals','metals','mining','construction materials']]
+    ];
+    const sectorNorm = value => String(value || '').toLowerCase().replace(/[^0-9a-z가-힣]+/g,'');
+    function normalizeNewsSector(value) {
+      const normalized = sectorNorm(value);
+      if (!normalized) return '';
+      const hits = newsSectorAliases.flatMap(([sector, aliases]) => aliases
+        .map(sectorNorm).filter(alias => normalized.includes(alias)).map(alias => [sector, alias.length]));
+      const longest = Math.max(0, ...hits.map(hit => hit[1]));
+      const winners = [...new Set(hits.filter(hit => hit[1] === longest).map(hit => hit[0]))];
+      return winners.length === 1 ? winners[0] : '';
+    }
+    let newsSectorSnapshot = new Map();
+    let newsSectorPending = null;
+    let newsSectorReadAt = 0;
+    function loadNewsSectorSnapshot() {
+      if (newsSectorPending) return newsSectorPending;
+      if (newsSectorReadAt && Date.now() - newsSectorReadAt < 300000) return Promise.resolve();
+      newsSectorReadAt = Date.now();
+      // Read-only existing metadata endpoint, no news/AI/quote calls.
+      newsSectorPending = Promise.resolve().then(() => fetch('/stocks/us/instruments.json', {cache:'default'}))
+        .then(response => response.ok ? response.json() : null)
+        .then(data => {
+          if (!Array.isArray(data?.items)) return;
+          const next = new Map();
+          for (const item of data.items) {
+            const symbol = String(item?.symbol || '').toUpperCase().replace(/\.(O|K)$/,'');
+            const sector = normalizeNewsSector(item?.industry);
+            if (symbol && sector) next.set(symbol, sector);
+          }
+          newsSectorSnapshot = next;
+        }).catch(() => {}).finally(() => {newsSectorPending = null;});
+      return newsSectorPending;
+    }
+    function newsMetadataTags(item, marks) {
       const clean = values => [...new Set(values.filter(v => typeof v === 'string')
         .map(v => v.trim().replace(/^#+\s*/, '').trim()).filter(Boolean))];
-      const keywords = clean([item.keyword]);
+      const keywords = clean([item.keyword, item.ai?.headline_keyword]);
       const issues = clean(Array.isArray(item.issues) ? item.issues : []);
-      const sectors = clean(Array.isArray(item.industries) ? item.industries : []);
-      return { keywords: keywords.length ? keywords : issues, sectors };
+      const symbol = String(item.ai?.symbol || '').replace(/^\$/,'').toUpperCase();
+      // One primary subject only: explicit AI symbol/asset, otherwise first
+      // existing related ticker. All other related symbols remain in the data.
+      const mark = marks.find(m => m.label === symbol) || marks[0] || null;
+      const isMarket = mark && mark.name !== mark.label;
+      const knownName = mark && (isMarket ? mark.name :
+        window.GaemiGTPNewsWidget?.relatedStockName?.(mark.label) ||
+        (symbol === mark.label && /[가-힣]/.test(item.ai?.name || '') ? item.ai.name : ''));
+      const labels = clean([item.ai?.industry, ...(Array.isArray(item.industries) ? item.industries : [])]);
+      const sector = mark && (newsSectorOverrides.get(mark.label) ||
+        (!isMarket && newsSectorSnapshot.get(mark.label)) ||
+        (mark.label === 'SOX' ? '반도체' : mark.label === 'BTC' ? '비트코인' : '') ||
+        (marks.length === 1 ? labels.map(normalizeNewsSector).find(Boolean) : '')) || '';
+      return { mark, name: knownName && knownName !== mark.label ? knownName : '',
+        sector, keyword: keywords[0] || issues[0] || '',
+        needsSector: Boolean(mark && !isMarket && !sector) };
     }
-    function createNewsTags(tags, marks, main, sub) {
+    function createNewsTags(tags) {
       const row = document.createElement('div');
       row.dataset.chatNewsTags = 'true';
       row.className = 'gtp-chat-copy flex flex-wrap items-baseline gap-2 mt-3 min-w-0';
-      const markUi = window.GaemiGTPTickerMarks;
-      const badges = [
-        ...marks.map(mark => [mark, 'ticker']),
-        [main, 'main-category'],
-        [sub, 'category']
-      ];
       const textStyle = {
         fontFamily: 'inherit', fontSize: 'inherit', fontWeight: 'inherit',
         lineHeight: 'inherit', backgroundColor: 'transparent',
         minWidth: '0', maxWidth: '100%', overflowWrap: 'anywhere'
       };
-      for (const [mark, kind] of badges) {
-        const badge = markUi?.create(mark, kind);
-        if (!badge) continue;
-        // Reuse existing labels, colors and metadata; only this news view loses its boxes.
-        badge.style.cssText = '';
-        badge.textContent = '#' + mark.label.replace(/^#+/, '');
-        Object.assign(badge.style, textStyle);
-        badge.style.setProperty('--news-tag-color', mark.color);
-        badge.style.color = mark.color;
-        badge.style.color = 'color-mix(in srgb, ' + mark.color + ' 50%, var(--gtp-text-2))';
-        row.appendChild(badge);
-      }
-      for (const [kind, labels] of [['keyword', tags.keywords], ['sector', tags.sectors]]) {
-        for (const label of labels) {
-          const tag = document.createElement('span');
-          tag.dataset.newsTag = kind;
-          tag.textContent = '#' + label;
-          tag.className = kind === 'keyword' ? 'text-[#64748b] dark:text-[#a1a1aa]' : 'text-[#42679c] dark:text-[#8da8ce]';
-          Object.assign(tag.style, textStyle);
-          row.appendChild(tag);
+      const seen = new Set();
+      for (const [kind, label] of [['name', tags.name], ['ticker', tags.mark?.label],
+        ['sector', tags.sector], ['keyword', tags.keyword]]) {
+        if (!label || seen.has(label)) continue;
+        seen.add(label);
+        const tag = document.createElement('span');
+        tag.dataset.newsTag = kind;
+        tag.textContent = '#' + label;
+        Object.assign(tag.style, textStyle);
+        if ((kind === 'name' || kind === 'ticker') && tags.mark) {
+          if (kind === 'ticker') tag.dataset.tickerMark = label;
+          tag.style.setProperty('--news-tag-color', tags.mark.color);
+          tag.style.color = tags.mark.color;
+          tag.style.color = 'color-mix(in srgb, ' + tags.mark.color + ' 50%, var(--gtp-text-2))';
+        } else {
+          tag.className = kind === 'sector' ? 'text-[#42679c] dark:text-[#8da8ce]' : 'text-[#64748b] dark:text-[#a1a1aa]';
         }
+        row.appendChild(tag);
       }
       return row.childElementCount ? row : null;
     }
@@ -182,14 +250,12 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
           if (!body) continue;
           const marks = window.GaemiGTPTickerMarks?.forNewsList(item) || [];
           const date = formatNewsDate(item);
-          const main = window.GaemiGTPTickerMarks?.forMainCategory(item) || null;
-          const category = window.GaemiGTPTickerMarks?.forCategory(item) || null;
-          const sub = category?.label !== main?.label ? category : null;
-          const tags = newsMetadataTags(item);
-          const key = JSON.stringify([item.id, item.sort_timestamp, body, date, marks, main, sub, tags]);
+          const tags = newsMetadataTags(item, marks);
+          // Metadata can arrive later; keep the existing article/actions intact.
+          const key = JSON.stringify([item.id, item.sort_timestamp, body, date, marks, item.keyword, item.issues, item.industries]);
           if (seen.has(key)) continue;
           seen.add(key);
-          latest.push({ item, body, key, marks, date, main, sub, tags });
+          latest.push({ item, body, key, marks, date, tags });
           if (!search && latest.length === 3) break;
         }
         if (!latest.length) {
@@ -207,7 +273,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         for (const [key, node] of entries) {
           if (!seen.has(key)) { node.remove(); entries.delete(key); }
         }
-        latest.forEach(({ item, body, key, marks, date, main, sub, tags }, index) => {
+        latest.forEach(({ item, body, key, date, tags }, index) => {
           let article = entries.get(key);
           if (!article) {
             article = document.createElement('article');
@@ -231,7 +297,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
             bodyText.textContent = body.replace(/\s*[\r\n]+\s*/g, ' ');
             copy.appendChild(bodyText);
             article.appendChild(copy);
-            const tagRow = createNewsTags(tags, marks, main, sub);
+            const tagRow = createNewsTags(tags);
             if (tagRow) article.appendChild(tagRow);
             // Existing actions retain the original article text, without metadata.
             window.GaemiGTPFirstReplyActions?.appendFirstReplyActions?.(tagRow || copy, body, 'news-article', '뉴스');
@@ -241,6 +307,20 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         });
         if (window.lucide) window.lucide.createIcons();
         if (search) revealSearchArticles(host, id);
+        if (latest.some(entry => entry.tags.needsSector)) {
+          loadNewsSectorSnapshot().then(() => {
+            if (session?.id !== id || !host.isConnected) return;
+            for (const entry of latest) {
+              if (!entry.tags.needsSector) continue;
+              const article = entries.get(entry.key);
+              const current = article?.querySelector('[data-chat-news-tags]');
+              const tags = newsMetadataTags(entry.item, entry.marks);
+              if (!current || !tags.sector) continue;
+              const updated = createNewsTags(tags);
+              if (updated) current.replaceChildren(...updated.childNodes);
+            }
+          });
+        }
       };
       const initial = source.getItems();
       if (search) {
