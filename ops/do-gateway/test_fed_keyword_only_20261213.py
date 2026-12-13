@@ -4,6 +4,8 @@ import json
 import os
 import sys
 import urllib.request
+import urllib.error
+import re
 sys.dont_write_bytecode = True
 sys.path.insert(0, "/opt/gaemigtp-news/app")
 from backend import us_fed_own_news as fed
@@ -22,9 +24,19 @@ def main():
         "model":fed.MODEL, "temperature":0.2, "reasoning_effort":"low",
         "max_completion_tokens":1800,"response_format":{"type":"json_object"},
         "messages":[{"role":"system","content":PROMPT},{"role":"user","content":json.dumps({"items":inputs},ensure_ascii=False)}]
-    },ensure_ascii=False).encode(),headers={"Authorization":"Bearer "+key,"Content-Type":"application/json"},method="POST")
-    with urllib.request.urlopen(request,timeout=60) as response:
-        result=json.load(response)
+    },ensure_ascii=False).encode(),headers={"Authorization":"Bearer "+key,"Content-Type":"application/json","User-Agent":"gaemiGTP-market-ai/1.0"},method="POST")
+    try:
+        with urllib.request.urlopen(request,timeout=60) as response:
+            result=json.load(response)
+    except urllib.error.HTTPError as exc:
+        raw=exc.read(2048).decode("utf-8","replace").replace(key,"[REDACTED]")
+        try:
+            error=json.loads(raw).get("error",{})
+            detail={k:error.get(k) for k in ("message","code","type")} if isinstance(error,dict) else str(error)
+        except (ValueError,AttributeError):
+            detail=re.sub(r"<[^>]+>"," ",raw)
+        print("GROQ_ERROR="+json.dumps({"status":exc.code,"detail":detail,"retry_after":exc.headers.get("Retry-After")},ensure_ascii=False),flush=True)
+        raise RuntimeError("groq_http_"+str(exc.code)) from None
     choice=result["choices"][0]
     assert choice["finish_reason"]=="stop","incomplete_response"
     output=json.loads(choice["message"]["content"])
