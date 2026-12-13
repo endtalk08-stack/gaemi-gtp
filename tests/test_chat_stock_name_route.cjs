@@ -167,10 +167,10 @@ test('home News displays only three actual articles with independent original ac
   w.fetch=()=>assert.fail('preview must reuse existing data');
   const make=(id,n)=>({id,display_body:'기사 '+id+' 첫 문장입니다.\n\n기사 '+id+' 두 번째 문장입니다.',display_time:'16:0'+n,sort_timestamp:Date.parse('2026-12-13T07:0'+n+':00Z'),published_at:'2026-12-13T07:0'+n+':00Z'});
   const [first,second,third,fourth]=[make('첫째',4),make('둘째',3),make('셋째',2),make('넷째',1)];
-  Object.assign(first,{main_category:'종목',tickers:['$NVDA'],ai:{alpaca:true},ai_analyzed_at:'2026-12-13T07:04:00Z',published_at:'2026-12-12T20:04:00Z'});
-  Object.assign(second,{main_category:'시장',markets:['나스닥100'],ai:{asset:'nasdaq'}});
-  Object.assign(third,{main_category:'속보',tickers:['$TSLA']});
-  Object.assign(fourth,{main_category:'종목',tickers:['$MU']});
+  Object.assign(first,{main_category:'종목',display_category:'법률',tickers:['$NVDA'],ai:{alpaca:true},ai_analyzed_at:'2026-12-13T07:04:00Z',published_at:'2026-12-12T20:04:00Z'});
+  Object.assign(second,{main_category:'시장',display_category:'지수',markets:['나스닥100'],ai:{asset:'nasdaq'}});
+  Object.assign(third,{main_category:'속보',display_category:'속보',tickers:['$TSLA']});
+  Object.assign(fourth,{main_category:'종목',display_category:'제품',tickers:['$MU']});
   let rows=[first,second,third,fourth];
   const copied=[],spoken=[],shared=[];
   Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async text=>{copied.push(text);}}});
@@ -185,30 +185,39 @@ test('home News displays only three actual articles with independent original ac
   w.eval(d.getElementById('heroNewsButton').getAttribute('onclick'));
   const articles=()=>[...area.querySelectorAll('[data-chat-news-article]')];
   const body=node=>node.querySelector('[data-chat-news-body]').textContent;
+  const flat=x=>x.display_body.replace(/\s*[\r\n]+\s*/g,' ');
   const action=(node,name)=>node.querySelector('[data-first-reply-action="'+name+'"]');
   assert.equal(area.querySelector('.gtp-chat-user'),null);
   assert.equal(articles().length,3);
-  assert.deepEqual(articles().map(body),[first,second,third].map(x=>x.display_body));
-  assert.deepEqual(articles().map(a=>a.querySelector('time').textContent),['2026.12.13 16:04','2026.12.13 16:03','2026.12.13 16:02']);
+  assert.deepEqual(articles().map(body),[first,second,third].map(flat));
+  assert.deepEqual(articles().map(a=>a.querySelector('time').textContent),['16:04','16:03','16:02']);
   assert.equal(articles()[0].querySelector('time').dateTime,'2026-12-13T07:04:00.000Z');
   for(const a of articles()){
+    const header=a.querySelector('[data-chat-news-header]');
+    const copy=a.querySelector('.gtp-chat-copy');
     const time=a.querySelector('time');
-    assert.equal(time.parentElement,a.querySelector('.gtp-chat-copy'));
-    assert.equal(a.querySelector('[data-ticker-mark]').nextElementSibling,a.querySelector('[data-chat-news-body]'));
-    assert.equal(a.querySelector('[data-chat-news-body]').nextElementSibling,time);
-    assert.equal(time.nextElementSibling,null);
-    assert.ok(time.classList.contains('inline-block'));
-    assert.equal(time.style.float,'right');
-    assert.equal(time.style.marginInlineStart,'8px');
-    assert.equal(a.querySelector('[data-ticker-mark]').style.width,'46px');
-    assert.equal(a.querySelector('[data-ticker-mark]').style.height,'23px');
-    assert.equal(a.querySelector('[data-ticker-mark]').style.borderRadius,'4px');
+    assert.equal(time.parentElement,header);
+    assert.equal(header.firstElementChild,time);
+    assert.equal(header.nextElementSibling,copy);
+    assert.equal(copy.querySelector('[data-chat-news-body]').textContent.includes('\n'),false);
+    assert.equal(copy.querySelector('time'),null);
+    assert.ok(header.classList.contains('items-center'));
+    const category=header.querySelector('[data-category-mark]');
+    assert.equal(header.lastElementChild,category);
+    for (const mark of header.querySelectorAll('[data-ticker-mark],[data-category-mark]')) {
+      assert.equal(mark.style.width,'46px');
+      assert.equal(mark.style.height,'23px');
+      assert.equal(mark.style.borderRadius,'4px');
+    }
     assert.deepEqual([...a.querySelectorAll('[data-first-reply-action]')].map(b=>b.dataset.firstReplyAction),['copy','share','read','like','dislike']);
-    assert.equal(a.querySelector('.gtp-chat-copy').nextElementSibling.dataset.replyActions,'news-article');
+    assert.equal(copy.nextElementSibling.dataset.replyActions,'news-article');
   }
-  assert.deepEqual(articles().map(a=>a.querySelector('[data-ticker-mark]').textContent),['NVDA','NDX','속보']);
+  assert.deepEqual(articles().map(a=>a.querySelector('[data-ticker-mark]')?.textContent||null),['NVDA','NDX',null]);
+  assert.deepEqual(articles().map(a=>a.querySelector('[data-category-mark]').textContent),['법률','지수','속보']);
   assert.equal(articles()[0].querySelector('[data-ticker-mark]').style.backgroundColor,'rgb(84, 139, 22)');
+  assert.equal(articles()[0].querySelector('[data-category-mark]').style.backgroundColor,'rgb(112, 75, 150)');
   assert.equal(articles()[1].querySelector('[data-ticker-mark]').style.backgroundColor,'rgb(37, 99, 235)');
+  assert.equal(articles()[0].querySelector('[data-ticker-mark]').nextElementSibling,articles()[0].querySelector('[data-category-mark]'));
   const secondNode=articles()[1];
   action(secondNode,'copy').click();
   action(secondNode,'share').click();
@@ -223,7 +232,7 @@ test('home News displays only three actual articles with independent original ac
   const newItem=make('신규',5);
   rows=[newItem,...rows];
   w.GaemiGTPNewsData.notify();
-  assert.deepEqual(articles().map(body),[newItem,first,second].map(x=>x.display_body));
+  assert.deepEqual(articles().map(body),[newItem,first,second].map(flat));
   assert.equal(articles()[2],secondNode,'unchanged article and actions must survive refresh');
   assert.equal(action(secondNode,'like').getAttribute('aria-pressed'),'true');
   rows=[];w.GaemiGTPNewsData.notify();
@@ -267,6 +276,9 @@ test('colored ticker marks use fixed company colors and stable fallback without 
     assert.equal(el.style.height,'23px');
     assert.equal(el.style.borderRadius,'4px');
   }
+  assert.equal(marks.forCategory({main_category:'종목',display_category:'법률'}).color,'#704b96');
+  assert.equal(marks.forCategory({main_category:'종목',display_category:'제품'}).color,'#315c94');
+  assert.equal(marks.create(marks.forCategory({display_category:'제품'}),'category').dataset.categoryMark,'제품');
   assert.equal(marks.market('GOLD').label,'XAU');
   assert.equal(marks.market('DXY').label,'DXY');
   assert.equal(marks.create(marks.stock('NVDA')).querySelector('img,svg'),null);
