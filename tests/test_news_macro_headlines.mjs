@@ -461,3 +461,32 @@ test('Reuters optional feed preserves two paragraphs, source URL and identical r
   const disabled = await (await getMacroNews({ env: {...env, REUTERS_PUBLIC_NEWS_ENABLED: 'false'} })).json();
   assert.equal(disabled.items.length, 1);
 });
+
+test('both headline rollers remove the last item after 24 hours', async () => {
+  let clock = Date.now();
+  const stamp = new Date(clock - 86400000 + 1000).toISOString();
+  const boxes = [0,1].map(() => ({
+    textContent: '', classList: {add(){}}, clientWidth: 100,
+    querySelectorAll:()=>[],querySelector:()=>null,
+    appendChild(el){this.textContent=el.textContent;}
+  }));
+  const window = {addEventListener(){},
+    GaemiGTPUsMacroNews:{load:async()=>{},newsItems:()=>[
+      {source:'개미지티피',category:'제품',tickers:['NVDA'],keyword:'신제품 공개',published_at:stamp}
+    ]}};
+  const ctx={window,Date:class extends Date {static now(){return clock;}},
+    document:{readyState:'loading',addEventListener(){},querySelector:s=>boxes[s.includes('securities-caption')?1:0],
+      createElement:()=>({classList:{remove(){}},scrollWidth:0})},
+    fetch:async()=>({ok:true,json:async()=>({items:[{title:'시장 뉴스',published_at:stamp}]})}),
+    requestAnimationFrame(){},setTimeout(){},clearTimeout(){},setInterval(){}};
+  runInNewContext(readFileSync(new URL('../frontend/widgets/headlines/headlines.js',import.meta.url),'utf8'),ctx);
+  await window.GaemiGTPHeadlines.load();
+  assert.equal(boxes[0].textContent,'시장 뉴스');
+  assert.match(boxes[1].textContent,/신제품 공개/);
+  clock+=1000;
+  await window.GaemiGTPHeadlines.load();
+  assert.equal(window.GaemiGTPHeadlines.items().length,0);
+  assert.equal(window.GaemiGTPHeadlines.securitiesItems().length,0);
+  assert.doesNotMatch(boxes[0].textContent,/시장 뉴스$/);
+  assert.doesNotMatch(boxes[1].textContent,/신제품 공개/);
+});

@@ -35,13 +35,16 @@ const macro = { ok: true, items: [
   { id: 'macro:1123456789abcdef', category: '경제지표', source: '美 경제분석국',
     title: '2026년 3분기 국내총생산(GDP, 2차 추정치)', title_en: 'GDP (Second Estimate), 3rd Quarter 2026',
     summary: '실질 GDP는 3분기에 연율 4.3% 증가했어요.\n\n투자와 소비 증가가 성장을 이끌었어요.',
-    url: 'https://www.bea.gov/gdp', published_at: '2026-11-25T13:30:00Z' },
+    url: 'https://www.bea.gov/gdp', published_at: '2026-11-27T13:30:00Z' },
 ] };
 
-async function widget(t, marketSnapshot = snapshot, stockSnapshot = snapshot) {
+async function widget(t, marketSnapshot = {ok:true,items:[]}, stockSnapshot = snapshot) {
   const dom = new JSDOM('<div data-central-widget-id="news-feed"><section data-gnw-root></section></div>',
     { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
+  const times = [...(marketSnapshot?.items || []), ...(stockSnapshot?.items || [])].map(row => Date.parse(row.generated_at)).filter(Number.isFinite);
+  const fixtureNow = Math.max(Date.parse('2026-11-27T20:00:00Z'), ...times) + 1000;
+  w.Date.now = () => fixtureNow;
   const requested = [];
   w.fetch = async (url) => { requested.push(url);
     return { ok: true, json: async () => (url === '/news/ai/us/profiles' ? intros
@@ -50,7 +53,7 @@ async function widget(t, marketSnapshot = snapshot, stockSnapshot = snapshot) {
   w.eval(read('frontend/widgets/news/us-macro-news.js'));
   w.eval(read('frontend/widgets/news/news-widget.js'));
   w.GaemiGTPNewsWidget.mount();
-  t.after(() => w.close());   // stop the widget's refresh timer
+  t.after(async () => { await new Promise(resolve => setTimeout(resolve, 10)); w.close(); });   // stop the widget's refresh timer
   const root = w.document.querySelector('[data-gnw-root]');
   root.querySelector('[data-gnw-cat="종목"]').click();
   root.querySelector('[data-gnw-sub="움직임"]').click();
@@ -90,7 +93,7 @@ test('GOOG and GOOGL share one AI news item, keyword stream, and related-stock r
       generated_at: new Date(now - 5000).toISOString(), industry: '커뮤니케이션',
       keywords: ['중복 광고 이슈'], lines: ['이전 알파벳 분석이에요.', '같은 회사의 다른 주식 종류예요.', '알파벳은 구글의 모회사예요.'] }
   ] };
-  const { root, w } = await widget(t, snapshot, alphabet);
+  const { root, w } = await widget(t, {ok:true,items:[]}, alphabet);
   const ai = w.GaemiGTPUsNewsAi;
   const bySymbol = ai.bySymbol();
   assert.strictEqual(bySymbol.get('GOOG'), bySymbol.get('GOOGL'));
@@ -129,6 +132,7 @@ test('news ticker marks collapse Alphabet share classes to the canonical GOOGL l
 
 test('Alpaca AI news displays only the AI completion time, not the source article time', async (t) => {
   const { root, w } = await widget(t);
+  w.Date.now = () => Date.parse('2026-12-08T21:00:00Z');
   const loader = w.GaemiGTPUsMacroNews;
   const previous = loader.newsItems.bind(loader);
   loader.newsItems = () => [...previous(),
@@ -160,6 +164,7 @@ test('Alpaca AI news displays only the AI completion time, not the source articl
 
 test('FinancialJuice news displays RSS publication time', async (t) => {
   const { root, w } = await widget(t);
+  w.Date.now = () => Date.parse('2026-12-09T21:00:00Z');
   const loader = w.GaemiGTPUsMacroNews;
   const previous = loader.newsItems.bind(loader);
   loader.newsItems = () => [...previous(), {
@@ -183,6 +188,7 @@ test('FinancialJuice news displays RSS publication time', async (t) => {
 
 test('mixed news is ordered by analysis and RSS publication time', async (t) => {
   const { root, w } = await widget(t);
+  w.Date.now = () => Date.parse('2026-12-09T20:00:00Z');
   const loader = w.GaemiGTPUsMacroNews;
   loader.newsItems = () => [
     { id: 'sort:wire', title: '외신 기사', source: 'FinancialJuice', category: '속보',
@@ -202,6 +208,7 @@ test('mixed news is ordered by analysis and RSS publication time', async (t) => 
 
 test('종목-실적 자체뉴스 displays one consolidated related-issue keyword', async (t) => {
   const { root, w } = await widget(t);
+  w.Date.now = () => Date.parse('2026-12-09T15:00:00Z');
   const loader = w.GaemiGTPUsMacroNews;
   const previous = loader.newsItems.bind(loader);
   loader.newsItems = () => [...previous(), {
@@ -225,7 +232,7 @@ test('news widget reads only newly arriving news while live mode is on', async (
   const { root, w } = await widget(t);
   const calls = [];
   const targetSpaces = [];
-  let fakeNow = Date.parse('2026-12-07T00:00:00Z');
+  let fakeNow = Date.parse('2026-12-06T00:00:00Z');
   w.Date.now = () => fakeNow;
   const originalFetch = w.fetch;
   w.fetch = async (url, options = {}) => {
@@ -389,10 +396,10 @@ test('news widget selects and remembers an anchor voice for each news category',
   macroLoader.newsItems = () => [...originalMacroNews(),
     { id: 'own:market-anchor', category: '지표', source: '개미지티피',
       title: '시장 자체 분석 뉴스', summary: '시장 자체 분석 뉴스 내용입니다.',
-      body: '시장 자체 분석 뉴스 내용입니다.', published_at: '2026-12-06T05:30:00Z' },
+      body: '시장 자체 분석 뉴스 내용입니다.', published_at: '2026-11-27T18:30:00Z' },
     { id: 'own:industry-anchor', category: 'ETF', source: '개미지티피',
       title: '업종 자체 분석 뉴스', summary: '업종 자체 분석 뉴스 내용입니다.',
-      body: '업종 자체 분석 뉴스 내용입니다.', published_at: '2026-12-06T05:31:00Z' }
+      body: '업종 자체 분석 뉴스 내용입니다.', published_at: '2026-11-27T18:31:00Z' }
   ];
 
   mode.value = 'current';
@@ -403,7 +410,7 @@ test('news widget selects and remembers an anchor voice for each news category',
   const originalRows = macroLoader.newsItems;
   macroLoader.newsItems = () => [...originalRows(), {
     id: 'wire:new-during-broadcast', source: 'FinancialJuice', category: '속보',
-    title: '방송 중 신규 외신', published_at: new Date().toISOString()
+    title: '방송 중 신규 외신', published_at: new Date(w.Date.now()).toISOString()
   }];
   w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai'));
   assert.equal(calls.length, 2, 'the current article plays to the end');
@@ -438,6 +445,7 @@ test('news widget selects and remembers an anchor voice for each news category',
 
 test('White House policy detail removes a repeated headline only from the displayed body', async (t) => {
   const { root, w } = await widget(t);
+  w.Date.now = () => Date.parse('2026-12-06T07:00:00Z');
   const loader = w.GaemiGTPUsMacroNews;
   const originalNews = loader.newsItems.bind(loader);
   const tsmcTitle = '트럼프 대통령, 미국의 기술 주도권 강화를 위한 역사적인 투자 발표';
@@ -708,6 +716,7 @@ test('translated US macro headlines: own category, original title, official link
 
 test('White House news: title and body as they are, 관련 이슈 is one short fixed word', async (t) => {
   const { w } = await widget(t);
+  w.Date.now = () => Date.parse('2026-12-06T02:00:00Z');
   const shaped = w.GaemiGTPUsMacroNews.shape({
     id: 'wh1', category: '정책', source: '백악관', published_at: '2026-12-06T01:55:30+00:00', url: 'https://x',
     title: '트럼프 대통령, 미국의 기술 주도권 강화를 위한 역사적인 투자 발표',
@@ -739,6 +748,7 @@ test('switching tabs never cuts the list to five articles', async (t) => {
     { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   t.after(() => w.close());
+  w.Date.now = () => Date.parse('2026-11-27T20:00:00Z');
   const many = Array.from({ length: 12 }, (_, i) => ({ status: 'ok', type: 'news', symbol: 'S' + 'ABCDEFGHIJKL'[i],
     name: 'n' + i, headline: '기사' + i, headline_keyword: 'k', keywords: ['k', 'b', 'c'], lines: ['a', 'b', 'c'],
     generated_at: '2026-11-27T1' + (i % 10) + ':00:00Z' }));
@@ -816,6 +826,7 @@ test('news widget uses compact 32px cells and expands long headlines', () => {
 
 test('bare metric labels are hidden without dropping useful headline-only news', async (t) => {
   const { w, root } = await widget(t);
+  w.Date.now = () => Date.parse('2026-12-02T10:00:00Z');
   const titleRows = [
     ['연준 금리 결정 확률', ''],
     ['연준금리결정확률', ''],
@@ -987,7 +998,7 @@ test('Bitcoin market AI appears only under 시장 and 전체, while SOX stays in
   root.querySelector('[data-gnw-sub="비트코인"]').click();
   root.querySelector('[data-gnw-sub="금리"]').click();
   assert.ok(shown('us10y')); assert.ok(!shown('btc'));
-  assert.ok(root.querySelector('[data-gnw-open="macro:0123456789abcdef"]'));
+  assert.ok(!root.querySelector('[data-gnw-open="macro:0123456789abcdef"]'), 'expired macro news is hidden in broadcast view');
   select('업종'); assert.ok(!shown('btc')); assert.ok(shown('sox'));
   select('전체'); assert.ok(shown('btc')); assert.ok(shown('sox'));
   select('종목'); assert.ok(!shown('btc'));
@@ -995,6 +1006,7 @@ test('Bitcoin market AI appears only under 시장 and 전체, while SOX stays in
 
 test('related stocks display Korean names with small tickers, retaining unknown ticker and favorite identity', async t=>{
   const {w,root}=await widget(t);
+  w.Date.now = () => Date.parse('2026-12-07T11:00:00Z');
   const prior=w.fetch;
   let calls=0;
   w.fetch=async (url,...args)=>url==='/market/us-top100'?(calls++,{ok:true,json:async()=>({ok:true,captured_at:'2026-12-07T10:00:00Z',items:[{symbol:'XYZNEW',name:'테스트 종목'}]})}):prior(url,...args);
@@ -1033,6 +1045,7 @@ test('Alpaca news uses the same two-paragraph body and related-company intro lay
 
 test('legacy indicator related-issue labels show only indicator name and forecast comparison', async t => {
   const {root, w}=await widget(t);
+  w.Date.now = () => Date.parse('2026-12-08T14:00:00Z');
   w.GaemiGTPNewsWidget.setItems([{
     id:'indicator-legacy-label-test',
     category:'지표',
@@ -1049,6 +1062,7 @@ test('legacy indicator related-issue labels show only indicator name and forecas
 
 test('saved goods trade release with no forecast displays the previous comparison', async t => {
   const {root,w}=await widget(t);
+  w.Date.now = () => Date.parse('2026-12-08T14:00:00Z');
   w.GaemiGTPNewsWidget.setItems([{id:'goods-previous',category:'지표',source:'개미지티피',
     title:'미국 상품수지는 -1,497억 달러로 발표됐다. 이전(-1,351억 달러)보다 146억 달러(10.8%) 낮아졌다.',
     issues:['상품수지'],published_at:'2026-12-08T13:30:00Z'}]);
@@ -1058,6 +1072,7 @@ test('saved goods trade release with no forecast displays the previous compariso
 
 test('news widget keeps the indicator comparison period in related issues', async t => {
   const {root,w}=await widget(t);
+  w.Date.now = () => Date.parse('2026-12-08T14:00:00Z');
   const rows=[
     ['monthly','미국 소비자물가(CPI) (전월비)는 0.3%로 예상(0.2%)보다 0.1%p 높았다.','소비자물가 예상 상회','CPI 전월비 예상 상회'],
     ['yearly','미국 소비자물가(CPI) (전년비)는 2.5%로 예상(2.6%)보다 0.1%p 낮았다.','소비자물가 예상 하회','CPI 전년비 예상 하회']
@@ -1072,6 +1087,7 @@ test('news widget keeps the indicator comparison period in related issues', asyn
 
 test('news widget shortens the Fed rate decision related issue only', async t => {
   const {root,w}=await widget(t);
+  w.Date.now = () => Date.parse('2026-12-08T14:00:00Z');
   const title='미국 연준 기준금리 결정은 3.5%로 예상과 같았다.';
   w.GaemiGTPNewsWidget.setItems([{id:'fed-short-issue',category:'지표',source:'개미지티피',title,issues:['연준 기준금리 결정 예상 부합'],published_at:'2026-12-08T13:30:00Z'}]);
   root.querySelector('[data-gnw-open="fed-short-issue"]').click();
@@ -1084,7 +1100,7 @@ test('market own news keeps the existing list and adds a blank line only in deta
   const body='미국 소비자물가는 3.2% 상승했다.\n\n시장 예상보다 높았다.';
   const loader=w.GaemiGTPUsMacroNews;
   const prior=loader.newsItems.bind(loader);
-  const stamp=new Date().toISOString();
+  const stamp=new Date(w.Date.now()).toISOString();
   const samples=[
     {id:'reuters-paragraph',category:'금리',article_format:'reuters_two_sentence_summary',body,title:body,keyword:'물가 상승',issues:['물가 상승']},
     {id:'fed-paragraph',category:'연준',title:body,body,body_only:true},
@@ -1167,5 +1183,17 @@ test('shared news data reads existing articles independently of the widget UI wi
   assert.equal(requests,0);
   await Promise.resolve();
   await Promise.resolve();
+  w.close();
+});
+
+test('24-hour widget cutoff does not remove search data', () => {
+  const w = new JSDOM('<div data-central-widget-id="news-feed"><section data-gnw-root></section></div>', {runScripts:'outside-only',url:'https://example.test'}).window;
+  const now = Date.parse('2026-12-14T06:00:00Z'); w.Date.now = () => now;
+  w.eval(read('frontend/widgets/news/news-data.js')); w.eval(read('frontend/widgets/news/news-widget.js'));
+  const rows = [1, 86400000-1, 86400000, 86400001].map((age,i)=>({id:'age:'+i,source:'개미지티피',category:'지표',title:'기사 '+i,published_at:new Date(now-age).toISOString()}));
+  w.GaemiGTPNewsWidget.setItems(rows);
+  const ids = [...w.document.querySelectorAll('[data-gnw-open]')].map(x=>x.dataset.gnwOpen);
+  assert.deepEqual(ids,['age:0','age:1']);
+  assert.equal(w.GaemiGTPNewsData.getItems().length,4);
   w.close();
 });

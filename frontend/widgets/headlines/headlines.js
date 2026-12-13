@@ -11,12 +11,15 @@
   let loading = null;
 
   const host = () => document.querySelector('[data-central-widget-id="news-caption"] [data-news-caption-title]');
-  function createRoller(host, nextTitle) {
+  function createRoller(host, nextTitle, emptyText) {
     let timer = null;
     function show() {
       const box = host();
       const title = box && nextTitle();
-      if (!title) { schedule(DWELL); return; }
+      if (!title) {
+        if (box) box.textContent = emptyText;
+        schedule(DWELL); return;
+      }
       box.classList.add('hl-roll');
       const next = document.createElement('span');
       next.className = 'hl-item hl-item--enter';
@@ -52,11 +55,16 @@
     return show;
   }
 
+  const isFresh = (item, now = Date.now()) => {
+    const at = Date.parse(item?.published_at);
+    return Number.isFinite(at) && at > now - MAX_AGE && at <= now + 300000;
+  };
   const show = createRoller(host, () => {
+    items = items.filter(item => isFresh(item));
     if (!items.length) return '';
     index = (index + 1) % items.length;
     return items[index].title;
-  });
+  }, '최근 시장 헤드라인이 없습니다');
 
   const cleanKeyword = value => typeof value === 'string'
     ? value.replace(/^#+/, '').trim().replace(/\s+/g, ' ') : '';
@@ -120,9 +128,8 @@
         const freshUnique = list => {
           const seen = new Set();
           return list.filter(item => {
-            const at = Date.parse(item?.published_at);
             return typeof item?.title === 'string' && item.title.trim()
-              && at >= now - MAX_AGE && at <= now + 300000;
+              && isFresh(item, now);
           }).sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
             .filter(item => {
               const key = item.title.replace(/\s+/g, '').toLowerCase();
@@ -145,7 +152,7 @@
           securitiesBox.querySelectorAll('.hl-item').forEach(item => item.remove());
           securitiesBox.textContent = '최근 종목 헤드라인이 없습니다';
         }
-        if (first && items.length) show();
+        if (first || !items.length) show();
       })
       .catch(() => {})
       .finally(() => { loading = null; });
@@ -156,10 +163,11 @@
   let securities = [];
   let securitiesIndex = -1;
   const showSecurities = createRoller(securitiesHost, () => {
+    securities = securities.filter(item => isFresh(item));
     if (!securities.length) return '';
     securitiesIndex = (securitiesIndex + 1) % securities.length;
     return securities[securitiesIndex].title;
-  });
+  }, '최근 종목 헤드라인이 없습니다');
 
   function startSecurities() {
     const box = securitiesHost();
