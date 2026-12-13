@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/test_coindesk_two_line_prompt_20261213.py",
-  "request_id": "coindesk-two-line-20261213",
-  "timeout": 150
+  "path": "ops/do-gateway/test_coindesk_public_facts_20261213.py",
+  "request_id": "coindesk-public-facts-20261213",
+  "timeout": 100
 }
