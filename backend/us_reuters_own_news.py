@@ -74,7 +74,7 @@ def select(rows,now):
         event=event_key(title)
         if nid in seen or event in events:continue
         seen.add(nid);events.add(event)
-        out.append({"id":hashlib.sha256(("reuters:"+nid).encode()).hexdigest()[:24],"nid":nid,"title":title,"category":cat,"event":event,"published_at":published.isoformat(),"markets":markets_for(title,cat)})
+        out.append({"id":hashlib.sha256(("reuters:"+nid).encode()).hexdigest()[:16],"nid":nid,"title":title,"category":cat,"event":event,"published_at":published.isoformat(),"markets":markets_for(title,cat)})
     return out
 def build(article,output,now):
     row=build_item({**article,"url":article["url"]},output,now)
