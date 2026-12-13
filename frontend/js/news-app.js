@@ -53,6 +53,38 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       const clock = String(item.display_time || '').match(/\b(?:[01]?\d|2[0-3]):[0-5]\d\b/);
       return clock ? {label: clock[0], iso: ''} : null;
     }
+    function newsMetadataTags(item) {
+      // Prefer the existing headline keyword, with existing issue labels as fallback.
+      // Never invent a sector or request additional data for the preview.
+      const clean = values => [...new Set(values.filter(v => typeof v === 'string')
+        .map(v => v.trim().replace(/^#+\s*/, '').trim()).filter(Boolean))];
+      const keywords = clean([item.keyword]);
+      const issues = clean(Array.isArray(item.issues) ? item.issues : []);
+      const sectors = clean(Array.isArray(item.industries) ? item.industries : []);
+      return { keywords: keywords.length ? keywords : issues, sectors };
+    }
+    function createNewsTags(tags) {
+      if (!tags.keywords.length && !tags.sectors.length) return null;
+      const row = document.createElement('div');
+      row.dataset.chatNewsTags = 'true';
+      row.className = 'flex flex-wrap items-center gap-2 mt-3 min-w-0';
+      for (const [kind, labels] of [['keyword', tags.keywords], ['sector', tags.sectors]]) {
+        for (const label of labels) {
+          const tag = document.createElement('span');
+          tag.dataset.newsTag = kind;
+          tag.textContent = label;
+          tag.className = 'inline-flex items-center justify-center bg-[#e5e7eb] dark:bg-[#292b30] ' +
+            (kind === 'keyword' ? 'text-[#475569] dark:text-[#d1d5db]' : 'text-[#42679c] dark:text-[#8da8ce]');
+          Object.assign(tag.style, {
+            minHeight: '23px', maxWidth: '100%', padding: '3px 8px',
+            boxSizing: 'border-box', borderRadius: '4px', fontSize: '11px',
+            fontWeight: '500', lineHeight: '17px', overflowWrap: 'anywhere'
+          });
+          row.appendChild(tag);
+        }
+      }
+      return row;
+    }
     // Temporary UI trial: only the home News shortcut shows the newest three
     // articles. Reuse the shared snapshot and existing per-reply actions.
     function connectNewsPreview(loading, line, id) {
@@ -69,13 +101,16 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         for (const item of rows || []) {
           const body = String(item.display_body || item.body || item.summary || item.title || '').trim();
           if (!body) continue;
-          const mark = window.GaemiGTPTickerMarks?.forNews(item) || null;
+          const marks = window.GaemiGTPTickerMarks?.forNewsList(item) || [];
           const date = formatNewsDate(item);
+          const main = window.GaemiGTPTickerMarks?.forMainCategory(item) || null;
           const category = window.GaemiGTPTickerMarks?.forCategory(item) || null;
-          const key = JSON.stringify([item.id, item.sort_timestamp, body, date, mark, category]);
+          const sub = category?.label !== main?.label ? category : null;
+          const tags = newsMetadataTags(item);
+          const key = JSON.stringify([item.id, item.sort_timestamp, body, date, marks, main, sub, tags]);
           if (seen.has(key)) continue;
           seen.add(key);
-          latest.push({ item, body, key, mark, date, category });
+          latest.push({ item, body, key, marks, date, main, sub, tags });
           if (latest.length === 3) break;
         }
         if (!latest.length) {
@@ -93,39 +128,47 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         for (const [key, node] of entries) {
           if (!seen.has(key)) { node.remove(); entries.delete(key); }
         }
-        latest.forEach(({ item, body, key, mark, date, category }, index) => {
+        latest.forEach(({ item, body, key, marks, date, main, sub, tags }, index) => {
           let article = entries.get(key);
           if (!article) {
             article = document.createElement('article');
             article.dataset.chatNewsArticle = String(item.id || '');
             article.className = 'w-full min-w-0';
-            // Keep all metadata inline with the original responsive chat typography.
-            // Normal inline flow lets every continuation line use the full article width.
-            const copy = document.createElement('div');
-            copy.className = 'gtp-chat-copy break-words';
+            const header = document.createElement('div');
+            header.dataset.chatNewsHeader = 'true';
+            header.className = 'flex flex-wrap items-center gap-2 mb-3';
             if (date) {
               const time = document.createElement('time');
               time.className = 'inline-block whitespace-nowrap text-xs text-[#64748b] dark:text-[#a1a1aa]';
-              time.style.verticalAlign = 'middle';
-              time.style.marginInlineEnd = '8px';
               time.textContent = date.label;
               if (date.iso) time.dateTime = date.iso;
-              copy.appendChild(time);
+              header.appendChild(time);
             }
-            // Do not duplicate a generic fallback category as a ticker.
-            const tickerMark = mark?.label !== category?.label ? window.GaemiGTPTickerMarks?.create(mark) : null;
-            const categoryMark = window.GaemiGTPTickerMarks?.create(category, 'category');
-            for (const badge of [tickerMark, categoryMark]) {
-              if (badge) copy.appendChild(badge);
+            const markUi = window.GaemiGTPTickerMarks;
+            const badges = [
+              ...marks.map(mark => markUi?.create(mark)),
+              markUi?.create(main, 'main-category'),
+              markUi?.create(sub, 'category')
+            ];
+            for (const badge of badges) {
+              if (!badge) continue;
+              badge.style.marginInlineEnd = '0';
+              badge.style.flexShrink = '0';
+              header.appendChild(badge);
             }
+            if (header.childElementCount) article.appendChild(header);
+            const copy = document.createElement('div');
+            copy.className = 'gtp-chat-copy break-words';
             const bodyText = document.createElement('span');
             bodyText.dataset.chatNewsBody = 'true';
             // Join paragraphs for the Chat list only; stored news and reply actions keep original text.
             bodyText.textContent = body.replace(/\s*[\r\n]+\s*/g, ' ');
             copy.appendChild(bodyText);
             article.appendChild(copy);
-            // The complete article, not each sentence, owns one set of actions.
-            window.GaemiGTPFirstReplyActions?.appendFirstReplyActions?.(copy, body, 'news-article', '뉴스');
+            const tagRow = createNewsTags(tags);
+            if (tagRow) article.appendChild(tagRow);
+            // Existing actions retain the original article text, without metadata.
+            window.GaemiGTPFirstReplyActions?.appendFirstReplyActions?.(tagRow || copy, body, 'news-article', '뉴스');
             entries.set(key, article);
           }
           if (host.children[index] !== article) host.insertBefore(article, host.children[index] || null);
