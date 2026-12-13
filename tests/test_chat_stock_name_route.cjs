@@ -132,3 +132,28 @@ test('home News shortcut precedes plugins and opens all-news Chat route, not bro
   assert.equal(d.querySelectorAll('[data-center-mode="news"]').length,2);
   dom.window.close();
 });
+
+test('all-news preview has no query bubble and retains the five original article actions', () => {
+  const read=p=>fs.readFileSync(path.join(__dirname,'..','frontend',p),'utf8');
+  const dom=new JSDOM(read('index.html'),{url:'https://gaemigtp-main.pages.dev',runScripts:'outside-only'});
+  const w=dom.window,d=w.document,area=d.getElementById('chatArea');
+  w.eval(read('shell/center-chat/news-search-controls.js'));
+  w.eval(read('js/first-reply-actions.js'));
+  w.eval(read('js/news-app.js'));
+  let finish;
+  w.setTimeout=(fn,ms)=>{assert.equal(ms,4000);finish=fn;return 1;};
+  w.GaemiGTPApp.showAllNews();
+  assert.equal(area.querySelector('.gtp-chat-user'),null);
+  assert.match(area.textContent,/조회 중입니다/);
+  finish();
+  assert.match(area.textContent,/뉴스 검색 기능 준비 중/);
+  assert.deepEqual([...area.querySelectorAll('[data-first-reply-action]')].map(b=>b.dataset.firstReplyAction),['copy','share','read','like','dislike']);
+  area.querySelector('[data-first-reply-action="like"]').click();
+  assert.equal(area.querySelector('[data-first-reply-action="like"]').getAttribute('aria-pressed'),'true');
+  w.GaemiGTPApp.requestStock('엔비디아');
+  assert.equal(area.querySelector('.gtp-chat-user').textContent,'엔비디아');
+  finish();
+  assert.equal(area.querySelectorAll('[data-first-reply-action]').length,5);
+  assert.ok(d.getElementById('bottomStockInput'));
+  dom.window.close();
+});
