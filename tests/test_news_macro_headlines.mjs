@@ -208,6 +208,8 @@ test('upper headline keeps wire and market/industry only; lower headline uses ow
       load: async () => {},
       newsItems: () => [
         { source: '개미지티피', category: '지표', keyword: '재정수지 예상 상회', published_at: stamp(3) },
+        { source: '개미지티피', provider: 'Reuters', category: '금리', keyword: '연준 금리 동결 전망', markets: [], published_at: stamp(13) },
+        { source: '개미지티피', provider: 'Reuters', category: '국제', keyword: '벨기에 총리 사임', markets: [], published_at: stamp(14) },
         { source: '개미지티피', category: '실적', tickers: ['$TSLA'], title: '키워드 없는 자체뉴스', published_at: stamp(1) },
         { source: 'FinancialJuice', category: '속보', keyword: '외신 중복', published_at: stamp(1) }
       ]
@@ -257,7 +259,8 @@ test('upper headline keeps wire and market/industry only; lower headline uses ow
     '한미 협의 재개', '반도체 투자 확대', '재정수지 예상 상회', '금 안전자산 수요',
     'S&P500 반도체 주 반등으로 상승',
     '달러 인덱스 중동 긴장 완화 기대와 유가 급락으로 하락',
-    '금 금리 인하 기대로 상승', '나스닥 반도체주 반등으로 상승'
+    '금 금리 인하 기대로 상승', '나스닥 반도체주 반등으로 상승',
+    '연준 금리 동결 전망', '벨기에 총리 사임'
   ]);
   assert.deepEqual(Array.from(window.GaemiGTPHeadlines.securitiesItems(), item => item.title), [
     '디즈니 목표주가 상향', '애플 EPS 예상치 7.3% 상회',

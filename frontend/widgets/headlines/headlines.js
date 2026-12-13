@@ -73,7 +73,7 @@
         if (wireResult.status === 'fulfilled' && Array.isArray(wireResult.value?.items)) {
           wireItems = wireResult.value.items;
         }
-        const marketCategories = new Set(['시장', '지수', '지표', '연준', '정책', '국제', '채권', '원자재', 'ETF']);
+        const marketCategories = new Set(['시장', '지수', '지표', '금리', '연준', '정책', '국제', '채권', '원자재', 'ETF']);
         const legacyCategories = {
           '실적 발표': '실적', '실적 전망': '실적', '실적·가이던스': '실적',
           '증권사 평가': '투자의견', '계약·수주': '계약', '계약·제휴': '계약',
