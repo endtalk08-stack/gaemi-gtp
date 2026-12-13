@@ -66,20 +66,16 @@ jobs:
           test -s frontend/index.html
           test -s functions/market/us-daily-chart.js
           test -s functions/stocks/us/instruments.json.js
+          grep -Fq '오늘 미국 상승 테마 뭐야?' frontend/index.html
+          grep -Fq '전일 대비 거래량 폭증한 미국 종목 알려줘' frontend/index.html
+          grep -Fq '52주 신고가 신저가 종목 알려줘' frontend/index.html
           grep -Eq 'market-sidebar\.js\?v=[^"]+' frontend/index.html
+          grep -Fq 'aria-label="메인 화면"' frontend/index.html
+          test "$(grep -Fc 'absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2' frontend/index.html)" -eq 2
+          grep -Fq 'News</span>' frontend/index.html
+          grep -Fq '>Chat</button>' frontend/index.html
           node --check frontend/shell/right-panel/right-panel-tabs.js
           node --check frontend/shell/left-market-sidebar/market-sidebar.js
-          grep -Fq 'id="gaemiCenterNewsFeed"' frontend/index.html
-          grep -Fq 'id="mainContent" class="is-news-view ' frontend/index.html
-          grep -Fq 'shell/workspace-startup.js?v=' frontend/index.html
-          ! grep -Eq 'id="(chatArea|leftSidebarRecentBody|heroModeMenu|bottomModeMenu)"|src="js/app.js' frontend/index.html
-          grep -Fq 'id="mainHeroView"' frontend/index.html
-          grep -Fq 'id="heroStockInput"' frontend/index.html
-          grep -Fq 'id="bottomStockInput"' frontend/index.html
-          grep -Fq 'data-center-mode="news"' frontend/index.html
-          grep -Fq 'data-center-mode="chat"' frontend/index.html
-          node --check frontend/shell/workspace-startup.js
-          node --check frontend/shell/center-chat/news-selection.js
           node --check frontend/shell/center-chat/widget-dock/widget-dock.js
           node --check frontend/widgets/market-indicators/market-indicators-widget.js
           node --check frontend/widgets/schedule/schedule.js

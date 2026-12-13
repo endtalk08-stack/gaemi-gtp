@@ -695,9 +695,7 @@
       const fetchPromise = window.GaemiGTPAnalysisAPI.fetchAnalysisFromBackend(stockName, controller.signal, session.marketSelection);
       ctx.setPendingAnalysis({ stock: stockName, promise: fetchPromise });
       const loadingDelayPromise = new Promise(resolve => setTimeout(resolve, 4000));
-      // Preserve the original loading phase, but never wait for the unrelated
-      // analysis API before starting the R2 chart. Check both request and session
-      // so a quick stock switch cannot display the previous stock's chart.
+      // Preserve the original loading phase and prevent stale stock replies.
       await loadingDelayPromise;
       if (requestId !== ctx.getActiveAnalysisRequestId() || ctx.getSession()?.id !== session.id) {
         loadingDiv.remove();
@@ -705,22 +703,17 @@
       }
       loadingDiv.remove();
 
-      // Keep the chart and first-reply controls independent of analysis API success.
+      // Keep the original first-reply controls; omit the inline stock chart.
       const selection = session.marketSelection;
       const isUsValueChart = selection?.market === 'us' && selection?.menu === 'value'
         && /^[A-Z0-9.\\-]{1,20}$/.test(String(selection.symbol || ''));
       const chartReplyData = {};
       if (isUsValueChart) {
-        const chartHost = document.createElement('section');
-        chartHost.className = 'us-daily-chart us-daily-chart--inline';
-        chartHost.setAttribute('aria-label', selection.name + ' 일봉');
-        chatArea.appendChild(chartHost);
-        window.GaemiGTPWidgetDock?.renderInlineChart?.(chartHost, selection.symbol, selection.change_pct);
         // Reuse existing actions and #US-market/#why/#fortune followups.
         // The first Top20 section is hidden by typeNextSection; no duplicate text.
         startTypewriterFlow(stockName, [{
           id: 'why-up',
-          content: (selection.name || stockName) + ' (' + selection.symbol + ') · 키움 일봉'
+          content: (selection.name || stockName) + ' (' + selection.symbol + ')'
         }], chartReplyData, requestId);
       }
 
@@ -733,8 +726,7 @@
 
       if (ctx.getAnalysisController() === controller) ctx.setAnalysisController(null);
 
-      // The US TOP20 chart is independent of optional analysis. Do not append
-      // the unrelated analysis-failure box below a successfully selected chart.
+      // Preserve the US TOP20 follow-up controls even if optional analysis fails.
       if (selection?.market === 'us' && selection?.menu === 'value' && !result.ok) return;
 
       if (!result.ok || sections.length === 0) {

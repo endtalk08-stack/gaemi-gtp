@@ -51,7 +51,7 @@
       <section class="context-sidebar-section" aria-label="관심종목">
         <div class="context-sidebar-section-head">
           <div class="context-sidebar-section-title">관심종목</div>
-          <button type="button" class="context-sidebar-section-action" onclick="window.GaemiCenterNews?.focusSearch()" title="종목 검색">+ 추가</button>
+          <button type="button" class="context-sidebar-section-action" onclick="focusStockInput()" title="종목 검색으로 추가">+ 추가</button>
         </div>
         ${stockList}
       </section>
@@ -59,8 +59,8 @@
 
     root.querySelectorAll('[data-watchlist-stock]').forEach((button) => {
       button.addEventListener('click', () => {
-        if (typeof window.selectStockForNews === 'function') {
-          window.selectStockForNews(button.dataset.watchlistStock);
+        if (typeof window.openStockInChat === 'function') {
+          window.openStockInChat(button.dataset.watchlistStock);
         }
       });
     });

@@ -584,7 +584,7 @@
           // The mark goes last in the DOM (name, change keep their places) and is drawn first.
           stockTile.append(mark);
           stockTile.addEventListener('click', () => {
-            window.selectStockForNews?.(stock.name, {
+            window.openStockInChat?.(stock.name, {
               market: 'us',
               menu: 'industry',
               name: stock.name,
@@ -847,7 +847,8 @@
             draggedRow = null;
           });
           button.addEventListener('click', () => {
-            window.selectStockForNews?.(item.name, {
+            if (market === 'us' && tab === 'value') window.GaemiGTPWidgetDock?.setChartSelection?.(String(item.symbol || ''));
+            window.openStockInChat?.(item.name, {
             market, menu: tab, name: item.name, symbol: item.symbol,
             rank: item.rank || index + 1,
             display_rank: Number(rank.textContent) || item.rank || index + 1,

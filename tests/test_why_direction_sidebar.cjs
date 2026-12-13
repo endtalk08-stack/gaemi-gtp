@@ -35,10 +35,10 @@ test('exactly zero displays neutral; unavailable quote does not guess direction'
   }
 });
 
-test('sidebar publishes news selection and legacy analysis still reads its own selection', () => {
+test('flow reads the clicked sidebar market selection and never analysis prose', () => {
   const sidebar = fs.readFileSync('frontend/shell/left-market-sidebar/market-sidebar.js', 'utf8');
   const app = fs.readFileSync('frontend/js/app.js', 'utf8');
-  assert.match(sidebar, /window\.selectStockForNews\?\.\(item\.name,/);
+  assert.match(sidebar, /window\.openStockInChat\?\.\(item\.name,/);
   assert.match(sidebar, /change_pct:\s*button\.dataset\.currentChangePct/);
   assert.match(app, /marketSelection: marketSelection\?\.name === stock \? \{ \.\.\.marketSelection \} : null/);
   assert.match(source, /whyChoiceFromChange\(ctx\.getSession\(\)\?\.marketSelection\?\.change_pct\)/);
