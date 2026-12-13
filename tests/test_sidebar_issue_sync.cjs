@@ -360,6 +360,37 @@ test('GOOG and GOOGL appear as one Alphabet trading-value row without merging th
   assert.equal(rows[2].dataset.stockSymbol, 'AVGO');
 });
 
+test('trading-value TOP100 aliases shorten names without changing source identity', async () => {
+  const app = setup({ valueRows: [
+    { rank: 1, name: '메타 플랫폼스(페이스북)', symbol: 'META', exchange: 'ND' },
+    { rank: 2, name: '아마존닷컴', symbol: 'AMZN', exchange: 'ND' },
+    { rank: 3, name: '팔로 알토 네트웍스', symbol: 'PANW', exchange: 'ND' },
+    { rank: 4, name: '마벨 테크놀로지 그룹', symbol: 'MRVL', exchange: 'ND' },
+    { rank: 5, name: '크라우드스트라이크 홀딩스', symbol: 'CRWD', exchange: 'ND' },
+    { rank: 6, name: '모덱서스 솔루션스', symbol: 'MOD', exchange: 'NY' }
+  ] });
+  await flush();
+  const rows = app.list.querySelectorAll(':scope > button[data-original-index]');
+  const names = rows.map(row => row.children[2].children[0]);
+  assert.deepEqual(names.map(name => name.textContent), [
+    '메타', '아마존', '팔로알토', '마벨', '크라우드스트라이크', '모딘'
+  ]);
+  assert.equal(names[0].title, '메타 플랫폼스(페이스북)',
+    'hovering the short label must reveal the full source company name');
+  assert.equal(rows[0].dataset.stockName, '메타 플랫폼스(페이스북)');
+  assert.equal(rows[0].dataset.stockSymbol, 'META');
+  assert.equal(rows[2].dataset.stockSymbol, 'PANW');
+  assert.equal(rows[5].dataset.stockSymbol, 'MOD');
+});
+
+test('trading-value display alias map covers 100 distinct ticker symbols', () => {
+  const block = sidebarSource.match(/const TRADING_VALUE_DISPLAY_NAMES = Object\\.freeze\\(\\{([\\s\\S]*?)\\n  \\}\\);/);
+  assert.ok(block, 'the explicit TOP100 display-name map must exist');
+  const symbols = [...block[1].matchAll(/(?:^|,)\\s*([A-Z0-9]+):\\s*'/g)].map(match => match[1]);
+  assert.equal(symbols.length, 100);
+  assert.equal(new Set(symbols).size, 100);
+});
+
 test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never TOP20', async () => {
   const aiCalls = [];
   const app = setup({ newsAi: {
