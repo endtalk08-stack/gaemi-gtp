@@ -33,8 +33,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       return true;
     }
     const newsDateFormatter = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+      timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit'
     });
     function formatNewsDate(item) {
       // Preserve the existing timestamp policy: Alpaca uses AI completion,
@@ -47,11 +46,11 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         const date = new Date(value);
         if (!Number.isFinite(date.getTime())) continue;
         const parts = Object.fromEntries(newsDateFormatter.formatToParts(date).map(p => [p.type, p.value]));
-        return { label: parts.hour + ':' + parts.minute,
+        return { label: parts.month + '/' + parts.day,
           iso: date.toISOString() };
       }
-      const clock = String(item.display_time || '').match(/\b(?:[01]?\d|2[0-3]):[0-5]\d\b/);
-      return clock ? {label: clock[0], iso: ''} : null;
+      // A time-only label cannot establish the article's calendar date.
+      return null;
     }
     // The approved display groups from the existing industry map take priority
     // over the broader official classifications (e.g. semiconductors and bitcoin).
@@ -279,23 +278,24 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
             article = document.createElement('article');
             article.dataset.chatNewsArticle = String(item.id || '');
             article.className = 'w-full min-w-0';
-            // Time and article body share the normal inline text flow.
+            // Keep the full-width body flow; the date follows the last line
+            // at the right edge, wrapping only when there is insufficient room.
             const copy = document.createElement('div');
             copy.className = 'gtp-chat-copy break-words';
-            if (date) {
-              const time = document.createElement('time');
-              time.className = 'inline-block whitespace-nowrap text-[#64748b] dark:text-[#a1a1aa]';
-              Object.assign(time.style, {fontFamily:'inherit', fontSize:'inherit', fontWeight:'inherit', lineHeight:'inherit', verticalAlign:'baseline'});
-              time.style.marginInlineEnd = '8px';
-              time.textContent = date.label;
-              if (date.iso) time.dateTime = date.iso;
-              copy.appendChild(time);
-            }
+            copy.style.display = 'flow-root';
             const bodyText = document.createElement('span');
             bodyText.dataset.chatNewsBody = 'true';
             // Join paragraphs for the Chat list only; stored news and reply actions keep original text.
             bodyText.textContent = body.replace(/\s*[\r\n]+\s*/g, ' ');
             copy.appendChild(bodyText);
+            if (date) {
+              const time = document.createElement('time');
+              time.className = 'inline-block whitespace-nowrap text-[#64748b] dark:text-[#a1a1aa]';
+              Object.assign(time.style, {fontFamily:'inherit', fontSize:'inherit', fontWeight:'inherit', lineHeight:'inherit', verticalAlign:'baseline', float:'right', textAlign:'right', marginInlineStart:'8px'});
+              time.textContent = date.label;
+              if (date.iso) time.dateTime = date.iso;
+              copy.appendChild(time);
+            }
             article.appendChild(copy);
             const tagRow = createNewsTags(tags);
             if (tagRow) article.appendChild(tagRow);
