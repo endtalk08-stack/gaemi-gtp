@@ -16,7 +16,7 @@ MAX_BODY_CHARS=6000
 EXCLUDE=r"\b(?:SEC filing|earnings preview|earnings summary|listing rule|inducement grants?|inducement award|board of directors|stock repurchase|share buyback|payroll (?:data|records)|cyber(?:security| security)? incident|bitcoin|btc|cryptocurrenc(?:y|ies)|crypto|ether(?:eum)?|Gold Reserve files|Barrick Gold.*underwriters)\b"
 RULES=[
 ("정책",r"\b(?:government (?:shutdown|funding bill)|(?:senate|house).{0,40}(?:stopgap|funding bill)|funding bill.{0,60}copyright office|(?:US|U\.S\.|China|EU|Japan|UK).{0,65}(?:tariffs?|export licen[cs](?:e|es|ing)|export controls?|import restrictions?|trade (?:deal|talks|policy)|national security effects of imports|carbon market)|(?:EU ministers|Italy).{0,50}carbon market|Wall Street regulator.{0,60}disclosure rules)\b"),
-("지수",r"\b(?:US stocks|U\.S\. stocks|Wall St(?:reet)?|Nasdaq|S&P ?500|Dow Jones|Dow industrials|global (?:stocks|equities)|stock index futures|investors seek balm in tech earnings).{0,95}\b(?:end|ends|bounce|bounces|rise|rises|fall|falls|gain|gains|drop|drops|higher|lower|rebound|rally|selloff|selling|week|dip-buyers|slump)\b|\bNasdaq.{0,40}(?:added to|to join|enter).{0,35}Nasdaq-100\b"),
+("지수",r"\b(?:US stocks|U\.S\. stocks|Wall St(?:reet)?|Nasdaq|S&P ?500|Dow Jones|Dow industrials|global (?:stocks|equities)|stock index futures|investors seek balm in tech earnings).{0,95}\b(?:end|ends|bounce|bounces|rise|rises|fall|falls|gain|gains|drop|drops|higher|lower|rebound|rally|selloff|selling|week|dip-buyers|slump)\b|\bNasdaq.{0,160}(?:added to|to join|enter).{0,35}Nasdaq-100\b"),
 ("원자재",r"\b(?:gold|silver|crude|oil|Brent|WTI|copper|natural gas|LNG).{0,55}\b(?:prices?|rebounds?|rises?|falls?|drops?|gains?|slides?|surges?|supply|demand|inventories|production|fields|exports?|imports?)\b|\b(?:OPEC|EIA oil|oil fields|oil production|oil supply|oil demand|oil inventories)\b"),
 ("금리",r"\b(?:Fed|Federal Reserve|ECB|Bank of Japan|Bank of England|central bank).{0,90}\b(?:rate|rates|hike|hikes|cut|cuts|reserve management purchases|dot plot|inflation|monetary policy)\b|\b(?:Treasury yields|US bond yields|US Treasury bonds|US government bonds|interest rate decision)\b"),
 ("지표",r"\b(?:CPI|PCE|GDP|PMI|payrolls|jobless claims|retail sales|unemployment|consumer confidence|economic growth|inflation).{0,60}\b(?:rises?|falls?|grows?|slows?|accelerates?|beats?|misses?|forecast|estimates?|data|report|rate|increases?|decreases?)\b|\b(?:US|China|Japan|euro zone|UK|Germany).{0,35}\b(?:GDP|CPI|PMI|PCE|jobless claims|retail sales|unemployment rate|nonfarm payrolls)\b"),
@@ -31,7 +31,7 @@ def event_key(title):
     t=clean(title).lower()
     for key,p in [
         ("us-stock-close",r"(?:us stocks end|nasdaq, s&p 500 end|wall st bounces|nasdaq is back).*(?:oil|tech|ai)"),
-        ("us-funding",r"senate passes.*(?:funding bill|stopgap bill)"),
+        ("us-funding",r"(?:senate passes.*(?:funding bill|stopgap bill)|funding bill.*copyright office|slows passage of us government funding bill)"),
         ("eu-carbon",r"(?:italy derails|eu ministers fail).*carbon market"),
         ("belgium-government",r"belgi(?:um|an).*government collapses"),
         ("quantum-export",r"us to (?:require|impose).*export licen"),
@@ -78,7 +78,7 @@ def select(rows,now):
     return out
 def build(article,output,now):
     row=build_item({**article,"url":article["url"]},output,now)
-    if row is None or not re.search(r"[가-힣]",row["keyword"]):return None
+    if row is None or not re.search(r"[가-힣]",row["keyword"]) or not all(re.search(r"[가-힣]",line) for line in output["lines"]):return None
     row.update(provider="Reuters",category=article["category"],article_format="reuters_two_sentence_summary",markets=article["markets"])
     return row
 def upload(payload):
