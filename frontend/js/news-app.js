@@ -212,9 +212,9 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       });
       return matched.sort((a,b)=>(Number(b.sort_timestamp)||0)-(Number(a.sort_timestamp)||0));
     }
-    function revealSearchArticles(host, id) {
+    function revealSearchArticles(host, id, done) {
       const articles = [...host.children];
-      if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) { done(); return; }
       const queue = articles.map(article => {
         const body = article.querySelector('[data-chat-news-body]');
         const chars = Array.from(body.textContent);
@@ -226,7 +226,8 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       const frames = Math.max(1, Math.min(24, Math.floor(220 / Math.max(1, queue.length))));
       let index = 0;
       function next() {
-        if (session?.id !== id || !host.isConnected || index >= queue.length) return;
+        if (session?.id !== id || !host.isConnected) return;
+        if (index >= queue.length) { done(); return; }
         const {article,body,chars,tail} = queue[index++];
         article.hidden = false;
         tail.forEach(node=>{node.hidden=true; node.style.display='none';});
@@ -243,8 +244,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       }
       next();
     }
-    // Temporary UI trial: only the home News shortcut shows the newest three
-    // articles. Reuse the shared snapshot and existing per-reply actions.
+    // Both all-news and search follow the same live snapshot as the news widget.
     function connectNewsPreview(loading, line, id, search = null) {
       const source = window.GaemiGTPNewsData;
       if (!source?.getItems) return false;
@@ -252,7 +252,11 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       host.className = 'flex flex-col gap-6 w-full min-w-0';
       host.dataset.chatNewsPreview = 'true';
       const entries = new Map();
+      let initialSearch = Boolean(search);
+      let animating = false;
+      let pendingRows = null;
       const update = rows => {
+        if (animating) { pendingRows = rows; return; }
         if (session?.id !== id || (!loading.isConnected && !host.isConnected)) return;
         const seen = new Set();
         const latest = [];
@@ -267,7 +271,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
           if (seen.has(key)) continue;
           seen.add(key);
           latest.push({ item, body, key, marks, date, tags });
-          if (!search && latest.length === 3) break;
+
         }
         if (!latest.length) {
           if (host.isConnected) {
@@ -321,7 +325,18 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
           if (host.children[index] !== article) host.insertBefore(article, host.children[index] || null);
         });
         if (window.lucide) window.lucide.createIcons();
-        if (search) revealSearchArticles(host, id);
+        if (initialSearch) {
+          initialSearch = false;
+          animating = true;
+          revealSearchArticles(host, id, () => {
+            animating = false;
+            if (pendingRows !== null) {
+              const next = pendingRows;
+              pendingRows = null;
+              update(next);
+            }
+          });
+        }
         if (latest.some(entry => entry.tags.needsSector)) {
           loadNewsSectorSnapshot().then(() => {
             if (session?.id !== id || !host.isConnected) return;
@@ -338,13 +353,17 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         }
       };
       const initial = source.getItems();
+      let waitingForSearch = Boolean(search);
+      stopNewsPreview = source.subscribe?.(rows => {
+        if (!waitingForSearch) update(rows);
+      }) || null;
       if (search) {
-        // Take one snapshot after the loading state. New searches cancel pending animation.
+        // Preserve the initial search transition; subsequent updates never reanimate.
         loadingTimer = setTimeout(() => {
+          waitingForSearch = false;
           if (session?.id === id && loading.isConnected) update(source.getItems());
         }, initial.length ? 350 : 4000);
       } else {
-        stopNewsPreview = source.subscribe?.(update) || null;
         if (initial.length) update(initial);
         else loadingTimer = setTimeout(() => {
           if (session?.id === id && loading.isConnected) update(source.getItems());
@@ -417,6 +436,11 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       window.dispatchEvent(new CustomEvent('gaemi:news-search',{detail:{query, name:all ? null : selection?.name || query, symbol:selection?.symbol || null, market:selection?.market || null, scope:all ? 'all' : 'search'}}));
       return true;
     }
+    function stopLiveNews() {
+      clearTimeout(loadingTimer);
+      stopNewsPreview?.();
+      stopNewsPreview = null;
+    }
     function showAllNews() { return requestNews('뉴스', null, {record:false, all:true}); }
     function requestStock(stock, selection = null) { return requestNews(stock,selection); }
     function submitQuestion(query) { return requestNews(query); }
@@ -447,7 +471,7 @@ window.addEventListener('resize', () => {
   window.GaemiGTPWorkspaceShellState?.apply?.();
 });
 
-window.GaemiGTPApp = { showAllNews, requestStock, submitQuestion, getChatState, restoreRecentConversation, restoreLastConversation, switchChatMode };
+window.GaemiGTPApp = { showAllNews, stopLiveNews, requestStock, submitQuestion, getChatState, restoreRecentConversation, restoreLastConversation, switchChatMode };
 
 document.addEventListener("DOMContentLoaded", () => {
   try {

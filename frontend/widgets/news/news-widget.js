@@ -781,12 +781,21 @@
     });
   }
   function syncAiRefresh() {
-    const active = Boolean(widget());
+    const active = Boolean(widget()) || Boolean(window.GaemiGTPNewsData?.hasSubscribers?.());
     if (active && !aiRefreshTimer) aiRefreshTimer = setInterval(refreshAi, 60000);
     if (active && !macroRefreshTimer) macroRefreshTimer = setInterval(refreshMacro, 30000);
     if (!active && aiRefreshTimer) { clearInterval(aiRefreshTimer); aiRefreshTimer = null; }
     if (!active && macroRefreshTimer) { clearInterval(macroRefreshTimer); macroRefreshTimer = null; }
   }
+
+  window.addEventListener('gaemi:news-consumers-change', () => {
+    if (window.GaemiGTPNewsData?.hasSubscribers?.() && !aiRefreshTimer && !macroRefreshTimer) {
+      refreshAi();
+      refreshMacro();
+    }
+    syncAiRefresh();
+  });
+  window.addEventListener('gaemi:widget-change', syncAiRefresh);
 
   // Every 대분류 shows the same 소분류 block (fixed height, so the list never jumps);
   // groups that do not apply to the selected 대분류 are dimmed and disabled.
