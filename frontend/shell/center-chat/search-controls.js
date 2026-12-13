@@ -113,8 +113,14 @@
     });
   }
 
-  function openStockInChat(stockName, marketSelection = null) {
-    selectStock(stockName || '삼성전자', { enterAnalysis: true, marketSelection });
+  // Sidebar selection is now independent of the legacy chat and inline chart.
+  // The future news search surface can consume this event without requesting analysis.
+  function selectStockForNews(stockName, marketSelection = null) {
+    const name = String(stockName || '').trim();
+    if (!name) return;
+    window.dispatchEvent(new CustomEvent('gaemi:news-stock-selected', {
+      detail: { name, symbol: String(marketSelection?.symbol || ''), market: String(marketSelection?.market || '') }
+    }));
   }
 
   function focusStockInput() {
@@ -186,10 +192,10 @@
     document.getElementById('bottomModeMenu')?.classList.add('hidden');
   }
 
-  window.GaemiGTPCenterChatSearch = { resolveStockSearchInput, resolveStockMention, selectStock, openStockInChat, focusStockInput, submitStockSearch, submitChatInput, handleHeroSearch, handleBottomSearch, toggleModeDropdown, selectAppMode, enterChatWorkspace, resetToHome };
+  window.GaemiGTPCenterChatSearch = { resolveStockSearchInput, resolveStockMention, selectStock, selectStockForNews, focusStockInput, submitStockSearch, submitChatInput, handleHeroSearch, handleBottomSearch, toggleModeDropdown, selectAppMode, enterChatWorkspace, resetToHome };
   window.enterChatWorkspace = enterChatWorkspace;
   window.resetToHome = resetToHome;
-  window.openStockInChat = openStockInChat;
+  window.selectStockForNews = selectStockForNews;
   window.focusSidebarStockSearch = focusStockInput;
   window.handleHeroSearch = handleHeroSearch;
   window.handleBottomSearch = handleBottomSearch;
