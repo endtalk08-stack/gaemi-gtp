@@ -212,8 +212,8 @@ class AnalystTest(unittest.TestCase):
                               item("Needham, Reddit 투자의견 ‘매수’ 유지…목표주가 150달러→110달러 하향", "NYSE:RDDT", 30)], state, NOW)
         self.assertEqual([r["tickers"] for r in rows], [["HPQ"]])
         again = job.new_items([item("Citigroup, HP 투자의견 ‘중립’ 유지…목표주가 25달러→29달러 상향", "NYSE:HPQ", 1),
-                               item("Morgan Stanley, Abercrombie & Fitch 투자의견 ‘중립’ 유지…목표주가 150달러→165달러 상향", "NYSE:ANF", 30)], state, NOW)
-        self.assertEqual([r["tickers"] for r in again], [["ANF"]])       # after the first run, older new items count
+                               item("Morgan Stanley, Dollar General 투자의견 ‘중립’ 유지…목표주가 150달러→165달러 상향", "NYSE:DG", 30)], state, NOW)
+        self.assertEqual([r["tickers"] for r in again], [["DG"]])       # after the first run, older new items count
 
 
     def test_analyst_only_korean_company_names(self):
@@ -244,11 +244,10 @@ class AnalystTest(unittest.TestCase):
         known = job.build(item(
             "B. Riley Securities, Zscaler 투자의견 ‘매수’ 유지", "NASDAQ:ZS"))
         self.assertTrue(known["title"].startswith("B. 라일리 증권사가 지스케일러"))
+        # Owner 2026-12-05: a stock without a registered Korean name is not taken (no English names).
         unknown = job.build(item(
             "Morgan Stanley, Example Systems 투자의견 ‘매수’ 유지", "NYSE:ZZZZ"))
-        self.assertIn("Example Systems", unknown["title"])
-        self.assertTrue(unknown["title"].startswith("모건스탠리 증권사가 "))
-        self.assertEqual(unknown["summary"], "")
+        self.assertIsNone(unknown)
 
     def test_all_current_analyst_tickers_resolve_to_korean_names(self):
         for ticker in CURRENT_ANALYST_TICKERS:
