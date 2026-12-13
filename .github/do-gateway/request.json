@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/compare_bitcoin_rss_titles_20261213.py",
-  "request_id": "bitcoin-rss-titles-20261213",
-  "timeout": 60
+  "path": "ops/do-gateway/test_theblock_two_line_prompt_20261213.py",
+  "request_id": "theblock-two-line-20261213",
+  "timeout": 110
 }
