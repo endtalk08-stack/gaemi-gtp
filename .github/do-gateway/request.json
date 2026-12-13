@@ -1,6 +1,5 @@
 {
-  "operation": "run",
-  "path": "ops/do-gateway/test_reuters_no_daily_caps_20261213.py",
-  "request_id": "reuters-no-daily-caps-20261213",
-  "timeout": 60
+  "operation": "deploy",
+  "path": "backend/us_reuters_own_news.py",
+  "target": "backend/us_reuters_own_news.py"
 }
