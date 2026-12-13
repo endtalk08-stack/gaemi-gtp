@@ -80,10 +80,10 @@
     const query = String(input?.value || '').trim() || fallback;
     if (!query) return;
     const submitted = submitChatInput(query, { enterAnalysis });
-    if (submitted && input && !enterAnalysis) input.value = '';
+    if (submitted && input) input.value = '';
   }
 
-  function handleHeroSearch() { submitStockSearch('heroStockInput', { enterAnalysis: true, fallback: '삼성전자' }); }
+  function handleHeroSearch() { submitStockSearch('heroStockInput', { enterAnalysis: true }); }
   function handleBottomSearch() { submitStockSearch('bottomStockInput'); }
 
   function toggleModeDropdown(which) {
