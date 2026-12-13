@@ -200,12 +200,13 @@ test('home News displays only three actual articles with independent original ac
     assert.ok(time.classList.contains('inline-block'));
     assert.equal(time.style.float,'right');
     assert.equal(time.style.marginInlineStart,'8px');
-    assert.equal(a.querySelector('[data-ticker-mark]').style.height,'34px');
-    assert.equal(a.querySelector('[data-ticker-mark]').style.borderRadius,'8px');
+    assert.equal(a.querySelector('[data-ticker-mark]').style.width,'46px');
+    assert.equal(a.querySelector('[data-ticker-mark]').style.height,'23px');
+    assert.equal(a.querySelector('[data-ticker-mark]').style.borderRadius,'4px');
     assert.deepEqual([...a.querySelectorAll('[data-first-reply-action]')].map(b=>b.dataset.firstReplyAction),['copy','share','read','like','dislike']);
     assert.equal(a.querySelector('.gtp-chat-copy').nextElementSibling.dataset.replyActions,'news-article');
   }
-  assert.deepEqual(articles().map(a=>a.querySelector('[data-ticker-mark]').textContent),['NVDA','100','속보']);
+  assert.deepEqual(articles().map(a=>a.querySelector('[data-ticker-mark]').textContent),['NVDA','NDX','속보']);
   assert.equal(articles()[0].querySelector('[data-ticker-mark]').style.backgroundColor,'rgb(84, 139, 22)');
   assert.equal(articles()[1].querySelector('[data-ticker-mark]').style.backgroundColor,'rgb(37, 99, 235)');
   const secondNode=articles()[1];
@@ -249,15 +250,25 @@ test('colored ticker marks use fixed company colors and stable fallback without 
   assert.equal(marks.stock('UNKNOWN').color,marks.stock('$unknown').color);
   assert.equal(marks.stock('BRK.B').label,'BRK.B');
   assert.equal(marks.stock('invalid symbol'),null);
-  assert.equal(marks.market('S&P500').label,'500');
-  assert.equal(marks.market('BTC').label,'₿');
+  assert.equal(marks.market('S&P500').label,'SPX');
+  assert.equal(marks.market('BTC').label,'BTC');
   assert.equal(marks.market('국제유가').label,'WTI');
   assert.equal(marks.forNews({main_category:'업종',ai:{asset:'sox'}}).label,'SOX');
   assert.equal(marks.forNews({main_category:'시장',markets:['미 국채','달러']}).label,'시장');
   assert.equal(marks.forNews({main_category:'종목',tickers:['NVDA','TSLA']}).label,'종목');
   assert.equal(marks.forNews({main_category:'속보',tickers:['NVDA']}).label,'속보');
-  assert.equal(marks.forNews({main_category:'시장',article_format:'bitcoin_two_sentence_summary'}).label,'₿');
+  assert.equal(marks.forNews({main_category:'시장',article_format:'bitcoin_two_sentence_summary'}).label,'BTC');
   assert.equal(marks.create(marks.stock('LONGTICKER')).textContent,'LONGTICKER');
+  for (const mark of [marks.stock('NVDA'),marks.stock('LONGTICKER'),marks.market('BTC'),marks.market('NDX'),marks.market('DXY'),marks.market('GOLD')]) {
+    const el=marks.create(mark);
+    assert.equal(el.style.width,'46px');
+    assert.equal(el.style.minWidth,'46px');
+    assert.equal(el.style.maxWidth,'46px');
+    assert.equal(el.style.height,'23px');
+    assert.equal(el.style.borderRadius,'4px');
+  }
+  assert.equal(marks.market('GOLD').label,'XAU');
+  assert.equal(marks.market('DXY').label,'DXY');
   assert.equal(marks.create(marks.stock('NVDA')).querySelector('img,svg'),null);
   dom.window.close();
 });
