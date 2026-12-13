@@ -59,21 +59,36 @@
     }
     return generic[group] || null;
   }
-  function create(mark) {
+  // Existing article classifications only: no new AI classification or source rules.
+  const categoryColors = Object.freeze({
+    속보:'#b23b42', 시장:'#42679c', 업종:'#287b70', 종목:'#636675',
+    법률:'#704b96', 제품:'#315c94', 계약:'#0e766e', 일정:'#666d87',
+    투자의견:'#795d37', 실적:'#9b542b', 움직임:'#387453', 수급:'#805277',
+    재무:'#52747b', 인수합병:'#814c66', 공시:'#4d6585',
+    지수:'#4b699c', 비트코인:'#92622b', 지표:'#5b718c', 금리:'#66568c',
+    정책:'#866039', 국제:'#52647b', 원자재:'#78683c'
+  });
+  function forCategory(item) {
+    const label = item.display_category || item.main_category;
+    if (!label) return null;
+    return {label, color:categoryColors[label] || '#636675', name:label};
+  }
+  function create(mark, kind = 'ticker') {
     if (!mark) return null;
     const el = document.createElement('span');
-    el.dataset.tickerMark = mark.label;
+    if (kind === 'category') el.dataset.categoryMark = mark.label;
+    else el.dataset.tickerMark = mark.label;
     el.title = mark.name;
     el.textContent = mark.label;
     Object.assign(el.style,{
       display:'inline-flex', alignItems:'center', justifyContent:'center',
       minWidth:'46px', width:'46px', maxWidth:'46px', paddingInline:'3px', height:'23px', boxSizing:'border-box', borderRadius:'4px',
       verticalAlign:'middle', marginInlineEnd:'8px', backgroundColor:mark.color,
-      color:'#fff', fontSize:mark.label.length <= 4 ? '11px' : mark.label.length <= 6 ? '10px' : Math.min(9, 55 / mark.label.length) + 'px',
+      color:'#fff', fontSize:kind === 'category' && /[가-힣]/.test(mark.label) ? (mark.label.length <= 3 ? '11px' : mark.label.length === 4 ? '10px' : '8px') : mark.label.length <= 4 ? '11px' : mark.label.length <= 6 ? '10px' : Math.min(9, 55 / mark.label.length) + 'px',
       fontWeight:'700', lineHeight:'1', whiteSpace:'nowrap',
       fontFamily:'inherit'
     });
     return el;
   }
-  window.GaemiGTPTickerMarks = Object.freeze({stock,market,forNews,create});
+  window.GaemiGTPTickerMarks = Object.freeze({stock,market,forNews,forCategory,create});
 }());

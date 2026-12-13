@@ -1098,6 +1098,7 @@ test('shared news data reads existing articles independently of the widget UI wi
   assert.equal(rows.map(x=>x.id).join(','),'ai:bridge,bridge-macro,bridge-wire');
   assert.equal(data.getLatest().display_body,stock.body);
   assert.equal(data.getLatest().main_category,'종목');
+  assert.equal(rows.map(x=>x.display_category).join(','),'움직임,금리,속보');
   rows[0].ai.story.lines[0]='수정 금지';
   rows[0].tickers.push('$AAPL');
   assert.equal(stock.ai.story.lines[0],'첫 문장');
