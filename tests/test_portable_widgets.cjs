@@ -1185,3 +1185,24 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
   w.dispatchEvent(new w.Event('pagehide'));
 });
 
+
+
+test('collapsed trading-value card releases the common 86px minimum height', () => {
+  const css = readFileSync('frontend/widgets/trading-value/trading-value.css','utf8');
+  const common = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8');
+  const dom = new JSDOM('<style>'+common+css+'</style><article class="central-widget-card central-widget-card--trading-value"><section id="marketRankingWidget" class="gtv"><div class="gtv-head"><button data-trading-value-toggle aria-expanded="true" aria-controls="marketRankingList">접기</button></div><div id="marketRankingList">종목</div><button class="gtv-more">더보기</button></section></article>', {runScripts:'outside-only'});
+  const w=dom.window,d=w.document;
+  w.eval(readFileSync('frontend/widgets/trading-value/trading-value-widget.js','utf8'));
+  const card=d.querySelector('article'),button=d.querySelector('[data-trading-value-toggle]'),list=d.getElementById('marketRankingList');
+  assert.equal(w.getComputedStyle(card).minHeight,'0px');
+  button.click();
+  assert.equal(button.getAttribute('aria-expanded'),'false');
+  assert.equal(list.hidden,true);
+  assert.equal(w.getComputedStyle(list).display,'none');
+  assert.equal(w.getComputedStyle(d.querySelector('.gtv-more')).display,'none');
+  assert.match(css,/\.gtv-head:has\(> \[data-trading-value-toggle\]\[aria-expanded="false"\]\) \{ margin-bottom: 0; \}/);
+  button.click();
+  assert.equal(button.getAttribute('aria-expanded'),'true');
+  assert.equal(list.hidden,false);
+  dom.window.close();
+});
