@@ -523,6 +523,23 @@
     }
     return -Infinity;
   }
+  // Read-only provider for the separate Chat news surface. Ignore this
+  // widget's selected category, query, detail view and visible-row count.
+  function sharedNewsRows() {
+    const rows = [
+      ...currentItems().filter(item => !isBareMetric(item) &&
+        !(isForeign(item) && ['실적','투자의견'].includes(subOf(item)))),
+      ...(ai()?.newsItems() || [])
+    ];
+    return rows.sort((a,b) => listTimestamp(b) - listTimestamp(a)).map(item => {
+      const aiBody = Boolean(item.ai) || item.body_only === true;
+      const text = aiBody ? (item.body || item.summary || item.title) :
+        (articleBodyForDisplay(item) || item.title);
+      return { ...item, display_body: marketDisplayCopy(item, text),
+        display_time: timeText(item), main_category: mainOf(item),
+        sort_timestamp: Number.isFinite(listTimestamp(item)) ? listTimestamp(item) : null };
+    });
+  }
   function allRows() {
     return [...currentItems().filter(matches), ...aiItems()]
       .sort((a, b) => listTimestamp(b) - listTimestamp(a));
@@ -974,6 +991,7 @@
   function setItems(raw) {
     items=(Array.isArray(raw)?raw:[]).map(normalize).filter(Boolean).sort((a,b)=>(Date.parse(b.published_at)||0)-(Date.parse(a.published_at)||0));
     detailId=null;selected='전체';sub='';query='';visible=Number.MAX_SAFE_INTEGER;render();scanIncomingNews();
+    window.GaemiGTPNewsData?.notify?.();
   }
   document.addEventListener('click',e=>{
     const toggle=e.target.closest('[data-news-toggle]');
@@ -1061,4 +1079,5 @@
     }
   });
   window.GaemiGTPNewsWidget={mount,setItems,relatedStockName,loadRelatedRankingNames};
+  window.GaemiGTPNewsData?.registerReader?.(sharedNewsRows);
 }());
