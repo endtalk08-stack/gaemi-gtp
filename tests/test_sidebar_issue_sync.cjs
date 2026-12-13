@@ -427,6 +427,8 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   assert.deepEqual(technology.children[1].children.map((tile) => tile.children[0].textContent),
     ['앤스로픽', '애플', '마이크로소프트', '팔로알토', '크라우드스트라이크', '오라클', '시스코', '팔란티어']);
   assert.equal(technology.children[1].children[0].children[1].textContent, '+3.00%');
+  assert.equal(technology.children[1].children[3].children[0].title, '팔로 알토 네트웍스',
+    'the shortened industry label keeps the full source name in its tooltip');
   assert.deepEqual(technology.children[1].children.map(tile => tile.dataset.industrySymbol),
     ['ANT','AAPL','MSFT','PANW','CRWD','ORCL','CSCO','PLTR']);
   assert.equal(technology.children[1].children[3].children[1].textContent, '+9.00%');
@@ -458,6 +460,10 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   const alphabetTile = alphabetCell.classList.contains('industry-map-stock-cell-with-issue')
     ? alphabetCell.children[0] : alphabetCell;
   assert.equal(alphabetTile.children[0].textContent, '알파벳');
+  assert.equal(alphabetTile.children[0].title, '알파벳 Class C',
+    'the shared company label keeps the selected share-class source name available on hover');
+  const metaCell = communication.children[1].children.find(tile => tile.dataset.industrySymbol === 'META');
+  assert.equal(metaCell.children[0].textContent, '메타');
   assert.ok(aiCalls.some(([kind, symbol]) => kind === 'render' && symbol === 'GOOGL'),
     'a GOOG/Class C AI news item must be rendered against the unified Alphabet keyword identity');
   assert.equal(alphabetCell.children[1]?.textContent, '제미나이 광고 확대');
