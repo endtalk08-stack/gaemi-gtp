@@ -67,11 +67,11 @@
     el.textContent = mark.label;
     Object.assign(el.style,{
       display:'inline-flex', alignItems:'center', justifyContent:'center',
-      width:'34px', height:'34px', boxSizing:'border-box', borderRadius:'8px',
+      minWidth:'34px', width:'auto', paddingInline:'5px', height:'34px', boxSizing:'border-box', borderRadius:'8px',
       verticalAlign:'middle', marginInlineEnd:'8px', backgroundColor:mark.color,
       color:'#fff', fontSize:mark.label.length > 5 ? '8px' : mark.label.length > 4 ? '9px' : '11px',
       fontWeight:'700', lineHeight:'1', whiteSpace:'nowrap',
-      overflow:'hidden', textOverflow:'ellipsis', fontFamily:'inherit'
+      fontFamily:'inherit'
     });
     return el;
   }
