@@ -234,19 +234,27 @@
     return symbol === 'GOOG' ? 'GOOGL' : symbol;
   };
   function stockAnalysisItems() {
-    const grouped = new Map();
+    const result = [];
+    let alphabetPosition = -1;
     for (const item of snapshot?.items || []) {
       if (item?.status !== 'ok') continue;
-      const symbol = normalizeSymbol(item.symbol);
-      if (!symbol) continue;
-      const previous = grouped.get(symbol);
+      if (normalizeSymbol(item.symbol) !== 'GOOGL') {
+        result.push(item);
+        continue;
+      }
+      if (alphabetPosition < 0) {
+        alphabetPosition = result.length;
+        result.push(item);
+        continue;
+      }
+      const previous = result[alphabetPosition];
       const currentTime = Date.parse(item.generated_at) || 0;
       const previousTime = Date.parse(previous?.generated_at) || 0;
-      const preferCurrent = !previous || currentTime > previousTime
+      const preferCurrent = currentTime > previousTime
         || (currentTime === previousTime && item.symbol === 'GOOGL' && previous.symbol !== 'GOOGL');
-      if (preferCurrent) grouped.set(symbol, item);
+      if (preferCurrent) result[alphabetPosition] = item;
     }
-    return [...grouped.values()];
+    return result;
   }
   // Latest source article time of an AI story; the analysis time when it has no sources.
   function storyTime(story, item) {
