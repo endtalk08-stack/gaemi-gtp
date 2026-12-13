@@ -7,7 +7,7 @@
   const SUBS = {
     // 종목 소분류 in the order things happen: 일정 -> 의견 -> 실적 -> 움직임 -> 수급 -> 회사 소식.
     '종목': ['일정','투자의견','실적',AI_CATEGORY,'수급','계약','제품','재무','인수합병','법률'],
-    '시장': ['지수','지표','연준','정책','국제','채권','원자재']
+    '시장': ['지수','비트코인','지표','금리','정책','국제','원자재']
   };
   SUBS['전체'] = [...SUBS['종목'], ...SUBS['시장']];   // 전체 lists every 소분류
   // Category names already stored with articles (older and longer ones) -> current 소분류.
@@ -16,7 +16,13 @@
     '법률·규제':'법률','수급·내부자':'수급','지수·마감':'지수','경제지표':'지표','연준·금리':'연준',
     '정책·규제':'정책','정책·관세':'정책','관세':'정책','국제정세':'국제','채권·환율':'채권','분석':AI_CATEGORY,
     '왜 움직였을까?':AI_CATEGORY,'코인':'ETF'};
-  const subOf = item => LEGACY[item.category] || item.category;
+  // Display-only market grouping: keep source categories and keyword routing unchanged.
+  const subOf = item => {
+    if (item.category === '시장' &&
+        (item.article_format === 'bitcoin_two_sentence_summary' || item.ai?.asset === 'btc')) return '비트코인';
+    const category = LEGACY[item.category] || item.category;
+    return category === '연준' || category === '채권' ? '금리' : category;
+  };
   // 관련 시장 names (set by the server) -> the symbol each row will track.
   const MARKET_SYMBOLS = {'나스닥100':'QQQ','S&P500':'SPY','미 국채':'US10Y','달러':'DXY','WTI 유가':'WTI','금':'GOLD',
     '천연가스':'NG','필라델피아 반도체':'SOXX','비트코인':'BTC'};
