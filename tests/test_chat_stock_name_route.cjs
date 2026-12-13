@@ -271,8 +271,11 @@ test('home News displays only three actual articles with independent original ac
   rows=[newItem,...rows];
   w.GaemiGTPNewsData.notify();
   assert.deepEqual(articles().map(body),[newItem,first,second].map(flat));
-  assert.equal(articles()[0].querySelector('[data-chat-news-tags]'),null);
-  assert.equal(articles()[0].querySelector('.gtp-chat-copy').nextElementSibling.dataset.replyActions,'news-article');
+  const newItemTags=articles()[0].querySelector('[data-chat-news-tags]');
+  assert.ok(newItemTags);
+  assert.equal(newItemTags.querySelector('[data-news-tag]'),null);
+  assert.ok(newItemTags.querySelector('[data-chat-news-date]'));
+  assert.equal(newItemTags.nextElementSibling.dataset.replyActions,'news-article');
   assert.equal(articles()[2],secondNode,'unchanged article and actions must survive refresh');
   assert.equal(action(secondNode,'like').getAttribute('aria-pressed'),'true');
   rows=[];w.GaemiGTPNewsData.notify();
