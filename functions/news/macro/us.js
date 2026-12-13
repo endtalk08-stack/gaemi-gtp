@@ -358,7 +358,7 @@ export async function onRequestGet({ env }) {
         const keyword = text(raw.keyword, 80);
         if (body.split(/\n\s*\n/).filter(Boolean).length !== 2 || !keyword) continue;
         const row = cleanItem({ ...raw, title: body }, names);
-        if (row) existing.push({ ...row, category: raw.category, summary: '', body, body_only: true, article_format: raw.article_format, keyword, issues: [keyword], markets: list(raw.markets, 5, 20), url: raw.source_url, provider: raw.provider });
+        if (row) existing.push({ ...row, title: body, category: raw.category, summary: '', body, body_only: true, article_format: raw.article_format, keyword, issues: [keyword], markets: list(raw.markets, 5, 20), url: raw.source_url, provider: raw.provider });
       }
     } catch (_) {}
   }
