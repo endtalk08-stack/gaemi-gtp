@@ -72,7 +72,10 @@ jobs:
           grep -Fq 'id="gaemiCenterNewsFeed"' frontend/index.html
           grep -Fq 'id="mainContent" class="is-news-view ' frontend/index.html
           grep -Fq 'shell/workspace-startup.js?v=' frontend/index.html
-          ! grep -Eq 'id="(chatArea|heroStockInput|bottomStockInput|leftSidebarRecentBody)"|src="js/app.js' frontend/index.html
+          ! grep -Eq 'id="(chatArea|leftSidebarRecentBody|heroModeMenu|bottomModeMenu)"|src="js/app.js' frontend/index.html
+          grep -Fq 'id="mainHeroView"' frontend/index.html
+          grep -Fq 'id="heroStockInput"' frontend/index.html
+          grep -Fq 'id="bottomStockInput"' frontend/index.html
           grep -Fq 'data-center-mode="news"' frontend/index.html
           grep -Fq 'data-center-mode="chat"' frontend/index.html
           node --check frontend/shell/workspace-startup.js
