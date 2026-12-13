@@ -483,12 +483,12 @@
   function renderListItem(item) {
     const time = listTimeText(item);
     const bodyOnly = item.body_only === true;
-    const displayText = marketDisplayCopy(item, bodyOnly ? (item.body || item.title) : item.title);
+    const displayText = bodyOnly ? (item.body || item.title) : item.title;
     return `<button type="button" class="gnw-item" data-gnw-open="${escape(item.id)}">
       <div class="gnw-list-row">
         <div class="gnw-list-heading">
           ${time ? `<time class="gnw-list-time">${escape(time)}</time>` : ''}
-          <span class="gnw-title${bodyOnly ? ' gnw-ai-body' : ''}${marketParagraphClass(item, displayText)}">${escape(displayText)}</span>
+          <span class="gnw-title${bodyOnly ? ' gnw-ai-body' : ''}">${escape(displayText)}</span>
         </div>
       </div>
     </button>`;
@@ -503,15 +503,12 @@
   function renderAiListItem(item) {
     const time=listTimeText(item);
     // AI news is published as a body-only news item: show every generated sentence in the feed.
-    const rawBody = String(item.body || item.summary || item.title || '');
-    const copy = item.source === '개미지티피' && mainOf(item) === '시장'
-      ? marketDisplayCopy(item, rawBody) : rawBody.replace(/\s*\n+\s*/g, ' ').trim();
-    const body = escape(copy);
+    const body = escape(String(item.body || item.summary || item.title || '').replace(/\s*\n+\s*/g, ' ').trim());
     return `<button type="button" class="gnw-item gnw-ai-item" data-gnw-open="${escape(item.id)}">
       <div class="gnw-list-row">
         <div class="gnw-list-heading">
           ${time ? `<time class="gnw-list-time">${escape(time)}</time>` : ''}
-          <span class="gnw-title gnw-ai-body${marketParagraphClass(item, copy)}">${body}</span>
+          <span class="gnw-title gnw-ai-body">${body}</span>
         </div>
       </div>
     </button>`;

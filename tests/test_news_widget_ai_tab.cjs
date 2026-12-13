@@ -1032,7 +1032,7 @@ test('news widget shortens the Fed rate decision related issue only', async t =>
 });
 
 
-test('market own news keeps a blank line in both list and detail without changing keywords or decimals', async t => {
+test('market own news keeps the existing list and adds a blank line only in detail', async t => {
   const {root,w}=await widget(t);
   const body='미국 소비자물가는 3.2% 상승했다.\n\n시장 예상보다 높았다.';
   const loader=w.GaemiGTPUsMacroNews;
@@ -1052,8 +1052,8 @@ test('market own news keeps a blank line in both list and detail without changin
     assert.ok(row,sample.id);
     const expected=sample.id==='one-sentence-indicator'?sample.title:body;
     const title=row.querySelector('.gnw-title');
-    assert.equal(title.textContent,expected);
-    assert.equal(title.classList.contains('gnw-market-paragraphs'),expected.includes('\n\n'));
+    assert.equal(title.textContent,sample.title);
+    assert.equal(title.classList.contains('gnw-market-paragraphs'),false);
     row.click();
     assert.equal(root.querySelector('.gnw-detail-title').textContent,expected);
     if(sample.keyword)assert.equal(root.querySelector('.gnw-chip').textContent,sample.keyword);
@@ -1062,13 +1062,14 @@ test('market own news keeps a blank line in both list and detail without changin
   assert.match(read('frontend/widgets/news/news-widget.css'),/\.gnw-detail-title\.gnw-market-paragraphs\s*\{\s*white-space:pre-wrap;/);
 });
 
-test('market AI list preserves the two original sentences with a blank line', async t=>{
+test('market AI keeps the compact list and preserves two paragraphs in detail', async t=>{
   const lines=['미 국채금리가 하락했다.','물가 상승 우려가 완화됐다.'];
   const {root}=await widget(t,{ok:true,items:[{asset:'us10y',name:'미 국채',status:'ok',generated_at:new Date().toISOString(),lines,keywords:['물가 우려 완화']}]});
   root.querySelector('[data-gnw-cat="시장"]').click();
   const row=root.querySelector('[data-gnw-open="ai:market:us10y"]');
   assert.ok(row);
-  assert.equal(row.querySelector('.gnw-title').textContent,lines.join('\n\n'));
+  assert.equal(row.querySelector('.gnw-title').textContent,lines.join(' '));
+  assert.equal(row.querySelector('.gnw-title').classList.contains('gnw-market-paragraphs'),false);
   row.click();
   assert.equal(root.querySelector('.gnw-detail-title').textContent,lines.join('\n\n'));
 });
