@@ -140,7 +140,7 @@ class RunTest(unittest.TestCase):
         self.uploads = []
         self.rows = [{"id": "a" * 16, "source": "공식 테스트", "category": "연준·금리",
                       "title_en": "Federal Reserve issues FOMC statement",
-                      "url": "https://www.federalreserve.gov/x", "published_at": NOW.isoformat()}]
+                      "url": "https://www.federalreserve.gov/x", "published_at": NOW.isoformat(), "want_summary": False}]
         self.translated = []
 
     def translator(self, texts):
