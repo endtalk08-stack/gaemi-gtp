@@ -138,7 +138,7 @@ class RunTest(unittest.TestCase):
     def setUp(self):
         self.state = Path(tempfile.mkdtemp()) / "state.json"
         self.uploads = []
-        self.rows = [{"id": "a" * 16, "source": "연준", "category": "연준·금리",
+        self.rows = [{"id": "a" * 16, "source": "공식 테스트", "category": "연준·금리",
                       "title_en": "Federal Reserve issues FOMC statement",
                       "url": "https://www.federalreserve.gov/x", "published_at": NOW.isoformat()}]
         self.translated = []
@@ -151,6 +151,22 @@ class RunTest(unittest.TestCase):
         return job.run(NOW, collector=lambda now: [dict(r) for r in self.rows],
                        translator=translator or self.translator,
                        upload=lambda payload, key: self.uploads.append((key, payload)), state_path=self.state)
+
+    def test_retired_fed_and_bea_rss_are_removed_without_touching_wire(self):
+        self.assertEqual([feed[0] for feed in job.FEEDS], ["FinancialJuice"])
+        fed = dict(self.rows[0], source="연준", title="기존 연준 번역", want_summary=True)
+        bea = dict(fed, id="b" * 16, source="美 경제분석국")
+        wire = dict(fed, id="c" * 16, source="FinancialJuice", category="속보",
+                    title_en="Oil prices rise on supply concerns", title="공급 우려로 유가가 상승했다.",
+                    want_summary=False, headline_keyword="유가 공급 우려")
+        white = dict(fed, id="d" * 16, source="백악관")
+        self.state.write_text(json.dumps({"items": [fed, bea, wire]}))
+        self.rows = [fed, bea, white]
+        self.assertEqual(self.run_job()["status"], "published")
+        self.assertEqual(self.translated, [])
+        self.assertEqual(self.uploads[-1][1]["items"], [wire])
+        self.assertEqual(json.loads(self.state.read_text())["items"], [wire])
+        self.assertEqual(self.run_job()["status"], "unchanged")
 
     def test_existing_tables_are_removed_even_without_new_articles(self):
         old = dict(self.rows[0], source="FinancialJuice", title_en="30-Day Correlation Matrix",
@@ -268,11 +284,11 @@ class SummaryTest(unittest.TestCase):
 
     def test_summary_is_translated_with_the_title_and_old_items_are_filled_in(self):
         state = Path(tempfile.mkdtemp()) / "state.json"
-        old = {"id": "b" * 16, "source": "연준", "category": "연준", "title_en": "Personal Income",
+        old = {"id": "b" * 16, "source": "공식 테스트", "category": "연준", "title_en": "Personal Income",
                "title": "개인 소득", "url": "https://www.federalreserve.gov/old", "published_at": NOW.isoformat(),
                "want_summary": True}
         state.write_text(json.dumps({"items": [old]}), encoding="utf-8")
-        fresh = {"id": "c" * 16, "source": "연준", "category": "연준", "title_en": "GDP, 3rd Quarter",
+        fresh = {"id": "c" * 16, "source": "공식 테스트", "category": "연준", "title_en": "GDP, 3rd Quarter",
                  "url": "https://www.federalreserve.gov/gdp", "published_at": NOW.isoformat(), "want_summary": True}
         sent, uploads = [], []
 
@@ -816,7 +832,7 @@ class HaeyoTest(unittest.TestCase):
 
     def test_summary_keeps_the_translation_as_it_is(self):
         state = Path(tempfile.mkdtemp()) / "state.json"
-        fresh = {"id": "c" * 16, "source": "연준", "category": "연준", "title_en": "GDP",
+        fresh = {"id": "c" * 16, "source": "공식 테스트", "category": "연준", "title_en": "GDP",
                  "url": "https://www.federalreserve.gov/gdp", "published_at": NOW.isoformat(), "want_summary": True}
         uploads = []
         job.run(NOW, collector=lambda now: [dict(fresh)],
