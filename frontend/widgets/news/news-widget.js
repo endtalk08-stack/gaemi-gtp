@@ -537,6 +537,7 @@
         (articleBodyForDisplay(item) || item.title);
       return { ...item, display_body: marketDisplayCopy(item, text),
         display_time: timeText(item), main_category: mainOf(item),
+        display_category: ['속보','업종'].includes(mainOf(item)) ? mainOf(item) : (subOf(item) || mainOf(item)),
         sort_timestamp: Number.isFinite(listTimestamp(item)) ? listTimestamp(item) : null };
     });
   }
