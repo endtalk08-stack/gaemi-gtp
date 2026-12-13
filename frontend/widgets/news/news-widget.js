@@ -467,15 +467,28 @@
     const clock = raw.match(/(?:^|\\s)([01]?\\d|2[0-3]):([0-5]\\d)(?:\\s|$)/);
     return clock ? clock[1].padStart(2, '0') + ':' + clock[2] : '21:00';
   }
+  // Display-only: preserve generated paragraphs for market news, and separate
+  // legacy two-sentence economic releases without splitting decimal numbers.
+  function marketDisplayCopy(item, value) {
+    const copy = String(value || '');
+    if (item.source !== '개미지티피' || mainOf(item) !== '시장') return copy;
+    const lines = copy.trim().split(/\r?\n+/).map(line => line.trim()).filter(Boolean);
+    if (lines.length === 2) return lines.join('\n\n');
+    if (lines.length !== 1) return copy;
+    const sentences = lines[0].replace(/([가-힣][.!?。])[ \t]+(?=\S)/gu, '$1\n\n').split('\n\n');
+    return sentences.length === 2 ? sentences.join('\n\n') : copy;
+  }
+  const marketParagraphClass = (item, copy) => item.source === '개미지티피'
+    && mainOf(item) === '시장' && /\n\s*\n/.test(copy) ? ' gnw-market-paragraphs' : '';
   function renderListItem(item) {
     const time = listTimeText(item);
     const bodyOnly = item.body_only === true;
-    const displayText = bodyOnly ? (item.body || item.title) : item.title;
+    const displayText = marketDisplayCopy(item, bodyOnly ? (item.body || item.title) : item.title);
     return `<button type="button" class="gnw-item" data-gnw-open="${escape(item.id)}">
       <div class="gnw-list-row">
         <div class="gnw-list-heading">
           ${time ? `<time class="gnw-list-time">${escape(time)}</time>` : ''}
-          <span class="gnw-title${bodyOnly ? ' gnw-ai-body' : ''}">${escape(displayText)}</span>
+          <span class="gnw-title${bodyOnly ? ' gnw-ai-body' : ''}${marketParagraphClass(item, displayText)}">${escape(displayText)}</span>
         </div>
       </div>
     </button>`;
@@ -490,12 +503,15 @@
   function renderAiListItem(item) {
     const time=listTimeText(item);
     // AI news is published as a body-only news item: show every generated sentence in the feed.
-    const body = escape(String(item.body || item.summary || item.title || '').replace(/\s*\n+\s*/g, ' ').trim());
+    const rawBody = String(item.body || item.summary || item.title || '');
+    const copy = item.source === '개미지티피' && mainOf(item) === '시장'
+      ? marketDisplayCopy(item, rawBody) : rawBody.replace(/\s*\n+\s*/g, ' ').trim();
+    const body = escape(copy);
     return `<button type="button" class="gnw-item gnw-ai-item" data-gnw-open="${escape(item.id)}">
       <div class="gnw-list-row">
         <div class="gnw-list-heading">
           ${time ? `<time class="gnw-list-time">${escape(time)}</time>` : ''}
-          <span class="gnw-title gnw-ai-body">${body}</span>
+          <span class="gnw-title gnw-ai-body${marketParagraphClass(item, copy)}">${body}</span>
         </div>
       </div>
     </button>`;
@@ -923,13 +939,14 @@
         ${MARKET_SYMBOLS[name] ? `<span class="gnw-market-symbol">${escape(MARKET_SYMBOLS[name])}</span>` : ''}
       </div></div>`).join('');
     const detailTime = timeText(item);
+    const detailCopy = marketDisplayCopy(item, isAiNews ? (item.body || item.summary || item.title) : item.title);
     host.innerHTML=`
       <div class="gnw-detail-toolbar">
         <button type="button" class="gnw-back" data-gnw-back aria-label="뉴스 목록으로 돌아가기">←</button>
         ${broadcastSettingsMarkup()}
       </div>
       <div class="gnw-detail-card">
-        ${`<h3 class="gnw-detail-title${isAiNews ? ' gnw-ai-detail-body' : ''}">${escape(isAiNews ? (item.body || item.summary || item.title) : item.title)}</h3>`}
+        ${`<h3 class="gnw-detail-title${isAiNews ? ' gnw-ai-detail-body' : ''}${marketParagraphClass(item, detailCopy)}">${escape(detailCopy)}</h3>`}
         <div class="gnw-meta">
           ${item.source ? `<span class="gnw-detail-source">${escape(item.source)}</span>` : '<span></span>'}
           ${detailTime || !item.ai?.alpaca ? `<time class="gnw-time">${escape(detailTime)}</time>` : ''}
