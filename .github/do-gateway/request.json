@@ -1,5 +1,6 @@
 {
-  "operation": "logs",
-  "unit": "gaemigtp-us-macro-news.service",
-  "lines": 300
+  "operation": "run",
+  "path": "ops/do-gateway/audit_news_gap_20261213.py",
+  "request_id": "news-gap-audit-20261213",
+  "timeout": 60
 }
