@@ -230,6 +230,9 @@ test('home News displays only three actual articles with independent original ac
     }
     for (const mark of tags.children) {
       assert.ok(mark.textContent.startsWith('#'));
+      assert.equal(mark.className,'text-[#64748b] dark:text-[#a1a1aa]');
+      assert.equal(mark.style.color,'');
+      assert.equal(mark.style.getPropertyValue('--news-tag-color'),'');
       assert.equal(mark.style.width,'');
       assert.equal(mark.style.height,'');
       assert.equal(mark.style.borderRadius,'');
@@ -248,13 +251,8 @@ test('home News displays only three actual articles with independent original ac
   assert.deepEqual(articles().map(a=>labels(a,'[data-news-tag="keyword"]')),[['#증권 집단소송'],['#금리 우려'],['#정책 발표']]);
   assert.deepEqual(articles().map(a=>labels(a,'[data-news-tag="sector"]')),[['#반도체'],[],[]]);
   assert.deepEqual(articles().map(a=>labels(a,'[data-chat-news-tags] > span')),[['#엔비디아','#NVDA','#반도체','#증권 집단소송'],['#나스닥100','#NDX','#금리 우려'],['#정책 발표']]);
-  assert.equal(articles()[0].querySelector('[data-ticker-mark]').style.getPropertyValue('--news-tag-color'),'#548b16');
-  assert.equal(articles()[0].querySelector('[data-news-tag="name"]').style.getPropertyValue('--news-tag-color'),'#548b16');
-  assert.equal(articles()[1].querySelector('[data-ticker-mark]').style.getPropertyValue('--news-tag-color'),'#2563eb');
   assert.equal(articles()[0].querySelector('[data-news-tag="keyword"]').style.borderRadius,'');
   assert.equal(articles()[0].querySelector('[data-news-tag="keyword"]').tagName,'SPAN');
-  assert.equal(articles()[0].querySelector('[data-news-tag="keyword"]').className,'text-[#85611e] dark:text-[#e5c078]');
-  assert.equal(articles()[0].querySelector('[data-news-tag="sector"]').className,'text-[#42679c] dark:text-[#8da8ce]');
   assert.equal(articles()[0].querySelector('time').className,'inline-block whitespace-nowrap text-[#64748b] dark:text-[#a1a1aa]');
   const secondNode=articles()[1];
   action(secondNode,'copy').click();
