@@ -13,6 +13,16 @@
     return /^[A-Z0-9]+(?:\.[A-Z])?$/.test(ticker) ? ticker : '';
   }
 
+  // Alphabet is one company in industry/news labels, while its listed share
+  // class remains untouched for quotes, charts, and stock selection.
+  function canonicalCompanyTicker(symbol) {
+    const ticker = canonicalMarkTicker(symbol);
+    return ticker === 'GOOG' || ticker === 'GOOGL' ? 'GOOGL' : ticker;
+  }
+  function canonicalCompanyName(name, symbol) {
+    return canonicalCompanyTicker(symbol) === 'GOOGL' ? '알파벳' : String(name || '');
+  }
+
   function collapseAlphabetShareClasses(rows) {
     const output = [];
     const positions = new Map();
@@ -104,7 +114,7 @@
 
   // Industry cards use a consistent text badge without requesting company artwork.
   function industryTickerMark(symbol) {
-    const ticker = canonicalMarkTicker(symbol);
+    const ticker = canonicalCompanyTicker(symbol);
     const mark = document.createElement('span');
     mark.className = 'industry-ticker-mark';
     mark.textContent = ticker || '—';
@@ -361,7 +371,8 @@
           });
           stocks.querySelectorAll('.industry-map-stock[data-industry-symbol]').forEach((tile) => {
             const symbol = tile.dataset.industrySymbol;
-            if (!loader.keywordsFor(symbol).length) return;
+            const newsSymbol = canonicalCompanyTicker(symbol) || symbol;
+            if (!loader.keywordsFor(newsSymbol).length) return;
             const cell = document.createElement('div');
             cell.className = 'industry-map-stock-cell industry-map-stock-cell-with-issue ' +
               (['is-up', 'is-down', 'is-flat'].find((tone) => tile.classList.contains(tone)) || 'is-flat');
@@ -369,6 +380,7 @@
               .find(tone => tile.classList.contains(tone));
             if (intensity) cell.classList.add(intensity);
             cell.dataset.industrySymbol = symbol;
+            cell.dataset.industryNewsSymbol = newsSymbol;
             const pulse = ['flash-up', 'flash-down', 'flash-flat']
               .find((className) => tile.classList.contains(className));
             if (pulse) {
@@ -377,8 +389,8 @@
             }
             const issue = document.createElement('div');
             issue.className = 'industry-map-stock-issue';
-            issue.dataset.industryStockNote = symbol;
-            loader.renderKeyword(issue, symbol);
+            issue.dataset.industryStockNote = newsSymbol;
+            loader.renderKeyword(issue, newsSymbol);
             tile.replaceWith(cell);
             cell.append(tile, issue);
           });
@@ -451,7 +463,7 @@
         ],
         communication_services: [
           ['SPCX', '스페이스X'], ['META', '메타 플랫폼스(페이스북)'],
-          ['GOOGL', '알파벳 A'], ['APP', '앱러빈']
+          ['GOOGL', '알파벳'], ['APP', '앱러빈']
         ],
         finance: [
           ['JPM', '제이피모간 체이스'], ['V', '비자'],
@@ -471,10 +483,25 @@
         ]
       };
       const selectApprovedRoster = (roster, candidates) => {
-        const bySymbol = new Map(candidates.filter(stock =>
-          stock && typeof stock.name === 'string' && stock.name.trim()
-        ).map(stock => [industrySymbol(stock.symbol), stock]));
-        return roster.map(([symbol, name]) => bySymbol.get(symbol) || { symbol, name });
+        const bySymbol = new Map();
+        candidates.filter(stock => stock && typeof stock.name === 'string' && stock.name.trim())
+          .forEach(stock => {
+            const key = canonicalCompanyTicker(stock.symbol) || industrySymbol(stock.symbol);
+            const previous = bySymbol.get(key);
+            const cap = Number(stock.market_cap_usd);
+            const previousCap = Number(previous?.market_cap_usd);
+            // If both Alphabet classes are present, keep the larger listed
+            // company-cap row, but still expose one approved company slot.
+            if (!previous || (Number.isFinite(cap) && cap > 0
+                && (!Number.isFinite(previousCap) || cap > previousCap))) bySymbol.set(key, stock);
+          });
+        return roster.map(([symbol, name]) => {
+          const companyTicker = canonicalCompanyTicker(symbol) || industrySymbol(symbol);
+          const selected = bySymbol.get(companyTicker) || { symbol, name };
+          return companyTicker === 'GOOGL'
+            ? { ...selected, name: '알파벳' }
+            : selected;
+        });
       };
       const sectorEtfs = {
         information_technology: 'XLK', healthcare: 'XLV', finance: 'XLF',
@@ -594,12 +621,13 @@
           stockTile.type = 'button';
           stockTile.className = 'industry-map-stock ' + color.tone
             + (stock.themeTone ? ' industry-map-stock-theme' : '');
-          stockTile.title = stock.name + (stock.hideChange ? '' : ' ' + formatChange(pct));
+          const displayName = canonicalCompanyName(stock.name, stock.symbol);
+          stockTile.title = displayName + (stock.hideChange ? '' : ' ' + formatChange(pct));
           stockTile.dataset.industrySymbol = industrySymbol(stock.symbol);
           trackChange('stock:' + sector.key + ':' + industrySymbol(stock.symbol), pct, stockTile);
           const name = document.createElement('span');
           name.className = 'industry-map-stock-name';
-          name.textContent = stock.name;
+          name.textContent = displayName;
           const mark = industryTickerMark(stock.symbol);
           mark.classList.add('industry-map-stock-logo', 'market-stock-logo');
           stockTile.append(name);
@@ -613,10 +641,10 @@
           // The mark goes last in the DOM (name, change keep their places) and is drawn first.
           stockTile.append(mark);
           stockTile.addEventListener('click', () => {
-            window.openStockInChat?.(stock.name, {
+            window.openStockInChat?.(displayName, {
               market: 'us',
               menu: 'industry',
-              name: stock.name,
+              name: displayName,
               symbol: stock.symbol,
               rank: stock.rank,
               industry: sector.name,
