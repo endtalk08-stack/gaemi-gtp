@@ -547,8 +547,15 @@
         sort_timestamp: Number.isFinite(listTimestamp(item)) ? listTimestamp(item) : null };
     });
   }
+  // The broadcast widget is a 24-hour view; the shared Chat reader remains unfiltered.
+  function withinWidgetDay(item, now) {
+    const at = listTimestamp(item);
+    return Number.isFinite(at) && at > now - 24 * 60 * 60 * 1000 && at <= now + 300000;
+  }
   function allRows() {
+    const now = Date.now();
     return [...currentItems().filter(matches), ...aiItems()]
+      .filter(item => withinWidgetDay(item, now))
       .sort((a, b) => listTimestamp(b) - listTimestamp(a));
   }
   function renderAllList() {
@@ -580,8 +587,9 @@
     return broadcast.voiceByCategory[category] || DEFAULT_CATEGORY_VOICES[category] || 'F1';
   }
   function allBroadcastRows() {
+    const now = Date.now();
     return [...currentItems(), ...(ai()?.newsItems() || [])]
-      .filter(item => item && !isBareMetric(item) && broadcastText(item))
+      .filter(item => item && withinWidgetDay(item, now) && !isBareMetric(item) && broadcastText(item))
       .sort((a, b) => stamp(b) - stamp(a));
   }
   function scanIncomingNews() {

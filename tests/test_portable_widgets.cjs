@@ -431,7 +431,7 @@ test('right panel constrains only vertical scrolling and keeps the moved news wi
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /dashboard\.css\?v=20261125-right-news-height-scroll-v2/);
   assert.match(html, /news-widget\.css\?v=20261213-market-detail-paragraphs-v2/);
-  assert.match(html, /news-widget\.js\?v=20261214-alphabet-shared-v1/);
+  assert.match(html, /news-widget\.js\?v=20261214-live-24h/);
 });
 
 
@@ -657,12 +657,12 @@ test('news widget detail displays ticker-specific issue hashtags for analyst and
   w.eval(readFileSync('frontend/widgets/news/news-widget.js', 'utf8'));
   w.GaemiGTPNewsWidget.setItems([
     {
-      id: 'analyst:mrvl', source: '개미지티피', category: '투자의견', title: '마벨 목표주가 하향',
+      id: 'analyst:mrvl', published_at: new Date().toISOString(), source: '개미지티피', category: '투자의견', title: '마벨 목표주가 하향',
       summary: '증권사가 마벨 목표주가를 내렸어요.',
       issues: ['#목표주가하향', '#투자의견유지'], tickers: ['MRVL']
     },
     {
-      id: 'earn:mrvl', source: '개미지티피', category: '실적', title: '마벨 장 후 EPS 예상치 상회',
+      id: 'earn:mrvl', published_at: new Date().toISOString(), source: '개미지티피', category: '실적', title: '마벨 장 후 EPS 예상치 상회',
       summary: 'EPS와 매출이 시장 예상치를 웃돌았어요.',
       issues: ['#EPS 예상치 13.9% 상회'],
       tickers: ['MRVL']
