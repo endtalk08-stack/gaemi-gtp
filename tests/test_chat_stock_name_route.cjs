@@ -53,6 +53,7 @@ test('GOOG and GOOGL selections both find the same Alphabet company news', async
     const dom = new JSDOM('<body><div id="chatArea"></div></body>',
       { url: 'https://example.test', runScripts: 'outside-only' });
     const w = dom.window;
+    w.matchMedia = () => ({ matches: true });
     const item = {
       id: 'alphabet-ai-story', title: '알파벳 AI 광고 소식', body: '알파벳의 AI 광고 사업 소식입니다.',
       display_body: '알파벳의 AI 광고 사업 소식입니다.', published_at: new Date().toISOString(),
