@@ -1,6 +1,6 @@
 {
   "operation": "run",
   "path": "ops/do-gateway/check_reuters_readiness_20261213.py",
-  "request_id": "reuters-readiness-20261213",
+  "request_id": "reuters-readiness-20261213-v2",
   "timeout": 60
 }
