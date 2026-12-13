@@ -639,7 +639,7 @@ test('translated US macro headlines: own category, original title, official link
   const { root, w } = await widget(t);
   w.Date.now = () => Date.parse('2026-11-27T19:00:00Z') + 3600000;   // tags show for 12 hours
   root.querySelector('[data-gnw-cat="시장"]').click();
-  root.querySelector('[data-gnw-sub="연준"]').click();
+  root.querySelector('[data-gnw-sub="금리"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
   const rows = [...root.querySelectorAll('.gnw-item')];
   assert.equal(rows.length, 1);
@@ -716,13 +716,13 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   root.querySelector('[data-gnw-cat="시장"]').click();
   // The same 소분류 block stays on every tab (no jump); only 시장's group is enabled here.
   const subs = [...root.querySelectorAll('[data-gnw-sub]:not([disabled])')].map(b => b.textContent);
-  assert.deepEqual(subs, ['지수', '지표', '연준', '정책', '국제', '채권', '원자재']);
+  assert.deepEqual(subs, ['지수', '비트코인', '지표', '금리', '정책', '국제', '원자재']);
   assert.equal(root.querySelectorAll('[data-gnw-sub]').length, 17);
   const titles = () => [...root.querySelectorAll('.gnw-item .gnw-title')].map(n => n.textContent);
   assert.deepEqual(titles(), ['연준, FOMC 성명 발표', '2026년 3분기 국내총생산(GDP, 2차 추정치)']);
-  root.querySelector('[data-gnw-sub="연준"]').click();
+  root.querySelector('[data-gnw-sub="금리"]').click();
   assert.deepEqual(titles(), ['연준, FOMC 성명 발표']);
-  root.querySelector('[data-gnw-sub="연준"]').click();               // tap again: whole 시장
+  root.querySelector('[data-gnw-sub="금리"]').click();               // tap again: whole 시장
   assert.equal(titles().length, 2);
   assert.equal(root.querySelector('.gnw-subcategory.is-active'), null);
   root.querySelector('[data-gnw-cat="전체"]').click();
@@ -795,7 +795,7 @@ test('bare metric labels are hidden without dropping useful headline-only news',
   root.querySelector('[data-gnw-cat="속보"]').click();
   for (let i = 0; i < 12; i++) assert.ok(!ids().includes('metric:' + i)); // 속보: FinancialJuice only
   root.querySelector('[data-gnw-cat="시장"]').click();
-  root.querySelector('[data-gnw-sub="연준"]').click();
+  root.querySelector('[data-gnw-sub="금리"]').click();
   for (let i = 0; i < 7; i++) assert.ok(!ids().includes('metric:' + i));
   assert.ok(ids().includes('metric:11'));
 });
@@ -919,7 +919,7 @@ test('every keyword the AI gave rotates, one or more (owner 2026-12-05)', async 
 test('Bitcoin market AI appears only under 시장 and 전체, while SOX stays in 업종', async (t) => {
   const generated_at = new Date().toISOString();
   const item = (asset, name, title) => ({asset, name, status:'ok', generated_at, lines:[title,'분석 내용'], keywords:['수급 변화']});
-  const { root, w } = await widget(t, {ok:true,items:[item('btc','비트코인','비트코인 분석'),item('sox','반도체','반도체 분석'),item('nasdaq','나스닥','나스닥 분석')]});
+  const { root, w } = await widget(t, {ok:true,items:[item('btc','비트코인','비트코인 분석'),item('sox','반도체','반도체 분석'),item('nasdaq','나스닥','나스닥 분석'),item('us10y','미 국채','미 국채 분석')]});
   const select = cat => root.querySelector('[data-gnw-cat="'+cat+'"]').click();
   const shown = asset => Boolean(root.querySelector('[data-gnw-open="ai:market:'+asset+'"]'));
   const btc = w.GaemiGTPUsNewsAi.newsItems().find(row => row.id === 'ai:market:btc');
@@ -927,6 +927,20 @@ test('Bitcoin market AI appears only under 시장 and 전체, while SOX stays in
   assert.equal(btc.issues[0],'#수급 변화');
   select('시장'); assert.ok(shown('btc')); assert.ok(shown('nasdaq')); assert.ok(!shown('sox'));
   assert.doesNotMatch(root.querySelector('[data-gnw-open="ai:market:btc"] .gnw-list-time').textContent, /AI 분석/);
+  const macroLoader = w.GaemiGTPUsMacroNews;
+  const prior = macroLoader.newsItems.bind(macroLoader);
+  macroLoader.newsItems = () => [...prior(), macroLoader.shape({
+    id:'btc-own-test', category:'시장', article_format:'bitcoin_two_sentence_summary',
+    source:'개미지티피', title:'비트코인 뉴스', body:'비트코인 자체뉴스 첫 문장.\n\n둘째 문장.',
+    issues:['비트코인 ETF 유입'], markets:['비트코인'], published_at:generated_at
+  })];
+  root.querySelector('[data-gnw-sub="비트코인"]').click();
+  assert.ok(shown('btc')); assert.ok(!shown('nasdaq')); assert.ok(!shown('sox'));
+  assert.ok(root.querySelector('[data-gnw-open="btc-own-test"]'));
+  root.querySelector('[data-gnw-sub="비트코인"]').click();
+  root.querySelector('[data-gnw-sub="금리"]').click();
+  assert.ok(shown('us10y')); assert.ok(!shown('btc'));
+  assert.ok(root.querySelector('[data-gnw-open="macro:0123456789abcdef"]'));
   select('업종'); assert.ok(!shown('btc')); assert.ok(shown('sox'));
   select('전체'); assert.ok(shown('btc')); assert.ok(shown('sox'));
   select('종목'); assert.ok(!shown('btc'));
