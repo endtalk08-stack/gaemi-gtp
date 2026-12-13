@@ -279,5 +279,18 @@ class MarketAiTests(unittest.TestCase):
         self.assertIn('systemctl restart gaemigtp-us-market-ai.timer', gateway)
         self.assertIn('GAEMI_AI_SCHEDULE_APPLIED=1', gateway)
 
+    def test_korean_name_rule_in_news_prompts(self):
+        import ast
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        for path, var in (("backend/us_market_ai.py", "SYSTEM_PROMPT"),
+                          ("backend/us_bitcoin_own_news.py", "PROMPT"),
+                          ("backend/us_alpaca_private.py", "PROMPT")):
+            tree = ast.parse((root / path).read_text(encoding="utf-8"))
+            prompt = next(ast.literal_eval(n.value) for n in tree.body
+                          if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == var for t in n.targets))
+            self.assertIn("기업명·인물명·기관명은 통용되는 한글 명칭", prompt)
+            self.assertIn("종목코드와 널리 사용되는 공식 약어", prompt)
+
 if __name__ == "__main__":
     unittest.main()
