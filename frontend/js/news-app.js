@@ -159,14 +159,8 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         tag.dataset.newsTag = kind;
         tag.textContent = '#' + label;
         Object.assign(tag.style, textStyle);
-        if ((kind === 'name' || kind === 'ticker') && tags.mark) {
-          if (kind === 'ticker') tag.dataset.tickerMark = label;
-          tag.style.setProperty('--news-tag-color', tags.mark.color);
-          tag.style.color = tags.mark.color;
-          tag.style.color = 'color-mix(in srgb, ' + tags.mark.color + ' 50%, var(--gtp-text-2))';
-        } else {
-          tag.className = kind === 'sector' ? 'text-[#42679c] dark:text-[#8da8ce]' : 'text-[#85611e] dark:text-[#e5c078]';
-        }
+        if (kind === 'ticker') tag.dataset.tickerMark = label;
+        tag.className = 'text-[#64748b] dark:text-[#a1a1aa]';
         row.appendChild(tag);
       }
       return row.childElementCount ? row : null;
