@@ -205,7 +205,7 @@ def work_batch(path,groq):
     stats=Counter()
     with connect_db(path) as db:
         db.execute("UPDATE news SET status='expired' WHERE status='queued' AND created<?",(time.time()-DAY,))
-        db.execute("DELETE FROM news WHERE recorded<?",(time.time()-7*DAY,))
+        db.execute("DELETE FROM news WHERE created<?",(time.time()-DAY,))
         db.execute("DELETE FROM usage WHERE at<?",(time.time()-7*DAY,))
         db.commit()
         process(db,groq,stats)

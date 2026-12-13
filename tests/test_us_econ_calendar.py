@@ -684,7 +684,7 @@ class MainTest(unittest.TestCase):
 
 
 class FedOwnNewsKeepTests(unittest.TestCase):
-    def test_fed_two_sentence_news_kept_14_days_without_extending_other_categories(self):
+    def test_fed_two_sentence_news_kept_24_hours_like_other_categories(self):
         now = dt.datetime(2026, 12, 10, 12, 0, tzinfo=dt.timezone.utc)
         state = {"news": [
             {"id": "fed-nine-days", "category": "연준",
@@ -701,7 +701,7 @@ class FedOwnNewsKeepTests(unittest.TestCase):
         uploads = []
         job.add_news(state, [], now, lambda payload, key: uploads.append(payload))
         ids = [row["id"] for row in state["news"]]
-        self.assertIn("fed-nine-days", ids)
+        self.assertNotIn("fed-nine-days", ids)
         self.assertNotIn("old-indicator", ids)
         self.assertIn("recent-indicator", ids)
         self.assertNotIn("fed-too-old", ids)
@@ -709,7 +709,7 @@ class FedOwnNewsKeepTests(unittest.TestCase):
 
     def test_fed_publication_upserts_existing_stable_id_without_duplicate(self):
         now = dt.datetime(2026, 12, 10, 12, 0, tzinfo=dt.timezone.utc)
-        published = (now - dt.timedelta(days=9)).isoformat()
+        published = (now - dt.timedelta(hours=9)).isoformat()
         state = {"news": [
             {"id": "fed-bowman-id", "source": "개미지티피", "category": "연준",
              "article_format": "fed_two_sentence_summary", "published_at": published,

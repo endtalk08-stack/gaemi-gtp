@@ -79,7 +79,7 @@ export async function onRequestGet({ env }) {
   try {
     const data = await object.json();
     if (data?.ok !== true || !Array.isArray(data.items)) throw new Error('invalid_snapshot');
-    const items = data.items.map(cleanItem).filter(Boolean);
+    const items = data.items.map(cleanItem).filter(row => row && Date.parse(row.generated_at) >= Date.now() - 86400000);
     return Response.json({
       ok: true, exchange_day: text(data.exchange_day, 10) || null,
       generated_at: text(data.generated_at, 40) || null,

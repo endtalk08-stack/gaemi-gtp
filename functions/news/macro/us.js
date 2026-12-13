@@ -333,7 +333,8 @@ export async function onRequestGet({ env }) {
   let own = { items: [] };
   try { own = await readItems(env, OWN_KEY); } catch (_) {}
   const names = await analystKoreanNames(env, own.items);
-  const existing = [...macro.items, ...own.items].map(raw => cleanItem(raw, names)).filter(Boolean);
+  const cutoff = Date.now() - 86400000;
+  const existing = [...macro.items, ...own.items].map(raw => cleanItem(raw, names)).filter(row => row && Date.parse(row.published_at) >= cutoff);
   // Isolated Bitcoin own-news object: errors never affect existing feeds.
   try {
     const bitcoin = await readItems(env, BITCOIN_KEY);
