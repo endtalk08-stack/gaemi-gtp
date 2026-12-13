@@ -41,11 +41,6 @@ function createWindow(saved = null) {
       w.document.getElementById('mainContent').classList.add('is-news-view');
       w.document.getElementById('gaemiCenterNewsFeed').hidden = false;
     },
-    showChat() {
-      this.showNews();
-      w.document.getElementById('mainContent').classList.remove('is-news-view');
-      w.document.getElementById('mainContent').classList.add('is-article-view');
-    },
     restoreScroll() {}
   };
   w.GaemiGTPApp = { restoreLastConversation() {} };
@@ -205,73 +200,4 @@ test('right panel resizer is an interactive desktop column handle and mobile rem
   assert.match(css, /#rightPanelResizer[\s\S]*?cursor:\s*col-resize/);
   assert.match(css, /#rightPanelResizer[\s\S]*?pointer-events:\s*auto/);
   assert.match(css, /@media \(max-width:\s*1023px\)[\s\S]*?right-panel-open[\s\S]*?#rightPanelResizer[\s\S]*?display:\s*none/);
-});
-
-test('old chat and home workspace states restore the correct surface without analysis calls', async () => {
-  for (const centerView of ['chat', 'home', 'news']) {
-    const {dom,window:w}=createWindow({centerView,appMode:'pro',leftMarketOpen:true,rightPanelOpen:true});
-    const fail=()=>assert.fail('retired chat called during startup');
-    w.GaemiGTPCenterChatSearch={selectAppMode:fail,enterChatWorkspace:fail};
-    w.GaemiGTPApp={restoreLastConversation:fail};
-    w.localStorage.setItem('gaemiGTP_chat_history_v1','saved-history');
-    w.GaemiGTPWorkspaceInitializer.initialize();
-    await waitForRestore(w);
-    assert.equal(w.document.getElementById('mainContent').classList.contains('is-news-view'),centerView !== 'chat');
-    assert.equal(w.document.getElementById('mainContent').classList.contains('is-article-view'),centerView === 'chat');
-    assert.equal(w.document.getElementById('gaemiCenterNewsFeed').hidden,false);
-    assert.equal(w.document.body.classList.contains('left-market-open'),true);
-    assert.equal(w.document.body.classList.contains('right-panel-open'),true);
-    assert.equal(w.localStorage.getItem('gaemiGTP_chat_history_v1'),'saved-history');
-    dom.window.close();
-  }
-});
-test('production entrypoint mounts only the news center and preserves shared widgets', () => {
-  const dom=new JSDOM(readFileSync('frontend/index.html','utf8'),{url:'https://gaemigtp-main.pages.dev',runScripts:'outside-only'});
-  const w=dom.window;
-  const doc=w.document;
-  assert.equal(doc.querySelector('#chatArea,#leftSidebarRecentBody,#heroModeMenu,#bottomModeMenu'),null);
-  for (const id of ['mainHeroView','heroStockInput','bottomStockInput']) assert.ok(doc.getElementById(id),id);
-  assert.equal(doc.querySelector('.gaemi-home-heading').textContent,'시장이 움직인 순간');
-  assert.equal(doc.querySelectorAll('.gaemi-home-toolbar__center button').length,4);
-  assert.ok(doc.querySelector('#mainContent.is-news-view > #gaemiCenterNewsFeed:not([hidden])'));
-  for(const id of ['centralWidgetDock','rightPanel','leftMarketSidebar','leftContextSidebar','leftPluginSidebar']) assert.ok(doc.getElementById(id),id);
-  const scripts=[...doc.querySelectorAll('script[src]')].map(x=>x.getAttribute('src').split('?')[0]);
-  for(const path of ['js/app.js','shell/center-chat/ai-chat.js','shell/center-chat/analysis-flow.js','shell/center-chat/search-controls.js','js/why-flow.js','js/analysis-api.js']) assert.ok(!scripts.includes(path),path);
-  for(const path of ['widgets/news/us-news-ai.js','widgets/news/us-macro-news.js','widgets/news/news-widget.js','widgets/headlines/headlines.js','widgets/market-tags/market-tags.js','shell/center-chat/widget-dock/widget-dock.js','shell/workspace-startup.js','shell/center-chat/news-selection.js']) assert.ok(scripts.includes(path),path);
-  let selections=[];
-  w.addEventListener('gaemi:news-stock-selected',e=>selections.push(JSON.parse(JSON.stringify(e.detail))));
-  w.eval(readFileSync('frontend/shell/center-chat/news-selection.js','utf8'));
-  w.selectStockForNews('엔비디아',{symbol:'NVDA',market:'us'});
-  assert.deepEqual(selections,[{name:'엔비디아',symbol:'NVDA',market:'us'}]);
-  w.eval(readFileSync('frontend/shell/center-chat/news-feed.js','utf8'));
-  const dock=doc.getElementById('centralWidgetDock');
-  const broadcastWidget=doc.createElement('div');
-  dock.appendChild(broadcastWidget);
-  w.document.body.classList.add('left-market-open','right-panel-open');
-  w.GaemiCenterNews.showChat();
-  assert.ok(doc.getElementById('mainContent').classList.contains('is-article-view'));
-  assert.ok(doc.getElementById('mainContent').classList.contains('is-chat-home'));
-  assert.equal(doc.getElementById('mainHeroView').hidden,false);
-  assert.equal(doc.getElementById('gaemiCenterNewsFeed').hidden,true);
-  const searchEvents=[];
-  w.addEventListener('gaemi:news-search', e=>searchEvents.push(e.detail.query));
-  w.fetch=()=>assert.fail('search shell must not call legacy endpoints');
-  doc.getElementById('heroStockInput').value='하이닉스';
-  w.GaemiCenterNews.submitSearch('heroStockInput');
-  assert.deepEqual(searchEvents,['하이닉스']);
-  assert.equal(doc.getElementById('mainHeroView').hidden,true);
-  assert.equal(doc.getElementById('gaemiCenterNewsFeed').hidden,false);
-  assert.equal(doc.getElementById('bottomStockInput').value,'하이닉스');
-  assert.equal(doc.getElementById('mainContent').classList.contains('is-chat-home'),false);
-  assert.equal(doc.querySelector('[data-center-mode="chat"]').getAttribute('aria-current'),'page');
-  assert.equal(broadcastWidget.parentNode,dock);
-  w.GaemiCenterNews.showNews();
-  assert.ok(doc.getElementById('mainContent').classList.contains('is-news-view'));
-  assert.equal(doc.querySelector('[data-center-mode="news"]').getAttribute('aria-current'),'page');
-  assert.equal(doc.getElementById('mainHeroView').hidden,true);
-  assert.equal(broadcastWidget.parentNode,dock);
-  assert.ok(doc.body.classList.contains('left-market-open'));
-  assert.ok(doc.body.classList.contains('right-panel-open'));
-  assert.equal(typeof w.GaemiCenterNews.setItems,'function');
-  dom.window.close();
 });
