@@ -138,7 +138,7 @@ class CollectorTest(unittest.TestCase):
         self.assertEqual(sorted(row["rule_category"] for row in rows),
                          sorted(["투자의견", "제품", "계약", "지표", "연준"]))
         self.assertEqual([f[1] for f in job.FEEDS if f[0] == "FinancialJuice"], ["속보"])
-        self.assertEqual({f[0] for f in job.FEEDS}, {"연준", "FinancialJuice"})   # White House and BEA are paused
+        self.assertEqual({f[0] for f in job.FEEDS}, {"FinancialJuice"})   # legacy official RSS retired or paused
 
 
     def test_confirmed_local_wire_headlines_are_excluded_before_translation(self):
