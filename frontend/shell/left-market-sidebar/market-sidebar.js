@@ -549,9 +549,12 @@
         return roster.map(([symbol, name]) => {
           const companyTicker = canonicalCompanyTicker(symbol) || industrySymbol(symbol);
           const selected = bySymbol.get(companyTicker) || { symbol, name };
-          return companyTicker === 'GOOGL'
-            ? { ...selected, name: '알파벳' }
-            : selected;
+          const sourceName = String(selected.source_name || selected.name || name);
+          return {
+            ...selected,
+            source_name: sourceName,
+            name: companyTicker === 'GOOGL' ? '알파벳' : selected.name
+          };
         });
       };
       const sectorEtfs = {
@@ -672,13 +675,18 @@
           stockTile.type = 'button';
           stockTile.className = 'industry-map-stock ' + color.tone
             + (stock.themeTone ? ' industry-map-stock-theme' : '');
-          const displayName = canonicalCompanyName(stock.name, stock.symbol);
-          stockTile.title = displayName + (stock.hideChange ? '' : ' ' + formatChange(pct));
+          const sourceName = String(stock.source_name || stock.name || '');
+          const displayName = tradingValueDisplayName({
+            ...stock,
+            name: sourceName || stock.name
+          });
+          stockTile.title = sourceName + (stock.hideChange ? '' : ' ' + formatChange(pct));
           stockTile.dataset.industrySymbol = industrySymbol(stock.symbol);
           trackChange('stock:' + sector.key + ':' + industrySymbol(stock.symbol), pct, stockTile);
           const name = document.createElement('span');
           name.className = 'industry-map-stock-name';
           name.textContent = displayName;
+          name.title = sourceName || displayName;
           const mark = industryTickerMark(stock.symbol);
           mark.classList.add('industry-map-stock-logo', 'market-stock-logo');
           stockTile.append(name);
