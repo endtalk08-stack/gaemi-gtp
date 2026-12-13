@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/check_bitcoin_public_api_20261213.py",
-  "request_id": "btc-public-api-check-20261213",
-  "timeout": 60
+  "path": "ops/do-gateway/check_market_news_providers_20261213.py",
+  "request_id": "market-news-providers-20261213",
+  "timeout": 180
 }
