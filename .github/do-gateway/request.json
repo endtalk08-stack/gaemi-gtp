@@ -1,6 +1,5 @@
 {
-  "operation": "run",
-  "path": "ops/do-gateway/test_theblock_two_line_prompt_20261213.py",
-  "request_id": "theblock-two-line-20261213",
-  "timeout": 110
+  "operation": "deploy",
+  "path": "backend/us_bitcoin_own_news.py",
+  "target": "backend/us_bitcoin_own_news.py"
 }
