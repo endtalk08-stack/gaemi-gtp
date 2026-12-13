@@ -6,35 +6,14 @@
   const list = document.getElementById('gaemiCenterNewsList');
   if (!main || !feed || !list) return;
 
-  function updateTabs(newsMode) {
-    document.querySelectorAll('[data-center-mode]').forEach(function (button) {
-      const active = button.dataset.centerMode === (newsMode ? 'news' : 'chat');
-      if (active) button.setAttribute('aria-current', 'page');
-      else button.removeAttribute('aria-current');
-    });
-  }
-
   function showNews() {
     document.getElementById('mainHeroView')?.classList.add('hidden');
     document.body.classList.add('analysis-mode');
     main.classList.add('is-news-view');
     feed.hidden = false;
     window.GaemiGTPWorkspaceState?.save?.();
-    updateTabs(true);
     // Hiding the hero changes which shared header controls must be visible.
     // Reuse the existing shell-state sync; do not manipulate panel buttons here.
-    window.GaemiGTPWorkspaceShellState?.apply?.();
-  }
-
-  function showChat() {
-    main.classList.remove('is-news-view');
-    feed.hidden = true;
-    updateTabs(false);
-    // Return only the center to Chat home. resetToHome() also closes both side
-    // panels, so do not use it for switching between News and Chat.
-    document.getElementById('mainHeroView')?.classList.remove('hidden');
-    document.body.classList.remove('analysis-mode');
-    window.GaemiGTPWorkspaceState?.save?.();
     window.GaemiGTPWorkspaceShellState?.apply?.();
   }
 
@@ -93,5 +72,5 @@
     } else if (nearTop) feed.scrollTop = 0;
   }
 
-  window.GaemiCenterNews = { showNews: showNews, showChat: showChat, setItems: setItems, restoreScroll: restoreScroll };
+  window.GaemiCenterNews = { showNews: showNews, setItems: setItems, restoreScroll: restoreScroll };
 }());
