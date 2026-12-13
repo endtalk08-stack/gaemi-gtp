@@ -752,6 +752,9 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
     before_filter = len(items)
     items = [row for row in items if row.get("source") not in RETIRED_RSS_SOURCES and not statistical_post(row) and not local_wire_post(row) and not economic_indicator_release(row) and not corporate_earnings_post(row)]
     removed_wire_posts = before_filter != len(items)
+    before_age = len(items)
+    items = [row for row in items if within_news_retention(row, now)]
+    removed_wire_posts = removed_wire_posts or len(items) != before_age
     known = {row["id"] for row in items}
     # An old FinancialJuice row moves to 속보 (its old 소분류 is kept as rule_category).
     for row in items:
@@ -765,7 +768,7 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
     recent_keys = {row.get("repeat_key") for row in items if row.get("repeat_key")
                    and now - dt.datetime.fromisoformat(row["published_at"]) <= REPEAT_WINDOW}
     for row in sorted(collector(now), key=lambda r: r["published_at"]):
-        if row.get("source") in PAUSED_RSS_SOURCES:
+        if not within_news_retention(row, now) or row.get("source") in PAUSED_RSS_SOURCES:
             continue
         if not wire_translation_allowed(row, now):
             continue
@@ -928,11 +931,85 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
     return {"status": "published", "new": len(published_fresh)}
 
 
+# Public article snapshots only; never touch quotes, calendars, profiles or dedup state.
+RETENTION_KEYS = {
+    "news/stocks/us/MACROFEED.json": "published_at",
+    "news/stocks/us/OWNNEWS.json": "published_at",
+    "news/stocks/us/ALPACAOWN.json": "published_at",
+    "news/stocks/us/BITCOINOWN.json": "published_at",
+    "news/stocks/us/REUTERSOWN.json": "published_at",
+    "news/ai/us/MARKET.json": "generated_at",
+    "news/ai/us/TOP20.json": "generated_at",
+}
+
+
+def within_news_retention(row, now, field="published_at"):
+    try:
+        stamp = dt.datetime.fromisoformat(str(row.get(field, "")).replace("Z", "+00:00"))
+        return stamp.tzinfo is not None and stamp >= now - dt.timedelta(hours=24)
+    except (AttributeError, TypeError, ValueError):
+        return False
+
+
+def retention_request(method, object_key, body=None, etag=None):
+    """Signed R2 request, using the same credentials as the existing publisher."""
+    import hmac
+    from backend.services import r2_news_uploader as uploader
+    now = dt.datetime.now(dt.timezone.utc)
+    amz_date, day = now.strftime("%Y%m%dT%H%M%SZ"), now.strftime("%Y%m%d")
+    digest = hashlib.sha256(body or b"").hexdigest()
+    host = f"{uploader.ACCOUNT_ID}.r2.cloudflarestorage.com"
+    uri = f"/{uploader.BUCKET}/{object_key}"
+    headers = {"host": host, "x-amz-content-sha256": digest, "x-amz-date": amz_date}
+    if etag is not None:
+        headers["if-match"] = etag
+        headers["content-type"] = "application/json"
+    signed = ";".join(sorted(headers))
+    canonical_headers = "".join(f"{k}:{headers[k]}\n" for k in sorted(headers))
+    canonical = "\n".join((method, uri, "", canonical_headers, signed, digest))
+    scope = f"{day}/auto/s3/aws4_request"
+    to_sign = "\n".join(("AWS4-HMAC-SHA256", amz_date, scope, hashlib.sha256(canonical.encode()).hexdigest()))
+    key = uploader._sign(("AWS4" + os.environ["R2_SECRET_ACCESS_KEY"]).encode(), day)
+    for part in ("auto", "s3", "aws4_request"):
+        key = uploader._sign(key, part)
+    sig = hmac.new(key, to_sign.encode(), hashlib.sha256).hexdigest()
+    headers["Authorization"] = (f"AWS4-HMAC-SHA256 Credential={os.environ['R2_ACCESS_KEY_ID']}/{scope}, "
+                                f"SignedHeaders={signed}, Signature={sig}")
+    request = urllib.request.Request(uploader.ENDPOINT + uri, data=body, headers=headers, method=method)
+    return urllib.request.urlopen(request, timeout=20)
+
+
+def prune_public_news(now=None, request=retention_request):
+    """Every existing macro timer run: conditionally remove expired public articles."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    for key, field in RETENTION_KEYS.items():
+        try:
+            with request("GET", key) as response:
+                etag = response.headers.get("ETag")
+                data = json.loads(response.read())
+            if not etag or not isinstance(data, dict) or data.get("ok") is not True or not isinstance(data.get("items"), list):
+                continue
+            items = data["items"]
+            retained = [row for row in items if within_news_retention(row, now, field)]
+            if len(retained) == len(items):
+                continue
+            data["items"] = retained
+            with request("PUT", key, json.dumps(data, ensure_ascii=False).encode(), etag):
+                pass
+            print("[news-retention] %s removed=%d remaining=%d" % (key, len(items)-len(retained), len(retained)), flush=True)
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (404, 412):
+                print("[news-retention] %s error=%s" % (key, exc.code), flush=True)
+        except Exception as exc:
+            print("[news-retention] %s error=%s" % (key, type(exc).__name__), flush=True)
+
+
 def main():
     app_root = str(Path(__file__).resolve().parents[1])
     if app_root not in sys.path:
         sys.path.insert(0, app_root)
     try:
+        prune_public_news()
         run(wire_batch_translator=generate_gemini_wire_keywords)
     except Exception as exc:
         print("[us-macro-news] failed=" + type(exc).__name__, flush=True)

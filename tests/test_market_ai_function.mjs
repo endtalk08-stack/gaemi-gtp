@@ -5,7 +5,7 @@ import { onRequestGet } from '../functions/news/ai/us/market.js';
 
 const env = data => ({ DATA_R2: { get: async key => {
   assert.equal(key, 'news/ai/us/MARKET.json');
-  return data === null ? null : { json: async () => data };
+  return data === null ? null : { json: async () => ({ ...data, items: Array.isArray(data.items) ? data.items.map(row => ({ ...row, generated_at: row.generated_at === "expired" ? "2000-01-01T00:00:00Z" : new Date().toISOString() })) : data.items }) };
 } } });
 
 test('keeps valid market analyses, drops broken ones and never exposes sources', async () => {
@@ -66,4 +66,12 @@ test('new completed AI keyword is returned verbatim without rebuilding from the 
   assert.deepEqual(items[0].keywords, [keyword]);
   assert.equal(items[0].headline, keyword);
   assert.deepEqual(items[0].lines, lines);
+});
+
+test('expired market news is never served', async () => {
+  const row = { asset: 'gold', name: '금', status: 'ok', keywords: ['달러 강세로 하락'],
+    headline: '달러 강세로 하락', lines: ['금은 달러 강세로 하락했다.'] };
+  const data = { ok: true, items: [{ ...row, generated_at: 'expired' }, row] };
+  const result = await (await onRequestGet({ env: env(data) })).json();
+  assert.equal(result.items.length, 1);
 });

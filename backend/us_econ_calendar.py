@@ -483,8 +483,8 @@ NEWS_KEEP = 200
 # 투자의견 arrives ~190 a day and used to push 실적/지표 out of the 200 list within hours.
 # Keep at most this many 투자의견 rows; every other own news row stays for OTHER_NEWS_DAYS.
 ANALYST_KEEP = 150
-OTHER_NEWS_DAYS = dt.timedelta(days=3)
-FED_OWN_NEWS_KEEP_DAYS = dt.timedelta(days=14)
+OTHER_NEWS_DAYS = dt.timedelta(hours=24)
+FED_OWN_NEWS_KEEP_DAYS = dt.timedelta(hours=24)
 SCALES = {"K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12}
 
 
@@ -962,12 +962,10 @@ def add_news(state, fresh, now, upload):
         except (TypeError, ValueError, OSError):
             return 0
 
-    ordered = sorted(by_id.values(), key=published_stamp, reverse=True)
+    ordered = sorted((n for n in by_id.values() if published_stamp(n) >= (now - OTHER_NEWS_DAYS).timestamp()), key=published_stamp, reverse=True)
     analyst = [n for n in ordered if n.get("category") == "투자의견"][:ANALYST_KEEP]
     cutoff = (now - OTHER_NEWS_DAYS).timestamp()
-    # Fed official-source summaries can be published after the event has already passed.
-    # Keep only this dedicated two-sentence format for 14 days; all other categories retain
-    # the existing three-day window.
+    # All published news formats have the same 24-hour retention.
     fed_cutoff = (now - FED_OWN_NEWS_KEEP_DAYS).timestamp()
     fed_own = [n for n in ordered
                if n.get("article_format") == "fed_two_sentence_summary"
@@ -1394,6 +1392,11 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
 
     changed_news = False
     changed_schedule = False
+    from backend.us_macro_news import within_news_retention
+    existing_news = state.get("news")
+    if isinstance(existing_news, list) and any(not within_news_retention(row, now) for row in existing_news):
+        add_news(state, [], now, upload)
+        changed_news = True
     analyst_symbols = analyst_top100_symbols(analyst_top100_path)
     # The minute timer already runs; synchronize existing analyst news with the
     # latest complete ranking without touching the TradingView request cadence.

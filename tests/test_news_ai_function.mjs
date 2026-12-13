@@ -5,7 +5,7 @@ import { onRequestGet } from '../functions/news/ai/us/top20.js';
 
 const env = data => ({ DATA_R2: { get: async key => {
   assert.equal(key, 'news/ai/us/TOP20.json');
-  return data === null ? null : { json: async () => data };
+  return data === null ? null : { json: async () => ({ ...data, items: Array.isArray(data.items) ? data.items.map(row => ({ ...row, generated_at: row.generated_at === "expired" ? "2000-01-01T00:00:00Z" : new Date().toISOString() })) : data.items }) };
 } } });
 
 test('keeps valid articles, drops broken ones and never exposes sources', async () => {
@@ -110,13 +110,13 @@ test('macro headlines: keeps translated https items only and fixes the category'
   const body = await (await macro({ env: env({ ok: true, generated_at: 'g', items: [
     { id: '0123456789abcdef', title: '연준, FOMC 성명 발표', title_en: 'FOMC statement', source: '연준',
       summary: '연준은 금리를 동결했어요.',
-      category: '연준·금리', url: 'https://www.federalreserve.gov/x', published_at: '2026-11-27T19:00:00Z' },
-    { id: '1123456789abcdef', title: '', url: 'https://a.example', published_at: '2026-11-27T19:00:00Z' },
-    { id: '2123456789abcdef', title: '링크 없음', url: 'javascript:alert(1)', published_at: '2026-11-27T19:00:00Z' },
-    { id: '3123456789abcdef', title: '분류 이상', url: 'https://b.example', published_at: '2026-11-27T19:00:00Z',
+      category: '연준·금리', url: 'https://www.federalreserve.gov/x', published_at: new Date(Date.now()-3600000).toISOString() },
+    { id: '1123456789abcdef', title: '', url: 'https://a.example', published_at: new Date(Date.now()-3600000).toISOString() },
+    { id: '2123456789abcdef', title: '링크 없음', url: 'javascript:alert(1)', published_at: new Date(Date.now()-3600000).toISOString() },
+    { id: '3123456789abcdef', title: '분류 이상', url: 'https://b.example', published_at: new Date(Date.now()-3600000).toISOString(),
       category: '<b>' },
     { id: '4123456789abcdef', title: '유조선 피격', url: 'https://www.financialjuice.com/home', source: 'FinancialJuice',
-      published_at: '2026-11-27T18:00:00Z', category: '국제', tickers: ['AAPL', 7], issues: ['#이란'], markets: ['WTI 유가'] },
+      published_at: new Date(Date.now()-7200000).toISOString(), category: '국제', tickers: ['AAPL', 7], issues: ['#이란'], markets: ['WTI 유가'] },
   ] }) })).json();
   // New 소분류 and the 관련 종목 / 이슈 / 시장 labels reach the widget.
   const wire = body.items.find(i => i.id === 'macro:4123456789abcdef');
@@ -186,10 +186,10 @@ test('macro headlines also carry 개미지티피 own news (no source link) and s
   const { onRequestGet: macro } = await import('../functions/news/macro/us.js');
   const objects = {
     'news/stocks/us/MACROFEED.json': { ok: true, generated_at: 'g', items: [
-      { id: '0123456789abcdef', title: '연준, FOMC 성명 발표', source: '연준', category: '연준', url: 'https://www.federalreserve.gov/x', published_at: '2026-12-04T12:00:00Z' }] },
+      { id: '0123456789abcdef', title: '연준, FOMC 성명 발표', source: '연준', category: '연준', url: 'https://www.federalreserve.gov/x', published_at: new Date(Date.now()-86400000+43200000).toISOString() }] },
     'news/stocks/us/OWNNEWS.json': { ok: true, items: [
       { id: 'a123456789abcdef', title: '미국 비농업 고용 12만, 예상(9만)보다 높았어요', source: '개미지티피', category: '지표',
-        summary: '발표 12만 · 예상 9만 · 이전 16만 5천', url: '', published_at: '2026-12-04T13:30:00Z', markets: ['나스닥100'],
+        summary: '발표 12만 · 예상 9만 · 이전 16만 5천', url: '', published_at: new Date(Date.now()-86400000+48600000).toISOString(), markets: ['나스닥100'],
         keyword: '비농업 고용 예상 상회' }] },
   };
   const requested = [];
@@ -220,7 +220,7 @@ test('Fed own news is delivered as a title-free two-sentence body', async () => 
     'news/stocks/us/OWNNEWS.json': { ok: true, items: [{
       id: 'f123456789abcdef', title: '', source: '개미지티피', category: '연준',
       article_format: 'fed_two_sentence_summary', summary,
-      published_at: '2026-12-10T19:00:00Z', ai_analyzed_at: '2026-12-10T19:01:00Z',
+      published_at: new Date(Date.now()-86400000+68400000).toISOString(), ai_analyzed_at: '2026-12-10T19:01:00Z',
       keyword: '금융안정 감독체계', issues: ['금융안정 감독체계'], url: ''
     }] }
   };
@@ -242,22 +242,22 @@ test('code-generated stock earnings news shows one consolidated issue keyword on
   const { onRequestGet: macro } = await import('../functions/news/macro/us.js');
   const own = [
     { id: 'a123456789abcdef', source: '개미지티피', category: '실적', title: '시놉시스는 장 후 실적에서 EPS 4.42달러로 예상(4.12달러)보다 7.3% 높았다. 매출은 26.1억 달러로 예상(25.6억 달러)보다 2.1% 높았다.',
-      published_at: '2026-12-09T13:30:00Z', tickers: ['SNPS'], keyword: '실적 서프라이즈',
+      published_at: new Date(Date.now()-86400000+48600000).toISOString(), tickers: ['SNPS'], keyword: '실적 서프라이즈',
       issues: ['실적', '실적예상치상회', 'EPS예상치상회', '매출예상치상회'] },
     { id: 'b123456789abcdef', source: '개미지티피', category: '실적', title: '혼합 실적 발표에서 EPS 1.74달러로 예상(1.01달러)보다 72.3% 높았다. 매출은 예상보다 낮았다.',
-      published_at: '2026-12-09T13:31:00Z', tickers: ['MIX'], keyword: '실적 서프라이즈',
+      published_at: new Date(Date.now()-86400000+48660000).toISOString(), tickers: ['MIX'], keyword: '실적 서프라이즈',
       issues: ['실적', 'EPS예상치상회', '매출예상치하회'] },
     { id: 'c123456789abcdef', source: '개미지티피', category: '실적', title: '비교값 없는 실적 발표',
-      published_at: '2026-12-09T13:32:00Z', tickers: ['RAW'], keyword: '실적 발표', issues: ['실적'] },
+      published_at: new Date(Date.now()-86400000+48720000).toISOString(), tickers: ['RAW'], keyword: '실적 발표', issues: ['실적'] },
     { id: 'd123456789abcdef', source: '개미지티피', category: '투자의견', title: '증권사 목표주가 상향',
-      published_at: '2026-12-09T13:33:00Z', issues: ['목표주가상향', '투자의견유지'] },
+      published_at: new Date(Date.now()-86400000+48780000).toISOString(), issues: ['목표주가상향', '투자의견유지'] },
     { id: 'e123456789abcdef', source: 'Reuters', category: '실적', title: 'Reuters earnings report',
-      url: 'https://www.reuters.com/example', published_at: '2026-12-09T13:34:00Z', issues: ['실적', 'EPS예상치상회'] },
+      url: 'https://www.reuters.com/example', published_at: new Date(Date.now()-86400000+48840000).toISOString(), issues: ['실적', 'EPS예상치상회'] },
     { id: 'f123456789abcdef', source: '개미지티피', category: '실적', title: 'EPS 비교 실적',
-      published_at: '2026-12-09T13:35:00Z', tickers: ['PCT'], issues: ['EPS 예상치 7.3% 상회'] },
+      published_at: new Date(Date.now()-86400000+48900000).toISOString(), tickers: ['PCT'], issues: ['EPS 예상치 7.3% 상회'] },
     { id: '7123456789abcdef', source: '개미지티피', category: '실적',
       title: '회사는 실적에서 매출은 11억 달러로 예상(10.8억 달러)보다 2.0% 높았다.',
-      published_at: '2026-12-09T13:36:00Z', tickers: ['REV'], issues: ['실적'] }
+      published_at: new Date(Date.now()-86400000+48960000).toISOString(), tickers: ['REV'], issues: ['실적'] }
   ];
   const env = { DATA_R2: { get: async key => {
     if (key.endsWith('/MACROFEED.json')) return { json: async () => ({ ok: true, items: [] }) };
@@ -351,7 +351,7 @@ test('FinancialJuice: hide structured indicator releases and preserve other fact
     "OPEC+ 원유 감산 연장"
   ]
 ];
-  const base = {title:'기존 번역 제목',source:'FinancialJuice',category:'속보',url:'https://www.financialjuice.com/home',published_at:'2026-12-06T05:00:00Z',tickers:['NVDA'],markets:['나스닥100'],issues:['#AI'],keyword:'AI'};
+  const base = {title:'기존 번역 제목',source:'FinancialJuice',category:'속보',url:'https://www.financialjuice.com/home',published_at:new Date(Date.now()-86400000+18000000).toISOString(),tickers:['NVDA'],markets:['나스닥100'],issues:['#AI'],keyword:'AI'};
   const items = cases.map(([title_en],i)=>({...base,title_en,id:i.toString(16).padStart(16,'0')}));
   items.push({...base,id:'ffffffffffffffff',source:'백악관',category:'정책',title_en:'Unmatched official headline'});
   items.push({...base,id:'eeeeeeeeeeeeeeee',source:'개미지티피',category:'지표',title_en:'Unmatched own headline',url:''});
@@ -388,7 +388,7 @@ test('macro feed excludes recurring FinancialJuice tables but preserves actual d
     'ECB leaves interest rates unchanged', 'FX implied volatility jumps after BoJ decision'];
   const items = titles.map((title, i) => ({ id: i.toString(16).padStart(16,'0'), source:'FinancialJuice', category:'속보',
     title, title_en:title, url:'https://www.financialjuice.com/News/'+i,
-    published_at:'2026-12-07T06:00:00Z' }));
+    published_at:new Date(Date.now()-86400000+21600000).toISOString() }));
   items.push({...items[0], id:'ffffffffffffffff', source:'연준'});
   const env = {DATA_R2:{get:async key=>key==='news/stocks/us/MACROFEED.json'
     ? {json:async()=>({ok:true,items})}:null}};
@@ -410,7 +410,7 @@ test('rate probability labels without Decision are excluded in English and Korea
     'Dollar strengthens after jobs data',
     'Currency strength chart shows dollar gains', '달러 강세 지속, 엔화 약세'];
   const items=[...blocked,...kept].map((title,i)=>({id:i.toString(16).padStart(16,'0'),source:'FinancialJuice',category:'속보',title,title_en:title,
-    url:'https://www.financialjuice.com/News/'+i,published_at:'2026-12-07T06:00:00Z'}));
+    url:'https://www.financialjuice.com/News/'+i,published_at:new Date(Date.now()-86400000+21600000).toISOString()}));
   const env={DATA_R2:{get:async key=>key==='news/stocks/us/MACROFEED.json'?{json:async()=>({ok:true,items})}:null}};
   const body=await(await macro({env})).json();
   assert.deepEqual(body.items.map(row=>row.title),kept);
@@ -419,7 +419,7 @@ test('rate probability labels without Decision are excluded in English and Korea
 test('own analyst English company names use existing Kiwoom names, preserving every other field', async () => {
   const {onRequestGet:macro}=await import('../functions/news/macro/us.js');
   const companies=[['RBLX','Roblox','로블록스'],['S','SentinelOne','센티넬원'],['VRT','Vertiv Holdings','버티브 홀딩스'],['CRCL','Circle Internet Group','써클 인터넷 그룹'],['MU','마이크론','마이크론 테크놀로지']];
-  const own=companies.map(([symbol,english],i)=>({id:i.toString(16).padStart(16,'0'),source:'개미지티피',category:'투자의견',title:'모건스탠리 증권사가 '+english+'의 목표주가를 50달러에서 68달러로 36% 올렸다. 투자의견 비중확대는 유지했다.',published_at:'2026-12-07T11:10:41Z',issues:['목표주가 36% 상향'],keyword:'목표가 상향',tickers:[symbol],summary:''}));
+  const own=companies.map(([symbol,english],i)=>({id:i.toString(16).padStart(16,'0'),source:'개미지티피',category:'투자의견',title:'모건스탠리 증권사가 '+english+'의 목표주가를 50달러에서 68달러로 36% 올렸다. 투자의견 비중확대는 유지했다.',published_at:new Date(Date.now()-86400000+40241000).toISOString(),issues:['목표주가 36% 상향'],keyword:'목표가 상향',tickers:[symbol],summary:''}));
   const wire={...own[0],id:'ffffffffffffffff',source:'FinancialJuice',category:'속보',url:'https://www.financialjuice.com/News/test',title_en:'Unmatched title'};
   const other={...own[0],id:'eeeeeeeeeeeeeeee',category:'실적'};
   const env=ranking=>({DATA_R2:{get:async key=>{
@@ -475,7 +475,7 @@ test('Alpaca feed is isolated and opt-in, ignores disabled, expired and duplicat
 
 test('own indicator labels use forecast or previous release, never fabricated forecast', async () => {
   const { onRequestGet: macro } = await import('../functions/news/macro/us.js');
-  const base = {source:'개미지티피', category:'지표', published_at:'2026-12-08T13:30:00Z'};
+  const base = {source:'개미지티피', category:'지표', published_at:new Date(Date.now()-86400000+48600000).toISOString()};
   const rows = [
     {...base,id:'b773bad665c5c994', title:'미국 상품수지는 -1,497억 달러로 발표됐다. 이전(-1,351억 달러)보다 146억 달러(10.8%) 낮아졌다.',issues:['상품수지'],keyword:'상품수지 발표'},
     {...base,id:'d81d86a24af5a30d', title:'미국 무역수지는 -1,203억 달러로 예상(-1,194억 달러)보다 9억 달러(0.8%) 낮았다. 이전(-1,045억 달러)보다 158억 달러(15.1%) 낮아졌다.',issues:['무역수지 -1,203억 달러 예상 하회']},
@@ -490,7 +490,7 @@ test('own indicator labels use forecast or previous release, never fabricated fo
 
 test('own indicator issues retain month-over-month and year-over-year periods', async () => {
   const { onRequestGet: macro } = await import('../functions/news/macro/us.js');
-  const base={source:'개미지티피',category:'지표',published_at:'2026-12-08T13:30:00Z'};
+  const base={source:'개미지티피',category:'지표',published_at:new Date(Date.now()-86400000+48600000).toISOString()};
   const rows=[
     {...base,id:'0123456789abcde3',title:'미국 소비자물가(CPI) (전월비)는 0.3%로 예상(0.2%)보다 0.1%p 높았다.',issues:['소비자물가 예상 상회']},
     {...base,id:'0123456789abcde4',title:'미국 소비자물가(CPI) (전년비)는 2.5%로 예상(2.6%)보다 0.1%p 낮았다.',issues:['소비자물가 예상 하회']},
@@ -506,9 +506,18 @@ test('own indicator issues retain month-over-month and year-over-year periods', 
 test('approved short indicator issue aliases preserve comparison results', async () => {
   const {onRequestGet:macro}=await import('../functions/news/macro/us.js');
   const cases=[["연준 기준금리 결정","금리 결정"],["시간당 평균임금","평균임금"],["경제활동참가율","경제활동률"],["JOLTs 구인건수","JOLTs 구인"],["소비자물가","CPI"],["생산자물가","PPI"],["PCE 물가","PCE"],["필라델피아 연은 제조업지수","필라델피아 제조업"],["뉴욕 엠파이어 제조업지수","뉴욕 제조업"],["댈러스 연은 제조업지수","댈러스 제조업"],["미시간대 소비자심리","미시간 소비심리"],["미시간대 1년 기대인플레이션","1년 기대물가"],["월간 재정수지","재정수지"],["2년물 국채 입찰","2년물 입찰"],["10년물 국채 입찰","10년물 입찰"],["30년물 국채 입찰","30년물 입찰"]];
-  const rows=cases.map(([name],i)=>({id:(i+200).toString(16).padStart(16,'0'),source:'개미지티피',category:'지표',title:'미국 '+name+'은 2%로 예상과 같았다.',issues:[name+' 예상 부합'],published_at:'2026-12-08T13:30:00Z'}));
+  const rows=cases.map(([name],i)=>({id:(i+200).toString(16).padStart(16,'0'),source:'개미지티피',category:'지표',title:'미국 '+name+'은 2%로 예상과 같았다.',issues:[name+' 예상 부합'],published_at:new Date(Date.now()-86400000+48600000).toISOString()}));
   const env={DATA_R2:{get:async key=>({json:async()=>({ok:true,items:key.endsWith('/OWNNEWS.json')?rows:[]})})}};
   const body=await(await macro({env})).json();
   assert.deepEqual(body.items.map(r=>r.issues[0]),cases.map(([,name])=>name+' 예상 부합'));
   assert.deepEqual(body.items.map(r=>r.title),rows.map(r=>r.title));
+});
+
+test('expired stock AI news is never served', async () => {
+  const row = { status: 'ok', symbol: 'NVDA', headline_keyword: 'AI 투자',
+    lines: ['첫 문장.', '두 번째 문장.'] };
+  const result = await (await onRequestGet({ env: env({ ok: true, items: [
+    { ...row, generated_at: 'expired' }, row
+  ] }) })).json();
+  assert.equal(result.items.length, 1);
 });

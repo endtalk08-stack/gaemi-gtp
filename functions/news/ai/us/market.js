@@ -69,7 +69,7 @@ export async function onRequestGet({ env }) {
     if (data?.ok !== true || !Array.isArray(data.items)) throw new Error('invalid_snapshot');
     return Response.json({
       ok: true, generated_at: text(data.generated_at, 40) || null,
-      items: data.items.map(cleanItem).filter(Boolean)
+      items: data.items.map(cleanItem).filter(row => row && Date.parse(row.generated_at) >= Date.now() - 86400000)
     }, { headers: { 'Cache-Control': 'public, max-age=60, s-maxage=60' } });
   } catch (_) {
     return Response.json({ ok: false, error: 'invalid_analysis_snapshot', items: [] }, { status: 502 });
