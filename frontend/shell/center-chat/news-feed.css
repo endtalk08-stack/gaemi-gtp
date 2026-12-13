@@ -10,6 +10,9 @@
 #mainContent.is-news-view > #gaemiCenterNewsFeed { order: 2; }
 #mainContent.is-news-view > #gaemiCenterNewsFeed > .gaemi-center-news-inner { display: none; }
 #mainContent.is-article-view > #gaemiCenterNewsFeed { order: 1; }
+#mainContent.is-article-view > .gaemi-chat-bottom { order: 2; }
+#mainContent.is-chat-home > .gaemi-chat-bottom { display: none !important; }
+#mainHeroView[hidden] { display: none !important; }
 #mainContent > #gaemiCenterNewsFeed[hidden] { display: none !important; }
 #mainContent > #gaemiCenterNewsFeed {
   display: block; flex: 1 1 auto; min-height: 0;
