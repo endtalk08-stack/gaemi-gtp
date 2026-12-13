@@ -9,18 +9,18 @@
   });
   const palette = ['#475569','#315c94','#176b60','#7550a2','#9b3955','#a15c23','#41643d','#3d5780'];
   const markets = [
-    ['100','#2563eb','나스닥100',['nasdaq','NDX','나스닥100','나스닥 100','나스닥100선물','NQ']],
-    ['500','#dc2626','S&P500',['sp500','SPX','S&P500','S&P 500','ES']],
-    ['30','#475569','다우존스',['DJI','다우존스','다우','Dow Jones']],
+    ['NDX','#2563eb','나스닥100',['nasdaq','NDX','나스닥100','나스닥 100','나스닥100선물','NQ']],
+    ['SPX','#dc2626','S&P500',['sp500','SPX','S&P500','S&P 500','ES']],
+    ['DJI','#475569','다우존스',['DJI','다우존스','다우','Dow Jones']],
     ['SOX','#475569','필라델피아 반도체',['sox','SOX','필라델피아 반도체','필라델피아 반도체 지수']],
-    ['₿','#e77d12','비트코인',['btc','BTC','비트코인','BTCUSD','BTC-USD']],
-    ['$','#16845b','달러인덱스',['dxy','DXY','달러','달러인덱스']],
+    ['BTC','#e77d12','비트코인',['btc','BTC','비트코인','BTCUSD','BTC-USD']],
+    ['DXY','#16845b','달러인덱스',['dxy','DXY','달러','달러인덱스']],
     ['WTI','#374151','국제유가',['wti','WTI','WTI 유가','국제유가']],
-    ['Au','#a67c20','금',['gold','GOLD','XAU','XAUUSD','금']],
-    ['10Y','#475569','미국 10년 국채',['us10y','US10Y','미 국채','미국 국채','미국 10년 국채']],
-    ['2Y','#475569','미국 2년 국채',['us02y','US02Y','US2Y','미국 2년 국채']],
+    ['XAU','#a67c20','금',['gold','GOLD','XAU','XAUUSD','금']],
+    ['US10Y','#475569','미국 10년 국채',['us10y','US10Y','미 국채','미국 국채','미국 10년 국채']],
+    ['US02Y','#475569','미국 2년 국채',['us02y','US02Y','US2Y','미국 2년 국채']],
     ['NG','#41643d','천연가스',['NG','천연가스']],
-    ['2000','#7550a2','러셀2000',['RUT','러셀2000','러셀 2000']]
+    ['RUT','#7550a2','러셀2000',['RUT','러셀2000','러셀 2000']]
   ];
   const normalized = value => String(value || '').trim().toUpperCase();
   function stock(symbol) {
@@ -67,9 +67,9 @@
     el.textContent = mark.label;
     Object.assign(el.style,{
       display:'inline-flex', alignItems:'center', justifyContent:'center',
-      minWidth:'34px', width:'auto', paddingInline:'5px', height:'34px', boxSizing:'border-box', borderRadius:'8px',
+      minWidth:'46px', width:'46px', maxWidth:'46px', paddingInline:'3px', height:'23px', boxSizing:'border-box', borderRadius:'4px',
       verticalAlign:'middle', marginInlineEnd:'8px', backgroundColor:mark.color,
-      color:'#fff', fontSize:mark.label.length > 5 ? '8px' : mark.label.length > 4 ? '9px' : '11px',
+      color:'#fff', fontSize:mark.label.length <= 4 ? '11px' : mark.label.length <= 6 ? '10px' : Math.min(9, 55 / mark.label.length) + 'px',
       fontWeight:'700', lineHeight:'1', whiteSpace:'nowrap',
       fontFamily:'inherit'
     });
