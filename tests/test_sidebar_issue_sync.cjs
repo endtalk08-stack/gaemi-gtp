@@ -425,7 +425,7 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   assert.equal(technology.children[0].children.length, 3);
   assert.equal(technology.children[0].children[2].textContent, 'XLK');
   assert.deepEqual(technology.children[1].children.map((tile) => tile.children[0].textContent),
-    ['앤스로픽', '애플', '마이크로소프트', '팔로 알토 네트웍스', '크라우드스트라이크 홀딩스', '오라클', '시스코 시스템즈', '팔란티어']);
+    ['앤스로픽', '애플', '마이크로소프트', '팔로알토', '크라우드스트라이크', '오라클', '시스코', '팔란티어']);
   assert.equal(technology.children[1].children[0].children[1].textContent, '+3.00%');
   assert.deepEqual(technology.children[1].children.map(tile => tile.dataset.industrySymbol),
     ['ANT','AAPL','MSFT','PANW','CRWD','ORCL','CSCO','PLTR']);
@@ -434,7 +434,7 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   const healthcare = rowFor('헬스케어');
   assert.equal(healthcare.children[0].children[1].textContent, '—');
   assert.deepEqual(healthcare.children[1].children.map((tile) => tile.children[0].textContent),
-    ['일라이 릴리', '길리어드', '모더나', '유나이티드헬스 그룹']);
+    ['일라이 릴리', '길리어드', '모더나', '유나이티드헬스']);
   assert.equal(healthcare.children[1].children[0].children[1].textContent, '-1.25%');
   const approvedRows = [
     ['에너지', ['GEV','LNG','XOM','CVX'], ['GEV','LNG']],
@@ -498,8 +498,8 @@ test('featured industries expand only from complete Kiwoom stock lists and reuse
   const rowFor = (name) => app.industryMap.children.find(row =>
     row.children[0]?.children[0]?.textContent === name);
   const names = row => row.children[1].children.map(tile => tile.children[0].textContent).sort();
-  assert.deepEqual(names(rowFor('반도체')), ['AMD','SK하이닉스 ADR','TSMC','마이크론','브로드컴','엔비디아','샌디스크','인텔','마벨 테크놀로지','ASML 홀딩(ADR)','램 리서치','어플라이드 머티어리얼즈'].sort());
-  assert.deepEqual(names(rowFor('정보기술')), ['앤스로픽', '애플', '마이크로소프트', '팔로 알토 네트웍스', '크라우드스트라이크 홀딩스', '오라클', '시스코 시스템즈', '팔란티어'].sort());
+  assert.deepEqual(names(rowFor('반도체')), ['AMD','SK하이닉스','TSMC','마이크론','브로드컴','엔비디아','샌디스크','인텔','마벨','ASML','램리서치','어플라이드'].sort());
+  assert.deepEqual(names(rowFor('정보기술')), ['앤스로픽', '애플', '마이크로소프트', '팔로알토', '크라우드스트라이크', '오라클', '시스코', '팔란티어'].sort());
   assert.match(rowFor('반도체').className, /industry-map-row-featured/);
   assert.match(rowFor('정보기술').className, /industry-map-row-featured/);
   assert.equal(rowFor('헬스케어').children[1].children.length, 4);
@@ -513,7 +513,7 @@ test('featured industries expand only from complete Kiwoom stock lists and reuse
   assert.equal(rowFor('정보기술').children[1].children[3].children[1].textContent, '+9.00%');
   const pending = rowFor('반도체').children[1].children.find(tile => tile.dataset.industrySymbol === 'SNDK');
   assert.equal(pending.children[1].textContent, '+9.00%');
-  const hynix = rowFor('반도체').children[1].children.find(tile => tile.children[0].textContent === 'SK하이닉스 ADR');
+  const hynix = rowFor('반도체').children[1].children.find(tile => tile.children[0].textContent === 'SK하이닉스');
   assert.equal(hynix.children[1].textContent, '+7.50%');
 });
 
@@ -554,7 +554,7 @@ test('industry map consumes fresh Kiwoom websocket quotes for its selected stock
   ]);
   const technology = app.industryMap.children.find((row) => row.children[0]?.children[0]?.textContent === '정보기술');
   assert.deepEqual(technology.children[1].children.map((tile) => tile.children[0].textContent),
-    ['앤스로픽', '애플', '마이크로소프트', '팔로 알토 네트웍스', '크라우드스트라이크 홀딩스', '오라클', '시스코 시스템즈', '팔란티어']);
+    ['앤스로픽', '애플', '마이크로소프트', '팔로알토', '크라우드스트라이크', '오라클', '시스코', '팔란티어']);
   assert.equal(technology.children[1].children[0].children[1].textContent, '+3.00%');
   assert.equal(technology.children[0].children.length, 3);
   assert.equal(technology.children[0].children[2].textContent, 'XLK');
@@ -576,12 +576,12 @@ test('industry stock positions stay fixed in initial trading-value order when re
   const tiles = () => app.industryMap.children.find(row =>
     row.children[0]?.children[0]?.textContent === '정보기술').children[1].children;
   const names = () => tiles().map(tile => tile.children[0].textContent);
-  assert.deepEqual(names(), ['앤스로픽', '애플', '마이크로소프트', '팔로 알토 네트웍스', '크라우드스트라이크 홀딩스', '오라클', '시스코 시스템즈', '팔란티어']);
+  assert.deepEqual(names(), ['앤스로픽', '애플', '마이크로소프트', '팔로알토', '크라우드스트라이크', '오라클', '시스코', '팔란티어']);
   app.industryQuotes([
     { symbol: 'ANT.O', price: 100, change_pct: -20, received_at_ms: 1_000_000, stale: false },
     { symbol: 'MSFT.O', price: 100, change_pct: 25, received_at_ms: 1_000_000, stale: false },
   ]);
-  assert.deepEqual(names(), ['앤스로픽', '애플', '마이크로소프트', '팔로 알토 네트웍스', '크라우드스트라이크 홀딩스', '오라클', '시스코 시스템즈', '팔란티어']);
+  assert.deepEqual(names(), ['앤스로픽', '애플', '마이크로소프트', '팔로알토', '크라우드스트라이크', '오라클', '시스코', '팔란티어']);
   assert.equal(tiles()[0].children[1].textContent, '-20.00%');
   assert.equal(tiles()[2].children[1].textContent, '+25.00%');
 });
