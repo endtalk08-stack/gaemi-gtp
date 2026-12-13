@@ -107,3 +107,28 @@ test('production retains the original UI and runs news search without legacy AI 
   assert.equal(d.querySelector('.us-daily-chart--inline'),null);
   dom.window.close();
 });
+
+test('home News shortcut precedes plugins and opens all-news Chat route, not broadcast', () => {
+  const read = p => fs.readFileSync(path.join(__dirname,'..','frontend',p),'utf8');
+  const dom = new JSDOM(read('index.html'),{url:'https://gaemigtp-main.pages.dev',runScripts:'outside-only'});
+  const w=dom.window,d=w.document;
+  const button=d.getElementById('heroNewsButton');
+  assert.ok(button);
+  assert.equal(button.parentElement.querySelector('button'),button);
+  assert.deepEqual([...button.parentElement.querySelectorAll('button')].map(b=>b.textContent.trim()),['뉴스','플러그인','관심종목','실시간','프로젝트']);
+  w.fetch=()=>assert.fail('shortcut must not fetch AI or quotes');
+  w.GaemiCenterNews={showNews:()=>assert.fail('must not open broadcast')};
+  w.eval(read('shell/center-chat/news-search-controls.js'));
+  w.eval(read('js/news-app.js'));
+  let detail;
+  w.addEventListener('gaemi:news-search',e=>{detail=e.detail;});
+  w.eval(button.getAttribute('onclick'));
+  assert.equal(detail.scope,'all');
+  assert.equal(detail.query,'뉴스');
+  assert.equal(detail.symbol,null);
+  assert.ok(d.getElementById('mainHeroView').classList.contains('hidden'));
+  assert.ok(!d.getElementById('mainContent').classList.contains('is-news-view'));
+  assert.ok(d.getElementById('bottomStockInput'));
+  assert.equal(d.querySelectorAll('[data-center-mode="news"]').length,2);
+  dom.window.close();
+});

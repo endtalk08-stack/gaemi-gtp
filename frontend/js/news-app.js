@@ -31,15 +31,17 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       window.GaemiGTPSidebarHome?.renderRecent?.();
       return true;
     }
-    function requestNews(query, selection = null, { record = true } = {}) {
+    function requestNews(query, selection = null, { record = true, all = false } = {}) {
       query = String(query || '').trim();
       const area = document.getElementById('chatArea');
       if (!query || !area) return false;
       window.GaemiGTPCenterChatSearch?.enterChatWorkspace?.();
       clearTimeout(loadingTimer);
-      activeStock = selection?.name || query;
-      window.GaemiGTPActiveStock = activeStock;
-      session = { id: ++nextId, mode: currentAppMode, stock: activeStock, marketSelection: selection, messages: [{role:'user',kind:'search',text:query}] };
+      if (!all) {
+        activeStock = selection?.name || query;
+        window.GaemiGTPActiveStock = activeStock;
+      }
+      session = { id: ++nextId, mode: currentAppMode, stock: all ? null : activeStock, marketSelection: selection, messages: [{role:'user',kind:'search',text:query}] };
       // Do not discard independent calculator/memo/sketch/fortune widgets.
       for (const node of [...area.children]) {
         if (!node.hasAttribute('data-chat-tool-message')) node.remove();
@@ -84,9 +86,10 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       }
       window.GaemiGTPWorkspaceShellState?.apply?.();
       window.GaemiGTPWorkspaceShellState?.save?.();
-      window.dispatchEvent(new CustomEvent('gaemi:news-search',{detail:{query, name:selection?.name || query, symbol:selection?.symbol || null, market:selection?.market || null}}));
+      window.dispatchEvent(new CustomEvent('gaemi:news-search',{detail:{query, name:all ? null : selection?.name || query, symbol:selection?.symbol || null, market:selection?.market || null, scope:all ? 'all' : 'search'}}));
       return true;
     }
+    function showAllNews() { return requestNews('뉴스', null, {record:false, all:true}); }
     function requestStock(stock, selection = null) { return requestNews(stock,selection); }
     function submitQuestion(query) { return requestNews(query); }
     // Old stored conversations remain intact, but reopening them uses only
@@ -116,7 +119,7 @@ window.addEventListener('resize', () => {
   window.GaemiGTPWorkspaceShellState?.apply?.();
 });
 
-window.GaemiGTPApp = { requestStock, submitQuestion, getChatState, restoreRecentConversation, restoreLastConversation, switchChatMode };
+window.GaemiGTPApp = { showAllNews, requestStock, submitQuestion, getChatState, restoreRecentConversation, restoreLastConversation, switchChatMode };
 
 document.addEventListener("DOMContentLoaded", () => {
   try {
