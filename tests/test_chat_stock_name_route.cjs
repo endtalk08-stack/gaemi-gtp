@@ -230,7 +230,7 @@ test('home News displays only three actual articles with independent original ac
       assert.equal(time.style[key],'inherit');
       assert.equal(date.style[key],'inherit');
     }
-    for (const mark of tags.children) {
+    for (const mark of tags.querySelectorAll('[data-news-tag]')) {
       assert.ok(mark.textContent.startsWith('#'));
       assert.equal(mark.className,'text-[#64748b] dark:text-[#a1a1aa]');
       assert.equal(mark.style.color,'');
