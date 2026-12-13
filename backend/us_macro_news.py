@@ -3,8 +3,8 @@
 FinancialJuice headlines are processed all day only when published within 15 minutes.
 Gemini translates up to ten available wire titles per request and generates their
 headline keywords. Google Cloud Translation handles titles missing a Gemini result.
-Fed RSS, its separate AI workflow, existing filters and deduplication are preserved.
-White House and BEA RSS remain paused.
+Legacy Fed and BEA translated RSS are retired; the independent Fed AI workflow is unchanged.
+White House RSS remains paused until its AI-summary workflow is ready.
 """
 from __future__ import annotations
 
@@ -69,15 +69,13 @@ MARKET = re.compile(
     r"ai|deal|agreement|deregulat\w*|regulat\w*|shutdown|minerals?|rare earth)\b", re.I)
 
 WIRE_CATEGORY = "속보"   # FinancialJuice rows; the rule label is kept as rule_category
-PAUSED_RSS_SOURCES = frozenset({"백악관", "美 경제분석국"})
+RETIRED_RSS_SOURCES = frozenset({"연준", "美 경제분석국"})
+PAUSED_RSS_SOURCES = RETIRED_RSS_SOURCES | {"백악관"}
 
 # (source label, widget category, feed url, rule, add a summary from the page)
-# White House and BEA feeds are paused until their AI-summary workflow is ready.
-# Fed entries use their existing path. FinancialJuice uses Gemini with Google fallback.
+# Only the FinancialJuice translated wire remains active here.
+# The independent Fed AI engine owns Fed official news.
 FEEDS = [
-    ("연준", "연준", "https://www.federalreserve.gov/feeds/press_monetary.xml", "all", True),
-    ("연준", "연준", "https://www.federalreserve.gov/feeds/speeches.xml", "all", False),
-    ("연준", "연준", "https://www.federalreserve.gov/feeds/testimony.xml", "all", False),
     # Every FinancialJuice headline goes to 대분류 속보 (no 소분류).
     ("FinancialJuice", WIRE_CATEGORY, "https://www.financialjuice.com/feed.ashx?xy=rss", "rules", False),
 ]
@@ -752,7 +750,7 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
     state.pop("translate_budget", None)
     items = [row for row in state.get("items") or [] if isinstance(row, dict) and row.get("id")]
     before_filter = len(items)
-    items = [row for row in items if not statistical_post(row) and not local_wire_post(row) and not economic_indicator_release(row) and not corporate_earnings_post(row)]
+    items = [row for row in items if row.get("source") not in RETIRED_RSS_SOURCES and not statistical_post(row) and not local_wire_post(row) and not economic_indicator_release(row) and not corporate_earnings_post(row)]
     removed_wire_posts = before_filter != len(items)
     known = {row["id"] for row in items}
     # An old FinancialJuice row moves to 속보 (its old 소분류 is kept as rule_category).
