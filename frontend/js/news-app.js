@@ -79,19 +79,21 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
             const copy = document.createElement('div');
             copy.className = 'gtp-chat-copy whitespace-pre-wrap break-words';
             copy.style.whiteSpace = 'pre-wrap';
-            if (item.display_time) {
-              const time = document.createElement('time');
-              time.className = 'inline-block whitespace-nowrap text-xs text-[#64748b] dark:text-[#a1a1aa]';
-              time.style.marginInlineEnd = '8px';
-              time.textContent = item.display_time;
-              copy.appendChild(time);
-            }
             const tickerMark = window.GaemiGTPTickerMarks?.create(mark);
             if (tickerMark) copy.appendChild(tickerMark);
             const bodyText = document.createElement('span');
             bodyText.dataset.chatNewsBody = 'true';
             bodyText.textContent = body;
             copy.appendChild(bodyText);
+            if (item.display_time) {
+              const time = document.createElement('time');
+              time.className = 'inline-block whitespace-nowrap text-xs text-[#64748b] dark:text-[#a1a1aa]';
+              time.style.float = 'right';
+              time.style.marginInlineStart = '8px';
+              time.textContent = item.display_time;
+              copy.style.display = 'flow-root';
+              copy.appendChild(time);
+            }
             article.appendChild(copy);
             // The complete article, not each sentence, owns one set of actions.
             window.GaemiGTPFirstReplyActions?.appendFirstReplyActions?.(copy, body, 'news-article', '뉴스');
