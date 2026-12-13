@@ -285,6 +285,8 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
             const copy = document.createElement('div');
             copy.className = 'gtp-chat-copy break-words';
             copy.style.display = 'flow-root';
+            copy.style.textAlign = 'justify';
+            copy.style.textAlignLast = 'start';
             if (date?.clock) {
               const time = document.createElement('time');
               time.dataset.chatNewsTime = 'true';
