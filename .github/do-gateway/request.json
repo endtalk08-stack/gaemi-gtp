@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/check_coindesk_rss_20261213.py",
-  "request_id": "coindesk-rss-check-20261213b",
-  "timeout": 60
+  "path": "ops/do-gateway/check_tv_bitcoin_providers_20261213.py",
+  "request_id": "btc-provider-probe-20261213",
+  "timeout": 110
 }
