@@ -1,5 +1,6 @@
 {
-  "operation": "logs",
-  "unit": "gaemigtp-us-econ-calendar.service",
-  "lines": 100
+  "operation": "run",
+  "path": "ops/do-gateway/verify_bitcoin_schedule_20261213.py",
+  "request_id": "bitcoin-schedule-verify-20261213",
+  "timeout": 60
 }
