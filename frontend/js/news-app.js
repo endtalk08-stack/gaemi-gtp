@@ -63,11 +63,22 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       const sectors = clean(Array.isArray(item.industries) ? item.industries : []);
       return { keywords: keywords.length ? keywords : issues, sectors };
     }
-    function createNewsTags(tags) {
-      if (!tags.keywords.length && !tags.sectors.length) return null;
+    function createNewsTags(tags, marks, main, sub) {
       const row = document.createElement('div');
       row.dataset.chatNewsTags = 'true';
       row.className = 'flex flex-wrap items-center gap-2 mt-3 min-w-0';
+      const markUi = window.GaemiGTPTickerMarks;
+      const badges = [
+        ...marks.map(mark => markUi?.create(mark)),
+        markUi?.create(main, 'main-category'),
+        markUi?.create(sub, 'category')
+      ];
+      for (const badge of badges) {
+        if (!badge) continue;
+        badge.style.marginInlineEnd = '0';
+        badge.style.flexShrink = '0';
+        row.appendChild(badge);
+      }
       for (const [kind, labels] of [['keyword', tags.keywords], ['sector', tags.sectors]]) {
         for (const label of labels) {
           const tag = document.createElement('span');
@@ -83,7 +94,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
           row.appendChild(tag);
         }
       }
-      return row;
+      return row.childElementCount ? row : null;
     }
     // Temporary UI trial: only the home News shortcut shows the newest three
     // articles. Reuse the shared snapshot and existing per-reply actions.
@@ -134,38 +145,25 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
             article = document.createElement('article');
             article.dataset.chatNewsArticle = String(item.id || '');
             article.className = 'w-full min-w-0';
-            const header = document.createElement('div');
-            header.dataset.chatNewsHeader = 'true';
-            header.className = 'flex flex-wrap items-center gap-2 mb-3';
+            // Time and article body share the normal inline text flow.
+            const copy = document.createElement('div');
+            copy.className = 'gtp-chat-copy break-words';
             if (date) {
               const time = document.createElement('time');
               time.className = 'inline-block whitespace-nowrap text-xs text-[#64748b] dark:text-[#a1a1aa]';
+              time.style.verticalAlign = 'middle';
+              time.style.marginInlineEnd = '8px';
               time.textContent = date.label;
               if (date.iso) time.dateTime = date.iso;
-              header.appendChild(time);
+              copy.appendChild(time);
             }
-            const markUi = window.GaemiGTPTickerMarks;
-            const badges = [
-              ...marks.map(mark => markUi?.create(mark)),
-              markUi?.create(main, 'main-category'),
-              markUi?.create(sub, 'category')
-            ];
-            for (const badge of badges) {
-              if (!badge) continue;
-              badge.style.marginInlineEnd = '0';
-              badge.style.flexShrink = '0';
-              header.appendChild(badge);
-            }
-            if (header.childElementCount) article.appendChild(header);
-            const copy = document.createElement('div');
-            copy.className = 'gtp-chat-copy break-words';
             const bodyText = document.createElement('span');
             bodyText.dataset.chatNewsBody = 'true';
             // Join paragraphs for the Chat list only; stored news and reply actions keep original text.
             bodyText.textContent = body.replace(/\s*[\r\n]+\s*/g, ' ');
             copy.appendChild(bodyText);
             article.appendChild(copy);
-            const tagRow = createNewsTags(tags);
+            const tagRow = createNewsTags(tags, marks, main, sub);
             if (tagRow) article.appendChild(tagRow);
             // Existing actions retain the original article text, without metadata.
             window.GaemiGTPFirstReplyActions?.appendFirstReplyActions?.(tagRow || copy, body, 'news-article', '뉴스');
