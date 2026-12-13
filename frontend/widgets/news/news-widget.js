@@ -440,11 +440,17 @@
       .replace(/[\s:：.!。]+$/u, '').trim();
     return bareMetricTitles.some(pattern => pattern.test(title));
   }
+  const normalizeNewsSearch = value => {
+    const raw = String(value || '').trim().toLowerCase();
+    const symbol = raw.replace(/^[$#]/, '').replace(/\.(?:o|n|k)$/i, '').toUpperCase();
+    return ['GOOG','GOOGL','GOOGLE','ALPHABET'].includes(symbol) ? 'alphabet' : raw;
+  };
   function matches(item) {
     // 실적·투자의견 come from our own news; translated ones in these 소분류 are not shown.
     const c=!isBareMetric(item) && !(isForeign(item) && ['실적','투자의견'].includes(subOf(item))) && inCategory(item);
-    const q=query.trim().toLowerCase();
-    return c && (!q || [item.title,item.summary,item.body,item.source,item.category,...(item.tickers||[])].join(' ').toLowerCase().includes(q));
+    const q=normalizeNewsSearch(query);
+    const fields=[item.title,item.summary,item.body,item.source,item.category,...(item.tickers||[])];
+    return c && (!q || fields.map(normalizeNewsSearch).join(' ').includes(q));
   }
   function inCategory(item) {
     if (selected === '전체') return !sub || subOf(item) === sub;
@@ -496,9 +502,9 @@
   // ---- 분석 tab: 개미지티피 articles on the daily US TOP20, shown like any news ----
   const ai = () => window.GaemiGTPUsNewsAi;
   function aiItems() {
-    const q=query.trim().toLowerCase();
+    const q=normalizeNewsSearch(query);
     return (ai()?.newsItems() || []).filter(item => inCategory(item)).filter(item => !q || [item.title,item.body,...item.issues,...item.tickers]
-      .join(' ').toLowerCase().includes(q));
+      .map(normalizeNewsSearch).join(' ').includes(q));
   }
   function renderAiListItem(item) {
     const time=listTimeText(item);
@@ -895,11 +901,12 @@
   let relatedRankingAt = 0;
   let relatedRankingPending = null;
   function relatedSymbol(ticker) {
-    const symbol = String(ticker || '').trim().toUpperCase();
-    return symbol.startsWith('$') ? symbol.slice(1) : symbol;
+    const symbol = String(ticker || '').trim().replace(/^\$/, '').replace(/\.(?:O|N|K)$/i, '').toUpperCase();
+    return symbol === 'GOOG' || symbol === 'GOOGL' ? 'GOOGL' : symbol;
   }
   function relatedStockName(ticker) {
     const symbol = relatedSymbol(ticker);
+    if (symbol === 'GOOGL' || symbol === 'ALPHABET' || symbol === 'GOOGLE') return '알파벳';
     const aiName = ai()?.bySymbol?.().get(symbol)?.name;
     const name = relatedRankingNames.get(symbol) || (typeof aiName === 'string' && /[가-힣]/.test(aiName) ? aiName : '') ||
       (Object.prototype.hasOwnProperty.call(RELATED_STOCK_NAMES,symbol) ? RELATED_STOCK_NAMES[symbol] : '');
@@ -936,7 +943,8 @@
       ? `<div class="gnw-article-body"><h4>기사 본문</h4>${paragraphs.map(p=>`<p>${escape(p).replaceAll('\\n','<br>')}</p>`).join('')}</div>`
       : (!isAiNews && item.summary ? `<div class="gnw-article-body"><p>${escape(item.summary)}</p></div>` : '');
     if ((item.tickers||[]).some(ticker=>!relatedStockName(ticker))) loadRelatedRankingNames();
-    const stockRows=(item.tickers||[]).map(ticker=>{
+    const relatedTickers = [...new Map((item.tickers||[]).map(ticker => [relatedSymbol(ticker), ticker])).values()];
+    const stockRows=relatedTickers.map(ticker=>{
       const active=favoriteTickers.has(ticker);
       const symbol=relatedSymbol(ticker);
       const intro=ai()?.introFor?.(ticker) || item.company_profiles?.[symbol] || '';
