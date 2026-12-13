@@ -30,6 +30,10 @@
     for (const char of ticker) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
     return { label:ticker, color:stockColors[ticker] || palette[hash % palette.length], name:ticker };
   }
+  function newsTicker(value) {
+    const ticker = normalized(value).replace(/^\$/, '').replace(/^US:/, '').replace(/\.(?:O|N|K)$/, '');
+    return ticker === 'GOOG' || ticker === 'GOOGL' ? 'GOOGL' : ticker;
+  }
   function market(value) {
     const key = normalized(value);
     const match = markets.find(row => row[3].some(alias => normalized(alias) === key));
@@ -48,7 +52,7 @@
     const primary = market(item.ai?.asset);
     if (primary) return primary;
     if (group === '종목' || group === '업종') {
-      const tickers = [...new Set((item.tickers || []).map(t => stock(t)?.label).filter(Boolean))];
+      const tickers = [...new Set((item.tickers || []).map(t => stock(newsTicker(t))?.label).filter(Boolean))];
       if (tickers.length === 1) return stock(tickers[0]);
       if (tickers.length > 1) return generic[group];
     }
@@ -65,7 +69,7 @@
     const marks = [];
     if (primary && !['속보','시장','업종','종목'].includes(primary.label)) marks.push(primary);
     for (const ticker of Array.isArray(item.tickers) ? item.tickers : []) {
-      const mark = stock(ticker);
+      const mark = stock(newsTicker(ticker));
       if (mark && !marks.some(existing => existing.label === mark.label)) marks.push(mark);
     }
     return marks;

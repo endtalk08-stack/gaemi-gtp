@@ -47,6 +47,39 @@ test('typed US names and tickers use the trading-value click selection', async (
   }
 });
 
+test('GOOG and GOOGL selections both find the same Alphabet company news', async () => {
+  const read = file => fs.readFileSync(path.join(__dirname, '..', 'frontend', file), 'utf8');
+  async function search(symbol) {
+    const dom = new JSDOM('<body><div id="chatArea"></div></body>',
+      { url: 'https://example.test', runScripts: 'outside-only' });
+    const w = dom.window;
+    w.matchMedia = () => ({ matches: true });
+    const item = {
+      id: 'alphabet-ai-story', title: '알파벳 AI 광고 소식', body: '알파벳의 AI 광고 사업 소식입니다.',
+      display_body: '알파벳의 AI 광고 사업 소식입니다.', published_at: new Date().toISOString(),
+      sort_timestamp: Date.now(), main_category: '종목', display_category: '움직임',
+      tickers: ['$GOOGL'], industries: ['커뮤니케이션'], issues: ['AI 광고 확대'],
+      ai: { symbol: 'GOOGL', name: '알파벳 Class A', industry: '커뮤니케이션' }
+    };
+    w.GaemiGTPNewsWidget = { relatedStockName: ticker => {
+      const value = String(ticker || '').replace(/^\$/, '').replace(/\.(?:O|N|K)$/i, '').toUpperCase();
+      return ['GOOG','GOOGL','ALPHABET','GOOGLE'].includes(value) ? '알파벳' : '';
+    } };
+    w.GaemiGTPNewsData = { getItems: () => [item] };
+    w.GaemiGTPFirstReplyActions = { appendFirstReplyActions() {} };
+    w.eval(read('js/ticker-marks.js'));
+    w.eval(read('js/news-app.js'));
+    w.GaemiGTPApp.requestStock('알파벳', { name: '알파벳', symbol, market: 'us' });
+    await new Promise(resolve => setTimeout(resolve, 430));
+    const articles = [...w.document.querySelectorAll('[data-chat-news-article]')];
+    assert.equal(articles.length, 1, symbol);
+    assert.match(articles[0].textContent, /알파벳의 AI 광고 사업 소식/, symbol);
+    dom.window.close();
+  }
+  await search('GOOG');
+  await search('GOOGL');
+});
+
 test('the live sidebar row supplies price and change like a click', async () => {
   const { calls } = await typeInChat('엔비디아');
   assert.equal(calls[0].selection.price, 152.8);

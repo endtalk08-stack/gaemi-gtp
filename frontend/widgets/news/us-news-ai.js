@@ -102,15 +102,22 @@
   }
   // "$NVDA" or "NVDA" -> saved intro; an article's own third line covers runs before the file existed.
   function introFor(ticker) {
-    const symbol = String(ticker || '').trim().replace(/^\$/, '').toUpperCase();
+    const symbol = normalizeSymbol(ticker);
     if (!symbol) return '';
     if (intros.has(symbol)) return intros.get(symbol);
-    const item = (snapshot?.items || []).find(x => x.symbol === symbol && x.status === 'ok');
+    if (symbol === 'GOOGL' && intros.has('GOOG')) return intros.get('GOOG');
+    const item = stockAnalysisItems().find(x => normalizeSymbol(x.symbol) === symbol);
     return item?.lines?.[2] || '';
   }
 
   function bySymbol() {
-    return new Map((snapshot?.items || []).map(item => [item.symbol, item]));
+    const result = new Map();
+    for (const item of stockAnalysisItems()) {
+      const symbol = normalizeSymbol(item.symbol);
+      result.set(symbol, item);
+      if (symbol === 'GOOGL') result.set('GOOG', item);
+    }
+    return result;
   }
 
   // "장기 공급계약 확대로 6.26% 상승" — the keyword is AI, the number is Kiwoom.
@@ -139,6 +146,7 @@
 
   // Each AI story becomes its own ordinary news item. Its body, not its issue tag, is the display text.
   function asNewsItems(item) {
+    const symbol = normalizeSymbol(item.symbol);
     const legacy = !Array.isArray(item.stories);
     const stories = Array.isArray(item.stories) ? item.stories : [{
       type: item.type === 'news' ? 'issue' : 'reason',
@@ -164,19 +172,19 @@
           }
         });
       return {
-        id: legacy ? 'ai:' + item.symbol : 'ai:' + item.symbol + ':' + story.type + ':' + index,
+        id: legacy ? 'ai:' + symbol : 'ai:' + symbol + ':' + story.type + ':' + index,
         category: '움직임', title: lines[0] || '',
         summary: lines.join('\n'), body: lines.join('\n\n'),
         source: '개미지티피', published_at: item.generated_at || snapshot?.generated_at || '',
         ai_analyzed_at: item.generated_at || snapshot?.generated_at || '', time: '',
-        url: '', tickers: ['$' + item.symbol], issues: [...new Set(related)],
+        url: '', tickers: ['$' + symbol], issues: [...new Set(related)],
         industries: item.industry ? [item.industry] : [], ai: { ...item, story }
       };
     });
   }
 
   function newsItems() {
-    return [...(snapshot?.items || []).filter(item => item.status === 'ok').flatMap(asNewsItems), ...marketNewsItems()];
+    return [...stockAnalysisItems().flatMap(asNewsItems), ...marketNewsItems()];
   }
 
   // Own news (투자의견 / 실적) shows ONE hashtag. A change beats a hold:
@@ -221,7 +229,33 @@
   // AI representative keywords plus own-news tags expire 24 hours after their news time.
   const KEYWORD_WINDOW = 24 * 60 * 60 * 1000;
   const keywordViews = new Map();
-  const normalizeSymbol = value => String(value || '').trim().replace(/^\$/, '').replace(/\.(?:O|N|K)$/, '').toUpperCase();
+  const normalizeSymbol = value => {
+    const symbol = String(value || '').trim().replace(/^\$/, '').replace(/\.(?:O|N|K)$/, '').toUpperCase();
+    return symbol === 'GOOG' ? 'GOOGL' : symbol;
+  };
+  function stockAnalysisItems() {
+    const result = [];
+    let alphabetPosition = -1;
+    for (const item of snapshot?.items || []) {
+      if (item?.status !== 'ok') continue;
+      if (normalizeSymbol(item.symbol) !== 'GOOGL') {
+        result.push(item);
+        continue;
+      }
+      if (alphabetPosition < 0) {
+        alphabetPosition = result.length;
+        result.push(item);
+        continue;
+      }
+      const previous = result[alphabetPosition];
+      const currentTime = Date.parse(item.generated_at) || 0;
+      const previousTime = Date.parse(previous?.generated_at) || 0;
+      const preferCurrent = currentTime > previousTime
+        || (currentTime === previousTime && item.symbol === 'GOOGL' && previous.symbol !== 'GOOGL');
+      if (preferCurrent) result[alphabetPosition] = item;
+    }
+    return result;
+  }
   // Latest source article time of an AI story; the analysis time when it has no sources.
   function storyTime(story, item) {
     if (Number.isFinite(Date.parse(story?.published_at))) return story.published_at;
@@ -233,7 +267,7 @@
   }
   // [{tag, at}] — each keyword with the time of its news.
   function keywordEntriesFor(symbol, now = Date.now()) {
-    const ai = (snapshot?.items || []).filter(item => item.status === 'ok' &&
+    const ai = stockAnalysisItems().filter(item =>
       normalizeSymbol(item.symbol) === normalizeSymbol(symbol)).flatMap(item => {
       const generated = Date.parse(item.generated_at);
       if (!Number.isFinite(generated) || generated > now || now - generated >= KEYWORD_WINDOW) return [];

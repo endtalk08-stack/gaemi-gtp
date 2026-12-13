@@ -38,14 +38,14 @@ const macro = { ok: true, items: [
     url: 'https://www.bea.gov/gdp', published_at: '2026-11-25T13:30:00Z' },
 ] };
 
-async function widget(t, marketSnapshot = snapshot) {
+async function widget(t, marketSnapshot = snapshot, stockSnapshot = snapshot) {
   const dom = new JSDOM('<div data-central-widget-id="news-feed"><section data-gnw-root></section></div>',
     { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   const requested = [];
   w.fetch = async (url) => { requested.push(url);
     return { ok: true, json: async () => (url === '/news/ai/us/profiles' ? intros
-      : url === '/news/macro/us' ? macro : url === '/news/ai/us/market' ? marketSnapshot : snapshot) }; };
+      : url === '/news/macro/us' ? macro : url === '/news/ai/us/market' ? marketSnapshot : stockSnapshot) }; };
   w.eval(read('frontend/widgets/news/us-news-ai.js'));
   w.eval(read('frontend/widgets/news/us-macro-news.js'));
   w.eval(read('frontend/widgets/news/news-widget.js'));
@@ -79,6 +79,42 @@ test('분석 tab sits after 전체 and lists only published articles with their 
   assert.ok(!rows.some(r => /%/.test(r.querySelector('.gnw-title').textContent)));   // no change rate
 });
 
+
+test('GOOG and GOOGL share one AI news item, keyword stream, and related-stock row', async (t) => {
+  const now = Date.now();
+  const alphabet = { ok: true, generated_at: new Date(now).toISOString(), items: [
+    { status: 'ok', symbol: 'GOOG', name: '알파벳 Class C', change_pct: 1.2,
+      generated_at: new Date(now - 1000).toISOString(), industry: '커뮤니케이션',
+      keywords: ['제미나이 광고 확대'], lines: ['알파벳의 AI 광고 소식이에요.', '검색 사업에 반영될 수 있어요.', '알파벳은 구글의 모회사예요.'] },
+    { status: 'ok', symbol: 'GOOGL', name: '알파벳 Class A', change_pct: 1.1,
+      generated_at: new Date(now - 5000).toISOString(), industry: '커뮤니케이션',
+      keywords: ['중복 광고 이슈'], lines: ['이전 알파벳 분석이에요.', '같은 회사의 다른 주식 종류예요.', '알파벳은 구글의 모회사예요.'] }
+  ] };
+  const { root, w } = await widget(t, snapshot, alphabet);
+  const ai = w.GaemiGTPUsNewsAi;
+  const bySymbol = ai.bySymbol();
+  assert.strictEqual(bySymbol.get('GOOG'), bySymbol.get('GOOGL'));
+  assert.equal(ai.newsItems().filter(item => item.ai?.symbol === 'GOOG' || item.ai?.symbol === 'GOOGL').length, 1);
+  assert.deepEqual(Array.from(ai.newsItems().find(item => item.ai?.symbol === 'GOOG' || item.ai?.symbol === 'GOOGL').tickers), ['$GOOGL']);
+  assert.deepEqual(Array.from(ai.keywordsFor('GOOG')), Array.from(ai.keywordsFor('GOOGL')));
+  assert.equal(ai.introFor('GOOG'), ai.introFor('GOOGL'));
+  const rows = [...root.querySelectorAll('.gnw-ai-item')];
+  assert.equal(rows.length, 1);
+  rows[0].click();
+  assert.equal(root.querySelectorAll('.gnw-stock-entry').length, 1);
+  assert.equal(root.querySelector('.gnw-stock-name').textContent, '알파벳');
+  assert.equal(root.querySelector('.gnw-stock-ticker').textContent, 'GOOGL');
+});
+
+test('news ticker marks collapse Alphabet share classes to the canonical GOOGL label', (t) => {
+  const dom = new JSDOM('', { runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  dom.window.eval(read('frontend/js/ticker-marks.js'));
+  const marks = dom.window.GaemiGTPTickerMarks.forNewsList({
+    main_category: '종목', tickers: ['$GOOG', '$GOOGL']
+  });
+  assert.deepEqual(Array.from(marks, mark => mark.label), ['GOOGL']);
+});
 
 test('Alpaca AI news displays only the AI completion time, not the source article time', async (t) => {
   const { root, w } = await widget(t);
