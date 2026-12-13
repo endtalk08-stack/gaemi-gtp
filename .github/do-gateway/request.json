@@ -1,6 +1,6 @@
 {
   "operation": "run",
   "path": "ops/do-gateway/verify_reuters_live_20261213.py",
-  "request_id": "reuters-first-cycle-20261213",
+  "request_id": "reuters-post-trigger-20261213",
   "timeout": 60
 }
