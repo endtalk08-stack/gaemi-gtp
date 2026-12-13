@@ -193,29 +193,28 @@ test('home News displays only three actual articles with independent original ac
   assert.deepEqual(articles().map(a=>a.querySelector('time').textContent),['16:04','16:03','16:02']);
   assert.equal(articles()[0].querySelector('time').dateTime,'2026-12-13T07:04:00.000Z');
   for(const a of articles()){
-    const header=a.querySelector('[data-chat-news-header]');
     const copy=a.querySelector('.gtp-chat-copy');
     const time=a.querySelector('time');
     const bodyNode=copy.querySelector('[data-chat-news-body]');
-    assert.equal(time.parentElement,header);
-    assert.equal(header.firstElementChild,time);
-    assert.equal(header.nextElementSibling,copy);
+    const tags=a.querySelector('[data-chat-news-tags]');
+    assert.equal(a.querySelector('[data-chat-news-header]'),null);
+    assert.equal(time.parentElement,copy);
+    assert.equal(copy.firstElementChild,time);
+    assert.equal(time.nextElementSibling,bodyNode);
+    assert.equal(copy.lastElementChild,bodyNode);
     assert.equal(bodyNode.textContent.includes('\n'),false);
     assert.equal(copy.style.fontSize,'');
-    assert.ok(header.classList.contains('flex-wrap'));
-    const main=header.querySelector('[data-main-category-mark]');
-    assert.ok(main);
-    const sub=header.querySelector('[data-category-mark]');
-    assert.equal(header.lastElementChild,sub||main);
-    for (const mark of header.querySelectorAll('[data-ticker-mark],[data-main-category-mark],[data-category-mark]')) {
+    assert.ok(!copy.className.includes('flex'));
+    assert.equal(copy.nextElementSibling,tags);
+    assert.ok(tags.classList.contains('flex-wrap'));
+    assert.ok(tags.querySelector('[data-main-category-mark]'));
+    for (const mark of tags.querySelectorAll('[data-ticker-mark],[data-main-category-mark],[data-category-mark]')) {
       assert.equal(mark.style.width,'46px');
       assert.equal(mark.style.height,'23px');
       assert.equal(mark.style.borderRadius,'4px');
     }
-    const tags=a.querySelector('[data-chat-news-tags]');
-    if(tags) assert.equal(copy.nextElementSibling,tags);
     assert.deepEqual([...a.querySelectorAll('[data-first-reply-action]')].map(b=>b.dataset.firstReplyAction),['copy','share','read','like','dislike']);
-    assert.equal((tags||copy).nextElementSibling.dataset.replyActions,'news-article');
+    assert.equal(tags.nextElementSibling.dataset.replyActions,'news-article');
   }
   assert.match(read('theme/theme.css'),/--gtp-type-body: 16px/);
   assert.match(read('theme/theme.css'),/@media \(max-width: 640px\)\s*\{\s*:root\s*\{[^}]*--gtp-type-body: 14px/);
@@ -226,7 +225,7 @@ test('home News displays only three actual articles with independent original ac
   assert.deepEqual(articles().map(a=>labels(a,'[data-category-mark]')),[['법률'],['지수'],[]]);
   assert.deepEqual(articles().map(a=>labels(a,'[data-news-tag="keyword"]')),[['증권 집단소송'],['금리 우려'],[]]);
   assert.deepEqual(articles().map(a=>labels(a,'[data-news-tag="sector"]')),[['소프트웨어'],[],[]]);
-  assert.equal(articles()[2].querySelector('[data-chat-news-tags]'),null);
+  assert.deepEqual(articles().map(a=>labels(a,'[data-chat-news-tags] > span')),[['NVDA','AAPL','종목','법률','증권 집단소송','소프트웨어'],['NDX','시장','지수','금리 우려'],['속보']]);
   assert.equal(articles()[0].querySelector('[data-ticker-mark]').style.backgroundColor,'rgb(84, 139, 22)');
   assert.equal(articles()[0].querySelector('[data-main-category-mark]').style.backgroundColor,'rgb(71, 85, 105)');
   assert.equal(articles()[0].querySelector('[data-category-mark]').style.backgroundColor,'rgb(112, 75, 150)');
@@ -248,6 +247,8 @@ test('home News displays only three actual articles with independent original ac
   rows=[newItem,...rows];
   w.GaemiGTPNewsData.notify();
   assert.deepEqual(articles().map(body),[newItem,first,second].map(flat));
+  assert.equal(articles()[0].querySelector('[data-chat-news-tags]'),null);
+  assert.equal(articles()[0].querySelector('.gtp-chat-copy').nextElementSibling.dataset.replyActions,'news-article');
   assert.equal(articles()[2],secondNode,'unchanged article and actions must survive refresh');
   assert.equal(action(secondNode,'like').getAttribute('aria-pressed'),'true');
   rows=[];w.GaemiGTPNewsData.notify();
