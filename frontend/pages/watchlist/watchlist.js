@@ -51,7 +51,7 @@
       <section class="context-sidebar-section" aria-label="관심종목">
         <div class="context-sidebar-section-head">
           <div class="context-sidebar-section-title">관심종목</div>
-          <button type="button" class="context-sidebar-section-action" onclick="focusStockInput()" title="종목 검색으로 추가">+ 추가</button>
+          <button type="button" class="context-sidebar-section-action" disabled title="뉴스 검색 기능 준비 중">+ 추가</button>
         </div>
         ${stockList}
       </section>
