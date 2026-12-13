@@ -30,13 +30,13 @@ def text_of(v):
     if isinstance(v,str):return clean(v)
     if isinstance(v,list):return " ".join(t for x in v if (t:=text_of(x)))
     if isinstance(v,dict):
-        return " ".join(t for k in ("text","children","paragraphs","content","body","value") if k in v and (t:=text_of(v[k])))
+        return " ".join(t for k in ("text","children","paragraphs","content","body","value","description","data","params") if k in v and (t:=text_of(v[k])))
     return ""
 def body_of(d):
     if not isinstance(d,dict):return ""
     opts=[]
     for k,v in d.items():
-        if k.lower() in ("body","content","text","articlebody","article_body","text_ast","description","summary","paragraphs","story","article","data"):
+        if k.lower() in ("body","content","text","articlebody","article_body","text_ast","astdescription","shortdescription","description","summary","paragraphs","story","article","data"):
             if isinstance(v,dict) and k.lower() in ("story","article","data"):
                 opts.append(body_of(v))
             else:opts.append(text_of(v))
@@ -62,6 +62,8 @@ def main():
     log("REUTERS_LIST",{"list_requests":1,"all":len(rows),"reuters":len(reuters),"selected":len(candidates),"total_available":d.get("total_available"),"has_more":d.get("has_more"),"last24h_reuters":sum(recent(r) for r in reuters),"last24h_selected":sum(recent(r) for r,c in candidates),"dates":dict(dates),"category_counts":dict(collections.Counter(c for r,c in candidates)),"sample":[{"title":r.get("title"),"category":c,"date":dt.datetime.fromtimestamp(r["published"],KST).isoformat()} for r,c in candidates[:12]]})
     # Choose three distinct categories if possible; older candidates may be sampled for token measurement.
     chosen=[]; cats=set(); titles=set()
+    # Prefer actual market-wide stories, rather than individual-company headlines.
+    candidates.sort(key=lambda rc: (not bool(re.search(r"\b(?:US Senate passes stopgap|US stocks end|Dollar heads|Nasdaq, S&P 500 end)\b",str(rc[0].get("title","")),re.I)), -rc[0]["published"]))
     for distinct in (True,False):
         for r,c in candidates:
             title=str(r.get("title") or "")
@@ -77,7 +79,7 @@ def main():
             raw=get("/"+urllib.parse.quote(str(r["id"]),safe=""))
             data=raw.get("data") or {}
             body=body_of(data)
-            info.update(detail_keys=list(data) if isinstance(data,dict) else [],body_chars=len(body))
+            info.update(detail_keys=list(data) if isinstance(data,dict) else [],body_chars=len(body),ast_chars=len(text_of(data.get("astDescription"))),short_chars=len(text_of(data.get("shortDescription"))))
             # Never substitute a headline for an unavailable article.
             if not body or len(body)<100 or body==clean(str(r.get("title",""))):
                 log("REUTERS_DETAIL_UNAVAILABLE",info);continue
