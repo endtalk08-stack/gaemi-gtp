@@ -177,23 +177,29 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
     }
     // Search the existing normalized snapshot, never an AI or price endpoint.
     const searchNorm = value => String(value ?? '').normalize('NFKC').trim().toLowerCase().replace(/^[$#]+/, '').replace(/\s+/g, '');
+    const companySearchSymbol = value => {
+      const symbol = String(value ?? '').normalize('NFKC').trim().replace(/^[$#]+/, '')
+        .replace(/\.(?:O|N|K)$/i, '').toUpperCase();
+      return ['GOOG','GOOGL','GOOGLE','ALPHABET'].includes(symbol) ? 'ALPHABET' : searchNorm(value);
+    };
     function findNews(rows, query, selection) {
       const term = searchNorm(query);
+      const symbolTerm = companySearchSymbol(query);
       if (!term) return [];
       const ui = window.GaemiGTPTickerMarks;
       const knownName = symbol => window.GaemiGTPNewsWidget?.relatedStockName?.(symbol) || '';
       const symbolsFor = item => [...new Set([
         ...(Array.isArray(item.tickers) ? item.tickers : []),
         item.ai?.symbol, ...(ui?.forNewsList(item) || []).map(mark=>mark.label)
-      ].map(searchNorm).filter(Boolean))];
+      ].map(companySearchSymbol).filter(Boolean))];
       const symbols = new Set();
-      if (selection?.symbol) symbols.add(searchNorm(selection.symbol));
+      if (selection?.symbol) symbols.add(companySearchSymbol(selection.symbol));
       // Exact ticker/name match avoids NOW, AI and other short symbols matching arbitrary prose.
-      if (knownName(query)) symbols.add(term);
+      if (knownName(query)) symbols.add(symbolTerm);
       for (const item of rows) {
         for (const symbol of symbolsFor(item)) {
-          if (symbol === term || searchNorm(knownName(symbol)) === term ||
-              (searchNorm(item.ai?.symbol) === symbol && searchNorm(item.ai?.name) === term)) symbols.add(symbol);
+          if (symbol === symbolTerm || searchNorm(knownName(symbol)) === term ||
+              (companySearchSymbol(item.ai?.symbol) === symbol && searchNorm(item.ai?.name) === term)) symbols.add(symbol);
         }
       }
       const matched = rows.filter(item => {
