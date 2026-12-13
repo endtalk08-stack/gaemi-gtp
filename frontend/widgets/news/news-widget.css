@@ -266,5 +266,4 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 .gnw-stock-ticker { flex:0 0 auto; color:var(--gtp-muted); font-size:12px; line-height:18px; font-weight:400; white-space:nowrap; }
 
 /* Market own news: show the blank line between the two existing sentences. */
-.gnw-list-heading .gnw-title.gnw-market-paragraphs,
 .gnw-detail-title.gnw-market-paragraphs { white-space:pre-wrap; }
