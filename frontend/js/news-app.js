@@ -48,10 +48,11 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         for (const item of rows || []) {
           const body = String(item.display_body || item.body || item.summary || item.title || '').trim();
           if (!body) continue;
-          const key = JSON.stringify([item.id, item.sort_timestamp, body, item.display_time]);
+          const mark = window.GaemiGTPTickerMarks?.forNews(item) || null;
+          const key = JSON.stringify([item.id, item.sort_timestamp, body, item.display_time, mark]);
           if (seen.has(key)) continue;
           seen.add(key);
-          latest.push({ item, body, key });
+          latest.push({ item, body, key, mark });
           if (latest.length === 3) break;
         }
         if (!latest.length) {
@@ -69,7 +70,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         for (const [key, node] of entries) {
           if (!seen.has(key)) { node.remove(); entries.delete(key); }
         }
-        latest.forEach(({ item, body, key }, index) => {
+        latest.forEach(({ item, body, key, mark }, index) => {
           let article = entries.get(key);
           if (!article) {
             article = document.createElement('article');
@@ -85,6 +86,8 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
               time.textContent = item.display_time;
               copy.appendChild(time);
             }
+            const tickerMark = window.GaemiGTPTickerMarks?.create(mark);
+            if (tickerMark) copy.appendChild(tickerMark);
             const bodyText = document.createElement('span');
             bodyText.dataset.chatNewsBody = 'true';
             bodyText.textContent = body;
