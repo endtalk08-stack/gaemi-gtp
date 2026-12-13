@@ -193,10 +193,14 @@ test('home News displays only three actual articles with independent original ac
   for(const a of articles()){
     const time=a.querySelector('time');
     assert.equal(time.parentElement,a.querySelector('.gtp-chat-copy'));
-    assert.equal(time.nextElementSibling,a.querySelector('[data-ticker-mark]'));
-    assert.equal(time.nextElementSibling.nextElementSibling,a.querySelector('[data-chat-news-body]'));
+    assert.equal(a.querySelector('[data-ticker-mark]').nextElementSibling,a.querySelector('[data-chat-news-body]'));
+    assert.equal(a.querySelector('[data-chat-news-body]').nextElementSibling,time);
+    assert.equal(time.nextElementSibling,null);
     assert.ok(time.classList.contains('inline-block'));
-    assert.equal(time.style.marginInlineEnd,'8px');
+    assert.equal(time.style.float,'right');
+    assert.equal(time.style.marginInlineStart,'8px');
+    assert.equal(a.querySelector('[data-ticker-mark]').style.height,'34px');
+    assert.equal(a.querySelector('[data-ticker-mark]').style.borderRadius,'8px');
     assert.deepEqual([...a.querySelectorAll('[data-first-reply-action]')].map(b=>b.dataset.firstReplyAction),['copy','share','read','like','dislike']);
     assert.equal(a.querySelector('.gtp-chat-copy').nextElementSibling.dataset.replyActions,'news-article');
   }
