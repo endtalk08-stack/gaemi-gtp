@@ -24,6 +24,8 @@ RULES=[
 ]
 def category(title):
     if re.search(EXCLUDE,title,re.I):return None
+    if re.match(r"(?:US Treasury yields|US bond yields|Fed[\'’]s|NY Fed|Federal Reserve|ECB|Bank of Japan)\b",title,re.I) and re.search(r"\b(?:yield|yields|rate|rates|hike|hikes|cut|cuts|purchases|dot plot)\b",title,re.I):return "금리"
+    if re.match(r"(?:Dollar|US dollar|Yen|Euro|Sterling|Yuan)\b",title,re.I) and re.search(r"\b(?:gain|gains|rise|rises|fall|falls|strengthens?|weakens?|slips?|rate outlook|higher|lower|weekly)\b",title,re.I):return "국제"
     return next((name for name,p in RULES if re.search(p,title,re.I)),None)
 def event_key(title):
     t=clean(title).lower()
@@ -125,11 +127,12 @@ def _run(now,path,list_fetcher,detail_fetcher,analyzer,uploader):
             body=text_of(d.get("astDescription"))
             if str(d.get("id") or "")!=r["nid"] or clean(d.get("title")).casefold()!=r["title"].casefold() or len(body)<100 or len(body)>MAX_BODY_CHARS:continue
             story=str(d.get("storyPath") or "")
-            if not story.startswith("/news/") or story.startswith("//"):continue
+            if not story.startswith("/news/") or story.startswith("//") or "\\" in story:continue
             r.update(body=body,url="https://www.tradingview.com"+story)
             # Conservative upper bound for input bytes + schema overhead + output cap.
             reserve=len(body.encode("utf-8"))+len(r["title"].encode("utf-8"))+2800
-            if state["tokens"]+reserve>DAILY_TOKENS:break
+            if state["tokens"]+reserve>DAILY_TOKENS:
+                state["tokens"]=DAILY_TOKENS;write_state(state,path);break
             state["tokens"]+=reserve;write_state(state,path)
             outputs,usage=analyzer([r])
             used=usage.get("total_tokens")
