@@ -1,0 +1,21 @@
+[Unit]
+Description=gaemiGTP independent Reuters market own news
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=gaemigtp-news
+Group=gaemigtp-news
+EnvironmentFile=/var/lib/gaemigtp-news/r2.env
+EnvironmentFile=-/etc/gaemigtp/news-worker.env
+EnvironmentFile=-/var/lib/gaemigtp-news/tradingview.env
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=/opt/gaemigtp-news/app
+ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_reuters_own_news
+TimeoutStartSec=150
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/gaemigtp-news
