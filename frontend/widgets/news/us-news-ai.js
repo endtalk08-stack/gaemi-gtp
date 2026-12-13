@@ -230,8 +230,9 @@
   const KEYWORD_WINDOW = 24 * 60 * 60 * 1000;
   const keywordViews = new Map();
   const normalizeSymbol = value => {
-    const symbol = String(value || '').trim().replace(/^\$/, '').replace(/\.(?:O|N|K)$/, '').toUpperCase();
-    return symbol === 'GOOG' ? 'GOOGL' : symbol;
+    const symbol = String(value || '').trim().replace(/^\$/, '')
+      .replace(/^US:/i, '').replace(/\.(?:O|N|K)$/i, '').toUpperCase();
+    return symbol === 'GOOG' || symbol === 'GOOGL' ? 'GOOGL' : symbol;
   };
   function stockAnalysisItems() {
     const result = [];

@@ -16,7 +16,17 @@ class Element {
     this.dataset = {};
     this.children = [];
     this.listeners = {};
-    this.classList = { toggle() {}, add() {}, remove() {} };
+    this.classList = {
+      values: () => String(this.className || '').split(/\s+/).filter(Boolean),
+      contains: name => this.classList.values().includes(name),
+      add: (...names) => { this.className = [...new Set([...this.classList.values(), ...names])].join(' '); },
+      remove: (...names) => { this.className = this.classList.values().filter(name => !names.includes(name)).join(' '); },
+      toggle: (name, force) => {
+        const shouldAdd = force === undefined ? !this.classList.contains(name) : Boolean(force);
+        if (shouldAdd) this.classList.add(name); else this.classList.remove(name);
+        return shouldAdd;
+      }
+    };
     this.animations = [];
     this.style = {};
     this.hidden = false;
@@ -49,6 +59,14 @@ class Element {
     child.parentElement = this;
     return child;
   }
+  replaceWith(...nodes) {
+    const parent = this.parentElement;
+    if (!parent) return;
+    const index = parent.children.indexOf(this);
+    parent.children.splice(index, 1, ...nodes);
+    this.parentElement = null;
+    nodes.forEach(node => { node.parentElement = parent; });
+  }
   focus() {}
   replaceChildren(...nodes) {
     this.children.forEach((node) => { if (node.parentElement === this) node.parentElement = null; });
@@ -72,21 +90,37 @@ class Element {
     if (selector === ':scope > button[data-original-index]') {
       return this.children.filter((item) => item.tagName === 'button' && 'originalIndex' in item.dataset);
     }
-    return [];
+    const classMatch = selector.match(/^\.([a-z0-9_-]+)(?:\[data-([a-z0-9_-]+)\])?$/i);
+    if (!classMatch) return [];
+    const [, className, dataName] = classMatch;
+    const dataKey = dataName ? dataName.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase()) : '';
+    const found = [];
+    const visit = node => {
+      for (const child of node.children || []) {
+        if (child.classList?.contains(className) && (!dataKey || Object.prototype.hasOwnProperty.call(child.dataset, dataKey))) {
+          found.push(child);
+        }
+        visit(child);
+      }
+    };
+    visit(this);
+    return found;
   }
   querySelector(selector) {
     const key = selector === '[data-market-rank]' ? 'marketRank' :
       selector === '[data-stock-issue]' ? 'stockIssue' : null;
-    if (!key) return null;
-    const search = (node) => {
-      if (node.dataset[key]) return node;
-      for (const child of node.children) {
-        const found = search(child);
-        if (found) return found;
-      }
-      return null;
-    };
-    return search(this);
+    if (key) {
+      const search = (node) => {
+        if (node.dataset[key]) return node;
+        for (const child of node.children) {
+          const found = search(child);
+          if (found) return found;
+        }
+        return null;
+      };
+      return search(this);
+    }
+    return this.querySelectorAll(selector)[0] || null;
   }
 }
 
@@ -327,7 +361,18 @@ test('GOOG and GOOGL appear as one Alphabet trading-value row without merging th
 });
 
 test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never TOP20', async () => {
-  const app = setup();
+  const aiCalls = [];
+  const app = setup({ newsAi: {
+    load: async () => {},
+    keywordsFor: symbol => {
+      aiCalls.push(['keywords', symbol]);
+      return symbol === 'GOOGL' ? ['제미나이 광고 확대'] : [];
+    },
+    renderKeyword: (element, symbol) => {
+      aiCalls.push(['render', symbol]);
+      element.textContent = '제미나이 광고 확대';
+    }
+  } });
   await flush();
   const callsBeforeTab = app.calls.length;
   app.industryTab.click();
@@ -360,7 +405,7 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   assert.equal(healthcare.children[1].children[0].children[1].textContent, '-1.25%');
   const approvedRows = [
     ['에너지', ['GEV','LNG','XOM','CVX'], ['GEV','LNG']],
-    ['커뮤니케이션', ['SPCX','META','GOOGL','APP'], ['APP']],
+    ['커뮤니케이션', ['SPCX','META','GOOG','APP'], ['APP']],
     ['금융', ['JPM','V','BRKB','MA'], ['V','MA']],
     ['필수소비재', ['WMT','COST','KO','PEP'], ['WMT']],
     ['산업재', ['BE','UBER','CAT','VRT'], ['VRT']],
@@ -373,6 +418,16 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
       assert.equal(tiles.find(tile => tile.dataset.industrySymbol === symbol).children[1].textContent, '—');
     }
   }
+  const communication = rowFor('커뮤니케이션');
+  const alphabetCell = communication.children[1].children.find(tile => tile.dataset.industrySymbol === 'GOOG');
+  assert.ok(alphabetCell, 'the industry roster must match the GOOG Class C source row to the approved Alphabet company slot');
+  assert.equal(alphabetCell.dataset.industryNewsSymbol, 'GOOGL');
+  const alphabetTile = alphabetCell.classList.contains('industry-map-stock-cell-with-issue')
+    ? alphabetCell.children[0] : alphabetCell;
+  assert.equal(alphabetTile.children[0].textContent, '알파벳');
+  assert.ok(aiCalls.some(([kind, symbol]) => kind === 'render' && symbol === 'GOOGL'),
+    'a GOOG/Class C AI news item must be rendered against the unified Alphabet keyword identity');
+  assert.equal(alphabetCell.children[1]?.textContent, '제미나이 광고 확대');
   const allTiles = app.industryMap.children.flatMap(row => row.children[1].children);
   assert.equal(allTiles.length, 52);
   assert.equal(new Set(allTiles.map(tile => tile.dataset.industrySymbol)).size, 52);
@@ -789,8 +844,9 @@ test('market list keeps readable original font sizes', () => {
 test('industry map reuses shared AI news and expands only rows with stories', () => {
   assert.ok(sidebarSource.includes('const applyIndustryMapAiNews = (list) =>'));
   assert.ok(sidebarSource.includes('window.GaemiGTPUsNewsAi'));
-  assert.ok(sidebarSource.includes('loader.keywordsFor(symbol)'));
-  assert.ok(sidebarSource.includes('loader.renderKeyword(issue, symbol)'));
+  assert.ok(sidebarSource.includes('const newsSymbol = canonicalCompanyTicker(symbol) || symbol'));
+  assert.ok(sidebarSource.includes('loader.keywordsFor(newsSymbol)'));
+  assert.ok(sidebarSource.includes('loader.renderKeyword(issue, newsSymbol)'));
   assert.ok(sidebarSource.includes('gaemi:us-news-ai'));
   assert.ok(sidebarSource.includes("row.classList.toggle('industry-map-row-has-news'"));
   // A keyword expands only the stock cards sharing its visual row.

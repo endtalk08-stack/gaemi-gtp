@@ -97,6 +97,17 @@ test('GOOG and GOOGL share one AI news item, keyword stream, and related-stock r
   assert.equal(ai.newsItems().filter(item => item.ai?.symbol === 'GOOG' || item.ai?.symbol === 'GOOGL').length, 1);
   assert.deepEqual(Array.from(ai.newsItems().find(item => item.ai?.symbol === 'GOOG' || item.ai?.symbol === 'GOOGL').tickers), ['$GOOGL']);
   assert.deepEqual(Array.from(ai.keywordsFor('GOOG')), Array.from(ai.keywordsFor('GOOGL')));
+  assert.ok(Array.from(ai.keywordsFor('GOOGL')).includes('제미나이 광고 확대'),
+    'an AI analysis stored under Alphabet Class C must supply the company-level keyword');
+  w.GaemiGTPUsMacroNews = { rows: () => [{
+    source: '개미지티피', category: '움직임', tickers: ['$GOOG.O'],
+    published_at: new Date(now - 2000).toISOString(), keyword: '알파벳 C 자체뉴스 키워드'
+  }] };
+  const companyKeywords = Array.from(ai.keywordsFor('GOOGL'));
+  assert.ok(companyKeywords.includes('알파벳 C 자체뉴스 키워드'),
+    'an own stock-news keyword tagged GOOG/Class C must join the same Alphabet keyword stream');
+  assert.deepEqual(Array.from(ai.keywordsFor('US:GOOG.O')), companyKeywords,
+    'US-prefixed and exchange-suffixed Class C tickers resolve to the same company');
   assert.equal(ai.introFor('GOOG'), ai.introFor('GOOGL'));
   const rows = [...root.querySelectorAll('.gnw-ai-item')];
   assert.equal(rows.length, 1);
