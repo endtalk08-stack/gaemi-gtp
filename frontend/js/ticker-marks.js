@@ -59,6 +59,23 @@
     }
     return generic[group] || null;
   }
+  // The list preview can display multiple explicitly supplied related symbols.
+  function forNewsList(item) {
+    const primary = forNews(item);
+    const marks = [];
+    if (primary && !['속보','시장','업종','종목'].includes(primary.label)) marks.push(primary);
+    for (const ticker of Array.isArray(item.tickers) ? item.tickers : []) {
+      const mark = stock(ticker);
+      if (mark && !marks.some(existing => existing.label === mark.label)) marks.push(mark);
+    }
+    return marks;
+  }
+  const mainColors = Object.freeze({속보:'#b91c1c', 시장:'#315c94', 업종:'#176b60', 종목:'#475569'});
+  function forMainCategory(item) {
+    const label = item.main_category;
+    return Object.prototype.hasOwnProperty.call(mainColors, label)
+      ? {label, color:mainColors[label], name:label} : null;
+  }
   // Existing article classifications only: no new AI classification or source rules.
   const categoryColors = Object.freeze({
     속보:'#b23b42', 시장:'#42679c', 업종:'#287b70', 종목:'#636675',
@@ -76,7 +93,8 @@
   function create(mark, kind = 'ticker') {
     if (!mark) return null;
     const el = document.createElement('span');
-    if (kind === 'category') el.dataset.categoryMark = mark.label;
+    if (kind === 'main-category') el.dataset.mainCategoryMark = mark.label;
+    else if (kind === 'category') el.dataset.categoryMark = mark.label;
     else el.dataset.tickerMark = mark.label;
     el.title = mark.name;
     el.textContent = mark.label;
@@ -84,11 +102,11 @@
       display:'inline-flex', alignItems:'center', justifyContent:'center',
       minWidth:'46px', width:'46px', maxWidth:'46px', paddingInline:'3px', height:'23px', boxSizing:'border-box', borderRadius:'4px',
       verticalAlign:'middle', marginInlineEnd:'8px', backgroundColor:mark.color,
-      color:'#fff', fontSize:kind === 'category' && /[가-힣]/.test(mark.label) ? (mark.label.length <= 3 ? '11px' : mark.label.length === 4 ? '10px' : '8px') : mark.label.length <= 4 ? '11px' : mark.label.length <= 6 ? '10px' : Math.min(9, 55 / mark.label.length) + 'px',
+      color:'#fff', fontSize:kind !== 'ticker' && /[가-힣]/.test(mark.label) ? (mark.label.length <= 3 ? '11px' : mark.label.length === 4 ? '10px' : '8px') : mark.label.length <= 4 ? '11px' : mark.label.length <= 6 ? '10px' : Math.min(9, 55 / mark.label.length) + 'px',
       fontWeight:'700', lineHeight:'1', whiteSpace:'nowrap',
       fontFamily:'inherit'
     });
     return el;
   }
-  window.GaemiGTPTickerMarks = Object.freeze({stock,market,forNews,forCategory,create});
+  window.GaemiGTPTickerMarks = Object.freeze({stock,market,forNews,forNewsList,forMainCategory,forCategory,create});
 }());
