@@ -1,5 +1,6 @@
 {
-  "operation": "deploy",
-  "path": "backend/us_macro_news.py",
-  "target": "backend/us_macro_news.py"
+  "operation": "run",
+  "path": "ops/do-gateway/test_fed_keyword_only_20261213.py",
+  "request_id": "fed-keyword-only-20261213",
+  "timeout": 120
 }
