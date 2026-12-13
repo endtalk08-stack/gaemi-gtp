@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="theme/theme.css?v=20261005-header-system-v1">
   <link rel="stylesheet" href="css/app.css?v=20261202-equal-sidebar-width-v1">
   <link rel="stylesheet" href="css/chat-tools.css?v=20261009-low-high-range-v1">
-  <link rel="stylesheet" href="shell/center-chat/news-feed.css?v=20261125-hide-scrollbar-v1">
+  <link rel="stylesheet" href="shell/center-chat/news-feed.css?v=20261213-restore-switch-v1">
   <link rel="stylesheet" href="css/stock-calculator.css?v=20261005-v4">
   <link rel="stylesheet" href="css/memo-pad.css?v=20261005-v2">
   <link rel="stylesheet" href="css/sketch-pad.css?v=20261005-v1">
@@ -171,6 +171,7 @@
 
   <!-- News-only center. Legacy chat UI is no longer mounted. -->
     <header class="gaemi-app-header gaemi-chat-top relative flex items-center justify-between shrink-0 z-10">
+      <nav class="gaemi-center-mode-nav absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 flex items-center gap-1 rounded-full bg-[#e9ebef] p-1 dark:bg-[#25262b]" aria-label="메인 화면"><button type="button" data-center-mode="news" onclick="window.GaemiCenterNews?.showNews()" aria-current="page"><span>News</span></button><button type="button" data-center-mode="chat" onclick="window.GaemiCenterNews?.showChat()">Chat</button></nav>
 
       <div class="flex items-center gap-3">
         <button type="button" data-left-sidebar-toggle data-left-sidebar-top="workspace" class="icon-hit text-[#64748b] dark:text-[#a1a1aa] hover:text-[#0f172a] gtp-dark-hover-text rounded-full cursor-pointer" aria-label="왼쪽 사이드바 열기"><i data-lucide="panel-left" class="w-5 h-5"></i></button>
@@ -240,9 +241,9 @@
   </div>
 
 
-  <script src="shell/workspace-state.js?v=20261125-sidebar-center-restore-v2"></script>
+  <script src="shell/workspace-state.js?v=20261213-restore-switch-v1"></script>
   <script src="shell/workspace-shell-state.js?v=20261201-embedded-market-v1"></script>
-  <script src="shell/workspace-initializer.js?v=20261213-news-only-stage2-v1"></script>
+  <script src="shell/workspace-initializer.js?v=20261213-restore-switch-v1"></script>
   <script src="shell/right-panel/right-panel.js?v=20261209-fluid-workspace-v1"></script>
   <script src="shell/left-panel/left-panel-resizer.js?v=20261209-fluid-workspace-v1"></script>
   <script src="shell/left-context-sidebar/context-sidebar.js?v=20260927-sidebar-home"></script>
@@ -274,6 +275,6 @@
   <script src="js/external-link-modal.js?v=20260930-chat-split-v1"></script>
   <script src="shell/center-chat/news-selection.js?v=20261213-news-only-stage2-v1"></script>
   <script src="shell/workspace-startup.js?v=20261213-news-only-stage2-v1"></script>
-  <script src="shell/center-chat/news-feed.js?v=20261213-news-only-stage2-v1"></script>
+  <script src="shell/center-chat/news-feed.js?v=20261213-restore-switch-v1"></script>
 </body>
 </html>
