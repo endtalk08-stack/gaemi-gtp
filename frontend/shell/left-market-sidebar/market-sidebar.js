@@ -13,6 +13,35 @@
     return /^[A-Z0-9]+(?:\.[A-Z])?$/.test(ticker) ? ticker : '';
   }
 
+  function collapseAlphabetShareClasses(rows) {
+    const output = [];
+    const positions = new Map();
+    (Array.isArray(rows) ? rows : []).forEach((row, index) => {
+      const ticker = canonicalMarkTicker(row?.symbol);
+      if (ticker !== 'GOOG' && ticker !== 'GOOGL') {
+        output.push(row);
+        return;
+      }
+      const key = 'US:ALPHABET';
+      const rank = Number.isFinite(Number(row.rank)) && Number(row.rank) > 0 ? Number(row.rank) : index + 1;
+      const position = positions.get(key);
+      if (position === undefined) {
+        positions.set(key, output.length);
+        output.push({ ...row, name: '알파벳', company_key: key, display_ticker: 'GOOGL', rank });
+        return;
+      }
+      const previous = output[position];
+      const previousRank = Number.isFinite(Number(previous.rank)) && Number(previous.rank) > 0
+        ? Number(previous.rank) : rank;
+      const representative = rank < previousRank ? row : previous;
+      output[position] = {
+        ...representative, name: '알파벳', company_key: key,
+        display_ticker: 'GOOGL', rank: Math.min(previousRank, rank)
+      };
+    });
+    return output;
+  }
+
   function stockMark(item) {
     const ticker = canonicalMarkTicker(item.symbol);
     const mark = document.createElement('span');
@@ -790,8 +819,9 @@
         rankingBasis = Number.isFinite(capturedAt.getTime())
           ? ' · ' + capturedAt.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' 기준' : '';
         if (title) title.textContent = titles.value + rankingBasis;
-        const signature = JSON.stringify(result.items.map((row) => [
-          row.symbol, row.name, row.exchange, row.rank
+        const displayItems = collapseAlphabetShareClasses(result.items);
+        const signature = JSON.stringify(displayItems.map((row) => [
+          row.company_key || row.symbol, row.symbol, row.name, row.exchange, row.rank
         ]));
         if (signature === lastRankingSignature &&
             list.querySelector('button[data-original-index]')) {
@@ -802,13 +832,15 @@
         }
         lastRankingSignature = signature;
         list.replaceChildren();
-        result.items.forEach((item, index) => {
+        displayItems.forEach((item, index) => {
           const button = document.createElement('button');
           button.dataset.stockName = String(item.name || '');
           button.dataset.stockSymbol = String(item.symbol || '');
           button.dataset.stockExchange = String(item.exchange || '');
           button.dataset.originalIndex = String(index);
-          button.dataset.rowId = String(item.symbol || item.name || index);
+          button.dataset.rowId = String(item.company_key || item.symbol || item.name || index);
+          if (item.company_key) button.dataset.companyKey = String(item.company_key);
+          if (item.display_ticker) button.dataset.displayTicker = String(item.display_ticker);
           button.dataset.originalRank = String(item.rank || index + 1);
           button.dataset.changePct = typeof item.change_pct === 'number' && Number.isFinite(item.change_pct)
             ? String(item.change_pct) : '-Infinity';
@@ -876,9 +908,12 @@
           issue.dataset.stockIssue = 'true';
           issue.className = 'market-stock-issue';
           content.append(name, issue);
-          button.append(rank, stockMark(item.identity_status ? item
-            // Kiwoom ranking symbol is the listed ticker itself.
-            : { ...item, identity_status: 'verified', mark_ticker: item.symbol }), content);
+          const markItem = item.display_ticker
+            ? { ...item, symbol: item.display_ticker, identity_status: 'verified', mark_ticker: item.display_ticker }
+            : item.identity_status ? item
+              // Kiwoom ranking symbol is the listed ticker itself.
+              : { ...item, identity_status: 'verified', mark_ticker: item.symbol };
+          button.append(rank, stockMark(markItem), content);
           list.appendChild(button);
         });
         applyChangeSort();
