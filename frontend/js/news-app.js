@@ -141,10 +141,10 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         sector, keyword: keywords[0] || issues[0] || '',
         needsSector: Boolean(mark && !isMarket && !sector) };
     }
-    function createNewsTags(tags) {
+    function createNewsTags(tags, date) {
       const row = document.createElement('div');
       row.dataset.chatNewsTags = 'true';
-      row.className = 'gtp-chat-copy flex flex-wrap items-baseline gap-2 mt-3 min-w-0';
+      row.className = 'gtp-chat-copy flex flex-wrap items-baseline gap-2 mt-3 min-w-0 w-full';
       const textStyle = {
         fontFamily: 'inherit', fontSize: 'inherit', fontWeight: 'inherit',
         lineHeight: 'inherit', backgroundColor: 'transparent',
@@ -162,6 +162,16 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         if (kind === 'ticker') tag.dataset.tickerMark = label;
         tag.className = 'text-[#64748b] dark:text-[#a1a1aa]';
         row.appendChild(tag);
+      }
+      if (date?.label) {
+        const time = document.createElement('time');
+        time.dataset.chatNewsDate = 'true';
+        time.className = 'inline-block whitespace-nowrap text-[#64748b] dark:text-[#a1a1aa]';
+        Object.assign(time.style, {fontFamily:'inherit', fontSize:'inherit', fontWeight:'inherit',
+          lineHeight:'inherit', verticalAlign:'baseline', marginInlineStart:'auto', flex:'0 0 auto'});
+        time.textContent = date.label;
+        if (date.iso) time.dateTime = date.iso;
+        row.appendChild(time);
       }
       return row.childElementCount ? row : null;
     }
@@ -295,17 +305,8 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
             // Join paragraphs for the Chat list only; stored news and reply actions keep original text.
             bodyText.textContent = body.replace(/\s*[\r\n]+\s*/g, ' ');
             copy.appendChild(bodyText);
-            if (date?.label) {
-              const time = document.createElement('time');
-              time.dataset.chatNewsDate = 'true';
-              time.className = 'inline-block whitespace-nowrap text-[#64748b] dark:text-[#a1a1aa]';
-              Object.assign(time.style, {fontFamily:'inherit', fontSize:'inherit', fontWeight:'inherit', lineHeight:'inherit', verticalAlign:'baseline', float:'right', textAlign:'right', marginInlineStart:'8px'});
-              time.textContent = date.label;
-              if (date.iso) time.dateTime = date.iso;
-              copy.appendChild(time);
-            }
             article.appendChild(copy);
-            const tagRow = createNewsTags(tags);
+            const tagRow = createNewsTags(tags, date);
             if (tagRow) article.appendChild(tagRow);
             // Existing actions retain the original article text, without metadata.
             window.GaemiGTPFirstReplyActions?.appendFirstReplyActions?.(tagRow || copy, body, 'news-article', '뉴스');
@@ -324,7 +325,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
               const current = article?.querySelector('[data-chat-news-tags]');
               const tags = newsMetadataTags(entry.item, entry.marks);
               if (!current || !tags.sector) continue;
-              const updated = createNewsTags(tags);
+              const updated = createNewsTags(tags, entry.date);
               if (updated) current.replaceChildren(...updated.childNodes);
             }
           });
