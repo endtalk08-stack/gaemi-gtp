@@ -74,3 +74,36 @@ test('chat stock selection no longer renders an inline chart; shared widget char
   assert.match(flow, /startTypewriterFlow\(stockName, \[\{/);
   assert.match(dock, /function renderInlineChart\(/);
 });
+
+test('production retains the original UI and runs news search without legacy AI or chart requests', () => {
+  const read = p => fs.readFileSync(path.join(__dirname,'..','frontend',p),'utf8');
+  const dom = new JSDOM(read('index.html'),{url:'https://gaemigtp-main.pages.dev',runScripts:'outside-only'});
+  const w=dom.window, d=w.document;
+  for (const id of ['mainHeroView','heroStockInput','chatArea','bottomStockInput','stockToolsTrigger','stockCalculatorMenuItem','memoPadMenuItem','sketchPadMenuItem','fortuneMenuItem','centralWidgetDock','leftMarketSidebar','rightPanel']) assert.ok(d.getElementById(id),id);
+  assert.equal(d.querySelectorAll('[data-center-mode="news"]').length,2);
+  const scripts=[...d.querySelectorAll('script[src]')].map(x=>x.getAttribute('src').split('?')[0]);
+  for(const p of ['js/app.js','js/analysis-api.js','js/analysis-status.js','js/why-flow.js','js/materials-flow.js','shell/center-chat/ai-chat.js','shell/center-chat/analysis-flow.js','shell/center-chat/search-controls.js']) assert.ok(!scripts.includes(p),p);
+  for(const p of ['js/news-app.js','shell/center-chat/news-search-controls.js','js/first-reply-actions.js','js/reply-speech.js','js/daily-fortune.js','js/fortune-widget.js','widgets/news/news-widget.js','shell/center-chat/widget-dock/widget-dock.js']) assert.ok(scripts.includes(p),p);
+  w.fetch=()=>assert.fail('unexpected network request during search');
+  w.GaemiGTPWidgetDock={setChartSelection:()=>assert.fail('typed search changed chart')};
+  w.eval(read('shell/center-chat/news-search-controls.js'));
+  w.eval(read('js/news-app.js'));
+  const queries=[];
+  w.addEventListener('gaemi:news-search',e=>queries.push(e.detail.query));
+  w.openStockInChat('엔비디아',{name:'엔비디아',symbol:'NVDA',market:'us'});
+  assert.deepEqual(queries,['엔비디아']);
+  assert.match(d.getElementById('chatArea').textContent,/조회 중입니다/);
+  assert.doesNotMatch(d.getElementById('chatArea').textContent,/뭐가 궁금해|미국장 어땠어|왜 빨간불일까/);
+  w.eval(read('js/first-reply-actions.js'));
+  w.eval(read('js/daily-fortune.js'));
+  w.eval(read('js/fortune-widget.js'));
+  d.getElementById('fortuneMenuItem').click();
+  const fortune=d.querySelector('[data-chat-tool-message="fortune"]');
+  assert.ok(fortune);
+  assert.equal(fortune.querySelectorAll('[data-first-reply-action]').length,5);
+  w.GaemiGTPCenterChatSearch.submitChatInput('금리 뉴스');
+  assert.deepEqual(queries,['엔비디아','금리 뉴스']);
+  assert.equal(fortune.isConnected,true);
+  assert.equal(d.querySelector('.us-daily-chart--inline'),null);
+  dom.window.close();
+});
