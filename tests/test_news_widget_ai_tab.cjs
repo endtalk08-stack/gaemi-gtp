@@ -95,8 +95,8 @@ test('GOOG and GOOGL share one AI news item, keyword stream, and related-stock r
   const bySymbol = ai.bySymbol();
   assert.strictEqual(bySymbol.get('GOOG'), bySymbol.get('GOOGL'));
   assert.equal(ai.newsItems().filter(item => item.ai?.symbol === 'GOOG' || item.ai?.symbol === 'GOOGL').length, 1);
-  assert.deepEqual(ai.newsItems().find(item => item.ai?.symbol === 'GOOG' || item.ai?.symbol === 'GOOGL').tickers, ['$GOOGL']);
-  assert.deepEqual(ai.keywordsFor('GOOG'), ai.keywordsFor('GOOGL'));
+  assert.deepEqual(Array.from(ai.newsItems().find(item => item.ai?.symbol === 'GOOG' || item.ai?.symbol === 'GOOGL').tickers), ['$GOOGL']);
+  assert.deepEqual(Array.from(ai.keywordsFor('GOOG')), Array.from(ai.keywordsFor('GOOGL')));
   assert.equal(ai.introFor('GOOG'), ai.introFor('GOOGL'));
   const rows = [...root.querySelectorAll('.gnw-ai-item')];
   assert.equal(rows.length, 1);
