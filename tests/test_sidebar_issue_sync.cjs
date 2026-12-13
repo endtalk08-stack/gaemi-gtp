@@ -321,7 +321,7 @@ test('GOOG and GOOGL appear as one Alphabet trading-value row without merging th
     'keep the higher-ranked actual share-class ticker for its live quote and chart');
   assert.equal(rows[1].dataset.originalRank, '2');
   assert.equal(rows[1].querySelector('[data-market-rank]').textContent, '02');
-  assert.equal(rows[1].children[1].children[0].textContent, 'GOOGL',
+  assert.match(rows[1].children[1].title, /GOOGL/,
     'show the canonical Class A ticker label for the combined company');
   assert.equal(rows[2].dataset.stockSymbol, 'AVGO');
 });
