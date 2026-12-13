@@ -167,6 +167,10 @@ test('home News displays only three actual articles with independent original ac
   w.fetch=()=>assert.fail('preview must reuse existing data');
   const make=(id,n)=>({id,display_body:'기사 '+id+' 첫 문장입니다.\n\n기사 '+id+' 두 번째 문장입니다.',display_time:'16:0'+n,sort_timestamp:n});
   const [first,second,third,fourth]=[make('첫째',4),make('둘째',3),make('셋째',2),make('넷째',1)];
+  Object.assign(first,{main_category:'종목',tickers:['$NVDA']});
+  Object.assign(second,{main_category:'시장',markets:['나스닥100'],ai:{asset:'nasdaq'}});
+  Object.assign(third,{main_category:'속보',tickers:['$TSLA']});
+  Object.assign(fourth,{main_category:'종목',tickers:['$MU']});
   let rows=[first,second,third,fourth];
   const copied=[],spoken=[],shared=[];
   Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async text=>{copied.push(text);}}});
@@ -174,6 +178,7 @@ test('home News displays only three actual articles with independent original ac
   w.GaemiGTPReplySpeech={toggle:(text)=>spoken.push(text)};
   w.eval(read('widgets/news/news-data.js'));
   w.GaemiGTPNewsData.registerReader(()=>rows);
+  w.eval(read('js/ticker-marks.js'));
   w.eval(read('shell/center-chat/news-search-controls.js'));
   w.eval(read('js/first-reply-actions.js'));
   w.eval(read('js/news-app.js'));
@@ -188,12 +193,16 @@ test('home News displays only three actual articles with independent original ac
   for(const a of articles()){
     const time=a.querySelector('time');
     assert.equal(time.parentElement,a.querySelector('.gtp-chat-copy'));
-    assert.equal(time.nextElementSibling,a.querySelector('[data-chat-news-body]'));
+    assert.equal(time.nextElementSibling,a.querySelector('[data-ticker-mark]'));
+    assert.equal(time.nextElementSibling.nextElementSibling,a.querySelector('[data-chat-news-body]'));
     assert.ok(time.classList.contains('inline-block'));
     assert.equal(time.style.marginInlineEnd,'8px');
     assert.deepEqual([...a.querySelectorAll('[data-first-reply-action]')].map(b=>b.dataset.firstReplyAction),['copy','share','read','like','dislike']);
     assert.equal(a.querySelector('.gtp-chat-copy').nextElementSibling.dataset.replyActions,'news-article');
   }
+  assert.deepEqual(articles().map(a=>a.querySelector('[data-ticker-mark]').textContent),['NVDA','100','속보']);
+  assert.equal(articles()[0].querySelector('[data-ticker-mark]').style.backgroundColor,'rgb(84, 139, 22)');
+  assert.equal(articles()[1].querySelector('[data-ticker-mark]').style.backgroundColor,'rgb(37, 99, 235)');
   const secondNode=articles()[1];
   action(secondNode,'copy').click();
   action(secondNode,'share').click();
@@ -222,4 +231,28 @@ test('home News displays only three actual articles with independent original ac
   assert.equal(area.querySelector('.gtp-chat-user').textContent,'엔비디아');
   assert.match(area.textContent,/조회 중입니다/);
   assert.equal(d.querySelectorAll('[data-center-mode="news"]').length,2);
+});
+
+
+test('colored ticker marks use fixed company colors and stable fallback without assigning arbitrary related symbols', () => {
+  const dom=new JSDOM('',{runScripts:'outside-only'});
+  const w=dom.window;
+  w.eval(fs.readFileSync(path.join(__dirname,'..','frontend/js/ticker-marks.js'),'utf8'));
+  const marks=w.GaemiGTPTickerMarks;
+  assert.equal(marks.stock('$TSLA').color,'#d8212c');
+  assert.equal(marks.stock('MU').color,'#284a91');
+  assert.equal(marks.stock('UNKNOWN').color,marks.stock('$unknown').color);
+  assert.equal(marks.stock('BRK.B').label,'BRK.B');
+  assert.equal(marks.stock('invalid symbol'),null);
+  assert.equal(marks.market('S&P500').label,'500');
+  assert.equal(marks.market('BTC').label,'₿');
+  assert.equal(marks.market('국제유가').label,'WTI');
+  assert.equal(marks.forNews({main_category:'업종',ai:{asset:'sox'}}).label,'SOX');
+  assert.equal(marks.forNews({main_category:'시장',markets:['미 국채','달러']}).label,'시장');
+  assert.equal(marks.forNews({main_category:'종목',tickers:['NVDA','TSLA']}).label,'종목');
+  assert.equal(marks.forNews({main_category:'속보',tickers:['NVDA']}).label,'속보');
+  assert.equal(marks.forNews({main_category:'시장',article_format:'bitcoin_two_sentence_summary'}).label,'₿');
+  assert.equal(marks.create(marks.stock('LONGTICKER')).textContent,'LONGTICKER');
+  assert.equal(marks.create(marks.stock('NVDA')).querySelector('img,svg'),null);
+  dom.window.close();
 });
