@@ -41,18 +41,20 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         activeStock = selection?.name || query;
         window.GaemiGTPActiveStock = activeStock;
       }
-      session = { id: ++nextId, mode: currentAppMode, stock: all ? null : activeStock, marketSelection: selection, messages: [{role:'user',kind:'search',text:query}] };
+      session = { id: ++nextId, mode: currentAppMode, stock: all ? null : activeStock, marketSelection: selection, messages: all ? [] : [{role:'user',kind:'search',text:query}] };
       // Do not discard independent calculator/memo/sketch/fortune widgets.
       for (const node of [...area.children]) {
         if (!node.hasAttribute('data-chat-tool-message')) node.remove();
       }
-      const row = document.createElement('div');
-      row.className = 'flex justify-end animate-fade';
-      const bubble = document.createElement('div');
-      bubble.className = 'bg-[#f1f5f9] dark:bg-[#1e1f24] text-[#0f172a] gtp-dark-text gtp-chat-user px-5 py-3 rounded-2xl border border-[#cbd5e1] dark:border-[#3f3f46]';
-      bubble.textContent = query;
-      row.appendChild(bubble);
-      area.appendChild(row);
+      if (!all) {
+        const row = document.createElement('div');
+        row.className = 'flex justify-end animate-fade';
+        const bubble = document.createElement('div');
+        bubble.className = 'bg-[#f1f5f9] dark:bg-[#1e1f24] text-[#0f172a] gtp-dark-text gtp-chat-user px-5 py-3 rounded-2xl border border-[#cbd5e1] dark:border-[#3f3f46]';
+        bubble.textContent = query;
+        row.appendChild(bubble);
+        area.appendChild(row);
+      }
       const loading = document.createElement('div');
       loading.className = 'analysis-loading-sequence';
       loading.setAttribute('role','status');
@@ -69,6 +71,8 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         if (session?.id !== id || !loading.isConnected) return;
         line.classList.remove('animate-pulse');
         line.textContent = '뉴스 검색 기능 준비 중';
+        // Preview the existing article actions below the body, without fabricating an article.
+        window.GaemiGTPFirstReplyActions?.appendFirstReplyActions?.(line, line.textContent, 'news-preview-' + id, all ? '뉴스' : query);
       }, 4000);
       if (record) {
         const key = 'news-search:' + Date.now().toString(36) + '-' + id;
