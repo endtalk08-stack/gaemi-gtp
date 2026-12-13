@@ -15,6 +15,7 @@
   }
 
   function showNews() {
+    window.GaemiGTPApp?.stopLiveNews?.();
     document.getElementById('mainHeroView')?.classList.add('hidden');
     document.body.classList.add('analysis-mode');
     main.classList.add('is-news-view');
@@ -30,6 +31,7 @@
     main.classList.remove('is-news-view');
     feed.hidden = true;
     updateTabs(false);
+    if (window.GaemiGTPApp?.showAllNews?.()) return;
     // Return only the center to Chat home. resetToHome() also closes both side
     // panels, so do not use it for switching between News and Chat.
     document.getElementById('mainHeroView')?.classList.remove('hidden');

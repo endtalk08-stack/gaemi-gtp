@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   let readSource = () => [];
+  let subscribers = 0;
   const eventNames = ['gaemi:us-news-ai', 'gaemi:news-data-changed'];
 
   function getItems() {
@@ -19,7 +20,16 @@
     if (typeof listener !== 'function') return () => {};
     const onChange = () => listener(getItems());
     eventNames.forEach(name => window.addEventListener(name, onChange));
-    return () => eventNames.forEach(name => window.removeEventListener(name, onChange));
+    subscribers++;
+    window.dispatchEvent(new CustomEvent('gaemi:news-consumers-change'));
+    let closed = false;
+    return () => {
+      if (closed) return;
+      closed = true;
+      eventNames.forEach(name => window.removeEventListener(name, onChange));
+      subscribers--;
+      window.dispatchEvent(new CustomEvent('gaemi:news-consumers-change'));
+    };
   }
 
   // The existing article owner supplies the current normalized snapshot.
@@ -34,5 +44,5 @@
     window.dispatchEvent(new CustomEvent('gaemi:news-data-changed'));
   }
 
-  window.GaemiGTPNewsData = Object.freeze({ getItems, getLatest, subscribe, registerReader, notify });
+  window.GaemiGTPNewsData = Object.freeze({ getItems, getLatest, subscribe, registerReader, notify, hasSubscribers: () => subscribers > 0 });
 }());

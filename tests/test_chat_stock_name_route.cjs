@@ -193,7 +193,7 @@ test('all-news preview has no query bubble and retains the five original article
 });
 
 
-test('home News displays only three actual articles with independent original actions and shared updates', async (t) => {
+test('home News displays all actual articles with independent original actions and shared updates', async (t) => {
   const read=p=>fs.readFileSync(path.join(__dirname,'..','frontend',p),'utf8');
   const dom=new JSDOM(read('index.html'),{url:'https://gaemigtp-main.pages.dev',runScripts:'outside-only'});
   const w=dom.window,d=w.document,area=d.getElementById('chatArea');
@@ -210,7 +210,7 @@ test('home News displays only three actual articles with independent original ac
   Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async text=>{copied.push(text);}}});
   Object.defineProperty(w.navigator,'share',{value:async data=>{shared.push(data.text);}});
   w.GaemiGTPReplySpeech={toggle:(text)=>spoken.push(text)};
-  w.GaemiGTPNewsWidget={relatedStockName:symbol=>({NVDA:'엔비디아',AAPL:'애플',AVGO:'브로드컴'})[symbol]||''};
+  w.GaemiGTPNewsWidget={relatedStockName:symbol=>({NVDA:'엔비디아',AAPL:'애플',AVGO:'브로드컴',MU:'마이크론'})[symbol]||''};
   w.eval(read('widgets/news/news-data.js'));
   w.GaemiGTPNewsData.registerReader(()=>rows);
   w.eval(read('js/ticker-marks.js'));
@@ -223,10 +223,10 @@ test('home News displays only three actual articles with independent original ac
   const flat=x=>x.display_body.replace(/\s*[\r\n]+\s*/g,' ');
   const action=(node,name)=>node.querySelector('[data-first-reply-action="'+name+'"]');
   assert.equal(area.querySelector('.gtp-chat-user'),null);
-  assert.equal(articles().length,3);
-  assert.deepEqual(articles().map(body),[first,second,third].map(flat));
-  assert.deepEqual(articles().map(a=>a.querySelector('[data-chat-news-time]').textContent),['16:04','16:03','23:02']);
-  assert.deepEqual(articles().map(a=>a.querySelector('[data-chat-news-date]').textContent),['12/13','12/13','12/12']);
+  assert.equal(articles().length,4);
+  assert.deepEqual(articles().map(body),[first,second,third,fourth].map(flat));
+  assert.deepEqual(articles().map(a=>a.querySelector('[data-chat-news-time]').textContent),['16:04','16:03','23:02','16:01']);
+  assert.deepEqual(articles().map(a=>a.querySelector('[data-chat-news-date]').textContent),['12/13','12/13','12/12','12/13']);
   assert.equal(articles()[0].querySelector('time').dateTime,'2026-12-13T07:04:00.000Z');
   for(const a of articles()){
     const copy=a.querySelector('.gtp-chat-copy');
@@ -281,11 +281,11 @@ test('home News displays only three actual articles with independent original ac
   assert.match(read('theme/theme.css'),/@media \(max-width: 640px\)\s*\{\s*:root\s*\{[^}]*--gtp-type-body: 14px/);
   assert.match(read('css/app.css'),/\.gtp-chat-copy\s*\{[^}]*font-size: var\(--gtp-type-body\)/);
   const labels=(a,selector)=>[...a.querySelectorAll(selector)].map(el=>el.textContent);
-  assert.deepEqual(articles().map(a=>labels(a,'[data-ticker-mark]')),[['#NVDA'],['#NDX'],[]]);
-  assert.deepEqual(articles().map(a=>labels(a,'[data-news-tag="name"]')),[['#엔비디아'],['#나스닥100'],[]]);
-  assert.deepEqual(articles().map(a=>labels(a,'[data-news-tag="keyword"]')),[['#증권 집단소송'],['#금리 우려'],['#정책 발표']]);
-  assert.deepEqual(articles().map(a=>labels(a,'[data-news-tag="sector"]')),[['#반도체'],[],[]]);
-  assert.deepEqual(articles().map(a=>labels(a,'[data-chat-news-tags] > span')),[['#엔비디아','#NVDA','#반도체','#증권 집단소송'],['#나스닥100','#NDX','#금리 우려'],['#정책 발표']]);
+  assert.deepEqual(articles().map(a=>labels(a,'[data-ticker-mark]')),[['#NVDA'],['#NDX'],[],['#MU']]);
+  assert.deepEqual(articles().map(a=>labels(a,'[data-news-tag="name"]')),[['#엔비디아'],['#나스닥100'],[],['#마이크론']]);
+  assert.deepEqual(articles().map(a=>labels(a,'[data-news-tag="keyword"]')),[['#증권 집단소송'],['#금리 우려'],['#정책 발표'],[]]);
+  assert.deepEqual(articles().map(a=>labels(a,'[data-news-tag="sector"]')),[['#반도체'],[],[],['#반도체']]);
+  assert.deepEqual(articles().map(a=>labels(a,'[data-chat-news-tags] > span')),[['#엔비디아','#NVDA','#반도체','#증권 집단소송'],['#나스닥100','#NDX','#금리 우려'],['#정책 발표'],['#마이크론','#MU','#반도체']]);
   assert.equal(articles()[0].querySelector('[data-news-tag="keyword"]').style.borderRadius,'');
   assert.equal(articles()[0].querySelector('[data-news-tag="keyword"]').tagName,'SPAN');
   assert.equal(articles()[0].querySelector('time').className,'inline-block whitespace-nowrap text-[#64748b] dark:text-[#a1a1aa]');
@@ -303,7 +303,7 @@ test('home News displays only three actual articles with independent original ac
   const newItem=make('신규',5);
   rows=[newItem,...rows];
   w.GaemiGTPNewsData.notify();
-  assert.deepEqual(articles().map(body),[newItem,first,second].map(flat));
+  assert.deepEqual(articles().map(body),[newItem,first,second,third,fourth].map(flat));
   const newItemTags=articles()[0].querySelector('[data-chat-news-tags]');
   assert.ok(newItemTags);
   assert.equal(newItemTags.querySelector('[data-news-tag]'),null);
@@ -315,7 +315,7 @@ test('home News displays only three actual articles with independent original ac
   assert.equal(articles().length,0);
   assert.match(area.textContent,/표시할 뉴스가 없습니다/);
   rows=[first,second,third,fourth];w.GaemiGTPNewsData.notify();
-  assert.equal(articles().length,3,'restoring data must not duplicate old articles');
+  assert.equal(articles().length,4,'restoring data must not duplicate old articles');
   w.GaemiGTPApp.requestStock('엔비디아');
   w.GaemiGTPNewsData.notify();
   assert.equal(articles().length,0);
@@ -378,7 +378,8 @@ test('main and bottom search reuse the same news data, with ordered animated art
   const nvda=make('nvda','NVDA','엔비디아 뉴스입니다. Now is a common English word.',200,{industries:['반도체']});
   w.GaemiGTPNewsWidget={relatedStockName:symbol=>({NOW:'서비스나우',NVDA:'엔비디아'})[String(symbol).toUpperCase()]||''};
   w.eval(read('widgets/news/news-data.js'));
-  w.GaemiGTPNewsData.registerReader(()=>[now1,nvda,now2]);
+  let searchRows=[now1,nvda,now2];
+  w.GaemiGTPNewsData.registerReader(()=>searchRows);
   w.eval(read('js/ticker-marks.js'));
   w.eval(read('shell/center-chat/news-search-controls.js'));
   w.eval(read('js/first-reply-actions.js'));
@@ -400,6 +401,14 @@ test('main and bottom search reuse the same news data, with ordered animated art
   assert.deepEqual(articles().map(a=>a.querySelector('[data-chat-news-body]').textContent),[now2.display_body,now1.display_body]);
   assert.ok(articles().every(a=>!a.hidden));
   assert.ok(articles().every(a=>a.querySelectorAll('[data-first-reply-action]').length===5));
+  const retained=articles()[0];
+  const newMatch=make('now3','NOW','새 서비스나우 뉴스입니다.',400,{industries:['소프트웨어']});
+  searchRows=[newMatch,now1,nvda,now2];
+  w.GaemiGTPNewsData.notify();
+  assert.deepEqual(articles().map(a=>a.dataset.chatNewsArticle),['now3','now2','now1']);
+  assert.equal(articles()[1],retained);
+  assert.equal(pending.size,0,'live updates do not restart the initial animation');
+  searchRows=[now1,nvda,now2];w.GaemiGTPNewsData.notify();
   bottom.value='NOW';w.handleBottomSearch();drain();
   assert.equal(bottom.value,'');
   assert.deepEqual(articles().map(a=>a.dataset.chatNewsArticle),['now2','now1']);
@@ -441,4 +450,33 @@ test('news tags use existing instrument industry metadata for a stock outside th
   assert.equal(article.querySelector('[data-reply-actions]'),actions);
   w.GaemiGTPNewsData.notify();
   assert.equal(area.querySelector('[data-chat-news-article]'),article);
+});
+
+test('Chat tab opens the complete feed and shares polling even without a news widget', async () => {
+  const read=p=>fs.readFileSync(path.join(__dirname,'..','frontend',p),'utf8');
+  const dom=new JSDOM(read('index.html'),{url:'https://gaemigtp-main.pages.dev',runScripts:'outside-only'});
+  const w=dom.window,d=w.document;
+  const timers=new Map();let next=0, macroLoads=0, aiLoads=0;
+  w.setInterval=(fn,ms)=>{timers.set(++next,{fn,ms});return next;};
+  w.clearInterval=id=>timers.delete(id);
+  w.GaemiGTPUsMacroNews={newsItems:()=>[],load:()=>{macroLoads++;return Promise.resolve([]);}};
+  w.GaemiGTPUsNewsAi={newsItems:()=>[],load:()=>{aiLoads++;return Promise.resolve([]);}};
+  w.eval(read('widgets/news/news-data.js'));
+  w.eval(read('widgets/news/news-widget.js'));
+  w.eval(read('shell/center-chat/news-search-controls.js'));
+  w.eval(read('js/news-app.js'));
+  w.eval(read('shell/center-chat/news-feed.js'));
+  assert.equal(d.querySelector('[data-central-widget-id="news-feed"]'),null);
+  w.GaemiCenterNews.showChat();
+  assert.equal(d.querySelector('.gtp-chat-user'),null);
+  assert.equal(w.GaemiGTPNewsData.hasSubscribers(),true);
+  assert.deepEqual([...timers.values()].map(t=>t.ms).sort(),[30000,60000]);
+  assert.equal(macroLoads,1);assert.equal(aiLoads,1);
+  for(const t of timers.values()) t.fn();
+  assert.equal(macroLoads,2);assert.equal(aiLoads,2);
+  w.GaemiCenterNews.showNews();
+  assert.equal(w.GaemiGTPNewsData.hasSubscribers(),false);
+  assert.equal(timers.size,0);
+  await new Promise(resolve=>setImmediate(resolve));
+  dom.window.close();
 });
