@@ -16,7 +16,17 @@ class Element {
     this.dataset = {};
     this.children = [];
     this.listeners = {};
-    this.classList = { toggle() {}, add() {}, remove() {} };
+    this.classList = {
+      values: () => String(this.className || '').split(/\s+/).filter(Boolean),
+      contains: name => this.classList.values().includes(name),
+      add: (...names) => { this.className = [...new Set([...this.classList.values(), ...names])].join(' '); },
+      remove: (...names) => { this.className = this.classList.values().filter(name => !names.includes(name)).join(' '); },
+      toggle: (name, force) => {
+        const shouldAdd = force === undefined ? !this.classList.contains(name) : Boolean(force);
+        if (shouldAdd) this.classList.add(name); else this.classList.remove(name);
+        return shouldAdd;
+      }
+    };
     this.animations = [];
     this.style = {};
     this.hidden = false;
@@ -49,6 +59,14 @@ class Element {
     child.parentElement = this;
     return child;
   }
+  replaceWith(...nodes) {
+    const parent = this.parentElement;
+    if (!parent) return;
+    const index = parent.children.indexOf(this);
+    parent.children.splice(index, 1, ...nodes);
+    this.parentElement = null;
+    nodes.forEach(node => { node.parentElement = parent; });
+  }
   focus() {}
   replaceChildren(...nodes) {
     this.children.forEach((node) => { if (node.parentElement === this) node.parentElement = null; });
@@ -72,21 +90,37 @@ class Element {
     if (selector === ':scope > button[data-original-index]') {
       return this.children.filter((item) => item.tagName === 'button' && 'originalIndex' in item.dataset);
     }
-    return [];
+    const classMatch = selector.match(/^\.([a-z0-9_-]+)(?:\[data-([a-z0-9_-]+)\])?$/i);
+    if (!classMatch) return [];
+    const [, className, dataName] = classMatch;
+    const dataKey = dataName ? dataName.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase()) : '';
+    const found = [];
+    const visit = node => {
+      for (const child of node.children || []) {
+        if (child.classList?.contains(className) && (!dataKey || Object.prototype.hasOwnProperty.call(child.dataset, dataKey))) {
+          found.push(child);
+        }
+        visit(child);
+      }
+    };
+    visit(this);
+    return found;
   }
   querySelector(selector) {
     const key = selector === '[data-market-rank]' ? 'marketRank' :
       selector === '[data-stock-issue]' ? 'stockIssue' : null;
-    if (!key) return null;
-    const search = (node) => {
-      if (node.dataset[key]) return node;
-      for (const child of node.children) {
-        const found = search(child);
-        if (found) return found;
-      }
-      return null;
-    };
-    return search(this);
+    if (key) {
+      const search = (node) => {
+        if (node.dataset[key]) return node;
+        for (const child of node.children) {
+          const found = search(child);
+          if (found) return found;
+        }
+        return null;
+      };
+      return search(this);
+    }
+    return this.querySelectorAll(selector)[0] || null;
   }
 }
 
