@@ -355,6 +355,8 @@ test('GOOG and GOOGL appear as one Alphabet trading-value row without merging th
     'keep the higher-ranked actual share-class ticker for its live quote and chart');
   assert.equal(rows[1].dataset.originalRank, '2');
   assert.equal(rows[1].querySelector('[data-market-rank]').textContent, '02');
+  assert.equal(rows[1].children[2].children[0].title, '알파벳 Class C / 알파벳 Class A',
+    'the combined Alphabet row keeps both full source share-class names in its tooltip');
   assert.match(rows[1].children[1].title, /GOOGL/,
     'show the canonical Class A ticker label for the combined company');
   assert.equal(rows[2].dataset.stockSymbol, 'AVGO');
@@ -384,9 +386,9 @@ test('trading-value TOP100 aliases shorten names without changing source identit
 });
 
 test('trading-value display alias map covers 100 distinct ticker symbols', () => {
-  const block = sidebarSource.match(/const TRADING_VALUE_DISPLAY_NAMES = Object\\.freeze\\(\\{([\\s\\S]*?)\\n  \\}\\);/);
+  const block = sidebarSource.match(/const TRADING_VALUE_DISPLAY_NAMES = Object\.freeze\(\{([\s\S]*?)\n  \}\);/);
   assert.ok(block, 'the explicit TOP100 display-name map must exist');
-  const symbols = [...block[1].matchAll(/(?:^|,)\\s*([A-Z0-9]+):\\s*'/g)].map(match => match[1]);
+  const symbols = [...block[1].matchAll(/(?:^|,)\s*([A-Z0-9]+):\s*'/g)].map(match => match[1]);
   assert.equal(symbols.length, 100);
   assert.equal(new Set(symbols).size, 100);
 });
