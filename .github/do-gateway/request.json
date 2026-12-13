@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/review_reuters_market_titles_20261213.py",
-  "request_id": "reuters-market-title-audit-20261213",
+  "path": "ops/do-gateway/test_reuters_collector_regression_20261213.py",
+  "request_id": "reuters-collector-regression-20261213",
   "timeout": 100
 }
