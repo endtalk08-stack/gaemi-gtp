@@ -7,9 +7,9 @@
     window.GaemiGTPWorkspaceState?.setRestoring?.(true);
 
     document.body.classList.remove('left-home-open','left-market-open','left-context-open','left-plugin-open','right-panel-open','right-panel-maximized','analysis-mode');
-    // All saved center modes now reopen the existing News surface.
-    // Preserve the saved panel layout and scroll independently of the retired chat.
-    window.GaemiCenterNews?.showNews?.();
+    // Chat now means the article surface, not the retired AI runtime.
+    if (saved?.centerView === 'chat') window.GaemiCenterNews?.showChat?.();
+    else window.GaemiCenterNews?.showNews?.();
     window.GaemiCenterNews?.restoreScroll?.(saved?.newsScrollTop || 0);
 
     const restoreWorkspace = () => {

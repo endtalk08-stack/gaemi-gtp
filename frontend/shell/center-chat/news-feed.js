@@ -6,16 +6,22 @@
   const list = document.getElementById('gaemiCenterNewsList');
   if (!main || !feed || !list) return;
 
-  function showNews() {
-    document.getElementById('mainHeroView')?.classList.add('hidden');
+  // Switch only the center presentation. Never unmount or reinitialize broadcast widgets.
+  function showView(articleView) {
     document.body.classList.add('analysis-mode');
-    main.classList.add('is-news-view');
+    main.classList.toggle('is-news-view', !articleView);
+    main.classList.toggle('is-article-view', articleView);
     feed.hidden = false;
+    document.querySelectorAll('[data-center-mode]').forEach(button => {
+      const active = button.dataset.centerMode === (articleView ? 'chat' : 'news');
+      if (active) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    });
     window.GaemiGTPWorkspaceState?.save?.();
-    // Hiding the hero changes which shared header controls must be visible.
-    // Reuse the existing shell-state sync; do not manipulate panel buttons here.
     window.GaemiGTPWorkspaceShellState?.apply?.();
   }
+  function showNews() { showView(false); }
+  function showChat() { showView(true); }
 
   let pendingScrollTop = 0;
   function restoreScroll(value) {
@@ -72,5 +78,5 @@
     } else if (nearTop) feed.scrollTop = 0;
   }
 
-  window.GaemiCenterNews = { showNews: showNews, setItems: setItems, restoreScroll: restoreScroll };
+  window.GaemiCenterNews = { showNews: showNews, showChat: showChat, setItems: setItems, restoreScroll: restoreScroll };
 }());
