@@ -6,6 +6,7 @@ import { isExcludedFinancialJuiceNews } from '../../_lib/financialjuice-filter.j
 const OBJECT_KEY = 'news/stocks/us/MACROFEED.json';
 // 개미지티피 own news (경제지표 발표 ...), written by backend/us_econ_calendar.py. No source link.
 const OWN_KEY = 'news/stocks/us/OWNNEWS.json';
+const BITCOIN_KEY = 'news/stocks/us/BITCOINOWN.json';
 // Independent operator-enabled corporate-news feed; never reads the private database.
 const ALPACA_KEY = 'news/stocks/us/ALPACAOWN.json';
 const ALPACA_CATEGORIES = new Set(['계약','제품','재무','인수합병','법률','수급','움직임','일정']);
@@ -331,6 +332,19 @@ export async function onRequestGet({ env }) {
   try { own = await readItems(env, OWN_KEY); } catch (_) {}
   const names = await analystKoreanNames(env, own.items);
   const existing = [...macro.items, ...own.items].map(raw => cleanItem(raw, names)).filter(Boolean);
+  // Isolated Bitcoin own-news object: errors never affect existing feeds.
+  try {
+    const bitcoin = await readItems(env, BITCOIN_KEY);
+    const now = Date.now();
+    for (const raw of bitcoin.items) {
+      if (raw?.source !== OWN_SOURCE || raw.provider !== 'The Block' || raw.category !== '시장' || raw.article_format !== 'bitcoin_two_sentence_summary' || !/^https:\/\/www\.theblock\.co\//.test(raw.source_url || '') || !(Date.parse(raw.published_at) >= now - 86400000 && Date.parse(raw.published_at) <= now + 300000)) continue;
+      const body = text(raw.summary, 900);
+      const keyword = text(raw.keyword, 80);
+      if (!body || !keyword) continue;
+      const row = cleanItem({ ...raw, title: body }, names);
+      if (row) existing.push({ ...row, summary: '', body, body_only: true, article_format: raw.article_format, keyword, issues: [keyword], markets: ['비트코인'], url: raw.source_url, provider: raw.provider });
+    }
+  } catch (_) {}
   const seen = new Set(existing.map(row => row.id));
   const extra = (await enabledAlpacaItems(env)).map(raw => {
     const item = cleanItem(raw, names);
