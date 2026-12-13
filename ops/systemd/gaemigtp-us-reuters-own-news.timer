@@ -1,0 +1,11 @@
+[Unit]
+Description=Collect Reuters market own news every five minutes
+
+[Timer]
+OnCalendar=*:0/5
+AccuracySec=10s
+Persistent=false
+Unit=gaemigtp-us-reuters-own-news.service
+
+[Install]
+WantedBy=timers.target
