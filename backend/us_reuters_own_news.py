@@ -9,8 +9,6 @@ OBJECT_KEY="news/stocks/us/REUTERSOWN.json"
 STATE_PATH=Path("/var/lib/gaemigtp-news/us-reuters-own-news-state.json")
 KEEP=dt.timedelta(hours=24)
 EVERY=dt.timedelta(minutes=5)
-DAILY_ARTICLES=30
-DAILY_TOKENS=40000
 MAX_BODY_CHARS=6000
 # Exclude company filings, personnel and crypto; match events, not isolated words.
 EXCLUDE=r"\b(?:SEC filing|earnings preview|earnings summary|listing rule|inducement grants?|inducement award|board of directors|stock repurchase|share buyback|payroll (?:data|records)|cyber(?:security| security)? incident|bitcoin|btc|cryptocurrenc(?:y|ies)|crypto|ether(?:eum)?|Gold Reserve files|Barrick Gold.*underwriters)\b"
@@ -111,12 +109,10 @@ def _run(now,path,list_fetcher,detail_fetcher,analyzer,uploader):
     flush()
     if (date(state.get("backoff_until")) or now)<=now:pass
     else:return {"status":"backoff"}
-    if state["article_calls"]>=DAILY_ARTICLES or state["tokens"]>=DAILY_TOKENS:return {"status":"daily_budget"}
     rows=select(list_fetcher(),now)
     pending=[r for r in rows if r["id"] not in state["attempts"] and r["event"] not in state["events"]]
     new=0;errors=[]
     for r in pending[:3]:
-        if state["article_calls"]>=DAILY_ARTICLES or state["tokens"]>=DAILY_TOKENS:break
         # Reserve before detail and AI calls; failed requests never repeat automatically.
         state["article_calls"]+=1
         state["attempts"][r["id"]]={"at":now.isoformat(),"count":1}
@@ -131,8 +127,6 @@ def _run(now,path,list_fetcher,detail_fetcher,analyzer,uploader):
             r.update(body=body,url="https://www.tradingview.com"+story)
             # Conservative upper bound for input bytes + schema overhead + output cap.
             reserve=len(body.encode("utf-8"))+len(r["title"].encode("utf-8"))+2800
-            if state["tokens"]+reserve>DAILY_TOKENS:
-                state["tokens"]=DAILY_TOKENS;write_state(state,path);break
             state["tokens"]+=reserve;write_state(state,path)
             outputs,usage=analyzer([r])
             used=usage.get("total_tokens")
