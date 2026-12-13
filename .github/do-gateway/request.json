@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/verify_reuters_live_20261213.py",
-  "request_id": "reuters-post-trigger-20261213",
+  "path": "ops/do-gateway/test_reuters_no_daily_caps_20261213.py",
+  "request_id": "reuters-no-daily-caps-20261213",
   "timeout": 60
 }
