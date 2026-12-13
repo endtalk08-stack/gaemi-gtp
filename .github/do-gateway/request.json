@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/check_market_rss_candidates_20261213.py",
-  "request_id": "market-rss-candidates-20261213",
-  "timeout": 80
+  "path": "ops/do-gateway/test_oilprice_two_line_prompt_20261213.py",
+  "request_id": "oilprice-two-line-20261213",
+  "timeout": 100
 }
