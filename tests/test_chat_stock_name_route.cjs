@@ -165,9 +165,9 @@ test('home News displays only three actual articles with independent original ac
   const w=dom.window,d=w.document,area=d.getElementById('chatArea');
   t.after(()=>w.close());
   w.fetch=()=>assert.fail('preview must reuse existing data');
-  const make=(id,n)=>({id,display_body:'기사 '+id+' 첫 문장입니다.\n\n기사 '+id+' 두 번째 문장입니다.',display_time:'16:0'+n,sort_timestamp:n});
+  const make=(id,n)=>({id,display_body:'기사 '+id+' 첫 문장입니다.\n\n기사 '+id+' 두 번째 문장입니다.',display_time:'16:0'+n,sort_timestamp:Date.parse('2026-12-13T07:0'+n+':00Z'),published_at:'2026-12-13T07:0'+n+':00Z'});
   const [first,second,third,fourth]=[make('첫째',4),make('둘째',3),make('셋째',2),make('넷째',1)];
-  Object.assign(first,{main_category:'종목',tickers:['$NVDA']});
+  Object.assign(first,{main_category:'종목',tickers:['$NVDA'],ai:{alpaca:true},ai_analyzed_at:'2026-12-13T07:04:00Z',published_at:'2026-12-12T20:04:00Z'});
   Object.assign(second,{main_category:'시장',markets:['나스닥100'],ai:{asset:'nasdaq'}});
   Object.assign(third,{main_category:'속보',tickers:['$TSLA']});
   Object.assign(fourth,{main_category:'종목',tickers:['$MU']});
@@ -189,7 +189,8 @@ test('home News displays only three actual articles with independent original ac
   assert.equal(area.querySelector('.gtp-chat-user'),null);
   assert.equal(articles().length,3);
   assert.deepEqual(articles().map(body),[first,second,third].map(x=>x.display_body));
-  assert.deepEqual(articles().map(a=>a.querySelector('time').textContent),['16:04','16:03','16:02']);
+  assert.deepEqual(articles().map(a=>a.querySelector('time').textContent),['2026.12.13 16:04','2026.12.13 16:03','2026.12.13 16:02']);
+  assert.equal(articles()[0].querySelector('time').dateTime,'2026-12-13T07:04:00.000Z');
   for(const a of articles()){
     const time=a.querySelector('time');
     assert.equal(time.parentElement,a.querySelector('.gtp-chat-copy'));
