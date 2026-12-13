@@ -1,5 +1,5 @@
 {
   "operation": "deploy",
-  "path": "backend/us_reuters_own_news.py",
-  "target": "backend/us_reuters_own_news.py"
+  "path": "ops/systemd/gaemigtp-us-reuters-own-news.service",
+  "target": "ops/systemd/gaemigtp-us-reuters-own-news.service"
 }
