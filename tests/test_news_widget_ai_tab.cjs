@@ -1075,7 +1075,7 @@ test('market AI keeps the compact list and preserves two paragraphs in detail', 
 });
 
 
-test('shared news data reads existing articles independently of the widget UI without fetching', () => {
+test('shared news data reads existing articles independently of the widget UI without fetching', async () => {
   const dom = new JSDOM('<div data-central-widget-id="news-feed"><section data-gnw-root></section></div><div id="chatArea">뉴스 검색 기능 준비 중</div>',
     { url: 'https://example.test', runScripts: 'outside-only' });
   const w=dom.window,d=w.document;
@@ -1117,5 +1117,7 @@ test('shared news data reads existing articles independently of the widget UI wi
   assert.equal(data.getLatest().id,'bridge-new','data reader must not depend on mounted widget DOM');
   assert.equal(d.getElementById('chatArea').textContent,'뉴스 검색 기능 준비 중');
   assert.equal(requests,0);
+  await Promise.resolve();
+  await Promise.resolve();
   w.close();
 });
