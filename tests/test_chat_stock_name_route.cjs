@@ -157,3 +157,64 @@ test('all-news preview has no query bubble and retains the five original article
   assert.ok(d.getElementById('bottomStockInput'));
   dom.window.close();
 });
+
+
+test('home News displays only three actual articles with independent original actions and shared updates', async (t) => {
+  const read=p=>fs.readFileSync(path.join(__dirname,'..','frontend',p),'utf8');
+  const dom=new JSDOM(read('index.html'),{url:'https://gaemigtp-main.pages.dev',runScripts:'outside-only'});
+  const w=dom.window,d=w.document,area=d.getElementById('chatArea');
+  t.after(()=>w.close());
+  w.fetch=()=>assert.fail('preview must reuse existing data');
+  const make=(id,n)=>({id,display_body:'기사 '+id+' 첫 문장입니다.\n\n기사 '+id+' 두 번째 문장입니다.',display_time:'16:0'+n,sort_timestamp:n});
+  const [first,second,third,fourth]=[make('첫째',4),make('둘째',3),make('셋째',2),make('넷째',1)];
+  let rows=[first,second,third,fourth];
+  const copied=[],spoken=[],shared=[];
+  Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async text=>{copied.push(text);}}});
+  Object.defineProperty(w.navigator,'share',{value:async data=>{shared.push(data.text);}});
+  w.GaemiGTPReplySpeech={toggle:(text)=>spoken.push(text)};
+  w.eval(read('widgets/news/news-data.js'));
+  w.GaemiGTPNewsData.registerReader(()=>rows);
+  w.eval(read('shell/center-chat/news-search-controls.js'));
+  w.eval(read('js/first-reply-actions.js'));
+  w.eval(read('js/news-app.js'));
+  w.eval(d.getElementById('heroNewsButton').getAttribute('onclick'));
+  const articles=()=>[...area.querySelectorAll('[data-chat-news-article]')];
+  const body=node=>node.querySelector('.gtp-chat-copy').textContent;
+  const action=(node,name)=>node.querySelector('[data-first-reply-action="'+name+'"]');
+  assert.equal(area.querySelector('.gtp-chat-user'),null);
+  assert.equal(articles().length,3);
+  assert.deepEqual(articles().map(body),[first,second,third].map(x=>x.display_body));
+  assert.deepEqual(articles().map(a=>a.querySelector('time').textContent),['16:04','16:03','16:02']);
+  for(const a of articles()){
+    assert.deepEqual([...a.querySelectorAll('[data-first-reply-action]')].map(b=>b.dataset.firstReplyAction),['copy','share','read','like','dislike']);
+    assert.equal(a.querySelector('.gtp-chat-copy').nextElementSibling.dataset.replyActions,'news-article');
+  }
+  const secondNode=articles()[1];
+  action(secondNode,'copy').click();
+  action(secondNode,'share').click();
+  action(secondNode,'read').click();
+  action(secondNode,'like').click();
+  await Promise.resolve();
+  assert.deepEqual(copied,[second.display_body]);
+  assert.deepEqual(shared,[second.display_body]);
+  assert.deepEqual(spoken,[second.display_body]);
+  assert.equal(action(secondNode,'like').getAttribute('aria-pressed'),'true');
+  assert.equal(action(articles()[0],'like').getAttribute('aria-pressed'),'false');
+  const newItem=make('신규',5);
+  rows=[newItem,...rows];
+  w.GaemiGTPNewsData.notify();
+  assert.deepEqual(articles().map(body),[newItem,first,second].map(x=>x.display_body));
+  assert.equal(articles()[2],secondNode,'unchanged article and actions must survive refresh');
+  assert.equal(action(secondNode,'like').getAttribute('aria-pressed'),'true');
+  rows=[];w.GaemiGTPNewsData.notify();
+  assert.equal(articles().length,0);
+  assert.match(area.textContent,/표시할 뉴스가 없습니다/);
+  rows=[first,second,third,fourth];w.GaemiGTPNewsData.notify();
+  assert.equal(articles().length,3,'restoring data must not duplicate old articles');
+  w.GaemiGTPApp.requestStock('엔비디아');
+  w.GaemiGTPNewsData.notify();
+  assert.equal(articles().length,0);
+  assert.equal(area.querySelector('.gtp-chat-user').textContent,'엔비디아');
+  assert.match(area.textContent,/조회 중입니다/);
+  assert.equal(d.querySelectorAll('[data-center-mode="news"]').length,2);
+});
