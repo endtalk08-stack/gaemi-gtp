@@ -18,7 +18,7 @@ EXPECTED = {
     "e046311fe94ed16c": "일본 주요 제조업체 2026/27 회계연도 경상이익 22% 증가 전망",
     "523b95f8977fe9cf": "중국 인민은행 위안화 기준 환율 달러당 6.6842위안 고시 전망",
 }
-url = "https://gaemigtp-main.pages.dev/news/macro/us?verify=wire-indicators-20261214"
+url = "https://cb1626e1.gaemigtp-main.pages.dev/news/macro/us?verify=wire-indicators-20261214"
 request = urllib.request.Request(url, headers={
     "Cache-Control": "no-cache",
     "User-Agent": "gaemiGTP-public-news-verification/1.0",
