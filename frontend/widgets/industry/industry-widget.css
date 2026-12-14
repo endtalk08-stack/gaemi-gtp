@@ -250,3 +250,17 @@
     cursor: default;
   }
 }
+
+/* The desktop dock is deliberately non-shrinking. On phones the full map
+   exceeds the viewport: let the dock (not each stock tile) own vertical scroll,
+   preserving the News header and every existing card's height. */
+@media (max-width: 767px) {
+  #mainContent.is-news-view > #centralWidgetDock:has([data-central-widget-id="industry"]) {
+    flex-shrink: 1;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    touch-action: pan-y;
+  }
+}
