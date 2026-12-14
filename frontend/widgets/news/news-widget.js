@@ -101,7 +101,7 @@
     running: false, ready: false, mode: 'live', voiceByCategory: loadCategoryVoices(),
     settingsOpen: false, notice: '', queue: [], incomingQueue: [], seenKeys: new Set(), processing: false,
     lastSpokenCategory: null, lastSpokenAt: 0,
-    audio: null, objectUrl: null, abortController: null, finishAudio: null, session: 0,
+    audio: null, objectUrl: null, abortController: null, finishAudio: null, session: 0, repeatTimer: null,
     previewing: false, previewCategory: null, previewSession: 0,
     previewController: null, previewAudio: null, previewObjectUrl: null, finishPreview: null
   };
@@ -719,7 +719,24 @@
       broadcast.processing = false;
       updateBroadcastUI();
       if (broadcast.running && (broadcast.incomingQueue.length || broadcast.queue.length)) void drainBroadcastQueue();
+      else scheduleBroadcastRepeat();
     }
+  }
+  // 현재 뉴스 모아 읽기: after the last article, pause briefly and read the whole
+  // current list again (newest first), including news that arrived meanwhile.
+  const BROADCAST_REPEAT_GAP_MS = 3000;
+  function scheduleBroadcastRepeat() {
+    if (!broadcast.running || !broadcast.ready || broadcast.mode !== 'current' || broadcast.repeatTimer) return;
+    const session = broadcast.session;
+    broadcast.repeatTimer = setTimeout(() => {
+      broadcast.repeatTimer = null;
+      if (!broadcast.running || broadcast.session !== session || broadcast.processing
+        || broadcast.incomingQueue.length || broadcast.queue.length) return;
+      const rows = allBroadcastRows();
+      for (const item of rows) broadcast.seenKeys.add(broadcastKey(item));
+      broadcast.queue.push(...rows);
+      if (broadcast.queue.length) void drainBroadcastQueue();
+    }, BROADCAST_REPEAT_GAP_MS);
   }
   async function startBroadcast() {
     if (broadcast.running) return;
@@ -771,6 +788,8 @@
     broadcast.ready = false;
     broadcast.queue.length = 0;
     broadcast.incomingQueue.length = 0;
+    clearTimeout(broadcast.repeatTimer);
+    broadcast.repeatTimer = null;
     broadcast.abortController?.abort();
     broadcast.abortController = null;
     if (broadcast.audio) {
