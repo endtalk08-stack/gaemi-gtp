@@ -93,7 +93,8 @@
     if (busy || document.hidden) return;
     const hasFx = Boolean(document.querySelector('[data-market-quote-widget="usdkrw"]'));
     const hasGold = Boolean(document.querySelector('[data-market-quote-widget="gold"]'));
-    if (!hasFx && !hasGold) return;
+    const hasHynix = Boolean(document.querySelector('[data-central-widget-id="skhynix-chart"]'));
+    if (!hasFx && !hasGold && !hasHynix) return;
     busy = true;
     try {
       const symbols = ['USDKRW', ...(hasGold ? ['XAUUSD'] : [])];
@@ -104,6 +105,7 @@
         state.usdkrw.record = { price: fx, changePct: change, fresh: fresh(fxTick) };
         addPoint('usdkrw', fx, fxTick.timestamp);
         if (hasFx) paint('usdkrw');
+        window.dispatchEvent(new CustomEvent('gaemi:usdkrw-quote'));
       }
       const goldUsd = num(goldTick?.mid);
       if (hasGold && fx > 0 && goldUsd > 0) {
@@ -131,5 +133,5 @@
     if (!timer) timer = window.setInterval(() => { void refresh(); }, POLL_MS);
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
-  window.GaemiGTPMarketQuoteWidgets = { mount, refresh };
+  window.GaemiGTPMarketQuoteWidgets = { mount, refresh, getUsdKrw: () => state.usdkrw.record ? { ...state.usdkrw.record } : null };
 }());
