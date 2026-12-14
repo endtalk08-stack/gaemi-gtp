@@ -1684,6 +1684,14 @@ def main():
                 print("[bitcoin-own-news] " + json.dumps(btc_news, ensure_ascii=False), flush=True)
         except Exception as exc:
             print("[bitcoin-own-news] failed=" + type(exc).__name__, flush=True)
+    # Independent hourly sector news (no AI): reads the local sector map only when a slot is due.
+    try:
+        from backend.us_sector_news import run as run_sector_news
+        sector_news = run_sector_news()
+        if sector_news.get("status") != "not_due":
+            print("[us-sector-news] " + json.dumps(sector_news, ensure_ascii=False), flush=True)
+    except Exception as exc:
+        print("[us-sector-news] failed=" + type(exc).__name__, flush=True)
     return status
 
 
