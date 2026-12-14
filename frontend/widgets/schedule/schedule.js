@@ -68,8 +68,9 @@
       // show 장 전/장 후 as secondary context instead of replacing the clock.
       sessionLabel = item.session === 'before' ? '장 전' : item.session === 'after' ? '장 후' : '';
       // A stand-in clock (time_tbd, e.g. 21:00 for an after-close report) is not shown.
+      // Once results are in, the time is no longer unknown: show 발표 instead of 미정.
       if (item.time_tbd === true) {
-        time = '미정';
+        time = item.eps_actual != null && item.eps_actual !== '' ? '발표' : '미정';
         sessionLabel = item.session === 'before' ? '장 시작 전' : item.session === 'after' ? '장 마감 후' : '';
       }
       actual = item.eps_actual; forecast = item.eps_forecast; previous = null;

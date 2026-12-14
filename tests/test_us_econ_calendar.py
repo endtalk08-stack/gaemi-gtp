@@ -710,6 +710,32 @@ class EarningsTimeTbdTest(unittest.TestCase):
         self.assertEqual(news[0]["title"], "엑스는 오늘 실적을 발표할 예정이다. 정확한 발표 시간은 아직 알려지지 않았다.")
 
 
+class TbdEarningsResultNewsTest(unittest.TestCase):
+    """ORCL 2026-12-15: results came ~9h after the 12:00 UTC stand-in clock and no news was made."""
+    ORCL = {"id": "er:ORCL:2026-12-14", "kind": "earnings", "title": "오라클", "time": "2026-12-14T12:00:00Z",
+            "session": None, "eps_actual": "2.04", "eps_forecast": "1.89", "symbol": "NYSE:ORCL",
+            "ticker": "ORCL", "revenue": 22089000000, "revenue_forecast": 21318853021, "time_tbd": True}
+
+    def test_results_after_polling_ended_still_make_news(self):
+        now = dt.datetime(2026, 12, 14, 21, 42, tzinfo=dt.timezone.utc)
+        before = dict(self.ORCL, eps_actual=None, revenue=None)
+        self.assertEqual(job.new_earnings([before], [self.ORCL], now), [self.ORCL])
+        made = job.missing_earnings_news([self.ORCL], [], now)
+        self.assertEqual(len(made), 1)
+        self.assertEqual(made[0]["tickers"], ["ORCL"])
+        self.assertIn("EPS 2.04달러", made[0]["title"])
+
+    def test_missing_news_is_made_once_and_not_for_old_or_unreported_rows(self):
+        now = dt.datetime(2026, 12, 14, 21, 45, tzinfo=dt.timezone.utc)
+        made = job.missing_earnings_news([self.ORCL], [], now)
+        self.assertEqual(job.missing_earnings_news([self.ORCL], made, now), [])
+        self.assertEqual(job.missing_earnings_news([dict(self.ORCL, eps_actual=None, revenue=None)], [], now), [])
+        late = dt.datetime(2026, 12, 15, 12, 1, tzinfo=dt.timezone.utc)   # past 24 hours
+        self.assertEqual(job.missing_earnings_news([self.ORCL], [], late), [])
+        timed = dict(self.ORCL, time="2026-12-14T12:00:00Z", time_tbd=None, session="before")
+        self.assertEqual(job.missing_earnings_news([timed], [], now), [])   # real clock keeps 6 hours
+
+
 class MainTest(unittest.TestCase):
     def test_main_does_not_run_tradingview_category_headline_collection(self):
         from unittest.mock import patch

@@ -66,6 +66,26 @@ test('earnings with a stand-in clock (time_tbd) show 미정, not the stand-in ti
   dom.window.close();
 });
 
+test('a 시간 미정 earnings row shows 발표 and the EPS once results are in', () => {
+  const dom = new JSDOM('<div data-schedule-root></div>', {
+    url: 'https://gaemigtp.test/',
+    runScripts: 'outside-only'
+  });
+  const { window } = dom;
+  window.setInterval = () => 0;
+  window.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true, items: [] }) });
+  window.eval(source);
+  window.GaemiGTPSchedule.setItems([
+    { id: 'er:ORCL:2026-12-14', kind: 'earnings', time: '2026-12-14T12:00:00Z', title: '오라클',
+      session: null, time_tbd: true, eps_actual: '2.04', eps_forecast: '1.89' }
+  ]);
+  window.GaemiGTPSchedule.setDay(Date.parse('2026-12-14T00:00:00+09:00'));
+  const row = window.document.querySelector('.gsc-row:not(.gsc-row--head)');
+  assert.equal(row.querySelector('.gsc-time').textContent, '발표');
+  assert.equal(row.querySelector('.gsc-cell--actual').textContent, '2.04');
+  dom.window.close();
+});
+
 test('all schedule widget boxes use the same 32px height as industry tiles', () => {
   const scheduleCss = fs.readFileSync(path.join(__dirname, '../frontend/widgets/schedule/schedule.css'), 'utf8');
   const industryCss = fs.readFileSync(path.join(__dirname, '../frontend/shell/left-market-sidebar/market-sidebar.css'), 'utf8');
