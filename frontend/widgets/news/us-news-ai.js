@@ -209,10 +209,15 @@
     return tags[0] || '';
   }
 
+  // 외신 (FinancialJuice wire) rows that name a company carry its ticker from the server rules
+  // (backend/news_rules.py) and an already generated headline keyword, so no extra AI call is made.
+  const isWireWithKeyword = row => Boolean(row) && row.source === 'FinancialJuice'
+    && typeof row.keyword === 'string' && row.keyword.replace(/^#+/, '').trim() !== '';
+  const isOwnStockRow = row => Boolean(row) && row.source === '개미지티피' && row.category !== '속보';
   // All own stock news with a factual keyword, one tag per article. Preserve analyst/earnings priorities.
   function ownKeywordsFor(symbol, now) {
     const rows = window.GaemiGTPUsMacroNews?.rows?.() || [];
-    return rows.filter(row => row && row.source === '개미지티피' && row.category !== '속보' &&
+    return rows.filter(row => (isOwnStockRow(row) || isWireWithKeyword(row)) &&
       (row.tickers || []).some(ticker => normalizeSymbol(ticker) === symbol)).filter(row => {
       const time = Date.parse(row.published_at);
       return Number.isFinite(time) && time <= now && now - time < KEYWORD_WINDOW;
