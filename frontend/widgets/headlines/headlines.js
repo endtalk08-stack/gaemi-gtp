@@ -1,10 +1,13 @@
-/* Upper ticker: FinancialJuice + market/industry. Lower ticker: own stock-news keywords. */
+/* Upper ticker (시장 헤드라인): FinancialJuice market rows + own market/industry keywords.
+   Lower ticker (종목 헤드라인): FinancialJuice stock rows + own stock-news keywords. */
 (function () {
   'use strict';
   const DWELL = 5000;          // ms each headline stays
   const REFRESH = 180000;      // new list every 3 minutes
   const MAX_AGE = 24 * 60 * 60 * 1000;
   const MAX_ITEMS = 30;
+  // backend/news_rules.py STOCK_RULES: the labels it gives a headline that names a ticker.
+  const WIRE_STOCK_CATEGORIES = new Set(['실적', '투자의견', '인수합병', '재무', '법률', '수급', '계약', '제품']);
   let items = [];
   let wireItems = [];
   let index = -1;
@@ -131,13 +134,18 @@
               return true;
             }).slice(0, MAX_ITEMS);
         };
+        // 외신 rows go by the collector's rule label: a stock label (the headline named a
+        // company/ticker) -> 종목 헤드라인; market/ETF labels and unlabelled rows -> 시장 헤드라인.
+        const isStockWire = item => WIRE_STOCK_CATEGORIES.has(String(item?.rule_category || '').trim());
+        const stockWire = wireItems.filter(isStockWire);
+        const marketWire = wireItems.filter(item => !isStockWire(item));
         const currentTitle = items[index]?.title;
-        const next = freshUnique([...wireItems, ...topOwn]);
+        const next = freshUnique([...marketWire, ...topOwn]);
         const first = !items.length;
         items = next;
         index = items.findIndex(item => item.title === currentTitle);
         const currentStockTitle = securities[securitiesIndex]?.title;
-        securities = freshUnique(stockOwn);
+        securities = freshUnique([...stockWire, ...stockOwn]);
         securitiesIndex = securities.findIndex(item => item.title === currentStockTitle);
         const securitiesBox = securitiesHost();
         if (securities.length) showSecurities();
