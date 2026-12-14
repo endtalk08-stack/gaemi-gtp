@@ -768,6 +768,9 @@ def release_news(item, now=None):
 
 
 EARNINGS_NEWS_WINDOW = dt.timedelta(hours=6)
+# A stand-in clock (시간 미정, e.g. ORCL 12:00 UTC) can be many hours before the real release,
+# so results for those rows may arrive up to a day after the stand-in time.
+EARNINGS_TBD_NEWS_WINDOW = dt.timedelta(hours=24)
 def _surprise(actual, forecast):
     """'7.6% 높았다' / '3.1% 낮았다' / '예상과 같았다', or None without both numbers."""
     try:
@@ -887,12 +890,37 @@ def new_earnings(previous, current, now):
         revenue_changed = item.get("revenue") is not None and item.get("revenue") != old_revenue
         if not (eps_changed or revenue_changed):
             continue
-        try:
-            when = dt.datetime.fromisoformat(item["time"].replace("Z", "+00:00"))
-        except (TypeError, ValueError):
-            continue
-        if dt.timedelta(0) <= now - when <= EARNINGS_NEWS_WINDOW:
+        if _earnings_news_window_open(item, now):
             out.append(item)
+    return out
+
+
+def _earnings_news_window_open(item, now):
+    """True while reported values for this row may still become news (longer for 시간 미정)."""
+    try:
+        when = dt.datetime.fromisoformat(item["time"].replace("Z", "+00:00"))
+    except (TypeError, ValueError, KeyError, AttributeError):
+        return False
+    limit = EARNINGS_TBD_NEWS_WINDOW if item.get("time_tbd") is True else EARNINGS_NEWS_WINDOW
+    return dt.timedelta(0) <= now - when <= limit
+
+
+def missing_earnings_news(earnings, news, now):
+    """Reported rows inside their news window that have no article yet (no API call).
+
+    A full refresh can bring actuals after the event-relative polls ended; this makes sure
+    such rows still get their article on the next minute tick instead of never.
+    """
+    have = {row.get("id") for row in news or [] if isinstance(row, dict)}
+    out = []
+    for item in earnings or []:
+        if item.get("eps_actual") is None and item.get("revenue") is None:
+            continue
+        if not _earnings_news_window_open(item, now):
+            continue
+        article = earnings_news(item, now)
+        if article and article["id"] not in have:
+            out.append(article)
     return out
 
 
@@ -1578,6 +1606,14 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
             except Exception as exc:
                 mark_poll_failure(earnings_poll, selected, now)
                 print("[us-econ-calendar] earnings_error=%s" % (str(exc) or type(exc).__name__), flush=True)
+
+    # 2b) Reported earnings that still have no article (e.g. 시간 미정 rows whose results came
+    # in an hourly refresh after polling ended). Local state only, no TradingView request.
+    unreported = missing_earnings_news(earnings, state.get("news"), now)
+    if unreported:
+        add_news(state, unreported, now, upload)
+        changed_news = True
+        print("[us-econ-calendar] earnings_news_missing=%d" % len(unreported), flush=True)
 
     # 3) Analyst news remains on its existing hourly cadence and is not part of
     # the event-time release polling path.
