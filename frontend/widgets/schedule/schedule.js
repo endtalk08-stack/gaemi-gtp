@@ -64,9 +64,14 @@
     let actual = item.actual, forecast = item.forecast, previous = item.previous;
     let sessionLabel = '';
     if (item.kind === 'earnings') {
-      // TradingView's ISO timestamp is the exact scheduled time. Keep it visible;
+      // TradingView's ISO timestamp is the scheduled time. Keep it visible;
       // show 장 전/장 후 as secondary context instead of replacing the clock.
       sessionLabel = item.session === 'before' ? '장 전' : item.session === 'after' ? '장 후' : '';
+      // A stand-in clock (time_tbd, e.g. 21:00 for an after-close report) is not shown.
+      if (item.time_tbd === true) {
+        time = '미정';
+        sessionLabel = item.session === 'before' ? '장 시작 전' : item.session === 'after' ? '장 마감 후' : '';
+      }
       actual = item.eps_actual; forecast = item.eps_forecast; previous = null;
     }
     if (item.kind === 'dividend') time = '배당락';
