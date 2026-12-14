@@ -296,7 +296,7 @@ def _read_last_session_close(symbol, exchange, session_day):
 
 
 def _read_last_session_close_unsafe(symbol, exchange, session_day):
-    from backend.us_quote_change import after_hours_close_summary, next_session_open
+    from backend.us_quote_change import after_hours_close_summary, next_session_open, _verified_baseline
     if exchange not in ("ND", "NY", "NA"):
         exchange = _CLOSE_EXCHANGES.get(symbol) or MARKET_WIDGET_ETF_EXCHANGES.get(symbol)
     result = after_hours_close_summary(symbol, session_day, exchange=exchange)
@@ -308,6 +308,7 @@ def _read_last_session_close_unsafe(symbol, exchange, session_day):
         if not result:
             return None
     price, change_pct, previous_date, source = result
+    regular = _verified_baseline(symbol, exchange, record_day, True)
     if change_pct is not None and not -100 < change_pct < 10000:
         change_pct = None
     return {
@@ -316,6 +317,7 @@ def _read_last_session_close_unsafe(symbol, exchange, session_day):
         "reference_close_date": previous_date,
         "reference_close_session": previous_date,
         "session_date": record_day.isoformat(),
+        "regular_close_price": regular[0] if regular else None,
         "close_display_until_ms": int(next_session_open(session_day).timestamp() * 1000),
         # Record retrieval time is used only to order payload refreshes.
         "received_at_ms": int(time.time() * 1000),
@@ -325,7 +327,7 @@ def _read_last_session_close_unsafe(symbol, exchange, session_day):
 
 
 def _last_session_close(symbol, exchange=None, now=None, wait=8.0):
-    """Return the held after-hours close, or a zero-change baseline for the new session."""
+    """Return the held last price, rebased to the regular close for the new session."""
     now = now or datetime.now(timezone.utc)
     phase, phase_day = _us_close_phase(now)
     if not isinstance(symbol, str) or not SYMBOL.fullmatch(symbol):
@@ -353,6 +355,7 @@ def _last_session_close(symbol, exchange=None, now=None, wait=8.0):
         cached = entry["future"].result() if entry and entry["future"].done() else None
         if entry is None or (entry["future"].done()
                              and (not cached or cached.get("change_pct") is None
+                                  or cached.get("regular_close_price") is None
                                   or cached["session_date"] != session_day.isoformat())
                              and time.monotonic() >= entry["retry"]):
             entry = {"future": _LAST_SESSION_CLOSE_POOL.submit(
@@ -373,10 +376,12 @@ def _last_session_close(symbol, exchange=None, now=None, wait=8.0):
     if mode == "session_baseline":
         from backend.us_quote_change import next_session_open
         current_session_day = datetime.strptime(phase_day, "%Y-%m-%d").date()
+        baseline = quote.get("regular_close_price")
+        verified = quote.get("session_date") == session_day.isoformat() and type(baseline) in (int, float) and baseline > 0
         quote = dict(
             quote,
-            change_pct=0.0,
-            reference_close_date=session_day.isoformat(),
+            change_pct=(quote["price"] / baseline - 1) * 100 if verified else None,
+            reference_close_date=session_day.isoformat() if verified else None,
             reference_close_session=session_day.isoformat(),
             session_date=current_session_day.isoformat(),
             close_display_until_ms=int(next_session_open(current_session_day).timestamp() * 1000),
@@ -1241,7 +1246,9 @@ def _us_close_merge(incoming):
             continue
         old = _US_CLOSE_CACHE["items"].get(symbol)
         if (old is None or
-                int(item.get("observed_at_ms") or 0) > int(old.get("observed_at_ms") or 0)):
+                int(item.get("observed_at_ms") or 0) > int(old.get("observed_at_ms") or 0) or
+                (item.get("observed_at_ms") == old.get("observed_at_ms") and
+                 item.get("change_basis") == "regular_close" and old.get("change_basis") != "regular_close")):
             _US_CLOSE_CACHE["items"][symbol] = {"record_day": incoming_day, **item}
     _us_close_trim()
 
@@ -1318,6 +1325,7 @@ def _us_close_remember(quote, now=None):
         "change_pct": float(pct) if pct is not None else None,
         "reference_close_date": reference_date,
         "reference_close_session": session_key,
+        "change_basis": "regular_close",
         "received_at_ms": stamp, "observed_at_ms": stamp,
         "extended": phase != "capture", "record_day": day,
         "exchange": exchange if exchange in ("NY", "ND", "NA") else None,
@@ -1392,8 +1400,8 @@ def _us_close_get(symbol, now=None, exchange=None):
             stored = None
     if stored:
         price = float(stored["price"])
-        change_pct = stored.get("change_pct")
-        reference_date = stored.get("reference_close_date")
+        change_pct = stored.get("change_pct") if stored.get("change_basis") == "regular_close" else None
+        reference_date = stored.get("reference_close_date") if change_pct is not None else None
         if change_pct is None:
             percent, close_date = validated_change(
                 symbol, stored.get("exchange") or exchange or _CLOSE_EXCHANGES.get(symbol),

@@ -1,4 +1,4 @@
-"""Validated after-hours close change for the shared US live quote feed."""
+"""Validated regular-session close change for the shared US live quote feed."""
 import datetime as dt
 import json
 import math
@@ -147,10 +147,8 @@ def _kiwoom_daily_close(symbol, exchange, day):
 
 
 def _verified_baseline(symbol, exchange, target, exact):
-    price = _after_hours_close(symbol, target)
-    if price is None:
-        row = _kiwoom_daily_close(symbol, exchange, target)
-        price = row["close"] if row else None
+    row = _kiwoom_daily_close(symbol, exchange, target)
+    price = row["close"] if row else None
     return (price, target.isoformat()) if price is not None else None
 
 
@@ -161,7 +159,10 @@ def after_hours_close_summary(symbol, day, *, exchange=None):
         row = _kiwoom_daily_close(symbol, exchange, day)
         if row is None:
             return None
-        return row["close"], row.get("change_pct"), previous_day.isoformat(), "kiwoom:usa20590"
+        price = row["close"]
+        previous = _verified_baseline(symbol, exchange, previous_day, True)
+        change = (price / previous[0] - 1) * 100 if previous is not None else None
+        return price, change, previous_day.isoformat() if previous is not None else None, "kiwoom:usa20590"
     previous = _verified_baseline(symbol, exchange, previous_day, True)
     change = (price / previous[0] - 1) * 100 if previous is not None else None
     return price, change, previous_day.isoformat() if previous is not None else None, "kiwoom:after-hours-close"

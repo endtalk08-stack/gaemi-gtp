@@ -112,38 +112,48 @@ class VerifiedQuoteChangeTests(unittest.TestCase):
                 api._us_close_merge(cache)
                 self.assertEqual(baseline._after_hours_close("QQQ", day), 104)
 
-    def test_rate_and_close_use_same_after_hours_baseline(self):
+    def test_rate_and_close_use_same_regular_baseline(self):
         from concurrent.futures import Future
         ny = ZoneInfo("America/New_York")
         now = dt.datetime(2026, 12, 7, 4, tzinfo=ny)
         prior = dt.date(2026, 12, 4)
         before = dt.date(2026, 12, 3)
         with patch.object(baseline, "_after_hours_close", side_effect=lambda _, day: {
-                prior: 104, before: 100}.get(day)):
+                prior: 104, before: 100}.get(day)), \
+             patch.object(baseline, "_kiwoom_daily_close", side_effect=lambda _, exchange, day: {
+                 prior: {"close": 102}, before: {"close": 98}}.get(day)):
             closed_price, closed_pct, ref, source = baseline.after_hours_close_summary("QQQ", prior)
             self.assertEqual(source, "kiwoom:after-hours-close")
             self.assertEqual(closed_price, 104)
-            self.assertAlmostEqual(closed_pct, 4.0)
+            self.assertAlmostEqual(closed_pct, (104 / 98 - 1) * 100)
             self.assertEqual(ref, before.isoformat())
             completed = Future()
             completed.set_result(baseline._verified_baseline("QQQ", "ND", prior, True))
             with patch.object(baseline, "_POOL") as pool:
                 pool.submit.return_value = completed
                 percent, date = baseline.validated_change("QQQ", "ND", 106.08, now=now)
-        self.assertAlmostEqual(percent, 2)
+        self.assertAlmostEqual(percent, 4.0)
         self.assertEqual(date, prior.isoformat())
+
+    def test_regular_baseline_never_uses_after_hours_trade_when_daily_close_missing(self):
+        day = dt.date(2026, 12, 4)
+        with patch.object(baseline, "_kiwoom_daily_close", return_value=None), \
+             patch.object(baseline, "_after_hours_close", return_value=104) as extended:
+            self.assertIsNone(baseline._verified_baseline("NVDA", "ND", day, True))
+        extended.assert_not_called()
 
     def test_same_day_kiwoom_close_remains_visible_without_after_hours_trades(self):
         session = dt.date(2026, 12, 8)
         now = dt.datetime(2026, 12, 8, 20, 5, tzinfo=ZoneInfo("America/New_York"))
         daily = {"session_date": session.isoformat(), "close": 502.5, "change_pct": 0.75}
         with patch.object(baseline, "_after_hours_close", return_value=None), \
-             patch.object(baseline, "_kiwoom_daily_close", return_value=daily):
+             patch.object(baseline, "_kiwoom_daily_close", side_effect=lambda _, exchange, day:
+                          daily if day == session else {"close": 500.0}):
             quote = api._read_last_session_close_unsafe("DIA", "NY", session)
         self.assertEqual(quote["market_session"], "after_hours_close")
         self.assertEqual(quote["source"], "kiwoom:usa20590")
         self.assertEqual(quote["price"], 502.5)
-        self.assertEqual(quote["change_pct"], 0.75)
+        self.assertAlmostEqual(quote["change_pct"], 0.5)
         self.assertGreater(quote["close_display_until_ms"], now.timestamp() * 1000)
 
     def test_unverified_stream_and_ranking_do_not_show_percentage(self):
