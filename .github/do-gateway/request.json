@@ -1,1 +1,1 @@
-{"operation":"upgrade","path":"ops/do-gateway/gaemi-do-gateway"}
+{"operation":"run","path":"ops/do-gateway/reanalyze_saved_wire_indicator_keywords_20261214.py","request_id":"wireindicatorpublish1214","timeout":180}
