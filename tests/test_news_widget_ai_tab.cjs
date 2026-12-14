@@ -181,6 +181,43 @@ test('FinancialJuice news displays RSS publication time', async (t) => {
   assert.ok(!detailTime.includes('05:39'));
 });
 
+test('외신 rows stay in 외신 and also join the tab and 소분류 of their rule label', async (t) => {
+  const { root, w } = await widget(t);
+  const loader = w.GaemiGTPUsMacroNews;
+  const previous = loader.newsItems.bind(loader);
+  const wire = (id, title, rule_category, markets = []) => ({ id, category: '속보', source: 'FinancialJuice',
+    rule_category, title, url: 'https://www.financialjuice.com/News/1', markets,
+    published_at: '2026-12-14T06:0' + id.slice(-1) + ':00Z' });
+  loader.newsItems = () => [...previous(),
+    wire('wire:1', '미국 소매판매 예상치 상회', '지표'),
+    wire('wire:2', '엔비디아 중국 파트너 재정 지원 축소', '제품'),
+    wire('wire:3', '바킨 연은 총재 발언', '연준'),
+    wire('wire:4', '비트코인 급등', 'ETF', ['비트코인']),
+    wire('wire:5', '일본 단칸 지수 최고치', ''),
+    wire('wire:6', '외신 실적 기사', '실적')];
+  w.GaemiGTPNewsWidget.setItems([]);
+  const ids = () => [...root.querySelectorAll('[data-gnw-open^="wire:"]')].map(n => n.dataset.gnwOpen).sort();
+  root.querySelector('[data-gnw-cat="속보"]').click();
+  assert.deepEqual(ids(), ['wire:1', 'wire:2', 'wire:3', 'wire:4', 'wire:5', 'wire:6']);
+  root.querySelector('[data-gnw-sub="지표"]').click();
+  assert.deepEqual(ids(), ['wire:1']);
+  root.querySelector('[data-gnw-cat="시장"]').click();              // a tab change clears the 소분류
+  assert.deepEqual(ids(), ['wire:1', 'wire:3', 'wire:4']);
+  root.querySelector('[data-gnw-sub="금리"]').click();
+  assert.deepEqual(ids(), ['wire:3']);
+  root.querySelector('[data-gnw-sub="비트코인"]').click();
+  assert.deepEqual(ids(), ['wire:4']);
+  root.querySelector('[data-gnw-cat="종목"]').click();
+  assert.deepEqual(ids(), ['wire:2']);                               // no rule label / 실적: 외신 only
+  root.querySelector('[data-gnw-sub="제품"]').click();
+  assert.deepEqual(ids(), ['wire:2']);
+  root.querySelector('[data-gnw-cat="전체"]').click();
+  root.querySelector('[data-gnw-sub="지표"]').click();
+  assert.deepEqual(ids(), ['wire:1']);
+  root.querySelector('[data-gnw-cat="업종"]').click();
+  assert.deepEqual(ids(), []);
+});
+
 test('mixed news is ordered by analysis and RSS publication time', async (t) => {
   const { root, w } = await widget(t);
   const loader = w.GaemiGTPUsMacroNews;

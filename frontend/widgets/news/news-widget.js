@@ -17,7 +17,18 @@
     '정책·규제':'정책','정책·관세':'정책','관세':'정책','국제정세':'국제','채권·환율':'채권','분석':AI_CATEGORY,
     '왜 움직였을까?':AI_CATEGORY,'코인':'ETF'};
   // Display-only market grouping: keep source categories and keyword routing unchanged.
+  // 외신 (FinancialJuice) rows keep 대분류 속보 and also take the 소분류 that the server's fixed
+  // rules (backend/news_rules.py, no AI) saved as rule_category. Headlines with no rule label stay
+  // in 외신 only; 실적 / 투자의견 wire rows stay there too, because our own news covers them.
+  const wireSubOf = item => {
+    const rule = String(item.rule_category || '').trim();
+    const category = LEGACY[rule] || rule;
+    if (!category || ['실적','투자의견','속보'].includes(category)) return '';
+    if (category === 'ETF' && (item.markets || []).includes('비트코인')) return '비트코인';
+    return category === '연준' || category === '채권' ? '금리' : category;
+  };
   const subOf = item => {
+    if (item && item.source === 'FinancialJuice') return wireSubOf(item);
     if (item.category === '시장' &&
         (item.article_format === 'bitcoin_two_sentence_summary' || item.ai?.asset === 'btc')) return '비트코인';
     const category = LEGACY[item.category] || item.category;
@@ -29,6 +40,12 @@
   const OWN_MAIN = ['ETF'];   // ETF + 비트코인 news: 대분류 업종 (no 소분류)
   // FinancialJuice wire news is 대분류 속보 only, whatever label it carries (owner 2026-12-06).
   const mainOf = item => (item && item.source === 'FinancialJuice') ? '속보' : OWN_MAIN.includes(subOf(item)) ? '업종' : (subOf(item) === '시장' || SUBS['시장'].includes(subOf(item))) ? '시장' : '종목';
+  // The 시장 / 업종 / 종목 tab that also lists a 외신 row ('' when it has no rule label).
+  const wireMainOf = item => {
+    const category = wireSubOf(item);
+    return !category ? '' : OWN_MAIN.includes(category) ? '업종'
+      : SUBS['시장'].includes(category) ? '시장' : SUBS['종목'].includes(category) ? '종목' : '';
+  };
   // 속보: every translated/external article (not written by 개미지티피), with or without a summary.
   const isForeign = item => Boolean(item) && item.source !== '개미지티피';
   // 속보 is the FinancialJuice wire only (owner 2026-12-06); Fed, White House and BEA stay under 시장.
@@ -455,7 +472,8 @@
   function inCategory(item) {
     if (selected === '전체') return !sub || subOf(item) === sub;
     if (selected === '속보') return isWire(item) && (!sub || subOf(item) === sub);
-    return mainOf(item) === selected && (!sub || subOf(item) === sub);
+    const main = isWire(item) ? wireMainOf(item) : mainOf(item);
+    return main === selected && (!sub || subOf(item) === sub);
   }
   function listTimeText(item) {
     if (item?.ai?.alpaca) return alpacaAnalysisTimeText(item);
