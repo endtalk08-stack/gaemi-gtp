@@ -59,7 +59,7 @@ test('Bitcoin currency cards refresh independently and retain but mute quotes af
   const w=dom.window;w.setInterval=()=>0;
   Object.defineProperty(w.document,'hidden',{value:false,configurable:true});
   let fail=false;const calls=[];
-  w.fetch=async url=>{calls.push(url);if(fail)throw new Error('offline');const krw=String(url).endsWith('KRW');return {ok:true,json:async()=>({ok:true,currency:krw?'KRW':'USD',price:krw?70000000:50000,change_pct:krw?-1:2,quote_at:krw?new Date().toISOString():null,retrieved_at:new Date().toISOString()})};};
+  w.fetch=async url=>{calls.push(url);if(fail)throw new Error('offline');if(String(url).startsWith('https://api.bitget.com/api/v2/mix/market/ticker?')&&String(url).includes('symbol=BTCUSDT'))return {ok:true,json:async()=>({code:'00000',data:[{symbol:'BTCUSDT',lastPr:'50000',open24h:'49019.6078',ts:String(Date.now())}]})};const krw=String(url).endsWith('KRW');return {ok:true,json:async()=>({ok:true,currency:krw?'KRW':'USD',price:krw?70000000:50000,change_pct:krw?-1:2,quote_at:krw?new Date().toISOString():null,retrieved_at:new Date().toISOString()})};};
   for(const path of ['frontend/widgets/catalog/catalog.js','frontend/shell/center-chat/widget-dock/widget-dock.js'])w.eval(readFileSync(path,'utf8'));
   const dock=w.GaemiGTPWidgetDock;dock.initialize();dock.add('btc-usd');dock.add('btc-krw');
   w.eval(readFileSync('frontend/widgets/market-indicators/market-indicators-widget.js','utf8'));
@@ -68,7 +68,8 @@ test('Bitcoin currency cards refresh independently and retain but mute quotes af
   assert.equal(card('btc-usd').querySelector('[data-market-indicator-value]').textContent,'$50,000.00');
   assert.equal(card('btc-krw').querySelector('[data-market-indicator-value]').textContent,'₩70,000,000');
   assert.equal(card('btc-usd').querySelector('[data-market-indicator-source]').textContent,'');
-  assert.match(card('btc-usd').title,/Coinbase.*24시간/);
+  assert.match(card('btc-usd').title,/비트겟.*24시간/);
+  assert.ok(calls.some(u=>String(u).includes('symbol=BTCUSDT')));assert.ok(!calls.some(u=>String(u).includes('currency=USD')));
   assert.equal(dock.move('btc-krw','right'),true);
   await new Promise(r=>setImmediate(r));fail=true;await api.refreshCrypto();
   assert.equal(card('btc-usd').querySelector('[data-market-indicator-value]').textContent,'$50,000.00');
