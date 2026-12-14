@@ -620,6 +620,47 @@ test('sector line shows today\'s earnings from the calendar (no AI call)', async
   assert.ok(!sidebarSource.includes("fetch('/news/ai"), 'the sector line never calls AI');
 });
 
+test('sector line does not trust a stand-in earnings clock (time_tbd)', async () => {
+  const hour = 3_600_000;
+  // TradingView gave only the date: 19:16 KST is a stand-in, the report comes after the US close.
+  const app = setup({
+    calendar: [
+      { id: 'er:ORCL:1970-01-01', kind: 'earnings', title: '오라클', time: new Date(1_000_000 + 10 * hour).toISOString(),
+        session: 'after', time_tbd: true },
+      { id: 'er:AAPL:1970-01-01', kind: 'earnings', title: '애플', time: new Date(1_000_000 + 10 * hour).toISOString(),
+        time_tbd: true }
+    ]
+  });
+  await flush();
+  app.industryTab.click();
+  await flush(); await flush();
+  const note = name => app.industryMap.children.find(row => row.children[0]?.children[0]?.textContent === name)
+    .children[0].children.find(child => String(child.className).split(' ').includes('industry-map-sector-note'))?.textContent;
+  assert.equal(note('정보기술'), '오라클 내일 새벽 실적발표 외 1');
+  // Once the stand-in clock has passed with no result, it is still upcoming, not "실적 발표".
+  app.advanceTime(11 * hour);
+  app.industryQuotes([{ symbol: 'XLK', price: 150, change_pct: 1.75, received_at_ms: 1_000_000 + 11 * hour, stale: false }]);
+  await flush(); await flush();
+  assert.equal(note('정보기술'), '오라클 내일 새벽 실적발표 외 1');
+});
+
+test('sector line with a stand-in clock and no session says only the day', async () => {
+  const hour = 3_600_000;
+  // ORCL 2026-12-14 came this way: 12:00 UTC (21:00 KST) and no 장 전/장 후.
+  const app = setup({
+    calendar: [
+      { id: 'er:ORCL:1970-01-01', kind: 'earnings', title: '오라클', time: new Date(1_000_000 + 10 * hour).toISOString(),
+        session: null, time_tbd: true }
+    ]
+  });
+  await flush();
+  app.industryTab.click();
+  await flush(); await flush();
+  const note = name => app.industryMap.children.find(row => row.children[0]?.children[0]?.textContent === name)
+    .children[0].children.find(child => String(child.className).split(' ').includes('industry-map-sector-note'))?.textContent;
+  assert.equal(note('정보기술'), '오라클 오늘 실적발표');
+});
+
 test('sector line falls back to the sector own-news keyword, earnings first, stale shows nothing', async () => {
   const hour = 3_600_000;
   const app = setup({

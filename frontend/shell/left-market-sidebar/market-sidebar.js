@@ -432,6 +432,8 @@
             .map((item) => ({
               ticker: earningsTicker(String(item.id || '').match(/^er:([^:]+):/)?.[1]),
               at: Date.parse(item.time),
+              timeTbd: item.time_tbd === true,
+              session: item.session,
               epsActual: parseFloat(item.eps_actual),
               epsForecast: parseFloat(item.eps_forecast)
             }))
@@ -489,6 +491,16 @@
       if (event.hour < 9) return dayWord + ' 새벽';
       return dayWord;
     };
+    // TradingView gave only the date (time_tbd): its clock is a stand-in, so use the US
+    // session instead -- after the close is the next Korean dawn, before the open is tonight.
+    const tbdEarningsWhen = (item, now) => {
+      const days = Math.round((kstParts(item.at).day - kstParts(now).day) / 86400000)
+        + (item.session === 'after' ? 1 : 0);
+      const dayWord = days === 0 ? '오늘' : days === 1 ? '내일' : '';
+      if (!dayWord) return '';
+      return item.session === 'after' ? dayWord + ' 새벽' : item.session === 'before' ? dayWord + '밤' : dayWord;
+    };
+    const earningsReported = (item) => Number.isFinite(item.epsActual);
     const sectorEarningsLine = (tiles, now) => {
       const names = new Map(tiles.map((tile) => [earningsTicker(tile.dataset.industrySymbol), tile.dataset.industryName]));
       const recent = [];
@@ -496,8 +508,10 @@
       industryEarnings.forEach((item) => {
         const name = names.get(item.ticker);
         if (!name) return;
-        if (item.at <= now && now - item.at <= 12 * 3600000) recent.push({ ...item, name });
-        else if (item.at > now && item.at - now <= 24 * 3600000) upcoming.push({ ...item, name });
+        // A stand-in clock that has passed is still upcoming until the report arrives.
+        const pending = item.timeTbd && !earningsReported(item) && now - item.at <= 12 * 3600000;
+        if (item.at <= now && !pending && now - item.at <= 12 * 3600000) recent.push({ ...item, name });
+        else if ((item.at > now || pending) && item.at - now <= 24 * 3600000) upcoming.push({ ...item, name });
       });
       recent.sort((a, b) => b.at - a.at);
       upcoming.sort((a, b) => a.at - b.at);
@@ -506,12 +520,12 @@
       if (!unique.length) return '';
       const first = unique[0];
       let text;
-      if (first.at <= now) {
+      if (first.at <= now && !(first.timeTbd && !earningsReported(first))) {
         const { epsActual: actual, epsForecast: forecast } = first;
         text = first.name + ' 실적 ' + (Number.isFinite(actual) && Number.isFinite(forecast)
           ? (actual > forecast ? '예상 상회' : actual < forecast ? '예상 하회' : '예상 부합') : '발표');
       } else {
-        const when = earningsWhen(first.at, now);
+        const when = first.timeTbd ? tbdEarningsWhen(first, now) : earningsWhen(first.at, now);
         text = first.name + (when ? ' ' + when : '') + ' 실적발표';
       }
       return unique.length > 1 ? text + ' 외 ' + (unique.length - 1) : text;
