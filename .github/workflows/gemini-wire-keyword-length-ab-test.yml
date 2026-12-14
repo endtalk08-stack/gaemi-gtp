@@ -1,0 +1,32 @@
+name: Isolated Gemini wire keyword length A/B test
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'ops/do-gateway/test_gemini_wire_keyword_length_ab_20261214.py'
+      - '.github/workflows/gemini-wire-keyword-length-ab-test.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gemini-wire-keyword-length-ab-test
+  cancel-in-progress: false
+
+jobs:
+  live-gemini:
+    runs-on: ubuntu-latest
+    environment: digitalocean-news-worker
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compare the existing prompt with the same prompt minus only "짧은"
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -euo pipefail
+          python ops/do-gateway/test_gemini_wire_keyword_length_ab_20261214.py
