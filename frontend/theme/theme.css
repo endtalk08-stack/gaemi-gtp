@@ -36,6 +36,10 @@
   --gtp-weight-title: 650;
   --gtp-weight-body: 500;
   --gtp-weight-meta: 500;
+  /* Owner 2026-12-15: one size and weight for every quote's name, price and change
+     (market cards, perp cards, heatmap tiles and sector tiles). Keywords excluded. */
+  --gtp-quote-size: 16px;
+  --gtp-quote-weight: 700;
 
   /* Shared top-header geometry */
   --gtp-header-height: 64px;

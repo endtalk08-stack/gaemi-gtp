@@ -844,3 +844,16 @@
     grid-template-rows: repeat(2, minmax(32px, auto));
   }
 }
+
+/* Owner 2026-12-15: heatmap and sector tiles use the same name/change size and weight
+   as the market cards (--gtp-quote-size / --gtp-quote-weight in theme.css).
+   Keyword lines keep theirs; phone layouts keep their own sizes. */
+@media (min-width: 768px) {
+  #marketIndustryMap .industry-map-stock-name,
+  #marketIndustryMap .industry-map-stock-change,
+  #marketIndustryMap .industry-map-sector-name,
+  #marketIndustryMap .industry-map-sector-change {
+    font-size: var(--gtp-quote-size);
+    font-weight: var(--gtp-quote-weight);
+  }
+}

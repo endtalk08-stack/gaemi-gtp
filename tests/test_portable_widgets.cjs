@@ -173,7 +173,7 @@ test('plugin widgets add to their designated slots without switching away from t
   assert.match(html, /catalog\.js\?v=20261212-bitget-perps-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
   assert.match(html, /widget-dock\.js\?v=20261214-index-names-v1/);
-  assert.match(html, /widget-dock\.css\?v=20261214-index-names-v1/);
+  assert.match(html, /widget-dock\.css\?v=20261215-quote-text-size-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -507,7 +507,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   const marketSidebar = readFileSync('frontend/shell/left-market-sidebar/market-sidebar.js', 'utf8');
   assert.equal(marketSidebar.includes('시장 시세'), false);
   assert.match(marketSidebar, /const rankingVisible = /);
-  assert.match(html, /market-sidebar\.css\?v=20261209-news-columns-v1/);
+  assert.match(html, /market-sidebar\.css\?v=20261215-quote-text-size-v1/);
   assert.match(html, /market-sidebar\.js\?v=20261214-sector-earnings-tbd-v1/);
   assert.match(html, /widget-dock\.js\?v=20261214-index-names-v1/);
   secondDom.window.close();
@@ -1217,4 +1217,19 @@ test('collapsed trading-value card uses the same natural header height and spaci
   assert.match(css, /\.gtv-head\s*\{[^}]*height:\s*32px[^}]*margin-bottom:\s*8px/);
   assert.match(css, /\.gtv #marketRankingList\[hidden\]\s*\{\s*display:\s*none/);
   assert.match(css, /\.gtv #marketRankingList\[hidden\] \+ \.gtv-more\s*\{\s*display:\s*none/);
+});
+
+test('quote names, prices and changes share one size and weight (owner 2026-12-15)', () => {
+  const theme = readFileSync('frontend/theme/theme.css', 'utf8');
+  assert.match(theme, /--gtp-quote-size: 16px;/);
+  assert.match(theme, /--gtp-quote-weight: 700;/);
+  const dock = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
+  const cards = dock.match(/\.central-widget-card\.central-widget-card--kospi\[data-central-widget-id\] \.central-widget-card__kospi-change \{([^}]*)\}/);
+  assert.ok(cards, 'market cards use the shared quote rule');
+  assert.match(cards[1], /font-size: var\(--gtp-quote-size\) !important/);
+  assert.match(cards[1], /font-weight: var\(--gtp-quote-weight\) !important/);
+  assert.match(dock, /\.gtp-perp-widget \.gtp-perp-widget__change \{\s*font-size: var\(--gtp-quote-size\);\s*font-weight: var\(--gtp-quote-weight\);/);
+  assert.doesNotMatch(dock.slice(dock.lastIndexOf('Owner 2026-12-15')), /market-tags|__krw|__unit/, 'keyword, KRW and unit lines keep their own size');
+  const map = readFileSync('frontend/shell/left-market-sidebar/market-sidebar.css', 'utf8');
+  assert.match(map, /#marketIndustryMap \.industry-map-sector-change \{\s*font-size: var\(--gtp-quote-size\);\s*font-weight: var\(--gtp-quote-weight\);/);
 });
