@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/reanalyze_saved_wire_indicator_keywords_20261214.py","request_id":"wireindicatorpublish1214","timeout":180}
+{"operation":"run","path":"ops/do-gateway/verify_public_wire_indicator_keywords_20261214.py","request_id":"wireindicatorpublicverify1214","timeout":60}
