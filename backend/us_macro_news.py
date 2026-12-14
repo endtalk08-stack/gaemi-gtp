@@ -215,10 +215,20 @@ WIRE_DAILY_FIXING = re.compile(
 )
 
 
+# FinancialJuice's own release format, "<name> Actual 4.435% (Forecast -, Previous 4.390%)":
+# any wire line in this shape is a data release, whatever the indicator is called. Releases
+# come from our own calendar news only (owner, 2026-12-14), so these never enter the wire feed.
+WIRE_RELEASE_FORMAT = re.compile(
+    r"\bActual\s+[-+]?[$€£¥]?\d[\d,]*(?:\.\d+)?\s*[%A-Za-z]*\s*\((?:Forecast|Previous)\b", re.I)
+
+
 def economic_indicator_release(row):
     """True only for structured economic-data releases in the FinancialJuice wire feed."""
     if row.get("source") != "FinancialJuice":
         return False
+    title_en = re.sub(r"^\s*FinancialJuice:\s*", "", clean(row.get("title_en") or ""), flags=re.I)
+    if WIRE_RELEASE_FORMAT.search(title_en):
+        return True
     for key in ("title_en", "title"):
         title = clean(row.get(key) or "")
         title = re.sub(r"^\s*FinancialJuice:\s*", "", title, flags=re.I)
