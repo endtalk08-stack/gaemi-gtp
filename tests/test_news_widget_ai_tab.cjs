@@ -357,6 +357,66 @@ test('news widget reads only newly arriving news while live mode is on', async (
   assert.equal(calls.length, 3, 'news arriving after stop stays silent');
 });
 
+test('현재 뉴스 모아 읽기 repeats the whole current list until the broadcast is stopped', async (t) => {
+  const { root, w } = await widget(t);
+  const calls = [];
+  const originalFetch = w.fetch;
+  w.fetch = async (url, options = {}) => {
+    if (url === 'http://127.0.0.1:7788/v1/health') return { ok: true, json: async () => ({ status: 'ok' }) };
+    if (url === 'http://127.0.0.1:7788/v1/tts') {
+      calls.push(JSON.parse(options.body));
+      return { ok: true, blob: async () => new w.Blob(['RIFF'], { type: 'audio/wav' }) };
+    }
+    return originalFetch(url, options);
+  };
+  w.URL.createObjectURL = () => 'blob:supertonic-repeat-test';
+  w.URL.revokeObjectURL = () => {};
+  w.Audio = class {
+    constructor(src) { this.src = src; this.listeners = {}; }
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+    play() { queueMicrotask(() => this.listeners.ended?.()); return Promise.resolve(); }
+    pause() {}
+  };
+  const loader = w.GaemiGTPUsNewsAi;
+  const macroLoader = w.GaemiGTPUsMacroNews;
+  loader.newsItems = () => [];
+  const older = { id: 'own:repeat-older', category: '지표', source: '개미지티피',
+    title: '먼저 나온 뉴스', summary: '먼저 나온 뉴스입니다.', published_at: '2026-12-06T05:00:00Z' };
+  const newer = { id: 'own:repeat-newer', category: '지표', source: '개미지티피',
+    title: '나중에 나온 뉴스', summary: '나중에 나온 뉴스입니다.', published_at: '2026-12-06T05:10:00Z' };
+  macroLoader.newsItems = () => [older, newer];
+
+  root.querySelector('[data-gnw-settings-toggle]').click();
+  const mode = root.querySelector('[data-gnw-mode]');
+  mode.value = 'current';
+  mode.dispatchEvent(new w.Event('change', { bubbles: true }));
+  const button = () => root.querySelector('[data-gnw-broadcast]');   // re-rendered on refresh
+  button().click();
+  await new Promise(resolve => setTimeout(resolve, 100));
+  const spoken = () => calls.map(call => /나중에/.test(call.text) ? 'newer' : /먼저/.test(call.text) ? 'older'
+    : /방송 중 추가/.test(call.text) ? 'added' : 'other');
+  assert.deepEqual(spoken(), ['newer', 'older'], 'the first round reads the current list newest first');
+
+  // News arriving during the pause is read once right away, then joins the next round.
+  const added = { id: 'own:repeat-added', category: '지표', source: '개미지티피',
+    title: '방송 중 추가 뉴스', summary: '방송 중 추가 뉴스입니다.', published_at: '2026-12-06T05:20:00Z' };
+  macroLoader.newsItems = () => [older, newer, added];
+  w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.deepEqual(spoken(), ['newer', 'older', 'added']);
+  assert.equal(button().getAttribute('aria-pressed'), 'true');
+
+  await new Promise(resolve => setTimeout(resolve, 3300));
+  assert.deepEqual(spoken(), ['newer', 'older', 'added', 'added', 'newer', 'older'],
+    'after a short pause the whole current list is read again, including news that arrived meanwhile');
+  assert.ok(!calls[3].text.startsWith('속보입니다.'), 'a repeated article is not announced as breaking news');
+
+  button().click();
+  assert.equal(button().getAttribute('aria-pressed'), 'false');
+  await new Promise(resolve => setTimeout(resolve, 3300));
+  assert.equal(calls.length, 6, 'nothing repeats after the broadcast is stopped');
+});
+
 test('news widget selects and remembers an anchor voice for each news category', async (t) => {
   const { root, w } = await widget(t);
   const calls = [];
