@@ -406,6 +406,23 @@ def eps(value):
         return None
 
 
+def earnings_time_tbd(when, session):
+    """True when TradingView's clock is only a stand-in, not the real release time.
+
+    TradingView gives a date with a clock even before a company sets the time (ORCL 2026-12-14
+    came as 12:00 UTC = 21:00 KST, while Oracle reports after the US close). A clock that
+    contradicts 장 전/장 후, or exactly 12:00 UTC with no session, is treated as 시간 미정.
+    """
+    ny = dt.datetime.fromtimestamp(when, FED_TIMEZONE)
+    minutes = ny.hour * 60 + ny.minute
+    if session == "after":
+        return minutes < 16 * 60
+    if session == "before":
+        return minutes >= 9 * 60 + 30
+    utc = dt.datetime.fromtimestamp(when, dt.timezone.utc)
+    return (utc.hour, utc.minute, utc.second) == (12, 0, 0)
+
+
 def build_earnings(rows, now):
     """Reported (this window) and upcoming releases -> widget rows. release time 1 = 장 후, -1 = 장 전."""
     from backend.us_earnings_names import KO, name_for
@@ -436,6 +453,8 @@ def build_earnings(rows, now):
                         # Keep the exchange-qualified symbol for targeted event polling.
                         "symbol": symbol, "ticker": ticker, "revenue": revenue,
                         "revenue_forecast": revenue_forecast})
+            if earnings_time_tbd(when, sessions.get(session)):
+                out[-1]["time_tbd"] = True
             if actual is not None:
                 # The quarter after the one just reported (shown in the 실적 발표 news body).
                 nxt = row.get("earnings_release_next_date")
@@ -1024,8 +1043,15 @@ def upcoming_news(state, now):
                 continue
             name = item["title"]
             session = {"after": "장 후 ", "before": "장 전 "}.get(item.get("session"), "")
-            title = "1시간 후 %s %s실적 발표 예정" % (name, session)
-            body = "%s 오늘 %s(한국시간) %s실적을 발표할 예정이다." % (_topic(name), clock, session)
+            if item.get("time_tbd"):
+                # TradingView's clock is a stand-in: say only the session, never that clock.
+                when_text = {"after": "장 마감 후(한국시간 내일 새벽) ",
+                             "before": "장 시작 전(한국시간 오늘 밤) "}.get(item.get("session"), "")
+                body = "%s 오늘 %s실적을 발표할 예정이다." % (_topic(name), when_text)
+                if not when_text:
+                    body += " 정확한 발표 시간은 아직 알려지지 않았다."
+            else:
+                body = "%s 오늘 %s(한국시간) %s실적을 발표할 예정이다." % (_topic(name), clock, session)
             facts = (["EPS 예상은 %s달러" % item["eps_forecast"]] if item.get("eps_forecast") else [])
             revenue_forecast = ko_number(item.get("revenue_forecast"), None, "$")
             facts += ["매출 예상은 %s" % revenue_forecast] if revenue_forecast else []
@@ -1050,7 +1076,8 @@ def upcoming_news(state, now):
             issues = []
             markets = news_rules.markets_for("지표", item.get("en", ""))
             keyword = re.sub(r"\s*\([^)]*\)", "", item["title"]).strip() + " 발표 예정"
-        issues = ["%02d:%02d 발표 예정" % (local.hour, local.minute)]    # Korean time; same time groups together
+        issues = (["발표 시간 미정"] if item.get("time_tbd")
+                  else ["%02d:%02d 발표 예정" % (local.hour, local.minute)])    # Korean time; same time groups together
         done.add(key)
         reminded.append(key)
         out.append({"id": hashlib.sha1(("soon:" + key + ":" + item["time"]).encode()).hexdigest()[:16],

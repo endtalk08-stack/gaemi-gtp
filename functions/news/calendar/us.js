@@ -26,6 +26,8 @@ function cleanItem(raw) {
     return {
       id: text(raw.id, 40), kind: 'earnings', time, title,
       session: raw.session === 'before' || raw.session === 'after' ? raw.session : null,
+      // TradingView's clock is only a stand-in (시간 미정); the date is still right.
+      time_tbd: raw.time_tbd === true,
       eps_actual: value(raw.eps_actual), eps_forecast: value(raw.eps_forecast)
     };
   }

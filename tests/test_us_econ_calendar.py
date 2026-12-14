@@ -673,6 +673,43 @@ class UpcomingNewsTest(unittest.TestCase):
         self.assertEqual(m.upcoming_news(state, now + dt.timedelta(minutes=5)), [])     # only once
 
 
+class EarningsTimeTbdTest(unittest.TestCase):
+    def test_stand_in_clock_is_flagged(self):
+        import backend.us_econ_calendar as m
+        ts = lambda text: dt.datetime.fromisoformat(text).timestamp()
+        # ORCL 2026-12-14: 12:00 UTC (07:00 New York) cannot be an after-close report.
+        self.assertTrue(m.earnings_time_tbd(ts("2026-12-14T12:00:00+00:00"), "after"))
+        self.assertTrue(m.earnings_time_tbd(ts("2026-12-14T12:00:00+00:00"), None))
+        self.assertTrue(m.earnings_time_tbd(ts("2026-12-14T15:00:00+00:00"), "before"))   # 10:00 New York
+        self.assertFalse(m.earnings_time_tbd(ts("2026-12-01T21:05:00+00:00"), "after"))
+        self.assertFalse(m.earnings_time_tbd(ts("2026-12-05T11:00:00+00:00"), "before"))  # 06:00 New York
+        self.assertFalse(m.earnings_time_tbd(ts("2026-12-14T21:30:00+00:00"), None))
+
+    def test_build_marks_and_reminder_hides_the_stand_in_clock(self):
+        import backend.us_econ_calendar as m
+        now = dt.datetime(2026, 12, 14, 9, 0, tzinfo=dt.timezone.utc)
+        rows = [{"symbol": "NYSE:ORCL", "description": "Oracle", "market_cap_basic": 5e11,
+                 "earnings_release_next_date": int(dt.datetime(2026, 12, 14, 12, tzinfo=dt.timezone.utc).timestamp()),
+                 "earnings_release_next_time": 1, "earnings_per_share_forecast_next_fq": 1.89}]
+        items = m.build_earnings(rows, now)
+        self.assertEqual(len(items), 1)
+        self.assertTrue(items[0]["time_tbd"])
+        news = m.upcoming_news({"earnings": items}, dt.datetime(2026, 12, 14, 11, 0, tzinfo=dt.timezone.utc))
+        self.assertEqual(len(news), 1)
+        self.assertNotIn("21시", news[0]["title"])
+        self.assertTrue(news[0]["title"].startswith(
+            "오라클은 오늘 장 마감 후(한국시간 내일 새벽) 실적을 발표할 예정이다."), news[0]["title"])
+        self.assertEqual(news[0]["issues"], ["발표 시간 미정"])
+        self.assertEqual(news[0]["tickers"], ["ORCL"])
+
+    def test_reminder_without_session_says_time_unknown(self):
+        import backend.us_econ_calendar as m
+        state = {"earnings": [{"id": "er:XYZ", "kind": "earnings", "title": "엑스", "time": "2026-12-14T12:00:00Z",
+                               "session": None, "time_tbd": True, "eps_actual": None, "ticker": "XYZ"}]}
+        news = m.upcoming_news(state, dt.datetime(2026, 12, 14, 11, 30, tzinfo=dt.timezone.utc))
+        self.assertEqual(news[0]["title"], "엑스는 오늘 실적을 발표할 예정이다. 정확한 발표 시간은 아직 알려지지 않았다.")
+
+
 class MainTest(unittest.TestCase):
     def test_main_does_not_run_tradingview_category_headline_collection(self):
         from unittest.mock import patch
