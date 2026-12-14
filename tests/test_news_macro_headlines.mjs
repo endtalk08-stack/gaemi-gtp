@@ -462,3 +462,23 @@ test('Reuters optional feed preserves two paragraphs, source URL and identical r
   const disabled = await (await getMacroNews({ env: {...env, REUTERS_PUBLIC_NEWS_ENABLED: 'false'} })).json();
   assert.equal(disabled.items.length, 1);
 });
+
+test('Reuters gold and rate summaries reach the 금 and 미 국채 market cards; other Reuters categories do not', () => {
+  const at = new Date(now - 60000).toISOString();
+  const reuters = (id, category, keyword, markets) => ({ id, source: '개미지티피', provider: 'Reuters', category,
+    article_format: 'reuters_two_sentence_summary', keyword, issues: [keyword], markets, published_at: at });
+  const window = { addEventListener() {}, setInterval() {} };
+  runInNewContext(readFileSync(new URL('../frontend/widgets/market-tags/market-tags.js', import.meta.url), 'utf8'),
+    { window, document: { addEventListener() {} } });
+  const cards = window.GaemiGTPMarketTags.tagsByCard([
+    reuters('r1', '원자재', '금리 인상 우려로 금 가격 하락', ['미 국채', '금']),
+    reuters('r2', '금리', '미 국채금리 하락', ['미 국채']),
+    reuters('r3', '지수', '미 증시 상승 마감', ['나스닥100', 'S&P500']),
+    reuters('r4', '국제', '달러 약세', ['달러'])
+  ], now);
+  assert.equal(cards.gold.map(x => x.tag).join('|'), '금리 인상 우려로 금 가격 하락');
+  assert.equal(cards['us-10y'].map(x => x.tag).join('|'), '금리 인상 우려로 금 가격 하락|미 국채금리 하락');
+  assert.equal(cards['us-2y'].map(x => x.tag).join('|'), '금리 인상 우려로 금 가격 하락|미 국채금리 하락');
+  assert.equal(cards.qqq, undefined);
+  assert.equal(cards['dollar-index'], undefined);
+});

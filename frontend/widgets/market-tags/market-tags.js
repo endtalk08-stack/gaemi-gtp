@@ -15,10 +15,13 @@
     '비트코인': ['btc-usd', 'btc-krw']
   };
 
+  const REUTERS_MARKET_CATEGORIES = new Set(['원자재', '금리']);
   function tagsByCard(rows, now = Date.now()) {
     const out = {};
     const fresh = (Array.isArray(rows) ? rows : [])
-      .filter(r => r && r.source === '개미지티피' && (r.category === '지표' || (r.category === '시장' && r.article_format === 'bitcoin_two_sentence_summary')))
+      .filter(r => r && r.source === '개미지티피' && (r.category === '지표' || (r.category === '시장' && r.article_format === 'bitcoin_two_sentence_summary')
+        // Reuters commodity and rate summaries (gold, oil, Treasuries) reach the cards their saved markets name.
+        || (REUTERS_MARKET_CATEGORIES.has(r.category) && r.article_format === 'reuters_two_sentence_summary')))
       .map(r => ({ r, t: Date.parse(r.published_at) }))
       .filter(x => Number.isFinite(x.t) && now - x.t <= MAX_AGE_MS && now - x.t >= -300000)
       .sort((a, b) => b.t - a.t);
