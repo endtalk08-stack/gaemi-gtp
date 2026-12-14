@@ -200,7 +200,7 @@
   display: block;
   width: 100%;
   min-width: 0;
-  color: #8E919B;
+  color: #D5D7DD;
   font-size: 13px;
   font-weight: 500;
   line-height: 18px;
@@ -209,6 +209,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Earnings lines are a schedule, so a brighter neutral; sector keywords use the
+   same up/down colours as the sector's change figure. */
+#marketIndustryMap .industry-map-sector.is-up .industry-map-sector-note-keyword { color: #A47780; }
+#marketIndustryMap .industry-map-sector.is-down .industry-map-sector-note-keyword { color: #7185A3; }
+#marketIndustryMap .industry-map-sector.is-flat .industry-map-sector-note-keyword { color: #92949D; }
 
 /* Phone layout only: the existing map and its data stay shared with desktop.
    The parent news/sidebar scroll container remains the single scroll owner. */

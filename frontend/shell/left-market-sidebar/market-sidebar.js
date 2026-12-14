@@ -523,7 +523,8 @@
         const heading = row.querySelector('.industry-map-sector');
         if (!heading) return;
         const tiles = [...row.querySelectorAll('.industry-map-stock[data-industry-symbol]')];
-        const line = sectorEarningsLine(tiles, now) || sectorKeywordLine(row, now);
+        const earningsLine = sectorEarningsLine(tiles, now);
+        const line = earningsLine || sectorKeywordLine(row, now);
         let note = heading.querySelector('.industry-map-sector-note');
         if (!line) {
           note?.replaceWith();
@@ -532,9 +533,12 @@
         }
         if (!note) {
           note = document.createElement('span');
-          note.className = 'industry-map-sector-note';
           heading.append(note);
         }
+        // Owner 2026-12-14: keywords take the sector's up/down colour; earnings lines are brighter.
+        const noteClass = 'industry-map-sector-note '
+          + (earningsLine ? 'industry-map-sector-note-earnings' : 'industry-map-sector-note-keyword');
+        if (note.className !== noteClass) note.className = noteClass;
         if (note.textContent !== line) note.textContent = line;
         note.title = line;
         heading.classList.add('industry-map-sector-with-note');
