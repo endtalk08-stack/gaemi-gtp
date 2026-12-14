@@ -7,8 +7,13 @@ from pathlib import Path
 sys.path.insert(0, "/opt/gaemigtp-news/app")
 import os
 for env in ("/var/lib/gaemigtp-news/tradingview.env", "/etc/gaemigtp/news-worker.env"):
-    if Path(env).exists():
-        for line in Path(env).read_text(encoding="utf-8").splitlines():
+    try:
+        lines = Path(env).read_text(encoding="utf-8").splitlines()
+    except OSError as exc:
+        print("ENV_UNREADABLE=%s %s" % (env, type(exc).__name__), flush=True)
+        lines = []
+    if True:
+        for line in lines:
             if line.startswith("TRADINGVIEW_API_KEY=") and not os.environ.get("TRADINGVIEW_API_KEY"):
                 os.environ["TRADINGVIEW_API_KEY"] = line.split("=", 1)[1].strip().strip('"')
 from backend import us_econ_calendar as c
@@ -28,4 +33,5 @@ try:
     print("TV_ROWS=%d" % len(rows), flush=True)
 except Exception as exc:
     print("TV_ERROR=%s" % (str(exc) or type(exc).__name__), flush=True)
+print("KEY_PRESENT=%s" % bool(os.environ.get("TRADINGVIEW_API_KEY")), flush=True)
 print("PRODUCTION_WRITE=NONE", flush=True)
