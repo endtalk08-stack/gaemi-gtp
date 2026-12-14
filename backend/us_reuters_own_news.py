@@ -20,8 +20,18 @@ RULES=[
 ("지표",r"\b(?:CPI|PCE|GDP|PMI|payrolls|jobless claims|retail sales|unemployment|consumer confidence|economic growth|inflation).{0,60}\b(?:rises?|falls?|grows?|slows?|accelerates?|beats?|misses?|forecast|estimates?|data|report|rate|increases?|decreases?)\b|\b(?:US|China|Japan|euro zone|UK|Germany).{0,35}\b(?:GDP|CPI|PMI|PCE|jobless claims|retail sales|unemployment rate|nonfarm payrolls)\b"),
 ("국제",r"\b(?:dollar|yen|euro|sterling|yuan|forex|FX).{0,65}\b(?:gain|gains|rise|rises|fall|falls|strengthens?|weakens?|slips?|rate outlook|higher|lower|weekly)\b|\b(?:Trump.{0,45}Xi|Xi.{0,45}Trump|G20 summit|(?:US|China|EU|Japan|UK).{0,50}(?:ceasefire|peace talks|trade talks)|Belg(?:ium|ian).{0,40}(?:government collapses|budget spat)|Moody.s.{0,40}Finland.{0,60}outlook)\b"),
 ]
+# US-only: drop foreign market news (India, Japan, ...) before any detail request or AI call.
+# "US"/"U.S." are matched case-sensitively so the word "us" does not count.
+STRONG_US=r"(?:\bUS\b|\bU\.S\.|\b(?:United States|Wall St(?:reet)?|Washington|Trump|White House)\b)"
+US_WORDS=r"\b(?:American|Fed|Federal Reserve|FOMC|Powell|Treasury|Treasuries|Nasdaq|S&P ?500|Dow(?: Jones)?|Congress|Senate)\b|(?<!Australian )(?<!Canadian )(?<!Zealand )(?<!Hong Kong )(?<!Singapore )(?<!Taiwan )\bdollar\b"
+FOREIGN=r"\b(?:India|Indian|Japan|Japanese|Nikkei|China|Chinese|Hong Kong|Hang Seng|Korea|Korean|KOSPI|Taiwan|Australia|Australian|ASX|New Zealand|Canada|Canadian|TSX|Mexico|Mexican|Brazil|Brazilian|Argentina|Chile|Peru|Colombia|Venezuela|South Africa|South African|rand|rupee|Europe|European|euro zone|eurozone|ECB|Bank of England|Bank of Japan|BOJ|UK|Britain|British|FTSE|Germany|German|DAX|France|French|Italy|Italian|Spain|Spanish|Belgium|Belgian|Finland|Russia|Russian|Turkey|Egypt|Pakistan|Indonesia|Philippines|Vietnam|Thailand|Malaysia|Singapore|Saudi|OPEC|Asia|Asian|emerging market)\b"
+def us_related(title):
+    strong=bool(re.search(STRONG_US,title))
+    if not strong and not re.search(US_WORDS,title,re.I):return False
+    return strong or not re.search(FOREIGN,title,re.I)
 def category(title):
     if re.search(EXCLUDE,title,re.I):return None
+    if not us_related(title):return None
     if re.match(r"(?:US Treasury yields|US bond yields|Fed[\'’]s|NY Fed|Federal Reserve|ECB|Bank of Japan)\b",title,re.I) and re.search(r"\b(?:yield|yields|rate|rates|hike|hikes|cut|cuts|purchases|dot plot)\b",title,re.I):return "금리"
     if re.match(r"(?:Dollar|US dollar|Yen|Euro|Sterling|Yuan)\b",title,re.I) and re.search(r"\b(?:gain|gains|rise|rises|fall|falls|strengthens?|weakens?|slips?|rate outlook|higher|lower|weekly)\b",title,re.I):return "국제"
     return next((name for name,p in RULES if re.search(p,title,re.I)),None)
