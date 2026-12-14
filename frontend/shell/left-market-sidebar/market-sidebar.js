@@ -408,10 +408,10 @@
       });
     };
 
-    // One rule-based line under each sector heading (no AI call): a stock in the
-    // sector reports earnings today/tonight (주요일정 calendar). Owner 2026-12-14:
-    // otherwise the sector's own news keyword (added once that feed exists);
-    // stock keywords and the strongest-stock line are not used here.
+    // One rule-based line under each sector heading (no AI call). Owner 2026-12-14:
+    // 1) a stock in the sector reports earnings today/tonight (주요일정 calendar);
+    // 2) otherwise the sector's own hourly news keyword (/news/sectors/us);
+    // nothing when neither exists. Stock keywords and the strongest-stock line are not used here.
     let industryEarnings = [];
     let industryEarningsNextAt = 0;
     let industryEarningsPending = null;
@@ -441,6 +441,40 @@
         .catch(() => { industryEarningsNextAt = Date.now() + 60000; })
         .finally(() => { industryEarningsPending = null; });
       return industryEarningsPending;
+    };
+    let industrySectorKeywords = { at: 0, byKey: new Map() };
+    let industryKeywordsNextAt = 0;
+    let industryKeywordsPending = null;
+    const SECTOR_KEYWORD_MAX_AGE = 2 * 3600000;
+    const loadIndustrySectorKeywords = (list) => {
+      if (industryKeywordsPending || Date.now() < industryKeywordsNextAt) return industryKeywordsPending;
+      industryKeywordsNextAt = Date.now() + 300000;
+      industryKeywordsPending = fetch('/news/sectors/us', { cache: 'no-store' })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((data) => {
+          if (data?.ok !== true || !Array.isArray(data.items)) return;
+          const at = Date.parse(data.at);
+          industrySectorKeywords = {
+            at: Number.isFinite(at) ? at : 0,
+            byKey: new Map(data.items
+              .filter((item) => typeof item?.key === 'string' && typeof item.keyword === 'string')
+              .map((item) => [item.key, item]))
+          };
+          applyIndustrySectorNotes(list);
+        })
+        .catch(() => { industryKeywordsNextAt = Date.now() + 60000; })
+        .finally(() => { industryKeywordsPending = null; });
+      return industryKeywordsPending;
+    };
+    // The sector heading already shows its name, so "반도체 업종 1위" reads "업종 1위" here.
+    const sectorKeywordLine = (row, now) => {
+      const { at, byKey } = industrySectorKeywords;
+      if (!at || now - at > SECTOR_KEYWORD_MAX_AGE) return '';
+      const item = byKey.get(row.dataset.industrySectorKey);
+      if (!item) return '';
+      const keyword = item.keyword.trim();
+      const name = String(item.name || '').trim();
+      return (name && keyword.startsWith(name + ' ') ? keyword.slice(name.length + 1) : keyword).trim();
     };
     const kstParts = (ms) => {
       const date = new Date(ms + 9 * 3600000);
@@ -489,7 +523,7 @@
         const heading = row.querySelector('.industry-map-sector');
         if (!heading) return;
         const tiles = [...row.querySelectorAll('.industry-map-stock[data-industry-symbol]')];
-        const line = sectorEarningsLine(tiles, now);
+        const line = sectorEarningsLine(tiles, now) || sectorKeywordLine(row, now);
         let note = heading.querySelector('.industry-map-sector-note');
         if (!line) {
           note?.replaceWith();
@@ -830,6 +864,7 @@
       applyIndustryMapAiNews(list);
       applyIndustrySectorNotes(list);
       void loadIndustryEarnings(list);
+      void loadIndustrySectorKeywords(list);
       // Animate only the background of changed cards, without dimming text/marks.
       if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== true) {
         changedTiles.forEach(tile => {

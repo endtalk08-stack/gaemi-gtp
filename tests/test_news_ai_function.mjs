@@ -156,6 +156,28 @@ test('economic calendar: keeps clean events and number strings only', async () =
   assert.deepEqual(await (await calendar({ env: env(null) })).json(), { ok: true, generated_at: null, items: [] });
 });
 
+test('sector keywords: latest keyword per sector, nothing when missing, broken or older than two hours', async () => {
+  const { onRequestGet: sectors } = await import('../functions/news/sectors/us.js');
+  const env = data => ({ DATA_R2: { get: async key => {
+    assert.equal(key, 'news/stocks/us/SECTOROWN.json');
+    if (data === 'broken') return { json: async () => { throw new Error('broken'); } };
+    return data === null ? null : { json: async () => data };
+  } } });
+  const file = at => ({ ok: true, items: [], sectors: { day: 'd', slot: '10:30', at, items: [
+    { key: 'theme_semiconductors', name: '반도체', etf: 'SOXX', change_pct: 2.1, rank: 1, keyword: '반도체 업종 1위' },
+    { key: 'energy', name: '에너지', etf: 'XLE', change_pct: -0.4, rank: 6, keyword: '' },
+    { key: 'Bad Key!', name: 'x', keyword: '업종 1위' }
+  ] } });
+  const fresh = await (await sectors({ env: env(file(new Date(Date.now() - 30 * 60_000).toISOString())) })).json();
+  assert.equal(fresh.ok, true);
+  assert.deepEqual(fresh.items, [{ key: 'theme_semiconductors', name: '반도체', keyword: '반도체 업종 1위' }]);
+  const stale = await (await sectors({ env: env(file(new Date(Date.now() - 3 * 3_600_000).toISOString())) })).json();
+  assert.deepEqual(stale, { ok: true, at: null, items: [] });
+  assert.deepEqual(await (await sectors({ env: env(null) })).json(), { ok: true, at: null, items: [] });
+  assert.deepEqual(await (await sectors({ env: env('broken') })).json(), { ok: true, at: null, items: [] });
+  assert.deepEqual(await (await sectors({ env: env({ ok: true, items: [] }) })).json(), { ok: true, at: null, items: [] });
+});
+
 test('headlines: reads FinancialJuice headline keywords from MACROFEED, https links only, at most 30', async () => {
   const { onRequestGet: headlines } = await import('../functions/news/headlines.js');
   const env = data => ({ DATA_R2: { get: async key => {

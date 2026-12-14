@@ -126,7 +126,7 @@ class Element {
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featuredSix = false, newsAi = null, valueRows: initialValueRows = null, calendar = null } = {}) {
+function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featuredSix = false, newsAi = null, valueRows: initialValueRows = null, calendar = null, sectors = null } = {}) {
   let mockNow = 1_000_000;
   const storage = new Map([[
     'gaemiGTP_market_sidebar_order_us_value_v1', JSON.stringify(initialOrder)
@@ -290,6 +290,9 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
     }
     if (url === '/news/calendar/us' && calendar) {
       return { ok: true, json: async () => ({ ok: true, items: calendar }) };
+    }
+    if (url === '/news/sectors/us' && sectors) {
+      return { ok: true, json: async () => ({ ok: true, ...sectors }) };
     }
     if (url.endsWith('/market/us-live-quotes')) {
       return { ok: true, json: async () => ({ ok: true, items: [] }) };
@@ -615,6 +618,42 @@ test('sector line shows today\'s earnings from the calendar (no AI call)', async
     'quote re-renders reuse the cached calendar');
   assert.equal(note('정보기술'), '오라클 오늘밤 실적발표');
   assert.ok(!sidebarSource.includes("fetch('/news/ai"), 'the sector line never calls AI');
+});
+
+test('sector line falls back to the sector own-news keyword, earnings first, stale shows nothing', async () => {
+  const hour = 3_600_000;
+  const app = setup({
+    calendar: [
+      { id: 'er:ORCL:1970-01-01', kind: 'earnings', title: '오라클', time: new Date(1_000_000 + 10 * hour).toISOString() }
+    ],
+    sectors: {
+      at: new Date(1_000_000 - 30 * 60_000).toISOString(),
+      items: [
+        { key: 'information_technology', name: '정보기술', keyword: '정보기술 업종 1위' },
+        { key: 'healthcare', name: '헬스케어', keyword: '헬스케어 순위 급상승' },
+        { key: 'consumer_staples', name: '필수소비재', keyword: '필수소비재 업종 꼴찌' }
+      ]
+    }
+  });
+  await flush();
+  app.industryTab.click();
+  await flush(); await flush();
+  const note = name => app.industryMap.children.find(row => row.children[0]?.children[0]?.textContent === name)
+    .children[0].children.find(child => child.className === 'industry-map-sector-note')?.textContent;
+  // Earnings win over the keyword; the heading already shows the sector name.
+  assert.equal(note('정보기술'), '오라클 오늘밤 실적발표');
+  assert.equal(note('헬스케어'), '순위 급상승');
+  assert.equal(note('필수소비재'), '업종 꼴찌');
+  // A sector with neither earnings nor a keyword shows nothing.
+  assert.equal(note('금융'), undefined);
+  assert.equal(app.calls.filter(call => call.url === '/news/sectors/us').length, 1);
+  // Two hours after the keywords were made they are old: they disappear, earnings stay.
+  app.advanceTime(2 * hour);
+  app.industryQuotes([{ symbol: 'XLK', price: 150, change_pct: 1.75, received_at_ms: 1_000_000 + 2 * hour, stale: false }]);
+  await flush(); await flush();
+  assert.equal(note('헬스케어'), undefined);
+  assert.equal(note('필수소비재'), undefined);
+  assert.equal(note('정보기술'), '오라클 오늘밤 실적발표');
 });
 
 test('industry stock positions stay fixed in initial trading-value order when returns cross', async () => {
