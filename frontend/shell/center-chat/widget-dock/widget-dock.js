@@ -270,6 +270,8 @@
     }
     const source = dragSource(event);
     if (!source || !catalog()[source.id]) return;
+    // On phones, a vertical swipe on the industry map is scrolling, not widget movement.
+    if (source.id === 'industry' && event.pointerType === 'touch' && window.innerWidth <= 767) return;
     if (source.id === 'daily-chart') source.handle.setPointerCapture?.(event.pointerId);
     dragState = {
       id: source.id,
