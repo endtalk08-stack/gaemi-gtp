@@ -825,8 +825,8 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 /* SK Hynix only: reference KRW value under the existing USDT quote. */
 .gtp-perp-widget--mini[data-perp-symbol="SKHYNIXUSDT"] .gtp-perp-widget__krw {
   color: var(--gtp-muted, #aeb4bf);
-  font-size: 12px;
-  line-height: 15px;
+  font-size: 14px;
+  line-height: 17px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
