@@ -489,42 +489,26 @@ test('Reuters gold and rate summaries reach the 금 and 미 국채 market cards;
   assert.equal(cards['dollar-index'], undefined);
 });
 
-test('hourly sector news is read from its own object as 업종 (ETF) body-only rows', async () => {
+test('hourly sector news is switched off: its object is not read and its rows are not shown', async () => {
   const sectorRow = {
     id: 'd'.repeat(16), source: '개미지티피', category: 'ETF', article_format: 'sector_hourly',
-    title: '반도체 업종 1위, 에너지 순위 급상승',
-    summary: '반도체 업종이 2.1% 올라 10개 업종 중 1위다. 엔비디아(+3.4%)가 상승을 이끌었다.',
+    title: '반도체 업종 1위', summary: '반도체 업종이 2.1% 올라 10개 업종 중 1위다.',
     url: '', published_at: new Date(now - 60_000).toISOString(),
-    tickers: ['NVDA'], markets: [], issues: ['반도체 업종 1위', '에너지 순위 급상승'], keyword: '반도체 업종 1위',
+    tickers: [], markets: [], issues: ['반도체 업종 1위'], keyword: '반도체 업종 1위',
   };
-  const stale = { ...sectorRow, id: 'f'.repeat(16), published_at: new Date(now - 25 * 3600_000).toISOString() };
-  const env = { DATA_R2: { get: async key => {
-    if (key === 'news/stocks/us/MACROFEED.json') return { json: async () => ({ ok: true, items: [] }) };
-    if (key === 'news/stocks/us/SECTOROWN.json') return { json: async () => ({ ok: true, items: [sectorRow, stale], sectors: {} }) };
-    return null;
-  } } };
-  const data = await (await getMacroNews({ env })).json();
-  assert.equal(data.items.length, 1);
-  const row = data.items[0];
-  assert.equal(row.category, 'ETF');
-  assert.equal(row.body_only, true);
-  assert.equal(row.body, sectorRow.summary);
-  assert.equal(row.title, sectorRow.summary);
-  assert.deepEqual(row.issues, ['반도체 업종 1위', '에너지 순위 급상승']);
-  assert.equal(row.keyword, '반도체 업종 1위');
-  assert.deepEqual(row.tickers, []);
-});
-
-test('a broken sector object never hides other news', async () => {
   const macroRow = { id: 'a'.repeat(16), source: 'FinancialJuice', category: '속보', title: '속보 제목',
     title_en: 'Some headline', url, published_at: new Date(now - 60_000).toISOString() };
+  const read = [];
   const env = { DATA_R2: { get: async key => {
+    read.push(key);
     if (key === 'news/stocks/us/MACROFEED.json') return { json: async () => ({ ok: true, items: [macroRow] }) };
-    if (key === 'news/stocks/us/SECTOROWN.json') return { json: async () => { throw new Error('broken'); } };
+    if (key === 'news/stocks/us/SECTOROWN.json') return { json: async () => ({ ok: true, items: [sectorRow], sectors: {} }) };
     return null;
   } } };
   const data = await (await getMacroNews({ env })).json();
   assert.equal(data.ok, true);
+  assert.equal(read.includes('news/stocks/us/SECTOROWN.json'), false);
+  assert.deepEqual(data.items.map(row => row.article_format === 'sector_hourly'), [false]);
   assert.equal(data.items.length, 1);
 });
 

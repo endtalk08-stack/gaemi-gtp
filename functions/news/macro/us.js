@@ -9,8 +9,8 @@ const OWN_KEY = 'news/stocks/us/OWNNEWS.json';
 const BITCOIN_KEY = 'news/stocks/us/BITCOINOWN.json';
 const REUTERS_KEY = 'news/stocks/us/REUTERSOWN.json';
 const REUTERS_CATEGORIES = new Set(['지수','지표','금리','정책','원자재','국제']);
-// Hourly sector news (fixed sentences, no AI) by backend/us_sector_news.py; shown in the 업종 tab.
-const SECTOR_KEY = 'news/stocks/us/SECTOROWN.json';
+// Hourly sector news (news/stocks/us/SECTOROWN.json) is switched off for now (2026-12-15) and
+// is no longer read, so articles already written there are not shown.
 // Independent operator-enabled corporate-news feed; never reads the private database.
 const ALPACA_KEY = 'news/stocks/us/ALPACAOWN.json';
 const ALPACA_CATEGORIES = new Set(['계약','제품','재무','인수합병','법률','수급','움직임','일정']);
@@ -350,19 +350,6 @@ export async function onRequestGet({ env }) {
       if (!body || !keyword) continue;
       const row = cleanItem({ ...raw, title: body }, names);
       if (row) existing.push({ ...row, summary: '', body, body_only: true, article_format: raw.article_format, keyword, issues: [keyword], markets: ['비트코인'], url: raw.source_url, provider: raw.provider });
-    }
-  } catch (_) {}
-  // Isolated hourly sector news: a missing or broken object never affects other feeds.
-  try {
-    const sector = await readItems(env, SECTOR_KEY);
-    const now = Date.now();
-    for (const raw of sector.items.slice(0, 50)) {
-      if (raw?.source !== OWN_SOURCE || raw.category !== 'ETF' || raw.article_format !== 'sector_hourly' || !(Date.parse(raw.published_at) >= now - 86400000 && Date.parse(raw.published_at) <= now + 300000)) continue;
-      const body = text(raw.summary, 900);
-      const issues = list(raw.issues, 5, 40);
-      if (!body || !issues.length) continue;
-      const row = cleanItem({ ...raw, title: body, summary: '' }, names);
-      if (row) existing.push({ ...row, title: body, category: 'ETF', summary: '', body, body_only: true, article_format: raw.article_format, keyword: issues[0], issues, tickers: [], markets: [] });
     }
   } catch (_) {}
   // Reuters is isolated, optional, and never replaces any existing object.
