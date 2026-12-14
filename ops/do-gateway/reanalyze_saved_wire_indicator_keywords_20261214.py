@@ -23,19 +23,19 @@ ENV_FILES = (
     Path("/var/lib/gaemigtp-news/translate.env"),
 )
 TARGETS = {
-    "8e1c4f052d48d3c5": {"number": "1991", "must": ["최고"]},
-    "02b868303d5aad30": {"number": "2026", "must": ["최고"]},
-    "7e4a9864eba7be08": {"number": "1991", "must": ["최고"]},
-    "b0522947fd1b0e33": {"number": "27", "also_number": "26", "must": ["상회", "높"]},
-    "7f2416b95a841336": {"number": "36", "also_number": "35", "must": ["상회", "높"]},
-    "b1a102506e02db02": {"number": "11", "must": ["유지", "동일", "같"]},
-    "45e929deb9b3595e": {"number": "155.75", "must": ["전망"]},
-    "8e1495a6020710fe": {"number": "178.38", "must": ["전망"]},
-    "3140e41e0b2ad3df": {"number": "3.6", "must": ["감소", "하락"]},
-    "194792701924db55": {"number": "11.4", "must": ["증가", "상승"]},
-    "4dcfdafb6685020d": {"number": "-4", "must": ["하락", "감소"]},
-    "e046311fe94ed16c": {"number": "22", "must": ["증가", "상승"]},
-    "523b95f8977fe9cf": {"number": "6.6842", "must": ["전망", "고시"]},
+    "8e1c4f052d48d3c5": {"number": "1991", "must": ["최고"], "subject": ["업황", "경기"]},
+    "02b868303d5aad30": {"number": "2026", "must": ["최고"], "subject": ["비제조업"]},
+    "7e4a9864eba7be08": {"number": "1991", "must": ["최고"], "subject": ["제조업"]},
+    "b0522947fd1b0e33": {"number": "27", "also_number": "26", "must": ["상회", "높"], "subject": ["제조업", "단칸"]},
+    "7f2416b95a841336": {"number": "36", "also_number": "35", "must": ["상회", "높"], "subject": ["비제조업", "단칸"]},
+    "b1a102506e02db02": {"number": "11", "must": ["유지", "동일", "같"], "subject": ["업황", "재무"]},
+    "45e929deb9b3595e": {"number": "155.75", "must": ["전망"], "subject": ["환율", "달러"]},
+    "8e1495a6020710fe": {"number": "178.38", "must": ["전망"], "subject": ["환율", "유로"]},
+    "3140e41e0b2ad3df": {"number": "3.6", "must": ["감소", "하락"], "subject": ["설비투자"]},
+    "194792701924db55": {"number": "11.4", "must": ["증가", "상승"], "subject": ["설비투자"]},
+    "4dcfdafb6685020d": {"number": "-4", "must": ["하락", "감소"], "subject": ["생산능력"]},
+    "e046311fe94ed16c": {"number": "22", "must": ["증가", "상승"], "subject": ["경상이익", "이익"]},
+    "523b95f8977fe9cf": {"number": "6.6842", "must": ["전망", "고시"], "subject": ["위안", "환율"]},
 }
 
 def load_env_file(path: Path):
@@ -130,6 +130,8 @@ def validate_keyword(row_id, keyword):
         return "missing_comparison_number_" + rule["also_number"]
     if not any(term in keyword for term in rule["must"]):
         return "missing_direction_or_result"
+    if not any(term in keyword for term in rule.get("subject", [])):
+        return "missing_subject_or_indicator"
     return ""
 
 def main():
@@ -183,7 +185,29 @@ def main():
     now = dt.datetime.now(dt.timezone.utc)
     generated = {}
     api_calls = 0
-    for offset in range(0, len(selected), job.GEMINI_BATCH_SIZE):
+    batches = [selected[offset:offset + job.GEMINI_BATCH_SIZE]
+               for offset in range(0, len(selected), job.GEMINI_BATCH_SIZE)]
+    quota = job._gemini_quota(state, now)
+    if quota.get("disabled"):
+        raise RuntimeError("gemini_quota_blocked:" + str(quota.get("disabled_reason") or "daily_paused"))
+    if quota["requests"] + len(batches) > job.GEMINI_DAILY_REQUEST_LIMIT:
+        raise RuntimeError("gemini_daily_request_capacity_insufficient")
+    now_ts = now.timestamp()
+    recent_requests = [float(value) for value in quota.get("request_times", [])
+                       if 0 <= now_ts - float(value) < 60]
+    if len(recent_requests) + len(batches) > job.GEMINI_RPM_LIMIT:
+        raise RuntimeError("gemini_rpm_capacity_insufficient")
+    estimated = sum(job._estimate_gemini_tokens(build_prompt(batch)) + job.GEMINI_MAX_OUTPUT_TOKENS
+                    for batch in batches)
+    if quota["tokens"] + estimated > job.GEMINI_DAILY_TOKEN_LIMIT:
+        raise RuntimeError("gemini_daily_token_capacity_insufficient")
+    recent_events = [event for event in quota.get("token_events", [])
+                     if isinstance(event, dict) and 0 <= now_ts - float(event.get("at") or 0) < 60]
+    recent_input = sum(max(0, int(event.get("input_tokens") or 0)) for event in recent_events)
+    estimated_input = sum(job._estimate_gemini_tokens(build_prompt(batch)) for batch in batches)
+    if recent_input + estimated_input > job.GEMINI_TPM_LIMIT:
+        raise RuntimeError("gemini_tpm_capacity_insufficient")
+    for batch in batches:
         batch = selected[offset:offset + job.GEMINI_BATCH_SIZE]
         prompt = build_prompt(batch)
         reservation, blocked = job._reserve_gemini_request(state, now, prompt, job.STATE_PATH)
@@ -248,12 +272,16 @@ def main():
             if verify_map.get(row_id, {}).get("headline_keyword") != keyword:
                 raise RuntimeError("local_state_post_write_verification_mismatch:" + row_id)
     except Exception:
-        # Roll back the public feed only if it is still the exact object this job wrote.
-        try:
-            with job.retention_request("PUT", job.OBJECT_KEY, old_bytes, verified_etag if "verified_etag" in locals() else None):
-                pass
-        except Exception as rollback_error:
-            print("R2_ROLLBACK_ERROR=" + type(rollback_error).__name__, flush=True)
+        # Roll back only when a fresh ETag was read after this job's PUT.
+        if "verified_etag" in locals() and verified_etag:
+            try:
+                with job.retention_request("PUT", job.OBJECT_KEY, old_bytes, verified_etag):
+                    pass
+                print("R2_ROLLBACK=success", flush=True)
+            except Exception as rollback_error:
+                print("R2_ROLLBACK_ERROR=" + type(rollback_error).__name__, flush=True)
+        else:
+            print("R2_ROLLBACK=not_attempted_no_verified_etag", flush=True)
         raise
 
     print("REANALYSIS_STATUS=published")
