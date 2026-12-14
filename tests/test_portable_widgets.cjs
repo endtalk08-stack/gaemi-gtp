@@ -3,11 +3,11 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { JSDOM } = require('jsdom');
 
-function dispatchPointer(window, target, type, x, y) {
+function dispatchPointer(window, target, type, x, y, pointerType = 'mouse') {
   const event = new window.Event(type, { bubbles: true, cancelable: true });
   Object.defineProperties(event, {
     pointerId: { value: 1 },
-    pointerType: { value: 'mouse' },
+    pointerType: { value: pointerType },
     button: { value: 0 },
     clientX: { value: x },
     clientY: { value: y }
@@ -170,7 +170,7 @@ test('embedded gaemiGTP market sidebar has no tabs; left widgets stack and resto
 
 test('plugin widgets add to their designated slots without switching away from the plugin or center view', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /catalog\.js\?v=20261212-bitget-perps-v1/);
+  assert.match(html, /catalog\.js\?v=20261214-mobile-industry-scroll-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
   assert.match(html, /widget-dock\.js\?v=20261212-bitget-perps-v1/);
   assert.match(html, /widget-dock\.css\?v=20261212-bitget-perps-font14-v2/);
@@ -286,6 +286,14 @@ test('the existing semiconductor tile drags the same industry map into a panel',
   w.document.elementFromPoint = (x) => x > 50
     ? w.document.getElementById('mainContent')
     : w.document.getElementById('leftMarketSidebar');
+  Object.defineProperty(w, 'innerWidth', {value: 390, configurable: true});
+  dispatchPointer(w, handle, 'pointerdown', 10, 10, 'touch');
+  dispatchPointer(w, w.document, 'pointermove', 100, 100, 'touch');
+  assert.equal(w.document.body.classList.contains('gaemi-widget-dragging'), false);
+  dispatchPointer(w, w.document, 'pointerup', 100, 100, 'touch');
+  assert.equal(dock.isActive('industry'), false, 'mobile swipe must not move the map');
+  assert.equal(map.parentElement, homeSlot);
+  Object.defineProperty(w, 'innerWidth', {value: 1920, configurable: true});
   dispatchPointer(w, handle, 'pointerdown', 10, 10);
   dispatchPointer(w, w.document, 'pointermove', 100, 10);
   dispatchPointer(w, w.document, 'pointerup', 100, 10);
