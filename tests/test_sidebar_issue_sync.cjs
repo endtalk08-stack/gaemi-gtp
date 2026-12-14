@@ -603,7 +603,7 @@ test('sector line shows today\'s earnings from the calendar (no AI call)', async
   app.industryTab.click();
   await flush(); await flush();
   const note = name => app.industryMap.children.find(row => row.children[0]?.children[0]?.textContent === name)
-    .children[0].children.find(child => child.className === 'industry-map-sector-note')?.textContent;
+    .children[0].children.find(child => String(child.className).split(' ').includes('industry-map-sector-note'))?.textContent;
   assert.equal(note('정보기술'), '오라클 오늘밤 실적발표');
   assert.equal(note('반도체'), '엔비디아 실적 예상 상회 외 1');
   // GOOG source row maps to the GOOGL calendar entry; 23h ahead is 08:16 KST the next day.
@@ -639,11 +639,16 @@ test('sector line falls back to the sector own-news keyword, earnings first, sta
   app.industryTab.click();
   await flush(); await flush();
   const note = name => app.industryMap.children.find(row => row.children[0]?.children[0]?.textContent === name)
-    .children[0].children.find(child => child.className === 'industry-map-sector-note')?.textContent;
+    .children[0].children.find(child => String(child.className).split(' ').includes('industry-map-sector-note'))?.textContent;
   // Earnings win over the keyword; the heading already shows the sector name.
   assert.equal(note('정보기술'), '오라클 오늘밤 실적발표');
   assert.equal(note('헬스케어'), '순위 급상승');
   assert.equal(note('필수소비재'), '업종 꼴찌');
+  // Keywords take the sector's up/down colour class; earnings lines use the brighter neutral one.
+  const noteClass = name => app.industryMap.children.find(row => row.children[0]?.children[0]?.textContent === name)
+    .children[0].children.find(child => String(child.className).split(' ').includes('industry-map-sector-note'))?.className;
+  assert.equal(noteClass('정보기술'), 'industry-map-sector-note industry-map-sector-note-earnings');
+  assert.equal(noteClass('헬스케어'), 'industry-map-sector-note industry-map-sector-note-keyword');
   // A sector with neither earnings nor a keyword shows nothing.
   assert.equal(note('금융'), undefined);
   assert.equal(app.calls.filter(call => call.url === '/news/sectors/us').length, 1);
