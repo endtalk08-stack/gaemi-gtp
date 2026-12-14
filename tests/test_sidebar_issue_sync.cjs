@@ -583,123 +583,27 @@ test('industry map consumes fresh Kiwoom websocket quotes for its selected stock
   assert.equal(nvidiaTile.children[2].children.length, 0);
 });
 
-test('sector line shows today\'s earnings from the calendar (no AI call)', async () => {
-  const at = offsetMs => new Date(1_000_000 + offsetMs).toISOString();
+test('sector headings have no info line and the map reads neither calendar nor sector keywords', async () => {
   const hour = 3_600_000;
-  // mockNow 1_000_000 ms = 09:16 KST; +10h is 19:16 KST the same Korean day.
-  const app = setup({
-    calendar: [
-      { id: 'er:ORCL:1970-01-01', kind: 'earnings', title: '오라클', time: at(10 * hour), session: 'after' },
-      { id: 'er:NVDA:1970-01-01', kind: 'earnings', title: '엔비디아', time: at(-hour), eps_actual: '1.50', eps_forecast: '1.20' },
-      { id: 'er:AMD:1970-01-01', kind: 'earnings', title: 'AMD', time: at(20 * hour) },
-      { id: 'er:GOOGL:1970-01-02', kind: 'earnings', title: '알파벳', time: at(23 * hour) },
-      { id: 'er:WMT:1970-01-03', kind: 'earnings', title: '월마트', time: at(40 * hour) },
-      { id: 'cpi', title: 'CPI', time: at(hour) }
-    ],
-    newsAi: { load: async () => {}, keywordsFor: symbol => (symbol === 'GOOGL' ? ['제미나이 광고 확대'] : []),
-      renderKeyword: element => { element.textContent = '제미나이 광고 확대'; } }
-  });
-  await flush();
-  app.industryTab.click();
-  await flush(); await flush();
-  const note = name => app.industryMap.children.find(row => row.children[0]?.children[0]?.textContent === name)
-    .children[0].children.find(child => String(child.className).split(' ').includes('industry-map-sector-note'))?.textContent;
-  assert.equal(note('정보기술'), '오라클 오늘밤 실적발표');
-  assert.equal(note('반도체'), '엔비디아 실적 예상 상회 외 1');
-  // GOOG source row maps to the GOOGL calendar entry; 23h ahead is 08:16 KST the next day.
-  assert.equal(note('커뮤니케이션'), '알파벳 내일 새벽 실적발표');
-  // An earnings date beyond 24 hours does not count, and moves alone never make a line.
-  assert.equal(note('필수소비재'), undefined);
-  assert.equal(note('헬스케어'), undefined);
-  assert.equal(app.calls.filter(call => call.url === '/news/calendar/us').length, 1);
-  app.industryQuotes([{ symbol: 'XLK', price: 150, change_pct: 1.75, received_at_ms: 1_000_000, stale: false }]);
-  await flush();
-  assert.equal(app.calls.filter(call => call.url === '/news/calendar/us').length, 1,
-    'quote re-renders reuse the cached calendar');
-  assert.equal(note('정보기술'), '오라클 오늘밤 실적발표');
-  assert.ok(!sidebarSource.includes("fetch('/news/ai"), 'the sector line never calls AI');
-});
-
-test('sector line does not trust a stand-in earnings clock (time_tbd)', async () => {
-  const hour = 3_600_000;
-  // TradingView gave only the date: 19:16 KST is a stand-in, the report comes after the US close.
-  const app = setup({
-    calendar: [
-      { id: 'er:ORCL:1970-01-01', kind: 'earnings', title: '오라클', time: new Date(1_000_000 + 10 * hour).toISOString(),
-        session: 'after', time_tbd: true },
-      { id: 'er:AAPL:1970-01-01', kind: 'earnings', title: '애플', time: new Date(1_000_000 + 10 * hour).toISOString(),
-        time_tbd: true }
-    ]
-  });
-  await flush();
-  app.industryTab.click();
-  await flush(); await flush();
-  const note = name => app.industryMap.children.find(row => row.children[0]?.children[0]?.textContent === name)
-    .children[0].children.find(child => String(child.className).split(' ').includes('industry-map-sector-note'))?.textContent;
-  assert.equal(note('정보기술'), '오라클 내일 새벽 실적발표 외 1');
-  // Once the stand-in clock has passed with no result, it is still upcoming, not "실적 발표".
-  app.advanceTime(11 * hour);
-  app.industryQuotes([{ symbol: 'XLK', price: 150, change_pct: 1.75, received_at_ms: 1_000_000 + 11 * hour, stale: false }]);
-  await flush(); await flush();
-  assert.equal(note('정보기술'), '오라클 내일 새벽 실적발표 외 1');
-});
-
-test('sector line with a stand-in clock and no session says only the day', async () => {
-  const hour = 3_600_000;
-  // ORCL 2026-12-14 came this way: 12:00 UTC (21:00 KST) and no 장 전/장 후.
-  const app = setup({
-    calendar: [
-      { id: 'er:ORCL:1970-01-01', kind: 'earnings', title: '오라클', time: new Date(1_000_000 + 10 * hour).toISOString(),
-        session: null, time_tbd: true }
-    ]
-  });
-  await flush();
-  app.industryTab.click();
-  await flush(); await flush();
-  const note = name => app.industryMap.children.find(row => row.children[0]?.children[0]?.textContent === name)
-    .children[0].children.find(child => String(child.className).split(' ').includes('industry-map-sector-note'))?.textContent;
-  assert.equal(note('정보기술'), '오라클 오늘 실적발표');
-});
-
-test('sector line falls back to the sector own-news keyword, earnings first, stale shows nothing', async () => {
-  const hour = 3_600_000;
+  // Removed 2026-12-15 (owner): earnings and keyword lines under the sector headings.
   const app = setup({
     calendar: [
       { id: 'er:ORCL:1970-01-01', kind: 'earnings', title: '오라클', time: new Date(1_000_000 + 10 * hour).toISOString() }
     ],
     sectors: {
       at: new Date(1_000_000 - 30 * 60_000).toISOString(),
-      items: [
-        { key: 'information_technology', name: '정보기술', keyword: '정보기술 업종 1위' },
-        { key: 'healthcare', name: '헬스케어', keyword: '헬스케어 순위 급상승' },
-        { key: 'consumer_staples', name: '필수소비재', keyword: '필수소비재 업종 꼴찌' }
-      ]
+      items: [{ key: 'healthcare', name: '헬스케어', keyword: '헬스케어 순위 급상승' }]
     }
   });
   await flush();
   app.industryTab.click();
   await flush(); await flush();
-  const note = name => app.industryMap.children.find(row => row.children[0]?.children[0]?.textContent === name)
-    .children[0].children.find(child => String(child.className).split(' ').includes('industry-map-sector-note'))?.textContent;
-  // Earnings win over the keyword; the heading already shows the sector name.
-  assert.equal(note('정보기술'), '오라클 오늘밤 실적발표');
-  assert.equal(note('헬스케어'), '순위 급상승');
-  assert.equal(note('필수소비재'), '업종 꼴찌');
-  // Keywords take the sector's up/down colour class; earnings lines use the brighter neutral one.
-  const noteClass = name => app.industryMap.children.find(row => row.children[0]?.children[0]?.textContent === name)
-    .children[0].children.find(child => String(child.className).split(' ').includes('industry-map-sector-note'))?.className;
-  assert.equal(noteClass('정보기술'), 'industry-map-sector-note industry-map-sector-note-earnings');
-  assert.equal(noteClass('헬스케어'), 'industry-map-sector-note industry-map-sector-note-keyword');
-  // A sector with neither earnings nor a keyword shows nothing.
-  assert.equal(note('금융'), undefined);
-  assert.equal(app.calls.filter(call => call.url === '/news/sectors/us').length, 1);
-  // Two hours after the keywords were made they are old: they disappear, earnings stay.
-  app.advanceTime(2 * hour);
-  app.industryQuotes([{ symbol: 'XLK', price: 150, change_pct: 1.75, received_at_ms: 1_000_000 + 2 * hour, stale: false }]);
-  await flush(); await flush();
-  assert.equal(note('헬스케어'), undefined);
-  assert.equal(note('필수소비재'), undefined);
-  assert.equal(note('정보기술'), '오라클 오늘밤 실적발표');
+  const heading = name => app.industryMap.children.find(row => row.children[0]?.children[0]?.textContent === name).children[0];
+  for (const name of ['정보기술', '헬스케어']) {
+    assert.equal(heading(name).children.some(child => String(child.className).includes('industry-map-sector-note')), false);
+    assert.doesNotMatch(heading(name).className, /industry-map-sector-with-note/);
+  }
+  assert.equal(app.calls.some(call => call.url === '/news/calendar/us' || call.url === '/news/sectors/us'), false);
 });
 
 test('industry stock positions stay fixed in initial trading-value order when returns cross', async () => {
