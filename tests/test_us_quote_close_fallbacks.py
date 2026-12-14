@@ -73,12 +73,12 @@ class LastSessionCloseTest(_Base):
         self.assertEqual(quotes["XLE"]["change_pct"], -0.45)
         self.assertEqual(set(reads), {"2026-11-25"})
 
-    def test_regular_session_without_a_trade_uses_last_close_as_zero_baseline(self):
+    def test_regular_session_without_a_trade_uses_regular_close_baseline(self):
         from concurrent.futures import Future
         regular = dt.datetime(2026, 11, 25, 15, 0, tzinfo=UTC)   # 10:00 ET Wednesday
         completed = Future()
         completed.set_result({
-            "symbol": "XLK", "price": 100.0, "change_pct": 1.2,
+            "symbol": "XLK", "price": 100.0, "change_pct": 1.2, "regular_close_price": 98.0,
             "reference_close_date": "2026-11-23", "session_date": "2026-11-24",
             "received_at_ms": int(regular.timestamp() * 1000),
             "source": "kiwoom:after-hours-close", "market_session": "after_hours_close",
@@ -88,7 +88,7 @@ class LastSessionCloseTest(_Base):
             pool.submit.return_value = completed
             quote = api._last_session_close("XLK", "NY", now=regular, wait=0)
         self.assertEqual(quote["price"], 100.0)
-        self.assertEqual(quote["change_pct"], 0.0)
+        self.assertAlmostEqual(quote["change_pct"], (100 / 98 - 1) * 100)
         self.assertEqual(quote["reference_close_date"], "2026-11-24")
         self.assertEqual(quote["market_session"], "session_baseline")
 

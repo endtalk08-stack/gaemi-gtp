@@ -145,7 +145,7 @@ class OperatingQuoteTests(unittest.TestCase):
                     disk.assert_not_called()
                     official.assert_not_called()
 
-    def test_after_hours_close_becomes_zero_change_baseline_for_the_next_session(self):
+    def test_after_hours_close_price_is_rebased_to_regular_close_for_the_next_session(self):
         now = dt.datetime(2026, 11, 30, 19, 59, tzinfo=ZoneInfo("America/New_York"))
         tick = {"symbol": "QQQ", "exchange": "ND", "price": 110.0,
                 "change_pct": 10.0, "reference_close_date": "2026-11-27",
@@ -156,7 +156,8 @@ class OperatingQuoteTests(unittest.TestCase):
              patch.object(api, "_QQQ_QUOTE", tick), \
              patch.object(api, "_LAST_SESSION_CLOSE", {}), \
              patch("backend.us_quote_change.after_hours_close_summary",
-                   return_value=(112.0, 12.0, "2026-11-27", "kiwoom:after-hours-close")):
+                   return_value=(112.0, 12.0, "2026-11-27", "kiwoom:after-hours-close")), \
+             patch("backend.us_quote_change._verified_baseline", return_value=(110.0, "2026-11-30")):
             self.assertTrue(api._us_close_remember(tick, now=now))
             closed = now + dt.timedelta(minutes=1)
             held = api._last_session_close("QQQ", "ND", now=closed)
@@ -167,7 +168,7 @@ class OperatingQuoteTests(unittest.TestCase):
             api._last_session_close("QQQ", "ND", now=next_open, wait=2)
             next_session = api._us_close_get("QQQ", now=next_open)
             self.assertEqual(next_session["price"], 112.0)
-            self.assertEqual(next_session["change_pct"], 0.0)
+            self.assertAlmostEqual(next_session["change_pct"], (112 / 110 - 1) * 100)
             self.assertEqual(next_session["reference_close_date"], "2026-11-30")
             self.assertEqual(next_session["market_session"], "session_baseline")
 
@@ -210,7 +211,8 @@ class OperatingQuoteTests(unittest.TestCase):
                "reference_close_date": "2026-12-08",
                "observed_at_ms": int(observed.timestamp() * 1000),
                "received_at_ms": int(observed.timestamp() * 1000),
-               "record_day": "2026-12-09", "extended": True, "exchange": "ND"}
+               "record_day": "2026-12-09", "extended": True, "exchange": "ND",
+               "change_basis": "regular_close"}
         with patch.object(api, "_US_CLOSE_CACHE", {"day": "2026-12-09", "items": {"AAPL": row}}), \
              patch.object(api, "_US_CLOSE_LAST_READ", time.monotonic()), \
              patch.object(api, "_TOP20_QUOTES", {}), \
@@ -223,6 +225,27 @@ class OperatingQuoteTests(unittest.TestCase):
         self.assertEqual(quote["change_pct"], 1.25)
         self.assertEqual(quote["reference_close_date"], "2026-12-08")
         self.assertFalse(quote["stale"])
+
+    def test_legacy_after_hours_rate_is_rebased_without_changing_saved_price(self):
+        now = self.now
+        stamp = int(now.timestamp() * 1000)
+        row = {"symbol": "NVDA", "price": 100.08, "change_pct": -0.5,
+               "reference_close_date": "2026-12-07", "exchange": "ND",
+               "received_at_ms": stamp, "observed_at_ms": stamp,
+               "record_day": "2026-12-08"}
+        with patch.object(api, "_US_CLOSE_CACHE", {"day": "2026-12-08", "items": {"NVDA": row}}), \
+             patch.object(api, "_US_CLOSE_LAST_READ", time.monotonic()), \
+             patch.object(api, "_TOP20_QUOTES", {}), \
+             patch.object(api, "_INDUSTRY_QUOTES", {}), \
+             patch.object(api, "_ETF_QUOTES", {}), \
+             patch.object(api, "_MARKET_WIDGET_QUOTES", {}), \
+             patch.object(api, "_us_close_read_disk", return_value=None), \
+             patch.object(api, "_us_close_save"), \
+             patch("backend.us_quote_change.validated_change", return_value=(0.08, "2026-12-07")):
+            quote = api._us_close_get("NVDA", now=now, exchange="ND")
+            self.assertEqual(quote["price"], 100.08)
+            self.assertEqual(quote["change_pct"], 0.08)
+            self.assertEqual(api._US_CLOSE_CACHE["items"]["NVDA"]["change_basis"], "regular_close")
 
     def test_verified_after_hours_tick_is_not_replaced_by_official_close_when_quiet(self):
         now = dt.datetime(2026, 11, 30, 16, 5, tzinfo=ZoneInfo("America/New_York"))
