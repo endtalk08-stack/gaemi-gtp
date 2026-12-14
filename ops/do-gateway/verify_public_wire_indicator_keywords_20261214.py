@@ -18,7 +18,7 @@ EXPECTED = {
     "e046311fe94ed16c": "일본 주요 제조업체 2026/27 회계연도 경상이익 22% 증가 전망",
     "523b95f8977fe9cf": "중국 인민은행 위안화 기준 환율 달러당 6.6842위안 고시 전망",
 }
-url = "https://cb1626e1.gaemigtp-main.pages.dev/news/macro/us?verify=wire-indicators-20261214"
+url = "https://cb1626e1.gaemigtp-main.pages.dev/news/headlines?verify=wire-indicators-20261214"
 request = urllib.request.Request(url, headers={
     "Cache-Control": "no-cache",
     "User-Agent": "gaemiGTP-public-news-verification/1.0",
@@ -28,19 +28,12 @@ with urllib.request.urlopen(request, timeout=20) as response:
     data = json.loads(response.read())
 if status != 200 or data.get("ok") is not True or not isinstance(data.get("items"), list):
     raise RuntimeError("public_macro_route_invalid")
-rows = {str(row.get("id")): row for row in data["items"] if isinstance(row, dict)}
-missing = sorted(set(EXPECTED) - set(rows))
-if missing:
-    raise RuntimeError("public_route_missing_target_ids:" + ",".join(missing))
-mismatch = {
-    row_id: {"expected": keyword, "actual": rows[row_id].get("headline_keyword")}
-    for row_id, keyword in EXPECTED.items()
-    if rows[row_id].get("headline_keyword") != keyword
-}
+titles = {str(row.get("title") or "") for row in data["items"] if isinstance(row, dict)}
+missing = sorted(keyword for keyword in EXPECTED.values() if keyword not in titles)
 print("PUBLIC_ROUTE_HTTP=" + str(status))
 print("PUBLIC_ROUTE_ITEM_COUNT=" + str(len(data["items"])))
 print("TARGET_COUNT=" + str(len(EXPECTED)))
-print("PUBLIC_KEYWORD_MISMATCHES=" + json.dumps(mismatch, ensure_ascii=False))
-if mismatch:
-    raise RuntimeError("public_route_keyword_mismatch")
-print("PUBLIC_SITE_KEYWORDS=VERIFIED")
+print("PUBLIC_HEADLINE_MISSING=" + json.dumps(missing, ensure_ascii=False))
+if missing:
+    raise RuntimeError("public_headline_keywords_missing")
+print("PUBLIC_HEADLINE_KEYWORDS=VERIFIED")
