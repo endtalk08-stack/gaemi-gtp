@@ -452,7 +452,7 @@ test('news tags use existing instrument industry metadata for a stock outside th
   assert.equal(area.querySelector('[data-chat-news-article]'),article);
 });
 
-test('Chat tab opens the complete feed and shares polling even without a news widget', async () => {
+test('Chat tab restores home and its News shortcut shares live polling without a news widget', async () => {
   const read=p=>fs.readFileSync(path.join(__dirname,'..','frontend',p),'utf8');
   const dom=new JSDOM(read('index.html'),{url:'https://gaemigtp-main.pages.dev',runScripts:'outside-only'});
   const w=dom.window,d=w.document;
@@ -467,14 +467,21 @@ test('Chat tab opens the complete feed and shares polling even without a news wi
   w.eval(read('js/news-app.js'));
   w.eval(read('shell/center-chat/news-feed.js'));
   assert.equal(d.querySelector('[data-central-widget-id="news-feed"]'),null);
+  w.GaemiCenterNews.showNews();
   w.GaemiCenterNews.showChat();
+  assert.equal(d.getElementById('mainHeroView').classList.contains('hidden'),false);
+  assert.equal(w.GaemiGTPNewsData.hasSubscribers(),false);
+  assert.equal(timers.size,0);
+  w.GaemiGTPApp.showAllNews();
+  assert.equal(d.getElementById('mainHeroView').classList.contains('hidden'),true);
   assert.equal(d.querySelector('.gtp-chat-user'),null);
   assert.equal(w.GaemiGTPNewsData.hasSubscribers(),true);
   assert.deepEqual([...timers.values()].map(t=>t.ms).sort(),[30000,60000]);
   assert.equal(macroLoads,1);assert.equal(aiLoads,1);
   for(const t of timers.values()) t.fn();
   assert.equal(macroLoads,2);assert.equal(aiLoads,2);
-  w.GaemiCenterNews.showNews();
+  w.GaemiCenterNews.showChat();
+  assert.equal(d.getElementById('mainHeroView').classList.contains('hidden'),false);
   assert.equal(w.GaemiGTPNewsData.hasSubscribers(),false);
   assert.equal(timers.size,0);
   await new Promise(resolve=>setImmediate(resolve));
