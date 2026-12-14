@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/us_sector_news.py","target":"backend/us_sector_news.py"}
+{"operation":"run","path":"ops/do-gateway/verify_sector_news_predeploy_20261214.py","request_id":"sectornewspre1214","timeout":120}
