@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/us_econ_calendar.py","target":"backend/us_econ_calendar.py"}
+{"operation":"run","path":"ops/do-gateway/verify_tbd_result_news_postdeploy_20261215.py","request_id":"verify-tbd-result-news-20261215","timeout":60}
