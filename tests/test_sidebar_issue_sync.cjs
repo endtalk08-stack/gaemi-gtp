@@ -126,7 +126,7 @@ class Element {
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featuredSix = false, newsAi = null, valueRows: initialValueRows = null } = {}) {
+function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featuredSix = false, newsAi = null, valueRows: initialValueRows = null, calendar = null, sectors = null } = {}) {
   let mockNow = 1_000_000;
   const storage = new Map([[
     'gaemiGTP_market_sidebar_order_us_value_v1', JSON.stringify(initialOrder)
@@ -288,6 +288,12 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
         { name: '일라이 릴리', symbol: 'LLY', headline: '사업 제휴 이슈' }
       ] }) };
     }
+    if (url === '/news/calendar/us' && calendar) {
+      return { ok: true, json: async () => ({ ok: true, items: calendar }) };
+    }
+    if (url === '/news/sectors/us' && sectors) {
+      return { ok: true, json: async () => ({ ok: true, ...sectors }) };
+    }
     if (url.endsWith('/market/us-live-quotes')) {
       return { ok: true, json: async () => ({ ok: true, items: [] }) };
     }
@@ -424,6 +430,9 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   assert.equal(technology.children[0].children[1].textContent, '—');
   assert.equal(technology.children[0].children.length, 3);
   assert.equal(technology.children[0].children[2].textContent, 'XLK');
+  // No earnings today: no sector line, and stock keywords are never borrowed for it.
+  assert.doesNotMatch(technology.children[0].className, /industry-map-sector-with-note/);
+  assert.equal(rowFor('커뮤니케이션').children[0].children.length, 3);
   assert.deepEqual(technology.children[1].children.map((tile) => tile.children[0].textContent),
     ['앤트로픽', '애플', '마이크로소프트', '팔로알토', '크라우드스트라이크', '오라클', '시스코', '팔란티어']);
   assert.equal(technology.children[1].children[0].children[1].textContent, '+3.00%');
@@ -572,6 +581,79 @@ test('industry map consumes fresh Kiwoom websocket quotes for its selected stock
   assert.equal(nvidiaTile.children[1].textContent, '-3.20%');
   assert.equal(nvidiaTile.children[2].textContent, 'NVDA');
   assert.equal(nvidiaTile.children[2].children.length, 0);
+});
+
+test('sector line shows today\'s earnings from the calendar (no AI call)', async () => {
+  const at = offsetMs => new Date(1_000_000 + offsetMs).toISOString();
+  const hour = 3_600_000;
+  // mockNow 1_000_000 ms = 09:16 KST; +10h is 19:16 KST the same Korean day.
+  const app = setup({
+    calendar: [
+      { id: 'er:ORCL:1970-01-01', kind: 'earnings', title: '오라클', time: at(10 * hour), session: 'after' },
+      { id: 'er:NVDA:1970-01-01', kind: 'earnings', title: '엔비디아', time: at(-hour), eps_actual: '1.50', eps_forecast: '1.20' },
+      { id: 'er:AMD:1970-01-01', kind: 'earnings', title: 'AMD', time: at(20 * hour) },
+      { id: 'er:GOOGL:1970-01-02', kind: 'earnings', title: '알파벳', time: at(23 * hour) },
+      { id: 'er:WMT:1970-01-03', kind: 'earnings', title: '월마트', time: at(40 * hour) },
+      { id: 'cpi', title: 'CPI', time: at(hour) }
+    ],
+    newsAi: { load: async () => {}, keywordsFor: symbol => (symbol === 'GOOGL' ? ['제미나이 광고 확대'] : []),
+      renderKeyword: element => { element.textContent = '제미나이 광고 확대'; } }
+  });
+  await flush();
+  app.industryTab.click();
+  await flush(); await flush();
+  const note = name => app.industryMap.children.find(row => row.children[0]?.children[0]?.textContent === name)
+    .children[0].children.find(child => child.className === 'industry-map-sector-note')?.textContent;
+  assert.equal(note('정보기술'), '오라클 오늘밤 실적발표');
+  assert.equal(note('반도체'), '엔비디아 실적 예상 상회 외 1');
+  // GOOG source row maps to the GOOGL calendar entry; 23h ahead is 08:16 KST the next day.
+  assert.equal(note('커뮤니케이션'), '알파벳 내일 새벽 실적발표');
+  // An earnings date beyond 24 hours does not count, and moves alone never make a line.
+  assert.equal(note('필수소비재'), undefined);
+  assert.equal(note('헬스케어'), undefined);
+  assert.equal(app.calls.filter(call => call.url === '/news/calendar/us').length, 1);
+  app.industryQuotes([{ symbol: 'XLK', price: 150, change_pct: 1.75, received_at_ms: 1_000_000, stale: false }]);
+  await flush();
+  assert.equal(app.calls.filter(call => call.url === '/news/calendar/us').length, 1,
+    'quote re-renders reuse the cached calendar');
+  assert.equal(note('정보기술'), '오라클 오늘밤 실적발표');
+  assert.ok(!sidebarSource.includes("fetch('/news/ai"), 'the sector line never calls AI');
+});
+
+test('sector line falls back to the sector own-news keyword, earnings first, stale shows nothing', async () => {
+  const hour = 3_600_000;
+  const app = setup({
+    calendar: [
+      { id: 'er:ORCL:1970-01-01', kind: 'earnings', title: '오라클', time: new Date(1_000_000 + 10 * hour).toISOString() }
+    ],
+    sectors: {
+      at: new Date(1_000_000 - 30 * 60_000).toISOString(),
+      items: [
+        { key: 'information_technology', name: '정보기술', keyword: '정보기술 업종 1위' },
+        { key: 'healthcare', name: '헬스케어', keyword: '헬스케어 순위 급상승' },
+        { key: 'consumer_staples', name: '필수소비재', keyword: '필수소비재 업종 꼴찌' }
+      ]
+    }
+  });
+  await flush();
+  app.industryTab.click();
+  await flush(); await flush();
+  const note = name => app.industryMap.children.find(row => row.children[0]?.children[0]?.textContent === name)
+    .children[0].children.find(child => child.className === 'industry-map-sector-note')?.textContent;
+  // Earnings win over the keyword; the heading already shows the sector name.
+  assert.equal(note('정보기술'), '오라클 오늘밤 실적발표');
+  assert.equal(note('헬스케어'), '순위 급상승');
+  assert.equal(note('필수소비재'), '업종 꼴찌');
+  // A sector with neither earnings nor a keyword shows nothing.
+  assert.equal(note('금융'), undefined);
+  assert.equal(app.calls.filter(call => call.url === '/news/sectors/us').length, 1);
+  // Two hours after the keywords were made they are old: they disappear, earnings stay.
+  app.advanceTime(2 * hour);
+  app.industryQuotes([{ symbol: 'XLK', price: 150, change_pct: 1.75, received_at_ms: 1_000_000 + 2 * hour, stale: false }]);
+  await flush(); await flush();
+  assert.equal(note('헬스케어'), undefined);
+  assert.equal(note('필수소비재'), undefined);
+  assert.equal(note('정보기술'), '오라클 오늘밤 실적발표');
 });
 
 test('industry stock positions stay fixed in initial trading-value order when returns cross', async () => {
@@ -944,7 +1026,7 @@ test('semiconductor and bitcoin sector headings never render market AI issue tag
   for(const name of ['반도체','비트코인']) {
     const row=app.industryMap.children.find(r=>r.children[0]?.children[0]?.textContent===name);
     assert.ok(row);
-    assert.equal(row.children[0].children.length,3);
+    assert.ok(!row.children[0].children.some(child=>String(child.textContent).includes('분석')));
     assert.ok(!row.children[0].querySelector('.industry-map-sector-issue'));
   }
 });
