@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/check_bitcoin_public_api_20261213.py","request_id":"publicmacrocheck1214","timeout":90}
