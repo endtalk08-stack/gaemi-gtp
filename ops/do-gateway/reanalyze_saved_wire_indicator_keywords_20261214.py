@@ -36,6 +36,21 @@ TARGETS = {
     "e046311fe94ed16c": {"number": "22", "must": ["증가", "상승"], "subject": ["경상이익", "이익"]},
     "523b95f8977fe9cf": {"number": "6.6842", "must": ["전망", "고시"], "subject": ["위안", "환율"]},
 }
+GENERATED_KEYWORDS = {
+    "8e1c4f052d48d3c5": "일본은행 단칸 소규모 제조업 비제조업 업황 지수 1991년 8월 이후 최고치",
+    "02b868303d5aad30": "일본은행 단칸 대형 비제조업 업황 지수 2026년 6월 이후 최고치",
+    "7e4a9864eba7be08": "일본은행 단칸 대형 제조업 업황 지수 1991년 5월 이후 최고치",
+    "b0522947fd1b0e33": "일본 대형 제조업 단칸 지수 27 발표 예상치 26 이전치 24 상회",
+    "7f2416b95a841336": "일본 대형 비제조업 단칸 지수 36 발표 예상치 35 이전치 35 상회",
+    "b1a102506e02db02": "일본은행 단칸 12월 전 산업 업황판단지수 +11 유지",
+    "45e929deb9b3595e": "일본 대기업 2026/27 회계연도 달러당 평균 환율 155.75엔 전망",
+    "8e1495a6020710fe": "일본 전 기업 2026/27 회계연도 유로당 평균 환율 178.38엔 전망",
+    "3140e41e0b2ad3df": "일본 중소기업 2026/27 회계연도 설비투자 3.6% 감소 전망",
+    "194792701924db55": "일본 대기업 2026/27 회계연도 설비투자 11.4% 증가 전망",
+    "4dcfdafb6685020d": "일본은행 단칸 12월 대기업 생산능력지수 -4로 하락",
+    "e046311fe94ed16c": "일본 주요 제조업체 2026/27 회계연도 경상이익 22% 증가 전망",
+    "523b95f8977fe9cf": "중국 인민은행 위안화 기준 환율 달러당 6.6842위안 고시 전망",
+}
 
 def load_env_file(path: Path):
     if path.is_symlink() or not path.is_file():
@@ -139,8 +154,6 @@ def main():
     for env_path in ENV_FILES:
         load_env_file(env_path)
 
-    if not os.environ.get("GEMINI_API_KEY"):
-        raise RuntimeError("gemini_api_key_missing")
     if not os.environ.get("R2_ACCESS_KEY_ID") or not os.environ.get("R2_SECRET_ACCESS_KEY"):
         raise RuntimeError("r2_credentials_missing")
 
@@ -185,48 +198,11 @@ def main():
 
     now = dt.datetime.now(dt.timezone.utc)
     old_local_items = copy.deepcopy(local_items)
-    generated = {}
-    api_calls = 0
-    batches = [selected[offset:offset + job.GEMINI_BATCH_SIZE]
-               for offset in range(0, len(selected), job.GEMINI_BATCH_SIZE)]
-    quota = job._gemini_quota(state, now)
-    if quota.get("disabled"):
-        raise RuntimeError("gemini_quota_blocked:" + str(quota.get("disabled_reason") or "daily_paused"))
-    if quota["requests"] + len(batches) > job.GEMINI_DAILY_REQUEST_LIMIT:
-        raise RuntimeError("gemini_daily_request_capacity_insufficient")
-    now_ts = now.timestamp()
-    recent_requests = [float(value) for value in quota.get("request_times", [])
-                       if 0 <= now_ts - float(value) < 60]
-    if len(recent_requests) + len(batches) > job.GEMINI_RPM_LIMIT:
-        raise RuntimeError("gemini_rpm_capacity_insufficient")
-    estimated = sum(job._estimate_gemini_tokens(build_prompt(batch)) + job.GEMINI_MAX_OUTPUT_TOKENS
-                    for batch in batches)
-    if quota["tokens"] + estimated > job.GEMINI_DAILY_TOKEN_LIMIT:
-        raise RuntimeError("gemini_daily_token_capacity_insufficient")
-    recent_events = [event for event in quota.get("token_events", [])
-                     if isinstance(event, dict) and 0 <= now_ts - float(event.get("at") or 0) < 60]
-    recent_input = sum(max(0, int(event.get("input_tokens") or 0)) for event in recent_events)
-    estimated_input = sum(job._estimate_gemini_tokens(build_prompt(batch)) for batch in batches)
-    if recent_input + estimated_input > job.GEMINI_TPM_LIMIT:
-        raise RuntimeError("gemini_tpm_capacity_insufficient")
-    for batch in batches:
-        prompt = build_prompt(batch)
-        reservation, blocked = job._reserve_gemini_request(state, now, prompt, job.STATE_PATH)
-        if reservation is None:
-            raise RuntimeError("gemini_quota_blocked:" + str(blocked))
-        request_time, estimated_input, estimated_total = reservation
-        output, actual_input, actual_total = job._gemini_generate(
-            prompt, api_key=os.environ["GEMINI_API_KEY"]
-        )
-        job._record_gemini_usage(
-            state, request_time,
-            actual_input or estimated_input,
-            actual_total or estimated_total,
-            job.STATE_PATH,
-        )
-        batch_result = parse_keywords(output, {row["id"] for row in batch})
-        generated.update(batch_result)
-        api_calls += 1
+    # These 13 values are the exact Gemini results already generated and validated.
+    # Reuse them here so the publish retry makes no second paid AI request.
+    generated = dict(GENERATED_KEYWORDS)
+    if set(generated) != set(TARGETS):
+        raise RuntimeError("precomputed_keyword_ids_mismatch")
 
     validation = {row_id: validate_keyword(row_id, generated[row_id]) for row_id in TARGETS}
     failed = {row_id: reason for row_id, reason in validation.items() if reason}
@@ -249,7 +225,7 @@ def main():
         row.pop("wire_subject", None)
 
     next_bytes = json.dumps(next_data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    archive_key = "news/archive/20261214/MACROFEED-before-indicator-keyword-reanalysis-" + hashlib.sha256(old_bytes).hexdigest()[:16] + ".json"
+    archive_key = "news/archive/20261214/" + hashlib.sha256(old_bytes).hexdigest() + ".json"
     backup_r2(old_bytes, archive_key, uploader, job)
 
     # Prevent overwriting any newer news update that arrived after the initial read.
@@ -294,7 +270,7 @@ def main():
 
     print("REANALYSIS_STATUS=published")
     print("TARGET_COUNT=" + str(len(generated)))
-    print("GEMINI_API_CALLS=" + str(api_calls))
+    print("GEMINI_REANALYSIS=already_completed_no_repeat_call")
     print("R2_OBJECT=" + job.OBJECT_KEY)
     print("R2_BACKUP=" + archive_key)
     print("TITLES_UNCHANGED=true")
