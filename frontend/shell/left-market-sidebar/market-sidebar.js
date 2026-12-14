@@ -408,6 +408,133 @@
       });
     };
 
+    // One rule-based line under each sector heading (no AI call). Order:
+    // 1. a stock in the sector reports earnings now/tonight (주요일정 calendar),
+    // 2. else the AI keyword of the sector's biggest mover that has one,
+    // 3. else the sector's strongest stock and its change.
+    let industryEarnings = [];
+    let industryEarningsNextAt = 0;
+    let industryEarningsPending = null;
+    const earningsTicker = (value) => {
+      const ticker = String(value || '').trim().toUpperCase().replace(/^[A-Z]+:/, '')
+        .replace(/\.(?:O|N|K)$/, '').replace(/[.\-/]/g, '');
+      return ticker === 'GOOG' ? 'GOOGL' : ticker;
+    };
+    const loadIndustryEarnings = (list) => {
+      if (industryEarningsPending || Date.now() < industryEarningsNextAt) return industryEarningsPending;
+      industryEarningsNextAt = Date.now() + 300000;
+      // Same read-only R2 calendar the 주요일정 widget shows.
+      industryEarningsPending = fetch('/news/calendar/us', { cache: 'no-store' })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((data) => {
+          if (data?.ok !== true || !Array.isArray(data.items)) return;
+          industryEarnings = data.items.filter((item) => item?.kind === 'earnings')
+            .map((item) => ({
+              ticker: earningsTicker(String(item.id || '').match(/^er:([^:]+):/)?.[1]),
+              at: Date.parse(item.time),
+              epsActual: parseFloat(item.eps_actual),
+              epsForecast: parseFloat(item.eps_forecast)
+            }))
+            .filter((item) => item.ticker && Number.isFinite(item.at));
+          applyIndustrySectorNotes(list);
+        })
+        .catch(() => { industryEarningsNextAt = Date.now() + 60000; })
+        .finally(() => { industryEarningsPending = null; });
+      return industryEarningsPending;
+    };
+    const kstParts = (ms) => {
+      const date = new Date(ms + 9 * 3600000);
+      return { day: Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()), hour: date.getUTCHours() };
+    };
+    const earningsWhen = (at, now) => {
+      const event = kstParts(at);
+      const days = Math.round((event.day - kstParts(now).day) / 86400000);
+      const dayWord = days === 0 ? '오늘' : days === 1 ? '내일' : '';
+      if (!dayWord) return '';
+      if (event.hour >= 18) return dayWord + '밤';
+      if (event.hour < 9) return dayWord + ' 새벽';
+      return dayWord;
+    };
+    const sectorEarningsLine = (tiles, now) => {
+      const names = new Map(tiles.map((tile) => [earningsTicker(tile.dataset.industrySymbol), tile.dataset.industryName]));
+      const recent = [];
+      const upcoming = [];
+      industryEarnings.forEach((item) => {
+        const name = names.get(item.ticker);
+        if (!name) return;
+        if (item.at <= now && now - item.at <= 12 * 3600000) recent.push({ ...item, name });
+        else if (item.at > now && item.at - now <= 24 * 3600000) upcoming.push({ ...item, name });
+      });
+      recent.sort((a, b) => b.at - a.at);
+      upcoming.sort((a, b) => a.at - b.at);
+      const all = [...recent, ...upcoming];
+      const unique = [...new Map(all.map((item) => [item.ticker, item])).values()];
+      if (!unique.length) return '';
+      const first = unique[0];
+      let text;
+      if (first.at <= now) {
+        const { epsActual: actual, epsForecast: forecast } = first;
+        text = first.name + ' 실적 ' + (Number.isFinite(actual) && Number.isFinite(forecast)
+          ? (actual > forecast ? '예상 상회' : actual < forecast ? '예상 하회' : '예상 부합') : '발표');
+      } else {
+        const when = earningsWhen(first.at, now);
+        text = first.name + (when ? ' ' + when : '') + ' 실적발표';
+      }
+      return unique.length > 1 ? text + ' 외 ' + (unique.length - 1) : text;
+    };
+    const sectorKeywordLine = (tiles, now) => {
+      const loader = window.GaemiGTPUsNewsAi;
+      if (!loader) return '';
+      let best = null;
+      tiles.forEach((tile) => {
+        const symbol = canonicalCompanyTicker(tile.dataset.industrySymbol) || tile.dataset.industrySymbol;
+        const entries = typeof loader.keywordEntriesFor === 'function'
+          ? loader.keywordEntriesFor(symbol, now).map((entry) => entry.tag)
+          : typeof loader.keywordsFor === 'function' ? loader.keywordsFor(symbol, now) : [];
+        const tag = String(entries?.[0] || '').replace(/^#+/, '').trim();
+        if (!tag) return;
+        const move = Math.abs(parseFloat(tile.dataset.industryChangePct));
+        const size = Number.isFinite(move) ? move : -1;
+        if (!best || size > best.size) best = { size, text: tile.dataset.industryName + ' · ' + tag };
+      });
+      return best ? best.text : '';
+    };
+    const sectorMoverLine = (tiles, sectorPct) => {
+      const moves = tiles.map((tile) => ({ name: tile.dataset.industryName, pct: parseFloat(tile.dataset.industryChangePct) }))
+        .filter((item) => item.name && Number.isFinite(item.pct) && Math.abs(item.pct) >= 0.005);
+      if (!moves.length) return '';
+      const pick = Number.isFinite(sectorPct)
+        ? moves.reduce((a, b) => (sectorPct >= 0 ? (b.pct > a.pct ? b : a) : (b.pct < a.pct ? b : a)))
+        : moves.reduce((a, b) => (Math.abs(b.pct) > Math.abs(a.pct) ? b : a));
+      return (pick.pct > 0 ? '강세 ' : '약세 ') + pick.name + ' ' + formatChange(pick.pct);
+    };
+    const applyIndustrySectorNotes = (list) => {
+      if (!list) return;
+      const now = Date.now();
+      list.querySelectorAll('.industry-map-row').forEach((row) => {
+        const heading = row.querySelector('.industry-map-sector');
+        if (!heading) return;
+        const tiles = [...row.querySelectorAll('.industry-map-stock[data-industry-symbol]')];
+        const sectorPct = parseFloat(heading.dataset.industrySectorChangePct);
+        const line = sectorEarningsLine(tiles, now) || sectorKeywordLine(tiles, now)
+          || sectorMoverLine(tiles, sectorPct);
+        let note = heading.querySelector('.industry-map-sector-note');
+        if (!line) {
+          note?.replaceWith();
+          heading.classList.remove('industry-map-sector-with-note');
+          return;
+        }
+        if (!note) {
+          note = document.createElement('span');
+          note.className = 'industry-map-sector-note';
+          heading.append(note);
+        }
+        if (note.textContent !== line) note.textContent = line;
+        note.title = line;
+        heading.classList.add('industry-map-sector-with-note');
+      });
+    };
+
     // Reuse the exact shared AI-news snapshot already consumed by TOP20.
     const applyIndustryMapAiNews = (list) => {
       const loader = window.GaemiGTPUsNewsAi;
@@ -450,6 +577,7 @@
         });
         // Recompute once after every stock tile has been wrapped.
         applyIndustryMapNewsLineLayout(list);
+        applyIndustrySectorNotes(list);
       };
       applySnapshot();
       if (window.ResizeObserver && !industryMapNewsResizeObserver) {
@@ -654,6 +782,7 @@
         change.textContent = sectorChangeText;
         trackChange('sector:' + sector.key, sectorPct, heading);
         heading.append(label, change);
+        if (Number.isFinite(sectorPct)) heading.dataset.industrySectorChangePct = String(sectorPct);
         const etfMark = industryTickerMark(etf);
         etfMark.classList.add('industry-map-sector-logo');
         heading.append(etfMark);
@@ -682,6 +811,9 @@
           });
           stockTile.title = sourceName + (stock.hideChange ? '' : ' ' + formatChange(pct));
           stockTile.dataset.industrySymbol = industrySymbol(stock.symbol);
+          // Read by the sector info line (earnings, keyword, strongest stock).
+          stockTile.dataset.industryName = displayName;
+          if (Number.isFinite(pct)) stockTile.dataset.industryChangePct = String(pct);
           trackChange('stock:' + sector.key + ':' + industrySymbol(stock.symbol), pct, stockTile);
           const name = document.createElement('span');
           name.className = 'industry-map-stock-name';
@@ -726,6 +858,8 @@
 
       industryPulseSnapshots.set(list, currentChanges);
       applyIndustryMapAiNews(list);
+      applyIndustrySectorNotes(list);
+      void loadIndustryEarnings(list);
       // Animate only the background of changed cards, without dimming text/marks.
       if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== true) {
         changedTiles.forEach(tile => {
