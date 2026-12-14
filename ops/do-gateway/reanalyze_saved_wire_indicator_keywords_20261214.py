@@ -161,8 +161,10 @@ def main():
         raise RuntimeError("target_ids_missing_from_r2:" + ",".join(missing))
 
     state = job.read_state()
-    local_items = [row for row in state.get("items", []) if isinstance(row, dict)]
-    local_map = {str(row.get("id")): row for row in local_items}
+    local_items = state.get("items", [])
+    if not isinstance(local_items, list):
+        raise RuntimeError("local_state_items_invalid")
+    local_map = {str(row.get("id")): row for row in local_items if isinstance(row, dict)}
     missing_local = sorted(set(TARGETS) - set(local_map))
     if missing_local:
         raise RuntimeError("target_ids_missing_from_local_state:" + ",".join(missing_local))
@@ -183,6 +185,7 @@ def main():
         })
 
     now = dt.datetime.now(dt.timezone.utc)
+    old_local_items = copy.deepcopy(local_items)
     generated = {}
     api_calls = 0
     batches = [selected[offset:offset + job.GEMINI_BATCH_SIZE]
@@ -208,7 +211,6 @@ def main():
     if recent_input + estimated_input > job.GEMINI_TPM_LIMIT:
         raise RuntimeError("gemini_tpm_capacity_insufficient")
     for batch in batches:
-        batch = selected[offset:offset + job.GEMINI_BATCH_SIZE]
         prompt = build_prompt(batch)
         reservation, blocked = job._reserve_gemini_request(state, now, prompt, job.STATE_PATH)
         if reservation is None:
@@ -252,8 +254,8 @@ def main():
     backup_r2(old_bytes, archive_key, uploader, job)
 
     # Prevent overwriting any newer news update that arrived after the initial read.
-    with job.retention_request("PUT", job.OBJECT_KEY, next_bytes, old_etag):
-        pass
+    with job.retention_request("PUT", job.OBJECT_KEY, next_bytes, old_etag) as put_response:
+        put_etag = put_response.headers.get("ETag")
 
     try:
         verified_bytes, verified_etag, verified_data = read_r2(job.OBJECT_KEY, job)
@@ -273,15 +275,22 @@ def main():
                 raise RuntimeError("local_state_post_write_verification_mismatch:" + row_id)
     except Exception:
         # Roll back only when a fresh ETag was read after this job's PUT.
-        if "verified_etag" in locals() and verified_etag:
+        rollback_etag = verified_etag if "verified_etag" in locals() and verified_etag else (put_etag if "put_etag" in locals() else None)
+        if rollback_etag:
             try:
-                with job.retention_request("PUT", job.OBJECT_KEY, old_bytes, verified_etag):
+                with job.retention_request("PUT", job.OBJECT_KEY, old_bytes, rollback_etag):
                     pass
                 print("R2_ROLLBACK=success", flush=True)
             except Exception as rollback_error:
                 print("R2_ROLLBACK_ERROR=" + type(rollback_error).__name__, flush=True)
         else:
-            print("R2_ROLLBACK=not_attempted_no_verified_etag", flush=True)
+            print("R2_ROLLBACK=not_attempted_no_etag", flush=True)
+        try:
+            state["items"] = old_local_items
+            job.write_state(state, job.STATE_PATH)
+            print("LOCAL_STATE_ROLLBACK=success", flush=True)
+        except Exception as state_rollback_error:
+            print("LOCAL_STATE_ROLLBACK_ERROR=" + type(state_rollback_error).__name__, flush=True)
         raise
 
     print("REANALYSIS_STATUS=published")
