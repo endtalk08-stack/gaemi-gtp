@@ -408,10 +408,10 @@
       });
     };
 
-    // One rule-based line under each sector heading (no AI call). Order:
-    // 1. a stock in the sector reports earnings now/tonight (주요일정 calendar),
-    // 2. else the AI keyword of the sector's biggest mover that has one,
-    // 3. else the sector's strongest stock and its change.
+    // One rule-based line under each sector heading (no AI call): a stock in the
+    // sector reports earnings today/tonight (주요일정 calendar). Owner 2026-12-14:
+    // otherwise the sector's own news keyword (added once that feed exists);
+    // stock keywords and the strongest-stock line are not used here.
     let industryEarnings = [];
     let industryEarningsNextAt = 0;
     let industryEarningsPending = null;
@@ -482,32 +482,6 @@
       }
       return unique.length > 1 ? text + ' 외 ' + (unique.length - 1) : text;
     };
-    const sectorKeywordLine = (tiles, now) => {
-      const loader = window.GaemiGTPUsNewsAi;
-      if (!loader) return '';
-      let best = null;
-      tiles.forEach((tile) => {
-        const symbol = canonicalCompanyTicker(tile.dataset.industrySymbol) || tile.dataset.industrySymbol;
-        const entries = typeof loader.keywordEntriesFor === 'function'
-          ? loader.keywordEntriesFor(symbol, now).map((entry) => entry.tag)
-          : typeof loader.keywordsFor === 'function' ? loader.keywordsFor(symbol, now) : [];
-        const tag = String(entries?.[0] || '').replace(/^#+/, '').trim();
-        if (!tag) return;
-        const move = Math.abs(parseFloat(tile.dataset.industryChangePct));
-        const size = Number.isFinite(move) ? move : -1;
-        if (!best || size > best.size) best = { size, text: tile.dataset.industryName + ' · ' + tag };
-      });
-      return best ? best.text : '';
-    };
-    const sectorMoverLine = (tiles, sectorPct) => {
-      const moves = tiles.map((tile) => ({ name: tile.dataset.industryName, pct: parseFloat(tile.dataset.industryChangePct) }))
-        .filter((item) => item.name && Number.isFinite(item.pct) && Math.abs(item.pct) >= 0.005);
-      if (!moves.length) return '';
-      const pick = Number.isFinite(sectorPct)
-        ? moves.reduce((a, b) => (sectorPct >= 0 ? (b.pct > a.pct ? b : a) : (b.pct < a.pct ? b : a)))
-        : moves.reduce((a, b) => (Math.abs(b.pct) > Math.abs(a.pct) ? b : a));
-      return (pick.pct > 0 ? '강세 ' : '약세 ') + pick.name + ' ' + formatChange(pick.pct);
-    };
     const applyIndustrySectorNotes = (list) => {
       if (!list) return;
       const now = Date.now();
@@ -515,9 +489,7 @@
         const heading = row.querySelector('.industry-map-sector');
         if (!heading) return;
         const tiles = [...row.querySelectorAll('.industry-map-stock[data-industry-symbol]')];
-        const sectorPct = parseFloat(heading.dataset.industrySectorChangePct);
-        const line = sectorEarningsLine(tiles, now) || sectorKeywordLine(tiles, now)
-          || sectorMoverLine(tiles, sectorPct);
+        const line = sectorEarningsLine(tiles, now);
         let note = heading.querySelector('.industry-map-sector-note');
         if (!line) {
           note?.replaceWith();
@@ -782,7 +754,6 @@
         change.textContent = sectorChangeText;
         trackChange('sector:' + sector.key, sectorPct, heading);
         heading.append(label, change);
-        if (Number.isFinite(sectorPct)) heading.dataset.industrySectorChangePct = String(sectorPct);
         const etfMark = industryTickerMark(etf);
         etfMark.classList.add('industry-map-sector-logo');
         heading.append(etfMark);
@@ -811,9 +782,8 @@
           });
           stockTile.title = sourceName + (stock.hideChange ? '' : ' ' + formatChange(pct));
           stockTile.dataset.industrySymbol = industrySymbol(stock.symbol);
-          // Read by the sector info line (earnings, keyword, strongest stock).
+          // Read by the sector info line (earnings).
           stockTile.dataset.industryName = displayName;
-          if (Number.isFinite(pct)) stockTile.dataset.industryChangePct = String(pct);
           trackChange('stock:' + sector.key + ':' + industrySymbol(stock.symbol), pct, stockTile);
           const name = document.createElement('span');
           name.className = 'industry-map-stock-name';

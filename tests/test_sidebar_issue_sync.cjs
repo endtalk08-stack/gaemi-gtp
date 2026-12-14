@@ -425,14 +425,11 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
     row.children[0]?.children[0]?.textContent === name);
   const technology = rowFor('정보기술');
   assert.equal(technology.children[0].children[1].textContent, '—');
-  assert.equal(technology.children[0].children.length, 4);
+  assert.equal(technology.children[0].children.length, 3);
   assert.equal(technology.children[0].children[2].textContent, 'XLK');
-  // No ETF quote, no earnings, no keyword: the strongest stock fills the sector line.
-  assert.equal(technology.children[0].children[3].className, 'industry-map-sector-note');
-  assert.equal(technology.children[0].children[3].textContent, '강세 팔로알토 +9.00%');
-  assert.match(technology.children[0].className, /industry-map-sector-with-note/);
-  // A stock keyword in the sector is shown before the strongest-stock fallback.
-  assert.equal(rowFor('커뮤니케이션').children[0].children[3].textContent, '알파벳 · 제미나이 광고 확대');
+  // No earnings today: no sector line, and stock keywords are never borrowed for it.
+  assert.doesNotMatch(technology.children[0].className, /industry-map-sector-with-note/);
+  assert.equal(rowFor('커뮤니케이션').children[0].children.length, 3);
   assert.deepEqual(technology.children[1].children.map((tile) => tile.children[0].textContent),
     ['앤트로픽', '애플', '마이크로소프트', '팔로알토', '크라우드스트라이크', '오라클', '시스코', '팔란티어']);
   assert.equal(technology.children[1].children[0].children[1].textContent, '+3.00%');
@@ -571,10 +568,9 @@ test('industry map consumes fresh Kiwoom websocket quotes for its selected stock
   assert.deepEqual(technology.children[1].children.map((tile) => tile.children[0].textContent),
     ['앤트로픽', '애플', '마이크로소프트', '팔로알토', '크라우드스트라이크', '오라클', '시스코', '팔란티어']);
   assert.equal(technology.children[1].children[0].children[1].textContent, '+3.00%');
-  assert.equal(technology.children[0].children.length, 4);
+  assert.equal(technology.children[0].children.length, 3);
   assert.equal(technology.children[0].children[2].textContent, 'XLK');
   assert.equal(technology.children[0].children[1].textContent, '+1.75%');
-  assert.equal(technology.children[0].children[3].textContent, '강세 팔로알토 +9.00%');
   const semiconductor = app.industryMap.children.find((row) => row.children[0]?.children[0]?.textContent === '반도체');
   const nvidiaTile = semiconductor.children[1].children.find((tile) => tile.dataset.industrySymbol === 'NVDA');
   assert.ok(nvidiaTile);
@@ -584,7 +580,7 @@ test('industry map consumes fresh Kiwoom websocket quotes for its selected stock
   assert.equal(nvidiaTile.children[2].children.length, 0);
 });
 
-test('sector line shows earnings first, then keyword, then the strongest stock (no AI call)', async () => {
+test('sector line shows today\'s earnings from the calendar (no AI call)', async () => {
   const at = offsetMs => new Date(1_000_000 + offsetMs).toISOString();
   const hour = 3_600_000;
   // mockNow 1_000_000 ms = 09:16 KST; +10h is 19:16 KST the same Korean day.
@@ -609,8 +605,9 @@ test('sector line shows earnings first, then keyword, then the strongest stock (
   assert.equal(note('반도체'), '엔비디아 실적 예상 상회 외 1');
   // GOOG source row maps to the GOOGL calendar entry; 23h ahead is 08:16 KST the next day.
   assert.equal(note('커뮤니케이션'), '알파벳 내일 새벽 실적발표');
-  // An earnings date beyond 24 hours does not count: 필수소비재 has no move data, so no line.
+  // An earnings date beyond 24 hours does not count, and moves alone never make a line.
   assert.equal(note('필수소비재'), undefined);
+  assert.equal(note('헬스케어'), undefined);
   assert.equal(app.calls.filter(call => call.url === '/news/calendar/us').length, 1);
   app.industryQuotes([{ symbol: 'XLK', price: 150, change_pct: 1.75, received_at_ms: 1_000_000, stale: false }]);
   await flush();
@@ -618,17 +615,6 @@ test('sector line shows earnings first, then keyword, then the strongest stock (
     'quote re-renders reuse the cached calendar');
   assert.equal(note('정보기술'), '오라클 오늘밤 실적발표');
   assert.ok(!sidebarSource.includes("fetch('/news/ai"), 'the sector line never calls AI');
-});
-
-test('sector line picks the strongest stock in the sector direction', async () => {
-  const app = setup();
-  await flush();
-  app.industryTab.click();
-  await flush();
-  app.industryQuotes([{ symbol: 'XLV', price: 90, change_pct: -0.6, received_at_ms: 1_000_000, stale: false }]);
-  const health = app.industryMap.children.find(row => row.children[0]?.children[0]?.textContent === '헬스케어');
-  assert.equal(health.children[0].children.find(child => child.className === 'industry-map-sector-note')?.textContent,
-    '약세 일라이 릴리 -1.25%');
 });
 
 test('industry stock positions stay fixed in initial trading-value order when returns cross', async () => {
