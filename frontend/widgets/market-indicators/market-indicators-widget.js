@@ -5,6 +5,8 @@
   const API = 'https://biquote.io/api/';
   const POLL_MS = 5000;
   const CRYPTO = { 'btc-usd': 'USD', 'btc-krw': 'KRW' };
+  // BTC/USD comes straight from Bitget's public ticker, the same feed as the Nasdaq-100 futures card.
+  const BITGET_BTC = 'https://api.bitget.com/api/v2/mix/market/ticker?productType=USDT-FUTURES&symbol=BTCUSDT';
   const IDS = ['dollar-index', 'wti'];
   const SYMBOLS = { 'dollar-index': 'DXY', wti: 'USOIL' };
   const state = {
@@ -79,7 +81,7 @@
     if (id === 'sox') card.title = record
       ? '한국투자증권 · ' + record.asOf + ' 기준' + (record.fresh ? '' : ' · 재조회 중') : 'SOX 시세 확인 중';
     if (CRYPTO[id]) card.title = (id === 'btc-usd'
-      ? 'Coinbase · BTC/USD · 24시간 대비' : '업비트 · BTC/KRW · UTC 전일 종가 대비')
+      ? '비트겟 · BTCUSDT 무기한 선물 · 24시간 대비' : '업비트 · BTC/KRW · UTC 전일 종가 대비')
       + (record?.fresh ? '' : ' · 시세 확인 중');
     chart?.classList.toggle('central-widget-card__sparkline--up', record?.fresh && record.changePct > 0);
     chart?.classList.toggle('central-widget-card__sparkline--down', record?.fresh && record.changePct < 0);
@@ -138,6 +140,15 @@
       });
     } finally { busy = false; }
   }
+  async function readCrypto(id) {
+    if (id !== 'btc-usd') return json('/market/bitcoin?currency=' + CRYPTO[id]);
+    const payload = await json(BITGET_BTC);
+    const row = payload?.code === '00000' && Array.isArray(payload.data) ? payload.data[0] : null;
+    const price = num(row?.lastPr), open = num(row?.open24h), traded = num(row?.ts);
+    if (price === null || price <= 0 || open === null || open <= 0 || !traded) throw new Error('invalid_bitget_btc');
+    return { ok: true, currency: 'USD', price, change_pct: (price / open - 1) * 100,
+      quote_at: new Date(traded).toISOString(), retrieved_at: new Date().toISOString() };
+  }
   let cryptoBusy = false;
   async function refreshCrypto() {
     if (cryptoBusy || document.hidden) return;
@@ -147,7 +158,7 @@
     try {
       await Promise.all(active.map(async id => {
         try {
-          const quote = await json('/market/bitcoin?currency=' + CRYPTO[id]);
+          const quote = await readCrypto(id);
           const price = num(quote?.price), changePct = num(quote?.change_pct);
           const retrieved = timeMs(quote?.retrieved_at), traded = timeMs(quote?.quote_at);
           const age = Date.now() - retrieved;
