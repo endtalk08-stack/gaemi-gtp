@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/check_bitcoin_public_api_20261213.py","request_id":"publicmacrocheck1214","timeout":90}
+{"operation":"run","path":"ops/do-gateway/verify_public_wire_indicator_keywords_20261214.py","request_id":"wireindicatorpublicverifyb1214","timeout":60}
