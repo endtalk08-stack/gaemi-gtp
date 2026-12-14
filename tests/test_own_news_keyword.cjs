@@ -113,7 +113,7 @@ test('own tags of the last 24 hours rotate with the AI keywords', async () => {
   w.close();
 });
 
-test('all own stock categories use their actual keyword, excluding breaking news and absent keywords', async () => {
+test('all own stock categories use their actual keyword, excluding own 속보 rows and absent keywords', async () => {
   const now = Date.parse('2026-12-07T14:00:00Z');
   const categories = ['계약','제품','재무','인수합병','법률','수급','움직임','일정','정책·규제'];
   const rows = categories.map((category,i) => ({
@@ -125,7 +125,8 @@ test('all own stock categories use their actual keyword, excluding breaking news
     keyword, source, category, tickers, published_at:new Date(now-minutes*60000).toISOString()
   });
   rows.push(
-    row('속보 키워드','FinancialJuice','계약',['AMZN'],1),
+    row('외신 키워드','FinancialJuice','속보',['AMZN'],1.5),
+    row('','FinancialJuice','속보',['AMZN'],1),
     row('속보 분류','개미지티피','속보',['AMZN'],1),
     row('다른 종목','개미지티피','제품',['TSLA'],1),
     row('24시간 만료','개미지티피','제품',['AMZN'],1440),
@@ -134,7 +135,9 @@ test('all own stock categories use their actual keyword, excluding breaking news
     row('사실형 키워드 0','개미지티피','제품',['AMZN'],30)
   );
   const w=await load(rows,[],now);
-  assert.deepEqual([...w.GaemiGTPUsNewsAi.keywordsFor('AMZN',now)],categories.map((_,i)=>'사실형 키워드 '+i));
+  const expected=categories.map((_,i)=>'사실형 키워드 '+i);
+  expected.splice(1,0,'외신 키워드');
+  assert.deepEqual([...w.GaemiGTPUsNewsAi.keywordsFor('AMZN',now)],expected);
   const el=w.document.createElement('div');
   w.document.body.append(el);
   w.GaemiGTPUsNewsAi.renderKeyword(el,'TSLA');
@@ -161,5 +164,20 @@ test('only trading-value keywords hide elapsed time and align right', async () =
   assert.notEqual(css(industry,'.ai-stock-keyword-age').display,'none');
   assert.equal(css(industry,'.ai-stock-keyword-text').textAlign,'left');
   assert.equal(industry.textContent,'합병 협상 종료 1시간 전');
+  w.close();
+});
+
+test('외신 wire news joins the keyword rotation of the company its server rules named', async () => {
+  const now = Date.parse('2026-12-14T06:40:00Z');
+  const w = await load([
+    { id:'w1', source:'FinancialJuice', category:'속보', tickers:['NVDA'],
+      keyword:'엔비디아 중국 파트너 H3C, 칩 구매 재정 지원 축소',
+      title:'엔비디아의 중국 파트너사 H3C가 칩 구매를 위한 재정 지원을 축소했다.',
+      published_at:'2026-12-14T06:32:00Z' },
+    { id:'w2', source:'FinancialJuice', category:'속보', tickers:[], keyword:'일본 단칸 지수 최고치',
+      published_at:'2026-12-14T06:30:00Z' }
+  ], [], now);
+  assert.deepEqual([...w.GaemiGTPUsNewsAi.keywordsFor('NVDA', now)], ['엔비디아 중국 파트너 H3C, 칩 구매 재정 지원 축소']);
+  assert.deepEqual([...w.GaemiGTPUsNewsAi.keywordsFor('AMD', now)], []);
   w.close();
 });
