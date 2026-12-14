@@ -173,7 +173,7 @@ test('plugin widgets add to their designated slots without switching away from t
   assert.match(html, /catalog\.js\?v=20261212-bitget-perps-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
   assert.match(html, /widget-dock\.js\?v=20261214-mobile-industry-scroll-v1/);
-  assert.match(html, /widget-dock\.css\?v=20261212-bitget-perps-font14-v2/);
+  assert.match(html, /widget-dock\.css\?v=20261214-skhynix-krw-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -1004,6 +1004,8 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
   w.Date.now = () => fixedNow;
   const requests = [];
   let candleFetches = 0;
+  let fxRate = 1320;
+  w.AbortSignal.timeout ||= () => undefined;
   const candleStart = Math.floor(Date.now() / 300000) * 300000 - 59 * 300000;
   const candleRows = Array.from({ length: 60 }, (_, index) => {
     const price = 100 + index;
@@ -1018,6 +1020,9 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
     const parsed = new URL(url);
     requests.push(parsed);
     const symbol = parsed.searchParams.get('symbol');
+    if (parsed.hostname === 'biquote.io' && parsed.pathname.endsWith('/latest')) {
+      return { ok:true, json:async()=>({USDKRW:{mid:fxRate, timestamp:w.Date.now(),quoteAgeSeconds:0}}) };
+    }
     if (parsed.pathname.endsWith('/ticker')) {
       return {
         ok: true,
@@ -1065,6 +1070,7 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
 
   w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
   w.eval(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js', 'utf8'));
+  w.eval(readFileSync('frontend/widgets/market-quotes/market-quotes-widget.js', 'utf8'));
   w.eval(readFileSync('frontend/widgets/perpetual-quotes/perpetual-quotes.js', 'utf8'));
   const dock = w.GaemiGTPWidgetDock;
   dock.initialize();
@@ -1103,6 +1109,12 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
 
   const nasdaq = w.document.querySelector('[data-central-widget-id="nasdaq-cfd-chart"]');
   const skhynix = w.document.querySelector('[data-central-widget-id="skhynix-chart"]');
+  assert.equal(skhynix.querySelector('[data-perp-krw]').textContent,'211,200원');
+  assert.equal(nasdaq.querySelector('[data-perp-krw]'),null);
+  assert.equal(w.document.querySelector('[data-market-quote-widget="usdkrw"]'),null);
+  fxRate = 1330;
+  await w.GaemiGTPMarketQuoteWidgets.refresh();
+  assert.equal(skhynix.querySelector('[data-perp-krw]').textContent,'212,800원');
   const root = nasdaq.querySelector('[data-perp-root]');
   const line = root.querySelector('[data-perp-line]');
   assert.equal(root.dataset.candleInterval, '5m');
@@ -1154,6 +1166,7 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
     arg: { instType: 'usdt-futures', topic: 'ticker', symbol: 'SKHYNIXUSDT' },
     action: 'update', ts: String(Date.now()), data: [{ lastPrice: '160.0' }]
   });
+  assert.equal(skhynix.querySelector('[data-perp-krw]').textContent,'212,800원');
   const beforeReset = dailyOpenRequests().length;
   fallback.fn();
   await new Promise(resolve => setImmediate(resolve));

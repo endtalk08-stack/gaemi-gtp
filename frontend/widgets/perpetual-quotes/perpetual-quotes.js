@@ -114,6 +114,7 @@
           <span class="gtp-perp-widget__unit">USDT</span>
           <span class="gtp-perp-widget__change" data-perp-change>—</span>
         </div>
+        <div class="gtp-perp-widget__krw" aria-label="원화 추정가" title="USDT 가격 × 달러/원 환율 (국내 실제 주가 아님)">원화 추정가 <span data-perp-krw>—</span></div>
       </div>
       ${svgMarkup(id, spec.width, spec.height)}
     </div>`;
@@ -220,6 +221,15 @@
     area.setAttribute('fill', 'url(#perp-' + id + '-' + direction + ')');
   }
 
+  function paintKrw() {
+    const target = document.querySelector('[data-central-widget-id="skhynix-chart"] [data-perp-krw]');
+    if (!target) return;
+    const price = state['skhynix-chart'].record?.price;
+    const fx = window.GaemiGTPMarketQuoteWidgets?.getUsdKrw?.()?.price;
+    target.textContent = Number.isFinite(price) && price > 0 && Number.isFinite(fx) && fx > 0
+      ? formatPrice(Math.round(price * fx), 0) + '원' : '—';
+  }
+
   function paint(id) {
     const card = document.querySelector('[data-central-widget-id="' + id + '"]');
     const root = card?.querySelector('[data-perp-root]');
@@ -234,6 +244,7 @@
         ? (record.changePct > 0 ? '+' : '') + record.changePct.toFixed(2) + '%'
         : '—';
     }
+    if (id === 'skhynix-chart') paintKrw();
     root.dataset.direction = directionOf(record?.changePct);
     draw(id, root);
   }
@@ -485,6 +496,10 @@
     if (host.dataset.perpMounted !== 'true') {
       host.dataset.perpMounted = 'true';
       host.innerHTML = markup(id);
+      if (id === 'skhynix-chart') {
+        window.GaemiGTPMarketQuoteWidgets?.mount?.();
+        paintKrw();
+      }
       void refreshDailyOpen(id);
       void refreshTicker(id);
       void refreshHistory(id);
@@ -502,6 +517,7 @@
     start();
   }
 
+  window.addEventListener('gaemi:usdkrw-quote', paintKrw);
   window.addEventListener('gaemi:widget-change', sync);
   window.addEventListener('pagehide', stop);
   window.addEventListener('pageshow', sync);
