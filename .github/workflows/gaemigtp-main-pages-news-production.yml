@@ -95,6 +95,7 @@ jobs:
           python -m unittest discover -s tests -p 'test_news_rules.py' -v
           python -m py_compile backend/us_reuters_own_news.py
           python -m unittest discover -s tests -p 'test_us_reuters_own_news.py' -v
+          python -m unittest discover -s tests -p 'test_us_sector_news.py' -v
           python -m py_compile ops/backfill_alpaca_analysis_times.py
           python -m unittest discover -s tests -p 'test_alpaca_time_backfill.py' -v
           node --test tests/test_sidebar_issue_sync.cjs
