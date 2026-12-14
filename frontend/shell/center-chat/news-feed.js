@@ -31,7 +31,8 @@
     main.classList.remove('is-news-view');
     feed.hidden = true;
     updateTabs(false);
-    if (window.GaemiGTPApp?.showAllNews?.()) return;
+    window.GaemiGTPApp?.stopLiveNews?.();
+    // The home News shortcut still opens the live article feed independently.
     // Return only the center to Chat home. resetToHome() also closes both side
     // panels, so do not use it for switching between News and Chat.
     document.getElementById('mainHeroView')?.classList.remove('hidden');
