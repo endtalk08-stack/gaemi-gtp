@@ -519,7 +519,7 @@ PY
       [[ "$(stat -c %U:%G "$job_env")" == "root:root" ]] || fail "kiwoom_credentials_wrong_owner"
       [[ "$(stat -c %a "$job_env")" == "600" ]] || fail "kiwoom_credentials_wrong_permissions"
     elif [[ "$1" == "wireindicatorreanal1214c" ]]; then
-      [[ "$2" == "REPLACE_SCRIPT_SHA" && "$3" == "300" ]] || fail "wire_indicator_reanalysis_payload_mismatch"
+      [[ "$2" == "21523ddb3fb0f8751b9b6c400d4eea960964f026" && "$3" == "300" ]] || fail "wire_indicator_reanalysis_payload_mismatch"
       job_env=/var/lib/gaemigtp-news/translate.env
       [[ -f "$job_env" && ! -L "$job_env" ]] || fail "translation_environment_missing"
       [[ "$(stat -c %U:%G "$job_env")" == "root:root" ]] || fail "translation_environment_wrong_owner"
