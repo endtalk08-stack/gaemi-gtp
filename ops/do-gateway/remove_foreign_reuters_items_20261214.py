@@ -2,6 +2,11 @@
 5 foreign items (India x2, Japan x2, South Africa x1) and re-upload REUTERSOWN.json. Gold item stays. No collection or AI."""
 import fcntl,json,pathlib,shutil,os,sys,time,urllib.request,datetime as dt
 APP="/opt/gaemigtp-news/app";sys.path.insert(0,APP)
+# Load R2 credentials the same way the systemd unit does (first run failed: r2_upload_failed, state left unchanged).
+for line in pathlib.Path("/var/lib/gaemigtp-news/r2.env").read_text(encoding="utf-8").splitlines():
+    line=line.strip()
+    if line and not line.startswith("#") and "=" in line:
+        k,v=line.removeprefix("export ").split("=",1);os.environ.setdefault(k.strip(),v.strip().strip("'\""))
 from backend.us_bitcoin_own_news import read_state,write_state
 from backend.us_reuters_own_news import STATE_PATH,upload
 REMOVE={"17c23bc90491548a","3479aa5551e71a19","3bc6c716c43b1cce","56ac3d3e34e883cb","98dbe61042491812"}
