@@ -830,3 +830,12 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+
+/* Owner 2026-12-14: QQQ, SPY and DIA show their index names (나스닥, S&P 500, 다우)
+   at the same size and weight as the ticker beside them. */
+.central-widget-card--kospi[data-central-widget-id="qqq"] .central-widget-card__kospi-market-name,
+.central-widget-card--kospi[data-central-widget-id="spy"] .central-widget-card__kospi-market-name,
+.central-widget-card--kospi[data-central-widget-id="dia"] .central-widget-card__kospi-market-name {
+  font-size: 13px !important;
+  font-weight: 700 !important;
+}

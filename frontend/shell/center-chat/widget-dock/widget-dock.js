@@ -890,7 +890,7 @@
       }
       if (['dollar-index', 'wti', 'us-2y', 'us-10y', 'sox', 'btc-usd', 'btc-krw'].includes(id)) {
         const meta = catalog()[id];
-        const marketNames = { 'dollar-index': 'DXY 달러인덱스', wti: 'WTI 유가', sox: 'SOX', 'btc-usd': 'BTC/USD', 'btc-krw': 'BTC/KRW', 'us-2y': '미국 2년물', 'us-10y': '미국 10년물' };
+        const marketNames = { 'dollar-index': 'DXY 달러인덱스', wti: 'WTI 유가', sox: '필라델피아 반도체', 'btc-usd': 'BTC/USD', 'btc-krw': 'BTC/KRW', 'us-2y': '미국 2년물', 'us-10y': '미국 10년물' };
         return `
         <article class="central-widget-card central-widget-card--kospi central-widget-card--qqq-muted" data-central-widget-id="${escapeHtml(id)}" data-market-indicator-widget="${escapeHtml(id)}">
           <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="${escapeHtml(id)}" onclick="window.GaemiGTPWidgetDock.remove('${escapeHtml(id)}')" aria-label="${escapeHtml(meta.title)} 위젯 삭제" title="위젯 삭제">

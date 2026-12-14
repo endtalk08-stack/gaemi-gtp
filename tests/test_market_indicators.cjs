@@ -93,6 +93,7 @@ test('SOX and 10-year use dated KIS quotes; 2-year stays on Treasury and failed 
   const api=w.GaemiGTPMarketIndicators;await api.refreshTreasury();await api.refreshKis();
   const text=(id,field)=>w.document.querySelector('[data-market-indicator-widget="'+id+'"] [data-market-indicator-'+field+']').textContent;
   assert.equal(text('sox','value'),'9,362.48');assert.equal(text('us-10y','value'),'5.01%');
+  assert.equal(w.document.querySelector('[data-market-indicator-widget="sox"] .central-widget-card__kospi-title > span').textContent,'필라델피아 반도체');
   assert.equal(text('us-10y','change'),'-0.07%p');assert.equal(text('us-10y','source'),'');
   assert.match(w.document.querySelector('[data-market-indicator-widget="us-10y"]').title,/한국투자증권.*2026-12-04/);
   assert.equal(text('us-2y','value'),'4.86%');assert.equal(text('us-2y','source'),'');
