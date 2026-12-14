@@ -20,7 +20,6 @@ import sys
 APP = Path("/opt/gaemigtp-news/app")
 ENV_FILES = (
     Path("/var/lib/gaemigtp-news/r2.env"),
-    Path("/var/lib/gaemigtp-news/translate.env"),
 )
 TARGETS = {
     "8e1c4f052d48d3c5": {"number": "1991", "must": ["최고"], "subject": ["업황", "경기"]},
