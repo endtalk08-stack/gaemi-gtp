@@ -10,7 +10,7 @@ const url = 'https://www.financialjuice.com/News/1';
 
 test('headline ticker shows only fresh FinancialJuice keywords', () => {
   const items = cleanHeadlines([
-    { source: 'FinancialJuice', category: '속보', title: '번역 제목 A',
+    { source: 'FinancialJuice', category: '속보', title: '번역 제목 A', rule_category: '채권',
       headline_keyword: '영국 3년물 국채 수익률 상승', url, published_at: new Date(now - 60_000).toISOString(),
       translated_at: new Date(now - 30_000).toISOString() },
     { source: 'FinancialJuice', category: '속보', title: 'Google 번역 제목 B',
@@ -31,6 +31,7 @@ test('headline ticker shows only fresh FinancialJuice keywords', () => {
   assert.equal(items[0].title, '영국 3년물 국채 수익률 상승');
   assert.equal(items[0].translated_at, new Date(now - 30_000).toISOString());
   assert.deepEqual(items.map(item => item.source), ['속보']);
+  assert.equal(items[0].rule_category, '채권', 'the rule label reaches the headline widget');
 });
 
 test('/news/headlines reads MACROFEED and exposes the short headline text', async () => {
@@ -186,7 +187,7 @@ test('FinancialJuice detail keeps the translated title and shows AI keyword as r
 });
 
 
-test('upper headline keeps wire and market/industry only; lower headline uses own stock keywords only', async () => {
+test('upper headline keeps market wire and market/industry; lower headline takes stock wire and own stock keywords', async () => {
   const stamp = seconds => new Date(Date.now() - seconds * 1000).toISOString();
   let renderedTop;
   let renderedBottom;
@@ -250,27 +251,32 @@ test('upper headline keeps wire and market/industry only; lower headline uses ow
     fetch: async path => {
       requested.push(path);
       return { ok: true, json: async () => ({
-        items: [{ title: '한미 협의 재개', source: '속보', published_at: stamp(1) }]
+        items: [
+          { title: '한미 협의 재개', source: '속보', rule_category: '국제', published_at: stamp(1) },
+          { title: '유가 급등', source: '속보', published_at: stamp(1.5) },
+          { title: '오라클, 오픈AI와 데이터센터 계약', source: '속보', rule_category: '계약', published_at: stamp(4) },
+          { title: '비트코인 ETF 자금 유입', source: '속보', rule_category: 'ETF', published_at: stamp(5) }
+        ]
       }) };
     },
     requestAnimationFrame() {}, setInterval() {}, setTimeout() {}, clearTimeout() {}
   });
   await window.GaemiGTPHeadlines.load();
   assert.deepEqual(Array.from(window.GaemiGTPHeadlines.items(), item => item.title), [
-    '한미 협의 재개', '반도체 투자 확대', '재정수지 예상 상회', '금 안전자산 수요',
-    'S&P500 반도체 주 반등으로 상승',
+    '한미 협의 재개', '유가 급등', '반도체 투자 확대', '재정수지 예상 상회', '금 안전자산 수요',
+    '비트코인 ETF 자금 유입', 'S&P500 반도체 주 반등으로 상승',
     '달러 인덱스 중동 긴장 완화 기대와 유가 급락으로 하락',
     '금 금리 인하 기대로 상승', '나스닥 반도체주 반등으로 상승',
     '연준 금리 동결 전망', '벨기에 총리 사임'
   ]);
   assert.deepEqual(Array.from(window.GaemiGTPHeadlines.securitiesItems(), item => item.title), [
-    '디즈니 목표주가 상향', '애플 EPS 예상치 7.3% 상회',
+    '오라클, 오픈AI와 데이터센터 계약', '디즈니 목표주가 상향', '애플 EPS 예상치 7.3% 상회',
     '엔비디아 신제품 공개', '테슬라 로보택시 일정 지연'
   ]);
   assert.ok(!requested.includes('/news/securities-headlines'), 'the lower ticker no longer requests Google RSS headlines');
   assert.deepEqual(requested, ['/news/headlines']);
   assert.equal(renderedTop, '한미 협의 재개');
-  assert.equal(renderedBottom, '디즈니 목표주가 상향');
+  assert.equal(renderedBottom, '오라클, 오픈AI와 데이터센터 계약');
 });
 
 test('own dividend changes reach the matching stock and own crude inventory reaches WTI', async () => {

@@ -18,7 +18,11 @@ export function cleanItems(items, now = Date.now()) {
     const translatedAt = Number.isFinite(Date.parse(translated)) ? translated : '';
     const url = text(raw.url, 600);
     if (!title || !/^https:\/\//.test(url)) return null;
+    // The collector's fixed-rule label (backend/news_rules.py, no AI): the headline widget puts
+    // stock-labelled rows in 종목 헤드라인 and everything else in 시장 헤드라인.
+    const ruleCategory = text(raw.rule_category, 20);
     return { title, source: '속보', url, published_at: published,
+      ...(ruleCategory ? { rule_category: ruleCategory } : {}),
       ...(translatedAt ? { translated_at: translatedAt } : {}) };
   }).filter(Boolean)
     .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
@@ -30,7 +34,7 @@ const json = (body, maxAge, status = 200) => new Response(JSON.stringify(body), 
 
 export async function onRequestGet({ request, env, waitUntil }) {
   const cache = typeof caches !== 'undefined' ? caches.default : null;
-  const key = new Request(new URL(request.url).origin + '/__cache/headlines-v4');
+  const key = new Request(new URL(request.url).origin + '/__cache/headlines-v5');
   const hit = cache && await cache.match(key);
   if (hit) return hit;
   if (!env.DATA_R2 || typeof env.DATA_R2.get !== 'function') {
