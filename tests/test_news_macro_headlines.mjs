@@ -171,6 +171,7 @@ test('FinancialJuice detail keeps the translated title and shows AI keyword as r
   assert.equal(data.items.length, 5);
   assert.equal(data.items[0].title, macroRow.title);
   assert.equal(data.items[0].category, '속보');
+  assert.equal(data.items[0].rule_category, '연준');
   assert.deepEqual(data.items[0].issues, ['바킨 연은 총재, 트럼프 측근 이메일 수신 부인']);
   assert.equal(data.items[0].keyword, '트럼프 측근 이메일 수신 부인');
   assert.equal(data.items[0].translated_at, macroRow.translated_at);

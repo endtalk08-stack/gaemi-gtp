@@ -281,6 +281,8 @@ function cleanItem(raw, names) {
     ai_analyzed_at: Number.isFinite(Date.parse(aiAnalyzed)) ? aiAnalyzed : '',
     source: text(raw.source, 20) || '미국 정부',
     category: CATEGORIES.has(raw.category) ? raw.category : '정책·규제',
+    // 외신 소분류 from the collector's fixed rules; the widget lists it under that tab as well.
+    ...(wire ? { rule_category: text(raw.rule_category, 20) } : {}),
     // FinancialJuice stays in the 속보 main category; its AI headline keyword is not a market mapping.
     tickers: list(raw.tickers, 5, 12),
     issues,
