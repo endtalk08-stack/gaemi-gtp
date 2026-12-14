@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/verify_earnings_time_tbd_postdeploy_20261214.py","request_id":"earntbdpost1214b","timeout":60}
