@@ -527,3 +527,28 @@ test('a broken sector object never hides other news', async () => {
   assert.equal(data.ok, true);
   assert.equal(data.items.length, 1);
 });
+
+test('any FinancialJuice "Actual (Forecast, Previous)" release line is excluded from both surfaces', async () => {
+  const blocked = [
+    'US 6-Month Awarded High Actual 76.630% (Forecast -, Previous 29.270%)',
+    'US 3-Month Bill High Yield Actual 4.28% (Forecast -, Previous 4.255%)',
+    'Japanese Tankan Big Non-Mfg Index Actual 36 (Forecast 35, Previous 35)',
+  ];
+  const retained = [
+    "BOJ Tankan: big makers' sentiment index reaches highest since May 1991",
+    "Fed's Musalem: To bring inflation to 2%, we need a few rate increases",
+  ];
+  const titles = [...blocked, ...retained];
+  const items = titles.map((title, index) => ({
+    id: index.toString(16).padStart(16, 'c'), source: 'FinancialJuice', category: '속보',
+    title, title_en: title, headline_keyword: title,
+    url, published_at: new Date(now - index * 1000).toISOString(),
+  }));
+  const macro = await getMacroNews({ env: { DATA_R2: { async get(key) {
+    return key.endsWith('MACROFEED.json') ? { async json() { return { ok: true, items }; } } : null;
+  } } } });
+  assert.deepEqual((await macro.json()).items.map(item => item.title_en), retained);
+  const kept = cleanHeadlines(items, now).map(item => item.title);
+  assert.equal(kept.length, retained.length);
+  kept.forEach((title, index) => assert.ok(retained[index].startsWith(title), title));
+});

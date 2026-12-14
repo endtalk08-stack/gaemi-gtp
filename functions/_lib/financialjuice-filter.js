@@ -18,9 +18,14 @@ function isReleaseTitle(value) {
     || PERIOD.test(title) || EDITION.test(title) || AUCTION_RELEASE.test(title);
 }
 
+// FinancialJuice's own release format, "<name> Actual 4.435% (Forecast -, Previous 4.390%)": a data
+// release whatever the indicator is called. Releases come from our own calendar news only.
+const RELEASE_FORMAT = /\bActual\s+[-+]?[$€£¥]?\d[\d,]*(?:\.\d+)?\s*[%A-Za-z]*\s*\((?:Forecast|Previous)\b/i;
+
 export function isFinancialJuiceIndicatorRelease(raw) {
   if (!raw || typeof raw !== 'object' || raw.source !== 'FinancialJuice') return false;
-  return isReleaseTitle(raw.title_en) || isReleaseTitle(raw.title);
+  const titleEn = String(raw.title_en || '').replace(/^\s*FinancialJuice:\s*/i, '');
+  return RELEASE_FORMAT.test(titleEn) || isReleaseTitle(raw.title_en) || isReleaseTitle(raw.title);
 }
 
 const ANALYST = /\b(?:price target|target price)\b|목표\s*(?:주가|가격)|\b(?:upgrades?|downgrades?|initiates? coverage|reiterates? (?:a )?(?:buy|sell|hold|neutral|overweight|underweight|outperform|underperform)(?: rating)?)\b.{0,100}\b(?:to (?:buy|sell|hold|neutral|overweight|underweight|outperform|underperform)|rating|coverage)\b|투자의견.{0,50}(?:상향|하향|유지|개시)/i;

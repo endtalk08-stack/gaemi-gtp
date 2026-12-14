@@ -856,5 +856,22 @@ class OwnReleaseDuplicateTests(unittest.TestCase):
         self.assertFalse(job.duplicate_of_own(row("US ISM Services New Orders Actual 61.9 (Forecast 56.1, Previous 55.9)"), releases))
         self.assertFalse(job.duplicate_of_own(row("US ISM Services PMI Actual 55.8 (Forecast 54.6, Previous 54.5)", 600), releases))
 
+
+class WireReleaseFormatTests(unittest.TestCase):
+    def test_any_actual_forecast_previous_line_is_a_release(self):
+        def wire(title):
+            return {"source": "FinancialJuice", "title_en": title}
+        for title in ("US 6-Month Awarded High Actual 76.630% (Forecast -, Previous 29.270%)",
+                      "US 3-Month Bill High Yield Actual 4.28% (Forecast -, Previous 4.255%)",
+                      "Japanese Tankan Big Mfg Index Actual 27 (Forecast 26, Previous 24)",
+                      "FinancialJuice: US Current Account Actual -$226B (Forecast -$240B, Previous -$251B)"):
+            self.assertTrue(job.economic_indicator_release(wire(title)), title)
+        for title in ("Fed's Musalem: core inflation is near 3.5%",
+                      "Oracle shares fall 5% after quarterly results",
+                      "BOJ Tankan: big makers' sentiment index reaches highest since May 1991"):
+            self.assertFalse(job.economic_indicator_release(wire(title)), title)
+        self.assertFalse(job.economic_indicator_release(
+            {"source": "연준", "title_en": "US 3-Month Bill High Yield Actual 4.28% (Forecast -, Previous 4.255%)"}))
+
 if __name__ == "__main__":
     unittest.main()
