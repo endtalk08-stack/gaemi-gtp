@@ -1,11 +1,10 @@
 name: Isolated Gemini wire keyword length A/B test
 
 on:
-  pull_request:
+  push:
     branches: [main]
     paths:
       - 'ops/do-gateway/test_gemini_wire_keyword_length_ab_20261214.py'
-      - '.github/workflows/gemini-wire-keyword-length-ab-test.yml'
 
 permissions:
   contents: read
