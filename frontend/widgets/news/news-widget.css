@@ -293,3 +293,12 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
   transform:skewX(-14deg); box-shadow:0 0.3vw 0.8vw rgba(0,0,0,.55);
 }
 .gnw-onair-caption.is-breaking .gnw-onair-breaking { display:block; }
+
+/* 방송 캐릭터 개미롱: top center while a stock article is read (768x1024 drawings, 36% of the screen height). */
+.gnw-onair-character {
+  position:fixed; top:1.5vh; left:50%; z-index:10000; pointer-events:none;
+  height:36vh; aspect-ratio:3 / 4; transform:translate(-50%, -12%);
+  opacity:0; transition:opacity .2s ease, transform .2s ease;
+}
+.gnw-onair-character.is-visible { opacity:1; transform:translate(-50%, 0); }
+.gnw-onair-character img { display:block; width:100%; height:100%; object-fit:contain; }

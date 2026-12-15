@@ -31,6 +31,10 @@ const flush=()=>new Promise(r=>setImmediate(r));
  ]})});
  assert.equal(messages.at(-1).type,'gaemi:us-live-quotes');
  assert.deepEqual(Array.from(messages.at(-1).detail.items,q=>q.symbol),['MU']);
+ // The broadcast character reads the same live rate the panel holds; no fresh rate, no value.
+ assert.equal(window.GaemiGTPMarketSidebar.changeFor('MU'),1.2);
+ assert.equal(window.GaemiGTPMarketSidebar.changeFor('NVDA'),null);
+ assert.equal(window.GaemiGTPMarketSidebar.changeFor(''),null);
  document.visibilityState='hidden';let before=calls.length;events.visibilitychange();intervals[0]();await flush();
  assert.equal(calls.length,before,'background tab must stop all polls');
  assert.equal(sockets.at(-1).readyState,3,'background tab must close the quote socket');

@@ -560,6 +560,67 @@ test('the diagonal 속보 tag shows only on news read as breaking, not on the re
   root.querySelector('[data-gnw-broadcast]').click();
 });
 
+test('개미롱 jumps or cries at the top while a stock article is read, by the panel\'s rate for that stock', async (t) => {
+  const { root, w } = await widget(t);
+  const originalFetch = w.fetch;
+  w.fetch = async (url, options = {}) => {
+    if (url === 'http://127.0.0.1:7788/v1/health') return { ok: true, json: async () => ({ status: 'ok' }) };
+    if (url === 'http://127.0.0.1:7788/v1/tts') return { ok: true, blob: async () => new w.Blob(['RIFF'], { type: 'audio/wav' }) };
+    return originalFetch(url, options);
+  };
+  w.URL.createObjectURL = () => 'blob:supertonic-character-test';
+  w.URL.revokeObjectURL = () => {};
+  const rates = { NVDA: 2.4, MU: -1.8, AAPL: 0 };   // TSLA: the panel has no rate
+  const asked = [];
+  w.GaemiGTPMarketSidebar = { changeFor: symbol => { asked.push(symbol); return symbol in rates ? rates[symbol] : null; } };
+  const character = () => w.document.querySelector('[data-gnw-onair-character]');
+  const shown = [];
+  let holdLast = null;
+  w.Audio = class {
+    constructor(src) { this.src = src; this.listeners = {}; }
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+    play() {
+      const element = character();
+      shown.push(element?.classList.contains('is-visible') ? element.querySelector('img').getAttribute('src') : '(none)');
+      if (shown.length === 6) holdLast = this.listeners.ended;
+      else queueMicrotask(() => this.listeners.ended?.());
+      return Promise.resolve();
+    }
+    pause() {}
+  };
+  const own = (id, ticker, minute) => ({ id: 'own:character-' + id, category: '실적', source: '개미지티피',
+    title: id, summary: id + ' 실적이 나왔어요.', tickers: [ticker], issues: [id + ' 실적'],
+    published_at: '2026-12-06T05:' + minute + ':00Z' });
+  w.GaemiGTPUsNewsAi.newsItems = () => [];
+  w.GaemiGTPUsMacroNews.newsItems = () => [
+    own('up', '$NVDA', '50'),
+    own('down', '$MU', '40'),
+    own('flat', '$AAPL', '30'),
+    own('norate', '$TSLA', '20'),
+    { id: 'own:character-market', category: '지표', source: '개미지티피', title: 'CPI 발표',
+      summary: 'CPI가 예상보다 높았어요.', markets: ['나스닥100'], tickers: ['QQQ'], issues: ['CPI 예상 상회'],
+      published_at: '2026-12-06T05:10:00Z' },
+    own('down-again', '$MU', '00'),
+  ];
+
+  root.querySelector('[data-gnw-settings-toggle]').click();
+  const mode = root.querySelector('[data-gnw-mode]');
+  mode.value = 'current';
+  mode.dispatchEvent(new w.Event('change', { bubbles: true }));
+  root.querySelector('[data-gnw-broadcast]').click();
+  await new Promise(resolve => setTimeout(resolve, 150));
+
+  assert.deepEqual(shown, ['/character/rise.webp', '/character/fall.webp', '(none)', '(none)', '(none)', '/character/fall.webp'],
+    'up: rise, down: fall; 0%, no rate and market news show nothing');
+  assert.ok(!asked.includes('QQQ'), 'market news never asks for a stock rate');
+  assert.equal(character().getAttribute('aria-hidden'), 'true');
+  assert.ok(character().classList.contains('is-visible'), 'the character stays while the article is read');
+  holdLast();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(character().classList.contains('is-visible'), false, 'the character goes when reading ends');
+  root.querySelector('[data-gnw-broadcast]').click();
+});
+
 test('news widget selects and remembers an anchor voice for each news category', async (t) => {
   const { root, w } = await widget(t);
   const calls = [];

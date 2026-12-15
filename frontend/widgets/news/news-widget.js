@@ -666,6 +666,41 @@
   function hideBroadcastCaption() {
     document.querySelector('[data-gnw-onair-caption]')?.classList.remove('is-visible');
   }
+  // 방송 캐릭터 개미롱: while a stock article is read aloud, the related stock's change today picks
+  // rise (up) or fall (down) at the top center, looping until that article ends (owner 2026-12-15).
+  // The rate is the one the left market panel holds (TOP20 live feed, 업종맵 stocks); no stock, no
+  // rate or 0% shows nothing. Keep the two file names so new drawings can replace them as they are.
+  const BROADCAST_CHARACTER_SRC = { rise: '/character/rise.webp', fall: '/character/fall.webp' };
+  function broadcastCharacterMove(item) {
+    const main = isWire(item) ? wireMainOf(item) : mainOf(item);
+    if (main !== '종목' || item?.ai?.market === true) return '';
+    const symbol = relatedSymbol(item.tickers?.[0] || item.ai?.symbol || '');
+    if (!symbol) return '';
+    const pct = window.GaemiGTPMarketSidebar?.changeFor?.(symbol);
+    return typeof pct !== 'number' || !Number.isFinite(pct) || pct === 0 ? '' : pct > 0 ? 'rise' : 'fall';
+  }
+  function showBroadcastCharacter(item) {
+    const move = broadcastCharacterMove(item);
+    if (!move) { hideBroadcastCharacter(); return; }
+    let element = document.querySelector('[data-gnw-onair-character]');
+    if (!element) {
+      element = document.createElement('div');
+      element.className = 'gnw-onair-character';
+      element.setAttribute('data-gnw-onair-character', '');
+      element.setAttribute('aria-hidden', 'true');
+      element.innerHTML = '<img alt="" decoding="async">';
+      document.body.appendChild(element);
+    }
+    const image = element.querySelector('img');
+    if (element.dataset.move !== move) {
+      image.src = BROADCAST_CHARACTER_SRC[move];
+      element.dataset.move = move;
+    }
+    element.classList.add('is-visible');
+  }
+  function hideBroadcastCharacter() {
+    document.querySelector('[data-gnw-onair-character]')?.classList.remove('is-visible');
+  }
   function allBroadcastRows() {
     return [...currentItems(), ...(ai()?.newsItems() || [])]
       .filter(item => item && !isBareMetric(item) && broadcastText(item))
@@ -747,6 +782,7 @@
       audio.addEventListener('ended', done, { once: true });
       audio.addEventListener('error', fail, { once: true });
       showBroadcastCaption(item, breaking);
+      showBroadcastCharacter(item);
       Promise.resolve(audio.play()).catch(fail);
     });
     try {
@@ -757,6 +793,7 @@
       }
     } finally {
       hideBroadcastCaption();
+      hideBroadcastCharacter();
       if (broadcast.finishAudio === finish) broadcast.finishAudio = null;
       if (broadcast.audio === audio) broadcast.audio = null;
       if (broadcast.objectUrl === objectUrl) {
