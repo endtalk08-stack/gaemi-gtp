@@ -417,7 +417,7 @@ test('현재 뉴스 모아 읽기 repeats the whole current list until the broad
   assert.equal(calls.length, 6, 'nothing repeats after the broadcast is stopped');
 });
 
-test('a big headline caption shows only while each article is read aloud', async (t) => {
+test('a big one-line headline caption shows only while each article is read aloud', async (t) => {
   const { root, w } = await widget(t);
   const originalFetch = w.fetch;
   w.fetch = async (url, options = {}) => {
@@ -437,10 +437,8 @@ test('a big headline caption shows only while each article is read aloud', async
     addEventListener(name, callback) { this.listeners[name] = callback; }
     play() {
       const element = caption();
-      shown.push({ visible: element.classList.contains('is-visible'),
-        name: element.querySelector('[data-gnw-onair-name]').textContent,
-        keyword: element.querySelector('[data-gnw-onair-keyword]').hidden ? ''
-          : element.querySelector('[data-gnw-onair-keyword]').textContent });
+      shown.push(element?.classList.contains('is-visible')
+        ? element.querySelector('[data-gnw-onair-keyword]').textContent : '(none)');
       if (shown.length === 4) holdEnded = this.listeners.ended;   // stays on screen until stopped
       else queueMicrotask(() => this.listeners.ended?.());
       return Promise.resolve();
@@ -453,8 +451,8 @@ test('a big headline caption shows only while each article is read aloud', async
       summary: '엔비디아 EPS가 예상보다 높았어요.', tickers: ['$NVDA'], issues: ['EPS 예상치 상회'],
       published_at: '2026-12-06T05:30:00Z' },
     { id: 'wire:caption-speaker', source: 'FinancialJuice', category: '속보', rule_category: '',
-      title: '파월 연준 의장: 금리 인하 서두르지 않아', summary: '', keyword: '금리 인하 신중',
-      issues: ['파월 연준 의장, 금리 인하 신중'], published_at: '2026-12-06T05:20:00Z' },
+      title: '파월 연준 의장: 금리 인하 서두르지 않아', summary: '', keyword: '파월, 금리 인하 서두르지 않아',
+      issues: ['파월, 금리 인하 서두르지 않아'], published_at: '2026-12-06T05:20:00Z' },
     { id: 'wire:caption-plain', source: 'FinancialJuice', category: '속보', rule_category: '',
       title: '유가 급등', summary: '', keyword: '', issues: [], published_at: '2026-12-06T05:10:00Z' },
     { id: 'own:caption-market', category: '지표', source: '개미지티피', title: 'CPI 발표',
@@ -470,13 +468,8 @@ test('a big headline caption shows only while each article is read aloud', async
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 150));
 
-  assert.deepEqual(shown, [
-    { visible: true, name: '엔비디아', keyword: 'EPS 예상치 상회' },
-    { visible: true, name: '파월 연준 의장', keyword: '금리 인하 신중' },
-    { visible: true, name: '외신', keyword: '' },
-    { visible: true, name: '나스닥100', keyword: 'CPI 예상 상회' },
-  ], 'stock/indicator name on top, the headline keyword below, only a small label without a keyword');
-  assert.equal(caption().classList.contains('is-label-only'), false);
+  assert.deepEqual(shown, ['엔비디아 EPS 예상치 상회', '파월, 금리 인하 서두르지 않아', '(none)', '나스닥100 CPI 예상 상회'],
+    'one line like the headline ticker: the name only where the keyword lacks it, no category or 외신 label, nothing without a keyword');
   assert.equal(caption().getAttribute('aria-hidden'), 'true');
   assert.ok(caption().classList.contains('is-visible'), 'the caption stays while the article is read');
 

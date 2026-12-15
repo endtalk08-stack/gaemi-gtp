@@ -597,45 +597,37 @@
     const category = broadcastCategory(item);
     return broadcast.voiceByCategory[category] || DEFAULT_CATEGORY_VOICES[category] || 'F1';
   }
-  // 방송 자막: while an article is read aloud, a big thumbnail-style caption sits at the bottom of
-  // the screen (line 1: stock / indicator name, line 2: keyword) so phone viewers can follow.
-  // The keyword follows the headline ticker's priority (headlines.js); it shows only while the
+  // 방송 자막: while an article is read aloud, one big thumbnail-style line sits at the bottom of the
+  // screen, worded like the headline ticker (headlines.js): name + keyword, the name added only
+  // when the keyword lacks it. No category label; no keyword, no caption. It shows only while the
   // broadcast is speaking, so ordinary visitors never see it.
   const cleanCaptionText = value => typeof value === 'string'
     ? value.replace(/^#+/, '').trim().replace(/\s+/g, ' ') : '';
   const CAPTION_MARKET_CATEGORIES = new Set(['시장', '지수', '지표', '금리', '연준', '정책', '국제', '채권', '원자재', 'ETF']);
   function broadcastCaption(item) {
     const issues = Array.isArray(item?.issues) ? item.issues : [];
-    const fallbackName = subOf(item) || categoryLabel(broadcastCategory(item));
-    if (isWire(item)) {
-      // The wire's 관련 이슈 is "subject, keyword" when the headline names someone.
-      const shown = cleanCaptionText(issues[0]) || cleanCaptionText(item.keyword);
-      const plain = cleanCaptionText(item.keyword);
-      if (shown && plain && shown !== plain && shown.endsWith(', ' + plain)) {
-        return { name: shown.slice(0, -(plain.length + 2)), keyword: plain };
-      }
-      return { name: '외신', keyword: shown };
+    // 외신: the server's keyword already names its subject (backend/us_macro_news.py prompt).
+    if (isWire(item)) return cleanCaptionText(issues[0]) || cleanCaptionText(item.keyword);
+    if (item?.source !== '개미지티피') {
+      return cleanCaptionText(item?.keyword) || issues.map(cleanCaptionText).find(Boolean) || '';
     }
-    if (item?.source === '개미지티피') {
-      const keyword = cleanCaptionText(ai()?.ownTag?.(item.category, issues))
-        || cleanCaptionText(item.keyword) || cleanCaptionText(item.ai?.headline_keyword)
-        || issues.map(cleanCaptionText).find(Boolean) || '';
-      const category = LEGACY[item.category] || item.category || '';
-      const marketOrIndustry = item.ai?.market === true || CAPTION_MARKET_CATEGORIES.has(category);
-      const symbol = String(item.tickers?.[0] || item.ai?.symbol || '').replace(/^\$/, '');
-      const subject = marketOrIndustry
-        ? item.ai?.name || item.markets?.[0] || item.industries?.[0] || ''
-        : relatedStockName(symbol) || item.ai?.name || item.name || symbol;
-      const lower = keyword.toLowerCase();
-      const named = subject && (marketOrIndustry
-        ? lower === subject.toLowerCase() || lower.startsWith(subject.toLowerCase() + ' ')
-        : lower.includes(subject.toLowerCase()));
-      return { name: subject && !named ? subject : fallbackName, keyword };
-    }
-    const keyword = cleanCaptionText(item?.keyword) || issues.map(cleanCaptionText).find(Boolean) || '';
-    return { name: cleanCaptionText(item?.markets?.[0]) || cleanCaptionText(item?.source) || fallbackName, keyword };
+    const keyword = cleanCaptionText(ai()?.ownTag?.(item.category, issues))
+      || cleanCaptionText(item.keyword) || cleanCaptionText(item.ai?.headline_keyword)
+      || issues.map(cleanCaptionText).find(Boolean) || '';
+    if (!keyword) return '';
+    const category = LEGACY[item.category] || item.category || '';
+    const marketOrIndustry = item.ai?.market === true || CAPTION_MARKET_CATEGORIES.has(category);
+    const symbol = String(item.tickers?.[0] || item.ai?.symbol || '').replace(/^\$/, '');
+    const subject = marketOrIndustry
+      ? item.ai?.name || item.markets?.[0] || item.industries?.[0] || ''
+      : relatedStockName(symbol) || item.ai?.name || item.name || symbol;
+    const lower = keyword.toLowerCase();
+    const named = subject && (marketOrIndustry
+      ? lower === subject.toLowerCase() || lower.startsWith(subject.toLowerCase() + ' ')
+      : lower.includes(subject.toLowerCase()));
+    return subject && !named ? subject + ' ' + keyword : keyword;
   }
-  // Keyword size on a 1920px-wide screen: 130px, shrinking to 90px, then two lines.
+  // Size on a 1920px-wide screen: 130px, shrinking to 90px, then two lines.
   const CAPTION_KEYWORD_SIZES = [130, 120, 110, 100, 90];
   function captionElement() {
     let element = document.querySelector('[data-gnw-onair-caption]');
@@ -644,24 +636,19 @@
       element.className = 'gnw-onair-caption';
       element.setAttribute('data-gnw-onair-caption', '');
       element.setAttribute('aria-hidden', 'true');
-      element.innerHTML = '<div class="gnw-onair-name" data-gnw-onair-name></div>'
-        + '<div class="gnw-onair-keyword" data-gnw-onair-keyword></div>';
+      element.innerHTML = '<div class="gnw-onair-keyword" data-gnw-onair-keyword></div>';
       document.body.appendChild(element);
     }
     return element;
   }
   function showBroadcastCaption(item) {
-    const caption = broadcastCaption(item);
+    const text = broadcastCaption(item);
+    if (!text) { hideBroadcastCaption(); return; }
     const element = captionElement();
-    const nameEl = element.querySelector('[data-gnw-onair-name]');
     const keywordEl = element.querySelector('[data-gnw-onair-keyword]');
-    nameEl.textContent = caption.name || '';
-    keywordEl.textContent = caption.keyword || '';
-    keywordEl.hidden = !caption.keyword;
-    element.classList.toggle('is-label-only', !caption.keyword);
+    keywordEl.textContent = text;
     element.classList.remove('is-wrapped');
     element.classList.add('is-visible');
-    if (!caption.keyword) return;
     for (const size of CAPTION_KEYWORD_SIZES) {
       element.style.setProperty('--gnw-onair-size', (size / 19.2) + 'vw');
       if (keywordEl.scrollWidth <= keywordEl.clientWidth) return;
