@@ -11,9 +11,10 @@
   gap: 8px;
   padding: 10px 12px;
 }
-/* Keep two rows for the ten market cards as the desktop sidebars open or close. */
+/* 민재 2026-12-15: three market cards per row on desktop, so each card has room
+   for a chart beside its price and a whole keyword line under it. */
 @container central-dock (min-width: 724px) {
-  .central-widget-dock__body { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .central-widget-dock__body { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .central-widget-dock__body:empty { display: none; }
 
@@ -839,6 +840,65 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
   font-size: 13px !important;
   font-weight: 700 !important;
 }
+
+/* 민재 2026-12-15: market cards look like the SK Hynix card. Name and price on the
+   left, the price chart on the right, and the keyword with its time on the bottom
+   line. US 2-year and 10-year yields keep the old look (daily values, no chart),
+   and phones keep the old look. Bitcoin moved to a side panel takes the full
+   panel width with the same look. */
+@container central-dock (min-width: 724px) {
+  .central-widget-dock__body > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]) {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 36%);
+    grid-template-rows: 20px 20px 18px;
+    column-gap: 10px;
+    row-gap: 4px;
+    align-content: start;
+    padding-right: 28px;
+  }
+  .central-widget-dock__body > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]) .central-widget-card__kospi-body { display: contents !important; }
+  .central-widget-dock__body > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]) .central-widget-card__kospi-title { grid-column: 1; grid-row: 1; min-width: 0; padding-right: 0 !important; overflow: hidden; }
+  .central-widget-dock__body > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]) .central-widget-card__kospi-copy { grid-column: 1; grid-row: 2; min-width: 0; }
+  .central-widget-dock__body > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]) .central-widget-card__kospi-market { justify-content: flex-start !important; gap: 8px !important; }
+  .central-widget-dock__body > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]) .central-widget-card__sparkline {
+    display: block !important;
+    grid-column: 2;
+    grid-row: 1 / 3;
+    align-self: center;
+    width: 100%;
+    height: 44px;
+  }
+  .central-widget-dock__body > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]) .central-widget-card__sparkline polyline { stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  .central-widget-dock__body > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]) .central-widget-card__sparkline polygon { fill: currentColor; fill-opacity: .16; }
+  .central-widget-dock__body > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]) > [data-market-tags],
+  .central-widget-dock__body > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]) > [data-qqq-reason] { grid-column: 1 / -1; grid-row: 3; margin-top: 0; margin-right: -17px; }
+}
+[data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"] { grid-column: 1 / -1; }
+[data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"] {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 36%);
+  grid-template-rows: 20px 20px 18px;
+  column-gap: 10px;
+  row-gap: 4px;
+  align-content: start;
+  padding-right: 28px;
+}
+[data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"] .central-widget-card__kospi-body { display: contents !important; }
+[data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"] .central-widget-card__kospi-title { grid-column: 1; grid-row: 1; min-width: 0; padding-right: 0 !important; overflow: hidden; }
+[data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"] .central-widget-card__kospi-copy { grid-column: 1; grid-row: 2; min-width: 0; }
+[data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"] .central-widget-card__kospi-market { justify-content: flex-start !important; gap: 8px !important; }
+[data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"] .central-widget-card__sparkline {
+  display: block !important;
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: center;
+  width: 100%;
+  height: 44px;
+}
+[data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"] .central-widget-card__sparkline polyline { stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+[data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"] .central-widget-card__sparkline polygon { fill: currentColor; fill-opacity: .16; }
+[data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"] > [data-market-tags],
+[data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"] > [data-qqq-reason] { grid-column: 1 / -1; grid-row: 3; margin-top: 0; margin-right: -17px; }
 
 /* Owner 2026-12-15: every quote card shows its name, price and change at one size
    and weight (--gtp-quote-size / --gtp-quote-weight in theme.css). Keyword lines,
