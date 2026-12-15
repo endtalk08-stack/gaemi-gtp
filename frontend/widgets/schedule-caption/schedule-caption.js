@@ -45,7 +45,8 @@
     if (!Number.isFinite(at)) return null;
     const d = new Date(at + KST);
     let time = pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes());
-    let name = item.title.trim();
+    // "(속보)" (TradingView Adv/Flash) reads as breaking news on air; this broadcast is not first with it.
+    let name = item.title.replace(/\s*\(속보\)/g, '').trim();
     let key = at;                                    // where it sits in the day's order
     if (item.kind === 'fed_event' && item.speaker) name = '연준 위원 ' + item.speaker;
     if (item.kind === 'earnings') {

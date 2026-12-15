@@ -22,6 +22,7 @@ const ITEMS = [
   { kind: 'president_event', time: '2026-12-16T07:30:00+09:00', title: '트럼프 공개 행사' },
   { kind: 'dividend', time: '2026-12-16T09:00:00+09:00', title: '디즈니 배당' },
   { time: '2026-12-16T22:30:00+09:00', title: '소매판매 (전월비)', importance: 3 },
+  { time: '2026-12-16T23:45:00+09:00', title: 'S&P 서비스업 PMI (속보)', importance: 2 },
   { kind: 'fed_event', time: '2026-12-17T00:00:00+09:00', title: '연준 연설 · Bowman', speaker: '미셸 보먼' },
   { kind: 'president_event', time: '2026-12-17T00:00:00+09:00', title: '트럼프 공개 행사' },
   { kind: 'earnings', time: '2026-12-16T12:00:00Z', title: '장전미정', session: 'before', time_tbd: true },
@@ -37,7 +38,8 @@ test('one US trading day (close to close) in time order, 장 후 실적 at the e
   assert.deepEqual([...titles], [
     '07:30 트럼프 공개 행사',
     '22:30 소매판매 (전월비)',
-    '장 전 장전미정 실적',         // no set time: placed at the open, 09:30 New York = 23:30 KST
+    '장 전 장전미정 실적',
+    '23:45 S&P 서비스업 PMI',      // "(속보)" is left off; other brackets stay         // no set time: placed at the open, 09:30 New York = 23:30 KST
     '00:00 연준 위원 미셸 보먼',
     '00:00 트럼프 공개 행사',
     '장 후 오라클 실적',           // no set time: placed at tonight's close
