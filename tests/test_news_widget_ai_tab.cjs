@@ -480,6 +480,68 @@ test('a big one-line headline caption shows only while each article is read alou
   assert.equal(caption().classList.contains('is-visible'), false);
 });
 
+test('the diagonal 속보 tag shows only on news read as breaking, not on the repeat round', async (t) => {
+  const { root, w } = await widget(t);
+  const calls = [];
+  const originalFetch = w.fetch;
+  w.fetch = async (url, options = {}) => {
+    if (url === 'http://127.0.0.1:7788/v1/health') return { ok: true, json: async () => ({ status: 'ok' }) };
+    if (url === 'http://127.0.0.1:7788/v1/tts') {
+      calls.push(JSON.parse(options.body).text);
+      return { ok: true, blob: async () => new w.Blob(['RIFF'], { type: 'audio/wav' }) };
+    }
+    return originalFetch(url, options);
+  };
+  w.URL.createObjectURL = () => 'blob:supertonic-breaking-tag-test';
+  w.URL.revokeObjectURL = () => {};
+  const caption = () => w.document.querySelector('[data-gnw-onair-caption]');
+  const shown = [];
+  let holdFirst = null;
+  w.Audio = class {
+    constructor(src) { this.src = src; this.listeners = {}; }
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+    play() {
+      const element = caption();
+      shown.push(element.querySelector('[data-gnw-onair-keyword]').textContent
+        + (element.classList.contains('is-breaking') ? ' [속보]' : ''));
+      if (shown.length === 1) holdFirst = this.listeners.ended;
+      else queueMicrotask(() => this.listeners.ended?.());
+      return Promise.resolve();
+    }
+    pause() {}
+  };
+  const loader = w.GaemiGTPUsMacroNews;
+  w.GaemiGTPUsNewsAi.newsItems = () => [];
+  const old = { id: 'own:tag-old', category: '실적', source: '개미지티피', title: '엔비디아 실적',
+    summary: '엔비디아 EPS가 예상보다 높았어요.', tickers: ['$NVDA'], issues: ['EPS 예상치 상회'],
+    published_at: '2026-12-06T05:30:00Z' };
+  loader.newsItems = () => [old];
+  root.querySelector('[data-gnw-settings-toggle]').click();
+  const mode = root.querySelector('[data-gnw-mode]');
+  mode.value = 'current';
+  mode.dispatchEvent(new w.Event('change', { bubbles: true }));
+  root.querySelector('[data-gnw-broadcast]').click();
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(typeof holdFirst, 'function');
+
+  loader.newsItems = () => [old, { id: 'wire:tag-new', source: 'FinancialJuice', category: '속보',
+    title: '펫코 CEO 교체', summary: '', keyword: '펫코 CEO 교체', issues: ['펫코 CEO 교체'],
+    published_at: new Date().toISOString() }];
+  w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
+  holdFirst();
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(calls[1], '속보입니다. 펫코 CEO 교체');
+  assert.deepEqual(shown, ['엔비디아 EPS 예상치 상회', '펫코 CEO 교체 [속보]'],
+    'only the article announced with "속보입니다" gets the tag');
+  assert.equal(caption().querySelector('[data-gnw-onair-breaking]').textContent, '속보');
+
+  await new Promise(resolve => setTimeout(resolve, 3300));
+  assert.ok(shown.length >= 4);
+  assert.deepEqual(shown.slice(2, 4).sort(), ['엔비디아 EPS 예상치 상회', '펫코 CEO 교체'].sort(),
+    'the repeat round reads the same news without the tag');
+  root.querySelector('[data-gnw-broadcast]').click();
+});
+
 test('news widget selects and remembers an anchor voice for each news category', async (t) => {
   const { root, w } = await widget(t);
   const calls = [];

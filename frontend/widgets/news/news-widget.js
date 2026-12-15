@@ -636,17 +636,20 @@
       element.className = 'gnw-onair-caption';
       element.setAttribute('data-gnw-onair-caption', '');
       element.setAttribute('aria-hidden', 'true');
-      element.innerHTML = '<div class="gnw-onair-keyword" data-gnw-onair-keyword></div>';
+      element.innerHTML = '<div class="gnw-onair-breaking" data-gnw-onair-breaking>속보</div>'
+        + '<div class="gnw-onair-keyword" data-gnw-onair-keyword></div>';
       document.body.appendChild(element);
     }
     return element;
   }
-  function showBroadcastCaption(item) {
+  // breaking: the same flag that makes the broadcast say "속보입니다" (new news during a repeat broadcast).
+  function showBroadcastCaption(item, breaking) {
     const text = broadcastCaption(item);
     if (!text) { hideBroadcastCaption(); return; }
     const element = captionElement();
     const keywordEl = element.querySelector('[data-gnw-onair-keyword]');
     keywordEl.textContent = text;
+    element.classList.toggle('is-breaking', Boolean(breaking));
     element.classList.remove('is-wrapped');
     element.classList.add('is-visible');
     for (const size of CAPTION_KEYWORD_SIZES) {
@@ -738,7 +741,7 @@
       broadcast.finishAudio = done;
       audio.addEventListener('ended', done, { once: true });
       audio.addEventListener('error', fail, { once: true });
-      showBroadcastCaption(item);
+      showBroadcastCaption(item, breaking);
       Promise.resolve(audio.play()).catch(fail);
     });
     try {
