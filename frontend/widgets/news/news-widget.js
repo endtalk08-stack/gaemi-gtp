@@ -747,8 +747,15 @@
     if (category === '투자의견') return lastBroadcastMove(broadcastCaption(item), BROADCAST_ANALYST_WORDS);
     return '';
   }
+  // 상승·하락 개미롱 끔 (owner 2026-12-15, 생방송 중 "속보랑 겹쳐"): rise / fall do not show for now.
+  // 속보 and 일정 (prayer) keep showing. To turn them back on, set this to true.
+  const BROADCAST_RISE_FALL_ON = false;
+  function broadcastRiseFallOn() {
+    return BROADCAST_RISE_FALL_ON || window.GaemiGTPOnairRiseFall === true;
+  }
   function showBroadcastCharacter(item) {
-    const move = broadcastCharacterMove(item);
+    let move = broadcastCharacterMove(item);
+    if (BROADCAST_CHARACTER_ONCE.has(move) && !broadcastRiseFallOn()) move = '';
     if (!move) { hideBroadcastCharacter(); return; }
     let element = document.querySelector('[data-gnw-onair-character]');
     if (!element) {

@@ -500,6 +500,7 @@ test('the diagonal 속보 tag shows only on news read as breaking', async (t) =>
 
 test('개미롱 jumps or cries while an index close, earnings or analyst keyword says up or down', async (t) => {
   const { root, w } = await widget(t);
+  w.GaemiGTPOnairRiseFall = true; // rise / fall are off on the site for now; this checks their rule.
   const originalFetch = w.fetch;
   w.fetch = async (url, options = {}) => {
     if (url === 'http://127.0.0.1:7788/v1/health') return { ok: true, json: async () => ({ status: 'ok' }) };
@@ -598,8 +599,64 @@ test('개미롱 jumps or cries while an index close, earnings or analyst keyword
   root.querySelector('[data-gnw-broadcast]').click();
 });
 
+test('상승·하락 개미롱 are off for now: 속보 still runs, then nothing follows (owner 2026-12-15)', async (t) => {
+  const { root, w } = await widget(t);
+  const originalFetch = w.fetch;
+  w.fetch = async (url, options = {}) => {
+    if (url === 'http://127.0.0.1:7788/v1/health') return { ok: true, json: async () => ({ status: 'ok' }) };
+    if (url === 'http://127.0.0.1:7788/v1/tts') return { ok: true, blob: async () => new w.Blob(['RIFF'], { type: 'audio/wav' }) };
+    if (String(url).startsWith('/character/')) return { ok: false };
+    return originalFetch(url, options);
+  };
+  w.URL.createObjectURL = () => 'blob:supertonic-rise-fall-off-test';
+  w.URL.revokeObjectURL = () => {};
+  const runner = () => w.document.querySelector('[data-gnw-onair-breaking-character]');
+  const character = () => w.document.querySelector('[data-gnw-onair-character]');
+  const visible = element => Boolean(element?.classList.contains('is-visible'));
+  const enders = [];
+  const seen = [];
+  w.Audio = class {
+    constructor(src) { this.src = src; this.listeners = {}; }
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+    play() {
+      seen.push({ runner: visible(runner()), character: visible(character()) });
+      enders.push(this.listeners.ended);
+      return Promise.resolve();
+    }
+    pause() {}
+  };
+  const loader = w.GaemiGTPUsMacroNews;
+  w.GaemiGTPUsNewsAi.newsItems = () => [];
+  const old = { id: 'own:off-old', category: '실적', source: '개미지티피', title: '엔비디아 실적',
+    summary: '엔비디아 EPS가 예상보다 높았어요.', tickers: ['$NVDA'], issues: ['EPS 예상치 상회'],
+    published_at: '2026-12-06T05:30:00Z' };
+  loader.newsItems = () => [old];
+  root.querySelector('[data-gnw-settings-toggle]').click();
+  const mode = root.querySelector('[data-gnw-mode]');
+  mode.value = 'current';
+  mode.dispatchEvent(new w.Event('change', { bubbles: true }));
+  root.querySelector('[data-gnw-broadcast]').click();
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.deepEqual(seen[0], { runner: false, character: false }, '상회 news no longer shows rise');
+
+  loader.newsItems = () => [old, { id: 'own:off-new', category: '실적', source: '개미지티피',
+    title: '마이크론 실적', summary: '마이크론 EPS가 예상보다 낮았어요.', tickers: ['$MU'],
+    issues: ['EPS 예상치 8.0% 하회'], published_at: new Date().toISOString() }];
+  w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
+  enders[0]();
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(seen[1].runner, true, 'the 속보 runner still shows');
+  await new Promise(resolve => setTimeout(resolve, 3050));
+  assert.equal(visible(runner()), false);
+  assert.equal(visible(character()), false, 'fall does not follow the 하회 keyword');
+  enders[1]();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  root.querySelector('[data-gnw-broadcast]').click();
+});
+
 test('속보 개미롱 runs once on news read as breaking, then rise or fall follows its keyword', async (t) => {
   const { root, w } = await widget(t);
+  w.GaemiGTPOnairRiseFall = true; // rise / fall are off on the site for now; this checks their rule.
   const originalFetch = w.fetch;
   const fetched = [];
   w.fetch = async (url, options = {}) => {
