@@ -274,7 +274,7 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
   position:fixed; left:0; right:0; bottom:0; z-index:10000; pointer-events:none;
   display:flex; flex-direction:column; align-items:center;
   padding:3.4vw 2.6vw 2.2vw; box-sizing:border-box; text-align:center;
-  background:linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.72) 42%, rgba(0,0,0,.85));
+  background:linear-gradient(to bottom, rgba(0,0,0,.65), rgba(0,0,0,.94) 22%, rgba(0,0,0,.96));
   font-family:var(--gtp-font-family, "Pretendard", sans-serif);
   opacity:0; transform:translateY(30%); transition:opacity .2s ease, transform .2s ease;
   --gnw-onair-size:6.77vw;
