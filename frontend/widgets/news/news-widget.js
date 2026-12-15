@@ -669,7 +669,8 @@
   // 방송 캐릭터 개미롱: while a stock article is read aloud, the related stock's change today picks
   // rise (up) or fall (down) at the top center, looping until that article ends (owner 2026-12-15).
   // The rate is the one the left market panel holds (TOP20 live feed, 업종맵 stocks); no stock, no
-  // rate or 0% shows nothing. Keep the two file names so new drawings can replace them as they are.
+  // rate or a move under 3% shows nothing (owner 2026-12-15). Keep the two file names so new drawings can replace them as they are.
+  const BROADCAST_CHARACTER_MIN_PCT = 3;
   const BROADCAST_CHARACTER_SRC = { rise: '/character/rise.webp', fall: '/character/fall.webp' };
   function broadcastCharacterMove(item) {
     const main = isWire(item) ? wireMainOf(item) : mainOf(item);
@@ -677,7 +678,10 @@
     const symbol = relatedSymbol(item.tickers?.[0] || item.ai?.symbol || '');
     if (!symbol) return '';
     const pct = window.GaemiGTPMarketSidebar?.changeFor?.(symbol);
-    return typeof pct !== 'number' || !Number.isFinite(pct) || pct === 0 ? '' : pct > 0 ? 'rise' : 'fall';
+    if (typeof pct !== 'number' || !Number.isFinite(pct)) return '';
+    // Only a big move, the 업종맵's darkest stock tile (mapTileColor: 3% after rounding to 0.01).
+    const magnitude = Math.round(Math.abs(pct) * 100) / 100;
+    return magnitude < BROADCAST_CHARACTER_MIN_PCT ? '' : pct > 0 ? 'rise' : 'fall';
   }
   function showBroadcastCharacter(item) {
     const move = broadcastCharacterMove(item);

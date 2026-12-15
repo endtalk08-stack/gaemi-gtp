@@ -570,7 +570,7 @@ test('개미롱 jumps or cries at the top while a stock article is read, by the 
   };
   w.URL.createObjectURL = () => 'blob:supertonic-character-test';
   w.URL.revokeObjectURL = () => {};
-  const rates = { NVDA: 2.4, MU: -1.8, AAPL: 0 };   // TSLA: the panel has no rate
+  const rates = { NVDA: 3.2, MU: -2.996, AAPL: 2.99, AMD: -4.1 };   // TSLA: the panel has no rate
   const asked = [];
   w.GaemiGTPMarketSidebar = { changeFor: symbol => { asked.push(symbol); return symbol in rates ? rates[symbol] : null; } };
   const character = () => w.document.querySelector('[data-gnw-onair-character]');
@@ -595,12 +595,12 @@ test('개미롱 jumps or cries at the top while a stock article is read, by the 
   w.GaemiGTPUsMacroNews.newsItems = () => [
     own('up', '$NVDA', '50'),
     own('down', '$MU', '40'),
-    own('flat', '$AAPL', '30'),
+    own('small', '$AAPL', '30'),
     own('norate', '$TSLA', '20'),
     { id: 'own:character-market', category: '지표', source: '개미지티피', title: 'CPI 발표',
       summary: 'CPI가 예상보다 높았어요.', markets: ['나스닥100'], tickers: ['QQQ'], issues: ['CPI 예상 상회'],
       published_at: '2026-12-06T05:10:00Z' },
-    own('down-again', '$MU', '00'),
+    own('down-big', '$AMD', '00'),
   ];
 
   root.querySelector('[data-gnw-settings-toggle]').click();
@@ -611,7 +611,7 @@ test('개미롱 jumps or cries at the top while a stock article is read, by the 
   await new Promise(resolve => setTimeout(resolve, 150));
 
   assert.deepEqual(shown, ['/character/rise.webp', '/character/fall.webp', '(none)', '(none)', '(none)', '/character/fall.webp'],
-    'up: rise, down: fall; 0%, no rate and market news show nothing');
+    '+3% or more: rise, -3% or less: fall (the 업종맵 darkest tile, rounded to 0.01); under 3%, no rate and market news show nothing');
   assert.ok(!asked.includes('QQQ'), 'market news never asks for a stock rate');
   assert.equal(character().getAttribute('aria-hidden'), 'true');
   assert.ok(character().classList.contains('is-visible'), 'the character stays while the article is read');
