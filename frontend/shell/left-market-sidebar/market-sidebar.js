@@ -284,7 +284,6 @@
     };
     const mapCacheTtl = 60000;
     let industryMapData = null;
-    const industryPulseSnapshots = new WeakMap();
     let industryMapFetchedAt = 0;
     let industryMapPromise = null;
     let industryWarmupRetryScheduled = false;
@@ -479,15 +478,6 @@
     };
 
     const renderIndustryMapFor = (data, list) => {
-      const previousChanges = industryPulseSnapshots.get(list) || new Map();
-      const currentChanges = new Map();
-      const changedTiles = [];
-      const trackChange = (key, value, tile) => {
-        const displayed = Number.isFinite(value) ? formatChange(value) : null;
-        currentChanges.set(key, displayed);
-        if (displayed !== null && previousChanges.get(key) != null
-            && previousChanges.get(key) !== displayed) changedTiles.push(tile);
-      };
       const items = Array.isArray(data?.items) ? data.items : [];
       if (Array.isArray(data?.etf_quotes) && data.etf_quotes.length) {
         rememberIndustryEtfQuotes(data.etf_quotes, 'rest');
@@ -644,7 +634,7 @@
         const etfQuote = industryQuoteFor(etf);
         const sectorPct = etfQuote && Number.isFinite(etfQuote.change_pct) ? etfQuote.change_pct : null;
         // Sector and stock tiles share the trading-value charcoal surface.
-        // Direction is shown by the percentage text; only actual changes flash.
+        // Direction is shown by the percentage text. Tiles do not flash when it changes (owner 2026-12-15).
         const sectorColor = mapTileColor(sectorPct, true);
         const row = document.createElement('div');
         row.className = 'industry-map-row'
@@ -665,7 +655,6 @@
         change.className = 'industry-map-sector-change';
         const sectorChangeText = formatChange(sectorPct);
         change.textContent = sectorChangeText;
-        trackChange('sector:' + sector.key, sectorPct, heading);
         heading.append(label, change);
         const etfMark = industryTickerMark(etf);
         etfMark.classList.add('industry-map-sector-logo');
@@ -695,7 +684,6 @@
           });
           stockTile.title = sourceName + (stock.hideChange ? '' : ' ' + formatChange(pct));
           stockTile.dataset.industrySymbol = industrySymbol(stock.symbol);
-          trackChange('stock:' + sector.key + ':' + industrySymbol(stock.symbol), pct, stockTile);
           const name = document.createElement('span');
           name.className = 'industry-map-stock-name';
           name.textContent = displayName;
@@ -737,18 +725,7 @@
         list.appendChild(row);
       });
 
-      industryPulseSnapshots.set(list, currentChanges);
       applyIndustryMapAiNews(list);
-      // Animate only the background of changed cards, without dimming text/marks.
-      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== true) {
-        changedTiles.forEach(tile => {
-          tile.animate?.([
-            { backgroundColor: 'var(--industry-tile-bg)' },
-            { backgroundColor: 'color-mix(in srgb, var(--industry-tile-bg) 72%, black)', offset: 0.18 },
-            { backgroundColor: 'var(--industry-tile-bg)' }
-          ], { duration: 600, easing: 'ease-out' });
-        });
-      }
       if (!list.dataset.aiNewsListenerBound) {
         window.addEventListener('gaemi:us-news-ai', () => applyIndustryMapAiNews(list));
         list.dataset.aiNewsListenerBound = 'true';
