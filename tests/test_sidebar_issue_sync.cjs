@@ -635,27 +635,25 @@ test('industry stock positions stay fixed in initial trading-value order when re
   assert.equal(tiles()[2].children[1].textContent, '+25.00%');
 });
 
-test('only changed displayed returns receive a subtle background pulse', async () => {
+test('industry tiles update their returns without flashing (owner 2026-12-15)', async () => {
   const app = setup();
   await flush();
   app.industryTab.click();
   await flush();
   const tiles = () => app.industryMap.children.find(row =>
     row.children[0]?.children[0]?.textContent === '정보기술').children[1].children;
-  assert.ok(tiles().every(tile => tile.animations.length === 0), 'initial render stays still');
-  const quote = pct => ({ symbol: 'ANT.O', price: 100, change_pct: pct,
+  const rowFor = name => app.industryMap.children.find(row => row.children[0]?.children[0]?.textContent === name);
+  const quote = (symbol, pct) => ({ symbol, price: 100, change_pct: pct,
     received_at_ms: 1_000_000, stale: false });
-  app.industryQuotes([quote(6)]);
-  const pulse = tiles()[0].animations[0];
-  assert.equal(pulse.options.duration, 600);
-  assert.match(pulse.keyframes[1].backgroundColor, /72%, black/);
-  assert.ok(pulse.keyframes.every(frame => Object.keys(frame).every(key =>
-    key === 'backgroundColor' || key === 'offset')), 'text, opacity and position stay unchanged');
-  assert.ok(tiles().slice(1).every(tile => tile.animations.length === 0));
-  app.industryQuotes([quote(6)]);
-  assert.ok(tiles().every(tile => tile.animations.length === 0), 'same value never pulses');
-  app.industryQuotes([quote(6.001)]);
-  assert.ok(tiles().every(tile => tile.animations.length === 0), 'invisible precision changes never pulse');
+  assert.ok(tiles().every(tile => tile.animations.length === 0), 'initial render stays still');
+  app.industryQuotes([quote('ANT.O', 6), quote('XLK', 1.5)]);
+  app.industryQuotes([quote('ANT.O', -3), quote('XLK', -2)]);
+  assert.equal(tiles()[0].children[1].textContent, '-3.00%');
+  assert.match(tiles()[0].className, /is-down/);
+  assert.equal(rowFor('정보기술').children[0].children[1].textContent, '-2.00%');
+  assert.ok(tiles().every(tile => tile.animations.length === 0), 'stock tiles never flash');
+  assert.equal(rowFor('정보기술').children[0].animations.length, 0, 'sector heading never flashes');
+  assert.ok(!sidebarSource.includes('tile.animate'));
 });
 
 test('industry sectors stay fixed and stock heat follows displayed magnitude', async () => {
@@ -961,7 +959,6 @@ test('industry rows use whole-row pulse and honor reduced motion', () => {
   assert.ok(sidebarSource.includes("tile.classList.remove(pulse)"));
   assert.ok(!sidebarCss.includes('industry-map-stock-has-note'));
   assert.ok(sidebarCss.includes('@media (prefers-reduced-motion: reduce)'));
-  assert.ok(sidebarSource.includes("window.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== true"));
   assert.ok(!sidebarSource.includes('previousRowTops'));
   for (const tone of ['heat-low', 'heat-mid', 'heat-high']) {
     assert.ok(sidebarCss.includes('.industry-map-stock-cell-with-issue.is-up.' + tone));
