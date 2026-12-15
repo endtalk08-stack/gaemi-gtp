@@ -760,11 +760,46 @@
       document.body.appendChild(element);
     }
     const image = element.querySelector('img');
-    if (element.dataset.move !== move) {
+    if (BROADCAST_CHARACTER_ONCE.has(move)) {
+      // rise / fall play once and stop on their last frame, so every item starts them over.
+      image.src = onceCharacterSrc(move);
+      element.dataset.move = move;
+    } else if (element.dataset.move !== move) {
       image.src = BROADCAST_CHARACTER_SRC[move];
       element.dataset.move = move;
     }
     element.classList.add('is-visible');
+  }
+  // 상승·하락 개미롱 (owner 2026-12-15): play once, then hold until that item ends. rise.webp keeps
+  // its 9 frames and stops on the last one (arms up); fall.webp keeps its first 5 frames and stops
+  // on the kneeling, crying one. The hold is the last frame's duration inside the file.
+  const BROADCAST_CHARACTER_ONCE = new Set(['rise', 'fall']);
+  const onceCharacterBlobs = {};
+  const onceCharacterLoads = {};
+  const onceCharacterUrls = {};
+  let onceCharacterPlays = 0;
+  function preloadOnceCharacters() {
+    for (const move of BROADCAST_CHARACTER_ONCE) {
+      if (onceCharacterBlobs[move] || onceCharacterLoads[move]) continue;
+      onceCharacterLoads[move] = Promise.resolve()
+        .then(() => fetch(BROADCAST_CHARACTER_SRC[move]))
+        .then(response => (response?.ok && typeof response.blob === 'function' ? response.blob() : null))
+        .then(blob => { onceCharacterBlobs[move] = blob || null; })
+        .catch(() => {})
+        .finally(() => { onceCharacterLoads[move] = null; });
+    }
+  }
+  function onceCharacterSrc(move) {
+    if (onceCharacterUrls[move]) {
+      try { URL.revokeObjectURL(onceCharacterUrls[move]); } catch (_) {}
+      onceCharacterUrls[move] = null;
+    }
+    // A new address makes the browser play the animation from its first frame every time.
+    if (onceCharacterBlobs[move]) {
+      onceCharacterUrls[move] = URL.createObjectURL(onceCharacterBlobs[move]);
+      return onceCharacterUrls[move];
+    }
+    return BROADCAST_CHARACTER_SRC[move] + '?play=' + (++onceCharacterPlays);
   }
   function hideBroadcastCharacter() {
     document.querySelector('[data-gnw-onair-character]')?.classList.remove('is-visible');
@@ -970,6 +1005,7 @@
     broadcast.seenKeys = new Set();
     updateBroadcastUI();
     preloadBreakingCharacter();
+    preloadOnceCharacters();
     try {
       const healthResponse = await fetch(TTS_HEALTH_ENDPOINT, {
         method: 'GET', mode: 'cors', targetAddressSpace: 'loopback'
