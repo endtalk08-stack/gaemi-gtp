@@ -100,7 +100,7 @@
   const broadcast = {
     running: false, ready: false, mode: 'live', voiceByCategory: loadCategoryVoices(),
     settingsOpen: false, notice: '', queue: [], incomingQueue: [], seenKeys: new Set(), processing: false,
-    rotateTimer: null, rotateList: [], rotateIndex: 0,
+    rotateTimer: null, rotateSwapTimer: null, rotateList: [], rotateIndex: 0,
     lastSpokenCategory: null, lastSpokenAt: 0,
     audio: null, objectUrl: null, abortController: null, finishAudio: null, session: 0,
     previewing: false, previewCategory: null, previewSession: 0,
@@ -876,12 +876,24 @@
   // rotation starts again from the newest when the reading ends. 모아 읽기 does not rotate.
   const BROADCAST_ROTATE_COUNT = 20;
   const BROADCAST_ROTATE_MS = 8000;
+  // 위아래 넘김 (owner 2026-12-15): the shown headline slides up and out, then the next one
+  // slides up from below (news-widget.css .gnw-onair-keyword.is-leaving / .is-entering).
+  const BROADCAST_ROTATE_SWAP_MS = 280;
+  function captionKeywordElement() {
+    return document.querySelector('[data-gnw-onair-caption] [data-gnw-onair-keyword]');
+  }
+  function clearRotateSlide() {
+    clearTimeout(broadcast.rotateSwapTimer);
+    broadcast.rotateSwapTimer = null;
+    captionKeywordElement()?.classList.remove('is-leaving', 'is-entering');
+  }
   function headlineRotationAllowed() {
     return broadcast.running && broadcast.ready && broadcast.mode === 'live' && !broadcast.processing
       && !broadcast.incomingQueue.length && !broadcast.queue.length;
   }
   function stopHeadlineRotation() {
     const wasRotating = Boolean(broadcast.rotateTimer) || broadcast.rotateList.length > 0;
+    clearRotateSlide();
     clearTimeout(broadcast.rotateTimer);
     broadcast.rotateTimer = null;
     broadcast.rotateList = [];
@@ -901,9 +913,28 @@
       broadcast.rotateIndex = 0;
     }
     const item = broadcast.rotateList[broadcast.rotateIndex++];
-    if (item) showBroadcastCaption(item, false);
-    else hideBroadcastCaption();
-    broadcast.rotateTimer = setTimeout(showNextRotatingHeadline, BROADCAST_ROTATE_MS);
+    const keywordEl = captionKeywordElement();
+    const showing = keywordEl && document.querySelector('[data-gnw-onair-caption]')
+      ?.classList.contains('is-visible');
+    if (!item || !showing) {
+      if (item) showBroadcastCaption(item, false);
+      else hideBroadcastCaption();
+      broadcast.rotateTimer = setTimeout(showNextRotatingHeadline, BROADCAST_ROTATE_MS);
+      return;
+    }
+    keywordEl.classList.remove('is-entering');
+    keywordEl.classList.add('is-leaving');
+    broadcast.rotateSwapTimer = setTimeout(() => {
+      broadcast.rotateSwapTimer = null;
+      if (!headlineRotationAllowed()) { keywordEl.classList.remove('is-leaving'); return; }
+      // Jump below without animating, then slide up into place.
+      keywordEl.classList.add('is-entering');
+      keywordEl.classList.remove('is-leaving');
+      showBroadcastCaption(item, false);
+      void keywordEl.offsetWidth;
+      keywordEl.classList.remove('is-entering');
+      broadcast.rotateTimer = setTimeout(showNextRotatingHeadline, BROADCAST_ROTATE_MS);
+    }, BROADCAST_ROTATE_SWAP_MS);
   }
   function allBroadcastRows() {
     return [...currentItems(), ...(ai()?.newsItems() || [])]

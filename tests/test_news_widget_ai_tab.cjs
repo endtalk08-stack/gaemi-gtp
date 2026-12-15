@@ -516,11 +516,19 @@ test('새 뉴스 자동 낭독 rotates the newest 20 headlines silently and a ne
   const text = () => (caption()?.classList.contains('is-visible')
     ? caption().querySelector('[data-gnw-onair-keyword]').textContent : '(none)');
   // The rotation waits 8 seconds per headline; run those waits fast and note each caption.
+  // A change slides the old headline up and out (0.28 s) before the next one slides in.
   const rotated = [];
+  const slides = [];
+  const keywordClasses = () => [...(caption()?.querySelector('[data-gnw-onair-keyword]')?.classList || [])]
+    .filter(name => name.startsWith('is-')).join(' ');
   const originalSetTimeout = w.setTimeout.bind(w);
   w.setTimeout = (callback, ms, ...args) => {
+    if (ms === 280) {
+      slides.push(text() + ' ' + keywordClasses());
+      return originalSetTimeout(callback, 1, ...args);
+    }
     if (ms !== 8000) return originalSetTimeout(callback, ms, ...args);
-    rotated.push(text());
+    rotated.push(text() + (keywordClasses() ? ' ' + keywordClasses() : ''));
     return originalSetTimeout(callback, 5, ...args);
   };
   const spoken = [];
@@ -552,6 +560,8 @@ test('새 뉴스 자동 낭독 rotates the newest 20 headlines silently and a ne
   assert.ok(rotated.length > 21);
   assert.deepEqual(rotated.slice(0, 21), [...lap, '헤드라인 1'],
     'the newest 20 with a keyword, 8 seconds each, then again from the newest');
+  assert.deepEqual(slides.slice(0, 2), ['헤드라인 1 is-leaving', '헤드라인 2 is-leaving'],
+    'each change first slides the shown headline up and out');
 
   loader.newsItems = () => [...rows, wire('새', 59)];
   w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
@@ -560,6 +570,7 @@ test('새 뉴스 자동 낭독 rotates the newest 20 headlines silently and a ne
   assert.match(calls[0], /헤드라인 새/);
   assert.ok(!calls[0].startsWith('속보입니다.'), '새 뉴스 자동 낭독 does not announce 속보');
   assert.deepEqual(spoken, ['헤드라인 새'], 'the new article is read with its own caption');
+  assert.equal(keywordClasses(), '', 'the read-aloud caption never keeps a slide class');
   const duringReading = rotated.length;
   await new Promise(resolve => setTimeout(resolve, 100));
   assert.equal(rotated.length, duringReading, 'the rotation waits while the article is read');
