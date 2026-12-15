@@ -498,7 +498,7 @@ test('the diagonal 속보 tag shows only on news read as breaking', async (t) =>
   root.querySelector('[data-gnw-broadcast]').click();
 });
 
-test('새 뉴스 자동 낭독 rotates the newest 20 headlines silently and a new article interrupts it', async (t) => {
+test('새 뉴스 자동 낭독 shows the newest 20 headlines one at a time, silently, and a new article interrupts it', async (t) => {
   const { root, w } = await widget(t);
   const calls = [];
   const originalFetch = w.fetch;
@@ -515,11 +515,12 @@ test('새 뉴스 자동 낭독 rotates the newest 20 headlines silently and a ne
   const caption = () => w.document.querySelector('[data-gnw-onair-caption]');
   const text = () => (caption()?.classList.contains('is-visible')
     ? caption().querySelector('[data-gnw-onair-keyword]').textContent : '(none)');
-  // The rotation waits 8 seconds per headline; run those waits fast and note each caption.
+  // Each headline shows 3 seconds, then the caption is down for 3 seconds; run those waits fast
+  // and note what is on screen as each wait starts.
   const rotated = [];
   const originalSetTimeout = w.setTimeout.bind(w);
   w.setTimeout = (callback, ms, ...args) => {
-    if (ms !== 8000) return originalSetTimeout(callback, ms, ...args);
+    if (ms !== 3000) return originalSetTimeout(callback, ms, ...args);
     rotated.push(text());
     return originalSetTimeout(callback, 5, ...args);
   };
@@ -548,10 +549,10 @@ test('새 뉴스 자동 낭독 rotates the newest 20 headlines silently and a ne
 
   assert.equal(calls.length, 0, 'the rotation is silent');
   assert.equal(w.document.querySelector('[data-gnw-onair-character].is-visible'), null, 'no 개미롱 while rotating');
-  const lap = Array.from({ length: 20 }, (_, i) => '헤드라인 ' + (i + 1));
-  assert.ok(rotated.length > 21);
-  assert.deepEqual(rotated.slice(0, 21), [...lap, '헤드라인 1'],
-    'the newest 20 with a keyword, 8 seconds each, then again from the newest');
+  const lap = Array.from({ length: 20 }, (_, i) => ['헤드라인 ' + (i + 1), '(none)']).flat();
+  assert.ok(rotated.length > 42);
+  assert.deepEqual(rotated.slice(0, 42), [...lap, '헤드라인 1', '(none)'],
+    'the newest 20 with a keyword one at a time, each up 3 seconds then down 3, then again from the newest');
 
   loader.newsItems = () => [...rows, wire('새', 59)];
   w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
@@ -568,7 +569,8 @@ test('새 뉴스 자동 낭독 rotates the newest 20 headlines silently and a ne
   holdReading();
   await new Promise(resolve => setTimeout(resolve, 30));
   assert.equal(rotated[duringReading], '헤드라인 새', 'the rotation starts again from the newest');
-  assert.equal(rotated[duringReading + 1], '헤드라인 1');
+  assert.equal(rotated[duringReading + 1], '(none)', 'it goes down for 3 seconds');
+  assert.equal(rotated[duringReading + 2], '헤드라인 1');
 
   root.querySelector('[data-gnw-broadcast]').click();
   assert.equal(text(), '(none)', 'stopping the broadcast takes the caption down');

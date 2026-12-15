@@ -870,12 +870,15 @@
     document.querySelector('[data-gnw-onair-breaking-character]')?.classList.remove('is-visible');
   }
   // 새 뉴스 읽기 헤드라인 순환 (owner 2026-12-15): while 새 뉴스 자동 낭독 waits for news, the
-  // newest 20 headlines with a caption take turns in the big bottom caption, 8 seconds each,
-  // silent and without 개미롱. After the 20th the list is read again from the newest. A new
-  // article stops the rotation at once and is read as before (caption + voice + 개미롱); the
-  // rotation starts again from the newest when the reading ends. 모아 읽기 does not rotate.
+  // newest 20 headlines with a caption take turns in the big bottom caption, silent and without
+  // 개미롱. One at a time like a read article: it slides in, stays 3 seconds, goes down, and the
+  // screen stays clear for 3 seconds before the next one, so the bottom of the site shows half
+  // the time ("하나씩 나오게", owner 2026-12-15). After the 20th the list is read again from the
+  // newest. A new article stops the rotation at once and is read as before (caption + voice +
+  // 개미롱); the rotation starts again from the newest when the reading ends. 모아 읽기 does not rotate.
   const BROADCAST_ROTATE_COUNT = 20;
-  const BROADCAST_ROTATE_MS = 8000;
+  const BROADCAST_ROTATE_SHOW_MS = 3000;
+  const BROADCAST_ROTATE_GAP_MS = 3000;
   function headlineRotationAllowed() {
     return broadcast.running && broadcast.ready && broadcast.mode === 'live' && !broadcast.processing
       && !broadcast.incomingQueue.length && !broadcast.queue.length;
@@ -901,9 +904,18 @@
       broadcast.rotateIndex = 0;
     }
     const item = broadcast.rotateList[broadcast.rotateIndex++];
-    if (item) showBroadcastCaption(item, false);
-    else hideBroadcastCaption();
-    broadcast.rotateTimer = setTimeout(showNextRotatingHeadline, BROADCAST_ROTATE_MS);
+    if (!item) {
+      hideBroadcastCaption();
+      broadcast.rotateTimer = setTimeout(showNextRotatingHeadline, BROADCAST_ROTATE_GAP_MS);
+      return;
+    }
+    showBroadcastCaption(item, false);
+    broadcast.rotateTimer = setTimeout(() => {
+      broadcast.rotateTimer = null;
+      if (!headlineRotationAllowed()) return;
+      hideBroadcastCaption();
+      broadcast.rotateTimer = setTimeout(showNextRotatingHeadline, BROADCAST_ROTATE_GAP_MS);
+    }, BROADCAST_ROTATE_SHOW_MS);
   }
   function allBroadcastRows() {
     return [...currentItems(), ...(ai()?.newsItems() || [])]
