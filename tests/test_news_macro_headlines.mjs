@@ -429,7 +429,7 @@ test('new FinancialJuice keywords already include the subject and are displayed 
 });
 
 
-test('Reuters optional feed preserves two paragraphs, source URL and identical related/headline keyword', async () => {
+test('Reuters market summaries are no longer served, even when the old R2 object still has them', async () => {
   const published_at = new Date(Date.now() - 60000).toISOString();
   const keyword = '미 국채금리 하락';
   const summary = '미국 국채금리가 하락했다.\n\n유가 하락에 물가 우려가 완화됐다.';
@@ -440,33 +440,18 @@ test('Reuters optional feed preserves two paragraphs, source URL and identical r
     ai_analyzed_at: new Date().toISOString() };
   const wire = { id: '123456789abcdefa', source: 'FinancialJuice', category: '속보',
     title: '연준 발표', headline_keyword: '연준 발표', url, published_at };
+  const read = [];
   const env = { DATA_R2: { get: async key => {
+    read.push(key);
     if (key.endsWith('/MACROFEED.json')) return { json: async () => ({ ok: true, items: [wire] }) };
-    if (key.endsWith('/REUTERSOWN.json')) return { json: async () => ({ ok: true, items: [
-      item, { ...item, id: 'b123456789abcdef', published_at: '2000-01-01T00:00:00Z' },
-      { ...item, id: 'c123456789abcdef', provider: 'Other' },
-    ] }) };
+    if (key.endsWith('/REUTERSOWN.json')) return { json: async () => ({ ok: true, items: [item] }) };
     return null;
   } } };
   const data = await (await getMacroNews({ env })).json();
-  const row = data.items.find(x => x.provider === 'Reuters');
-  assert.equal(data.items.length, 2);
-  assert.equal(row.category, '금리');
-  assert.equal(row.title, summary);
-  assert.equal(row.body, summary);
-  assert.equal(row.body_only, true);
-  assert.equal(row.url, item.source_url);
-  assert.deepEqual(row.issues, [keyword]);
-  assert.equal(row.keyword, keyword);
-  const window = { dispatchEvent() {} };
-  runInNewContext(readFileSync('frontend/widgets/news/us-macro-news.js','utf8'), { window });
-  const shaped = window.GaemiGTPUsMacroNews.shape(row);
-  assert.equal(shaped.body, summary);
-  assert.equal(shaped.body_only, true);
-  assert.equal(shaped.keyword, keyword);
-  assert.equal(shaped.provider, 'Reuters');
-  const disabled = await (await getMacroNews({ env: {...env, REUTERS_PUBLIC_NEWS_ENABLED: 'false'} })).json();
-  assert.equal(disabled.items.length, 1);
+  assert.equal(data.items.length, 1);
+  assert.equal(data.items[0].source, 'FinancialJuice');
+  assert.equal(data.items.some(x => x.provider === 'Reuters'), false);
+  assert.equal(read.some(key => key.endsWith('/REUTERSOWN.json')), false);
 });
 
 test('Reuters gold and rate summaries reach the 금 and 미 국채 market cards; other Reuters categories do not', () => {
