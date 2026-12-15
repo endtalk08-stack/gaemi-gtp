@@ -509,6 +509,12 @@ test('개미롱 jumps or cries while an index close, earnings or analyst keyword
   w.URL.createObjectURL = () => 'blob:supertonic-character-test';
   w.URL.revokeObjectURL = () => {};
   const character = () => w.document.querySelector('[data-gnw-onair-character]');
+  // jsdom has no layout: give the caption 268px and its keyword a 65px top, as on a 1920px screen.
+  const layout = (name, value) => Object.defineProperty(w.HTMLElement.prototype, name, { configurable: true,
+    get() { return this.matches('[data-gnw-onair-caption]') ? value.caption
+      : this.matches('[data-gnw-onair-keyword]') ? value.keyword : 0; } });
+  layout('offsetHeight', { caption: 268, keyword: 161 });
+  layout('offsetTop', { caption: 812, keyword: 65 });
   const shown = [];
   let holdLast = null;
   w.Audio = class {
@@ -566,6 +572,8 @@ test('개미롱 jumps or cries while an index close, earnings or analyst keyword
     '/character/rise.webp', '/character/fall.webp', '(none)', '/character/fall.webp', '/character/rise.webp', '(none)', '(none)'],
     'index close by its last direction word; earnings 상회/하회; analyst 상향/하향 as captioned; oil, flat, 지표 and 외신 show nothing');
   assert.equal(character().getAttribute('aria-hidden'), 'true');
+  assert.equal(w.document.documentElement.style.getPropertyValue('--gnw-onair-above-caption'),
+    Math.round(268 - 65 + w.innerWidth * 0.004) + 'px', '개미롱 stands right above the keyword caption');
   holdLast();
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(character().classList.contains('is-visible'), false, 'the character goes when reading ends');
