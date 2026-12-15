@@ -1007,8 +1007,8 @@ test('industry map removes stock ticker marks and gives the keyword line the ful
 test('heatmap uses sector fills for strongest moves and lighter desaturated colors for smaller moves', () => {
   const palette = sidebarCss.slice(sidebarCss.indexOf('/* Fixed heatmap: shared muted palette'));
   const colors = {
-    'up.heat-low': '#383538', 'up.heat-mid': '#342C30', 'up.heat-high': '#302126',
-    'down.heat-low': '#35383E', 'down.heat-mid': '#292E37', 'down.heat-high': '#1C2434'
+    'up.heat-low': '#2C1F23', 'up.heat-mid': '#40262C', 'up.heat-high': '#582C35',
+    'down.heat-low': '#1C232F', 'down.heat-mid': '#212F44', 'down.heat-high': '#263C5E'
   };
   for (const [tone, color] of Object.entries(colors)) {
     assert.ok(palette.includes('.industry-map-sector.is-' + tone + ','));
@@ -1018,6 +1018,16 @@ test('heatmap uses sector fills for strongest moves and lighter desaturated colo
   assert.ok(sidebarCss.includes('.industry-map-sector.is-up, .industry-map-stock.is-up { --industry-tile-bg: #302126; }'));
   assert.ok(sidebarCss.includes('.industry-map-sector.is-down, .industry-map-stock.is-down { --industry-tile-bg: #1C2434; }'));
   for (const color of ['#A7AAB3', '#A47780', '#7185A3', '#8E919B']) assert.ok(palette.includes(color));
+  // Owner 2026-12-15 option 1: names and changes get lighter with each step.
+  const text = {
+    'up.heat-low': '#C8808A', 'up.heat-mid': '#DE9AA3', 'up.heat-high': '#F0BAC1',
+    'down.heat-low': '#829CC4', 'down.heat-mid': '#A0BAE0', 'down.heat-high': '#C0D4F0'
+  };
+  for (const [tone, color] of Object.entries(text)) {
+    assert.ok(palette.includes('.industry-map-stock.is-' + tone + ' .industry-map-stock-name,'));
+    assert.ok(palette.includes('.industry-map-sector.is-' + tone + ' .industry-map-sector-change { color: ' + color + '; }'));
+  }
+  assert.ok(palette.includes('.industry-map-sector.is-flat { --industry-tile-bg: #202228; }'));
 });
 
 
