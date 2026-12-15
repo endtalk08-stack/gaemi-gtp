@@ -1,7 +1,8 @@
 // gaemiGTP - 첫 답변 액션 전용
       window.GaemiGTPFirstReplyActions = window.GaemiGTPFirstReplyActions || {};
 
-window.GaemiGTPFirstReplyActions.appendFirstReplyActions = function(anchor, replyText, actionGroup = 'first', stockName = '') {
+// options.icons === false: the caller draws the icons itself once, after adding many rows.
+window.GaemiGTPFirstReplyActions.appendFirstReplyActions = function(anchor, replyText, actionGroup = 'first', stockName = '', options = {}) {
         if (!anchor) return null;
         const existing = anchor.parentElement?.querySelector(`[data-reply-actions="${actionGroup}"]`);
         if (existing) return existing;
@@ -87,6 +88,6 @@ window.GaemiGTPFirstReplyActions.appendFirstReplyActions = function(anchor, repl
         });
 
         anchor.insertAdjacentElement('afterend', actions);
-        if (window.lucide) window.lucide.createIcons();
+        if (window.lucide && options?.icons !== false) window.lucide.createIcons();
         return actions;
       };

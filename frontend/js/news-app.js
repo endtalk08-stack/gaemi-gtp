@@ -319,7 +319,9 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
             const tagRow = createNewsTags(tags, date);
             if (tagRow) article.appendChild(tagRow);
             // Existing actions retain the original article text, without metadata.
-            window.GaemiGTPFirstReplyActions?.appendFirstReplyActions?.(tagRow || copy, body, 'news-article', '뉴스');
+            // Icons are drawn once after the whole list below: drawing them for every article
+            // rescanned the page each time and froze the screen for seconds (owner 2026-12-15).
+            window.GaemiGTPFirstReplyActions?.appendFirstReplyActions?.(tagRow || copy, body, 'news-article', '뉴스', { icons: false });
             entries.set(key, article);
           }
           if (host.children[index] !== article) host.insertBefore(article, host.children[index] || null);

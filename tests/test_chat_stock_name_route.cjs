@@ -487,3 +487,34 @@ test('Chat tab restores home and its News shortcut shares live polling without a
   await new Promise(resolve=>setImmediate(resolve));
   dom.window.close();
 });
+
+test('home News draws the action icons once for the whole list, not once per article', async (t) => {
+  const read=p=>fs.readFileSync(path.join(__dirname,'..','frontend',p),'utf8');
+  const dom=new JSDOM(read('index.html'),{url:'https://gaemigtp-main.pages.dev',runScripts:'outside-only'});
+  const w=dom.window,d=w.document,area=d.getElementById('chatArea');
+  t.after(()=>w.close());
+  w.fetch=()=>assert.fail('preview must reuse existing data');
+  const rows=Array.from({length:60},(_,i)=>({id:'n'+i,display_body:'기사 '+i+' 내용입니다.',
+    sort_timestamp:Date.parse('2026-12-15T07:00:00Z')-i*60000,published_at:new Date(Date.parse('2026-12-15T07:00:00Z')-i*60000).toISOString(),
+    main_category:'속보',display_category:'속보',tickers:[]}));
+  w.eval(read('widgets/news/news-data.js'));
+  w.GaemiGTPNewsData.registerReader(()=>rows);
+  w.eval(read('js/ticker-marks.js'));
+  w.eval(read('shell/center-chat/news-search-controls.js'));
+  w.eval(read('js/first-reply-actions.js'));
+  w.eval(read('js/news-app.js'));
+  let drawn=0;
+  w.lucide={createIcons:()=>{drawn++;}};
+  w.eval(d.getElementById('heroNewsButton').getAttribute('onclick'));
+  const articles=[...area.querySelectorAll('[data-chat-news-article]')];
+  assert.equal(articles.length,60);
+  assert.ok(articles.every(a=>a.querySelectorAll('[data-first-reply-action]').length===5),'every article keeps its 5 actions');
+  assert.equal(drawn,1,'icons are drawn once after the list, not 60 times');
+
+  // Other callers (a single reply) still get their icons drawn right away.
+  drawn=0;
+  const anchor=d.createElement('p');
+  area.appendChild(anchor);
+  w.GaemiGTPFirstReplyActions.appendFirstReplyActions(anchor,'답변','first');
+  assert.equal(drawn,1);
+});
