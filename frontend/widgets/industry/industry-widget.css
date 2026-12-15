@@ -183,39 +183,6 @@
   text-align: center;
 }
 
-/* Sector info line (earnings, keyword or strongest stock): name and change share
-   the first line, the info line takes the second, so the card keeps its height. */
-#marketIndustryMap.industry-map-list .industry-map-row .industry-map-sector.industry-map-sector-with-note {
-  grid-template-columns: minmax(0, auto) auto;
-  justify-content: center;
-  column-gap: 6px;
-}
-#marketIndustryMap.industry-map-list .industry-map-row .industry-map-sector-with-note > .industry-map-sector-change {
-  grid-column: 2;
-  grid-row: 1;
-}
-#marketIndustryMap .industry-map-sector-note {
-  grid-column: 1 / -1;
-  grid-row: 2;
-  display: block;
-  width: 100%;
-  min-width: 0;
-  color: #D5D7DD;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 18px;
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Earnings lines are a schedule, so a brighter neutral; sector keywords use the
-   same up/down colours as the sector's change figure. */
-#marketIndustryMap .industry-map-sector.is-up .industry-map-sector-note-keyword { color: #A47780; }
-#marketIndustryMap .industry-map-sector.is-down .industry-map-sector-note-keyword { color: #7185A3; }
-#marketIndustryMap .industry-map-sector.is-flat .industry-map-sector-note-keyword { color: #92949D; }
-
 /* Phone layout only: the existing map and its data stay shared with desktop.
    The parent news/sidebar scroll container remains the single scroll owner. */
 @media (max-width: 767px) {
@@ -281,19 +248,6 @@
   #marketIndustryMap .industry-map-sector[data-widget-drag-handle="industry"] {
     touch-action: pan-y;
     cursor: default;
-  }
-}
-
-/* Phone: name left, change right, the info line under them on the left. */
-@media (max-width: 767px) {
-  #marketIndustryMap.industry-map-list .industry-map-row .industry-map-sector.industry-map-sector-with-note {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto auto;
-    justify-content: stretch;
-    row-gap: 2px;
-  }
-  #marketIndustryMap .industry-map-sector-note {
-    text-align: left;
   }
 }
 

@@ -408,156 +408,9 @@
       });
     };
 
-    // One rule-based line under each sector heading (no AI call). Owner 2026-12-14:
-    // 1) a stock in the sector reports earnings today/tonight (주요일정 calendar);
-    // 2) otherwise the sector's own hourly news keyword (/news/sectors/us);
-    // nothing when neither exists. Stock keywords and the strongest-stock line are not used here.
-    let industryEarnings = [];
-    let industryEarningsNextAt = 0;
-    let industryEarningsPending = null;
-    const earningsTicker = (value) => {
-      const ticker = String(value || '').trim().toUpperCase().replace(/^[A-Z]+:/, '')
-        .replace(/\.(?:O|N|K)$/, '').replace(/[.\-/]/g, '');
-      return ticker === 'GOOG' ? 'GOOGL' : ticker;
-    };
-    const loadIndustryEarnings = (list) => {
-      if (industryEarningsPending || Date.now() < industryEarningsNextAt) return industryEarningsPending;
-      industryEarningsNextAt = Date.now() + 300000;
-      // Same read-only R2 calendar the 주요일정 widget shows.
-      industryEarningsPending = fetch('/news/calendar/us', { cache: 'no-store' })
-        .then((response) => (response.ok ? response.json() : null))
-        .then((data) => {
-          if (data?.ok !== true || !Array.isArray(data.items)) return;
-          industryEarnings = data.items.filter((item) => item?.kind === 'earnings')
-            .map((item) => ({
-              ticker: earningsTicker(String(item.id || '').match(/^er:([^:]+):/)?.[1]),
-              at: Date.parse(item.time),
-              timeTbd: item.time_tbd === true,
-              session: item.session,
-              epsActual: parseFloat(item.eps_actual),
-              epsForecast: parseFloat(item.eps_forecast)
-            }))
-            .filter((item) => item.ticker && Number.isFinite(item.at));
-          applyIndustrySectorNotes(list);
-        })
-        .catch(() => { industryEarningsNextAt = Date.now() + 60000; })
-        .finally(() => { industryEarningsPending = null; });
-      return industryEarningsPending;
-    };
-    let industrySectorKeywords = { at: 0, byKey: new Map() };
-    let industryKeywordsNextAt = 0;
-    let industryKeywordsPending = null;
-    const SECTOR_KEYWORD_MAX_AGE = 2 * 3600000;
-    const loadIndustrySectorKeywords = (list) => {
-      if (industryKeywordsPending || Date.now() < industryKeywordsNextAt) return industryKeywordsPending;
-      industryKeywordsNextAt = Date.now() + 300000;
-      industryKeywordsPending = fetch('/news/sectors/us', { cache: 'no-store' })
-        .then((response) => (response.ok ? response.json() : null))
-        .then((data) => {
-          if (data?.ok !== true || !Array.isArray(data.items)) return;
-          const at = Date.parse(data.at);
-          industrySectorKeywords = {
-            at: Number.isFinite(at) ? at : 0,
-            byKey: new Map(data.items
-              .filter((item) => typeof item?.key === 'string' && typeof item.keyword === 'string')
-              .map((item) => [item.key, item]))
-          };
-          applyIndustrySectorNotes(list);
-        })
-        .catch(() => { industryKeywordsNextAt = Date.now() + 60000; })
-        .finally(() => { industryKeywordsPending = null; });
-      return industryKeywordsPending;
-    };
-    // The sector heading already shows its name, so "반도체 업종 1위" reads "업종 1위" here.
-    const sectorKeywordLine = (row, now) => {
-      const { at, byKey } = industrySectorKeywords;
-      if (!at || now - at > SECTOR_KEYWORD_MAX_AGE) return '';
-      const item = byKey.get(row.dataset.industrySectorKey);
-      if (!item) return '';
-      const keyword = item.keyword.trim();
-      const name = String(item.name || '').trim();
-      return (name && keyword.startsWith(name + ' ') ? keyword.slice(name.length + 1) : keyword).trim();
-    };
-    const kstParts = (ms) => {
-      const date = new Date(ms + 9 * 3600000);
-      return { day: Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()), hour: date.getUTCHours() };
-    };
-    const earningsWhen = (at, now) => {
-      const event = kstParts(at);
-      const days = Math.round((event.day - kstParts(now).day) / 86400000);
-      const dayWord = days === 0 ? '오늘' : days === 1 ? '내일' : '';
-      if (!dayWord) return '';
-      if (event.hour >= 18) return dayWord + '밤';
-      if (event.hour < 9) return dayWord + ' 새벽';
-      return dayWord;
-    };
-    // TradingView gave only the date (time_tbd): its clock is a stand-in, so use the US
-    // session instead -- after the close is the next Korean dawn, before the open is tonight.
-    const tbdEarningsWhen = (item, now) => {
-      const days = Math.round((kstParts(item.at).day - kstParts(now).day) / 86400000)
-        + (item.session === 'after' ? 1 : 0);
-      const dayWord = days === 0 ? '오늘' : days === 1 ? '내일' : '';
-      if (!dayWord) return '';
-      return item.session === 'after' ? dayWord + ' 새벽' : item.session === 'before' ? dayWord + '밤' : dayWord;
-    };
-    const earningsReported = (item) => Number.isFinite(item.epsActual);
-    const sectorEarningsLine = (tiles, now) => {
-      const names = new Map(tiles.map((tile) => [earningsTicker(tile.dataset.industrySymbol), tile.dataset.industryName]));
-      const recent = [];
-      const upcoming = [];
-      industryEarnings.forEach((item) => {
-        const name = names.get(item.ticker);
-        if (!name) return;
-        // A stand-in clock that has passed is still upcoming until the report arrives.
-        const pending = item.timeTbd && !earningsReported(item) && now - item.at <= 12 * 3600000;
-        if (item.at <= now && !pending && now - item.at <= 12 * 3600000) recent.push({ ...item, name });
-        else if ((item.at > now || pending) && item.at - now <= 24 * 3600000) upcoming.push({ ...item, name });
-      });
-      recent.sort((a, b) => b.at - a.at);
-      upcoming.sort((a, b) => a.at - b.at);
-      const all = [...recent, ...upcoming];
-      const unique = [...new Map(all.map((item) => [item.ticker, item])).values()];
-      if (!unique.length) return '';
-      const first = unique[0];
-      let text;
-      if (first.at <= now && !(first.timeTbd && !earningsReported(first))) {
-        const { epsActual: actual, epsForecast: forecast } = first;
-        text = first.name + ' 실적 ' + (Number.isFinite(actual) && Number.isFinite(forecast)
-          ? (actual > forecast ? '예상 상회' : actual < forecast ? '예상 하회' : '예상 부합') : '발표');
-      } else {
-        const when = first.timeTbd ? tbdEarningsWhen(first, now) : earningsWhen(first.at, now);
-        text = first.name + (when ? ' ' + when : '') + ' 실적발표';
-      }
-      return unique.length > 1 ? text + ' 외 ' + (unique.length - 1) : text;
-    };
-    const applyIndustrySectorNotes = (list) => {
-      if (!list) return;
-      const now = Date.now();
-      list.querySelectorAll('.industry-map-row').forEach((row) => {
-        const heading = row.querySelector('.industry-map-sector');
-        if (!heading) return;
-        const tiles = [...row.querySelectorAll('.industry-map-stock[data-industry-symbol]')];
-        const earningsLine = sectorEarningsLine(tiles, now);
-        const line = earningsLine || sectorKeywordLine(row, now);
-        let note = heading.querySelector('.industry-map-sector-note');
-        if (!line) {
-          note?.replaceWith();
-          heading.classList.remove('industry-map-sector-with-note');
-          return;
-        }
-        if (!note) {
-          note = document.createElement('span');
-          heading.append(note);
-        }
-        // Owner 2026-12-14: keywords take the sector's up/down colour; earnings lines are brighter.
-        const noteClass = 'industry-map-sector-note '
-          + (earningsLine ? 'industry-map-sector-note-earnings' : 'industry-map-sector-note-keyword');
-        if (note.className !== noteClass) note.className = noteClass;
-        if (note.textContent !== line) note.textContent = line;
-        note.title = line;
-        heading.classList.add('industry-map-sector-with-note');
-      });
-    };
+    // The one-line note under each sector heading (earnings today, else the sector's own
+    // hourly keyword) was removed on 2026-12-15 at the owner's request, together with the
+    // hourly sector news. Bring it back from git history (PR 752/754/758) if wanted later.
 
     // Reuse the exact shared AI-news snapshot already consumed by TOP20.
     const applyIndustryMapAiNews = (list) => {
@@ -601,7 +454,6 @@
         });
         // Recompute once after every stock tile has been wrapped.
         applyIndustryMapNewsLineLayout(list);
-        applyIndustrySectorNotes(list);
       };
       applySnapshot();
       if (window.ResizeObserver && !industryMapNewsResizeObserver) {
@@ -834,8 +686,6 @@
           });
           stockTile.title = sourceName + (stock.hideChange ? '' : ' ' + formatChange(pct));
           stockTile.dataset.industrySymbol = industrySymbol(stock.symbol);
-          // Read by the sector info line (earnings).
-          stockTile.dataset.industryName = displayName;
           trackChange('stock:' + sector.key + ':' + industrySymbol(stock.symbol), pct, stockTile);
           const name = document.createElement('span');
           name.className = 'industry-map-stock-name';
@@ -880,9 +730,6 @@
 
       industryPulseSnapshots.set(list, currentChanges);
       applyIndustryMapAiNews(list);
-      applyIndustrySectorNotes(list);
-      void loadIndustryEarnings(list);
-      void loadIndustrySectorKeywords(list);
       // Animate only the background of changed cards, without dimming text/marks.
       if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== true) {
         changedTiles.forEach(tile => {
