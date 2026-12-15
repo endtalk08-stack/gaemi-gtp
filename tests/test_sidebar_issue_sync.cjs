@@ -1049,3 +1049,27 @@ test('sector tiles show a larger name without changing the change size or tile h
   assert.match(css, /#marketIndustryMap\.industry-map-list \.industry-map-row \.industry-map-sector \{\s*display: grid;[\s\S]*?min-height: 48px;\s*padding: 4px 8px;/);
   assert.match(css, /min-height: 36px;\s*padding: 8px 12px;/);
 });
+
+
+test('wide industry map puts the sector tile in the middle column, two stocks on each side', () => {
+  const css = fs.readFileSync('frontend/widgets/industry/industry-widget.css', 'utf8');
+  const start = css.indexOf('/* Owner 2026-12-15: on the wide five-column map the sector tile sits in the middle column');
+  assert.ok(start >= 0);
+  const end = css.indexOf('/* Owner 2026-12-15: sector tiles show their name');
+  assert.ok(end > start);
+  const rules = css.slice(start, end);
+  // Only wide desktop maps change; narrow maps and phones keep the sector tile first.
+  assert.match(rules, /@media \(min-width: 768px\) \{\s*@container \(min-width: 700px\) \{/);
+  // Stock tiles join the row grid and flow around the sector tile in column 3.
+  assert.match(rules, /\.industry-map-row \.industry-map-stocks \{\s*display: contents;\s*\}/);
+  assert.match(rules, /\.industry-map-row \.industry-map-sector \{\s*grid-column: 3;\s*grid-row: 1 \/ -1;\s*\}/);
+  // 반도체 (12 stocks, 3 lines) and 정보기술 (8 stocks, 2 lines) still fill down each column.
+  for (const [key, rows] of [['theme_semiconductors', 3], ['information_technology', 2]]) {
+    assert.ok(rules.includes('.industry-map-row[data-industry-sector-key="' + key + '"] {\n      grid-auto-flow: column;\n      grid-template-rows: repeat(' + rows + ', minmax(32px, auto));'));
+  }
+  // Colors, text sizes and data stay as they were.
+  assert.ok(!/color|font|background|padding|min-height/.test(rules.replace(/\/\*[\s\S]*?\*\//g, '')));
+  // The stock order and the keyword-line rows are unchanged: four stock columns on wide maps.
+  assert.ok(sidebarSource.includes("const columns = (list.getBoundingClientRect?.().width || 0) >= 700 ? 4 : 3;"));
+  assert.ok(fs.readFileSync('frontend/index.html', 'utf8').includes('widgets/industry/industry-widget.css?v=20261215-sector-center-v1'));
+});
