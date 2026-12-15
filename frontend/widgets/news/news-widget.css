@@ -303,3 +303,13 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 }
 .gnw-onair-character.is-visible { opacity:1; transform:translate(-50%, 0); }
 .gnw-onair-character img { display:block; width:100%; height:100%; object-fit:contain; }
+
+/* 속보 개미롱: breaking.webp (768x1024) draws only in y 245..753, so the box shows that band at the
+   rise/fall height (36% of the screen) and the runner is not shrunk to half by the empty top and bottom. */
+.gnw-onair-breaking-character {
+  position:fixed; top:1.5vh; left:50%; z-index:10000; pointer-events:none;
+  height:36vh; aspect-ratio:768 / 508; transform:translateX(-50%); overflow:hidden;
+  opacity:0; transition:opacity .2s ease;
+}
+.gnw-onair-breaking-character.is-visible { opacity:1; }
+.gnw-onair-breaking-character img { display:block; width:100%; height:auto; aspect-ratio:3 / 4; margin-top:-31.9%; }

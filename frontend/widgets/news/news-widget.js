@@ -725,6 +725,63 @@
   function hideBroadcastCharacter() {
     document.querySelector('[data-gnw-onair-character]')?.classList.remove('is-visible');
   }
+  // 속보 개미롱 (owner 2026-12-15): on news read as breaking (the same flag as the 속보 tag and
+  // "속보입니다"), breaking.webp runs through with a megaphone once (about 3 seconds) and goes.
+  // If that article's keyword also says up or down, rise/fall follows for the rest of the reading.
+  const BROADCAST_BREAKING_SRC = '/character/breaking.webp';
+  const BROADCAST_BREAKING_MS = 3000;
+  let breakingBlob = null;
+  let breakingBlobLoad = null;
+  let breakingPlays = 0;
+  let breakingTimer = null;
+  let breakingObjectUrl = null;
+  // Loaded once per broadcast start, so each 속보 can start the drawing from its first frame
+  // with a fresh blob address instead of downloading it again.
+  function preloadBreakingCharacter() {
+    if (breakingBlob || breakingBlobLoad) return;
+    breakingBlobLoad = Promise.resolve()
+      .then(() => fetch(BROADCAST_BREAKING_SRC))
+      .then(response => (response?.ok && typeof response.blob === 'function' ? response.blob() : null))
+      .then(blob => { breakingBlob = blob || null; })
+      .catch(() => {})
+      .finally(() => { breakingBlobLoad = null; });
+  }
+  function playBroadcastBreakingCharacter(item) {
+    hideBroadcastCharacter();
+    let element = document.querySelector('[data-gnw-onair-breaking-character]');
+    if (!element) {
+      element = document.createElement('div');
+      element.className = 'gnw-onair-breaking-character';
+      element.setAttribute('data-gnw-onair-breaking-character', '');
+      element.setAttribute('aria-hidden', 'true');
+      element.innerHTML = '<img alt="" decoding="async">';
+      document.body.appendChild(element);
+    }
+    const image = element.querySelector('img');
+    if (breakingObjectUrl) {
+      try { URL.revokeObjectURL(breakingObjectUrl); } catch (_) {}
+      breakingObjectUrl = null;
+    }
+    // A new address makes the browser play the animation from its first frame every time.
+    if (breakingBlob) {
+      breakingObjectUrl = URL.createObjectURL(breakingBlob);
+      image.src = breakingObjectUrl;
+    } else {
+      image.src = BROADCAST_BREAKING_SRC + '?play=' + (++breakingPlays);
+    }
+    element.classList.add('is-visible');
+    clearTimeout(breakingTimer);
+    breakingTimer = setTimeout(() => {
+      breakingTimer = null;
+      hideBroadcastBreakingCharacter();
+      showBroadcastCharacter(item);
+    }, BROADCAST_BREAKING_MS);
+  }
+  function hideBroadcastBreakingCharacter() {
+    clearTimeout(breakingTimer);
+    breakingTimer = null;
+    document.querySelector('[data-gnw-onair-breaking-character]')?.classList.remove('is-visible');
+  }
   function allBroadcastRows() {
     return [...currentItems(), ...(ai()?.newsItems() || [])]
       .filter(item => item && !isBareMetric(item) && broadcastText(item))
@@ -806,7 +863,8 @@
       audio.addEventListener('ended', done, { once: true });
       audio.addEventListener('error', fail, { once: true });
       showBroadcastCaption(item, breaking);
-      showBroadcastCharacter(item);
+      if (breaking) playBroadcastBreakingCharacter(item);
+      else showBroadcastCharacter(item);
       Promise.resolve(audio.play()).catch(fail);
     });
     try {
@@ -817,6 +875,7 @@
       }
     } finally {
       hideBroadcastCaption();
+      hideBroadcastBreakingCharacter();
       hideBroadcastCharacter();
       if (broadcast.finishAudio === finish) broadcast.finishAudio = null;
       if (broadcast.audio === audio) broadcast.audio = null;
@@ -866,6 +925,7 @@
     broadcast.incomingQueue.length = 0;
     broadcast.seenKeys = new Set();
     updateBroadcastUI();
+    preloadBreakingCharacter();
     try {
       const healthResponse = await fetch(TTS_HEALTH_ENDPOINT, {
         method: 'GET', mode: 'cors', targetAddressSpace: 'loopback'
