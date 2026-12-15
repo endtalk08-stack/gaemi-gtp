@@ -666,6 +666,65 @@
   function hideBroadcastCaption() {
     document.querySelector('[data-gnw-onair-caption]')?.classList.remove('is-visible');
   }
+  // 방송 캐릭터 개미롱: while a news item is read aloud, the direction its own keyword states picks
+  // rise or fall at the top center, looping until that item ends. The live price is not used, so a
+  // cheer never meets bad news (owner 2026-12-15, option 2). Three kinds only:
+  //   마감시황 지수 (us_market_ai.py)  "AI 불안과 연준 고위 인사 매파 발언으로 하락" -> fall
+  //   자체 실적 (us_econ_calendar.py)  "EPS 예상치 12.3% 상회" / "실적 서프라이즈" -> rise, 하회·쇼크 -> fall
+  //   자체 투자의견 (us_analyst_news.py) "목표주가 상향" / "투자의견 하향" -> rise / fall
+  // 지표, 외신, 연준, 비트코인 and other news show nothing ("임금 상승 부담", "국채 금리 상승" are bad
+  // news that say 상승). Keep the two file names so new drawings can replace them as they are.
+  const BROADCAST_CHARACTER_SRC = { rise: '/character/rise.webp', fall: '/character/fall.webp' };
+  // us_market_ai.py assets that are stock indices (rates, dollar, gold, oil and bitcoin are not).
+  const BROADCAST_CHARACTER_ASSETS = new Set(['nasdaq', 'sp500', 'dow', 'sox']);
+  // The prompt makes the keyword end with the direction ("반도체주 반등으로 상승"), so the LAST
+  // direction word wins over a cause like "유가 급락으로 상승". 보합 / 혼조 have no direction.
+  const BROADCAST_INDEX_WORDS = { rise: ['급등', '상승', '반등', '강세', '올랐', '오름'],
+    fall: ['급락', '하락', '약세', '내렸', '떨어졌', '떨어짐'], none: ['보합', '혼조'] };
+  const BROADCAST_EARNINGS_WORDS = { rise: ['상회', '서프라이즈'], fall: ['하회', '쇼크'], none: ['부합'] };
+  const BROADCAST_ANALYST_WORDS = { rise: ['상향'], fall: ['하향'], none: [] };
+  function lastBroadcastMove(text, words) {
+    const all = [...words.rise, ...words.fall, ...words.none];
+    const found = String(text || '').match(new RegExp('(' + all.join('|') + ')', 'g'));
+    const last = found ? found[found.length - 1] : '';
+    return words.rise.includes(last) ? 'rise' : words.fall.includes(last) ? 'fall' : '';
+  }
+  function broadcastCharacterMove(item) {
+    if (item?.ai?.market === true) {
+      if (!BROADCAST_CHARACTER_ASSETS.has(item.ai.asset)) return '';
+      const issues = Array.isArray(item.issues) ? item.issues : [];
+      const text = cleanCaptionText(issues[0]) || String(item.ai?.story?.lines?.[0] || item.title || '');
+      return lastBroadcastMove(text, BROADCAST_INDEX_WORDS);
+    }
+    if (item?.source !== '개미지티피') return '';
+    const category = LEGACY[item.category] || item.category || '';
+    // The keyword the caption shows, so the character always agrees with the words on screen.
+    if (category === '실적') return lastBroadcastMove(broadcastCaption(item), BROADCAST_EARNINGS_WORDS);
+    if (category === '투자의견') return lastBroadcastMove(broadcastCaption(item), BROADCAST_ANALYST_WORDS);
+    return '';
+  }
+  function showBroadcastCharacter(item) {
+    const move = broadcastCharacterMove(item);
+    if (!move) { hideBroadcastCharacter(); return; }
+    let element = document.querySelector('[data-gnw-onair-character]');
+    if (!element) {
+      element = document.createElement('div');
+      element.className = 'gnw-onair-character';
+      element.setAttribute('data-gnw-onair-character', '');
+      element.setAttribute('aria-hidden', 'true');
+      element.innerHTML = '<img alt="" decoding="async">';
+      document.body.appendChild(element);
+    }
+    const image = element.querySelector('img');
+    if (element.dataset.move !== move) {
+      image.src = BROADCAST_CHARACTER_SRC[move];
+      element.dataset.move = move;
+    }
+    element.classList.add('is-visible');
+  }
+  function hideBroadcastCharacter() {
+    document.querySelector('[data-gnw-onair-character]')?.classList.remove('is-visible');
+  }
   function allBroadcastRows() {
     return [...currentItems(), ...(ai()?.newsItems() || [])]
       .filter(item => item && !isBareMetric(item) && broadcastText(item))
@@ -747,6 +806,7 @@
       audio.addEventListener('ended', done, { once: true });
       audio.addEventListener('error', fail, { once: true });
       showBroadcastCaption(item, breaking);
+      showBroadcastCharacter(item);
       Promise.resolve(audio.play()).catch(fail);
     });
     try {
@@ -757,6 +817,7 @@
       }
     } finally {
       hideBroadcastCaption();
+      hideBroadcastCharacter();
       if (broadcast.finishAudio === finish) broadcast.finishAudio = null;
       if (broadcast.audio === audio) broadcast.audio = null;
       if (broadcast.objectUrl === objectUrl) {
