@@ -265,6 +265,31 @@
   }
 }
 
+/* Owner 2026-12-15: on the wide five-column map the sector tile sits in the middle column,
+   two stock columns on each side (stock 1, stock 2 | sector | stock 3, stock 4).
+   The stock list joins the row grid; stocks keep their order and fill the four side columns.
+   반도체 (3 lines) and 정보기술 (2 lines) keep filling down each column, and their sector tile
+   runs the full height of the row. Narrow maps and phones keep the sector tile where it was. */
+@media (min-width: 768px) {
+  @container (min-width: 700px) {
+    #marketIndustryMap.industry-map-list .industry-map-row .industry-map-stocks {
+      display: contents;
+    }
+    #marketIndustryMap.industry-map-list .industry-map-row .industry-map-sector {
+      grid-column: 3;
+      grid-row: 1 / -1;
+    }
+    #marketIndustryMap.industry-map-list .industry-map-row[data-industry-sector-key="theme_semiconductors"] {
+      grid-auto-flow: column;
+      grid-template-rows: repeat(3, minmax(32px, auto));
+    }
+    #marketIndustryMap.industry-map-list .industry-map-row[data-industry-sector-key="information_technology"] {
+      grid-auto-flow: column;
+      grid-template-rows: repeat(2, minmax(32px, auto));
+    }
+  }
+}
+
 /* Owner 2026-12-15: sector tiles show their name (반도체 etc.) much larger. Only the name grows;
    the change, stock tiles and every tile height stay the same.
    Desktop (map at least 720px wide, so 커뮤니케이션 still fits): 16px -> 24px.
