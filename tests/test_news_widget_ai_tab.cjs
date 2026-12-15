@@ -498,6 +498,85 @@ test('the diagonal 속보 tag shows only on news read as breaking', async (t) =>
   root.querySelector('[data-gnw-broadcast]').click();
 });
 
+test('새 뉴스 자동 낭독 rotates the newest 20 headlines silently and a new article interrupts it', async (t) => {
+  const { root, w } = await widget(t);
+  const calls = [];
+  const originalFetch = w.fetch;
+  w.fetch = async (url, options = {}) => {
+    if (url === 'http://127.0.0.1:7788/v1/health') return { ok: true, json: async () => ({ status: 'ok' }) };
+    if (url === 'http://127.0.0.1:7788/v1/tts') {
+      calls.push(JSON.parse(options.body).text);
+      return { ok: true, blob: async () => new w.Blob(['RIFF'], { type: 'audio/wav' }) };
+    }
+    return originalFetch(url, options);
+  };
+  w.URL.createObjectURL = () => 'blob:supertonic-rotation-test';
+  w.URL.revokeObjectURL = () => {};
+  const caption = () => w.document.querySelector('[data-gnw-onair-caption]');
+  const text = () => (caption()?.classList.contains('is-visible')
+    ? caption().querySelector('[data-gnw-onair-keyword]').textContent : '(none)');
+  // The rotation waits 8 seconds per headline; run those waits fast and note each caption.
+  const rotated = [];
+  const originalSetTimeout = w.setTimeout.bind(w);
+  w.setTimeout = (callback, ms, ...args) => {
+    if (ms !== 8000) return originalSetTimeout(callback, ms, ...args);
+    rotated.push(text());
+    return originalSetTimeout(callback, 5, ...args);
+  };
+  const spoken = [];
+  let holdReading = null;
+  w.Audio = class {
+    constructor(src) { this.src = src; this.listeners = {}; }
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+    play() { spoken.push(text()); holdReading = this.listeners.ended; return Promise.resolve(); }
+    pause() {}
+  };
+  const wire = (n, minute) => ({ id: 'wire:rotate-' + n, source: 'FinancialJuice', category: '속보',
+    title: '헤드라인 ' + n, summary: '', keyword: '헤드라인 ' + n, issues: ['헤드라인 ' + n],
+    published_at: '2026-12-06T05:' + String(minute).padStart(2, '0') + ':00Z' });
+  // 22 headlines, newest is 1; one more without a keyword gets no turn.
+  const rows = Array.from({ length: 22 }, (_, i) => wire(i + 1, 50 - i));
+  rows.push({ id: 'wire:rotate-plain', source: 'FinancialJuice', category: '속보', title: '키워드 없음',
+    summary: '', keyword: '', issues: [], published_at: '2026-12-06T05:55:00Z' });
+  const loader = w.GaemiGTPUsMacroNews;
+  w.GaemiGTPUsNewsAi.newsItems = () => [];
+  loader.newsItems = () => rows;
+  root.querySelector('[data-gnw-settings-toggle]').click();
+  assert.equal(root.querySelector('[data-gnw-mode]').value, 'live');
+  root.querySelector('[data-gnw-broadcast]').click();
+  await new Promise(resolve => setTimeout(resolve, 400));
+
+  assert.equal(calls.length, 0, 'the rotation is silent');
+  assert.equal(w.document.querySelector('[data-gnw-onair-character].is-visible'), null, 'no 개미롱 while rotating');
+  const lap = Array.from({ length: 20 }, (_, i) => '헤드라인 ' + (i + 1));
+  assert.ok(rotated.length > 21);
+  assert.deepEqual(rotated.slice(0, 21), [...lap, '헤드라인 1'],
+    'the newest 20 with a keyword, 8 seconds each, then again from the newest');
+
+  loader.newsItems = () => [...rows, wire('새', 59)];
+  w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /헤드라인 새/);
+  assert.ok(!calls[0].startsWith('속보입니다.'), '새 뉴스 자동 낭독 does not announce 속보');
+  assert.deepEqual(spoken, ['헤드라인 새'], 'the new article is read with its own caption');
+  const duringReading = rotated.length;
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(rotated.length, duringReading, 'the rotation waits while the article is read');
+  assert.equal(text(), '헤드라인 새');
+
+  holdReading();
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.equal(rotated[duringReading], '헤드라인 새', 'the rotation starts again from the newest');
+  assert.equal(rotated[duringReading + 1], '헤드라인 1');
+
+  root.querySelector('[data-gnw-broadcast]').click();
+  assert.equal(text(), '(none)', 'stopping the broadcast takes the caption down');
+  const afterStop = rotated.length;
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.equal(rotated.length, afterStop, 'no rotation after stop');
+});
+
 test('개미롱 jumps or cries while an index close, earnings or analyst keyword says up or down', async (t) => {
   const { root, w } = await widget(t);
   w.GaemiGTPOnairRiseFall = true; // rise / fall are off on the site for now; this checks their rule.

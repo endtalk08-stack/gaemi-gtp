@@ -100,6 +100,7 @@
   const broadcast = {
     running: false, ready: false, mode: 'live', voiceByCategory: loadCategoryVoices(),
     settingsOpen: false, notice: '', queue: [], incomingQueue: [], seenKeys: new Set(), processing: false,
+    rotateTimer: null, rotateList: [], rotateIndex: 0,
     lastSpokenCategory: null, lastSpokenAt: 0,
     audio: null, objectUrl: null, abortController: null, finishAudio: null, session: 0,
     previewing: false, previewCategory: null, previewSession: 0,
@@ -868,6 +869,42 @@
     breakingTimer = null;
     document.querySelector('[data-gnw-onair-breaking-character]')?.classList.remove('is-visible');
   }
+  // 새 뉴스 읽기 헤드라인 순환 (owner 2026-12-15): while 새 뉴스 자동 낭독 waits for news, the
+  // newest 20 headlines with a caption take turns in the big bottom caption, 8 seconds each,
+  // silent and without 개미롱. After the 20th the list is read again from the newest. A new
+  // article stops the rotation at once and is read as before (caption + voice + 개미롱); the
+  // rotation starts again from the newest when the reading ends. 모아 읽기 does not rotate.
+  const BROADCAST_ROTATE_COUNT = 20;
+  const BROADCAST_ROTATE_MS = 8000;
+  function headlineRotationAllowed() {
+    return broadcast.running && broadcast.ready && broadcast.mode === 'live' && !broadcast.processing
+      && !broadcast.incomingQueue.length && !broadcast.queue.length;
+  }
+  function stopHeadlineRotation() {
+    const wasRotating = Boolean(broadcast.rotateTimer) || broadcast.rotateList.length > 0;
+    clearTimeout(broadcast.rotateTimer);
+    broadcast.rotateTimer = null;
+    broadcast.rotateList = [];
+    broadcast.rotateIndex = 0;
+    if (wasRotating) hideBroadcastCaption();
+  }
+  function startHeadlineRotation() {
+    stopHeadlineRotation();
+    if (headlineRotationAllowed()) showNextRotatingHeadline();
+  }
+  function showNextRotatingHeadline() {
+    broadcast.rotateTimer = null;
+    if (!headlineRotationAllowed()) return;
+    if (broadcast.rotateIndex >= broadcast.rotateList.length) {
+      broadcast.rotateList = allBroadcastRows().filter(item => broadcastCaption(item))
+        .slice(0, BROADCAST_ROTATE_COUNT);
+      broadcast.rotateIndex = 0;
+    }
+    const item = broadcast.rotateList[broadcast.rotateIndex++];
+    if (item) showBroadcastCaption(item, false);
+    else hideBroadcastCaption();
+    broadcast.rotateTimer = setTimeout(showNextRotatingHeadline, BROADCAST_ROTATE_MS);
+  }
   function allBroadcastRows() {
     return [...currentItems(), ...(ai()?.newsItems() || [])]
       .filter(item => item && !isBareMetric(item) && broadcastText(item))
@@ -882,6 +919,7 @@
       return true;
     }).sort((a, b) => stamp(a) - stamp(b));
     if (!incoming.length) return;
+    stopHeadlineRotation();
     broadcast.incomingQueue.push(...incoming);
     void drainBroadcastQueue();
   }
@@ -996,6 +1034,7 @@
       broadcast.processing = false;
       updateBroadcastUI();
       if (broadcast.running && (broadcast.incomingQueue.length || broadcast.queue.length)) void drainBroadcastQueue();
+      else startHeadlineRotation();
     }
   }
   async function startBroadcast() {
@@ -1032,6 +1071,7 @@
       }
       broadcast.ready = true;
       if (broadcast.queue.length) void drainBroadcastQueue();
+      else startHeadlineRotation();
     } catch (error) {
       if (broadcast.running && broadcast.session === session) {
         broadcast.running = false;
@@ -1050,6 +1090,7 @@
     broadcast.ready = false;
     broadcast.queue.length = 0;
     broadcast.incomingQueue.length = 0;
+    stopHeadlineRotation();
     broadcast.abortController?.abort();
     broadcast.abortController = null;
     if (broadcast.audio) {
