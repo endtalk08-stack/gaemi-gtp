@@ -65,6 +65,28 @@
     return Number(candidateHour) === 18 ? candidate : candidate + 60 * 60 * 1000;
   }
 
+  // Daily-change baseline. SK Hynix uses its 08:00 KST session open. Nasdaq uses
+  // the Bitget price at 16:00 New York time, the moment CME settles E-mini
+  // Nasdaq-100 (15:00 CT), so the percentage matches the real futures change
+  // against the previous settlement. The switch to a new baseline still happens
+  // at 18:00 New York time, when CME starts the next trading day; sessions that
+  // open on a weekend keep Friday's 16:00 settlement.
+  function baselineTimeFor(id, now = Date.now()) {
+    if (id === 'skhynix-chart') return sessionStartFor(id, now);
+    const sessionStart = sessionStartFor(id, now);
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: US_TIME_ZONE,
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', hourCycle: 'h23', weekday: 'short'
+    });
+    const values = Object.fromEntries(formatter.formatToParts(new Date(sessionStart)).map(part => [part.type, part.value]));
+    const backDays = values.weekday === 'Sat' ? 1 : values.weekday === 'Sun' ? 2 : 0;
+    const candidate = Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day) - backDays, 20);
+    // 20:00 UTC is 16:00 in New York during DST and 15:00 otherwise.
+    const candidateHour = formatter.formatToParts(new Date(candidate)).find(part => part.type === 'hour').value;
+    return Number(candidateHour) === 16 ? candidate : candidate + 60 * 60 * 1000;
+  }
+
   function svgMarkup(id, width, height) {
     const safeId = id.replace(/[^a-z0-9-]/gi, '-');
     return `<svg class="gtp-perp-widget__chart" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">
@@ -251,7 +273,7 @@
 
   function parseTicker(row, messageTimestamp) {
     // Use the live ticker only for the current price. Daily change uses the
-    // symbol-specific session reset candle for this Bitget USDT perpetual, not its rolling 24h field.
+    // symbol-specific baseline candle (baselineTimeFor) for this Bitget USDT perpetual, not its rolling 24h field.
     const price = num(row?.lastPrice ?? row?.lastPr);
     if (price === null || price <= 0) return null;
     return {
@@ -266,7 +288,7 @@
     const item = state[id];
     const current = item.record;
     if (current && record.timestamp + 1000 < current.timestamp) return;
-    const sessionOpen = item.dailyOpenAt === sessionStartFor(id) ? item.dailyOpen : null;
+    const sessionOpen = item.dailyOpenAt === baselineTimeFor(id) ? item.dailyOpen : null;
     const changePct = sessionOpen > 0 ? ((record.price / sessionOpen) - 1) * 100 : null;
     item.record = { price: record.price, changePct, ts: record.timestamp };
     if (source === 'ws') item.lastWsAt = Date.now();
@@ -299,7 +321,7 @@
 
   async function refreshDailyOpen(id) {
     const item = state[id];
-    const sessionStart = sessionStartFor(id);
+    const sessionStart = baselineTimeFor(id);
     if (item.dailyOpenAt !== sessionStart && item.dailyOpen !== null) {
       item.dailyOpen = null;
       item.dailyOpenAt = 0;
@@ -321,7 +343,7 @@
       const payload = await fetchJson(REST_BASE + '/api/v2/mix/market/candles?' + query);
       const rows = Array.isArray(payload.data) ? payload.data : [];
       const baseline = rows.map(row => parseCandle(row, 'rest')).find(candle => candle?.time === sessionStart);
-      if (!baseline || sessionStartFor(id) !== sessionStart) return;
+      if (!baseline || baselineTimeFor(id) !== sessionStart) return;
       item.dailyOpen = baseline.open;
       item.dailyOpenAt = sessionStart;
       if (item.record) {
