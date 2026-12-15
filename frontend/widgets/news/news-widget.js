@@ -1028,8 +1028,7 @@
     // so news shows "메타" rather than the ranking's long "메타 플랫폼스(페이스북)".
     const shortName = window.GaemiGTPTradingValueNames?.nameFor?.(symbol);
     if (typeof shortName === 'string' && shortName.trim()) return shortName.trim();
-    const aiName = ai()?.bySymbol?.().get(symbol)?.name;
-    const name = relatedRankingNames.get(symbol) || (typeof aiName === 'string' && /[가-힣]/.test(aiName) ? aiName : '') ||
+    const name = relatedRankingNames.get(symbol) ||
       (Object.prototype.hasOwnProperty.call(RELATED_STOCK_NAMES,symbol) ? RELATED_STOCK_NAMES[symbol] : '');
     return typeof name === 'string' && name !== symbol ? name : '';
   }
