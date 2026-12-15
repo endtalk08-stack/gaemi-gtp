@@ -401,14 +401,16 @@ class RunTest(unittest.TestCase):
                 manual_path=self.state_path.parent / "no-manual.json", previous=lambda: [])
         self.assertEqual(starts, [0, 180])
 
-    def test_collection_and_analysis_timers_are_independent(self):
+    def test_collection_and_analysis_timers_are_retired(self):
+        # Owner 2026-12-15: the 120b stock AI and its TOP50 collection are retired; both never fire.
         root = Path(__file__).resolve().parents[1] / "ops" / "systemd"
         collector = (root / "gaemigtp-us-news-ai.timer").read_text()
         analysis = (root / "gaemigtp-us-stock-analysis.timer").read_text()
         worker = (root / "gaemigtp-us-stock-analysis.service").read_text()
-        self.assertIn("01,04,07,10,13,16,19,22:00:00 Asia/Seoul", collector)
+        for timer in (collector, analysis):
+            self.assertIn("OnCalendar=2000-01-01 00:00:00 UTC", timer)
+            self.assertNotIn("Asia/Seoul", timer)
         self.assertNotIn("Wants=gaemigtp-us-stock-analysis.timer", collector)
-        self.assertIn("00:30:00 Asia/Seoul", analysis)
         gateway = (Path(__file__).resolve().parents[1] / "ops" / "do-gateway" / "gaemi-do-gateway").read_text()
         self.assertIn("apply-ai-schedule)", gateway)
         self.assertIn("systemctl disable --now gaemigtp-us-stock-analysis.timer", gateway)

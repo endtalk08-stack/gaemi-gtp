@@ -1,12 +1,11 @@
 [Unit]
-Description=Collect the US trading-value TOP50 news at 01,04,07,10,13,16,19,22 Korea time (owner 2026-12-05)
-# News collection remains independent; this timer does not start the separate 120B stock-analysis timer.
+Description=Retired: US trading-value TOP50 news collection for the 120b stock AI (cancelled 2026-12-15, never fires)
 
 [Timer]
-OnCalendar=*-*-* 01,04,07,10,13,16,19,22:00:00 Asia/Seoul
+# A date in the past never elapses again: the job does not run.
+OnCalendar=2000-01-01 00:00:00 UTC
 Unit=gaemigtp-us-news-ai.service
 Persistent=false
-AccuracySec=1min
 
 [Install]
 WantedBy=timers.target

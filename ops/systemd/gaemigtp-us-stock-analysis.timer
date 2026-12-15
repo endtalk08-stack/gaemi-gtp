@@ -1,12 +1,11 @@
 [Unit]
-Description=US TOP50 stock AI analysis at 00:30 Korea time (once per US trading day)
-PartOf=gaemigtp-us-news-ai.timer
+Description=Retired: US TOP50 stock AI analysis (120b) (cancelled 2026-12-15, never fires)
 
 [Timer]
-OnCalendar=*-*-* 00:30:00 Asia/Seoul
+# A date in the past never elapses again: the job does not run.
+OnCalendar=2000-01-01 00:00:00 UTC
 Unit=gaemigtp-us-stock-analysis.service
 Persistent=false
-AccuracySec=1s
 
 [Install]
 WantedBy=timers.target
