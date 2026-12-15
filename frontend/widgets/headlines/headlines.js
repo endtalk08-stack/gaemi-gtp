@@ -64,6 +64,30 @@
   const cleanKeyword = value => typeof value === 'string'
     ? value.replace(/^#+/, '').trim().replace(/\s+/g, ' ') : '';
 
+  // Is the name already in the keyword? A name counts with a comma, particle, bracket or
+  // number right after it ("비트코인, …", "비트코인이 …", "나스닥100 …") and anywhere in the
+  // keyword, but not inside a longer word ("금" is not in "금리"). Korean stock names keep
+  // the plain contains check; English names and tickers must stand as their own word.
+  const CAPTION_NAME_AFTER = '(?=$|[^a-z가-힣]|(?:이|가|은|는|의|을|를|과|와|도|로|으로|에|에서|만)(?:$|[^가-힣]))';
+  function captionNameIn(keyword, name, koreanAnywhere) {
+    const lower = String(keyword || '').toLowerCase();
+    const wanted = String(name || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    if (!wanted) return false;
+    const body = wanted.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s*');
+    if (koreanAnywhere && /[가-힣]/.test(wanted)) return new RegExp(body).test(lower);
+    return new RegExp('(?:^|[^0-9a-z가-힣])' + body + CAPTION_NAME_AFTER).test(lower);
+  }
+  function captionAlreadyNamed(keyword, subject, marketOrIndustry, row, symbol, stockName) {
+    if (marketOrIndustry) {
+      return [subject, row?.ai?.name, ...(row?.markets || []), ...(row?.industries || [])]
+        .some(name => typeof name === 'string' && captionNameIn(keyword, name, false));
+    }
+    const ticker = String(symbol || '').toUpperCase();
+    const names = [stockName, row?.ai?.name, row?.name, ticker,
+      ticker === 'GOOGL' || ticker === 'GOOG' ? '구글' : ''];
+    return String(keyword || '').toLowerCase().includes(String(subject || '').toLowerCase())
+      || names.some(name => typeof name === 'string' && captionNameIn(keyword, name, true));
+  }
   function load() {
     if (loading || typeof fetch !== 'function') return loading;
     const macro = window.GaemiGTPUsMacroNews;
@@ -99,15 +123,14 @@
             const category = legacyCategories[row.category] || row.category || '';
             const marketOrIndustry = row.ai?.market === true || marketCategories.has(category);
             const symbol = String(row.tickers?.[0] || row.ai?.symbol || '').replace(/^\$/, '');
+            const stockName = marketOrIndustry ? '' : news?.relatedStockName?.(symbol) || '';
             const subject = marketOrIndustry
               ? row.ai?.name || row.markets?.[0] || row.industries?.[0] || ''
-              : news?.relatedStockName?.(symbol) || row.ai?.name || row.name || symbol;
+              : stockName || row.ai?.name || row.name || symbol;
             // Stock rows need a resolvable company/ticker; don't misfile unlabelled rows.
             if (!marketOrIndustry && !subject) return null;
             // Some keywords already contain the company/market name. Never add it twice.
-            const hasSubject = subject && (marketOrIndustry
-              ? keyword.toLowerCase() === subject.toLowerCase() || keyword.toLowerCase().startsWith(subject.toLowerCase() + ' ')
-              : keyword.toLowerCase().includes(subject.toLowerCase()));
+            const hasSubject = subject && captionAlreadyNamed(keyword, subject, marketOrIndustry, row, symbol, stockName);
             const title = subject && !hasSubject ? subject + ' ' + keyword : keyword;
             return {
               title,
