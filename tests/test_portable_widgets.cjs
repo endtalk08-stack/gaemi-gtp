@@ -173,7 +173,7 @@ test('plugin widgets add to their designated slots without switching away from t
   assert.match(html, /catalog\.js\?v=20261212-bitget-perps-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
   assert.match(html, /widget-dock\.js\?v=20261214-index-names-v1/);
-  assert.match(html, /widget-dock\.css\?v=20261216-left-sidebar-market-row-v1/);
+  assert.match(html, /widget-dock\.css\?v=20261216-market-card-text-21-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -1249,4 +1249,24 @@ test('market cards in the left sidebar take the full width with the Bitcoin look
   assert.match(css, /\.central-widget-dock__body > \.central-widget-card--kospi:not\(\[data-central-widget-id="us-2y"\]\):not\(\[data-central-widget-id="us-10y"\]\) \{/);
   // Right-panel market cards other than Bitcoin keep two per row.
   assert.doesNotMatch(css, /\[data-portable-widget-slot="right"\] > \.central-widget-card--kospi[^{]*\{ grid-column: 1 \/ -1; \}/);
+});
+
+test('market card names and changes use the headline size on PC, prices keep theirs (owner 2026-12-16)', () => {
+  const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
+  const caption = css.match(/\.central-widget-card__news-caption-title\.hl-roll \{([^}]*)\}/);
+  assert.match(caption[1], /font-size: 21px/, 'the headline caption is 21px');
+  const block = css.slice(css.indexOf('민재 2026-12-16: on PC, market cards'));
+  for (const scope of ['.central-widget-dock__body > ', '#leftMarketSidebar [data-portable-widget-slot="left"] > ']) {
+    const esc = scope.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    assert.match(block, new RegExp(esc + '\\.central-widget-card--kospi:not\\(\\[data-central-widget-id="us-2y"\\]\\):not\\(\\[data-central-widget-id="us-10y"\\]\\) \\{\\s*grid-template-rows: 24px 24px 18px;\\s*row-gap: 0;'), scope + ' rows keep the card at 86px');
+    const sized = block.match(new RegExp('(' + esc + '[^{]*\\{\\s*font-size: 21px !important;\\s*line-height: 24px !important;\\s*\\})'));
+    assert.ok(sized, scope + ' has a 21px rule');
+    assert.match(sized[1], /__kospi-title/);
+    assert.match(sized[1], /__kospi-change/);
+    assert.doesNotMatch(sized[1], /__kospi-market strong/, 'prices keep --gtp-quote-size');
+  }
+  assert.match(block, /^@container central-dock \(min-width: 724px\)/m, 'center dock change is desktop only');
+  assert.match(block, /^@media \(min-width: 768px\)/m, 'sidebar change is desktop only');
+  assert.doesNotMatch(block, /portable-widget-slot="right"/, 'right panel unchanged');
+  assert.doesNotMatch(block, /--gtp-quote-size:/, 'shared quote size is not changed');
 });

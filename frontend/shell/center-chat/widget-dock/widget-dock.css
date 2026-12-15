@@ -931,3 +931,39 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
   font-size: var(--gtp-quote-size);
   font-weight: var(--gtp-quote-weight);
 }
+
+/* 민재 2026-12-16: on PC, market cards in the center dock and in the left sidebar
+   show their name and change at the headline caption size (21px). Prices keep
+   --gtp-quote-size, because a 21px price does not fit beside the chart. Rows grow
+   from 20px to 24px with no gap, so the card stays 86px and the keyword line keeps
+   its place. Phones, the right panel and other quote widgets are unchanged. */
+@container central-dock (min-width: 724px) {
+  .central-widget-dock__body > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]) {
+    grid-template-rows: 24px 24px 18px;
+    row-gap: 0;
+  }
+  .central-widget-dock__body > .central-widget-card.central-widget-card--kospi[data-central-widget-id] .central-widget-card__kospi-title,
+  .central-widget-dock__body > .central-widget-card.central-widget-card--kospi:is([data-central-widget-id="qqq"], [data-central-widget-id="spy"], [data-central-widget-id="dia"]) .central-widget-card__kospi-market-name,
+  .central-widget-dock__body > .central-widget-card.central-widget-card--kospi[data-central-widget-id] .central-widget-card__kospi-change {
+    font-size: 21px !important;
+    line-height: 24px !important;
+  }
+  .central-widget-dock__body > .central-widget-card.central-widget-card--kospi[data-central-widget-id] .central-widget-card__kospi-market strong { line-height: 24px !important; }
+  .central-widget-dock__body > .central-widget-card--kospi:is([data-central-widget-id="us-2y"], [data-central-widget-id="us-10y"]) .central-widget-card__kospi-body,
+  .central-widget-dock__body > .central-widget-card--kospi:is([data-central-widget-id="us-2y"], [data-central-widget-id="us-10y"]) > [data-market-tags] { margin-top: 0; }
+}
+@media (min-width: 768px) {
+  #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]) {
+    grid-template-rows: 24px 24px 18px;
+    row-gap: 0;
+  }
+  #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card.central-widget-card--kospi[data-central-widget-id] .central-widget-card__kospi-title,
+  #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card.central-widget-card--kospi:is([data-central-widget-id="qqq"], [data-central-widget-id="spy"], [data-central-widget-id="dia"]) .central-widget-card__kospi-market-name,
+  #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card.central-widget-card--kospi[data-central-widget-id] .central-widget-card__kospi-change {
+    font-size: 21px !important;
+    line-height: 24px !important;
+  }
+  #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card.central-widget-card--kospi[data-central-widget-id] .central-widget-card__kospi-market strong { line-height: 24px !important; }
+  #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:is([data-central-widget-id="us-2y"], [data-central-widget-id="us-10y"]) .central-widget-card__kospi-body,
+  #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:is([data-central-widget-id="us-2y"], [data-central-widget-id="us-10y"]) > [data-market-tags] { margin-top: 0; }
+}
