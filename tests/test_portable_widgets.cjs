@@ -173,7 +173,7 @@ test('plugin widgets add to their designated slots without switching away from t
   assert.match(html, /catalog\.js\?v=20261212-bitget-perps-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
   assert.match(html, /widget-dock\.js\?v=20261214-index-names-v1/);
-  assert.match(html, /widget-dock\.css\?v=20261215-market-cards-3-chart-v1/);
+  assert.match(html, /widget-dock\.css\?v=20261216-left-sidebar-market-row-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -1232,4 +1232,21 @@ test('quote names, prices and changes share one size and weight (owner 2026-12-1
   assert.doesNotMatch(dock.slice(dock.lastIndexOf('Owner 2026-12-15')), /market-tags|__krw|__unit/, 'keyword, KRW and unit lines keep their own size');
   const map = readFileSync('frontend/shell/left-market-sidebar/market-sidebar.css', 'utf8');
   assert.match(map, /#marketIndustryMap \.industry-map-sector-change \{\s*font-size: var\(--gtp-quote-size\);\s*font-weight: var\(--gtp-quote-weight\);/);
+});
+
+test('market cards in the left sidebar take the full width with the Bitcoin look (owner 2026-12-15)', () => {
+  const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
+  const scope = ':is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]))';
+  const esc = scope.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  assert.match(css, new RegExp(esc + ' \\{ grid-column: 1 / -1; \\}'), 'left-sidebar market cards span the whole row');
+  const card = css.match(new RegExp(esc + ' \\{([^}]*)\\}', 'g'))[1];
+  assert.match(card, /grid-template-columns: minmax\(0, 1fr\) minmax\(0, 36%\)/, 'price on the left, chart on the right');
+  const spark = css.match(new RegExp(esc + ' \\.central-widget-card__sparkline \\{([^}]*)\\}'));
+  assert.ok(spark);
+  assert.match(spark[1], /display: block !important/);
+  assert.match(spark[1], /grid-column: 2/);
+  // The center dock rule (PR 777) stays as it was.
+  assert.match(css, /\.central-widget-dock__body > \.central-widget-card--kospi:not\(\[data-central-widget-id="us-2y"\]\):not\(\[data-central-widget-id="us-10y"\]\) \{/);
+  // Right-panel market cards other than Bitcoin keep two per row.
+  assert.doesNotMatch(css, /\[data-portable-widget-slot="right"\] > \.central-widget-card--kospi[^{]*\{ grid-column: 1 \/ -1; \}/);
 });
