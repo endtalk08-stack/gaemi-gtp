@@ -1229,7 +1229,7 @@ test('quote names, prices and changes share one size and weight (owner 2026-12-1
   assert.match(cards[1], /font-size: var\(--gtp-quote-size\) !important/);
   assert.match(cards[1], /font-weight: var\(--gtp-quote-weight\) !important/);
   assert.match(dock, /\.gtp-perp-widget \.gtp-perp-widget__change \{\s*font-size: var\(--gtp-quote-size\);\s*font-weight: var\(--gtp-quote-weight\);/);
-  assert.doesNotMatch(dock.slice(dock.lastIndexOf('Owner 2026-12-15')), /market-tags|__krw|__unit/, 'keyword, KRW and unit lines keep their own size');
+  assert.doesNotMatch(dock.slice(dock.lastIndexOf('Owner 2026-12-15'), dock.indexOf('민재 2026-12-16: on PC, market cards')), /market-tags|__krw|__unit/, 'keyword, KRW and unit lines keep their own size');
   const map = readFileSync('frontend/shell/left-market-sidebar/market-sidebar.css', 'utf8');
   assert.match(map, /#marketIndustryMap \.industry-map-sector-change \{\s*font-size: var\(--gtp-quote-size\);\s*font-weight: var\(--gtp-quote-weight\);/);
 });
@@ -1269,4 +1269,5 @@ test('market card names and changes use the headline size on PC, prices keep the
   assert.match(block, /^@media \(min-width: 768px\)/m, 'sidebar change is desktop only');
   assert.doesNotMatch(block, /portable-widget-slot="right"/, 'right panel unchanged');
   assert.doesNotMatch(block, /--gtp-quote-size:/, 'shared quote size is not changed');
+  assert.doesNotMatch(block, /market-tags\][^{]*\{[^}]*font-size/, 'keyword lines keep their size');
 });
