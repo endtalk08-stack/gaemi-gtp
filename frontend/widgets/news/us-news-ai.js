@@ -1,13 +1,10 @@
-/* Shared loader for the daily US TOP20 AI move analysis (Pages Function -> R2). */
+/* Shared loader for the market AI, own-news keywords and company intros (Pages Function -> R2).
+   The 120b TOP20 stock analysis (/news/ai/us/top20) was removed on 2026-12-15 at the owner's request. */
 (function () {
   'use strict';
-  const ENDPOINT = '/news/ai/us/top20';
-  const TTL = 60000;   // a new article arrives every 5 minutes
-  let snapshot = null;
-  let fetchedAt = 0;
-  let pending = null;
+  const TTL = 60000;
 
-  // Market AI (나스닥, 금, 유가 ...): shown in the news feed like the stock analysis.
+  // Market AI (나스닥, 금, 유가 ...): shown in the news feed.
   let marketItems = [];
   let marketAt = 0;
   let marketPending = null;
@@ -54,27 +51,10 @@
       .map(tag => ({ tag, at: item.generated_at, timeKind: 'analysis' }));
   }
 
-  // The news list re-renders when this resolves: wait for the market analysis too.
+  // The news list re-renders when this resolves: wait for the market analysis.
   function load() {
-    return Promise.all([loadStocks(), loadMarket()]).then(([data]) => data);
-  }
-  function loadStocks() {
     window.GaemiGTPUsMacroNews?.load?.();
-    if (snapshot && Date.now() - fetchedAt < TTL) return Promise.resolve(snapshot);
-    if (pending) return pending;
-    pending = fetch(ENDPOINT, { cache: 'no-store' })
-      .then(response => (response.ok ? response.json() : null))
-      .then(data => {
-        if (data?.ok === true && Array.isArray(data.items)) {
-          snapshot = data;
-          fetchedAt = Date.now();
-          window.dispatchEvent(new CustomEvent('gaemi:us-news-ai', { detail: data }));
-        }
-        return snapshot;
-      })
-      .catch(() => snapshot)
-      .finally(() => { pending = null; });
-    return pending;
+    return loadMarket().then(() => null);
   }
 
   // One-sentence company intros (관련 종목 in news details), shared by every news item.
@@ -100,91 +80,17 @@
       .finally(() => { introsPending = null; });
     return introsPending;
   }
-  // "$NVDA" or "NVDA" -> saved intro; an article's own third line covers runs before the file existed.
+  // "$NVDA" or "NVDA" -> saved intro.
   function introFor(ticker) {
     const symbol = normalizeSymbol(ticker);
     if (!symbol) return '';
     if (intros.has(symbol)) return intros.get(symbol);
     if (symbol === 'GOOGL' && intros.has('GOOG')) return intros.get('GOOG');
-    const item = stockAnalysisItems().find(x => normalizeSymbol(x.symbol) === symbol);
-    return item?.lines?.[2] || '';
-  }
-
-  function bySymbol() {
-    const result = new Map();
-    for (const item of stockAnalysisItems()) {
-      const symbol = normalizeSymbol(item.symbol);
-      result.set(symbol, item);
-      if (symbol === 'GOOGL') result.set('GOOG', item);
-    }
-    return result;
-  }
-
-  // "장기 공급계약 확대로 6.26% 상승" — the keyword is AI, the number is Kiwoom.
-  function moveText(item) {
-    const pct = item?.change_pct;
-    if (typeof pct !== 'number' || !Number.isFinite(pct)) return '';
-    if (Math.abs(pct) < 0.005) return '보합';
-    return Math.abs(pct).toFixed(2) + '% ' + (pct > 0 ? '상승' : '하락');
-  }
-
-  function withParticle(keyword) {
-    // 으로 after a final consonant (except ㄹ), 로 otherwise.
-    const last = String(keyword || '').trim().slice(-1);
-    const code = last.charCodeAt(0) - 0xac00;
-    if (code < 0 || code > 11171) return keyword + '로';
-    const jong = code % 28;
-    return keyword + (jong === 0 || jong === 8 ? '로' : '으로');
-  }
-
-  // AI news has no separate headline: its first body sentence is used as the list preview.
-  // Keep the representative issue tag and keywords as metadata for other widgets.
-  function titleText(item) {
-    const lines = Array.isArray(item?.lines) ? item.lines.filter(Boolean) : [];
-    return lines[0] || '';
-  }
-
-  // Each AI story becomes its own ordinary news item. Its body, not its issue tag, is the display text.
-  function asNewsItems(item) {
-    const symbol = normalizeSymbol(item.symbol);
-    const legacy = !Array.isArray(item.stories);
-    const stories = Array.isArray(item.stories) ? item.stories : [{
-      type: item.type === 'news' ? 'issue' : 'reason',
-      tag: item.headline || titleText(item),
-      lines: Array.isArray(item.lines) ? item.lines.slice(0, 2) : [],
-      hashtags: Array.isArray(item.keywords) ? item.keywords.map(k => '#' + String(k).replace(/^#+/, '')) : []
-    }];
-    return stories.map((story, index) => {
-      const lines = Array.isArray(story.lines) ? story.lines.filter(Boolean) : [];
-      const related = [];
-      const relatedKeys = new Set();
-      // Every keyword the AI gave on the first story (owner 2026-12-05), after its tag.
-      const extra = !legacy && index === 0 && Array.isArray(item.keywords) ? item.keywords : [];
-      // The AI's own keyword comes before the saved tag (the tag lost characters such as · and %).
-      [...extra, ...(String(story.tag || '').startsWith('#') ? [story.tag] : []), ...(story.hashtags || [])]
-        .filter(Boolean).forEach(value => {
-          const label = String(value).trim().replace(/^#?/, '#').replace(/\s+/g, ' ');
-          // Compare without whitespace so compact legacy tags and spaced labels are one issue.
-          const key = label.replace(/[^0-9A-Za-z가-힣]/g, '').toLocaleLowerCase();
-          if (key && !relatedKeys.has(key)) {
-            relatedKeys.add(key);
-            related.push(label);
-          }
-        });
-      return {
-        id: legacy ? 'ai:' + symbol : 'ai:' + symbol + ':' + story.type + ':' + index,
-        category: '움직임', title: lines[0] || '',
-        summary: lines.join('\n'), body: lines.join('\n\n'),
-        source: '개미지티피', published_at: item.generated_at || snapshot?.generated_at || '',
-        ai_analyzed_at: item.generated_at || snapshot?.generated_at || '', time: '',
-        url: '', tickers: ['$' + symbol], issues: [...new Set(related)],
-        industries: item.industry ? [item.industry] : [], ai: { ...item, story }
-      };
-    });
+    return '';
   }
 
   function newsItems() {
-    return [...stockAnalysisItems().flatMap(asNewsItems), ...marketNewsItems()];
+    return marketNewsItems();
   }
 
   // Own news (투자의견 / 실적) shows ONE hashtag. A change beats a hold:
@@ -231,7 +137,7 @@
       .filter(entry => entry.tag);
   }
 
-  // AI representative keywords plus own-news tags expire 24 hours after their news time.
+  // Own-news tags expire 24 hours after their news time.
   const KEYWORD_WINDOW = 24 * 60 * 60 * 1000;
   const keywordViews = new Map();
   const normalizeSymbol = value => {
@@ -239,59 +145,13 @@
       .replace(/^US:/i, '').replace(/\.(?:O|N|K)$/i, '').toUpperCase();
     return symbol === 'GOOG' || symbol === 'GOOGL' ? 'GOOGL' : symbol;
   };
-  function stockAnalysisItems() {
-    const result = [];
-    let alphabetPosition = -1;
-    for (const item of snapshot?.items || []) {
-      if (item?.status !== 'ok') continue;
-      if (normalizeSymbol(item.symbol) !== 'GOOGL') {
-        result.push(item);
-        continue;
-      }
-      if (alphabetPosition < 0) {
-        alphabetPosition = result.length;
-        result.push(item);
-        continue;
-      }
-      const previous = result[alphabetPosition];
-      const currentTime = Date.parse(item.generated_at) || 0;
-      const previousTime = Date.parse(previous?.generated_at) || 0;
-      const preferCurrent = currentTime > previousTime
-        || (currentTime === previousTime && item.symbol === 'GOOGL' && previous.symbol !== 'GOOGL');
-      if (preferCurrent) result[alphabetPosition] = item;
-    }
-    return result;
-  }
-  // Latest source article time of an AI story; the analysis time when it has no sources.
-  function storyTime(story, item) {
-    if (Number.isFinite(Date.parse(story?.published_at))) return story.published_at;
-    const times = (story?.sources || []).map(source => Date.parse(source?.published_at)).filter(Number.isFinite);
-    return times.length ? new Date(Math.max(...times)).toISOString() : item.generated_at;
-  }
   function keywordsFor(symbol, now = Date.now()) {
     return keywordEntriesFor(symbol, now).map(entry => entry.tag);
   }
-  // [{tag, at}] — each keyword with the time of its news.
+  // [{tag, at}] — each own-news keyword with the time of its news.
   function keywordEntriesFor(symbol, now = Date.now()) {
-    const ai = stockAnalysisItems().filter(item =>
-      normalizeSymbol(item.symbol) === normalizeSymbol(symbol)).flatMap(item => {
-      const generated = Date.parse(item.generated_at);
-      if (!Number.isFinite(generated) || generated > now || now - generated >= KEYWORD_WINDOW) return [];
-      // Every keyword the AI gave (owner 2026-12-05: one or more, all shown), else the story tags.
-      const values = Array.isArray(item.keywords) && item.keywords.length && Array.isArray(item.stories) && item.stories.length
-        ? item.keywords.map(tag => ({ tag, at: storyTime(item.stories[0], item),
-          timeKind: Number.isFinite(Date.parse(item.stories[0]?.published_at)) ||
-            item.stories[0]?.sources?.some(source => Number.isFinite(Date.parse(source?.published_at))) ? 'news' : 'analysis' }))
-        : Array.isArray(item.stories)
-        ? item.stories.map(story => ({ tag: story?.tag, at: storyTime(story, item),
-          timeKind: Number.isFinite(Date.parse(story?.published_at)) ||
-            story?.sources?.some(source => Number.isFinite(Date.parse(source?.published_at))) ? 'news' : 'analysis' }))
-        : [{ tag: item.headline_keyword || item.keywords?.[0], at: item.generated_at, timeKind: 'analysis' }];
-      return values.filter(entry => typeof entry.tag === 'string')
-        .map(entry => ({ ...entry, tag: entry.tag.replace(/^#+/, '').trim() }));
-    });
     const seen = new Set();
-    return ai.concat(ownKeywordsFor(normalizeSymbol(symbol), now))
+    return ownKeywordsFor(normalizeSymbol(symbol), now)
       .filter(entry => {
         const at = Date.parse(entry.at);
         return Number.isFinite(at) && at <= now && now - at < KEYWORD_WINDOW;
@@ -389,7 +249,7 @@
     if (document.visibilityState !== 'hidden') keywordViews.forEach((view, element) => paintKeyword(element, view));
   });
 
-  window.GaemiGTPUsNewsAi = { load, bySymbol, get: () => snapshot, moveText, withParticle, titleText, newsItems,
+  window.GaemiGTPUsNewsAi = { load, newsItems,
     loadIntros, introFor, keywordsFor, keywordEntriesFor, renderKeyword, renderRotating, ownTag,
     marketKeywordEntriesFor };
 }());

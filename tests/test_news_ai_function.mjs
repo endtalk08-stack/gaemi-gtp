@@ -1,89 +1,6 @@
-// Pages Function /news/ai/us/top20 serves only well-formed articles, never their sources.
+// News Pages Functions serve only well-formed items, never their sources.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { onRequestGet } from '../functions/news/ai/us/top20.js';
-
-const env = data => ({ DATA_R2: { get: async key => {
-  assert.equal(key, 'news/ai/us/TOP20.json');
-  return data === null ? null : { json: async () => ({ ...data, items: Array.isArray(data.items) ? data.items.map(row => ({ ...row, generated_at: row.generated_at === "expired" ? "2000-01-01T00:00:00Z" : new Date().toISOString() })) : data.items }) };
-} } });
-
-test('keeps valid articles, drops broken ones and never exposes sources', async () => {
-  const response = await onRequestGet({ env: env({ ok: true, exchange_day: '2026-11-27', generated_at: 'x',
-    complete: false, items: [
-    { status: 'ok', type: 'reason', symbol: 'MU', name: '마이크론', change_pct: 6.2, industry: '반도체',
-      headline_keyword: 'A 키워드', keywords: ['A 키워드', 'B 키워드', 'C 키워드'], lines: ['1', '2', '3'],
-      sources: [{ title: 'ok', url: 'https://a.example/' }] },
-    { status: 'ok', type: 'news', symbol: 'AAPL', headline_keyword: 'A', headline: '',
-      keywords: ['A', 'B', 'C'], lines: ['1', '2', '3'] },
-    { status: 'ok', symbol: 'BAD', keywords: ['only one'], lines: ['1'] },
-    { status: 'failed', symbol: 'X' },
-    { status: 'no_news', symbol: 'SNDK', name: '샌디스크', change_pct: 10.2 },
-  ] }) });
-  const body = await response.json();
-  assert.equal(body.complete, false);
-  assert.deepEqual(body.items.map(i => i.symbol), ['MU', 'SNDK']);
-  assert.equal(body.items[0].stories[0].type, 'reason');
-  assert.equal(body.items[0].stories[0].tag, '#A 키워드');
-  assert.equal(body.items[0].industry, '반도체');
-  assert.equal('sources' in body.items[0], false);
-});
-
-test('accepts separate reason and issue stories with 2-3 lines and hashtag titles', async () => {
-  const response = await onRequestGet({ env: env({ ok: true, items: [
-    { status: 'ok', symbol: 'NVDA', name: '엔비디아', stories: [
-      { type: 'reason', tag: '#AI칩공급확대', lines: ['첫 문장이에요.', '두 번째 문장이에요.'],
-        hashtags: ['#GPU', '#데이터센터'], sources: [{ url: 'https://secret.example' }] },
-      { type: 'issue', tag: '#AI인프라투자', lines: ['이슈 첫 문장이에요.', '이슈 두 번째 문장이에요.', '세 번째 문장이에요.'],
-        hashtags: ['#AI산업'], sources: [{ url: 'https://secret.example' }] }
-    ] }
-  ] }) });
-  const body = await response.json();
-  assert.equal(body.items.length, 1);
-  assert.deepEqual(body.items[0].stories.map(story => [story.type, story.tag, story.lines.length]),
-    [['reason', '#AI칩공급확대', 2], ['issue', '#AI인프라투자', 3]]);
-  assert.deepEqual(body.items[0].stories[0].hashtags, ['#GPU', '#데이터센터']);
-  assert.equal(JSON.stringify(body).includes('secret.example'), false);
-});
-
-test('related issue labels preserve natural Korean spaces and readable legacy NVDA tag', async () => {
-  const response = await onRequestGet({ env: env({ ok: true, items: [
-    { status: 'ok', symbol: 'NVDA', stories: [
-      { type: 'reason', tag: '#엔비디아 CEO 반도체 우회 반출 증언',
-        lines: ['첫 문장이에요.', '두 번째 문장이에요.'],
-        hashtags: ['#중국 반도체 수출 규제'] }
-    ] },
-    { status: 'ok', symbol: 'AMD', stories: [
-      { type: 'issue', tag: '#엔비디아CEO반도체우회반출증언',
-        lines: ['첫 문장이에요.', '두 번째 문장이에요.'], hashtags: [] }
-    ] }
-  ] }) });
-  const body = await response.json();
-  assert.equal(body.items[0].stories[0].tag, '#엔비디아 CEO 반도체 우회 반출 증언');
-  assert.deepEqual(body.items[0].stories[0].hashtags, ['#중국 반도체 수출 규제']);
-  assert.equal(body.items[1].stories[0].tag, '#엔비디아 CEO 반도체 우회 반출 증언');
-});
-
-test('before the first run it returns an empty list, not an error', async () => {
-  const body = await (await onRequestGet({ env: env(null) })).json();
-  assert.deepEqual(body, { ok: true, exchange_day: null, generated_at: null, items: [] });
-});
-
-test('passes latest valid source publication time without exposing sources', async () => {
-  const response = await onRequestGet({ env: env({ ok: true, items: [
-    { status: 'ok', symbol: 'NVDA', generated_at: '2026-12-07T01:00:00Z', stories: [
-      { type: 'reason', tag: '#AI 수요', lines: ['첫 문장', '둘째 문장'], sources: [
-        { published_at: '2026-12-06T23:00:00Z', url: 'https://private.example/a' },
-        { published_at: '2026-12-07T00:00:00Z', url: 'https://private.example/b' },
-        { published_at: 'invalid' }
-      ] }
-    ] }
-  ] }) });
-  const body = await response.json();
-  assert.equal(body.items[0].stories[0].published_at, '2026-12-07T00:00:00.000Z');
-  assert.equal('sources' in body.items[0].stories[0], false);
-  assert.equal(JSON.stringify(body).includes('private.example'), false);
-});
 
 test('company intros: only well-formed sentences, source label never exposed', async () => {
   const { onRequestGet: profiles } = await import('../functions/news/ai/us/profiles.js');
@@ -535,13 +452,4 @@ test('approved short indicator issue aliases preserve comparison results', async
   const body=await(await macro({env})).json();
   assert.deepEqual(body.items.map(r=>r.issues[0]),cases.map(([,name])=>name+' 예상 부합'));
   assert.deepEqual(body.items.map(r=>r.title),rows.map(r=>r.title));
-});
-
-test('expired stock AI news is never served', async () => {
-  const row = { status: 'ok', symbol: 'NVDA', headline_keyword: 'AI 투자',
-    lines: ['첫 문장.', '두 번째 문장.'] };
-  const result = await (await onRequestGet({ env: env({ ok: true, items: [
-    { ...row, generated_at: 'expired' }, row
-  ] }) })).json();
-  assert.equal(result.items.length, 1);
 });

@@ -37,13 +37,8 @@ test('24-hour boundary uses source publication time and keeps 13-hour-old issues
   const stamp = hours => new Date(now - hours * 3600e3).toISOString();
   const own = (tag, hours) => ({ source: '개미지티피', category: '투자의견', tickers: ['CRM'],
     issues: [tag], published_at: stamp(hours) });
-  const w = await load([own('목표주가상향', 13), own('목표주가하향', 24)], [
-    { status: 'ok', symbol: 'CRM', generated_at: stamp(0.1), stories: [
-      { tag: '#오래된 뉴스', published_at: stamp(25) },
-      { tag: '#공급 계약', published_at: stamp(14) }
-    ] }
-  ], now);
-  assert.deepEqual([...w.GaemiGTPUsNewsAi.keywordsFor('CRM')], ['목표주가 상향', '공급 계약']);
+  const w = await load([own('목표주가상향', 13), own('목표주가하향', 24)], [], now);
+  assert.deepEqual([...w.GaemiGTPUsNewsAi.keywordsFor('CRM')], ['목표주가 상향']);
   w.close();
 });
 

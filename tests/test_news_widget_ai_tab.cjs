@@ -1,4 +1,4 @@
-// The news widget "분석" tab shows 개미지티피 articles on the US TOP20 in the
+// The news widget shows 개미지티피 articles (own news, Alpaca, market AI) in the
 // same list and detail views as every other news item.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -7,23 +7,7 @@ const path = require('node:path');
 const { JSDOM } = require('jsdom');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-const snapshot = { ok: true, exchange_day: '2026-11-27', generated_at: '2026-11-27T15:30:05Z', items: [
-  { status: 'ok', type: 'reason', symbol: 'MU', name: '마이크론 테크놀로지', change_pct: 6.26,
-    generated_at: '2026-11-27T15:30:05Z', industry: '반도체',
-    headline: '원인 문장이에요.', headline_keyword: '장기 공급계약 확대',
-    keywords: ['중국 HBM 경쟁', '장기 공급계약 확대', 'AI 메모리 수요'],
-    lines: ['원인 문장이에요.', '흐름 문장이에요.', '기업 소개 문장이에요.'] },
-  { status: 'no_news', symbol: 'SNDK', name: '샌디스크', change_pct: 10.2 },
-  { status: 'ok', type: 'news', symbol: 'AAPL', name: '애플', change_pct: 0.8,
-    generated_at: '2026-11-27T15:35:05Z',
-    headline_keyword: 'AI 광고 심의', headline: '심의한다는 소식이 있어요.',
-    keywords: ['AI 광고 심의', '애플 인텔리전스', '공정위 조사'],
-    lines: ['심의한다는 소식이 있어요.', '배경이에요.', '애플은 기술 기업이에요.'] },
-  { status: 'ok', type: 'reason', symbol: 'TSLA', name: '테슬라', change_pct: -1.18,
-    headline_keyword: '로보택시 일정 지연',   // earlier run without a headline
-    keywords: ['로보택시 일정 지연', '유럽 판매 둔화', '자율주행 규제'],
-    lines: ['하락 원인이에요.', '흐름이에요.', '회사 소개예요.'] },
-] };
+const snapshot = { ok: true, items: [] };   // market AI: none unless a test passes its own
 const intros = { ok: true, items: { MU: '마이크론은 메모리 반도체를 만드는 회사예요.',
   NVDA: '엔비디아는 AI 서버용 GPU를 만드는 회사예요.' } };
 
@@ -38,14 +22,14 @@ const macro = { ok: true, items: [
     url: 'https://www.bea.gov/gdp', published_at: '2026-11-25T13:30:00Z' },
 ] };
 
-async function widget(t, marketSnapshot = snapshot, stockSnapshot = snapshot) {
+async function widget(t, marketSnapshot = snapshot) {
   const dom = new JSDOM('<div data-central-widget-id="news-feed"><section data-gnw-root></section></div>',
     { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   const requested = [];
   w.fetch = async (url) => { requested.push(url);
     return { ok: true, json: async () => (url === '/news/ai/us/profiles' ? intros
-      : url === '/news/macro/us' ? macro : url === '/news/ai/us/market' ? marketSnapshot : stockSnapshot) }; };
+      : url === '/news/macro/us' ? macro : url === '/news/ai/us/market' ? marketSnapshot : { ok: false }) }; };
   w.eval(read('frontend/widgets/news/us-news-ai.js'));
   w.eval(read('frontend/widgets/news/us-macro-news.js'));
   w.eval(read('frontend/widgets/news/news-widget.js'));
@@ -58,47 +42,29 @@ async function widget(t, marketSnapshot = snapshot, stockSnapshot = snapshot) {
   return { w, requested, root };
 }
 
-test('분석 tab sits after 전체 and lists only published articles with their full body', async (t) => {
+test('tabs and 소분류 order, and the loader asks for market AI, intros and macro news only', async (t) => {
   const { requested, root } = await widget(t);
   const tabs = [...root.querySelectorAll('[data-gnw-cat]')].map(b => b.textContent);
   assert.deepEqual(tabs, ['전체', '외신', '시장', '업종', '종목']);
   const subs = [...root.querySelectorAll('[data-gnw-sub]')].map(b => b.textContent);
   assert.equal(subs[0], '일정');                        // no 전체 chip; 종목 소분류 in time order
   assert.deepEqual(subs.slice(0, 10), ['일정', '투자의견', '실적', '움직임', '수급', '계약', '제품', '재무', '인수합병', '법률']);
+  // The 120b TOP20 stock analysis (/news/ai/us/top20) was removed on 2026-12-15.
   assert.deepEqual([...new Set(requested)].sort(),
-    ['/news/ai/us/market', '/news/ai/us/profiles', '/news/ai/us/top20', '/news/macro/us']);
-  const rows = [...root.querySelectorAll('.gnw-ai-item')];
-  assert.equal(rows[0].querySelector('.gnw-list-time').textContent, '00:35');
-  assert.equal(rows.length, 3);                                   // no_news is not an article
-  // Newest first, like every other tab.
-  assert.equal(rows[0].querySelector('.gnw-title').textContent, '심의한다는 소식이 있어요. 배경이에요.');
-  assert.equal(rows[1].querySelector('.gnw-title').textContent, '원인 문장이에요. 흐름 문장이에요.');
-  // The company intro is not in the list; it sits under 관련 종목 in the detail view.
-  assert.equal(rows[1].querySelector('.gnw-summary'), null);        // AI body is displayed as the list text, not a separate summary
-  assert.equal(rows[2].querySelector('.gnw-title').textContent, '하락 원인이에요. 흐름이에요.');
-  assert.ok(!rows.some(r => /%/.test(r.querySelector('.gnw-title').textContent)));   // no change rate
+    ['/news/ai/us/market', '/news/ai/us/profiles', '/news/macro/us']);
 });
 
-
-test('GOOG and GOOGL share one AI news item, keyword stream, and related-stock row', async (t) => {
+test('GOOG and GOOGL share one keyword stream, company intro and related-stock row', async (t) => {
   const now = Date.now();
-  const alphabet = { ok: true, generated_at: new Date(now).toISOString(), items: [
-    { status: 'ok', symbol: 'GOOG', name: '알파벳 Class C', change_pct: 1.2,
-      generated_at: new Date(now - 1000).toISOString(), industry: '커뮤니케이션',
-      keywords: ['제미나이 광고 확대'], lines: ['알파벳의 AI 광고 소식이에요.', '검색 사업에 반영될 수 있어요.', '알파벳은 구글의 모회사예요.'] },
-    { status: 'ok', symbol: 'GOOGL', name: '알파벳 Class A', change_pct: 1.1,
-      generated_at: new Date(now - 5000).toISOString(), industry: '커뮤니케이션',
-      keywords: ['중복 광고 이슈'], lines: ['이전 알파벳 분석이에요.', '같은 회사의 다른 주식 종류예요.', '알파벳은 구글의 모회사예요.'] }
-  ] };
-  const { root, w } = await widget(t, snapshot, alphabet);
+  const { root, w } = await widget(t);
   const ai = w.GaemiGTPUsNewsAi;
-  const bySymbol = ai.bySymbol();
-  assert.strictEqual(bySymbol.get('GOOG'), bySymbol.get('GOOGL'));
-  assert.equal(ai.newsItems().filter(item => item.ai?.symbol === 'GOOG' || item.ai?.symbol === 'GOOGL').length, 1);
-  assert.deepEqual(Array.from(ai.newsItems().find(item => item.ai?.symbol === 'GOOG' || item.ai?.symbol === 'GOOGL').tickers), ['$GOOGL']);
-  assert.deepEqual(Array.from(ai.keywordsFor('GOOG')), Array.from(ai.keywordsFor('GOOGL')));
-  assert.ok(Array.from(ai.keywordsFor('GOOGL')).includes('제미나이 광고 확대'),
-    'an AI analysis stored under Alphabet Class C must supply the company-level keyword');
+  assert.equal(ai.introFor('GOOG'), ai.introFor('GOOGL'));
+  w.GaemiGTPNewsWidget.setItems([{ id: 'alphabet', title: '알파벳 뉴스', category: '종목',
+    published_at: new Date(now).toISOString(), tickers: ['$GOOG', '$GOOGL'] }]);
+  root.querySelector('[data-gnw-open="alphabet"]').click();
+  assert.equal(root.querySelectorAll('.gnw-stock-entry').length, 1);
+  assert.equal(root.querySelector('.gnw-stock-name').textContent, '알파벳');
+  assert.equal(root.querySelector('.gnw-stock-ticker').textContent, 'GOOGL');
   w.GaemiGTPUsMacroNews = { rows: () => [{
     source: '개미지티피', category: '움직임', tickers: ['$GOOG.O'],
     published_at: new Date(now - 2000).toISOString(), keyword: '알파벳 C 자체뉴스 키워드'
@@ -106,15 +72,9 @@ test('GOOG and GOOGL share one AI news item, keyword stream, and related-stock r
   const companyKeywords = Array.from(ai.keywordsFor('GOOGL'));
   assert.ok(companyKeywords.includes('알파벳 C 자체뉴스 키워드'),
     'an own stock-news keyword tagged GOOG/Class C must join the same Alphabet keyword stream');
+  assert.deepEqual(Array.from(ai.keywordsFor('GOOG')), companyKeywords);
   assert.deepEqual(Array.from(ai.keywordsFor('US:GOOG.O')), companyKeywords,
     'US-prefixed and exchange-suffixed Class C tickers resolve to the same company');
-  assert.equal(ai.introFor('GOOG'), ai.introFor('GOOGL'));
-  const rows = [...root.querySelectorAll('.gnw-ai-item')];
-  assert.equal(rows.length, 1);
-  rows[0].click();
-  assert.equal(root.querySelectorAll('.gnw-stock-entry').length, 1);
-  assert.equal(root.querySelector('.gnw-stock-name').textContent, '알파벳');
-  assert.equal(root.querySelector('.gnw-stock-ticker').textContent, 'GOOGL');
 });
 
 test('news ticker marks collapse Alphabet share classes to the canonical GOOGL label', (t) => {
@@ -755,63 +715,6 @@ test('White House policy detail removes a repeated headline only from the displa
     'a White House policy body without a repeated headline is left exactly as received');
 });
 
-test('opening an article uses the existing news detail view', async (t) => {
-  const { root, w } = await widget(t);
-  w.Date.now = () => Date.parse('2026-11-27T15:30:05Z') + 3600000;   // tags show for 12 hours
-  root.querySelector('[data-gnw-open="ai:MU"]').click();
-  assert.equal(root.querySelector('.gnw-detail-title').textContent, '원인 문장이에요.\n\n흐름 문장이에요.');
-  assert.equal(root.querySelector('.gnw-article-body'), null, 'AI full text belongs in title area');
-  assert.equal(root.querySelector('.gnw-detail-source').textContent, '개미지티피');
-  const sections = [...root.querySelectorAll('.gnw-detail-section h4')].map(h => h.textContent);
-  assert.deepEqual(sections, ['관련 이슈', '관련 종목', '관련 산업·테마']);
-  assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(c => c.textContent), ['중국 HBM 경쟁', '장기 공급계약 확대', 'AI 메모리 수요', '반도체']);
-  const aiItem = root.ownerDocument.defaultView.GaemiGTPUsNewsAi.newsItems().find(item => item.id === 'ai:MU');
-  assert.deepEqual([...aiItem.issues], ['#중국 HBM 경쟁', '#장기 공급계약 확대', '#AI 메모리 수요']);
-  assert.equal(root.querySelector('.gnw-article-body h4'), null, 'AI body has no article-title label');
-  assert.equal(root.querySelector('.gnw-stock-name').textContent, '마이크론 테크놀로지');
-  assert.equal(root.querySelector('.gnw-stock-ticker').textContent, 'MU');
-  assert.equal(root.querySelector('.gnw-stock-intro').textContent, '마이크론은 메모리 반도체를 만드는 회사예요.');
-  assert.equal(root.querySelector('.gnw-source-link'), null);        // own article: no source link
-  assert.ok(!root.textContent.includes('왜 올랐을까'));
-  root.querySelector('[data-gnw-back]').click();
-  assert.equal(root.querySelectorAll('.gnw-ai-item').length, 3);
-});
-
-test('dual AI stories show body text and keep issue tags as metadata only', async (t) => {
-  const originalLength = snapshot.items.length;
-  snapshot.items.push({
-    status: 'ok', symbol: 'NVDA', name: '엔비디아', industry: '반도체',
-    generated_at: '2026-12-03T01:00:00Z',
-    stories: [
-      { type: 'reason', tag: '#AI 칩 공급 확대',
-        lines: ['AI 칩 공급 확대 소식이 전해졌어요.', '데이터센터 수요와 맞물린 내용이에요.'],
-        hashtags: ['#GPU', '#데이터센터'] },
-      { type: 'issue', tag: '#AI 인프라 투자',
-        lines: ['주요 기업들이 AI 인프라 투자를 늘리고 있어요.', '반도체와 서버 산업에 영향을 줄 수 있어요.',
-          '관련 투자는 업계 공급망에도 연결돼요.'],
-        hashtags: ['#AI산업'] }
-    ]
-  });
-  t.after(() => snapshot.items.splice(originalLength));
-  const { root, w } = await widget(t);
-  w.Date.now = () => Date.parse('2026-12-03T01:00:00Z') + 3600000;   // tags show for 12 hours
-  const reason = root.querySelector('[data-gnw-open="ai:NVDA:reason:0"]');
-  const issue = root.querySelector('[data-gnw-open="ai:NVDA:issue:1"]');
-  assert.ok(reason);
-  assert.ok(issue);
-  assert.equal(reason.querySelector('.gnw-title').textContent, 'AI 칩 공급 확대 소식이 전해졌어요. 데이터센터 수요와 맞물린 내용이에요.');
-  assert.equal(issue.querySelector('.gnw-title').textContent, '주요 기업들이 AI 인프라 투자를 늘리고 있어요. 반도체와 서버 산업에 영향을 줄 수 있어요. 관련 투자는 업계 공급망에도 연결돼요.');
-  reason.click();
-  assert.equal(root.querySelector('.gnw-detail-title').textContent, 'AI 칩 공급 확대 소식이 전해졌어요.\n\n데이터센터 수요와 맞물린 내용이에요.');
-  assert.equal(root.querySelector('.gnw-article-body'), null);
-  assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(node => node.textContent), ['AI 칩 공급 확대', 'GPU', '데이터센터', '반도체']);
-  const nvdaReason = root.ownerDocument.defaultView.GaemiGTPUsNewsAi.newsItems().find(item => item.id === 'ai:NVDA:reason:0');
-  assert.deepEqual([...nvdaReason.issues], ['#AI 칩 공급 확대', '#GPU', '#데이터센터']);
-  root.querySelector('[data-gnw-back]').click();
-  root.querySelector('[data-gnw-open="ai:NVDA:issue:1"]').click();
-  assert.equal(root.querySelector('.gnw-detail-title').textContent, '주요 기업들이 AI 인프라 투자를 늘리고 있어요.\n\n반도체와 서버 산업에 영향을 줄 수 있어요.\n\n관련 투자는 업계 공급망에도 연결돼요.');
-});
-
 test('own analyst and earnings news show the complete headline and plain related issue labels', async (t) => {
   const { root, w } = await widget(t);
   w.Date.now = () => Date.parse('2026-12-02T08:00:00Z') + 3600000;   // tags show for 12 hours
@@ -921,7 +824,7 @@ test('legacy own news stays in its existing stock opinion category, not 속보',
     ['목표주가 상향', '투자의견 유지']);
 });
 
-test('an empty analysis list is left blank', async (t) => {
+test('an empty news list is left blank', async (t) => {
   const dom = new JSDOM('<div data-central-widget-id="news-feed"><section data-gnw-root></section></div>',
     { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
@@ -944,17 +847,13 @@ test('전체 shows 개미지티피 articles and no design-file sample news', asy
   root.querySelector('[data-gnw-cat="전체"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
   const titles = [...root.querySelectorAll('.gnw-item .gnw-title')].map(n => n.textContent);
-  assert.deepEqual(titles, ['연준, FOMC 성명 발표', '심의한다는 소식이 있어요. 배경이에요.',
-                            '원인 문장이에요. 흐름 문장이에요.', '하락 원인이에요. 흐름이에요.',
-                            '2026년 3분기 국내총생산(GDP, 2차 추정치)']);   // undated AI uses the run time   // newest first; undated last
+  assert.deepEqual(titles, ['연준, FOMC 성명 발표', '2026년 3분기 국내총생산(GDP, 2차 추정치)']);   // newest first
   assert.ok(!root.textContent.includes('연준 의장 긴급 기자회견'));
   assert.ok(!read('frontend/widgets/news/news-widget.js').includes('SOURCE_PREVIEW_ITEMS'));
 });
 
-test('company intro: saved sentence first, the article own third line otherwise, any news item', async (t) => {
+test('company intro: the saved sentence shows under 관련 종목 for any news item', async (t) => {
   const { w, root } = await widget(t);
-  root.querySelector('[data-gnw-open="ai:AAPL"]').click();          // not in the intro file yet
-  assert.equal(root.querySelector('.gnw-stock-intro').textContent, '애플은 기술 기업이에요.');
   w.GaemiGTPNewsWidget.setItems([{ id: 'n1', title: '엔비디아 신제품 발표', category: '종목',
     published_at: '2026-11-27T10:00:00Z', tickers: ['$NVDA', '$ZZZZ'] }]);
   root.querySelector('[data-gnw-open="n1"]').click();
@@ -1019,16 +918,15 @@ test('switching tabs never cuts the list to five articles', async (t) => {
     { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   t.after(() => w.close());
-  const many = Array.from({ length: 12 }, (_, i) => ({ status: 'ok', type: 'news', symbol: 'S' + 'ABCDEFGHIJKL'[i],
-    name: 'n' + i, headline: '기사' + i, headline_keyword: 'k', keywords: ['k', 'b', 'c'], lines: ['a', 'b', 'c'],
-    generated_at: '2026-11-27T1' + (i % 10) + ':00:00Z' }));
-  w.fetch = async url => ({ ok: true, json: async () => (url === '/news/ai/us/top20' ? { ok: true, items: many }
-    : url === '/news/macro/us' ? { ok: true, items: [] } : { ok: true, items: {} }) });
+  const many = Array.from({ length: 12 }, (_, i) => ({ id: 'n' + i, title: '기사' + i, category: '종목',
+    published_at: '2026-11-27T1' + (i % 10) + ':00:00Z' }));
+  w.fetch = async url => ({ ok: true, json: async () => (url === '/news/macro/us' ? { ok: true, items: [] } : { ok: true, items: {} }) });
   w.eval(read('frontend/widgets/news/us-news-ai.js'));
   w.eval(read('frontend/widgets/news/us-macro-news.js'));
   w.eval(read('frontend/widgets/news/news-widget.js'));
   w.GaemiGTPNewsWidget.mount();
   await new Promise(resolve => setTimeout(resolve, 20));
+  w.GaemiGTPNewsWidget.setItems(many);
   const root = w.document.querySelector('[data-gnw-root]');
   assert.equal(root.querySelectorAll('.gnw-item').length, 12);
   root.querySelector('[data-gnw-cat="종목"]').click();
@@ -1127,70 +1025,29 @@ test('bare metric labels are hidden without dropping useful headline-only news',
   assert.ok(ids().includes('metric:11'));
 });
 
-test('actual ANT response displays both complete original stories and its separate profile', async t => {
-  const raw = JSON.parse(read('tests/fixtures/us_ai_actual_ant_20261203.json'));
-  const originalLength = snapshot.items.length;
-  snapshot.items.push({ status: 'ok', symbol: raw.symbol, name: '앤트로픽',
-    generated_at: '2026-12-03T09:16:49Z', stories: raw.stories, industry: '정보기술' });
-  intros.items.ANT = raw.company_profile;
-  t.after(() => { snapshot.items.splice(originalLength); delete intros.items.ANT; });
-  const { root, w } = await widget(t);
-  w.Date.now = () => Date.parse('2026-12-03T09:16:49Z') + 3600000;   // tags show for 12 hours
-  for (const [i, story] of raw.stories.entries()) {
-    const row = root.querySelector(`[data-gnw-open="ai:ANT:${story.type}:${i}"]`);
-    assert.ok(row, 'each raw story must be a separate news row');
-    assert.equal(row.querySelector('.gnw-title').textContent, story.lines.join(' '));
-    row.click();
-    assert.equal(root.querySelector('.gnw-detail-title').textContent, story.lines.join('\n\n'));
-    assert.equal(root.querySelector('.gnw-stock-intro').textContent, raw.company_profile);
-    assert.ok([...root.querySelectorAll('.gnw-chip')].some(n => n.textContent === story.tag.slice(1)));
-    assert.equal(root.querySelector('.gnw-article-body'), null);
-    root.querySelector('[data-gnw-back]').click();
-  }
-});
-
-test('approved single-keyword ANT analysis has one news row, one issue label, and saved company intro', async t => {
-  const raw = JSON.parse(read('tests/fixtures/us_ai_ant_one_keyword_20261203.json'));
-  const originalLength = snapshot.items.length;
-  const savedIntro = '앤트로픽은 인공지능 챗봇 및 모델을 개발하는 미국 AI 기업이에요.';
-  snapshot.items.push({ status: 'ok', symbol: 'ANT', name: '앤트로픽', generated_at: '2026-12-03T10:30:31Z',
-    stories: [{ type: 'reason', tag: '#' + raw.headline_keyword, lines: raw.lines.slice(0, 2), hashtags: [] }] });
-  intros.items.ANT = savedIntro;
-  t.after(() => { snapshot.items.splice(originalLength); delete intros.items.ANT; });
-  const { root, w } = await widget(t);
-  w.Date.now = () => Date.parse('2026-12-03T10:30:31Z') + 3600000;   // tags show for 12 hours
-  const rows = root.querySelectorAll('[data-gnw-open^="ai:ANT:"]');
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].querySelector('.gnw-title').textContent, raw.lines.slice(0, 2).join(' '));
-  rows[0].click();
-  assert.equal(root.querySelector('.gnw-detail-title').textContent, raw.lines.slice(0, 2).join('\n\n'));
-  assert.deepEqual([...root.querySelectorAll('.gnw-chip')].map(n => n.textContent), [raw.headline_keyword]);
-  assert.equal(root.querySelector('.gnw-stock-intro').textContent, savedIntro);
-  assert.deepEqual([...w.GaemiGTPUsNewsAi.newsItems().find(i => i.id === 'ai:ANT:reason:0').issues], ['#' + raw.headline_keyword]);
-});
-
-test('stock keywords use generation time, representative tags, symbol matching and deduplication', async () => {
+test('stock keywords use news time, symbol matching, deduplication and rotation', async () => {
   const dom = new JSDOM('<div id="keyword"></div>', { runScripts: 'outside-only' });
   const w = dom.window;
   let now = Date.parse('2026-12-03T10:00:00Z');
   w.Date.now = () => now;
-  const generated_at = new Date(now - 60000).toISOString();
-  w.fetch = async () => ({ ok: true, json: async () => ({ ok: true, items: [
-    { status: 'ok', symbol: 'NVDA', generated_at, stories: [
-      { tag: '#GPU 공급 확대', hashtags: ['#표시하면 안됨'] },
-      { tag: '#GPU공급확대' }, { tag: '#목표가 상향' }] },
-    { status: 'ok', symbol: 'NVDA', generated_at: new Date(now - 86400000).toISOString(), stories: [{ tag: '#만료' }] },
-    { status: 'ok', symbol: 'NVDA', stories: [{ tag: '#시각없음' }] },
-    { status: 'ok', symbol: 'NVDA', generated_at: new Date(now + 2 * 86400000).toISOString(), stories: [{ tag: '#미래' }] },
-    { status: 'no_news', symbol: 'NVDA', generated_at, headline_keyword: '제외' },
-    { status: 'ok', symbol: 'MU', generated_at, headline_keyword: '메모리 수요', headline: '기사 제목 제외' }
-  ] }) });
+  const ago = ms => new Date(now - ms).toISOString();
+  const own = (tickers, keyword, published_at, category = '계약') => ({ source: '개미지티피', category, tickers, keyword, published_at });
+  const rows = [
+    own(['NVDA'], 'GPU 공급 확대', ago(60000)),
+    own(['$NVDA'], 'GPU공급확대', ago(120000)),
+    own(['NVDA'], '신제품 공개', ago(180000), '제품'),
+    own(['NVDA'], '만료', ago(86400000)),
+    own(['NVDA'], '미래', new Date(now + 2 * 86400000).toISOString()),
+    own(['NVDA'], '속보 제외', ago(60000), '속보'),
+    own(['MU'], '메모리 수요', ago(60000), '제품')
+  ];
+  w.GaemiGTPUsMacroNews = { rows: () => rows };
+  w.fetch = async () => ({ ok: true, json: async () => ({ ok: true, items: [] }) });
   let tick;
   w.setInterval = fn => { tick = fn; };
   w.eval(read('frontend/widgets/news/us-news-ai.js'));
   const loader = w.GaemiGTPUsNewsAi;
-  await loader.load();
-  assert.deepEqual(Array.from(loader.keywordsFor('$NVDA.O')), ['GPU 공급 확대', '목표가 상향']);
+  assert.deepEqual(Array.from(loader.keywordsFor('$NVDA.O')), ['GPU 공급 확대', '신제품 공개']);
   assert.deepEqual(Array.from(loader.keywordsFor('MU')), ['메모리 수요']);
   const element = w.document.getElementById('keyword');
   loader.renderKeyword(element, 'NVDA');
@@ -1208,40 +1065,21 @@ test('stock keywords use generation time, representative tags, symbol matching a
   assert.equal(element.textContent, '메모리 수요 1분 전');
   now += 86400000;
   tick();
-  assert.equal(element.textContent, '', 'stale cached data also expires');
+  assert.equal(element.textContent, '', 'stale keywords expire');
   assert.deepEqual(Array.from(loader.keywordsFor('NVDA')), []);
   dom.window.close();
 });
 
 test('news detail keeps 관련 이슈 tags however old the article is', async (t) => {
   const { root, w } = await widget(t);
+  w.GaemiGTPNewsWidget.setItems([{ id: 'old', title: '오래된 종목 기사', category: '종목',
+    published_at: '2026-11-27T15:30:05Z', tickers: ['$MU'], issues: ['#장기 공급계약 확대'] }]);
   w.Date.now = () => Date.parse('2026-11-27T15:30:05Z') + 13 * 3600000;
-  root.querySelector('[data-gnw-open="ai:MU"]').click();
-  assert.equal(root.querySelector('.gnw-detail-title').textContent, '원인 문장이에요.\n\n흐름 문장이에요.');
+  root.querySelector('[data-gnw-open="old"]').click();
   const sections = [...root.querySelectorAll('.gnw-detail-section h4')].map(h => h.textContent);
   assert.ok(sections.includes('관련 이슈'));
   assert.ok(sections.includes('관련 종목'));
 });
-
-test('every keyword the AI gave rotates, one or more (owner 2026-12-05)', async () => {
-  const dom = new JSDOM('<div></div>', { runScripts: 'outside-only' });
-  const w = dom.window;
-  const now = Date.parse('2026-12-05T01:00:00Z');
-  w.Date.now = () => now;
-  const generated_at = new Date(now - 60000).toISOString();
-  w.fetch = async () => ({ ok: true, json: async () => ({ ok: true, items: [
-    { status: 'ok', symbol: 'MU', generated_at, keywords: ['HBM 공급 확대', '목표가 상향'],
-      stories: [{ tag: '#HBM 공급 확대', hashtags: [] }] },
-    { status: 'ok', symbol: 'AMD', generated_at, keywords: ['AI 칩 수요'],
-      stories: [{ tag: '#AI 칩 수요', hashtags: [] }] }
-  ] }) });
-  w.setInterval = () => {};
-  w.eval(read('frontend/widgets/news/us-news-ai.js'));
-  await w.GaemiGTPUsNewsAi.load();
-  assert.deepEqual(Array.from(w.GaemiGTPUsNewsAi.keywordsFor('MU')), ['HBM 공급 확대', '목표가 상향']);
-  assert.deepEqual(Array.from(w.GaemiGTPUsNewsAi.keywordsFor('AMD')), ['AI 칩 수요']);
-});
-
 
 test('Bitcoin market AI appears only under 시장 and 전체, while SOX stays in 업종', async (t) => {
   const generated_at = new Date().toISOString();
@@ -1282,7 +1120,7 @@ test('related stocks display Korean names with small tickers, retaining unknown 
   root.querySelector('[data-gnw-open="related-names"]').click();
   await new Promise(resolve=>setTimeout(resolve,20));
   const rows=[...root.querySelectorAll('.gnw-stock-item')];
-  assert.deepEqual(rows.map(r=>r.querySelector('.gnw-stock-name').textContent),['엔비디아','마이크론 테크놀로지','테스트 종목','ZZZZ']);
+  assert.deepEqual(rows.map(r=>r.querySelector('.gnw-stock-name').textContent),['엔비디아','마이크론','테스트 종목','ZZZZ']);
   assert.deepEqual(rows.map(r=>r.querySelector('.gnw-stock-ticker')?.textContent||''),['NVDA','MU','XYZNEW','']);
   assert.equal(rows[0].querySelector('[data-gnw-favorite]').dataset.gnwFavorite,'$NVDA');
   rows[0].querySelector('[data-gnw-favorite]').click();

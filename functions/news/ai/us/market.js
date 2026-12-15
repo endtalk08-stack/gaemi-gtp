@@ -1,5 +1,5 @@
 // Cloudflare Pages: serve the market AI move analysis (나스닥, 금, 유가 ...) written to R2 by
-// the DigitalOcean job (backend/us_market_ai.py --publish). Read-only, like top20.js.
+// the DigitalOcean job (backend/us_market_ai.py --publish). Read-only.
 const OBJECT_KEY = 'news/ai/us/MARKET.json';
 const ASSET = /^[a-z0-9]{2,12}$/;
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
