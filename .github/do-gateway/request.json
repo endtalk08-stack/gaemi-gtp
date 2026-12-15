@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"deploy","path":"backend/us_bitcoin_own_news.py","target":"backend/us_bitcoin_own_news.py"}
