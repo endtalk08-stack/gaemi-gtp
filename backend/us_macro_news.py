@@ -592,7 +592,7 @@ def generate_gemini_wire_keywords(rows, *, state, now, state_path=STATE_PATH,
             "영어 제목을 번역하지 마세요. title 필드에는 입력의 영어 title을 글자 그대로 복사하세요. "
         )
         prompt = title_instruction + (
-            "headline_keyword는 헤드라인에 쓸 수 있도록 핵심 주체와 핵심 사실을 포함한 짧은 한국어 문구 하나로 요약해. "
+            "headline_keyword는 헤드라인에 쓸 수 있도록 핵심 주체와 핵심 사실을 포함한 한국어 문구 하나로 요약해. "
             "검토, 전망, 발언, 확정 등 제목의 표현을 유지하고 새로운 정보나 해석을 추가하지 마. "
             "요약할 구체적인 사실이 없으면 headline_keyword는 빈 문자열로 반환해. "
             "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환해. "
