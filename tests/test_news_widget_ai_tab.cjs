@@ -504,10 +504,21 @@ test('개미롱 jumps or cries while an index close, earnings or analyst keyword
   w.fetch = async (url, options = {}) => {
     if (url === 'http://127.0.0.1:7788/v1/health') return { ok: true, json: async () => ({ status: 'ok' }) };
     if (url === 'http://127.0.0.1:7788/v1/tts') return { ok: true, blob: async () => new w.Blob(['RIFF'], { type: 'audio/wav' }) };
+    if (url === '/character/rise.webp' || url === '/character/fall.webp') {
+      characterFetches.push(url);
+      return { ok: true, blob: async () => drawing(url) };
+    }
     return originalFetch(url, options);
   };
-  w.URL.createObjectURL = () => 'blob:supertonic-character-test';
-  w.URL.revokeObjectURL = () => {};
+  // rise / fall are loaded once at broadcast start; each item gets a new blob address of them.
+  const characterFetches = [];
+  const drawings = new Map();
+  const drawing = url => { const blob = new w.Blob(['RIFF']); drawings.set(blob, url); return blob; };
+  let blobs = 0;
+  const revoked = [];
+  w.URL.createObjectURL = blob => (drawings.has(blob) ? 'blob:' + drawings.get(blob) + '#' + (++blobs)
+    : 'blob:supertonic-character-test');
+  w.URL.revokeObjectURL = url => { revoked.push(url); };
   const character = () => w.document.querySelector('[data-gnw-onair-character]');
   // jsdom has no layout: give the caption 268px and its keyword a 65px top, as on a 1920px screen.
   const layout = (name, value) => Object.defineProperty(w.HTMLElement.prototype, name, { configurable: true,
@@ -567,10 +578,17 @@ test('개미롱 jumps or cries while an index close, earnings or analyst keyword
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 150));
 
-  assert.deepEqual(shown, ['/character/fall.webp', '/character/rise.webp', '/character/rise.webp',
-    '/character/fall.webp', '(none)', '(none)',
-    '/character/rise.webp', '/character/fall.webp', '(none)', '/character/fall.webp', '/character/rise.webp', '(none)', '(none)'],
+  assert.deepEqual(shown.map(src => src.replace(/^blob:/, '').replace(/#\d+$/, '')),
+    ['/character/fall.webp', '/character/rise.webp', '/character/rise.webp',
+      '/character/fall.webp', '(none)', '(none)',
+      '/character/rise.webp', '/character/fall.webp', '(none)', '/character/fall.webp', '/character/rise.webp', '(none)', '(none)'],
     'index close by its last direction word; earnings 상회/하회; analyst 상향/하향 as captioned; oil, flat, 지표 and 외신 show nothing');
+  assert.deepEqual(characterFetches.sort(), ['/character/fall.webp', '/character/rise.webp'],
+    'rise and fall are downloaded once when the broadcast starts');
+  const played = shown.filter(src => src.startsWith('blob:/character/'));
+  assert.equal(played.length, 8);
+  assert.equal(new Set(played).size, 8, 'rise / fall play once and hold, so every item starts them over at a new address');
+  assert.ok(played.slice(0, -2).every(src => revoked.includes(src)), 'the old addresses are let go');
   assert.equal(character().getAttribute('aria-hidden'), 'true');
   assert.equal(w.document.documentElement.style.getPropertyValue('--gnw-onair-above-caption'),
     Math.round(268 - 65 + w.innerWidth * 0.004) + 'px', '개미롱 stands right above the keyword caption');
@@ -639,7 +657,8 @@ test('속보 개미롱 runs once on news read as breaking, then rise or fall fol
   await new Promise(resolve => setTimeout(resolve, 3050));
   assert.equal(visible(runner()), false, 'the runner plays once, about 3 seconds');
   assert.equal(visible(character()), true, 'then rise follows the 상회 keyword');
-  assert.equal(character().querySelector('img').getAttribute('src'), '/character/rise.webp');
+  assert.match(character().querySelector('img').getAttribute('src'), /^\/character\/rise\.webp\?play=\d+$/,
+    'without the downloaded drawing, a new address still starts rise from its first frame');
 
   enders[1]();
   await new Promise(resolve => setTimeout(resolve, 20));
