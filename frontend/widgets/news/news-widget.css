@@ -286,6 +286,13 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
   text-shadow:0 0.3vw 0.6vw rgba(0,0,0,.6);
   white-space:nowrap; overflow:visible; word-break:keep-all; padding:0.4vw 0; box-sizing:border-box;
 }
+.gnw-onair-breaking {
+  display:none; position:absolute; left:2.2vw; top:-1.6vw;
+  padding:0.35vw 2.2vw; background:#e11d2a; color:#fff;
+  font-size:2.6vw; line-height:1.15; font-weight:900; letter-spacing:0.02em;
+  transform:skewX(-14deg); box-shadow:0 0.3vw 0.8vw rgba(0,0,0,.55);
+}
+.gnw-onair-caption.is-breaking .gnw-onair-breaking { display:block; }
 .gnw-onair-caption.is-wrapped .gnw-onair-keyword {
   white-space:normal; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
 }
