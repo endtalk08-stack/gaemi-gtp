@@ -708,7 +708,13 @@
   //   자체 투자의견 (us_analyst_news.py) "목표주가 상향" / "투자의견 하향" -> rise / fall
   // 지표, 외신, 연준, 비트코인 and other news show nothing ("임금 상승 부담", "국채 금리 상승" are bad
   // news that say 상승). Keep the two file names so new drawings can replace them as they are.
-  const BROADCAST_CHARACTER_SRC = { rise: '/character/rise.webp', fall: '/character/fall.webp' };
+  // 일정 개미롱 (owner 2026-12-15): the own one-hour-ahead 일정 news for an economic release or an
+  // earnings report (us_econ_calendar.py upcoming_news: issues "22:30 발표 예정" / "발표 시간 미정")
+  // shows prayer.webp, praying, looping until that item ends. Alpaca 일정 news has an AI keyword
+  // as its issue instead, so it shows nothing.
+  const BROADCAST_CHARACTER_SRC = { rise: '/character/rise.webp', fall: '/character/fall.webp',
+    prayer: '/character/prayer.webp' };
+  const BROADCAST_SCHEDULE_ISSUE = /^(?:\d{1,2}:\d{2} 발표 예정|발표 시간 미정)$/;
   // us_market_ai.py assets that are stock indices (rates, dollar, gold, oil and bitcoin are not).
   const BROADCAST_CHARACTER_ASSETS = new Set(['nasdaq', 'sp500', 'dow', 'sox']);
   // The prompt makes the keyword end with the direction ("반도체주 반등으로 상승"), so the LAST
@@ -732,6 +738,10 @@
     }
     if (item?.source !== '개미지티피') return '';
     const category = LEGACY[item.category] || item.category || '';
+    if (category === '일정') {
+      const issues = Array.isArray(item.issues) ? item.issues : [];
+      return issues.some(issue => BROADCAST_SCHEDULE_ISSUE.test(cleanCaptionText(issue))) ? 'prayer' : '';
+    }
     // The keyword the caption shows, so the character always agrees with the words on screen.
     if (category === '실적') return lastBroadcastMove(broadcastCaption(item), BROADCAST_EARNINGS_WORDS);
     if (category === '투자의견') return lastBroadcastMove(broadcastCaption(item), BROADCAST_ANALYST_WORDS);

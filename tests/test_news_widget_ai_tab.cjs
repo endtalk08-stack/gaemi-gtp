@@ -1434,3 +1434,57 @@ test('the read-aloud caption adds a name only when the keyword does not already 
   root.querySelector('[data-gnw-broadcast]').click();
   assert.deepEqual(shown, ['비트코인, 44,000달러로 하락', '비트코인 ETF 자금 유입', '금 금리 인하 기대로 상승', 'TSLA 인도량 증가']);
 });
+
+test('개미롱 prays while one-hour-ahead economic release or earnings 일정 news is read', async (t) => {
+  const { root, w } = await widget(t);
+  const originalFetch = w.fetch;
+  w.fetch = async (url, options = {}) => {
+    if (url === 'http://127.0.0.1:7788/v1/health') return { ok: true, json: async () => ({ status: 'ok' }) };
+    if (url === 'http://127.0.0.1:7788/v1/tts') return { ok: true, blob: async () => new w.Blob(['RIFF'], { type: 'audio/wav' }) };
+    return originalFetch(url, options);
+  };
+  w.URL.createObjectURL = () => 'blob:supertonic-prayer-test';
+  w.URL.revokeObjectURL = () => {};
+  const character = () => w.document.querySelector('[data-gnw-onair-character]');
+  const shown = [];
+  w.Audio = class {
+    constructor(src) { this.src = src; this.listeners = {}; }
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+    play() {
+      const element = character();
+      shown.push(element?.classList.contains('is-visible')
+        ? element.querySelector('img').getAttribute('src') + ' ' + element.dataset.move : '(none)');
+      queueMicrotask(() => this.listeners.ended?.());
+      return Promise.resolve();
+    }
+    pause() {}
+  };
+  // Shaped like backend/us_econ_calendar.py upcoming_news() and the Alpaca 일정 export.
+  const row = (id, minute, extra) => ({ id, category: '일정', source: '개미지티피', summary: '', url: '',
+    published_at: '2026-12-06T05:' + minute + ':00Z', ...extra });
+  w.GaemiGTPUsNewsAi.newsItems = () => [];
+  w.GaemiGTPUsMacroNews.newsItems = () => [
+    row('own:nfp', '50', { title: '미국 비농업 고용은 22시 30분(한국시간)에 발표된다. 예상 9만, 이전 7만이다.',
+      tickers: [], markets: [], issues: ['22:30 발표 예정'], keyword: '비농업 고용 발표 예정' }),
+    row('own:crwd', '40', { title: '크라우드스트라이크는 오늘 22시 5분(한국시간) 장 후 실적을 발표할 예정이다.',
+      tickers: ['$CRWD'], markets: [], issues: ['22:05 발표 예정'], keyword: '실적 발표 예정' }),
+    row('own:orcl', '30', { title: '오라클은 오늘 장 마감 후(한국시간 내일 새벽) 실적을 발표할 예정이다.',
+      tickers: ['$ORCL'], markets: [], issues: ['발표 시간 미정'], keyword: '실적 발표 예정' }),
+    row('own:alpaca', '20', { title: '애플 개발자 행사', summary: '애플이 다음 주 개발자 행사를 연다.',
+      article_format: 'ai_body', tickers: ['$AAPL'], markets: [], issues: ['개발자 행사 예정'], keyword: '개발자 행사 예정' })
+  ];
+  root.querySelector('[data-gnw-settings-toggle]').click();
+  const mode = root.querySelector('[data-gnw-mode]');
+  mode.value = 'current';
+  mode.dispatchEvent(new w.Event('change', { bubbles: true }));
+  root.querySelector('[data-gnw-broadcast]').click();
+  await new Promise(resolve => setTimeout(resolve, 150));
+  root.querySelector('[data-gnw-broadcast]').click();
+  assert.deepEqual(shown, ['/character/prayer.webp prayer', '/character/prayer.webp prayer',
+    '/character/prayer.webp prayer', '(none)'],
+    'economic release and earnings 일정 news (time or 발표 시간 미정) pray; Alpaca 일정 shows nothing');
+  const css = read('frontend/widgets/news/news-widget.css');
+  assert.match(css, /\.gnw-onair-character\[data-move="prayer"\]\s*\{\s*aspect-ratio:768 \/ 880;\s*overflow:hidden;\s*\}/);
+  assert.match(css, /\.gnw-onair-character\[data-move="prayer"\] img\s*\{\s*height:auto;\s*aspect-ratio:3 \/ 4;\s*margin-top:-10\.81%;\s*\}/);
+  assert.ok(require('node:fs').statSync('frontend/character/prayer.webp').size > 0);
+});

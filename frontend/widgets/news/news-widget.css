@@ -306,6 +306,11 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 .gnw-onair-character.is-visible { opacity:1; transform:translate(-50%, 0); }
 .gnw-onair-character img { display:block; width:100%; height:100%; object-fit:contain; }
 
+/* 일정 개미롱: prayer.webp (768x1024) draws only in y 83..963, so the box shows that band at the
+   rise/fall height and keeps the same place right above the keyword caption. */
+.gnw-onair-character[data-move="prayer"] { aspect-ratio:768 / 880; overflow:hidden; }
+.gnw-onair-character[data-move="prayer"] img { height:auto; aspect-ratio:3 / 4; margin-top:-10.81%; }
+
 /* 속보 개미롱: breaking.webp (768x1024) draws only in y 245..753, so the box shows that band at the
    rise/fall height (36% of the screen) and the runner is not shrunk to half by the empty top and bottom.
    Same place as rise/fall: right above the keyword caption. */
