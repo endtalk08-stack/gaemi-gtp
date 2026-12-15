@@ -632,7 +632,10 @@ test('news widget selects and remembers an anchor voice for each news category',
       body: '시장 자체 분석 뉴스 내용입니다.', published_at: '2026-12-06T05:30:00Z' },
     { id: 'own:industry-anchor', category: 'ETF', source: '개미지티피',
       title: '업종 자체 분석 뉴스', summary: '업종 자체 분석 뉴스 내용입니다.',
-      body: '업종 자체 분석 뉴스 내용입니다.', published_at: '2026-12-06T05:31:00Z' }
+      body: '업종 자체 분석 뉴스 내용입니다.', published_at: '2026-12-06T05:31:00Z' },
+    { id: 'own:stock-anchor', category: '실적', source: '개미지티피', tickers: ['NVDA'],
+      title: '종목 자체 분석 뉴스', summary: '종목 자체 분석 뉴스 내용입니다.',
+      body: '종목 자체 분석 뉴스 내용입니다.', published_at: '2026-12-06T05:32:00Z' }
   ];
 
   mode.value = 'current';
@@ -657,7 +660,7 @@ test('news widget selects and remembers an anchor voice for each news category',
     'Fed news is not 속보: it uses the market anchor');
   const ownMarketCall = calls.find(call => /시장 자체 분석 뉴스/.test(call.text));
   const ownIndustryCall = calls.find(call => /업종 자체 분석 뉴스/.test(call.text));
-  const ownStockCall = calls.find(call => /심의한다는 소식/.test(call.text));
+  const ownStockCall = calls.find(call => /종목 자체 분석 뉴스/.test(call.text));
   assert.ok(ownMarketCall?.voice === 'M2' && ownMarketCall.text.startsWith('시장 뉴스입니다.'),
     'market category changes trigger the market announcement with its configured anchor');
   assert.ok(ownIndustryCall?.voice === 'F2' && ownIndustryCall.text.startsWith('업종 뉴스입니다.'),
