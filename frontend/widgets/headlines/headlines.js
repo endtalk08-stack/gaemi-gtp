@@ -201,7 +201,9 @@
 
   window.GaemiGTPHeadlines = {
     load, hasItems: () => items.length > 0, items: () => items.slice(),
-    securitiesItems: () => securities.slice()
+    securitiesItems: () => securities.slice(),
+    // The same one-line roller, for other caption widgets (일정 헤드라인).
+    createRoller
   };
   window.addEventListener('gaemi:widget-change', () => { if (host() && !items.length) load(); });
   setInterval(load, REFRESH);
