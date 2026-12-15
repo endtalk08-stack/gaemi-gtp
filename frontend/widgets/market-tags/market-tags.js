@@ -41,6 +41,44 @@
     return out;
   }
 
+  // Remarks (owner 2026-12-16): the market story is 지표발표 -> 발언 -> 마감시황.
+  // Only 외신 (FinancialJuice) rows the server's fixed rules labelled 정책 or 연준 (금리 tab)
+  // whose English title starts with Trump or a Fed official as the speaker ("Fed's Waller: ...").
+  // Other countries' and meeting news never match. The saved Korean keyword is shown; no new AI.
+  const REMARK_CATEGORIES = { '정책': '정책', '정책·규제': '정책', '정책·관세': '정책', '연준': '연준', '연준·금리': '연준' };
+  const REMARK_CARDS = {
+    '정책': ['qqq', 'spy', 'dia'],
+    '연준': ['qqq', 'spy', 'dia', 'us-2y', 'us-10y', 'dollar-index', 'usdkrw']
+  };
+  const MAX_REMARKS_PER_CARD = 3;
+  const TRUMP_SPEAKER = /^(?:(?:US|U\.S\.)\s+)?(?:President\s+)?(?:Donald\s+)?Trump\s*(?:\([^)]{0,40}\))?\s*:/i;
+  const FED_SPEAKER = new RegExp('^(?:(?:US\\s+)?Fed(?:eral Reserve)?(?:[\'’]s|\\s+(?:Chair(?:man)?|Vice Chair(?:man)?(?: for Supervision)?|Governor|President))?\\s+)?'
+    + '(?:Chair(?:man)?\\s+)?(?:[A-Z][a-z]+\\s+)?'
+    + '(?:Powell|Jefferson|Waller|Bowman|Cook|Barr|Miran|Williams|Goolsbee|Daly|Hammack|Logan|Musalem|Kashkari|Barkin|Bostic|Schmid|Collins|Harker|Paulson|Kugler)'
+    + '\\s*(?:\\([^)]{0,40}\\))?\\s*:');
+  function remarksByCard(rows, now = Date.now()) {
+    const out = {};
+    const fresh = (Array.isArray(rows) ? rows : [])
+      .filter(r => r && r.source === 'FinancialJuice' && REMARK_CATEGORIES[String(r.rule_category || '').trim()])
+      .filter(r => {
+        const title = String(r.title_en || '').trim();
+        const kind = REMARK_CATEGORIES[String(r.rule_category).trim()];
+        return kind === '정책' ? TRUMP_SPEAKER.test(title) : FED_SPEAKER.test(title) || TRUMP_SPEAKER.test(title);
+      })
+      .map(r => ({ r, t: Date.parse(r.published_at) }))
+      .filter(x => Number.isFinite(x.t) && now - x.t <= MAX_AGE_MS && now - x.t >= -300000)
+      .sort((a, b) => b.t - a.t);
+    for (const { r } of fresh) {
+      const tag = String((r.issues || [])[0] || r.keyword || '').replace(/^#+/, '').trim();
+      if (!tag) continue;
+      for (const id of REMARK_CARDS[REMARK_CATEGORIES[String(r.rule_category).trim()]]) {
+        const list = out[id] || (out[id] = []);
+        if (list.length < MAX_REMARKS_PER_CARD && !list.some(entry => entry.tag === tag)) list.push({ tag, at: r.published_at });
+      }
+    }
+    return out;
+  }
+
   // Market AI keywords (backend/us_market_ai.py -> /news/ai/us/market): same one-line rolling tags.
   const AI_CARDS = { nasdaq: 'qqq', sp500: 'spy', dow: 'dia', sox: 'sox', us10y: 'us-10y', dxy: 'dollar-index', gold: 'gold', wti: 'wti', usdkrw: 'usdkrw', btc: ['btc-usd', 'btc-krw'] };
   function aiTagsByCard(items, now = Date.now()) {
@@ -68,13 +106,14 @@
   }
 
   let macro = {};
+  let remarks = {};
   let ai = {};
   let pending = null;
   function paint() {
     document.querySelectorAll('.central-widget-card--kospi[data-central-widget-id]').forEach(card => {
       const id = card.dataset.centralWidgetId;
       let line = card.querySelector('[data-market-tags]');
-      const tags = [...(macro[id] || []), ...(ai[id] || [])];
+      const tags = [...(macro[id] || []), ...(remarks[id] || []), ...(ai[id] || [])];
       if (!tags.length) { line?.remove(); return; }
       if (!line) {
         line = document.createElement('div');
@@ -110,7 +149,7 @@
     const feed = window.GaemiGTPUsMacroNews;
     if (!feed?.load) return;
     const indicatorLoad = Promise.resolve().then(() => feed.load())
-      .then(rows => { macro = tagsByCard(rows); paint(); })
+      .then(rows => { macro = tagsByCard(rows); remarks = remarksByCard(rows); paint(); })
       .catch(() => {});
     const analysisLoad = loadAi().then(tags => { ai = tags; paint(); });
     pending = Promise.all([indicatorLoad, analysisLoad]).finally(() => { pending = null; });
@@ -121,5 +160,5 @@
   document.addEventListener('DOMContentLoaded', refresh);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
   window.setInterval(() => { if (!document.hidden) void refresh(); }, 60000);
-  window.GaemiGTPMarketTags = { refresh, paint, tagsByCard, aiTagsByCard };
+  window.GaemiGTPMarketTags = { refresh, paint, tagsByCard, remarksByCard, aiTagsByCard };
 }());

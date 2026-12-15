@@ -140,3 +140,49 @@ test('QQQ rotates its linked reason and every fresh indicator on the same line',
   assert.deepEqual(seen, new Set([...labels, '별도 상승 사유']));
   dom.window.close();
 });
+
+test('remarks: only Trump and Fed speakers from the 외신 정책 / 연준 rows, between 지표 and 마감시황', async () => {
+  const cardIds = ['qqq', 'spy', 'dia', 'us-10y', 'us-2y', 'dollar-index', 'usdkrw', 'gold'];
+  const cards = cardIds.map(id =>
+    '<div class="central-widget-card--kospi" data-central-widget-id="' + id + '"></div>').join('');
+  const dom = new JSDOM('<!doctype html><body>' + cards + '</body>', { runScripts: 'outside-only' });
+  const w = dom.window;
+  const now = Date.parse('2026-12-16T03:00:00Z');
+  w.Date.now = () => now;
+  w.setInterval = () => {};
+  const wire = (title_en, rule_category, keyword, minutesAgo) => ({
+    source: 'FinancialJuice', category: '속보', rule_category, title_en, keyword, issues: [keyword],
+    markets: [], published_at: new Date(now - minutesAgo * 60000).toISOString()
+  });
+  const rows = [
+    wire("Fed's Waller: Further rate cuts may not be needed", '연준', '월러 이사, 추가 금리인하 불필요', 5),
+    wire('Trump: Will raise tariffs on chips next month', '정책', '트럼프, 다음 달 반도체 관세 인상', 10),
+    wire('Fed Chair Powell: Inflation remains elevated', '연준', '파월 의장, 물가 여전히 높아', 20),
+    wire('US Treasury 10-year yield rises to 4.5%', '채권', '미 10년물 금리 4.5% 상승', 6),
+    wire('Senate passes funding bill', '정책', '상원 예산안 통과', 7),
+    wire("RBI's Malhotra: rate cut possible", '연준', '인도 중앙은행 금리인하 시사', 8),
+    wire("India's Modi: G20 agrees on trade", '정책', 'G20 무역 합의', 9),
+    wire('Fed Chair Powell Speech', '연준', '파월 연설', 11),
+    wire("Fed's Daly: Old remark", '연준', '데일리 오래된 발언', 25 * 60),
+    { source: '개미지티피', category: '지표', keyword: 'CPI 예상 상회', issues: ['CPI 예상 상회'],
+      markets: ['나스닥100'], published_at: new Date(now - 30 * 60000).toISOString() }
+  ];
+  w.GaemiGTPUsMacroNews = { load: async () => rows };
+  w.fetch = async () => ({ ok: true, json: async () => ({ ok: true, items: [{
+    asset: 'nasdaq', status: 'ok', generated_at: new Date(now - 3600000).toISOString(), keywords: ['매파 발언에 하락'] }] }) });
+  w.eval(read('frontend/widgets/market-tags/market-tags.js'));
+
+  const byCard = JSON.parse(JSON.stringify(w.GaemiGTPMarketTags.remarksByCard(rows, now)));
+  assert.deepEqual(byCard.qqq.map(e => e.tag), ['월러 이사, 추가 금리인하 불필요', '트럼프, 다음 달 반도체 관세 인상', '파월 의장, 물가 여전히 높아']);
+  assert.deepEqual(byCard.dia.map(e => e.tag), byCard.qqq.map(e => e.tag));
+  assert.deepEqual(byCard['us-10y'].map(e => e.tag), ['월러 이사, 추가 금리인하 불필요', '파월 의장, 물가 여전히 높아']);
+  assert.deepEqual(byCard.usdkrw.map(e => e.tag), byCard['us-10y'].map(e => e.tag));
+  assert.equal(byCard.gold, undefined);
+
+  await w.GaemiGTPMarketTags.refresh();
+  const line = w.document.querySelector('[data-central-widget-id="qqq"] .central-widget-card__market-tags');
+  assert.ok(line);
+  assert.equal(line.textContent,
+    ['CPI 예상 상회', '월러 이사, 추가 금리인하 불필요', '트럼프, 다음 달 반도체 관세 인상', '파월 의장, 물가 여전히 높아', '매파 발언에 하락'].join(' · '));
+  dom.window.close();
+});
