@@ -536,3 +536,49 @@ test('any FinancialJuice "Actual (Forecast, Previous)" release line is excluded 
   assert.equal(kept.length, retained.length);
   kept.forEach((title, index) => assert.ok(retained[index].startsWith(title), title));
 });
+
+test('headline ticker adds a name only when the keyword does not already carry it (comma, particle, bracket, middle, ticker)', async () => {
+  const stamp = seconds => new Date(Date.now() - seconds * 1000).toISOString();
+  const box = { classList: { add() {} }, querySelectorAll: () => [], querySelector: () => null, appendChild() {} };
+  const market = (keyword, extra, seconds) => ({ source: '개미지티피', category: '시장', keyword,
+    markets: ['비트코인'], ...extra, published_at: stamp(seconds) });
+  const stock = (keyword, symbol, extra, seconds) => ({ source: '개미지티피', category: '제품',
+    tickers: ['$' + symbol], keyword, ...extra, published_at: stamp(seconds) });
+  const window = {
+    addEventListener() {},
+    GaemiGTPNewsWidget: {
+      loadRelatedRankingNames: async () => {},
+      relatedStockName: symbol => ({ NVDA: '엔비디아', GOOGL: '알파벳', TSLA: '테슬라', INTC: '인텔' })[symbol] || ''
+    },
+    GaemiGTPUsMacroNews: { load: async () => {}, newsItems: () => [
+      market('비트코인, 44,000달러로 하락', {}, 1),
+      market('비트코인이 9일 만에 최저', {}, 2),
+      market('비트코인(BTC) 반등', {}, 3),
+      market('연말 매도에 비트코인 하락', {}, 4),
+      market('ETF 자금 유입', {}, 5),
+      market('나스닥100 사상 최고', { ai: { name: '나스닥' }, markets: ['나스닥100'] }, 6),
+      market('금리 인하 기대로 상승', { markets: ['금'] }, 7)
+    ] },
+    GaemiGTPUsNewsAi: { load: async () => {}, ownTag: () => '', newsItems: () => [
+      stock('Nvidia 신제품 공개', 'NVDA', { ai: { name: 'Nvidia' } }, 8),
+      stock('구글 클라우드 계약', 'GOOGL', {}, 9),
+      stock('TSLA 인도량 증가', 'TSLA', {}, 10),
+      stock('AMD와 공급 계약', 'INTC', {}, 11),
+      stock('엔비디아는 신고가', 'NVDA', {}, 12)
+    ] }
+  };
+  runInNewContext(readFileSync(new URL('../frontend/widgets/headlines/headlines.js', import.meta.url), 'utf8'), {
+    window, document: { readyState: 'loading', addEventListener() {}, querySelector: () => box,
+      createElement: () => ({ classList: { remove() {} }, scrollWidth: 0 }) },
+    fetch: async () => ({ ok: true, json: async () => ({ items: [] }) }),
+    requestAnimationFrame() {}, setInterval() {}, setTimeout() {}, clearTimeout() {}
+  });
+  await window.GaemiGTPHeadlines.load();
+  assert.deepEqual(Array.from(window.GaemiGTPHeadlines.items(), item => item.title), [
+    '비트코인, 44,000달러로 하락', '비트코인이 9일 만에 최저', '비트코인(BTC) 반등',
+    '연말 매도에 비트코인 하락', '비트코인 ETF 자금 유입', '나스닥100 사상 최고', '금 금리 인하 기대로 상승'
+  ]);
+  assert.deepEqual(Array.from(window.GaemiGTPHeadlines.securitiesItems(), item => item.title), [
+    'Nvidia 신제품 공개', '구글 클라우드 계약', 'TSLA 인도량 증가', '인텔 AMD와 공급 계약', '엔비디아는 신고가'
+  ]);
+});

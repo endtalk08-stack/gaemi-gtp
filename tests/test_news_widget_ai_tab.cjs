@@ -1391,3 +1391,46 @@ test('shared news data reads existing articles independently of the widget UI wi
   await Promise.resolve();
   w.close();
 });
+
+test('the read-aloud caption adds a name only when the keyword does not already carry it', async (t) => {
+  const { root, w } = await widget(t);
+  const originalFetch = w.fetch;
+  w.fetch = async (url, options = {}) => {
+    if (url === 'http://127.0.0.1:7788/v1/health') return { ok: true, json: async () => ({ status: 'ok' }) };
+    if (url === 'http://127.0.0.1:7788/v1/tts') return { ok: true, blob: async () => new w.Blob(['RIFF'], { type: 'audio/wav' }) };
+    return originalFetch(url, options);
+  };
+  w.URL.createObjectURL = () => 'blob:supertonic-caption-name-test';
+  w.URL.revokeObjectURL = () => {};
+  const shown = [];
+  w.Audio = class {
+    constructor(src) { this.src = src; this.listeners = {}; }
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+    play() {
+      const element = w.document.querySelector('[data-gnw-onair-caption]');
+      shown.push(element?.classList.contains('is-visible')
+        ? element.querySelector('[data-gnw-onair-keyword]').textContent : '(none)');
+      queueMicrotask(() => this.listeners.ended?.());
+      return Promise.resolve();
+    }
+    pause() {}
+  };
+  const own = (id, minute, extra) => ({ id: 'own:name-' + id, source: '개미지티피', title: '기사 ' + id,
+    summary: '기사 ' + id + ' 본문입니다.', published_at: `2026-12-06T05:${minute}:00Z`, ...extra });
+  w.GaemiGTPUsNewsAi.newsItems = () => [];
+  w.GaemiGTPUsMacroNews.newsItems = () => [
+    own('btc', '40', { category: '시장', markets: ['비트코인'], keyword: '비트코인, 44,000달러로 하락',
+      issues: ['비트코인, 44,000달러로 하락'] }),
+    own('etf', '30', { category: '시장', markets: ['비트코인'], keyword: 'ETF 자금 유입', issues: ['ETF 자금 유입'] }),
+    own('gold', '20', { category: '시장', markets: ['금'], keyword: '금리 인하 기대로 상승', issues: ['금리 인하 기대로 상승'] }),
+    own('tsla', '10', { category: '제품', tickers: ['$TSLA'], keyword: 'TSLA 인도량 증가', issues: ['TSLA 인도량 증가'] })
+  ];
+  root.querySelector('[data-gnw-settings-toggle]').click();
+  const mode = root.querySelector('[data-gnw-mode]');
+  mode.value = 'current';
+  mode.dispatchEvent(new w.Event('change', { bubbles: true }));
+  root.querySelector('[data-gnw-broadcast]').click();
+  await new Promise(resolve => setTimeout(resolve, 150));
+  root.querySelector('[data-gnw-broadcast]').click();
+  assert.deepEqual(shown, ['비트코인, 44,000달러로 하락', '비트코인 ETF 자금 유입', '금 금리 인하 기대로 상승', 'TSLA 인도량 증가']);
+});
