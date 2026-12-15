@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/test_edaily_kr_two_line_120b_20261215.py","request_id":"edailykr120b1215a","timeout":300}
