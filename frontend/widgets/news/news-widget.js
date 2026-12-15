@@ -1016,6 +1016,10 @@
   function relatedStockName(ticker) {
     const symbol = relatedSymbol(ticker);
     if (symbol === 'GOOGL' || symbol === 'ALPHABET' || symbol === 'GOOGLE') return '알파벳';
+    // Short names of the trading-value TOP100 / sector map (market-sidebar.js) come first,
+    // so news shows "메타" rather than the ranking's long "메타 플랫폼스(페이스북)".
+    const shortName = window.GaemiGTPTradingValueNames?.nameFor?.(symbol);
+    if (typeof shortName === 'string' && shortName.trim()) return shortName.trim();
     const aiName = ai()?.bySymbol?.().get(symbol)?.name;
     const name = relatedRankingNames.get(symbol) || (typeof aiName === 'string' && /[가-힣]/.test(aiName) ? aiName : '') ||
       (Object.prototype.hasOwnProperty.call(RELATED_STOCK_NAMES,symbol) ? RELATED_STOCK_NAMES[symbol] : '');

@@ -1170,6 +1170,19 @@ test('related stocks display Korean names with small tickers, retaining unknown 
   assert.equal(calls,1);
 });
 
+test('related stocks and news captions use the TOP100 short name before the long ranking name', async t=>{
+  const {w,root}=await widget(t);
+  const prior=w.fetch;
+  w.fetch=async (url,...args)=>url==='/market/us-top100'?{ok:true,json:async()=>({ok:true,captured_at:'2026-12-15T00:00:00Z',items:[{symbol:'META',name:'메타 플랫폼스(페이스북)'},{symbol:'XYZNEW',name:'테스트 종목 홀딩스'}]})}:prior(url,...args);
+  w.GaemiGTPTradingValueNames={nameFor:symbol=>({META:'메타'})[String(symbol).replace(/^\$/,'').toUpperCase()]||''};
+  w.GaemiGTPNewsWidget.setItems([{id:'short-names',title:'종목 뉴스',category:'종목',tickers:['$META','$XYZNEW'],published_at:'2026-12-15T00:00:00Z'}]);
+  root.querySelector('[data-gnw-open="short-names"]').click();
+  await new Promise(resolve=>setTimeout(resolve,20));
+  const names=[...root.querySelectorAll('.gnw-stock-item .gnw-stock-name')].map(el=>el.textContent);
+  assert.deepEqual(names,['메타','테스트 종목 홀딩스']);
+  assert.equal(w.GaemiGTPNewsWidget.relatedStockName('META'),'메타');
+});
+
 test('Alpaca news uses the same two-paragraph body and related-company intro layout', async t => {
   const id='macro:9876543210abcdef';
   const body='테스트 회사가 신제품을 공개했습니다.\n\n새 제품은 기존 서비스를 지원합니다.';
