@@ -280,9 +280,9 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
   --gnw-onair-size:6.77vw;
 }
 .gnw-onair-caption.is-visible { opacity:1; transform:none; }
-/* Keyword in the site's own dark-theme text color (theme.css .dark --gtp-text), softer than pure white (owner 2026-12-15). */
+/* Keyword in the site's dark-theme second text color (theme.css .dark --gtp-text-2), a little grey (owner 2026-12-15). */
 .gnw-onair-keyword {
-  width:100%; color:#e4e4e7; font-size:var(--gnw-onair-size); line-height:1.12; font-weight:900;
+  width:100%; color:#c4c4cc; font-size:var(--gnw-onair-size); line-height:1.12; font-weight:900;
   letter-spacing:-0.02em; -webkit-text-stroke:0.75vw #000; paint-order:stroke fill;
   text-shadow:0 0.3vw 0.6vw rgba(0,0,0,.6);
   white-space:nowrap; overflow:visible; word-break:keep-all; padding:0.4vw 0; box-sizing:border-box;
