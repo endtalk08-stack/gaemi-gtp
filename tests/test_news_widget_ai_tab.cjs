@@ -560,7 +560,7 @@ test('the diagonal 속보 tag shows only on news read as breaking, not on the re
   root.querySelector('[data-gnw-broadcast]').click();
 });
 
-test('개미롱 jumps or cries at the top while a stock article is read, by the panel\'s rate for that stock', async (t) => {
+test('개미롱 jumps or cries while an index close, earnings or analyst keyword says up or down', async (t) => {
   const { root, w } = await widget(t);
   const originalFetch = w.fetch;
   w.fetch = async (url, options = {}) => {
@@ -570,9 +570,6 @@ test('개미롱 jumps or cries at the top while a stock article is read, by the 
   };
   w.URL.createObjectURL = () => 'blob:supertonic-character-test';
   w.URL.revokeObjectURL = () => {};
-  const rates = { NVDA: 3.2, MU: -2.996, AAPL: 2.99, AMD: -4.1 };   // TSLA: the panel has no rate
-  const asked = [];
-  w.GaemiGTPMarketSidebar = { changeFor: symbol => { asked.push(symbol); return symbol in rates ? rates[symbol] : null; } };
   const character = () => w.document.querySelector('[data-gnw-onair-character]');
   const shown = [];
   let holdLast = null;
@@ -582,25 +579,41 @@ test('개미롱 jumps or cries at the top while a stock article is read, by the 
     play() {
       const element = character();
       shown.push(element?.classList.contains('is-visible') ? element.querySelector('img').getAttribute('src') : '(none)');
-      if (shown.length === 6) holdLast = this.listeners.ended;
+      if (shown.length === 13) holdLast = this.listeners.ended;
       else queueMicrotask(() => this.listeners.ended?.());
       return Promise.resolve();
     }
     pause() {}
   };
-  const own = (id, ticker, minute) => ({ id: 'own:character-' + id, category: '실적', source: '개미지티피',
-    title: id, summary: id + ' 실적이 나왔어요.', tickers: [ticker], issues: [id + ' 실적'],
-    published_at: '2026-12-06T05:' + minute + ':00Z' });
-  w.GaemiGTPUsNewsAi.newsItems = () => [];
+  // Shaped like us-news-ai.js marketNewsItems(): the keyword comes as '#…' in issues.
+  const close = (asset, name, keyword, line, minute) => ({
+    id: 'ai:market:' + asset, category: '지수', title: line, summary: line, body: line,
+    source: '개미지티피', published_at: '2026-12-06T05:' + minute + ':00Z', tickers: [], markets: [name],
+    issues: keyword ? ['#' + keyword] : [], industries: [],
+    ai: { market: true, asset, name, story: { type: 'market', lines: [line] } } });
+  w.GaemiGTPUsNewsAi.newsItems = () => [
+    close('nasdaq', '나스닥', 'AI 불안과 연준 고위 인사 매파 발언으로 하락',
+      '나스닥은 AI 불안과 연준 고위 인사 매파 발언으로 하락했다.', '50'),
+    close('sox', '필라델피아 반도체', '반도체주 반등으로 상승', '필라델피아 반도체 지수는 반도체주 반등으로 상승했다.', '45'),
+    close('sp500', 'S&P 500', '중동 긴장 완화 기대와 유가 급락으로 상승', 'S&P 500은 유가 급락으로 상승했다.', '40'),
+    close('dow', '다우존스', '', '다우존스는 금리 부담에 떨어졌다.', '35'),
+    close('wti', 'WTI', '중동 긴장으로 상승', 'WTI는 중동 긴장으로 상승했다.', '30'),
+    close('nasdaq2', '나스닥', '혼조', '나스닥은 혼조로 마감했다.', '25'),
+  ];
+  const own = (id, category, issues, keyword, minute, extra = {}) => ({
+    id, category, source: '개미지티피', title: id, summary: id + ' 주가가 급등했다.', tickers: ['$NVDA'],
+    issues, keyword, published_at: '2026-12-06T05:' + minute + ':00Z', ...extra });
   w.GaemiGTPUsMacroNews.newsItems = () => [
-    own('up', '$NVDA', '50'),
-    own('down', '$MU', '40'),
-    own('small', '$AAPL', '30'),
-    own('norate', '$TSLA', '20'),
-    { id: 'own:character-market', category: '지표', source: '개미지티피', title: 'CPI 발표',
-      summary: 'CPI가 예상보다 높았어요.', markets: ['나스닥100'], tickers: ['QQQ'], issues: ['CPI 예상 상회'],
-      published_at: '2026-12-06T05:10:00Z' },
-    own('down-big', '$AMD', '00'),
+    own('earn-beat', '실적', ['EPS 예상치 12.3% 상회'], '실적 서프라이즈', '20'),
+    own('earn-miss', '실적', ['매출 예상치 2.1% 하회'], '실적 쇼크', '18'),
+    own('earn-flat', '실적', ['EPS 예상치 부합'], '실적 부합', '16'),
+    own('pt-cut', '투자의견', ['목표주가하향'], '목표가 하향', '14'),
+    // The caption picks 투자의견상향 first (us-news-ai.js ownTag), so the character follows it.
+    own('rating-up', '투자의견', ['투자의견상향', '목표주가하향'], '투자의견 상향', '12'),
+    own('wage', '지표', ['임금 상승 부담'], '임금 상승 부담', '10', { tickers: [] }),
+    { id: 'wire:pt', category: '속보', source: 'FinancialJuice', title: 'Needham raises NVDA PT',
+      summary: '', tickers: ['$NVDA'], issues: ['목표가 상향'], keyword: '목표가 상향',
+      published_at: '2026-12-06T05:08:00Z' },
   ];
 
   root.querySelector('[data-gnw-settings-toggle]').click();
@@ -610,11 +623,11 @@ test('개미롱 jumps or cries at the top while a stock article is read, by the 
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 150));
 
-  assert.deepEqual(shown, ['/character/rise.webp', '/character/fall.webp', '(none)', '(none)', '(none)', '/character/fall.webp'],
-    '+3% or more: rise, -3% or less: fall (the 업종맵 darkest tile, rounded to 0.01); under 3%, no rate and market news show nothing');
-  assert.ok(!asked.includes('QQQ'), 'market news never asks for a stock rate');
+  assert.deepEqual(shown, ['/character/fall.webp', '/character/rise.webp', '/character/rise.webp',
+    '/character/fall.webp', '(none)', '(none)',
+    '/character/rise.webp', '/character/fall.webp', '(none)', '/character/fall.webp', '/character/rise.webp', '(none)', '(none)'],
+    'index close by its last direction word; earnings 상회/하회; analyst 상향/하향 as captioned; oil, flat, 지표 and 외신 show nothing');
   assert.equal(character().getAttribute('aria-hidden'), 'true');
-  assert.ok(character().classList.contains('is-visible'), 'the character stays while the article is read');
   holdLast();
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(character().classList.contains('is-visible'), false, 'the character goes when reading ends');

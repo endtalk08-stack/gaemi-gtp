@@ -1279,18 +1279,6 @@
     // Old callers asked for a tab; the sidebar has none now.
     const selectTab = () => false;
     window.GaemiGTPMarketSidebar.refreshLiveQuotes = refreshOnReturn;
-    // Today's change (%) this panel holds for one stock: the live TOP20 ranking feed first,
-    // then the 업종맵 stock feed. null when neither has a rate (other TOP100 stocks, socket closed).
-    window.GaemiGTPMarketSidebar.changeFor = (symbol) => {
-      const key = industrySymbol(symbol);
-      if (!key) return null;
-      const now = Date.now();
-      const live = liveQuotes.find((quote) => industrySymbol(quote.symbol) === key
-        && freshQuote(quote, now) && Number.isFinite(quote.change_pct));
-      if (live) return live.change_pct;
-      const industry = industryQuoteFor(key);
-      return industry && Number.isFinite(industry.change_pct) ? industry.change_pct : null;
-    };
     window.GaemiGTPMarketSidebar.syncIndustryLayout = syncIndustryTabLayout;
     window.GaemiGTPMarketSidebar.selectTab = selectTab;
     window.GaemiGTPMarketSidebar.selectIndustryTab = () => selectTab('industry');
