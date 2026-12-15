@@ -1034,3 +1034,19 @@ test('only semiconductor and technology fill their existing grids column-first',
   }
   assert.ok(sidebarSource.includes("['theme_semiconductors', 'information_technology'].includes(row.dataset.industrySectorKey)"));
 });
+
+
+test('sector tiles show a larger change without changing tile height', () => {
+  const css = fs.readFileSync('frontend/widgets/industry/industry-widget.css', 'utf8');
+  const rules = css.slice(css.indexOf('/* Owner 2026-12-15: sector tiles show their change much larger.'));
+  assert.ok(rules.length > 0);
+  // Desktop: 4px padding + 16px name + 24px change + 4px padding = the existing 48px tile.
+  assert.match(rules, /@media \(min-width: 768px\) \{\s*@container \(min-width: 700px\) \{\s*#marketIndustryMap\.industry-map-list \.industry-map-row \.industry-map-sector \{\s*grid-template-rows: 16px 24px;\s*row-gap: 0;/);
+  assert.match(rules, /\.industry-map-sector-change \{\s*font-size: 24px;\s*line-height: 24px;\s*padding-block: 0;/);
+  // Phone: 8px padding + 20px line + 8px padding = the existing 36px bar.
+  assert.match(rules, /@media \(max-width: 767px\) \{\s*#marketIndustryMap\.industry-map-list \.industry-map-row \.industry-map-sector-change \{\s*font-size: 20px;\s*line-height: 20px;\s*padding-block: 0;/);
+  // Only the change grows: the sector name and stock tiles are untouched here.
+  assert.ok(!/industry-map-sector-name|industry-map-stock/.test(rules));
+  assert.match(css, /#marketIndustryMap\.industry-map-list \.industry-map-row \.industry-map-sector \{\s*display: grid;[\s\S]*?min-height: 48px;\s*padding: 4px 8px;/);
+  assert.match(css, /min-height: 36px;\s*padding: 8px 12px;/);
+});

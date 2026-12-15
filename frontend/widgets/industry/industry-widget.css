@@ -264,3 +264,30 @@
     touch-action: pan-y;
   }
 }
+
+/* Owner 2026-12-15: sector tiles show their change much larger. Only the change grows;
+   the sector name, stock tiles and every tile height stay the same.
+   Desktop (map at least 700px wide): 16px -> 24px. The 48px tile keeps its height
+   (4px padding + 16px name row + 24px change row + 4px padding). */
+@media (min-width: 768px) {
+  @container (min-width: 700px) {
+    #marketIndustryMap.industry-map-list .industry-map-row .industry-map-sector {
+      grid-template-rows: 16px 24px;
+      row-gap: 0;
+    }
+    #marketIndustryMap.industry-map-list .industry-map-row .industry-map-sector-change {
+      font-size: 24px;
+      line-height: 24px;
+      padding-block: 0;
+    }
+  }
+}
+/* Phone: 15px -> 20px on the one-line sector bar, still 36px high
+   (8px padding + 20px line + 8px padding). */
+@media (max-width: 767px) {
+  #marketIndustryMap.industry-map-list .industry-map-row .industry-map-sector-change {
+    font-size: 20px;
+    line-height: 20px;
+    padding-block: 0;
+  }
+}
