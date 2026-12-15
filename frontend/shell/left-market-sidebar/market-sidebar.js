@@ -65,6 +65,15 @@
       || String(item?.name || '');
   }
 
+  // News (관련 종목, headlines, broadcast caption) uses the same short names.
+  function tradingValueShortName(symbol) {
+    const ticker = canonicalCompanyTicker(String(symbol || '').trim().replace(/^\$/, ''));
+    if (!ticker) return '';
+    return TRADING_VALUE_DISPLAY_NAMES[ticker]
+      || TRADING_VALUE_DISPLAY_NAMES[ticker.replace('.', '')] || '';
+  }
+  window.GaemiGTPTradingValueNames = Object.freeze({ nameFor: tradingValueShortName });
+
   function collapseAlphabetShareClasses(rows) {
     const output = [];
     const positions = new Map();

@@ -316,7 +316,7 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
   industryTab.addEventListener('click', () => showWidget(false, true));
   valueTab.addEventListener('click', () => showWidget(true, false));
   return {
-    list, industryMap, industrySlot, rankingSection,
+    window, list, industryMap, industrySlot, rankingSection,
     realtimeTab, industryTab, valueTab, gainTab, lossTab, calls, storage, logoImages, sockets,
     industryQuotes(items) { sockets.at(-1).onmessage({ data: JSON.stringify({ type: 'industry-quotes', items }) }); },
     marketEtfQuotes(items) { sockets.at(-1).onmessage({ data: JSON.stringify({ type: 'market-etf-quotes', items }) }); },
@@ -397,6 +397,17 @@ test('trading-value display alias map covers 100 distinct ticker symbols', () =>
   const symbols = [...block[1].matchAll(/(?:^|,)\s*([A-Z0-9]+):\s*'/g)].map(match => match[1]);
   assert.equal(symbols.length, 100);
   assert.equal(new Set(symbols).size, 100);
+});
+
+test('news reads the same TOP100 short names by ticker', () => {
+  const app = setup();
+  const names = app.window.GaemiGTPTradingValueNames;
+  assert.equal(names.nameFor('META'), '메타');
+  assert.equal(names.nameFor('$META'), '메타');
+  assert.equal(names.nameFor('PANW'), '팔로알토');
+  assert.equal(names.nameFor('GOOG'), '알파벳');
+  assert.equal(names.nameFor('BRK.B'), '버크셔');
+  assert.equal(names.nameFor('ZZZZ'), '', 'stocks outside the list keep their existing names');
 });
 
 test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never TOP20', async () => {
