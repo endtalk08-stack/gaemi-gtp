@@ -61,7 +61,7 @@ class MarketAiTests(unittest.TestCase):
         self.assertTrue(m.polite(good) and not m.polite(banmal))
 
     def test_no_publish_run_when_us_market_is_closed(self):
-        from backend.us_news_ai_daily import us_trading_day
+        from backend.us_news_shared import us_trading_day
         sat = dt.datetime(2026, 12, 5, 16, 10, tzinfo=dt.timezone.utc)   # KST Sun 01:10 = New York Saturday
         fri_close = dt.datetime(2026, 12, 4, 22, 10, tzinfo=dt.timezone.utc)   # KST Sat 07:10 = New York Friday
         self.assertIsNone(us_trading_day(sat))
