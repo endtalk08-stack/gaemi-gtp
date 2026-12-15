@@ -234,6 +234,65 @@ case "$action" in
     [[ "$(systemctl is-active gaemigtp-news.service || true)" == inactive ]] || fail "news_worker_changed"
     echo ALPACA_PRICE_REMOVE_PASS_NEWS_AND_CREDENTIALS_PRESERVED
     ;;
+  remove-us-market-close)
+    # One-time removal of the October 2026 120b close-report files (never in git).
+    # The live close report is backend/us_market_ai.py and is never touched here.
+    [[ $# == 0 ]] || fail "unexpected_arguments"
+    exec 8>/run/lock/gaemi-gateway.lock
+    flock -n 8 || fail "concurrent_operation"
+    [[ -f "$app/backend/us_market_ai.py" ]] || fail "market_ai_missing_abort"
+    refs=$(grep -ls 'market_close' /etc/systemd/system/gaemigtp-*.service /etc/systemd/system/gaemigtp-*.timer 2>/dev/null || true)
+    [[ -z "$refs" ]] || fail "close_files_referenced_by_systemd_abort:$refs"
+    cron_refs=$(grep -ls 'market_close' /etc/crontab /etc/cron.d/* /var/spool/cron/crontabs/* 2>/dev/null || true)
+    [[ -z "$cron_refs" ]] || fail "close_files_referenced_by_cron_abort:$cron_refs"
+    pgrep -f 'python[^ ]* .*market_close' >/dev/null 2>&1 && fail "close_files_in_use_abort"
+    grep -q 'market_close' "$app/backend/us_market_ai.py" && fail "market_ai_uses_close_files_abort"
+    close_files=(
+      backend/services/us_market_close.py
+      backend/services/us_market_close.py.bak-prompt-20261020
+      backend/services/us_market_close.py.before-naver-raw-fix
+      backend/services/us_market_close.py.before-selection-20261020
+      backend/services/us_market_close_brief.py
+      backend/services/us_market_close_news.py
+      backend/services/us_market_close_runtime.py
+      backend/us_market_close_job.py
+      tests/test_us_market_close_brief.py
+      tests/test_us_market_close_news.py
+    )
+    present=()
+    for f in "${close_files[@]}"; do
+      if [[ -e "$app/$f" || -L "$app/$f" ]]; then
+        [[ -f "$app/$f" && ! -L "$app/$f" ]] || fail "unexpected_close_file_type"
+        present+=("$f")
+      fi
+    done
+    for c in "$app"/backend/services/__pycache__/us_market_close*.pyc "$app"/backend/__pycache__/us_market_close_job*.pyc "$app"/tests/__pycache__/test_us_market_close*.pyc; do
+      [[ -e "$c" || -L "$c" ]] || continue
+      [[ -f "$c" && ! -L "$c" ]] || fail "unexpected_close_cache_type"
+      present+=("${c#"$app"/}")
+    done
+    if (( ${#present[@]} == 0 )); then
+      echo GAEMI_CLOSE_FILES_ALREADY_ABSENT
+      exit 0
+    fi
+    stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    install -d -o root -g root -m 0700 /var/backups/gaemi-gateway
+    backup="/var/backups/gaemi-gateway/us-market-close-$stamp.tar.gz"
+    tar -C "$app" -czf "$backup" -- "${present[@]}"
+    chmod 0600 "$backup"
+    [[ "$(tar -tzf "$backup" | wc -l)" == "${#present[@]}" ]] || fail "backup_incomplete_abort"
+    for f in "${present[@]}"; do
+      rm -- "$app/$f"
+      echo "GAEMI_CLOSE_FILE_REMOVED=$f"
+    done
+    for f in "${close_files[@]}"; do
+      [[ ! -e "$app/$f" && ! -L "$app/$f" ]] || fail "close_file_still_present"
+    done
+    [[ -f "$app/backend/us_market_ai.py" ]] || fail "market_ai_changed"
+    echo "GAEMI_CLOSE_FILES_BACKUP=$backup"
+    echo "GAEMI_CLOSE_FILES_REMOVED_COUNT=${#present[@]}"
+    echo GAEMI_MARKET_AI_PRESERVED
+    ;;
   status)
     [[ $# == 0 ]] || fail "unexpected_arguments"
     systemctl --no-pager --plain status gaemigtp-news.service --lines=3 || true
