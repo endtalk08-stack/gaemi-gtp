@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"ops/systemd/gaemigtp-us-reuters-own-news.timer","target":"ops/systemd/gaemigtp-us-reuters-own-news.timer"}
+{"operation":"status"}
