@@ -1038,7 +1038,7 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
     if (parsed.pathname.endsWith('/candles')) {
       if (parsed.searchParams.has('startTime')) {
         const sessionStart = Number(parsed.searchParams.get('startTime')) + 300000;
-        const dailyOpen = sessionStart === Date.UTC(2026, 6, 13, 22) ? '700' : sessionStart >= Date.UTC(2026, 11, 10, 23) ? '600' : '500';
+        const dailyOpen = sessionStart === Date.UTC(2026, 6, 13, 20) ? '700' : sessionStart >= Date.UTC(2026, 11, 10, 21) ? '600' : '500';
         return {
           ok: true,
           json: async () => ({ code: '00000', data: [[String(sessionStart), dailyOpen, dailyOpen, dailyOpen, dailyOpen, '0', '0']] })
@@ -1095,10 +1095,13 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
   const candleRequests = () => requests.filter(url => url.pathname.endsWith('/candles') && !url.searchParams.has('startTime'));
   const dailyOpenRequests = () => requests.filter(url => url.pathname.endsWith('/candles') && url.searchParams.has('startTime'));
   assert.equal(candleRequests().length, 2);
-  assert.equal(dailyOpenRequests().length, 2, 'both symbols load their active exchange-session open candle');
+  assert.equal(dailyOpenRequests().length, 2, 'both symbols load their daily-change baseline candle');
   for (const url of dailyOpenRequests()) {
     assert.equal(url.searchParams.get('granularity'), '5m');
-    assert.equal(Number(url.searchParams.get('startTime')) + 300000, Date.UTC(2026, 11, 9, 23), 'before 08:00 KST, both active winter sessions began at the previous 08:00 KST boundary');
+    const expected = url.searchParams.get('symbol') === 'NDX100USDT'
+      ? Date.UTC(2026, 11, 9, 21) // Nasdaq: previous CME settlement, 16:00 New York (06:00 KST).
+      : Date.UTC(2026, 11, 9, 23); // SK Hynix: previous 08:00 KST session open.
+    assert.equal(Number(url.searchParams.get('startTime')) + 300000, expected);
     assert.equal(url.searchParams.get('productType'), 'USDT-FUTURES');
   }
   for (const url of candleRequests()) {
@@ -1171,10 +1174,11 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
   fallback.fn();
   await new Promise(resolve => setImmediate(resolve));
   assert.ok(dailyOpenRequests().length > beforeReset, 'the daily baseline is fetched again at 08:00 KST');
-  assert.equal(nasdaq.querySelector('[data-perp-change]').textContent, '-16.83%', 'Nasdaq percentage resets against the winter reset candle at 08:00 KST');
+  assert.equal(nasdaq.querySelector('[data-perp-change]').textContent, '-16.83%', 'at 08:00 KST (18:00 New York) Nasdaq switches to the 16:00 New York settlement candle of the day that just closed');
   assert.equal(skhynix.querySelector('[data-perp-change]').textContent, '-73.33%', 'SK Hynix percentage resets against the winter reset candle at 08:00 KST');
 
-  // During US DST Nasdaq resets at 07:00 KST; SK Hynix remains at 08:00 KST.
+  // During US DST Nasdaq switches at 07:00 KST; SK Hynix remains at 08:00 KST.
+  // 2026-07-13 is a Monday: before 18:00 New York the Sunday-evening session still uses Friday's settlement.
   const beforeSummer = dailyOpenRequests().length;
   w.Date.now = () => Date.UTC(2026, 6, 13, 21, 59); // 2026-07-14 06:59 KST.
   fallback.fn();
@@ -1182,8 +1186,10 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
   const preReset = dailyOpenRequests().slice(beforeSummer);
   assert.equal(preReset.length, 2);
   for (const url of preReset) {
-    const hour = url.searchParams.get('symbol') === 'SKHYNIXUSDT' ? 23 : 22;
-    assert.equal(Number(url.searchParams.get('startTime')) + 300000, Date.UTC(2026, 6, 12, hour));
+    const expected = url.searchParams.get('symbol') === 'SKHYNIXUSDT'
+      ? Date.UTC(2026, 6, 12, 23)
+      : Date.UTC(2026, 6, 10, 20); // Friday 16:00 EDT settlement.
+    assert.equal(Number(url.searchParams.get('startTime')) + 300000, expected);
   }
   const beforeResetAtSeven = dailyOpenRequests().length;
   w.Date.now = () => Date.UTC(2026, 6, 13, 22); // 2026-07-14 07:00 KST.
@@ -1193,7 +1199,7 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
   assert.equal(resetAtSeven.length, 1);
   assert.equal(resetAtSeven[0].searchParams.get('symbol'), 'NDX100USDT');
   for (const url of resetAtSeven) {
-    assert.equal(Number(url.searchParams.get('startTime')) + 300000, Date.UTC(2026, 6, 13, 22));
+    assert.equal(Number(url.searchParams.get('startTime')) + 300000, Date.UTC(2026, 6, 13, 20), 'Monday 16:00 EDT settlement');
   }
   w.Date.now = () => Date.UTC(2026, 6, 13, 23);
   fallback.fn();
