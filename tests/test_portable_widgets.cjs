@@ -172,7 +172,7 @@ test('plugin widgets add to their designated slots without switching away from t
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /catalog\.js\?v=20261212-bitget-perps-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
-  assert.match(html, /widget-dock\.js\?v=20261214-index-names-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261216-btc-usd-korean-name-v1/);
   assert.match(html, /widget-dock\.css\?v=20261216-market-card-text-21-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
@@ -457,7 +457,7 @@ test('daily TradingView chart hides its top-left legend while preserving chart c
   assert.match(mount, /allow_symbol_change:\s*true/);
   assert.doesNotMatch(mount, /fetch\s*\(|\/market\/nas100-chart-quote/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /widget-dock\.js\?v=20261214-index-names-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261216-btc-usd-korean-name-v1/);
 });
 
 
@@ -509,7 +509,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   assert.match(marketSidebar, /const rankingVisible = /);
   assert.match(html, /market-sidebar\.css\?v=20261215-quote-text-size-v1/);
   assert.match(html, /market-sidebar\.js\?v=20261215-industry-no-flash-v1/);
-  assert.match(html, /widget-dock\.js\?v=20261214-index-names-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261216-btc-usd-korean-name-v1/);
   secondDom.window.close();
 });
 
@@ -1270,4 +1270,12 @@ test('market card names and changes use the headline size on PC, prices keep the
   assert.doesNotMatch(block, /portable-widget-slot="right"/, 'right panel unchanged');
   assert.doesNotMatch(block, /--gtp-quote-size:/, 'shared quote size is not changed');
   assert.doesNotMatch(block, /market-tags\][^{]*\{[^}]*font-size/, 'keyword lines keep their size');
+});
+
+test('the BTC/USD market card is titled 비트코인 USD (owner 2026-12-16)', () => {
+  const js = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js', 'utf8');
+  assert.match(js, /'btc-usd': '비트코인 USD'/);
+  assert.match(js, /'btc-krw': 'BTC\/KRW'/, 'the KRW card keeps its name');
+  const catalog = readFileSync('frontend/widgets/catalog/catalog.js', 'utf8');
+  assert.match(catalog, /'btc-usd': \{ title: 'BTC\/USD'/, 'the widget list name is unchanged');
 });
