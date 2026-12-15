@@ -9,7 +9,8 @@ def clean(s):
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", s or ""))).strip()
 st, fin, raw = fetch("https://www.edaily.co.kr/rss")
 body = raw.decode("utf-8", "replace")
-feeds = sorted(set(re.findall(r"https?://rss\.edaily\.co\.kr/[\w\-]+\.xml", body)))
+print("RSS_LINKS=" + json.dumps(sorted(set(re.findall(r"""(?:href|value|data-url)=["\']([^"\']*(?:rss|xml)[^"\']*)""", body, re.I)))[:120], ensure_ascii=False), flush=True)
+feeds = sorted(set(re.findall(r"https?://rss\.edaily\.co\.kr/[\w\-]+\.xml", body)) | {"http://rss.edaily.co.kr/stock_news.xml"})
 labels = {}
 for m in re.finditer(r'(?is)>([^<>]{1,30})</[^>]+>\s*(?:<[^>]+>\s*){0,6}[^<]*?(https?://rss\.edaily\.co\.kr/[\w\-]+\.xml)', body):
     labels.setdefault(m.group(2), clean(m.group(1)))
