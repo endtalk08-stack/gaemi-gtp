@@ -173,7 +173,7 @@ test('plugin widgets add to their designated slots without switching away from t
   assert.match(html, /catalog\.js\?v=20261216-schedule-caption-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
   assert.match(html, /widget-dock\.js\?v=20261216-schedule-caption-v1/);
-  assert.match(html, /widget-dock\.css\?v=20261216-market-card-text-21-v1/);
+  assert.match(html, /widget-dock\.css\?v=20261216-nasdaq-perp-text-21-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -1238,6 +1238,13 @@ test('quote names, prices and changes share one size and weight (owner 2026-12-1
   assert.doesNotMatch(dock.slice(dock.lastIndexOf('Owner 2026-12-15'), dock.indexOf('민재 2026-12-16: on PC, market cards')), /market-tags|__krw|__unit/, 'keyword, KRW and unit lines keep their own size');
   const map = readFileSync('frontend/shell/left-market-sidebar/market-sidebar.css', 'utf8');
   assert.match(map, /#marketIndustryMap \.industry-map-sector-change \{\s*font-size: var\(--gtp-quote-size\);\s*font-weight: var\(--gtp-quote-weight\);/);
+});
+
+test('Nasdaq-100 futures widget name and change use the 21px headline size on PC (민재 2026-12-16)', () => {
+  const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
+  const block = css.slice(css.indexOf('민재 2026-12-16: on PC the Nasdaq-100 futures widget'));
+  assert.match(block, /@media \(min-width: 768px\) \{\s*\.gtp-perp-widget--large \.gtp-perp-widget__heading,\s*\.gtp-perp-widget--large \.gtp-perp-widget__change \{\s*font-size: 21px;\s*line-height: 24px;/);
+  assert.doesNotMatch(block, /__price|__unit|--mini/, 'price, unit and the SK Hynix mini widget keep their size');
 });
 
 test('market cards in the left sidebar take the full width with the Bitcoin look (owner 2026-12-15)', () => {

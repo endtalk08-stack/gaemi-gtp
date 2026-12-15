@@ -967,3 +967,14 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
   #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:is([data-central-widget-id="us-2y"], [data-central-widget-id="us-10y"]) .central-widget-card__kospi-body,
   #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:is([data-central-widget-id="us-2y"], [data-central-widget-id="us-10y"]) > [data-market-tags] { margin-top: 0; }
 }
+
+/* 민재 2026-12-16: on PC the Nasdaq-100 futures widget shows its name and change
+   at the headline caption size (21px), like the market cards. The price and the
+   USDT unit keep their size, phones and the SK Hynix mini widget are unchanged. */
+@media (min-width: 768px) {
+  .gtp-perp-widget--large .gtp-perp-widget__heading,
+  .gtp-perp-widget--large .gtp-perp-widget__change {
+    font-size: 21px;
+    line-height: 24px;
+  }
+}
