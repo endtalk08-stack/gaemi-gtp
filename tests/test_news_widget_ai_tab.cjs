@@ -480,6 +480,64 @@ test('a big one-line headline caption shows only while each article is read alou
   assert.equal(caption().classList.contains('is-visible'), false);
 });
 
+test('a long caption shrinks its letters to stay on one line, a short one keeps the big size', async (t) => {
+  const { root, w } = await widget(t);
+  const originalFetch = w.fetch;
+  w.fetch = async (url, options = {}) => {
+    if (url === 'http://127.0.0.1:7788/v1/health') return { ok: true, json: async () => ({ status: 'ok' }) };
+    if (url === 'http://127.0.0.1:7788/v1/tts') return { ok: true, blob: async () => new w.Blob(['RIFF'], { type: 'audio/wav' }) };
+    return originalFetch(url, options);
+  };
+  w.URL.createObjectURL = () => 'blob:supertonic-one-line-test';
+  w.URL.revokeObjectURL = () => {};
+  const caption = () => w.document.querySelector('[data-gnw-onair-caption]');
+  // jsdom has no layout: a 1920px screen whose caption line is 1820px wide, each letter one font size wide.
+  const px = () => parseFloat(caption().style.getPropertyValue('--gnw-onair-size')) * 19.2;
+  const isKeyword = element => element.hasAttribute?.('data-gnw-onair-keyword');
+  const proto = w.HTMLElement.prototype;
+  const scroll = Object.getOwnPropertyDescriptor(w.Element.prototype, 'scrollWidth');
+  const client = Object.getOwnPropertyDescriptor(w.Element.prototype, 'clientWidth');
+  Object.defineProperty(proto, 'scrollWidth', { configurable: true,
+    get() { return isKeyword(this) ? this.textContent.length * px() : scroll.get.call(this); } });
+  Object.defineProperty(proto, 'clientWidth', { configurable: true,
+    get() { return isKeyword(this) ? 1820 : client.get.call(this); } });
+  t.after(() => { delete proto.scrollWidth; delete proto.clientWidth; });
+  const sizes = [];
+  w.Audio = class {
+    constructor(src) { this.src = src; this.listeners = {}; }
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+    play() {
+      const keyword = caption().querySelector('[data-gnw-onair-keyword]');
+      sizes.push([keyword.textContent.length, Math.round(px()), keyword.scrollWidth <= keyword.clientWidth,
+        caption().classList.contains('is-wrapped')]);
+      queueMicrotask(() => this.listeners.ended?.());
+      return Promise.resolve();
+    }
+    pause() {}
+  };
+  w.GaemiGTPUsNewsAi.newsItems = () => [];
+  const long = '트럼프 대통령, 중국산 반도체와 전기차 배터리에 추가 관세 부과 검토';
+  w.GaemiGTPUsMacroNews.newsItems = () => [
+    { id: 'wire:one-line-short', source: 'FinancialJuice', category: '속보', title: '짧은', summary: '',
+      keyword: '펫코 CEO 교체', issues: ['펫코 CEO 교체'], published_at: '2026-12-06T05:30:00Z' },
+    { id: 'wire:one-line-long', source: 'FinancialJuice', category: '속보', title: '긴', summary: '',
+      keyword: long, issues: [long], published_at: '2026-12-06T05:20:00Z' },
+  ];
+  root.querySelector('[data-gnw-settings-toggle]').click();
+  const mode = root.querySelector('[data-gnw-mode]');
+  mode.value = 'current';
+  mode.dispatchEvent(new w.Event('change', { bubbles: true }));
+  root.querySelector('[data-gnw-broadcast]').click();
+  await new Promise(resolve => setTimeout(resolve, 150));
+  root.querySelector('[data-gnw-broadcast]').click();
+  assert.deepEqual(sizes[0], [9, 130, true, false], 'a short caption keeps the biggest size');
+  assert.equal(sizes[1][0], long.length);
+  const fit = 1820 / long.length;
+  assert.ok(sizes[1][1] <= fit && sizes[1][1] >= fit - 3, 'a long caption goes below 90px only as far as it must');
+  assert.equal(sizes[1][2], true, 'the long caption fits the width');
+  assert.equal(sizes[1][3], false, 'it never wraps to two lines');
+});
+
 test('the diagonal 속보 tag shows only on news read as breaking, not on the repeat round', async (t) => {
   const { root, w } = await widget(t);
   const calls = [];
