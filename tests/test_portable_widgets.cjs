@@ -438,7 +438,7 @@ test('right panel constrains only vertical scrolling and keeps the moved news wi
   assert.match(dashboardCss, /panel-workspace\/panel-workspace\.css\?v=20261125-right-news-height-scroll-v2/);
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /dashboard\.css\?v=20261125-right-news-height-scroll-v2/);
-  assert.match(html, /news-widget\.css\?v=20261215-onair-character-v1/);
+  assert.match(html, /news-widget\.css\?v=20261215-caption-gray-white-v1/);
   assert.match(html, /news-widget\.js\?v=20261215-read-once-v1/);
 });
 
