@@ -651,6 +651,10 @@
     keywordEl.textContent = text;
     element.classList.toggle('is-breaking', Boolean(breaking));
     element.classList.add('is-visible');
+    fitCaptionKeyword(element, keywordEl);
+    placeCharacterAboveCaption(element, keywordEl);
+  }
+  function fitCaptionKeyword(element, keywordEl) {
     for (const size of CAPTION_KEYWORD_SIZES) {
       element.style.setProperty('--gnw-onair-size', (size / 19.2) + 'vw');
       if (keywordEl.scrollWidth <= keywordEl.clientWidth) return;
@@ -662,6 +666,14 @@
       size -= 2;
       element.style.setProperty('--gnw-onair-size', (size / 19.2) + 'vw');
     }
+  }
+  // 개미롱 stands right above the keyword (owner 2026-12-15). Layout offsets ignore the caption's
+  // slide-in transform, so this is where the keyword ends up, even while it is still sliding in.
+  function placeCharacterAboveCaption(element, keywordEl) {
+    const aboveKeyword = element.offsetHeight - keywordEl.offsetTop;
+    if (!(aboveKeyword > 0)) return;
+    document.documentElement.style.setProperty('--gnw-onair-above-caption',
+      Math.round(aboveKeyword + window.innerWidth * 0.004) + 'px');
   }
   function hideBroadcastCaption() {
     document.querySelector('[data-gnw-onair-caption]')?.classList.remove('is-visible');
