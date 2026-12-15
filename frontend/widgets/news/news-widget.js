@@ -597,6 +597,80 @@
     const category = broadcastCategory(item);
     return broadcast.voiceByCategory[category] || DEFAULT_CATEGORY_VOICES[category] || 'F1';
   }
+  // 방송 자막: while an article is read aloud, a big thumbnail-style caption sits at the bottom of
+  // the screen (line 1: stock / indicator name, line 2: keyword) so phone viewers can follow.
+  // The keyword follows the headline ticker's priority (headlines.js); it shows only while the
+  // broadcast is speaking, so ordinary visitors never see it.
+  const cleanCaptionText = value => typeof value === 'string'
+    ? value.replace(/^#+/, '').trim().replace(/\s+/g, ' ') : '';
+  const CAPTION_MARKET_CATEGORIES = new Set(['시장', '지수', '지표', '금리', '연준', '정책', '국제', '채권', '원자재', 'ETF']);
+  function broadcastCaption(item) {
+    const issues = Array.isArray(item?.issues) ? item.issues : [];
+    const fallbackName = subOf(item) || categoryLabel(broadcastCategory(item));
+    if (isWire(item)) {
+      // The wire's 관련 이슈 is "subject, keyword" when the headline names someone.
+      const shown = cleanCaptionText(issues[0]) || cleanCaptionText(item.keyword);
+      const plain = cleanCaptionText(item.keyword);
+      if (shown && plain && shown !== plain && shown.endsWith(', ' + plain)) {
+        return { name: shown.slice(0, -(plain.length + 2)), keyword: plain };
+      }
+      return { name: '외신', keyword: shown };
+    }
+    if (item?.source === '개미지티피') {
+      const keyword = cleanCaptionText(ai()?.ownTag?.(item.category, issues))
+        || cleanCaptionText(item.keyword) || cleanCaptionText(item.ai?.headline_keyword)
+        || issues.map(cleanCaptionText).find(Boolean) || '';
+      const category = LEGACY[item.category] || item.category || '';
+      const marketOrIndustry = item.ai?.market === true || CAPTION_MARKET_CATEGORIES.has(category);
+      const symbol = String(item.tickers?.[0] || item.ai?.symbol || '').replace(/^\$/, '');
+      const subject = marketOrIndustry
+        ? item.ai?.name || item.markets?.[0] || item.industries?.[0] || ''
+        : relatedStockName(symbol) || item.ai?.name || item.name || symbol;
+      const lower = keyword.toLowerCase();
+      const named = subject && (marketOrIndustry
+        ? lower === subject.toLowerCase() || lower.startsWith(subject.toLowerCase() + ' ')
+        : lower.includes(subject.toLowerCase()));
+      return { name: subject && !named ? subject : fallbackName, keyword };
+    }
+    const keyword = cleanCaptionText(item?.keyword) || issues.map(cleanCaptionText).find(Boolean) || '';
+    return { name: cleanCaptionText(item?.markets?.[0]) || cleanCaptionText(item?.source) || fallbackName, keyword };
+  }
+  // Keyword size on a 1920px-wide screen: 130px, shrinking to 90px, then two lines.
+  const CAPTION_KEYWORD_SIZES = [130, 120, 110, 100, 90];
+  function captionElement() {
+    let element = document.querySelector('[data-gnw-onair-caption]');
+    if (!element) {
+      element = document.createElement('div');
+      element.className = 'gnw-onair-caption';
+      element.setAttribute('data-gnw-onair-caption', '');
+      element.setAttribute('aria-hidden', 'true');
+      element.innerHTML = '<div class="gnw-onair-name" data-gnw-onair-name></div>'
+        + '<div class="gnw-onair-keyword" data-gnw-onair-keyword></div>';
+      document.body.appendChild(element);
+    }
+    return element;
+  }
+  function showBroadcastCaption(item) {
+    const caption = broadcastCaption(item);
+    const element = captionElement();
+    const nameEl = element.querySelector('[data-gnw-onair-name]');
+    const keywordEl = element.querySelector('[data-gnw-onair-keyword]');
+    nameEl.textContent = caption.name || '';
+    keywordEl.textContent = caption.keyword || '';
+    keywordEl.hidden = !caption.keyword;
+    element.classList.toggle('is-label-only', !caption.keyword);
+    element.classList.remove('is-wrapped');
+    element.classList.add('is-visible');
+    if (!caption.keyword) return;
+    for (const size of CAPTION_KEYWORD_SIZES) {
+      element.style.setProperty('--gnw-onair-size', (size / 19.2) + 'vw');
+      if (keywordEl.scrollWidth <= keywordEl.clientWidth) return;
+    }
+    element.classList.add('is-wrapped');   // still too long at 90px: two lines
+  }
+  function hideBroadcastCaption() {
+    document.querySelector('[data-gnw-onair-caption]')?.classList.remove('is-visible');
+  }
   function allBroadcastRows() {
     return [...currentItems(), ...(ai()?.newsItems() || [])]
       .filter(item => item && !isBareMetric(item) && broadcastText(item))
@@ -677,6 +751,7 @@
       broadcast.finishAudio = done;
       audio.addEventListener('ended', done, { once: true });
       audio.addEventListener('error', fail, { once: true });
+      showBroadcastCaption(item);
       Promise.resolve(audio.play()).catch(fail);
     });
     try {
@@ -686,6 +761,7 @@
         broadcast.lastSpokenAt = Date.now();
       }
     } finally {
+      hideBroadcastCaption();
       if (broadcast.finishAudio === finish) broadcast.finishAudio = null;
       if (broadcast.audio === audio) broadcast.audio = null;
       if (broadcast.objectUrl === objectUrl) {

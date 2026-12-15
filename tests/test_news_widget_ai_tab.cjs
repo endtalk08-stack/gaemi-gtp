@@ -417,6 +417,76 @@ test('현재 뉴스 모아 읽기 repeats the whole current list until the broad
   assert.equal(calls.length, 6, 'nothing repeats after the broadcast is stopped');
 });
 
+test('a big headline caption shows only while each article is read aloud', async (t) => {
+  const { root, w } = await widget(t);
+  const originalFetch = w.fetch;
+  w.fetch = async (url, options = {}) => {
+    if (url === 'http://127.0.0.1:7788/v1/health') return { ok: true, json: async () => ({ status: 'ok' }) };
+    if (url === 'http://127.0.0.1:7788/v1/tts') {
+      return { ok: true, blob: async () => new w.Blob(['RIFF'], { type: 'audio/wav' }) };
+    }
+    return originalFetch(url, options);
+  };
+  w.URL.createObjectURL = () => 'blob:supertonic-caption-test';
+  w.URL.revokeObjectURL = () => {};
+  const shown = [];
+  const caption = () => w.document.querySelector('[data-gnw-onair-caption]');
+  let holdEnded = null;
+  w.Audio = class {
+    constructor(src) { this.src = src; this.listeners = {}; }
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+    play() {
+      const element = caption();
+      shown.push({ visible: element.classList.contains('is-visible'),
+        name: element.querySelector('[data-gnw-onair-name]').textContent,
+        keyword: element.querySelector('[data-gnw-onair-keyword]').hidden ? ''
+          : element.querySelector('[data-gnw-onair-keyword]').textContent });
+      if (shown.length === 4) holdEnded = this.listeners.ended;   // stays on screen until stopped
+      else queueMicrotask(() => this.listeners.ended?.());
+      return Promise.resolve();
+    }
+    pause() {}
+  };
+  w.GaemiGTPUsNewsAi.newsItems = () => [];
+  w.GaemiGTPUsMacroNews.newsItems = () => [
+    { id: 'own:caption-earnings', category: '실적', source: '개미지티피', title: '엔비디아 실적',
+      summary: '엔비디아 EPS가 예상보다 높았어요.', tickers: ['$NVDA'], issues: ['EPS 예상치 상회'],
+      published_at: '2026-12-06T05:30:00Z' },
+    { id: 'wire:caption-speaker', source: 'FinancialJuice', category: '속보', rule_category: '',
+      title: '파월 연준 의장: 금리 인하 서두르지 않아', summary: '', keyword: '금리 인하 신중',
+      issues: ['파월 연준 의장, 금리 인하 신중'], published_at: '2026-12-06T05:20:00Z' },
+    { id: 'wire:caption-plain', source: 'FinancialJuice', category: '속보', rule_category: '',
+      title: '유가 급등', summary: '', keyword: '', issues: [], published_at: '2026-12-06T05:10:00Z' },
+    { id: 'own:caption-market', category: '지표', source: '개미지티피', title: 'CPI 발표',
+      summary: 'CPI가 예상보다 높았어요.', markets: ['나스닥100'], issues: ['CPI 예상 상회'],
+      published_at: '2026-12-06T05:00:00Z' },
+  ];
+
+  assert.equal(caption(), null, 'nothing is added to the page before the broadcast reads');
+  root.querySelector('[data-gnw-settings-toggle]').click();
+  const mode = root.querySelector('[data-gnw-mode]');
+  mode.value = 'current';
+  mode.dispatchEvent(new w.Event('change', { bubbles: true }));
+  root.querySelector('[data-gnw-broadcast]').click();
+  await new Promise(resolve => setTimeout(resolve, 150));
+
+  assert.deepEqual(shown, [
+    { visible: true, name: '엔비디아', keyword: 'EPS 예상치 상회' },
+    { visible: true, name: '파월 연준 의장', keyword: '금리 인하 신중' },
+    { visible: true, name: '외신', keyword: '' },
+    { visible: true, name: '나스닥100', keyword: 'CPI 예상 상회' },
+  ], 'stock/indicator name on top, the headline keyword below, only a small label without a keyword');
+  assert.equal(caption().classList.contains('is-label-only'), false);
+  assert.equal(caption().getAttribute('aria-hidden'), 'true');
+  assert.ok(caption().classList.contains('is-visible'), 'the caption stays while the article is read');
+
+  holdEnded();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(caption().classList.contains('is-visible'), false, 'the caption goes down when reading ends');
+  root.querySelector('[data-gnw-broadcast]').click();
+  assert.equal(caption().classList.contains('is-visible'), false);
+});
+
 test('news widget selects and remembers an anchor voice for each news category', async (t) => {
   const { root, w } = await widget(t);
   const calls = [];
