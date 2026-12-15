@@ -1,5 +1,5 @@
 """Market AI analysis (나스닥, S&P500, 다우, 반도체, 비트코인, 금, WTI, 달러인덱스,
-달러/원, 미국 10년물), made the same way as the stock AI (backend/us_news_ai_daily.py):
+달러/원, 미국 10년물), made the same way as the retired stock AI:
 
   --collect (its own unit and timer, same times as the stock news): Naver search per asset, 24 hours
   kept in R2 news/stocks/us/MKT-{ASSET}.json
@@ -134,7 +134,7 @@ TOTAL_CHARS = 9000
 
 
 # -------------------------------------------------------------- collection --
-# Like the stock news (us_news_ai_daily --collect): every collection run searches Naver
+# Every collection run searches Naver
 # for each asset and keeps 24 hours of articles in R2 news/stocks/us/MKT-{ASSET}.json.
 # The analysis reads only what is stored.
 
@@ -146,7 +146,7 @@ def market_news_key(asset_id):
 
 
 def read_stored_market_news(asset_id, reader=None):
-    from backend.us_news_ai_daily import read_r2_json
+    from backend.us_news_shared import read_r2_json
     try:
         data = (reader or read_r2_json)(market_news_key(asset_id))
     except Exception as exc:
@@ -189,7 +189,7 @@ def title_ok(asset_id, title):
 
 def collect_asset(asset_id, *, search=None, read_stored=read_stored_market_news, upload=None, now=None):
     """Search Naver for one asset, add it to the stored 24 hours and upload. Returns the count."""
-    from backend.us_news_ai_daily import merge_news, news_item, upload_json
+    from backend.us_news_shared import merge_news, news_item, upload_json
     if search is None:
         from backend.providers.naver_news import search_news as search
     now = now or dt.datetime.now(dt.timezone.utc)
@@ -238,7 +238,7 @@ def collect(asset_ids=DEFAULT_ASSETS, *, collect_one=collect_asset, sleeper=time
 
 def select_naver(asset_id, raw, now):
     """Stored articles, newest first, the newest NAVER_MAX (owner 2026-12-05: nothing else)."""
-    from backend.us_news_ai_daily import published_at
+    from backend.us_news_shared import published_at
     rows = []
     for article in raw or []:
         if not isinstance(article, dict):
@@ -474,7 +474,7 @@ def run(asset_ids, *, now=None, output=DRY_OUTPUT, sleeper=time.sleep, publish=F
     quotes = fetch_quotes(asset_ids)
     results = []
     if publish and upload is None:
-        from backend.us_news_ai_daily import upload_json as upload
+        from backend.us_news_shared import upload_json as upload
     items = []
     for index, asset_id in enumerate(asset_ids):
         if index:
@@ -528,7 +528,7 @@ def main():
         return 2
     if "--publish" in args and "--force" not in args:
         # No analysis when the US market is closed (weekend, holiday): owner 2026-12-06.
-        from backend.us_news_ai_daily import us_trading_day
+        from backend.us_news_shared import us_trading_day
         if us_trading_day() is None:
             print("[market-ai] skipped: US market closed today (New York date)", flush=True)
             return 0

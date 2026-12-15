@@ -269,7 +269,7 @@ def upload(payload):
 
 
 def _trading_day(now):
-    from backend.us_news_ai_daily import us_trading_day
+    from backend.us_news_shared import us_trading_day
     return us_trading_day(now)
 
 
