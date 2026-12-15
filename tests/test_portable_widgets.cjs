@@ -170,9 +170,9 @@ test('embedded gaemiGTP market sidebar has no tabs; left widgets stack and resto
 
 test('plugin widgets add to their designated slots without switching away from the plugin or center view', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /catalog\.js\?v=20261212-bitget-perps-v1/);
+  assert.match(html, /catalog\.js\?v=20261216-schedule-caption-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
-  assert.match(html, /widget-dock\.js\?v=20261216-btc-usd-korean-name-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261216-schedule-caption-v1/);
   assert.match(html, /widget-dock\.css\?v=20261216-market-card-text-21-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
@@ -457,7 +457,7 @@ test('daily TradingView chart hides its top-left legend while preserving chart c
   assert.match(mount, /allow_symbol_change:\s*true/);
   assert.doesNotMatch(mount, /fetch\s*\(|\/market\/nas100-chart-quote/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /widget-dock\.js\?v=20261216-btc-usd-korean-name-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261216-schedule-caption-v1/);
 });
 
 
@@ -509,7 +509,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   assert.match(marketSidebar, /const rankingVisible = /);
   assert.match(html, /market-sidebar\.css\?v=20261215-quote-text-size-v1/);
   assert.match(html, /market-sidebar\.js\?v=20261215-industry-no-flash-v1/);
-  assert.match(html, /widget-dock\.js\?v=20261216-btc-usd-korean-name-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261216-schedule-caption-v1/);
   secondDom.window.close();
 });
 
