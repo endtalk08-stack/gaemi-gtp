@@ -293,6 +293,3 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
   transform:skewX(-14deg); box-shadow:0 0.3vw 0.8vw rgba(0,0,0,.55);
 }
 .gnw-onair-caption.is-breaking .gnw-onair-breaking { display:block; }
-.gnw-onair-caption.is-wrapped .gnw-onair-keyword {
-  white-space:normal; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
-}

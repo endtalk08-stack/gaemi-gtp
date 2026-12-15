@@ -650,13 +650,18 @@
     const keywordEl = element.querySelector('[data-gnw-onair-keyword]');
     keywordEl.textContent = text;
     element.classList.toggle('is-breaking', Boolean(breaking));
-    element.classList.remove('is-wrapped');
     element.classList.add('is-visible');
     for (const size of CAPTION_KEYWORD_SIZES) {
       element.style.setProperty('--gnw-onair-size', (size / 19.2) + 'vw');
       if (keywordEl.scrollWidth <= keywordEl.clientWidth) return;
     }
-    element.classList.add('is-wrapped');   // still too long at 90px: two lines
+    // Still too long at 90px: shrink the letters to the width so it stays one line (owner 2026-12-15).
+    let size = Math.floor(90 * keywordEl.clientWidth / Math.max(1, keywordEl.scrollWidth));
+    element.style.setProperty('--gnw-onair-size', (size / 19.2) + 'vw');
+    while (size > 1 && keywordEl.scrollWidth > keywordEl.clientWidth) {
+      size -= 2;
+      element.style.setProperty('--gnw-onair-size', (size / 19.2) + 'vw');
+    }
   }
   function hideBroadcastCaption() {
     document.querySelector('[data-gnw-onair-caption]')?.classList.remove('is-visible');
