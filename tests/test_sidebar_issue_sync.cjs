@@ -1006,11 +1006,11 @@ test('industry map removes stock ticker marks and gives the keyword line the ful
 
 test('heatmap uses sector fills for strongest moves and lighter desaturated colors for smaller moves', () => {
   const palette = sidebarCss.slice(sidebarCss.indexOf('/* Fixed heatmap: shared palette'));
-  // Owner 2026-12-16: reference heatmap legend fills; up = its red steps, down = its green steps
-  // with green and blue swapped; 0.00% = its grey.
+  // Owner 2026-12-16: up = reference heatmap red steps;
+  // down = the muted blue steps from PR 811; 0.00% = its grey.
   const colors = {
     'up.heat-low': '#8B444E', 'up.heat-mid': '#BF4045', 'up.heat-high': '#F63538',
-    'down.heat-low': '#354E76', 'down.heat-mid': '#2F4F9E', 'down.heat-high': '#305ACC'
+    'down.heat-low': '#1C232F', 'down.heat-mid': '#212F44', 'down.heat-high': '#263C5E'
   };
   for (const [tone, color] of Object.entries(colors)) {
     assert.ok(palette.includes('.industry-map-sector.is-' + tone + ','));
