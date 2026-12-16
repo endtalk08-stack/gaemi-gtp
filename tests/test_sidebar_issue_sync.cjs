@@ -8,6 +8,7 @@ const test = require('node:test');
 const sidebarSource = fs.readFileSync('frontend/shell/left-market-sidebar/market-sidebar.js', 'utf8');
 const stockMarksSource = fs.readFileSync('frontend/shell/left-market-sidebar/stock-marks.js', 'utf8');
 const sidebarCss = fs.readFileSync('frontend/shell/left-market-sidebar/market-sidebar.css', 'utf8');
+const themeCss = fs.readFileSync('frontend/theme/theme.css', 'utf8');
 const analysisSource = fs.readFileSync('frontend/shell/center-chat/analysis-flow.js', 'utf8');
 
 class Element {
@@ -1005,24 +1006,29 @@ test('industry map removes stock ticker marks and gives the keyword line the ful
 
 
 test('heatmap uses sector fills for strongest moves and lighter desaturated colors for smaller moves', () => {
-  const palette = sidebarCss.slice(sidebarCss.indexOf('/* Fixed heatmap: shared palette'));
-  // Owner 2026-12-16: up = reference heatmap red steps;
-  // down = the muted blue steps from PR 811; 0.00% = its grey.
-  const colors = {
-    'up.heat-low': '#8B444E', 'up.heat-mid': '#BF4045', 'up.heat-high': '#F63538',
-    'down.heat-low': '#1C232F', 'down.heat-mid': '#212F44', 'down.heat-high': '#263C5E'
-  };
-  for (const [tone, color] of Object.entries(colors)) {
-    assert.ok(palette.includes('.industry-map-sector.is-' + tone + ','));
-    assert.ok(palette.includes('.industry-map-stock.is-' + tone + ','));
-    assert.ok(palette.includes('.industry-map-stock-cell-with-issue.is-' + tone + ' { --industry-tile-bg: ' + color + '; }'));
+  const palette = sidebarCss.slice(sidebarCss.indexOf('/* Fixed heatmap: shared palette'), sidebarCss.indexOf('/* Preserve roster'));
+  // Owner 2026-12-16: every cell under 1% uses the schedule widget row colour (--gtp-surface #18191D);
+  // up 1-3% / 3%+ = reference reds, down = PR 811 blues; sectors under 1% dark, 1%+ top step; text white.
+  const fill = {};
+  for (const [, sels, color] of palette.matchAll(/([^{}]+)\{ --industry-tile-bg: (#[0-9A-F]{6}); \}/g)) {
+    for (const sel of sels.split('*/').pop().split(',')) fill[sel.trim().replace(/^#marketIndustryMap /, '')] = color;
   }
+  const expected = {
+    'up.heat-low': ['#18191D', '#18191D'], 'up.heat-mid': ['#18191D', '#BF4045'], 'up.heat-high': ['#F63538', '#F63538'],
+    'down.heat-low': ['#18191D', '#18191D'], 'down.heat-mid': ['#18191D', '#212F44'], 'down.heat-high': ['#263C5E', '#263C5E']
+  };
+  for (const [tone, [sector, stock]] of Object.entries(expected)) {
+    assert.equal(fill['.industry-map-sector.is-' + tone], sector, tone);
+    assert.equal(fill['.industry-map-stock.is-' + tone], stock, tone);
+    assert.equal(fill['.industry-map-stock-cell-with-issue.is-' + tone], stock, tone);
+  }
+  for (const kind of ['sector', 'stock', 'stock-cell-with-issue']) assert.equal(fill['.industry-map-' + kind + '.is-flat'], '#18191D');
+  assert.ok(themeCss.includes('--gtp-surface: #18191d;'));
   assert.ok(sidebarCss.includes('.industry-map-sector.is-up, .industry-map-stock.is-up { --industry-tile-bg: #302126; }'));
   assert.ok(sidebarCss.includes('.industry-map-sector.is-down, .industry-map-stock.is-down { --industry-tile-bg: #1C2434; }'));
-  assert.ok(palette.includes('.industry-map-sector.is-flat { --industry-tile-bg: #414554; }'));
-  // One text colour (site text #E4E4E7) for names, changes and the news line.
-  assert.match(palette, /\.industry-map-stock \.industry-map-stock-name,[\s\S]*\.industry-map-stock \.industry-map-stock-change,[\s\S]*\.industry-map-sector \.industry-map-sector-change,\s*#marketIndustryMap \.industry-map-stock-issue \{ color: #E4E4E7; \}/);
-  for (const old of ['#A7AAB3', '#A47780', '#7185A3', '#8E919B', '#C8808A', '#C0D4F0']) assert.ok(!palette.slice(0, palette.indexOf('/* Preserve roster')).includes(old));
+  // One text colour (white) for names, changes and the news line.
+  assert.match(palette, /\.industry-map-stock \.industry-map-stock-name,[\s\S]*\.industry-map-stock \.industry-map-stock-change,[\s\S]*\.industry-map-sector \.industry-map-sector-change,\s*#marketIndustryMap \.industry-map-stock-issue \{ color: #FFFFFF; \}/);
+  for (const old of ['#A7AAB3', '#A47780', '#7185A3', '#8E919B', '#C8808A', '#C0D4F0', '#E4E4E7', '#414554', '#8B444E', '#1C232F']) assert.ok(!palette.includes(old), old);
 });
 
 
