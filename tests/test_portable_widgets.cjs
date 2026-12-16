@@ -1301,17 +1301,18 @@ test('trading-value: long keywords slide left on PC only instead of "…"', () =
   assert.match(js, /const PC_QUERY = '\(min-width: 1024px\)'/);
 });
 
-test('gold market card: long news keyword uses a smooth transform marquee on PC only', () => {
+test('gold market card: long news keyword uses transform marquee while other market cards retain the original marquee', () => {
   const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
   const js = readFileSync('frontend/widgets/market-tags/market-tags.js', 'utf8');
+  assert.match(css, /\.central-widget-card__market-tags \.ai-stock-keyword-text\.is-marquee\s*\{[^}]*animation: market-tag-marquee/);
+  assert.match(css, /@keyframes market-tag-marquee\s*\{\s*0%, 20% \{ text-indent: 0; \}/);
   assert.match(css, /\.central-widget-card--kospi\[data-central-widget-id="gold"\].*market-tag-marquee-inner\.is-marquee-inner/);
   assert.match(css, /animation: gold-market-tag-marquee/);
   assert.match(css, /@keyframes gold-market-tag-marquee\s*\{\s*0%, 20% \{ transform: translate3d\(0, 0, 0\)/);
-  assert.match(css, /80%, 100% \{ transform: translate3d\(var\(--market-tag-shift/);
   assert.match(js, /const GOLD_CARD = '\.central-widget-card--kospi\[data-central-widget-id="gold"\]'/);
-  assert.match(js, /querySelectorAll\(GOLD_CARD \+/);
+  assert.match(js, /document\.querySelectorAll\('\.central-widget-card__market-tags \.ai-stock-keyword-text'\)/);
   assert.match(js, /inner\.scrollWidth - text\.clientWidth/);
-  assert.match(js, /watchTags\(line\)/);
+  assert.match(js, /text\.classList\.add\('is-marquee'\)/);
 });
 
 
