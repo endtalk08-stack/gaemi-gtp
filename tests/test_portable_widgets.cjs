@@ -1309,3 +1309,12 @@ test('market cards: long news lines slide left on PC only instead of "…"', () 
   assert.match(js, /const PC_QUERY = '\(min-width: 1024px\)'/);
   assert.match(js, /watchTags\(line\)/);
 });
+
+
+test('Nasdaq lead chart sits left at equal width to stacked Bitcoin and Philadelphia widgets', () => {
+  const css=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8');
+  assert.match(css, /central-widget-dock__body:has\(> \[data-central-widget-id="nasdaq-cfd-chart"\]\):has\(> \[data-central-widget-id="btc-usd"\]\):has\(> \[data-central-widget-id="sox"\]\)\s*\{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(css, /\[data-central-widget-id="nasdaq-cfd-chart"\]\s*\{\s*grid-column: 1;\s*grid-row: 1 \/ span 2;\s*height: 180px;/);
+  assert.match(css, /\[data-central-widget-id="btc-usd"\]\s*\{\s*grid-column: 2;\s*grid-row: 1;/);
+  assert.match(css, /\[data-central-widget-id="sox"\]\s*\{\s*grid-column: 2;\s*grid-row: 2;/);
+});
