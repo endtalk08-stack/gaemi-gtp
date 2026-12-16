@@ -833,8 +833,10 @@
           const top = Math.round(box.y);
           const right = Math.round(box.x + box.w);
           const bottom = Math.round(box.y + box.h);
-          const blockW = right - left - 3;
-          const blockH = bottom - top - 3;
+          // Keep the 3px gutters between sectors, but let the outermost
+          // sector touch the exact map edge (no artificial right/bottom margin).
+          const blockW = right - left - (right < width ? 3 : 0);
+          const blockH = bottom - top - (bottom < height ? 3 : 0);
           const row = document.createElement('div');
           row.className = 'industry-map-row industry-map-treemap-sector';
           row.dataset.industrySectorKey = sector.key;
@@ -843,13 +845,17 @@
           const stocks = document.createElement('div');
           stocks.className = 'industry-map-stocks';
           const areaH = blockH - TREEMAP_HEAD;
-          squarify(ranked.map(stock => ({ stock, value: capOf(stock) })), 0, 0, blockW + 1, areaH + 1)
+          squarify(ranked.map(stock => ({ stock, value: capOf(stock) })), 0, 0, blockW, areaH)
             .forEach(cell => {
               const { tile, displayName, changeText } = makeStockTile(cell.item.stock, sector);
               const x0 = Math.round(cell.x);
               const y0 = Math.round(cell.y);
-              const w = Math.round(cell.x + cell.w) - x0 - 1;
-              const h = Math.round(cell.y + cell.h) - y0 - 1;
+              const cellRight = Math.round(cell.x + cell.w);
+              const cellBottom = Math.round(cell.y + cell.h);
+              // Preserve 1px separators inside a sector without leaving a
+              // trailing strip at the sector's right or bottom edge.
+              const w = cellRight - x0 - (cellRight < blockW ? 1 : 0);
+              const h = cellBottom - y0 - (cellBottom < areaH ? 1 : 0);
               placeTreemapBox(tile, x0, y0, w, h);
               const label = treemapLabelLayout(displayName, changeText, w, h);
               if (label.mode === 'full') {
