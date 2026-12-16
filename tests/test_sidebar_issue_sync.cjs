@@ -667,6 +667,26 @@ test('wide industry map with Kiwoom market caps draws the treemap: 10 sector blo
   }
 });
 
+test('industry treemap draws the horizontal middle boundary as one line across all sectors', async () => {
+  for (const width of [800, 916, 1000, 1156]) {
+    const app = setup({ industries: treemapIndustries() });
+    app.industryMap.clientWidth = width;
+    await flush();
+    app.industryTab.click();
+    await flush();
+    const tops = [...new Set(treemapBlocks(app).map(block => parseInt(block.style.top, 10)).filter(top => top > 0))]
+      .sort((a, b) => a - b);
+    for (let i = 1; i < tops.length; i += 1) {
+      assert.ok(tops[i] - tops[i - 1] > 10, width + 'px: boundaries ' + tops[i - 1] + ' and ' + tops[i] + ' must be one line');
+    }
+    const bottom = Math.round(width * 662 / 1156);
+    for (const block of treemapBlocks(app)) {
+      const end = parseInt(block.style.top, 10) + parseInt(block.style.height, 10);
+      assert.ok(end === bottom || tops.includes(end + 3), width + 'px: ' + block.dataset.industrySectorKey + ' ends on a shared boundary');
+    }
+  }
+});
+
 test('industry treemap keeps every tile in place when live quotes cross', async () => {
   const app = setup({ industries: treemapIndustries() });
   app.industryMap.clientWidth = 1156;

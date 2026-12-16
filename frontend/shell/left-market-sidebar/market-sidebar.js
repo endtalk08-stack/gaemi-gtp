@@ -542,6 +542,52 @@
       if (fullSize >= 11) return { mode: 'full', size: fullSize };
       return { mode: 'none', size: 0 };
     };
+    // Owner 2026-12-16: squarify lays out the left and right sector columns on their
+    // own, so their horizontal boundaries can miss each other by a few px. Snap
+    // boundaries closer than 3% of the map height into one line. Two boundaries of
+    // the same block are never merged, so no block collapses.
+    const TREEMAP_SEAM_SNAP = 0.03;
+    const alignTreemapSeams = (boxes, height) => {
+      const eps = 0.01;
+      const tol = height * TREEMAP_SEAM_SNAP;
+      const edges = [];
+      boxes.forEach(box => {
+        [box.y, box.y + box.h].forEach(value => {
+          if (value > eps && value < height - eps
+            && !edges.some(edge => Math.abs(edge.value - value) < eps)) edges.push({ value, weight: 0 });
+        });
+      });
+      boxes.forEach(box => edges.forEach(edge => {
+        if (Math.abs(edge.value - box.y) < eps || Math.abs(edge.value - box.y - box.h) < eps) edge.weight += box.w;
+      }));
+      edges.sort((a, b) => a.value - b.value);
+      const spans = (low, high) => boxes.some(box =>
+        box.y >= low - eps && box.y + box.h <= high + eps);
+      const snapTo = new Map();
+      let group = [];
+      const flush = () => {
+        if (group.length > 1) {
+          const total = group.reduce((sum, edge) => sum + edge.weight, 0);
+          const target = group.reduce((sum, edge) => sum + edge.value * edge.weight, 0) / total;
+          group.forEach(edge => snapTo.set(edge, target));
+        }
+        group = [];
+      };
+      edges.forEach(edge => {
+        if (group.length && (edge.value - group[0].value > tol || spans(group[0].value, edge.value))) flush();
+        group.push(edge);
+      });
+      flush();
+      const snap = value => {
+        for (const [edge, target] of snapTo) if (Math.abs(edge.value - value) < eps) return target;
+        return value;
+      };
+      return boxes.map(box => {
+        const top = snap(box.y);
+        const bottom = snap(box.y + box.h);
+        return { ...box, y: top, h: bottom - top };
+      });
+    };
     const placeTreemapBox = (element, left, top, width, height) => {
       element.style.setProperty('left', left + 'px', 'important');
       element.style.setProperty('top', top + 'px', 'important');
@@ -812,7 +858,7 @@
         sectors.sort((a, b) => b.value - a.value);
         list.classList.add('industry-map-treemap');
         list.style.setProperty('height', height + 'px', 'important');
-        squarify(sectors, 0, 0, width, height).forEach((box, index) => {
+        alignTreemapSeams(squarify(sectors, 0, 0, width, height), height).forEach((box, index) => {
           const { sector, stocks: ranked } = box.item;
           const left = Math.round(box.x);
           const top = Math.round(box.y);
