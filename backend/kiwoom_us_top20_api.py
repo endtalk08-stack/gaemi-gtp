@@ -625,6 +625,15 @@ def _get_featured_stock_rows(items, *, resolve_missing=False):
                 selected.append({**identity,
                                  "issuer_key": _issuer_key(symbol, "", identity["name"])})
         featured[group] = selected
+    caps = _featured_caps()
+    if caps:
+        for group, selected in featured.items():
+            featured[group] = [
+                {**stock, "market_cap_usd": caps[stock.get("symbol")]}
+                if caps.get(stock.get("symbol")) and stock.get("market_cap_usd") != caps[stock.get("symbol")]
+                else stock
+                for stock in selected
+            ]
     return featured
 
 
@@ -722,6 +731,149 @@ def _get_daily_value_picks(source, *, now=None, fetch=None, path=None):
         _write_daily_picks(day, picks, path)
         _DAILY_PICKS.update(day=day, items=picks, retry_at=0.0)
         return picks
+
+
+# Market cap for every fixed heatmap slot (owner decision 2026-12-16, for a
+# market-cap treemap). Read once per pick day (09:00 KST, after the previous
+# session is final) by the 30-minute background membership check, one
+# read-only usa20100 call per stock, and kept in a file so a restart keeps the
+# same sizes all day. Browser requests only read the saved values.
+_FEATURED_CAPS_PATH = Path("/var/lib/gaemigtp-news/us-industry-featured-caps.json")
+_FEATURED_CAP_LOCK = threading.Lock()
+_FEATURED_CAPS = {"loaded": False, "day": None, "caps": {}, "done": set()}
+
+
+def _featured_approved():
+    return {symbol: exchange for group in _FEATURED_INDUSTRY_STOCKS.values()
+            for symbol, exchange in group.items()}
+
+
+def _valid_cap(value):
+    return type(value) in (int, float) and math.isfinite(value) and 0 < value < 1e15
+
+
+def _read_featured_caps(path=None):
+    path = path or _FEATURED_CAPS_PATH
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 64000:
+            return None
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if (not isinstance(data, dict) or not isinstance(data.get("day"), str)
+            or not isinstance(data.get("caps"), dict)):
+        return None
+    approved = _featured_approved()
+    caps = {symbol: float(value) for symbol, value in data["caps"].items()
+            if symbol in approved and _valid_cap(value)}
+    done = {symbol for symbol in data.get("done") or [] if symbol in caps}
+    return {"day": data["day"], "caps": caps, "done": done}
+
+
+def _write_featured_caps(day, caps, done, path=None):
+    path = path or _FEATURED_CAPS_PATH
+    if not path.parent.is_dir() or path.is_symlink():
+        return
+    payload = {"schema_version": 1, "source": "kiwoom:usa20100", "day": day,
+               "saved_at": datetime.now(timezone.utc).isoformat(),
+               "caps": caps, "done": sorted(done)}
+    temp_name = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=str(path.parent),
+                                         prefix=".us-industry-caps-", delete=False) as handle:
+            temp_name = handle.name
+            json.dump(payload, handle, separators=(",", ":"))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp_name, path)
+        temp_name = None
+    finally:
+        if temp_name is not None and os.path.exists(temp_name):
+            os.unlink(temp_name)
+
+
+def _load_featured_caps_locked(path=None):
+    if not _FEATURED_CAPS["loaded"]:
+        _FEATURED_CAPS["loaded"] = True
+        saved = _read_featured_caps(path)
+        if saved:
+            _FEATURED_CAPS.update(saved)
+
+
+def _featured_caps(path=None):
+    """Saved market caps (USD) for the fixed slots; never calls Kiwoom."""
+    with _FEATURED_CAP_LOCK:
+        _load_featured_caps_locked(path)
+        return dict(_FEATURED_CAPS["caps"])
+
+
+def _fetch_featured_cap(symbol, exchange):
+    from backend.providers.kiwoom_us_industries import _call_once, _number
+    record = _call_once("usa20100", {"stex_tp": exchange,
+                                     "stk_cd": _kiwoom_fe_symbol(symbol, exchange)})
+    if str(record.get("stk_cd") or "").strip().upper() != symbol:
+        return None
+    venue = str(record.get("stex_tp") or "").strip().upper()
+    if venue and venue != exchange:
+        return None
+    cap = _number(record.get("mac"))
+    return cap * 1000 if cap is not None and _valid_cap(cap * 1000) else None
+
+
+_FEATURED_CAP_THREAD = {"running": False}
+
+
+def _start_featured_cap_refresh():
+    """Run the cap reads on their own thread so live-quote membership is not delayed."""
+    with _FEATURED_CAP_LOCK:
+        if _FEATURED_CAP_THREAD["running"]:
+            return False
+        _FEATURED_CAP_THREAD["running"] = True
+
+    def runner():
+        try:
+            _refresh_featured_caps()
+        except Exception:
+            pass
+        finally:
+            with _FEATURED_CAP_LOCK:
+                _FEATURED_CAP_THREAD["running"] = False
+
+    threading.Thread(target=runner, name="featured-caps", daemon=True).start()
+    return True
+
+
+def _refresh_featured_caps(*, now=None, fetch=None, path=None):
+    """Background membership worker only; never per browser request.
+
+    The first pass of a pick day reads all 52 slots; later passes that day
+    read only the ones that failed. A failed read keeps the previous value.
+    """
+    day = _daily_pick_day(now)
+    approved = _featured_approved()
+    with _FEATURED_CAP_LOCK:
+        _load_featured_caps_locked(path)
+        same_day = _FEATURED_CAPS["day"] == day
+        done = set(_FEATURED_CAPS["done"]) if same_day else set()
+        todo = [(symbol, exchange) for symbol, exchange in approved.items() if symbol not in done]
+    if not todo:
+        return
+    fetch = fetch or _fetch_featured_cap
+    fresh = {}
+    for symbol, exchange in todo:
+        try:
+            cap = fetch(symbol, exchange)
+        except Exception:
+            cap = None
+        if _valid_cap(cap):
+            fresh[symbol] = float(cap)
+    if not fresh:
+        return
+    with _FEATURED_CAP_LOCK:
+        caps = {**_FEATURED_CAPS["caps"], **fresh}
+        done = done | set(fresh)
+        _FEATURED_CAPS.update(day=day, caps=caps, done=done)
+    _write_featured_caps(day, caps, done, path)
 
 
 def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
@@ -926,6 +1078,7 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
 
 def get_us_industry_stock_symbols():
     """Subscribe the 52 heatmap stocks plus the explicitly targeted live symbols."""
+    _start_featured_cap_refresh()
     result = _get_us_industry_map_with_stocks("heatmap", resolve_featured=True)
     approved = {symbol: exchange for group in _FEATURED_INDUSTRY_STOCKS.values()
                 for symbol, exchange in group.items()}
