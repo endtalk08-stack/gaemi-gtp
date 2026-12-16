@@ -30,6 +30,9 @@ class Element {
     };
     this.animations = [];
     this.style = {};
+    // CSS custom properties and !important boxes (market-cap treemap) go through setProperty.
+    Object.defineProperty(this.style, 'setProperty', { value(name, value) { this[name] = value; } });
+    Object.defineProperty(this.style, 'removeProperty', { value(name) { delete this[name]; } });
     this.hidden = false;
     this.isConnected = true;
     this.parentElement = null;
@@ -127,7 +130,7 @@ class Element {
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featuredSix = false, newsAi = null, valueRows: initialValueRows = null, calendar = null, sectors = null } = {}) {
+function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featuredSix = false, newsAi = null, valueRows: initialValueRows = null, calendar = null, sectors = null, industries = null } = {}) {
   let mockNow = 1_000_000;
   const storage = new Map([[
     'gaemiGTP_market_sidebar_order_us_value_v1', JSON.stringify(initialOrder)
@@ -218,6 +221,9 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
     }
     if (url === '/stocks/us/instruments.json') {
       return { ok: true, json: async () => ({ ok: true, items: [] }) };
+    }
+    if (url === '/market/us-industries?include_stocks=1&view=heatmap' && industries) {
+      return { ok: true, json: async () => ({ ok: true, source: 'kiwoom:usa10101+usa23000', items: industries }) };
     }
     if (url === '/market/us-industries?include_stocks=1&view=heatmap') {
       return { ok: true, json: async () => ({
@@ -593,6 +599,104 @@ test('industry map consumes fresh Kiwoom websocket quotes for its selected stock
   assert.equal(nvidiaTile.children[1].textContent, '-3.20%');
   assert.equal(nvidiaTile.children[2].textContent, 'NVDA');
   assert.equal(nvidiaTile.children[2].children.length, 0);
+});
+
+// Kiwoom market caps (billion USD) read on the server 2026-12-16; roster names as the API sends them.
+const TREEMAP_CAPS = {
+  semiconductors: [['NVDA', 2851], ['AVGO', 1677], ['TSM', 1652], ['MU', 966], ['SKHY', 821], ['AMD', 688],
+    ['ASML', 493], ['INTC', 274], ['AMAT', 230], ['LRCX', 217], ['MRVL', 132], ['SNDK', 93]],
+  software: [['AAPL', 4766], ['MSFT', 3135], ['ANT', 1751], ['CSCO', 469], ['PLTR', 431], ['PANW', 365],
+    ['ORCL', 335], ['CRWD', 240]],
+  communication: [['GOOGL', 3203], ['SPCX', 2026], ['META', 1683], ['APP', 143]],
+  consumer_discretionary: [['AMZN', 2713], ['TSLA', 1446], ['HD', 329], ['BKNG', 109]],
+  bitcoin_related: [['HOOD', 57.6], ['COIN', 23.8], ['MSTR', 23.7], ['IREN', 5.0]],
+  industrials: [['CAT', 242], ['UBER', 118], ['VRT', 65], ['BE', 53]],
+  energy: [['XOM', 599], ['CVX', 377], ['GEV', 187], ['LNG', 62]],
+  finance: [['BRKB', 1177], ['V', 770], ['JPM', 770], ['MA', 557]],
+  healthcare: [['LLY', 1269], ['UNH', 303], ['GILD', 193], ['MRNA', 88]],
+  consumer_staples: [['WMT', 954], ['COST', 450], ['KO', 401], ['PEP', 187]],
+};
+const treemapIndustries = ({ withCaps = true } = {}) => Object.entries(TREEMAP_CAPS).map(([key, rows]) => ({
+  key, name: key, stocks: [],
+  featured_stocks: rows.map(([symbol, cap], index) => ({
+    name: symbol, symbol: symbol + '.O', change_pct: index % 2 ? -1.5 : 2.5,
+    ...(withCaps ? { market_cap_usd: cap * 1e9 } : {})
+  }))
+}));
+const treemapBlocks = app => app.industryMap.children.filter(row =>
+  String(row.className).includes('industry-map-treemap-sector'));
+const treemapTiles = app => treemapBlocks(app).flatMap(row => row.children[1].children);
+
+test('wide industry map with Kiwoom market caps draws the treemap: 10 sector blocks, 52 sized tiles', async () => {
+  const app = setup({ industries: treemapIndustries() });
+  app.industryMap.clientWidth = 1156;
+  await flush();
+  app.industryTab.click();
+  await flush();
+  assert.equal(app.industryMap.classList.contains('industry-map-treemap'), true);
+  assert.equal(app.industryMap.style.height, '662px', 'height follows the 1156x662 broadcast slot');
+  const blocks = treemapBlocks(app);
+  assert.equal(blocks.length, 10);
+  assert.equal(treemapTiles(app).length, 52);
+  // Largest sector first, at the top-left corner; every block carries its header strip.
+  assert.equal(blocks[0].dataset.industrySectorKey, 'information_technology');
+  assert.equal(blocks[0].style.left, '0px');
+  assert.equal(blocks[0].style.top, '0px');
+  for (const block of blocks) {
+    assert.match(block.children[0].className, /industry-map-sector/);
+    assert.equal(block.children[1].className, 'industry-map-stocks');
+    const right = parseInt(block.style.left, 10) + parseInt(block.style.width, 10);
+    const bottom = parseInt(block.style.top, 10) + parseInt(block.style.height, 10);
+    assert.ok(right <= 1156 && bottom <= 662, block.dataset.industrySectorKey + ' stays inside the map');
+  }
+  const area = tile => parseInt(tile.style.width, 10) * parseInt(tile.style.height, 10);
+  const tileFor = symbol => treemapTiles(app).find(tile => tile.dataset.industrySymbol === symbol);
+  assert.ok(area(tileFor('AAPL')) > area(tileFor('ORCL')) * 8, 'tile area follows market cap');
+  assert.ok(tileFor('AAPL').style['--industry-treemap-font'], 'big tiles get a sized font');
+  // Bitcoin (about 0.2% of the caps) is raised to the minimum share so its header strip fits.
+  const bitcoin = blocks.find(block => block.dataset.industrySectorKey === 'theme_bitcoin');
+  assert.ok(parseInt(bitcoin.style.width, 10) * parseInt(bitcoin.style.height, 10) >= 1156 * 662 * 0.02);
+  assert.ok(treemapTiles(app).some(tile => tile.classList.contains('industry-map-stock-no-text')),
+    'tiles too small for text keep their colour without text');
+});
+
+test('industry treemap keeps every tile in place when live quotes cross', async () => {
+  const app = setup({ industries: treemapIndustries() });
+  app.industryMap.clientWidth = 1156;
+  await flush();
+  app.industryTab.click();
+  await flush();
+  const boxes = () => treemapTiles(app).map(tile => [tile.dataset.industrySymbol,
+    tile.style.left, tile.style.top, tile.style.width, tile.style.height].join(' '));
+  const before = boxes();
+  app.industryQuotes([
+    { symbol: 'ORCL.O', price: 100, change_pct: 25, received_at_ms: 1_000_000, stale: false },
+    { symbol: 'AAPL.O', price: 100, change_pct: -20, received_at_ms: 1_000_000, stale: false },
+  ]);
+  assert.deepEqual(boxes(), before);
+  const oracle = treemapTiles(app).find(tile => tile.dataset.industrySymbol === 'ORCL');
+  assert.equal(oracle.children[1].textContent, '+25.00%');
+  assert.match(oracle.className, /is-up/);
+});
+
+test('industry map keeps the row layout on narrow panels or before the market caps arrive', async () => {
+  const narrow = setup({ industries: treemapIndustries() });
+  narrow.industryMap.clientWidth = 600;
+  await flush();
+  narrow.industryTab.click();
+  await flush();
+  assert.equal(narrow.industryMap.classList.contains('industry-map-treemap'), false);
+  assert.equal(treemapBlocks(narrow).length, 0);
+  assert.equal(narrow.industryMap.children.length, 10);
+
+  const noCaps = setup({ industries: treemapIndustries({ withCaps: false }) });
+  noCaps.industryMap.clientWidth = 1156;
+  await flush();
+  noCaps.industryTab.click();
+  await flush();
+  assert.equal(noCaps.industryMap.classList.contains('industry-map-treemap'), false);
+  assert.equal(noCaps.industryMap.style.height, undefined);
+  assert.equal(noCaps.industryMap.children.length, 10);
 });
 
 test('sector headings have no info line and the map reads neither calendar nor sector keywords', async () => {
@@ -1044,7 +1148,8 @@ test('sector tiles show a larger name without changing the change size or tile h
   const css = fs.readFileSync('frontend/widgets/industry/industry-widget.css', 'utf8');
   const start = css.indexOf('/* Owner 2026-12-15: sector tiles show their name');
   assert.ok(start >= 0);
-  const rules = css.slice(start);
+  const treemap = css.indexOf('/* Owner 2026-12-16: market-cap treemap');
+  const rules = css.slice(start, treemap > start ? treemap : undefined);
   // Desktop: 4px padding + 24px name + 16px change + 4px padding = the existing 48px tile.
   assert.match(rules, /@media \(min-width: 768px\) \{\s*@container \(min-width: 720px\) \{\s*#marketIndustryMap\.industry-map-list \.industry-map-row \.industry-map-sector \{\s*grid-template-rows: 24px 16px;\s*row-gap: 0;/);
   assert.match(rules, /\.industry-map-sector-name \{\s*font-size: 24px;\s*line-height: 24px;/);
@@ -1078,5 +1183,5 @@ test('wide industry map puts the sector tile in the middle column, two stocks on
   assert.ok(!/color|font|background|padding|min-height/.test(rules.replace(/\/\*[\s\S]*?\*\//g, '')));
   // The stock order and the keyword-line rows are unchanged: four stock columns on wide maps.
   assert.ok(sidebarSource.includes("const columns = (list.getBoundingClientRect?.().width || 0) >= 700 ? 4 : 3;"));
-  assert.ok(fs.readFileSync('frontend/index.html', 'utf8').includes('widgets/industry/industry-widget.css?v=20261215-sector-center-v1'));
+  assert.ok(fs.readFileSync('frontend/index.html', 'utf8').includes('widgets/industry/industry-widget.css?v=20261216-industry-treemap-v1'));
 });
