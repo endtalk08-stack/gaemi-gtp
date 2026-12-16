@@ -389,14 +389,12 @@
     // so every up tile matches every other up tile, every down tile matches
     // every other down tile, and the only other difference is the sector
     // boost applied separately below.
-    const mapTileColor = (value, sector = false) => {
+    const mapTileColor = (value) => {
       if (!Number.isFinite(value) || Math.abs(value) < 0.005) return { tone: 'is-flat' };
       const direction = value > 0 ? 'is-up' : 'is-down';
-      // Sector ETFs usually move less: use 0.5% / 1% for sectors, 1% / 3% for stocks.
+      // Owner 2026-12-16: sectors and stocks share the same steps, under 1% / 1-3% / 3%+.
       const magnitude = Math.round(Math.abs(value) * 100) / 100;
-      const high = sector ? 1 : 3;
-      const mid = sector ? 0.5 : 1;
-      const intensity = magnitude >= high ? 'heat-high' : magnitude >= mid ? 'heat-mid' : 'heat-low';
+      const intensity = magnitude >= 3 ? 'heat-high' : magnitude >= 1 ? 'heat-mid' : 'heat-low';
       return { tone: direction + ' ' + intensity };
     };
     const applyIndustryMapNewsLineLayout = (list) => {
@@ -635,7 +633,7 @@
         const sectorPct = etfQuote && Number.isFinite(etfQuote.change_pct) ? etfQuote.change_pct : null;
         // Sector and stock tiles share the trading-value charcoal surface.
         // Direction is shown by the percentage text. Tiles do not flash when it changes (owner 2026-12-15).
-        const sectorColor = mapTileColor(sectorPct, true);
+        const sectorColor = mapTileColor(sectorPct);
         const row = document.createElement('div');
         row.className = 'industry-map-row'
           + (featuredSectorKeys.has(sector.key) && ranked.length >= 6 ? ' industry-map-row-featured' : '');
