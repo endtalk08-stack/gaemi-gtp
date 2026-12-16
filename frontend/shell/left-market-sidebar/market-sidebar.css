@@ -794,31 +794,29 @@
 
 /* Fixed heatmap: shared palette, sector ETFs use 0.5% / 1% and stocks use 1% / 3%.
    Keyword cells share their stock's background.
-   Owner 2026-12-16: seven steps like the reference treemap legend, up red and down blue.
-   Owner 2026-12-16 (later): the bright reds were too loud on air, so the steps use the
-   muted lo-fi style "dusty" rose and slate blue the owner picked from a preview.
+   Seven steps: muted mustard for gains and neutral gray for losses.
    0.00% = the map's existing flat colour #202228. Text is white. */
 #marketIndustryMap .industry-map-sector.is-flat,
 #marketIndustryMap .industry-map-stock.is-flat,
 #marketIndustryMap .industry-map-stock-cell-with-issue.is-flat { --industry-tile-bg: #202228; }
 #marketIndustryMap .industry-map-sector.is-up.heat-low,
 #marketIndustryMap .industry-map-stock.is-up.heat-low,
-#marketIndustryMap .industry-map-stock-cell-with-issue.is-up.heat-low { --industry-tile-bg: #5E4650; }
+#marketIndustryMap .industry-map-stock-cell-with-issue.is-up.heat-low { --industry-tile-bg: #514731; }
 #marketIndustryMap .industry-map-sector.is-up.heat-mid,
 #marketIndustryMap .industry-map-stock.is-up.heat-mid,
-#marketIndustryMap .industry-map-stock-cell-with-issue.is-up.heat-mid { --industry-tile-bg: #8E5A66; }
+#marketIndustryMap .industry-map-stock-cell-with-issue.is-up.heat-mid { --industry-tile-bg: #78633C; }
 #marketIndustryMap .industry-map-sector.is-up.heat-high,
 #marketIndustryMap .industry-map-stock.is-up.heat-high,
-#marketIndustryMap .industry-map-stock-cell-with-issue.is-up.heat-high { --industry-tile-bg: #BA7381; }
+#marketIndustryMap .industry-map-stock-cell-with-issue.is-up.heat-high { --industry-tile-bg: #A88B4F; }
 #marketIndustryMap .industry-map-sector.is-down.heat-low,
 #marketIndustryMap .industry-map-stock.is-down.heat-low,
-#marketIndustryMap .industry-map-stock-cell-with-issue.is-down.heat-low { --industry-tile-bg: #3D4A63; }
+#marketIndustryMap .industry-map-stock-cell-with-issue.is-down.heat-low { --industry-tile-bg: #383838; }
 #marketIndustryMap .industry-map-sector.is-down.heat-mid,
 #marketIndustryMap .industry-map-stock.is-down.heat-mid,
-#marketIndustryMap .industry-map-stock-cell-with-issue.is-down.heat-mid { --industry-tile-bg: #506894; }
+#marketIndustryMap .industry-map-stock-cell-with-issue.is-down.heat-mid { --industry-tile-bg: #4D4D4D; }
 #marketIndustryMap .industry-map-sector.is-down.heat-high,
 #marketIndustryMap .industry-map-stock.is-down.heat-high,
-#marketIndustryMap .industry-map-stock-cell-with-issue.is-down.heat-high { --industry-tile-bg: #6A86BC; }
+#marketIndustryMap .industry-map-stock-cell-with-issue.is-down.heat-high { --industry-tile-bg: #656565; }
 #marketIndustryMap .industry-map-stock .industry-map-stock-name,
 #marketIndustryMap .industry-map-stock .industry-map-stock-change,
 #marketIndustryMap .industry-map-sector .industry-map-sector-name,
