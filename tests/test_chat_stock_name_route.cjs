@@ -233,14 +233,17 @@ test('home News displays all actual articles with independent original actions a
     const time=a.querySelector('[data-chat-news-time]');
     const date=a.querySelector('[data-chat-news-date]');
     const bodyNode=copy.querySelector('[data-chat-news-body]');
-    const tags=a.querySelector('[data-chat-news-tags]');
+    const actions=a.querySelector('[data-reply-actions="news-article"]');
     assert.equal(a.querySelector('[data-chat-news-header]'),null);
     assert.equal(time.parentElement,copy);
     assert.equal(copy.firstElementChild,time);
     assert.equal(time.nextElementSibling,bodyNode);
     assert.equal(copy.lastElementChild,bodyNode);
-    assert.equal(date.parentElement,tags);
-    assert.equal(tags.lastElementChild,date);
+    // Hashtags are internal: no tag row, and the date sits at the right end of the icon row.
+    assert.equal(a.querySelector('[data-chat-news-tags],[data-news-tag]'),null);
+    assert.equal(a.textContent.includes('#'),false);
+    assert.equal(date.parentElement,actions);
+    assert.equal(actions.lastElementChild,date);
     assert.equal(time.style.float,'');
     assert.equal(date.style.float,'');
     assert.equal(date.style.marginInlineStart,'auto');
@@ -253,41 +256,21 @@ test('home News displays all actual articles with independent original actions a
     assert.equal(bodyNode.textContent.includes('\n'),false);
     assert.equal(copy.style.fontSize,'');
     assert.ok(!copy.className.includes('flex'));
-    assert.equal(copy.nextElementSibling,tags);
-    assert.ok(tags.classList.contains('flex-wrap'));
-    assert.ok(tags.querySelectorAll('[data-news-tag]').length <= 4);
-    assert.equal(tags.querySelector('[data-main-category-mark],[data-category-mark]'),null);
-    assert.ok(tags.classList.contains('gtp-chat-copy'));
+    assert.equal(copy.nextElementSibling,actions);
+    assert.equal(a.lastElementChild,actions);
+    assert.equal(actions.querySelector('[data-main-category-mark],[data-category-mark]'),null);
     assert.ok(!time.classList.contains('text-xs'));
-    for (const key of ['fontSize','fontFamily','fontWeight','lineHeight']) {
-      assert.equal(time.style[key],'inherit');
-      assert.equal(date.style[key],'inherit');
-    }
-    for (const mark of tags.querySelectorAll('[data-news-tag]')) {
-      assert.ok(mark.textContent.startsWith('#'));
-      assert.equal(mark.className,'text-[#64748b] dark:text-[#a1a1aa]');
-      assert.equal(mark.style.color,'');
-      assert.equal(mark.style.getPropertyValue('--news-tag-color'),'');
-      assert.equal(mark.style.width,'');
-      assert.equal(mark.style.height,'');
-      assert.equal(mark.style.borderRadius,'');
-      assert.equal(mark.style.backgroundColor,'transparent');
-      for (const key of ['fontSize','fontFamily','fontWeight','lineHeight']) assert.equal(mark.style[key],'inherit');
-    }
+    for (const key of ['fontSize','fontFamily','fontWeight','lineHeight']) assert.equal(time.style[key],'inherit');
+    assert.equal(date.style.fontSize,'var(--gtp-type-body)');
+    assert.equal(date.style.fontWeight,'var(--gtp-weight-body)');
+    assert.equal(date.style.lineHeight,'1.65');
     assert.deepEqual([...a.querySelectorAll('[data-first-reply-action]')].map(b=>b.dataset.firstReplyAction),['copy','share','read','like','dislike']);
-    assert.equal(tags.nextElementSibling.dataset.replyActions,'news-article');
   }
   assert.match(read('theme/theme.css'),/--gtp-type-body: 16px/);
   assert.match(read('theme/theme.css'),/@media \(max-width: 640px\)\s*\{\s*:root\s*\{[^}]*--gtp-type-body: 14px/);
   assert.match(read('css/app.css'),/\.gtp-chat-copy\s*\{[^}]*font-size: var\(--gtp-type-body\)/);
   const labels=(a,selector)=>[...a.querySelectorAll(selector)].map(el=>el.textContent);
-  assert.deepEqual(articles().map(a=>labels(a,'[data-ticker-mark]')),[['#NVDA'],['#NDX'],[],['#MU']]);
-  assert.deepEqual(articles().map(a=>labels(a,'[data-news-tag="name"]')),[['#엔비디아'],['#나스닥100'],[],['#마이크론']]);
-  assert.deepEqual(articles().map(a=>labels(a,'[data-news-tag="keyword"]')),[['#증권 집단소송'],['#금리 우려'],['#정책 발표'],[]]);
-  assert.deepEqual(articles().map(a=>labels(a,'[data-news-tag="sector"]')),[['#반도체'],[],[],['#반도체']]);
-  assert.deepEqual(articles().map(a=>labels(a,'[data-chat-news-tags] > span')),[['#엔비디아','#NVDA','#반도체','#증권 집단소송'],['#나스닥100','#NDX','#금리 우려'],['#정책 발표'],['#마이크론','#MU','#반도체']]);
-  assert.equal(articles()[0].querySelector('[data-news-tag="keyword"]').style.borderRadius,'');
-  assert.equal(articles()[0].querySelector('[data-news-tag="keyword"]').tagName,'SPAN');
+  assert.deepEqual(articles().map(a=>labels(a,'[data-ticker-mark]')),[[],[],[],[]]);
   assert.equal(articles()[0].querySelector('time').className,'inline-block whitespace-nowrap text-[#64748b] dark:text-[#a1a1aa]');
   const secondNode=articles()[1];
   action(secondNode,'copy').click();
@@ -304,11 +287,10 @@ test('home News displays all actual articles with independent original actions a
   rows=[newItem,...rows];
   w.GaemiGTPNewsData.notify();
   assert.deepEqual(articles().map(body),[newItem,first,second,third,fourth].map(flat));
-  const newItemTags=articles()[0].querySelector('[data-chat-news-tags]');
-  assert.ok(newItemTags);
-  assert.equal(newItemTags.querySelector('[data-news-tag]'),null);
-  assert.ok(newItemTags.querySelector('[data-chat-news-date]'));
-  assert.equal(newItemTags.nextElementSibling.dataset.replyActions,'news-article');
+  const newItemActions=articles()[0].querySelector('[data-reply-actions="news-article"]');
+  assert.ok(newItemActions);
+  assert.equal(articles()[0].querySelector('[data-chat-news-tags],[data-news-tag]'),null);
+  assert.equal(newItemActions.lastElementChild.dataset.chatNewsDate,'true');
   assert.equal(articles()[2],secondNode,'unchanged article and actions must survive refresh');
   assert.equal(action(secondNode,'like').getAttribute('aria-pressed'),'true');
   rows=[];w.GaemiGTPNewsData.notify();
@@ -424,7 +406,7 @@ test('main and bottom search reuse the same news data, with ordered animated art
 });
 
 
-test('news tags use existing instrument industry metadata for a stock outside the map, without changing article actions', async (t) => {
+test('Chat articles keep hashtags internal: none drawn and no industry lookup, actions unchanged', async (t) => {
   const read=p=>fs.readFileSync(path.join(__dirname,'..','frontend',p),'utf8');
   const dom=new JSDOM(read('index.html'),{url:'https://gaemigtp-main.pages.dev',runScripts:'outside-only'});
   const w=dom.window,d=w.document,area=d.getElementById('chatArea');
@@ -442,11 +424,10 @@ test('news tags use existing instrument industry metadata for a stock outside th
   w.GaemiGTPApp.showAllNews();
   const article=area.querySelector('[data-chat-news-article]');
   const actions=article.querySelector('[data-reply-actions]');
-  const labels=()=>[...article.querySelectorAll('[data-chat-news-tags] > span')].map(el=>el.textContent);
-  assert.deepEqual(labels(),['#존슨앤드존슨','#JNJ','#임상시험 결과']);
+  assert.equal(article.querySelector('[data-chat-news-tags],[data-news-tag],[data-ticker-mark]'),null);
+  assert.equal(article.textContent.includes('#'),false);
   await new Promise(resolve=>setImmediate(resolve));
-  assert.deepEqual(calls,['/stocks/us/instruments.json']);
-  assert.deepEqual(labels(),['#존슨앤드존슨','#JNJ','#헬스케어','#임상시험 결과']);
+  assert.deepEqual(calls,[]);
   assert.equal(article.querySelector('[data-reply-actions]'),actions);
   w.GaemiGTPNewsData.notify();
   assert.equal(area.querySelector('[data-chat-news-article]'),article);

@@ -119,6 +119,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         }).catch(() => {}).finally(() => {newsSectorPending = null;});
       return newsSectorPending;
     }
+    // Not drawn in Chat since hashtags became internal (2026-12-16); kept for the planned Play caption.
     function newsMetadataTags(item, marks) {
       const clean = values => [...new Set(values.filter(v => typeof v === 'string')
         .map(v => v.trim().replace(/^#+\s*/, '').trim()).filter(Boolean))];
@@ -141,39 +142,19 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         sector, keyword: keywords[0] || issues[0] || '',
         needsSector: Boolean(mark && !isMarket && !sector) };
     }
-    function createNewsTags(tags, date) {
-      const row = document.createElement('div');
-      row.dataset.chatNewsTags = 'true';
-      row.className = 'gtp-chat-copy flex flex-wrap items-baseline gap-2 mt-3 min-w-0 w-full';
-      const textStyle = {
-        fontFamily: 'inherit', fontSize: 'inherit', fontWeight: 'inherit',
-        lineHeight: 'inherit', backgroundColor: 'transparent',
-        minWidth: '0', maxWidth: '100%', overflowWrap: 'anywhere'
-      };
-      const seen = new Set();
-      for (const [kind, label] of [['name', tags.name], ['ticker', tags.mark?.label],
-        ['sector', tags.sector], ['keyword', tags.keyword]]) {
-        if (!label || seen.has(label)) continue;
-        seen.add(label);
-        const tag = document.createElement('span');
-        tag.dataset.newsTag = kind;
-        tag.textContent = '#' + label;
-        Object.assign(tag.style, textStyle);
-        if (kind === 'ticker') tag.dataset.tickerMark = label;
-        tag.className = 'text-[#64748b] dark:text-[#a1a1aa]';
-        row.appendChild(tag);
-      }
-      if (date?.label) {
-        const time = document.createElement('time');
-        time.dataset.chatNewsDate = 'true';
-        time.className = 'inline-block whitespace-nowrap text-[#64748b] dark:text-[#a1a1aa]';
-        Object.assign(time.style, {fontFamily:'inherit', fontSize:'inherit', fontWeight:'inherit',
-          lineHeight:'inherit', verticalAlign:'baseline', marginInlineStart:'auto', flex:'0 0 auto'});
-        time.textContent = date.label;
-        if (date.iso) time.dateTime = date.iso;
-        row.appendChild(time);
-      }
-      return row.childElementCount ? row : null;
+    // Hashtags are internal metadata (search, later the Play caption) and are not
+    // drawn in Chat (owner 2026-12-16). Only the date stays, at the right end of the icon row.
+    function createNewsDate(date) {
+      if (!date?.label) return null;
+      const time = document.createElement('time');
+      time.dataset.chatNewsDate = 'true';
+      time.className = 'inline-block whitespace-nowrap text-[#64748b] dark:text-[#a1a1aa]';
+      // Same type as the article text (.gtp-chat-copy), set inline so the grey stays.
+      Object.assign(time.style, {fontSize:'var(--gtp-type-body)', fontWeight:'var(--gtp-weight-body)',
+        lineHeight:'1.65', letterSpacing:'-0.018em', marginInlineStart:'auto', flex:'0 0 auto'});
+      time.textContent = date.label;
+      if (date.iso) time.dateTime = date.iso;
+      return time;
     }
     // Search the existing normalized snapshot, never an AI or price endpoint.
     const searchNorm = value => String(value ?? '').normalize('NFKC').trim().toLowerCase().replace(/^[$#]+/, '').replace(/\s+/g, '');
@@ -265,12 +246,11 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
           if (!body) continue;
           const marks = window.GaemiGTPTickerMarks?.forNewsList(item) || [];
           const date = formatNewsDate(item);
-          const tags = newsMetadataTags(item, marks);
           // Metadata can arrive later; keep the existing article/actions intact.
           const key = JSON.stringify([item.id, item.sort_timestamp, body, date, marks, item.keyword, item.issues, item.industries]);
           if (seen.has(key)) continue;
           seen.add(key);
-          latest.push({ item, body, key, marks, date, tags });
+          latest.push({ item, body, key, marks, date });
 
         }
         if (!latest.length) {
@@ -288,7 +268,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         for (const [key, node] of entries) {
           if (!seen.has(key)) { node.remove(); entries.delete(key); }
         }
-        latest.forEach(({ item, body, key, date, tags }, index) => {
+        latest.forEach(({ item, body, key, date }, index) => {
           let article = entries.get(key);
           if (!article) {
             article = document.createElement('article');
@@ -316,12 +296,12 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
             bodyText.textContent = body.replace(/\s*[\r\n]+\s*/g, ' ');
             copy.appendChild(bodyText);
             article.appendChild(copy);
-            const tagRow = createNewsTags(tags, date);
-            if (tagRow) article.appendChild(tagRow);
             // Existing actions retain the original article text, without metadata.
             // Icons are drawn once after the whole list below: drawing them for every article
             // rescanned the page each time and froze the screen for seconds (owner 2026-12-15).
-            window.GaemiGTPFirstReplyActions?.appendFirstReplyActions?.(tagRow || copy, body, 'news-article', '뉴스', { icons: false });
+            const actions = window.GaemiGTPFirstReplyActions?.appendFirstReplyActions?.(copy, body, 'news-article', '뉴스', { icons: false });
+            const dateNode = createNewsDate(date);
+            if (dateNode) (actions || article).appendChild(dateNode);
             entries.set(key, article);
           }
           if (host.children[index] !== article) host.insertBefore(article, host.children[index] || null);
@@ -336,20 +316,6 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
               const next = pendingRows;
               pendingRows = null;
               update(next);
-            }
-          });
-        }
-        if (latest.some(entry => entry.tags.needsSector)) {
-          loadNewsSectorSnapshot().then(() => {
-            if (session?.id !== id || !host.isConnected) return;
-            for (const entry of latest) {
-              if (!entry.tags.needsSector) continue;
-              const article = entries.get(entry.key);
-              const current = article?.querySelector('[data-chat-news-tags]');
-              const tags = newsMetadataTags(entry.item, entry.marks);
-              if (!current || !tags.sector) continue;
-              const updated = createNewsTags(tags, entry.date);
-              if (updated) current.replaceChildren(...updated.childNodes);
             }
           });
         }
