@@ -35,6 +35,8 @@ MAX_AGE = dt.timedelta(days=3)
 # Wire headlines (FinancialJuice) are only worth showing while they are fresh.
 WIRE_MAX_AGE = dt.timedelta(hours=6)
 WIRE_MAX_TRANSLATION_LAG = dt.timedelta(minutes=15)
+# Operator-retracted FinancialJuice mistranslations (exact article IDs only).
+RETRACTED_WIRE_IDS = frozenset({"a6761042e74abc09", "1d1c9d5464588e20"})
 SEOUL_TZ = ZoneInfo("Asia/Seoul")
 GEMINI_RESET_TZ = ZoneInfo("America/Los_Angeles")
 GEMINI_MODEL = "gemini-3.1-flash-lite"
@@ -594,6 +596,7 @@ def generate_gemini_wire_keywords(rows, *, state, now, state_path=STATE_PATH,
         prompt = title_instruction + (
             "headline_keyword는 헤드라인에 쓸 수 있도록 핵심 주체와 핵심 사실을 포함한 한국어 문구 하나로 요약해. "
             "검토, 전망, 발언, 확정 등 제목의 표현을 유지하고 새로운 정보나 해석을 추가하지 마. "
+            "title과 headline_keyword에 원문에 없는 인물의 이름을 추정하거나 임의로 추가하지 마. "
             "요약할 구체적인 사실이 없으면 headline_keyword는 빈 문자열로 반환해. "
             "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환해. "
             "입력=" + json.dumps({"items": input_items}, ensure_ascii=False, separators=(",", ":"))
@@ -761,6 +764,7 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
     items = [row for row in state.get("items") or [] if isinstance(row, dict) and row.get("id")]
     before_filter = len(items)
     items = [row for row in items if row.get("source") not in RETIRED_RSS_SOURCES and not statistical_post(row) and not local_wire_post(row) and not economic_indicator_release(row) and not corporate_earnings_post(row)]
+    items = [row for row in items if not (row.get("source") == "FinancialJuice" and row["id"] in RETRACTED_WIRE_IDS)]
     removed_wire_posts = before_filter != len(items)
     before_age = len(items)
     items = [row for row in items if within_news_retention(row, now)]
@@ -778,6 +782,8 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
     recent_keys = {row.get("repeat_key") for row in items if row.get("repeat_key")
                    and now - dt.datetime.fromisoformat(row["published_at"]) <= REPEAT_WINDOW}
     for row in sorted(collector(now), key=lambda r: r["published_at"]):
+        if row.get("source") == "FinancialJuice" and row["id"] in RETRACTED_WIRE_IDS:
+            continue
         if not within_news_retention(row, now) or row.get("source") in PAUSED_RSS_SOURCES:
             continue
         if not wire_translation_allowed(row, now):
