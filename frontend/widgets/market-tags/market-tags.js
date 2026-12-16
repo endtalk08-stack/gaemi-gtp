@@ -157,26 +157,6 @@
   window.addEventListener('resize', fitTags);
   document.fonts?.ready?.then(fitTags);
 
-  let fitFrame = 0;
-  function fitTags() {
-    if (fitFrame) return;
-    const later = window.requestAnimationFrame || (callback => window.setTimeout(callback, 16));
-    fitFrame = later(() => {
-      fitFrame = 0;
-      document.querySelectorAll('.central-widget-card__market-tags .ai-stock-keyword-text').forEach(fitTag);
-    });
-  }
-  function watchTags(line) {
-    if (line.dataset.tagMarquee === 'true') return;
-    line.dataset.tagMarquee = 'true';
-    // Each 5 s change (and each new age label) replaces the text element.
-    if (window.MutationObserver) new MutationObserver(fitTags).observe(line, { childList: true, subtree: true });
-    // Moving the card between the center and the sidebar or resizing changes the width.
-    if (window.ResizeObserver) new ResizeObserver(fitTags).observe(line);
-  }
-  window.addEventListener('resize', fitTags);
-  document.fonts?.ready?.then(fitTags);
-
   let macro = {};
   let remarks = {};
   let ai = {};
