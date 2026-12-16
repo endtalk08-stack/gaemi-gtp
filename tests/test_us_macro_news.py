@@ -178,6 +178,22 @@ class RunTest(unittest.TestCase):
         self.assertEqual(self.uploads[-1][1]["items"], [])
         self.assertEqual(json.loads(self.state.read_text())["items"], [])
 
+    def test_retracted_wire_articles_removed_and_never_recollected(self):
+        keep = dict(self.rows[0], id="c" * 16, source="FinancialJuice", category="속보",
+                    title_en="Oil prices rise on supply concerns", title="공급 우려로 유가가 상승했다.",
+                    want_summary=False, headline_keyword="유가 공급 우려")
+        bad = [dict(keep, id="a6761042e74abc09", title_en="South Korea official: potential Trump-Kim discussions may arise at Lee-Trump summit",
+                    title="이명박-트럼프 정상회담"),
+               dict(keep, id="1d1c9d5464588e20", title_en="South Korea's President Lee: Discussed restoring bilateral ties with China's Xi.",
+                    title="윤석열 대통령")]
+        self.state.write_text(json.dumps({"items": bad + [keep]}))
+        self.rows = bad + [keep]
+        self.assertEqual(self.run_job()["status"], "published")
+        self.assertEqual(self.translated, [])
+        self.assertEqual(self.uploads[-1][1]["items"], [keep])
+        self.assertEqual(json.loads(self.state.read_text())["items"], [keep])
+        self.assertEqual(self.run_job()["status"], "unchanged")
+
     def test_existing_corporate_earnings_removed_without_translation(self):
         old = dict(self.rows[0], source="FinancialJuice", category="속보", title_en="Costco Q1 Earnings", title="코스트코 1분기 실적", want_summary=False)
         self.state.write_text(json.dumps({"items": [old]}))
@@ -716,6 +732,7 @@ class GeminiWireTests(unittest.TestCase):
             "모든 제목은 주어에 '은/는/이/가'를 붙인 자연스러운 완결형 한국어 기사체로 작성해. "
             "headline_keyword는 헤드라인에 쓸 수 있도록 핵심 주체와 핵심 사실을 포함한 한국어 문구 하나로 요약해. "
             "검토, 전망, 발언, 확정 등 제목의 표현을 유지하고 새로운 정보나 해석을 추가하지 마. "
+            "title과 headline_keyword에 원문에 없는 인물의 이름을 추정하거나 임의로 추가하지 마. "
             "요약할 구체적인 사실이 없으면 headline_keyword는 빈 문자열로 반환해. "
             "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환해. "
         )
