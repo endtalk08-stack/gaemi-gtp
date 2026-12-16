@@ -975,7 +975,7 @@ test('restored large Nasdaq widget uses Bitget USDT data and stays independent o
   dock.remove('nasdaq-cfd-chart');
   assert.ok(w.document.querySelector('[data-central-widget-id="nasdaq-chart"] tv-mini-chart'));
   const css=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8');
-  assert.match(css,/--tv-widget-positive-color: #D88A98/);
+  assert.match(css,/--tv-widget-positive-color: #C5A65C/);
   assert.match(css,/--tv-widget-negative-color: #7F9CD6/);
 });
 

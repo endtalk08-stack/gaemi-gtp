@@ -158,7 +158,7 @@
   color: var(--gtp-faint);
 }
 
-.central-widget-card__kospi-change--up { color: #D88A98 !important; }
+.central-widget-card__kospi-change--up { color: #C5A65C !important; }
 .central-widget-card__kospi-change--down { color: #7F9CD6 !important; }
 .central-widget-card:is([data-central-widget-id="spy"], [data-central-widget-id="dia"], [data-central-widget-id="gold"], [data-central-widget-id="usdkrw"]) .central-widget-card__kospi-market {
   justify-content: space-between;
@@ -180,7 +180,7 @@
   fill: url(#kospiSparklineGradient);
   stroke: none;
 }
-.central-widget-card__sparkline--up { color: #D88A98; }
+.central-widget-card__sparkline--up { color: #C5A65C; }
 .central-widget-card__sparkline--down { color: #7F9CD6; }
 
 /* QQQ: the original 2026-10-07 KOSPI compact card, shown disabled and gray. */
@@ -449,7 +449,7 @@
 .central-widget-card--kospi.central-widget-card--qqq-muted { opacity: 1 !important; }
 .central-widget-card--kospi.central-widget-card--qqq-muted .central-widget-card__kospi-row,
 .central-widget-card--kospi.central-widget-card--qqq-muted .central-widget-card__kospi-row > strong { color: var(--gtp-text); }
-.central-widget-card--kospi .central-widget-card__kospi-change--up { color: #D88A98 !important; }
+.central-widget-card--kospi .central-widget-card__kospi-change--up { color: #C5A65C !important; }
 .central-widget-card--kospi .central-widget-card__kospi-change--down { color: #7F9CD6 !important; }
 /* Status words only when something is wrong (not for live / closed). */
 .central-widget-card__night-status:not([data-state="disconnected"]):not([data-state="credentials-missing"]) { display: none; }
@@ -676,15 +676,15 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 .central-widget-card--market-ticker > .central-widget-card__close--overlay { z-index: 5; }
 
 /* Match the site's market change colors using TradingView's public theme tokens. */
-/* Owner 2026-12-16: market up/down colours muted to dusty rose #D88A98 / slate blue #7F9CD6
+/* Owner 2026-12-16: market up/down colours muted to muted mustard #C5A65C / slate blue #7F9CD6
    to match the industry map; was #ff4d67 / #3b82f6. */
 .central-widget-card--tv-mini,
 .central-widget-card--tv-nasdaq-cfd,
 .central-widget-card--market-ticker {
-  --tv-widget-positive-color: #D88A98;
+  --tv-widget-positive-color: #C5A65C;
   --tv-widget-negative-color: #7F9CD6;
-  --tv-widget-positive-area-top-color: rgba(216, 138, 152, .22);
-  --tv-widget-positive-area-bottom-color: rgba(216, 138, 152, 0);
+  --tv-widget-positive-area-top-color: rgba(197, 166, 92, .22);
+  --tv-widget-positive-area-bottom-color: rgba(197, 166, 92, 0);
   --tv-widget-negative-area-top-color: rgba(127, 156, 214, .22);
   --tv-widget-negative-area-bottom-color: rgba(127, 156, 214, 0);
 }
@@ -780,7 +780,7 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
   font-weight: 750;
   letter-spacing: -.2px;
 }
-.gtp-perp-widget[data-direction="up"] .gtp-perp-widget__change { color: #D88A98; }
+.gtp-perp-widget[data-direction="up"] .gtp-perp-widget__change { color: #C5A65C; }
 .gtp-perp-widget[data-direction="down"] .gtp-perp-widget__change { color: #7F9CD6; }
 .gtp-perp-widget[data-direction="flat"] .gtp-perp-widget__change { color: #aeb4bf; }
 .gtp-perp-widget__chart {
