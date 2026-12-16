@@ -503,18 +503,22 @@ body.gaemi-widget-dragging .central-widget-card--tv-chart iframe { pointer-event
   text-decoration: none;
 }
 
-/* 민재 2026-12-16, PC만: 칸보다 긴 시장 카드 뉴스는 "…" 없이 왼쪽으로 흘러 끝까지 보여준다
-   (거래대금 키워드와 같은 방식). 오른쪽의 "n시간 전"을 덮지 않도록 글자 칸 안에서만
-   흐르게 text-indent로 민다. 넘친 폭과 시간은 market-tags.js가 재서 is-marquee와 함께 붙인다. */
+/* Gold card only: animate the inner text with transform so each frame does not trigger layout. */
 @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
-  .central-widget-card__market-tags .ai-stock-keyword-text.is-marquee {
-    text-overflow: clip;
-    animation: market-tag-marquee var(--market-tag-time, 5s) linear infinite;
+  .central-widget-card--kospi[data-central-widget-id="gold"] .central-widget-card__market-tags .market-tag-marquee-inner.is-marquee-inner {
+    display: inline-block;
+    white-space: nowrap;
+    will-change: transform;
+    animation: gold-market-tag-marquee var(--market-tag-time, 5s) linear infinite;
   }
 }
-@keyframes market-tag-marquee {
-  0%, 20% { text-indent: 0; }
-  80%, 100% { text-indent: var(--market-tag-shift, 0px); }
+.central-widget-card--kospi[data-central-widget-id="gold"] .market-tag-marquee-inner {
+  display: inline-block;
+  white-space: nowrap;
+}
+@keyframes gold-market-tag-marquee {
+  0%, 20% { transform: translate3d(0, 0, 0); }
+  80%, 100% { transform: translate3d(var(--market-tag-shift, 0px), 0, 0); }
 }
 
 /* Market cards moved to a sidebar sit two per row; other widgets keep the full width. */
