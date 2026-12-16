@@ -283,7 +283,7 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 .gnw-onair-caption.is-visible { opacity:1; transform:none; }
 /* Murky keyword (owner 2026-12-16): dull cassette-LCD green letters, charcoal outline, no glow, a soft dark drop shadow. No motion. */
 .gnw-onair-keyword {
-  width:100%; color:#858b76; font-size:var(--gnw-onair-size); line-height:1.12; font-weight:900;
+  width:100%; color:#909090; font-size:var(--gnw-onair-size); line-height:1.12; font-weight:900;
   letter-spacing:-0.02em; -webkit-text-stroke:0.75vw #1c1e1d; paint-order:stroke fill;
   text-shadow:0 0.3vw 0.6vw rgba(0,0,0,.6);
   white-space:nowrap; overflow:visible; word-break:keep-all; padding:0.4vw 0; box-sizing:border-box;
