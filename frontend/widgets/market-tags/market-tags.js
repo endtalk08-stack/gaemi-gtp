@@ -105,46 +105,19 @@
     } catch (_) { return {}; }
   }
 
-  // Preserve the existing marquee for every market card; use compositor transforms only for gold.
+  // Restore the proven text-indent marquee measurement for all market cards.
   const PC_QUERY = '(min-width: 1024px)';
   const MARQUEE_SPEED = 40; // px per second
-  const GOLD_CARD = '.central-widget-card--kospi[data-central-widget-id="gold"]';
   function fitTag(text) {
     const pc = window.matchMedia?.(PC_QUERY)?.matches === true;
-    if (!text.closest(GOLD_CARD)) {
-      const indent = text.classList.contains('is-marquee') ? parseFloat(getComputedStyle(text).textIndent) || 0 : 0;
-      const shift = pc ? Math.ceil(text.scrollWidth - text.clientWidth - Math.min(0, indent)) : 0;
-      if (shift <= 1 || !text.clientWidth) {
-        if (text.classList.contains('is-marquee')) {
-          text.classList.remove('is-marquee');
-          text.style.removeProperty('--market-tag-shift');
-          text.style.removeProperty('--market-tag-time');
-        }
-        return;
-      }
-      const line = text.closest('[data-market-tags]');
-      const rotating = (typeof line?.gaemiTags === 'function' ? line.gaemiTags() : []).length > 1;
-      let seconds = Math.max(4, shift / MARQUEE_SPEED / 0.6);
-      if (rotating) seconds = Math.min(seconds, 4.6);
-      const value = -shift + 'px';
-      if (text.classList.contains('is-marquee') && text.style.getPropertyValue('--market-tag-shift') === value) return;
-      text.style.setProperty('--market-tag-shift', value);
-      text.style.setProperty('--market-tag-time', seconds.toFixed(2) + 's');
-      text.classList.add('is-marquee');
-      return;
-    }
-    let inner = text.querySelector(':scope > .market-tag-marquee-inner');
-    if (!inner) {
-      inner = document.createElement('span');
-      inner.className = 'market-tag-marquee-inner';
-      while (text.firstChild) inner.append(text.firstChild);
-      text.append(inner);
-    }
-    const shift = pc ? Math.ceil(inner.scrollWidth - text.clientWidth) : 0;
+    const indent = text.classList.contains('is-marquee') ? parseFloat(getComputedStyle(text).textIndent) || 0 : 0;
+    const shift = pc ? Math.ceil(text.scrollWidth - text.clientWidth - Math.min(0, indent)) : 0;
     if (shift <= 1 || !text.clientWidth) {
-      inner.classList.remove('is-marquee-inner');
-      inner.style.removeProperty('--market-tag-shift');
-      inner.style.removeProperty('--market-tag-time');
+      if (text.classList.contains('is-marquee')) {
+        text.classList.remove('is-marquee');
+        text.style.removeProperty('--market-tag-shift');
+        text.style.removeProperty('--market-tag-time');
+      }
       return;
     }
     const line = text.closest('[data-market-tags]');
@@ -152,11 +125,10 @@
     let seconds = Math.max(4, shift / MARQUEE_SPEED / 0.6);
     if (rotating) seconds = Math.min(seconds, 4.6);
     const value = -shift + 'px';
-    if (inner.classList.contains('is-marquee-inner')
-        && inner.style.getPropertyValue('--market-tag-shift') === value) return;
-    inner.style.setProperty('--market-tag-shift', value);
-    inner.style.setProperty('--market-tag-time', seconds.toFixed(2) + 's');
-    inner.classList.add('is-marquee-inner');
+    if (text.classList.contains('is-marquee') && text.style.getPropertyValue('--market-tag-shift') === value) return;
+    text.style.setProperty('--market-tag-shift', value);
+    text.style.setProperty('--market-tag-time', seconds.toFixed(2) + 's');
+    text.classList.add('is-marquee');
   }
   let fitFrame = 0;
   function fitTags() {
