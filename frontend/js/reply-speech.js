@@ -49,6 +49,11 @@
     job.nextTimer = null;
     job.healthTimer = null;
   }
+  // onEnd tells the caller (Chat Play) how a reading ended: 'done', 'error' or 'stopped'.
+  function notifyEnd(job, reason) {
+    if (typeof job.onEnd !== 'function') return;
+    try { job.onEnd(reason); } catch (_) { /* a caller error must not break the reader */ }
+  }
   function finish(job, error) {
     if (!isActive(job)) return;
     current = null;
@@ -58,6 +63,7 @@
       job.button.title = error ? '읽기 중단 · 다시 눌러 시작' : '소리 내어 읽기';
       job.button.setAttribute('aria-pressed', 'false');
     }
+    notifyEnd(job, error ? 'error' : 'done');
   }
   function stop() {
     const previous = current;
@@ -72,6 +78,7 @@
       }
     }
     try { if ('speechSynthesis' in window) synth().cancel(); } catch (_) { /* unsupported */ }
+    if (previous) notifyEnd(previous, 'stopped');
   }
 
   function schedule(job, wait, fn) {
@@ -143,23 +150,31 @@
 
   function toggle(text, button) {
     if (current && current.button === button) { stop(); return; }
-    stop(); // Only one reader may speak at a time, even across reply buttons.
+    speak(text, {button});
+  }
+
+  // Always starts a new reading (stopping any other one). Returns false when nothing can be read.
+  function speak(text, options = {}) {
+    const button = options.button || null;
+    stop(); // Only one reader may speak at a time, even across reply buttons and Chat Play.
     if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
       if (button) button.title = '이 브라우저는 음성 읽기를 지원하지 않습니다';
-      return;
+      return false;
     }
     const chunks = splitIntoChunks(text);
-    if (!chunks.length) return;
+    if (!chunks.length) return false;
     const job = {id: ++sequence, chunks, index: 0, retries: 0, utterance: null,
-      button: button || null, nextTimer: null, healthTimer: null, issuedAt: 0};
+      button, nextTimer: null, healthTimer: null, issuedAt: 0,
+      onEnd: typeof options.onEnd === 'function' ? options.onEnd : null};
     current = job;
     if (button) {
       button.title = '읽는 중 · 다시 누르면 멈춤';
       button.setAttribute('aria-pressed', 'true');
     }
     speakChunk(job);
+    return true;
   }
 
   window.addEventListener('pagehide', stop);
-  window.GaemiGTPReplySpeech = Object.freeze({toggle, stop, splitIntoChunks});
+  window.GaemiGTPReplySpeech = Object.freeze({toggle, speak, stop, splitIntoChunks});
 }());

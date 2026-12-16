@@ -1,0 +1,134 @@
+/* Chat Play (개미FM 듣기, owner 2026-12-16): the play button next to the light/dark button
+   reads the news articles Chat shows, top to bottom (newest first), with the device's own
+   browser voice (the same reader as each article's speaker button). No TTS service or paid API.
+   - The list is fixed when the button is pressed; news arriving while reading does not reorder it.
+   - The article being read is marked and scrolled into view.
+   - Pressing again (■) stops. Pressing ▶ again starts from the top.
+   - An article's own speaker button, a new search or leaving the page stops it.
+   - With no news on screen, it opens the all-news list and reads that. */
+(function () {
+  'use strict';
+  if (window.GaemiGTPNewsPlay) return;
+
+  const GAP_MS = 400;          // short pause between two articles
+  const LIST_WAIT_MS = 6000;   // how long to wait for the all-news list to appear
+  const LIST_POLL_MS = 250;
+  const READING_ATTR = 'data-chat-news-reading';
+  let run = null;
+  let token = 0;
+  let openingList = false;
+
+  const reader = () => window.GaemiGTPReplySpeech;
+  const supported = () => 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance !== 'undefined';
+
+  function setButtons(playing, title) {
+    document.querySelectorAll('[data-chat-play]').forEach(button => {
+      button.setAttribute('aria-pressed', playing ? 'true' : 'false');
+      button.setAttribute('aria-label', playing ? '뉴스 듣기 멈추기' : '화면의 뉴스 차례로 듣기');
+      button.title = title || (playing ? '읽는 중 · 다시 누르면 멈춤' : '뉴스 듣기');
+      button.querySelectorAll('[data-chat-play-icon]').forEach(icon => {
+        const show = icon.getAttribute('data-chat-play-icon') === (playing ? 'stop' : 'play');
+        icon.classList.toggle('hidden', !show);
+      });
+    });
+  }
+  function clearMark() {
+    document.querySelectorAll('[' + READING_ATTR + ']').forEach(node => node.removeAttribute(READING_ATTR));
+  }
+  function mark(article) {
+    clearMark();
+    if (!article?.isConnected) return;
+    article.setAttribute(READING_ATTR, 'true');
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    try { article.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' }); } catch (_) { /* old browsers */ }
+  }
+  function end(title) {
+    const finished = run;
+    run = null;
+    if (finished) clearTimeout(finished.timer);
+    clearMark();
+    setButtons(false, title);
+    return finished;
+  }
+  function stop() {
+    const finished = end();
+    // Our own reading is stopped too; its 'stopped' callback finds no run and does nothing.
+    if (finished) reader()?.stop?.();
+  }
+
+  function readNext(current) {
+    if (run !== current) return;
+    if (current.index >= current.items.length) { end(); return; }
+    const { article, text } = current.items[current.index];
+    const mine = ++token;
+    current.token = mine;
+    mark(article);
+    const started = reader()?.speak?.(text, {
+      onEnd(reason) {
+        if (run !== current || current.token !== mine) return;
+        if (reason === 'done') {
+          current.index += 1;
+          current.timer = setTimeout(() => readNext(current), GAP_MS);
+        } else if (reason === 'error') {
+          end('읽기 중단 · 다시 눌러 시작');
+        } else {
+          end(); // another reader (an article's speaker) took over
+        }
+      }
+    });
+    if (started === false) {
+      // Nothing readable in this article: go on with the next one.
+      current.index += 1;
+      readNext(current);
+    }
+  }
+  function start(items) {
+    run = { items, index: 0, token: 0, timer: null };
+    setButtons(true);
+    readNext(run);
+  }
+  // iOS lets a page speak only from a tap. Speaking an empty line during the tap unlocks the
+  // voice for the reading that starts once the all-news list has appeared.
+  function unlockVoice() {
+    try { window.speechSynthesis.speak(new window.SpeechSynthesisUtterance('')); } catch (_) { /* no-op */ }
+  }
+  function waitForList(current, waited) {
+    if (run !== current) return;
+    const items = window.GaemiGTPApp?.getNewsArticlesForPlay?.() || [];
+    if (items.length) {
+      current.items = items;
+      readNext(current);
+      return;
+    }
+    if (waited >= LIST_WAIT_MS) { end('읽을 뉴스가 없습니다'); return; }
+    current.timer = setTimeout(() => waitForList(current, waited + LIST_POLL_MS), LIST_POLL_MS);
+  }
+
+  function toggle() {
+    if (run) { stop(); return; }
+    if (!supported() || !reader()?.speak) {
+      setButtons(false, '이 브라우저는 음성 읽기를 지원하지 않습니다');
+      return;
+    }
+    const items = window.GaemiGTPApp?.getNewsArticlesForPlay?.() || [];
+    if (items.length) { start(items); return; }
+    unlockVoice();
+    openingList = true;
+    try { window.GaemiGTPApp?.showAllNews?.(); } finally { openingList = false; }
+    run = { items: [], index: 0, token: 0, timer: null };
+    setButtons(true);
+    waitForList(run, 0);
+  }
+
+  document.addEventListener('click', event => {
+    const button = event.target?.closest?.('[data-chat-play]');
+    if (!button) return;
+    event.preventDefault();
+    toggle();
+  });
+  // A new search or the all-news button replaces the list being read.
+  window.addEventListener('gaemi:news-search', () => { if (!openingList) stop(); });
+  window.addEventListener('pagehide', stop);
+
+  window.GaemiGTPNewsPlay = Object.freeze({ toggle, stop, isPlaying: () => Boolean(run) });
+}());
