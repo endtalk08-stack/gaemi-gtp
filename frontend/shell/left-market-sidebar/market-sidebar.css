@@ -794,7 +794,8 @@
 
 /* Fixed heatmap: shared palette, sector ETFs use 0.5% / 1% and stocks use 1% / 3%.
    Keyword cells share their stock's background.
-   Seven steps: muted mustard for gains and neutral gray for losses.
+   Seven steps: muted mustard for gains and, since owner 2026-12-17, dull navy for
+   losses (picked from a preview; the gray losses looked like the flat and empty cells).
    0.00% = the map's existing flat colour #202228. Text is white. */
 #marketIndustryMap .industry-map-sector.is-flat,
 #marketIndustryMap .industry-map-stock.is-flat,
@@ -810,13 +811,13 @@
 #marketIndustryMap .industry-map-stock-cell-with-issue.is-up.heat-high { --industry-tile-bg: #A88B4F; }
 #marketIndustryMap .industry-map-sector.is-down.heat-low,
 #marketIndustryMap .industry-map-stock.is-down.heat-low,
-#marketIndustryMap .industry-map-stock-cell-with-issue.is-down.heat-low { --industry-tile-bg: #383838; }
+#marketIndustryMap .industry-map-stock-cell-with-issue.is-down.heat-low { --industry-tile-bg: #2F3A52; }
 #marketIndustryMap .industry-map-sector.is-down.heat-mid,
 #marketIndustryMap .industry-map-stock.is-down.heat-mid,
-#marketIndustryMap .industry-map-stock-cell-with-issue.is-down.heat-mid { --industry-tile-bg: #4D4D4D; }
+#marketIndustryMap .industry-map-stock-cell-with-issue.is-down.heat-mid { --industry-tile-bg: #3F5072; }
 #marketIndustryMap .industry-map-sector.is-down.heat-high,
 #marketIndustryMap .industry-map-stock.is-down.heat-high,
-#marketIndustryMap .industry-map-stock-cell-with-issue.is-down.heat-high { --industry-tile-bg: #656565; }
+#marketIndustryMap .industry-map-stock-cell-with-issue.is-down.heat-high { --industry-tile-bg: #566C96; }
 #marketIndustryMap .industry-map-stock .industry-map-stock-name,
 #marketIndustryMap .industry-map-stock .industry-map-stock-change,
 #marketIndustryMap .industry-map-sector .industry-map-sector-name,
