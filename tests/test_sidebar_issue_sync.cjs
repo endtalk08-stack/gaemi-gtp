@@ -1185,3 +1185,13 @@ test('wide industry map puts the sector tile in the middle column, two stocks on
   assert.ok(sidebarSource.includes("const columns = (list.getBoundingClientRect?.().width || 0) >= 700 ? 4 : 3;"));
   assert.ok(fs.readFileSync('frontend/index.html', 'utf8').includes('widgets/industry/industry-widget.css?v=20261216-industry-treemap-v1'));
 });
+
+
+test('market-cap treemap fills the outer right and bottom edges while preserving inner gutters', () => {
+  const source = fs.readFileSync('frontend/shell/left-market-sidebar/market-sidebar.js', 'utf8');
+  assert.match(source, /const blockW = right - left - \(right < width \? 3 : 0\);/);
+  assert.match(source, /const blockH = bottom - top - \(bottom < height \? 3 : 0\);/);
+  assert.match(source, /squarify\(ranked\.map\(stock => \(\{ stock, value: capOf\(stock\) \}\)\), 0, 0, blockW, areaH\)/);
+  assert.match(source, /cellRight - x0 - \(cellRight < blockW \? 1 : 0\)/);
+  assert.match(source, /cellBottom - y0 - \(cellBottom < areaH \? 1 : 0\)/);
+});
