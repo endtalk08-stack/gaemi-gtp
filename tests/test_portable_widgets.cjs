@@ -173,7 +173,7 @@ test('plugin widgets add to their designated slots without switching away from t
   assert.match(html, /catalog\.js\?v=20261216-schedule-caption-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
   assert.match(html, /widget-dock\.js\?v=20261216-schedule-caption-v1/);
-  assert.match(html, /widget-dock\.css\?v=20261216-dusty-colors-v1/);
+  assert.match(html, /widget-dock\.css\?v=20261216-gold-marquee-transform-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -1301,13 +1301,18 @@ test('trading-value: long keywords slide left on PC only instead of "…"', () =
   assert.match(js, /const PC_QUERY = '\(min-width: 1024px\)'/);
 });
 
-test('market cards: long news lines slide left on PC only instead of "…"', () => {
+test('gold market card: long news keyword uses transform marquee while other market cards retain the original marquee', () => {
   const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
   const js = readFileSync('frontend/widgets/market-tags/market-tags.js', 'utf8');
-  assert.match(css, /@media \(min-width: 1024px\) and \(prefers-reduced-motion: no-preference\)\s*\{\s*\.central-widget-card__market-tags \.ai-stock-keyword-text\.is-marquee\s*\{[^}]*text-overflow:\s*clip[^}]*animation:\s*market-tag-marquee/);
-  assert.match(css, /@keyframes market-tag-marquee\s*\{\s*0%, 20% \{ text-indent: 0; \}\s*80%, 100% \{ text-indent: var\(--market-tag-shift/);
-  assert.match(js, /const PC_QUERY = '\(min-width: 1024px\)'/);
-  assert.match(js, /watchTags\(line\)/);
+  assert.match(css, /\.central-widget-card__market-tags \.ai-stock-keyword-text\.is-marquee\s*\{[^}]*animation: market-tag-marquee/);
+  assert.match(css, /@keyframes market-tag-marquee\s*\{\s*0%, 20% \{ text-indent: 0; \}/);
+  assert.match(css, /\.central-widget-card--kospi\[data-central-widget-id="gold"\].*market-tag-marquee-inner\.is-marquee-inner/);
+  assert.match(css, /animation: gold-market-tag-marquee/);
+  assert.match(css, /@keyframes gold-market-tag-marquee\s*\{\s*0%, 20% \{ transform: translate3d\(0, 0, 0\)/);
+  assert.match(js, /const GOLD_CARD = '\.central-widget-card--kospi\[data-central-widget-id="gold"\]'/);
+  assert.match(js, /document\.querySelectorAll\('\.central-widget-card__market-tags \.ai-stock-keyword-text'\)/);
+  assert.match(js, /inner\.scrollWidth - text\.clientWidth/);
+  assert.match(js, /text\.classList\.add\('is-marquee'\)/);
 });
 
 
