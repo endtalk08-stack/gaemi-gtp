@@ -1329,3 +1329,12 @@ test('center market summary uses 2x3 grid and omits USD/KRW from this six-card l
     assert.ok(css.includes(`[data-central-widget-id="${id}"]`), `missing 2x3 market widget selector: ${id}`);
   }
 });
+
+
+test('central market news keywords match the shared quote number size', () => {
+  const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
+  const block = css.match(/\.central-widget-card__market-tags\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(block, /font-size: var\(--gtp-quote-size, 16px\)/);
+  assert.match(block, /line-height: 20px/);
+  assert.doesNotMatch(block, /font-size: 14px/);
+});

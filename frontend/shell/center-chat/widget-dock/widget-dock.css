@@ -480,17 +480,18 @@
 .central-widget-card__tv-drag { position: absolute; top: 0; left: 0; right: 32px; height: 34px; z-index: 2; cursor: grab; }
 body.gaemi-widget-dragging .central-widget-card--tv-chart iframe { pointer-events: none; }
 
-/* 지표 해시태그 under a market card's value (widgets/market-tags). */
+/* 지표 해시태그 under a market card's value (widgets/market-tags).
+   Match the 16px quote number size so market keywords are easier to read. */
 .central-widget-card__market-tags {
   margin-top: 4px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: #bfc3cb;   /* same as the QQQ reason line */
-  text-align: right;   /* owner 2026-12-05 */
-  font-size: 14px;
+  color: #bfc3cb;
+  text-align: right;
+  font-size: var(--gtp-quote-size, 16px);
   font-weight: 400;
-  line-height: 18px;
+  line-height: 20px;
 }
 
 /* The QQQ reason is included in the market keyword rotation when it is active. */
