@@ -1027,7 +1027,7 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 }
 
 
-/* 2026-12-16: Center market summary cards use a clean 2-column x 3-row
+/* 2026-12-16: Center market summary cards retain the 2-column x 3-row
    layout when BTC, SOX, gold, WTI, DXY and QQQ are present.
    USD/KRW is intentionally omitted from this center summary only. */
 @container central-dock (min-width: 724px) {
@@ -1050,5 +1050,45 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
     height: 86px;
     min-height: 86px;
     align-self: stretch;
+  }
+}
+
+/* Wide center: six market cards in the requested 3-column x 2-row order.
+   Keep the narrower layout and independent lead-chart layout intact. */
+@container central-dock (min-width: 880px) {
+  .central-widget-dock__body:has(> [data-central-widget-id="btc-usd"]):has(> [data-central-widget-id="sox"]):has(> [data-central-widget-id="gold"]):has(> [data-central-widget-id="wti"]):has(> [data-central-widget-id="dollar-index"]):has(> [data-central-widget-id="qqq"]):not(:has(> [data-central-widget-id="nasdaq-cfd-chart"], > .central-widget-card--tv-chart)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .central-widget-dock__body:has(> [data-central-widget-id="btc-usd"]):has(> [data-central-widget-id="sox"]):has(> [data-central-widget-id="gold"]):has(> [data-central-widget-id="wti"]):has(> [data-central-widget-id="dollar-index"]):has(> [data-central-widget-id="qqq"]):not(:has(> [data-central-widget-id="nasdaq-cfd-chart"], > .central-widget-card--tv-chart)) > [data-central-widget-id="qqq"] {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .central-widget-dock__body:has(> [data-central-widget-id="btc-usd"]):has(> [data-central-widget-id="sox"]):has(> [data-central-widget-id="gold"]):has(> [data-central-widget-id="wti"]):has(> [data-central-widget-id="dollar-index"]):has(> [data-central-widget-id="qqq"]):not(:has(> [data-central-widget-id="nasdaq-cfd-chart"], > .central-widget-card--tv-chart)) > [data-central-widget-id="btc-usd"] {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .central-widget-dock__body:has(> [data-central-widget-id="btc-usd"]):has(> [data-central-widget-id="sox"]):has(> [data-central-widget-id="gold"]):has(> [data-central-widget-id="wti"]):has(> [data-central-widget-id="dollar-index"]):has(> [data-central-widget-id="qqq"]):not(:has(> [data-central-widget-id="nasdaq-cfd-chart"], > .central-widget-card--tv-chart)) > [data-central-widget-id="sox"] {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .central-widget-dock__body:has(> [data-central-widget-id="btc-usd"]):has(> [data-central-widget-id="sox"]):has(> [data-central-widget-id="gold"]):has(> [data-central-widget-id="wti"]):has(> [data-central-widget-id="dollar-index"]):has(> [data-central-widget-id="qqq"]):not(:has(> [data-central-widget-id="nasdaq-cfd-chart"], > .central-widget-card--tv-chart)) > [data-central-widget-id="gold"] {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .central-widget-dock__body:has(> [data-central-widget-id="btc-usd"]):has(> [data-central-widget-id="sox"]):has(> [data-central-widget-id="gold"]):has(> [data-central-widget-id="wti"]):has(> [data-central-widget-id="dollar-index"]):has(> [data-central-widget-id="qqq"]):not(:has(> [data-central-widget-id="nasdaq-cfd-chart"], > .central-widget-card--tv-chart)) > [data-central-widget-id="wti"] {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .central-widget-dock__body:has(> [data-central-widget-id="btc-usd"]):has(> [data-central-widget-id="sox"]):has(> [data-central-widget-id="gold"]):has(> [data-central-widget-id="wti"]):has(> [data-central-widget-id="dollar-index"]):has(> [data-central-widget-id="qqq"]):not(:has(> [data-central-widget-id="nasdaq-cfd-chart"], > .central-widget-card--tv-chart)) > [data-central-widget-id="dollar-index"] {
+    grid-column: 3;
+    grid-row: 2;
+  }
+}
+/* Preserve title, quote and change sizes when the sidebars leave less room. */
+@container central-dock (880px <= width < 1100px) {
+  .central-widget-dock__body:has(> [data-central-widget-id="btc-usd"]):has(> [data-central-widget-id="sox"]):has(> [data-central-widget-id="gold"]):has(> [data-central-widget-id="wti"]):has(> [data-central-widget-id="dollar-index"]):has(> [data-central-widget-id="qqq"]):not(:has(> [data-central-widget-id="nasdaq-cfd-chart"], > .central-widget-card--tv-chart)) > .central-widget-card--kospi:is([data-central-widget-id="qqq"], [data-central-widget-id="btc-usd"], [data-central-widget-id="sox"], [data-central-widget-id="gold"], [data-central-widget-id="wti"], [data-central-widget-id="dollar-index"]) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 27%);
+    column-gap: 6px;
+    padding-right: 22px;
   }
 }
