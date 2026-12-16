@@ -658,6 +658,13 @@ test('wide industry map with Kiwoom market caps draws the treemap: 10 sector blo
   assert.ok(parseInt(bitcoin.style.width, 10) * parseInt(bitcoin.style.height, 10) >= 1156 * 662 * 0.02);
   assert.ok(treemapTiles(app).some(tile => tile.classList.contains('industry-map-stock-no-text')),
     'tiles too small for text keep their colour without text');
+  // Owner 2026-12-16: no squeezed labels. Every tile either has an 11px+ font or no text.
+  for (const tile of treemapTiles(app)) {
+    const font = parseInt(tile.style['--industry-treemap-font'] || '0', 10);
+    assert.ok(tile.classList.contains('industry-map-stock-no-text') ? font === 0 : font >= 11,
+      tile.dataset.industrySymbol + ' shows text only at 11px or more');
+    assert.doesNotMatch(tile.className, /industry-map-stock-(compact|ticker)/);
+  }
 });
 
 test('industry treemap keeps every tile in place when live quotes cross', async () => {
@@ -1183,7 +1190,7 @@ test('wide industry map puts the sector tile in the middle column, two stocks on
   assert.ok(!/color|font|background|padding|min-height/.test(rules.replace(/\/\*[\s\S]*?\*\//g, '')));
   // The stock order and the keyword-line rows are unchanged: four stock columns on wide maps.
   assert.ok(sidebarSource.includes("const columns = (list.getBoundingClientRect?.().width || 0) >= 700 ? 4 : 3;"));
-  assert.ok(fs.readFileSync('frontend/index.html', 'utf8').includes('widgets/industry/industry-widget.css?v=20261216-industry-treemap-v1'));
+  assert.ok(fs.readFileSync('frontend/index.html', 'utf8').includes('widgets/industry/industry-widget.css?v=20261216-industry-treemap-v2'));
 });
 
 
