@@ -1300,3 +1300,12 @@ test('trading-value: long keywords slide left on PC only instead of "…"', () =
   assert.match(css, /@keyframes gtv-keyword-marquee/);
   assert.match(js, /const PC_QUERY = '\(min-width: 1024px\)'/);
 });
+
+test('market cards: long news lines slide left on PC only instead of "…"', () => {
+  const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
+  const js = readFileSync('frontend/widgets/market-tags/market-tags.js', 'utf8');
+  assert.match(css, /@media \(min-width: 1024px\) and \(prefers-reduced-motion: no-preference\)\s*\{\s*\.central-widget-card__market-tags \.ai-stock-keyword-text\.is-marquee\s*\{[^}]*text-overflow:\s*clip[^}]*animation:\s*market-tag-marquee/);
+  assert.match(css, /@keyframes market-tag-marquee\s*\{[^}]*text-indent: 0;[^}]*text-indent: var\(--market-tag-shift/);
+  assert.match(js, /const PC_QUERY = '\(min-width: 1024px\)'/);
+  assert.match(js, /watchTags\(line\)/);
+});
