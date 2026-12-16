@@ -1138,15 +1138,15 @@ test('industry map removes stock ticker marks and gives the keyword line the ful
 
 test('heatmap uses sector fills for strongest moves and lighter desaturated colors for smaller moves', () => {
   const palette = sidebarCss.slice(sidebarCss.indexOf('/* Fixed heatmap: shared palette'), sidebarCss.indexOf('/* Preserve roster'));
-  // Owner 2026-12-16: seven steps like the reference treemap legend, up red and down blue
-  // (reference greens turned blue); 0.00% = the existing flat colour #202228; sectors keep 0.5% / 1%.
+  // Owner 2026-12-16: seven steps, later muted to the dusty rose / slate blue picked from a
+  // preview; 0.00% = the existing flat colour #202228; sectors keep 0.5% / 1%.
   const fill = {};
   for (const [, sels, color] of palette.matchAll(/([^{}]+)\{ --industry-tile-bg: (#[0-9A-F]{6}); \}/g)) {
     for (const sel of sels.split('*/').pop().split(',')) fill[sel.trim().replace(/^#marketIndustryMap /, '')] = color;
   }
   const expected = {
-    'up.heat-low': '#8B444E', 'up.heat-mid': '#BF4045', 'up.heat-high': '#F63538',
-    'down.heat-low': '#355176', 'down.heat-mid': '#2F5F9E', 'down.heat-high': '#3074CC', 'flat': '#202228'
+    'up.heat-low': '#5E4650', 'up.heat-mid': '#8E5A66', 'up.heat-high': '#BA7381',
+    'down.heat-low': '#3D4A63', 'down.heat-mid': '#506894', 'down.heat-high': '#6A86BC', 'flat': '#202228'
   };
   for (const [tone, color] of Object.entries(expected)) {
     for (const kind of ['sector', 'stock', 'stock-cell-with-issue']) assert.equal(fill['.industry-map-' + kind + '.is-' + tone], color, kind + ' ' + tone);
