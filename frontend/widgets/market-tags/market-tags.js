@@ -105,35 +105,58 @@
     } catch (_) { return {}; }
   }
 
-  // PC only (owner 2026-12-16): a market-card news line wider than its card slides left
-  // to show its end instead of "…", like the 거래대금 keywords (PR 812). The rotation shows
-  // each line for 5 s, so when a card rotates several lines the slide fits inside that time.
+  // PC only: move only the gold card's long keyword with a compositor transform.
+  // The keyword changes every 5 s; keeping the age label outside the moving text
+  // prevents it from being covered and avoids layout work on every animation frame.
   const PC_QUERY = '(min-width: 1024px)';
   const MARQUEE_SPEED = 40; // px per second
+  const GOLD_CARD = '.central-widget-card--kospi[data-central-widget-id="gold"]';
   function fitTag(text) {
+    if (!text.closest(GOLD_CARD)) return;
+    let inner = text.querySelector(':scope > .market-tag-marquee-inner');
+    if (!inner) {
+      inner = document.createElement('span');
+      inner.className = 'market-tag-marquee-inner';
+      while (text.firstChild) inner.append(text.firstChild);
+      text.append(inner);
+    }
     const pc = window.matchMedia?.(PC_QUERY)?.matches === true;
-    // While sliding, the negative text-indent hides part of the overflow from scrollWidth; add it back.
-    const indent = text.classList.contains('is-marquee') ? parseFloat(getComputedStyle(text).textIndent) || 0 : 0;
-    const shift = pc ? Math.ceil(text.scrollWidth - text.clientWidth - Math.min(0, indent)) : 0;
+    const shift = pc ? Math.ceil(inner.scrollWidth - text.clientWidth) : 0;
     if (shift <= 1 || !text.clientWidth) {
-      if (text.classList.contains('is-marquee')) {
-        text.classList.remove('is-marquee');
-        text.style.removeProperty('--market-tag-shift');
-        text.style.removeProperty('--market-tag-time');
-      }
+      inner.classList.remove('is-marquee-inner');
+      inner.style.removeProperty('--market-tag-shift');
+      inner.style.removeProperty('--market-tag-time');
       return;
     }
     const line = text.closest('[data-market-tags]');
     const rotating = (typeof line?.gaemiTags === 'function' ? line.gaemiTags() : []).length > 1;
-    // The slide is the middle 60 % of the cycle; with rotation the whole cycle stays under 5 s.
     let seconds = Math.max(4, shift / MARQUEE_SPEED / 0.6);
     if (rotating) seconds = Math.min(seconds, 4.6);
     const value = -shift + 'px';
-    if (text.classList.contains('is-marquee') && text.style.getPropertyValue('--market-tag-shift') === value) return;
-    text.style.setProperty('--market-tag-shift', value);
-    text.style.setProperty('--market-tag-time', seconds.toFixed(2) + 's');
-    text.classList.add('is-marquee');
+    if (inner.classList.contains('is-marquee-inner')
+        && inner.style.getPropertyValue('--market-tag-shift') === value) return;
+    inner.style.setProperty('--market-tag-shift', value);
+    inner.style.setProperty('--market-tag-time', seconds.toFixed(2) + 's');
+    inner.classList.add('is-marquee-inner');
   }
+  let fitFrame = 0;
+  function fitTags() {
+    if (fitFrame) return;
+    const later = window.requestAnimationFrame || (callback => window.setTimeout(callback, 16));
+    fitFrame = later(() => {
+      fitFrame = 0;
+      document.querySelectorAll(GOLD_CARD + ' .central-widget-card__market-tags .ai-stock-keyword-text').forEach(fitTag);
+    });
+  }
+  function watchTags(line) {
+    if (line.dataset.tagMarquee === 'true') return;
+    line.dataset.tagMarquee = 'true';
+    if (window.MutationObserver) new MutationObserver(fitTags).observe(line, { childList: true, subtree: true });
+    if (window.ResizeObserver) new ResizeObserver(fitTags).observe(line);
+  }
+  window.addEventListener('resize', fitTags);
+  document.fonts?.ready?.then(fitTags);
+
   let fitFrame = 0;
   function fitTags() {
     if (fitFrame) return;
