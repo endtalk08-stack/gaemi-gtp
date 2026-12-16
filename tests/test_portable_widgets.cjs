@@ -173,7 +173,7 @@ test('plugin widgets add to their designated slots without switching away from t
   assert.match(html, /catalog\.js\?v=20261216-schedule-caption-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
   assert.match(html, /widget-dock\.js\?v=20261216-schedule-caption-v1/);
-  assert.match(html, /widget-dock\.css\?v=20261216-gold-marquee-transform-v1/);
+  assert.match(html, /widget-dock\.css\?v=20261217-center-market-two-per-row-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -1341,21 +1341,22 @@ test('Nasdaq lead chart sits left at equal width to stacked Bitcoin and Philadel
 });
 
 
-test('center market summary places six cards in 3 columns and 2 rows on wide layouts', () => {
+test('center market summary places six cards two per row (2 columns, 3 rows) on wide layouts', () => {
   const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
   const narrow = css.slice(css.indexOf('Center market summary cards retain'), css.indexOf('Wide center: six market cards'));
   const wide = css.slice(css.indexOf('Wide center: six market cards'));
   assert.match(narrow, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(narrow, /\[data-central-widget-id="usdkrw"\]\s*\{\s*display: none;/);
   assert.match(wide, /@container central-dock \(min-width: 880px\)/);
-  assert.match(wide, /grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+  assert.match(wide, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.doesNotMatch(wide, /repeat\(3,/);
   assert.ok(wide.includes(':not(:has(> [data-central-widget-id="nasdaq-cfd-chart"], > .central-widget-card--tv-chart))'));
   const ids = ['qqq', 'btc-usd', 'sox', 'gold', 'wti', 'dollar-index'];
   for (const [i, id] of ids.entries()) {
     const block = wide.split(`> [data-central-widget-id="${id}"] {`)[1]?.split('}')[0];
     assert.ok(block, `missing wide market widget placement: ${id}`);
-    assert.ok(block.includes(`grid-column: ${i % 3 + 1};`));
-    assert.ok(block.includes(`grid-row: ${Math.floor(i / 3) + 1};`));
+    assert.ok(block.includes(`grid-column: ${i % 2 + 1};`));
+    assert.ok(block.includes(`grid-row: ${Math.floor(i / 2) + 1};`));
   }
 });
 
