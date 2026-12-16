@@ -42,13 +42,18 @@ function setup(articleTexts) {
   const stopIcon = el({ 'data-chat-play-icon': 'stop' });
   stopIcon.classes.add('hidden');
   button.children = [playIcon, stopIcon];
-  let articles = articleTexts.map(text => ({ article: el({ 'data-chat-news-article': '1' }), text }));
+  let articles = articleTexts.map(text => ({ article: el({ 'data-chat-news-article': '1' }), text, item: { keyword: text + ' 키워드' } }));
   let showAllCalls = 0;
+  const captions = [];
   const allNodes = () => [button, ...articles.map(a => a.article)];
   const win = {
     speechSynthesis: { speak() {} },
     SpeechSynthesisUtterance: function (t) { this.text = t; },
     GaemiGTPReplySpeech: reader,
+    GaemiGTPNewsWidget: {
+      showChatCaption(item) { captions.push(item ? item.keyword : null); return true; },
+      hideChatCaption() { captions.push('hide'); }
+    },
     GaemiGTPApp: {
       getNewsArticlesForPlay: () => articles,
       showAllNews() { showAllCalls++; win.dispatch('gaemi:news-search'); }
@@ -70,7 +75,7 @@ function setup(articleTexts) {
   const click = () => listeners.click.forEach(fn => fn({ target: button, preventDefault() {} }));
   const flush = () => { while (timers.length) timers.shift()(); };
   return { win, button, playIcon, stopIcon, reader, spoken, click, flush,
-    articles: () => articles, setArticles: a => { articles = a; }, showAllCalls: () => showAllCalls };
+    captions, articles: () => articles, setArticles: a => { articles = a; }, showAllCalls: () => showAllCalls };
 }
 
 test('reads every article on screen top to bottom, marking each, then resets', () => {
@@ -144,4 +149,18 @@ test('page wiring: button beside the light/dark button in the Chat header, scrip
   assert.match(html, /<script src="js\/news-play\.js\?v=/);
   assert.ok(html.indexOf('js/reply-speech.js') < html.indexOf('js/news-play.js'));
   assert.match(fs.readFileSync('frontend/js/news-app.js', 'utf8'), /getNewsArticlesForPlay/);
+});
+
+test('each article shows its own keyword caption while read, and it goes down after it and on stop', () => {
+  const f = setup(['A', 'B']);
+  f.click();
+  assert.deepEqual(f.captions, ['A 키워드']);
+  f.reader.finish('done'); f.flush();
+  assert.deepEqual(f.captions, ['A 키워드', 'hide', 'B 키워드']);
+  f.click();   // ■
+  assert.equal(f.captions.at(-1), 'hide');
+  f.captions.length = 0;
+  f.click();
+  f.reader.speak('기사 스피커', {});   // an article's own speaker takes over
+  assert.deepEqual(f.captions, ['A 키워드', 'hide']);
 });

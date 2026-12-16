@@ -1645,3 +1645,49 @@ test('개미롱 prays while one-hour-ahead economic release or earnings 일정 n
   assert.match(css, /\.gnw-onair-character\[data-move="prayer"\] img\s*\{\s*height:auto;\s*aspect-ratio:3 \/ 4;\s*margin-top:-10\.81%;\s*\}/);
   assert.ok(require('node:fs').statSync('frontend/character/prayer.webp').size > 0);
 });
+
+test('Chat Play shows the same keyword caption, without 개미롱, and leaves it to the broadcast reading while that is on', async (t) => {
+  const { root, w } = await widget(t);
+  const caption = () => w.document.querySelector('[data-gnw-onair-caption]');
+  const text = () => caption().querySelector('[data-gnw-onair-keyword]').textContent;
+  const earnings = { id: 'own:chat-caption-earnings', category: '실적', source: '개미지티피', title: '엔비디아 실적',
+    summary: '엔비디아 EPS가 예상보다 높았어요.', tickers: ['$NVDA'], issues: ['EPS 예상치 상회'],
+    published_at: '2026-12-06T05:30:00Z' };
+  const wire = { id: 'wire:chat-caption', source: 'FinancialJuice', category: '속보', rule_category: '',
+    title: '파월', summary: '', keyword: '파월, 금리 인하 서두르지 않아', issues: ['파월, 금리 인하 서두르지 않아'],
+    published_at: '2026-12-06T05:20:00Z' };
+  const bare = { id: 'wire:chat-caption-plain', source: 'FinancialJuice', category: '속보', rule_category: '',
+    title: '유가 급등', summary: '', keyword: '', issues: [], published_at: '2026-12-06T05:10:00Z' };
+  const api = w.GaemiGTPNewsWidget;
+
+  assert.equal(api.showChatCaption(earnings), true);
+  assert.equal(text(), '엔비디아 EPS 예상치 상회', 'worded exactly like the broadcast caption');
+  assert.ok(caption().classList.contains('is-visible'));
+  assert.equal(caption().classList.contains('is-breaking'), false, 'no 속보 band');
+  assert.equal(w.document.querySelector('[data-gnw-onair-character].is-visible'), null, 'no 개미롱');
+  assert.equal(api.showChatCaption(wire), true);
+  assert.equal(text(), '파월, 금리 인하 서두르지 않아');
+  assert.equal(api.showChatCaption(bare), false, 'no keyword, no caption');
+  assert.equal(caption().classList.contains('is-visible'), false);
+  api.showChatCaption(earnings);
+  api.hideChatCaption();
+  assert.equal(caption().classList.contains('is-visible'), false);
+
+  // The broadcast reading on: Chat neither shows nor hides the caption.
+  const originalFetch = w.fetch;
+  w.fetch = async (url, options = {}) => {
+    if (url === 'http://127.0.0.1:7788/v1/health') return { ok: true, json: async () => ({ status: 'ok' }) };
+    return originalFetch(url, options);
+  };
+  w.GaemiGTPUsNewsAi.newsItems = () => [];
+  w.GaemiGTPUsMacroNews.newsItems = () => [];
+  root.querySelector('[data-gnw-broadcast]').click();
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.equal(root.querySelector('[data-gnw-broadcast]').getAttribute('aria-pressed'), 'true');
+  assert.equal(api.showChatCaption(earnings), false);
+  assert.equal(caption().classList.contains('is-visible'), false);
+  caption().classList.add('is-visible');          // as if the broadcast is showing its own line
+  api.hideChatCaption();
+  assert.ok(caption().classList.contains('is-visible'), "Chat does not take down the broadcast's caption");
+  root.querySelector('[data-gnw-broadcast]').click();
+});
