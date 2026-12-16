@@ -796,7 +796,7 @@
    Keyword cells share their stock's background.
    Owner 2026-12-16: colours follow the market cards. Top step = the card line / change colour,
    middle step = the card chart fill as it shows on screen (line colour at 16% over #18191D),
-   bottom step and 0.00% = the schedule widget row colour (--gtp-surface #18191D). Text is white. */
+   bottom step and 0.00% = the map's existing flat colour #202228. Text is white. */
 #marketIndustryMap .industry-map-sector.is-up.heat-low,
 #marketIndustryMap .industry-map-stock.is-up.heat-low,
 #marketIndustryMap .industry-map-stock-cell-with-issue.is-up.heat-low,
@@ -805,7 +805,7 @@
 #marketIndustryMap .industry-map-stock-cell-with-issue.is-down.heat-low,
 #marketIndustryMap .industry-map-sector.is-flat,
 #marketIndustryMap .industry-map-stock.is-flat,
-#marketIndustryMap .industry-map-stock-cell-with-issue.is-flat { --industry-tile-bg: #18191D; }
+#marketIndustryMap .industry-map-stock-cell-with-issue.is-flat { --industry-tile-bg: #202228; }
 #marketIndustryMap .industry-map-sector.is-up.heat-mid,
 #marketIndustryMap .industry-map-stock.is-up.heat-mid,
 #marketIndustryMap .industry-map-stock-cell-with-issue.is-up.heat-mid { --industry-tile-bg: #3D2128; }
