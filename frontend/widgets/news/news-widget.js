@@ -701,6 +701,19 @@
   function hideBroadcastCaption() {
     document.querySelector('[data-gnw-onair-caption]')?.classList.remove('is-visible');
   }
+  // Chat Play (news-play.js, owner 2026-12-17): the same caption while Chat reads an article, with
+  // no 개미롱 and no 속보 band. The broadcast reading owns the caption while it is on, so Chat
+  // leaves it alone then: the two never show or hide each other's line.
+  function showChatCaption(item) {
+    if (broadcast.running) return false;
+    if (!broadcastCaption(item)) { hideBroadcastCaption(); return false; }
+    showBroadcastCaption(item, false);
+    return true;
+  }
+  function hideChatCaption() {
+    if (broadcast.running) return;
+    hideBroadcastCaption();
+  }
   // 방송 캐릭터 개미롱: while a news item is read aloud, the direction its own keyword states picks
   // rise or fall at the top center, looping until that item ends. The live price is not used, so a
   // cheer never meets bad news (owner 2026-12-15, option 2). Three kinds only:
@@ -1449,6 +1462,6 @@
       }
     }
   });
-  window.GaemiGTPNewsWidget={mount,setItems,relatedStockName,loadRelatedRankingNames};
+  window.GaemiGTPNewsWidget={mount,setItems,relatedStockName,loadRelatedRankingNames,showChatCaption,hideChatCaption};
   window.GaemiGTPNewsData?.registerReader?.(sharedNewsRows);
 }());

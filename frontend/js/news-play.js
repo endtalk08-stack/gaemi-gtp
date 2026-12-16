@@ -5,7 +5,9 @@
    - The article being read is marked and scrolled into view.
    - Pressing again (■) stops. Pressing ▶ again starts from the top.
    - An article's own speaker button, a new search or leaving the page stops it.
-   - With no news on screen, it opens the all-news list and reads that. */
+   - With no news on screen, it opens the all-news list and reads that.
+   - While an article is read, its keyword shows in the big bottom caption, the same one the
+     broadcast uses (news-widget.js), without 개미롱. Not while the broadcast reading is on. */
 (function () {
   'use strict';
   if (window.GaemiGTPNewsPlay) return;
@@ -32,6 +34,13 @@
       });
     });
   }
+  const caption = () => window.GaemiGTPNewsWidget;
+  function showCaption(item) {
+    try { caption()?.showChatCaption?.(item); } catch (_) { /* the caption is extra; reading goes on */ }
+  }
+  function hideCaption() {
+    try { caption()?.hideChatCaption?.(); } catch (_) { /* no-op */ }
+  }
   function clearMark() {
     document.querySelectorAll('[' + READING_ATTR + ']').forEach(node => node.removeAttribute(READING_ATTR));
   }
@@ -47,6 +56,7 @@
     run = null;
     if (finished) clearTimeout(finished.timer);
     clearMark();
+    hideCaption();
     setButtons(false, title);
     return finished;
   }
@@ -59,14 +69,16 @@
   function readNext(current) {
     if (run !== current) return;
     if (current.index >= current.items.length) { end(); return; }
-    const { article, text } = current.items[current.index];
+    const { article, text, item } = current.items[current.index];
     const mine = ++token;
     current.token = mine;
     mark(article);
+    showCaption(item);
     const started = reader()?.speak?.(text, {
       onEnd(reason) {
         if (run !== current || current.token !== mine) return;
         if (reason === 'done') {
+          hideCaption();
           current.index += 1;
           current.timer = setTimeout(() => readNext(current), GAP_MS);
         } else if (reason === 'error') {
