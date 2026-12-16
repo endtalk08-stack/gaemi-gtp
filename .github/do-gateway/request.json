@@ -1,1 +1,1 @@
-{"operation":"restart","unit":"gaemigtp-kiwoom-us-top20-https.service"}
+{"operation":"run","path":"ops/do-gateway/check_featured_caps_20261216.py","request_id":"featured-caps-check-20261216b","timeout":120}
