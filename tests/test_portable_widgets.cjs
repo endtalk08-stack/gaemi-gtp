@@ -1038,7 +1038,7 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
     if (parsed.pathname.endsWith('/candles')) {
       if (parsed.searchParams.has('startTime')) {
         const sessionStart = Number(parsed.searchParams.get('startTime')) + 300000;
-        const dailyOpen = sessionStart === Date.UTC(2026, 6, 13, 20) ? '700' : sessionStart >= Date.UTC(2026, 11, 10, 21) ? '600' : '500';
+        const dailyOpen = sessionStart === Date.UTC(2026, 6, 13, 20) ? '700' : (sessionStart >= Date.UTC(2026, 11, 10, 21) || sessionStart === Date.UTC(2026, 11, 10, 6, 30)) ? '600' : '500';
         return {
           ok: true,
           json: async () => ({ code: '00000', data: [[String(sessionStart), dailyOpen, dailyOpen, dailyOpen, dailyOpen, '0', '0']] })
@@ -1100,7 +1100,7 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
     assert.equal(url.searchParams.get('granularity'), '5m');
     const expected = url.searchParams.get('symbol') === 'NDX100USDT'
       ? Date.UTC(2026, 11, 9, 21) // Nasdaq: previous CME settlement, 16:00 New York (06:00 KST).
-      : Date.UTC(2026, 11, 9, 23); // SK Hynix: previous 08:00 KST session open.
+      : Date.UTC(2026, 11, 9, 6, 30); // SK Hynix: Wednesday 15:30 KST KRX close (session that opened Thursday 08:00 KST).
     assert.equal(Number(url.searchParams.get('startTime')) + 300000, expected);
     assert.equal(url.searchParams.get('productType'), 'USDT-FUTURES');
   }
@@ -1175,7 +1175,7 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
   await new Promise(resolve => setImmediate(resolve));
   assert.ok(dailyOpenRequests().length > beforeReset, 'the daily baseline is fetched again at 08:00 KST');
   assert.equal(nasdaq.querySelector('[data-perp-change]').textContent, '-16.83%', 'at 08:00 KST (18:00 New York) Nasdaq switches to the 16:00 New York settlement candle of the day that just closed');
-  assert.equal(skhynix.querySelector('[data-perp-change]').textContent, '-73.33%', 'SK Hynix percentage resets against the winter reset candle at 08:00 KST');
+  assert.equal(skhynix.querySelector('[data-perp-change]').textContent, '-73.33%', 'at 08:00 KST SK Hynix switches to the 15:30 KST KRX close of the trading day that just ended');
 
   // During US DST Nasdaq switches at 07:00 KST; SK Hynix remains at 08:00 KST.
   // 2026-07-13 is a Monday: before 18:00 New York the Sunday-evening session still uses Friday's settlement.
@@ -1187,7 +1187,7 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
   assert.equal(preReset.length, 2);
   for (const url of preReset) {
     const expected = url.searchParams.get('symbol') === 'SKHYNIXUSDT'
-      ? Date.UTC(2026, 6, 12, 23)
+      ? Date.UTC(2026, 6, 10, 6, 30) // Friday 15:30 KST KRX close, kept until Tuesday 08:00 KST.
       : Date.UTC(2026, 6, 10, 20); // Friday 16:00 EDT settlement.
     assert.equal(Number(url.searchParams.get('startTime')) + 300000, expected);
   }
@@ -1207,7 +1207,23 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
   const resetAtEight = dailyOpenRequests().slice(beforeResetAtSeven + 1);
   assert.equal(resetAtEight.length, 1, 'only SK Hynix resets at 08:00 KST in summer');
   assert.equal(resetAtEight[0].searchParams.get('symbol'), 'SKHYNIXUSDT');
-  assert.equal(Number(resetAtEight[0].searchParams.get('startTime')) + 300000, Date.UTC(2026, 6, 13, 23));
+  assert.equal(Number(resetAtEight[0].searchParams.get('startTime')) + 300000, Date.UTC(2026, 6, 13, 6, 30), 'Monday 15:30 KST KRX close');
+
+  // Weekends and KRX holidays keep the last trading day's 15:30 KST close.
+  const skhynixBaselineAt = async now => {
+    const before = dailyOpenRequests().length;
+    w.Date.now = () => now;
+    fallback.fn();
+    await new Promise(resolve => setImmediate(resolve));
+    const fetched = dailyOpenRequests().slice(before).filter(url => url.searchParams.get('symbol') === 'SKHYNIXUSDT');
+    assert.equal(fetched.length, 1);
+    return Number(fetched[0].searchParams.get('startTime')) + 300000;
+  };
+  assert.equal(await skhynixBaselineAt(Date.UTC(2026, 11, 19, 0)), Date.UTC(2026, 11, 18, 6, 30), 'Saturday uses Friday 15:30 KST');
+  assert.equal(await skhynixBaselineAt(Date.UTC(2026, 11, 27, 23)), Date.UTC(2026, 11, 24, 6, 30), 'Monday 12-28 compares with 12-24 (12-25 closed)');
+  assert.equal(await skhynixBaselineAt(Date.UTC(2026, 11, 28, 23)), Date.UTC(2026, 11, 28, 6, 30), 'Tuesday 12-29 compares with Monday 12-28');
+  assert.equal(await skhynixBaselineAt(Date.UTC(2027, 0, 3, 23, 30)), Date.UTC(2026, 11, 30, 6, 30), '2027-01-04 compares with 12-30 (12-31 year-end and 01-01 closed)');
+  assert.equal(await skhynixBaselineAt(Date.UTC(2027, 1, 9, 23)), Date.UTC(2027, 1, 5, 6, 30), '2027-02-10 compares with 02-05 (Lunar New Year 02-08, 02-09 closed)');
   w.Date.now = realNow;
   w.dispatchEvent(new w.Event('pagehide'));
 });

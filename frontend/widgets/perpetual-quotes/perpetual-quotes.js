@@ -10,6 +10,19 @@
   const DAY_MS = 24 * 60 * 60 * 1000;
   const US_TIME_ZONE = 'America/New_York';
   const SEOUL_TIME_ZONE = 'Asia/Seoul';
+  const KST_OFFSET_MS = 9 * 60 * 60 * 1000; // Korea has no daylight saving time.
+  // KRX regular session closes at 15:30 KST.
+  const KRX_CLOSE_KST_MS = (15 * 60 + 30) * 60 * 1000;
+  // Weekday KRX full-day closures from 2026-12-25 onward: public holidays,
+  // substitute holidays and the 12-31 year-end closure. Weekends are handled
+  // separately. Unscheduled closures (e.g. election days) must be added here.
+  const KRX_CLOSED_DATES = new Set([
+    '2026-12-25', '2026-12-31',
+    '2027-01-01', '2027-02-08', '2027-02-09', '2027-03-01', '2027-05-03',
+    '2027-05-05', '2027-05-13', '2027-07-19', '2027-08-16', '2027-09-14',
+    '2027-09-15', '2027-09-16', '2027-10-04', '2027-10-11', '2027-12-27',
+    '2027-12-31'
+  ]);
   // Current Bitget Unified Trading Account public feed. Public market data needs no API key.
   const WS_URL = 'wss://ws.bitget.com/v3/ws/public';
   const SPECS = Object.freeze({
@@ -40,7 +53,7 @@
     return Number.isFinite(result) ? result : null;
   };
 
-  // SK Hynix resets at 08:00 KST year-round; Nasdaq follows 18:00 New York time.
+  // SK Hynix sessions start at 08:00 KST year-round; Nasdaq follows 18:00 New York time.
   function sessionStartFor(id, now = Date.now()) {
     if (id === 'skhynix-chart') {
       const parts = new Intl.DateTimeFormat('en-US', {
@@ -65,14 +78,36 @@
     return Number(candidateHour) === 18 ? candidate : candidate + 60 * 60 * 1000;
   }
 
-  // Daily-change baseline. SK Hynix uses its 08:00 KST session open. Nasdaq uses
+  function isKrxTradingDay(dayUtcMs) {
+    const date = new Date(dayUtcMs);
+    const weekday = date.getUTCDay();
+    if (weekday === 0 || weekday === 6) return false;
+    return !KRX_CLOSED_DATES.has(date.toISOString().slice(0, 10));
+  }
+
+  // SK Hynix: Bitget price at 15:30 KST on the last KRX trading day before the
+  // current 08:00 KST session, so the percentage follows the domestic change
+  // against the previous KRX close (in USDT, so FX moves still differ). The new
+  // baseline starts at 08:00 KST; weekends and KRX holidays keep the last
+  // trading day's 15:30 close.
+  function krxCloseBaselineFor(now = Date.now()) {
+    const sessionStart = sessionStartFor('skhynix-chart', now);
+    let day = Math.floor((sessionStart + KST_OFFSET_MS) / DAY_MS) * DAY_MS;
+    for (let step = 0; step < 31; step += 1) {
+      day -= DAY_MS;
+      if (isKrxTradingDay(day)) return day + KRX_CLOSE_KST_MS - KST_OFFSET_MS;
+    }
+    return sessionStart;
+  }
+
+  // Daily-change baseline. SK Hynix uses the previous KRX close (above). Nasdaq uses
   // the Bitget price at 16:00 New York time, the moment CME settles E-mini
   // Nasdaq-100 (15:00 CT), so the percentage matches the real futures change
   // against the previous settlement. The switch to a new baseline still happens
   // at 18:00 New York time, when CME starts the next trading day; sessions that
   // open on a weekend keep Friday's 16:00 settlement.
   function baselineTimeFor(id, now = Date.now()) {
-    if (id === 'skhynix-chart') return sessionStartFor(id, now);
+    if (id === 'skhynix-chart') return krxCloseBaselineFor(now);
     const sessionStart = sessionStartFor(id, now);
     const formatter = new Intl.DateTimeFormat('en-US', {
       timeZone: US_TIME_ZONE,
