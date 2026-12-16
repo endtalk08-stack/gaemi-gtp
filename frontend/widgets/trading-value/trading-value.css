@@ -34,6 +34,19 @@
 .gtv .market-stock-issue .ai-stock-keyword-text { text-align: right; }
 .gtv .market-stock-issue .ai-stock-keyword-age { display: none; }
 
+/* PC만: 칸보다 긴 키워드는 "…" 없이 왼쪽으로 흘러 끝까지 보여준다.
+   넘친 폭(--gtv-marquee-shift)과 시간은 trading-value-widget.js가 재서 is-marquee와 함께 붙인다. */
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .gtv .market-stock-issue .ai-stock-keyword-text.is-marquee {
+    overflow: visible; text-overflow: clip;
+    animation: gtv-keyword-marquee var(--gtv-marquee-time, 5s) linear infinite;
+  }
+}
+@keyframes gtv-keyword-marquee {
+  0%, 20% { transform: translateX(0); }
+  80%, 100% { transform: translateX(var(--gtv-marquee-shift, 0px)); }
+}
+
 /* In the left sidebar the widget sits in the portable slot like the others. */
 #leftMarketSidebar [data-portable-widget-slot="left"] .central-widget-card--trading-value { width: 100%; }
 
