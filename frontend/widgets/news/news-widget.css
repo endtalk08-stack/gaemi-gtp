@@ -285,7 +285,9 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
   width:100%; color:#c4c4cc; font-size:var(--gnw-onair-size); line-height:1.12; font-weight:900;
   letter-spacing:-0.02em; -webkit-text-stroke:0.75vw #000; paint-order:stroke fill;
   text-shadow:0 0.3vw 0.6vw rgba(0,0,0,.6);
-  white-space:nowrap; overflow:visible; word-break:keep-all; padding:0.4vw 0; box-sizing:border-box;
+  white-space:normal; overflow:visible; word-break:keep-all; overflow-wrap:anywhere;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+  padding:0.4vw 0; box-sizing:border-box;
 }
 .gnw-onair-breaking {
   display:none; position:absolute; left:2.2vw; top:-1.6vw;
