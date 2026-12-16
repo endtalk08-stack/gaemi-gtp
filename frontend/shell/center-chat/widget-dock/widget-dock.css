@@ -503,6 +503,17 @@ body.gaemi-widget-dragging .central-widget-card--tv-chart iframe { pointer-event
   text-decoration: none;
 }
 
+/* Keep the original marquee behavior for all non-gold market cards. */
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .central-widget-card__market-tags .ai-stock-keyword-text.is-marquee {
+    text-overflow: clip;
+    animation: market-tag-marquee var(--market-tag-time, 5s) linear infinite;
+  }
+}
+@keyframes market-tag-marquee {
+  0%, 20% { text-indent: 0; }
+  80%, 100% { text-indent: var(--market-tag-shift, 0px); }
+}
 /* Gold card only: animate the inner text with transform so each frame does not trigger layout. */
 @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
   .central-widget-card--kospi[data-central-widget-id="gold"] .central-widget-card__market-tags .market-tag-marquee-inner.is-marquee-inner {
