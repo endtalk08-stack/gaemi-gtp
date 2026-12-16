@@ -674,14 +674,14 @@ test('industry sectors stay fixed and stock heat follows displayed magnitude', a
   assert.deepEqual(names(), order);
   assert.deepEqual(handles(), ['반도체']);
   assert.match(rowFor('에너지').children[0].className, /is-down/);
-  assert.match(rowFor('에너지').children[0].className, /is-down heat-mid/);
+  assert.match(rowFor('에너지').children[0].className, /is-down heat-high/);
   app.industryQuotes([quote('XLE', 4), quote('XLV', 3), quote('XLK', 1.75)]);
   assert.deepEqual(names(), order);
   assert.deepEqual(handles(), ['반도체']);
   assert.match(rowFor('에너지').children[0].className, /is-up/);
   assert.equal(rowFor('에너지').animations.length, 0);
   assert.equal(rowFor('에너지').children[0].children[1].textContent, '+4.00%');
-  for (const [pct, expected] of [[0,'is-flat'],[0.99,'is-up heat-low'],[1,'is-up heat-mid'],[2.99,'is-up heat-mid'],[3,'is-up heat-high'],[-0.99,'is-down heat-low'],[-1,'is-down heat-mid'],[-2.99,'is-down heat-mid'],[-3,'is-down heat-high']]) {
+  for (const [pct, expected] of [[0,'is-flat'],[0.49,'is-up heat-low'],[0.5,'is-up heat-mid'],[0.99,'is-up heat-mid'],[1,'is-up heat-high'],[-0.49,'is-down heat-low'],[-0.5,'is-down heat-mid'],[-0.99,'is-down heat-mid'],[-1,'is-down heat-high']]) {
     app.industryQuotes([quote('XLE', pct)]);
     assert.ok(rowFor('에너지').children[0].className.includes(expected), String(pct));
     assert.deepEqual(names(), order);
@@ -1009,7 +1009,7 @@ test('industry map removes stock ticker marks and gives the keyword line the ful
 test('heatmap uses sector fills for strongest moves and lighter desaturated colors for smaller moves', () => {
   const palette = sidebarCss.slice(sidebarCss.indexOf('/* Fixed heatmap: shared palette'), sidebarCss.indexOf('/* Preserve roster'));
   // Owner 2026-12-16: market card colours. 3%+ = card line, 1-3% = card chart fill on screen,
-  // under 1% and 0.00% = schedule widget row colour (--gtp-surface #18191D); sectors use the same steps.
+  // under 1% and 0.00% = schedule widget row colour (--gtp-surface #18191D); sectors keep 0.5% / 1%.
   const fill = {};
   for (const [, sels, color] of palette.matchAll(/([^{}]+)\{ --industry-tile-bg: (#[0-9A-F]{6}); \}/g)) {
     for (const sel of sels.split('*/').pop().split(',')) fill[sel.trim().replace(/^#marketIndustryMap /, '')] = color;
