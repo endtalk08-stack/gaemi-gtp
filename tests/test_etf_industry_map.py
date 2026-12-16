@@ -365,9 +365,11 @@ class EtfIndustryMapTests(unittest.TestCase):
                                  for s, e in wanted.items()]}
             for key, wanted in api._FEATURED_INDUSTRY_STOCKS.items()
         ]}
-        with patch.object(api, "_get_us_industry_map_with_stocks", return_value=original) as load:
+        with patch.object(api, "_get_us_industry_map_with_stocks", return_value=original) as load, \
+             patch.object(api, "_start_featured_cap_refresh") as caps:
             selected = api.get_us_industry_stock_symbols()
         load.assert_called_once_with("heatmap", resolve_featured=True)
+        caps.assert_called_once_with()
         self.assertEqual(selected, approved)
         self.assertEqual(len(selected), 53)
         self.assertEqual(selected["HD"], "NY")
@@ -378,6 +380,98 @@ class EtfIndustryMapTests(unittest.TestCase):
         only = _industry_only_symbols(selected, top20)
         self.assertFalse(set(top20) & set(only))
         self.assertEqual(_industry_only_symbols(selected, {})["SKHY"], "ND")
+
+    def _fresh_caps_state(self):
+        return patch.dict(api._FEATURED_CAPS, {"loaded": True, "day": None, "caps": {}, "done": set()})
+
+    def test_featured_caps_read_all_52_once_per_pick_day_and_retry_only_failures(self):
+        import tempfile as _tempfile
+        from datetime import datetime as _dt, timezone as _tz
+        from pathlib import Path as _Path
+        wanted = {s: e for group in api._FEATURED_INDUSTRY_STOCKS.values() for s, e in group.items()}
+        calls = []
+        def fetch(symbol, exchange):
+            calls.append((symbol, exchange))
+            return None if symbol == "BRKB" and len(calls) <= 52 else 1e9 + len(calls)
+        day1 = _dt(2026, 12, 16, 1, 0, tzinfo=_tz.utc)   # 10:00 KST
+        with _tempfile.TemporaryDirectory() as folder, self._fresh_caps_state():
+            path = _Path(folder) / "caps.json"
+            api._refresh_featured_caps(now=day1, fetch=fetch, path=path)
+            self.assertEqual(len(calls), 52)
+            self.assertEqual(set(calls), set(wanted.items()))
+            caps = api._featured_caps(path)
+            self.assertEqual(len(caps), 51)
+            self.assertNotIn("BRKB", caps)
+            api._refresh_featured_caps(now=day1, fetch=fetch, path=path)
+            self.assertEqual(calls[52:], [("BRKB", "NY")])
+            self.assertEqual(len(api._featured_caps(path)), 52)
+            api._refresh_featured_caps(now=day1, fetch=fetch, path=path)
+            self.assertEqual(len(calls), 53)
+            saved = api._read_featured_caps(path)
+            self.assertEqual(saved["day"], "2026-12-16")
+            self.assertEqual(len(saved["caps"]), 52)
+            # A restart reads the file instead of calling Kiwoom again.
+            with patch.dict(api._FEATURED_CAPS, {"loaded": False, "day": None, "caps": {}, "done": set()}):
+                api._refresh_featured_caps(now=day1, fetch=fetch, path=path)
+                self.assertEqual(len(calls), 53)
+                self.assertEqual(api._featured_caps(path), saved["caps"])
+            # Next pick day reads all again; a failed read keeps yesterday's value.
+            day2 = _dt(2026, 12, 17, 1, 0, tzinfo=_tz.utc)
+            def failing(symbol, exchange):
+                calls.append((symbol, exchange))
+                if symbol == "NVDA":
+                    raise RuntimeError("kiwoom down")
+                return 5e9
+            api._refresh_featured_caps(now=day2, fetch=failing, path=path)
+            self.assertEqual(len(calls), 53 + 52)
+            caps = api._featured_caps(path)
+            self.assertEqual(caps["NVDA"], saved["caps"]["NVDA"])
+            self.assertEqual(caps["AAPL"], 5e9)
+
+    def test_featured_cap_refresh_runs_once_on_its_own_thread(self):
+        started, release = threading.Event(), threading.Event()
+        def slow():
+            started.set()
+            release.wait(5)
+        with patch.object(api, "_refresh_featured_caps", side_effect=slow) as refresh:
+            self.assertTrue(api._start_featured_cap_refresh())
+            self.assertTrue(started.wait(5))
+            self.assertFalse(api._start_featured_cap_refresh())
+            release.set()
+            for _ in range(100):
+                if not api._FEATURED_CAP_THREAD["running"]:
+                    break
+                time.sleep(0.02)
+            self.assertFalse(api._FEATURED_CAP_THREAD["running"])
+        refresh.assert_called_once_with()
+
+    def test_featured_cap_requires_matching_kiwoom_ticker_and_venue(self):
+        record = {"stk_cd": "BRKb", "stex_tp": "NY", "mac": "1050000000"}
+        with patch.object(industries, "_call_once", return_value=record) as call:
+            self.assertEqual(api._fetch_featured_cap("BRKB", "NY"), 1050000000 * 1000)
+        call.assert_called_once_with("usa20100", {"stex_tp": "NY", "stk_cd": "BRKb"})
+        with patch.object(industries, "_call_once", return_value={**record, "stk_cd": "OTHER"}):
+            self.assertIsNone(api._fetch_featured_cap("BRKB", "NY"))
+        with patch.object(industries, "_call_once", return_value={**record, "stex_tp": "ND"}):
+            self.assertIsNone(api._fetch_featured_cap("BRKB", "NY"))
+        with patch.object(industries, "_call_once", return_value={**record, "mac": "0"}):
+            self.assertIsNone(api._fetch_featured_cap("BRKB", "NY"))
+
+    def test_featured_rows_carry_saved_cap_without_touching_candidate_rows(self):
+        api._FEATURED_IDENTITIES.clear()
+        api._US_INDUSTRY_STOCK_CACHE.clear()
+        nvda = {"symbol": "NVDA", "name": "엔비디아", "exchange": "ND", "market_cap_usd": 1.0}
+        original = [{"key": "semiconductors", "stocks": [nvda]}]
+        rank = {"JPM": {"symbol": "JPM", "exchange": "NY", "name": "JP모건"}}
+        caps = {"NVDA": 4.5e12, "JPM": 8.2e11}
+        with patch.dict(api._FEATURED_CAPS, {"loaded": True, "day": "2026-12-16", "caps": caps, "done": set(caps)}), \
+             patch.object(api, "_featured_rank_identities", return_value=rank), \
+             patch.object(industries, "_call_once") as lookup:
+            featured = api._get_featured_stock_rows(original)
+        lookup.assert_not_called()
+        self.assertEqual(featured["semiconductors"][0]["market_cap_usd"], 4.5e12)
+        self.assertEqual(nvda["market_cap_usd"], 1.0)
+        self.assertEqual(featured["finance"][0]["market_cap_usd"], 8.2e11)
 
     def test_featured_identity_rejects_wrong_exchange_and_ticker(self):
         self.assertIsNone(api._featured_identity({"symbol": "CRM", "exchange": "ND", "name": "CRM"}, "CRM", "NY"))
