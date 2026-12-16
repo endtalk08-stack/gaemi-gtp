@@ -24,8 +24,8 @@
 .gsc-row--event .gsc-name { grid-column: 2 / -1; }
 .gsc-cell { text-align: right; white-space: nowrap; color: var(--gtp-muted); font-variant-numeric: tabular-nums; }
 .gsc-cell--actual { color: var(--gtp-text); font-weight: 700; }
-.gsc-val--up { color: #ff4d67; }
-.gsc-val--down { color: #3b82f6; }
+.gsc-val--up { color: #D88A98; }
+.gsc-val--down { color: #7F9CD6; }
 @container (max-width: 420px) {
   .gsc-rows { grid-template-columns: 50px minmax(0, 1fr) repeat(3, minmax(36px, max-content)); column-gap: 6px; }
   .gsc-rows > .gsc-row > :first-child { padding-left: 10px; }

@@ -173,7 +173,7 @@ test('plugin widgets add to their designated slots without switching away from t
   assert.match(html, /catalog\.js\?v=20261216-schedule-caption-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
   assert.match(html, /widget-dock\.js\?v=20261216-schedule-caption-v1/);
-  assert.match(html, /widget-dock\.css\?v=20261216-market-tag-marquee-v1/);
+  assert.match(html, /widget-dock\.css\?v=20261216-dusty-colors-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -975,8 +975,8 @@ test('restored large Nasdaq widget uses Bitget USDT data and stays independent o
   dock.remove('nasdaq-cfd-chart');
   assert.ok(w.document.querySelector('[data-central-widget-id="nasdaq-chart"] tv-mini-chart'));
   const css=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8');
-  assert.match(css,/--tv-widget-positive-color: #ff4d67/);
-  assert.match(css,/--tv-widget-negative-color: #3b82f6/);
+  assert.match(css,/--tv-widget-positive-color: #D88A98/);
+  assert.match(css,/--tv-widget-negative-color: #7F9CD6/);
 });
 
 test('large Nasdaq chart matches two market rows and their gap', () => {
