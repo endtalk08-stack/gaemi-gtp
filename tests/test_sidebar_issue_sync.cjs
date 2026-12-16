@@ -8,6 +8,8 @@ const test = require('node:test');
 const sidebarSource = fs.readFileSync('frontend/shell/left-market-sidebar/market-sidebar.js', 'utf8');
 const stockMarksSource = fs.readFileSync('frontend/shell/left-market-sidebar/stock-marks.js', 'utf8');
 const sidebarCss = fs.readFileSync('frontend/shell/left-market-sidebar/market-sidebar.css', 'utf8');
+const themeCss = fs.readFileSync('frontend/theme/theme.css', 'utf8');
+const dockCss = fs.readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
 const analysisSource = fs.readFileSync('frontend/shell/center-chat/analysis-flow.js', 'utf8');
 
 class Element {
@@ -1005,29 +1007,27 @@ test('industry map removes stock ticker marks and gives the keyword line the ful
 
 
 test('heatmap uses sector fills for strongest moves and lighter desaturated colors for smaller moves', () => {
-  const palette = sidebarCss.slice(sidebarCss.indexOf('/* Fixed heatmap: shared muted palette'));
-  const colors = {
-    'up.heat-low': '#2C1F23', 'up.heat-mid': '#40262C', 'up.heat-high': '#582C35',
-    'down.heat-low': '#1C232F', 'down.heat-mid': '#212F44', 'down.heat-high': '#263C5E'
-  };
-  for (const [tone, color] of Object.entries(colors)) {
-    assert.ok(palette.includes('.industry-map-sector.is-' + tone + ','));
-    assert.ok(palette.includes('.industry-map-stock.is-' + tone + ','));
-    assert.ok(palette.includes('.industry-map-stock-cell-with-issue.is-' + tone + ' { --industry-tile-bg: ' + color + '; }'));
+  const palette = sidebarCss.slice(sidebarCss.indexOf('/* Fixed heatmap: shared palette'), sidebarCss.indexOf('/* Preserve roster'));
+  // Owner 2026-12-16: market card colours. 3%+ = card line, 1-3% = card chart fill on screen,
+  // bottom step and 0.00% = the existing flat colour #202228; sectors keep 0.5% / 1%.
+  const fill = {};
+  for (const [, sels, color] of palette.matchAll(/([^{}]+)\{ --industry-tile-bg: (#[0-9A-F]{6}); \}/g)) {
+    for (const sel of sels.split('*/').pop().split(',')) fill[sel.trim().replace(/^#marketIndustryMap /, '')] = color;
   }
+  const expected = {
+    'up.heat-low': '#202228', 'up.heat-mid': '#3D2128', 'up.heat-high': '#FF4D67',
+    'down.heat-low': '#202228', 'down.heat-mid': '#1D2A3F', 'down.heat-high': '#3B82F6', 'flat': '#202228'
+  };
+  for (const [tone, color] of Object.entries(expected)) {
+    for (const kind of ['sector', 'stock', 'stock-cell-with-issue']) assert.equal(fill['.industry-map-' + kind + '.is-' + tone], color, kind + ' ' + tone);
+  }
+  assert.ok(dockCss.includes('.central-widget-card__sparkline--up { color: #ff4d67; }'));
+  assert.ok(dockCss.includes('.central-widget-card__sparkline--down { color: #3b82f6; }'));
   assert.ok(sidebarCss.includes('.industry-map-sector.is-up, .industry-map-stock.is-up { --industry-tile-bg: #302126; }'));
   assert.ok(sidebarCss.includes('.industry-map-sector.is-down, .industry-map-stock.is-down { --industry-tile-bg: #1C2434; }'));
-  for (const color of ['#A7AAB3', '#A47780', '#7185A3', '#8E919B']) assert.ok(palette.includes(color));
-  // Owner 2026-12-15 option 1: names and changes get lighter with each step.
-  const text = {
-    'up.heat-low': '#C8808A', 'up.heat-mid': '#DE9AA3', 'up.heat-high': '#F0BAC1',
-    'down.heat-low': '#829CC4', 'down.heat-mid': '#A0BAE0', 'down.heat-high': '#C0D4F0'
-  };
-  for (const [tone, color] of Object.entries(text)) {
-    assert.ok(palette.includes('.industry-map-stock.is-' + tone + ' .industry-map-stock-name,'));
-    assert.ok(palette.includes('.industry-map-sector.is-' + tone + ' .industry-map-sector-change { color: ' + color + '; }'));
-  }
-  assert.ok(palette.includes('.industry-map-sector.is-flat { --industry-tile-bg: #202228; }'));
+  // One text colour (white) for names, changes and the news line.
+  assert.match(palette, /\.industry-map-stock \.industry-map-stock-name,[\s\S]*\.industry-map-stock \.industry-map-stock-change,[\s\S]*\.industry-map-sector \.industry-map-sector-change,\s*#marketIndustryMap \.industry-map-stock-issue \{ color: #FFFFFF; \}/);
+  for (const old of ['#A7AAB3', '#A47780', '#7185A3', '#8E919B', '#C8808A', '#C0D4F0', '#E4E4E7', '#414554', '#8B444E', '#BF4045', '#F63538', '#2C1F23', '#1C232F', '#DE9AA3', '#40262C', '#212F44', '#582C35', '#263C5E']) assert.ok(!palette.includes(old), old);
 });
 
 
