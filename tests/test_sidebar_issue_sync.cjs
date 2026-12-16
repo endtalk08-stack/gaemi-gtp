@@ -1007,14 +1007,14 @@ test('industry map removes stock ticker marks and gives the keyword line the ful
 
 test('heatmap uses sector fills for strongest moves and lighter desaturated colors for smaller moves', () => {
   const palette = sidebarCss.slice(sidebarCss.indexOf('/* Fixed heatmap: shared palette'), sidebarCss.indexOf('/* Preserve roster'));
-  // Owner 2026-12-16: every cell under 1% uses the schedule widget row colour (--gtp-surface #18191D);
-  // up 1-3% / 3%+ = reference reds, down = PR 811 blues; sectors under 1% dark, 1%+ top step; text white.
+  // Owner 2026-12-16: PR 811 muted fills, but up/down cells under 1% use the schedule widget row
+  // colour (--gtp-surface #18191D); sectors under 1% dark, 1%+ top step; text white.
   const fill = {};
   for (const [, sels, color] of palette.matchAll(/([^{}]+)\{ --industry-tile-bg: (#[0-9A-F]{6}); \}/g)) {
     for (const sel of sels.split('*/').pop().split(',')) fill[sel.trim().replace(/^#marketIndustryMap /, '')] = color;
   }
   const expected = {
-    'up.heat-low': ['#18191D', '#18191D'], 'up.heat-mid': ['#18191D', '#BF4045'], 'up.heat-high': ['#F63538', '#F63538'],
+    'up.heat-low': ['#18191D', '#18191D'], 'up.heat-mid': ['#18191D', '#40262C'], 'up.heat-high': ['#582C35', '#582C35'],
     'down.heat-low': ['#18191D', '#18191D'], 'down.heat-mid': ['#18191D', '#212F44'], 'down.heat-high': ['#263C5E', '#263C5E']
   };
   for (const [tone, [sector, stock]] of Object.entries(expected)) {
@@ -1022,13 +1022,13 @@ test('heatmap uses sector fills for strongest moves and lighter desaturated colo
     assert.equal(fill['.industry-map-stock.is-' + tone], stock, tone);
     assert.equal(fill['.industry-map-stock-cell-with-issue.is-' + tone], stock, tone);
   }
-  for (const kind of ['sector', 'stock', 'stock-cell-with-issue']) assert.equal(fill['.industry-map-' + kind + '.is-flat'], '#18191D');
+  for (const kind of ['sector', 'stock', 'stock-cell-with-issue']) assert.equal(fill['.industry-map-' + kind + '.is-flat'], '#202228');
   assert.ok(themeCss.includes('--gtp-surface: #18191d;'));
   assert.ok(sidebarCss.includes('.industry-map-sector.is-up, .industry-map-stock.is-up { --industry-tile-bg: #302126; }'));
   assert.ok(sidebarCss.includes('.industry-map-sector.is-down, .industry-map-stock.is-down { --industry-tile-bg: #1C2434; }'));
   // One text colour (white) for names, changes and the news line.
   assert.match(palette, /\.industry-map-stock \.industry-map-stock-name,[\s\S]*\.industry-map-stock \.industry-map-stock-change,[\s\S]*\.industry-map-sector \.industry-map-sector-change,\s*#marketIndustryMap \.industry-map-stock-issue \{ color: #FFFFFF; \}/);
-  for (const old of ['#A7AAB3', '#A47780', '#7185A3', '#8E919B', '#C8808A', '#C0D4F0', '#E4E4E7', '#414554', '#8B444E', '#1C232F']) assert.ok(!palette.includes(old), old);
+  for (const old of ['#A7AAB3', '#A47780', '#7185A3', '#8E919B', '#C8808A', '#C0D4F0', '#E4E4E7', '#414554', '#8B444E', '#BF4045', '#F63538', '#2C1F23', '#1C232F', '#DE9AA3']) assert.ok(!palette.includes(old), old);
 });
 
 
