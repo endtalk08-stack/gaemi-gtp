@@ -105,6 +105,55 @@
     } catch (_) { return {}; }
   }
 
+  // PC only (owner 2026-12-16): a market-card news line wider than its card slides left
+  // to show its end instead of "…", like the 거래대금 keywords (PR 812). The rotation shows
+  // each line for 5 s, so when a card rotates several lines the slide fits inside that time.
+  const PC_QUERY = '(min-width: 1024px)';
+  const MARQUEE_SPEED = 40; // px per second
+  function fitTag(text) {
+    const pc = window.matchMedia?.(PC_QUERY)?.matches === true;
+    // While sliding, the negative text-indent hides part of the overflow from scrollWidth; add it back.
+    const indent = text.classList.contains('is-marquee') ? parseFloat(getComputedStyle(text).textIndent) || 0 : 0;
+    const shift = pc ? Math.ceil(text.scrollWidth - text.clientWidth - Math.min(0, indent)) : 0;
+    if (shift <= 1 || !text.clientWidth) {
+      if (text.classList.contains('is-marquee')) {
+        text.classList.remove('is-marquee');
+        text.style.removeProperty('--market-tag-shift');
+        text.style.removeProperty('--market-tag-time');
+      }
+      return;
+    }
+    const line = text.closest('[data-market-tags]');
+    const rotating = (typeof line?.gaemiTags === 'function' ? line.gaemiTags() : []).length > 1;
+    // The slide is the middle 60 % of the cycle; with rotation the whole cycle stays under 5 s.
+    let seconds = Math.max(4, shift / MARQUEE_SPEED / 0.6);
+    if (rotating) seconds = Math.min(seconds, 4.6);
+    const value = -shift + 'px';
+    if (text.classList.contains('is-marquee') && text.style.getPropertyValue('--market-tag-shift') === value) return;
+    text.style.setProperty('--market-tag-shift', value);
+    text.style.setProperty('--market-tag-time', seconds.toFixed(2) + 's');
+    text.classList.add('is-marquee');
+  }
+  let fitFrame = 0;
+  function fitTags() {
+    if (fitFrame) return;
+    const later = window.requestAnimationFrame || (callback => window.setTimeout(callback, 16));
+    fitFrame = later(() => {
+      fitFrame = 0;
+      document.querySelectorAll('.central-widget-card__market-tags .ai-stock-keyword-text').forEach(fitTag);
+    });
+  }
+  function watchTags(line) {
+    if (line.dataset.tagMarquee === 'true') return;
+    line.dataset.tagMarquee = 'true';
+    // Each 5 s change (and each new age label) replaces the text element.
+    if (window.MutationObserver) new MutationObserver(fitTags).observe(line, { childList: true, subtree: true });
+    // Moving the card between the center and the sidebar or resizing changes the width.
+    if (window.ResizeObserver) new ResizeObserver(fitTags).observe(line);
+  }
+  window.addEventListener('resize', fitTags);
+  document.fonts?.ready?.then(fitTags);
+
   let macro = {};
   let remarks = {};
   let ai = {};
@@ -135,6 +184,7 @@
           };
         }
         loader.renderRotating(line, line.gaemiTags);
+        watchTags(line);
       } else {
         line.dataset.marketTags = '';
         const text = tags.map(entry => entry.tag).join(' · ');
@@ -142,6 +192,7 @@
         line.title = text;
       }
     });
+    fitTags();
   }
 
   function refresh() {
