@@ -532,12 +532,31 @@
       if (/[A-Z0-9%+\-.]/.test(ch)) return sum + 0.64;
       return sum + 0.56;
     }, 0) * 1.04;
-    const treemapFontSize = (name, change, w, h) => {
+    const treemapLabelLayout = (name, change, symbol, w, h) => {
       const byHeight = (h - 6) / 2.15;
       const byName = (w - 8) / Math.max(1, treemapTextEm(name));
       const byChange = change ? (w - 8) / (treemapTextEm(change) * 0.85) : Infinity;
-      const size = Math.floor(Math.min(40, byHeight, byName, byChange));
-      return size >= 11 ? size : 0;
+      const fullSize = Math.floor(Math.min(40, byHeight, byName, byChange));
+      if (fullSize >= 11) return { mode: 'full', size: fullSize };
+
+      // Compact tiles use the ticker and percentage on one line rather than
+      // hiding both labels when the two-line company name no longer fits.
+      const ticker = String(symbol || '').split(':').pop().replace(/\\.(?:O|N|K)$/i, '').toUpperCase();
+      const compactText = ticker + (change ? ' ' + change : '');
+      const compactSize = Math.floor(Math.min(11, (h - 4) / 1.15,
+        (w - 8) / Math.max(1, treemapTextEm(compactText) * 0.78)));
+      if (w >= 42 && h >= 16 && compactSize >= 7) {
+        return { mode: 'compact', size: compactSize, ticker };
+      }
+
+      // For very small cells preserve a readable ticker; full details remain
+      // available through the tile's native title/hover text.
+      const tickerSize = Math.floor(Math.min(9, h - 4,
+        (w - 4) / Math.max(1, treemapTextEm(ticker) * 0.82)));
+      if (w >= 22 && h >= 11 && tickerSize >= 6) {
+        return { mode: 'ticker', size: tickerSize, ticker };
+      }
+      return { mode: 'none', size: 0 };
     };
     const placeTreemapBox = (element, left, top, width, height) => {
       element.style.setProperty('left', left + 'px', 'important');
@@ -833,9 +852,18 @@
               const w = Math.round(cell.x + cell.w) - x0 - 1;
               const h = Math.round(cell.y + cell.h) - y0 - 1;
               placeTreemapBox(tile, x0, y0, w, h);
-              const size = treemapFontSize(displayName, changeText, w, h);
-              if (size) tile.style.setProperty('--industry-treemap-font', size + 'px');
-              else tile.classList.add('industry-map-stock-no-text');
+              const label = treemapLabelLayout(displayName, changeText, cell.item.stock.symbol, w, h);
+              if (label.mode === 'full') {
+                tile.style.setProperty('--industry-treemap-font', label.size + 'px');
+              } else if (label.mode === 'compact' || label.mode === 'ticker') {
+                tile.classList.add(label.mode === 'compact'
+                  ? 'industry-map-stock-compact' : 'industry-map-stock-ticker');
+                const nameNode = tile.querySelector('.industry-map-stock-name');
+                if (nameNode) nameNode.textContent = label.ticker;
+                tile.style.setProperty('--industry-treemap-font', label.size + 'px');
+              } else {
+                tile.classList.add('industry-map-stock-no-text');
+              }
               tile.setAttribute('aria-label', tile.title);
               stocks.appendChild(tile);
             });
