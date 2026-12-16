@@ -92,8 +92,8 @@
     return `<svg class="gtp-perp-widget__chart" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">
       <defs>
         <linearGradient id="perp-${safeId}-up" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#D88A98" stop-opacity=".26"></stop>
-          <stop offset="1" stop-color="#D88A98" stop-opacity="0"></stop>
+          <stop offset="0" stop-color="#C5A65C" stop-opacity=".26"></stop>
+          <stop offset="1" stop-color="#C5A65C" stop-opacity="0"></stop>
         </linearGradient>
         <linearGradient id="perp-${safeId}-down" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="#7F9CD6" stop-opacity=".24"></stop>
@@ -236,7 +236,7 @@
     const path = coords.map((point, index) => (index ? 'L ' : 'M ') + point[0].toFixed(1) + ' ' + point[1].toFixed(1)).join(' ');
     const areaPath = path + ' L ' + (spec.width - 1) + ' ' + spec.height + ' L 1 ' + spec.height + ' Z';
     const direction = directionOf(state[id].record?.changePct);
-    const color = direction === 'up' ? '#D88A98' : direction === 'down' ? '#7F9CD6' : '#aeb4bf';
+    const color = direction === 'up' ? '#C5A65C' : direction === 'down' ? '#7F9CD6' : '#aeb4bf';
     line.setAttribute('d', path);
     line.setAttribute('stroke', color);
     area.setAttribute('d', areaPath);
