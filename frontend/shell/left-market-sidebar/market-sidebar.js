@@ -4,6 +4,8 @@
 
   let industryMapNewsResizeBound = false;
   let industryMapNewsResizeObserver = null;
+  let industryTreemapResizeObserver = null;
+  let industryTreemapWidth = 0;
 
   // The ranking API already registers source ticker/name pairs into Neon.
   // Key the mark only by the returned ticker, never by a handwritten name map.
@@ -424,6 +426,8 @@
     const applyIndustryMapAiNews = (list) => {
       const loader = window.GaemiGTPUsNewsAi;
       if (!loader || !list) return;
+      // The market-cap treemap has no room for a keyword line (owner 2026-12-16).
+      if (list.classList?.contains?.('industry-map-treemap')) return;
       const applySnapshot = () => {
         list.querySelectorAll('.industry-map-row').forEach((row) => {
           const stocks = row.querySelector('.industry-map-stocks');
@@ -477,6 +481,97 @@
       loader.load().then(applySnapshot);
     };
 
+    // Market-cap treemap (owner 2026-12-16): sector blocks sized by the sum of their
+    // stocks' Kiwoom market caps, a header strip per sector, stocks squarified inside.
+    // The layout depends only on the caps (fixed for the day) and the map size, so a
+    // quote only changes text and colour; the tiles do not move.
+    const TREEMAP_MIN_WIDTH = 700;
+    const TREEMAP_ASPECT = 662 / 1156;
+    const TREEMAP_HEAD = 20;
+    const TREEMAP_SECTOR_FLOOR = 0.025;
+    const TREEMAP_MIN_CAPS = 40;
+    const squarify = (items, x, y, w, h) => {
+      const total = items.reduce((sum, item) => sum + item.value, 0);
+      if (!(total > 0) || !(w > 0) || !(h > 0)) return [];
+      const scale = (w * h) / total;
+      let rest = items.map(item => ({ item, area: item.value * scale }));
+      const out = [];
+      while (rest.length) {
+        const side = Math.min(w, h);
+        const worst = (row) => {
+          const sum = row.reduce((a, n) => a + n.area, 0);
+          const max = Math.max(...row.map(n => n.area));
+          const min = Math.min(...row.map(n => n.area));
+          return Math.max((side * side * max) / (sum * sum), (sum * sum) / (side * side * min));
+        };
+        const row = [rest[0]];
+        let next = 1;
+        while (next < rest.length && worst([...row, rest[next]]) <= worst(row)) {
+          row.push(rest[next]);
+          next += 1;
+        }
+        const sum = row.reduce((a, n) => a + n.area, 0);
+        if (w >= h) {
+          const colW = sum / h;
+          let cy = y;
+          row.forEach(n => { const nh = n.area / colW; out.push({ item: n.item, x, y: cy, w: colW, h: nh }); cy += nh; });
+          x += colW; w -= colW;
+        } else {
+          const rowH = sum / w;
+          let cx = x;
+          row.forEach(n => { const nw = n.area / rowH; out.push({ item: n.item, x: cx, y, w: nw, h: rowH }); cx += nw; });
+          y += rowH; h -= rowH;
+        }
+        rest = rest.slice(next);
+      }
+      return out;
+    };
+    const treemapTextEm = (text) => [...String(text)].reduce((sum, ch) => {
+      if (/[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF\u3000-\u9FFF]/.test(ch)) return sum + 1;
+      if (ch === ' ') return sum + 0.3;
+      if (/[A-Z0-9%+\-.]/.test(ch)) return sum + 0.64;
+      return sum + 0.56;
+    }, 0) * 1.04;
+    const treemapLabelLayout = (name, change, w, h) => {
+      const byHeight = (h - 6) / 2.15;
+      const byName = (w - 8) / Math.max(1, treemapTextEm(name));
+      const byChange = change ? (w - 8) / (treemapTextEm(change) * 0.85) : Infinity;
+      const fullSize = Math.floor(Math.min(40, byHeight, byName, byChange));
+      if (fullSize >= 11) return { mode: 'full', size: fullSize };
+
+      // Keep Korean display names in compact cells. Use a single-line
+      // Korean name + change where it fits; never substitute Latin tickers.
+      const compactText = name + (change ? ' ' + change : '');
+      const compactSize = Math.floor(Math.min(11, (h - 4) / 1.15,
+        (w - 8) / Math.max(1, treemapTextEm(compactText) * 0.78)));
+      if (w >= 42 && h >= 16 && compactSize >= 7) {
+        return { mode: 'compact', size: compactSize };
+      }
+
+      // In the smallest readable cells show the Korean company name only.
+      // If even that cannot fit, leave the cell clean and retain its tooltip.
+      const nameSize = Math.floor(Math.min(9, h - 4,
+        (w - 4) / Math.max(1, treemapTextEm(name) * 0.82)));
+      if (w >= 22 && h >= 11 && nameSize >= 6) {
+        return { mode: 'name', size: nameSize };
+      }
+      return { mode: 'none', size: 0 };
+    };
+    const placeTreemapBox = (element, left, top, width, height) => {
+      element.style.setProperty('left', left + 'px', 'important');
+      element.style.setProperty('top', top + 'px', 'important');
+      element.style.setProperty('width', Math.max(0, width) + 'px', 'important');
+      element.style.setProperty('height', Math.max(0, height) + 'px', 'important');
+    };
+    const bindIndustryTreemapResize = (list) => {
+      if (!window.ResizeObserver || industryTreemapResizeObserver) return;
+      industryTreemapResizeObserver = new window.ResizeObserver(() => {
+        const width = Math.round(list.clientWidth || 0);
+        if (!width || width === industryTreemapWidth) return;
+        if (industryMapData) renderIndustryMap(industryMapData);
+      });
+      industryTreemapResizeObserver.observe(list);
+    };
     const renderIndustryMapFor = (data, list) => {
       const items = Array.isArray(data?.items) ? data.items : [];
       if (Array.isArray(data?.etf_quotes) && data.etf_quotes.length) {
@@ -629,17 +724,16 @@
       ];
       const rowsByKey = new Map([...visibleSectors, ...supplementalThemes]
         .map(row => [row.sector.key, row]));
-      sectorOrder.map(key => rowsByKey.get(key)).filter(Boolean).forEach(({ sector, stocks: ranked }, index) => {
+      const orderedRows = sectorOrder.map(key => rowsByKey.get(key)).filter(Boolean);
+      const sectorPctFor = (sector) => {
+        const etfQuote = industryQuoteFor(sectorEtfs[sector.key]);
+        return etfQuote && Number.isFinite(etfQuote.change_pct) ? etfQuote.change_pct : null;
+      };
+      const makeSectorHeading = (sector, sectorPct, index) => {
         const etf = sectorEtfs[sector.key];
-        const etfQuote = industryQuoteFor(etf);
-        const sectorPct = etfQuote && Number.isFinite(etfQuote.change_pct) ? etfQuote.change_pct : null;
         // Sector and stock tiles share the trading-value charcoal surface.
         // Direction is shown by the percentage text. Tiles do not flash when it changes (owner 2026-12-15).
         const sectorColor = mapTileColor(sectorPct, true);
-        const row = document.createElement('div');
-        row.className = 'industry-map-row'
-          + (featuredSectorKeys.has(sector.key) && ranked.length >= 6 ? ' industry-map-row-featured' : '');
-        row.dataset.industrySectorKey = sector.key;
         const heading = document.createElement('div');
         heading.className = 'industry-map-sector ' + sectorColor.tone
           + (sector.themeTone ? ' industry-map-sector-theme' : '');
@@ -660,15 +754,9 @@
         etfMark.classList.add('industry-map-sector-logo');
         heading.append(etfMark);
         // Sector headings show ETF quotes only; asset AI tags belong on market cards.
-        const stocks = document.createElement('div');
-        stocks.className = 'industry-map-stocks';
-        if (!ranked.length) {
-          const empty = document.createElement('div');
-          empty.className = 'industry-map-empty';
-          empty.textContent = '상위 종목 데이터 없음';
-          stocks.appendChild(empty);
-        }
-        ranked.forEach((stock) => {
+        return heading;
+      };
+      const makeStockTile = (stock, sector) => {
           const live = industryQuoteFor(stock.symbol);
           const pct = live ? (Number.isFinite(live.change_pct) ? live.change_pct : null)
             : stock.hideChange || closeExpired(stock) ? null : Number.isFinite(stock.change_pct) ? stock.change_pct : null;
@@ -691,10 +779,12 @@
           const mark = industryTickerMark(stock.symbol);
           mark.classList.add('industry-map-stock-logo', 'market-stock-logo');
           stockTile.append(name);
+          let changeText = '';
           if (stock.hideChange !== true || live) {
             const stockChange = document.createElement('span');
             stockChange.className = 'industry-map-stock-change';
             const stockChangeText = formatChange(pct);
+            changeText = stockChangeText;
             stockChange.textContent = stockChangeText;
             stockTile.append(stockChange);
           }
@@ -713,8 +803,95 @@
               source: 'kiwoom'
             });
           });
+          return { tile: stockTile, displayName, changeText };
+      };
+      const capOf = stock => {
+        const cap = Number(stock?.market_cap_usd);
+        return Number.isFinite(cap) && cap > 0 ? cap : 0;
+      };
+      const renderTreemap = () => {
+        const width = Math.round(list.clientWidth || 0);
+        const capCount = orderedRows.reduce((n, row) => n + row.stocks.filter(capOf).length, 0);
+        // Fall back to the row layout on narrow panels and phones, or when the server
+        // has not sent today's market caps yet.
+        if (width < TREEMAP_MIN_WIDTH || capCount < TREEMAP_MIN_CAPS) return false;
+        const height = Math.round(width * TREEMAP_ASPECT);
+        const sectors = orderedRows.map(row => ({
+          ...row,
+          stocks: row.stocks.filter(capOf).sort((a, b) => capOf(b) - capOf(a)),
+        })).map(row => ({ ...row, total: row.stocks.reduce((sum, stock) => sum + capOf(stock), 0) }))
+          .filter(row => row.total > 0);
+        const grand = sectors.reduce((sum, row) => sum + row.total, 0);
+        // A sector too small for its header strip is drawn at a minimum share.
+        sectors.forEach(row => { row.value = Math.max(row.total, grand * TREEMAP_SECTOR_FLOOR); });
+        sectors.sort((a, b) => b.value - a.value);
+        list.classList.add('industry-map-treemap');
+        list.style.setProperty('height', height + 'px', 'important');
+        squarify(sectors, 0, 0, width, height).forEach((box, index) => {
+          const { sector, stocks: ranked } = box.item;
+          const left = Math.round(box.x);
+          const top = Math.round(box.y);
+          const right = Math.round(box.x + box.w);
+          const bottom = Math.round(box.y + box.h);
+          const blockW = right - left - 3;
+          const blockH = bottom - top - 3;
+          const row = document.createElement('div');
+          row.className = 'industry-map-row industry-map-treemap-sector';
+          row.dataset.industrySectorKey = sector.key;
+          placeTreemapBox(row, left, top, blockW, blockH);
+          const heading = makeSectorHeading(sector, sectorPctFor(sector), index);
+          const stocks = document.createElement('div');
+          stocks.className = 'industry-map-stocks';
+          const areaH = blockH - TREEMAP_HEAD;
+          squarify(ranked.map(stock => ({ stock, value: capOf(stock) })), 0, 0, blockW + 1, areaH + 1)
+            .forEach(cell => {
+              const { tile, displayName, changeText } = makeStockTile(cell.item.stock, sector);
+              const x0 = Math.round(cell.x);
+              const y0 = Math.round(cell.y);
+              const w = Math.round(cell.x + cell.w) - x0 - 1;
+              const h = Math.round(cell.y + cell.h) - y0 - 1;
+              placeTreemapBox(tile, x0, y0, w, h);
+              const label = treemapLabelLayout(displayName, changeText, w, h);
+              if (label.mode === 'full') {
+                tile.style.setProperty('--industry-treemap-font', label.size + 'px');
+              } else if (label.mode === 'compact' || label.mode === 'name') {
+                tile.classList.add(label.mode === 'compact'
+                  ? 'industry-map-stock-compact' : 'industry-map-stock-ticker');
+                tile.style.setProperty('--industry-treemap-font', label.size + 'px');
+              } else {
+                tile.classList.add('industry-map-stock-no-text');
+              }
+              tile.setAttribute('aria-label', tile.title);
+              stocks.appendChild(tile);
+            });
+          row.append(heading, stocks);
+          list.appendChild(row);
+        });
+        return true;
+      };
+      industryTreemapWidth = Math.round(list.clientWidth || 0);
+      bindIndustryTreemapResize(list);
+      if (renderTreemap()) return;
+      list.classList?.remove?.('industry-map-treemap');
+      list.style?.removeProperty?.('height');
+      orderedRows.forEach(({ sector, stocks: ranked }, index) => {
+        const sectorPct = sectorPctFor(sector);
+        const row = document.createElement('div');
+        row.className = 'industry-map-row'
+          + (featuredSectorKeys.has(sector.key) && ranked.length >= 6 ? ' industry-map-row-featured' : '');
+        row.dataset.industrySectorKey = sector.key;
+        const heading = makeSectorHeading(sector, sectorPct, index);
+        const stocks = document.createElement('div');
+        stocks.className = 'industry-map-stocks';
+        if (!ranked.length) {
+          const empty = document.createElement('div');
+          empty.className = 'industry-map-empty';
+          empty.textContent = '상위 종목 데이터 없음';
+          stocks.appendChild(empty);
+        }
+        ranked.forEach((stock) => {
           // AI news is attached after the shared TOP20 snapshot loads.
-          stocks.appendChild(stockTile);
+          stocks.appendChild(makeStockTile(stock, sector).tile);
         });
         // The entire industry row expands together when any stock has a news item.
         // Stocks without news keep an empty second line so all tiles stay aligned.

@@ -318,3 +318,159 @@
     line-height: 20px;
   }
 }
+
+/* Owner 2026-12-16: market-cap treemap on the wide map (JS adds .industry-map-treemap only when
+   the map is at least 700px wide and the server sent today's Kiwoom market caps; otherwise the
+   rows above stay). JS sets each block's and tile's left/top/width/height in px; colours stay the
+   PR 815 seven-step palette and text stays white. */
+#marketIndustryMap.industry-map-list.industry-map-treemap {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  gap: 0;
+}
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-row.industry-map-treemap-sector {
+  position: absolute;
+  display: block;
+  margin: 0;
+  padding: 0;
+  min-height: 0 !important;
+  aspect-ratio: auto !important;
+}
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-row.industry-map-treemap-sector .industry-map-sector {
+  position: absolute;
+  inset: 0 0 auto 0;
+  display: flex !important;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  width: auto;
+  height: 20px !important;
+  min-height: 0 !important;
+  padding: 0 6px;
+  border-radius: 0;
+  text-align: left;
+  overflow: hidden;
+}
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-sector > .industry-map-sector-logo {
+  display: none !important;
+}
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-sector-name,
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-sector-change {
+  flex: 0 0 auto;
+  width: auto;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+  text-align: left;
+}
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stocks {
+  position: absolute;
+  inset: 20px 0 0 0;
+  display: block !important;
+}
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock {
+  position: absolute;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  min-height: 0 !important;
+  padding: 0 4px !important;
+  border-radius: 0;
+  text-align: center;
+  overflow: hidden;
+}
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock-name,
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock-change {
+  width: auto;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: clip;
+  text-align: center;
+  font-weight: 700;
+  line-height: 1.15;
+}
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock-name {
+  font-size: var(--industry-treemap-font, 13px);
+}
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock-change {
+  font-size: calc(var(--industry-treemap-font, 13px) * 0.85);
+}
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-stock.industry-map-stock-no-text > span {
+  display: none !important;
+}
+
+
+/* Treemap label fix (2026-12-16): keep each stock name and its change value
+   together as a compact, vertically centered two-line group. Scope is treemap only. */
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: repeat(2, max-content) !important;
+  grid-auto-flow: row !important;
+  align-content: center !important;
+  justify-content: center !important;
+  justify-items: center !important;
+  align-items: center !important;
+  row-gap: 0 !important;
+}
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock-name,
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock-change {
+  grid-column: 1 !important;
+  grid-row: auto !important;
+  align-self: center !important;
+  justify-self: center !important;
+  position: static !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: none !important;
+  line-height: 1.05 !important;
+}
+
+
+/* Compact treemap labels: keep small-cap cells identifiable without changing
+   their market-cap geometry or quote/color rendering. */
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock.industry-map-stock-compact {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  white-space: nowrap !important;
+}
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock.industry-map-stock-compact .industry-map-stock-name,
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock.industry-map-stock-compact .industry-map-stock-change {
+  display: inline-block !important;
+  flex: 0 1 auto !important;
+  width: auto !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  font-size: var(--industry-treemap-font, 8px) !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+}
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock.industry-map-stock-ticker {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 1px !important;
+}
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock.industry-map-stock-ticker .industry-map-stock-name {
+  display: block !important;
+  width: auto !important;
+  max-width: 100% !important;
+  font-size: var(--industry-treemap-font, 7px) !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+}
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock.industry-map-stock-ticker .industry-map-stock-change {
+  display: none !important;
+}
