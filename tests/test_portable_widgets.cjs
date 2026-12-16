@@ -173,7 +173,7 @@ test('plugin widgets add to their designated slots without switching away from t
   assert.match(html, /catalog\.js\?v=20261216-schedule-caption-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
   assert.match(html, /widget-dock\.js\?v=20261216-schedule-caption-v1/);
-  assert.match(html, /widget-dock\.css\?v=20261216-nasdaq-perp-text-21-v1/);
+  assert.match(html, /widget-dock\.css\?v=20261216-market-tag-marquee-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -1305,7 +1305,7 @@ test('market cards: long news lines slide left on PC only instead of "…"', () 
   const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
   const js = readFileSync('frontend/widgets/market-tags/market-tags.js', 'utf8');
   assert.match(css, /@media \(min-width: 1024px\) and \(prefers-reduced-motion: no-preference\)\s*\{\s*\.central-widget-card__market-tags \.ai-stock-keyword-text\.is-marquee\s*\{[^}]*text-overflow:\s*clip[^}]*animation:\s*market-tag-marquee/);
-  assert.match(css, /@keyframes market-tag-marquee\s*\{[^}]*text-indent: 0;[^}]*text-indent: var\(--market-tag-shift/);
+  assert.match(css, /@keyframes market-tag-marquee\s*\{\s*0%, 20% \{ text-indent: 0; \}\s*80%, 100% \{ text-indent: var\(--market-tag-shift/);
   assert.match(js, /const PC_QUERY = '\(min-width: 1024px\)'/);
   assert.match(js, /watchTags\(line\)/);
 });
