@@ -404,3 +404,30 @@
 #marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-stock.industry-map-stock-no-text > span {
   display: none !important;
 }
+
+
+/* Treemap label fix (2026-12-16): keep each stock name and its change value
+   together as a compact, vertically centered two-line group. Scope is treemap only. */
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: repeat(2, max-content) !important;
+  grid-auto-flow: row !important;
+  align-content: center !important;
+  justify-content: center !important;
+  justify-items: center !important;
+  align-items: center !important;
+  row-gap: 0 !important;
+}
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock-name,
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock-change {
+  grid-column: 1 !important;
+  grid-row: auto !important;
+  align-self: center !important;
+  justify-self: center !important;
+  position: static !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: none !important;
+  line-height: 1.05 !important;
+}
