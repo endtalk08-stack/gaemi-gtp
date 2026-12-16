@@ -537,24 +537,9 @@
       const byName = (w - 8) / Math.max(1, treemapTextEm(name));
       const byChange = change ? (w - 8) / (treemapTextEm(change) * 0.85) : Infinity;
       const fullSize = Math.floor(Math.min(40, byHeight, byName, byChange));
+      // Owner 2026-12-16: a cell that cannot fit an 11px name and change shows
+      // its colour only; tiny squeezed labels look worse than none.
       if (fullSize >= 11) return { mode: 'full', size: fullSize };
-
-      // Keep Korean display names in compact cells. Use a single-line
-      // Korean name + change where it fits; never substitute Latin tickers.
-      const compactText = name + (change ? ' ' + change : '');
-      const compactSize = Math.floor(Math.min(11, (h - 4) / 1.15,
-        (w - 8) / Math.max(1, treemapTextEm(compactText) * 0.78)));
-      if (w >= 42 && h >= 16 && compactSize >= 7) {
-        return { mode: 'compact', size: compactSize };
-      }
-
-      // In the smallest readable cells show the Korean company name only.
-      // If even that cannot fit, leave the cell clean and retain its tooltip.
-      const nameSize = Math.floor(Math.min(9, h - 4,
-        (w - 4) / Math.max(1, treemapTextEm(name) * 0.82)));
-      if (w >= 22 && h >= 11 && nameSize >= 6) {
-        return { mode: 'name', size: nameSize };
-      }
       return { mode: 'none', size: 0 };
     };
     const placeTreemapBox = (element, left, top, width, height) => {
@@ -859,10 +844,6 @@
               placeTreemapBox(tile, x0, y0, w, h);
               const label = treemapLabelLayout(displayName, changeText, w, h);
               if (label.mode === 'full') {
-                tile.style.setProperty('--industry-treemap-font', label.size + 'px');
-              } else if (label.mode === 'compact' || label.mode === 'name') {
-                tile.classList.add(label.mode === 'compact'
-                  ? 'industry-map-stock-compact' : 'industry-map-stock-ticker');
                 tile.style.setProperty('--industry-treemap-font', label.size + 'px');
               } else {
                 tile.classList.add('industry-map-stock-no-text');
