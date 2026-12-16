@@ -1138,14 +1138,14 @@ test('industry map removes stock ticker marks and gives the keyword line the ful
 
 test('heatmap uses sector fills for strongest moves and lighter desaturated colors for smaller moves', () => {
   const palette = sidebarCss.slice(sidebarCss.indexOf('/* Fixed heatmap: shared palette'), sidebarCss.indexOf('/* Preserve roster'));
-  // Seven steps: muted mustard / neutral gray; flat stays #202228.
+  // Seven steps: muted mustard / dull navy (owner 2026-12-17); flat stays #202228.
   const fill = {};
   for (const [, sels, color] of palette.matchAll(/([^{}]+)\{ --industry-tile-bg: (#[0-9A-F]{6}); \}/g)) {
     for (const sel of sels.split('*/').pop().split(',')) fill[sel.trim().replace(/^#marketIndustryMap /, '')] = color;
   }
   const expected = {
     'up.heat-low': '#514731', 'up.heat-mid': '#78633C', 'up.heat-high': '#A88B4F',
-    'down.heat-low': '#383838', 'down.heat-mid': '#4D4D4D', 'down.heat-high': '#656565', 'flat': '#202228'
+    'down.heat-low': '#2F3A52', 'down.heat-mid': '#3F5072', 'down.heat-high': '#566C96', 'flat': '#202228'
   };
   for (const [tone, color] of Object.entries(expected)) {
     for (const kind of ['sector', 'stock', 'stock-cell-with-issue']) assert.equal(fill['.industry-map-' + kind + '.is-' + tone], color, kind + ' ' + tone);
