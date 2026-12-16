@@ -1320,13 +1320,21 @@ test('Nasdaq lead chart sits left at equal width to stacked Bitcoin and Philadel
 });
 
 
-test('center market summary uses 2x3 grid and omits USD/KRW from this six-card layout', () => {
+test('center market summary places six cards in 3 columns and 2 rows on wide layouts', () => {
   const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
-  assert.match(css, /Center market summary cards use a clean 2-column x 3-row/);
-  assert.match(css, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-  assert.match(css, /\[data-central-widget-id="usdkrw"\]\s*\{\s*display: none;/);
-  for (const id of ['btc-usd', 'sox', 'gold', 'wti', 'dollar-index', 'qqq']) {
-    assert.ok(css.includes(`[data-central-widget-id="${id}"]`), `missing 2x3 market widget selector: ${id}`);
+  const narrow = css.slice(css.indexOf('Center market summary cards retain'), css.indexOf('Wide center: six market cards'));
+  const wide = css.slice(css.indexOf('Wide center: six market cards'));
+  assert.match(narrow, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(narrow, /\[data-central-widget-id="usdkrw"\]\s*\{\s*display: none;/);
+  assert.match(wide, /@container central-dock \(min-width: 880px\)/);
+  assert.match(wide, /grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+  assert.ok(wide.includes(':not(:has(> [data-central-widget-id="nasdaq-cfd-chart"], > .central-widget-card--tv-chart))'));
+  const ids = ['qqq', 'btc-usd', 'sox', 'gold', 'wti', 'dollar-index'];
+  for (const [i, id] of ids.entries()) {
+    const block = wide.split(`> [data-central-widget-id="${id}"] {`)[1]?.split('}')[0];
+    assert.ok(block, `missing wide market widget placement: ${id}`);
+    assert.ok(block.includes(`grid-column: ${i % 3 + 1};`));
+    assert.ok(block.includes(`grid-row: ${Math.floor(i / 3) + 1};`));
   }
 });
 
