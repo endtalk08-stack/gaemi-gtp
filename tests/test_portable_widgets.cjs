@@ -1318,3 +1318,14 @@ test('Nasdaq lead chart sits left at equal width to stacked Bitcoin and Philadel
   assert.match(css, /\[data-central-widget-id="btc-usd"\]\s*\{\s*grid-column: 2;\s*grid-row: 1;/);
   assert.match(css, /\[data-central-widget-id="sox"\]\s*\{\s*grid-column: 2;\s*grid-row: 2;/);
 });
+
+
+test('center market summary uses 2x3 grid and omits USD/KRW from this six-card layout', () => {
+  const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
+  assert.match(css, /Center market summary cards use a clean 2-column x 3-row/);
+  assert.match(css, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(css, /\[data-central-widget-id="usdkrw"\]\s*\{\s*display: none;/);
+  for (const id of ['btc-usd', 'sox', 'gold', 'wti', 'dollar-index', 'qqq']) {
+    assert.ok(css.includes(`[data-central-widget-id="${id}"]`), `missing 2x3 market widget selector: ${id}`);
+  }
+});
