@@ -1025,3 +1025,29 @@ body.left-context-open #gaemiWorkspace {
   .gaemi-us-close-index-table th:first-child { padding-left: 9px; }
   .gaemi-us-close-index-table td:last-child { padding-right: 9px; }
 }
+
+/* Chat Play (개미FM 듣기, owner 2026-12-16): solid one-colour ▶ / ■ beside the light/dark button. */
+[data-chat-play] svg { fill: currentColor; }
+[data-chat-play][aria-pressed="true"] { color: #0f172a; background: #f1f5f9; }
+.dark [data-chat-play][aria-pressed="true"] { color: #f4f4f5; background: #282a30; }
+/* The article being read: a soft panel around it, drawn with box-shadow so nothing moves. */
+article[data-chat-news-reading] {
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.045);
+  box-shadow: 0 0 0 10px rgba(15, 23, 42, 0.045);
+}
+.dark article[data-chat-news-reading] {
+  background: rgba(255, 255, 255, 0.055);
+  box-shadow: 0 0 0 10px rgba(255, 255, 255, 0.055);
+}
+/* Phones: three 44px buttons would run into the centred News/Chat switch (about 27px at
+   390px wide), so the three right-hand buttons are 32px with no gap there. */
+@media (max-width: 480px) {
+  .gaemi-chat-top > div:last-child { gap: 0; }
+  .gaemi-chat-top .icon-hit[data-chat-play],
+  .gaemi-chat-top .icon-hit.theme-toggle,
+  .gaemi-chat-top .icon-hit[data-panel-header-toggle] {
+    width: 32px !important;
+    min-width: 32px !important;
+  }
+}

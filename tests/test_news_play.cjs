@@ -1,0 +1,147 @@
+// Chat Play (news-play.js): reads the articles on screen in order, with the shared reader.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+
+function el(attrs = {}) {
+  const node = {
+    attrs: { ...attrs }, classes: new Set(), title: '', isConnected: true, scrolled: 0, children: [],
+    getAttribute(n) { return n in this.attrs ? this.attrs[n] : null; },
+    setAttribute(n, v) { this.attrs[n] = String(v); },
+    removeAttribute(n) { delete this.attrs[n]; },
+    hasAttribute(n) { return n in this.attrs; },
+    classList: null,
+    querySelectorAll(sel) { return this.children.filter(c => sel === '[data-chat-play-icon]' && c.hasAttribute('data-chat-play-icon')); },
+    scrollIntoView() { this.scrolled++; },
+    closest(sel) { return sel === '[data-chat-play]' && this.hasAttribute('data-chat-play') ? this : null; }
+  };
+  node.classList = { toggle(c, on) { on ? node.classes.add(c) : node.classes.delete(c); }, contains: c => node.classes.has(c) };
+  return node;
+}
+
+function setup(articleTexts) {
+  const timers = [];
+  const listeners = {};
+  const winListeners = {};
+  const spoken = [];
+  let current = null;
+  const reader = {
+    speak(text, opts) {
+      if (current) { const old = current; current = null; old.opts.onEnd?.('stopped'); }
+      if (!String(text).trim()) return false;
+      current = { text, opts };
+      spoken.push(text);
+      return true;
+    },
+    stop() { if (current) { const old = current; current = null; old.opts.onEnd?.('stopped'); } },
+    finish(reason = 'done') { const job = current; current = null; job.opts.onEnd?.(reason); }
+  };
+  const button = el({ 'data-chat-play': '' });
+  const playIcon = el({ 'data-chat-play-icon': 'play' });
+  const stopIcon = el({ 'data-chat-play-icon': 'stop' });
+  stopIcon.classes.add('hidden');
+  button.children = [playIcon, stopIcon];
+  let articles = articleTexts.map(text => ({ article: el({ 'data-chat-news-article': '1' }), text }));
+  let showAllCalls = 0;
+  const allNodes = () => [button, ...articles.map(a => a.article)];
+  const win = {
+    speechSynthesis: { speak() {} },
+    SpeechSynthesisUtterance: function (t) { this.text = t; },
+    GaemiGTPReplySpeech: reader,
+    GaemiGTPApp: {
+      getNewsArticlesForPlay: () => articles,
+      showAllNews() { showAllCalls++; win.dispatch('gaemi:news-search'); }
+    },
+    addEventListener(n, fn) { (winListeners[n] ||= []).push(fn); },
+    dispatch(n) { (winListeners[n] || []).forEach(fn => fn()); }
+  };
+  const doc = {
+    querySelectorAll(sel) {
+      if (sel === '[data-chat-play]') return [button];
+      if (sel === '[data-chat-news-reading]') return allNodes().filter(n => n.hasAttribute('data-chat-news-reading'));
+      return [];
+    },
+    addEventListener(n, fn) { (listeners[n] ||= []).push(fn); }
+  };
+  const ctx = { window: win, document: doc,
+    setTimeout(fn) { timers.push(fn); return timers.length; }, clearTimeout() {} };
+  vm.runInNewContext(fs.readFileSync('frontend/js/news-play.js', 'utf8'), ctx);
+  const click = () => listeners.click.forEach(fn => fn({ target: button, preventDefault() {} }));
+  const flush = () => { while (timers.length) timers.shift()(); };
+  return { win, button, playIcon, stopIcon, reader, spoken, click, flush,
+    articles: () => articles, setArticles: a => { articles = a; }, showAllCalls: () => showAllCalls };
+}
+
+test('reads every article on screen top to bottom, marking each, then resets', () => {
+  const f = setup(['첫 기사', '둘째 기사', '셋째 기사']);
+  f.click();
+  assert.equal(f.button.getAttribute('aria-pressed'), 'true');
+  assert.ok(f.playIcon.classes.has('hidden') && !f.stopIcon.classes.has('hidden'), 'shows ■ while reading');
+  assert.equal(f.articles()[0].article.getAttribute('data-chat-news-reading'), 'true');
+  for (let i = 0; i < 3; i++) { f.reader.finish('done'); f.flush(); }
+  assert.deepEqual(f.spoken, ['첫 기사', '둘째 기사', '셋째 기사']);
+  assert.ok(f.articles().every(a => a.article.scrolled === 1));
+  assert.equal(f.button.getAttribute('aria-pressed'), 'false');
+  assert.ok(!f.playIcon.classes.has('hidden') && f.stopIcon.classes.has('hidden'), 'back to ▶');
+  assert.ok(f.articles().every(a => !a.article.hasAttribute('data-chat-news-reading')));
+});
+
+test('the list is fixed when pressed; new articles do not reorder the reading', () => {
+  const f = setup(['A', 'B']);
+  f.click();
+  f.setArticles([{ article: el(), text: 'NEW' }, ...f.articles()]);
+  f.reader.finish('done'); f.flush();
+  assert.deepEqual(f.spoken, ['A', 'B']);
+});
+
+test('pressing again stops; pressing ▶ again starts from the top', () => {
+  const f = setup(['A', 'B', 'C']);
+  f.click();
+  f.reader.finish('done'); f.flush();
+  f.click();
+  assert.equal(f.button.getAttribute('aria-pressed'), 'false');
+  f.flush();
+  assert.deepEqual(f.spoken, ['A', 'B']);
+  f.click();
+  assert.equal(f.spoken.at(-1), 'A');
+});
+
+test("an article's own speaker or a new search stops Play", () => {
+  const f = setup(['A', 'B']);
+  f.click();
+  f.reader.speak('기사 스피커', {}); // another reader takes over
+  f.flush();
+  assert.equal(f.button.getAttribute('aria-pressed'), 'false');
+  assert.deepEqual(f.spoken, ['A', '기사 스피커']);
+  f.click();
+  f.win.dispatch('gaemi:news-search');
+  assert.equal(f.button.getAttribute('aria-pressed'), 'false');
+});
+
+test('a voice error stops with a message instead of racing through the list', () => {
+  const f = setup(['A', 'B']);
+  f.click();
+  f.reader.finish('error'); f.flush();
+  assert.deepEqual(f.spoken, ['A']);
+  assert.match(f.button.title, /읽기 중단/);
+});
+
+test('with no news on screen it opens the all-news list and reads it', () => {
+  const f = setup([]);
+  f.click();
+  assert.equal(f.showAllCalls(), 1);
+  assert.equal(f.button.getAttribute('aria-pressed'), 'true', 'its own all-news search does not stop it');
+  f.setArticles([{ article: el(), text: '전체 첫 기사' }]);
+  f.flush();
+  assert.deepEqual(f.spoken, ['전체 첫 기사']);
+});
+
+test('page wiring: button beside the light/dark button in the Chat header, scripts loaded', () => {
+  const html = fs.readFileSync('frontend/index.html', 'utf8');
+  assert.match(html, /<button type="button" data-chat-play [^>]*>.*data-lucide="play".*data-lucide="square".*<\/button>\s*<button type="button" onclick="toggleTheme\(\)"/);
+  assert.equal((html.match(/data-chat-play /g) || []).length, 1, 'Chat header only');
+  assert.match(html, /<script src="js\/news-play\.js\?v=/);
+  assert.ok(html.indexOf('js/reply-speech.js') < html.indexOf('js/news-play.js'));
+  assert.match(fs.readFileSync('frontend/js/news-app.js', 'utf8'), /getNewsArticlesForPlay/);
+});

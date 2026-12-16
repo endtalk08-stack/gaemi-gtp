@@ -225,6 +225,20 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       }
       next();
     }
+    // Chat Play (news-play.js) reads the same text as each article's own speaker button.
+    const chatArticleText = new WeakMap();
+    // The articles Chat shows right now, top to bottom (= newest first), with the text to read.
+    // Empty while Chat is not on screen (home screen or the News view).
+    function getNewsArticlesForPlay() {
+      const main = document.getElementById('mainContent');
+      const hero = document.getElementById('mainHeroView');
+      if (main?.classList.contains('is-news-view') || (hero && !hero.classList.contains('hidden'))) return [];
+      const host = document.querySelector('#chatArea [data-chat-news-preview]');
+      if (!host) return [];
+      return [...host.querySelectorAll('article[data-chat-news-article]')]
+        .map(article => ({ article, text: chatArticleText.get(article) || '' }))
+        .filter(entry => entry.text);
+    }
     // Both all-news and search follow the same live snapshot as the news widget.
     function connectNewsPreview(loading, line, id, search = null) {
       const source = window.GaemiGTPNewsData;
@@ -300,6 +314,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
             // Icons are drawn once after the whole list below: drawing them for every article
             // rescanned the page each time and froze the screen for seconds (owner 2026-12-15).
             const actions = window.GaemiGTPFirstReplyActions?.appendFirstReplyActions?.(copy, body, 'news-article', '뉴스', { icons: false });
+            chatArticleText.set(article, body);
             const dateNode = createNewsDate(date);
             if (dateNode) (actions || article).appendChild(dateNode);
             entries.set(key, article);
@@ -439,7 +454,7 @@ window.addEventListener('resize', () => {
   window.GaemiGTPWorkspaceShellState?.apply?.();
 });
 
-window.GaemiGTPApp = { showAllNews, stopLiveNews, requestStock, submitQuestion, getChatState, restoreRecentConversation, restoreLastConversation, switchChatMode };
+window.GaemiGTPApp = { showAllNews, stopLiveNews, requestStock, submitQuestion, getChatState, restoreRecentConversation, restoreLastConversation, switchChatMode, getNewsArticlesForPlay };
 
 document.addEventListener("DOMContentLoaded", () => {
   try {

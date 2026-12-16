@@ -163,3 +163,22 @@ test('app imports reader and routes existing button to it', () => {
   assert.match(actions, /GaemiGTPReplySpeech\.toggle\(replyText, button\)/);
   assert.doesNotMatch(fs.readFileSync('frontend/js/reply-speech.js', 'utf8'), /fish\.audio|https:\/\/|API_KEY/);
 });
+
+test('speak() reports how a reading ended: done, error, stopped', () => {
+  const f = setup();
+  const ends = [];
+  assert.equal(f.reader.speak('첫 기사입니다.', {onEnd: r => ends.push(r)}), true);
+  f.endLatest();
+  assert.deepEqual(ends, ['done']);
+
+  f.reader.speak('두 번째 기사입니다.', {onEnd: r => ends.push(r)});
+  f.spoken.at(-1).onerror?.({ error: 'not-allowed' });
+  assert.deepEqual(ends, ['done', 'error']);
+
+  f.reader.speak('세 번째 기사입니다.', {onEnd: r => ends.push(r)});
+  const btn = f.button();
+  f.reader.toggle('기사 스피커가 끼어듭니다.', btn); // another reader takes over
+  assert.deepEqual(ends, ['done', 'error', 'stopped']);
+  assert.equal(f.spoken.at(-1).text, '기사 스피커가 끼어듭니다.');
+  assert.equal(f.reader.speak('   ', {}), false, 'nothing to read');
+});

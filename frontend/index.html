@@ -13,7 +13,7 @@
   <script>tailwind.config = { darkMode: 'class' }</script>
   <script>try { const t = localStorage.getItem('gaemiGTP_theme_v1'); if (t !== 'light') document.documentElement.classList.add('dark'); else document.documentElement.classList.remove('dark'); document.documentElement.dataset.theme = (t === 'light' ? 'light' : 'dark'); } catch (_) { document.documentElement.classList.add('dark'); }</script>
   <link rel="stylesheet" href="theme/theme.css?v=20261215-quote-text-size-v1">
-  <link rel="stylesheet" href="css/app.css?v=20261202-equal-sidebar-width-v1">
+  <link rel="stylesheet" href="css/app.css?v=20261216-chat-play-v1">
   <link rel="stylesheet" href="css/chat-tools.css?v=20261009-low-high-range-v1">
   <link rel="stylesheet" href="shell/center-chat/news-feed.css?v=20261125-hide-scrollbar-v1">
   <link rel="stylesheet" href="css/stock-calculator.css?v=20261005-v4">
@@ -279,6 +279,7 @@
         
       </div>
       <div class="flex items-center gap-1">
+        <button type="button" data-chat-play class="icon-hit relative z-[70] flex items-center justify-center rounded-full text-[#64748b] dark:text-[#a1a1aa] hover:bg-[#f1f5f9] dark:hover:bg-[#282a30] hover:text-[#0f172a] gtp-dark-hover-text transition cursor-pointer" aria-pressed="false" aria-label="화면의 뉴스 차례로 듣기" title="뉴스 듣기"><i data-chat-play-icon="play" data-lucide="play" class="w-4 h-4"></i><i data-chat-play-icon="stop" data-lucide="square" class="w-4 h-4 hidden"></i></button>
         <button type="button" onclick="toggleTheme()" class="theme-toggle icon-hit relative z-[70] flex items-center justify-center rounded-full text-[#64748b] dark:text-[#a1a1aa] hover:bg-[#f1f5f9] dark:hover:bg-[#282a30] hover:text-[#0f172a] gtp-dark-hover-text transition cursor-pointer" aria-label="라이트/다크 모드 전환" title="라이트/다크 모드 전환"><i data-theme-icon data-lucide="sun" class="w-4 h-4"></i></button>
         <button type="button" onclick="toggleRightPanel()" data-panel-header-toggle data-panel-top="workspace" class="icon-hit text-[#64748b] dark:text-[#a1a1aa] hover:text-[#0f172a] gtp-dark-hover-text rounded-full cursor-pointer" aria-label="패널 열기/닫기" title="패널 열기/닫기"><i data-panel-toggle-icon="closed" data-lucide="panel-right" class="w-4 h-4"></i><i data-panel-toggle-icon="open" data-lucide="x" class="w-4 h-4 hidden"></i></button>
       </div>
@@ -446,7 +447,7 @@
   <script src="js/related-stocks.js?v=20260930-chat-split-v1"></script>
   <script src="js/external-link-modal.js?v=20260930-chat-split-v1"></script>
   <script src="js/first-reply-actions.js?v=20261215-chat-news-icons-v1"></script>
-  <script src="js/reply-speech.js?v=20261025-segmented-v1"></script>
+  <script src="js/reply-speech.js?v=20261216-chat-play-v1"></script>
   <script src="js/daily-fortune.js?v=20261006-app-split-v1"></script>
   <script src="js/source-lists.js?v=20261010-news-cleanup-v1"></script>
   <script src="js/chat-tools.js?v=20261005-v2"></script>
@@ -456,7 +457,8 @@
   <script src="js/fortune-widget.js?v=20261213-v1"></script>
   <script src="shell/center-chat/news-search-controls.js?v=20261213-search-v2"></script>
   <script src="js/ticker-marks.js?v=20261214-alphabet-shared-v1"></script>
-  <script src="js/news-app.js?v=20261216-chat-hide-hashtags-v1"></script>
+  <script src="js/news-app.js?v=20261216-chat-play-v1"></script>
+  <script src="js/news-play.js?v=20261216-chat-play-v1"></script>
   <script src="shell/center-chat/news-feed.js?v=20261214-chat-home-v1&amp;headlines=keywords-only"></script>
 </body>
 </html>
