@@ -650,8 +650,8 @@
     const named = subject && captionAlreadyNamed(keyword, subject, marketOrIndustry, item, symbol, stockName);
     return subject && !named ? subject + ' ' + keyword : keyword;
   }
-  // Size on a 1920px-wide screen: 130px, shrinking to 90px, then two lines.
-  const CAPTION_KEYWORD_SIZES = [130, 120, 110, 100, 90];
+  // Broadcast keyword: prioritize a large two-line caption (1920px screen: 150px down to 110px).
+  const CAPTION_KEYWORD_SIZES = [150, 140, 130, 120, 110];
   function captionElement() {
     let element = document.querySelector('[data-gnw-onair-caption]');
     if (!element) {
@@ -678,14 +678,19 @@
     placeCharacterAboveCaption(element, keywordEl);
   }
   function fitCaptionKeyword(element, keywordEl) {
+    // Let long headlines wrap naturally to at most two lines. Try large sizes first;
+    // reduce only when the wrapped text exceeds the available two-line caption height.
     for (const size of CAPTION_KEYWORD_SIZES) {
       element.style.setProperty('--gnw-onair-size', (size / 19.2) + 'vw');
-      if (keywordEl.scrollWidth <= keywordEl.clientWidth) return;
+      const lineHeight = size * 1.12;
+      if (keywordEl.scrollHeight <= lineHeight * 2.15
+          && keywordEl.scrollWidth <= keywordEl.clientWidth + 1) return;
     }
-    // Still too long at 90px: shrink the letters to the width so it stays one line (owner 2026-12-15).
-    let size = Math.floor(90 * keywordEl.clientWidth / Math.max(1, keywordEl.scrollWidth));
+    // Very long unbroken text: keep two lines readable and shrink only as a last resort.
+    let size = 108;
     element.style.setProperty('--gnw-onair-size', (size / 19.2) + 'vw');
-    while (size > 1 && keywordEl.scrollWidth > keywordEl.clientWidth) {
+    while (size > 64 && (keywordEl.scrollHeight > size * 1.12 * 2.15
+        || keywordEl.scrollWidth > keywordEl.clientWidth + 1)) {
       size -= 2;
       element.style.setProperty('--gnw-onair-size', (size / 19.2) + 'vw');
     }
