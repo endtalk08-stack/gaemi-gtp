@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/check_mu_earnings_timing_20261218.py","request_id":"mu-earnings-timing-20261218","timeout":60}
