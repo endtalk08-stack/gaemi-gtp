@@ -663,6 +663,38 @@ class EarningsPollAsksPendingTest(unittest.TestCase):
             tmp.cleanup()
 
 
+class RevisedEarningsNewsTest(unittest.TestCase):
+    """ACN 2026-12-17: news said EPS 4.02, TradingView later showed 4.06 after the 6-hour window."""
+    ACN = {"id": "er:ACN:2026-12-17", "kind": "earnings", "title": "액센츄어", "time": "2026-12-17T11:38:00Z",
+           "session": "before", "eps_actual": "4.02", "eps_forecast": "3.73", "symbol": "NYSE:ACN",
+           "ticker": "ACN", "revenue": 18700000000, "revenue_forecast": 18500000000}
+
+    def test_old_article_is_rewritten_with_revised_numbers_keeping_its_time(self):
+        first = dt.datetime(2026, 12, 17, 11, 51, 13, tzinfo=dt.timezone.utc)
+        article = job.earnings_news(self.ACN, first)
+        state, uploads = {}, []
+        upload = lambda payload, key: uploads.append(payload)
+        job.add_news(state, [article], first, upload)
+        later = dt.datetime(2026, 12, 17, 23, 30, tzinfo=dt.timezone.utc)          # past the 6-hour window
+        revised = dict(self.ACN, eps_actual="4.06")
+        self.assertEqual(job.new_earnings([self.ACN], [revised], later), [])        # old path ignores it
+        fixed = job.revised_earnings_news([revised], state["news"], later)
+        self.assertEqual(len(fixed), 1)
+        job.add_news(state, fixed, later, upload)
+        row = state["news"][0]
+        self.assertIn("EPS 4.06달러", row["title"])
+        self.assertNotIn("4.02", row["title"])
+        self.assertEqual(row["published_at"], first.isoformat())
+        self.assertEqual(len(state["news"]), 1)
+        # Same numbers again: nothing to rewrite.
+        self.assertEqual(job.revised_earnings_news([revised], state["news"], later), [])
+
+    def test_no_article_is_created_for_rows_without_one(self):
+        later = dt.datetime(2026, 12, 17, 23, 30, tzinfo=dt.timezone.utc)
+        self.assertEqual(job.revised_earnings_news([self.ACN], [], later), [])
+        self.assertEqual(job.revised_earnings_news([dict(self.ACN, eps_actual=None, revenue=None)], [], later), [])
+
+
 class EarningsIssueKeywordTest(unittest.TestCase):
     def test_eps_is_one_primary_keyword_with_percentage_and_revenue_fallback(self):
         self.assertEqual(job.earnings_issue_tags({

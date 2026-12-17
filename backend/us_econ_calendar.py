@@ -937,6 +937,28 @@ def missing_earnings_news(earnings, news, now):
     return out
 
 
+def revised_earnings_news(earnings, news, now):
+    """Existing 실적 articles whose numbers TradingView changed later (no API call).
+
+    ACN 2026-12-17: the article said EPS 4.02 while the schedule later showed 4.06, because
+    changes were only turned into news within the 6-hour window. An article that still exists
+    is rewritten with the current numbers; its publication time stays the same (add_news).
+    """
+    have = {row.get("id"): row for row in news or [] if isinstance(row, dict) and row.get("id")}
+    out = []
+    for item in earnings or []:
+        if item.get("eps_actual") is None and item.get("revenue") is None:
+            continue
+        article = earnings_news(item, now)
+        old = have.get(article["id"]) if article else None
+        if old is None:
+            continue
+        if (old.get("title"), old.get("issues"), old.get("keyword")) != (
+                article["title"], article["issues"], article["keyword"]):
+            out.append(article)
+    return out
+
+
 def analyst_top100_symbols(path=None):
     """Read the same complete Kiwoom ranking used by the TOP100 widget; no API call.
     Keep the last valid ranking during market closure. An invalid/missing file is
@@ -1703,6 +1725,13 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
         add_news(state, unreported, now, upload)
         changed_news = True
         print("[us-econ-calendar] earnings_news_missing=%d" % len(unreported), flush=True)
+
+    # 2c) Articles whose numbers TradingView revised after the news window. Local state only.
+    revised = revised_earnings_news(earnings, state.get("news"), now)
+    if revised:
+        add_news(state, revised, now, upload)
+        changed_news = True
+        print("[us-econ-calendar] earnings_news_revised=%d" % len(revised), flush=True)
 
     # 3) Analyst news remains on its existing hourly cadence and is not part of
     # the event-time release polling path.
