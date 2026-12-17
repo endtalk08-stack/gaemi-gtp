@@ -1656,6 +1656,13 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
     elif earnings_due:
         due_symbols = sorted({item.get("symbol") for item in earnings_due if item.get("symbol")})
         missing_symbol = any(not item.get("symbol") for item in earnings_due)
+        # Ask in the same request for other releases still waiting for results (MU 2026-12-18 was
+        # left out of NKE's 06:27 check). Only fill the room left in the last batch, so this never
+        # adds a request; their own check schedule is left as it is.
+        pending = _active_poll_items(earnings, now, _needs_timed_earnings_actual) + _tbd_poll_active(earnings, now)
+        extra_symbols = sorted({item.get("symbol") for item in pending if item.get("symbol")} - set(due_symbols))
+        extra_symbols = extra_symbols[:(-len(due_symbols)) % 50] if due_symbols else []
+        due_symbols = due_symbols + extra_symbols
         batches = [None] if missing_symbol or not due_symbols else list(chunks(due_symbols, 50))
         for batch in batches:
             selected = earnings_due if batch is None else [item for item in earnings_due if item.get("symbol") in batch]
@@ -1682,8 +1689,9 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
                 earnings = merged_earnings
                 prune_poll_state(earnings_poll, earnings, now, _needs_timed_earnings_actual)
                 changed_schedule = True
-                print("[us-econ-calendar] earnings_poll=%d symbols=%d" %
-                      (len(selected), len(batch) if batch else 0), flush=True)
+                print("[us-econ-calendar] earnings_poll=%d symbols=%d pending_added=%d" %
+                      (len(selected), len(batch) if batch else 0,
+                       len([symbol for symbol in batch or [] if symbol in extra_symbols])), flush=True)
             except Exception as exc:
                 mark_poll_failure(earnings_poll, selected, now)
                 print("[us-econ-calendar] earnings_error=%s" % (str(exc) or type(exc).__name__), flush=True)
