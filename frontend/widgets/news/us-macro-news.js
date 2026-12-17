@@ -59,9 +59,9 @@
         ai_analyzed_at: String(row.ai_analyzed_at || '') } : {}),
       source: row.source, published_at: row.published_at,
       ...(row.source === 'FinancialJuice' ? { rule_category: String(row.rule_category || '') } : {}),
-      ...(row.source === 'FinancialJuice' && Array.isArray(row.related_sectors) && row.related_sectors.length
+      ...((row.source === 'FinancialJuice' || aiBody) && Array.isArray(row.related_sectors) && row.related_sectors.length
         ? { related_sectors: row.related_sectors.filter(x => typeof x === 'string' && x.trim()) } : {}),
-      ...(row.source === 'FinancialJuice' && Array.isArray(row.related_themes) && row.related_themes.length
+      ...((row.source === 'FinancialJuice' || aiBody) && Array.isArray(row.related_themes) && row.related_themes.length
         ? { related_themes: row.related_themes.filter(x => typeof x === 'string' && x.trim()) } : {}),
       translated_at: String(row.translated_at || ''), time: '', url: row.url,
       // 관련 종목 / 이슈 / 시장 labelled on the server by fixed rules (backend/news_rules.py).

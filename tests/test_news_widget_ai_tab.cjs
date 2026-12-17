@@ -1713,3 +1713,23 @@ test('wire detail displays sector and theme separately, and omits empty sections
   root.querySelector('[data-gnw-open="macro:taxonomy-blank"]').click();
   assert.deepEqual(sections(), [['관련 이슈', ['농산물 관세 철폐']]]);
 });
+
+test('Alpaca detail retains body and issue with optional sector and theme sections', async (t) => {
+  const { root,w } = await widget(t);
+  const loader=w.GaemiGTPUsMacroNews;
+  const base={ source:'개미지티피', category:'제품', article_format:'ai_body',
+    title:'마이크론, 메모리 생산 확대', summary:'마이크론은 메모리 생산을 확대한다.\n\n신규 DRAM을 생산한다.',
+    issues:['메모리 생산 확대'], published_at:'2026-12-17T00:01:00Z', ai_analyzed_at:'2026-12-17T00:03:00Z' };
+  const tagged=loader.shape({...base,id:'macro:alpaca-taxonomy',related_sectors:['반도체'],related_themes:['DRAM']});
+  const blank=loader.shape({...base,id:'macro:alpaca-taxonomy-blank'});
+  loader.newsItems=()=>[tagged,blank];
+  w.GaemiGTPNewsWidget.setItems([]);
+  root.querySelector('[data-gnw-open="macro:alpaca-taxonomy"]').click();
+  const sections=()=>[...root.querySelectorAll('.gnw-detail-section')].map(section=>
+    [section.querySelector('h4')?.textContent,[...section.querySelectorAll('.gnw-chip')].map(chip=>chip.textContent)]);
+  assert.equal(root.querySelector('.gnw-detail-title').textContent,base.summary);
+  assert.deepEqual(sections(),[['관련 이슈',['메모리 생산 확대']],['관련 섹터',['반도체']],['관련 테마',['DRAM']]]);
+  root.querySelector('[data-gnw-back]').click();
+  root.querySelector('[data-gnw-open="macro:alpaca-taxonomy-blank"]').click();
+  assert.deepEqual(sections(),[['관련 이슈',['메모리 생산 확대']]]);
+});

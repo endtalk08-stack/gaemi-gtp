@@ -252,7 +252,7 @@ function cleanMarkets(raw, title, issues) {
     ? [...new Set([...markets, 'WTI 유가'])] : markets;
 }
 
-function cleanItem(raw, names) {
+function cleanItem(raw, names, alpaca = false) {
   if (statisticalPost(raw) || isExcludedFinancialJuiceNews(raw)) return null;
   const own = raw?.source === OWN_SOURCE;
   // Fed's title-free two-sentence summary is passed through the existing title field
@@ -274,12 +274,12 @@ function cleanItem(raw, names) {
   const displayKeyword = wire ? financialJuiceDisplayKeyword(raw, headlineKeyword) : '';
   const issues = wire ? (displayKeyword ? [displayKeyword] : factIssue ? [factIssue] : [])
     : dividend ? [dividend] : own && raw.category === '실적' ? earningsIssues(raw) : indicatorIssues(raw, title);
-  const relatedSectors = wire ? list(raw.related_sectors, 20, 80) : [];
-  const relatedThemes = wire ? list(raw.related_themes, 20, 80) : [];
+  const relatedSectors = wire || alpaca ? list(raw.related_sectors, 20, 80) : [];
+  const relatedThemes = wire || alpaca ? list(raw.related_themes, 20, 80) : [];
   return {
     ...(relatedSectors.length ? { related_sectors: relatedSectors, related_sector_ids: list(raw.related_sector_ids, 20, 80) } : {}),
     ...(relatedThemes.length ? { related_themes: relatedThemes, related_theme_ids: list(raw.related_theme_ids, 20, 80) } : {}),
-    ...(wire && (relatedSectors.length || relatedThemes.length) ? { taxonomy_version: text(raw.taxonomy_version, 40) } : {}),
+    ...((wire || alpaca) && (relatedSectors.length || relatedThemes.length) ? { taxonomy_version: text(raw.taxonomy_version, 40) } : {}),
     id: 'macro:' + raw.id, title, title_en: text(raw.title_en, 300),
     summary: fedBodyOnly ? '' : rawSummary,
     ...(fedBodyOnly ? { body: rawSummary, body_only: true } : {}),
@@ -324,7 +324,10 @@ async function enabledAlpacaItems(env) {
       id: row.id, source: OWN_SOURCE, category: row.category,
       title: row.title, summary: row.summary, body: row.body, article_format: row.article_format, company_profiles: row.company_profiles, url: '', published_at: row.published_at,
       ai_analyzed_at: row.ai_analyzed_at,
-      tickers: row.tickers, issues: row.issues, keyword: row.keyword, markets: []
+      tickers: row.tickers, issues: row.issues, keyword: row.keyword, markets: [],
+      related_sectors: row.related_sectors, related_sector_ids: row.related_sector_ids,
+      related_themes: row.related_themes, related_theme_ids: row.related_theme_ids,
+      taxonomy_version: row.taxonomy_version
     }));
   } catch (_) { return []; }
 }
@@ -359,7 +362,7 @@ export async function onRequestGet({ env }) {
   } catch (_) {}
   const seen = new Set(existing.map(row => row.id));
   const extra = (await enabledAlpacaItems(env)).map(raw => {
-    const item = cleanItem(raw, names);
+    const item = cleanItem(raw, names, true);
     // Only the new feed may use the existing widget's company-movement category.
     if (!item) return null;
     const body = text(raw.body || raw.summary, 900);

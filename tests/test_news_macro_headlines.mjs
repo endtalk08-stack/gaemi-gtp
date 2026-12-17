@@ -596,3 +596,36 @@ test('registered wire taxonomy reaches detail metadata without replacing the rel
   assert.deepEqual(Array.from(shaped.related_themes), tags.related_themes);
   assert.equal(shaped.industries.length, 0);
 });
+
+test('Alpaca own news preserves normalized taxonomy, other own-news routes stay unchanged', async () => {
+  const tags = { related_sectors: ['반도체'], related_sector_ids: ['semiconductor'],
+    related_themes: ['DRAM'], related_theme_ids: ['dram'], taxonomy_version: '0.1.0-review' };
+  const base = { source: '개미지티피', category: '제품', title: '마이크론, 메모리 생산 확대',
+    summary: '마이크론은 생산을 확대한다.\n\n신규 메모리를 생산할 계획이다.',
+    keyword: '메모리 생산 확대', issues: ['메모리 생산 확대'], tickers: ['MU'],
+    published_at: new Date(now - 30_000).toISOString(), url: '' };
+  const rows = [{ ...base, ...tags, id: 'a'.repeat(16), article_format: 'ai_body' },
+    { ...base, id: 'b'.repeat(16), article_format: 'ai_body' }];
+  const own = { ...base, ...tags, id: 'c'.repeat(16) };
+  const env = { DATA_R2: { get: async key => key.endsWith('/MACROFEED.json')
+    ? { json: async () => ({ ok: true, items: [] }) } : key.endsWith('/ALPACAOWN.json')
+      ? { json: async () => ({ ok: true, publication_enabled: true, items: rows }) }
+      : key.endsWith('/OWNNEWS.json') ? { json: async () => ({ ok: true, items: [own] }) } : null } };
+  const data = await (await getMacroNews({ env })).json();
+  const article = data.items.find(row => row.id === 'macro:' + rows[0].id);
+  assert.equal(article.title, base.title);
+  assert.equal(article.body, base.summary);
+  assert.equal(article.keyword, base.keyword);
+  for (const [key,value] of Object.entries(tags)) assert.deepEqual(article[key],value);
+  for (const row of data.items.filter(row => row.id !== article.id)) {
+    assert.equal(row.related_sectors,undefined);
+    assert.equal(row.related_themes,undefined);
+  }
+  const context = { window: {} };
+  runInNewContext(readFileSync(new URL('../frontend/widgets/news/us-macro-news.js', import.meta.url), 'utf8'), context);
+  const shaped=context.window.GaemiGTPUsMacroNews.shape(article);
+  assert.deepEqual(Array.from(shaped.related_sectors),tags.related_sectors);
+  assert.deepEqual(Array.from(shaped.related_themes),tags.related_themes);
+  assert.equal(shaped.industries.length,0);
+  assert.equal(shaped.ai.alpaca,true);
+});
