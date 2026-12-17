@@ -102,6 +102,48 @@ def cross_match(rows,tickers,title,keyword,category):
         if norm(title) and norm(title)==norm(r.get("title") or ""):return True
         if r.get("category")==category and norm(keyword) and norm(keyword)==norm(r.get("keyword") or ""):return True
     return False
+# Reuse the already deployed registered taxonomy/normalizer, never create public themes from
+# model guesses. This metadata is optional and not part of the article publication decision.
+TAXONOMY_FIELDS=("related_sectors","related_sector_ids","related_themes","related_theme_ids","taxonomy_version")
+
+def taxonomy_prompt():
+    try:
+        from backend.us_macro_news import _load_wire_taxonomy
+        taxonomy=_load_wire_taxonomy()
+        if not taxonomy:return {}, ""
+        names="|".join(row["label"] for row in taxonomy["sectors"])
+        instruction=("\n기존 기사 작성·발행 규칙은 그대로 유지. 각 항목에 별도로 "
+            "related_sectors(아래 산업명), related_themes(구체적 테마명) 문자열 배열을 추가. "
+            "기사의 사업·제품·공급·수요·산업 정책에 직접 근거가 있을 때만 분류. "
+            "단순 회사명·시세·추정 수혜로 분류하지 말고 불확실하면 각각 []. 산업명="+names)
+        return taxonomy,instruction
+    except Exception:
+        return {}, ""
+
+def request_payload(inputs):
+    payload={"model":MODEL,"messages":[{"role":"system","content":PROMPT},{"role":"user","content":json.dumps(inputs,ensure_ascii=False)}],"max_completion_tokens":MAX_OUTPUT,"temperature":0.2,"reasoning_effort":"none","response_format":{"type":"json_object"},"stream":False}
+    raw=json.dumps(payload,ensure_ascii=False).encode()
+    taxonomy, instruction=taxonomy_prompt()
+    # Keep the existing conservative byte reservation and completion cap. If optional
+    # metadata would prevent an otherwise serviceable request, use the original prompt.
+    if instruction:
+        payload["messages"][0]["content"]=PROMPT+instruction
+        enriched=json.dumps(payload,ensure_ascii=False).encode()
+        if len(enriched)+MAX_OUTPUT+256<=MINUTE_TOKENS:
+            return raw,enriched,taxonomy
+    return raw,raw,{}
+
+def normalize_taxonomy(result, inp, taxonomy):
+    # Remove untrusted model fields even if the model emits them unprompted.
+    labels={field:result.pop(field,None) for field in TAXONOMY_FIELDS}
+    if not taxonomy:return
+    try:
+        from backend.us_macro_news import _wire_classification
+        result.update(_wire_classification(labels,inp.get("headline",""),taxonomy))
+    except Exception:
+        # Classification cannot reject or rewrite an otherwise valid article.
+        pass
+
 def process(db,groq,stats):
     # Submit one RSS article per AI request; reserve() keeps the existing 60-second minimum interval.
     rows=db.execute("SELECT id,input FROM news WHERE status='queued' AND created>? ORDER BY created ASC LIMIT 1",(time.time()-DAY,)).fetchall()
@@ -116,14 +158,17 @@ def process(db,groq,stats):
             inp["company_profiles"]={s:profiles[s] for s in syms if s in profiles}
             inp["missing_profiles"]=[s for s in syms if s not in profiles]
             inp["company_names"]={s:names.get(s,inp["name"] if s==inp["ticker"] else s) for s in syms}
-        payload={"model":MODEL,"messages":[{"role":"system","content":PROMPT},{"role":"user","content":json.dumps(inputs,ensure_ascii=False)}],"max_completion_tokens":MAX_OUTPUT,"temperature":0.2,"reasoning_effort":"none","response_format":{"type":"json_object"},"stream":False}
-        raw=json.dumps(payload,ensure_ascii=False).encode()
+        base_raw,raw,taxonomy=request_payload(inputs)
         amount=len(raw)+MAX_OUTPUT+256
         if amount<=MINUTE_TOKENS:break
         rows.pop()
     if not rows:return
     existing=own_news(stats)
     now=time.time();usage_id=reserve(db,amount,now)
+    if usage_id is None and taxonomy:
+        # A denied reservation is rolled back; retry only the reservation, never the API call.
+        raw=base_raw;taxonomy={};amount=len(raw)+MAX_OUTPUT+256
+        usage_id=reserve(db,amount,now)
     if usage_id is None:stats["budget_blocked"]+=1;return
     # Mark before request: no automatic retry of an uncertain or billed call.
     db.executemany("UPDATE news SET status='submitted' WHERE id=?",[(r[0],) for r in rows]);db.commit()
@@ -146,6 +191,7 @@ def process(db,groq,stats):
         analysis_completed_at=time.time()
         for x in output:
             ident=rows[x["id"]-1][0];inp=inputs[x["id"]-1]
+            normalize_taxonomy(x,inp,taxonomy)
             title=clean(x.get("title"));lines=x.get("lines");keyword=clean(x.get("keyword"))
             lines=[clean(s) for s in lines] if isinstance(lines,list) and len(lines)==2 and all(isinstance(s,str) for s in lines) else []
             summary="\n\n".join(lines) if len(lines)==2 and all(lines) else ""

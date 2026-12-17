@@ -933,5 +933,87 @@ class WireReleaseFormatTests(unittest.TestCase):
         self.assertFalse(job.economic_indicator_release(
             {"source": "연준", "title_en": "US 3-Month Bill High Yield Actual 4.28% (Forecast -, Previous 4.255%)"}))
 
+class AlpacaTaxonomyTests(unittest.TestCase):
+    def test_optional_classification_does_not_change_article_or_add_model_call(self):
+        import io
+        from collections import Counter
+        from backend import us_alpaca_private as alpaca
+        from backend import us_alpaca_public_export as exporter
+        now=dt.datetime.now(dt.timezone.utc)
+        original={"id":1,"publish":True,"title":"마이크론, 메모리 생산 확대",
+                  "lines":["마이크론은 메모리 생산을 확대한다.","신규 DRAM 제품을 생산할 계획이다."],
+                  "category":"제품","keyword":"메모리 생산 확대","company_profiles":{}}
+        reply={"choices":[{"finish_reason":"stop","message":{"content":json.dumps({"items":[{
+            **original,"related_sectors":["반도체","등록되지 않은 산업"],
+            "related_themes":["DRAM","등록되지 않은 테마"]}]},ensure_ascii=False)}}],
+            "usage":{"total_tokens":300}}
+        response=io.BytesIO(json.dumps(reply).encode())
+        response.headers={}
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"pilot.sqlite3"
+            db=alpaca.connect_db(path)
+            stats=Counter()
+            alpaca.accept(db,{"id":1,"headline":"Micron expands DRAM manufacturing",
+                "symbols":["MU"],"created_at":now.isoformat(),"summary":"Micron expands DRAM production.",
+                "url":"https://example.com/one"},{"MU":"마이크론"},now.timestamp(),stats)
+            with patch.object(alpaca,"ranking",return_value={"MU":"마이크론"}), \
+                    patch.object(alpaca,"shared_profiles",return_value={}), \
+                    patch.object(alpaca,"own_news",return_value=[]), \
+                    patch.object(alpaca.urllib.request,"urlopen",return_value=response) as model:
+                alpaca.process(db,"test",stats)
+            model.assert_called_once()
+            request=json.loads(model.call_args.args[0].data)
+            self.assertTrue(request["messages"][0]["content"].startswith(alpaca.PROMPT))
+            self.assertIn("related_sectors",request["messages"][0]["content"])
+            self.assertIn("related_themes",request["messages"][0]["content"])
+            self.assertEqual(request["max_completion_tokens"],alpaca.MAX_OUTPUT)
+            self.assertEqual(db.execute("SELECT count(*) FROM usage").fetchone()[0],1)
+            status,raw=db.execute("SELECT status,result FROM news").fetchone()
+            result=json.loads(raw)
+            self.assertEqual(status,"private_ready")
+            self.assertEqual({k:result[k] for k in original},original)
+            self.assertEqual(result["related_sectors"],["반도체"])
+            self.assertEqual(result["related_themes"],["DRAM"])
+            db.close()
+            article=exporter.build_feed(path)["items"][0]
+            self.assertEqual(article["title"],original["title"])
+            self.assertEqual(article["body"],"\n\n".join(original["lines"]))
+            self.assertEqual(article["keyword"],original["keyword"])
+            self.assertEqual(article["related_sector_ids"],["semiconductor"])
+            self.assertEqual(article["related_theme_ids"],["dram"])
+
+    def test_unclassified_and_malformed_labels_do_not_reject_news(self):
+        from backend import us_alpaca_private as alpaca
+        from backend import us_alpaca_public_export as exporter
+        tax,_=alpaca.taxonomy_prompt()
+        result={"title":"일반 행사 개최","keyword":"행사 개최","related_sectors":"반도체",
+                "related_themes":["알 수 없는 테마"],"taxonomy_version":"false","related_theme_ids":["dram"]}
+        alpaca.normalize_taxonomy(result,{"headline":"Company holds annual event"},tax)
+        self.assertEqual(result,{"title":"일반 행사 개최","keyword":"행사 개최"})
+        self.assertEqual(exporter.taxonomy_metadata(result),{})
+        self.assertEqual(exporter.taxonomy_metadata({"related_sectors":["반도체"]}),{})
+
+    def test_enriched_request_falls_back_to_original_under_existing_byte_cap(self):
+        from backend import us_alpaca_private as alpaca
+        inp={"headline":"Micron expands production","body":"A"*1200}
+        base,raw,tax=alpaca.request_payload([inp])
+        self.assertTrue(tax)
+        # Choose a size between the original and enriched request reservation.
+        with patch.object(alpaca,"MINUTE_TOKENS",len(base)+alpaca.MAX_OUTPUT+256):
+            fallback,actual,tax=alpaca.request_payload([inp])
+        self.assertEqual(fallback,base)
+        self.assertEqual(actual,base)
+        self.assertEqual(tax,{})
+        self.assertEqual(json.loads(actual)["messages"][0]["content"],alpaca.PROMPT)
+
+    def test_missing_taxonomy_keeps_original_prompt(self):
+        from backend import us_alpaca_private as alpaca
+        with patch.object(alpaca,"taxonomy_prompt",return_value=({},"")):
+            base,raw,tax=alpaca.request_payload([{"headline":"ordinary event"}])
+        self.assertEqual(raw,base)
+        self.assertEqual(tax,{})
+        self.assertEqual(json.loads(base)["messages"][0]["content"],alpaca.PROMPT)
+
+
 if __name__ == "__main__":
     unittest.main()

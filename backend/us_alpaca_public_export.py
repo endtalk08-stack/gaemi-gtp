@@ -46,6 +46,22 @@ def cached_profiles(db):
         return {}
 
 
+def taxonomy_metadata(result):
+    # Only normalized name/ID pairs stamped by the collector are exported.
+    version=result.get("taxonomy_version")
+    if not isinstance(version,str) or not version.strip():
+        return {}
+    tags={}
+    for labels,ids in (("related_sectors","related_sector_ids"),("related_themes","related_theme_ids")):
+        names,keys=result.get(labels),result.get(ids)
+        if (isinstance(names,list) and isinstance(keys,list) and names
+                and len(names)==len(keys) and all(isinstance(v,str) and v.strip() for v in names+keys)):
+            tags[labels]=names
+            tags[ids]=keys
+    if tags:tags["taxonomy_version"]=version
+    return tags
+
+
 def build_feed(db_path=DB, now=None):
     now = now or dt.datetime.now(dt.timezone.utc)
     with sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=ro", uri=True) as db:
@@ -70,7 +86,7 @@ def build_feed(db_path=DB, now=None):
             tickers = list(dict.fromkeys(s for s in tickers if isinstance(s,str) and s))[:5]
             if not tickers:
                 continue
-            items.append({"id": hashlib.sha256(("alpaca:"+str(ident)).encode()).hexdigest()[:16],
+            items.append({**taxonomy_metadata(result), "id": hashlib.sha256(("alpaca:"+str(ident)).encode()).hexdigest()[:16],
                           "source": "개미지티피", "category": category, "title": title,
                           "summary": summary, "body": summary, "article_format": "ai_body",
                           "company_profiles": {s:profiles[s] for s in tickers if s in profiles},
