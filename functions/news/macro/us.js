@@ -1,5 +1,6 @@
 import { financialJuiceDisplayKeyword } from '../../_lib/financialjuice-keyword.js';
 import { isExcludedFinancialJuiceNews } from '../../_lib/financialjuice-filter.js';
+import { STOCK_TAXONOMY, STOCK_TAXONOMY_VERSION } from '../../_lib/stock-taxonomy.js';
 // Cloudflare Pages: US macro and FinancialJuice news, with the wire's translated title
 // and separately generated headline keyword read from R2.
 // written to R2 by the DigitalOcean job backend/us_macro_news.py. Read-only.
@@ -252,6 +253,22 @@ function cleanMarkets(raw, title, issues) {
     ? [...new Set([...markets, 'WTI 유가'])] : markets;
 }
 
+// Own analyst/earnings news carries one ticker; its sector and themes come from the
+// per-ticker table (backend/data/stock_sector_theme.json), not from AI.
+const STOCK_TAGGED_CATEGORIES = new Set(['실적', '투자의견']);
+function stockTaxonomyTags(raw) {
+  if (raw?.source !== OWN_SOURCE || !STOCK_TAGGED_CATEGORIES.has(raw?.category)) return null;
+  const ticker = list(raw.tickers, 5, 12).map(t => t.replace(/^\$/, '').toUpperCase())
+    .find(t => Object.hasOwn(STOCK_TAXONOMY, t));
+  if (!ticker) return null;
+  const entry = STOCK_TAXONOMY[ticker];
+  return {
+    related_sectors: [entry.s[1]], related_sector_ids: [entry.s[0]],
+    ...(entry.t.length ? { related_themes: entry.t.map(t => t[1]), related_theme_ids: entry.t.map(t => t[0]) } : {}),
+    taxonomy_version: STOCK_TAXONOMY_VERSION
+  };
+}
+
 function cleanItem(raw, names, alpaca = false) {
   if (statisticalPost(raw) || isExcludedFinancialJuiceNews(raw)) return null;
   const own = raw?.source === OWN_SOURCE;
@@ -276,10 +293,12 @@ function cleanItem(raw, names, alpaca = false) {
     : dividend ? [dividend] : own && raw.category === '실적' ? earningsIssues(raw) : indicatorIssues(raw, title);
   const relatedSectors = wire || alpaca ? list(raw.related_sectors, 20, 80) : [];
   const relatedThemes = wire || alpaca ? list(raw.related_themes, 20, 80) : [];
+  const stockTags = stockTaxonomyTags(raw);
   return {
     ...(relatedSectors.length ? { related_sectors: relatedSectors, related_sector_ids: list(raw.related_sector_ids, 20, 80) } : {}),
     ...(relatedThemes.length ? { related_themes: relatedThemes, related_theme_ids: list(raw.related_theme_ids, 20, 80) } : {}),
     ...((wire || alpaca) && (relatedSectors.length || relatedThemes.length) ? { taxonomy_version: text(raw.taxonomy_version, 40) } : {}),
+    ...(stockTags || {}),
     id: 'macro:' + raw.id, title, title_en: text(raw.title_en, 300),
     summary: fedBodyOnly ? '' : rawSummary,
     ...(fedBodyOnly ? { body: rawSummary, body_only: true } : {}),

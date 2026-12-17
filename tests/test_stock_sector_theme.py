@@ -1,4 +1,5 @@
 """Checks for backend/data/stock_sector_theme.json (per-ticker sector/theme table)."""
+import importlib.util
 import json
 import unittest
 from pathlib import Path
@@ -57,6 +58,16 @@ class StockSectorThemeTable(unittest.TestCase):
                 self.assertTrue(row["primary_sector_id"] or row.get("gics_sector") or row["non_industry_labels"])
                 if row.get("underlying_ticker"):
                     self.assertIn(row["underlying_ticker"], stocks)
+
+
+class GeneratedSiteCopy(unittest.TestCase):
+    def test_functions_copy_matches_the_table(self):
+        spec = importlib.util.spec_from_file_location("build", ROOT / "scripts/build_stock_taxonomy_js.py")
+        build = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(build)
+        current = (ROOT / "functions/_lib/stock-taxonomy.js").read_text(encoding="utf-8")
+        self.assertEqual(current, build.render(),
+                         "run: python3 scripts/build_stock_taxonomy_js.py")
 
 
 if __name__ == "__main__":
