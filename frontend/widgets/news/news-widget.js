@@ -136,7 +136,7 @@
       <button type="button" class="gnw-settings-toggle" data-gnw-settings-toggle
         aria-label="뉴스 방송 설정" title="뉴스 방송 설정"
         aria-expanded="${broadcast.settingsOpen ? 'true' : 'false'}">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>
       </button>
       <div class="gnw-broadcast-menu" data-gnw-settings-menu role="group" aria-label="뉴스 방송 설정" ${broadcast.settingsOpen ? '' : 'hidden'}>
         <div class="gnw-broadcast-menu-title">뉴스 방송 설정</div>
