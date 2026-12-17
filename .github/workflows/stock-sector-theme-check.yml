@@ -5,6 +5,8 @@ on:
       - backend/data/stock_sector_theme.json
       - backend/data/sector_theme.json
       - tests/test_stock_sector_theme.py
+      - scripts/build_stock_taxonomy_js.py
+      - functions/_lib/stock-taxonomy.js
       - .github/workflows/stock-sector-theme-check.yml
 permissions:
   contents: read

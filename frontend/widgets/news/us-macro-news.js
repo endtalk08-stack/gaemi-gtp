@@ -46,6 +46,9 @@
   function shape(row) {
     const summary = String(row.summary || '').trim();
     const aiBody = row.source === '개미지티피' && row.article_format === 'ai_body';
+    // Own analyst/earnings news: sector and theme from the per-ticker table (functions/news/macro/us.js).
+    const stockTagged = row.source === '개미지티피' && (row.category === '실적' || row.category === '투자의견');
+    const taxonomy = row.source === 'FinancialJuice' || aiBody || stockTagged;
     const body = aiBody ? String(row.body || summary).trim() : summary;
     // White House: title and body as they are; only the 관련 이슈 is one short fixed word.
     const own = row.source === '백악관' ? { issues: [whiteHouseIssue(row.title, summary)] } : null;
@@ -59,9 +62,9 @@
         ai_analyzed_at: String(row.ai_analyzed_at || '') } : {}),
       source: row.source, published_at: row.published_at,
       ...(row.source === 'FinancialJuice' ? { rule_category: String(row.rule_category || '') } : {}),
-      ...((row.source === 'FinancialJuice' || aiBody) && Array.isArray(row.related_sectors) && row.related_sectors.length
+      ...(taxonomy && Array.isArray(row.related_sectors) && row.related_sectors.length
         ? { related_sectors: row.related_sectors.filter(x => typeof x === 'string' && x.trim()) } : {}),
-      ...((row.source === 'FinancialJuice' || aiBody) && Array.isArray(row.related_themes) && row.related_themes.length
+      ...(taxonomy && Array.isArray(row.related_themes) && row.related_themes.length
         ? { related_themes: row.related_themes.filter(x => typeof x === 'string' && x.trim()) } : {}),
       translated_at: String(row.translated_at || ''), time: '', url: row.url,
       // 관련 종목 / 이슈 / 시장 labelled on the server by fixed rules (backend/news_rules.py).

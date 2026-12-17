@@ -629,3 +629,37 @@ test('Alpaca own news preserves normalized taxonomy, other own-news routes stay 
   assert.equal(shaped.industries.length,0);
   assert.equal(shaped.ai.alpaca,true);
 });
+
+test('own analyst and earnings news take sector and themes from the per-ticker table', async () => {
+  const base = { source: '개미지티피', url: '', published_at: new Date(now - 30_000).toISOString() };
+  const rows = [
+    { ...base, id: 'a'.repeat(16), category: '투자의견', title: '니덤 증권사가 마이크론의 목표주가를 올렸다.',
+      tickers: ['MU'], keyword: '목표가 상향', issues: ['목표주가 10% 상향'] },
+    { ...base, id: 'b'.repeat(16), category: '실적', title: '오라클 실적 발표', tickers: ['ORCL'], keyword: '실적 발표',
+      related_sectors: ['가짜'], related_themes: ['가짜'] },
+    { ...base, id: 'c'.repeat(16), category: '투자의견', title: '미등록 소형주 목표주가', tickers: ['ZZZZ'], keyword: '목표가 하향' },
+    { ...base, id: 'd'.repeat(16), category: '투자의견', title: '텍사스 인스트루먼트 목표주가', tickers: ['TXN'], keyword: '목표가 상향' },
+    { ...base, id: 'e'.repeat(16), category: '정책', title: '자체 정책 기사', tickers: ['MU'] },
+  ];
+  const env = { DATA_R2: { get: async key => key.endsWith('/OWNNEWS.json')
+    ? { json: async () => ({ ok: true, items: rows }) } : null } };
+  const data = await (await getMacroNews({ env })).json();
+  const byId = id => data.items.find(row => row.id === 'macro:' + id.repeat(16));
+  const mu = byId('a');
+  assert.deepEqual(mu.related_sectors, ['반도체']);
+  assert.deepEqual(mu.related_sector_ids, ['semiconductor']);
+  assert.deepEqual(mu.related_themes, ['HBM', 'DRAM', 'NAND·플래시']);
+  assert.deepEqual(mu.related_theme_ids, ['hbm', 'dram', 'nand']);
+  assert.equal(mu.taxonomy_version, '0.1.0-review');
+  assert.deepEqual(byId('b').related_sectors, ['AI·소프트웨어'], 'the table wins over labels written in the row');
+  assert.equal(byId('c').related_sectors, undefined, 'a ticker outside the table stays unlabelled');
+  assert.deepEqual(byId('d').related_sectors, ['반도체']);
+  assert.equal(byId('d').related_themes, undefined, 'no theme in the table means no theme field');
+  assert.equal(byId('e').related_sectors, undefined, 'other own-news categories are unchanged');
+  const context = { window: {} };
+  runInNewContext(readFileSync(new URL('../frontend/widgets/news/us-macro-news.js', import.meta.url), 'utf8'), context);
+  const shaped = context.window.GaemiGTPUsMacroNews.shape(mu);
+  assert.deepEqual(Array.from(shaped.related_sectors), ['반도체']);
+  assert.deepEqual(Array.from(shaped.related_themes), ['HBM', 'DRAM', 'NAND·플래시']);
+  assert.equal(context.window.GaemiGTPUsMacroNews.shape({ ...byId('e'), related_sectors: ['반도체'] }).related_sectors, undefined);
+});
