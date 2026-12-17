@@ -1785,6 +1785,7 @@ test('dock header owns the single broadcast settings menu across list, detail an
   const settings = header.querySelector('[data-gnw-settings-toggle]');
   const menu = header.querySelector('[data-gnw-settings-menu]');
   assert.ok(settings && menu);
+  assert.deepEqual([...settings.querySelectorAll("circle")].map(dot => [dot.getAttribute("cx"), dot.getAttribute("cy")]), [["5","12"],["12","12"],["19","12"]], "settings uses horizontal ellipsis");
   assert.equal(settings.parentElement.nextElementSibling, header.querySelector('[data-news-toggle]'));
   assert.equal(root.querySelector('[data-gnw-settings-toggle]'), null);
   settings.click();
