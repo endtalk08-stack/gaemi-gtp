@@ -615,6 +615,54 @@ class EarningsTbdTenMinutePollTest(unittest.TestCase):
             tmp.cleanup()
 
 
+class EarningsPollAsksPendingTest(unittest.TestCase):
+    """MU 2026-12-18: NKE's check went out without MU, though MU still had no results."""
+    def pending(self, ticker, symbol, when, **extra):
+        return dict({"id": "er:%s:2026-12-18" % ticker, "kind": "earnings", "title": ticker,
+                     "time": when.isoformat().replace("+00:00", "Z"), "session": "after", "ticker": ticker,
+                     "symbol": symbol, "eps_actual": None, "eps_forecast": "1.00", "revenue": None,
+                     "revenue_forecast": 1e9}, **extra)
+
+    def test_other_pending_releases_ride_along_without_extra_requests(self):
+        tmp = tempfile.TemporaryDirectory()
+        try:
+            state_path = Path(tmp.name) / "state.json"
+            mu_at = dt.datetime(2026, 12, 17, 21, 1, tzinfo=dt.timezone.utc)
+            nke_at = dt.datetime(2026, 12, 17, 21, 15, tzinfo=dt.timezone.utc)
+            now = dt.datetime(2026, 12, 17, 21, 45, 30, tzinfo=dt.timezone.utc)   # NKE +30, MU between +40 and +60
+            mu = self.pending("MU", "NASDAQ:MU", mu_at)
+            nke = self.pending("NKE", "NYSE:NKE", nke_at)
+            old = self.pending("ADBE", "NASDAQ:ADBE", mu_at - dt.timedelta(hours=4))       # past 3 hours
+            tbd = self.pending("GIS", "NYSE:GIS", dt.datetime(2026, 12, 17, 12, 0, tzinfo=dt.timezone.utc),
+                               session="before", time_tbd=True)                             # outside 06:30-09:30
+            poll = {}
+            job.mark_poll_attempt(poll, [mu], now - dt.timedelta(minutes=4), job._earnings_poll_offsets)
+            job.mark_poll_attempt(poll, [nke], now - dt.timedelta(minutes=2), job._earnings_poll_offsets)
+            job.write_state({"day": now.astimezone(job.KST).date().isoformat(), "requests": 0,
+                             "fetched_at": now.isoformat(), "earnings_fetched_at": now.isoformat(),
+                             "analyst_fetched_at": now.isoformat(), "corp_fetched_at": now.isoformat(),
+                             "earnings": [old, tbd, mu, nke], "earnings_poll": poll}, state_path)
+            self.assertEqual([item["id"] for item in job.poll_due_items(
+                [mu, nke], poll, now, job._needs_timed_earnings_actual, job._earnings_poll_offsets)], [nke["id"]])
+            calls, uploads = [], []
+            def earnings_fetcher(_now, symbols=None):
+                calls.append(symbols)
+                return [{"symbol": "NASDAQ:MU", "description": "Micron", "market_cap_basic": 4e11,
+                         "earnings_release_date": int(mu_at.timestamp()), "earnings_release_time": 1,
+                         "earnings_per_share_fq": 1.2, "earnings_per_share_forecast_fq": 1.0,
+                         "revenue_fq": 1.1e9, "revenue_forecast_fq": 1e9}]
+            result = job.run(now, fetcher=lambda n: [], earnings_fetcher=earnings_fetcher,
+                             analyst_fetcher=lambda: [], translate_names=lambda names: names,
+                             state_path=state_path, upload=lambda payload, key: uploads.append((key, payload)),
+                             fed_calendar_fetcher=lambda _now: [])
+            self.assertEqual(calls, [["NYSE:NKE", "NASDAQ:MU"]])
+            self.assertEqual(result["requests"], 1)
+            own = [item for key, payload in uploads if key == job.NEWS_KEY for item in payload["items"]]
+            self.assertTrue(any(item.get("tickers") == ["MU"] and item.get("category") == "실적" for item in own))
+        finally:
+            tmp.cleanup()
+
+
 class EarningsIssueKeywordTest(unittest.TestCase):
     def test_eps_is_one_primary_keyword_with_percentage_and_revenue_fallback(self):
         self.assertEqual(job.earnings_issue_tags({
