@@ -438,8 +438,8 @@ test('right panel constrains only vertical scrolling and keeps the moved news wi
   assert.match(dashboardCss, /panel-workspace\/panel-workspace\.css\?v=20261125-right-news-height-scroll-v2/);
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /dashboard\.css\?v=20261125-right-news-height-scroll-v2/);
-  assert.match(html, /news-widget\.css\?v=20261215-character-prayer-v1/);
-  assert.match(html, /news-widget\.js\?v=20261217-wire-taxonomy-v1/);
+  assert.match(html, /news-widget\.css\?v=20261217-sector-theme-tabs-v1/);
+  assert.match(html, /news-widget\.js\?v=20261217-sector-theme-tabs-v1/);
 });
 
 
@@ -879,7 +879,8 @@ test('news and schedule share the same header, and collapsing news preserves its
   assert.match(readFileSync('frontend/widgets/schedule/schedule.css','utf8'),/\.gsc-head\s*\{[^}]*height:\s*32px/);
   const body=news.querySelector('[data-gnw-root]');
   const toggle=header.querySelector('[data-news-toggle]');
-  assert.ok(body.querySelector('[data-gnw-settings-toggle]'));
+  assert.ok(header.querySelector('[data-gnw-settings-toggle]'));
+  assert.equal(body.querySelector('[data-gnw-settings-toggle]'),null);
   assert.equal(body.querySelector('.gnw-close'),null);
   toggle.click(); assert.equal(body.hidden,true); assert.equal(toggle.getAttribute('aria-expanded'),'false');
   w.GaemiGTPNewsWidget.setItems([]);

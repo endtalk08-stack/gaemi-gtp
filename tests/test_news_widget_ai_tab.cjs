@@ -45,7 +45,7 @@ async function widget(t, marketSnapshot = snapshot) {
 test('tabs and 소분류 order, and the loader asks for market AI, intros and macro news only', async (t) => {
   const { requested, root } = await widget(t);
   const tabs = [...root.querySelectorAll('[data-gnw-cat]')].map(b => b.textContent);
-  assert.deepEqual(tabs, ['전체', '외신', '시장', '업종', '종목']);
+  assert.deepEqual(tabs, ['전체', '외신', '시장', '섹터', '테마', '종목']);
   const subs = [...root.querySelectorAll('[data-gnw-sub]')].map(b => b.textContent);
   assert.equal(subs[0], '일정');                        // no 전체 chip; 종목 소분류 in time order
   assert.deepEqual(subs.slice(0, 10), ['일정', '투자의견', '실적', '움직임', '수급', '계약', '제품', '재무', '인수합병', '법률']);
@@ -1732,4 +1732,82 @@ test('Alpaca detail retains body and issue with optional sector and theme sectio
   root.querySelector('[data-gnw-back]').click();
   root.querySelector('[data-gnw-open="macro:alpaca-taxonomy-blank"]').click();
   assert.deepEqual(sections(),[['관련 이슈',['메모리 생산 확대']]]);
+});
+
+test('sector and theme tabs filter metadata independently while keeping existing ETF news', async (t) => {
+  const { w, root } = await widget(t);
+  const loader = w.GaemiGTPUsMacroNews;
+  loader.newsItems = () => [
+    { id: 'tax:wire', title: '미국 LNG 협력', category: '속보', source: 'FinancialJuice',
+      related_sectors: ['에너지'], related_themes: ['알래스카 LNG'] },
+    { id: 'tax:own', title: '마이크론 투자', category: '움직임', source: '개미지티피',
+      related_sectors: ['반도체'], related_themes: ['AI 인프라 투자'] },
+    { id: 'tax:legacy', title: '반도체 ETF 뉴스', category: 'ETF', source: '개미지티피' },
+    { id: 'tax:unclassified', title: '일반 속보', category: '속보', source: 'FinancialJuice' }
+  ];
+  w.GaemiGTPNewsWidget.setItems([{ id: 'tax:normalized', title: '메모리 공급', category: '제품',
+    source: '개미지티피', related_sectors: ['반도체'], related_themes: ['메모리 반도체'] }]);
+  const ids = () => [...root.querySelectorAll('[data-gnw-open]')].map(el => el.dataset.gnwOpen).sort();
+  const filter = () => root.querySelector('[data-gnw-taxonomy-select]');
+  const select = value => { const el = filter(); el.value = value; el.dispatchEvent(new w.Event('change',{bubbles:true})); };
+  root.querySelector('[data-gnw-cat="업종"]').click();
+  assert.deepEqual(ids(), ['tax:legacy','tax:normalized','tax:own','tax:wire']);
+  assert.deepEqual([...filter().options].map(el => el.value), ['', '반도체','에너지']);
+  select('반도체');
+  assert.deepEqual(ids(), ['tax:normalized','tax:own']);
+  root.querySelector('[data-gnw-cat="테마"]').click();
+  assert.deepEqual(ids(), ['tax:normalized','tax:own','tax:wire']);
+  assert.deepEqual([...filter().options].map(el => el.value).sort(), ['', 'AI 인프라 투자','메모리 반도체','알래스카 LNG'].sort());
+  select('알래스카 LNG');
+  assert.deepEqual(ids(), ['tax:wire']);
+  root.querySelector('[data-gnw-open="tax:wire"]').click();
+  assert.match(root.textContent, /관련 섹터.*에너지/s);
+  assert.match(root.textContent, /관련 테마.*알래스카 LNG/s);
+  root.querySelector('[data-gnw-back]').click();
+  assert.equal(filter().value, '알래스카 LNG');
+  loader.newsItems = () => [];
+  w.dispatchEvent(new w.Event('gaemi:us-news-ai'));
+  assert.equal(filter().value, '');
+  assert.deepEqual(ids(), ['tax:normalized']);
+  root.querySelector('[data-gnw-cat="속보"]').click();
+  assert.equal(filter(), null);
+});
+
+test('dock header owns the single broadcast settings menu across list, detail and collapse', (t) => {
+  const dom = new JSDOM('<article data-central-widget-id="news-feed"><div class="gsc-head gnw-head"><span>뉴스</span><button data-news-toggle aria-expanded="true" aria-controls="newsWidgetBody">접기</button><button data-news-close>닫기</button></div><section data-gnw-root id="newsWidgetBody"></section></article>',
+    { url: 'https://example.test', runScripts: 'outside-only' });
+  const w = dom.window;
+  t.after(() => w.close());
+  w.eval(read('frontend/widgets/news/news-widget.js'));
+  w.GaemiGTPNewsWidget.setItems([{ id: 'one', title: '방송 테스트 기사' }]);
+  const header = w.document.querySelector('.gnw-head');
+  const root = w.document.querySelector('[data-gnw-root]');
+  const settings = header.querySelector('[data-gnw-settings-toggle]');
+  const menu = header.querySelector('[data-gnw-settings-menu]');
+  assert.ok(settings && menu);
+  assert.equal(settings.parentElement.nextElementSibling, header.querySelector('[data-news-toggle]'));
+  assert.equal(root.querySelector('[data-gnw-settings-toggle]'), null);
+  settings.click();
+  assert.equal(menu.hidden, false);
+  const voice = menu.querySelector('[data-gnw-category-voice="업종"]');
+  voice.value = 'M3';
+  voice.dispatchEvent(new w.Event('change',{bubbles:true}));
+  assert.equal(JSON.parse(w.localStorage.getItem('gaemiGTP_news_anchor_voices_v1')).업종, 'M3');
+  root.querySelector('[data-gnw-open="one"]').click();
+  assert.equal(menu.hidden, true);
+  assert.equal(header.querySelector('[data-gnw-settings-toggle]'), settings);
+  assert.equal(w.document.querySelectorAll('[data-gnw-settings-toggle]').length, 1);
+  settings.click();
+  assert.equal(menu.hidden, false);
+  header.querySelector('[data-news-toggle]').click();
+  assert.equal(root.hidden, true);
+  assert.equal(menu.hidden, true);
+  settings.click();
+  assert.equal(menu.hidden, false);
+  header.querySelector('[data-news-toggle]').click();
+  assert.equal(root.hidden, false);
+  assert.equal(menu.hidden, true);
+  root.querySelector('[data-gnw-back]').click();
+  assert.equal(w.document.querySelectorAll('[data-gnw-settings-toggle]').length, 1);
+  assert.equal(voice.value, 'M3');
 });
