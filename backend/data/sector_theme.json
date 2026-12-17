@@ -1,0 +1,5614 @@
+{
+  "name": "개미뉴스 자체 섹터·테마 분류 사전",
+  "version": "0.1.0-review",
+  "date": "2026-12-17",
+  "status": "research_draft_not_deployed",
+  "groups": [
+    {
+      "id": "technology",
+      "label": "기술·디지털"
+    },
+    {
+      "id": "manufacturing",
+      "label": "제조·산업재"
+    },
+    {
+      "id": "energy_materials",
+      "label": "에너지·소재"
+    },
+    {
+      "id": "health",
+      "label": "건강·생명과학"
+    },
+    {
+      "id": "consumer_services",
+      "label": "금융·소비·서비스"
+    }
+  ],
+  "sectors": [
+    {
+      "id": "semiconductor",
+      "label": "반도체",
+      "group": "technology",
+      "definition": "반도체 칩의 설계·제조·패키징·시험과 전용 소재·장비",
+      "subindustries": [
+        "메모리",
+        "팹리스",
+        "파운드리",
+        "IDM",
+        "전공정장비",
+        "후공정장비",
+        "칩소재",
+        "반도체기판"
+      ],
+      "theme_ids": [
+        "hbm",
+        "dram",
+        "nand",
+        "ai_accelerator",
+        "foundry",
+        "fabless",
+        "advanced_packaging",
+        "wafer_equipment",
+        "semiconductor_test",
+        "semiconductor_materials",
+        "chip_substrate",
+        "glass_substrate",
+        "memory_interface",
+        "power_chip",
+        "auto_chip",
+        "custom_silicon",
+        "on_device_ai"
+      ]
+    },
+    {
+      "id": "software",
+      "label": "AI·소프트웨어",
+      "group": "technology",
+      "definition": "소프트웨어와 AI 모델·서비스·기업 업무 솔루션",
+      "subindustries": [
+        "AI모델",
+        "기업용SW",
+        "개발도구",
+        "IT서비스",
+        "업무자동화",
+        "데이터분석"
+      ],
+      "theme_ids": [
+        "gen_ai",
+        "ai_agent",
+        "enterprise_saas",
+        "erp",
+        "ai_inference",
+        "sovereign_ai",
+        "quantum",
+        "digital_twin",
+        "it_integration",
+        "data_analytics",
+        "ai_development",
+        "industrial_software"
+      ]
+    },
+    {
+      "id": "datacenter",
+      "label": "데이터센터",
+      "group": "technology",
+      "definition": "서버와 컴퓨팅 시설 구축·운영에 직접 필요한 IT 인프라",
+      "subindustries": [
+        "데이터센터운영",
+        "서버",
+        "클라우드인프라",
+        "저장장치",
+        "냉각설비",
+        "랙전원"
+      ],
+      "theme_ids": [
+        "ai_datacenter",
+        "cloud_infrastructure",
+        "server_hardware",
+        "liquid_cooling",
+        "thermal_management",
+        "ssd_storage",
+        "dc_backup_power",
+        "colo",
+        "edge_dc",
+        "hyperscale"
+      ]
+    },
+    {
+      "id": "electronics",
+      "label": "전자부품·디스플레이",
+      "group": "technology",
+      "definition": "완제품 전자기기·디스플레이 및 범용 전자부품 제조",
+      "subindustries": [
+        "디스플레이",
+        "전자부품",
+        "스마트폰부품",
+        "가전",
+        "전자기기",
+        "전자 PCB"
+      ],
+      "theme_ids": [
+        "pcb",
+        "mlcc",
+        "oled",
+        "microled",
+        "camera_module",
+        "foldable",
+        "smart_glasses",
+        "smartphone",
+        "consumer_appliance",
+        "wearable",
+        "led",
+        "passive"
+      ]
+    },
+    {
+      "id": "network",
+      "label": "통신·네트워크",
+      "group": "technology",
+      "definition": "통신망·전송장치·접속 인프라 및 통신 서비스",
+      "subindustries": [
+        "통신사업자",
+        "유선통신",
+        "무선장비",
+        "광통신부품",
+        "네트워크장비"
+      ],
+      "theme_ids": [
+        "optical_comm",
+        "fiber",
+        "5g",
+        "6g",
+        "cpo",
+        "network_switch",
+        "rf_devices",
+        "satellite_network",
+        "private_network"
+      ]
+    },
+    {
+      "id": "security",
+      "label": "사이버보안",
+      "group": "technology",
+      "definition": "디지털 정보·네트워크·시스템 보호와 보안 인증",
+      "subindustries": [
+        "네트워크보안",
+        "클라우드보안",
+        "인증",
+        "침해대응",
+        "데이터보호"
+      ],
+      "theme_ids": [
+        "cmmc",
+        "endpoint",
+        "cloud_sec",
+        "zero_trust",
+        "identity",
+        "pqc",
+        "data_security",
+        "deepfake",
+        "industrial_sec",
+        "security_response"
+      ]
+    },
+    {
+      "id": "internet",
+      "label": "인터넷·플랫폼",
+      "group": "technology",
+      "definition": "인터넷 검색·SNS·디지털 중개와 온라인 서비스 운영",
+      "subindustries": [
+        "검색포털",
+        "SNS",
+        "온라인광고플랫폼",
+        "구독플랫폼",
+        "디지털중개"
+      ],
+      "theme_ids": [
+        "search",
+        "social",
+        "adtech",
+        "creator",
+        "platform_regulation",
+        "online_subscription",
+        "marketplace"
+      ]
+    },
+    {
+      "id": "automotive",
+      "label": "자동차·모빌리티",
+      "group": "manufacturing",
+      "definition": "자동차 제조·차량 부품·도로 이동 서비스",
+      "subindustries": [
+        "완성차",
+        "자동차부품",
+        "차량전장",
+        "타이어",
+        "자동차서비스",
+        "모빌리티"
+      ],
+      "theme_ids": [
+        "ev",
+        "hybrid",
+        "autonomous",
+        "robotaxi",
+        "sdv",
+        "vehicle_electronics",
+        "vehicle_sensor",
+        "lightweight",
+        "ev_charging",
+        "hydrogen_car",
+        "auto_parts",
+        "tires"
+      ]
+    },
+    {
+      "id": "battery",
+      "label": "2차전지",
+      "group": "manufacturing",
+      "definition": "충전식 전지의 셀 제조·재료·부품·제조 공정",
+      "subindustries": [
+        "배터리셀",
+        "양극재",
+        "음극재",
+        "전해질",
+        "분리막",
+        "배터리장비",
+        "배터리팩"
+      ],
+      "theme_ids": [
+        "battery_cell",
+        "lfp",
+        "solid_state",
+        "sodium_ion",
+        "cathode",
+        "anode",
+        "separator",
+        "electrolyte",
+        "cell_equipment",
+        "pack_bms",
+        "battery_recycling"
+      ]
+    },
+    {
+      "id": "robotics",
+      "label": "로봇·자동화",
+      "group": "manufacturing",
+      "definition": "산업·서비스 로봇과 자동화 시스템 및 핵심 모듈",
+      "subindustries": [
+        "산업용로봇",
+        "협동로봇",
+        "서비스로봇",
+        "구동부품",
+        "자동제어",
+        "공장자동화"
+      ],
+      "theme_ids": [
+        "humanoid",
+        "physical_ai",
+        "industrial_robot",
+        "collaborative_robot",
+        "robot_drive",
+        "robot_sensing",
+        "factory_automation",
+        "warehouse_robot",
+        "service_robot",
+        "robot_component"
+      ]
+    },
+    {
+      "id": "machinery",
+      "label": "기계·산업장비",
+      "group": "manufacturing",
+      "definition": "산업 생산설비와 범용 기계·유체제어 장비",
+      "subindustries": [
+        "공작기계",
+        "건설기계",
+        "산업기계",
+        "유체장비",
+        "공조",
+        "금형"
+      ],
+      "theme_ids": [
+        "construction_machine",
+        "machine_tool",
+        "valve",
+        "fitting",
+        "compressor",
+        "hvac",
+        "metal_parts",
+        "additive_mfg",
+        "industrial_mro"
+      ]
+    },
+    {
+      "id": "construction",
+      "label": "건설·인프라",
+      "group": "manufacturing",
+      "definition": "건축·토목·교통·에너지 시설의 시공과 설계",
+      "subindustries": [
+        "건축",
+        "토목",
+        "건설자재",
+        "플랜트EPC",
+        "철도인프라",
+        "인프라운영"
+      ],
+      "theme_ids": [
+        "gas_pipeline",
+        "rail",
+        "plant_epc",
+        "housing",
+        "overseas_construction",
+        "cement",
+        "road",
+        "port_build",
+        "reconstruction",
+        "industrial_park"
+      ]
+    },
+    {
+      "id": "shipbuilding",
+      "label": "조선·해양",
+      "group": "manufacturing",
+      "definition": "선박의 건조·기자재·수리 및 해양 설비 제조",
+      "subindustries": [
+        "상선",
+        "특수선",
+        "선박기자재",
+        "해양플랜트",
+        "선박정비"
+      ],
+      "theme_ids": [
+        "lng_carrier",
+        "ship_mro",
+        "ship_parts",
+        "marine_plant",
+        "eco_ship",
+        "lng_insulation",
+        "naval_ship"
+      ]
+    },
+    {
+      "id": "aerospace",
+      "label": "우주·항공",
+      "group": "manufacturing",
+      "definition": "우주 발사·위성 제조·공간 기반 서비스와 민간 항공기 제조",
+      "subindustries": [
+        "발사체",
+        "위성",
+        "우주서비스",
+        "항공기",
+        "항공부품",
+        "도심항공"
+      ],
+      "theme_ids": [
+        "launch",
+        "satellite",
+        "space_services",
+        "space_reuse",
+        "aircraft",
+        "aircraft_parts",
+        "uam",
+        "space_station"
+      ]
+    },
+    {
+      "id": "defense",
+      "label": "방위산업",
+      "group": "manufacturing",
+      "definition": "국방용 플랫폼·전자·방산 제조와 군수 서비스",
+      "subindustries": [
+        "방산시스템",
+        "방산전자",
+        "군수정비",
+        "방산부품"
+      ],
+      "theme_ids": [
+        "defense_export",
+        "defense_electronics",
+        "military_drone",
+        "defense_mro",
+        "air_defense",
+        "military_supply",
+        "defense_space"
+      ]
+    },
+    {
+      "id": "power",
+      "label": "전력·전기설비",
+      "group": "energy_materials",
+      "definition": "전력 생산·송배전·전력장비·저장 설비",
+      "subindustries": [
+        "발전사업",
+        "전력망",
+        "변압기",
+        "케이블",
+        "배전기기",
+        "전력저장",
+        "발전기자재"
+      ],
+      "theme_ids": [
+        "grid",
+        "transformer",
+        "power_cable",
+        "ess",
+        "gas_turbine",
+        "power_switch",
+        "hvdc",
+        "electric_utility",
+        "distributed_power",
+        "generator"
+      ]
+    },
+    {
+      "id": "nuclear",
+      "label": "원자력",
+      "group": "energy_materials",
+      "definition": "원자력 발전 설계·건설·연료·운영 및 원자력 기술",
+      "subindustries": [
+        "원전설계",
+        "원전시공",
+        "원전기자재",
+        "연료",
+        "정비",
+        "해체"
+      ],
+      "theme_ids": [
+        "smr",
+        "large_reactor",
+        "uranium",
+        "reactor_parts",
+        "reactor_maintenance",
+        "decommission",
+        "fusion"
+      ]
+    },
+    {
+      "id": "oil_gas",
+      "label": "석유·가스",
+      "group": "energy_materials",
+      "definition": "탄화수소 생산·가공·유통·저장과 에너지 판매",
+      "subindustries": [
+        "탐사생산",
+        "정유",
+        "석유서비스",
+        "가스유통",
+        "액화천연가스"
+      ],
+      "theme_ids": [
+        "oil",
+        "gas",
+        "lng",
+        "refining",
+        "shale",
+        "oilfield_service",
+        "gas_distribution",
+        "lpg",
+        "lng_terminal"
+      ]
+    },
+    {
+      "id": "renewables",
+      "label": "신재생에너지·수소",
+      "group": "energy_materials",
+      "definition": "태양광·풍력·수력·수소 등 저탄소 에너지 생산기술",
+      "subindustries": [
+        "태양광",
+        "풍력",
+        "수력",
+        "수소생산",
+        "연료전지",
+        "바이오에너지"
+      ],
+      "theme_ids": [
+        "solar",
+        "perovskite",
+        "wind",
+        "hydrogen",
+        "fuel_cell",
+        "biofuel",
+        "hydro",
+        "renewable_grid"
+      ]
+    },
+    {
+      "id": "metals",
+      "label": "철강·금속·광물",
+      "group": "energy_materials",
+      "definition": "철강 및 비철금속·광물의 채굴·제련·압연·가공",
+      "subindustries": [
+        "철강",
+        "강관",
+        "비철금속",
+        "광산",
+        "제련",
+        "특수합금"
+      ],
+      "theme_ids": [
+        "steel_pipe",
+        "steel_sheet",
+        "steel",
+        "copper",
+        "aluminum",
+        "rare_earth",
+        "critical_minerals",
+        "lithium",
+        "nickel",
+        "precious_metals",
+        "alloy",
+        "magnet"
+      ]
+    },
+    {
+      "id": "chemicals",
+      "label": "화학·첨단소재",
+      "group": "energy_materials",
+      "definition": "산업용 화학물질·고분자·특수소재·섬유 원료 제조",
+      "subindustries": [
+        "석유화학",
+        "정밀화학",
+        "산업가스",
+        "고분자",
+        "복합소재",
+        "포장재"
+      ],
+      "theme_ids": [
+        "petrochemical",
+        "specialty_chemical",
+        "industrial_gas",
+        "carbon_fiber",
+        "graphene",
+        "cnt",
+        "engineering_plastic",
+        "synthetic_rubber",
+        "paper_packaging",
+        "coatings",
+        "advanced_ceramics",
+        "superconductor"
+      ]
+    },
+    {
+      "id": "environment",
+      "label": "환경·자원순환",
+      "group": "energy_materials",
+      "definition": "폐기물·수자원·오염 저감·재활용 전문 사업",
+      "subindustries": [
+        "폐기물처리",
+        "재활용",
+        "수처리",
+        "환경설비",
+        "탄소관리"
+      ],
+      "theme_ids": [
+        "waste",
+        "water",
+        "carbon_capture",
+        "carbon_market",
+        "plastic_recycling",
+        "air_pollution",
+        "disaster_equipment",
+        "water_desalination"
+      ]
+    },
+    {
+      "id": "biopharma",
+      "label": "제약·바이오",
+      "group": "health",
+      "definition": "의약품과 생명과학 기술의 연구·제조 및 위탁개발생산",
+      "subindustries": [
+        "전문의약품",
+        "일반의약품",
+        "바이오신약",
+        "바이오시밀러",
+        "CDMO",
+        "유전자치료"
+      ],
+      "theme_ids": [
+        "obesity",
+        "oncology",
+        "adc",
+        "cell_gene",
+        "cdmo",
+        "biosimilar",
+        "vaccine",
+        "stem_cell",
+        "rare_disease",
+        "alzheimer",
+        "ai_drug",
+        "genomics",
+        "drug_license",
+        "radiopharma",
+        "drug_delivery"
+      ]
+    },
+    {
+      "id": "healthcare",
+      "label": "헬스케어·의료기기",
+      "group": "health",
+      "definition": "진단·의료장비·병원 서비스·건강관리",
+      "subindustries": [
+        "의료기기",
+        "진단",
+        "의료서비스",
+        "디지털헬스",
+        "치과",
+        "미용의료"
+      ],
+      "theme_ids": [
+        "med_ai",
+        "diagnostics",
+        "telehealth",
+        "medical_device",
+        "dental",
+        "surgical_robot",
+        "rehab",
+        "aesthetic",
+        "health_data",
+        "hospital"
+      ]
+    },
+    {
+      "id": "finance",
+      "label": "금융·핀테크",
+      "group": "consumer_services",
+      "definition": "자금 중개·저축·투자·보험·결제와 금융서비스",
+      "subindustries": [
+        "은행",
+        "증권",
+        "보험",
+        "자산운용",
+        "여신",
+        "결제",
+        "금융데이터"
+      ],
+      "theme_ids": [
+        "bank",
+        "brokerage",
+        "insurance",
+        "asset_mgmt",
+        "fintech",
+        "payment",
+        "local_currency",
+        "mydata",
+        "venture",
+        "financial_infra"
+      ]
+    },
+    {
+      "id": "digital_assets",
+      "label": "디지털자산·블록체인",
+      "group": "consumer_services",
+      "definition": "디지털자산 거래·발행·보관·채굴 및 분산원장 사업",
+      "subindustries": [
+        "거래소",
+        "채굴",
+        "디지털자산보관",
+        "스테이블코인",
+        "블록체인서비스"
+      ],
+      "theme_ids": [
+        "bitcoin",
+        "ethereum",
+        "stablecoin",
+        "sto",
+        "crypto_exchange",
+        "crypto_mining",
+        "blockchain",
+        "custody",
+        "cbdc"
+      ]
+    },
+    {
+      "id": "food_agri",
+      "label": "식품·농축수산",
+      "group": "consumer_services",
+      "definition": "식품 제조 및 농업·축산·수산 밸류체인",
+      "subindustries": [
+        "식품",
+        "음료",
+        "곡물",
+        "축산",
+        "수산",
+        "농업자재",
+        "농업장비"
+      ],
+      "theme_ids": [
+        "food",
+        "beverage",
+        "k_food",
+        "grain",
+        "fertilizer",
+        "feed",
+        "livestock",
+        "fishery",
+        "smart_farm",
+        "agri_machine",
+        "food_safety",
+        "animal_health"
+      ]
+    },
+    {
+      "id": "consumer",
+      "label": "생활소비재",
+      "group": "consumer_services",
+      "definition": "개인이 직접 소비하는 비식품 제품·생활용품 제조",
+      "subindustries": [
+        "화장품",
+        "패션",
+        "생활용품",
+        "가구",
+        "건강기능식품",
+        "레저용품"
+      ],
+      "theme_ids": [
+        "beauty",
+        "beauty_odm",
+        "apparel",
+        "luxury",
+        "personal_care",
+        "furniture",
+        "suppl",
+        "baby",
+        "leisure_goods"
+      ]
+    },
+    {
+      "id": "retail",
+      "label": "유통·커머스",
+      "group": "consumer_services",
+      "definition": "소비재 도소매·온라인 판매·쇼핑 플랫폼·유통 채널",
+      "subindustries": [
+        "백화점",
+        "오프라인소매",
+        "편의점",
+        "전자상거래",
+        "면세점",
+        "도매"
+      ],
+      "theme_ids": [
+        "ecommerce",
+        "department_store",
+        "convenience_store",
+        "duty_free",
+        "wholesale",
+        "home_shopping",
+        "retail_automation",
+        "discount_retail"
+      ]
+    },
+    {
+      "id": "travel",
+      "label": "여행·레저",
+      "group": "consumer_services",
+      "definition": "여행·숙박·외식·오락 등의 현장 소비 서비스",
+      "subindustries": [
+        "여행사",
+        "호텔",
+        "리조트",
+        "카지노",
+        "외식",
+        "레저시설"
+      ],
+      "theme_ids": [
+        "tourism",
+        "hotel",
+        "casino",
+        "restaurants",
+        "theme_park",
+        "inbound",
+        "events"
+      ]
+    },
+    {
+      "id": "media",
+      "label": "콘텐츠·미디어",
+      "group": "consumer_services",
+      "definition": "게임·음악·영상·출판의 제작과 유통",
+      "subindustries": [
+        "게임",
+        "음악",
+        "영상",
+        "방송",
+        "출판",
+        "광고제작"
+      ],
+      "theme_ids": [
+        "game",
+        "entertainment",
+        "ott",
+        "webtoon",
+        "film",
+        "broadcast",
+        "publishing",
+        "animation",
+        "ip"
+      ]
+    },
+    {
+      "id": "transport",
+      "label": "운송·물류",
+      "group": "consumer_services",
+      "definition": "화물·여객의 해상·항공·육상 운송과 물류 서비스",
+      "subindustries": [
+        "해운",
+        "항공운송",
+        "육상운송",
+        "택배",
+        "물류창고"
+      ],
+      "theme_ids": [
+        "shipping",
+        "airline",
+        "freight",
+        "logistics",
+        "cold_chain",
+        "freight_rate",
+        "port_logistics"
+      ]
+    },
+    {
+      "id": "real_estate",
+      "label": "부동산",
+      "group": "consumer_services",
+      "definition": "토지·건물 개발·보유·임대·운영 및 리츠",
+      "subindustries": [
+        "리츠",
+        "부동산개발",
+        "상업용부동산",
+        "주거임대",
+        "부동산서비스"
+      ],
+      "theme_ids": [
+        "reit",
+        "commercial_property",
+        "housing_rent",
+        "property_development",
+        "property_valuation",
+        "logistics_property"
+      ]
+    },
+    {
+      "id": "business_services",
+      "label": "기업·교육 서비스",
+      "group": "consumer_services",
+      "definition": "기업 대상 인력·전문 서비스와 교육·훈련",
+      "subindustries": [
+        "교육",
+        "인력서비스",
+        "컨설팅",
+        "시설관리",
+        "시험인증",
+        "지주·복합기업"
+      ],
+      "theme_ids": [
+        "education",
+        "staffing",
+        "certification",
+        "outsourcing",
+        "facility",
+        "holding",
+        "consulting"
+      ]
+    }
+  ],
+  "themes": [
+    {
+      "id": "hbm",
+      "label": "HBM",
+      "kind": "industry_theme",
+      "primary_sector_id": "semiconductor",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "고대역폭메모리",
+        "high bandwidth memory"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "dram",
+      "label": "DRAM",
+      "kind": "industry_theme",
+      "primary_sector_id": "semiconductor",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "nand",
+      "label": "NAND·플래시",
+      "kind": "industry_theme",
+      "primary_sector_id": "semiconductor",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "낸드",
+        "SSD용 낸드"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "ai_accelerator",
+      "label": "AI 가속기",
+      "kind": "industry_theme",
+      "primary_sector_id": "semiconductor",
+      "possible_related_sector_ids": [
+        "software",
+        "datacenter"
+      ],
+      "aliases": [
+        "AI 칩",
+        "GPU",
+        "NPU"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "foundry",
+      "label": "파운드리",
+      "kind": "industry_theme",
+      "primary_sector_id": "semiconductor",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "foundry"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "fabless",
+      "label": "팹리스",
+      "kind": "industry_theme",
+      "primary_sector_id": "semiconductor",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "fabless"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "advanced_packaging",
+      "label": "첨단 패키징",
+      "kind": "industry_theme",
+      "primary_sector_id": "semiconductor",
+      "possible_related_sector_ids": [
+        "electronics"
+      ],
+      "aliases": [
+        "CoWoS",
+        "칩렛",
+        "chiplet",
+        "2.5D",
+        "3D 패키징"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "wafer_equipment",
+      "label": "반도체 전공정 장비",
+      "kind": "industry_theme",
+      "primary_sector_id": "semiconductor",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "노광",
+        "식각",
+        "증착",
+        "ALD",
+        "EUV"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "semiconductor_test",
+      "label": "반도체 검사·테스트",
+      "kind": "industry_theme",
+      "primary_sector_id": "semiconductor",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "프로브카드",
+        "테스트소켓"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "semiconductor_materials",
+      "label": "반도체 소재",
+      "kind": "industry_theme",
+      "primary_sector_id": "semiconductor",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "포토레지스트",
+        "웨이퍼",
+        "특수가스"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "chip_substrate",
+      "label": "반도체 기판",
+      "kind": "industry_theme",
+      "primary_sector_id": "semiconductor",
+      "possible_related_sector_ids": [
+        "electronics"
+      ],
+      "aliases": [
+        "FC-BGA",
+        "FCBGA",
+        "패키지기판"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "glass_substrate",
+      "label": "유리기판",
+      "kind": "industry_theme",
+      "primary_sector_id": "semiconductor",
+      "possible_related_sector_ids": [
+        "electronics",
+        "chemicals"
+      ],
+      "aliases": [
+        "glass substrate"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "memory_interface",
+      "label": "CXL·메모리 인터페이스",
+      "kind": "industry_theme",
+      "primary_sector_id": "semiconductor",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "CXL"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "power_chip",
+      "label": "전력반도체",
+      "kind": "industry_theme",
+      "primary_sector_id": "semiconductor",
+      "possible_related_sector_ids": [
+        "power",
+        "automotive"
+      ],
+      "aliases": [
+        "SiC",
+        "GaN"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "auto_chip",
+      "label": "차량용 반도체",
+      "kind": "industry_theme",
+      "primary_sector_id": "semiconductor",
+      "possible_related_sector_ids": [
+        "automotive"
+      ],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "custom_silicon",
+      "label": "맞춤형 반도체",
+      "kind": "industry_theme",
+      "primary_sector_id": "semiconductor",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "ASIC"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "on_device_ai",
+      "label": "온디바이스 AI",
+      "kind": "industry_theme",
+      "primary_sector_id": "semiconductor",
+      "possible_related_sector_ids": [
+        "software",
+        "electronics"
+      ],
+      "aliases": [
+        "edge AI",
+        "온디바이스"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "gen_ai",
+      "label": "생성형 AI",
+      "kind": "industry_theme",
+      "primary_sector_id": "software",
+      "possible_related_sector_ids": [
+        "semiconductor",
+        "datacenter"
+      ],
+      "aliases": [
+        "LLM",
+        "생성 AI",
+        "대규모 언어모델"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "ai_agent",
+      "label": "AI 에이전트",
+      "kind": "industry_theme",
+      "primary_sector_id": "software",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "agentic AI"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "enterprise_saas",
+      "label": "기업용 SaaS",
+      "kind": "industry_theme",
+      "primary_sector_id": "software",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "SaaS"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "erp",
+      "label": "ERP·업무 소프트웨어",
+      "kind": "industry_theme",
+      "primary_sector_id": "software",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "ERP",
+        "CRM"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "ai_inference",
+      "label": "AI 추론",
+      "kind": "industry_theme",
+      "primary_sector_id": "software",
+      "possible_related_sector_ids": [
+        "semiconductor",
+        "datacenter"
+      ],
+      "aliases": [
+        "inference"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "sovereign_ai",
+      "label": "소버린 AI",
+      "kind": "industry_theme",
+      "primary_sector_id": "software",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "국가 AI",
+        "sovereign AI"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "quantum",
+      "label": "양자컴퓨팅",
+      "kind": "industry_theme",
+      "primary_sector_id": "software",
+      "possible_related_sector_ids": [
+        "semiconductor",
+        "security"
+      ],
+      "aliases": [
+        "양자컴퓨터",
+        "quantum computing"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "digital_twin",
+      "label": "디지털 트윈",
+      "kind": "industry_theme",
+      "primary_sector_id": "software",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "digital twin"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "it_integration",
+      "label": "시스템통합",
+      "kind": "industry_theme",
+      "primary_sector_id": "software",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "SI"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "data_analytics",
+      "label": "데이터 분석",
+      "kind": "industry_theme",
+      "primary_sector_id": "software",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "빅데이터"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "ai_development",
+      "label": "AI 개발 플랫폼",
+      "kind": "industry_theme",
+      "primary_sector_id": "software",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "MLOps"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "industrial_software",
+      "label": "산업용 소프트웨어",
+      "kind": "industry_theme",
+      "primary_sector_id": "software",
+      "possible_related_sector_ids": [
+        "robotics",
+        "machinery"
+      ],
+      "aliases": [
+        "CAD",
+        "CAE",
+        "PLM"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "ai_datacenter",
+      "label": "AI 데이터센터",
+      "kind": "industry_theme",
+      "primary_sector_id": "datacenter",
+      "possible_related_sector_ids": [
+        "semiconductor",
+        "network",
+        "power",
+        "machinery"
+      ],
+      "aliases": [
+        "AIDC",
+        "AI data center"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "cloud_infrastructure",
+      "label": "클라우드 인프라",
+      "kind": "industry_theme",
+      "primary_sector_id": "datacenter",
+      "possible_related_sector_ids": [
+        "software",
+        "network"
+      ],
+      "aliases": [
+        "IaaS",
+        "cloud infrastructure"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "server_hardware",
+      "label": "AI 서버",
+      "kind": "industry_theme",
+      "primary_sector_id": "datacenter",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "GPU 서버",
+        "server rack"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "liquid_cooling",
+      "label": "액체냉각",
+      "kind": "industry_theme",
+      "primary_sector_id": "datacenter",
+      "possible_related_sector_ids": [
+        "machinery"
+      ],
+      "aliases": [
+        "액침냉각",
+        "수랭",
+        "liquid cooling",
+        "immersion cooling"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "thermal_management",
+      "label": "열관리",
+      "kind": "industry_theme",
+      "primary_sector_id": "datacenter",
+      "possible_related_sector_ids": [
+        "machinery"
+      ],
+      "aliases": [
+        "냉각장치",
+        "칠러"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "ssd_storage",
+      "label": "기업용 SSD·스토리지",
+      "kind": "industry_theme",
+      "primary_sector_id": "datacenter",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "enterprise SSD",
+        "데이터 저장장치"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "dc_backup_power",
+      "label": "데이터센터 보조전원",
+      "kind": "industry_theme",
+      "primary_sector_id": "datacenter",
+      "possible_related_sector_ids": [
+        "power",
+        "battery"
+      ],
+      "aliases": [
+        "UPS",
+        "BBU"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "colo",
+      "label": "코로케이션",
+      "kind": "industry_theme",
+      "primary_sector_id": "datacenter",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "colocation"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "edge_dc",
+      "label": "엣지 데이터센터",
+      "kind": "industry_theme",
+      "primary_sector_id": "datacenter",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "edge data center"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "hyperscale",
+      "label": "하이퍼스케일 데이터센터",
+      "kind": "industry_theme",
+      "primary_sector_id": "datacenter",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "hyperscaler"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "pcb",
+      "label": "전자 PCB",
+      "kind": "industry_theme",
+      "primary_sector_id": "electronics",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "FPCB",
+        "인쇄회로기판",
+        "연성회로기판"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "mlcc",
+      "label": "MLCC",
+      "kind": "industry_theme",
+      "primary_sector_id": "electronics",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "적층세라믹콘덴서"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "oled",
+      "label": "OLED",
+      "kind": "industry_theme",
+      "primary_sector_id": "electronics",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "AMOLED",
+        "유기발광다이오드"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "microled",
+      "label": "마이크로LED",
+      "kind": "industry_theme",
+      "primary_sector_id": "electronics",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "Micro LED",
+        "미니LED"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "camera_module",
+      "label": "카메라 모듈",
+      "kind": "industry_theme",
+      "primary_sector_id": "electronics",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "이미지센서",
+        "카메라부품"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "foldable",
+      "label": "폴더블 기기",
+      "kind": "industry_theme",
+      "primary_sector_id": "electronics",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "폴더블폰"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "smart_glasses",
+      "label": "스마트글라스",
+      "kind": "industry_theme",
+      "primary_sector_id": "electronics",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "AR 글래스",
+        "스마트 안경"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "smartphone",
+      "label": "스마트폰",
+      "kind": "industry_theme",
+      "primary_sector_id": "electronics",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "갤럭시",
+        "아이폰 부품"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "consumer_appliance",
+      "label": "생활가전",
+      "kind": "industry_theme",
+      "primary_sector_id": "electronics",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "냉방가전",
+        "공기청정기"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "wearable",
+      "label": "웨어러블",
+      "kind": "industry_theme",
+      "primary_sector_id": "electronics",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "스마트워치"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "led",
+      "label": "LED 조명",
+      "kind": "industry_theme",
+      "primary_sector_id": "electronics",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "passive",
+      "label": "수동 전자부품",
+      "kind": "industry_theme",
+      "primary_sector_id": "electronics",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "커넥터",
+        "콘덴서"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "optical_comm",
+      "label": "광통신",
+      "kind": "industry_theme",
+      "primary_sector_id": "network",
+      "possible_related_sector_ids": [
+        "datacenter"
+      ],
+      "aliases": [
+        "광모듈",
+        "광트랜시버",
+        "optical transceiver"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "fiber",
+      "label": "광섬유",
+      "kind": "industry_theme",
+      "primary_sector_id": "network",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "광케이블",
+        "fiber optic"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "5g",
+      "label": "5G",
+      "kind": "industry_theme",
+      "primary_sector_id": "network",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "6g",
+      "label": "6G",
+      "kind": "industry_theme",
+      "primary_sector_id": "network",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "cpo",
+      "label": "광집적·CPO",
+      "kind": "industry_theme",
+      "primary_sector_id": "network",
+      "possible_related_sector_ids": [
+        "semiconductor",
+        "datacenter"
+      ],
+      "aliases": [
+        "공동패키징광학",
+        "co-packaged optics"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "network_switch",
+      "label": "네트워크 스위치",
+      "kind": "industry_theme",
+      "primary_sector_id": "network",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "이더넷 스위치",
+        "라우터"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "rf_devices",
+      "label": "RF 통신부품",
+      "kind": "industry_theme",
+      "primary_sector_id": "network",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "안테나",
+        "RF 필터"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "satellite_network",
+      "label": "위성 인터넷",
+      "kind": "industry_theme",
+      "primary_sector_id": "network",
+      "possible_related_sector_ids": [
+        "aerospace"
+      ],
+      "aliases": [
+        "저궤도 통신",
+        "LEO"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "private_network",
+      "label": "기업용 전용망",
+      "kind": "industry_theme",
+      "primary_sector_id": "network",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "private 5G"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "cmmc",
+      "label": "국방 사이버보안 인증",
+      "kind": "industry_theme",
+      "primary_sector_id": "security",
+      "possible_related_sector_ids": [
+        "defense",
+        "business_services"
+      ],
+      "aliases": [
+        "CMMC",
+        "Cybersecurity Maturity Model Certification"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "endpoint",
+      "label": "엔드포인트 보안",
+      "kind": "industry_theme",
+      "primary_sector_id": "security",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "EDR",
+        "XDR"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "cloud_sec",
+      "label": "클라우드 보안",
+      "kind": "industry_theme",
+      "primary_sector_id": "security",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "cloud security"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "zero_trust",
+      "label": "제로트러스트",
+      "kind": "industry_theme",
+      "primary_sector_id": "security",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "zero trust"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "identity",
+      "label": "인증·접근관리",
+      "kind": "industry_theme",
+      "primary_sector_id": "security",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "IAM",
+        "MFA",
+        "생체인증"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "pqc",
+      "label": "양자내성암호",
+      "kind": "industry_theme",
+      "primary_sector_id": "security",
+      "possible_related_sector_ids": [
+        "software"
+      ],
+      "aliases": [
+        "PQC",
+        "post-quantum cryptography"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "data_security",
+      "label": "데이터 보안",
+      "kind": "industry_theme",
+      "primary_sector_id": "security",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "DLP",
+        "암호화"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "deepfake",
+      "label": "딥페이크 탐지",
+      "kind": "industry_theme",
+      "primary_sector_id": "security",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "딥페이크 방지"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "industrial_sec",
+      "label": "산업제어 보안",
+      "kind": "industry_theme",
+      "primary_sector_id": "security",
+      "possible_related_sector_ids": [
+        "robotics",
+        "power"
+      ],
+      "aliases": [
+        "OT 보안",
+        "ICS 보안"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "security_response",
+      "label": "사이버 침해 대응",
+      "kind": "industry_theme",
+      "primary_sector_id": "security",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "랜섬웨어",
+        "정보유출"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "search",
+      "label": "검색·포털",
+      "kind": "industry_theme",
+      "primary_sector_id": "internet",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "검색엔진"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "social",
+      "label": "SNS",
+      "kind": "industry_theme",
+      "primary_sector_id": "internet",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "소셜미디어"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "adtech",
+      "label": "디지털 광고기술",
+      "kind": "industry_theme",
+      "primary_sector_id": "internet",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "애드테크"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "creator",
+      "label": "크리에이터 플랫폼",
+      "kind": "industry_theme",
+      "primary_sector_id": "internet",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "크리에이터 경제"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "platform_regulation",
+      "label": "플랫폼 규제",
+      "kind": "industry_theme",
+      "primary_sector_id": "internet",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "디지털시장법",
+        "DMA"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "online_subscription",
+      "label": "온라인 구독",
+      "kind": "industry_theme",
+      "primary_sector_id": "internet",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "marketplace",
+      "label": "온라인 중개 플랫폼",
+      "kind": "industry_theme",
+      "primary_sector_id": "internet",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "ev",
+      "label": "전기차",
+      "kind": "industry_theme",
+      "primary_sector_id": "automotive",
+      "possible_related_sector_ids": [
+        "battery",
+        "power"
+      ],
+      "aliases": [
+        "BEV"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "hybrid",
+      "label": "하이브리드차",
+      "kind": "industry_theme",
+      "primary_sector_id": "automotive",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "HEV",
+        "PHEV"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "autonomous",
+      "label": "자율주행",
+      "kind": "industry_theme",
+      "primary_sector_id": "automotive",
+      "possible_related_sector_ids": [
+        "semiconductor",
+        "software"
+      ],
+      "aliases": [
+        "FSD",
+        "self-driving",
+        "ADAS",
+        "주행보조"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "robotaxi",
+      "label": "로보택시",
+      "kind": "industry_theme",
+      "primary_sector_id": "automotive",
+      "possible_related_sector_ids": [
+        "software"
+      ],
+      "aliases": [
+        "robotaxi"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "sdv",
+      "label": "소프트웨어 정의 차량",
+      "kind": "industry_theme",
+      "primary_sector_id": "automotive",
+      "possible_related_sector_ids": [
+        "software"
+      ],
+      "aliases": [
+        "SDV"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "vehicle_electronics",
+      "label": "자동차 전장",
+      "kind": "industry_theme",
+      "primary_sector_id": "automotive",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "전장부품"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "vehicle_sensor",
+      "label": "차량 센서",
+      "kind": "industry_theme",
+      "primary_sector_id": "automotive",
+      "possible_related_sector_ids": [
+        "electronics",
+        "semiconductor"
+      ],
+      "aliases": [
+        "라이다",
+        "LiDAR",
+        "차량용 레이더"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "lightweight",
+      "label": "차량 경량화",
+      "kind": "industry_theme",
+      "primary_sector_id": "automotive",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "ev_charging",
+      "label": "전기차 충전",
+      "kind": "industry_theme",
+      "primary_sector_id": "automotive",
+      "possible_related_sector_ids": [
+        "power"
+      ],
+      "aliases": [
+        "충전소",
+        "급속충전"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "hydrogen_car",
+      "label": "수소차",
+      "kind": "industry_theme",
+      "primary_sector_id": "automotive",
+      "possible_related_sector_ids": [
+        "renewables"
+      ],
+      "aliases": [
+        "FCEV"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "auto_parts",
+      "label": "자동차 부품",
+      "kind": "industry_theme",
+      "primary_sector_id": "automotive",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "샤시",
+        "섀시",
+        "파워트레인"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "tires",
+      "label": "타이어",
+      "kind": "industry_theme",
+      "primary_sector_id": "automotive",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "battery_cell",
+      "label": "배터리 셀",
+      "kind": "industry_theme",
+      "primary_sector_id": "battery",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "셀 제조"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "lfp",
+      "label": "LFP 배터리",
+      "kind": "industry_theme",
+      "primary_sector_id": "battery",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "인산철"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "solid_state",
+      "label": "전고체 배터리",
+      "kind": "industry_theme",
+      "primary_sector_id": "battery",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "solid-state battery"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "sodium_ion",
+      "label": "나트륨이온 배터리",
+      "kind": "industry_theme",
+      "primary_sector_id": "battery",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "소듐이온"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "cathode",
+      "label": "양극재",
+      "kind": "industry_theme",
+      "primary_sector_id": "battery",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "NCM",
+        "NCA"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "anode",
+      "label": "음극재",
+      "kind": "industry_theme",
+      "primary_sector_id": "battery",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "흑연",
+        "실리콘음극재"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "separator",
+      "label": "분리막",
+      "kind": "industry_theme",
+      "primary_sector_id": "battery",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "electrolyte",
+      "label": "전해질·전해액",
+      "kind": "industry_theme",
+      "primary_sector_id": "battery",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "cell_equipment",
+      "label": "배터리 생산장비",
+      "kind": "industry_theme",
+      "primary_sector_id": "battery",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "pack_bms",
+      "label": "배터리팩·관리시스템",
+      "kind": "industry_theme",
+      "primary_sector_id": "battery",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "BMS"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "battery_recycling",
+      "label": "폐배터리 재활용",
+      "kind": "industry_theme",
+      "primary_sector_id": "battery",
+      "possible_related_sector_ids": [
+        "environment",
+        "metals"
+      ],
+      "aliases": [
+        "배터리 리사이클링"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "humanoid",
+      "label": "휴머노이드",
+      "kind": "industry_theme",
+      "primary_sector_id": "robotics",
+      "possible_related_sector_ids": [
+        "software",
+        "electronics",
+        "machinery"
+      ],
+      "aliases": [
+        "인간형 로봇"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "physical_ai",
+      "label": "피지컬 AI",
+      "kind": "industry_theme",
+      "primary_sector_id": "robotics",
+      "possible_related_sector_ids": [
+        "software",
+        "semiconductor"
+      ],
+      "aliases": [
+        "physical AI",
+        "embodied AI"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "industrial_robot",
+      "label": "산업용 로봇",
+      "kind": "industry_theme",
+      "primary_sector_id": "robotics",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "collaborative_robot",
+      "label": "협동로봇",
+      "kind": "industry_theme",
+      "primary_sector_id": "robotics",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "cobot"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "robot_drive",
+      "label": "로봇 구동부",
+      "kind": "industry_theme",
+      "primary_sector_id": "robotics",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "감속기",
+        "액추에이터",
+        "서보모터"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "robot_sensing",
+      "label": "로봇 센서",
+      "kind": "industry_theme",
+      "primary_sector_id": "robotics",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "머신비전",
+        "촉각센서"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "factory_automation",
+      "label": "스마트팩토리",
+      "kind": "industry_theme",
+      "primary_sector_id": "robotics",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "공장자동화"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "warehouse_robot",
+      "label": "물류 로봇",
+      "kind": "industry_theme",
+      "primary_sector_id": "robotics",
+      "possible_related_sector_ids": [
+        "transport"
+      ],
+      "aliases": [
+        "AMR",
+        "AGV"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "service_robot",
+      "label": "서비스 로봇",
+      "kind": "industry_theme",
+      "primary_sector_id": "robotics",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "robot_component",
+      "label": "로봇 부품",
+      "kind": "industry_theme",
+      "primary_sector_id": "robotics",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "construction_machine",
+      "label": "건설기계",
+      "kind": "industry_theme",
+      "primary_sector_id": "machinery",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "굴삭기"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "machine_tool",
+      "label": "공작기계",
+      "kind": "industry_theme",
+      "primary_sector_id": "machinery",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "CNC"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "valve",
+      "label": "밸브",
+      "kind": "industry_theme",
+      "primary_sector_id": "machinery",
+      "possible_related_sector_ids": [
+        "construction",
+        "oil_gas"
+      ],
+      "aliases": [
+        "valve"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "fitting",
+      "label": "산업용 피팅",
+      "kind": "industry_theme",
+      "primary_sector_id": "machinery",
+      "possible_related_sector_ids": [
+        "construction",
+        "oil_gas"
+      ],
+      "aliases": [
+        "관이음쇠",
+        "pipe fittings"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "compressor",
+      "label": "압축기·펌프",
+      "kind": "industry_theme",
+      "primary_sector_id": "machinery",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "compressor",
+        "pump"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "hvac",
+      "label": "산업용 공조",
+      "kind": "industry_theme",
+      "primary_sector_id": "machinery",
+      "possible_related_sector_ids": [
+        "datacenter"
+      ],
+      "aliases": [
+        "HVAC"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "metal_parts",
+      "label": "정밀금속부품",
+      "kind": "industry_theme",
+      "primary_sector_id": "machinery",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "금형",
+        "금속분말사출",
+        "MIM"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "additive_mfg",
+      "label": "적층제조",
+      "kind": "industry_theme",
+      "primary_sector_id": "machinery",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "3D프린팅"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "industrial_mro",
+      "label": "산업설비 정비",
+      "kind": "industry_theme",
+      "primary_sector_id": "machinery",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "MRO"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "gas_pipeline",
+      "label": "가스관",
+      "kind": "industry_theme",
+      "primary_sector_id": "construction",
+      "possible_related_sector_ids": [
+        "oil_gas",
+        "metals",
+        "machinery"
+      ],
+      "aliases": [
+        "송가스관",
+        "천연가스 파이프라인",
+        "gas pipeline"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "rail",
+      "label": "철도",
+      "kind": "industry_theme",
+      "primary_sector_id": "construction",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "고속철도",
+        "철도 연결"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "plant_epc",
+      "label": "플랜트 건설",
+      "kind": "industry_theme",
+      "primary_sector_id": "construction",
+      "possible_related_sector_ids": [
+        "oil_gas",
+        "power",
+        "nuclear"
+      ],
+      "aliases": [
+        "EPC"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "housing",
+      "label": "주택 건설",
+      "kind": "industry_theme",
+      "primary_sector_id": "construction",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "아파트 분양"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "overseas_construction",
+      "label": "해외 건설",
+      "kind": "industry_theme",
+      "primary_sector_id": "construction",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "cement",
+      "label": "시멘트·레미콘",
+      "kind": "industry_theme",
+      "primary_sector_id": "construction",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "시멘트"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "road",
+      "label": "도로·교량",
+      "kind": "industry_theme",
+      "primary_sector_id": "construction",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "port_build",
+      "label": "항만·물류시설 건설",
+      "kind": "industry_theme",
+      "primary_sector_id": "construction",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "reconstruction",
+      "label": "전후 재건",
+      "kind": "industry_theme",
+      "primary_sector_id": "construction",
+      "possible_related_sector_ids": [
+        "machinery",
+        "metals",
+        "power"
+      ],
+      "aliases": [
+        "재건사업"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "industrial_park",
+      "label": "산업단지·공장 건설",
+      "kind": "industry_theme",
+      "primary_sector_id": "construction",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "산업클러스터"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "lng_carrier",
+      "label": "LNG 운반선",
+      "kind": "industry_theme",
+      "primary_sector_id": "shipbuilding",
+      "possible_related_sector_ids": [
+        "oil_gas",
+        "transport"
+      ],
+      "aliases": [
+        "LNG선",
+        "LNG carrier"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "ship_mro",
+      "label": "선박 MRO",
+      "kind": "industry_theme",
+      "primary_sector_id": "shipbuilding",
+      "possible_related_sector_ids": [
+        "defense"
+      ],
+      "aliases": [
+        "함정 정비",
+        "선박 유지보수"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "ship_parts",
+      "label": "조선 기자재",
+      "kind": "industry_theme",
+      "primary_sector_id": "shipbuilding",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "선박부품"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "marine_plant",
+      "label": "해양플랜트",
+      "kind": "industry_theme",
+      "primary_sector_id": "shipbuilding",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "해양 시추설비"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "eco_ship",
+      "label": "친환경 선박",
+      "kind": "industry_theme",
+      "primary_sector_id": "shipbuilding",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "메탄올 추진",
+        "암모니아 추진"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "lng_insulation",
+      "label": "LNG 보냉재",
+      "kind": "industry_theme",
+      "primary_sector_id": "shipbuilding",
+      "possible_related_sector_ids": [
+        "chemicals",
+        "oil_gas"
+      ],
+      "aliases": [
+        "극저온 단열",
+        "보냉재"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "naval_ship",
+      "label": "군함·특수선",
+      "kind": "industry_theme",
+      "primary_sector_id": "shipbuilding",
+      "possible_related_sector_ids": [
+        "defense"
+      ],
+      "aliases": [
+        "함정"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "launch",
+      "label": "우주 발사체",
+      "kind": "industry_theme",
+      "primary_sector_id": "aerospace",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "로켓",
+        "launch vehicle"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "satellite",
+      "label": "인공위성",
+      "kind": "industry_theme",
+      "primary_sector_id": "aerospace",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "satellite"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "space_services",
+      "label": "우주 서비스",
+      "kind": "industry_theme",
+      "primary_sector_id": "aerospace",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "우주 데이터",
+        "궤도 서비스"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "space_reuse",
+      "label": "재사용 발사체",
+      "kind": "industry_theme",
+      "primary_sector_id": "aerospace",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "aircraft",
+      "label": "민간 항공기",
+      "kind": "industry_theme",
+      "primary_sector_id": "aerospace",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "여객기",
+        "항공기 제조"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "aircraft_parts",
+      "label": "항공 부품",
+      "kind": "industry_theme",
+      "primary_sector_id": "aerospace",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "항공 엔진"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "uam",
+      "label": "도심항공모빌리티",
+      "kind": "industry_theme",
+      "primary_sector_id": "aerospace",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "UAM",
+        "eVTOL"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "space_station",
+      "label": "우주정거장",
+      "kind": "industry_theme",
+      "primary_sector_id": "aerospace",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "defense_export",
+      "label": "방산 수출",
+      "kind": "industry_theme",
+      "primary_sector_id": "defense",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "defense_electronics",
+      "label": "방산 전자",
+      "kind": "industry_theme",
+      "primary_sector_id": "defense",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "군용 통신장비"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "military_drone",
+      "label": "군용 무인기",
+      "kind": "industry_theme",
+      "primary_sector_id": "defense",
+      "possible_related_sector_ids": [
+        "robotics",
+        "aerospace"
+      ],
+      "aliases": [
+        "군용 드론"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "defense_mro",
+      "label": "군수 정비",
+      "kind": "industry_theme",
+      "primary_sector_id": "defense",
+      "possible_related_sector_ids": [
+        "shipbuilding",
+        "aerospace"
+      ],
+      "aliases": [
+        "방산 MRO"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "air_defense",
+      "label": "방공 시스템",
+      "kind": "industry_theme",
+      "primary_sector_id": "defense",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "military_supply",
+      "label": "국방 공급망",
+      "kind": "industry_theme",
+      "primary_sector_id": "defense",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "군수 공급망"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "defense_space",
+      "label": "국방 우주",
+      "kind": "industry_theme",
+      "primary_sector_id": "defense",
+      "possible_related_sector_ids": [
+        "aerospace"
+      ],
+      "aliases": [
+        "정찰위성"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "grid",
+      "label": "전력망·스마트그리드",
+      "kind": "industry_theme",
+      "primary_sector_id": "power",
+      "possible_related_sector_ids": [
+        "renewables"
+      ],
+      "aliases": [
+        "smart grid"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "transformer",
+      "label": "변압기",
+      "kind": "industry_theme",
+      "primary_sector_id": "power",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "초고압변압기"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "power_cable",
+      "label": "전력 케이블",
+      "kind": "industry_theme",
+      "primary_sector_id": "power",
+      "possible_related_sector_ids": [
+        "metals"
+      ],
+      "aliases": [
+        "전선",
+        "해저케이블"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "ess",
+      "label": "ESS",
+      "kind": "industry_theme",
+      "primary_sector_id": "power",
+      "possible_related_sector_ids": [
+        "battery",
+        "renewables"
+      ],
+      "aliases": [
+        "에너지저장장치",
+        "energy storage"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "gas_turbine",
+      "label": "가스터빈",
+      "kind": "industry_theme",
+      "primary_sector_id": "power",
+      "possible_related_sector_ids": [
+        "oil_gas",
+        "machinery"
+      ],
+      "aliases": [
+        "gas turbine"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "power_switch",
+      "label": "개폐기·차단기",
+      "kind": "industry_theme",
+      "primary_sector_id": "power",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "스위치기어"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "hvdc",
+      "label": "직류송전",
+      "kind": "industry_theme",
+      "primary_sector_id": "power",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "HVDC"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "electric_utility",
+      "label": "전력 유틸리티",
+      "kind": "industry_theme",
+      "primary_sector_id": "power",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "전력회사"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "distributed_power",
+      "label": "분산발전",
+      "kind": "industry_theme",
+      "primary_sector_id": "power",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "마이크로그리드"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "generator",
+      "label": "발전기·엔진",
+      "kind": "industry_theme",
+      "primary_sector_id": "power",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "smr",
+      "label": "소형모듈원자로",
+      "kind": "industry_theme",
+      "primary_sector_id": "nuclear",
+      "possible_related_sector_ids": [
+        "power",
+        "construction"
+      ],
+      "aliases": [
+        "SMR"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "large_reactor",
+      "label": "대형원전",
+      "kind": "industry_theme",
+      "primary_sector_id": "nuclear",
+      "possible_related_sector_ids": [
+        "power",
+        "construction"
+      ],
+      "aliases": [
+        "원전 수출"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "uranium",
+      "label": "원전 연료·우라늄",
+      "kind": "industry_theme",
+      "primary_sector_id": "nuclear",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "우라늄",
+        "핵연료"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "reactor_parts",
+      "label": "원전 기자재",
+      "kind": "industry_theme",
+      "primary_sector_id": "nuclear",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "reactor_maintenance",
+      "label": "원전 정비",
+      "kind": "industry_theme",
+      "primary_sector_id": "nuclear",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "decommission",
+      "label": "원전 해체",
+      "kind": "industry_theme",
+      "primary_sector_id": "nuclear",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "fusion",
+      "label": "핵융합",
+      "kind": "industry_theme",
+      "primary_sector_id": "nuclear",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "oil",
+      "label": "원유",
+      "kind": "industry_theme",
+      "primary_sector_id": "oil_gas",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "WTI",
+        "브렌트"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "gas",
+      "label": "천연가스",
+      "kind": "industry_theme",
+      "primary_sector_id": "oil_gas",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "natural gas"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "lng",
+      "label": "LNG",
+      "kind": "industry_theme",
+      "primary_sector_id": "oil_gas",
+      "possible_related_sector_ids": [
+        "shipbuilding",
+        "construction",
+        "metals",
+        "machinery"
+      ],
+      "aliases": [
+        "액화천연가스"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "refining",
+      "label": "정유",
+      "kind": "industry_theme",
+      "primary_sector_id": "oil_gas",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "정제마진"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "shale",
+      "label": "셰일가스·셰일오일",
+      "kind": "industry_theme",
+      "primary_sector_id": "oil_gas",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "oilfield_service",
+      "label": "유전 서비스",
+      "kind": "industry_theme",
+      "primary_sector_id": "oil_gas",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "시추"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "gas_distribution",
+      "label": "도시가스",
+      "kind": "industry_theme",
+      "primary_sector_id": "oil_gas",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "lpg",
+      "label": "LPG",
+      "kind": "industry_theme",
+      "primary_sector_id": "oil_gas",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "액화석유가스"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "lng_terminal",
+      "label": "LNG 터미널",
+      "kind": "industry_theme",
+      "primary_sector_id": "oil_gas",
+      "possible_related_sector_ids": [
+        "construction",
+        "machinery"
+      ],
+      "aliases": [
+        "액화시설",
+        "재기화시설"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "solar",
+      "label": "태양광",
+      "kind": "industry_theme",
+      "primary_sector_id": "renewables",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "태양전지",
+        "폴리실리콘"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "perovskite",
+      "label": "페로브스카이트",
+      "kind": "industry_theme",
+      "primary_sector_id": "renewables",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "wind",
+      "label": "풍력",
+      "kind": "industry_theme",
+      "primary_sector_id": "renewables",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "풍력발전",
+        "해상풍력"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "hydrogen",
+      "label": "수소",
+      "kind": "industry_theme",
+      "primary_sector_id": "renewables",
+      "possible_related_sector_ids": [
+        "chemicals",
+        "power"
+      ],
+      "aliases": [
+        "그린수소",
+        "수전해"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "fuel_cell",
+      "label": "연료전지",
+      "kind": "industry_theme",
+      "primary_sector_id": "renewables",
+      "possible_related_sector_ids": [
+        "power",
+        "automotive"
+      ],
+      "aliases": [
+        "SOFC",
+        "고체산화물연료전지"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "biofuel",
+      "label": "바이오연료",
+      "kind": "industry_theme",
+      "primary_sector_id": "renewables",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "바이오디젤",
+        "에탄올"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "hydro",
+      "label": "수력발전",
+      "kind": "industry_theme",
+      "primary_sector_id": "renewables",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "renewable_grid",
+      "label": "재생에너지 연계설비",
+      "kind": "industry_theme",
+      "primary_sector_id": "renewables",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "steel_pipe",
+      "label": "강관",
+      "kind": "industry_theme",
+      "primary_sector_id": "metals",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "steel pipe",
+        "강관업체"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "steel_sheet",
+      "label": "강판",
+      "kind": "industry_theme",
+      "primary_sector_id": "metals",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "열연",
+        "냉연"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "steel",
+      "label": "철강",
+      "kind": "industry_theme",
+      "primary_sector_id": "metals",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "제철",
+        "철강 중소형"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "copper",
+      "label": "구리",
+      "kind": "industry_theme",
+      "primary_sector_id": "metals",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "동",
+        "copper"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "aluminum",
+      "label": "알루미늄",
+      "kind": "industry_theme",
+      "primary_sector_id": "metals",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "rare_earth",
+      "label": "희토류",
+      "kind": "industry_theme",
+      "primary_sector_id": "metals",
+      "possible_related_sector_ids": [
+        "electronics",
+        "defense",
+        "automotive"
+      ],
+      "aliases": [
+        "rare earth"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "critical_minerals",
+      "label": "핵심광물",
+      "kind": "industry_theme",
+      "primary_sector_id": "metals",
+      "possible_related_sector_ids": [
+        "battery",
+        "semiconductor",
+        "defense"
+      ],
+      "aliases": [
+        "critical minerals"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "lithium",
+      "label": "리튬",
+      "kind": "industry_theme",
+      "primary_sector_id": "metals",
+      "possible_related_sector_ids": [
+        "battery"
+      ],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "nickel",
+      "label": "니켈",
+      "kind": "industry_theme",
+      "primary_sector_id": "metals",
+      "possible_related_sector_ids": [
+        "battery"
+      ],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "precious_metals",
+      "label": "귀금속 채굴",
+      "kind": "industry_theme",
+      "primary_sector_id": "metals",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "금광",
+        "은광"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "alloy",
+      "label": "특수합금",
+      "kind": "industry_theme",
+      "primary_sector_id": "metals",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "합금철"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "magnet",
+      "label": "영구자석",
+      "kind": "industry_theme",
+      "primary_sector_id": "metals",
+      "possible_related_sector_ids": [
+        "robotics",
+        "automotive"
+      ],
+      "aliases": [
+        "희토류 자석"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "petrochemical",
+      "label": "석유화학",
+      "kind": "industry_theme",
+      "primary_sector_id": "chemicals",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "나프타"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "specialty_chemical",
+      "label": "정밀화학",
+      "kind": "industry_theme",
+      "primary_sector_id": "chemicals",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "industrial_gas",
+      "label": "산업가스",
+      "kind": "industry_theme",
+      "primary_sector_id": "chemicals",
+      "possible_related_sector_ids": [
+        "semiconductor"
+      ],
+      "aliases": [
+        "특수가스"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "carbon_fiber",
+      "label": "탄소섬유",
+      "kind": "industry_theme",
+      "primary_sector_id": "chemicals",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "graphene",
+      "label": "그래핀",
+      "kind": "industry_theme",
+      "primary_sector_id": "chemicals",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "cnt",
+      "label": "탄소나노튜브",
+      "kind": "industry_theme",
+      "primary_sector_id": "chemicals",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "CNT"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "engineering_plastic",
+      "label": "엔지니어링 플라스틱",
+      "kind": "industry_theme",
+      "primary_sector_id": "chemicals",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "synthetic_rubber",
+      "label": "합성고무",
+      "kind": "industry_theme",
+      "primary_sector_id": "chemicals",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "paper_packaging",
+      "label": "제지·포장재",
+      "kind": "industry_theme",
+      "primary_sector_id": "chemicals",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "골판지"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "coatings",
+      "label": "도료·접착제",
+      "kind": "industry_theme",
+      "primary_sector_id": "chemicals",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "페인트"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "advanced_ceramics",
+      "label": "첨단 세라믹",
+      "kind": "industry_theme",
+      "primary_sector_id": "chemicals",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "superconductor",
+      "label": "초전도 소재",
+      "kind": "industry_theme",
+      "primary_sector_id": "chemicals",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "초전도체"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "waste",
+      "label": "폐기물 처리",
+      "kind": "industry_theme",
+      "primary_sector_id": "environment",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "소각",
+        "매립"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "water",
+      "label": "수처리·수자원",
+      "kind": "industry_theme",
+      "primary_sector_id": "environment",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "정수",
+        "폐수"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "carbon_capture",
+      "label": "탄소포집",
+      "kind": "industry_theme",
+      "primary_sector_id": "environment",
+      "possible_related_sector_ids": [
+        "oil_gas",
+        "chemicals"
+      ],
+      "aliases": [
+        "CCUS",
+        "CCS"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "carbon_market",
+      "label": "탄소배출권",
+      "kind": "industry_theme",
+      "primary_sector_id": "environment",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "탄소배출권 거래"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "plastic_recycling",
+      "label": "플라스틱 재활용",
+      "kind": "industry_theme",
+      "primary_sector_id": "environment",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "air_pollution",
+      "label": "대기오염 저감",
+      "kind": "industry_theme",
+      "primary_sector_id": "environment",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "미세먼지"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "disaster_equipment",
+      "label": "재난 대응 설비",
+      "kind": "industry_theme",
+      "primary_sector_id": "environment",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "water_desalination",
+      "label": "해수담수화",
+      "kind": "industry_theme",
+      "primary_sector_id": "environment",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "obesity",
+      "label": "비만치료제",
+      "kind": "industry_theme",
+      "primary_sector_id": "biopharma",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "GLP-1",
+        "GIP"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "oncology",
+      "label": "항암제",
+      "kind": "industry_theme",
+      "primary_sector_id": "biopharma",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "면역항암제"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "adc",
+      "label": "ADC",
+      "kind": "industry_theme",
+      "primary_sector_id": "biopharma",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "항체약물접합체"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "cell_gene",
+      "label": "세포·유전자 치료",
+      "kind": "industry_theme",
+      "primary_sector_id": "biopharma",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "CAR-T",
+        "유전자치료"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "cdmo",
+      "label": "CDMO",
+      "kind": "industry_theme",
+      "primary_sector_id": "biopharma",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "위탁개발생산",
+        "CMO"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "biosimilar",
+      "label": "바이오시밀러",
+      "kind": "industry_theme",
+      "primary_sector_id": "biopharma",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "vaccine",
+      "label": "백신",
+      "kind": "industry_theme",
+      "primary_sector_id": "biopharma",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "mRNA"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "stem_cell",
+      "label": "줄기세포",
+      "kind": "industry_theme",
+      "primary_sector_id": "biopharma",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "rare_disease",
+      "label": "희귀질환 치료",
+      "kind": "industry_theme",
+      "primary_sector_id": "biopharma",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "alzheimer",
+      "label": "치매 치료",
+      "kind": "industry_theme",
+      "primary_sector_id": "biopharma",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "알츠하이머"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "ai_drug",
+      "label": "AI 신약개발",
+      "kind": "industry_theme",
+      "primary_sector_id": "biopharma",
+      "possible_related_sector_ids": [
+        "software"
+      ],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "genomics",
+      "label": "유전체 분석",
+      "kind": "industry_theme",
+      "primary_sector_id": "biopharma",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "유전자 분석"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "drug_license",
+      "label": "신약 기술이전",
+      "kind": "industry_theme",
+      "primary_sector_id": "biopharma",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "라이선스아웃"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "radiopharma",
+      "label": "방사성의약품",
+      "kind": "industry_theme",
+      "primary_sector_id": "biopharma",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "drug_delivery",
+      "label": "약물전달",
+      "kind": "industry_theme",
+      "primary_sector_id": "biopharma",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "DDS"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "med_ai",
+      "label": "의료 AI",
+      "kind": "industry_theme",
+      "primary_sector_id": "healthcare",
+      "possible_related_sector_ids": [
+        "software"
+      ],
+      "aliases": [
+        "AI 진단"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "diagnostics",
+      "label": "진단키트",
+      "kind": "industry_theme",
+      "primary_sector_id": "healthcare",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "체외진단"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "telehealth",
+      "label": "원격의료",
+      "kind": "industry_theme",
+      "primary_sector_id": "healthcare",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "비대면진료"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "medical_device",
+      "label": "의료기기",
+      "kind": "industry_theme",
+      "primary_sector_id": "healthcare",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "dental",
+      "label": "치과 의료",
+      "kind": "industry_theme",
+      "primary_sector_id": "healthcare",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "임플란트"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "surgical_robot",
+      "label": "수술로봇",
+      "kind": "industry_theme",
+      "primary_sector_id": "healthcare",
+      "possible_related_sector_ids": [
+        "robotics"
+      ],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "rehab",
+      "label": "재활의료",
+      "kind": "industry_theme",
+      "primary_sector_id": "healthcare",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "재활로봇"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "aesthetic",
+      "label": "미용 의료",
+      "kind": "industry_theme",
+      "primary_sector_id": "healthcare",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "미용기기",
+        "보톡스 시술"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "health_data",
+      "label": "의료 데이터",
+      "kind": "industry_theme",
+      "primary_sector_id": "healthcare",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "hospital",
+      "label": "병원·의료서비스",
+      "kind": "industry_theme",
+      "primary_sector_id": "healthcare",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "bank",
+      "label": "은행",
+      "kind": "industry_theme",
+      "primary_sector_id": "finance",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "brokerage",
+      "label": "증권사",
+      "kind": "industry_theme",
+      "primary_sector_id": "finance",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "insurance",
+      "label": "보험",
+      "kind": "industry_theme",
+      "primary_sector_id": "finance",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "생명보험",
+        "손해보험"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "asset_mgmt",
+      "label": "자산운용",
+      "kind": "industry_theme",
+      "primary_sector_id": "finance",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "fintech",
+      "label": "핀테크",
+      "kind": "industry_theme",
+      "primary_sector_id": "finance",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "payment",
+      "label": "전자결제",
+      "kind": "industry_theme",
+      "primary_sector_id": "finance",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "PG",
+        "간편결제"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "local_currency",
+      "label": "지역화폐",
+      "kind": "industry_theme",
+      "primary_sector_id": "finance",
+      "possible_related_sector_ids": [
+        "retail"
+      ],
+      "aliases": [
+        "지역사랑상품권",
+        "온누리상품권"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "mydata",
+      "label": "마이데이터",
+      "kind": "industry_theme",
+      "primary_sector_id": "finance",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "venture",
+      "label": "벤처투자",
+      "kind": "industry_theme",
+      "primary_sector_id": "finance",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "창투사"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "financial_infra",
+      "label": "금융 인프라",
+      "kind": "industry_theme",
+      "primary_sector_id": "finance",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "금융 IT"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "bitcoin",
+      "label": "비트코인",
+      "kind": "industry_theme",
+      "primary_sector_id": "digital_assets",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "BTC"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "ethereum",
+      "label": "이더리움",
+      "kind": "industry_theme",
+      "primary_sector_id": "digital_assets",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "ETH"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "stablecoin",
+      "label": "스테이블코인",
+      "kind": "industry_theme",
+      "primary_sector_id": "digital_assets",
+      "possible_related_sector_ids": [
+        "finance"
+      ],
+      "aliases": [
+        "USDC",
+        "USDT"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "sto",
+      "label": "토큰증권",
+      "kind": "industry_theme",
+      "primary_sector_id": "digital_assets",
+      "possible_related_sector_ids": [
+        "finance"
+      ],
+      "aliases": [
+        "STO",
+        "RWA"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "crypto_exchange",
+      "label": "디지털자산 거래소",
+      "kind": "industry_theme",
+      "primary_sector_id": "digital_assets",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "가상자산 거래소"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "crypto_mining",
+      "label": "가상자산 채굴",
+      "kind": "industry_theme",
+      "primary_sector_id": "digital_assets",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "blockchain",
+      "label": "블록체인",
+      "kind": "industry_theme",
+      "primary_sector_id": "digital_assets",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "custody",
+      "label": "디지털자산 수탁",
+      "kind": "industry_theme",
+      "primary_sector_id": "digital_assets",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "cbdc",
+      "label": "CBDC",
+      "kind": "industry_theme",
+      "primary_sector_id": "digital_assets",
+      "possible_related_sector_ids": [
+        "finance"
+      ],
+      "aliases": [
+        "중앙은행 디지털화폐"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "food",
+      "label": "가공식품",
+      "kind": "industry_theme",
+      "primary_sector_id": "food_agri",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "라면",
+        "제과"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "beverage",
+      "label": "음료·주류",
+      "kind": "industry_theme",
+      "primary_sector_id": "food_agri",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "k_food",
+      "label": "K푸드",
+      "kind": "industry_theme",
+      "primary_sector_id": "food_agri",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "grain",
+      "label": "곡물",
+      "kind": "industry_theme",
+      "primary_sector_id": "food_agri",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "밀",
+        "옥수수",
+        "대두"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "fertilizer",
+      "label": "비료",
+      "kind": "industry_theme",
+      "primary_sector_id": "food_agri",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "요소비료"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "feed",
+      "label": "사료",
+      "kind": "industry_theme",
+      "primary_sector_id": "food_agri",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "livestock",
+      "label": "축산·육계",
+      "kind": "industry_theme",
+      "primary_sector_id": "food_agri",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "돼지고기",
+        "닭고기"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "fishery",
+      "label": "수산물",
+      "kind": "industry_theme",
+      "primary_sector_id": "food_agri",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "smart_farm",
+      "label": "스마트팜",
+      "kind": "industry_theme",
+      "primary_sector_id": "food_agri",
+      "possible_related_sector_ids": [
+        "robotics"
+      ],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "agri_machine",
+      "label": "농기계",
+      "kind": "industry_theme",
+      "primary_sector_id": "food_agri",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "food_safety",
+      "label": "식품안전",
+      "kind": "industry_theme",
+      "primary_sector_id": "food_agri",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "animal_health",
+      "label": "동물 방역",
+      "kind": "industry_theme",
+      "primary_sector_id": "food_agri",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "조류독감",
+        "동물백신"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "beauty",
+      "label": "화장품",
+      "kind": "industry_theme",
+      "primary_sector_id": "consumer",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "K뷰티"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "beauty_odm",
+      "label": "화장품 ODM",
+      "kind": "industry_theme",
+      "primary_sector_id": "consumer",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "화장품 위탁생산"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "apparel",
+      "label": "패션·의류",
+      "kind": "industry_theme",
+      "primary_sector_id": "consumer",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "섬유의류"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "luxury",
+      "label": "명품",
+      "kind": "industry_theme",
+      "primary_sector_id": "consumer",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "personal_care",
+      "label": "생활용품",
+      "kind": "industry_theme",
+      "primary_sector_id": "consumer",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "위생용품"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "furniture",
+      "label": "가구·인테리어",
+      "kind": "industry_theme",
+      "primary_sector_id": "consumer",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "suppl",
+      "label": "건강기능식품",
+      "kind": "industry_theme",
+      "primary_sector_id": "consumer",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "건기식"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "baby",
+      "label": "유아용품",
+      "kind": "industry_theme",
+      "primary_sector_id": "consumer",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "엔젤산업"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "leisure_goods",
+      "label": "스포츠·레저용품",
+      "kind": "industry_theme",
+      "primary_sector_id": "consumer",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "ecommerce",
+      "label": "이커머스",
+      "kind": "industry_theme",
+      "primary_sector_id": "retail",
+      "possible_related_sector_ids": [
+        "internet",
+        "transport"
+      ],
+      "aliases": [
+        "전자상거래",
+        "온라인 쇼핑"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "department_store",
+      "label": "백화점",
+      "kind": "industry_theme",
+      "primary_sector_id": "retail",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "convenience_store",
+      "label": "편의점",
+      "kind": "industry_theme",
+      "primary_sector_id": "retail",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "duty_free",
+      "label": "면세점",
+      "kind": "industry_theme",
+      "primary_sector_id": "retail",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "wholesale",
+      "label": "도매·식자재 유통",
+      "kind": "industry_theme",
+      "primary_sector_id": "retail",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "home_shopping",
+      "label": "홈쇼핑",
+      "kind": "industry_theme",
+      "primary_sector_id": "retail",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "retail_automation",
+      "label": "리테일 기술",
+      "kind": "industry_theme",
+      "primary_sector_id": "retail",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "discount_retail",
+      "label": "할인점",
+      "kind": "industry_theme",
+      "primary_sector_id": "retail",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "tourism",
+      "label": "여행·관광",
+      "kind": "industry_theme",
+      "primary_sector_id": "travel",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "hotel",
+      "label": "호텔·리조트",
+      "kind": "industry_theme",
+      "primary_sector_id": "travel",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "casino",
+      "label": "카지노",
+      "kind": "industry_theme",
+      "primary_sector_id": "travel",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "restaurants",
+      "label": "외식",
+      "kind": "industry_theme",
+      "primary_sector_id": "travel",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "프랜차이즈"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "theme_park",
+      "label": "테마파크·레저시설",
+      "kind": "industry_theme",
+      "primary_sector_id": "travel",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "inbound",
+      "label": "외국인 관광",
+      "kind": "industry_theme",
+      "primary_sector_id": "travel",
+      "possible_related_sector_ids": [
+        "retail",
+        "transport"
+      ],
+      "aliases": [
+        "인바운드 관광"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "events",
+      "label": "공연·행사 서비스",
+      "kind": "industry_theme",
+      "primary_sector_id": "travel",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "game",
+      "label": "게임",
+      "kind": "industry_theme",
+      "primary_sector_id": "media",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "모바일게임",
+        "온라인게임"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "entertainment",
+      "label": "엔터테인먼트",
+      "kind": "industry_theme",
+      "primary_sector_id": "media",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "K팝",
+        "음원"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "ott",
+      "label": "OTT·영상 콘텐츠",
+      "kind": "industry_theme",
+      "primary_sector_id": "media",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "스트리밍"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "webtoon",
+      "label": "웹툰",
+      "kind": "industry_theme",
+      "primary_sector_id": "media",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "film",
+      "label": "영화·드라마",
+      "kind": "industry_theme",
+      "primary_sector_id": "media",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "broadcast",
+      "label": "방송·광고",
+      "kind": "industry_theme",
+      "primary_sector_id": "media",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "publishing",
+      "label": "출판·전자책",
+      "kind": "industry_theme",
+      "primary_sector_id": "media",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "animation",
+      "label": "애니메이션",
+      "kind": "industry_theme",
+      "primary_sector_id": "media",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "ip",
+      "label": "콘텐츠 IP",
+      "kind": "industry_theme",
+      "primary_sector_id": "media",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "shipping",
+      "label": "해운",
+      "kind": "industry_theme",
+      "primary_sector_id": "transport",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "컨테이너 운임"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "airline",
+      "label": "항공운송",
+      "kind": "industry_theme",
+      "primary_sector_id": "transport",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "항공사",
+        "LCC"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "freight",
+      "label": "육상운송",
+      "kind": "industry_theme",
+      "primary_sector_id": "transport",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "화물운송"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "logistics",
+      "label": "물류",
+      "kind": "industry_theme",
+      "primary_sector_id": "transport",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "택배",
+        "풀필먼트"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "cold_chain",
+      "label": "콜드체인",
+      "kind": "industry_theme",
+      "primary_sector_id": "transport",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "freight_rate",
+      "label": "운임",
+      "kind": "industry_theme",
+      "primary_sector_id": "transport",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "해상운임",
+        "항공운임"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "port_logistics",
+      "label": "항만 물류",
+      "kind": "industry_theme",
+      "primary_sector_id": "transport",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "reit",
+      "label": "리츠",
+      "kind": "industry_theme",
+      "primary_sector_id": "real_estate",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "REIT"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "commercial_property",
+      "label": "상업용 부동산",
+      "kind": "industry_theme",
+      "primary_sector_id": "real_estate",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "오피스",
+        "상가"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "housing_rent",
+      "label": "주거임대",
+      "kind": "industry_theme",
+      "primary_sector_id": "real_estate",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "property_development",
+      "label": "부동산 개발",
+      "kind": "industry_theme",
+      "primary_sector_id": "real_estate",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "재개발"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "property_valuation",
+      "label": "부동산 자산가치",
+      "kind": "industry_theme",
+      "primary_sector_id": "real_estate",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "logistics_property",
+      "label": "물류센터 임대",
+      "kind": "industry_theme",
+      "primary_sector_id": "real_estate",
+      "possible_related_sector_ids": [
+        "transport",
+        "construction"
+      ],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "education",
+      "label": "교육",
+      "kind": "industry_theme",
+      "primary_sector_id": "business_services",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "온라인 교육",
+        "에듀테크"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "staffing",
+      "label": "인력·채용 서비스",
+      "kind": "industry_theme",
+      "primary_sector_id": "business_services",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "일자리"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "certification",
+      "label": "시험·인증 서비스",
+      "kind": "industry_theme",
+      "primary_sector_id": "business_services",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "outsourcing",
+      "label": "기업 아웃소싱",
+      "kind": "industry_theme",
+      "primary_sector_id": "business_services",
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "BPO"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "facility",
+      "label": "시설관리",
+      "kind": "industry_theme",
+      "primary_sector_id": "business_services",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "holding",
+      "label": "지주회사",
+      "kind": "industry_theme",
+      "primary_sector_id": "business_services",
+      "possible_related_sector_ids": [
+        "finance"
+      ],
+      "aliases": [
+        "복합기업"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "consulting",
+      "label": "전문 컨설팅",
+      "kind": "industry_theme",
+      "primary_sector_id": "business_services",
+      "possible_related_sector_ids": [],
+      "aliases": [],
+      "status": "seed"
+    },
+    {
+      "id": "ai_infrastructure",
+      "label": "AI 인프라 투자",
+      "kind": "technology_trend",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "datacenter",
+        "semiconductor",
+        "power",
+        "network",
+        "machinery"
+      ],
+      "aliases": [
+        "AI infrastructure",
+        "AI CAPEX"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "alaska_lng",
+      "label": "알래스카 LNG 사업",
+      "kind": "project",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "oil_gas",
+        "construction",
+        "metals",
+        "machinery",
+        "shipbuilding"
+      ],
+      "aliases": [
+        "Alaska LNG"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "inter_korean",
+      "label": "남북경협",
+      "kind": "geopolitics",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "construction",
+        "transport",
+        "consumer"
+      ],
+      "aliases": [
+        "남북 경제협력"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "dmz",
+      "label": "DMZ 평화공원",
+      "kind": "project",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "construction",
+        "travel"
+      ],
+      "aliases": [
+        "비무장지대 평화공원"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "inter_korean_rail",
+      "label": "남북 철도 연결",
+      "kind": "project",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "construction",
+        "transport"
+      ],
+      "aliases": [
+        "남북철도"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "inter_korean_gas",
+      "label": "남북러 가스관 사업",
+      "kind": "project",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "oil_gas",
+        "construction",
+        "metals",
+        "machinery"
+      ],
+      "aliases": [
+        "남-북-러 가스관사업"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "kaesong",
+      "label": "개성공단",
+      "kind": "project",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "consumer",
+        "construction"
+      ],
+      "aliases": [
+        "개성공단 재개"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "export_control",
+      "label": "수출규제·완화",
+      "kind": "policy",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "semiconductor",
+        "defense",
+        "metals"
+      ],
+      "aliases": [
+        "수출통제",
+        "export controls"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "tariffs",
+      "label": "관세·무역정책",
+      "kind": "policy",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "상호관세",
+        "tariffs"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "us_china",
+      "label": "미중 통상관계",
+      "kind": "geopolitics",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "미중 무역협상",
+        "미중 무역갈등"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "us_korea_coop",
+      "label": "한미 산업협력",
+      "kind": "geopolitics",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "한미 경제협력"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "korea_japan_coop",
+      "label": "한일 산업협력",
+      "kind": "geopolitics",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "한일 협력"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "us_korea_japan_coop",
+      "label": "한미일 산업협력",
+      "kind": "geopolitics",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "한미일 협력",
+        "미국 한국 일본 협력"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "supply_chain",
+      "label": "공급망 재편",
+      "kind": "technology_trend",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "리쇼어링",
+        "프렌드쇼어링"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "ukraine_rebuild",
+      "label": "우크라이나 재건",
+      "kind": "project",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "construction",
+        "machinery",
+        "power",
+        "metals"
+      ],
+      "aliases": [
+        "우크라 재건"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "middle_east_rebuild",
+      "label": "중동 재건",
+      "kind": "project",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "construction",
+        "machinery",
+        "power"
+      ],
+      "aliases": [
+        "중동 재건사업"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "korea_valueup",
+      "label": "기업 밸류업",
+      "kind": "policy",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "finance"
+      ],
+      "aliases": [
+        "주주환원",
+        "기업가치 제고"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "china_consumption",
+      "label": "중국 소비 확대",
+      "kind": "policy",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "consumer",
+        "retail",
+        "travel"
+      ],
+      "aliases": [
+        "중국 내수"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "k_content_china",
+      "label": "한한령 완화",
+      "kind": "policy",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "media",
+        "consumer",
+        "travel"
+      ],
+      "aliases": [
+        "한한령 해제"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "digital_regulation",
+      "label": "디지털자산 규제",
+      "kind": "policy",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "digital_assets",
+        "finance"
+      ],
+      "aliases": [
+        "가상자산법"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "drug_price_policy",
+      "label": "약가 정책",
+      "kind": "policy",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "biopharma",
+        "healthcare"
+      ],
+      "aliases": [
+        "약가 인하"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "energy_security",
+      "label": "에너지 안보",
+      "kind": "policy",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "oil_gas",
+        "power",
+        "nuclear",
+        "renewables"
+      ],
+      "aliases": [
+        "에너지 자립"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "military_budget",
+      "label": "국방 예산",
+      "kind": "policy",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "defense"
+      ],
+      "aliases": [
+        "국방비"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "chips_policy",
+      "label": "반도체 산업정책",
+      "kind": "policy",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "semiconductor"
+      ],
+      "aliases": [
+        "CHIPS Act",
+        "반도체 보조금"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "critical_mineral_policy",
+      "label": "핵심광물 안보",
+      "kind": "policy",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "metals",
+        "battery"
+      ],
+      "aliases": [
+        "희토류 수출규제"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "climate_policy",
+      "label": "탄소중립 정책",
+      "kind": "policy",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "environment",
+        "renewables",
+        "power"
+      ],
+      "aliases": [
+        "넷제로",
+        "배출 규제"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "low_birthrate",
+      "label": "저출산 대응",
+      "kind": "policy",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "consumer",
+        "business_services"
+      ],
+      "aliases": [
+        "출산지원"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "housing_policy",
+      "label": "주택 정책",
+      "kind": "policy",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "real_estate",
+        "construction",
+        "finance"
+      ],
+      "aliases": [
+        "주택 공급",
+        "부동산 규제"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "payment_policy",
+      "label": "소비지원 정책",
+      "kind": "policy",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "retail",
+        "finance"
+      ],
+      "aliases": [
+        "소비쿠폰",
+        "상품권 공급"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "space_policy",
+      "label": "우주 정책",
+      "kind": "policy",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "aerospace",
+        "network"
+      ],
+      "aliases": [
+        "위성 인허가"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "auto_regulation",
+      "label": "자동차 안전·인증 규제",
+      "kind": "policy",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "automotive"
+      ],
+      "aliases": [
+        "자율주행 승인",
+        "주행 안전 규정"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "data_sovereignty",
+      "label": "데이터 주권",
+      "kind": "policy",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [
+        "software",
+        "security",
+        "datacenter"
+      ],
+      "aliases": [
+        "데이터 현지화"
+      ],
+      "status": "seed"
+    },
+    {
+      "id": "humanitarian_geopolitics",
+      "label": "국제 분쟁·외교",
+      "kind": "geopolitics",
+      "primary_sector_id": null,
+      "possible_related_sector_ids": [],
+      "aliases": [
+        "휴전",
+        "정상회담"
+      ],
+      "status": "seed"
+    }
+  ],
+  "non_industry_labels": [
+    {
+      "id": "equity_index",
+      "label": "주가지수"
+    },
+    {
+      "id": "rates",
+      "label": "금리·채권"
+    },
+    {
+      "id": "fx",
+      "label": "환율"
+    },
+    {
+      "id": "commodity_market",
+      "label": "원자재 시세"
+    },
+    {
+      "id": "macro_data",
+      "label": "경제지표"
+    },
+    {
+      "id": "central_bank",
+      "label": "중앙은행"
+    },
+    {
+      "id": "fiscal",
+      "label": "재정·정책"
+    },
+    {
+      "id": "market_risk",
+      "label": "시장 위험"
+    },
+    {
+      "id": "corporate_event",
+      "label": "기업 개별 이슈"
+    },
+    {
+      "id": "diplomacy",
+      "label": "정책·외교"
+    }
+  ],
+  "rules": {
+    "content_preservation": "기존 뉴스 제목, 본문, 이슈 키워드, 뉴스 출처, 시장·종목·업종맵 시세 및 자동매매 로직 변경 금지",
+    "unit": "기사 단위. 기업 업종과 기사 영향 산업을 분리. 기사 하나에 여러 섹터 및 테마 연결 가능. 관련 산업·테마 없음도 정상.",
+    "primary": "기사의 가장 직접적인 사업·수요·공급·정책 영향을 대표 산업 1개 이하로 지정. 산업 영향 근거가 없으면 null.",
+    "secondary": "기사나 검증된 공개 사업자료에서 구체적 인과가 있는 산업만 추가. 후보 연결은 검색 범위 확장용이지 확정 결과가 아님.",
+    "display": "관련 섹터·테마는 직접 관련도 우선 정렬. 기본 화면에 핵심만, 나머지는 펼치기; 개수 고정 강제하지 않음.",
+    "output": "news_id, taxonomy_version, sectors[{id,role,evidence,confidence}], themes[{id,evidence,confidence}], candidate_themes[], non_industry_labels[], classified_at",
+    "market_scope": "공통 산업 ID는 국내·미국·기타 국가에 모두 사용. 기사 발생 지역과 영향 시장은 별도 필드로 저장. 특정 국가 기사를 국내 종목 상승으로 단정하지 않음.",
+    "negative_words": "짧고 의미가 겹치는 별칭(SI, 동, PG, ETF 등)은 단독 문자열 일치 금지. 문맥과 원인·대상 확인. 관련도가 낮으면 미분류.",
+    "evidence": "원문 기사 내 근거 문장 또는 공개 검증 근거 URL 저장. 비교·추정·가능성은 구분. 단순 언급·유사 키워드·종목명은 충분한 근거 아님.",
+    "new_theme": "새 키워드는 기존 명칭·별칭·범위와 비교하고, 새로운 독립 사업/정책/이슈인지 평가하여 pending 후보로 저장. 초기 운영에서는 검토 승인 전 공개 필터에 반영하지 않음. 검증된 자동등록 기준을 별도 확정하면 중복·근거 검사 통과 후보를 자동 승격할 수 있음. 자동매매로는 연결하지 않음. 대표 산업이 없으면 무리하게 할당하지 않음.",
+    "versioning": "불변 ID. 명칭 변경은 별칭으로 보존. 중복 통합은 redirect, 폐기 테마는 archived 보존. 최초 등록/최종 관측/근거/상태 기록. 기존 기사 매핑 유지 및 명시적 재분류 때만 갱신.",
+    "company_membership": "별도 엔티티. 종목명/거래소/티커/주사업/테마 연관 근거/갱신일을 관리. 현재 테마 소속 종목이나 주가 수혜를 단정하지 않음. 키움 제공 데이터는 사용·재배포 계약 확인 후 내부 참조.",
+    "macro": "금리·지표·환율·지수·원자재 가격 등 시장 뉴스는 별도 태그. 근거 없는 산업 연결 방지.",
+    "validation": "기존 뉴스의 사본으로 읽기 전용 테스트. 인포스탁/토스 등 외부 제공 데이터 실제 응답과 라이선스는 운영 반영 전에 확인. 골든셋의 적중/오분류/미분류를 검증하고 변경 범위 승인 후 배포."
+  },
+  "manual_reference_cases": [
+    {
+      "id": "F01",
+      "news_example": "EU의 테슬라 주행보조 승인안 가결",
+      "expected_primary_sector_id": "automotive",
+      "expected_theme_ids": [
+        "autonomous",
+        "auto_regulation"
+      ],
+      "expected_non_industry_labels": [],
+      "contextual_candidate_sector_ids": [],
+      "evidence_boundary": "차량용 반도체는 실제 센서·칩 수요 연결 근거 확인 시만 추가",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F02",
+      "news_example": "미 국방부 사이버 보안 인증 레벨1 충족",
+      "expected_primary_sector_id": "security",
+      "expected_theme_ids": [
+        "cmmc"
+      ],
+      "expected_non_industry_labels": [],
+      "contextual_candidate_sector_ids": [
+        "defense"
+      ],
+      "evidence_boundary": "인증 직접 관련, 국방 공급망은 관련 내용 확인 시 추가",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F03",
+      "news_example": "트럼프 알래스카 LNG 사업 한일 협력 강조",
+      "expected_primary_sector_id": "oil_gas",
+      "expected_theme_ids": [
+        "lng",
+        "alaska_lng",
+        "us_korea_japan_coop"
+      ],
+      "expected_non_industry_labels": [],
+      "contextual_candidate_sector_ids": [
+        "construction",
+        "metals",
+        "machinery",
+        "shipbuilding"
+      ],
+      "evidence_boundary": "강관·밸브 등은 프로젝트 내용 또는 국내 기사 반응 근거 필요; 남북러 프로젝트와 동일시 금지",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F04",
+      "news_example": "미국이 중국에 반도체 수출 확대 용의 표명",
+      "expected_primary_sector_id": "semiconductor",
+      "expected_theme_ids": [
+        "export_control",
+        "us_china"
+      ],
+      "expected_non_industry_labels": [],
+      "contextual_candidate_sector_ids": [],
+      "evidence_boundary": "HBM·AI 가속기는 품목 확인 전 미분류",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F05",
+      "news_example": "삼성전기와 LG이노텍의 AI 반도체 기판 신규투자",
+      "expected_primary_sector_id": "semiconductor",
+      "expected_theme_ids": [
+        "chip_substrate",
+        "ai_infrastructure"
+      ],
+      "expected_non_industry_labels": [],
+      "contextual_candidate_sector_ids": [
+        "electronics"
+      ],
+      "evidence_boundary": "유리기판은 해당 기술 명시 때만",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F06",
+      "news_example": "지역화폐·온누리상품권 공급 확대 및 조기집행",
+      "expected_primary_sector_id": "finance",
+      "expected_theme_ids": [
+        "local_currency",
+        "payment_policy"
+      ],
+      "expected_non_industry_labels": [],
+      "contextual_candidate_sector_ids": [
+        "retail"
+      ],
+      "evidence_boundary": "지역 소비 확대는 기사 근거로 연결",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F07",
+      "news_example": "남북 정상회담 가능성만 언급",
+      "expected_primary_sector_id": null,
+      "expected_theme_ids": [],
+      "expected_non_industry_labels": [
+        "diplomacy"
+      ],
+      "contextual_candidate_sector_ids": [],
+      "evidence_boundary": "외교 뉴스로 남겨두고, 남북경협·DMZ·철도에 자동 연결하지 않음",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F08",
+      "news_example": "DMZ 평화공원 구체 추진",
+      "expected_primary_sector_id": "construction",
+      "expected_theme_ids": [
+        "dmz"
+      ],
+      "expected_non_industry_labels": [],
+      "contextual_candidate_sector_ids": [
+        "travel"
+      ],
+      "evidence_boundary": "명시적 사업 추진에 한정",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F09",
+      "news_example": "북방 철도 연결 협의",
+      "expected_primary_sector_id": "construction",
+      "expected_theme_ids": [
+        "rail",
+        "inter_korean_rail"
+      ],
+      "expected_non_industry_labels": [],
+      "contextual_candidate_sector_ids": [
+        "transport"
+      ],
+      "evidence_boundary": "남북 철도 사업임이 확인된 경우",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F10",
+      "news_example": "반도체 업체 신규시설 투자 결정",
+      "expected_primary_sector_id": "semiconductor",
+      "expected_theme_ids": [],
+      "expected_non_industry_labels": [],
+      "contextual_candidate_sector_ids": [],
+      "evidence_boundary": "전·후공정/기판 등 사업 분야 확인 전 세분하지 않음",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F11",
+      "news_example": "InGaN 적색 마이크로LED 기술 성과",
+      "expected_primary_sector_id": "electronics",
+      "expected_theme_ids": [
+        "microled"
+      ],
+      "expected_non_industry_labels": [],
+      "contextual_candidate_sector_ids": [],
+      "evidence_boundary": "반도체 전체로 확대하지 않음",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F12",
+      "news_example": "전력설비 MRO 계약 체결",
+      "expected_primary_sector_id": "power",
+      "expected_theme_ids": [
+        "industrial_mro"
+      ],
+      "expected_non_industry_labels": [],
+      "contextual_candidate_sector_ids": [
+        "machinery"
+      ],
+      "evidence_boundary": "해당 장비 대상 계약일 때",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F13",
+      "news_example": "스팩 합병 후 예상 기업의 MRO 수주",
+      "expected_primary_sector_id": "machinery",
+      "expected_theme_ids": [
+        "industrial_mro"
+      ],
+      "expected_non_industry_labels": [],
+      "contextual_candidate_sector_ids": [],
+      "evidence_boundary": "SPAC은 기업 이벤트, 합병대상 사업 기준",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F14",
+      "news_example": "AI 데이터센터 액침냉각 설비 계약",
+      "expected_primary_sector_id": "datacenter",
+      "expected_theme_ids": [
+        "liquid_cooling",
+        "ai_datacenter"
+      ],
+      "expected_non_industry_labels": [],
+      "contextual_candidate_sector_ids": [
+        "machinery"
+      ],
+      "evidence_boundary": "실제 냉각장비 계약 근거",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F15",
+      "news_example": "AI 데이터센터 전력용 변압기 수주",
+      "expected_primary_sector_id": "power",
+      "expected_theme_ids": [
+        "transformer",
+        "ai_datacenter"
+      ],
+      "expected_non_industry_labels": [],
+      "contextual_candidate_sector_ids": [
+        "datacenter"
+      ],
+      "evidence_boundary": "실제 변압기 공급 대상 명시",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F16",
+      "news_example": "해운회사 운임 상승",
+      "expected_primary_sector_id": "transport",
+      "expected_theme_ids": [
+        "freight_rate",
+        "shipping"
+      ],
+      "expected_non_industry_labels": [],
+      "contextual_candidate_sector_ids": [],
+      "evidence_boundary": "조선·LNG선까지 자동 태깅하지 않음",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F17",
+      "news_example": "유전 개발 기업이 천연가스 신규 생산",
+      "expected_primary_sector_id": "oil_gas",
+      "expected_theme_ids": [
+        "gas"
+      ],
+      "expected_non_industry_labels": [],
+      "contextual_candidate_sector_ids": [],
+      "evidence_boundary": "파이프라인·LNG는 별도 근거 필요",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F18",
+      "news_example": "기업 주당 2주 무상증자",
+      "expected_primary_sector_id": null,
+      "expected_theme_ids": [],
+      "expected_non_industry_labels": [
+        "corporate_event"
+      ],
+      "contextual_candidate_sector_ids": [],
+      "evidence_boundary": "기업 개별 이슈, 산업 테마는 독립 근거가 있어야 함",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F19",
+      "news_example": "기업 공개매수 및 상장폐지 추진",
+      "expected_primary_sector_id": null,
+      "expected_theme_ids": [],
+      "expected_non_industry_labels": [
+        "corporate_event"
+      ],
+      "contextual_candidate_sector_ids": [],
+      "evidence_boundary": "기업 개별 이슈",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F20",
+      "news_example": "연준 기준금리 인하 결정",
+      "expected_primary_sector_id": null,
+      "expected_theme_ids": [],
+      "expected_non_industry_labels": [
+        "rates",
+        "central_bank"
+      ],
+      "contextual_candidate_sector_ids": [],
+      "evidence_boundary": "금리·채권 분류; 금융/부동산은 기사 영향 언급 시",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F21",
+      "news_example": "비트코인 가격 하락",
+      "expected_primary_sector_id": null,
+      "expected_theme_ids": [],
+      "expected_non_industry_labels": [
+        "market_risk"
+      ],
+      "contextual_candidate_sector_ids": [],
+      "evidence_boundary": "시세만이면 디지털자산 시장 이슈; 거래소·채굴기업 영향 근거 없이 추가하지 않음",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F22",
+      "news_example": "제약사 GLP-1 비만치료제 임상결과 발표",
+      "expected_primary_sector_id": "biopharma",
+      "expected_theme_ids": [
+        "obesity"
+      ],
+      "expected_non_industry_labels": [],
+      "contextual_candidate_sector_ids": [],
+      "evidence_boundary": "임상 결과 사실에 한정",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F23",
+      "news_example": "원전 수출을 위한 신규 SMR 설계 계약",
+      "expected_primary_sector_id": "nuclear",
+      "expected_theme_ids": [
+        "smr"
+      ],
+      "expected_non_industry_labels": [],
+      "contextual_candidate_sector_ids": [
+        "construction"
+      ],
+      "evidence_boundary": "원전과 건설 연결은 실제 계약범위에 근거",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F24",
+      "news_example": "중국 관광객 유입 증가로 면세점 매출 증가",
+      "expected_primary_sector_id": "retail",
+      "expected_theme_ids": [
+        "duty_free",
+        "inbound"
+      ],
+      "expected_non_industry_labels": [],
+      "contextual_candidate_sector_ids": [
+        "travel"
+      ],
+      "evidence_boundary": "연관산업은 실적 원인으로 언급된 관광객 유입 근거",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F25",
+      "news_example": "원유 선물 재고 발표 직후 가격 급락",
+      "expected_primary_sector_id": null,
+      "expected_theme_ids": [],
+      "expected_non_industry_labels": [
+        "commodity_market",
+        "macro_data"
+      ],
+      "contextual_candidate_sector_ids": [],
+      "evidence_boundary": "원자재 시세·경제지표에만 분류; 기업/산업 영향 별도 근거 필요",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F26",
+      "news_example": "미국 기업의 AI 추론 서비스 출시",
+      "expected_primary_sector_id": "software",
+      "expected_theme_ids": [
+        "ai_inference"
+      ],
+      "expected_non_industry_labels": [],
+      "contextual_candidate_sector_ids": [],
+      "evidence_boundary": "GPU 공급사 또는 데이터센터 증설 자동 연결 금지",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F27",
+      "news_example": "의료 AI 진단 제품 인허가",
+      "expected_primary_sector_id": "healthcare",
+      "expected_theme_ids": [
+        "med_ai"
+      ],
+      "expected_non_industry_labels": [],
+      "contextual_candidate_sector_ids": [],
+      "evidence_boundary": "소프트웨어 공급망 자동 확장 금지",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F28",
+      "news_example": "폐배터리에서 리튬 회수 상용화",
+      "expected_primary_sector_id": "battery",
+      "expected_theme_ids": [
+        "battery_recycling",
+        "lithium"
+      ],
+      "expected_non_industry_labels": [],
+      "contextual_candidate_sector_ids": [
+        "environment",
+        "metals"
+      ],
+      "evidence_boundary": "회수 공정 및 리튬 생산 근거",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F29",
+      "news_example": "테슬라 관련 보도지만 회사 임원 개인 발언",
+      "expected_primary_sector_id": null,
+      "expected_theme_ids": [],
+      "expected_non_industry_labels": [
+        "corporate_event"
+      ],
+      "contextual_candidate_sector_ids": [],
+      "evidence_boundary": "종목명만으로 자율주행 연결 금지",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F30",
+      "news_example": "서울시와 공급계약 체결, 공급 품목 미상",
+      "expected_primary_sector_id": null,
+      "expected_theme_ids": [],
+      "expected_non_industry_labels": [
+        "corporate_event"
+      ],
+      "contextual_candidate_sector_ids": [],
+      "evidence_boundary": "기업의 계약 사실만 보도; 품목이나 사업 분야 확인 후 산업 분류",
+      "test_status": "manual_reference_only"
+    },
+    {
+      "id": "F31",
+      "news_example": "기업이 빌리언 셀 프로젝트 공식 파트너로 선정",
+      "expected_primary_sector_id": "biopharma",
+      "expected_theme_ids": [],
+      "expected_non_industry_labels": [],
+      "contextual_candidate_sector_ids": [],
+      "evidence_boundary": "유전체 분석·AI 신약 등의 세부 테마는 실제 프로젝트 역할 확인 시에만 연결",
+      "test_status": "manual_reference_only"
+    }
+  ],
+  "references": [
+    {
+      "name": "MSCI GICS Methodology",
+      "url": "https://www.msci.com/indexes/documents/methodology/1_MSCI_Global_Industry_Classification_Standard_GICS_Methodology_20250220.pdf",
+      "use": "산업 분류의 계층 구조와 전 업종 포괄 원칙"
+    },
+    {
+      "name": "FnGuide WICS",
+      "url": "https://www.wiseindex.com/About/WICS",
+      "use": "국내 시장 산업 분류의 범위와 전통 업종 누락 점검"
+    },
+    {
+      "name": "토스증권 실시간 차트 산업 표기",
+      "url": "https://www.tossinvest.com/",
+      "use": "국내·미국 공통 산업 표기, 반도체 밸류체인 등 이용자 친화적 분류 방식 참고; 전체 분류 원본은 확보하지 않음"
+    },
+    {
+      "name": "키움 테마주 화면",
+      "url": "https://www1.kiwoom.com/h/invest/research/VThemaGroupView",
+      "use": "이전 대화의 직접 조회 142개 명칭을 참고; REST 원본 아님"
+    },
+    {
+      "name": "키움 REST API 공식 가이드",
+      "url": "https://openapi.kiwoom.com/m/guide/apiguide?jobTp=FS_JOB_TP&jobTpCode=38",
+      "use": "테마 조회 제공 API 확인. 실인증 응답 미검증."
+    },
+    {
+      "name": "차트의달인 국내 테마 현황",
+      "url": "https://ppn.co.kr/stocks/theme",
+      "use": "국내 주식시장의 세부 테마 명칭 및 누락 점검"
+    },
+    {
+      "name": "BruDash 테마별 마감 수익률",
+      "url": "https://brudash.com/sector?q=SOCAMM",
+      "use": "현행 기술·정책·사업 테마 사례 비교; 해당 수익률은 사용하지 않음"
+    },
+    {
+      "name": "사용자 제공 인포스탁 특징 급등종목 기사",
+      "date": "2026-12-16",
+      "use": "테마 연결의 실제 뉴스 사례·미국 정책과 국내 종목 간 연결 참조. 기사 자체의 외부 검증은 하지 않음."
+    }
+  ],
+  "counts": {
+    "sectors": 34,
+    "industry_themes": 326,
+    "event_themes": 33,
+    "all_themes": 359,
+    "subindustry_labels": 199,
+    "manual_reference_cases": 31
+  }
+}
