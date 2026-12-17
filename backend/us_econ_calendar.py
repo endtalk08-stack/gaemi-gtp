@@ -73,6 +73,11 @@ HOURLY = dt.timedelta(minutes=58)
 # event-relative offsets. A late first discovery is polled immediately, then resumes
 # at the next future offset instead of replaying missed requests.
 POLL_OFFSETS_MINUTES = (-1, 0, 1, 3, 6, 12, 20, 35, 60, 90, 120, 180)
+# Earnings with a known release time: TradingView usually fills results 6-12 minutes after the
+# release, but MU 2026-12-18 took over 20, and the 20→35 gap delayed its news to +35 minutes.
+# Check every 2 minutes until +40, then the usual long offsets. A company stops being polled as
+# soon as its results arrive (_needs_earnings_actual). 시간 미정 rows keep POLL_OFFSETS_MINUTES.
+EARNINGS_POLL_OFFSETS_MINUTES = (-1, 0) + tuple(range(2, 41, 2)) + (60, 90, 120, 180)
 POLL_MAX_AGE = dt.timedelta(hours=3)
 REFRESH_RETRY = dt.timedelta(minutes=5)
 DAILY_REQUESTS = 150
@@ -1158,7 +1163,13 @@ def _active_poll_items(items, now, needs_actual):
     return active
 
 
-def poll_due_items(items, poll_state, now, needs_actual):
+def _earnings_poll_offsets(item):
+    if item.get("time_tbd") is True:
+        return POLL_OFFSETS_MINUTES
+    return EARNINGS_POLL_OFFSETS_MINUTES
+
+
+def poll_due_items(items, poll_state, now, needs_actual, offsets_for=None):
     """Events whose next event-relative TradingView poll time has arrived."""
     due = []
     for item in _active_poll_items(items, now, needs_actual):
@@ -1180,24 +1191,26 @@ def poll_due_items(items, poll_state, now, needs_actual):
             index = int(record.get("next_index", 0))
         except (TypeError, ValueError):
             index = 0
-        if index >= len(POLL_OFFSETS_MINUTES):
+        offsets = offsets_for(item) if offsets_for else POLL_OFFSETS_MINUTES
+        if index >= len(offsets):
             continue
         when = _parse_datetime(item["time"])
-        target = when + dt.timedelta(minutes=POLL_OFFSETS_MINUTES[index])
+        target = when + dt.timedelta(minutes=offsets[index])
         if now >= target:
             due.append(item)
     return due
 
 
-def mark_poll_attempt(poll_state, items, now):
+def mark_poll_attempt(poll_state, items, now, offsets_for=None):
     """Advance each event to the next future offset, skipping missed polls after downtime."""
     for item in items or []:
         when = _parse_datetime(item.get("time"))
         key = item.get("id")
         if when is None or not key:
             continue
-        next_index = len(POLL_OFFSETS_MINUTES)
-        for index, offset in enumerate(POLL_OFFSETS_MINUTES):
+        offsets = offsets_for(item) if offsets_for else POLL_OFFSETS_MINUTES
+        next_index = len(offsets)
+        for index, offset in enumerate(offsets):
             if when + dt.timedelta(minutes=offset) > now:
                 next_index = index
                 break
@@ -1543,12 +1556,14 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
     # 2) Earnings: full market refresh hourly; due releases use targeted batches of
     # at most 50 symbols. This runs independently from economic polling in the same tick.
     earnings_full_due = refresh_due(state, "earnings_fetched_at", "earnings_refresh_attempted_at", now)
-    earnings_due = poll_due_items(earnings, earnings_poll, now, _needs_earnings_actual)
+    earnings_due = poll_due_items(earnings, earnings_poll, now, _needs_earnings_actual,
+                                  _earnings_poll_offsets)
     if earnings_full_due:
         if consume_request(state):
             state["earnings_refresh_attempted_at"] = now.isoformat()
             mark_poll_attempt(earnings_poll,
-                              _active_poll_items(earnings, now, _needs_earnings_actual), now)
+                              _active_poll_items(earnings, now, _needs_earnings_actual), now,
+                              _earnings_poll_offsets)
             previous_earnings = earnings
             try:
                 earn_rows = earnings_fetcher(now)
@@ -1563,7 +1578,8 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
                 state["earnings_fetched_at"] = now.isoformat()
                 state.pop("earnings_refresh_attempted_at", None)
                 mark_poll_attempt(earnings_poll,
-                                  _active_poll_items(earnings, now, _needs_earnings_actual), now)
+                                  _active_poll_items(earnings, now, _needs_earnings_actual), now,
+                                  _earnings_poll_offsets)
                 prune_poll_state(earnings_poll, earnings, now, _needs_earnings_actual)
                 changed_schedule = True
                 print("[us-econ-calendar] earnings_full=%d" % len(earn_rows), flush=True)
@@ -1586,7 +1602,7 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
                 print("[us-econ-calendar] earnings_skip=daily_limit remaining=%d" %
                       len(earnings_due), flush=True)
                 break
-            mark_poll_attempt(earnings_poll, selected, now)
+            mark_poll_attempt(earnings_poll, selected, now, _earnings_poll_offsets)
             previous_earnings = earnings
             try:
                 earn_rows = earnings_fetcher(now, symbols=batch) if batch else earnings_fetcher(now)

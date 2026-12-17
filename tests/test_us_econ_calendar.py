@@ -472,15 +472,15 @@ class EarningsNewsTest(unittest.TestCase):
         self.assertEqual(self.earn_calls, 2)
         out = self.run_at(release + dt.timedelta(minutes=20), pending)        # inside the window, EPS not in
         self.assertEqual(self.earn_calls, 3)
-        self.assertEqual(self.run_at(release + dt.timedelta(minutes=25), pending)["status"], "skipped")  # next event offset not reached
-        self.run_at(release + dt.timedelta(minutes=40), reported)
+        self.assertEqual(self.run_at(release + dt.timedelta(minutes=21), pending)["status"], "skipped")  # next 2-minute check is +22
+        self.run_at(release + dt.timedelta(minutes=22), reported)
         self.assertEqual(self.earn_calls, 4)
         news = [p for k, p in self.uploads if k == job.NEWS_KEY][-1]["items"]
         self.assertEqual(news[0]["title"], "크라우드스트라이크는 장 후 실적에서 EPS 0.41달러로 예상(0.36달러)보다 13.9% 높았다. 매출은 17억 달러로 예상(16.4억 달러)보다 3.6% 높았다.")
         self.assertEqual(news[0]["summary"], "")
         self.assertEqual(news[0]["issues"], ["EPS 예상치 13.9% 상회"])
         self.assertEqual((news[0]["category"], news[0]["tickers"], news[0]["keyword"]), ("실적", ["CRWD"], "실적 서프라이즈"))
-        self.assertEqual(news[0]["published_at"], (release + dt.timedelta(minutes=40)).isoformat())
+        self.assertEqual(news[0]["published_at"], (release + dt.timedelta(minutes=22)).isoformat())
         self.assertEqual(news[0]["event_time"], release.isoformat().replace("+00:00", "Z"))
         self.assertEqual(news[0]["received_at"], news[0]["published_at"])
         # EPS and revenue in: stop event polling, and do not repeat the news.
@@ -488,6 +488,49 @@ class EarningsNewsTest(unittest.TestCase):
         self.run_at(release + dt.timedelta(minutes=60), reported)
         self.assertEqual(self.earn_calls, calls)
         self.assertEqual(len([k for k, _ in self.uploads if k == job.NEWS_KEY]), 1)
+
+
+class EarningsTwoMinutePollTest(unittest.TestCase):
+    """MU 2026-12-18: results came after +20, news waited for the +35 poll. Now checks every 2 minutes to +40."""
+    def item(self, tbd=False):
+        when = dt.datetime(2026, 12, 17, 21, 1, tzinfo=dt.timezone.utc)
+        row = {"id": "er:MU", "time": when.isoformat().replace("+00:00", "Z"), "session": "after",
+               "symbol": "NASDAQ:MU", "eps_actual": None, "revenue": None, "revenue_forecast": 6.2e10}
+        if tbd:
+            row["time_tbd"] = True
+        return when, row
+
+    def due_minutes(self, item, when, until=45):
+        poll_state, minutes = {}, []
+        for minute in range(-1, until + 1):
+            now = when + dt.timedelta(minutes=minute)
+            due = job.poll_due_items([item], poll_state, now, job._needs_earnings_actual,
+                                     job._earnings_poll_offsets)
+            if due:
+                minutes.append(minute)
+                job.mark_poll_attempt(poll_state, due, now, job._earnings_poll_offsets)
+        return minutes
+
+    def test_known_time_is_checked_every_two_minutes_until_40(self):
+        when, item = self.item()
+        self.assertEqual(self.due_minutes(item, when), [-1, 0] + list(range(2, 41, 2)))
+
+    def test_time_tbd_keeps_the_old_offsets(self):
+        when, item = self.item(tbd=True)
+        self.assertEqual(self.due_minutes(item, when), [-1, 0, 1, 3, 6, 12, 20, 35])
+
+    def test_stops_once_results_are_in(self):
+        when, item = self.item()
+        item.update(eps_actual="39.93", revenue=6.36e10)
+        self.assertEqual(self.due_minutes(item, when), [])
+
+    def test_economic_events_keep_their_offsets(self):
+        when = dt.datetime(2026, 12, 4, 13, 30, tzinfo=dt.timezone.utc)
+        item = {"id": "nfp", "time": when.isoformat().replace("+00:00", "Z"), "actual": None}
+        poll_state = {}
+        job.mark_poll_attempt(poll_state, [item], when + dt.timedelta(minutes=1))
+        self.assertEqual(job.poll_due_items([item], poll_state, when + dt.timedelta(minutes=2),
+                                            job._needs_economic_actual), [])
 
 
 class EarningsIssueKeywordTest(unittest.TestCase):
