@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/dump_earnings_news_20261218.py","request_id":"dump-earnings-news-20261218","timeout":60}
