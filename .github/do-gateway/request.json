@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"deploy","path":"backend/data/sector_theme.json","target":"backend/data/sector_theme.json"}
