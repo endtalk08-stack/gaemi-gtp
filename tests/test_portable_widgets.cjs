@@ -879,7 +879,8 @@ test('news and schedule share the same header, and collapsing news preserves its
   assert.match(readFileSync('frontend/widgets/schedule/schedule.css','utf8'),/\.gsc-head\s*\{[^}]*height:\s*32px/);
   const body=news.querySelector('[data-gnw-root]');
   const toggle=header.querySelector('[data-news-toggle]');
-  assert.ok(body.querySelector('[data-gnw-settings-toggle]'));
+  assert.ok(header.querySelector('[data-gnw-settings-toggle]'));
+  assert.equal(body.querySelector('[data-gnw-settings-toggle]'),null);
   assert.equal(body.querySelector('.gnw-close'),null);
   toggle.click(); assert.equal(body.hidden,true); assert.equal(toggle.getAttribute('aria-expanded'),'false');
   w.GaemiGTPNewsWidget.setItems([]);

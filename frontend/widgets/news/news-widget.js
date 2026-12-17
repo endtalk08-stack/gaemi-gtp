@@ -3,7 +3,7 @@
   'use strict';
   const AI_CATEGORY = '움직임';
   // 대분류 (always one row) and 소분류 (shown under 종목 / 시장 only).
-  const MAIN = ['전체','속보','시장','업종','종목'];
+  const MAIN = ['전체','속보','시장','업종','테마','종목'];
   const SUBS = {
     // 종목 소분류 in the order things happen: 일정 -> 의견 -> 실적 -> 움직임 -> 수급 -> 회사 소식.
     '종목': ['일정','투자의견','실적',AI_CATEGORY,'수급','계약','제품','재무','인수합병','법률'],
@@ -56,6 +56,7 @@
   let query = '';
   let selected = '전체';
   let sub = '';
+  let taxonomySelection = '';
   let detailId = null;
   let visible = Number.MAX_SAFE_INTEGER;
   const escape = value => String(value == null ? '' : value)
@@ -81,6 +82,7 @@
   const BROADCAST_CATEGORIES = ['속보', '시장', '업종', '종목'];
   const DEFAULT_CATEGORY_VOICES = { 속보: 'M1', 시장: 'F1', 업종: 'F1', 종목: 'F1' };
   const categoryLabel = category => category === '속보' ? '외신' : category;
+  const tabLabel = category => category === '업종' ? '섹터' : categoryLabel(category);
   const VOICE_PREFS_KEY = 'gaemiGTP_news_anchor_voices_v1';
   function loadCategoryVoices() {
     const voices = { ...DEFAULT_CATEGORY_VOICES };
@@ -157,8 +159,19 @@
       </div>
     </div>`;
   }
+  // Mount once in the widget header, so list/detail refreshes never replace its controls.
+  // The body fallback is for a standalone widget without a dock header.
+  function mountBroadcastHeader() {
+    const toggle = widget()?.querySelector('.gnw-head [data-news-toggle]');
+    if (toggle && !toggle.parentElement.querySelector('[data-gnw-settings-toggle]')) {
+      toggle.insertAdjacentHTML('beforebegin', broadcastSettingsMarkup());
+    }
+  }
+  function bodyBroadcastSettingsMarkup() {
+    return widget()?.querySelector('.gnw-head [data-gnw-settings-toggle]') ? '' : broadcastSettingsMarkup();
+  }
   function updateBroadcastUI() {
-    const root = widget()?.querySelector('[data-gnw-root]');
+    const root = widget();
     const toggle = root?.querySelector('[data-gnw-settings-toggle]');
     const menu = root?.querySelector('[data-gnw-settings-menu]');
     const modeSelect = root?.querySelector('[data-gnw-mode]');
@@ -416,6 +429,8 @@
       url: typeof raw.url === 'string' && /^https:\/\//.test(raw.url) ? raw.url : '',
       tickers: Array.isArray(raw.tickers) ? raw.tickers.filter(x=>typeof x === 'string').slice(0,20) : [],
       issues: Array.isArray(raw.issues) ? raw.issues.filter(x=>typeof x === 'string').slice(0,20) : [],
+      related_sectors: taxonomyLabels(raw, 'related_sectors'),
+      related_themes: taxonomyLabels(raw, 'related_themes'),
       industries: Array.isArray(raw.industries) ? raw.industries.filter(x=>typeof x === 'string').slice(0,20) : [],
       markets: Array.isArray(raw.markets) ? raw.markets.filter(x=>typeof x === 'string').slice(0,20) : [],
       keyword: String(raw.keyword || '')
@@ -463,17 +478,50 @@
     const symbol = raw.replace(/^[$#]/, '').replace(/\.(?:o|n|k)$/i, '').toUpperCase();
     return ['GOOG','GOOGL','GOOGLE','ALPHABET'].includes(symbol) ? 'alphabet' : raw;
   };
-  function matches(item) {
+  // Taxonomy is an additional view of existing articles, never a new source or broadcast category.
+  const taxonomyField = () => selected === '업종' ? 'related_sectors' : selected === '테마' ? 'related_themes' : '';
+  function taxonomyLabels(item, field) {
+    return Array.isArray(item?.[field])
+      ? [...new Set(item[field].filter(x => typeof x === 'string').map(x => x.trim()).filter(Boolean))]
+      : [];
+  }
+  function eligibleNews(item) {
     // 실적·투자의견 come from our own news; translated ones in these 소분류 are not shown.
-    const c=!isBareMetric(item) && !(isForeign(item) && ['실적','투자의견'].includes(subOf(item))) && inCategory(item);
+    return !isBareMetric(item) && !(isForeign(item) && ['실적','투자의견'].includes(subOf(item)));
+  }
+  function taxonomyOptions(field) {
+    return [...new Set([
+      ...currentItems().filter(eligibleNews), ...(ai()?.newsItems() || [])
+    ].flatMap(item => taxonomyLabels(item, field)))].sort((a,b) => a.localeCompare(b,'ko'));
+  }
+  function taxonomyFilterMarkup() {
+    const field = taxonomyField();
+    if (!field) return '';
+    const label = tabLabel(selected);
+    const options = taxonomyOptions(field);
+    if (!options.includes(taxonomySelection)) taxonomySelection = '';
+    return `<div class="gnw-taxonomy-filter"><select data-gnw-taxonomy-select aria-label="관련 ${label} 선택">
+      <option value="">전체 ${label}</option>
+      ${options.map(name => `<option value="${escape(name)}"${name === taxonomySelection ? ' selected' : ''}>${escape(name)}</option>`).join('')}
+    </select></div>`;
+  }
+  function matches(item) {
+    const c=eligibleNews(item) && inCategory(item);
     const q=normalizeNewsSearch(query);
-    const fields=[item.title,item.summary,item.body,item.source,item.category,...(item.tickers||[]),...(item.related_sectors||[]),...(item.related_themes||[])];
+    const fields=[item.title,item.summary,item.body,item.source,item.category,...(item.tickers||[]),...taxonomyLabels(item,'related_sectors'),...taxonomyLabels(item,'related_themes')];
     return c && (!q || fields.map(normalizeNewsSearch).join(' ').includes(q));
   }
   function inCategory(item) {
     if (selected === '전체') return !sub || subOf(item) === sub;
     if (selected === '속보') return isWire(item) && (!sub || subOf(item) === sub);
     const main = isWire(item) ? wireMainOf(item) : mainOf(item);
+    const field = taxonomyField();
+    if (field) {
+      const labels = taxonomyLabels(item, field);
+      if (taxonomySelection) return labels.includes(taxonomySelection);
+      // Keep existing ETF/industry news in the sector view even without new metadata.
+      return labels.length > 0 || (selected === '업종' && main === '업종');
+    }
     return main === selected && (!sub || subOf(item) === sub);
   }
   function listTimeText(item) {
@@ -1160,20 +1208,19 @@
   });
   window.addEventListener('gaemi:widget-change', syncAiRefresh);
 
-  // Every 대분류 shows the same 소분류 block (fixed height, so the list never jumps);
-  // groups that do not apply to the selected 대분류 are dimmed and disabled.
+  // Existing tabs retain the shared 소분류 block. Sector/theme tabs use their own metadata filter.
   const subsOn = group => ['전체','속보'].includes(selected) || selected === group;
   function renderList(host) {
     host.innerHTML = `
       <div class="gnw-tabbar">
       <div class="gnw-categories" role="group" aria-label="뉴스 분류">
-        ${MAIN.map(c=>`<button type="button" data-gnw-cat="${escape(c)}"${c==='전체'?' data-widget-drag-handle="news-feed" title="누른 채로 끌면 위젯 이동"':''} class="gnw-category${c===selected?' is-active':''}" aria-pressed="${c===selected?'true':'false'}">${escape(categoryLabel(c))}</button>`).join('')}
+        ${MAIN.map(c=>`<button type="button" data-gnw-cat="${escape(c)}"${c==='전체'?' data-widget-drag-handle="news-feed" title="누른 채로 끌면 위젯 이동"':''} class="gnw-category${c===selected?' is-active':''}" aria-pressed="${c===selected?'true':'false'}">${escape(tabLabel(c))}</button>`).join('')}
       </div>
-        ${broadcastSettingsMarkup()}
+        ${bodyBroadcastSettingsMarkup()}
       </div>
-      <div class="gnw-subcategories" role="group" aria-label="세부 분류">
+      ${taxonomyField() ? taxonomyFilterMarkup() : `<div class="gnw-subcategories" role="group" aria-label="세부 분류">
         ${['종목','시장'].map(name=>[name,SUBS[name],subsOn(name)]).map(([name,group,on])=>`<div class="gnw-subgroup gnw-subgroup--${name==='종목'?'stock':'market'}${on?'':' is-off'}">${group.map((c,i)=>`${name==='종목'&&i===5?'<span class="gnw-subbreak" aria-hidden="true"></span>':''}<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}"${on?'':' disabled'}>${escape(c)}</button>`).join('')}</div>`).join('')}
-      </div>
+      </div>`}
       <div class="gnw-list">
         ${renderAllList()}
       </div>
@@ -1341,7 +1388,7 @@
     host.innerHTML=`
       <div class="gnw-detail-toolbar">
         <button type="button" class="gnw-back" data-gnw-back aria-label="뉴스 목록으로 돌아가기">←</button>
-        ${broadcastSettingsMarkup()}
+        ${bodyBroadcastSettingsMarkup()}
       </div>
       <div class="gnw-detail-card">
         ${`<h3 class="gnw-detail-title${isAiNews ? ' gnw-ai-detail-body' : ''}${marketParagraphClass(item, detailCopy)}">${escape(detailCopy)}</h3>`}
@@ -1363,7 +1410,9 @@
   function render() {
     const host=widget()?.querySelector('[data-gnw-root]');
     if(!host)return;
+    mountBroadcastHeader();
     if(detailId !== null)renderDetail(host);else renderList(host);
+    updateBroadcastUI();
   }
   function mount() { render(); refreshAi(); refreshMacro(); syncAiRefresh(); ai()?.loadIntros?.(); }
   // Intros arrive after the first paint; refresh an open detail view.
@@ -1376,7 +1425,7 @@
   });
   function setItems(raw) {
     items=(Array.isArray(raw)?raw:[]).map(normalize).filter(Boolean).sort((a,b)=>(Date.parse(b.published_at)||0)-(Date.parse(a.published_at)||0));
-    detailId=null;selected='전체';sub='';query='';visible=Number.MAX_SAFE_INTEGER;render();scanIncomingNews();
+    detailId=null;selected='전체';sub='';taxonomySelection='';query='';visible=Number.MAX_SAFE_INTEGER;render();scanIncomingNews();
     window.GaemiGTPNewsData?.notify?.();
   }
   document.addEventListener('click',e=>{
@@ -1392,7 +1441,7 @@
       return;
     }
     if(e.target.closest('[data-news-close]')) { window.GaemiGTPWidgetDock?.remove?.('news-feed'); return; }
-    const host=e.target.closest('[data-gnw-root]');
+    const host=e.target.closest('[data-central-widget-id="news-feed"]');
     if(!host) {
       if (broadcast.settingsOpen) {
         broadcast.settingsOpen = false;
@@ -1433,7 +1482,7 @@
     const cat=e.target.closest('[data-gnw-cat]');
     if(cat){
       broadcast.settingsOpen = false;
-      selected=cat.dataset.gnwCat;sub='';visible=Number.MAX_SAFE_INTEGER;render();
+      selected=cat.dataset.gnwCat;sub='';taxonomySelection='';visible=Number.MAX_SAFE_INTEGER;render();
       refreshAi();
       syncAiRefresh();
       return;
@@ -1445,8 +1494,16 @@
     if(e.target.closest('[data-gnw-back]')){broadcast.settingsOpen=false;detailId=null;render();return;}
   });
   document.addEventListener('change', e => {
-    const host = e.target.closest('[data-gnw-root]');
-    if (!host || broadcast.running) return;
+    const host = e.target.closest('[data-central-widget-id="news-feed"]');
+    if (!host) return;
+    const taxonomySelect = e.target.closest('[data-gnw-taxonomy-select]');
+    if (taxonomySelect && taxonomyField()) {
+      taxonomySelection = taxonomySelect.value;
+      visible = Number.MAX_SAFE_INTEGER;
+      render();
+      return;
+    }
+    if (broadcast.running) return;
     const modeSelect = e.target.closest('[data-gnw-mode]');
     if (modeSelect) {
       broadcast.mode = modeSelect.value === 'current' ? 'current' : 'live';
