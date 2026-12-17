@@ -30,7 +30,7 @@ test('macro headlines: keeps translated https items only and fixes the category'
       category: '연준·금리', url: 'https://www.federalreserve.gov/x', published_at: new Date(Date.now()-3600000).toISOString() },
     { id: '1123456789abcdef', title: '', url: 'https://a.example', published_at: new Date(Date.now()-3600000).toISOString() },
     { id: '2123456789abcdef', title: '링크 없음', url: 'javascript:alert(1)', published_at: new Date(Date.now()-3600000).toISOString() },
-    { id: '3123456789abcdef', title: '분류 이상', url: 'https://b.example', published_at: new Date(Date.now()-3600000).toISOString(),
+    { id: '3123456789abcdef', title: '분류 이상', url: 'https://b.example', published_at: new Date(Date.now()-3660000).toISOString(),
       category: '<b>' },
     { id: '4123456789abcdef', title: '유조선 피격', url: 'https://www.financialjuice.com/home', source: 'FinancialJuice',
       published_at: new Date(Date.now()-7200000).toISOString(), category: '국제', tickers: ['AAPL', 7], issues: ['#이란'], markets: ['WTI 유가'] },
