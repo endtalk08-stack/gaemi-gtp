@@ -480,6 +480,10 @@
   };
   // Taxonomy is an additional view of existing articles, never a new source or broadcast category.
   const taxonomyField = () => selected === '업종' ? 'related_sectors' : selected === '테마' ? 'related_themes' : '';
+  // 섹터·테마 tabs list only news the site writes for them (owner 2026-12-17): our own 업종 news
+  // (ETF category). Stock news (analyst, earnings, Alpaca), wire and other outside articles keep
+  // their sector/theme labels but stay in their own tabs, so one article never shows in both.
+  const ownSectorThemeNews = item => !isForeign(item) && mainOf(item) === '업종';
   function taxonomyLabels(item, field) {
     return Array.isArray(item?.[field])
       ? [...new Set(item[field].filter(x => typeof x === 'string').map(x => x.trim()).filter(Boolean))]
@@ -492,7 +496,7 @@
   function taxonomyOptions(field) {
     return [...new Set([
       ...currentItems().filter(eligibleNews), ...(ai()?.newsItems() || [])
-    ].flatMap(item => taxonomyLabels(item, field)))].sort((a,b) => a.localeCompare(b,'ko'));
+    ].filter(ownSectorThemeNews).flatMap(item => taxonomyLabels(item, field)))].sort((a,b) => a.localeCompare(b,'ko'));
   }
   function taxonomyFilterMarkup() {
     const field = taxonomyField();
@@ -517,6 +521,7 @@
     const main = isWire(item) ? wireMainOf(item) : mainOf(item);
     const field = taxonomyField();
     if (field) {
+      if (!ownSectorThemeNews(item)) return false;
       const labels = taxonomyLabels(item, field);
       if (taxonomySelection) return labels.includes(taxonomySelection);
       // Keep existing ETF/industry news in the sector view even without new metadata.

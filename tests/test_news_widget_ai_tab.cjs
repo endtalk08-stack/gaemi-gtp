@@ -1734,15 +1734,20 @@ test('Alpaca detail retains body and issue with optional sector and theme sectio
   assert.deepEqual(sections(),[['관련 이슈',['메모리 생산 확대']]]);
 });
 
-test('sector and theme tabs filter metadata independently while keeping existing ETF news', async (t) => {
+test('sector and theme tabs list only our own sector news, not stock or wire news', async (t) => {
   const { w, root } = await widget(t);
   const loader = w.GaemiGTPUsMacroNews;
   loader.newsItems = () => [
     { id: 'tax:wire', title: '미국 LNG 협력', category: '속보', source: 'FinancialJuice',
       related_sectors: ['에너지'], related_themes: ['알래스카 LNG'] },
+    { id: 'tax:wire-etf', title: '비트코인 ETF 자금 유입', category: '속보', source: 'FinancialJuice', rule_category: 'ETF' },
     { id: 'tax:own', title: '마이크론 투자', category: '움직임', source: '개미지티피',
       related_sectors: ['반도체'], related_themes: ['AI 인프라 투자'] },
+    { id: 'tax:analyst', title: '엔비디아 목표가 상향', category: '투자의견', source: '개미지티피',
+      related_sectors: ['반도체'], related_themes: ['AI 반도체'] },
     { id: 'tax:legacy', title: '반도체 ETF 뉴스', category: 'ETF', source: '개미지티피' },
+    { id: 'tax:sector', title: '반도체 업종 뉴스', category: 'ETF', source: '개미지티피',
+      related_sectors: ['반도체'], related_themes: ['메모리 반도체'] },
     { id: 'tax:unclassified', title: '일반 속보', category: '속보', source: 'FinancialJuice' }
   ];
   w.GaemiGTPNewsWidget.setItems([{ id: 'tax:normalized', title: '메모리 공급', category: '제품',
@@ -1751,26 +1756,34 @@ test('sector and theme tabs filter metadata independently while keeping existing
   const filter = () => root.querySelector('[data-gnw-taxonomy-select]');
   const select = value => { const el = filter(); el.value = value; el.dispatchEvent(new w.Event('change',{bubbles:true})); };
   root.querySelector('[data-gnw-cat="업종"]').click();
-  assert.deepEqual(ids(), ['tax:legacy','tax:normalized','tax:own','tax:wire']);
-  assert.deepEqual([...filter().options].map(el => el.value), ['', '반도체','에너지']);
+  assert.deepEqual(ids(), ['tax:legacy','tax:sector']);
+  assert.deepEqual([...filter().options].map(el => el.value), ['', '반도체']);
   select('반도체');
-  assert.deepEqual(ids(), ['tax:normalized','tax:own']);
+  assert.deepEqual(ids(), ['tax:sector']);
   root.querySelector('[data-gnw-cat="테마"]').click();
-  assert.deepEqual(ids(), ['tax:normalized','tax:own','tax:wire']);
-  assert.deepEqual([...filter().options].map(el => el.value).sort(), ['', 'AI 인프라 투자','메모리 반도체','알래스카 LNG'].sort());
-  select('알래스카 LNG');
-  assert.deepEqual(ids(), ['tax:wire']);
+  assert.deepEqual(ids(), ['tax:sector']);
+  assert.deepEqual([...filter().options].map(el => el.value), ['', '메모리 반도체']);
+  select('메모리 반도체');
+  assert.deepEqual(ids(), ['tax:sector']);
+  root.querySelector('[data-gnw-open="tax:sector"]').click();
+  assert.match(root.textContent, /관련 섹터.*반도체/s);
+  assert.match(root.textContent, /관련 테마.*메모리 반도체/s);
+  root.querySelector('[data-gnw-back]').click();
+  assert.equal(filter().value, '메모리 반도체');
+  // Stock and wire news keep their labels and stay in their own tabs.
+  root.querySelector('[data-gnw-cat="종목"]').click();
+  assert.deepEqual(ids(), ['tax:analyst','tax:normalized','tax:own']);
+  root.querySelector('[data-gnw-cat="속보"]').click();
+  assert.equal(filter(), null);
+  assert.deepEqual(ids(), ['tax:unclassified','tax:wire','tax:wire-etf']);
   root.querySelector('[data-gnw-open="tax:wire"]').click();
-  assert.match(root.textContent, /관련 섹터.*에너지/s);
   assert.match(root.textContent, /관련 테마.*알래스카 LNG/s);
   root.querySelector('[data-gnw-back]').click();
-  assert.equal(filter().value, '알래스카 LNG');
+  root.querySelector('[data-gnw-cat="테마"]').click();
   loader.newsItems = () => [];
   w.dispatchEvent(new w.Event('gaemi:us-news-ai'));
   assert.equal(filter().value, '');
-  assert.deepEqual(ids(), ['tax:normalized']);
-  root.querySelector('[data-gnw-cat="속보"]').click();
-  assert.equal(filter(), null);
+  assert.deepEqual(ids(), []);
 });
 
 test('dock header owns the single broadcast settings menu across list, detail and collapse', (t) => {
