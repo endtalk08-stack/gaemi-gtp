@@ -1691,3 +1691,25 @@ test('Chat Play shows the same keyword caption, without 개미롱, and leaves it
   assert.ok(caption().classList.contains('is-visible'), "Chat does not take down the broadcast's caption");
   root.querySelector('[data-gnw-broadcast]').click();
 });
+
+test('wire detail displays sector and theme separately, and omits empty sections', async (t) => {
+  const { root, w } = await widget(t);
+  const loader = w.GaemiGTPUsMacroNews;
+  const base = { category: '속보', source: 'FinancialJuice',
+    title: '미국이 농산물 관세를 철폐했다.', issues: ['농산물 관세 철폐'],
+    published_at: '2026-12-17T00:01:00Z', url: 'https://www.financialjuice.com/News/1' };
+  const tagged = loader.shape({ ...base, id: 'macro:taxonomy-classified',
+    related_sectors: ['식품·농축수산'], related_themes: ['관세·무역정책'] });
+  const blank = loader.shape({ ...base, id: 'macro:taxonomy-blank', related_sectors: [], related_themes: [] });
+  loader.newsItems = () => [tagged, blank];
+  w.GaemiGTPNewsWidget.setItems([]);
+  root.querySelector('[data-gnw-cat="속보"]').click();
+  root.querySelector('[data-gnw-open="macro:taxonomy-classified"]').click();
+  const sections = () => [...root.querySelectorAll('.gnw-detail-section')].map(section =>
+    [section.querySelector('h4')?.textContent, [...section.querySelectorAll('.gnw-chip')].map(chip => chip.textContent)]);
+  assert.deepEqual(sections(), [['관련 이슈', ['농산물 관세 철폐']],
+    ['관련 섹터', ['식품·농축수산']], ['관련 테마', ['관세·무역정책']]]);
+  root.querySelector('[data-gnw-back]').click();
+  root.querySelector('[data-gnw-open="macro:taxonomy-blank"]').click();
+  assert.deepEqual(sections(), [['관련 이슈', ['농산물 관세 철폐']]]);
+});

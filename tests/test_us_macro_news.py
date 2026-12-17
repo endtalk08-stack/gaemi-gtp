@@ -736,8 +736,51 @@ class GeminiWireTests(unittest.TestCase):
             "요약할 구체적인 사실이 없으면 headline_keyword는 빈 문자열로 반환해. "
             "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환해. "
         )
-        self.assertEqual(prompt.split("입력=", 1)[0], expected_instruction)
+        self.assertTrue(prompt.split("입력=", 1)[0].startswith(expected_instruction))
+        self.assertIn("related_sectors", prompt)
+        self.assertIn("related_themes", prompt)
         self.assertNotIn("subject", results[row["id"]])
+
+    def test_wire_taxonomy_known_labels_and_ambiguous_or_unknown_are_omitted(self):
+        rows = [
+            {"id": "1", "title_en": "US lifts tariffs on agricultural products"},
+            {"id": "2", "title_en": "Taiwan overnight interbank rate starts at 0.8%"},
+            {"id": "3", "title_en": "Presidents meet on the sidelines"},
+        ]
+        output = {"items": [
+            {"id": "1", "title": "미국이 농산물 관세를 철폐했다.", "headline_keyword": "농산물 관세 철폐",
+             "related_sectors": ["식품·농축수산", "unknown", "식품·농축수산"],
+             "related_themes": ["관세 철폐", "미등록 테마"]},
+            {"id": "2", "title": "대만 익일물 금리가 0.8%로 시작했다.", "headline_keyword": "대만 익일물 금리",
+             "related_sectors": ["금융·핀테크"], "related_themes": ["금리"]},
+            {"id": "3", "title": "정상들이 회담했다.", "headline_keyword": "정상 회담",
+             "related_sectors": "금융·핀테크", "related_themes": ["미등록 시험 테마"]},
+        ]}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(
+                job, "_gemini_generate", return_value=(json.dumps(output), 100, 150)) as generate:
+            results, provider = job.generate_gemini_wire_keywords(
+                rows, state={}, now=NOW, state_path=Path(tmp) / "state.json",
+                api_key="test", translate_titles=True)
+        self.assertEqual(provider, "gemini")
+        self.assertEqual(generate.call_count, 1)
+        self.assertEqual(results["1"]["related_sectors"], ["식품·농축수산"])
+        self.assertEqual(results["1"]["related_themes"], ["관세·무역정책"])
+        self.assertEqual(results["1"]["related_sector_ids"], ["food_agri"])
+        self.assertEqual(results["1"]["related_theme_ids"], ["tariffs"])
+        for item in output["items"]:
+            result = results[item["id"]]
+            self.assertEqual(result["title"], item["title"])
+            self.assertEqual(result["headline_keyword"], item["headline_keyword"])
+        for row_id in ["2", "3"]:
+            self.assertNotIn("related_sectors", results[row_id])
+            self.assertNotIn("related_themes", results[row_id])
+
+    def test_missing_taxonomy_keeps_original_prompt_and_translation(self):
+        entry = {"id": "1", "title": "반도체 수출이 늘었다.", "headline_keyword": "반도체 수출",
+                 "related_sectors": ["반도체"], "related_themes": ["HBM"]}
+        self.assertEqual(job._wire_taxonomy_instruction({}), "")
+        result = job._parse_gemini_wire_output(json.dumps({"items": [entry]}), {"1"}, taxonomy={})
+        self.assertEqual(result["1"], {"title": entry["title"], "headline_keyword": entry["headline_keyword"]})
 
     def test_gemini_keeps_valid_titles_when_other_items_are_missing_or_have_no_keyword(self):
         rows = [{"id": str(i), "title_en": "English headline %d" % i} for i in range(4)]

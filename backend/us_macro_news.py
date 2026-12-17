@@ -16,6 +16,7 @@ import os
 import re
 import sys
 import tempfile
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -557,7 +558,95 @@ def _gemini_generate(prompt, *, api_key, opener=urllib.request.urlopen):
     return output.strip(), prompt_tokens, total_tokens
 
 
-def _parse_gemini_wire_output(output, expected_ids):
+# Classification is optional metadata, never a translation/publication requirement.
+WIRE_TAXONOMY_PATH = Path(__file__).resolve().parent / "data" / "sector_theme.json"
+
+
+def _load_wire_taxonomy():
+    try:
+        data = json.loads(WIRE_TAXONOMY_PATH.read_text(encoding="utf-8"))
+        if (not isinstance(data["sectors"], list) or not isinstance(data["themes"], list)
+                or not all(isinstance(row, dict) and isinstance(row.get("id"), str)
+                           and isinstance(row.get("label"), str)
+                           for row in data["sectors"] + data["themes"])):
+            return {}
+        return data
+    except (OSError, ValueError, TypeError, KeyError):
+        return {}
+
+
+def _taxonomy_key(value):
+    if not isinstance(value, str):
+        return ""
+    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", value).casefold())
+
+
+def _resolve_wire_labels(values, entries, *, use_aliases=False):
+    # Only exact registered names/IDs or unambiguous registered aliases; no fuzzy guesses.
+    if not isinstance(values, list):
+        return []
+    index = {}
+    for entry in entries:
+        if not isinstance(entry, dict) or not entry.get("id") or not entry.get("label"):
+            continue
+        keys = [entry["id"], entry["label"]]
+        if use_aliases:
+            keys += [alias for alias in entry.get("aliases", [])
+                     if isinstance(alias, str) and len(_taxonomy_key(alias)) >= 2
+                     and not re.fullmatch(r"[a-z]{1,2}", _taxonomy_key(alias))]
+            if entry["id"] == "tariffs":
+                keys += ["관세 철폐", "관세 인하", "무관세", "관세 완화", "무역 협정"]
+        for key in keys:
+            index.setdefault(_taxonomy_key(key), {})[entry["id"]] = entry
+    resolved = {}
+    for value in values:
+        hits = index.get(_taxonomy_key(value), {})
+        if len(hits) == 1:
+            resolved.update(hits)
+    return list(resolved.values())
+
+
+def _wire_classification(entry, title_en, taxonomy):
+    if not taxonomy:
+        return {}
+    # Data-only money-market quotes are not a news impact on financial companies.
+    if re.match(r"^[\w .'-]{0,60}\b(?:overnight|interbank)\s+(?:interbank\s+)?"
+                r"(?:interest\s+)?rate\s+(?:starts?\s+at|opens?\s+at|"
+                r"unchanged\s+at|at)\s+\d", title_en, re.I):
+        return {}
+    sectors = _resolve_wire_labels(entry.get("related_sectors"), taxonomy["sectors"])
+    themes = _resolve_wire_labels(entry.get("related_themes"), taxonomy["themes"], use_aliases=True)
+    # Do not turn a possibly related sector into a confirmed one automatically.
+    sector_ids = {sector["id"] for sector in sectors}
+    themes = [theme for theme in themes if not sector_ids or not theme.get("primary_sector_id")
+              or sector_ids.intersection([theme["primary_sector_id"], *theme.get("possible_related_sector_ids", [])])]
+    result = {}
+    if sectors:
+        result["related_sectors"] = [sector["label"] for sector in sectors]
+        result["related_sector_ids"] = [sector["id"] for sector in sectors]
+    if themes:
+        result["related_themes"] = [theme["label"] for theme in themes]
+        result["related_theme_ids"] = [theme["id"] for theme in themes]
+    if result:
+        result["taxonomy_version"] = taxonomy.get("version", "")
+    return result
+
+
+def _wire_taxonomy_instruction(taxonomy):
+    if not taxonomy:
+        return ""
+    sectors = " / ".join(s["label"] for s in taxonomy["sectors"])
+    return (
+        "기존 번역과 headline_keyword 규칙은 그대로 유지해. 별도로 각 항목에 "
+        "related_sectors(아래 산업명 중 직접 관련된 것), related_themes(구체적인 투자 테마명)를 "
+        "문자열 배열로 반환해. 제목의 사업·수요·공급·산업 정책에 명확한 근거가 있을 때만 "
+        "선택하고 단순 언급이나 예상 수혜 종목은 연결하지 마. 단순 금리·경제지표·지수·시세·환율·"
+        "일반 외교 뉴스는 산업으로 분류하지 마. 관련 근거가 없거나 불확실하면 각각 []로 반환해. "
+        "산업명: " + sectors + ". "
+    )
+
+
+def _parse_gemini_wire_output(output, expected_ids, *, taxonomy=None, titles=None):
     parsed = json.loads(str(output or "").strip())
     entries = parsed.get("items") if isinstance(parsed, dict) else parsed
     if not isinstance(entries, list):
@@ -571,6 +660,11 @@ def _parse_gemini_wire_output(output, expected_ids):
         keyword = clean(entry.get("headline_keyword") or "").lstrip("#").strip()
         if row_id in expected_ids and title and row_id not in result:
             result[row_id] = {"title": title[:200], "headline_keyword": keyword[:60]}
+            try:
+                result[row_id].update(_wire_classification(entry, (titles or {}).get(row_id, ""), taxonomy))
+            except (TypeError, ValueError, KeyError, AttributeError):
+                # Classification errors must not invalidate an otherwise valid translation.
+                pass
     return result
 
 
@@ -581,6 +675,7 @@ def generate_gemini_wire_keywords(rows, *, state, now, state_path=STATE_PATH,
     if not api_key:
         return {}, "none"
 
+    taxonomy = _load_wire_taxonomy()
     results, providers = {}, []
     for offset in range(0, len(rows), GEMINI_BATCH_SIZE):
         batch = rows[offset:offset + GEMINI_BATCH_SIZE]
@@ -599,7 +694,8 @@ def generate_gemini_wire_keywords(rows, *, state, now, state_path=STATE_PATH,
             "title과 headline_keyword에 원문에 없는 인물의 이름을 추정하거나 임의로 추가하지 마. "
             "요약할 구체적인 사실이 없으면 headline_keyword는 빈 문자열로 반환해. "
             "각 항목의 id를 유지하고 title과 headline_keyword를 포함해 최상위 items 배열로 된 JSON만 반환해. "
-            "입력=" + json.dumps({"items": input_items}, ensure_ascii=False, separators=(",", ":"))
+            + _wire_taxonomy_instruction(taxonomy)
+            + "입력=" + json.dumps({"items": input_items}, ensure_ascii=False, separators=(",", ":"))
         )
         reservation, blocked_reason = _reserve_gemini_request(state, now, prompt, state_path)
         if reservation is None:
@@ -617,7 +713,10 @@ def generate_gemini_wire_keywords(rows, *, state, now, state_path=STATE_PATH,
                 actual_total or estimated_total,
                 state_path,
             )
-            parsed = _parse_gemini_wire_output(output, {row["id"] for row in batch})
+            parsed = _parse_gemini_wire_output(
+                output, {row["id"] for row in batch}, taxonomy=taxonomy,
+                titles={row["id"]: row["title_en"] for row in batch},
+            )
             completed_at = dt.datetime.now(dt.timezone.utc).isoformat()
             for row in batch:
                 generated = parsed.get(row["id"])
@@ -628,6 +727,10 @@ def generate_gemini_wire_keywords(rows, *, state, now, state_path=STATE_PATH,
                     "headline_keyword": generated["headline_keyword"],
                     "provider": "gemini",
                 }
+                for field in ("related_sectors", "related_sector_ids", "related_themes",
+                              "related_theme_ids", "taxonomy_version"):
+                    if field in generated:
+                        results[row["id"]][field] = generated[field]
                 if translate_titles:
                     results[row["id"]]["translated_at"] = completed_at
             providers.append("gemini")
@@ -925,6 +1028,10 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
             row["translation_provider"] = translated["provider"]
             row["translated_at"] = translated["translated_at"]
             generated = wire_keywords.get(row["id"], {})
+            for field in ("related_sectors", "related_sector_ids", "related_themes",
+                          "related_theme_ids", "taxonomy_version"):
+                if field in generated:
+                    row[field] = generated[field]
             generated_keyword = generated.get("headline_keyword")
             if generated_keyword:
                 row["headline_keyword"] = clean(generated_keyword)[:60]

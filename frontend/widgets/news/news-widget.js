@@ -467,7 +467,7 @@
     // 실적·투자의견 come from our own news; translated ones in these 소분류 are not shown.
     const c=!isBareMetric(item) && !(isForeign(item) && ['실적','투자의견'].includes(subOf(item))) && inCategory(item);
     const q=normalizeNewsSearch(query);
-    const fields=[item.title,item.summary,item.body,item.source,item.category,...(item.tickers||[])];
+    const fields=[item.title,item.summary,item.body,item.source,item.category,...(item.tickers||[]),...(item.related_sectors||[]),...(item.related_themes||[])];
     return c && (!q || fields.map(normalizeNewsSearch).join(' ').includes(q));
   }
   function inCategory(item) {
@@ -1352,6 +1352,8 @@
       </div>
       ${bodyHtml}
       ${item.issues?.length ? `<section class="gnw-detail-section"><h4>관련 이슈</h4><div class="gnw-chips">${issueChips(item.issues)}</div></section>` : ''}
+      ${item.related_sectors?.length ? `<section class="gnw-detail-section"><h4>관련 섹터</h4><div class="gnw-chips">${chips(item.related_sectors)}</div></section>` : ''}
+      ${item.related_themes?.length ? `<section class="gnw-detail-section"><h4>관련 테마</h4><div class="gnw-chips">${chips(item.related_themes)}</div></section>` : ''}
       ${item.tickers?.length ? `<section class="gnw-detail-section"><h4>관련 종목</h4><div class="gnw-stock-list">${stockRows}</div></section>` : ''}
       ${item.markets?.length ? `<section class="gnw-detail-section"><h4>관련 시장</h4><div class="gnw-stock-list">${marketRows}</div></section>` : ''}
       ${item.industries?.length ? `<section class="gnw-detail-section"><h4>관련 산업·테마</h4><div class="gnw-chips">${chips(item.industries)}</div></section>` : ''}

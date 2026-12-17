@@ -567,3 +567,32 @@ test('headline ticker adds a name only when the keyword does not already carry i
     'Nvidia 신제품 공개', '구글 클라우드 계약', 'TSLA 인도량 증가', '인텔 AMD와 공급 계약', '엔비디아는 신고가'
   ]);
 });
+
+test('registered wire taxonomy reaches detail metadata without replacing the related issue', async () => {
+  const original = { id: 'a'.repeat(16), source: 'FinancialJuice', category: '속보',
+    title: '미국이 농산물 관세를 철폐했다.', title_en: 'US lifts tariffs on agricultural products',
+    headline_keyword: '농산물 관세 철폐', headline_keyword_includes_subject: true,
+    url, published_at: new Date(now - 30_000).toISOString() };
+  const tags = { related_sectors: ['식품·농축수산'], related_sector_ids: ['food_agri'],
+    related_themes: ['관세·무역정책'], related_theme_ids: ['tariffs'], taxonomy_version: '0.1.0-review' };
+  const rows = [{ ...original, ...tags }, { ...original, id: 'b'.repeat(16), related_sectors: [], related_themes: [] },
+    { ...original, ...tags, id: 'c'.repeat(16), source: '개미지티피', category: '정책' }];
+  const env = { DATA_R2: { get: async key => key === 'news/stocks/us/MACROFEED.json'
+    ? { json: async () => ({ ok: true, items: rows }) } : null } };
+  const data = await (await getMacroNews({ env })).json();
+  const wire = data.items.find(row => row.id === 'macro:' + original.id);
+  assert.equal(wire.title, original.title);
+  assert.equal(wire.keyword, original.headline_keyword);
+  assert.deepEqual(wire.issues, [original.headline_keyword]);
+  for (const [field, value] of Object.entries(tags)) assert.deepEqual(wire[field], value);
+  for (const row of data.items.filter(row => row.id !== wire.id)) {
+    assert.equal(row.related_sectors, undefined);
+    assert.equal(row.related_themes, undefined);
+  }
+  const context = { window: {} };
+  runInNewContext(readFileSync(new URL('../frontend/widgets/news/us-macro-news.js', import.meta.url), 'utf8'), context);
+  const shaped = context.window.GaemiGTPUsMacroNews.shape(wire);
+  assert.deepEqual(Array.from(shaped.related_sectors), tags.related_sectors);
+  assert.deepEqual(Array.from(shaped.related_themes), tags.related_themes);
+  assert.equal(shaped.industries.length, 0);
+});
