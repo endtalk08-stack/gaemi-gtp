@@ -1,0 +1,25 @@
+name: Isolated news taxonomy Gemini test
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ops/do-gateway/test_wire_taxonomy_20261217.py'
+permissions:
+  contents: read
+concurrency:
+  group: isolated-news-taxonomy-gemini-20261217
+  cancel-in-progress: false
+jobs:
+  live-gemini:
+    runs-on: ubuntu-latest
+    environment: digitalocean-news-worker
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: One bounded read-only Gemini test
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python ops/do-gateway/test_wire_taxonomy_20261217.py
