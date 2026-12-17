@@ -78,6 +78,14 @@ POLL_OFFSETS_MINUTES = (-1, 0, 1, 3, 6, 12, 20, 35, 60, 90, 120, 180)
 # Check every 2 minutes until +40, then the usual long offsets. A company stops being polled as
 # soon as its results arrive (_needs_earnings_actual). 시간 미정 rows keep POLL_OFFSETS_MINUTES.
 EARNINGS_POLL_OFFSETS_MINUTES = (-1, 0) + tuple(range(2, 41, 2)) + (60, 90, 120, 180)
+# 시간 미정 earnings: TradingView's clock is only a stand-in (ORCL 2026-12-14 sat at 12:00 UTC), so
+# event-relative offsets poll at the wrong hour. Instead check every 10 minutes during the usual
+# release hours on that New York date: 장 후 16:00-19:00, 장 전 06:30-09:30. Rows with no 장 전/후
+# stay on the hourly refresh. Stop when results arrive, and leave room in the daily cap for the
+# economic calendar.
+EARNINGS_TBD_POLL_EVERY = dt.timedelta(minutes=10)
+EARNINGS_TBD_POLL_WINDOWS = {"after": ((16, 0), (19, 0)), "before": ((6, 30), (9, 30))}
+EARNINGS_TBD_POLL_RESERVE = 30
 POLL_MAX_AGE = dt.timedelta(hours=3)
 REFRESH_RETRY = dt.timedelta(minutes=5)
 DAILY_REQUESTS = 150
@@ -1164,9 +1172,60 @@ def _active_poll_items(items, now, needs_actual):
 
 
 def _earnings_poll_offsets(item):
-    if item.get("time_tbd") is True:
-        return POLL_OFFSETS_MINUTES
     return EARNINGS_POLL_OFFSETS_MINUTES
+
+
+def _needs_timed_earnings_actual(item):
+    """Event-relative polling is only for earnings with a known release time."""
+    return item.get("time_tbd") is not True and _needs_earnings_actual(item)
+
+
+def _tbd_poll_window(item):
+    """(start, end) UTC of the usual release hours on a 시간 미정 row's New York date, else None."""
+    hours = EARNINGS_TBD_POLL_WINDOWS.get(item.get("session"))
+    when = _parse_datetime(item.get("time"))
+    if item.get("time_tbd") is not True or not hours or when is None:
+        return None
+    day = when.astimezone(FED_TIMEZONE).date()
+    (sh, sm), (eh, em) = hours
+    start = dt.datetime(day.year, day.month, day.day, sh, sm, tzinfo=FED_TIMEZONE)
+    end = dt.datetime(day.year, day.month, day.day, eh, em, tzinfo=FED_TIMEZONE)
+    return start.astimezone(dt.timezone.utc), end.astimezone(dt.timezone.utc)
+
+
+def _tbd_poll_active(items, now):
+    active = []
+    for item in items or []:
+        window_ = _tbd_poll_window(item)
+        if item.get("id") and window_ and window_[0] <= now <= window_[1] and _needs_earnings_actual(item):
+            active.append(item)
+    return active
+
+
+def tbd_poll_due_items(items, tbd_poll, now, requests):
+    """시간 미정 rows inside their release hours whose last check is 10+ minutes old."""
+    if requests >= DAILY_REQUESTS - EARNINGS_TBD_POLL_RESERVE:
+        return []
+    due = []
+    for item in _tbd_poll_active(items, now):
+        last = _parse_datetime(tbd_poll.get(item["id"])) if isinstance(tbd_poll, dict) else None
+        # The timer ticks about every 64s; allow a little slack so a check is not pushed to 11 minutes.
+        if last is None or now - last >= EARNINGS_TBD_POLL_EVERY - dt.timedelta(seconds=40):
+            due.append(item)
+    return due
+
+
+def mark_tbd_poll(tbd_poll, items, now):
+    for item in items or []:
+        if item.get("id") and item.get("time_tbd") is True:
+            tbd_poll[item["id"]] = now.isoformat()
+
+
+def prune_tbd_poll(tbd_poll, items, now):
+    active = {item["id"] for item in _tbd_poll_active(items, now)}
+    for key in list(tbd_poll):
+        if key not in active:
+            tbd_poll.pop(key, None)
 
 
 def poll_due_items(items, poll_state, now, needs_actual, offsets_for=None):
@@ -1489,6 +1548,7 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
     corp = state.get("corp") if isinstance(state.get("corp"), list) else []
     economic_poll = state.get("economic_poll") if isinstance(state.get("economic_poll"), dict) else {}
     earnings_poll = state.get("earnings_poll") if isinstance(state.get("earnings_poll"), dict) else {}
+    earnings_tbd_poll = state.get("earnings_tbd_poll") if isinstance(state.get("earnings_tbd_poll"), dict) else {}
     fed_events = state.get("fed_events") if isinstance(state.get("fed_events"), list) else []
 
     # 0) Fed official schedule: independent hourly refresh; no TradingView quota or AI calls.
@@ -1556,13 +1616,16 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
     # 2) Earnings: full market refresh hourly; due releases use targeted batches of
     # at most 50 symbols. This runs independently from economic polling in the same tick.
     earnings_full_due = refresh_due(state, "earnings_fetched_at", "earnings_refresh_attempted_at", now)
-    earnings_due = poll_due_items(earnings, earnings_poll, now, _needs_earnings_actual,
+    earnings_due = poll_due_items(earnings, earnings_poll, now, _needs_timed_earnings_actual,
                                   _earnings_poll_offsets)
+    tbd_due = tbd_poll_due_items(earnings, earnings_tbd_poll, now, int(state.get("requests", 0) or 0))
+    earnings_due = earnings_due + [item for item in tbd_due if item not in earnings_due]
     if earnings_full_due:
         if consume_request(state):
             state["earnings_refresh_attempted_at"] = now.isoformat()
+            mark_tbd_poll(earnings_tbd_poll, _tbd_poll_active(earnings, now), now)
             mark_poll_attempt(earnings_poll,
-                              _active_poll_items(earnings, now, _needs_earnings_actual), now,
+                              _active_poll_items(earnings, now, _needs_timed_earnings_actual), now,
                               _earnings_poll_offsets)
             previous_earnings = earnings
             try:
@@ -1578,15 +1641,15 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
                 state["earnings_fetched_at"] = now.isoformat()
                 state.pop("earnings_refresh_attempted_at", None)
                 mark_poll_attempt(earnings_poll,
-                                  _active_poll_items(earnings, now, _needs_earnings_actual), now,
+                                  _active_poll_items(earnings, now, _needs_timed_earnings_actual), now,
                                   _earnings_poll_offsets)
-                prune_poll_state(earnings_poll, earnings, now, _needs_earnings_actual)
+                prune_poll_state(earnings_poll, earnings, now, _needs_timed_earnings_actual)
                 changed_schedule = True
                 print("[us-econ-calendar] earnings_full=%d" % len(earn_rows), flush=True)
             except Exception as exc:
                 state["earnings_refresh_attempted_at"] = now.isoformat()
                 mark_poll_failure(earnings_poll,
-                                  _active_poll_items(earnings, now, _needs_earnings_actual), now)
+                                  _active_poll_items(earnings, now, _needs_timed_earnings_actual), now)
                 print("[us-econ-calendar] earnings_error=%s" % (str(exc) or type(exc).__name__), flush=True)
         else:
             print("[us-econ-calendar] earnings_skip=daily_limit", flush=True)
@@ -1602,7 +1665,9 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
                 print("[us-econ-calendar] earnings_skip=daily_limit remaining=%d" %
                       len(earnings_due), flush=True)
                 break
-            mark_poll_attempt(earnings_poll, selected, now, _earnings_poll_offsets)
+            mark_poll_attempt(earnings_poll, [item for item in selected if item.get("time_tbd") is not True],
+                              now, _earnings_poll_offsets)
+            mark_tbd_poll(earnings_tbd_poll, selected, now)
             previous_earnings = earnings
             try:
                 earn_rows = earnings_fetcher(now, symbols=batch) if batch else earnings_fetcher(now)
@@ -1615,7 +1680,7 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
                     changed_news = True
                     print("[us-econ-calendar] earnings_news=%d" % len(fresh_earn), flush=True)
                 earnings = merged_earnings
-                prune_poll_state(earnings_poll, earnings, now, _needs_earnings_actual)
+                prune_poll_state(earnings_poll, earnings, now, _needs_timed_earnings_actual)
                 changed_schedule = True
                 print("[us-econ-calendar] earnings_poll=%d symbols=%d" %
                       (len(selected), len(batch) if batch else 0), flush=True)
@@ -1675,8 +1740,10 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
             except Exception as exc:
                 print("[us-econ-calendar] corp_error=%s" % (str(exc) or type(exc).__name__), flush=True)
 
+    prune_tbd_poll(earnings_tbd_poll, earnings, now)
     state.update(items=items, earnings=earnings, corp=corp, fed_events=fed_events, names=cache,
-                 economic_poll=economic_poll, earnings_poll=earnings_poll)
+                 economic_poll=economic_poll, earnings_poll=earnings_poll,
+                 earnings_tbd_poll=earnings_tbd_poll)
     weekly = state.get("fed_weekly_events", [])
     weekly_attempted = _parse_datetime(state.get("fed_weekly_attempted_at"))
     # Poll the public export at most once an hour, including after rate limits.

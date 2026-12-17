@@ -504,7 +504,7 @@ class EarningsTwoMinutePollTest(unittest.TestCase):
         poll_state, minutes = {}, []
         for minute in range(-1, until + 1):
             now = when + dt.timedelta(minutes=minute)
-            due = job.poll_due_items([item], poll_state, now, job._needs_earnings_actual,
+            due = job.poll_due_items([item], poll_state, now, job._needs_timed_earnings_actual,
                                      job._earnings_poll_offsets)
             if due:
                 minutes.append(minute)
@@ -515,9 +515,9 @@ class EarningsTwoMinutePollTest(unittest.TestCase):
         when, item = self.item()
         self.assertEqual(self.due_minutes(item, when), [-1, 0] + list(range(2, 41, 2)))
 
-    def test_time_tbd_keeps_the_old_offsets(self):
+    def test_time_tbd_is_not_polled_around_the_stand_in_clock(self):
         when, item = self.item(tbd=True)
-        self.assertEqual(self.due_minutes(item, when), [-1, 0, 1, 3, 6, 12, 20, 35])
+        self.assertEqual(self.due_minutes(item, when), [])
 
     def test_stops_once_results_are_in(self):
         when, item = self.item()
@@ -531,6 +531,88 @@ class EarningsTwoMinutePollTest(unittest.TestCase):
         job.mark_poll_attempt(poll_state, [item], when + dt.timedelta(minutes=1))
         self.assertEqual(job.poll_due_items([item], poll_state, when + dt.timedelta(minutes=2),
                                             job._needs_economic_actual), [])
+
+
+class EarningsTbdTenMinutePollTest(unittest.TestCase):
+    """시간 미정 rows: every 10 minutes in the usual release hours of that New York date."""
+    ORCL = {"id": "er:ORCL:2026-12-14", "kind": "earnings", "title": "오라클", "time": "2026-12-14T12:00:00Z",
+            "session": "after", "eps_actual": None, "eps_forecast": "1.89", "symbol": "NYSE:ORCL",
+            "ticker": "ORCL", "revenue": None, "revenue_forecast": 21318853021, "time_tbd": True}
+
+    def due_times(self, item, start, end, requests=0):
+        tbd_poll, times, now = {}, [], start
+        while now <= end:
+            due = job.tbd_poll_due_items([item], tbd_poll, now, requests)
+            if due:
+                times.append(now.astimezone(job.FED_TIMEZONE).strftime("%H:%M"))
+                job.mark_tbd_poll(tbd_poll, due, now)
+            now += dt.timedelta(seconds=64)          # the timer's real tick
+        return times
+
+    def test_after_close_checks_every_10_minutes_from_16_to_19_new_york(self):
+        times = self.due_times(self.ORCL, dt.datetime(2026, 12, 14, 20, 0, tzinfo=dt.timezone.utc),
+                               dt.datetime(2026, 12, 15, 1, 0, tzinfo=dt.timezone.utc))
+        self.assertEqual(times[0], "16:00")
+        self.assertTrue(times[-1] <= "19:00")
+        self.assertTrue(17 <= len(times) <= 19)
+        gaps = [int(b[:2]) * 60 + int(b[3:]) - int(a[:2]) * 60 - int(a[3:]) for a, b in zip(times, times[1:])]
+        self.assertTrue(all(9 <= g <= 11 for g in gaps), gaps)
+
+    def test_before_open_window_and_no_session(self):
+        before = dict(self.ORCL, session="before")
+        times = self.due_times(before, dt.datetime(2026, 12, 14, 10, 0, tzinfo=dt.timezone.utc),
+                               dt.datetime(2026, 12, 14, 16, 0, tzinfo=dt.timezone.utc))
+        self.assertEqual(times[0], "06:30")
+        self.assertTrue(times[-1] <= "09:30")
+        none = dict(self.ORCL, session=None)
+        self.assertEqual(self.due_times(none, dt.datetime(2026, 12, 14, 0, 0, tzinfo=dt.timezone.utc),
+                                        dt.datetime(2026, 12, 15, 4, 0, tzinfo=dt.timezone.utc)), [])
+
+    def test_stops_with_results_known_time_or_tight_daily_cap(self):
+        start = dt.datetime(2026, 12, 14, 21, 0, tzinfo=dt.timezone.utc)
+        end = start + dt.timedelta(hours=1)
+        self.assertEqual(self.due_times(dict(self.ORCL, eps_actual="2.04", revenue=22089000000), start, end), [])
+        self.assertEqual(self.due_times(dict(self.ORCL, time_tbd=None), start, end), [])
+        cap = job.DAILY_REQUESTS - job.EARNINGS_TBD_POLL_RESERVE
+        self.assertEqual(self.due_times(self.ORCL, start, end, requests=cap), [])
+        self.assertTrue(self.due_times(self.ORCL, start, end, requests=cap - 1))
+
+    def test_run_makes_result_news_within_10_minutes(self):
+        tmp = tempfile.TemporaryDirectory()
+        try:
+            state_path = Path(tmp.name) / "state.json"
+            first = dt.datetime(2026, 12, 14, 21, 0, 30, tzinfo=dt.timezone.utc)      # 16:00 New York
+            job.write_state({"day": first.astimezone(job.KST).date().isoformat(), "requests": 0,
+                             "fetched_at": first.isoformat(), "earnings_fetched_at": first.isoformat(),
+                             "analyst_fetched_at": first.isoformat(), "corp_fetched_at": first.isoformat(),
+                             "earnings": [self.ORCL]}, state_path)
+            release = int(dt.datetime(2026, 12, 14, 12, 0, tzinfo=dt.timezone.utc).timestamp())
+            reported = {"symbol": "NYSE:ORCL", "description": "Oracle", "market_cap_basic": 5e11,
+                        "earnings_release_date": release, "earnings_release_time": 1,
+                        "earnings_per_share_fq": 2.04, "earnings_per_share_forecast_fq": 1.89,
+                        "revenue_fq": 22089000000, "revenue_forecast_fq": 21318853021}
+            calls, uploads = [], []
+            def earnings_fetcher(_now, symbols=None):
+                calls.append((_now, symbols))
+                if _now >= first + dt.timedelta(minutes=5):
+                    return [reported]
+                return [dict(reported, earnings_per_share_fq=None, revenue_fq=None,
+                             earnings_release_date=None, earnings_release_next_date=release,
+                             earnings_release_next_time=1, earnings_per_share_forecast_next_fq=1.89,
+                             revenue_forecast_next_fq=21318853021)]
+            now = first
+            while now < first + dt.timedelta(minutes=12):
+                job.run(now, fetcher=lambda n: [], earnings_fetcher=earnings_fetcher, analyst_fetcher=lambda: [],
+                        translate_names=lambda names: names, state_path=state_path,
+                        upload=lambda payload, key: uploads.append((key, payload)),
+                        fed_calendar_fetcher=lambda _now: [])
+                now += dt.timedelta(seconds=64)
+            self.assertEqual([symbols for _, symbols in calls], [["NYSE:ORCL"], ["NYSE:ORCL"]])
+            self.assertLessEqual(calls[1][0] - first, dt.timedelta(minutes=10))
+            own = [item for key, payload in uploads if key == job.NEWS_KEY for item in payload["items"]]
+            self.assertTrue(any(item.get("category") == "실적" and "EPS 2.04달러" in item["title"] for item in own))
+        finally:
+            tmp.cleanup()
 
 
 class EarningsIssueKeywordTest(unittest.TestCase):
