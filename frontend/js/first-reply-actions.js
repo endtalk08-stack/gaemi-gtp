@@ -2,6 +2,7 @@
       window.GaemiGTPFirstReplyActions = window.GaemiGTPFirstReplyActions || {};
 
 // options.icons === false: the caller draws the icons itself once, after adding many rows.
+// options.captionItem: a Chat news row; its keyword shows in the big caption while it is read.
 window.GaemiGTPFirstReplyActions.appendFirstReplyActions = function(anchor, replyText, actionGroup = 'first', stockName = '', options = {}) {
         if (!anchor) return null;
         const existing = anchor.parentElement?.querySelector(`[data-reply-actions="${actionGroup}"]`);
@@ -37,6 +38,23 @@ window.GaemiGTPFirstReplyActions.appendFirstReplyActions = function(anchor, repl
           }
         };
 
+        // Chat news article (options.captionItem = its news row, owner 2026-12-17): while its speaker
+        // reads it, its keyword shows in the same big caption Chat Play uses (news-widget.js), and goes
+        // down when the reading ends or is stopped. If Chat Play takes over, Play shows its own caption,
+        // so this one leaves the caption alone then. While the broadcast reading is on, the caption
+        // belongs to the broadcast (showChatCaption/hideChatCaption do nothing then).
+        const readWithCaption = (button, item) => {
+          const caption = () => window.GaemiGTPNewsWidget;
+          const started = window.GaemiGTPReplySpeech.toggle(replyText, button, {
+            onEnd() {
+              if (window.GaemiGTPNewsPlay?.isPlaying?.()) return;
+              try { caption()?.hideChatCaption?.(); } catch (_) { /* the caption is extra */ }
+            }
+          });
+          if (!started) return;
+          try { caption()?.showChatCaption?.(item); } catch (_) { /* reading goes on without it */ }
+        };
+
         actions.addEventListener('click', async (event) => {
           const button = event.target.closest('[data-first-reply-action]');
           if (!button) return;
@@ -60,6 +78,7 @@ window.GaemiGTPFirstReplyActions.appendFirstReplyActions = function(anchor, repl
             // The shared reader splits long answers and resumes after browser stalls.
             // Keep the browser's original simple path only if the module fails to load.
             if (window.GaemiGTPReplySpeech) {
+              if (options?.captionItem) { readWithCaption(button, options.captionItem); return; }
               window.GaemiGTPReplySpeech.toggle(replyText, button);
               return;
             }

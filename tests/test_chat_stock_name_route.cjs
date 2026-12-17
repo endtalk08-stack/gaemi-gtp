@@ -499,3 +499,50 @@ test('home News draws the action icons once for the whole list, not once per art
   w.GaemiGTPFirstReplyActions.appendFirstReplyActions(anchor,'답변','first');
   assert.equal(drawn,1);
 });
+
+test('Chat article speaker shows its keyword caption while reading, and only for news articles', () => {
+  const read=p=>fs.readFileSync(path.join(__dirname,'..','frontend',p),'utf8');
+  const dom=new JSDOM('<!doctype html><body><article><div id="a"></div></article><article><div id="b"></div></article><article><div id="s"></div></article></body>',{runScripts:'outside-only'});
+  const w=dom.window,d=w.document;
+  const captions=[];
+  let current=null, playing=false;
+  w.GaemiGTPReplySpeech={
+    toggle(text,button,options={}){
+      if(current&&current.button===button){const old=current;current=null;old.onEnd?.('stopped');return false;}
+      if(current){const old=current;current=null;old.onEnd?.('stopped');}
+      current={text,button,onEnd:options.onEnd};
+      return true;
+    },
+    finish(){const job=current;current=null;job.onEnd?.('done');}
+  };
+  w.GaemiGTPNewsWidget={showChatCaption:item=>{captions.push(item.keyword);return true;},hideChatCaption:()=>captions.push('hide')};
+  w.GaemiGTPNewsPlay={isPlaying:()=>playing};
+  w.eval(read('js/first-reply-actions.js'));
+  const add=(id,item)=>w.GaemiGTPFirstReplyActions.appendFirstReplyActions(d.getElementById(id),id+' 본문','news-article','뉴스',item?{icons:false,captionItem:item}:{icons:false});
+  const speaker=actions=>actions.querySelector('[data-first-reply-action="read"]');
+  const a=speaker(add('a',{keyword:'엔비디아 실적'})), b=speaker(add('b',{keyword:'금리 동결'})), s=speaker(add('s',null));
+
+  a.click();
+  assert.deepEqual(captions,['엔비디아 실적']);
+  w.GaemiGTPReplySpeech.finish();
+  assert.deepEqual(captions,['엔비디아 실적','hide'],'down when the article ends');
+
+  a.click(); a.click();
+  assert.deepEqual(captions.slice(2),['엔비디아 실적','hide'],'down when stopped');
+
+  a.click(); b.click();
+  assert.deepEqual(captions.slice(4),['엔비디아 실적','hide','금리 동결'],'another article replaces the caption');
+  w.GaemiGTPReplySpeech.finish();
+  captions.length=0;
+
+  s.click();
+  assert.equal(current.text,'s 본문');
+  w.GaemiGTPReplySpeech.finish();
+  assert.deepEqual(captions,[],'answers without a news row show no caption');
+
+  a.click();
+  playing=true; // Chat Play takes over and shows its own caption
+  w.GaemiGTPReplySpeech.toggle('play',{},{});
+  assert.deepEqual(captions,['엔비디아 실적'],'Play keeps the caption');
+  dom.window.close();
+});
