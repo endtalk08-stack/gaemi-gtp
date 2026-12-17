@@ -315,7 +315,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
             // Existing actions retain the original article text, without metadata.
             // Icons are drawn once after the whole list below: drawing them for every article
             // rescanned the page each time and froze the screen for seconds (owner 2026-12-15).
-            const actions = window.GaemiGTPFirstReplyActions?.appendFirstReplyActions?.(copy, body, 'news-article', '뉴스', { icons: false });
+            const actions = window.GaemiGTPFirstReplyActions?.appendFirstReplyActions?.(copy, body, 'news-article', '뉴스', { icons: false, captionItem: item });
             chatArticleText.set(article, body);
             chatArticleItem.set(article, item);
             const dateNode = createNewsDate(date);

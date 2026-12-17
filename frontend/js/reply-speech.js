@@ -148,9 +148,10 @@
     }, HEALTH_CHECK_MS);
   }
 
-  function toggle(text, button) {
-    if (current && current.button === button) { stop(); return; }
-    speak(text, {button});
+  // options.onEnd: same as speak(). Returns true when a reading started, false when it stopped one.
+  function toggle(text, button, options = {}) {
+    if (current && current.button === button) { stop(); return false; }
+    return speak(text, {onEnd: options.onEnd, button});
   }
 
   // Always starts a new reading (stopping any other one). Returns false when nothing can be read.

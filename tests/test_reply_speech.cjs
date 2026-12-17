@@ -182,3 +182,15 @@ test('speak() reports how a reading ended: done, error, stopped', () => {
   assert.equal(f.spoken.at(-1).text, '기사 스피커가 끼어듭니다.');
   assert.equal(f.reader.speak('   ', {}), false, 'nothing to read');
 });
+
+test('toggle() passes onEnd and says whether it started or stopped a reading', () => {
+  const f = setup();
+  const ends = [];
+  const btn = f.button();
+  assert.equal(f.reader.toggle('기사 스피커입니다.', btn, {onEnd: r => ends.push(r)}), true);
+  assert.equal(f.reader.toggle('기사 스피커입니다.', btn, {onEnd: r => ends.push(r)}), false);
+  assert.deepEqual(ends, ['stopped']);
+  f.reader.toggle('다시 읽습니다.', btn, {onEnd: r => ends.push(r)});
+  f.endLatest();
+  assert.deepEqual(ends, ['stopped', 'done']);
+});
