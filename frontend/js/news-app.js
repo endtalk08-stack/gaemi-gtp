@@ -187,7 +187,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         if (symbols.size) return symbolsFor(item).some(symbol=>symbols.has(symbol));
         const fields = [item.title, item.body, item.summary, item.display_body,
           item.keyword, item.main_category, item.display_category, item.ai?.name,
-          item.source, ...(item.issues || []), ...(item.industries || []), ...(item.markets || []),
+          item.source, ...(item.issues || []), ...(item.industries || []), ...(item.related_sectors || []), ...(item.related_themes || []), ...(item.markets || []),
           ...symbolsFor(item).map(knownName)];
         return fields.some(field=>searchNorm(field).includes(term));
       });

@@ -274,7 +274,12 @@ function cleanItem(raw, names) {
   const displayKeyword = wire ? financialJuiceDisplayKeyword(raw, headlineKeyword) : '';
   const issues = wire ? (displayKeyword ? [displayKeyword] : factIssue ? [factIssue] : [])
     : dividend ? [dividend] : own && raw.category === '실적' ? earningsIssues(raw) : indicatorIssues(raw, title);
+  const relatedSectors = wire ? list(raw.related_sectors, 20, 80) : [];
+  const relatedThemes = wire ? list(raw.related_themes, 20, 80) : [];
   return {
+    ...(relatedSectors.length ? { related_sectors: relatedSectors, related_sector_ids: list(raw.related_sector_ids, 20, 80) } : {}),
+    ...(relatedThemes.length ? { related_themes: relatedThemes, related_theme_ids: list(raw.related_theme_ids, 20, 80) } : {}),
+    ...(wire && (relatedSectors.length || relatedThemes.length) ? { taxonomy_version: text(raw.taxonomy_version, 40) } : {}),
     id: 'macro:' + raw.id, title, title_en: text(raw.title_en, 300),
     summary: fedBodyOnly ? '' : rawSummary,
     ...(fedBodyOnly ? { body: rawSummary, body_only: true } : {}),
