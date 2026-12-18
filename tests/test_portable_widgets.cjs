@@ -1380,3 +1380,64 @@ test('center market cards stay two per row on PC whatever the card count', () =>
   assert.match(block, /@container central-dock \(min-width: 724px\)/);
   assert.match(block, /\.central-widget-dock__body:has\(> \.central-widget-card--kospi\):not\(:has\(> \[data-central-widget-id="nasdaq-cfd-chart"\], > \.central-widget-card--tv-chart, > \.central-widget-card--tv-daily\)\) \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
 });
+
+// 뉴스 페이지(/)와 방송 페이지(/broadcast) 위젯 나누기
+
+const NEWS_PAGE_HTML = '<aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>';
+const NEWS_PAGE_STATE_KEY = 'gaemiGTP_central_widget_dock_v1';
+const NEWS_PAGE_PLACEMENT_KEY = 'gaemiGTP_widget_placements_v1';
+
+function openNewsPageTest(url, saved) {
+  const dom = new JSDOM(NEWS_PAGE_HTML, { url, runScripts: 'outside-only' });
+  const w = dom.window;
+  w.setInterval = () => 0;
+  w.fetch = async () => ({ ok: false });
+  for (const [key, value] of Object.entries(saved)) w.localStorage.setItem(key, value);
+  w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
+  w.eval(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js', 'utf8'));
+  w.GaemiGTPWidgetDock.initialize();
+  return dom;
+}
+
+const broadcastLayout = {
+  [NEWS_PAGE_STATE_KEY]: JSON.stringify(['qqq', 'news-feed', 'spy', 'schedule', 'trading-value']),
+  [NEWS_PAGE_PLACEMENT_KEY]: JSON.stringify({ qqq: 'center', 'news-feed': 'center', spy: 'left', schedule: 'right', 'trading-value': 'left' }),
+  gaemiGTP_trading_value_widget_added_v1: 'true'
+};
+
+test('news page (/) offers only the news, schedule and trading-value widgets', () => {
+  const dom = openNewsPageTest('https://example.test/', broadcastLayout);
+  const w = dom.window;
+  assert.equal(w.GaemiGTPPageMode, 'news');
+  assert.deepEqual(Object.keys(w.GaemiGTPWidgetCatalog).sort(), ['news-feed', 'schedule', 'trading-value']);
+  assert.deepEqual(Array.from(w.GaemiGTPWidgetDock.getActiveIds()), ['news-feed', 'schedule', 'trading-value']);
+  assert.equal(w.document.querySelector('[data-central-widget-id="qqq"]'), null);
+  assert.equal(w.document.querySelector('[data-central-widget-id="spy"]'), null);
+  assert.equal(w.GaemiGTPWidgetDock.add('qqq'), false);
+  assert.equal(w.GaemiGTPWidgetDock.isActive('qqq'), false);
+  dom.window.close();
+});
+
+test('changes on the news page keep the broadcast widgets saved for /broadcast', () => {
+  const news = openNewsPageTest('https://example.test/', broadcastLayout);
+  news.window.GaemiGTPWidgetDock.remove('schedule');
+  news.window.dispatchEvent(new news.window.Event('pagehide'));
+  const saved = {
+    [NEWS_PAGE_STATE_KEY]: news.window.localStorage.getItem(NEWS_PAGE_STATE_KEY),
+    [NEWS_PAGE_PLACEMENT_KEY]: news.window.localStorage.getItem(NEWS_PAGE_PLACEMENT_KEY),
+    gaemiGTP_trading_value_widget_added_v1: 'true'
+  };
+  news.window.close();
+  assert.deepEqual(JSON.parse(saved[NEWS_PAGE_STATE_KEY]).sort(), ['news-feed', 'qqq', 'spy', 'trading-value']);
+  assert.equal(JSON.parse(saved[NEWS_PAGE_PLACEMENT_KEY]).spy, 'left');
+
+  const broadcast = openNewsPageTest('https://example.test/broadcast', saved);
+  const w = broadcast.window;
+  assert.equal(w.GaemiGTPPageMode, 'broadcast');
+  assert.ok(w.GaemiGTPWidgetCatalog.qqq);
+  assert.equal(w.GaemiGTPWidgetDock.isActive('qqq'), true);
+  assert.equal(w.GaemiGTPWidgetDock.isActive('spy'), true);
+  assert.equal(w.GaemiGTPWidgetDock.getPlacement('spy'), 'left');
+  assert.ok(w.document.querySelector('[data-central-widget-id="qqq"]'));
+  broadcast.window.close();
+});
