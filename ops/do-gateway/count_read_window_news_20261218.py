@@ -56,6 +56,8 @@ count = collections.Counter()
 chars = collections.Counter()
 by_kind = collections.defaultdict(collections.Counter)
 samples = collections.defaultdict(list)
+gcount = collections.Counter()
+gchars = collections.Counter()
 for obj, r, published in rows:
     when = stamp(published)
     if not when:
@@ -66,22 +68,40 @@ for obj, r, published in rows:
     text = " ".join(str(r.get(k) or "") for k in ("title", "summary", "body"))
     text = re.sub(r"\s+", " ", text).strip()
     title = re.sub(r"\s+", " ", str(r.get("title") or "")).strip()
-    speak = (r.get("body") or r.get("summary") or title) if r.get("body_only") or obj in ("ALPACAOWN.json",) else (
-        title + (". " + str(r.get("summary")) if r.get("summary") and r.get("summary") != title else ""))
+    detail = str(r.get("body") or r.get("summary") or "") if obj == "ALPACAOWN.json" else str(r.get("summary") or r.get("body") or "")
+    speak = (detail or title) if r.get("body_only") or obj == "MARKET.json" else (
+        title + (". " + detail if detail and detail != title else ""))
     speak = re.sub(r"\s+", " ", str(speak))[:1200]
     kind = "%s|%s|%s" % (obj, r.get("source"), r.get("category"))
+    cat = str(r.get("category"))
+    if r.get("source") == "FinancialJuice":
+        group = "속보"
+    elif obj == "MARKET.json":
+        group = "업종" if cat.endswith("sox") else "시장"
+    elif cat in ("ETF",):
+        group = "업종"
+    elif cat in ("시장", "지수", "지표", "금리", "연준", "채권", "정책", "국제", "원자재", "비트코인", "연준·금리", "경제지표", "정책·규제"):
+        group = "시장"
+    else:
+        group = "종목"
+    for lo, hi in ((0, 3), (0, 12), (0, 24)):
+        if lo <= age < hi:
+            gcount[(group, hi)] += 1
+            gchars[(group, hi)] += len(re.sub(r"\s+", " ", str((title + " " + str(r.get("summary") or r.get("body") or "")) if obj != "MARKET.json" else title))[:1200])
     for lo, hi in buckets:
         if lo <= age < hi:
             count[(lo, hi)] += 1
             chars[(lo, hi)] += len(speak)
             by_kind[kind][(lo, hi)] += 1
     m = TIME_WORDS.findall(text)
-    if m and len(samples[kind]) < 4:
+    if m and len(samples[kind]) < 4 and obj != "MACROFEED.json":
         samples[kind].append({"age_h": round(age, 1), "words": sorted(set(m)), "text": text[:160]})
     if m:
         by_kind[kind]["timeword"] += 1
 for lo, hi in buckets:
     print("BUCKET %02d-%02dh rows=%d chars=%d" % (lo, hi, count[(lo, hi)], chars[(lo, hi)]), flush=True)
+for (group, hi), n in sorted(gcount.items()):
+    print("GROUP %s 0-%dh rows=%d chars=%d" % (group, hi, n, gchars[(group, hi)]), flush=True)
 for kind, c in sorted(by_kind.items(), key=lambda kv: -sum(v for k, v in kv[1].items() if k != "timeword")):
     print("KIND %s 0-3=%d 3-6=%d 6-12=%d 12-24=%d timeword=%d" % (
         kind, c[(0, 3)], c[(3, 6)], c[(6, 12)], c[(12, 24)], c["timeword"]), flush=True)
