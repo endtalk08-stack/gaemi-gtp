@@ -1,1 +1,1 @@
-{"operation":"restart","unit":"gaemigtp-alpaca-private.service"}
+{"operation":"run","path":"ops/do-gateway/read_alpaca_after_pr866_20261218.py","request_id":"alpacaafter866a","timeout":120}
