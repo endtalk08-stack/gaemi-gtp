@@ -1,23 +1,25 @@
-"""자체 뉴스: 큰 옵션 거래 (template, no AI).
+"""자체 뉴스: 큰 옵션 거래 (template, no AI), during the US regular session.
 
-Once a day after the US close, for that day's trading-value Top 20, find option contracts whose
-day volume is at least 5 times the open interest before the session and at least 5,000 contracts,
-and write one fact-only row per contract ("…계약 거래됐다"). Calls and puts alike.
+Every 10 minutes while the New York market is open, for the server's current trading-value Top 20
+(the Kiwoom usa20540 file that backend.kiwoom_us_value_collector refreshes every 5 minutes), find
+option contracts whose volume so far today is at least 5 times the open interest before the session
+and at least 5,000 contracts. Each contract gets one fact-only row ("…계약 거래됐다") the first time
+it passes, once per day; the state file remembers it, so a rerun or a server restart never repeats it.
+Calls and puts alike.
 
-Same method as the read-only count of 2026-12-17 (ops/do-gateway/count_unusual_options_top20_20261218.py):
-  * Top 20 = the server's Kiwoom TOP100 list, re-ranked by Alpaca SIP daily bars (volume x VWAP)
-    for that day; the Kiwoom file's own ranks are used if the bars cannot be read.
-  * Option volume = each contract's dailyBar for that day (Alpaca indicative feed, free plan).
-  * Open interest = Alpaca contracts API (paper host; the key is a paper key). Only open interest
-    dated before the session is used, so it is the number the day's trading started from.
-  * Contracts expiring that day or on the next trading day are skipped (busy every day).
+  * Option volume = each contract's dailyBar for today (Alpaca indicative feed, free plan, 15-minute
+    delay), so a row reflects trading up to about 15 minutes earlier.
+  * Open interest = Alpaca contracts API (paper host; the key is a paper key). It changes once a day,
+    so it is read only for contracts that already have 5,000+ contracts today, and kept for the day.
+    Only open interest dated before the session is used: the number the day's trading started from.
+  * Contracts expiring today or on the next trading day are skipped (busy every day).
 
-The data does not say who bought or sold, so the text only says a contract "traded". Amounts use
-the indicative feed's VWAP and are approximate ("약 …달러").
+The data does not say who bought or sold, so the text only says a contract "traded". Amounts use the
+indicative feed's VWAP and are approximate ("약 …달러").
 
 This job only writes its own state file. backend/us_econ_calendar.py (the only writer of
 news/stocks/us/OWNNEWS.json) picks the rows up on its next minute run via rows_to_publish().
-Alpaca GET requests only, at most ~170 a minute (free plan limit 200). Key values are never printed.
+Alpaca GET requests only, at most 120 a minute (free plan limit 200). Key values are never printed.
 """
 from __future__ import annotations
 
@@ -36,18 +38,18 @@ from zoneinfo import ZoneInfo
 
 NEW_YORK = ZoneInfo("America/New_York")
 STATE_PATH = Path("/var/lib/gaemigtp-news/us-option-flow-news-state.json")
-TOP100_PATH = Path("/var/lib/gaemigtp-news/kiwoom-us-top100-news.json")
+TOP20_PATH = Path("/var/lib/gaemigtp-news/kiwoom-us-top20-news.json")
 DATA = "https://data.alpaca.markets"
 TRADING = "https://paper-api.alpaca.markets"
 
 TOP_N = 20
-MIN_MULTIPLE = 5          # day volume >= 5 x open interest
+MIN_MULTIPLE = 5          # volume so far today >= 5 x open interest
 MIN_CONTRACTS = 5000      # and at least 5,000 contracts
-MAX_ROWS = 40             # safety cap per day, largest amounts first
-START_AFTER = dt.time(17, 0)    # New York time; the day's bars are complete and past the 15-minute delay
-STOP_AT = dt.time(9, 0)         # on the next trading day, before new bars start
-MAX_ATTEMPTS = 3
-CALL_GAP = 0.35           # seconds between Alpaca requests (~170/min)
+MAX_ROWS = 40             # safety cap per day
+WATCH_FROM = dt.time(9, 45)     # New York time: 09:30 open + the feed's 15-minute delay
+WATCH_UNTIL = dt.time(16, 20)   # 16:00 close + delay, so the last trades are counted
+TOP20_MAX_AGE = dt.timedelta(minutes=30)
+CALL_GAP = 0.5            # seconds between Alpaca requests: at most 120 a minute
 KEEP_DAYS = 3
 CATEGORY = "수급"
 ARTICLE_FORMAT = "option_flow"
@@ -72,21 +74,12 @@ def next_trading_day(day):
     return day
 
 
-def session_to_process(now):
-    """The New York session whose options to scan now, or None.
-
-    It is the latest trading day whose 17:00 New York time has passed, while its bars are still
-    the newest ones (before 09:00 on the next trading day)."""
+def session_now(now):
+    """Today's New York session date while it is being watched (09:45-16:20 New York), else None."""
     local = now.astimezone(NEW_YORK)
-    day = local.date() if local.time() >= START_AFTER else local.date() - dt.timedelta(days=1)
-    for _ in range(10):
-        if _is_trading_day(day):
-            break
-        day -= dt.timedelta(days=1)
-    else:
+    if not _is_trading_day(local.date()) or not WATCH_FROM <= local.time() <= WATCH_UNTIL:
         return None
-    stop = dt.datetime.combine(next_trading_day(day), STOP_AT, NEW_YORK)
-    return day if local < stop else None
+    return local.date()
 
 
 # ---------- Korean text ----------
@@ -119,10 +112,10 @@ def build_row(hit, session, now):
     right = "콜옵션" if hit["right"] == "C" else "풋옵션"
     multiple = int(round(hit["volume"] / hit["open_interest"]))
     expiry = dt.date.fromisoformat(hit["expiry"])
-    title = (f"{_month_day(session, session.year)} 미국 장에서 {name} {_month_day(expiry, session.year)} 만기, "
+    title = (f"{_month_day(session, session.year)} 미국 장중 {name} {_month_day(expiry, session.year)} 만기, "
              f"행사가 {_strike(hit['strike'])}달러 {right}이 {hit['volume']:,}계약 거래됐다. "
              f"거래 전 미결제약정 {hit['open_interest']:,}계약의 약 {multiple}배이며, "
-             f"거래 금액은 {amount_text(hit['amount_usd'])}다.")
+             f"지금까지 거래 금액은 {amount_text(hit['amount_usd'])}다.")
     return {
         "id": hashlib.sha1(("optionflow:%s:%s" % (session.isoformat(), hit["contract"])).encode()).hexdigest()[:16],
         "source": "개미지티피", "category": CATEGORY, "title": title,
@@ -133,7 +126,7 @@ def build_row(hit, session, now):
         "option": {"trade_date": session.isoformat(), "contract": hit["contract"], "expiry": hit["expiry"],
                    "strike": hit["strike"], "right": hit["right"], "volume": hit["volume"],
                    "open_interest": hit["open_interest"], "open_interest_date": hit["open_interest_date"],
-                   "amount_usd": round(hit["amount_usd"])},
+                   "amount_usd": round(hit["amount_usd"]), "as_of": now.isoformat()},
     }
 
 
@@ -174,14 +167,31 @@ def select_hits(symbol, snapshots, open_interest, session):
     return hits
 
 
-def top_symbols(top100, dollar_volume, n=TOP_N):
-    """Top n of the Kiwoom TOP100 list by that day's dollar volume; the file's own ranks otherwise."""
-    rows = [r for r in (top100 or {}).get("items") or [] if isinstance(r, dict) and r.get("symbol")]
-    universe = [str(r["symbol"]).strip().upper() for r in sorted(rows, key=lambda r: r.get("rank") or 999)]
-    ranked = sorted((s for s in universe if dollar_volume.get(s)), key=dollar_volume.get, reverse=True)
-    if len(ranked) >= n:
-        return ranked[:n], "alpaca_sip_dollar_volume"
-    return universe[:n], "kiwoom_top100_rank"
+def is_candidate(osym, snap, session):
+    """A contract with 5,000+ contracts today that does not expire today or on the next trading day."""
+    bar = (snap or {}).get("dailyBar") or {}
+    if not str(bar.get("t", "")).startswith(session.isoformat()):
+        return False
+    try:
+        _root, expiry, right, _strike = parse_contract(osym)
+    except (ValueError, IndexError):
+        return False
+    return (right in ("C", "P") and expiry > next_trading_day(session).isoformat()
+            and int(bar.get("v") or 0) >= MIN_CONTRACTS)
+
+
+def read_top20(path, now):
+    """The server's current trading-value Top 20 symbols in rank order, or (None, reason)."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        captured = dt.datetime.fromisoformat(str(data.get("captured_at")).replace("Z", "+00:00"))
+    except (OSError, ValueError, AttributeError):
+        return None, "top20_unavailable"
+    if now - captured > TOP20_MAX_AGE:
+        return None, "top20_stale"
+    rows = [r for r in data.get("items") or [] if isinstance(r, dict) and r.get("symbol")]
+    symbols = [str(r["symbol"]).strip().upper() for r in sorted(rows, key=lambda r: r.get("rank") or 999)]
+    return (symbols[:TOP_N], None) if symbols else (None, "top20_unavailable")
 
 
 # ---------- Alpaca ----------
@@ -229,17 +239,6 @@ class Alpaca:
             if not page:
                 return
 
-    def dollar_volume(self, symbols, session):
-        out = {}
-        for bars in self.pages(DATA + "/v2/stocks/bars", {
-                "symbols": ",".join(symbols), "timeframe": "1Day", "start": session.isoformat(),
-                "end": session.isoformat(), "feed": "sip", "adjustment": "raw", "limit": 10000}, "bars"):
-            for symbol, rows in bars.items():
-                for bar in rows or []:
-                    if str(bar.get("t", "")).startswith(session.isoformat()) and bar.get("vw"):
-                        out[symbol] = float(bar["v"]) * float(bar["vw"])
-        return out
-
     def open_interest(self, symbol, from_day):
         out = {}
         for contracts in self.pages(TRADING + "/v2/options/contracts", {
@@ -258,27 +257,25 @@ class Alpaca:
         return out
 
 
-def scan(session, client, top100):
-    """All hits for the session's Top 20, plus how the Top 20 was chosen and any per-symbol errors."""
-    universe = [str(r.get("symbol")).strip().upper() for r in (top100 or {}).get("items") or []
-                if isinstance(r, dict) and r.get("symbol")]
-    errors = []
-    try:
-        dollar_volume = client.dollar_volume(universe, session) if universe else {}
-    except RuntimeError as exc:
-        dollar_volume = {}
-        errors.append("bars:" + str(exc))
-    symbols, basis = top_symbols(top100, dollar_volume)
+def scan(session, client, symbols, oi_cache, fired):
+    """New hits for these symbols. oi_cache {osym: [value, date]} is filled in place (open interest is
+    read only for 5,000+ contracts not seen before today); fired holds contracts already published."""
     from_day = next_trading_day(session) + dt.timedelta(days=1)
-    hits = []
+    hits, errors = [], []
     for symbol in symbols:
         try:
-            oi = client.open_interest(symbol, from_day)
-            hits += select_hits(symbol, client.snapshots(symbol, from_day), oi, session)
+            snaps = client.snapshots(symbol, from_day)
+            candidates = {o: s for o, s in snaps.items() if o not in fired and is_candidate(o, s, session)}
+            if any(o not in oi_cache for o in candidates):
+                chain = client.open_interest(symbol, from_day)
+                for osym in candidates:
+                    oi_cache[osym] = list(chain.get(osym, (None, None)))
+            oi = {o: tuple(oi_cache[o]) for o in candidates if o in oi_cache}
+            hits += select_hits(symbol, candidates, oi, session)
         except RuntimeError as exc:
             errors.append("%s:%s" % (symbol, exc))
     hits.sort(key=lambda h: h["amount_usd"], reverse=True)
-    return hits[:MAX_ROWS], symbols, basis, errors
+    return hits, errors
 
 
 # ---------- state and hand-off ----------
@@ -298,9 +295,9 @@ def write_state(state, path=STATE_PATH):
     os.replace(tmp, path)
 
 
-def run(now=None, *, state_path=STATE_PATH, top100_path=TOP100_PATH, client=None):
+def run(now=None, *, state_path=STATE_PATH, top20_path=TOP20_PATH, client=None):
     now = now or dt.datetime.now(dt.timezone.utc)
-    session = session_to_process(now)
+    session = session_now(now)
     if session is None:
         return {"status": "not_due"}
     state_path = Path(state_path)
@@ -312,37 +309,35 @@ def run(now=None, *, state_path=STATE_PATH, top100_path=TOP100_PATH, client=None
         state = read_state(state_path)
         days = state.get("days") if isinstance(state.get("days"), dict) else {}
         record = days.get(session.isoformat()) or {}
-        if record.get("done") or int(record.get("attempts", 0)) >= MAX_ATTEMPTS:
-            return {"status": "done", "session": session.isoformat()}
-        record["attempts"] = int(record.get("attempts", 0)) + 1
-        record["attempted_at"] = now.isoformat()
-        days[session.isoformat()] = record
-        state["days"] = days
-        write_state(state, state_path)
+        fired = set(record.get("fired") or [])
+        oi_cache = record.get("oi") if isinstance(record.get("oi"), dict) else {}
+        record["runs"] = int(record.get("runs", 0)) + 1
+        symbols, problem = read_top20(top20_path, now)
+        if symbols is None:
+            record.update(last_run=now.isoformat(), errors=[problem], api_calls=0)
+            days[session.isoformat()] = record
+            state["days"] = days
+            write_state(state, state_path)
+            return {"status": "skipped", "session": session.isoformat(), "errors": [problem]}
+        if len(fired) >= MAX_ROWS:
+            return {"status": "full", "session": session.isoformat()}
 
-        try:
-            top100 = json.loads(Path(top100_path).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            top100 = {}
         client = client or Alpaca()
-        hits, symbols, basis, errors = scan(session, client, top100)
-        if not symbols:
-            errors.append("top100_unavailable")
-        rows = [build_row(h, session, now) for h in hits]
-        # A partial scan is retried (up to MAX_ATTEMPTS); rows found so far are kept and their IDs
-        # are stable, so a retry never publishes a contract twice.
-        known = {r.get("id") for r in state.get("rows") or [] if isinstance(r, dict)}
+        hits, errors = scan(session, client, symbols, oi_cache, fired)
+        new = [build_row(h, session, now) for h in hits[:MAX_ROWS - len(fired)]]
+        fired.update(r["option"]["contract"] for r in new)
         cutoff = (session - dt.timedelta(days=KEEP_DAYS)).isoformat()
         kept = [r for r in state.get("rows") or [] if isinstance(r, dict)
                 and str((r.get("option") or {}).get("trade_date", "")) >= cutoff]
-        new = [r for r in rows if r["id"] not in known]
         state["rows"] = kept + new
-        record.update(done=not errors, top20=symbols, basis=basis, hits=len(hits), new=len(new),
-                      errors=errors[:20], api_calls=client.calls, finished_at=dt.datetime.now(dt.timezone.utc).isoformat())
+        record.update(fired=sorted(fired), oi=oi_cache, top20=symbols, last_run=now.isoformat(),
+                      new_last=len(new), errors=errors[:20], api_calls=client.calls,
+                      api_calls_total=int(record.get("api_calls_total", 0)) + client.calls)
+        days[session.isoformat()] = record
         state["days"] = {k: v for k, v in days.items() if k >= cutoff}
         write_state(state, state_path)
-        return {"status": "scanned", "session": session.isoformat(), "basis": basis, "hits": len(hits),
-                "new": len(new), "errors": errors[:5], "api_calls": client.calls}
+        return {"status": "scanned", "session": session.isoformat(), "new": len(new),
+                "published_today": len(fired), "errors": errors[:5], "api_calls": client.calls}
 
 
 def rows_to_publish(calendar_state, now, state_path=STATE_PATH):

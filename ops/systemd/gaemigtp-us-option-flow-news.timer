@@ -1,9 +1,8 @@
 [Unit]
-Description=Check every 15 minutes; the job scans options once per US session after 17:00 New York time
+Description=Every 10 minutes; the job scans only while the New York regular session is open (09:45-16:20 New York)
 
 [Timer]
-OnBootSec=5min
-OnCalendar=*:07/15
+OnCalendar=*:0/10
 Persistent=false
 Unit=gaemigtp-us-option-flow-news.service
 AccuracySec=30s
