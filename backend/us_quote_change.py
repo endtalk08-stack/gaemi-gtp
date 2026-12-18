@@ -15,6 +15,7 @@ _POOL = ThreadPoolExecutor(max_workers=6, thread_name_prefix="us-close-baseline"
 _CACHE = {}
 _OFFICIAL_CACHE = {}
 _KIWOOM_CLOSE_CACHE = {}
+_REGULAR_CLOSE_CACHE = {}
 
 
 def _is_trading_day(day):
@@ -146,10 +147,38 @@ def _kiwoom_daily_close(symbol, exchange, day):
         return _KIWOOM_CLOSE_CACHE.setdefault(key, row)
 
 
+def _regular_close_final(target, now=None):
+    """A dated daily close is final once that NY session's 16:00 close has settled."""
+    local = (now or dt.datetime.now(dt.timezone.utc)).astimezone(_NY)
+    return target < local.date() or (target == local.date() and local.time() >= dt.time(16, 30))
+
+
 def _verified_baseline(symbol, exchange, target, exact):
-    row = _kiwoom_daily_close(symbol, exchange, target)
-    price = row["close"] if row else None
-    return (price, target.isoformat()) if price is not None else None
+    """Return the regular-session (16:00 ET) close for exactly ``target``.
+
+    Kiwoom usa20590's dated ``cur_prc`` is not used here: on 2026-12-17 the
+    baseline it produced matched the last after-hours trade to the decimal
+    (QQQ 662.56, MU 802.94) instead of the regular close (QQQ 667.39,
+    MU 859.81), so every live percentage was measured from the 20:00 ET price.
+    The Yahoo daily candle close is the regular-session close; on 2026-12-18
+    it reproduced Kiwoom's own live rate for QQQ, NVDA, MU, SOXX, XLK and others.
+    No fallback: an unverified baseline shows no percentage rather than a wrong one.
+    """
+    key = symbol, target
+    with _LOCK:
+        cached = _REGULAR_CLOSE_CACHE.get(key)
+    if cached is not None:
+        return cached
+    row = _lookup(symbol, exchange, target, True)
+    if row is None:
+        return None
+    result = (row[0], target.isoformat())
+    if _regular_close_final(target):
+        with _LOCK:
+            if len(_REGULAR_CLOSE_CACHE) >= 1024:
+                _REGULAR_CLOSE_CACHE.pop(next(iter(_REGULAR_CLOSE_CACHE)))
+            _REGULAR_CLOSE_CACHE[key] = result
+    return result
 
 
 def after_hours_close_summary(symbol, day, *, exchange=None):

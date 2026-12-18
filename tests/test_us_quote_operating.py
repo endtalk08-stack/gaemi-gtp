@@ -18,7 +18,8 @@ class OperatingQuoteTests(unittest.TestCase):
                 return self.now.astimezone(tz) if tz else self.now.replace(tzinfo=None)
         for mock in (patch.object(api, "datetime", FrozenDateTime),
                      patch.object(time, "time", return_value=self.now.timestamp()),
-                     patch("backend.us_quote_change._kiwoom_daily_close", return_value=None)):
+                     patch("backend.us_quote_change._kiwoom_daily_close", return_value=None),
+                     patch("backend.us_quote_change._lookup", return_value=None)):
             mock.start()
             self.addCleanup(mock.stop)
 
