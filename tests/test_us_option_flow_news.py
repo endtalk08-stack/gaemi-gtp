@@ -103,7 +103,7 @@ class TextTest(unittest.TestCase):
                "amount_usd": 59_034_000.0}
         now = dt.datetime(2026, 12, 17, 17, 10, tzinfo=UTC)
         row = job.build_row(hit, SESSION, now)
-        self.assertEqual(row["title"], "12월 17일 미국 장중 마이크로소프트 2027년 2월 19일 만기, 행사가 480달러 "
+        self.assertEqual(row["title"], "마이크로소프트 2027년 2월 19일 만기, 행사가 480달러 "
                          "콜옵션이 44,023계약 거래됐다. 거래 전 미결제약정 1,089계약의 약 40배이며, "
                          "지금까지 거래 금액은 약 5,900만 달러다.")
         self.assertRegex(row["id"], r"^[a-f0-9]{16}$")
@@ -117,8 +117,11 @@ class TextTest(unittest.TestCase):
                "strike": 215.5, "volume": 20442, "open_interest": 3000, "open_interest_date": "2026-12-16",
                "amount_usd": 159_350_000.0}
         row = job.build_row(hit, SESSION, dt.datetime(2026, 12, 17, 17, 10, tzinfo=UTC))
-        self.assertIn("엔비디아 12월 31일 만기, 행사가 215.5달러 풋옵션이 20,442계약", row["title"])
+        self.assertTrue(row["title"].startswith("엔비디아 12월 31일 만기, 행사가 215.5달러 풋옵션이 20,442계약"))
         self.assertIn("약 7배", row["title"])
+        nvda_2027 = dict(hit, contract="NVDA270115P00215000", expiry="2027-01-15", strike=215.0)
+        self.assertTrue(job.build_row(nvda_2027, SESSION, dt.datetime(2026, 12, 17, 17, 10, tzinfo=UTC))["title"]
+                        .startswith("엔비디아 2027년 1월 15일 만기, 행사가 215달러 풋옵션이"))
 
 
 class RunAndHandOffTest(unittest.TestCase):
