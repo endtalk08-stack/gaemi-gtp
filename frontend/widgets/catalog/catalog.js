@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  window.GaemiGTPWidgetCatalog = Object.freeze({
+  const ALL_WIDGETS = Object.freeze({
     'qqq': { title: 'QQQ', icon: 'chart-no-axes-combined', description: '나스닥100 ETF 실시간 시세', defaultPlacement: 'center' },
     'gold': { title: '금', icon: 'chart-no-axes-combined', description: '국제 금 현물 원화 환산 시세', defaultPlacement: 'center' },
     'usdkrw': { title: '달러/원', icon: 'chart-no-axes-combined', description: '미국 달러 원화 환율', defaultPlacement: 'center' },
@@ -34,4 +34,16 @@
     'us-10y': { title: '미국 10년물', icon: 'chart-no-axes-combined', description: '미국 10년물 국채 금리', defaultPlacement: 'center' },
     'wti': { title: 'WTI 유가', icon: 'chart-no-axes-combined', description: 'WTI 원유 실시간 시세', defaultPlacement: 'center' },
   });
+
+  // 뉴스 페이지(/)에는 뉴스·주요일정·거래대금 위젯만 둔다. 시세 위젯은 방송 페이지(/broadcast)에만.
+  // 세 위젯은 두 페이지가 같은 코드·같은 데이터(클라우드플레어 저장소)를 쓴다.
+  const NEWS_PAGE_WIDGETS = Object.freeze(['news-feed', 'schedule', 'trading-value']);
+  const path = window.location.pathname;
+  const isNewsPage = path === '/' || path === '/index.html';
+  window.GaemiGTPPageMode = isNewsPage ? 'news' : 'broadcast';
+  // 이 페이지에서 안 보이는 위젯도 저장된 배치는 지우지 않도록 전체 목록을 따로 둔다.
+  window.GaemiGTPWidgetCatalogAll = ALL_WIDGETS;
+  window.GaemiGTPWidgetCatalog = isNewsPage
+    ? Object.freeze(Object.fromEntries(NEWS_PAGE_WIDGETS.map(id => [id, ALL_WIDGETS[id]])))
+    : ALL_WIDGETS;
 }());
