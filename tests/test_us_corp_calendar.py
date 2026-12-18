@@ -43,15 +43,27 @@ class CorpTest(unittest.TestCase):
 
     def test_first_run_only_remembers_then_new_ones_become_news(self):
         state = {}
-        rows, news, used = corp.update(state, NOW, START, END, dividend_fetcher=dividends, ipo_fetcher=ipos)
+        rows, news, used = corp.update(state, NOW, START, END, dividend_fetcher=dividends, ipo_fetcher=ipos,
+                                       dividends_on=True)
         self.assertEqual((len(rows), news, used), (3, [], 2))
         self.assertEqual(corp.update(state, NOW + dt.timedelta(hours=1), START, END,
-                                     dividend_fetcher=dividends, ipo_fetcher=ipos)[2], 0)     # not due
+                                     dividend_fetcher=dividends, ipo_fetcher=ipos, dividends_on=True)[2], 0)     # not due
         later = NOW + dt.timedelta(hours=7)
         more = dividends() + [{"symbol": "NYSE:MCD", "type": "stock", "description": "McDonald's",
                                "dividend_ex_date_upcoming": EX, "dividend_amount_upcoming": 1.93, "dividend_amount_recent": 1.86}]
-        _, news, _ = corp.update(state, later, START, END, dividend_fetcher=lambda: more, ipo_fetcher=ipos)
+        _, news, _ = corp.update(state, later, START, END, dividend_fetcher=lambda: more, ipo_fetcher=ipos,
+                                 dividends_on=True)
         self.assertEqual([n["keyword"] for n in news], ["배당금 인상"])
+
+    def test_dividends_off_makes_no_request_no_row_no_news(self):
+        self.assertFalse(corp.DIVIDEND_ON)
+        calls = []
+        state = {"corp_seen": []}
+        rows, news, used = corp.update(state, NOW, START, END, dividend_fetcher=lambda: calls.append(1) or dividends(),
+                                       ipo_fetcher=ipos)
+        self.assertEqual(calls, [])
+        self.assertEqual([r["kind"] for r in rows], ["ipo"])
+        self.assertEqual(([n["keyword"] for n in news], used), (["IPO"], 1))   # IPO stays on
 
 
 if __name__ == "__main__":
