@@ -494,7 +494,9 @@ test('the diagonal 속보 tag shows only on news read as breaking', async (t) =>
   assert.equal(caption().querySelector('[data-gnw-onair-breaking]').textContent, '속보');
 
   await new Promise(resolve => setTimeout(resolve, 3300));
-  assert.equal(shown.length, 2, '현재 뉴스 모아 읽기 reads the list once; afterwards only new news is read');
+  // 현재 뉴스 모아 읽기 goes round again: every category of the last 24 hours, newest first,
+  // this time without 속보. The 12-06 article is older than 24 hours and stays out.
+  assert.deepEqual(shown, ['엔비디아 EPS 예상치 상회', '펫코 CEO 교체 [속보]', '펫코 CEO 교체']);
   root.querySelector('[data-gnw-broadcast]').click();
 });
 
