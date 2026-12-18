@@ -105,6 +105,7 @@
     rotateTimer: null, rotateList: [], rotateIndex: 0,
     lastSpokenCategory: null, lastSpokenAt: 0,
     audio: null, objectUrl: null, abortController: null, finishAudio: null, session: 0, repeatTimer: null,
+    view: { selected: '전체', sub: '', taxonomySelection: '' },
     previewing: false, previewCategory: null, previewSession: 0,
     previewController: null, previewAudio: null, previewObjectUrl: null, finishPreview: null
   };
@@ -132,7 +133,13 @@
           ${locked ? 'disabled' : ''}>${previewing ? '재생 중…' : '미리 듣기'}</button>
       </div>`;
     }).join('');
+    // ▶ sits in the header next to the three dots (owner 2026-12-19): it reads the news of the tab
+    // chosen in this widget. The three dots keep only the settings (방식, 앵커 목소리).
     return `<div class="gnw-broadcast-settings">
+      <button type="button" class="gnw-settings-toggle gnw-play-button" data-gnw-broadcast
+        aria-label="${label}" title="${label}" aria-pressed="${broadcast.running ? 'true' : 'false'}" ${broadcast.previewing ? 'disabled' : ''}>
+        ${broadcastIconMarkup()}
+      </button>
       <button type="button" class="gnw-settings-toggle" data-gnw-settings-toggle
         aria-label="뉴스 방송 설정" title="뉴스 방송 설정"
         aria-expanded="${broadcast.settingsOpen ? 'true' : 'false'}">
@@ -144,18 +151,11 @@
           <span>낭독 방식</span>
           <select class="gnw-broadcast-select" data-gnw-mode aria-label="낭독 방식" ${locked ? 'disabled' : ''}>
             <option value="live" ${broadcast.mode === 'live' ? 'selected' : ''}>생방송</option>
-            <option value="current" ${broadcast.mode === 'current' ? 'selected' : ''}>재방송</option>
-            <option value="repeat" ${broadcast.mode === 'repeat' ? 'selected' : ''}>종목방송</option>
+            <option value="repeat" ${broadcast.mode === 'repeat' ? 'selected' : ''}>재방송</option>
           </select>
         </label>
         <div class="gnw-broadcast-category-title">분류별 앵커 목소리</div>
         <div class="gnw-broadcast-voice-list">${categoryVoices}</div>
-        <div class="gnw-broadcast-menu-actions">
-          <button type="button" class="gnw-broadcast-button" data-gnw-broadcast
-            aria-label="${label}" title="${label}" aria-pressed="${broadcast.running ? 'true' : 'false'}" ${broadcast.previewing ? 'disabled' : ''}>
-            ${broadcast.running ? '방송 정지' : '방송 시작'} ${broadcastIconMarkup()}
-          </button>
-        </div>
         <p class="gnw-broadcast-status" data-gnw-broadcast-status aria-live="polite" ${broadcast.notice ? '' : 'hidden'}>${escape(broadcast.notice)}</p>
       </div>
     </div>`;
@@ -203,7 +203,7 @@
       button.setAttribute('title', label);
       button.setAttribute('aria-pressed', broadcast.running ? 'true' : 'false');
       button.disabled = broadcast.previewing;
-      button.innerHTML = `${broadcast.running ? '방송 정지' : '방송 시작'} ${broadcastIconMarkup()}`;
+      button.innerHTML = broadcastIconMarkup();
     }
     if (status) {
       status.textContent = broadcast.notice;
@@ -480,7 +480,7 @@
     return ['GOOG','GOOGL','GOOGLE','ALPHABET'].includes(symbol) ? 'alphabet' : raw;
   };
   // Taxonomy is an additional view of existing articles, never a new source or broadcast category.
-  const taxonomyField = () => selected === '업종' ? 'related_sectors' : selected === '테마' ? 'related_themes' : '';
+  const taxonomyField = (tab = selected) => tab === '업종' ? 'related_sectors' : tab === '테마' ? 'related_themes' : '';
   // 섹터·테마 tabs list only news the site writes for them (owner 2026-12-17): our own 업종 news
   // (ETF category). Stock news (analyst, earnings, Alpaca), wire and other outside articles keep
   // their sector/theme labels but stay in their own tabs, so one article never shows in both.
@@ -516,19 +516,20 @@
     const fields=[item.title,item.summary,item.body,item.source,item.category,...(item.tickers||[]),...taxonomyLabels(item,'related_sectors'),...taxonomyLabels(item,'related_themes')];
     return c && (!q || fields.map(normalizeNewsSearch).join(' ').includes(q));
   }
-  function inCategory(item) {
-    if (selected === '전체') return !sub || subOf(item) === sub;
-    if (selected === '속보') return isWire(item) && (!sub || subOf(item) === sub);
+  function inCategory(item, view = { selected, sub, taxonomySelection }) {
+    const { selected: tab, sub: part, taxonomySelection: label } = view;
+    if (tab === '전체') return !part || subOf(item) === part;
+    if (tab === '속보') return isWire(item) && (!part || subOf(item) === part);
     const main = isWire(item) ? wireMainOf(item) : mainOf(item);
-    const field = taxonomyField();
+    const field = taxonomyField(tab);
     if (field) {
       if (!ownSectorThemeNews(item)) return false;
       const labels = taxonomyLabels(item, field);
-      if (taxonomySelection) return labels.includes(taxonomySelection);
+      if (label) return labels.includes(label);
       // Keep existing ETF/industry news in the sector view even without new metadata.
-      return labels.length > 0 || (selected === '업종' && main === '업종');
+      return labels.length > 0 || (tab === '업종' && main === '업종');
     }
-    return main === selected && (!sub || subOf(item) === sub);
+    return main === tab && (!part || subOf(item) === part);
   }
   function listTimeText(item) {
     if (item?.ai?.alpaca) return alpacaAnalysisTimeText(item);
@@ -1074,7 +1075,7 @@
     broadcast.rotateTimer = null;
     if (!headlineRotationAllowed()) return;
     if (broadcast.rotateIndex >= broadcast.rotateList.length) {
-      broadcast.rotateList = allBroadcastRows().filter(item => broadcastCaption(item))
+      broadcast.rotateList = broadcastRows().filter(item => broadcastCaption(item))
         .slice(0, BROADCAST_ROTATE_COUNT);
       broadcast.rotateIndex = 0;
     }
@@ -1097,13 +1098,21 @@
       .filter(item => item && !isBareMetric(item) && broadcastText(item))
       .sort((a, b) => stamp(b) - stamp(a));
   }
+  // 방송은 ▶를 누를 때 고른 탭(분류·소분류·섹터/테마 선택)의 뉴스만 읽는다 (owner 2026-12-19:
+  // "전체 누르면 전체 방송, 종목 누르면 종목 뉴스만"). 방송 중 탭을 바꿔도 끌 때까지 그대로다.
+  function inBroadcastTab(item) {
+    return (item.ai || eligibleNews(item)) && inCategory(item, broadcast.view);
+  }
+  function broadcastRows() {
+    return allBroadcastRows().filter(inBroadcastTab);
+  }
   function scanIncomingNews() {
     if (!broadcast.running || !broadcast.ready) return;
     const incoming = allBroadcastRows().filter(item => {
       const key = broadcastKey(item);
       if (broadcast.seenKeys.has(key)) return false;
       broadcast.seenKeys.add(key);
-      return true;
+      return inBroadcastTab(item);
     }).sort((a, b) => stamp(a) - stamp(b));
     if (!incoming.length) return;
     stopHeadlineRotation();
@@ -1227,22 +1236,20 @@
       else startHeadlineRotation();
     }
   }
-  // 종목 뉴스 반복 읽기 (owner 2026-12-18): only 종목 news of the last 24 hours, newest first,
-  // read over and over until the broadcast is stopped. News arriving meanwhile, of any category,
-  // is still read once right away as breaking news (as in 모아 읽기); a 종목 article that arrived
-  // then joins the next round.
-  // 현재 뉴스 모아 읽기 (owner 2026-12-19 "계속 반복 만들어"): the same, with every category, so after
-  // the list is read it starts again from the newest until the broadcast is stopped.
+  // 반복 읽기: the list is read newest first, then again from the newest until the broadcast is
+  // stopped. News of the chosen tab arriving meanwhile is read once right away as breaking news and
+  // joins the next round.
   const BROADCAST_REPEAT_GAP_MS = 3000;
   const BROADCAST_REPEAT_IDLE_MS = 30000;
   const BROADCAST_REPEAT_WINDOW_MS = 24 * 60 * 60 * 1000;
+  // 재방송 (owner 2026-12-19): the 24-hour news of the chosen tab, again and again. 종목방송 is now
+  // the 종목 tab + 재방송.
   function isRepeatMode(mode) {
-    return mode === 'repeat' || mode === 'current';
+    return mode === 'repeat';
   }
-  function repeatBroadcastRows(mode = broadcast.mode) {
+  function repeatBroadcastRows() {
     const now = Date.now();
-    return allBroadcastRows().filter(item => (mode === 'current' || broadcastCategory(item) === '종목')
-      && now - stamp(item) < BROADCAST_REPEAT_WINDOW_MS);
+    return broadcastRows().filter(item => now - stamp(item) < BROADCAST_REPEAT_WINDOW_MS);
   }
   function scheduleBroadcastRepeat(delay = BROADCAST_REPEAT_GAP_MS) {
     if (!broadcast.running || !broadcast.ready || !isRepeatMode(broadcast.mode) || broadcast.repeatTimer) return;
@@ -1270,6 +1277,7 @@
     broadcast.queue.length = 0;
     broadcast.incomingQueue.length = 0;
     broadcast.seenKeys = new Set();
+    broadcast.view = { selected, sub, taxonomySelection };
     updateBroadcastUI();
     preloadBreakingCharacter();
     preloadOnceCharacters();
@@ -1285,13 +1293,13 @@
       await Promise.all([ai()?.load?.(), macro()?.load?.()]);
       if (!broadcast.running || broadcast.session !== session) return;
       // Every article present now counts as seen, so only later arrivals are read as new.
-      const repeatKeys = mode === 'repeat' ? new Set(repeatBroadcastRows().map(broadcastKey)) : null;
+      const repeatKeys = isRepeatMode(mode) ? new Set(repeatBroadcastRows().map(broadcastKey)) : null;
       const rows = allBroadcastRows();
       for (const item of rows) {
         const key = broadcastKey(item);
         if (broadcast.seenKeys.has(key)) continue;
         broadcast.seenKeys.add(key);
-        if (mode === 'current' || (mode === 'repeat' && repeatKeys.has(key))) broadcast.queue.push(item);
+        if (repeatKeys?.has(key)) broadcast.queue.push(item);
       }
       broadcast.ready = true;
       if (broadcast.queue.length) void drainBroadcastQueue();
@@ -1660,7 +1668,7 @@
     if (broadcast.running) return;
     const modeSelect = e.target.closest('[data-gnw-mode]');
     if (modeSelect) {
-      broadcast.mode = ['current', 'repeat'].includes(modeSelect.value) ? modeSelect.value : 'live';
+      broadcast.mode = modeSelect.value === 'repeat' ? 'repeat' : 'live';
       updateBroadcastUI();
       return;
     }

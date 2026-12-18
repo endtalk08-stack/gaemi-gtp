@@ -438,8 +438,8 @@ test('right panel constrains only vertical scrolling and keeps the moved news wi
   assert.match(dashboardCss, /panel-workspace\/panel-workspace\.css\?v=20261125-right-news-height-scroll-v2/);
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /dashboard\.css\?v=20261125-right-news-height-scroll-v2/);
-  assert.match(html, /news-widget\.css\?v=20261219-onair-talker-v4/);
-  assert.match(html, /news-widget\.js\?v=20261219-onair-talker-v4/);
+  assert.match(html, /news-widget\.css\?v=20261219-tab-play-v1/);
+  assert.match(html, /news-widget\.js\?v=20261219-tab-play-v1/);
 });
 
 
@@ -880,6 +880,10 @@ test('news and schedule share the same header, and collapsing news preserves its
   const body=news.querySelector('[data-gnw-root]');
   const toggle=header.querySelector('[data-news-toggle]');
   assert.ok(header.querySelector('[data-gnw-settings-toggle]'));
+  // ▶ sits in the header right before the three dots, not inside the settings menu (owner 2026-12-19).
+  const play=header.querySelector('[data-gnw-broadcast]');
+  assert.ok(play); assert.equal(play.nextElementSibling,header.querySelector('[data-gnw-settings-toggle]'));
+  assert.equal(header.querySelector('[data-gnw-settings-menu] [data-gnw-broadcast]'),null);
   assert.equal(body.querySelector('[data-gnw-settings-toggle]'),null);
   assert.equal(body.querySelector('.gnw-close'),null);
   toggle.click(); assert.equal(body.hidden,true); assert.equal(toggle.getAttribute('aria-expanded'),'false');
