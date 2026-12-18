@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/read_groq_key_users_v2_20261218.py","request_id":"groqkeyusers20261218b","timeout":120}
+{"operation":"deploy","path":"backend/us_alpaca_private.py","target":"backend/us_alpaca_private.py"}
