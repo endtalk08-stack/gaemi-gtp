@@ -1,1 +1,1 @@
-{"operation":"logs","unit":"gaemigtp-us-econ-calendar.service","lines":30}
+{"operation":"deploy","path":"ops/systemd/gaemigtp-us-option-flow-news.timer","target":"ops/systemd/gaemigtp-us-option-flow-news.timer"}
