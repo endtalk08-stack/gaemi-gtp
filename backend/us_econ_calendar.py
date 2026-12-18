@@ -517,6 +517,9 @@ NEWS_KEEP = 200
 ANALYST_KEEP = 150
 OTHER_NEWS_DAYS = dt.timedelta(hours=24)
 FED_OWN_NEWS_KEEP_DAYS = dt.timedelta(hours=24)
+# 큰 옵션 거래 rows (backend/us_option_flow_news.py, up to ~40 a day) keep their own room so
+# they never push 실적/지표/일정 rows out of the NEWS_KEEP list.
+OPTION_FLOW_KEEP = 80
 SCALES = {"K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12}
 
 
@@ -1052,11 +1055,13 @@ def add_news(state, fresh, now, upload):
     fed_own = [n for n in ordered
                if n.get("article_format") == "fed_two_sentence_summary"
                and published_stamp(n) >= fed_cutoff]
+    option_flow = [n for n in ordered
+                   if n.get("category") != "투자의견" and n.get("article_format") == "option_flow"][:OPTION_FLOW_KEEP]
     others = [n for n in ordered
               if n.get("category") != "투자의견"
-              and n.get("article_format") != "fed_two_sentence_summary"
+              and n.get("article_format") not in ("fed_two_sentence_summary", "option_flow")
               and published_stamp(n) >= cutoff][:NEWS_KEEP]
-    news = sorted(analyst + fed_own + others, key=published_stamp, reverse=True)
+    news = sorted(analyst + fed_own + option_flow + others, key=published_stamp, reverse=True)
     upload({"ok": True, "generated_at": now.isoformat(), "items": news}, NEWS_KEY)
     state["news"] = news
     return len(fresh)
@@ -1843,6 +1848,17 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
                 print("[us-econ-calendar] analyst_error=%s" % (str(exc) or type(exc).__name__), flush=True)
         else:
             print("[us-econ-calendar] analyst_skip=daily_limit", flush=True)
+
+    # 3b) 큰 옵션 거래: rows the separate option-flow job saved (own timer, Alpaca). File read only.
+    try:
+        from backend.us_option_flow_news import rows_to_publish
+        option_rows = rows_to_publish(state, now)
+        if option_rows:
+            add_news(state, option_rows, now, upload)
+            changed_news = True
+            print("[us-econ-calendar] option_flow_news=%d" % len(option_rows), flush=True)
+    except Exception as exc:
+        print("[us-econ-calendar] option_flow_error=%s" % type(exc).__name__, flush=True)
 
     # 4) Dividend / IPO refresh stays on its existing six-hour schedule.
     if economic_full_due or earnings_full_due:
