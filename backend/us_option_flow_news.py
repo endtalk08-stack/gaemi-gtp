@@ -322,15 +322,23 @@ def run(now=None, *, state_path=STATE_PATH, top20_path=TOP20_PATH, client=None):
         if len(fired) >= MAX_ROWS:
             return {"status": "full", "session": session.isoformat()}
 
+        # One news item per stock per day: a stock already published today is not scanned again,
+        # and within one run only its largest contract (hits come sorted by amount) is kept.
+        done = set(record.get("stocks") or []) | {parse_contract(c)[0] for c in fired}
         client = client or Alpaca()
-        hits, errors = scan(session, client, symbols, oi_cache, fired)
-        new = [build_row(h, session, now) for h in hits[:MAX_ROWS - len(fired)]]
+        hits, errors = scan(session, client, [s for s in symbols if s not in done], oi_cache, fired)
+        picked = []
+        for hit in hits:
+            if hit["symbol"] not in done:
+                done.add(hit["symbol"])
+                picked.append(hit)
+        new = [build_row(h, session, now) for h in picked[:MAX_ROWS - len(fired)]]
         fired.update(r["option"]["contract"] for r in new)
         cutoff = (session - dt.timedelta(days=KEEP_DAYS)).isoformat()
         kept = [r for r in state.get("rows") or [] if isinstance(r, dict)
                 and str((r.get("option") or {}).get("trade_date", "")) >= cutoff]
         state["rows"] = kept + new
-        record.update(fired=sorted(fired), oi=oi_cache, top20=symbols, last_run=now.isoformat(),
+        record.update(fired=sorted(fired), stocks=sorted(done), oi=oi_cache, top20=symbols, last_run=now.isoformat(),
                       new_last=len(new), errors=errors[:20], api_calls=client.calls,
                       api_calls_total=int(record.get("api_calls_total", 0)) + client.calls)
         days[session.isoformat()] = record
