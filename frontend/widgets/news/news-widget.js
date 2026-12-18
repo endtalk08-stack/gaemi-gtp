@@ -727,7 +727,6 @@
     const keywordEl = element.querySelector('[data-gnw-onair-keyword]');
     keywordEl.textContent = text;
     element.classList.toggle('is-breaking', Boolean(breaking));
-    element.classList.remove('no-band');
     element.classList.add('is-visible');
     fitCaptionKeyword(element, keywordEl);
     placeCharacterAboveCaption(element, keywordEl);
@@ -890,8 +889,8 @@
   // 말하는 개미롱 (owner 2026-12-19, "자막 위에 가운데 나오는거"): while the broadcast reads an
   // article aloud, 개미롱 rises up right above the big caption, in the middle (the same place as the
   // other 개미롱, so a long caption keeps the full width), moves his mouth with the voice, and sinks
-  // back when the reading ends. Smaller than the others so the news list behind shows. While he
-  // is out, the caption drops its dark band ("캐릭터 나올때는 띠 없이"); the letters stay. Three
+  // back when the reading ends. Smaller than the others so the news list behind shows. He is
+  // separate from the caption and changes nothing about it ("자막이랑 따로"). Three
   // drawings that differ only around the mouth (character/talk/mouth_*.webp, keep the names so new
   // drawings can replace them) are swapped. The mouth follows how loud the Supertonic voice is:
   // the same WAV is decoded once more on the side (the playing audio is not touched) and every
@@ -969,9 +968,6 @@
     const element = talkerElement();
     element.dataset.mouth = talkerMouth();
     element.classList.add('is-visible');
-    // The band comes back with the next caption (showBroadcastCaption), not when he leaves, so it
-    // does not flash in while the caption fades out.
-    document.querySelector('[data-gnw-onair-caption]')?.classList.add('no-band');
     if (talker.timer) return;
     talker.timer = setInterval(() => {
       const mouth = talkerMouth();
