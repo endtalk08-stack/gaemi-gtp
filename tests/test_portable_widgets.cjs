@@ -173,7 +173,7 @@ test('plugin widgets add to their designated slots without switching away from t
   assert.match(html, /catalog\.js\?v=20261216-schedule-caption-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
   assert.match(html, /widget-dock\.js\?v=20261216-schedule-caption-v1/);
-  assert.match(html, /widget-dock\.css\?v=20261217-center-market-two-per-row-v1/);
+  assert.match(html, /widget-dock\.css\?v=20261219-center-market-two-per-row-any-count-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -1368,4 +1368,11 @@ test('central market news keywords match the shared quote number size', () => {
   assert.match(block, /font-size: var\(--gtp-quote-size, 16px\)/);
   assert.match(block, /line-height: 20px/);
   assert.doesNotMatch(block, /font-size: 14px/);
+});
+
+test('center market cards stay two per row on PC whatever the card count', () => {
+  const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
+  const block = css.slice(css.indexOf('stay two per row however'));
+  assert.match(block, /@container central-dock \(min-width: 724px\)/);
+  assert.match(block, /\.central-widget-dock__body:has\(> \.central-widget-card--kospi\):not\(:has\(> \[data-central-widget-id="nasdaq-cfd-chart"\], > \.central-widget-card--tv-chart, > \.central-widget-card--tv-daily\)\) \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
 });
