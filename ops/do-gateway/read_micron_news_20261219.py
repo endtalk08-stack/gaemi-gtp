@@ -1,7 +1,15 @@
 """Read-only: rows in the site's US news objects that mention Micron (last 24 hours). R2 GET only."""
 import datetime as dt
+import os
 import sys
 sys.path.insert(0, "/opt/gaemigtp-news/app")
+
+# The run environment lacks the R2 variables the news services get from their EnvironmentFile.
+for line in open("/var/lib/gaemigtp-news/r2.env", encoding="utf-8"):
+    line = line.strip()
+    if line and not line.startswith("#") and "=" in line:
+        k, v = line.split("=", 1)
+        os.environ.setdefault(k.strip().removeprefix("export "), v.strip().strip('"').strip("'"))
 
 from backend.us_news_shared import read_r2_json
 
@@ -10,7 +18,7 @@ for key in ("news/stocks/us/MACROFEED.json", "news/stocks/us/OWNNEWS.json", "new
     try:
         items = read_r2_json(key).get("items") or []
     except Exception as exc:
-        print("KEY", key, "error", type(exc).__name__)
+        print("KEY", key, "error", type(exc).__name__, str(exc)[:60] if isinstance(exc, KeyError) else "")
         continue
     hits = []
     for r in items:
