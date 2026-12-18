@@ -25,6 +25,11 @@ IPO_NEWS_AGE = dt.timedelta(days=2)
 KST = dt.timezone(dt.timedelta(hours=9))
 EXCHANGES = {"NYSE": "뉴욕증권거래소", "NASDAQ": "나스닥", "AMEX": "아멕스", "NYSE ARCA": "NYSE 아카"}
 
+# Owner 2026-12-19: "일정에서 배당 빼고 배당뉴스 다 빼고 삭제해" — 배당 is off. No dividend-calendar
+# request, no 배당 schedule rows, no 배당 news; us_econ_calendar drops the rows already published.
+# IPO is unchanged. Set True to turn 배당 back on.
+DIVIDEND_ON = False
+
 
 def _get(url, params, api_key=None, opener=urllib.request.urlopen):
     api_key = (api_key or os.environ.get("TRADINGVIEW_API_KEY", "")).strip()
@@ -173,15 +178,16 @@ def ipo_news(item):
             "issues": ["IPO"], "markets": [], "keyword": "IPO"}
 
 
-def update(state, now, start, end, *, dividend_fetcher=None, ipo_fetcher=None):
+def update(state, now, start, end, *, dividend_fetcher=None, ipo_fetcher=None, dividends_on=None):
     """Refresh 배당/IPO rows when due. Returns (schedule rows, fresh news, requests used)."""
+    dividends_on = DIVIDEND_ON if dividends_on is None else dividends_on
     rows = state.get("corp") if isinstance(state.get("corp"), list) else []
     last = state.get("corp_fetched_at")
     if last and now - dt.datetime.fromisoformat(last) < EVERY:
         return rows, [], 0
     dividend_fetcher = dividend_fetcher or (lambda: _get(DIVIDEND_API, {"from": start, "to": end, "market": "america"}))
     ipo_fetcher = ipo_fetcher or (lambda: _get(IPO_API, {"from": start, "to": end, "market": "america"}))
-    dividends = build_dividends(dividend_fetcher(), start, end)
+    dividends = build_dividends(dividend_fetcher(), start, end) if dividends_on else []
     ipos = build_ipos(ipo_fetcher(), start, end)
     seen = state.get("corp_seen") if isinstance(state.get("corp_seen"), list) else None
     first = seen is None
@@ -208,4 +214,4 @@ def update(state, now, start, end, *, dividend_fetcher=None, ipo_fetcher=None):
     keep = ("id", "kind", "title", "time", "actual", "forecast", "previous")
     rows = [{k: i.get(k) for k in keep} for i in dividends + ipos]
     state["corp"] = rows
-    return rows, news, 2
+    return rows, news, 2 if dividends_on else 1

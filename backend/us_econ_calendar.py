@@ -1672,6 +1672,14 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
     items = state.get("items") if isinstance(state.get("items"), list) else []
     earnings = state.get("earnings") if isinstance(state.get("earnings"), list) else []
     corp = state.get("corp") if isinstance(state.get("corp"), list) else []
+    # 배당 off (us_corp_calendar.DIVIDEND_ON): drop the 배당 rows already in the schedule.
+    from backend.us_corp_calendar import DIVIDEND_ON
+    if not DIVIDEND_ON and any(isinstance(row, dict) and row.get("kind") == "dividend" for row in corp):
+        before = len(corp)
+        corp = [row for row in corp if not (isinstance(row, dict) and row.get("kind") == "dividend")]
+        state["corp"] = corp
+        changed_schedule = True
+        print("[us-econ-calendar] dividend_rows_removed=%d" % (before - len(corp)), flush=True)
     economic_poll = state.get("economic_poll") if isinstance(state.get("economic_poll"), dict) else {}
     earnings_poll = state.get("earnings_poll") if isinstance(state.get("earnings_poll"), dict) else {}
     earnings_tbd_poll = state.get("earnings_tbd_poll") if isinstance(state.get("earnings_tbd_poll"), dict) else {}

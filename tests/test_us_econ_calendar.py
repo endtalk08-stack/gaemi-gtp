@@ -1225,3 +1225,24 @@ class ScheduleNewsPruneTest(unittest.TestCase):
                 upload=lambda payload, key: uploads.append((key, payload)), fed_calendar_fetcher=lambda _now: [])
         final = [payload for key, payload in uploads if key == job.NEWS_KEY][-1]["items"]
         self.assertEqual([item["category"] for item in final], ["지표"])
+
+    def test_run_drops_dividend_rows_already_in_the_schedule_and_keeps_ipo(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state_path = Path(tmp.name) / "state.json"
+        now = dt.datetime(2026, 12, 4, 13, 30, tzinfo=dt.timezone.utc)
+        corp = [{"id": "dv:AVGO:1", "kind": "dividend", "title": "브로드컴 배당", "time": "2026-12-21T11:59:00Z"},
+                {"id": "ipo:X", "kind": "ipo", "title": "X 상장", "time": "2026-12-22T14:00:00Z"}]
+        job.write_state({
+            "day": now.astimezone(job.KST).date().isoformat(), "requests": 0,
+            "fetched_at": now.isoformat(), "earnings_fetched_at": now.isoformat(),
+            "analyst_fetched_at": now.isoformat(), "corp_fetched_at": now.isoformat(),
+            "items": [], "earnings": [], "corp": corp,
+        }, state_path)
+        uploads = []
+        job.run(now, fetcher=lambda _now: [], earnings_fetcher=lambda _now, symbols=None: [],
+                analyst_fetcher=lambda: [], translate_names=lambda names: names, state_path=state_path,
+                upload=lambda payload, key: uploads.append((key, payload)), fed_calendar_fetcher=lambda _now: [])
+        schedule = [payload for key, payload in uploads if key == job.OBJECT_KEY][-1]["items"]
+        self.assertEqual([item["id"] for item in schedule if item.get("id") in {"dv:AVGO:1", "ipo:X"}], ["ipo:X"])
+        self.assertEqual([row["id"] for row in job.read_state(state_path)["corp"]], ["ipo:X"])
