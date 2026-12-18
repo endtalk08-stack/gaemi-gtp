@@ -307,9 +307,6 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
   transform:skewX(-14deg); box-shadow:0 0.3vw 0.8vw rgba(0,0,0,.55);
 }
 .gnw-onair-caption.is-breaking .gnw-onair-breaking { display:block; }
-/* 말하는 개미롱 stands at the caption's right end while the broadcast reads, so the keyword keeps
-   clear of him: his width (21vh) plus a small gap comes off the right side. */
-.gnw-onair-caption.has-talker { padding-right:calc(2.6vw + 21vh); }
 
 /* 방송 캐릭터 개미롱: centered right above the headline keyword caption while an article is read
    (owner 2026-12-15; 768x1024 drawings, 36% of the screen height). showBroadcastCaption sets
@@ -338,15 +335,16 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 .gnw-onair-breaking-character.is-visible { opacity:1; }
 .gnw-onair-breaking-character img { display:block; width:100%; height:auto; aspect-ratio:3 / 4; margin-top:-31.9%; }
 
-/* 말하는 개미롱 (owner 2026-12-19): slides in from the right edge and stands at the right end of the
-   big caption, feet on the bottom edge, while an article is read aloud; slides out when it ends.
-   The three mouth drawings (470x1080) lie on top of each other and data-mouth shows one. */
+/* 말하는 개미롱 (owner 2026-12-19): rises up right above the big caption, in the middle like the
+   other 개미롱, while an article is read aloud, and sinks back when it ends. 30% of the screen
+   height, smaller than the others, so the news list behind stays readable. The three mouth
+   drawings (470x1080) lie on top of each other and data-mouth shows one. */
 .gnw-onair-talker {
-  position:fixed; right:1.2vw; bottom:0; z-index:10001; pointer-events:none;
-  height:46vh; aspect-ratio:470 / 1080;
-  opacity:0; transform:translateX(130%); transition:transform .35s ease, opacity .35s ease;
+  position:fixed; bottom:var(--gnw-onair-above-caption, 11.2vw); left:50%; z-index:10000; pointer-events:none;
+  height:30vh; aspect-ratio:470 / 1080;
+  opacity:0; transform:translate(-50%, 20%); transition:transform .3s ease, opacity .3s ease;
 }
-.gnw-onair-talker.is-visible { opacity:1; transform:none; }
+.gnw-onair-talker.is-visible { opacity:1; transform:translate(-50%, 0); }
 .gnw-onair-talker img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; visibility:hidden; }
 .gnw-onair-talker[data-mouth="closed"] img[data-mouth="closed"],
 .gnw-onair-talker[data-mouth="half"] img[data-mouth="half"],

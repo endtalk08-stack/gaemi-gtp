@@ -1905,7 +1905,7 @@ test('dock header owns the single broadcast settings menu across list, detail an
   assert.equal(voice.value, 'M3');
 });
 
-test('말하는 개미롱: slides in at the caption right while the broadcast reads, moves his mouth, leaves after', async (t) => {
+test('말하는 개미롱: rises above the caption center while the broadcast reads, moves his mouth, leaves after', async (t) => {
   const { root, w } = await widget(t);
   const originalFetch = w.fetch;
   w.fetch = async (url, options = {}) => {
@@ -1917,7 +1917,6 @@ test('말하는 개미롱: slides in at the caption right while the broadcast re
   w.URL.createObjectURL = () => 'blob:supertonic-talker-test';
   w.URL.revokeObjectURL = () => {};
   const talker = () => w.document.querySelector('[data-gnw-onair-talker]');
-  const caption = () => w.document.querySelector('[data-gnw-onair-caption]');
   const visible = element => Boolean(element?.classList.contains('is-visible'));
   const enders = [];
   const seen = [];
@@ -1925,7 +1924,7 @@ test('말하는 개미롱: slides in at the caption right while the broadcast re
     constructor(src) { this.src = src; this.listeners = {}; }
     addEventListener(name, callback) { this.listeners[name] = callback; }
     play() {
-      seen.push({ talker: visible(talker()), room: caption().classList.contains('has-talker') });
+      seen.push({ talker: visible(talker()) });
       enders.push(this.listeners.ended);
       return Promise.resolve();
     }
@@ -1942,7 +1941,7 @@ test('말하는 개미롱: slides in at the caption right while the broadcast re
   mode.dispatchEvent(new w.Event('change', { bubbles: true }));
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 100));
-  assert.deepEqual(seen[0], { talker: true, room: true }, 'he is in and the keyword leaves room for him');
+  assert.deepEqual(seen[0], { talker: true }, 'he is in while the voice plays');
   assert.equal(talker().getAttribute('aria-hidden'), 'true');
   assert.deepEqual([...talker().querySelectorAll('img')].map(img => img.getAttribute('src')),
     ['/character/talk/mouth_closed.webp', '/character/talk/mouth_half.webp', '/character/talk/mouth_open.webp']);
@@ -1956,16 +1955,17 @@ test('말하는 개미롱: slides in at the caption right while the broadcast re
   assert.equal(talker().dataset.mouth, 'closed');
   root.querySelector('[data-gnw-broadcast]').click();
 
-  // Switched off: no 개미롱 and the keyword keeps its full width.
+  // Switched off: no 개미롱.
   w.GaemiGTPOnairTalker = false;
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 100));
-  assert.deepEqual(seen[1], { talker: false, room: false });
+  assert.deepEqual(seen[1], { talker: false });
   enders[1]();
   await new Promise(resolve => setTimeout(resolve, 20));
   root.querySelector('[data-gnw-broadcast]').click();
   const css = read('frontend/widgets/news/news-widget.css');
-  assert.match(css, /\.gnw-onair-caption\.has-talker \{ padding-right:calc\(2\.6vw \+ 21vh\); \}/);
+  assert.doesNotMatch(css, /has-talker/, 'the caption keeps its full width');
+  assert.match(css, /\.gnw-onair-talker \{\s*position:fixed; bottom:var\(--gnw-onair-above-caption, 11\.2vw\); left:50%;/);
   for (const mouth of ['closed', 'half', 'open']) {
     assert.ok(require('node:fs').statSync(`frontend/character/talk/mouth_${mouth}.webp`).size > 0);
   }

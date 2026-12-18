@@ -720,16 +720,13 @@
     return element;
   }
   // breaking: the same flag that makes the broadcast say "속보입니다" (new news during a repeat broadcast).
-  // talker: 말하는 개미롱 will stand at the caption's right while this item is read, so the keyword
-  // leaves that room free and never runs under him.
-  function showBroadcastCaption(item, breaking, talker) {
+  function showBroadcastCaption(item, breaking) {
     const text = broadcastCaption(item);
     if (!text) { hideBroadcastCaption(); return; }
     const element = captionElement();
     const keywordEl = element.querySelector('[data-gnw-onair-keyword]');
     keywordEl.textContent = text;
     element.classList.toggle('is-breaking', Boolean(breaking));
-    element.classList.toggle('has-talker', Boolean(talker));
     element.classList.add('is-visible');
     fitCaptionKeyword(element, keywordEl);
     placeCharacterAboveCaption(element, keywordEl);
@@ -889,9 +886,10 @@
   function hideBroadcastCharacter() {
     document.querySelector('[data-gnw-onair-character]')?.classList.remove('is-visible');
   }
-  // 말하는 개미롱 (owner 2026-12-19, "자막 오른쪽에서 나와서 읽어주는 동작"): while the broadcast
-  // reads an article aloud, 개미롱 slides in from the right edge, stands at the right end of the big
-  // caption and moves his mouth with the voice, then slides out when the reading ends. Three
+  // 말하는 개미롱 (owner 2026-12-19, "자막 위에 가운데 나오는거"): while the broadcast reads an
+  // article aloud, 개미롱 rises up right above the big caption, in the middle (the same place as the
+  // other 개미롱, so a long caption keeps the full width), moves his mouth with the voice, and sinks
+  // back when the reading ends. Smaller than the others so the news list behind shows. Three
   // drawings that differ only around the mouth (character/talk/mouth_*.webp, keep the names so new
   // drawings can replace them) are swapped. The mouth follows how loud the Supertonic voice is:
   // the same WAV is decoded once more on the side (the playing audio is not touched) and every
@@ -1175,7 +1173,7 @@
       audio.addEventListener('ended', done, { once: true });
       audio.addEventListener('error', fail, { once: true });
       prepareBroadcastTalker(audio, blob);
-      showBroadcastCaption(item, breaking, broadcastTalkerOn() && !broadcastCharacterShown(item));
+      showBroadcastCaption(item, breaking);
       if (breaking) playBroadcastBreakingCharacter(item);
       else showBroadcastCharacter(item);
       Promise.resolve(audio.play()).catch(fail);
