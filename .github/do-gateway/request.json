@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/count_big_call_bets_top20_20261218.py","request_id":"bigcalls20261218a","timeout":600}
