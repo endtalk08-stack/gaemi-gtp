@@ -498,6 +498,79 @@ test('the diagonal 속보 tag shows only on news read as breaking', async (t) =>
   root.querySelector('[data-gnw-broadcast]').click();
 });
 
+test('종목 뉴스 반복 읽기 reads only 종목 news of the last 24 hours, over and over until stopped', async (t) => {
+  const { root, w } = await widget(t);
+  const calls = [];
+  const originalFetch = w.fetch;
+  w.fetch = async (url, options = {}) => {
+    if (url === 'http://127.0.0.1:7788/v1/health') return { ok: true, json: async () => ({ status: 'ok' }) };
+    if (url === 'http://127.0.0.1:7788/v1/tts') {
+      calls.push(JSON.parse(options.body).text);
+      return { ok: true, blob: async () => new w.Blob(['RIFF'], { type: 'audio/wav' }) };
+    }
+    return originalFetch(url, options);
+  };
+  w.URL.createObjectURL = () => 'blob:supertonic-stock-repeat-test';
+  w.URL.revokeObjectURL = () => {};
+  w.Audio = class {
+    constructor(src) { this.src = src; this.listeners = {}; }
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+    play() { queueMicrotask(() => this.listeners.ended?.()); return Promise.resolve(); }
+    pause() {}
+  };
+  const ago = hours => new Date(Date.now() - hours * 3600 * 1000).toISOString();
+  const loader = w.GaemiGTPUsMacroNews;
+  w.GaemiGTPUsNewsAi.newsItems = () => [];
+  const nvda = { id: 'own:repeat-nvda', category: '실적', source: '개미지티피', title: '엔비디아 실적',
+    summary: '엔비디아 EPS가 예상보다 높았어요.', tickers: ['$NVDA'], issues: ['EPS 예상치 상회'],
+    published_at: ago(1) };
+  const mu = { id: 'own:repeat-mu', category: '투자의견', source: '개미지티피', title: '마이크론 목표가 상향',
+    summary: '마이크론 목표가가 올랐어요.', tickers: ['$MU'], issues: ['목표가 상향'], published_at: ago(2) };
+  const stale = { id: 'own:repeat-old', category: '실적', source: '개미지티피', title: '애플 실적',
+    summary: '애플 매출이 예상보다 낮았어요.', tickers: ['$AAPL'], issues: ['매출 부진'], published_at: ago(30) };
+  const wire = { id: 'wire:repeat-wire', source: 'FinancialJuice', category: '속보', title: '펫코 CEO 교체',
+    summary: '', keyword: '펫코 CEO 교체', issues: ['펫코 CEO 교체'], published_at: ago(1) };
+  loader.newsItems = () => [nvda, mu, stale, wire];
+  root.querySelector('[data-gnw-settings-toggle]').click();
+  const mode = root.querySelector('[data-gnw-mode]');
+  assert.ok([...mode.options].some(option => option.value === 'stock' && option.textContent === '종목 뉴스 반복 읽기 (24시간)'));
+  mode.value = 'stock';
+  mode.dispatchEvent(new w.Event('change', { bubbles: true }));
+  root.querySelector('[data-gnw-broadcast]').click();
+  await new Promise(resolve => setTimeout(resolve, 150));
+  const spoken = () => calls.map(text => text.replace(/^(종목 뉴스입니다\.|외신입니다\.) /, ''));   // drop the category intro
+  assert.equal(spoken().length, 2, 'only the two 종목 articles of the last 24 hours are read');
+  assert.ok(spoken()[0].includes('엔비디아') && spoken()[1].includes('마이크론'), 'newest first');
+  assert.ok(!calls.some(text => text.includes('애플') || text.includes('펫코')),
+    'an article older than 24 hours and 외신 are not in the rounds');
+
+  await new Promise(resolve => setTimeout(resolve, 3300));
+  assert.equal(spoken().length, 4, 'after a short pause the 종목 news is read again');
+  assert.deepEqual(spoken().slice(2), spoken().slice(0, 2), 'the same order, without "속보입니다."');
+
+  const tsla = { id: 'own:repeat-tsla', category: '실적', source: '개미지티피', title: '테슬라 실적',
+    summary: '테슬라 인도량이 늘었어요.', tickers: ['$TSLA'], issues: ['인도량 증가'], published_at: ago(0) };
+  const wire2 = { id: 'wire:repeat-wire2', source: 'FinancialJuice', category: '속보', title: '유가 급등',
+    summary: '', keyword: '유가 급등', issues: ['유가 급등'], published_at: ago(0) };
+  loader.newsItems = () => [tsla, wire2, nvda, mu, stale, wire];
+  w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
+  await new Promise(resolve => setTimeout(resolve, 150));
+  const breaking = spoken().filter(text => text.startsWith('속보입니다.'));
+  assert.equal(breaking.length, 2, 'new news of any category is read right away as breaking');
+  assert.ok(breaking.some(text => text.includes('유가 급등')) && breaking.some(text => text.includes('테슬라')));
+
+  const before = spoken().length;
+  await new Promise(resolve => setTimeout(resolve, 3300));
+  const round = spoken().slice(before);
+  assert.equal(round.length, 3, 'the new 종목 article joins the next round; the new 외신 does not');
+  assert.ok(round[0].includes('테슬라') && !round[0].startsWith('속보입니다.'));
+
+  root.querySelector('[data-gnw-broadcast]').click();
+  const stopped = calls.length;
+  await new Promise(resolve => setTimeout(resolve, 3300));
+  assert.equal(calls.length, stopped, 'nothing is read after the broadcast is stopped');
+});
+
 test('새 뉴스 자동 낭독 shows the newest 20 headlines one at a time, silently, and a new article interrupts it', async (t) => {
   const { root, w } = await widget(t);
   const calls = [];

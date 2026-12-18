@@ -104,7 +104,7 @@
     settingsOpen: false, notice: '', queue: [], incomingQueue: [], seenKeys: new Set(), processing: false,
     rotateTimer: null, rotateList: [], rotateIndex: 0,
     lastSpokenCategory: null, lastSpokenAt: 0,
-    audio: null, objectUrl: null, abortController: null, finishAudio: null, session: 0,
+    audio: null, objectUrl: null, abortController: null, finishAudio: null, session: 0, repeatTimer: null,
     previewing: false, previewCategory: null, previewSession: 0,
     previewController: null, previewAudio: null, previewObjectUrl: null, finishPreview: null
   };
@@ -145,6 +145,7 @@
           <select class="gnw-broadcast-select" data-gnw-mode aria-label="낭독 방식" ${locked ? 'disabled' : ''}>
             <option value="live" ${broadcast.mode === 'live' ? 'selected' : ''}>새 뉴스 자동 낭독</option>
             <option value="current" ${broadcast.mode === 'current' ? 'selected' : ''}>현재 뉴스 모아 읽기</option>
+            <option value="stock" ${broadcast.mode === 'stock' ? 'selected' : ''}>종목 뉴스 반복 읽기 (24시간)</option>
           </select>
         </label>
         <div class="gnw-broadcast-category-title">분류별 앵커 목소리</div>
@@ -1098,7 +1099,7 @@
         && (broadcast.incomingQueue.length || broadcast.queue.length)) {
         const incoming = broadcast.incomingQueue.shift();
         const item = incoming || broadcast.queue.shift();
-        await speakBroadcastItem(item, session, Boolean(incoming) && broadcast.mode === 'current');
+        await speakBroadcastItem(item, session, Boolean(incoming) && broadcast.mode !== 'live');
       }
     } catch (error) {
       if (broadcast.running && broadcast.session === session) {
@@ -1112,8 +1113,35 @@
       broadcast.processing = false;
       updateBroadcastUI();
       if (broadcast.running && (broadcast.incomingQueue.length || broadcast.queue.length)) void drainBroadcastQueue();
+      else if (broadcast.mode === 'stock') scheduleBroadcastRepeat();
       else startHeadlineRotation();
     }
+  }
+  // 종목 뉴스 반복 읽기 (owner 2026-12-18, for now): only 종목 news from the last 24 hours, newest
+  // first, read over and over until the broadcast is stopped. News arriving meanwhile, of any
+  // category, is still read once right away as breaking news (as in 모아 읽기); a 종목 article
+  // that arrived then joins the next round. 현재 뉴스 모아 읽기 itself is unchanged.
+  const BROADCAST_REPEAT_GAP_MS = 3000;
+  const BROADCAST_REPEAT_IDLE_MS = 30000;
+  const BROADCAST_STOCK_WINDOW_MS = 24 * 60 * 60 * 1000;
+  function stockBroadcastRows() {
+    const now = Date.now();
+    return allBroadcastRows().filter(item => broadcastCategory(item) === '종목'
+      && now - stamp(item) < BROADCAST_STOCK_WINDOW_MS);
+  }
+  function scheduleBroadcastRepeat(delay = BROADCAST_REPEAT_GAP_MS) {
+    if (!broadcast.running || !broadcast.ready || broadcast.mode !== 'stock' || broadcast.repeatTimer) return;
+    const session = broadcast.session;
+    broadcast.repeatTimer = setTimeout(() => {
+      broadcast.repeatTimer = null;
+      if (!broadcast.running || broadcast.session !== session || broadcast.processing
+        || broadcast.incomingQueue.length || broadcast.queue.length) return;
+      const rows = stockBroadcastRows();
+      for (const item of rows) broadcast.seenKeys.add(broadcastKey(item));
+      broadcast.queue.push(...rows);
+      if (broadcast.queue.length) void drainBroadcastQueue();
+      else scheduleBroadcastRepeat(BROADCAST_REPEAT_IDLE_MS);    // no 종목 news yet: look again later
+    }, delay);
   }
   async function startBroadcast() {
     if (broadcast.running) return;
@@ -1140,15 +1168,18 @@
       if (!broadcast.running || broadcast.session !== session) return;
       await Promise.all([ai()?.load?.(), macro()?.load?.()]);
       if (!broadcast.running || broadcast.session !== session) return;
+      // Every article present now counts as seen, so only later arrivals are read as new.
+      const stockKeys = mode === 'stock' ? new Set(stockBroadcastRows().map(broadcastKey)) : null;
       const rows = allBroadcastRows();
       for (const item of rows) {
         const key = broadcastKey(item);
         if (broadcast.seenKeys.has(key)) continue;
         broadcast.seenKeys.add(key);
-        if (mode === 'current') broadcast.queue.push(item);
+        if (mode === 'current' || (mode === 'stock' && stockKeys.has(key))) broadcast.queue.push(item);
       }
       broadcast.ready = true;
       if (broadcast.queue.length) void drainBroadcastQueue();
+      else if (mode === 'stock') scheduleBroadcastRepeat(BROADCAST_REPEAT_IDLE_MS);
       else startHeadlineRotation();
     } catch (error) {
       if (broadcast.running && broadcast.session === session) {
@@ -1168,6 +1199,8 @@
     broadcast.ready = false;
     broadcast.queue.length = 0;
     broadcast.incomingQueue.length = 0;
+    clearTimeout(broadcast.repeatTimer);
+    broadcast.repeatTimer = null;
     stopHeadlineRotation();
     broadcast.abortController?.abort();
     broadcast.abortController = null;
@@ -1511,7 +1544,7 @@
     if (broadcast.running) return;
     const modeSelect = e.target.closest('[data-gnw-mode]');
     if (modeSelect) {
-      broadcast.mode = modeSelect.value === 'current' ? 'current' : 'live';
+      broadcast.mode = ['current', 'stock'].includes(modeSelect.value) ? modeSelect.value : 'live';
       updateBroadcastUI();
       return;
     }
