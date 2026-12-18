@@ -42,6 +42,17 @@ async function widget(t, marketSnapshot = snapshot) {
   return { w, requested, root };
 }
 
+
+// 재방송 reads the last 24 hours of news (owner 2026-12-19). Fixtures carry fixed dates, so the clock
+// is set just after the oldest fixture article; every fixture is then inside the 24 hours.
+function keepNewsWithinRepeatWindow(w) {
+  const rows = [...(w.GaemiGTPUsMacroNews?.newsItems?.() || []), ...(w.GaemiGTPUsNewsAi?.newsItems?.() || [])];
+  const times = rows.map(item => Date.parse(item.published_at)).filter(Number.isFinite);
+  if (!times.length) return;
+  const oldest = Math.min(...times);
+  if (w.Date.now() - oldest >= 24 * 3600 * 1000) w.Date.now = () => oldest + 60000;
+}
+
 test('tabs and 소분류 order, and the loader asks for market AI, intros and macro news only', async (t) => {
   const { requested, root } = await widget(t);
   const tabs = [...root.querySelectorAll('[data-gnw-cat]')].map(b => b.textContent);
@@ -263,6 +274,8 @@ test('news widget reads only newly arriving news while live mode is on', async (
   w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
   await new Promise(resolve => setTimeout(resolve, 30));
   assert.equal(calls.length, 0, 'new arrivals are silent until play is clicked');
+  root.querySelector('[data-gnw-cat="전체"]').click();   // ▶ reads the chosen tab
+  await new Promise(resolve => setTimeout(resolve, 20));
   root.querySelector('[data-gnw-settings-toggle]').click();
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 30));
@@ -361,9 +374,12 @@ test('a big one-line headline caption shows only while each article is read alou
   ];
 
   assert.equal(caption(), null, 'nothing is added to the page before the broadcast reads');
+  root.querySelector('[data-gnw-cat="전체"]').click();   // ▶ reads the chosen tab
+  await new Promise(resolve => setTimeout(resolve, 20));
   root.querySelector('[data-gnw-settings-toggle]').click();
   const mode = root.querySelector('[data-gnw-mode]');
-  mode.value = 'current';
+  mode.value = 'repeat';
+  keepNewsWithinRepeatWindow(w);
   mode.dispatchEvent(new w.Event('change', { bubbles: true }));
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 150));
@@ -423,9 +439,12 @@ test('a long caption shrinks its letters to stay on one line, a short one keeps 
     { id: 'wire:one-line-long', source: 'FinancialJuice', category: '속보', title: '긴', summary: '',
       keyword: long, issues: [long], published_at: '2026-12-06T05:20:00Z' },
   ];
+  root.querySelector('[data-gnw-cat="전체"]').click();   // ▶ reads the chosen tab
+  await new Promise(resolve => setTimeout(resolve, 20));
   root.querySelector('[data-gnw-settings-toggle]').click();
   const mode = root.querySelector('[data-gnw-mode]');
-  mode.value = 'current';
+  mode.value = 'repeat';
+  keepNewsWithinRepeatWindow(w);
   mode.dispatchEvent(new w.Event('change', { bubbles: true }));
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 150));
@@ -472,11 +491,14 @@ test('the diagonal 속보 tag shows only on news read as breaking', async (t) =>
   w.GaemiGTPUsNewsAi.newsItems = () => [];
   const old = { id: 'own:tag-old', category: '실적', source: '개미지티피', title: '엔비디아 실적',
     summary: '엔비디아 EPS가 예상보다 높았어요.', tickers: ['$NVDA'], issues: ['EPS 예상치 상회'],
-    published_at: '2026-12-06T05:30:00Z' };
+    // inside the 24 hours when ▶ is pressed, past them two seconds later
+    published_at: new Date(Date.now() - 24 * 3600 * 1000 + 2000).toISOString() };
   loader.newsItems = () => [old];
+  root.querySelector('[data-gnw-cat="전체"]').click();   // ▶ reads the chosen tab
+  await new Promise(resolve => setTimeout(resolve, 20));
   root.querySelector('[data-gnw-settings-toggle]').click();
   const mode = root.querySelector('[data-gnw-mode]');
-  mode.value = 'current';
+  mode.value = 'repeat';
   mode.dispatchEvent(new w.Event('change', { bubbles: true }));
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 100));
@@ -494,13 +516,13 @@ test('the diagonal 속보 tag shows only on news read as breaking', async (t) =>
   assert.equal(caption().querySelector('[data-gnw-onair-breaking]').textContent, '속보');
 
   await new Promise(resolve => setTimeout(resolve, 3300));
-  // 현재 뉴스 모아 읽기 goes round again: every category of the last 24 hours, newest first,
-  // this time without 속보. The 12-06 article is older than 24 hours and stays out.
+  // 재방송 goes round again: the chosen tab's news of the last 24 hours, newest first,
+  // this time without 속보. The first article is now older than 24 hours and stays out.
   assert.deepEqual(shown, ['엔비디아 EPS 예상치 상회', '펫코 CEO 교체 [속보]', '펫코 CEO 교체']);
   root.querySelector('[data-gnw-broadcast]').click();
 });
 
-test('종목 뉴스 반복 읽기 reads only 종목 news of the last 24 hours, over and over until stopped', async (t) => {
+test('▶ on the 종목 tab with 재방송 reads only 종목 news of the last 24 hours, over and over until stopped', async (t) => {
   const { root, w } = await widget(t);
   const calls = [];
   const originalFetch = w.fetch;
@@ -533,12 +555,15 @@ test('종목 뉴스 반복 읽기 reads only 종목 news of the last 24 hours, o
   const stale = { id: 'own:repeat-old', category: '실적', source: '개미지티피', title: '애플 실적',
     summary: '애플 매출이 예상보다 낮았어요.', tickers: ['$AAPL'], issues: ['매출 부진'], published_at: ago(30) };
   loader.newsItems = () => [nvda, wire, mu, stale];
+  root.querySelector('[data-gnw-cat="종목"]').click();   // ▶ reads the chosen tab: 종목방송 is 종목 + 재방송
+  await new Promise(resolve => setTimeout(resolve, 20));
   root.querySelector('[data-gnw-settings-toggle]').click();
   const mode = root.querySelector('[data-gnw-mode]');
-  assert.ok([...mode.options].some(option => option.value === 'repeat' && option.textContent === '종목방송'));
-  // Owner 2026-12-19: the three modes are named 생방송 (live), 재방송 (current) and 종목방송 (repeat).
+  // Owner 2026-12-19: two modes in the three dots, 생방송 (live) and 재방송 (repeat).
   assert.deepEqual([...mode.options].map(option => [option.value, option.textContent]),
-    [['live', '생방송'], ['current', '재방송'], ['repeat', '종목방송']]);
+    [['live', '생방송'], ['repeat', '재방송']]);
+  assert.equal(root.querySelector('[data-gnw-settings-menu] [data-gnw-broadcast]'), null,
+    'the play button is not inside the three dots');
   mode.value = 'repeat';
   mode.dispatchEvent(new w.Event('change', { bubbles: true }));
   root.querySelector('[data-gnw-broadcast]').click();
@@ -561,8 +586,8 @@ test('종목 뉴스 반복 읽기 reads only 종목 news of the last 24 hours, o
   w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
   await new Promise(resolve => setTimeout(resolve, 150));
   const breaking = spoken().filter(text => text.startsWith('속보입니다.'));
-  assert.equal(breaking.length, 2, 'new news of any category is read right away as breaking');
-  assert.ok(breaking.some(text => text.includes('유가 급등')) && breaking.some(text => text.includes('테슬라')));
+  assert.equal(breaking.length, 1, 'new news of the chosen tab is read right away as breaking; other tabs are not read');
+  assert.ok(breaking[0].includes('테슬라') && !calls.some(text => text.includes('유가 급등')));
 
   const before = spoken().length;
   await new Promise(resolve => setTimeout(resolve, 3300));
@@ -621,6 +646,8 @@ test('새 뉴스 자동 낭독 shows the newest 20 headlines one at a time, sile
   const loader = w.GaemiGTPUsMacroNews;
   w.GaemiGTPUsNewsAi.newsItems = () => [];
   loader.newsItems = () => rows;
+  root.querySelector('[data-gnw-cat="전체"]').click();   // ▶ reads the chosen tab
+  await new Promise(resolve => setTimeout(resolve, 20));
   root.querySelector('[data-gnw-settings-toggle]').click();
   assert.equal(root.querySelector('[data-gnw-mode]').value, 'live');
   root.querySelector('[data-gnw-broadcast]').click();
@@ -732,9 +759,12 @@ test('개미롱 jumps or cries while an index close, earnings or analyst keyword
       published_at: '2026-12-06T05:08:00Z' },
   ];
 
+  root.querySelector('[data-gnw-cat="전체"]').click();   // ▶ reads the chosen tab
+  await new Promise(resolve => setTimeout(resolve, 20));
   root.querySelector('[data-gnw-settings-toggle]').click();
   const mode = root.querySelector('[data-gnw-mode]');
-  mode.value = 'current';
+  mode.value = 'repeat';
+  keepNewsWithinRepeatWindow(w);
   mode.dispatchEvent(new w.Event('change', { bubbles: true }));
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 150));
@@ -789,11 +819,14 @@ test('상승·하락 개미롱 are off for now: 속보 still runs, then nothing 
   w.GaemiGTPUsNewsAi.newsItems = () => [];
   const old = { id: 'own:off-old', category: '실적', source: '개미지티피', title: '엔비디아 실적',
     summary: '엔비디아 EPS가 예상보다 높았어요.', tickers: ['$NVDA'], issues: ['EPS 예상치 상회'],
-    published_at: '2026-12-06T05:30:00Z' };
+    // inside the 24 hours when ▶ is pressed, past them two seconds later
+    published_at: new Date(Date.now() - 24 * 3600 * 1000 + 2000).toISOString() };
   loader.newsItems = () => [old];
+  root.querySelector('[data-gnw-cat="전체"]').click();   // ▶ reads the chosen tab
+  await new Promise(resolve => setTimeout(resolve, 20));
   root.querySelector('[data-gnw-settings-toggle]').click();
   const mode = root.querySelector('[data-gnw-mode]');
-  mode.value = 'current';
+  mode.value = 'repeat';
   mode.dispatchEvent(new w.Event('change', { bubbles: true }));
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 100));
@@ -847,11 +880,14 @@ test('속보 개미롱 runs once on news read as breaking, then rise or fall fol
   w.GaemiGTPUsNewsAi.newsItems = () => [];
   const old = { id: 'own:runner-old', category: '실적', source: '개미지티피', title: '엔비디아 실적',
     summary: '엔비디아 EPS가 예상보다 높았어요.', tickers: ['$NVDA'], issues: ['EPS 예상치 상회'],
-    published_at: '2026-12-06T05:30:00Z' };
+    // inside the 24 hours when ▶ is pressed, past them two seconds later
+    published_at: new Date(Date.now() - 24 * 3600 * 1000 + 2000).toISOString() };
   loader.newsItems = () => [old];
+  root.querySelector('[data-gnw-cat="전체"]').click();   // ▶ reads the chosen tab
+  await new Promise(resolve => setTimeout(resolve, 20));
   root.querySelector('[data-gnw-settings-toggle]').click();
   const mode = root.querySelector('[data-gnw-mode]');
-  mode.value = 'current';
+  mode.value = 'repeat';
   mode.dispatchEvent(new w.Event('change', { bubbles: true }));
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 100));
@@ -912,6 +948,8 @@ test('news widget selects and remembers an anchor voice for each news category',
     pause() {}
   };
 
+  root.querySelector('[data-gnw-cat="전체"]').click();   // ▶ reads the chosen tab
+  await new Promise(resolve => setTimeout(resolve, 20));
   root.querySelector('[data-gnw-settings-toggle]').click();
   const mode = root.querySelector('[data-gnw-mode]');
   const breakingVoice = root.querySelector('[data-gnw-category-voice="속보"]');
@@ -962,7 +1000,8 @@ test('news widget selects and remembers an anchor voice for each news category',
       body: '종목 자체 분석 뉴스 내용입니다.', published_at: '2026-12-06T05:32:00Z' }
   ];
 
-  mode.value = 'current';
+  mode.value = 'repeat';
+  keepNewsWithinRepeatWindow(w);
   mode.dispatchEvent(new w.Event('change', { bubbles: true }));
   button.click();
   await new Promise(resolve => setTimeout(resolve, 100));
@@ -996,7 +1035,7 @@ test('news widget selects and remembers an anchor voice for each news category',
   assert.ok(calls.every(call => call.lang === 'ko' && call.response_format === 'wav'));
   assert.equal(button.getAttribute('aria-pressed'), 'true', 'the broadcast waits for further news after the backlog');
   button.click();
-  assert.equal(mode.value, 'current');
+  assert.equal(mode.value, 'repeat');
   assert.equal(breakingVoice.value, 'F4');
   assert.equal(marketVoice.value, 'M2');
   assert.equal(industryVoice.value, 'F2');
@@ -1661,9 +1700,12 @@ test('the read-aloud caption adds a name only when the keyword does not already 
     own('gold', '20', { category: '시장', markets: ['금'], keyword: '금리 인하 기대로 상승', issues: ['금리 인하 기대로 상승'] }),
     own('tsla', '10', { category: '제품', tickers: ['$TSLA'], keyword: 'TSLA 인도량 증가', issues: ['TSLA 인도량 증가'] })
   ];
+  root.querySelector('[data-gnw-cat="전체"]').click();   // ▶ reads the chosen tab
+  await new Promise(resolve => setTimeout(resolve, 20));
   root.querySelector('[data-gnw-settings-toggle]').click();
   const mode = root.querySelector('[data-gnw-mode]');
-  mode.value = 'current';
+  mode.value = 'repeat';
+  keepNewsWithinRepeatWindow(w);
   mode.dispatchEvent(new w.Event('change', { bubbles: true }));
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 150));
@@ -1709,9 +1751,12 @@ test('개미롱 prays while one-hour-ahead economic release or earnings 일정 n
     row('own:alpaca', '20', { title: '애플 개발자 행사', summary: '애플이 다음 주 개발자 행사를 연다.',
       article_format: 'ai_body', tickers: ['$AAPL'], markets: [], issues: ['개발자 행사 예정'], keyword: '개발자 행사 예정' })
   ];
+  root.querySelector('[data-gnw-cat="전체"]').click();   // ▶ reads the chosen tab
+  await new Promise(resolve => setTimeout(resolve, 20));
   root.querySelector('[data-gnw-settings-toggle]').click();
   const mode = root.querySelector('[data-gnw-mode]');
-  mode.value = 'current';
+  mode.value = 'repeat';
+  keepNewsWithinRepeatWindow(w);
   mode.dispatchEvent(new w.Event('change', { bubbles: true }));
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 150));
@@ -1934,10 +1979,12 @@ test('말하는 개미롱: rises above the caption center while the broadcast re
   w.GaemiGTPUsNewsAi.newsItems = () => [];
   loader.newsItems = () => [{ id: 'own:talk', category: '실적', source: '개미지티피', title: '엔비디아 실적',
     summary: '엔비디아 EPS가 예상보다 높았어요.', tickers: ['$NVDA'], issues: ['EPS 예상치 상회'],
-    published_at: '2026-12-06T05:30:00Z' }];
+    published_at: new Date().toISOString() }];
+  root.querySelector('[data-gnw-cat="전체"]').click();   // ▶ reads the chosen tab
+  await new Promise(resolve => setTimeout(resolve, 20));
   root.querySelector('[data-gnw-settings-toggle]').click();
   const mode = root.querySelector('[data-gnw-mode]');
-  mode.value = 'current';
+  mode.value = 'repeat';
   mode.dispatchEvent(new w.Event('change', { bubbles: true }));
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 100));

@@ -158,7 +158,7 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 
 
 /* Standalone body fallback only; the dock header owns the settings on the main site. */
-.gnw-tabbar:has(> .gnw-broadcast-settings) .gnw-categories { padding-right:30px; box-sizing:border-box; }
+.gnw-tabbar:has(> .gnw-broadcast-settings) .gnw-categories { padding-right:52px; box-sizing:border-box; }
 .gnw-taxonomy-filter { margin:0 0 6px; }
 .gnw-taxonomy-filter select {
   width:100%; min-width:0; height:32px; box-sizing:border-box; padding:0 9px;
@@ -181,6 +181,8 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
   color:var(--gtp-text); background:var(--gtp-hover); outline:none;
 }
 .gnw-settings-toggle svg { width:17px; height:17px; fill:currentColor; }
+.gnw-play-button[aria-pressed="true"] { color:var(--gtp-text); }
+.gnw-play-button:disabled { opacity:.55; cursor:default; }
 .gnw-broadcast-menu {
   position:absolute; top:calc(100% + 7px); right:0; z-index:60;
   width:306px; max-width:calc(100vw - 48px);
