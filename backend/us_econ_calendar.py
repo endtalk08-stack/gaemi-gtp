@@ -1062,7 +1062,25 @@ def add_news(state, fresh, now, upload):
     return len(fresh)
 
 
-REMIND_BEFORE = dt.timedelta(hours=1)
+# Owner 2026-12-18: 일정 news comes out once a day at 07:10 KST (the 마감시황 time), all at once,
+# for every release from then until 07:10 the next day, instead of one hour before each release.
+# A release found later in the day, or a run that missed 07:10, is issued on the next run.
+SCHEDULE_NEWS_ISSUE_AT = dt.time(7, 10)
+
+
+def _schedule_news_window(now):
+    """(start, end) of the 24 hours that the 07:10 KST 일정 news covers at `now`."""
+    local = now.astimezone(KST)
+    start = dt.datetime.combine(local.date(), SCHEDULE_NEWS_ISSUE_AT, tzinfo=KST)
+    if local < start:
+        start -= dt.timedelta(days=1)
+    return start, start + dt.timedelta(days=1)
+
+
+def _schedule_day_word(release, now):
+    """'오늘' or '내일' for a release, counted in Korean dates from when the news is published."""
+    days = (release.astimezone(KST).date() - now.astimezone(KST).date()).days
+    return {0: "오늘", 1: "내일"}.get(days, "%d월 %d일" % (release.astimezone(KST).month, release.astimezone(KST).day))
 
 
 def _final_consonant(text):
@@ -1086,19 +1104,24 @@ def _copula_end(text):
 
 
 def upcoming_news(state, now):
-    """일정 news an hour before a scheduled 경제지표 release or 실적 발표 (items already in the schedule)."""
+    """일정 news for every scheduled 경제지표 release or 실적 발표 from 07:10 KST to 07:10 the next day."""
     import hashlib
     reminded = state.get("reminded") if isinstance(state.get("reminded"), list) else []
     done = set(reminded)
     out = []
+    window_start, window_end = _schedule_news_window(now)
     for item in (state.get("items") or []) + (state.get("earnings") or []):
         key = item.get("id")
         try:
             when = dt.datetime.fromisoformat(str(item.get("time")).replace("Z", "+00:00"))
         except ValueError:
             continue
-        if not key or key in done or not dt.timedelta(0) < when - now <= REMIND_BEFORE:
+        # A 시간 미정 row's clock is a stand-in: go by the start of its usual release hours.
+        tbd_window = _tbd_poll_window(item)
+        release = tbd_window[0] if tbd_window else when
+        if not key or key in done or not (window_start <= release < window_end and release > now):
             continue
+        day = _schedule_day_word(release, now)
         local = when.astimezone(KST)
         clock = "%d시" % local.hour + (" %d분" % local.minute if local.minute else "")
         if item.get("kind") == "earnings":
@@ -1108,13 +1131,14 @@ def upcoming_news(state, now):
             session = {"after": "장 후 ", "before": "장 전 "}.get(item.get("session"), "")
             if item.get("time_tbd"):
                 # TradingView's clock is a stand-in: say only the session, never that clock.
-                when_text = {"after": "장 마감 후(한국시간 내일 새벽) ",
-                             "before": "장 시작 전(한국시간 오늘 밤) "}.get(item.get("session"), "")
-                body = "%s 오늘 %s실적을 발표할 예정이다." % (_topic(name), when_text)
-                if not when_text:
-                    body += " 정확한 발표 시간은 아직 알려지지 않았다."
+                when_text = {"after": "미국 장 마감 후(한국시간 %s 새벽) " % day,
+                             "before": "미국 장 시작 전(한국시간 %s 밤) " % day}.get(item.get("session"), "")
+                if when_text:
+                    body = "%s %s실적을 발표할 예정이다." % (_topic(name), when_text)
+                else:
+                    body = "%s %s 실적을 발표할 예정이다. 정확한 발표 시간은 아직 알려지지 않았다." % (_topic(name), day)
             else:
-                body = "%s 오늘 %s(한국시간) %s실적을 발표할 예정이다." % (_topic(name), clock, session)
+                body = "%s %s %s(한국시간) %s실적을 발표할 예정이다." % (_topic(name), day, clock, session)
             facts = (["EPS 예상은 %s달러" % item["eps_forecast"]] if item.get("eps_forecast") else [])
             revenue_forecast = ko_number(item.get("revenue_forecast"), None, "$")
             facts += ["매출 예상은 %s" % revenue_forecast] if revenue_forecast else []
@@ -1126,8 +1150,7 @@ def upcoming_news(state, now):
             if item.get("actual") is not None:
                 continue
             name = "미국 " + item["title"]
-            title = "1시간 후 %s 발표 예정" % name
-            body = "%s %s(한국시간)에 발표된다." % (_topic(name), clock)
+            body = "%s %s %s(한국시간)에 발표된다." % (_topic(name), day, clock)
             raw = item.get("raw") or {}
             facts = [("예상", ko_number(raw.get("forecast"), raw.get("scale"), raw.get("unit")) or item.get("forecast")),
                      ("이전", ko_number(raw.get("previous"), raw.get("scale"), raw.get("unit")) or item.get("previous"))]
