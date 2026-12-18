@@ -93,6 +93,8 @@ jobs:
           bash -n ops/do-gateway/gaemi-do-gateway
           python -m unittest discover -s tests -p 'test_us_econ_calendar.py' -v
           python -m unittest discover -s tests -p 'test_us_analyst_news.py' -v
+          python -m py_compile backend/us_option_flow_news.py
+          python -m unittest discover -s tests -p 'test_us_option_flow_news.py' -v
           python -m unittest discover -s tests -p 'test_news_rules.py' -v
           python -m py_compile backend/us_reuters_own_news.py
           python -m unittest discover -s tests -p 'test_us_reuters_own_news.py' -v

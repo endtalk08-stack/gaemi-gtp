@@ -1,0 +1,11 @@
+[Unit]
+Description=Every 10 minutes; the job scans only while the New York regular session is open (09:45-16:20 New York)
+
+[Timer]
+OnCalendar=*:0/10
+Persistent=false
+Unit=gaemigtp-us-option-flow-news.service
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target
