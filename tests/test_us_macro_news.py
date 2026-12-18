@@ -993,18 +993,13 @@ class AlpacaTaxonomyTests(unittest.TestCase):
         self.assertEqual(exporter.taxonomy_metadata(result),{})
         self.assertEqual(exporter.taxonomy_metadata({"related_sectors":["반도체"]}),{})
 
-    def test_enriched_request_falls_back_to_original_under_existing_byte_cap(self):
+    def test_long_article_keeps_enriched_prompt_without_local_byte_cap(self):
         from backend import us_alpaca_private as alpaca
-        inp={"headline":"Micron expands production","body":"A"*1200}
+        inp={"headline":"Micron expands production","body":"A"*20000}
         base,raw,tax=alpaca.request_payload([inp])
         self.assertTrue(tax)
-        # Choose a size between the original and enriched request reservation.
-        with patch.object(alpaca,"MINUTE_TOKENS",len(base)+alpaca.MAX_OUTPUT+256):
-            fallback,actual,tax=alpaca.request_payload([inp])
-        self.assertEqual(fallback,base)
-        self.assertEqual(actual,base)
-        self.assertEqual(tax,{})
-        self.assertEqual(json.loads(actual)["messages"][0]["content"],alpaca.PROMPT)
+        self.assertNotEqual(raw,base)
+        self.assertIn("related_sectors",json.loads(raw)["messages"][0]["content"])
 
     def test_missing_taxonomy_keeps_original_prompt(self):
         from backend import us_alpaca_private as alpaca
@@ -1013,6 +1008,75 @@ class AlpacaTaxonomyTests(unittest.TestCase):
         self.assertEqual(raw,base)
         self.assertEqual(tax,{})
         self.assertEqual(json.loads(base)["messages"][0]["content"],alpaca.PROMPT)
+
+
+class AlpacaGroqLimitTests(unittest.TestCase):
+    def _queue(self,alpaca,tmp):
+        from collections import Counter
+        now=dt.datetime.now(dt.timezone.utc)
+        db=alpaca.connect_db(Path(tmp)/"pilot.sqlite3")
+        alpaca.accept(db,{"id":1,"headline":"Micron expands DRAM manufacturing","symbols":["MU"],
+            "created_at":now.isoformat(),"summary":"Micron expands DRAM production.",
+            "url":"https://example.com/one"},{"MU":"마이크론"},now.timestamp(),Counter())
+        return db
+
+    def _run(self,alpaca,db,effect):
+        from collections import Counter
+        stats=Counter()
+        with patch.object(alpaca,"ranking",return_value={"MU":"마이크론"}), \
+                patch.object(alpaca,"shared_profiles",return_value={}), \
+                patch.object(alpaca,"own_news",return_value=[]), \
+                patch.object(alpaca.urllib.request,"urlopen",side_effect=effect) as model:
+            alpaca.process(db,"test",stats)
+        return stats,model
+
+    def test_429_requeues_article_and_waits_only_retry_after(self):
+        import email.message, urllib.error, time
+        from backend import us_alpaca_private as alpaca
+        headers=email.message.Message();headers["retry-after"]="7"
+        err=urllib.error.HTTPError("https://api.groq.com",429,"Too Many Requests",headers,None)
+        with tempfile.TemporaryDirectory() as tmp:
+            db=self._queue(alpaca,tmp)
+            before=time.time()
+            stats,_=self._run(alpaca,db,err)
+            self.assertEqual(stats["ai_http_429"],1)
+            self.assertEqual(db.execute("SELECT status FROM news").fetchone()[0],"queued")
+            pause=db.execute("SELECT value FROM control WHERE key='pause'").fetchone()[0]
+            self.assertGreaterEqual(pause,before+7)
+            self.assertLess(pause,time.time()+8)
+            db.close()
+
+    def test_network_error_requeues_without_long_pause(self):
+        from backend import us_alpaca_private as alpaca
+        with tempfile.TemporaryDirectory() as tmp:
+            db=self._queue(alpaca,tmp)
+            self._run(alpaca,db,TimeoutError())
+            self.assertEqual(db.execute("SELECT status FROM news").fetchone()[0],"queued")
+            self.assertIsNone(db.execute("SELECT value FROM control WHERE key='pause'").fetchone())
+            db.close()
+
+    def test_bad_request_fails_only_that_article(self):
+        import email.message, urllib.error
+        from backend import us_alpaca_private as alpaca
+        err=urllib.error.HTTPError("https://api.groq.com",400,"Bad Request",email.message.Message(),None)
+        with tempfile.TemporaryDirectory() as tmp:
+            db=self._queue(alpaca,tmp)
+            self._run(alpaca,db,err)
+            self.assertEqual(db.execute("SELECT status FROM news").fetchone()[0],"failed")
+            self.assertIsNone(db.execute("SELECT value FROM control WHERE key='pause'").fetchone())
+            db.close()
+
+    def test_one_call_per_minute_and_no_daily_cap(self):
+        import time
+        from backend import us_alpaca_private as alpaca
+        with tempfile.TemporaryDirectory() as tmp:
+            db=alpaca.connect_db(Path(tmp)/"pilot.sqlite3")
+            n=time.time()
+            db.executemany("INSERT INTO usage(at,reserved) VALUES(?,?)",[(n-3600+i,9000) for i in range(300)]);db.commit()
+            self.assertIsNotNone(alpaca.reserve(db,50000,n))
+            self.assertIsNone(alpaca.reserve(db,10,n+59))
+            self.assertIsNotNone(alpaca.reserve(db,10,n+60))
+            db.close()
 
 
 if __name__ == "__main__":

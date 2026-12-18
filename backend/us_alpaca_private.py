@@ -11,9 +11,6 @@ ROOT=Path("/var/lib/gaemigtp-news/alpaca-private")
 RANK=ROOT.parent/"kiwoom-us-top100-news.json"
 OWN=ROOT.parent/"us-econ-calendar-state.json"
 DAY=86400
-DAILY_TOKENS=160000
-MINUTE_TOKENS=6400
-DAILY_REQUESTS=160
 MAX_OUTPUT=1200
 # A pending or unconfirmed request keeps its full conservative reservation.
 # Successful requests use the provider-reported token count, including past rows.
@@ -48,9 +45,10 @@ def reserve(db,amount,now):
     db.execute("BEGIN IMMEDIATE")
     try:
         pause=db.execute("SELECT value FROM control WHERE key='pause'").fetchone()
-        total,count,last=db.execute(f"SELECT coalesce(sum({CHARGED_TOKENS}),0),count(*),coalesce(max(at),0) FROM usage WHERE at>?",(now-DAY,)).fetchone()
-        minute=db.execute(f"SELECT coalesce(sum({CHARGED_TOKENS}),0) FROM usage WHERE at>?",(now-60,)).fetchone()[0]
-        if (pause and pause[0]>now) or amount>MINUTE_TOKENS or minute+amount>MINUTE_TOKENS or total+amount>DAILY_TOKENS or count>=DAILY_REQUESTS or (last and now-last<60):
+        # Only two waits remain: Groq's own retry-after (stored as pause) and one call per minute.
+        # Groq's free-tier limits are enforced by Groq itself with a 429, so no local caps here.
+        last=db.execute("SELECT coalesce(max(at),0) FROM usage").fetchone()[0]
+        if (pause and pause[0]>now) or (last and now-last<60):
             db.rollback();return None
         row=db.execute("INSERT INTO usage(at,reserved) VALUES(?,?)",(now,amount)).lastrowid
         db.commit();return row
@@ -124,13 +122,9 @@ def request_payload(inputs):
     payload={"model":MODEL,"messages":[{"role":"system","content":PROMPT},{"role":"user","content":json.dumps(inputs,ensure_ascii=False)}],"max_completion_tokens":MAX_OUTPUT,"temperature":0.2,"reasoning_effort":"none","response_format":{"type":"json_object"},"stream":False}
     raw=json.dumps(payload,ensure_ascii=False).encode()
     taxonomy, instruction=taxonomy_prompt()
-    # Keep the existing conservative byte reservation and completion cap. If optional
-    # metadata would prevent an otherwise serviceable request, use the original prompt.
     if instruction:
         payload["messages"][0]["content"]=PROMPT+instruction
-        enriched=json.dumps(payload,ensure_ascii=False).encode()
-        if len(enriched)+MAX_OUTPUT+256<=MINUTE_TOKENS:
-            return raw,enriched,taxonomy
+        return raw,json.dumps(payload,ensure_ascii=False).encode(),taxonomy
     return raw,raw,{}
 
 def normalize_taxonomy(result, inp, taxonomy):
@@ -151,38 +145,49 @@ def process(db,groq,stats):
     profiles={**cached_profiles(db), **shared_profiles(ROOT/"pilot.sqlite3")}
     try:names=ranking()
     except (OSError,ValueError,TypeError,KeyError):names={}
-    while rows:
-        inputs=[dict(json.loads(x[1]),id=i+1) for i,x in enumerate(rows)]
-        for inp in inputs:
-            syms=inp.get("tickers") or [inp["ticker"]]
-            inp["company_profiles"]={s:profiles[s] for s in syms if s in profiles}
-            inp["missing_profiles"]=[s for s in syms if s not in profiles]
-            inp["company_names"]={s:names.get(s,inp["name"] if s==inp["ticker"] else s) for s in syms}
-        base_raw,raw,taxonomy=request_payload(inputs)
-        amount=len(raw)+MAX_OUTPUT+256
-        if amount<=MINUTE_TOKENS:break
-        rows.pop()
-    if not rows:return
+    inputs=[dict(json.loads(x[1]),id=i+1) for i,x in enumerate(rows)]
+    for inp in inputs:
+        syms=inp.get("tickers") or [inp["ticker"]]
+        inp["company_profiles"]={s:profiles[s] for s in syms if s in profiles}
+        inp["missing_profiles"]=[s for s in syms if s not in profiles]
+        inp["company_names"]={s:names.get(s,inp["name"] if s==inp["ticker"] else s) for s in syms}
+    base_raw,raw,taxonomy=request_payload(inputs)
+    amount=len(raw)+MAX_OUTPUT+256
     existing=own_news(stats)
-    now=time.time();usage_id=reserve(db,amount,now)
-    if usage_id is None and taxonomy:
-        # A denied reservation is rolled back; retry only the reservation, never the API call.
-        raw=base_raw;taxonomy={};amount=len(raw)+MAX_OUTPUT+256
-        usage_id=reserve(db,amount,now)
-    if usage_id is None:stats["budget_blocked"]+=1;return
-    # Mark before request: no automatic retry of an uncertain or billed call.
-    db.executemany("UPDATE news SET status='submitted' WHERE id=?",[(r[0],) for r in rows]);db.commit()
+    usage_id=reserve(db,amount,time.time())
+    if usage_id is None:stats["waiting"]+=1;return
+    ids=[(r[0],) for r in rows]
+    db.executemany("UPDATE news SET status='submitted' WHERE id=?",ids);db.commit()
     req=urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",data=raw,headers={"Authorization":"Bearer "+groq.strip(),"Content-Type":"application/json","User-Agent":UA},method="POST")
     try:
         with urllib.request.urlopen(req,timeout=30) as res:
             reply=json.load(res)
             remaining=res.headers.get("x-ratelimit-remaining-tokens")
             requests=res.headers.get("x-ratelimit-remaining-requests")
+    except urllib.error.HTTPError as e:
+        stats["ai_http_"+str(e.code)]+=1
+        if e.code==429:
+            # Over Groq's free limit: put the article back and wait only as long as Groq says.
+            try:wait=max(1.0,float(e.headers.get("retry-after")))
+            except (TypeError,ValueError,AttributeError):wait=60.0
+            db.execute("INSERT OR REPLACE INTO control VALUES('pause',?)",(time.time()+wait,))
+            db.executemany("UPDATE news SET status='queued' WHERE id=?",ids)
+            log("PRIVATE_AI_RATE_LIMIT",{"retry_after":wait})
+        elif e.code in (401,403,408) or e.code>=500:
+            # Key or Groq-side problem, not this article: try it again on the next minute.
+            db.executemany("UPDATE news SET status='queued' WHERE id=?",ids)
+        else:
+            # The request itself was refused (for example 400/413); retrying would repeat it.
+            db.executemany("UPDATE news SET status='failed' WHERE id=?",ids)
+        db.commit();return
+    except Exception as e:
+        # Network error or timeout: no answer came back, so try the article again next minute.
+        stats["ai_error_"+type(e).__name__]+=1
+        db.executemany("UPDATE news SET status='queued' WHERE id=?",ids);db.commit();return
+    try:
         usage=reply.get("usage",{});actual=usage.get("total_tokens")
         if type(actual) is not int or actual<=0:actual=None
         db.execute("UPDATE usage SET actual=? WHERE id=?",(actual,usage_id))
-        if (remaining is not None and int(remaining)<2000) or (requests is not None and int(requests)<50):
-            db.execute("INSERT OR REPLACE INTO control VALUES('pause',?)",(time.time()+3600,))
         db.commit()
         c=reply["choices"][0]
         if c.get("finish_reason")=="length":raise ValueError("truncated")
@@ -215,14 +220,11 @@ def process(db,groq,stats):
             stats[state]+=1
             log("PRIVATE_RESULT",{"ticker":inp["ticker"],"status":state,"category":cat})
         db.commit();log("PRIVATE_AI_USAGE",{"actual":actual,"reserved":amount,"remaining_tokens_minute":remaining,"remaining_requests":requests})
-    except urllib.error.HTTPError as e:
-        stats["ai_http_"+str(e.code)]+=1
-        db.execute("INSERT OR REPLACE INTO control VALUES('pause',?)",(time.time()+(3600 if e.code==429 else DAY),))
-        db.commit()
     except Exception as e:
+        # Groq answered but the output was unusable (cut off, bad JSON, wrong ids).
         db.rollback()
         stats["ai_error_"+type(e).__name__]+=1
-        db.execute("INSERT OR REPLACE INTO control VALUES('pause',?)",(time.time()+3600,));db.commit()
+        db.executemany("UPDATE news SET status='failed' WHERE id=?",ids);db.commit()
 def catchup(db,names,key,secret,stats,since=None):
     now=time.time()
     # Bounded initial recovery window, not an ongoing polling source.
@@ -342,12 +344,11 @@ def selftest():
     assert not cross_match(prior,["MSFT"],"다른 제목","앱스토어 검토","제품")
     assert reserve(db,6300,n) is not None
     assert reserve(db,100,n+1) is None
-    assert reserve(db,6500,n+61) is None
-    db.execute("DELETE FROM usage");db.execute("INSERT INTO usage(at,reserved) VALUES(?,?)",(n-100,159999));db.commit()
-    assert reserve(db,10,n) is None
-    db.execute("UPDATE usage SET actual=35355");db.commit()
-    assert reserve(db,5682,n) is not None
-    log("PRIVATE_SELFTEST",{"duplicate":True,"excluded_category":True,"top100":True,"minute_cap":True,"daily_cap":True,"actual_token_settlement":True,"cross_source_exact_match":True})
+    assert reserve(db,20000,n+61) is not None
+    db.execute("INSERT OR REPLACE INTO control VALUES('pause',?)",(n+200,));db.commit()
+    assert reserve(db,10,n+130) is None
+    assert reserve(db,10,n+201) is not None
+    log("PRIVATE_SELFTEST",{"duplicate":True,"excluded_category":True,"top100":True,"one_call_per_minute":True,"retry_after_pause":True,"cross_source_exact_match":True})
 def main():
     selftest()
     key=first("APCA_API_KEY_ID","ALPACA_API_KEY_ID","ALPACA_API_KEY","ALPACA_KEY_ID","ALPACA_KEY")
