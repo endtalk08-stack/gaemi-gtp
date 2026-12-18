@@ -16,7 +16,7 @@ function dispatchPointer(window, target, type, x, y, pointerType = 'mouse') {
 }
 
 test('widgets keep identity and live content while moving without move buttons', () => {
-  const dom = new JSDOM('<aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>', { url: 'https://example.test', runScripts: 'outside-only' });
+  const dom = new JSDOM('<aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>', { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
   w.fetch = async () => ({ ok: false });
@@ -68,7 +68,7 @@ test('widgets keep identity and live content while moving without move buttons',
 test('dragging a widget into the left market sidebar keeps that sidebar open', () => {
   const dom = new JSDOM(
     '<aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>',
-    { url: 'https://example.test', runScripts: 'outside-only' }
+    { url: 'https://example.test/broadcast', runScripts: 'outside-only' }
   );
   const w = dom.window;
   w.setInterval = () => 0;
@@ -124,7 +124,7 @@ test('embedded gaemiGTP market sidebar has no tabs; left widgets stack and resto
     w.GaemiGTPWorkspaceShellState.apply();
     return w.GaemiGTPWidgetDock;
   };
-  const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
+  const dom = new JSDOM(html, { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
   const w = dom.window;
   // Old layout: QQQ saved under the 시장 tab, SPY under the 업종 tab.
   w.localStorage.setItem('gaemiGTP_central_widget_dock_v1', JSON.stringify(['qqq', 'spy']));
@@ -159,7 +159,7 @@ test('embedded gaemiGTP market sidebar has no tabs; left widgets stack and resto
   assert.equal(w.document.getElementById('marketRankingWidget').parentElement.id, 'marketRankingHome');
   const saved = Object.fromEntries(['gaemiGTP_central_widget_dock_v1', 'gaemiGTP_widget_placements_v1', 'gaemiGTP_trading_value_widget_added_v1']
     .map(key => [key, w.localStorage.getItem(key)]));
-  const second = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
+  const second = new JSDOM(html, { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
   for (const [key, value] of Object.entries(saved)) second.window.localStorage.setItem(key, value);
   const restoredDock = boot(second.window);
   assert.equal(restoredDock.getPlacement('qqq'), 'left', 'a manual left move is kept after refresh');
@@ -170,11 +170,11 @@ test('embedded gaemiGTP market sidebar has no tabs; left widgets stack and resto
 
 test('plugin widgets add to their designated slots without switching away from the plugin or center view', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /catalog\.js\?v=20261216-schedule-caption-v1/);
+  assert.match(html, /catalog\.js\?v=20261219-news-page-three-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
-  assert.match(html, /widget-dock\.js\?v=20261216-schedule-caption-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261219-news-page-three-v1/);
   assert.match(html, /widget-dock\.css\?v=20261219-center-market-two-per-row-any-count-v1/);
-  const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
+  const dom = new JSDOM(html, { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
   w.fetch = async () => ({ ok: false, status: 404, json: async () => ({}) });
@@ -269,7 +269,7 @@ test('plugin widgets add to their designated slots without switching away from t
 });
 
 test('the existing semiconductor tile drags the same industry map into a panel', () => {
-  const dom = new JSDOM('<aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"><button data-info-tab-action="industry">업종</button><div id="marketIndustryWidgetSlot" data-widget-drop-zone="left"><div id="marketIndustryMap"><div class="industry-map-sector" data-widget-drag-handle="industry">반도체</div></div></div><div id="rankingSection"><div id="marketRankingList"></div></div></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>', { url: 'https://example.test', runScripts: 'outside-only' });
+  const dom = new JSDOM('<aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"><button data-info-tab-action="industry">업종</button><div id="marketIndustryWidgetSlot" data-widget-drop-zone="left"><div id="marketIndustryMap"><div class="industry-map-sector" data-widget-drag-handle="industry">반도체</div></div></div><div id="rankingSection"><div id="marketRankingList"></div></div></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>', { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
   w.fetch = async () => ({ ok: false });
@@ -323,7 +323,7 @@ test('the existing semiconductor tile drags the same industry map into a panel',
 
 test('right panel displays all moved widgets before its full-height dashboard and restores saved positions', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
-  const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
+  const dom = new JSDOM(html, { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
   w.fetch = async () => ({ ok: false });
@@ -457,7 +457,7 @@ test('daily TradingView chart hides its top-left legend while preserving chart c
   assert.match(mount, /allow_symbol_change:\s*true/);
   assert.doesNotMatch(mount, /fetch\s*\(|\/market\/nas100-chart-quote/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /widget-dock\.js\?v=20261216-schedule-caption-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261219-news-page-three-v1/);
 });
 
 
@@ -474,7 +474,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
     return dock;
   };
 
-  const firstDom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
+  const firstDom = new JSDOM(html, { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
   const first = firstDom.window;
   const firstDock = boot(first);
   assert.equal(firstDock.add('news-feed'), true);
@@ -486,7 +486,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
 
   // Simulate a partial/legacy save where the active-ID key is missing but the
   // moved widget's placement record survived.
-  const secondDom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
+  const secondDom = new JSDOM(html, { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
   const second = secondDom.window;
   second.localStorage.setItem('gaemiGTP_widget_placements_v1', savedPlacements);
   second.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1', 'true');
@@ -509,7 +509,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   assert.match(marketSidebar, /const rankingVisible = /);
   assert.match(html, /market-sidebar\.css\?v=20261217-industry-navy-down-v1/);
   assert.match(html, /market-sidebar\.js\?v=20261216-industry-treemap-v3/);
-  assert.match(html, /widget-dock\.js\?v=20261216-schedule-caption-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261219-news-page-three-v1/);
   secondDom.window.close();
 });
 
@@ -517,7 +517,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
 test('KIS night futures widget displays the live quote and connection state from the shared relay event', () => {
   const dom = new JSDOM(
     '<main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main>',
-    { url: 'https://example.test', runScripts: 'outside-only' }
+    { url: 'https://example.test/broadcast', runScripts: 'outside-only' }
   );
   const w = dom.window;
   w.setInterval = () => 0;
@@ -557,7 +557,7 @@ test('KIS night futures widget displays the live quote and connection state from
 test('KIS night futures widget keeps the closing price outside trading hours (never a dash)', () => {
   const dom = new JSDOM(
     '<main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main>',
-    { url: 'https://example.test', runScripts: 'outside-only' }
+    { url: 'https://example.test/broadcast', runScripts: 'outside-only' }
   );
   const w = dom.window;
   w.setInterval = () => 0;
@@ -585,7 +585,7 @@ test('KIS night futures widget keeps the closing price outside trading hours (ne
 test('주요일정 widget: 오늘 / 주별 / 월별 tabs, 더보기, drop toggle and close', () => {
   const dom = new JSDOM(
     '<main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main>',
-    { url: 'https://example.test', runScripts: 'outside-only' }
+    { url: 'https://example.test/broadcast', runScripts: 'outside-only' }
   );
   const w = dom.window;
   w.setInterval = () => 0;
@@ -630,7 +630,7 @@ test('주요일정 widget: 오늘 / 주별 / 월별 tabs, 더보기, drop toggle
 });
 
 test('QQQ keeps the verified regular-session close on weekends and holidays (never a dash)', () => {
-  const dom = new JSDOM('<main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main>', { url: 'https://example.test', runScripts: 'outside-only' });
+  const dom = new JSDOM('<main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main>', { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
   w.fetch = async () => ({ ok: false });
@@ -657,7 +657,7 @@ test('QQQ keeps the verified regular-session close on weekends and holidays (nev
 test('news widget detail displays ticker-specific issue hashtags for analyst and earnings articles', () => {
   const dom = new JSDOM(
     '<section data-central-widget-id="news-feed"><div data-gnw-root></div></section>',
-    { url: 'https://example.test', runScripts: 'outside-only' }
+    { url: 'https://example.test/broadcast', runScripts: 'outside-only' }
   );
   const w = dom.window;
   w.setInterval = () => 0;
@@ -698,7 +698,7 @@ test('manual SPY and DIA moves preserve actual panel order across reloads and qu
   const html = '<aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>';
   const keys = ['gaemiGTP_central_widget_dock_v1','gaemiGTP_widget_placements_v1','gaemiGTP_trading_value_widget_added_v1'];
   const boot = saved => {
-    const dom = new JSDOM(html, {url:'https://example.test',runScripts:'outside-only'});
+    const dom = new JSDOM(html, {url:'https://example.test/broadcast',runScripts:'outside-only'});
     const w = dom.window; w.setInterval=()=>0; w.fetch=async()=>({ok:false});
     for(const [key,value] of Object.entries(saved)) w.localStorage.setItem(key,value);
     w.eval(readFileSync('frontend/widgets/catalog/catalog.js','utf8'));
@@ -735,7 +735,7 @@ test('manual SPY and DIA moves preserve actual panel order across reloads and qu
 test('daily TradingView chart drags from its invisible top-left hotspot to the left sidebar and restores its placement', () => {
   const html = '<aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>';
   const boot = (saved = {}) => {
-    const dom = new JSDOM(html, {url:'https://example.test',runScripts:'outside-only'});
+    const dom = new JSDOM(html, {url:'https://example.test/broadcast',runScripts:'outside-only'});
     const w=dom.window; w.setInterval=()=>0; w.fetch=async()=>({ok:false});
     w.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1','true');
     for(const [k,v] of Object.entries(saved)) w.localStorage.setItem(k,v);
@@ -840,7 +840,7 @@ test('daily TradingView chart drags from its invisible top-left hotspot to the l
 test('left sidebar header shows LIVE while the real-time section is selected and restores section labels', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /left-sidebar-home\.js\?v=20261210-live-header-v1/);
-  const dom = new JSDOM(html, { url: 'https://example.test', runScripts: 'outside-only' });
+  const dom = new JSDOM(html, { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
   const w = dom.window;
   w.eval(readFileSync('frontend/shell/left-sidebar-home/left-sidebar-home.js', 'utf8'));
   const title = w.document.querySelector('.left-sidebar-home__title');
@@ -865,7 +865,7 @@ test('left sidebar header shows LIVE while the real-time section is selected and
 });
 
 test('news and schedule share the same header, and collapsing news preserves its mounted body and controls', async () => {
-  const dom = new JSDOM(readFileSync('frontend/index.html','utf8'), {url:'https://example.test',runScripts:'outside-only'});
+  const dom = new JSDOM(readFileSync('frontend/index.html','utf8'), {url:'https://example.test/broadcast',runScripts:'outside-only'});
   const w=dom.window; w.setInterval=()=>0; w.fetch=async()=>({ok:false});
   w.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1','true');
   for(const path of ['frontend/widgets/catalog/catalog.js','frontend/widgets/schedule/schedule.js','frontend/widgets/news/news-widget.js','frontend/shell/center-chat/widget-dock/widget-dock.js']) w.eval(readFileSync(path,'utf8'));
@@ -898,7 +898,7 @@ test('news and schedule share the same header, and collapsing news preserves its
 });
 
 test('TradingView mini charts remain unchanged while SK Hynix uses its Bitget widget host', t => {
-  const dom = new JSDOM(readFileSync('frontend/index.html','utf8'), {url:'https://example.test',runScripts:'outside-only'});
+  const dom = new JSDOM(readFileSync('frontend/index.html','utf8'), {url:'https://example.test/broadcast',runScripts:'outside-only'});
   const w = dom.window;
   t.after(() => dom.window.close());
   w.setInterval = () => 0;
@@ -940,7 +940,7 @@ test('TradingView mini charts remain unchanged while SK Hynix uses its Bitget wi
 });
 
 test('market ticker is an independent center plugin with nine 24-hour symbols', t => {
-  const dom = new JSDOM('<main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main>', {url:'https://example.test',runScripts:'outside-only'});
+  const dom = new JSDOM('<main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main>', {url:'https://example.test/broadcast',runScripts:'outside-only'});
   const w=dom.window; t.after(()=>dom.window.close()); w.setInterval=()=>0; w.fetch=async()=>({ok:false});
   w.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1','true');
   w.eval(readFileSync('frontend/widgets/catalog/catalog.js','utf8'));
@@ -961,7 +961,7 @@ test('market ticker is an independent center plugin with nine 24-hour symbols', 
 });
 
 test('restored large Nasdaq widget uses Bitget USDT data and stays independent of the MEXC mini chart', t => {
-  const dom = new JSDOM(readFileSync('frontend/index.html','utf8'), {url:'https://example.test',runScripts:'outside-only'});
+  const dom = new JSDOM(readFileSync('frontend/index.html','utf8'), {url:'https://example.test/broadcast',runScripts:'outside-only'});
   const w=dom.window; t.after(()=>dom.window.close()); w.setInterval=()=>0; w.fetch=async()=>({ok:false});
   w.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1','true');
   w.eval(readFileSync('frontend/widgets/catalog/catalog.js','utf8'));
@@ -996,7 +996,7 @@ test('large Nasdaq chart matches two market rows and their gap', () => {
 test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline updates and 5-second REST fallback', async t => {
   const dom = new JSDOM(
     '<aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>',
-    { url: 'https://example.test', runScripts: 'outside-only' }
+    { url: 'https://example.test/broadcast', runScripts: 'outside-only' }
   );
   const w = dom.window;
   Object.defineProperty(w.document, 'hidden', { value: false, configurable: true });
@@ -1379,4 +1379,65 @@ test('center market cards stay two per row on PC whatever the card count', () =>
   const block = css.slice(css.indexOf('stay two per row however'));
   assert.match(block, /@container central-dock \(min-width: 724px\)/);
   assert.match(block, /\.central-widget-dock__body:has\(> \.central-widget-card--kospi\):not\(:has\(> \[data-central-widget-id="nasdaq-cfd-chart"\], > \.central-widget-card--tv-chart, > \.central-widget-card--tv-daily\)\) \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+});
+
+// 뉴스 페이지(/)와 방송 페이지(/broadcast) 위젯 나누기
+
+const NEWS_PAGE_HTML = '<aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>';
+const NEWS_PAGE_STATE_KEY = 'gaemiGTP_central_widget_dock_v1';
+const NEWS_PAGE_PLACEMENT_KEY = 'gaemiGTP_widget_placements_v1';
+
+function openNewsPageTest(url, saved) {
+  const dom = new JSDOM(NEWS_PAGE_HTML, { url, runScripts: 'outside-only' });
+  const w = dom.window;
+  w.setInterval = () => 0;
+  w.fetch = async () => ({ ok: false });
+  for (const [key, value] of Object.entries(saved)) w.localStorage.setItem(key, value);
+  w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
+  w.eval(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js', 'utf8'));
+  w.GaemiGTPWidgetDock.initialize();
+  return dom;
+}
+
+const broadcastLayout = {
+  [NEWS_PAGE_STATE_KEY]: JSON.stringify(['qqq', 'news-feed', 'spy', 'schedule', 'trading-value']),
+  [NEWS_PAGE_PLACEMENT_KEY]: JSON.stringify({ qqq: 'center', 'news-feed': 'center', spy: 'left', schedule: 'right', 'trading-value': 'left' }),
+  gaemiGTP_trading_value_widget_added_v1: 'true'
+};
+
+test('news page (/) offers only the news, schedule and trading-value widgets', () => {
+  const dom = openNewsPageTest('https://example.test/', broadcastLayout);
+  const w = dom.window;
+  assert.equal(w.GaemiGTPPageMode, 'news');
+  assert.deepEqual(Object.keys(w.GaemiGTPWidgetCatalog).sort(), ['news-feed', 'schedule', 'trading-value']);
+  assert.deepEqual(Array.from(w.GaemiGTPWidgetDock.getActiveIds()), ['news-feed', 'schedule', 'trading-value']);
+  assert.equal(w.document.querySelector('[data-central-widget-id="qqq"]'), null);
+  assert.equal(w.document.querySelector('[data-central-widget-id="spy"]'), null);
+  assert.equal(w.GaemiGTPWidgetDock.add('qqq'), false);
+  assert.equal(w.GaemiGTPWidgetDock.isActive('qqq'), false);
+  dom.window.close();
+});
+
+test('changes on the news page keep the broadcast widgets saved for /broadcast', () => {
+  const news = openNewsPageTest('https://example.test/', broadcastLayout);
+  news.window.GaemiGTPWidgetDock.remove('schedule');
+  news.window.dispatchEvent(new news.window.Event('pagehide'));
+  const saved = {
+    [NEWS_PAGE_STATE_KEY]: news.window.localStorage.getItem(NEWS_PAGE_STATE_KEY),
+    [NEWS_PAGE_PLACEMENT_KEY]: news.window.localStorage.getItem(NEWS_PAGE_PLACEMENT_KEY),
+    gaemiGTP_trading_value_widget_added_v1: 'true'
+  };
+  news.window.close();
+  assert.deepEqual(JSON.parse(saved[NEWS_PAGE_STATE_KEY]).sort(), ['news-feed', 'qqq', 'spy', 'trading-value']);
+  assert.equal(JSON.parse(saved[NEWS_PAGE_PLACEMENT_KEY]).spy, 'left');
+
+  const broadcast = openNewsPageTest('https://example.test/broadcast', saved);
+  const w = broadcast.window;
+  assert.equal(w.GaemiGTPPageMode, 'broadcast');
+  assert.ok(w.GaemiGTPWidgetCatalog.qqq);
+  assert.equal(w.GaemiGTPWidgetDock.isActive('qqq'), true);
+  assert.equal(w.GaemiGTPWidgetDock.isActive('spy'), true);
+  assert.equal(w.GaemiGTPWidgetDock.getPlacement('spy'), 'left');
+  assert.ok(w.document.querySelector('[data-central-widget-id="qqq"]'));
+  broadcast.window.close();
 });

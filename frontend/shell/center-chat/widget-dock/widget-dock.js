@@ -40,9 +40,20 @@
         catalog()[id] && ['left', 'center', 'right'].includes(where)));
     } catch (_) { return {}; }
   }
+  // 뉴스 페이지(/)에서 안 보이는 위젯(방송용 시세 위젯 등)의 저장값은 그대로 남긴다.
+  // 같은 브라우저로 /broadcast 를 열면 원래 배치가 돌아온다.
+  function isHiddenHere(id) {
+    return !catalog()[id] && Boolean((window.GaemiGTPWidgetCatalogAll || {})[id]);
+  }
+  function storedJson(key) {
+    try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; }
+  }
   function savePlacements() {
     try {
-      localStorage.setItem(PLACEMENT_KEY, JSON.stringify(Object.fromEntries(placements)));
+      const stored = storedJson(PLACEMENT_KEY);
+      const hidden = stored && typeof stored === 'object' && !Array.isArray(stored)
+        ? Object.entries(stored).filter(([id]) => isHiddenHere(id) && !placements.has(id)) : [];
+      localStorage.setItem(PLACEMENT_KEY, JSON.stringify({ ...Object.fromEntries(hidden), ...Object.fromEntries(placements) }));
       localStorage.removeItem(LEFT_TAB_KEY);
     } catch (_) {}
   }
@@ -395,7 +406,12 @@
       .filter((id, index, list) => id !== 'chart' && catalog()[id] && list.indexOf(id) === index);
   }
   function saveState() {
-    try { localStorage.setItem(STATE_KEY, JSON.stringify(activeIds)); } catch (_) {}
+    try {
+      const stored = storedJson(STATE_KEY);
+      const hidden = Array.isArray(stored)
+        ? stored.filter(id => isHiddenHere(id) && !activeIds.includes(id)) : [];
+      localStorage.setItem(STATE_KEY, JSON.stringify([...activeIds, ...hidden]));
+    } catch (_) {}
   }
 
   // Browser-only chart cache: max 120 authenticated relay snapshots, no API or DB calls.

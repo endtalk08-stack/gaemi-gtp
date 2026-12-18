@@ -8,7 +8,7 @@ test('Dollar Index and WTI use the BiQuote live quote feed and existing movable 
     '<main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main>' +
     '<aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside>' +
     '<aside id="rightPanel"><div id="rightPanelContent"></div></aside>',
-    { url: 'https://example.test', runScripts: 'outside-only' }
+    { url: 'https://example.test/broadcast', runScripts: 'outside-only' }
   );
   const w = dom.window;
   w.setInterval = () => 0;
@@ -55,7 +55,7 @@ test('Dollar Index and WTI use the BiQuote live quote feed and existing movable 
 
 test('Bitcoin currency cards refresh independently and retain but mute quotes after failure', async () => {
   const dom=new JSDOM('<main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><aside id="rightPanel"><div id="rightPanelContent"></div></aside>',
-    {url:'https://example.test',runScripts:'outside-only'});
+    {url:'https://example.test/broadcast',runScripts:'outside-only'});
   const w=dom.window;w.setInterval=()=>0;
   Object.defineProperty(w.document,'hidden',{value:false,configurable:true});
   let fail=false;const calls=[];
@@ -79,7 +79,7 @@ test('Bitcoin currency cards refresh independently and retain but mute quotes af
 });
 
 test('SOX and 10-year use dated KIS quotes; 2-year stays on Treasury and failed KIS keeps dated value', async () => {
-  const dom=new JSDOM('<main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><aside id="rightPanel"><div id="rightPanelContent"></div></aside>',{url:'https://example.test',runScripts:'outside-only'});
+  const dom=new JSDOM('<main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><aside id="rightPanel"><div id="rightPanelContent"></div></aside>',{url:'https://example.test/broadcast',runScripts:'outside-only'});
   const w=dom.window;w.setInterval=()=>0;Object.defineProperty(w.document,'hidden',{value:false});
   let fail=false;
   w.Date.now = () => Date.parse('2026-12-07T12:00:00Z');
@@ -113,7 +113,7 @@ test('SOX and 10-year use dated KIS quotes; 2-year stays on Treasury and failed 
 
 
 test('BTC market analysis appears on both currency widgets, not SOXX or IBIT', async () => {
-  const dom = new JSDOM(['btc-usd','btc-krw','qqq','sox','ibit','soxx'].map(id => '<article class="central-widget-card--kospi" data-central-widget-id="'+id+'"></article>').join(''), {url:'https://example.test',runScripts:'outside-only'});
+  const dom = new JSDOM(['btc-usd','btc-krw','qqq','sox','ibit','soxx'].map(id => '<article class="central-widget-card--kospi" data-central-widget-id="'+id+'"></article>').join(''), {url:'https://example.test/broadcast',runScripts:'outside-only'});
   const w = dom.window; w.setInterval = () => 0;
   const now = new Date().toISOString();
   const item = (asset, tag, at=now) => ({asset,status:'ok',generated_at:at,keywords:[tag]});
@@ -138,7 +138,7 @@ test('BTC market analysis appears on both currency widgets, not SOXX or IBIT', a
 test('Treasury close status is only visible for confirmed daily observations, preserves zero and updates with new data', async () => {
   const dom = new JSDOM(['us-2y','us-10y','sox'].map(id =>
     '<article data-market-indicator-widget="'+id+'"><div class="central-widget-card__kospi-title"><span>'+id+'</span><span data-market-indicator-source hidden></span></div><strong data-market-indicator-value></strong><span data-market-indicator-change></span></article>').join(''),
-    {url:'https://example.test',runScripts:'outside-only'});
+    {url:'https://example.test/broadcast',runScripts:'outside-only'});
   const w=dom.window;w.setInterval=()=>0;Object.defineProperty(w.document,'hidden',{value:false});
   let now=Date.parse('2026-12-07T15:00:00Z'), official=[], kis=null;
   w.Date.now=()=>now;
