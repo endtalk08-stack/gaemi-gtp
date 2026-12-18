@@ -7,6 +7,8 @@ GET only; at most a few Alpaca requests.
 import datetime as dt
 import json
 from pathlib import Path
+import sys
+sys.path.insert(0, "/opt/gaemigtp-news/app")
 
 from backend import us_option_flow_news as job
 
