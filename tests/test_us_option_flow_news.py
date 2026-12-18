@@ -187,5 +187,30 @@ class OwnNewsRoomTest(unittest.TestCase):
         self.assertEqual(uploads, [calendar.NEWS_KEY])
 
 
+class SwitchedOffTest(unittest.TestCase):
+    def test_off_main_makes_no_request(self):
+        self.assertFalse(job.OPTION_FLOW_ON)
+        called = []
+        original = job.run
+        job.run = lambda *a, **k: called.append(1) or {"status": "ok"}
+        try:
+            self.assertEqual(job.main(), 0)
+        finally:
+            job.run = original
+        self.assertEqual(called, [])
+
+    def test_off_removes_published_option_rows_only(self):
+        now = dt.datetime(2026, 12, 18, 16, 0, tzinfo=UTC)
+        state = {"news": [{"id": "a", "category": "수급", "article_format": "option_flow"},
+                          {"id": "b", "category": "실적"},
+                          {"id": "c", "category": "수급", "article_format": "option_flow"}]}
+        uploads = []
+        removed = calendar.remove_option_flow_news(state, now, lambda payload, key: uploads.append(payload))
+        self.assertEqual(removed, 2)
+        self.assertEqual([r["id"] for r in state["news"]], ["b"])
+        self.assertEqual([[r["id"] for r in p["items"]] for p in uploads], [["b"]])
+        self.assertEqual(calendar.remove_option_flow_news(state, now, lambda payload, key: uploads.append(payload)), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

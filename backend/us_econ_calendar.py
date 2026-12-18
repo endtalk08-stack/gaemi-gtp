@@ -1202,6 +1202,19 @@ def _schedule_news_deadline(item, event_time):
     return when + SCHEDULE_NEWS_KEEP_AFTER if when else None
 
 
+def remove_option_flow_news(state, now, upload):
+    """Remove every 큰 옵션 거래 row (article_format option_flow). Every other row is kept verbatim."""
+    if not isinstance(state.get("news"), list):
+        return 0
+    existing = state["news"]
+    kept = [row for row in existing if not (isinstance(row, dict) and row.get("article_format") == "option_flow")]
+    removed = len(existing) - len(kept)
+    if removed:
+        upload({"ok": True, "generated_at": now.isoformat(), "items": kept}, NEWS_KEY)
+        state["news"] = kept
+    return removed
+
+
 def prune_schedule_news(state, now, upload):
     """Remove own 일정 rows (upcoming_news) whose release has a result or is past its deadline.
 
@@ -1850,13 +1863,20 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
             print("[us-econ-calendar] analyst_skip=daily_limit", flush=True)
 
     # 3b) 큰 옵션 거래: rows the separate option-flow job saved (own timer, Alpaca). File read only.
+    # While the job is switched off, no rows are handed over and the ones already published go.
     try:
-        from backend.us_option_flow_news import rows_to_publish
-        option_rows = rows_to_publish(state, now)
-        if option_rows:
-            add_news(state, option_rows, now, upload)
-            changed_news = True
-            print("[us-econ-calendar] option_flow_news=%d" % len(option_rows), flush=True)
+        from backend.us_option_flow_news import OPTION_FLOW_ON, rows_to_publish
+        if OPTION_FLOW_ON:
+            option_rows = rows_to_publish(state, now)
+            if option_rows:
+                add_news(state, option_rows, now, upload)
+                changed_news = True
+                print("[us-econ-calendar] option_flow_news=%d" % len(option_rows), flush=True)
+        else:
+            removed = remove_option_flow_news(state, now, upload)
+            if removed:
+                changed_news = True
+                print("[us-econ-calendar] option_flow_removed=%d" % removed, flush=True)
     except Exception as exc:
         print("[us-econ-calendar] option_flow_error=%s" % type(exc).__name__, flush=True)
 

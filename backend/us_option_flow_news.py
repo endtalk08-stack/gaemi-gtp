@@ -36,6 +36,11 @@ import urllib.request
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+# Owner 2026-12-19: "빼. 삭제" — option news is off. The timer may still fire; main() then makes no
+# request and publishes nothing, and us_econ_calendar removes the rows already on the site.
+# Set True to turn it back on.
+OPTION_FLOW_ON = False
+
 NEW_YORK = ZoneInfo("America/New_York")
 STATE_PATH = Path("/var/lib/gaemigtp-news/us-option-flow-news-state.json")
 TOP20_PATH = Path("/var/lib/gaemigtp-news/kiwoom-us-top20-news.json")
@@ -367,6 +372,8 @@ def main():
     app_root = str(Path(__file__).resolve().parents[1])
     if app_root not in sys.path:
         sys.path.insert(0, app_root)
+    if not OPTION_FLOW_ON:
+        return 0
     try:
         result = run()
     except Exception as exc:
