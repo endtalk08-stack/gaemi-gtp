@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/us_macro_news.py","target":"backend/us_macro_news.py"}
+{"operation":"run","path":"ops/do-gateway/check_wire_lee_deploy_20261219.py","request_id":"wire-lee-check-1219","timeout":60}
