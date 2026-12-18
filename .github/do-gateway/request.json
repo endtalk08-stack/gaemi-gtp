@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/read_dividend_rows_20261219.py","request_id":"read-dividend-rows-20261219","timeout":120}
