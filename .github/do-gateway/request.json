@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/read_alpaca_compare_tokens_20261218.py","request_id":"alpacacompare20261218a","timeout":120}
+{"operation":"run","path":"ops/do-gateway/read_alpaca_delay_429_20261218.py","request_id":"alpacadelay20261218a","timeout":120}
