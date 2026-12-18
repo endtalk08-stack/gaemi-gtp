@@ -293,6 +293,8 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
   --gnw-onair-size:6.77vw;
 }
 .gnw-onair-caption.is-visible { opacity:1; transform:none; }
+/* While 말하는 개미롱 is out the caption has no dark band, only the letters (owner 2026-12-19). */
+.gnw-onair-caption.no-band { background:none; }
 /* Murky keyword (owner 2026-12-16): dull cassette-LCD green letters, charcoal outline, no glow, a soft dark drop shadow. No motion. */
 .gnw-onair-keyword {
   width:100%; color:#909090; font-size:var(--gnw-onair-size); line-height:1.12; font-weight:900;

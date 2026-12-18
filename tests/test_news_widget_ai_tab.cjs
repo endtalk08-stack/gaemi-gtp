@@ -1924,7 +1924,8 @@ test('말하는 개미롱: rises above the caption center while the broadcast re
     constructor(src) { this.src = src; this.listeners = {}; }
     addEventListener(name, callback) { this.listeners[name] = callback; }
     play() {
-      seen.push({ talker: visible(talker()) });
+      seen.push({ talker: visible(talker()),
+        band: !w.document.querySelector('[data-gnw-onair-caption]').classList.contains('no-band') });
       enders.push(this.listeners.ended);
       return Promise.resolve();
     }
@@ -1941,7 +1942,7 @@ test('말하는 개미롱: rises above the caption center while the broadcast re
   mode.dispatchEvent(new w.Event('change', { bubbles: true }));
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 100));
-  assert.deepEqual(seen[0], { talker: true }, 'he is in while the voice plays');
+  assert.deepEqual(seen[0], { talker: true, band: false }, 'he is in and the caption has no dark band');
   assert.equal(talker().getAttribute('aria-hidden'), 'true');
   assert.deepEqual([...talker().querySelectorAll('img')].map(img => img.getAttribute('src')),
     ['/character/talk/mouth_closed.webp', '/character/talk/mouth_half.webp', '/character/talk/mouth_open.webp']);
@@ -1959,12 +1960,13 @@ test('말하는 개미롱: rises above the caption center while the broadcast re
   w.GaemiGTPOnairTalker = false;
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 100));
-  assert.deepEqual(seen[1], { talker: false });
+  assert.deepEqual(seen[1], { talker: false, band: true }, 'no 개미롱, the band is back');
   enders[1]();
   await new Promise(resolve => setTimeout(resolve, 20));
   root.querySelector('[data-gnw-broadcast]').click();
   const css = read('frontend/widgets/news/news-widget.css');
   assert.doesNotMatch(css, /has-talker/, 'the caption keeps its full width');
+  assert.match(css, /\.gnw-onair-caption\.no-band \{ background:none; \}/);
   assert.match(css, /\.gnw-onair-talker \{\s*position:fixed; bottom:var\(--gnw-onair-above-caption, 11\.2vw\); left:50%;/);
   for (const mouth of ['closed', 'half', 'open']) {
     assert.ok(require('node:fs').statSync(`frontend/character/talk/mouth_${mouth}.webp`).size > 0);
