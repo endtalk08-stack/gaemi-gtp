@@ -1145,11 +1145,74 @@ def upcoming_news(state, now):
         reminded.append(key)
         out.append({"id": hashlib.sha1(("soon:" + key + ":" + item["time"]).encode()).hexdigest()[:16],
                     "source": "개미지티피", "category": "일정", "title": body, "summary": "", "url": "",
-                    "published_at": now.isoformat(), "event_time": item["time"],
+                    "published_at": now.isoformat(), "event_time": item["time"], "event_id": key,
                     "received_at": now.isoformat(), "updated_at": now.isoformat(),
                     "tickers": tickers, "issues": issues, "markets": markets, "keyword": keyword})
     state["reminded"] = reminded[-500:]
     return out
+
+
+# Owner 2026-12-18: a 일정 row goes away once its result is in, instead of staying 24 hours.
+# Without a result it goes when the server stops checking: 3 hours after the release (the last
+# poll offset), or, for a 시간 미정 earnings row, at the end of that day's release-hours window.
+SCHEDULE_NEWS_KEEP_AFTER = dt.timedelta(minutes=max(POLL_OFFSETS_MINUTES[-1], EARNINGS_POLL_OFFSETS_MINUTES[-1]))
+
+
+def _schedule_has_result(item):
+    if item.get("kind") == "earnings":
+        return item.get("eps_actual") is not None
+    return item.get("actual") is not None
+
+
+def _schedule_news_deadline(item, event_time):
+    """UTC time after which an unreported 일정 row is removed."""
+    window_ = _tbd_poll_window(item) if item else None
+    if window_:
+        return window_[1]
+    when = _parse_datetime(item.get("time")) if item else None
+    when = when or _parse_datetime(event_time)
+    return when + SCHEDULE_NEWS_KEEP_AFTER if when else None
+
+
+def prune_schedule_news(state, now, upload):
+    """Remove own 일정 rows (upcoming_news) whose release has a result or is past its deadline.
+
+    Every other row is kept verbatim. A row is matched to its schedule entry by event_id, or by
+    the same ID upcoming_news gives it (rows written before event_id existed).
+    """
+    import hashlib
+    if not isinstance(state.get("news"), list):
+        return 0
+    schedule = {}
+    for item in (state.get("items") or []) + (state.get("earnings") or []):
+        if not isinstance(item, dict) or not item.get("id"):
+            continue
+        schedule.setdefault("event:" + str(item["id"]), item)
+        if item.get("time"):
+            soon_id = hashlib.sha1(("soon:" + str(item["id"]) + ":" + str(item["time"])).encode()).hexdigest()[:16]
+            schedule.setdefault("row:" + soon_id, item)
+    existing = state["news"]
+    kept = []
+    for row in existing:
+        if (not isinstance(row, dict) or row.get("source") != "개미지티피" or row.get("category") != "일정"
+                or not row.get("event_time")):
+            kept.append(row)
+            continue
+        item = schedule.get("event:" + str(row.get("event_id") or "")) or schedule.get("row:" + str(row.get("id")))
+        if item and _schedule_has_result(item):
+            continue
+        if item is None and "발표 시간 미정" in (row.get("issues") or []):
+            kept.append(row)      # stand-in clock only; the 24-hour retention still applies
+            continue
+        deadline = _schedule_news_deadline(item, row.get("event_time"))
+        if deadline is not None and now >= deadline:
+            continue
+        kept.append(row)
+    removed = len(existing) - len(kept)
+    if removed:
+        upload({"ok": True, "generated_at": now.isoformat(), "items": kept}, NEWS_KEY)
+        state["news"] = kept
+    return removed
 
 
 def new_releases(previous_items, items, now):
@@ -1781,6 +1844,14 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
     state.update(items=items, earnings=earnings, corp=corp, fed_events=fed_events, names=cache,
                  economic_poll=economic_poll, earnings_poll=earnings_poll,
                  earnings_tbd_poll=earnings_tbd_poll)
+    # 일정 rows leave as soon as their result is in (same tick as the result news) or past deadline.
+    try:
+        removed = prune_schedule_news(state, now, upload)
+        if removed:
+            changed_news = True
+            print("[us-econ-calendar] schedule_news_removed=%d" % removed, flush=True)
+    except Exception as exc:
+        print("[us-econ-calendar] schedule_news_prune_error=%s" % type(exc).__name__, flush=True)
     weekly = state.get("fed_weekly_events", [])
     weekly_attempted = _parse_datetime(state.get("fed_weekly_attempted_at"))
     # Poll the public export at most once an hour, including after rate limits.

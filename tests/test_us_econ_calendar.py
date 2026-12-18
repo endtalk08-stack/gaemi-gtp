@@ -1083,3 +1083,93 @@ class AnalystTop100Test(unittest.TestCase):
         self.run_job()
         self.assertEqual(self.calls,[])
         self.assertEqual(job.read_state(self.state)["news"],before)
+
+
+class ScheduleNewsPruneTest(unittest.TestCase):
+    """Owner 2026-12-18: a 일정 row goes away when its result arrives, or when checking ends."""
+
+    def setUp(self):
+        self.reminded_at = dt.datetime(2026, 12, 4, 12, 40, tzinfo=dt.timezone.utc)
+        self.state = {
+            "items": [{"id": "nfp", "time": "2026-12-04T13:30:00Z", "title": "비농업 고용", "actual": None},
+                      {"id": "ism", "time": "2026-12-04T13:35:00Z", "title": "ISM 서비스업 PMI", "actual": None}],
+            "earnings": [{"id": "er:CRWD", "kind": "earnings", "title": "크라우드스트라이크",
+                          "time": "2026-12-04T13:05:00Z", "session": "after", "eps_actual": None,
+                          "ticker": "CRWD"}],
+        }
+        self.state["news"] = job.upcoming_news(self.state, self.reminded_at) + [
+            {"id": "a" * 16, "source": "개미지티피", "category": "지표", "title": "다른 뉴스",
+             "published_at": self.reminded_at.isoformat()}]
+        self.uploads = []
+
+    def prune(self, now):
+        return job.prune_schedule_news(self.state, now, lambda payload, key: self.uploads.append((key, payload)))
+
+    def titles(self):
+        return [row["title"] for row in self.state["news"]]
+
+    def test_rows_stay_until_a_result_arrives(self):
+        self.assertEqual(len(self.state["news"]), 4)
+        self.assertEqual(self.prune(self.reminded_at + dt.timedelta(minutes=55)), 0)
+        self.assertEqual(self.uploads, [])
+
+    def test_indicator_and_earnings_rows_go_when_their_results_arrive(self):
+        self.state["items"][0]["actual"] = "12만"
+        self.state["earnings"][0]["eps_actual"] = "0.41"
+        self.assertEqual(self.prune(self.reminded_at + dt.timedelta(minutes=55)), 2)
+        self.assertEqual(len(self.state["news"]), 2)
+        self.assertTrue(any("ISM" in title for title in self.titles()))
+        self.assertIn("다른 뉴스", self.titles())
+        key, payload = self.uploads[-1]
+        self.assertEqual(key, job.NEWS_KEY)
+        self.assertEqual(payload["items"], self.state["news"])
+
+    def test_rows_without_a_result_go_three_hours_after_the_release(self):
+        self.assertEqual(self.prune(dt.datetime(2026, 12, 4, 16, 4, tzinfo=dt.timezone.utc)), 0)
+        self.assertEqual(self.prune(dt.datetime(2026, 12, 4, 16, 5, tzinfo=dt.timezone.utc)), 1)    # CRWD + 3h
+        self.assertEqual(self.prune(dt.datetime(2026, 12, 4, 16, 30, tzinfo=dt.timezone.utc)), 1)   # NFP + 3h
+        self.assertEqual(len(self.state["news"]), 2)
+        self.assertEqual(self.prune(dt.datetime(2026, 12, 4, 16, 34, tzinfo=dt.timezone.utc)), 0)
+        self.assertEqual(self.prune(dt.datetime(2026, 12, 4, 16, 35, tzinfo=dt.timezone.utc)), 1)
+        self.assertEqual(self.titles(), ["다른 뉴스"])
+
+    def test_rows_written_before_event_id_are_matched_by_their_id(self):
+        for row in self.state["news"]:
+            row.pop("event_id", None)
+        self.state["items"][0]["actual"] = "12만"
+        self.assertEqual(self.prune(self.reminded_at + dt.timedelta(minutes=55)), 1)
+        self.assertFalse(any("비농업" in title for title in self.titles()))
+
+    def test_tbd_earnings_row_stays_through_the_release_hours_window(self):
+        tbd = {"id": "er:ORCL:2026-12-14", "kind": "earnings", "title": "오라클", "time": "2026-12-14T12:00:00Z",
+               "session": "after", "time_tbd": True, "eps_actual": None, "ticker": "ORCL"}
+        state = {"earnings": [tbd]}
+        state["news"] = job.upcoming_news(state, dt.datetime(2026, 12, 14, 11, 30, tzinfo=dt.timezone.utc))
+        prune = lambda now: job.prune_schedule_news(state, now, lambda payload, key: None)
+        # 장 후 window on the New York date ends 19:00 New York = 00:00 UTC.
+        self.assertEqual(prune(dt.datetime(2026, 12, 14, 23, 59, tzinfo=dt.timezone.utc)), 0)
+        self.assertEqual(prune(dt.datetime(2026, 12, 15, 0, 0, tzinfo=dt.timezone.utc)), 1)
+
+    def test_run_removes_the_row_in_the_same_tick_as_the_result_news(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state_path = Path(tmp.name) / "state.json"
+        now = dt.datetime(2026, 12, 4, 13, 30, tzinfo=dt.timezone.utc)
+        event_time = now.isoformat().replace("+00:00", "Z")
+        items = [job.build([row("Non Farm Payrolls", event_time, 1, None, 90, 70, "K")], {})[0]]
+        reminder = job.upcoming_news({"items": items}, now - dt.timedelta(minutes=50))
+        self.assertEqual(len(reminder), 1)
+        job.write_state({
+            "day": now.astimezone(job.KST).date().isoformat(), "requests": 0,
+            "fetched_at": (now - dt.timedelta(minutes=10)).isoformat(),
+            "earnings_fetched_at": now.isoformat(), "analyst_fetched_at": now.isoformat(),
+            "corp_fetched_at": now.isoformat(), "items": items, "earnings": [], "news": reminder,
+            "reminded": [items[0]["id"]],
+        }, state_path)
+        uploads = []
+        job.run(now, fetcher=lambda _now: [row("Non Farm Payrolls", event_time, 1, 120, 90, 70, "K")],
+                earnings_fetcher=lambda _now, symbols=None: [], analyst_fetcher=lambda: [],
+                translate_names=lambda names: names, state_path=state_path,
+                upload=lambda payload, key: uploads.append((key, payload)), fed_calendar_fetcher=lambda _now: [])
+        final = [payload for key, payload in uploads if key == job.NEWS_KEY][-1]["items"]
+        self.assertEqual([item["category"] for item in final], ["지표"])
