@@ -498,7 +498,7 @@ test('the diagonal 속보 tag shows only on news read as breaking', async (t) =>
   root.querySelector('[data-gnw-broadcast]').click();
 });
 
-test('전체 뉴스 반복 읽기 reads all news of the last 24 hours, over and over until stopped', async (t) => {
+test('종목 뉴스 반복 읽기 reads only 종목 news of the last 24 hours, over and over until stopped', async (t) => {
   const { root, w } = await widget(t);
   const calls = [];
   const originalFetch = w.fetch;
@@ -533,19 +533,20 @@ test('전체 뉴스 반복 읽기 reads all news of the last 24 hours, over and 
   loader.newsItems = () => [nvda, wire, mu, stale];
   root.querySelector('[data-gnw-settings-toggle]').click();
   const mode = root.querySelector('[data-gnw-mode]');
-  assert.ok([...mode.options].some(option => option.value === 'repeat' && option.textContent === '전체 뉴스 반복 읽기 (24시간)'));
+  assert.ok([...mode.options].some(option => option.value === 'repeat' && option.textContent === '종목 뉴스 반복 읽기 (24시간)'));
   mode.value = 'repeat';
   mode.dispatchEvent(new w.Event('change', { bubbles: true }));
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 150));
   const spoken = () => calls.map(text => text.replace(/^(종목 뉴스입니다\.|외신입니다\.) /, ''));   // drop the category intro
-  assert.equal(spoken().length, 3, 'every article of the last 24 hours is read, 외신 included');
-  assert.ok(spoken()[0].includes('엔비디아') && spoken()[1].includes('펫코') && spoken()[2].includes('마이크론'), 'newest first');
-  assert.ok(!calls.some(text => text.includes('애플')), 'an article older than 24 hours is not read');
+  assert.equal(spoken().length, 2, 'only the two 종목 articles of the last 24 hours are read');
+  assert.ok(spoken()[0].includes('엔비디아') && spoken()[1].includes('마이크론'), 'newest first');
+  assert.ok(!calls.some(text => text.includes('애플') || text.includes('펫코')),
+    'an article older than 24 hours and 외신 are not in the rounds');
 
   await new Promise(resolve => setTimeout(resolve, 3300));
-  assert.equal(spoken().length, 6, 'after a short pause the list is read again');
-  assert.deepEqual(spoken().slice(3), spoken().slice(0, 3), 'the same order, without "속보입니다."');
+  assert.equal(spoken().length, 4, 'after a short pause the 종목 news is read again');
+  assert.deepEqual(spoken().slice(2), spoken().slice(0, 2), 'the same order, without "속보입니다."');
 
   const tsla = { id: 'own:repeat-tsla', category: '실적', source: '개미지티피', title: '테슬라 실적',
     summary: '테슬라 인도량이 늘었어요.', tickers: ['$TSLA'], issues: ['인도량 증가'], published_at: ago(0) };
@@ -555,14 +556,14 @@ test('전체 뉴스 반복 읽기 reads all news of the last 24 hours, over and 
   w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
   await new Promise(resolve => setTimeout(resolve, 150));
   const breaking = spoken().filter(text => text.startsWith('속보입니다.'));
-  assert.equal(breaking.length, 2, 'new news is read right away as breaking');
+  assert.equal(breaking.length, 2, 'new news of any category is read right away as breaking');
   assert.ok(breaking.some(text => text.includes('유가 급등')) && breaking.some(text => text.includes('테슬라')));
 
   const before = spoken().length;
   await new Promise(resolve => setTimeout(resolve, 3300));
   const round = spoken().slice(before);
-  assert.equal(round.length, 5, 'the new articles join the next round');
-  assert.ok(round[0].includes('테슬라') && round[1].includes('유가 급등'));
+  assert.equal(round.length, 3, 'the new 종목 article joins the next round; the new 외신 does not');
+  assert.ok(round[0].includes('테슬라') && !round.some(text => text.includes('유가 급등') || text.includes('펫코')));
   assert.ok(!round.some(text => text.startsWith('속보입니다.')), 'a repeated article is not breaking');
 
   root.querySelector('[data-gnw-broadcast]').click();

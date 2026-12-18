@@ -145,7 +145,7 @@
           <select class="gnw-broadcast-select" data-gnw-mode aria-label="낭독 방식" ${locked ? 'disabled' : ''}>
             <option value="live" ${broadcast.mode === 'live' ? 'selected' : ''}>새 뉴스 자동 낭독</option>
             <option value="current" ${broadcast.mode === 'current' ? 'selected' : ''}>현재 뉴스 모아 읽기</option>
-            <option value="repeat" ${broadcast.mode === 'repeat' ? 'selected' : ''}>전체 뉴스 반복 읽기 (24시간)</option>
+            <option value="repeat" ${broadcast.mode === 'repeat' ? 'selected' : ''}>종목 뉴스 반복 읽기 (24시간)</option>
           </select>
         </label>
         <div class="gnw-broadcast-category-title">분류별 앵커 목소리</div>
@@ -1117,16 +1117,17 @@
       else startHeadlineRotation();
     }
   }
-  // 전체 뉴스 반복 읽기 (owner 2026-12-18): the same news as 모아 읽기 (all categories, last 24
-  // hours), newest first, read over and over until the broadcast is stopped. News arriving
-  // meanwhile is still read once right away as breaking news (as in 모아 읽기) and joins the next
-  // round. 현재 뉴스 모아 읽기 itself is unchanged and still reads the list once.
+  // 종목 뉴스 반복 읽기 (owner 2026-12-18): only 종목 news of the last 24 hours, newest first,
+  // read over and over until the broadcast is stopped. News arriving meanwhile, of any category,
+  // is still read once right away as breaking news (as in 모아 읽기); a 종목 article that arrived
+  // then joins the next round. 현재 뉴스 모아 읽기 itself is unchanged and still reads the list once.
   const BROADCAST_REPEAT_GAP_MS = 3000;
   const BROADCAST_REPEAT_IDLE_MS = 30000;
   const BROADCAST_REPEAT_WINDOW_MS = 24 * 60 * 60 * 1000;
   function repeatBroadcastRows() {
     const now = Date.now();
-    return allBroadcastRows().filter(item => now - stamp(item) < BROADCAST_REPEAT_WINDOW_MS);
+    return allBroadcastRows().filter(item => broadcastCategory(item) === '종목'
+      && now - stamp(item) < BROADCAST_REPEAT_WINDOW_MS);
   }
   function scheduleBroadcastRepeat(delay = BROADCAST_REPEAT_GAP_MS) {
     if (!broadcast.running || !broadcast.ready || broadcast.mode !== 'repeat' || broadcast.repeatTimer) return;
@@ -1139,7 +1140,7 @@
       for (const item of rows) broadcast.seenKeys.add(broadcastKey(item));
       broadcast.queue.push(...rows);
       if (broadcast.queue.length) void drainBroadcastQueue();
-      else scheduleBroadcastRepeat(BROADCAST_REPEAT_IDLE_MS);    // no news yet: look again later
+      else scheduleBroadcastRepeat(BROADCAST_REPEAT_IDLE_MS);    // no 종목 news yet: look again later
     }, delay);
   }
   async function startBroadcast() {
