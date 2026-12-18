@@ -535,7 +535,10 @@ test('종목 뉴스 반복 읽기 reads only 종목 news of the last 24 hours, o
   loader.newsItems = () => [nvda, wire, mu, stale];
   root.querySelector('[data-gnw-settings-toggle]').click();
   const mode = root.querySelector('[data-gnw-mode]');
-  assert.ok([...mode.options].some(option => option.value === 'repeat' && option.textContent === '종목 뉴스 반복 읽기 (24시간)'));
+  assert.ok([...mode.options].some(option => option.value === 'repeat' && option.textContent === '종목방송'));
+  // Owner 2026-12-19: the three modes are named 생방송 (live), 재방송 (current) and 종목방송 (repeat).
+  assert.deepEqual([...mode.options].map(option => [option.value, option.textContent]),
+    [['live', '생방송'], ['current', '재방송'], ['repeat', '종목방송']]);
   mode.value = 'repeat';
   mode.dispatchEvent(new w.Event('change', { bubbles: true }));
   root.querySelector('[data-gnw-broadcast]').click();

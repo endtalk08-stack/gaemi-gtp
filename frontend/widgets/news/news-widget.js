@@ -143,9 +143,9 @@
         <label class="gnw-broadcast-field">
           <span>낭독 방식</span>
           <select class="gnw-broadcast-select" data-gnw-mode aria-label="낭독 방식" ${locked ? 'disabled' : ''}>
-            <option value="live" ${broadcast.mode === 'live' ? 'selected' : ''}>새 뉴스 자동 낭독</option>
-            <option value="current" ${broadcast.mode === 'current' ? 'selected' : ''}>현재 뉴스 모아 읽기</option>
-            <option value="repeat" ${broadcast.mode === 'repeat' ? 'selected' : ''}>종목 뉴스 반복 읽기 (24시간)</option>
+            <option value="live" ${broadcast.mode === 'live' ? 'selected' : ''}>생방송</option>
+            <option value="current" ${broadcast.mode === 'current' ? 'selected' : ''}>재방송</option>
+            <option value="repeat" ${broadcast.mode === 'repeat' ? 'selected' : ''}>종목방송</option>
           </select>
         </label>
         <div class="gnw-broadcast-category-title">분류별 앵커 목소리</div>
