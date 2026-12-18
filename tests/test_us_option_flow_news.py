@@ -103,12 +103,12 @@ class TextTest(unittest.TestCase):
                "amount_usd": 59_034_000.0}
         now = dt.datetime(2026, 12, 17, 17, 10, tzinfo=UTC)
         row = job.build_row(hit, SESSION, now)
-        self.assertEqual(row["title"], "마이크로소프트 480달러 콜옵션이 기존 계약의 40배 거래됐다.")
+        self.assertEqual(row["title"], "마이크로소프트 콜옵션이 쌓여 있던 물량의 40배 거래됐다.")
         self.assertEqual((row["option"]["expiry"], row["option"]["volume"], row["option"]["amount_usd"]),
                          ("2027-02-19", 44023, 59_034_000))
         self.assertRegex(row["id"], r"^[a-f0-9]{16}$")
         self.assertEqual((row["source"], row["category"], row["keyword"], row["tickers"]),
-                         ("개미지티피", "수급", "콜옵션 대량 거래", ["MSFT"]))
+                         ("개미지티피", "수급", "콜옵션 40배 거래", ["MSFT"]))
         for word in ("샀", "매수", "베팅", "전망", "상승", "하락"):
             self.assertNotIn(word, row["title"] + row["keyword"] + "".join(row["issues"]))
 
@@ -117,10 +117,10 @@ class TextTest(unittest.TestCase):
                "strike": 215.5, "volume": 20442, "open_interest": 3000, "open_interest_date": "2026-12-16",
                "amount_usd": 159_350_000.0}
         row = job.build_row(hit, SESSION, dt.datetime(2026, 12, 17, 17, 10, tzinfo=UTC))
-        self.assertEqual(row["title"], "엔비디아 215.5달러 풋옵션이 기존 계약의 7배 거래됐다.")
+        self.assertEqual(row["title"], "엔비디아 풋옵션이 쌓여 있던 물량의 7배 거래됐다.")
         nvda_2027 = dict(hit, contract="NVDA270115P00215000", expiry="2027-01-15", strike=215.0)
         title = job.build_row(nvda_2027, SESSION, dt.datetime(2026, 12, 17, 17, 10, tzinfo=UTC))["title"]
-        self.assertEqual(title, "엔비디아 215달러 풋옵션이 기존 계약의 7배 거래됐다.")
+        self.assertEqual(title, "엔비디아 풋옵션이 쌓여 있던 물량의 7배 거래됐다.")
         self.assertNotIn("2027", title)
 
 
@@ -145,7 +145,7 @@ class RunAndHandOffTest(unittest.TestCase):
         self.assertEqual(client.oi_reads, 1)            # open interest read once for the day
         rows = job.read_state(self.state)["rows"]
         self.assertEqual(len(rows), 1)
-        self.assertIn("기존 계약의 6배", rows[0]["title"])
+        self.assertIn("쌓여 있던 물량의 6배", rows[0]["title"])
         self.assertEqual(rows[0]["option"]["volume"], 6000)
 
     def test_restart_does_not_repeat(self):
