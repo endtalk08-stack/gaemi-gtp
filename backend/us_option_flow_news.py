@@ -112,7 +112,7 @@ def build_row(hit, session, now):
     right = "콜옵션" if hit["right"] == "C" else "풋옵션"
     multiple = int(round(hit["volume"] / hit["open_interest"]))
     expiry = dt.date.fromisoformat(hit["expiry"])
-    title = (f"{_month_day(session, session.year)} 미국 장중 {name} {_month_day(expiry, session.year)} 만기, "
+    title = (f"{name} {_month_day(expiry, session.year)} 만기, "
              f"행사가 {_strike(hit['strike'])}달러 {right}이 {hit['volume']:,}계약 거래됐다. "
              f"거래 전 미결제약정 {hit['open_interest']:,}계약의 약 {multiple}배이며, "
              f"지금까지 거래 금액은 {amount_text(hit['amount_usd'])}다.")
