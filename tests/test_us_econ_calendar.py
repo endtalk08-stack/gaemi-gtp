@@ -858,24 +858,69 @@ class ReleaseFlashNewsTest(unittest.TestCase):
 
 
 class UpcomingNewsTest(unittest.TestCase):
-    def test_one_hour_before_once(self):
-        import backend.us_econ_calendar as m
-        now = dt.datetime(2026, 12, 4, 12, 40, tzinfo=dt.timezone.utc)
-        state = {"items": [{"id": "nfp", "time": "2026-12-04T13:30:00Z", "title": "비농업 고용", "actual": None,
-                            "raw": {"forecast": 90, "previous": 70, "scale": "K"}},
-                           {"id": "later", "time": "2026-12-04T15:00:00Z", "title": "ISM 서비스업 PMI", "actual": None}],
-                 "earnings": [{"id": "er:CRWD", "kind": "earnings", "title": "크라우드스트라이크", "time": "2026-12-04T13:05:00Z",
-                               "session": "after", "eps_actual": None, "eps_forecast": "0.36", "ticker": "CRWD"}]}
-        news = m.upcoming_news(state, now)
+    """Owner 2026-12-18: 일정 news comes out at 07:10 KST for 07:10 to 07:10 the next day."""
+
+    STATE = {"items": [{"id": "nfp", "time": "2026-12-04T13:30:00Z", "title": "비농업 고용", "actual": None,
+                        "raw": {"forecast": 90, "previous": 70, "scale": "K"}},
+                       {"id": "ism", "time": "2026-12-04T15:00:00Z", "title": "ISM 서비스업 PMI", "actual": None},
+                       {"id": "next", "time": "2026-12-04T22:30:00Z", "title": "소매판매", "actual": None},
+                       {"id": "old", "time": "2026-12-03T21:00:00Z", "title": "GDP", "actual": None}],
+             "earnings": [{"id": "er:CRWD", "kind": "earnings", "title": "크라우드스트라이크",
+                           "time": "2026-12-04T13:05:00Z", "session": "after", "eps_actual": None,
+                           "eps_forecast": "0.36", "ticker": "CRWD"},
+                          {"id": "er:NKE", "kind": "earnings", "title": "나이키", "time": "2026-12-04T21:15:00Z",
+                           "session": "after", "eps_actual": None, "ticker": "NKE"}]}
+
+    def state(self):
+        import copy
+        return copy.deepcopy(self.STATE)
+
+    def test_nothing_comes_out_before_0710(self):
+        state = self.state()
+        # 07:09 KST 2026-12-04: still the previous window, whose releases are all past.
+        self.assertEqual(job.upcoming_news(state, dt.datetime(2026, 12, 3, 22, 9, tzinfo=dt.timezone.utc)), [])
+
+    def test_0710_issues_the_whole_day_with_today_and_tomorrow(self):
+        state = self.state()
+        now = dt.datetime(2026, 12, 3, 22, 10, tzinfo=dt.timezone.utc)    # 07:10 KST 2026-12-04
+        news = job.upcoming_news(state, now)
         self.assertEqual([n["title"] for n in news], [
-            "미국 비농업 고용은 22시 30분(한국시간)에 발표된다. 예상 9만, 이전 7만이다.",
+            "미국 비농업 고용은 오늘 22시 30분(한국시간)에 발표된다. 예상 9만, 이전 7만이다.",
+            "미국 ISM 서비스업 PMI는 내일 0시(한국시간)에 발표된다.",
             "크라우드스트라이크는 오늘 22시 5분(한국시간) 장 후 실적을 발표할 예정이다. EPS 예상은 0.36달러다.",
+            "나이키는 내일 6시 15분(한국시간) 장 후 실적을 발표할 예정이다.",
         ])
         self.assertEqual(news[0]["summary"], "")
         self.assertEqual(news[0]["issues"], ["22:30 발표 예정"])
-        self.assertEqual(news[1]["issues"], ["22:05 발표 예정"])
+        self.assertEqual(news[3]["issues"], ["06:15 발표 예정"])
         self.assertEqual(news[0]["category"], "일정")
-        self.assertEqual(m.upcoming_news(state, now + dt.timedelta(minutes=5)), [])     # only once
+        self.assertEqual({n["published_at"] for n in news}, {now.isoformat()})
+        self.assertEqual(job.upcoming_news(state, now + dt.timedelta(minutes=5)), [])     # only once
+
+    def test_next_days_0710_release_waits_for_the_next_issue(self):
+        state = self.state()
+        news = job.upcoming_news(state, dt.datetime(2026, 12, 3, 22, 10, tzinfo=dt.timezone.utc))
+        self.assertNotIn("next", [n["event_id"] for n in news])
+        news = job.upcoming_news(state, dt.datetime(2026, 12, 4, 22, 10, tzinfo=dt.timezone.utc))
+        self.assertEqual([n["title"] for n in news], ["미국 소매판매는 오늘 7시 30분(한국시간)에 발표된다."])
+
+    def test_a_late_run_issues_only_what_is_still_ahead(self):
+        state = self.state()
+        # 22:20 KST: the 22:05 earnings has passed; the rest still comes out.
+        news = job.upcoming_news(state, dt.datetime(2026, 12, 4, 13, 20, tzinfo=dt.timezone.utc))
+        self.assertEqual([n["event_id"] for n in news], ["nfp", "ism", "er:NKE"])
+
+    def test_a_release_with_a_result_is_skipped(self):
+        state = self.state()
+        state["items"][0]["actual"] = "12만"
+        news = job.upcoming_news(state, dt.datetime(2026, 12, 3, 22, 10, tzinfo=dt.timezone.utc))
+        self.assertNotIn("nfp", [n["event_id"] for n in news])
+
+    def test_already_issued_rows_are_not_issued_again(self):
+        state = self.state()
+        state["reminded"] = ["nfp"]      # issued one hour before, under the old rule
+        news = job.upcoming_news(state, dt.datetime(2026, 12, 3, 22, 10, tzinfo=dt.timezone.utc))
+        self.assertNotIn("nfp", [n["event_id"] for n in news])
 
 
 class EarningsTimeTbdTest(unittest.TestCase):
@@ -903,7 +948,7 @@ class EarningsTimeTbdTest(unittest.TestCase):
         self.assertEqual(len(news), 1)
         self.assertNotIn("21시", news[0]["title"])
         self.assertTrue(news[0]["title"].startswith(
-            "오라클은 오늘 장 마감 후(한국시간 내일 새벽) 실적을 발표할 예정이다."), news[0]["title"])
+            "오라클은 미국 장 마감 후(한국시간 내일 새벽) 실적을 발표할 예정이다."), news[0]["title"])
         self.assertEqual(news[0]["issues"], ["발표 시간 미정"])
         self.assertEqual(news[0]["tickers"], ["ORCL"])
 
@@ -913,6 +958,13 @@ class EarningsTimeTbdTest(unittest.TestCase):
                                "session": None, "time_tbd": True, "eps_actual": None, "ticker": "XYZ"}]}
         news = m.upcoming_news(state, dt.datetime(2026, 12, 14, 11, 30, tzinfo=dt.timezone.utc))
         self.assertEqual(news[0]["title"], "엑스는 오늘 실적을 발표할 예정이다. 정확한 발표 시간은 아직 알려지지 않았다.")
+
+    def test_before_open_reminder_says_tonight(self):
+        import backend.us_econ_calendar as m
+        state = {"earnings": [{"id": "er:ABC", "kind": "earnings", "title": "에이비씨", "time": "2026-12-14T15:00:00Z",
+                               "session": "before", "time_tbd": True, "eps_actual": None, "ticker": "ABC"}]}
+        news = m.upcoming_news(state, dt.datetime(2026, 12, 13, 22, 10, tzinfo=dt.timezone.utc))   # 07:10 KST
+        self.assertEqual(news[0]["title"], "에이비씨는 미국 장 시작 전(한국시간 오늘 밤) 실적을 발표할 예정이다.")
 
 
 class TbdEarningsResultNewsTest(unittest.TestCase):
