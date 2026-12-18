@@ -821,10 +821,17 @@
   function broadcastRiseFallOn() {
     return BROADCAST_RISE_FALL_ON || window.GaemiGTPOnairRiseFall === true;
   }
+  // The move that actually shows for this item, after the rise / fall switch.
+  function broadcastCharacterShown(item) {
+    const move = broadcastCharacterMove(item);
+    return BROADCAST_CHARACTER_ONCE.has(move) && !broadcastRiseFallOn() ? '' : move;
+  }
+  // With no other 개미롱 for this item, 말하는 개미롱 comes in and talks instead; with one
+  // (일정 prayer, or rise / fall when they are on), only that one shows.
   function showBroadcastCharacter(item) {
-    let move = broadcastCharacterMove(item);
-    if (BROADCAST_CHARACTER_ONCE.has(move) && !broadcastRiseFallOn()) move = '';
-    if (!move) { hideBroadcastCharacter(); return; }
+    const move = broadcastCharacterShown(item);
+    if (!move) { hideBroadcastCharacter(); showBroadcastTalker(); return; }
+    hideBroadcastTalker();
     let element = document.querySelector('[data-gnw-onair-character]');
     if (!element) {
       element = document.createElement('div');
@@ -878,6 +885,107 @@
   }
   function hideBroadcastCharacter() {
     document.querySelector('[data-gnw-onair-character]')?.classList.remove('is-visible');
+  }
+  // 말하는 개미롱 (owner 2026-12-19, "자막 위에 가운데 나오는거"): while the broadcast reads an
+  // article aloud, 개미롱 rises up right above the big caption, in the middle (the same place as the
+  // other 개미롱, so a long caption keeps the full width), moves his mouth with the voice, and sinks
+  // back when the reading ends. Smaller than the others so the news list behind shows. He is
+  // separate from the caption and changes nothing about it ("자막이랑 따로"). Three
+  // drawings that differ only around the mouth (character/talk/mouth_*.webp, keep the names so new
+  // drawings can replace them) are swapped. The mouth follows how loud the Supertonic voice is:
+  // the same WAV is decoded once more on the side (the playing audio is not touched) and every
+  // 60ms of it gets closed / half / open. If that decoding fails, the mouth just opens and closes
+  // in turn while the voice plays. Not on the silent headline rotation and not on Chat's reading.
+  // The 3-second 속보 runner shows first, then he comes in; on 일정 news prayer shows instead.
+  // To turn him off, set this to false (or window.GaemiGTPOnairTalker = false on the broadcast PC).
+  const BROADCAST_TALKER_ON = true;
+  function broadcastTalkerOn() {
+    return BROADCAST_TALKER_ON && window.GaemiGTPOnairTalker !== false;
+  }
+  const BROADCAST_TALKER_MOUTHS = ['closed', 'half', 'open'];
+  const BROADCAST_TALKER_STEP_S = 0.06;
+  const BROADCAST_TALKER_TICK_MS = 30;
+  const BROADCAST_TALKER_FALLBACK_MS = 120;
+  const talker = { audio: null, envelope: null, timer: null };
+  function talkerElement() {
+    let element = document.querySelector('[data-gnw-onair-talker]');
+    if (!element) {
+      element = document.createElement('div');
+      element.className = 'gnw-onair-talker';
+      element.setAttribute('data-gnw-onair-talker', '');
+      element.setAttribute('aria-hidden', 'true');
+      element.dataset.mouth = 'closed';
+      element.innerHTML = BROADCAST_TALKER_MOUTHS
+        .map(mouth => `<img alt="" decoding="async" data-mouth="${mouth}" src="/character/talk/mouth_${mouth}.webp">`)
+        .join('');
+      document.body.appendChild(element);
+    }
+    return element;
+  }
+  // Loudness of the voice per 60ms, as closed / half / open, measured against the loud parts of
+  // this same article so a quiet voice still opens the mouth.
+  async function talkerEnvelope(blob) {
+    const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!Offline || typeof blob?.arrayBuffer !== 'function') return null;
+    const context = new Offline(1, 1, 16000);
+    const buffer = await context.decodeAudioData(await blob.arrayBuffer());
+    const samples = buffer.getChannelData(0);
+    const step = Math.max(1, Math.round(buffer.sampleRate * BROADCAST_TALKER_STEP_S));
+    const levels = [];
+    for (let start = 0; start < samples.length; start += step) {
+      const end = Math.min(samples.length, start + step);
+      let sum = 0;
+      for (let i = start; i < end; i++) sum += samples[i] * samples[i];
+      levels.push(Math.sqrt(sum / (end - start)));
+    }
+    const loud = levels.filter(level => level > 0.002).sort((a, b) => a - b);
+    const top = loud.length ? loud[Math.floor(loud.length * 0.9)] : 0;
+    if (!(top > 0)) return null;
+    return levels.map(level => (level < top * 0.18 ? 'closed' : level < top * 0.55 ? 'half' : 'open'));
+  }
+  // Called before the voice starts; the side decoding runs while it plays.
+  function prepareBroadcastTalker(audio, blob) {
+    endBroadcastTalker();
+    if (!broadcastTalkerOn()) return;
+    talker.audio = audio;
+    Promise.resolve()
+      .then(() => talkerEnvelope(blob))
+      .then(envelope => { if (talker.audio === audio) talker.envelope = envelope; })
+      .catch(() => {});
+  }
+  function talkerMouth() {
+    const audio = talker.audio;
+    if (!audio || audio.paused === true || audio.ended === true) return 'closed';
+    if (talker.envelope) {
+      const time = Number(audio.currentTime);
+      if (!(time >= 0)) return 'closed';
+      return talker.envelope[Math.floor(time / BROADCAST_TALKER_STEP_S)] || 'closed';
+    }
+    return ['half', 'open', 'half', 'closed'][Math.floor(Date.now() / BROADCAST_TALKER_FALLBACK_MS) % 4];
+  }
+  function showBroadcastTalker() {
+    if (!talker.audio || !broadcastTalkerOn()) return;
+    const element = talkerElement();
+    element.dataset.mouth = talkerMouth();
+    element.classList.add('is-visible');
+    if (talker.timer) return;
+    talker.timer = setInterval(() => {
+      const mouth = talkerMouth();
+      if (element.dataset.mouth !== mouth) element.dataset.mouth = mouth;
+    }, BROADCAST_TALKER_TICK_MS);
+  }
+  function hideBroadcastTalker() {
+    clearInterval(talker.timer);
+    talker.timer = null;
+    const element = document.querySelector('[data-gnw-onair-talker]');
+    if (!element) return;
+    element.classList.remove('is-visible');
+    element.dataset.mouth = 'closed';
+  }
+  function endBroadcastTalker() {
+    hideBroadcastTalker();
+    talker.audio = null;
+    talker.envelope = null;
   }
   // 속보 개미롱 (owner 2026-12-15): on news read as breaking (the same flag as the 속보 tag and
   // "속보입니다"), breaking.webp runs through with a megaphone once (about 3 seconds) and goes.
@@ -1065,6 +1173,7 @@
       broadcast.finishAudio = done;
       audio.addEventListener('ended', done, { once: true });
       audio.addEventListener('error', fail, { once: true });
+      prepareBroadcastTalker(audio, blob);
       showBroadcastCaption(item, breaking);
       if (breaking) playBroadcastBreakingCharacter(item);
       else showBroadcastCharacter(item);
@@ -1080,6 +1189,7 @@
       hideBroadcastCaption();
       hideBroadcastBreakingCharacter();
       hideBroadcastCharacter();
+      endBroadcastTalker();
       if (broadcast.finishAudio === finish) broadcast.finishAudio = null;
       if (broadcast.audio === audio) broadcast.audio = null;
       if (broadcast.objectUrl === objectUrl) {
@@ -1163,6 +1273,7 @@
     updateBroadcastUI();
     preloadBreakingCharacter();
     preloadOnceCharacters();
+    if (broadcastTalkerOn()) talkerElement(); // loads the three mouth drawings before the first article
     try {
       const healthResponse = await fetch(TTS_HEALTH_ENDPOINT, {
         method: 'GET', mode: 'cors', targetAddressSpace: 'loopback'

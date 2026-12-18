@@ -1904,3 +1904,69 @@ test('dock header owns the single broadcast settings menu across list, detail an
   assert.equal(w.document.querySelectorAll('[data-gnw-settings-toggle]').length, 1);
   assert.equal(voice.value, 'M3');
 });
+
+test('말하는 개미롱: rises above the caption center while the broadcast reads, moves his mouth, leaves after', async (t) => {
+  const { root, w } = await widget(t);
+  const originalFetch = w.fetch;
+  w.fetch = async (url, options = {}) => {
+    if (url === 'http://127.0.0.1:7788/v1/health') return { ok: true, json: async () => ({ status: 'ok' }) };
+    if (url === 'http://127.0.0.1:7788/v1/tts') return { ok: true, blob: async () => new w.Blob(['RIFF'], { type: 'audio/wav' }) };
+    if (String(url).startsWith('/character/')) return { ok: false };
+    return originalFetch(url, options);
+  };
+  w.URL.createObjectURL = () => 'blob:supertonic-talker-test';
+  w.URL.revokeObjectURL = () => {};
+  const talker = () => w.document.querySelector('[data-gnw-onair-talker]');
+  const visible = element => Boolean(element?.classList.contains('is-visible'));
+  const enders = [];
+  const seen = [];
+  w.Audio = class {
+    constructor(src) { this.src = src; this.listeners = {}; }
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+    play() {
+      seen.push({ talker: visible(talker()) });
+      enders.push(this.listeners.ended);
+      return Promise.resolve();
+    }
+    pause() {}
+  };
+  const loader = w.GaemiGTPUsMacroNews;
+  w.GaemiGTPUsNewsAi.newsItems = () => [];
+  loader.newsItems = () => [{ id: 'own:talk', category: '실적', source: '개미지티피', title: '엔비디아 실적',
+    summary: '엔비디아 EPS가 예상보다 높았어요.', tickers: ['$NVDA'], issues: ['EPS 예상치 상회'],
+    published_at: '2026-12-06T05:30:00Z' }];
+  root.querySelector('[data-gnw-settings-toggle]').click();
+  const mode = root.querySelector('[data-gnw-mode]');
+  mode.value = 'current';
+  mode.dispatchEvent(new w.Event('change', { bubbles: true }));
+  root.querySelector('[data-gnw-broadcast]').click();
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.deepEqual(seen[0], { talker: true }, 'he is in while the voice plays');
+  assert.equal(talker().getAttribute('aria-hidden'), 'true');
+  assert.deepEqual([...talker().querySelectorAll('img')].map(img => img.getAttribute('src')),
+    ['/character/talk/mouth_closed.webp', '/character/talk/mouth_half.webp', '/character/talk/mouth_open.webp']);
+  // jsdom cannot decode audio, so the mouth opens and closes in turn while the voice plays.
+  const mouths = new Set();
+  for (let i = 0; i < 12; i++) { mouths.add(talker().dataset.mouth); await new Promise(r => setTimeout(r, 40)); }
+  assert.ok(mouths.has('open') && mouths.has('half'), [...mouths].join(','));
+  enders[0]();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(visible(talker()), false, 'he leaves when the reading ends');
+  assert.equal(talker().dataset.mouth, 'closed');
+  root.querySelector('[data-gnw-broadcast]').click();
+
+  // Switched off: no 개미롱.
+  w.GaemiGTPOnairTalker = false;
+  root.querySelector('[data-gnw-broadcast]').click();
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.deepEqual(seen[1], { talker: false });
+  enders[1]();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  root.querySelector('[data-gnw-broadcast]').click();
+  const css = read('frontend/widgets/news/news-widget.css');
+  assert.doesNotMatch(css, /has-talker|no-band/, 'the caption is left as it is');
+  assert.match(css, /\.gnw-onair-talker \{\s*position:fixed; bottom:var\(--gnw-onair-above-caption, 11\.2vw\); left:50%;/);
+  for (const mouth of ['closed', 'half', 'open']) {
+    assert.ok(require('node:fs').statSync(`frontend/character/talk/mouth_${mouth}.webp`).size > 0);
+  }
+});
