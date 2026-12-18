@@ -15,6 +15,7 @@ class VerifiedQuoteChangeTests(unittest.TestCase):
     def setUp(self):
         baseline._CACHE.clear()
         baseline._OFFICIAL_CACHE.clear()
+        baseline._REGULAR_CLOSE_CACHE.clear()
 
     def test_regular_close_hold_uses_dated_close_then_switches_off(self):
         from concurrent.futures import Future
@@ -120,8 +121,8 @@ class VerifiedQuoteChangeTests(unittest.TestCase):
         before = dt.date(2026, 12, 3)
         with patch.object(baseline, "_after_hours_close", side_effect=lambda _, day: {
                 prior: 104, before: 100}.get(day)), \
-             patch.object(baseline, "_kiwoom_daily_close", side_effect=lambda _, exchange, day: {
-                 prior: {"close": 102}, before: {"close": 98}}.get(day)):
+             patch.object(baseline, "_lookup", side_effect=lambda _, exchange, day, exact: {
+                 prior: (102, prior.isoformat()), before: (98, before.isoformat())}.get(day)):
             closed_price, closed_pct, ref, source = baseline.after_hours_close_summary("QQQ", prior)
             self.assertEqual(source, "kiwoom:after-hours-close")
             self.assertEqual(closed_price, 104)
@@ -137,10 +138,40 @@ class VerifiedQuoteChangeTests(unittest.TestCase):
 
     def test_regular_baseline_never_uses_after_hours_trade_when_daily_close_missing(self):
         day = dt.date(2026, 12, 4)
-        with patch.object(baseline, "_kiwoom_daily_close", return_value=None), \
+        with patch.object(baseline, "_lookup", return_value=None), \
+             patch.object(baseline, "_kiwoom_daily_close", return_value={"close": 104}) as kiwoom, \
              patch.object(baseline, "_after_hours_close", return_value=104) as extended:
             self.assertIsNone(baseline._verified_baseline("NVDA", "ND", day, True))
         extended.assert_not_called()
+        kiwoom.assert_not_called()
+
+    def test_regular_baseline_is_the_daily_candle_close_not_the_kiwoom_dated_price(self):
+        # 2026-12-17: Kiwoom's dated price was the 19:59:59 ET after-hours trade (662.56),
+        # while the regular session closed at 667.39.
+        day = dt.date(2026, 12, 17)
+        with patch.object(baseline, "_lookup", return_value=(667.39, day.isoformat())) as lookup, \
+             patch.object(baseline, "_kiwoom_daily_close", return_value={"close": 662.56}) as kiwoom:
+            self.assertEqual(baseline._verified_baseline("QQQ", "ND", day, True), (667.39, "2026-12-17"))
+        lookup.assert_called_once_with("QQQ", "ND", day, True)
+        kiwoom.assert_not_called()
+
+    def test_regular_close_is_cached_only_after_the_session_settles(self):
+        ny = ZoneInfo("America/New_York")
+        day = dt.date(2026, 12, 17)
+        self.assertFalse(baseline._regular_close_final(day, dt.datetime(2026, 12, 17, 16, 10, tzinfo=ny)))
+        self.assertTrue(baseline._regular_close_final(day, dt.datetime(2026, 12, 17, 16, 30, tzinfo=ny)))
+        self.assertTrue(baseline._regular_close_final(day, dt.datetime(2026, 12, 18, 4, tzinfo=ny)))
+        with patch.object(baseline, "_lookup", return_value=(667.39, day.isoformat())) as lookup, \
+             patch.object(baseline, "_regular_close_final", return_value=True):
+            baseline._verified_baseline("QQQ", "ND", day, True)
+            baseline._verified_baseline("QQQ", "ND", day, True)
+        self.assertEqual(lookup.call_count, 1)
+        baseline._REGULAR_CLOSE_CACHE.clear()
+        with patch.object(baseline, "_lookup", return_value=(667.0, day.isoformat())) as lookup, \
+             patch.object(baseline, "_regular_close_final", return_value=False):
+            baseline._verified_baseline("QQQ", "ND", day, True)
+            baseline._verified_baseline("QQQ", "ND", day, True)
+        self.assertEqual(lookup.call_count, 2)
 
     def test_same_day_kiwoom_close_remains_visible_without_after_hours_trades(self):
         session = dt.date(2026, 12, 8)
@@ -148,7 +179,9 @@ class VerifiedQuoteChangeTests(unittest.TestCase):
         daily = {"session_date": session.isoformat(), "close": 502.5, "change_pct": 0.75}
         with patch.object(baseline, "_after_hours_close", return_value=None), \
              patch.object(baseline, "_kiwoom_daily_close", side_effect=lambda _, exchange, day:
-                          daily if day == session else {"close": 500.0}):
+                          daily if day == session else None), \
+             patch.object(baseline, "_lookup", side_effect=lambda _, exchange, day, exact:
+                          (500.0, day.isoformat()) if day != session else None):
             quote = api._read_last_session_close_unsafe("DIA", "NY", session)
         self.assertEqual(quote["market_session"], "after_hours_close")
         self.assertEqual(quote["source"], "kiwoom:usa20590")
