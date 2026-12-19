@@ -1615,3 +1615,72 @@ test('거래대금 rows have two lines on both pages (name ... ☆, then the key
   assert.ok(css.indexOf('/* 두 줄(민재 2026-12-19') > css.indexOf('height: 32px; min-height: 32px;'));
   assert.match(readFileSync('frontend/index.html', 'utf8'), /trading-value\.css\?v=20261219-two-lines-all-v1/);
 });
+
+test('news page (/) left sidebar holds only the 관심종목 widget; ☆ on a 거래대금 row saves it in this browser and ★ removes it', async () => {
+  const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url: 'https://example.test/', runScripts: 'outside-only' });
+  const w = dom.window;
+  const painted = [];
+  w.GaemiGTPUsNewsAi = { renderKeyword(el, symbol) { painted.push(symbol); el.textContent = symbol + ' 키워드'; }, load() { return Promise.resolve(); } };
+  w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
+  const list = w.document.getElementById('marketRankingList');
+  let opened = 0;
+  for (const [symbol, name] of [['NVDA', '엔비디아'], ['TSLA', '테슬라']]) {
+    const row = w.document.createElement('button');
+    row.className = 'market-stock-row';
+    row.dataset.stockSymbol = symbol;
+    row.innerHTML = `<span class="market-stock-rank">01</span><span class="market-stock-logo"><span class="market-stock-logo-fallback">${symbol}</span></span><div class="market-stock-content"><span class="market-stock-name">${name}</span><span class="market-stock-issue"></span></div>`;
+    row.addEventListener('click', () => { opened += 1; });
+    list.appendChild(row);
+  }
+  w.eval(readFileSync('frontend/widgets/watchlist/watchlist.js', 'utf8'));
+  if (w.document.readyState === 'loading') await new Promise(resolve => w.addEventListener('DOMContentLoaded', resolve));
+  const card = w.document.getElementById('gwlCard');
+  assert.ok(card);
+  assert.equal(card.querySelector('.gtv-head__title').textContent, '관심종목');
+  assert.ok(card.querySelector('[data-watchlist-toggle]'));
+  assert.ok(w.document.documentElement.classList.contains('gaemi-watchlist-on'));
+  assert.equal(card.querySelector('.gwl-empty').hidden, false);
+
+  const star = list.querySelector('[data-watch-star="NVDA"]');
+  assert.equal(star.textContent, '☆');
+  star.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  assert.equal(opened, 0, 'the ☆ click does not open the stock');
+  assert.deepEqual(JSON.parse(w.localStorage.getItem('gaemiGTP_watchlist_v1')), [{ symbol: 'NVDA', name: '엔비디아' }]);
+  assert.equal(star.textContent, '★');
+  const rows = [...card.querySelectorAll('.gwl-row')];
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].querySelector('.gwl-name').textContent, '엔비디아');
+  assert.equal(rows[0].querySelector('.gwl-issue').textContent, 'NVDA 키워드');
+  assert.ok(rows[0].querySelector('.market-stock-logo'));
+  assert.equal(card.querySelector('.gwl-empty').hidden, true);
+
+  rows[0].querySelector('[data-watch-star]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  assert.deepEqual(JSON.parse(w.localStorage.getItem('gaemiGTP_watchlist_v1')), []);
+  assert.equal(card.querySelectorAll('.gwl-row').length, 0);
+  assert.equal(list.querySelector('[data-watch-star="NVDA"]').textContent, '☆');
+
+  card.querySelector('[data-watchlist-toggle]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  assert.equal(w.document.getElementById('gwlBody').hidden, true);
+  dom.window.close();
+
+  const css = readFileSync('frontend/widgets/watchlist/watchlist.css', 'utf8');
+  assert.match(css, /\.gaemi-watchlist-on #leftSidebarHomeDefault \.left-sidebar-home__section \{ display: none !important; \}/);
+  assert.match(css, /\.gaemi-watchlist-on \.gtv #marketRankingList > \.market-stock-row::after \{ content: none; \}/);
+});
+
+test('/broadcast gets no 관심종목 widget and no clickable ☆ (the ☆ stays shape only)', async () => {
+  const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
+  const w = dom.window;
+  w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
+  const row = w.document.createElement('button');
+  row.className = 'market-stock-row';
+  row.dataset.stockSymbol = 'NVDA';
+  w.document.getElementById('marketRankingList').appendChild(row);
+  w.eval(readFileSync('frontend/widgets/watchlist/watchlist.js', 'utf8'));
+  if (w.document.readyState === 'loading') await new Promise(resolve => w.addEventListener('DOMContentLoaded', resolve));
+  assert.equal(w.document.getElementById('gwlCard'), null);
+  assert.equal(w.document.querySelector('[data-watch-star]'), null);
+  assert.equal(w.document.documentElement.classList.contains('gaemi-watchlist-on'), false);
+  assert.equal(w.GaemiGTPWatchlist, undefined);
+  dom.window.close();
+});

@@ -1,0 +1,32 @@
+/* 관심종목 (뉴스 페이지 / 만, 민재 2026-12-19). 왼쪽 사이드바는 오른쪽 위젯과 같은 모양의 관심종목 위젯 하나만 둔다.
+   원래 칸(프로젝트·플러그인·관심종목·최근)은 뉴스 페이지에서 숨긴다(최근 검색 기록 자체는 지우지 않음). 방송 페이지는 그대로. */
+.gaemi-watchlist-on #leftSidebarHomeDefault .left-sidebar-home__section { display: none !important; }
+.gwl-card { min-width: 0; color: var(--gtp-text); }
+.gwl-head { margin-bottom: 8px; }
+.gwl-head:has([data-watchlist-toggle][aria-expanded="false"]) { margin-bottom: 0; }
+#gwlBody[hidden] { display: none; }
+.gwl-empty { margin: 0; min-height: 32px; padding: 6px 14px; background: var(--gtp-surface); color: var(--gtp-muted); font-size: 14px; line-height: 20px; }
+.gwl-empty[hidden] { display: none; }
+
+/* 거래대금 줄: CSS ☆ 대신 누를 수 있는 ☆(★)를 쓴다. */
+.gaemi-watchlist-on .gtv #marketRankingList > .market-stock-row::after { content: none; }
+.gaemi-watchlist-on .gtv #marketRankingList > .market-stock-row > .gwl-star { grid-column: 4; grid-row: 1; }
+.gwl-star { display: block; line-height: 22px; font-size: 15px; color: var(--gtp-muted); text-align: right; cursor: pointer; user-select: none; }
+.gwl-star.is-on { color: var(--gtp-text); }
+.gwl-star:hover, .gwl-star:focus-visible { color: var(--gtp-text); outline: none; }
+
+/* 관심종목 줄: 거래대금과 같은 두 줄(로고·이름 … ★ / 뉴스 키워드). 이름과 ★ 사이는 나중에 현재가·퍼센트 자리. */
+.gwl-list { display: grid; gap: 8px; }
+.gwl-list:empty { display: none; }
+.gwl-row {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr) 18px; column-gap: 8px; row-gap: 2px; align-items: start;
+  padding: 8px 14px; background: var(--gtp-surface); color: var(--gtp-text);
+}
+.gwl-row .market-stock-logo { width: 20px; height: 20px; margin-top: 1px; }
+.gwl-row .market-stock-logo-image { width: 14px; height: 14px; }
+.gwl-row .market-stock-logo-fallback { font-size: 6px !important; }
+.gwl-name { min-width: 0; font-size: 15px; font-weight: 500; line-height: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gwl-issue { grid-column: 2 / 4; min-width: 0; font-size: 14px; font-weight: 500; line-height: 20px; color: var(--gtp-muted); white-space: normal; overflow: visible; }
+.gwl-issue .ai-stock-keyword-line { white-space: normal; gap: 0; }
+.gwl-issue .ai-stock-keyword-text { white-space: normal; overflow: visible; text-overflow: clip; text-align: left; }
+.gwl-issue .ai-stock-keyword-age { display: none; }
