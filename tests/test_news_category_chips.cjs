@@ -21,14 +21,14 @@ test('news page (/) shows news category chips under the search box; a chip opens
   assert.ok(nav);
   const rows = Array.from(nav.querySelectorAll('.gaemi-news-categories__row'), row =>
     Array.from(row.querySelectorAll('button'), b => b.textContent));
-  assert.deepEqual(rows[0], ['#전체', '#외신', '#시장', '#종목']);
-  assert.equal(rows.length, 3);
+  assert.deepEqual(rows[0], ['#전체', '#외신', '#시장', '#섹터', '#테마', '#종목']);
+  assert.equal(rows.length, 1);
   const calls = [];
   w.GaemiGTPApp = { showAllNews: () => calls.push('all'), showNewsCategory: c => calls.push(c) };
   nav.querySelector('[data-news-category="외신"]').click();
-  nav.querySelector('[data-news-category="금리"]').click();
+  nav.querySelector('[data-news-category="섹터"]').click();
   nav.querySelector('[data-news-category="전체"]').click();
-  assert.deepEqual(calls, ['외신', '금리', 'all']);
+  assert.deepEqual(calls, ['외신', '섹터', 'all']);
   news.window.close();
 
   const broadcast = await open('https://example.test/broadcast');
@@ -38,11 +38,11 @@ test('news page (/) shows news category chips under the search box; a chip opens
   const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
   assert.match(css, /\.gaemi-news-page \.gaemi-news-categories \{[^}]*position: absolute; left: 0; right: 0; top: calc\(100% \+ 18px\);/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /category-chips\.js\?v=20261219-category-chips-v1/);
+  assert.match(html, /category-chips\.js\?v=20261219-category-one-row-v1/);
   assert.match(html, /news-app\.js\?v=20261219-category-chips-v1/);
 });
 
-test('news categories follow the news widget tabs: wire news = 외신 (+ its rule tab), own news = 시장/종목 with 소분류', () => {
+test('news categories follow the news widget tabs exactly: wire news = 외신 (+ its rule tab), own news = 시장/종목/섹터/테마 with 소분류', () => {
   const dom = new JSDOM('<body></body>', { url: 'https://example.test/', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -53,6 +53,8 @@ test('news categories follow the news widget tabs: wire news = 외신 (+ its rul
   assert.deepEqual(of({ source: 'FinancialJuice' }), ['외신', '전체'].sort());
   assert.deepEqual(of({ source: '개미지티피', category: '실적' }), ['실적', '전체', '종목'].sort());
   assert.deepEqual(of({ source: '개미지티피', category: '경제지표' }), ['시장', '전체', '지표'].sort());
+  assert.deepEqual(of({ source: '개미지티피', category: 'ETF', related_sectors: ['반도체'] }), ['ETF', '섹터', '전체'].sort());
+  assert.deepEqual(of({ source: '개미지티피', category: 'ETF', related_themes: ['AI 반도체'] }), ['ETF', '섹터', '전체', '테마'].sort());
   dom.window.close();
 });
 
