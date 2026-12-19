@@ -663,3 +663,25 @@ test('own analyst and earnings news take sector and themes from the per-ticker t
   assert.deepEqual(Array.from(shaped.related_themes), ['HBM', 'DRAM', 'NAND·플래시']);
   assert.equal(context.window.GaemiGTPUsMacroNews.shape({ ...byId('e'), related_sectors: ['반도체'] }).related_sectors, undefined);
 });
+
+test('own "발표 예정" schedule rows are not served by /news/macro/us', async () => {
+  const stamp = minutes => new Date(now - minutes * 60_000).toISOString();
+  const ownRows = [
+    { id: '2'.repeat(16), source: '개미지티피', category: '일정', title: '미국 비농업 고용이 22시 30분에 발표된다.',
+      summary: '', url: '', published_at: stamp(5), issues: ['22:30 발표 예정'], keyword: '비농업 고용 발표 예정' },
+    { id: '3'.repeat(16), source: '개미지티피', category: '일정', title: '나이키 실적이 6시 5분에 발표된다.',
+      summary: '', url: '', published_at: stamp(6), tickers: ['NKE'], issues: ['06:05 발표 예정'], keyword: '실적 발표 예정' },
+    { id: '4'.repeat(16), source: '개미지티피', category: '지표', title: '미국 소비자물가 발표',
+      summary: '', url: '', published_at: stamp(7) },
+  ];
+  const env = { DATA_R2: { get: async key => {
+    if (key === 'news/stocks/us/MACROFEED.json') {
+      return { json: async () => ({ ok: true, generated_at: new Date(now).toISOString(), items: [] }) };
+    }
+    if (key === 'news/stocks/us/OWNNEWS.json') return { json: async () => ({ ok: true, items: ownRows }) };
+    return null;
+  } } };
+  const data = await (await getMacroNews({ env })).json();
+  assert.deepEqual(data.items.map(item => item.category), ['지표']);
+  assert.ok(data.items.every(item => !/발표 예정/.test(item.keyword || '')));
+});
