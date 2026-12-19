@@ -731,6 +731,19 @@
     element.classList.add('is-visible');
     fitCaptionKeyword(element, keywordEl);
     placeCharacterAboveCaption(element, keywordEl);
+    placeCaptionAboveComposer(element);
+  }
+  // News page (/) on a phone: the caption is a speech bubble right above the visible search box
+  // (owner 2026-12-19, news-feed.css). The broadcast page and wide screens keep the band at the bottom.
+  function placeCaptionAboveComposer(element) {
+    const root = document.documentElement;
+    if (!root.classList.contains('gaemi-news-page') || !window.matchMedia?.('(max-width: 480px)').matches) return;
+    const composer = ['#mainContent > .gaemi-chat-bottom', '.gaemi-home-composer']
+      .map((selector) => document.querySelector(selector))
+      .find((el) => el && el.offsetParent !== null && el.getBoundingClientRect().height > 0);
+    if (!composer) { element.style.removeProperty('--gaemi-caption-bottom'); return; }
+    const gap = Math.max(12, Math.round(window.innerHeight - composer.getBoundingClientRect().top + 12));
+    element.style.setProperty('--gaemi-caption-bottom', gap + 'px');
   }
   function fitCaptionKeyword(element, keywordEl) {
     for (const size of CAPTION_KEYWORD_SIZES) {
