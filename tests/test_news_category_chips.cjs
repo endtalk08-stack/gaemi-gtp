@@ -121,3 +121,29 @@ test('news page (/) 관심종목 card drops the dock card background, padding an
   assert.match(readFileSync('frontend/widgets/watchlist/watchlist.css', 'utf8'), /\.central-widget-card--watchlist \.gsc-head:has\(\[aria-expanded="false"\]\) \{ margin-bottom: 0; \}/);
   assert.match(readFileSync('frontend/index.html', 'utf8'), /watchlist\.css\?v=20261219-watchlist-style-v1/);
 });
+
+test('news page (/) widgets in the 일정 menu start folded (head only) on every load; /broadcast keeps them open (민재 2026-12-19)', () => {
+  const html = '<aside id="leftSidebarHome"><div id="leftSidebarHomeDefault"><div class="left-sidebar-home__sections"></div></div></aside><aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>';
+  for (const [url, folded] of [['https://example.test/', true], ['https://example.test/broadcast', false]]) {
+    const dom = new JSDOM(html, { url, runScripts: 'outside-only' });
+    const w = dom.window;
+    w.setInterval = () => 0;
+    w.fetch = async () => ({ ok: false });
+    w.localStorage.setItem('gaemiGTP_central_widget_dock_v1', JSON.stringify(['schedule', 'watchlist']));
+    w.localStorage.setItem('gaemiGTP_news_layout_v2', 'true');
+    w.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1', 'true');
+    w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
+    w.eval(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js', 'utf8'));
+    w.GaemiGTPWidgetDock.initialize();
+    const toggle = w.document.querySelector('[data-schedule-toggle]');
+    assert.equal(toggle.getAttribute('aria-expanded'), folded ? 'false' : 'true', url);
+    assert.equal(w.document.getElementById('scheduleWidgetBody').hidden, folded, url);
+    if (folded) {
+      assert.equal(toggle.getAttribute('aria-label'), '주요일정 펼치기');
+      assert.equal(w.document.querySelector('[data-watchlist-toggle]').getAttribute('aria-expanded'), 'false');
+      assert.equal(w.document.getElementById('gwlBody').hidden, true);
+    }
+    dom.window.close();
+  }
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261219-start-folded-v1/);
+});

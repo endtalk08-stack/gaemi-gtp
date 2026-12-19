@@ -1340,6 +1340,21 @@
     window.GaemiGTPPluginSidebar?.render?.();
     return true;
   }
+  // 뉴스 페이지(/): 처음 열 때나 새로고침할 때 "일정" 메뉴 위젯은 늘 접힌 모양(머리줄만)으로 시작한다
+  // (방송 페이지 오른쪽 사이드바처럼, 민재 2026-12-19). 펼치고 접는 건 그 뒤로 머리줄 단추로 한다.
+  const FOLD_TOGGLES = Object.freeze({ '[data-schedule-toggle]': '주요일정', '[data-trading-value-toggle]': '거래대금', '[data-watchlist-toggle]': '관심종목' });
+  function foldNewsWidgets() {
+    for (const [selector, name] of Object.entries(FOLD_TOGGLES)) {
+      document.querySelectorAll('[data-central-widget-id] ' + selector).forEach(button => {
+        if (button.getAttribute('aria-expanded') === 'false') return;
+        button.setAttribute('aria-expanded', 'false');
+        button.setAttribute('aria-label', name + ' 펼치기');
+        button.title = name + ' 펼치기';
+        const target = document.getElementById(button.getAttribute('aria-controls'));
+        if (target) target.hidden = true;
+      });
+    }
+  }
   function remove(id) {
     const next = activeIds.filter(item => item !== id);
     const changed = next.length !== activeIds.length;
@@ -1399,6 +1414,7 @@
       } catch (_) {}
     }
     render();
+    if (onNewsPage()) foldNewsWidgets();
     // The plugin sidebar can initialize before the dock restores its saved widgets.
     // Re-sync its add/remove labels after the dock state is ready.
     window.GaemiGTPPluginSidebar?.render?.();
