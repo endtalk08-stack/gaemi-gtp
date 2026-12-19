@@ -23,9 +23,6 @@
       const toggle = title.closest('[data-left-sidebar-home-menu-toggle]');
       if (toggle) { toggle.setAttribute('aria-label', '일정 메뉴'); toggle.setAttribute('title', '일정 메뉴'); }
     });
-    // 거래대금 위젯 머리줄 이름은 "거래대금"만(민재 2026-12-19, market-sidebar.js도 같은 이름으로 쓴다).
-    const tradingValueTitle = document.getElementById('rightListTitle');
-    if (tradingValueTitle) tradingValueTitle.textContent = '거래대금';
     // 왼쪽 위 메뉴 이름: 메인→일정, 실시간→거래대금(민재 2026-12-19). 순서는 원래대로 일정·거래대금·관심종목·플러그인.
     document.querySelectorAll('#leftSidebarHomeMenu > button').forEach(function (button) {
       const label = button.querySelector('span') || button;
