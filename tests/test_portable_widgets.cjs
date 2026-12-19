@@ -1495,7 +1495,7 @@ test('news page (/) narrow header pulls the right icons to the edge; rules apply
   assert.match(narrow, /\.gaemi-news-page \.gaemi-app-header \{ padding-right: 4px; \}/);
   for (const rule of narrow.match(/^\s*\.[^{]+\{/gm)) assert.match(rule.trim(), /^\.gaemi-news-page /);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.css\?v=20261219-mobile-caption-v1/);
+  assert.match(html, /news-feed\.css\?v=20261219-caption-mustard-v1/);
 });
 
 test('news page (/) links under the search box read 일정 · 거래대금 · 관심종목 · 플러그인 and open those left menus; /broadcast keeps all five', () => {
@@ -1666,7 +1666,7 @@ test('news page (/) Plugin tab: the widget area itself scrolls, and the empty fe
   // The broadcast page keeps the non-shrinking dock from the shared rule.
   assert.match(css, /#mainContent\.is-news-view > #centralWidgetDock \{ display: block; order: 1; \}/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.css\?v=20261219-mobile-caption-v1/);
+  assert.match(html, /news-feed\.css\?v=20261219-caption-mustard-v1/);
 });
 
 test('news page (/): opening the Plugin tab reads the 거래대금 ranking right away; /broadcast keeps waiting for its timer', () => {
@@ -1864,7 +1864,7 @@ test('news page (/) #sector chips float above the heading, so the search box sta
   assert.ok(chips);
   assert.match(chips[1], /position: absolute; left: 0; right: 0; bottom: calc\(100% \+ 18px\);/);
   assert.ok(!/max-height|overflow-y/.test(chips[1]), 'nine chips are never clipped');
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /news-feed\.css\?v=20261219-mobile-caption-v1/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /news-feed\.css\?v=20261219-caption-mustard-v1/);
 });
 
 test('news page (/) heading reads only "어떤 뉴스를 듣고 싶으세요?" (FM NEWS moved to the top); /broadcast keeps its heading', () => {

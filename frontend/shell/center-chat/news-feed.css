@@ -121,19 +121,22 @@
   .gaemi-news-page .gnw-onair-caption {
     left: 16px; right: 16px; bottom: var(--gaemi-caption-bottom, 96px);
     padding: 10px 16px; border-radius: 16px;
-    background: var(--gtp-surface); border: 1px solid var(--gtp-border-strong);
+    /* 파스텔 겨자 말풍선(민재 2026-12-19): 화이트 #F6E7B4·테두리 #E2CC86·글씨 #3B3220, 다크 #78633C·테두리 #A88B4F·글씨 #FFF6DF. */
+    --gaemi-caption-bg: #F6E7B4; --gaemi-caption-line: #E2CC86; --gaemi-caption-text: #3B3220;
+    background: var(--gaemi-caption-bg); border: 1px solid var(--gaemi-caption-line);
     box-shadow: 0 6px 18px rgba(0, 0, 0, .18);
     transform: translateY(8px);
   }
   .gaemi-news-page .gnw-onair-caption.is-visible { transform: none; }
+  .gaemi-news-page .gnw-onair-caption:where(.dark *) { --gaemi-caption-bg: #78633C; --gaemi-caption-line: #A88B4F; --gaemi-caption-text: #FFF6DF; }
   .gaemi-news-page .gnw-onair-caption::after {
     content: ""; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px;
-    background: var(--gtp-surface); border-right: 1px solid var(--gtp-border-strong); border-bottom: 1px solid var(--gtp-border-strong);
+    background: var(--gaemi-caption-bg); border-right: 1px solid var(--gaemi-caption-line); border-bottom: 1px solid var(--gaemi-caption-line);
     transform: translateX(-50%) rotate(45deg);
   }
   .gaemi-news-page .gnw-onair-keyword {
     font-size: 16px !important; line-height: 1.45; font-weight: 700; letter-spacing: -0.01em;
-    color: var(--gtp-text); -webkit-text-stroke: 0; text-shadow: none; padding: 0;
+    color: var(--gaemi-caption-text); -webkit-text-stroke: 0; text-shadow: none; padding: 0;
     white-space: normal; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
   }
   .gaemi-news-page .gnw-onair-breaking { display: none !important; }
