@@ -300,3 +300,10 @@ class GlobalIndicatorReleaseFilterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_anthropic_and_spacex_come_first_in_related_stocks():
+    # 민재 2026-12-19: the Claude iOS Apple sign-in headline showed only Apple.
+    from backend import news_rules
+    assert news_rules.tickers_in("Anthropic's Claude iOS app: some users unable to sign in with Apple") == ["ANT", "AAPL"]
+    assert news_rules.tickers_in("SpaceX launches Starlink satellites") == ["SPCX"]

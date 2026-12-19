@@ -45,6 +45,8 @@ FOREIGN_DATA_SOURCE = re.compile(r"\bS&P Global\b(?!.*\bUS\b)|\bRatingdog\b|\bCa
 
 TICKER = re.compile(r"\$([A-Z]{1,5}(?:\.[A-Z])?)\b")
 COMPANIES = [
+    # 민재 2026-12-19: 앤트로픽·스페이스X를 맨 앞에(제목에 같이 나온 애플 등보다 먼저 관련 종목 1번).
+    (r"\bAnthropic\b", "ANT"), (r"\bSpaceX\b", "SPCX"),
     (r"\bNvidia\b|\bNVIDIA\b", "NVDA"), (r"\bApple\b", "AAPL"), (r"\bMicrosoft\b", "MSFT"),
     (r"\bAmazon\b", "AMZN"), (r"\bAlphabet\b|\bGoogle\b", "GOOGL"), (r"\bMeta\b|\bFacebook\b", "META"),
     (r"\bTesla\b", "TSLA"), (r"\bAMD\b", "AMD"), (r"\bBroadcom\b", "AVGO"), (r"\bTSMC\b", "TSM"),
