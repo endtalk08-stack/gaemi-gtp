@@ -1058,7 +1058,7 @@ test('White House policy detail removes a repeated headline only from the displa
     { id: 'macro:wh-legal', category: '정책', source: '백악관', title: legalTitle, summary: legalBody, body: legalBody, published_at: '2026-12-06T04:00:00Z' }
   ];
   root.querySelector('[data-gnw-cat="시장"]').click();
-  root.querySelector('[data-gnw-sub="정책"]').click();
+  root.querySelector('[data-gnw-sub="트럼프·정책"]').click();
 
   const tsmcRow = root.querySelector('[data-gnw-open="macro:wh-tsmc"]');
   assert.ok(tsmcRow);
@@ -1307,7 +1307,7 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   root.querySelector('[data-gnw-cat="시장"]').click();
   // The same 소분류 block stays on every tab (no jump); only 시장's group is enabled here.
   const subs = [...root.querySelectorAll('[data-gnw-sub]:not([disabled])')].map(b => b.textContent);
-  assert.deepEqual(subs, ['지수', '가상자산', '지표', '연준', '금리', '정책', '국제', '원자재']);
+  assert.deepEqual(subs, ['지수', '가상자산', '지표', '연준', '금리', '트럼프·정책', '국제', '원자재']);
   assert.equal(root.querySelectorAll('[data-gnw-sub]').length, 20);
   const titles = () => [...root.querySelectorAll('.gnw-item .gnw-title')].map(n => n.textContent);
   assert.deepEqual(titles(), ['연준, FOMC 성명 발표', '2026년 3분기 국내총생산(GDP, 2차 추정치)']);
