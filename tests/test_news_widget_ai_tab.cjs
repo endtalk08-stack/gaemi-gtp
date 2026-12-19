@@ -2053,3 +2053,9 @@ test('News page on a phone: the reading caption sits right above the visible sea
   assert.match(css, /@media \(max-width: 480px\) \{\n  \.gaemi-news-page \.gnw-onair-caption \{/);
   assert.match(css, /-webkit-line-clamp: 2;/);
 });
+
+test('News page phone caption bubble is pastel mustard: light #F6E7B4 with dark text, dark mode #78633C with light text', () => {
+  const css = require('node:fs').readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
+  assert.match(css, /--gaemi-caption-bg: #F6E7B4; --gaemi-caption-line: #E2CC86; --gaemi-caption-text: #3B3220;/);
+  assert.match(css, /\.gaemi-news-page \.gnw-onair-caption:where\(\.dark \*\) \{ --gaemi-caption-bg: #78633C; --gaemi-caption-line: #A88B4F; --gaemi-caption-text: #FFF6DF; \}/);
+});
