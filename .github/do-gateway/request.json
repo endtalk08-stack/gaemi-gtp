@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/news_rules.py","target":"backend/news_rules.py"}
+{"operation":"run","path":"ops/do-gateway/check_wire_ant_spcx_deploy_20261220.py","request_id":"wire-ant-spcx-check-1220","timeout":60}
