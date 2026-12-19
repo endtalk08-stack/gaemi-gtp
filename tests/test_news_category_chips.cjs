@@ -124,9 +124,9 @@ test('news page (/) 관심종목 card drops the dock card background, padding an
   assert.match(readFileSync('frontend/index.html', 'utf8'), /watchlist\.css\?v=20261219-watchlist-style-v1/);
 });
 
-test('news page (/) widgets in the 일정 menu start folded (head only) on every load; /broadcast keeps them open (민재 2026-12-19)', () => {
+test('news page (/) widgets in the 일정 menu start folded (head only) on every load; /broadcast folds 주요일정 too (민재 2026-12-19)', () => {
   const html = '<aside id="leftSidebarHome"><div id="leftSidebarHomeDefault"><div class="left-sidebar-home__sections"></div></div></aside><aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>';
-  for (const [url, folded] of [['https://example.test/', true], ['https://example.test/broadcast', false]]) {
+  for (const [url, folded] of [['https://example.test/', true], ['https://example.test/broadcast', true]]) {
     const dom = new JSDOM(html, { url, runScripts: 'outside-only' });
     const w = dom.window;
     w.setInterval = () => 0;
@@ -140,14 +140,14 @@ test('news page (/) widgets in the 일정 menu start folded (head only) on every
     const toggle = w.document.querySelector('[data-schedule-toggle]');
     assert.equal(toggle.getAttribute('aria-expanded'), folded ? 'false' : 'true', url);
     assert.equal(w.document.getElementById('scheduleWidgetBody').hidden, folded, url);
-    if (folded) {
-      assert.equal(toggle.getAttribute('aria-label'), '주요일정 펼치기');
+    assert.equal(toggle.getAttribute('aria-label'), '주요일정 펼치기');
+    if (!url.endsWith('/broadcast')) {
       assert.equal(w.document.querySelector('[data-watchlist-toggle]').getAttribute('aria-expanded'), 'false');
       assert.equal(w.document.getElementById('gwlBody').hidden, true);
     }
     dom.window.close();
   }
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261219-start-folded-v1/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261219-broadcast-folded-v1/);
 });
 
 test('거래대금 widget head reads just "거래대금" on both pages (민재 2026-12-19)', () => {
