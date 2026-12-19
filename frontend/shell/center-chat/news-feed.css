@@ -90,6 +90,8 @@
 
 /* 뉴스 페이지(/) 가운데 위: 탭 대신 "FM NEWS" 한 줄(민재 2026-12-19). 누르면 첫 화면. 방송 페이지 탭은 그대로. */
 .gaemi-news-page .gaemi-center-mode-nav.is-fm-brand { background: transparent !important; padding: 0; }
+/* 좁은 화면의 '탭 3개용 왼쪽 16px 당김'(위 480px 규칙)이 FM NEWS까지 왼쪽으로 밀었다(민재 2026-12-19). FM NEWS는 늘 가운데 칸 정가운데. */
+.gaemi-news-page .gaemi-app-header .gaemi-center-mode-nav.is-fm-brand { left: 50% !important; }
 .gaemi-news-page .gaemi-center-mode-nav .gaemi-center-brand {
   padding: 6px 12px; border-radius: 9999px; background: transparent; color: var(--gtp-text); font-family: inherit;
   font-size: 13px; font-weight: 700; line-height: 20px; letter-spacing: .32em; text-indent: .32em; white-space: nowrap; cursor: pointer;

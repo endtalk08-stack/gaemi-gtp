@@ -69,7 +69,7 @@ test('news page (/) right panel header has no ··· menu and no maximize button
   const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
   assert.match(css, /\.gaemi-news-page #rightPanel \.right-panel-workspace-menu-wrap,\n\.gaemi-news-page #rightPanel \[data-panel-maximize\] \{ display: none !important; \}/);
   assert.ok(!/#rightPanel [^{]*\[onclick="toggleRightPanel\(\)"\][^{]*\{ display: none/.test(css));
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /news-feed\.css\?v=20261219-sector-diamond-v1/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /news-feed\.css\?v=20261219-fm-center-v1/);
 });
 
 test('news page (/) 주요일정 has its X again like the other widgets; a removed widget comes back from the plugin list (민재 2026-12-19)', () => {
@@ -170,4 +170,9 @@ test('widget heads (주요일정·관심종목·거래대금) follow the theme: 
   const theme = readFileSync('frontend/theme/theme.css', 'utf8');
   assert.match(theme, /\.dark \{[^}]*--gtp-surface-2: #202228;/s);
   assert.match(readFileSync('frontend/index.html', 'utf8'), /schedule\.css\?v=20261219-head-theme-v1/);
+});
+
+test('뉴스 페이지 FM NEWS는 좁은 화면에서도 가운데(왼쪽 16px 당김 덮어씀)', () => {
+  const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
+  assert.match(css, /\.gaemi-news-page \.gaemi-app-header \.gaemi-center-mode-nav\.is-fm-brand \{ left: 50% !important; \}/);
 });
