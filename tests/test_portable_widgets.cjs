@@ -173,7 +173,7 @@ test('plugin widgets add to their designated slots without switching away from t
   assert.match(html, /catalog\.js\?v=20261219-left-order-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261219-left-order-v1/);
   assert.match(html, /widget-dock\.js\?v=20261219-broadcast-folded-v1/);
-  assert.match(html, /widget-dock\.css\?v=20261219-market-cards-1-2-v1/);
+  assert.match(html, /widget-dock\.css\?v=20261219-right-market-look-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -1270,7 +1270,8 @@ test('Nasdaq-100 futures widget name and change use the 21px headline size on PC
 
 test('market cards in the left sidebar take the full width with the Bitcoin look (owner 2026-12-15)', () => {
   const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
-  const scope = ':is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]))';
+  // 민재 2026-12-19: the right panel gets the same look (it used to drop the chart).
+  const scope = ':is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]), #rightPanelContent > [data-portable-widget-slot="right"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]))';
   const esc = scope.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   assert.match(css, new RegExp(esc + ' \\{ grid-column: 1 / -1; \\}'), 'left-sidebar market cards span the whole row');
   const card = css.match(new RegExp(esc + ' \\{([^}]*)\\}', 'g'))[1];
@@ -1281,8 +1282,7 @@ test('market cards in the left sidebar take the full width with the Bitcoin look
   assert.match(spark[1], /grid-column: 2/);
   // The center dock rule (PR 777) stays as it was.
   assert.match(css, /\.central-widget-dock__body > \.central-widget-card--kospi:not\(\[data-central-widget-id="us-2y"\]\):not\(\[data-central-widget-id="us-10y"\]\) \{/);
-  // Right-panel market cards other than Bitcoin keep two per row.
-  assert.doesNotMatch(css, /\[data-portable-widget-slot="right"\] > \.central-widget-card--kospi[^{]*\{ grid-column: 1 \/ -1; \}/);
+
 });
 
 test('market card names and changes use the headline size on PC, prices keep theirs (owner 2026-12-16)', () => {
@@ -1290,7 +1290,7 @@ test('market card names and changes use the headline size on PC, prices keep the
   const caption = css.match(/\.central-widget-card__news-caption-title\.hl-roll \{([^}]*)\}/);
   assert.match(caption[1], /font-size: 21px/, 'the headline caption is 21px');
   const block = css.slice(css.indexOf('민재 2026-12-16: on PC, market cards'));
-  for (const scope of ['.central-widget-dock__body > ', '#leftMarketSidebar [data-portable-widget-slot="left"] > ']) {
+  for (const scope of ['.central-widget-dock__body > ', ':is(#leftMarketSidebar [data-portable-widget-slot="left"], #rightPanelContent > [data-portable-widget-slot="right"]) > ']) {
     const esc = scope.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     assert.match(block, new RegExp(esc + '\\.central-widget-card--kospi:not\\(\\[data-central-widget-id="us-2y"\\]\\):not\\(\\[data-central-widget-id="us-10y"\\]\\) \\{\\s*grid-template-rows: 24px 24px 18px;\\s*row-gap: 0;'), scope + ' rows keep the card at 86px');
     const sized = block.match(new RegExp('(' + esc + '[^{]*\\{\\s*font-size: 21px !important;\\s*line-height: 24px !important;\\s*\\})'));
@@ -1301,7 +1301,7 @@ test('market card names and changes use the headline size on PC, prices keep the
   }
   assert.match(block, /^@container central-dock \(min-width: 724px\)/m, 'center dock change is desktop only');
   assert.match(block, /^@media \(min-width: 768px\)/m, 'sidebar change is desktop only');
-  assert.doesNotMatch(block, /portable-widget-slot="right"/, 'right panel unchanged');
+  assert.match(block, /portable-widget-slot="right"/, 'right panel follows the left sidebar (민재 2026-12-19)');
   assert.doesNotMatch(block, /--gtp-quote-size:/, 'shared quote size is not changed');
   assert.doesNotMatch(block, /market-tags\][^{]*\{[^}]*font-size/, 'keyword lines keep their size');
 });

@@ -907,11 +907,12 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
   .central-widget-dock__body > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]) > [data-qqq-reason] { grid-column: 1 / -1; grid-row: 3; margin-top: 0; margin-right: -17px; }
 }
 /* 민재 2026-12-15: every market card moved to the left sidebar (WTI, 금, DXY, QQQ,
-   필라델피아 반도체 and the rest) takes the full sidebar width with the Bitcoin look:
+   필라델피아 반도체 and the rest) takes the full sidebar width with the Bitcoin look.
+   민재 2026-12-19: the right panel gets the same look (it used to drop the chart):
    name and price on the left, chart on the right, keyword line below. US 2-year and
-   10-year yields have no chart and keep two per row. The right panel is unchanged. */
-:is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"])) { grid-column: 1 / -1; }
-:is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"])) {
+   10-year yields have no chart and keep their old look. */
+:is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]), #rightPanelContent > [data-portable-widget-slot="right"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"])) { grid-column: 1 / -1; }
+:is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]), #rightPanelContent > [data-portable-widget-slot="right"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"])) {
   display: grid !important;
   grid-template-columns: minmax(0, 1fr) minmax(0, 36%);
   grid-template-rows: 20px 20px 18px;
@@ -920,11 +921,11 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
   align-content: start;
   padding-right: 28px;
 }
-:is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"])) .central-widget-card__kospi-body { display: contents !important; }
-:is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"])) .central-widget-card__kospi-title { grid-column: 1; grid-row: 1; min-width: 0; padding-right: 0 !important; overflow: hidden; }
-:is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"])) .central-widget-card__kospi-copy { grid-column: 1; grid-row: 2; min-width: 0; }
-:is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"])) .central-widget-card__kospi-market { justify-content: flex-start !important; gap: 8px !important; }
-:is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"])) .central-widget-card__sparkline {
+:is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]), #rightPanelContent > [data-portable-widget-slot="right"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"])) .central-widget-card__kospi-body { display: contents !important; }
+:is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]), #rightPanelContent > [data-portable-widget-slot="right"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"])) .central-widget-card__kospi-title { grid-column: 1; grid-row: 1; min-width: 0; padding-right: 0 !important; overflow: hidden; }
+:is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]), #rightPanelContent > [data-portable-widget-slot="right"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"])) .central-widget-card__kospi-copy { grid-column: 1; grid-row: 2; min-width: 0; }
+:is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]), #rightPanelContent > [data-portable-widget-slot="right"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"])) .central-widget-card__kospi-market { justify-content: flex-start !important; gap: 8px !important; }
+:is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]), #rightPanelContent > [data-portable-widget-slot="right"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"])) .central-widget-card__sparkline {
   display: block !important;
   grid-column: 2;
   grid-row: 1 / 3;
@@ -932,10 +933,10 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
   width: 100%;
   height: 44px;
 }
-:is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"])) .central-widget-card__sparkline polyline { stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-:is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"])) .central-widget-card__sparkline polygon { fill: currentColor; fill-opacity: .16; }
-:is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"])) > [data-market-tags],
-:is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"])) > [data-qqq-reason] { grid-column: 1 / -1; grid-row: 3; margin-top: 0; margin-right: -17px; }
+:is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]), #rightPanelContent > [data-portable-widget-slot="right"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"])) .central-widget-card__sparkline polyline { stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+:is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]), #rightPanelContent > [data-portable-widget-slot="right"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"])) .central-widget-card__sparkline polygon { fill: currentColor; fill-opacity: .16; }
+:is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]), #rightPanelContent > [data-portable-widget-slot="right"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"])) > [data-market-tags],
+:is([data-portable-widget-slot] > .central-widget-card--kospi[data-central-widget-id="btc-usd"], #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]), #rightPanelContent > [data-portable-widget-slot="right"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"])) > [data-qqq-reason] { grid-column: 1 / -1; grid-row: 3; margin-top: 0; margin-right: -17px; }
 
 /* Owner 2026-12-15: every quote card shows its name, price and change at one size
    and weight (--gtp-quote-size / --gtp-quote-weight in theme.css). Keyword lines,
@@ -969,7 +970,7 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
    show their name and change at the headline caption size (21px). Prices keep
    --gtp-quote-size, because a 21px price does not fit beside the chart. Rows grow
    from 20px to 24px with no gap, so the card stays 86px and the keyword line keeps
-   its place. Phones, the right panel and other quote widgets are unchanged. */
+   its place. The right panel follows the left sidebar (민재 2026-12-19). Phones and other quote widgets are unchanged. */
 @container central-dock (min-width: 724px) {
   .central-widget-dock__body > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]) {
     grid-template-rows: 24px 24px 18px;
@@ -986,19 +987,19 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
   .central-widget-dock__body > .central-widget-card--kospi:is([data-central-widget-id="us-2y"], [data-central-widget-id="us-10y"]) > [data-market-tags] { margin-top: 0; }
 }
 @media (min-width: 768px) {
-  #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]) {
+  :is(#leftMarketSidebar [data-portable-widget-slot="left"], #rightPanelContent > [data-portable-widget-slot="right"]) > .central-widget-card--kospi:not([data-central-widget-id="us-2y"]):not([data-central-widget-id="us-10y"]) {
     grid-template-rows: 24px 24px 18px;
     row-gap: 0;
   }
-  #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card.central-widget-card--kospi[data-central-widget-id] .central-widget-card__kospi-title,
-  #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card.central-widget-card--kospi:is([data-central-widget-id="qqq"], [data-central-widget-id="spy"], [data-central-widget-id="dia"]) .central-widget-card__kospi-market-name,
-  #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card.central-widget-card--kospi[data-central-widget-id] .central-widget-card__kospi-change {
+  :is(#leftMarketSidebar [data-portable-widget-slot="left"], #rightPanelContent > [data-portable-widget-slot="right"]) > .central-widget-card.central-widget-card--kospi[data-central-widget-id] .central-widget-card__kospi-title,
+  :is(#leftMarketSidebar [data-portable-widget-slot="left"], #rightPanelContent > [data-portable-widget-slot="right"]) > .central-widget-card.central-widget-card--kospi:is([data-central-widget-id="qqq"], [data-central-widget-id="spy"], [data-central-widget-id="dia"]) .central-widget-card__kospi-market-name,
+  :is(#leftMarketSidebar [data-portable-widget-slot="left"], #rightPanelContent > [data-portable-widget-slot="right"]) > .central-widget-card.central-widget-card--kospi[data-central-widget-id] .central-widget-card__kospi-change {
     font-size: 21px !important;
     line-height: 24px !important;
   }
-  #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card.central-widget-card--kospi[data-central-widget-id] .central-widget-card__kospi-market strong { line-height: 24px !important; }
-  #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:is([data-central-widget-id="us-2y"], [data-central-widget-id="us-10y"]) .central-widget-card__kospi-body,
-  #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi:is([data-central-widget-id="us-2y"], [data-central-widget-id="us-10y"]) > [data-market-tags] { margin-top: 0; }
+  :is(#leftMarketSidebar [data-portable-widget-slot="left"], #rightPanelContent > [data-portable-widget-slot="right"]) > .central-widget-card.central-widget-card--kospi[data-central-widget-id] .central-widget-card__kospi-market strong { line-height: 24px !important; }
+  :is(#leftMarketSidebar [data-portable-widget-slot="left"], #rightPanelContent > [data-portable-widget-slot="right"]) > .central-widget-card--kospi:is([data-central-widget-id="us-2y"], [data-central-widget-id="us-10y"]) .central-widget-card__kospi-body,
+  :is(#leftMarketSidebar [data-portable-widget-slot="left"], #rightPanelContent > [data-portable-widget-slot="right"]) > .central-widget-card--kospi:is([data-central-widget-id="us-2y"], [data-central-widget-id="us-10y"]) > [data-market-tags] { margin-top: 0; }
 }
 
 /* 민재 2026-12-16: on PC the Nasdaq-100 futures widget shows its name and change
