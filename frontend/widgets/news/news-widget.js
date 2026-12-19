@@ -5,8 +5,9 @@
   // 대분류 (always one row) and 소분류 (shown under 종목 / 시장 only).
   const MAIN = ['전체','속보','시장','업종','테마','종목'];
   const SUBS = {
-    // 종목 소분류 in the order things happen: 일정 -> 의견 -> 실적 -> 움직임 -> 수급 -> 회사 소식.
-    '종목': ['일정','투자의견','실적',AI_CATEGORY,'수급','계약','제품','재무','인수합병','법률'],
+    // 종목 소분류 in the order things happen: 일정 -> 의견 -> 실적 -> 기술적 -> 움직임 -> 수급 -> 회사 소식.
+    // 기술적(민재 2026-12-19): 나중 키움 조건검색 기술적 뉴스 자리. 경영: 임원 인사·이사회·CEO 계약·기부 같은 회사 경영 소식.
+    '종목': ['일정','투자의견','실적','기술적',AI_CATEGORY,'수급','계약','제품','재무','인수합병','경영','법률'],
     '시장': ['지수','비트코인','지표','금리','정책','국제','원자재']
   };
   SUBS['전체'] = [...SUBS['종목'], ...SUBS['시장']];   // 전체 lists every 소분류
@@ -1394,7 +1395,7 @@
         ${bodyBroadcastSettingsMarkup()}
       </div>
       ${taxonomyField() ? taxonomyFilterMarkup() : `<div class="gnw-subcategories" role="group" aria-label="세부 분류">
-        ${['종목','시장'].map(name=>[name,SUBS[name],subsOn(name)]).map(([name,group,on])=>`<div class="gnw-subgroup gnw-subgroup--${name==='종목'?'stock':'market'}${on?'':' is-off'}">${group.map((c,i)=>`${name==='종목'&&i===5?'<span class="gnw-subbreak" aria-hidden="true"></span>':''}<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}"${on?'':' disabled'}>${escape(c)}</button>`).join('')}</div>`).join('')}
+        ${['종목','시장'].map(name=>[name,SUBS[name],subsOn(name)]).map(([name,group,on])=>`<div class="gnw-subgroup gnw-subgroup--${name==='종목'?'stock':'market'}${on?'':' is-off'}">${group.map((c,i)=>`${name==='종목'&&i===6?'<span class="gnw-subbreak" aria-hidden="true"></span>':''}<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}"${on?'':' disabled'}>${escape(c)}</button>`).join('')}</div>`).join('')}
       </div>`}
       <div class="gnw-list">
         ${renderAllList()}

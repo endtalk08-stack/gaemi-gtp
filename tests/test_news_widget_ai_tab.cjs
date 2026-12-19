@@ -59,7 +59,7 @@ test('tabs and 소분류 order, and the loader asks for market AI, intros and ma
   assert.deepEqual(tabs, ['전체', '외신', '시장', '섹터', '테마', '종목']);
   const subs = [...root.querySelectorAll('[data-gnw-sub]')].map(b => b.textContent);
   assert.equal(subs[0], '일정');                        // no 전체 chip; 종목 소분류 in time order
-  assert.deepEqual(subs.slice(0, 10), ['일정', '투자의견', '실적', '움직임', '수급', '계약', '제품', '재무', '인수합병', '법률']);
+  assert.deepEqual(subs.slice(0, 12), ['일정', '투자의견', '실적', '기술적', '움직임', '수급', '계약', '제품', '재무', '인수합병', '경영', '법률']);
   // The 120b TOP20 stock analysis (/news/ai/us/top20) was removed on 2026-12-15.
   assert.deepEqual([...new Set(requested)].sort(),
     ['/news/ai/us/market', '/news/ai/us/profiles', '/news/macro/us']);
@@ -1308,7 +1308,7 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   // The same 소분류 block stays on every tab (no jump); only 시장's group is enabled here.
   const subs = [...root.querySelectorAll('[data-gnw-sub]:not([disabled])')].map(b => b.textContent);
   assert.deepEqual(subs, ['지수', '비트코인', '지표', '금리', '정책', '국제', '원자재']);
-  assert.equal(root.querySelectorAll('[data-gnw-sub]').length, 17);
+  assert.equal(root.querySelectorAll('[data-gnw-sub]').length, 19);
   const titles = () => [...root.querySelectorAll('.gnw-item .gnw-title')].map(n => n.textContent);
   assert.deepEqual(titles(), ['연준, FOMC 성명 발표', '2026년 3분기 국내총생산(GDP, 2차 추정치)']);
   root.querySelector('[data-gnw-sub="금리"]').click();
@@ -1317,7 +1317,7 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   assert.equal(titles().length, 2);
   assert.equal(root.querySelector('.gnw-subcategory.is-active'), null);
   root.querySelector('[data-gnw-cat="전체"]').click();
-  assert.equal(root.querySelectorAll('[data-gnw-sub]:not([disabled])').length, 17);   // 전체 enables every 소분류
+  assert.equal(root.querySelectorAll('[data-gnw-sub]:not([disabled])').length, 19);   // 전체 enables every 소분류
   root.querySelector('[data-gnw-sub="지표"]').click();
   assert.deepEqual(titles(), ['2026년 3분기 국내총생산(GDP, 2차 추정치)']);
   root.querySelector('[data-gnw-cat="업종"]').click();
