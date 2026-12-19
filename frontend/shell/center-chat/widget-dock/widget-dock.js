@@ -48,10 +48,10 @@
   function storedJson(key) {
     try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; }
   }
-  // 뉴스 페이지(/)는 위젯 자리를 따로 저장한다(민재 2026-12-19): 거래대금은 처음엔 가운데 Plugin 탭, 주요일정은 오른쪽.
+  // 뉴스 페이지(/)는 위젯 자리를 따로 저장한다(민재 2026-12-19): 거래대금은 처음엔 가운데 Plugin 탭, 주요일정은 왼쪽 메인(관심종목 아래).
   // 끌어서 옮긴 자리는 뉴스 페이지 몫으로만 저장돼서, 같은 브라우저의 방송 페이지(/broadcast) 배치는 그대로다.
   const NEWS_PLACEMENT_KEY = 'gaemiGTP_widget_placements_news_v1';
-  const NEWS_PAGE_DEFAULT = Object.freeze({ 'trading-value': 'center', schedule: 'right' });
+  const NEWS_PAGE_DEFAULT = Object.freeze({ 'trading-value': 'center', schedule: 'left' });
   function onNewsPage() { return window.GaemiGTPPageMode === 'news'; }
   function newsDefault(id) { return onNewsPage() ? NEWS_PAGE_DEFAULT[id] || '' : ''; }
   function placementFor(id) {
@@ -74,14 +74,39 @@
 
   // Kept for callers: show the left widget slot only when it holds a widget.
   function syncLeftTabs() {
-    document.querySelectorAll('#leftMarketSidebar [data-portable-widget-slot="left"]').forEach(slot => {
+    document.querySelectorAll('#leftMarketSidebar [data-portable-widget-slot="left"], #leftSidebarHomeDefault [data-portable-widget-slot="left"]').forEach(slot => {
       const visible = slot.children.length > 0;
       slot.hidden = !visible;
       slot.style.display = visible ? 'flex' : 'none';
     });
   }
 
+  // 뉴스 페이지 왼쪽 자리 = 왼쪽 사이드바 "메인"(관심종목 카드 바로 아래). 실시간 칸은 쓰지 않는다.
+  function ensureNewsLeftSlot() {
+    const sections = document.querySelector('#leftSidebarHomeDefault .left-sidebar-home__sections');
+    if (!sections) return null;
+    let slot = sections.querySelector(':scope > [data-portable-widget-slot="left"]');
+    if (!slot) {
+      slot = document.createElement('div');
+      slot.dataset.portableWidgetSlot = 'left';
+      slot.className = 'gaemi-news-left-slot';
+      slot.style.cssText = 'display:flex;flex-direction:column;gap:8px;min-width:0;flex-shrink:0';
+    }
+    // 관심종목 카드가 있으면 그 바로 아래, 없으면 맨 위(관심종목 카드는 나중에 맨 앞에 붙는다).
+    const watch = document.getElementById('gwlCard');
+    if (watch?.parentElement === sections) {
+      if (watch.nextElementSibling !== slot) watch.after(slot);
+    } else if (sections.firstElementChild !== slot) {
+      sections.prepend(slot);
+    }
+    return slot;
+  }
+
   function ensurePortableSlot(where, id) {
+    if (where === 'left' && onNewsPage()) {
+      const newsSlot = ensureNewsLeftSlot();
+      if (newsSlot) return newsSlot;
+    }
     if (where === 'left' && id === 'industry') {
       const industrySlot = document.getElementById('marketIndustryWidgetSlot');
       if (industrySlot) return industrySlot;
@@ -177,7 +202,13 @@
     // catalog or switch the active center/side panel. Explicit drag-and-drop
     // still uses the normal workspace transitions.
     if (!preserveWorkspace) {
-      if (where === 'left') {
+      if (where === 'left' && onNewsPage()) {
+        // 뉴스 페이지: 저장된 자리를 되살릴 때는 사이드바를 건드리지 않고, 끌어 놓았을 때만 왼쪽 메인을 연다.
+        if (!restoring) {
+          document.body.classList.remove('left-market-open', 'left-context-open', 'left-plugin-open');
+          document.body.classList.add('left-home-open');
+        }
+      } else if (where === 'left') {
         // The gaemiGTP menu embeds the market sidebar inside the home shell.
         // Keep that actual parent open instead of hiding it with the widget inside.
         const market = document.getElementById('leftMarketSidebar');
@@ -357,7 +388,8 @@
   }
 
   function initializeWidgetDragging() {
-    document.getElementById('leftMarketSidebar')?.setAttribute('data-widget-drop-zone', 'left');
+    // 뉴스 페이지는 왼쪽 메인(관심종목 칸)에 놓고, 방송 페이지는 예전처럼 실시간 칸에 놓는다.
+    document.getElementById(onNewsPage() ? 'leftSidebarHomeDefault' : 'leftMarketSidebar')?.setAttribute('data-widget-drop-zone', 'left');
     document.getElementById('mainContent')?.setAttribute('data-widget-drop-zone', 'center');
     document.getElementById('rightPanel')?.setAttribute('data-widget-drop-zone', 'right');
     document.addEventListener('pointerdown', onWidgetPointerDown, true);

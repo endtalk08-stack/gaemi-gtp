@@ -172,7 +172,7 @@ test('plugin widgets add to their designated slots without switching away from t
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /catalog\.js\?v=20261219-news-page-no-news-widget-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
-  assert.match(html, /widget-dock\.js\?v=20261219-news-widget-move-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261219-news-left-main-v1/);
   assert.match(html, /widget-dock\.css\?v=20261219-center-market-two-per-row-any-count-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
   const w = dom.window;
@@ -457,7 +457,7 @@ test('daily TradingView chart hides its top-left legend while preserving chart c
   assert.match(mount, /allow_symbol_change:\s*true/);
   assert.doesNotMatch(mount, /fetch\s*\(|\/market\/nas100-chart-quote/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /widget-dock\.js\?v=20261219-news-widget-move-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261219-news-left-main-v1/);
 });
 
 
@@ -509,7 +509,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   assert.match(marketSidebar, /const rankingVisible = /);
   assert.match(html, /market-sidebar\.css\?v=20261217-industry-navy-down-v1/);
   assert.match(html, /market-sidebar\.js\?v=20261216-industry-treemap-v3/);
-  assert.match(html, /widget-dock\.js\?v=20261219-news-widget-move-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261219-news-left-main-v1/);
   secondDom.window.close();
 });
 
@@ -1383,7 +1383,7 @@ test('center market cards stay two per row on PC whatever the card count', () =>
 
 // 뉴스 페이지(/)와 방송 페이지(/broadcast) 위젯 나누기
 
-const NEWS_PAGE_HTML = '<aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>';
+const NEWS_PAGE_HTML = '<aside id="leftSidebarHome"><div id="leftSidebarHomeDefault"><div class="left-sidebar-home__sections"></div></div></aside><aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>';
 const NEWS_PAGE_STATE_KEY = 'gaemiGTP_central_widget_dock_v1';
 const NEWS_PAGE_PLACEMENT_KEY = 'gaemiGTP_widget_placements_v1';
 
@@ -1529,7 +1529,7 @@ test('news page (/) keeps its own widget places: 거래대금 starts in the cent
   assert.equal(nw.GaemiGTPWidgetDock.getPlacement('trading-value'), 'center');
   assert.equal(nw.document.querySelector('[data-central-widget-id="trading-value"]').parentElement,
     nw.document.getElementById('centralWidgetDockBody'));
-  assert.equal(nw.GaemiGTPWidgetDock.getPlacement('schedule'), 'right');
+  assert.equal(nw.GaemiGTPWidgetDock.getPlacement('schedule'), 'left');
 
   // Moving on the news page sticks on the news page only.
   assert.equal(nw.GaemiGTPWidgetDock.move('trading-value', 'right', { preserveWorkspace: true }), true);
@@ -1563,6 +1563,48 @@ test('news page (/) keeps its own widget places: 거래대금 starts in the cent
   assert.equal(fresh.window.localStorage.getItem(NEWS_PAGE_PLACEMENT_KEY), null);
   assert.equal(JSON.parse(fresh.window.localStorage.getItem(NEWS_KEY))['trading-value'], 'center');
   fresh.window.close();
+});
+
+test('news page (/) left side = sidebar 메인: 주요일정 starts under 관심종목, dragged widgets stack under it, /broadcast keeps the 실시간 slot (민재 2026-12-19)', () => {
+  const saved = { [NEWS_PAGE_STATE_KEY]: JSON.stringify(['trading-value', 'schedule']),
+    gaemiGTP_trading_value_widget_added_v1: 'true' };
+  const news = openNewsPageTest('https://example.test/', saved);
+  const w = news.window;
+  const home = w.document.getElementById('leftSidebarHomeDefault');
+  const sections = home.querySelector('.left-sidebar-home__sections');
+  // 관심종목 카드가 나중에 맨 앞에 붙어도 위젯 자리는 그 바로 아래로 간다.
+  const watch = w.document.createElement('section');
+  watch.id = 'gwlCard';
+  sections.prepend(watch);
+  assert.equal(w.GaemiGTPWidgetDock.getPlacement('schedule'), 'left');
+  const scheduleCard = w.document.querySelector('[data-central-widget-id="schedule"]');
+  const slot = scheduleCard.parentElement;
+  assert.equal(slot.dataset.portableWidgetSlot, 'left');
+  assert.equal(slot.parentElement, sections);
+  assert.equal(home.dataset.widgetDropZone, 'left');
+  assert.equal(w.document.getElementById('leftMarketSidebar').dataset.widgetDropZone, undefined);
+
+  assert.equal(w.GaemiGTPWidgetDock.move('trading-value', 'left'), true);
+  assert.equal(sections.firstElementChild, watch);
+  assert.equal(watch.nextElementSibling, slot);
+  assert.deepEqual(Array.from(slot.children, c => c.dataset.centralWidgetId), ['schedule', 'trading-value']);
+  assert.ok(w.document.body.classList.contains('left-home-open'));
+  assert.equal(slot.hidden, false);
+  w.dispatchEvent(new w.Event('pagehide'));
+  assert.equal(JSON.parse(w.localStorage.getItem('gaemiGTP_widget_placements_news_v1'))['trading-value'], 'left');
+  assert.equal(w.localStorage.getItem(NEWS_PAGE_PLACEMENT_KEY), null);
+
+  // Both moved out: the empty slot hides.
+  w.GaemiGTPWidgetDock.move('trading-value', 'center', { preserveWorkspace: true });
+  w.GaemiGTPWidgetDock.move('schedule', 'right', { preserveWorkspace: true });
+  assert.equal(slot.hidden, true);
+  news.window.close();
+
+  const broadcast = openNewsPageTest('https://example.test/broadcast', broadcastLayout);
+  assert.equal(broadcast.window.document.getElementById('leftMarketSidebar').dataset.widgetDropZone, 'left');
+  assert.equal(broadcast.window.document.getElementById('leftSidebarHomeDefault').dataset.widgetDropZone, undefined);
+  assert.equal(broadcast.window.document.querySelector('[data-central-widget-id="trading-value"]').closest('#leftMarketSidebar') !== null, true);
+  broadcast.window.close();
 });
 
 test('news page (/) 거래대금 and 주요일정 work as before "위젯 모두 펼침": 20 rows + 더보기, and both 접기 buttons (민재 2026-12-19)', () => {
@@ -1788,5 +1830,5 @@ test('news page (/) heading reads "FM NEWS" over "어떤 뉴스를 듣고 싶으
 test('news page (/): dropping a widget in the center opens the Plugin tab (where the widget area is); /broadcast still goes to the chat view', () => {
   const src = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js', 'utf8');
   assert.match(src, /if \(where === 'center'\) \{\s*if \(onNewsPage\(\) && window\.GaemiCenterNews\?\.showNews\) window\.GaemiCenterNews\.showNews\(\);\s*else window\.enterChatWorkspace\?\.\(\);/);
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261219-news-widget-move-v1/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261219-news-left-main-v1/);
 });
