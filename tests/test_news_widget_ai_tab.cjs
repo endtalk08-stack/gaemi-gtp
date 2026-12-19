@@ -37,7 +37,7 @@ async function widget(t, marketSnapshot = snapshot) {
   t.after(() => w.close());   // stop the widget's refresh timer
   const root = w.document.querySelector('[data-gnw-root]');
   root.querySelector('[data-gnw-cat="종목"]').click();
-  root.querySelector('[data-gnw-sub="움직임"]').click();
+  root.querySelector('[data-gnw-sub="왜 올랐어"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
   return { w, requested, root };
 }
@@ -59,7 +59,7 @@ test('tabs and 소분류 order, and the loader asks for market AI, intros and ma
   assert.deepEqual(tabs, ['전체', '외신', '시장', '섹터', '테마', '종목']);
   const subs = [...root.querySelectorAll('[data-gnw-sub]')].map(b => b.textContent);
   assert.equal(subs[0], '일정');                        // no 전체 chip; 종목 소분류 in time order
-  assert.deepEqual(subs.slice(0, 12), ['일정', '투자의견', '실적', '기술적', '움직임', '수급', '계약', '제품', '재무', '인수합병', '경영', '법률']);
+  assert.deepEqual(subs.slice(0, 13), ['일정', '투자의견', '실적', '기술적', '왜 올랐어', '왜 내렸어', '수급', '계약', '제품', '재무', '인수합병', '경영', '법률']);
   // The 120b TOP20 stock analysis (/news/ai/us/top20) was removed on 2026-12-15.
   assert.deepEqual([...new Set(requested)].sort(),
     ['/news/ai/us/market', '/news/ai/us/profiles', '/news/macro/us']);
@@ -1202,7 +1202,7 @@ test('an empty news list is left blank', async (t) => {
   w.GaemiGTPNewsWidget.mount();
   const root = w.document.querySelector('[data-gnw-root]');
   root.querySelector('[data-gnw-cat="종목"]').click();
-  root.querySelector('[data-gnw-sub="움직임"]').click();
+  root.querySelector('[data-gnw-sub="왜 올랐어"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(root.querySelector('.gnw-list').textContent.trim(), '');
   assert.ok(!root.querySelector('.gnw-list').textContent.includes('뉴스'), 'no "뉴스 없음" style message');
@@ -1296,7 +1296,7 @@ test('switching tabs never cuts the list to five articles', async (t) => {
   const root = w.document.querySelector('[data-gnw-root]');
   assert.equal(root.querySelectorAll('.gnw-item').length, 12);
   root.querySelector('[data-gnw-cat="종목"]').click();
-  root.querySelector('[data-gnw-sub="움직임"]').click();
+  root.querySelector('[data-gnw-sub="왜 올랐어"]').click();
   root.querySelector('[data-gnw-cat="전체"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(root.querySelectorAll('.gnw-item').length, 12);
@@ -1308,7 +1308,7 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   // The same 소분류 block stays on every tab (no jump); only 시장's group is enabled here.
   const subs = [...root.querySelectorAll('[data-gnw-sub]:not([disabled])')].map(b => b.textContent);
   assert.deepEqual(subs, ['지수', '왜 올랐어', '왜 내렸어', '가상자산', '지표', '연준', '금리', '트럼프·정책', '국제', '원자재']);
-  assert.equal(root.querySelectorAll('[data-gnw-sub]').length, 22);
+  assert.equal(root.querySelectorAll('[data-gnw-sub]').length, 23);
   const titles = () => [...root.querySelectorAll('.gnw-item .gnw-title')].map(n => n.textContent);
   assert.deepEqual(titles(), ['연준, FOMC 성명 발표', '2026년 3분기 국내총생산(GDP, 2차 추정치)']);
   root.querySelector('[data-gnw-sub="연준"]').click();
@@ -1317,7 +1317,7 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   assert.equal(titles().length, 2);
   assert.equal(root.querySelector('.gnw-subcategory.is-active'), null);
   root.querySelector('[data-gnw-cat="전체"]').click();
-  assert.equal(root.querySelectorAll('[data-gnw-sub]:not([disabled])').length, 22);   // 전체 enables every 소분류
+  assert.equal(root.querySelectorAll('[data-gnw-sub]:not([disabled])').length, 23);   // 전체 enables every 소분류
   root.querySelector('[data-gnw-sub="지표"]').click();
   assert.deepEqual(titles(), ['2026년 3분기 국내총생산(GDP, 2차 추정치)']);
   root.querySelector('[data-gnw-cat="업종"]').click();
@@ -2067,10 +2067,14 @@ test('7:10 마감시황 나스닥·S&P500·다우 go to 왜 올랐어 / 왜 내�
   const { root } = await widget(t, {ok:true,items:[item('nasdaq','나스닥',1.2), item('sp500','S&P500',-0.4), item('dow','다우',0), item('gold','금',2.1)]});
   const shown = asset => Boolean(root.querySelector('[data-gnw-open="ai:market:'+asset+'"]'));
   root.querySelector('[data-gnw-cat="시장"]').click();
-  root.querySelector('[data-gnw-sub="왜 올랐어"]').click();
+  root.querySelector('[data-gnw-sub="왜 올랐어"]:not([disabled])').click();
   assert.ok(shown('nasdaq')); assert.ok(!shown('sp500')); assert.ok(!shown('gold'));
-  root.querySelector('[data-gnw-sub="왜 내렸어"]').click();
+  root.querySelector('[data-gnw-sub="왜 내렸어"]:not([disabled])').click();
   assert.ok(shown('sp500')); assert.ok(!shown('nasdaq'));
   root.querySelector('[data-gnw-sub="지수"]').click();
   assert.ok(shown('dow'), 'no move: stays in 지수'); assert.ok(!shown('nasdaq'));
+  // 종목 tab: its own 왜 올랐어 (empty for now) never lists the market analysis.
+  root.querySelector('[data-gnw-cat="종목"]').click();
+  root.querySelector('[data-gnw-sub="왜 올랐어"]:not([disabled])').click();
+  assert.ok(!shown('nasdaq'));
 });
