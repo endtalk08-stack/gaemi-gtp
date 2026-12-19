@@ -77,10 +77,16 @@
 
 /* 뉴스 페이지(/) Search 첫 화면: 검색창 위 #섹터 동그란 칩(민재 2026-12-19, sector-chips.js).
    칩 글씨 크기는 --gaemi-sector-chip-size 한 곳만 바꾸면 된다(지금 13px). 줄은 4·5·6·5·4, 가운데 정렬. 방송 페이지는 그대로. */
+/* 칩은 제목·검색창 위 빈 공간에 떠 있게(자리를 차지하지 않음): 검색창은 칩이 없을 때처럼 화면 세로 가운데 그대로(민재 2026-12-19).
+   위 공간이 모자라는 좁은 화면에선 칩 칸 높이를 화면 절반에서 머리줄·제목 몫을 뺀 만큼으로 막고, 칩 칸 안에서 위아래로 넘겨 본다. */
+.gaemi-news-page .gaemi-home-center { position: relative; }
 .gaemi-news-page .gaemi-sector-chips {
   --gaemi-sector-chip-size: 13px;
-  display: flex; flex-direction: column; align-items: center; gap: 6px; margin-bottom: 2px;
+  position: absolute; left: 0; right: 0; bottom: calc(100% + 18px);
+  max-height: max(0px, calc(50vh - 190px)); overflow-y: auto; scrollbar-width: none;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
 }
+.gaemi-news-page .gaemi-sector-chips::-webkit-scrollbar { display: none; }
 .gaemi-news-page .gaemi-sector-chips[hidden] { display: none; }
 .gaemi-news-page .gaemi-sector-chips__row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .gaemi-news-page .gaemi-sector-chip {
