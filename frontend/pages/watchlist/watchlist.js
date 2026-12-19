@@ -13,7 +13,7 @@
   function readWatchlist() {
     try {
       const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-      return Array.isArray(stored) ? stored.filter(Boolean) : [];
+      return Array.isArray(stored) ? stored.filter((stock) => stock && keyOf(stock)) : [];
     } catch (_) {
       return [];
     }
@@ -23,20 +23,26 @@
     localStorage.setItem(STORAGE_KEY, JSON.stringify(stocks));
   }
 
-  function removeWatchlistStock(name) {
-    writeWatchlist(readWatchlist().filter((stock) => stock !== name));
+  // 뉴스 페이지 관심종목 위젯(widgets/watchlist)은 같은 저장소에 {symbol, name}으로 저장한다(민재 2026-12-19).
+  // 옛 글자 줄과 함께 읽어서 이름(없으면 종목코드)을 보여 준다. 그대로 쓰면 "[object Object]"로 보였다.
+  const keyOf = (stock) => (typeof stock === 'string' ? stock : String(stock?.symbol || stock?.name || ''));
+  const labelOf = (stock) => (typeof stock === 'string' ? stock : String(stock?.name || stock?.symbol || ''));
+
+  function removeWatchlistStock(key) {
+    writeWatchlist(readWatchlist().filter((stock) => keyOf(stock) !== key));
     render(document.getElementById('leftContextContent'));
+    window.GaemiGTPWatchlistWidget?.refresh?.();
   }
 
   function render(root) {
     if (!root) return;
     const stocks = readWatchlist();
     const stockList = stocks.length
-      ? `<div class="mt-1 space-y-1">${stocks.map((name) => `
+      ? `<div class="mt-1 space-y-1">${stocks.map((stock) => ({ name: labelOf(stock), key: keyOf(stock) })).map(({ name, key }) => `
           <div class="flex items-center gap-2 rounded-lg px-2 py-2 text-[13px] font-semibold text-[#475569] dark:text-[#d4d4d8]">
             <i data-lucide="star" class="h-4 w-4 shrink-0 fill-current text-[#db2777] dark:text-[#e889aa]"></i>
             <button type="button" class="min-w-0 flex-1 truncate text-left" data-watchlist-stock="${escapeHtml(name)}">${escapeHtml(name)}</button>
-            <button type="button" class="shrink-0 rounded p-1 text-[#94a3b8] transition hover:text-[#475569] dark:text-[#71717a] dark:hover:text-white" data-watchlist-remove="${escapeHtml(name)}" aria-label="${escapeHtml(name)} 관심종목 삭제" title="관심종목 삭제">
+            <button type="button" class="shrink-0 rounded p-1 text-[#94a3b8] transition hover:text-[#475569] dark:text-[#71717a] dark:hover:text-white" data-watchlist-remove="${escapeHtml(key)}" aria-label="${escapeHtml(name)} 관심종목 삭제" title="관심종목 삭제">
               <i data-lucide="x" class="h-3.5 w-3.5"></i>
             </button>
           </div>`).join('')}</div>`

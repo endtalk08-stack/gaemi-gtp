@@ -32,6 +32,7 @@
     write(next);
     paintStars();
     render();
+    window.GaemiGTPWatchlist?.refresh?.();  // 왼쪽 "관심종목" 메뉴 목록도 같이
   }
 
   function starFor(symbol, name) {
@@ -171,5 +172,6 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 
-  window.GaemiGTPWatchlist = { read, toggle, has };
+  // 왼쪽 "관심종목" 메뉴(pages/watchlist)의 GaemiGTPWatchlist와 이름이 겹치지 않게 따로 둔다.
+  window.GaemiGTPWatchlistWidget = { read, toggle, has, refresh: () => { paintStars(); render(); } };
 }());

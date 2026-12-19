@@ -113,3 +113,23 @@ test('news page (/) brings 주요일정 back and keeps it (no X, plugin list say
   assert.match(css, /\.gaemi-news-page \[data-schedule-close\] \{ display: none !important; \}/);
   assert.match(readFileSync('frontend/index.html', 'utf8'), /schedule\.css\?v=20261219-schedule-fixed-v1/);
 });
+
+test('관심종목 menu lists the names the 관심종목 widget saved ({symbol, name}) instead of "[object Object]", and × removes them (민재 2026-12-19)', () => {
+  const dom = new JSDOM('<div id="leftContextContent"></div>', { url: 'https://example.test/', runScripts: 'outside-only' });
+  const w = dom.window;
+  w.localStorage.setItem('gaemiGTP_watchlist_v1', JSON.stringify([{ symbol: 'NVDA', name: '엔비디아' }, { symbol: 'TSLA' }, '애플']));
+  w.eval(readFileSync('frontend/pages/watchlist/watchlist.js', 'utf8'));
+  w.GaemiGTPWatchlist.initialize();
+  const root = w.document.getElementById('leftContextContent');
+  const names = Array.from(root.querySelectorAll('[data-watchlist-stock]'), b => b.textContent);
+  assert.deepEqual(names, ['엔비디아', 'TSLA', '애플']);
+  assert.ok(!root.textContent.includes('[object Object]'));
+  root.querySelector('[data-watchlist-remove="NVDA"]').click();
+  assert.deepEqual(JSON.parse(w.localStorage.getItem('gaemiGTP_watchlist_v1')), [{ symbol: 'TSLA' }, '애플']);
+  dom.window.close();
+  const html = readFileSync('frontend/index.html', 'utf8');
+  assert.match(html, /pages\/watchlist\/watchlist\.js\?v=20261219-watchlist-objects-v1/);
+  const widget = readFileSync('frontend/widgets/watchlist/watchlist.js', 'utf8');
+  assert.match(widget, /window\.GaemiGTPWatchlistWidget = \{/);
+  assert.ok(!/window\.GaemiGTPWatchlist = /.test(widget));
+});
