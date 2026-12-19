@@ -1494,7 +1494,7 @@ test('news page (/) narrow header pulls the right icons to the edge; rules apply
   assert.match(narrow, /\.gaemi-news-page \.gaemi-app-header \{ padding-right: 4px; \}/);
   for (const rule of narrow.match(/^\s*\.[^{]+\{/gm)) assert.match(rule.trim(), /^\.gaemi-news-page /);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.css\?v=20261219-hero-prompts-off-v1/);
+  assert.match(html, /news-feed\.css\?v=20261219-widgets-expanded-v1/);
 });
 
 test('news page (/) keeps only 플러그인 and 관심종목 under the search box; /broadcast keeps all five', () => {
@@ -1547,4 +1547,21 @@ test('news page (/) shows 거래대금 in the center Plugin tab without changing
   assert.equal(fresh.window.GaemiGTPWidgetDock.getPlacement('trading-value'), 'center');
   assert.equal(JSON.parse(fresh.window.localStorage.getItem(NEWS_PAGE_PLACEMENT_KEY))['trading-value'], 'left');
   fresh.window.close();
+});
+
+test('news page (/) shows widgets fully expanded: every 거래대금 row, no 접기·더보기 buttons; rules apply only with the news-page mark', () => {
+  const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
+  const block = css.slice(css.indexOf('/* 뉴스 페이지(/): 위젯은 모두 펼친 채로'));
+  assert.match(block, /\.gaemi-news-page \.gtv:not\(\.is-expanded\) #marketRankingList > \.market-stock-row:nth-child\(n\+21\) \{ display: grid; \}/);
+  assert.match(block, /\.gaemi-news-page \.gtv #marketRankingList\[hidden\] \{ display: grid; \}/);
+  for (const sel of ['[data-trading-value-toggle]', '[data-trading-value-more]', '[data-schedule-toggle]']) {
+    assert.ok(block.includes('.gaemi-news-page ' + sel), sel);
+  }
+  assert.match(block, /\{ display: none !important; \}/);
+  for (const rule of block.match(/^\s*\.[^{]+\{/gm)) {
+    for (const part of rule.replace('{', '').split(',')) assert.match(part.trim(), /^\.gaemi-news-page /);
+  }
+  // The broadcast page keeps its own 20-row limit and buttons.
+  const tv = readFileSync('frontend/widgets/trading-value/trading-value.css', 'utf8');
+  assert.match(tv, /\.gtv:not\(\.is-expanded\) #marketRankingList > \.market-stock-row:nth-child\(n\+21\) \{ display: none; \}/);
 });
