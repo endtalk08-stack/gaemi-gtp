@@ -2021,3 +2021,35 @@ test('말하는 개미롱: rises above the caption center while the broadcast re
     assert.ok(require('node:fs').statSync(`frontend/character/talk/mouth_${mouth}.webp`).size > 0);
   }
 });
+
+test('News page on a phone: the reading caption sits right above the visible search box as a bubble; elsewhere it stays the bottom band', async (t) => {
+  const { w } = await widget(t);
+  const api = w.GaemiGTPNewsWidget;
+  const item = { id: 'wire:mobile-caption', source: 'FinancialJuice', category: '속보', rule_category: '',
+    title: '파월', summary: '', keyword: '파월, 금리 인하 서두르지 않아', issues: ['파월, 금리 인하 서두르지 않아'],
+    published_at: '2026-12-06T05:20:00Z' };
+  const caption = () => w.document.querySelector('[data-gnw-onair-caption]');
+  let narrow = true;
+  w.matchMedia = () => ({ matches: narrow });
+  const main = w.document.createElement('main'); main.id = 'mainContent';
+  const bottom = w.document.createElement('div'); bottom.className = 'gaemi-chat-bottom';
+  main.appendChild(bottom); w.document.body.appendChild(main);
+  Object.defineProperty(bottom, 'offsetParent', { get: () => w.document.body });
+  bottom.getBoundingClientRect = () => ({ top: w.innerHeight - 100, height: 100 });
+
+  api.showChatCaption(item);
+  assert.equal(caption().style.getPropertyValue('--gaemi-caption-bottom'), '', 'broadcast page: no bubble position');
+
+  w.document.documentElement.classList.add('gaemi-news-page');
+  api.showChatCaption(item);
+  assert.equal(caption().style.getPropertyValue('--gaemi-caption-bottom'), '112px', '12px above the search box');
+
+  caption().style.removeProperty('--gaemi-caption-bottom');
+  narrow = false;
+  api.showChatCaption(item);
+  assert.equal(caption().style.getPropertyValue('--gaemi-caption-bottom'), '', 'wide screen: bottom band as before');
+
+  const css = require('node:fs').readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
+  assert.match(css, /@media \(max-width: 480px\) \{\n  \.gaemi-news-page \.gnw-onair-caption \{/);
+  assert.match(css, /-webkit-line-clamp: 2;/);
+});

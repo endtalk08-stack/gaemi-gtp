@@ -69,7 +69,7 @@ test('news page (/) right panel header has no ··· menu and no maximize button
   const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
   assert.match(css, /\.gaemi-news-page #rightPanel \.right-panel-workspace-menu-wrap,\n\.gaemi-news-page #rightPanel \[data-panel-maximize\] \{ display: none !important; \}/);
   assert.ok(!/#rightPanel [^{]*\[onclick="toggleRightPanel\(\)"\][^{]*\{ display: none/.test(css));
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /news-feed\.css\?v=20261219-fm-center-v1/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /news-feed\.css\?v=20261219-mobile-caption-v1/);
 });
 
 test('news page (/) 주요일정 has its X again like the other widgets; a removed widget comes back from the plugin list (민재 2026-12-19)', () => {
