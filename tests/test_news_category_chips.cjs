@@ -128,7 +128,7 @@ test('관심종목 menu lists the names the 관심종목 widget saved ({symbol, 
   assert.deepEqual(JSON.parse(w.localStorage.getItem('gaemiGTP_watchlist_v1')), [{ symbol: 'TSLA' }, '애플']);
   dom.window.close();
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /pages\/watchlist\/watchlist\.js\?v=20261219-watchlist-objects-v1/);
+  assert.match(html, /pages\/watchlist\/watchlist\.js\?v=20261219-watchlist-menu-v1/);
   const widget = readFileSync('frontend/widgets/watchlist/watchlist.js', 'utf8');
   assert.match(widget, /window\.GaemiGTPWatchlistWidget = \{/);
   assert.ok(!/window\.GaemiGTPWatchlist = /.test(widget));

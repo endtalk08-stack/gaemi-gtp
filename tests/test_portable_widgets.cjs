@@ -1612,10 +1612,24 @@ test('news page (/) left side = sidebar 메인: 주요일정 starts under 관심
   broadcast.window.close();
 });
 
-test('news page (/) leaves an 8px gap between 관심종목 and the widgets under it (민재 2026-12-19)', () => {
+test('news page (/) 관심종목 widget lives in the 관심종목 menu only; the 일정 menu keeps just its widgets (민재 2026-12-19)', async () => {
+  const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url: 'https://example.test/', runScripts: 'outside-only' });
+  const w = dom.window;
+  w.localStorage.setItem('gaemiGTP_watchlist_v1', JSON.stringify([{ symbol: 'NVDA', name: '엔비디아' }]));
+  w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
+  w.eval(readFileSync('frontend/pages/watchlist/watchlist.js', 'utf8'));
+  w.eval(readFileSync('frontend/widgets/watchlist/watchlist.js', 'utf8'));
+  if (w.document.readyState === 'loading') await new Promise(resolve => w.addEventListener('DOMContentLoaded', resolve));
+  const card = w.document.getElementById('gwlCard');
+  assert.equal(card.parentElement.id, 'leftContextContent');
+  assert.equal(w.document.querySelector('#leftSidebarHomeDefault #gwlCard'), null);
+  w.GaemiGTPWatchlist.refresh();
+  assert.equal(w.document.getElementById('gwlCard'), card, 'the old 관심종목 list does not draw over the widget on the news page');
+  assert.equal(card.querySelector('.gwl-name').textContent, '엔비디아');
+  dom.window.close();
   const css = readFileSync('frontend/widgets/watchlist/watchlist.css', 'utf8');
-  assert.match(css, /#gwlCard \+ \[data-portable-widget-slot="left"\] \{ margin-top: 8px; \}/);
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /watchlist\.css\?v=20261219-watchlist-gap-v1/);
+  assert.ok(!css.includes('#gwlCard + [data-portable-widget-slot="left"]'));
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /watchlist\.css\?v=20261219-watchlist-menu-v1/);
 });
 
 test('news page (/) 거래대금 and 주요일정 work as before "위젯 모두 펼침": 20 rows + 더보기, and both 접기 buttons (민재 2026-12-19)', () => {
@@ -1723,6 +1737,7 @@ test('news page (/) left sidebar holds only the 관심종목 widget; ☆ on a �
   assert.equal(card.querySelector('.gtv-head__title').textContent, '관심종목');
   assert.ok(card.querySelector('[data-watchlist-toggle]'));
   assert.ok(w.document.documentElement.classList.contains('gaemi-watchlist-on'));
+  assert.equal(card.parentElement.id, 'leftContextContent');
   assert.equal(card.querySelector('.gwl-empty').hidden, false);
 
   const star = list.querySelector('[data-watch-star="NVDA"]');

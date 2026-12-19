@@ -90,9 +90,10 @@
   }
 
   // 오른쪽 위젯(주요일정·거래대금)과 같은 머리줄: 이름 + 접기/펼치기.
+  // 자리는 왼쪽 "관심종목" 메뉴(옛 목록 자리)만이다. "일정" 메뉴에는 주요일정만 둔다(민재 2026-12-19).
   function buildCard() {
-    const sections = document.querySelector('#leftSidebarHomeDefault .left-sidebar-home__sections');
-    if (!sections || document.getElementById('gwlCard')) return;
+    const host = document.getElementById('leftContextContent');
+    if (!host || document.getElementById('gwlCard')) return;
     const card = document.createElement('section');
     card.id = 'gwlCard';
     card.className = 'gwl-card';
@@ -101,7 +102,7 @@
       + '<button type="button" class="gtv-head__button" data-watchlist-toggle aria-expanded="true" aria-controls="gwlBody"'
       + ' aria-label="관심종목 접기" title="관심종목 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button></div>'
       + '<div id="gwlBody"><div class="gwl-list"></div><p class="gwl-empty">거래대금에서 ☆를 누르면 여기에 모여요</p></div>';
-    sections.prepend(card);
+    host.replaceChildren(card);
   }
   document.addEventListener('click', event => {
     const button = event.target.closest?.('[data-watchlist-toggle]');
