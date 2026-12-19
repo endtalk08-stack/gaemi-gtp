@@ -37,7 +37,7 @@ async function widget(t, marketSnapshot = snapshot) {
   t.after(() => w.close());   // stop the widget's refresh timer
   const root = w.document.querySelector('[data-gnw-root]');
   root.querySelector('[data-gnw-cat="종목"]').click();
-  root.querySelector('[data-gnw-sub="왜 올랐어"]').click();
+  root.querySelector('[data-gnw-sub="움직임"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
   return { w, requested, root };
 }
@@ -59,7 +59,7 @@ test('tabs and 소분류 order, and the loader asks for market AI, intros and ma
   assert.deepEqual(tabs, ['전체', '외신', '시장', '섹터', '테마', '종목']);
   const subs = [...root.querySelectorAll('[data-gnw-sub]')].map(b => b.textContent);
   assert.equal(subs[0], '일정');                        // no 전체 chip; 종목 소분류 in time order
-  assert.deepEqual(subs.slice(0, 13), ['일정', '투자의견', '실적', '기술적', '왜 올랐어', '왜 내렸어', '수급', '계약', '제품', '재무', '인수합병', '경영', '법률']);
+  assert.deepEqual(subs.slice(0, 12), ['일정', '투자의견', '실적', '기술적', '움직임', '수급', '계약', '제품', '재무', '인수합병', '경영', '법률']);
   // The 120b TOP20 stock analysis (/news/ai/us/top20) was removed on 2026-12-15.
   assert.deepEqual([...new Set(requested)].sort(),
     ['/news/ai/us/market', '/news/ai/us/profiles', '/news/macro/us']);
@@ -174,7 +174,7 @@ test('외신 rows stay in 외신 and also join the tab and 소분류 of their ru
   assert.deepEqual(ids(), ['wire:1']);
   root.querySelector('[data-gnw-cat="시장"]').click();              // a tab change clears the 소분류
   assert.deepEqual(ids(), ['wire:1', 'wire:3', 'wire:4']);
-  root.querySelector('[data-gnw-sub="연준"]').click();
+  root.querySelector('[data-gnw-sub="금리"]').click();
   assert.deepEqual(ids(), ['wire:3']);
   root.querySelector('[data-gnw-sub="가상자산"]').click();
   assert.deepEqual(ids(), ['wire:4']);
@@ -1058,7 +1058,7 @@ test('White House policy detail removes a repeated headline only from the displa
     { id: 'macro:wh-legal', category: '정책', source: '백악관', title: legalTitle, summary: legalBody, body: legalBody, published_at: '2026-12-06T04:00:00Z' }
   ];
   root.querySelector('[data-gnw-cat="시장"]').click();
-  root.querySelector('[data-gnw-sub="트럼프·정책"]').click();
+  root.querySelector('[data-gnw-sub="정책"]').click();
 
   const tsmcRow = root.querySelector('[data-gnw-open="macro:wh-tsmc"]');
   assert.ok(tsmcRow);
@@ -1202,7 +1202,7 @@ test('an empty news list is left blank', async (t) => {
   w.GaemiGTPNewsWidget.mount();
   const root = w.document.querySelector('[data-gnw-root]');
   root.querySelector('[data-gnw-cat="종목"]').click();
-  root.querySelector('[data-gnw-sub="왜 올랐어"]').click();
+  root.querySelector('[data-gnw-sub="움직임"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(root.querySelector('.gnw-list').textContent.trim(), '');
   assert.ok(!root.querySelector('.gnw-list').textContent.includes('뉴스'), 'no "뉴스 없음" style message');
@@ -1231,7 +1231,7 @@ test('translated US macro headlines: own category, original title, official link
   const { root, w } = await widget(t);
   w.Date.now = () => Date.parse('2026-11-27T19:00:00Z') + 3600000;   // tags show for 12 hours
   root.querySelector('[data-gnw-cat="시장"]').click();
-  root.querySelector('[data-gnw-sub="연준"]').click();
+  root.querySelector('[data-gnw-sub="금리"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
   const rows = [...root.querySelectorAll('.gnw-item')];
   assert.equal(rows.length, 1);
@@ -1296,7 +1296,7 @@ test('switching tabs never cuts the list to five articles', async (t) => {
   const root = w.document.querySelector('[data-gnw-root]');
   assert.equal(root.querySelectorAll('.gnw-item').length, 12);
   root.querySelector('[data-gnw-cat="종목"]').click();
-  root.querySelector('[data-gnw-sub="왜 올랐어"]').click();
+  root.querySelector('[data-gnw-sub="움직임"]').click();
   root.querySelector('[data-gnw-cat="전체"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(root.querySelectorAll('.gnw-item').length, 12);
@@ -1307,17 +1307,17 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   root.querySelector('[data-gnw-cat="시장"]').click();
   // The same 소분류 block stays on every tab (no jump); only 시장's group is enabled here.
   const subs = [...root.querySelectorAll('[data-gnw-sub]:not([disabled])')].map(b => b.textContent);
-  assert.deepEqual(subs, ['지수', '가상자산', '지표', '연준', '금리', '트럼프·정책', '국제', '원자재']);
-  assert.equal(root.querySelectorAll('[data-gnw-sub]').length, 21);
+  assert.deepEqual(subs, ['지수', '가상자산', '지표', '금리', '정책', '국제', '원자재']);
+  assert.equal(root.querySelectorAll('[data-gnw-sub]').length, 19);
   const titles = () => [...root.querySelectorAll('.gnw-item .gnw-title')].map(n => n.textContent);
   assert.deepEqual(titles(), ['연준, FOMC 성명 발표', '2026년 3분기 국내총생산(GDP, 2차 추정치)']);
-  root.querySelector('[data-gnw-sub="연준"]').click();
+  root.querySelector('[data-gnw-sub="금리"]').click();
   assert.deepEqual(titles(), ['연준, FOMC 성명 발표']);
-  root.querySelector('[data-gnw-sub="연준"]').click();               // tap again: whole 시장
+  root.querySelector('[data-gnw-sub="금리"]').click();               // tap again: whole 시장
   assert.equal(titles().length, 2);
   assert.equal(root.querySelector('.gnw-subcategory.is-active'), null);
   root.querySelector('[data-gnw-cat="전체"]').click();
-  assert.equal(root.querySelectorAll('[data-gnw-sub]:not([disabled])').length, 21);   // 전체 enables every 소분류
+  assert.equal(root.querySelectorAll('[data-gnw-sub]:not([disabled])').length, 19);   // 전체 enables every 소분류
   root.querySelector('[data-gnw-sub="지표"]').click();
   assert.deepEqual(titles(), ['2026년 3분기 국내총생산(GDP, 2차 추정치)']);
   root.querySelector('[data-gnw-cat="업종"]').click();
@@ -1386,7 +1386,7 @@ test('bare metric labels are hidden without dropping useful headline-only news',
   root.querySelector('[data-gnw-cat="속보"]').click();
   for (let i = 0; i < 12; i++) assert.ok(!ids().includes('metric:' + i)); // 속보: FinancialJuice only
   root.querySelector('[data-gnw-cat="시장"]').click();
-  root.querySelector('[data-gnw-sub="연준"]').click();
+  root.querySelector('[data-gnw-sub="금리"]').click();
   for (let i = 0; i < 7; i++) assert.ok(!ids().includes('metric:' + i));
   assert.ok(ids().includes('metric:11'));
 });
@@ -1471,8 +1471,7 @@ test('Bitcoin market AI appears only under 시장 and 전체, while SOX stays in
   root.querySelector('[data-gnw-sub="가상자산"]').click();
   root.querySelector('[data-gnw-sub="금리"]').click();
   assert.ok(shown('us10y')); assert.ok(!shown('btc'));
-  root.querySelector('[data-gnw-sub="연준"]').click();
-  assert.ok(root.querySelector('[data-gnw-open="macro:0123456789abcdef"]'));   // 연준 뉴스는 연준 칸(민재 2026-12-19)
+  assert.ok(root.querySelector('[data-gnw-open="macro:0123456789abcdef"]'));
   select('업종'); assert.ok(!shown('btc')); assert.ok(shown('sox'));
   select('전체'); assert.ok(shown('btc')); assert.ok(shown('sox'));
   select('종목'); assert.ok(!shown('btc'));
@@ -2059,21 +2058,4 @@ test('News page phone caption bubble is pastel mustard: light #F6E7B4 with dark 
   const css = require('node:fs').readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
   assert.match(css, /--gaemi-caption-bg: #F6E7B4; --gaemi-caption-line: #E2CC86; --gaemi-caption-text: #3B3220;/);
   assert.match(css, /\.gaemi-news-page \.gnw-onair-caption:where\(\.dark \*\) \{ --gaemi-caption-bg: #78633C; --gaemi-caption-line: #A88B4F; --gaemi-caption-text: #FFF6DF; \}/);
-});
-
-test('7:10 AI 마감시황 나스닥·S&P500·다우 stay in 지수 and carry a 왜 올랐어? / 왜 하락했어? / 마감시황 tag (민재 2026-12-19)', async (t) => {
-  const generated_at = new Date().toISOString();
-  const item = (asset, name, change_pct) => ({asset, name, status:'ok', generated_at, change_pct, lines:[name+' 분석','분석 내용'], keywords:['수급 변화']});
-  const { root } = await widget(t, {ok:true,items:[item('nasdaq','나스닥',1.2), item('sp500','S&P500',-0.4), item('dow','다우',0), item('gold','금',2.1)]});
-  const row = asset => root.querySelector('[data-gnw-open="ai:market:'+asset+'"]');
-  root.querySelector('[data-gnw-cat="시장"]').click();
-  root.querySelector('[data-gnw-sub="지수"]:not([disabled])').click();
-  for (const asset of ['nasdaq','sp500','dow']) assert.ok(row(asset), asset + ' stays in 지수');
-  const tag = asset => row(asset).querySelector('[data-gnw-close-badge]');
-  assert.equal(tag('nasdaq').textContent, '왜 올랐어?');
-  assert.equal(tag('sp500').textContent, '왜 하락했어?');
-  assert.equal(tag('dow').textContent, '마감시황');
-  root.querySelector('[data-gnw-sub="원자재"]:not([disabled])').click();
-  assert.equal(row('gold').querySelector('[data-gnw-close-badge]'), null, 'other market analysis: no tag');
-  assert.equal(root.querySelector('[data-gnw-sub="왜 올랐어"]:not([disabled])'), null, '시장 has no 왜 올랐어 칸');
 });

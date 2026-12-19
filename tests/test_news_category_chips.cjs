@@ -49,7 +49,7 @@ test('news categories follow the news widget tabs exactly: wire news = 외신 (+
   w.fetch = async () => ({ ok: false, json: async () => ({}) });
   w.eval(readFileSync('frontend/widgets/news/news-widget.js', 'utf8'));
   const of = item => Array.from(w.GaemiGTPNewsWidget.categoriesOf(item)).sort();
-  assert.deepEqual(of({ source: 'FinancialJuice', rule_category: '연준' }), ['연준', '시장', '외신', '전체'].sort());
+  assert.deepEqual(of({ source: 'FinancialJuice', rule_category: '연준' }), ['금리', '시장', '외신', '전체'].sort());
   assert.deepEqual(of({ source: 'FinancialJuice' }), ['외신', '전체'].sort());
   assert.deepEqual(of({ source: '개미지티피', category: '실적' }), ['실적', '전체', '종목'].sort());
   assert.deepEqual(of({ source: '개미지티피', category: '경제지표' }), ['시장', '전체', '지표'].sort());
@@ -181,5 +181,5 @@ test('종목 소분류 기술적(실적 옆)·경영 칸, 경영 알파카 기�
   const fn = readFileSync('functions/news/macro/us.js', 'utf8');
   assert.match(fn, /ALPACA_CATEGORIES = new Set\(\[[^\]]*'경영'/);
   const src = readFileSync('frontend/widgets/news/news-widget.js', 'utf8');
-  assert.match(src, /'종목': \['일정','투자의견','실적','기술적','왜 올랐어','왜 내렸어','수급','계약','제품','재무','인수합병','경영','법률'\]/);
+  assert.match(src, /'종목': \['일정','투자의견','실적','기술적',AI_CATEGORY,'수급','계약','제품','재무','인수합병','경영','법률'\]/);
 });
