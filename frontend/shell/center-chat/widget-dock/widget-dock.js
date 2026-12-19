@@ -34,7 +34,7 @@
 
   function readPlacements() {
     try {
-      const value = JSON.parse(localStorage.getItem(PLACEMENT_KEY) || '{}');
+      const value = JSON.parse(localStorage.getItem(onNewsPage() ? NEWS_PLACEMENT_KEY : PLACEMENT_KEY) || '{}');
       if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
       return Object.fromEntries(Object.entries(value).filter(([id, where]) =>
         catalog()[id] && ['left', 'center', 'right'].includes(where)));
@@ -48,26 +48,25 @@
   function storedJson(key) {
     try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; }
   }
-  // 뉴스 페이지(/)에서는 거래대금을 늘 가운데 Plugin 탭에 둔다(민재 2026-12-19).
-  // 저장된 자리는 바꾸지 않아서, 같은 브라우저의 방송 페이지(/broadcast) 배치는 그대로다.
-  const NEWS_PAGE_PLACEMENT = Object.freeze({ 'trading-value': 'center' });
-  function newsPagePlacement(id) {
-    return window.GaemiGTPPageMode === 'news' ? NEWS_PAGE_PLACEMENT[id] || '' : '';
-  }
+  // 뉴스 페이지(/)는 위젯 자리를 따로 저장한다(민재 2026-12-19): 거래대금은 처음엔 가운데 Plugin 탭, 주요일정은 오른쪽.
+  // 끌어서 옮긴 자리는 뉴스 페이지 몫으로만 저장돼서, 같은 브라우저의 방송 페이지(/broadcast) 배치는 그대로다.
+  const NEWS_PLACEMENT_KEY = 'gaemiGTP_widget_placements_news_v1';
+  const NEWS_PAGE_DEFAULT = Object.freeze({ 'trading-value': 'center', schedule: 'right' });
+  function onNewsPage() { return window.GaemiGTPPageMode === 'news'; }
+  function newsDefault(id) { return onNewsPage() ? NEWS_PAGE_DEFAULT[id] || '' : ''; }
   function placementFor(id) {
-    return newsPagePlacement(id) || placements.get(id) || 'center';
+    return placements.get(id) || newsDefault(id) || 'center';
   }
   function savePlacements() {
     try {
+      if (onNewsPage()) {
+        localStorage.setItem(NEWS_PLACEMENT_KEY, JSON.stringify(Object.fromEntries(placements)));
+        return;
+      }
       const stored = storedJson(PLACEMENT_KEY);
       const storedMap = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
       const hidden = Object.entries(storedMap).filter(([id]) => isHiddenHere(id) && !placements.has(id));
       const next = { ...Object.fromEntries(hidden), ...Object.fromEntries(placements) };
-      for (const id of Object.keys(next)) {
-        if (!newsPagePlacement(id)) continue;
-        const kept = storedMap[id] || (window.GaemiGTPWidgetCatalogAll || {})[id]?.defaultPlacement;
-        if (['left', 'center', 'right'].includes(kept)) next[id] = kept;
-      }
       localStorage.setItem(PLACEMENT_KEY, JSON.stringify(next));
       localStorage.removeItem(LEFT_TAB_KEY);
     } catch (_) {}
@@ -346,7 +345,11 @@
           ? document.elementFromPoint?.(event.clientX, event.clientY)?.closest?.('[data-central-widget-id]') : null;
         const beforeId = hovered?.dataset.centralWidgetId;
         if (beforeId !== current.id) moveWidget(current.id, where, { beforeId });
-        if (where === 'center') window.enterChatWorkspace?.();
+        // 가운데로 옮기면: 뉴스 페이지는 위젯 칸이 있는 Plugin 탭을 열고, 방송 페이지는 예전처럼 채팅 화면으로.
+        if (where === 'center') {
+          if (onNewsPage() && window.GaemiCenterNews?.showNews) window.GaemiCenterNews.showNews();
+          else window.enterChatWorkspace?.();
+        }
       }
       event.preventDefault();
     }
@@ -1277,8 +1280,8 @@
     if (id === 'daily-chart') {
       placements.set(id, 'right');
     } else if (!placements.has(id)) {
-      const initial = ['left', 'center', 'right'].includes(meta.defaultPlacement)
-        ? meta.defaultPlacement : (id === 'schedule' ? 'right' : 'center');
+      const initial = newsDefault(id) || (['left', 'center', 'right'].includes(meta.defaultPlacement)
+        ? meta.defaultPlacement : (id === 'schedule' ? 'right' : 'center'));
       placements.set(id, initial);
     }
     savePlacements();
@@ -1332,7 +1335,7 @@
         }
         if (!activeIds.includes('trading-value')) {
           activeIds.push('trading-value');
-          placements.set('trading-value', 'left');
+          placements.set('trading-value', newsDefault('trading-value') || 'left');
         }
         localStorage.setItem(TRADING_VALUE_MIGRATION_KEY, 'true');
         savePlacements();
