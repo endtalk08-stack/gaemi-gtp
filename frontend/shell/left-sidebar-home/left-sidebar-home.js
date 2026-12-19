@@ -199,7 +199,7 @@
       market: window.GaemiGTPPageMode === 'news' ? '거래대금' : 'LIVE',
       context: '관심종목',
       plugin: '플러그인'
-    })[section] || 'gaemiGTP';
+    })[section] || (window.GaemiGTPPageMode === 'news' ? '일정' : 'gaemiGTP'); // 뉴스 페이지 메인 = 일정(민재 2026-12-19)
     if (title) title.textContent = sectionTitle;
     const menuToggle = document.querySelector('[data-left-sidebar-home-menu-toggle]');
     if (menuToggle) {
