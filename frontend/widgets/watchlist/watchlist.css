@@ -1,4 +1,4 @@
-/* 관심종목 (뉴스 페이지 / 만, 민재 2026-12-19). 관심종목 위젯은 왼쪽 "관심종목" 메뉴에 있다.
+/* 관심종목 (뉴스 페이지 / 만, 민재 2026-12-19). 관심종목 위젯은 왼쪽 "일정" 메뉴에 주요일정·거래대금 다음으로 놓인다.
    "일정" 메뉴(왼쪽 첫 화면)의 원래 칸(프로젝트·플러그인·관심종목·최근)은 뉴스 페이지에서 숨긴다(최근 검색 기록 자체는 지우지 않음). 방송 페이지는 그대로. */
 .gaemi-watchlist-on #leftSidebarHomeDefault .left-sidebar-home__section { display: none !important; }
 .gwl-card { min-width: 0; color: var(--gtp-text); }

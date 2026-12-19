@@ -51,10 +51,12 @@
   // 뉴스 페이지(/)는 위젯 자리를 따로 저장한다(민재 2026-12-19): 주요일정·거래대금 모두 처음엔 왼쪽 메인(관심종목 아래). 가운데 칸은 없다.
   // 끌어서 옮긴 자리는 뉴스 페이지 몫으로만 저장돼서, 같은 브라우저의 방송 페이지(/broadcast) 배치는 그대로다.
   const NEWS_PLACEMENT_KEY = 'gaemiGTP_widget_placements_news_v1';
-  const NEWS_PAGE_DEFAULT = Object.freeze({ 'trading-value': 'left', schedule: 'left' });
+  const NEWS_PAGE_DEFAULT = Object.freeze({ schedule: 'left', 'trading-value': 'left', watchlist: 'left' });
   function onNewsPage() { return window.GaemiGTPPageMode === 'news'; }
-  const NEWS_PAGE_FIXED = Object.freeze(['schedule']);
-  const NEWS_RESTORE_KEY = 'gaemiGTP_news_widgets_restored_v1';
+  // 왼쪽 "일정" 메뉴의 기본 순서(민재 2026-12-19). 나중에 시장정보·섹터테마·인기종목 위젯이 생기면 이 줄에 끼워 넣는다
+  // (계획 순서: 주요일정·시장정보·거래대금·섹터테마·인기종목). 바꾼 순서를 한 번 적용하려면 키 끝 번호를 올린다.
+  const NEWS_PAGE_ORDER = Object.freeze(['schedule', 'trading-value', 'watchlist']);
+  const NEWS_LAYOUT_KEY = 'gaemiGTP_news_layout_v2';
   function newsDefault(id) { return onNewsPage() ? NEWS_PAGE_DEFAULT[id] || '' : ''; }
   function placementFor(id) {
     return placements.get(id) || newsDefault(id) || 'center';
@@ -83,7 +85,7 @@
     });
   }
 
-  // 뉴스 페이지 왼쪽 자리 = 왼쪽 사이드바 "메인"(관심종목 카드 바로 아래). 실시간 칸은 쓰지 않는다.
+  // 뉴스 페이지 왼쪽 자리 = 왼쪽 사이드바 "일정" 메뉴(옛 메인). 실시간 칸은 쓰지 않는다.
   function ensureNewsLeftSlot() {
     const sections = document.querySelector('#leftSidebarHomeDefault .left-sidebar-home__sections');
     if (!sections) return null;
@@ -94,13 +96,8 @@
       slot.className = 'gaemi-news-left-slot';
       slot.style.cssText = 'display:flex;flex-direction:column;gap:8px;min-width:0;flex-shrink:0';
     }
-    // 관심종목 카드가 있으면 그 바로 아래, 없으면 맨 위(관심종목 카드는 나중에 맨 앞에 붙는다).
-    const watch = document.getElementById('gwlCard');
-    if (watch?.parentElement === sections) {
-      if (watch.nextElementSibling !== slot) watch.after(slot);
-    } else if (sections.firstElementChild !== slot) {
-      sections.prepend(slot);
-    }
+    // 위젯 칸은 "일정" 메뉴 맨 위(관심종목도 이 칸 안의 위젯이다).
+    if (sections.firstElementChild !== slot) sections.prepend(slot);
     return slot;
   }
 
@@ -898,6 +895,17 @@
           <section id="newsWidgetBody" class="gnw-root" data-gnw-root aria-label="뉴스 검색과 목록"></section>
         </article>`;
       }
+      if (id === 'watchlist') {
+        // 관심종목(뉴스 페이지만): 주요일정과 같은 머리줄(이름 · 접기 · 닫기). 몸통은 widgets/watchlist/watchlist.js가 채운다.
+        return `<article class="central-widget-card central-widget-card--watchlist gwl-card" id="gwlCard" data-central-widget-id="watchlist" aria-label="관심종목 위젯">
+          <div class="gsc-head">
+            <span class="gsc-head__title">관심종목</span>
+            <button type="button" class="gsc-head__button" data-watchlist-toggle aria-expanded="true" aria-controls="gwlBody" aria-label="관심종목 접기" title="관심종목 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+            <button type="button" class="gsc-head__button" data-watchlist-close onclick="window.GaemiGTPWidgetDock.remove('watchlist')" aria-label="관심종목 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+          </div>
+          <div id="gwlBody"><div class="gwl-list"></div><p class="gwl-empty">거래대금에서 ☆를 누르면 여기에 모여요</p></div>
+        </article>`;
+      }
       if (id === 'schedule') {
         return `<article class="central-widget-card central-widget-card--schedule" data-central-widget-id="schedule" aria-label="주요일정 위젯">
           <div class="gsc-head">
@@ -1063,6 +1071,7 @@
     window.GaemiGTPIndustryWidget?.mount?.();
     window.GaemiGTPTradingValueWidget?.mount?.();
     if (activeIds.includes('schedule')) window.GaemiGTPSchedule?.render?.();
+    if (activeIds.includes('watchlist')) window.GaemiGTPWatchlistWidget?.refresh?.();
     window.dispatchEvent(new CustomEvent('gaemi:widget-change'));
     if (window.lucide) window.lucide.createIcons();
     if (activeIds.includes('qqq')) updateQqqCard();
@@ -1332,8 +1341,6 @@
     return true;
   }
   function remove(id) {
-    // 뉴스 페이지의 주요일정은 왼쪽 "일정" 메뉴의 기본 위젯이라 빼지 않는다(민재 2026-12-19).
-    if (onNewsPage() && NEWS_PAGE_FIXED.includes(id)) return false;
     const next = activeIds.filter(item => item !== id);
     const changed = next.length !== activeIds.length;
     activeIds = next;
@@ -1377,19 +1384,19 @@
         saveState();
       }
     } catch (_) {}
-    // 뉴스 페이지: 주요일정은 늘 맨 위에 있게, 거래대금은 한 번만 되살린다(민재 2026-12-19, 둘 다 빠져 있던 일).
+    // 뉴스 페이지: 왼쪽 "일정" 메뉴를 기본 순서(주요일정·거래대금·관심종목)로 한 번 맞춘다(민재 2026-12-19).
+    // 그 뒤로 빼거나 옮긴 것은 그대로 둔다(빠진 위젯은 플러그인 목록에서 다시 넣는다).
     if (onNewsPage()) {
-      let changed = false;
-      for (const id of NEWS_PAGE_FIXED) {
-        if (!activeIds.includes(id) && catalog()[id]) { activeIds.unshift(id); changed = true; }
-      }
       try {
-        if (localStorage.getItem(NEWS_RESTORE_KEY) !== 'true') {
-          if (!activeIds.includes('trading-value') && catalog()['trading-value']) { activeIds.push('trading-value'); changed = true; }
-          localStorage.setItem(NEWS_RESTORE_KEY, 'true');
+        if (localStorage.getItem(NEWS_LAYOUT_KEY) !== 'true') {
+          const order = NEWS_PAGE_ORDER.filter(id => catalog()[id]);
+          order.forEach(id => placements.set(id, NEWS_PAGE_DEFAULT[id] || 'left'));
+          activeIds = [...order, ...activeIds.filter(id => !order.includes(id))];
+          localStorage.setItem(NEWS_LAYOUT_KEY, 'true');
+          savePlacements();
+          saveState();
         }
       } catch (_) {}
-      if (changed) { savePlacements(); saveState(); }
     }
     render();
     // The plugin sidebar can initialize before the dock restores its saved widgets.
@@ -1414,7 +1421,6 @@
     initialize, add, remove, move: moveWidget, syncLeftTabs,
     getActiveIds: () => [...activeIds],
     getPlacement: placementFor,
-    isFixed: id => onNewsPage() && NEWS_PAGE_FIXED.includes(id),
     setNewsHeadline, isActive: id => activeIds.includes(id),
     setNightFuturesQuote: quote => onNightFuturesQuote({ detail: quote }),
     setChartSelection, renderInlineChart, isInlineChartActive, updateMarketQqqReason

@@ -36,8 +36,6 @@
 
   function render(root) {
     if (!root) return;
-    // 뉴스 페이지는 이 자리에 관심종목 위젯(widgets/watchlist)을 그린다(민재 2026-12-19).
-    if (window.GaemiGTPPageMode === 'news') return;
     const stocks = readWatchlist();
     const stockList = stocks.length
       ? `<div class="mt-1 space-y-1">${stocks.map((stock) => ({ name: labelOf(stock), key: keyOf(stock) })).map(({ name, key }) => `

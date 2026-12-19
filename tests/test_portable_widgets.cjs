@@ -170,9 +170,9 @@ test('embedded gaemiGTP market sidebar has no tabs; left widgets stack and resto
 
 test('plugin widgets add to their designated slots without switching away from the plugin or center view', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /catalog\.js\?v=20261219-news-page-no-news-widget-v1/);
-  assert.match(html, /plugin-sidebar\.js\?v=20261219-schedule-fixed-v1/);
-  assert.match(html, /widget-dock\.js\?v=20261219-schedule-fixed-v1/);
+  assert.match(html, /catalog\.js\?v=20261219-left-order-v1/);
+  assert.match(html, /plugin-sidebar\.js\?v=20261219-left-order-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261219-left-order-v1/);
   assert.match(html, /widget-dock\.css\?v=20261219-center-market-two-per-row-any-count-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
   const w = dom.window;
@@ -457,7 +457,7 @@ test('daily TradingView chart hides its top-left legend while preserving chart c
   assert.match(mount, /allow_symbol_change:\s*true/);
   assert.doesNotMatch(mount, /fetch\s*\(|\/market\/nas100-chart-quote/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /widget-dock\.js\?v=20261219-schedule-fixed-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261219-left-order-v1/);
 });
 
 
@@ -509,7 +509,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   assert.match(marketSidebar, /const rankingVisible = /);
   assert.match(html, /market-sidebar\.css\?v=20261217-industry-navy-down-v1/);
   assert.match(html, /market-sidebar\.js\?v=20261216-industry-treemap-v3/);
-  assert.match(html, /widget-dock\.js\?v=20261219-schedule-fixed-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261219-left-order-v1/);
   secondDom.window.close();
 });
 
@@ -1392,6 +1392,8 @@ function openNewsPageTest(url, saved) {
   const w = dom.window;
   w.setInterval = () => 0;
   w.fetch = async () => ({ ok: false });
+  // 뉴스 페이지 기본 순서 한 번 맞추기(gaemiGTP_news_layout_v2)는 따로 시험하고, 여기선 이미 끝난 것으로 둔다.
+  if (!('gaemiGTP_news_layout_v2' in saved)) w.localStorage.setItem('gaemiGTP_news_layout_v2', 'true');
   for (const [key, value] of Object.entries(saved)) w.localStorage.setItem(key, value);
   w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
   w.eval(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js', 'utf8'));
@@ -1405,11 +1407,11 @@ const broadcastLayout = {
   gaemiGTP_trading_value_widget_added_v1: 'true'
 };
 
-test('news page (/) offers only the schedule and trading-value widgets', () => {
+test('news page (/) offers only the schedule, trading-value and watchlist widgets; /broadcast has no watchlist', () => {
   const dom = openNewsPageTest('https://example.test/', broadcastLayout);
   const w = dom.window;
   assert.equal(w.GaemiGTPPageMode, 'news');
-  assert.deepEqual(Object.keys(w.GaemiGTPWidgetCatalog).sort(), ['schedule', 'trading-value']);
+  assert.deepEqual(Object.keys(w.GaemiGTPWidgetCatalog).sort(), ['schedule', 'trading-value', 'watchlist']);
   assert.deepEqual(Array.from(w.GaemiGTPWidgetDock.getActiveIds()), ['schedule', 'trading-value']);
   assert.equal(w.GaemiGTPWidgetDock.isActive('news-feed'), false);
   assert.equal(w.document.querySelector('[data-central-widget-id="qqq"]'), null);
@@ -1570,17 +1572,13 @@ test('news page (/) keeps its own widget places: 거래대금 starts in the left
   fresh.window.close();
 });
 
-test('news page (/) left side = sidebar 메인: 주요일정 starts under 관심종목, dragged widgets stack under it, /broadcast keeps the 실시간 slot (민재 2026-12-19)', () => {
+test('news page (/) left side = the 일정 menu: widgets stack there in order, /broadcast keeps the 실시간 slot (민재 2026-12-19)', () => {
   const saved = { [NEWS_PAGE_STATE_KEY]: JSON.stringify(['trading-value', 'schedule']),
     gaemiGTP_trading_value_widget_added_v1: 'true' };
   const news = openNewsPageTest('https://example.test/', saved);
   const w = news.window;
   const home = w.document.getElementById('leftSidebarHomeDefault');
   const sections = home.querySelector('.left-sidebar-home__sections');
-  // 관심종목 카드가 나중에 맨 앞에 붙어도 위젯 자리는 그 바로 아래로 간다.
-  const watch = w.document.createElement('section');
-  watch.id = 'gwlCard';
-  sections.prepend(watch);
   assert.equal(w.GaemiGTPWidgetDock.getPlacement('schedule'), 'left');
   const scheduleCard = w.document.querySelector('[data-central-widget-id="schedule"]');
   const slot = scheduleCard.parentElement;
@@ -1590,8 +1588,7 @@ test('news page (/) left side = sidebar 메인: 주요일정 starts under 관심
   assert.equal(w.document.getElementById('leftMarketSidebar').dataset.widgetDropZone, undefined);
 
   assert.equal(w.GaemiGTPWidgetDock.move('trading-value', 'left'), true);
-  assert.equal(sections.firstElementChild, watch);
-  assert.equal(watch.nextElementSibling, slot);
+  assert.equal(sections.firstElementChild, slot);
   assert.deepEqual(Array.from(slot.children, c => c.dataset.centralWidgetId), ['schedule', 'trading-value']);
   assert.ok(w.document.body.classList.contains('left-home-open'));
   assert.equal(slot.hidden, false);
@@ -1612,24 +1609,36 @@ test('news page (/) left side = sidebar 메인: 주요일정 starts under 관심
   broadcast.window.close();
 });
 
-test('news page (/) 관심종목 widget lives in the 관심종목 menu only; the 일정 menu keeps just its widgets (민재 2026-12-19)', async () => {
-  const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url: 'https://example.test/', runScripts: 'outside-only' });
+test('news page (/) 일정 menu holds 주요일정 · 거래대금 · 관심종목 in that order, all with the same head (name · 접기 · 닫기); the 관심종목 menu keeps its name list (민재 2026-12-19)', async () => {
+  const dom = openNewsPageTest('https://example.test/', { gaemiGTP_news_layout_v2: 'false',
+    [NEWS_PAGE_STATE_KEY]: JSON.stringify(['trading-value']), gaemiGTP_widget_placements_news_v1: JSON.stringify({ 'trading-value': 'right' }),
+    gaemiGTP_trading_value_widget_added_v1: 'true' });
   const w = dom.window;
-  w.localStorage.setItem('gaemiGTP_watchlist_v1', JSON.stringify([{ symbol: 'NVDA', name: '엔비디아' }]));
-  w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
-  w.eval(readFileSync('frontend/pages/watchlist/watchlist.js', 'utf8'));
-  w.eval(readFileSync('frontend/widgets/watchlist/watchlist.js', 'utf8'));
-  if (w.document.readyState === 'loading') await new Promise(resolve => w.addEventListener('DOMContentLoaded', resolve));
-  const card = w.document.getElementById('gwlCard');
-  assert.equal(card.parentElement.id, 'leftContextContent');
-  assert.equal(w.document.querySelector('#leftSidebarHomeDefault #gwlCard'), null);
-  w.GaemiGTPWatchlist.refresh();
-  assert.equal(w.document.getElementById('gwlCard'), card, 'the old 관심종목 list does not draw over the widget on the news page');
-  assert.equal(card.querySelector('.gwl-name').textContent, '엔비디아');
+  assert.deepEqual(Array.from(w.GaemiGTPWidgetDock.getActiveIds()), ['schedule', 'trading-value', 'watchlist']);
+  const slot = w.document.querySelector('#leftSidebarHomeDefault [data-portable-widget-slot="left"]');
+  assert.deepEqual(Array.from(slot.children, c => c.dataset.centralWidgetId), ['schedule', 'trading-value', 'watchlist']);
+  const watch = w.document.querySelector('[data-central-widget-id="watchlist"]');
+  assert.equal(watch.id, 'gwlCard');
+  assert.equal(watch.querySelector('.gsc-head__title').textContent, '관심종목');
+  assert.ok(watch.querySelector('[data-watchlist-toggle]'));
+  assert.ok(watch.querySelector('[data-watchlist-close]'));
+  assert.ok(watch.querySelector('#gwlBody .gwl-list'));
+  // 한 번 맞춘 뒤로는 사용자가 뺀 위젯을 되살리지 않는다.
+  assert.equal(w.GaemiGTPWidgetDock.remove('watchlist'), true);
+  assert.equal(w.GaemiGTPWidgetDock.remove('schedule'), true);
+  w.dispatchEvent(new w.Event('pagehide'));
+  const again = openNewsPageTest('https://example.test/', {
+    [NEWS_PAGE_STATE_KEY]: w.localStorage.getItem(NEWS_PAGE_STATE_KEY),
+    gaemiGTP_news_layout_v2: w.localStorage.getItem('gaemiGTP_news_layout_v2'),
+    gaemiGTP_trading_value_widget_added_v1: 'true' });
+  assert.deepEqual(Array.from(again.window.GaemiGTPWidgetDock.getActiveIds()), ['trading-value']);
+  again.window.close();
   dom.window.close();
-  const css = readFileSync('frontend/widgets/watchlist/watchlist.css', 'utf8');
-  assert.ok(!css.includes('#gwlCard + [data-portable-widget-slot="left"]'));
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /watchlist\.css\?v=20261219-watchlist-menu-v1/);
+  const old = readFileSync('frontend/pages/watchlist/watchlist.js', 'utf8');
+  assert.ok(!old.includes("GaemiGTPPageMode === 'news') return"));
+  const schedule = readFileSync('frontend/widgets/schedule/schedule.css', 'utf8');
+  assert.ok(!schedule.includes('[data-schedule-close] { display: none'));
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261219-left-order-v1/);
 });
 
 test('news page (/) 거래대금 and 주요일정 work as before "위젯 모두 펼침": 20 rows + 더보기, and both 접기 buttons (민재 2026-12-19)', () => {
@@ -1714,7 +1723,7 @@ test('거래대금 rows have two lines on both pages (name ... ☆, then the key
   assert.match(readFileSync('frontend/index.html', 'utf8'), /trading-value\.css\?v=20261219-two-lines-all-v1/);
 });
 
-test('news page (/) left sidebar holds only the 관심종목 widget; ☆ on a 거래대금 row saves it in this browser and ★ removes it', async () => {
+test('news page (/) 관심종목 widget: ☆ on a 거래대금 row saves it in this browser and ★ removes it', async () => {
   const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url: 'https://example.test/', runScripts: 'outside-only' });
   const w = dom.window;
   const painted = [];
@@ -1730,14 +1739,17 @@ test('news page (/) left sidebar holds only the 관심종목 widget; ☆ on a �
     row.addEventListener('click', () => { opened += 1; });
     list.appendChild(row);
   }
+  w.setInterval = () => 0;
+  w.fetch = async () => ({ ok: false });
   w.eval(readFileSync('frontend/widgets/watchlist/watchlist.js', 'utf8'));
+  w.eval(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js', 'utf8'));
   if (w.document.readyState === 'loading') await new Promise(resolve => w.addEventListener('DOMContentLoaded', resolve));
   const card = w.document.getElementById('gwlCard');
   assert.ok(card);
-  assert.equal(card.querySelector('.gtv-head__title').textContent, '관심종목');
+  assert.equal(card.querySelector('.gsc-head__title').textContent, '관심종목');
   assert.ok(card.querySelector('[data-watchlist-toggle]'));
   assert.ok(w.document.documentElement.classList.contains('gaemi-watchlist-on'));
-  assert.equal(card.parentElement.id, 'leftContextContent');
+  assert.ok(card.closest('#leftSidebarHomeDefault'));
   assert.equal(card.querySelector('.gwl-empty').hidden, false);
 
   const star = list.querySelector('[data-watch-star="NVDA"]');
@@ -1887,5 +1899,5 @@ test('news page (/) has no center widget area: no center drop zone, center place
   assert.equal(broadcast.window.document.getElementById('mainContent').dataset.widgetDropZone, 'center');
   assert.equal(broadcast.window.GaemiGTPWidgetDock.getPlacement('qqq'), 'center');
   broadcast.window.close();
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261219-schedule-fixed-v1/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261219-left-order-v1/);
 });
