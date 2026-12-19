@@ -9,7 +9,8 @@ import sqlite3
 
 DB = Path("/var/lib/gaemigtp-news/alpaca-private/pilot.sqlite3")
 KEY = "news/stocks/us/ALPACAOWN.json"
-CATEGORIES = {"계약", "제품", "재무", "인수합병", "법률", "수급", "움직임", "일정"}
+# 움직임은 이미 저장된 기사용으로 남긴다(새 기사는 us_alpaca_private.py가 경영으로 분류).
+CATEGORIES = {"계약", "제품", "재무", "인수합병", "경영", "법률", "수급", "움직임", "일정"}
 
 
 def paragraphs(result):
