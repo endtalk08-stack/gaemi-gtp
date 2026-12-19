@@ -12,11 +12,9 @@
     // 비트코인 칸은 이름만 가상자산(민재 2026-12-19). 분류 기준은 그대로, 관련 시장 이름 '비트코인'도 그대로.
     // 연준(민재 2026-12-19): 서버가 연준으로 저장한 뉴스를 금리 칸에서 떼어 따로 보여 준다. 금리 칸엔 국채(채권)만.
     // 정책 칸은 이름만 트럼프·정책(민재 2026-12-19). 서버는 그대로 정책으로 저장한다.
-    // 왜 올랐어·왜 내렸어(민재 2026-12-19): 7:10 마감시황의 나스닥·S&P500·다우 분석이 그날 등락에 따라 간다.
-    '시장': ['지수','왜 올랐어','왜 내렸어','가상자산','지표','연준','금리','트럼프·정책','국제','원자재']
+    '시장': ['지수','가상자산','지표','연준','금리','트럼프·정책','국제','원자재']
   };
   SUBS['전체'] = [...new Set([...SUBS['종목'], ...SUBS['시장']])];   // 전체 lists every 소분류 once
-  const WHY_SUBS = new Set(['왜 올랐어', '왜 내렸어']);   // in both 종목 and 시장: the market AI decides 시장
   // Category names already stored with articles (older and longer ones) -> current 소분류.
   const LEGACY = {'실적 발표':'실적','실적 전망':'실적','실적·가이던스':'실적','증권사 평가':'투자의견',
     '계약·수주':'계약','계약·제휴':'계약','제품·기술':'제품','재무·주주환원':'재무','인수합병·경영':'인수합병',
@@ -36,11 +34,8 @@
     if (category === 'ETF' && (item.markets || []).includes('비트코인')) return '가상자산';
     return DISPLAY_SUB[category] || category;
   };
-  const WHY_INDEX_ASSETS = ['nasdaq','sp500','dow'];
   const subOf = item => {
     if (item && item.source === 'FinancialJuice') return wireSubOf(item);
-    if (item.ai?.market === true && WHY_INDEX_ASSETS.includes(item.ai.asset) && Number.isFinite(item.ai.change_pct) && item.ai.change_pct !== 0)
-      return item.ai.change_pct > 0 ? '왜 올랐어' : '왜 내렸어';
     if (item.category === '시장' &&
         (item.article_format === 'bitcoin_two_sentence_summary' || item.ai?.asset === 'btc')) return '가상자산';
     const category = LEGACY[item.category] || item.category;
@@ -52,7 +47,6 @@
   const OWN_MAIN = ['ETF'];   // ETF + 비트코인 news: 대분류 업종 (no 소분류)
   // FinancialJuice wire news is 대분류 속보 only, whatever label it carries (owner 2026-12-06).
   const mainOf = item => (item && item.source === 'FinancialJuice') ? '속보' : OWN_MAIN.includes(subOf(item)) ? '업종'
-    : WHY_SUBS.has(subOf(item)) ? (item.ai?.market === true ? '시장' : '종목')
     : (subOf(item) === '시장' || SUBS['시장'].includes(subOf(item))) ? '시장' : '종목';
   // The 시장 / 업종 / 종목 tab that also lists a 외신 row ('' when it has no rule label).
   const wireMainOf = item => {
@@ -574,6 +568,14 @@
   }
   const marketParagraphClass = (item, copy) => item.source === '개미지티피'
     && mainOf(item) === '시장' && /\n\s*\n/.test(copy) ? ' gnw-market-paragraphs' : '';
+  // 7:10 AI 마감시황(나스닥·S&P500·다우): 지수 칸 그대로, 기사 줄 시간 뒤에 그날 등락 표시만 붙인다(민재 2026-12-19).
+  const CLOSE_INDEX_ASSETS = ['nasdaq','sp500','dow'];
+  function closeBadge(item) {
+    if (item?.ai?.market !== true || !CLOSE_INDEX_ASSETS.includes(item.ai.asset)) return '';
+    const pct = item.ai.change_pct;
+    const [label, tone] = !Number.isFinite(pct) || pct === 0 ? ['마감시황', 'flat'] : pct > 0 ? ['왜 올랐어?', 'up'] : ['왜 하락했어?', 'down'];
+    return `<span class="gnw-close-badge gnw-close-badge--${tone}" data-gnw-close-badge="${tone}">${escape(label)}</span>`;
+  }
   function renderListItem(item) {
     const time = listTimeText(item);
     const bodyOnly = item.body_only === true;
@@ -581,7 +583,7 @@
     return `<button type="button" class="gnw-item" data-gnw-open="${escape(item.id)}">
       <div class="gnw-list-row">
         <div class="gnw-list-heading">
-          ${time ? `<time class="gnw-list-time">${escape(time)}</time>` : ''}
+          ${time ? `<time class="gnw-list-time">${escape(time)}</time>` : ''}${closeBadge(item)}
           <span class="gnw-title${bodyOnly ? ' gnw-ai-body' : ''}">${escape(displayText)}</span>
         </div>
       </div>
@@ -601,7 +603,7 @@
     return `<button type="button" class="gnw-item gnw-ai-item" data-gnw-open="${escape(item.id)}">
       <div class="gnw-list-row">
         <div class="gnw-list-heading">
-          ${time ? `<time class="gnw-list-time">${escape(time)}</time>` : ''}
+          ${time ? `<time class="gnw-list-time">${escape(time)}</time>` : ''}${closeBadge(item)}
           <span class="gnw-title gnw-ai-body">${body}</span>
         </div>
       </div>
