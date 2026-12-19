@@ -370,7 +370,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         activeStock = selection?.name || query;
         window.GaemiGTPActiveStock = activeStock;
       }
-      session = { id: ++nextId, mode: currentAppMode, stock: all ? null : activeStock, marketSelection: selection, messages: all ? [] : [{role:'user',kind:'search',text:query}] };
+      session = { id: ++nextId, mode: currentAppMode, all, stock: all ? null : activeStock, marketSelection: selection, messages: all ? [] : [{role:'user',kind:'search',text:query}] };
       // Do not discard independent calculator/memo/sketch/fortune widgets.
       for (const node of [...area.children]) {
         if (!node.hasAttribute('data-chat-tool-message')) node.remove();

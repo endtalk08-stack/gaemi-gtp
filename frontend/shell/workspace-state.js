@@ -22,6 +22,12 @@
     }
   }
 
+  // 뉴스 페이지(/)의 News 탭(전체 뉴스)은 새로고침해도 그 탭으로 돌아오게 따로 적어 둔다(민재 2026-12-19).
+  // 방송 페이지는 예전처럼 'chat'.
+  function chatView() {
+    return window.GaemiGTPPageMode === 'news' && window.GaemiGTPApp?.getChatState?.()?.all === true ? 'all-news' : 'chat';
+  }
+
   function save({ activeStock, currentAppMode } = {}) {
     // Before DOMContentLoaded restoration finishes, layout sync can run from
     // an early resize event. Never let the initial closed DOM overwrite the
@@ -32,7 +38,7 @@
       const panelOpen = document.body.classList.contains('right-panel-open');
       const state = {
         mode: document.body.classList.contains('analysis-mode') && heroView && heroView.classList.contains('hidden') ? 'analysis' : 'home',
-        centerView: document.getElementById('mainContent')?.classList.contains('is-news-view') ? 'news' : (heroView?.classList.contains('hidden') ? 'chat' : 'home'),
+        centerView: document.getElementById('mainContent')?.classList.contains('is-news-view') ? 'news' : (heroView?.classList.contains('hidden') ? chatView() : 'home'),
         newsScrollTop: Number.isFinite(Number(stateNewsScrollTop)) ? Math.max(0, Number(stateNewsScrollTop)) : 0,
         stock: activeStock || '삼성전자',
         leftHomeOpen: document.body.classList.contains('left-home-open'),
