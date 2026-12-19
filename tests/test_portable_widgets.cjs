@@ -1549,14 +1549,16 @@ test('news page (/) shows 거래대금 in the center Plugin tab without changing
   fresh.window.close();
 });
 
-test('news page (/) shows widgets fully expanded: every 거래대금 row, no 접기·더보기 buttons; rules apply only with the news-page mark', () => {
+test('news page (/) shows every 거래대금 row with no 더보기, and its 접기 button works again; rules apply only with the news-page mark', () => {
   const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
   const block = css.slice(css.indexOf('/* 뉴스 페이지(/): 위젯은 모두 펼친 채로'));
   assert.match(block, /\.gaemi-news-page \.gtv:not\(\.is-expanded\) #marketRankingList > \.market-stock-row:nth-child\(n\+21\) \{ display: grid; \}/);
-  assert.match(block, /\.gaemi-news-page \.gtv #marketRankingList\[hidden\] \{ display: grid; \}/);
-  for (const sel of ['[data-trading-value-toggle]', '[data-trading-value-more]', '[data-schedule-toggle]']) {
+  for (const sel of ['[data-trading-value-more]', '[data-schedule-toggle]']) {
     assert.ok(block.includes('.gaemi-news-page ' + sel), sel);
   }
+  // 접기 is back: its button is not hidden and a folded list stays folded.
+  assert.ok(!css.includes('.gaemi-news-page [data-trading-value-toggle]'));
+  assert.ok(!css.includes('.gaemi-news-page .gtv #marketRankingList[hidden]'));
   assert.match(block, /\{ display: none !important; \}/);
   for (const rule of block.match(/^\s*\.[^{]+\{/gm)) {
     for (const part of rule.replace('{', '').split(',')) assert.match(part.trim(), /^\.gaemi-news-page /);
