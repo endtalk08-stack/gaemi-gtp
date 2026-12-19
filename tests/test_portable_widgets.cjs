@@ -1443,3 +1443,19 @@ test('changes on the news page keep the broadcast widgets saved for /broadcast',
   assert.equal(w.GaemiGTPWidgetDock.isActive('news-feed'), true);
   broadcast.window.close();
 });
+
+test('news page (/) shows the top tabs as Chat then Plugin; /broadcast keeps News then Chat', () => {
+  for (const [url, expected] of [['https://example.test/', ['chat:Chat', 'news:Plugin']], ['https://example.test/broadcast', ['news:News', 'chat:Chat']]]) {
+    const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
+    const w = dom.window;
+    w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
+    w.eval(readFileSync('frontend/shell/center-chat/news-feed.js', 'utf8'));
+    const navs = [...w.document.querySelectorAll('.gaemi-center-mode-nav')];
+    assert.equal(navs.length, 2);
+    for (const nav of navs) {
+      const tabs = [...nav.querySelectorAll('[data-center-mode]')].map(b => b.dataset.centerMode + ':' + b.textContent.trim());
+      assert.deepEqual(tabs, expected);
+    }
+    dom.window.close();
+  }
+});

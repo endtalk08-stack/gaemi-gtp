@@ -6,6 +6,18 @@
   const list = document.getElementById('gaemiCenterNewsList');
   if (!main || !feed || !list) return;
 
+  // 뉴스 페이지(/)는 상단 탭을 Chat · Plugin 순서로 보여 준다(민재 2026-12-19).
+  // 누르면 하는 일은 그대로(Plugin = 가운데 위젯). 방송 페이지(/broadcast)는 News · Chat 그대로.
+  if (window.GaemiGTPPageMode === 'news') {
+    document.querySelectorAll('.gaemi-center-mode-nav').forEach(function (nav) {
+      const plugin = nav.querySelector('[data-center-mode="news"]');
+      const chat = nav.querySelector('[data-center-mode="chat"]');
+      if (!plugin || !chat) return;
+      (plugin.querySelector('span') || plugin).textContent = 'Plugin';
+      nav.insertBefore(chat, plugin);
+    });
+  }
+
   function updateTabs(newsMode) {
     document.querySelectorAll('[data-center-mode]').forEach(function (button) {
       const active = button.dataset.centerMode === (newsMode ? 'news' : 'chat');
