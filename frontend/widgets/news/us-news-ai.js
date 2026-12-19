@@ -36,7 +36,7 @@
           source: '개미지티피', published_at: item.generated_at, time: '', url: '',
           tickers: [], markets: [MARKET_NAME[item.asset] || item.name].filter(Boolean),
           issues: (item.keywords || []).map(k => '#' + String(k).replace(/^#+/, '')),
-          industries: [], ai: { market: true, asset: item.asset, name: item.name, story: { type: 'market', lines } }
+          industries: [], ai: { market: true, asset: item.asset, name: item.name, change_pct: Number.isFinite(item.change_pct) ? item.change_pct : null, story: { type: 'market', lines } }
         };
       });
   }
