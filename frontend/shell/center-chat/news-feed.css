@@ -50,3 +50,6 @@
   .gaemi-news-page .gaemi-center-mode-nav button { padding: 6px 12px; }
   .gaemi-news-page .gaemi-center-mode-nav { left: calc(50% - 16px) !important; }
 }
+
+/* 뉴스 페이지(/) 첫 화면: 검색창 아래 추천 질문 3줄은 안 보이게(민재 2026-12-19). 방송 페이지는 그대로. */
+.gaemi-news-page .gaemi-home-prompts { display: none !important; }

@@ -1494,7 +1494,7 @@ test('news page (/) narrow header pulls the right icons to the edge; rules apply
   assert.match(narrow, /\.gaemi-news-page \.gaemi-app-header \{ padding-right: 4px; \}/);
   for (const rule of narrow.match(/^\s*\.[^{]+\{/gm)) assert.match(rule.trim(), /^\.gaemi-news-page /);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.css\?v=20261219-header-icons-right-v1/);
+  assert.match(html, /news-feed\.css\?v=20261219-hero-prompts-off-v1/);
 });
 
 test('news page (/) keeps only 플러그인 and 관심종목 under the search box; /broadcast keeps all five', () => {
@@ -1508,4 +1508,11 @@ test('news page (/) keeps only 플러그인 and 관심종목 under the search bo
     assert.ok(w.document.querySelector('.gaemi-home-more'));
     dom.window.close();
   }
+});
+
+test('news page (/) hides the three suggested questions under the search box; the HTML keeps them for /broadcast', () => {
+  const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
+  assert.match(css, /\.gaemi-news-page \.gaemi-home-prompts \{ display: none !important; \}/);
+  const html = readFileSync('frontend/index.html', 'utf8');
+  assert.ok(html.includes('오늘 미국 상승 테마 뭐야?'));
 });
