@@ -1683,12 +1683,17 @@
       }
     }
   });
-  // 뉴스 페이지 검색창 아래 분류 칩(category-chips.js)이 쓰는 분류: 위젯 탭과 같은 기준(외신 = 속보 탭).
+  // 뉴스 페이지 검색창 아래 분류 칩(category-chips.js)이 쓰는 분류: 위젯 탭과 똑같은 기준(inCategory).
+  // 탭 이름은 화면 이름으로(속보 → 외신, 업종 → 섹터). 소분류 이름도 같이 돌려준다.
   function categoriesOf(item) {
-    const out = new Set(['전체', categoryLabel(mainOf(item))]);
+    const out = new Set();
+    if (eligibleNews(item)) {
+      for (const tab of MAIN) {
+        if (inCategory(item, { selected: tab, sub: '', taxonomySelection: '' })) out.add(tabLabel(tab));
+      }
+    }
     const sub = subOf(item);
     if (sub) out.add(sub);
-    if (isWire(item)) { const main = wireMainOf(item); if (main) out.add(main); }
     return [...out];
   }
   window.GaemiGTPNewsWidget={mount,setItems,relatedStockName,loadRelatedRankingNames,showChatCaption,hideChatCaption,categoriesOf};
