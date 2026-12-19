@@ -16,6 +16,8 @@
       <div class="plugin-widget-list">
         ${entries.map(([id, meta]) => {
           const used = active.includes(id);
+          // 뉴스 페이지 주요일정처럼 늘 있는 위젯은 "기본"으로만 보이고 눌러도 빠지지 않는다.
+          const fixed = used && window.GaemiGTPWidgetDock?.isFixed?.(id);
           return `
             <button type="button" class="plugin-widget-item" data-plugin-widget-id="${escapeHtml(id)}" data-plugin-widget-action="${used ? 'remove' : 'add'}">
               <span class="plugin-widget-icon"><i data-lucide="${escapeHtml(meta.icon)}" class="w-4 h-4"></i></span>
@@ -23,7 +25,7 @@
                 <span class="plugin-widget-title">${escapeHtml(meta.title)}</span>
                 <span class="plugin-widget-desc">${escapeHtml(meta.description)}</span>
               </span>
-              <span class="plugin-widget-status">${used ? '삭제' : '추가'}</span>
+              <span class="plugin-widget-status">${fixed ? '기본' : used ? '삭제' : '추가'}</span>
             </button>`;
         }).join('')}
       </div>`;
