@@ -12,6 +12,13 @@
   if (window.GaemiGTPPageMode === 'news') {
     // 뉴스 페이지 표시: Plugin 탭에서는 ▶ 플레이 버튼을 숨긴다(news-feed.css, 민재 2026-12-19).
     document.documentElement.classList.add('gaemi-news-page');
+    // 검색창 아래 바로가기 중 뉴스·실시간·프로젝트는 뺀다(민재 2026-12-19). 플러그인·관심종목은 그대로.
+    // 뉴스는 상단 News 탭이 같은 화면을 연다.
+    document.querySelectorAll('.gaemi-home-toolbar__center > button').forEach(function (button) {
+      const action = button.getAttribute('onclick') || '';
+      if (button.id === 'heroNewsButton' || action.includes("openLeftSidebarSection('market')")
+          || action.includes("showLeftSidebarHomeSection('home')")) button.remove();
+    });
     document.querySelectorAll('.gaemi-center-mode-nav').forEach(function (nav) {
       const plugin = nav.querySelector('[data-center-mode="news"]');
       const chat = nav.querySelector('[data-center-mode="chat"]');
