@@ -172,7 +172,7 @@ test('plugin widgets add to their designated slots without switching away from t
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /catalog\.js\?v=20261219-news-page-no-news-widget-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
-  assert.match(html, /widget-dock\.js\?v=20261219-news-page-three-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261219-trading-value-plugin-tab-v1/);
   assert.match(html, /widget-dock\.css\?v=20261219-center-market-two-per-row-any-count-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
   const w = dom.window;
@@ -457,7 +457,7 @@ test('daily TradingView chart hides its top-left legend while preserving chart c
   assert.match(mount, /allow_symbol_change:\s*true/);
   assert.doesNotMatch(mount, /fetch\s*\(|\/market\/nas100-chart-quote/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /widget-dock\.js\?v=20261219-news-page-three-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261219-trading-value-plugin-tab-v1/);
 });
 
 
@@ -509,7 +509,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   assert.match(marketSidebar, /const rankingVisible = /);
   assert.match(html, /market-sidebar\.css\?v=20261217-industry-navy-down-v1/);
   assert.match(html, /market-sidebar\.js\?v=20261216-industry-treemap-v3/);
-  assert.match(html, /widget-dock\.js\?v=20261219-news-page-three-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261219-trading-value-plugin-tab-v1/);
   secondDom.window.close();
 });
 
@@ -1515,4 +1515,36 @@ test('news page (/) hides the three suggested questions under the search box; th
   assert.match(css, /\.gaemi-news-page \.gaemi-home-prompts \{ display: none !important; \}/);
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.ok(html.includes('오늘 미국 상승 테마 뭐야?'));
+});
+
+test('news page (/) shows 거래대금 in the center Plugin tab without changing its saved place for /broadcast', () => {
+  const saved = {
+    [NEWS_PAGE_STATE_KEY]: JSON.stringify(['trading-value', 'schedule']),
+    [NEWS_PAGE_PLACEMENT_KEY]: JSON.stringify({ 'trading-value': 'left', schedule: 'right' }),
+    gaemiGTP_trading_value_widget_added_v1: 'true'
+  };
+  const news = openNewsPageTest('https://example.test/', saved);
+  const nw = news.window;
+  assert.equal(nw.GaemiGTPWidgetDock.getPlacement('trading-value'), 'center');
+  assert.equal(nw.document.querySelector('[data-central-widget-id="trading-value"]').parentElement,
+    nw.document.getElementById('centralWidgetDockBody'));
+  assert.equal(nw.GaemiGTPWidgetDock.getPlacement('schedule'), 'right');
+  nw.dispatchEvent(new nw.Event('pagehide'));
+  const stored = JSON.parse(nw.localStorage.getItem(NEWS_PAGE_PLACEMENT_KEY));
+  assert.equal(stored['trading-value'], 'left');
+  news.window.close();
+
+  const broadcast = openNewsPageTest('https://example.test/broadcast', {
+    ...saved, [NEWS_PAGE_PLACEMENT_KEY]: JSON.stringify(stored)
+  });
+  assert.equal(broadcast.window.GaemiGTPWidgetDock.getPlacement('trading-value'), 'left');
+  broadcast.window.close();
+
+  // Added fresh on the news page: it also goes to the center, and the broadcast default stays left.
+  const fresh = openNewsPageTest('https://example.test/', { gaemiGTP_trading_value_widget_added_v1: 'true',
+    [NEWS_PAGE_STATE_KEY]: JSON.stringify([]) });
+  assert.equal(fresh.window.GaemiGTPWidgetDock.add('trading-value'), true);
+  assert.equal(fresh.window.GaemiGTPWidgetDock.getPlacement('trading-value'), 'center');
+  assert.equal(JSON.parse(fresh.window.localStorage.getItem(NEWS_PAGE_PLACEMENT_KEY))['trading-value'], 'left');
+  fresh.window.close();
 });
