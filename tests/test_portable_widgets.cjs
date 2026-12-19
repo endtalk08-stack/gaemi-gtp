@@ -1494,7 +1494,7 @@ test('news page (/) narrow header pulls the right icons to the edge; rules apply
   assert.match(narrow, /\.gaemi-news-page \.gaemi-app-header \{ padding-right: 4px; \}/);
   for (const rule of narrow.match(/^\s*\.[^{]+\{/gm)) assert.match(rule.trim(), /^\.gaemi-news-page /);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.css\?v=20261219-widgets-expanded-v1/);
+  assert.match(html, /news-feed\.css\?v=20261219-plugin-scroll-v1/);
 });
 
 test('news page (/) keeps only 플러그인 and 관심종목 under the search box; /broadcast keeps all five', () => {
@@ -1564,4 +1564,20 @@ test('news page (/) shows widgets fully expanded: every 거래대금 row, no 접
   // The broadcast page keeps its own 20-row limit and buttons.
   const tv = readFileSync('frontend/widgets/trading-value/trading-value.css', 'utf8');
   assert.match(tv, /\.gtv:not\(\.is-expanded\) #marketRankingList > \.market-stock-row:nth-child\(n\+21\) \{ display: none; \}/);
+});
+
+test('news page (/) Plugin tab: the widget area itself scrolls, and the empty feed under it is hidden; rules apply only with the news-page mark', () => {
+  const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
+  const block = css.slice(css.indexOf('/* 뉴스 페이지(/) Plugin 탭: 위젯 칸이'));
+  const dock = block.match(/\.gaemi-news-page #mainContent\.is-news-view > #centralWidgetDock \{([^}]*)\}/);
+  assert.ok(dock);
+  assert.match(dock[1], /flex: 1 1 auto;/);
+  assert.match(dock[1], /min-height: 0;/);
+  assert.match(dock[1], /overflow-y: auto;/);
+  assert.match(block, /\.gaemi-news-page #mainContent\.is-news-view > #gaemiCenterNewsFeed \{ display: none !important; \}/);
+  for (const rule of block.match(/^\.[^{]+\{/gm)) assert.match(rule.trim(), /^\.gaemi-news-page /);
+  // The broadcast page keeps the non-shrinking dock from the shared rule.
+  assert.match(css, /#mainContent\.is-news-view > #centralWidgetDock \{ display: block; order: 1; \}/);
+  const html = readFileSync('frontend/index.html', 'utf8');
+  assert.match(html, /news-feed\.css\?v=20261219-plugin-scroll-v1/);
 });

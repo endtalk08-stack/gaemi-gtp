@@ -62,3 +62,15 @@
 .gaemi-news-page [data-trading-value-more],
 .gaemi-news-page [data-schedule-toggle] { display: none !important; }
 .gaemi-news-page #scheduleWidgetBody[hidden] { display: block; }
+
+/* 뉴스 페이지(/) Plugin 탭: 위젯 칸이 화면보다 길어지면 그 칸이 스크롤되게(민재 2026-12-19).
+   지금은 위젯 칸이 줄지 않아 아래가 잘렸다. 거래대금·관심종목 같은 위젯이 늘어도 위젯 칸 안에서 내려 본다.
+   뉴스 페이지에선 이 아래 빈 뉴스피드 칸(채워지지 않음)이 자리만 차지해서 숨긴다. 방송 페이지는 그대로. */
+.gaemi-news-page #mainContent.is-news-view > #centralWidgetDock {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+.gaemi-news-page #mainContent.is-news-view > #gaemiCenterNewsFeed { display: none !important; }
