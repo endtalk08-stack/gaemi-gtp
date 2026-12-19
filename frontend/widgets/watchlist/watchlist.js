@@ -1,5 +1,5 @@
 /* 관심종목 (뉴스 페이지 / 만, 민재 2026-12-19).
-   왼쪽 사이드바는 오른쪽 위젯과 같은 모양의 "관심종목" 위젯 하나만 둔다(머리줄 이름·접기, 프로젝트·플러그인·최근은 숨김).
+   관심종목 위젯은 왼쪽 "일정" 메뉴에 주요일정·거래대금과 같은 모양으로 놓인다(카드는 widget-dock.js, 몸통은 여기서).
    거래대금 줄의 ☆를 누르면 그 종목을 이 브라우저(localStorage)에 저장하고, 관심종목 위젯에
    거래대금과 같은 두 줄(이름 … ★ / 뉴스 키워드)로 보여 준다. ★를 다시 누르면 빠진다.
    서버에 새로 묻는 것은 없다: 이름·로고는 이미 받은 거래대금 줄에서, 키워드는 이미 받은 뉴스(GaemiGTPUsNewsAi)에서 쓴다.
@@ -89,21 +89,8 @@
     return mark;
   }
 
-  // 오른쪽 위젯(주요일정·거래대금)과 같은 머리줄: 이름 + 접기/펼치기.
-  // 자리는 왼쪽 "관심종목" 메뉴(옛 목록 자리)만이다. "일정" 메뉴에는 주요일정만 둔다(민재 2026-12-19).
-  function buildCard() {
-    const host = document.getElementById('leftContextContent');
-    if (!host || document.getElementById('gwlCard')) return;
-    const card = document.createElement('section');
-    card.id = 'gwlCard';
-    card.className = 'gwl-card';
-    card.setAttribute('aria-label', '관심종목');
-    card.innerHTML = '<div class="gtv-head gwl-head"><span class="gtv-head__title">관심종목</span>'
-      + '<button type="button" class="gtv-head__button" data-watchlist-toggle aria-expanded="true" aria-controls="gwlBody"'
-      + ' aria-label="관심종목 접기" title="관심종목 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button></div>'
-      + '<div id="gwlBody"><div class="gwl-list"></div><p class="gwl-empty">거래대금에서 ☆를 누르면 여기에 모여요</p></div>';
-    host.replaceChildren(card);
-  }
+  // 카드(머리줄: 이름 · 접기 · 닫기)는 위젯 칸(widget-dock.js)이 다른 위젯과 같은 모양으로 만든다.
+  // 왼쪽 "일정" 메뉴에 주요일정·거래대금 다음으로 놓이고, 플러그인 목록에서 빼고 넣을 수 있다(민재 2026-12-19).
   document.addEventListener('click', event => {
     const button = event.target.closest?.('[data-watchlist-toggle]');
     if (!button) return;
@@ -157,7 +144,6 @@
 
   function start() {
     document.documentElement.classList.add('gaemi-watchlist-on');
-    buildCard();
     decorateRanking();
     render();
     // 저장된 관심종목이 있으면 키워드용 뉴스를 읽어 둔다(거래대금과 같은 저장소 파일, 10분 TTL).

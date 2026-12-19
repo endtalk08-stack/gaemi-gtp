@@ -70,48 +70,27 @@ test('news page (/) right panel header has no ··· menu and no maximize button
   assert.match(readFileSync('frontend/index.html', 'utf8'), /news-feed\.css\?v=20261219-right-header-v1/);
 });
 
-test('news page (/) brings 주요일정 back and keeps it (no X, plugin list says 기본); 거래대금 comes back once; /broadcast can still remove 주요일정 (민재 2026-12-19)', async () => {
+test('news page (/) 주요일정 has its X again like the other widgets; a removed widget comes back from the plugin list (민재 2026-12-19)', () => {
   const html = '<aside id="leftSidebarHome"><div id="leftSidebarHomeDefault"><div class="left-sidebar-home__sections"></div></div></aside><aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside><div id="leftPluginContent"></div>';
-  const openDock = (url, saved) => {
-    const dom = new JSDOM(html, { url, runScripts: 'outside-only' });
-    const w = dom.window;
-    w.setInterval = () => 0;
-    w.fetch = async () => ({ ok: false });
-    for (const [k, v] of Object.entries(saved)) w.localStorage.setItem(k, v);
-    w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
-    w.eval(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js', 'utf8'));
-    w.eval(readFileSync('frontend/shell/left-plugin-sidebar/plugin-sidebar.js', 'utf8'));
-    w.GaemiGTPWidgetDock.initialize();
-    w.GaemiGTPPluginSidebar?.render?.();
-    return dom;
-  };
-  const emptied = { gaemiGTP_central_widget_dock_v1: '[]', gaemiGTP_trading_value_widget_added_v1: 'true' };
-  const news = openDock('https://example.test/', emptied);
-  let w = news.window;
-  assert.deepEqual(Array.from(w.GaemiGTPWidgetDock.getActiveIds()), ['schedule', 'trading-value']);
-  assert.equal(w.GaemiGTPWidgetDock.getPlacement('schedule'), 'left');
-  assert.equal(w.GaemiGTPWidgetDock.remove('schedule'), false);
+  const dom = new JSDOM(html, { url: 'https://example.test/', runScripts: 'outside-only' });
+  const w = dom.window;
+  w.setInterval = () => 0;
+  w.fetch = async () => ({ ok: false });
+  w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
+  w.eval(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js', 'utf8'));
+  w.eval(readFileSync('frontend/shell/left-plugin-sidebar/plugin-sidebar.js', 'utf8'));
+  w.GaemiGTPWidgetDock.initialize();
+  w.document.dispatchEvent(new w.Event('DOMContentLoaded'));
+  assert.ok(w.document.querySelector('[data-central-widget-id="schedule"] [data-schedule-close]'));
+  assert.equal(w.GaemiGTPWidgetDock.remove('schedule'), true);
+  w.GaemiGTPPluginSidebar.render();
+  const item = w.document.querySelector('[data-plugin-widget-id="schedule"]');
+  assert.equal(item.querySelector('.plugin-widget-status').textContent, '추가');
+  item.click();
   assert.equal(w.GaemiGTPWidgetDock.isActive('schedule'), true);
-  assert.equal(w.GaemiGTPWidgetDock.remove('trading-value'), true);
-  w.dispatchEvent(new w.Event('pagehide'));
-  const after = { gaemiGTP_central_widget_dock_v1: w.localStorage.getItem('gaemiGTP_central_widget_dock_v1'),
-    gaemiGTP_news_widgets_restored_v1: w.localStorage.getItem('gaemiGTP_news_widgets_restored_v1'),
-    gaemiGTP_trading_value_widget_added_v1: 'true' };
-  news.window.close();
-  const again = openDock('https://example.test/', after);
-  w = again.window;
-  assert.deepEqual(Array.from(w.GaemiGTPWidgetDock.getActiveIds()), ['schedule'], '거래대금 stays removed after the one-time restore');
-  again.window.close();
-
-  const broadcast = openDock('https://example.test/broadcast', after);
-  assert.equal(broadcast.window.GaemiGTPWidgetDock.remove('schedule'), true);
-  broadcast.window.close();
-
-  const src = readFileSync('frontend/shell/left-plugin-sidebar/plugin-sidebar.js', 'utf8');
-  assert.match(src, /\$\{fixed \? '기본' : used \? '삭제' : '추가'\}/);
-  const css = readFileSync('frontend/widgets/schedule/schedule.css', 'utf8');
-  assert.match(css, /\.gaemi-news-page \[data-schedule-close\] \{ display: none !important; \}/);
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /schedule\.css\?v=20261219-schedule-fixed-v1/);
+  assert.equal(w.GaemiGTPWidgetDock.getPlacement('schedule'), 'left');
+  dom.window.close();
+  assert.ok(!readFileSync('frontend/shell/left-plugin-sidebar/plugin-sidebar.js', 'utf8').includes("'기본'"));
 });
 
 test('관심종목 menu lists the names the 관심종목 widget saved ({symbol, name}) instead of "[object Object]", and × removes them (민재 2026-12-19)', () => {
@@ -128,7 +107,7 @@ test('관심종목 menu lists the names the 관심종목 widget saved ({symbol, 
   assert.deepEqual(JSON.parse(w.localStorage.getItem('gaemiGTP_watchlist_v1')), [{ symbol: 'TSLA' }, '애플']);
   dom.window.close();
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /pages\/watchlist\/watchlist\.js\?v=20261219-watchlist-menu-v1/);
+  assert.match(html, /pages\/watchlist\/watchlist\.js\?v=20261219-left-order-v1/);
   const widget = readFileSync('frontend/widgets/watchlist/watchlist.js', 'utf8');
   assert.match(widget, /window\.GaemiGTPWatchlistWidget = \{/);
   assert.ok(!/window\.GaemiGTPWatchlist = /.test(widget));
