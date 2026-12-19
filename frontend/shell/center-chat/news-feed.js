@@ -22,6 +22,12 @@
       kicker.textContent = 'FM NEWS';
       heading.replaceChildren(kicker, document.createTextNode('어떤 뉴스를 듣고 싶으세요?'));
     });
+    // 왼쪽 위 메뉴 이름: 메인→일정, 실시간→거래대금(민재 2026-12-19). 순서는 원래대로 일정·거래대금·관심종목·플러그인.
+    document.querySelectorAll('#leftSidebarHomeMenu > button').forEach(function (button) {
+      const label = button.querySelector('span') || button;
+      const rename = { '메인': '일정', '실시간': '거래대금' }[label.textContent.trim()];
+      if (rename) label.textContent = rename;
+    });
     document.querySelectorAll('.gaemi-home-toolbar__center > button').forEach(function (button) {
       const action = button.getAttribute('onclick') || '';
       if (button.id === 'heroNewsButton' || action.includes("openLeftSidebarSection('market')")

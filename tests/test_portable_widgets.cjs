@@ -839,7 +839,7 @@ test('daily TradingView chart drags from its invisible top-left hotspot to the l
 
 test('left sidebar header shows LIVE while the real-time section is selected and restores section labels', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /left-sidebar-home\.js\?v=20261210-live-header-v1/);
+  assert.match(html, /left-sidebar-home\.js\?v=20261219-menu-names-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
   const w = dom.window;
   w.eval(readFileSync('frontend/shell/left-sidebar-home/left-sidebar-home.js', 'utf8'));
@@ -1656,7 +1656,26 @@ test('news page (/): opening the Plugin tab reads the 거래대금 ranking right
     dom.window.close();
   }
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.js\?v=20261219-fm-news-v1/);
+  assert.match(html, /news-feed\.js\?v=20261219-menu-names-v1/);
+});
+
+test('news page (/) left menu reads 일정 · 거래대금 · 관심종목 · 플러그인 and the 거래대금 section title matches; /broadcast keeps 메인 · 실시간 · LIVE (민재 2026-12-19)', () => {
+  for (const [url, menu, marketTitle] of [
+    ['https://example.test/', ['일정', '거래대금', '관심종목', '플러그인'], '거래대금'],
+    ['https://example.test/broadcast', ['메인', '실시간', '관심종목', '플러그인'], 'LIVE']]) {
+    const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
+    const w = dom.window;
+    w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
+    w.eval(readFileSync('frontend/shell/center-chat/news-feed.js', 'utf8'));
+    w.eval(readFileSync('frontend/shell/left-sidebar-home/left-sidebar-home.js', 'utf8'));
+    const labels = Array.from(w.document.querySelectorAll('#leftSidebarHomeMenu > button'), b => b.textContent.trim());
+    assert.deepEqual(labels, menu, url);
+    w.GaemiGTPSidebarHome.showSection('market');
+    assert.equal(w.document.querySelector('.left-sidebar-home__title').textContent, marketTitle, url);
+    w.GaemiGTPSidebarHome.showSection('home');
+    assert.equal(w.document.querySelector('.left-sidebar-home__title').textContent, 'gaemiGTP', url);
+    dom.window.close();
+  }
 });
 
 test('거래대금 rows have two lines on both pages (name ... ☆, then the keyword unclipped, no marquee)', () => {
