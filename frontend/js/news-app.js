@@ -242,7 +242,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         .filter(entry => entry.text);
     }
     // Both all-news and search follow the same live snapshot as the news widget.
-    function connectNewsPreview(loading, line, id, search = null) {
+    function connectNewsPreview(loading, line, id, search = null, category = '') {
       const source = window.GaemiGTPNewsData;
       if (!source?.getItems) return false;
       const host = document.createElement('div');
@@ -257,7 +257,11 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         if (session?.id !== id || (!loading.isConnected && !host.isConnected)) return;
         const seen = new Set();
         const latest = [];
-        for (const item of search ? findNews(rows || [], search.query, search.selection) : (rows || [])) {
+        // 뉴스 페이지 분류 칩: 그 분류 뉴스만(전체는 그대로).
+        const pool = category && category !== '전체'
+          ? (rows || []).filter(item => (window.GaemiGTPNewsWidget?.categoriesOf?.(item) || []).includes(category))
+          : (rows || []);
+        for (const item of search ? findNews(pool, search.query, search.selection) : pool) {
           const body = String(item.display_body || item.body || item.summary || item.title || '').trim();
           if (!body) continue;
           const marks = window.GaemiGTPTickerMarks?.forNewsList(item) || [];
@@ -358,7 +362,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       return true;
     }
 
-    function requestNews(query, selection = null, { record = true, all = false } = {}) {
+    function requestNews(query, selection = null, { record = true, all = false, category = '' } = {}) {
       query = String(query || '').trim();
       const area = document.getElementById('chatArea');
       if (!query || !area) return false;
@@ -370,7 +374,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         activeStock = selection?.name || query;
         window.GaemiGTPActiveStock = activeStock;
       }
-      session = { id: ++nextId, mode: currentAppMode, all, stock: all ? null : activeStock, marketSelection: selection, messages: all ? [] : [{role:'user',kind:'search',text:query}] };
+      session = { id: ++nextId, mode: currentAppMode, all, category: all && category ? category : '', stock: all ? null : activeStock, marketSelection: selection, messages: all ? [] : [{role:'user',kind:'search',text:query}] };
       // Do not discard independent calculator/memo/sketch/fortune widgets.
       for (const node of [...area.children]) {
         if (!node.hasAttribute('data-chat-tool-message')) node.remove();
@@ -396,7 +400,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       const id = session.id;
       // Both inputs share the existing news source and result renderer.
       // No requests to price, analysis, model, or chart endpoints.
-      if (!connectNewsPreview(loading, line, id, all ? null : {query, selection})) loadingTimer = setTimeout(() => {
+      if (!connectNewsPreview(loading, line, id, all ? null : {query, selection}, session.category)) loadingTimer = setTimeout(() => {
         if (session?.id !== id || !loading.isConnected) return;
         line.classList.remove('animate-pulse');
         line.textContent = all ? '뉴스 검색 기능 준비 중' : '뉴스 데이터를 불러올 수 없습니다';
@@ -428,6 +432,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       stopNewsPreview = null;
     }
     function showAllNews() { return requestNews('뉴스', null, {record:false, all:true}); }
+    function showNewsCategory(category) { return requestNews('뉴스', null, {record:false, all:true, category}); }
     function requestStock(stock, selection = null) { return requestNews(stock,selection); }
     function submitQuestion(query) { return requestNews(query); }
     // Old stored conversations remain intact, but reopening them uses only
@@ -457,7 +462,7 @@ window.addEventListener('resize', () => {
   window.GaemiGTPWorkspaceShellState?.apply?.();
 });
 
-window.GaemiGTPApp = { showAllNews, stopLiveNews, requestStock, submitQuestion, getChatState, restoreRecentConversation, restoreLastConversation, switchChatMode, getNewsArticlesForPlay };
+window.GaemiGTPApp = { showAllNews, showNewsCategory, stopLiveNews, requestStock, submitQuestion, getChatState, restoreRecentConversation, restoreLastConversation, switchChatMode, getNewsArticlesForPlay };
 
 document.addEventListener("DOMContentLoaded", () => {
   try {
