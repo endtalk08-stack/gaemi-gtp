@@ -176,7 +176,7 @@ test('외신 rows stay in 외신 and also join the tab and 소분류 of their ru
   assert.deepEqual(ids(), ['wire:1', 'wire:3', 'wire:4']);
   root.querySelector('[data-gnw-sub="금리"]').click();
   assert.deepEqual(ids(), ['wire:3']);
-  root.querySelector('[data-gnw-sub="비트코인"]').click();
+  root.querySelector('[data-gnw-sub="가상자산"]').click();
   assert.deepEqual(ids(), ['wire:4']);
   root.querySelector('[data-gnw-cat="종목"]').click();
   assert.deepEqual(ids(), ['wire:2']);                               // no rule label / 실적: 외신 only
@@ -1307,7 +1307,7 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   root.querySelector('[data-gnw-cat="시장"]').click();
   // The same 소분류 block stays on every tab (no jump); only 시장's group is enabled here.
   const subs = [...root.querySelectorAll('[data-gnw-sub]:not([disabled])')].map(b => b.textContent);
-  assert.deepEqual(subs, ['지수', '비트코인', '지표', '금리', '정책', '국제', '원자재']);
+  assert.deepEqual(subs, ['지수', '가상자산', '지표', '금리', '정책', '국제', '원자재']);
   assert.equal(root.querySelectorAll('[data-gnw-sub]').length, 19);
   const titles = () => [...root.querySelectorAll('.gnw-item .gnw-title')].map(n => n.textContent);
   assert.deepEqual(titles(), ['연준, FOMC 성명 발표', '2026년 3분기 국내총생산(GDP, 2차 추정치)']);
@@ -1465,10 +1465,10 @@ test('Bitcoin market AI appears only under 시장 and 전체, while SOX stays in
     source:'개미지티피', title:'비트코인 뉴스', body:'비트코인 자체뉴스 첫 문장.\n\n둘째 문장.',
     issues:['비트코인 ETF 유입'], markets:['비트코인'], published_at:generated_at
   })];
-  root.querySelector('[data-gnw-sub="비트코인"]').click();
+  root.querySelector('[data-gnw-sub="가상자산"]').click();
   assert.ok(shown('btc')); assert.ok(!shown('nasdaq')); assert.ok(!shown('sox'));
   assert.ok(root.querySelector('[data-gnw-open="btc-own-test"]'));
-  root.querySelector('[data-gnw-sub="비트코인"]').click();
+  root.querySelector('[data-gnw-sub="가상자산"]').click();
   root.querySelector('[data-gnw-sub="금리"]').click();
   assert.ok(shown('us10y')); assert.ok(!shown('btc'));
   assert.ok(root.querySelector('[data-gnw-open="macro:0123456789abcdef"]'));
