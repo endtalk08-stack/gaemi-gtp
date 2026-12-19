@@ -1581,3 +1581,21 @@ test('news page (/) Plugin tab: the widget area itself scrolls, and the empty fe
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /news-feed\.css\?v=20261219-plugin-scroll-v1/);
 });
+
+test('news page (/): opening the Plugin tab reads the 거래대금 ranking right away; /broadcast keeps waiting for its timer', () => {
+  for (const [url, expected] of [['https://example.test/', 1], ['https://example.test/broadcast', 0]]) {
+    const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
+    const w = dom.window;
+    let reads = 0;
+    w.GaemiGTPMarketSidebar = { refreshRanking() { reads += 1; } };
+    w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
+    w.eval(readFileSync('frontend/shell/center-chat/news-feed.js', 'utf8'));
+    w.GaemiCenterNews.showNews();
+    assert.equal(reads, expected, url);
+    w.GaemiCenterNews.showChat();
+    assert.equal(reads, expected, url);
+    dom.window.close();
+  }
+  const html = readFileSync('frontend/index.html', 'utf8');
+  assert.match(html, /news-feed\.js\?v=20261219-plugin-ranking-now-v1/);
+});
