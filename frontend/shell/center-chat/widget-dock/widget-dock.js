@@ -53,6 +53,8 @@
   const NEWS_PLACEMENT_KEY = 'gaemiGTP_widget_placements_news_v1';
   const NEWS_PAGE_DEFAULT = Object.freeze({ 'trading-value': 'left', schedule: 'left' });
   function onNewsPage() { return window.GaemiGTPPageMode === 'news'; }
+  const NEWS_PAGE_FIXED = Object.freeze(['schedule']);
+  const NEWS_RESTORE_KEY = 'gaemiGTP_news_widgets_restored_v1';
   function newsDefault(id) { return onNewsPage() ? NEWS_PAGE_DEFAULT[id] || '' : ''; }
   function placementFor(id) {
     return placements.get(id) || newsDefault(id) || 'center';
@@ -1330,6 +1332,8 @@
     return true;
   }
   function remove(id) {
+    // 뉴스 페이지의 주요일정은 왼쪽 "일정" 메뉴의 기본 위젯이라 빼지 않는다(민재 2026-12-19).
+    if (onNewsPage() && NEWS_PAGE_FIXED.includes(id)) return false;
     const next = activeIds.filter(item => item !== id);
     const changed = next.length !== activeIds.length;
     activeIds = next;
@@ -1373,6 +1377,20 @@
         saveState();
       }
     } catch (_) {}
+    // 뉴스 페이지: 주요일정은 늘 맨 위에 있게, 거래대금은 한 번만 되살린다(민재 2026-12-19, 둘 다 빠져 있던 일).
+    if (onNewsPage()) {
+      let changed = false;
+      for (const id of NEWS_PAGE_FIXED) {
+        if (!activeIds.includes(id) && catalog()[id]) { activeIds.unshift(id); changed = true; }
+      }
+      try {
+        if (localStorage.getItem(NEWS_RESTORE_KEY) !== 'true') {
+          if (!activeIds.includes('trading-value') && catalog()['trading-value']) { activeIds.push('trading-value'); changed = true; }
+          localStorage.setItem(NEWS_RESTORE_KEY, 'true');
+        }
+      } catch (_) {}
+      if (changed) { savePlacements(); saveState(); }
+    }
     render();
     // The plugin sidebar can initialize before the dock restores its saved widgets.
     // Re-sync its add/remove labels after the dock state is ready.
@@ -1396,6 +1414,7 @@
     initialize, add, remove, move: moveWidget, syncLeftTabs,
     getActiveIds: () => [...activeIds],
     getPlacement: placementFor,
+    isFixed: id => onNewsPage() && NEWS_PAGE_FIXED.includes(id),
     setNewsHeadline, isActive: id => activeIds.includes(id),
     setNightFuturesQuote: quote => onNightFuturesQuote({ detail: quote }),
     setChartSelection, renderInlineChart, isInlineChartActive, updateMarketQqqReason

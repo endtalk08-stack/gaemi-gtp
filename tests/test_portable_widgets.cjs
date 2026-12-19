@@ -171,8 +171,8 @@ test('embedded gaemiGTP market sidebar has no tabs; left widgets stack and resto
 test('plugin widgets add to their designated slots without switching away from the plugin or center view', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /catalog\.js\?v=20261219-news-page-no-news-widget-v1/);
-  assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
-  assert.match(html, /widget-dock\.js\?v=20261219-fm-news-top-v1/);
+  assert.match(html, /plugin-sidebar\.js\?v=20261219-schedule-fixed-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261219-schedule-fixed-v1/);
   assert.match(html, /widget-dock\.css\?v=20261219-center-market-two-per-row-any-count-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
   const w = dom.window;
@@ -457,7 +457,7 @@ test('daily TradingView chart hides its top-left legend while preserving chart c
   assert.match(mount, /allow_symbol_change:\s*true/);
   assert.doesNotMatch(mount, /fetch\s*\(|\/market\/nas100-chart-quote/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /widget-dock\.js\?v=20261219-fm-news-top-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261219-schedule-fixed-v1/);
 });
 
 
@@ -509,7 +509,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   assert.match(marketSidebar, /const rankingVisible = /);
   assert.match(html, /market-sidebar\.css\?v=20261217-industry-navy-down-v1/);
   assert.match(html, /market-sidebar\.js\?v=20261216-industry-treemap-v3/);
-  assert.match(html, /widget-dock\.js\?v=20261219-fm-news-top-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261219-schedule-fixed-v1/);
   secondDom.window.close();
 });
 
@@ -1421,7 +1421,8 @@ test('news page (/) offers only the schedule and trading-value widgets', () => {
 
 test('changes on the news page keep the broadcast widgets saved for /broadcast', () => {
   const news = openNewsPageTest('https://example.test/', broadcastLayout);
-  news.window.GaemiGTPWidgetDock.remove('schedule');
+  // 주요일정은 뉴스 페이지에서 빠지지 않아(늘 있는 위젯) 거래대금으로 확인한다.
+  news.window.GaemiGTPWidgetDock.remove('trading-value');
   news.window.dispatchEvent(new news.window.Event('pagehide'));
   const saved = {
     [NEWS_PAGE_STATE_KEY]: news.window.localStorage.getItem(NEWS_PAGE_STATE_KEY),
@@ -1429,7 +1430,7 @@ test('changes on the news page keep the broadcast widgets saved for /broadcast',
     gaemiGTP_trading_value_widget_added_v1: 'true'
   };
   news.window.close();
-  assert.deepEqual(JSON.parse(saved[NEWS_PAGE_STATE_KEY]).sort(), ['news-feed', 'qqq', 'spy', 'trading-value']);
+  assert.deepEqual(JSON.parse(saved[NEWS_PAGE_STATE_KEY]).sort(), ['news-feed', 'qqq', 'schedule', 'spy']);
   assert.equal(JSON.parse(saved[NEWS_PAGE_PLACEMENT_KEY]).spy, 'left');
 
   const broadcast = openNewsPageTest('https://example.test/broadcast', saved);
@@ -1561,7 +1562,7 @@ test('news page (/) keeps its own widget places: 거래대금 starts in the left
 
   // Added fresh on the news page: it goes to the left 메인; the broadcast key is not written.
   const fresh = openNewsPageTest('https://example.test/', { gaemiGTP_trading_value_widget_added_v1: 'true',
-    [NEWS_PAGE_STATE_KEY]: JSON.stringify([]) });
+    gaemiGTP_news_widgets_restored_v1: 'true', [NEWS_PAGE_STATE_KEY]: JSON.stringify([]) });
   assert.equal(fresh.window.GaemiGTPWidgetDock.add('trading-value'), true);
   assert.equal(fresh.window.GaemiGTPWidgetDock.getPlacement('trading-value'), 'left');
   assert.equal(fresh.window.localStorage.getItem(NEWS_PAGE_PLACEMENT_KEY), null);
@@ -1871,5 +1872,5 @@ test('news page (/) has no center widget area: no center drop zone, center place
   assert.equal(broadcast.window.document.getElementById('mainContent').dataset.widgetDropZone, 'center');
   assert.equal(broadcast.window.GaemiGTPWidgetDock.getPlacement('qqq'), 'center');
   broadcast.window.close();
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261219-fm-news-top-v1/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261219-schedule-fixed-v1/);
 });
