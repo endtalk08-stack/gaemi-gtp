@@ -57,21 +57,21 @@
 .gtv-more:hover, .gtv-more:focus-visible { color: var(--gtp-text); background: var(--gtp-hover); outline: none; }
 .gtv #marketRankingList[hidden] + .gtv-more { display: none; }
 
-/* 뉴스 페이지(/)만 두 줄(민재 2026-12-19). 윗줄 = 순위·로고·종목 이름 … 오른쪽 ☆, 아랫줄 = 그 종목 뉴스 키워드(자르지 않고 줄바꿈).
-   윗줄 이름과 ☆ 사이 빈 자리는 나중에 현재가·퍼센트를 넣을 곳. ☆는 지금은 모양만(누르는 기능 없음). 방송 페이지는 그대로 한 줄. */
-.gaemi-news-page .gtv #marketRankingList > .market-stock-row {
+/* 두 줄(민재 2026-12-19, 뉴스 페이지 PR 894 → 방송 페이지도). 윗줄 = 순위·로고·종목 이름 … 오른쪽 ☆, 아랫줄 = 그 종목 뉴스 키워드(자르지 않고 줄바꿈, 흐르기 없음).
+   윗줄 이름과 ☆ 사이 빈 자리는 나중에 현재가·퍼센트를 넣을 곳. ☆는 지금은 모양만(누르는 기능 없음). */
+.gtv #marketRankingList > .market-stock-row {
   height: auto; min-height: 56px; padding: 8px 14px;
   grid-template-columns: 22px 20px minmax(0, 1fr) 18px; align-items: start;
 }
-.gaemi-news-page .gtv #marketRankingList > .market-stock-row::after {
+.gtv #marketRankingList > .market-stock-row::after {
   content: '☆'; grid-column: 4; line-height: 22px; font-size: 15px; color: var(--gtp-muted); text-align: right;
 }
-.gaemi-news-page .gtv .market-stock-rank { line-height: 22px; }
-.gaemi-news-page .gtv .market-stock-logo { margin-top: 1px; }
-.gaemi-news-page .gtv .market-stock-oneline { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
-.gaemi-news-page .gtv .market-stock-name { line-height: 22px; }
-.gaemi-news-page .gtv .market-stock-issue { white-space: normal; overflow: visible; text-overflow: clip; text-align: left; line-height: 20px; }
-.gaemi-news-page .gtv .market-stock-issue .ai-stock-keyword-line { white-space: normal; }
-.gaemi-news-page .gtv .market-stock-issue .ai-stock-keyword-text {
+.gtv .market-stock-rank { line-height: 22px; }
+.gtv .market-stock-logo { margin-top: 1px; }
+.gtv .market-stock-oneline { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+.gtv .market-stock-name { line-height: 22px; }
+.gtv .market-stock-issue { white-space: normal; overflow: visible; text-overflow: clip; text-align: left; line-height: 20px; }
+.gtv .market-stock-issue .ai-stock-keyword-line { white-space: normal; }
+.gtv .market-stock-issue .ai-stock-keyword-text {
   white-space: normal; overflow: visible; text-overflow: clip; text-align: left; animation: none !important; transform: none;
 }

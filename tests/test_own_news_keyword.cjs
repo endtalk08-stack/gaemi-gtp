@@ -141,7 +141,7 @@ test('all own stock categories use their actual keyword, excluding own 속보 ro
   w.close();
 });
 
-test('only trading-value keywords hide elapsed time and align right', async () => {
+test('only trading-value keywords hide elapsed time; their keyword line wraps left-aligned under the name (두 줄, 민재 2026-12-19)', async () => {
   const now = Date.parse('2026-12-07T14:00:00Z');
   const w = await load([{ source:'개미지티피', category:'인수합병', tickers:['TSLA'],
     keyword:'합병 협상 종료', published_at:new Date(now-3600000).toISOString() }], [], now);
@@ -154,7 +154,8 @@ test('only trading-value keywords hide elapsed time and align right', async () =
   for (const el of [value,industry]) w.GaemiGTPUsNewsAi.renderKeyword(el,'TSLA');
   const css = (el, selector) => w.getComputedStyle(el.querySelector(selector));
   assert.equal(css(value,'.ai-stock-keyword-age').display,'none');
-  assert.equal(css(value,'.ai-stock-keyword-text').textAlign,'right');
+  assert.equal(css(value,'.ai-stock-keyword-text').textAlign,'left');
+  assert.equal(css(value,'.ai-stock-keyword-text').whiteSpace,'normal');
   assert.equal(css(value,'.ai-stock-keyword-line').gap,'0');
   assert.notEqual(css(industry,'.ai-stock-keyword-age').display,'none');
   assert.equal(css(industry,'.ai-stock-keyword-text').textAlign,'left');

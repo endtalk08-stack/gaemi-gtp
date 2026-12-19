@@ -1600,18 +1600,18 @@ test('news page (/): opening the Plugin tab reads the 거래대금 ranking right
   assert.match(html, /news-feed\.js\?v=20261219-plugin-ranking-now-v1/);
 });
 
-test('news page (/) 거래대금 rows have two lines (name ... ☆, then the keyword unclipped); the broadcast page keeps one 32px line', () => {
+test('거래대금 rows have two lines on both pages (name ... ☆, then the keyword unclipped, no marquee)', () => {
   const css = readFileSync('frontend/widgets/trading-value/trading-value.css', 'utf8');
-  const block = css.slice(css.indexOf('/* 뉴스 페이지(/)만 두 줄'));
-  const row = block.match(/\.gaemi-news-page \.gtv #marketRankingList > \.market-stock-row \{([^}]*)\}/);
+  const block = css.slice(css.indexOf('/* 두 줄(민재 2026-12-19'));
+  assert.ok(!block.includes('.gaemi-news-page'));
+  const row = block.match(/\.gtv #marketRankingList > \.market-stock-row \{([^}]*)\}/);
   assert.ok(row);
   assert.match(row[1], /height: auto;/);
   assert.match(row[1], /grid-template-columns: 22px 20px minmax\(0, 1fr\) 18px;/);
   assert.match(block, /\.market-stock-row::after \{\s*content: '☆'; grid-column: 4;/);
-  assert.match(block, /\.gaemi-news-page \.gtv \.market-stock-oneline \{ grid-template-columns: minmax\(0, 1fr\);/);
+  assert.match(block, /\.gtv \.market-stock-oneline \{ grid-template-columns: minmax\(0, 1fr\);/);
   assert.match(block, /\.ai-stock-keyword-text \{\s*white-space: normal; overflow: visible; text-overflow: clip;[^}]*animation: none !important;/);
-  for (const rule of block.match(/^\.[^{]+\{/gm)) assert.match(rule.trim(), /^\.gaemi-news-page /);
-  // The broadcast page's one-line row stays as it was.
-  assert.match(css, /\.gtv #marketRankingList > \.market-stock-row \{\s*box-sizing: border-box; width: 100%; min-width: 0; height: 32px;/);
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /trading-value\.css\?v=20261219-news-two-lines-v1/);
+  // The two-line rules come after the old one-line rules, so they win on both pages.
+  assert.ok(css.indexOf('/* 두 줄(민재 2026-12-19') > css.indexOf('height: 32px; min-height: 32px;'));
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /trading-value\.css\?v=20261219-two-lines-all-v1/);
 });
