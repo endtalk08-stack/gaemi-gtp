@@ -52,12 +52,6 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 /* Only time, title, source and summary are visible on list cards. */
 .gnw-list-row { display:flex; align-items:baseline; justify-content:space-between; gap:16px; min-width:0; width:100%; }
 .gnw-list-heading { display:flex; align-items:baseline; gap:8px; flex:1 1 auto; min-width:0; }
-.gnw-close-badge { flex:none; align-self:center; padding:1px 7px; border-radius:4px; font-size:12px; line-height:18px; font-weight:700; white-space:nowrap; }
-.gnw-close-badge--up { background:#4a3f22; color:#E5C77A; }
-.gnw-close-badge--down { background:#2F3A52; color:#A9BDE6; }
-.gnw-close-badge--flat { background:var(--gtp-hover); color:var(--gtp-text-2); }
-html:not(.dark) .gnw-close-badge--up { background:#F6E7B4; color:#5a4616; }
-html:not(.dark) .gnw-close-badge--down { background:#DCE5F5; color:#2F3A52; }
 .gnw-list-time { flex:none; color:var(--gtp-muted); font-size:15px; line-height:20px; font-weight:400; font-variant-numeric:tabular-nums; white-space:nowrap; }
 /* Single-line rows share the 32px minimum; longer headlines grow without clipping. */
 .gnw-list-heading .gnw-title { display:block; flex:1 1 auto; min-width:0; white-space:normal; overflow-wrap:anywhere; word-break:keep-all; }
