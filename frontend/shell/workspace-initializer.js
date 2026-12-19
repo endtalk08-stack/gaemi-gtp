@@ -20,7 +20,10 @@
     if (saved?.centerView === 'news') {
       window.GaemiCenterNews?.showNews?.();
       window.GaemiCenterNews?.restoreScroll?.(saved.newsScrollTop || 0);
-    } else if (saved?.centerView === 'chat') {
+    } else if (saved?.centerView === 'all-news' && window.GaemiGTPPageMode === 'news' && window.GaemiCenterNews?.showAllNews) {
+      // 뉴스 페이지(/): News 탭에서 새로고침하면 News 탭(전체 뉴스)을 다시 연다.
+      window.GaemiCenterNews.showAllNews();
+    } else if (saved?.centerView === 'chat' || saved?.centerView === 'all-news') {
       window.GaemiGTPCenterChatSearch?.enterChatWorkspace?.();
       window.GaemiGTPApp?.restoreLastConversation?.();
     }

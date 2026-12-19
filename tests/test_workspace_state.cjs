@@ -201,3 +201,39 @@ test('right panel resizer is an interactive desktop column handle and mobile rem
   assert.match(css, /#rightPanelResizer[\s\S]*?pointer-events:\s*auto/);
   assert.match(css, /@media \(max-width:\s*1023px\)[\s\S]*?right-panel-open[\s\S]*?#rightPanelResizer[\s\S]*?display:\s*none/);
 });
+
+test('news page (/): the News tab (all news) survives page reload; /broadcast still saves it as chat', async () => {
+  for (const [mode, expected] of [['news', 'all-news'], ['broadcast', 'chat']]) {
+    const first = createWindow();
+    first.window.workspaceUIReady = true;
+    first.window.GaemiGTPPageMode = mode;
+    first.window.GaemiGTPApp.getChatState = () => ({ all: true, stock: null, messages: [] });
+    first.window.document.getElementById('mainHeroView').classList.add('hidden');
+    first.window.GaemiGTPWorkspaceShellState.save();
+    const saved = JSON.parse(first.window.localStorage.getItem('gaemiGTP_workspace_state_v1'));
+    assert.equal(saved.centerView, expected, mode);
+    first.dom.window.close();
+  }
+
+  // A search typed after opening all news is a normal chat again.
+  const searched = createWindow();
+  searched.window.workspaceUIReady = true;
+  searched.window.GaemiGTPPageMode = 'news';
+  searched.window.GaemiGTPApp.getChatState = () => ({ all: false, stock: '엔비디아' });
+  searched.window.document.getElementById('mainHeroView').classList.add('hidden');
+  searched.window.GaemiGTPWorkspaceShellState.save();
+  assert.equal(JSON.parse(searched.window.localStorage.getItem('gaemiGTP_workspace_state_v1')).centerView, 'chat');
+  searched.dom.window.close();
+
+  for (const [mode, opensAllNews] of [['news', true], ['broadcast', false]]) {
+    const second = createWindow({ centerView: 'all-news' });
+    second.window.GaemiGTPPageMode = mode;
+    const calls = [];
+    second.window.GaemiCenterNews.showAllNews = () => calls.push('all-news');
+    second.window.GaemiGTPApp.restoreLastConversation = () => calls.push('last-chat');
+    second.window.GaemiGTPWorkspaceInitializer.initialize();
+    await waitForRestore(second.window);
+    assert.deepEqual(calls, opensAllNews ? ['all-news'] : ['last-chat'], mode);
+    second.dom.window.close();
+  }
+});

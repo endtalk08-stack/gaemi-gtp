@@ -77,6 +77,7 @@
     feed.hidden = true;
     window.GaemiGTPApp?.showAllNews?.();
     setActiveTab('all-news');
+    window.GaemiGTPWorkspaceState?.save?.();
     window.GaemiGTPWorkspaceShellState?.apply?.();
   }
 
@@ -135,5 +136,5 @@
     } else if (nearTop) feed.scrollTop = 0;
   }
 
-  window.GaemiCenterNews = { showNews: showNews, showChat: showChat, setItems: setItems, restoreScroll: restoreScroll };
+  window.GaemiCenterNews = { showNews: showNews, showChat: showChat, showAllNews: showAllNews, setItems: setItems, restoreScroll: restoreScroll };
 }());
