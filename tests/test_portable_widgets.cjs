@@ -1471,3 +1471,18 @@ test('news page (/) shows the top tabs Search, News, Plugin; /broadcast keeps Ne
     dom.window.close();
   }
 });
+
+test('news page (/) hides the play button on the Plugin tab; /broadcast keeps it', () => {
+  const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
+  assert.match(css, /\.gaemi-news-page #mainContent\.is-news-view \[data-chat-play\] \{ display: none !important; \}/);
+  for (const [url, marked] of [['https://example.test/', true], ['https://example.test/broadcast', false]]) {
+    const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
+    const w = dom.window;
+    w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
+    w.eval(readFileSync('frontend/shell/center-chat/news-feed.js', 'utf8'));
+    assert.equal(w.document.documentElement.classList.contains('gaemi-news-page'), marked);
+    w.GaemiCenterNews.showNews();
+    assert.ok(w.document.querySelector('#mainContent.is-news-view [data-chat-play]'));
+    dom.window.close();
+  }
+});

@@ -10,6 +10,8 @@
   //   Search = 지금 Chat 탭(첫 메인 화면), News = 전체 뉴스(검색창 아래 "뉴스" 버튼과 같은 화면),
   //   Plugin = 지금 News 탭(가운데 위젯 칸). 방송 페이지(/broadcast)는 News · Chat 그대로.
   if (window.GaemiGTPPageMode === 'news') {
+    // 뉴스 페이지 표시: Plugin 탭에서는 ▶ 플레이 버튼을 숨긴다(news-feed.css, 민재 2026-12-19).
+    document.documentElement.classList.add('gaemi-news-page');
     document.querySelectorAll('.gaemi-center-mode-nav').forEach(function (nav) {
       const plugin = nav.querySelector('[data-center-mode="news"]');
       const chat = nav.querySelector('[data-center-mode="chat"]');
