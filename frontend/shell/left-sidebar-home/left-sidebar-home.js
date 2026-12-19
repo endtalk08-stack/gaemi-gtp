@@ -195,7 +195,8 @@
     }
     if (section === 'plugin') window.GaemiGTPPluginSidebar?.render?.();
     const sectionTitle = ({
-      market: 'LIVE',
+      // 뉴스 페이지(/)는 메뉴 이름에 맞춰 "거래대금"(민재 2026-12-19). 방송 페이지는 LIVE 그대로.
+      market: window.GaemiGTPPageMode === 'news' ? '거래대금' : 'LIVE',
       context: '관심종목',
       plugin: '플러그인'
     })[section] || 'gaemiGTP';
