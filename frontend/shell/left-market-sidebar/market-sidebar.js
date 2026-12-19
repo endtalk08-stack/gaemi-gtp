@@ -1079,7 +1079,9 @@
       if (!rankingVisible()) return;
       if (!list) return;
       const titles = { value: '거래대금 TOP 100' };
-      if (title) title.textContent = titles.value + rankingBasis;
+      // 뉴스 페이지(/)는 머리줄 이름을 "거래대금"만(민재 2026-12-19). 방송 페이지는 "거래대금 TOP 100 · 시각 기준" 그대로.
+      const titleText = () => window.GaemiGTPPageMode === 'news' ? '거래대금' : titles.value + rankingBasis;
+      if (title) title.textContent = titleText();
       if (!list.querySelectorAll(':scope > button[data-original-index]').length && cachedRankingRows.length) {
         list.replaceChildren(...cachedRankingRows);
         applyChangeSort();
@@ -1105,7 +1107,7 @@
         const capturedAt = new Date(result.captured_at || '');
         rankingBasis = Number.isFinite(capturedAt.getTime())
           ? ' · ' + capturedAt.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' 기준' : '';
-        if (title) title.textContent = titles.value + rankingBasis;
+        if (title) title.textContent = titleText();
         const displayItems = collapseAlphabetShareClasses(result.items);
         const signature = JSON.stringify(displayItems.map((row) => [
           row.company_key || row.symbol, row.symbol, row.name, row.exchange, row.rank
