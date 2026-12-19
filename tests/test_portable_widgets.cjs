@@ -1443,3 +1443,31 @@ test('changes on the news page keep the broadcast widgets saved for /broadcast',
   assert.equal(w.GaemiGTPWidgetDock.isActive('news-feed'), true);
   broadcast.window.close();
 });
+
+test('news page (/) shows the top tabs Search, News, Plugin; /broadcast keeps News then Chat', () => {
+  for (const [url, expected] of [['https://example.test/', ['chat:Search', 'all-news:News', 'news:Plugin']], ['https://example.test/broadcast', ['news:News', 'chat:Chat']]]) {
+    const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
+    const w = dom.window;
+    w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
+    w.eval(readFileSync('frontend/shell/center-chat/news-feed.js', 'utf8'));
+    const navs = [...w.document.querySelectorAll('.gaemi-center-mode-nav')];
+    assert.equal(navs.length, 2);
+    for (const nav of navs) {
+      const tabs = [...nav.querySelectorAll('[data-center-mode]')].map(b => b.dataset.centerMode + ':' + b.textContent.trim());
+      assert.deepEqual(tabs, expected);
+    }
+    if (url.endsWith('/')) {
+      let opened = 0;
+      w.GaemiGTPApp = { showAllNews: () => { opened += 1; } };
+      w.GaemiCenterNews.showNews();
+      assert.equal(w.document.getElementById('mainContent').classList.contains('is-news-view'), true);
+      navs[1].querySelector('[data-center-mode="all-news"]').click();
+      assert.equal(opened, 1);
+      assert.equal(w.document.getElementById('mainContent').classList.contains('is-news-view'), false);
+      for (const nav of navs) {
+        assert.equal(nav.querySelector('[aria-current="page"]').dataset.centerMode, 'all-news');
+      }
+    }
+    dom.window.close();
+  }
+});
