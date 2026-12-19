@@ -1,21 +1,17 @@
-"""자체 뉴스: 큰 옵션 거래 (template, no AI), during the US regular session.
+"""자체 뉴스: 옵션 정보 (template, no AI), once an hour during the US regular session.
 
-Every 10 minutes while the New York market is open, for the server's current trading-value Top 20
-(the Kiwoom usa20540 file that backend.kiwoom_us_value_collector refreshes every 5 minutes), find
-option contracts whose volume so far today is at least 5 times the open interest before the session
-and at least 5,000 contracts. Each contract gets one fact-only row ("…계약 거래됐다") the first time
-it passes, once per day; the state file remembers it, so a rerun or a server restart never repeats it.
-Calls and puts alike.
-
-  * Option volume = each contract's dailyBar for today (Alpaca indicative feed, free plan, 15-minute
-    delay), so a row reflects trading up to about 15 minutes earlier.
-  * Open interest = Alpaca contracts API (paper host; the key is a paper key). It changes once a day,
-    so it is read only for contracts that already have 5,000+ contracts today, and kept for the day.
-    Only open interest dated before the session is used: the number the day's trading started from.
-  * Contracts expiring today or on the next trading day are skipped (busy every day).
-
-The data does not say who bought or sold, so the text only says a contract "traded". Amounts use the
-indicative feed's VWAP and are approximate ("약 …달러").
+For a few representative stocks (SYMBOLS), every hour from 10:45 to 15:45 New York, one row:
+  "옵션 정보입니다. 엔비디아는 현재 콜 72%, 풋 28%입니다. 한 시간 전보다 콜 쪽으로 3%포인트
+   옮겨갔습니다. 가장 많이 거래된 옵션은 12월 24일 만기 행사가 190달러 콜로, 지금 주가 183.20달러보다
+   3.7% 위입니다."
+  * 콜/풋 = today's contract volume so far, all expiries (Alpaca indicative feed, free plan,
+    15-minute delay), so the numbers reflect trading up to about 15 minutes earlier.
+  * 한 시간 전 = the call share this job saved at the previous slot of the same day. The first slot
+    of the day has no comparison sentence; a change under 2 points reads "한 시간 전과 비슷합니다".
+  * 가장 많이 거래된 옵션 = the contract with the most volume today among expiries within 30 days
+    and strikes within 20% of the latest IEX trade of the stock (far, long-dated hedges such as a
+    -50% put block are left out; 2026-12-18 samples showed those otherwise come first).
+  No time is written in the text (owner 2026-12-20: "시간 이런거 해줄필요 없어").
 
 This job only writes its own state file. backend/us_econ_calendar.py (the only writer of
 news/stocks/us/OWNNEWS.json) picks the rows up on its next minute run via rows_to_publish().
@@ -36,31 +32,27 @@ import urllib.request
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-# Owner 2026-12-19: "빼. 삭제" — option news is off. The timer may still fire; main() then makes no
-# request and publishes nothing, and us_econ_calendar removes the rows already on the site.
-# Set True to turn it back on.
+# Off until the owner has seen sample sentences (2026-12-20). The timer may still fire; main() then
+# makes no request and publishes nothing, and us_econ_calendar removes option rows already on the site.
 OPTION_FLOW_ON = False
 
 NEW_YORK = ZoneInfo("America/New_York")
 STATE_PATH = Path("/var/lib/gaemigtp-news/us-option-flow-news-state.json")
-TOP20_PATH = Path("/var/lib/gaemigtp-news/kiwoom-us-top20-news.json")
 DATA = "https://data.alpaca.markets"
-TRADING = "https://paper-api.alpaca.markets"
 
-TOP_N = 20
-MIN_MULTIPLE = 5          # volume so far today >= 5 x open interest
-MIN_CONTRACTS = 5000      # and at least 5,000 contracts
-MAX_ROWS = 40             # safety cap per day
-WATCH_FROM = dt.time(9, 45)     # New York time: 09:30 open + the feed's 15-minute delay
-WATCH_UNTIL = dt.time(16, 20)   # 16:00 close + delay, so the last trades are counted
-TOP20_MAX_AGE = dt.timedelta(minutes=30)
+SYMBOLS = ["NVDA", "TSLA", "AAPL", "MSFT", "AMZN"]   # representative stocks, in this order
+SLOTS = [dt.time(h, 45) for h in range(10, 16)]       # New York 10:45 ... 15:45
+SLOT_WINDOW = dt.timedelta(minutes=12)                # the 10-minute timer lands inside this
+NEAR_DAYS = 30            # "most traded" looks at expiries within this many days
+PRICE_BAND = 0.20         # ... and strikes within 20% of the stock price (far hedges left out)
+SAME_POINTS = 2           # a change under this many points reads "비슷합니다"
 CALL_GAP = 0.5            # seconds between Alpaca requests: at most 120 a minute
 KEEP_DAYS = 3
 CATEGORY = "수급"
 ARTICLE_FORMAT = "option_flow"
 
 
-# ---------- trading days ----------
+# ---------- trading days and slots ----------
 
 def _is_trading_day(day):
     if day.weekday() >= 5:
@@ -72,70 +64,19 @@ def _is_trading_day(day):
         return True
 
 
-def next_trading_day(day):
-    day += dt.timedelta(days=1)
-    while not _is_trading_day(day):
-        day += dt.timedelta(days=1)
-    return day
-
-
-def session_now(now):
-    """Today's New York session date while it is being watched (09:45-16:20 New York), else None."""
+def due_slot(now):
+    """(session date, slot 'HH:MM') when now is inside an hourly slot of a trading day, else None."""
     local = now.astimezone(NEW_YORK)
-    if not _is_trading_day(local.date()) or not WATCH_FROM <= local.time() <= WATCH_UNTIL:
+    if not _is_trading_day(local.date()):
         return None
-    return local.date()
+    for slot in SLOTS:
+        start = dt.datetime.combine(local.date(), slot, NEW_YORK)
+        if start <= local < start + SLOT_WINDOW:
+            return local.date(), slot.strftime("%H:%M")
+    return None
 
 
-# ---------- Korean text ----------
-
-def _strike(value):
-    return ("%.3f" % value).rstrip("0").rstrip(".")
-
-
-def _month_day(day, base_year=None):
-    text = "%d월 %d일" % (day.month, day.day)
-    return text if base_year == day.year else "%d년 %s" % (day.year, text)
-
-
-def amount_text(usd):
-    """159,350,000 -> '약 1억 5,900만 달러'; 59,000,000 -> '약 5,900만 달러'; 3,400,000 -> '약 340만 달러'."""
-    unit = 1_000_000 if usd >= 10_000_000 else 100_000
-    man = int(round(usd / unit)) * unit // 10_000   # in 만
-    eok, rest = divmod(man, 10_000)
-    parts = []
-    if eok:
-        parts.append("%d억" % eok)
-    if rest:
-        parts.append("{:,}만".format(rest))
-    return "약 " + " ".join(parts or ["0"]) + " 달러"
-
-
-def build_row(hit, session, now):
-    from backend.us_analyst_names import name_for
-    name = name_for(hit["symbol"], hit["symbol"])
-    right = "콜옵션" if hit["right"] == "C" else "풋옵션"
-    multiple = int(round(hit["volume"] / hit["open_interest"]))
-    expiry = dt.date.fromisoformat(hit["expiry"])
-    title = (f"{name} {_month_day(expiry, session.year)} 만기, "
-             f"행사가 {_strike(hit['strike'])}달러 {right}이 {hit['volume']:,}계약 거래됐다. "
-             f"거래 전 미결제약정 {hit['open_interest']:,}계약의 약 {multiple}배이며, "
-             f"지금까지 거래 금액은 {amount_text(hit['amount_usd'])}다.")
-    return {
-        "id": hashlib.sha1(("optionflow:%s:%s" % (session.isoformat(), hit["contract"])).encode()).hexdigest()[:16],
-        "source": "개미지티피", "category": CATEGORY, "title": title,
-        "summary": "", "url": "", "published_at": now.isoformat(),
-        "data_source": "Alpaca", "article_format": ARTICLE_FORMAT,
-        "tickers": [hit["symbol"]], "issues": ["%s 미결제약정 약 %d배 거래" % (right, multiple)],
-        "markets": [], "keyword": right + " 대량 거래",
-        "option": {"trade_date": session.isoformat(), "contract": hit["contract"], "expiry": hit["expiry"],
-                   "strike": hit["strike"], "right": hit["right"], "volume": hit["volume"],
-                   "open_interest": hit["open_interest"], "open_interest_date": hit["open_interest_date"],
-                   "amount_usd": round(hit["amount_usd"]), "as_of": now.isoformat()},
-    }
-
-
-# ---------- selection (pure) ----------
+# ---------- numbers (pure) ----------
 
 def parse_contract(osym):
     """'MSFT270219C00480000' -> ('MSFT', '2027-02-19', 'C', 480.0)."""
@@ -144,59 +85,88 @@ def parse_contract(osym):
     return root, expiry, tail[6], int(tail[7:]) / 1000
 
 
-def select_hits(symbol, snapshots, open_interest, session):
-    """Contracts of one underlying that pass the rule. open_interest: {osym: (value, date)}."""
-    day = session.isoformat()
-    skip_through = next_trading_day(session).isoformat()
-    hits = []
+def today_volumes(snapshots, session):
+    """{contract: volume today} from option snapshots, contracts with no trade today left out."""
+    out = {}
     for osym, snap in (snapshots or {}).items():
         bar = (snap or {}).get("dailyBar") or {}
-        if not str(bar.get("t", "")).startswith(day):
+        if not str(bar.get("t", "")).startswith(session.isoformat()):
             continue
         try:
-            root, expiry, right, strike = parse_contract(osym)
+            _root, _expiry, right, _strike = parse_contract(osym)
         except (ValueError, IndexError):
             continue
-        if expiry <= skip_through or right not in ("C", "P"):
-            continue
         volume = int(bar.get("v") or 0)
-        oi, oi_date = open_interest.get(osym, (None, None))
-        if not oi or oi <= 0 or not oi_date or str(oi_date) >= day:
-            continue
-        if volume < MIN_CONTRACTS or volume < MIN_MULTIPLE * oi:
-            continue
-        price = bar.get("vw") or bar.get("c") or 0
-        hits.append({"symbol": symbol, "contract": osym, "expiry": expiry, "right": right,
-                     "strike": strike, "volume": volume, "open_interest": int(oi),
-                     "open_interest_date": str(oi_date), "amount_usd": float(volume) * float(price) * 100})
-    return hits
+        if right in ("C", "P") and volume > 0:
+            out[osym] = volume
+    return out
 
 
-def is_candidate(osym, snap, session):
-    """A contract with 5,000+ contracts today that does not expire today or on the next trading day."""
-    bar = (snap or {}).get("dailyBar") or {}
-    if not str(bar.get("t", "")).startswith(session.isoformat()):
-        return False
-    try:
-        _root, expiry, right, _strike = parse_contract(osym)
-    except (ValueError, IndexError):
-        return False
-    return (right in ("C", "P") and expiry > next_trading_day(session).isoformat()
-            and int(bar.get("v") or 0) >= MIN_CONTRACTS)
+def summarize(volumes, session, price=None):
+    """{'call_pct', 'calls', 'puts', 'top': contract, 'top_volume'} or None when nothing traded.
+    'top' is the most traded contract expiring within NEAR_DAYS with a strike within PRICE_BAND of
+    the price (no price: no top)."""
+    calls = sum(v for o, v in volumes.items() if parse_contract(o)[2] == "C")
+    puts = sum(v for o, v in volumes.items() if parse_contract(o)[2] == "P")
+    if calls + puts <= 0:
+        return None
+    last_day = (session + dt.timedelta(days=NEAR_DAYS)).isoformat()
+    near = {o: v for o, v in volumes.items() if price and parse_contract(o)[1] <= last_day
+            and abs(parse_contract(o)[3] - price) <= price * PRICE_BAND}
+    top = max(near, key=lambda o: (near[o], o)) if near else None
+    return {"call_pct": round(calls * 100 / (calls + puts)), "calls": calls, "puts": puts,
+            "top": top, "top_volume": near.get(top, 0)}
 
 
-def read_top20(path, now):
-    """The server's current trading-value Top 20 symbols in rank order, or (None, reason)."""
-    try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
-        captured = dt.datetime.fromisoformat(str(data.get("captured_at")).replace("Z", "+00:00"))
-    except (OSError, ValueError, AttributeError):
-        return None, "top20_unavailable"
-    if now - captured > TOP20_MAX_AGE:
-        return None, "top20_stale"
-    rows = [r for r in data.get("items") or [] if isinstance(r, dict) and r.get("symbol")]
-    symbols = [str(r["symbol"]).strip().upper() for r in sorted(rows, key=lambda r: r.get("rank") or 999)]
-    return (symbols[:TOP_N], None) if symbols else (None, "top20_unavailable")
+# ---------- Korean text ----------
+
+def _josa(word, with_batchim, without):
+    ch = word[-1] if word else ""
+    has = "가" <= ch <= "힣" and (ord(ch) - 0xAC00) % 28 != 0
+    return word + (with_batchim if has else without)
+
+
+def _strike(value):
+    return ("%.3f" % value).rstrip("0").rstrip(".")
+
+
+def sentence(name, info, previous_pct, price):
+    call = info["call_pct"]
+    text = "옵션 정보입니다. %s 현재 콜 %d%%, 풋 %d%%입니다." % (_josa(name, "은", "는"), call, 100 - call)
+    if previous_pct is not None:
+        diff = call - previous_pct
+        if diff >= SAME_POINTS:
+            text += " 한 시간 전보다 콜 쪽으로 %d%%포인트 옮겨갔습니다." % diff
+        elif -diff >= SAME_POINTS:
+            text += " 한 시간 전보다 풋 쪽으로 %d%%포인트 옮겨갔습니다." % -diff
+        else:
+            text += " 한 시간 전과 비슷합니다."
+    if info.get("top") and price:
+        _root, expiry, right, strike = parse_contract(info["top"])
+        day = dt.date.fromisoformat(expiry)
+        gap = (strike - price) / price * 100
+        side = "위" if gap >= 0 else "아래"
+        kind = "콜로" if right == "C" else "풋으로"
+        text += (" 가장 많이 거래된 옵션은 %d월 %d일 만기 행사가 %s달러 %s, 지금 주가 %s달러보다 %.1f%% %s입니다."
+                 % (day.month, day.day, _strike(strike), kind, "%.2f" % price, abs(gap), side))
+    return text
+
+
+def build_row(symbol, info, previous_pct, price, session, slot, now):
+    from backend.us_analyst_names import name_for
+    name = name_for(symbol, symbol)
+    return {
+        "id": hashlib.sha1(("optioninfo:%s:%s:%s" % (session.isoformat(), slot, symbol)).encode()).hexdigest()[:16],
+        "source": "개미지티피", "category": CATEGORY, "title": sentence(name, info, previous_pct, price),
+        "summary": "", "url": "", "published_at": now.isoformat(),
+        "data_source": "Alpaca", "article_format": ARTICLE_FORMAT,
+        "tickers": [symbol], "issues": ["옵션 콜 %d%%" % info["call_pct"]],
+        "markets": [], "keyword": "옵션 정보",
+        "option": {"trade_date": session.isoformat(), "slot": slot, "call_pct": info["call_pct"],
+                   "calls": info["calls"], "puts": info["puts"], "previous_call_pct": previous_pct,
+                   "top": info.get("top"), "top_volume": info.get("top_volume"), "price": price,
+                   "as_of": now.isoformat()},
+    }
 
 
 # ---------- Alpaca ----------
@@ -244,16 +214,6 @@ class Alpaca:
             if not page:
                 return
 
-    def open_interest(self, symbol, from_day):
-        out = {}
-        for contracts in self.pages(TRADING + "/v2/options/contracts", {
-                "underlying_symbols": symbol, "limit": 10000, "expiration_date_gte": from_day.isoformat()},
-                "option_contracts"):
-            for c in contracts:
-                raw = c.get("open_interest")
-                out[c.get("symbol")] = (float(raw) if raw not in (None, "") else None, c.get("open_interest_date"))
-        return out
-
     def snapshots(self, symbol, from_day):
         out = {}
         for snaps in self.pages(DATA + "/v1beta1/options/snapshots/" + urllib.parse.quote(symbol), {
@@ -261,26 +221,10 @@ class Alpaca:
             out.update(snaps)
         return out
 
-
-def scan(session, client, symbols, oi_cache, fired):
-    """New hits for these symbols. oi_cache {osym: [value, date]} is filled in place (open interest is
-    read only for 5,000+ contracts not seen before today); fired holds contracts already published."""
-    from_day = next_trading_day(session) + dt.timedelta(days=1)
-    hits, errors = [], []
-    for symbol in symbols:
-        try:
-            snaps = client.snapshots(symbol, from_day)
-            candidates = {o: s for o, s in snaps.items() if o not in fired and is_candidate(o, s, session)}
-            if any(o not in oi_cache for o in candidates):
-                chain = client.open_interest(symbol, from_day)
-                for osym in candidates:
-                    oi_cache[osym] = list(chain.get(osym, (None, None)))
-            oi = {o: tuple(oi_cache[o]) for o in candidates if o in oi_cache}
-            hits += select_hits(symbol, candidates, oi, session)
-        except RuntimeError as exc:
-            errors.append("%s:%s" % (symbol, exc))
-    hits.sort(key=lambda h: h["amount_usd"], reverse=True)
-    return hits, errors
+    def stock_price(self, symbol):
+        data = self.get(DATA + "/v2/stocks/" + urllib.parse.quote(symbol) + "/snapshot?feed=iex")
+        price = ((data or {}).get("latestTrade") or {}).get("p")
+        return float(price) if type(price) in (int, float) and price > 0 else None
 
 
 # ---------- state and hand-off ----------
@@ -300,11 +244,12 @@ def write_state(state, path=STATE_PATH):
     os.replace(tmp, path)
 
 
-def run(now=None, *, state_path=STATE_PATH, top20_path=TOP20_PATH, client=None):
+def run(now=None, *, state_path=STATE_PATH, client=None, symbols=None):
     now = now or dt.datetime.now(dt.timezone.utc)
-    session = session_now(now)
-    if session is None:
+    due = due_slot(now)
+    if due is None:
         return {"status": "not_due"}
+    session, slot = due
     state_path = Path(state_path)
     with open(str(state_path) + ".lock", "a") as lock:
         try:
@@ -314,35 +259,36 @@ def run(now=None, *, state_path=STATE_PATH, top20_path=TOP20_PATH, client=None):
         state = read_state(state_path)
         days = state.get("days") if isinstance(state.get("days"), dict) else {}
         record = days.get(session.isoformat()) or {}
-        fired = set(record.get("fired") or [])
-        oi_cache = record.get("oi") if isinstance(record.get("oi"), dict) else {}
-        record["runs"] = int(record.get("runs", 0)) + 1
-        symbols, problem = read_top20(top20_path, now)
-        if symbols is None:
-            record.update(last_run=now.isoformat(), errors=[problem], api_calls=0)
-            days[session.isoformat()] = record
-            state["days"] = days
-            write_state(state, state_path)
-            return {"status": "skipped", "session": session.isoformat(), "errors": [problem]}
-        if len(fired) >= MAX_ROWS:
-            return {"status": "full", "session": session.isoformat()}
-
+        if slot in (record.get("slots") or []):
+            return {"status": "done", "session": session.isoformat(), "slot": slot}
+        last_pct = record.get("last_pct") if isinstance(record.get("last_pct"), dict) else {}
         client = client or Alpaca()
-        hits, errors = scan(session, client, symbols, oi_cache, fired)
-        new = [build_row(h, session, now) for h in hits[:MAX_ROWS - len(fired)]]
-        fired.update(r["option"]["contract"] for r in new)
+        new, errors = [], []
+        for symbol in symbols or SYMBOLS:
+            try:
+                volumes = today_volumes(client.snapshots(symbol, session), session)
+                if not volumes:
+                    continue
+                price = client.stock_price(symbol)
+                info = summarize(volumes, session, price)
+                if info is None:
+                    continue
+                new.append(build_row(symbol, info, last_pct.get(symbol), price, session, slot, now))
+                last_pct[symbol] = info["call_pct"]
+            except RuntimeError as exc:
+                errors.append("%s:%s" % (symbol, exc))
         cutoff = (session - dt.timedelta(days=KEEP_DAYS)).isoformat()
         kept = [r for r in state.get("rows") or [] if isinstance(r, dict)
                 and str((r.get("option") or {}).get("trade_date", "")) >= cutoff]
         state["rows"] = kept + new
-        record.update(fired=sorted(fired), oi=oi_cache, top20=symbols, last_run=now.isoformat(),
-                      new_last=len(new), errors=errors[:20], api_calls=client.calls,
+        record.update(slots=sorted(set(record.get("slots") or []) | {slot}), last_pct=last_pct,
+                      last_run=now.isoformat(), new_last=len(new), errors=errors[:20], api_calls=client.calls,
                       api_calls_total=int(record.get("api_calls_total", 0)) + client.calls)
         days[session.isoformat()] = record
         state["days"] = {k: v for k, v in days.items() if k >= cutoff}
         write_state(state, state_path)
-        return {"status": "scanned", "session": session.isoformat(), "new": len(new),
-                "published_today": len(fired), "errors": errors[:5], "api_calls": client.calls}
+        return {"status": "published", "session": session.isoformat(), "slot": slot, "new": len(new),
+                "errors": errors[:5], "api_calls": client.calls}
 
 
 def rows_to_publish(calendar_state, now, state_path=STATE_PATH):

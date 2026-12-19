@@ -1,5 +1,5 @@
 [Unit]
-Description=Every 10 minutes; the job scans only while the New York regular session is open (09:45-16:20 New York)
+Description=Every 10 minutes; the job writes only in its hourly slots (10:45-15:45 New York)
 
 [Timer]
 OnCalendar=*:0/10
