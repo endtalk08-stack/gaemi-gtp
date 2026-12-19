@@ -1607,6 +1607,12 @@ test('news page (/) left side = sidebar 메인: 주요일정 starts under 관심
   broadcast.window.close();
 });
 
+test('news page (/) leaves an 8px gap between 관심종목 and the widgets under it (민재 2026-12-19)', () => {
+  const css = readFileSync('frontend/widgets/watchlist/watchlist.css', 'utf8');
+  assert.match(css, /#gwlCard \+ \[data-portable-widget-slot="left"\] \{ margin-top: 8px; \}/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /watchlist\.css\?v=20261219-watchlist-gap-v1/);
+});
+
 test('news page (/) 거래대금 and 주요일정 work as before "위젯 모두 펼침": 20 rows + 더보기, and both 접기 buttons (민재 2026-12-19)', () => {
   const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
   for (const gone of ['[data-trading-value-more]', '[data-trading-value-toggle]', '[data-schedule-toggle]',

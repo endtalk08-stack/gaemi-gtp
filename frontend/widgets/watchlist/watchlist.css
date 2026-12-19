@@ -7,6 +7,8 @@
 #gwlBody[hidden] { display: none; }
 .gwl-empty { margin: 0; min-height: 32px; padding: 6px 14px; background: var(--gtp-surface); color: var(--gtp-muted); font-size: 14px; line-height: 20px; }
 .gwl-empty[hidden] { display: none; }
+/* 관심종목 아래에 위젯(주요일정·거래대금)이 오면 위젯끼리와 같은 8px 간격을 둔다(민재 2026-12-19). */
+#gwlCard + [data-portable-widget-slot="left"] { margin-top: 8px; }
 
 /* 거래대금 줄: CSS ☆ 대신 누를 수 있는 ☆(★)를 쓴다. */
 .gaemi-watchlist-on .gtv #marketRankingList > .market-stock-row::after { content: none; }
