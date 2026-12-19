@@ -1600,7 +1600,7 @@ test('news page (/): opening the Plugin tab reads the 거래대금 ranking right
     dom.window.close();
   }
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.js\?v=20261219-plugin-ranking-now-v1/);
+  assert.match(html, /news-feed\.js\?v=20261219-fm-news-v1/);
 });
 
 test('거래대금 rows have two lines on both pages (name ... ☆, then the keyword unclipped, no marquee)', () => {
@@ -1732,7 +1732,7 @@ test('news page (/) Search home shows #sector chips: last 24h only, most news fi
   const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
   assert.match(css, /--gaemi-sector-chip-size: 13px;/);
   assert.match(css, /font-size: var\(--gaemi-sector-chip-size\)/);
-  assert.ok(!css.includes('.gaemi-home-heading'), 'the heading is not hidden');
+  assert.ok(!/\.gaemi-home-heading\s*\{[^}]*display:\s*none/.test(css), 'the heading is not hidden');
   assert.match(readFileSync('frontend/index.html', 'utf8'), /shell\/center-chat\/sector-chips\.js\?v=20261219-sector-chips-v1/);
 });
 
@@ -1752,7 +1752,27 @@ test('news page (/) #sector chips float above the heading, so the search box sta
   assert.match(css, /\.gaemi-news-page \.gaemi-home-center \{ position: relative; \}/);
   const chips = css.match(/\.gaemi-news-page \.gaemi-sector-chips \{([^}]*)\}/);
   assert.ok(chips);
-  assert.match(chips[1], /position: absolute; left: 0; right: 0; bottom: calc\(100% \+ 18px\);/);
-  assert.match(chips[1], /max-height: max\(0px, calc\(50vh - 190px\)\); overflow-y: auto;/);
+  assert.match(chips[1], /position: absolute; left: 0; right: 0; bottom: calc\(100% \+ 40px\);/);
+  assert.match(chips[1], /max-height: max\(0px, calc\(50vh - 212px\)\); overflow-y: auto;/);
   assert.match(readFileSync('frontend/index.html', 'utf8'), /news-feed\.css\?v=20261219-schedule-toggle-back-v1/);
+});
+
+test('news page (/) heading reads "FM NEWS" over "어떤 뉴스를 듣고 싶으세요?"; the small top line floats so the search box does not move; /broadcast keeps its heading', () => {
+  for (const [url, news] of [['https://example.test/', true], ['https://example.test/broadcast', false]]) {
+    const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
+    const w = dom.window;
+    w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
+    w.eval(readFileSync('frontend/shell/center-chat/news-feed.js', 'utf8'));
+    const heading = w.document.querySelector('#mainHeroView .gaemi-home-heading');
+    if (news) {
+      assert.equal(heading.querySelector('.gaemi-home-kicker').textContent, 'FM NEWS');
+      assert.equal(heading.textContent, 'FM NEWS어떤 뉴스를 듣고 싶으세요?');
+    } else {
+      assert.equal(heading.textContent, '시장이 움직인 순간');
+    }
+    dom.window.close();
+  }
+  const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
+  assert.match(css, /\.gaemi-news-page \.gaemi-home-kicker \{\s*position: absolute; left: 0; right: 0; bottom: calc\(100% \+ 6px\);/);
+  assert.match(css, /letter-spacing: \.32em;/);
 });
