@@ -55,6 +55,9 @@
     // Hiding the hero changes which shared header controls must be visible.
     // Reuse the existing shell-state sync; do not manipulate panel buttons here.
     window.GaemiGTPWorkspaceShellState?.apply?.();
+    // 뉴스 페이지(/): Plugin 탭을 여는 순간 거래대금 순위를 바로 읽는다(민재 2026-12-19).
+    // 원래는 3초마다 도는 확인을 기다려 늦게 떴다. 읽는 주소·횟수 제한(15초·60초)은 그대로라 서버 부담은 같다.
+    if (window.GaemiGTPPageMode === 'news') window.GaemiGTPMarketSidebar?.refreshRanking?.();
   }
 
   function showChat() {
