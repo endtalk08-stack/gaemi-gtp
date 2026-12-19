@@ -1496,3 +1496,16 @@ test('news page (/) narrow header pulls the right icons to the edge; rules apply
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /news-feed\.css\?v=20261219-header-icons-right-v1/);
 });
+
+test('news page (/) keeps only 플러그인 and 관심종목 under the search box; /broadcast keeps all five', () => {
+  for (const [url, expected] of [['https://example.test/', ['플러그인', '관심종목']], ['https://example.test/broadcast', ['뉴스', '플러그인', '관심종목', '실시간', '프로젝트']]]) {
+    const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
+    const w = dom.window;
+    w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
+    w.eval(readFileSync('frontend/shell/center-chat/news-feed.js', 'utf8'));
+    const tools = [...w.document.querySelectorAll('.gaemi-home-toolbar__center > button')].map(b => b.textContent.trim());
+    assert.deepEqual(tools, expected);
+    assert.ok(w.document.querySelector('.gaemi-home-more'));
+    dom.window.close();
+  }
+});
