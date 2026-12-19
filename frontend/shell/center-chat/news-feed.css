@@ -32,3 +32,6 @@
   .gaemi-center-news-inner { padding: 20px 16px 28px; }
   .gaemi-center-news-item { grid-template-columns: 42px minmax(0,1fr); column-gap: 9px; margin-bottom: 25px; }
 }
+
+/* 뉴스 페이지(/)의 Plugin 탭(위젯 칸)에서는 ▶ 플레이 버튼을 숨긴다(민재 2026-12-19). 방송 페이지는 그대로. */
+.gaemi-news-page #mainContent.is-news-view [data-chat-play] { display: none !important; }
