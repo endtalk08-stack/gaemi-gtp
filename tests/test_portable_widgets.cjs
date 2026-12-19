@@ -170,7 +170,7 @@ test('embedded gaemiGTP market sidebar has no tabs; left widgets stack and resto
 
 test('plugin widgets add to their designated slots without switching away from the plugin or center view', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /catalog\.js\?v=20261219-news-page-three-v1/);
+  assert.match(html, /catalog\.js\?v=20261219-news-page-no-news-widget-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
   assert.match(html, /widget-dock\.js\?v=20261219-news-page-three-v1/);
   assert.match(html, /widget-dock\.css\?v=20261219-center-market-two-per-row-any-count-v1/);
@@ -1405,12 +1405,13 @@ const broadcastLayout = {
   gaemiGTP_trading_value_widget_added_v1: 'true'
 };
 
-test('news page (/) offers only the news, schedule and trading-value widgets', () => {
+test('news page (/) offers only the schedule and trading-value widgets', () => {
   const dom = openNewsPageTest('https://example.test/', broadcastLayout);
   const w = dom.window;
   assert.equal(w.GaemiGTPPageMode, 'news');
-  assert.deepEqual(Object.keys(w.GaemiGTPWidgetCatalog).sort(), ['news-feed', 'schedule', 'trading-value']);
-  assert.deepEqual(Array.from(w.GaemiGTPWidgetDock.getActiveIds()), ['news-feed', 'schedule', 'trading-value']);
+  assert.deepEqual(Object.keys(w.GaemiGTPWidgetCatalog).sort(), ['schedule', 'trading-value']);
+  assert.deepEqual(Array.from(w.GaemiGTPWidgetDock.getActiveIds()), ['schedule', 'trading-value']);
+  assert.equal(w.GaemiGTPWidgetDock.isActive('news-feed'), false);
   assert.equal(w.document.querySelector('[data-central-widget-id="qqq"]'), null);
   assert.equal(w.document.querySelector('[data-central-widget-id="spy"]'), null);
   assert.equal(w.GaemiGTPWidgetDock.add('qqq'), false);
@@ -1439,5 +1440,6 @@ test('changes on the news page keep the broadcast widgets saved for /broadcast',
   assert.equal(w.GaemiGTPWidgetDock.isActive('spy'), true);
   assert.equal(w.GaemiGTPWidgetDock.getPlacement('spy'), 'left');
   assert.ok(w.document.querySelector('[data-central-widget-id="qqq"]'));
+  assert.equal(w.GaemiGTPWidgetDock.isActive('news-feed'), true);
   broadcast.window.close();
 });

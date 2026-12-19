@@ -35,9 +35,9 @@
     'wti': { title: 'WTI 유가', icon: 'chart-no-axes-combined', description: 'WTI 원유 실시간 시세', defaultPlacement: 'center' },
   });
 
-  // 뉴스 페이지(/)에는 뉴스·주요일정·거래대금 위젯만 둔다. 시세 위젯은 방송 페이지(/broadcast)에만.
-  // 세 위젯은 두 페이지가 같은 코드·같은 데이터(클라우드플레어 저장소)를 쓴다.
-  const NEWS_PAGE_WIDGETS = Object.freeze(['news-feed', 'schedule', 'trading-value']);
+  // 뉴스 페이지(/)에는 주요일정·거래대금 위젯만 둔다. 시세 위젯과 뉴스 위젯은 방송 페이지(/broadcast)에만.
+  // 두 위젯은 두 페이지가 같은 코드·같은 데이터(클라우드플레어 저장소)를 쓴다.
+  const NEWS_PAGE_WIDGETS = Object.freeze(['schedule', 'trading-value']);
   const path = window.location.pathname;
   const isNewsPage = path === '/' || path === '/index.html';
   window.GaemiGTPPageMode = isNewsPage ? 'news' : 'broadcast';
