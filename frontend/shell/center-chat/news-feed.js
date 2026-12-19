@@ -29,10 +29,28 @@
       const rename = { '메인': '일정', '실시간': '거래대금' }[label.textContent.trim()];
       if (rename) label.textContent = rename;
     });
-    document.querySelectorAll('.gaemi-home-toolbar__center > button').forEach(function (button) {
-      const action = button.getAttribute('onclick') || '';
-      if (button.id === 'heroNewsButton' || action.includes("openLeftSidebarSection('market')")
-          || action.includes("showLeftSidebarHomeSection('home')")) button.remove();
+    // 검색창 아래 바로가기: 일정 · 거래대금 · 관심종목 · 플러그인(민재 2026-12-19). 누르면 왼쪽 사이드바가 그 메뉴로 열린다.
+    // 뉴스(전체 뉴스)는 검색창 아래 분류 칩 #전체가 맡아서 뺀다. 일정 = 옛 프로젝트 단추(왼쪽 첫 화면), 거래대금 = 옛 실시간 단추.
+    document.querySelectorAll('.gaemi-home-toolbar__center').forEach(function (bar) {
+      const find = function (text) {
+        return Array.from(bar.children).find(function (b) { return (b.getAttribute('onclick') || '').includes(text); });
+      };
+      const relabel = function (button, label, icon) {
+        if (!button) return null;
+        const span = button.querySelector('span');
+        if (span) span.textContent = label;
+        const mark = button.querySelector('[data-lucide]');
+        if (mark) mark.setAttribute('data-lucide', icon);
+        return button;
+      };
+      bar.querySelector('#heroNewsButton')?.remove();
+      const order = [
+        relabel(find("showLeftSidebarHomeSection('home')"), '일정', 'calendar'),
+        relabel(find("openLeftSidebarSection('market')"), '거래대금', 'list-ordered'),
+        find("openLeftSidebarSection('context')"),
+        find("openLeftSidebarSection('plugin')")
+      ].filter(Boolean);
+      order.forEach(function (button) { bar.appendChild(button); });
     });
     // 가운데 위 탭(Search·News·Plugin)은 없애고 그 자리에 "FM NEWS"를 둔다(민재 2026-12-19).
     // 누르면 첫 화면(검색창)으로 돌아간다. 전체 뉴스는 검색창 아래 분류 칩이, 위젯은 왼쪽 사이드바가 맡는다.
