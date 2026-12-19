@@ -1494,7 +1494,7 @@ test('news page (/) narrow header pulls the right icons to the edge; rules apply
   assert.match(narrow, /\.gaemi-news-page \.gaemi-app-header \{ padding-right: 4px; \}/);
   for (const rule of narrow.match(/^\s*\.[^{]+\{/gm)) assert.match(rule.trim(), /^\.gaemi-news-page /);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.css\?v=20261219-schedule-toggle-back-v1/);
+  assert.match(html, /news-feed\.css\?v=20261219-tv-more-back-v1/);
 });
 
 test('news page (/) keeps only 플러그인 and 관심종목 under the search box; /broadcast keeps all five', () => {
@@ -1549,24 +1549,16 @@ test('news page (/) shows 거래대금 in the center Plugin tab without changing
   fresh.window.close();
 });
 
-test('news page (/) shows every 거래대금 row with no 더보기, and its 접기 button works again; rules apply only with the news-page mark', () => {
+test('news page (/) 거래대금 and 주요일정 work as before "위젯 모두 펼침": 20 rows + 더보기, and both 접기 buttons (민재 2026-12-19)', () => {
   const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
-  const block = css.slice(css.indexOf('/* 뉴스 페이지(/): 거래대금은 21위부터'));
-  assert.match(block, /\.gaemi-news-page \.gtv:not\(\.is-expanded\) #marketRankingList > \.market-stock-row:nth-child\(n\+21\) \{ display: grid; \}/);
-  assert.ok(block.includes('.gaemi-news-page [data-trading-value-more]'));
-  // 주요일정 접기 is back too.
-  assert.ok(!css.includes('.gaemi-news-page [data-schedule-toggle]'));
-  assert.ok(!css.includes('.gaemi-news-page #scheduleWidgetBody[hidden]'));
-  // 접기 is back: its button is not hidden and a folded list stays folded.
-  assert.ok(!css.includes('.gaemi-news-page [data-trading-value-toggle]'));
-  assert.ok(!css.includes('.gaemi-news-page .gtv #marketRankingList[hidden]'));
-  assert.match(block, /\{ display: none !important; \}/);
-  for (const rule of block.match(/^\s*\.[^{]+\{/gm)) {
-    for (const part of rule.replace('{', '').split(',')) assert.match(part.trim(), /^\.gaemi-news-page /);
+  for (const gone of ['[data-trading-value-more]', '[data-trading-value-toggle]', '[data-schedule-toggle]',
+    '#marketRankingList > .market-stock-row:nth-child(n+21)', '#scheduleWidgetBody[hidden]', '#marketRankingList[hidden]']) {
+    assert.ok(!css.includes(gone), gone);
   }
-  // The broadcast page keeps its own 20-row limit and buttons.
+  // The shared rule (both pages) shows 20 rows until 더보기.
   const tv = readFileSync('frontend/widgets/trading-value/trading-value.css', 'utf8');
   assert.match(tv, /\.gtv:not\(\.is-expanded\) #marketRankingList > \.market-stock-row:nth-child\(n\+21\) \{ display: none; \}/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /data-trading-value-more/);
 });
 
 test('news page (/) Plugin tab: the widget area itself scrolls, and the empty feed under it is hidden; rules apply only with the news-page mark', () => {
@@ -1582,7 +1574,7 @@ test('news page (/) Plugin tab: the widget area itself scrolls, and the empty fe
   // The broadcast page keeps the non-shrinking dock from the shared rule.
   assert.match(css, /#mainContent\.is-news-view > #centralWidgetDock \{ display: block; order: 1; \}/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.css\?v=20261219-schedule-toggle-back-v1/);
+  assert.match(html, /news-feed\.css\?v=20261219-tv-more-back-v1/);
 });
 
 test('news page (/): opening the Plugin tab reads the 거래대금 ranking right away; /broadcast keeps waiting for its timer', () => {
@@ -1754,7 +1746,7 @@ test('news page (/) #sector chips float above the heading, so the search box sta
   assert.ok(chips);
   assert.match(chips[1], /position: absolute; left: 0; right: 0; bottom: calc\(100% \+ 40px\);/);
   assert.match(chips[1], /max-height: max\(0px, calc\(50vh - 212px\)\); overflow-y: auto;/);
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /news-feed\.css\?v=20261219-schedule-toggle-back-v1/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /news-feed\.css\?v=20261219-tv-more-back-v1/);
 });
 
 test('news page (/) heading reads "FM NEWS" over "어떤 뉴스를 듣고 싶으세요?"; the small top line floats so the search box does not move; /broadcast keeps its heading', () => {
