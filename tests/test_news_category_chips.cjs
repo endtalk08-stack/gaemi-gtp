@@ -49,7 +49,7 @@ test('news categories follow the news widget tabs exactly: wire news = 외신 (+
   w.fetch = async () => ({ ok: false, json: async () => ({}) });
   w.eval(readFileSync('frontend/widgets/news/news-widget.js', 'utf8'));
   const of = item => Array.from(w.GaemiGTPNewsWidget.categoriesOf(item)).sort();
-  assert.deepEqual(of({ source: 'FinancialJuice', rule_category: '연준' }), ['금리', '시장', '외신', '전체'].sort());
+  assert.deepEqual(of({ source: 'FinancialJuice', rule_category: '연준' }), ['연준', '시장', '외신', '전체'].sort());
   assert.deepEqual(of({ source: 'FinancialJuice' }), ['외신', '전체'].sort());
   assert.deepEqual(of({ source: '개미지티피', category: '실적' }), ['실적', '전체', '종목'].sort());
   assert.deepEqual(of({ source: '개미지티피', category: '경제지표' }), ['시장', '전체', '지표'].sort());

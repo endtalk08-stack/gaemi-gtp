@@ -9,7 +9,8 @@
     // 기술적(민재 2026-12-19): 나중 키움 조건검색 기술적 뉴스 자리. 경영: 임원 인사·이사회·CEO 계약·기부 같은 회사 경영 소식.
     '종목': ['일정','투자의견','실적','기술적',AI_CATEGORY,'수급','계약','제품','재무','인수합병','경영','법률'],
     // 비트코인 칸은 이름만 가상자산(민재 2026-12-19). 분류 기준은 그대로, 관련 시장 이름 '비트코인'도 그대로.
-    '시장': ['지수','가상자산','지표','금리','정책','국제','원자재']
+    // 연준(민재 2026-12-19): 서버가 연준으로 저장한 뉴스를 금리 칸에서 떼어 따로 보여 준다. 금리 칸엔 국채(채권)만.
+    '시장': ['지수','가상자산','지표','연준','금리','정책','국제','원자재']
   };
   SUBS['전체'] = [...SUBS['종목'], ...SUBS['시장']];   // 전체 lists every 소분류
   // Category names already stored with articles (older and longer ones) -> current 소분류.
@@ -27,14 +28,14 @@
     const category = LEGACY[rule] || rule;
     if (!category || ['실적','투자의견','속보'].includes(category)) return '';
     if (category === 'ETF' && (item.markets || []).includes('비트코인')) return '가상자산';
-    return category === '연준' || category === '채권' ? '금리' : category;
+    return category === '채권' ? '금리' : category;
   };
   const subOf = item => {
     if (item && item.source === 'FinancialJuice') return wireSubOf(item);
     if (item.category === '시장' &&
         (item.article_format === 'bitcoin_two_sentence_summary' || item.ai?.asset === 'btc')) return '가상자산';
     const category = LEGACY[item.category] || item.category;
-    return category === '연준' || category === '채권' ? '금리' : category;
+    return category === '채권' ? '금리' : category;
   };
   // 관련 시장 names (set by the server) -> the symbol each row will track.
   const MARKET_SYMBOLS = {'나스닥100':'QQQ','S&P500':'SPY','미 국채':'US10Y','달러':'DXY','WTI 유가':'WTI','금':'GOLD',

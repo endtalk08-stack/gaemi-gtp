@@ -174,7 +174,7 @@ test('외신 rows stay in 외신 and also join the tab and 소분류 of their ru
   assert.deepEqual(ids(), ['wire:1']);
   root.querySelector('[data-gnw-cat="시장"]').click();              // a tab change clears the 소분류
   assert.deepEqual(ids(), ['wire:1', 'wire:3', 'wire:4']);
-  root.querySelector('[data-gnw-sub="금리"]').click();
+  root.querySelector('[data-gnw-sub="연준"]').click();
   assert.deepEqual(ids(), ['wire:3']);
   root.querySelector('[data-gnw-sub="가상자산"]').click();
   assert.deepEqual(ids(), ['wire:4']);
@@ -1231,7 +1231,7 @@ test('translated US macro headlines: own category, original title, official link
   const { root, w } = await widget(t);
   w.Date.now = () => Date.parse('2026-11-27T19:00:00Z') + 3600000;   // tags show for 12 hours
   root.querySelector('[data-gnw-cat="시장"]').click();
-  root.querySelector('[data-gnw-sub="금리"]').click();
+  root.querySelector('[data-gnw-sub="연준"]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
   const rows = [...root.querySelectorAll('.gnw-item')];
   assert.equal(rows.length, 1);
@@ -1307,17 +1307,17 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   root.querySelector('[data-gnw-cat="시장"]').click();
   // The same 소분류 block stays on every tab (no jump); only 시장's group is enabled here.
   const subs = [...root.querySelectorAll('[data-gnw-sub]:not([disabled])')].map(b => b.textContent);
-  assert.deepEqual(subs, ['지수', '가상자산', '지표', '금리', '정책', '국제', '원자재']);
-  assert.equal(root.querySelectorAll('[data-gnw-sub]').length, 19);
+  assert.deepEqual(subs, ['지수', '가상자산', '지표', '연준', '금리', '정책', '국제', '원자재']);
+  assert.equal(root.querySelectorAll('[data-gnw-sub]').length, 20);
   const titles = () => [...root.querySelectorAll('.gnw-item .gnw-title')].map(n => n.textContent);
   assert.deepEqual(titles(), ['연준, FOMC 성명 발표', '2026년 3분기 국내총생산(GDP, 2차 추정치)']);
-  root.querySelector('[data-gnw-sub="금리"]').click();
+  root.querySelector('[data-gnw-sub="연준"]').click();
   assert.deepEqual(titles(), ['연준, FOMC 성명 발표']);
-  root.querySelector('[data-gnw-sub="금리"]').click();               // tap again: whole 시장
+  root.querySelector('[data-gnw-sub="연준"]').click();               // tap again: whole 시장
   assert.equal(titles().length, 2);
   assert.equal(root.querySelector('.gnw-subcategory.is-active'), null);
   root.querySelector('[data-gnw-cat="전체"]').click();
-  assert.equal(root.querySelectorAll('[data-gnw-sub]:not([disabled])').length, 19);   // 전체 enables every 소분류
+  assert.equal(root.querySelectorAll('[data-gnw-sub]:not([disabled])').length, 20);   // 전체 enables every 소분류
   root.querySelector('[data-gnw-sub="지표"]').click();
   assert.deepEqual(titles(), ['2026년 3분기 국내총생산(GDP, 2차 추정치)']);
   root.querySelector('[data-gnw-cat="업종"]').click();
@@ -1386,7 +1386,7 @@ test('bare metric labels are hidden without dropping useful headline-only news',
   root.querySelector('[data-gnw-cat="속보"]').click();
   for (let i = 0; i < 12; i++) assert.ok(!ids().includes('metric:' + i)); // 속보: FinancialJuice only
   root.querySelector('[data-gnw-cat="시장"]').click();
-  root.querySelector('[data-gnw-sub="금리"]').click();
+  root.querySelector('[data-gnw-sub="연준"]').click();
   for (let i = 0; i < 7; i++) assert.ok(!ids().includes('metric:' + i));
   assert.ok(ids().includes('metric:11'));
 });
@@ -1471,7 +1471,8 @@ test('Bitcoin market AI appears only under 시장 and 전체, while SOX stays in
   root.querySelector('[data-gnw-sub="가상자산"]').click();
   root.querySelector('[data-gnw-sub="금리"]').click();
   assert.ok(shown('us10y')); assert.ok(!shown('btc'));
-  assert.ok(root.querySelector('[data-gnw-open="macro:0123456789abcdef"]'));
+  root.querySelector('[data-gnw-sub="연준"]').click();
+  assert.ok(root.querySelector('[data-gnw-open="macro:0123456789abcdef"]'));   // 연준 뉴스는 연준 칸(민재 2026-12-19)
   select('업종'); assert.ok(!shown('btc')); assert.ok(shown('sox'));
   select('전체'); assert.ok(shown('btc')); assert.ok(shown('sox'));
   select('종목'); assert.ok(!shown('btc'));
