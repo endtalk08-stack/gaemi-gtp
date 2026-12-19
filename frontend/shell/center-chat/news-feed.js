@@ -6,21 +6,30 @@
   const list = document.getElementById('gaemiCenterNewsList');
   if (!main || !feed || !list) return;
 
-  // 뉴스 페이지(/)는 상단 탭을 Chat · Plugin 순서로 보여 준다(민재 2026-12-19).
-  // 누르면 하는 일은 그대로(Plugin = 가운데 위젯). 방송 페이지(/broadcast)는 News · Chat 그대로.
+  // 뉴스 페이지(/)는 상단 탭을 Search · News · Plugin 세 개로 보여 준다(민재 2026-12-19).
+  //   Search = 지금 Chat 탭(첫 메인 화면), News = 전체 뉴스(검색창 아래 "뉴스" 버튼과 같은 화면),
+  //   Plugin = 지금 News 탭(가운데 위젯 칸). 방송 페이지(/broadcast)는 News · Chat 그대로.
   if (window.GaemiGTPPageMode === 'news') {
     document.querySelectorAll('.gaemi-center-mode-nav').forEach(function (nav) {
       const plugin = nav.querySelector('[data-center-mode="news"]');
       const chat = nav.querySelector('[data-center-mode="chat"]');
       if (!plugin || !chat) return;
+      chat.textContent = 'Search';
       (plugin.querySelector('span') || plugin).textContent = 'Plugin';
+      const allNews = document.createElement('button');
+      allNews.type = 'button';
+      allNews.dataset.centerMode = 'all-news';
+      allNews.textContent = 'News';
+      allNews.addEventListener('click', showAllNews);
       nav.insertBefore(chat, plugin);
+      nav.insertBefore(allNews, plugin);
     });
   }
 
-  function updateTabs(newsMode) {
+  function updateTabs(newsMode) { setActiveTab(newsMode ? 'news' : 'chat'); }
+  function setActiveTab(mode) {
     document.querySelectorAll('[data-center-mode]').forEach(function (button) {
-      const active = button.dataset.centerMode === (newsMode ? 'news' : 'chat');
+      const active = button.dataset.centerMode === mode;
       if (active) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     });
@@ -50,6 +59,15 @@
     document.getElementById('mainHeroView')?.classList.remove('hidden');
     document.body.classList.remove('analysis-mode');
     window.GaemiGTPWorkspaceState?.save?.();
+    window.GaemiGTPWorkspaceShellState?.apply?.();
+  }
+
+  // 뉴스 페이지의 News 탭: 검색창 아래 "뉴스" 버튼이 여는 전체 뉴스를 그대로 연다.
+  function showAllNews() {
+    main.classList.remove('is-news-view');
+    feed.hidden = true;
+    window.GaemiGTPApp?.showAllNews?.();
+    setActiveTab('all-news');
     window.GaemiGTPWorkspaceShellState?.apply?.();
   }
 
