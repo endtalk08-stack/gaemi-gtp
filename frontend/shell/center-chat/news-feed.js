@@ -14,6 +14,14 @@
     document.documentElement.classList.add('gaemi-news-page');
     // 검색창 아래 바로가기 중 뉴스·실시간·프로젝트는 뺀다(민재 2026-12-19). 플러그인·관심종목은 그대로.
     // 뉴스는 상단 News 탭이 같은 화면을 연다.
+    // 검색창 위 제목: 위 줄 "FM NEWS"(작게, 넓은 글자 간격), 아래 줄 "어떤 뉴스를 듣고 싶으세요?"(민재 2026-12-19).
+    // 위 줄은 제목 위에 떠 있어서(news-feed.css) 검색창 자리는 그대로다.
+    document.querySelectorAll('#mainHeroView .gaemi-home-heading').forEach(function (heading) {
+      const kicker = document.createElement('span');
+      kicker.className = 'gaemi-home-kicker';
+      kicker.textContent = 'FM NEWS';
+      heading.replaceChildren(kicker, document.createTextNode('어떤 뉴스를 듣고 싶으세요?'));
+    });
     document.querySelectorAll('.gaemi-home-toolbar__center > button').forEach(function (button) {
       const action = button.getAttribute('onclick') || '';
       if (button.id === 'heroNewsButton' || action.includes("openLeftSidebarSection('market')")
