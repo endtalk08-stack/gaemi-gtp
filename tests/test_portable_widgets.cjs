@@ -1495,7 +1495,7 @@ test('news page (/) narrow header pulls the right icons to the edge; rules apply
   assert.match(narrow, /\.gaemi-news-page \.gaemi-app-header \{ padding-right: 4px; \}/);
   for (const rule of narrow.match(/^\s*\.[^{]+\{/gm)) assert.match(rule.trim(), /^\.gaemi-news-page /);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.css\?v=20261219-right-header-v1/);
+  assert.match(html, /news-feed\.css\?v=20261219-sector-diamond-v1/);
 });
 
 test('news page (/) links under the search box read 일정 · 거래대금 · 관심종목 · 플러그인 and open those left menus; /broadcast keeps all five', () => {
@@ -1666,7 +1666,7 @@ test('news page (/) Plugin tab: the widget area itself scrolls, and the empty fe
   // The broadcast page keeps the non-shrinking dock from the shared rule.
   assert.match(css, /#mainContent\.is-news-view > #centralWidgetDock \{ display: block; order: 1; \}/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.css\?v=20261219-right-header-v1/);
+  assert.match(html, /news-feed\.css\?v=20261219-sector-diamond-v1/);
 });
 
 test('news page (/): opening the Plugin tab reads the 거래대금 ranking right away; /broadcast keeps waiting for its timer', () => {
@@ -1798,7 +1798,7 @@ test('/broadcast gets no 관심종목 widget and no clickable ☆ (the ☆ stays
   dom.window.close();
 });
 
-test('news page (/) Search home shows #sector chips: last 24h only, most news first, at most 24 in 4·5·6·5·4 rows; a chip runs that search', async () => {
+test('news page (/) Search home shows #sector chips: last 24h only, most news first, at most 9 in 1·2·3·2·1 rows (diamond); a chip runs that search', async () => {
   const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url: 'https://example.test/', runScripts: 'outside-only' });
   const w = dom.window;
   const now = Date.now();
@@ -1818,18 +1818,18 @@ test('news page (/) Search home shows #sector chips: last 24h only, most news fi
   const host = w.document.querySelector('#mainHeroView .gaemi-home-center > .gaemi-sector-chips');
   assert.ok(host);
   assert.equal(host.nextElementSibling.className, 'gaemi-home-heading', 'chips sit above the heading, which stays');
-  assert.deepEqual([...host.querySelectorAll('.gaemi-sector-chips__row')].map(r => r.children.length), [4, 5, 6, 5, 4]);
+  assert.deepEqual([...host.querySelectorAll('.gaemi-sector-chips__row')].map(r => r.children.length), [1, 2, 3, 2, 1]);
   const chips = [...host.querySelectorAll('.gaemi-sector-chip')].map(c => c.textContent);
-  assert.equal(chips.length, 24);
+  assert.equal(chips.length, 9);
   assert.equal(chips[0], '#섹터0');
-  assert.equal(chips[23], '#섹터23');
+  assert.equal(chips[8], '#섹터8');
   assert.ok(!chips.includes('#오래된섹터'));
   host.querySelector('[data-sector="섹터2"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
   assert.equal(searched.length, 1);
   assert.equal(searched[0][0], '섹터2');
   assert.equal(searched[0][1].enterAnalysis, true);
 
-  // Fewer than 24: only what exists. None: hidden.
+  // Fewer than 9: only what exists. None: hidden.
   items.length = 0;
   items.push({ sort_timestamp: now, related_sectors: ['반도체', '데이터센터'] }, { sort_timestamp: now, related_sectors: ['반도체'] });
   w.dispatchEvent(new w.CustomEvent('gaemi:news-data-changed'));
@@ -1843,7 +1843,7 @@ test('news page (/) Search home shows #sector chips: last 24h only, most news fi
   assert.match(css, /--gaemi-sector-chip-size: 13px;/);
   assert.match(css, /font-size: var\(--gaemi-sector-chip-size\)/);
   assert.ok(!/\.gaemi-home-heading\s*\{[^}]*display:\s*none/.test(css), 'the heading is not hidden');
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /shell\/center-chat\/sector-chips\.js\?v=20261219-sector-chips-v1/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /shell\/center-chat\/sector-chips\.js\?v=20261219-sector-diamond-v1/);
 });
 
 test('/broadcast gets no #sector chips', async () => {
@@ -1863,8 +1863,8 @@ test('news page (/) #sector chips float above the heading, so the search box sta
   const chips = css.match(/\.gaemi-news-page \.gaemi-sector-chips \{([^}]*)\}/);
   assert.ok(chips);
   assert.match(chips[1], /position: absolute; left: 0; right: 0; bottom: calc\(100% \+ 18px\);/);
-  assert.match(chips[1], /max-height: max\(0px, calc\(50vh - 190px\)\); overflow-y: auto;/);
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /news-feed\.css\?v=20261219-right-header-v1/);
+  assert.ok(!/max-height|overflow-y/.test(chips[1]), 'nine chips are never clipped');
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /news-feed\.css\?v=20261219-sector-diamond-v1/);
 });
 
 test('news page (/) heading reads only "어떤 뉴스를 듣고 싶으세요?" (FM NEWS moved to the top); /broadcast keeps its heading', () => {
