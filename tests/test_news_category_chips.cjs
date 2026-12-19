@@ -112,3 +112,12 @@ test('관심종목 menu lists the names the 관심종목 widget saved ({symbol, 
   assert.match(widget, /window\.GaemiGTPWatchlistWidget = \{/);
   assert.ok(!/window\.GaemiGTPWatchlist = /.test(widget));
 });
+
+test('news page (/) 관심종목 card drops the dock card background, padding and height like 주요일정 and 거래대금 (민재 2026-12-19)', () => {
+  const rule = s => s.match(/\.central-widget-card\.central-widget-card--(?:schedule|watchlist) \{([^}]*)\}/)[1].trim();
+  const schedule = rule(readFileSync('frontend/widgets/schedule/schedule.css', 'utf8'));
+  const watchlist = rule(readFileSync('frontend/widgets/watchlist/watchlist.css', 'utf8'));
+  assert.equal(watchlist, schedule);
+  assert.match(readFileSync('frontend/widgets/watchlist/watchlist.css', 'utf8'), /\.central-widget-card--watchlist \.gsc-head:has\(\[aria-expanded="false"\]\) \{ margin-bottom: 0; \}/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /watchlist\.css\?v=20261219-watchlist-style-v1/);
+});
