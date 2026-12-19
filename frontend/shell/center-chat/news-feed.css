@@ -97,3 +97,14 @@
 }
 .gaemi-news-page .gaemi-center-mode-nav .gaemi-center-brand:hover,
 .gaemi-news-page .gaemi-center-mode-nav .gaemi-center-brand:focus-visible { background: var(--gtp-surface-2); outline: none; }
+
+/* 뉴스 페이지(/) 검색창 아래 뉴스 분류 칩(민재 2026-12-19, category-chips.js). 위 #섹터 칩과 같은 모양.
+   검색창 아래 빈 공간에 떠 있어 검색창 자리는 그대로, 좁은 화면에선 칩 칸 안에서 위아래로 넘겨 본다. 방송 페이지는 그대로. */
+.gaemi-news-page .gaemi-news-categories {
+  --gaemi-sector-chip-size: 13px;
+  position: absolute; left: 0; right: 0; top: calc(100% + 18px);
+  max-height: max(0px, calc(50vh - 120px)); overflow-y: auto; scrollbar-width: none;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+}
+.gaemi-news-page .gaemi-news-categories::-webkit-scrollbar { display: none; }
+.gaemi-news-page .gaemi-news-categories__row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }

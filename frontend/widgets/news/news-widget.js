@@ -1683,6 +1683,14 @@
       }
     }
   });
-  window.GaemiGTPNewsWidget={mount,setItems,relatedStockName,loadRelatedRankingNames,showChatCaption,hideChatCaption};
+  // 뉴스 페이지 검색창 아래 분류 칩(category-chips.js)이 쓰는 분류: 위젯 탭과 같은 기준(외신 = 속보 탭).
+  function categoriesOf(item) {
+    const out = new Set(['전체', categoryLabel(mainOf(item))]);
+    const sub = subOf(item);
+    if (sub) out.add(sub);
+    if (isWire(item)) { const main = wireMainOf(item); if (main) out.add(main); }
+    return [...out];
+  }
+  window.GaemiGTPNewsWidget={mount,setItems,relatedStockName,loadRelatedRankingNames,showChatCaption,hideChatCaption,categoriesOf};
   window.GaemiGTPNewsData?.registerReader?.(sharedNewsRows);
 }());
