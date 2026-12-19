@@ -1765,7 +1765,7 @@ test('/broadcast gets no 관심종목 widget and no clickable ☆ (the ☆ stays
   assert.equal(w.document.getElementById('gwlCard'), null);
   assert.equal(w.document.querySelector('[data-watch-star]'), null);
   assert.equal(w.document.documentElement.classList.contains('gaemi-watchlist-on'), false);
-  assert.equal(w.GaemiGTPWatchlist, undefined);
+  assert.equal(w.GaemiGTPWatchlistWidget, undefined);
   dom.window.close();
 });
 
