@@ -173,7 +173,7 @@ test('plugin widgets add to their designated slots without switching away from t
   assert.match(html, /catalog\.js\?v=20261219-left-order-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261219-left-order-v1/);
   assert.match(html, /widget-dock\.js\?v=20261219-start-folded-v1/);
-  assert.match(html, /widget-dock\.css\?v=20261219-center-market-two-per-row-any-count-v1/);
+  assert.match(html, /widget-dock\.css\?v=20261219-market-cards-1-2-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -1378,7 +1378,13 @@ test('center market cards stay two per row on PC whatever the card count', () =>
   const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
   const block = css.slice(css.indexOf('stay two per row however'));
   assert.match(block, /@container central-dock \(min-width: 724px\)/);
-  assert.match(block, /\.central-widget-dock__body:has\(> \.central-widget-card--kospi\):not\(:has\(> \[data-central-widget-id="nasdaq-cfd-chart"\], > \.central-widget-card--tv-chart, > \.central-widget-card--tv-daily\)\) \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+  assert.match(block, /\.central-widget-dock__body:has\(> \.central-widget-card--kospi, > \.central-widget-card--tv-mini\):not\(:has\(> \[data-central-widget-id="nasdaq-cfd-chart"\], > \.central-widget-card--tv-daily\)\) \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+  assert.doesNotMatch(block, /> \.central-widget-card--tv-chart,/, 'the SK Hynix mini chart no longer sends the dock back to three per row');
+});
+
+test('market cards in both sidebars sit one per row, the US 2-year and 10-year yields too (민재 2026-12-19)', () => {
+  const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
+  assert.match(css, /\[data-portable-widget-slot\]:has\(> \.central-widget-card--kospi\) \{\s*display: grid !important;\s*grid-template-columns: minmax\(0, 1fr\);/);
 });
 
 // 뉴스 페이지(/)와 방송 페이지(/broadcast) 위젯 나누기
