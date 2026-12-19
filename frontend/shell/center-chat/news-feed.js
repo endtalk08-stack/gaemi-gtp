@@ -6,21 +6,15 @@
   const list = document.getElementById('gaemiCenterNewsList');
   if (!main || !feed || !list) return;
 
-  // 뉴스 페이지(/)는 상단 탭을 Search · News · Plugin 세 개로 보여 준다(민재 2026-12-19).
-  //   Search = 지금 Chat 탭(첫 메인 화면), News = 전체 뉴스(검색창 아래 "뉴스" 버튼과 같은 화면),
-  //   Plugin = 지금 News 탭(가운데 위젯 칸). 방송 페이지(/broadcast)는 News · Chat 그대로.
+  // 뉴스 페이지(/)는 가운데 위 탭 대신 "FM NEWS"만 둔다(민재 2026-12-19). 방송 페이지(/broadcast)는 News · Chat 그대로.
   if (window.GaemiGTPPageMode === 'news') {
     // 뉴스 페이지 표시: Plugin 탭에서는 ▶ 플레이 버튼을 숨긴다(news-feed.css, 민재 2026-12-19).
     document.documentElement.classList.add('gaemi-news-page');
     // 검색창 아래 바로가기 중 뉴스·실시간·프로젝트는 뺀다(민재 2026-12-19). 플러그인·관심종목은 그대로.
     // 뉴스는 상단 News 탭이 같은 화면을 연다.
-    // 검색창 위 제목: 위 줄 "FM NEWS"(작게, 넓은 글자 간격), 아래 줄 "어떤 뉴스를 듣고 싶으세요?"(민재 2026-12-19).
-    // 위 줄은 제목 위에 떠 있어서(news-feed.css) 검색창 자리는 그대로다.
+    // 검색창 위 제목: "어떤 뉴스를 듣고 싶으세요?" 한 줄. FM NEWS는 가운데 위 탭 자리로 올라갔다(민재 2026-12-19).
     document.querySelectorAll('#mainHeroView .gaemi-home-heading').forEach(function (heading) {
-      const kicker = document.createElement('span');
-      kicker.className = 'gaemi-home-kicker';
-      kicker.textContent = 'FM NEWS';
-      heading.replaceChildren(kicker, document.createTextNode('어떤 뉴스를 듣고 싶으세요?'));
+      heading.textContent = '어떤 뉴스를 듣고 싶으세요?';
     });
     // 왼쪽 사이드바 첫 화면(일정) 머리줄도 "일정"(민재 2026-12-19). 메뉴 단추의 aria 이름도 같이.
     document.querySelectorAll('#leftSidebarHome .left-sidebar-home__title').forEach(function (title) {
@@ -40,19 +34,17 @@
       if (button.id === 'heroNewsButton' || action.includes("openLeftSidebarSection('market')")
           || action.includes("showLeftSidebarHomeSection('home')")) button.remove();
     });
+    // 가운데 위 탭(Search·News·Plugin)은 없애고 그 자리에 "FM NEWS"를 둔다(민재 2026-12-19).
+    // 누르면 첫 화면(검색창)으로 돌아간다. 전체 뉴스는 검색창 아래 분류 칩이, 위젯은 왼쪽 사이드바가 맡는다.
     document.querySelectorAll('.gaemi-center-mode-nav').forEach(function (nav) {
-      const plugin = nav.querySelector('[data-center-mode="news"]');
-      const chat = nav.querySelector('[data-center-mode="chat"]');
-      if (!plugin || !chat) return;
-      chat.textContent = 'Search';
-      (plugin.querySelector('span') || plugin).textContent = 'Plugin';
-      const allNews = document.createElement('button');
-      allNews.type = 'button';
-      allNews.dataset.centerMode = 'all-news';
-      allNews.textContent = 'News';
-      allNews.addEventListener('click', showAllNews);
-      nav.insertBefore(chat, plugin);
-      nav.insertBefore(allNews, plugin);
+      const brand = document.createElement('button');
+      brand.type = 'button';
+      brand.className = 'gaemi-center-brand';
+      brand.textContent = 'FM NEWS';
+      brand.setAttribute('aria-label', 'FM NEWS 첫 화면');
+      brand.addEventListener('click', showChat);
+      nav.classList.add('is-fm-brand');
+      nav.replaceChildren(brand);
     });
   }
 

@@ -17,7 +17,8 @@
     window.GaemiGTPCenterChatSearch?.selectAppMode?.(state?.getCurrentAppMode?.() || 'gaemi');
 
     // Restore the exact center surface without changing the saved sidebar layout.
-    if (saved?.centerView === 'news') {
+    // 뉴스 페이지(/)엔 가운데 위젯 화면이 없어서 저장된 'news'는 첫 화면 그대로 둔다.
+    if (saved?.centerView === 'news' && window.GaemiGTPPageMode !== 'news') {
       window.GaemiCenterNews?.showNews?.();
       window.GaemiCenterNews?.restoreScroll?.(saved.newsScrollTop || 0);
     } else if (saved?.centerView === 'all-news' && window.GaemiGTPPageMode === 'news' && window.GaemiCenterNews?.showAllNews) {

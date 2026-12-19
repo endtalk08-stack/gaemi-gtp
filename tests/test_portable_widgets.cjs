@@ -172,7 +172,7 @@ test('plugin widgets add to their designated slots without switching away from t
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /catalog\.js\?v=20261219-news-page-no-news-widget-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261201-plugin-add-no-switch-v2/);
-  assert.match(html, /widget-dock\.js\?v=20261219-news-left-main-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261219-fm-news-top-v1/);
   assert.match(html, /widget-dock\.css\?v=20261219-center-market-two-per-row-any-count-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
   const w = dom.window;
@@ -457,7 +457,7 @@ test('daily TradingView chart hides its top-left legend while preserving chart c
   assert.match(mount, /allow_symbol_change:\s*true/);
   assert.doesNotMatch(mount, /fetch\s*\(|\/market\/nas100-chart-quote/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /widget-dock\.js\?v=20261219-news-left-main-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261219-fm-news-top-v1/);
 });
 
 
@@ -509,7 +509,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   assert.match(marketSidebar, /const rankingVisible = /);
   assert.match(html, /market-sidebar\.css\?v=20261217-industry-navy-down-v1/);
   assert.match(html, /market-sidebar\.js\?v=20261216-industry-treemap-v3/);
-  assert.match(html, /widget-dock\.js\?v=20261219-news-left-main-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261219-fm-news-top-v1/);
   secondDom.window.close();
 });
 
@@ -1444,8 +1444,8 @@ test('changes on the news page keep the broadcast widgets saved for /broadcast',
   broadcast.window.close();
 });
 
-test('news page (/) shows the top tabs Search, News, Plugin; /broadcast keeps News then Chat', () => {
-  for (const [url, expected] of [['https://example.test/', ['chat:Search', 'all-news:News', 'news:Plugin']], ['https://example.test/broadcast', ['news:News', 'chat:Chat']]]) {
+test('news page (/) shows "FM NEWS" instead of the top tabs and it returns to the first screen; /broadcast keeps News then Chat', () => {
+  for (const url of ['https://example.test/', 'https://example.test/broadcast']) {
     const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
     const w = dom.window;
     w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
@@ -1453,23 +1453,21 @@ test('news page (/) shows the top tabs Search, News, Plugin; /broadcast keeps Ne
     const navs = [...w.document.querySelectorAll('.gaemi-center-mode-nav')];
     assert.equal(navs.length, 2);
     for (const nav of navs) {
-      const tabs = [...nav.querySelectorAll('[data-center-mode]')].map(b => b.dataset.centerMode + ':' + b.textContent.trim());
-      assert.deepEqual(tabs, expected);
+      const labels = [...nav.querySelectorAll('button')].map(b => b.textContent.trim());
+      assert.deepEqual(labels, url.endsWith('/') ? ['FM NEWS'] : ['News', 'Chat']);
     }
     if (url.endsWith('/')) {
-      let opened = 0;
-      w.GaemiGTPApp = { showAllNews: () => { opened += 1; } };
       w.GaemiCenterNews.showNews();
-      assert.equal(w.document.getElementById('mainContent').classList.contains('is-news-view'), true);
-      navs[1].querySelector('[data-center-mode="all-news"]').click();
-      assert.equal(opened, 1);
+      w.document.getElementById('mainHeroView').classList.add('hidden');
+      navs[1].querySelector('.gaemi-center-brand').click();
       assert.equal(w.document.getElementById('mainContent').classList.contains('is-news-view'), false);
-      for (const nav of navs) {
-        assert.equal(nav.querySelector('[aria-current="page"]').dataset.centerMode, 'all-news');
-      }
+      assert.equal(w.document.getElementById('mainHeroView').classList.contains('hidden'), false);
     }
     dom.window.close();
   }
+  const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
+  assert.match(css, /\.gaemi-news-page \.gaemi-center-mode-nav\.is-fm-brand \{ background: transparent !important; padding: 0; \}/);
+  assert.match(css, /\.gaemi-news-page \.gaemi-center-mode-nav \.gaemi-center-brand \{[^}]*letter-spacing: \.32em;/);
 });
 
 test('news page (/) hides the play button on the Plugin tab; /broadcast keeps it', () => {
@@ -1494,7 +1492,7 @@ test('news page (/) narrow header pulls the right icons to the edge; rules apply
   assert.match(narrow, /\.gaemi-news-page \.gaemi-app-header \{ padding-right: 4px; \}/);
   for (const rule of narrow.match(/^\s*\.[^{]+\{/gm)) assert.match(rule.trim(), /^\.gaemi-news-page /);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.css\?v=20261219-tv-more-back-v1/);
+  assert.match(html, /news-feed\.css\?v=20261219-fm-news-top-v1/);
 });
 
 test('news page (/) keeps only 플러그인 and 관심종목 under the search box; /broadcast keeps all five', () => {
@@ -1517,7 +1515,7 @@ test('news page (/) hides the three suggested questions under the search box; th
   assert.ok(html.includes('오늘 미국 상승 테마 뭐야?'));
 });
 
-test('news page (/) keeps its own widget places: 거래대금 starts in the center Plugin tab, moves are saved for / only, /broadcast keeps its places', () => {
+test('news page (/) keeps its own widget places: 거래대금 starts in the left 메인, moves are saved for / only, /broadcast keeps its places', () => {
   const NEWS_KEY = 'gaemiGTP_widget_placements_news_v1';
   const saved = {
     [NEWS_PAGE_STATE_KEY]: JSON.stringify(['trading-value', 'schedule']),
@@ -1526,9 +1524,8 @@ test('news page (/) keeps its own widget places: 거래대금 starts in the cent
   };
   const news = openNewsPageTest('https://example.test/', saved);
   const nw = news.window;
-  assert.equal(nw.GaemiGTPWidgetDock.getPlacement('trading-value'), 'center');
-  assert.equal(nw.document.querySelector('[data-central-widget-id="trading-value"]').parentElement,
-    nw.document.getElementById('centralWidgetDockBody'));
+  assert.equal(nw.GaemiGTPWidgetDock.getPlacement('trading-value'), 'left');
+  assert.ok(nw.document.querySelector('[data-central-widget-id="trading-value"]').closest('#leftSidebarHomeDefault'));
   assert.equal(nw.GaemiGTPWidgetDock.getPlacement('schedule'), 'left');
 
   // Moving on the news page sticks on the news page only.
@@ -1555,13 +1552,13 @@ test('news page (/) keeps its own widget places: 거래대금 starts in the cent
   assert.equal(broadcast.window.localStorage.getItem(NEWS_KEY), afterNews[NEWS_KEY]);
   broadcast.window.close();
 
-  // Added fresh on the news page: it goes to the center; the broadcast key is not written.
+  // Added fresh on the news page: it goes to the left 메인; the broadcast key is not written.
   const fresh = openNewsPageTest('https://example.test/', { gaemiGTP_trading_value_widget_added_v1: 'true',
     [NEWS_PAGE_STATE_KEY]: JSON.stringify([]) });
   assert.equal(fresh.window.GaemiGTPWidgetDock.add('trading-value'), true);
-  assert.equal(fresh.window.GaemiGTPWidgetDock.getPlacement('trading-value'), 'center');
+  assert.equal(fresh.window.GaemiGTPWidgetDock.getPlacement('trading-value'), 'left');
   assert.equal(fresh.window.localStorage.getItem(NEWS_PAGE_PLACEMENT_KEY), null);
-  assert.equal(JSON.parse(fresh.window.localStorage.getItem(NEWS_KEY))['trading-value'], 'center');
+  assert.equal(JSON.parse(fresh.window.localStorage.getItem(NEWS_KEY))['trading-value'], 'left');
   fresh.window.close();
 });
 
@@ -1595,7 +1592,7 @@ test('news page (/) left side = sidebar 메인: 주요일정 starts under 관심
   assert.equal(w.localStorage.getItem(NEWS_PAGE_PLACEMENT_KEY), null);
 
   // Both moved out: the empty slot hides.
-  w.GaemiGTPWidgetDock.move('trading-value', 'center', { preserveWorkspace: true });
+  w.GaemiGTPWidgetDock.move('trading-value', 'right', { preserveWorkspace: true });
   w.GaemiGTPWidgetDock.move('schedule', 'right', { preserveWorkspace: true });
   assert.equal(slot.hidden, true);
   news.window.close();
@@ -1638,7 +1635,7 @@ test('news page (/) Plugin tab: the widget area itself scrolls, and the empty fe
   // The broadcast page keeps the non-shrinking dock from the shared rule.
   assert.match(css, /#mainContent\.is-news-view > #centralWidgetDock \{ display: block; order: 1; \}/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.css\?v=20261219-tv-more-back-v1/);
+  assert.match(html, /news-feed\.css\?v=20261219-fm-news-top-v1/);
 });
 
 test('news page (/): opening the Plugin tab reads the 거래대금 ranking right away; /broadcast keeps waiting for its timer', () => {
@@ -1656,7 +1653,7 @@ test('news page (/): opening the Plugin tab reads the 거래대금 ranking right
     dom.window.close();
   }
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.js\?v=20261219-home-title-v1/);
+  assert.match(html, /news-feed\.js\?v=20261219-fm-news-top-v1/);
 });
 
 test('news page (/) left menu reads 일정 · 거래대금 · 관심종목 · 플러그인 and the 거래대금 section title matches; /broadcast keeps 메인 · 실시간 · LIVE (민재 2026-12-19)', () => {
@@ -1828,33 +1825,44 @@ test('news page (/) #sector chips float above the heading, so the search box sta
   assert.match(css, /\.gaemi-news-page \.gaemi-home-center \{ position: relative; \}/);
   const chips = css.match(/\.gaemi-news-page \.gaemi-sector-chips \{([^}]*)\}/);
   assert.ok(chips);
-  assert.match(chips[1], /position: absolute; left: 0; right: 0; bottom: calc\(100% \+ 40px\);/);
-  assert.match(chips[1], /max-height: max\(0px, calc\(50vh - 212px\)\); overflow-y: auto;/);
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /news-feed\.css\?v=20261219-tv-more-back-v1/);
+  assert.match(chips[1], /position: absolute; left: 0; right: 0; bottom: calc\(100% \+ 18px\);/);
+  assert.match(chips[1], /max-height: max\(0px, calc\(50vh - 190px\)\); overflow-y: auto;/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /news-feed\.css\?v=20261219-fm-news-top-v1/);
 });
 
-test('news page (/) heading reads "FM NEWS" over "어떤 뉴스를 듣고 싶으세요?"; the small top line floats so the search box does not move; /broadcast keeps its heading', () => {
+test('news page (/) heading reads only "어떤 뉴스를 듣고 싶으세요?" (FM NEWS moved to the top); /broadcast keeps its heading', () => {
   for (const [url, news] of [['https://example.test/', true], ['https://example.test/broadcast', false]]) {
     const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
     const w = dom.window;
     w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
     w.eval(readFileSync('frontend/shell/center-chat/news-feed.js', 'utf8'));
     const heading = w.document.querySelector('#mainHeroView .gaemi-home-heading');
-    if (news) {
-      assert.equal(heading.querySelector('.gaemi-home-kicker').textContent, 'FM NEWS');
-      assert.equal(heading.textContent, 'FM NEWS어떤 뉴스를 듣고 싶으세요?');
-    } else {
-      assert.equal(heading.textContent, '시장이 움직인 순간');
-    }
+    assert.equal(heading.textContent, news ? '어떤 뉴스를 듣고 싶으세요?' : '시장이 움직인 순간');
+    assert.equal(heading.querySelector('.gaemi-home-kicker'), null);
     dom.window.close();
   }
-  const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
-  assert.match(css, /\.gaemi-news-page \.gaemi-home-kicker \{\s*position: absolute; left: 0; right: 0; bottom: calc\(100% \+ 6px\);/);
-  assert.match(css, /letter-spacing: \.32em;/);
 });
 
-test('news page (/): dropping a widget in the center opens the Plugin tab (where the widget area is); /broadcast still goes to the chat view', () => {
+test('news page (/) has no center widget area: no center drop zone, center places go to the left 메인, a saved Plugin view opens the first screen; /broadcast keeps the center', () => {
   const src = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js', 'utf8');
-  assert.match(src, /if \(where === 'center'\) \{\s*if \(onNewsPage\(\) && window\.GaemiCenterNews\?\.showNews\) window\.GaemiCenterNews\.showNews\(\);\s*else window\.enterChatWorkspace\?\.\(\);/);
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261219-news-left-main-v1/);
+  assert.match(src, /if \(where === 'center'\) window\.enterChatWorkspace\?\.\(\);/);
+  assert.match(src, /if \(where === 'center' && onNewsPage\(\)\) where = 'left';/);
+  const init = readFileSync('frontend/shell/workspace-initializer.js', 'utf8');
+  assert.match(init, /if \(saved\?\.centerView === 'news' && window\.GaemiGTPPageMode !== 'news'\) \{/);
+  const saved = { [NEWS_PAGE_STATE_KEY]: JSON.stringify(['trading-value', 'schedule']),
+    'gaemiGTP_widget_placements_news_v1': JSON.stringify({ 'trading-value': 'center', schedule: 'right' }),
+    gaemiGTP_trading_value_widget_added_v1: 'true' };
+  const news = openNewsPageTest('https://example.test/', saved);
+  const w = news.window;
+  assert.equal(w.document.getElementById('mainContent').dataset.widgetDropZone, undefined);
+  assert.equal(w.GaemiGTPWidgetDock.getPlacement('trading-value'), 'left');
+  assert.equal(w.GaemiGTPWidgetDock.getPlacement('schedule'), 'right');
+  assert.equal(w.GaemiGTPWidgetDock.move('schedule', 'center', { preserveWorkspace: true }), true);
+  assert.equal(w.GaemiGTPWidgetDock.getPlacement('schedule'), 'left');
+  news.window.close();
+  const broadcast = openNewsPageTest('https://example.test/broadcast', broadcastLayout);
+  assert.equal(broadcast.window.document.getElementById('mainContent').dataset.widgetDropZone, 'center');
+  assert.equal(broadcast.window.GaemiGTPWidgetDock.getPlacement('qqq'), 'center');
+  broadcast.window.close();
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261219-fm-news-top-v1/);
 });
