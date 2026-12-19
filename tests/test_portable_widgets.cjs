@@ -1486,3 +1486,13 @@ test('news page (/) hides the play button on the Plugin tab; /broadcast keeps it
     dom.window.close();
   }
 });
+
+test('news page (/) narrow header pulls the right icons to the edge; rules apply only with the news-page mark', () => {
+  const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
+  const narrow = css.slice(css.indexOf('/* 뉴스 페이지(/) 좁은 화면'));
+  assert.match(narrow, /\.gaemi-news-page \.gaemi-app-header > div:last-child > \.icon-hit \{\s*width: 32px !important;/);
+  assert.match(narrow, /\.gaemi-news-page \.gaemi-app-header \{ padding-right: 4px; \}/);
+  for (const rule of narrow.match(/^\s*\.[^{]+\{/gm)) assert.match(rule.trim(), /^\.gaemi-news-page /);
+  const html = readFileSync('frontend/index.html', 'utf8');
+  assert.match(html, /news-feed\.css\?v=20261219-header-icons-right-v1/);
+});

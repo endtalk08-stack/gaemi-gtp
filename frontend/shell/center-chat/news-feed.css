@@ -35,3 +35,18 @@
 
 /* 뉴스 페이지(/)의 Plugin 탭(위젯 칸)에서는 ▶ 플레이 버튼을 숨긴다(민재 2026-12-19). 방송 페이지는 그대로. */
 .gaemi-news-page #mainContent.is-news-view [data-chat-play] { display: none !important; }
+
+/* 뉴스 페이지(/) 좁은 화면: 탭이 3개(Search·News·Plugin)라 오른쪽 아이콘(▶·해·패널)과 겹쳤다(민재 2026-12-19).
+   아이콘을 오른쪽 끝으로 더 붙이고(간격 0, 32px), 아주 좁으면 탭 글자 여백을 줄이고 탭을 살짝 왼쪽으로. 방송 페이지는 그대로. */
+@media (max-width: 640px) {
+  .gaemi-news-page .gaemi-app-header { padding-right: 4px; }
+  .gaemi-news-page .gaemi-app-header > div:last-child { gap: 0; }
+  .gaemi-news-page .gaemi-app-header > div:last-child > .icon-hit {
+    width: 32px !important;
+    min-width: 32px !important;
+  }
+}
+@media (max-width: 480px) {
+  .gaemi-news-page .gaemi-center-mode-nav button { padding: 6px 12px; }
+  .gaemi-news-page .gaemi-center-mode-nav { left: calc(50% - 16px) !important; }
+}
