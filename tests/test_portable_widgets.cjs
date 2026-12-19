@@ -508,7 +508,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   assert.equal(marketSidebar.includes('시장 시세'), false);
   assert.match(marketSidebar, /const rankingVisible = /);
   assert.match(html, /market-sidebar\.css\?v=20261217-industry-navy-down-v1/);
-  assert.match(html, /market-sidebar\.js\?v=20261216-industry-treemap-v3/);
+  assert.match(html, /market-sidebar\.js\?v=20261219-tv-title-v1/);
   assert.match(html, /widget-dock\.js\?v=20261219-start-folded-v1/);
   secondDom.window.close();
 });
@@ -1684,7 +1684,7 @@ test('news page (/): opening the Plugin tab reads the 거래대금 ranking right
     dom.window.close();
   }
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.js\?v=20261219-hero-links-v1/);
+  assert.match(html, /news-feed\.js\?v=20261219-tv-title-v1/);
 });
 
 test('news page (/) left menu reads 일정 · 거래대금 · 관심종목 · 플러그인 and the 거래대금 section title matches; /broadcast keeps 메인 · 실시간 · LIVE (민재 2026-12-19)', () => {

@@ -147,3 +147,18 @@ test('news page (/) widgets in the 일정 menu start folded (head only) on every
   }
   assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261219-start-folded-v1/);
 });
+
+test('news page (/) 거래대금 widget head reads just "거래대금"; /broadcast keeps "거래대금 TOP 100 · 시각 기준" (민재 2026-12-19)', () => {
+  for (const [url, expected] of [['https://example.test/', '거래대금'], ['https://example.test/broadcast', '거래대금 TOP 100']]) {
+    const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
+    const w = dom.window;
+    w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
+    w.eval(readFileSync('frontend/shell/center-chat/news-feed.js', 'utf8'));
+    assert.equal(w.document.getElementById('rightListTitle').textContent, expected, url);
+    dom.window.close();
+  }
+  const src = readFileSync('frontend/shell/left-market-sidebar/market-sidebar.js', 'utf8');
+  assert.match(src, /const titleText = \(\) => window\.GaemiGTPPageMode === 'news' \? '거래대금' : titles\.value \+ rankingBasis;/);
+  assert.ok(!src.includes('title.textContent = titles.value + rankingBasis'));
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /market-sidebar\.js\?v=20261219-tv-title-v1/);
+});
