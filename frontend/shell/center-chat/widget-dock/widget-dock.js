@@ -48,12 +48,27 @@
   function storedJson(key) {
     try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; }
   }
+  // 뉴스 페이지(/)에서는 거래대금을 늘 가운데 Plugin 탭에 둔다(민재 2026-12-19).
+  // 저장된 자리는 바꾸지 않아서, 같은 브라우저의 방송 페이지(/broadcast) 배치는 그대로다.
+  const NEWS_PAGE_PLACEMENT = Object.freeze({ 'trading-value': 'center' });
+  function newsPagePlacement(id) {
+    return window.GaemiGTPPageMode === 'news' ? NEWS_PAGE_PLACEMENT[id] || '' : '';
+  }
+  function placementFor(id) {
+    return newsPagePlacement(id) || placements.get(id) || 'center';
+  }
   function savePlacements() {
     try {
       const stored = storedJson(PLACEMENT_KEY);
-      const hidden = stored && typeof stored === 'object' && !Array.isArray(stored)
-        ? Object.entries(stored).filter(([id]) => isHiddenHere(id) && !placements.has(id)) : [];
-      localStorage.setItem(PLACEMENT_KEY, JSON.stringify({ ...Object.fromEntries(hidden), ...Object.fromEntries(placements) }));
+      const storedMap = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
+      const hidden = Object.entries(storedMap).filter(([id]) => isHiddenHere(id) && !placements.has(id));
+      const next = { ...Object.fromEntries(hidden), ...Object.fromEntries(placements) };
+      for (const id of Object.keys(next)) {
+        if (!newsPagePlacement(id)) continue;
+        const kept = storedMap[id] || (window.GaemiGTPWidgetCatalogAll || {})[id]?.defaultPlacement;
+        if (['left', 'center', 'right'].includes(kept)) next[id] = kept;
+      }
+      localStorage.setItem(PLACEMENT_KEY, JSON.stringify(next));
       localStorage.removeItem(LEFT_TAB_KEY);
     } catch (_) {}
   }
@@ -993,7 +1008,7 @@
       cards.set(id, card);
       addCardActions(card, id);
       bodyEl.appendChild(card);
-      moveWidget(id, placements.get(id) || 'center', { restoring: true, preserveWorkspace });
+      moveWidget(id, placementFor(id), { restoring: true, preserveWorkspace });
     }
     syncLeftTabs();
     dock.dataset.count = String(bodyEl.children.length);
@@ -1346,7 +1361,7 @@
   window.GaemiGTPWidgetDock = {
     initialize, add, remove, move: moveWidget, syncLeftTabs,
     getActiveIds: () => [...activeIds],
-    getPlacement: id => placements.get(id) || 'center',
+    getPlacement: placementFor,
     setNewsHeadline, isActive: id => activeIds.includes(id),
     setNightFuturesQuote: quote => onNightFuturesQuote({ detail: quote }),
     setChartSelection, renderInlineChart, isInlineChartActive, updateMarketQqqReason
