@@ -11,10 +11,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, "/opt/gaemigtp-news/app")
-for line in Path("/etc/gaemigtp/news-worker.env").read_text(encoding="utf-8").splitlines():
-    if "=" in line and not line.lstrip().startswith("#"):
-        k, v = line.split("=", 1)
-        os.environ.setdefault(k.strip(), v.strip().strip('"'))
+# The gateway job already runs with the news worker's environment (Alpaca key).
 from backend.us_option_flow_news import Alpaca, parse_contract, DATA
 from backend.us_analyst_names import name_for
 
