@@ -48,10 +48,10 @@
   function storedJson(key) {
     try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; }
   }
-  // 뉴스 페이지(/)는 위젯 자리를 따로 저장한다(민재 2026-12-19): 거래대금은 처음엔 가운데 Plugin 탭, 주요일정은 왼쪽 메인(관심종목 아래).
+  // 뉴스 페이지(/)는 위젯 자리를 따로 저장한다(민재 2026-12-19): 주요일정·거래대금 모두 처음엔 왼쪽 메인(관심종목 아래). 가운데 칸은 없다.
   // 끌어서 옮긴 자리는 뉴스 페이지 몫으로만 저장돼서, 같은 브라우저의 방송 페이지(/broadcast) 배치는 그대로다.
   const NEWS_PLACEMENT_KEY = 'gaemiGTP_widget_placements_news_v1';
-  const NEWS_PAGE_DEFAULT = Object.freeze({ 'trading-value': 'center', schedule: 'left' });
+  const NEWS_PAGE_DEFAULT = Object.freeze({ 'trading-value': 'left', schedule: 'left' });
   function onNewsPage() { return window.GaemiGTPPageMode === 'news'; }
   function newsDefault(id) { return onNewsPage() ? NEWS_PAGE_DEFAULT[id] || '' : ''; }
   function placementFor(id) {
@@ -191,6 +191,8 @@
     applyDailySize(card);
   }
   function moveWidget(id, where, { restoring = false, preserveWorkspace = false, beforeId = null } = {}) {
+    // 뉴스 페이지는 가운데 위젯 칸(옛 Plugin 탭)이 없어서, 가운데 자리는 왼쪽 메인으로 보낸다(민재 2026-12-19).
+    if (where === 'center' && onNewsPage()) where = 'left';
     if (!activeIds.includes(id) || !['left', 'center', 'right'].includes(where)) return false;
     if (id === 'daily-chart' && !['left', 'right'].includes(where)) return false;
     const card = cards.get(id);
@@ -376,11 +378,8 @@
           ? document.elementFromPoint?.(event.clientX, event.clientY)?.closest?.('[data-central-widget-id]') : null;
         const beforeId = hovered?.dataset.centralWidgetId;
         if (beforeId !== current.id) moveWidget(current.id, where, { beforeId });
-        // 가운데로 옮기면: 뉴스 페이지는 위젯 칸이 있는 Plugin 탭을 열고, 방송 페이지는 예전처럼 채팅 화면으로.
-        if (where === 'center') {
-          if (onNewsPage() && window.GaemiCenterNews?.showNews) window.GaemiCenterNews.showNews();
-          else window.enterChatWorkspace?.();
-        }
+        // 가운데로 옮기면 예전처럼 채팅 화면으로(방송 페이지만: 뉴스 페이지엔 가운데 놓는 자리가 없다).
+        if (where === 'center') window.enterChatWorkspace?.();
       }
       event.preventDefault();
     }
@@ -390,7 +389,7 @@
   function initializeWidgetDragging() {
     // 뉴스 페이지는 왼쪽 메인(관심종목 칸)에 놓고, 방송 페이지는 예전처럼 실시간 칸에 놓는다.
     document.getElementById(onNewsPage() ? 'leftSidebarHomeDefault' : 'leftMarketSidebar')?.setAttribute('data-widget-drop-zone', 'left');
-    document.getElementById('mainContent')?.setAttribute('data-widget-drop-zone', 'center');
+    if (!onNewsPage()) document.getElementById('mainContent')?.setAttribute('data-widget-drop-zone', 'center');
     document.getElementById('rightPanel')?.setAttribute('data-widget-drop-zone', 'right');
     document.addEventListener('pointerdown', onWidgetPointerDown, true);
     document.addEventListener('pointermove', onWidgetPointerMove, true);

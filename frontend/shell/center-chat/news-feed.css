@@ -74,8 +74,8 @@
 .gaemi-news-page .gaemi-home-center { position: relative; }
 .gaemi-news-page .gaemi-sector-chips {
   --gaemi-sector-chip-size: 13px;
-  position: absolute; left: 0; right: 0; bottom: calc(100% + 40px);
-  max-height: max(0px, calc(50vh - 212px)); overflow-y: auto; scrollbar-width: none;
+  position: absolute; left: 0; right: 0; bottom: calc(100% + 18px);
+  max-height: max(0px, calc(50vh - 190px)); overflow-y: auto; scrollbar-width: none;
   display: flex; flex-direction: column; align-items: center; gap: 6px;
 }
 .gaemi-news-page .gaemi-sector-chips::-webkit-scrollbar { display: none; }
@@ -89,10 +89,11 @@
 .gaemi-news-page .gaemi-sector-chip:hover,
 .gaemi-news-page .gaemi-sector-chip:focus-visible { color: var(--gtp-text); border-color: var(--gtp-muted); outline: none; }
 
-/* 뉴스 페이지(/) 제목 위 줄 "FM NEWS"(민재 2026-12-19): 작게, 글자 간격 넓게. 제목 위에 떠 있어 자리를 차지하지 않으므로
-   검색창은 세로 가운데 그대로. 그만큼(22px) #섹터 칩을 위로 올렸다(위 칩 규칙의 40px·212px). 방송 페이지는 그대로. */
-.gaemi-news-page .gaemi-home-heading { position: relative; }
-.gaemi-news-page .gaemi-home-kicker {
-  position: absolute; left: 0; right: 0; bottom: calc(100% + 6px);
-  color: var(--gtp-muted); font-size: 12px; font-weight: 600; line-height: 16px; letter-spacing: .32em; text-indent: .32em;
+/* 뉴스 페이지(/) 가운데 위: 탭 대신 "FM NEWS" 한 줄(민재 2026-12-19). 누르면 첫 화면. 방송 페이지 탭은 그대로. */
+.gaemi-news-page .gaemi-center-mode-nav.is-fm-brand { background: transparent !important; padding: 0; }
+.gaemi-news-page .gaemi-center-mode-nav .gaemi-center-brand {
+  padding: 6px 12px; border-radius: 9999px; background: transparent; color: var(--gtp-text); font-family: inherit;
+  font-size: 13px; font-weight: 700; line-height: 20px; letter-spacing: .32em; text-indent: .32em; white-space: nowrap; cursor: pointer;
 }
+.gaemi-news-page .gaemi-center-mode-nav .gaemi-center-brand:hover,
+.gaemi-news-page .gaemi-center-mode-nav .gaemi-center-brand:focus-visible { background: var(--gtp-surface-2); outline: none; }
