@@ -1078,9 +1078,8 @@
     const showUsRanking = async () => {
       if (!rankingVisible()) return;
       if (!list) return;
-      const titles = { value: '거래대금 TOP 100' };
-      // 뉴스 페이지(/)는 머리줄 이름을 "거래대금"만(민재 2026-12-19). 방송 페이지는 "거래대금 TOP 100 · 시각 기준" 그대로.
-      const titleText = () => window.GaemiGTPPageMode === 'news' ? '거래대금' : titles.value + rankingBasis;
+      // 머리줄 이름은 두 페이지 모두 "거래대금"만(민재 2026-12-19). 시각 기준은 붙이지 않는다.
+      const titleText = () => '거래대금';
       if (title) title.textContent = titleText();
       if (!list.querySelectorAll(':scope > button[data-original-index]').length && cachedRankingRows.length) {
         list.replaceChildren(...cachedRankingRows);
