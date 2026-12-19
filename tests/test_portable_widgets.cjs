@@ -1599,3 +1599,19 @@ test('news page (/): opening the Plugin tab reads the 거래대금 ranking right
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /news-feed\.js\?v=20261219-plugin-ranking-now-v1/);
 });
+
+test('news page (/) 거래대금 rows have two lines (name ... ☆, then the keyword unclipped); the broadcast page keeps one 32px line', () => {
+  const css = readFileSync('frontend/widgets/trading-value/trading-value.css', 'utf8');
+  const block = css.slice(css.indexOf('/* 뉴스 페이지(/)만 두 줄'));
+  const row = block.match(/\.gaemi-news-page \.gtv #marketRankingList > \.market-stock-row \{([^}]*)\}/);
+  assert.ok(row);
+  assert.match(row[1], /height: auto;/);
+  assert.match(row[1], /grid-template-columns: 22px 20px minmax\(0, 1fr\) 18px;/);
+  assert.match(block, /\.market-stock-row::after \{\s*content: '☆'; grid-column: 4;/);
+  assert.match(block, /\.gaemi-news-page \.gtv \.market-stock-oneline \{ grid-template-columns: minmax\(0, 1fr\);/);
+  assert.match(block, /\.ai-stock-keyword-text \{\s*white-space: normal; overflow: visible; text-overflow: clip;[^}]*animation: none !important;/);
+  for (const rule of block.match(/^\.[^{]+\{/gm)) assert.match(rule.trim(), /^\.gaemi-news-page /);
+  // The broadcast page's one-line row stays as it was.
+  assert.match(css, /\.gtv #marketRankingList > \.market-stock-row \{\s*box-sizing: border-box; width: 100%; min-width: 0; height: 32px;/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /trading-value\.css\?v=20261219-news-two-lines-v1/);
+});
