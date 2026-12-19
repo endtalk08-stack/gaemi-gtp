@@ -161,3 +161,13 @@ test('거래대금 widget head reads just "거래대금" on both pages (민재 2
   assert.ok(!src.includes("'거래대금 TOP 100'"));
   assert.match(readFileSync('frontend/index.html', 'utf8'), /market-sidebar\.js\?v=20261219-tv-title-both-v1/);
 });
+
+test('widget heads (주요일정·관심종목·거래대금) follow the theme: dark stays #202228, white mode gets the light surface (민재 2026-12-19)', () => {
+  const schedule = readFileSync('frontend/widgets/schedule/schedule.css', 'utf8');
+  const tv = readFileSync('frontend/widgets/trading-value/trading-value.css', 'utf8');
+  assert.match(schedule, /\.gsc-head \{[^}]*background: var\(--gtp-surface-2\);/);
+  assert.match(tv, /\.gtv-head \{[^}]*background: var\(--gtp-surface-2\);/);
+  const theme = readFileSync('frontend/theme/theme.css', 'utf8');
+  assert.match(theme, /\.dark \{[^}]*--gtp-surface-2: #202228;/s);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /schedule\.css\?v=20261219-head-theme-v1/);
+});

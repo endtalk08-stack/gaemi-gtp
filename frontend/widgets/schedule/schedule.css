@@ -36,7 +36,7 @@
 
 /* As a dock widget: full width, title bar like the news widget's top bar. */
 .central-widget-card.central-widget-card--schedule { grid-column: 1 / -1; min-width: 0; min-height: 0; padding: 0; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
-.gsc-head { display: flex; align-items: center; gap: 6px; height: 32px; box-sizing: border-box; padding: 0 8px 0 14px; background: #202228; margin-bottom: 8px; }
+.gsc-head { display: flex; align-items: center; gap: 6px; height: 32px; box-sizing: border-box; padding: 0 8px 0 14px; background: var(--gtp-surface-2); margin-bottom: 8px; }
 .gsc-head__title { flex: 1; min-width: 0; color: var(--gtp-text); font-size: 15px; font-weight: 700; }
 .gsc-head__button { flex: 0 0 32px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; padding: 4px; border: 0; border-radius: 0; background: transparent; color: var(--gtp-muted); cursor: pointer; }
 .gsc-head__button:hover, .gsc-head__button:focus-visible { color: var(--gtp-text); background: var(--gtp-hover); outline: none; }
