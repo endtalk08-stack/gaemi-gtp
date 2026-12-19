@@ -2,6 +2,9 @@
    "일정" 메뉴(왼쪽 첫 화면)의 원래 칸(프로젝트·플러그인·관심종목·최근)은 뉴스 페이지에서 숨긴다(최근 검색 기록 자체는 지우지 않음). 방송 페이지는 그대로. */
 .gaemi-watchlist-on #leftSidebarHomeDefault .left-sidebar-home__section { display: none !important; }
 .gwl-card { min-width: 0; color: var(--gtp-text); }
+/* 위젯 칸의 기본 카드(바탕색·10px 여백·최소 높이 86px)를 주요일정·거래대금처럼 없앤다(민재 2026-12-19). */
+.central-widget-card.central-widget-card--watchlist { grid-column: 1 / -1; min-width: 0; min-height: 0; padding: 0; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+.central-widget-card--watchlist .gsc-head:has([aria-expanded="false"]) { margin-bottom: 0; }
 .gwl-head { margin-bottom: 8px; }
 .gwl-head:has([data-watchlist-toggle][aria-expanded="false"]) { margin-bottom: 0; }
 #gwlBody[hidden] { display: none; }
