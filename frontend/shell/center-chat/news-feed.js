@@ -22,6 +22,13 @@
       kicker.textContent = 'FM NEWS';
       heading.replaceChildren(kicker, document.createTextNode('어떤 뉴스를 듣고 싶으세요?'));
     });
+    // 왼쪽 사이드바 첫 화면(일정) 머리줄도 "일정"(민재 2026-12-19). 메뉴 단추의 aria 이름도 같이.
+    document.querySelectorAll('#leftSidebarHome .left-sidebar-home__title').forEach(function (title) {
+      if (title.textContent.trim() !== 'gaemiGTP') return;
+      title.textContent = '일정';
+      const toggle = title.closest('[data-left-sidebar-home-menu-toggle]');
+      if (toggle) { toggle.setAttribute('aria-label', '일정 메뉴'); toggle.setAttribute('title', '일정 메뉴'); }
+    });
     // 왼쪽 위 메뉴 이름: 메인→일정, 실시간→거래대금(민재 2026-12-19). 순서는 원래대로 일정·거래대금·관심종목·플러그인.
     document.querySelectorAll('#leftSidebarHomeMenu > button').forEach(function (button) {
       const label = button.querySelector('span') || button;
