@@ -181,5 +181,5 @@ test('종목 소분류 기술적(실적 옆)·경영 칸, 경영 알파카 기�
   const fn = readFileSync('functions/news/macro/us.js', 'utf8');
   assert.match(fn, /ALPACA_CATEGORIES = new Set\(\[[^\]]*'경영'/);
   const src = readFileSync('frontend/widgets/news/news-widget.js', 'utf8');
-  assert.match(src, /'종목': \['일정','투자의견','실적','기술적',AI_CATEGORY,'수급','계약','제품','재무','인수합병','경영','법률'\]/);
+  assert.match(src, /'종목': \['일정','투자의견','실적','기술적','왜 올랐어','왜 내렸어','수급','계약','제품','재무','인수합병','경영','법률'\]/);
 });

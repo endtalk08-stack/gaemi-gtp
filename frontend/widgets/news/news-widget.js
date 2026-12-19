@@ -7,14 +7,16 @@
   const SUBS = {
     // 종목 소분류 in the order things happen: 일정 -> 의견 -> 실적 -> 기술적 -> 움직임 -> 수급 -> 회사 소식.
     // 기술적(민재 2026-12-19): 나중 키움 조건검색 기술적 뉴스 자리. 경영: 임원 인사·이사회·CEO 계약·기부 같은 회사 경영 소식.
-    '종목': ['일정','투자의견','실적','기술적',AI_CATEGORY,'수급','계약','제품','재무','인수합병','경영','법률'],
+    // 종목 움직임 칸은 왜 올랐어·왜 내렸어 두 칸으로(민재 2026-12-19). 나중 "왜 올랐나" 자체뉴스 자리라 지금은 비어 있다.
+    '종목': ['일정','투자의견','실적','기술적','왜 올랐어','왜 내렸어','수급','계약','제품','재무','인수합병','경영','법률'],
     // 비트코인 칸은 이름만 가상자산(민재 2026-12-19). 분류 기준은 그대로, 관련 시장 이름 '비트코인'도 그대로.
     // 연준(민재 2026-12-19): 서버가 연준으로 저장한 뉴스를 금리 칸에서 떼어 따로 보여 준다. 금리 칸엔 국채(채권)만.
     // 정책 칸은 이름만 트럼프·정책(민재 2026-12-19). 서버는 그대로 정책으로 저장한다.
     // 왜 올랐어·왜 내렸어(민재 2026-12-19): 7:10 마감시황의 나스닥·S&P500·다우 분석이 그날 등락에 따라 간다.
     '시장': ['지수','왜 올랐어','왜 내렸어','가상자산','지표','연준','금리','트럼프·정책','국제','원자재']
   };
-  SUBS['전체'] = [...SUBS['종목'], ...SUBS['시장']];   // 전체 lists every 소분류
+  SUBS['전체'] = [...new Set([...SUBS['종목'], ...SUBS['시장']])];   // 전체 lists every 소분류 once
+  const WHY_SUBS = new Set(['왜 올랐어', '왜 내렸어']);   // in both 종목 and 시장: the market AI decides 시장
   // Category names already stored with articles (older and longer ones) -> current 소분류.
   const LEGACY = {'실적 발표':'실적','실적 전망':'실적','실적·가이던스':'실적','증권사 평가':'투자의견',
     '계약·수주':'계약','계약·제휴':'계약','제품·기술':'제품','재무·주주환원':'재무','인수합병·경영':'인수합병',
@@ -49,7 +51,9 @@
     '천연가스':'NG','필라델피아 반도체':'SOXX','비트코인':'BTC'};
   const OWN_MAIN = ['ETF'];   // ETF + 비트코인 news: 대분류 업종 (no 소분류)
   // FinancialJuice wire news is 대분류 속보 only, whatever label it carries (owner 2026-12-06).
-  const mainOf = item => (item && item.source === 'FinancialJuice') ? '속보' : OWN_MAIN.includes(subOf(item)) ? '업종' : (subOf(item) === '시장' || SUBS['시장'].includes(subOf(item))) ? '시장' : '종목';
+  const mainOf = item => (item && item.source === 'FinancialJuice') ? '속보' : OWN_MAIN.includes(subOf(item)) ? '업종'
+    : WHY_SUBS.has(subOf(item)) ? (item.ai?.market === true ? '시장' : '종목')
+    : (subOf(item) === '시장' || SUBS['시장'].includes(subOf(item))) ? '시장' : '종목';
   // The 시장 / 업종 / 종목 tab that also lists a 외신 row ('' when it has no rule label).
   const wireMainOf = item => {
     const category = wireSubOf(item);
