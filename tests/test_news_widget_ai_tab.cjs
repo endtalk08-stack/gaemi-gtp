@@ -1977,9 +1977,13 @@ test('말하는 개미롱: rises above the caption center while the broadcast re
   };
   const loader = w.GaemiGTPUsMacroNews;
   w.GaemiGTPUsNewsAi.newsItems = () => [];
-  loader.newsItems = () => [{ id: 'own:talk', category: '실적', source: '개미지티피', title: '엔비디아 실적',
+  // One article object with one fixed time: building it on every call gave each call a new
+  // published_at, so the same article could look like two (its key holds the time) when the
+  // clock ticked between two reads, and the broadcast then found nothing to read.
+  const talkArticle = { id: 'own:talk', category: '실적', source: '개미지티피', title: '엔비디아 실적',
     summary: '엔비디아 EPS가 예상보다 높았어요.', tickers: ['$NVDA'], issues: ['EPS 예상치 상회'],
-    published_at: new Date().toISOString() }];
+    published_at: new Date().toISOString() };
+  loader.newsItems = () => [talkArticle];
   root.querySelector('[data-gnw-cat="전체"]').click();   // ▶ reads the chosen tab
   await new Promise(resolve => setTimeout(resolve, 20));
   root.querySelector('[data-gnw-settings-toggle]').click();
