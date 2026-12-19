@@ -14,7 +14,7 @@ const BITCOIN_KEY = 'news/stocks/us/BITCOINOWN.json';
 // is no longer read, so articles already written there are not shown.
 // Independent operator-enabled corporate-news feed; never reads the private database.
 const ALPACA_KEY = 'news/stocks/us/ALPACAOWN.json';
-const ALPACA_CATEGORIES = new Set(['계약','제품','재무','인수합병','법률','수급','움직임','일정']);
+const ALPACA_CATEGORIES = new Set(['계약','제품','재무','인수합병','경영','법률','수급','움직임','일정']);
 const OWN_SOURCE = '개미지티피';
 // TradingView category-title feed is intentionally excluded. Official-source and own news remain.
 // 소분류 names written by backend/news_rules.py (and the older long names, mapped in the widget).

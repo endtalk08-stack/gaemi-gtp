@@ -176,3 +176,10 @@ test('뉴스 페이지 FM NEWS는 좁은 화면에서도 가운데(왼쪽 16px �
   const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
   assert.match(css, /\.gaemi-news-page \.gaemi-app-header \.gaemi-center-mode-nav\.is-fm-brand \{ left: 50% !important; \}/);
 });
+
+test('종목 소분류 기술적(실적 옆)·경영 칸, 경영 알파카 기사는 사이트 피드를 통과 (민재 2026-12-19)', () => {
+  const fn = readFileSync('functions/news/macro/us.js', 'utf8');
+  assert.match(fn, /ALPACA_CATEGORIES = new Set\(\[[^\]]*'경영'/);
+  const src = readFileSync('frontend/widgets/news/news-widget.js', 'utf8');
+  assert.match(src, /'종목': \['일정','투자의견','실적','기술적',AI_CATEGORY,'수급','계약','제품','재무','인수합병','경영','법률'\]/);
+});
