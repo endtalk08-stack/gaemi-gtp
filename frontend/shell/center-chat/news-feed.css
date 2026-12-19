@@ -108,3 +108,7 @@
 }
 .gaemi-news-page .gaemi-news-categories::-webkit-scrollbar { display: none; }
 .gaemi-news-page .gaemi-news-categories__row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+
+/* 뉴스 페이지(/) 오른쪽 패널 머리줄: ··· 메뉴와 최대화 단추는 뺀다(민재 2026-12-19, 오른쪽은 나중에 채팅 자리). 닫기(×)는 그대로. 방송 페이지는 그대로. */
+.gaemi-news-page #rightPanel .right-panel-workspace-menu-wrap,
+.gaemi-news-page #rightPanel [data-panel-maximize] { display: none !important; }

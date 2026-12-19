@@ -62,3 +62,10 @@ test('news app keeps only the picked category in the all-news view', () => {
   assert.match(src, /categoriesOf\?\.\(item\) \|\| \[\]\)\.includes\(category\)/);
   assert.match(src, /window\.GaemiGTPApp = \{ showAllNews, showNewsCategory,/);
 });
+
+test('news page (/) right panel header has no ··· menu and no maximize button; the close button stays; rules only with the news-page mark', () => {
+  const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
+  assert.match(css, /\.gaemi-news-page #rightPanel \.right-panel-workspace-menu-wrap,\n\.gaemi-news-page #rightPanel \[data-panel-maximize\] \{ display: none !important; \}/);
+  assert.ok(!/#rightPanel [^{]*\[onclick="toggleRightPanel\(\)"\][^{]*\{ display: none/.test(css));
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /news-feed\.css\?v=20261219-right-header-v1/);
+});
