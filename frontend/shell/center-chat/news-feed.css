@@ -54,12 +54,10 @@
 /* 뉴스 페이지(/) 첫 화면: 검색창 아래 추천 질문 3줄은 안 보이게(민재 2026-12-19). 방송 페이지는 그대로. */
 .gaemi-news-page .gaemi-home-prompts { display: none !important; }
 
-/* 뉴스 페이지(/): 위젯은 모두 펼친 채로(민재 2026-12-19). 거래대금은 21위부터 숨기지 않고 더보기 버튼 없이 다 보이고,
-   주요일정은 접기 버튼을 숨긴다. 거래대금 접기 버튼은 다시 보이게 되돌림(민재 2026-12-19, 누르면 목록 접기·펼치기). 방송 페이지는 그대로. */
+/* 뉴스 페이지(/): 거래대금은 21위부터 숨기지 않고 더보기 버튼 없이 다 보인다(민재 2026-12-19).
+   거래대금·주요일정 접기 버튼은 다시 보이게 되돌림(민재 2026-12-19, 누르면 접기·펼치기). 방송 페이지는 그대로. */
 .gaemi-news-page .gtv:not(.is-expanded) #marketRankingList > .market-stock-row:nth-child(n+21) { display: grid; }
-.gaemi-news-page [data-trading-value-more],
-.gaemi-news-page [data-schedule-toggle] { display: none !important; }
-.gaemi-news-page #scheduleWidgetBody[hidden] { display: block; }
+.gaemi-news-page [data-trading-value-more] { display: none !important; }
 
 /* 뉴스 페이지(/) Plugin 탭: 위젯 칸이 화면보다 길어지면 그 칸이 스크롤되게(민재 2026-12-19).
    지금은 위젯 칸이 줄지 않아 아래가 잘렸다. 거래대금·관심종목 같은 위젯이 늘어도 위젯 칸 안에서 내려 본다.
@@ -80,8 +78,8 @@
 .gaemi-news-page .gaemi-home-center { position: relative; }
 .gaemi-news-page .gaemi-sector-chips {
   --gaemi-sector-chip-size: 13px;
-  position: absolute; left: 0; right: 0; bottom: calc(100% + 18px);
-  max-height: max(0px, calc(50vh - 190px)); overflow-y: auto; scrollbar-width: none;
+  position: absolute; left: 0; right: 0; bottom: calc(100% + 40px);
+  max-height: max(0px, calc(50vh - 212px)); overflow-y: auto; scrollbar-width: none;
   display: flex; flex-direction: column; align-items: center; gap: 6px;
 }
 .gaemi-news-page .gaemi-sector-chips::-webkit-scrollbar { display: none; }
@@ -94,3 +92,11 @@
 }
 .gaemi-news-page .gaemi-sector-chip:hover,
 .gaemi-news-page .gaemi-sector-chip:focus-visible { color: var(--gtp-text); border-color: var(--gtp-muted); outline: none; }
+
+/* 뉴스 페이지(/) 제목 위 줄 "FM NEWS"(민재 2026-12-19): 작게, 글자 간격 넓게. 제목 위에 떠 있어 자리를 차지하지 않으므로
+   검색창은 세로 가운데 그대로. 그만큼(22px) #섹터 칩을 위로 올렸다(위 칩 규칙의 40px·212px). 방송 페이지는 그대로. */
+.gaemi-news-page .gaemi-home-heading { position: relative; }
+.gaemi-news-page .gaemi-home-kicker {
+  position: absolute; left: 0; right: 0; bottom: calc(100% + 6px);
+  color: var(--gtp-muted); font-size: 12px; font-weight: 600; line-height: 16px; letter-spacing: .32em; text-indent: .32em;
+}
