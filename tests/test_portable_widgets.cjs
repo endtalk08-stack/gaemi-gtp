@@ -172,7 +172,7 @@ test('plugin widgets add to their designated slots without switching away from t
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /catalog\.js\?v=20261219-left-order-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261219-left-order-v1/);
-  assert.match(html, /widget-dock\.js\?v=20261220-broadcast-side-order-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261220-kr-popular-v1/);
   assert.match(html, /widget-dock\.css\?v=20261220-center-drag-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
   const w = dom.window;
@@ -457,7 +457,7 @@ test('daily TradingView chart hides its top-left legend while preserving chart c
   assert.match(mount, /allow_symbol_change:\s*true/);
   assert.doesNotMatch(mount, /fetch\s*\(|\/market\/nas100-chart-quote/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /widget-dock\.js\?v=20261220-broadcast-side-order-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261220-kr-popular-v1/);
 });
 
 
@@ -509,7 +509,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   assert.match(marketSidebar, /const rankingVisible = /);
   assert.match(html, /market-sidebar\.css\?v=20261217-industry-navy-down-v1/);
   assert.match(html, /market-sidebar\.js\?v=20261220-broadcast-fill-v2/);
-  assert.match(html, /widget-dock\.js\?v=20261220-broadcast-side-order-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261220-kr-popular-v1/);
   secondDom.window.close();
 });
 
@@ -1786,7 +1786,7 @@ test('news page (/) 일정 menu holds 주요일정 · 거래대금 · 관심종�
   assert.ok(!old.includes("GaemiGTPPageMode === 'news') return"));
   const schedule = readFileSync('frontend/widgets/schedule/schedule.css', 'utf8');
   assert.ok(!schedule.includes('[data-schedule-close] { display: none'));
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261220-broadcast-side-order-v1/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261220-kr-popular-v1/);
 });
 
 test('news page (/) 거래대금 and 주요일정 work as before "위젯 모두 펼침": 20 rows + 더보기, and both 접기 buttons (민재 2026-12-19)', () => {
@@ -2050,7 +2050,7 @@ test('news page (/) has no center widget area: no center drop zone, center place
   assert.equal(broadcast.window.document.getElementById('mainContent').dataset.widgetDropZone, 'center');
   assert.equal(broadcast.window.GaemiGTPWidgetDock.getPlacement('qqq'), 'center');
   broadcast.window.close();
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261220-broadcast-side-order-v1/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261220-kr-popular-v1/);
 });
 
 test('/broadcast: 주요일정·뉴스·거래대금 start folded on every load (민재 2026-12-19); the news page keeps its own list', () => {
