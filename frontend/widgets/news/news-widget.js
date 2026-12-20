@@ -1071,7 +1071,13 @@
         const blob = await response.blob();
         if (ended) return;
         url = URL.createObjectURL(blob);
-        audio = new Audio(url);
+        // The capture window is same-origin and created by the user. Starting
+        // with it open routes the sound to that window, without a second player.
+        if (options.audioDocument) {
+          const output = options.audioDocument.defaultView;
+          if (!output || output.closed) throw Error('capture_window_closed');
+          audio = new output.Audio(url);
+        } else audio = new Audio(url);
         audio.addEventListener('ended',()=>finish('finished'),{once:true});
         audio.addEventListener('error',()=>finish('failed'),{once:true});
         talkerEnvelope(blob).then(value=>{envelope=value;}).catch(()=>{});
