@@ -14,7 +14,7 @@
       .then(response => (response.ok ? response.json() : null))
       .then(data => {
         if (data?.ok === true && Array.isArray(data.items)) {
-          const sig = r => r && [r.id, r.title, r.keyword, r.editorial_edited ? r.body : '', r.image_url || ''];
+          const sig = r => r && [r.id, r.title, r.keyword, r.editorial_edited ? r.body : '', r.image_url || '', r.related_sectors, r.related_themes, r.tickers, r.markets];
           const changed = JSON.stringify(data.items.map(sig)) !== JSON.stringify(rows.map(sig));
           rows = data.items;
           fetchedAt = Date.now();
@@ -49,7 +49,7 @@
     const aiBody = row.source === '개미지티피' && row.article_format === 'ai_body';
     // Own analyst/earnings news: sector and theme from the per-ticker table (functions/news/macro/us.js).
     const stockTagged = row.source === '개미지티피' && (row.category === '실적' || row.category === '투자의견');
-    const taxonomy = row.source === 'FinancialJuice' || aiBody || stockTagged;
+    const taxonomy = row.source === 'FinancialJuice' || aiBody || stockTagged || row.editorial_manual || row.editorial_edited;
     const body = aiBody ? String(row.body || summary).trim() : summary;
     // White House: title and body as they are; only the 관련 이슈 is one short fixed word.
     const own = row.source === '백악관' ? { issues: [whiteHouseIssue(row.title, summary)] } : null;

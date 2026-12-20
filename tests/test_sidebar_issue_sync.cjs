@@ -687,6 +687,35 @@ test('industry treemap draws the horizontal middle boundary as one line across a
   }
 });
 
+test('central broadcast fits all treemap sectors and reserves the caption lane on height-only resize', async () => {
+  const app = setup({ industries: treemapIndustries() });
+  const pane = { getBoundingClientRect: () => ({ top: 0, bottom: app.window.innerHeight }) };
+  app.window.GaemiGTPPageMode = 'broadcast';
+  app.window.innerWidth = 1920;
+  app.window.innerHeight = 1080;
+  app.industryMap.clientWidth = 1896;
+  app.industryMap.closest = selector => ['#centralWidgetDockBody','#mainContent'].includes(selector) ? pane : null;
+  app.industryMap.getBoundingClientRect = () => ({ top: 74 });
+  await flush();
+  app.industryTab.click();
+  await flush();
+  function check() {
+    const height = parseInt(app.industryMap.style.height, 10);
+    assert.equal(treemapBlocks(app).length, 10);
+    assert.equal(treemapTiles(app).length, 52);
+    assert.equal(Math.max(...treemapBlocks(app).map(x => parseInt(x.style.top,10)+parseInt(x.style.height,10))), height);
+    assert.ok(height + 74 + 211 <= app.window.innerHeight);
+    return height;
+  }
+  const large = check();
+  app.window.innerHeight = 900;
+  app.window.dispatchEvent({ type: 'resize' });
+  assert.ok(check() < large);
+  app.window.GaemiGTPPageMode = 'news';
+  app.window.dispatchEvent({ type: 'resize' });
+  assert.equal(app.industryMap.style.height, Math.round(1896 * 662 / 1156) + 'px');
+});
+
 test('industry treemap keeps every tile in place when live quotes cross', async () => {
   const app = setup({ industries: treemapIndustries() });
   app.industryMap.clientWidth = 1156;
@@ -1231,7 +1260,7 @@ test('wide industry map puts the sector tile in the middle column, two stocks on
   assert.ok(!/color|font|background|padding|min-height/.test(rules.replace(/\/\*[\s\S]*?\*\//g, '')));
   // The stock order and the keyword-line rows are unchanged: four stock columns on wide maps.
   assert.ok(sidebarSource.includes("const columns = (list.getBoundingClientRect?.().width || 0) >= 700 ? 4 : 3;"));
-  assert.ok(fs.readFileSync('frontend/index.html', 'utf8').includes('widgets/industry/industry-widget.css?v=20261220-mobile-semis-row-v1'));
+  assert.ok(fs.readFileSync('frontend/index.html', 'utf8').includes('widgets/industry/industry-widget.css?v=20261220-broadcast-fit-v1'));
 });
 
 

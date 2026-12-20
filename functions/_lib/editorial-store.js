@@ -7,6 +7,32 @@ const own = (object, key) => Object.hasOwn(object, key) ? object[key] : null;
 export const string = (x, n) => typeof x === 'string' ? x.trim().slice(0,n) : '';
 export const macroKey = item => 'macro|' + item.id + '|' + item.published_at;
 export const marketKey = item => 'market|' + item.asset + '|' + item.generated_at;
+const MARKET_NAMES = {nasdaq:'나스닥100',sp500:'S&P500',sox:'필라델피아 반도체',btc:'비트코인',us10y:'미 국채',dxy:'달러',gold:'금',wti:'WTI 유가'};
+export const defaultMarketRelations = row => [MARKET_NAMES[row.asset] || row.name].filter(Boolean);
+
+export function editorialRelations(raw) {
+  const result = {};
+  for (const key of ['related_sectors','related_themes','tickers','markets']) {
+    if (!Object.hasOwn(raw || {}, key)) continue;
+    const supplied = raw[key];
+    const parts = Array.isArray(supplied) ? supplied.slice(0,100) : string(supplied,2000).split(key === 'tickers' ? /[\s,]+/ : /[,\r\n]+/);
+    const values = parts.map(x=>string(x,80)).filter(Boolean).map(x=>key === 'tickers' ? x.toUpperCase().replace(/^\$/,'') : x);
+    if (key === 'tickers' && values.some(x=>!/^[A-Z0-9][A-Z0-9.-]{0,14}$/.test(x))) throw new Error('invalid_tickers');
+    result[key] = [...new Set(values)].slice(0,20);
+  }
+  return result;
+}
+
+function applyRelations(row, edits) {
+  const next = {...row};
+  for (const key of ['related_sectors','related_themes','tickers','markets']) {
+    if (!Array.isArray(edits[key])) continue;
+    const changed = JSON.stringify(row[key] || []) !== JSON.stringify(edits[key]);
+    next[key] = edits[key];
+    if (changed && (key === 'related_sectors' || key === 'related_themes')) delete next[key === 'related_sectors' ? 'related_sector_ids' : 'related_theme_ids'];
+  }
+  return next;
+}
 
 export async function readDesk(env) {
   const object = await env.DATA_R2.get(DESK_KEY);
@@ -39,7 +65,8 @@ export function applyMacroEditorial(rows, desk) {
     if (change?.hidden) return [];
     if (!change?.edits) return [row];
     const { title, body, keyword } = change.edits;
-    return [{...row, title, summary: body, body, keyword, headline_keyword: keyword, issues: keyword ? [keyword] : [], editorial_edited: true}];
+    const keywords = keyword === row.keyword ? {} : {keyword, headline_keyword: keyword, issues: keyword ? [keyword] : []};
+    return [{...applyRelations(row, change.edits), title, summary: body, body, ...keywords, editorial_edited: true}];
   });
   const cutoff = Date.now() - 86400000;
   const manual = Object.values(desk.articles).filter(row => row.status === 'published' && row.published && Date.parse(row.published_at) >= cutoff)
@@ -48,7 +75,8 @@ export function applyMacroEditorial(rows, desk) {
       return {
         id: row.id, title: p.title, body: p.body, summary: p.body, keyword: p.keyword, headline_keyword: p.keyword,
         issues: p.keyword ? [p.keyword] : [], source: '개미 FM', category: p.category, published_at: row.published_at,
-        tickers: p.tickers, markets: [], url: p.url, image_url: photoUrl(p.photo), editorial_manual: true
+        tickers: p.tickers || [], markets: p.markets || [], related_sectors: p.related_sectors || [], related_themes: p.related_themes || [],
+        url: p.url, image_url: photoUrl(p.photo), editorial_manual: true
       };
     });
   return [...adjusted, ...manual].sort((a,b) => Date.parse(b.published_at) - Date.parse(a.published_at));
@@ -60,16 +88,15 @@ export function applyMarketEditorial(rows, desk) {
     if (change?.hidden) return [];
     if (!change?.edits) return [row];
     const {title,body,keyword} = change.edits;
-    return [{...row, title, lines: (body || title).split(/\n+/).map(x=>x.trim()).filter(Boolean),
+    return [{...applyRelations(row, change.edits), title, lines: (body || title).split(/\n+/).map(x=>x.trim()).filter(Boolean),
       headline: keyword, keywords: keyword ? [keyword] : [], editorial_edited:true}];
   });
 }
 
 export function editorialInput(raw) {
-  const title = string(raw?.title, 200), body = string(raw?.body, 10000), keyword = string(raw?.keyword, 80);
+  const title = string(raw?.title, 500).replace(/\s*\r?\n\s*/g,' '), body = string(raw?.body, 10000), keyword = string(raw?.keyword, 80);
   if (!title) throw new Error('title_required');
   const url = string(raw?.url, 1500);
   if (url && !/^https:\/\/[^\s]+$/i.test(url)) throw new Error('invalid_source');
-  const tickers = [...new Set(string(raw?.tickers, 100).toUpperCase().split(/[\s,]+/).filter(x=>/^[A-Z0-9][A-Z0-9.-]{0,11}$/.test(x)))].slice(0,5);
-  return {title,body,keyword,category:CATEGORIES.includes(raw?.category)?raw.category:'종목',tickers,url};
+  return {title,body,keyword,category:CATEGORIES.includes(raw?.category)?raw.category:'종목',url,...editorialRelations(raw)};
 }

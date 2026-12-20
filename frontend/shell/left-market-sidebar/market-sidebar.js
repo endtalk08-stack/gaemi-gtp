@@ -5,7 +5,7 @@
   let industryMapNewsResizeBound = false;
   let industryMapNewsResizeObserver = null;
   let industryTreemapResizeObserver = null;
-  let industryTreemapWidth = 0;
+  let industryTreemapSizeKey = '';
   let mobileSemiconductorExpanded = false;
   const MOBILE_SEMICONDUCTOR_TILES = 4;
 
@@ -596,14 +596,55 @@
       element.style.setProperty('width', Math.max(0, width) + 'px', 'important');
       element.style.setProperty('height', Math.max(0, height) + 'px', 'important');
     };
+    const broadcastTreemapPane = (list) => {
+      const broadcasting = window.GaemiGTPPageMode === 'broadcast' ||
+        /^\/broadcast(?:\.html)?\/?$/.test(window.location?.pathname || '');
+      return broadcasting && list.closest?.('#centralWidgetDockBody')
+        ? list.closest?.('#mainContent') : null;
+    };
+    const industryTreemapSize = (list) => {
+      const width = Math.round(list.clientWidth || 0);
+      const normalHeight = Math.round(width * TREEMAP_ASPECT);
+      const pane = broadcastTreemapPane(list);
+      if (!pane || width < TREEMAP_MIN_WIDTH) return { width, height: normalHeight };
+      const viewport = Math.min(window.innerHeight || 0, window.visualViewport?.height || Infinity);
+      const paneBox = pane.getBoundingClientRect?.();
+      const top = list.getBoundingClientRect?.().top;
+      if (!(viewport > 0) || !Number.isFinite(top) || !Number.isFinite(paneBox?.bottom)) {
+        return { width, height: normalHeight };
+      }
+      const usable = Math.floor(Math.min(viewport, paneBox.bottom) - Math.max(top, paneBox.top || 0) - 10);
+      // Keep compact/scrollable layouts usable when the user placed other widgets above the map.
+      if (usable < 180) return { width, height: normalHeight };
+      // The fixed caption lives at the bottom of the broadcast, not inside this widget.
+      // Leave a stable lane for its largest one-line text so the map never jumps when it rotates.
+      const caption = Math.min(Math.ceil((window.innerWidth || width) * 0.11),
+        Math.max(0, usable - 340));
+      return { width, height: Math.min(normalHeight, usable - caption) };
+    };
+    const treemapSizeKey = ({width, height}) => width + 'x' + height;
     const bindIndustryTreemapResize = (list) => {
-      if (!window.ResizeObserver || industryTreemapResizeObserver) return;
-      industryTreemapResizeObserver = new window.ResizeObserver(() => {
-        const width = Math.round(list.clientWidth || 0);
-        if (!width || width === industryTreemapWidth) return;
-        if (industryMapData) renderIndustryMap(industryMapData);
-      });
-      industryTreemapResizeObserver.observe(list);
+      if (industryTreemapResizeObserver) return;
+      let scheduled = false;
+      const resize = () => {
+        if (scheduled) return;
+        scheduled = true;
+        const run = () => {
+          scheduled = false;
+          const size = industryTreemapSize(list);
+          if (!size.width || treemapSizeKey(size) === industryTreemapSizeKey) return;
+          if (industryMapData) renderIndustryMap(industryMapData);
+        };
+        if (window.requestAnimationFrame) window.requestAnimationFrame(run);
+        else run();
+      };
+      industryTreemapResizeObserver = window.ResizeObserver ? new window.ResizeObserver(resize) : {};
+      industryTreemapResizeObserver.observe?.(list);
+      const pane = document.getElementById('mainContent');
+      if (pane) industryTreemapResizeObserver.observe?.(pane);
+      window.addEventListener('resize', resize);
+      window.visualViewport?.addEventListener?.('resize', resize);
+      document.addEventListener('fullscreenchange', resize);
     };
     const renderIndustryMapFor = (data, list) => {
       const items = Array.isArray(data?.items) ? data.items : [];
@@ -842,13 +883,13 @@
         const cap = Number(stock?.market_cap_usd);
         return Number.isFinite(cap) && cap > 0 ? cap : 0;
       };
+      const size = industryTreemapSize(list);
       const renderTreemap = () => {
-        const width = Math.round(list.clientWidth || 0);
+        const { width, height } = size;
         const capCount = orderedRows.reduce((n, row) => n + row.stocks.filter(capOf).length, 0);
         // Fall back to the row layout on narrow panels and phones, or when the server
         // has not sent today's market caps yet.
         if (width < TREEMAP_MIN_WIDTH || capCount < TREEMAP_MIN_CAPS) return false;
-        const height = Math.round(width * TREEMAP_ASPECT);
         const sectors = orderedRows.map(row => ({
           ...row,
           stocks: row.stocks.filter(capOf).sort((a, b) => capOf(b) - capOf(a)),
@@ -877,7 +918,9 @@
           const heading = makeSectorHeading(sector, sectorPctFor(sector), index);
           const stocks = document.createElement('div');
           stocks.className = 'industry-map-stocks';
-          const areaH = blockH - TREEMAP_HEAD;
+          const head = Math.min(TREEMAP_HEAD, Math.max(0, Math.floor(blockH * 0.45)));
+          if (head !== TREEMAP_HEAD) row.style.setProperty('--industry-treemap-head', head + 'px');
+          const areaH = Math.max(0, blockH - head);
           squarify(ranked.map(stock => ({ stock, value: capOf(stock) })), 0, 0, blockW, areaH)
             .forEach(cell => {
               const { tile, displayName, changeText } = makeStockTile(cell.item.stock, sector);
@@ -904,7 +947,7 @@
         });
         return true;
       };
-      industryTreemapWidth = Math.round(list.clientWidth || 0);
+      industryTreemapSizeKey = treemapSizeKey(size);
       bindIndustryTreemapResize(list);
       if (renderTreemap()) return;
       list.classList?.remove?.('industry-map-treemap');
