@@ -5,6 +5,7 @@ const html=readFileSync('frontend/editorial.html','utf8');
 const index=readFileSync('frontend/index.html','utf8');
 const source=readFileSync('frontend/widgets/news/news-widget.js','utf8');
 const editor=readFileSync('frontend/editorial.js','utf8');
+const layout=readFileSync('frontend/editorial-layout.js','utf8');
 test('editorial mounts the normal news widget in the center and keeps editing on demand',()=>{
   assert.match(html,/<aside id="desk-left"[^>]*hidden/);
   assert.match(html,/<aside id="desk-right"[^>]*hidden/);
@@ -14,8 +15,12 @@ test('editorial mounts the normal news widget in the center and keeps editing on
   assert.match(html,/widgets\/news\/news-widget\.js/);
   assert.match(html,/<dialog id="edit-dialog"/);
   assert.doesNotMatch(html,/촬영 화면|OBS 녹화|id="shot"|editorial-obs\.js/);
-  assert.match(editor,/gaemiGTP_editorial_layout_v1/);
-  assert.doesNotMatch(index,/gaemiGTP_editorial_layout_v1/);
+  assert.match(html,/<dialog id="drafts-dialog"/);
+  assert.match(html,/data-widget-drag-handle="news-feed"/);
+  assert.equal([...html.matchAll(/data-editorial-card="/g)].length,1);
+  assert.match(layout,/gaemiGTP_editorial_layout_v2/);
+  assert.doesNotMatch(index,/editorial-layout\.js|gaemiGTP_editorial_layout_v2/);
+  assert.doesNotMatch(layout+html,/kiwoom|quote-client|workspace-state\.js|\/widget-dock\.js/i);
 });
 test('the desk has its own voice and mode preferences and no cross-tab relay',()=>{
   assert.match(source,/gaemiGTP_editorial_anchor_voices_v1[\s\S]*gaemiGTP_news_anchor_voices_v1/);

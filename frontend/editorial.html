@@ -2,33 +2,44 @@
 <meta name="robots" content="noindex,nofollow"><title>개미 FM 편집국</title><link rel="stylesheet" href="/theme/theme.css?v=20261215-quote-text-size-v1">
 <link rel="stylesheet" href="/shell/center-chat/widget-dock/widget-dock.css?v=20261220-center-drag-v1">
 <link rel="stylesheet" href="/widgets/schedule/schedule.css?v=20261219-head-theme-v1">
-<link rel="stylesheet" href="/widgets/news/news-widget.css?v=20261220-classify-reverted-v1"><link rel="stylesheet" href="/editorial.css?v=3">
+<link rel="stylesheet" href="/widgets/news/news-widget.css?v=20261220-classify-reverted-v1"><link rel="stylesheet" href="/editorial.css?v=4">
 <script defer src="/widgets/news/news-data.js?v=20261214-live-chat-v1"></script>
 <script defer src="/widgets/news/us-news-ai.js?v=20261220-editorial-desk-v1"></script>
 <script defer src="/widgets/news/us-macro-news.js?v=20261220-editorial-desk-v1"></script>
 <script defer src="/widgets/news/news-widget.js?v=20261220-editorial-workspace-v1"></script>
-<script defer src="/editorial.js?v=3"></script></head>
-<body><header class="top"><div><small>개미 FM · 운영자 전용</small><h1>편집국</h1></div><nav class="top-actions" aria-label="편집국 패널"><button id="toggle-left" type="button" aria-controls="desk-left" aria-expanded="false" disabled>왼쪽 열기</button><button id="toggle-right" type="button" aria-controls="desk-right" aria-expanded="false" disabled>오른쪽 열기</button><button id="reload" type="button" disabled>새로고침</button></nav></header>
+<script defer src="/editorial-layout.js?v=1"></script>
+<script defer src="/editorial.js?v=4"></script></head>
+<body><header class="top"><div><small>개미 FM · 운영자 전용</small><h1>편집국</h1></div><nav class="top-actions" aria-label="편집국 패널"><button id="toggle-left" type="button" aria-controls="desk-left" aria-expanded="false" disabled>왼쪽 열기</button><button id="toggle-right" type="button" aria-controls="desk-right" aria-expanded="false" disabled>오른쪽 열기</button><button id="edit-layout" type="button" aria-pressed="false" disabled>배치 편집</button><button id="open-drafts" type="button" disabled>초안·숨긴 기사</button><button id="reload" type="button" disabled>새로고침</button></nav></header>
 <div id="notice" class="notice" role="status" aria-live="polite">관리자 접근을 확인 중이에요.</div>
+<p id="layout-status" class="editorial-layout-status" role="status"></p>
 <main id="desk" class="desk" hidden>
-  <aside id="desk-left" class="panel editorial-side" aria-label="편집국 메뉴" hidden>
-    <h2>기사 관리</h2>
-    <nav class="editorial-side-nav" aria-label="기사 작업"><button id="desk-show-news" type="button">뉴스 위젯</button><button id="desk-show-drafts" type="button">초안·숨긴 기사</button></nav>
+  <aside id="desk-left" class="editorial-column" data-widget-drop-zone="left" aria-label="왼쪽 위젯 칸" hidden>
+    <div class="editorial-zone-label">왼쪽</div>
+    <div class="editorial-stack" data-editorial-stack></div>
   </aside>
-  <section class="editorial-native-news" id="desk-center" aria-label="편집국 작업 공간">
-    <p class="hint editorial-play-scope">편집국의 ▶는 이 화면에서만 재생돼요. 방송 탭의 재생 상태와 별개예요.</p>
-    <article class="central-widget-card central-widget-card--news-feed" data-central-widget-id="news-feed" aria-label="뉴스 위젯">
-      <div class="gsc-head gnw-head"><span class="gsc-head__title">뉴스</span>
+  <section id="desk-center" class="editorial-column" data-widget-drop-zone="center" aria-label="가운데 위젯 칸">
+    <div class="editorial-zone-label">가운데</div>
+    <div class="editorial-stack" data-editorial-stack>
+      <div data-editorial-card="news-feed" class="editorial-native-news">
+        <div class="editorial-placement" role="group" aria-label="뉴스 위젯 이동"><span>이동</span><button type="button" data-editorial-move="left">왼쪽</button><button type="button" data-editorial-move="center">가운데</button><button type="button" data-editorial-move="right">오른쪽</button></div>
+        <article class="central-widget-card central-widget-card--news-feed" data-central-widget-id="news-feed" aria-label="뉴스 위젯">
+      <div class="gsc-head gnw-head"><span class="gsc-head__title" data-widget-drag-handle="news-feed" data-editorial-handle>뉴스</span>
         <button type="button" class="gsc-head__button" data-news-toggle aria-expanded="true" aria-controls="newsWidgetBody" aria-label="뉴스 접기" title="뉴스 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
       </div>
       <section id="newsWidgetBody" class="gnw-root" data-gnw-root aria-label="뉴스 검색과 목록"></section>
     </article>
+      </div>
+    </div>
   </section>
-  <aside id="desk-right" class="panel listing editorial-side" aria-label="초안·숨긴 기사" hidden><h2>초안·숨긴 기사</h2>
+  <aside id="desk-right" class="editorial-column" data-widget-drop-zone="right" aria-label="오른쪽 위젯 칸" hidden>
+    <div class="editorial-zone-label">오른쪽</div>
+    <div class="editorial-stack" data-editorial-stack></div>
+  </aside>
+  <dialog id="drafts-dialog" class="panel editor listing" aria-labelledby="drafts-title"><div class="bar"><h2 id="drafts-title">초안·숨긴 기사</h2><button id="close-drafts" type="button">닫기</button></div>
     <label class="search">기사 찾기<input id="search" placeholder="제목 · 출처 · 키워드" type="search"></label>
     <div class="filters" aria-label="기사 필터"><button type="button" data-filter="draft" aria-pressed="true">초안</button><button type="button" data-filter="hidden" aria-pressed="false">숨김</button></div>
     <div id="rows" class="rows" aria-label="초안과 숨긴 기사"></div>
-  </aside>
+  </dialog>
   <dialog id="edit-dialog" class="panel editor" aria-labelledby="form-title"><div class="bar"><div><small id="source"></small><h2 id="form-title">기사 편집</h2></div><span id="article-state" class="tag"></span><button id="edit-close" type="button" aria-label="편집 닫기">닫기</button></div>
     <p id="edit-status" class="hint" role="status"></p>
     <form id="article"><label>제목<input id="title" maxlength="200" required></label><label>기사 본문 / 낭독 원고<textarea id="body" maxlength="10000" rows="9"></textarea></label>

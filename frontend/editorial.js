@@ -3,31 +3,12 @@
 const $=id=>document.getElementById(id), endpoint='/admin/news';
 const demo=new URLSearchParams(location.search).get('editorial-demo')==='1'&&(
  ['localhost','127.0.0.1'].includes(location.hostname)||/^pr-\d+\.gaemigtp-main\.pages\.dev$/.test(location.hostname));
-const layoutKey='gaemiGTP_editorial_layout_v1';
 let widgetReady=false;
 function demoArticle(){
  const at=new Date(Math.floor(Date.now()/3600000)*3600000).toISOString();
  return {id:'editorial-demo-sample',title:'편집국 낭독용 예시 기사',summary:'이 문장은 편집국에서만 재생되는 예시입니다.',
   body:'이 문장은 편집국에서만 재생되는 예시입니다.',keyword:'편집국 독립 재생 예시',
   category:'시장',source:'개미지티피',published_at:at,tickers:[]};
-}
-function setSide(side,open,persist=true){
- const panel=$('desk-'+side),toggle=$('toggle-'+side);
- panel.hidden=!open;$('desk').classList.toggle('is-'+side+'-open',open);
- toggle.setAttribute('aria-expanded',String(open));
- toggle.textContent=(side==='left'?'왼쪽':'오른쪽')+(open?' 접기':' 열기');
- if(persist)try{localStorage.setItem(layoutKey,JSON.stringify({left:!$('desk-left').hidden,right:!$('desk-right').hidden}));}catch(_){}
-}
-function setupLayout(){
- let state={};
- try{state=JSON.parse(localStorage.getItem(layoutKey)||'{}')||{};}catch(_){}
- for(const side of ['left','right']){
-  const btn=$('toggle-'+side);btn.disabled=false;
-  setSide(side,state[side]===true,false);
-  btn.onclick=()=>setSide(side,$('desk-'+side).hidden);
- }
- $('desk-show-news').onclick=()=> $('desk-center').querySelector('[data-gnw-broadcast]')?.focus();
- $('desk-show-drafts').onclick=()=>{setSide('right',true);$('search').focus();};
 }
 const errors={editor_access_required:'권한이 없어요. 기존 Cloudflare 로그인에서 관리자 계정으로 접속해 주세요.',editor_storage_unavailable:'기사 저장소에 연결할 수 없어요.',stale_story:'다른 창에서 기사가 바뀌었어요. 목록을 새로고침하세요.',not_found:'기사를 찾을 수 없어요. 자동 기사 목록에서 만료됐을 수 있어요.',title_required:'제목을 입력해 주세요.',invalid_source:'출처 링크는 https://로 입력해 주세요.',invalid_photo:'사진을 다시 선택해 주세요.',invalid_request:'요청이 너무 크거나 올바르지 않아요.'};
 const states={draft:'초안',published:'공개',hidden:'숨김'};
@@ -53,7 +34,7 @@ function drawRows(){
  const frag=document.createDocumentFragment();
  for(const r of view.slice(0,150)){const e=document.createElement('button');e.type='button';e.className='row';e.setAttribute('aria-current',String(r.id===current?.id));
   const b=document.createElement('strong'), m=document.createElement('small');b.textContent=r.title;m.textContent=[r.source||'내 기사',states[r.status],dateText(r.published_at||r.updated_at)].filter(Boolean).join(' · ');
-  e.append(b,m);e.onclick=()=>{if(allowLeave()) openEditor(r)};frag.appendChild(e);}
+  e.append(b,m);e.onclick=()=>{if(allowLeave()) {$("drafts-dialog").close();openEditor(r)}};frag.appendChild(e);}
  if(!view.length){const t=document.createElement('p');t.className='hint';t.textContent='표시할 기사가 없어요.';frag.append(t)}
  $('rows').replaceChildren(frag);
 }
@@ -84,7 +65,8 @@ const fromWidget=item=>rows.find(row=>row.id===adminKey(item));
 function startWidget(){
  if(widgetReady)return;
  widgetReady=true;
- setupLayout();
+ window.mountEditorialLayout($('desk'));
+ $('open-drafts').disabled=false;
  const w=window.GaemiGTPNewsWidget;
  w.configureEditorial({
    canEdit:item=>Boolean(fromWidget(item)),
@@ -140,6 +122,8 @@ $('edit-close').onclick=()=>{if(allowLeave())$('edit-dialog').close()};
 $('edit-dialog').addEventListener('cancel',e=>{if(!allowLeave())e.preventDefault();});
 $('edit-dialog').addEventListener('close',()=>{changed=false;current=null;photo64='';++photoSession;drawRows();});
 $('photo').onchange=()=>void choosePhoto();$('remove').onchange=()=>{if($('remove').checked){photo64='';$('photo').value='';setPreview('')}else if(current?.photo)setPreview(endpoint+'?photo='+encodeURIComponent(current.photo))};
+$('open-drafts').onclick=()=>{if(!$('drafts-dialog').open){$('drafts-dialog').showModal();$('search').focus();}};
+$('close-drafts').onclick=()=>$('drafts-dialog').close();
 $('search').oninput=drawRows;document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));drawRows()});
 $('reload').onclick=()=>{if(allowLeave())void load().catch(sayError)};
 $('save').onclick=()=>void mutate(current?.type==='manual'?'save':'correct');$('publish').onclick=()=>void mutate('publish');$('hide').onclick=()=>void mutate('hide');$('restore').onclick=()=>void mutate('restore');
