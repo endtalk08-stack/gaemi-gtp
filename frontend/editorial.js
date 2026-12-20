@@ -62,10 +62,46 @@ function adminKey(item){
  return 'macro|'+id+'|'+ts;
 }
 const fromWidget=item=>rows.find(row=>row.id===adminKey(item));
+function installWorkspace(){
+ const docBody=document.body,state=window.GaemiGTPWorkspaceState,shell=window.GaemiGTPWorkspaceShellState;
+ const right=window.GaemiGTPRightPanelShell,left=window.GaemiGTPLeftPanelShell,dock=window.GaemiGTPWidgetDock;
+ const saved=state.read();
+ if(saved) {
+   docBody.classList.toggle('left-market-open',saved.leftMarketOpen===true);
+   docBody.classList.toggle('right-panel-open',saved.rightPanelOpen===true);
+ }
+ if(window.innerWidth<1024&&docBody.classList.contains('right-panel-open'))docBody.classList.remove('left-market-open');
+ function refresh(){
+   shell.apply();
+   const l=docBody.classList.contains('left-market-open'),r=docBody.classList.contains('right-panel-open');
+   for(const [id,expanded,label] of [['toggle-left',l,'왼쪽'],['toggle-right',r,'오른쪽']]){
+     const el=$(id);el.setAttribute('aria-expanded',String(expanded));
+     el.title=label+' 패널 '+(expanded?'닫기':'열기');el.setAttribute('aria-label',el.title);
+   }
+   $('widget-location').value=dock.getPlacement('news-feed');
+ }
+ function toggleLeft(){
+   const willOpen=!docBody.classList.contains('left-market-open');
+   if(willOpen&&window.innerWidth<1024) docBody.classList.remove('right-panel-open','right-panel-maximized');
+   docBody.classList.toggle('left-market-open',willOpen);
+   refresh();left.restoreLeftWidth();right.restorePanelWidth();
+ }
+ $('toggle-left').onclick=$('close-left').onclick=toggleLeft;
+ $('toggle-right').onclick=$('close-right').onclick=()=>{right.toggle();refresh();};
+ $('sidebarBackdrop').onclick=()=>{if(docBody.classList.contains('left-market-open'))toggleLeft();};
+ $('widget-location').onchange=()=>{dock.move('news-feed',$('widget-location').value);refresh();};
+ for(const id of ['toggle-left','toggle-right','widget-location'])$(id).disabled=false;
+ window.addEventListener('gaemi:widget-placement',refresh);
+ window.addEventListener('resize',refresh);
+ window.workspaceUIReady=true;
+ refresh();
+ left.initializeLeftPanelResizer();right.initializeWorkspaceInteractions();
+}
 function startWidget(){
  if(widgetReady)return;
  widgetReady=true;
- window.mountEditorialLayout($('desk'));
+ window.GaemiGTPEditorialWidgets=Object.freeze({'news-feed':{title:'뉴스'}});
+ installWorkspace();
  $('open-drafts').disabled=false;
  const w=window.GaemiGTPNewsWidget;
  w.configureEditorial({
@@ -77,13 +113,14 @@ function startWidget(){
     if(lines[code])note(lines[code],code==='playback_failed'||code==='no_story');
    }
  });
+ window.GaemiGTPWidgetDock.initialize();
  if(demo)w.setItems([demoArticle()]);
  else w.mount();
 }
 async function load(keep=true){
  const data=await api();rows=data.items;
  $('category').replaceChildren(...data.categories.map(c=>new Option(c,c)));
- $('desk').hidden=false;$('reload').disabled=false;
+ $('reload').disabled=false;
  const old=keep&&current?.id?rows.find(r=>r.id===current.id):null;
  if($('edit-dialog').open&&old)select(old);else drawRows();
  startWidget();

@@ -1,30 +1,34 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
-const html=readFileSync('frontend/editorial.html','utf8');
-const index=readFileSync('frontend/index.html','utf8');
-const source=readFileSync('frontend/widgets/news/news-widget.js','utf8');
-const editor=readFileSync('frontend/editorial.js','utf8');
-const layout=readFileSync('frontend/editorial-layout.js','utf8');
-test('editorial mounts the normal news widget in the center and keeps editing on demand',()=>{
-  assert.match(html,/<aside id="desk-left"[^>]*hidden/);
-  assert.match(html,/<aside id="desk-right"[^>]*hidden/);
-  assert.match(html,/aria-controls="desk-left"/);
-  assert.match(html,/aria-controls="desk-right"/);
-  assert.match(html,/id="desk-center"[\s\S]*data-central-widget-id="news-feed"/);
-  assert.match(html,/widgets\/news\/news-widget\.js/);
+const read=p=>readFileSync('frontend/'+p,'utf8');
+const html=read('editorial.html'), index=read('index.html');
+const source=read('widgets/news/news-widget.js'), shell=read('shell/workspace-state.js');
+const dock=read('shell/center-chat/widget-dock/widget-dock.js'), script=read('editorial.js');
+test('admin uses live broadcast shell markup and scripts, not a second layout or chat',()=>{
+  for(const id of ['leftMarketSidebar','gaemiWorkspace','mainContent','leftPanelResizer','rightPanelResizer','rightPanel','centralWidgetDock','centralWidgetDockBody'])
+    for(const page of [index,html]) assert.match(page,new RegExp('id="'+id+'"'));
+  for(const asset of ['css/app.css','shell/workspace-state.js','shell/workspace-shell-state.js','shell/left-panel/left-panel-resizer.js','shell/right-panel/right-panel.js','shell/center-chat/widget-dock/widget-dock.js']) {
+    const version=index.match(new RegExp(asset.replaceAll('.','\\.')+'\\?v=[^"]+'))?.[0];
+    assert.ok(version, asset);
+    assert.ok(html.includes(version), asset);
+  }
+  assert.doesNotMatch(html,/id="chatArea"|data-center-mode=|chat-input|editorial-layout\.js|quote-client|market-sidebar\.js|workspace-initializer\.js/);
   assert.match(html,/<dialog id="edit-dialog"/);
-  assert.doesNotMatch(html,/촬영 화면|OBS 녹화|id="shot"|editorial-obs\.js/);
   assert.match(html,/<dialog id="drafts-dialog"/);
-  assert.match(html,/data-widget-drag-handle="news-feed"/);
-  assert.equal([...html.matchAll(/data-editorial-card="/g)].length,1);
-  assert.match(layout,/gaemiGTP_editorial_layout_v2/);
-  assert.doesNotMatch(index,/editorial-layout\.js|gaemiGTP_editorial_layout_v2/);
-  assert.doesNotMatch(layout+html,/kiwoom|quote-client|workspace-state\.js|\/widget-dock\.js/i);
+});
+test('editorial dock is mode-isolated and only initialises after the owner API or fixture',()=>{
+  assert.match(html,/data-workspace-kind="editorial"/);
+  assert.doesNotMatch(index,/data-workspace-kind="editorial"/);
+  assert.match(script,/await api\(\)[\s\S]+startWidget\(\)/);
+  assert.match(script,/GaemiGTPEditorialWidgets=Object\.freeze\(\{'news-feed'/);
+  assert.match(dock,/EDITORIAL_PLACEMENTS_KEY[\s\S]+onEditorialPage/);
+  assert.match(dock,/return; \/\/ No broadcast migrations, quote listeners, subscriptions, or timers\./);
+  assert.match(shell,/gaemiGTP_workspace_state_editorial_v1/);
 });
 test('the desk has its own voice and mode preferences and no cross-tab relay',()=>{
   assert.match(source,/gaemiGTP_editorial_anchor_voices_v1[\s\S]*gaemiGTP_news_anchor_voices_v1/);
   assert.match(source,/gaemiGTP_editorial_read_mode_v1/);
   assert.match(source,/startBroadcast\(\{story:/);
-  assert.doesNotMatch(html+index+source+editor,/BroadcastChannel|editorial-control=1|GaemiGTPEditorialRelay|편집국 재생 허용/);
+  assert.doesNotMatch(html+index+source+script,/BroadcastChannel|editorial-control=1|GaemiGTPEditorialRelay|편집국 재생 허용/);
 });

@@ -3,7 +3,8 @@
   'use strict';
 
   const LEFT_WIDTH_KEY = 'gaemiGTP_left_sidebar_width_v2';
-  const widthKey = () => window.GaemiGTPPageMode === 'news' ? 'gaemiGTP_left_sidebar_width_news_v2' : LEFT_WIDTH_KEY;
+  const widthKey = () => document.documentElement.dataset.workspaceKind === 'editorial'
+    ? 'gaemiGTP_left_sidebar_width_editorial_v1' : window.GaemiGTPPageMode === 'news' ? 'gaemiGTP_left_sidebar_width_news_v2' : LEFT_WIDTH_KEY;
   const DEFAULT_PANEL_WIDTH = 360;
   const MIN_PANEL_WIDTH = 360;
   const MAX_PANEL_WIDTH_RATIO = 0.25;

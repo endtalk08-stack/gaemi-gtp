@@ -4,7 +4,7 @@
 
   // Keep the original broadcast key; news must never overwrite it.
   const onNewsPage = () => window.GaemiGTPPageMode === 'news';
-  const key = () => onNewsPage() ? 'gaemiGTP_workspace_state_news_v1' : 'gaemiGTP_workspace_state_v1';
+  const key = () => document.documentElement.dataset.workspaceKind === 'editorial' ? 'gaemiGTP_workspace_state_editorial_v1' : onNewsPage() ? 'gaemiGTP_workspace_state_news_v1' : 'gaemiGTP_workspace_state_v1';
   let restoring = false;
   let stateNewsScrollTop = 0;
 
