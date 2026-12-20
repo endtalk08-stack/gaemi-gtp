@@ -170,7 +170,7 @@ test('embedded gaemiGTP market sidebar has no tabs; left widgets stack and resto
 
 test('plugin widgets add to their designated slots without switching away from the plugin or center view', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /catalog\.js\?v=20261220-kr-popular-v1/);
+  assert.match(html, /catalog\.js\?v=20261220-kr-popular-v2/);
   assert.match(html, /plugin-sidebar\.js\?v=20261219-left-order-v1/);
   assert.match(html, /widget-dock\.js\?v=20261220-kr-popular-v1/);
   assert.match(html, /widget-dock\.css\?v=20261220-center-drag-v1/);
@@ -1868,7 +1868,7 @@ test('거래대금 rows have two lines on both pages (name ... ☆, then the key
   assert.match(block, /\.ai-stock-keyword-text \{\s*white-space: normal; overflow: visible; text-overflow: clip;[^}]*animation: none !important;/);
   // The two-line rules come after the old one-line rules, so they win on both pages.
   assert.ok(css.indexOf('/* 두 줄(민재 2026-12-19') > css.indexOf('height: 32px; min-height: 32px;'));
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /trading-value\.css\?v=20261219-head-theme-v1/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /trading-value\.css\?v=20261220-shared-rank-card-v1/);
 });
 
 test('news page (/) 관심종목 widget: ☆ on a 거래대금 row saves it in this browser and ★ removes it', async () => {

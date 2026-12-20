@@ -30,6 +30,8 @@ test('PR demo has 10 rows and clearly marks test data', async () => {
     assert.equal(mount.querySelectorAll('li').length,10);
     assert.match(mount.textContent,/테스트 데이터/);
     assert.match(mount.textContent,/61,000원/);
+    assert.match(mount.querySelector('.kr-popular__row:first-child .kr-popular__issue').textContent, /예시 · 반도체 투자 계획/);
+    assert.equal(mount.querySelector('.kr-popular__row:nth-child(2) .kr-popular__issue').hidden, true);
     assert.doesNotMatch(mount.textContent,/뉴스|더보기/);
   } finally { w.close(); }
 });
@@ -43,6 +45,7 @@ test('normal host never loads demo data, and hides missing quotes instead of inv
     assert.equal(mount.querySelectorAll('img').length, 0);
     assert.equal(mount.querySelector('li .kr-popular__price').textContent, '—');
     assert.match(mount.textContent,/이전 데이터/);
+    assert.equal(mount.querySelector('.kr-popular__issue').hidden, true);
     mount.remove();
     w.dispatchEvent(new w.Event('gaemi:widget-change'));
     assert.equal(calls[0][1].aborted, true);

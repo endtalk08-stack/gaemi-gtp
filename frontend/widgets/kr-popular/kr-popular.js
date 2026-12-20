@@ -10,7 +10,7 @@
     timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric',
     hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   });
-  let generation = 0, active, timer, abort, last;
+  let generation = 0, active, timer, abort, last, mountVisible = false;
   function label(cls, str) {
     const node = document.createElement('span');
     node.className = cls;
@@ -53,7 +53,12 @@
       const quote = document.createElement('span');
       quote.className = 'kr-popular__quote';
       quote.append(price, change);
-      content.append(name, quote);
+      const headline = document.createElement('span');
+      headline.className = 'kr-popular__headline';
+      headline.append(name, quote);
+      const issue = label('market-stock-issue kr-popular__issue', preview && item.rank === 1 ? '예시 · 반도체 투자 계획' : '');
+      issue.hidden = !issue.textContent;
+      content.append(headline, issue);
       row.append(label('market-stock-rank', String(item.rank).padStart(2, '0')), logo, content);
       out.append(row);
     }
@@ -83,7 +88,9 @@
   }
   function sync() {
     const next = document.querySelector(mountSelector);
-    if (next === active && (timer || !next || document.hidden)) return;
+    const nextVisible = visible(next);
+    if (next === active && ((timer && mountVisible === nextVisible) || !next || document.hidden)) return;
+    mountVisible = nextVisible;
     generation++;
     clearInterval(timer);
     timer = 0;
@@ -136,11 +143,19 @@
     if (preview && window.GaemiGTPPageMode === 'broadcast') {
       // Workspace startup restores the old surface at DOM ready. Preview only:
       // open the broadcast News surface after initialization/restoration.
-      window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      let frames = 0;
+      const showDemo = () => {
+        if (window.workspaceUIReady !== true && ++frames < 120) {
+          window.requestAnimationFrame(showDemo);
+          return;
+        }
         window.GaemiCenterNews?.showNews?.();
+        if (!document.body.classList.contains('right-panel-open')) window.toggleRightPanel?.();
         window.GaemiGTPWidgetDock?.add?.('kr-popular');
+        window.GaemiGTPWidgetDock?.move?.('kr-popular', 'right', { preserveWorkspace: true });
         sync();
-      }));
+      };
+      window.requestAnimationFrame(showDemo);
     }
     sync();
   });
