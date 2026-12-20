@@ -728,7 +728,7 @@ test('central broadcast fits all treemap sectors and reserves the caption lane o
   assert.ok(Math.abs(nvidiaTop() * large / natural - nvLarge) <= 5, 'Nvidia stays in the same vertical slot');
 });
 
-test('desktop F11 fills all viewport pixels only for the single broadcast industry map', async () => {
+test('a solo desktop broadcast map fills below the controls in a window and edge to edge in F11', async () => {
   const app = setup({ industries: treemapIndustries(), sidebarOpen: false });
   const pane = new Element('main');
   pane.classList.add('is-news-view');
@@ -750,12 +750,18 @@ test('desktop F11 fills all viewport pixels only for the single broadcast indust
   app.industryTab.click();
   await flush();
   const before = app.industryMap.style.height;
-  assert.equal(before, '657px');
+  assert.equal(before, '879px');
   assert.equal(pane.classList.contains('gaemi-industry-fullscreen'), false);
+  assert.equal(pane.classList.contains('gaemi-industry-windowed-fill'), true);
+  assert.equal(Math.max(...treemapBlocks(app).map(x => parseInt(x.style.top) + parseInt(x.style.height))), 879);
+  app.window.innerHeight = 840;
+  app.window.dispatchEvent({ type: 'resize' });
+  assert.equal(app.industryMap.style.height, '766px');
 
   app.window.innerHeight = 1080;
   app.window.dispatchEvent({ type: 'resize' });
   assert.ok(pane.classList.contains('gaemi-industry-fullscreen'));
+  assert.equal(pane.classList.contains('gaemi-industry-windowed-fill'), false);
   assert.equal(app.industryMap.style.height, '1080px');
   assert.equal(treemapTiles(app).length, 52);
   assert.equal(Math.max(...treemapBlocks(app).map(x => parseInt(x.style.left) + parseInt(x.style.width))), 1920);
@@ -772,11 +778,18 @@ test('desktop F11 fills all viewport pixels only for the single broadcast indust
   app.window.dispatchEvent({ type: 'resize' });
   assert.equal(pane.classList.contains('gaemi-industry-fullscreen'), false);
   assert.equal(app.industryMap.style.height, before);
+  assert.equal(pane.classList.contains('gaemi-industry-windowed-fill'), true);
+  dock.children.push({ dataset: { centralWidgetId: 'qqq' } });
+  app.window.dispatchEvent({ type: 'gaemi:widget-change' });
+  assert.equal(pane.classList.contains('gaemi-industry-windowed-fill'), false);
+  assert.equal(app.industryMap.style.height, '657px');
+  dock.children.pop();
 
   app.window.GaemiGTPPageMode = 'news';
   app.window.innerHeight = 1080;
   app.window.dispatchEvent({ type: 'resize' });
   assert.equal(pane.classList.contains('gaemi-industry-fullscreen'), false);
+  assert.equal(pane.classList.contains('gaemi-industry-windowed-fill'), false);
   assert.equal(app.industryMap.style.height, Math.round(1896 * 662 / 1156) + 'px');
 });
 
@@ -1329,7 +1342,7 @@ test('wide industry map puts the sector tile in the middle column, two stocks on
   assert.ok(!/color|font|background|padding|min-height/.test(rules.replace(/\/\*[\s\S]*?\*\//g, '')));
   // The stock order and the keyword-line rows are unchanged: four stock columns on wide maps.
   assert.ok(sidebarSource.includes("const columns = (list.getBoundingClientRect?.().width || 0) >= 700 ? 4 : 3;"));
-  assert.ok(fs.readFileSync('frontend/index.html', 'utf8').includes('widgets/industry/industry-widget.css?v=20261220-broadcast-f11-v1'));
+  assert.ok(fs.readFileSync('frontend/index.html', 'utf8').includes('widgets/industry/industry-widget.css?v=20261220-broadcast-fill-v2'));
 });
 
 

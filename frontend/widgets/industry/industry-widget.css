@@ -484,6 +484,11 @@
   }
 }
 
+/* In a normal browser window the broadcast controls stay above the solo map. */
+#mainContent.gaemi-industry-windowed-fill #centralWidgetDockBody {
+  padding-bottom: 0 !important;
+}
+
 /* The desktop broadcast's single-widget F11 scene. Do not resize or unmount
    the timeline, sidebars, captions, or saved workflow behind it. */
 #gaemiWorkspace #mainContent.gaemi-industry-fullscreen {
