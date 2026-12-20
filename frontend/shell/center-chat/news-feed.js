@@ -16,6 +16,9 @@
     document.querySelectorAll('#mainHeroView .gaemi-home-heading').forEach(function (heading) {
       heading.textContent = '어떤 뉴스를 듣고 싶으세요?';
     });
+    // 검색창 안 안내 문구 "뉴스를 검색하세요"는 뺀다(민재 2026-12-21). 검색창과 검색 기능은 그대로.
+    const heroInput = document.getElementById('heroStockInput');
+    if (heroInput) heroInput.placeholder = '';
     // 왼쪽 사이드바 첫 화면(일정) 머리줄도 "일정"(민재 2026-12-19). 메뉴 단추의 aria 이름도 같이.
     document.querySelectorAll('#leftSidebarHome .left-sidebar-home__title').forEach(function (title) {
       if (title.textContent.trim() !== 'gaemiGTP') return;
