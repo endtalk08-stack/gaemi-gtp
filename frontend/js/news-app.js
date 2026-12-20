@@ -267,7 +267,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
           const marks = window.GaemiGTPTickerMarks?.forNewsList(item) || [];
           const date = formatNewsDate(item);
           // Metadata can arrive later; keep the existing article/actions intact.
-          const key = JSON.stringify([item.id, item.sort_timestamp, body, date, marks, item.keyword, item.issues, item.industries]);
+          const key = JSON.stringify([item.id, item.sort_timestamp, body, date, marks, item.keyword, item.issues, item.industries, item.image_url]);
           if (seen.has(key)) continue;
           seen.add(key);
           latest.push({ item, body, key, marks, date });
@@ -316,6 +316,11 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
             bodyText.textContent = body.replace(/\s*[\r\n]+\s*/g, ' ');
             copy.appendChild(bodyText);
             article.appendChild(copy);
+            if (/^\/news\/editorial-photo\?id=[a-f0-9-]{36}$/.test(item.image_url || '')) {
+              const image = document.createElement('img');
+              image.src = item.image_url; image.alt = '기사 첨부 사진'; image.loading = 'lazy';
+              image.className = 'max-w-full h-auto my-2 rounded-md'; article.appendChild(image);
+            }
             // Existing actions retain the original article text, without metadata.
             // Icons are drawn once after the whole list below: drawing them for every article
             // rescanned the page each time and froze the screen for seconds (owner 2026-12-15).
