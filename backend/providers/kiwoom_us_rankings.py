@@ -211,3 +211,60 @@ def fetch_us_trading_value_snapshot(*, token=None):
     """Convenience wrapper for callers that do not persist TOP20."""
     top20, state = fetch_us_trading_value_first(token=token)
     return top20, complete_us_trading_value_top100(top20, state)
+
+
+# ---------- 미국주식 실시간 종목 조회 순위 (usa01980), read-only ----------
+# Official example: Kiwoom-Securities/Kiwoom-REST-API examples/미국주식/순위정보/
+# get_overseas_realtime_stock_view_rank.py. svc_type B286=30초, B281=1분, B282=10분, B283=1시간, B284=당일.
+POPULAR_ID = "usa01980"
+POPULAR_SVC_TYPES = {"B286", "B281", "B282", "B283", "B284"}
+
+
+def parse_popular(records, limit):
+    """[{rank, symbol, name, exchange}] in the provider's order; prices in the answer are ignored."""
+    rows, seen = [], set()
+    for record in records or []:
+        if not isinstance(record, dict):
+            continue
+        code = str(record.get("stk_cd") or "").strip().upper()
+        exchange = EXCHANGE_CODES.get(str(record.get("stex_tp") or "").strip().upper(),
+                                      str(record.get("stex_tp") or "").strip().upper())
+        name = str(record.get("stk_nm") or "").strip()
+        if (not re.fullmatch(r"[A-Z0-9.\-]{1,20}", code) or exchange not in EXCHANGES
+                or not name or len(name) > 80 or code in seen):
+            continue
+        seen.add(code)
+        rows.append({"rank": len(rows) + 1, "symbol": code, "name": name, "exchange": exchange})
+        if len(rows) >= limit:
+            break
+    return rows
+
+
+def fetch_us_popular_top(limit=5, *, svc_type="B284", token=None, post=None):
+    """US popular-stock ranking, first page only (one request). Never logs keys or the answer."""
+    if type(limit) is not int or not 1 <= limit <= 20 or svc_type not in POPULAR_SVC_TYPES:
+        raise ValueError("invalid_popular_request")
+    headers = {"Content-Type": "application/json;charset=UTF-8",
+               "authorization": "Bearer " + (token or issue_access_token()), "api-id": POPULAR_ID}
+    try:
+        response = (post or requests.post)(US_RANKING_PATH, json={"svc_type": svc_type}, headers=headers,
+                                           timeout=10, allow_redirects=False)
+        if response.status_code != 200:
+            raise KiwoomReadOnlyError("kiwoom_popular_http_" + str(response.status_code))
+        data = response.json()
+    except (requests.RequestException, ValueError):
+        raise KiwoomReadOnlyError("kiwoom_popular_transport_error") from None
+    if not isinstance(data, dict):
+        raise KiwoomReadOnlyError("kiwoom_popular_response_invalid")
+    code = str(data.get("return_code", 0))
+    if code not in ("0", "0000"):
+        safe = code if re.fullmatch(r"-?[0-9]{1,6}", code) else "unknown"
+        raise KiwoomReadOnlyError("kiwoom_popular_rejected_code_" + safe)
+    records = data.get("result_list")
+    if not isinstance(records, list):
+        raise KiwoomReadOnlyError("kiwoom_popular_records_missing")
+    print("KIWOOM_US_POPULAR_PAGE_ROWS=" + str(len(records)), flush=True)
+    rows = parse_popular(records, limit)
+    if not rows:
+        raise KiwoomReadOnlyError("kiwoom_popular_records_empty")
+    return rows
