@@ -86,7 +86,17 @@
   const DEFAULT_CATEGORY_VOICES = { 속보: 'M1', 시장: 'F1', 업종: 'F1', 종목: 'F1' };
   const categoryLabel = category => category === '속보' ? '외신' : category;
   const tabLabel = category => category === '업종' ? '섹터' : categoryLabel(category);
-  const VOICE_PREFS_KEY = 'gaemiGTP_news_anchor_voices_v1';
+  const IS_EDITORIAL = /^\/editorial(?:\.html)?\/?$/.test(window.location.pathname);
+  const VOICE_PREFS_KEY = IS_EDITORIAL ? 'gaemiGTP_editorial_anchor_voices_v1' : 'gaemiGTP_news_anchor_voices_v1';
+  const EDITORIAL_MODE_KEY = 'gaemiGTP_editorial_read_mode_v1';
+  const playMode = () => {
+    if (!IS_EDITORIAL) return 'live';
+    try {
+      const saved=localStorage.getItem(EDITORIAL_MODE_KEY);
+      if (saved === 'live' || saved === 'repeat') return saved;
+    } catch (_) {}
+    return 'single';
+  };
   function loadCategoryVoices() {
     const voices = { ...DEFAULT_CATEGORY_VOICES };
     try {
@@ -103,7 +113,7 @@
     try { localStorage.setItem(VOICE_PREFS_KEY, JSON.stringify(broadcast.voiceByCategory)); } catch (_) {}
   }
   const broadcast = {
-    running: false, ready: false, mode: 'live', voiceByCategory: loadCategoryVoices(),
+    running: false, ready: false, mode: playMode(), voiceByCategory: loadCategoryVoices(),
     settingsOpen: false, notice: '', queue: [], incomingQueue: [], seenKeys: new Set(), processing: false,
     rotateTimer: null, rotateList: [], rotateIndex: 0,
     lastSpokenCategory: null, lastSpokenAt: 0,
@@ -112,8 +122,11 @@
     previewing: false, previewCategory: null, previewSession: 0,
     previewController: null, previewAudio: null, previewObjectUrl: null, finishPreview: null
   };
+  let deskControl = null;
+  const isPlayActive = () => broadcast.running;
+  const deskStory = () => detailId === null ? (allRows()[0] || null) : allRows().find(item => String(item.id) === String(detailId));
   function broadcastIconMarkup() {
-    return broadcast.running
+    return isPlayActive()
       ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"></rect></svg>'
       : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"></path></svg>';
   }
@@ -153,6 +166,7 @@
         <label class="gnw-broadcast-field">
           <span>낭독 방식</span>
           <select class="gnw-broadcast-select" data-gnw-mode aria-label="낭독 방식" ${locked ? 'disabled' : ''}>
+            ${IS_EDITORIAL ? '<option value="single">한 건 읽기</option>' : ''}
             <option value="live" ${broadcast.mode === 'live' ? 'selected' : ''}>생방송</option>
             <option value="repeat" ${broadcast.mode === 'repeat' ? 'selected' : ''}>재방송</option>
           </select>
@@ -169,6 +183,8 @@
     const toggle = widget()?.querySelector('.gnw-head [data-news-toggle]');
     if (toggle && !toggle.parentElement.querySelector('[data-gnw-settings-toggle]')) {
       toggle.insertAdjacentHTML('beforebegin', broadcastSettingsMarkup());
+      if (deskControl) toggle.parentElement.querySelector('.gnw-broadcast-settings')?.insertAdjacentHTML(
+        'beforebegin', '<button type="button" class="gtp-editor-widget-action" data-gnw-editor-new>글쓰기</button>');
     }
   }
   function bodyBroadcastSettingsMarkup() {
@@ -201,12 +217,22 @@
       previewButton.textContent = isPreviewing ? '재생 중…' : '미리 듣기';
     });
     if (button) {
-      const label = broadcast.running ? '방송 정지' : '방송 시작';
+      const label = isPlayActive() ? (deskControl ? '편집국 정지' : '방송 정지')
+        : deskControl ? '편집국에서 읽기' : '방송 시작';
       button.setAttribute('aria-label', label);
       button.setAttribute('title', label);
-      button.setAttribute('aria-pressed', broadcast.running ? 'true' : 'false');
+      button.setAttribute('aria-pressed', isPlayActive() ? 'true' : 'false');
       button.disabled = broadcast.previewing;
       button.innerHTML = broadcastIconMarkup();
+    }
+    const singleButton = root?.querySelector('[data-gnw-editor-single]');
+    if (singleButton && IS_EDITORIAL) {
+      const selected = deskStory();
+      const isThis = broadcast.running && broadcast.single && selected
+        && broadcast.deskArticleKey === broadcastKey(selected);
+      singleButton.textContent = isThis ? '■ 이 기사 정지' : '▶ 이 기사 읽기';
+      singleButton.setAttribute('aria-pressed',String(Boolean(isThis)));
+      singleButton.disabled=broadcast.previewing;
     }
     if (status) {
       status.textContent = broadcast.notice;
@@ -995,6 +1021,75 @@
       if (element.dataset.mouth !== mouth) element.dataset.mouth = mouth;
     }, BROADCAST_TALKER_TICK_MS);
   }
+  // The Shorts widget has its own one-shot audio and mouth state. It never
+  // enters the regular broadcast queue or creates the bottom caption.
+  let editorialShortSession = null;
+  function editorialShortMetadata(item) {
+    const list = value => Array.isArray(value) ? value.filter(x => typeof x === 'string').map(x => x.trim()).filter(Boolean) : [];
+    const markets = list(item.markets);
+    const symbol = list(item.tickers)[0] || item.ai?.symbol || '';
+    const market = markets[0] || (item.ai?.market ? item.ai.name : '') || '';
+    const subject = item.ai?.market ? market : (relatedStockName(symbol) || item.name || item.ai?.name || symbol || market);
+    const keyword = [item.issues?.[0],item.keyword,item.ai?.headline_keyword].map(cleanCaptionText).find(Boolean) || '';
+    return {
+      subject: subject || '시장 뉴스',
+      market: market && market !== subject ? market : '',
+      keyword: keyword || String(item.title || ''),
+      tags: [...list(item.related_sectors), ...list(item.related_themes), ...list(item.industries)]
+    };
+  }
+  function playEditorialShort(article, report) {
+    if (!IS_EDITORIAL || !deskControl || !article || typeof report !== 'function') return null;
+    if (broadcast.running || broadcast.previewing || editorialShortSession) { report('busy'); return null; }
+    const text = broadcastText(article);
+    if (!text) { report('failed'); return null; }
+    const request = new AbortController();
+    let audio = null, url = null, mouthTimer = null, envelope = null, ended = false;
+    const session = {stop:()=>finish('stopped')};
+    editorialShortSession = session;
+    function finish(status) {
+      if (ended) return;
+      ended = true;
+      request.abort();
+      clearInterval(mouthTimer);
+      if (audio) try { audio.pause(); } catch (_) {}
+      if (url) URL.revokeObjectURL(url);
+      if (editorialShortSession === session) editorialShortSession = null;
+      report(status);
+    }
+    async function read() {
+      report('loading');
+      try {
+        const response = await fetch(TTS_ENDPOINT, {
+          method:'POST', mode:'cors', targetAddressSpace:'loopback',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({text,voice:voiceForBroadcastItem(article),lang:'ko',response_format:'wav'}),
+          signal:request.signal
+        });
+        if (!response.ok) throw Error('voice_unavailable');
+        const blob = await response.blob();
+        if (ended) return;
+        url = URL.createObjectURL(blob);
+        audio = new Audio(url);
+        audio.addEventListener('ended',()=>finish('finished'),{once:true});
+        audio.addEventListener('error',()=>finish('failed'),{once:true});
+        talkerEnvelope(blob).then(value=>{envelope=value;}).catch(()=>{});
+        await audio.play();
+        if (ended) return;
+        report('speaking');
+        const started=Date.now();
+        mouthTimer=setInterval(()=>{
+          if (ended) return;
+          const mouth = audio.paused ? 'closed'
+            : envelope ? (envelope[Math.floor(audio.currentTime/BROADCAST_TALKER_STEP_S)] || 'closed')
+            : ['half','open','half','closed'][Math.floor((Date.now()-started)/120)%4];
+          report('mouth',mouth);
+        },BROADCAST_TALKER_TICK_MS);
+      } catch (_) { if(!ended)finish('failed'); }
+    }
+    void read();
+    return session;
+  }
   function hideBroadcastTalker() {
     clearInterval(talker.timer);
     talker.timer = null;
@@ -1127,7 +1222,7 @@
     return allBroadcastRows().filter(inBroadcastTab);
   }
   function scanIncomingNews() {
-    if (!broadcast.running || !broadcast.ready) return;
+    if (!broadcast.running || !broadcast.ready || broadcast.single) return;
     const incoming = allBroadcastRows().filter(item => {
       const key = broadcastKey(item);
       if (broadcast.seenKeys.has(key)) return false;
@@ -1209,7 +1304,9 @@
       showBroadcastCaption(item, breaking);
       if (breaking) playBroadcastBreakingCharacter(item);
       else showBroadcastCharacter(item);
-      Promise.resolve(audio.play()).catch(fail);
+      Promise.resolve(audio.play()).then(() => {
+        if (broadcast.session === session && broadcast.running) notifyDeskAudio('speaking');
+      }).catch(fail);
     });
     try {
       await playback;
@@ -1241,7 +1338,7 @@
         && (broadcast.incomingQueue.length || broadcast.queue.length)) {
         const incoming = broadcast.incomingQueue.shift();
         let item = incoming || broadcast.queue.shift();
-        if (/^(?:macro:|ai:market:|editor:)/.test(item.id || '')) {
+        if (!broadcast.single && /^(?:macro:|ai:market:|editor:)/.test(item.id || '')) {
           const latest = allBroadcastRows().find(row => row.id === item.id && row.published_at === item.published_at);
           if (!latest) continue;
           item = latest;
@@ -1254,10 +1351,15 @@
         broadcast.ready = false;
         broadcast.queue.length = 0;
         broadcast.incomingQueue.length = 0;
+        notifyDeskAudio('playback_failed');
         console.warn('News voice playback failed:', error);
       }
     } finally {
       broadcast.processing = false;
+      if (broadcast.single && broadcast.session === session && broadcast.running) {
+        stopBroadcast();
+        notifyDeskAudio('finished');
+      }
       updateBroadcastUI();
       if (broadcast.running && (broadcast.incomingQueue.length || broadcast.queue.length)) void drainBroadcastQueue();
       else if (isRepeatMode(broadcast.mode)) scheduleBroadcastRepeat();
@@ -1293,8 +1395,18 @@
       else scheduleBroadcastRepeat(BROADCAST_REPEAT_IDLE_MS);    // no news to read yet: look again later
     }, delay);
   }
-  async function startBroadcast() {
-    if (broadcast.running) return;
+  const notifyDeskAudio = code => {
+    if (IS_EDITORIAL && deskControl)
+      deskControl.onPlayback?.(code);
+  };
+  function exactBroadcastStory(ref) {
+    if (!ref || typeof ref.id !== 'string' || typeof ref.published_at !== 'string') return null;
+    return allBroadcastRows().find(item =>
+      String(item.id) === ref.id && String(item.published_at) === ref.published_at) || null;
+  }
+  async function startBroadcast(options = {}) {
+    if (IS_EDITORIAL) editorialShortSession?.stop();
+    if (broadcast.running) return {ok:true,code:'ready',running:true};
     const session = ++broadcast.session;
     const mode = broadcast.mode;
     broadcast.running = true;
@@ -1305,7 +1417,10 @@
     broadcast.queue.length = 0;
     broadcast.incomingQueue.length = 0;
     broadcast.seenKeys = new Set();
-    broadcast.view = { selected, sub, taxonomySelection };
+    const deskArticle = IS_EDITORIAL && deskControl ? options.selectedDeskArticle || null : null;
+    broadcast.single = Boolean(options.story || deskArticle);
+    broadcast.deskArticleKey = deskArticle ? broadcastKey(deskArticle) : '';
+    broadcast.view = options.view || { selected, sub, taxonomySelection };
     updateBroadcastUI();
     preloadBreakingCharacter();
     preloadOnceCharacters();
@@ -1318,8 +1433,19 @@
       const health = await healthResponse.json();
       if (health?.status !== 'ok') throw new Error('음성 엔진이 준비되지 않았습니다.');
       if (!broadcast.running || broadcast.session !== session) return;
-      await Promise.all([ai()?.load?.(), macro()?.load?.()]);
+      if (!deskArticle) await Promise.all([ai()?.load?.(), macro()?.load?.()]);
       if (!broadcast.running || broadcast.session !== session) return;
+      if (broadcast.single) {
+        const item = deskArticle || exactBroadcastStory(options.story);
+        if (!item) {
+          stopBroadcast();
+          return {ok:false,code:'no_story',running:false};
+        }
+        broadcast.queue.push(item);
+        broadcast.ready = true;
+        void drainBroadcastQueue();
+        return {ok:true,code:'ready',running:true};
+      }
       // Every article present now counts as seen, so only later arrivals are read as new.
       const repeatKeys = isRepeatMode(mode) ? new Set(repeatBroadcastRows().map(broadcastKey)) : null;
       const rows = allBroadcastRows();
@@ -1333,13 +1459,17 @@
       if (broadcast.queue.length) void drainBroadcastQueue();
       else if (isRepeatMode(mode)) scheduleBroadcastRepeat(BROADCAST_REPEAT_IDLE_MS);
       else startHeadlineRotation();
+      return {ok:true,code:'ready',running:true};
     } catch (error) {
       if (broadcast.running && broadcast.session === session) {
         broadcast.running = false;
         broadcast.ready = false;
+        broadcast.single = false;
         broadcast.notice = error?.message || '음성 서버 연결에 실패했습니다.';
+        notifyDeskAudio('playback_failed');
         console.warn('News voice server connection failed:', error);
       }
+      return {ok:false,code:'voice_unavailable',running:false};
     } finally {
       updateBroadcastUI();
     }
@@ -1349,6 +1479,7 @@
     ++broadcast.session;
     broadcast.running = false;
     broadcast.ready = false;
+    broadcast.single = false;
     broadcast.queue.length = 0;
     broadcast.incomingQueue.length = 0;
     clearTimeout(broadcast.repeatTimer);
@@ -1546,6 +1677,7 @@
       ? (ai()?.newsItems() || []).find(x=>x.id===detailId)
       : currentItems().find(x=>x.id===detailId);
     if(!item){detailId=null;renderList(host);return;}
+    deskControl?.selectForShorts?.(item,editorialShortMetadata(item));
     const chips=(arr)=>arr?.length ? arr.map(x=>`<span class="gnw-chip">${escape(x)}</span>`).join('') : '';
     const issueChips=(arr)=>arr?.length ? arr.map(x=>`<span class="gnw-chip">${escape(item.source === '개미지티피' ? indicatorIssueText(item, x) : x)}</span>`).join('') : '';
     const isAiNews = Boolean(item.ai) || item.body_only === true;
@@ -1578,6 +1710,9 @@
     host.innerHTML=`
       <div class="gnw-detail-toolbar">
         <button type="button" class="gnw-back" data-gnw-back aria-label="뉴스 목록으로 돌아가기">←</button>
+        ${deskControl ? '<button type="button" class="gtp-editor-widget-action" data-gnw-editor-single aria-pressed="false">▶ 이 기사 읽기</button>' : ''}
+        ${deskControl?.selectForShorts ? '<button type="button" class="gtp-editor-widget-action" data-gnw-shorts>쇼츠로 보기</button>' : ''}
+        ${deskControl?.canEdit?.(item) ? '<button type="button" class="gtp-editor-widget-action" data-gnw-editor-edit>기사 수정</button>' : ''}
         ${bodyBroadcastSettingsMarkup()}
       </div>
       <div class="gnw-detail-card">
@@ -1657,10 +1792,32 @@
     }
     const broadcastButton = e.target.closest('[data-gnw-broadcast]');
     if (broadcastButton) {
-      if (broadcast.running) stopBroadcast();
-      else void startBroadcast();
+      if (broadcast.running) {
+        stopBroadcast();
+        if (deskControl) notifyDeskAudio('stopped');
+      } else if (deskControl && (detailId !== null || broadcast.mode === 'single')) {
+        const item=deskStory();
+        if (!item) deskControl.onPlayback?.('no_story');
+        else void startBroadcast({story:{id:String(item.id),published_at:String(item.published_at || '')}});
+      } else void startBroadcast();
       return;
     }
+    if (deskControl && e.target.closest('[data-gnw-editor-single]')) {
+      const item=detailId===null?null:deskStory();
+      if (!item) return;
+      const wasThis=broadcast.running && broadcast.single && broadcast.deskArticleKey===broadcastKey(item);
+      if (broadcast.running) stopBroadcast();
+      if (wasThis) notifyDeskAudio('stopped');
+      else void startBroadcast({selectedDeskArticle:item});
+      return;
+    }
+    if (deskControl?.selectForShorts && e.target.closest('[data-gnw-shorts]')) {
+      const item=detailId===null?null:deskStory();
+      if(item)deskControl.selectForShorts(item,editorialShortMetadata(item),{focus:true});
+      return;
+    }
+    if (deskControl && e.target.closest('[data-gnw-editor-new]')) { deskControl.newArticle(); return; }
+    if (deskControl && e.target.closest('[data-gnw-editor-edit]')) { const item=deskStory(); if(item) deskControl.edit(item); return; }
     const favorite=e.target.closest('[data-gnw-favorite]');
     if(favorite){
       const ticker=favorite.dataset.gnwFavorite;
@@ -1697,7 +1854,8 @@
     if (broadcast.running) return;
     const modeSelect = e.target.closest('[data-gnw-mode]');
     if (modeSelect) {
-      broadcast.mode = modeSelect.value === 'repeat' ? 'repeat' : 'live';
+      broadcast.mode = modeSelect.value === 'repeat' ? 'repeat' : IS_EDITORIAL && modeSelect.value === 'single' ? 'single' : 'live';
+      if (IS_EDITORIAL) try { localStorage.setItem(EDITORIAL_MODE_KEY,broadcast.mode); } catch (_) {}
       updateBroadcastUI();
       return;
     }
@@ -1725,6 +1883,7 @@
     if (sub) out.add(sub);
     return [...out];
   }
-  window.GaemiGTPNewsWidget={mount,setItems,relatedStockName,loadRelatedRankingNames,showChatCaption,hideChatCaption,categoriesOf};
+  window.GaemiGTPNewsWidget={mount,setItems,relatedStockName,loadRelatedRankingNames,showChatCaption,hideChatCaption,categoriesOf,
+    playEditorialShort, configureEditorial(control){if (IS_EDITORIAL) { deskControl=control;render(); }}};
   window.GaemiGTPNewsData?.registerReader?.(sharedNewsRows);
 }());

@@ -1,14 +1,73 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>개미 FM 편집국</title><link rel="stylesheet" href="/editorial.css?v=1"><script defer src="/editorial.js?v=1"></script><script defer src="/editorial-obs.js?v=1"></script></head>
-<body><header class="top"><div><small>개미 FM · 운영자 전용</small><h1>편집국</h1></div><button id="reload" type="button">목록 새로고침</button></header>
-<div id="notice" class="notice" role="status" aria-live="polite">관리자 접근을 확인 중이에요.</div>
-<main id="desk" class="desk" hidden>
-  <section class="panel listing"><div class="bar"><h2>기사 목록</h2><button id="new" class="accent" type="button">+ 내 기사</button></div>
+<!doctype html><html lang="ko" class="dark" data-theme="dark" data-workspace-kind="editorial"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>개미 FM 관리자</title>
+<link rel="stylesheet" href="/theme/theme.css?v=20261215-quote-text-size-v1">
+<link rel="stylesheet" href="/css/app.css?v=20261216-chat-play-v1">
+<link rel="stylesheet" href="/shell/center-chat/news-feed.css?v=20261219-caption-mustard-v1">
+<link rel="stylesheet" href="/widgets/schedule/schedule.css?v=20261219-head-theme-v1">
+<link rel="stylesheet" href="/shell/left-market-sidebar/market-sidebar.css?v=20261217-industry-navy-down-v1">
+<link rel="stylesheet" href="/shell/right-panel/right-panel.css?v=20261202-equal-sidebar-width-v1">
+<link rel="stylesheet" href="/shell/center-chat/widget-dock/widget-dock.css?v=20261220-center-drag-v1" />
+<link rel="stylesheet" href="/widgets/news/news-widget.css?v=20261220-classify-reverted-v1" />
+<link rel="stylesheet" href="/editorial.css?v=5">
+<script defer src="/shell/workspace-state.js?v=20261220-editorial-shared-shell-v1"></script>
+<script defer src="/shell/right-panel/right-panel.js?v=20261220-editorial-shared-shell-v1"></script>
+<script defer src="/shell/left-panel/left-panel-resizer.js?v=20261220-editorial-shared-shell-v1"></script>
+<script defer src="/shell/center-chat/widget-dock/widget-dock.js?v=20261220-editorial-shorts-v1"></script>
+<script defer src="/shell/workspace-shell-state.js?v=20261201-embedded-market-v1"></script>
+<script defer src="/widgets/news/news-data.js?v=20261214-live-chat-v1"></script>
+<script defer src="/widgets/news/us-news-ai.js?v=20261220-editorial-desk-v1"></script>
+<script defer src="/widgets/news/us-macro-news.js?v=20261220-editorial-desk-v1"></script>
+<script defer src="/widgets/news/news-widget.js?v=20261220-editorial-shorts-v1"></script>
+<link rel="stylesheet" href="/editorial-shorts.css?v=1">
+<script defer src="/editorial-shorts.js?v=1"></script>
+<script defer src="/editorial.js?v=6"></script></head>
+<body class="bg-[#f8fafc] dark:bg-[#121316] text-[#1e293b] gtp-dark-text flex h-[100dvh] w-screen overflow-hidden select-none left-home-closed left-market-closed left-context-closed left-plugin-closed right-panel-closed analysis-mode editorial-workspace workspace-widget-only">
+<div id="sidebarBackdrop" class="hidden" aria-hidden="true"></div>
+<!-- Actual broadcast shell slots; only the owner's widgets mount in them. -->
+<aside id="leftMarketSidebar" data-shell="left-market-sidebar" class="market-sidebar bg-[#f8fafc] dark:bg-[#16171b] border-r border-[#e2e8f0] dark:border-[#27272a] flex flex-col shrink-0 h-full overflow-hidden">
+  <div class="flex-1 overflow-y-auto">
+    <div class="market-sidebar-header"><span class="market-sidebar-title">왼쪽 패널</span><button id="close-left" type="button" class="market-sidebar-close" aria-label="왼쪽 패널 닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div data-portable-widget-slot="left" class="editorial-portable-slot" hidden></div>
+  </div>
+</aside>
+
+  <div id="leftPanelResizer" class="left-panel-resizer" role="separator" aria-label="왼쪽 사이드바 너비 조절" title="드래그하여 사이드바 크기 조절"></div>
+<div id="gaemiWorkspace" class="gaemi-workspace min-w-0 flex-1 flex h-full overflow-hidden relative">
+  <main id="mainContent" class="gaemi-main-content is-news-view relative flex-1 flex flex-col h-full bg-[#f8fafc] dark:bg-[#0f1013] overflow-hidden min-w-0">
+  <header class="gaemi-app-header relative z-50 flex items-center justify-between shrink-0">
+    <div class="editorial-tools">
+      <button id="toggle-left" type="button" class="icon-hit" data-left-sidebar-toggle data-left-sidebar-top="workspace" aria-controls="leftMarketSidebar" aria-expanded="false" aria-label="왼쪽 패널 열기" title="왼쪽 패널 열기" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+      <h1 class="gaemi-app-header__brand">개미 FM 관리자</h1>
+    </div>
+    <div class="editorial-tools">
+      <label class="editorial-placement"><span class="editorial-sr-only">뉴스 위젯 위치</span><select id="widget-location" aria-label="뉴스 위젯 위치" disabled><option value="left">왼쪽</option><option value="center" selected>가운데</option><option value="right">오른쪽</option></select></label>
+      <button id="open-drafts" type="button" class="editorial-tool" disabled>초안·숨긴 기사</button>
+      <button id="reload" type="button" class="editorial-tool" disabled>새로고침</button>
+      <button id="toggle-right" type="button" class="icon-hit" data-panel-header-toggle data-panel-top="workspace" aria-controls="rightPanel" aria-expanded="false" aria-label="오른쪽 패널 열기" title="오른쪽 패널 열기" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
+    </div>
+  </header>
+  <p id="notice" class="notice" role="status" aria-live="polite">관리자 접근을 확인 중이에요.</p>
+    <section id="centralWidgetDock" class="central-widget-dock" aria-label="중앙 위젯">
+      <div id="centralWidgetDockBody" class="central-widget-dock__body"></div>
+    </section>
+
+
+</main>
+    <div id="rightPanelResizer" class="panel-resizer" role="presentation" aria-hidden="true"></div>
+<aside id="rightPanel" class="right-panel bg-[#f8fafc] dark:bg-[#16171b] border-l border-[#e2e8f0] dark:border-[#27272a] flex flex-col shrink-0 overflow-hidden" aria-label="패널">
+  <div class="right-panel-header editorial-side-header"><span class="market-sidebar-title">오른쪽 패널</span><button id="close-right" type="button" class="market-sidebar-close" aria-label="오른쪽 패널 닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <div id="rightPanelContent" class="flex-1 min-h-0 overflow-auto bg-[#f8fafc] dark:bg-[#0f1013]">
+    <div data-portable-widget-slot="right" class="editorial-portable-slot"></div>
+  </div>
+</aside>
+</div>
+  <dialog id="drafts-dialog" class="panel editor listing" aria-labelledby="drafts-title"><div class="bar"><h2 id="drafts-title">초안·숨긴 기사</h2><button id="close-drafts" type="button">닫기</button></div>
     <label class="search">기사 찾기<input id="search" placeholder="제목 · 출처 · 키워드" type="search"></label>
-    <div class="filters" aria-label="기사 필터"><button type="button" data-filter="all" aria-pressed="true">전체</button><button type="button" data-filter="manual" aria-pressed="false">내 기사</button><button type="button" data-filter="auto" aria-pressed="false">자동 기사</button><button type="button" data-filter="hidden" aria-pressed="false">숨김</button></div>
-    <div id="rows" class="rows" aria-label="기사 목록"></div>
-  </section>
-  <section class="panel editor"><div class="bar"><div><small id="source"></small><h2 id="form-title">기사 편집</h2></div><span id="article-state" class="tag"></span></div>
+    <div class="filters" aria-label="기사 필터"><button type="button" data-filter="draft" aria-pressed="true">초안</button><button type="button" data-filter="hidden" aria-pressed="false">숨김</button></div>
+    <div id="rows" class="rows" aria-label="초안과 숨긴 기사"></div>
+  </dialog>
+  <dialog id="edit-dialog" class="panel editor" aria-labelledby="form-title"><div class="bar"><div><small id="source"></small><h2 id="form-title">기사 편집</h2></div><span id="article-state" class="tag"></span><button id="edit-close" type="button" aria-label="편집 닫기">닫기</button></div>
+    <p id="edit-status" class="hint" role="status"></p>
     <form id="article"><label>제목<input id="title" maxlength="200" required></label><label>기사 본문 / 낭독 원고<textarea id="body" maxlength="10000" rows="9"></textarea></label>
     <label>하단 키워드<input id="keyword" maxlength="80"></label>
     <fieldset id="manual"><legend>내 기사 정보</legend><div class="fields"><label>분류<select id="category"></select></label><label>관련 종목<input id="tickers" maxlength="100" placeholder="NVDA, AMD"></label></div>
@@ -16,12 +75,5 @@
     <label>사진 한 장<input id="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
     <label class="check" id="remove-wrap" hidden><input id="remove" type="checkbox"> 사진 제거</label><img id="photo-preview" alt="첨부 사진 미리보기" hidden></fieldset>
     <div class="actions"><button id="save" type="button">초안 저장</button><button id="publish" class="accent" type="button">사이트 발행</button><button id="hide" type="button" hidden>숨기기</button><button id="restore" type="button" hidden>복구</button></div></form>
-  </section>
-  <section class="panel preview" id="shoot-panel"><div class="bar"><h2>한 건 낭독</h2><button id="shoot" type="button">촬영 화면</button></div>
-    <p class="hint" id="audio-note">방송 PC의 기존 목소리로 편집 중인 기사 한 건만 읽어요. 라이브와 별개입니다.</p>
-    <div class="actions playback"><button id="play" class="accent" type="button">이 기사 재생</button><button id="stop" type="button" disabled>낭독 정지</button></div>
-    <div id="shot" class="shot"><img id="stage-photo" class="background" alt="" hidden><span class="station">개미 FM</span>
-      <img id="character" src="/character/talk/mouth_closed.webp" alt="개미롱"><strong id="caption">기사 키워드</strong></div><button id="unshoot" class="escape" type="button" hidden>편집으로 · Esc</button>
-    <details id="obs-controls"><summary>OBS 녹화 연결</summary><p class="hint">방송 PC의 OBS에서 WebSocket 서버(기본 포트 4455)를 켠 뒤 연결하세요. 비밀번호는 이 창에 저장하지 않아요. 송출은 이 버튼으로 제어하지 않습니다.</p><label>OBS 비밀번호<input id="obs-pass" type="password" autocomplete="off"></label><div class="actions"><button id="obs-connect" type="button">이 PC의 OBS 연결</button><button id="obs-start" type="button" disabled>녹화 시작</button><button id="obs-stop" type="button" disabled>녹화 종료</button></div><p class="hint" id="obs-status" role="status">연결 안 됨</p></details>
-  </section>
-</main></body></html>
+  </dialog>
+</body></html>

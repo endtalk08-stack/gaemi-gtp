@@ -35,9 +35,14 @@
   const cards = new Map();
   const placements = new Map();
 
+  const EDITORIAL_IDS_KEY = 'gaemiGTP_editorial_dock_ids_v1';
+  const EDITORIAL_PLACEMENTS_KEY = 'gaemiGTP_editorial_dock_placements_v1';
+  const onEditorialPage = () => document.documentElement.dataset.workspaceKind === 'editorial';
+  const placementKey = () => onEditorialPage() ? EDITORIAL_PLACEMENTS_KEY : onNewsPage() ? NEWS_PLACEMENT_KEY : PLACEMENT_KEY;
+
   function readPlacements() {
     try {
-      const value = JSON.parse(localStorage.getItem(onNewsPage() ? NEWS_PLACEMENT_KEY : PLACEMENT_KEY) || '{}');
+      const value = JSON.parse(localStorage.getItem(placementKey()) || '{}');
       if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
       return Object.fromEntries(Object.entries(value).filter(([id, where]) =>
         catalog()[id] && ['left', 'center', 'right'].includes(where)));
@@ -61,8 +66,8 @@
   }
   function savePlacements() {
     try {
-      if (onNewsPage()) {
-        localStorage.setItem(NEWS_PLACEMENT_KEY, JSON.stringify(Object.fromEntries(placements)));
+      if (onEditorialPage() || onNewsPage()) {
+        localStorage.setItem(placementKey(), JSON.stringify(Object.fromEntries(placements)));
         return;
       }
       localStorage.setItem(PLACEMENT_KEY, JSON.stringify(Object.fromEntries(placements)));
@@ -325,7 +330,7 @@
     }
     // A hidden card in the six-card preset only appears if the user moves it here.
     if (id === 'usdkrw') grid.dataset.centerManual = 'usdkrw';
-    try { localStorage.setItem(CENTER_MANUAL_KEY, grid.dataset.centerManual); } catch (_) {}
+    if (!onEditorialPage()) try { localStorage.setItem(CENTER_MANUAL_KEY, grid.dataset.centerManual); } catch (_) {}
     return moveWidget(id, 'center', { preserveWorkspace: true, beforeId: before?.dataset.centralWidgetId });
   }
 
@@ -361,6 +366,7 @@
 
   function onWidgetPointerDown(event) {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (onEditorialPage() && !event.target?.closest?.('.gsc-head [data-widget-drag-handle], .central-widget-card__top [data-widget-drag-handle]')) return;
     const grip = event.target?.closest?.('[data-daily-chart-resize]');
     if (grip) {
       const card = cards.get('daily-chart');
@@ -424,7 +430,7 @@
         if (where === 'center') {
           placeInCenter(current.id, event.clientX, event.clientY);
         } else {
-          const hovered = current.id === 'daily-chart'
+          const hovered = (onEditorialPage() || current.id === 'daily-chart')
             ? document.elementFromPoint?.(event.clientX, event.clientY)?.closest?.('[data-central-widget-id]') : null;
           const beforeId = hovered?.dataset.centralWidgetId;
           if (beforeId !== current.id) moveWidget(current.id, where, { beforeId });
@@ -479,7 +485,9 @@
   const CHART_HISTORY_TTL = 300000;
   let chartRetryDelay = 15000;
 
-  function catalog() { return window.GaemiGTPWidgetCatalog || {}; }
+  function catalog() {
+    return (onEditorialPage() ? window.GaemiGTPEditorialWidgets : window.GaemiGTPWidgetCatalog) || {};
+  }
   function escapeHtml(value) {
     return String(value || '')
       .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -488,7 +496,7 @@
   function root() { return document.getElementById('centralWidgetDock'); }
   function body() { return document.getElementById('centralWidgetDockBody'); }
 
-  function stateKey() { return onNewsPage() ? NEWS_STATE_KEY : BROADCAST_STATE_KEY; }
+  function stateKey() { return onEditorialPage() ? EDITORIAL_IDS_KEY : onNewsPage() ? NEWS_STATE_KEY : BROADCAST_STATE_KEY; }
 
   function recoverBroadcastSidebarOrder(saved, positions) {
     // Older news tabs wrote the news list ahead of existing broadcast IDs.
@@ -511,6 +519,11 @@
 
   function readState() {
     const saved = storedJson(stateKey());
+    if (onEditorialPage()) {
+      const required = Object.keys(catalog()).filter(id => catalog()[id].required === true);
+      return [...(Array.isArray(saved) ? saved : ['news-feed']), ...required]
+        .filter((id, index, list) => Object.hasOwn(catalog(), id) && list.indexOf(id) === index);
+    }
     let sourceIds = saved;
     if (!Array.isArray(sourceIds)) {
       const ownPlacements = readPlacements();
@@ -968,10 +981,13 @@
           <div class="gsc-head gnw-head">
             <span class="gsc-head__title" data-widget-drag-handle="news-feed" title="끌어서 이동">뉴스</span>
             <button type="button" class="gsc-head__button" data-news-toggle aria-expanded="true" aria-controls="newsWidgetBody" aria-label="뉴스 접기" title="뉴스 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
-            <button type="button" class="gsc-head__button" data-news-close aria-label="뉴스 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+            ${onEditorialPage() ? '' : '<button type="button" class="gsc-head__button" data-news-close aria-label="뉴스 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>'}
           </div>
           <section id="newsWidgetBody" class="gnw-root" data-gnw-root aria-label="뉴스 검색과 목록"></section>
         </article>`;
+      }
+      if (onEditorialPage()) {
+        return `<article class="central-widget-card" data-central-widget-id="${escapeHtml(id)}"><div class="central-widget-card__top"><span class="central-widget-card__name" data-widget-drag-handle="${escapeHtml(id)}">${escapeHtml(meta.title)}</span></div><div data-editorial-widget-mount></div></article>`;
       }
       if (id === 'watchlist') {
         // 관심종목(뉴스 페이지만): 주요일정과 같은 머리줄(이름 · 접기 · 닫기). 몸통은 widgets/watchlist/watchlist.js가 채운다.
@@ -1128,12 +1144,17 @@
     for (const card of Array.from(staging.children)) {
       const id = card.dataset.centralWidgetId;
       cards.set(id, card);
+      if (onEditorialPage()) catalog()[id]?.mount?.(card.querySelector('[data-editorial-widget-mount]'));
       addCardActions(card, id);
       bodyEl.appendChild(card);
       moveWidget(id, placementFor(id), { restoring: true, preserveWorkspace });
     }
     syncLeftTabs();
     dock.dataset.count = String(bodyEl.children.length);
+    if (onEditorialPage()) {
+      window.dispatchEvent(new CustomEvent('gaemi:widget-change'));
+      return;
+    }
     document.querySelectorAll('[data-central-widget-mount]').forEach(node => {
       window.GaemiGTPAnalysisWidgets?.mount?.(node.dataset.centralWidgetMount, node);
     });
@@ -1454,6 +1475,13 @@
     const dock = root();
     if (!dock || dock.dataset.bound === 'true') return;
     dock.dataset.bound = 'true';
+    if (onEditorialPage()) {
+      initializeWidgetDragging();
+      Object.entries(readPlacements()).forEach(([id, where]) => placements.set(id, where));
+      activeIds = readState();
+      render();
+      return; // No broadcast migrations, quote listeners, subscriptions, or timers.
+    }
     if (!onNewsPage() && body()) {
       try {
         const manual = localStorage.getItem(CENTER_MANUAL_KEY);
@@ -1520,7 +1548,8 @@
     window.addEventListener('gaemi:us-live-quotes', onUsLiveQuotes);
     // Each card X button calls the same remove() action directly.
   }
-  document.addEventListener('DOMContentLoaded', initialize);
+  // Editorial waits for the protected article API (or explicit fixture preview).
+  document.addEventListener('DOMContentLoaded', () => { if (!onEditorialPage()) initialize(); });
   window.GaemiGTPWidgetDock = {
     initialize, add, remove, move: moveWidget, syncLeftTabs,
     getActiveIds: () => [...activeIds],
