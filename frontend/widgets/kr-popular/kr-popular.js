@@ -109,8 +109,13 @@
   });
   document.addEventListener('DOMContentLoaded', () => {
     if (preview && window.GaemiGTPPageMode === 'broadcast') {
-      window.GaemiCenterNews?.showNews?.();
-      window.GaemiGTPWidgetDock?.add?.('kr-popular');
+      // Workspace startup restores the old surface at DOM ready. Preview only:
+      // open the broadcast News surface after initialization/restoration.
+      window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+        window.GaemiCenterNews?.showNews?.();
+        window.GaemiGTPWidgetDock?.add?.('kr-popular');
+        sync();
+      }));
     }
     sync();
   });

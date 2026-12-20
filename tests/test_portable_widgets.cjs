@@ -170,7 +170,7 @@ test('embedded gaemiGTP market sidebar has no tabs; left widgets stack and resto
 
 test('plugin widgets add to their designated slots without switching away from the plugin or center view', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /catalog\.js\?v=20261219-left-order-v1/);
+  assert.match(html, /catalog\.js\?v=20261220-kr-popular-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261219-left-order-v1/);
   assert.match(html, /widget-dock\.js\?v=20261220-kr-popular-v1/);
   assert.match(html, /widget-dock\.css\?v=20261220-center-drag-v1/);
@@ -2068,4 +2068,5 @@ test('/broadcast: 주요일정·뉴스·거래대금 start folded on every load 
   assert.match(src, /foldNewsWidgets\(onNewsPage\(\) \? FOLD_TOGGLES : BROADCAST_FOLD_TOGGLES\)/);
   dom.window.close();
 });
+
 
