@@ -17,20 +17,24 @@ def get(path):
         return e.code, {}
 
 
-code, data = get("search/market/" + urllib.parse.quote("Anthropic") + "?filter=stock")
+code, data = get("symbols?" + urllib.parse.urlencode({"q": "Anthropic", "limit": 10}))
 rows = data.get("data")
-rows = rows if isinstance(rows, list) else (rows or {}).get("symbols") or (rows or {}).get("items") or []
-print("SEARCH", code, len(rows))
-for r in rows[:8]:
-    if isinstance(r, dict):
-        print("S", {k: r.get(k) for k in ("symbol", "exchange", "prefix", "description", "type", "country", "id")})
+rows = rows if isinstance(rows, list) else (rows or {}).get("items") or (rows or {}).get("symbols") or []
+print("SYMBOLS", code, len(rows))
 sym = None
-for r in rows:
-    if isinstance(r, dict) and "anthropic" in str(r.get("description", "")).lower():
-        ex = r.get("prefix") or r.get("exchange")
-        s = str(r.get("symbol", "")).replace("<em>", "").replace("</em>", "")
-        sym = s if ":" in s else "%s:%s" % (ex, s)
-        break
+for r in rows[:10]:
+    if isinstance(r, dict):
+        print("S", json.dumps(r, ensure_ascii=False)[:300])
+        if sym is None and "anthropic" in json.dumps(r).lower():
+            sym = r.get("id") or r.get("symbol")
+if sym is None:
+    for cand in ("NASDAQ:ANT", "NYSE:ANT"):
+        c, q = get("quote/" + cand)
+        dd = ((q.get("data") or {}).get("data") or {}) if isinstance(q, dict) else {}
+        print("Q", cand, c, dd.get("description"), dd.get("lp"))
+        if c == 200 and "anthropic" in str(dd.get("description", "")).lower():
+            sym = cand
+            break
 print("PICK", sym)
 if sym:
     code, d = get("ta/" + urllib.parse.quote(sym, safe=":") + "/indicators?interval=1d")
