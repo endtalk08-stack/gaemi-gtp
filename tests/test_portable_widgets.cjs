@@ -508,7 +508,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   assert.equal(marketSidebar.includes('시장 시세'), false);
   assert.match(marketSidebar, /const rankingVisible = /);
   assert.match(html, /market-sidebar\.css\?v=20261217-industry-navy-down-v1/);
-  assert.match(html, /market-sidebar\.js\?v=20261220-fixed-treemap-v1/);
+  assert.match(html, /market-sidebar\.js\?v=20261220-broadcast-f11-v1/);
   assert.match(html, /widget-dock\.js\?v=20261220-broadcast-side-order-v1/);
   secondDom.window.close();
 });
