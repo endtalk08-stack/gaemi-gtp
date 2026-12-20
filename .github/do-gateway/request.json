@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/ta_premarket_test_once_20261220.py","request_id":"ta-premarket-test-once-1220","timeout":60}
+{"operation":"deploy","path":"backend/us_ta_premarket_news.py","target":"backend/us_ta_premarket_news.py"}
