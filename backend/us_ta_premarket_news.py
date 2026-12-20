@@ -144,9 +144,8 @@ def build_row(stock, name, ind, quote, day, now):
 # ---------- TradingView ----------
 
 def _tv_key():
-    key = os.environ.get("TRADINGVIEW_API_KEY", "").strip()
-    if key:
-        return key
+    # The key file the owner re-issues wins over an older value in the environment (same as
+    # tv_news_collect.api_key); an older TRADINGVIEW_API_KEY elsewhere answers 403.
     from backend.tv_news_collect import api_key
     return api_key()
 
