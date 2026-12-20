@@ -59,6 +59,10 @@
    전엔 제목+검색창+5줄 묶음 전체가 가운데라 검색창이 5줄 높이의 절반만큼 위로 밀렸다. */
 .gaemi-news-page .gaemi-home-center { position: relative; }
 .gaemi-news-page .gaemi-home-prompts.is-latest-news { position: absolute; left: 0; right: 0; top: calc(100% + 18px); }
+/* 휴대폰: 한 줄 높이를 40px → 34px로 줄여 키 작은 화면(세로 약 660px)에서도 5줄째가 화면 아래에 잘리지 않게(민재 2026-12-21). */
+@media (max-width: 640px) {
+  .gaemi-news-page .gaemi-home-prompts.is-latest-news button { min-height: 34px; padding-top: 6px; padding-bottom: 6px; }
+}
 .gaemi-news-page .gaemi-home-prompts.is-latest-news button {
   animation: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
