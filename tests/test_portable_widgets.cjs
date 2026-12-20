@@ -439,7 +439,7 @@ test('right panel constrains only vertical scrolling and keeps the moved news wi
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /dashboard\.css\?v=20261125-right-news-height-scroll-v2/);
   assert.match(html, /news-widget\.css\?v=20261220-classify-reverted-v1/);
-  assert.match(html, /news-widget\.js\?v=20261220-editorial-voice-script-v1/);
+  assert.match(html, /news-widget\.js\?v=20261221-caption-of-v1/);
 });
 
 
@@ -2022,16 +2022,17 @@ test('news page (/) search box has no "뉴스를 검색하세요" hint; /broadca
   }
 });
 
-test('news page (/) shows the 5 latest articles under the search box in the old prompt rows; /broadcast keeps its 3 prompts (민재 2026-12-21)', async () => {
-  const rows = [1, 2, 3, 4, 5, 6].map(n => ({ id: 'n' + n, display_body: '기사 ' + n }));
-  rows.splice(2, 0, { id: 'dup', display_body: '기사 2' }, { id: 'empty', display_body: '' });
+test('news page (/) shows the broadcast keyword captions of the 5 latest articles under the search box in the old prompt rows; /broadcast keeps its 3 prompts (민재 2026-12-21)', async () => {
+  const rows = [1, 2, 3, 4, 5, 6].map(n => ({ id: 'n' + n, display_body: '긴 기사 본문 ' + n, caption: '키워드 ' + n }));
+  rows.splice(2, 0, { id: 'dup', display_body: '다른 본문', caption: '키워드 2' }, { id: 'nocaption', display_body: '자막 없는 기사', caption: '' });
   for (const [url, expected] of [
-    ['https://example.test/', ['기사 1', '기사 2', '기사 3', '기사 4', '기사 5']],
+    ['https://example.test/', ['키워드 1', '키워드 2', '키워드 3', '키워드 4', '키워드 5']],
     ['https://example.test/broadcast', ['오늘 미국 상승 테마 뭐야?', '전일 대비 거래량 폭증한 미국 종목 알려줘', '52주 신고가 신저가 종목 알려줘']]]) {
     const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
     const w = dom.window;
     let loads = 0;
     w.GaemiGTPNewsData = { getItems: () => rows };
+    w.GaemiGTPNewsWidget = { captionOf: item => item.caption };
     w.GaemiGTPUsMacroNews = { load: () => { loads += 1; return Promise.resolve([]); } };
     const opened = [];
     w.GaemiGTPApp = { showAllNews: () => opened.push('all') };
@@ -2054,4 +2055,6 @@ test('news page (/) shows the 5 latest articles under the search box in the old 
   }
   const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
   assert.match(css, /\.gaemi-news-page \.gaemi-home-prompts\.is-latest-news:not\(\[hidden\]\) \{ display: grid !important; \}/);
+  // The lines are the broadcast's own caption function, not a copy of it.
+  assert.match(readFileSync('frontend/widgets/news/news-widget.js', 'utf8'), /captionOf: broadcastCaption,/);
 });

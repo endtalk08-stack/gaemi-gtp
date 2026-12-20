@@ -1884,7 +1884,9 @@
     if (sub) out.add(sub);
     return [...out];
   }
+  // captionOf: the same keyword caption the broadcast shows while reading an article (뉴스 페이지 첫 화면 최신 기사 5줄, 민재 2026-12-21).
   window.GaemiGTPNewsWidget={mount,setItems,relatedStockName,loadRelatedRankingNames,showChatCaption,hideChatCaption,categoriesOf,
+    captionOf: broadcastCaption,
     playEditorialShort, configureEditorial(control){if (IS_EDITORIAL) { deskControl=control;render(); }}};
   window.GaemiGTPNewsData?.registerReader?.(sharedNewsRows);
 }());
