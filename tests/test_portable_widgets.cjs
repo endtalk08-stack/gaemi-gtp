@@ -1832,7 +1832,7 @@ test('news page (/): opening the Plugin tab reads the 거래대금 ranking right
     dom.window.close();
   }
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.js\?v=20261219-tv-title-both-v1/);
+  assert.match(html, /news-feed\.js\?v=20261221-no-search-placeholder-v1/);
 });
 
 test('news page (/) left menu reads 일정 · 거래대금 · 관심종목 · 플러그인 and the 거래대금 section title matches; /broadcast keeps 메인 · 실시간 · LIVE (민재 2026-12-19)', () => {
@@ -2069,3 +2069,14 @@ test('/broadcast: 주요일정·뉴스·거래대금 start folded on every load 
   dom.window.close();
 });
 
+
+test('news page (/) search box has no "뉴스를 검색하세요" hint; /broadcast keeps it (민재 2026-12-21)', () => {
+  for (const [url, expected] of [['https://example.test/', ''], ['https://example.test/broadcast', '뉴스를 검색하세요']]) {
+    const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
+    const w = dom.window;
+    w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
+    w.eval(readFileSync('frontend/shell/center-chat/news-feed.js', 'utf8'));
+    assert.equal(w.document.getElementById('heroStockInput').placeholder, expected, url);
+    dom.window.close();
+  }
+});
