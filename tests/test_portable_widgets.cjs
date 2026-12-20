@@ -1645,8 +1645,8 @@ test('news page (/) narrow header pulls the right icons to the edge; rules apply
   assert.match(html, /news-feed\.css\?v=20261219-caption-mustard-v1/);
 });
 
-test('news page (/) links under the search box read 일정 · 거래대금 · 관심종목 · 플러그인 and open those left menus; /broadcast keeps all five', () => {
-  for (const [url, expected] of [['https://example.test/', ['일정', '거래대금', '관심종목', '플러그인']], ['https://example.test/broadcast', ['뉴스', '플러그인', '관심종목', '실시간', '프로젝트']]]) {
+test('news page (/) links under the search box read 일정 · 뉴스 · 플러그인 (민재 2026-12-21); /broadcast keeps all five', () => {
+  for (const [url, expected] of [['https://example.test/', ['일정', '뉴스', '플러그인']], ['https://example.test/broadcast', ['뉴스', '플러그인', '관심종목', '실시간', '프로젝트']]]) {
     const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
     const w = dom.window;
     w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
@@ -1656,10 +1656,10 @@ test('news page (/) links under the search box read 일정 · 거래대금 · �
     assert.ok(w.document.querySelector('.gaemi-home-more'));
     if (url.endsWith('/')) {
       const actions = [...w.document.querySelectorAll('.gaemi-home-toolbar__center > button')].map(b => b.getAttribute('onclick'));
-      assert.deepEqual(actions, ["showLeftSidebarHomeSection('home')", "openLeftSidebarSection('market')",
-        "openLeftSidebarSection('context')", "openLeftSidebarSection('plugin')"]);
+      assert.deepEqual(actions, ["showLeftSidebarHomeSection('home')", 'window.GaemiGTPApp?.showAllNews?.()',
+        "openLeftSidebarSection('plugin')"]);
       const icons = [...w.document.querySelectorAll('.gaemi-home-toolbar__center > button [data-lucide]')].map(i => i.getAttribute('data-lucide'));
-      assert.deepEqual(icons.slice(0, 2), ['calendar', 'list-ordered']);
+      assert.deepEqual(icons, ['calendar', 'newspaper', 'blocks']);
     }
     dom.window.close();
   }
@@ -1832,7 +1832,7 @@ test('news page (/): opening the Plugin tab reads the 거래대금 ranking right
     dom.window.close();
   }
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.js\?v=20261221-no-search-placeholder-v1/);
+  assert.match(html, /news-feed\.js\?v=20261221-three-home-buttons-v1/);
 });
 
 test('news page (/) left menu reads 일정 · 거래대금 · 관심종목 · 플러그인 and the 거래대금 section title matches; /broadcast keeps 메인 · 실시간 · LIVE (민재 2026-12-19)', () => {
