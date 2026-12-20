@@ -2,12 +2,11 @@
 
 At 09:00 New York (23:00 KST in winter, 30 minutes before the regular open), for the top 5 of
 Kiwoom's US popular-stock ranking (usa01980, today), one row each:
-  "장전 개미 인기종목 앤트로픽의 일봉 기술적 신호는 스트롱 바이다. 바이 7개, 뉴트럴 6개, 셀 0개다. RSI 78이고,
-   20일 이동평균선보다 36% 위에 있다."
-  * Wording fixed by the owner 2026-12-20 ("올려"): no source name and no quotes in the sentence.
+  "장전 개미 인기종목 앤트로픽의 일봉 기술적 신호는 스트롱 바이다. 트레이딩뷰 자료에 따르면 바이 7개,
+   뉴트럴 6개, 셀 0개다. RSI 78이고, 20일 이동평균선보다 36% 위에 있다. 종합 점수는 0.57이다."
   * Signal = TradingView daily technical rating Recommend.All (-1..1) in the words of its Korean screen:
-    above 0.5 스트롱 바이, 0.1 and up 바이, above -0.1 뉴트럴, -0.5 and up 셀, else 스트롱 셀. The score
-    itself is not written.
+    above 0.5 스트롱 바이, 0.1 and up 바이, above -0.1 뉴트럴, -0.5 and up 셀, else 스트롱 셀.
+    The final sentence displays the same Recommend.All score to two decimal places.
   * 바이/뉴트럴/셀 counts = each indicator's vote by TradingView's rating rules, counted from the same
     answer (indicators with no value left out), as the 요약 row of its 테크니컬즈 screen shows.
   * Keyword "장전 스트롱 바이": the site's caption puts the name after 장전 ("장전 앤트로픽 스트롱 바이").
@@ -168,7 +167,7 @@ def sentence(name, ind, quote=None):
     if score is None:
         return None
     c = counts(ind)
-    text = ("장전 개미 인기종목 %s의 일봉 기술적 신호는 %s. 바이 %d개, 뉴트럴 %d개, 셀 %d개다."
+    text = ("장전 개미 인기종목 %s의 일봉 기술적 신호는 %s. 트레이딩뷰 자료에 따르면 바이 %d개, 뉴트럴 %d개, 셀 %d개다."
             % (name, _ida(signal(score)), c["buy"], c["neutral"], c["sell"]))
     rsi, sma, close = _num(ind.get("RSI")), _num(ind.get("SMA20")), _num(ind.get("close"))
     sma_t = None
@@ -181,7 +180,12 @@ def sentence(name, ind, quote=None):
         second = "RSI %d이다" % round(rsi)
     else:
         second = sma_t
-    return text + (" " + second + "." if second else "")
+    if second:
+        text += " " + second + "."
+    displayed_score = f"{score:.2f}"
+    if displayed_score == "-0.00":
+        displayed_score = "0.00"
+    return text + f" 종합 점수는 {displayed_score}이다."
 
 
 def build_row(stock, name, ind, quote, day, now):
