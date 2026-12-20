@@ -35,7 +35,10 @@
           title: item.editorial_edited ? (item.title || lines[0]) : (lines[0] || ''), summary: lines.join('\n'), body: lines.join('\n\n'),
           ...(item.editorial_edited ? { editorial_edited: true } : {}),
           source: '개미지티피', published_at: item.generated_at, time: '', url: '',
-          tickers: [], markets: [MARKET_NAME[item.asset] || item.name].filter(Boolean),
+          tickers: Array.isArray(item.tickers) ? item.tickers.map(t => '$' + String(t).replace(/^\$/,'')) : [],
+          markets: Array.isArray(item.markets) ? item.markets : [MARKET_NAME[item.asset] || item.name].filter(Boolean),
+          ...(Array.isArray(item.related_sectors) ? {related_sectors:item.related_sectors} : {}),
+          ...(Array.isArray(item.related_themes) ? {related_themes:item.related_themes} : {}),
           issues: (item.keywords || []).map(k => '#' + String(k).replace(/^#+/, '')),
           industries: [], ai: { market: true, asset: item.asset, name: item.name, story: { type: 'market', lines } }
         };
