@@ -2,7 +2,7 @@
    방송 페이지 검색창 아래 추천 질문 3줄(.gaemi-home-prompts)과 같은 모양·자리에, 질문 대신 최신 기사 5개를 왼쪽 정렬로 둔다.
    글은 Chat 기사 목록과 같은 순서·같은 글(display_body → body → summary → title).
    데이터는 페이지가 이미 받는 뉴스(GaemiGTPNewsData)만 쓴다. 서버를 더 부르지 않는다.
-   누르면 전체 뉴스가 열린다(뉴스 단추와 같음). 방송 페이지는 그대로. */
+   첫 화면 해시태그(섹터 칩·#전체 줄)는 뺐다(민재 2026-12-21). 누르면 전체 뉴스가 열린다(뉴스 단추와 같음). 방송 페이지는 그대로. */
 (function () {
   'use strict';
   if (window.GaemiGTPPageMode !== 'news') return;
@@ -50,7 +50,7 @@
 
   function start() {
     render();
-    // 섹터 칩과 같은 뉴스 읽기(30초 TTL)를 같이 쓴다. 새 뉴스가 오면 다시 그린다.
+    // 페이지가 쓰는 뉴스 읽기(30초 TTL)를 같이 쓴다. 새 뉴스가 오면 다시 그린다.
     Promise.resolve(window.GaemiGTPUsMacroNews?.load?.()).then(render, render);
     window.addEventListener('gaemi:us-news-ai', render);
     window.addEventListener('gaemi:news-data-changed', render);

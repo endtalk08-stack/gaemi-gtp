@@ -72,23 +72,6 @@
 }
 .gaemi-news-page #mainContent.is-news-view > #gaemiCenterNewsFeed { display: none !important; }
 
-/* 뉴스 페이지(/) 첫 화면: 검색창 바로 아래 #섹터 동그란 칩(민재 2026-12-19, 검색창 위 마름모 → 아래 한 줄로 옮김 2026-12-21, sector-chips.js).
-   칩 글씨 크기는 --gaemi-sector-chip-size 한 곳만 바꾸면 된다(지금 13px). 가운데 정렬, 넘치면 다음 줄. 방송 페이지는 그대로. */
-.gaemi-news-page .gaemi-sector-chips {
-  --gaemi-sector-chip-size: 13px;
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
-}
-.gaemi-news-page .gaemi-sector-chips::-webkit-scrollbar { display: none; }
-.gaemi-news-page .gaemi-sector-chips[hidden] { display: none; }
-.gaemi-news-page .gaemi-sector-chips__row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.gaemi-news-page .gaemi-sector-chip {
-  padding: 4px 10px; border: 1px solid var(--gtp-border-strong); border-radius: 9999px;
-  background: var(--gtp-surface-2); color: var(--gtp-muted); font-family: inherit;
-  font-size: var(--gaemi-sector-chip-size); font-weight: 500; line-height: 1.5; white-space: nowrap; cursor: pointer;
-}
-.gaemi-news-page .gaemi-sector-chip:hover,
-.gaemi-news-page .gaemi-sector-chip:focus-visible { color: var(--gtp-text); border-color: var(--gtp-muted); outline: none; }
-
 /* 뉴스 페이지(/) 가운데 위: 탭 대신 "FM NEWS" 한 줄(민재 2026-12-19). 누르면 첫 화면. 방송 페이지 탭은 그대로. */
 .gaemi-news-page .gaemi-center-mode-nav.is-fm-brand { background: transparent !important; padding: 0; }
 /* 좁은 화면의 '탭 3개용 왼쪽 16px 당김'(위 480px 규칙)이 FM NEWS까지 왼쪽으로 밀었다(민재 2026-12-19). FM NEWS는 늘 가운데 칸 정가운데. */
