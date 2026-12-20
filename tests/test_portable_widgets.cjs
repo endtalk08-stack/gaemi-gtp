@@ -1642,7 +1642,7 @@ test('news page (/) narrow header pulls the right icons to the edge; rules apply
   assert.match(narrow, /\.gaemi-news-page \.gaemi-app-header \{ padding-right: 4px; \}/);
   for (const rule of narrow.match(/^\s*\.[^{]+\{/gm)) assert.match(rule.trim(), /^\.gaemi-news-page /);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.css\?v=20261221-no-hashtags-v1/);
+  assert.match(html, /news-feed\.css\?v=20261221-search-centered-v1/);
 });
 
 test('news page (/) links under the search box read 일정 · 뉴스 · 플러그인 (민재 2026-12-21); /broadcast keeps all five', () => {
@@ -1814,7 +1814,7 @@ test('news page (/) Plugin tab: the widget area itself scrolls, and the empty fe
   // The broadcast page keeps the non-shrinking dock from the shared rule.
   assert.match(css, /#mainContent\.is-news-view > #centralWidgetDock \{ display: block; order: 1; \}/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.css\?v=20261221-no-hashtags-v1/);
+  assert.match(html, /news-feed\.css\?v=20261221-search-centered-v1/);
 });
 
 test('news page (/): opening the Plugin tab reads the 거래대금 ranking right away; /broadcast keeps waiting for its timer', () => {
@@ -1954,7 +1954,7 @@ test('news page (/) first screen has no hashtags: the #sector chips, the #전체
   const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
   assert.ok(!css.includes('.gaemi-sector-chip'));
   assert.ok(!css.includes('.gaemi-news-categories'));
-  assert.match(html, /news-feed\.css\?v=20261221-no-hashtags-v1/);
+  assert.match(html, /news-feed\.css\?v=20261221-search-centered-v1/);
 });
 
 test('news page (/) heading reads only "어떤 뉴스를 듣고 싶으세요?" (FM NEWS moved to the top); /broadcast keeps its heading', () => {
@@ -2055,6 +2055,9 @@ test('news page (/) shows the broadcast keyword captions of the 5 latest article
   }
   const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
   assert.match(css, /\.gaemi-news-page \.gaemi-home-prompts\.is-latest-news:not\(\[hidden\]\) \{ display: grid !important; \}/);
+  // The 5 lines float under the search box, so the search box stays at the vertical center (민재 2026-12-21).
+  assert.match(css, /\.gaemi-news-page \.gaemi-home-center \{ position: relative; \}/);
+  assert.match(css, /\.gaemi-news-page \.gaemi-home-prompts\.is-latest-news \{ position: absolute; left: 0; right: 0; top: calc\(100% \+ 18px\); \}/);
   // The lines are the broadcast's own caption function, not a copy of it.
   assert.match(readFileSync('frontend/widgets/news/news-widget.js', 'utf8'), /captionOf: broadcastCaption,/);
 });

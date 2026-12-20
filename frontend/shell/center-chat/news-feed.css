@@ -55,6 +55,10 @@
 .gaemi-news-page .gaemi-home-prompts { display: none !important; }
 /* 그 자리에 최신 기사 5개(민재 2026-12-21, latest-news.js). 방송 추천 질문과 같은 모양, 한 줄(넘치면 …), 움직이는 등장 효과는 없음. */
 .gaemi-news-page .gaemi-home-prompts.is-latest-news:not([hidden]) { display: grid !important; }
+/* 최신 기사 5줄은 검색창 아래 빈 공간에 떠 있게(자리를 차지하지 않음): 검색창이 5줄이 없을 때처럼 화면 세로 가운데에 온다(민재 2026-12-21).
+   전엔 제목+검색창+5줄 묶음 전체가 가운데라 검색창이 5줄 높이의 절반만큼 위로 밀렸다. */
+.gaemi-news-page .gaemi-home-center { position: relative; }
+.gaemi-news-page .gaemi-home-prompts.is-latest-news { position: absolute; left: 0; right: 0; top: calc(100% + 18px); }
 .gaemi-news-page .gaemi-home-prompts.is-latest-news button {
   animation: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
