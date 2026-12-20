@@ -617,35 +617,41 @@
         Math.abs(screen.width - outerWidth) <= 4 && Math.abs(screen.height - outerHeight) <= 4 &&
         Math.abs(outerWidth - innerWidth) <= 4 && Math.abs(outerHeight - innerHeight) <= 4;
     };
-    const syncBroadcastFullscreenMap = (list, pane) => {
-      const main = document.getElementById('mainContent') || pane;
+    const isSoloBroadcastTreemap = (list, pane) => {
       const dockBody = list.closest?.('#centralWidgetDockBody');
       const sidebarsOpen = ['left-home-open', 'left-market-open', 'left-context-open', 'left-plugin-open', 'right-panel-open']
         .some(name => document.body?.classList.contains(name));
-      const fill = Boolean(industryTreemapHasData && pane?.classList?.contains('is-news-view') &&
+      return Boolean(window.innerWidth >= 1024 && industryTreemapHasData &&
+        pane?.classList?.contains('is-news-view') &&
         dockBody?.children?.length === 1 && dockBody.children[0].dataset?.centralWidgetId === 'industry' &&
-        !sidebarsOpen && desktopFullscreen(list));
-      main?.classList?.toggle('gaemi-industry-fullscreen', fill);
-      return fill;
+        !sidebarsOpen);
     };
     const industryTreemapSize = (list) => {
       const pane = broadcastTreemapPane(list);
-      const fill = syncBroadcastFullscreenMap(list, pane);
+      const main = document.getElementById('mainContent') || pane;
+      const solo = isSoloBroadcastTreemap(list, pane);
+      const fullscreen = solo && desktopFullscreen(list);
+      main?.classList?.toggle('gaemi-industry-fullscreen', fullscreen);
       const width = Math.round(list.clientWidth || 0);
       const normalHeight = Math.round(width * TREEMAP_ASPECT);
       const viewport = Math.min(window.innerHeight || 0, window.visualViewport?.height || Infinity);
-      if (fill && width >= TREEMAP_MIN_WIDTH && viewport > 0) {
+      const paneBox = pane?.getBoundingClientRect?.();
+      const top = list.getBoundingClientRect?.().top;
+      const hasBounds = viewport > 0 && Number.isFinite(top) && Number.isFinite(paneBox?.bottom);
+      const available = hasBounds
+        ? Math.floor(Math.min(viewport, paneBox.bottom) - Math.max(top, paneBox.top || 0)) : 0;
+      const windowed = solo && !fullscreen && !document.fullscreenElement &&
+        width >= TREEMAP_MIN_WIDTH && available >= 180;
+      main?.classList?.toggle('gaemi-industry-windowed-fill', windowed);
+      if (windowed) return { width, height: available };
+      if (fullscreen && width >= TREEMAP_MIN_WIDTH && viewport > 0) {
         // Record edge to edge. Any live caption paints over the map; it never
         // takes layout height, so the map stays fixed when the caption appears.
         return { width, height: Math.floor(viewport) };
       }
       if (!pane || width < TREEMAP_MIN_WIDTH) return { width, height: normalHeight };
-      const paneBox = pane.getBoundingClientRect?.();
-      const top = list.getBoundingClientRect?.().top;
-      if (!(viewport > 0) || !Number.isFinite(top) || !Number.isFinite(paneBox?.bottom)) {
-        return { width, height: normalHeight };
-      }
-      const usable = Math.floor(Math.min(viewport, paneBox.bottom) - Math.max(top, paneBox.top || 0) - 10);
+      if (!hasBounds) return { width, height: normalHeight };
+      const usable = available - 10;
       // Keep compact/scrollable layouts usable when the user placed other widgets above the map.
       if (usable < 180) return { width, height: normalHeight };
       // The fixed caption lives at the bottom of the broadcast, not inside this widget.
