@@ -21,7 +21,7 @@ class PopularTest(unittest.TestCase):
                 {"stk_cd": "000660", "stk_nm": "SK하이닉스", "bigd_rank": "1",
                  "dt": "20261218", "tm": "091200", "past_curr_prc": "123"},
                 {"stk_cd": "000661", "stk_nm": "중복", "bigd_rank": "2"},
-                {"stk_cd": "001001", "stk_nm": "21위", "bigd_rank": "21"}]
+                {"stk_cd": "001001", "stk_nm": "11위", "bigd_rank": "11"}]
         calls = []
 
         def post(url, **kwargs):

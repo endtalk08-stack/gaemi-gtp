@@ -2110,7 +2110,7 @@ def _get_kr_popular():
             except KiwoomReadOnlyError:
                 _KR_POPULAR_FAILED = True
             finally:
-                _KR_POPULAR_EXPIRES = time.monotonic() + (60 if _KR_POPULAR_FAILED else 30)
+                _KR_POPULAR_EXPIRES = time.monotonic() + (90 if _KR_POPULAR_FAILED else 60)
         return ({**_KR_POPULAR_PAYLOAD, "stale": paused or _KR_POPULAR_FAILED}
                 if _KR_POPULAR_PAYLOAD else {"ok": False, "items": []})
 

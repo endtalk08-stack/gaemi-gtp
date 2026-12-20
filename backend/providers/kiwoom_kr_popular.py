@@ -57,7 +57,7 @@ def parse_ranks(records):
         name = str(row.get("stk_nm") or "").strip()
         rank = _number(row.get("bigd_rank"))
         if (not symbol or symbol in codes or not name or len(name) > 80 or
-                type(rank) is not int or not 1 <= rank <= 20 or rank in ranks):
+                type(rank) is not int or not 1 <= rank <= 10 or rank in ranks):
             continue
         codes.add(symbol)
         ranks.add(rank)

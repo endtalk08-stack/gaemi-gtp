@@ -22,12 +22,12 @@ function open(url) {
   return {w,mount,calls};
 }
 
-test('PR demo has 20 rows and clearly marks test data', async () => {
+test('PR demo has 10 rows and clearly marks test data', async () => {
   const {w,mount,calls} = open('https://pr-954.gaemigtp-main.pages.dev/broadcast?kr-rank-demo=1');
   try {
     await flush();
     assert.equal(calls[0][0], '/widgets/kr-popular/kr-popular-sample.json');
-    assert.equal(mount.querySelectorAll('li').length,20);
+    assert.equal(mount.querySelectorAll('li').length,10);
     assert.match(mount.textContent,/테스트 데이터/);
     assert.match(mount.textContent,/61,000원/);
     assert.doesNotMatch(mount.textContent,/뉴스|더보기/);

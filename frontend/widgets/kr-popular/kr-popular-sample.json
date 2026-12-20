@@ -61,66 +61,6 @@
       "name": "한미반도체",
       "price": 84400,
       "change_pct": 6.15
-    },
-    {
-      "rank": 11,
-      "name": "삼성SDI",
-      "price": 165400,
-      "change_pct": -0.54
-    },
-    {
-      "rank": 12,
-      "name": "셀트리온",
-      "price": 178100,
-      "change_pct": 1.21
-    },
-    {
-      "rank": 13,
-      "name": "알테오젠",
-      "price": 367500,
-      "change_pct": 2.9
-    },
-    {
-      "rank": 14,
-      "name": "HD현대중공업",
-      "price": 322000,
-      "change_pct": -2.2
-    },
-    {
-      "rank": 15,
-      "name": "한화에어로스페이스",
-      "price": 816000,
-      "change_pct": 0.75
-    },
-    {
-      "rank": 16,
-      "name": "에코프로",
-      "price": 41650,
-      "change_pct": -0.9
-    },
-    {
-      "rank": 17,
-      "name": "삼성전자우",
-      "price": 52100,
-      "change_pct": 0.0
-    },
-    {
-      "rank": 18,
-      "name": "LG에너지솔루션",
-      "price": 342500,
-      "change_pct": -1.12
-    },
-    {
-      "rank": 19,
-      "name": "HMM",
-      "price": 21750,
-      "change_pct": 1.02
-    },
-    {
-      "rank": 20,
-      "name": "POSCO홀딩스",
-      "price": 267000,
-      "change_pct": 2.1
     }
   ]
 }

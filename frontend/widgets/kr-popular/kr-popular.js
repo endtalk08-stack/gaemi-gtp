@@ -29,7 +29,7 @@
     out.replaceChildren();
     const used = new Set();
     const rows = (Array.isArray(data?.items) ? data.items : []).filter(
-      r => r && Number.isInteger(r.rank) && r.rank >= 1 && r.rank <= 20 &&
+      r => r && Number.isInteger(r.rank) && r.rank >= 1 && r.rank <= 10 &&
         typeof r.name === 'string' && r.name && !used.has(r.rank) && used.add(r.rank)
     ).sort((a, b) => a.rank - b.rank);
     for (const item of rows) {
@@ -84,7 +84,7 @@
     if (!active.querySelector('.kr-popular__rows')) {
       active.className = 'gtv kr-popular';
       active.innerHTML = '<div class="gtv-head" data-widget-drag-handle="kr-popular">' +
-        '<span class="gtv-head__title">국내 인기조회 TOP 20</span><span class="kr-popular__note"></span></div>' +
+        '<span class="gtv-head__title">국내 인기조회 TOP 10</span><span class="kr-popular__note"></span></div>' +
         '<p class="kr-popular__message" role="status"></p><ol class="kr-popular__rows"></ol>';
       paint(last, false);
     }
@@ -95,7 +95,7 @@
     void load(current, signal);
     timer = setInterval(() => {
       if (visible(active)) void load(current, signal);
-    }, 30_000);
+    }, 60_000);
   }
   window.addEventListener('gaemi:widget-change', sync);
   window.addEventListener('gaemi:widget-placement', sync);

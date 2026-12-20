@@ -961,7 +961,7 @@
         return '<article class="central-widget-card central-widget-card--industry" data-central-widget-id="industry" aria-label="업종 위젯"><div data-industry-widget-target="center"></div></article>';
       }
       if (id === 'kr-popular') {
-        return '<article class="central-widget-card central-widget-card--kr-popular" data-central-widget-id="kr-popular" aria-label="국내 인기조회 TOP 20 위젯"><div data-kr-popular-target></div></article>';
+        return '<article class="central-widget-card central-widget-card--kr-popular" data-central-widget-id="kr-popular" aria-label="국내 인기조회 TOP 10 위젯"><div data-kr-popular-target></div></article>';
       }
       if (id === 'trading-value') {
         return '<article class="central-widget-card central-widget-card--trading-value" data-central-widget-id="trading-value" aria-label="거래대금 위젯"><div data-trading-value-target></div></article>';
