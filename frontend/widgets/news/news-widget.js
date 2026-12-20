@@ -705,6 +705,10 @@
       ? item.ai?.name || item.markets?.[0] || item.industries?.[0] || ''
       : stockName || item.ai?.name || item.name || symbol;
     const named = subject && captionAlreadyNamed(keyword, subject, marketOrIndustry, item, symbol, stockName);
+    // 장전 기술적 신호 (keyword "장전 스트롱 바이"): "장전" goes before the name -> "장전 앤트로픽 스트롱 바이"
+    // (owner 2026-12-20).
+    const premarket = /^장전\s+/.exec(keyword);
+    if (premarket && subject && !named) return '장전 ' + subject + ' ' + keyword.slice(premarket[0].length);
     return subject && !named ? subject + ' ' + keyword : keyword;
   }
   // Size on a 1920px-wide screen: 130px, shrinking to 90px, then two lines.

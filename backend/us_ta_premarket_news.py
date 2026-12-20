@@ -2,16 +2,18 @@
 
 At 09:00 New York (23:00 KST in winter, 30 minutes before the regular open), for the top 5 of
 Kiwoom's US popular-stock ranking (usa01980, today), one row each:
-  "장전 개미 인기종목, 앤트로픽, 트레이딩뷰 테크니컬즈 일봉 기술적 신호는 '강력 매수', 종합 점수 0.57이다. RSI 78,
-   20일 이동평균선보다 36% 위에 있으며 현재가는 160.20달러로 3.3% 상승중이다."
-  * The sentence names 트레이딩뷰 테크니컬즈 as the signal's source (owner 2026-12-20: "기술적신호 출처
-    안남기면 나중에 추천한다고 또 뭐라 할거아니야"); the row's source stays 개미지티피.
-  * Signal and score = TradingView daily technical rating Recommend.All (-1..1): above 0.5 강력 매수,
-    0.1 and up 매수, above -0.1 중립, -0.5 and up 매도, else 강력 매도.
+  "장전 개미 인기종목 앤트로픽의 일봉 기술적 신호는 스트롱 바이다. 바이 7개, 뉴트럴 6개, 셀 0개다. RSI 78이고,
+   20일 이동평균선보다 36% 위에 있다."
+  * Wording fixed by the owner 2026-12-20 ("올려"): no source name and no quotes in the sentence.
+  * Signal = TradingView daily technical rating Recommend.All (-1..1) in the words of its Korean screen:
+    above 0.5 스트롱 바이, 0.1 and up 바이, above -0.1 뉴트럴, -0.5 and up 셀, else 스트롱 셀. The score
+    itself is not written.
+  * 바이/뉴트럴/셀 counts = each indicator's vote by TradingView's rating rules, counted from the same
+    answer (indicators with no value left out), as the 요약 row of its 테크니컬즈 screen shows.
+  * Keyword "장전 스트롱 바이": the site's caption puts the name after 장전 ("장전 앤트로픽 스트롱 바이").
   * RSI, 20-day simple average and the close = the same daily indicator answer.
-  * 현재가 / % = TradingView quote rtc / rchp (pre-market price and change). A missing 20-day
-    average or pre-market price drops that clause. No interpretation is added, and no "전날보다"
-    (owner 2026-12-20: "전날보다 왜 들어가는데").
+  * A missing RSI or 20-day average drops that clause. The pre-market price (quote rtc / rchp) is
+    read but not written until the owner gives its wording.
 
 Calls a day: Kiwoom 1 (+ token), TradingView 10 (quote and indicators per stock; the batch quote
 is not on our plan). This job only writes its own state file; backend/us_econ_calendar.py (the
@@ -47,7 +49,6 @@ KEEP_DAYS = 3
 CATEGORY = "기술적"
 ARTICLE_FORMAT = "ta_premarket"
 TV_EXCHANGES = {"ND": "NASDAQ", "NY": "NYSE", "NA": "AMEX"}
-FIELDS = "Recommend.All,RSI,SMA20,close"
 
 
 # ---------- trading day and slot ----------
@@ -82,45 +83,104 @@ def pick_stocks():
 # ---------- text (pure) ----------
 
 def signal(score):
+    """TradingView's rating words as its Korean screen writes them (Recommend.All bands)."""
     if score > 0.5:
-        return "강력 매수"
+        return "스트롱 바이"
     if score >= 0.1:
-        return "매수"
+        return "바이"
     if score > -0.1:
-        return "중립"
+        return "뉴트럴"
     if score >= -0.5:
-        return "매도"
-    return "강력 매도"
+        return "셀"
+    return "스트롱 셀"
 
 
 def _num(v):
-    return float(v) if type(v) in (int, float) else None
+    return float(v) if type(v) in (int, float) and not isinstance(v, bool) else None
 
 
-def sentence(name, ind, quote):
-    """None when there is no rating."""
+MA_KEYS = ["EMA10", "SMA10", "EMA20", "SMA20", "EMA30", "SMA30", "EMA50", "SMA50",
+           "EMA100", "SMA100", "EMA200", "SMA200"]
+GIVEN_MA = ["Rec.Ichimoku", "Rec.VWMA", "Rec.HullMA9"]
+GIVEN_OSC = ["Rec.Stoch.RSI", "Rec.WR", "Rec.BBPower", "Rec.UO"]
+
+
+def _side(buy, sell):
+    return 1 if buy else -1 if sell else 0
+
+
+def votes(ind):
+    """(oscillator votes, moving-average votes): lists of 1 buy / 0 neutral / -1 sell, one per
+    indicator that has a value, by TradingView's technical-rating rules. Indicators with no value
+    are left out, as TradingView's screen does."""
+    v = {k: _num(x) for k, x in ind.items()}
+    close = v.get("close")
+    ma = []
+    for key in MA_KEYS:
+        if v.get(key) is not None and close is not None:
+            ma.append(_side(v[key] < close, v[key] > close))
+    ma += [int(v[k]) for k in GIVEN_MA if v.get(k) is not None]
+    osc = []
+    rsi, rsi1 = v.get("RSI"), v.get("RSI[1]")
+    if rsi is not None and rsi1 is not None:
+        osc.append(_side(rsi < 30 and rsi > rsi1, rsi > 70 and rsi < rsi1))
+    k, d = v.get("Stoch.K"), v.get("Stoch.D")
+    if k is not None and d is not None:
+        osc.append(_side(k < 20 and d < 20 and k > d, k > 80 and d > 80 and k < d))
+    cci, cci1 = v.get("CCI20"), v.get("CCI20[1]")
+    if cci is not None and cci1 is not None:
+        osc.append(_side(cci < -100 and cci > cci1, cci > 100 and cci < cci1))
+    adx, p, m, p1, m1 = (v.get(x) for x in ("ADX", "ADX+DI", "ADX-DI", "ADX+DI[1]", "ADX-DI[1]"))
+    if None not in (adx, p, m, p1, m1):
+        osc.append(_side(adx > 20 and p1 < m1 and p > m, adx > 20 and p1 > m1 and p < m))
+    ao, ao1, ao2 = v.get("AO"), v.get("AO[1]"), v.get("AO[2]")
+    if None not in (ao, ao1, ao2):
+        buy = (ao > 0 and ao1 < 0) or (ao > 0 and ao1 > 0 and ao > ao1 and ao2 > ao1)
+        sell = (ao < 0 and ao1 > 0) or (ao < 0 and ao1 < 0 and ao < ao1 and ao2 < ao1)
+        osc.append(_side(buy, sell))
+    mom, mom1 = v.get("Mom"), v.get("Mom[1]")
+    if mom is not None and mom1 is not None:
+        osc.append(_side(mom > mom1, mom < mom1))
+    macd, sig = v.get("MACD.macd"), v.get("MACD.signal")
+    if macd is not None and sig is not None:
+        osc.append(_side(macd > sig, macd < sig))
+    osc += [int(v[k]) for k in GIVEN_OSC if v.get(k) is not None]
+    return osc, ma
+
+
+def counts(ind):
+    """{'buy', 'neutral', 'sell'} over oscillators and moving averages together (the 요약 row)."""
+    osc, ma = votes(ind)
+    every = osc + ma
+    return {"buy": every.count(1), "neutral": every.count(0), "sell": every.count(-1)}
+
+
+def _ida(word):
+    """'스트롱 바이' -> '스트롱 바이다', '뉴트럴' -> '뉴트럴이다' (이다 after a final consonant)."""
+    ch = word[-1]
+    return word + ("이다" if "가" <= ch <= "힣" and (ord(ch) - 0xAC00) % 28 else "다")
+
+
+def sentence(name, ind, quote=None):
+    """None when there is no rating. The owner's fixed wording (2026-12-20 "이걸로 올려"); only the
+    numbers change. The pre-market price clause waits for the owner's own wording (quote unused)."""
     score = _num(ind.get("Recommend.All"))
     if score is None:
         return None
-    text = "장전 개미 인기종목, %s, 트레이딩뷰 테크니컬즈 일봉 기술적 신호는 '%s', 종합 점수 %.2f이다." % (
-        name, signal(score), score)
+    c = counts(ind)
+    text = ("장전 개미 인기종목 %s의 일봉 기술적 신호는 %s. 바이 %d개, 뉴트럴 %d개, 셀 %d개다."
+            % (name, _ida(signal(score)), c["buy"], c["neutral"], c["sell"]))
     rsi, sma, close = _num(ind.get("RSI")), _num(ind.get("SMA20")), _num(ind.get("close"))
-    price, pct = _num(quote.get("rtc")), _num(quote.get("rchp"))
-    rsi_t = "RSI %d" % round(rsi) if rsi is not None else None
     sma_t = None
     if sma and close:
         gap = (close - sma) / sma * 100
-        sma_t = "20일 이동평균선보다 %d%% %s에 있" % (round(abs(gap)), "위" if gap >= 0 else "아래")
-    price_t = None
-    if price and pct is not None:
-        price_t = "현재가는 %.2f달러로 %.1f%% %s중이다" % (price, abs(pct), "상승" if pct >= 0 else "하락")
-    if sma_t:
-        head = (rsi_t + ", " if rsi_t else "") + sma_t
-        second = head + ("으며 " + price_t if price_t else "다")
-    elif rsi_t:
-        second = rsi_t + ("이며 " + price_t if price_t else "이다")
+        sma_t = "20일 이동평균선보다 %d%% %s에 있다" % (round(abs(gap)), "위" if gap >= 0 else "아래")
+    if rsi is not None and sma_t:
+        second = "RSI %d이고, %s" % (round(rsi), sma_t)
+    elif rsi is not None:
+        second = "RSI %d이다" % round(rsi)
     else:
-        second = price_t
+        second = sma_t
     return text + (" " + second + "." if second else "")
 
 
@@ -134,7 +194,8 @@ def build_row(stock, name, ind, quote, day, now):
         "summary": "", "url": "", "published_at": now.isoformat(),
         "data_source": "TradingView", "article_format": ARTICLE_FORMAT,
         "tickers": [stock["symbol"]], "issues": ["기술적 신호 " + signal(float(ind["Recommend.All"]))],
-        "markets": [], "keyword": "기술적 신호",
+        # Caption "장전 앤트로픽 스트롱 바이": the site puts the stock name after "장전" (news-widget.js).
+        "markets": [], "keyword": "장전 " + signal(float(ind["Recommend.All"])),
         "ta": {"trade_date": day.isoformat(), "popular_rank": stock["rank"], "score": ind.get("Recommend.All"),
                "rsi": ind.get("RSI"), "sma20": ind.get("SMA20"), "close": ind.get("close"),
                "premarket_price": quote.get("rtc"), "premarket_change_pct": quote.get("rchp")},
@@ -173,8 +234,7 @@ class TradingView:
         return q if isinstance(q, dict) else {}
 
     def indicators(self, symbol):
-        data = self.get("ta/" + urllib.parse.quote(symbol, safe=":") + "/indicators?interval=1D&fields="
-                        + urllib.parse.quote(FIELDS, safe=",."))
+        data = self.get("ta/" + urllib.parse.quote(symbol, safe=":") + "/indicators?interval=1D")
         d = (data or {}).get("data") or {}
         return d if isinstance(d, dict) else {}
 
