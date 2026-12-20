@@ -1,7 +1,13 @@
 """Read-only: the newest 투자의견 rows in the published own-news file (one signed R2 GET).
 Prefers Anthropic (ANT). No writes."""
-import collections, json, sys
+import collections, json, os, sys
+from pathlib import Path
 sys.path.insert(0, "/opt/gaemigtp-news/app")
+# Same R2 settings file the calendar service reads (EnvironmentFile); values are never printed.
+for line in Path("/var/lib/gaemigtp-news/r2.env").read_text(encoding="utf-8").splitlines():
+    if "=" in line and not line.lstrip().startswith("#"):
+        k, v = line.split("=", 1)
+        os.environ.setdefault(k.strip().removeprefix("export ").strip(), v.strip().strip("'\""))
 from backend.us_news_shared import read_r2_json
 
 data = read_r2_json("news/stocks/us/OWNNEWS.json")
