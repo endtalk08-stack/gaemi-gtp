@@ -1038,10 +1038,11 @@
       tags: [...list(item.related_sectors), ...list(item.related_themes), ...list(item.industries)]
     };
   }
-  function playEditorialShort(article, report) {
-    if (!IS_EDITORIAL || !deskControl || !article || typeof report !== 'function') return null;
+  function playEditorialShort(article, report, options = {}) {
+    if (!IS_EDITORIAL || !deskControl || typeof report !== 'function') return null;
     if (broadcast.running || broadcast.previewing || editorialShortSession) { report('busy'); return null; }
-    const text = broadcastText(article);
+    const directText = typeof options.directText === 'string' ? options.directText.trim().slice(0,1200) : '';
+    const text = directText || (article ? broadcastText(article) : '');
     if (!text) { report('failed'); return null; }
     const request = new AbortController();
     let audio = null, url = null, mouthTimer = null, envelope = null, ended = false;
@@ -1063,7 +1064,7 @@
         const response = await fetch(TTS_ENDPOINT, {
           method:'POST', mode:'cors', targetAddressSpace:'loopback',
           headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({text,voice:voiceForBroadcastItem(article),lang:'ko',response_format:'wav'}),
+          body:JSON.stringify({text,voice:voiceForBroadcastItem(directText ? {category:'종목'} : article),lang:'ko',response_format:'wav'}),
           signal:request.signal
         });
         if (!response.ok) throw Error('voice_unavailable');
