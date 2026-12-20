@@ -3,12 +3,13 @@
 At 09:00 New York (23:00 KST in winter, 30 minutes before the regular open), for the top 5 of
 Kiwoom's US popular-stock ranking (usa01980, today), one row each:
   "장전 개미 인기종목, 앤트로픽 일봉 기술적 신호는 '강력 매수', 종합 점수 0.57이다. RSI 78,
-   20일 이동평균선보다 36% 위에 있으며 장전 가격은 160.20달러로 전날보다 3.3% 상승 중이다."
+   20일 이동평균선보다 36% 위에 있으며 현재가는 160.20달러로 3.3% 상승중이다."
   * Signal and score = TradingView daily technical rating Recommend.All (-1..1): above 0.5 강력 매수,
     0.1 and up 매수, above -0.1 중립, -0.5 and up 매도, else 강력 매도.
   * RSI, 20-day simple average and the close = the same daily indicator answer.
-  * 장전 가격 / % = TradingView quote rtc / rchp (pre-market price and change). A missing 20-day
-    average or pre-market price drops that clause. No interpretation is added.
+  * 현재가 / % = TradingView quote rtc / rchp (pre-market price and change). A missing 20-day
+    average or pre-market price drops that clause. No interpretation is added, and no "전날보다"
+    (owner 2026-12-20: "전날보다 왜 들어가는데").
 
 Calls a day: Kiwoom 1 (+ token), TradingView 10 (quote and indicators per stock; the batch quote
 is not on our plan). This job only writes its own state file; backend/us_econ_calendar.py (the
@@ -109,7 +110,7 @@ def sentence(name, ind, quote):
         sma_t = "20일 이동평균선보다 %d%% %s에 있" % (round(abs(gap)), "위" if gap >= 0 else "아래")
     price_t = None
     if price and pct is not None:
-        price_t = "장전 가격은 %.2f달러로 전날보다 %.1f%% %s 중이다" % (price, abs(pct), "상승" if pct >= 0 else "하락")
+        price_t = "현재가는 %.2f달러로 %.1f%% %s중이다" % (price, abs(pct), "상승" if pct >= 0 else "하락")
     if sma_t:
         head = (rsi_t + ", " if rsi_t else "") + sma_t
         second = head + ("으며 " + price_t if price_t else "다")
