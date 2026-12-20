@@ -9,6 +9,7 @@
   padding-inline: 8px; column-gap: 6px; row-gap: 2px;
 }
 .gtv.kr-popular #krPopularRows > .market-stock-row::after { content: none; display: none; }
+.gtv.kr-popular #krPopularRows .market-stock-rank { text-align: left; }
 .gtv.kr-popular #krPopularRows .kr-popular__issue {
   grid-column: 1 / -1; min-width: 0; max-width: none;
   white-space: normal; overflow: visible; overflow-wrap: anywhere; text-overflow: clip;
