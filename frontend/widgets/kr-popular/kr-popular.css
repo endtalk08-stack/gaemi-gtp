@@ -35,3 +35,24 @@
 @media (max-width: 767px) {
   .central-widget-card--kr-popular { grid-column: 1 / -1; }
 }
+
+/* Scale the broadcast type to the available widget width, not the monitor width. */
+.gtv.kr-popular { container: kr-popular / inline-size; }
+.gtv.kr-popular .gtv-head { min-height: 38px; }
+.gtv.kr-popular .gtv-head__title { font-size: clamp(16px, 4.4cqi, 22px); }
+.gtv.kr-popular .kr-popular__row { min-height: clamp(36px, 9.5cqi, 50px); }
+.gtv.kr-popular .kr-popular__row .market-stock-rank { font-size: clamp(13px, 3.7cqi, 18px); }
+.gtv.kr-popular .kr-popular__row .market-stock-name {
+  font-size: clamp(15px, 4.95cqi, 24px); font-weight: 650; line-height: 1.2;
+}
+.gtv.kr-popular .kr-popular__quote {
+  font-size: clamp(13px, 4.6cqi, 23px); line-height: 1.2; grid-template-columns: max-content 7ch;
+}
+.gtv.kr-popular :is(.kr-popular__price, .kr-popular__rate) { font-size: inherit; font-weight: 700; }
+@container kr-popular (max-width: 315px) {
+  .gtv.kr-popular .kr-popular__row {
+    grid-template-columns: 20px 18px minmax(0, 1fr);
+    padding-inline: 8px; column-gap: 5px;
+  }
+  .gtv.kr-popular .kr-popular__row::after { display: none; }
+}
