@@ -603,12 +603,43 @@
       return broadcasting && list.closest?.('#centralWidgetDockBody')
         ? list.closest?.('#mainContent') : null;
     };
+    let industryTreemapHasData = false;
+    const fullscreenDisplay = window.matchMedia?.('(display-mode: fullscreen)');
+    const desktopFullscreen = (list) => {
+      if (window.innerWidth < 1024) return false;
+      // An unrelated fullscreen video must not make the broadcast take over.
+      if (document.fullscreenElement) return document.fullscreenElement.contains(list);
+      if (fullscreenDisplay?.matches) return true;
+      // Browser F11 can leave document.fullscreenElement empty. Require both a
+      // screen-sized window and viewport with no browser chrome as a fallback.
+      const { screen, innerWidth, innerHeight, outerWidth, outerHeight } = window;
+      return screen?.width > 0 && screen?.height > 0 &&
+        Math.abs(screen.width - outerWidth) <= 4 && Math.abs(screen.height - outerHeight) <= 4 &&
+        Math.abs(outerWidth - innerWidth) <= 4 && Math.abs(outerHeight - innerHeight) <= 4;
+    };
+    const syncBroadcastFullscreenMap = (list, pane) => {
+      const main = document.getElementById('mainContent') || pane;
+      const dockBody = list.closest?.('#centralWidgetDockBody');
+      const sidebarsOpen = ['left-home-open', 'left-market-open', 'left-context-open', 'left-plugin-open', 'right-panel-open']
+        .some(name => document.body?.classList.contains(name));
+      const fill = Boolean(industryTreemapHasData && pane?.classList?.contains('is-news-view') &&
+        dockBody?.children?.length === 1 && dockBody.children[0].dataset?.centralWidgetId === 'industry' &&
+        !sidebarsOpen && desktopFullscreen(list));
+      main?.classList?.toggle('gaemi-industry-fullscreen', fill);
+      return fill;
+    };
     const industryTreemapSize = (list) => {
+      const pane = broadcastTreemapPane(list);
+      const fill = syncBroadcastFullscreenMap(list, pane);
       const width = Math.round(list.clientWidth || 0);
       const normalHeight = Math.round(width * TREEMAP_ASPECT);
-      const pane = broadcastTreemapPane(list);
-      if (!pane || width < TREEMAP_MIN_WIDTH) return { width, height: normalHeight };
       const viewport = Math.min(window.innerHeight || 0, window.visualViewport?.height || Infinity);
+      if (fill && width >= TREEMAP_MIN_WIDTH && viewport > 0) {
+        // Record edge to edge. Any live caption paints over the map; it never
+        // takes layout height, so the map stays fixed when the caption appears.
+        return { width, height: Math.floor(viewport) };
+      }
+      if (!pane || width < TREEMAP_MIN_WIDTH) return { width, height: normalHeight };
       const paneBox = pane.getBoundingClientRect?.();
       const top = list.getBoundingClientRect?.().top;
       if (!(viewport > 0) || !Number.isFinite(top) || !Number.isFinite(paneBox?.bottom)) {
@@ -646,6 +677,9 @@
       window.addEventListener('resize', resize);
       window.visualViewport?.addEventListener?.('resize', resize);
       document.addEventListener('fullscreenchange', resize);
+      fullscreenDisplay?.addEventListener?.('change', resize);
+      window.addEventListener('gaemi:widget-change', resize);
+      window.addEventListener('gaemi:widget-placement', resize);
     };
     const renderIndustryMapFor = (data, list) => {
       const items = Array.isArray(data?.items) ? data.items : [];
@@ -884,13 +918,13 @@
         const cap = Number(stock?.market_cap_usd);
         return Number.isFinite(cap) && cap > 0 ? cap : 0;
       };
+      industryTreemapHasData = orderedRows.reduce((n, row) => n + row.stocks.filter(capOf).length, 0) >= TREEMAP_MIN_CAPS;
       const size = industryTreemapSize(list);
       const renderTreemap = () => {
         const { width, height } = size;
-        const capCount = orderedRows.reduce((n, row) => n + row.stocks.filter(capOf).length, 0);
         // Fall back to the row layout on narrow panels and phones, or when the server
         // has not sent today's market caps yet.
-        if (width < TREEMAP_MIN_WIDTH || capCount < TREEMAP_MIN_CAPS) return false;
+        if (width < TREEMAP_MIN_WIDTH || !industryTreemapHasData) return false;
         const sectors = orderedRows.map(row => ({
           ...row,
           stocks: row.stocks.filter(capOf).sort((a, b) => capOf(b) - capOf(a)),
