@@ -1642,7 +1642,7 @@ test('news page (/) narrow header pulls the right icons to the edge; rules apply
   assert.match(narrow, /\.gaemi-news-page \.gaemi-app-header \{ padding-right: 4px; \}/);
   for (const rule of narrow.match(/^\s*\.[^{]+\{/gm)) assert.match(rule.trim(), /^\.gaemi-news-page /);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.css\?v=20261221-latest-news-v1/);
+  assert.match(html, /news-feed\.css\?v=20261221-sector-below-search-v1/);
 });
 
 test('news page (/) links under the search box read 일정 · 뉴스 · 플러그인 (민재 2026-12-21); /broadcast keeps all five', () => {
@@ -1814,7 +1814,7 @@ test('news page (/) Plugin tab: the widget area itself scrolls, and the empty fe
   // The broadcast page keeps the non-shrinking dock from the shared rule.
   assert.match(css, /#mainContent\.is-news-view > #centralWidgetDock \{ display: block; order: 1; \}/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.css\?v=20261221-latest-news-v1/);
+  assert.match(html, /news-feed\.css\?v=20261221-sector-below-search-v1/);
 });
 
 test('news page (/): opening the Plugin tab reads the 거래대금 ranking right away; /broadcast keeps waiting for its timer', () => {
@@ -1947,7 +1947,7 @@ test('/broadcast gets no 관심종목 widget and no clickable ☆ (the ☆ stays
   dom.window.close();
 });
 
-test('news page (/) Search home shows #sector chips: last 24h only, most news first, at most 9 in 1·2·3·2·1 rows (diamond); a chip runs that search', async () => {
+test('news page (/) Search home shows #sector chips right under the search box: last 24h only, most news first, at most 9 in one centered row; a chip runs that search (민재 2026-12-21)', async () => {
   const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url: 'https://example.test/', runScripts: 'outside-only' });
   const w = dom.window;
   const now = Date.now();
@@ -1966,8 +1966,10 @@ test('news page (/) Search home shows #sector chips: last 24h only, most news fi
   if (w.document.readyState === 'loading') await new Promise(resolve => w.addEventListener('DOMContentLoaded', resolve));
   const host = w.document.querySelector('#mainHeroView .gaemi-home-center > .gaemi-sector-chips');
   assert.ok(host);
-  assert.equal(host.nextElementSibling.className, 'gaemi-home-heading', 'chips sit above the heading, which stays');
-  assert.deepEqual([...host.querySelectorAll('.gaemi-sector-chips__row')].map(r => r.children.length), [1, 2, 3, 2, 1]);
+  assert.equal(host.previousElementSibling.className, 'gaemi-home-search', 'chips sit right under the search box');
+  assert.ok(host.nextElementSibling.classList.contains('gaemi-home-prompts'), 'latest news rows follow the chips');
+  assert.ok(w.document.querySelector('#mainHeroView .gaemi-home-heading'), 'the heading stays');
+  assert.deepEqual([...host.querySelectorAll('.gaemi-sector-chips__row')].map(r => r.children.length), [9]);
   const chips = [...host.querySelectorAll('.gaemi-sector-chip')].map(c => c.textContent);
   assert.equal(chips.length, 9);
   assert.equal(chips[0], '#섹터0');
@@ -1992,7 +1994,7 @@ test('news page (/) Search home shows #sector chips: last 24h only, most news fi
   assert.match(css, /--gaemi-sector-chip-size: 13px;/);
   assert.match(css, /font-size: var\(--gaemi-sector-chip-size\)/);
   assert.ok(!/\.gaemi-home-heading\s*\{[^}]*display:\s*none/.test(css), 'the heading is not hidden');
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /shell\/center-chat\/sector-chips\.js\?v=20261219-sector-diamond-v1/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /shell\/center-chat\/sector-chips\.js\?v=20261221-sector-below-search-v1/);
 });
 
 test('/broadcast gets no #sector chips', async () => {
@@ -2006,14 +2008,15 @@ test('/broadcast gets no #sector chips', async () => {
   dom.window.close();
 });
 
-test('news page (/) #sector chips float above the heading, so the search box stays at the vertical center', () => {
+test('news page (/) #sector chips sit in the page flow under the search box; the old #전체 category row is gone (민재 2026-12-21)', () => {
   const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
-  assert.match(css, /\.gaemi-news-page \.gaemi-home-center \{ position: relative; \}/);
   const chips = css.match(/\.gaemi-news-page \.gaemi-sector-chips \{([^}]*)\}/);
   assert.ok(chips);
-  assert.match(chips[1], /position: absolute; left: 0; right: 0; bottom: calc\(100% \+ 18px\);/);
+  assert.ok(!/position: absolute/.test(chips[1]));
   assert.ok(!/max-height|overflow-y/.test(chips[1]), 'nine chips are never clipped');
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /news-feed\.css\?v=20261221-latest-news-v1/);
+  assert.ok(!css.includes('.gaemi-news-categories'));
+  assert.ok(!readFileSync('frontend/index.html', 'utf8').includes('category-chips.js'));
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /news-feed\.css\?v=20261221-sector-below-search-v1/);
 });
 
 test('news page (/) heading reads only "어떤 뉴스를 듣고 싶으세요?" (FM NEWS moved to the top); /broadcast keeps its heading', () => {

@@ -72,14 +72,10 @@
 }
 .gaemi-news-page #mainContent.is-news-view > #gaemiCenterNewsFeed { display: none !important; }
 
-/* 뉴스 페이지(/) Search 첫 화면: 검색창 위 #섹터 동그란 칩(민재 2026-12-19, sector-chips.js).
-   칩 글씨 크기는 --gaemi-sector-chip-size 한 곳만 바꾸면 된다(지금 13px). 줄은 1·2·3·2·1, 가운데 정렬. 방송 페이지는 그대로. */
-/* 칩은 제목·검색창 위 빈 공간에 떠 있게(자리를 차지하지 않음): 검색창은 칩이 없을 때처럼 화면 세로 가운데 그대로(민재 2026-12-19).
-   9개(1·2·3·2·1 줄)만이라 칩 칸 높이를 막지 않는다(막으면 위아래가 잘렸다). */
-.gaemi-news-page .gaemi-home-center { position: relative; }
+/* 뉴스 페이지(/) 첫 화면: 검색창 바로 아래 #섹터 동그란 칩(민재 2026-12-19, 검색창 위 마름모 → 아래 한 줄로 옮김 2026-12-21, sector-chips.js).
+   칩 글씨 크기는 --gaemi-sector-chip-size 한 곳만 바꾸면 된다(지금 13px). 가운데 정렬, 넘치면 다음 줄. 방송 페이지는 그대로. */
 .gaemi-news-page .gaemi-sector-chips {
   --gaemi-sector-chip-size: 13px;
-  position: absolute; left: 0; right: 0; bottom: calc(100% + 18px);
   display: flex; flex-direction: column; align-items: center; gap: 6px;
 }
 .gaemi-news-page .gaemi-sector-chips::-webkit-scrollbar { display: none; }
@@ -103,17 +99,6 @@
 }
 .gaemi-news-page .gaemi-center-mode-nav .gaemi-center-brand:hover,
 .gaemi-news-page .gaemi-center-mode-nav .gaemi-center-brand:focus-visible { background: var(--gtp-surface-2); outline: none; }
-
-/* 뉴스 페이지(/) 검색창 아래 뉴스 분류 칩(민재 2026-12-19, category-chips.js). 위 #섹터 칩과 같은 모양.
-   검색창 아래 빈 공간에 떠 있어 검색창 자리는 그대로, 좁은 화면에선 칩 칸 안에서 위아래로 넘겨 본다. 방송 페이지는 그대로. */
-.gaemi-news-page .gaemi-news-categories {
-  --gaemi-sector-chip-size: 13px;
-  position: absolute; left: 0; right: 0; top: calc(100% + 18px);
-  max-height: max(0px, calc(50vh - 120px)); overflow-y: auto; scrollbar-width: none;
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
-}
-.gaemi-news-page .gaemi-news-categories::-webkit-scrollbar { display: none; }
-.gaemi-news-page .gaemi-news-categories__row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 
 /* 뉴스 페이지(/) 오른쪽 패널 머리줄: ··· 메뉴와 최대화 단추는 뺀다(민재 2026-12-19, 오른쪽은 나중에 채팅 자리). 닫기(×)는 그대로. 방송 페이지는 그대로. */
 .gaemi-news-page #rightPanel .right-panel-workspace-menu-wrap,

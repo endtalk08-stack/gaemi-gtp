@@ -1,15 +1,14 @@
-/* 뉴스 페이지(/) Search 첫 화면: 검색창 위에 #섹터 동그란 칩(민재 2026-12-19).
-   최근 24시간 뉴스에 붙은 섹터만, 뉴스 많은 순으로 최대 9개를 가운데 정렬 1·2·3·2·1 줄(마름모)로 놓는다
-   (좁은 화면에서 한 줄이 넘치면 그 줄 안에서 줄바꿈). 누르면 그 섹터 이름으로 검색한다(검색창에 친 것과 같음).
+/* 뉴스 페이지(/) 첫 화면: 검색창 바로 아래 #섹터 동그란 칩(민재 2026-12-19, 자리 옮김 2026-12-21).
+   최근 24시간 뉴스에 붙은 섹터만, 뉴스 많은 순으로 최대 9개를 가운데 정렬 한 줄로 놓는다(넘치면 다음 줄).
+   원래 검색창 위 마름모(1·2·3·2·1)였는데, 민재 2026-12-21: 위 칩과 검색창 아래 #전체 줄을 지우고 칩을 검색창 아래로.
+   순서: 제목 → 검색창 → #섹터 칩 → 최신 기사 5개(latest-news.js). 누르면 그 섹터 이름으로 검색한다(검색창에 친 것과 같음).
    데이터는 페이지가 이미 받는 뉴스(GaemiGTPNewsData, 저장소 파일)만 쓴다. 방송 페이지는 그대로. */
 (function () {
   'use strict';
   if (window.GaemiGTPPageMode !== 'news') return;
 
-  // 1·2·3·2·1 마름모, 모두 9개(민재 2026-12-19: 24개는 위아래가 잘리고 휴대폰에선 한 줄에 3~4개뿐이었다).
-  // 맨 위가 뉴스가 가장 많은 섹터, 그다음 많은 순으로 아래 줄을 채운다.
-  const ROWS = [1, 2, 3, 2, 1];
-  const MAX = ROWS.reduce((a, b) => a + b, 0); // 9
+  // 모두 9개(민재 2026-12-19). 왼쪽부터 뉴스가 가장 많은 섹터.
+  const MAX = 9;
   const DAY = 24 * 60 * 60 * 1000;
 
   function timeOf(item) {
@@ -44,20 +43,16 @@
       host = document.createElement('nav');
       host.className = 'gaemi-sector-chips';
       host.setAttribute('aria-label', '최근 24시간 뉴스가 나온 섹터');
-      center.prepend(host);
+      const search = center.querySelector('.gaemi-home-search');
+      if (search) search.after(host);
+      else center.prepend(host);
     }
     const labels = topSectors(window.GaemiGTPNewsData?.getItems?.() || []);
     const key = labels.join('|');
     if (key === lastKey && host.childElementCount) return;
     lastKey = key;
     host.hidden = labels.length === 0;
-    const rows = [];
-    let at = 0;
-    for (const size of ROWS) {
-      if (at >= labels.length) break;
-      rows.push(labels.slice(at, at + size));
-      at += size;
-    }
+    const rows = labels.length ? [labels] : [];
     host.replaceChildren(...rows.map(row => {
       const line = document.createElement('div');
       line.className = 'gaemi-sector-chips__row';
