@@ -157,7 +157,7 @@ test('embedded gaemiGTP market sidebar has no tabs; left widgets stack and resto
   // Removing 거래대금 returns its node home hidden; it is not re-added on refresh.
   dock.remove('trading-value');
   assert.equal(w.document.getElementById('marketRankingWidget').parentElement.id, 'marketRankingHome');
-  const saved = Object.fromEntries(['gaemiGTP_central_widget_dock_v1', 'gaemiGTP_widget_placements_v1', 'gaemiGTP_trading_value_widget_added_v1']
+  const saved = Object.fromEntries(['gaemiGTP_central_widget_dock_broadcast_v2', 'gaemiGTP_widget_placements_v1', 'gaemiGTP_trading_value_widget_added_v1']
     .map(key => [key, w.localStorage.getItem(key)]));
   const second = new JSDOM(html, { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
   for (const [key, value] of Object.entries(saved)) second.window.localStorage.setItem(key, value);
@@ -172,7 +172,7 @@ test('plugin widgets add to their designated slots without switching away from t
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /catalog\.js\?v=20261219-left-order-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261219-left-order-v1/);
-  assert.match(html, /widget-dock\.js\?v=20261220-center-drag-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261220-broadcast-side-order-v1/);
   assert.match(html, /widget-dock\.css\?v=20261220-center-drag-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
   const w = dom.window;
@@ -457,7 +457,7 @@ test('daily TradingView chart hides its top-left legend while preserving chart c
   assert.match(mount, /allow_symbol_change:\s*true/);
   assert.doesNotMatch(mount, /fetch\s*\(|\/market\/nas100-chart-quote/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /widget-dock\.js\?v=20261220-center-drag-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261220-broadcast-side-order-v1/);
 });
 
 
@@ -481,7 +481,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   assert.equal(firstDock.move('news-feed', 'left'), true);
   const savedPlacements = first.localStorage.getItem('gaemiGTP_widget_placements_v1');
   assert.equal(JSON.parse(savedPlacements)['news-feed'], 'left');
-  assert.deepEqual(JSON.parse(first.localStorage.getItem('gaemiGTP_central_widget_dock_v1')), ['trading-value', 'news-feed']);
+  assert.deepEqual(JSON.parse(first.localStorage.getItem('gaemiGTP_central_widget_dock_broadcast_v2')), ['trading-value', 'news-feed']);
   firstDom.window.close();
 
   // Simulate a partial/legacy save where the active-ID key is missing but the
@@ -509,7 +509,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   assert.match(marketSidebar, /const rankingVisible = /);
   assert.match(html, /market-sidebar\.css\?v=20261217-industry-navy-down-v1/);
   assert.match(html, /market-sidebar\.js\?v=20261220-fixed-treemap-v1/);
-  assert.match(html, /widget-dock\.js\?v=20261220-center-drag-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261220-broadcast-side-order-v1/);
   secondDom.window.close();
 });
 
@@ -696,7 +696,7 @@ test('news widget detail displays ticker-specific issue hashtags for analyst and
  
 test('manual SPY and DIA moves preserve actual panel order across reloads and quote updates', () => {
   const html = '<aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>';
-  const keys = ['gaemiGTP_central_widget_dock_v1','gaemiGTP_widget_placements_v1','gaemiGTP_trading_value_widget_added_v1'];
+  const keys = ['gaemiGTP_central_widget_dock_broadcast_v2','gaemiGTP_widget_placements_v1','gaemiGTP_trading_value_widget_added_v1'];
   const boot = saved => {
     const dom = new JSDOM(html, {url:'https://example.test/broadcast',runScripts:'outside-only'});
     const w = dom.window; w.setInterval=()=>0; w.fetch=async()=>({ok:false});
@@ -824,7 +824,7 @@ test('daily TradingView chart drags from its invisible top-left hotspot to the l
   dispatchPointer(w,w.document,'pointerup',500,520);
   assert.equal(card.style.getPropertyValue('--daily-chart-width'),'284px');
   assert.equal(card.style.getPropertyValue('--daily-chart-height'),'520px');
-  const saved=Object.fromEntries(['gaemiGTP_central_widget_dock_v1','gaemiGTP_widget_placements_v1','gaemiGTP_daily_chart_size_v2'].map(k=>[k,w.localStorage.getItem(k)]));
+  const saved=Object.fromEntries(['gaemiGTP_central_widget_dock_broadcast_v2','gaemiGTP_widget_placements_v1','gaemiGTP_daily_chart_size_v2'].map(k=>[k,w.localStorage.getItem(k)]));
   const next=boot(saved);
   const restored=next.w.document.querySelector('[data-central-widget-id="daily-chart"]');
   assert.equal(next.dock.getPlacement('daily-chart'),'left','the left-sidebar placement survives refresh');
@@ -1391,6 +1391,7 @@ test('market cards in both sidebars sit one per row, the US 2-year and 10-year y
 
 const NEWS_PAGE_HTML = '<aside id="leftSidebarHome"><div id="leftSidebarHomeDefault"><div class="left-sidebar-home__sections"></div></div></aside><aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>';
 const NEWS_PAGE_STATE_KEY = 'gaemiGTP_central_widget_dock_v1';
+const BROADCAST_STATE_KEY = 'gaemiGTP_central_widget_dock_broadcast_v2';
 const NEWS_OWN_STATE_KEY = 'gaemiGTP_central_widget_dock_news_v1';
 const NEWS_PAGE_PLACEMENT_KEY = 'gaemiGTP_widget_placements_v1';
 
@@ -1465,6 +1466,49 @@ test('dragging a broadcast card onto a center slot reorders it without opening C
   dom.window.close();
   reloaded.window.close();
   news.window.close();
+});
+
+test('a stale news tab cannot move broadcast schedule and trading-value to the top again', () => {
+  const left = ['nasdaq-cfd-chart', 'qqq', 'schedule'];
+  const right = ['dollar-index', 'us-2y', 'us-10y', 'news-feed', 'trading-value'];
+  const center = ['industry', 'gold', 'wti'];
+  const ids = [...left, ...center, ...right];
+  const positions = Object.fromEntries(ids.map(id => [id, left.includes(id) ? 'left' : right.includes(id) ? 'right' : 'center']));
+  const corrupted = ['schedule', 'trading-value', 'watchlist', ...ids.filter(id => !['schedule', 'trading-value'].includes(id))];
+  const oldTabWrite = JSON.stringify(corrupted);
+  const saved = { ...broadcastLayout, [NEWS_PAGE_STATE_KEY]: oldTabWrite,
+    [NEWS_PAGE_PLACEMENT_KEY]: JSON.stringify(positions) };
+  const row = (w, side) => Array.from(w.document.querySelector('[data-portable-widget-slot="' + side + '"]').children,
+    card => card.dataset.centralWidgetId);
+  const first = openNewsPageTest('https://example.test/broadcast', saved);
+  const w = first.window;
+  assert.deepEqual(row(w, 'left'), left);
+  assert.deepEqual(row(w, 'right'), right);
+  assert.deepEqual(Array.from(w.document.getElementById('centralWidgetDockBody').children, n => n.dataset.centralWidgetId), center);
+  const corrected = w.localStorage.getItem(BROADCAST_STATE_KEY);
+  assert.equal(w.localStorage.getItem(NEWS_PAGE_STATE_KEY), oldTabWrite);
+  first.window.close();
+
+  // Previous-version news tab writes the old list after the new broadcast initialized.
+  const second = openNewsPageTest('https://example.test/broadcast', { ...saved, [BROADCAST_STATE_KEY]: corrected,
+    [NEWS_PAGE_STATE_KEY]: JSON.stringify(['schedule', 'trading-value', 'watchlist']) });
+  assert.deepEqual(row(second.window, 'left'), left);
+  assert.deepEqual(row(second.window, 'right'), right);
+  second.window.close();
+
+  // Once migrated, an intentional schedule-first layout stays how it was saved.
+  const custom = ['schedule', ...ids.filter(id => id !== 'schedule')];
+  const third = openNewsPageTest('https://example.test/broadcast', { ...saved, [BROADCAST_STATE_KEY]: JSON.stringify(custom) });
+  assert.deepEqual(row(third.window, 'left'), ['schedule', 'nasdaq-cfd-chart', 'qqq']);
+  assert.deepEqual(row(third.window, 'right'), right);
+  third.window.close();
+
+  // Do not guess a different saved sidebar layout.
+  const other = openNewsPageTest('https://example.test/broadcast', { ...saved,
+    [NEWS_PAGE_STATE_KEY]: JSON.stringify(corrupted.filter(id => id !== 'news-feed')) });
+  assert.equal(row(other.window, 'left')[0], 'schedule');
+  assert.equal(row(other.window, 'right')[0], 'trading-value');
+  other.window.close();
 });
 
 test('news page (/) offers only the schedule, trading-value and watchlist widgets; /broadcast has no watchlist', () => {
@@ -1742,7 +1786,7 @@ test('news page (/) 일정 menu holds 주요일정 · 거래대금 · 관심종�
   assert.ok(!old.includes("GaemiGTPPageMode === 'news') return"));
   const schedule = readFileSync('frontend/widgets/schedule/schedule.css', 'utf8');
   assert.ok(!schedule.includes('[data-schedule-close] { display: none'));
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261220-center-drag-v1/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261220-broadcast-side-order-v1/);
 });
 
 test('news page (/) 거래대금 and 주요일정 work as before "위젯 모두 펼침": 20 rows + 더보기, and both 접기 buttons (민재 2026-12-19)', () => {
@@ -2006,7 +2050,7 @@ test('news page (/) has no center widget area: no center drop zone, center place
   assert.equal(broadcast.window.document.getElementById('mainContent').dataset.widgetDropZone, 'center');
   assert.equal(broadcast.window.GaemiGTPWidgetDock.getPlacement('qqq'), 'center');
   broadcast.window.close();
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261220-center-drag-v1/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261220-broadcast-side-order-v1/);
 });
 
 test('/broadcast: 주요일정·뉴스·거래대금 start folded on every load (민재 2026-12-19); the news page keeps its own list', () => {
@@ -2024,3 +2068,4 @@ test('/broadcast: 주요일정·뉴스·거래대금 start folded on every load 
   assert.match(src, /foldNewsWidgets\(onNewsPage\(\) \? FOLD_TOGGLES : BROADCAST_FOLD_TOGGLES\)/);
   dom.window.close();
 });
+

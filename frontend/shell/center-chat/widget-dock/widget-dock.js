@@ -2,7 +2,8 @@
 (function () {
   'use strict';
 
-  const STATE_KEY = 'gaemiGTP_central_widget_dock_v1';
+  const LEGACY_STATE_KEY = 'gaemiGTP_central_widget_dock_v1';
+  const BROADCAST_STATE_KEY = 'gaemiGTP_central_widget_dock_broadcast_v2';
   const NEWS_STATE_KEY = 'gaemiGTP_central_widget_dock_news_v1';
   const CENTER_MANUAL_KEY = 'gaemiGTP_broadcast_center_manual_v1';
   const PLACEMENT_KEY = 'gaemiGTP_widget_placements_v1';
@@ -487,27 +488,48 @@
   function root() { return document.getElementById('centralWidgetDock'); }
   function body() { return document.getElementById('centralWidgetDockBody'); }
 
-  function stateKey() { return onNewsPage() ? NEWS_STATE_KEY : STATE_KEY; }
+  function stateKey() { return onNewsPage() ? NEWS_STATE_KEY : BROADCAST_STATE_KEY; }
+
+  function recoverBroadcastSidebarOrder(saved, positions) {
+    // Older news tabs wrote the news list ahead of existing broadcast IDs.
+    // Recover only the reported arrangement: each sidebar has its original
+    // cards, but both shared widgets have been pushed to the first position.
+    // Anything else is an unverified layout; keep it exactly as stored.
+    const left = saved.filter(id => positions[id] === 'left');
+    const right = saved.filter(id => positions[id] === 'right');
+    const exactLeft = left.length === 3 && left[0] === 'schedule' &&
+      left.includes('qqq') && (left.includes('nasdaq-cfd-chart') || left.includes('nasdaq-chart'));
+    const exactRight = right.length === 5 && right[0] === 'trading-value' &&
+      ['dollar-index', 'us-2y', 'us-10y', 'news-feed'].every(id => right.includes(id));
+    const firstTwo = saved.filter(id => id !== 'watchlist').slice(0, 2);
+    if (!exactLeft || !exactRight || !firstTwo.includes('schedule') || !firstTwo.includes('trading-value')) return saved;
+    const recovered = saved.filter(id => id !== 'schedule' && id !== 'trading-value');
+    recovered.splice(recovered.indexOf('qqq') + 1, 0, 'schedule');
+    recovered.splice(recovered.indexOf('news-feed') + 1, 0, 'trading-value');
+    return recovered;
+  }
 
   function readState() {
     const saved = storedJson(stateKey());
     let sourceIds = saved;
     if (!Array.isArray(sourceIds)) {
-      const ownIds = Object.keys(readPlacements());
+      const ownPlacements = readPlacements();
+      const ownIds = Object.keys(ownPlacements);
       const savedNewsPlaces = onNewsPage() ? storedJson(NEWS_PLACEMENT_KEY) : null;
       if (onNewsPage() && savedNewsPlaces && typeof savedNewsPlaces === 'object' && !Array.isArray(savedNewsPlaces)) {
         // One-time migration: only IDs present in the news placement map belong
         // to news. Use the old list to retain their relative order, never membership.
-        const oldIds = storedJson(STATE_KEY);
+        const oldIds = storedJson(LEGACY_STATE_KEY);
         sourceIds = [...(Array.isArray(oldIds) ? oldIds.filter(id => ownIds.includes(id)) : []), ...ownIds];
       } else if (onNewsPage()) {
         // Older installs may have only the shared list, without any news placement.
-        const oldIds = storedJson(STATE_KEY);
+        const oldIds = storedJson(LEGACY_STATE_KEY);
         sourceIds = Array.isArray(oldIds) ? oldIds : NEWS_PAGE_ORDER;
       } else {
-        // A valid empty list deliberately hides all widgets; only missing state
-        // falls back to placements.
-        sourceIds = ownIds;
+        // Copy the old list once. An already-open older news tab can still
+        // write that old key, but can no longer affect the broadcast order.
+        const oldIds = storedJson(LEGACY_STATE_KEY);
+        sourceIds = Array.isArray(oldIds) ? recoverBroadcastSidebarOrder(oldIds, ownPlacements) : ownIds;
       }
     }
     return sourceIds
@@ -1476,8 +1498,8 @@
       } catch (_) {}
     }
     render();
-    if (onNewsPage() && !Array.isArray(storedJson(NEWS_STATE_KEY))) {
-      savePlacements();
+    if (!Array.isArray(storedJson(stateKey()))) {
+      if (onNewsPage()) savePlacements();
       saveState();
     }
     foldNewsWidgets(onNewsPage() ? FOLD_TOGGLES : BROADCAST_FOLD_TOGGLES);
@@ -1508,4 +1530,5 @@
     setChartSelection, renderInlineChart, isInlineChartActive, updateMarketQqqReason
   };
 }());
+
 

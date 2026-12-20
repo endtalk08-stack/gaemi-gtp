@@ -626,6 +626,13 @@ test('새 뉴스 자동 낭독 shows the newest 20 headlines one at a time, sile
   // Each headline shows 3 seconds, then the caption is down for 3 seconds; run those waits fast
   // and note what is on screen as each wait starts.
   const rotated = [];
+  async function waitForCaptionSteps(count) {
+    const deadline = Date.now() + 2000;
+    while (rotated.length < count && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    assert.ok(rotated.length >= count, 'caption rotation reached step ' + count);
+  }
   const originalSetTimeout = w.setTimeout.bind(w);
   w.setTimeout = (callback, ms, ...args) => {
     if (ms !== 3000) return originalSetTimeout(callback, ms, ...args);
@@ -655,7 +662,7 @@ test('새 뉴스 자동 낭독 shows the newest 20 headlines one at a time, sile
   root.querySelector('[data-gnw-settings-toggle]').click();
   assert.equal(root.querySelector('[data-gnw-mode]').value, 'live');
   root.querySelector('[data-gnw-broadcast]').click();
-  await new Promise(resolve => setTimeout(resolve, 400));
+  await waitForCaptionSteps(43);
 
   assert.equal(calls.length, 0, 'the rotation is silent');
   assert.equal(w.document.querySelector('[data-gnw-onair-character].is-visible'), null, 'no 개미롱 while rotating');
@@ -677,7 +684,7 @@ test('새 뉴스 자동 낭독 shows the newest 20 headlines one at a time, sile
   assert.equal(text(), '헤드라인 새');
 
   holdReading();
-  await new Promise(resolve => setTimeout(resolve, 30));
+  await waitForCaptionSteps(duringReading + 3);
   assert.equal(rotated[duringReading], '헤드라인 새', 'the rotation starts again from the newest');
   assert.equal(rotated[duringReading + 1], '(none)', 'it goes down for 3 seconds');
   assert.equal(rotated[duringReading + 2], '헤드라인 1');
