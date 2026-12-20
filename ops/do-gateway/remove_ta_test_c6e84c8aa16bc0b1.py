@@ -37,10 +37,12 @@ def active():
 def quiet_window(min_seconds):
     if active() != "inactive":
         return False
-    next_fire = run_cmd(["systemctl", "show", "-p", "NextElapseUSecRealtime", "--value", TIMER])
-    if not next_fire or next_fire == "n/a":
+    timers = run_cmd(["env", "LC_ALL=C", "systemctl", "list-timers", "--all", "--no-legend", "--no-pager", TIMER])
+    fields = timers.split()
+    # list-timers converts even OnUnitActiveSec (monotonic) timers to the next wall time.
+    if len(fields) < 6 or fields[-2] != TIMER or len(fields[0]) != 3 or fields[1].count("-") != 2:
         return False
-    when = int(run_cmd(["date", "-d", next_fire, "+%s"]))
+    when = int(run_cmd(["date", "-d", " ".join(fields[:4]), "+%s"]))
     return when - time.time() >= min_seconds
 
 
