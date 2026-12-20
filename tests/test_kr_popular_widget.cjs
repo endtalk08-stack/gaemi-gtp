@@ -30,7 +30,9 @@ test('PR demo has 10 rows and clearly marks test data', async () => {
     assert.equal(mount.querySelectorAll('li').length,10);
     assert.match(mount.textContent,/테스트 데이터/);
     assert.match(mount.textContent,/61,000원/);
-    assert.match(mount.querySelector('.kr-popular__row:first-child .kr-popular__issue').textContent, /예시 · 반도체 투자 계획/);
+    const issue = mount.querySelector('.kr-popular__row:first-child > .kr-popular__issue');
+    assert.ok(issue, 'the keyword owns the whole row, not the stock name column');
+    assert.match(issue.textContent, /가동 시점도 함께 공개$/);
     assert.equal(mount.querySelector('.kr-popular__row:nth-child(2) .kr-popular__issue').hidden, true);
     assert.doesNotMatch(mount.textContent,/뉴스|더보기/);
   } finally { w.close(); }

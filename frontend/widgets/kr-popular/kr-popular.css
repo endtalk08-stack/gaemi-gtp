@@ -4,7 +4,16 @@
 .kr-popular__note { color: var(--gtp-muted); font-size: 11px; white-space: nowrap; }
 .gtv.kr-popular #krPopularRows { list-style: none; margin: 0; overscroll-behavior: contain; }
 .gtv.kr-popular #krPopularRows[hidden] { display: none; }
-.gtv.kr-popular #krPopularRows > .market-stock-row { cursor: default; }
+.gtv.kr-popular #krPopularRows > .market-stock-row {
+  cursor: default; grid-template-columns: 22px 20px minmax(0, 1fr);
+  padding-inline: 8px; column-gap: 6px; row-gap: 2px;
+}
+.gtv.kr-popular #krPopularRows > .market-stock-row::after { content: none; display: none; }
+.gtv.kr-popular #krPopularRows .kr-popular__issue {
+  grid-column: 1 / -1; min-width: 0; max-width: none;
+  white-space: normal; overflow: visible; overflow-wrap: anywhere; text-overflow: clip;
+}
+.gtv.kr-popular #krPopularRows .kr-popular__issue[hidden] { display: none; }
 .kr-popular .market-stock-logo { background: #d3d7de; }
 .kr-popular__headline {
   min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) max-content;
@@ -26,8 +35,7 @@
 @container kr-popular (max-width: 315px) {
   .gtv.kr-popular #krPopularRows > .market-stock-row {
     grid-template-columns: 20px 18px minmax(0, 1fr);
-    padding-inline: 8px; column-gap: 5px;
+    padding-inline: 6px; column-gap: 5px;
   }
-  .gtv.kr-popular #krPopularRows > .market-stock-row::after { display: none; }
   .kr-popular__headline { column-gap: 6px; }
 }

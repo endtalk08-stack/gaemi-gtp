@@ -56,10 +56,10 @@
       const headline = document.createElement('span');
       headline.className = 'kr-popular__headline';
       headline.append(name, quote);
-      const issue = label('market-stock-issue kr-popular__issue', preview && item.rank === 1 ? '예시 · 반도체 투자 계획' : '');
+      const issue = label('market-stock-issue kr-popular__issue', preview && item.rank === 1 ? '예시 · 반도체 설비 투자 확대와 차세대 메모리 생산 계획 발표, 주요 협력사 공급 일정과 신규 생산라인 가동 시점도 함께 공개' : '');
       issue.hidden = !issue.textContent;
-      content.append(headline, issue);
-      row.append(label('market-stock-rank', String(item.rank).padStart(2, '0')), logo, content);
+      content.append(headline);
+      row.append(label('market-stock-rank', String(item.rank).padStart(2, '0')), logo, content, issue);
       out.append(row);
     }
     const rankAt = data?.rank_as_of;
