@@ -6,6 +6,8 @@
   let industryMapNewsResizeObserver = null;
   let industryTreemapResizeObserver = null;
   let industryTreemapWidth = 0;
+  let mobileSemiconductorExpanded = false;
+  const MOBILE_SEMICONDUCTOR_TILES = 4;
 
   // The ranking API already registers source ticker/name pairs into Neon.
   // Key the mark only by the returned ticker, never by a handwritten name map.
@@ -932,6 +934,28 @@
           row.classList.add('industry-map-row-has-news');
         }
         row.append(heading, stocks);
+        if (sector.key === 'theme_semiconductors') {
+          row.classList.add('industry-map-mobile-semiconductors');
+          if (ranked.length > MOBILE_SEMICONDUCTOR_TILES) {
+            const more = document.createElement('button');
+            more.type = 'button';
+            more.className = 'industry-map-mobile-semiconductor-toggle';
+            stocks.id = 'industryMobileSemiconductorStocks';
+            more.setAttribute('aria-controls', stocks.id);
+            const syncMore = () => {
+              row.classList.toggle('industry-map-mobile-semiconductors-expanded', mobileSemiconductorExpanded);
+              more.setAttribute('aria-expanded', String(mobileSemiconductorExpanded));
+              more.textContent = mobileSemiconductorExpanded
+                ? '접기' : '더 보기 +' + (ranked.length - MOBILE_SEMICONDUCTOR_TILES);
+            };
+            more.addEventListener('click', () => {
+              mobileSemiconductorExpanded = !mobileSemiconductorExpanded;
+              syncMore();
+            });
+            syncMore();
+            row.appendChild(more);
+          }
+        }
         list.appendChild(row);
       });
 

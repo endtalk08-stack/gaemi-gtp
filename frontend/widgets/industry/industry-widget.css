@@ -431,3 +431,55 @@
   transform: none !important;
   line-height: 1.05 !important;
 }
+
+/* The mobile semiconductor preview uses the existing stock tiles and palette. */
+#marketIndustryMap .industry-map-mobile-semiconductor-toggle {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  #marketIndustryMap.industry-map-list .industry-map-mobile-semiconductors:not(.industry-map-mobile-semiconductors-expanded) .industry-map-stocks {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: minmax(56px, auto);
+  }
+  #marketIndustryMap.industry-map-list .industry-map-mobile-semiconductors:not(.industry-map-mobile-semiconductors-expanded) .industry-map-stocks > :nth-child(n+5),
+  #marketIndustryMap.industry-map-list .industry-map-mobile-semiconductors:not(.industry-map-mobile-semiconductors-expanded) .industry-map-stock-issue {
+    display: none;
+  }
+  #marketIndustryMap.industry-map-list .industry-map-mobile-semiconductors:not(.industry-map-mobile-semiconductors-expanded) .industry-map-stocks > .industry-map-empty {
+    grid-column: 1 / -1;
+  }
+  #marketIndustryMap.industry-map-list .industry-map-mobile-semiconductors:not(.industry-map-mobile-semiconductors-expanded) .industry-map-stock {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 16px 18px;
+    justify-items: center;
+    column-gap: 0;
+    padding: 4px 2px;
+    min-height: 56px;
+  }
+  #marketIndustryMap.industry-map-list .industry-map-mobile-semiconductors:not(.industry-map-mobile-semiconductors-expanded) .industry-map-stock-name {
+    grid-column: 1;
+    grid-row: 1;
+    text-align: center;
+    white-space: nowrap;
+    font-size: 12px;
+    line-height: 16px;
+  }
+  #marketIndustryMap.industry-map-list .industry-map-mobile-semiconductors:not(.industry-map-mobile-semiconductors-expanded) .industry-map-stock-change {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: center;
+    font-size: 14px;
+    line-height: 18px;
+  }
+  #marketIndustryMap .industry-map-mobile-semiconductor-toggle {
+    display: block;
+    grid-column: 1 / -1;
+    justify-self: end;
+    min-height: 44px;
+    padding: 0 12px;
+    color: #b6b6b6;
+    font-size: 12px;
+    touch-action: pan-y;
+  }
+}
