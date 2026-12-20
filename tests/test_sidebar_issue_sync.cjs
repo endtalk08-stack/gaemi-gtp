@@ -707,13 +707,25 @@ test('central broadcast fits all treemap sectors and reserves the caption lane o
     assert.ok(height + 74 + 211 <= app.window.innerHeight);
     return height;
   }
+  const topology = () => treemapBlocks(app).map(row => [row.dataset.industrySectorKey, row.style.left, row.style.width,
+    row.children[1].children.map(tile => [tile.dataset.industrySymbol, tile.style.left, tile.style.width])]);
+  const nvidiaTop = () => {
+    const semi = treemapBlocks(app).find(row => row.dataset.industrySectorKey === 'theme_semiconductors');
+    return parseInt(semi.style.top,10) + parseInt(semi.children[1].children.find(t=>t.dataset.industrySymbol==='NVDA').style.top,10);
+  };
   const large = check();
+  const layout = topology(), nvLarge = nvidiaTop();
   app.window.innerHeight = 900;
   app.window.dispatchEvent({ type: 'resize' });
   assert.ok(check() < large);
+  assert.deepEqual(topology(), layout);
+  assert.ok(nvidiaTop() <= nvLarge);
   app.window.GaemiGTPPageMode = 'news';
   app.window.dispatchEvent({ type: 'resize' });
-  assert.equal(app.industryMap.style.height, Math.round(1896 * 662 / 1156) + 'px');
+  const natural = Math.round(1896 * 662 / 1156);
+  assert.equal(app.industryMap.style.height, natural + 'px');
+  assert.deepEqual(topology(), layout, 'fitting height must not rearrange sector or stock columns');
+  assert.ok(Math.abs(nvidiaTop() * large / natural - nvLarge) <= 5, 'Nvidia stays in the same vertical slot');
 });
 
 test('industry treemap keeps every tile in place when live quotes cross', async () => {
@@ -767,6 +779,11 @@ test('mobile semiconductor strip keeps the original stock order and can show or 
   assert.ok(!other.classList.contains('industry-map-mobile-semiconductors'));
   assert.deepEqual(semis.children[1].children.slice(0, 4).map(tile => tile.dataset.industrySymbol),
     ['NVDA', 'MU', 'SNDK', 'AMD']);
+  const tracks = semis.style['--industry-mobile-semi-columns'];
+  const weights = Array.from(tracks.matchAll(/([\d.]+)fr/g), m => Number(m[1]));
+  assert.equal(weights.length, 4);
+  assert.ok(weights[0] > weights[1] && weights[1] > weights[3] && weights[3] > weights[2]);
+  assert.equal(other.style['--industry-mobile-semi-columns'], undefined);
   const more = semis.querySelector('.industry-map-mobile-semiconductor-toggle');
   assert.equal(more.textContent, '더 보기 +8');
   more.click();
@@ -1260,7 +1277,7 @@ test('wide industry map puts the sector tile in the middle column, two stocks on
   assert.ok(!/color|font|background|padding|min-height/.test(rules.replace(/\/\*[\s\S]*?\*\//g, '')));
   // The stock order and the keyword-line rows are unchanged: four stock columns on wide maps.
   assert.ok(sidebarSource.includes("const columns = (list.getBoundingClientRect?.().width || 0) >= 700 ? 4 : 3;"));
-  assert.ok(fs.readFileSync('frontend/index.html', 'utf8').includes('widgets/industry/industry-widget.css?v=20261220-broadcast-fit-v1'));
+  assert.ok(fs.readFileSync('frontend/index.html', 'utf8').includes('widgets/industry/industry-widget.css?v=20261220-fixed-treemap-v1'));
 });
 
 
@@ -1268,7 +1285,7 @@ test('market-cap treemap fills the outer right and bottom edges while preserving
   const source = fs.readFileSync('frontend/shell/left-market-sidebar/market-sidebar.js', 'utf8');
   assert.match(source, /const blockW = right - left - \(right < width \? 3 : 0\);/);
   assert.match(source, /const blockH = bottom - top - \(bottom < height \? 3 : 0\);/);
-  assert.match(source, /squarify\(ranked\.map\(stock => \(\{ stock, value: capOf\(stock\) \}\)\), 0, 0, blockW, areaH\)/);
+  assert.match(source, /squarify\(ranked\.map\(stock => \(\{ stock, value: capOf\(stock\) \}\)\), 0, 0, blockW, referenceAreaH\)/);
   assert.match(source, /cellRight - x0 - \(cellRight < blockW \? 1 : 0\)/);
   assert.match(source, /cellBottom - y0 - \(cellBottom < areaH \? 1 : 0\)/);
 });
