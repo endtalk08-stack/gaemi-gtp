@@ -1,4 +1,4 @@
-# 국내 인기조회 TOP 10 preview
+# 개미인기종목 preview
 
 - Broadcast catalogue only, never auto-add on the normal broadcast host. Preview sample: `/broadcast?kr-rank-demo=1` on the Pages PR alias. No live data in the sample.
 - Provider: read-only `ka00198` (recent 1 minute) once, request current KRW price and change for the returned symbols in one `ka10095` batch. Do not use the ranking response's historical quote.

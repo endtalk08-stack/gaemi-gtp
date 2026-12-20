@@ -34,7 +34,7 @@
     ).sort((a, b) => a.rank - b.rank);
     for (const item of rows) {
       const row = document.createElement('li');
-      row.className = 'kr-popular__row';
+      row.className = 'market-stock-row kr-popular__row';
       const name = label('market-stock-name', item.name);
       name.title = item.name;
       const rate = item.change_pct;
@@ -45,7 +45,16 @@
       if (item.quote_at && Number.isFinite(Date.parse(item.quote_at))) {
         price.title = '시세 기준 ' + stamp.format(new Date(item.quote_at));
       }
-      row.append(label('market-stock-rank', String(item.rank)), name, price, change);
+      const logo = label('market-stock-logo', '');
+      logo.setAttribute('aria-hidden', 'true');
+      logo.append(label('market-stock-logo-fallback', [...item.name.trim()].slice(0, 2).join('')));
+      const content = document.createElement('div');
+      content.className = 'market-stock-content market-stock-oneline';
+      const quote = document.createElement('span');
+      quote.className = 'kr-popular__quote';
+      quote.append(price, change);
+      content.append(name, quote);
+      row.append(label('market-stock-rank', String(item.rank).padStart(2, '0')), logo, content);
       out.append(row);
     }
     const rankAt = data?.rank_as_of;
@@ -56,7 +65,7 @@
     if (error && rows.length) notes.push('업데이트 지연 · 이전 데이터');
     else if (!rows.length) notes.push(error ? '아직 키움 데이터를 받지 못했어요.' : '불러오는 중…');
     message.textContent = notes.join(' · ');
-    message.hidden = !notes.length;
+    message.hidden = !notes.length || active.classList.contains('is-folded');
   }
   async function load(myGeneration, signal) {
     if (myGeneration !== generation || signal.aborted || !visible(active)) return;
@@ -84,8 +93,24 @@
     if (!active.querySelector('.kr-popular__rows')) {
       active.className = 'gtv kr-popular';
       active.innerHTML = '<div class="gtv-head" data-widget-drag-handle="kr-popular">' +
-        '<span class="gtv-head__title">국내 인기조회 TOP 10</span><span class="kr-popular__note"></span></div>' +
-        '<p class="kr-popular__message" role="status"></p><ol class="kr-popular__rows"></ol>';
+        '<span class="gtv-head__title">개미인기종목</span><span class="kr-popular__note"></span>' +
+        '<button type="button" class="gtv-head__button" data-kr-popular-toggle aria-expanded="true" aria-controls="krPopularRows" aria-label="개미인기종목 접기" title="접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>' +
+        '<button type="button" class="gtv-head__button" data-kr-popular-close aria-label="개미인기종목 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div>' +
+        '<p class="kr-popular__message" role="status"></p><ol id="krPopularRows" class="kr-popular__rows"></ol>';
+      active.querySelector('[data-kr-popular-close]').addEventListener('click', () => {
+        window.GaemiGTPWidgetDock?.remove?.('kr-popular');
+      });
+      active.querySelector('[data-kr-popular-toggle]').addEventListener('click', event => {
+        const toggle = event.currentTarget;
+        const widget = toggle.closest('[data-kr-popular-target]');
+        const folded = widget.classList.toggle('is-folded');
+        toggle.setAttribute('aria-expanded', String(!folded));
+        toggle.setAttribute('aria-label', '개미인기종목 ' + (folded ? '펼치기' : '접기'));
+        toggle.title = folded ? '펼치기' : '접기';
+        widget.querySelector('.kr-popular__rows').hidden = folded;
+        const msg = widget.querySelector('.kr-popular__message');
+        msg.hidden = folded || !msg.textContent;
+      });
       paint(last, false);
     }
     if (document.hidden) return;
