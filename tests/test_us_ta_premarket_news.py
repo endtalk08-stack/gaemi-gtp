@@ -64,21 +64,20 @@ class TextTest(unittest.TestCase):
 
     def test_owner_template(self):
         self.assertEqual(job.sentence("앤트로픽", ANT, {"rtc": 160.2, "rchp": 3.31}),
-                         "장전 개미 인기종목, 앤트로픽, 트레이딩뷰 테크니컬즈 일봉 기술적 신호는 '스트롱 바이'다. "
-                         "바이 7개, 뉴트럴 6개, 셀 0개다. RSI 78이고, 20일 이동평균선보다 36% 위에 있으며 "
-                         "현재가는 160.20달러로 3.3% 상승중이다.")
+                         "장전 개미 인기종목 앤트로픽의 일봉 기술적 신호는 스트롱 바이다. 바이 7개, 뉴트럴 6개, 셀 0개다. "
+                         "RSI 78이고, 20일 이동평균선보다 36% 위에 있다.")
 
-    def test_missing_parts_are_dropped(self):
-        self.assertTrue(job.sentence("앤트로픽", ANT, {}).endswith("RSI 78이고, 20일 이동평균선보다 36% 위에 있다."))
-        no_sma = dict(ANT, SMA20=None)
-        self.assertTrue(job.sentence("앤트로픽", no_sma, {"rtc": 150.0, "rchp": -3.3}).endswith(
-            "RSI 78이고, 현재가는 150.00달러로 3.3% 하락중이다."))
-        self.assertTrue(job.sentence("애플", {"Recommend.All": -0.07, "RSI": 45.4}, {}).endswith("RSI 45이다."))
-        self.assertIsNone(job.sentence("애플", {"RSI": 45.4}, {}))
+    def test_missing_parts_and_endings(self):
+        self.assertTrue(job.sentence("앤트로픽", dict(ANT, SMA20=None)).endswith("셀 0개다. RSI 78이다."))
+        self.assertTrue(job.sentence("앤트로픽", dict(ANT, RSI=None)).endswith("셀 0개다. 20일 이동평균선보다 36% 위에 있다."))
+        self.assertIsNone(job.sentence("애플", {"RSI": 45.4}))
+        self.assertIn("신호는 뉴트럴이다.", job.sentence("애플", {"Recommend.All": -0.07, "RSI": 45.4}))
+        self.assertIn("신호는 셀이다.", job.sentence("애플", {"Recommend.All": -0.3}))
         below = {"Recommend.All": -0.0667, "RSI": 45.36, "SMA20": 344.898, "close": 337.76}
-        self.assertIn("20일 이동평균선보다 2% 아래에 있다.", job.sentence("애플", below, {}))
-        for word in ("종합 점수", "전날보다", "강력"):
-            self.assertNotIn(word, job.sentence("앤트로픽", ANT, {"rtc": 160.2, "rchp": 3.31}))
+        self.assertTrue(job.sentence("애플", below).endswith("RSI 45이고, 20일 이동평균선보다 2% 아래에 있다."))
+        text = job.sentence("앤트로픽", ANT, {"rtc": 160.2, "rchp": 3.31})
+        for word in ("종합 점수", "전날보다", "현재가", "트레이딩뷰", "테크니컬즈", "'"):
+            self.assertNotIn(word, text)
 
     def test_signal_words_as_on_tradingview(self):
         self.assertEqual([job.signal(x) for x in (0.6, 0.5, 0.1, 0.02, -0.1, -0.5, -0.6)],
@@ -102,7 +101,7 @@ class RunTest(unittest.TestCase):
                                  stocks=STOCKS)["status"], "done")
         rows = job.read_state(self.state)["rows"]
         self.assertEqual({r["category"] for r in rows}, {"기술적"})
-        self.assertTrue(rows[0]["title"].startswith("장전 개미 인기종목, 앤트로픽, 트레이딩뷰 테크니컬즈 일봉"))
+        self.assertTrue(rows[0]["title"].startswith("장전 개미 인기종목 앤트로픽의 일봉 기술적 신호는 스트롱 바이다."))
         self.assertEqual(rows[0]["keyword"], "장전 스트롱 바이")
         self.assertEqual(rows[1]["tickers"], ["NVDA"])
         self.assertEqual({r["source"] for r in rows}, {"개미지티피"})

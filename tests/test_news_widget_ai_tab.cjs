@@ -361,7 +361,7 @@ test('a big one-line headline caption shows only while each article is read alou
   w.GaemiGTPUsNewsAi.newsItems = () => [];
   w.GaemiGTPUsMacroNews.newsItems = () => [
     { id: 'own:caption-premarket', category: '기술적', source: '개미지티피',
-      title: "장전 개미 인기종목, 엔비디아, 트레이딩뷰 테크니컬즈 일봉 기술적 신호는 '스트롱 바이'다.",
+      title: '장전 개미 인기종목 엔비디아의 일봉 기술적 신호는 스트롱 바이다.',
       summary: '', tickers: ['NVDA'], issues: ['기술적 신호 스트롱 바이'], keyword: '장전 스트롱 바이',
       published_at: '2026-12-06T05:40:00Z' },
     { id: 'own:caption-earnings', category: '실적', source: '개미지티피', title: '엔비디아 실적',
