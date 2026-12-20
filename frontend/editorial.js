@@ -1,7 +1,34 @@
 (() => {
 'use strict';
-const $=id=>document.getElementById(id), endpoint='/admin/news', relay=window.GaemiGTPEditorialRelay;
-let widgetReady=false, remoteRunning=false, remotePending=false;
+const $=id=>document.getElementById(id), endpoint='/admin/news';
+const demo=new URLSearchParams(location.search).get('editorial-demo')==='1'&&(
+ ['localhost','127.0.0.1'].includes(location.hostname)||/^pr-\d+\.gaemigtp-main\.pages\.dev$/.test(location.hostname));
+const layoutKey='gaemiGTP_editorial_layout_v1';
+let widgetReady=false;
+function demoArticle(){
+ const at=new Date(Math.floor(Date.now()/3600000)*3600000).toISOString();
+ return {id:'editorial-demo-sample',title:'편집국 낭독용 예시 기사',summary:'이 문장은 편집국에서만 재생되는 예시입니다.',
+  body:'이 문장은 편집국에서만 재생되는 예시입니다.',keyword:'편집국 독립 재생 예시',
+  category:'시장',source:'개미지티피',published_at:at,tickers:[]};
+}
+function setSide(side,open,persist=true){
+ const panel=$('desk-'+side),toggle=$('toggle-'+side);
+ panel.hidden=!open;$('desk').classList.toggle('is-'+side+'-open',open);
+ toggle.setAttribute('aria-expanded',String(open));
+ toggle.textContent=(side==='left'?'왼쪽':'오른쪽')+(open?' 접기':' 열기');
+ if(persist)try{localStorage.setItem(layoutKey,JSON.stringify({left:!$('desk-left').hidden,right:!$('desk-right').hidden}));}catch(_){}
+}
+function setupLayout(){
+ let state={};
+ try{state=JSON.parse(localStorage.getItem(layoutKey)||'{}')||{};}catch(_){}
+ for(const side of ['left','right']){
+  const btn=$('toggle-'+side);btn.disabled=false;
+  setSide(side,state[side]===true,false);
+  btn.onclick=()=>setSide(side,$('desk-'+side).hidden);
+ }
+ $('desk-show-news').onclick=()=> $('desk-center').querySelector('[data-gnw-broadcast]')?.focus();
+ $('desk-show-drafts').onclick=()=>{setSide('right',true);$('search').focus();};
+}
 const errors={editor_access_required:'권한이 없어요. 기존 Cloudflare 로그인에서 관리자 계정으로 접속해 주세요.',editor_storage_unavailable:'기사 저장소에 연결할 수 없어요.',stale_story:'다른 창에서 기사가 바뀌었어요. 목록을 새로고침하세요.',not_found:'기사를 찾을 수 없어요. 자동 기사 목록에서 만료됐을 수 있어요.',title_required:'제목을 입력해 주세요.',invalid_source:'출처 링크는 https://로 입력해 주세요.',invalid_photo:'사진을 다시 선택해 주세요.',invalid_request:'요청이 너무 크거나 올바르지 않아요.'};
 const states={draft:'초안',published:'공개',hidden:'숨김'};
 let rows=[],current=null,filter='draft',photo64='',changed=false,busy=false,photoSession=0;
@@ -10,9 +37,9 @@ function note(s,error=false){
  if($('edit-dialog').open)$('edit-status').textContent=s;
 }
 async function api(body){
- if(relay?.demo){
+ if(demo){
   if(body)throw Error('preview_only');
-  const item=relay.demoArticle();
+  const item=demoArticle();
   return {ok:true,sources:{news:true,market:true},categories:['종목','시장','속보'],items:[{...item,id:adminKey(item),type:'auto',status:'published'}]};
  }
  const response=await fetch(endpoint,body?{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
@@ -57,34 +84,18 @@ const fromWidget=item=>rows.find(row=>row.id===adminKey(item));
 function startWidget(){
  if(widgetReady)return;
  widgetReady=true;
- relay?.enableAdmin();
+ setupLayout();
  const w=window.GaemiGTPNewsWidget;
- $('open-broadcast').href=relay?.broadcastUrl() || '/broadcast?editorial-control=1';
- $('open-broadcast').hidden=false;
- relay?.subscribe?.(result=>{
-   if(typeof result.running==='boolean')remoteRunning=result.running;
-   w.refreshEditorialControls();
- });
  w.configureEditorial({
    canEdit:item=>Boolean(fromWidget(item)),
    edit:item=>{const row=fromWidget(item);if(row&&allowLeave())openEditor(row);},
    newArticle:()=>{if(allowLeave())makeNew();},
-   isRunning:()=>remoteRunning,isPending:()=>remotePending,
-   async toggle(command) {
-     if(remotePending)return;
-     if(!relay){note('이 브라우저에서는 방송 탭 연결을 사용할 수 없어요.',true);return;}
-     if(relay.demo && !command.story && !remoteRunning) {
-       const sample=relay.demoArticle();command={...command,story:{id:sample.id,published_at:sample.published_at}};
-     }
-     remotePending=true;w.refreshEditorialControls();
-     try{
-       const result=await relay.command(command);
-       if(typeof result.running==='boolean')remoteRunning=result.running;
-       note(relay.describe(result),!result.ok);
-     } finally {remotePending=false;w.refreshEditorialControls();}
+   onPlayback:code=>{
+    const lines={speaking:'편집국에서 낭독 중이에요. 방송 탭과는 별개예요.',finished:'편집국 낭독을 마쳤어요.',stopped:'편집국 낭독을 멈췄어요.',no_story:'먼저 읽을 기사를 선택해 주세요.',playback_failed:'편집국에서 음성을 재생하지 못했어요.'};
+    if(lines[code])note(lines[code],code==='playback_failed'||code==='no_story');
    }
  });
- if(relay?.demo)w.setItems([relay.demoArticle()]);
+ if(demo)w.setItems([demoArticle()]);
  else w.mount();
 }
 async function load(keep=true){
@@ -94,7 +105,7 @@ async function load(keep=true){
  const old=keep&&current?.id?rows.find(r=>r.id===current.id):null;
  if($('edit-dialog').open&&old)select(old);else drawRows();
  startWidget();
- if(relay?.demo){note('미리보기 · 예시 기사만 표시돼요. 실제 기사에는 저장하거나 발행하지 않아요.');return;}
+ if(demo){note('미리보기 · 예시 기사만 표시돼요. 실제 기사에는 저장하거나 발행하지 않아요.');return;}
  note(!data.sources.news||!data.sources.market?'일부 자동 기사 목록을 불러오지 못했어요. 내 기사는 관리할 수 있어요.':'준비됐어요. 저장한 초안은 자동으로 발행되지 않아요.');
 }
 function payload(action){return {action,id:current.id,rev:current.rev||'',title:$('title').value,body:$('body').value,keyword:$('keyword').value,

@@ -430,19 +430,7 @@
   <script src="widgets/analysis-section/analysis-section.js?v=20261006-news-cancel-v1"></script>
   <script src="shell/left-plugin-sidebar/plugin-sidebar.js?v=20261219-left-order-v1"></script>
   <script src="widgets/news/news-data.js?v=20261214-live-chat-v1"></script>
-  <script src="widgets/news/news-widget.js?v=20261220-editorial-relay-v1"></script>
-  <script data-editorial-broadcast-loader>
-    if (/^\/broadcast(?:\.html)?\/?$/.test(location.pathname) &&
-        new URLSearchParams(location.search).get('editorial-control') === '1') {
-      const style = document.createElement('link');
-      style.rel = 'stylesheet';
-      style.href = '/editorial-broadcast-control.css?v=1';
-      document.head.appendChild(style);
-      const script = document.createElement('script');
-      script.src = '/editorial-broadcast-control.js?v=1';
-      document.head.appendChild(script);
-    }
-  </script>
+  <script src="widgets/news/news-widget.js?v=20261220-editorial-workspace-v1"></script>
   <script src="widgets/industry/industry-widget.js?v=20261125-widget-drag-v2"></script>
   <script src="widgets/trading-value/trading-value-widget.js?v=20261216-keyword-marquee-v1"></script>
   <script src="widgets/watchlist/watchlist.js?v=20261219-left-order-v1"></script>
