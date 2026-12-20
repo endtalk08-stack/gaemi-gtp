@@ -64,19 +64,22 @@ class TextTest(unittest.TestCase):
 
     def test_owner_template(self):
         self.assertEqual(job.sentence("앤트로픽", ANT, {"rtc": 160.2, "rchp": 3.31}),
-                         "장전 개미 인기종목 앤트로픽의 일봉 기술적 신호는 스트롱 바이다. 바이 7개, 뉴트럴 6개, 셀 0개다. "
-                         "RSI 78이고, 20일 이동평균선보다 36% 위에 있다.")
+                         "장전 개미 인기종목 앤트로픽의 일봉 기술적 신호는 스트롱 바이다. "
+                         "트레이딩뷰 자료에 따르면 바이 7개, 뉴트럴 6개, 셀 0개다. "
+                         "RSI 78이고, 20일 이동평균선보다 36% 위에 있다. 종합 점수는 0.57이다.")
 
     def test_missing_parts_and_endings(self):
-        self.assertTrue(job.sentence("앤트로픽", dict(ANT, SMA20=None)).endswith("셀 0개다. RSI 78이다."))
-        self.assertTrue(job.sentence("앤트로픽", dict(ANT, RSI=None)).endswith("셀 0개다. 20일 이동평균선보다 36% 위에 있다."))
+        self.assertTrue(job.sentence("앤트로픽", dict(ANT, SMA20=None)).endswith("셀 0개다. RSI 78이다. 종합 점수는 0.57이다."))
+        self.assertTrue(job.sentence("앤트로픽", dict(ANT, RSI=None)).endswith("셀 0개다. 20일 이동평균선보다 36% 위에 있다. 종합 점수는 0.57이다."))
         self.assertIsNone(job.sentence("애플", {"RSI": 45.4}))
         self.assertIn("신호는 뉴트럴이다.", job.sentence("애플", {"Recommend.All": -0.07, "RSI": 45.4}))
         self.assertIn("신호는 셀이다.", job.sentence("애플", {"Recommend.All": -0.3}))
         below = {"Recommend.All": -0.0667, "RSI": 45.36, "SMA20": 344.898, "close": 337.76}
-        self.assertTrue(job.sentence("애플", below).endswith("RSI 45이고, 20일 이동평균선보다 2% 아래에 있다."))
+        self.assertTrue(job.sentence("애플", below).endswith("RSI 45이고, 20일 이동평균선보다 2% 아래에 있다. 종합 점수는 -0.07이다."))
         text = job.sentence("앤트로픽", ANT, {"rtc": 160.2, "rchp": 3.31})
-        for word in ("종합 점수", "전날보다", "현재가", "트레이딩뷰", "테크니컬즈", "'"):
+        self.assertTrue(job.sentence("애플", {"Recommend.All": 0.07}).endswith("종합 점수는 0.07이다."))
+        self.assertTrue(job.sentence("애플", {"Recommend.All": -0.001}).endswith("종합 점수는 0.00이다."))
+        for word in ("전날보다", "현재가", "테크니컬즈", "'"):
             self.assertNotIn(word, text)
 
     def test_signal_words_as_on_tradingview(self):
