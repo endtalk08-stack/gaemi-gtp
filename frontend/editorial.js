@@ -126,7 +126,7 @@ async function load(keep=true){
  if($('edit-dialog').open&&old)select(old);else drawRows();
  startWidget();
  if(demo){note('미리보기 · 예시 기사만 표시돼요. 실제 기사에는 저장하거나 발행하지 않아요.');return;}
- note(!data.sources.news||!data.sources.market?'일부 자동 기사 목록을 불러오지 못했어요. 내 기사는 관리할 수 있어요.':'준비됐어요. 저장한 초안은 자동으로 발행되지 않아요.');
+ note(!data.sources.news||!data.sources.market?'일부 자동 기사 목록을 불러오지 못했어요. 내 기사는 관리할 수 있어요.':'');
 }
 function payload(action){return {action,id:current.id,rev:current.rev||'',title:$('title').value,body:$('body').value,keyword:$('keyword').value,
  category:$('category').value,tickers:$('tickers').value,url:$('url').value,remove_photo:$('remove').checked,...(photo64?{photo_b64:photo64}:{})}}

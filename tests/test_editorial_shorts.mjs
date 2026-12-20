@@ -32,3 +32,15 @@ test('the optional Shorts rate label accepts and displays literal text',()=>{
   assert.match(ui,/text\('value',wording\)/);
   assert.doesNotMatch(ui,/data-esh-rate type="number"/);
 });
+
+test('Shorts controls belong to the draggable widget header and redundant guidance is omitted',()=>{
+  const head=ui.match(/head\.innerHTML=.*$/m)?.[0]||'';
+  assert.match(head,/data-widget-drag-handle="editorial-shorts"/);
+  assert.match(head,/data-esh-play/);
+  assert.match(head,/data-esh-full/);
+  assert.match(head,/aria-controls="editorialShortsBody"/);
+  assert.match(css,/\.esh-head \.gsc-head__title\{flex:1/);
+  assert.match(css,/editorial-shorts"\] \{[^}]*background:none/);
+  assert.doesNotMatch(ui,/data-esh-dimensions|뉴스 위젯에서 기사를 선택하거나 멘트를 쓰세요/);
+  assert.doesNotMatch(edit,/준비됐어요\. 저장한 초안은 자동으로 발행되지 않아요/);
+});
