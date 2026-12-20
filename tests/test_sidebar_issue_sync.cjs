@@ -726,6 +726,28 @@ test('industry map keeps the row layout on narrow panels or before the market ca
   assert.equal(noCaps.industryMap.children.length, 10);
 });
 
+test('mobile semiconductor strip keeps the original stock order and can show or fold the rest', async () => {
+  const app = setup({ industries: treemapIndustries() });
+  app.industryMap.clientWidth = 390;
+  await flush();
+  app.industryTab.click();
+  await flush();
+  const semis = app.industryMap.children.find(row => row.dataset.industrySectorKey === 'theme_semiconductors');
+  const other = app.industryMap.children.find(row => row.dataset.industrySectorKey === 'information_technology');
+  assert.ok(semis.classList.contains('industry-map-mobile-semiconductors'));
+  assert.ok(!other.classList.contains('industry-map-mobile-semiconductors'));
+  assert.deepEqual(semis.children[1].children.slice(0, 4).map(tile => tile.dataset.industrySymbol),
+    ['NVDA', 'MU', 'SNDK', 'AMD']);
+  const more = semis.querySelector('.industry-map-mobile-semiconductor-toggle');
+  assert.equal(more.textContent, '더 보기 +8');
+  more.click();
+  assert.ok(semis.classList.contains('industry-map-mobile-semiconductors-expanded'));
+  assert.equal(semis.children[1].children.length, 12);
+  assert.equal(more.textContent, '접기');
+  more.click();
+  assert.ok(!semis.classList.contains('industry-map-mobile-semiconductors-expanded'));
+});
+
 test('sector headings have no info line and the map reads neither calendar nor sector keywords', async () => {
   const hour = 3_600_000;
   // Removed 2026-12-15 (owner): earnings and keyword lines under the sector headings.
@@ -1209,7 +1231,7 @@ test('wide industry map puts the sector tile in the middle column, two stocks on
   assert.ok(!/color|font|background|padding|min-height/.test(rules.replace(/\/\*[\s\S]*?\*\//g, '')));
   // The stock order and the keyword-line rows are unchanged: four stock columns on wide maps.
   assert.ok(sidebarSource.includes("const columns = (list.getBoundingClientRect?.().width || 0) >= 700 ? 4 : 3;"));
-  assert.ok(fs.readFileSync('frontend/index.html', 'utf8').includes('widgets/industry/industry-widget.css?v=20261216-industry-treemap-v2'));
+  assert.ok(fs.readFileSync('frontend/index.html', 'utf8').includes('widgets/industry/industry-widget.css?v=20261220-mobile-semis-row-v1'));
 });
 
 
