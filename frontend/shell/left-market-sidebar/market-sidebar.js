@@ -1067,7 +1067,7 @@
         list.querySelectorAll(':scope > button[data-original-index]').forEach((button) => {
           const issue = button.querySelector('[data-stock-issue]');
           if (!issue) return;
-          loader.renderKeyword(issue, button.dataset.stockSymbol);
+          loader.renderKeyword(issue, button.dataset.stockSymbol, { usePremarketIssue: true });
         });
       });
     };

@@ -177,3 +177,19 @@ test('외신 wire news joins the keyword rotation of the company its server rule
   assert.deepEqual([...w.GaemiGTPUsNewsAi.keywordsFor('AMD', now)], []);
   w.close();
 });
+
+test('only trading value uses the saved premarket article issue rather than the caption keyword', async () => {
+  const now = Date.parse('2026-12-20T04:55:00Z');
+  const row = {source:'개미지티피', category:'기술적', tickers:['ANT'],
+    keyword:'장전 스트롱 바이', issues:['기술적 신호 스트롱 바이'],
+    published_at:new Date(now-60000).toISOString()};
+  const w=await load([row],[],now);
+  const trading=w.document.createElement('div');
+  const other=w.document.createElement('div');
+  w.GaemiGTPUsNewsAi.renderKeyword(trading,'ANT',{usePremarketIssue:true});
+  w.GaemiGTPUsNewsAi.renderKeyword(other,'ANT');
+  assert.equal(trading.querySelector('.ai-stock-keyword-text').textContent,'기술적 신호 스트롱 바이');
+  assert.equal(other.querySelector('.ai-stock-keyword-text').textContent,'장전 스트롱 바이');
+  assert.equal(row.keyword,'장전 스트롱 바이');
+  w.close();
+});
