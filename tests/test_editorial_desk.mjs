@@ -4,6 +4,7 @@ import { authorizeEditor } from '../functions/_lib/editorial-auth.js';
 import { onRequest } from '../functions/admin/news.js';
 import { onRequestGet as getPublic } from '../functions/news/macro/us.js';
 import { onRequestGet as getMarket } from '../functions/news/ai/us/market.js';
+import { onRequestGet as getHeadlines } from '../functions/news/headlines.js';
 import { onRequestGet as getPhoto } from '../functions/news/editorial-photo.js';
 
 const root='https://desk.example.test', issuer='https://newsroom-demo.cloudflareaccess.com', owner='editor@example.test', aud='test-application';
@@ -42,7 +43,7 @@ function bucket() {
 test('admin draft is private, photos follow publication, edit keeps time, hiding skips only matching article revision',async()=>{
  const fb=bucket(),env={...config,DATA_R2:fb}, when=new Date(Date.now()-3000).toISOString(), latest=new Date().toISOString();
  await fb.put('news/stocks/us/MACROFEED.json',JSON.stringify({ok:true,items:[{
-   id:'test-one',title:'외신 제목',summary:'외신 본문',published_at:when,source:'FinancialJuice',category:'정책',url:'https://www.financialjuice.com/news/one'
+   id:'0123456789abcdef',title:'외신 제목',summary:'외신 본문',headline_keyword:'테스트 외신',published_at:when,source:'FinancialJuice',category:'속보',url:'https://www.financialjuice.com/news/one'
  }]}));
  await fb.put('news/ai/us/MARKET.json',JSON.stringify({ok:true,items:[{
    asset:'nasdaq',status:'ok',lines:['나스닥이 반도체 강세로 상승했다.'],keywords:['반도체 강세'],headline:'반도체 강세',generated_at:when
@@ -70,6 +71,11 @@ test('admin draft is private, photos follow publication, edit keeps time, hiding
    assert.equal((await getPhoto(imageRequest)).status,404);
    assert.ok(!(await publicItems()).some(r=>r.id===published.id));
    assert.ok((await publicItems()).some(r=>r.id===got.id));
+   const headlineItems=async()=> (await (await getHeadlines({env,request:new Request(root+'/news/headlines')})).json()).items;
+   assert.equal((await headlineItems())[0].title,'정정 키워드');
+   await call({action:'hide',id:corrected.id,rev:corrected.rev});
+   assert.deepEqual(await headlineItems(),[]);
+   assert.ok(!(await publicItems()).some(r=>r.id===got.id));
    const market=(await call()).items.find(r=>r.source==='시장 AI');
    await call({action:'hide',id:market.id,rev:market.rev});
    assert.deepEqual((await (await getMarket({env})).json()).items,[]);
