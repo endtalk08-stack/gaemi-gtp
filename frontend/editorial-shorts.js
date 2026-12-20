@@ -16,12 +16,13 @@ function mount(host){
    <div class="esh-controls">
      <label>영상 사이즈<select data-esh-size><option value="1080">1080 × 1920 · 9:16</option><option value="720">720 × 1280 · 9:16</option></select></label>
      <label>등락률 (%) <span>선택</span><input data-esh-rate type="number" step="any" inputmode="decimal" placeholder="미입력"></label>
+     <label>직접 쓴 멘트 <span>선택 · 최대 1,200자</span><textarea data-esh-script maxlength="1200" rows="6" placeholder="여기에 쓰면 기사 대신 이 멘트만 읽어요."></textarea></label>
    </div>
    <div class="esh-preview">
      <div class="esh-toolbar"><span data-esh-dimensions>1080 × 1920</span>
        <div><button type="button" data-esh-play disabled>▶ 쇼츠 재생</button><button type="button" data-esh-full>캡처 화면</button></div>
      </div>
-     <p class="esh-status" role="status" data-esh-status>뉴스 위젯에서 기사를 선택하세요.</p>
+     <p class="esh-status" role="status" data-esh-status>뉴스 위젯에서 기사를 선택하거나 멘트를 쓰세요.</p>
      <div class="esh-capture" data-esh-capture>
        <div class="esh-frame" data-esh-frame>
          <div class="esh-art" data-esh-art data-direction="flat" aria-label="쇼츠 세로 영상 프레임">
@@ -45,7 +46,9 @@ function mount(host){
    </div>`;
  const get=id=>host.querySelector('[data-esh-'+id+']');
  const button=get('play'), status=get('status'), art=get('art'), frame=get('frame'), capture=get('capture');
- const character=get('character'),size=get('size'),rate=get('rate'),dims=get('dimensions');
+ const character=get('character'),size=get('size'),rate=get('rate'),dims=get('dimensions'),script=get('script');
+ const directText=()=>script.value.trim();
+ let directPlaying=false;
  const fold=head.querySelector('button');
  function open(value){
    host.hidden=!value;
@@ -65,9 +68,13 @@ function mount(host){
  }
  new ResizeObserver(scale).observe(frame);
  size.onchange=scale;rate.oninput=paint;
+ script.oninput=()=>{
+   paint();
+   status.textContent=directText()?'쇼츠 재생을 누르면 직접 쓴 멘트만 읽어요.':selected?'선택한 기사 한 건을 읽을 수 있어요.':'뉴스 위젯에서 기사를 선택하거나 멘트를 쓰세요.';
+ };
  function text(id,value){const node=get(id);node.textContent=value||'';node.hidden=!value;node.classList.toggle('esh-long',String(value||'').length>(id==='subject'?13:43));}
  function paint(){
-   const current=selected?.meta;
+   const current=directText()?null:selected?.meta;
    text('subject',current?.subject||'개미 FM');
    text('market',current?.market);
    text('keyword',current?.keyword);
@@ -81,22 +88,25 @@ function mount(host){
      const chip=document.createElement('span');chip.textContent=tag;tags.append(chip);seen.add(tag);
      if(seen.size>=5)break;
    }
-   button.disabled=!selected;
+   button.disabled=!selected&&!directText();
  }
  function setPhase(state,mouth){
    if(state==='mouth') { character.dataset.mouth=mouth;return; }
    const active=state==='loading'||state==='speaking';
    character.hidden=state!=='speaking';
+   script.disabled=active;
    if(!active){play=null;character.dataset.mouth='closed';}
    button.textContent=active?'■ 쇼츠 정지':'▶ 쇼츠 재생';
    button.setAttribute('aria-pressed',String(active));
-   status.textContent={loading:'음성을 준비 중이에요.',speaking:'선택한 기사 한 건을 읽는 중이에요.',finished:'선택한 기사 낭독을 마쳤어요.',stopped:'쇼츠 재생을 멈췄어요.',failed:'음성에 연결하지 못했어요. PC의 기존 음성 프로그램을 확인해 주세요.',busy:'관리자 뉴스 낭독을 멈춘 후 쇼츠를 재생해 주세요.'}[state]||'';
+   status.textContent={loading:'음성을 준비 중이에요.',speaking:directPlaying?'직접 쓴 멘트를 읽는 중이에요.':'선택한 기사 한 건을 읽는 중이에요.',finished:directPlaying?'멘트 낭독을 마쳤어요.':'선택한 기사 낭독을 마쳤어요.',stopped:'쇼츠 재생을 멈췄어요.',failed:'음성에 연결하지 못했어요. PC의 기존 음성 프로그램을 확인해 주세요.',busy:'관리자 뉴스 낭독을 멈춘 후 쇼츠를 재생해 주세요.'}[state]||'';
  }
  function stop(){play?.stop();}
  button.onclick=()=>{
    if(play){stop();return;}
-   if(!selected)return;
-   const next=window.GaemiGTPNewsWidget?.playEditorialShort?.(selected.article,setPhase);
+   const text=directText();
+   if(!selected&&!text)return;
+   directPlaying=Boolean(text);
+   const next=window.GaemiGTPNewsWidget?.playEditorialShort?.(selected?.article,setPhase,{directText:text});
    if(next){play=next;}else if(!window.GaemiGTPNewsWidget?.playEditorialShort)setPhase('failed');
  };
  get('full').onclick=async()=>{
@@ -105,17 +115,17 @@ function mount(host){
    catch(_){status.textContent='이 브라우저에서는 캡처 전체화면을 열 수 없어요. 세로 프레임만 캡처해 주세요.';}
  };
  capture.addEventListener('fullscreenchange',()=>requestAnimationFrame(scale));
- capture.addEventListener('click',()=>{if(document.fullscreenElement===capture&&selected)button.click();});
- mounted={open,stop,paint,card,status,scale};
+ capture.addEventListener('click',()=>{if(document.fullscreenElement===capture&&!button.disabled)button.click();});
+ mounted={open,stop,paint,card,status,scale,hasScript:()=>Boolean(directText())};
  paint();scale();
 }
 function select(article,meta,{focus=false}={}){
  if(!article||!meta)return;
  const same=selected?.article.id===article.id&&selected?.article.published_at===article.published_at;
- if(!same)mounted?.stop();
+ if(!same&&!mounted?.hasScript())mounted?.stop();
  selected={article,meta};
  if(!mounted)return;
- if(!same)mounted.status.textContent='선택한 기사가 들어왔어요. 쇼츠 재생을 누르면 이 기사만 읽어요.';
+ if(!same&&!mounted.hasScript())mounted.status.textContent='선택한 기사가 들어왔어요. 쇼츠 재생을 누르면 이 기사만 읽어요.';
  mounted.paint();
  if(focus){
    const dock=window.GaemiGTPWidgetDock;

@@ -18,9 +18,11 @@ test('shorts read the selected detail with existing voice/character and do not e
   const local= news.slice(news.indexOf('function playEditorialShort('),news.indexOf('function hideBroadcastTalker('));
   assert.match(local,/!IS_EDITORIAL/);
   assert.match(local,/broadcastText\(article\)/);
-  assert.match(local,/voiceForBroadcastItem\(article\)/);
+  assert.match(local,/voiceForBroadcastItem\(directText \?/);
   assert.doesNotMatch(local,/startBroadcast|broadcast\.queue|showBroadcastCaption|BroadcastChannel/);
-  assert.match(ui,/playEditorialShort\?\.\(selected\.article,setPhase\)/);
+  assert.match(ui,/playEditorialShort\?\.\(selected\?\.article,setPhase,\{directText:text\}\)/);
+  assert.match(ui,/data-esh-script maxlength="1200"/);
+  assert.match(local,/directText \|\| \(article \? broadcastText\(article\)/);
   assert.match(ui,/mouth_open\.webp/);
   assert.doesNotMatch(ui,/data-gnw-onair-caption/);
 });
