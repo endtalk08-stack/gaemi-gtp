@@ -1,8 +1,10 @@
 (() => {
 'use strict';
 const $=id=>document.getElementById(id), endpoint='/admin/news';
-const errors={editor_access_required:'권한이 없어요. 기존 Cloudflare 로그인에서 관리자 계정으로 접속해 주세요.',editor_storage_unavailable:'기사 저장소에 연결할 수 없어요.',stale_story:'다른 창에서 기사가 바뀌었어요. 목록을 새로고침하세요.',not_found:'기사를 찾을 수 없어요. 자동 기사 목록에서 만료됐을 수 있어요.',title_required:'제목을 입력해 주세요.',invalid_source:'출처 링크는 https://로 입력해 주세요.',invalid_photo:'사진을 다시 선택해 주세요.',invalid_request:'요청이 너무 크거나 올바르지 않아요.'};
+const errors={editor_access_required:'권한이 없어요. 기존 Cloudflare 로그인에서 관리자 계정으로 접속해 주세요.',editor_storage_unavailable:'기사 저장소에 연결할 수 없어요.',stale_story:'다른 창에서 기사가 바뀌었어요. 목록을 새로고침하세요.',not_found:'기사를 찾을 수 없어요. 자동 기사 목록에서 만료됐을 수 있어요.',title_required:'제목을 입력해 주세요.',invalid_tickers:'관련 종목은 종목 코드로 입력해 주세요. 예: NVDA, AMD',invalid_source:'출처 링크는 https://로 입력해 주세요.',invalid_photo:'사진을 다시 선택해 주세요.',invalid_request:'요청이 너무 크거나 올바르지 않아요.'};
 const states={draft:'초안',published:'공개',hidden:'숨김'};
+const relationFields=['related_sectors','related_themes','tickers','markets'];
+const relationText=value=>Array.isArray(value)?value.join(', '):String(value||'');
 let rows=[],current=null,filter='all',photo64='',changed=false,busy=false,selectedPhotoUrl='',audio=null,audioUrl='',abort=null,meter=null,ctx=null,frame=0,session=0,photoSession=0;
 function note(s,error=false){$('notice').textContent=s;$('notice').dataset.error=String(error)}
 async function api(body){const response=await fetch(endpoint,body?{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
@@ -28,7 +30,8 @@ function select(r){
  const manual=r.type==='manual';$('form-title').textContent=r.id?'기사 편집':'내 기사 쓰기';$('source').textContent=manual?'개미 FM 직접 작성':r.source;
  $('article-state').textContent=states[r.status]||'';$('manual').hidden=!manual;$('publish').hidden=!manual;$('save').textContent=manual?'초안 저장':'수정 적용';
  $('hide').hidden=!r.id||r.status==='hidden'||r.status==='draft';$('restore').hidden=r.status!=='hidden';
- for(const name of ['title','body','keyword','tickers','url']) $(name).value=r[name]||'';
+ for(const name of ['title','body','keyword','url']) $(name).value=r[name]||'';
+ for(const name of relationFields) $(name).value=relationText(r[name]);
  $('category').value=Array.from($('category').options).some(x=>x.value===r.category)?r.category:'종목';
  $('photo').value='';$('remove').checked=false;$('remove-wrap').hidden=!r.photo;setPreview(r.photo?endpoint+'?photo='+encodeURIComponent(r.photo):'');paintCaption();drawRows();
 }
@@ -43,7 +46,9 @@ async function load(keep=true){
 }
 function paintCaption(){$('caption').textContent=$('keyword').value.trim()||$('title').value.trim()||'기사 키워드'}
 function payload(action){return {action,id:current.id,rev:current.rev||'',title:$('title').value,body:$('body').value,keyword:$('keyword').value,
- category:$('category').value,tickers:$('tickers').value,url:$('url').value,remove_photo:$('remove').checked,...(photo64?{photo_b64:photo64}:{})}}
+ category:$('category').value,url:$('url').value,remove_photo:$('remove').checked,
+ ...Object.fromEntries(relationFields.filter(name=>$(name).value!==relationText(current[name])).map(name=>[name,$(name).value])),
+ ...(photo64?{photo_b64:photo64}:{})}}
 async function mutate(action){
  if(busy||!current)return;
  if(['save','publish','correct'].includes(action)&&!$('article').reportValidity())return;
