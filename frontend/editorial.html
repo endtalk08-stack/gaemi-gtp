@@ -1,5 +1,5 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>개미 FM 편집국</title><link rel="stylesheet" href="/editorial.css?v=1"><script defer src="/editorial.js?v=1"></script><script defer src="/editorial-obs.js?v=1"></script></head>
+<meta name="robots" content="noindex,nofollow"><title>개미 FM 편집국</title><link rel="stylesheet" href="/editorial.css?v=2"><script defer src="/editorial.js?v=2"></script><script defer src="/editorial-obs.js?v=1"></script></head>
 <body><header class="top"><div><small>개미 FM · 운영자 전용</small><h1>편집국</h1></div><button id="reload" type="button">목록 새로고침</button></header>
 <div id="notice" class="notice" role="status" aria-live="polite">관리자 접근을 확인 중이에요.</div>
 <main id="desk" class="desk" hidden>
@@ -9,9 +9,12 @@
     <div id="rows" class="rows" aria-label="기사 목록"></div>
   </section>
   <section class="panel editor"><div class="bar"><div><small id="source"></small><h2 id="form-title">기사 편집</h2></div><span id="article-state" class="tag"></span></div>
-    <form id="article"><label>제목<input id="title" maxlength="200" required></label><label>기사 본문 / 낭독 원고<textarea id="body" maxlength="10000" rows="9"></textarea></label>
+    <form id="article"><label>제목<textarea id="title" class="story-title" maxlength="500" rows="5" required></textarea></label><label>기사 본문 / 낭독 원고<textarea id="body" maxlength="10000" rows="9"></textarea></label>
     <label>하단 키워드<input id="keyword" maxlength="80"></label>
-    <fieldset id="manual"><legend>내 기사 정보</legend><div class="fields"><label>분류<select id="category"></select></label><label>관련 종목<input id="tickers" maxlength="100" placeholder="NVDA, AMD"></label></div>
+    <fieldset id="relations"><legend>관련 정보</legend><p class="hint">여러 개는 쉼표로 구분해 주세요. 비우면 해당 항목이 삭제돼요.</p>
+    <div class="fields"><label>섹터<input id="related_sectors" maxlength="1600" placeholder="정보기술, 금융"></label><label>테마<input id="related_themes" maxlength="1600" placeholder="반도체, AI 인프라"></label>
+    <label>관련 종목<input id="tickers" maxlength="300" placeholder="NVDA, AMD"></label><label>관련 시장<input id="markets" maxlength="1600" placeholder="나스닥100, WTI 유가"></label></div></fieldset>
+    <fieldset id="manual"><legend>내 기사 정보</legend><label>분류<select id="category"></select></label>
     <label>출처 링크<input id="url" type="url" placeholder="https://"></label>
     <label>사진 한 장<input id="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
     <label class="check" id="remove-wrap" hidden><input id="remove" type="checkbox"> 사진 제거</label><img id="photo-preview" alt="첨부 사진 미리보기" hidden></fieldset>
