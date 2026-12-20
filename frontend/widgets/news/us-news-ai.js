@@ -32,7 +32,8 @@
         const lines = item.lines.filter(Boolean);
         return {
           id: 'ai:market:' + item.asset, category: MARKET_CATEGORY[item.asset] || '지수',
-          title: lines[0] || '', summary: lines.join('\n'), body: lines.join('\n\n'),
+          title: item.editorial_edited ? (item.title || lines[0]) : (lines[0] || ''), summary: lines.join('\n'), body: lines.join('\n\n'),
+          ...(item.editorial_edited ? { editorial_edited: true } : {}),
           source: '개미지티피', published_at: item.generated_at, time: '', url: '',
           tickers: [], markets: [MARKET_NAME[item.asset] || item.name].filter(Boolean),
           issues: (item.keywords || []).map(k => '#' + String(k).replace(/^#+/, '')),
