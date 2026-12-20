@@ -44,7 +44,9 @@
 /* Same three-dot control as the news widget, just before fold and close. */
 .kr-popular__market-control { position: relative; flex: 0 0 32px; }
 .kr-popular__market-control > .gnw-settings-toggle { width: 32px; height: 32px; padding: 4px; }
-.kr-popular__market-control > .gnw-settings-toggle svg { stroke: none; fill: currentColor; }
+.kr-popular__market-control > .gnw-settings-toggle svg {
+  stroke: none; fill: currentColor; transform: none;
+}
 .kr-popular__market-menu.gnw-broadcast-menu { top: calc(100% + 4px); width: 112px; padding: 4px; }
 .kr-popular__market-menu button {
   display: block; width: 100%; min-height: 33px; padding: 0 10px; border: 0;
