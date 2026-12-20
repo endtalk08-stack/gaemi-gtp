@@ -346,7 +346,7 @@
   justify-content: flex-start;
   gap: 6px;
   width: auto;
-  height: 20px !important;
+  height: var(--industry-treemap-head, 20px) !important;
   min-height: 0 !important;
   padding: 0 6px;
   border-radius: 0;
@@ -368,7 +368,7 @@
 }
 #marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stocks {
   position: absolute;
-  inset: 20px 0 0 0;
+  inset: var(--industry-treemap-head, 20px) 0 0 0;
   display: block !important;
 }
 #marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock {
