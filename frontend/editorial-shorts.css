@@ -17,7 +17,7 @@
 .esh-status{color:#ffd8d1;font-size:12px;margin:0 0 6px}
 .esh-status:empty{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 .esh-capture{display:grid;justify-items:center;width:100%;min-width:0}
-.esh-frame{width:min(100%,540px,max(240px,calc(56.25dvh - 56px)));aspect-ratio:9/16;position:relative;overflow:hidden;background:#101114;color:#f7f1e6}
+.esh-frame{width:min(100%,540px,max(240px,calc(56.25dvh - 78px)));aspect-ratio:9/16;position:relative;overflow:hidden;background:#101114;color:#f7f1e6}
 .esh-capture:fullscreen{display:grid;place-items:center;width:100vw;height:100dvh;background:#090909;cursor:pointer}
 .esh-capture:fullscreen .esh-frame{width:min(100vw,56.25dvh)}
 .esh-art{--esh-w:1080px;--esh-h:1920px;--esh-scale:.3;--esh-accent:#c5a768;--esh-glow:#705a332f;position:absolute;inset:0 auto auto 0;width:var(--esh-w);height:var(--esh-h);transform:scale(var(--esh-scale));transform-origin:top left;overflow:hidden;contain:layout paint;container-type:inline-size;background:radial-gradient(100% 64% at 80% 63%,var(--esh-glow),transparent 73%),radial-gradient(85% 50% at 45% 16%,#ffffff0d,transparent 70%),linear-gradient(152deg,#1c1c20,#101114 68%);color:#f6f1e8}
