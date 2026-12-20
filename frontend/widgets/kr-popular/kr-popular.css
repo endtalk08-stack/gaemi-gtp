@@ -1,4 +1,4 @@
-/* The broadcast trading-value card design, with numeric quotes in the second line. */
+/* The broadcast trading-value card design, with rank, name and quotes on one line. */
 .central-widget-card.central-widget-card--kr-popular {
   min-width: 0; min-height: 0; padding: 0; border: 0 !important;
   border-radius: 0 !important; background: transparent !important; box-shadow: none !important;
@@ -12,17 +12,21 @@
 }
 .kr-popular__rows[hidden] { display: none; }
 .gtv.kr-popular .kr-popular__row {
-  width: 100%; min-width: 0; box-sizing: border-box; min-height: 56px;
+  width: 100%; min-width: 0; box-sizing: border-box; min-height: 32px;
   display: grid; grid-template-columns: 22px 20px minmax(0, 1fr) 18px;
-  align-items: start; column-gap: 8px; padding: 8px 14px;
+  align-items: center; column-gap: 8px; padding: 4px 14px;
   border: 0; border-radius: 0; background: var(--gtp-surface); color: var(--gtp-text);
 }
 .kr-popular__row::after {
   content: '☆'; grid-column: 4; line-height: 22px;
   font-size: 15px; color: var(--gtp-muted); text-align: right;
 }
-.kr-popular .market-stock-logo { background: #d3d7de; }
-.kr-popular__quote { display: flex; align-items: center; gap: 10px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.kr-popular .market-stock-logo { background: #d3d7de; margin-top: 0; }
+.gtv.kr-popular .market-stock-oneline {
+  display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: center;
+  column-gap: 8px; row-gap: 0;
+}
+.kr-popular__quote { display: grid; grid-template-columns: max-content 56px; justify-items: end; align-items: center; gap: 8px; line-height: 22px; font-variant-numeric: tabular-nums; }
 .kr-popular__price { color: var(--gtp-text); white-space: nowrap; font-size: 14px; }
 .kr-popular__rate { color: var(--gtp-muted); white-space: nowrap; font-size: 14px; font-weight: 650; }
 .kr-popular__rate[data-direction="up"] { color: #cbb067; }
