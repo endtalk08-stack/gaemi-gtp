@@ -439,7 +439,7 @@
 
 @media (max-width: 767px) {
   #marketIndustryMap.industry-map-list .industry-map-mobile-semiconductors:not(.industry-map-mobile-semiconductors-expanded) .industry-map-stocks {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: var(--industry-mobile-semi-columns, repeat(4, minmax(0, 1fr)));
     grid-auto-rows: minmax(56px, auto);
   }
   #marketIndustryMap.industry-map-list .industry-map-mobile-semiconductors:not(.industry-map-mobile-semiconductors-expanded) .industry-map-stocks > :nth-child(n+5),

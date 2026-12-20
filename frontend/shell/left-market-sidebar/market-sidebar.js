@@ -597,8 +597,9 @@
       element.style.setProperty('height', Math.max(0, height) + 'px', 'important');
     };
     const broadcastTreemapPane = (list) => {
-      const broadcasting = window.GaemiGTPPageMode === 'broadcast' ||
-        /^\/broadcast(?:\.html)?\/?$/.test(window.location?.pathname || '');
+      const broadcasting = window.GaemiGTPPageMode
+        ? window.GaemiGTPPageMode === 'broadcast'
+        : /^\/broadcast(?:\.html)?\/?$/.test(window.location?.pathname || '');
       return broadcasting && list.closest?.('#centralWidgetDockBody')
         ? list.closest?.('#mainContent') : null;
     };
@@ -901,12 +902,18 @@
         sectors.sort((a, b) => b.value - a.value);
         list.classList.add('industry-map-treemap');
         list.style.setProperty('height', height + 'px', 'important');
-        alignTreemapSeams(squarify(sectors, 0, 0, width, height), height).forEach((box, index) => {
+        // Pack the same map as before fullscreen fitting, then compress Y only.
+        // Packing against the fitted height changes which sector and company is above another.
+        const referenceHeight = Math.round(width * TREEMAP_ASPECT);
+        const scaledY = y => Math.round(y * height / referenceHeight);
+        alignTreemapSeams(squarify(sectors, 0, 0, width, referenceHeight), referenceHeight).forEach((box, index) => {
           const { sector, stocks: ranked } = box.item;
           const left = Math.round(box.x);
-          const top = Math.round(box.y);
+          const naturalTop = Math.round(box.y);
           const right = Math.round(box.x + box.w);
-          const bottom = Math.round(box.y + box.h);
+          const naturalBottom = Math.round(box.y + box.h);
+          const top = scaledY(naturalTop);
+          const bottom = scaledY(naturalBottom);
           // Keep the 3px gutters between sectors, but let the outermost
           // sector touch the exact map edge (no artificial right/bottom margin).
           const blockW = right - left - (right < width ? 3 : 0);
@@ -918,16 +925,20 @@
           const heading = makeSectorHeading(sector, sectorPctFor(sector), index);
           const stocks = document.createElement('div');
           stocks.className = 'industry-map-stocks';
-          const head = Math.min(TREEMAP_HEAD, Math.max(0, Math.floor(blockH * 0.45)));
+          const head = height === referenceHeight ? TREEMAP_HEAD
+            : Math.min(TREEMAP_HEAD, Math.max(0, Math.floor(blockH * 0.45)));
           if (head !== TREEMAP_HEAD) row.style.setProperty('--industry-treemap-head', head + 'px');
           const areaH = Math.max(0, blockH - head);
-          squarify(ranked.map(stock => ({ stock, value: capOf(stock) })), 0, 0, blockW, areaH)
+          const referenceAreaH = Math.max(0, naturalBottom - naturalTop
+            - (naturalBottom < referenceHeight ? 3 : 0) - TREEMAP_HEAD);
+          const scaledTileY = y => referenceAreaH ? Math.round(y * areaH / referenceAreaH) : 0;
+          squarify(ranked.map(stock => ({ stock, value: capOf(stock) })), 0, 0, blockW, referenceAreaH)
             .forEach(cell => {
               const { tile, displayName, changeText } = makeStockTile(cell.item.stock, sector);
               const x0 = Math.round(cell.x);
-              const y0 = Math.round(cell.y);
+              const y0 = scaledTileY(Math.round(cell.y));
               const cellRight = Math.round(cell.x + cell.w);
-              const cellBottom = Math.round(cell.y + cell.h);
+              const cellBottom = scaledTileY(Math.round(cell.y + cell.h));
               // Preserve 1px separators inside a sector without leaving a
               // trailing strip at the sector's right or bottom edge.
               const w = cellRight - x0 - (cellRight < blockW ? 1 : 0);
@@ -979,6 +990,14 @@
         row.append(heading, stocks);
         if (sector.key === 'theme_semiconductors') {
           row.classList.add('industry-map-mobile-semiconductors');
+          const caps = ranked.slice(0, MOBILE_SEMICONDUCTOR_TILES).map(capOf);
+          const maxCap = Math.max(0, ...caps);
+          if (maxCap) {
+            // Use the same market caps as the desktop map; a readable floor
+            // protects the label of a small company. No cap gets the floor only.
+            const tracks = caps.map(cap => `minmax(min(18%, 64px), ${((cap / maxCap) * 100).toFixed(4)}fr)`);
+            row.style.setProperty('--industry-mobile-semi-columns', tracks.join(' '));
+          }
           if (ranked.length > MOBILE_SEMICONDUCTOR_TILES) {
             const more = document.createElement('button');
             more.type = 'button';
