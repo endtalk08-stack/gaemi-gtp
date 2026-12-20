@@ -53,6 +53,11 @@
 
 /* 뉴스 페이지(/) 첫 화면: 검색창 아래 추천 질문 3줄은 안 보이게(민재 2026-12-19). 방송 페이지는 그대로. */
 .gaemi-news-page .gaemi-home-prompts { display: none !important; }
+/* 그 자리에 최신 기사 5개(민재 2026-12-21, latest-news.js). 방송 추천 질문과 같은 모양, 한 줄(넘치면 …), 움직이는 등장 효과는 없음. */
+.gaemi-news-page .gaemi-home-prompts.is-latest-news:not([hidden]) { display: grid !important; }
+.gaemi-news-page .gaemi-home-prompts.is-latest-news button {
+  animation: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
 
 
 /* 뉴스 페이지(/) Plugin 탭: 위젯 칸이 화면보다 길어지면 그 칸이 스크롤되게(민재 2026-12-19).
@@ -67,27 +72,6 @@
 }
 .gaemi-news-page #mainContent.is-news-view > #gaemiCenterNewsFeed { display: none !important; }
 
-/* 뉴스 페이지(/) Search 첫 화면: 검색창 위 #섹터 동그란 칩(민재 2026-12-19, sector-chips.js).
-   칩 글씨 크기는 --gaemi-sector-chip-size 한 곳만 바꾸면 된다(지금 13px). 줄은 1·2·3·2·1, 가운데 정렬. 방송 페이지는 그대로. */
-/* 칩은 제목·검색창 위 빈 공간에 떠 있게(자리를 차지하지 않음): 검색창은 칩이 없을 때처럼 화면 세로 가운데 그대로(민재 2026-12-19).
-   9개(1·2·3·2·1 줄)만이라 칩 칸 높이를 막지 않는다(막으면 위아래가 잘렸다). */
-.gaemi-news-page .gaemi-home-center { position: relative; }
-.gaemi-news-page .gaemi-sector-chips {
-  --gaemi-sector-chip-size: 13px;
-  position: absolute; left: 0; right: 0; bottom: calc(100% + 18px);
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
-}
-.gaemi-news-page .gaemi-sector-chips::-webkit-scrollbar { display: none; }
-.gaemi-news-page .gaemi-sector-chips[hidden] { display: none; }
-.gaemi-news-page .gaemi-sector-chips__row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.gaemi-news-page .gaemi-sector-chip {
-  padding: 4px 10px; border: 1px solid var(--gtp-border-strong); border-radius: 9999px;
-  background: var(--gtp-surface-2); color: var(--gtp-muted); font-family: inherit;
-  font-size: var(--gaemi-sector-chip-size); font-weight: 500; line-height: 1.5; white-space: nowrap; cursor: pointer;
-}
-.gaemi-news-page .gaemi-sector-chip:hover,
-.gaemi-news-page .gaemi-sector-chip:focus-visible { color: var(--gtp-text); border-color: var(--gtp-muted); outline: none; }
-
 /* 뉴스 페이지(/) 가운데 위: 탭 대신 "FM NEWS" 한 줄(민재 2026-12-19). 누르면 첫 화면. 방송 페이지 탭은 그대로. */
 .gaemi-news-page .gaemi-center-mode-nav.is-fm-brand { background: transparent !important; padding: 0; }
 /* 좁은 화면의 '탭 3개용 왼쪽 16px 당김'(위 480px 규칙)이 FM NEWS까지 왼쪽으로 밀었다(민재 2026-12-19). FM NEWS는 늘 가운데 칸 정가운데. */
@@ -98,17 +82,6 @@
 }
 .gaemi-news-page .gaemi-center-mode-nav .gaemi-center-brand:hover,
 .gaemi-news-page .gaemi-center-mode-nav .gaemi-center-brand:focus-visible { background: var(--gtp-surface-2); outline: none; }
-
-/* 뉴스 페이지(/) 검색창 아래 뉴스 분류 칩(민재 2026-12-19, category-chips.js). 위 #섹터 칩과 같은 모양.
-   검색창 아래 빈 공간에 떠 있어 검색창 자리는 그대로, 좁은 화면에선 칩 칸 안에서 위아래로 넘겨 본다. 방송 페이지는 그대로. */
-.gaemi-news-page .gaemi-news-categories {
-  --gaemi-sector-chip-size: 13px;
-  position: absolute; left: 0; right: 0; top: calc(100% + 18px);
-  max-height: max(0px, calc(50vh - 120px)); overflow-y: auto; scrollbar-width: none;
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
-}
-.gaemi-news-page .gaemi-news-categories::-webkit-scrollbar { display: none; }
-.gaemi-news-page .gaemi-news-categories__row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 
 /* 뉴스 페이지(/) 오른쪽 패널 머리줄: ··· 메뉴와 최대화 단추는 뺀다(민재 2026-12-19, 오른쪽은 나중에 채팅 자리). 닫기(×)는 그대로. 방송 페이지는 그대로. */
 .gaemi-news-page #rightPanel .right-panel-workspace-menu-wrap,

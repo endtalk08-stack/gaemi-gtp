@@ -3,45 +3,6 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { JSDOM } = require('jsdom');
 
-async function open(url) {
-  const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
-  const w = dom.window;
-  w.setInterval = () => 0;
-  w.fetch = async () => ({ ok: false, json: async () => ({}) });
-  w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
-  w.eval(readFileSync('frontend/shell/center-chat/category-chips.js', 'utf8'));
-  if (w.document.readyState === 'loading') await new Promise(r => w.document.addEventListener('DOMContentLoaded', r, { once: true }));
-  return dom;
-}
-
-test('news page (/) shows news category chips under the search box; a chip opens that category, #전체 opens all news; /broadcast has none (민재 2026-12-19)', async () => {
-  const news = await open('https://example.test/');
-  const w = news.window;
-  const nav = w.document.querySelector('#mainHeroView .gaemi-home-center > .gaemi-news-categories');
-  assert.ok(nav);
-  const rows = Array.from(nav.querySelectorAll('.gaemi-news-categories__row'), row =>
-    Array.from(row.querySelectorAll('button'), b => b.textContent));
-  assert.deepEqual(rows[0], ['#전체', '#외신', '#시장', '#섹터', '#테마', '#종목']);
-  assert.equal(rows.length, 1);
-  const calls = [];
-  w.GaemiGTPApp = { showAllNews: () => calls.push('all'), showNewsCategory: c => calls.push(c) };
-  nav.querySelector('[data-news-category="외신"]').click();
-  nav.querySelector('[data-news-category="섹터"]').click();
-  nav.querySelector('[data-news-category="전체"]').click();
-  assert.deepEqual(calls, ['외신', '섹터', 'all']);
-  news.window.close();
-
-  const broadcast = await open('https://example.test/broadcast');
-  assert.equal(broadcast.window.document.querySelector('.gaemi-news-categories'), null);
-  broadcast.window.close();
-
-  const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
-  assert.match(css, /\.gaemi-news-page \.gaemi-news-categories \{[^}]*position: absolute; left: 0; right: 0; top: calc\(100% \+ 18px\);/);
-  const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /category-chips\.js\?v=20261219-category-one-row-v1/);
-  assert.match(html, /news-app\.js\?v=20261220-editorial-desk-v1/);
-});
-
 test('news categories follow the news widget tabs exactly: wire news = 외신 (+ its rule tab), own news = 시장/종목/섹터/테마 with 소분류', () => {
   const dom = new JSDOM('<body></body>', { url: 'https://example.test/', runScripts: 'outside-only' });
   const w = dom.window;
@@ -69,7 +30,7 @@ test('news page (/) right panel header has no ··· menu and no maximize button
   const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
   assert.match(css, /\.gaemi-news-page #rightPanel \.right-panel-workspace-menu-wrap,\n\.gaemi-news-page #rightPanel \[data-panel-maximize\] \{ display: none !important; \}/);
   assert.ok(!/#rightPanel [^{]*\[onclick="toggleRightPanel\(\)"\][^{]*\{ display: none/.test(css));
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /news-feed\.css\?v=20261221-home-buttons-centered-v1/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /news-feed\.css\?v=20261221-no-hashtags-v1/);
 });
 
 test('news page (/) 주요일정 has its X again like the other widgets; a removed widget comes back from the plugin list (민재 2026-12-19)', () => {

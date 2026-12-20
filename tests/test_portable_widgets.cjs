@@ -1642,7 +1642,7 @@ test('news page (/) narrow header pulls the right icons to the edge; rules apply
   assert.match(narrow, /\.gaemi-news-page \.gaemi-app-header \{ padding-right: 4px; \}/);
   for (const rule of narrow.match(/^\s*\.[^{]+\{/gm)) assert.match(rule.trim(), /^\.gaemi-news-page /);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.css\?v=20261221-home-buttons-centered-v1/);
+  assert.match(html, /news-feed\.css\?v=20261221-no-hashtags-v1/);
 });
 
 test('news page (/) links under the search box read 일정 · 뉴스 · 플러그인 (민재 2026-12-21); /broadcast keeps all five', () => {
@@ -1814,7 +1814,7 @@ test('news page (/) Plugin tab: the widget area itself scrolls, and the empty fe
   // The broadcast page keeps the non-shrinking dock from the shared rule.
   assert.match(css, /#mainContent\.is-news-view > #centralWidgetDock \{ display: block; order: 1; \}/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.css\?v=20261221-home-buttons-centered-v1/);
+  assert.match(html, /news-feed\.css\?v=20261221-no-hashtags-v1/);
 });
 
 test('news page (/): opening the Plugin tab reads the 거래대금 ranking right away; /broadcast keeps waiting for its timer', () => {
@@ -1947,73 +1947,14 @@ test('/broadcast gets no 관심종목 widget and no clickable ☆ (the ☆ stays
   dom.window.close();
 });
 
-test('news page (/) Search home shows #sector chips: last 24h only, most news first, at most 9 in 1·2·3·2·1 rows (diamond); a chip runs that search', async () => {
-  const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url: 'https://example.test/', runScripts: 'outside-only' });
-  const w = dom.window;
-  const now = Date.now();
-  const items = [];
-  // 30 sectors with descending counts, plus one older than 24 hours.
-  for (let i = 0; i < 30; i += 1) {
-    for (let n = 0; n < 30 - i; n += 1) items.push({ sort_timestamp: now - 3600000, related_sectors: ['섹터' + i] });
-  }
-  items.push({ sort_timestamp: now - 25 * 3600000, related_sectors: ['오래된섹터'] });
-  items.push({ sort_timestamp: now - 25 * 3600000, related_sectors: ['오래된섹터'] });
-  w.GaemiGTPNewsData = { getItems: () => items };
-  const searched = [];
-  w.GaemiGTPCenterChatSearch = { submitChatInput: (q, o) => { searched.push([q, o]); return true; } };
-  w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
-  w.eval(readFileSync('frontend/shell/center-chat/sector-chips.js', 'utf8'));
-  if (w.document.readyState === 'loading') await new Promise(resolve => w.addEventListener('DOMContentLoaded', resolve));
-  const host = w.document.querySelector('#mainHeroView .gaemi-home-center > .gaemi-sector-chips');
-  assert.ok(host);
-  assert.equal(host.nextElementSibling.className, 'gaemi-home-heading', 'chips sit above the heading, which stays');
-  assert.deepEqual([...host.querySelectorAll('.gaemi-sector-chips__row')].map(r => r.children.length), [1, 2, 3, 2, 1]);
-  const chips = [...host.querySelectorAll('.gaemi-sector-chip')].map(c => c.textContent);
-  assert.equal(chips.length, 9);
-  assert.equal(chips[0], '#섹터0');
-  assert.equal(chips[8], '#섹터8');
-  assert.ok(!chips.includes('#오래된섹터'));
-  host.querySelector('[data-sector="섹터2"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
-  assert.equal(searched.length, 1);
-  assert.equal(searched[0][0], '섹터2');
-  assert.equal(searched[0][1].enterAnalysis, true);
-
-  // Fewer than 9: only what exists. None: hidden.
-  items.length = 0;
-  items.push({ sort_timestamp: now, related_sectors: ['반도체', '데이터센터'] }, { sort_timestamp: now, related_sectors: ['반도체'] });
-  w.dispatchEvent(new w.CustomEvent('gaemi:news-data-changed'));
-  assert.deepEqual(Array.from(host.querySelectorAll('.gaemi-sector-chip'), c => c.dataset.sector), ['반도체', '데이터센터']);
-  items.length = 0;
-  w.dispatchEvent(new w.CustomEvent('gaemi:news-data-changed'));
-  assert.equal(host.hidden, true);
-  dom.window.close();
-
+test('news page (/) first screen has no hashtags: the #sector chips, the #전체 category row and their scripts are gone (민재 2026-12-21)', () => {
+  const html = readFileSync('frontend/index.html', 'utf8');
+  assert.ok(!html.includes('sector-chips.js'));
+  assert.ok(!html.includes('category-chips.js'));
   const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
-  assert.match(css, /--gaemi-sector-chip-size: 13px;/);
-  assert.match(css, /font-size: var\(--gaemi-sector-chip-size\)/);
-  assert.ok(!/\.gaemi-home-heading\s*\{[^}]*display:\s*none/.test(css), 'the heading is not hidden');
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /shell\/center-chat\/sector-chips\.js\?v=20261219-sector-diamond-v1/);
-});
-
-test('/broadcast gets no #sector chips', async () => {
-  const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
-  const w = dom.window;
-  w.GaemiGTPNewsData = { getItems: () => [{ sort_timestamp: Date.now(), related_sectors: ['반도체'] }] };
-  w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
-  w.eval(readFileSync('frontend/shell/center-chat/sector-chips.js', 'utf8'));
-  if (w.document.readyState === 'loading') await new Promise(resolve => w.addEventListener('DOMContentLoaded', resolve));
-  assert.equal(w.document.querySelector('.gaemi-sector-chips'), null);
-  dom.window.close();
-});
-
-test('news page (/) #sector chips float above the heading, so the search box stays at the vertical center', () => {
-  const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
-  assert.match(css, /\.gaemi-news-page \.gaemi-home-center \{ position: relative; \}/);
-  const chips = css.match(/\.gaemi-news-page \.gaemi-sector-chips \{([^}]*)\}/);
-  assert.ok(chips);
-  assert.match(chips[1], /position: absolute; left: 0; right: 0; bottom: calc\(100% \+ 18px\);/);
-  assert.ok(!/max-height|overflow-y/.test(chips[1]), 'nine chips are never clipped');
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /news-feed\.css\?v=20261221-home-buttons-centered-v1/);
+  assert.ok(!css.includes('.gaemi-sector-chip'));
+  assert.ok(!css.includes('.gaemi-news-categories'));
+  assert.match(html, /news-feed\.css\?v=20261221-no-hashtags-v1/);
 });
 
 test('news page (/) heading reads only "어떤 뉴스를 듣고 싶으세요?" (FM NEWS moved to the top); /broadcast keeps its heading', () => {
@@ -2079,4 +2020,38 @@ test('news page (/) search box has no "뉴스를 검색하세요" hint; /broadca
     assert.equal(w.document.getElementById('heroStockInput').placeholder, expected, url);
     dom.window.close();
   }
+});
+
+test('news page (/) shows the 5 latest articles under the search box in the old prompt rows; /broadcast keeps its 3 prompts (민재 2026-12-21)', async () => {
+  const rows = [1, 2, 3, 4, 5, 6].map(n => ({ id: 'n' + n, display_body: '기사 ' + n }));
+  rows.splice(2, 0, { id: 'dup', display_body: '기사 2' }, { id: 'empty', display_body: '' });
+  for (const [url, expected] of [
+    ['https://example.test/', ['기사 1', '기사 2', '기사 3', '기사 4', '기사 5']],
+    ['https://example.test/broadcast', ['오늘 미국 상승 테마 뭐야?', '전일 대비 거래량 폭증한 미국 종목 알려줘', '52주 신고가 신저가 종목 알려줘']]]) {
+    const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
+    const w = dom.window;
+    let loads = 0;
+    w.GaemiGTPNewsData = { getItems: () => rows };
+    w.GaemiGTPUsMacroNews = { load: () => { loads += 1; return Promise.resolve([]); } };
+    const opened = [];
+    w.GaemiGTPApp = { showAllNews: () => opened.push('all') };
+    w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
+    w.eval(readFileSync('frontend/shell/center-chat/latest-news.js', 'utf8'));
+    if (w.document.readyState === 'loading') await new Promise(r => w.document.addEventListener('DOMContentLoaded', r, { once: true }));
+    await new Promise(r => setTimeout(r, 0));
+    const box = w.document.querySelector('#mainHeroView .gaemi-home-prompts');
+    assert.deepEqual([...box.querySelectorAll('button')].map(b => b.textContent), expected, url);
+    if (url.endsWith('/')) {
+      assert.ok(box.classList.contains('is-latest-news'));
+      box.querySelector('button').click();
+      assert.deepEqual(opened, ['all']);
+      assert.equal(loads, 1);
+    } else {
+      assert.equal(box.classList.contains('is-latest-news'), false);
+      assert.equal(loads, 0);
+    }
+    dom.window.close();
+  }
+  const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
+  assert.match(css, /\.gaemi-news-page \.gaemi-home-prompts\.is-latest-news:not\(\[hidden\]\) \{ display: grid !important; \}/);
 });
