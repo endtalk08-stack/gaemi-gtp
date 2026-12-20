@@ -1,0 +1,11 @@
+/* Operator-only pairing affordance. The normal broadcast has no panel or new controls. */
+#editorial-receiver {
+  position:absolute; top:68px; right:12px; z-index:80; max-width:calc(100% - 24px);
+  display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:6px 8px;
+  background:#232328; color:#eeede7; border:1px solid #514638; border-radius:5px;
+  font:13px/1.4 system-ui,sans-serif;
+}
+#editorial-receiver.is-ready:not(:hover):not(:focus-within){opacity:0;pointer-events:none}
+#editorial-receiver.is-ready button{pointer-events:auto}
+#editorial-receiver:focus-within,#editorial-receiver:hover{opacity:1}
+#editorial-receiver button{color:#17140d;background:#c8ac6c;border:0;border-radius:4px;padding:4px 8px;cursor:pointer;font-weight:650}

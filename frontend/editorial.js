@@ -1,47 +1,102 @@
 (() => {
 'use strict';
-const $=id=>document.getElementById(id), endpoint='/admin/news';
+const $=id=>document.getElementById(id), endpoint='/admin/news', relay=window.GaemiGTPEditorialRelay;
+let widgetReady=false, remoteRunning=false, remotePending=false;
 const errors={editor_access_required:'권한이 없어요. 기존 Cloudflare 로그인에서 관리자 계정으로 접속해 주세요.',editor_storage_unavailable:'기사 저장소에 연결할 수 없어요.',stale_story:'다른 창에서 기사가 바뀌었어요. 목록을 새로고침하세요.',not_found:'기사를 찾을 수 없어요. 자동 기사 목록에서 만료됐을 수 있어요.',title_required:'제목을 입력해 주세요.',invalid_source:'출처 링크는 https://로 입력해 주세요.',invalid_photo:'사진을 다시 선택해 주세요.',invalid_request:'요청이 너무 크거나 올바르지 않아요.'};
 const states={draft:'초안',published:'공개',hidden:'숨김'};
-let rows=[],current=null,filter='all',photo64='',changed=false,busy=false,selectedPhotoUrl='',audio=null,audioUrl='',abort=null,meter=null,ctx=null,frame=0,session=0,photoSession=0;
-function note(s,error=false){$('notice').textContent=s;$('notice').dataset.error=String(error)}
-async function api(body){const response=await fetch(endpoint,body?{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
+let rows=[],current=null,filter='draft',photo64='',changed=false,busy=false,photoSession=0;
+function note(s,error=false){
+ $('notice').textContent=s;$('notice').dataset.error=String(error);
+ if($('edit-dialog').open)$('edit-status').textContent=s;
+}
+async function api(body){
+ if(relay?.demo){
+  if(body)throw Error('preview_only');
+  const item=relay.demoArticle();
+  return {ok:true,sources:{news:true,market:true},categories:['종목','시장','속보'],items:[{...item,id:adminKey(item),type:'auto',status:'published'}]};
+ }
+ const response=await fetch(endpoint,body?{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
  let data;try{data=await response.json()}catch(_){throw Error(response.status===403?'editor_access_required':'editor_storage_unavailable')}if(!response.ok||!data.ok)throw Error(data.error||'editor_storage_unavailable');return data}
-function sayError(e){note(errors[e.message]||'작업을 끝내지 못했어요. 다시 확인해 주세요.',true)}
+function sayError(e){note(e.message==='preview_only'?'미리보기라 실제 기사에는 저장하거나 발행하지 않아요.':errors[e.message]||'작업을 끝내지 못했어요. 다시 확인해 주세요.',true)}
 function dateText(s){return s?new Date(s).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):''}
 function drawRows(){
  const query=$('search').value.trim().toLowerCase();const view=rows.filter(r=>{
-   if(filter==='hidden' ? r.status!=='hidden' : r.status==='hidden')return false;
-   if(['manual','auto'].includes(filter)&&r.type!==filter)return false;
+   if(r.status !== filter)return false;
    return !query||[r.title,r.source,r.keyword].some(v=>String(v||'').toLowerCase().includes(query));});
  const frag=document.createDocumentFragment();
  for(const r of view.slice(0,150)){const e=document.createElement('button');e.type='button';e.className='row';e.setAttribute('aria-current',String(r.id===current?.id));
   const b=document.createElement('strong'), m=document.createElement('small');b.textContent=r.title;m.textContent=[r.source||'내 기사',states[r.status],dateText(r.published_at||r.updated_at)].filter(Boolean).join(' · ');
-  e.append(b,m);e.onclick=()=>{if(allowLeave()) select(r)};frag.appendChild(e);}
+  e.append(b,m);e.onclick=()=>{if(allowLeave()) openEditor(r)};frag.appendChild(e);}
  if(!view.length){const t=document.createElement('p');t.className='hint';t.textContent='표시할 기사가 없어요.';frag.append(t)}
  $('rows').replaceChildren(frag);
 }
 function allowLeave(){return !changed||confirm('저장하지 않은 편집 내용이 있어요. 이 화면을 나갈까요?')}
-function setPreview(src){const u=src||'';for(const id of ['photo-preview','stage-photo']){const img=$(id);img.hidden=!u;if(u)img.src=u;else img.removeAttribute('src')}}
+function setPreview(src){const img=$('photo-preview');img.hidden=!src;if(src)img.src=src;else img.removeAttribute('src')}
 function select(r){
- stopAudio(); ++photoSession; if(selectedPhotoUrl){URL.revokeObjectURL(selectedPhotoUrl);selectedPhotoUrl=''}current=r;changed=false;photo64='';
+ ++photoSession;current=r;changed=false;photo64='';
  const manual=r.type==='manual';$('form-title').textContent=r.id?'기사 편집':'내 기사 쓰기';$('source').textContent=manual?'개미 FM 직접 작성':r.source;
  $('article-state').textContent=states[r.status]||'';$('manual').hidden=!manual;$('publish').hidden=!manual;$('save').textContent=manual?'초안 저장':'수정 적용';
  $('hide').hidden=!r.id||r.status==='hidden'||r.status==='draft';$('restore').hidden=r.status!=='hidden';
  for(const name of ['title','body','keyword','tickers','url']) $(name).value=r[name]||'';
  $('category').value=Array.from($('category').options).some(x=>x.value===r.category)?r.category:'종목';
- $('photo').value='';$('remove').checked=false;$('remove-wrap').hidden=!r.photo;setPreview(r.photo?endpoint+'?photo='+encodeURIComponent(r.photo):'');paintCaption();drawRows();
+ $('photo').value='';$('remove').checked=false;$('remove-wrap').hidden=!r.photo;setPreview(r.photo?endpoint+'?photo='+encodeURIComponent(r.photo):'');drawRows();
 }
-function makeNew(){select({id:'',type:'manual',status:'draft',category:'종목',rev:''});$('title').focus()}
+function openEditor(row){
+ select(row);$('edit-status').textContent='';
+ if(!$('edit-dialog').open)$('edit-dialog').showModal();
+ $('title').focus();
+}
+function makeNew(){openEditor({id:'',type:'manual',status:'draft',category:'종목',rev:''});}
+function adminKey(item){
+ const id=String(item.id||''), ts=String(item.published_at||'');
+ if(id.startsWith('editor:'))return id;
+ if(item.ai?.market && item.ai.asset)return 'market|'+item.ai.asset+'|'+ts;
+ return 'macro|'+id+'|'+ts;
+}
+const fromWidget=item=>rows.find(row=>row.id===adminKey(item));
+function startWidget(){
+ if(widgetReady)return;
+ widgetReady=true;
+ relay?.enableAdmin();
+ const w=window.GaemiGTPNewsWidget;
+ $('open-broadcast').href=relay?.broadcastUrl() || '/broadcast?editorial-control=1';
+ $('open-broadcast').hidden=false;
+ relay?.subscribe?.(result=>{
+   if(typeof result.running==='boolean')remoteRunning=result.running;
+   w.refreshEditorialControls();
+ });
+ w.configureEditorial({
+   canEdit:item=>Boolean(fromWidget(item)),
+   edit:item=>{const row=fromWidget(item);if(row&&allowLeave())openEditor(row);},
+   newArticle:()=>{if(allowLeave())makeNew();},
+   isRunning:()=>remoteRunning,isPending:()=>remotePending,
+   async toggle(command) {
+     if(remotePending)return;
+     if(!relay){note('이 브라우저에서는 방송 탭 연결을 사용할 수 없어요.',true);return;}
+     if(relay.demo && !command.story && !remoteRunning) {
+       const sample=relay.demoArticle();command={...command,story:{id:sample.id,published_at:sample.published_at}};
+     }
+     remotePending=true;w.refreshEditorialControls();
+     try{
+       const result=await relay.command(command);
+       if(typeof result.running==='boolean')remoteRunning=result.running;
+       note(relay.describe(result),!result.ok);
+     } finally {remotePending=false;w.refreshEditorialControls();}
+   }
+ });
+ if(relay?.demo)w.setItems([relay.demoArticle()]);
+ else w.mount();
+}
 async function load(keep=true){
  const data=await api();rows=data.items;
  $('category').replaceChildren(...data.categories.map(c=>new Option(c,c)));
  $('desk').hidden=false;$('reload').disabled=false;
  const old=keep&&current?.id?rows.find(r=>r.id===current.id):null;
- select(old||rows.find(r=>r.status!=='hidden')||{type:'manual',status:'draft',category:'종목',id:''});
+ if($('edit-dialog').open&&old)select(old);else drawRows();
+ startWidget();
+ if(relay?.demo){note('미리보기 · 예시 기사만 표시돼요. 실제 기사에는 저장하거나 발행하지 않아요.');return;}
  note(!data.sources.news||!data.sources.market?'일부 자동 기사 목록을 불러오지 못했어요. 내 기사는 관리할 수 있어요.':'준비됐어요. 저장한 초안은 자동으로 발행되지 않아요.');
 }
-function paintCaption(){$('caption').textContent=$('keyword').value.trim()||$('title').value.trim()||'기사 키워드'}
 function payload(action){return {action,id:current.id,rev:current.rev||'',title:$('title').value,body:$('body').value,keyword:$('keyword').value,
  category:$('category').value,tickers:$('tickers').value,url:$('url').value,remove_photo:$('remove').checked,...(photo64?{photo_b64:photo64}:{})}}
 async function mutate(action){
@@ -56,39 +111,6 @@ async function mutate(action){
   const messages={save:'초안을 저장했어요. 공개 기사는 그대로예요.',publish:'사이트에 발행했어요. 잠시 뒤 공개 목록에 반영돼요.',correct:'수정을 적용했어요. 원래 기사 순서는 그대로예요.',hide:'숨겼어요. 필요하면 숨김 탭에서 복구할 수 있어요.',restore:'복구했어요.'};note(messages[action]);}
  catch(e){sayError(e)}finally{busy=false;for(const x of ['save','publish','hide','restore'])$(x).disabled=false}
 }
-function stopAudio(){
- session++;abort?.abort();abort=null;if(audio){audio.pause();audio.src='';audio=null}if(audioUrl){URL.revokeObjectURL(audioUrl);audioUrl=''}if(meter){meter.disconnect();meter=null}
- cancelAnimationFrame(frame);$('character').src='/character/talk/mouth_closed.webp';$('play').disabled=false;$('stop').disabled=true;
-}
-const voices={속보:'M1',시장:'F1',업종:'F1',종목:'F1'};
-function voice(){
- const group=current?.source==='FinancialJuice'||current?.category==='속보'?'속보':['시장','지수','금리','정책','원자재','국제'].includes(current?.category)?'시장':['업종','테마','ETF'].includes(current?.category)?'업종':'종목';
- try {const v=JSON.parse(localStorage.getItem('gaemiGTP_news_anchor_voices_v1')||'{}')[group];if(/^[MF][1-5]$/.test(v))return v;}catch(_){}
- return voices[group];
-}
-async function play(){
- const title=$('title').value.trim(),body=$('body').value.trim();
- const text=(body===title||body.startsWith(title)?body:[title,body].filter(Boolean).join('. ')).trim();
- if(!text){note('먼저 제목이나 원고를 입력해 주세요.',true);return}
- stopAudio();paintCaption();const token=session;abort=new AbortController();$('play').disabled=true;$('stop').disabled=false;
- $('audio-note').textContent='음성을 준비 중이에요.';
- try {
-   if(window.AudioContext){ctx ||= new AudioContext();await ctx.resume();}
-   const res=await fetch('http://127.0.0.1:7788/v1/tts',{method:'POST',mode:'cors',targetAddressSpace:'loopback',
-     headers:{'Content-Type':'application/json'}, body:JSON.stringify({text:text.slice(0,1200),voice:voice(),lang:'ko',response_format:'wav'}),signal:abort.signal});
-   if(!res.ok)throw Error('tts');const blob=await res.blob();if(token!==session)return;
-   audioUrl=URL.createObjectURL(blob);audio=new Audio(audioUrl);const playing=audio;
-   const end=()=>{if(token!==session)return;stopAudio();$('audio-note').textContent='선택한 기사 낭독이 끝났어요.'};
-   playing.addEventListener('ended',end,{once:true});playing.addEventListener('error',end,{once:true});
-   if(ctx){meter=ctx.createAnalyser();meter.fftSize=256;const node=ctx.createMediaElementSource(playing);node.connect(meter);meter.connect(ctx.destination);}
-   await playing.play();if(token!==session)return;
-   const wave=new Uint8Array(256);let mouth='closed';
-   const draw=()=>{if(token!==session||playing.paused)return;if(meter)meter.getByteTimeDomainData(wave);let v=0;
-     if(meter){for(const x of wave)v+=(x-128)**2;v=Math.sqrt(v/wave.length)}
-     const next=v>9?'open':v>2?'half':'closed';if(next!==mouth){mouth=next;$('character').src='/character/talk/mouth_'+mouth+'.webp'}frame=requestAnimationFrame(draw);};draw();
-   $('audio-note').textContent=text.length>1200?'처음 1,200자를 낭독 중이에요.':'선택한 기사 한 건만 낭독 중이에요.';
- }catch(_){if(token===session){stopAudio();$('audio-note').textContent='방송 PC의 음성 서버에 연결하지 못했어요. 해당 PC에서 음성 서버를 켠 뒤 다시 시도해 주세요.';note($('audio-note').textContent,true)}}
-}
 async function choosePhoto(){
  const file=$('photo').files[0];if(!file)return;
  const stamp=++photoSession;if(file.size>15000000){$('photo').value='';note('15MB 이하의 사진을 선택해 주세요.',true);return;}
@@ -102,20 +124,13 @@ async function choosePhoto(){
  }catch(_){if(stamp===photoSession)note('이 사진을 읽지 못했어요. JPG·PNG 또는 WebP를 사용해 주세요.',true)}
  finally{URL.revokeObjectURL(u)}
 }
-$('article').onsubmit=e=>e.preventDefault();$('article').addEventListener('input',()=>{changed=true;paintCaption()});
+$('article').onsubmit=e=>e.preventDefault();$('article').addEventListener('input',()=>{changed=true});
+$('edit-close').onclick=()=>{if(allowLeave())$('edit-dialog').close()};
+$('edit-dialog').addEventListener('cancel',e=>{if(!allowLeave())e.preventDefault();});
+$('edit-dialog').addEventListener('close',()=>{changed=false;current=null;photo64='';++photoSession;drawRows();});
 $('photo').onchange=()=>void choosePhoto();$('remove').onchange=()=>{if($('remove').checked){photo64='';$('photo').value='';setPreview('')}else if(current?.photo)setPreview(endpoint+'?photo='+encodeURIComponent(current.photo))};
 $('search').oninput=drawRows;document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));drawRows()});
-$('new').onclick=()=>{if(allowLeave())makeNew()};$('reload').onclick=()=>{if(allowLeave())void load().catch(sayError)};
+$('reload').onclick=()=>{if(allowLeave())void load().catch(sayError)};
 $('save').onclick=()=>void mutate(current?.type==='manual'?'save':'correct');$('publish').onclick=()=>void mutate('publish');$('hide').onclick=()=>void mutate('hide');$('restore').onclick=()=>void mutate('restore');
-$('play').onclick=()=>void play();$('stop').onclick=()=>{stopAudio();$('audio-note').textContent='이 창의 낭독만 멈췄어요.'};
-function shoot(on){document.body.classList.toggle('shooting',on);$('unshoot').hidden=!on;}
-$('shoot').onclick=()=>shoot(true);$('unshoot').onclick=()=>shoot(false);document.addEventListener('keydown',e=>{
-  if(e.key==='Escape')shoot(false);
-  if(e.code==='Space' && document.body.classList.contains('shooting') && !e.repeat && e.target.tagName!=='BUTTON'){
-    e.preventDefault();
-    if($('stop').disabled) void play(); else {$('stop').click();}
-  }
-});
-['half','open'].forEach(x=>{const im=new Image();im.src='/character/talk/mouth_'+x+'.webp';});
 void load(false).catch(sayError);
 })();
