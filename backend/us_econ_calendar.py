@@ -1888,6 +1888,18 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
     except Exception as exc:
         print("[us-econ-calendar] option_flow_error=%s" % type(exc).__name__, flush=True)
 
+    # 3c) 장전 개미 인기종목 기술적 신호: rows the separate pre-market job saved (own timer). File read only.
+    try:
+        from backend.us_ta_premarket_news import TA_PREMARKET_ON, rows_to_publish as ta_rows_to_publish
+        if TA_PREMARKET_ON:
+            ta_rows = ta_rows_to_publish(state, now)
+            if ta_rows:
+                add_news(state, ta_rows, now, upload)
+                changed_news = True
+                print("[us-econ-calendar] ta_premarket_news=%d" % len(ta_rows), flush=True)
+    except Exception as exc:
+        print("[us-econ-calendar] ta_premarket_error=%s" % type(exc).__name__, flush=True)
+
     # 4) Dividend / IPO refresh stays on its existing six-hour schedule.
     if economic_full_due or earnings_full_due:
         last_corp = _parse_datetime(state.get("corp_fetched_at"))

@@ -1,0 +1,21 @@
+[Unit]
+Description=gaemiGTP 장전 개미 인기종목 기술적 신호 own news, 09:00 New York (Kiwoom usa01980 + TradingView, read-only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=gaemigtp-news
+Group=gaemigtp-news
+WorkingDirectory=/opt/gaemigtp-news/app
+EnvironmentFile=/etc/gaemigtp/kiwoom.env
+EnvironmentFile=/etc/gaemigtp/news-worker.env
+EnvironmentFile=-/var/lib/gaemigtp-news/tradingview.env
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_ta_premarket_news
+TimeoutStartSec=120
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/gaemigtp-news
