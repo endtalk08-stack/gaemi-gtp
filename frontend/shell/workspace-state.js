@@ -2,13 +2,15 @@
 (function () {
   'use strict';
 
-  const KEY = 'gaemiGTP_workspace_state_v1';
+  // Keep the original broadcast key; news must never overwrite it.
+  const onNewsPage = () => window.GaemiGTPPageMode === 'news';
+  const key = () => onNewsPage() ? 'gaemiGTP_workspace_state_news_v1' : 'gaemiGTP_workspace_state_v1';
   let restoring = false;
   let stateNewsScrollTop = 0;
 
   function read() {
     try {
-      const raw = localStorage.getItem(KEY);
+      const raw = localStorage.getItem(key());
       if (!raw) return null;
       const state = JSON.parse(raw);
       if (state && typeof state === 'object') {
@@ -25,7 +27,7 @@
   // 뉴스 페이지(/)의 News 탭(전체 뉴스)은 새로고침해도 그 탭으로 돌아오게 따로 적어 둔다(민재 2026-12-19).
   // 방송 페이지는 예전처럼 'chat'.
   function chatView() {
-    return window.GaemiGTPPageMode === 'news' && window.GaemiGTPApp?.getChatState?.()?.all === true ? 'all-news' : 'chat';
+    return onNewsPage() && window.GaemiGTPApp?.getChatState?.()?.all === true ? 'all-news' : 'chat';
   }
 
   function save({ activeStock, currentAppMode } = {}) {
@@ -49,7 +51,7 @@
         rightPanelMaximized: panelOpen && document.body.classList.contains('right-panel-maximized'),
         appMode: currentAppMode || 'gaemi'
       };
-      localStorage.setItem(KEY, JSON.stringify(state));
+      localStorage.setItem(key(), JSON.stringify(state));
     } catch (e) {
       console.warn('[gaemiGTP] workspace state save warning:', e);
     }
@@ -58,9 +60,11 @@
   function setNewsScrollTop(value) {
     stateNewsScrollTop = Math.max(0, Number(value) || 0);
     if (restoring) return;
+    const nextTop = stateNewsScrollTop;
     const current = read() || {};
-    current.newsScrollTop = stateNewsScrollTop;
-    try { localStorage.setItem(KEY, JSON.stringify(current)); } catch (e) { /* storage unavailable */ }
+    stateNewsScrollTop = nextTop;
+    current.newsScrollTop = nextTop;
+    try { localStorage.setItem(key(), JSON.stringify(current)); } catch (e) { /* storage unavailable */ }
   }
 
   function setRestoring(value) {
