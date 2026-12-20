@@ -619,7 +619,7 @@
       // The fixed caption lives at the bottom of the broadcast, not inside this widget.
       // Leave a stable lane for its largest one-line text so the map never jumps when it rotates.
       const caption = Math.min(Math.ceil((window.innerWidth || width) * 0.11),
-        Math.floor(viewport * 0.23), Math.max(0, usable - 340));
+        Math.max(0, usable - 340));
       return { width, height: Math.min(normalHeight, usable - caption) };
     };
     const treemapSizeKey = ({width, height}) => width + 'x' + height;
