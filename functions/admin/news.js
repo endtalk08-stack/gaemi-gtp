@@ -1,7 +1,7 @@
 import { authorizeEditor } from '../_lib/editorial-auth.js';
 import { macroFeed } from '../news/macro/us.js';
 import { marketFeed } from '../news/ai/us/market.js';
-import { CATEGORIES, readDesk, writeDesk, macroKey, marketKey, string, editorialInput, editorialRelations, defaultMarketRelations, PHOTO_PREFIX, IMAGE_ID, MANUAL_ID } from '../_lib/editorial-store.js';
+import { CATEGORIES, readDesk, writeDesk, macroKey, marketKey, string, editorialInput, PHOTO_PREFIX, IMAGE_ID, MANUAL_ID } from '../_lib/editorial-store.js';
 
 const headers = {'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
 const reply = (data,status=200) => Response.json(data,{status,headers});
@@ -19,18 +19,16 @@ async function originals(env) {
     sources: {news: Array.isArray(wire), market: Array.isArray(market)},
     rows: [...(wire || []).map(row => ({
       id: macroKey(row), type:'auto', title:row.title, body:row.body || row.summary || '', keyword:row.keyword || '',
-      source:row.source, category:row.category, url:row.url, published_at:row.published_at,
-      related_sectors:row.related_sectors || [], related_themes:row.related_themes || [], tickers:row.tickers || [], markets:row.markets || []
+      source:row.source, category:row.category, url:row.url, published_at:row.published_at
     })), ...(market || []).map(row => ({
       id:marketKey(row), type:'auto', title:row.title || row.lines[0], body:row.lines.join('\n'), keyword:row.headline || row.keywords[0] || '',
-      source:'시장 AI', category:'시장', published_at:row.generated_at,
-      related_sectors:row.related_sectors || [], related_themes:row.related_themes || [], tickers:row.tickers || [], markets:row.markets || defaultMarketRelations(row)
+      source:'시장 AI', category:'시장', published_at:row.generated_at
     }))]
   };
 }
 function adminRow(r) {
   return {id:r.id,type:'manual',status:r.status,published_at:r.published_at,updated_at:r.updated_at,
-    related_sectors:[],related_themes:[],tickers:[],markets:[],...r.draft, photo:r.draft.photo || '', rev:r.updated_at};
+    ...r.draft,tickers:r.draft.tickers.join(', '), photo:r.draft.photo || '', rev:r.updated_at};
 }
 async function parseRequest(req) {
   if (!req.body || !/^application\/json(?:;|$)/i.test(req.headers.get('content-type') || '')) return null;
@@ -94,8 +92,8 @@ export async function onRequest({ request, env }) {
       if (current && (body.rev || '') !== current.updated_at) return reject('stale_story',409);
       if (!current && Object.keys(value.articles).length >= 800) return reject('article_limit',409);
       let draft, photo;
-      try {draft={related_sectors:[],related_themes:[],tickers:[],markets:[],...current?.draft,...editorialInput(body)};photo=jpeg(body.photo_b64);}
-      catch(e){return reject(['title_required','invalid_source','invalid_photo','invalid_tickers'].includes(e.message)?e.message:'invalid_photo');}
+      try {draft=editorialInput(body);photo=jpeg(body.photo_b64);}
+      catch(e){return reject(['title_required','invalid_source','invalid_photo'].includes(e.message)?e.message:'invalid_photo');}
       draft.photo=body.remove_photo === true?'':(current?.draft.photo||'');
       if (photo) {
         newPhoto=crypto.randomUUID();
@@ -127,7 +125,7 @@ export async function onRequest({ request, env }) {
       if (action==='correct') {
         let fields;
         try { fields=editorialInput(body); } catch(e){return reject(e.message);}
-        prior.edits={...prior.edits,title:fields.title,body:fields.body,keyword:fields.keyword,...editorialRelations(body)};
+        prior.edits={title:fields.title,body:fields.body,keyword:fields.keyword};
       }
       if (action==='hide') prior.hidden=true;
       if (action==='restore') prior.hidden=false;

@@ -43,8 +43,7 @@ function bucket() {
 test('admin draft is private, photos follow publication, edit keeps time, hiding skips only matching article revision',async()=>{
  const fb=bucket(),env={...config,DATA_R2:fb}, when=new Date(Date.now()-3000).toISOString(), latest=new Date().toISOString();
  await fb.put('news/stocks/us/MACROFEED.json',JSON.stringify({ok:true,items:[{
-   id:'0123456789abcdef',title:'외신 제목',summary:'외신 본문',headline_keyword:'테스트 외신',published_at:when,source:'FinancialJuice',category:'속보',url:'https://www.financialjuice.com/news/one',tickers:['NVDA'],markets:['나스닥100'],
-   related_sectors:['정보기술'],related_sector_ids:['information-technology'],related_themes:['반도체'],related_theme_ids:['semiconductors']
+   id:'0123456789abcdef',title:'외신 제목',summary:'외신 본문',headline_keyword:'테스트 외신',published_at:when,source:'FinancialJuice',category:'속보',url:'https://www.financialjuice.com/news/one'
  }]}));
  await fb.put('news/ai/us/MARKET.json',JSON.stringify({ok:true,items:[{
    asset:'nasdaq',status:'ok',lines:['나스닥이 반도체 강세로 상승했다.'],keywords:['반도체 강세'],headline:'반도체 강세',generated_at:when
@@ -55,29 +54,19 @@ test('admin draft is private, photos follow publication, edit keeps time, hiding
    const call=async data=>{const r=await onRequest({request:req(token,data),env});const b=await r.json();assert.equal(r.status,200,JSON.stringify(b));return b};
    const auto=(await call()).items.find(r=>r.type==='auto'&&r.source==='FinancialJuice');
    assert.ok(auto);
-   assert.deepEqual([auto.related_sectors,auto.related_themes,auto.tickers,auto.markets],[['정보기술'],['반도체'],['NVDA'],['나스닥100']]);
    const photo=Buffer.alloc(40);photo.set([255,216]);photo.set([255,217],38);
    const story={title:'편집국 테스트',body:'직접 쓴 본문입니다.',keyword:'테스트 키워드',category:'종목',photo_b64:photo.toString('base64')};
-   const longTitle='길게 작성하는 내 기사 제목 '.repeat(14).trim();
-   const draft=(await call({action:'save',...story,title:longTitle,related_sectors:'정보기술, 금융',related_themes:['AI 인프라'],tickers:'nvda, amd',markets:'나스닥100'})).item;
-   assert.equal(draft.title,longTitle);
-   assert.deepEqual([draft.related_sectors,draft.related_themes,draft.tickers,draft.markets],[['정보기술','금융'],['AI 인프라'],['NVDA','AMD'],['나스닥100']]);
+   const draft=(await call({action:'save',...story})).item;
    const publicItems=async()=> (await (await getPublic({env})).json()).items;
    assert.ok(!(await publicItems()).some(r=>r.title===story.title));
    const imageRequest={request:new Request(root+'/news/editorial-photo?id='+draft.photo),env};
    assert.equal((await getPhoto(imageRequest)).status,404);
    const published=(await call({action:'publish',id:draft.id,rev:draft.rev,...story,photo_b64:''})).item;
-   const manual=(await publicItems())[0];
-   assert.equal(manual.id,draft.id);
-   assert.deepEqual([manual.related_sectors,manual.related_themes,manual.tickers,manual.markets],[['정보기술','금융'],['AI 인프라'],['NVDA','AMD'],['나스닥100']]);
+   assert.equal((await publicItems())[0].id,draft.id);
    assert.equal((await getPhoto(imageRequest)).status,200);
-   const corrected=(await call({action:'correct',id:auto.id,rev:auto.rev,title:'정정된 외신 제목',body:'수정한 본문',keyword:'정정 키워드',related_sectors:'산업재',markets:''})).item;
+   const corrected=(await call({action:'correct',id:auto.id,rev:auto.rev,title:'정정된 외신 제목',body:'수정한 본문',keyword:'정정 키워드'})).item;
    const got=(await publicItems()).find(r=>r.title===corrected.title);
    assert.equal(got.published_at,when);
-   assert.deepEqual([got.related_sectors,got.related_themes,got.tickers,got.markets],[['산업재'],['반도체'],['NVDA'],[]]);
-   assert.equal(got.related_sector_ids,undefined);
-   assert.deepEqual(got.related_theme_ids,['semiconductors']);
-   assert.deepEqual((await call()).items.find(r=>r.id===auto.id).related_sectors,['산업재']);
    await call({action:'hide',id:published.id,rev:published.rev});
    assert.equal((await getPhoto(imageRequest)).status,404);
    assert.ok(!(await publicItems()).some(r=>r.id===published.id));
@@ -88,12 +77,7 @@ test('admin draft is private, photos follow publication, edit keeps time, hiding
    assert.deepEqual(await headlineItems(),[]);
    assert.ok(!(await publicItems()).some(r=>r.id===got.id));
    const market=(await call()).items.find(r=>r.source==='시장 AI');
-   assert.deepEqual(market.markets,['나스닥100']);
-   const taggedMarket=(await call({action:'correct',id:market.id,rev:market.rev,title:market.title,body:market.body,keyword:market.keyword,
-     related_sectors:'정보기술',related_themes:'AI 인프라',tickers:'NVDA',markets:'WTI 유가'})).item;
-   const [publicMarket]=(await (await getMarket({env})).json()).items;
-   assert.deepEqual([publicMarket.related_sectors,publicMarket.related_themes,publicMarket.tickers,publicMarket.markets],[['정보기술'],['AI 인프라'],['NVDA'],['WTI 유가']]);
-   await call({action:'hide',id:market.id,rev:taggedMarket.rev});
+   await call({action:'hide',id:market.id,rev:market.rev});
    assert.deepEqual((await (await getMarket({env})).json()).items,[]);
    await fb.put('news/ai/us/MARKET.json',JSON.stringify({ok:true,items:[{
     asset:'nasdaq',status:'ok',lines:['새로 작성된 시황.'],keywords:['새 시황'],headline:'새 시황',generated_at:latest
