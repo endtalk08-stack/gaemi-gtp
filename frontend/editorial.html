@@ -1,0 +1,27 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>개미 FM 편집국</title><link rel="stylesheet" href="/editorial.css?v=1"><script defer src="/editorial.js?v=1"></script><script defer src="/editorial-obs.js?v=1"></script></head>
+<body><header class="top"><div><small>개미 FM · 운영자 전용</small><h1>편집국</h1></div><button id="reload" type="button">목록 새로고침</button></header>
+<div id="notice" class="notice" role="status" aria-live="polite">관리자 접근을 확인 중이에요.</div>
+<main id="desk" class="desk" hidden>
+  <section class="panel listing"><div class="bar"><h2>기사 목록</h2><button id="new" class="accent" type="button">+ 내 기사</button></div>
+    <label class="search">기사 찾기<input id="search" placeholder="제목 · 출처 · 키워드" type="search"></label>
+    <div class="filters" aria-label="기사 필터"><button type="button" data-filter="all" aria-pressed="true">전체</button><button type="button" data-filter="manual" aria-pressed="false">내 기사</button><button type="button" data-filter="auto" aria-pressed="false">자동 기사</button><button type="button" data-filter="hidden" aria-pressed="false">숨김</button></div>
+    <div id="rows" class="rows" aria-label="기사 목록"></div>
+  </section>
+  <section class="panel editor"><div class="bar"><div><small id="source"></small><h2 id="form-title">기사 편집</h2></div><span id="article-state" class="tag"></span></div>
+    <form id="article"><label>제목<input id="title" maxlength="200" required></label><label>기사 본문 / 낭독 원고<textarea id="body" maxlength="10000" rows="9"></textarea></label>
+    <label>하단 키워드<input id="keyword" maxlength="80"></label>
+    <fieldset id="manual"><legend>내 기사 정보</legend><div class="fields"><label>분류<select id="category"></select></label><label>관련 종목<input id="tickers" maxlength="100" placeholder="NVDA, AMD"></label></div>
+    <label>출처 링크<input id="url" type="url" placeholder="https://"></label>
+    <label>사진 한 장<input id="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+    <label class="check" id="remove-wrap" hidden><input id="remove" type="checkbox"> 사진 제거</label><img id="photo-preview" alt="첨부 사진 미리보기" hidden></fieldset>
+    <div class="actions"><button id="save" type="button">초안 저장</button><button id="publish" class="accent" type="button">사이트 발행</button><button id="hide" type="button" hidden>숨기기</button><button id="restore" type="button" hidden>복구</button></div></form>
+  </section>
+  <section class="panel preview" id="shoot-panel"><div class="bar"><h2>한 건 낭독</h2><button id="shoot" type="button">촬영 화면</button></div>
+    <p class="hint" id="audio-note">방송 PC의 기존 목소리로 편집 중인 기사 한 건만 읽어요. 라이브와 별개입니다.</p>
+    <div class="actions playback"><button id="play" class="accent" type="button">이 기사 재생</button><button id="stop" type="button" disabled>낭독 정지</button></div>
+    <div id="shot" class="shot"><img id="stage-photo" class="background" alt="" hidden><span class="station">개미 FM</span>
+      <img id="character" src="/character/talk/mouth_closed.webp" alt="개미롱"><strong id="caption">기사 키워드</strong></div><button id="unshoot" class="escape" type="button" hidden>편집으로 · Esc</button>
+    <details id="obs-controls"><summary>OBS 녹화 연결</summary><p class="hint">방송 PC의 OBS에서 WebSocket 서버(기본 포트 4455)를 켠 뒤 연결하세요. 비밀번호는 이 창에 저장하지 않아요. 송출은 이 버튼으로 제어하지 않습니다.</p><label>OBS 비밀번호<input id="obs-pass" type="password" autocomplete="off"></label><div class="actions"><button id="obs-connect" type="button">이 PC의 OBS 연결</button><button id="obs-start" type="button" disabled>녹화 시작</button><button id="obs-stop" type="button" disabled>녹화 종료</button></div><p class="hint" id="obs-status" role="status">연결 안 됨</p></details>
+  </section>
+</main></body></html>
