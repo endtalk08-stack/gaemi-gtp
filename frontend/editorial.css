@@ -4,5 +4,3 @@
 
 .shooting #obs-controls{display:none}
 #obs-controls{margin-top:12px;padding-top:8px;border-top:1px solid #49453b}#obs-controls summary{cursor:pointer;color:#dbc592}
-
-.panel .story-title{min-height:9rem;line-height:1.55}#relations .hint{margin:0} @media(max-width:600px){#relations .fields{grid-template-columns:1fr}}
