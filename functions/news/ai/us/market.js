@@ -1,3 +1,4 @@
+import { applyMarketEditorial, readPublicDesk } from '../../../_lib/editorial-store.js';
 // Cloudflare Pages: serve the market AI move analysis (나스닥, 금, 유가 ...) written to R2 by
 // the DigitalOcean job (backend/us_market_ai.py --publish). Read-only.
 const OBJECT_KEY = 'news/ai/us/MARKET.json';
@@ -50,7 +51,7 @@ function cleanItem(raw) {
   };
 }
 
-export async function onRequestGet({ env }) {
+export async function marketFeed({ env }, original = false) {
   if (!env.DATA_R2 || typeof env.DATA_R2.get !== 'function') {
     return Response.json({ ok: false, error: 'analysis_source_unavailable', items: [] }, { status: 503 });
   }
@@ -67,11 +68,14 @@ export async function onRequestGet({ env }) {
   try {
     const data = await object.json();
     if (data?.ok !== true || !Array.isArray(data.items)) throw new Error('invalid_snapshot');
+    const rows = data.items.map(cleanItem).filter(row => row && Date.parse(row.generated_at) >= Date.now() - 86400000);
     return Response.json({
       ok: true, generated_at: text(data.generated_at, 40) || null,
-      items: data.items.map(cleanItem).filter(row => row && Date.parse(row.generated_at) >= Date.now() - 86400000)
+      items: original ? rows : applyMarketEditorial(rows, await readPublicDesk(env))
     }, { headers: { 'Cache-Control': 'public, max-age=60, s-maxage=60' } });
   } catch (_) {
     return Response.json({ ok: false, error: 'invalid_analysis_snapshot', items: [] }, { status: 502 });
   }
 }
+
+export async function onRequestGet(context) { return marketFeed(context); }

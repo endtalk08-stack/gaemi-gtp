@@ -14,7 +14,8 @@
       .then(response => (response.ok ? response.json() : null))
       .then(data => {
         if (data?.ok === true && Array.isArray(data.items)) {
-          const changed = JSON.stringify(data.items.map(r => r && r.id)) !== JSON.stringify(rows.map(r => r && r.id));
+          const sig = r => r && [r.id, r.title, r.keyword, r.editorial_edited ? r.body : '', r.image_url || ''];
+          const changed = JSON.stringify(data.items.map(sig)) !== JSON.stringify(rows.map(sig));
           rows = data.items;
           fetchedAt = Date.now();
           // Own 투자의견 / 실적 tags join the AI keyword rotation (industry map, 거래대금).
@@ -61,6 +62,8 @@
       ...(aiBody ? { ai: { alpaca: true }, company_profiles: row.company_profiles || {},
         ai_analyzed_at: String(row.ai_analyzed_at || '') } : {}),
       source: row.source, published_at: row.published_at,
+      ...(row.editorial_edited ? { editorial_edited: true } : {}),
+      ...(row.editorial_manual ? { editorial_manual: true, image_url: row.image_url || '' } : {}),
       ...(row.source === 'FinancialJuice' ? { rule_category: String(row.rule_category || '') } : {}),
       ...(taxonomy && Array.isArray(row.related_sectors) && row.related_sectors.length
         ? { related_sectors: row.related_sectors.filter(x => typeof x === 'string' && x.trim()) } : {}),

@@ -41,7 +41,8 @@
     '천연가스':'NG','필라델피아 반도체':'SOXX','비트코인':'BTC'};
   const OWN_MAIN = ['ETF'];   // ETF + 비트코인 news: 대분류 업종 (no 소분류)
   // FinancialJuice wire news is 대분류 속보 only, whatever label it carries (owner 2026-12-06).
-  const mainOf = item => (item && item.source === 'FinancialJuice') ? '속보' : OWN_MAIN.includes(subOf(item)) ? '업종' : (subOf(item) === '시장' || SUBS['시장'].includes(subOf(item))) ? '시장' : '종목';
+  const mainOf = item => item?.editorial_manual && ['속보','시장','업종','테마','종목'].includes(item.category)
+    ? item.category : (item && item.source === 'FinancialJuice') ? '속보' : OWN_MAIN.includes(subOf(item)) ? '업종' : (subOf(item) === '시장' || SUBS['시장'].includes(subOf(item))) ? '시장' : '종목';
   // The 시장 / 업종 / 종목 tab that also lists a 외신 row ('' when it has no rule label).
   const wireMainOf = item => {
     const category = wireSubOf(item);
@@ -1130,7 +1131,10 @@
     const incoming = allBroadcastRows().filter(item => {
       const key = broadcastKey(item);
       if (broadcast.seenKeys.has(key)) return false;
+      const prefix = [String(item.id || '').trim(), String(item.published_at || '').trim()].join('|') + '|';
+      const correction = item.editorial_edited && [...broadcast.seenKeys].some(seen => seen.startsWith(prefix));
       broadcast.seenKeys.add(key);
+      if (correction) return false;
       return inBroadcastTab(item);
     }).sort((a, b) => stamp(a) - stamp(b));
     if (!incoming.length) return;
@@ -1236,7 +1240,12 @@
       while (broadcast.running && broadcast.session === session
         && (broadcast.incomingQueue.length || broadcast.queue.length)) {
         const incoming = broadcast.incomingQueue.shift();
-        const item = incoming || broadcast.queue.shift();
+        let item = incoming || broadcast.queue.shift();
+        if (/^(?:macro:|ai:market:|editor:)/.test(item.id || '')) {
+          const latest = allBroadcastRows().find(row => row.id === item.id && row.published_at === item.published_at);
+          if (!latest) continue;
+          item = latest;
+        }
         await speakBroadcastItem(item, session, Boolean(incoming) && broadcast.mode !== 'live');
       }
     } catch (error) {
@@ -1578,6 +1587,7 @@
           ${detailTime || !item.ai?.alpaca ? `<time class="gnw-time">${escape(detailTime)}</time>` : ''}
         </div>
       </div>
+      ${/^\/news\/editorial-photo\?id=[a-f0-9-]{36}$/.test(item.image_url || '') ? `<figure class="gnw-article-body"><img src="${escape(item.image_url)}" alt="기사 첨부 사진" loading="lazy" style="max-width:100%;height:auto"></figure>` : ''}
       ${bodyHtml}
       ${item.issues?.length ? `<section class="gnw-detail-section"><h4>관련 이슈</h4><div class="gnw-chips">${issueChips(item.issues)}</div></section>` : ''}
       ${item.related_sectors?.length ? `<section class="gnw-detail-section"><h4>관련 섹터</h4><div class="gnw-chips">${chips(item.related_sectors)}</div></section>` : ''}

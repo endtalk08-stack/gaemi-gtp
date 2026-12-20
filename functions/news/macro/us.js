@@ -1,3 +1,4 @@
+import { applyMacroEditorial, readPublicDesk } from '../../_lib/editorial-store.js';
 import { financialJuiceDisplayKeyword } from '../../_lib/financialjuice-keyword.js';
 import { isExcludedFinancialJuiceNews } from '../../_lib/financialjuice-filter.js';
 import { STOCK_TAXONOMY, STOCK_TAXONOMY_VERSION } from '../../_lib/stock-taxonomy.js';
@@ -352,7 +353,7 @@ async function enabledAlpacaItems(env) {
     }));
   } catch (_) { return []; }
 }
-export async function onRequestGet({ env }) {
+export async function macroFeed({ env }, original = false) {
   if (!env.DATA_R2 || typeof env.DATA_R2.get !== 'function') {
     return Response.json({ ok: false, error: 'macro_news_unavailable', items: [] }, { status: 503 });
   }
@@ -394,7 +395,8 @@ export async function onRequestGet({ env }) {
     return { ...item, category: raw.category, keyword: text(raw.keyword, 60), summary: body,
       body, article_format: 'ai_body', company_profiles };
   }).filter(row => row && !seen.has(row.id) && seen.add(row.id));
-  const items = [...existing, ...extra]
-    .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at)).slice(0, 500);
+  const rows = [...existing, ...extra].sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
+  const items = (original ? rows : applyMacroEditorial(rows, await readPublicDesk(env))).slice(0, 500);
   return Response.json({ ok: true, generated_at: macro.generated_at, items }, { headers: CACHE });
 }
+export async function onRequestGet(context) { return macroFeed(context); }
