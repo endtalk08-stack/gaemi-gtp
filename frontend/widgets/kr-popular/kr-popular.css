@@ -40,3 +40,20 @@
   }
   .kr-popular__headline { column-gap: 6px; }
 }
+
+/* Same three-dot control as the news widget, just before fold and close. */
+.kr-popular__market-control { position: relative; flex: 0 0 32px; }
+.kr-popular__market-control > .gnw-settings-toggle { width: 32px; height: 32px; padding: 4px; }
+.kr-popular__market-control > .gnw-settings-toggle svg { stroke: none; fill: currentColor; }
+.kr-popular__market-menu.gnw-broadcast-menu { top: calc(100% + 4px); width: 112px; padding: 4px; }
+.kr-popular__market-menu button {
+  display: block; width: 100%; min-height: 33px; padding: 0 10px; border: 0;
+  background: transparent; color: var(--gtp-text); text-align: left; cursor: pointer;
+  font: 500 14px/20px var(--gtp-font-family);
+}
+.kr-popular__market-menu button:hover, .kr-popular__market-menu button:focus-visible,
+.kr-popular__market-menu button[aria-pressed="true"] { background: var(--gtp-hover); }
+.kr-popular__market-menu button[aria-pressed="true"]::after { content: '✓'; float: right; }
+.central-widget-card--kr-popular:has([data-kr-popular-market-toggle][aria-expanded="true"]) {
+  position: relative; z-index: 45; overflow: visible;
+}

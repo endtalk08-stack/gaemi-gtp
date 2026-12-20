@@ -1,11 +1,18 @@
 (function () {
   'use strict';
-  const endpoint = '/market/kr-popular';
+  const MARKET_KEY = 'gaemiGTP_broadcast_popular_market_v1';
+  const markets = {
+    kr: { label: '국내', endpoint: '/market/kr-popular', sample: 'kr-popular-sample.json' },
+    us: { label: '해외', endpoint: '/market/us-popular', sample: 'us-popular-sample.json' },
+  };
+  let market = 'kr';
+  try { if (localStorage.getItem(MARKET_KEY) === 'us') market = 'us'; } catch (_) {}
   const preview = new URLSearchParams(location.search).get('kr-rank-demo') === '1' &&
     (['localhost', '127.0.0.1'].includes(location.hostname) ||
       /^pr-\d+\.gaemigtp-main\.pages\.dev$/.test(location.hostname));
   const mountSelector = '[data-kr-popular-target]';
   const number = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 });
+  const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
   const stamp = new Intl.DateTimeFormat('ko-KR', {
     timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric',
     hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
@@ -25,7 +32,10 @@
     if (!out) return;
     const updated = active.querySelector('.kr-popular__note');
     const message = active.querySelector('.kr-popular__message');
-    updated.textContent = preview ? '테스트 데이터' : '최근 1분 조회';
+    updated.textContent = markets[market].label + ' · ' + (preview ? '테스트 데이터' : '최근 1분 조회');
+    active.querySelectorAll('[data-kr-popular-market]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.krPopularMarket === market));
+    });
     out.replaceChildren();
     const used = new Set();
     const rows = (Array.isArray(data?.items) ? data.items : []).filter(
@@ -41,7 +51,8 @@
       const displayed = missing(rate) ? '—' : (rate > 0 ? '+' : '') + rate.toFixed(2) + '%';
       const change = label('kr-popular__rate', displayed);
       change.dataset.direction = missing(rate) ? 'none' : rate > 0 ? 'up' : rate < 0 ? 'down' : 'flat';
-      const price = label('kr-popular__price', missing(item.price) ? '—' : number.format(item.price) + '원');
+      const price = label('kr-popular__price', missing(item.price) ? '—' :
+        market === 'us' ? usd.format(item.price) : number.format(item.price) + '원');
       if (item.quote_at && Number.isFinite(Date.parse(item.quote_at))) {
         price.title = '시세 기준 ' + stamp.format(new Date(item.quote_at));
       }
@@ -56,7 +67,7 @@
       const headline = document.createElement('span');
       headline.className = 'kr-popular__headline';
       headline.append(name, quote);
-      const issue = label('market-stock-issue kr-popular__issue', preview && item.rank === 1 ? '예시 · 반도체 설비 투자 확대와 차세대 메모리 생산 계획 발표, 주요 협력사 공급 일정과 신규 생산라인 가동 시점도 함께 공개' : '');
+      const issue = label('market-stock-issue kr-popular__issue', preview && market === 'kr' && item.rank === 1 ? '예시 · 반도체 설비 투자 확대와 차세대 메모리 생산 계획 발표, 주요 협력사 공급 일정과 신규 생산라인 가동 시점도 함께 공개' : '');
       issue.hidden = !issue.textContent;
       content.append(headline);
       row.append(label('market-stock-rank', String(item.rank).padStart(2, '0')), logo, content, issue);
@@ -75,7 +86,8 @@
   async function load(myGeneration, signal) {
     if (myGeneration !== generation || signal.aborted || !visible(active)) return;
     try {
-      const url = preview ? '/widgets/kr-popular/kr-popular-sample.json' : endpoint;
+      const selected = markets[market];
+      const url = preview ? '/widgets/kr-popular/' + selected.sample : selected.endpoint;
       const res = await fetch(url, { signal, cache: 'no-store' });
       const json = res.ok ? await res.json() : null;
       if (!json?.ok || !Array.isArray(json.items) || !json.items.length) throw Error('unavailable');
@@ -86,10 +98,18 @@
       if (myGeneration === generation && !signal.aborted) paint(last, true);
     }
   }
-  function sync() {
+  function showMarketMenu(open, focusToggle = false) {
+    const menu = active?.querySelector('[data-kr-popular-market-menu]');
+    const toggle = active?.querySelector('[data-kr-popular-market-toggle]');
+    if (!menu || !toggle) return;
+    menu.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    if (focusToggle) toggle.focus();
+  }
+  function sync(force = false) {
     const next = document.querySelector(mountSelector);
     const nextVisible = visible(next);
-    if (next === active && ((timer && mountVisible === nextVisible) || !next || document.hidden)) return;
+    if (force !== true && next === active && ((timer && mountVisible === nextVisible) || !next || document.hidden)) return;
     mountVisible = nextVisible;
     generation++;
     clearInterval(timer);
@@ -101,9 +121,28 @@
       active.className = 'gtv kr-popular';
       active.innerHTML = '<div class="gtv-head" data-widget-drag-handle="kr-popular">' +
         '<span class="gtv-head__title">개미인기종목</span><span class="kr-popular__note"></span>' +
+        '<div class="kr-popular__market-control" data-kr-popular-market-control>' +
+        '<button type="button" class="gtv-head__button gnw-settings-toggle" data-kr-popular-market-toggle aria-label="국내·해외 선택" title="국내·해외 선택" aria-expanded="false" aria-controls="krPopularMarketMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button>' +
+        '<div id="krPopularMarketMenu" class="gnw-broadcast-menu kr-popular__market-menu" data-kr-popular-market-menu role="group" aria-label="조회 시장 선택" hidden>' +
+        '<button type="button" data-kr-popular-market="kr" aria-pressed="true">국내</button>' +
+        '<button type="button" data-kr-popular-market="us" aria-pressed="false">해외</button></div></div>' +
         '<button type="button" class="gtv-head__button" data-kr-popular-toggle aria-expanded="true" aria-controls="krPopularRows" aria-label="개미인기종목 접기" title="접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>' +
         '<button type="button" class="gtv-head__button" data-kr-popular-close aria-label="개미인기종목 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div>' +
         '<p class="kr-popular__message" role="status"></p><ol id="krPopularRows" class="kr-popular__rows"></ol>';
+      active.querySelector('[data-kr-popular-market-toggle]').addEventListener('click', event => {
+        showMarketMenu(event.currentTarget.getAttribute('aria-expanded') !== 'true');
+      });
+      active.querySelector('[data-kr-popular-market-menu]').addEventListener('click', event => {
+        const next = event.target.closest('[data-kr-popular-market]')?.dataset.krPopularMarket;
+        if (next !== 'kr' && next !== 'us') return;
+        showMarketMenu(false, true);
+        if (next === market) return;
+        market = next;
+        last = null;
+        try { localStorage.setItem(MARKET_KEY, market); } catch (_) {}
+        paint(null, false);
+        sync(true);
+      });
       active.querySelector('[data-kr-popular-close]').addEventListener('click', () => {
         window.GaemiGTPWidgetDock?.remove?.('kr-popular');
       });
@@ -129,6 +168,14 @@
       if (visible(active)) void load(current, signal);
     }, 60_000);
   }
+  document.addEventListener('click', event => {
+    if (!event.target.closest?.('[data-kr-popular-market-control]')) showMarketMenu(false);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && active?.querySelector('[data-kr-popular-market-toggle]')?.getAttribute('aria-expanded') === 'true') {
+      showMarketMenu(false, true);
+    }
+  });
   window.addEventListener('gaemi:widget-change', sync);
   window.addEventListener('gaemi:widget-placement', sync);
   document.addEventListener('visibilitychange', () => {
