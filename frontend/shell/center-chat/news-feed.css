@@ -53,6 +53,11 @@
 
 /* 뉴스 페이지(/) 첫 화면: 검색창 아래 추천 질문 3줄은 안 보이게(민재 2026-12-19). 방송 페이지는 그대로. */
 .gaemi-news-page .gaemi-home-prompts { display: none !important; }
+/* 그 자리에 최신 기사 5개(민재 2026-12-21, latest-news.js). 방송 추천 질문과 같은 모양, 한 줄(넘치면 …), 움직이는 등장 효과는 없음. */
+.gaemi-news-page .gaemi-home-prompts.is-latest-news:not([hidden]) { display: grid !important; }
+.gaemi-news-page .gaemi-home-prompts.is-latest-news button {
+  animation: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
 
 
 /* 뉴스 페이지(/) Plugin 탭: 위젯 칸이 화면보다 길어지면 그 칸이 스크롤되게(민재 2026-12-19).
