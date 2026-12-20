@@ -352,7 +352,7 @@ test('a big one-line headline caption shows only while each article is read alou
       const element = caption();
       shown.push(element?.classList.contains('is-visible')
         ? element.querySelector('[data-gnw-onair-keyword]').textContent : '(none)');
-      if (shown.length === 4) holdEnded = this.listeners.ended;   // stays on screen until stopped
+      if (shown.length === 5) holdEnded = this.listeners.ended;   // stays on screen until stopped
       else queueMicrotask(() => this.listeners.ended?.());
       return Promise.resolve();
     }
@@ -360,6 +360,10 @@ test('a big one-line headline caption shows only while each article is read alou
   };
   w.GaemiGTPUsNewsAi.newsItems = () => [];
   w.GaemiGTPUsMacroNews.newsItems = () => [
+    { id: 'own:caption-premarket', category: '기술적', source: '개미지티피',
+      title: "장전 개미 인기종목, 엔비디아, 트레이딩뷰 테크니컬즈 일봉 기술적 신호는 '스트롱 바이'다.",
+      summary: '', tickers: ['NVDA'], issues: ['기술적 신호 스트롱 바이'], keyword: '장전 스트롱 바이',
+      published_at: '2026-12-06T05:40:00Z' },
     { id: 'own:caption-earnings', category: '실적', source: '개미지티피', title: '엔비디아 실적',
       summary: '엔비디아 EPS가 예상보다 높았어요.', tickers: ['$NVDA'], issues: ['EPS 예상치 상회'],
       published_at: '2026-12-06T05:30:00Z' },
@@ -384,7 +388,7 @@ test('a big one-line headline caption shows only while each article is read alou
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 150));
 
-  assert.deepEqual(shown, ['엔비디아 EPS 예상치 상회', '파월, 금리 인하 서두르지 않아', '(none)', '나스닥100 CPI 예상 상회'],
+  assert.deepEqual(shown, ['장전 엔비디아 스트롱 바이', '엔비디아 EPS 예상치 상회', '파월, 금리 인하 서두르지 않아', '(none)', '나스닥100 CPI 예상 상회'],
     'one line like the headline ticker: the name only where the keyword lacks it, no category or 외신 label, nothing without a keyword');
   assert.equal(caption().getAttribute('aria-hidden'), 'true');
   assert.ok(caption().classList.contains('is-visible'), 'the caption stays while the article is read');

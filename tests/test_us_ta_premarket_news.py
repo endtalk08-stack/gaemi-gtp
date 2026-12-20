@@ -10,7 +10,16 @@ UTC = dt.timezone.utc
 DAY = dt.date(2026, 12, 18)
 SLOT = dt.datetime(2026, 12, 18, 14, 1, tzinfo=UTC)        # 09:01 New York (UTC-5)
 
-ANT = {"Recommend.All": 0.5714285714285714, "RSI": 78.42402926221955, "SMA20": 113.71724999999999, "close": 155.07}
+# Anthropic's real daily answer of 2026-12-19 (KST), the fields the counting uses.
+ANT = {"ADX": None, "ADX+DI": 37.363635443662645, "ADX+DI[1]": 31.39102807986244, "ADX-DI": 8.726884188563565,
+       "ADX-DI[1]": 9.92397171149015, "AO": None, "AO[1]": None, "AO[2]": None, "CCI20": 164.16964466542456,
+       "CCI20[1]": 123.28357608083023, "EMA10": 128.86526942360314, "EMA100": None, "EMA20": 115.03632142857144,
+       "EMA200": None, "EMA30": None, "EMA50": None, "MACD.macd": None, "MACD.signal": None,
+       "Mom": 29.069999999999993, "Mom[1]": 16.459999999999994, "RSI": 78.42402926221955, "RSI[1]": 72.6089485498817,
+       "Rec.BBPower": 0, "Rec.HullMA9": 1, "Rec.Ichimoku": None, "Rec.Stoch.RSI": 0, "Rec.UO": None, "Rec.VWMA": 1,
+       "Rec.WR": 0, "Recommend.All": 0.5714285714285714, "Recommend.MA": 1, "Recommend.Other": 0.14285714285714285,
+       "SMA10": 126.519, "SMA100": None, "SMA20": 113.71724999999999, "SMA200": None, "SMA30": None, "SMA50": None,
+       "Stoch.D": 93.95248334269246, "Stoch.K": 95.52624543302875, "close": 155.07}
 
 
 class FakeTV:
@@ -43,26 +52,37 @@ class SlotTest(unittest.TestCase):
 
 
 class TextTest(unittest.TestCase):
+    def test_counts_match_tradingview_screen(self):
+        # TradingView's ANT daily screen (owner's picture): oscillators 0·6·1, moving averages 0·0·6, summary 0·6·7.
+        osc, ma = job.votes(ANT)
+        self.assertEqual((osc.count(-1), osc.count(0), osc.count(1)), (0, 6, 1))
+        self.assertEqual((ma.count(-1), ma.count(0), ma.count(1)), (0, 0, 6))
+        self.assertEqual(job.counts(ANT), {"buy": 7, "neutral": 6, "sell": 0})
+        # the counts reproduce TradingView's own scores
+        self.assertAlmostEqual((osc.count(1) - osc.count(-1)) / len(osc), ANT["Recommend.Other"])
+        self.assertAlmostEqual((ma.count(1) - ma.count(-1)) / len(ma), ANT["Recommend.MA"])
+
     def test_owner_template(self):
         self.assertEqual(job.sentence("앤트로픽", ANT, {"rtc": 160.2, "rchp": 3.31}),
-                         "장전 개미 인기종목, 앤트로픽, 트레이딩뷰 테크니컬즈 일봉 기술적 신호는 '강력 매수', 종합 점수 0.57이다. "
-                         "RSI 78, 20일 이동평균선보다 36% 위에 있으며 현재가는 160.20달러로 3.3% 상승중이다.")
+                         "장전 개미 인기종목, 앤트로픽, 트레이딩뷰 테크니컬즈 일봉 기술적 신호는 '스트롱 바이'다. "
+                         "바이 7개, 뉴트럴 6개, 셀 0개다. RSI 78이고, 20일 이동평균선보다 36% 위에 있으며 "
+                         "현재가는 160.20달러로 3.3% 상승중이다.")
 
     def test_missing_parts_are_dropped(self):
-        self.assertEqual(job.sentence("앤트로픽", ANT, {}),
-                         "장전 개미 인기종목, 앤트로픽, 트레이딩뷰 테크니컬즈 일봉 기술적 신호는 '강력 매수', 종합 점수 0.57이다. "
-                         "RSI 78, 20일 이동평균선보다 36% 위에 있다.")
-        no_sma = {"Recommend.All": 0.57, "RSI": 78.4, "SMA20": None, "close": 155.07}
+        self.assertTrue(job.sentence("앤트로픽", ANT, {}).endswith("RSI 78이고, 20일 이동평균선보다 36% 위에 있다."))
+        no_sma = dict(ANT, SMA20=None)
         self.assertTrue(job.sentence("앤트로픽", no_sma, {"rtc": 150.0, "rchp": -3.3}).endswith(
-            "RSI 78이며 현재가는 150.00달러로 3.3% 하락중이다."))
+            "RSI 78이고, 현재가는 150.00달러로 3.3% 하락중이다."))
         self.assertTrue(job.sentence("애플", {"Recommend.All": -0.07, "RSI": 45.4}, {}).endswith("RSI 45이다."))
         self.assertIsNone(job.sentence("애플", {"RSI": 45.4}, {}))
         below = {"Recommend.All": -0.0667, "RSI": 45.36, "SMA20": 344.898, "close": 337.76}
         self.assertIn("20일 이동평균선보다 2% 아래에 있다.", job.sentence("애플", below, {}))
+        for word in ("종합 점수", "전날보다", "강력"):
+            self.assertNotIn(word, job.sentence("앤트로픽", ANT, {"rtc": 160.2, "rchp": 3.31}))
 
-    def test_signal_bands(self):
+    def test_signal_words_as_on_tradingview(self):
         self.assertEqual([job.signal(x) for x in (0.6, 0.5, 0.1, 0.02, -0.1, -0.5, -0.6)],
-                         ["강력 매수", "매수", "매수", "중립", "매도", "매도", "강력 매도"])
+                         ["스트롱 바이", "바이", "바이", "뉴트럴", "셀", "셀", "스트롱 셀"])
 
 
 class RunTest(unittest.TestCase):
@@ -83,6 +103,7 @@ class RunTest(unittest.TestCase):
         rows = job.read_state(self.state)["rows"]
         self.assertEqual({r["category"] for r in rows}, {"기술적"})
         self.assertTrue(rows[0]["title"].startswith("장전 개미 인기종목, 앤트로픽, 트레이딩뷰 테크니컬즈 일봉"))
+        self.assertEqual(rows[0]["keyword"], "장전 스트롱 바이")
         self.assertEqual(rows[1]["tickers"], ["NVDA"])
         self.assertEqual({r["source"] for r in rows}, {"개미지티피"})
 
