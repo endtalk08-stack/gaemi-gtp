@@ -1052,7 +1052,7 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-flow: row;
   }
-  .central-widget-dock__body:has(> [data-central-widget-id="btc-usd"]):has(> [data-central-widget-id="sox"]):has(> [data-central-widget-id="gold"]):has(> [data-central-widget-id="wti"]):has(> [data-central-widget-id="dollar-index"]):has(> [data-central-widget-id="qqq"]) > [data-central-widget-id="usdkrw"] {
+  .central-widget-dock__body:has(> [data-central-widget-id="btc-usd"]):has(> [data-central-widget-id="sox"]):has(> [data-central-widget-id="gold"]):has(> [data-central-widget-id="wti"]):has(> [data-central-widget-id="dollar-index"]):has(> [data-central-widget-id="qqq"]):where(:not([data-center-manual="usdkrw"])) > [data-central-widget-id="usdkrw"] {
     display: none;
   }
   .central-widget-dock__body:has(> [data-central-widget-id="btc-usd"]):has(> [data-central-widget-id="sox"]):has(> [data-central-widget-id="gold"]):has(> [data-central-widget-id="wti"]):has(> [data-central-widget-id="dollar-index"]):has(> [data-central-widget-id="qqq"]) > [data-central-widget-id="btc-usd"],
@@ -1110,5 +1110,21 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 @container central-dock (min-width: 724px) {
   .central-widget-dock__body:has(> .central-widget-card--kospi, > .central-widget-card--tv-mini):not(:has(> [data-central-widget-id="nasdaq-cfd-chart"], > .central-widget-card--tv-daily)) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Once the owner has dragged a broadcast card, its saved order takes priority
+   over automatic chart/market presets. Full-width widgets keep their spans. */
+.central-widget-dock__body[data-center-manual] > :is(.central-widget-card--kospi, .central-widget-card--tv-mini) {
+  grid-column: auto !important;
+  grid-row: auto !important;
+}
+.central-widget-dock__body[data-center-manual] > .central-widget-card--tv-nasdaq-cfd {
+  grid-column: span 2 !important;
+  grid-row: span 2 !important;
+}
+@container central-dock (min-width: 724px) {
+  .central-widget-dock__body[data-center-manual]:has(> [data-central-widget-id="btc-usd"]):has(> [data-central-widget-id="sox"]) > .central-widget-card--tv-nasdaq-cfd {
+    grid-column: auto !important;
   }
 }

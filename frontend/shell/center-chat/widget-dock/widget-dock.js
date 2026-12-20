@@ -4,6 +4,7 @@
 
   const STATE_KEY = 'gaemiGTP_central_widget_dock_v1';
   const NEWS_STATE_KEY = 'gaemiGTP_central_widget_dock_news_v1';
+  const CENTER_MANUAL_KEY = 'gaemiGTP_broadcast_center_manual_v1';
   const PLACEMENT_KEY = 'gaemiGTP_widget_placements_v1';
   const LEFT_TAB_KEY = 'gaemiGTP_widget_left_tabs_v1';
   // The left sidebar has no tabs: left-placed widgets stack in one slot.
@@ -181,6 +182,15 @@
     dailySize = boundedDailySize(Math.min(width, dailyAvailableWidth(card)), height);
     applyDailySize(card);
   }
+  function insertWidgetCard(target, card, before) {
+    if (card.parentElement === target && card.nextElementSibling === before) return;
+    // Preserve chart iframes when a connected card is moved, if the browser supports it.
+    if (card.isConnected && target.isConnected && typeof target.moveBefore === 'function') {
+      try { target.moveBefore(card, before); return; } catch (_) { /* fall back */ }
+    }
+    target.insertBefore(card, before);
+  }
+
   function moveWidget(id, where, { restoring = false, preserveWorkspace = false, beforeId = null } = {}) {
     // 뉴스 페이지는 가운데 위젯 칸(옛 Plugin 탭)이 없어서, 가운데 자리는 왼쪽 메인으로 보낸다(민재 2026-12-19).
     if (where === 'center' && onNewsPage()) where = 'left';
@@ -225,19 +235,14 @@
       ? Array.from(target.children).find(child => child !== card && (!isMiniChart(child.dataset.centralWidgetId) || miniOrder.indexOf(child.dataset.centralWidgetId) > miniOrder.indexOf(id))) || null
       : id === 'daily-chart' && where === 'right'
       ? Array.from(target.children).find(child => child !== card && !isMiniChart(child.dataset.centralWidgetId)) || null
-      : id === 'daily-chart' && beforeId !== id && cards.get(beforeId)?.parentElement === target
+      : beforeId !== id && cards.get(beforeId)?.parentElement === target
         ? cards.get(beforeId) : null;
-    // Where available, an atomic DOM move preserves the embedded iframe's browsing context.
-    if (id === 'daily-chart' && !restoring && card.isConnected && target.isConnected && typeof target.moveBefore === 'function') {
-      try { target.moveBefore(card, before); } catch (_) { target.insertBefore(card, before); }
-    } else {
-      target.insertBefore(card, before);
-    }
+    insertWidgetCard(target, card, before);
     placements.set(id, where);
     // Persist DOM order, without mutating the saved order during initial rendering.
     if (!restoring) {
       activeIds = activeIds.filter(widgetId => widgetId !== id);
-      if (before) activeIds.splice(Math.max(0, activeIds.indexOf(isMiniChart(id) ? before.dataset.centralWidgetId : beforeId)), 0, id);
+      if (before) activeIds.splice(Math.max(0, activeIds.indexOf(before.dataset.centralWidgetId)), 0, id);
       else activeIds.push(id);
     }
     if (id === 'daily-chart') applyDailySize(card);
@@ -270,6 +275,57 @@
     const zone = point?.closest?.('[data-widget-drop-zone]');
     const where = zone?.dataset.widgetDropZone || '';
     return dragState?.id === 'daily-chart' && !['left', 'right'].includes(where) ? '' : where;
+  }
+
+  function placeInCenter(id, x, y) {
+    const grid = body();
+    if (!grid || onNewsPage()) return false;
+    const point = document.elementFromPoint?.(x, y);
+    const hit = point?.closest?.('[data-central-widget-id]');
+    const dragged = cards.get(id);
+    // Ignore drops on the original card or on a different part of the page.
+    if (hit === dragged && dragged?.parentElement === grid) return false;
+    const emptyBoard = !grid.children.length && grid.closest('#mainContent')?.classList.contains('is-news-view');
+    if (hit?.parentElement !== grid && !grid.contains(point) && !emptyBoard) return false;
+
+    const cardsInGrid = Array.from(grid.children);
+    const rectangles = cardsInGrid.map(card => ({ card, rect: card.getBoundingClientRect() }));
+    const visible = rectangles.filter(({ rect }) => rect.width > 0 && rect.height > 0);
+    const visual = visible.slice().sort((a, b) =>
+      Math.abs(a.rect.top - b.rect.top) < 4 ? a.rect.left - b.rect.left : a.rect.top - b.rect.top);
+    const initial = !grid.hasAttribute('data-center-manual');
+    // Presets can pin some cards out of DOM order. Start from what the user
+    // actually sees; keep cards hidden by the preset at the end of this order.
+    const order = initial
+      ? [...visual.map(item => item.card), ...cardsInGrid.filter(card => !visible.some(item => item.card === card))]
+      : cardsInGrid;
+    const maxBottom = Math.max(0, ...visible.map(({ rect }) => rect.bottom));
+    const nearest = hit?.parentElement === grid ? hit : y <= maxBottom
+      ? visible.reduce((best, item) => {
+        const rect = item.rect;
+        const distance = Math.hypot(Math.max(rect.left - x, x - rect.right, 0),
+          Math.max(rect.top - y, y - rect.bottom, 0));
+        return !best || distance < best.distance ? { card: item.card, distance } : best;
+      }, null)?.card : null;
+    if (nearest && nearest === dragged) return false;
+    const at = order.indexOf(nearest);
+    const from = order.indexOf(dragged);
+    const before = at < 0 ? null : order[at + (from >= 0 && from < at ? 1 : 0)] || null;
+    if (initial) {
+      const ids = order.map(card => card.dataset.centralWidgetId);
+      const members = new Set(ids);
+      let i = 0;
+      activeIds = activeIds.map(widgetId => members.has(widgetId) ? ids[i++] : widgetId);
+      order.forEach((card, index) => {
+        const anchor = grid.children[index];
+        if (anchor !== card) insertWidgetCard(grid, card, anchor || null);
+      });
+      grid.dataset.centerManual = 'true';
+    }
+    // A hidden card in the six-card preset only appears if the user moves it here.
+    if (id === 'usdkrw') grid.dataset.centerManual = 'usdkrw';
+    try { localStorage.setItem(CENTER_MANUAL_KEY, grid.dataset.centerManual); } catch (_) {}
+    return moveWidget(id, 'center', { preserveWorkspace: true, beforeId: before?.dataset.centralWidgetId });
   }
 
   function highlightDropZone(where) {
@@ -364,12 +420,14 @@
       const where = dropWhereAt(event.clientX, event.clientY);
       if (where && (where !== 'left' || activeIds.includes(current.id))) {
         if (!activeIds.includes(current.id)) add(current.id);
-        const hovered = current.id === 'daily-chart'
-          ? document.elementFromPoint?.(event.clientX, event.clientY)?.closest?.('[data-central-widget-id]') : null;
-        const beforeId = hovered?.dataset.centralWidgetId;
-        if (beforeId !== current.id) moveWidget(current.id, where, { beforeId });
-        // 가운데로 옮기면 예전처럼 채팅 화면으로(방송 페이지만: 뉴스 페이지엔 가운데 놓는 자리가 없다).
-        if (where === 'center') window.enterChatWorkspace?.();
+        if (where === 'center') {
+          placeInCenter(current.id, event.clientX, event.clientY);
+        } else {
+          const hovered = current.id === 'daily-chart'
+            ? document.elementFromPoint?.(event.clientX, event.clientY)?.closest?.('[data-central-widget-id]') : null;
+          const beforeId = hovered?.dataset.centralWidgetId;
+          if (beforeId !== current.id) moveWidget(current.id, where, { beforeId });
+        }
       }
       event.preventDefault();
     }
@@ -1374,6 +1432,12 @@
     const dock = root();
     if (!dock || dock.dataset.bound === 'true') return;
     dock.dataset.bound = 'true';
+    if (!onNewsPage() && body()) {
+      try {
+        const manual = localStorage.getItem(CENTER_MANUAL_KEY);
+        if (manual === 'true' || manual === 'usdkrw') body().dataset.centerManual = manual;
+      } catch (_) {}
+    }
     loadDailySize();
     initializeWidgetDragging();
     window.addEventListener('pagehide', () => {

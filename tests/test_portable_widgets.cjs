@@ -172,8 +172,8 @@ test('plugin widgets add to their designated slots without switching away from t
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /catalog\.js\?v=20261219-left-order-v1/);
   assert.match(html, /plugin-sidebar\.js\?v=20261219-left-order-v1/);
-  assert.match(html, /widget-dock\.js\?v=20261220-isolate-layout-v1/);
-  assert.match(html, /widget-dock\.css\?v=20261219-right-market-look-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261220-center-drag-v1/);
+  assert.match(html, /widget-dock\.css\?v=20261220-center-drag-v1/);
   const dom = new JSDOM(html, { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
@@ -457,7 +457,7 @@ test('daily TradingView chart hides its top-left legend while preserving chart c
   assert.match(mount, /allow_symbol_change:\s*true/);
   assert.doesNotMatch(mount, /fetch\s*\(|\/market\/nas100-chart-quote/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /widget-dock\.js\?v=20261220-isolate-layout-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261220-center-drag-v1/);
 });
 
 
@@ -509,7 +509,7 @@ test('left sidebar has no tabs and restores moved widgets after refresh', () => 
   assert.match(marketSidebar, /const rankingVisible = /);
   assert.match(html, /market-sidebar\.css\?v=20261217-industry-navy-down-v1/);
   assert.match(html, /market-sidebar\.js\?v=20261220-fixed-treemap-v1/);
-  assert.match(html, /widget-dock\.js\?v=20261220-isolate-layout-v1/);
+  assert.match(html, /widget-dock\.js\?v=20261220-center-drag-v1/);
   secondDom.window.close();
 });
 
@@ -1414,6 +1414,59 @@ const broadcastLayout = {
   gaemiGTP_trading_value_widget_added_v1: 'true'
 };
 
+test('dragging a broadcast card onto a center slot reorders it without opening Chat, and survives reload', () => {
+  const ids = ['spy', 'gold', 'qqq', 'wti', 'sox', 'industry'];
+  const dom = openNewsPageTest('https://example.test/broadcast', {
+    [NEWS_PAGE_STATE_KEY]: JSON.stringify(ids),
+    [NEWS_PAGE_PLACEMENT_KEY]: JSON.stringify(Object.fromEntries(ids.map(id => [id, 'center']))),
+    gaemiGTP_trading_value_widget_added_v1: 'true'
+  });
+  const w = dom.window;
+  const main = w.document.getElementById('mainContent');
+  main.classList.add('is-news-view');
+  w.document.body.classList.add('left-market-open', 'right-panel-open');
+  let navigations = 0;
+  w.enterChatWorkspace = () => { navigations++; main.classList.remove('is-news-view'); };
+  const grid = w.document.getElementById('centralWidgetDockBody');
+  const byId = id => grid.querySelector('[data-central-widget-id="' + id + '"]');
+  const readOrder = target => Array.from(target.children, card => card.dataset.centralWidgetId);
+  // Simulate a default preset that pins QQQ to the first visual slot.
+  const visual = ['qqq', 'spy', 'gold', 'wti', 'sox', 'industry'];
+  for (const [i, id] of visual.entries()) {
+    const left = 10 + i % 2 * 320, top = 10 + Math.floor(i / 2) * 90;
+    byId(id).getBoundingClientRect = () => ({ left, right: left + 300, top, bottom: top + 80, height: 80, width: 300 });
+  }
+  const drag = (sourceId, destinationId) => {
+    const source = byId(sourceId), target = byId(destinationId);
+    const start = source.getBoundingClientRect(), end = target.getBoundingClientRect();
+    w.document.elementFromPoint = () => target;
+    dispatchPointer(w, source, 'pointerdown', start.left + 10, start.top + 10);
+    dispatchPointer(w, w.document, 'pointermove', end.left + 45, end.top + 35);
+    dispatchPointer(w, w.document, 'pointerup', end.left + 45, end.top + 35);
+  };
+  drag('spy', 'spy');
+  assert.deepEqual(readOrder(grid), ids);
+  assert.equal(grid.hasAttribute('data-center-manual'), false);
+  drag('wti', 'qqq');
+  assert.deepEqual(readOrder(grid), ['wti', 'qqq', 'spy', 'gold', 'sox', 'industry']);
+  drag('qqq', 'sox');
+  assert.deepEqual(readOrder(grid), ['wti', 'spy', 'gold', 'sox', 'qqq', 'industry']);
+  assert.equal(navigations, 0);
+  assert.ok(main.classList.contains('is-news-view'));
+  assert.ok(w.document.body.classList.contains('left-market-open'));
+  assert.ok(w.document.body.classList.contains('right-panel-open'));
+  const saved = Object.fromEntries(Object.keys(w.localStorage).map(key => [key, w.localStorage.getItem(key)]));
+  const reloaded = openNewsPageTest('https://example.test/broadcast', saved);
+  const restored = reloaded.window.document.getElementById('centralWidgetDockBody');
+  assert.equal(restored.dataset.centerManual, 'true');
+  assert.deepEqual(readOrder(restored), readOrder(grid));
+  const news = openNewsPageTest('https://example.test/', saved);
+  assert.equal(news.window.document.getElementById('centralWidgetDockBody').hasAttribute('data-center-manual'), false);
+  dom.window.close();
+  reloaded.window.close();
+  news.window.close();
+});
+
 test('news page (/) offers only the schedule, trading-value and watchlist widgets; /broadcast has no watchlist', () => {
   const dom = openNewsPageTest('https://example.test/', broadcastLayout);
   const w = dom.window;
@@ -1689,7 +1742,7 @@ test('news page (/) 일정 menu holds 주요일정 · 거래대금 · 관심종�
   assert.ok(!old.includes("GaemiGTPPageMode === 'news') return"));
   const schedule = readFileSync('frontend/widgets/schedule/schedule.css', 'utf8');
   assert.ok(!schedule.includes('[data-schedule-close] { display: none'));
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261220-isolate-layout-v1/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261220-center-drag-v1/);
 });
 
 test('news page (/) 거래대금 and 주요일정 work as before "위젯 모두 펼침": 20 rows + 더보기, and both 접기 buttons (민재 2026-12-19)', () => {
@@ -1934,7 +1987,7 @@ test('news page (/) heading reads only "어떤 뉴스를 듣고 싶으세요?" (
 
 test('news page (/) has no center widget area: no center drop zone, center places go to the left 메인, a saved Plugin view opens the first screen; /broadcast keeps the center', () => {
   const src = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js', 'utf8');
-  assert.match(src, /if \(where === 'center'\) window\.enterChatWorkspace\?\.\(\);/);
+  assert.doesNotMatch(src, /window\.enterChatWorkspace/);
   assert.match(src, /if \(where === 'center' && onNewsPage\(\)\) where = 'left';/);
   const init = readFileSync('frontend/shell/workspace-initializer.js', 'utf8');
   assert.match(init, /if \(saved\?\.centerView === 'news' && window\.GaemiGTPPageMode !== 'news'\) \{/);
@@ -1953,7 +2006,7 @@ test('news page (/) has no center widget area: no center drop zone, center place
   assert.equal(broadcast.window.document.getElementById('mainContent').dataset.widgetDropZone, 'center');
   assert.equal(broadcast.window.GaemiGTPWidgetDock.getPlacement('qqq'), 'center');
   broadcast.window.close();
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261220-isolate-layout-v1/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261220-center-drag-v1/);
 });
 
 test('/broadcast: 주요일정·뉴스·거래대금 start folded on every load (민재 2026-12-19); the news page keeps its own list', () => {
