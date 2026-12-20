@@ -121,7 +121,17 @@
     && typeof row.keyword === 'string' && row.keyword.replace(/^#+/, '').trim() !== '';
   const isOwnStockRow = row => Boolean(row) && row.source === '개미지티피' && row.category !== '속보';
   // All own stock news with a factual keyword, one tag per article. Preserve analyst/earnings priorities.
-  function ownKeywordsFor(symbol, now) {
+  function displayStockKeyword(row, usePremarketIssue) {
+    if (OWN_TAG_ORDER[row.category]) return spaceAnalystTag(ownTag(row.category, row.issues));
+    if (usePremarketIssue && isOwnStockRow(row) && row.category === '기술적') {
+      const issue = (Array.isArray(row.issues) ? row.issues : [])
+        .map(value => typeof value === 'string' ? value.replace(/^#+/, '').trim() : '')
+        .find(value => value.startsWith('기술적 신호 '));
+      if (issue) return issue;
+    }
+    return typeof row.keyword === 'string' ? row.keyword.replace(/^#+/, '').trim() : '';
+  }
+  function ownKeywordsFor(symbol, now, usePremarketIssue) {
     const rows = window.GaemiGTPUsMacroNews?.rows?.() || [];
     return rows.filter(row => (isOwnStockRow(row) || isWireWithKeyword(row)) &&
       (row.tickers || []).some(ticker => normalizeSymbol(ticker) === symbol)).filter(row => {
@@ -129,9 +139,7 @@
       return Number.isFinite(time) && time <= now && now - time < KEYWORD_WINDOW;
     }).sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
       .map(row => ({
-        tag: OWN_TAG_ORDER[row.category]
-          ? spaceAnalystTag(ownTag(row.category, row.issues))
-          : (typeof row.keyword === 'string' ? row.keyword.replace(/^#+/, '').trim() : ''),
+        tag: displayStockKeyword(row, usePremarketIssue),
         at: row.published_at
       }))
       .filter(entry => entry.tag);
@@ -149,9 +157,9 @@
     return keywordEntriesFor(symbol, now).map(entry => entry.tag);
   }
   // [{tag, at}] — each own-news keyword with the time of its news.
-  function keywordEntriesFor(symbol, now = Date.now()) {
+  function keywordEntriesFor(symbol, now = Date.now(), usePremarketIssue = false) {
     const seen = new Set();
-    return ownKeywordsFor(normalizeSymbol(symbol), now)
+    return ownKeywordsFor(normalizeSymbol(symbol), now, usePremarketIssue)
       .filter(entry => {
         const at = Date.parse(entry.at);
         return Number.isFinite(at) && at <= now && now - at < KEYWORD_WINDOW;
@@ -175,7 +183,7 @@
 
   function paintKeyword(element, view, animate = false) {
     const now = Date.now();
-    const keywords = (view.provider ? view.provider() : keywordEntriesFor(view.symbol))
+    const keywords = (view.provider ? view.provider() : keywordEntriesFor(view.symbol, now, view.usePremarketIssue))
       .filter(entry => {
         const at = Date.parse(entry.at);
         return Number.isFinite(at) && at <= now && now - at < KEYWORD_WINDOW;
@@ -218,11 +226,11 @@
     }
   }
 
-  function renderKeyword(element, symbol) {
+  function renderKeyword(element, symbol, { usePremarketIssue = false } = {}) {
     const normalized = normalizeSymbol(symbol);
     let view = keywordViews.get(element);
-    if (!view || view.symbol !== normalized) {
-      view = { symbol: normalized };
+    if (!view || view.symbol !== normalized || view.usePremarketIssue !== usePremarketIssue) {
+      view = { symbol: normalized, usePremarketIssue };
       keywordViews.set(element, view);
     }
     element.classList.add('ai-stock-keyword');
