@@ -267,7 +267,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
           const marks = window.GaemiGTPTickerMarks?.forNewsList(item) || [];
           const date = formatNewsDate(item);
           // Metadata can arrive later; keep the existing article/actions intact.
-          const key = JSON.stringify([item.id, item.sort_timestamp, body, date, marks, item.keyword, item.issues, item.industries, item.image_url]);
+          const key = JSON.stringify([item.id, item.sort_timestamp, body, date, marks, item.keyword, item.issues, item.industries, item.image_url, item.editorial_manual ? item.title : '']);
           if (seen.has(key)) continue;
           seen.add(key);
           latest.push({ item, body, key, marks, date });
@@ -294,6 +294,12 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
             article = document.createElement('article');
             article.dataset.chatNewsArticle = String(item.id || '');
             article.className = 'w-full min-w-0';
+            if (item.editorial_manual && item.title && item.title.trim() !== body) {
+              const headline = document.createElement('h3');
+              headline.className = 'font-semibold mb-1';
+              headline.textContent = item.title;
+              article.appendChild(headline);
+            }
             // Keep the full-width body flow; the date follows the last line
             // at the right edge, wrapping only when there is insufficient room.
             const copy = document.createElement('div');
