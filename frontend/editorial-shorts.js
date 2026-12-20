@@ -27,6 +27,7 @@ function mount(host){
        <div class="esh-frame" data-esh-frame>
          <div class="esh-art" data-esh-art data-direction="flat" aria-label="쇼츠 세로 영상 프레임">
            <div class="esh-brand"><i></i> 개미 FM <span>·</span> 시장이 움직이는 순간</div>
+           <div class="esh-scene">
            <div class="esh-info">
              <div class="esh-market" data-esh-market hidden></div>
              <h2 data-esh-subject>개미 FM</h2>
@@ -38,6 +39,7 @@ function mount(host){
              <img alt="" data-mouth="closed" src="/character/talk/mouth_closed.webp">
              <img alt="" data-mouth="half" src="/character/talk/mouth_half.webp">
              <img alt="" data-mouth="open" src="/character/talk/mouth_open.webp">
+           </div>
            </div>
            <div class="esh-footer">GAEMI FM <span></span> MARKET NEWS</div>
          </div>
@@ -164,7 +166,7 @@ function mount(host){
      doc.documentElement.lang='ko';
      const css=doc.createElement('link');
      css.rel='stylesheet';
-     css.href=new URL('/editorial-shorts.css?v=3',location.href).href;
+     css.href=new URL('/editorial-shorts.css?v=4',location.href).href;
      doc.head.append(css);
      doc.body.className='esh-output-window';
      const outFrame=doc.createElement('main');

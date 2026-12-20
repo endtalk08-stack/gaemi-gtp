@@ -26,19 +26,22 @@
 .esh-art[data-direction="down"]{--esh-accent:#dedcda;--esh-glow:#80858d55}
 .esh-brand{position:absolute;left:8%;top:10%;display:flex;align-items:center;gap:2cqw;font-size:3.2cqw;letter-spacing:.12em;color:var(--esh-accent);font-weight:800}
 .esh-brand i{display:block;width:1.7cqw;height:1.7cqw;border-radius:50%;background:currentColor;box-shadow:0 0 2.8cqw currentColor}
-.esh-info{position:absolute;left:8%;right:11%;top:18%;bottom:41%;overflow:hidden}
+/* Compose the headline and the speaker as one block instead of placing
+   the head and the character at opposing ends of the portrait canvas. */
+.esh-scene{position:absolute;left:8%;right:12%;top:14%;height:60%;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:center;gap:2cqw}
+.esh-info{min-width:0;max-height:100%;overflow:hidden}
 .esh-market{color:var(--esh-accent);font-size:4.4cqw;font-weight:750;margin-bottom:2.2cqw}
-.esh-info h2{margin:0;letter-spacing:-.05em;line-height:1.1;font-size:11.2cqw;font-weight:900;overflow-wrap:anywhere;word-break:keep-all}
-.esh-info h2.esh-long{font-size:8.2cqw}
+.esh-info h2{margin:0;letter-spacing:-.05em;line-height:1.1;font-size:9.7cqw;font-weight:900;overflow-wrap:anywhere;word-break:keep-all}
+.esh-info h2.esh-long{font-size:7.1cqw}
 .esh-rate{color:var(--esh-accent);font-weight:850;font-size:6cqw;margin-top:1.8cqw}
-.esh-keyword{color:#fff7e7;font-size:6.3cqw;line-height:1.22;font-weight:800;word-break:keep-all;overflow-wrap:anywhere;margin:4cqw 0 0;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-.esh-keyword.esh-long{font-size:5cqw}
+.esh-keyword{color:#fff7e7;font-size:5.6cqw;line-height:1.22;font-weight:800;word-break:keep-all;overflow-wrap:anywhere;margin:3cqw 0 0;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.esh-keyword.esh-long{font-size:4.5cqw}
 .esh-tags{display:flex;gap:1.25cqw;flex-wrap:wrap;margin-top:3.1cqw}
 .esh-tags span{font-size:3.3cqw;color:#eee6d4;padding:.7cqw 1.8cqw;border:1px solid #ffffff32;background:#ffffff0e;border-radius:8cqw;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.esh-character{position:absolute;left:26%;right:29%;bottom:15%;height:34%;pointer-events:none}
-.esh-character img{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center bottom}
+.esh-character{position:relative;height:94%;width:100%;pointer-events:none}
+.esh-character img{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center center}
 .esh-character[data-mouth="closed"] [data-mouth="closed"],.esh-character[data-mouth="half"] [data-mouth="half"],.esh-character[data-mouth="open"] [data-mouth="open"]{display:block}
-.esh-footer{position:absolute;left:8%;right:12%;bottom:9%;display:flex;align-items:center;gap:2cqw;color:var(--esh-accent);font-size:2.6cqw;font-weight:750;letter-spacing:.14em}
+.esh-footer{position:absolute;left:8%;right:12%;bottom:15%;display:flex;align-items:center;gap:2cqw;color:var(--esh-accent);font-size:2.6cqw;font-weight:750;letter-spacing:.14em}
 .esh-footer span{height:1px;flex:1;background:#ffffff33}
 @container central-dock (max-width: 620px){.esh-body{grid-template-columns:minmax(0,1fr)}.esh-controls{grid-template-columns:1fr 1fr}}
 :is(#leftMarketSidebar,#rightPanel) .esh-body{grid-template-columns:minmax(0,1fr)}
