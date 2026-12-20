@@ -1,6 +1,1 @@
-{
-  "operation": "run",
-  "path": "ops/do-gateway/check_broadcast_popular_readiness_20261220.py",
-  "request_id": "bcastready20261220a",
-  "timeout": 35
-}
+{"operation":"status"}
