@@ -2,7 +2,7 @@
 .kr-popular .gtv-head { margin-bottom: 8px; font-variant-numeric: tabular-nums; }
 .kr-popular .gtv-head__title { cursor: inherit; }
 .kr-popular__note { color: var(--gtp-muted); font-size: 11px; white-space: nowrap; }
-.kr-popular__rows { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; }
+.kr-popular__rows { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; max-height: max(120px, calc(100dvh - 154px)); overflow-y: auto; overscroll-behavior: contain; }
 .kr-popular__row {
   display: grid;
   grid-template-columns: 22px minmax(0, 1fr) max-content 60px;
