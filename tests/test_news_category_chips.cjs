@@ -39,7 +39,7 @@ test('news page (/) shows news category chips under the search box; a chip opens
   assert.match(css, /\.gaemi-news-page \.gaemi-news-categories \{[^}]*position: absolute; left: 0; right: 0; top: calc\(100% \+ 18px\);/);
   const html = readFileSync('frontend/index.html', 'utf8');
   assert.match(html, /category-chips\.js\?v=20261219-category-one-row-v1/);
-  assert.match(html, /news-app\.js\?v=20261219-category-chips-v1/);
+  assert.match(html, /news-app\.js\?v=20261220-editorial-desk-v1/);
 });
 
 test('news categories follow the news widget tabs exactly: wire news = 외신 (+ its rule tab), own news = 시장/종목/섹터/테마 with 소분류', () => {
@@ -159,7 +159,7 @@ test('거래대금 widget head reads just "거래대금" on both pages (민재 2
   const src = readFileSync('frontend/shell/left-market-sidebar/market-sidebar.js', 'utf8');
   assert.match(src, /const titleText = \(\) => '거래대금';/);
   assert.ok(!src.includes("'거래대금 TOP 100'"));
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /market-sidebar\.js\?v=20261219-tv-title-both-v1/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /market-sidebar\.js\?v=20261220-mobile-semis-row-v1/);
 });
 
 test('widget heads (주요일정·관심종목·거래대금) follow the theme: dark stays #202228, white mode gets the light surface (민재 2026-12-19)', () => {
