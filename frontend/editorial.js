@@ -109,7 +109,13 @@ $('new').onclick=()=>{if(allowLeave())makeNew()};$('reload').onclick=()=>{if(all
 $('save').onclick=()=>void mutate(current?.type==='manual'?'save':'correct');$('publish').onclick=()=>void mutate('publish');$('hide').onclick=()=>void mutate('hide');$('restore').onclick=()=>void mutate('restore');
 $('play').onclick=()=>void play();$('stop').onclick=()=>{stopAudio();$('audio-note').textContent='이 창의 낭독만 멈췄어요.'};
 function shoot(on){document.body.classList.toggle('shooting',on);$('unshoot').hidden=!on;}
-$('shoot').onclick=()=>shoot(true);$('unshoot').onclick=()=>shoot(false);document.addEventListener('keydown',e=>{if(e.key==='Escape')shoot(false)});
+$('shoot').onclick=()=>shoot(true);$('unshoot').onclick=()=>shoot(false);document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')shoot(false);
+  if(e.code==='Space' && document.body.classList.contains('shooting') && !e.repeat && e.target.tagName!=='BUTTON'){
+    e.preventDefault();
+    if($('stop').disabled) void play(); else {$('stop').click();}
+  }
+});
 ['half','open'].forEach(x=>{const im=new Image();im.src='/character/talk/mouth_'+x+'.webp';});
 void load(false).catch(sayError);
 })();
