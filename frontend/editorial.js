@@ -6,9 +6,9 @@ const demo=new URLSearchParams(location.search).get('editorial-demo')==='1'&&(
 let widgetReady=false;
 function demoArticle(){
  const at=new Date(Math.floor(Date.now()/3600000)*3600000).toISOString();
- return {id:'editorial-demo-sample',title:'편집국 낭독용 예시 기사',summary:'이 문장은 편집국에서만 재생되는 예시입니다.',
-  body:'이 문장은 편집국에서만 재생되는 예시입니다.',keyword:'편집국 독립 재생 예시',
-  category:'시장',source:'개미지티피',published_at:at,tickers:[]};
+ return {id:'editorial-demo-sample',title:'엔비디아 쇼츠 예시 기사',summary:'이 문장은 쇼츠 화면에서 읽는 예시 기사입니다.',
+  body:'이 문장은 쇼츠 화면에서 읽는 예시 기사입니다. 실제 시세나 발표 자료가 아닙니다.',keyword:'AI 반도체 소식',issues:['AI 반도체 소식'],
+  category:'종목',source:'개미지티피',published_at:at,tickers:['NVDA'],markets:['미국 증시'],related_sectors:['반도체'],related_themes:['AI 인프라']};
 }
 const errors={editor_access_required:'권한이 없어요. 기존 Cloudflare 로그인에서 관리자 계정으로 접속해 주세요.',editor_storage_unavailable:'기사 저장소에 연결할 수 없어요.',stale_story:'다른 창에서 기사가 바뀌었어요. 목록을 새로고침하세요.',not_found:'기사를 찾을 수 없어요. 자동 기사 목록에서 만료됐을 수 있어요.',title_required:'제목을 입력해 주세요.',invalid_source:'출처 링크는 https://로 입력해 주세요.',invalid_photo:'사진을 다시 선택해 주세요.',invalid_request:'요청이 너무 크거나 올바르지 않아요.'};
 const states={draft:'초안',published:'공개',hidden:'숨김'};
@@ -100,11 +100,12 @@ function installWorkspace(){
 function startWidget(){
  if(widgetReady)return;
  widgetReady=true;
- window.GaemiGTPEditorialWidgets=Object.freeze({'news-feed':{title:'뉴스'}});
+ window.GaemiGTPEditorialWidgets=Object.freeze({'news-feed':{title:'뉴스',required:true},'editorial-shorts':{title:'쇼츠',required:true,mount:window.GaemiGTPEditorialShorts.mount}});
  installWorkspace();
  $('open-drafts').disabled=false;
  const w=window.GaemiGTPNewsWidget;
  w.configureEditorial({
+   selectForShorts:window.GaemiGTPEditorialShorts.select,
    canEdit:item=>Boolean(fromWidget(item)),
    edit:item=>{const row=fromWidget(item);if(row&&allowLeave())openEditor(row);},
    newArticle:()=>{if(allowLeave())makeNew();},

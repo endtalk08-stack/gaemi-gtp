@@ -519,8 +519,11 @@
 
   function readState() {
     const saved = storedJson(stateKey());
-    if (onEditorialPage()) return (Array.isArray(saved) ? saved : ['news-feed'])
-      .filter((id, index, list) => Object.hasOwn(catalog(), id) && list.indexOf(id) === index);
+    if (onEditorialPage()) {
+      const required = Object.keys(catalog()).filter(id => catalog()[id].required === true);
+      return [...(Array.isArray(saved) ? saved : ['news-feed']), ...required]
+        .filter((id, index, list) => Object.hasOwn(catalog(), id) && list.indexOf(id) === index);
+    }
     let sourceIds = saved;
     if (!Array.isArray(sourceIds)) {
       const ownPlacements = readPlacements();
