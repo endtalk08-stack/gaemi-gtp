@@ -28,7 +28,7 @@
 .esh-market{color:var(--esh-accent);font-size:4.4cqw;font-weight:750;margin-bottom:2.2cqw}
 .esh-info h2{margin:0;letter-spacing:-.05em;line-height:1.1;font-size:11.2cqw;font-weight:900;overflow-wrap:anywhere;word-break:keep-all}
 .esh-info h2.esh-long{font-size:8.2cqw}
-.esh-rate{color:var(--esh-accent);font-weight:850;font-size:6cqw;margin-top:1.8cqw}
+.esh-rate{color:var(--esh-accent);font-weight:850;font-size:6cqw;margin-top:1.8cqw;overflow-wrap:anywhere}.esh-rate.esh-long{font-size:4.8cqw}
 .esh-keyword{color:#fff7e7;font-size:6.3cqw;line-height:1.22;font-weight:800;word-break:keep-all;overflow-wrap:anywhere;margin:4cqw 0 0;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .esh-keyword.esh-long{font-size:5cqw}
 .esh-tags{display:flex;gap:1.25cqw;flex-wrap:wrap;margin-top:3.1cqw}

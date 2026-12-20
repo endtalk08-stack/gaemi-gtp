@@ -26,3 +26,9 @@ test('shorts read the selected detail with existing voice/character and do not e
   assert.match(ui,/mouth_open\.webp/);
   assert.doesNotMatch(ui,/data-gnw-onair-caption/);
 });
+
+test('the optional Shorts rate label accepts and displays literal text',()=>{
+  assert.match(ui,/data-esh-rate type="text"/);
+  assert.match(ui,/text\('value',wording\)/);
+  assert.doesNotMatch(ui,/data-esh-rate type="number"/);
+});

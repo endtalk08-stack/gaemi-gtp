@@ -15,7 +15,7 @@ function mount(host){
  host.innerHTML=`
    <div class="esh-controls">
      <label>영상 사이즈<select data-esh-size><option value="1080">1080 × 1920 · 9:16</option><option value="720">720 × 1280 · 9:16</option></select></label>
-     <label>등락률 (%) <span>선택</span><input data-esh-rate type="number" step="any" inputmode="decimal" placeholder="미입력"></label>
+     <label>등락률·문구 <span>선택</span><input data-esh-rate type="text" placeholder="예: 12% 급등"></label>
      <label>직접 쓴 멘트 <span>선택 · 최대 1,200자</span><textarea data-esh-script maxlength="1200" rows="6" placeholder="여기에 쓰면 기사 대신 이 멘트만 읽어요."></textarea></label>
    </div>
    <div class="esh-preview">
@@ -78,9 +78,15 @@ function mount(host){
    text('subject',current?.subject||'개미 FM');
    text('market',current?.market);
    text('keyword',current?.keyword);
-   const n=rate.value===''?NaN:Number(rate.value);
-   art.dataset.direction=n>0?'up':n<0?'down':'flat';
-   text('value',Number.isFinite(n)?(n>0?'+':'')+n.toLocaleString('ko-KR',{maximumFractionDigits:4})+'%':'');
+   const wording=rate.value.trim();
+   // Text is always literal. Recognizable moves only affect background color.
+   const stated=(wording.match(/급등|상승|상한가|급락|하락|하한가|보합/g)||[]).pop();
+   const number=/^[+−-]?\s*\d+(?:[.,]\d+)?\s*%?$/.test(wording)
+     ?Number(wording.replace(/[,%\s]/g,'').replace('−','-')):0;
+   art.dataset.direction=stated
+     ?(['급등','상승','상한가'].includes(stated)?'up':['급락','하락','하한가'].includes(stated)?'down':'flat')
+     :number>0?'up':number<0?'down':'flat';
+   text('value',wording);
    const tags=get('tags'), seen=new Set();
    tags.replaceChildren();
    for(const tag of current?.tags||[]){
