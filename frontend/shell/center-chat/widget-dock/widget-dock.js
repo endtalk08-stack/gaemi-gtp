@@ -3,6 +3,7 @@
   'use strict';
 
   const STATE_KEY = 'gaemiGTP_central_widget_dock_v1';
+  const NEWS_STATE_KEY = 'gaemiGTP_central_widget_dock_news_v1';
   const PLACEMENT_KEY = 'gaemiGTP_widget_placements_v1';
   const LEFT_TAB_KEY = 'gaemiGTP_widget_left_tabs_v1';
   // The left sidebar has no tabs: left-placed widgets stack in one slot.
@@ -40,11 +41,6 @@
         catalog()[id] && ['left', 'center', 'right'].includes(where)));
     } catch (_) { return {}; }
   }
-  // 뉴스 페이지(/)에서 안 보이는 위젯(방송용 시세 위젯 등)의 저장값은 그대로 남긴다.
-  // 같은 브라우저로 /broadcast 를 열면 원래 배치가 돌아온다.
-  function isHiddenHere(id) {
-    return !catalog()[id] && Boolean((window.GaemiGTPWidgetCatalogAll || {})[id]);
-  }
   function storedJson(key) {
     try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; }
   }
@@ -67,11 +63,7 @@
         localStorage.setItem(NEWS_PLACEMENT_KEY, JSON.stringify(Object.fromEntries(placements)));
         return;
       }
-      const stored = storedJson(PLACEMENT_KEY);
-      const storedMap = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
-      const hidden = Object.entries(storedMap).filter(([id]) => isHiddenHere(id) && !placements.has(id));
-      const next = { ...Object.fromEntries(hidden), ...Object.fromEntries(placements) };
-      localStorage.setItem(PLACEMENT_KEY, JSON.stringify(next));
+      localStorage.setItem(PLACEMENT_KEY, JSON.stringify(Object.fromEntries(placements)));
       localStorage.removeItem(LEFT_TAB_KEY);
     } catch (_) {}
   }
@@ -202,13 +194,10 @@
     // Adding a widget from the plugin catalog must not navigate away from the
     // catalog or switch the active center/side panel. Explicit drag-and-drop
     // still uses the normal workspace transitions.
-    if (!preserveWorkspace) {
+    if (!preserveWorkspace && !restoring) {
       if (where === 'left' && onNewsPage()) {
-        // 뉴스 페이지: 저장된 자리를 되살릴 때는 사이드바를 건드리지 않고, 끌어 놓았을 때만 왼쪽 메인을 연다.
-        if (!restoring) {
-          document.body.classList.remove('left-market-open', 'left-context-open', 'left-plugin-open');
-          document.body.classList.add('left-home-open');
-        }
+        document.body.classList.remove('left-market-open', 'left-context-open', 'left-plugin-open');
+        document.body.classList.add('left-home-open');
       } else if (where === 'left') {
         // The gaemiGTP menu embeds the market sidebar inside the home shell.
         // Keep that actual parent open instead of hiding it with the widget inside.
@@ -253,8 +242,10 @@
     }
     if (id === 'daily-chart') applyDailySize(card);
     syncLeftTabs();
-    savePlacements();
-    saveState();
+    if (!restoring) {
+      savePlacements();
+      saveState();
+    }
     window.GaemiGTPWorkspaceShellState?.apply?.();
     const dock = root();
     if (dock) dock.dataset.count = String(body().children.length);
@@ -438,28 +429,35 @@
   function root() { return document.getElementById('centralWidgetDock'); }
   function body() { return document.getElementById('centralWidgetDockBody'); }
 
+  function stateKey() { return onNewsPage() ? NEWS_STATE_KEY : STATE_KEY; }
+
   function readState() {
-    let savedIds = null;
-    try {
-      const saved = localStorage.getItem(STATE_KEY);
-      const value = saved === null ? null : JSON.parse(saved);
-      if (Array.isArray(value)) savedIds = value;
-    } catch (_) {}
-    // If the installed-ID record is missing or unreadable, recover from saved
-    // placements. A valid empty installed-ID list remains authoritative so a
-    // deliberately removed widget cannot be resurrected by an old placement.
-    const sourceIds = savedIds === null ? Object.keys(readPlacements()) : savedIds;
+    const saved = storedJson(stateKey());
+    let sourceIds = saved;
+    if (!Array.isArray(sourceIds)) {
+      const ownIds = Object.keys(readPlacements());
+      const savedNewsPlaces = onNewsPage() ? storedJson(NEWS_PLACEMENT_KEY) : null;
+      if (onNewsPage() && savedNewsPlaces && typeof savedNewsPlaces === 'object' && !Array.isArray(savedNewsPlaces)) {
+        // One-time migration: only IDs present in the news placement map belong
+        // to news. Use the old list to retain their relative order, never membership.
+        const oldIds = storedJson(STATE_KEY);
+        sourceIds = [...(Array.isArray(oldIds) ? oldIds.filter(id => ownIds.includes(id)) : []), ...ownIds];
+      } else if (onNewsPage()) {
+        // Older installs may have only the shared list, without any news placement.
+        const oldIds = storedJson(STATE_KEY);
+        sourceIds = Array.isArray(oldIds) ? oldIds : NEWS_PAGE_ORDER;
+      } else {
+        // A valid empty list deliberately hides all widgets; only missing state
+        // falls back to placements.
+        sourceIds = ownIds;
+      }
+    }
     return sourceIds
       .map(id => (id === 'why-up' || id === 'kospi') ? 'qqq' : id)
       .filter((id, index, list) => id !== 'chart' && catalog()[id] && list.indexOf(id) === index);
   }
   function saveState() {
-    try {
-      const stored = storedJson(STATE_KEY);
-      const hidden = Array.isArray(stored)
-        ? stored.filter(id => isHiddenHere(id) && !activeIds.includes(id)) : [];
-      localStorage.setItem(STATE_KEY, JSON.stringify([...activeIds, ...hidden]));
-    } catch (_) {}
+    try { localStorage.setItem(stateKey(), JSON.stringify(activeIds)); } catch (_) {}
   }
 
   // Browser-only chart cache: max 120 authenticated relay snapshots, no API or DB calls.
@@ -1379,16 +1377,14 @@
     loadDailySize();
     initializeWidgetDragging();
     window.addEventListener('pagehide', () => {
-      savePlacements();
-      saveState();
-      if (activeIds.includes('daily-chart')) saveDailySize();
+      if (!onNewsPage() && activeIds.includes('daily-chart')) saveDailySize();
     });
     Object.entries(readPlacements()).forEach(([id, where]) => placements.set(id, where));
     activeIds = readState();
     // One time, when the 시장/업종/거래대금 tabs went away: quote widgets saved on the
     // left move to the center news area, and 거래대금 becomes a left widget.
     try {
-      if (localStorage.getItem(TRADING_VALUE_MIGRATION_KEY) !== 'true') {
+      if (!onNewsPage() && localStorage.getItem(TRADING_VALUE_MIGRATION_KEY) !== 'true') {
         for (const [id, where] of placements) {
           if (where === 'left' && !['industry', 'trading-value', 'daily-chart'].includes(id)) placements.set(id, 'center');
         }
@@ -1416,6 +1412,10 @@
       } catch (_) {}
     }
     render();
+    if (onNewsPage() && !Array.isArray(storedJson(NEWS_STATE_KEY))) {
+      savePlacements();
+      saveState();
+    }
     foldNewsWidgets(onNewsPage() ? FOLD_TOGGLES : BROADCAST_FOLD_TOGGLES);
     // The plugin sidebar can initialize before the dock restores its saved widgets.
     // Re-sync its add/remove labels after the dock state is ready.

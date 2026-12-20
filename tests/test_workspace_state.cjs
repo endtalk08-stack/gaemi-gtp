@@ -202,7 +202,8 @@ test('right panel resizer is an interactive desktop column handle and mobile rem
   assert.match(css, /@media \(max-width:\s*1023px\)[\s\S]*?right-panel-open[\s\S]*?#rightPanelResizer[\s\S]*?display:\s*none/);
 });
 
-test('news page (/): the News tab (all news) survives page reload; /broadcast still saves it as chat', async () => {
+test('the News tab survives reload on / without changing the broadcast workspace', async () => {
+  const keys = { news: 'gaemiGTP_workspace_state_news_v1', broadcast: 'gaemiGTP_workspace_state_v1' };
   for (const [mode, expected] of [['news', 'all-news'], ['broadcast', 'chat']]) {
     const first = createWindow();
     first.window.workspaceUIReady = true;
@@ -210,7 +211,8 @@ test('news page (/): the News tab (all news) survives page reload; /broadcast st
     first.window.GaemiGTPApp.getChatState = () => ({ all: true, stock: null, messages: [] });
     first.window.document.getElementById('mainHeroView').classList.add('hidden');
     first.window.GaemiGTPWorkspaceShellState.save();
-    const saved = JSON.parse(first.window.localStorage.getItem('gaemiGTP_workspace_state_v1'));
+    const saved = JSON.parse(first.window.localStorage.getItem(keys[mode]));
+    assert.equal(first.window.localStorage.getItem(keys[mode === 'news' ? 'broadcast' : 'news']), null, mode);
     assert.equal(saved.centerView, expected, mode);
     first.dom.window.close();
   }
@@ -222,18 +224,21 @@ test('news page (/): the News tab (all news) survives page reload; /broadcast st
   searched.window.GaemiGTPApp.getChatState = () => ({ all: false, stock: '엔비디아' });
   searched.window.document.getElementById('mainHeroView').classList.add('hidden');
   searched.window.GaemiGTPWorkspaceShellState.save();
-  assert.equal(JSON.parse(searched.window.localStorage.getItem('gaemiGTP_workspace_state_v1')).centerView, 'chat');
+  assert.equal(JSON.parse(searched.window.localStorage.getItem(keys.news)).centerView, 'chat');
   searched.dom.window.close();
 
   for (const [mode, opensAllNews] of [['news', true], ['broadcast', false]]) {
-    const second = createWindow({ centerView: 'all-news' });
+    const second = createWindow();
     second.window.GaemiGTPPageMode = mode;
+    second.window.localStorage.setItem(keys.news, JSON.stringify({ centerView: 'all-news' }));
+    second.window.localStorage.setItem(keys.broadcast, JSON.stringify({ centerView: 'chat', rightPanelOpen: true }));
     const calls = [];
     second.window.GaemiCenterNews.showAllNews = () => calls.push('all-news');
     second.window.GaemiGTPApp.restoreLastConversation = () => calls.push('last-chat');
     second.window.GaemiGTPWorkspaceInitializer.initialize();
     await waitForRestore(second.window);
     assert.deepEqual(calls, opensAllNews ? ['all-news'] : ['last-chat'], mode);
+    assert.equal(second.window.document.body.classList.contains('right-panel-open'), !opensAllNews, mode);
     second.dom.window.close();
   }
 });

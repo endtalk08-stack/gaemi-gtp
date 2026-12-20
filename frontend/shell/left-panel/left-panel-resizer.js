@@ -3,6 +3,7 @@
   'use strict';
 
   const LEFT_WIDTH_KEY = 'gaemiGTP_left_sidebar_width_v2';
+  const widthKey = () => window.GaemiGTPPageMode === 'news' ? 'gaemiGTP_left_sidebar_width_news_v2' : LEFT_WIDTH_KEY;
   const DEFAULT_PANEL_WIDTH = 360;
   const MIN_PANEL_WIDTH = 360;
   const MAX_PANEL_WIDTH_RATIO = 0.25;
@@ -56,7 +57,7 @@
       document.documentElement.style.getPropertyValue('--left-sidebar-width') || '', 10
     );
     if (Number.isFinite(inlineWidth) && inlineWidth > 0) return inlineWidth;
-    const saved = parseInt(localStorage.getItem(LEFT_WIDTH_KEY) || '', 10);
+    const saved = parseInt(localStorage.getItem(widthKey()) || '', 10);
     return Number.isFinite(saved) ? saved : DEFAULT_PANEL_WIDTH;
   }
 
@@ -64,12 +65,12 @@
     if (!isDesktop()) return null;
     const rounded = clampWidth(width);
     document.documentElement.style.setProperty('--left-sidebar-width', `${rounded}px`);
-    if (persist) localStorage.setItem(LEFT_WIDTH_KEY, String(rounded));
+    if (persist) localStorage.setItem(widthKey(), String(rounded));
     return rounded;
   }
 
   function restoreLeftWidth() {
-    const saved = parseInt(localStorage.getItem(LEFT_WIDTH_KEY) || '', 10);
+    const saved = parseInt(localStorage.getItem(widthKey()) || '', 10);
     return applyLeftWidth(Number.isFinite(saved) ? saved : DEFAULT_PANEL_WIDTH, false);
   }
 
@@ -102,7 +103,7 @@
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
           document.body.classList.remove('left-panel-resizing');
-          localStorage.setItem(LEFT_WIDTH_KEY, String(lastWidth));
+          localStorage.setItem(widthKey(), String(lastWidth));
         };
 
         document.body.classList.add('left-panel-resizing');
