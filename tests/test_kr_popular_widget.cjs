@@ -43,7 +43,7 @@ test('normal host never loads demo data, and hides missing quotes instead of inv
   const {w,mount,calls} = open('https://gaemigtp-main.pages.dev/broadcast?kr-rank-demo=1');
   try {
     await flush();
-    assert.equal(calls[0][0], '/market/kr-popular');
+    assert.equal(calls[0][0], '/broadcast-data/popular/kr');
     assert.equal(mount.querySelector('li .market-stock-name').textContent, '<img>');
     assert.equal(mount.querySelectorAll('img').length, 0);
     assert.equal(mount.querySelector('li .kr-popular__price').textContent, '—');

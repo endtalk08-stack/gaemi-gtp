@@ -2089,42 +2089,11 @@ def read_top20(path=RANKING_FILE):
     }
 
 
-_KR_POPULAR_LOCK = threading.Lock()
-_KR_POPULAR_EXPIRES = 0.0
-_KR_POPULAR_PAYLOAD = None
-_KR_POPULAR_FAILED = False
-
-
-def _get_kr_popular():
-    from backend.providers.kiwoom_kr_popular import fetch_kr_popular, KiwoomReadOnlyError, KST
-    global _KR_POPULAR_EXPIRES, _KR_POPULAR_PAYLOAD, _KR_POPULAR_FAILED
-    with _KR_POPULAR_LOCK:
-        kst = datetime.now(KST)
-        # No ranking/quote requests when the domestic daytime market is closed.
-        daytime = 800 <= kst.hour * 100 + kst.minute <= 2000
-        paused = not daytime or kst.weekday() >= 5
-        if not paused and time.monotonic() >= _KR_POPULAR_EXPIRES:
-            try:
-                _KR_POPULAR_PAYLOAD = fetch_kr_popular()
-                _KR_POPULAR_FAILED = False
-            except KiwoomReadOnlyError:
-                _KR_POPULAR_FAILED = True
-            finally:
-                _KR_POPULAR_EXPIRES = time.monotonic() + (90 if _KR_POPULAR_FAILED else 60)
-        return ({**_KR_POPULAR_PAYLOAD, "stale": paused or _KR_POPULAR_FAILED}
-                if _KR_POPULAR_PAYLOAD else {"ok": False, "items": []})
-
-
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def do_GET(self):
         path = urlsplit(self.path)
-        if path.path == "/market/kr-popular":
-            if os.environ.get("GAEMI_KR_POPULAR_PRIVATE_ENABLED") != "1":
-                return self._json(404, {"ok": False})
-            result = _get_kr_popular()
-            return self._json(200 if result["ok"] else 503, result)
         if path.path == "/ws/us-live-quotes":
             return self._serve_qqq_websocket()
         if path.path == "/health":

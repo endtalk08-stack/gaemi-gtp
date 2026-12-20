@@ -2,8 +2,8 @@
   'use strict';
   const MARKET_KEY = 'gaemiGTP_broadcast_popular_market_v1';
   const markets = {
-    kr: { label: '국내', endpoint: '/market/kr-popular', sample: 'kr-popular-sample.json' },
-    us: { label: '해외', endpoint: '/market/us-popular', sample: 'us-popular-sample.json' },
+    kr: { label: '국내', endpoint: '/broadcast-data/popular/kr', sample: 'kr-popular-sample.json' },
+    us: { label: '해외', endpoint: '/broadcast-data/popular/us', sample: 'us-popular-sample.json' },
   };
   let market = 'kr';
   try { if (localStorage.getItem(MARKET_KEY) === 'us') market = 'us'; } catch (_) {}
@@ -186,7 +186,7 @@
       abort?.abort();
     } else sync();
   });
-  document.addEventListener('DOMContentLoaded', () => {
+  function boot() {
     if (preview && window.GaemiGTPPageMode === 'broadcast') {
       // Workspace startup restores the old surface at DOM ready. Preview only:
       // open the broadcast News surface after initialization/restoration.
@@ -205,5 +205,7 @@
       window.requestAnimationFrame(showDemo);
     }
     sync();
-  });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
+  else boot();
 }());

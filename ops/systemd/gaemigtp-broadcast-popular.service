@@ -1,0 +1,25 @@
+[Unit]
+Description=gaemiGTP broadcast-only popularity snapshots
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/gaemigtp/broadcast-popular.env
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/opt/gaemigtp-broadcast-popular/app
+EnvironmentFile=/etc/gaemigtp/broadcast-popular.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/gaemigtp-broadcast-popular/venv/bin/python -m backend.broadcast_popular_snapshots
+Restart=on-failure
+RestartSec=60
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+MemoryMax=128M
+CPUQuota=10%
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
