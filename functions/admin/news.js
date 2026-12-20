@@ -134,7 +134,7 @@ export async function onRequest({ request, env }) {
       result={...row,...(prior.edits || {}), status:prior.hidden?'hidden':'published',rev:now};
     } else return reject('invalid_action');
     if (!await writeDesk(env,etag,value)) {
-      if (newPhoto) try {await env.DATA_R2.delete(newPhoto && PHOTO_PREFIX + newPhoto);} catch(_) {}
+      if (newPhoto) try {await env.DATA_R2.delete(PHOTO_PREFIX + newPhoto);} catch(_) {}
       return reject('stale_story',409);
     }
     return reply({ok:true,item:result});
