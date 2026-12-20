@@ -45,12 +45,12 @@ class SlotTest(unittest.TestCase):
 class TextTest(unittest.TestCase):
     def test_owner_template(self):
         self.assertEqual(job.sentence("앤트로픽", ANT, {"rtc": 160.2, "rchp": 3.31}),
-                         "장전 개미 인기종목, 앤트로픽 일봉 기술적 신호는 '강력 매수', 종합 점수 0.57이다. "
+                         "장전 개미 인기종목, 앤트로픽, 트레이딩뷰 테크니컬즈 일봉 기술적 신호는 '강력 매수', 종합 점수 0.57이다. "
                          "RSI 78, 20일 이동평균선보다 36% 위에 있으며 현재가는 160.20달러로 3.3% 상승중이다.")
 
     def test_missing_parts_are_dropped(self):
         self.assertEqual(job.sentence("앤트로픽", ANT, {}),
-                         "장전 개미 인기종목, 앤트로픽 일봉 기술적 신호는 '강력 매수', 종합 점수 0.57이다. "
+                         "장전 개미 인기종목, 앤트로픽, 트레이딩뷰 테크니컬즈 일봉 기술적 신호는 '강력 매수', 종합 점수 0.57이다. "
                          "RSI 78, 20일 이동평균선보다 36% 위에 있다.")
         no_sma = {"Recommend.All": 0.57, "RSI": 78.4, "SMA20": None, "close": 155.07}
         self.assertTrue(job.sentence("앤트로픽", no_sma, {"rtc": 150.0, "rchp": -3.3}).endswith(
@@ -82,8 +82,9 @@ class RunTest(unittest.TestCase):
                                  stocks=STOCKS)["status"], "done")
         rows = job.read_state(self.state)["rows"]
         self.assertEqual({r["category"] for r in rows}, {"기술적"})
-        self.assertTrue(rows[0]["title"].startswith("장전 개미 인기종목, 앤트로픽 일봉"))
+        self.assertTrue(rows[0]["title"].startswith("장전 개미 인기종목, 앤트로픽, 트레이딩뷰 테크니컬즈 일봉"))
         self.assertEqual(rows[1]["tickers"], ["NVDA"])
+        self.assertEqual({r["source"] for r in rows}, {"개미지티피"})
 
     def test_outside_slot_makes_no_request(self):
         tv = FakeTV()

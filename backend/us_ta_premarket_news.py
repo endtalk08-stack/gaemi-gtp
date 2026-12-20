@@ -2,8 +2,10 @@
 
 At 09:00 New York (23:00 KST in winter, 30 minutes before the regular open), for the top 5 of
 Kiwoom's US popular-stock ranking (usa01980, today), one row each:
-  "장전 개미 인기종목, 앤트로픽 일봉 기술적 신호는 '강력 매수', 종합 점수 0.57이다. RSI 78,
+  "장전 개미 인기종목, 앤트로픽, 트레이딩뷰 테크니컬즈 일봉 기술적 신호는 '강력 매수', 종합 점수 0.57이다. RSI 78,
    20일 이동평균선보다 36% 위에 있으며 현재가는 160.20달러로 3.3% 상승중이다."
+  * The sentence names 트레이딩뷰 테크니컬즈 as the signal's source (owner 2026-12-20: "기술적신호 출처
+    안남기면 나중에 추천한다고 또 뭐라 할거아니야"); the row's source stays 개미지티피.
   * Signal and score = TradingView daily technical rating Recommend.All (-1..1): above 0.5 강력 매수,
     0.1 and up 매수, above -0.1 중립, -0.5 and up 매도, else 강력 매도.
   * RSI, 20-day simple average and the close = the same daily indicator answer.
@@ -100,7 +102,8 @@ def sentence(name, ind, quote):
     score = _num(ind.get("Recommend.All"))
     if score is None:
         return None
-    text = "장전 개미 인기종목, %s 일봉 기술적 신호는 '%s', 종합 점수 %.2f이다." % (name, signal(score), score)
+    text = "장전 개미 인기종목, %s, 트레이딩뷰 테크니컬즈 일봉 기술적 신호는 '%s', 종합 점수 %.2f이다." % (
+        name, signal(score), score)
     rsi, sma, close = _num(ind.get("RSI")), _num(ind.get("SMA20")), _num(ind.get("close"))
     price, pct = _num(quote.get("rtc")), _num(quote.get("rchp"))
     rsi_t = "RSI %d" % round(rsi) if rsi is not None else None
