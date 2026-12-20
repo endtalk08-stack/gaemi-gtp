@@ -1642,11 +1642,11 @@ test('news page (/) narrow header pulls the right icons to the edge; rules apply
   assert.match(narrow, /\.gaemi-news-page \.gaemi-app-header \{ padding-right: 4px; \}/);
   for (const rule of narrow.match(/^\s*\.[^{]+\{/gm)) assert.match(rule.trim(), /^\.gaemi-news-page /);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.css\?v=20261219-caption-mustard-v1/);
+  assert.match(html, /news-feed\.css\?v=20261221-home-buttons-centered-v1/);
 });
 
-test('news page (/) links under the search box read 일정 · 거래대금 · 관심종목 · 플러그인 and open those left menus; /broadcast keeps all five', () => {
-  for (const [url, expected] of [['https://example.test/', ['일정', '거래대금', '관심종목', '플러그인']], ['https://example.test/broadcast', ['뉴스', '플러그인', '관심종목', '실시간', '프로젝트']]]) {
+test('news page (/) links under the search box read 일정 · 뉴스 · 플러그인 (민재 2026-12-21); /broadcast keeps all five', () => {
+  for (const [url, expected] of [['https://example.test/', ['일정', '뉴스', '플러그인']], ['https://example.test/broadcast', ['뉴스', '플러그인', '관심종목', '실시간', '프로젝트']]]) {
     const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
     const w = dom.window;
     w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
@@ -1656,10 +1656,10 @@ test('news page (/) links under the search box read 일정 · 거래대금 · �
     assert.ok(w.document.querySelector('.gaemi-home-more'));
     if (url.endsWith('/')) {
       const actions = [...w.document.querySelectorAll('.gaemi-home-toolbar__center > button')].map(b => b.getAttribute('onclick'));
-      assert.deepEqual(actions, ["showLeftSidebarHomeSection('home')", "openLeftSidebarSection('market')",
-        "openLeftSidebarSection('context')", "openLeftSidebarSection('plugin')"]);
+      assert.deepEqual(actions, ["showLeftSidebarHomeSection('home')", 'window.GaemiGTPApp?.showAllNews?.()',
+        "openLeftSidebarSection('plugin')"]);
       const icons = [...w.document.querySelectorAll('.gaemi-home-toolbar__center > button [data-lucide]')].map(i => i.getAttribute('data-lucide'));
-      assert.deepEqual(icons.slice(0, 2), ['calendar', 'list-ordered']);
+      assert.deepEqual(icons, ['calendar', 'newspaper', 'blocks']);
     }
     dom.window.close();
   }
@@ -1814,7 +1814,7 @@ test('news page (/) Plugin tab: the widget area itself scrolls, and the empty fe
   // The broadcast page keeps the non-shrinking dock from the shared rule.
   assert.match(css, /#mainContent\.is-news-view > #centralWidgetDock \{ display: block; order: 1; \}/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.css\?v=20261219-caption-mustard-v1/);
+  assert.match(html, /news-feed\.css\?v=20261221-home-buttons-centered-v1/);
 });
 
 test('news page (/): opening the Plugin tab reads the 거래대금 ranking right away; /broadcast keeps waiting for its timer', () => {
@@ -1832,7 +1832,7 @@ test('news page (/): opening the Plugin tab reads the 거래대금 ranking right
     dom.window.close();
   }
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.match(html, /news-feed\.js\?v=20261221-no-search-placeholder-v1/);
+  assert.match(html, /news-feed\.js\?v=20261221-three-home-buttons-v1/);
 });
 
 test('news page (/) left menu reads 일정 · 거래대금 · 관심종목 · 플러그인 and the 거래대금 section title matches; /broadcast keeps 메인 · 실시간 · LIVE (민재 2026-12-19)', () => {
@@ -2013,7 +2013,7 @@ test('news page (/) #sector chips float above the heading, so the search box sta
   assert.ok(chips);
   assert.match(chips[1], /position: absolute; left: 0; right: 0; bottom: calc\(100% \+ 18px\);/);
   assert.ok(!/max-height|overflow-y/.test(chips[1]), 'nine chips are never clipped');
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /news-feed\.css\?v=20261219-caption-mustard-v1/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /news-feed\.css\?v=20261221-home-buttons-centered-v1/);
 });
 
 test('news page (/) heading reads only "어떤 뉴스를 듣고 싶으세요?" (FM NEWS moved to the top); /broadcast keeps its heading', () => {

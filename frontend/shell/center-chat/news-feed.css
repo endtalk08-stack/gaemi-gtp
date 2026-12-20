@@ -141,3 +141,9 @@
   }
   .gaemi-news-page .gnw-onair-breaking { display: none !important; }
 }
+
+/* 뉴스 페이지(/) 검색창 아래 단추(일정·뉴스·플러그인)를 검색창 정가운데로(민재 2026-12-21).
+   원래 칸은 왼쪽(+)·가운데·오른쪽(gaemi·↑)인데 오른쪽이 더 넓어 가운데 단추가 왼쪽으로 치우쳤다.
+   양옆 칸을 같은 너비로 둬서 가운데를 맞춘다. 좁은 화면에서 오른쪽이 더 필요하면 그만큼만 넓어진다(넘치지 않음). 방송 페이지는 그대로. */
+.gaemi-news-page .gaemi-home-composer__toolbar { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
+.gaemi-news-page .gaemi-home-toolbar__right { justify-content: flex-end; }

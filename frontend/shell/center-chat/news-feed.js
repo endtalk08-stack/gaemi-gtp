@@ -32,8 +32,8 @@
       const rename = { '메인': '일정', '실시간': '거래대금' }[label.textContent.trim()];
       if (rename) label.textContent = rename;
     });
-    // 검색창 아래 바로가기: 일정 · 거래대금 · 관심종목 · 플러그인(민재 2026-12-19). 누르면 왼쪽 사이드바가 그 메뉴로 열린다.
-    // 뉴스(전체 뉴스)는 검색창 아래 분류 칩 #전체가 맡아서 뺀다. 일정 = 옛 프로젝트 단추(왼쪽 첫 화면), 거래대금 = 옛 실시간 단추.
+    // 검색창 아래 바로가기: 일정 · 뉴스 · 플러그인 3개만(민재 2026-12-21). 거래대금·관심종목 단추는 뺀다(왼쪽 위 메뉴엔 그대로).
+    // 일정 = 옛 프로젝트 단추(왼쪽 첫 화면), 뉴스 = 전체 뉴스(#heroNewsButton), 플러그인 = 왼쪽 플러그인 메뉴.
     document.querySelectorAll('.gaemi-home-toolbar__center').forEach(function (bar) {
       const find = function (text) {
         return Array.from(bar.children).find(function (b) { return (b.getAttribute('onclick') || '').includes(text); });
@@ -46,11 +46,11 @@
         if (mark) mark.setAttribute('data-lucide', icon);
         return button;
       };
-      bar.querySelector('#heroNewsButton')?.remove();
+      find("openLeftSidebarSection('market')")?.remove();
+      find("openLeftSidebarSection('context')")?.remove();
       const order = [
         relabel(find("showLeftSidebarHomeSection('home')"), '일정', 'calendar'),
-        relabel(find("openLeftSidebarSection('market')"), '거래대금', 'list-ordered'),
-        find("openLeftSidebarSection('context')"),
+        bar.querySelector('#heroNewsButton'),
         find("openLeftSidebarSection('plugin')")
       ].filter(Boolean);
       order.forEach(function (button) { bar.appendChild(button); });
