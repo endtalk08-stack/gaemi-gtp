@@ -1,3 +1,4 @@
+import { krPopularCompanyMetadata } from './kr-popular-company-profiles.js';
 // Owner-approved AI wording from the 14:39-ranked run; Samsung preferred shares are excluded.
 const publishedAt = '2026-12-21T16:49:00+09:00';
 const articles = [
@@ -87,7 +88,7 @@ export function krPopularPublished(now = Date.now()) {
       id:'macro:kr-popular-20261221-'+(i+1), category:'종목', source:'개미지티피', provider:'국내 인기순위',
       stock_name:name, title:name+' · '+keyword, body, summary:body, body_only:true, article_format:'kr_popular_published_summary',
       keyword, headline_keyword:keyword, issues:[keyword], tickers:ticker ? [ticker] : [],
-      url, published_at:at, markets:[]
+      url, published_at:at, markets:[], ...krPopularCompanyMetadata(name)
     };
   });
 }
