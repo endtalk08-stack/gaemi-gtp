@@ -95,6 +95,29 @@ def sources(rows, now):
     return result
 
 
+SAMSUNG_PREFERRED = re.compile(
+    r"(?<![0-9A-Za-z가-힣])(?:005935(?![0-9A-Za-z가-힣])|삼성전자\s*우(?![선대수리열위])(?:선주)?)"
+)
+
+def requires_preferred_match(stock):
+    return re.sub(r"\s+", "", clean(stock.get("name"))) == "삼성전자우"
+
+def article_matches_stock(stock, article):
+    if not requires_preferred_match(stock):
+        return True
+    raw = " ".join(clean(article.get(k)) for k in ("title", "body"))
+    return bool(SAMSUNG_PREFERRED.search(raw) or re.search(r"(?<![0-9A-Za-z가-힣])삼성전자\s+(?:의\s+)?우선주", raw))
+
+def preferred_match_self_test():
+    stock = {"name":"삼성전자우"}
+    assert article_matches_stock(stock, {"title":"삼성전자우 16만원 닿았다"})
+    assert article_matches_stock(stock, {"title":"반도체주", "body":"삼성전자 우선주가 보통주 대비 강세"})
+    assert article_matches_stock(stock, {"title":"005935 장중 강세"})
+    assert not article_matches_stock(stock, {"title":"삼성전자, 내년 HBM 시장점유율 40%"})
+    assert not article_matches_stock(stock, {"body":"삼성전자 우수 기술 개발"})
+    assert not article_matches_stock(stock, {"title":"D램값 전망, 장기계약 확대"})
+    assert article_matches_stock({"name":"삼성전자"}, {"title":"D램값 전망, 장기계약 확대"})
+
 def validate(result, stock, articles):
     if not isinstance(result, dict) or result.get("kind") not in {"why", "skip"}:
         return "bad_shape", None
@@ -187,6 +210,12 @@ def run(data, now, collect, groq=call_groq, *, enrich=lambda rows: rows, save=la
             checkpoint()
             continue
         papers = enrich(papers)
+        if requires_preferred_match(stock):
+            papers = [paper for paper in papers if article_matches_stock(stock, paper)]
+            if not papers:
+                row["status"] = "no_article_matching_preferred_share"
+                checkpoint()
+                continue
         if previous is not None:
             left = 45-(time.monotonic()-previous)
             if left > 0:
@@ -321,7 +350,9 @@ def keyword_test():
         item = {"rank":row["rank"],"name":row["name"],
                 "before":old.get("headline_keyword") if isinstance(old,dict) else None,
                 "after":None,"status":"no_test_body"}
-        if isinstance(old, dict) and old.get("lines") and not report["stopped"]:
+        if requires_preferred_match(row) and not (row.get("selected_sources") and all(article_matches_stock(row, source) for source in row["selected_sources"])):
+            item["status"] = "preferred_share_sources_need_verification"
+        elif isinstance(old, dict) and old.get("lines") and not report["stopped"]:
             if report["calls"]:
                 time.sleep(20)
             report["calls"] += 1
@@ -346,6 +377,8 @@ def keyword_test():
     return 0
 
 if __name__ == "__main__":
-    raise SystemExit(keyword_test())
+    preferred_match_self_test()
+    if "--check-share-class" not in sys.argv:
+        raise SystemExit(keyword_test())
 
 
