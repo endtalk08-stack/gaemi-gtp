@@ -1,57 +1,93 @@
-// Reviewed first batch requested for the public news site; no private or raw AI records.
+// Owner-approved AI wording from the 14:39-ranked run; Samsung preferred shares are excluded.
 const publishedAt = '2026-12-21T16:49:00+09:00';
 const articles = [
   [
     "005930",
     "삼성전자",
     "HBM 점유율 1위 전망",
-    "시장조사업체 카운터포인트리서치는 삼성전자가 2027년 세계 HBM 출하량 점유율에서 1위에 오를 것으로 내다봤다.",
-    "전망대로라면 삼성전자가 현재 선두인 SK하이닉스를 앞서게 된다.",
+    "삼성전자는 2027년 고대역폭메모리(HBM) 출하량 점유율이 40%로 상승해 세계 1위를 차지할 것으로 예상된다.",
+    "시장조사업체 카운터포인트리서치의 분석에 따르면 현재 1위인 SK하이닉스와의 격차가 9%포인트로 확대돼 투자 심리가 강화되고 있다.",
     "https://www.srtimes.kr/news/articleView.html?idxno=220965"
   ],
   [
     "053800",
     "안랩",
-    "수출탑 수상",
-    "안랩이 무역의 날 기념식에서 2,000만 달러 수출탑을 받았다.",
-    "수상은 해외 수출 실적을 인정받은 것으로, 당일 주가 움직임과는 별개의 소식이다.",
+    "수출 탑 수상",
+    "안랩은 2000만 달러 수출 실적을 인정받아 수출 탑 및 특별 탑을 수상했으며, 이는 해외 매출 확대 기대감으로 주가를 끌어올렸다.",
+    "동시에 금융당국의 양자보안 대응 기대감이 보안주 전반에 긍정적인 영향을 미쳐 안랩의 상승세를 더욱 견고히 했다.",
     "https://www.job-post.co.kr/news/articleView.html?idxno=246732"
   ],
   [
     "",
     "엔키화이트햇",
-    "해외 보안 계약",
-    "엔키화이트햇이 해외 보안업체와 취약점을 발굴하는 연구 계약을 맺었다고 보도됐다.",
-    "해외 보안 수주와 함께 상장 이후 보호예수 해제 물량에도 관심이 쏠렸다.",
-    "https://www.topstarnews.net/news/articleView.html?idxno=16305926"
+    "해외 수주 확대",
+    "엔키화이트햇은 17일 해외 보안업체와 140만달러(약 18억9112만원) 규모의 취약점 발굴 계약을 체결해 매출 성장 기대감이 고조됐다.",
+    "동일 일자에 보안주 전반이 강세를 보이며 주가가 9만7000원까지 상승, 이는 해외 수주와 보호예수 해제 물량에 대한 투자심리 반영이다",
+    "https://www.job-post.co.kr/news/articleView.html?idxno=246742"
   ],
   [
     "",
     "삼미금속",
     "창원 생산시설 증설",
-    "삼미금속이 창원 생산시설을 증설하고 있다.",
-    "증설은 선박 엔진 부품 수요에 대응하기 위한 것으로 보도됐다.",
+    "삼미금속은 선박 엔진 부품 수요에 대응해 창원 생산시설을 증설하고 있어 투자자들의 기대감이 고조됐다.",
+    "증설 설비가 연말~내년 초 가동될 전망이며, 이에 따라 주가가 급등세를 보이고 있다.",
     "https://www.job-post.co.kr/news/articleView.html?idxno=246756"
   ],
   [
     "",
     "페스카로",
-    "자동차·로봇 보안 부각",
-    "페스카로의 자동차·로봇 사이버보안 사업에 관심이 쏠렸다.",
-    "관련 보도에서는 로봇 보안 사업 협력도 주목할 소식으로 다뤘다.",
-    "https://www.topstarnews.net/news/articleView.html?idxno=16305988"
+    "자동차·로봇 보안주 부각",
+    "페스카로는 자동차와 로봇 사이버보안 사업에 대한 기대감이 커지면서 21일 거래시간에 13% 이상 급등했다.",
+    "특히 개인 투자자 매수세가 크게 늘어나고, 단기과열종목 지정예고가 발표돼 거래량이 전일 대비 2배 이상 급증했다.",
+    "https://www.job-post.co.kr/news/articleView.html?idxno=246820"
+  ],
+  [
+    "000660",
+    "SK하이닉스",
+    "투자 확대 전망",
+    "SK하이닉스는 2026년 고성능 AI 메모리 수요 급증에 대응해 연간 투자액을 40조원대 상한선으로 확대한다는 계획을 발표했다.",
+    "삼성전자의 투자 확대와 맞물려 양사는 올해 총 120조원 규모의 반도체 설비 투자를 진행해 메모리 시장 점유율 확대를 목표로 하고 있다.",
+    "https://www.koreaherald.com/article/10976134?ref=naver",
+    "2026-12-21T17:49:00+09:00"
+  ],
+  [
+    "005380",
+    "현대차",
+    "원격 진단 확대, 조직 개편",
+    "현대차는 내년 승용차 17종에 원격 진단 기술을 확대 적용해 정비 효율성을 높일 계획이라고 20일 발표했다.",
+    "동시에 중국 사업과 통상·노무 대응 조직을 재편해 경영 체질 개선 기대감이 반영돼 주가가 10% 급등했다.",
+    "https://www.getnews.co.kr/news/articleView.html?idxno=891446",
+    "2026-12-21T17:49:00+09:00"
+  ],
+  [
+    "",
+    "인터엑스",
+    "코스닥 상장·기관 순매도",
+    "인터엑스는 21일 코스닥에 기술특례 상장하면서 공모가 대비 150% 이상 급등했으며, 이는 신규 상장에 대한 투자 수요가 집중된 결과다.",
+    "동일 거래일에 기관 투자자들의 순매도 흐름이 인터엑스에 집중되면서, 상장 첫날 거래량과 등락률이 크게 확대되었다",
+    "https://www.dongascience.com/news/view/81503",
+    "2026-12-21T17:49:00+09:00"
+  ],
+  [
+    "",
+    "다비오",
+    "공모가 대비 하락",
+    "다비오는 상장 후 두 번째 거래일에 전일 대비 8.75% 하락한 2만5550원에 거래되며, 공모가 대비 155.5% 높은 수준에서 조정세를 보였다.",
+    "코스닥 장 초반에도 다비오는 7.86% 하락한 2만5800원으로 거래돼, 초기 투자 열기가 식으며 수익 실현 매물이 늘어난 것으로 풀이된다.",
+    "https://www.job-post.co.kr/news/articleView.html?idxno=246753",
+    "2026-12-21T17:49:00+09:00"
   ]
 ];
 export function krPopularPublished(now = Date.now()) {
-  const published = Date.parse(publishedAt);
-  if (now < published || now - published >= 86400000) return [];
-  return articles.map(([ticker, name, keyword, first, second, url], i) => {
+  return articles.flatMap(([ticker, name, keyword, first, second, url, at = publishedAt], i) => {
+    const published = Date.parse(at);
+    if (now < published || now - published >= 86400000) return [];
     const body = first + '\n\n' + second;
     return {
       id:'macro:kr-popular-20261221-'+(i+1), category:'종목', source:'개미지티피', provider:'국내 인기순위',
       title:name+' · '+keyword, body, summary:body, body_only:true, article_format:'kr_popular_published_summary',
       keyword, headline_keyword:keyword, issues:[keyword], tickers:ticker ? [ticker] : [],
-      url, published_at:publishedAt, markets:[]
+      url, published_at:at, markets:[]
     };
   });
 }
