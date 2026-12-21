@@ -2153,3 +2153,16 @@ test('broadcast drag release can place a widget in each of the three areas when 
     dom.window.close();
   }
 });
+
+
+test('broadcast center market layout uses two, three, and four columns as it widens without touching saved placement', () => {
+  const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
+  const layout = css.slice(css.indexOf('/* Desktop broadcast: preserve the two-column layout'));
+  const widths = Array.from(layout.matchAll(/@container central-dock \(min-width: (\d+)px\) \{\s*:root\[data-broadcast-market-layout\][^{}]+\{\s*grid-template-columns: repeat\((\d+),/g),
+    m => [Number(m[1]), Number(m[2])]);
+  const columns = width => widths.filter(([min]) => width >= min).at(-1)?.[1];
+  assert.deepEqual([columns(920), columns(1406), columns(1896)], [2, 3, 4]);
+  assert.ok(!layout.includes('grid-column: 1 / -1'), 'industry and other full-width spans stay in their existing rules');
+  const index = readFileSync('frontend/index.html', 'utf8');
+  assert.match(index, /GaemiGTPPageMode === 'broadcast'\) document.documentElement.setAttribute\('data-broadcast-market-layout'/);
+});
