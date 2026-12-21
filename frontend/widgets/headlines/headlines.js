@@ -123,7 +123,10 @@
             const category = legacyCategories[row.category] || row.category || '';
             const marketOrIndustry = row.ai?.market === true || marketCategories.has(category);
             const symbol = String(row.tickers?.[0] || row.ai?.symbol || '').replace(/^\$/, '');
-            const stockName = marketOrIndustry ? '' : news?.relatedStockName?.(symbol) || '';
+            // Korean popularity summaries carry the display name even for new/alphanumeric listings.
+            const publishedStockName = row.article_format === 'kr_popular_published_summary'
+              ? cleanKeyword(row.stock_name) : '';
+            const stockName = marketOrIndustry ? '' : publishedStockName || news?.relatedStockName?.(symbol) || '';
             const subject = marketOrIndustry
               ? row.ai?.name || row.markets?.[0] || row.industries?.[0] || ''
               : stockName || row.ai?.name || row.name || symbol;
