@@ -39,3 +39,11 @@ test('news page excludes the plugin and its loader, domestic quote omits price',
   assert.match(card,/if \(market === 'us'\) quote\.append\(price\)/);
   assert.match(card,/if \(!preview && market === 'us'\) \{ paint\(null, false\); return; \}/);
 });
+
+test('healthy domestic rankings show no update caption and preserve the horizontal market menu',()=>{
+  const card=readFileSync('frontend/widgets/kr-popular/kr-popular.js','utf8');
+  assert.doesNotMatch(card,/kr-popular__note|순위 기준|최근 1분 조회/);
+  assert.match(card,/message.hidden = !notice/);
+  assert.match(card,/업데이트 지연 · 이전 데이터/);
+  assert.match(card,/data-kr-popular-market-toggle/);
+});

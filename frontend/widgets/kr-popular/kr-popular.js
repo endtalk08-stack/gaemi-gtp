@@ -29,9 +29,7 @@
     if (!active?.isConnected) return;
     const out = active.querySelector('.kr-popular__rows');
     if (!out) return;
-    const updated = active.querySelector('.kr-popular__note');
     const message = active.querySelector('.kr-popular__message');
-    updated.textContent = markets[market].label + ' · ' + (preview ? '테스트 데이터' : '최근 1분 조회');
     active.querySelectorAll('[data-kr-popular-market]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.krPopularMarket === market));
     });
@@ -74,17 +72,13 @@
       row.append(label('market-stock-rank', String(item.rank).padStart(2, '0')), logo, content, issue);
       out.append(row);
     }
-    const rankAt = data?.rank_as_of;
-    const show = rankAt && Number.isFinite(Date.parse(rankAt));
-    const notes = [];
-    if (preview) notes.push('예시 순위·예시 시세');
-    else if (show) notes.push('순위 기준 ' + stamp.format(new Date(rankAt)));
-    if (!preview && market === 'kr' && rows.length && rows.length < 20) notes.push('현재 ' + rows.length + '종목');
-    if (!preview && market === 'us') notes.push('해외 실데이터 연결 전');
-    else if (error && rows.length) notes.push('업데이트 지연 · 이전 데이터');
-    else if (!rows.length) notes.push(error ? '아직 키움 데이터를 받지 못했어요.' : '불러오는 중…');
-    message.textContent = notes.join(' · ');
-    message.hidden = !notes.length || active.classList.contains('is-folded');
+    let notice = '';
+    if (preview) notice = '예시 데이터';
+    else if (market === 'us') notice = '해외 실데이터 연결 전';
+    else if (error && rows.length) notice = '업데이트 지연 · 이전 데이터';
+    else if (!rows.length) notice = error ? '아직 키움 데이터를 받지 못했어요.' : '불러오는 중…';
+    message.textContent = notice;
+    message.hidden = !notice || active.classList.contains('is-folded');
   }
   async function load(myGeneration, signal) {
     if (myGeneration !== generation || signal.aborted || !visible(active)) return;
@@ -125,7 +119,7 @@
     if (!active.querySelector('.kr-popular__rows')) {
       active.className = 'gtv kr-popular';
       active.innerHTML = '<div class="gtv-head" data-widget-drag-handle="kr-popular">' +
-        '<span class="gtv-head__title">개미인기종목</span><span class="kr-popular__note"></span>' +
+        '<span class="gtv-head__title">개미인기종목</span>' +
         '<div class="kr-popular__market-control" data-kr-popular-market-control>' +
         '<button type="button" class="gtv-head__button gnw-settings-toggle" data-kr-popular-market-toggle aria-label="국내·해외 선택" title="국내·해외 선택" aria-expanded="false" aria-controls="krPopularMarketMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button>' +
         '<div id="krPopularMarketMenu" class="gnw-broadcast-menu kr-popular__market-menu" data-kr-popular-market-menu role="group" aria-label="조회 시장 선택" hidden>' +
