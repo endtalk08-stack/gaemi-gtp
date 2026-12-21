@@ -1173,3 +1173,17 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 :root[data-broadcast-market-layout] :is(.gaemi-app-header, .market-sidebar-header, .context-sidebar-header, .plugin-sidebar-header, .left-sidebar-home__header, .right-panel-header) {
   border-bottom-color: transparent !important;
 }
+
+/* Broadcast dark mode: use one base for panels, cards and reading rows.
+   The slightly lighter header keeps drag/fold controls discoverable. */
+:root.dark[data-broadcast-market-layout] :is(body, #leftMarketSidebar, #leftContextSidebar, #leftPluginSidebar, #leftSidebarHome, #rightPanelContent),
+:root.dark[data-broadcast-market-layout] #gaemiWorkspace #rightPanel,
+:root.dark[data-broadcast-market-layout] :is(.central-widget-card--kospi, .central-widget-card--tv-mini, .central-widget-card--tv-nasdaq-cfd, .central-widget-card--news-caption),
+:root.dark[data-broadcast-market-layout] .gsc-rows > .gsc-row:not(.gsc-row--head),
+:root.dark[data-broadcast-market-layout] .gnw-item:not(:hover, :focus-visible),
+:root.dark[data-broadcast-market-layout] .gtv :is(#marketRankingList, #krPopularRows) > .market-stock-row:not(:hover, :focus-visible) {
+  background-color: var(--gtp-bg);
+}
+:root.dark[data-broadcast-market-layout] :is(.gtv-head, .gsc-head, .gnw-head) {
+  background-color: #17181b;
+}
