@@ -1378,6 +1378,12 @@ test('broadcast market cards over the heatmap fill remaining height but leave th
   await flush();
   assert.equal(app.industryMap.style.height, '1078px');
   assert.equal(Math.max(...treemapBlocks(app).map(x => parseInt(x.style.top) + parseInt(x.style.height))), 1078);
+  assert.equal(app.window.GaemiGTPMarketSidebar.setBroadcastIndustryHeight(2000), true);
+  assert.equal(app.industryMap.style.height, '1276px', 'manual height preserves the bottom drop space');
+  app.window.GaemiGTPMarketSidebar.setBroadcastIndustryHeight(620);
+  assert.equal(app.industryMap.style.height, '620px');
+  app.window.GaemiGTPMarketSidebar.setBroadcastIndustryHeight(null);
+  assert.equal(app.industryMap.style.height, '1078px', 'reset restores the automatic caption lane');
   dock.children.push(new Element('section'));
   app.window.dispatchEvent({ type: 'gaemi:widget-change' });
   assert.equal(app.industryMap.style.height, Math.round(920 * 662 / 1156) + 'px');
