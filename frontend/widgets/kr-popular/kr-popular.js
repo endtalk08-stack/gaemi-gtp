@@ -30,6 +30,7 @@
     const out = active.querySelector('.kr-popular__rows');
     if (!out) return;
     const message = active.querySelector('.kr-popular__message');
+    active.querySelector('[data-kr-popular-title]').textContent = '인기순위 ' + markets[market].label;
     active.querySelectorAll('[data-kr-popular-market]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.krPopularMarket === market));
     });
@@ -119,7 +120,7 @@
     if (!active.querySelector('.kr-popular__rows')) {
       active.className = 'gtv kr-popular';
       active.innerHTML = '<div class="gtv-head" data-widget-drag-handle="kr-popular">' +
-        '<span class="gtv-head__title">개미인기종목</span>' +
+        '<span class="gtv-head__title" data-kr-popular-title>인기순위 국내</span>' +
         '<div class="kr-popular__market-control" data-kr-popular-market-control>' +
         '<button type="button" class="gtv-head__button gnw-settings-toggle" data-kr-popular-market-toggle aria-label="국내·해외 선택" title="국내·해외 선택" aria-expanded="false" aria-controls="krPopularMarketMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button>' +
         '<div id="krPopularMarketMenu" class="gnw-broadcast-menu kr-popular__market-menu" data-kr-popular-market-menu role="group" aria-label="조회 시장 선택" hidden>' +

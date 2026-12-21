@@ -47,3 +47,9 @@ test('healthy domestic rankings show no update caption and preserve the horizont
   assert.match(card,/업데이트 지연 · 이전 데이터/);
   assert.match(card,/data-kr-popular-market-toggle/);
 });
+
+test('ranking title puts the selected market after 인기순위',()=>{
+  const card=readFileSync('frontend/widgets/kr-popular/kr-popular.js','utf8');
+  assert.match(card,/data-kr-popular-title>인기순위 국내/);
+  assert.match(card,/textContent = '인기순위 ' \+ markets\[market\]\.label/);
+});
