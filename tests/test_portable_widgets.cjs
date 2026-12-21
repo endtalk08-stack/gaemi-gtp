@@ -2061,3 +2061,29 @@ test('news page (/) shows the broadcast keyword captions of the 5 latest article
   // The lines are the broadcast's own caption function, not a copy of it.
   assert.match(readFileSync('frontend/widgets/news/news-widget.js', 'utf8'), /captionOf: broadcastCaption,/);
 });
+
+
+test('broadcast drops into a populated sidebar insert next to the visible card, not below the list', () => {
+  for (const side of ['left','right']) {
+    const dom = openNewsPageTest('https://example.test/broadcast', {
+      [NEWS_PAGE_STATE_KEY]: JSON.stringify(['news-feed', 'schedule', 'dollar-index']),
+      [NEWS_PAGE_PLACEMENT_KEY]: JSON.stringify({ 'news-feed': 'center', schedule: side, 'dollar-index': side }),
+      gaemiGTP_trading_value_widget_added_v1: 'true'
+    });
+    const w = dom.window, d = w.document;
+    const source = d.querySelector('[data-widget-drag-handle="news-feed"]');
+    const destination = d.querySelector('[data-central-widget-id="schedule"]');
+    const slot = destination.parentElement;
+    assert.equal(slot.dataset.portableWidgetSlot, side);
+    const x = side === 'left' ? 50 : 950;
+    d.elementFromPoint = () => destination.querySelector('.gsc-head__title');
+    dispatchPointer(w, source, 'pointerdown', 475, 90);
+    dispatchPointer(w, d, 'pointermove', x, 100);
+    assert.ok(d.querySelector('[data-widget-drop-zone="' + side + '"].is-widget-drop-target'));
+    dispatchPointer(w, d, 'pointerup', x, 100);
+    assert.deepEqual(Array.from(slot.children, n => n.dataset.centralWidgetId), ['news-feed','schedule','dollar-index']);
+    assert.equal(d.querySelector('[data-central-widget-id="news-feed"]').parentElement, slot);
+    assert.ok(!d.body.classList.contains('gaemi-widget-dragging'));
+    dom.window.close();
+  }
+});
