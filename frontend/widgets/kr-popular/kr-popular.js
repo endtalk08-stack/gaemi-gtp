@@ -46,6 +46,7 @@
     const keywords = approvalKeywords();
     active.querySelectorAll('[data-kr-popular-keyword-stock]').forEach(issue => {
       issue.textContent = keywords.get(issue.dataset.krPopularKeywordStock) || '';
+      issue.title = issue.textContent;
       issue.hidden = !issue.textContent;
     });
   }
@@ -94,6 +95,7 @@
       headline.append(name, quote);
       const issue = label('market-stock-issue kr-popular__issue', preview && market === 'kr' && item.rank === 1 ? '예시 · 반도체 설비 투자 확대와 차세대 메모리 생산 계획 발표, 주요 협력사 공급 일정과 신규 생산라인 가동 시점도 함께 공개' : (approved.get(exactName(item.name)) || ''));
       issue.dataset.krPopularKeywordStock = exactName(item.name);
+      issue.title = issue.textContent;
       issue.hidden = !issue.textContent;
       content.append(headline);
       row.append(label('market-stock-rank', String(item.rank).padStart(2, '0')), logo, content, issue);
