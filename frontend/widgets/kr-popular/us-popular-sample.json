@@ -1,0 +1,67 @@
+{
+  "ok": true,
+  "source": "sample",
+  "currency": "USD",
+  "items": [
+    {
+      "rank": 1,
+      "name": "엔비디아",
+      "price": 142.02,
+      "change_pct": 2.9
+    },
+    {
+      "rank": 2,
+      "name": "테슬라",
+      "price": 392.31,
+      "change_pct": 4.65
+    },
+    {
+      "rank": 3,
+      "name": "애플",
+      "price": 242.16,
+      "change_pct": 3
+    },
+    {
+      "rank": 4,
+      "name": "마이크로소프트",
+      "price": 449.45,
+      "change_pct": 3.42
+    },
+    {
+      "rank": 5,
+      "name": "알파벳",
+      "price": 194.22,
+      "change_pct": 1.57
+    },
+    {
+      "rank": 6,
+      "name": "아마존",
+      "price": 218.22,
+      "change_pct": 2.6
+    },
+    {
+      "rank": 7,
+      "name": "브로드컴",
+      "price": 177.04,
+      "change_pct": 0.46
+    },
+    {
+      "rank": 8,
+      "name": "마이크론",
+      "price": 118.11,
+      "change_pct": -6.46
+    },
+    {
+      "rank": 9,
+      "name": "AMD",
+      "price": 158.82,
+      "change_pct": 1.44
+    },
+    {
+      "rank": 10,
+      "name": "메타",
+      "price": 645,
+      "change_pct": 1.57
+    }
+  ]
+}
