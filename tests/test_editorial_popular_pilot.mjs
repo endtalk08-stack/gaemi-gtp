@@ -28,3 +28,23 @@ test('pilot UI appears only on the editorial screen',()=>{
   assert.match(readFileSync('frontend/editorial.html','utf8'),/open-popular-pilot/);
   assert.doesNotMatch(readFileSync('frontend/index.html','utf8'),/open-popular-pilot|editorial-popular-pilot/);
 });
+
+import { krPopularPublished } from '../functions/_lib/kr-popular-public.js';
+test('public popularity batch has only reviewed article fields, source links and 24h expiry',()=>{
+  const at=Date.parse('2026-12-21T17:00:00+09:00');
+  assert.equal(krPopularPublished(at-86400000).length,0);
+  const stories=krPopularPublished(at);
+  assert.equal(stories.length,5);
+  for(const row of stories) {
+    assert.equal(row.category,'종목');
+    assert.match(row.url,/^https:\/\//);
+    assert.equal(row.body.split('\n\n').length,2);
+    assert.equal(row.reply,undefined);
+  }
+  assert.equal(krPopularPublished(at+86400000).length,0);
+});
+test('public popularity articles are opted in from news or editorial, never broadcast',()=>{
+  const loader=readFileSync('frontend/widgets/news/us-macro-news.js','utf8');
+  assert.match(loader,/PageMode === 'news' \|\| document\.documentElement\.dataset\.workspaceKind === 'editorial'/);
+  assert.match(loader,/\?include=kr-popular' : '\/news\/macro\/us'/);
+});

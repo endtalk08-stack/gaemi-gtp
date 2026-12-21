@@ -1,7 +1,10 @@
 /* Loader for US macro headlines (Fed, White House, BEA) translated to Korean (Pages Function -> R2). */
 (function () {
   'use strict';
-  const ENDPOINT = '/news/macro/us';
+  function endpoint() {
+    return window.GaemiGTPPageMode === 'news' || document.documentElement.dataset.workspaceKind === 'editorial'
+      ? '/news/macro/us?include=kr-popular' : '/news/macro/us';
+  }
   const TTL = 30000;
   let rows = [];
   let fetchedAt = 0;
@@ -10,7 +13,7 @@
   function load() {
     if (fetchedAt && Date.now() - fetchedAt < TTL) return Promise.resolve(rows);
     if (pending) return pending;
-    pending = fetch(ENDPOINT, { cache: 'no-store' })
+    pending = fetch(endpoint(), { cache: 'no-store' })
       .then(response => (response.ok ? response.json() : null))
       .then(data => {
         if (data?.ok === true && Array.isArray(data.items)) {
@@ -58,7 +61,7 @@
       summary: aiBody ? body : (summary ? summary.split(/\n\s*\n/)[0] : ''),
       // Korean only (it is read aloud); the original is reached through the 기사 원문 link.
       body,
-      ...(['bitcoin_two_sentence_summary', 'reuters_two_sentence_summary'].includes(row.article_format) ? { body: String(row.body || row.title || '').trim(), body_only: true, ai_analyzed_at: String(row.ai_analyzed_at || ''), article_format: row.article_format, provider: row.provider } : {}),
+      ...(['bitcoin_two_sentence_summary', 'reuters_two_sentence_summary', 'kr_popular_published_summary'].includes(row.article_format) ? { body: String(row.body || row.title || '').trim(), body_only: true, ai_analyzed_at: String(row.ai_analyzed_at || ''), article_format: row.article_format, provider: row.provider } : {}),
       ...(aiBody ? { ai: { alpaca: true }, company_profiles: row.company_profiles || {},
         ai_analyzed_at: String(row.ai_analyzed_at || '') } : {}),
       source: row.source, published_at: row.published_at,
