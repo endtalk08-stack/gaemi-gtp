@@ -1354,3 +1354,31 @@ test('market-cap treemap fills the outer right and bottom edges while preserving
   assert.match(source, /cellRight - x0 - \(cellRight < blockW \? 1 : 0\)/);
   assert.match(source, /cellBottom - y0 - \(cellBottom < areaH \? 1 : 0\)/);
 });
+
+
+test('broadcast market cards over the heatmap fill remaining height but leave the caption and bottom guard', async () => {
+  const app = setup({ industries: treemapIndustries(), sidebarOpen: true });
+  const pane = new Element('main');
+  pane.classList.add('is-news-view');
+  const quote = new Element('section'), mapCard = new Element('section');
+  quote.classList.add('central-widget-card--kospi');
+  quote.dataset.centralWidgetId = 'gold';
+  mapCard.dataset.centralWidgetId = 'industry';
+  const dock = { children: [quote, mapCard], get lastElementChild() { return this.children.at(-1); } };
+  pane.getBoundingClientRect = () => ({ top: 0, bottom: app.window.innerHeight });
+  app.window.GaemiGTPPageMode = 'broadcast';
+  app.window.innerWidth = 1920;
+  app.window.innerHeight = 1600;
+  app.industryMap.clientWidth = 920;
+  app.industryMap.getBoundingClientRect = () => ({ top: 300 });
+  app.industryMap.closest = sel => sel === '#centralWidgetDockBody' ? dock
+    : sel === '#mainContent' ? pane : sel === '[data-central-widget-id="industry"]' ? mapCard : null;
+  await flush();
+  app.industryTab.click();
+  await flush();
+  assert.equal(app.industryMap.style.height, '1078px');
+  assert.equal(Math.max(...treemapBlocks(app).map(x => parseInt(x.style.top) + parseInt(x.style.height))), 1078);
+  dock.children.push(new Element('section'));
+  app.window.dispatchEvent({ type: 'gaemi:widget-change' });
+  assert.equal(app.industryMap.style.height, Math.round(920 * 662 / 1156) + 'px');
+});
