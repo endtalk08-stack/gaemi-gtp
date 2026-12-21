@@ -292,7 +292,13 @@
     // Ignore drops on the original card or on a different part of the page.
     if (hit === dragged && dragged?.parentElement === grid) return false;
     const emptyBoard = !grid.children.length && grid.closest('#mainContent')?.classList.contains('is-news-view');
-    if (hit?.parentElement !== grid && !grid.contains(point) && !emptyBoard) return false;
+    const main = grid.closest('#mainContent');
+    const soleMap = grid.children.length === 1 && main?.classList.contains('gaemi-industry-solo-fill') &&
+      grid.firstElementChild?.dataset.centralWidgetId === 'industry' ? grid.firstElementChild : null;
+    const mapBounds = soleMap?.getBoundingClientRect();
+    const overSoloMap = Boolean(mapBounds && x >= mapBounds.left && x <= mapBounds.right &&
+      y >= mapBounds.top && y <= mapBounds.bottom);
+    if (hit?.parentElement !== grid && !grid.contains(point) && !emptyBoard && !overSoloMap) return false;
 
     const cardsInGrid = Array.from(grid.children);
     const rectangles = cardsInGrid.map(card => ({ card, rect: card.getBoundingClientRect() }));
@@ -306,7 +312,10 @@
       ? [...visual.map(item => item.card), ...cardsInGrid.filter(card => !visible.some(item => item.card === card))]
       : cardsInGrid;
     const maxBottom = Math.max(0, ...visible.map(({ rect }) => rect.bottom));
-    const nearest = hit?.parentElement === grid ? hit : y <= maxBottom
+    // With no open floor below a full-height heatmap, its lower half stands in
+    // for the usual append space. Keep the ordinary grid drop behavior otherwise.
+    const appendBelowMap = overSoloMap && y >= (mapBounds.top + mapBounds.bottom) / 2;
+    const nearest = appendBelowMap ? null : hit?.parentElement === grid ? hit : y <= maxBottom
       ? visible.reduce((best, item) => {
         const rect = item.rect;
         const distance = Math.hypot(Math.max(rect.left - x, x - rect.right, 0),
