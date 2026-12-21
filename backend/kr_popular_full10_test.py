@@ -21,6 +21,7 @@ MODEL = "openai/gpt-oss-120b"
 RANK_KEY = "private/broadcast-popular/kr.json"
 BASE_KEY = "private/broadcast-popular/kr-why-multi-source-all10-20261221.json"
 PREVIEW_KEY = "private/broadcast-popular/kr-why-alpaca-ten-sources-fallback-20261221.json"
+PILOT_DAYS = {"2026-12-22", "2026-12-23", "2026-12-24"}
 ETF = re.compile(r"^(?:KODEX|TIGER|ACE|RISE|SOL|PLUS|HANARO|KIWOOM|1Q|WON|TIME|KoAct|FOCUS|마이티|파워|히어로즈|에셋플러스|트러스톤)\s|ETF|ETN|인버스|레버리지", re.I)
 UP = re.compile(r"상승|급등|올랐|반등|강세|상한가")
 DOWN = re.compile(r"하락|급락|내렸|약세|하한가|떨어")
@@ -71,7 +72,7 @@ def collect_existing(name, now, fetch, normalise, merge):
 
 
 def sources(rows, now):
-    """Newest ten from the recent pool; no new title, event-word or 08:00 filters."""
+    """Newest six from the recent pool; no new title, event-word or 08:00 filters."""
     since = now - dt.timedelta(hours=24)
     valid = []
     for row in rows:
@@ -90,7 +91,7 @@ def sources(rows, now):
         seen.add(url)
         result.append({"id":len(result)+1, "title":title, "body":desc[:1200],
                        "at":when.isoformat(timespec="seconds"), "kind":"보도", "url":url})
-        if len(result) == 10:
+        if len(result) == 6:
             break
     return result
 
@@ -185,7 +186,7 @@ def run(data, now, collect, groq=call_groq, *, enrich=lambda rows: rows, save=la
     rows = [{"rank":stock["rank"],"name":stock["name"],"direction":stock["direction"],"status":"waiting"} for stock in ranked]
     calls, previous, stopped = 0, None, None
     def checkpoint(done=False):
-        data = {"mode":"private_ten_source_fallback","completed":done,"started_at":now.isoformat(),
+        data = {"mode":"private_admin_popular_pilot","completed":done,"started_at":now.isoformat(),
                 "updated_at":dt.datetime.now(KST).isoformat(),"rank_as_of":observed.isoformat(),
                 "calls":calls,"stopped":stopped,"rows":rows}
         save(data)
@@ -267,7 +268,7 @@ def storage_environment():
         raise RuntimeError("r2_env_unavailable")
 
 
-def private_upload(report):
+def private_upload(report, object_key=PREVIEW_KEY):
     """Write only the approved private preview key, never an article-feed key."""
     from backend.services import r2_news_uploader as uploader
     import requests
@@ -281,7 +282,7 @@ def private_upload(report):
     digest = hashlib.sha256(body).hexdigest()
     timestamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     day = timestamp[:8]
-    uri = f"/{uploader.BUCKET}/{PREVIEW_KEY}"
+    uri = f"/{uploader.BUCKET}/{object_key}"
     host = f"{account}.r2.cloudflarestorage.com"
     headers = {"content-type":"application/json","host":host,"x-amz-content-sha256":digest,"x-amz-date":timestamp}
     signed = ";".join(headers)
@@ -307,19 +308,26 @@ def main():
     try:
         storage_environment()
         now = dt.datetime.now(KST)
-        data = read_r2_json(BASE_KEY)
-        if (data.get("started_at") != "2026-12-21T14:39:57.569696+09:00" or data.get("completed") is not True):
-            raise ValueError("unexpected_test_snapshot")
-        ranked = [{k:row[k] for k in ("rank","name","direction")} for row in data["rows"]]
-        if [row["rank"] for row in ranked] != list(range(1, 11)):
-            raise ValueError("unexpected_test_ranks")
-        target_ranks = {2, 3, 4, 5, 6, 7, 10}
-        pinned = (stamp(data["rank_as_of"]), [row for row in ranked if row["rank"] in target_ranks])
+        day = now.date().isoformat()
+        if day not in PILOT_DAYS or now.hour != 13 or not 3 <= now.minute <= 24:
+            print("KR_POPULAR_PILOT=outside_trial_window", flush=True)
+            return 0
+        key = "private/broadcast-popular/kr-popular-pilot-" + day + ".json"
+        try:
+            previous = read_r2_json(key)
+        except urllib.error.HTTPError as exc:
+            if exc.code != 404:
+                raise
+            previous = None
+        if previous is not None:
+            print("KR_POPULAR_PILOT=already_started", flush=True)
+            return 0
+        data = read_r2_json(RANK_KEY)
         def collect(stock, mark):
             return collect_existing(stock["name"], mark, fetch_stock_news, news_item, merge_news)
         def enrich(papers):
             # The market-close worker also uses this bounded source reader. Do
-            # not resolve more than ten articles or any links in article text.
+            # not resolve more than six articles or any links in article text.
             news = [paper for paper in papers if paper["kind"] == "보도"]
             try:
                 details = read_selected_article_details(news, limit=len(news), with_sources=True, skip_links=True) if news else []
@@ -331,7 +339,7 @@ def main():
             except Exception:
                 pass
             return papers
-        out = run(data, now, collect, enrich=enrich, save=private_upload, pinned=pinned)
+        out = run(data, now, collect, enrich=enrich, save=lambda report: private_upload(report, key))
         summary = {"stored":True,"rank_as_of":out["rank_as_of"],"calls":out["calls"],"completed":out["completed"]}
     except Exception as exc:
         summary = {"stored":False,"error":type(exc).__name__}
@@ -339,7 +347,7 @@ def main():
             summary["detail"] = str(exc)
         if re.fullmatch(r"groq_http_\d{3}|groq_incomplete|groq_key_missing",str(exc)):
             summary["provider_error"] = str(exc)
-    print("KR_WHY_MULTI_ALL10=" + json.dumps(summary,ensure_ascii=False),flush=True)
+    print("KR_POPULAR_PILOT=" + json.dumps(summary,ensure_ascii=False),flush=True)
     return 0 if summary["stored"] else 1
 
 def keyword_test():
