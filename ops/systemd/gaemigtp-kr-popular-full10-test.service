@@ -1,0 +1,21 @@
+[Unit]
+Description=One-shot private test of all 10 Korean popularity stocks
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+User=gaemigtp-news
+Group=gaemigtp-news
+EnvironmentFile=/etc/gaemigtp/news-worker.env
+EnvironmentFile=/var/lib/gaemigtp-news/r2.env
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=/opt/gaemigtp-news/app
+ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.kr_popular_full10_test
+RuntimeMaxSec=3600
+Restart=no
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
