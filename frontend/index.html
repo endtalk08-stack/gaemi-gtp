@@ -434,11 +434,11 @@
   <script src="widgets/industry/industry-widget.js?v=20261125-widget-drag-v2"></script>
   <script src="widgets/trading-value/trading-value-widget.js?v=20261216-keyword-marquee-v1"></script>
   <script src="widgets/watchlist/watchlist.js?v=20261219-left-order-v1"></script>
-  <script src="shell/center-chat/widget-dock/widget-dock.js?v=20261221-kr-popular-live-v1"></script>
+  <script src="shell/center-chat/widget-dock/widget-dock.js?v=20261221-kr-popular-mount-v1"></script>
   <script data-broadcast-popular-loader>
-    // The news page does not even fetch these assets. Data is read only once
-    // the broadcast's optional widget is mounted.
-    if (/^\/broadcast(?:\.html)?\/?$/.test(location.pathname)) {
+    // Use the same page mode as the widget catalog. Some broadcast entry URLs
+    // share this shell; the news page still never loads ranking assets.
+    if (window.GaemiGTPPageMode === 'broadcast' && window.GaemiGTPWidgetCatalog?.['kr-popular']) {
       const link = document.createElement('link');
       link.rel = 'stylesheet';
       link.href = '/widgets/kr-popular/kr-popular.css?v=10';

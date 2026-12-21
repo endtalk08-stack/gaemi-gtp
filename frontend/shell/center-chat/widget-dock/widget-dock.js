@@ -974,7 +974,7 @@
         return '<article class="central-widget-card central-widget-card--industry" data-central-widget-id="industry" aria-label="업종 위젯"><div data-industry-widget-target="center"></div></article>';
       }
       if (id === 'kr-popular') {
-        return '<article class="central-widget-card central-widget-card--kr-popular" data-central-widget-id="kr-popular" aria-label="개미인기종목 위젯"><div data-kr-popular-target></div></article>';
+        return '<article class="central-widget-card central-widget-card--kr-popular" data-central-widget-id="kr-popular" aria-label="개미인기종목 위젯"><div data-kr-popular-target class="gtv"><div class="gtv-head" data-widget-drag-handle="kr-popular"><span class="gtv-head__title">개미인기종목</span><button type="button" class="gtv-head__button" onclick="window.GaemiGTPWidgetDock.remove(&quot;kr-popular&quot;)" aria-label="개미인기종목 닫기">×</button></div><p role="status">위젯을 불러오는 중…</p></div></article>';
       }
       if (id === 'trading-value') {
         return '<article class="central-widget-card central-widget-card--trading-value" data-central-widget-id="trading-value" aria-label="거래대금 위젯"><div data-trading-value-target></div></article>';
