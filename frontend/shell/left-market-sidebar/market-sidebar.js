@@ -658,7 +658,15 @@
       // Leave a stable lane for its largest one-line text so the map never jumps when it rotates.
       const caption = Math.min(Math.ceil((window.innerWidth || width) * 0.11),
         Math.max(0, usable - 340));
-      return { width, height: Math.min(normalHeight, usable - caption) };
+      const roomForMap = usable - caption;
+      // For the market-cards-over-map scene, use the remaining vertical area.
+      // Preserve the caption lane and the bottom drop space; don't change
+      // the solo fullscreen scene or a layout with widgets below the map.
+      const dock = list.closest?.('#centralWidgetDockBody');
+      const mapCard = list.closest?.('[data-central-widget-id="industry"]');
+      const marketCardsAbove = window.innerWidth >= 1024 && mapCard && dock?.lastElementChild === mapCard &&
+        Array.from(dock.children).some(card => card.classList?.contains('central-widget-card--kospi'));
+      return { width, height: marketCardsAbove ? roomForMap : Math.min(normalHeight, roomForMap) };
     };
     const treemapSizeKey = ({width, height}) => width + 'x' + height;
     const bindIndustryTreemapResize = (list) => {

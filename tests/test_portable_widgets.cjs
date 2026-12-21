@@ -1349,7 +1349,7 @@ test('Nasdaq lead chart sits left at equal width to stacked Bitcoin and Philadel
 test('center market summary places six cards two per row (2 columns, 3 rows) on wide layouts', () => {
   const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
   const narrow = css.slice(css.indexOf('Center market summary cards retain'), css.indexOf('Wide center: six market cards'));
-  const wide = css.slice(css.indexOf('Wide center: six market cards'));
+  const wide = css.slice(css.indexOf('Wide center: six market cards'), css.indexOf('/* Desktop broadcast: preserve the two-column layout'));
   assert.match(narrow, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(narrow, /\[data-central-widget-id="usdkrw"\]\s*\{\s*display: none;/);
   assert.match(wide, /@container central-dock \(min-width: 880px\)/);
@@ -2152,4 +2152,18 @@ test('broadcast drag release can place a widget in each of the three areas when 
     assert.ok(main.classList.contains('is-news-view'));
     dom.window.close();
   }
+});
+
+
+test('broadcast center market layout uses two, three, and four columns as it widens without touching saved placement', () => {
+  const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
+  const layout = css.slice(css.indexOf('/* Desktop broadcast: preserve the two-column layout'));
+  const widths = Array.from(layout.matchAll(/@container central-dock \(min-width: (\d+)px\) \{\s*:root\[data-broadcast-market-layout\][^{}]+\{\s*grid-template-columns: repeat\((\d+),/g),
+    m => [Number(m[1]), Number(m[2])]);
+  const columns = width => widths.filter(([min]) => width >= min).at(-1)?.[1];
+  assert.deepEqual([columns(920), columns(1406), columns(1896)], [2, 3, 4]);
+  assert.ok(layout.includes(':has(> .central-widget-card--industry)'), 'only the market cards plus industry scene changes');
+  assert.ok(!layout.includes('grid-column: 1 / -1'), 'industry and other full-width spans stay in their existing rules');
+  const index = readFileSync('frontend/index.html', 'utf8');
+  assert.match(index, /GaemiGTPPageMode === 'broadcast'\) document.documentElement.setAttribute\('data-broadcast-market-layout'/);
 });
