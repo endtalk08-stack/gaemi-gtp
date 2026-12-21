@@ -2,12 +2,16 @@ import { applyMarketEditorial, readPublicDesk } from '../../../_lib/editorial-st
 // Cloudflare Pages: serve the market AI move analysis (나스닥, 금, 유가 ...) written to R2 by
 // the DigitalOcean job (backend/us_market_ai.py --publish). Read-only.
 const OBJECT_KEY = 'news/ai/us/MARKET.json';
+const KR_OBJECT_KEY = 'news/ai/us/KRMARKET.json';
+const KR_ASSETS = new Set(['kospi', 'kosdaq']);
 const ASSET = /^[a-z0-9]{2,12}$/;
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 const number = value => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
 // Legacy snapshots predate the single completed AI keyword. Only those need a display fallback.
 const MARKET_SUBJECT = {
+  kospi: /코스피(?:\s*지수)?/i,
+  kosdaq: /코스닥(?:\s*지수)?/i,
   nasdaq: /나스닥(?:\s*(?:100|종합))?(?:\s*지수)?/i,
   sp500: /(?:S\s*&\s*P\s*500|스탠더드앤드푸어스\s*500)(?:\s*지수)?/i,
   dow: /다우(?:\s*존스)?(?:\s*산업평균)?(?:\s*지수)?/i,
@@ -51,26 +55,37 @@ function cleanItem(raw) {
   };
 }
 
-export async function marketFeed({ env }, original = false) {
+function snapshotRows(data, isKr) {
+  if (data?.ok !== true || !Array.isArray(data.items)) throw new Error('invalid_snapshot');
+  return data.items.map(cleanItem).filter(row => row && KR_ASSETS.has(row.asset) === isKr
+    && Date.parse(row.generated_at) >= Date.now() - 86400000);
+}
+
+export async function marketFeed({ env, request }, original = false, withKorea = false) {
   if (!env.DATA_R2 || typeof env.DATA_R2.get !== 'function') {
     return Response.json({ ok: false, error: 'analysis_source_unavailable', items: [] }, { status: 503 });
   }
+  const includeKr = withKorea || (request && new URL(request.url).searchParams.get('include') === 'kr');
+  const kr = includeKr ? Promise.resolve().then(async () => {
+    const object = await env.DATA_R2.get(KR_OBJECT_KEY);
+    if (!object) return [];
+    return snapshotRows(await object.json(), true);
+  }).catch(() => []) : Promise.resolve([]);
   let object;
   try {
     object = await env.DATA_R2.get(OBJECT_KEY);
   } catch (_) {
     return Response.json({ ok: false, error: 'analysis_source_unavailable', items: [] }, { status: 503 });
   }
-  if (!object) {
+  if (!object && !includeKr) {
     return Response.json({ ok: true, generated_at: null, items: [] },
       { headers: { 'Cache-Control': 'public, max-age=60, s-maxage=60' } });
   }
   try {
-    const data = await object.json();
-    if (data?.ok !== true || !Array.isArray(data.items)) throw new Error('invalid_snapshot');
-    const rows = data.items.map(cleanItem).filter(row => row && Date.parse(row.generated_at) >= Date.now() - 86400000);
+    const data = object ? await object.json() : null;
+    const rows = (object ? snapshotRows(data, false) : []).concat(await kr);
     return Response.json({
-      ok: true, generated_at: text(data.generated_at, 40) || null,
+      ok: true, generated_at: text(data?.generated_at, 40) || null,
       items: original ? rows : applyMarketEditorial(rows, await readPublicDesk(env))
     }, { headers: { 'Cache-Control': 'public, max-age=60, s-maxage=60' } });
   } catch (_) {

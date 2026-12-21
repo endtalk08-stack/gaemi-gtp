@@ -1,0 +1,11 @@
+[Unit]
+Description=Korean market close analysis after the regular KRX session
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 16:10:00 Asia/Seoul
+Unit=gaemigtp-kr-market-close-ai.service
+Persistent=false
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

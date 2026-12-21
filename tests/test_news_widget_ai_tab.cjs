@@ -29,7 +29,7 @@ async function widget(t, marketSnapshot = snapshot) {
   const requested = [];
   w.fetch = async (url) => { requested.push(url);
     return { ok: true, json: async () => (url === '/news/ai/us/profiles' ? intros
-      : url === '/news/macro/us' ? macro : url === '/news/ai/us/market' ? marketSnapshot : { ok: false }) }; };
+      : url === '/news/macro/us' ? macro : url === '/news/ai/us/market?include=kr' ? marketSnapshot : { ok: false }) }; };
   w.eval(read('frontend/widgets/news/us-news-ai.js'));
   w.eval(read('frontend/widgets/news/us-macro-news.js'));
   w.eval(read('frontend/widgets/news/news-widget.js'));

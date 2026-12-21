@@ -451,12 +451,18 @@ PY
     [[ $# == 1 && ( "$1" == "gaemigtp-kiwoom-us-value.timer" ||
                     "$1" == "gaemigtp-us-market-news.timer" ||
                     "$1" == "gaemigtp-us-market-ai.timer" ||
+                    "$1" == "gaemigtp-kr-market-close-ai.timer" ||
                     "$1" == "gaemigtp-kiwoom-us-fe.service" ||
                     "$1" == "gaemigtp-us-reuters-own-news.timer" ||
                     "$1" == "gaemigtp-us-option-flow-news.timer" ||
                     "$1" == "gaemigtp-us-ta-premarket-news.timer" ||
                     "$1" == "gaemigtp-kiwoom-us-daily.timer" ) ]] || fail "invalid_kiwoom_us_market_unit"
     [[ -f /etc/systemd/system/"$1" ]] || fail "market_unit_not_installed"
+    if [[ "$1" == "gaemigtp-kr-market-close-ai.timer" ]]; then
+      [[ -f "$app/backend/kr_market_close_ai.py" ]] || fail "kr_market_close_code_missing"
+      [[ -f /etc/systemd/system/gaemigtp-kr-market-close-ai.service ]] || fail "kr_market_close_service_missing"
+      systemd-analyze verify "/etc/systemd/system/$1" /etc/systemd/system/gaemigtp-kr-market-close-ai.service
+    fi
     systemctl enable --now "$1"
     systemctl is-enabled --quiet "$1" || fail "timer_not_enabled"
     systemctl is-active --quiet "$1" || fail "timer_not_active"
