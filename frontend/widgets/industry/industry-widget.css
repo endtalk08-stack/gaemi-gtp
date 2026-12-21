@@ -484,40 +484,7 @@
   }
 }
 
-/* In a normal browser window the broadcast controls stay above the solo map. */
-#mainContent.gaemi-industry-windowed-fill #centralWidgetDockBody {
+/* The solo broadcast map fills the space below the normal controls, in a window or F11. */
+#mainContent.gaemi-industry-solo-fill #centralWidgetDockBody {
   padding-bottom: 0 !important;
 }
-
-/* The desktop broadcast's single-widget F11 scene. Do not resize or unmount
-   the timeline, sidebars, captions, or saved workflow behind it. */
-#gaemiWorkspace #mainContent.gaemi-industry-fullscreen {
-  position: fixed !important;
-  inset: 0 !important;
-  z-index: 50;
-  width: auto !important;
-  max-width: none !important;
-  height: auto !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  overflow: hidden !important;
-}
-#mainContent.gaemi-industry-fullscreen > :not(#centralWidgetDock) { display: none !important; }
-#mainContent.gaemi-industry-fullscreen > #centralWidgetDock {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-}
-#mainContent.gaemi-industry-fullscreen #centralWidgetDockBody {
-  display: block;
-  width: 100%;
-  height: 100%;
-  padding: 0 !important;
-}
-#mainContent.gaemi-industry-fullscreen .central-widget-card--industry,
-#mainContent.gaemi-industry-fullscreen .central-widget-card--industry > [data-industry-widget-target] {
-  width: 100%;
-  height: 100%;
-  padding: 0 !important;
-}
-#mainContent.gaemi-industry-fullscreen [data-central-widget-remove="industry"] { display: none !important; }
