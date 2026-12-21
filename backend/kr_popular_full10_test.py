@@ -20,14 +20,14 @@ KST = ZoneInfo("Asia/Seoul")
 MODEL = "openai/gpt-oss-120b"
 RANK_KEY = "private/broadcast-popular/kr.json"
 BASE_KEY = "private/broadcast-popular/kr-why-multi-source-all10-20261221.json"
-PREVIEW_KEY = "private/broadcast-popular/kr-why-keywords-only-20261221.json"
+PREVIEW_KEY = "private/broadcast-popular/kr-why-keywords-alpaca-style-20261221.json"
 ETF = re.compile(r"^(?:KODEX|TIGER|ACE|RISE|SOL|PLUS|HANARO|KIWOOM|1Q|WON|TIME|KoAct|FOCUS|마이티|파워|히어로즈|에셋플러스|트러스톤)\s|ETF|ETN|인버스|레버리지", re.I)
 UP = re.compile(r"상승|급등|올랐|반등|강세|상한가")
 DOWN = re.compile(r"하락|급락|내렸|약세|하한가|떨어")
 SIGNAL_ONLY = re.compile(r"^(?:\[[^\]]+\]\s*)?(?:주가\s*)?(?:강세|약세|상승|하락|급등|급락|상한가|하한가|신고가)[.!?]?$")
 PROMPT = """관련 기사들을 함께 읽고 이 종목이 오늘 왜 올랐거나 하락했는지 뉴스 기사체로 두 문장 써. 답에 쓴 기사 번호를 source_ids에 모두 적어. 설명할 근거가 없으면 skip이라고 알려줘. JSON으로 답하고 키워드와 본문은 headline_keyword와 lines에 넣어."""
 
-KEYWORD_PROMPT = """본문에서 종목이 움직인 이유만 짧은 구절로 써. 종목명, 등락률, ‘주가 상승·하락’은 반복하지 마. 이유가 없으면 비워 둬. JSON의 headline_keyword에만 넣어."""
+KEYWORD_PROMPT = """본문에서 이 종목이 움직인 구체적인 이유를 쉽고 2~4어절로 표현해. 가능성·검토·예정·지연·취소 등 사건 상태는 그대로 유지해. 호재·악재처럼 추상적인 표현만 쓰지 마. 종목명, 등락률, ‘주가 상승·하락’은 반복하지 마. 예: AWS 클라우드 협력, AI 앱스토어 검토, 금리 인상 가능성, 합병 협상 종료. 길이 때문에 생성을 포기하지 마. 이유가 없으면 빈 문자열로 답해. JSON 형식: {"headline_keyword":"키워드"}."""
 
 def clean(value):
     return " ".join(html.unescape(re.sub(r"<[^>]*>", "", str(value or ""))).split())
