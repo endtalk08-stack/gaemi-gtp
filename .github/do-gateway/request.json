@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/check_alpaca_release_timing_20261221.py","request_id":"alpaca-news-source-arrival-20261221","timeout":60}
