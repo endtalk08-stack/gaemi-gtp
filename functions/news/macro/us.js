@@ -1,4 +1,4 @@
-import { krPopularPublished } from '../../_lib/kr-popular-public.js';
+import { krPopularPublished, readKrPopularIntraday } from '../../_lib/kr-popular-public.js';
 import { applyMacroEditorial, readPublicDesk } from '../../_lib/editorial-store.js';
 import { financialJuiceDisplayKeyword } from '../../_lib/financialjuice-keyword.js';
 import { isExcludedFinancialJuiceNews } from '../../_lib/financialjuice-filter.js';
@@ -396,7 +396,7 @@ export async function macroFeed({ env }, original = false, withKrPopular = false
     return { ...item, category: raw.category, keyword: text(raw.keyword, 60), summary: body,
       body, article_format: 'ai_body', company_profiles };
   }).filter(row => row && !seen.has(row.id) && seen.add(row.id));
-  const rows = [...existing, ...extra, ...(withKrPopular ? krPopularPublished() : [])].sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
+  const rows = [...existing, ...extra, ...(withKrPopular ? [...krPopularPublished(), ...await readKrPopularIntraday(env)] : [])].sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
   const items = (original ? rows : applyMacroEditorial(rows, await readPublicDesk(env))).slice(0, 500);
   return Response.json({ ok: true, generated_at: macro.generated_at, items }, { headers: CACHE });
 }

@@ -23,6 +23,9 @@ RANK_KEY = "private/broadcast-popular/kr.json"
 BASE_KEY = "private/broadcast-popular/kr-why-multi-source-all10-20261221.json"
 PREVIEW_KEY = "private/broadcast-popular/kr-why-alpaca-ten-sources-fallback-20261221.json"
 PILOT_DAYS = {"2026-12-22", "2026-12-23", "2026-12-24"}
+INTRADAY_START = "2026-12-22"
+INTRADAY_SLOTS = {9, 11, 13}
+PUBLIC_SUMMARY_KEY = "news/stocks/kr/POPULAROWN.json"
 ETF = re.compile(r"^(?:KODEX|TIGER|ACE|RISE|SOL|PLUS|HANARO|KIWOOM|1Q|WON|TIME|KoAct|FOCUS|마이티|파워|히어로즈|에셋플러스|트러스톤)\s|ETF|ETN|인버스|레버리지", re.I)
 UP = re.compile(r"상승|급등|올랐|반등|강세|상한가")
 DOWN = re.compile(r"하락|급락|내렸|약세|하한가|떨어")
@@ -179,8 +182,10 @@ def choose_summary_sources(papers, stock, now, slot, earlier):
     previous = [{"headline_keyword":row["reply"].get("headline_keyword"),"lines":row["reply"]["lines"]}
                 for row in created if row.get("name") == name]
     cutoff = now.replace(hour=8, minute=0, second=0, microsecond=0)
-    if slot == "13" and any(row.get("name") == name for row in rows):
-        cutoff = cutoff.replace(hour=11)
+    previous_hours = [int(row.get("slot", "11")) for row in rows if row.get("name") == name
+                      and str(row.get("slot","11")) in {"09","11"} and int(row.get("slot","11")) < int(slot)]
+    if previous_hours:
+        cutoff = cutoff.replace(hour=max(previous_hours))
     seen_urls = {source_identity(ref["url"]) for row in created for ref in row["selected_sources"]}
     seen_titles = {summary_title(ref["title"]) for row in created for ref in row["selected_sources"]}
     chosen = []
@@ -353,7 +358,10 @@ def storage_environment():
 
 
 def private_upload(report, object_key=PREVIEW_KEY):
-    """Write only the approved private preview key, never an article-feed key."""
+    """Store an approved report; public writes must already be projected."""
+    if not (object_key.startswith('private/broadcast-popular/') or
+            (object_key == PUBLIC_SUMMARY_KEY and report.get('publication_enabled') is True)):
+        raise ValueError('unexpected_popular_key')
     from backend.services import r2_news_uploader as uploader
     import requests
     account = str(uploader.ACCOUNT_ID)
@@ -383,6 +391,55 @@ def private_upload(report, object_key=PREVIEW_KEY):
         raise RuntimeError("preview_write_failed")
 
 
+def publish_intraday(report, read, save):
+    # Never publish partial drafts, skipped rows, model prompts, private matches
+    # or token accounting. Keep the exact two approved-shape sentences.
+    if report.get("completed") is not True or report.get("mode") != "private_admin_popular_summary":
+        return 0
+    started = stamp(report.get("started_at"))
+    published = stamp(report.get("updated_at"))
+    slot = report.get("slot")
+    if not started or not published or slot not in {"09","11","13"} or started.date().isoformat() < INTRADAY_START:
+        return 0
+    items = []
+    for row in report.get("rows",[]):
+        reply = row.get("reply")
+        if row.get("status") != "raw_response" or not isinstance(reply,dict) or reply.get("kind") != "news":
+            continue
+        rank,name,keyword = row.get("rank"),row.get("name"),reply.get("headline_keyword")
+        words = reply.get("lines")
+        if (type(rank) is not int or not 1 <= rank <= 10 or not isinstance(name,str) or not 0 < len(name) <= 80
+                or not isinstance(keyword,str) or not 0 < len(keyword.strip()) <= 100 or not isinstance(words,list)
+                or len(words) != 2 or not all(isinstance(w,str) and 0 < len(w.strip()) <= 450 for w in words)):
+            continue
+        refs = [ref["url"] for ref in row.get("selected_sources",[]) if ref.get("url","").startswith(("http://","https://"))]
+        if not refs or len(refs[0]) > 2048:
+            continue
+        # Financial offer language is not publishable in news summaries.
+        if re.search(r"수익(?:률)?\s*(?:을?\s*)?(?:보장|확정)|높은\s*수익률을?\s*제공|매수(?:를)?\s*추천", " ".join(words), re.I):
+            continue
+        items.append({"id":"kr-popular-intraday-"+started.date().isoformat()+"-"+slot+"-"+str(rank),
+                      "stock_name":name,"keyword":keyword,"lines":words,"url":refs[0],
+                      "published_at":published.isoformat(),"ai_analyzed_at":row.get("called_at") or started.isoformat()})
+    if not items:
+        return 0
+    try:
+        previous = read(PUBLIC_SUMMARY_KEY)
+    except urllib.error.HTTPError as exc:
+        if exc.code != 404:
+            raise
+        previous = None
+    old = previous.get("items",[]) if isinstance(previous,dict) and previous.get("publication_enabled") is True else []
+    latest = {x["id"]:x for x in items}
+    for row in old:
+        when = stamp(row.get("published_at")) if isinstance(row,dict) else None
+        if when and published - dt.timedelta(hours=24) < when <= published and isinstance(row.get("id"),str):
+            latest.setdefault(row["id"],row)
+    save({"ok":True,"publication_enabled":True,"mode":"kr_popular_intraday_public",
+          "items":list(latest.values())[:40]}, PUBLIC_SUMMARY_KEY)
+    return len(items)
+
+
 def main():
     app = Path("/opt/gaemigtp-news/app")
     sys.path.insert(0, str(app))
@@ -393,9 +450,10 @@ def main():
         storage_environment()
         now = dt.datetime.now(KST)
         day = now.date().isoformat()
-        slot = str(now.hour) if now.hour in (11,13) and now.minute <= 12 else None
-        close = now.hour == 15 and 30 <= now.minute <= 42
-        if day not in PILOT_DAYS or not (slot or close):
+        slot = f"{now.hour:02d}" if (day >= INTRADAY_START and now.weekday() < 5
+                                      and now.hour in INTRADAY_SLOTS and now.minute <= 12) else None
+        close = day in PILOT_DAYS and now.hour == 15 and 30 <= now.minute <= 42
+        if not (slot or close):
             print("KR_POPULAR_PILOT=outside_trial_window", flush=True)
             return 0
         key = summary_key(day,slot) if slot else "private/broadcast-popular/kr-popular-pilot-" + day + ".json"
@@ -409,13 +467,19 @@ def main():
             print("KR_POPULAR_PILOT=already_started", flush=True)
             return 0
         data = read_r2_json(RANK_KEY)
-        earlier = None
-        if slot == "13":
-            try:
-                earlier = read_r2_json(summary_key(day,"11"))
-            except urllib.error.HTTPError as exc:
-                if exc.code != 404:
-                    raise
+        earlier = {"rows":[]}
+        if slot:
+            for before in ("09","11"):
+                if int(before) >= int(slot):
+                    continue
+                try:
+                    past = read_r2_json(summary_key(day,before))
+                except urllib.error.HTTPError as exc:
+                    if exc.code != 404:
+                        raise
+                    past = None
+                if isinstance(past,dict) and past.get("slot")==before:
+                    earlier["rows"].extend({**row,"slot":before} for row in past.get("rows",[]))
         pinned = rank10(data,now.replace(hour=15,minute=30,second=0,microsecond=0)) if close else None
         def collect(stock, mark):
             return collect_existing(stock["name"], mark, fetch_stock_news, news_item, merge_news)
@@ -435,7 +499,8 @@ def main():
             return papers
         out = run(data, now, collect, enrich=enrich, save=lambda report: private_upload(report, key),
                   pinned=pinned, summary_slot=slot, earlier=earlier)
-        summary = {"stored":True,"rank_as_of":out["rank_as_of"],"calls":out["calls"],"completed":out["completed"]}
+        published = publish_intraday(out,read_r2_json,private_upload) if slot else 0
+        summary = {"stored":True,"rank_as_of":out["rank_as_of"],"calls":out["calls"],"completed":out["completed"],"published":published,"slot":slot or "close"}
     except Exception as exc:
         summary = {"stored":False,"error":type(exc).__name__}
         if str(exc) in {"r2_env_unavailable","ranking_unavailable_or_stale","preview_write_failed"}:

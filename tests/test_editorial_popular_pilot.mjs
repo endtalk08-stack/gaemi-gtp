@@ -29,7 +29,7 @@ test('pilot UI appears only on the editorial screen',()=>{
   assert.doesNotMatch(readFileSync('frontend/index.html','utf8'),/open-popular-pilot|editorial-popular-pilot/);
 });
 
-import { krPopularPublished } from '../functions/_lib/kr-popular-public.js';
+import { krPopularPublished, readKrPopularIntraday } from '../functions/_lib/kr-popular-public.js';
 test('public popularity batch has only reviewed article fields, source links and 24h expiry',()=>{
   const at=Date.parse('2026-12-21T18:00:00+09:00');
   assert.equal(krPopularPublished(at-86400000).length,0);
@@ -83,4 +83,19 @@ test('separate intraday sessions keep close report unchanged and reject wrong sl
   assert.deepEqual((await readPopularPilot(env,'2026-12-22')).rows,[]);
   assert.equal(await readPopularPilot(env,'2026-12-22@17'),null);
   } finally { Date.now=originalNow; }
+});
+
+test('public feed shows only projected scheduled domestic summaries',async()=>{
+ const now=Date.parse('2026-12-22T11:05:00+09:00');
+ const good={id:'kr-popular-intraday-2026-12-22-11-2',stock_name:'현대차',keyword:'정비 서비스 확대',lines:['첫 문장.','둘째 문장.'],published_at:'2026-12-22T11:02:00+09:00',url:'https://example.com/story',reply:{do_not_expose:true}};
+ const blob={ok:true,publication_enabled:true,mode:'kr_popular_intraday_public',items:[good,{...good,id:'kr-popular-intraday-2026-12-22-13-1',published_at:'2026-12-22T13:02:00+09:00'},{...good,id:'kr-popular-intraday-2026-12-22-11-4',url:'javascript:alert(1)'},{...good,id:'kr-popular-intraday-2026-12-21-09-3',published_at:'2026-12-21T09:05:00+09:00'}]};
+ let reads=0;
+ const env={DATA_R2:{get:async key=>{assert.equal(key,'news/stocks/kr/POPULAROWN.json');reads++;return {size:400,json:async()=>blob};}}};
+ const rows=await readKrPopularIntraday(env,now);
+ assert.equal(reads,1);
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].body,'첫 문장.\n\n둘째 문장.');
+ assert.equal(rows[0].keyword,'정비 서비스 확대');
+ assert.equal(rows[0].reply,undefined);
+ assert.equal((await readKrPopularIntraday({...env,KR_POPULAR_PUBLIC_NEWS_ENABLED:'false'},now)).length,0);
 });

@@ -1,8 +1,8 @@
 const dates = ['2026-12-24', '2026-12-23', '2026-12-22', '2026-12-21'];
 const prefix = 'private/broadcast-popular/';
 const seed = prefix + 'kr-why-alpaca-six-sources-20261221.json';
-const rounds = day => day === '2026-12-21' ? [day] : [day, day+'@13', day+'@11'];
-const slotLabel = { '11':'11:00 종목뉴스', '13':'13:00 종목뉴스', close:'15:30 왜 움직였나' };
+const rounds = day => day === '2026-12-21' ? [day] : [...(dates.includes(day) ? [day] : []), day+'@13', day+'@11', day+'@09'];
+const slotLabel = { '09':'09:00 종목뉴스', '11':'11:00 종목뉴스', '13':'13:00 종목뉴스', close:'15:30 왜 움직였나' };
 const keyFor = (day, slot) => slot ? prefix + 'kr-popular-summary-' + day + '-' + slot + '.json' : day === '2026-12-21' ? seed : prefix + 'kr-popular-pilot-' + day + '.json';
 function text(val, max) { return typeof val === 'string' ? val.trim().slice(0, max) : ''; }
 function time(val) { return typeof val === 'string' && Number.isFinite(Date.parse(val)) ? val : null; }
@@ -14,9 +14,9 @@ function source(row) {
   } catch {return null;}
 }
 export async function readPopularPilot(env, requested) {
-  if (requested && !dates.flatMap(rounds).includes(requested)) return null;
-  const todayInSeoul = new Date(Date.now() + 9 * 3600000).toISOString().slice(0,10);
-  const days = dates.filter(day => day <= todayInSeoul);
+  const seoulNow = Date.now()+9*3600000;
+  const days = Array.from({length:7},(_,i)=>new Date(seoulNow-i*86400000).toISOString().slice(0,10)).filter(day=>day>='2026-12-21');
+  if (requested && !days.flatMap(rounds).includes(requested)) return null;
   const sessions = days.flatMap(rounds).map(value => {
     const [day,slot] = value.split('@');
     return {value, label:day+' · '+(day==='2026-12-21' ? '이전 테스트' : slotLabel[slot || 'close'])};
