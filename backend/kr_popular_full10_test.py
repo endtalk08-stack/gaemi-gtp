@@ -309,7 +309,7 @@ def main():
         storage_environment()
         now = dt.datetime.now(KST)
         day = now.date().isoformat()
-        if day not in PILOT_DAYS or now.hour != 15 or not 30 <= now.minute <= 39:
+        if day not in PILOT_DAYS or now.hour != 13 or not 3 <= now.minute <= 24:
             print("KR_POPULAR_PILOT=outside_trial_window", flush=True)
             return 0
         key = "private/broadcast-popular/kr-popular-pilot-" + day + ".json"
@@ -339,11 +339,7 @@ def main():
             except Exception:
                 pass
             return papers
-        # Keep the regular-close ranking fixed even if the scheduled gateway
-        # takes a few minutes to start. Never use a prior-day snapshot.
-        close = now.replace(hour=15, minute=30, second=0, microsecond=0)
-        pinned = rank10(data, close)
-        out = run(data, now, collect, enrich=enrich, save=lambda report: private_upload(report, key), pinned=pinned)
+        out = run(data, now, collect, enrich=enrich, save=lambda report: private_upload(report, key))
         summary = {"stored":True,"rank_as_of":out["rank_as_of"],"calls":out["calls"],"completed":out["completed"]}
     except Exception as exc:
         summary = {"stored":False,"error":type(exc).__name__}
