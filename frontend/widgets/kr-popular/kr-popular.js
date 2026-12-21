@@ -25,6 +25,27 @@
   }
   const missing = value => typeof value !== 'number' || !Number.isFinite(value);
   const visible = node => Boolean(node?.isConnected && node.getClientRects().length && !document.hidden);
+  const exactName = value => String(value || '').normalize('NFKC').replace(/\s+/g,'').trim();
+  function approvalKeywords() {
+    const found = new Map();
+    if (preview || market !== 'kr') return found;
+    const rows = window.GaemiGTPUsMacroNews?.rows?.() || [];
+    for (const row of rows) {
+      if (row?.article_format !== 'kr_popular_published_summary' || !row.stock_name ||
+          !Number.isFinite(Date.parse(row.published_at)) || Date.now() - Date.parse(row.published_at) >= 86400000) continue;
+      const id = exactName(row.stock_name);
+      if (!found.has(id) && typeof row.keyword === 'string' && row.keyword.trim()) found.set(id,row.keyword.trim());
+    }
+    return found;
+  }
+  function refreshVisibleKeywords() {
+    if (!active?.isConnected || preview || market !== 'kr') return;
+    const keywords = approvalKeywords();
+    active.querySelectorAll('[data-kr-popular-keyword-stock]').forEach(issue => {
+      issue.textContent = keywords.get(issue.dataset.krPopularKeywordStock) || '';
+      issue.hidden = !issue.textContent;
+    });
+  }
   function paint(data, error) {
     if (!active?.isConnected) return;
     const out = active.querySelector('.kr-popular__rows');
@@ -40,6 +61,7 @@
       r => r && Number.isInteger(r.rank) && r.rank >= 1 && r.rank <= (market === 'kr' ? 20 : 10) &&
         typeof r.name === 'string' && r.name && !used.has(r.rank) && used.add(r.rank)
     ).sort((a, b) => a.rank - b.rank);
+    const approved = approvalKeywords();
     for (const item of rows) {
       const row = document.createElement('li');
       row.className = 'market-stock-row kr-popular__row';
@@ -67,7 +89,8 @@
       const headline = document.createElement('span');
       headline.className = 'kr-popular__headline';
       headline.append(name, quote);
-      const issue = label('market-stock-issue kr-popular__issue', preview && market === 'kr' && item.rank === 1 ? '예시 · 반도체 설비 투자 확대와 차세대 메모리 생산 계획 발표, 주요 협력사 공급 일정과 신규 생산라인 가동 시점도 함께 공개' : '');
+      const issue = label('market-stock-issue kr-popular__issue', preview && market === 'kr' && item.rank === 1 ? '예시 · 반도체 설비 투자 확대와 차세대 메모리 생산 계획 발표, 주요 협력사 공급 일정과 신규 생산라인 가동 시점도 함께 공개' : (approved.get(exactName(item.name)) || ''));
+      issue.dataset.krPopularKeywordStock = exactName(item.name);
       issue.hidden = !issue.textContent;
       content.append(headline);
       row.append(label('market-stock-rank', String(item.rank).padStart(2, '0')), logo, content, issue);
@@ -93,6 +116,7 @@
       if (myGeneration !== generation || signal.aborted) return;
       last = json;
       paint(last, json.stale === true);
+      if (!preview && market === 'kr') void window.GaemiGTPUsMacroNews?.load?.();
     } catch {
       if (myGeneration === generation && !signal.aborted) paint(last, true);
     }
@@ -176,6 +200,7 @@
       showMarketMenu(false, true);
     }
   });
+  window.addEventListener('gaemi:us-news-ai', refreshVisibleKeywords);
   window.addEventListener('gaemi:widget-change', sync);
   window.addEventListener('gaemi:widget-placement', sync);
   document.addEventListener('visibilitychange', () => {
