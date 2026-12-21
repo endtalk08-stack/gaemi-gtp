@@ -2061,3 +2061,33 @@ test('news page (/) shows the broadcast keyword captions of the 5 latest article
   // The lines are the broadcast's own caption function, not a copy of it.
   assert.match(readFileSync('frontend/widgets/news/news-widget.js', 'utf8'), /captionOf: broadcastCaption,/);
 });
+
+
+test('a full-height broadcast heatmap accepts widgets from either sidebar even with no empty space', () => {
+  for (const y of [120, 850]) {
+    const dom = openNewsPageTest('https://example.test/broadcast', {
+      [NEWS_PAGE_STATE_KEY]: JSON.stringify(['industry', 'spy', 'wti']),
+      [NEWS_PAGE_PLACEMENT_KEY]: JSON.stringify({ industry: 'center', spy: 'left', wti: 'right' }),
+      gaemiGTP_trading_value_widget_added_v1: 'true'
+    });
+    const w = dom.window, d = w.document;
+    const main = d.getElementById('mainContent'), grid = d.getElementById('centralWidgetDockBody');
+    main.classList.add('is-news-view', 'gaemi-industry-solo-fill');
+    const map = grid.firstElementChild;
+    assert.equal(map.dataset.centralWidgetId, 'industry');
+    map.getBoundingClientRect = () => ({ left: 400, right: 1450, top: 74, bottom: 1000, height: 926, width: 1050 });
+    const sourceId = y < 500 ? 'spy' : 'wti';
+    const source = d.querySelector('[data-central-widget-id="' + sourceId + '"]');
+    const left = sourceId === 'spy' ? 20 : 1500;
+    source.getBoundingClientRect = () => ({ left, right: left + 100, top: 88, bottom: 145, height: 57, width: 100 });
+    // Some points hit the workspace surface rather than a map tile.
+    d.elementFromPoint = () => y < 500 ? map : main;
+    dispatchPointer(w, source, 'pointerdown', left + 8, 96);
+    dispatchPointer(w, d, 'pointermove', 800, y);
+    dispatchPointer(w, d, 'pointerup', 800, y);
+    assert.deepEqual(Array.from(grid.children, card => card.dataset.centralWidgetId),
+      y < 500 ? [sourceId, 'industry'] : ['industry', sourceId]);
+    assert.equal(main.classList.contains('is-news-view'), true);
+    dom.window.close();
+  }
+});
