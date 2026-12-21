@@ -133,3 +133,13 @@ test('popularity name and issue type inherit trading-value without resizing quot
  assert.doesNotMatch(popular,/\.kr-popular__issue\s*\{[^}]*font-size:/);
  assert.match(popular,/\.kr-popular__quote\s*\{[^}]*font-size:\s*clamp\(13px, 4\.25cqi, 21px\)/);
 });
+
+test('desktop broadcast rankings share one row height and gap regardless of news, without changing rank',()=>{
+ const css=readFileSync('frontend/widgets/trading-value/trading-value.css','utf8');
+ const html=readFileSync('frontend/index.html','utf8');
+ assert.match(html,/GaemiGTPPageMode === 'broadcast' && window\.GaemiGTPWidgetCatalog[^\n]+\n\s+document\.documentElement\.setAttribute\('data-broadcast-rank-grid'/);
+ assert.match(css,/--broadcast-rank-row-height:\s*54px/);
+ assert.match(css,/#marketRankingList > \.market-stock-row,\s*:root\[data-broadcast-rank-grid\] \.gtv\.kr-popular #krPopularRows > \.market-stock-row \{\s*height:\s*var\(--broadcast-rank-row-height\)/);
+ assert.match(css,/#marketRankingList,\s*:root\[data-broadcast-rank-grid\] \.gtv\.kr-popular #krPopularRows \{\s*gap:\s*var\(--broadcast-rank-row-gap\)/);
+ assert.match(readFileSync('frontend/widgets/kr-popular/kr-popular.js','utf8'),/String\(item\.rank\)\.padStart/);
+});

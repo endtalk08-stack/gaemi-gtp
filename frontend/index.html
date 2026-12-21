@@ -31,7 +31,7 @@
   <link rel="stylesheet" href="shell/center-chat/widget-dock/widget-dock.css?v=20261220-center-drag-v1" />
   <link rel="stylesheet" href="widgets/news/news-widget.css?v=20261220-classify-reverted-v1-live-caption-pace-popular-paragraphs-compact" />
   <link rel="stylesheet" href="widgets/industry/industry-widget.css?v=20261220-broadcast-fill-v2" />
-  <link rel="stylesheet" href="widgets/trading-value/trading-value.css?v=20261220-shared-rank-card-v1" />
+  <link rel="stylesheet" href="widgets/trading-value/trading-value.css?v=20261220-shared-rank-card-v1-aligned-heights" />
   <link rel="stylesheet" href="widgets/watchlist/watchlist.css?v=20261219-watchlist-style-v1" />
   <link rel="stylesheet" href="widgets/analysis-section/analysis-section.css?v=20260926-v2" />
 </head>
@@ -439,12 +439,13 @@
     // Use the same page mode as the widget catalog. Some broadcast entry URLs
     // share this shell; the news page still never loads ranking assets.
     if (window.GaemiGTPPageMode === 'broadcast' && window.GaemiGTPWidgetCatalog?.['kr-popular']) {
+      document.documentElement.setAttribute('data-broadcast-rank-grid', '');
       const link = document.createElement('link');
       link.rel = 'stylesheet';
       link.href = '/widgets/kr-popular/kr-popular.css?v=12-turnover-type';
       document.head.appendChild(link);
       const script = document.createElement('script');
-      script.src = '/widgets/kr-popular/kr-popular.js?v=11-fold-refresh';
+      script.src = '/widgets/kr-popular/kr-popular.js?v=11-fold-refresh-title';
       document.head.appendChild(script);
     }
   </script>
