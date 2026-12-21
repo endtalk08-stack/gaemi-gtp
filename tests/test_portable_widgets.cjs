@@ -2178,3 +2178,13 @@ test('the Nasdaq futures card remains two rows high at all adaptive broadcast wi
   assert.match(wide, /> \.central-widget-card--tv-nasdaq-cfd \{\s*grid-column: auto !important;\s*\}/);
   assert.doesNotMatch(wide, /height: 86px|\.gtp-perp-widget--large/);
 });
+
+
+test('broadcast shell hides only the panel seam and header line paint', () => {
+  const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
+  const rules = css.slice(css.indexOf('/* Broadcast shell: hide the line paint'));
+  assert.match(rules, /:root\[data-broadcast-market-layout\][^{}]+\{\s*border-right-color: transparent !important;/);
+  assert.match(rules, /#rightPanelResizer::after \{\s*background-color: transparent !important;/);
+  assert.match(rules, /\.right-panel-header\) \{\s*border-bottom-color: transparent !important;/);
+  assert.doesNotMatch(rules, /display:|pointer-events:|grid-|border-width:|\bwidth:|industry-map/);
+});
