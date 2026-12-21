@@ -13,7 +13,8 @@ function source(row) {
 }
 export async function readPopularPilot(env, requested) {
   if (requested && !dates.includes(requested)) return null;
-  const days = dates.filter(day => day <= new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}));
+  const todayInSeoul = new Date(Date.now() + 9 * 3600000).toISOString().slice(0,10);
+  const days = dates.filter(day => day <= todayInSeoul);
   for (const day of requested ? [requested] : days) {
     const object = await env.DATA_R2.get(keyFor(day));
     if (!object || object.size > 65536) continue;
