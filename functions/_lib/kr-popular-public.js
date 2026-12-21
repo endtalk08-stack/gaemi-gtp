@@ -92,3 +92,33 @@ export function krPopularPublished(now = Date.now()) {
     };
   });
 }
+
+export async function readKrPopularIntraday(env, now = Date.now()) {
+  if (env?.KR_POPULAR_PUBLIC_NEWS_ENABLED === 'false') return [];
+  try {
+    const obj=await env.DATA_R2.get('news/stocks/kr/POPULAROWN.json');
+    if (!obj || obj.size>65536) return [];
+    const data=await obj.json();
+    if (data?.ok!==true || data.publication_enabled!==true ||
+        data.mode!=='kr_popular_intraday_public' || !Array.isArray(data.items)) return [];
+    const seen=new Set();
+    return data.items.slice(0,40).flatMap(r=>{
+      if (!r || typeof r.id!=='string' || !/^kr-popular-intraday-\d{4}-\d{2}-\d{2}-(09|11|13)-([1-9]|10)$/.test(r.id) || seen.has(r.id)) return [];
+      const at=Date.parse(r.published_at);
+      if (!Number.isFinite(at) || at>now || now-at>=86400000 || r.published_at<'2026-12-22') return [];
+      if (typeof r.stock_name!=='string' || !r.stock_name.trim() || r.stock_name.length>80 ||
+          typeof r.keyword!=='string' || !r.keyword.trim() || r.keyword.length>100 ||
+          !Array.isArray(r.lines) || r.lines.length!==2 ||
+          !r.lines.every(s=>typeof s==='string'&&s.trim()&&s.length<=450)) return [];
+      let url;
+      try {url=new URL(r.url);} catch {return [];}
+      if (!['https:','http:'].includes(url.protocol)||url.username||url.password||url.href.length>2048) return [];
+      const body=r.lines.join('\n\n'), name=r.stock_name, keyword=r.keyword;
+      seen.add(r.id);
+      return [{id:'macro:'+r.id,category:'종목',source:'개미지티피',provider:'국내 인기순위',
+        stock_name:name,title:name+' · '+keyword,body,summary:body,body_only:true,article_format:'kr_popular_published_summary',
+        keyword,headline_keyword:keyword,issues:[keyword],tickers:[],markets:[],url:url.href,published_at:r.published_at,
+        ai_analyzed_at:Number.isFinite(Date.parse(r.ai_analyzed_at))?r.ai_analyzed_at:r.published_at,...krPopularCompanyMetadata(name)}];
+    });
+  } catch {return [];}
+}
