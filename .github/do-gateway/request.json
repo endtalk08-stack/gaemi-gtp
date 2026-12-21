@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/kr_popular_full10_test.py","target":"backend/kr_popular_full10_test.py"}
+{"operation":"deploy","path":"ops/systemd/gaemigtp-kr-popular-full10-test.service","target":"ops/systemd/gaemigtp-kr-popular-full10-test.service"}
