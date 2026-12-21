@@ -32,6 +32,12 @@
         const rank=node('span',String(row.rank).padStart(2,'0')+' '+row.name+(row.direction ? ' · '+row.direction : ''));
         const key=node('strong',row.keyword || (row.state==='match_pending' ? '종목 매칭 확인 전' : row.state==='flat' ? '보합' : '키워드 없음'));
         el.append(rank,key);
+        if (Array.isArray(row.lines) && row.lines.length) {
+          const article = node('div','');
+          article.className = 'editorial-pilot-summary';
+          for (const line of row.lines) article.append(node('p',line));
+          el.append(article);
+        }
         if (row.sources?.length) {
           const detail=node('details','');
           detail.append(node('summary','원문 '+row.sources.length+'건'));
