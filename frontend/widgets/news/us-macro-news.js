@@ -52,7 +52,8 @@
     const aiBody = row.source === '개미지티피' && row.article_format === 'ai_body';
     // Own analyst/earnings news: sector and theme from the per-ticker table (functions/news/macro/us.js).
     const stockTagged = row.source === '개미지티피' && (row.category === '실적' || row.category === '투자의견');
-    const taxonomy = row.source === 'FinancialJuice' || aiBody || stockTagged;
+    const krPopular = row.article_format === 'kr_popular_published_summary';
+    const taxonomy = row.source === 'FinancialJuice' || aiBody || stockTagged || krPopular;
     const body = aiBody ? String(row.body || summary).trim() : summary;
     // White House: title and body as they are; only the 관련 이슈 is one short fixed word.
     const own = row.source === '백악관' ? { issues: [whiteHouseIssue(row.title, summary)] } : null;
@@ -65,7 +66,7 @@
       ...(aiBody ? { ai: { alpaca: true }, company_profiles: row.company_profiles || {},
         ai_analyzed_at: String(row.ai_analyzed_at || '') } : {}),
       source: row.source, published_at: row.published_at,
-      ...(row.article_format === 'kr_popular_published_summary' ? {stock_name: String(row.stock_name || '').trim()} : {}),
+      ...(krPopular ? {stock_name: String(row.stock_name || '').trim(),company_profiles: row.company_profiles || {}} : {}),
       ...(row.editorial_edited ? { editorial_edited: true } : {}),
       ...(row.editorial_manual ? { editorial_manual: true, image_url: row.image_url || '' } : {}),
       ...(row.source === 'FinancialJuice' ? { rule_category: String(row.rule_category || '') } : {}),
