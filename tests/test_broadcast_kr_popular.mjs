@@ -32,7 +32,9 @@ test('news page excludes the plugin and its loader, domestic quote omits price',
   const html=readFileSync('frontend/index.html','utf8');
   const catalog=readFileSync('frontend/widgets/catalog/catalog.js','utf8');
   const card=readFileSync('frontend/widgets/kr-popular/kr-popular.js','utf8');
-  assert.match(html,/if \(\/\^\\\/broadcast/);
+  assert.match(html,/if \(window\.GaemiGTPPageMode === 'broadcast' && window\.GaemiGTPWidgetCatalog/);
+  const dock=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js','utf8');
+  assert.match(dock,/data-kr-popular-target class="gtv".*위젯을 불러오는 중/);
   assert.doesNotMatch(catalog.match(/const NEWS_PAGE_WIDGETS = .*;/)[0],/kr-popular/);
   assert.match(card,/if \(market === 'us'\) quote\.append\(price\)/);
   assert.match(card,/if \(!preview && market === 'us'\) \{ paint\(null, false\); return; \}/);
