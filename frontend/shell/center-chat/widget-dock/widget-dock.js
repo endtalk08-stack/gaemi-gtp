@@ -408,7 +408,13 @@
     dragState.dragging = true;
     document.body.classList.add('gaemi-widget-dragging');
     event.preventDefault();
-    highlightDropZone(dropWhereAt(event.clientX, event.clientY));
+    const where = dropWhereAt(event.clientX, event.clientY);
+    highlightDropZone(where);
+    if (window.GaemiGTPPageMode === 'broadcast' && event.pointerType === 'mouse') {
+      const side = where === 'left' || where === 'right';
+      const node = side ? document.elementFromPoint?.(event.clientX, event.clientY)?.closest?.('[data-widget-drop-zone]') : null;
+      dragState.releaseTarget = node ? { node, where, x: event.clientX, y: event.clientY } : null;
+    }
   }
 
   function onWidgetPointerUp(event) {
@@ -424,7 +430,14 @@
     if (!dragState || dragState.pointerId !== event.pointerId) return;
     const current = dragState;
     if (current.dragging) {
-      const where = dropWhereAt(event.clientX, event.clientY);
+      let where = dropWhereAt(event.clientX, event.clientY);
+      const previous = current.releaseTarget;
+      if (!where && previous?.node.isConnected && previous.node.classList.contains('is-widget-drop-target') &&
+        Math.hypot(event.clientX - previous.x, event.clientY - previous.y) <= 16) {
+        const rect = previous.node.getBoundingClientRect();
+        if (event.clientX >= rect.left && event.clientX < rect.right &&
+          event.clientY >= rect.top && event.clientY < rect.bottom) where = previous.where;
+      }
       if (where && (where !== 'left' || activeIds.includes(current.id))) {
         if (!activeIds.includes(current.id)) add(current.id);
         if (where === 'center') {
