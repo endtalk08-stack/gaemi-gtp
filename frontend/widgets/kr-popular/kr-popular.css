@@ -1,7 +1,6 @@
 /* Row and header geometry are inherited from trading-value.css. */
 .gtv.kr-popular { container: kr-popular / inline-size; }
 .kr-popular.is-folded .gtv-head { margin-bottom: 0; }
-.kr-popular__note { color: var(--gtp-muted); font-size: 11px; white-space: nowrap; }
 .gtv.kr-popular #krPopularRows { list-style: none; margin: 0; overscroll-behavior: contain; }
 .gtv.kr-popular #krPopularRows[hidden] { display: none; }
 .gtv.kr-popular #krPopularRows > .market-stock-row {
