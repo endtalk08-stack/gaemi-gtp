@@ -1707,6 +1707,8 @@
         ${MARKET_SYMBOLS[name] ? `<span class="gnw-market-symbol">${escape(MARKET_SYMBOLS[name])}</span>` : ''}
       </div></div>`).join('');
     const detailTime = timeText(item);
+    // Only the author credit changes; source still drives news categories and links.
+    const detailByline = item.source === '개미지티피' ? '개매 FM' : item.source;
     const detailCopy = marketDisplayCopy(item, isAiNews ? (item.body || item.summary || item.title) : item.title);
     host.innerHTML=`
       <div class="gnw-detail-toolbar">
@@ -1719,7 +1721,7 @@
       <div class="gnw-detail-card">
         ${`<h3 class="gnw-detail-title${isAiNews ? ' gnw-ai-detail-body' : ''}${marketParagraphClass(item, detailCopy)}">${escape(detailCopy)}</h3>`}
         <div class="gnw-meta">
-          ${item.source ? `<span class="gnw-detail-source">${escape(item.source)}</span>` : '<span></span>'}
+          ${detailByline ? `<span class="gnw-detail-source">${escape(detailByline)}</span>` : '<span></span>'}
           ${detailTime || !item.ai?.alpaca ? `<time class="gnw-time">${escape(detailTime)}</time>` : ''}
         </div>
       </div>
