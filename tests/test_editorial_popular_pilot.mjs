@@ -41,11 +41,25 @@ test('public popularity batch has only reviewed article fields, source links and
     assert.match(row.url,/^https:\/\//);
     assert.equal(row.body.split('\n\n').length,2);
     assert.equal(row.reply,undefined);
+    assert.match(row.tickers[0],/^[0-9][A-Z0-9]{5}$/);
+    assert.ok(row.company_profiles[row.tickers[0]]);
+    assert.equal(row.related_sectors.length,1);
+    assert.ok(row.related_themes.length);
   }
+  const byName=Object.fromEntries(stories.map(row=>[row.stock_name,row.tickers[0]]));
+  assert.equal(byName['엔키화이트햇'],'0091L0');
+  assert.equal(byName['다비오'],'0012G0');
+  assert.equal(byName['페스카로'],'0015S0');
+  assert.equal(byName['삼성전자우'],undefined);
   assert.equal(krPopularPublished(at+86400000).length,0);
 });
 test('approved popularity articles are available to both news and the live broadcast',()=>{
   const loader=readFileSync('frontend/widgets/news/us-macro-news.js','utf8');
   assert.match(loader,/\['news','broadcast'\]\.includes\(window\.GaemiGTPPageMode\)/);
   assert.match(loader,/\?include=kr-popular' : '\/news\/macro\/us'/);
+});
+
+test('rank keyword starts under the stock name after the rank and logo columns',()=>{
+ const css=readFileSync('frontend/widgets/kr-popular/kr-popular.css','utf8');
+ assert.match(css,/\.kr-popular__issue \{\s*grid-column: 3 \/ -1;/);
 });
