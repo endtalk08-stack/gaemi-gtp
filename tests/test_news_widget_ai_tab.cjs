@@ -388,7 +388,7 @@ test('a big one-line headline caption shows only while each article is read alou
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 150));
 
-  assert.deepEqual(shown, ['장전 엔비디아 스트롱 바이', '엔비디아 EPS 예상치 상회', '파월, 금리 인하 서두르지 않아', '(none)', '나스닥100 CPI 예상 상회'],
+  assert.deepEqual(shown, ['엔비디아, 기술적 신호 스트롱 바이', '엔비디아 EPS 예상치 상회', '파월, 금리 인하 서두르지 않아', '(none)', '나스닥100 CPI 예상 상회'],
     'one line like the headline ticker: the name only where the keyword lacks it, no category or 외신 label, nothing without a keyword');
   assert.equal(caption().getAttribute('aria-hidden'), 'true');
   assert.ok(caption().classList.contains('is-visible'), 'the caption stays while the article is read');
