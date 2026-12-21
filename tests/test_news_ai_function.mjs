@@ -348,8 +348,9 @@ test('rate probability labels without Decision are excluded in English and Korea
   const kept=['Fed keeps interest rates unchanged','연준, 기준금리 동결',
     'Dollar strengthens after jobs data',
     'Currency strength chart shows dollar gains', '달러 강세 지속, 엔화 약세'];
+  const publishedAt = new Date(Date.now()-86400000+21600000).toISOString();
   const items=[...blocked,...kept].map((title,i)=>({id:i.toString(16).padStart(16,'0'),source:'FinancialJuice',category:'속보',title,title_en:title,
-    url:'https://www.financialjuice.com/News/'+i,published_at:new Date(Date.now()-86400000+21600000).toISOString()}));
+    url:'https://www.financialjuice.com/News/'+i,published_at:publishedAt}));
   const env={DATA_R2:{get:async key=>key==='news/stocks/us/MACROFEED.json'?{json:async()=>({ok:true,items})}:null}};
   const body=await(await macro({env})).json();
   assert.deepEqual(body.items.map(row=>row.title),kept);
