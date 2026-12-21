@@ -2090,6 +2090,7 @@ test('published Korean popularity news has compact list text but full separated 
   const body='안랩은 수출탑을 받았다.\n\n양자보안 대응 기대감이 보안주에 반영됐다.';
   const row=api.shape({id:'macro:kr-popular-fixture', category:'종목', source:'개미지티피',
     article_format:'kr_popular_published_summary', stock_name:'안랩', title:'안랩 · 수출탑 수상과 양자보안 대응 기대감',
+    tickers:['053800'],company_profiles:{'053800':'보안 제품을 만드는 기업이다.'},related_sectors:['사이버보안'],related_themes:['엔드포인트 보안'],
     body, summary:body, body_only:true, keyword:'수출탑 수상과 양자보안 대응 기대감', issues:['수출탑 수상과 양자보안 대응 기대감'],
     url:'https://example.test/story',published_at:new Date().toISOString()});
   api.newsItems=()=>[row];
@@ -2103,6 +2104,10 @@ test('published Korean popularity news has compact list text but full separated 
   assert.equal(root.querySelector('.gnw-detail-title.gnw-kr-popular-paragraphs').textContent,body);
   assert.equal(root.querySelector('.gnw-chip').textContent,'수출탑 수상과 양자보안 대응 기대감');
   assert.equal(root.querySelector('.gnw-source-link').href,'https://example.test/story');
+  assert.equal(root.querySelector('.gnw-stock-name').textContent,'안랩');
+  assert.equal(root.querySelector('.gnw-stock-intro').textContent,'보안 제품을 만드는 기업이다.');
+  const tags=[...root.querySelectorAll('.gnw-chip')].map(x=>x.textContent);
+  assert.ok(tags.includes('사이버보안') && tags.includes('엔드포인트 보안'));
   assert.equal(w.GaemiGTPNewsWidget.captionOf(row),'안랩 수출탑 수상과 양자보안 대응 기대감');
   assert.equal(w.GaemiGTPNewsWidget.captionOf({...row,stock_name:'삼성전자',keyword:'삼성전자 HBM 전망'}),'삼성전자 HBM 전망');
   const mainList=read('frontend/js/news-app.js');
