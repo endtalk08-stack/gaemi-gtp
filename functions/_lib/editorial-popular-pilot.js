@@ -27,11 +27,13 @@ export async function readPopularPilot(env, requested) {
       !unique.has(row.rank) && unique.add(row.rank)).map(row => {
       const refs = (Array.isArray(row.selected_sources) ? row.selected_sources : []).slice(0,6).map(source).filter(Boolean);
       const matched = row.name !== '삼성전자우' || (day !== '2026-12-21' && refs.length > 0);
-      const keyword = matched && refs.length && row.status === 'raw_response' && row.reply?.kind !== 'skip'
-        ? text(row.reply?.headline_keyword,100) : '';
+      const reviewable = matched && refs.length > 0 && row.status === 'raw_response' && row.reply?.kind !== 'skip';
+      const keyword = reviewable ? text(row.reply?.headline_keyword,100) : '';
+      const lines = reviewable && Array.isArray(row.reply?.lines)
+        ? row.reply.lines.slice(0,2).map(line=>text(line,500)).filter(Boolean) : [];
       return {rank:row.rank,name:text(row.name,80),direction:['상승','하락','보합'].includes(row.direction) ? row.direction : '',
-        keyword, state:!matched ? 'match_pending' : keyword ? 'ready' : row.status === 'flat' ? 'flat' : 'empty',
-        sources:keyword ? refs : []};
+        keyword, lines, state:!matched ? 'match_pending' : (keyword || lines.length) ? 'ready' : row.status === 'flat' ? 'flat' : 'empty',
+        sources:(keyword || lines.length) ? refs : []};
     }).sort((a,b)=>a.rank-b.rank);
     return {day, days, rank_as_of:asOf, rows, limited:data.stopped === 'groq_http_429'};
   }
