@@ -2100,15 +2100,21 @@ test('broadcast release with a transient missing hit only uses the last visible 
     const source = d.querySelector('[data-widget-drag-handle="news-feed"]');
     const panel = d.getElementById('rightPanel');
     panel.getBoundingClientRect = () => ({ left: 896, top: 0, right: 1200, bottom: 700 });
-    d.elementFromPoint = () => panel;
+    const schedule = d.querySelector('[data-central-widget-id="schedule"]');
+    const captures = [];
+    d.documentElement.setPointerCapture = pointerId => { captures.push(pointerId); };
+    d.elementFromPoint = () => schedule;
     dispatchPointer(w, source, 'pointerdown', 475, 90);
+    assert.equal(captures.length, 0, 'clicking alone does not capture the mouse');
     dispatchPointer(w, d, 'pointermove', 900, 100);
+    assert.equal(captures.length, 1, 'desktop drag captures the mouse before release');
     assert.ok(panel.classList.contains('is-widget-drop-target'));
     d.elementFromPoint = () => null;
     dispatchPointer(w, d, 'pointerup', releaseX, 100);
     const card = d.querySelector('[data-central-widget-id="news-feed"]');
     assert.equal(card.parentElement, releaseX === 900
       ? d.querySelector('[data-portable-widget-slot="right"]') : d.getElementById('centralWidgetDockBody'));
+    if (releaseX === 900) assert.equal(card.nextElementSibling, schedule);
     assert.equal(panel.classList.contains('is-widget-drop-target'), false);
     dom.window.close();
   }
