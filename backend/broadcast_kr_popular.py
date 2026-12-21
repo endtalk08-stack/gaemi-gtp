@@ -21,7 +21,7 @@ DIRECTIONS = {"1": 1, "2": 1, "3": 0, "4": -1, "5": -1, "+": 1, "-": -1, "−": 
 
 def market_open(now):
     now = now.astimezone(KST)
-    return now.weekday() < 5 and dt.time(9) <= now.time() < dt.time(15, 31)
+    return now.weekday() < 5 and dt.time(8) <= now.time() < dt.time(15, 31)
 
 
 def normalize_rate(row):

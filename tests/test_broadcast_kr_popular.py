@@ -71,8 +71,15 @@ class TestKoreanPopularity(unittest.TestCase):
 
     def test_seoul_market_hours(self):
         self.assertTrue(market_open(self.now))
-        self.assertFalse(market_open(self.now.replace(day=20)))
-        self.assertFalse(market_open(self.now.replace(hour=8)))
+        for hour, minute, second, expected in (
+            (7, 59, 59, False), (8, 0, 0, True), (8, 59, 59, True),
+            (15, 30, 59, True), (15, 31, 0, False),
+        ):
+            with self.subTest(hour=hour, minute=minute, second=second):
+                self.assertEqual(market_open(self.now.replace(
+                    hour=hour, minute=minute, second=second)), expected)
+        for day in (19, 20):
+            self.assertFalse(market_open(self.now.replace(day=day, hour=8)))
 
 
 if __name__ == "__main__":
