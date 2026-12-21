@@ -1,6 +1,9 @@
 """Read-only provider check. No AI, posting, or credential output."""
 import datetime as dt
 from email.utils import parsedate_to_datetime
+import sys
+
+sys.path.insert(0, '/opt/gaemigtp-news/app')
 
 from backend import us_market_ai as market
 from backend.providers.naver_news import search_news
