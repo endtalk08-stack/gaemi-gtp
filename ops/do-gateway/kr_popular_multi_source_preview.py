@@ -23,7 +23,7 @@ ETF = re.compile(r"^(?:KODEX|TIGER|ACE|RISE|SOL|PLUS|HANARO|KIWOOM|1Q|WON|TIME|K
 UP = re.compile(r"상승|급등|올랐|반등|강세|상한가")
 DOWN = re.compile(r"하락|급락|내렸|약세|하한가|떨어")
 SIGNAL_ONLY = re.compile(r"^(?:\[[^\]]+\]\s*)?(?:주가\s*)?(?:강세|약세|상승|하락|급등|급락|상한가|하한가|신고가)[.!?]?$")
-PROMPT = """관련 기사들을 함께 읽고 이 종목이 오늘 왜 올랐거나 하락했는지 설명해. 답에 쓴 기사 번호를 source_ids에 모두 적어. 설명할 근거가 없으면 skip이라고 알려줘. JSON으로 답하고 키워드와 본문은 headline_keyword와 lines에 넣어."""
+PROMPT = """관련 기사들을 함께 읽고 이 종목이 오늘 왜 올랐거나 하락했는지 뉴스 기사체로 두 문장 써. 답에 쓴 기사 번호를 source_ids에 모두 적어. 설명할 근거가 없으면 skip이라고 알려줘. JSON으로 답하고 키워드와 본문은 headline_keyword와 lines에 넣어."""
 
 def clean(value):
     return " ".join(html.unescape(re.sub(r"<[^>]*>", "", str(value or ""))).split())
