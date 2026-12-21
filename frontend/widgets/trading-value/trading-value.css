@@ -81,17 +81,15 @@
   white-space: normal; overflow: visible; text-overflow: clip; text-align: left; animation: none !important; transform: none;
 }
 
-/* Align the two desktop broadcast rankings regardless of keyword presence or wrap. */
+/* Keep the desktop popularity widget compact without overriding original turnover rows. */
 @media (min-width: 1024px) {
-  :root[data-broadcast-rank-grid] .gtv {
+  :root[data-broadcast-rank-grid] .gtv.kr-popular {
     --broadcast-rank-row-height: 54px;
     --broadcast-rank-row-gap: 5px;
   }
-  :root[data-broadcast-rank-grid] .gtv #marketRankingList,
   :root[data-broadcast-rank-grid] .gtv.kr-popular #krPopularRows {
     gap: var(--broadcast-rank-row-gap);
   }
-  :root[data-broadcast-rank-grid] .gtv #marketRankingList > .market-stock-row,
   :root[data-broadcast-rank-grid] .gtv.kr-popular #krPopularRows > .market-stock-row {
     height: var(--broadcast-rank-row-height);
     min-height: var(--broadcast-rank-row-height);
@@ -104,24 +102,17 @@
   :root[data-broadcast-rank-grid] .gtv.kr-popular #krPopularRows > .market-stock-row {
     grid-template-rows: 20px minmax(0, 1fr);
   }
-  :root[data-broadcast-rank-grid] .gtv #marketRankingList .market-stock-oneline { row-gap: 0; }
-  :root[data-broadcast-rank-grid] .gtv #marketRankingList > .market-stock-row::after,
-  :root[data-broadcast-rank-grid] .gtv #marketRankingList .market-stock-name,
-  :root[data-broadcast-rank-grid] .gtv #marketRankingList .market-stock-rank,
   :root[data-broadcast-rank-grid] .gtv.kr-popular #krPopularRows .market-stock-rank,
   :root[data-broadcast-rank-grid] .gtv.kr-popular #krPopularRows .market-stock-name,
   :root[data-broadcast-rank-grid] .gtv.kr-popular #krPopularRows .kr-popular__quote {
     line-height: 20px;
   }
-  :root[data-broadcast-rank-grid] .gtv #marketRankingList .market-stock-logo,
   :root[data-broadcast-rank-grid] .gtv.kr-popular #krPopularRows .market-stock-logo { margin-top: 0; }
-  :root[data-broadcast-rank-grid] .gtv #marketRankingList .market-stock-issue,
   :root[data-broadcast-rank-grid] .gtv.kr-popular #krPopularRows .kr-popular__issue {
     line-height: 15px;
     max-height: 30px;
     overflow: hidden;
   }
-  :root[data-broadcast-rank-grid] .gtv #marketRankingList .market-stock-issue .ai-stock-keyword-text,
   :root[data-broadcast-rank-grid] .gtv.kr-popular #krPopularRows .kr-popular__issue:not([hidden]) {
     display: -webkit-box;
     -webkit-box-orient: vertical;
