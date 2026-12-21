@@ -49,6 +49,13 @@ class Pilot(unittest.TestCase):
         self.assertEqual(data["rows"][3]["status"],"etf_not_in_pilot")
         self.assertEqual(data["rows"][4]["status"],"flat")
         pause.assert_called_once_with(300)
+    def test_live_review_can_verify_model_abstains_instead_of_creating_an_issue(self):
+        ai=Mock(return_value=({"kind":"skip","headline_keyword":"","lines":[],"source_id":0,"evidence":""},{}))
+        data=run(board(),NOW,lambda r:[article(r["name"],"오늘 공급계약 체결")],
+                 ai, wait=Mock(), review_uncertain=True)
+        self.assertEqual(data["model_calls"],2)
+        self.assertFalse(any("preview" in r for r in data["rows"]))
+
     def test_absent_cause_does_not_call_model(self):
         ai=Mock()
         data=run(board(),NOW,lambda r:[article(r["name"],"오늘 공급계약 체결")], ai)

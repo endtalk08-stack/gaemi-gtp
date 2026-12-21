@@ -21,7 +21,7 @@ MODEL = "openai/gpt-oss-120b"
 RANK_KEY = "private/broadcast-popular/kr.json"
 PREVIEW_KEY = "private/broadcast-popular/kr-why-preview-20261221.json"
 ETF = re.compile(r"^(?:KODEX|TIGER|ACE|RISE|SOL|PLUS|HANARO|KIWOOM|1Q|WON|TIME|KoAct|FOCUS|마이티|파워|히어로즈|에셋플러스|트러스톤)\s|ETF|ETN|인버스|레버리지", re.I)
-CAUSAL = re.compile(r"(?:영향|여파|힘입|덕분|때문|탓에|호재|악재|부담에|기대감에|우려에|소식에|견인|반영|따라|에\s*주가|으로\s*(?:급등|급락|상승|하락|반등))")
+CAUSAL = re.compile(r"(?:영향|여파|힘입|덕분|때문|탓에|호재|악재|부담에|기대(?:감)?에|우려에|발표에|수주에|소식에|견인|반영|따라|에\s*주가|으로\s*(?:급등|급락|상승|하락|반등))")
 UP = re.compile(r"상승|급등|올랐|반등|강세|상한가")
 DOWN = re.compile(r"하락|급락|내렸|약세|하한가|떨어")
 SIGNAL_ONLY = re.compile(r"^(?:\[[^\]]+\]\s*)?(?:주가\s*)?(?:강세|약세|상승|하락|급등|급락|상한가|하한가|신고가)[.!?]?$")
@@ -174,7 +174,7 @@ def call_groq(stock, articles):
 
 
 def run(data, now, collect, groq=call_groq, *, max_calls=2, wait=time.sleep,
-        refresh=None):
+        refresh=None, enrich=lambda a: a, review_uncertain=False):
     """Scan ten once. Up to one generation per direction, five minutes apart."""
     observed, ranked = rank10(data, now)
     rows, candidates, calls = [], [], 0
@@ -194,8 +194,9 @@ def run(data, now, collect, groq=call_groq, *, max_calls=2, wait=time.sleep,
             continue
         row["sources"] = len(papers)
         direct = any(a["kind"] == "보도" and any(why_allowed(a[k], stock["direction"]) for k in ("title","body")) for a in papers)
-        row["status"] = "ready_not_sampled" if direct else "no_direct_cause"
-        if direct:
+        can_review = bool(papers) and (direct or review_uncertain and any(a["kind"] == "보도" for a in papers))
+        row["status"] = "ready_not_sampled" if can_review else "no_direct_cause"
+        if can_review:
             candidates.append((stock, row, papers))
     tried = set()
     for stock, row, papers in candidates:
@@ -218,6 +219,7 @@ def run(data, now, collect, groq=call_groq, *, max_calls=2, wait=time.sleep,
         calls += 1
         tried.add(stock["direction"])
         try:
+            papers = enrich(papers)
             result, usage = groq(stock, papers)
             row["status"], preview = validate(result, stock, papers)
             row["usage"] = usage
@@ -293,6 +295,7 @@ def main():
     sys.path.insert(0, str(app))
     from backend.providers.naver_news import search_news
     from backend.us_news_shared import read_r2_json
+    from backend.services.news_detail import read_selected_article_details
     try:
         storage_environment()
         now = dt.datetime.now(KST)
@@ -325,7 +328,21 @@ def main():
                 except Exception:
                     pass
             return rows
-        out = run(data, now, collect, refresh=lambda: (read_r2_json(RANK_KEY), dt.datetime.now(KST)))
+        def enrich(papers):
+            # The market-close worker also uses this bounded source reader. Do
+            # not resolve more than five articles or any links in article text.
+            news = [paper for paper in papers if paper["kind"] == "보도"]
+            try:
+                details = read_selected_article_details(news, limit=len(news), with_sources=True, skip_links=True) if news else []
+                for paper, detail in zip(news, details):
+                    excerpt = clean(detail.get("text")) if isinstance(detail, dict) else ""
+                    if len(excerpt) >= 250:
+                        paper["body"] = excerpt[:1400]
+            except Exception:
+                pass
+            return papers
+        out = run(data, now, collect, refresh=lambda: (read_r2_json(RANK_KEY), dt.datetime.now(KST)),
+                  enrich=enrich, review_uncertain=True)
         out["available_disclosure_snapshots"] = disclosure_reads[0]
         private_upload(out)
         summary = {"stored":True,"rank_as_of":out["rank_as_of"],"model_calls":out["model_calls"],
