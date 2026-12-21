@@ -2082,3 +2082,25 @@ test('News page phone caption bubble is pastel mustard: light #F6E7B4 with dark 
   assert.match(css, /--gaemi-caption-bg: #F6E7B4; --gaemi-caption-line: #E2CC86; --gaemi-caption-text: #3B3220;/);
   assert.match(css, /\.gaemi-news-page \.gnw-onair-caption:where\(\.dark \*\) \{ --gaemi-caption-bg: #78633C; --gaemi-caption-line: #A88B4F; --gaemi-caption-text: #FFF6DF; \}/);
 });
+
+
+test('published Korean popularity news keeps both exact sentences and keyword in stock list and detail', async t => {
+  const {root,w}=await widget(t);
+  const api=w.GaemiGTPUsMacroNews;
+  const body='안랩은 수출탑을 받았다.\n\n양자보안 대응 기대감이 보안주에 반영됐다.';
+  const row=api.shape({id:'macro:kr-popular-fixture', category:'종목', source:'개미지티피',
+    article_format:'kr_popular_published_summary', title:'안랩 · 수출탑 수상과 양자보안 대응 기대감',
+    body, summary:body, body_only:true, keyword:'수출탑 수상과 양자보안 대응 기대감', issues:['수출탑 수상과 양자보안 대응 기대감'],
+    url:'https://example.test/story',published_at:new Date().toISOString()});
+  api.newsItems=()=>[row];
+  root.querySelector('[data-gnw-cat="전체"]').click();
+  root.querySelector('[data-gnw-cat="종목"]').click();
+  const button=root.querySelector('[data-gnw-open="macro:kr-popular-fixture"]');
+  assert.ok(button,'the stock list contains the published article');
+  assert.equal(button.querySelector('.gnw-kr-popular-paragraphs').textContent,body);
+  button.click();
+  assert.equal(root.querySelector('.gnw-detail-title.gnw-kr-popular-paragraphs').textContent,body);
+  assert.equal(root.querySelector('.gnw-chip').textContent,'수출탑 수상과 양자보안 대응 기대감');
+  assert.equal(root.querySelector('.gnw-source-link').href,'https://example.test/story');
+  assert.match(read('frontend/js/news-app.js'),/keepParagraphs \? body : body\.replace/);
+});
