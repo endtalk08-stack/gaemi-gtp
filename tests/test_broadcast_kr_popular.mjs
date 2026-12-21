@@ -133,3 +133,16 @@ test('popularity name and issue type inherit trading-value without resizing quot
  assert.doesNotMatch(popular,/\.kr-popular__issue\s*\{[^}]*font-size:/);
  assert.match(popular,/\.kr-popular__quote\s*\{[^}]*font-size:\s*clamp\(13px, 4\.25cqi, 21px\)/);
 });
+
+test('turnover display numbers are continuous after combining Alphabet share classes',()=>{
+  const source=readFileSync('frontend/shell/left-market-sidebar/market-sidebar.js','utf8');
+  const snippet=source.match(/const applyChangeSort = \(\) => \{[\s\S]*?\n    \};/)[0];
+  const make=(rank,i)=>({dataset:{originalRank:String(rank),originalIndex:String(i),rowId:String(rank)},
+    rankDisplay:{textContent:''},querySelector(){return this.rankDisplay;}});
+  const rows=[1,2,3,4,5,6,8,9,10].map(make);
+  const list={querySelectorAll:()=>rows,appendChild(){}};
+  runInNewContext(snippet+'\napplyChangeSort();',{list,customOrder:[],changeSorted:false});
+  assert.deepEqual(rows.map(r=>r.rankDisplay.textContent),['01','02','03','04','05','06','07','08','09']);
+  assert.equal(rows.at(-1).dataset.originalRank,'10');
+  assert.match(source,/rank: item\.rank \|\| index \+ 1,/);
+});
