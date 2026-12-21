@@ -12,14 +12,15 @@ test('pilot serve projection drops unsafe references and unverified preferred-sh
   const env={DATA_R2:{get:async key=>{
     assert.match(key,/^private\/broadcast-popular\/kr-why-alpaca-six-sources-20261221\.json$/);
     return {size:300,json:async()=>({mode:'private_six_source_all10',completed:true,rank_as_of:'2026-12-21T14:39:00+09:00',
-      rows:[{rank:1,name:'삼성전자',direction:'상승',status:'raw_response',reply:{headline_keyword:'HBM 확대 전망',lines:['private body']},selected_sources:[{title:'기사',url:'https://example.com/story'},{title:'오류',url:'javascript:alert(1)'}]},
-      {rank:10,name:'삼성전자우',status:'raw_response',reply:{headline_keyword:'검증 전'},selected_sources:[{title:'일반 기사',url:'https://example.com/wrong'}]}]})};
+      rows:[{rank:1,name:'삼성전자',direction:'상승',status:'raw_response',reply:{headline_keyword:'HBM 확대 전망',lines:['첫 문장','둘째 문장','제외할 세 번째 문장']},selected_sources:[{title:'기사',url:'https://example.com/story'},{title:'오류',url:'javascript:alert(1)'}]},
+      {rank:10,name:'삼성전자우',status:'raw_response',reply:{headline_keyword:'검증 전',lines:['우선주 검증 전']},selected_sources:[{title:'일반 기사',url:'https://example.com/wrong'}]}]})};
   }}};
   const data=await readPopularPilot(env,'2026-12-21');
   assert.equal(data.rows[0].keyword,'HBM 확대 전망');
   assert.deepEqual(data.rows[0].sources,[{title:'기사',url:'https://example.com/story'}]);
-  assert.equal(data.rows[0].lines,undefined);
+  assert.deepEqual(data.rows[0].lines,['첫 문장','둘째 문장']);
   assert.equal(data.rows[1].keyword,'');
+  assert.deepEqual(data.rows[1].lines,[]);
   assert.equal(data.rows[1].state,'match_pending');
   assert.equal(await readPopularPilot(env,'../../'),null);
 });
