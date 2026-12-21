@@ -19,12 +19,15 @@ from zoneinfo import ZoneInfo
 KST = ZoneInfo("Asia/Seoul")
 MODEL = "openai/gpt-oss-120b"
 RANK_KEY = "private/broadcast-popular/kr.json"
-PREVIEW_KEY = "private/broadcast-popular/kr-why-multi-source-all10-20261221.json"
+BASE_KEY = "private/broadcast-popular/kr-why-multi-source-all10-20261221.json"
+PREVIEW_KEY = "private/broadcast-popular/kr-why-keywords-only-20261221.json"
 ETF = re.compile(r"^(?:KODEX|TIGER|ACE|RISE|SOL|PLUS|HANARO|KIWOOM|1Q|WON|TIME|KoAct|FOCUS|마이티|파워|히어로즈|에셋플러스|트러스톤)\s|ETF|ETN|인버스|레버리지", re.I)
 UP = re.compile(r"상승|급등|올랐|반등|강세|상한가")
 DOWN = re.compile(r"하락|급락|내렸|약세|하한가|떨어")
 SIGNAL_ONLY = re.compile(r"^(?:\[[^\]]+\]\s*)?(?:주가\s*)?(?:강세|약세|상승|하락|급등|급락|상한가|하한가|신고가)[.!?]?$")
 PROMPT = """관련 기사들을 함께 읽고 이 종목이 오늘 왜 올랐거나 하락했는지 뉴스 기사체로 두 문장 써. 답에 쓴 기사 번호를 source_ids에 모두 적어. 설명할 근거가 없으면 skip이라고 알려줘. JSON으로 답하고 키워드와 본문은 headline_keyword와 lines에 넣어."""
+
+KEYWORD_PROMPT = """본문에서 종목이 움직인 이유만 짧은 구절로 써. 종목명, 등락률, ‘주가 상승·하락’은 반복하지 마. 이유가 없으면 비워 둬. JSON의 headline_keyword에만 넣어."""
 
 def clean(value):
     return " ".join(html.unescape(re.sub(r"<[^>]*>", "", str(value or ""))).split())
@@ -121,15 +124,17 @@ def validate(result, stock, articles):
                   "source":{"title": source["title"], "url": source["url"], "at":source["at"]}}
 
 
-def call_groq(stock, articles):
+def call_groq(stock, articles, *, keyword_only=False):
     key = os.environ.get("GROQ_API_KEY", "").strip()
     if not key:
         raise RuntimeError("groq_key_missing")
     context = {"name": stock["name"], **({"ticker":"000660","share_class":"보통주"} if stock["name"] == "SK하이닉스" else {}), "direction": stock["direction"],
                "sources": [{k:v for k,v in a.items() if k not in ("url","body_enriched")} for a in articles]}
+    if keyword_only:
+        context = {"name": stock["name"], "lines":stock["reply"]["lines"]}
     payload = {"model": MODEL, "temperature": 0.2, "reasoning_effort": "low", "max_completion_tokens": 900,
                "response_format": {"type": "json_object"},
-               "messages": [{"role":"system","content":PROMPT}, {"role":"user","content":json.dumps(context,ensure_ascii=False)}]}
+               "messages": [{"role":"system","content":KEYWORD_PROMPT if keyword_only else PROMPT}, {"role":"user","content":json.dumps(context,ensure_ascii=False)}]}
     req = urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",
         data=json.dumps(payload,ensure_ascii=False).encode(),
         headers={"Authorization":"Bearer "+key,"Content-Type":"application/json","User-Agent":"gaemiGTP-market-ai/1.0"},method="POST")
@@ -294,7 +299,53 @@ def main():
     print("KR_WHY_MULTI_ALL10=" + json.dumps(summary,ensure_ascii=False),flush=True)
     return 0 if summary["stored"] else 1
 
+def keyword_test():
+    sys.path.insert(0, "/opt/gaemigtp-news/app")
+    from backend.us_news_shared import read_r2_json
+    storage_environment()
+    base = read_r2_json(BASE_KEY)
+    if (not isinstance(base, dict) or base.get("started_at") != "2026-12-21T14:39:57.569696+09:00"
+            or base.get("completed") is not True or base.get("calls") != 10):
+        raise ValueError("unexpected_test_snapshot")
+    source_rows = base["rows"]
+    if [row.get("rank") for row in source_rows] != list(range(1, 11)):
+        raise ValueError("unexpected_test_ranks")
+    rows = []
+    started = dt.datetime.now(KST).isoformat()
+    report = {"mode":"private_keywords_only","base_started_at":base["started_at"],
+              "rank_as_of":base["rank_as_of"],"started_at":started,"completed":False,
+              "calls":0,"stopped":None,"rows":rows}
+    private_upload(report)
+    for row in source_rows:
+        old = row.get("reply")
+        item = {"rank":row["rank"],"name":row["name"],
+                "before":old.get("headline_keyword") if isinstance(old,dict) else None,
+                "after":None,"status":"no_test_body"}
+        if isinstance(old, dict) and old.get("lines") and not report["stopped"]:
+            if report["calls"]:
+                time.sleep(20)
+            report["calls"] += 1
+            try:
+                result, _ = call_groq(row, [], keyword_only=True)
+                if isinstance(result,dict) and isinstance(result.get("headline_keyword"),str):
+                    item["after"] = result["headline_keyword"]
+                    item["status"] = "returned"
+                else:
+                    item["status"] = "unexpected_response"
+            except Exception as exc:
+                item["status"] = str(exc) if str(exc) in {"groq_http_429","groq_http_401","groq_http_403","groq_key_missing","groq_incomplete"} else type(exc).__name__
+                if item["status"] in {"groq_http_429","groq_http_401","groq_http_403","groq_key_missing"}:
+                    report["stopped"] = item["status"]
+        elif report["stopped"]:
+            item["status"] = "not_called_after_provider_stop"
+        rows.append(item)
+        private_upload(report)
+    report["completed"] = True
+    private_upload(report)
+    print("KR_WHY_KEYWORDS_ONLY=" + json.dumps({"calls":report["calls"],"stopped":report["stopped"]}),flush=True)
+    return 0
+
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(keyword_test())
 
 
