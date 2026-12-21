@@ -63,3 +63,16 @@ test('right after the close the list moves on to the next trading day', () => {
   assert.equal(new Date(to).toISOString(), '2026-12-17T21:00:00.000Z');
   dom.window.close();
 });
+
+
+test('live caption uses the schedule roller dwell without changing other surfaces', () => {
+  const fs = require('node:fs');
+  const live = fs.readFileSync('frontend/widgets/news/news-widget.js','utf8');
+  const roller = fs.readFileSync('frontend/widgets/headlines/headlines.js','utf8');
+  const css = fs.readFileSync('frontend/widgets/news/news-widget.css','utf8');
+  assert.match(roller,/const DWELL = 5000/);
+  assert.match(roller,/dwellMs: DWELL/);
+  assert.match(live,/window\.GaemiGTPPageMode === 'broadcast'[\s\S]*?\? \(window\.GaemiGTPHeadlines\?\.dwellMs \|\| 5000\) : 3000/);
+  assert.match(live,/const BROADCAST_ROTATE_GAP_MS = 3000/);
+  assert.match(css,/\.gnw-onair-caption\.is-live-broadcast-caption \{ transition-duration:500ms; \}/);
+});
