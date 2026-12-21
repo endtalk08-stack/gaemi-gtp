@@ -22,7 +22,7 @@
       const data = await res.json();
       if (id !== requestId) return;
       if (!data?.ok || !Array.isArray(data.rows)) throw Error('unavailable');
-      dates.replaceChildren(...data.days.map(value=>new Option(value,value)));
+      dates.replaceChildren(...(data.sessions || data.days.map(value=>({value,label:value}))).map(({value,label})=>new Option(label,value)));
       if (data.day) dates.value = data.day;
       dates.disabled = dates.options.length < 2;
       status.textContent = data.rank_as_of ? stamp.format(new Date(data.rank_as_of)) + ' 인기순위 기준' +

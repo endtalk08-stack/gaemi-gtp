@@ -1,7 +1,9 @@
 const dates = ['2026-12-24', '2026-12-23', '2026-12-22', '2026-12-21'];
 const prefix = 'private/broadcast-popular/';
 const seed = prefix + 'kr-why-alpaca-six-sources-20261221.json';
-const keyFor = day => day === '2026-12-21' ? seed : prefix + 'kr-popular-pilot-' + day + '.json';
+const rounds = day => day === '2026-12-21' ? [day] : [day, day+'@13', day+'@11'];
+const slotLabel = { '11':'11:00 종목뉴스', '13':'13:00 종목뉴스', close:'15:30 왜 움직였나' };
+const keyFor = (day, slot) => slot ? prefix + 'kr-popular-summary-' + day + '-' + slot + '.json' : day === '2026-12-21' ? seed : prefix + 'kr-popular-pilot-' + day + '.json';
 function text(val, max) { return typeof val === 'string' ? val.trim().slice(0, max) : ''; }
 function time(val) { return typeof val === 'string' && Number.isFinite(Date.parse(val)) ? val : null; }
 function source(row) {
@@ -12,16 +14,23 @@ function source(row) {
   } catch {return null;}
 }
 export async function readPopularPilot(env, requested) {
-  if (requested && !dates.includes(requested)) return null;
+  if (requested && !dates.flatMap(rounds).includes(requested)) return null;
   const todayInSeoul = new Date(Date.now() + 9 * 3600000).toISOString().slice(0,10);
   const days = dates.filter(day => day <= todayInSeoul);
-  for (const day of requested ? [requested] : days) {
-    const object = await env.DATA_R2.get(keyFor(day));
+  const sessions = days.flatMap(rounds).map(value => {
+    const [day,slot] = value.split('@');
+    return {value, label:day+' · '+(day==='2026-12-21' ? '이전 테스트' : slotLabel[slot || 'close'])};
+  });
+  for (const value of requested ? [requested] : sessions.map(s=>s.value)) {
+    const [day,slot] = value.split('@');
+    if (!days.includes(day)) continue;
+    const object = await env.DATA_R2.get(keyFor(day,slot));
     if (!object || object.size > 65536) continue;
     const data = await object.json();
     const asOf = time(data?.rank_as_of);
     if (!asOf?.startsWith(day) || data.completed !== true || !Array.isArray(data.rows) ||
-        data.mode !== (day === '2026-12-21' ? 'private_six_source_all10' : 'private_admin_popular_pilot')) continue;
+        (slot && data.slot !== slot) ||
+        data.mode !== (slot ? 'private_admin_popular_summary' : day === '2026-12-21' ? 'private_six_source_all10' : 'private_admin_popular_pilot')) continue;
     const unique = new Set();
     const rows = data.rows.filter(row => Number.isInteger(row?.rank) && row.rank >= 1 && row.rank <= 10 &&
       !unique.has(row.rank) && unique.add(row.rank)).map(row => {
@@ -35,7 +44,7 @@ export async function readPopularPilot(env, requested) {
         keyword, lines, state:!matched ? 'match_pending' : (keyword || lines.length) ? 'ready' : row.status === 'flat' ? 'flat' : 'empty',
         sources:(keyword || lines.length) ? refs : []};
     }).sort((a,b)=>a.rank-b.rank);
-    return {day, days, rank_as_of:asOf, rows, limited:data.stopped === 'groq_http_429'};
+    return {day:value, days, sessions, rank_as_of:asOf, rows, limited:data.stopped === 'groq_http_429'};
   }
-  return {day:requested || null,days,rank_as_of:null,rows:[],limited:false};
+  return {day:requested || null,days,sessions,rank_as_of:null,rows:[],limited:false};
 }

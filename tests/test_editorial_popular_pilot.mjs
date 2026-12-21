@@ -63,3 +63,24 @@ test('rank keyword starts under the stock name after the rank and logo columns',
  const css=readFileSync('frontend/widgets/kr-popular/kr-popular.css','utf8');
  assert.match(css,/\.kr-popular__issue \{\s*grid-column: 3 \/ -1;/);
 });
+
+test('separate intraday sessions keep close report unchanged and reject wrong slot', async()=>{
+  const originalNow=Date.now;
+  Date.now=()=>Date.parse('2026-12-22T08:10:00Z');
+  try {
+  const reads=[];
+  const env={DATA_R2:{get:async key=>{
+    reads.push(key);
+    return {size:300,json:async()=>({mode:'private_admin_popular_summary',slot:'13',completed:true,rank_as_of:'2026-12-22T13:00:00+09:00',
+      rows:[{rank:1,name:'안랩',direction:'보합',status:'raw_response',reply:{kind:'news',headline_keyword:'새 계약',lines:['첫 문장','둘째 문장']},
+        selected_sources:[{title:'원문',url:'https://example.com/new'}]}]})};
+  }}};
+  const afternoon=await readPopularPilot(env,'2026-12-22@13');
+  assert.equal(afternoon.rows[0].keyword,'새 계약');
+  assert.equal(afternoon.day,'2026-12-22@13');
+  assert.equal(reads[0],'private/broadcast-popular/kr-popular-summary-2026-12-22-13.json');
+  assert.deepEqual((await readPopularPilot(env,'2026-12-22@11')).rows,[]);
+  assert.deepEqual((await readPopularPilot(env,'2026-12-22')).rows,[]);
+  assert.equal(await readPopularPilot(env,'2026-12-22@17'),null);
+  } finally { Date.now=originalNow; }
+});
