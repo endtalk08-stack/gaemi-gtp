@@ -405,15 +405,23 @@
     const dx = event.clientX - dragState.startX;
     const dy = event.clientY - dragState.startY;
     if (!dragState.dragging && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    const desktopBroadcastDrag = window.GaemiGTPPageMode === 'broadcast' && event.pointerType === 'mouse';
+    if (!dragState.dragging && desktopBroadcastDrag) {
+      // Keep pointerup in the broadcast document even over an embedded chart or
+      // when the source card is repainted. Hit testing still uses screen coordinates.
+      try { document.documentElement.setPointerCapture?.(event.pointerId); } catch (_) {}
+    }
     dragState.dragging = true;
     document.body.classList.add('gaemi-widget-dragging');
     event.preventDefault();
     const where = dropWhereAt(event.clientX, event.clientY);
     highlightDropZone(where);
-    if (window.GaemiGTPPageMode === 'broadcast' && event.pointerType === 'mouse') {
+    if (desktopBroadcastDrag) {
       const side = where === 'left' || where === 'right';
-      const node = side ? document.elementFromPoint?.(event.clientX, event.clientY)?.closest?.('[data-widget-drop-zone]') : null;
-      dragState.releaseTarget = node ? { node, where, x: event.clientX, y: event.clientY } : null;
+      const point = side ? document.elementFromPoint?.(event.clientX, event.clientY) : null;
+      const node = point?.closest?.('[data-widget-drop-zone]');
+      const beforeId = point?.closest?.('[data-central-widget-id]')?.dataset.centralWidgetId;
+      dragState.releaseTarget = node ? { node, where, beforeId, x: event.clientX, y: event.clientY } : null;
     }
   }
 
@@ -432,11 +440,15 @@
     if (current.dragging) {
       let where = dropWhereAt(event.clientX, event.clientY);
       const previous = current.releaseTarget;
+      let recoveredDrop = false;
       if (!where && previous?.node.isConnected && previous.node.classList.contains('is-widget-drop-target') &&
         Math.hypot(event.clientX - previous.x, event.clientY - previous.y) <= 16) {
         const rect = previous.node.getBoundingClientRect();
         if (event.clientX >= rect.left && event.clientX < rect.right &&
-          event.clientY >= rect.top && event.clientY < rect.bottom) where = previous.where;
+          event.clientY >= rect.top && event.clientY < rect.bottom) {
+          where = previous.where;
+          recoveredDrop = true;
+        }
       }
       if (where && (where !== 'left' || activeIds.includes(current.id))) {
         if (!activeIds.includes(current.id)) add(current.id);
@@ -447,7 +459,7 @@
           // visible card under the pointer instead of silently appending below it.
           const hovered = (!onNewsPage() || current.id === 'daily-chart')
             ? document.elementFromPoint?.(event.clientX, event.clientY)?.closest?.('[data-central-widget-id]') : null;
-          const beforeId = hovered?.dataset.centralWidgetId;
+          const beforeId = hovered?.dataset.centralWidgetId || (recoveredDrop ? previous.beforeId : undefined);
           if (beforeId !== current.id) moveWidget(current.id, where, { beforeId });
         }
       }
