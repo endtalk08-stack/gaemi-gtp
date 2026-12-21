@@ -105,7 +105,8 @@ class RunTest(unittest.TestCase):
         rows = job.read_state(self.state)["rows"]
         self.assertEqual({r["category"] for r in rows}, {"기술적"})
         self.assertTrue(rows[0]["title"].startswith("장전 개미 인기종목 앤트로픽의 일봉 기술적 신호는 스트롱 바이다."))
-        self.assertEqual(rows[0]["keyword"], "장전 스트롱 바이")
+        self.assertNotIn("keyword", rows[0])
+        self.assertEqual(rows[0]["issues"], ["기술적 신호 스트롱 바이"])
         self.assertEqual(rows[1]["tickers"], ["NVDA"])
         self.assertEqual({r["source"] for r in rows}, {"개미지티피"})
 
@@ -120,12 +121,25 @@ class RunTest(unittest.TestCase):
         self.assertEqual(r["new"], 1)
         self.assertEqual(r["errors"], ["ANT:tv_http_500"])
 
-    def test_handed_to_ownnews_once(self):
+    def test_handed_to_ownnews_once_with_five_real_minutes_between_articles(self):
         job.run(SLOT, state_path=self.state, tv=FakeTV(), stocks=STOCKS)
         cal = {}
-        later = SLOT + dt.timedelta(minutes=1)
-        self.assertEqual(len(job.rows_to_publish(cal, later, state_path=self.state)), 2)
-        self.assertEqual(job.rows_to_publish(cal, later, state_path=self.state), [])
+        at = lambda minutes: SLOT + dt.timedelta(minutes=minutes)
+        self.assertEqual(job.rows_to_publish(cal, at(-1), state_path=self.state), [])
+        first = job.rows_to_publish(cal, at(1), state_path=self.state)
+        self.assertEqual([row["tickers"][0] for row in first], ["ANT"])
+        self.assertEqual(first[0]["published_at"], at(1).isoformat())
+        self.assertEqual(job.rows_to_publish(cal, at(5), state_path=self.state), [])
+        second = job.rows_to_publish(cal, at(6), state_path=self.state)
+        self.assertEqual([row["tickers"][0] for row in second], ["NVDA"])
+        self.assertEqual(job.rows_to_publish(cal, at(20), state_path=self.state), [])
+
+    def test_delayed_handoff_never_dumps_queue_or_releases_after_open(self):
+        job.run(SLOT, state_path=self.state, tv=FakeTV(), stocks=STOCKS)
+        cal = {}
+        first = job.rows_to_publish(cal, SLOT + dt.timedelta(minutes=26), state_path=self.state)
+        self.assertEqual(len(first), 1)
+        self.assertEqual(job.rows_to_publish(cal, SLOT + dt.timedelta(minutes=31), state_path=self.state), [])
 
     def test_switch_off_makes_no_request(self):
         original_on, original_run = job.TA_PREMARKET_ON, job.run
