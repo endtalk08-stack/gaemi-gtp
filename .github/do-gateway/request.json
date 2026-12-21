@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/check_legacy_why_moved_20261221.py","request_id":"legacy-stock-why-20261221","timeout":60}
