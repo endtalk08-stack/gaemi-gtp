@@ -1232,7 +1232,7 @@ test('전체 shows 개미지티피 articles and no design-file sample news', asy
 test('own article byline uses the requested display name without changing source or original link', async (t) => {
   const { w, root } = await widget(t);
   const url = 'https://example.com/source';
-  const own = { id: 'gaemae-own', title: '신제품 발표', category: '제품',
+  const own = { id: 'gaemae-own', title: '신제품 발표', category: '움직임',
     source: '개미지티피', published_at: new Date().toISOString(), url };
   w.GaemiGTPNewsWidget.setItems([own]);
   root.querySelector('[data-gnw-open="gaemae-own"]').click();
