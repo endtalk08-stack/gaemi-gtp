@@ -38,7 +38,7 @@
   };
   // 관련 시장 names (set by the server) -> the symbol each row will track.
   const MARKET_SYMBOLS = {'나스닥100':'QQQ','S&P500':'SPY','미 국채':'US10Y','달러':'DXY','WTI 유가':'WTI','금':'GOLD',
-    '천연가스':'NG','필라델피아 반도체':'SOXX','비트코인':'BTC'};
+    '천연가스':'NG','필라델피아 반도체':'SOXX','비트코인':'BTC','코스피':'KOSPI','코스닥':'KOSDAQ'};
   const OWN_MAIN = ['ETF'];   // ETF + 비트코인 news: 대분류 업종 (no 소분류)
   // FinancialJuice wire news is 대분류 속보 only, whatever label it carries (owner 2026-12-06).
   const mainOf = item => item?.editorial_manual && ['속보','시장','업종','테마','종목'].includes(item.category)

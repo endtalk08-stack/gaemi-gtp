@@ -11,7 +11,7 @@
   function loadMarket() {
     if (marketAt && Date.now() - marketAt < TTL) return marketPending || Promise.resolve();
     marketAt = Date.now();
-    marketPending = fetch('/news/ai/us/market', { cache: 'no-store' })
+    marketPending = fetch('/news/ai/us/market?include=kr', { cache: 'no-store' })
       .then(response => (response.ok ? response.json() : null))
       .then(data => {
         if (data?.ok === true && Array.isArray(data.items)) {

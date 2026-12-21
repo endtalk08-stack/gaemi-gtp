@@ -75,3 +75,27 @@ test('expired market news is never served', async () => {
   const result = await (await onRequestGet({ env: env(data) })).json();
   assert.equal(result.items.length, 1);
 });
+
+test('domestic opt-in adds fresh index articles without overwriting the US feed', async () => {
+  const stamp = new Date().toISOString();
+  const item = asset => ({ asset, status: 'ok', headline: '외국인 매수로 상승',
+    keywords: ['외국인 매수로 상승'], lines: ['지수는 외국인 매수로 상승했다.', '대형주 매수가 이어졌다.'],
+    generated_at: stamp, sources: [{ url: 'https://secret.example' }] });
+  const keys = [];
+  let kr = [item('kospi'), item('kosdaq'), item('gold')];
+  const binding = { DATA_R2: { get: async key => {
+    keys.push(key);
+    if (key === 'news/ai/us/MARKET.json') return { json: async () => ({ ok: true, items: [item('nasdaq')] }) };
+    if (key === 'news/ai/us/KRMARKET.json') return { json: async () => ({ ok: true, items: kr }) };
+    return null;
+  } } };
+  const us = await (await onRequestGet({ env: binding })).json();
+  assert.deepEqual(us.items.map(row => row.asset), ['nasdaq']);
+  assert.equal(keys.includes('news/ai/us/KRMARKET.json'), false);
+  const context = { env: binding, request: new Request('https://gaemigtp.example/news/ai/us/market?include=kr') };
+  const combined = await (await onRequestGet(context)).json();
+  assert.deepEqual(combined.items.map(row => row.asset), ['nasdaq', 'kospi', 'kosdaq']);
+  assert.equal('sources' in combined.items[1], false);
+  kr = [];
+  assert.deepEqual((await (await onRequestGet(context)).json()).items.map(row => row.asset), ['nasdaq']);
+});

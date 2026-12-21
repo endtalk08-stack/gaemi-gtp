@@ -37,6 +37,14 @@ PACE_SECONDS = 180         # 3 minutes between assets (Groq 8k tokens/min; owner
 # name and symbol are what the AI is told ("대상: 이름 (기호)"), like "종목: 이름 (심볼)".
 # naver_words: an article title must contain one of these (like the stock name check).
 ASSETS = {
+    "kospi": {"name": "코스피", "symbol": "KOSPI", "quote": ("tv", "KRX:KOSPI"),
+              "naver_queries": ["코스피 마감", "코스피"],
+              "naver_words": re.compile(r"코스피(?!\s*200)|유가증권시장|\bKOSPI\b(?!\s*200)", re.I),
+              "market": "KR"},
+    "kosdaq": {"name": "코스닥", "symbol": "KOSDAQ", "quote": ("tv", "KRX:KOSDAQ"),
+               "naver_queries": ["코스닥 마감", "코스닥"],
+               "naver_words": re.compile(r"코스닥(?!\s*150)|\bKOSDAQ\b(?!\s*150)", re.I),
+               "market": "KR"},
     "nasdaq": {"name": "나스닥", "symbol": "IXIC", "quote": ("tv", "NASDAQ:IXIC"),
               "naver_queries": ["뉴욕증시", "뉴욕증시 마감", "나스닥"],
               "naver_words": re.compile("나스닥|뉴욕증시|뉴욕 증시|미 증시|미국 증시|월가|3대 지수", re.I)},
@@ -170,7 +178,7 @@ SKIP = {
     "us10y": re.compile("국고채|국채선물|한국 국채|비트코인|코인", re.I),
     "gold": re.compile("비트코인|코인|돌반지\\s?이벤트", re.I),
 }
-NEEDS_MOVE = {"nasdaq", "sp500", "dow", "sox", "btc"}
+NEEDS_MOVE = {"nasdaq", "sp500", "dow", "sox", "btc", "kospi", "kosdaq"}
 # The daily market-wrap articles ("[뉴욕유가] ...", "[국제유가] ...", "뉴욕증시 마감") explain the move: they come first.
 WRAP_TITLE = re.compile("^\\s*\\[(?:뉴욕|국제|해외|미국|美)[^\\]]{0,12}\\]|뉴욕\\s?(?:증시|채권|환시|유가)[^\\n]{0,12}(?:마감|종합|상보)|마감\\s?시황|해외\\s?시황", re.I)
 
@@ -214,7 +222,7 @@ def collect_asset(asset_id, *, search=None, read_stored=read_stored_market_news,
     items = merge_news(stored, fresh, now)
     if not items:
         return 0
-    (upload or upload_json)({"ok": True, "source": "naver", "market": "US", "asset": asset_id,
+    (upload or upload_json)({"ok": True, "source": "naver", "market": ASSETS[asset_id].get("market", "US"), "asset": asset_id,
                              "name": ASSETS[asset_id]["name"], "generated_at": now.isoformat(),
                              "count": len(items), "items": items}, market_news_key(asset_id))
     return len(items)
@@ -251,7 +259,9 @@ def select_naver(asset_id, raw, now):
         rows.append({"title": title, "url": url, "description": str(article.get("description") or ""),
                      "source": "네이버", "_published": stamp})
     # Market-wrap articles first, then the newest (nothing else decides the order).
-    rows.sort(key=lambda r: (bool(WRAP_TITLE.search(r["title"])), r["_published"]), reverse=True)
+    is_kr = ASSETS[asset_id].get("market") == "KR"
+    rows.sort(key=lambda r: (bool(WRAP_TITLE.search(r["title"]) or (is_kr and "마감" in r["title"])),
+                             r["_published"]), reverse=True)
     return rows[:NAVER_MAX], None
 
 
@@ -519,7 +529,7 @@ def main():
     if app_root not in sys.path:
         sys.path.insert(0, app_root)
     args = sys.argv[1:]
-    asset_ids = [a for a in args if a in ASSETS] or list(DEFAULT_ASSETS)
+    asset_ids = [a for a in args if a in DEFAULT_ASSETS] or list(DEFAULT_ASSETS)
     if "--collect" in args:
         collect(asset_ids)
         return 0
