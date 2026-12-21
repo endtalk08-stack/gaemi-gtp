@@ -20,12 +20,12 @@ KST = ZoneInfo("Asia/Seoul")
 MODEL = "openai/gpt-oss-120b"
 RANK_KEY = "private/broadcast-popular/kr.json"
 BASE_KEY = "private/broadcast-popular/kr-why-multi-source-all10-20261221.json"
-PREVIEW_KEY = "private/broadcast-popular/kr-why-keywords-alpaca-style-20261221.json"
+PREVIEW_KEY = "private/broadcast-popular/kr-why-alpaca-six-sources-20261221.json"
 ETF = re.compile(r"^(?:KODEX|TIGER|ACE|RISE|SOL|PLUS|HANARO|KIWOOM|1Q|WON|TIME|KoAct|FOCUS|마이티|파워|히어로즈|에셋플러스|트러스톤)\s|ETF|ETN|인버스|레버리지", re.I)
 UP = re.compile(r"상승|급등|올랐|반등|강세|상한가")
 DOWN = re.compile(r"하락|급락|내렸|약세|하한가|떨어")
 SIGNAL_ONLY = re.compile(r"^(?:\[[^\]]+\]\s*)?(?:주가\s*)?(?:강세|약세|상승|하락|급등|급락|상한가|하한가|신고가)[.!?]?$")
-PROMPT = """관련 기사들을 함께 읽고 이 종목이 오늘 왜 올랐거나 하락했는지 뉴스 기사체로 두 문장 써. 답에 쓴 기사 번호를 source_ids에 모두 적어. 설명할 근거가 없으면 skip이라고 알려줘. JSON으로 답하고 키워드와 본문은 headline_keyword와 lines에 넣어."""
+PROMPT = """관련 기사들을 함께 읽고 이 종목이 오늘 왜 올랐거나 하락했는지 뉴스 기사체로 두 문장 써. 답에 쓴 기사 번호를 source_ids에 모두 적어. 설명할 근거가 없으면 skip이라고 알려줘. JSON으로 답하고 키워드와 본문은 headline_keyword와 lines에 넣어. headline_keyword에는 종목이 움직인 구체적인 이유를 2~4어절로 써. 가능성·전망·검토·예정·지연·취소처럼 사건 상태를 유지해. 종목명이나 등락률, ‘주가 상승·하락’은 반복하지 마. 예: HBM 점유율 확대 전망, 실적 우려 선반영, 창원 생산시설 증설. 이유가 없으면 키워드는 비워."""
 
 KEYWORD_PROMPT = """본문에서 이 종목이 움직인 구체적인 이유를 쉽고 2~4어절로 표현해. 가능성·검토·예정·지연·취소 등 사건 상태는 그대로 유지해. 호재·악재처럼 추상적인 표현만 쓰지 마. 종목명, 등락률, ‘주가 상승·하락’은 반복하지 마. 예: AWS 클라우드 협력, AI 앱스토어 검토, 금리 인상 가능성, 합병 협상 종료. 길이 때문에 생성을 포기하지 마. 이유가 없으면 빈 문자열로 답해. JSON 형식: {"headline_keyword":"키워드"}."""
 
@@ -71,7 +71,7 @@ def collect_existing(name, now, fetch, normalise, merge):
 
 
 def sources(rows, now):
-    """Newest five from the recent pool; no new title, event-word or 08:00 filters."""
+    """Newest six from the recent pool; no new title, event-word or 08:00 filters."""
     since = now - dt.timedelta(hours=24)
     valid = []
     for row in rows:
@@ -90,7 +90,7 @@ def sources(rows, now):
         seen.add(url)
         result.append({"id":len(result)+1, "title":title, "body":desc[:1200],
                        "at":when.isoformat(timespec="seconds"), "kind":"보도", "url":url})
-        if len(result) == 5:
+        if len(result) == 6:
             break
     return result
 
@@ -154,6 +154,8 @@ def call_groq(stock, articles, *, keyword_only=False):
         raise RuntimeError("groq_key_missing")
     context = {"name": stock["name"], **({"ticker":"000660","share_class":"보통주"} if stock["name"] == "SK하이닉스" else {}), "direction": stock["direction"],
                "sources": [{k:v for k,v in a.items() if k not in ("url","body_enriched")} for a in articles]}
+    if requires_preferred_match(stock):
+        context.update(ticker="005935", share_class="우선주")
     if keyword_only:
         context = {"name": stock["name"], "lines":stock["reply"]["lines"]}
     payload = {"model": MODEL, "temperature": 0.2, "reasoning_effort": "low", "max_completion_tokens": 900,
@@ -175,12 +177,12 @@ def call_groq(stock, articles, *, keyword_only=False):
         "remaining_requests":int(remaining) if remaining.isdecimal() else None}
 
 
-def run(data, now, collect, groq=call_groq, *, enrich=lambda rows: rows, save=lambda data: None):
-    observed, ranked = rank10(data, now)
+def run(data, now, collect, groq=call_groq, *, enrich=lambda rows: rows, save=lambda data: None, pinned=None):
+    observed, ranked = pinned if pinned is not None else rank10(data, now)
     rows = [{"rank":stock["rank"],"name":stock["name"],"direction":stock["direction"],"status":"waiting"} for stock in ranked]
     calls, previous, stopped = 0, None, None
     def checkpoint(done=False):
-        data = {"mode":"private_multi_source_all10","completed":done,"started_at":now.isoformat(),
+        data = {"mode":"private_six_source_all10","completed":done,"started_at":now.isoformat(),
                 "updated_at":dt.datetime.now(KST).isoformat(),"rank_as_of":observed.isoformat(),
                 "calls":calls,"stopped":stopped,"rows":rows}
         save(data)
@@ -300,13 +302,18 @@ def main():
     try:
         storage_environment()
         now = dt.datetime.now(KST)
-        data = read_r2_json(RANK_KEY)
-        rank10(data, now)
+        data = read_r2_json(BASE_KEY)
+        if (data.get("started_at") != "2026-12-21T14:39:57.569696+09:00" or data.get("completed") is not True):
+            raise ValueError("unexpected_test_snapshot")
+        ranked = [{k:row[k] for k in ("rank","name","direction")} for row in data["rows"]]
+        if [row["rank"] for row in ranked] != list(range(1, 11)):
+            raise ValueError("unexpected_test_ranks")
+        pinned = (stamp(data["rank_as_of"]), ranked)
         def collect(stock, mark):
             return collect_existing(stock["name"], mark, fetch_stock_news, news_item, merge_news)
         def enrich(papers):
             # The market-close worker also uses this bounded source reader. Do
-            # not resolve more than five articles or any links in article text.
+            # not resolve more than six articles or any links in article text.
             news = [paper for paper in papers if paper["kind"] == "보도"]
             try:
                 details = read_selected_article_details(news, limit=len(news), with_sources=True, skip_links=True) if news else []
@@ -318,7 +325,7 @@ def main():
             except Exception:
                 pass
             return papers
-        out = run(data, now, collect, enrich=enrich, save=private_upload)
+        out = run(data, now, collect, enrich=enrich, save=private_upload, pinned=pinned)
         summary = {"stored":True,"rank_as_of":out["rank_as_of"],"calls":out["calls"],"completed":out["completed"]}
     except Exception as exc:
         summary = {"stored":False,"error":type(exc).__name__}
@@ -380,6 +387,6 @@ def keyword_test():
 if __name__ == "__main__":
     preferred_match_self_test()
     if "--check-share-class" not in sys.argv:
-        raise SystemExit(keyword_test())
+        raise SystemExit(main())
 
 
