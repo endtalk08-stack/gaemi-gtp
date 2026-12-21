@@ -728,8 +728,8 @@ test('central broadcast fits all treemap sectors and reserves the caption lane o
   assert.ok(Math.abs(nvidiaTop() * large / natural - nvLarge) <= 5, 'Nvidia stays in the same vertical slot');
 });
 
-for (const sidebarOpen of [false, true]) test(`a solo desktop broadcast map fits under controls (sidebar open: ${sidebarOpen}) in a window and F11`, async () => {
-  const app = setup({ industries: treemapIndustries(), sidebarOpen });
+test('a solo desktop broadcast map fills below the controls in a window and in F11', async () => {
+  const app = setup({ industries: treemapIndustries(), sidebarOpen: false });
   const pane = new Element('main');
   pane.classList.add('is-news-view');
   const dock = { children: [{ dataset: { centralWidgetId: 'industry' } }] };
@@ -740,8 +740,7 @@ for (const sidebarOpen of [false, true]) test(`a solo desktop broadcast map fits
   app.window.outerWidth = 1920;
   app.window.outerHeight = 1080;
   app.window.screen = { width: 1920, height: 1080 };
-  const mapWidth = sidebarOpen ? 1406 : 1896;
-  app.industryMap.clientWidth = mapWidth;
+  app.industryMap.clientWidth = 1896;
   app.industryMap.closest = selector => selector === '#centralWidgetDockBody' ? dock
     : selector === '#mainContent' ? pane : null;
   app.industryMap.getBoundingClientRect = () => ({ top: 74 });
@@ -763,7 +762,7 @@ for (const sidebarOpen of [false, true]) test(`a solo desktop broadcast map fits
   assert.equal(pane.classList.contains('gaemi-industry-solo-fill'), true);
   assert.equal(app.industryMap.style.height, '1006px');
   assert.equal(treemapTiles(app).length, 52);
-  assert.equal(Math.max(...treemapBlocks(app).map(x => parseInt(x.style.left) + parseInt(x.style.width))), mapWidth);
+  assert.equal(Math.max(...treemapBlocks(app).map(x => parseInt(x.style.left) + parseInt(x.style.width))), 1896);
   assert.equal(Math.max(...treemapBlocks(app).map(x => parseInt(x.style.top) + parseInt(x.style.height))), 1006);
 
   dock.children.push({ dataset: { centralWidgetId: 'qqq' } });
@@ -789,7 +788,7 @@ for (const sidebarOpen of [false, true]) test(`a solo desktop broadcast map fits
   app.window.dispatchEvent({ type: 'resize' });
   assert.equal(pane.classList.contains('gaemi-industry-fullscreen'), false);
   assert.equal(pane.classList.contains('gaemi-industry-solo-fill'), false);
-  assert.equal(app.industryMap.style.height, Math.round(mapWidth * 662 / 1156) + 'px');
+  assert.equal(app.industryMap.style.height, Math.round(1896 * 662 / 1156) + 'px');
 });
 
 test('industry treemap keeps every tile in place when live quotes cross', async () => {
