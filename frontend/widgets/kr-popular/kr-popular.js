@@ -17,6 +17,9 @@
     hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   });
   let generation = 0, active, timer, abort, last, mountVisible = false;
+  // Restore only the widget placement; start folded on each page load.
+  let folded = !preview;
+  const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => sync()) : null;
   function label(cls, str) {
     const node = document.createElement('span');
     node.className = cls;
@@ -104,21 +107,27 @@
     message.hidden = !notice || active.classList.contains('is-folded');
   }
   async function load(myGeneration, signal) {
-    if (myGeneration !== generation || signal.aborted || !visible(active)) return;
+    if (myGeneration !== generation || signal.aborted || folded || !visible(active)) return;
+    const request = new AbortController();
+    const cancel = () => request.abort();
+    signal.addEventListener('abort', cancel, { once: true });
+    const deadline = setTimeout(cancel, 8_000);
     try {
       const selected = markets[market];
       if (!preview && market === 'us') { paint(null, false); return; }
-      if (active.classList.contains('is-folded')) return;
       const url = preview ? '/widgets/kr-popular/' + selected.sample : selected.endpoint;
-      const res = await fetch(url, { signal, cache: 'no-store' });
+      const res = await fetch(url, { signal: request.signal, cache: 'no-store' });
       const json = res.ok ? await res.json() : null;
       if (!json?.ok || (!preview && json.market !== market) || !Array.isArray(json.items) || !json.items.length) throw Error('unavailable');
-      if (myGeneration !== generation || signal.aborted) return;
+      if (myGeneration !== generation || signal.aborted || request.signal.aborted) return;
       last = json;
       paint(last, json.stale === true);
       if (!preview && market === 'kr') void window.GaemiGTPUsMacroNews?.load?.();
     } catch {
       if (myGeneration === generation && !signal.aborted) paint(last, true);
+    } finally {
+      clearTimeout(deadline);
+      signal.removeEventListener('abort', cancel);
     }
   }
   function showMarketMenu(open, focusToggle = false) {
@@ -129,10 +138,24 @@
     toggle.setAttribute('aria-expanded', String(open));
     if (focusToggle) toggle.focus();
   }
+  function applyFold(widget) {
+    const toggle = widget.querySelector('[data-kr-popular-toggle]');
+    widget.classList.toggle('is-folded', folded);
+    toggle.setAttribute('aria-expanded', String(!folded));
+    toggle.setAttribute('aria-label', '개미인기종목 ' + (folded ? '펼치기' : '접기'));
+    toggle.title = folded ? '펼치기' : '접기';
+    widget.querySelector('.kr-popular__rows').hidden = folded;
+    const message = widget.querySelector('.kr-popular__message');
+    message.hidden = folded || !message.textContent;
+  }
   function sync(force = false) {
     const next = document.querySelector(mountSelector);
     const nextVisible = visible(next);
-    if (force !== true && next === active && ((timer && mountVisible === nextVisible) || !next || document.hidden)) return;
+    if (force !== true && next === active && mountVisible === nextVisible) return;
+    if (next !== active) {
+      resize?.disconnect();
+      if (next) resize?.observe(next);
+    }
     mountVisible = nextVisible;
     generation++;
     clearInterval(timer);
@@ -170,20 +193,14 @@
         window.GaemiGTPWidgetDock?.remove?.('kr-popular');
       });
       active.querySelector('[data-kr-popular-toggle]').addEventListener('click', event => {
-        const toggle = event.currentTarget;
-        const widget = toggle.closest('[data-kr-popular-target]');
-        const folded = widget.classList.toggle('is-folded');
-        toggle.setAttribute('aria-expanded', String(!folded));
-        toggle.setAttribute('aria-label', '개미인기종목 ' + (folded ? '펼치기' : '접기'));
-        toggle.title = folded ? '펼치기' : '접기';
-        widget.querySelector('.kr-popular__rows').hidden = folded;
-        const msg = widget.querySelector('.kr-popular__message');
-        msg.hidden = folded || !msg.textContent;
-        if (!folded) sync(true);
+        folded = !folded;
+        applyFold(event.currentTarget.closest(mountSelector));
+        sync(true);
       });
+      applyFold(active);
       paint(last, false);
     }
-    if (document.hidden) return;
+    if (folded || !nextVisible) return;
     abort = new AbortController();
     const current = generation;
     const signal = abort.signal;
@@ -203,14 +220,7 @@
   window.addEventListener('gaemi:us-news-ai', refreshVisibleKeywords);
   window.addEventListener('gaemi:widget-change', sync);
   window.addEventListener('gaemi:widget-placement', sync);
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && timer) {
-      generation++;
-      clearInterval(timer);
-      timer = 0;
-      abort?.abort();
-    } else sync();
-  });
+  document.addEventListener('visibilitychange', sync);
   function boot() {
     if (preview && window.GaemiGTPPageMode === 'broadcast') {
       // Workspace startup restores the old surface at DOM ready. Preview only:

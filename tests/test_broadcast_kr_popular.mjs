@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { serveKoreanPopularity } from '../functions/broadcast-data/popular/kr.js';
 
 const req = () => new Request('https://gaemigtp-main.pages.dev/broadcast-data/popular/kr');
@@ -54,4 +55,71 @@ test('ranking title puts the selected market after 인기순위',()=>{
   const card=readFileSync('frontend/widgets/kr-popular/kr-popular.js','utf8');
   assert.match(card,/data-kr-popular-title>인기순위 국내/);
   assert.match(card,/textContent = '인기순위 ' \+ markets\[market\]\.label/);
+});
+
+test('popularity starts folded on reload and fetches as soon as the panel can be seen', async()=>{
+  const source=readFileSync('frontend/widgets/kr-popular/kr-popular.js','utf8');
+  function mount(){
+    const els=new Map(), classes=new Set(), requests=[], events=new Map(), intervals=new Set();
+    let showing=false, mounted=false, resized, appliedTimeout;
+    const element=()=>({
+      children:[],dataset:{},classList:{add(){}},textContent:'',
+      setAttribute(key,value){this[key]=value;}, addEventListener(key,fn){this[key]=fn;},
+      replaceChildren(){this.children=[];}, append(...nodes){this.children.push(...nodes);},
+      closest(){return widget;},
+    });
+    const widget={
+      isConnected:true,getClientRects:()=>showing?[{}]:[],
+      classList:{contains:c=>classes.has(c),toggle(c,on){if(on)classes.add(c);else classes.delete(c);}},
+      set innerHTML(_){mounted=true;},
+      querySelector(sel){if(!mounted)return null;if(!els.has(sel))els.set(sel,element());return els.get(sel);},
+      querySelectorAll:()=>[],
+    };
+    const document={readyState:'complete',hidden:false,querySelector:()=>widget,createElement:element,addEventListener(){}};
+    const window={addEventListener:(name,fn)=>events.set(name,fn)};
+    runInNewContext(source,{document,window,URLSearchParams,AbortController,localStorage:{getItem:()=>null},
+      location:{hostname:'gaemigtp-main.pages.dev',search:''},ResizeObserver:class{
+        constructor(fn){ resized=fn; } observe(){} disconnect(){}
+      },setTimeout(fn){appliedTimeout=fn;return 1;},clearTimeout(){appliedTimeout=null;},
+      setInterval(fn){intervals.add(fn);return fn;},clearInterval:fn=>intervals.delete(fn),
+      fetch(url,{signal}){
+        return new Promise((resolve,reject)=>{
+          signal.addEventListener('abort',()=>reject(new Error('aborted')),{once:true});
+          requests.push({url,signal,resolve});
+        });
+      },
+    });
+    const toggle=widget.querySelector('[data-kr-popular-toggle]');
+    return {requests,intervals,toggle,rows:widget.querySelector('.kr-popular__rows'),
+      message:widget.querySelector('.kr-popular__message'),
+      show(){showing=true;resized();},click(){toggle.click({currentTarget:toggle});},
+      timeout(){appliedTimeout();}};
+  }
+  const first=mount();
+  assert.equal(first.toggle['aria-expanded'],'false');
+  assert.equal(first.message.hidden,true);
+  assert.equal(first.rows.hidden,true);
+  assert.equal(first.intervals.size,0);
+  first.show();
+  assert.equal(first.requests.length,0);
+  first.click();
+  assert.equal(first.requests.length,1);
+  assert.equal(first.requests[0].url,'/broadcast-data/popular/kr');
+  first.requests[0].resolve({ok:true,json:async()=>({ok:true,market:'kr',items:[{rank:1,name:'안랩',change_pct:2}]})});
+  await new Promise(setImmediate);
+  assert.equal(first.rows.children.length,1);
+  assert.equal(first.message.hidden,true);
+  first.click();
+  assert.equal(first.intervals.size,0);
+  const reloaded=mount();
+  reloaded.click();
+  assert.equal(reloaded.requests.length,0);
+  reloaded.show();
+  assert.equal(reloaded.requests.length,1);
+  reloaded.timeout();
+  await new Promise(setImmediate);
+  assert.equal(reloaded.requests[0].signal.aborted,true);
+  assert.match(reloaded.message.textContent,/아직 키움/);
+  reloaded.click();
+  assert.equal(reloaded.message.hidden,true);
 });
