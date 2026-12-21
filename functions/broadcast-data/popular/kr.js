@@ -17,7 +17,7 @@ export async function serveKoreanPopularity({ request, env }, authorize = author
     const asOf = Date.parse(data.rank_as_of);
     if (data.ok !== true || data.market !== 'kr' || data.window !== '1m' ||
         !Number.isFinite(asOf) || asOf > now + 60000 || now - asOf > 7 * 86400000 ||
-        !Array.isArray(data.items) || data.items.length !== 10) return reply({ ok: false }, 503);
+        !Array.isArray(data.items) || data.items.length < 10 || data.items.length > 20) return reply({ ok: false }, 503);
     const items = data.items.map((x, i) => {
       if (!x || x.rank !== i + 1 || typeof x.name !== 'string' || !x.name.trim() ||
           x.name.length > 80 || !Number.isFinite(x.change_pct)) throw Error('invalid_row');
