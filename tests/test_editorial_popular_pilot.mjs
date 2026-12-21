@@ -44,8 +44,8 @@ test('public popularity batch has only reviewed article fields, source links and
   }
   assert.equal(krPopularPublished(at+86400000).length,0);
 });
-test('public popularity articles are opted in from news or editorial, never broadcast',()=>{
+test('approved popularity articles are available to both news and the live broadcast',()=>{
   const loader=readFileSync('frontend/widgets/news/us-macro-news.js','utf8');
-  assert.match(loader,/PageMode === 'news' \|\| document\.documentElement\.dataset\.workspaceKind === 'editorial'/);
+  assert.match(loader,/\['news','broadcast'\]\.includes\(window\.GaemiGTPPageMode\)/);
   assert.match(loader,/\?include=kr-popular' : '\/news\/macro\/us'/);
 });
