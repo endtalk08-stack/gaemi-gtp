@@ -604,19 +604,6 @@
         ? list.closest?.('#mainContent') : null;
     };
     let industryTreemapHasData = false;
-    const fullscreenDisplay = window.matchMedia?.('(display-mode: fullscreen)');
-    const desktopFullscreen = (list) => {
-      if (window.innerWidth < 1024) return false;
-      // An unrelated fullscreen video must not make the broadcast take over.
-      if (document.fullscreenElement) return document.fullscreenElement.contains(list);
-      if (fullscreenDisplay?.matches) return true;
-      // Browser F11 can leave document.fullscreenElement empty. Require both a
-      // screen-sized window and viewport with no browser chrome as a fallback.
-      const { screen, innerWidth, innerHeight, outerWidth, outerHeight } = window;
-      return screen?.width > 0 && screen?.height > 0 &&
-        Math.abs(screen.width - outerWidth) <= 4 && Math.abs(screen.height - outerHeight) <= 4 &&
-        Math.abs(outerWidth - innerWidth) <= 4 && Math.abs(outerHeight - innerHeight) <= 4;
-    };
     const isSoloBroadcastTreemap = (list, pane) => {
       const dockBody = list.closest?.('#centralWidgetDockBody');
       const sidebarsOpen = ['left-home-open', 'left-market-open', 'left-context-open', 'left-plugin-open', 'right-panel-open']
@@ -630,8 +617,6 @@
       const pane = broadcastTreemapPane(list);
       const main = document.getElementById('mainContent') || pane;
       const solo = isSoloBroadcastTreemap(list, pane);
-      const fullscreen = solo && desktopFullscreen(list);
-      main?.classList?.toggle('gaemi-industry-fullscreen', fullscreen);
       const width = Math.round(list.clientWidth || 0);
       const normalHeight = Math.round(width * TREEMAP_ASPECT);
       const viewport = Math.min(window.innerHeight || 0, window.visualViewport?.height || Infinity);
@@ -640,15 +625,13 @@
       const hasBounds = viewport > 0 && Number.isFinite(top) && Number.isFinite(paneBox?.bottom);
       const available = hasBounds
         ? Math.floor(Math.min(viewport, paneBox.bottom) - Math.max(top, paneBox.top || 0)) : 0;
-      const windowed = solo && !fullscreen && !document.fullscreenElement &&
+      // F11 changes the viewport, not the page layout. Keep all broadcast controls
+      // in their usual position and give the map only the space below them.
+      const fullscreenElement = document.fullscreenElement;
+      const fillsBelowControls = solo && (!fullscreenElement || fullscreenElement.contains(pane)) &&
         width >= TREEMAP_MIN_WIDTH && available >= 180;
-      main?.classList?.toggle('gaemi-industry-windowed-fill', windowed);
-      if (windowed) return { width, height: available };
-      if (fullscreen && width >= TREEMAP_MIN_WIDTH && viewport > 0) {
-        // Record edge to edge. Any live caption paints over the map; it never
-        // takes layout height, so the map stays fixed when the caption appears.
-        return { width, height: Math.floor(viewport) };
-      }
+      main?.classList?.toggle('gaemi-industry-solo-fill', fillsBelowControls);
+      if (fillsBelowControls) return { width, height: available };
       if (!pane || width < TREEMAP_MIN_WIDTH) return { width, height: normalHeight };
       if (!hasBounds) return { width, height: normalHeight };
       const usable = available - 10;
@@ -683,7 +666,6 @@
       window.addEventListener('resize', resize);
       window.visualViewport?.addEventListener?.('resize', resize);
       document.addEventListener('fullscreenchange', resize);
-      fullscreenDisplay?.addEventListener?.('change', resize);
       window.addEventListener('gaemi:widget-change', resize);
       window.addEventListener('gaemi:widget-placement', resize);
     };
