@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/kr_popular_full10_test.py","target":"backend/kr_popular_full10_test.py"}
+{"operation":"run","path":"ops/do-gateway/check_kr_popular_ahn_multi_reason_keyword.py","request_id":"kr-ahn-keyword-multi-20261221","timeout":60}
