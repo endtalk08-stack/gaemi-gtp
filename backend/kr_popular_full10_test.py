@@ -153,11 +153,31 @@ def call_groq(stock, articles):
 
 
 def run(data, now, collect, groq=call_groq, *, wait=time.sleep, tick=time.monotonic,
-        clock=lambda: dt.datetime.now(KST), enrich=lambda a: a, save=lambda obj: None):
+        clock=lambda: dt.datetime.now(KST), enrich=lambda a: a, save=lambda obj: None,
+        resume=None, gap=300):
     """Freeze the ranked ten and test them in order. A quota error stops the run."""
-    observed, ranked = rank10(data, now)
-    rows = [{"rank":s["rank"],"name":s["name"],"direction":s["direction"],"status":"waiting"} for s in ranked]
+    pending = {"waiting", "waiting_for_five_minute_spacing", "waiting_for_quick_test_spacing"}
     calls, last_call, stopped = 0, None, None
+    if resume is None:
+        observed, ranked = rank10(data, now)
+        rows = [{"rank":s["rank"],"name":s["name"],"direction":s["direction"],"status":"waiting"} for s in ranked]
+    else:
+        rows = resume["rows"]
+        if (resume.get("mode") != "private_full_top10"
+                or [r.get("rank") for r in rows] != list(range(1,11))
+                or any(r.get("called_at") and r.get("status") in pending for r in rows)):
+            raise ValueError("unsafe_resume")
+        observed, now = stamp(resume["rank_as_of"]), stamp(resume["started_at"])
+        calls = int(resume["model_calls"])
+        timestamps = [stamp(r["called_at"]) for r in rows if r.get("called_at")]
+        if calls != len(timestamps) or not 0 <= calls <= 10:
+            raise ValueError("invalid_call_checkpoint")
+        if resume.get("completed"):
+            return resume
+        stopped = resume.get("stopped")
+        ranked = [{k:r[k] for k in ("rank","name","direction")} for r in rows]
+        if timestamps:
+            last_call = tick() - max(0,(clock()-max(timestamps)).total_seconds())
     def report(done=False):
         obj = {"ok":True,"mode":"private_full_top10","completed":done,"rank_as_of":observed.isoformat(),
                "started_at":now.isoformat(),"updated_at":clock().isoformat(),"collector":"legacy_fetch_stock_news_kr",
@@ -167,6 +187,8 @@ def run(data, now, collect, groq=call_groq, *, wait=time.sleep, tick=time.monoto
 
     report()
     for stock, row in zip(ranked,rows):
+        if row["status"] not in pending:
+            continue
         if stopped:
             row["status"] = "not_called_after_provider_stop"
             continue
@@ -193,9 +215,9 @@ def run(data, now, collect, groq=call_groq, *, wait=time.sleep, tick=time.monoto
             report()
             continue
         if last_call is not None:
-            remaining = max(0, 300 - (tick() - last_call))
+            remaining = max(0, gap - (tick() - last_call))
             if remaining:
-                row["status"] = "waiting_for_five_minute_spacing"
+                row["status"] = "waiting_for_quick_test_spacing" if gap < 300 else "waiting_for_five_minute_spacing"
                 report()
                 wait(remaining)
         papers = enrich(papers)
@@ -203,6 +225,8 @@ def run(data, now, collect, groq=call_groq, *, wait=time.sleep, tick=time.monoto
         last_call = tick()
         calls += 1
         row["called_at"] = clock().isoformat()
+        row["status"] = "request_started_do_not_repeat"
+        report()
         try:
             result, usage = groq(stock,papers)
             row["usage"] = usage
@@ -275,9 +299,12 @@ def main():
     try:
         storage_environment()
         now = dt.datetime.now(KST)
-        data = read_r2_json(RANK_KEY)
-        # Verify private delivery before making a provider request.
-        rank10(data, now)
+        checkpoint = read_r2_json(PREVIEW_KEY)
+        if not str(checkpoint.get("started_at", "")).startswith("2026-12-21T13:50:28"):
+            raise ValueError("unexpected_resume_session")
+        if (not checkpoint.get("completed") and
+                not any(r.get("status") == "waiting_for_five_minute_spacing" for r in checkpoint.get("rows", []))):
+            raise ValueError("expected_five_minute_pause")
         def collect(stock, mark):
             return collect_existing(stock["name"], mark, fetch_stock_news, news_item, merge_news)
         def enrich(papers):
@@ -294,7 +321,7 @@ def main():
             except Exception:
                 pass
             return papers
-        out = run(data, now, collect, enrich=enrich, save=private_upload)
+        out = run(None, now, collect, enrich=enrich, save=private_upload, resume=checkpoint, gap=45)
         summary = {"stored":True,"rank_as_of":out["rank_as_of"],"model_calls":out["model_calls"],
                    "status_by_rank":{r["rank"]:r["status"] for r in out["rows"]}}
     except Exception as exc:
