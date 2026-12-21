@@ -9,6 +9,8 @@ import time
 from zoneinfo import ZoneInfo
 
 KST = ZoneInfo("Asia/Seoul")
+MAX_RANK = 20
+RANK_PATTERN = r"0*(?:[1-9]|1[0-9]|20)"
 OBJECT_KEY = "private/broadcast-popular/kr.json"
 DIRECTIONS = {"1": 1, "2": 1, "3": 0, "4": -1, "5": -1, "+": 1, "-": -1, "−": -1}
 
@@ -45,7 +47,7 @@ def snapshot(data, now):
     stamps = []
     for row in data["item_inq_rank"]:
         rank = str(row.get("bigd_rank", "")).strip() if isinstance(row, dict) else ""
-        if not re.fullmatch(r"0*(?:[1-9]|10)", rank):
+        if not re.fullmatch(RANK_PATTERN, rank):
             continue
         rank = int(rank)
         name = str(row.get("stk_nm") or "").strip()
@@ -54,20 +56,39 @@ def snapshot(data, now):
             raise ValueError("invalid_rank")
         rows[rank] = {"rank": rank, "name": name, "change_pct": normalize_rate(row)}
         stamps.append(date)
-    if len(rows) != 10:
+    if len(rows) < 10 or sorted(rows) != list(range(1, len(rows) + 1)):
         raise ValueError("incomplete_rank")
     return {"ok": True, "market": "kr", "window": "1m", "rank_as_of": min(stamps).isoformat(),
             "items": [rows[key] for key in sorted(rows)]}
 
 
-def fetch_rank(token):
+def fetch_rank_page(token, cursor=""):
     import requests
+    headers = {"authorization": "Bearer " + token, "api-id": "ka00198"}
+    if cursor:
+        headers.update({"cont-yn": "Y", "next-key": cursor})
     resp = requests.post("https://api.kiwoom.com/api/dostk/stkinfo",
-        headers={"authorization": "Bearer " + token, "api-id": "ka00198"},
-        json={"qry_tp": "1"}, timeout=6, allow_redirects=False)
+        headers=headers, json={"qry_tp": "1"}, timeout=6, allow_redirects=False)
     if resp.status_code != 200:
         raise RuntimeError("rank_http_" + str(resp.status_code))
-    return resp.json()
+    next_key = resp.headers.get("next-key", "") if resp.headers.get("cont-yn") == "Y" else ""
+    return resp.json(), next_key
+
+
+def fetch_rank(token, fetch_page=fetch_rank_page):
+    first, cursor = fetch_page(token)
+    rows = first.get("item_inq_rank")
+    if str(first.get("return_code")) not in ("0", "0000") or not isinstance(rows, list):
+        return first
+    ranks = {int(rank) for x in rows
+             if isinstance(x, dict) and re.fullmatch(RANK_PATTERN, rank := str(x.get("bigd_rank", "")).strip())}
+    if not all(rank in ranks for rank in range(1, MAX_RANK + 1)) and cursor:
+        # One continuation only, and only when the first response lacks TOP 20.
+        second, _ = fetch_page(token, cursor)
+        records = second.get("item_inq_rank")
+        if str(second.get("return_code")) in ("0", "0000") and isinstance(records, list):
+            first = {**first, "item_inq_rank": [*rows, *records]}
+    return first
 
 
 def main(once=False):
@@ -95,7 +116,7 @@ def main(once=False):
             if data["rank_as_of"] != last_stamp:
                 upload_json(data, OBJECT_KEY)
                 last_stamp = data["rank_as_of"]
-            state = "KR_POPULAR_READY"
+            state = "KR_POPULAR_READY rows=" + str(len(data["items"]))
         except Exception as exc:
             # Do not emit broker messages, credentials, names, or rates.
             state = "KR_POPULAR_NOT_READY " + (str(exc) if str(exc) in {
@@ -105,7 +126,7 @@ def main(once=False):
             print(state, flush=True)
             last_state = state
         if once:
-            return int(state != "KR_POPULAR_READY")
+            return int(not state.startswith("KR_POPULAR_READY "))
         time.sleep(max(1, 60 - (time.monotonic() - started)))
 
 

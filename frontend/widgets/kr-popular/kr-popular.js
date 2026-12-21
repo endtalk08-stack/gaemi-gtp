@@ -38,7 +38,7 @@
     out.replaceChildren();
     const used = new Set();
     const rows = (Array.isArray(data?.items) ? data.items : []).filter(
-      r => r && Number.isInteger(r.rank) && r.rank >= 1 && r.rank <= 10 &&
+      r => r && Number.isInteger(r.rank) && r.rank >= 1 && r.rank <= (market === 'kr' ? 20 : 10) &&
         typeof r.name === 'string' && r.name && !used.has(r.rank) && used.add(r.rank)
     ).sort((a, b) => a.rank - b.rank);
     for (const item of rows) {
@@ -79,6 +79,7 @@
     const notes = [];
     if (preview) notes.push('예시 순위·예시 시세');
     else if (show) notes.push('순위 기준 ' + stamp.format(new Date(rankAt)));
+    if (!preview && market === 'kr' && rows.length && rows.length < 20) notes.push('현재 ' + rows.length + '종목');
     if (!preview && market === 'us') notes.push('해외 실데이터 연결 전');
     else if (error && rows.length) notes.push('업데이트 지연 · 이전 데이터');
     else if (!rows.length) notes.push(error ? '아직 키움 데이터를 받지 못했어요.' : '불러오는 중…');

@@ -10,9 +10,9 @@ test('anonymous callers cannot read R2 or popularity rows', async () => {
   assert.equal(response.status,403);
 });
 
-test('owner gets ten whitelisted fields, stale after three minutes, never prices',async()=>{
+test('owner gets twenty whitelisted fields, stale after three minutes, never prices',async()=>{
   const time=Date.parse('2026-12-21T00:30:00Z');
-  const items=Array.from({length:10},(_,i)=>({rank:i+1,name:'Test '+i,price:123,change_pct:i-3}));
+  const items=Array.from({length:20},(_,i)=>({rank:i+1,name:'Test '+i,price:123,change_pct:i-3}));
   const env={DATA_R2:{get:async key=>{
     assert.equal(key,'private/broadcast-popular/kr.json');
     return {size:1000,json:async()=>({ok:true,market:'kr',window:'1m',rank_as_of:new Date(time).toISOString(),items})};
@@ -22,7 +22,7 @@ test('owner gets ten whitelisted fields, stale after three minutes, never prices
   assert.equal(res.status,200);
   assert.match(res.headers.get('cache-control'),/no-store/);
   const json=await res.json();
-  assert.equal(json.items.length,10);
+  assert.equal(json.items.length,20);
   assert.equal(json.stale,true);
   assert.equal(json.items[0].change_pct,-3);
   assert.equal(json.items[0].price,undefined);
