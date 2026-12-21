@@ -1161,3 +1161,15 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+
+/* Broadcast shell: hide the line paint, not the layout widths or resize hit areas. */
+:root[data-broadcast-market-layout] :is(#leftMarketSidebar, #leftContextSidebar, #leftPluginSidebar, #leftSidebarHome) {
+  border-right-color: transparent !important;
+}
+:root[data-broadcast-market-layout] #gaemiWorkspace #rightPanelResizer::after {
+  background-color: transparent !important;
+}
+:root[data-broadcast-market-layout] :is(.gaemi-app-header, .market-sidebar-header, .context-sidebar-header, .plugin-sidebar-header, .left-sidebar-home__header, .right-panel-header) {
+  border-bottom-color: transparent !important;
+}
