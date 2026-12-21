@@ -7,7 +7,7 @@ const articles = [
     "HBM 점유율 1위 전망",
     "삼성전자는 2027년 고대역폭메모리(HBM) 출하량 점유율이 40%로 상승해 세계 1위를 차지할 것으로 예상된다.",
     "시장조사업체 카운터포인트리서치의 분석에 따르면 현재 1위인 SK하이닉스와의 격차가 9%포인트로 확대돼 투자 심리가 강화되고 있다.",
-    "http://www.srtimes.kr/news/articleView.html?idxno=220965"
+    "https://www.srtimes.kr/news/articleView.html?idxno=220965"
   ],
   [
     "053800",
