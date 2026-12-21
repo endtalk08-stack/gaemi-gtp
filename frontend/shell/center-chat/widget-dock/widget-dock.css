@@ -1134,32 +1134,32 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
    With extra width, the desk's chosen cards flow in their saved order without forcing
    the classic two-column market presets. The map still spans the whole center. */
 @container central-dock (min-width: 724px) {
-  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> .central-widget-card--kospi) {
+  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> .central-widget-card--kospi):has(> .central-widget-card--industry) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @container central-dock (min-width: 1180px) {
-  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> .central-widget-card--kospi) {
+  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> .central-widget-card--kospi):has(> .central-widget-card--industry) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> .central-widget-card--kospi)
+  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> .central-widget-card--kospi):has(> .central-widget-card--industry)
   > :is(.central-widget-card--kospi, .central-widget-card--tv-mini, .central-widget-card--tv-nasdaq-cfd) {
     grid-column: auto !important;
     grid-row: auto !important;
   }
-  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> .central-widget-card--kospi) > .central-widget-card--tv-nasdaq-cfd {
+  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> .central-widget-card--kospi):has(> .central-widget-card--industry) > .central-widget-card--tv-nasdaq-cfd {
     height: 86px;
     min-height: 86px;
   }
-  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> .central-widget-card--kospi)
+  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> .central-widget-card--kospi):has(> .central-widget-card--industry)
   > .central-widget-card--tv-nasdaq-cfd .gtp-perp-widget--large { padding: 8px 24px 6px 10px; }
-  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> .central-widget-card--kospi)
+  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> .central-widget-card--kospi):has(> .central-widget-card--industry)
   > .central-widget-card--tv-nasdaq-cfd .gtp-perp-widget--large .gtp-perp-widget__chart { min-height: 22px; }
-  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> .central-widget-card--kospi)
+  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> .central-widget-card--kospi):has(> .central-widget-card--industry)
   > .central-widget-card--tv-nasdaq-cfd > [data-tv-chart-host] { height: 100%; }
 }
 @container central-dock (min-width: 1580px) {
-  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> .central-widget-card--kospi) {
+  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> .central-widget-card--kospi):has(> .central-widget-card--industry) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
