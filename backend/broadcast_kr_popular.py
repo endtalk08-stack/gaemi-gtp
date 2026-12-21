@@ -2,7 +2,11 @@
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
+import hmac
+import json
 import math
+import os
 import re
 import sys
 import time
@@ -91,9 +95,47 @@ def fetch_rank(token, fetch_page=fetch_rank_page):
     return first
 
 
+def upload_private_rank(data, *, uploader=None, put=None):
+    """Sign a PUT for the one private rank object; never touch a news key."""
+    if uploader is None:
+        from backend.services import r2_news_uploader as uploader
+    if put is None:
+        import requests
+        put = requests.put
+    account = str(uploader.ACCOUNT_ID)
+    if not re.fullmatch(r"[a-f0-9]{32}", account) or uploader.BUCKET != "gaemigtp-news-data":
+        raise ValueError("unexpected_r2_destination")
+    access = os.environ.get("R2_ACCESS_KEY_ID", "").strip()
+    secret = os.environ.get("R2_SECRET_ACCESS_KEY", "").strip()
+    if not access or not secret:
+        raise ValueError("missing_r2_credentials")
+    body = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    if len(body) > 8192:
+        raise ValueError("rank_payload_size")
+    digest = hashlib.sha256(body).hexdigest()
+    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    day = stamp[:8]
+    host = f"{account}.r2.cloudflarestorage.com"
+    uri = f"/{uploader.BUCKET}/{OBJECT_KEY}"
+    headers = {"content-type": "application/json", "host": host,
+               "x-amz-content-sha256": digest, "x-amz-date": stamp}
+    signed_headers = ";".join(headers)
+    header_lines = "".join(f"{k}:{v}\n" for k, v in headers.items())
+    canonical = "\n".join(("PUT", uri, "", header_lines, signed_headers, digest))
+    scope = f"{day}/auto/s3/aws4_request"
+    message = "\n".join(("AWS4-HMAC-SHA256", stamp, scope, hashlib.sha256(canonical.encode()).hexdigest()))
+    signing_key = ("AWS4" + secret).encode()
+    for component in (day, "auto", "s3", "aws4_request"):
+        signing_key = uploader._sign(signing_key, component)
+    sig = hmac.new(signing_key, message.encode(), hashlib.sha256).hexdigest()
+    headers["Authorization"] = f"AWS4-HMAC-SHA256 Credential={access}/{scope}, SignedHeaders={signed_headers}, Signature={sig}"
+    res = put("https://" + host + uri, data=body, headers=headers, timeout=10, allow_redirects=False)
+    if not 200 <= res.status_code < 300:
+        raise RuntimeError("r2_http_" + str(res.status_code))
+
+
 def main(once=False):
     from backend.providers.kiwoom_us_quotes import issue_access_token
-    from backend.us_news_shared import upload_json
     token = None
     token_until = 0
     last_stamp = None
@@ -108,20 +150,23 @@ def main(once=False):
                 return 0
             time.sleep(30)
             continue
+        phase = 'authorization'
         try:
             if not token or started >= token_until:
                 token = issue_access_token()
                 token_until = started + 3600 * 8
+            phase = 'ranking'
             data = snapshot(fetch_rank(token), dt.datetime.now(KST))
+            phase = 'storage'
             if data["rank_as_of"] != last_stamp:
-                upload_json(data, OBJECT_KEY)
+                upload_private_rank(data)
                 last_stamp = data["rank_as_of"]
             state = "KR_POPULAR_READY rows=" + str(len(data["items"]))
         except Exception as exc:
             # Do not emit broker messages, credentials, names, or rates.
-            state = "KR_POPULAR_NOT_READY " + (str(exc) if str(exc) in {
+            state = "KR_POPULAR_NOT_READY " + phase + " " + (str(exc) if re.fullmatch(r"r2_http_\d{3}", str(exc)) or str(exc) in {
                 "bad_rate", "bad_sign", "missing_rank_time", "invalid_rank", "rank_unavailable",
-                "incomplete_rank", "r2_upload_failed", "rank_http_401", "rank_http_403"} else type(exc).__name__)
+                "incomplete_rank", "unexpected_r2_destination", "missing_r2_credentials", "rank_payload_size", "rank_http_401", "rank_http_403"} else type(exc).__name__)
         if state != last_state or once:
             print(state, flush=True)
             last_state = state

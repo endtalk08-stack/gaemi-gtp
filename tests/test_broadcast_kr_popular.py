@@ -1,6 +1,10 @@
 import datetime as dt
+import hashlib
+import hmac
 import unittest
-from backend.broadcast_kr_popular import KST, fetch_rank, market_open, snapshot
+from types import SimpleNamespace
+from unittest.mock import patch
+from backend.broadcast_kr_popular import KST, fetch_rank, market_open, snapshot, upload_private_rank
 
 
 def fixture(now):
@@ -46,6 +50,24 @@ class TestKoreanPopularity(unittest.TestCase):
         self.assertEqual(len(snapshot(fetch_rank("token", one), self.now)["items"]), 20)
         self.assertEqual(calls, [""])
         self.assertEqual(len(snapshot({"return_code":0,"item_inq_rank": full[:10]}, self.now)["items"]), 10)
+
+    def test_uploader_can_write_only_private_rank_object(self):
+        endpoint = SimpleNamespace(ACCOUNT_ID="a"*32, BUCKET="gaemigtp-news-data",
+            _sign=lambda key, msg: hmac.new(key, msg.encode(), hashlib.sha256).digest())
+        def put(url, **kwargs):
+            self.assertEqual(url, "https://" + "a"*32 +
+                             ".r2.cloudflarestorage.com/gaemigtp-news-data/private/broadcast-popular/kr.json")
+            self.assertIn("AWS4-HMAC-SHA256", kwargs["headers"]["Authorization"])
+            self.assertFalse(kwargs["allow_redirects"])
+            self.assertNotIn(b"example-secret", kwargs["data"])
+            return SimpleNamespace(status_code=200)
+        with patch.dict("os.environ", {"R2_ACCESS_KEY_ID": "example-key", "R2_SECRET_ACCESS_KEY": "example-secret"}):
+            upload_private_rank({"items": []}, uploader=endpoint, put=put)
+            with self.assertRaises(ValueError):
+                upload_private_rank({"items": ["a"*9000]}, uploader=endpoint, put=put)
+            endpoint.BUCKET = "unexpected"
+            with self.assertRaises(ValueError):
+                upload_private_rank({}, uploader=endpoint, put=put)
 
     def test_seoul_market_hours(self):
         self.assertTrue(market_open(self.now))
