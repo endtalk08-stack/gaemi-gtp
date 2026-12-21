@@ -745,6 +745,7 @@
     if (!element) {
       element = document.createElement('div');
       element.className = 'gnw-onair-caption';
+      element.classList.toggle('is-live-broadcast-caption', window.GaemiGTPPageMode === 'broadcast');
       element.setAttribute('data-gnw-onair-caption', '');
       element.setAttribute('aria-hidden', 'true');
       element.innerHTML = '<div class="gnw-onair-breaking" data-gnw-onair-breaking>속보</div>'
@@ -1163,13 +1164,15 @@
   }
   // 새 뉴스 읽기 헤드라인 순환 (owner 2026-12-15): while 새 뉴스 자동 낭독 waits for news, the
   // newest 20 headlines with a caption take turns in the big bottom caption, silent and without
-  // 개미롱. One at a time like a read article: it slides in, stays 3 seconds, goes down, and the
+  // 개미롱. On the live broadcast use the schedule roller's display time; elsewhere keep 3 seconds.
+  // The caption slides in, stays for that time, goes down, and the
   // screen stays clear for 3 seconds before the next one, so the bottom of the site shows half
   // the time ("하나씩 나오게", owner 2026-12-15). After the 20th the list is read again from the
   // newest. A new article stops the rotation at once and is read as before (caption + voice +
   // 개미롱); the rotation starts again from the newest when the reading ends. 모아 읽기 does not rotate.
   const BROADCAST_ROTATE_COUNT = 20;
-  const BROADCAST_ROTATE_SHOW_MS = 3000;
+  const broadcastRotateShowMs = () => window.GaemiGTPPageMode === 'broadcast'
+    ? (window.GaemiGTPHeadlines?.dwellMs || 5000) : 3000;
   const BROADCAST_ROTATE_GAP_MS = 3000;
   function headlineRotationAllowed() {
     return broadcast.running && broadcast.ready && broadcast.mode === 'live' && !broadcast.processing
@@ -1207,7 +1210,7 @@
       if (!headlineRotationAllowed()) return;
       hideBroadcastCaption();
       broadcast.rotateTimer = setTimeout(showNextRotatingHeadline, BROADCAST_ROTATE_GAP_MS);
-    }, BROADCAST_ROTATE_SHOW_MS);
+    }, broadcastRotateShowMs());
   }
   function allBroadcastRows() {
     return [...currentItems(), ...(ai()?.newsItems() || [])]
