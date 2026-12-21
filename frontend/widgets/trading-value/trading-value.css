@@ -90,6 +90,8 @@
   :root[data-broadcast-rank-grid] .gtv #marketRankingList,
   :root[data-broadcast-rank-grid] .gtv.kr-popular #krPopularRows {
     gap: var(--broadcast-rank-row-gap);
+    /* Use the same separator color in both panels, regardless of their shell backgrounds. */
+    background-color: var(--gtp-bg);
   }
   :root[data-broadcast-rank-grid] .gtv #marketRankingList > .market-stock-row,
   :root[data-broadcast-rank-grid] .gtv.kr-popular #krPopularRows > .market-stock-row {
