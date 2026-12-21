@@ -521,3 +521,42 @@
   padding: 0 !important;
 }
 #mainContent.gaemi-industry-fullscreen [data-central-widget-remove="industry"] { display: none !important; }
+
+
+/* The height grip is a separate control, not a portable-widget drag handle. */
+[data-industry-height-handle] { display: none; }
+@media (min-width: 1024px) {
+  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> .central-widget-card--kospi)
+  > .central-widget-card--industry:last-child [data-industry-widget-target]:has(> .industry-map-treemap)
+  > [data-industry-height-handle] {
+    display: block;
+    position: absolute;
+    z-index: 4;
+    bottom: -16px;
+    left: calc(50% - 32px);
+    width: 64px;
+    height: 16px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: ns-resize;
+    touch-action: none;
+    transform: translateY(var(--industry-height-delta, 0px));
+  }
+  [data-industry-height-handle]::before {
+    content: '';
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: 0 auto;
+    border-radius: 4px;
+    background: var(--gtp-muted);
+  }
+  #marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector.industry-map-semi-readable .industry-map-stock {
+    padding-inline: 2px !important;
+  }
+  #marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector.industry-map-semi-readable .industry-map-stock-name,
+  #marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector.industry-map-semi-readable .industry-map-stock-change {
+    line-height: .98;
+  }
+}

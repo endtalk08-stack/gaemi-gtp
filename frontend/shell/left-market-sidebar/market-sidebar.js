@@ -7,6 +7,9 @@
   let industryTreemapResizeObserver = null;
   let industryTreemapSizeKey = '';
   let mobileSemiconductorExpanded = false;
+  const INDUSTRY_BROADCAST_HEIGHT_KEY = 'gaemiGTP_broadcast_industry_height_v1';
+  let requestedIndustryHeight = 0;
+  try { requestedIndustryHeight = Number(window.localStorage.getItem(INDUSTRY_BROADCAST_HEIGHT_KEY)) || 0; } catch (_) {}
   const MOBILE_SEMICONDUCTOR_TILES = 4;
 
   // The ranking API already registers source ticker/name pairs into Neon.
@@ -534,10 +537,11 @@
       if (/[A-Z0-9%+\-.]/.test(ch)) return sum + 0.64;
       return sum + 0.56;
     }, 0) * 1.04;
-    const treemapLabelLayout = (name, change, w, h) => {
-      const byHeight = (h - 6) / 2.15;
-      const byName = (w - 8) / Math.max(1, treemapTextEm(name));
-      const byChange = change ? (w - 8) / (treemapTextEm(change) * 0.85) : Infinity;
+    const treemapLabelLayout = (name, change, w, h, compact = false) => {
+      const horizontal = w - (compact ? 4 : 8);
+      const byHeight = (h - (compact ? 4 : 6)) / (compact ? 1.90 : 2.15);
+      const byName = horizontal / Math.max(1, treemapTextEm(name));
+      const byChange = change ? horizontal / (treemapTextEm(change) * 0.85) : Infinity;
       const fullSize = Math.floor(Math.min(40, byHeight, byName, byChange));
       // Owner 2026-12-16: a cell that cannot fit an 11px name and change shows
       // its colour only; tiny squeezed labels look worse than none.
@@ -666,6 +670,12 @@
       const mapCard = list.closest?.('[data-central-widget-id="industry"]');
       const marketCardsAbove = window.innerWidth >= 1024 && mapCard && dock?.lastElementChild === mapCard &&
         Array.from(dock.children).some(card => card.classList?.contains('central-widget-card--kospi'));
+      // Only the central mixed desktop broadcast gains a manual override.
+      // Keep a real bottom gap for widget placement even at maximum height.
+      const manualLimit = available - 24;
+      if (marketCardsAbove && requestedIndustryHeight > 0 && manualLimit >= 180) {
+        return { width, height: Math.min(manualLimit, Math.max(180, requestedIndustryHeight)) };
+      }
       return { width, height: marketCardsAbove ? roomForMap : Math.min(normalHeight, roomForMap) };
     };
     const treemapSizeKey = ({width, height}) => width + 'x' + height;
@@ -977,6 +987,9 @@
             : Math.min(TREEMAP_HEAD, Math.max(0, Math.floor(blockH * 0.45)));
           if (head !== TREEMAP_HEAD) row.style.setProperty('--industry-treemap-head', head + 'px');
           const areaH = Math.max(0, blockH - head);
+          const readableSemi = sector.key === 'theme_semiconductors' && window.innerWidth >= 1024 &&
+            Boolean(broadcastTreemapPane(list));
+          if (readableSemi) row.classList.add('industry-map-semi-readable');
           const referenceAreaH = Math.max(0, naturalBottom - naturalTop
             - (naturalBottom < referenceHeight ? 3 : 0) - TREEMAP_HEAD);
           const scaledTileY = y => referenceAreaH ? Math.round(y * areaH / referenceAreaH) : 0;
@@ -992,7 +1005,19 @@
               const w = cellRight - x0 - (cellRight < blockW ? 1 : 0);
               const h = cellBottom - y0 - (cellBottom < areaH ? 1 : 0);
               placeTreemapBox(tile, x0, y0, w, h);
-              const label = treemapLabelLayout(displayName, changeText, w, h);
+              let label = treemapLabelLayout(displayName, changeText, w, h, readableSemi);
+              if (readableSemi && label.size < 15) {
+                const ticker = canonicalMarkTicker(cell.item.stock.symbol);
+                const shorter = ticker && treemapTextEm(ticker) < treemapTextEm(displayName)
+                  ? treemapLabelLayout(ticker, changeText, w, h, true) : null;
+                if (shorter && shorter.size > label.size) {
+                  const nameSpan = tile.querySelector('.industry-map-stock-name');
+                  if (nameSpan) {
+                    nameSpan.textContent = ticker;
+                    label = shorter;
+                  }
+                }
+              }
               if (label.mode === 'full') {
                 tile.style.setProperty('--industry-treemap-font', label.size + 'px');
               } else {
@@ -1602,6 +1627,16 @@
     const selectTab = () => false;
     window.GaemiGTPMarketSidebar.refreshLiveQuotes = refreshOnReturn;
     window.GaemiGTPMarketSidebar.syncIndustryLayout = syncIndustryTabLayout;
+    window.GaemiGTPMarketSidebar.setBroadcastIndustryHeight = (value) => {
+      if (!industryMapElement || !broadcastTreemapPane(industryMapElement) || window.innerWidth < 1024) return false;
+      requestedIndustryHeight = Number.isFinite(value) ? Math.max(180, Math.min(2400, Math.round(value))) : 0;
+      try {
+        if (requestedIndustryHeight) window.localStorage.setItem(INDUSTRY_BROADCAST_HEIGHT_KEY, String(requestedIndustryHeight));
+        else window.localStorage.removeItem(INDUSTRY_BROADCAST_HEIGHT_KEY);
+      } catch (_) {}
+      if (industryMapData) renderIndustryMap(industryMapData);
+      return true;
+    };
     window.GaemiGTPMarketSidebar.selectTab = selectTab;
     window.GaemiGTPMarketSidebar.selectIndustryTab = () => selectTab('industry');
     window.GaemiGTPMarketSidebar.refreshRanking = () => refreshWidgets();
