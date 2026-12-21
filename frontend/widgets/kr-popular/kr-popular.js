@@ -1,0 +1,216 @@
+(function () {
+  'use strict';
+  const MARKET_KEY = 'gaemiGTP_broadcast_popular_market_v1';
+  const markets = {
+    kr: { label: '국내', endpoint: '/broadcast-data/popular/kr', sample: 'kr-popular-sample.json' },
+    us: { label: '해외', endpoint: '/broadcast-data/popular/us', sample: 'us-popular-sample.json' },
+  };
+  let market = 'kr';
+  try { if (localStorage.getItem(MARKET_KEY) === 'us') market = 'us'; } catch (_) {}
+  const preview = new URLSearchParams(location.search).get('kr-rank-demo') === '1' &&
+    (['localhost', '127.0.0.1'].includes(location.hostname) ||
+      /^pr-\d+\.gaemigtp-main\.pages\.dev$/.test(location.hostname));
+  const mountSelector = '[data-kr-popular-target]';
+   const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+  const stamp = new Intl.DateTimeFormat('ko-KR', {
+    timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  });
+  let generation = 0, active, timer, abort, last, mountVisible = false;
+  function label(cls, str) {
+    const node = document.createElement('span');
+    node.className = cls;
+    node.textContent = str;
+    return node;
+  }
+  const missing = value => typeof value !== 'number' || !Number.isFinite(value);
+  const visible = node => Boolean(node?.isConnected && node.getClientRects().length && !document.hidden);
+  function paint(data, error) {
+    if (!active?.isConnected) return;
+    const out = active.querySelector('.kr-popular__rows');
+    if (!out) return;
+    const updated = active.querySelector('.kr-popular__note');
+    const message = active.querySelector('.kr-popular__message');
+    updated.textContent = markets[market].label + ' · ' + (preview ? '테스트 데이터' : '최근 1분 조회');
+    active.querySelectorAll('[data-kr-popular-market]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.krPopularMarket === market));
+    });
+    out.replaceChildren();
+    const used = new Set();
+    const rows = (Array.isArray(data?.items) ? data.items : []).filter(
+      r => r && Number.isInteger(r.rank) && r.rank >= 1 && r.rank <= 10 &&
+        typeof r.name === 'string' && r.name && !used.has(r.rank) && used.add(r.rank)
+    ).sort((a, b) => a.rank - b.rank);
+    for (const item of rows) {
+      const row = document.createElement('li');
+      row.className = 'market-stock-row kr-popular__row';
+      const name = label('market-stock-name', item.name);
+      name.title = item.name;
+      const rate = item.change_pct;
+      const displayed = missing(rate) ? '—' : (rate > 0 ? '+' : '') + rate.toFixed(2) + '%';
+      const change = label('kr-popular__rate', displayed);
+      change.dataset.direction = missing(rate) ? 'none' : rate > 0 ? 'up' : rate < 0 ? 'down' : 'flat';
+      const price = label('kr-popular__price', missing(item.price) ? '—' :
+        usd.format(item.price));
+      if (item.quote_at && Number.isFinite(Date.parse(item.quote_at))) {
+        price.title = '시세 기준 ' + stamp.format(new Date(item.quote_at));
+      }
+      const logo = label('market-stock-logo', '');
+      logo.setAttribute('aria-hidden', 'true');
+      logo.append(label('market-stock-logo-fallback', [...item.name.trim()].slice(0, 2).join('')));
+      const content = document.createElement('div');
+      content.className = 'market-stock-content market-stock-oneline';
+      const quote = document.createElement('span');
+      quote.className = 'kr-popular__quote';
+      if (market === 'us') quote.append(price);
+      else quote.classList.add('kr-popular__quote--rate');
+      quote.append(change);
+      const headline = document.createElement('span');
+      headline.className = 'kr-popular__headline';
+      headline.append(name, quote);
+      const issue = label('market-stock-issue kr-popular__issue', preview && market === 'kr' && item.rank === 1 ? '예시 · 반도체 설비 투자 확대와 차세대 메모리 생산 계획 발표, 주요 협력사 공급 일정과 신규 생산라인 가동 시점도 함께 공개' : '');
+      issue.hidden = !issue.textContent;
+      content.append(headline);
+      row.append(label('market-stock-rank', String(item.rank).padStart(2, '0')), logo, content, issue);
+      out.append(row);
+    }
+    const rankAt = data?.rank_as_of;
+    const show = rankAt && Number.isFinite(Date.parse(rankAt));
+    const notes = [];
+    if (preview) notes.push('예시 순위·예시 시세');
+    else if (show) notes.push('순위 기준 ' + stamp.format(new Date(rankAt)));
+    if (!preview && market === 'us') notes.push('해외 실데이터 연결 전');
+    else if (error && rows.length) notes.push('업데이트 지연 · 이전 데이터');
+    else if (!rows.length) notes.push(error ? '아직 키움 데이터를 받지 못했어요.' : '불러오는 중…');
+    message.textContent = notes.join(' · ');
+    message.hidden = !notes.length || active.classList.contains('is-folded');
+  }
+  async function load(myGeneration, signal) {
+    if (myGeneration !== generation || signal.aborted || !visible(active)) return;
+    try {
+      const selected = markets[market];
+      if (!preview && market === 'us') { paint(null, false); return; }
+      if (active.classList.contains('is-folded')) return;
+      const url = preview ? '/widgets/kr-popular/' + selected.sample : selected.endpoint;
+      const res = await fetch(url, { signal, cache: 'no-store' });
+      const json = res.ok ? await res.json() : null;
+      if (!json?.ok || (!preview && json.market !== market) || !Array.isArray(json.items) || !json.items.length) throw Error('unavailable');
+      if (myGeneration !== generation || signal.aborted) return;
+      last = json;
+      paint(last, json.stale === true);
+    } catch {
+      if (myGeneration === generation && !signal.aborted) paint(last, true);
+    }
+  }
+  function showMarketMenu(open, focusToggle = false) {
+    const menu = active?.querySelector('[data-kr-popular-market-menu]');
+    const toggle = active?.querySelector('[data-kr-popular-market-toggle]');
+    if (!menu || !toggle) return;
+    menu.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    if (focusToggle) toggle.focus();
+  }
+  function sync(force = false) {
+    const next = document.querySelector(mountSelector);
+    const nextVisible = visible(next);
+    if (force !== true && next === active && ((timer && mountVisible === nextVisible) || !next || document.hidden)) return;
+    mountVisible = nextVisible;
+    generation++;
+    clearInterval(timer);
+    timer = 0;
+    abort?.abort();
+    active = next;
+    if (!active) return;
+    if (!active.querySelector('.kr-popular__rows')) {
+      active.className = 'gtv kr-popular';
+      active.innerHTML = '<div class="gtv-head" data-widget-drag-handle="kr-popular">' +
+        '<span class="gtv-head__title">개미인기종목</span><span class="kr-popular__note"></span>' +
+        '<div class="kr-popular__market-control" data-kr-popular-market-control>' +
+        '<button type="button" class="gtv-head__button gnw-settings-toggle" data-kr-popular-market-toggle aria-label="국내·해외 선택" title="국내·해외 선택" aria-expanded="false" aria-controls="krPopularMarketMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button>' +
+        '<div id="krPopularMarketMenu" class="gnw-broadcast-menu kr-popular__market-menu" data-kr-popular-market-menu role="group" aria-label="조회 시장 선택" hidden>' +
+        '<button type="button" data-kr-popular-market="kr" aria-pressed="true">국내</button>' +
+        '<button type="button" data-kr-popular-market="us" aria-pressed="false">해외</button></div></div>' +
+        '<button type="button" class="gtv-head__button" data-kr-popular-toggle aria-expanded="true" aria-controls="krPopularRows" aria-label="개미인기종목 접기" title="접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>' +
+        '<button type="button" class="gtv-head__button" data-kr-popular-close aria-label="개미인기종목 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div>' +
+        '<p class="kr-popular__message" role="status"></p><ol id="krPopularRows" class="kr-popular__rows"></ol>';
+      active.querySelector('[data-kr-popular-market-toggle]').addEventListener('click', event => {
+        showMarketMenu(event.currentTarget.getAttribute('aria-expanded') !== 'true');
+      });
+      active.querySelector('[data-kr-popular-market-menu]').addEventListener('click', event => {
+        const next = event.target.closest('[data-kr-popular-market]')?.dataset.krPopularMarket;
+        if (next !== 'kr' && next !== 'us') return;
+        showMarketMenu(false, true);
+        if (next === market) return;
+        market = next;
+        last = null;
+        try { localStorage.setItem(MARKET_KEY, market); } catch (_) {}
+        paint(null, false);
+        sync(true);
+      });
+      active.querySelector('[data-kr-popular-close]').addEventListener('click', () => {
+        window.GaemiGTPWidgetDock?.remove?.('kr-popular');
+      });
+      active.querySelector('[data-kr-popular-toggle]').addEventListener('click', event => {
+        const toggle = event.currentTarget;
+        const widget = toggle.closest('[data-kr-popular-target]');
+        const folded = widget.classList.toggle('is-folded');
+        toggle.setAttribute('aria-expanded', String(!folded));
+        toggle.setAttribute('aria-label', '개미인기종목 ' + (folded ? '펼치기' : '접기'));
+        toggle.title = folded ? '펼치기' : '접기';
+        widget.querySelector('.kr-popular__rows').hidden = folded;
+        const msg = widget.querySelector('.kr-popular__message');
+        msg.hidden = folded || !msg.textContent;
+        if (!folded) sync(true);
+      });
+      paint(last, false);
+    }
+    if (document.hidden) return;
+    abort = new AbortController();
+    const current = generation;
+    const signal = abort.signal;
+    void load(current, signal);
+    timer = setInterval(() => {
+      if (visible(active)) void load(current, signal);
+    }, 60_000);
+  }
+  document.addEventListener('click', event => {
+    if (!event.target.closest?.('[data-kr-popular-market-control]')) showMarketMenu(false);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && active?.querySelector('[data-kr-popular-market-toggle]')?.getAttribute('aria-expanded') === 'true') {
+      showMarketMenu(false, true);
+    }
+  });
+  window.addEventListener('gaemi:widget-change', sync);
+  window.addEventListener('gaemi:widget-placement', sync);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && timer) {
+      generation++;
+      clearInterval(timer);
+      timer = 0;
+      abort?.abort();
+    } else sync();
+  });
+  function boot() {
+    if (preview && window.GaemiGTPPageMode === 'broadcast') {
+      // Workspace startup restores the old surface at DOM ready. Preview only:
+      // open the broadcast News surface after initialization/restoration.
+      let frames = 0;
+      const showDemo = () => {
+        if (window.workspaceUIReady !== true && ++frames < 120) {
+          window.requestAnimationFrame(showDemo);
+          return;
+        }
+        window.GaemiCenterNews?.showNews?.();
+        if (!document.body.classList.contains('right-panel-open')) window.toggleRightPanel?.();
+        window.GaemiGTPWidgetDock?.add?.('kr-popular');
+        window.GaemiGTPWidgetDock?.move?.('kr-popular', 'right', { preserveWorkspace: true });
+        sync();
+      };
+      window.requestAnimationFrame(showDemo);
+    }
+    sync();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
+  else boot();
+}());

@@ -1,0 +1,63 @@
+/* Row and header geometry are inherited from trading-value.css. */
+.gtv.kr-popular { container: kr-popular / inline-size; }
+.kr-popular.is-folded .gtv-head { margin-bottom: 0; }
+.kr-popular__note { color: var(--gtp-muted); font-size: 11px; white-space: nowrap; }
+.gtv.kr-popular #krPopularRows { list-style: none; margin: 0; overscroll-behavior: contain; }
+.gtv.kr-popular #krPopularRows[hidden] { display: none; }
+.gtv.kr-popular #krPopularRows > .market-stock-row {
+  cursor: default; grid-template-columns: 22px 20px minmax(0, 1fr);
+  padding-inline: 8px; column-gap: 6px; row-gap: 2px;
+}
+.gtv.kr-popular #krPopularRows > .market-stock-row::after { content: none; display: none; }
+.gtv.kr-popular #krPopularRows .market-stock-rank { text-align: left; }
+.gtv.kr-popular #krPopularRows .kr-popular__issue {
+  grid-column: 1 / -1; min-width: 0; max-width: none;
+  white-space: normal; overflow: visible; overflow-wrap: anywhere; text-overflow: clip;
+}
+.gtv.kr-popular #krPopularRows .kr-popular__issue[hidden] { display: none; }
+.kr-popular .market-stock-logo { background: #d3d7de; }
+.kr-popular__headline {
+  min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center; column-gap: 8px;
+}
+.gtv.kr-popular .market-stock-name {
+  font-size: clamp(15px, 4.45cqi, 22px); font-weight: 650; line-height: 22px;
+}
+.kr-popular__quote {
+  display: grid; grid-template-columns: max-content 7ch; justify-items: end;
+  align-items: center; gap: 8px; white-space: nowrap; font-variant-numeric: tabular-nums;
+  font-size: clamp(13px, 4.25cqi, 21px); line-height: 22px; font-weight: 700;
+}
+.kr-popular__price { color: var(--gtp-text); }
+.kr-popular__rate { color: var(--gtp-muted); }
+.kr-popular__rate[data-direction="up"] { color: #cbb067; }
+.kr-popular__rate[data-direction="down"] { color: #9b9da5; }
+.kr-popular__message { color: var(--gtp-muted); font-size: 13px; padding-inline: 12px; }
+@container kr-popular (max-width: 315px) {
+  .gtv.kr-popular #krPopularRows > .market-stock-row {
+    grid-template-columns: 20px 18px minmax(0, 1fr);
+    padding-inline: 6px; column-gap: 5px;
+  }
+  .kr-popular__headline { column-gap: 6px; }
+}
+
+/* Same three-dot control as the news widget, just before fold and close. */
+.kr-popular__market-control { position: relative; flex: 0 0 32px; }
+.kr-popular__market-control > .gnw-settings-toggle { width: 32px; height: 32px; padding: 4px; }
+.kr-popular__market-control > .gnw-settings-toggle svg {
+  stroke: none; fill: currentColor; transform: none;
+}
+.kr-popular__market-menu.gnw-broadcast-menu { top: calc(100% + 4px); width: 112px; padding: 4px; }
+.kr-popular__market-menu button {
+  display: block; width: 100%; min-height: 33px; padding: 0 10px; border: 0;
+  background: transparent; color: var(--gtp-text); text-align: left; cursor: pointer;
+  font: 500 14px/20px var(--gtp-font-family);
+}
+.kr-popular__market-menu button:hover, .kr-popular__market-menu button:focus-visible,
+.kr-popular__market-menu button[aria-pressed="true"] { background: var(--gtp-hover); }
+.kr-popular__market-menu button[aria-pressed="true"]::after { content: '✓'; float: right; }
+.central-widget-card--kr-popular:has([data-kr-popular-market-toggle][aria-expanded="true"]) {
+  position: relative; z-index: 45; overflow: visible;
+}
+
+.kr-popular__quote--rate { grid-template-columns: 7ch; }
