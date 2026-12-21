@@ -408,8 +408,9 @@
     name = shortIndicatorIssueName(name);
     return name ? name + ' ' + comparison : label;
   }
+  const isKrPopularSummary = item => item?.article_format === 'kr_popular_published_summary';
   function prepareOwnFlash(item) {
-    if (!item || item.source !== '개미지티피' || item.ai?.alpaca) return item;
+    if (!item || item.source !== '개미지티피' || item.ai?.alpaca || isKrPopularSummary(item)) return item;
     const summary = String(item.summary || '').trim();
     const copy = { ...item, issues: ownNewsIssues(item, summary) };
     if (!summary) return copy;
@@ -453,6 +454,7 @@
       summary: String(raw.summary || raw.description || (raw.body ? String(raw.body).slice(0,220) : '')),
       body: String(raw.article_body || raw.content || raw.body || ''),
       body_only: raw.body_only === true,
+      article_format: String(raw.article_format || ''),
       time: String(raw.time || ''), published_at: String(raw.published_at || raw.publishedAt || raw.pubDate || raw.date || ''),
       translated_at: String(raw.translated_at || raw.translatedAt || ''),
       source: String(raw.source || raw.publisher || ''),
@@ -597,7 +599,7 @@
       <div class="gnw-list-row">
         <div class="gnw-list-heading">
           ${time ? `<time class="gnw-list-time">${escape(time)}</time>` : ''}
-          <span class="gnw-title${bodyOnly ? ' gnw-ai-body' : ''}">${escape(displayText)}</span>
+          <span class="gnw-title${bodyOnly ? ' gnw-ai-body' : ''}${isKrPopularSummary(item) ? ' gnw-kr-popular-paragraphs' : ''}">${escape(displayText)}</span>
         </div>
       </div>
     </button>`;
@@ -1722,7 +1724,7 @@
         ${bodyBroadcastSettingsMarkup()}
       </div>
       <div class="gnw-detail-card">
-        ${`<h3 class="gnw-detail-title${isAiNews ? ' gnw-ai-detail-body' : ''}${marketParagraphClass(item, detailCopy)}">${escape(detailCopy)}</h3>`}
+        ${`<h3 class="gnw-detail-title${isAiNews ? ' gnw-ai-detail-body' : ''}${marketParagraphClass(item, detailCopy)}${isKrPopularSummary(item) ? ' gnw-kr-popular-paragraphs' : ''}">${escape(detailCopy)}</h3>`}
         <div class="gnw-meta">
           ${detailByline ? `<span class="gnw-detail-source">${escape(detailByline)}</span>` : '<span></span>'}
           ${detailTime || !item.ai?.alpaca ? `<time class="gnw-time">${escape(detailTime)}</time>` : ''}
