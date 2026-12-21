@@ -1152,8 +1152,9 @@
       });
       rows.forEach((row, index) => {
         const rank = row.querySelector('[data-market-rank]');
-        // A manually arranged list still shows the original market rank.
-        if (rank) rank.textContent = String(changeSorted ? index + 1 : row.dataset.originalRank).padStart(2, '0');
+        // Number the displayed company ranking after merging share classes.
+        // Keep originalRank separately for quote/chat source attribution.
+        if (rank) rank.textContent = String(changeSorted ? index + 1 : sourceIndex(row) + 1).padStart(2, '0');
         list.appendChild(row);
       });
     };
@@ -1314,7 +1315,7 @@
           const rank = document.createElement('span');
           rank.className = 'market-stock-rank';
           rank.dataset.marketRank = 'true';
-          rank.textContent = String(item.rank || index + 1).padStart(2, '0');
+          rank.textContent = String(index + 1).padStart(2, '0');
           const name = document.createElement('span');
           name.className = 'market-stock-name';
           const displayName = tradingValueDisplayName(item);
