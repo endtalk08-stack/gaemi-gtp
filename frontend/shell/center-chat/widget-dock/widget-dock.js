@@ -283,16 +283,23 @@
     return dragState?.id === 'daily-chart' && !['left', 'right'].includes(where) ? '' : where;
   }
 
-  function placeInCenter(id, x, y) {
+  function containsDropPoint(node, x, y) {
+    if (!node?.isConnected) return false;
+    const rect = node.getBoundingClientRect();
+    return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
+  }
+
+  function placeInCenter(id, x, y, acceptedDrop = false, hoveredId = null) {
     const grid = body();
     if (!grid || onNewsPage()) return false;
     const point = document.elementFromPoint?.(x, y);
-    const hit = point?.closest?.('[data-central-widget-id]');
+    const hit = point?.closest?.('[data-central-widget-id]') || cards.get(hoveredId);
     const dragged = cards.get(id);
     // Ignore drops on the original card or on a different part of the page.
     if (hit === dragged && dragged?.parentElement === grid) return false;
     const emptyBoard = !grid.children.length && grid.closest('#mainContent')?.classList.contains('is-news-view');
-    if (hit?.parentElement !== grid && !grid.contains(point) && !emptyBoard) return false;
+    if (hit?.parentElement !== grid && !grid.contains(point) && !emptyBoard &&
+      !(acceptedDrop && containsDropPoint(grid, x, y))) return false;
 
     const cardsInGrid = Array.from(grid.children);
     const rectangles = cardsInGrid.map(card => ({ card, rect: card.getBoundingClientRect() }));
@@ -417,8 +424,7 @@
     const where = dropWhereAt(event.clientX, event.clientY);
     highlightDropZone(where);
     if (desktopBroadcastDrag) {
-      const side = where === 'left' || where === 'right';
-      const point = side ? document.elementFromPoint?.(event.clientX, event.clientY) : null;
+      const point = where ? document.elementFromPoint?.(event.clientX, event.clientY) : null;
       const node = point?.closest?.('[data-widget-drop-zone]');
       const beforeId = point?.closest?.('[data-central-widget-id]')?.dataset.centralWidgetId;
       dragState.releaseTarget = node ? { node, where, beforeId, x: event.clientX, y: event.clientY } : null;
@@ -443,9 +449,7 @@
       let recoveredDrop = false;
       if (!where && previous?.node.isConnected && previous.node.classList.contains('is-widget-drop-target') &&
         Math.hypot(event.clientX - previous.x, event.clientY - previous.y) <= 16) {
-        const rect = previous.node.getBoundingClientRect();
-        if (event.clientX >= rect.left && event.clientX < rect.right &&
-          event.clientY >= rect.top && event.clientY < rect.bottom) {
+        if (containsDropPoint(previous.node, event.clientX, event.clientY)) {
           where = previous.where;
           recoveredDrop = true;
         }
@@ -453,7 +457,8 @@
       if (where && (where !== 'left' || activeIds.includes(current.id))) {
         if (!activeIds.includes(current.id)) add(current.id);
         if (where === 'center') {
-          placeInCenter(current.id, event.clientX, event.clientY);
+          placeInCenter(current.id, event.clientX, event.clientY,
+            window.GaemiGTPPageMode === 'broadcast', recoveredDrop ? previous.beforeId : null);
         } else {
           // Broadcast sidebars may be longer than the viewport. Insert at the
           // visible card under the pointer instead of silently appending below it.

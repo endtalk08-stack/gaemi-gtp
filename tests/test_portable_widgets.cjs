@@ -2119,3 +2119,37 @@ test('broadcast release with a transient missing hit only uses the last visible 
     dom.window.close();
   }
 });
+
+
+test('broadcast drag release can place a widget in each of the three areas when the last native hit is unavailable', () => {
+  for (const side of ['left','center','right']) {
+    const positions = { 'news-feed': side === 'left' ? 'right' : 'left', schedule: side };
+    const dom = openNewsPageTest('https://example.test/broadcast', {
+      [NEWS_PAGE_STATE_KEY]: JSON.stringify(['news-feed', 'schedule']),
+      [NEWS_PAGE_PLACEMENT_KEY]: JSON.stringify(positions),
+      gaemiGTP_trading_value_widget_added_v1: 'true'
+    });
+    const w = dom.window, d = w.document;
+    const main = d.getElementById('mainContent');
+    main.classList.add('is-news-view');
+    const x = {left:120, center:520, right:900}[side];
+    const destination = d.querySelector('[data-central-widget-id="schedule"]');
+    const target = destination.parentElement;
+    const zone = d.querySelector('[data-widget-drop-zone="' + side + '"]');
+    const rect = () => ({left:x-50, right:x+60, top:80, bottom:180, width:110, height:100});
+    zone.getBoundingClientRect = rect;
+    target.getBoundingClientRect = rect;
+    destination.getBoundingClientRect = rect;
+    const source = d.querySelector('[data-widget-drag-handle="news-feed"]');
+    d.elementFromPoint = () => destination;
+    dispatchPointer(w, source, 'pointerdown', x + 95, 100);
+    dispatchPointer(w, d, 'pointermove', x, 105);
+    assert.ok(zone.classList.contains('is-widget-drop-target'));
+    d.elementFromPoint = () => null;
+    dispatchPointer(w, d, 'pointerup', x, 105);
+    assert.equal(d.querySelector('[data-central-widget-id="news-feed"]').parentElement, target);
+    assert.equal(d.querySelector('[data-central-widget-id="news-feed"]').nextElementSibling, destination);
+    assert.ok(main.classList.contains('is-news-view'));
+    dom.window.close();
+  }
+});
