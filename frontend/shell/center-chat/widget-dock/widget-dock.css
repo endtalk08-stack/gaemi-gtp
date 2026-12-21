@@ -1128,3 +1128,19 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
     grid-column: auto !important;
   }
 }
+
+/* Make the full-height map an obvious center drop target during a drag only. */
+body.gaemi-widget-dragging #mainContent.gaemi-industry-solo-fill.is-widget-drop-target
+.central-widget-card--industry::after {
+  content: '위쪽에 놓으면 위에 · 아래쪽에 놓으면 아래에';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  z-index: 20;
+  max-width: 90%;
+  padding: 9px 14px;
+  background: var(--gtp-panel-bg);
+  color: var(--gtp-text);
+  outline: 1px dashed var(--gtp-accent, #8e918f);
+  pointer-events: none;
+}
