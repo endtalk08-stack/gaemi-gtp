@@ -62,7 +62,7 @@ test('tabs and 소분류 order, and the loader asks for market AI, intros and ma
   assert.deepEqual(subs.slice(0, 12), ['일정', '투자의견', '실적', '기술적', '움직임', '수급', '계약', '제품', '재무', '인수합병', '경영', '법률']);
   // The 120b TOP20 stock analysis (/news/ai/us/top20) was removed on 2026-12-15.
   assert.deepEqual([...new Set(requested)].sort(),
-    ['/news/ai/us/market', '/news/ai/us/profiles', '/news/macro/us']);
+    ['/news/ai/us/market?include=kr', '/news/ai/us/profiles', '/news/macro/us']);
 });
 
 test('GOOG and GOOGL share one keyword stream, company intro and related-stock row', async (t) => {
