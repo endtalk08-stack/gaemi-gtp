@@ -2084,7 +2084,7 @@ test('News page phone caption bubble is pastel mustard: light #F6E7B4 with dark 
 });
 
 
-test('published Korean popularity news keeps both exact sentences and keyword in stock list and detail', async t => {
+test('published Korean popularity news has compact list text but full separated original detail', async t => {
   const {root,w}=await widget(t);
   const api=w.GaemiGTPUsMacroNews;
   const body='안랩은 수출탑을 받았다.\n\n양자보안 대응 기대감이 보안주에 반영됐다.';
@@ -2097,12 +2097,15 @@ test('published Korean popularity news keeps both exact sentences and keyword in
   root.querySelector('[data-gnw-cat="종목"]').click();
   const button=root.querySelector('[data-gnw-open="macro:kr-popular-fixture"]');
   assert.ok(button,'the stock list contains the published article');
-  assert.equal(button.querySelector('.gnw-kr-popular-paragraphs').textContent,body);
+  assert.equal(button.querySelector('.gnw-title').textContent,body.replace('\n\n',' '));
+  assert.equal(button.querySelector('.gnw-kr-popular-paragraphs'),null);
   button.click();
   assert.equal(root.querySelector('.gnw-detail-title.gnw-kr-popular-paragraphs').textContent,body);
   assert.equal(root.querySelector('.gnw-chip').textContent,'수출탑 수상과 양자보안 대응 기대감');
   assert.equal(root.querySelector('.gnw-source-link').href,'https://example.test/story');
   assert.equal(w.GaemiGTPNewsWidget.captionOf(row),'안랩 수출탑 수상과 양자보안 대응 기대감');
   assert.equal(w.GaemiGTPNewsWidget.captionOf({...row,stock_name:'삼성전자',keyword:'삼성전자 HBM 전망'}),'삼성전자 HBM 전망');
-  assert.match(read('frontend/js/news-app.js'),/keepParagraphs \? body : body\.replace/);
+  const mainList=read('frontend/js/news-app.js');
+  assert.doesNotMatch(mainList,/keepParagraphs/);
+  assert.match(mainList,/bodyText\.textContent = body\.replace/);
 });
