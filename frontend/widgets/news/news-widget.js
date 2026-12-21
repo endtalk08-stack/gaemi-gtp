@@ -455,6 +455,7 @@
       body: String(raw.article_body || raw.content || raw.body || ''),
       body_only: raw.body_only === true,
       article_format: String(raw.article_format || ''),
+      stock_name: String(raw.stock_name || ''),
       time: String(raw.time || ''), published_at: String(raw.published_at || raw.publishedAt || raw.pubDate || raw.date || ''),
       translated_at: String(raw.translated_at || raw.translatedAt || ''),
       source: String(raw.source || raw.publisher || ''),
@@ -716,6 +717,12 @@
       || names.some(name => typeof name === 'string' && captionNameIn(keyword, name, true));
   }
   function broadcastCaption(item) {
+    if (isKrPopularSummary(item)) {
+      const name = cleanCaptionText(item.stock_name);
+      const keyword = cleanCaptionText(item.keyword);
+      if (!keyword) return '';
+      return name && !keyword.startsWith(name + ' ') && keyword !== name ? name + ' ' + keyword : keyword;
+    }
     const issues = Array.isArray(item?.issues) ? item.issues : [];
     // 외신: the server's keyword already names its subject (backend/us_macro_news.py prompt).
     if (isWire(item)) return cleanCaptionText(issues[0]) || cleanCaptionText(item.keyword);
