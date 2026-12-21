@@ -354,6 +354,5 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 .gnw-onair-talker[data-mouth="half"] img[data-mouth="half"],
 .gnw-onair-talker[data-mouth="open"] img[data-mouth="open"] { visibility:visible; }
 
-/* Domestic popularity analysis preserves the original blank line on both surfaces. */
-.gnw-list-heading .gnw-title.gnw-kr-popular-paragraphs,
+/* Domestic popularity analysis keeps the original break in article detail only. */
 .gnw-detail-title.gnw-kr-popular-paragraphs { white-space:pre-wrap; }

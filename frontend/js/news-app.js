@@ -318,10 +318,8 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
             }
             const bodyText = document.createElement('span');
             bodyText.dataset.chatNewsBody = 'true';
-            // Keep both approved paragraphs visible for domestic popularity analysis only.
-            const keepParagraphs = item.article_format === 'kr_popular_published_summary';
-            bodyText.textContent = keepParagraphs ? body : body.replace(/\s*[\r\n]+\s*/g, ' ');
-            if (keepParagraphs) bodyText.style.whiteSpace = 'pre-wrap';
+            // Use the same compact list layout for every article; preserve the full body for detail and reading.
+            bodyText.textContent = body.replace(/\s*[\r\n]+\s*/g, ' ');
             copy.appendChild(bodyText);
             article.appendChild(copy);
             if (/^\/news\/editorial-photo\?id=[a-f0-9-]{36}$/.test(item.image_url || '')) {
