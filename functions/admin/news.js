@@ -13,7 +13,7 @@ const securePhotoHeaders = {'Content-Type':'image/jpeg','Cache-Control':'private
 
 async function originals(env) {
   const request = {env};
-  const results = await Promise.allSettled([macroFeed(request,true),marketFeed(request,true,true)]);
+  const results = await Promise.allSettled([macroFeed(request,true,true),marketFeed(request,true,true)]);
   const parse = async r => r.status === 'fulfilled' && r.value.ok ? (await r.value.json()).items : null;
   const [wire, market] = await Promise.all(results.map(parse));
   return {
