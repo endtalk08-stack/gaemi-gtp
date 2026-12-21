@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/read_alpaca_after_pr866_20261218.py","request_id":"alpaca-news-gap-20261221-1123","timeout":60}
