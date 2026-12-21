@@ -10,7 +10,7 @@
 .gtv.kr-popular #krPopularRows > .market-stock-row::after { content: none; display: none; }
 .gtv.kr-popular #krPopularRows .market-stock-rank { text-align: left; }
 .gtv.kr-popular #krPopularRows .kr-popular__issue {
-  grid-column: 1 / -1; min-width: 0; max-width: none;
+  grid-column: 3 / -1; min-width: 0; max-width: none; text-align: left;
   white-space: normal; overflow: visible; overflow-wrap: anywhere; text-overflow: clip;
 }
 .gtv.kr-popular #krPopularRows .kr-popular__issue[hidden] { display: none; }
