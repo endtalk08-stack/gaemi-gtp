@@ -2087,3 +2087,35 @@ test('broadcast drops into a populated sidebar insert next to the visible card, 
     dom.window.close();
   }
 });
+
+
+test('broadcast release with a transient missing hit only uses the last visible highlighted panel within its bounds', () => {
+  for (const releaseX of [900, 892]) {
+    const dom = openNewsPageTest('https://example.test/broadcast', {
+      [NEWS_PAGE_STATE_KEY]: JSON.stringify(['news-feed', 'schedule']),
+      [NEWS_PAGE_PLACEMENT_KEY]: JSON.stringify({ 'news-feed': 'center', schedule: 'right' }),
+      gaemiGTP_trading_value_widget_added_v1: 'true'
+    });
+    const w = dom.window, d = w.document;
+    const source = d.querySelector('[data-widget-drag-handle="news-feed"]');
+    const panel = d.getElementById('rightPanel');
+    panel.getBoundingClientRect = () => ({ left: 896, top: 0, right: 1200, bottom: 700 });
+    const schedule = d.querySelector('[data-central-widget-id="schedule"]');
+    const captures = [];
+    d.documentElement.setPointerCapture = pointerId => { captures.push(pointerId); };
+    d.elementFromPoint = () => schedule;
+    dispatchPointer(w, source, 'pointerdown', 475, 90);
+    assert.equal(captures.length, 0, 'clicking alone does not capture the mouse');
+    dispatchPointer(w, d, 'pointermove', 900, 100);
+    assert.equal(captures.length, 1, 'desktop drag captures the mouse before release');
+    assert.ok(panel.classList.contains('is-widget-drop-target'));
+    d.elementFromPoint = () => null;
+    dispatchPointer(w, d, 'pointerup', releaseX, 100);
+    const card = d.querySelector('[data-central-widget-id="news-feed"]');
+    assert.equal(card.parentElement, releaseX === 900
+      ? d.querySelector('[data-portable-widget-slot="right"]') : d.getElementById('centralWidgetDockBody'));
+    if (releaseX === 900) assert.equal(card.nextElementSibling, schedule);
+    assert.equal(panel.classList.contains('is-widget-drop-target'), false);
+    dom.window.close();
+  }
+});
