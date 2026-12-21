@@ -96,7 +96,7 @@ def sources(rows, now):
 
 
 SAMSUNG_PREFERRED = re.compile(
-    r"(?<![0-9A-Za-z가-힣])(?:005935(?![0-9A-Za-z가-힣])|삼성전자\s*우(?![선대수리열위])(?:선주)?)"
+    r"(?<![0-9A-Za-z가-힣])(?:005935(?![0-9A-Za-z가-힣])|삼성전자\s*우선주|삼성전자\s*우(?![선대수리열위량]))"
 )
 
 def requires_preferred_match(stock):
@@ -114,6 +114,7 @@ def preferred_match_self_test():
     assert article_matches_stock(stock, {"title":"반도체주", "body":"삼성전자 우선주가 보통주 대비 강세"})
     assert article_matches_stock(stock, {"title":"005935 장중 강세"})
     assert not article_matches_stock(stock, {"title":"삼성전자, 내년 HBM 시장점유율 40%"})
+    assert article_matches_stock(stock, {"body":"삼성전자우선주가 상승"})
     assert not article_matches_stock(stock, {"body":"삼성전자 우수 기술 개발"})
     assert not article_matches_stock(stock, {"title":"D램값 전망, 장기계약 확대"})
     assert article_matches_stock({"name":"삼성전자"}, {"title":"D램값 전망, 장기계약 확대"})
