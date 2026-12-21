@@ -2167,3 +2167,14 @@ test('broadcast center market layout uses two, three, and four columns as it wid
   const index = readFileSync('frontend/index.html', 'utf8');
   assert.match(index, /GaemiGTPPageMode === 'broadcast'\) document.documentElement.setAttribute\('data-broadcast-market-layout'/);
 });
+
+
+test('the Nasdaq futures card remains two rows high at all adaptive broadcast widths', () => {
+  const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
+  const adaptive = css.slice(css.indexOf('/* Desktop broadcast: preserve the two-column layout'));
+  const narrow = adaptive.slice(0, adaptive.indexOf('@container central-dock (min-width: 1180px)'));
+  const wide = adaptive.slice(narrow.length);
+  assert.match(narrow, /> \.central-widget-card--tv-nasdaq-cfd \{\s*grid-row: span 2 !important;\s*height: 180px;\s*min-height: 180px;/);
+  assert.match(wide, /> \.central-widget-card--tv-nasdaq-cfd \{\s*grid-column: auto !important;\s*\}/);
+  assert.doesNotMatch(wide, /height: 86px|\.gtp-perp-widget--large/);
+});
