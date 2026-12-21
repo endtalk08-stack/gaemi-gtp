@@ -606,10 +606,12 @@
     let industryTreemapHasData = false;
     const isSoloBroadcastTreemap = (list, pane) => {
       const dockBody = list.closest?.('#centralWidgetDockBody');
-      // Only central widgets affect the map's vertical space; sidebars affect its width.
+      const sidebarsOpen = ['left-home-open', 'left-market-open', 'left-context-open', 'left-plugin-open', 'right-panel-open']
+        .some(name => document.body?.classList.contains(name));
       return Boolean(window.innerWidth >= 1024 && industryTreemapHasData &&
         pane?.classList?.contains('is-news-view') &&
-        dockBody?.children?.length === 1 && dockBody.children[0].dataset?.centralWidgetId === 'industry');
+        dockBody?.children?.length === 1 && dockBody.children[0].dataset?.centralWidgetId === 'industry' &&
+        !sidebarsOpen);
     };
     const industryTreemapSize = (list) => {
       const pane = broadcastTreemapPane(list);
