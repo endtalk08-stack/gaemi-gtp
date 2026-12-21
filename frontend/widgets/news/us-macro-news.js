@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   function endpoint() {
-    return window.GaemiGTPPageMode === 'news' || document.documentElement.dataset.workspaceKind === 'editorial'
+    return ['news','broadcast'].includes(window.GaemiGTPPageMode) || document.documentElement.dataset.workspaceKind === 'editorial'
       ? '/news/macro/us?include=kr-popular' : '/news/macro/us';
   }
   const TTL = 30000;
@@ -65,6 +65,7 @@
       ...(aiBody ? { ai: { alpaca: true }, company_profiles: row.company_profiles || {},
         ai_analyzed_at: String(row.ai_analyzed_at || '') } : {}),
       source: row.source, published_at: row.published_at,
+      ...(row.article_format === 'kr_popular_published_summary' ? {stock_name: String(row.stock_name || '').trim()} : {}),
       ...(row.editorial_edited ? { editorial_edited: true } : {}),
       ...(row.editorial_manual ? { editorial_manual: true, image_url: row.image_url || '' } : {}),
       ...(row.source === 'FinancialJuice' ? { rule_category: String(row.rule_category || '') } : {}),

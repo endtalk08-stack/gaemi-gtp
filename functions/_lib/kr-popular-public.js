@@ -85,7 +85,7 @@ export function krPopularPublished(now = Date.now()) {
     const body = first + '\n\n' + second;
     return {
       id:'macro:kr-popular-20261221-'+(i+1), category:'종목', source:'개미지티피', provider:'국내 인기순위',
-      title:name+' · '+keyword, body, summary:body, body_only:true, article_format:'kr_popular_published_summary',
+      stock_name:name, title:name+' · '+keyword, body, summary:body, body_only:true, article_format:'kr_popular_published_summary',
       keyword, headline_keyword:keyword, issues:[keyword], tickers:ticker ? [ticker] : [],
       url, published_at:at, markets:[]
     };

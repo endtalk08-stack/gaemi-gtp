@@ -2089,7 +2089,7 @@ test('published Korean popularity news keeps both exact sentences and keyword in
   const api=w.GaemiGTPUsMacroNews;
   const body='안랩은 수출탑을 받았다.\n\n양자보안 대응 기대감이 보안주에 반영됐다.';
   const row=api.shape({id:'macro:kr-popular-fixture', category:'종목', source:'개미지티피',
-    article_format:'kr_popular_published_summary', title:'안랩 · 수출탑 수상과 양자보안 대응 기대감',
+    article_format:'kr_popular_published_summary', stock_name:'안랩', title:'안랩 · 수출탑 수상과 양자보안 대응 기대감',
     body, summary:body, body_only:true, keyword:'수출탑 수상과 양자보안 대응 기대감', issues:['수출탑 수상과 양자보안 대응 기대감'],
     url:'https://example.test/story',published_at:new Date().toISOString()});
   api.newsItems=()=>[row];
@@ -2102,5 +2102,7 @@ test('published Korean popularity news keeps both exact sentences and keyword in
   assert.equal(root.querySelector('.gnw-detail-title.gnw-kr-popular-paragraphs').textContent,body);
   assert.equal(root.querySelector('.gnw-chip').textContent,'수출탑 수상과 양자보안 대응 기대감');
   assert.equal(root.querySelector('.gnw-source-link').href,'https://example.test/story');
+  assert.equal(w.GaemiGTPNewsWidget.captionOf(row),'안랩 수출탑 수상과 양자보안 대응 기대감');
+  assert.equal(w.GaemiGTPNewsWidget.captionOf({...row,stock_name:'삼성전자',keyword:'삼성전자 HBM 전망'}),'삼성전자 HBM 전망');
   assert.match(read('frontend/js/news-app.js'),/keepParagraphs \? body : body\.replace/);
 });
