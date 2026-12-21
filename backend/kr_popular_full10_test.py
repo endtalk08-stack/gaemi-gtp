@@ -1,4 +1,4 @@
-"""One-shot private test: every stock in the pinned Korean top ten, at most once."""
+"""One private raw-response sample, with no editorial output filters."""
 from __future__ import annotations
 
 import datetime as dt
@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import sys
 import time
+import time
 import urllib.error
 import urllib.request
 from zoneinfo import ZoneInfo
@@ -18,19 +19,12 @@ from zoneinfo import ZoneInfo
 KST = ZoneInfo("Asia/Seoul")
 MODEL = "openai/gpt-oss-120b"
 RANK_KEY = "private/broadcast-popular/kr.json"
-PREVIEW_KEY = "private/broadcast-popular/kr-why-full-top10-20261221.json"
+PREVIEW_KEY = "private/broadcast-popular/kr-why-multi-source-all10-20261221.json"
 ETF = re.compile(r"^(?:KODEX|TIGER|ACE|RISE|SOL|PLUS|HANARO|KIWOOM|1Q|WON|TIME|KoAct|FOCUS|마이티|파워|히어로즈|에셋플러스|트러스톤)\s|ETF|ETN|인버스|레버리지", re.I)
 UP = re.compile(r"상승|급등|올랐|반등|강세|상한가")
 DOWN = re.compile(r"하락|급락|내렸|약세|하한가|떨어")
 SIGNAL_ONLY = re.compile(r"^(?:\[[^\]]+\]\s*)?(?:주가\s*)?(?:강세|약세|상승|하락|급등|급락|상한가|하한가|신고가)[.!?]?$")
-PROMPT = """기사에 근거해 이 종목이 오늘 왜 올랐는지 또는 왜 하락했는지 두 문장으로 써. 핵심 키워드 하나와 근거가 된 원문을 함께 적어. 이유를 확인할 수 없으면 패스해."""
-SCHEMA = {"name": "kr_popular_stock_preview", "strict": True, "schema": {
-    "type": "object", "additionalProperties": False,
-    "required": ["kind", "headline_keyword", "lines", "source_id", "evidence"],
-    "properties": {"kind": {"type": "string", "enum": ["why", "skip"]},
-                   "headline_keyword": {"type": "string"}, "lines": {"type": "array", "items": {"type": "string"}},
-                   "source_id": {"type": "integer"}, "evidence": {"type": "string"}}}}
-
+PROMPT = """관련 기사들을 함께 읽고 이 종목이 오늘 왜 올랐거나 하락했는지 뉴스 기사체로 두 문장 써. 답에 쓴 기사 번호를 source_ids에 모두 적어. 설명할 근거가 없으면 skip이라고 알려줘. JSON으로 답하고 키워드와 본문은 headline_keyword와 lines에 넣어."""
 
 def clean(value):
     return " ".join(html.unescape(re.sub(r"<[^>]*>", "", str(value or ""))).split())
@@ -131,10 +125,10 @@ def call_groq(stock, articles):
     key = os.environ.get("GROQ_API_KEY", "").strip()
     if not key:
         raise RuntimeError("groq_key_missing")
-    context = {"name": stock["name"], "direction": stock["direction"],
+    context = {"name": stock["name"], **({"ticker":"000660","share_class":"보통주"} if stock["name"] == "SK하이닉스" else {}), "direction": stock["direction"],
                "sources": [{k:v for k,v in a.items() if k not in ("url","body_enriched")} for a in articles]}
     payload = {"model": MODEL, "temperature": 0.2, "reasoning_effort": "low", "max_completion_tokens": 900,
-               "response_format": {"type": "json_schema", "json_schema": SCHEMA},
+               "response_format": {"type": "json_object"},
                "messages": [{"role":"system","content":PROMPT}, {"role":"user","content":json.dumps(context,ensure_ascii=False)}]}
     req = urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",
         data=json.dumps(payload,ensure_ascii=False).encode(),
@@ -152,95 +146,67 @@ def call_groq(stock, articles):
         "remaining_requests":int(remaining) if remaining.isdecimal() else None}
 
 
-def run(data, now, collect, groq=call_groq, *, wait=time.sleep, tick=time.monotonic,
-        clock=lambda: dt.datetime.now(KST), enrich=lambda a: a, save=lambda obj: None,
-        resume=None, gap=300):
-    """Freeze the ranked ten and test them in order. A quota error stops the run."""
-    pending = {"waiting", "waiting_for_five_minute_spacing", "waiting_for_quick_test_spacing"}
-    calls, last_call, stopped = 0, None, None
-    if resume is None:
-        observed, ranked = rank10(data, now)
-        rows = [{"rank":s["rank"],"name":s["name"],"direction":s["direction"],"status":"waiting"} for s in ranked]
-    else:
-        rows = resume["rows"]
-        if (resume.get("mode") != "private_full_top10"
-                or [r.get("rank") for r in rows] != list(range(1,11))
-                or any(r.get("called_at") and r.get("status") in pending for r in rows)):
-            raise ValueError("unsafe_resume")
-        observed, now = stamp(resume["rank_as_of"]), stamp(resume["started_at"])
-        calls = int(resume["model_calls"])
-        timestamps = [stamp(r["called_at"]) for r in rows if r.get("called_at")]
-        if calls != len(timestamps) or not 0 <= calls <= 10:
-            raise ValueError("invalid_call_checkpoint")
-        if resume.get("completed"):
-            return resume
-        stopped = resume.get("stopped")
-        ranked = [{k:r[k] for k in ("rank","name","direction")} for r in rows]
-        if timestamps:
-            last_call = tick() - max(0,(clock()-max(timestamps)).total_seconds())
-    def report(done=False):
-        obj = {"ok":True,"mode":"private_full_top10","completed":done,"rank_as_of":observed.isoformat(),
-               "started_at":now.isoformat(),"updated_at":clock().isoformat(),"collector":"legacy_fetch_stock_news_kr",
-               "model_calls":calls,"stopped":stopped,"rows":rows}
-        save(obj)
-        return obj
-
-    report()
+def run(data, now, collect, groq=call_groq, *, enrich=lambda rows: rows, save=lambda data: None):
+    observed, ranked = rank10(data, now)
+    rows = [{"rank":stock["rank"],"name":stock["name"],"direction":stock["direction"],"status":"waiting"} for stock in ranked]
+    calls, previous, stopped = 0, None, None
+    def checkpoint(done=False):
+        data = {"mode":"private_multi_source_all10","completed":done,"started_at":now.isoformat(),
+                "updated_at":dt.datetime.now(KST).isoformat(),"rank_as_of":observed.isoformat(),
+                "calls":calls,"stopped":stopped,"rows":rows}
+        save(data)
+        return data
+    def links(items):
+        return [{k:item[k] for k in ("id","title","url","at")} for item in items]
+    checkpoint()
     for stock, row in zip(ranked,rows):
-        if row["status"] not in pending:
-            continue
         if stopped:
             row["status"] = "not_called_after_provider_stop"
             continue
-        if ETF.search(stock["name"]):
-            row["status"] = "etf_not_in_pilot"
-            report()
-            continue
         if stock["direction"] == "보합":
             row["status"] = "flat"
-            report()
+            checkpoint()
             continue
         try:
-            mark = clock()
-            fetched = collect(stock, mark)
-            row["collected_24h"] = len(fetched)
-            papers = sources(fetched, mark)
+            mark = dt.datetime.now(KST)
+            collected = collect(stock,mark)
+            papers = sources(collected,mark)
+            row["collected"] = len(collected)
+            row["input_sources"] = links(papers)
         except Exception as exc:
-            row["status"] = "collect_error_" + type(exc).__name__
-            report()
+            row["status"] = "collection_error_" + type(exc).__name__
+            checkpoint()
             continue
-        row["sources"] = len(papers)
         if not papers:
             row["status"] = "no_collected_news"
-            report()
+            checkpoint()
             continue
-        if last_call is not None:
-            remaining = max(0, gap - (tick() - last_call))
-            if remaining:
-                row["status"] = "waiting_for_quick_test_spacing" if gap < 300 else "waiting_for_five_minute_spacing"
-                report()
-                wait(remaining)
         papers = enrich(papers)
-        row["body_count"] = sum(bool(p.get("body_enriched")) for p in papers)
-        last_call = tick()
+        if previous is not None:
+            left = 45-(time.monotonic()-previous)
+            if left > 0:
+                row["status"] = "waiting_for_test_spacing"
+                checkpoint()
+                time.sleep(left)
         calls += 1
-        row["called_at"] = clock().isoformat()
+        previous = time.monotonic()
         row["status"] = "request_started_do_not_repeat"
-        report()
+        row["called_at"] = dt.datetime.now(KST).isoformat()
+        checkpoint()
         try:
-            result, usage = groq(stock,papers)
+            answer, usage = groq(stock,papers)
+            ids = answer.get("source_ids") if isinstance(answer,dict) else None
+            row["reply"] = answer
             row["usage"] = usage
-            row["model_decision"] = result.get("kind") if isinstance(result,dict) else None
-            row["status"], preview = validate(result,stock,papers)
-            if preview:
-                row["preview"] = preview
+            row["selected_sources"] = links([item for item in papers if isinstance(ids,list) and item["id"] in ids])
+            row["status"] = "model_skip" if isinstance(answer,dict) and answer.get("kind") == "skip" else "raw_response"
         except Exception as exc:
             msg = str(exc)
-            row["status"] = msg if re.fullmatch(r"(?:groq_http_\d{3}|groq_key_missing|groq_incomplete)",msg) else "model_error_" + type(exc).__name__
+            row["status"] = msg if msg in ("groq_http_429","groq_http_401","groq_http_403","groq_incomplete","groq_key_missing") else "model_error_"+type(exc).__name__
             if row["status"] in ("groq_http_429","groq_http_401","groq_http_403","groq_key_missing"):
                 stopped = row["status"]
-        report()
-    return report(done=True)
+        checkpoint()
+    return checkpoint(done=True)
 
 
 def storage_environment():
@@ -268,7 +234,7 @@ def private_upload(report):
         raise ValueError("unexpected_private_bucket")
     key, secret = os.environ["R2_ACCESS_KEY_ID"], os.environ["R2_SECRET_ACCESS_KEY"]
     body = json.dumps(report, ensure_ascii=False, separators=(",",":")).encode("utf-8")
-    if len(body) > 20_000:
+    if len(body) > 65_536:
         raise ValueError("preview_size")
     digest = hashlib.sha256(body).hexdigest()
     timestamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -299,12 +265,8 @@ def main():
     try:
         storage_environment()
         now = dt.datetime.now(KST)
-        checkpoint = read_r2_json(PREVIEW_KEY)
-        if not str(checkpoint.get("started_at", "")).startswith("2026-12-21T13:50:28"):
-            raise ValueError("unexpected_resume_session")
-        if (not checkpoint.get("completed") and
-                not any(r.get("status") == "waiting_for_five_minute_spacing" for r in checkpoint.get("rows", []))):
-            raise ValueError("expected_five_minute_pause")
+        data = read_r2_json(RANK_KEY)
+        rank10(data, now)
         def collect(stock, mark):
             return collect_existing(stock["name"], mark, fetch_stock_news, news_item, merge_news)
         def enrich(papers):
@@ -321,14 +283,15 @@ def main():
             except Exception:
                 pass
             return papers
-        out = run(None, now, collect, enrich=enrich, save=private_upload, resume=checkpoint, gap=45)
-        summary = {"stored":True,"rank_as_of":out["rank_as_of"],"model_calls":out["model_calls"],
-                   "status_by_rank":{r["rank"]:r["status"] for r in out["rows"]}}
+        out = run(data, now, collect, enrich=enrich, save=private_upload)
+        summary = {"stored":True,"rank_as_of":out["rank_as_of"],"calls":out["calls"],"completed":out["completed"]}
     except Exception as exc:
         summary = {"stored":False,"error":type(exc).__name__}
         if str(exc) in {"r2_env_unavailable","ranking_unavailable_or_stale","preview_write_failed"}:
             summary["detail"] = str(exc)
-    print("KR_WHY_FULL10=" + json.dumps(summary,ensure_ascii=False),flush=True)
+        if re.fullmatch(r"groq_http_\d{3}|groq_incomplete|groq_key_missing",str(exc)):
+            summary["provider_error"] = str(exc)
+    print("KR_WHY_MULTI_ALL10=" + json.dumps(summary,ensure_ascii=False),flush=True)
     return 0 if summary["stored"] else 1
 
 if __name__ == "__main__":
