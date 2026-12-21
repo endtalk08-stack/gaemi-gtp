@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"ops/systemd/gaemigtp-kr-market-close-ai.timer","target":"ops/systemd/gaemigtp-kr-market-close-ai.timer"}
+{"operation":"upgrade","path":"ops/do-gateway/gaemi-do-gateway"}
