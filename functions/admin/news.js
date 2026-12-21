@@ -1,3 +1,4 @@
+import { readPopularPilot } from '../_lib/editorial-popular-pilot.js';
 import { authorizeEditor } from '../_lib/editorial-auth.js';
 import { macroFeed } from '../news/macro/us.js';
 import { marketFeed } from '../news/ai/us/market.js';
@@ -57,6 +58,15 @@ function jpeg(value) {
 
 export async function onRequest({ request, env }) {
   if (!await authorizeEditor(request, env)) return reject('editor_access_required',403);
+  const params = new URL(request.url).searchParams;
+  if (params.get('view') === 'popular-analysis') {
+    if (request.method !== 'GET') return reject('method_not_allowed',405);
+    if (!env.DATA_R2?.get) return reject('editor_storage_unavailable',503);
+    try {
+      const data=await readPopularPilot(env,params.get('day'));
+      return data ? reply({ok:true,...data}) : reject('invalid_day',400);
+    } catch {return reject('editor_storage_unavailable',503);}
+  }
   if (!env.DATA_R2?.get || !env.DATA_R2?.put) return reject('editor_storage_unavailable',503);
   if (request.method !== 'GET' && request.method !== 'POST') return reject('method_not_allowed',405);
   try {
