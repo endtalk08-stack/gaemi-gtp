@@ -1229,6 +1229,18 @@ test('전체 shows 개미지티피 articles and no design-file sample news', asy
   assert.ok(!read('frontend/widgets/news/news-widget.js').includes('SOURCE_PREVIEW_ITEMS'));
 });
 
+test('own article byline uses the requested display name without changing source or original link', async (t) => {
+  const { w, root } = await widget(t);
+  const url = 'https://example.com/source';
+  const own = { id: 'gaemae-own', title: '신제품 발표', category: '움직임',
+    source: '개미지티피', published_at: new Date().toISOString(), url };
+  w.GaemiGTPNewsWidget.setItems([own]);
+  root.querySelector('[data-gnw-open="gaemae-own"]').click();
+  assert.equal(root.querySelector('.gnw-detail-source').textContent, '개매 FM');
+  assert.equal(root.querySelector('.gnw-source-link').getAttribute('href'), url);
+  assert.equal(own.source, '개미지티피');
+});
+
 test('company intro: the saved sentence shows under 관련 종목 for any news item', async (t) => {
   const { w, root } = await widget(t);
   w.GaemiGTPNewsWidget.setItems([{ id: 'n1', title: '엔비디아 신제품 발표', category: '종목',
