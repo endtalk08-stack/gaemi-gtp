@@ -318,8 +318,10 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
             }
             const bodyText = document.createElement('span');
             bodyText.dataset.chatNewsBody = 'true';
-            // Join paragraphs for the Chat list only; stored news and reply actions keep original text.
-            bodyText.textContent = body.replace(/\s*[\r\n]+\s*/g, ' ');
+            // Keep both approved paragraphs visible for domestic popularity analysis only.
+            const keepParagraphs = item.article_format === 'kr_popular_published_summary';
+            bodyText.textContent = keepParagraphs ? body : body.replace(/\s*[\r\n]+\s*/g, ' ');
+            if (keepParagraphs) bodyText.style.whiteSpace = 'pre-wrap';
             copy.appendChild(bodyText);
             article.appendChild(copy);
             if (/^\/news\/editorial-photo\?id=[a-f0-9-]{36}$/.test(item.image_url || '')) {
