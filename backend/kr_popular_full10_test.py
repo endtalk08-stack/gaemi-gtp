@@ -20,12 +20,12 @@ KST = ZoneInfo("Asia/Seoul")
 MODEL = "openai/gpt-oss-120b"
 RANK_KEY = "private/broadcast-popular/kr.json"
 BASE_KEY = "private/broadcast-popular/kr-why-multi-source-all10-20261221.json"
-PREVIEW_KEY = "private/broadcast-popular/kr-why-alpaca-six-sources-20261221.json"
+PREVIEW_KEY = "private/broadcast-popular/kr-why-alpaca-ten-sources-fallback-20261221.json"
 ETF = re.compile(r"^(?:KODEX|TIGER|ACE|RISE|SOL|PLUS|HANARO|KIWOOM|1Q|WON|TIME|KoAct|FOCUS|마이티|파워|히어로즈|에셋플러스|트러스톤)\s|ETF|ETN|인버스|레버리지", re.I)
 UP = re.compile(r"상승|급등|올랐|반등|강세|상한가")
 DOWN = re.compile(r"하락|급락|내렸|약세|하한가|떨어")
 SIGNAL_ONLY = re.compile(r"^(?:\[[^\]]+\]\s*)?(?:주가\s*)?(?:강세|약세|상승|하락|급등|급락|상한가|하한가|신고가)[.!?]?$")
-PROMPT = """관련 기사들을 함께 읽고 이 종목이 오늘 왜 올랐거나 하락했는지 뉴스 기사체로 두 문장 써. 답에 쓴 기사 번호를 source_ids에 모두 적어. 설명할 근거가 없으면 skip이라고 알려줘. JSON으로 답하고 키워드와 본문은 headline_keyword와 lines에 넣어. headline_keyword에는 종목이 움직인 구체적인 이유를 2~4어절로 써. 가능성·전망·검토·예정·지연·취소처럼 사건 상태를 유지해. 종목명이나 등락률, ‘주가 상승·하락’은 반복하지 마. 예: HBM 점유율 확대 전망, 실적 우려 선반영, 창원 생산시설 증설. 이유가 없으면 키워드는 비워."""
+PROMPT = """관련 기사들을 함께 읽고 이 종목이 오늘 왜 올랐거나 하락했는지 뉴스 기사체로 두 문장 써. 답에 쓴 기사 번호를 source_ids에 모두 적어. 설명할 근거가 없으면 skip이라고 알려줘. JSON으로 답하고 키워드와 본문은 headline_keyword와 lines에 넣어. headline_keyword에는 오늘 움직임을 가장 잘 설명하는 구체적 재료를 2~4어절로 써. 단순 가격 변화나 별개 회사 소식보다 주가 방향을 설명하는 재료를 골라. 여러 기사에서 업종·테마가 함께 움직인 배경을 설명하면 그 배경도 쓸 수 있어. 가능성·전망·검토·예정·지연·취소처럼 사건 상태를 유지해. 종목명이나 등락률, ‘주가 상승·하락’은 반복하지 마. 예: HBM 점유율 확대 전망, 실적 우려 선반영, 창원 생산시설 증설. 이유가 없으면 키워드는 비워."""
 
 KEYWORD_PROMPT = """본문에서 이 종목이 움직인 구체적인 이유를 쉽고 2~4어절로 표현해. 가능성·검토·예정·지연·취소 등 사건 상태는 그대로 유지해. 호재·악재처럼 추상적인 표현만 쓰지 마. 종목명, 등락률, ‘주가 상승·하락’은 반복하지 마. 예: AWS 클라우드 협력, AI 앱스토어 검토, 금리 인상 가능성, 합병 협상 종료. 길이 때문에 생성을 포기하지 마. 이유가 없으면 빈 문자열로 답해. JSON 형식: {"headline_keyword":"키워드"}."""
 
@@ -71,7 +71,7 @@ def collect_existing(name, now, fetch, normalise, merge):
 
 
 def sources(rows, now):
-    """Newest six from the recent pool; no new title, event-word or 08:00 filters."""
+    """Newest ten from the recent pool; no new title, event-word or 08:00 filters."""
     since = now - dt.timedelta(hours=24)
     valid = []
     for row in rows:
@@ -90,13 +90,14 @@ def sources(rows, now):
         seen.add(url)
         result.append({"id":len(result)+1, "title":title, "body":desc[:1200],
                        "at":when.isoformat(timespec="seconds"), "kind":"보도", "url":url})
-        if len(result) == 6:
+        if len(result) == 10:
             break
     return result
 
 
 SAMSUNG_PREFERRED = re.compile(
-    r"(?<![0-9A-Za-z가-힣])(?:005935(?![0-9A-Za-z가-힣])|삼성전자\s*우선주|삼성전자\s*우(?![선대수리열위량]))"
+    r"(?<![0-9A-Za-z가-힣])(?:005935(?![0-9A-Za-z가-힣])|삼성전자\s*우선주|"
+    r"삼성전자\s*우(?=$|[^0-9A-Za-z가-힣]|(?:가|는|도|를|의|에|와|과|로|에서|보다|까지|만)(?![0-9A-Za-z가-힣])))"
 )
 
 def requires_preferred_match(stock):
@@ -116,6 +117,8 @@ def preferred_match_self_test():
     assert not article_matches_stock(stock, {"title":"삼성전자, 내년 HBM 시장점유율 40%"})
     assert article_matches_stock(stock, {"body":"삼성전자우선주가 상승"})
     assert not article_matches_stock(stock, {"body":"삼성전자 우수 기술 개발"})
+    assert not article_matches_stock(stock, {"body":"삼성전자 우려 속 D램 전망"})
+    assert article_matches_stock(stock, {"body":"삼성전자우가 보통주 대비 강세"})
     assert not article_matches_stock(stock, {"title":"D램값 전망, 장기계약 확대"})
     assert article_matches_stock({"name":"삼성전자"}, {"title":"D램값 전망, 장기계약 확대"})
 
@@ -182,7 +185,7 @@ def run(data, now, collect, groq=call_groq, *, enrich=lambda rows: rows, save=la
     rows = [{"rank":stock["rank"],"name":stock["name"],"direction":stock["direction"],"status":"waiting"} for stock in ranked]
     calls, previous, stopped = 0, None, None
     def checkpoint(done=False):
-        data = {"mode":"private_six_source_all10","completed":done,"started_at":now.isoformat(),
+        data = {"mode":"private_ten_source_fallback","completed":done,"started_at":now.isoformat(),
                 "updated_at":dt.datetime.now(KST).isoformat(),"rank_as_of":observed.isoformat(),
                 "calls":calls,"stopped":stopped,"rows":rows}
         save(data)
@@ -217,8 +220,10 @@ def run(data, now, collect, groq=call_groq, *, enrich=lambda rows: rows, save=la
             papers = [paper for paper in papers if article_matches_stock(stock, paper)]
             if not papers:
                 row["status"] = "no_article_matching_preferred_share"
+                row["input_sources"] = []
                 checkpoint()
                 continue
+            row["input_sources"] = links(papers)
         if previous is not None:
             left = 45-(time.monotonic()-previous)
             if left > 0:
@@ -308,12 +313,13 @@ def main():
         ranked = [{k:row[k] for k in ("rank","name","direction")} for row in data["rows"]]
         if [row["rank"] for row in ranked] != list(range(1, 11)):
             raise ValueError("unexpected_test_ranks")
-        pinned = (stamp(data["rank_as_of"]), ranked)
+        target_ranks = {2, 3, 4, 5, 6, 7, 10}
+        pinned = (stamp(data["rank_as_of"]), [row for row in ranked if row["rank"] in target_ranks])
         def collect(stock, mark):
             return collect_existing(stock["name"], mark, fetch_stock_news, news_item, merge_news)
         def enrich(papers):
             # The market-close worker also uses this bounded source reader. Do
-            # not resolve more than six articles or any links in article text.
+            # not resolve more than ten articles or any links in article text.
             news = [paper for paper in papers if paper["kind"] == "보도"]
             try:
                 details = read_selected_article_details(news, limit=len(news), with_sources=True, skip_links=True) if news else []
