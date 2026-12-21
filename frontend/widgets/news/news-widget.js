@@ -595,12 +595,13 @@
   function renderListItem(item) {
     const time = listTimeText(item);
     const bodyOnly = item.body_only === true;
-    const displayText = bodyOnly ? (item.body || item.title) : item.title;
+    const text = bodyOnly ? (item.body || item.title) : item.title;
+    const displayText = isKrPopularSummary(item) ? String(text).replace(/\s*[\r\n]+\s*/g, ' ') : text;
     return `<button type="button" class="gnw-item" data-gnw-open="${escape(item.id)}">
       <div class="gnw-list-row">
         <div class="gnw-list-heading">
           ${time ? `<time class="gnw-list-time">${escape(time)}</time>` : ''}
-          <span class="gnw-title${bodyOnly ? ' gnw-ai-body' : ''}${isKrPopularSummary(item) ? ' gnw-kr-popular-paragraphs' : ''}">${escape(displayText)}</span>
+          <span class="gnw-title${bodyOnly ? ' gnw-ai-body' : ''}">${escape(displayText)}</span>
         </div>
       </div>
     </button>`;
