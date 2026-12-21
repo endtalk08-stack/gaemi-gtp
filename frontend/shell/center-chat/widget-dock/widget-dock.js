@@ -430,7 +430,9 @@
         if (where === 'center') {
           placeInCenter(current.id, event.clientX, event.clientY);
         } else {
-          const hovered = (onEditorialPage() || current.id === 'daily-chart')
+          // Broadcast sidebars may be longer than the viewport. Insert at the
+          // visible card under the pointer instead of silently appending below it.
+          const hovered = (!onNewsPage() || current.id === 'daily-chart')
             ? document.elementFromPoint?.(event.clientX, event.clientY)?.closest?.('[data-central-widget-id]') : null;
           const beforeId = hovered?.dataset.centralWidgetId;
           if (beforeId !== current.id) moveWidget(current.id, where, { beforeId });
