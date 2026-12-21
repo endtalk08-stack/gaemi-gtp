@@ -9,7 +9,7 @@ Kiwoom's US popular-stock ranking (usa01980, today), one row each:
     The final sentence displays the same Recommend.All score to two decimal places.
   * 바이/뉴트럴/셀 counts = each indicator's vote by TradingView's rating rules, counted from the same
     answer (indicators with no value left out), as the 요약 row of its 테크니컬즈 screen shows.
-  * Keyword "장전 스트롱 바이": the site's caption puts the name after 장전 ("장전 앤트로픽 스트롱 바이").
+  * Use the article issue as the only caption text after the stock name.
   * RSI, 20-day simple average and the close = the same daily indicator answer.
   * A missing RSI or 20-day average drops that clause. The pre-market price (quote rtc / rchp) is
     read but not written until the owner gives its wording.
@@ -43,6 +43,8 @@ TV_API = "https://api.tradingviewapi.com/api/"
 SLOT = dt.time(9, 0)                      # New York
 SLOT_WINDOW = dt.timedelta(minutes=12)    # the 5-minute timer lands inside this
 TOP_N = 5
+RELEASE_GAP = dt.timedelta(minutes=5)
+REGULAR_OPEN = dt.time(9, 30)
 CALL_GAP = 0.5
 KEEP_DAYS = 3
 CATEGORY = "기술적"
@@ -198,8 +200,7 @@ def build_row(stock, name, ind, quote, day, now):
         "summary": "", "url": "", "published_at": now.isoformat(),
         "data_source": "TradingView", "article_format": ARTICLE_FORMAT,
         "tickers": [stock["symbol"]], "issues": ["기술적 신호 " + signal(float(ind["Recommend.All"]))],
-        # Caption "장전 앤트로픽 스트롱 바이": the site puts the stock name after "장전" (news-widget.js).
-        "markets": [], "keyword": "장전 " + signal(float(ind["Recommend.All"])),
+        "markets": [],
         "ta": {"trade_date": day.isoformat(), "popular_rank": stock["rank"], "score": ind.get("Recommend.All"),
                "rsi": ind.get("RSI"), "sma20": ind.get("SMA20"), "close": ind.get("close"),
                "premarket_price": quote.get("rtc"), "premarket_change_pct": quote.get("rchp")},
@@ -283,7 +284,8 @@ def run(now=None, *, state_path=STATE_PATH, tv=None, stocks=None):
             try:
                 quote = tv.quote(symbol)
                 full = str(quote.get("pro_name") or "") or "%s:%s" % (TV_EXCHANGES.get(stock.get("exchange"), "NASDAQ"), symbol)
-                row = build_row(stock, name_for(symbol, stock.get("name") or symbol), tv.indicators(full), quote, day, now)
+                release_at = now + RELEASE_GAP * len(new)
+                row = build_row(stock, name_for(symbol, stock.get("name") or symbol), tv.indicators(full), quote, day, release_at)
                 if row:
                     new.append(row)
             except RuntimeError as exc:
@@ -304,6 +306,15 @@ def rows_to_publish(calendar_state, now, state_path=STATE_PATH):
     published = calendar_state.get("ta_premarket_published")
     published = published if isinstance(published, list) else []
     seen = set(published)
+    local = now.astimezone(NEW_YORK)
+    if not SLOT <= local.time() < REGULAR_OPEN:
+        return []
+    try:
+        last = dt.datetime.fromisoformat(str(calendar_state.get("ta_premarket_last_release_at", "")))
+        if last.tzinfo is not None and now - last < RELEASE_GAP:
+            return []
+    except ValueError:
+        pass
     fresh = []
     for row in read_state(state_path).get("rows") or []:
         if not isinstance(row, dict) or row.get("id") in seen:
@@ -312,12 +323,15 @@ def rows_to_publish(calendar_state, now, state_path=STATE_PATH):
             stamp = dt.datetime.fromisoformat(str(row.get("published_at")).replace("Z", "+00:00"))
         except ValueError:
             continue
-        if not now - dt.timedelta(hours=24) <= stamp <= now + dt.timedelta(minutes=5):
+        if stamp.tzinfo is None or stamp.astimezone(NEW_YORK).date() != local.date() or stamp > now:
             continue
-        fresh.append(row)
+        # One real publication per tick; after a delay do not dump several at once.
+        fresh.append({**row, "published_at": now.isoformat()})
         published.append(row["id"])
+        break
     if fresh:
         calendar_state["ta_premarket_published"] = published[-100:]
+        calendar_state["ta_premarket_last_release_at"] = now.isoformat()
     return fresh
 
 
