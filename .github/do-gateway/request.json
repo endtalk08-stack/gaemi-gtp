@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/check_samsung_reason_source_20261221.py","request_id":"samsung-article-reason-read-20261221","timeout":85}
