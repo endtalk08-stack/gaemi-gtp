@@ -76,7 +76,6 @@
     let notice = '';
     if (preview) notice = '예시 데이터';
     else if (market === 'us') notice = '해외 실데이터 연결 전';
-    else if (error && rows.length) notice = '업데이트 지연 · 이전 데이터';
     else if (!rows.length) notice = error ? '아직 키움 데이터를 받지 못했어요.' : '불러오는 중…';
     message.textContent = notice;
     message.hidden = !notice || active.classList.contains('is-folded');
