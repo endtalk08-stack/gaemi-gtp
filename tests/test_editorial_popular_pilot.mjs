@@ -31,10 +31,11 @@ test('pilot UI appears only on the editorial screen',()=>{
 
 import { krPopularPublished } from '../functions/_lib/kr-popular-public.js';
 test('public popularity batch has only reviewed article fields, source links and 24h expiry',()=>{
-  const at=Date.parse('2026-12-21T17:00:00+09:00');
+  const at=Date.parse('2026-12-21T18:00:00+09:00');
   assert.equal(krPopularPublished(at-86400000).length,0);
   const stories=krPopularPublished(at);
-  assert.equal(stories.length,5);
+  assert.equal(stories.length,9);
+  assert.equal(stories.some(row => row.title.startsWith('삼성전자우')),false);
   for(const row of stories) {
     assert.equal(row.category,'종목');
     assert.match(row.url,/^https:\/\//);
