@@ -1706,7 +1706,7 @@
     const stockRows=relatedTickers.map(ticker=>{
       const active=favoriteTickers.has(ticker);
       const symbol=relatedSymbol(ticker);
-      const intro=item.company_profiles?.[symbol] || ai()?.introFor?.(ticker) || '';
+      const intro=isKrPopularSummary(item) ? (item.company_profiles?.[symbol] || '') : (ai()?.introFor?.(ticker) || item.company_profiles?.[symbol] || '');
       const name=nameForRelated(ticker);
       return `<div class="gnw-stock-entry"><div class="gnw-stock-item">
         <span class="gnw-stock-label"><span class="gnw-stock-name" title="${escape(name || symbol)}">${escape(name || symbol)}</span>${name ? `<span class="gnw-stock-ticker">${escape(symbol)}</span>` : ''}</span>
