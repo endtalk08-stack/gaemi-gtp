@@ -1151,6 +1151,12 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
     height: 86px;
     min-height: 86px;
   }
+  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> .central-widget-card--kospi)
+  > .central-widget-card--tv-nasdaq-cfd .gtp-perp-widget--large { padding: 8px 24px 6px 10px; }
+  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> .central-widget-card--kospi)
+  > .central-widget-card--tv-nasdaq-cfd .gtp-perp-widget--large .gtp-perp-widget__chart { min-height: 22px; }
+  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> .central-widget-card--kospi)
+  > .central-widget-card--tv-nasdaq-cfd > [data-tv-chart-host] { height: 100%; }
 }
 @container central-dock (min-width: 1580px) {
   :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> .central-widget-card--kospi) {
