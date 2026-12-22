@@ -338,7 +338,7 @@ def run(data, now, collect, groq=call_groq, *, enrich=lambda rows: rows, save=la
             if row["status"] in ("groq_http_429","groq_http_401","groq_http_403","groq_key_missing"):
                 stopped = row["status"]
         report = checkpoint()
-        if summary_slot and row['status'] == 'raw_response' and publish_row is not None:
+        if row['status'] == 'raw_response' and publish_row is not None:
             publish_row(report, row['rank'])
         # Count the five minutes from completion, not from the start of the previous AI request.
         if summary_slot:
@@ -399,22 +399,30 @@ def private_upload(report, object_key=PREVIEW_KEY):
 def publish_intraday(report, read, save, *, only_rank=None):
     # One fully validated row may publish while other ranks are still waiting.
     # Never publish drafts, skipped rows, model prompts, private matches or token accounting.
-    if (only_rank is None and report.get('completed') is not True) or report.get("mode") != "private_admin_popular_summary":
+    slot = report.get("slot")
+    close = slot == "close" and report.get("mode") == "private_admin_popular_pilot"
+    intraday = slot in {"09","11","13"} and report.get("mode") == "private_admin_popular_summary"
+    if (only_rank is None and report.get('completed') is not True) or not (close or intraday):
         return 0
     started = stamp(report.get("started_at"))
     published = stamp(report.get("updated_at"))
-    slot = report.get("slot")
-    if not started or not published or slot not in {"09","11","13"} or started.date().isoformat() < INTRADAY_START:
+    if not started or not published or started.date().isoformat() < INTRADAY_START:
+        return 0
+    if close and (started.date().isoformat() not in PILOT_DAYS or
+                  not (started.hour == 15 and 30 <= started.minute <= 42)):
         return 0
     items = []
     for row in report.get("rows",[]):
         if only_rank is not None and row.get("rank") != only_rank:
             continue
         reply = row.get("reply")
-        if row.get("status") != "raw_response" or not isinstance(reply,dict) or reply.get("kind") != "news":
+        if row.get("status") != "raw_response" or not isinstance(reply,dict) or (reply.get("kind") == "skip" if close else reply.get("kind") != "news"):
             continue
         rank,name,keyword = row.get("rank"),row.get("name"),reply.get("headline_keyword")
         words = reply.get("lines")
+        if close and isinstance(words,str):
+            # Preserve the model's wording; only recover paragraph separation.
+            words = re.split(r"(?<=[.!?。！？])\s+", words.strip(), maxsplit=1)
         if (type(rank) is not int or not 1 <= rank <= 10 or not isinstance(name,str) or not 0 < len(name) <= 80
                 or not isinstance(keyword,str) or not 0 < len(keyword.strip()) <= 100 or not isinstance(words,list)
                 or len(words) != 2 or not all(isinstance(w,str) and 0 < len(w.strip()) <= 450 for w in words)):
@@ -509,7 +517,7 @@ def main():
             nonlocal published
             published += publish_intraday(report,read_r2_json,private_upload,only_rank=rank)
         out = run(data, now, collect, enrich=enrich, save=lambda report: private_upload(report, key),
-                  pinned=pinned, summary_slot=slot, earlier=earlier, publish_row=publish_row if slot else None)
+                  pinned=pinned, summary_slot=slot, earlier=earlier, publish_row=publish_row)
         summary = {"stored":True,"rank_as_of":out["rank_as_of"],"calls":out["calls"],"completed":out["completed"],"published":published,"slot":slot or "close"}
     except Exception as exc:
         summary = {"stored":False,"error":type(exc).__name__}
