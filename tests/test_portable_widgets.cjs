@@ -2174,7 +2174,7 @@ test('the Nasdaq futures card remains two rows high at all adaptive broadcast wi
   const adaptive = css.slice(css.indexOf('/* Desktop broadcast: preserve the two-column layout'));
   const narrow = adaptive.slice(0, adaptive.indexOf('@container central-dock (min-width: 1180px)'));
   const wide = adaptive.slice(narrow.length);
-  assert.match(narrow, /> \.central-widget-card--tv-nasdaq-cfd \{\s*grid-row: span 2 !important;\s*height: 180px;\s*min-height: 180px;/);
+  assert.match(narrow, /> \.central-widget-card--tv-nasdaq-cfd \{\s*grid-row: span 2 !important;\s*height: 180px;\s*min-height: 180px;\s*grid-column: auto !important;/);
   assert.match(wide, /> \.central-widget-card--tv-nasdaq-cfd \{\s*grid-column: auto !important;\s*\}/);
   assert.doesNotMatch(wide, /height: 86px|\.gtp-perp-widget--large/);
 });
