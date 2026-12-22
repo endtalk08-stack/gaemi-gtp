@@ -52,7 +52,7 @@
     const aiBody = row.source === '개미지티피' && row.article_format === 'ai_body';
     // Own analyst/earnings news: sector and theme from the per-ticker table (functions/news/macro/us.js).
     const stockTagged = row.source === '개미지티피' && (row.category === '실적' || row.category === '투자의견');
-    const krPopular = row.article_format === 'kr_popular_published_summary';
+    const krPopular = ['kr_popular_published_summary', 'kr_popular_surge'].includes(row.article_format);
     const taxonomy = row.source === 'FinancialJuice' || aiBody || stockTagged || krPopular;
     const body = aiBody ? String(row.body || summary).trim() : summary;
     // White House: title and body as they are; only the 관련 이슈 is one short fixed word.
@@ -62,7 +62,7 @@
       summary: aiBody ? body : (summary ? summary.split(/\n\s*\n/)[0] : ''),
       // Korean only (it is read aloud); the original is reached through the 기사 원문 link.
       body,
-      ...(['bitcoin_two_sentence_summary', 'reuters_two_sentence_summary', 'kr_popular_published_summary'].includes(row.article_format) ? { body: String(row.body || row.title || '').trim(), body_only: true, ai_analyzed_at: String(row.ai_analyzed_at || ''), article_format: row.article_format, provider: row.provider } : {}),
+      ...((['bitcoin_two_sentence_summary', 'reuters_two_sentence_summary'].includes(row.article_format) || krPopular) ? { body: String(row.body || row.title || '').trim(), body_only: true, ai_analyzed_at: String(row.ai_analyzed_at || ''), article_format: row.article_format, provider: row.provider } : {}),
       ...(aiBody ? { ai: { alpaca: true }, company_profiles: row.company_profiles || {},
         ai_analyzed_at: String(row.ai_analyzed_at || '') } : {}),
       source: row.source, published_at: row.published_at,

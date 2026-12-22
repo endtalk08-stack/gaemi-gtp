@@ -2114,3 +2114,68 @@ test('published Korean popularity news has compact list text but full separated 
   assert.doesNotMatch(mainList,/keepParagraphs/);
   assert.match(mainList,/bodyText\.textContent = body\.replace/);
 });
+
+test('own Korean popularity surge has one caption and plays the existing rise mascot alone', async t => {
+  const {root,w}=await widget(t);
+  const originalFetch=w.fetch;
+  const spoken=[];
+  w.fetch = async (url, options={}) => {
+    if (url === 'http://127.0.0.1:7788/v1/health') return {ok:true,json:async()=>({status:'ok'})};
+    if (url === 'http://127.0.0.1:7788/v1/tts') {
+      spoken.push(options.body);
+      return {ok:true,blob:async()=>new w.Blob(['RIFF'],{type:'audio/wav'})};
+    }
+    if (String(url).startsWith('/character/')) return {ok:false};
+    return originalFetch(url,options);
+  };
+  w.URL.createObjectURL=()=> 'blob:surge-audio';
+  w.URL.revokeObjectURL=()=>{};
+  const visible = selector => w.document.querySelector(selector)?.classList.contains('is-visible') === true;
+  const loader=w.GaemiGTPUsMacroNews;
+  const body='국내 인기순위 1위 한컴위드가 전일 대비 27.26% 급등했다.\n\n한컴위드는 전자 인증과 데이터 암호화 솔루션을 제공하는 기업이다.';
+  const incoming=loader.shape({
+    id:'macro:kr-popular-surge-2026-12-22-054920-20',category:'종목',source:'개미지티피',
+    article_format:'kr_popular_surge',stock_name:'한컴위드',title:'한컴위드 20% 급등',
+    body,summary:body,body_only:true,tickers:['054920'],issues:['한컴위드 20% 급등'],
+    keyword:'한컴위드 20% 급등',url:'',published_at:new Date().toISOString(),
+  });
+  assert.equal(incoming.article_format,'kr_popular_surge');
+  assert.equal(incoming.body,body);
+  assert.equal(w.GaemiGTPNewsWidget.captionOf(incoming),'한컴위드 20% 급등');
+  const old={id:'own:surge-test-earnings',category:'실적',source:'개미지티피',title:'엔비디아 실적',
+    summary:'엔비디아 EPS가 예상보다 높았어요.',tickers:['$NVDA'],issues:['EPS 예상치 상회'],
+    published_at:new Date(Date.now()-60*1000).toISOString()};
+  w.GaemiGTPUsNewsAi.newsItems=()=>[];
+  loader.newsItems=()=>[old];
+  const seen=[],end=[];
+  w.Audio=class {
+    constructor(){this.listeners={};}
+    addEventListener(name,fn){this.listeners[name]=fn;}
+    play(){
+      const character=w.document.querySelector('[data-gnw-onair-character].is-visible');
+      seen.push({move:character?.dataset.move||'',src:character?.querySelector('img').getAttribute('src')||'',
+        breaking:visible('[data-gnw-onair-breaking-character]'),talker:visible('[data-gnw-onair-talker]')});
+      end.push(this.listeners.ended);
+      return Promise.resolve();
+    }
+    pause(){}
+  };
+  root.querySelector('[data-gnw-cat="전체"]').click();
+  root.querySelector('[data-gnw-settings-toggle]').click();
+  const mode=root.querySelector('[data-gnw-mode]');
+  mode.value='repeat';
+  mode.dispatchEvent(new w.Event('change',{bubbles:true}));
+  root.querySelector('[data-gnw-broadcast]').click();
+  await new Promise(resolve=>setTimeout(resolve,100));
+  assert.equal(seen[0].move,'','other rise animation is still disabled');
+  loader.newsItems=()=>[incoming,old];
+  w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai',{detail:null}));
+  end[0]();
+  await new Promise(resolve=>setTimeout(resolve,100));
+  assert.deepEqual(seen[1],{move:'rise',src:'/character/rise.webp?play=1',breaking:false,talker:false});
+  assert.ok(spoken.some(value=>value.includes('27.26%')&&value.includes('데이터 암호화')));
+  end[1]();
+  await new Promise(resolve=>setTimeout(resolve,20));
+  assert.equal(visible('[data-gnw-onair-character]'),false);
+  root.querySelector('[data-gnw-broadcast]').click();
+});

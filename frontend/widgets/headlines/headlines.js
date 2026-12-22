@@ -124,7 +124,7 @@
             const marketOrIndustry = row.ai?.market === true || marketCategories.has(category);
             const symbol = String(row.tickers?.[0] || row.ai?.symbol || '').replace(/^\$/, '');
             // Korean popularity summaries carry the display name even for new/alphanumeric listings.
-            const publishedStockName = row.article_format === 'kr_popular_published_summary'
+            const publishedStockName = ['kr_popular_published_summary', 'kr_popular_surge'].includes(row.article_format)
               ? cleanKeyword(row.stock_name) : '';
             const stockName = marketOrIndustry ? '' : publishedStockName || news?.relatedStockName?.(symbol) || '';
             const subject = marketOrIndustry
