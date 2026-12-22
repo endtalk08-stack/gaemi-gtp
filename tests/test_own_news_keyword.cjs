@@ -159,6 +159,8 @@ test('trading-value keywords show elapsed time on the right; their keyword line 
   assert.equal(css(value,'.ai-stock-keyword-text').textAlign,'left');
   assert.equal(css(value,'.ai-stock-keyword-text').whiteSpace,'normal');
   assert.equal(css(value,'.ai-stock-keyword-line').gap,'8px');
+  assert.equal(css(value,'.ai-stock-keyword-line').alignItems,'last baseline');
+  assert.equal(css(popular,'.ai-stock-keyword-line').alignItems,'center');
   assert.notEqual(css(industry,'.ai-stock-keyword-age').display,'none');
   assert.equal(css(industry,'.ai-stock-keyword-text').textAlign,'left');
   assert.equal(industry.textContent,'합병 협상 종료 1시간 전');
