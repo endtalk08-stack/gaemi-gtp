@@ -1215,9 +1215,9 @@
     breakingTimer = null;
     document.querySelector('[data-gnw-onair-breaking-character]')?.classList.remove('is-visible');
   }
-  // 새 뉴스 읽기 헤드라인 순환 (owner 2026-12-15): while 새 뉴스 자동 낭독 waits for news, the
-  // newest 20 headlines with a caption take turns in the big bottom caption, silent and without
-  // 개미롱. On the live broadcast use the schedule roller's display time; elsewhere keep 3 seconds.
+  // 새 뉴스 읽기 헤드라인 순환 (owner 2026-12-15): off on the live broadcast page
+  // (owner 2026-12-22). Elsewhere, while 새 뉴스 자동 낭독 waits, the newest 20 captions
+  // take turns silently and without 개미롱 for 3 seconds.
   // The caption slides in, stays for that time, goes down, and the
   // screen stays clear for 3 seconds before the next one, so the bottom of the site shows half
   // the time ("하나씩 나오게", owner 2026-12-15). After the 20th the list is read again from the
@@ -1228,7 +1228,8 @@
     ? (window.GaemiGTPHeadlines?.dwellMs || 5000) : 3000;
   const BROADCAST_ROTATE_GAP_MS = 3000;
   function headlineRotationAllowed() {
-    return broadcast.running && broadcast.ready && broadcast.mode === 'live' && !broadcast.processing
+    return window.GaemiGTPPageMode !== 'broadcast'
+      && broadcast.running && broadcast.ready && broadcast.mode === 'live' && !broadcast.processing
       && !broadcast.incomingQueue.length && !broadcast.queue.length;
   }
   function stopHeadlineRotation() {
