@@ -25,14 +25,14 @@ export async function readPopularPilot(env, requested) {
     const [day,slot] = value.split('@');
     if (!days.includes(day)) continue;
     const object = await env.DATA_R2.get(keyFor(day,slot));
-    if (!object || object.size > 65536) continue;
+    if (!object || object.size > (!slot && day !== '2026-12-21' ? 262144 : 65536)) continue;
     const data = await object.json();
     const asOf = time(data?.rank_as_of);
     if (!asOf?.startsWith(day) || data.completed !== true || !Array.isArray(data.rows) ||
         (slot && data.slot !== slot) ||
         data.mode !== (slot ? 'private_admin_popular_summary' : day === '2026-12-21' ? 'private_six_source_all10' : 'private_admin_popular_pilot')) continue;
     const unique = new Set();
-    const rows = data.rows.filter(row => Number.isInteger(row?.rank) && row.rank >= 1 && row.rank <= 10 &&
+    const rows = data.rows.filter(row => Number.isInteger(row?.rank) && row.rank >= 1 && row.rank <= (!slot && day !== '2026-12-21' ? 20 : 10) &&
       !unique.has(row.rank) && unique.add(row.rank)).map(row => {
       const refs = (Array.isArray(row.selected_sources) ? row.selected_sources : []).slice(0,6).map(source).filter(Boolean);
       const matched = row.name !== '삼성전자우' || (day !== '2026-12-21' && refs.length > 0);
