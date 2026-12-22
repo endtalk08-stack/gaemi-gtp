@@ -1,4 +1,5 @@
 import { krPopularPublished, readKrPopularIntraday, readKrPopularSurges } from '../../_lib/kr-popular-public.js';
+import { readUsPopularSurges } from '../../_lib/us-popular-surge.js';
 import { applyMacroEditorial, readPublicDesk } from '../../_lib/editorial-store.js';
 import { financialJuiceDisplayKeyword } from '../../_lib/financialjuice-keyword.js';
 import { isExcludedFinancialJuiceNews } from '../../_lib/financialjuice-filter.js';
@@ -401,7 +402,8 @@ export async function macroFeed({ env }, original = false, withKrPopular = false
   // New one-time domestic surge alerts are independent of AI summaries and US premarket news.
   const intraday = withKrPopular ? await readKrPopularIntraday(env) : [];
   const surges = withKrPopular ? await readKrPopularSurges(env) : [];
-  const rows = [...existing, ...extra, ...(withKrPopular ? krPopularPublished() : []), ...intraday, ...surges].sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
+  const usSurges = await readUsPopularSurges(env);
+  const rows = [...existing, ...extra, ...(withKrPopular ? krPopularPublished() : []), ...intraday, ...surges, ...usSurges].sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
   const items = (original ? rows : applyMacroEditorial(rows, await readPublicDesk(env))).slice(0, 500);
   return Response.json({ ok: true, generated_at: macro.generated_at, items }, { headers: CACHE });
 }

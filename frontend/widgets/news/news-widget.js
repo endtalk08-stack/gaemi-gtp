@@ -409,7 +409,9 @@
     return name ? name + ' ' + comparison : label;
   }
   const isKrPopularSurge = item => item?.source === '개미지티피' && item?.article_format === 'kr_popular_surge';
-  const isKrPopularArticle = item => item?.article_format === 'kr_popular_published_summary' || isKrPopularSurge(item);
+  const isUsPopularSurge = item => item?.source === '개미지티피' && item?.article_format === 'us_popular_surge';
+  const isPopularSurge = item => isKrPopularSurge(item) || isUsPopularSurge(item);
+  const isKrPopularArticle = item => item?.article_format === 'kr_popular_published_summary' || isPopularSurge(item);
   function prepareOwnFlash(item) {
     if (!item || item.source !== '개미지티피' || item.ai?.alpaca || isKrPopularArticle(item)) return item;
     const summary = String(item.summary || '').trim();
@@ -747,6 +749,11 @@
     MYND: '마인드 AI', DXLG: '데스티네이션 XL 그룹', CSBR: '챔피언스 온콜로지', SHEL: '쉘'
   });
   function broadcastCaption(item) {
+    if (isUsPopularSurge(item)) {
+      const name = cleanCaptionText(item.stock_name);
+      const keyword = cleanCaptionText(item.keyword);
+      return name && keyword ? name + ' ' + keyword : '';
+    }
     if (isKrPopularArticle(item)) {
       const symbol = String(item.tickers?.[0] || '').replace(/^\$/, '');
       const name = captionCompanyName(symbol, item.stock_name, relatedStockName(symbol));
@@ -918,7 +925,7 @@
   // The move that actually shows for this item, after the rise / fall switch.
   function broadcastCharacterShown(item) {
     // The dedicated stock-surge animation does not re-enable the other rise/fall scenes.
-    if (isKrPopularSurge(item)) {
+    if (isPopularSurge(item)) {
       // The stored alert ID is immutable even if the headline is edited.
       if (String(item.id || '').endsWith('-down10')) return 'fall';
       const move = lastBroadcastMove(cleanCaptionText(item.keyword || item.issues?.[0]), BROADCAST_INDEX_WORDS);
@@ -1363,7 +1370,7 @@
       prepareBroadcastTalker(audio, blob);
       showBroadcastCaption(item, breaking);
       // Never overlap the one-off stock-surge mascot with the breaking mascot.
-      if (isKrPopularSurge(item)) {
+      if (isPopularSurge(item)) {
         hideBroadcastBreakingCharacter();
         showBroadcastCharacter(item);
       } else if (breaking) playBroadcastBreakingCharacter(item);
