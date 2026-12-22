@@ -38,6 +38,16 @@ def optional(key,read=read_r2_json):
         raise
 def valid_text(x,maxlen):
     return isinstance(x,str) and bool(x.strip()) and len(x)<=maxlen
+# The supplement test repeated the same credit rating on both sides of a downgrade.
+# Preserve the raw model output in the private record. Remove only that logically
+# redundant identical grade pair, not the event, other numbers, or either sentence.
+RATING_PAIR=re.compile(r"(?<![A-Z])((?:AAA|AA|A|BBB|BB|B|CCC|CC|C|D)[+\-−‑–]?)\s*에서\s*((?:AAA|AA|A|BBB|BB|B|CCC|CC|C|D)[+\-−‑–]?)\s*(?:으?로)\s*(?=강등|하향|상향|낮췄|올렸)")
+def same_grade_fix(sentence):
+    def replace(m):
+        def canonical(s):return s.translate(str.maketrans("−‑–","---"))
+        return "" if canonical(m[1])==canonical(m[2]) else m[0]
+    return RATING_PAIR.sub(replace,sentence)
+
 def project(row,day,at):
     reply=row.get("reply") or {}
     words=reply.get("lines")
@@ -49,7 +59,7 @@ def project(row,day,at):
     ticker=row["ticker"]
     if not SYMBOL.fullmatch(ticker) or not valid_text(row["name"],80):return None
     related=[x for x in row.get("etf",{}).get("constituents",[]) if x.get("ticker") in (reply.get("related_tickers") if isinstance(reply.get("related_tickers"),list) else [])]
-    return {"id":f"us-popular-close-{day}-{ticker}","ticker":ticker,"stock_name":row["name"],"keyword":keyword,"lines":words,"sources":refs,"published_at":at.isoformat(),"ai_analyzed_at":row["called_at"],"company_intro":row.get("company_intro",""),"related_members":related}
+    return {"id":f"us-popular-close-{day}-{ticker}","ticker":ticker,"stock_name":row["name"],"keyword":keyword,"lines":[same_grade_fix(w) for w in words],"sources":refs,"published_at":at.isoformat(),"ai_analyzed_at":row["called_at"],"company_intro":row.get("company_intro",""),"related_members":related}
 def publish(row,day,now,read=read_r2_json,write=upload_json):
     item=project(row,day,now)
     if not item:return False
