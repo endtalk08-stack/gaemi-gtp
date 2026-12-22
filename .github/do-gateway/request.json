@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"restart","unit":"gaemigtp-us-popular-surge.service"}
