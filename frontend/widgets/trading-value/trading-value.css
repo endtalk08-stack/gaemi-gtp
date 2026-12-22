@@ -36,7 +36,7 @@
 .gtv .market-stock-issue .ai-stock-keyword-line { gap: 0; }
 .gtv .market-stock-issue .ai-stock-keyword-text { text-align: right; }
 .gtv .market-stock-issue .ai-stock-keyword-age { display: none; }
-.gtv #marketRankingList .market-stock-issue .ai-stock-keyword-line { gap: 8px; }
+.gtv #marketRankingList .market-stock-issue .ai-stock-keyword-line { gap: 8px; align-items: flex-end; align-items: last baseline; }
 .gtv #marketRankingList .market-stock-issue .ai-stock-keyword-age { display: inline-block; }
 
 /* PC만: 칸보다 긴 키워드는 "…" 없이 왼쪽으로 흘러 끝까지 보여준다.
