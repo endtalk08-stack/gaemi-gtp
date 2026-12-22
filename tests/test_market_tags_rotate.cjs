@@ -186,3 +186,27 @@ test('remarks: only Trump and Fed speakers from the 외신 정책 / 연준 rows,
     ['CPI 예상 상회', '월러 이사, 추가 금리인하 불필요', '트럼프, 다음 달 반도체 관세 인상', '파월 의장, 물가 여전히 높아', '매파 발언에 하락'].join(' · '));
   dom.window.close();
 });
+
+test('KOSPI closing keyword appears on the night futures card only, uses existing market endpoint', async()=>{
+ const dom = new JSDOM('<div class="central-widget-card--kospi" data-central-widget-id="night-futures"><strong data-night-futures-price>802.20</strong></div><div class="central-widget-card--kospi" data-central-widget-id="qqq"></div>', {runScripts:'outside-only'});
+ const w=dom.window, now=Date.parse('2026-12-22T07:30:00Z');
+ w.Date.now=()=>now; w.setInterval=()=>{};
+ const requests=[];
+ const headline='미국 대중국 반도체 수출통제 법안 통과로 반도체주 하락';
+ w.GaemiGTPUsMacroNews={load:async()=>[]};
+ w.fetch=async url=>{requests.push(url);return {ok:true,json:async()=>({ok:true,items:[
+   {asset:'kospi',status:'ok',generated_at:'2026-12-22T07:10:10Z',headline,keywords:[headline]},
+   {asset:'kosdaq',status:'ok',generated_at:'2026-12-22T07:13:13Z',headline:'코스닥 관련 키워드',keywords:['코스닥 관련 키워드']},
+   {asset:'nasdaq',status:'ok',generated_at:'2026-12-22T06:00:00Z',headline:'나스닥 뉴스',keywords:['나스닥 뉴스']}
+ ]})}};
+ w.eval(read('frontend/widgets/market-tags/market-tags.js'));
+ await w.GaemiGTPMarketTags.refresh();
+ const night=w.document.querySelector('[data-central-widget-id="night-futures"]');
+ assert.equal(night.querySelector('[data-market-tags]').textContent,headline);
+ assert.equal(night.querySelector('[data-night-futures-price]').textContent,'802.20');
+ assert.equal(w.document.querySelector('[data-central-widget-id="qqq"] [data-market-tags]').textContent,'나스닥 뉴스');
+ assert.ok(requests.every(url=>url==='/news/ai/us/market?include=kr'));
+ const stale=w.GaemiGTPMarketTags.aiTagsByCard([{asset:'kospi',status:'ok',generated_at:new Date(now-86400001).toISOString(),headline}],now);
+ assert.equal(stale['night-futures'],undefined);
+ dom.window.close();
+});
