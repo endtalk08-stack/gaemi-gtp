@@ -31,10 +31,12 @@ test('pilot UI appears only on the editorial screen',()=>{
 
 import { krPopularPublished, readKrPopularIntraday, readKrPopularSurges } from '../functions/_lib/kr-popular-public.js';
 import { krPopularCompanyMetadata } from '../functions/_lib/kr-popular-company-profiles.js';
-test('new company profiles add introductions without adding tags or guessing the ambiguous Hancom',()=>{
+test('Korean company profiles use shared taxonomy IDs and never guess the ambiguous Hancom',()=>{
   assert.ok(krPopularCompanyMetadata('데스틴파워').company_profiles['273940']);
   assert.ok(krPopularCompanyMetadata('두산에너빌리티').company_profiles['034020']);
-  assert.equal(krPopularCompanyMetadata('데스틴파워').related_themes,undefined);
+  assert.deepEqual(krPopularCompanyMetadata('데스틴파워').related_theme_ids,['ess','fuel_cell']);
+  assert.deepEqual(krPopularCompanyMetadata('SK하이닉스').related_sector_ids,['semiconductor']);
+  assert.deepEqual(krPopularCompanyMetadata('컨텍').related_theme_ids,['satellite','space_services']);
   assert.deepEqual(krPopularCompanyMetadata('한컴'),{});
 });
 test('public popularity batch has only reviewed article fields, source links and 24h expiry',()=>{

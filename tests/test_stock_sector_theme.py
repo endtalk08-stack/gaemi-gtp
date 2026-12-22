@@ -44,6 +44,15 @@ class StockSectorThemeTable(unittest.TestCase):
                     self.assertEqual(row["primary_sector_id"], by_ticker[main]["primary_sector_id"])
                     self.assertEqual(row["theme_ids"], by_ticker[main]["theme_ids"])
 
+    def test_korean_and_us_share_same_sector_and_theme_ids(self):
+        by_ticker = {row['ticker']: row for row in TABLE['stocks']}
+        kr = [row for row in TABLE['stocks'] if row.get('market') == 'KR']
+        self.assertGreaterEqual(len(kr), 13)
+        self.assertEqual(by_ticker['000660']['primary_sector_id'], by_ticker['MU']['primary_sector_id'])
+        self.assertIn('hbm', by_ticker['000660']['theme_ids'])
+        self.assertIn('hbm', by_ticker['MU']['theme_ids'])
+        self.assertEqual(by_ticker['451760']['primary_sector_id'], by_ticker['RKLB']['primary_sector_id'])
+
     def test_etf_rows(self):
         stocks = {row["ticker"] for row in TABLE["stocks"]}
         for row in TABLE["etfs"]:
