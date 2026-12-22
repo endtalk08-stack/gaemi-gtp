@@ -171,7 +171,7 @@ export async function readKrPopularSurges(env, now = Date.now()) {
       const verified = meta.tickers?.[0] === row.ticker ? { company_profiles:meta.company_profiles } : {};
       const intro = verified.company_profiles?.[row.ticker];
       // The rank is captured once at the same instant as the surge; do not re-query or update it.
-      const rankLine = `실시간 종목 조회 순위 ${row.rank}위를 기록하며 개미들의 관심을 받았다.`;
+      const rankLine = `실시간 종목 조회 순위 ${row.rank}위를 기록하며 개미들의 관심을 받고 있다.`;
       const articleLines = [row.lines[0], rankLine, ...row.lines.slice(1)];
       if (row.lines.length === 1 && intro) articleLines.push(name + (/[가-힣]$/.test(name) && (name.charCodeAt(name.length - 1) - 44032) % 28 ? '은 ' : '는 ') + intro);
       const body = articleLines.join('\n\n');
