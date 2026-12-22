@@ -201,3 +201,26 @@ test('new stored company metadata connects a real surge without adding rank tags
   assert.equal(items[0].related_sectors,undefined);
   assert.equal(items[0].keyword,'16% 이상 급등');
 });
+
+
+test('closing analysis preserves a textual two-sentence reply and keeps skipped entries empty', async()=>{
+  const originalNow=Date.now;
+  Date.now=()=>Date.parse('2026-12-22T07:00:00Z');
+  try {
+    const first='해당 종목은 전일 대비 4.70% 하락했다.';
+    const second='투자자들의 우려가 반영됐다는 분석이다.';
+    const env={DATA_R2:{get:async()=>({size:300,json:async()=>({
+      mode:'private_admin_popular_pilot',slot:'close',completed:true,rank_as_of:'2026-12-22T15:30:00+09:00',
+      rows:[
+        {rank:1,name:'테스트',status:'raw_response',reply:{headline_keyword:'우려',lines:first+' '+second},selected_sources:[{title:'원문',url:'https://example.com/source'}]},
+        {rank:2,name:'테스트2',status:'raw_response',reply:{headline_keyword:'',lines:'skip'},selected_sources:[]},
+        {rank:3,name:'테스트3',status:'raw_response',reply:{headline_keyword:'계약',lines:['첫 문장','둘째 문장']},selected_sources:[{title:'원문',url:'https://example.com/source'}]}
+      ]
+    })})}};
+    const rows=(await readPopularPilot(env,'2026-12-22')).rows;
+    assert.deepEqual(rows[0].lines,[first,second]);
+    assert.equal(rows[0].lines.join(' '),first+' '+second);
+    assert.deepEqual(rows[1].lines,[]);
+    assert.deepEqual(rows[2].lines,['첫 문장','둘째 문장']);
+  } finally { Date.now=originalNow; }
+});
