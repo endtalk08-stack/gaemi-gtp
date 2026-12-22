@@ -4,7 +4,7 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-Type=oneshot
+Type=exec
 User=gaemigtp-news
 Group=gaemigtp-news
 EnvironmentFile=/etc/gaemigtp/news-worker.env
@@ -13,7 +13,7 @@ Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WorkingDirectory=/opt/gaemigtp-news/app
 ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.kr_company_registry
 StateDirectory=gaemigtp-kr-company-profiles
-TimeoutStartSec=90
+RuntimeMaxSec=90
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
