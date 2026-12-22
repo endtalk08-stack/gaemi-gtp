@@ -141,7 +141,7 @@ test('all own stock categories use their actual keyword, excluding own 속보 ro
   w.close();
 });
 
-test('only trading-value keywords hide elapsed time; their keyword line wraps left-aligned under the name (두 줄, 민재 2026-12-19)', async () => {
+test('trading-value keywords show elapsed time on the right; their keyword line wraps left-aligned under the name (두 줄, 민재 2026-12-19)', async () => {
   const now = Date.parse('2026-12-07T14:00:00Z');
   const w = await load([{ source:'개미지티피', category:'인수합병', tickers:['TSLA'],
     keyword:'합병 협상 종료', published_at:new Date(now-3600000).toISOString() }], [], now);
@@ -149,14 +149,16 @@ test('only trading-value keywords hide elapsed time; their keyword line wraps le
   style.textContent = read('frontend/shell/left-market-sidebar/market-sidebar.css') + '\n' +
     read('frontend/widgets/trading-value/trading-value.css');
   w.document.head.append(style);
-  w.document.body.innerHTML = '<div class="gtv"><span class="market-stock-issue" id="value"></span></div><div class="industry-map-stock-issue" id="industry"></div>';
-  const value = w.document.getElementById('value'), industry = w.document.getElementById('industry');
-  for (const el of [value,industry]) w.GaemiGTPUsNewsAi.renderKeyword(el,'TSLA');
+  w.document.body.innerHTML = '<div class="gtv"><div id="marketRankingList"><span class="market-stock-issue" id="value"></span></div><div id="krPopularRows"><span class="market-stock-issue" id="popular"></span></div></div><div class="industry-map-stock-issue" id="industry"></div>';
+  const value = w.document.getElementById('value'), industry = w.document.getElementById('industry'), popular = w.document.getElementById('popular');
+  for (const el of [value,industry,popular]) w.GaemiGTPUsNewsAi.renderKeyword(el,'TSLA');
   const css = (el, selector) => w.getComputedStyle(el.querySelector(selector));
-  assert.equal(css(value,'.ai-stock-keyword-age').display,'none');
+  assert.equal(css(value,'.ai-stock-keyword-age').display,'inline-block');
+  assert.equal(value.querySelector('.ai-stock-keyword-age').textContent,'1시간 전');
+  assert.equal(css(popular,'.ai-stock-keyword-age').display,'none', 'popularity remains unchanged');
   assert.equal(css(value,'.ai-stock-keyword-text').textAlign,'left');
   assert.equal(css(value,'.ai-stock-keyword-text').whiteSpace,'normal');
-  assert.equal(css(value,'.ai-stock-keyword-line').gap,'0');
+  assert.equal(css(value,'.ai-stock-keyword-line').gap,'8px');
   assert.notEqual(css(industry,'.ai-stock-keyword-age').display,'none');
   assert.equal(css(industry,'.ai-stock-keyword-text').textAlign,'left');
   assert.equal(industry.textContent,'합병 협상 종료 1시간 전');
