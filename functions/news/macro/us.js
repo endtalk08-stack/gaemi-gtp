@@ -1,4 +1,4 @@
-import { krPopularPublished, readKrPopularIntraday, readKrPopularSurges } from '../../_lib/kr-popular-public.js';
+import { krPopularPublished, readKrPopularIntraday } from '../../_lib/kr-popular-public.js';
 import { applyMacroEditorial, readPublicDesk } from '../../_lib/editorial-store.js';
 import { financialJuiceDisplayKeyword } from '../../_lib/financialjuice-keyword.js';
 import { isExcludedFinancialJuiceNews } from '../../_lib/financialjuice-filter.js';
@@ -357,8 +357,6 @@ async function enabledAlpacaItems(env) {
   } catch (_) { return []; }
 }
 export async function macroFeed({ env }, original = false, withKrPopular = false) {
-  // Owner stopped all domestic popularity-derived news; keep ranks and other news untouched.
-  withKrPopular = withKrPopular && env?.KR_POPULAR_NEWS_ENABLED === 'true';
   if (!env.DATA_R2 || typeof env.DATA_R2.get !== 'function') {
     return Response.json({ ok: false, error: 'macro_news_unavailable', items: [] }, { status: 503 });
   }
@@ -400,9 +398,9 @@ export async function macroFeed({ env }, original = false, withKrPopular = false
     return { ...item, category: raw.category, keyword: text(raw.keyword, 60), summary: body,
       body, article_format: 'ai_body', company_profiles };
   }).filter(row => row && !seen.has(row.id) && seen.add(row.id));
-  const [intraday, surges] = withKrPopular
-    ? await Promise.all([readKrPopularIntraday(env), readKrPopularSurges(env)]) : [[], []];
-  const rows = [...existing, ...extra, ...(withKrPopular ? krPopularPublished() : []), ...intraday, ...surges].sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
+  // Only the existing AI articles are restored. Automatic surge and premarket technical stories stay off.
+  const intraday = withKrPopular ? await readKrPopularIntraday(env) : [];
+  const rows = [...existing, ...extra, ...(withKrPopular ? krPopularPublished() : []), ...intraday].sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
   const items = (original ? rows : applyMacroEditorial(rows, await readPublicDesk(env))).slice(0, 500);
   return Response.json({ ok: true, generated_at: macro.generated_at, items }, { headers: CACHE });
 }
