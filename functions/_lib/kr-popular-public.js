@@ -1,4 +1,7 @@
 import { krPopularCompanyMetadata } from './kr-popular-company-profiles.js';
+import { readKrCompanyRegistry } from './kr-company-registry.js';
+const missingProfile = name => typeof name === 'string' && !krPopularCompanyMetadata(name).tickers;
+function companyMetadata(name, registry) { const saved=krPopularCompanyMetadata(name); return saved.tickers ? saved : (registry.get(name) || {}); }
 // Owner-approved AI wording from the 14:39-ranked run; Samsung preferred shares are excluded.
 const publishedAt = '2026-12-21T16:49:00+09:00';
 const articles = [
@@ -101,6 +104,7 @@ export async function readKrPopularIntraday(env, now = Date.now()) {
     const data=await obj.json();
     if (data?.ok!==true || data.publication_enabled!==true ||
         data.mode!=='kr_popular_intraday_public' || !Array.isArray(data.items)) return [];
+    const registry=data.items.some(r=>r && Date.parse(r.published_at)<=now && now-Date.parse(r.published_at)<86400000 && missingProfile(r.stock_name)) ? await readKrCompanyRegistry(env) : new Map();
     const seen=new Set();
     return data.items.slice(0,40).flatMap(r=>{
       // Reviewed bad records only: mixed Hancom issuers, previous-day Hyundai price,
@@ -125,7 +129,7 @@ export async function readKrPopularIntraday(env, now = Date.now()) {
       return [{id:'macro:'+r.id,category:'종목',source:'개미지티피',provider:'국내 인기순위',
         stock_name:name,title:name+' · '+keyword,body,summary:body,body_only:true,article_format:'kr_popular_published_summary',
         keyword,headline_keyword:keyword,issues:[keyword],tickers:[],markets:[],url:url.href,published_at:r.published_at,
-        ai_analyzed_at:Number.isFinite(Date.parse(r.ai_analyzed_at))?r.ai_analyzed_at:r.published_at,...krPopularCompanyMetadata(name)}];
+        ai_analyzed_at:Number.isFinite(Date.parse(r.ai_analyzed_at))?r.ai_analyzed_at:r.published_at,...companyMetadata(name, registry)}];
     });
   } catch {return [];}
 }
@@ -141,6 +145,7 @@ export async function readKrPopularSurges(env, now = Date.now()) {
     if (!obj || obj.size > 131072) return [];
     const data = await obj.json();
     if (data?.ok !== true || !Array.isArray(data.items)) return [];
+    const registry=data.items.some(r=>r?.format_version===2 && Date.parse(r.published_at)<=now && now-Date.parse(r.published_at)<86400000 && missingProfile(r.stock_name)) ? await readKrCompanyRegistry(env) : new Map();
     const seen = new Set();
     return data.items.slice(0, 180).flatMap(row => {
       if (!row || row.format_version !== 2 || typeof row.ticker !== 'string' || !/^[0-9][A-Z0-9]{5}$/.test(row.ticker) ||
@@ -162,7 +167,7 @@ export async function readKrPopularSurges(env, now = Date.now()) {
       const expectedKeyword = Math.floor(row.change_pct) + '% 이상 급등';
       if (keyword !== expectedKeyword) return [];
       seen.add(row.id);
-      const meta = krPopularCompanyMetadata(name);
+      const meta = companyMetadata(name, registry);
       const verified = meta.tickers?.[0] === row.ticker ? { company_profiles:meta.company_profiles } : {};
       const intro = verified.company_profiles?.[row.ticker];
       // The rank is captured once at the same instant as the surge; do not re-query or update it.

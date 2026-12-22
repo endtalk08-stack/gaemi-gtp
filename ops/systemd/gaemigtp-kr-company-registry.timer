@@ -1,0 +1,13 @@
+[Unit]
+Description=Check for unregistered Korean popularity stocks (at most two AI requests per trading day)
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 08:15:00 Asia/Seoul
+OnCalendar=Mon..Fri *-*-* 11:15:00 Asia/Seoul
+OnCalendar=Mon..Fri *-*-* 14:15:00 Asia/Seoul
+AccuracySec=30s
+Persistent=false
+Unit=gaemigtp-kr-company-registry.service
+
+[Install]
+WantedBy=timers.target
