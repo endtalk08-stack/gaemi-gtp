@@ -46,7 +46,7 @@ class SurgeTests(unittest.TestCase):
         for rank in range(1, 21):
             base.append({"bigd_rank": str(rank), "dt": rank_at.strftime("%Y%m%d"),
                 "tm": rank_at.strftime("%H%M%S"), "stk_nm": "한컴위드" if rank == 1 else f"테스트{rank}",
-                "stk_cd": ticker if rank == 1 else str(600000+rank), "base_comp_sign": "2",
+                "stk_cd": ticker if rank == 1 else str(600000+rank), "base_comp_sign": "5" if rank == 1 and change < 0 else "2",
                 "base_comp_chgr": str(change if rank == 1 else 1), "past_curr_prc": str(price)})
         raw = {"return_code": 0, "item_inq_rank": base}
         return self.p.process(raw, snapshot(raw, rank_at), "test", at)
@@ -65,6 +65,25 @@ class SurgeTests(unittest.TestCase):
         self.assertEqual(self.ingest(30, "+1300")["published"], 0)
         self.assertEqual([x["stage"] for x in self.storage["items"]], ["10"])
         self.assertEqual(self.lookups, [("ka10100", "054920")])
+
+    def test_drop_first_observed_size_once_and_no_cross_direction_duplicate(self):
+        self.assertEqual(self.ingest(-9.99)["published"], 0)
+        self.assertEqual(self.lookups, [])
+        self.assertEqual(self.ingest(-14.89)["published"], 1)
+        row = self.storage["items"][0]
+        self.assertEqual(row["id"], "kr-popular-surge-2026-12-22-054920-down10")
+        self.assertEqual(row["keyword"], "14% 이상 급락")
+        self.assertEqual(row["lines"], ["한컴위드가 14% 이상 급락했다."])
+        self.assertEqual(row["change_pct"], -14.89)
+        self.p = self.publisher()
+        self.assertEqual(self.ingest(-25)["published"], 0)
+        self.assertEqual(self.ingest(12)["published"], 0)
+        self.assertEqual(self.ingest(-11, at=self.now+dt.timedelta(days=1))["published"], 1)
+
+    def test_drop_new_listing_excluded(self):
+        self.info["regDay"] = "20261222"
+        self.assertEqual(self.ingest(-15)["listings_excluded"], 1)
+        self.assertEqual(self.writes, [])
 
     def test_highest_only_and_restart_dedup(self):
         self.assertEqual(self.ingest(26.83)["published"], 1)
