@@ -25,6 +25,7 @@ PREVIEW_KEY = "private/broadcast-popular/kr-why-alpaca-ten-sources-fallback-2026
 PILOT_DAYS = {"2026-12-22", "2026-12-23", "2026-12-24"}
 INTRADAY_START = "2026-12-22"
 INTRADAY_SLOTS = {9, 11, 13}
+CLOSE_RANK_LIMIT = 20
 PUBLIC_SUMMARY_KEY = "news/stocks/kr/POPULAROWN.json"
 ETF = re.compile(r"^(?:KODEX|TIGER|ACE|RISE|SOL|PLUS|HANARO|KIWOOM|1Q|WON|TIME|KoAct|FOCUS|마이티|파워|히어로즈|에셋플러스|트러스톤)\s|ETF|ETN|인버스|레버리지", re.I)
 UP = re.compile(r"상승|급등|올랐|반등|강세|상한가")
@@ -50,7 +51,9 @@ def stamp(value):
     return ts.astimezone(KST) if ts and ts.tzinfo else None
 
 
-def rank10(data, now):
+def rank10(data, now, *, limit=10):
+    if limit not in (10, CLOSE_RANK_LIMIT):
+        raise ValueError("invalid_rank_limit")
     observed = stamp(data.get("rank_as_of")) if isinstance(data, dict) else None
     if (not observed or data.get("ok") is not True or data.get("market") != "kr"
             or observed.date() != now.date() or not -30 <= (now - observed).total_seconds() <= 180):
@@ -58,14 +61,14 @@ def rank10(data, now):
     selected = {}
     for row in data.get("items", []):
         pos, rate, name = row.get("rank"), row.get("change_pct"), clean(row.get("name"))
-        if type(pos) is not int or not 1 <= pos <= 10:
+        if type(pos) is not int or not 1 <= pos <= limit:
             continue
         if pos in selected or not name or type(rate) not in (int, float) or not math.isfinite(rate):
-            raise ValueError("invalid_top10")
+            raise ValueError(f"invalid_top{limit}")
         selected[pos] = {"rank": pos, "name": name, "direction": "상승" if rate > 0 else "하락" if rate < 0 else "보합"}
-    if sorted(selected) != list(range(1, 11)):
-        raise ValueError("incomplete_top10")
-    return observed, [selected[n] for n in range(1, 11)]
+    if sorted(selected) != list(range(1, limit + 1)):
+        raise ValueError(f"incomplete_top{limit}")
+    return observed, [selected[n] for n in range(1, limit + 1)]
 
 
 def collect_existing(name, now, fetch, normalise, merge):
@@ -422,7 +425,7 @@ def publish_intraday(report, read, save, *, only_rank=None):
         if close and isinstance(words,str):
             # Preserve the model's wording; only recover paragraph separation.
             words = re.split(r"(?<=[.!?。！？])\s+", words.strip(), maxsplit=1)
-        if (type(rank) is not int or not 1 <= rank <= 10 or not isinstance(name,str) or not 0 < len(name) <= 80
+        if (type(rank) is not int or not 1 <= rank <= (CLOSE_RANK_LIMIT if close else 10) or not isinstance(name,str) or not 0 < len(name) <= 80
                 or not isinstance(keyword,str) or not 0 < len(keyword.strip()) <= 100 or not isinstance(words,list)
                 or len(words) != 2 or not all(isinstance(w,str) and 0 < len(w.strip()) <= 450 for w in words)):
             continue
@@ -494,7 +497,7 @@ def main():
                     past = None
                 if isinstance(past,dict) and past.get("slot")==before:
                     earlier["rows"].extend({**row,"slot":before} for row in past.get("rows",[]))
-        pinned = rank10(data,now.replace(hour=15,minute=30,second=0,microsecond=0)) if close else None
+        pinned = rank10(data,now.replace(hour=15,minute=30,second=0,microsecond=0), limit=CLOSE_RANK_LIMIT) if close else None
         def collect(stock, mark):
             return collect_existing(stock["name"], mark, fetch_stock_news, news_item, merge_news)
         def enrich(papers):
