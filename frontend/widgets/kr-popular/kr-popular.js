@@ -91,7 +91,15 @@
       quote.append(change);
       const headline = document.createElement('span');
       headline.className = 'kr-popular__headline';
-      headline.append(name, quote);
+      headline.append(name);
+      if (market === 'kr' && typeof item.sector === 'string' && item.sector.trim()) {
+        const sector = label('kr-popular__sector', item.sector.trim());
+        sector.dataset.direction = change.dataset.direction;
+        sector.title = sector.textContent;
+        headline.className += ' kr-popular__headline--sector';
+        headline.append(sector);
+      }
+      headline.append(quote);
       const issue = label('market-stock-issue kr-popular__issue', preview && market === 'kr' && item.rank === 1 ? '예시 · 반도체 설비 투자 확대와 차세대 메모리 생산 계획 발표, 주요 협력사 공급 일정과 신규 생산라인 가동 시점도 함께 공개' : (approved.get(exactName(item.name)) || ''));
       if (!preview && market === 'us') {
         issue.dataset.usPopularKeywordSymbol = item.symbol || '';
