@@ -114,7 +114,10 @@ test('surges are projected only from the opt-in public feed, with no dummy story
   const reads = [];
   const env = { DATA_R2: { get: async key => {
     reads.push(key);
-    const data = key === 'news/stocks/us/MACROFEED.json' ? {ok:true,items:[]} :
+    const data = key === 'news/stocks/us/MACROFEED.json' ? {ok:true,items:[
+      {id:'1234567890abcdef',source:'개미지티피',category:'기술적',article_format:'ta_premarket',title:'장전 개미 인기종목 엔비디아의 일봉 기술적 신호는 스트롱 바이다.',published_at:surgePublishedAt,tickers:['NVDA'],issues:['기술적 신호 스트롱 바이']},
+      {id:'abcdef1234567890',source:'개미지티피',category:'제품',title:'별도 종목 제품 기사',published_at:surgePublishedAt,tickers:['NVDA'],issues:['제품 공개']}
+    ]} :
       key === 'news/stocks/kr/POPULARSURGE.json' ? {ok:true, items:[surgeSample]} : null;
     return data ? {size:400,json:async () => data} : null;
   }}};
@@ -126,7 +129,10 @@ test('surges are projected only from the opt-in public feed, with no dummy story
     assert.ok(!reads.includes('news/stocks/kr/POPULARSURGE.json'));
     const full = await onRequestGet({ env, request:new Request('https://example.test/news/macro/us?include=kr-popular') });
     assert.equal(full.status,200);
-    assert.equal((await full.json()).items.some(x => /^macro:kr-popular-/.test(x.id)),false);
+    const hidden = (await full.json()).items;
+    assert.equal(hidden.some(x => /^macro:kr-popular-/.test(x.id)),false);
+    assert.equal(hidden.some(x => x.id === 'macro:1234567890abcdef'),false);
+    assert.equal(hidden.some(x => x.id === 'macro:abcdef1234567890'),true);
     assert.ok(!reads.includes('news/stocks/kr/POPULARSURGE.json'));
     assert.ok(!reads.includes('news/stocks/kr/POPULAROWN.json'));
     const explicitlyEnabled = await onRequestGet({ env:{...env,KR_POPULAR_NEWS_ENABLED:'true'}, request:new Request('https://example.test/news/macro/us?include=kr-popular') });
