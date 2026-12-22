@@ -30,6 +30,17 @@
   font-size: clamp(13px, 4.25cqi, 21px); line-height: 22px; font-weight: 700;
 }
 .kr-popular__price { color: var(--gtp-text); }
+.kr-popular__headline--sector {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) max-content;
+  column-gap: 6px;
+}
+.kr-popular__sector {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  text-align: right; font-size: clamp(11px, 3.7cqi, 15px);
+  line-height: 22px; font-weight: 600; color: var(--gtp-muted);
+}
+.kr-popular__sector[data-direction="up"] { color: #cbb067; }
+.kr-popular__sector[data-direction="down"] { color: #7F9CD6; }
 .kr-popular__rate { color: var(--gtp-muted); }
 .kr-popular__rate[data-direction="up"] { color: #cbb067; }
 .kr-popular__rate[data-direction="down"] { color: #7F9CD6; }
