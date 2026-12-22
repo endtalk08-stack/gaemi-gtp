@@ -1,0 +1,8 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readUsPopularClose} from '../functions/_lib/us-popular-close.js';
+const now=Date.parse('2026-12-23T06:05:00+09:00');
+const row={id:'us-popular-close-2026-12-22-SOXL',ticker:'SOXL',stock_name:'SOXL',keyword:'수출통제 우려로 하락',lines:['미국 반도체 수출통제 우려로 반도체주가 하락했다.','반도체 지수의 일일 3배를 추종하는 SOXL도 하락했다.'],sources:[{title:'원문 하나',url:'https://example.com/one'},{title:'원문 둘',url:'https://example.com/two'}],company_intro:'반도체 지수 3배 ETF다.',related_members:[{ticker:'NVDA',name_ko:'엔비디아'}],published_at:'2026-12-23T06:03:00+09:00',ai_analyzed_at:'2026-12-23T06:02:00+09:00'};
+const env=items=>({DATA_R2:{get:async key=>{assert.equal(key,'news/stocks/us/POPULAROWN.json');return {size:1000,json:async()=>({ok:true,publication_enabled:true,items})}}}});
+test('preserves two sentences, exact keyword and every evidence link, primary ticker only',async()=>{const [a]=await readUsPopularClose(env([row]),now);assert.equal(a.body,row.lines.join('\n\n'));assert.equal(a.keyword,row.keyword);assert.deepEqual(a.tickers,['SOXL']);assert.equal(a.source_articles.length,2);assert.equal(a.related_members[0].name,'엔비디아');assert.equal(a.company_profiles.SOXL,row.company_intro);});
+test('no repeat, stale, future, missing evidence or invalid URL',async()=>{assert.equal((await readUsPopularClose(env([row,row]),now)).length,1);assert.equal((await readUsPopularClose(env([row]),now+86400000)).length,0);assert.equal((await readUsPopularClose(env([{...row,published_at:'2026-12-23T06:10:00+09:00'}]),now)).length,0);assert.equal((await readUsPopularClose(env([{...row,sources:[]}]),now)).length,0);assert.equal((await readUsPopularClose(env([{...row,sources:[{url:'javascript:alert(1)'}]}]),now)).length,0);});
