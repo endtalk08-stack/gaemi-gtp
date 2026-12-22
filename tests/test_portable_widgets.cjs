@@ -1314,6 +1314,11 @@ test('the BTC/USD market card is titled 비트코인 USD (owner 2026-12-16)', ()
   assert.match(catalog, /'btc-usd': \{ title: 'BTC\/USD'/, 'the widget list name is unchanged');
 });
 
+test('trading-value elapsed time aligns with the final wrapped keyword line', () => {
+  const css = readFileSync('frontend/widgets/trading-value/trading-value.css', 'utf8');
+  assert.match(css, /\.gtv #marketRankingList \.market-stock-issue \.ai-stock-keyword-line\s*\{[^}]*align-items: flex-end;[^}]*align-items: last baseline;/);
+});
+
 test('trading-value: long keywords slide left on PC only instead of "…"', () => {
   const css = readFileSync('frontend/widgets/trading-value/trading-value.css', 'utf8');
   const js = readFileSync('frontend/widgets/trading-value/trading-value-widget.js', 'utf8');
