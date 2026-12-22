@@ -278,6 +278,8 @@ function stockTaxonomyTags(raw) {
 function cleanItem(raw, names, alpaca = false) {
   if (statisticalPost(raw) || isExcludedFinancialJuiceNews(raw)) return null;
   const own = raw?.source === OWN_SOURCE;
+  const indicatorPair = own && ['indicator_release_pair','indicator_schedule_pair'].includes(raw?.article_format) && ['지표','일정'].includes(raw.category);
+  const indicatorIntro = own && ['지표','일정'].includes(raw.category) ? text(raw.indicator_intro,300) : '';
   // Owner also stopped the stock-popularity premarket technical-signal articles.
   if (own && (raw?.article_format === 'ta_premarket' || (raw?.category === '기술적' && /^장전 개미 인기종목\s/.test(raw?.title || '')))) return null;
   // Fed's title-free two-sentence summary is passed through the existing title field
@@ -298,7 +300,7 @@ function cleanItem(raw, names, alpaca = false) {
   const dividend = dividendKeyword(raw, title);
   const displayKeyword = wire ? financialJuiceDisplayKeyword(raw, headlineKeyword) : '';
   const issues = wire ? (displayKeyword ? [displayKeyword] : factIssue ? [factIssue] : [])
-    : dividend ? [dividend] : own && raw.category === '실적' ? earningsIssues(raw) : indicatorIssues(raw, title);
+    : dividend ? [dividend] : indicatorPair ? list(raw.issues, 5, 100) : own && raw.category === '실적' ? earningsIssues(raw) : indicatorIssues(raw, title);
   const relatedSectors = wire || alpaca ? list(raw.related_sectors, 20, 80) : [];
   const relatedThemes = wire || alpaca ? list(raw.related_themes, 20, 80) : [];
   const stockTags = stockTaxonomyTags(raw);
@@ -310,6 +312,8 @@ function cleanItem(raw, names, alpaca = false) {
     id: 'macro:' + raw.id, title, title_en: text(raw.title_en, 300),
     summary: fedBodyOnly ? '' : rawSummary,
     ...(fedBodyOnly ? { body: rawSummary, body_only: true } : {}),
+    ...(indicatorPair ? {article_format:raw.article_format} : {}),
+    ...(indicatorIntro ? {indicator_intro:indicatorIntro} : {}),
     url: own ? '' : url, published_at: published,
     ...(wire && Number.isFinite(Date.parse(translatedAt)) ? { translated_at: translatedAt } : {}),
     ai_analyzed_at: Number.isFinite(Date.parse(aiAnalyzed)) ? aiAnalyzed : '',
@@ -321,7 +325,7 @@ function cleanItem(raw, names, alpaca = false) {
     tickers: list(raw.tickers, 5, 12),
     issues,
     markets: cleanMarkets(raw, title, issues),
-    keyword: wire ? (headlineKeyword || factIssue) : dividend || text(raw.keyword, 20),
+    keyword: wire ? (headlineKeyword || factIssue) : dividend || text(raw.keyword, indicatorPair ? 100 : 20),
     headline_keyword: headlineKeyword
   };
 }

@@ -392,8 +392,10 @@
     const base = period ? name.slice(0, -period[0].length) : name;
     return (Object.hasOwn(aliases, base) ? aliases[base] : base) + (period ? period[0] : '');
   }
+  function isIndicatorPair(item) { return item?.source === '개미지티피' && ['indicator_release_pair','indicator_schedule_pair'].includes(item.article_format); }
   function indicatorIssueText(item, value) {
     const label = ownIssueText(value);
+    if (isIndicatorPair(item)) return label;
     if (item?.category !== '지표' || item?.source !== '개미지티피') return label;
     const title = String(item.title || '');
     const forecast = title.match(/예상(?:\s*\([^)]*\))?보다[^。]{0,100}?(높았다|낮았다)/u);
@@ -415,7 +417,7 @@
   const isPopularSurge = item => isKrPopularSurge(item) || isUsPopularSurge(item);
   const isKrPopularArticle = item => item?.article_format === 'kr_popular_published_summary' || item?.article_format === 'us_popular_close' || isPopularSurge(item);
   function prepareOwnFlash(item) {
-    if (!item || item.source !== '개미지티피' || item.ai?.alpaca || isKrPopularArticle(item)) return item;
+    if (!item || item.source !== '개미지티피' || item.ai?.alpaca || isKrPopularArticle(item) || isIndicatorPair(item)) return item;
     const summary = String(item.summary || '').trim();
     const copy = { ...item, issues: ownNewsIssues(item, summary) };
     if (!summary) return copy;
@@ -461,6 +463,7 @@
       body_only: raw.body_only === true,
       article_format: String(raw.article_format || ''),
       stock_name: String(raw.stock_name || ''),
+      indicator_intro: typeof raw.indicator_intro === 'string' ? raw.indicator_intro : '',
       time: String(raw.time || ''), published_at: String(raw.published_at || raw.publishedAt || raw.pubDate || raw.date || ''),
       translated_at: String(raw.translated_at || raw.translatedAt || ''),
       source: String(raw.source || raw.publisher || ''),
@@ -672,7 +675,7 @@
     const id = String(item?.id || '').trim();
     const time = String(item?.published_at || '').trim();
     const title = String(item?.title || item?.body || item?.summary || '').replace(/\s+/g, ' ').trim();
-    return [id, time, title].join('|');
+    return [id, time, isIndicatorPair(item) ? '' : title].join('|');
   }
   function broadcastText(item) {
     const title = String(item?.title || '').replace(/\s+/g, ' ').trim();
@@ -680,7 +683,8 @@
     const detail = String(bodyOnly ? (item.body || item.summary || '') : (item.summary || item.body || ''))
       .replace(/\s+/g, ' ').trim();
     const copy = bodyOnly ? (detail || title) : [title, detail && detail !== title ? detail : ''].filter(Boolean).join('. ');
-    return copy.slice(0, 1200).trim();
+    const intro = ['지표','일정'].includes(item?.category) && item.source === '개미지티피' ? String(item.indicator_intro || '').trim() : '';
+    return [copy,intro && !copy.includes(intro) ? intro : ''].filter(Boolean).join(' ').slice(0, 1200).trim();
   }
   function broadcastCategory(item) {
     if (isWire(item)) return '속보';
@@ -751,6 +755,7 @@
     MYND: '마인드 AI', DXLG: '데스티네이션 XL 그룹', CSBR: '챔피언스 온콜로지', SHEL: '쉘'
   });
   function broadcastCaption(item) {
+    if (isIndicatorPair(item)) return cleanCaptionText(item.keyword);
     if (isUsPopularSurge(item) || item?.article_format === 'us_popular_close') {
       const name = cleanCaptionText(item.stock_name);
       const keyword = cleanCaptionText(item.keyword);
@@ -1294,7 +1299,7 @@
       const key = broadcastKey(item);
       if (broadcast.seenKeys.has(key)) return false;
       const prefix = [String(item.id || '').trim(), String(item.published_at || '').trim()].join('|') + '|';
-      const correction = item.editorial_edited && [...broadcast.seenKeys].some(seen => seen.startsWith(prefix));
+      const correction = (item.editorial_edited || isIndicatorPair(item)) && [...broadcast.seenKeys].some(seen => seen.startsWith(prefix));
       broadcast.seenKeys.add(key);
       if (correction) return false;
       return inBroadcastTab(item);
@@ -1800,6 +1805,7 @@
       </div>
       ${/^\/news\/editorial-photo\?id=[a-f0-9-]{36}$/.test(item.image_url || '') ? `<figure class="gnw-article-body"><img src="${escape(item.image_url)}" alt="기사 첨부 사진" loading="lazy" style="max-width:100%;height:auto"></figure>` : ''}
       ${bodyHtml}
+      ${item.indicator_intro ? `<section class="gnw-detail-section"><h4>지표 설명</h4><p class="gnw-stock-intro">${escape(item.indicator_intro)}</p></section>` : ''}
       ${item.issues?.length ? `<section class="gnw-detail-section"><h4>관련 이슈</h4><div class="gnw-chips">${issueChips(item.issues)}</div></section>` : ''}
       ${item.related_sectors?.length ? `<section class="gnw-detail-section"><h4>관련 섹터</h4><div class="gnw-chips">${chips(item.related_sectors)}</div></section>` : ''}
       ${item.related_themes?.length ? `<section class="gnw-detail-section"><h4>관련 테마</h4><div class="gnw-chips">${chips(item.related_themes)}</div></section>` : ''}

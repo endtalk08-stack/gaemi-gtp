@@ -17,7 +17,7 @@
       .then(response => (response.ok ? response.json() : null))
       .then(data => {
         if (data?.ok === true && Array.isArray(data.items)) {
-          const sig = r => r && [r.id, r.title, r.keyword, r.editorial_edited ? r.body : '', r.image_url || ''];
+          const sig = r => r && [r.id, r.title, r.keyword, r.editorial_edited ? r.body : '', r.image_url || '', r.indicator_intro || '', r.article_format || ''];
           const changed = JSON.stringify(data.items.map(sig)) !== JSON.stringify(rows.map(sig));
           rows = data.items;
           fetchedAt = Date.now();
@@ -66,6 +66,8 @@
       ...(aiBody ? { ai: { alpaca: true }, company_profiles: row.company_profiles || {},
         ai_analyzed_at: String(row.ai_analyzed_at || '') } : {}),
       source: row.source, published_at: row.published_at,
+      ...(['indicator_release_pair','indicator_schedule_pair'].includes(row.article_format) ? {article_format:row.article_format} : {}),
+      ...(typeof row.indicator_intro === 'string' && row.indicator_intro.trim() ? {indicator_intro:row.indicator_intro} : {}),
       ...(row.article_format === 'us_popular_close' ? {source_articles: row.source_articles || [], related_members: row.related_members || []} : {}),
       ...(krPopular ? {stock_name: String(row.stock_name || '').trim(),company_profiles: row.company_profiles || {}} : {}),
       ...(row.editorial_edited ? { editorial_edited: true } : {}),
