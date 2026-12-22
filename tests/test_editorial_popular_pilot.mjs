@@ -114,7 +114,7 @@ test('surges are projected only from the opt-in public feed, with no dummy story
   const reads = [];
   const env = { DATA_R2: { get: async key => {
     reads.push(key);
-    const data = key === 'news/stocks/us/MACROFEED.json' ? {items:[]} :
+    const data = key === 'news/stocks/us/MACROFEED.json' ? {ok:true,items:[]} :
       key === 'news/stocks/kr/POPULARSURGE.json' ? {ok:true, items:[surgeSample]} : null;
     return data ? {size:400,json:async () => data} : null;
   }}};
