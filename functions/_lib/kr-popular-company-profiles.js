@@ -2,6 +2,14 @@
 // Source URL is retained for maintenance, not emitted as a replacement for the original article link.
 const profiles = [
   [
+    "054920",
+    "한컴위드",
+    "사이버보안",
+    ["전자 인증", "데이터 암호화"],
+    "전자 인증과 데이터 암호화 솔루션을 제공하는 기업이다.",
+    "https://hancomwith.com/secure/img/HancomxAIMS.pdf#page=24"
+  ],
+  [
     "005930",
     "삼성전자",
     "반도체",
