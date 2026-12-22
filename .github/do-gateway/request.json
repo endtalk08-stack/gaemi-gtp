@@ -1,1 +1,1 @@
-{"operation":"restart","unit":"gaemigtp-kr-company-registry.service"}
+{"operation":"logs","unit":"gaemigtp-kr-company-registry.service","lines":20}
