@@ -197,7 +197,7 @@ test('new stored company metadata connects a real surge without adding rank tags
   const env={DATA_R2:{get:async key=>({size:1000,json:async()=>key.includes('kr-company-profiles')?metadata:{ok:true,items:[row,row]}})}};
   const items=await readKrPopularSurges(env,Date.parse('2026-12-22T14:01:00+09:00'));
   assert.equal(items.length,1);
-  assert.ok(items[0].body.includes('위성통신 단말기를 제조하는 기업이다.'));
+  assert.ok(items[0].body.includes('AP위성은 위성통신 단말기를 제조하는 기업이다.'));
   assert.equal(items[0].related_sectors,undefined);
   assert.equal(items[0].keyword,'16% 이상 급등');
 });
