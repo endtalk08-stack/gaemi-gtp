@@ -92,7 +92,13 @@ def save_private_report(report,key,write=private_upload):
             mini.pop("input_sources",None)
             mini["input_sources_stored"]=True
         compact.append(mini)
-    write({**report,"rows":compact},key)
+    manifest={**report,"rows":compact}
+    if len(json.dumps(manifest,ensure_ascii=False,separators=(",",":")).encode("utf-8"))>65000:
+        for mini in compact:
+            if mini.get("input_sources_stored"):
+                for field in ("reply","selected_sources","company_intro","etf"):
+                    mini.pop(field,None)
+    write(manifest,key)
 
 def run(now):
     from backend.services.news_feed import fetch_stock_news
