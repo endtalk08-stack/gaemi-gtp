@@ -140,7 +140,7 @@ def request_model(rows, tx, opener=urlopen):
                for s in tx["sectors"]]
     prompt = (
         '한국 상장기업 정보 등록이다. 제공된 거래소 회사명, 종목코드, 업종, 주요제품만 근거로 '
-        '회사 핵심 사업 소개를 한국어 한 문장으로 작성하고, 미국과 동일한 공통 사전에서 '
+        '회사 핵심 사업 소개를 한국어 한 문장으로 작성하되 intro에 회사명은 반복하지 마. 미국과 동일한 공통 사전에서 '
         '주사업 섹터 ID 하나와 실제 영위하는 사업 테마 ID만 선택해. 기사, 주가, 기대감은 등록하지 마. '
         '기업명과 코드가 불확실하거나 사업을 분류할 수 없으면 해당 항목을 생략해. '
         '사전 밖의 분류를 만들지 마. JSON {"items":[{"ticker":"종목코드","name":"회사명",'
@@ -186,6 +186,10 @@ def validate(result, rows, tx, now):
         if not isinstance(intro, str) or not 10 <= len(intro.strip()) <= 180 or "\n" in intro or not re.search(r"[가-힣]", intro):
             continue
         intro = " ".join(html.unescape(intro).split())
+        # The article layout already prepends the verified name. Strip only that exact grammatical prefix.
+        intro = re.sub(r"^" + re.escape(source["name"]) + r"(?:은|는|이|가)\s+", "", intro)
+        if len(intro) < 10:
+            continue
         if not isinstance(sector, str) or sector not in sectors or not isinstance(tags, list):
             continue
         if not all(isinstance(t, str) and t in themes for t in tags) or len(set(tags)) != len(tags):
