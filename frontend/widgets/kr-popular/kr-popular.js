@@ -11,11 +11,6 @@
     (['localhost', '127.0.0.1'].includes(location.hostname) ||
       /^pr-\d+\.gaemigtp-main\.pages\.dev$/.test(location.hostname));
   const mountSelector = '[data-kr-popular-target]';
-   const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
-  const stamp = new Intl.DateTimeFormat('ko-KR', {
-    timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric',
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  });
   let generation = 0, active, timer, abort, last, mountVisible = false;
   // Restore only the widget placement; start folded on each page load.
   let folded = !preview;
@@ -86,20 +81,13 @@
       const displayed = missing(rate) ? '—' : (rate > 0 ? '+' : '') + rate.toFixed(2) + '%';
       const change = label('kr-popular__rate', displayed);
       change.dataset.direction = missing(rate) ? 'none' : rate > 0 ? 'up' : rate < 0 ? 'down' : 'flat';
-      const price = label('kr-popular__price', missing(item.price) ? '—' :
-        usd.format(item.price));
-      if (item.quote_at && Number.isFinite(Date.parse(item.quote_at))) {
-        price.title = '시세 기준 ' + stamp.format(new Date(item.quote_at));
-      }
       const logo = label('market-stock-logo', '');
       logo.setAttribute('aria-hidden', 'true');
       logo.append(label('market-stock-logo-fallback', [...item.name.trim()].slice(0, 2).join('')));
       const content = document.createElement('div');
       content.className = 'market-stock-content market-stock-oneline';
       const quote = document.createElement('span');
-      quote.className = 'kr-popular__quote';
-      if (market === 'us') quote.append(price);
-      else quote.classList.add('kr-popular__quote--rate');
+      quote.className = 'kr-popular__quote kr-popular__quote--rate';
       quote.append(change);
       const headline = document.createElement('span');
       headline.className = 'kr-popular__headline';
