@@ -38,7 +38,7 @@ test('news page excludes the plugin and its loader, domestic quote omits price',
   assert.match(dock,/data-kr-popular-target class="gtv".*위젯을 불러오는 중/);
   assert.doesNotMatch(catalog.match(/const NEWS_PAGE_WIDGETS = .*;/)[0],/kr-popular/);
   assert.match(card,/if \(market === 'us'\) quote\.append\(price\)/);
-  assert.match(card,/if \(!preview && market === 'us'\) \{ paint\(null, false\); return; \}/);
+  assert.doesNotMatch(card,/if \(!preview && market === 'us'\) \{ paint\(null, false\); return; \}/);
 });
 
 test('domestic rankings including retained rows show no update caption and preserve the horizontal market menu',()=>{
