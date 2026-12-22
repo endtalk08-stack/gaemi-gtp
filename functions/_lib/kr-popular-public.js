@@ -159,7 +159,7 @@ export async function readKrPopularSurges(env, now = Date.now()) {
       if (!Number.isFinite(published) || !Number.isFinite(captured) || published - captured > 180000 ||
           captured > published + 30000 || published > now || now - published >= 86400000) return [];
       const name = row.stock_name.trim(), keyword = row.keyword.trim();
-      const expectedKeyword = '10% 이상 급등';
+      const expectedKeyword = Math.floor(row.change_pct) + '% 이상 급등';
       if (keyword !== expectedKeyword) return [];
       seen.add(row.id);
       const meta = krPopularCompanyMetadata(name);
