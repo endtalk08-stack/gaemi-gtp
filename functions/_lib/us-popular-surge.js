@@ -40,9 +40,10 @@ export async function readUsPopularSurges(env,now=Date.now()) {
       if(seen.has(dedupe)) return [];
       seen.add(dedupe);
       const body=r.lines.join('\n\n');
+      const namedKeyword=name+' '+keyword;
       return [{ id:'macro:'+r.id, category:'종목',source:'개미지티피',provider:'개미 FM',
         stock_name:name,title:name+' '+keyword,body,summary:body,body_only:true,
-        article_format:'us_popular_surge',keyword,headline_keyword:keyword,issues:[keyword],
+        article_format:'us_popular_surge',keyword:namedKeyword,headline_keyword:namedKeyword,issues:[namedKeyword],
         tickers:[r.ticker],markets:[],url:'',published_at:r.published_at,
         company_profiles:{[r.ticker]:r.lines[1]} }];
     });
