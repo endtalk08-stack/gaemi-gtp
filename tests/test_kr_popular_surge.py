@@ -67,8 +67,10 @@ class SurgeTests(unittest.TestCase):
         self.assertEqual(self.lookups, [("ka10100", "054920")])
 
     def test_highest_only_and_restart_dedup(self):
-        self.assertEqual(self.ingest(26)["published"], 1)
+        self.assertEqual(self.ingest(26.83)["published"], 1)
         self.assertEqual([x["stage"] for x in self.storage["items"]], ["10"])
+        self.assertEqual(self.storage["items"][0]["keyword"], "26% 이상 급등")
+        self.assertEqual(self.storage["items"][0]["lines"], ["한컴위드가 26% 이상 급등했다."])
         self.p = self.publisher()
         self.assertEqual(self.ingest(13)["published"], 0)
         self.assertEqual(self.ingest(26)["published"], 0)
