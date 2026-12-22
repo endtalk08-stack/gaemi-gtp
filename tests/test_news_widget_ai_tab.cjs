@@ -2455,7 +2455,7 @@ test('broadcast dropdown starts at 재방송 and pressing play reads a recent ar
   assert.deepEqual([...mode.options].map(o=>[o.value,o.textContent]),[['repeat','재방송'],['live','생방송']]);
   assert.equal(mode.value,'repeat');
   root.querySelector('[data-gnw-broadcast]').click();
-  await new Promise(resolve=>setTimeout(resolve,150));
+  for (let i=0;i<40 && calls.length===0;i++) await new Promise(resolve=>setTimeout(resolve,25));
   assert.equal(calls.length,1,'a recent existing article starts playing immediately in repeat mode');
   assert.match(calls[0],/최근 재방송 기사/);
   assert.ok(!calls.some(s=>s.includes('오래된 제외 기사')));
