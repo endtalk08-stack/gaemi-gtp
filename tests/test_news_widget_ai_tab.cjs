@@ -2331,3 +2331,18 @@ test('live stock captions use the available stock name instead of a raw code', a
   assert.equal(caption({...article,tickers:['$XYZTEST'],category:'기술적',title:'장전 개미 인기종목 테스트회사의 일봉 기술적 신호는 스트롱 바이다.',issues:['기술적 신호 스트롱 바이']}),'테스트회사, 기술적 신호 스트롱 바이');
   assert.equal(caption({...article,tickers:['$054920'],stock_name:'한컴위드',article_format:'kr_popular_surge',keyword:'한컴위드 20% 급등'}),'한컴위드 20% 급등');
 });
+
+
+test('Alpaca captions keep verified company names even when a brand equals its ticker', async t => {
+  const {w}=await widget(t);
+  const caption=w.GaemiGTPNewsWidget.captionOf;
+  w.GaemiGTPTradingValueNames={nameFor: symbol=>symbol==='ASML'?'ASML':''};
+  const article={source:'개미지티피',category:'제품',ai:{alpaca:true},title:'ASML, MATCH Act 표결에도 2027년 DUV 증설 계획 유지',keyword:'DUV 증설 계획 유지',issues:['DUV 증설 계획 유지']};
+  assert.equal(caption({...article,tickers:['$ASML']}),'ASML DUV 증설 계획 유지');
+  assert.equal(caption({...article,tickers:['$ASML'],keyword:'ASML DUV 증설 계획 유지',issues:['ASML DUV 증설 계획 유지']}),'ASML DUV 증설 계획 유지');
+  assert.equal(caption({...article,tickers:['$SKHY'],issues:['항공기 관리 계약'],keyword:'항공기 관리 계약'}),'SK하이닉스 항공기 관리 계약');
+  assert.equal(caption({...article,tickers:['$TSM'],title:'알칩 테크놀로지, TSMC로부터 장비 구매',issues:['장비 구매 계약'],keyword:'장비 구매 계약'}),'TSMC 장비 구매 계약');
+  assert.equal(caption({...article,tickers:['$BABA'],issues:['트레일러 공개'],keyword:'트레일러 공개'}),'알리바바 트레일러 공개');
+  assert.equal(caption({...article,tickers:['$UNKNOWNXYZ']}),'DUV 증설 계획 유지','unknown codes remain hidden');
+  assert.equal(caption({...article,tickers:['$ASML'],ai:undefined}),'DUV 증설 계획 유지','other news retains the existing rule');
+});
