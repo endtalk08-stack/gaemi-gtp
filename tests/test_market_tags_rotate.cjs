@@ -210,3 +210,64 @@ test('KOSPI closing keyword appears on the night futures card only, uses existin
  assert.equal(stale['night-futures'],undefined);
  dom.window.close();
 });
+
+
+test('broadcast market cards keep the newest related issue fixed across all existing sources', async () => {
+  const dom = new JSDOM('<html data-broadcast-market-layout><body>' +
+    '<div class="central-widget-card--kospi" data-central-widget-id="qqq"><a data-qqq-reason href="https://example.com/reason">관련 시장 이유</a></div>' +
+    '<div class="central-widget-card--kospi" data-central-widget-id="gold"></div>' +
+    '</body></html>', {runScripts:'outside-only'});
+  const w = dom.window;
+  const start = Date.parse('2026-12-23T00:00:00Z');
+  let now = start;
+  w.Date.now = () => now;
+  w.matchMedia = () => ({matches:true});
+  const ticks = [];
+  const frames = [];
+  w.setInterval = (fn,ms) => { if(ms===5000) ticks.push(fn); };
+  w.requestAnimationFrame = fn => { frames.push(fn); return frames.length; };
+  Object.defineProperty(w.HTMLElement.prototype,'scrollWidth',{get(){return 500;}});
+  Object.defineProperty(w.HTMLElement.prototype,'clientWidth',{get(){return 100;}});
+  const row = (tag, minutes, markets=['나스닥100']) => ({
+    source:'개미지티피', category:'지표', keyword:tag, issues:[tag], markets,
+    published_at:new Date(start-minutes*60000).toISOString()
+  });
+  let rows = [row('이전 시장 소식',100),row('더 최근 지표',30),row('금 관련 오래된 이슈',1320,['금'])];
+  w.document.querySelector('[data-qqq-reason]').dataset.publishedAt = new Date(start-40*60000).toISOString();
+  w.GaemiGTPUsMacroNews = {load:async()=>rows,rows:()=>rows};
+  w.fetch = async () => ({ok:true,json:async()=>({ok:true,items:[
+    {asset:'nasdaq',status:'ok',generated_at:new Date(start-10*60000).toISOString(),headline:'최신 마감시황'},
+    {asset:'gold',status:'ok',generated_at:new Date(start-1330*60000).toISOString(),headline:'이전 금 시황'}
+  ]})});
+  w.eval(read('frontend/widgets/news/us-news-ai.js'));
+  w.eval(read('frontend/widgets/market-tags/market-tags.js'));
+  await w.GaemiGTPMarketTags.refresh();
+  const qqq = w.document.querySelector('[data-central-widget-id="qqq"] [data-market-tags]');
+  const gold = w.document.querySelector('[data-central-widget-id="gold"] [data-market-tags]');
+  const keyword = node => node.querySelector('.ai-stock-keyword-text').textContent;
+  const age = node => node.querySelector('.ai-stock-keyword-age').textContent;
+  assert.equal(qqq.dataset.marketTags,'latest');
+  assert.equal(keyword(qqq),'최신 마감시황');
+  assert.equal(age(qqq),'10분 전');
+  assert.equal(keyword(gold),'금 관련 오래된 이슈');
+  assert.equal(age(gold),'22시간 전');
+  for(let i=0;i<8;i++){
+    now+=5000;
+    ticks.forEach(fn=>fn());
+    while(frames.length) frames.shift()();
+    assert.equal(keyword(qqq),'최신 마감시황');
+    assert.equal(keyword(gold),'금 관련 오래된 이슈');
+    assert.equal(qqq.querySelectorAll('.is-marquee,.is-marquee-inner').length,0);
+    assert.equal(gold.querySelectorAll('.is-marquee,.is-marquee-inner').length,0);
+  }
+  rows = [...rows,row('새로 나온 지표',1)];
+  w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai'));
+  assert.equal(keyword(qqq),'새로 나온 지표');
+  assert.equal(age(qqq),'1분 전');
+  w.document.querySelector('[data-qqq-reason]').dataset.publishedAt = new Date(now-1000).toISOString();
+  ticks.forEach(fn=>fn());
+  assert.equal(keyword(qqq),'관련 시장 이유');
+  assert.equal(qqq.querySelector('a').getAttribute('href'),'https://example.com/reason');
+  // News-site behavior is checked by the rotation tests above, with no broadcast marker.
+  dom.window.close();
+});
