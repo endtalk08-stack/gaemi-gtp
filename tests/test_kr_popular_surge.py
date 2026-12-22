@@ -1,0 +1,108 @@
+import datetime as dt
+import unittest
+from urllib.error import HTTPError
+
+from backend.kr_popular_surge import KST, PUBLIC_KEY, SurgePublisher
+from backend.broadcast_kr_popular import snapshot
+
+
+class SurgeTests(unittest.TestCase):
+    def setUp(self):
+        self.now = dt.datetime(2026, 12, 22, 10, 29, tzinfo=KST)
+        self.storage = None
+        self.writes = []
+        self.lookups = []
+        self.info = dict(code="054920", name="한컴위드", regDay="19990924")
+        self.quote = dict(stk_cd="054920", stk_nm="한컴위드", upl_pric="+1300")
+        self.p = self.publisher()
+
+    def publisher(self):
+        def read(key):
+            self.assertEqual(key, PUBLIC_KEY)
+            if self.storage is None:
+                raise HTTPError("https://storage.example", 404, "", None, None)
+            return self.storage
+
+        def write(payload, key):
+            self.assertEqual(key, PUBLIC_KEY)
+            self.storage = payload
+            self.writes.append(payload)
+
+        def lookup(api_id, ticker, token):
+            self.assertEqual(token, "test")
+            self.lookups.append((api_id, ticker))
+            if api_id == "ka10100":
+                return {**self.info, "code": self.info.get("code", ticker)}
+            if api_id == "ka10001":
+                return self.quote
+            raise AssertionError(api_id)
+
+        return SurgePublisher(read, write, lookup, sleep=lambda _: None)
+
+    def ingest(self, change, price="1273", at=None, rank_at=None, ticker="054920"):
+        at = at or self.now
+        rank_at = rank_at or at
+        base = []
+        for rank in range(1, 21):
+            base.append({"bigd_rank": str(rank), "dt": rank_at.strftime("%Y%m%d"),
+                "tm": rank_at.strftime("%H%M%S"), "stk_nm": "한컴위드" if rank == 1 else f"테스트{rank}",
+                "stk_cd": ticker if rank == 1 else str(600000+rank), "base_comp_sign": "2",
+                "base_comp_chgr": str(change if rank == 1 else 1), "past_curr_prc": str(price)})
+        raw = {"return_code": 0, "item_inq_rank": base}
+        return self.p.process(raw, snapshot(raw, rank_at), "test", at)
+
+    def test_thresholds_report_correct_rank_and_value(self):
+        self.assertEqual(self.ingest(9.99)["published"], 0)
+        self.assertEqual(self.lookups, [])
+        self.assertEqual(self.ingest(10)["published"], 1)
+        row = self.storage["items"][0]
+        self.assertEqual(row["id"], "kr-popular-surge-2026-12-22-054920-10")
+        self.assertEqual(row["lines"], ["국내 인기순위 1위 한컴위드가 기준가 대비 10.00% 급등했다."])
+        self.assertEqual(self.ingest(19.25)["published"], 0)
+        self.assertEqual(self.ingest(21.0)["published"], 1)
+        self.assertEqual(self.ingest(30, "+1300")["published"], 1)
+        self.assertEqual([x["stage"] for x in self.storage["items"]], ["limit_up", "20", "10"])
+
+    def test_highest_only_and_restart_dedup(self):
+        self.assertEqual(self.ingest(26)["published"], 1)
+        self.assertEqual([x["stage"] for x in self.storage["items"]], ["20"])
+        self.p = self.publisher()
+        self.assertEqual(self.ingest(13)["published"], 0)
+        self.assertEqual(self.ingest(26)["published"], 0)
+        self.assertEqual(self.ingest(29.95, "-1300")["published"], 1)
+        self.assertEqual([x["stage"] for x in self.storage["items"]], ["limit_up", "20"])
+
+    def test_first_seen_verified_limit_has_no_lower_duplicate(self):
+        self.assertEqual(self.ingest(29.9, 1300)["published"], 1)
+        self.assertEqual([x["stage"] for x in self.storage["items"]], ["limit_up"])
+
+    def test_thirty_percent_is_not_a_verified_limit(self):
+        self.assertEqual(self.ingest(30, 1299)["published"], 1)
+        self.assertEqual(self.storage["items"][0]["stage"], "20")
+
+    def test_new_listing_and_unknown_listing_never_publish(self):
+        self.info["regDay"] = "20261222"
+        self.assertEqual(self.ingest(150, 1300)["listings_excluded"], 1)
+        self.p = self.publisher()
+        self.info["regDay"] = ""
+        self.assertEqual(self.ingest(24)["metadata_pending"], 1)
+        self.assertEqual(self.writes, [])
+
+    def test_mismatch_and_old_prices_never_publish(self):
+        self.info["name"] = "한컴위드우"
+        self.assertEqual(self.ingest(25)["metadata_pending"], 1)
+        calls = len(self.lookups)
+        self.assertEqual(self.ingest(25, rank_at=self.now-dt.timedelta(minutes=4))["published"], 0)
+        self.assertEqual(len(self.lookups), calls)
+        self.assertEqual(self.writes, [])
+
+    def test_day_rollover(self):
+        self.assertEqual(self.ingest(11)["published"], 1)
+        self.assertEqual(self.ingest(13, at=self.now+dt.timedelta(days=1))["published"], 1)
+        self.assertEqual(self.storage["items"][0]["id"], "kr-popular-surge-2026-12-23-054920-10")
+
+    def test_corrupt_storage_does_not_overwrite(self):
+        self.storage = {"ok": True, "items": [{"id": "bad"}]}
+        with self.assertRaises(ValueError):
+            self.ingest(22)
+        self.assertEqual(self.writes, [])
