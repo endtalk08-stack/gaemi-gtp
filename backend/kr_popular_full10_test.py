@@ -376,7 +376,9 @@ def private_upload(report, object_key=PREVIEW_KEY):
         raise ValueError("unexpected_private_bucket")
     key, secret = os.environ["R2_ACCESS_KEY_ID"], os.environ["R2_SECRET_ACCESS_KEY"]
     body = json.dumps(report, ensure_ascii=False, separators=(",",":")).encode("utf-8")
-    if len(body) > 65_536:
+    size_limit = 262_144 if (object_key == PUBLIC_SUMMARY_KEY or
+                             (report.get("mode") == "private_admin_popular_pilot" and report.get("slot") == "close")) else 65_536
+    if len(body) > size_limit:
         raise ValueError("preview_size")
     digest = hashlib.sha256(body).hexdigest()
     timestamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
