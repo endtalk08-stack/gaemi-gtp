@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/us_popular_close_smoke_20261223.py","request_id":"us-popular-close-smoke-20261223-v2","timeout":120}
+{"operation":"restart","unit":"gaemigtp-us-popular-close.service"}
