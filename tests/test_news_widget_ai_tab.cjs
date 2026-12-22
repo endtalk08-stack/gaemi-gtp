@@ -1733,7 +1733,7 @@ test('the read-aloud caption adds a name only when the keyword does not already 
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 150));
   root.querySelector('[data-gnw-broadcast]').click();
-  assert.deepEqual(shown, ['비트코인, 44,000달러로 하락', '비트코인 ETF 자금 유입', '금 금리 인하 기대로 상승', 'TSLA 인도량 증가']);
+  assert.deepEqual(shown, ['비트코인, 44,000달러로 하락', '비트코인 ETF 자금 유입', '금 금리 인하 기대로 상승', '테슬라 인도량 증가']);
 });
 
 test('개미롱 prays while one-hour-ahead economic release or earnings 일정 news is read', async (t) => {
@@ -2178,4 +2178,15 @@ test('own Korean popularity surge has one caption and plays the existing rise ma
   await new Promise(resolve=>setTimeout(resolve,20));
   assert.equal(visible('[data-gnw-onair-character]'),false);
   root.querySelector('[data-gnw-broadcast]').click();
+});
+
+test('live stock captions use the available stock name instead of a raw code', async t => {
+  const {w}=await widget(t);
+  const caption=w.GaemiGTPNewsWidget.captionOf;
+  const article={source:'개미지티피',category:'제품',title:'기사',keyword:'신제품 출시',issues:['신제품 출시']};
+  assert.equal(caption({...article,tickers:['$TSLA']}),'테슬라 신제품 출시');
+  assert.equal(caption({...article,tickers:['$123456'],stock_name:'테스트회사',keyword:'123456 제품 출시',issues:[]}), '테스트회사 제품 출시');
+  assert.equal(caption({...article,tickers:['$123456']}),'신제품 출시');
+  assert.equal(caption({...article,tickers:['$XYZTEST'],category:'기술적',title:'장전 개미 인기종목 테스트회사의 일봉 기술적 신호는 스트롱 바이다.',issues:['기술적 신호 스트롱 바이']}),'테스트회사, 기술적 신호 스트롱 바이');
+  assert.equal(caption({...article,tickers:['$054920'],stock_name:'한컴위드',article_format:'kr_popular_surge',keyword:'한컴위드 20% 급등'}),'한컴위드 20% 급등');
 });
