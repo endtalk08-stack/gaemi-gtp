@@ -32,7 +32,7 @@
 .kr-popular__price { color: var(--gtp-text); }
 .kr-popular__rate { color: var(--gtp-muted); }
 .kr-popular__rate[data-direction="up"] { color: #cbb067; }
-.kr-popular__rate[data-direction="down"] { color: #9b9da5; }
+.kr-popular__rate[data-direction="down"] { color: #7F9CD6; }
 .kr-popular__message { color: var(--gtp-muted); font-size: 13px; padding-inline: 12px; }
 @container kr-popular (max-width: 315px) {
   .gtv.kr-popular #krPopularRows > .market-stock-row {
