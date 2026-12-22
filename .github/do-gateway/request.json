@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/us_popular_surge.py","target":"backend/us_popular_surge.py"}
+{"operation":"deploy","path":"ops/systemd/gaemigtp-us-popular-surge.service","target":"ops/systemd/gaemigtp-us-popular-surge.service"}
