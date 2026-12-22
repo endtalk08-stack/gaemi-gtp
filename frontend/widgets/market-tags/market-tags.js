@@ -80,7 +80,7 @@
   }
 
   // Market AI keywords (backend/us_market_ai.py -> /news/ai/us/market): same one-line rolling tags.
-  const AI_CARDS = { nasdaq: 'qqq', sp500: 'spy', dow: 'dia', sox: 'sox', us10y: 'us-10y', dxy: 'dollar-index', gold: 'gold', wti: 'wti', usdkrw: 'usdkrw', btc: ['btc-usd', 'btc-krw'] };
+  const AI_CARDS = { kospi: 'night-futures', nasdaq: 'qqq', sp500: 'spy', dow: 'dia', sox: 'sox', us10y: 'us-10y', dxy: 'dollar-index', gold: 'gold', wti: 'wti', usdkrw: 'usdkrw', btc: ['btc-usd', 'btc-krw'] };
   function aiTagsByCard(items, now = Date.now()) {
     const out = {};
     for (const item of Array.isArray(items) ? items : []) {
@@ -99,7 +99,8 @@
   }
   async function loadAi() {
     try {
-      const response = await fetch('/news/ai/us/market', { cache: 'no-store' });
+      const includeKr = Boolean(document.querySelector('.central-widget-card--kospi[data-central-widget-id="night-futures"]'));
+      const response = await fetch(includeKr ? '/news/ai/us/market?include=kr' : '/news/ai/us/market', { cache: 'no-store' });
       const data = response.ok ? await response.json() : null;
       return data?.ok === true ? aiTagsByCard(data.items) : {};
     } catch (_) { return {}; }
