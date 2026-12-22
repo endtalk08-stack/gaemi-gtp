@@ -80,6 +80,12 @@ class SurgeTests(unittest.TestCase):
         self.assertEqual(self.ingest(12)["published"], 0)
         self.assertEqual(self.ingest(-11, at=self.now+dt.timedelta(days=1))["published"], 1)
 
+    def test_evening_stock_alerts_use_the_same_once_daily_logic(self):
+        evening = self.now.replace(hour=19, minute=58)
+        self.assertEqual(self.ingest(-12.75, at=evening)["published"], 1)
+        self.assertEqual(self.storage["items"][0]["keyword"], "12% 이상 급락")
+        self.assertEqual(self.ingest(-21, at=evening+dt.timedelta(minutes=1))["published"], 0)
+
     def test_drop_new_listing_excluded(self):
         self.info["regDay"] = "20261222"
         self.assertEqual(self.ingest(-15)["listings_excluded"], 1)
