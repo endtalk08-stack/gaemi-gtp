@@ -111,8 +111,8 @@ const surgeRankAt = '2026-12-22T10:29:00+09:00';
 const surgePublishedAt = '2026-12-22T10:29:04+09:00';
 const surgeSample = {
   id: 'kr-popular-surge-2026-12-22-054920-10', ticker: '054920', stock_name: '한컴위드', format_version:2,
-  rank: 1, stage: '10', change_pct: 27.26, keyword: '10% 이상 급등',
-  lines: ['한컴위드가 10% 이상 급등했다.'],
+  rank: 1, stage: '10', change_pct: 27.26, keyword: '27% 이상 급등',
+  lines: ['한컴위드가 27% 이상 급등했다.'],
   rank_as_of: surgeRankAt, published_at: surgePublishedAt,
 };
 
@@ -142,8 +142,8 @@ test('new once-only alerts and AI summaries return only to opt-in feed; old US t
     const hidden = (await full.json()).items;
     assert.equal(hidden.some(x => x.article_format === 'kr_popular_surge'),true);
     const surge = hidden.find(x => x.article_format === 'kr_popular_surge');
-    assert.equal(surge.body, '한컴위드가 10% 이상 급등했다.\n\n한컴위드는 전자 인증과 데이터 암호화 솔루션을 제공하는 기업이다.');
-    assert.equal(surge.keyword, '10% 이상 급등');
+    assert.equal(surge.body, '한컴위드가 27% 이상 급등했다.\n\n한컴위드는 전자 인증과 데이터 암호화 솔루션을 제공하는 기업이다.');
+    assert.equal(surge.keyword, '27% 이상 급등');
     assert.equal(surge.provider, '개미 FM');
     assert.equal(surge.related_sectors, undefined);
     assert.equal(hidden.some(x => x.id === 'macro:1234567890abcdef'),false);
@@ -174,7 +174,7 @@ test('surge projection fails closed for wrong stock/date/threshold, stale or dup
   const env = {DATA_R2:{get:async () => ({size:900,json:async () => input})}};
   const now = Date.parse('2026-12-22T10:32:01+09:00');
   const projected = await readKrPopularSurges(env,now);
-  assert.deepEqual(projected.map(x => x.keyword), ['10% 이상 급등','10% 이상 급등']);
+  assert.deepEqual(projected.map(x => x.keyword), ['27% 이상 급등','10% 이상 급등']);
   assert.equal((await readKrPopularSurges(env,now+86400000)).length,0);
   assert.equal((await readKrPopularSurges({...env,KR_POPULAR_SURGE_PUBLIC_ENABLED:'false'},now)).length,0);
 });
