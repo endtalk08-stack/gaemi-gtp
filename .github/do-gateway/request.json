@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/kr_company_registry.py","target":"backend/kr_company_registry.py"}
+{"operation":"deploy","path":"backend/data/stock_sector_theme.json","target":"backend/data/stock_sector_theme.json"}
