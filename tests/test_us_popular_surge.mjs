@@ -8,7 +8,8 @@ test('US alert contains the exact two lines and ticker display, no rank, unique 
  const a=await readUsPopularSurges(env([row,row]),now);
  assert.equal(a.length,1);
  assert.equal(a[0].body,'SOXL이 14% 이상 급락했다.\n\nSOXL은 반도체 ETF다.');
- assert.equal(a[0].stock_name,'SOXL');assert.equal(a[0].keyword,'14% 이상 급락');
+ assert.equal(a[0].stock_name,'SOXL');assert.equal(a[0].keyword,'SOXL 14% 이상 급락');
+ assert.deepEqual(a[0].issues,['SOXL 14% 이상 급락']);
  assert.equal(a[0].article_format,'us_popular_surge');
  assert.deepEqual(await readUsPopularSurges(env([{...row,keyword:'15% 이상 급락'}]),now),[]);
  assert.deepEqual(await readUsPopularSurges(env([{...row,lines:['SOXL이 14% 이상 급락했다.']}]),now),[]);
