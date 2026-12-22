@@ -42,3 +42,11 @@ test('US widget requests real endpoint and shows all ranked stocks and ETFs',asy
  assert.equal(rows[19].querySelector('.market-stock-rank').textContent,'20');
  root.querySelector('[data-kr-popular-toggle]').click();
 });
+
+test('domestic and overseas popularity use the same down colour as market cards',()=>{
+ const css=readFileSync('frontend/widgets/kr-popular/kr-popular.css','utf8');
+ const market=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8');
+ assert.match(css,/\.kr-popular__rate\[data-direction="down"\]\s*\{\s*color:\s*#7F9CD6;/i);
+ assert.match(market,/\.central-widget-card__kospi-change--down\s*\{\s*color:\s*#7F9CD6\s*!important/i);
+ assert.match(css,/\.kr-popular__rate\[data-direction="up"\]\s*\{\s*color:\s*#cbb067;/i);
+});
