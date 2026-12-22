@@ -1,6 +1,7 @@
 // Verified Korean issuer business profiles; stored once by ticker and reused, not appended to article copy.
 // Source URL is retained for maintenance, not emitted as a replacement for the original article link.
 const profiles = [
+  ["451760", "컨텍", "", [], "위성 지상국을 설계·구축하고 위성 데이터 수신·처리·분석 서비스를 제공하는 기업이다.", "https://contec.kr/ko/about/group/"],
   ["273940", "데스틴파워", "", [], "에너지저장장치(ESS)용 전력변환장치와 연료전지 인버터를 개발·제조하는 기업이다.", "https://www.destinpower.com/products"],
   ["034020", "두산에너빌리티", "", [], "원자력과 화력발전소의 핵심 발전 설비를 제작하고 발전소 건설 및 정비 사업을 하는 기업이다.", "https://www.doosanenerbility.com/kr/business/plant_epc"],
   [
