@@ -58,7 +58,7 @@ def publish(row,day,now,read=read_r2_json,write=upload_json):
     write({"ok":True,"publication_enabled":True,"items":[item]+old},PUBLIC_KEY)
     return True
 def call(context,day,etf):
-    prompt=PROMPT+"\n미국 현지 거래일 "+day+"의 관측시점으로 분석해. 입력한 실제 미국 종목 또는 ETF의 방향이며 다른 시장의 등락과 혼동하지 마. 기사 시각과 내용을 함께 읽고 실제 원인을 설명해. JSON 형태: {kind: news 또는 skip, headline_keyword, lines: 두 문장 배열, source_ids: 기사 번호 배열, related_tickers: ETF 관련 티커 배열(있을 때)}."
+    prompt=PROMPT+"\n미국 현지 거래일 "+day+"의 관측시점으로 분석해. 입력한 실제 미국 종목 또는 ETF의 방향이며 다른 시장의 등락과 혼동하지 마. 기사 시각과 내용을 함께 읽고 실제 원인을 설명해. 신용등급 변경 보도의 이전과 이후 등급이 동일하다고 적혀 있으면 등급을 나열하지 말고 기사에 나온 강등·상향 사실만 표현해. JSON 형태: {kind: news 또는 skip, headline_keyword, lines: 두 문장 배열, source_ids: 기사 번호 배열, related_tickers: ETF 관련 티커 배열(있을 때)}."
     if etf:prompt+=ETF_PROMPT
     payload={"model":MODEL,"temperature":0.2,"reasoning_effort":"low","max_completion_tokens":900,"response_format":{"type":"json_object"},"messages":[{"role":"system","content":prompt},{"role":"user","content":json.dumps(context,ensure_ascii=False)}]}
     req=urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",data=json.dumps(payload,ensure_ascii=False).encode(),headers={"Authorization":"Bearer "+os.environ["GROQ_API_KEY"],"Content-Type":"application/json","User-Agent":"gaemiGTP-market-ai/1.0"},method="POST")
