@@ -718,10 +718,32 @@
     return String(keyword || '').toLowerCase().includes(String(subject || '').toLowerCase())
       || names.some(name => typeof name === 'string' && captionNameIn(keyword, name, true));
   }
+  // Captions are spoken-language labels, never an unresolved exchange code.
+  function captionCompanyName(symbol, ...candidates) {
+    return candidates.map(cleanCaptionText).find(name => name &&
+      !/^[0-9][0-9A-Z]{5}$/.test(name) &&
+      (!symbol || relatedSymbol(name) !== relatedSymbol(symbol))) || '';
+  }
+  function captionStockKeyword(keyword, symbol, name) {
+    const code = String(symbol || '').trim().replace(/^\$/, '');
+    if (!code) return keyword;
+    const escaped = code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const boundary = '(?=$|[^0-9a-z가-힣]|(?:이|가|은|는|의|을|를|과|와)(?:$|[^가-힣]))';
+    // Only handle the article's own symbol, not percentages or unrelated abbreviations.
+    const bracket = new RegExp('\\s*\\(\\$?' + escaped + '\\)', 'ig');
+    const dollar = new RegExp('\\$' + escaped + boundary, 'ig');
+    let out = keyword.replace(bracket, '').replace(dollar, () => name);
+    if (code.length > 2 && !['ETF','EPS'].includes(code.toUpperCase())) {
+      const prefix = new RegExp('^' + escaped + boundary + '[,·: ]*', 'i');
+      out = out.replace(prefix, () => name && !captionNameIn(out, name, true) ? name + ' ' : '');
+    }
+    return cleanCaptionText(out);
+  }
   function broadcastCaption(item) {
     if (isKrPopularArticle(item)) {
-      const name = cleanCaptionText(item.stock_name);
-      const keyword = cleanCaptionText(item.keyword);
+      const symbol = String(item.tickers?.[0] || '').replace(/^\$/, '');
+      const name = captionCompanyName(symbol, item.stock_name, relatedStockName(symbol));
+      const keyword = captionStockKeyword(cleanCaptionText(item.keyword), symbol, name);
       if (!keyword) return '';
       return name && !keyword.startsWith(name + ' ') && keyword !== name ? name + ' ' + keyword : keyword;
     }
@@ -738,16 +760,21 @@
     const category = LEGACY[item.category] || item.category || '';
     const marketOrIndustry = item.ai?.market === true || CAPTION_MARKET_CATEGORIES.has(category);
     const symbol = String(item.tickers?.[0] || item.ai?.symbol || '').replace(/^\$/, '');
-    const stockName = marketOrIndustry ? '' : relatedStockName(symbol);
+    const titleName = item.category === '기술적'
+      ? String(item.title || '').match(/^장전 개미 인기종목\s+(.+?)의 일봉\s/)?.[1] : '';
+    const stockName = marketOrIndustry ? '' : captionCompanyName(symbol,
+      relatedStockName(symbol), item.stock_name, item.ai?.name, item.name, titleName);
     const subject = marketOrIndustry
       ? item.ai?.name || item.markets?.[0] || item.industries?.[0] || ''
-      : stockName || item.ai?.name || item.name || symbol;
-    const named = subject && captionAlreadyNamed(keyword, subject, marketOrIndustry, item, symbol, stockName);
+      : stockName;
+    const captionKeyword = marketOrIndustry ? keyword : captionStockKeyword(keyword, symbol, stockName);
+    const named = subject && captionAlreadyNamed(captionKeyword, subject, marketOrIndustry, item, '', stockName);
     if (item.category === '기술적' && /^장전 개미 인기종목\s/.test(item.title || '')) {
       const issue = issues.map(cleanCaptionText).find(value => /^기술적 신호\s/.test(value));
       if (issue) return subject ? subject + ', ' + issue : issue;
     }
-    return subject && !named ? subject + ' ' + keyword : keyword;
+    if (!captionKeyword) return '';
+    return subject && !named ? subject + ' ' + captionKeyword : captionKeyword;
   }
   // Size on a 1920px-wide screen: 130px, shrinking to 90px, then two lines.
   const CAPTION_KEYWORD_SIZES = [130, 120, 110, 100, 90];
