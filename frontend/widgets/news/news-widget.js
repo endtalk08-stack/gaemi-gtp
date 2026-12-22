@@ -752,7 +752,7 @@
     if (isUsPopularSurge(item)) {
       const name = cleanCaptionText(item.stock_name);
       const keyword = cleanCaptionText(item.keyword);
-      return name && keyword ? name + ' ' + keyword : '';
+      return name && keyword ? (keyword === name || keyword.startsWith(name + ' ') ? keyword : name + ' ' + keyword) : '';
     }
     if (isKrPopularArticle(item)) {
       const symbol = String(item.tickers?.[0] || '').replace(/^\$/, '');
