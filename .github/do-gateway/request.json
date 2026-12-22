@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/kr_popular_full10_test.py","target":"backend/kr_popular_full10_test.py"}
+{"operation":"run","path":"ops/do-gateway/verify_close_spacing_and_summary_keywords_20261222.py","request_id":"verify-close-spacing-summary-20261222","timeout":120}
