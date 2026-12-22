@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"ops/systemd/gaemigtp-kr-company-registry.service","target":"ops/systemd/gaemigtp-kr-company-registry.service"}
+{"operation":"restart","unit":"gaemigtp-kr-company-registry.service"}
