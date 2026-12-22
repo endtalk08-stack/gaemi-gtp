@@ -1316,7 +1316,9 @@ test('the BTC/USD market card is titled 비트코인 USD (owner 2026-12-16)', ()
 
 test('trading-value elapsed time aligns with the final wrapped keyword line', () => {
   const css = readFileSync('frontend/widgets/trading-value/trading-value.css', 'utf8');
-  assert.match(css, /\.gtv #marketRankingList \.market-stock-issue \.ai-stock-keyword-line\s*\{[^}]*align-items: flex-end;[^}]*align-items: last baseline;/);
+  assert.match(css, /:root\[data-broadcast-market-layout\] \.gtv #marketRankingList \.market-stock-issue \.ai-stock-keyword-line\s*\{[^}]*align-items: flex-end;[^}]*align-items: last baseline;/);
+  assert.match(css, /:root\[data-broadcast-market-layout\] \.gtv #marketRankingList \.market-stock-issue \.ai-stock-keyword-age\s*\{\s*display: inline-block;/);
+  assert.match(css, /\.gtv \.market-stock-issue \.ai-stock-keyword-age\s*\{\s*display: none;/);
 });
 
 test('trading-value: long keywords slide left on PC only instead of "…"', () => {
