@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"restart","unit":"gaemigtp-broadcast-kr-popular.service"}
