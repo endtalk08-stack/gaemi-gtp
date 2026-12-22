@@ -2135,13 +2135,13 @@ test('own Korean popularity surge has one caption and plays the existing rise ma
   const body='국내 인기순위 1위 한컴위드가 전일 대비 27.26% 급등했다.\n\n한컴위드는 전자 인증과 데이터 암호화 솔루션을 제공하는 기업이다.';
   const incoming=loader.shape({
     id:'macro:kr-popular-surge-2026-12-22-054920-20',category:'종목',source:'개미지티피',
-    article_format:'kr_popular_surge',stock_name:'한컴위드',title:'한컴위드 · 20% 이상 급등',
-    body,summary:body,body_only:true,tickers:['054920'],issues:['20% 이상 급등'],
-    keyword:'20% 이상 급등',url:'',published_at:new Date().toISOString(),
+    article_format:'kr_popular_surge',stock_name:'한컴위드',title:'한컴위드 20% 급등',
+    body,summary:body,body_only:true,tickers:['054920'],issues:['한컴위드 20% 급등'],
+    keyword:'한컴위드 20% 급등',url:'',published_at:new Date().toISOString(),
   });
   assert.equal(incoming.article_format,'kr_popular_surge');
   assert.equal(incoming.body,body);
-  assert.equal(w.GaemiGTPNewsWidget.captionOf(incoming),'한컴위드 20% 이상 급등');
+  assert.equal(w.GaemiGTPNewsWidget.captionOf(incoming),'한컴위드 20% 급등');
   const old={id:'own:surge-test-earnings',category:'실적',source:'개미지티피',title:'엔비디아 실적',
     summary:'엔비디아 EPS가 예상보다 높았어요.',tickers:['$NVDA'],issues:['EPS 예상치 상회'],
     published_at:new Date(Date.now()-60*1000).toISOString()};
