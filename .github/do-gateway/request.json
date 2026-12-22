@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/test_kr_close_market_style_keywords_20261222.py","request_id":"krclose-market-keyword-20261222-1611","timeout":180}
