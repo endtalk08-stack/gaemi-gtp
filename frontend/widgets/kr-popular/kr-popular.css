@@ -19,7 +19,11 @@
   min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) max-content;
   align-items: center; column-gap: 8px;
 }
-/* Names and issue text use the existing trading-value type scale. */
+/* Broadcast desktop names match the market-card title (21px); quotes and row heights stay unchanged. */
+@media (min-width: 768px) {
+  :root[data-broadcast-market-layout] .gtv.kr-popular #krPopularRows .market-stock-name { font-size: 21px; }
+}
+/* Issue text uses the existing trading-value type scale. */
 .kr-popular__quote {
   display: grid; grid-template-columns: max-content 7ch; justify-items: end;
   align-items: center; gap: 8px; white-space: nowrap; font-variant-numeric: tabular-nums;
