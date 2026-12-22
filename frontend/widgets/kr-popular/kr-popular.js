@@ -41,8 +41,19 @@
     }
     return found;
   }
+  function usKeyword(symbol) {
+    return window.GaemiGTPUsNewsAi?.keywordsFor?.(symbol)?.[0] || '';
+  }
   function refreshVisibleKeywords() {
-    if (!active?.isConnected || preview || market !== 'kr') return;
+    if (!active?.isConnected || preview) return;
+    if (market === 'us') {
+      active.querySelectorAll('[data-us-popular-keyword-symbol]').forEach(issue => {
+        issue.textContent = usKeyword(issue.dataset.usPopularKeywordSymbol);
+        issue.title = issue.textContent;
+        issue.hidden = !issue.textContent;
+      });
+      return;
+    }
     const keywords = approvalKeywords();
     active.querySelectorAll('[data-kr-popular-keyword-stock]').forEach(issue => {
       issue.textContent = keywords.get(issue.dataset.krPopularKeywordStock) || '';
@@ -62,7 +73,7 @@
     out.replaceChildren();
     const used = new Set();
     const rows = (Array.isArray(data?.items) ? data.items : []).filter(
-      r => r && Number.isInteger(r.rank) && r.rank >= 1 && r.rank <= (market === 'kr' ? 20 : 10) &&
+      r => r && Number.isInteger(r.rank) && r.rank >= 1 && r.rank <= 20 &&
         typeof r.name === 'string' && r.name && !used.has(r.rank) && used.add(r.rank)
     ).sort((a, b) => a.rank - b.rank);
     const approved = approvalKeywords();
@@ -94,7 +105,12 @@
       headline.className = 'kr-popular__headline';
       headline.append(name, quote);
       const issue = label('market-stock-issue kr-popular__issue', preview && market === 'kr' && item.rank === 1 ? '예시 · 반도체 설비 투자 확대와 차세대 메모리 생산 계획 발표, 주요 협력사 공급 일정과 신규 생산라인 가동 시점도 함께 공개' : (approved.get(exactName(item.name)) || ''));
-      issue.dataset.krPopularKeywordStock = exactName(item.name);
+      if (!preview && market === 'us') {
+        issue.dataset.usPopularKeywordSymbol = item.symbol || '';
+        issue.textContent = usKeyword(item.symbol);
+      } else {
+        issue.dataset.krPopularKeywordStock = exactName(item.name);
+      }
       issue.title = issue.textContent;
       issue.hidden = !issue.textContent;
       content.append(headline);
@@ -103,7 +119,6 @@
     }
     let notice = '';
     if (preview) notice = '예시 데이터';
-    else if (market === 'us') notice = '해외 실데이터 연결 전';
     else if (!rows.length) notice = error ? '아직 키움 데이터를 받지 못했어요.' : '불러오는 중…';
     message.textContent = notice;
     message.hidden = !notice || active.classList.contains('is-folded');
@@ -116,7 +131,6 @@
     const deadline = setTimeout(cancel, 8_000);
     try {
       const selected = markets[market];
-      if (!preview && market === 'us') { paint(null, false); return; }
       const url = preview ? '/widgets/kr-popular/' + selected.sample : selected.endpoint;
       const res = await fetch(url, { signal: request.signal, cache: 'no-store' });
       const json = res.ok ? await res.json() : null;
@@ -124,7 +138,7 @@
       if (myGeneration !== generation || signal.aborted || request.signal.aborted) return;
       last = json;
       paint(last, json.stale === true);
-      if (!preview && market === 'kr') void window.GaemiGTPUsMacroNews?.load?.();
+      if (!preview) void window.GaemiGTPUsMacroNews?.load?.();
     } catch {
       if (myGeneration === generation && !signal.aborted) paint(last, true);
     } finally {
