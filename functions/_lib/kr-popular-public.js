@@ -122,3 +122,48 @@ export async function readKrPopularIntraday(env, now = Date.now()) {
     });
   } catch {return [];}
 }
+
+const SURGE_KEY = 'news/stocks/kr/POPULARSURGE.json';
+const SURGE_STAGE = new Set(['10', '20', 'limit_up']);
+const KST_STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?\+09:00$/;
+
+export async function readKrPopularSurges(env, now = Date.now()) {
+  if (env?.KR_POPULAR_SURGE_PUBLIC_ENABLED === 'false') return [];
+  try {
+    const obj = await env.DATA_R2.get(SURGE_KEY);
+    if (!obj || obj.size > 131072) return [];
+    const data = await obj.json();
+    if (data?.ok !== true || !Array.isArray(data.items)) return [];
+    const seen = new Set();
+    return data.items.slice(0, 180).flatMap(row => {
+      if (!row || typeof row.ticker !== 'string' || !/^[0-9][A-Z0-9]{5}$/.test(row.ticker) ||
+          !SURGE_STAGE.has(row.stage) || !Number.isInteger(row.rank) || row.rank < 1 || row.rank > 20 ||
+          !Number.isFinite(row.change_pct) || row.change_pct < (row.stage === '20' ? 20 : 10) ||
+          typeof row.stock_name !== 'string' || !row.stock_name.trim() || row.stock_name.length > 80 ||
+          typeof row.keyword !== 'string' || !row.keyword.trim() || row.keyword.length > 100 ||
+          !Array.isArray(row.lines) || row.lines.length < 1 || row.lines.length > 2 ||
+          !row.lines.every(line => typeof line === 'string' && line.trim() && line.length <= 450)) return [];
+      if (typeof row.rank_as_of !== 'string' || !KST_STAMP.test(row.rank_as_of) ||
+          typeof row.published_at !== 'string' || !KST_STAMP.test(row.published_at) ||
+          row.rank_as_of.slice(0, 10) !== row.published_at.slice(0, 10) ||
+          row.id !== 'kr-popular-surge-' + row.rank_as_of.slice(0, 10) + '-' + row.ticker + '-' + row.stage ||
+          seen.has(row.id)) return [];
+      const published = Date.parse(row.published_at), captured = Date.parse(row.rank_as_of);
+      if (!Number.isFinite(published) || !Number.isFinite(captured) || published - captured > 180000 ||
+          captured > published + 30000 || published > now || now - published >= 86400000) return [];
+      seen.add(row.id);
+      const name = row.stock_name.trim(), keyword = row.keyword.trim();
+      const meta = krPopularCompanyMetadata(name);
+      const verified = meta.tickers?.[0] === row.ticker ? meta : {};
+      const intro = verified.company_profiles?.[row.ticker];
+      const body = (row.lines.length === 1 && intro
+        ? [...row.lines, name + (/^[가-힣]+$/.test(name) && (name.charCodeAt(name.length - 1) - 44032) % 28 ? '은 ' : '는 ') + intro] : row.lines).join('\n\n');
+      return [{
+        id: 'macro:' + row.id, category: '종목', source: '개미지티피', provider: '국내 인기순위',
+        stock_name: name, title: name + ' · ' + keyword, body, summary: body, body_only: true,
+        article_format: 'kr_popular_surge', keyword, headline_keyword: keyword, issues: [keyword],
+        tickers: [row.ticker], markets: [], url: '', published_at: row.published_at, ...verified,
+      }];
+    });
+  } catch { return []; }
+}
