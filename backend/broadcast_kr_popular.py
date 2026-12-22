@@ -16,6 +16,7 @@ KST = ZoneInfo("Asia/Seoul")
 MAX_RANK = 20
 RANK_PATTERN = r"0*(?:[1-9]|1[0-9]|20)"
 OBJECT_KEY = "private/broadcast-popular/kr.json"
+SURGE_KEY = "news/stocks/kr/POPULARSURGE.json"
 DIRECTIONS = {"1": 1, "2": 1, "3": 0, "4": -1, "5": -1, "+": 1, "-": -1, "−": -1}
 
 
@@ -96,7 +97,19 @@ def fetch_rank(token, fetch_page=fetch_rank_page):
 
 
 def upload_private_rank(data, *, uploader=None, put=None):
-    """Sign a PUT for the one private rank object; never touch a news key."""
+    """Sign a PUT for the existing private rank object."""
+    return _upload_popularity_object(data, OBJECT_KEY, uploader=uploader, put=put)
+
+
+def upload_surge_articles(data, key):
+    if key != SURGE_KEY or data.get("ok") is not True or not isinstance(data.get("items"), list):
+        raise ValueError("unexpected_surge_destination")
+    return _upload_popularity_object(data, SURGE_KEY)
+
+
+def _upload_popularity_object(data, object_key, *, uploader=None, put=None):
+    if object_key not in {OBJECT_KEY, SURGE_KEY}:
+        raise ValueError("unexpected_r2_destination")
     if uploader is None:
         from backend.services import r2_news_uploader as uploader
     if put is None:
@@ -110,13 +123,13 @@ def upload_private_rank(data, *, uploader=None, put=None):
     if not access or not secret:
         raise ValueError("missing_r2_credentials")
     body = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    if len(body) > 8192:
+    if len(body) > (8192 if object_key == OBJECT_KEY else 131072):
         raise ValueError("rank_payload_size")
     digest = hashlib.sha256(body).hexdigest()
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     day = stamp[:8]
     host = f"{account}.r2.cloudflarestorage.com"
-    uri = f"/{uploader.BUCKET}/{OBJECT_KEY}"
+    uri = f"/{uploader.BUCKET}/{object_key}"
     headers = {"content-type": "application/json", "host": host,
                "x-amz-content-sha256": digest, "x-amz-date": stamp}
     signed_headers = ";".join(headers)
@@ -144,7 +157,7 @@ def main(once=False):
         try:
             from concurrent.futures import ThreadPoolExecutor
             from backend.kr_popular_surge import make_publisher
-            publisher = make_publisher()
+            publisher = make_publisher(upload_surge_articles)
             worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="kr-surge")
         except Exception as exc:
             print("KR_POPULAR_SURGE_INIT=" + type(exc).__name__, flush=True)
@@ -183,7 +196,10 @@ def main(once=False):
                                 print("KR_POPULAR_SURGE=" + json.dumps(result), flush=True)
                                 last_surge_state = key
                         except Exception as exc:
-                            print("KR_POPULAR_SURGE_ERROR=" + type(exc).__name__, flush=True)
+                            problem = str(exc)
+                            if not re.fullmatch(r"surge_(?:read|write|storage)_[a-z_]+|r2_http_\d{3}", problem):
+                                problem = type(exc).__name__
+                            print("KR_POPULAR_SURGE_ERROR=" + problem, flush=True)
                     in_flight = worker.submit(publisher.process, raw, data, token)
             state = "KR_POPULAR_READY rows=" + str(len(data["items"]))
         except Exception as exc:

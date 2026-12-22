@@ -4,7 +4,7 @@ import hmac
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
-from backend.broadcast_kr_popular import KST, fetch_rank, market_open, snapshot, upload_private_rank
+from backend.broadcast_kr_popular import KST, SURGE_KEY, _upload_popularity_object, fetch_rank, market_open, snapshot, upload_private_rank, upload_surge_articles
 
 
 def fixture(now):
@@ -68,6 +68,17 @@ class TestKoreanPopularity(unittest.TestCase):
             endpoint.BUCKET = "unexpected"
             with self.assertRaises(ValueError):
                 upload_private_rank({}, uploader=endpoint, put=put)
+
+    def test_surge_writer_is_separate_and_pins_destination(self):
+        endpoint = SimpleNamespace(ACCOUNT_ID="a"*32, BUCKET="gaemigtp-news-data",
+            _sign=lambda key, msg: hmac.new(key, msg.encode(), hashlib.sha256).digest())
+        def put(url, **kwargs):
+            self.assertTrue(url.endswith("/gaemigtp-news-data/" + SURGE_KEY))
+            return SimpleNamespace(status_code=200)
+        with patch.dict("os.environ", {"R2_ACCESS_KEY_ID": "example-key", "R2_SECRET_ACCESS_KEY": "example-secret"}):
+            _upload_popularity_object({"ok": True, "items": []}, SURGE_KEY, uploader=endpoint, put=put)
+            with self.assertRaises(ValueError):
+                upload_surge_articles({"ok": True, "items": []}, "news/stocks/kr/POPULAROWN.json")
 
     def test_seoul_market_hours(self):
         self.assertTrue(market_open(self.now))

@@ -217,6 +217,27 @@ def has_final_consonant(name):
     return bool(name and "가" <= name[-1] <= "힣" and (ord(name[-1]) - ord("가")) % 28)
 
 
-def make_publisher():
-    from backend.us_news_shared import read_r2_json, upload_json
-    return SurgePublisher(read_r2_json, upload_json)
+def make_publisher(write):
+    from types import SimpleNamespace
+    from backend.services import r2_news_uploader as uploader
+    from backend.us_news_shared import read_r2_json
+
+    account = str(uploader.ACCOUNT_ID)
+    if not re.fullmatch(r"[a-f0-9]{32}", account) or uploader.BUCKET != "gaemigtp-news-data":
+        raise ValueError("surge_storage_bucket")
+    # Same account/host as the existing rank PUT, independent of any URL
+    # overrides configured for separate news workers.
+    client = SimpleNamespace(ACCOUNT_ID=account, BUCKET=uploader.BUCKET,
+        ENDPOINT=f"https://{account}.r2.cloudflarestorage.com", _sign=uploader._sign)
+
+    def read(key):
+        if key != PUBLIC_KEY:
+            raise ValueError("surge_storage_key")
+        try:
+            return read_r2_json(key, uploader=client)
+        except HTTPError:
+            raise
+        except ValueError as exc:
+            raise ValueError("surge_read_invalid") from exc
+
+    return SurgePublisher(read, write)
