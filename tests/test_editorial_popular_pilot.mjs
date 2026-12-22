@@ -178,3 +178,12 @@ test('surge projection fails closed for wrong stock/date/threshold, stale or dup
   assert.equal((await readKrPopularSurges(env,now+86400000)).length,0);
   assert.equal((await readKrPopularSurges({...env,KR_POPULAR_SURGE_PUBLIC_ENABLED:'false'},now)).length,0);
 });
+
+
+test('observed CONTEC first surge includes the captured rank and verified company intro', async () => {
+  const row = {id:'kr-popular-surge-2026-12-22-451760-10',ticker:'451760',stock_name:'컨텍',rank:19,stage:'10',change_pct:10.21,keyword:'10% 이상 급등',format_version:2,lines:['컨텍이 10% 이상 급등했다.'],rank_as_of:'2026-12-22T14:27:00+09:00',published_at:'2026-12-22T14:27:24+09:00'};
+  const rows=await readKrPopularSurges({DATA_R2:{get:async()=>({size:1000,json:async()=>({ok:true,items:[row]})})}},Date.parse('2026-12-22T14:29:00+09:00'));
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].body,'컨텍이 10% 이상 급등했다.\n\n실시간 종목 조회 순위 19위를 기록하며 개미들의 관심을 받고 있다.\n\n컨텍은 위성 지상국을 설계·구축하고 위성 데이터 수신·처리·분석 서비스를 제공하는 기업이다.');
+  assert.equal(rows[0].related_sectors,undefined);
+});
