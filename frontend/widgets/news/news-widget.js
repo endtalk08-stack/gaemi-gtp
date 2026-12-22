@@ -1435,8 +1435,8 @@
   // joins the next round.
   const BROADCAST_REPEAT_GAP_MS = 3000;
   const BROADCAST_REPEAT_IDLE_MS = 30000;
-  const BROADCAST_REPEAT_WINDOW_MS = 24 * 60 * 60 * 1000;
-  // 재방송 (owner 2026-12-19): the 24-hour news of the chosen tab, again and again. 종목방송 is now
+  const BROADCAST_REPEAT_WINDOW_MS = 12 * 60 * 60 * 1000;
+  // 재방송 (owner 2026-12-22): the 12-hour news of the chosen tab, again and again. 종목방송 is now
   // the 종목 tab + 재방송.
   function isRepeatMode(mode) {
     return mode === 'repeat';
