@@ -38,7 +38,10 @@ function cleanItem(raw) {
       actual: value(raw.actual), forecast: value(raw.forecast), previous: value(raw.previous)
     };
   }
+  const periods = Array.isArray(raw.periods) && raw.periods.length === 2 && raw.periods[0]?.period === '전월비' && raw.periods[1]?.period === '전년비'
+    ? raw.periods.map(r=>({period:r.period,actual:value(r.actual),forecast:value(r.forecast),previous:value(r.previous)})) : null;
   return {
+    ...(periods ? {periods} : {}),
     id: text(raw.id, 20), time, title, importance: raw.importance === 3 ? 3 : 2,
     actual: value(raw.actual), forecast: value(raw.forecast), previous: value(raw.previous)
   };
