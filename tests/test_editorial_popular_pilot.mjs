@@ -111,7 +111,7 @@ const surgeRankAt = '2026-12-22T10:29:00+09:00';
 const surgePublishedAt = '2026-12-22T10:29:04+09:00';
 const surgeSample = {
   id: 'kr-popular-surge-2026-12-22-054920-10', ticker: '054920', stock_name: '한컴위드', format_version:2,
-  rank: 1, stage: '10', change_pct: 27.26, keyword: '27% 이상 급등',
+  rank: 4, stage: '10', change_pct: 27.26, keyword: '27% 이상 급등',
   lines: ['한컴위드가 27% 이상 급등했다.'],
   rank_as_of: surgeRankAt, published_at: surgePublishedAt,
 };
@@ -142,7 +142,7 @@ test('new once-only alerts and AI summaries return only to opt-in feed; old US t
     const hidden = (await full.json()).items;
     assert.equal(hidden.some(x => x.article_format === 'kr_popular_surge'),true);
     const surge = hidden.find(x => x.article_format === 'kr_popular_surge');
-    assert.equal(surge.body, '한컴위드가 27% 이상 급등했다.\n\n한컴위드는 전자 인증과 데이터 암호화 솔루션을 제공하는 기업이다.');
+    assert.equal(surge.body, '한컴위드가 27% 이상 급등했다.\n\n실시간 종목 조회 순위 4위를 기록하며 개미들의 관심을 받고 있다.\n\n한컴위드는 전자 인증과 데이터 암호화 솔루션을 제공하는 기업이다.');
     assert.equal(surge.keyword, '27% 이상 급등');
     assert.equal(surge.provider, '개미 FM');
     assert.equal(surge.related_sectors, undefined);
@@ -177,4 +177,13 @@ test('surge projection fails closed for wrong stock/date/threshold, stale or dup
   assert.deepEqual(projected.map(x => x.keyword), ['27% 이상 급등','10% 이상 급등']);
   assert.equal((await readKrPopularSurges(env,now+86400000)).length,0);
   assert.equal((await readKrPopularSurges({...env,KR_POPULAR_SURGE_PUBLIC_ENABLED:'false'},now)).length,0);
+});
+
+
+test('observed CONTEC first surge includes the captured rank and verified company intro', async () => {
+  const row = {id:'kr-popular-surge-2026-12-22-451760-10',ticker:'451760',stock_name:'컨텍',rank:19,stage:'10',change_pct:10.21,keyword:'10% 이상 급등',format_version:2,lines:['컨텍이 10% 이상 급등했다.'],rank_as_of:'2026-12-22T14:27:00+09:00',published_at:'2026-12-22T14:27:24+09:00'};
+  const rows=await readKrPopularSurges({DATA_R2:{get:async()=>({size:1000,json:async()=>({ok:true,items:[row]})})}},Date.parse('2026-12-22T14:29:00+09:00'));
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].body,'컨텍이 10% 이상 급등했다.\n\n실시간 종목 조회 순위 19위를 기록하며 개미들의 관심을 받고 있다.\n\n컨텍은 위성 지상국을 설계·구축하고 위성 데이터 수신·처리·분석 서비스를 제공하는 기업이다.');
+  assert.equal(rows[0].related_sectors,undefined);
 });
