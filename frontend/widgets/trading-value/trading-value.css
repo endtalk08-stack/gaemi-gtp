@@ -30,7 +30,7 @@
 .gtv .market-stock-logo-fallback { font-size: 6px !important; }
 .gtv .market-stock-oneline { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); align-items: center; column-gap: 10px; min-width: 0; }
 .gtv .market-stock-name { font-size: 15px; font-weight: 500; color: var(--gtp-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gtv .market-stock-issue { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-size: 14px; font-weight: 500; color: var(--gtp-muted); }
+.gtv .market-stock-issue { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-size: var(--gtp-quote-size, 16px); font-weight: 500; color: var(--gtp-muted); }
 
 /* 거래대금만: 시간 없이 키워드를 우측 정렬. 공유 회전/만료 로직과 업종맵은 그대로. */
 .gtv .market-stock-issue .ai-stock-keyword-line { gap: 0; }
