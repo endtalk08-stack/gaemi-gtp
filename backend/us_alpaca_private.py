@@ -4,11 +4,11 @@ import urllib.request, urllib.parse, urllib.error
 from pathlib import Path
 from collections import Counter
 from backend.us_alpaca_public_export import valid_profile, shared_profiles, cached_profiles
+from backend.us_stock_news_scope import US_NEWS_NAMES, US_NEWS_SYMBOLS, ALPACA_NEWS_SYMBOLS, canonical_news_symbol
 
 MODEL="qwen/qwen3.8-27b"
 UA="gaemiGTP-ai-test/1.0"
 ROOT=Path("/var/lib/gaemigtp-news/alpaca-private")
-RANK=ROOT.parent/"kiwoom-us-top100-news.json"
 OWN=ROOT.parent/"us-econ-calendar-state.json"
 DAY=86400
 MAX_OUTPUT=1200
@@ -55,24 +55,19 @@ def reserve(db,amount,now):
         db.commit();return row
     except Exception:db.rollback();raise
 def ranking():
-    d=json.loads(RANK.read_text())
-    rows=d.get("items",[])
-    if d.get("source")!="kiwoom" or d.get("market")!="US" or d.get("rank_type")!="trading_value" or len(rows)!=100 or {x.get("rank") for x in rows}!=set(range(1,101)):
-        raise ValueError("invalid_ranking")
-    names={x["symbol"].upper():str(x["name"]) for x in rows}
-    if len(names)!=100:raise ValueError("invalid_ranking")
-    return names
+    """Fixed owner-selected heatmap scope; never reads the dynamic TOP100."""
+    return dict(US_NEWS_NAMES)
 def accept(db,r,names,now,stats):
     title=clean(r.get("headline"))
     ident=str(r.get("id") or "")
     created=ts(r.get("created_at"))
-    syms=sorted(set(str(x).upper() for x in r.get("symbols",[]) if str(x).upper() in names))
+    syms=sorted({canonical_news_symbol(x) for x in r.get("symbols",[]) if canonical_news_symbol(x) in names})
     if not ident or not title or not created:
         stats["invalid_article"]+=1;return
     if created<now-DAY or created>now+300:
         stats["out_of_window"]+=1;return
     if not syms:
-        stats["outside_top100"]+=1;return
+        stats["outside_scope"]+=1;return
     if EXCLUDE.search(title):stats["existing_category"]+=1;return
     summary=clean(r.get("summary"));body=clean(r.get("content"))
     if not summary and not body:stats["no_content"]+=1;return
@@ -141,14 +136,30 @@ def normalize_taxonomy(result, inp, taxonomy):
 
 def process(db,groq,stats):
     # Submit one RSS article per AI request; reserve() keeps the existing 60-second minimum interval.
-    rows=db.execute("SELECT id,input FROM news WHERE status='queued' AND created>? ORDER BY created ASC LIMIT 1",(time.time()-DAY,)).fetchall()
+    names=ranking()
+    stored_symbols=tuple(sorted(US_NEWS_SYMBOLS | {"GOOG", "BRK.B"}))
+    marks=",".join("?" for _ in stored_symbols)
+    # Keep prior records, but never spend AI tokens on out-of-scope queued rows.
+    retired=db.execute("UPDATE news SET status='outside_scope' WHERE status='queued' AND "
+                       f"UPPER(TRIM(COALESCE(ticker,''))) NOT IN ({marks})",stored_symbols).rowcount
+    db.commit()
+    if retired:stats["outside_scope"]+=retired
+    rows=db.execute("SELECT id,input,ticker FROM news WHERE status='queued' AND created>? ORDER BY created ASC LIMIT 1",(time.time()-DAY,)).fetchall()
     if not rows:return
     profiles={**cached_profiles(db), **shared_profiles(ROOT/"pilot.sqlite3")}
-    try:names=ranking()
-    except (OSError,ValueError,TypeError,KeyError):names={}
-    inputs=[dict(json.loads(x[1]),id=i+1) for i,x in enumerate(rows)]
+    inputs=[]
+    for i,(ident,raw_input,ticker) in enumerate(rows):
+        inp=json.loads(raw_input)
+        primary=canonical_news_symbol(ticker)
+        syms=sorted({primary} | {canonical_news_symbol(s) for s in inp.get("tickers",[]) if canonical_news_symbol(s) in names})
+        inp.update(ticker=primary,tickers=syms,name=names[primary])
+        # Put the same approved tickers in the stored record and model input.
+        db.execute("UPDATE news SET ticker=?,input=? WHERE id=?",(primary,json.dumps(inp,ensure_ascii=False),ident))
+        inp["id"]=i+1
+        inputs.append(inp)
+    db.commit()
     for inp in inputs:
-        syms=inp.get("tickers") or [inp["ticker"]]
+        syms=inp["tickers"]
         inp["company_profiles"]={s:profiles[s] for s in syms if s in profiles}
         inp["missing_profiles"]=[s for s in syms if s not in profiles]
         inp["company_names"]={s:names.get(s,inp["name"] if s==inp["ticker"] else s) for s in syms}
@@ -229,7 +240,7 @@ def process(db,groq,stats):
 def catchup(db,names,key,secret,stats,since=None):
     now=time.time()
     # Bounded initial recovery window, not an ongoing polling source.
-    q={"start":dt.datetime.fromtimestamp(max(now-DAY,min(now,since if since is not None else now-3600)),dt.timezone.utc).isoformat(),"end":dt.datetime.fromtimestamp(now,dt.timezone.utc).isoformat(),"limit":50,"include_content":"true","sort":"desc"}
+    q={"start":dt.datetime.fromtimestamp(max(now-DAY,min(now,since if since is not None else now-3600)),dt.timezone.utc).isoformat(),"end":dt.datetime.fromtimestamp(now,dt.timezone.utc).isoformat(),"limit":50,"include_content":"true","sort":"desc","symbols":",".join(ALPACA_NEWS_SYMBOLS)}
     for _ in range(6):
         req=urllib.request.Request("https://data.alpaca.markets/v1beta1/news?"+urllib.parse.urlencode(q),headers={"APCA-API-KEY-ID":key,"APCA-API-SECRET-KEY":secret,"Accept":"application/json"})
         with urllib.request.urlopen(req,timeout=10) as res:d=json.load(res)
@@ -289,12 +300,15 @@ async def stream_forever(path,key,secret,stop):
                     if not ack(await asyncio.wait_for(ws.recv(),8),"success","connected"):raise ValueError("connect_ack")
                     await ws.send(json.dumps({"action":"auth","key":key,"secret":secret}))
                     if not ack(await asyncio.wait_for(ws.recv(),8),"success","authenticated"):raise ValueError("auth_ack")
-                    await ws.send(json.dumps({"action":"subscribe","news":["*"]}))
+                    await ws.send(json.dumps({"action":"subscribe","news":list(ALPACA_NEWS_SYMBOLS)}))
                     raw=await asyncio.wait_for(ws.recv(),8)
-                    if not any(x.get("T")=="subscription" and "*" in x.get("news",[]) for x in messages(raw)):raise ValueError("subscription_ack")
+                    if not any(x.get("T")=="subscription"
+                               and len(x.get("news",[]))==len(ALPACA_NEWS_SYMBOLS)
+                               and {canonical_news_symbol(s) for s in x.get("news",[])}==US_NEWS_SYMBOLS
+                               for x in messages(raw)):raise ValueError("subscription_ack")
                     merge_metrics(db,Counter(subscription=1,reconnect=0 if first_connection else 1))
                     first_connection=False
-                    log("PRIVATE_STREAM_SUBSCRIBED",True)
+                    log("PRIVATE_STREAM_SUBSCRIBED",{"symbols":len(ALPACA_NEWS_SYMBOLS),"scope":"fixed_heatmap"})
                     delay=2
                     recovery_task=asyncio.create_task(asyncio.to_thread(recovery,path,key,secret,since))
                     last_status=0
@@ -338,7 +352,7 @@ def selftest():
     accept(db,dict(r,id=124),{"AAPL":"애플"},n,s)
     accept(db,dict(r,id=125,headline="Analyst upgrades Apple"),{"AAPL":"애플"},n,s)
     accept(db,dict(r,id=126,symbols=["XYZ"]),{"AAPL":"애플"},n,s)
-    assert s==Counter(queued=1,duplicate=2,existing_category=1,outside_top100=1),s
+    assert s==Counter(queued=1,duplicate=2,existing_category=1,outside_scope=1),s
     prior=[{"tickers":["AAPL"],"category":"제품","title":"예제","keyword":"앱스토어 검토"}]
     assert cross_match(prior,["AAPL"],"다른 제목","앱스토어 검토","제품")
     assert not cross_match(prior,["AAPL"],"다른 제목","앱스토어 출시","제품")
@@ -349,7 +363,7 @@ def selftest():
     db.execute("INSERT OR REPLACE INTO control VALUES('pause',?)",(n+200,));db.commit()
     assert reserve(db,10,n+130) is None
     assert reserve(db,10,n+201) is not None
-    log("PRIVATE_SELFTEST",{"duplicate":True,"excluded_category":True,"top100":True,"one_call_per_minute":True,"retry_after_pause":True,"cross_source_exact_match":True})
+    log("PRIVATE_SELFTEST",{"duplicate":True,"excluded_category":True,"fixed_scope":len(US_NEWS_SYMBOLS),"one_call_per_minute":True,"retry_after_pause":True,"cross_source_exact_match":True})
 def main():
     selftest()
     key=first("APCA_API_KEY_ID","ALPACA_API_KEY_ID","ALPACA_API_KEY","ALPACA_KEY_ID","ALPACA_KEY")
