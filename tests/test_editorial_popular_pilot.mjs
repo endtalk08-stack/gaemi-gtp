@@ -224,3 +224,15 @@ test('closing analysis preserves a textual two-sentence reply and keeps skipped 
     assert.deepEqual(rows[2].lines,['첫 문장','둘째 문장']);
   } finally { Date.now=originalNow; }
 });
+
+test('closing analysis article is projected through the same public domestic news feed',async()=>{
+  const now=Date.parse('2026-12-22T16:30:00+09:00');
+  const article={id:'kr-popular-intraday-2026-12-22-close-9',stock_name:'AP위성',keyword:'계약 규모 확대',lines:['계약이 확대됐다.','신규 계약을 체결했다.'],url:'https://example.com/close',published_at:'2026-12-22T16:28:00+09:00',ai_analyzed_at:'2026-12-22T15:38:00+09:00'};
+  const data={ok:true,publication_enabled:true,mode:'kr_popular_intraday_public',items:[article]};
+  const rows=await readKrPopularIntraday({DATA_R2:{get:async key=>key==='news/stocks/kr/POPULAROWN.json'?{size:450,json:async()=>data}:null}},now);
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].body,'계약이 확대됐다.\n\n신규 계약을 체결했다.');
+  assert.equal(rows[0].ai_analyzed_at,article.ai_analyzed_at);
+  assert.equal(rows[0].headline_keyword,article.keyword);
+  assert.equal(rows[0].category,'종목');
+});
