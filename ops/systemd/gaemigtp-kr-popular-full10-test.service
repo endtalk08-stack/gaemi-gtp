@@ -1,5 +1,5 @@
 [Unit]
-Description=One-shot private test of all 10 Korean popularity stocks
+Description=One-shot Korean popularity news analysis (20 closing ranks)
 Wants=network-online.target
 After=network-online.target
 
@@ -12,7 +12,7 @@ EnvironmentFile=/var/lib/gaemigtp-news/r2.env
 Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WorkingDirectory=/opt/gaemigtp-news/app
 ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.kr_popular_full10_test
-RuntimeMaxSec=3600
+RuntimeMaxSec=9000
 Restart=no
 NoNewPrivileges=true
 PrivateTmp=true

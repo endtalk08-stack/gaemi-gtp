@@ -246,3 +246,19 @@ test('negative threshold stock uses the existing news format, past tense rank an
  assert.equal(rows[0].body,'한컴위드가 14% 이상 급락했다.\n\n실시간 종목 조회 순위 4위를 기록하며 개미들의 관심을 받았다.\n\n한컴위드는 전자 인증과 데이터 암호화 솔루션을 제공하는 기업이다.');
  assert.equal(rows[0].related_sectors,undefined);
 });
+
+test('closing ranks 11–20 reach both existing admin and public news routes; summary stays capped at ten', async()=>{
+  const originalNow=Date.now, at='2026-12-23T17:15:00+09:00'; Date.now=()=>Date.parse(at);
+  try {
+    const rows=Array.from({length:21},(_,i)=>({rank:i+1,name:'테스트'+(i+1),direction:'상승',status:'raw_response',reply:{headline_keyword:'공급계약 체결로 상승',lines:['첫 문장.','둘째 문장.']},selected_sources:[{url:'https://example.com/source'}]}));
+    const report={mode:'private_admin_popular_pilot',completed:true,slot:'close',rank_as_of:'2026-12-23T15:30:00+09:00',rows};
+    const env={DATA_R2:{get:async()=>({size:70000,json:async()=>report})}};
+    assert.deepEqual((await readPopularPilot(env,'2026-12-23')).rows.map(r=>r.rank),Array.from({length:20},(_,i)=>i+1));
+    const entries=rows.map(r=>({id:'kr-popular-intraday-2026-12-23-close-'+r.rank,stock_name:r.name,keyword:r.reply.headline_keyword,lines:r.reply.lines,published_at:at,url:'https://example.com/source'}));
+    entries.push({...entries[0],id:'kr-popular-intraday-2026-12-23-11-20'});
+    const projected=await readKrPopularIntraday({DATA_R2:{get:async()=>({size:70000,json:async()=>({ok:true,publication_enabled:true,mode:'kr_popular_intraday_public',items:entries})})}},Date.parse(at));
+    assert.equal(projected.length,20);
+    assert.ok(projected.some(r=>r.id.endsWith('-close-20')));
+    assert.ok(projected.every(r=>!r.id.endsWith('-close-21')&&!r.id.endsWith('-11-20')));
+  } finally {Date.now=originalNow;}
+});
