@@ -131,7 +131,7 @@ export async function readKrPopularIntraday(env, now = Date.now()) {
 }
 
 const SURGE_KEY = 'news/stocks/kr/POPULARSURGE.json';
-const SURGE_STAGE = new Set(['10', '20', 'limit_up']);
+const SURGE_STAGE = new Set(['10']);
 const KST_STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?\+09:00$/;
 
 export async function readKrPopularSurges(env, now = Date.now()) {
@@ -143,9 +143,9 @@ export async function readKrPopularSurges(env, now = Date.now()) {
     if (data?.ok !== true || !Array.isArray(data.items)) return [];
     const seen = new Set();
     return data.items.slice(0, 180).flatMap(row => {
-      if (!row || typeof row.ticker !== 'string' || !/^[0-9][A-Z0-9]{5}$/.test(row.ticker) ||
+      if (!row || row.format_version !== 2 || typeof row.ticker !== 'string' || !/^[0-9][A-Z0-9]{5}$/.test(row.ticker) ||
           !SURGE_STAGE.has(row.stage) || !Number.isInteger(row.rank) || row.rank < 1 || row.rank > 20 ||
-          !Number.isFinite(row.change_pct) || row.change_pct < (row.stage === '20' ? 20 : 10) ||
+          !Number.isFinite(row.change_pct) || row.change_pct < 10 ||
           typeof row.stock_name !== 'string' || !row.stock_name.trim() || row.stock_name.length > 80 ||
           typeof row.keyword !== 'string' || !row.keyword.trim() || row.keyword.length > 100 ||
           !Array.isArray(row.lines) || row.lines.length < 1 || row.lines.length > 2 ||
@@ -159,17 +159,17 @@ export async function readKrPopularSurges(env, now = Date.now()) {
       if (!Number.isFinite(published) || !Number.isFinite(captured) || published - captured > 180000 ||
           captured > published + 30000 || published > now || now - published >= 86400000) return [];
       const name = row.stock_name.trim(), keyword = row.keyword.trim();
-      const expectedKeyword = name + ' ' + (row.stage === 'limit_up' ? '상한가' : row.stage + '% 급등');
+      const expectedKeyword = Math.floor(row.change_pct) + '% 이상 급등';
       if (keyword !== expectedKeyword) return [];
       seen.add(row.id);
       const meta = krPopularCompanyMetadata(name);
-      const verified = meta.tickers?.[0] === row.ticker ? meta : {};
+      const verified = meta.tickers?.[0] === row.ticker ? { company_profiles:meta.company_profiles } : {};
       const intro = verified.company_profiles?.[row.ticker];
       const body = (row.lines.length === 1 && intro
         ? [...row.lines, name + (/^[가-힣]+$/.test(name) && (name.charCodeAt(name.length - 1) - 44032) % 28 ? '은 ' : '는 ') + intro] : row.lines).join('\n\n');
       return [{
-        id: 'macro:' + row.id, category: '종목', source: '개미지티피', provider: '국내 인기순위',
-        stock_name: name, title: keyword, body, summary: body, body_only: true,
+        id: 'macro:' + row.id, category: '종목', source: '개미지티피', provider: '개미 FM',
+        stock_name: name, title: name + ' ' + keyword, body, summary: body, body_only: true,
         article_format: 'kr_popular_surge', keyword, headline_keyword: keyword, issues: [keyword],
         tickers: [row.ticker], markets: [], url: '', published_at: row.published_at, ...verified,
       }];

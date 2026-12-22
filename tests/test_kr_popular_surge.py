@@ -57,30 +57,33 @@ class SurgeTests(unittest.TestCase):
         self.assertEqual(self.ingest(10)["published"], 1)
         row = self.storage["items"][0]
         self.assertEqual(row["id"], "kr-popular-surge-2026-12-22-054920-10")
-        self.assertEqual(row["keyword"], "한컴위드 10% 급등")
-        self.assertEqual(row["lines"], ["국내 인기순위 1위 한컴위드가 기준가 대비 10.00% 급등했다."])
+        self.assertEqual(row["keyword"], "10% 이상 급등")
+        self.assertEqual(row["lines"], ["한컴위드가 10% 이상 급등했다."])
+        self.assertEqual(row["format_version"], 2)
         self.assertEqual(self.ingest(19.25)["published"], 0)
-        self.assertEqual(self.ingest(21.0)["published"], 1)
-        self.assertEqual(self.ingest(30, "+1300")["published"], 1)
-        self.assertEqual([x["stage"] for x in self.storage["items"]], ["limit_up", "20", "10"])
-        self.assertEqual([x["keyword"] for x in self.storage["items"]], ["한컴위드 상한가", "한컴위드 20% 급등", "한컴위드 10% 급등"])
+        self.assertEqual(self.ingest(21.0)["published"], 0)
+        self.assertEqual(self.ingest(30, "+1300")["published"], 0)
+        self.assertEqual([x["stage"] for x in self.storage["items"]], ["10"])
+        self.assertEqual(self.lookups, [("ka10100", "054920")])
 
     def test_highest_only_and_restart_dedup(self):
-        self.assertEqual(self.ingest(26)["published"], 1)
-        self.assertEqual([x["stage"] for x in self.storage["items"]], ["20"])
+        self.assertEqual(self.ingest(26.83)["published"], 1)
+        self.assertEqual([x["stage"] for x in self.storage["items"]], ["10"])
+        self.assertEqual(self.storage["items"][0]["keyword"], "26% 이상 급등")
+        self.assertEqual(self.storage["items"][0]["lines"], ["한컴위드가 26% 이상 급등했다."])
         self.p = self.publisher()
         self.assertEqual(self.ingest(13)["published"], 0)
         self.assertEqual(self.ingest(26)["published"], 0)
-        self.assertEqual(self.ingest(29.95, "-1300")["published"], 1)
-        self.assertEqual([x["stage"] for x in self.storage["items"]], ["limit_up", "20"])
+        self.assertEqual(self.ingest(29.95, "-1300")["published"], 0)
+        self.assertEqual([x["stage"] for x in self.storage["items"]], ["10"])
 
     def test_first_seen_verified_limit_has_no_lower_duplicate(self):
         self.assertEqual(self.ingest(29.9, 1300)["published"], 1)
-        self.assertEqual([x["stage"] for x in self.storage["items"]], ["limit_up"])
+        self.assertEqual([x["stage"] for x in self.storage["items"]], ["10"])
 
     def test_thirty_percent_is_not_a_verified_limit(self):
         self.assertEqual(self.ingest(30, 1299)["published"], 1)
-        self.assertEqual(self.storage["items"][0]["stage"], "20")
+        self.assertEqual(self.storage["items"][0]["stage"], "10")
 
     def test_new_listing_and_unknown_listing_never_publish(self):
         self.info["regDay"] = "20261222"
