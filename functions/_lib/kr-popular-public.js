@@ -103,6 +103,13 @@ export async function readKrPopularIntraday(env, now = Date.now()) {
         data.mode!=='kr_popular_intraday_public' || !Array.isArray(data.items)) return [];
     const seen=new Set();
     return data.items.slice(0,40).flatMap(r=>{
+      // Reviewed bad records only: mixed Hancom issuers, previous-day Hyundai price,
+      // repeat listings/prices for DestinPower and repeated AhnLab award.
+      if ([
+        'kr-popular-intraday-2026-12-22-11-10', 'kr-popular-intraday-2026-12-22-09-4',
+        'kr-popular-intraday-2026-12-22-11-1', 'kr-popular-intraday-2026-12-22-13-2',
+        'kr-popular-intraday-2026-12-22-13-7'
+      ].includes(r?.id)) return [];
       if (!r || typeof r.id!=='string' || !/^kr-popular-intraday-\d{4}-\d{2}-\d{2}-(09|11|13)-([1-9]|10)$/.test(r.id) || seen.has(r.id)) return [];
       const at=Date.parse(r.published_at);
       if (!Number.isFinite(at) || at>now || now-at>=86400000 || r.published_at<'2026-12-22') return [];

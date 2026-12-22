@@ -2105,6 +2105,7 @@ test('published Korean popularity news has compact list text but full separated 
   assert.equal(root.querySelector('.gnw-chip').textContent,'수출탑 수상과 양자보안 대응 기대감');
   assert.equal(root.querySelector('.gnw-source-link').href,'https://example.test/story');
   assert.equal(root.querySelector('.gnw-stock-name').textContent,'안랩');
+  assert.equal(root.querySelector('.gnw-stock-ticker'),null);
   assert.equal(root.querySelector('.gnw-stock-intro').textContent,'보안 제품을 만드는 기업이다.');
   const tags=[...root.querySelectorAll('.gnw-chip')].map(x=>x.textContent);
   assert.ok(tags.includes('사이버보안') && tags.includes('엔드포인트 보안'));
