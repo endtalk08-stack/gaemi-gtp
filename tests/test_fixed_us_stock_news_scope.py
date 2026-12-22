@@ -59,5 +59,91 @@ class FixedStockNewsScope(unittest.TestCase):
         self.assertTrue(calendar.analyst_in_top100({"tickers":["GOOG"]},US_NEWS_SYMBOLS))
         self.assertFalse(calendar.analyst_in_top100({"tickers":["NVDA","HPE"]},US_NEWS_SYMBOLS))
 
+class FixedAlpacaScope(unittest.TestCase):
+    def test_receive_and_pending_gate_before_ai(self):
+        from collections import Counter
+        from unittest.mock import patch
+        from backend import us_alpaca_private as job
+        db = job.connect_db(":memory:")
+        stats = Counter()
+        now = dt.datetime.now(dt.timezone.utc)
+        def row(ident, symbol):
+            return {"id":ident,"headline":"New product "+ident,"symbols":[symbol],
+                    "created_at":now.isoformat(),"summary":"Example", "url":"https://example.com/"+ident}
+        self.assertEqual(set(job.ranking()),US_NEWS_SYMBOLS)
+        job.accept(db,row("a","HPE"),job.ranking(),now.timestamp(),stats)
+        self.assertEqual(stats["outside_scope"],1)
+        job.accept(db,row("old","HPE"),{"HPE":"HP엔터프라이즈"},now.timestamp(),stats)
+        with patch.object(job.urllib.request,"urlopen",side_effect=AssertionError("no AI calls")):
+            job.process(db,"fixture",stats)
+        self.assertEqual(db.execute("SELECT status FROM news WHERE id='old'").fetchone()[0],"outside_scope")
+        job.accept(db,row("stock","IREN"),job.ranking(),now.timestamp(),stats)
+        job.accept(db,row("alias","BRK.B"),job.ranking(),now.timestamp(),stats)
+        self.assertEqual(db.execute("SELECT ticker FROM news WHERE id='alias'").fetchone()[0],"BRKB")
+        self.assertEqual(db.execute("SELECT ticker FROM news WHERE id='stock'").fetchone()[0],"IREN")
+        db.close()
+
+    def test_catchup_single_request_exact_scope(self):
+        from collections import Counter
+        from unittest.mock import patch
+        from backend import us_alpaca_private as job
+        db=job.connect_db(":memory:")
+        requests=[]
+        def opener(request,timeout):
+            requests.append(request)
+            return io.BytesIO(b'{"news":[]}')
+        with patch.object(job.urllib.request,"urlopen",side_effect=opener):
+            job.catchup(db,job.ranking(),"key","secret",Counter())
+        self.assertEqual(len(requests),1)
+        query=urllib.parse.parse_qs(urllib.parse.urlsplit(requests[0].full_url).query)
+        self.assertEqual(tuple(query["symbols"][0].split(",")),ALPACA_NEWS_SYMBOLS)
+        db.close()
+
+    def test_stream_subscribes_to_only_fixed_scope(self):
+        import asyncio
+        import tempfile
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from backend import us_alpaca_private as job
+        async def run(path):
+            stop=asyncio.Event()
+            sent=[]
+            class Socket:
+                async def __aenter__(self): return self
+                async def __aexit__(self,*args): pass
+                async def send(self,msg): sent.append(json.loads(msg))
+                async def recv(self):
+                    if not sent: return json.dumps([{"T":"success","msg":"connected"}])
+                    if len(sent)==1: return json.dumps([{"T":"success","msg":"authenticated"}])
+                    stop.set()
+                    return json.dumps([{"T":"subscription","news":list(ALPACA_NEWS_SYMBOLS)}])
+            provider=SimpleNamespace(connect=lambda *a,**k:Socket())
+            with patch.dict("sys.modules",{"websockets":provider}), patch.object(job,"recovery"):
+                await job.stream_forever(path,"key","secret",stop)
+            self.assertEqual(sent[-1],{"action":"subscribe","news":list(ALPACA_NEWS_SYMBOLS)})
+        with tempfile.TemporaryDirectory() as temp:
+            asyncio.run(run(Path(temp)/"pilot.sqlite3"))
+
+    def test_active_feed_hides_outside_but_preserves_db(self):
+        import tempfile
+        from collections import Counter
+        from backend import us_alpaca_private as job
+        from backend import us_alpaca_public_export as export
+        now=dt.datetime.now(dt.timezone.utc)
+        with tempfile.TemporaryDirectory() as temp:
+            path=Path(temp)/"pilot.sqlite3"
+            with job.connect_db(path) as db:
+                for symbol in ("NVDA","HPE"):
+                    job.accept(db,{"id":symbol,"headline":"Company "+symbol,"symbols":[symbol],
+                               "created_at":now.isoformat(),"summary":"Example",
+                               "url":"https://example.com/"+symbol},{symbol:symbol},now.timestamp(),Counter())
+                result={"publish":True,"title":"기업 소식","lines":["새 소식이다.","내용이다."],"keyword":"새 소식","category":"제품"}
+                db.execute("UPDATE news SET status='private_ready',result=?",(json.dumps(result),))
+                db.commit()
+            rows=export.build_feed(path,now)["items"]
+            self.assertEqual([row["tickers"] for row in rows],[["NVDA"]])
+            with job.connect_db(path) as db:
+                self.assertEqual(db.execute("SELECT count(*) FROM news").fetchone()[0],2)
+
 if __name__ == "__main__":
     unittest.main()
