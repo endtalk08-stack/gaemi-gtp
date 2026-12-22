@@ -109,7 +109,7 @@ const surgeSample = {
   rank_as_of: surgeRankAt, published_at: surgePublishedAt,
 };
 
-test('surges are projected only from the opt-in public feed, with no dummy story link', async () => {
+test('only AI summaries return to the opt-in feed; price alerts and premarket technical signals stay hidden', async () => {
   const { onRequestGet } = await import('../functions/news/macro/us.js');
   const reads = [];
   const env = { DATA_R2: { get: async key => {
@@ -118,7 +118,10 @@ test('surges are projected only from the opt-in public feed, with no dummy story
       {id:'1234567890abcdef',source:'개미지티피',category:'기술적',article_format:'ta_premarket',title:'장전 개미 인기종목 엔비디아의 일봉 기술적 신호는 스트롱 바이다.',published_at:surgePublishedAt,tickers:['NVDA'],issues:['기술적 신호 스트롱 바이']},
       {id:'abcdef1234567890',source:'개미지티피',category:'제품',title:'별도 종목 제품 기사',published_at:surgePublishedAt,tickers:['NVDA'],issues:['제품 공개']}
     ]} :
-      key === 'news/stocks/kr/POPULARSURGE.json' ? {ok:true, items:[surgeSample]} : null;
+      key === 'news/stocks/kr/POPULARSURGE.json' ? {ok:true, items:[surgeSample]} :
+      key === 'news/stocks/kr/POPULAROWN.json' ? {ok:true,publication_enabled:true,mode:'kr_popular_intraday_public',items:[
+        {id:'kr-popular-intraday-2026-12-22-09-1',stock_name:'안랩',keyword:'수출탑 수상',lines:['첫 문장.','둘째 문장.'],published_at:surgePublishedAt,url:'https://example.com/story'}
+      ]} : null;
     return data ? {size:400,json:async () => data} : null;
   }}};
   const originalNow=Date.now;
@@ -130,22 +133,16 @@ test('surges are projected only from the opt-in public feed, with no dummy story
     const full = await onRequestGet({ env, request:new Request('https://example.test/news/macro/us?include=kr-popular') });
     assert.equal(full.status,200);
     const hidden = (await full.json()).items;
-    assert.equal(hidden.some(x => /^macro:kr-popular-/.test(x.id)),false);
+    assert.equal(hidden.some(x => x.article_format === 'kr_popular_surge'),false);
     assert.equal(hidden.some(x => x.id === 'macro:1234567890abcdef'),false);
     assert.equal(hidden.some(x => x.id === 'macro:abcdef1234567890'),true);
     assert.ok(!reads.includes('news/stocks/kr/POPULARSURGE.json'));
-    assert.ok(!reads.includes('news/stocks/kr/POPULAROWN.json'));
-    const explicitlyEnabled = await onRequestGet({ env:{...env,KR_POPULAR_NEWS_ENABLED:'true'}, request:new Request('https://example.test/news/macro/us?include=kr-popular') });
-    const story = (await explicitlyEnabled.json()).items.find(x => x.article_format === 'kr_popular_surge');
-    assert.equal(story.id,'macro:'+surgeSample.id);
-    assert.equal(story.stock_name,'한컴위드');
-    assert.equal(story.title,'한컴위드 20% 급등');
-    assert.equal(story.keyword,story.title);
-    assert.deepEqual(story.tickers,['054920']);
-    assert.equal(story.body,surgeSample.lines[0]+'\n\n한컴위드는 전자 인증과 데이터 암호화 솔루션을 제공하는 기업이다.');
-    assert.equal(story.url,'');
-    assert.equal(story.reply,undefined);
-    assert.equal(story.company_profiles['054920'],'전자 인증과 데이터 암호화 솔루션을 제공하는 기업이다.');
+    assert.ok(reads.includes('news/stocks/kr/POPULAROWN.json'));
+    assert.ok(hidden.some(x => x.id === 'macro:kr-popular-20261221-1'));
+    const story = hidden.find(x => x.id === 'macro:kr-popular-intraday-2026-12-22-09-1');
+    assert.equal(story.stock_name,'안랩');
+    assert.equal(story.keyword,'수출탑 수상');
+    assert.equal(story.body,'첫 문장.\\n\\n둘째 문장.');
   } finally { Date.now=originalNow; }
 });
 
