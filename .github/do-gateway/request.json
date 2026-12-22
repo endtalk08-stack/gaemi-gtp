@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"ops/systemd/gaemigtp-kr-popular-full10-test.service","target":"ops/systemd/gaemigtp-kr-popular-full10-test.service"}
+{"operation":"run","path":"ops/do-gateway/verify_kr_close_top20_20261222.py","request_id":"kr-close-top20-offline-20261222","timeout":60}
