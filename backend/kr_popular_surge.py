@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 KST = ZoneInfo("Asia/Seoul")
 PUBLIC_KEY = "news/stocks/kr/POPULARSURGE.json"
 LEVELS = {"10": 1, "20": 2, "limit_up": 3}
-KEYWORDS = {"10": "10% 이상 급등", "20": "20% 이상 급등", "limit_up": "상한가"}
+KEYWORDS = {"10": "10% 급등", "20": "20% 급등", "limit_up": "상한가"}
 MAX_ITEMS = 180
 MAX_LOOKUPS = 4
 TICKER = re.compile(r"[0-9A-Z]{6}")
@@ -197,7 +197,7 @@ class SurgePublisher:
                 "stage": stage,
                 "change_pct": change,
                 "lines": [f"국내 인기순위 {item['rank']}위 {subject} 기준가 대비 {move}."],
-                "keyword": KEYWORDS[stage],
+                "keyword": name + " " + KEYWORDS[stage],
                 "published_at": now.isoformat(timespec="seconds"),
                 "rank_as_of": mark.isoformat(timespec="seconds"),
             })
