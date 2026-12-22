@@ -706,6 +706,77 @@ test('새 뉴스 자동 낭독 shows the newest 20 headlines one at a time, sile
   assert.equal(rotated.length, afterStop, 'no rotation after stop');
 });
 
+test('broadcast page live mode keeps the idle caption hidden and reads only new news', async (t) => {
+  const { root, w } = await widget(t);
+  w.GaemiGTPPageMode = 'broadcast';
+  w.GaemiGTPHeadlines = { dwellMs: 37 };
+  const calls = [];
+  const originalFetch = w.fetch;
+  w.fetch = async (url, options = {}) => {
+    if (url === 'http://127.0.0.1:7788/v1/health') return { ok: true, json: async () => ({ status: 'ok' }) };
+    if (url === 'http://127.0.0.1:7788/v1/tts') {
+      calls.push(JSON.parse(options.body).text);
+      return { ok: true, blob: async () => new w.Blob(['RIFF'], { type: 'audio/wav' }) };
+    }
+    return originalFetch(url, options);
+  };
+  w.URL.createObjectURL = () => 'blob:live-only-test';
+  w.URL.revokeObjectURL = () => {};
+  let finishReading;
+  w.Audio = class {
+    constructor(src) { this.src = src; this.listeners = {}; }
+    addEventListener(name, cb) { this.listeners[name] = cb; }
+    play() { finishReading = this.listeners.ended; return Promise.resolve(); }
+    pause() {}
+  };
+  const visible = () => w.document.querySelector('[data-gnw-onair-caption].is-visible');
+  const timers = [];
+  const originalSetTimeout = w.setTimeout.bind(w);
+  w.setTimeout = (cb, ms, ...args) => {
+    if (ms === 37 || ms === 3000 || ms === 5000) timers.push(ms);
+    return originalSetTimeout(cb, ms, ...args);
+  };
+  const article = (id, title, minute) => ({ id, source: 'FinancialJuice', category: '속보',
+    title, keyword: title, issues: [title], summary: '', published_at: '2026-12-22T10:' + minute + ':00Z' });
+  const old = article('wire:live-old', '지난 기사', '01');
+  const incoming = article('wire:live-new', '신규 기사', '02');
+  const second = article('wire:live-next', '두 번째 신규 기사', '03');
+  const loader = w.GaemiGTPUsMacroNews;
+  w.GaemiGTPUsNewsAi.newsItems = () => [];
+  loader.newsItems = () => [old];
+  root.querySelector('[data-gnw-cat="전체"]').click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  root.querySelector('[data-gnw-settings-toggle]').click();
+  assert.equal(root.querySelector('[data-gnw-mode]').value, 'live');
+  root.querySelector('[data-gnw-broadcast]').click();
+  await new Promise(resolve => setTimeout(resolve, 120));
+  assert.equal(visible(), null, 'past article does not appear while waiting');
+  assert.equal(calls.length, 0);
+  assert.equal(timers.length, 0, 'no past-caption rotation timer');
+
+  loader.newsItems = () => [incoming, old];
+  w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
+  await new Promise(resolve => setTimeout(resolve, 120));
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /신규 기사/);
+  assert.equal(visible()?.querySelector('[data-gnw-onair-keyword]').textContent, '신규 기사');
+  finishReading();
+  await new Promise(resolve => setTimeout(resolve, 120));
+  assert.equal(visible(), null, 'caption stays hidden when the new article finishes');
+  assert.equal(timers.length, 0, 'no rotation restarts');
+
+  loader.newsItems = () => [second, incoming, old];
+  w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
+  await new Promise(resolve => setTimeout(resolve, 120));
+  assert.equal(calls.length, 2, 'later new articles still read normally');
+  assert.equal(visible()?.querySelector('[data-gnw-onair-keyword]').textContent, '두 번째 신규 기사');
+  finishReading();
+  await new Promise(resolve => setTimeout(resolve, 120));
+  assert.equal(visible(), null);
+  assert.equal(timers.length, 0);
+  root.querySelector('[data-gnw-broadcast]').click();
+});
+
 test('개미롱 jumps or cries while an index close, earnings or analyst keyword says up or down', async (t) => {
   const { root, w } = await widget(t);
   w.GaemiGTPOnairRiseFall = true; // rise / fall are off on the site for now; this checks their rule.
