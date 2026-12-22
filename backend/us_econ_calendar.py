@@ -963,10 +963,10 @@ def revised_earnings_news(earnings, news, now):
 
 
 def analyst_top100_symbols(path=None):
-    """Read the same complete Kiwoom ranking used by the TOP100 widget; no API call.
-    Keep the last valid ranking during market closure. An invalid/missing file is
-    not permission to collect all US stocks.
-    """
+    """Fixed production universe; explicit path is retained for historical fixture tests."""
+    if path is None:
+        from backend.us_stock_news_scope import US_NEWS_SYMBOLS
+        return US_NEWS_SYMBOLS
     try:
         data = json.loads(Path(path or ANALYST_TOP100_PATH).read_text(encoding="utf-8"))
         if (data.get("source"), data.get("market"), data.get("rank_type")) != ("kiwoom", "US", "trading_value"):
@@ -986,7 +986,8 @@ def analyst_top100_symbols(path=None):
 
 def analyst_in_top100(item, symbols):
     tickers = item.get("tickers")
-    return isinstance(tickers, list) and any(str(t).strip().upper() in symbols for t in tickers)
+    from backend.us_stock_news_scope import canonical_news_symbol
+    return isinstance(tickers, list) and bool(tickers) and all(canonical_news_symbol(t) in symbols for t in tickers)
 
 
 def prune_analyst_news(state, symbols, now, upload):
@@ -1657,9 +1658,9 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
         removed = prune_analyst_news(state, analyst_symbols, now, upload)
         if removed:
             changed_news = True
-            print("[us-econ-calendar] analyst_top100_removed=%d" % removed, flush=True)
+            print("[us-econ-calendar] analyst_scope_removed=%d" % removed, flush=True)
     except Exception as exc:
-        print("[us-econ-calendar] analyst_top100_prune_error=%s" % type(exc).__name__, flush=True)
+        print("[us-econ-calendar] analyst_scope_prune_error=%s" % type(exc).__name__, flush=True)
     # The minute timer only checks the saved schedule. No API is called unless a
     # full refresh is due or an individual event reaches its next poll offset.
     soon = upcoming_news(state, now)
@@ -1849,15 +1850,15 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
     # the event-time release polling path.
     if refresh_due(state, "analyst_fetched_at", "analyst_refresh_attempted_at", now):
         if analyst_symbols is None:
-            print("[us-econ-calendar] analyst_skip=top100_unavailable", flush=True)
+            print("[us-econ-calendar] analyst_skip=scope_unavailable", flush=True)
         elif consume_request(state):
             state["analyst_refresh_attempted_at"] = now.isoformat()
             try:
                 from backend import us_analyst_news
                 candidates = us_analyst_news.new_items(
-                    (analyst_fetcher or us_analyst_news.fetch)(), state, now)
+                    (analyst_fetcher or us_analyst_news.fetch)(), state, now, allowed_symbols=analyst_symbols)
                 fresh_analyst = [row for row in candidates if analyst_in_top100(row, analyst_symbols)]
-                print("[us-econ-calendar] analyst_top100 candidates=%d accepted=%d" %
+                print("[us-econ-calendar] analyst_scope candidates=%d accepted=%d" %
                       (len(candidates), len(fresh_analyst)), flush=True)
                 if fresh_analyst:
                     add_news(state, fresh_analyst, now, upload)
