@@ -37,6 +37,8 @@ import urllib.request
 from html.parser import HTMLParser
 from pathlib import Path
 from zoneinfo import ZoneInfo
+from backend.us_indicator_pairs import pair_economic_items
+from backend.us_indicator_profiles import indicator_intro
 
 STATE_PATH = Path("/var/lib/gaemigtp-news/us-econ-calendar-state.json")
 ANALYST_TOP100_PATH = Path("/var/lib/gaemigtp-news/kiwoom-us-top100-news.json")
@@ -779,8 +781,77 @@ def release_news(item, now=None):
         "received_at": now.isoformat(), "updated_at": now.isoformat(),
         "tickers": [], "issues": issues[:3],
         "markets": RELEASE_MARKETS.get(_base_name(item.get("en"))) or news_rules.markets_for("지표", item.get("en", "")),
-        "keyword": keyword,
+        "keyword": keyword, "indicator_intro": indicator_intro(item.get("en")),
     }
+
+
+def paired_release_news(item, now):
+    """One article, one identity, both released readings; no extra API or AI."""
+    periods = item["periods"]
+    available = [(p, release_news(p, now)) for p in periods if p.get("actual") is not None]
+    available = [(p,n) for p,n in available if n]
+    if not available:
+        return None
+    first = dict(available[0][1])
+    name = "미국 " + item["title"]
+    sentences = []
+    for i,(p,n) in enumerate(available):
+        original = "미국 " + p["title"]
+        target = (name + " " if i == 0 else "") + p["period"]
+        title = n["title"]
+        if title.startswith(original):
+            title = target + title[len(original):]
+        sentences.append(title)
+    first["title"] = " ".join(sentences)
+    tags = [n["issues"][0] for _,n in available if n.get("issues")]
+    if len(tags)==2:
+        a,b = tags
+        if "전월비 " in a and "전년비 " in b:
+            short, comparison = a.split("전월비 ",1)
+            _, comparison2 = b.split("전년비 ",1)
+            keyword = short + ("전월비·전년비 " + comparison if comparison==comparison2 else "전월비 " + comparison + "·전년비 " + comparison2)
+        else:
+            keyword = "·".join(tags)
+    else:
+        keyword = tags[0] if tags else item["title"]+" 발표"
+    article_ids=[hashlib.sha1(("econ:"+p["id"]+":"+p["time"]).encode()).hexdigest()[:16] for p in periods]
+    first.update(id=article_ids[0], event_time=item["time"], article_format="indicator_release_pair", event_ids=item["event_ids"],
+                 member_article_ids=article_ids, keyword=keyword,issues=[keyword],
+                 indicator_intro=indicator_intro(item.get("en")))
+    return first
+
+def paired_releases(items,existing,now):
+    """Wait for both readings. If one remains missing, publish the available one after
+    the existing 6-minute polling offset, then enrich the same article, never a new ID."""
+    by_id={n.get("id"):n for n in (existing or []) if isinstance(n,dict)}
+    out=[]
+    for item in pair_economic_items(items):
+        periods=item.get("periods")
+        if not periods:continue
+        when=_parse_datetime(item.get("time"))
+        if when is None or not dt.timedelta(0)<=now-when<=NEWS_WINDOW:continue
+        if any(p.get("actual") is None for p in periods) and now-when<dt.timedelta(minutes=6):continue
+        news=paired_release_news(item,now)
+        if not news:continue
+        old=by_id.get(news["id"])
+        if old and old.get("article_format")=="indicator_release_pair" and old.get("title")==news["title"]:continue
+        out.append(news)
+    return out
+
+def attach_existing_indicator_intros(state, now, upload):
+    """Enrich existing scheduled/released indicator articles, preserving text and time."""
+    by_event={str(p["id"]):p for p in (state.get("items") or []) if isinstance(p,dict) and p.get("id")}
+    by_release={hashlib.sha1(("econ:"+str(p["id"])+":"+str(p["time"])).encode()).hexdigest()[:16]:p
+                for p in by_event.values() if p.get("time")}
+    fresh=[]
+    for row in state.get("news",[]) or []:
+        if not isinstance(row,dict) or row.get("source")!="개미지티피" or row.get("category") not in ("지표","일정") or row.get("indicator_intro"):continue
+        p=by_event.get(str(row.get("event_id") or "")) if row["category"]=="일정" else by_release.get(row.get("id"))
+        if p and row.get("event_time")==p.get("time"):
+            intro=indicator_intro(p.get("en"))
+            if intro:fresh.append({**row,"indicator_intro":intro})
+    if fresh:add_news(state,fresh,now,upload)
+    return len(fresh)
 
 
 EARNINGS_NEWS_WINDOW = dt.timedelta(hours=6)
@@ -1012,6 +1083,17 @@ def add_news(state, fresh, now, upload):
         key = item.get("id")
         if not key:
             continue
+        # Grouped indicators replace only the exact same release's individual rows.
+        # Keep the monthly article identity and earliest original publication time.
+        if item.get("article_format") in ("indicator_release_pair","indicator_schedule_pair"):
+            member_ids=set(item.get("member_article_ids") or [])
+            related=[n for k,n in by_id.items() if k in member_ids and n.get("event_time")==item.get("event_time")
+                     and n.get("source")=="개미지티피" and n.get("category")==item.get("category")]
+            if related:
+                earliest=min(related,key=lambda n:n.get("published_at") or now.isoformat())
+                item={**item,"published_at":earliest.get("published_at"),"received_at":earliest.get("received_at")}
+                for n in related:
+                    if n.get("id")!=key:by_id.pop(n["id"],None)
         old = by_id.get(key)
         if old:
             merged = dict(old)
@@ -1116,8 +1198,10 @@ def upcoming_news(state, now):
     done = set(reminded)
     out = []
     window_start, window_end = _schedule_news_window(now)
-    for item in (state.get("items") or []) + (state.get("earnings") or []):
+    for item in pair_economic_items(state.get("items") or []) + (state.get("earnings") or []):
         key = item.get("id")
+        periods=item.get("periods")
+        remind_key=("pair:"+":".join(item["event_ids"])) if periods else key
         try:
             when = dt.datetime.fromisoformat(str(item.get("time")).replace("Z", "+00:00"))
         except ValueError:
@@ -1125,7 +1209,7 @@ def upcoming_news(state, now):
         # A 시간 미정 row's clock is a stand-in: go by the start of its usual release hours.
         tbd_window = _tbd_poll_window(item)
         release = tbd_window[0] if tbd_window else when
-        if not key or key in done or not (window_start <= release < window_end and release > now):
+        if not key or remind_key in done or not (window_start <= release < window_end and release > now):
             continue
         day = _schedule_day_word(release, now)
         local = when.astimezone(KST)
@@ -1155,13 +1239,21 @@ def upcoming_news(state, now):
         else:
             if item.get("actual") is not None:
                 continue
-            name = "미국 " + item["title"]
+            name = "미국 " + item["title"] + (" 전월비와 전년비" if periods else "")
             body = "%s %s %s(한국시간)에 발표된다." % (_topic(name), day, clock)
             raw = item.get("raw") or {}
             facts = [("예상", ko_number(raw.get("forecast"), raw.get("scale"), raw.get("unit")) or item.get("forecast")),
                      ("이전", ko_number(raw.get("previous"), raw.get("scale"), raw.get("unit")) or item.get("previous"))]
             facts = ["%s %s" % (k, v) for k, v in facts if v]
-            if facts:
+            if periods:
+                block=[]
+                for reading in periods:
+                    raw=reading.get("raw") or {}
+                    values=[("예상",ko_number(raw.get("forecast"),raw.get("scale"),raw.get("unit")) or reading.get("forecast")),("이전",ko_number(raw.get("previous"),raw.get("scale"),raw.get("unit")) or reading.get("previous"))]
+                    words=["%s %s"%(k,v) for k,v in values if v]
+                    if words:block.append(reading["period"]+"는 "+_copula_end(", ".join(words))+".")
+                if block:body+=" "+" ".join(block)
+            elif facts:
                 body += " " + _copula_end(", ".join(facts)) + "."
             from backend import news_rules
             tickers = []
@@ -1170,13 +1262,19 @@ def upcoming_news(state, now):
             keyword = re.sub(r"\s*\([^)]*\)", "", item["title"]).strip() + " 발표 예정"
         issues = (["발표 시간 미정"] if item.get("time_tbd")
                   else ["%02d:%02d 발표 예정" % (local.hour, local.minute)])    # Korean time; same time groups together
-        done.add(key)
-        reminded.append(key)
+        done.add(remind_key)
+        reminded.append(remind_key)
+        if periods:
+            done.update(item["event_ids"])
+            reminded.extend(k for k in item["event_ids"] if k not in reminded)
         out.append({"id": hashlib.sha1(("soon:" + key + ":" + item["time"]).encode()).hexdigest()[:16],
                     "source": "개미지티피", "category": "일정", "title": body, "summary": "", "url": "",
                     "published_at": now.isoformat(), "event_time": item["time"], "event_id": key,
                     "received_at": now.isoformat(), "updated_at": now.isoformat(),
-                    "tickers": tickers, "issues": issues, "markets": markets, "keyword": keyword})
+                    "tickers": tickers, "issues": issues, "markets": markets, "keyword": keyword,
+                    **({"indicator_intro":indicator_intro(item.get("en"))} if item.get("kind")!="earnings" else {}),
+                    **({"article_format":"indicator_schedule_pair","event_ids":item["event_ids"],
+                        "member_article_ids":[hashlib.sha1(("soon:"+p["id"]+":"+p["time"]).encode()).hexdigest()[:16] for p in periods]} if periods else {})})
     state["reminded"] = reminded[-500:]
     return out
 
@@ -1226,7 +1324,7 @@ def prune_schedule_news(state, now, upload):
     if not isinstance(state.get("news"), list):
         return 0
     schedule = {}
-    for item in (state.get("items") or []) + (state.get("earnings") or []):
+    for item in pair_economic_items(state.get("items") or []) + (state.get("earnings") or []):
         if not isinstance(item, dict) or not item.get("id"):
             continue
         schedule.setdefault("event:" + str(item["id"]), item)
@@ -1242,6 +1340,8 @@ def prune_schedule_news(state, now, upload):
             continue
         item = schedule.get("event:" + str(row.get("event_id") or "")) or schedule.get("row:" + str(row.get("id")))
         if item and _schedule_has_result(item):
+            continue
+        if item and item.get("periods") and any(n.get("article_format")=="indicator_release_pair" and n.get("event_time")==row.get("event_time") and n.get("event_ids")==item.get("event_ids") for n in existing if isinstance(n,dict)):
             continue
         if item is None and "발표 시간 미정" in (row.get("issues") or []):
             kept.append(row)      # stand-in clock only; the 24-hour retention still applies
@@ -1580,7 +1680,7 @@ def combine_schedule_items(items, earnings, corp, fed_events):
                 return True
         return False
 
-    merged = [item for item in items or [] if not duplicate_of_fed(item)]
+    merged = [item for item in pair_economic_items(items) if not duplicate_of_fed(item)]
     merged.extend(earnings or [])
     merged.extend(corp or [])
     merged.extend(fed_events or [])
@@ -1645,7 +1745,7 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
         from backend.us_macro_news import upload_json as upload
 
     changed_news = False
-    changed_schedule = False
+    changed_schedule = state.get("indicator_display_version") != 1 and any(p.get("periods") for p in pair_economic_items(state.get("items") or []))
     from backend.us_macro_news import within_news_retention
     existing_news = state.get("news")
     if isinstance(existing_news, list) and any(not within_news_retention(row, now) for row in existing_news):
@@ -1719,8 +1819,9 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
             try:
                 rows = fetcher(now)
                 updated_items = build(rows, cache, translate_names)
+                paired_ids={key for p in pair_economic_items(updated_items) if p.get("periods") for key in p["event_ids"]}
                 fresh_news = [n for n in (release_news(i, now) for i in
-                              new_releases(items, updated_items, now)) if n]
+                              new_releases(items, updated_items, now) if i["id"] not in paired_ids) if n]
                 if fresh_news:
                     add_news(state, fresh_news, now, upload)
                     changed_news = True
@@ -1748,6 +1849,13 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
         else:
             print("[us-econ-calendar] economic_skip=daily_limit", flush=True)
 
+    # The same saved pair is checked every tick, without a new API request.
+    combined_releases=paired_releases(items,state.get("news"),now)
+    if combined_releases:
+        add_news(state,combined_releases,now,upload)
+        changed_news=True
+    if attach_existing_indicator_intros(state,now,upload):
+        changed_news=True
     # 2) Earnings: full market refresh hourly; due releases use targeted batches of
     # at most 50 symbols. This runs independently from economic polling in the same tick.
     earnings_full_due = refresh_due(state, "earnings_fetched_at", "earnings_refresh_attempted_at", now)
@@ -1963,6 +2071,7 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
         ]
         upload({"ok": True, "generated_at": now.isoformat(),
                 "items": combine_schedule_items(items, earnings, corp + trump_events, fed_events + supplements)}, OBJECT_KEY)
+        state["indicator_display_version"]=1
     write_state(state, state_path)
 
     # Opt-in via the existing calendar service unit; test/dev invocations stay read-only.
