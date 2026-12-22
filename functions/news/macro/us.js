@@ -355,6 +355,8 @@ async function enabledAlpacaItems(env) {
   } catch (_) { return []; }
 }
 export async function macroFeed({ env }, original = false, withKrPopular = false) {
+  // Owner stopped all domestic popularity-derived news; keep ranks and other news untouched.
+  withKrPopular = withKrPopular && env?.KR_POPULAR_NEWS_ENABLED === 'true';
   if (!env.DATA_R2 || typeof env.DATA_R2.get !== 'function') {
     return Response.json({ ok: false, error: 'macro_news_unavailable', items: [] }, { status: 503 });
   }
