@@ -51,3 +51,12 @@
 .gsc-more { display: block; width: 100%; height: 32px; margin: 2px 0 4px; border: 0;
   border-radius: 0; background: var(--gtp-surface); color: var(--gtp-muted); font-size: 15px; font-family: inherit; cursor: pointer; }
 .gsc-more:hover { color: var(--gtp-text); background: var(--gtp-hover); }
+
+/* Only the paired period card has two aligned rows; all other cards keep 32px. */
+.gsc-rows > .gsc-row.gsc-row--periods { height:64px; min-height:64px; grid-template-rows:repeat(2,32px); }
+.gsc-row--periods > .gsc-time { grid-row:span 2; align-self:start; line-height:32px; }
+.gsc-period-name { display:flex; align-items:center; gap:4px; }
+.gsc-period-title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.gsc-period-label { flex:none; color:var(--gtp-muted); font-size:12px; }
+.gsc-rows > .gsc-row > .gsc-period-last { padding-right:14px; }
+@container(max-width:420px) { .gsc-rows > .gsc-row > .gsc-period-last { padding-right:10px; } }
