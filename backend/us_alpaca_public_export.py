@@ -6,6 +6,7 @@ import os
 import re
 from pathlib import Path
 import sqlite3
+from backend.us_stock_news_scope import US_NEWS_SYMBOLS, canonical_news_symbol
 
 DB = Path("/var/lib/gaemigtp-news/alpaca-private/pilot.sqlite3")
 KEY = "news/stocks/us/ALPACAOWN.json"
@@ -75,6 +76,9 @@ def build_feed(db_path=DB, now=None):
         ).fetchall()
     items = []
     for ident, created, ticker, inp, out, analyzed_at in rows:
+        # Visibility only: do not delete or rewrite historical database articles.
+        if canonical_news_symbol(ticker) not in US_NEWS_SYMBOLS:
+            continue
         try:
             raw, result = json.loads(inp), json.loads(out)
             title, keyword = (str(result.get(k) or "").strip() for k in ("title", "keyword"))
@@ -84,7 +88,7 @@ def build_feed(db_path=DB, now=None):
             if result.get("publish") is not True or not all((title, summary, keyword)) or category not in CATEGORIES:
                 continue
             tickers = raw.get("tickers") or [ticker]
-            tickers = list(dict.fromkeys(s for s in tickers if isinstance(s,str) and s))[:5]
+            tickers = list(dict.fromkeys(s for s in tickers if isinstance(s,str) and canonical_news_symbol(s) in US_NEWS_SYMBOLS))[:5]
             if not tickers:
                 continue
             items.append({**taxonomy_metadata(result), "id": hashlib.sha256(("alpaca:"+str(ident)).encode()).hexdigest()[:16],
