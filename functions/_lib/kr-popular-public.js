@@ -151,8 +151,10 @@ export async function readKrPopularSurges(env, now = Date.now()) {
       const published = Date.parse(row.published_at), captured = Date.parse(row.rank_as_of);
       if (!Number.isFinite(published) || !Number.isFinite(captured) || published - captured > 180000 ||
           captured > published + 30000 || published > now || now - published >= 86400000) return [];
-      seen.add(row.id);
       const name = row.stock_name.trim(), keyword = row.keyword.trim();
+      const expectedKeyword = name + ' ' + (row.stage === 'limit_up' ? '상한가' : row.stage + '% 급등');
+      if (keyword !== expectedKeyword) return [];
+      seen.add(row.id);
       const meta = krPopularCompanyMetadata(name);
       const verified = meta.tickers?.[0] === row.ticker ? meta : {};
       const intro = verified.company_profiles?.[row.ticker];
@@ -160,7 +162,7 @@ export async function readKrPopularSurges(env, now = Date.now()) {
         ? [...row.lines, name + (/^[가-힣]+$/.test(name) && (name.charCodeAt(name.length - 1) - 44032) % 28 ? '은 ' : '는 ') + intro] : row.lines).join('\n\n');
       return [{
         id: 'macro:' + row.id, category: '종목', source: '개미지티피', provider: '국내 인기순위',
-        stock_name: name, title: name + ' · ' + keyword, body, summary: body, body_only: true,
+        stock_name: name, title: keyword, body, summary: body, body_only: true,
         article_format: 'kr_popular_surge', keyword, headline_keyword: keyword, issues: [keyword],
         tickers: [row.ticker], markets: [], url: '', published_at: row.published_at, ...verified,
       }];
