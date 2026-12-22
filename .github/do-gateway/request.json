@@ -1,1 +1,1 @@
-{"operation":"restart","unit":"gaemigtp-us-popular-close-backfill-20261223.service"}
+{"operation":"logs","unit":"gaemigtp-us-popular-close-backfill-20261223.service","lines":30}
