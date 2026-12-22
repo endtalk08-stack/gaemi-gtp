@@ -408,9 +408,10 @@
     name = shortIndicatorIssueName(name);
     return name ? name + ' ' + comparison : label;
   }
-  const isKrPopularSummary = item => item?.article_format === 'kr_popular_published_summary';
+  const isKrPopularSurge = item => item?.source === '개미지티피' && item?.article_format === 'kr_popular_surge';
+  const isKrPopularArticle = item => item?.article_format === 'kr_popular_published_summary' || isKrPopularSurge(item);
   function prepareOwnFlash(item) {
-    if (!item || item.source !== '개미지티피' || item.ai?.alpaca || isKrPopularSummary(item)) return item;
+    if (!item || item.source !== '개미지티피' || item.ai?.alpaca || isKrPopularArticle(item)) return item;
     const summary = String(item.summary || '').trim();
     const copy = { ...item, issues: ownNewsIssues(item, summary) };
     if (!summary) return copy;
@@ -596,7 +597,7 @@
     const time = listTimeText(item);
     const bodyOnly = item.body_only === true;
     const text = bodyOnly ? (item.body || item.title) : item.title;
-    const displayText = isKrPopularSummary(item) ? String(text).replace(/\s*[\r\n]+\s*/g, ' ') : text;
+    const displayText = isKrPopularArticle(item) ? String(text).replace(/\s*[\r\n]+\s*/g, ' ') : text;
     return `<button type="button" class="gnw-item" data-gnw-open="${escape(item.id)}">
       <div class="gnw-list-row">
         <div class="gnw-list-heading">
@@ -718,7 +719,7 @@
       || names.some(name => typeof name === 'string' && captionNameIn(keyword, name, true));
   }
   function broadcastCaption(item) {
-    if (isKrPopularSummary(item)) {
+    if (isKrPopularArticle(item)) {
       const name = cleanCaptionText(item.stock_name);
       const keyword = cleanCaptionText(item.keyword);
       if (!keyword) return '';
@@ -881,6 +882,8 @@
   }
   // The move that actually shows for this item, after the rise / fall switch.
   function broadcastCharacterShown(item) {
+    // The dedicated stock-surge animation does not re-enable the other rise/fall scenes.
+    if (isKrPopularSurge(item)) return 'rise';
     const move = broadcastCharacterMove(item);
     return BROADCAST_CHARACTER_ONCE.has(move) && !broadcastRiseFallOn() ? '' : move;
   }
@@ -1316,7 +1319,11 @@
       audio.addEventListener('error', fail, { once: true });
       prepareBroadcastTalker(audio, blob);
       showBroadcastCaption(item, breaking);
-      if (breaking) playBroadcastBreakingCharacter(item);
+      // Never overlap the one-off stock-surge mascot with the breaking mascot.
+      if (isKrPopularSurge(item)) {
+        hideBroadcastBreakingCharacter();
+        showBroadcastCharacter(item);
+      } else if (breaking) playBroadcastBreakingCharacter(item);
       else showBroadcastCharacter(item);
       Promise.resolve(audio.play()).then(() => {
         if (broadcast.session === session && broadcast.running) notifyDeskAudio('speaking');
@@ -1700,13 +1707,13 @@
     const bodyHtml=!isAiNews && paragraphs.length
       ? `<div class="gnw-article-body"><h4>기사 본문</h4>${paragraphs.map(p=>`<p>${escape(p).replaceAll('\\n','<br>')}</p>`).join('')}</div>`
       : (!isAiNews && item.summary ? `<div class="gnw-article-body"><p>${escape(item.summary)}</p></div>` : '');
-    const nameForRelated = ticker => isKrPopularSummary(item) && item.stock_name ? item.stock_name : relatedStockName(ticker);
+    const nameForRelated = ticker => isKrPopularArticle(item) && item.stock_name ? item.stock_name : relatedStockName(ticker);
     if ((item.tickers||[]).some(ticker=>!nameForRelated(ticker))) loadRelatedRankingNames();
     const relatedTickers = [...new Map((item.tickers||[]).map(ticker => [relatedSymbol(ticker), ticker])).values()];
     const stockRows=relatedTickers.map(ticker=>{
       const active=favoriteTickers.has(ticker);
       const symbol=relatedSymbol(ticker);
-      const intro=isKrPopularSummary(item) ? (item.company_profiles?.[symbol] || '') : (ai()?.introFor?.(ticker) || item.company_profiles?.[symbol] || '');
+      const intro=isKrPopularArticle(item) ? (item.company_profiles?.[symbol] || '') : (ai()?.introFor?.(ticker) || item.company_profiles?.[symbol] || '');
       const name=nameForRelated(ticker);
       return `<div class="gnw-stock-entry"><div class="gnw-stock-item">
         <span class="gnw-stock-label"><span class="gnw-stock-name" title="${escape(name || symbol)}">${escape(name || symbol)}</span>${name ? `<span class="gnw-stock-ticker">${escape(symbol)}</span>` : ''}</span>
@@ -1733,7 +1740,7 @@
         ${bodyBroadcastSettingsMarkup()}
       </div>
       <div class="gnw-detail-card">
-        ${`<h3 class="gnw-detail-title${isAiNews ? ' gnw-ai-detail-body' : ''}${marketParagraphClass(item, detailCopy)}${isKrPopularSummary(item) ? ' gnw-kr-popular-paragraphs' : ''}">${escape(detailCopy)}</h3>`}
+        ${`<h3 class="gnw-detail-title${isAiNews ? ' gnw-ai-detail-body' : ''}${marketParagraphClass(item, detailCopy)}${isKrPopularArticle(item) ? ' gnw-kr-popular-paragraphs' : ''}">${escape(detailCopy)}</h3>`}
         <div class="gnw-meta">
           ${detailByline ? `<span class="gnw-detail-source">${escape(detailByline)}</span>` : '<span></span>'}
           ${detailTime || !item.ai?.alpaca ? `<time class="gnw-time">${escape(detailTime)}</time>` : ''}
