@@ -103,6 +103,8 @@ export async function readKrPopularIntraday(env, now = Date.now()) {
         data.mode!=='kr_popular_intraday_public' || !Array.isArray(data.items)) return [];
     const seen=new Set();
     return data.items.slice(0,40).flatMap(r=>{
+      // This exact 11:00 record mixed different Hancom group companies; no verified single stock.
+      if (r?.id === 'kr-popular-intraday-2026-12-22-11-10') return [];
       if (!r || typeof r.id!=='string' || !/^kr-popular-intraday-\d{4}-\d{2}-\d{2}-(09|11|13)-([1-9]|10)$/.test(r.id) || seen.has(r.id)) return [];
       const at=Date.parse(r.published_at);
       if (!Number.isFinite(at) || at>now || now-at>=86400000 || r.published_at<'2026-12-22') return [];
