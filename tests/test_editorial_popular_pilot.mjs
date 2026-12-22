@@ -126,7 +126,11 @@ test('surges are projected only from the opt-in public feed, with no dummy story
     assert.ok(!reads.includes('news/stocks/kr/POPULARSURGE.json'));
     const full = await onRequestGet({ env, request:new Request('https://example.test/news/macro/us?include=kr-popular') });
     assert.equal(full.status,200);
-    const story = (await full.json()).items.find(x => x.article_format === 'kr_popular_surge');
+    assert.equal((await full.json()).items.some(x => /^macro:kr-popular-/.test(x.id)),false);
+    assert.ok(!reads.includes('news/stocks/kr/POPULARSURGE.json'));
+    assert.ok(!reads.includes('news/stocks/kr/POPULAROWN.json'));
+    const explicitlyEnabled = await onRequestGet({ env:{...env,KR_POPULAR_NEWS_ENABLED:'true'}, request:new Request('https://example.test/news/macro/us?include=kr-popular') });
+    const story = (await explicitlyEnabled.json()).items.find(x => x.article_format === 'kr_popular_surge');
     assert.equal(story.id,'macro:'+surgeSample.id);
     assert.equal(story.stock_name,'한컴위드');
     assert.equal(story.title,'한컴위드 20% 급등');
