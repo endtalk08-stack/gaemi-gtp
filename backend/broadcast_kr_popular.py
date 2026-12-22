@@ -153,7 +153,7 @@ def main(once=False):
     # off the ranking loop and do not queue it if its previous tick is still busy.
     publisher, worker, in_flight = None, None, None
     last_surge_state = None
-    if not once:
+    if not once and os.environ.get('KR_POPULAR_SURGE_ENABLED') == 'true':
         try:
             from concurrent.futures import ThreadPoolExecutor
             from backend.kr_popular_surge import make_publisher
