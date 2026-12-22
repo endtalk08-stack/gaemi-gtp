@@ -1141,6 +1141,7 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
     grid-row: span 2 !important;
     height: 180px;
     min-height: 180px;
+    grid-column: auto !important;
   }
 }
 @container central-dock (min-width: 1180px) {
