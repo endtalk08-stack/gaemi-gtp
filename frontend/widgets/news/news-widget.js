@@ -910,7 +910,12 @@
   // The move that actually shows for this item, after the rise / fall switch.
   function broadcastCharacterShown(item) {
     // The dedicated stock-surge animation does not re-enable the other rise/fall scenes.
-    if (isKrPopularSurge(item)) return /급락$/.test(cleanCaptionText(item.keyword || item.issues?.[0])) ? 'fall' : 'rise';
+    if (isKrPopularSurge(item)) {
+      // The stored alert ID is immutable even if the headline is edited.
+      if (String(item.id || '').endsWith('-down10')) return 'fall';
+      const move = lastBroadcastMove(cleanCaptionText(item.keyword || item.issues?.[0]), BROADCAST_INDEX_WORDS);
+      return move === 'fall' || move === 'rise' ? move : '';
+    }
     const move = broadcastCharacterMove(item);
     return BROADCAST_CHARACTER_ONCE.has(move) && !broadcastRiseFallOn() ? '' : move;
   }
