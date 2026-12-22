@@ -34,7 +34,9 @@ test('US widget requests real endpoint and shows all ranked stocks and ETFs',asy
  assert.equal(rows.length,20);
  assert.equal(rows[2].querySelector('.market-stock-rank').textContent,'03');
  assert.equal(rows[2].querySelector('.market-stock-name').textContent,'나스닥 레버리지 ETF');
- assert.equal(rows[2].querySelector('.kr-popular__price').textContent,'$12.00');
+ assert.equal(rows[2].querySelector('.kr-popular__price'),null);
+ assert.ok(rows[2].querySelector('.kr-popular__quote').classList.contains('kr-popular__quote--rate'));
+ assert.ok(rows.every(row=>!row.querySelector('.kr-popular__price')));
  assert.equal(rows[2].querySelector('.kr-popular__rate').textContent,'-3.00%');
  assert.equal(rows[2].querySelector('.kr-popular__issue').textContent,'나스닥 반등');
  assert.equal(rows[19].querySelector('.market-stock-rank').textContent,'20');
