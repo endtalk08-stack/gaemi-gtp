@@ -143,3 +143,27 @@ test('desktop broadcast rankings share one row height and gap regardless of news
  assert.match(css,/#marketRankingList,\s*:root\[data-broadcast-rank-grid\] \.gtv\.kr-popular #krPopularRows \{\s*gap:\s*var\(--broadcast-rank-row-gap\)/);
  assert.match(readFileSync('frontend/widgets/kr-popular/kr-popular.js','utf8'),/String\(item\.rank\)\.padStart/);
 });
+
+test('broadcast reads newer evening ranks without overwriting closing snapshot and prefers next-day regular rank',async()=>{
+  const close=Date.parse('2026-12-22T06:30:00Z');
+  const late=Date.parse('2026-12-22T07:16:00Z');
+  const next=Date.parse('2026-12-23T00:00:00Z');
+  let baseTime=close, lateTime=late, reads=[];
+  const env={DATA_R2:{get:async key=>{
+    reads.push(key);
+    const time=key.endsWith('kr-after-hours.json')?lateTime:baseTime;
+    return {size:1000,json:async()=>({ok:true,market:'kr',window:'1m',rank_as_of:new Date(time).toISOString(),
+      items:Array.from({length:20},(_,i)=>({rank:i+1,name:'Test '+i,change_pct:time===late?3:2}))})};
+  }}};
+  const read=async now=>(await serveKoreanPopularity({request:req(),env},async()=>true,now)).json();
+  const evening=await read(late+30000);
+  assert.equal(evening.rank_as_of,new Date(late).toISOString());
+  assert.equal(evening.items[0].change_pct,3);
+  assert.equal(baseTime,close);
+  baseTime=next;reads=[];
+  const morning=await read(next+30000);
+  assert.equal(morning.rank_as_of,new Date(next).toISOString());
+  assert.deepEqual(reads,['private/broadcast-popular/kr.json']);
+  baseTime=close;lateTime=late+86400000;
+  assert.equal((await read(late+30000)).rank_as_of,new Date(close).toISOString());
+});

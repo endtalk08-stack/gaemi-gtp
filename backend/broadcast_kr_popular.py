@@ -16,11 +16,18 @@ KST = ZoneInfo("Asia/Seoul")
 MAX_RANK = 20
 RANK_PATTERN = r"0*(?:[1-9]|1[0-9]|20)"
 OBJECT_KEY = "private/broadcast-popular/kr.json"
+AFTER_HOURS_KEY = "private/broadcast-popular/kr-after-hours.json"
 SURGE_KEY = "news/stocks/kr/POPULARSURGE.json"
 DIRECTIONS = {"1": 1, "2": 1, "3": 0, "4": -1, "5": -1, "+": 1, "-": -1, "−": -1}
 
 
 def market_open(now):
+    now = now.astimezone(KST)
+    return now.weekday() < 5 and dt.time(8) <= now.time() < dt.time(20, 1)
+
+
+def regular_session(now):
+    # Keep the existing regular-session closing snapshot and news schedule intact.
     now = now.astimezone(KST)
     return now.weekday() < 5 and dt.time(8) <= now.time() < dt.time(15, 31)
 
@@ -101,6 +108,10 @@ def upload_private_rank(data, *, uploader=None, put=None):
     return _upload_popularity_object(data, OBJECT_KEY, uploader=uploader, put=put)
 
 
+def upload_after_hours_rank(data, *, uploader=None, put=None):
+    return _upload_popularity_object(data, AFTER_HOURS_KEY, uploader=uploader, put=put)
+
+
 def upload_surge_articles(data, key):
     if key != SURGE_KEY or data.get("ok") is not True or not isinstance(data.get("items"), list):
         raise ValueError("unexpected_surge_destination")
@@ -108,7 +119,7 @@ def upload_surge_articles(data, key):
 
 
 def _upload_popularity_object(data, object_key, *, uploader=None, put=None):
-    if object_key not in {OBJECT_KEY, SURGE_KEY}:
+    if object_key not in {OBJECT_KEY, AFTER_HOURS_KEY, SURGE_KEY}:
         raise ValueError("unexpected_r2_destination")
     if uploader is None:
         from backend.services import r2_news_uploader as uploader
@@ -123,7 +134,7 @@ def _upload_popularity_object(data, object_key, *, uploader=None, put=None):
     if not access or not secret:
         raise ValueError("missing_r2_credentials")
     body = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    if len(body) > (8192 if object_key == OBJECT_KEY else 131072):
+    if len(body) > (8192 if object_key in {OBJECT_KEY, AFTER_HOURS_KEY} else 131072):
         raise ValueError("rank_payload_size")
     digest = hashlib.sha256(body).hexdigest()
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -185,9 +196,13 @@ def main(once=False):
             data = snapshot(raw, dt.datetime.now(KST))
             phase = 'storage'
             if data["rank_as_of"] != last_stamp:
-                upload_private_rank(data)
+                # Retain kr.json at 15:30 for existing closing analysis consumers.
+                if regular_session(dt.datetime.fromisoformat(data["rank_as_of"])):
+                    upload_private_rank(data)
+                else:
+                    upload_after_hours_rank(data)
                 last_stamp = data["rank_as_of"]
-                if worker is not None and (in_flight is None or in_flight.done()):
+                if regular_session(now) and worker is not None and (in_flight is None or in_flight.done()):
                     if in_flight is not None:
                         try:
                             result = in_flight.result()

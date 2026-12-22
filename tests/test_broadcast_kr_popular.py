@@ -4,7 +4,7 @@ import hmac
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
-from backend.broadcast_kr_popular import KST, SURGE_KEY, _upload_popularity_object, fetch_rank, market_open, snapshot, upload_private_rank, upload_surge_articles
+from backend.broadcast_kr_popular import KST, AFTER_HOURS_KEY, SURGE_KEY, _upload_popularity_object, fetch_rank, market_open, regular_session, snapshot, upload_private_rank, upload_after_hours_rank, upload_surge_articles
 
 
 def fixture(now):
@@ -69,6 +69,17 @@ class TestKoreanPopularity(unittest.TestCase):
             with self.assertRaises(ValueError):
                 upload_private_rank({}, uploader=endpoint, put=put)
 
+    def test_after_hours_writer_preserves_regular_rank_destination(self):
+        endpoint = SimpleNamespace(ACCOUNT_ID="a"*32, BUCKET="gaemigtp-news-data",
+            _sign=lambda key, msg: hmac.new(key, msg.encode(), hashlib.sha256).digest())
+        def put(url, **kwargs):
+            self.assertTrue(url.endswith("/" + AFTER_HOURS_KEY))
+            return SimpleNamespace(status_code=200)
+        with patch.dict("os.environ", {"R2_ACCESS_KEY_ID": "example-key", "R2_SECRET_ACCESS_KEY": "example-secret"}):
+            upload_after_hours_rank({"ok": True, "items": []}, uploader=endpoint, put=put)
+            with self.assertRaises(ValueError):
+                upload_after_hours_rank({"items":["a"*9000]}, uploader=endpoint, put=put)
+
     def test_surge_writer_is_separate_and_pins_destination(self):
         endpoint = SimpleNamespace(ACCOUNT_ID="a"*32, BUCKET="gaemigtp-news-data",
             _sign=lambda key, msg: hmac.new(key, msg.encode(), hashlib.sha256).digest())
@@ -84,11 +95,15 @@ class TestKoreanPopularity(unittest.TestCase):
         self.assertTrue(market_open(self.now))
         for hour, minute, second, expected in (
             (7, 59, 59, False), (8, 0, 0, True), (8, 59, 59, True),
-            (15, 30, 59, True), (15, 31, 0, False),
+            (15, 30, 59, True), (15, 31, 0, True), (19, 59, 59, True),
+            (20, 0, 59, True), (20, 1, 0, False),
         ):
             with self.subTest(hour=hour, minute=minute, second=second):
                 self.assertEqual(market_open(self.now.replace(
                     hour=hour, minute=minute, second=second)), expected)
+        self.assertTrue(regular_session(self.now.replace(hour=15,minute=30)))
+        self.assertFalse(regular_session(self.now.replace(hour=15,minute=31)))
+        self.assertFalse(regular_session(self.now.replace(hour=19,minute=59)))
         for day in (19, 20):
             self.assertFalse(market_open(self.now.replace(day=day, hour=8)))
 
