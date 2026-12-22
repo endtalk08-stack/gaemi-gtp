@@ -308,7 +308,7 @@ def run(data, now, collect, groq=call_groq, *, enrich=lambda rows: rows, save=la
                 continue
             row["input_sources"] = links(papers)
         if previous is not None:
-            left = (300 if summary_slot else 45)-(time.monotonic()-previous)
+            left = 300-(time.monotonic()-previous)
             if left > 0:
                 row["status"] = "waiting_for_test_spacing"
                 checkpoint()
@@ -340,9 +340,8 @@ def run(data, now, collect, groq=call_groq, *, enrich=lambda rows: rows, save=la
         report = checkpoint()
         if row['status'] == 'raw_response' and publish_row is not None:
             publish_row(report, row['rank'])
-        # Count the five minutes from completion, not from the start of the previous AI request.
-        if summary_slot:
-            previous = time.monotonic()
+        # Both intraday and closing results advance one stock at least five minutes after completion.
+        previous = time.monotonic()
     return checkpoint(done=True)
 
 
