@@ -513,12 +513,19 @@ def main():
                 pass
             return papers
         published = 0
+        publication_errors = 0
         def publish_row(report, rank):
-            nonlocal published
-            published += publish_intraday(report,read_r2_json,private_upload,only_rank=rank)
+            nonlocal published, publication_errors
+            try:
+                published += publish_intraday(report,read_r2_json,private_upload,only_rank=rank)
+            except Exception:
+                if not close:
+                    raise
+                publication_errors += 1
+                print("KR_POPULAR_CLOSE_PUBLISH_ERROR rank=" + str(rank), flush=True)
         out = run(data, now, collect, enrich=enrich, save=lambda report: private_upload(report, key),
                   pinned=pinned, summary_slot=slot, earlier=earlier, publish_row=publish_row)
-        summary = {"stored":True,"rank_as_of":out["rank_as_of"],"calls":out["calls"],"completed":out["completed"],"published":published,"slot":slot or "close"}
+        summary = {"stored":True,"rank_as_of":out["rank_as_of"],"calls":out["calls"],"completed":out["completed"],"published":published,"publication_errors":publication_errors,"slot":slot or "close"}
     except Exception as exc:
         summary = {"stored":False,"error":type(exc).__name__}
         if str(exc) in {"r2_env_unavailable","ranking_unavailable_or_stale","preview_write_failed"}:
