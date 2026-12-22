@@ -104,7 +104,7 @@ const surgeRankAt = '2026-12-22T10:29:00+09:00';
 const surgePublishedAt = '2026-12-22T10:29:04+09:00';
 const surgeSample = {
   id: 'kr-popular-surge-2026-12-22-054920-20', ticker: '054920', stock_name: '한컴위드',
-  rank: 1, stage: '20', change_pct: 27.26, keyword: '20% 이상 급등',
+  rank: 1, stage: '20', change_pct: 27.26, keyword: '한컴위드 20% 급등',
   lines: ['국내 인기순위 1위 한컴위드가 전일 대비 27.26% 급등했다.'],
   rank_as_of: surgeRankAt, published_at: surgePublishedAt,
 };
@@ -129,6 +129,8 @@ test('surges are projected only from the opt-in public feed, with no dummy story
     const story = (await full.json()).items.find(x => x.article_format === 'kr_popular_surge');
     assert.equal(story.id,'macro:'+surgeSample.id);
     assert.equal(story.stock_name,'한컴위드');
+    assert.equal(story.title,'한컴위드 20% 급등');
+    assert.equal(story.keyword,story.title);
     assert.deepEqual(story.tickers,['054920']);
     assert.equal(story.body,surgeSample.lines[0]+'\n\n한컴위드는 전자 인증과 데이터 암호화 솔루션을 제공하는 기업이다.');
     assert.equal(story.url,'');
@@ -143,15 +145,16 @@ test('surge projection fails closed for wrong stock/date/threshold, stale or dup
     {...surgeSample,change_pct:19.99},
     {...surgeSample,published_at:'2026-12-22T10:33:00+09:00'},
     {...surgeSample,published_at:'2026-12-21T10:29:04+09:00'},
+    {...surgeSample,keyword:'20% 급등'},
     surgeSample,surgeSample,
     {...surgeSample,id:'kr-popular-surge-2026-12-22-005930-10',ticker:'005930',stock_name:'삼성전자',stage:'10',
-      change_pct:10,lines:['삼성전자가 급등했다.'],keyword:'10% 급등'},
-    {...surgeSample,id:'kr-popular-surge-2026-12-22-054920-limit_up',stage:'limit_up',change_pct:29.91,keyword:'상한가'},
+      change_pct:10,lines:['삼성전자가 급등했다.'],keyword:'삼성전자 10% 급등'},
+    {...surgeSample,id:'kr-popular-surge-2026-12-22-054920-limit_up',stage:'limit_up',change_pct:29.91,keyword:'한컴위드 상한가'},
   ]};
   const env = {DATA_R2:{get:async () => ({size:900,json:async () => input})}};
   const now = Date.parse('2026-12-22T10:32:01+09:00');
   const projected = await readKrPopularSurges(env,now);
-  assert.deepEqual(projected.map(x => x.keyword), ['20% 이상 급등','10% 급등','상한가']);
+  assert.deepEqual(projected.map(x => x.keyword), ['한컴위드 20% 급등','삼성전자 10% 급등','한컴위드 상한가']);
   assert.equal((await readKrPopularSurges(env,now+86400000)).length,0);
   assert.equal((await readKrPopularSurges({...env,KR_POPULAR_SURGE_PUBLIC_ENABLED:'false'},now)).length,0);
 });
