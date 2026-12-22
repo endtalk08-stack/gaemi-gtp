@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 KST = ZoneInfo("Asia/Seoul")
 PUBLIC_KEY = "news/stocks/kr/POPULARSURGE.json"
-LEVELS = {"10": 1, "20": 2, "limit_up": 3}
+LEVELS = {"10": 1, "down10": 1, "20": 2, "limit_up": 3}
 MAX_ITEMS = 180
 MAX_LOOKUPS = 4
 TICKER = re.compile(r"[0-9A-Z]{6}")
@@ -73,7 +73,7 @@ def stock_rank_candidates(raw, snapshot):
         by_rank[pos] = (ticker, str(row.get("stk_nm") or "").strip(), price(row.get("past_curr_prc")))
     for item in snapshot["items"]:
         values = by_rank.get(item["rank"])
-        if values and values[1] == item["name"] and item["change_pct"] >= 10:
+        if values and values[1] == item["name"] and abs(item["change_pct"]) >= 10:
             yield item, values[0], values[2]
 
 
@@ -166,8 +166,9 @@ class SurgePublisher:
                 newly_listed += 1
                 continue
 
-            stage = "10"
-            level = int(change)
+            stage = "10" if change > 0 else "down10"
+            move = "급등" if change > 0 else "급락"
+            level = int(abs(change))
             subject = name + ("이" if has_final_consonant(name) else "가")
             added.append({
                 "id": f"kr-popular-surge-{day.isoformat()}-{ticker}-{stage}",
@@ -176,8 +177,8 @@ class SurgePublisher:
                 "rank": item["rank"],
                 "stage": stage,
                 "change_pct": change,
-                "lines": [f"{subject} {level}% 이상 급등했다."],
-                "keyword": f"{level}% 이상 급등",
+                "lines": [f"{subject} {level}% 이상 {move}했다."],
+                "keyword": f"{level}% 이상 {move}",
                 "format_version": 2,
                 "published_at": now.isoformat(timespec="seconds"),
                 "rank_as_of": mark.isoformat(timespec="seconds"),

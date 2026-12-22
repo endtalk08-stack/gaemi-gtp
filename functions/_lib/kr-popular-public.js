@@ -135,7 +135,7 @@ export async function readKrPopularIntraday(env, now = Date.now()) {
 }
 
 const SURGE_KEY = 'news/stocks/kr/POPULARSURGE.json';
-const SURGE_STAGE = new Set(['10']);
+const SURGE_STAGE = new Set(['10','down10']);
 const KST_STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?\+09:00$/;
 
 export async function readKrPopularSurges(env, now = Date.now()) {
@@ -150,7 +150,7 @@ export async function readKrPopularSurges(env, now = Date.now()) {
     return data.items.slice(0, 180).flatMap(row => {
       if (!row || row.format_version !== 2 || typeof row.ticker !== 'string' || !/^[0-9][A-Z0-9]{5}$/.test(row.ticker) ||
           !SURGE_STAGE.has(row.stage) || !Number.isInteger(row.rank) || row.rank < 1 || row.rank > 20 ||
-          !Number.isFinite(row.change_pct) || row.change_pct < 10 ||
+          !Number.isFinite(row.change_pct) || (row.stage === 'down10' ? row.change_pct > -10 : row.change_pct < 10) ||
           typeof row.stock_name !== 'string' || !row.stock_name.trim() || row.stock_name.length > 80 ||
           typeof row.keyword !== 'string' || !row.keyword.trim() || row.keyword.length > 100 ||
           !Array.isArray(row.lines) || row.lines.length < 1 || row.lines.length > 2 ||
@@ -164,7 +164,7 @@ export async function readKrPopularSurges(env, now = Date.now()) {
       if (!Number.isFinite(published) || !Number.isFinite(captured) || published - captured > 180000 ||
           captured > published + 30000 || published > now || now - published >= 86400000) return [];
       const name = row.stock_name.trim(), keyword = row.keyword.trim();
-      const expectedKeyword = Math.floor(row.change_pct) + '% 이상 급등';
+      const expectedKeyword = Math.floor(Math.abs(row.change_pct)) + (row.stage === 'down10' ? '% 이상 급락' : '% 이상 급등');
       if (keyword !== expectedKeyword) return [];
       seen.add(row.id);
       const meta = companyMetadata(name, registry);
