@@ -413,7 +413,7 @@
   const isKrPopularSurge = item => item?.source === '개미지티피' && item?.article_format === 'kr_popular_surge';
   const isUsPopularSurge = item => item?.source === '개미지티피' && item?.article_format === 'us_popular_surge';
   const isPopularSurge = item => isKrPopularSurge(item) || isUsPopularSurge(item);
-  const isKrPopularArticle = item => item?.article_format === 'kr_popular_published_summary' || isPopularSurge(item);
+  const isKrPopularArticle = item => item?.article_format === 'kr_popular_published_summary' || item?.article_format === 'us_popular_close' || isPopularSurge(item);
   function prepareOwnFlash(item) {
     if (!item || item.source !== '개미지티피' || item.ai?.alpaca || isKrPopularArticle(item)) return item;
     const summary = String(item.summary || '').trim();
@@ -1806,7 +1806,8 @@
       ${item.tickers?.length ? `<section class="gnw-detail-section"><h4>관련 종목</h4><div class="gnw-stock-list">${stockRows}</div></section>` : ''}
       ${item.markets?.length ? `<section class="gnw-detail-section"><h4>관련 시장</h4><div class="gnw-stock-list">${marketRows}</div></section>` : ''}
       ${item.industries?.length ? `<section class="gnw-detail-section"><h4>관련 산업·테마</h4><div class="gnw-chips">${chips(item.industries)}</div></section>` : ''}
-      ${item.url ? `<a class="gnw-source-link" href="${escape(item.url)}" target="_blank" rel="noopener noreferrer">기사 원문 ↗</a>` : ''}
+      ${item.article_format === 'us_popular_close' && item.related_members?.length ? `<section class="gnw-detail-section"><h4>관련 구성종목</h4><div class="gnw-chips">${chips(item.related_members.map(m=>m.name))}</div></section>` : ''}
+      ${item.article_format === 'us_popular_close' && item.source_articles?.length ? item.source_articles.filter(r=>/^https?:\/\//.test(r.url)).map(r=>`<a class="gnw-source-link" href="${escape(r.url)}" target="_blank" rel="noopener noreferrer">${escape(r.title)} ↗</a>`).join('<br>') : item.url ? `<a class="gnw-source-link" href="${escape(item.url)}" target="_blank" rel="noopener noreferrer">기사 원문 ↗</a>` : ''}
     `;
   }
   function render() {
