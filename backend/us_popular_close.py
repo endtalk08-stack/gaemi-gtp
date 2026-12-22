@@ -11,7 +11,7 @@ import urllib.request
 import urllib.error
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from backend.kr_popular_full10_test import KST, MODEL, PROMPT, clean, stamp, sources, storage_environment
+from backend.kr_popular_full10_test import KST, MODEL, PROMPT, clean, stamp, sources, storage_environment, private_upload
 from backend.us_news_shared import news_item, merge_news, read_r2_json, upload_json, us_trading_day
 from backend.us_popular_surge import profiles, session_day
 from backend.broadcast_us_popular import OBJECT_KEY as RANK_KEY
@@ -76,6 +76,24 @@ def call(context,day,etf):
         raw=json.load(r)
     if raw["choices"][0].get("finish_reason")!="stop":return None,(raw.get("usage") or {}).get("total_tokens",0)
     return json.loads(raw["choices"][0]["message"]["content"]),(raw.get("usage") or {}).get("total_tokens",0)
+def save_private_report(report,key,write=private_upload):
+    # The established private uploader has its own 64 KiB limit. Preserve full input
+    # evidence in per-rank private objects if the daily manifest exceeds it.
+    if len(json.dumps(report,ensure_ascii=False,separators=(",",":")).encode("utf-8"))<=65000:
+        write(report,key)
+        return
+    compact=[]
+    for row in report["rows"]:
+        source_rows=row.get("input_sources")
+        mini=dict(row)
+        if source_rows:
+            row_key=key.removesuffix(".json")+"-rank-"+str(row["rank"])+".json"
+            write({"row":row},row_key)
+            mini.pop("input_sources",None)
+            mini["input_sources_stored"]=True
+        compact.append(mini)
+    write({**report,"rows":compact},key)
+
 def run(now):
     from backend.services.news_feed import fetch_stock_news
     from backend.services.news_detail import read_selected_article_details
@@ -91,7 +109,7 @@ def run(now):
     report={"mode":"us_popular_close","session_date":day,"rank_as_of":observed.isoformat(),"started_at":now.isoformat(),"model":MODEL,"calls":0,"total_tokens":0,"completed":False,"rows":[{"rank":x["rank"],"ticker":x["symbol"],"name":(x["symbol"] if x["symbol"] in etfs else (known.get(x["symbol"]) or {}).get("name") or x["name"]),"change_pct":x["change_pct"],"status":"waiting"} for x in rows]}
     def save():
         report["updated_at"]=dt.datetime.now(KST).isoformat()
-        upload_json(report,key)
+        save_private_report(report,key)
     save()
     cache={}; body_cache={}; market_cache={}
     def collect(sym,name):
