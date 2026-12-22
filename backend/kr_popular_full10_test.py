@@ -257,7 +257,7 @@ def call_groq(stock, articles, *, keyword_only=False, summary_previous=None):
         "remaining_requests":int(remaining) if remaining.isdecimal() else None}
 
 
-def run(data, now, collect, groq=call_groq, *, enrich=lambda rows: rows, save=lambda data: None, pinned=None, summary_slot=None, earlier=None):
+def run(data, now, collect, groq=call_groq, *, enrich=lambda rows: rows, save=lambda data: None, pinned=None, summary_slot=None, earlier=None, publish_row=None):
     observed, ranked = pinned if pinned is not None else rank10(data, now)
     rows = [{"rank":stock["rank"],"name":stock["name"],"direction":stock["direction"],"status":"waiting"} for stock in ranked]
     calls, previous, stopped = 0, None, None
@@ -308,7 +308,7 @@ def run(data, now, collect, groq=call_groq, *, enrich=lambda rows: rows, save=la
                 continue
             row["input_sources"] = links(papers)
         if previous is not None:
-            left = 45-(time.monotonic()-previous)
+            left = (300 if summary_slot else 45)-(time.monotonic()-previous)
             if left > 0:
                 row["status"] = "waiting_for_test_spacing"
                 checkpoint()
@@ -337,7 +337,12 @@ def run(data, now, collect, groq=call_groq, *, enrich=lambda rows: rows, save=la
             row["status"] = msg if msg in ("groq_http_429","groq_http_401","groq_http_403","groq_incomplete","groq_key_missing") else "model_error_"+type(exc).__name__
             if row["status"] in ("groq_http_429","groq_http_401","groq_http_403","groq_key_missing"):
                 stopped = row["status"]
-        checkpoint()
+        report = checkpoint()
+        if summary_slot and row['status'] == 'raw_response' and publish_row is not None:
+            publish_row(report, row['rank'])
+        # Count the five minutes from completion, not from the start of the previous AI request.
+        if summary_slot:
+            previous = time.monotonic()
     return checkpoint(done=True)
 
 
@@ -391,10 +396,10 @@ def private_upload(report, object_key=PREVIEW_KEY):
         raise RuntimeError("preview_write_failed")
 
 
-def publish_intraday(report, read, save):
-    # Never publish partial drafts, skipped rows, model prompts, private matches
-    # or token accounting. Keep the exact two approved-shape sentences.
-    if report.get("completed") is not True or report.get("mode") != "private_admin_popular_summary":
+def publish_intraday(report, read, save, *, only_rank=None):
+    # One fully validated row may publish while other ranks are still waiting.
+    # Never publish drafts, skipped rows, model prompts, private matches or token accounting.
+    if (only_rank is None and report.get('completed') is not True) or report.get("mode") != "private_admin_popular_summary":
         return 0
     started = stamp(report.get("started_at"))
     published = stamp(report.get("updated_at"))
@@ -403,6 +408,8 @@ def publish_intraday(report, read, save):
         return 0
     items = []
     for row in report.get("rows",[]):
+        if only_rank is not None and row.get("rank") != only_rank:
+            continue
         reply = row.get("reply")
         if row.get("status") != "raw_response" or not isinstance(reply,dict) or reply.get("kind") != "news":
             continue
@@ -497,9 +504,12 @@ def main():
             except Exception:
                 pass
             return papers
+        published = 0
+        def publish_row(report, rank):
+            nonlocal published
+            published += publish_intraday(report,read_r2_json,private_upload,only_rank=rank)
         out = run(data, now, collect, enrich=enrich, save=lambda report: private_upload(report, key),
-                  pinned=pinned, summary_slot=slot, earlier=earlier)
-        published = publish_intraday(out,read_r2_json,private_upload) if slot else 0
+                  pinned=pinned, summary_slot=slot, earlier=earlier, publish_row=publish_row if slot else None)
         summary = {"stored":True,"rank_as_of":out["rank_as_of"],"calls":out["calls"],"completed":out["completed"],"published":published,"slot":slot or "close"}
     except Exception as exc:
         summary = {"stored":False,"error":type(exc).__name__}
