@@ -30,6 +30,13 @@ test('pilot UI appears only on the editorial screen',()=>{
 });
 
 import { krPopularPublished, readKrPopularIntraday, readKrPopularSurges } from '../functions/_lib/kr-popular-public.js';
+import { krPopularCompanyMetadata } from '../functions/_lib/kr-popular-company-profiles.js';
+test('new company profiles add introductions without adding tags or guessing the ambiguous Hancom',()=>{
+  assert.ok(krPopularCompanyMetadata('데스틴파워').company_profiles['273940']);
+  assert.ok(krPopularCompanyMetadata('두산에너빌리티').company_profiles['034020']);
+  assert.equal(krPopularCompanyMetadata('데스틴파워').related_themes,undefined);
+  assert.deepEqual(krPopularCompanyMetadata('한컴'),{});
+});
 test('public popularity batch has only reviewed article fields, source links and 24h expiry',()=>{
   const at=Date.parse('2026-12-21T18:00:00+09:00');
   assert.equal(krPopularPublished(at-86400000).length,0);
@@ -88,7 +95,7 @@ test('separate intraday sessions keep close report unchanged and reject wrong sl
 test('public feed shows only projected scheduled domestic summaries',async()=>{
  const now=Date.parse('2026-12-22T11:05:00+09:00');
  const good={id:'kr-popular-intraday-2026-12-22-11-2',stock_name:'현대차',keyword:'정비 서비스 확대',lines:['첫 문장.','둘째 문장.'],published_at:'2026-12-22T11:02:00+09:00',url:'https://example.com/story',reply:{do_not_expose:true}};
- const blob={ok:true,publication_enabled:true,mode:'kr_popular_intraday_public',items:[good,{...good,id:'kr-popular-intraday-2026-12-22-13-1',published_at:'2026-12-22T13:02:00+09:00'},{...good,id:'kr-popular-intraday-2026-12-22-11-4',url:'javascript:alert(1)'},{...good,id:'kr-popular-intraday-2026-12-21-09-3',published_at:'2026-12-21T09:05:00+09:00'}]};
+ const blob={ok:true,publication_enabled:true,mode:'kr_popular_intraday_public',items:[good,{...good,id:'kr-popular-intraday-2026-12-22-09-4'},{...good,id:'kr-popular-intraday-2026-12-22-11-1'},{...good,id:'kr-popular-intraday-2026-12-22-13-1',published_at:'2026-12-22T13:02:00+09:00'},{...good,id:'kr-popular-intraday-2026-12-22-11-4',url:'javascript:alert(1)'},{...good,id:'kr-popular-intraday-2026-12-21-09-3',published_at:'2026-12-21T09:05:00+09:00'}]};
  let reads=0;
  const env={DATA_R2:{get:async key=>{assert.equal(key,'news/stocks/kr/POPULAROWN.json');reads++;return {size:400,json:async()=>blob};}}};
  const rows=await readKrPopularIntraday(env,now);
