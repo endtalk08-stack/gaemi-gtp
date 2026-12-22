@@ -751,7 +751,7 @@
     MYND: '마인드 AI', DXLG: '데스티네이션 XL 그룹', CSBR: '챔피언스 온콜로지', SHEL: '쉘'
   });
   function broadcastCaption(item) {
-    if (isUsPopularSurge(item)) {
+    if (isUsPopularSurge(item) || item?.article_format === 'us_popular_close') {
       const name = cleanCaptionText(item.stock_name);
       const keyword = cleanCaptionText(item.keyword);
       return name && keyword ? (keyword === name || keyword.startsWith(name + ' ') ? keyword : name + ' ' + keyword) : '';
