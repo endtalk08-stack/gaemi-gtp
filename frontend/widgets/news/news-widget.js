@@ -87,10 +87,11 @@
   const categoryLabel = category => category === '속보' ? '외신' : category;
   const tabLabel = category => category === '업종' ? '섹터' : categoryLabel(category);
   const IS_EDITORIAL = /^\/editorial(?:\.html)?\/?$/.test(window.location.pathname);
+  const IS_BROADCAST_PAGE = !IS_EDITORIAL && window.GaemiGTPPageMode === 'broadcast';
   const VOICE_PREFS_KEY = IS_EDITORIAL ? 'gaemiGTP_editorial_anchor_voices_v1' : 'gaemiGTP_news_anchor_voices_v1';
   const EDITORIAL_MODE_KEY = 'gaemiGTP_editorial_read_mode_v1';
   const playMode = () => {
-    if (!IS_EDITORIAL) return 'live';
+    if (!IS_EDITORIAL) return IS_BROADCAST_PAGE ? 'repeat' : 'live';
     try {
       const saved=localStorage.getItem(EDITORIAL_MODE_KEY);
       if (saved === 'live' || saved === 'repeat') return saved;
@@ -167,8 +168,9 @@
           <span>낭독 방식</span>
           <select class="gnw-broadcast-select" data-gnw-mode aria-label="낭독 방식" ${locked ? 'disabled' : ''}>
             ${IS_EDITORIAL ? '<option value="single">한 건 읽기</option>' : ''}
+            ${IS_BROADCAST_PAGE ? `<option value="repeat" ${broadcast.mode === 'repeat' ? 'selected' : ''}>재방송</option>` : ''}
             <option value="live" ${broadcast.mode === 'live' ? 'selected' : ''}>생방송</option>
-            <option value="repeat" ${broadcast.mode === 'repeat' ? 'selected' : ''}>재방송</option>
+            ${IS_BROADCAST_PAGE ? '' : `<option value="repeat" ${broadcast.mode === 'repeat' ? 'selected' : ''}>재방송</option>`}
           </select>
         </label>
         <div class="gnw-broadcast-category-title">분류별 앵커 목소리</div>
