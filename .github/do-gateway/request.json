@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"deploy","path":"backend/us_popular_close_backfill_20261223.py","target":"backend/us_popular_close_backfill_20261223.py"}
