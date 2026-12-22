@@ -91,7 +91,9 @@ def fetch(*, api_key=None, opener=urllib.request.urlopen):
     api_key = (api_key or os.environ.get("TRADINGVIEW_API_KEY", "")).strip()
     if not api_key:
         raise RuntimeError("tradingview_key_missing")
-    query = urllib.parse.urlencode({"lang": "ko", "market_country": "US"})
+    from backend.us_stock_news_scope import TRADINGVIEW_NEWS_SYMBOLS
+    query = urllib.parse.urlencode({"lang": "ko", "market_country": "US",
+                                   "symbol": ",".join(TRADINGVIEW_NEWS_SYMBOLS)})
     request = urllib.request.Request(API + "?" + query, headers={
         "Authorization": "Bearer " + api_key, "User-Agent": "gaemiGTP-news/1.0"})
     with opener(request, timeout=30) as response:
@@ -281,7 +283,7 @@ def build(item):
     }
 
 
-def new_items(items, state, now):
+def new_items(items, state, now, *, allowed_symbols=None):
     """Rows for analyst items not seen before. The first run only takes recent ones."""
     seen = state.get("analyst_seen") if isinstance(state.get("analyst_seen"), list) else None
     first = seen is None
@@ -289,6 +291,10 @@ def new_items(items, state, now):
     known = set(seen)
     out = []
     for item in items:
+        if allowed_symbols is not None:
+            from backend.us_stock_news_scope import canonical_news_symbol
+            if canonical_news_symbol(_ticker(item)) not in allowed_symbols:
+                continue
         key = str(item.get("id") or "")
         if not key or key in known:
             continue
