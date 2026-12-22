@@ -202,7 +202,7 @@ def main(once=False):
                 else:
                     upload_after_hours_rank(data)
                 last_stamp = data["rank_as_of"]
-                if regular_session(now) and worker is not None and (in_flight is None or in_flight.done()):
+                if worker is not None and (in_flight is None or in_flight.done()):
                     if in_flight is not None:
                         try:
                             result = in_flight.result()
