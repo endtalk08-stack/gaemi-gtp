@@ -2,7 +2,7 @@
 import datetime as dt
 import sys
 sys.path.insert(0,"/opt/gaemigtp-news/app")
-from backend.us_popular_close import project,select_rank,same_grade_fix,start_window,KST,PUBLIC_KEY,storage_environment
+from backend.us_popular_close import project,select_rank,same_grade_fix,start_window,KST,PUBLIC_KEY,storage_environment,optional,save_private_report
 from backend.us_news_shared import read_r2_json,upload_json
 storage_environment()
 data=read_r2_json("private/broadcast-popular/us-why-spy-rating-20261223-test.json")
@@ -20,6 +20,10 @@ assert start_window(dt.datetime.fromisoformat("2026-06-23T05:03:00+09:00"))
 assert not start_window(dt.datetime.fromisoformat("2026-12-23T07:03:00+09:00"))
 out={"ok":True,"article":article,"checked_at":dt.datetime.now(KST).isoformat()}
 key="private/broadcast-popular/us-close-deploy-smoke-20261223.json"
-upload_json(out,key)
+save_private_report(out,key)
 assert read_r2_json(key)==out
+# This is an explicitly authorized empty production feed initialization, only on first install.
+if optional(PUBLIC_KEY) is None:
+    upload_json({'ok':True,'publication_enabled':True,'items':[]},PUBLIC_KEY)
+assert read_r2_json(PUBLIC_KEY).get('publication_enabled') is True
 print("US_POPULAR_CLOSE_SMOKE_OK",flush=True)
