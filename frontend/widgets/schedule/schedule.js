@@ -61,6 +61,18 @@
       return '<div class="gsc-row gsc-row--event"><span class="gsc-time">' + time + '</span>'
         + '<span class="gsc-name" title="' + esc(detail) + '">' + esc(title) + '</span></div>';
     }
+    if (Array.isArray(item.periods) && item.periods.length === 2 &&
+        item.periods[0]?.period === '전월비' && item.periods[1]?.period === '전년비') {
+      const readings = item.periods.map((p,index) => {
+        const released = p.actual != null && p.actual !== '';
+        const name = index === 0 ? '<span class="gsc-period-title">' + esc(item.title) + '</span>' : '';
+        return '<span class="gsc-name gsc-period-name" title="' + esc(item.title + ' ' + p.period) + '">'
+          + name + '<span class="gsc-period-label">' + esc(p.period) + '</span></span>'
+          + cell(released ? p.actual : '', ' gsc-cell--actual' + (released ? tone(p.actual, p.forecast) : ''))
+          + cell(p.forecast) + cell(p.previous,' gsc-period-last');
+      }).join('');
+      return '<div class="gsc-row gsc-row--periods"><span class="gsc-time">' + time + '</span>' + readings + '</div>';
+    }
     let actual = item.actual, forecast = item.forecast, previous = item.previous;
     let sessionLabel = '';
     if (item.kind === 'earnings') {
