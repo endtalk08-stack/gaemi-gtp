@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/kr_popular_full10_test.py","target":"backend/kr_popular_full10_test.py"}
+{"operation":"run","path":"ops/do-gateway/publish_verified_close_20261222.py","request_id":"publish-close-20261222-1631","timeout":60}
