@@ -495,7 +495,7 @@ body.gaemi-widget-dragging .central-widget-card--tv-chart iframe { pointer-event
 }
 
 /* The QQQ reason is included in the market keyword rotation when it is active. */
-[data-central-widget-id="qqq"]:has(> [data-market-tags="rotating"]) > [data-qqq-reason] {
+[data-central-widget-id="qqq"]:has(> :is([data-market-tags="rotating"], [data-market-tags="latest"])) > [data-qqq-reason] {
   display: none;
 }
 .central-widget-card__market-tags a.ai-stock-keyword-text {
