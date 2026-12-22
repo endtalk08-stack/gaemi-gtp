@@ -2,6 +2,21 @@
 (function () {
   'use strict';
   const MAX_AGE_MS = 24 * 3600 * 1000;
+  // Only the broadcast view switches from rotation to the most recent related news.
+  const latestOnly = () => document.documentElement.hasAttribute('data-broadcast-market-layout');
+  function latestTag(entries, now = Date.now()) {
+    return entries.filter(entry => {
+      const time = Date.parse(entry.at);
+      return Number.isFinite(time) && time <= now && now - time < MAX_AGE_MS;
+    }).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 1);
+  }
+  function withQqqReason(card, tags) {
+    const reason = card.querySelector('[data-qqq-reason]:not([hidden])');
+    const tag = reason?.textContent.trim();
+    const at = reason?.dataset.publishedAt;
+    const href = reason?.getAttribute('href');
+    return tag && at && href ? [...tags, { tag, at, href }] : tags;
+  }
   // Use the related markets already saved on each own-news row; do not infer from keyword text.
   const MARKET_CARDS = {
     '나스닥100': ['qqq'],
@@ -111,6 +126,15 @@
   const MARQUEE_SPEED = 40; // px per second
   const GOLD_CARD = '.central-widget-card--kospi[data-central-widget-id="gold"]';
   function fitTag(text) {
+    if (latestOnly()) {
+      // The fixed broadcast keyword neither rotates nor crawls horizontally.
+      for (const node of [text, text.querySelector(':scope > .market-tag-marquee-inner')].filter(Boolean)) {
+        node.classList.remove('is-marquee', 'is-marquee-inner');
+        node.style.removeProperty('--market-tag-shift');
+        node.style.removeProperty('--market-tag-time');
+      }
+      return;
+    }
     const pc = window.matchMedia?.(PC_QUERY)?.matches === true;
     if (!text.closest(GOLD_CARD)) {
       const indent = text.classList.contains('is-marquee') ? parseFloat(getComputedStyle(text).textIndent) || 0 : 0;
@@ -186,7 +210,8 @@
       const id = card.dataset.centralWidgetId;
       let line = card.querySelector('[data-market-tags]');
       const tags = [...(macro[id] || []), ...(remarks[id] || []), ...(ai[id] || [])];
-      if (!tags.length) { line?.remove(); return; }
+      const latest = latestOnly();
+      if (latest ? !latestTag(withQqqReason(card, tags)).length : !tags.length) { line?.remove(); return; }
       if (!line) {
         line = document.createElement('div');
         line.className = 'central-widget-card__market-tags';
@@ -195,22 +220,20 @@
       // One tag at a time, rolling like the 거래대금 keywords (owner 2026-12-05).
       const loader = window.GaemiGTPUsNewsAi;
       if (loader?.renderRotating) {
-        line.dataset.marketTags = 'rotating';
-        if (!line.gaemiTags || line.gaemiTagsKey !== JSON.stringify(tags)) {
-          line.gaemiTagsKey = JSON.stringify(tags);
+        line.dataset.marketTags = latest ? 'latest' : 'rotating';
+        const key = JSON.stringify([latest, tags]);
+        if (!line.gaemiTags || line.gaemiTagsKey !== key) {
+          line.gaemiTagsKey = key;
           line.gaemiTags = () => {
-            const reason = card.querySelector('[data-qqq-reason]:not([hidden])');
-            const tag = reason?.textContent.trim();
-            const at = reason?.dataset.publishedAt;
-            const href = reason?.getAttribute('href');
-            return tag && at && href ? [...tags, { tag, at, href }] : tags;
+            const linked = withQqqReason(card, tags);
+            return latest ? latestTag(linked) : linked;
           };
         }
         loader.renderRotating(line, line.gaemiTags);
         watchTags(line);
       } else {
-        line.dataset.marketTags = '';
-        const text = tags.map(entry => entry.tag).join(' · ');
+        line.dataset.marketTags = latest ? 'latest' : '';
+        const text = (latest ? latestTag(withQqqReason(card, tags)) : tags).map(entry => entry.tag).join(' · ');
         if (line.textContent !== text) line.textContent = text;
         line.title = text;
       }
@@ -231,6 +254,14 @@
   }
 
   window.addEventListener('gaemi:widget-change', () => { paint(); void refresh(); });
+  window.addEventListener('gaemi:us-news-ai', () => {
+    if (!latestOnly()) return;
+    const rows = window.GaemiGTPUsMacroNews?.rows?.();
+    if (!Array.isArray(rows)) return;
+    macro = tagsByCard(rows);
+    remarks = remarksByCard(rows);
+    paint();
+  });
   document.addEventListener('DOMContentLoaded', refresh);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
   window.setInterval(() => { if (!document.hidden) void refresh(); }, 60000);
