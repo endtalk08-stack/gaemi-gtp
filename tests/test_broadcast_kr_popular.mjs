@@ -128,7 +128,7 @@ test('popularity name and issue type inherit trading-value without resizing quot
  const shared=readFileSync('frontend/widgets/trading-value/trading-value.css','utf8');
  const popular=readFileSync('frontend/widgets/kr-popular/kr-popular.css','utf8');
  assert.match(shared,/\.gtv \.market-stock-name\s*\{[^}]*font-size:\s*15px/);
- assert.match(shared,/\.gtv \.market-stock-issue\s*\{[^}]*font-size:\s*14px/);
+ assert.match(shared,/\.gtv \.market-stock-issue\s*\{[^}]*font-size:\s*var\(--gtp-quote-size, 16px\)/);
  assert.doesNotMatch(popular,/\.market-stock-name\s*\{[^}]*font-size:/);
  assert.doesNotMatch(popular,/\.kr-popular__issue\s*\{[^}]*font-size:/);
  assert.match(popular,/\.kr-popular__quote\s*\{[^}]*font-size:\s*clamp\(13px, 4\.25cqi, 21px\)/);

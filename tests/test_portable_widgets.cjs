@@ -1372,6 +1372,13 @@ test('central market news keywords match the shared quote number size', () => {
   assert.match(block, /font-size: var\(--gtp-quote-size, 16px\)/);
   assert.match(block, /line-height: 20px/);
   assert.doesNotMatch(block, /font-size: 14px/);
+  // Both ranking widgets share the issue class, without changing their quote sizes or row layout.
+  const ranks = readFileSync('frontend/widgets/trading-value/trading-value.css', 'utf8');
+  const popular = readFileSync('frontend/widgets/kr-popular/kr-popular.css', 'utf8');
+  const issue = ranks.match(/\.gtv \.market-stock-issue\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(issue, /font-size: var\(--gtp-quote-size, 16px\)/);
+  assert.match(ranks, /\.gtv \.market-stock-issue \{[^}]*line-height: 20px/);
+  assert.doesNotMatch(popular, /\.kr-popular__issue\s*\{[^}]*font-size:/);
 });
 
 test('center market cards stay two per row on PC whatever the card count', () => {
