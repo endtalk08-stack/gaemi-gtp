@@ -47,6 +47,11 @@ class RegistryTests(unittest.TestCase):
             bad={"items":[{**GOOD["items"][0],**change}]}
             self.assertEqual(validate(bad,rows,TX,NOW),{})
     
+    def test_intro_does_not_repeat_exact_company_name(self):
+        rows=[parse_listing(TABLE)['AP위성']]
+        result={'items':[{**GOOD['items'][0],'intro':'AP위성은 위성통신 단말기를 제조하는 기업이다.'}]}
+        self.assertEqual(validate(result, rows, TX, NOW)['211270']['intro'],'위성통신 단말기를 제조하는 기업이다.')
+
     def test_failure_has_no_retry_storm(self):
         rows=parse_listing(TABLE)
         state={}
