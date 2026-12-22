@@ -1858,8 +1858,8 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
                 candidates = us_analyst_news.new_items(
                     (analyst_fetcher or us_analyst_news.fetch)(), state, now, allowed_symbols=analyst_symbols)
                 fresh_analyst = [row for row in candidates if analyst_in_top100(row, analyst_symbols)]
-                print("[us-econ-calendar] analyst_scope candidates=%d accepted=%d" %
-                      (len(candidates), len(fresh_analyst)), flush=True)
+                print("[us-econ-calendar] analyst_scope symbols=%d candidates=%d accepted=%d" %
+                      (len(analyst_symbols), len(candidates), len(fresh_analyst)), flush=True)
                 if fresh_analyst:
                     add_news(state, fresh_analyst, now, upload)
                     changed_news = True
