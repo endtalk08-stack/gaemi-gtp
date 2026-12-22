@@ -142,7 +142,7 @@ test('only AI summaries return to the opt-in feed; price alerts and premarket te
     const story = hidden.find(x => x.id === 'macro:kr-popular-intraday-2026-12-22-09-1');
     assert.equal(story.stock_name,'안랩');
     assert.equal(story.keyword,'수출탑 수상');
-    assert.equal(story.body,'첫 문장.\\n\\n둘째 문장.');
+    assert.equal(story.body,'첫 문장.\n\n둘째 문장.');
   } finally { Date.now=originalNow; }
 });
 
