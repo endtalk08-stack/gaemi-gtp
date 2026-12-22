@@ -739,6 +739,13 @@
     }
     return cleanCaptionText(out);
   }
+  // Alpaca only: verified issuer display names, including brands identical to their ticker.
+  // Never infer a company from the article's headline (which may lead with a different issuer).
+  const ALPACA_CAPTION_NAMES = Object.freeze({
+    ASML: 'ASML', AMD: 'AMD', ARM: 'Arm', SKHY: 'SK하이닉스', TSM: 'TSMC',
+    BABA: '알리바바', ASTS: 'AST 스페이스모바일', GEV: 'GE 버노바', BMNR: '비트마인',
+    MYND: '마인드 AI', DXLG: '데스티네이션 XL 그룹', CSBR: '챔피언스 온콜로지', SHEL: '쉘'
+  });
   function broadcastCaption(item) {
     if (isKrPopularArticle(item)) {
       const symbol = String(item.tickers?.[0] || '').replace(/^\$/, '');
@@ -762,8 +769,9 @@
     const symbol = String(item.tickers?.[0] || item.ai?.symbol || '').replace(/^\$/, '');
     const titleName = item.category === '기술적'
       ? String(item.title || '').match(/^장전 개미 인기종목\s+(.+?)의 일봉\s/)?.[1] : '';
-    const stockName = marketOrIndustry ? '' : captionCompanyName(symbol,
-      relatedStockName(symbol), item.stock_name, item.ai?.name, item.name, titleName);
+    const alpacaName = item.ai?.alpaca ? ALPACA_CAPTION_NAMES[relatedSymbol(symbol)] || '' : '';
+    const stockName = marketOrIndustry ? '' : (captionCompanyName(symbol,
+      relatedStockName(symbol), item.stock_name, item.ai?.name, item.name, titleName) || alpacaName);
     const subject = marketOrIndustry
       ? item.ai?.name || item.markets?.[0] || item.industries?.[0] || ''
       : stockName;
