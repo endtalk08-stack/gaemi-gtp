@@ -136,6 +136,18 @@ def upload_private_rank(data, *, uploader=None, put=None):
 
 def main(once=False):
     from backend.providers.kiwoom_us_quotes import issue_access_token
+    # The once check never publishes an article. In live mode, keep the side job
+    # off the ranking loop and do not queue it if its previous tick is still busy.
+    publisher, worker, in_flight = None, None, None
+    last_surge_state = None
+    if not once:
+        try:
+            from concurrent.futures import ThreadPoolExecutor
+            from backend.kr_popular_surge import make_publisher
+            publisher = make_publisher()
+            worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="kr-surge")
+        except Exception as exc:
+            print("KR_POPULAR_SURGE_INIT=" + type(exc).__name__, flush=True)
     token = None
     token_until = 0
     last_stamp = None
@@ -156,11 +168,23 @@ def main(once=False):
                 token = issue_access_token()
                 token_until = started + 3600 * 8
             phase = 'ranking'
-            data = snapshot(fetch_rank(token), dt.datetime.now(KST))
+            raw = fetch_rank(token)
+            data = snapshot(raw, dt.datetime.now(KST))
             phase = 'storage'
             if data["rank_as_of"] != last_stamp:
                 upload_private_rank(data)
                 last_stamp = data["rank_as_of"]
+                if worker is not None and (in_flight is None or in_flight.done()):
+                    if in_flight is not None:
+                        try:
+                            result = in_flight.result()
+                            key = (result.get("metadata_pending", 0), result.get("reference_errors", 0))
+                            if result["published"] or key != last_surge_state:
+                                print("KR_POPULAR_SURGE=" + json.dumps(result), flush=True)
+                                last_surge_state = key
+                        except Exception as exc:
+                            print("KR_POPULAR_SURGE_ERROR=" + type(exc).__name__, flush=True)
+                    in_flight = worker.submit(publisher.process, raw, data, token)
             state = "KR_POPULAR_READY rows=" + str(len(data["items"]))
         except Exception as exc:
             # Do not emit broker messages, credentials, names, or rates.
