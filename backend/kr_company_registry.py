@@ -227,8 +227,44 @@ def register(rank, listed, tx, seed, state, now, model, save):
     return {"status": "registered", "requested": len(rows), "registered": len(added), "tokens": tokens}
 
 
+def upload_registry(payload, uploader=None, put=None):
+    """Write only this private domestic registry, using the existing signed R2 pattern."""
+    import hashlib
+    if uploader is None:
+        from backend.services import r2_news_uploader as uploader
+    if put is None:
+        import requests
+        put = requests.put
+    account = str(uploader.ACCOUNT_ID)
+    if not re.fullmatch(r"[a-f0-9]{32}", account) or uploader.BUCKET != "gaemigtp-news-data":
+        raise ValueError("registry_storage_bucket")
+    if payload.get("ok") is not True or not isinstance(payload.get("items"), dict):
+        raise ValueError("registry_storage_shape")
+    body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    if len(body) > 2_000_000:
+        raise ValueError("registry_storage_size")
+    digest = hashlib.sha256(body).hexdigest()
+    timestamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    day = timestamp[:8]
+    uri = f"/{uploader.BUCKET}/{REGISTRY_KEY}"
+    host = f"{account}.r2.cloudflarestorage.com"
+    headers = {"content-type":"application/json","host":host,"x-amz-content-sha256":digest,"x-amz-date":timestamp}
+    signed = ";".join(headers)
+    canonical = "\n".join(("PUT",uri,"","".join(f"{k}:{v}\n" for k,v in headers.items()),signed,digest))
+    scope = f"{day}/auto/s3/aws4_request"
+    message = "\n".join(("AWS4-HMAC-SHA256",timestamp,scope,hashlib.sha256(canonical.encode()).hexdigest()))
+    signing = ("AWS4" + os.environ["R2_SECRET_ACCESS_KEY"]).encode()
+    for part in (day,"auto","s3","aws4_request"):
+        signing = uploader._sign(signing,part)
+    signature = uploader._sign(signing,message).hex()
+    headers["Authorization"] = f"AWS4-HMAC-SHA256 Credential={os.environ['R2_ACCESS_KEY_ID']}/{scope}, SignedHeaders={signed}, Signature={signature}"
+    response = put(f"https://{host}{uri}",data=body,headers=headers,allow_redirects=False,timeout=10)
+    if not 200 <= response.status_code < 300:
+        raise RuntimeError("registry_r2_http_" + str(response.status_code))
+
+
 def main():
-    from backend.us_news_shared import read_r2_json, upload_json
+    from backend.us_news_shared import read_r2_json
     now = dt.datetime.now(KST)
     tx, seed = taxonomy()
     rank = read_r2_json(RANK_KEY)
@@ -253,7 +289,7 @@ def main():
         print("KR_COMPANY_REGISTRY=daily_cap", flush=True)
         return 0
     result = register(rank, listing(now), tx, seed, state, now, request_model,
-                      lambda data: upload_json(data, REGISTRY_KEY))
+                      upload_registry)
     print("KR_COMPANY_REGISTRY=" + json.dumps(result), flush=True)
     return 0
 
@@ -264,5 +300,5 @@ if __name__ == "__main__":
         sys.exit(main())
     except Exception as exc:
         msg = str(exc)
-        print("KR_COMPANY_REGISTRY_ERROR=" + (msg if re.fullmatch(r"groq_http_\d{3}|groq_key_missing|groq_incomplete", msg) else type(exc).__name__), flush=True)
+        print("KR_COMPANY_REGISTRY_ERROR=" + (msg if re.fullmatch(r"groq_http_\d{3}|groq_key_missing|groq_incomplete|registry_r2_http_\d{3}|registry_storage_[a-z_]+|krx_listing_[a-z_]+", msg) else type(exc).__name__), flush=True)
         sys.exit(1)
