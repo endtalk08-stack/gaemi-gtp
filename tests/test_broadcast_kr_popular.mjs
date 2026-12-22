@@ -15,6 +15,7 @@ test('owner gets twenty whitelisted fields, stale after three minutes, never pri
   const time=Date.parse('2026-12-21T00:30:00Z');
   const items=Array.from({length:20},(_,i)=>({rank:i+1,name:'Test '+i,price:123,change_pct:i-3}));
   const env={DATA_R2:{get:async key=>{
+    if (key.endsWith('kr-company-profiles.json')) return null;
     assert.equal(key,'private/broadcast-popular/kr.json');
     return {size:1000,json:async()=>({ok:true,market:'kr',window:'1m',rank_as_of:new Date(time).toISOString(),items})};
   }}};
@@ -165,7 +166,7 @@ test('broadcast reads newer evening ranks without overwriting closing snapshot a
   baseTime=next;reads=[];
   const morning=await read(next+30000);
   assert.equal(morning.rank_as_of,new Date(next).toISOString());
-  assert.deepEqual(reads,['private/broadcast-popular/kr.json']);
+  assert.deepEqual(reads,['private/broadcast-popular/kr.json','private/broadcast-popular/kr-company-profiles.json']);
   baseTime=close;lateTime=late+86400000;
   assert.equal((await read(late+30000)).rank_as_of,new Date(close).toISOString());
 });
