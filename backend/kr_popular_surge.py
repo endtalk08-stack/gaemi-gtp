@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 KST = ZoneInfo("Asia/Seoul")
 PUBLIC_KEY = "news/stocks/kr/POPULARSURGE.json"
 LEVELS = {"10": 1, "20": 2, "limit_up": 3}
-KEYWORDS = {"10": "10% 급등", "20": "20% 급등", "limit_up": "상한가"}
+KEYWORD = "10% 이상 급등"
 MAX_ITEMS = 180
 MAX_LOOKUPS = 4
 TICKER = re.compile(r"[0-9A-Z]{6}")
@@ -147,7 +147,7 @@ class SurgePublisher:
         for item, ticker, ranked_price in candidates:
             done = stages.get(ticker, 0)
             change = item["change_pct"]
-            if done >= (3 if change >= 20 else 1) or len(old) + len(added) >= MAX_ITEMS:
+            if done >= 1 or len(old) + len(added) >= MAX_ITEMS:
                 continue
             name = item["name"]
             if ticker not in self.listings:
@@ -167,27 +167,7 @@ class SurgePublisher:
                 newly_listed += 1
                 continue
 
-            stage = "20" if change >= 20 else "10"
-            # Check the official ceiling; do not infer a limit-up just from percentage.
-            if change >= 20:
-                if not ranked_price:
-                    continue
-                if ticker not in self.ceilings:
-                    quote = get("ka10001", ticker)
-                    if quote:
-                        ceiling = price(quote.get("upl_pric"))
-                        if ceiling and str(quote.get("stk_cd") or "").strip() == ticker:
-                            self.ceilings[ticker] = ceiling
-                        else:
-                            self.retry_after[("ka10001", ticker)] = now + timedelta(minutes=3)
-                if ticker not in self.ceilings:
-                    continue
-                if self.ceilings[ticker] == ranked_price:
-                    stage = "limit_up"
-            if LEVELS[stage] <= done:
-                continue
-
-            move = f"{change:.2f}% 급등했다" if stage != "limit_up" else f"{change:.2f}% 올라 상한가에 닿았다"
+            stage = "10"
             subject = name + ("이" if has_final_consonant(name) else "가")
             added.append({
                 "id": f"kr-popular-surge-{day.isoformat()}-{ticker}-{stage}",
@@ -196,8 +176,9 @@ class SurgePublisher:
                 "rank": item["rank"],
                 "stage": stage,
                 "change_pct": change,
-                "lines": [f"국내 인기순위 {item['rank']}위 {subject} 기준가 대비 {move}."],
-                "keyword": name + " " + KEYWORDS[stage],
+                "lines": [f"{subject} 10% 이상 급등했다."],
+                "keyword": KEYWORD,
+                "format_version": 2,
                 "published_at": now.isoformat(timespec="seconds"),
                 "rank_as_of": mark.isoformat(timespec="seconds"),
             })
