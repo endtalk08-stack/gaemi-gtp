@@ -1,6 +1,8 @@
 // Verified Korean issuer business profiles; stored once by ticker and reused, not appended to article copy.
 // Source URL is retained for maintenance, not emitted as a replacement for the original article link.
 const profiles = [
+  ["273940", "데스틴파워", "", [], "에너지저장장치(ESS)용 전력변환장치와 연료전지 인버터를 개발·제조하는 기업이다.", "https://www.destinpower.com/products"],
+  ["034020", "두산에너빌리티", "", [], "원자력과 화력발전소의 핵심 발전 설비를 제작하고 발전소 건설 및 정비 사업을 하는 기업이다.", "https://www.doosanenerbility.com/kr/business/plant_epc"],
   [
     "054920",
     "한컴위드",
@@ -114,5 +116,5 @@ export function krPopularCompanyMetadata(name) {
   const row = byName.get(name);
   if (!row) return {};
   const [code, , sector, themes, intro] = row;
-  return {tickers:[code], company_profiles:{[code]:intro}, related_sectors:[sector], related_themes:[...themes]};
+  return {tickers:[code], company_profiles:{[code]:intro}, ...(sector ? {related_sectors:[sector]} : {}), ...(themes.length ? {related_themes:[...themes]} : {})};
 }
