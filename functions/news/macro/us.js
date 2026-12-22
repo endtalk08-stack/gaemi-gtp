@@ -276,6 +276,8 @@ function stockTaxonomyTags(raw) {
 function cleanItem(raw, names, alpaca = false) {
   if (statisticalPost(raw) || isExcludedFinancialJuiceNews(raw)) return null;
   const own = raw?.source === OWN_SOURCE;
+  // Owner also stopped the stock-popularity premarket technical-signal articles.
+  if (own && (raw?.article_format === 'ta_premarket' || (raw?.category === '기술적' && /^장전 개미 인기종목\s/.test(raw?.title || '')))) return null;
   // Fed's title-free two-sentence summary is passed through the existing title field
   // only for compatibility with the current news widget; the UI renders it body-only.
   const fedBodyOnly = own && raw?.category === '연준'
