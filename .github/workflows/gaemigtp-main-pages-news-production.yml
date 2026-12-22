@@ -86,6 +86,7 @@ jobs:
           node --check functions/news/macro/us.js
           node --check functions/news/sectors/us.js
           python -m py_compile backend/us_macro_news.py backend/kis_night_futures_feed.py backend/kiwoom_us_top20_api.py
+          python -m unittest discover -s tests -p 'test_kr_company_registry.py' -v
           python -m unittest discover -s tests -p 'test_us_macro_news.py' -v
           python -m py_compile backend/us_market_ai.py backend/us_fed_own_news.py backend/us_econ_calendar.py ops/do-gateway/test_fed_20b_non_speech_20261210.py
           python -m unittest discover -s tests -p 'test_us_fed_own_news.py' -v
