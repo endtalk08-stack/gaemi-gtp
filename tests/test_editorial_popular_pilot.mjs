@@ -189,3 +189,15 @@ test('observed CONTEC first surge includes the captured rank and verified compan
   assert.equal(rows[0].body,'컨텍이 10% 이상 급등했다.\n\n실시간 종목 조회 순위 19위를 기록하며 개미들의 관심을 받고 있다.\n\n컨텍은 위성 지상국을 설계·구축하고 위성 데이터 수신·처리·분석 서비스를 제공하는 기업이다.');
   assert.equal(rows[0].related_sectors,undefined);
 });
+
+
+test('new stored company metadata connects a real surge without adding rank tags or a second article',async()=>{
+  const row={id:'kr-popular-surge-2026-12-22-211270-10',ticker:'211270',stock_name:'AP위성',rank:3,stage:'10',change_pct:16.71,format_version:2,keyword:'16% 이상 급등',lines:['AP위성이 16% 이상 급등했다.'],rank_as_of:'2026-12-22T14:00:00+09:00',published_at:'2026-12-22T14:00:12+09:00'};
+  const metadata={ok:true,taxonomy_version:'0.1.0-review',items:{'211270':{ticker:'211270',name:'AP위성',intro:'위성통신 단말기를 제조하는 기업이다.',sector_id:'network',sector_label:'통신·네트워크',theme_ids:['satellite_network'],theme_labels:['위성통신']}}};
+  const env={DATA_R2:{get:async key=>({size:1000,json:async()=>key.includes('kr-company-profiles')?metadata:{ok:true,items:[row,row]}})}};
+  const items=await readKrPopularSurges(env,Date.parse('2026-12-22T14:01:00+09:00'));
+  assert.equal(items.length,1);
+  assert.ok(items[0].body.includes('위성통신 단말기를 제조하는 기업이다.'));
+  assert.equal(items[0].related_sectors,undefined);
+  assert.equal(items[0].keyword,'16% 이상 급등');
+});
