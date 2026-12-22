@@ -10,7 +10,6 @@ from zoneinfo import ZoneInfo
 KST = ZoneInfo("Asia/Seoul")
 PUBLIC_KEY = "news/stocks/kr/POPULARSURGE.json"
 LEVELS = {"10": 1, "20": 2, "limit_up": 3}
-KEYWORD = "10% 이상 급등"
 MAX_ITEMS = 180
 MAX_LOOKUPS = 4
 TICKER = re.compile(r"[0-9A-Z]{6}")
@@ -168,6 +167,7 @@ class SurgePublisher:
                 continue
 
             stage = "10"
+            level = int(change)
             subject = name + ("이" if has_final_consonant(name) else "가")
             added.append({
                 "id": f"kr-popular-surge-{day.isoformat()}-{ticker}-{stage}",
@@ -176,8 +176,8 @@ class SurgePublisher:
                 "rank": item["rank"],
                 "stage": stage,
                 "change_pct": change,
-                "lines": [f"{subject} 10% 이상 급등했다."],
-                "keyword": KEYWORD,
+                "lines": [f"{subject} {level}% 이상 급등했다."],
+                "keyword": f"{level}% 이상 급등",
                 "format_version": 2,
                 "published_at": now.isoformat(timespec="seconds"),
                 "rank_as_of": mark.isoformat(timespec="seconds"),
