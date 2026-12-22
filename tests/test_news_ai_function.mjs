@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 
 test('company intros: only well-formed sentences, source label never exposed', async () => {
   const { onRequestGet: profiles } = await import('../functions/news/ai/us/profiles.js');
+  const { US_ETF_INTROS } = await import('../functions/_lib/us-etf-profiles.js');
   const env = data => ({ DATA_R2: { get: async key => {
     assert.equal(key, 'news/ai/us/PROFILES.json');
     return data === null ? null : { json: async () => data };
@@ -12,9 +13,10 @@ test('company intros: only well-formed sentences, source label never exposed', a
     NVDA: { intro: '엔비디아는 AI 서버용 GPU를 만드는 회사예요.', source: 'manual' },
     'bad sym': { intro: '잘못된 티커예요.' },
     TSLA: { intro: '짧' },
+    SOXL: { intro: '이전 ETF 소개를 교체한다.' },
   } }) })).json();
-  assert.deepEqual(body, { ok: true, items: { NVDA: '엔비디아는 AI 서버용 GPU를 만드는 회사예요.' } });
-  assert.deepEqual(await (await profiles({ env: env(null) })).json(), { ok: true, items: {} });
+  assert.deepEqual(body, { ok: true, items: { NVDA: '엔비디아는 AI 서버용 GPU를 만드는 회사예요.', ...US_ETF_INTROS } });
+  assert.deepEqual(await (await profiles({ env: env(null) })).json(), { ok: true, items: US_ETF_INTROS });
 });
 
 test('macro headlines: keeps translated https items only and fixes the category', async () => {
