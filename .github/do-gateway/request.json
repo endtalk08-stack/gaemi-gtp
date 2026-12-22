@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"deploy","path":"backend/us_popular_surge.py","target":"backend/us_popular_surge.py"}
