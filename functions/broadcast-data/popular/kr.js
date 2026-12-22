@@ -1,4 +1,6 @@
 import { authorizeEditor } from '../../_lib/editorial-auth.js';
+import { krPopularCompanyMetadata } from '../../_lib/kr-popular-company-profiles.js';
+import { readKrCompanyRegistry } from '../../_lib/kr-company-registry.js';
 
 const key = 'private/broadcast-popular/kr.json';
 const afterHoursKey = 'private/broadcast-popular/kr-after-hours.json';
@@ -37,7 +39,16 @@ export async function serveKoreanPopularity({ request, env }, authorize = author
     const late = await readSnapshot(env, afterHoursKey, now);
     if (late && (!latest || late.asOf > latest.asOf)) latest = late;
   }
-  return latest ? reply(latest.data,200) : reply({ok:false},503);
+  if (!latest) return reply({ok:false},503);
+  // Reuse the existing company registry. Only the sector label is added to an owner-authorized rank response.
+  const registry = await readKrCompanyRegistry(env);
+  for (const item of latest.data.items) {
+    const name = item.name.trim();
+    const sector = krPopularCompanyMetadata(name).related_sectors?.[0] ||
+      registry.get(name)?.related_sectors?.[0];
+    if (sector) item.sector = sector;
+  }
+  return reply(latest.data,200);
 }
 
 export const onRequest = context => serveKoreanPopularity(context);
