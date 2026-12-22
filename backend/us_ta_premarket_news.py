@@ -35,7 +35,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 # Switch (owner 2026-12-20). False: main() makes no request and publishes nothing.
-TA_PREMARKET_ON = True
+TA_PREMARKET_ON = False  # Owner stopped popularity-based technical signal articles.
 
 NEW_YORK = ZoneInfo("America/New_York")
 STATE_PATH = Path("/var/lib/gaemigtp-news/us-ta-premarket-news-state.json")
