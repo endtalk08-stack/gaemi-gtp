@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { JSDOM } from 'jsdom';
 import { serveKoreanPopularity } from '../functions/broadcast-data/popular/kr.js';
 
 const req = () => new Request('https://gaemigtp-main.pages.dev/broadcast-data/popular/kr');
@@ -38,7 +39,7 @@ test('news page excludes the plugin and its loader, domestic quote omits price',
   const dock=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js','utf8');
   assert.match(dock,/data-kr-popular-target class="gtv".*위젯을 불러오는 중/);
   assert.doesNotMatch(catalog.match(/const NEWS_PAGE_WIDGETS = .*;/)[0],/kr-popular/);
-  assert.match(card,/if \(market === 'us'\) quote\.append\(price\)/);
+  assert.match(card,/quote\.append\(change\)/);
   assert.doesNotMatch(card,/if \(!preview && market === 'us'\) \{ paint\(null, false\); return; \}/);
 });
 
@@ -169,4 +170,49 @@ test('broadcast reads newer evening ranks without overwriting closing snapshot a
   assert.deepEqual(reads,['private/broadcast-popular/kr.json','private/broadcast-popular/kr-company-profiles.json']);
   baseTime=close;lateTime=late+86400000;
   assert.equal((await read(late+30000)).rank_as_of,new Date(close).toISOString());
+});
+
+test('domestic rank attaches only existing sector labels and leaves unmatched stocks blank',async()=>{
+  const now=Date.parse('2026-12-23T08:38:00+09:00');
+  const names=['삼성전자','LS에코에너지','삼성전자우','미등록','안랩','SK하이닉스','현대차','강원에너지','포스코엠텍','고려아연'];
+  const rank={ok:true,market:'kr',window:'1m',rank_as_of:new Date(now).toISOString(),items:names.map((name,i)=>({name,rank:i+1,change_pct:i-1,sector:'잘못된 분류'}))};
+  const registry={ok:true,taxonomy_version:'0.1.0-review',items:{'229640':{ticker:'229640',name:'LS에코에너지',intro:'전력 케이블을 제조한다.',sector_id:'power',sector_label:'전력·전기설비',theme_ids:['power_cable'],theme_labels:['전력 케이블']}}};
+  const env={DATA_R2:{get:async key=>({size:3000,json:async()=>key.endsWith('kr-company-profiles.json')?registry:rank})}};
+  const res=await serveKoreanPopularity({request:req(),env},async()=>true,now);
+  const data=await res.json();
+  assert.equal(data.items[0].sector,'반도체');
+  assert.equal(data.items[1].sector,'전력·전기설비');
+  assert.equal(data.items[2].sector,undefined);
+  assert.equal(data.items[3].sector,undefined);
+  assert.equal(data.items[4].sector,'사이버보안');
+  assert.deepEqual(Object.keys(data.items[1]).sort(),['change_pct','name','rank','sector']);
+  assert.deepEqual(data.items.map(x=>x.rank),rank.items.map(x=>x.rank));
+  const degraded=await serveKoreanPopularity({request:req(),env:{DATA_R2:{get:async key=>{if(key.endsWith('kr-company-profiles.json'))throw Error('unavailable');return {size:3000,json:async()=>rank};}}}},async()=>true,now);
+  assert.equal(degraded.status,200);
+  assert.equal((await degraded.json()).items[0].sector,'반도체');
+});
+
+test('domestic sector is inline, matches rate direction, leaves keywords and US layout intact', async t=>{
+  const dom=new JSDOM('<div data-kr-popular-target></div>',{url:'https://gaemigtp-main.pages.dev/',runScripts:'outside-only',pretendToBeVisual:true});
+  const w=dom.window,root=w.document.querySelector('[data-kr-popular-target]');t.after(()=>w.close());
+  root.getClientRects=()=>[{}];
+  const items=[{rank:1,name:'삼성전자',sector:'반도체',change_pct:-0.06},{rank:2,name:'LS에코에너지',sector:'전력·전기설비',change_pct:24.37},{rank:3,name:'미등록',change_pct:2}];
+  w.fetch=async url=>({ok:true,json:async()=>({ok:true,market:url.endsWith('/us')?'us':'kr',items})});
+  w.GaemiGTPUsMacroNews={rows:()=>[{article_format:'kr_popular_published_summary',stock_name:'삼성전자',published_at:new Date().toISOString(),keyword:'HBM 투자'}]};
+  w.eval(readFileSync('frontend/widgets/kr-popular/kr-popular.js','utf8'));
+  await new Promise(r=>setTimeout(r,20));
+  root.querySelector('[data-kr-popular-toggle]').click();
+  await new Promise(r=>setTimeout(r,20));
+  const rows=[...root.querySelectorAll('#krPopularRows > li')];
+  assert.deepEqual([...rows[0].querySelector('.kr-popular__headline').children].map(n=>n.textContent),['삼성전자','반도체','-0.06%']);
+  assert.equal(rows[0].querySelector('.kr-popular__sector').dataset.direction,'down');
+  assert.equal(rows[1].querySelector('.kr-popular__sector').dataset.direction,'up');
+  assert.equal(rows[2].querySelector('.kr-popular__sector'),null);
+  assert.equal(rows[0].querySelector('.kr-popular__issue').textContent,'HBM 투자');
+  root.querySelector('[data-kr-popular-market="us"]').click();
+  await new Promise(r=>setTimeout(r,20));
+  assert.equal(root.querySelector('.kr-popular__sector'),null);
+  const css=readFileSync('frontend/widgets/kr-popular/kr-popular.css','utf8');
+  assert.ok(css.includes('.kr-popular__sector[data-direction="up"] { color: #cbb067; }'));
+  assert.ok(css.includes('.kr-popular__sector[data-direction="down"] { color: #7F9CD6; }'));
 });
