@@ -22,6 +22,7 @@ def render():
         "// Generated from backend/data/stock_sector_theme.json by scripts/build_stock_taxonomy_js.py.",
         "// Do not edit by hand: change the table and run the script.",
         "export const STOCK_TAXONOMY_VERSION = %s;" % json.dumps(table["taxonomy_version"]),
+        "export const STOCK_SECTOR_LABELS = %s;" % json.dumps(sectors, ensure_ascii=False),
         "export const STOCK_TAXONOMY = {",
     ]
     for row in table["stocks"]:
