@@ -9,7 +9,7 @@ User=gaemigtp-news
 Group=gaemigtp-news
 EnvironmentFile=/etc/gaemigtp/kiwoom.env
 WorkingDirectory=/opt/gaemigtp-news/app
-ExecStart=/opt/gaemigtp-news/venv/bin/python -c "import json; from backend.providers.kiwoom_kr_sectors import pages,issue_access_token,rate; token=issue_access_token(); rows=[{'market':c,'code':r.get('stk_cd'),'name':r.get('stk_nm'),'change_pct':rate(r,'pre_sig')} for c in ('701',) for r in pages('ka20003',{'inds_cd':c},token,'all_inds_idex')]; print('KR_INDEX_ROWS='+json.dumps(rows,ensure_ascii=False),flush=True)"
+ExecStart=/opt/gaemigtp-news/venv/bin/python -c "import json,requests; from backend.providers.kiwoom_us_quotes import issue_access_token,wait_for_us_read_slot; token=issue_access_token(); wait_for_us_read_slot(); d=requests.post('https://api.kiwoom.com/api/dostk/stkinfo',headers={'authorization':'Bearer '+token,'api-id':'ka10101','Content-Type':'application/json;charset=UTF-8'},json={'mrkt_tp':'7'},timeout=8,allow_redirects=False).json(); print('KRX_CODE_LIST='+json.dumps({'return_code':d.get('return_code'),'list':[{'code':r.get('code'),'name':r.get('name'),'marketCode':r.get('marketCode')} for r in d.get('list',[]) if isinstance(r,dict)]},ensure_ascii=False),flush=True)"
 TimeoutStartSec=45
 NoNewPrivileges=true
 ProtectSystem=strict
