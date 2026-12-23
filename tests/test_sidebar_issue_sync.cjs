@@ -1429,12 +1429,15 @@ test('restored broad broadcast map retains all 52 original stocks and stable geo
   assert.equal(blocks[0].children[0].dataset.widgetDragHandle,'industry');
 });
 
-test('sector headers hold exact regular close despite live stock/ETF ticks, then switch at opening boundary', async () => {
+test('sector headers follow ETF changes outside the regular session and ignore the frozen close payload', async () => {
   const sectorHeader = {mode:'close',session_date:'2026-12-22',valid_until_ms:1_010_000,items:[
     {symbol:'XLK',price:116.94,change_pct:-.90,session_date:'2026-12-22',source:'kis:regular-session-close'},
     {symbol:'SOXX',price:140.61,change_pct:-4.68,session_date:'2026-12-22',source:'kis:regular-session-close'}
   ]};
-  const proxyEtfs=[];
+  const proxyEtfs=[
+    {symbol:'XLK',price:116.81,change_pct:-.11,received_at_ms:1_000_000,stale:false},
+    {symbol:'SOXX',price:140,change_pct:-.45,received_at_ms:1_000_000,stale:false}
+  ];
   const app = setup({industries:treemapIndustries(),proxyEtfs,sectorHeader});
   const pane={getBoundingClientRect:()=>({top:0,bottom:app.window.innerHeight})};
   app.window.GaemiGTPPageMode='broadcast';
@@ -1444,21 +1447,21 @@ test('sector headers hold exact regular close despite live stock/ETF ticks, then
   app.industryMap.getBoundingClientRect=()=>({top:356});
   await flush();app.industryTab.click();await flush();
   const header=key=>treemapBlocks(app).find(r=>r.dataset.industrySectorKey===key).children[0];
-  assert.equal(header('information_technology').children[1].textContent,'-0.90%');
-  assert.equal(header('theme_semiconductors').children[1].textContent,'-4.68%');
-  assert.equal(header('information_technology').dataset.industryQuoteMode,'close');
-  assert.ok(header('information_technology').title.includes('2026-12-22 정규장 마감'));
+  assert.equal(header('information_technology').children[1].textContent,'-0.11%');
+  assert.equal(header('theme_semiconductors').children[1].textContent,'-0.45%');
+  assert.equal(header('information_technology').dataset.industryQuoteMode,'live');
+  assert.ok(header('information_technology').title.includes('실시간 시세 기준'));
   app.industryQuotes([{symbol:'PANW.O',price:100,change_pct:9.01,received_at_ms:1_000_000,stale:false},
-    {symbol:'SOXX',price:140,change_pct:-.45,received_at_ms:1_000_000,stale:false},
-    {symbol:'XLK',price:116.81,change_pct:-.11,received_at_ms:1_000_000,stale:false}]);
-  assert.equal(header('information_technology').children[1].textContent,'-0.90%');
-  assert.equal(header('theme_semiconductors').children[1].textContent,'-4.68%');
+    {symbol:'SOXX',price:141,change_pct:.26,received_at_ms:1_000_000,stale:false},
+    {symbol:'XLK',price:117.24,change_pct:.25,received_at_ms:1_000_000,stale:false}]);
+  assert.equal(header('information_technology').children[1].textContent,'+0.25%');
+  assert.equal(header('theme_semiconductors').children[1].textContent,'+0.26%');
   const stock=treemapTiles(app).find(s=>s.dataset.industrySymbol==='PANW');
   assert.equal(stock.querySelector('.industry-map-stock-change').textContent,'+9.01%');
   app.advanceTime(11_000);
-  app.industryQuotes([{symbol:'SOXX',price:140,change_pct:-.45,received_at_ms:1_011_000,stale:false},
-    {symbol:'XLK',price:116.81,change_pct:-.11,received_at_ms:1_011_000,stale:false}]);
-  assert.equal(header('information_technology').children[1].textContent,'-0.11%');
-  assert.equal(header('theme_semiconductors').children[1].textContent,'-0.45%');
+  app.industryQuotes([{symbol:'SOXX',price:142,change_pct:.97,received_at_ms:1_011_000,stale:false},
+    {symbol:'XLK',price:117.8,change_pct:.73,received_at_ms:1_011_000,stale:false}]);
+  assert.equal(header('information_technology').children[1].textContent,'+0.73%');
+  assert.equal(header('theme_semiconductors').children[1].textContent,'+0.97%');
   assert.equal(header('information_technology').dataset.industryQuoteMode,'live');
 });
