@@ -485,3 +485,33 @@ test('verified Korean listings share calendar and 07:10 news feeds without dupli
    assert.deepEqual(await readKrIpoNews(env,date+86400000),[]);
  } finally{Date.now=oldNow;}
 });
+
+test('GoLong close bulletin projects one dated attributed theme article and preserves existing feed',async()=>{
+ const {onRequestGet:macro}=await import('../functions/news/macro/us.js');
+ const {readUsThemeClose}=await import('../functions/_lib/us-theme-close.js');
+ const at='2026-12-22T16:35:00-05:00',now=Date.parse(at);
+ const row={status:'confirmed',session_date:'2026-12-22',published_at:at,source_url:'https://golong.si/market/2026-12-22/',themes:[
+  {name:'희토류',change_pct:6.78,reason:'공급망 재편 보도가 희토류주 투자심리를 자극했다.',evidence:[{title:'테스트 출처',url:'https://example.com/news'}]},
+  {name:'셰일오일',change_pct:1.96,reason:'검증되지 않은 원인'},
+  {name:'천연가스',change_pct:1.62}]};
+ const data={ok:true,version:1,items:[row,row,{...row,session_date:'2026-12-21'},{...row,source_url:'https://example.com/market'}]};
+ const env={DATA_R2:{get:async key=>{
+  const v=key==='news/stocks/us/GOLONG_THEME_CLOSE.json'?data:key.endsWith('/MACROFEED.json')?{ok:true,items:[{id:'0123456789abcdef',title:'기존 기사',source:'연준',category:'연준',url:'https://federalreserve.gov/foo',published_at:at}]}:null;
+  return v?{size:1200,json:async()=>v}:null;
+ }}};
+ const before=Date.now;Date.now=()=>now;
+ try{
+  const article=(await readUsThemeClose(env,now))[0];
+  assert.deepEqual(article.related_themes,['희토류','셰일오일','천연가스']);
+  assert.equal(article.keyword,'테마 희토류·셰일오일·천연가스 강세');
+  assert.match(article.body,/1위 희토류\(\+6.78%\), 2위 셰일오일\(\+1.96%\), 3위 천연가스\(\+1.62%\)/);
+  assert.doesNotMatch(article.body,/검증되지 않은 원인/);
+  assert.equal(article.source_articles.length,2);
+  assert.deepEqual(await readUsThemeClose(env,now-1),[]);
+  assert.deepEqual(await readUsThemeClose(env,now+86400000),[]);
+  const rows=(await(await macro({env})).json()).items;
+  assert.equal(rows.filter(v=>v.article_format==='us_theme_close').length,1);
+  assert.equal(rows.find(v=>v.article_format==='us_theme_close').category,'테마');
+  assert.ok(rows.some(v=>v.title==='기존 기사'));
+ } finally {Date.now=before;}
+});
