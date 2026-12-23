@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"ops/systemd/gaemigtp-kr-index-probe.service","target":"ops/systemd/gaemigtp-kr-index-probe.service"}
+{"operation":"restart","unit":"gaemigtp-kr-index-probe.service"}
