@@ -2122,6 +2122,17 @@ class Handler(BaseHTTPRequestHandler):
             if not getattr(self.server, "qqq_feed_enabled", False):
                 return self._json(503, {"ok": False, "items": []})
             return self._json(200, {"ok": True, "items": _get_market_widget_quotes()})
+        # Additive domestic selector on the already allowlisted read-only route.
+        # All legacy and heatmap US requests follow the original path unchanged.
+        if path.path == "/market/us-industries" and parse_qs(path.query).get("view") == ["kr-strong"]:
+            if not getattr(self.server, "qqq_feed_enabled", False):
+                return self._json(503, {"ok": False, "items": []})
+            try:
+                from backend.providers.kiwoom_kr_sectors import snapshot
+                result = snapshot()
+            except Exception:
+                return self._json(503, {"ok": False, "error": "kr_sector_unavailable", "items": []})
+            return self._json(200 if result.get("ok") else 503, result)
         if path.path == "/market/us-industries":
             if not getattr(self.server, "qqq_feed_enabled", False):
                 return self._json(503, {"ok": False, "error": "industry_api_unavailable", "items": []})
