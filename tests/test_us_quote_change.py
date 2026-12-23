@@ -213,6 +213,53 @@ class VerifiedQuoteChangeTests(unittest.TestCase):
             self.assertEqual(pool.submit.call_count, 1)
         self.assertEqual(baseline._verified_baseline("QQQ", "ND", target, True), (100.0, target.isoformat()))
 
+    def test_kis_daily_request_is_exact_unadjusted_and_bounded(self):
+        import io
+        import json
+        import os
+        import sys
+        from types import SimpleNamespace
+        day = dt.date(2026, 12, 22)
+        payload = {"rt_cd": "0", "output1": {"rsym": "DNASQQQ"}, "output2": [{"xymd": "20261222", "clos": "669.19",
+                                               "low": "663.36", "high": "670.27"}]}
+        fake_module = SimpleNamespace(REST_BASE="https://example.invalid", get_access_token=lambda *args: "test-token")
+        with patch.dict(os.environ, {"KIS_APP_KEY": "test-key", "KIS_APP_SECRET": "test-secret"}), \
+             patch.dict(sys.modules, {"backend.kis_night_futures_feed": fake_module}), \
+             patch.object(baseline, "_regular_close_final", return_value=True), \
+             patch.object(baseline, "_KIS_RETRY", {}), \
+             patch.object(baseline, "_KIS_NEXT_READ", 0), \
+             patch.object(baseline.urllib.request, "urlopen", return_value=io.StringIO(json.dumps(payload))) as request:
+            self.assertEqual(baseline._lookup_kis_regular_close("QQQ", "ND", day), (669.19, day.isoformat()))
+            self.assertIsNone(baseline._lookup_kis_regular_close("QQQ", "ND", day))
+            self.assertEqual(request.call_count, 1)
+            url = request.call_args.args[0].full_url
+            self.assertIn("EXCD=NAS", url)
+            self.assertIn("SYMB=QQQ", url)
+            self.assertIn("BYMD=20261222", url)
+            self.assertIn("MODP=0", url)
+
+    def test_kis_daily_close_fallback_requires_exact_date_and_valid_ohlc(self):
+        day = dt.date(2026, 12, 22)
+        row = {"xymd": "20261222", "clos": "669.1900", "low": "663.36", "high": "670.27"}
+        payload = {"rt_cd": "0", "output2": [row]}
+        expected = (669.19, day.isoformat())
+        self.assertEqual(baseline._kis_daily_close_row(payload, day), expected)
+        self.assertIsNone(baseline._kis_daily_close_row(payload, day - dt.timedelta(days=1)))
+        self.assertIsNone(baseline._kis_daily_close_row({"rt_cd": "1", "output2": [row]}, day))
+        self.assertIsNone(baseline._kis_daily_close_row({"rt_cd": "0", "output2": [row, row]}, day))
+        self.assertIsNone(baseline._kis_daily_close_row({"rt_cd": "0", "output2": [{**row, "clos": "0"}]}, day))
+        with patch.object(baseline, "_lookup", return_value=None), \
+             patch.object(baseline, "_lookup_kis_regular_close", return_value=expected) as kis, \
+             patch.object(baseline, "_regular_close_final", return_value=True):
+            self.assertEqual(baseline._verified_baseline("QQQ", "ND", day, True), expected)
+            self.assertEqual(baseline._verified_baseline("QQQ", "ND", day, True), expected)
+            kis.assert_called_once_with("QQQ", "ND", day)
+        baseline._REGULAR_CLOSE_CACHE.clear()
+        with patch.object(baseline, "_lookup", return_value=expected), \
+             patch.object(baseline, "_lookup_kis_regular_close") as kis:
+            self.assertEqual(baseline._verified_baseline("QQQ", "ND", day, True), expected)
+            kis.assert_not_called()
+
     def test_day_session_fe_rejects_wrong_date_session_and_unverified_rates(self):
         ny = ZoneInfo("America/New_York")
         now = dt.datetime(2026, 12, 22, 21, 10, tzinfo=ny)
