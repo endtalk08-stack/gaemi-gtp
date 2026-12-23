@@ -68,9 +68,9 @@ test('approved popularity articles are available to both news and the live broad
   assert.match(loader,/\?include=kr-popular' : '\/news\/macro\/us'/);
 });
 
-test('rank keyword starts under the stock name after the rank and logo columns',()=>{
+test('rank keyword starts under the stock name after the rank column',()=>{
  const css=readFileSync('frontend/widgets/kr-popular/kr-popular.css','utf8');
- assert.match(css,/\.kr-popular__issue \{\s*grid-column: 3 \/ -1;/);
+ assert.match(css,/\.kr-popular__issue \{\s*grid-column: 2 \/ -1;/);
 });
 
 test('separate intraday sessions keep close report unchanged and reject wrong slot', async()=>{
