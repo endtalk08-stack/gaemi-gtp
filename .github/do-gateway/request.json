@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/inspect_popular_schedule_20261224.py","request_id":"popular-feature-schedule-inspect-20261224","timeout":60}
+{"operation":"deploy","path":"backend/kr_popular_full10_test.py","target":"backend/kr_popular_full10_test.py"}
