@@ -15,7 +15,7 @@ function approvedSource(value) {
 }
 function asDay(ms) { return new Date(ms + 9*3600000).toISOString().slice(0,10); }
 function validate(row, now) {
-  if (!row || row.status !== 'confirmed' || !TICKER.test(row.ticker || '') || !DATE.test(row.listing_date || '') ||
+  if (!row || row.status !== 'confirmed' || typeof row.ticker !== 'string' || !TICKER.test(row.ticker) || typeof row.listing_date !== 'string' || !DATE.test(row.listing_date) ||
       !['코스피','코스닥'].includes(row.market)) return null;
   const name=clean(row.name,60),intro=clean(row.intro,180),source=approvedSource(row.source_url);
   const at=Date.parse(row.listing_date+'T09:00:00+09:00'), verified=Date.parse(row.verified_at);
