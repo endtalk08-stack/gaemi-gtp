@@ -77,7 +77,7 @@
     }
     const at = new Date(data.as_of);
     const stamp = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).format(at);
-    status.textContent = (error || data.stale ? '마지막 확인 시세 · ' : data.mode === 'closed' ? '정규장 기준 · ' : '업종지수 · ') + stamp;
+    status.textContent = (error || data.stale ? '마지막 확인 시세 · ' : data.mode === 'closed' ? '마감 업종지수 · 종목 조회 ' : '업종지수 · ') + stamp;
     if (!data.items.length) { status.textContent += ' · 상승 섹터 없음'; list.replaceChildren(); return; }
     list.replaceChildren(...data.items.map(row => {
       const section = node('section','kr-sector-group');
@@ -119,7 +119,7 @@
         if (!ours.signal.aborted && current === generation && target.isConnected) paintKr(panel,cached,true);
       } finally { if (controller === ours) controller=null; }
     };
-    paintKr(panel,cached); void load(); timer=setInterval(load,60000);
+    paintKr(panel,cached,Boolean(cached)); if(target.getClientRects().length) void load(); else setTimeout(load,500); timer=setInterval(load,60000);
   }
   function bindSectorControl(target, map) {
     if (window.GaemiGTPPageMode !== 'broadcast' || target.querySelector('[data-sector-control]')) return;
