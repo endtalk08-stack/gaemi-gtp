@@ -220,7 +220,7 @@ class VerifiedQuoteChangeTests(unittest.TestCase):
         import sys
         from types import SimpleNamespace
         day = dt.date(2026, 12, 22)
-        payload = {"rt_cd": "0", "output2": [{"xymd": "20261222", "clos": "669.19",
+        payload = {"rt_cd": "0", "output1": {"rsym": "DNASQQQ"}, "output2": [{"xymd": "20261222", "clos": "669.19",
                                                "low": "663.36", "high": "670.27"}]}
         fake_module = SimpleNamespace(REST_BASE="https://example.invalid", get_access_token=lambda *args: "test-token")
         with patch.dict(os.environ, {"KIS_APP_KEY": "test-key", "KIS_APP_SECRET": "test-secret"}), \
