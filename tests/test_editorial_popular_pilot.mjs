@@ -274,3 +274,16 @@ test('closing ranks 11–20 reach both existing admin and public news routes; su
 
 
 test('standalone Korean surge feed defaults to off without reading storage',async()=>{assert.deepEqual(await readKrPopularSurges({DATA_R2:{get:async()=>{throw Error('must not read')}}}),[]);});
+
+test('feature-only evening and earlier top20 articles are projected without exposing rates',async()=>{
+ const at='2026-12-24T19:10:00+09:00';
+ const article={id:'kr-popular-intraday-2026-12-24-19-17',stock_name:'테스트',keyword:'계약 기대감에 강세',lines:['첫 문장.','둘째 문장.'],url:'https://example.com/feature',published_at:at,ai_analyzed_at:at,feature_only:true,change_pct:10};
+ const rows=await readKrPopularIntraday({DATA_R2:{get:async k=>k==='news/stocks/kr/POPULAROWN.json'?{size:500,json:async()=>({ok:true,publication_enabled:true,mode:'kr_popular_intraday_public',items:[article,{...article,id:'kr-popular-intraday-2026-12-24-13-11',change_pct:-10},{...article,id:'kr-popular-intraday-2026-12-24-19-18',change_pct:9.99},{...article,id:'kr-popular-intraday-2026-12-24-19-19',feature_only:false}]})}:null}},Date.parse(at));
+ assert.equal(rows.length,2);assert.equal(rows[0].change_pct,undefined);
+ const saved=Date.now;Date.now=()=>Date.parse(at);
+ try {
+  const report={feature_only:true,mode:'private_admin_popular_summary',completed:true,slot:'19',rank_as_of:'2026-12-24T19:00:00+09:00',rows:[{rank:17,name:'테스트',direction:'상승',status:'raw_response',reply:{headline_keyword:article.keyword,lines:article.lines},selected_sources:[{url:article.url}]}]};
+  const result=await readPopularPilot({DATA_R2:{get:async()=>({size:70000,json:async()=>report})}},'2026-12-24@19');
+  assert.equal(result.rows[0].rank,17);assert.equal(result.rows[0].keyword,article.keyword);
+ }finally{Date.now=saved}
+});
