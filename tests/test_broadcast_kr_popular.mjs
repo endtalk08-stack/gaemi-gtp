@@ -144,7 +144,7 @@ test('desktop broadcast rankings inherit the same row minimum and gap without ch
  assert.match(css,/\.gtv #krPopularRows,\s*\.gtv #marketRankingList \{ display: grid; gap: 8px;/);
  assert.match(css,/\.gtv #krPopularRows > \.market-stock-row,\s*\.gtv #marketRankingList > \.market-stock-row \{\s*height: auto; min-height: 56px;/);
  assert.doesNotMatch(popular,/\.kr-popular__headline--sector\s*\{[^}]*\bheight:/);
- assert.match(readFileSync('frontend/widgets/kr-popular/kr-popular.js','utf8'),/String\(item\.rank\)\.padStart/);
+ assert.match(readFileSync('frontend/widgets/kr-popular/kr-popular.js','utf8'),/String\(displayedRank\)\.padStart/);
 });
 
 test('broadcast reads newer evening ranks without overwriting closing snapshot and prefers next-day regular rank',async()=>{
@@ -204,7 +204,7 @@ test('domestic sector is inline, matches rate direction, leaves keywords and US 
   await new Promise(r=>setTimeout(r,20));
   const rows=[...root.querySelectorAll('#krPopularRows > li')];
   assert.deepEqual(rows.map(r=>r.querySelector('.market-stock-name').textContent),['LS에코에너지','미등록','삼성전자']);
-  assert.deepEqual(rows.map(r=>r.querySelector('.market-stock-rank').textContent),['02','03','01']);
+  assert.deepEqual(rows.map(r=>r.querySelector('.market-stock-rank').textContent),['01','02','03']);
   assert.deepEqual([...rows[2].querySelector('.kr-popular__headline').children].map(n=>n.textContent),['삼성전자','반도체','-0.06%']);
   assert.equal(rows[2].querySelector('.kr-popular__sector').dataset.direction,'down');
   assert.equal(rows[0].querySelector('.kr-popular__sector').dataset.direction,'up');
@@ -219,7 +219,7 @@ test('domestic sector is inline, matches rate direction, leaves keywords and US 
 });
 
 
-test('domestic minute refresh reorders by signed change, preserves true rank and animates moved names only', async t=>{
+test('domestic minute refresh reorders by signed change, recalculates display rank and animates moved names', async t=>{
   const dom=new JSDOM('<div data-kr-popular-target></div>',{url:'https://gaemigtp-main.pages.dev/',runScripts:'outside-only',pretendToBeVisual:true});
   const w=dom.window,root=w.document.querySelector('[data-kr-popular-target]');t.after(()=>w.close());
   root.getClientRects=()=>[{}];
@@ -237,14 +237,37 @@ test('domestic minute refresh reorders by signed change, preserves true rank and
   await new Promise(r=>setTimeout(r,20));
   const names=()=>[...root.querySelectorAll('#krPopularRows li')].map(row=>row.querySelector('.market-stock-name').textContent);
   const ranks=()=>[...root.querySelectorAll('#krPopularRows li')].map(row=>row.querySelector('.market-stock-rank').textContent);
-  assert.deepEqual(names(),['B','C','D','A']);assert.deepEqual(ranks(),['02','03','04','01']);
+  assert.deepEqual(names(),['B','C','D','A']);assert.deepEqual(ranks(),['01','02','03','04']);
   assert.equal(delay,60000); assert.equal(requests,1);assert.equal(animations.length,0);
   items=[{rank:1,name:'A',change_pct:6},{rank:2,name:'B',change_pct:-3},{rank:3,name:'C',change_pct:1},{rank:4,name:'D',change_pct:1}];
   tick();await new Promise(r=>setTimeout(r,20));
-  assert.deepEqual(names(),['A','C','D','B']);assert.deepEqual(ranks(),['01','03','04','02']);
+  assert.deepEqual(names(),['A','C','D','B']);assert.deepEqual(ranks(),['01','02','03','04']);
   assert.equal(requests,2);assert.deepEqual(animations.map(a=>a.name),['A','B']);
   assert.equal(animations[0].frames[0].transform,'translateY(180px)');
   assert.equal(animations[1].frames[0].transform,'translateY(-180px)');
+  assert.equal(animations[0].opts.duration,1250);assert.match(animations[0].frames[0].boxShadow,/#cbb067/);
   animations.length=0;
   tick();await new Promise(r=>setTimeout(r,20));assert.equal(animations.length,0);
+});
+
+
+test('Korean default shows top ten from twenty, more exposes 11–20, US unchanged', async t=>{
+ const dom=new JSDOM('<div data-kr-popular-target></div>',{url:'https://gaemigtp-main.pages.dev/',runScripts:'outside-only',pretendToBeVisual:true});
+ const w=dom.window,root=w.document.querySelector('[data-kr-popular-target]');t.after(()=>w.close());
+ root.getClientRects=()=>[{}];
+ const items=Array.from({length:20},(_,i)=>({rank:i+1,name:'종목'+(i+1),change_pct:i-10}));
+ w.fetch=async url=>({ok:true,json:async()=>({ok:true,market:url.endsWith('/us')?'us':'kr',items})});
+ w.eval(readFileSync('frontend/widgets/kr-popular/kr-popular.js','utf8'));
+ await new Promise(r=>setTimeout(r,20));root.querySelector('[data-kr-popular-toggle]').click();await new Promise(r=>setTimeout(r,20));
+ const rows=()=>[...root.querySelectorAll('#krPopularRows li')];
+ const names=()=>rows().map(r=>r.querySelector('.market-stock-name').textContent);
+ const ranks=()=>rows().map(r=>r.querySelector('.market-stock-rank').textContent);
+ const more=root.querySelector('[data-kr-popular-more]');
+ assert.equal(rows().length,10);assert.equal(names()[0],'종목20');assert.equal(names()[9],'종목11');
+ assert.deepEqual(ranks(),Array.from({length:10},(_,i)=>String(i+1).padStart(2,'0')));
+ assert.equal(more.hidden,false);assert.equal(more.textContent,'더보기');
+ more.click();assert.equal(rows().length,20);assert.equal(names()[19],'종목1');assert.equal(ranks()[19],'20');assert.equal(more.textContent,'접기');
+ more.click();assert.equal(rows().length,10);
+ root.querySelector('[data-kr-popular-market="us"]').click();await new Promise(r=>setTimeout(r,20));
+ assert.equal(rows().length,20);assert.equal(names()[0],'종목1');assert.equal(more.hidden,true);
 });

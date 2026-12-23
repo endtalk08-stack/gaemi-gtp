@@ -14,6 +14,7 @@
   let generation = 0, active, timer, abort, last, mountVisible = false;
   // Restore only the widget placement; start folded on each page load.
   let folded = !preview;
+  let more = false;
   const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => sync()) : null;
   function label(cls, str) {
     const node = document.createElement('span');
@@ -65,21 +66,21 @@
     active.querySelectorAll('[data-kr-popular-market]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.krPopularMarket === market));
     });
-    // Only the domestic broadcast presentation changes; keep the source rank badge.
+    // Korean broadcast only: display the ten highest signed changes within the original 20.
     const previous = new Map();
     const animate = market === 'kr' && out.dataset.popularMarket === 'kr' &&
       !folded && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const scrollTop = out.scrollTop;
     if (animate) {
-      for (const node of out.children) {
+      for (const [index,node] of Array.from(out.children).entries()) {
         const y = node.getBoundingClientRect?.().top;
-        if (node.dataset.popularStock && Number.isFinite(y)) previous.set(node.dataset.popularStock, y);
+        if (node.dataset.popularStock && Number.isFinite(y)) previous.set(node.dataset.popularStock, {y,index,rate:node.dataset.popularRate});
       }
     }
     out.replaceChildren();
     out.dataset.popularMarket = market;
     const used = new Set();
-    const rows = (Array.isArray(data?.items) ? data.items : []).filter(
+    const allRows = (Array.isArray(data?.items) ? data.items : []).filter(
       r => r && Number.isInteger(r.rank) && r.rank >= 1 && r.rank <= 20 &&
         typeof r.name === 'string' && r.name && !used.has(r.rank) && used.add(r.rank)
     ).sort((a, b) => {
@@ -90,8 +91,15 @@
       }
       return a.rank - b.rank;
     });
+    const rows = allRows.slice(0, market === 'kr' && !more ? 10 : 20);
+    const moreButton = active.querySelector('[data-kr-popular-more]');
+    if (moreButton) {
+      moreButton.hidden = folded || market !== 'kr' || allRows.length <= 10;
+      moreButton.textContent = more ? '접기' : '더보기';
+      moreButton.setAttribute('aria-expanded',String(more));
+    }
     const approved = approvalKeywords();
-    for (const item of rows) {
+    for (const [index,item] of rows.entries()) {
       const row = document.createElement('li');
       row.className = 'market-stock-row kr-popular__row';
       if (market === 'kr') row.dataset.popularStock = item.name;
@@ -99,6 +107,7 @@
       name.title = item.name;
       const rate = item.change_pct;
       const displayed = missing(rate) ? '—' : (rate > 0 ? '+' : '') + rate.toFixed(2) + '%';
+      if (market === 'kr') row.dataset.popularRate = displayed;
       const change = label('kr-popular__rate', displayed);
       change.dataset.direction = missing(rate) ? 'none' : rate > 0 ? 'up' : rate < 0 ? 'down' : 'flat';
       const logo = label('market-stock-logo', '');
@@ -130,21 +139,42 @@
       issue.title = issue.textContent;
       issue.hidden = !issue.textContent;
       content.append(headline);
-      row.append(label('market-stock-rank', String(item.rank).padStart(2, '0')), logo, content, issue);
+      const displayedRank = market === 'kr' ? index + 1 : item.rank;
+      row.append(label('market-stock-rank', String(displayedRank).padStart(2, '0')), logo, content, issue);
       out.append(row);
     }
     if (animate && Number.isFinite(scrollTop)) out.scrollTop = scrollTop;
     if (previous.size) {
-      for (const row of out.children) {
+      const neutral = {backgroundColor:'transparent',boxShadow:'inset 0 0 0 transparent'};
+      const accent = up => ({
+        backgroundColor:up?'rgba(203,176,103,.24)':'rgba(127,156,214,.24)',
+        boxShadow:'inset 4px 0 0 '+(up?'#cbb067':'#7F9CD6')
+      });
+      for (const [index,row] of Array.from(out.children).entries()) {
         if (typeof row.animate !== 'function') continue;
-        const oldY = previous.get(row.dataset.popularStock);
+        const old = previous.get(row.dataset.popularStock);
         const newY = row.getBoundingClientRect().top;
-        if (Number.isFinite(oldY) && Number.isFinite(newY)) {
-          const delta = oldY - newY;
-          if (Math.abs(delta) > 1) row.animate([{transform:`translateY(${delta}px)`},{transform:'translateY(0)'}],
-            {duration:480,easing:'cubic-bezier(.22,.61,.36,1)'});
-        } else {
-          row.animate([{opacity:0},{opacity:1}],{duration:350,easing:'ease-out'});
+        if (old && Number.isFinite(newY)) {
+          const delta = old.y - newY;
+          if (old.index !== index && Math.abs(delta) > 1) {
+            const flash = accent(index < old.index);
+            row.animate([
+              {transform:`translateY(${delta}px)`,...flash,zIndex:2},
+              {transform:'translateY(0)',...flash,zIndex:2,offset:.72},
+              {transform:'translateY(0)',...neutral,zIndex:0}
+            ],{duration:1250,easing:'cubic-bezier(.2,.65,.3,1)'});
+          } else if (old.rate !== row.dataset.popularRate) {
+            const prior=parseFloat(old.rate),next=parseFloat(row.dataset.popularRate);
+            if(Number.isFinite(prior)&&Number.isFinite(next)) {
+              const flash=accent(next>prior);
+              row.animate([{...flash},{...flash,offset:.5},neutral],{duration:1000,easing:'ease-out'});
+            }
+          }
+        } else if (!old) {
+          const flash=accent(true);
+          row.animate([{opacity:0,transform:'translateX(25px)',...flash},
+            {opacity:1,transform:'translateX(0)',...flash,offset:.7},{opacity:1,transform:'translateX(0)',...neutral}],
+            {duration:1150,easing:'ease-out'});
         }
       }
     }
@@ -194,6 +224,8 @@
     widget.querySelector('.kr-popular__rows').hidden = folded;
     const message = widget.querySelector('.kr-popular__message');
     message.hidden = folded || !message.textContent;
+    const moreButton = widget.querySelector('[data-kr-popular-more]');
+    if (moreButton) moreButton.hidden = folded || market !== 'kr' || !Array.isArray(last?.items) || last.items.length <= 10;
   }
   function sync(force = false) {
     const next = document.querySelector(mountSelector);
@@ -221,7 +253,13 @@
         '<button type="button" data-kr-popular-market="us" aria-pressed="false">해외</button></div></div>' +
         '<button type="button" class="gtv-head__button" data-kr-popular-toggle aria-expanded="true" aria-controls="krPopularRows" aria-label="개미인기종목 접기" title="접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>' +
         '<button type="button" class="gtv-head__button" data-kr-popular-close aria-label="개미인기종목 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div>' +
-        '<p class="kr-popular__message" role="status"></p><ol id="krPopularRows" class="kr-popular__rows"></ol>';
+        '<p class="kr-popular__message" role="status"></p><ol id="krPopularRows" class="kr-popular__rows"></ol>' +
+        '<button class="kr-popular__more" type="button" data-kr-popular-more aria-expanded="false" aria-controls="krPopularRows" hidden>더보기</button>';
+      active.querySelector('[data-kr-popular-more]').addEventListener('click',()=>{
+        if (market !== 'kr' || folded) return;
+        more = !more;
+        paint(last,false);
+      });
       active.querySelector('[data-kr-popular-market-toggle]').addEventListener('click', event => {
         showMarketMenu(event.currentTarget.getAttribute('aria-expanded') !== 'true');
       });
@@ -231,6 +269,7 @@
         showMarketMenu(false, true);
         if (next === market) return;
         market = next;
+        more = false;
         last = null;
         try { localStorage.setItem(MARKET_KEY, market); } catch (_) {}
         paint(null, false);
