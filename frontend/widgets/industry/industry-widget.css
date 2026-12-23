@@ -690,3 +690,9 @@
   .kr-sector-grid[data-layout="ranked"] .kr-sector-group,
   .kr-sector-grid[data-layout="ranked"] .kr-sector-group[data-sector-rank="1"] {grid-column:1}
 }
+
+/* The sector header owns its broadcast controls; hide only the duplicate overlay X. */
+.central-widget-card--industry:has(.industry-sector-control) > [data-central-widget-remove="industry"] {display:none!important}
+.industry-sector-control > :is(.industry-sector-fold,.industry-sector-close) {flex:0 0 28px;width:28px;height:30px;padding:0;font-size:22px;line-height:1;cursor:pointer}
+[data-industry-widget-target].industry-sector-folded {min-height:0!important;height:auto!important}
+[data-industry-widget-target].industry-sector-folded > :is(#marketIndustryMap,.kr-sector-panel,[data-industry-height-handle]) {display:none!important}
