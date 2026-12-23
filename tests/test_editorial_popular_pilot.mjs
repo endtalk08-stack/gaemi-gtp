@@ -121,7 +121,7 @@ const surgeSample = {
 test('new once-only alerts and AI summaries return only to opt-in feed; old US technical articles stay hidden', async () => {
   const { onRequestGet } = await import('../functions/news/macro/us.js');
   const reads = [];
-  const env = { DATA_R2: { get: async key => {
+  const env = { KR_POPULAR_SURGE_PUBLIC_ENABLED:'true', DATA_R2: { get: async key => {
     reads.push(key);
     const data = key === 'news/stocks/us/MACROFEED.json' ? {ok:true,items:[
       {id:'1234567890abcdef',source:'개미지티피',category:'기술적',article_format:'ta_premarket',title:'장전 개미 인기종목 엔비디아의 일봉 기술적 신호는 스트롱 바이다.',published_at:surgePublishedAt,tickers:['NVDA'],issues:['기술적 신호 스트롱 바이']},
@@ -139,6 +139,11 @@ test('new once-only alerts and AI summaries return only to opt-in feed; old US t
     const plain = await onRequestGet({ env, request:new Request('https://example.test/news/macro/us') });
     assert.equal(plain.status,200);
     assert.ok(!reads.includes('news/stocks/kr/POPULARSURGE.json'));
+    const off = await onRequestGet({ env:{...env,KR_POPULAR_SURGE_PUBLIC_ENABLED:undefined}, request:new Request('https://example.test/news/macro/us?include=kr-popular') });
+    const offItems=(await off.json()).items;
+    assert.equal(offItems.some(x=>x.article_format==='kr_popular_surge'||x.article_format==='us_popular_surge'),false);
+    assert.ok(offItems.some(x=>x.id==='macro:kr-popular-intraday-2026-12-22-09-1'));
+    assert.ok(offItems.some(x=>x.id==='macro:abcdef1234567890'));
     const full = await onRequestGet({ env, request:new Request('https://example.test/news/macro/us?include=kr-popular') });
     assert.equal(full.status,200);
     const hidden = (await full.json()).items;
@@ -175,7 +180,7 @@ test('surge projection fails closed for wrong stock/date/threshold, stale or dup
       change_pct:10,lines:['삼성전자가 10% 이상 급등했다.'],keyword:'10% 이상 급등'},
     {...surgeSample,id:'kr-popular-surge-2026-12-22-054920-limit_up',stage:'limit_up',change_pct:29.91,keyword:'한컴위드 상한가'},
   ]};
-  const env = {DATA_R2:{get:async () => ({size:900,json:async () => input})}};
+  const env = {KR_POPULAR_SURGE_PUBLIC_ENABLED:'true',DATA_R2:{get:async () => ({size:900,json:async () => input})}};
   const now = Date.parse('2026-12-22T10:32:01+09:00');
   const projected = await readKrPopularSurges(env,now);
   assert.deepEqual(projected.map(x => x.keyword), ['27% 이상 급등','10% 이상 급등']);
@@ -186,7 +191,7 @@ test('surge projection fails closed for wrong stock/date/threshold, stale or dup
 
 test('observed CONTEC first surge hides captured rank and preserves verified company intro', async () => {
   const row = {id:'kr-popular-surge-2026-12-22-451760-10',ticker:'451760',stock_name:'컨텍',rank:19,stage:'10',change_pct:10.21,keyword:'10% 이상 급등',format_version:2,lines:['컨텍이 10% 이상 급등했다.'],rank_as_of:'2026-12-22T14:27:00+09:00',published_at:'2026-12-22T14:27:24+09:00'};
-  const rows=await readKrPopularSurges({DATA_R2:{get:async()=>({size:1000,json:async()=>({ok:true,items:[row]})})}},Date.parse('2026-12-22T14:29:00+09:00'));
+  const rows=await readKrPopularSurges({KR_POPULAR_SURGE_PUBLIC_ENABLED:'true',DATA_R2:{get:async()=>({size:1000,json:async()=>({ok:true,items:[row]})})}},Date.parse('2026-12-22T14:29:00+09:00'));
   assert.equal(rows.length,1);
   assert.equal(rows[0].body,'컨텍이 10% 이상 급등했다.\n\n컨텍은 위성 지상국을 설계·구축하고 위성 데이터 수신·처리·분석 서비스를 제공하는 기업이다.');
   assert.equal(rows[0].related_sectors,undefined);
@@ -196,7 +201,7 @@ test('observed CONTEC first surge hides captured rank and preserves verified com
 test('new stored company metadata connects a real surge without adding rank tags or a second article',async()=>{
   const row={id:'kr-popular-surge-2026-12-22-211270-10',ticker:'211270',stock_name:'AP위성',rank:3,stage:'10',change_pct:16.71,format_version:2,keyword:'16% 이상 급등',lines:['AP위성이 16% 이상 급등했다.'],rank_as_of:'2026-12-22T14:00:00+09:00',published_at:'2026-12-22T14:00:12+09:00'};
   const metadata={ok:true,taxonomy_version:'0.1.0-review',items:{'211270':{ticker:'211270',name:'AP위성',intro:'위성통신 단말기를 제조하는 기업이다.',sector_id:'network',sector_label:'통신·네트워크',theme_ids:['satellite_network'],theme_labels:['위성통신']}}};
-  const env={DATA_R2:{get:async key=>({size:1000,json:async()=>key.includes('kr-company-profiles')?metadata:{ok:true,items:[row,row]}})}};
+  const env={KR_POPULAR_SURGE_PUBLIC_ENABLED:'true',DATA_R2:{get:async key=>({size:1000,json:async()=>key.includes('kr-company-profiles')?metadata:{ok:true,items:[row,row]}})}};
   const items=await readKrPopularSurges(env,Date.parse('2026-12-22T14:01:00+09:00'));
   assert.equal(items.length,1);
   assert.ok(items[0].body.includes('AP위성은 위성통신 단말기를 제조하는 기업이다.'));
@@ -241,7 +246,7 @@ test('closing analysis article is projected through the same public domestic new
 
 test('negative threshold stock uses the existing news format without rank and preserves company intro',async()=>{
  const drop={...surgeSample,id:'kr-popular-surge-2026-12-22-054920-down10',stage:'down10',change_pct:-14.89,keyword:'14% 이상 급락',lines:['한컴위드가 14% 이상 급락했다.']};
- const rows=await readKrPopularSurges({DATA_R2:{get:async()=>({size:600,json:async()=>({ok:true,items:[drop,{...drop,change_pct:-9.99},{...drop,change_pct:14.89},drop]})})}},Date.parse('2026-12-22T10:29:05+09:00'));
+ const rows=await readKrPopularSurges({KR_POPULAR_SURGE_PUBLIC_ENABLED:'true',DATA_R2:{get:async()=>({size:600,json:async()=>({ok:true,items:[drop,{...drop,change_pct:-9.99},{...drop,change_pct:14.89},drop]})})}},Date.parse('2026-12-22T10:29:05+09:00'));
  assert.equal(rows.length,1);
  assert.equal(rows[0].article_format,'kr_popular_surge');
  assert.equal(rows[0].keyword,'14% 이상 급락');
@@ -266,3 +271,6 @@ test('closing ranks 11–20 reach both existing admin and public news routes; su
     assert.ok(projected.every(r=>!r.id.endsWith('-close-21')&&!r.id.endsWith('-11-20')));
   } finally {Date.now=originalNow;}
 });
+
+
+test('standalone Korean surge feed defaults to off without reading storage',async()=>{assert.deepEqual(await readKrPopularSurges({DATA_R2:{get:async()=>{throw Error('must not read')}}}),[]);});
