@@ -191,12 +191,12 @@ test('domestic rank attaches only existing sector labels and leaves unmatched st
   assert.equal((await degraded.json()).items[0].sector,'반도체');
 });
 
-test('domestic sector is inline, matches rate direction, leaves keywords and US layout intact', async t=>{
+test('domestic sector is inline, matches rate direction, leaves keywords and market toggle intact', async t=>{
   const dom=new JSDOM('<div data-kr-popular-target></div>',{url:'https://gaemigtp-main.pages.dev/',runScripts:'outside-only',pretendToBeVisual:true});
   const w=dom.window,root=w.document.querySelector('[data-kr-popular-target]');t.after(()=>w.close());
   root.getClientRects=()=>[{}];
   const items=[{rank:1,name:'삼성전자',sector:'반도체',change_pct:-0.06},{rank:2,name:'LS에코에너지',sector:'전력·전기설비',change_pct:24.37},{rank:3,name:'미등록',change_pct:2}];
-  w.fetch=async url=>({ok:true,json:async()=>({ok:true,market:url.endsWith('/us')?'us':'kr',items})});
+  w.fetch=async url=>({ok:true,json:async()=>({ok:true,market:url.endsWith('/us')?'us':'kr',items:url.endsWith('/us')?items.map(({sector,...x})=>x):items})});
   w.GaemiGTPUsMacroNews={rows:()=>[{article_format:'kr_popular_published_summary',stock_name:'삼성전자',published_at:new Date().toISOString(),keyword:'HBM 투자'}]};
   w.eval(readFileSync('frontend/widgets/kr-popular/kr-popular.js','utf8'));
   await new Promise(r=>setTimeout(r,20));
@@ -251,7 +251,7 @@ test('domestic minute refresh reorders by signed change, recalculates display ra
 });
 
 
-test('Korean default shows top ten from twenty, more exposes 11–20, US unchanged', async t=>{
+test('Both markets default to top ten from twenty and more exposes 11–20', async t=>{
  const dom=new JSDOM('<div data-kr-popular-target></div>',{url:'https://gaemigtp-main.pages.dev/',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,root=w.document.querySelector('[data-kr-popular-target]');t.after(()=>w.close());
  root.getClientRects=()=>[{}];
@@ -269,5 +269,6 @@ test('Korean default shows top ten from twenty, more exposes 11–20, US unchang
  more.click();assert.equal(rows().length,20);assert.equal(names()[19],'종목1');assert.equal(ranks()[19],'20');assert.equal(more.textContent,'접기');
  more.click();assert.equal(rows().length,10);
  root.querySelector('[data-kr-popular-market="us"]').click();await new Promise(r=>setTimeout(r,20));
- assert.equal(rows().length,20);assert.equal(names()[0],'종목1');assert.equal(more.hidden,true);
+ assert.equal(rows().length,10);assert.equal(names()[0],'종목20');assert.equal(more.hidden,false);
+ more.click();assert.equal(rows().length,20);assert.equal(names()[19],'종목1');
 });
