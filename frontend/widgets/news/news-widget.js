@@ -415,7 +415,7 @@
   const isKrPopularSurge = item => item?.source === '개미지티피' && item?.article_format === 'kr_popular_surge';
   const isUsPopularSurge = item => item?.source === '개미지티피' && item?.article_format === 'us_popular_surge';
   const isPopularSurge = item => isKrPopularSurge(item) || isUsPopularSurge(item);
-  const isKrPopularArticle = item => item?.article_format === 'kr_popular_published_summary' || item?.article_format === 'us_popular_close' || isPopularSurge(item);
+  const isKrPopularArticle = item => item?.article_format === 'kr_ipo' || item?.article_format === 'kr_popular_published_summary' || item?.article_format === 'us_popular_close' || isPopularSurge(item);
   function prepareOwnFlash(item) {
     if (!item || item.source !== '개미지티피' || item.ai?.alpaca || isKrPopularArticle(item) || isIndicatorPair(item)) return item;
     const summary = String(item.summary || '').trim();

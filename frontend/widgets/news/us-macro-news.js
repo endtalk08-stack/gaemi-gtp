@@ -52,7 +52,7 @@
     const aiBody = row.source === '개미지티피' && row.article_format === 'ai_body';
     // Own analyst/earnings news: sector and theme from the per-ticker table (functions/news/macro/us.js).
     const stockTagged = row.source === '개미지티피' && (row.category === '실적' || row.category === '투자의견');
-    const krPopular = ['kr_popular_published_summary', 'kr_popular_surge', 'us_popular_surge', 'us_popular_close'].includes(row.article_format);
+    const krPopular = ['kr_popular_published_summary', 'kr_popular_surge', 'us_popular_surge', 'us_popular_close', 'kr_ipo'].includes(row.article_format);
     const taxonomy = row.source === 'FinancialJuice' || aiBody || stockTagged || krPopular;
     const body = aiBody ? String(row.body || summary).trim() : summary;
     // White House: title and body as they are; only the 관련 이슈 is one short fixed word.

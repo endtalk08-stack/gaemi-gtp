@@ -1,3 +1,4 @@
+import { readKrIpoSchedule } from '../../_lib/kr-ipo-public.js';
 // Cloudflare Pages: US economic calendar for the 주요일정 widget, written to R2 by the
 // DigitalOcean job backend/us_econ_calendar.py: TradingView economic releases and earnings,
 // plus official Fed speech, testimony and FOMC press-conference schedule rows. Read-only.
@@ -57,12 +58,14 @@ export async function onRequestGet({ env }) {
   } catch (_) {
     return Response.json({ ok: false, error: 'calendar_unavailable', items: [] }, { status: 503 });
   }
-  if (!object) return Response.json({ ok: true, generated_at: null, items: [] }, { headers: CACHE });
+  const krIpo = await readKrIpoSchedule(env);
+  if (!object) return Response.json({ ok: true, generated_at: null, items: krIpo }, { headers: CACHE });
   try {
     const data = await object.json();
     if (data?.ok !== true || !Array.isArray(data.items)) throw new Error('invalid');
-    return Response.json({ ok: true, generated_at: text(data.generated_at, 40) || null,
-      items: data.items.map(cleanItem).filter(Boolean).slice(0, 400) }, { headers: CACHE });
+    const base=data.items.map(cleanItem).filter(Boolean).slice(0,400);
+    const items=krIpo.length ? [...base,...krIpo].sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)) : base;
+    return Response.json({ ok: true, generated_at: text(data.generated_at, 40) || null, items }, { headers: CACHE });
   } catch (_) {
     return Response.json({ ok: false, error: 'invalid_calendar', items: [] }, { status: 502 });
   }

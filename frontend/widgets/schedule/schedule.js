@@ -55,7 +55,7 @@
     if (item.holiday) {
       return '<div class="gsc-row"><span class="gsc-time">휴장</span><span class="gsc-name">' + esc(item.title) + '</span></div>';
     }
-    if (item.kind === 'fed_event' || item.kind === 'president_event') {
+    if (item.kind === 'fed_event' || item.kind === 'president_event' || item.kind === 'kr_ipo') {
       const title = item.kind === 'fed_event' && item.speaker ? '연준 위원 ' + item.speaker : item.title;
       const detail = [item.title, item.detail].filter(Boolean).join(' · ');
       return '<div class="gsc-row gsc-row--event"><span class="gsc-time">' + time + '</span>'
