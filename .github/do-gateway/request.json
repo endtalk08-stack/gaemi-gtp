@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/probe_sector_etfs_regular_closes_20261223.py","request_id":"sectorregularclose1212verify20261223","timeout":100}
