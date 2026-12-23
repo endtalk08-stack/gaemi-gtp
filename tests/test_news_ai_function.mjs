@@ -505,7 +505,7 @@ test('GoLong close bulletin projects one dated attributed theme article and pres
   assert.deepEqual(article.related_themes,['희토류','셰일오일','천연가스']);
   assert.equal(article.keyword,'테마 희토류·셰일오일·천연가스 강세');
   assert.match(article.body,/1위 희토류\(\+6.78%\), 2위 셰일오일\(\+1.96%\), 3위 천연가스\(\+1.62%\)/);
-  assert.doesNotMatch(article.body,/검증되지 않은 원인/);
+  assert.doesNotMatch(article.body,/검증되지 않은 원인|골롱의 테마 구성종목|중앙값|출처/);
   assert.equal(article.source_articles.length,2);
   assert.deepEqual(await readUsThemeClose(env,now-1),[]);
   assert.deepEqual(await readUsThemeClose(env,now+86400000),[]);
