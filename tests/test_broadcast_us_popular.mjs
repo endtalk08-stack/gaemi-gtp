@@ -16,7 +16,7 @@ test('US route is private, keeps source ranks and ETF price',async()=>{
  assert.equal(res.status,200);const out=await res.json();
  assert.equal(out.items.length,20);assert.equal(out.items[2].symbol,'TQQQ');assert.equal(out.items[2].rank,3);
  assert.equal(out.items[2].price,12);assert.equal(out.items[2].change_pct,-3);
- assert.equal(out.items[2].display_name,'TQQQ');assert.equal(out.items[2].sector,'나스닥100 3배 ETF');
+ assert.equal(out.items[2].display_name,'TQQQ');assert.equal(out.items[2].sector,'나스닥100');
  assert.equal(out.stale,false);assert.match(res.headers.get('cache-control'),/private/);
 });
 test('US widget shows short ETF and issuer names, top ten and more without changing source order',async t=>{
@@ -40,7 +40,7 @@ test('US widget shows short ETF and issuer names, top ten and more without chang
  const etf=rows.find(row=>row.dataset.popularStock==='TQQQ');
  assert.equal(etf.querySelector('.market-stock-rank').textContent,'18');
  assert.equal(etf.querySelector('.market-stock-name').textContent,'TQQQ');
- assert.equal(etf.querySelector('.kr-popular__sector').textContent,'나스닥100 3배 ETF');
+ assert.equal(etf.querySelector('.kr-popular__sector').textContent,'나스닥100');
  assert.equal(etf.querySelector('.kr-popular__sector').dataset.direction,'down');
  assert.equal(etf.querySelector('.kr-popular__price'),null);
  assert.ok(etf.querySelector('.kr-popular__quote').classList.contains('kr-popular__quote--rate'));
@@ -66,8 +66,8 @@ test('US sector and ETF display metadata use exact ticker, preserve original nam
  const env={DATA_R2:{get:async()=>({size:3000,json:async()=>actual})}};
  const data=await(await serveUnitedStatesPopularity({request:req(),env},async()=>true,now)).json();
  assert.deepEqual(data.items.map(x=>x.rank),actual.items.map(x=>x.rank));
- assert.equal(data.items[0].name,'원본 SOXL');assert.equal(data.items[0].display_name,'SOXL');assert.equal(data.items[0].sector,'반도체 3배 ETF');
- assert.equal(data.items[1].sector,'반도체 -3배 ETF');assert.equal(data.items[5].sector,'한국주식 3배 ETF');
+ assert.equal(data.items[0].name,'원본 SOXL');assert.equal(data.items[0].display_name,'SOXL');assert.equal(data.items[0].sector,'반도체');
+ assert.equal(data.items[1].sector,'반도체');assert.equal(data.items[5].sector,'한국주식');
  assert.equal(data.items[6].sector,'디지털자산·블록체인');assert.equal(data.items[7].sector,'기업·교육 서비스');
  assert.equal(data.items[8].sector,'반도체');assert.equal(data.items[11].sector,'AI·소프트웨어');
  assert.equal(data.items[19].sector,undefined);assert.equal(data.items[19].display_name,undefined);
