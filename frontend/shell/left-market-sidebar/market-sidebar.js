@@ -642,6 +642,13 @@
       const width = Math.round(list.clientWidth || 0);
       const normalHeight = Math.round(width * TREEMAP_ASPECT);
       const viewport = Math.min(window.innerHeight || 0, window.visualViewport?.height || Infinity);
+      const leftRecording=window.innerWidth>=1024 && document.body?.classList.contains('left-home-maximized') &&
+        list.closest?.('#leftSidebarHome');
+      if(leftRecording && width>=TREEMAP_MIN_WIDTH && viewport>0) {
+        const top=list.getBoundingClientRect?.().top;
+        if(Number.isFinite(top) && viewport-top>=180)
+          return {width,height:Math.max(180,Math.floor(viewport-top)-12)};
+      }
       const paneBox = pane?.getBoundingClientRect?.();
       const top = list.getBoundingClientRect?.().top;
       const hasBounds = viewport > 0 && Number.isFinite(top) && Number.isFinite(paneBox?.bottom);
@@ -710,6 +717,7 @@
       fullscreenDisplay?.addEventListener?.('change', resize);
       window.addEventListener('gaemi:widget-change', resize);
       window.addEventListener('gaemi:widget-placement', resize);
+      window.addEventListener('gaemi:left-panel-maximize',resize);
     };
     const renderIndustryMapFor = (data, list) => {
       const items = Array.isArray(data?.items) ? data.items : [];

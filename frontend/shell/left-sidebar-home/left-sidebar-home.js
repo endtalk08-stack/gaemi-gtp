@@ -113,7 +113,7 @@
     if (typeof window.workspaceUIReady !== 'undefined' && !window.workspaceUIReady) return;
     const isOpen = document.body.classList.contains('left-home-open');
     if (isOpen) {
-      document.body.classList.remove('left-home-open');
+      document.body.classList.remove('left-home-open','left-home-maximized');
     } else {
       document.body.classList.remove('left-market-open', 'left-context-open', 'left-plugin-open');
       if (window.innerWidth < 1024) document.body.classList.remove('right-panel-open', 'right-panel-maximized');
@@ -135,8 +135,18 @@
   }
 
   function close() {
-    document.body.classList.remove('left-home-open');
+    document.body.classList.remove('left-home-open','left-home-maximized');
     applyState();
+  }
+
+  function toggleMaximize() {
+    if (window.GaemiGTPPageMode !== 'broadcast' || window.innerWidth < 1024 ||
+        !document.body.classList.contains('left-home-open')) return;
+    document.body.classList.toggle('left-home-maximized');
+    document.getElementById('leftSidebarHomeMenu')?.classList.add('hidden');
+    document.querySelector('[data-left-sidebar-home-menu-toggle]')?.setAttribute('aria-expanded','false');
+    applyState();
+    window.dispatchEvent(new Event('gaemi:left-panel-maximize'));
   }
 
   function toggleMenu() {
@@ -265,6 +275,7 @@
   });
   window.toggleLeftSidebarHome = toggle;
   window.closeLeftSidebarHome = close;
+  window.toggleLeftPanelMaximize = toggleMaximize;
   window.toggleLeftSidebarHomeMenu = toggleMenu;
   window.showLeftSidebarHomeSection = showSection;
   window.openLeftSidebarSection = showSection;

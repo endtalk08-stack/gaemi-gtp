@@ -345,3 +345,15 @@ body.left-home-closed #leftSidebarHome.left-sidebar-home {
   body.left-home-open #rightPanel,
   body.left-home-open #rightPanelResizer { display: none !important; }
 }
+
+/* Only the broadcast desktop left-home scene fills the recording viewport. */
+#leftSidebarHome :is([data-left-panel-maximize],[data-left-home-search])[hidden] {display:none!important}
+@media(min-width:1024px) {
+  body.left-home-open.left-home-maximized #leftSidebarHome.left-sidebar-home {
+    flex:0 0 100vw!important;width:100vw!important;max-width:none!important;
+    height:100dvh!important;border:0!important;transition:none;
+  }
+  body.left-home-open.left-home-maximized > :is(#gaemiWorkspace,#leftPanelResizer,#leftNavRail) {display:none!important}
+  /* The left portable slot can use the full recording canvas; no widget moves. */
+  body.left-home-open.left-home-maximized #leftSidebarHome [data-portable-widget-slot="left"] {width:100%;max-width:none!important}
+}
