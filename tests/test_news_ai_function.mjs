@@ -455,3 +455,32 @@ test('approved short indicator issue aliases preserve comparison results', async
   assert.deepEqual(body.items.map(r=>r.issues[0]),cases.map(([,name])=>name+' 예상 부합'));
   assert.deepEqual(body.items.map(r=>r.title),rows.map(r=>r.title));
 });
+
+
+test('verified Korean listings share calendar and 07:10 news feeds without duplicates or changes to US rows', async()=>{
+ const {onRequestGet:calendar}=await import('../functions/news/calendar/us.js');
+ const {onRequestGet:macro}=await import('../functions/news/macro/us.js');
+ const {readKrIpoNews}=await import('../functions/_lib/kr-ipo-public.js');
+ const row={status:'confirmed',ticker:'0158J0',name:'제논',market:'코스닥',listing_date:'2026-12-24',verified_at:'2026-12-23T15:00:00+09:00',intro:'기업용 생성형 AI 솔루션을 공급하는 기업이다.',offer_price:8000,source_url:'https://kind.krx.co.kr/external/listing.htm'};
+ const ipos={ok:true,version:1,items:[row,row,{...row,ticker:'123456',status:'cancelled'},{...row,ticker:'123457',source_url:'https://example.com/unverified'}]};
+ const date=Date.parse('2026-12-24T07:10:00+09:00');
+ const env={DATA_R2:{get:async key=>{
+   const data=key==='news/stocks/kr/IPO_CALENDAR.json'?ipos:
+     key==='news/stocks/us/ECONCAL.json'?{ok:true,items:[{id:'old',time:'2026-12-24T22:30:00+09:00',title:'기존 미국 지표',importance:3}]}:
+     key==='news/stocks/us/MACROFEED.json'?{ok:true,items:[{id:'0123456789abcdef',title:'기존 뉴스',category:'국제',source:'연준',url:'https://www.federalreserve.gov/x',published_at:'2026-12-24T07:00:00+09:00'}]}:null;
+   return data?{size:1500,json:async()=>data}:null;
+ }}};
+ const oldNow=Date.now;Date.now=()=>date;
+ try{
+   const events=(await(await calendar({env})).json()).items;
+   assert.equal(events.length,2);assert.equal(events[0].kind,'kr_ipo');assert.equal(events[0].title,'제논 신규 상장');assert.equal(events[0].time,'2026-12-24T00:00:00.000Z');assert.equal(events[1].title,'기존 미국 지표');
+   assert.deepEqual(await readKrIpoNews(env,date-1),[]);
+   const news=(await(await macro({env})).json()).items;
+   const ipo=news.filter(x=>x.article_format==='kr_ipo');
+   assert.equal(ipo.length,1);assert.equal(ipo[0].category,'일정');assert.equal(ipo[0].stock_name,'제논');
+   assert.match(ipo[0].body,/제논은 오늘 오전 9시 코스닥에 신규 상장할 예정이며 공모가는 8,000원이다\.\n\n제논은 기업용 생성형 AI 솔루션을 공급하는 기업이다\./);
+   assert.doesNotMatch(ipo[0].body,/0158J0|IPO/);assert.equal(ipo[0].keyword,'신규 상장 예정');assert.equal(ipo[0].published_at,'2026-12-23T22:10:00.000Z');
+   assert.ok(news.some(x=>x.title==='기존 뉴스'));assert.equal((await readKrIpoNews(env,date+3600000))[0].id,ipo[0].id);
+   assert.deepEqual(await readKrIpoNews(env,date+86400000),[]);
+ } finally{Date.now=oldNow;}
+});
