@@ -297,12 +297,26 @@
     let industryLiveQuotes = [];
     let industryRestQuotes = [];
     const industryLastVerifiedQuotes = new Map();
+    let sectorHeaderState = null;
     const industryEtfSymbols = new Set([
       'XLK', 'XLV', 'XLF', 'XLY', 'XLC', 'XLI', 'XLP',
       'XLE', 'XLU', 'XLRE', 'XLB', 'SOXX', 'XBI', 'IBIT',
       'IGV', 'CIBR', 'IYZ', 'FDN', 'UFO', 'XRT', 'DRIV', 'AWAY', 'VOLT'
     ]);
     const industrySymbol = (symbol) => String(symbol || '').trim().toUpperCase().replace(/\.(?:O|N|K)$/, '');
+    const rememberSectorHeader = (state) => {
+      if (state && ['close','live'].includes(state.mode) && Number.isFinite(state.valid_until_ms)
+          && Array.isArray(state.items)) sectorHeaderState = state;
+    };
+    const sectorHeaderMode = () => {
+      if (!sectorHeaderState) return 'live';
+      if (Date.now() < sectorHeaderState.valid_until_ms) return sectorHeaderState.mode;
+      // The boundary in the server payload is the next exact regular open/close.
+      return sectorHeaderState.mode === 'close' ? 'live' : 'close';
+    };
+    const sectorHeaderCloseFor = (symbol) => sectorHeaderState?.items.find(q =>
+      industrySymbol(q.symbol) === industrySymbol(symbol) && Number.isFinite(q.change_pct)
+      && q.source === 'kis:regular-session-close' && typeof q.session_date === 'string');
     // Keep one last valid quote per ETF, including quiet/stale WebSocket
     // snapshots. A subscribed ticker may have no new trade for hours.
     const isAfterHoursClose = (quote, now = Date.now()) =>
@@ -381,9 +395,11 @@
         // Partial responses update only valid ETFs. Keep the last rate for absent ETFs.
         if (!industryViewActive()) return;
         rememberIndustryEtfQuotes(etfItems, 'rest');
+        rememberSectorHeader(data.sector_etf_header);
         industryRestQuotes = etfItems;
         if (industryMapData) {
-          industryMapData = { ...industryMapData, etf_quotes: etfItems, proxy_etf_quotes: [] };
+          industryMapData = { ...industryMapData, etf_quotes: etfItems, proxy_etf_quotes: [],
+            sector_etf_header: data.sector_etf_header || sectorHeaderState };
           renderIndustryMap(industryMapData);
         }
       } catch (_) {
@@ -709,6 +725,7 @@
     };
     const renderIndustryMapFor = (data, list) => {
       const items = Array.isArray(data?.items) ? data.items : [];
+      rememberSectorHeader(data?.sector_etf_header);
       const etfQuotes = [...(Array.isArray(data?.etf_quotes) ? data.etf_quotes : []),
         ...(Array.isArray(data?.proxy_etf_quotes) ? data.proxy_etf_quotes : [])];
       if (etfQuotes.length) {
@@ -867,12 +884,15 @@
       const rowsByKey = new Map([...visibleSectors, ...supplementalThemes]
         .map(row => [row.sector.key, row]));
       const orderedRows = sectorOrder.map(key => rowsByKey.get(key)).filter(Boolean);
+      const sectorQuoteFor = (sector) => sectorHeaderMode() === 'close'
+        ? sectorHeaderCloseFor(sectorEtfs[sector.key]) : industryQuoteFor(sectorEtfs[sector.key]);
       const sectorPctFor = (sector) => {
-        const etfQuote = industryQuoteFor(sectorEtfs[sector.key]);
+        const etfQuote = sectorQuoteFor(sector);
         return etfQuote && Number.isFinite(etfQuote.change_pct) ? etfQuote.change_pct : null;
       };
       const makeSectorHeading = (sector, sectorPct, index) => {
         const etf = sectorEtfs[sector.key];
+        const headerQuote = sectorQuoteFor(sector);
         // Sector and stock tiles share the trading-value charcoal surface.
         // Direction is shown by the percentage text. Tiles do not flash when it changes (owner 2026-12-15).
         const sectorColor = mapTileColor(sectorPct, true);
@@ -892,6 +912,13 @@
         const sectorChangeText = formatChange(sectorPct);
         change.textContent = sectorChangeText;
         heading.append(label, change);
+        heading.dataset.industryQuoteMode = sectorHeaderMode();
+        if (etf) {
+          heading.title = etf + ' 대표 ETF 등락률. 공식 업종지수 아님.'
+            + (sectorHeaderMode() === 'close' ? (headerQuote ? ' ' + headerQuote.session_date + ' 정규장 마감.' : ' 정규장 마감 데이터 확인 중.')
+              : (headerQuote?.no_trade ? ' 현재 세션 거래 없음(직전 정규장 종가).' : ' 정규장 실시간.'))
+            + (sector.key === 'broadcast_electronics' ? ' 정보기술 전체 ETF를 대리 지표로 사용.' : '');
+        }
         if (etf && !sector.key.startsWith('broadcast_')) {
           const etfMark = industryTickerMark(etf);
           etfMark.classList.add('industry-map-sector-logo');
@@ -1057,11 +1084,7 @@
               heading.classList.add('industry-map-sector-subgroup');
               if (piece.headTwoLines) heading.classList.add('industry-map-sector-subgroup-stacked');
               const etf = sectorEtfs[sector.key];
-              const proxy = industryQuoteFor(etf);
               heading.dataset.industryProxyEtf = etf;
-              heading.title = etf + ' 대표 ETF 등락률. 공식 업종지수 아님.'
-                + (proxy?.no_trade ? ' 현재 세션 거래 없음(직전 정규장 종가).' : '')
-                + (sector.key === 'broadcast_electronics' ? ' 정보기술 전체 ETF를 대리 지표로 사용.' : '');
               const font = Math.max(10, Math.min(13, Math.floor((blockW-10)/
                 Math.max(1, treemapTextEm(sector.name) + (piece.headTwoLines ? 0 : treemapTextEm('+999.99%'))))));
               heading.style.setProperty('--industry-subgroup-font', font + 'px');
