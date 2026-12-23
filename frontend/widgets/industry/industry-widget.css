@@ -693,8 +693,11 @@
 
 /* The sector header owns its broadcast controls; hide only the duplicate overlay X. */
 .central-widget-card--industry:has(.industry-sector-control) > [data-central-widget-remove="industry"] {display:none!important}
-.industry-sector-control > :is(.industry-sector-fold,.industry-sector-close) {flex:0 0 28px;width:28px;height:30px;padding:0;margin:0;display:inline-flex;align-items:center;justify-content:center;line-height:1;cursor:pointer}
-.industry-sector-control > :is(.industry-sector-fold,.industry-sector-close) svg {display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transform:none}
-.industry-sector-control > .industry-sector-fold[aria-expanded="false"] svg {transform:rotate(180deg)}
+.industry-sector-control > :is(.industry-sector-fold,.industry-sector-close) {position:relative;flex:0 0 28px;width:28px;height:30px;padding:0;margin:0;display:block!important;visibility:visible!important;opacity:1!important;color:#d3d7de!important;background:transparent;cursor:pointer}
+.industry-sector-control > .industry-sector-fold::before {content:"";position:absolute;display:block!important;width:9px;height:9px;border-right:2px solid #d3d7de;border-bottom:2px solid #d3d7de;left:50%;top:50%;transform:translate(-50%,-65%) rotate(45deg);pointer-events:none;box-sizing:border-box}
+.industry-sector-control > .industry-sector-fold[aria-expanded="false"]::before {transform:translate(-50%,-35%) rotate(225deg)}
+.industry-sector-control > .industry-sector-close::before,.industry-sector-control > .industry-sector-close::after {content:"";position:absolute;display:block!important;width:14px;height:2px;background:#d3d7de;left:50%;top:50%;transform:translate(-50%,-50%) rotate(45deg);pointer-events:none}
+.industry-sector-control > .industry-sector-close::after {transform:translate(-50%,-50%) rotate(-45deg)}
+.industry-sector-control > :is(.industry-sector-fold,.industry-sector-close):hover {background:#30323a}
 [data-industry-widget-target].industry-sector-folded {min-height:0!important;height:auto!important}
 [data-industry-widget-target].industry-sector-folded > :is(#marketIndustryMap,.kr-sector-panel,[data-industry-height-handle]) {display:none!important}
