@@ -196,7 +196,12 @@
     const options=[['kr','국내'],['us','미국']].map(([id,label])=>{
       const button=node('button','industry-sector-option',label); button.type='button'; button.dataset.sectorMarket=id; menu.append(button); return button;
     });
-    menuHost.append(toggle,menu); header.append(menuHost);
+    const fold=node('button','gtv-head__button industry-sector-fold','⌄');
+    fold.type='button'; fold.dataset.sectorFold='true';
+    const close=node('button','gtv-head__button industry-sector-close','×');
+    close.type='button'; close.dataset.sectorClose='true'; close.title='닫기'; close.setAttribute('aria-label','섹터 위젯 닫기');
+    let folded=false;
+    menuHost.append(toggle,menu); header.append(menuHost,fold,close);
     const panel=node('section','kr-sector-panel'); panel.hidden=true;
     const status=node('div','kr-sector-status'); status.dataset.krSectorStatus='true'; status.setAttribute('role','status');
     const grid=node('div','kr-sector-grid'); grid.dataset.krSectorGrid='true'; panel.append(status,grid);
@@ -206,11 +211,27 @@
       const domestic=market==='kr';
       options.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.sectorMarket===market)));
       target.classList.toggle('industry-sector-domestic',domestic);
-      map.inert=domestic;
-      if(domestic) map.setAttribute('aria-hidden','true'); else map.removeAttribute('aria-hidden');
-      panel.hidden=!domestic;
-      if(domestic) startKr(target,panel); else stopKr();
+      target.classList.toggle('industry-sector-folded',folded);
+      fold.setAttribute('aria-expanded',String(!folded));
+      fold.setAttribute('aria-label',folded?'섹터 위젯 펼치기':'섹터 위젯 접기');
+      fold.title=folded?'펼치기':'접기';
+      fold.textContent=folded?'⌃':'⌄';
+      map.inert=domestic||folded;
+      if(domestic||folded) map.setAttribute('aria-hidden','true'); else map.removeAttribute('aria-hidden');
+      panel.hidden=!domestic||folded;
+      if(domestic&&!folded) startKr(target,panel); else stopKr();
     };
+    const clearSolo = () => document.getElementById('mainContent')?.classList.remove('gaemi-industry-fullscreen','gaemi-industry-windowed-fill');
+    for(const control of [fold,close]) control.addEventListener('pointerdown',event=>event.stopPropagation());
+    fold.addEventListener('click',event=>{
+      event.stopPropagation(); closeMenu(); folded=!folded;
+      if(folded)clearSolo();
+      show(); window.GaemiGTPMarketSidebar?.syncIndustryLayout?.();
+    });
+    close.addEventListener('click',event=>{
+      event.stopPropagation(); closeMenu(); stopKr(); clearSolo();
+      window.GaemiGTPWidgetDock?.remove?.('industry');
+    });
     menuHost.addEventListener('pointerdown',event=>event.stopPropagation());
     toggle.addEventListener('click',event=>{event.stopPropagation();menu.hidden=!menu.hidden;toggle.setAttribute('aria-expanded',String(!menu.hidden));});
     options.forEach(button=>button.addEventListener('click',event=>{
