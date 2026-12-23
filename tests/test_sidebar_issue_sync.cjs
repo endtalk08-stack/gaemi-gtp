@@ -130,7 +130,7 @@ class Element {
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featuredSix = false, newsAi = null, valueRows: initialValueRows = null, calendar = null, sectors = null, industries = null, proxyEtfs = [] } = {}) {
+function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featuredSix = false, newsAi = null, valueRows: initialValueRows = null, calendar = null, sectors = null, industries = null, proxyEtfs = [], sectorHeader = null } = {}) {
   let mockNow = 1_000_000;
   const storage = new Map([[
     'gaemiGTP_market_sidebar_order_us_value_v1', JSON.stringify(initialOrder)
@@ -223,7 +223,7 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
       return { ok: true, json: async () => ({ ok: true, items: [] }) };
     }
     if (url === '/market/us-industries?include_stocks=1&view=heatmap' && industries) {
-      return { ok: true, json: async () => ({ ok: true, source: 'kiwoom:usa10101+usa23000', items: industries, proxy_etf_quotes: proxyEtfs }) };
+      return { ok: true, json: async () => ({ ok: true, source: 'kiwoom:usa10101+usa23000', items: industries, proxy_etf_quotes: proxyEtfs, sector_etf_header: sectorHeader }) };
     }
     if (url === '/market/us-industries?include_stocks=1&view=heatmap') {
       return { ok: true, json: async () => ({
@@ -1462,4 +1462,36 @@ test('approved broadcast partial sector split uses existing 52 stocks, preserves
   const software=treemapBlocks(app).find(row=>row.dataset.industrySectorKey==='broadcast_software');
   assert.equal(software.children[0].children[1].textContent,'+2.25%', 'stock movement must not change ETF rate');
   assert.equal(blocks[0].children[0].dataset.widgetDragHandle,'industry');
+});
+
+test('sector headers hold exact regular close despite live stock/ETF ticks, then switch at opening boundary', async () => {
+  const sectorHeader = {mode:'close',session_date:'2026-12-22',valid_until_ms:1_010_000,items:[
+    {symbol:'CIBR',price:116.94,change_pct:-.90,session_date:'2026-12-22',source:'kis:regular-session-close'},
+    {symbol:'SOXX',price:140.61,change_pct:-4.68,session_date:'2026-12-22',source:'kis:regular-session-close'}
+  ]};
+  const proxyEtfs=[{symbol:'CIBR',price:116.81,change_pct:-.11,received_at_ms:1_000_000,stale:false}];
+  const app = setup({industries:treemapIndustries(),proxyEtfs,sectorHeader});
+  const pane={getBoundingClientRect:()=>({top:0,bottom:app.window.innerHeight})};
+  app.window.GaemiGTPPageMode='broadcast';
+  app.window.innerWidth=1920; app.window.innerHeight=1600;
+  app.industryMap.clientWidth=1406;
+  app.industryMap.closest=sel=>['#centralWidgetDockBody','#mainContent'].includes(sel)?pane:null;
+  app.industryMap.getBoundingClientRect=()=>({top:356});
+  await flush();app.industryTab.click();await flush();
+  const header=key=>treemapBlocks(app).find(r=>r.dataset.industrySectorKey===key).children[0];
+  assert.equal(header('broadcast_security').children[1].textContent,'-0.90%');
+  assert.equal(header('theme_semiconductors').children[1].textContent,'-4.68%');
+  assert.equal(header('broadcast_security').dataset.industryQuoteMode,'close');
+  assert.ok(header('broadcast_security').title.includes('2026-12-22 정규장 마감'));
+  app.industryQuotes([{symbol:'PANW.O',price:100,change_pct:9.01,received_at_ms:1_000_000,stale:false},
+    {symbol:'SOXX',price:140,change_pct:-.45,received_at_ms:1_000_000,stale:false}]);
+  assert.equal(header('broadcast_security').children[1].textContent,'-0.90%');
+  assert.equal(header('theme_semiconductors').children[1].textContent,'-4.68%');
+  const stock=treemapTiles(app).find(s=>s.dataset.industrySymbol==='PANW');
+  assert.equal(stock.querySelector('.industry-map-stock-change').textContent,'+9.01%');
+  app.advanceTime(11_000);
+  app.industryQuotes([{symbol:'SOXX',price:140,change_pct:-.45,received_at_ms:1_011_000,stale:false}]);
+  assert.equal(header('broadcast_security').children[1].textContent,'-0.11%');
+  assert.equal(header('theme_semiconductors').children[1].textContent,'-0.45%');
+  assert.equal(header('broadcast_security').dataset.industryQuoteMode,'live');
 });
