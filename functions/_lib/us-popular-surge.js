@@ -15,7 +15,7 @@ function finalSound(name) {
   return (/^[가-힣]$/.test(c) && ((c.charCodeAt(0)-44032)%28!==0)) || /[LMNR]/i.test(c);
 }
 export async function readUsPopularSurges(env,now=Date.now()) {
-  if (env?.US_POPULAR_SURGE_PUBLIC_ENABLED === 'false') return [];
+  if (env?.US_POPULAR_SURGE_PUBLIC_ENABLED !== 'true') return [];
   try {
     const obj=await env.DATA_R2.get(KEY);
     if (!obj || obj.size>500000) return [];
