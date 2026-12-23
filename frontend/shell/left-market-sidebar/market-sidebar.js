@@ -628,6 +628,7 @@
       const sidebarsOpen = ['left-home-open', 'left-market-open', 'left-context-open', 'left-plugin-open', 'right-panel-open']
         .some(name => document.body?.classList.contains(name));
       return Boolean(window.innerWidth >= 1024 && industryTreemapHasData &&
+        !list.parentElement?.classList?.contains('industry-sector-folded') &&
         pane?.classList?.contains('is-news-view') &&
         dockBody?.children?.length === 1 && dockBody.children[0].dataset?.centralWidgetId === 'industry' &&
         !sidebarsOpen);
