@@ -29,7 +29,7 @@ def _num(value):
     except (TypeError, ValueError):
         return None
 
-def _parse_price_event(message, selected):
+def _parse_price_event(message, selected, *, reference_fields=None):
     """Whitelist accepted FE fields and exact registered ticker/exchange."""
     if not isinstance(message, dict) or message.get("trnm") != "REAL":
         return {}
@@ -71,6 +71,8 @@ def _parse_price_event(message, selected):
         if high is not None and low is not None and high < low:
             high, low = None, None
         updates[symbol] = (abs(price), pct, high, low)
+        if reference_fields is not None:
+            reference_fields[symbol] = {key: fields.get(key) for key in ("290", "50001", "50900", "50901", "50902", "50903")}
     return updates
 
 def _ranked_symbols(snapshot_path=None):
@@ -217,13 +219,14 @@ async def run_qqq_fe_stream(
                 # Read-only diagnostics on the EXISTING Kiwoom connection.
                 # Never log token, raw trade values, or full response payloads.
                 _diag = {"frames": 0, "real": 0, "items": 0, "fe": 0, "parsed": 0}
+                _reference_diag = {}
                 _diag_next = loop.time() + 60
                 # Diagnostic counters only: observe existing frames, never subscribe again.
                 _brk_trace = {"raw": {}, "price_valid": 0, "parsed": 0, "forwarded": 0,
                               "controls_raw": {}, "other_raw_symbols": []}
 
                 def publish(frame):
-                    from backend.us_quote_change import validated_change
+                    from backend.us_quote_change import observe_kiwoom_fe_reference, validated_change
                     if isinstance(frame, dict):
                         _diag["frames"] += 1
                         if str(frame.get("trnm", "")).upper() == "REAL":
@@ -264,12 +267,17 @@ async def run_qqq_fe_stream(
                                     "item_format": str(sample.get("item", ""))[:32],
                                     "keys": sorted(str(k)[:8] for k in values)[:30] if isinstance(values, dict) else [],
                                 }, separators=(",", ":")), flush=True)
-                    parsed = _parse_price_event(frame, selected)
+                    reference_fields = {}
+                    parsed = _parse_price_event(frame, selected, reference_fields=reference_fields)
                     _diag["parsed"] += len(parsed)
                     if "BRKB" in parsed:
                         _brk_trace["parsed"] += 1
                     for symbol, (price, change_pct, high, low) in parsed.items():
-                        verified_pct, close_date = validated_change(symbol, selected[symbol], price)
+                        now = dt.datetime.now(dt.timezone.utc)
+                        status = observe_kiwoom_fe_reference(symbol, selected[symbol], price,
+                                                            reference_fields[symbol], now=now)
+                        _reference_diag[status] = _reference_diag.get(status, 0) + 1
+                        verified_pct, close_date = validated_change(symbol, selected[symbol], price, now=now)
                         on_quote({"symbol": symbol, "exchange": selected[symbol], "price": price, "change_pct": verified_pct,
                                   "reference_close_date": close_date,
                                   "kiwoom_change_pct": change_pct,
@@ -426,6 +434,8 @@ async def run_qqq_fe_stream(
                     if loop.time() >= _diag_next:
                         print("KIWOOM_FE_RX_COUNTS=" + json.dumps(_diag, separators=(",", ":"))
                               + " selected=" + str(len(selected)), flush=True)
+                        print("KIWOOM_FE_REGULAR_REFERENCE=" + json.dumps(_reference_diag, separators=(",", ":")), flush=True)
+                        _reference_diag.clear()
                         print("KIWOOM_BRKB_RAW_TRACE=" + json.dumps({
                             **_brk_trace, "selected": selected.get("BRKB"),
                             "group3": industry_registered.get("BRKB"),

@@ -189,6 +189,94 @@ class VerifiedQuoteChangeTests(unittest.TestCase):
         self.assertAlmostEqual(quote["change_pct"], 0.5)
         self.assertGreater(quote["close_display_until_ms"], now.timestamp() * 1000)
 
+
+    def test_day_session_fe_close_restores_quote_while_yahoo_missing(self):
+        from concurrent.futures import Future
+        ny = ZoneInfo("America/New_York")
+        now = dt.datetime(2026, 12, 22, 21, 10, tzinfo=ny)
+        target = dt.date(2026, 12, 22)
+        fields = {"290": "3", "50001": "20261223", "50900": "+100.00",
+                  "50901": "2", "50902": "1.25", "50903": "1.25"}
+        pending = Future()
+        with patch.object(baseline, "_POOL") as pool:
+            pool.submit.return_value = pending
+            self.assertEqual(baseline.validated_change("QQQ", "ND", 101.25, now=now), (None, None))
+            self.assertEqual(baseline.observe_kiwoom_fe_reference("QQQ", "ND", 101.25, fields, now=now), "accepted")
+            pct, date = baseline.validated_change("QQQ", "ND", 101.25, now=now)
+            self.assertAlmostEqual(pct, 1.25)
+            self.assertEqual(date, target.isoformat())
+            pending.set_result(None)
+            self.assertAlmostEqual(baseline.validated_change("QQQ", "ND", 102, now=now)[0], 2)
+            # The same denominator is retained after 04:00 and at regular open.
+            regular = now.replace(day=23, hour=10)
+            self.assertAlmostEqual(baseline.validated_change("QQQ", "ND", 99, now=regular)[0], -1)
+            self.assertEqual(pool.submit.call_count, 1)
+        self.assertEqual(baseline._verified_baseline("QQQ", "ND", target, True), (100.0, target.isoformat()))
+
+    def test_day_session_fe_rejects_wrong_date_session_and_unverified_rates(self):
+        ny = ZoneInfo("America/New_York")
+        now = dt.datetime(2026, 12, 22, 21, 10, tzinfo=ny)
+        fields = {"290": "3", "50001": "20261223", "50900": "100",
+                  "50901": "5", "50902": "2.34", "50903": "2.34"}
+        cases = (
+            ({"50001": "20261222"}, "business_date_mismatch"),
+            ({"290": "2"}, "not_day_session"),
+            ({"50900": ""}, "missing_close"),
+            ({"50901": "9"}, "missing_sign"),
+            ({"50903": "+2.34"}, "missing_rate"),
+            ({"50903": "1.4"}, "rate_mismatch"),
+            ({"50902": "2.8"}, "difference_mismatch"),
+        )
+        for changes, expected in cases:
+            with self.subTest(changes=changes):
+                self.assertEqual(baseline.observe_kiwoom_fe_reference(
+                    "NVDA", "ND", 97.66, {**fields, **changes}, now=now), expected)
+        for other in (now.replace(hour=20), now.replace(day=23, hour=4), now.replace(day=23, hour=16)):
+            self.assertEqual(baseline.observe_kiwoom_fe_reference(
+                "NVDA", "ND", 97.66, fields, now=other), "not_day_session")
+        self.assertFalse(baseline._REGULAR_CLOSE_CACHE)
+        self.assertEqual(baseline.observe_kiwoom_fe_reference(
+            "NVDA", "ND", 97.66, fields, now=now), "accepted")
+        self.assertAlmostEqual(baseline.validated_change("NVDA", "ND", 97.66, now=now)[0], -2.34)
+
+    def test_day_session_fe_weekend_and_existing_yahoo_conflict(self):
+        ny = ZoneInfo("America/New_York")
+        now = dt.datetime(2026, 12, 20, 21, 1, tzinfo=ny)
+        target = dt.date(2026, 12, 18)
+        fields = {"290": "3", "50001": "20261221", "50900": "100",
+                  "50901": "3", "50902": "0", "50903": "0"}
+        baseline._REGULAR_CLOSE_CACHE["QQQ", target] = (98, target.isoformat())
+        self.assertEqual(baseline.observe_kiwoom_fe_reference(
+            "QQQ", "ND", 100, fields, now=now), "close_conflict")
+        self.assertEqual(baseline._REGULAR_CLOSE_CACHE["QQQ", target], (98, target.isoformat()))
+        self.assertEqual(baseline.observe_kiwoom_fe_reference(
+            "SOXX", "ND", 100, fields, now=now), "accepted")
+        self.assertEqual(baseline.validated_change("SOXX", "ND", 100, now=now), (0, target.isoformat()))
+        friday = now.replace(day=18)
+        self.assertEqual(baseline.observe_kiwoom_fe_reference(
+            "AAPL", "ND", 100, fields, now=friday), "not_day_session")
+
+    def test_fe_parser_preserves_existing_tuple_and_exact_reference_mapping(self):
+        from backend.kiwoom_us_live_prices import _parse_price_event
+        fields = {"10": "-99.7", "12": "-1", "17": "102", "18": "98",
+                  "290": "3", "50001": "20261223", "50900": "100",
+                  "50901": "5", "50902": "0.3", "50903": "0.3"}
+        frame = {"trnm": "REAL", "data": [
+            {"type": "FE", "item": "NY:BRK.B", "values": fields},
+            {"type": "FE", "item": "QQQ.ND", "values": fields},
+            {"type": "FE", "item": "UNKNOWN", "values": fields},
+            {"type": "FE", "item": "AAPL", "values": {**fields, "10": "0"}},
+        ]}
+        selected = {"QQQ": "ND", "BRKB": "NY", "AAPL": "ND"}
+        references = {}
+        parsed = _parse_price_event(frame, selected, reference_fields=references)
+        self.assertEqual(parsed, _parse_price_event(frame, selected))
+        self.assertEqual(set(parsed), {"QQQ", "BRKB"})
+        self.assertEqual(set(references), set(parsed))
+        self.assertEqual(references["QQQ"]["50900"], "100")
+        self.assertNotIn("10", references["QQQ"])
+        self.assertEqual(parsed["QQQ"], (99.7, -1.0, 102, 98))
+
     def test_unverified_stream_and_ranking_do_not_show_percentage(self):
         patcher = patch("backend.us_quote_change._session_open", return_value=True)
         patcher.start()

@@ -153,6 +153,87 @@ def _regular_close_final(target, now=None):
     return target < local.date() or (target == local.date() and local.time() >= dt.time(16, 30))
 
 
+
+def _fe_number(value):
+    """Read Kiwoom's optional price/direction prefix, never NaN or an empty field."""
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        number = float(str(value).strip().replace(",", "").replace("−", "-"))
+        return number if math.isfinite(number) else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _fe_signed(value, direction):
+    number = _fe_number(value)
+    if number is None:
+        return None
+    raw = str(value).strip().replace("−", "-")
+    if (number < 0 and direction > 0) or (number > 0 and raw.startswith("+") and direction < 0):
+        return None
+    if direction == 0 and number != 0:
+        return None
+    return abs(number) * direction
+
+
+def observe_kiwoom_fe_reference(symbol, exchange, price, fields, *, now=None):
+    """Cache the exact previous regular close only from a verified day-session FE.
+
+    Kiwoom's 2026-12-07 FE update introduced business date (50001),
+    market session (290=3), regular close (50900) and its change fields
+    (50901–50903). In the 21:00–04:00 ET day session, that close must
+    belong to the previous trading day. After the regular session ends,
+    50900 may refer to the *same* day's close, and must not replace our
+    prior-trading-day denominator. Invalid or missing fields retain the
+    existing Yahoo regular-close lookup; never use the generic FE rate.
+    Return a bounded diagnostic label, not any raw field values.
+    """
+    now = now or dt.datetime.now(dt.timezone.utc)
+    local = now.astimezone(_NY)
+    if (not _session_open(now) or not (local.hour >= 21 or local.hour < 4)
+            or str(fields.get("290", "")).strip() not in ("3", "03")):
+        return "not_day_session"
+    session = local.date() + dt.timedelta(days=1) if local.hour >= 21 else local.date()
+    if str(fields.get("50001", "")).strip() not in (session.strftime("%Y%m%d"), session.isoformat()):
+        return "business_date_mismatch"
+    close = _fe_number(fields.get("50900"))
+    if close is None or not 0 < abs(close) < 10000000:
+        return "missing_close"
+    close = abs(close)
+    if type(price) not in (int, float) or not math.isfinite(price) or not 0 < price < 10000000:
+        return "invalid_price"
+    sign = {"1": 1, "2": 1, "3": 0, "4": -1, "5": -1,
+            "+": 1, "-": -1, "−": -1, "0": 0}.get(str(fields.get("50901", "")).strip())
+    if sign is None:
+        return "missing_sign"
+    rate = _fe_signed(fields.get("50903"), sign)
+    if rate is None or not -100 < rate < 100000:
+        return "missing_rate"
+    implied = (price / close - 1) * 100
+    # Kiwoom publishes the percentage rounded/truncated to two decimals.
+    if not math.isclose(rate, implied, rel_tol=0, abs_tol=0.011):
+        return "rate_mismatch"
+    raw_diff = fields.get("50902")
+    if raw_diff is not None and str(raw_diff).strip():
+        diff = _fe_signed(raw_diff, sign)
+        if diff is None or not math.isclose(diff, price - close, rel_tol=0, abs_tol=0.010001):
+            return "difference_mismatch"
+    target, exact = _target(now)
+    if not exact or not _regular_close_final(target, now) or exchange not in ("NY", "ND", "NA"):
+        return "unverified_target"
+    key = symbol, target
+    with _LOCK:
+        cached = _REGULAR_CLOSE_CACHE.get(key)
+        if cached is not None:
+            if not math.isclose(cached[0], close, rel_tol=1e-8, abs_tol=0.005):
+                return "close_conflict"
+            return "confirmed"
+        if len(_REGULAR_CLOSE_CACHE) >= 1024:
+            _REGULAR_CLOSE_CACHE.pop(next(iter(_REGULAR_CLOSE_CACHE)))
+        _REGULAR_CLOSE_CACHE[key] = (close, target.isoformat())
+    return "accepted"
+
 def _verified_baseline(symbol, exchange, target, exact):
     """Return the regular-session (16:00 ET) close for exactly ``target``.
 
@@ -162,7 +243,8 @@ def _verified_baseline(symbol, exchange, target, exact):
     MU 859.81), so every live percentage was measured from the 20:00 ET price.
     The Yahoo daily candle close is the regular-session close; on 2026-12-18
     it reproduced Kiwoom's own live rate for QQQ, NVDA, MU, SOXX, XLK and others.
-    No fallback: an unverified baseline shows no percentage rather than a wrong one.
+    The verified day-session FE regular close is also cached when available.
+    An unverified baseline shows no percentage rather than a wrong one.
     """
     key = symbol, target
     with _LOCK:
@@ -177,7 +259,8 @@ def _verified_baseline(symbol, exchange, target, exact):
         with _LOCK:
             if len(_REGULAR_CLOSE_CACHE) >= 1024:
                 _REGULAR_CLOSE_CACHE.pop(next(iter(_REGULAR_CLOSE_CACHE)))
-            _REGULAR_CLOSE_CACHE[key] = result
+            # A verified FE observation may have completed during this lookup.
+            result = _REGULAR_CLOSE_CACHE.setdefault(key, result)
     return result
 
 
@@ -207,6 +290,12 @@ def validated_change(symbol, exchange, price, *, now=None):
     target, exact = _target(now)
     key = (symbol, exchange, target, exact)
     with _LOCK:
+        # FE can arrive while a Yahoo lookup is pending or retrying.
+        # Check the dated verified close before the asynchronous task.
+        cached = _REGULAR_CLOSE_CACHE.get((symbol, target))
+        if cached is not None:
+            close, date = cached
+            return (price / close - 1) * 100, date
         entry = _CACHE.get(key)
         if entry is None:
             entry = {"future": _POOL.submit(_verified_baseline, symbol, exchange, target, exact), "retry": 0}
