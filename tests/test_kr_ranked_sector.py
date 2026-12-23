@@ -1,6 +1,9 @@
 """Ranked domestic sector layout, using only read-only fixture data."""
 import datetime as dt
 import unittest
+import tempfile
+from pathlib import Path
+from backend.providers import kiwoom_kr_sectors as provider
 
 from backend.providers.kiwoom_kr_sectors import CODES, KST, leaders, krx300_quote
 from unittest.mock import patch
@@ -60,3 +63,44 @@ class RankedSectorTest(unittest.TestCase):
         d=leaders("fixture",self.query,dt.datetime(2026,12,23,10,0,tzinfo=KST),lambda _:None)
         self.assertIsNone(d["benchmarks"][-1]["change_pct"])
         self.assertEqual(len(d["items"]),4)
+
+    def test_entire_industry_reset_is_not_ranked(self):
+        self.changes={code:0 for _,_,codes in CODES.values() for code in codes}
+        with self.assertRaisesRegex(ValueError,"sector_all_zero_reset"):
+            leaders("fixture",self.query,dt.datetime(2026,12,24,5,55,tzinfo=KST),lambda _:0)
+        self.assertEqual(len(self.calls),2,"no member queries for a reset")
+
+    def test_preopening_survives_process_restart_and_switches_to_real_live(self):
+        closed=leaders("fixture",self.query,dt.datetime(2026,12,23,16,0,tzinfo=KST),lambda _:0.75)
+        live=leaders("fixture",self.query,dt.datetime(2026,12,24,9,1,tzinfo=KST),lambda _:0.5)
+        class FakeDateTime(dt.datetime):
+            current=dt.datetime(2026,12,24,6,0,tzinfo=KST)
+            @classmethod
+            def now(cls,tz=None):return cls.current
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"last.json"
+            with patch.multiple(provider,LAST_GOOD_PATH=path,_cache=None,_cache_mode=None,_cache_at=0,_token=None,_token_at=0), \
+                 patch.object(provider.dt,"datetime",FakeDateTime), \
+                 patch.object(provider,"issue_access_token",return_value="fixture") as token, \
+                 patch.object(provider,"leaders",return_value=live) as read:
+                provider.save_last_good(closed)
+                self.assertEqual(provider.load_last_good(FakeDateTime.current),closed)
+                self.assertEqual(provider.snapshot(),closed)
+                token.assert_not_called();read.assert_not_called()
+                FakeDateTime.current=dt.datetime(2026,12,24,9,1,tzinfo=KST)
+                self.assertEqual(provider.snapshot(),live)
+                self.assertEqual(provider.load_last_good(FakeDateTime.current),live)
+                read.assert_called_once()
+
+    def test_zero_response_keeps_last_real_snapshot_in_closed_session(self):
+        closed=leaders("fixture",self.query,dt.datetime(2026,12,23,15,40,tzinfo=KST),lambda _:0.75)
+        class FakeDateTime(dt.datetime):
+            @classmethod
+            def now(cls,tz=None):return cls(2026,12,23,20,0,tzinfo=KST)
+        with tempfile.TemporaryDirectory() as tmp, \
+             patch.multiple(provider,LAST_GOOD_PATH=Path(tmp)/"last.json",_cache=closed,_cache_mode=None,_cache_at=0,_token="fixture",_token_at=0), \
+             patch.object(provider.dt,"datetime",FakeDateTime), \
+             patch.object(provider,"issue_access_token",return_value="fixture"), \
+             patch.object(provider,"leaders",side_effect=ValueError("sector_all_zero_reset")):
+            self.assertEqual(provider.snapshot(),dict(closed,stale=True))
+            self.assertEqual(provider.snapshot()["as_of"],closed["as_of"])
