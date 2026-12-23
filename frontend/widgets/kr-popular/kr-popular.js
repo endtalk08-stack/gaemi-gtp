@@ -46,7 +46,7 @@
     if (!active?.isConnected || preview) return;
     if (market === 'us') {
       active.querySelectorAll('[data-us-popular-keyword-symbol]').forEach(issue => {
-        issue.textContent = usKeyword(issue.dataset.usPopularKeywordSymbol);
+        setText(issue,usKeyword(issue.dataset.usPopularKeywordSymbol));
         issue.title = issue.textContent;
         issue.hidden = !issue.textContent;
       });
@@ -54,7 +54,7 @@
     }
     const keywords = approvalKeywords();
     active.querySelectorAll('[data-kr-popular-keyword-stock]').forEach(issue => {
-      issue.textContent = keywords.get(issue.dataset.krPopularKeywordStock) || '';
+      setText(issue,keywords.get(issue.dataset.krPopularKeywordStock) || '');
       issue.title = issue.textContent;
       issue.hidden = !issue.textContent;
     });
