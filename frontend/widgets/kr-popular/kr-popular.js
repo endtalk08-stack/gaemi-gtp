@@ -65,16 +65,36 @@
     active.querySelectorAll('[data-kr-popular-market]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.krPopularMarket === market));
     });
+    // Only the domestic broadcast presentation changes; keep the source rank badge.
+    const previous = new Map();
+    const animate = market === 'kr' && out.dataset.popularMarket === 'kr' &&
+      !folded && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const scrollTop = out.scrollTop;
+    if (animate) {
+      for (const node of out.children) {
+        const y = node.getBoundingClientRect?.().top;
+        if (node.dataset.popularStock && Number.isFinite(y)) previous.set(node.dataset.popularStock, y);
+      }
+    }
     out.replaceChildren();
+    out.dataset.popularMarket = market;
     const used = new Set();
     const rows = (Array.isArray(data?.items) ? data.items : []).filter(
       r => r && Number.isInteger(r.rank) && r.rank >= 1 && r.rank <= 20 &&
         typeof r.name === 'string' && r.name && !used.has(r.rank) && used.add(r.rank)
-    ).sort((a, b) => a.rank - b.rank);
+    ).sort((a, b) => {
+      if (market === 'kr') {
+        const ar = missing(a.change_pct) ? -Infinity : a.change_pct;
+        const br = missing(b.change_pct) ? -Infinity : b.change_pct;
+        if (ar !== br) return ar > br ? -1 : 1;
+      }
+      return a.rank - b.rank;
+    });
     const approved = approvalKeywords();
     for (const item of rows) {
       const row = document.createElement('li');
       row.className = 'market-stock-row kr-popular__row';
+      if (market === 'kr') row.dataset.popularStock = item.name;
       const name = label('market-stock-name', item.name);
       name.title = item.name;
       const rate = item.change_pct;
@@ -112,6 +132,21 @@
       content.append(headline);
       row.append(label('market-stock-rank', String(item.rank).padStart(2, '0')), logo, content, issue);
       out.append(row);
+    }
+    if (animate && Number.isFinite(scrollTop)) out.scrollTop = scrollTop;
+    if (previous.size) {
+      for (const row of out.children) {
+        if (typeof row.animate !== 'function') continue;
+        const oldY = previous.get(row.dataset.popularStock);
+        const newY = row.getBoundingClientRect().top;
+        if (Number.isFinite(oldY) && Number.isFinite(newY)) {
+          const delta = oldY - newY;
+          if (Math.abs(delta) > 1) row.animate([{transform:`translateY(${delta}px)`},{transform:'translateY(0)'}],
+            {duration:480,easing:'cubic-bezier(.22,.61,.36,1)'});
+        } else {
+          row.animate([{opacity:0},{opacity:1}],{duration:350,easing:'ease-out'});
+        }
+      }
     }
     let notice = '';
     if (preview) notice = '예시 데이터';
