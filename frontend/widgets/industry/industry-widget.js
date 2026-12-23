@@ -64,7 +64,7 @@
     return data?.ok === true && data.market === 'kr' && data.source === 'kiwoom:ka20003+ka20002' &&
       Number.isFinite(Date.parse(data.as_of)) && Array.isArray(data.items) && data.items.length <= 5 &&
       data.items.every((row, index) => row.rank === index + 1 && typeof row.name === 'string' &&
-        typeof row.market_name === 'string' && validNumber(row.change_pct) && row.change_pct > 0 &&
+        typeof row.market_name === 'string' && validNumber(row.change_pct) &&
         Array.isArray(row.stocks) && row.stocks.length <= 3 && row.stocks.every(stock =>
           typeof stock.name === 'string' && validNumber(stock.change_pct) && stock.change_pct > 0));
   }
