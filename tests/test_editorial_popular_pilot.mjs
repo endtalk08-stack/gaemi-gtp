@@ -245,7 +245,7 @@ test('negative threshold stock uses the existing news format without rank and pr
  assert.equal(rows.length,1);
  assert.equal(rows[0].article_format,'kr_popular_surge');
  assert.equal(rows[0].keyword,'14% 이상 급락');
- assert.equal(rows[0].body,'한컴위드가 14% 이상 급락했다.\n\n한컴위드는 전자 인증과 데이터 암호화 솔루션을 제공하는 기업이다.');
+ assert.equal(rows[0].body,'한컴위드가 14% 이상 급락했다.\n\n한컴위드는 전자 인증과 데이터 암호화 솔루션을 제공하는 기업이다.\n\n섹터는 사이버보안, 테마는 인증·접근관리, 데이터 보안 관련 종목이다.');
  assert.equal(rows[0].summary, rows[0].body);
  assert.doesNotMatch(rows[0].body, /조회 순위|관심을 받고 있다/);
  assert.equal(rows[0].related_sectors,undefined);
