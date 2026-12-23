@@ -1,1 +1,1 @@
-{"operation":"logs","unit":"gaemigtp-kr-sector-probe.service","lines":12}
+{"operation":"deploy","path":"backend/providers/kiwoom_kr_sectors.py","target":"backend/providers/kiwoom_kr_sectors.py"}
