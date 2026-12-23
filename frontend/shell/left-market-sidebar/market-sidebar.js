@@ -705,6 +705,198 @@
       window.addEventListener('gaemi:widget-change', resize);
       window.addEventListener('gaemi:widget-placement', resize);
     };
+    // Broadcast-only header labels from the existing 34-sector taxonomy.
+    // No new stocks or quotes: muted labels are categories with no current map member.
+    const broadcastSectorHeadings = {
+      "theme_semiconductors": [
+        [
+          "반도체",
+          true
+        ]
+      ],
+      "information_technology": [
+        [
+          "AI·소프트웨어",
+          true
+        ],
+        [
+          "사이버보안",
+          true
+        ],
+        [
+          "전자부품·디스플레이",
+          true
+        ],
+        [
+          "통신·네트워크",
+          true
+        ]
+      ],
+      "communication_services": [
+        [
+          "인터넷·플랫폼",
+          true
+        ],
+        [
+          "우주·항공",
+          true
+        ],
+        [
+          "콘텐츠·미디어",
+          false
+        ]
+      ],
+      "consumer_discretionary": [
+        [
+          "자동차·모빌리티",
+          true
+        ],
+        [
+          "유통·커머스",
+          true
+        ],
+        [
+          "여행·레저",
+          true
+        ],
+        [
+          "2차전지",
+          false
+        ]
+      ],
+      "theme_bitcoin": [
+        [
+          "디지털자산·블록체인",
+          true
+        ]
+      ],
+      "industrials": [
+        [
+          "기계·산업장비",
+          true
+        ],
+        [
+          "데이터센터",
+          true
+        ],
+        [
+          "로봇·자동화",
+          false
+        ],
+        [
+          "건설·인프라",
+          false
+        ],
+        [
+          "조선·해양",
+          false
+        ],
+        [
+          "방위산업",
+          false
+        ],
+        [
+          "운송·물류",
+          false
+        ],
+        [
+          "기업·교육 서비스",
+          false
+        ]
+      ],
+      "energy": [
+        [
+          "전력·전기설비",
+          true
+        ],
+        [
+          "석유·가스",
+          true
+        ],
+        [
+          "신재생에너지·수소",
+          true
+        ],
+        [
+          "원자력",
+          false
+        ],
+        [
+          "철강·금속·광물",
+          false
+        ],
+        [
+          "화학·첨단소재",
+          false
+        ],
+        [
+          "환경·자원순환",
+          false
+        ]
+      ],
+      "finance": [
+        [
+          "금융·핀테크",
+          true
+        ],
+        [
+          "부동산",
+          false
+        ]
+      ],
+      "healthcare": [
+        [
+          "제약·바이오",
+          true
+        ],
+        [
+          "헬스케어·의료기기",
+          true
+        ]
+      ],
+      "consumer_staples": [
+        [
+          "식품·농축수산",
+          true
+        ],
+        [
+          "생활소비재",
+          false
+        ]
+      ]
+    };
+    const layoutBroadcastSectorHeader = (heading, sectorKey, width, blockHeight, baseHeight) => {
+      const entries = broadcastSectorHeadings[sectorKey];
+      if (!entries?.length) return baseHeight;
+      let font = 13, rows = 1;
+      // Estimate conservatively; wrap the header inside its existing outer sector box.
+      const measureRows = size => {
+        let used = 0, lines = 1;
+        for (const [name] of entries) {
+          const w = Math.ceil(treemapTextEm(name) * size) + 12;
+          if (used && used + w > Math.max(1, width - 12)) { lines++; used = 0; }
+          used += w;
+        }
+        return lines;
+      };
+      const maxHead = Math.max(0, blockHeight - 10);
+      for (; font > 9; font--) {
+        rows = measureRows(font);
+        if (rows * (font + 3) + 4 <= Math.max(baseHeight, Math.floor(blockHeight * 0.55))) break;
+      }
+      rows = measureRows(font);
+      const head = Math.min(maxHead, Math.max(baseHeight, rows * (font + 3) + 4));
+      heading.className = 'industry-map-sector industry-map-sector-taxonomy';
+      heading.style.setProperty('--industry-taxonomy-font', font + 'px');
+      heading.replaceChildren(...entries.map(([name, hasMember]) => {
+        const label = document.createElement('span');
+        label.className = 'industry-map-sector-taxonomy-label' + (hasMember ? '' : ' is-unrepresented');
+        label.textContent = name;
+        label.title = name + (hasMember ? '' : ' (현재 맵에 소속 종목 없음)');
+        return label;
+      }));
+      return head;
+    };
     const renderIndustryMapFor = (data, list) => {
       const items = Array.isArray(data?.items) ? data.items : [];
       if (Array.isArray(data?.etf_quotes) && data.etf_quotes.length) {
@@ -983,8 +1175,11 @@
           const heading = makeSectorHeading(sector, sectorPctFor(sector), index);
           const stocks = document.createElement('div');
           stocks.className = 'industry-map-stocks';
-          const head = height === referenceHeight ? TREEMAP_HEAD
+          let head = height === referenceHeight ? TREEMAP_HEAD
             : Math.min(TREEMAP_HEAD, Math.max(0, Math.floor(blockH * 0.45)));
+          if (window.innerWidth >= 1024 && broadcastTreemapPane(list)) {
+            head = layoutBroadcastSectorHeader(heading, sector.key, blockW, blockH, head);
+          }
           if (head !== TREEMAP_HEAD) row.style.setProperty('--industry-treemap-head', head + 'px');
           const areaH = Math.max(0, blockH - head);
           const readableSemi = sector.key === 'theme_semiconductors' && window.innerWidth >= 1024 &&
