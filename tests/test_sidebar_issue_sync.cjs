@@ -1384,6 +1384,16 @@ test('broadcast market cards over the heatmap fill remaining height but leave th
   assert.equal(app.industryMap.style.height, '620px');
   app.window.GaemiGTPMarketSidebar.setBroadcastIndustryHeight(null);
   assert.equal(app.industryMap.style.height, '1078px', 'reset restores the automatic caption lane');
+  quote.classList.remove('central-widget-card--kospi');
+  app.window.GaemiGTPMarketSidebar.setBroadcastIndustryHeight(620);
+  assert.equal(app.industryMap.style.height, '620px', 'height works without a KOSPI market card');
+  assert.equal(app.industryMap.style['--industry-domestic-height'], '620px', 'domestic fallback tracks the same manual height');
+  app.industryMap.clientWidth = 600;
+  app.window.GaemiGTPMarketSidebar.setBroadcastIndustryHeight(500);
+  assert.equal(app.industryMap.style['--industry-domestic-height'], '500px', 'domestic narrow map also resizes');
+  app.industryMap.clientWidth = 920;
+  app.window.GaemiGTPMarketSidebar.setBroadcastIndustryHeight(null);
+  quote.classList.add('central-widget-card--kospi');
   dock.children.push(new Element('section'));
   app.window.dispatchEvent({ type: 'gaemi:widget-change' });
   assert.equal(app.industryMap.style.height, Math.round(920 * 662 / 1156) + 'px');
@@ -1464,4 +1474,14 @@ test('sector headers follow ETF changes outside the regular session and ignore t
   assert.equal(header('information_technology').children[1].textContent,'+0.73%');
   assert.equal(header('theme_semiconductors').children[1].textContent,'+0.97%');
   assert.equal(header('information_technology').dataset.industryQuoteMode,'live');
+});
+
+
+test('broadcast height grip is visible independent of whether the central dock has KOSPI or US treemap data', () => {
+  const css = fs.readFileSync('frontend/widgets/industry/industry-widget.css', 'utf8');
+  const rule = css.match(/#mainContent:not\(\.gaemi-industry-fullscreen\) #centralWidgetDockBody\s*> \.central-widget-card--industry \[data-industry-widget-target\]:is\(\.industry-sector-domestic,:has\(> \.industry-map-treemap\)\)\s*> \[data-industry-height-handle\] \{([^}]+)\}/);
+  assert.ok(rule, 'domestic or US treemap, independent of market cards');
+  assert.match(rule[1], /display: block/);
+  assert.match(rule[1], /bottom: 0;/, 'grip lies inside the bottom edge rather than below the viewport');
+  assert.match(css, /height: var\(--industry-domestic-height, auto\) !important/);
 });
