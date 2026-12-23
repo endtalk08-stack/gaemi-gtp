@@ -748,10 +748,8 @@ test('broadcast page live mode keeps the idle caption hidden and reads only new 
   await new Promise(resolve => setTimeout(resolve, 20));
   root.querySelector('[data-gnw-settings-toggle]').click();
   const mode = root.querySelector('[data-gnw-mode]');
-  assert.equal(mode.value, 'repeat');
-  mode.value = 'live';
-  mode.dispatchEvent(new w.Event('change', { bubbles: true }));
   assert.equal(mode.value, 'live');
+  assert.deepEqual([...mode.options].map(o=>[o.value,o.textContent]),[['live','생방송'],['repeat','재방송']]);
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 120));
   assert.equal(visible(), null, 'past article does not appear while waiting');
@@ -2423,45 +2421,12 @@ test('Alpaca captions keep verified company names even when a brand equals its t
 });
 
 
-test('broadcast dropdown starts at 재방송 and pressing play reads a recent article without selecting a mode', async (t) => {
-  const { root, w } = await widget(t, snapshot, 'broadcast');
-  const calls = [];
-  const originalFetch = w.fetch;
-  w.fetch = async (url, options = {}) => {
-    if (url === 'http://127.0.0.1:7788/v1/health') return {ok:true,json:async()=>({status:'ok'})};
-    if (url === 'http://127.0.0.1:7788/v1/tts') {
-      calls.push(JSON.parse(options.body).text);
-      return {ok:true,blob:async()=>new w.Blob(['RIFF'],{type:'audio/wav'})};
-    }
-    return originalFetch(url, options);
-  };
-  w.URL.createObjectURL = () => 'blob:repeat-default';
-  w.URL.revokeObjectURL = () => {};
-  w.Audio = class {
-    constructor(src) {this.src=src;this.listeners={};}
-    addEventListener(name, fn){this.listeners[name]=fn;}
-    play(){queueMicrotask(()=>this.listeners.ended?.());return Promise.resolve();}
-    pause(){}
-  };
-  const article = (id,title,hours) => ({
-    id,source:'FinancialJuice',category:'속보',title,keyword:title,issues:[title],summary:'',
-    published_at:new Date(Date.now()-hours*3600000).toISOString()
-  });
-  w.GaemiGTPUsNewsAi.newsItems=()=>[];
-  w.GaemiGTPUsMacroNews.newsItems=()=>[article('recent','최근 재방송 기사',1),article('old','오래된 제외 기사',13)];
-  root.querySelector('[data-gnw-cat="전체"]').click();
-  root.querySelector('[data-gnw-settings-toggle]').click();
+test('broadcast dropdown starts at 생방송 with replay second', async (t) => {
+  const { root } = await widget(t, snapshot, 'broadcast');
   const mode = root.querySelector('[data-gnw-mode]');
-  assert.deepEqual([...mode.options].map(o=>[o.value,o.textContent]),[['repeat','재방송'],['live','생방송']]);
-  assert.equal(mode.value,'repeat');
-  root.querySelector('[data-gnw-broadcast]').click();
-  for (let i=0;i<40 && calls.length===0;i++) await new Promise(resolve=>setTimeout(resolve,25));
-  assert.equal(calls.length,1,'a recent existing article starts playing immediately in repeat mode');
-  assert.match(calls[0],/최근 재방송 기사/);
-  assert.ok(!calls.some(s=>s.includes('오래된 제외 기사')));
-  root.querySelector('[data-gnw-broadcast]').click();
+  assert.equal(mode.value,'live');
+  assert.deepEqual([...mode.options].map(o=>[o.value,o.textContent]),[['live','생방송'],['repeat','재방송']]);
 });
-
 
 test('public news widget default and ordering remain live-first', async (t) => {
   const {root} = await widget(t,snapshot,'news');
