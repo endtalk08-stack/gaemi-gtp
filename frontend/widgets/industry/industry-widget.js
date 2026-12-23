@@ -72,19 +72,22 @@
     const status = panel.querySelector('[data-kr-sector-status]');
     const list = panel.querySelector('[data-kr-sector-grid]');
     if (!data) {
+      status.hidden = false;
       status.textContent = error ? '국내 섹터 시세를 확인할 수 없습니다' : '국내 섹터 시세 조회 중…';
       list.replaceChildren(); return;
     }
-    const at = new Date(data.as_of);
-    const stamp = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).format(at);
-    status.textContent = (error || data.stale ? '마지막 확인 시세 · ' : data.mode === 'closed' ? '마감 업종지수 · 종목 조회 ' : '업종지수 · ') + stamp;
-    if (!data.items.length) { status.textContent += ' · 상승 섹터 없음'; list.replaceChildren(); return; }
+    // No normal-update banner in the broadcast. Keep a visible error only
+    // when there is no usable data or a cached snapshot is actually stale.
+    status.hidden = !error && !data.stale && data.items.length > 0;
+    status.textContent = (error || data.stale) ? '시세 갱신 지연' : '';
+    if (!data.items.length) { status.hidden=false; status.textContent='상승 섹터 없음'; list.replaceChildren(); return; }
     list.replaceChildren(...data.items.map(row => {
       const section = node('section','kr-sector-group');
       const head = node('header','kr-sector-group-head');
       head.dataset.direction = row.change_pct > 0 ? 'up' : row.change_pct < 0 ? 'down' : 'flat';
+      head.title = row.market_name;
       head.append(node('span','kr-sector-rank',String(row.rank)+'위'),node('span','kr-sector-group-name',row.name),
-        node('small','kr-sector-market-name',row.market_name),node('strong','kr-sector-group-rate',fmt(row.change_pct)));
+        node('strong','kr-sector-group-rate',fmt(row.change_pct)));
       const tiles = node('div','kr-sector-tiles');
       row.stocks.forEach((stock,i)=>{
         const tile=node('div','kr-sector-tile kr-sector-tile-'+(i+1));
