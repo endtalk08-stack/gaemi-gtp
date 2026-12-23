@@ -56,3 +56,19 @@ if (failures.length) {
   process.exit(1);
 }
 console.log('Verified all ' + verified + ' deployed frontend files byte-for-byte at ' + base.origin + '.');
+
+// Verify the new domestic route through the same authenticated production origin.
+if (base.origin === 'https://gaemigtp-main.pages.dev') {
+  const url = new URL('/market/us-industries?view=kr-strong',base);
+  const response = await fetch(url,{headers:{'cache-control':'no-cache',...accessHeaders},signal:AbortSignal.timeout(45000)});
+  const data = await response.json();
+  if (!response.ok || data.ok !== true || data.market !== 'kr' ||
+      data.source !== 'kiwoom:ka20003+ka20002' || !Array.isArray(data.items) ||
+      data.items.length > 5 || data.items.some((row,i)=>row.rank!==i+1 ||
+        !Number.isFinite(row.change_pct) || !Array.isArray(row.stocks) || row.stocks.length>3 ||
+        row.stocks.some(stock=>!Number.isFinite(stock.change_pct)))) {
+    throw new Error('Domestic sector quote response invalid');
+  }
+  console.log('DOMESTIC_SECTOR_ROUTE_OK='+JSON.stringify({as_of:data.as_of,mode:data.mode,
+      groups:data.items.length,stocks:data.items.reduce((n,x)=>n+x.stocks.length,0),stale:data.stale}));
+}
