@@ -589,6 +589,12 @@
 .kr-sector-tile[data-intensity="2"] {background:#645537}
 .kr-sector-tile[data-intensity="3"] {background:#78633f}
 .kr-sector-tile[data-intensity="4"] {background:#927a47}
+/* Signed constituent rates follow the existing market-map blue/neutral palette. */
+.kr-sector-tile[data-direction="down"] {background:#2f3a52}
+.kr-sector-tile[data-direction="down"][data-intensity="2"] {background:#3f5072}
+.kr-sector-tile[data-direction="down"][data-intensity="3"] {background:#566c96}
+.kr-sector-tile[data-direction="down"][data-intensity="4"] {background:#667fae}
+.kr-sector-tile[data-direction="flat"] {background:#35363a}
 .kr-sector-tile-1 {grid-row:span 2}
 .kr-sector-tile:only-child {grid-column:1/-1}
 .kr-sector-tile:nth-last-child(1):nth-child(2) {grid-row:span 2}
