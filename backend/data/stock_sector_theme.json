@@ -15,7 +15,7 @@
   "scope": "거래대금 TOP100은 날마다 바뀌어 티커별로 등록. 이번 판은 코드에 있는 종목(실적 명단, 업종맵, 비트코인 종목, 공시 종목)과 자주 거래되는 ETF로 시작. TOP100에 새로 들어온 종목은 같은 규칙으로 추가.",
   "updated": "updated_at은 이 표를 고친 날"
  },
- "updated_at": "2026-12-22",
+ "updated_at": "2026-12-23",
  "stocks": [
   {"ticker": "AAPL", "name_ko": "애플", "kind": "stock", "primary_sector_id": "electronics", "theme_ids": ["smartphone", "wearable"], "main_business": "아이폰·기기", "review_note": "매출 1위가 아이폰이라 전자로 넣음. 업종맵에서는 정보기술 줄"},
   {"ticker": "ABBV", "name_ko": "애브비", "kind": "stock", "primary_sector_id": "biopharma", "theme_ids": ["oncology"], "main_business": "면역·항암 치료제"},
@@ -171,7 +171,14 @@
   {"ticker": "0091L0", "name_ko": "엔키화이트햇", "kind": "stock", "primary_sector_id": "security", "theme_ids": ["security_response"], "main_business": "보안 취약점 점검·대응", "market": "KR", "source_url": "https://kind.krx.co.kr/external/2026/12/09/000413/20261209001508/70760.htm"},
   {"ticker": "0012G0", "name_ko": "다비오", "kind": "stock", "primary_sector_id": "software", "theme_ids": ["data_analytics"], "main_business": "위성·항공 공간정보 AI 분석", "market": "KR", "source_url": "https://dabeeo.com/business"},
   {"ticker": "012210", "name_ko": "삼미금속", "kind": "stock", "primary_sector_id": "machinery", "theme_ids": ["metal_parts", "auto_parts", "ship_parts"], "main_business": "중대형 금속 단조 부품", "market": "KR", "source_url": "https://kind.krx.co.kr/external/2026/11/13/000936/20261113002007/11013.htm"},
-  {"ticker": "0015S0", "name_ko": "페스카로", "kind": "stock", "primary_sector_id": "security", "theme_ids": ["vehicle_electronics"], "main_business": "자동차 사이버보안·차량 제어기", "market": "KR", "source_url": "https://www.fescaro.com/kr/fescaro/event.php?bgu=view&cate=5&idx=524"}
+  {"ticker": "0015S0", "name_ko": "페스카로", "kind": "stock", "primary_sector_id": "security", "theme_ids": ["vehicle_electronics"], "main_business": "자동차 사이버보안·차량 제어기", "market": "KR", "source_url": "https://www.fescaro.com/kr/fescaro/event.php?bgu=view&cate=5&idx=524"},
+  {"ticker": "JUNS", "name_ko": "주피터 뉴로사이언시스", "kind": "stock", "primary_sector_id": "biopharma", "theme_ids": ["rare_disease"], "main_business": "중추신경계 질환·희귀질환 치료제 임상개발 및 영양보충제", "market": "US", "source_url": "https://www.sec.gov/Archives/edgar/data/1679628/000149315226052540/form10-q.htm"},
+  {"ticker": "JDZG", "name_ko": "자더", "kind": "stock", "primary_sector_id": "business_services", "theme_ids": ["education"], "main_business": "중국 성인 교육기관의 학생관리 소프트웨어와 교육지원 서비스", "market": "US", "source_url": "https://www.sec.gov/Archives/edgar/data/1976908/000110465926129748/tm2630091d1_ex99-1.htm"},
+  {"ticker": "AIIO", "name_ko": "로보AI", "kind": "stock", "primary_sector_id": "transport", "theme_ids": ["logistics"], "main_business": "기업 대상 운영관리·배송 서비스가 최근 매출 대부분을 차지하며 AI 기반 산업 플랫폼 사업도 운영", "market": "US", "source_url": "https://www.sec.gov/Archives/edgar/data/1932737/000121390026092830/ea0301579-424b3_roboai.htm"},
+  {"ticker": "AMOD", "name_ko": "알파 모더스", "kind": "stock", "primary_sector_id": "software", "theme_ids": ["data_analytics", "retail_automation"], "main_business": "오프라인 매장 소비행동 실시간 분석 및 AI 기술 특허 라이선스", "market": "US", "source_url": "https://www.sec.gov/Archives/edgar/data/1862463/000149315226052578/form10-q.htm"},
+  {"ticker": "RETO", "name_ko": "리토 에코 솔루션스", "kind": "stock", "primary_sector_id": "food_agri", "theme_ids": ["beverage", "waste"], "main_business": "환경·광산 설비 제조와 수제맥주·맥주판매기 유통, 최근 반기 매출은 맥주 사업이 가장 큼", "market": "US", "source_url": "https://www.sec.gov/Archives/edgar/data/1687277/000121390026121874/ea031164201ex99-2.htm"},
+  {"ticker": "VRAX", "name_ko": "바이랙스 바이오랩스 그룹", "kind": "stock", "primary_sector_id": "healthcare", "theme_ids": ["diagnostics"], "main_business": "T세포 면역반응 분석 및 바이러스·면역질환 체외진단 기술 개발", "market": "US", "source_url": "https://www.sec.gov/Archives/edgar/data/1885827/000119312526493172/vrax-ex99_1.htm"},
+  {"ticker": "HIHO", "name_ko": "하이웨이 홀딩스", "kind": "stock", "primary_sector_id": "machinery", "theme_ids": ["metal_parts"], "main_business": "OEM용 금속·플라스틱·전기전자 부품 정밀 제조 및 조립", "market": "US", "source_url": "https://www.sec.gov/Archives/edgar/data/1026785/000121390026077959/ea0297190-20f_highway.htm"}
  ],
  "etfs": [
   {"ticker": "DIA", "name_ko": "다우 ETF", "kind": "etf", "tracks": "다우존스 30 지수", "leverage": 1, "primary_sector_id": null, "theme_ids": [], "non_industry_labels": ["equity_index"], "listed_in_code": true},

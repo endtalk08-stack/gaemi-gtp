@@ -157,4 +157,11 @@ export const STOCK_TAXONOMY = {
   "0012G0": {"s": ["software", "AI·소프트웨어"], "t": [["data_analytics", "데이터 분석"]]},
   "012210": {"s": ["machinery", "기계·산업장비"], "t": [["metal_parts", "정밀금속부품"], ["auto_parts", "자동차 부품"], ["ship_parts", "조선 기자재"]]},
   "0015S0": {"s": ["security", "사이버보안"], "t": [["vehicle_electronics", "자동차 전장"]]},
+  "JUNS": {"s": ["biopharma", "제약·바이오"], "t": [["rare_disease", "희귀질환 치료"]]},
+  "JDZG": {"s": ["business_services", "기업·교육 서비스"], "t": [["education", "교육"]]},
+  "AIIO": {"s": ["transport", "운송·물류"], "t": [["logistics", "물류"]]},
+  "AMOD": {"s": ["software", "AI·소프트웨어"], "t": [["data_analytics", "데이터 분석"], ["retail_automation", "리테일 기술"]]},
+  "RETO": {"s": ["food_agri", "식품·농축수산"], "t": [["beverage", "음료·주류"], ["waste", "폐기물 처리"]]},
+  "VRAX": {"s": ["healthcare", "헬스케어·의료기기"], "t": [["diagnostics", "진단키트"]]},
+  "HIHO": {"s": ["machinery", "기계·산업장비"], "t": [["metal_parts", "정밀금속부품"]]},
 };

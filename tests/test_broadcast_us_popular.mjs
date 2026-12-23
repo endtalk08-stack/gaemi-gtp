@@ -72,3 +72,26 @@ test('US sector and ETF display metadata use exact ticker, preserve original nam
  assert.equal(data.items[8].sector,'반도체');assert.equal(data.items[11].sector,'AI·소프트웨어');
  assert.equal(data.items[19].sector,undefined);assert.equal(data.items[19].display_name,undefined);
 });
+
+test('current US popularity snapshot has verified sector labels for six new companies',async()=>{
+ const symbols=['SOXL','NVDA','HTCR','AAPL','SKHY','ANT','MU','SPCX','JUNS','SOXS','JDZG','TSLA','AIIO','AMOD','GOOGL','IONQ','TQQQ','QQQ','RETO','VRAX'];
+ const actual={...snapshot,items:items.map((r,i)=>({...r,symbol:symbols[i],name:'원본 '+symbols[i]}))};
+ const env={DATA_R2:{get:async()=>({size:3000,json:async()=>actual})}};
+ const data=await(await serveUnitedStatesPopularity({request:req(),env},async()=>true,now)).json();
+ assert.deepEqual(data.items.map(x=>x.rank),actual.items.map(x=>x.rank));
+ assert.deepEqual(data.items.map(x=>x.change_pct),actual.items.map(x=>x.change_pct));
+ const map=Object.fromEntries(data.items.map(x=>[x.symbol,x.sector]));
+ assert.equal(Object.keys(map).length,20);
+ assert.ok(Object.values(map).every(x=>typeof x==='string'&&x.length>0));
+ assert.equal(map.JUNS,'제약·바이오');
+ assert.equal(map.JDZG,'기업·교육 서비스');
+ assert.equal(map.AIIO,'운송·물류');
+ assert.equal(map.AMOD,'AI·소프트웨어');
+ assert.equal(map.RETO,'식품·농축수산');
+ assert.equal(map.VRAX,'헬스케어·의료기기');
+ const next={...actual,items:actual.items.map((r,i)=>i===19?{...r,symbol:'HIHO',name:'하이웨이 홀딩스'}:r)};
+ const nextEnv={DATA_R2:{get:async()=>({size:3000,json:async()=>next})}};
+ const later=await(await serveUnitedStatesPopularity({request:req(),env:nextEnv},async()=>true,now)).json();
+ assert.equal(later.items[19].sector,'기계·산업장비');
+ assert.ok(later.items.every(x=>x.sector));
+});
