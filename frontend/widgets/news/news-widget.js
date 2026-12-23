@@ -1314,7 +1314,7 @@
   }
   const BROADCAST_RENDER_SETTLE_MS = 50;
   const BROADCAST_REINTRO_GAP_MS = 3 * 60 * 1000;
-  const LIVE_BROADCAST_REINTRO_GAP_MS = 60 * 1000;
+  const LIVE_BROADCAST_REINTRO_GAP_MS = 30 * 1000;
   const BROADCAST_CATEGORY_INTROS = {
     속보: '외신입니다.',
     시장: '시장 뉴스입니다.',
