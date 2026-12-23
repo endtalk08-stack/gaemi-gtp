@@ -1406,6 +1406,14 @@ test('broadcast wide treemap displays existing 34 taxonomy labels, keeps all 52 
   const taxonomy = JSON.parse(fs.readFileSync('backend/data/sector_theme.json', 'utf8'));
   assert.deepEqual(labels.map(x => x.textContent).sort(), taxonomy.sectors.map(x => x.label).sort());
   assert.equal(labels.length,34);
+  // The header stays within its existing outer sector box, including the two smallest groups.
+  for (const row of blocks) {
+    const header = parseInt(row.style['--industry-treemap-head'] || '20px',10);
+    assert.ok(header >= 0 && header < parseInt(row.style.height,10));
+    assert.ok(parseInt(row.children[0].style['--industry-taxonomy-font'],10) >= 9);
+  }
+  assert.equal(blocks[0].children[0].dataset.widgetDragHandle,'industry');
+
   assert.ok(labels.every(label=>!label.textContent.includes('%')));
   assert.equal(labels.filter(x=>x.className.includes('is-unrepresented')).length,14);
   const info = blocks.find(row => row.dataset.industrySectorKey === 'information_technology');
