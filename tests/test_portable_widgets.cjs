@@ -2301,3 +2301,52 @@ test('ranked KR layout uses sorted real benchmarks, top three and actual rank 44
  assert.equal(d.querySelector('#marketIndustryMap #usOriginal').textContent,'반도체');
  dom.window.close();
 });
+
+
+test('broadcast industry map returns from left to the visible center blank area, even after left maximize', () => {
+  for (const {maximized, populated, missingHit} of [
+    {maximized:false,populated:false,missingHit:false},
+    {maximized:false,populated:true,missingHit:false},
+    {maximized:true,populated:false,missingHit:false},
+    {maximized:true,populated:false,missingHit:true}
+  ]) {
+    const ids = populated ? ['industry','schedule'] : ['industry'];
+    const dom = openNewsPageTest('https://example.test/broadcast', {
+      [BROADCAST_STATE_KEY]: JSON.stringify(ids),
+      [NEWS_PAGE_PLACEMENT_KEY]: JSON.stringify({industry:'left', ...(populated ? {schedule:'center'} : {})}),
+      gaemiGTP_trading_value_widget_added_v1:'true'
+    });
+    const w=dom.window,d=w.document, dock=w.GaemiGTPWidgetDock;
+    w.GaemiGTPPageMode='broadcast';
+    Object.defineProperty(w,'innerWidth',{value:1920});
+    const main=d.getElementById('mainContent'), grid=d.getElementById('centralWidgetDockBody');
+    const card=d.querySelector('[data-central-widget-id="industry"]');
+    const target=card.querySelector('[data-industry-widget-target]');
+    const map=d.createElement('div');map.id='marketIndustryMap';target.append(map);
+    w.eval(readFileSync('frontend/widgets/industry/industry-widget.js','utf8'));
+    w.GaemiGTPIndustryWidget.mount();
+    const grip=target.querySelector('[data-widget-drag-handle="industry"]');
+    assert.ok(grip);
+    const previous=card.parentElement;
+    d.body.classList.add('left-home-open','right-panel-open');
+    if(maximized)d.body.classList.add('left-home-maximized');
+    w.eval(readFileSync('frontend/shell/left-sidebar-home/left-sidebar-home.js','utf8'));
+    const blank=d.createElement('div');main.append(blank);
+    main.getBoundingClientRect=()=>({left:400,right:1450,top:10,bottom:1000,width:1050,height:990});
+    grid.getBoundingClientRect=()=>({left:400,right:1450,top:10,bottom:populated?200:10,width:1050,height:populated?190:0});
+    d.elementFromPoint=()=>d.body.classList.contains('left-home-maximized')?previous:blank;
+    dispatchPointer(w,grip,'pointerdown',50,25);
+    assert.equal(d.body.classList.contains('left-home-maximized'),maximized);
+    dispatchPointer(w,d,'pointermove',800,500);
+    assert.equal(d.body.classList.contains('left-home-maximized'),false);
+    assert.ok(main.classList.contains('is-widget-drop-target'));
+    if(missingHit)d.elementFromPoint=()=>null;
+    dispatchPointer(w,d,'pointerup',800,500);
+    assert.equal(card.parentElement,grid);
+    assert.equal(dock.getPlacement('industry'),'center');
+    assert.equal(target.querySelector('#marketIndustryMap'),map);
+    assert.equal(JSON.parse(w.localStorage.getItem(NEWS_PAGE_PLACEMENT_KEY)).industry,'center');
+    assert.ok(d.body.classList.contains('right-panel-open'));
+    dom.window.close();
+  }
+});
