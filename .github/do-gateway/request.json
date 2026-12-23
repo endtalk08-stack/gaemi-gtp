@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/inspect_popular_schedule_20261224.py","request_id":"popular-feature-schedule-inspect-20261224","timeout":60}
