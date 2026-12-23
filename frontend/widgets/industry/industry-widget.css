@@ -560,3 +560,19 @@
     line-height: .98;
   }
 }
+
+/* Broadcast desktop: taxonomy is text-only; existing stock tiles and quote feeds stay intact. */
+#marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-sector.industry-map-sector-taxonomy {
+  flex-wrap: wrap; gap: 0; align-content: center; justify-content: flex-start;
+  background: #202228 !important; color: #e6e6e6; padding: 1px 6px;
+  box-sizing: border-box;
+}
+#marketIndustryMap.industry-map-treemap .industry-map-sector-taxonomy-label {
+  flex: 0 0 auto; min-width: 0; max-width: 100%; white-space: nowrap;
+  font-size: var(--industry-taxonomy-font, 13px); font-weight: 600;
+  line-height: calc(var(--industry-taxonomy-font, 13px) + 3px);
+  padding: 0 5px; border-left: 1px solid #55575e;
+  color: #e6e6e6;
+}
+#marketIndustryMap.industry-map-treemap .industry-map-sector-taxonomy-label:first-child { padding-left: 0; border-left: 0; }
+#marketIndustryMap.industry-map-treemap .industry-map-sector-taxonomy-label.is-unrepresented { color: #999ba1; }
