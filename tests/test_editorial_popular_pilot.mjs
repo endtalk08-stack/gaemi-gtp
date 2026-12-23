@@ -144,7 +144,7 @@ test('new once-only alerts and AI summaries return only to opt-in feed; old US t
     const hidden = (await full.json()).items;
     assert.equal(hidden.some(x => x.article_format === 'kr_popular_surge'),true);
     const surge = hidden.find(x => x.article_format === 'kr_popular_surge');
-    assert.equal(surge.body, '한컴위드가 27% 이상 급등했다.\n\n한컴위드는 전자 인증과 데이터 암호화 솔루션을 제공하는 기업이다.');
+    assert.equal(surge.body, '한컴위드가 27% 이상 급등했다.\n\n한컴위드는 전자 인증과 데이터 암호화 솔루션을 제공하는 기업이다.\n\n섹터는 사이버보안, 테마는 인증·접근관리, 데이터 보안 관련 종목이다.');
     assert.equal(surge.summary, surge.body);
     assert.doesNotMatch(surge.body, /조회 순위|관심을 받고 있다/);
     assert.equal(surge.keyword, '27% 이상 급등');
@@ -188,7 +188,7 @@ test('observed CONTEC first surge hides captured rank and preserves verified com
   const row = {id:'kr-popular-surge-2026-12-22-451760-10',ticker:'451760',stock_name:'컨텍',rank:19,stage:'10',change_pct:10.21,keyword:'10% 이상 급등',format_version:2,lines:['컨텍이 10% 이상 급등했다.'],rank_as_of:'2026-12-22T14:27:00+09:00',published_at:'2026-12-22T14:27:24+09:00'};
   const rows=await readKrPopularSurges({DATA_R2:{get:async()=>({size:1000,json:async()=>({ok:true,items:[row]})})}},Date.parse('2026-12-22T14:29:00+09:00'));
   assert.equal(rows.length,1);
-  assert.equal(rows[0].body,'컨텍이 10% 이상 급등했다.\n\n컨텍은 위성 지상국을 설계·구축하고 위성 데이터 수신·처리·분석 서비스를 제공하는 기업이다.');
+  assert.equal(rows[0].body,'컨텍이 10% 이상 급등했다.\n\n컨텍은 위성 지상국을 설계·구축하고 위성 데이터 수신·처리·분석 서비스를 제공하는 기업이다.\n\n섹터는 우주·항공, 테마는 인공위성, 우주 서비스 관련 종목이다.');
   assert.equal(rows[0].related_sectors,undefined);
 });
 
@@ -199,7 +199,7 @@ test('new stored company metadata connects a real surge without adding rank tags
   const env={DATA_R2:{get:async key=>({size:1000,json:async()=>key.includes('kr-company-profiles')?metadata:{ok:true,items:[row,row]}})}};
   const items=await readKrPopularSurges(env,Date.parse('2026-12-22T14:01:00+09:00'));
   assert.equal(items.length,1);
-  assert.ok(items[0].body.includes('AP위성은 위성통신 단말기를 제조하는 기업이다.'));
+  assert.ok(items[0].body.includes('AP위성은 위성통신 단말기를 제조하는 기업이다.\n\n섹터는 통신·네트워크, 테마는 위성통신 관련 종목이다.'));
   assert.equal(items[0].related_sectors,undefined);
   assert.equal(items[0].keyword,'16% 이상 급등');
 });
@@ -245,7 +245,7 @@ test('negative threshold stock uses the existing news format without rank and pr
  assert.equal(rows.length,1);
  assert.equal(rows[0].article_format,'kr_popular_surge');
  assert.equal(rows[0].keyword,'14% 이상 급락');
- assert.equal(rows[0].body,'한컴위드가 14% 이상 급락했다.\n\n한컴위드는 전자 인증과 데이터 암호화 솔루션을 제공하는 기업이다.');
+ assert.equal(rows[0].body,'한컴위드가 14% 이상 급락했다.\n\n한컴위드는 전자 인증과 데이터 암호화 솔루션을 제공하는 기업이다.\n\n섹터는 사이버보안, 테마는 인증·접근관리, 데이터 보안 관련 종목이다.');
  assert.equal(rows[0].summary, rows[0].body);
  assert.doesNotMatch(rows[0].body, /조회 순위|관심을 받고 있다/);
  assert.equal(rows[0].related_sectors,undefined);

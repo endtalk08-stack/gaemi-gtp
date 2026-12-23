@@ -1,3 +1,4 @@
+import { popularSurgeClassification } from './popular-surge-classification.js';
 import { krPopularCompanyMetadata } from './kr-popular-company-profiles.js';
 import { readKrCompanyRegistry } from './kr-company-registry.js';
 const missingProfile = name => typeof name === 'string' && !krPopularCompanyMetadata(name).tickers;
@@ -173,6 +174,10 @@ export async function readKrPopularSurges(env, now = Date.now()) {
       // Keep the internal captured rank for validation only; do not narrate it.
       const articleLines = [...row.lines];
       if (row.lines.length === 1 && intro) articleLines.push(name + (/[가-힣]$/.test(name) && (name.charCodeAt(name.length - 1) - 44032) % 28 ? '은 ' : '는 ') + intro);
+      if (intro) {
+        const classification = popularSurgeClassification(meta.related_sectors?.[0], meta.related_themes);
+        if (classification) articleLines.push(classification);
+      }
       const body = articleLines.join('\n\n');
       return [{
         id: 'macro:' + row.id, category: '종목', source: '개미지티피', provider: '개미 FM',
