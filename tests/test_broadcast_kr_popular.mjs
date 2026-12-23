@@ -205,6 +205,7 @@ test('domestic sector is inline, matches rate direction, leaves keywords and mar
   const rows=[...root.querySelectorAll('#krPopularRows > li')];
   assert.deepEqual(rows.map(r=>r.querySelector('.market-stock-name').textContent),['삼성전자','LS에코에너지','미등록']);
   assert.deepEqual(rows.map(r=>r.querySelector('.market-stock-rank').textContent),['01','02','03']);
+  assert.equal(root.querySelectorAll('.market-stock-logo, .market-stock-logo-fallback').length,0);
   assert.deepEqual([...rows[0].querySelector('.kr-popular__headline').children].map(n=>n.textContent),['삼성전자','반도체','-0.06%']);
   assert.equal(rows[0].querySelector('.kr-popular__sector').dataset.direction,'down');
   assert.equal(rows[1].querySelector('.kr-popular__sector').dataset.direction,'up');
@@ -213,7 +214,10 @@ test('domestic sector is inline, matches rate direction, leaves keywords and mar
   root.querySelector('[data-kr-popular-market="us"]').click();
   await new Promise(r=>setTimeout(r,20));
   assert.equal(root.querySelector('.kr-popular__sector'),null);
+  assert.equal(root.querySelectorAll('.market-stock-logo, .market-stock-logo-fallback').length,0);
   const css=readFileSync('frontend/widgets/kr-popular/kr-popular.css','utf8');
+  assert.match(css,/grid-template-columns: 22px minmax\(0, 1fr\)/);
+  assert.match(css,/grid-column: 2 \/ -1/);
   assert.ok(css.includes('.kr-popular__sector[data-direction="up"] { color: #cbb067; }'));
   assert.ok(css.includes('.kr-popular__sector[data-direction="down"] { color: #7F9CD6; }'));
 });
