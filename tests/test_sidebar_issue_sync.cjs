@@ -701,20 +701,20 @@ test('central broadcast fits all treemap sectors and reserves the caption lane o
   await flush();
   function check() {
     const height = parseInt(app.industryMap.style.height, 10);
-    assert.equal(treemapBlocks(app).length, 17);
+    assert.equal(treemapBlocks(app).length, 10);
     assert.equal(treemapTiles(app).length, 52);
     assert.equal(Math.max(...treemapBlocks(app).map(x => parseInt(x.style.top,10)+parseInt(x.style.height,10))), height);
     assert.ok(height + 74 + 211 <= app.window.innerHeight);
     return height;
   }
-  const topology = (unsplitOnly = false) => treemapBlocks(app).filter(row => !unsplitOnly || !row.dataset.industryParentKey).map(row => [row.dataset.industrySectorKey, row.style.left, row.style.width,
+  const topology = () => treemapBlocks(app).map(row => [row.dataset.industrySectorKey, row.style.left, row.style.width,
     row.children[1].children.map(tile => [tile.dataset.industrySymbol, tile.style.left, tile.style.width])]);
   const nvidiaTop = () => {
     const semi = treemapBlocks(app).find(row => row.dataset.industrySectorKey === 'theme_semiconductors');
     return parseInt(semi.style.top,10) + parseInt(semi.children[1].children.find(t=>t.dataset.industrySymbol==='NVDA').style.top,10);
   };
   const large = check();
-  const layout = topology(), unchangedLayout = topology(true), nvLarge = nvidiaTop();
+  const layout = topology(), nvLarge = nvidiaTop();
   app.window.innerHeight = 900;
   app.window.dispatchEvent({ type: 'resize' });
   assert.ok(check() < large);
@@ -724,9 +724,7 @@ test('central broadcast fits all treemap sectors and reserves the caption lane o
   app.window.dispatchEvent({ type: 'resize' });
   const natural = Math.round(1896 * 662 / 1156);
   assert.equal(app.industryMap.style.height, natural + 'px');
-  assert.equal(treemapBlocks(app).length, 10, 'news mode uses original broad sectors');
-  const unchangedKeys = new Set(unchangedLayout.map(row => row[0]));
-  assert.deepEqual(topology().filter(row => unchangedKeys.has(row[0])), unchangedLayout, 'untouched sector and stock columns stay fixed');
+  assert.deepEqual(topology(), layout, 'fitting height must not rearrange sector or stock columns');
   assert.ok(Math.abs(nvidiaTop() * large / natural - nvLarge) <= 5, 'Nvidia stays in the same vertical slot');
 });
 
@@ -1392,15 +1390,9 @@ test('broadcast market cards over the heatmap fill remaining height but leave th
 });
 
 
-test('approved broadcast partial sector split uses existing 52 stocks, preserves outer boxes and uses representative ETF returns', async () => {
+test('restored broad broadcast map retains all 52 original stocks and stable geometry', async () => {
   const setupWide = async mode => {
-    const proxyEtfs = [
-      {symbol:'IGV',price:100,change_pct:2.25,received_at_ms:1_000_000,stale:false},
-      {symbol:'DRIV',price:100,change_pct:-0.75,received_at_ms:1_000_000,stale:false},
-      {symbol:'CIBR',price:100,change_pct:-2.5,received_at_ms:1_000_000,stale:false},
-      {symbol:'VOLT',price:33,change_pct:0,received_at_ms:1_000_000,stale:false,no_trade:true}
-    ];
-    const app = setup({ industries: treemapIndustries(), proxyEtfs });
+    const app = setup({ industries: treemapIndustries() });
     const pane = { getBoundingClientRect: () => ({ top: 0, bottom: app.window.innerHeight }) };
     app.window.GaemiGTPPageMode = mode;
     app.window.innerWidth = 1920;
@@ -1412,64 +1404,37 @@ test('approved broadcast partial sector split uses existing 52 stocks, preserves
     return app;
   };
   const app = await setupWide('broadcast'), original = await setupWide('news');
-  const expected = {
-    broadcast_electronics:['AAPL'],broadcast_software:['ANT','MSFT','ORCL','PLTR'],
-    broadcast_security:['CRWD','PANW'],broadcast_network:['CSCO'],
-    broadcast_internet:['APP','GOOGL','META'],broadcast_aerospace:['SPCX'],
-    broadcast_retail:['AMZN','HD'],broadcast_automotive:['TSLA'],broadcast_travel:['BKNG'],
-    broadcast_oil_gas:['CVX','LNG','XOM'],broadcast_power:['GEV']
-  };
-  const blocks = treemapBlocks(app), oldBlocks = treemapBlocks(original);
-  assert.equal(blocks.length,17);
-  assert.equal(oldBlocks.length,10);
-  assert.deepEqual(treemapTiles(app).map(x=>x.dataset.industrySymbol).sort(),
-    treemapTiles(original).map(x=>x.dataset.industrySymbol).sort());
+  const blocks = treemapBlocks(app);
+  assert.equal(blocks.length,10);
+  assert.equal(treemapTiles(app).length,52);
   assert.equal(new Set(treemapTiles(app).map(x=>x.dataset.industrySymbol)).size,52);
-  const find = key => blocks.find(x=>x.dataset.industrySectorKey===key);
+  const membership = app => treemapBlocks(app).map(row=>[row.dataset.industrySectorKey,row.children[1].children.map(tile=>tile.dataset.industrySymbol).sort()]);
+  assert.deepEqual(membership(app),membership(original));
+  const expected = {
+    information_technology:['AAPL','ANT','CRWD','CSCO','MSFT','ORCL','PANW','PLTR'],
+    communication_services:['APP','GOOGL','META','SPCX'],
+    consumer_discretionary:['AMZN','BKNG','HD','TSLA'],
+    energy:['CVX','GEV','LNG','XOM']
+  };
   for (const [key,symbols] of Object.entries(expected)) {
-    const row=find(key);assert.ok(row,key);
+    const row=blocks.find(x=>x.dataset.industrySectorKey===key);
+    assert.ok(row,key);
     assert.deepEqual(row.children[1].children.map(x=>x.dataset.industrySymbol).sort(),symbols);
-    assert.ok(row.children[0].title.includes('공식 업종지수 아님'));
+    assert.equal(row.dataset.industryParentKey,undefined);
   }
-  assert.equal(find('broadcast_software').children[0].children[1].textContent,'+2.25%');
-  assert.equal(find('broadcast_automotive').children[0].children[1].textContent,'-0.75%');
-  assert.equal(find('broadcast_security').children[0].children[1].textContent,'-2.50%');
-  assert.equal(find('broadcast_power').children[0].dataset.industryProxyEtf,'VOLT');
-  assert.ok(find('broadcast_power').children[0].title.includes('거래 없음'));
-  assert.equal(find('broadcast_network').children[0].children[1].textContent,'—');
-  // Each parent's exact bounding rectangle and unrelated sector shapes are preserved.
-  const bounds = list => [
-    Math.min(...list.map(r=>parseInt(r.style.left,10))),
-    Math.min(...list.map(r=>parseInt(r.style.top,10))),
-    Math.max(...list.map(r=>parseInt(r.style.left,10)+parseInt(r.style.width,10))),
-    Math.max(...list.map(r=>parseInt(r.style.top,10)+parseInt(r.style.height,10)))
-  ];
-  for (const old of oldBlocks) {
-    const key = old.dataset.industrySectorKey;
-    const children = blocks.filter(x=>x.dataset.industryParentKey===key || x.dataset.industrySectorKey===key);
-    assert.ok(children.length);
-    assert.deepEqual(bounds(children),bounds([old]),key+' unchanged outer bounds');
-    if(children.length===1)assert.deepEqual(children[0].children[1].children.map(tile=>[tile.dataset.industrySymbol,tile.style.left,tile.style.top,tile.style.width,tile.style.height]),old.children[1].children.map(tile=>[tile.dataset.industrySymbol,tile.style.left,tile.style.top,tile.style.width,tile.style.height]));
-    for(let i=0;i<children.length;i++)for(let j=i+1;j<children.length;j++){
-      const [a,b,c,d]=bounds([children[i]]), [e,f,g,h]=bounds([children[j]]);
-      assert.ok(c<=e||g<=a||d<=f||h<=b,'subgroups do not overlap');
-    }
-  }
-  const geo = () => treemapBlocks(app).map(row=>[row.dataset.industrySectorKey,...bounds([row]),row.children[1].children.map(tile=>[tile.dataset.industrySymbol,tile.style.left,tile.style.top,tile.style.width,tile.style.height])]);
+  const geo = () => treemapBlocks(app).map(row=>[row.dataset.industrySectorKey,row.style.left,row.style.top,row.style.width,row.style.height,row.children[1].children.map(tile=>[tile.dataset.industrySymbol,tile.style.left,tile.style.top,tile.style.width,tile.style.height])]);
   const prior=geo();
   app.industryQuotes([{symbol:'ORCL.O',price:100,change_pct:25,received_at_ms:1_000_000,stale:false}]);
   assert.deepEqual(geo(),prior);
-  const software=treemapBlocks(app).find(row=>row.dataset.industrySectorKey==='broadcast_software');
-  assert.equal(software.children[0].children[1].textContent,'+2.25%', 'stock movement must not change ETF rate');
   assert.equal(blocks[0].children[0].dataset.widgetDragHandle,'industry');
 });
 
 test('sector headers hold exact regular close despite live stock/ETF ticks, then switch at opening boundary', async () => {
   const sectorHeader = {mode:'close',session_date:'2026-12-22',valid_until_ms:1_010_000,items:[
-    {symbol:'CIBR',price:116.94,change_pct:-.90,session_date:'2026-12-22',source:'kis:regular-session-close'},
+    {symbol:'XLK',price:116.94,change_pct:-.90,session_date:'2026-12-22',source:'kis:regular-session-close'},
     {symbol:'SOXX',price:140.61,change_pct:-4.68,session_date:'2026-12-22',source:'kis:regular-session-close'}
   ]};
-  const proxyEtfs=[{symbol:'CIBR',price:116.81,change_pct:-.11,received_at_ms:1_000_000,stale:false}];
+  const proxyEtfs=[];
   const app = setup({industries:treemapIndustries(),proxyEtfs,sectorHeader});
   const pane={getBoundingClientRect:()=>({top:0,bottom:app.window.innerHeight})};
   app.window.GaemiGTPPageMode='broadcast';
@@ -1479,19 +1444,21 @@ test('sector headers hold exact regular close despite live stock/ETF ticks, then
   app.industryMap.getBoundingClientRect=()=>({top:356});
   await flush();app.industryTab.click();await flush();
   const header=key=>treemapBlocks(app).find(r=>r.dataset.industrySectorKey===key).children[0];
-  assert.equal(header('broadcast_security').children[1].textContent,'-0.90%');
+  assert.equal(header('information_technology').children[1].textContent,'-0.90%');
   assert.equal(header('theme_semiconductors').children[1].textContent,'-4.68%');
-  assert.equal(header('broadcast_security').dataset.industryQuoteMode,'close');
-  assert.ok(header('broadcast_security').title.includes('2026-12-22 정규장 마감'));
+  assert.equal(header('information_technology').dataset.industryQuoteMode,'close');
+  assert.ok(header('information_technology').title.includes('2026-12-22 정규장 마감'));
   app.industryQuotes([{symbol:'PANW.O',price:100,change_pct:9.01,received_at_ms:1_000_000,stale:false},
-    {symbol:'SOXX',price:140,change_pct:-.45,received_at_ms:1_000_000,stale:false}]);
-  assert.equal(header('broadcast_security').children[1].textContent,'-0.90%');
+    {symbol:'SOXX',price:140,change_pct:-.45,received_at_ms:1_000_000,stale:false},
+    {symbol:'XLK',price:116.81,change_pct:-.11,received_at_ms:1_000_000,stale:false}]);
+  assert.equal(header('information_technology').children[1].textContent,'-0.90%');
   assert.equal(header('theme_semiconductors').children[1].textContent,'-4.68%');
   const stock=treemapTiles(app).find(s=>s.dataset.industrySymbol==='PANW');
   assert.equal(stock.querySelector('.industry-map-stock-change').textContent,'+9.01%');
   app.advanceTime(11_000);
-  app.industryQuotes([{symbol:'SOXX',price:140,change_pct:-.45,received_at_ms:1_011_000,stale:false}]);
-  assert.equal(header('broadcast_security').children[1].textContent,'-0.11%');
+  app.industryQuotes([{symbol:'SOXX',price:140,change_pct:-.45,received_at_ms:1_011_000,stale:false},
+    {symbol:'XLK',price:116.81,change_pct:-.11,received_at_ms:1_011_000,stale:false}]);
+  assert.equal(header('information_technology').children[1].textContent,'-0.11%');
   assert.equal(header('theme_semiconductors').children[1].textContent,'-0.45%');
-  assert.equal(header('broadcast_security').dataset.industryQuoteMode,'live');
+  assert.equal(header('information_technology').dataset.industryQuoteMode,'live');
 });
