@@ -89,4 +89,9 @@ test('current US popularity snapshot has verified sector labels for six new comp
  assert.equal(map.AMOD,'AI·소프트웨어');
  assert.equal(map.RETO,'식품·농축수산');
  assert.equal(map.VRAX,'헬스케어·의료기기');
+ const next={...actual,items:actual.items.map((r,i)=>i===19?{...r,symbol:'HIHO',name:'하이웨이 홀딩스'}:r)};
+ const nextEnv={DATA_R2:{get:async()=>({size:3000,json:async()=>next})}};
+ const later=await(await serveUnitedStatesPopularity({request:req(),env:nextEnv},async()=>true,now)).json();
+ assert.equal(later.items[19].sector,'기계·산업장비');
+ assert.ok(later.items.every(x=>x.sector));
 });
