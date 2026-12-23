@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/verify_kr_sector_view_20261223.py","request_id":"kr-sector-reset-check-20261224","timeout":100}
