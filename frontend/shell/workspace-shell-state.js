@@ -25,6 +25,9 @@
     const panelOpen = document.body.classList.contains('right-panel-open');
     const panelMaximized = document.body.classList.contains('right-panel-maximized');
     const mobile = window.innerWidth < 1024;
+    const canMaximizeLeft=window.GaemiGTPPageMode==='broadcast'&&!mobile;
+    if(!homeOpen||!canMaximizeLeft)document.body.classList.remove('left-home-maximized');
+    const leftMaximized=homeOpen&&canMaximizeLeft&&document.body.classList.contains('left-home-maximized');
     const heroView = document.getElementById('mainHeroView');
     const onHero = !!heroView && !heroView.classList.contains('hidden');
 
@@ -42,6 +45,18 @@
     if (context) context.setAttribute('aria-hidden', contextOpen ? 'false' : 'true');
     if (plugin) plugin.setAttribute('aria-hidden', pluginOpen ? 'false' : 'true');
     if (panel) panel.setAttribute('aria-hidden', panelOpen ? 'false' : 'true');
+
+    const leftMaxButton=document.querySelector('[data-left-panel-maximize]');
+    const leftSearch=document.querySelector('[data-left-home-search]');
+    if(leftMaxButton) {
+      leftMaxButton.hidden=!canMaximizeLeft;
+      leftMaxButton.setAttribute('aria-label',leftMaximized?'왼쪽 패널 원래 크기로':'왼쪽 패널 최대화');
+      leftMaxButton.setAttribute('title',leftMaxButton.getAttribute('aria-label'));
+      leftMaxButton.setAttribute('aria-pressed',String(leftMaximized));
+    }
+    if(leftSearch)leftSearch.hidden=canMaximizeLeft;
+    document.querySelectorAll('[data-left-panel-maximize-icon="maximize"]').forEach(el=>el.classList.toggle('hidden',leftMaximized));
+    document.querySelectorAll('[data-left-panel-maximize-icon="restore"]').forEach(el=>el.classList.toggle('hidden',!leftMaximized));
 
     document.querySelectorAll('[data-panel-maximize-icon="maximize"]').forEach(el => el.classList.toggle('hidden', panelMaximized));
     document.querySelectorAll('[data-panel-maximize-icon="restore"]').forEach(el => el.classList.toggle('hidden', !panelMaximized));
