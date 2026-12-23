@@ -219,7 +219,7 @@ test('domestic sector is inline, matches rate direction, leaves keywords and mar
 });
 
 
-test('domestic minute refresh reorders by signed change, recalculates display rank and animates moved names', async t=>{
+test('domestic minute refresh reorders by signed change, recalculates display rank and animates only one moved name', async t=>{
   const dom=new JSDOM('<div data-kr-popular-target></div>',{url:'https://gaemigtp-main.pages.dev/',runScripts:'outside-only',pretendToBeVisual:true});
   const w=dom.window,root=w.document.querySelector('[data-kr-popular-target]');t.after(()=>w.close());
   root.getClientRects=()=>[{}];
@@ -239,15 +239,18 @@ test('domestic minute refresh reorders by signed change, recalculates display ra
   const ranks=()=>[...root.querySelectorAll('#krPopularRows li')].map(row=>row.querySelector('.market-stock-rank').textContent);
   assert.deepEqual(names(),['B','C','D','A']);assert.deepEqual(ranks(),['01','02','03','04']);
   assert.equal(delay,60000); assert.equal(requests,1);assert.equal(animations.length,0);
+  const originalA=[...root.querySelectorAll('#krPopularRows li')].find(row=>row.dataset.popularStock==='A');
   items=[{rank:1,name:'A',change_pct:6},{rank:2,name:'B',change_pct:-3},{rank:3,name:'C',change_pct:1},{rank:4,name:'D',change_pct:1}];
   tick();await new Promise(r=>setTimeout(r,20));
   assert.deepEqual(names(),['A','C','D','B']);assert.deepEqual(ranks(),['01','02','03','04']);
-  assert.equal(requests,2);assert.deepEqual(animations.map(a=>a.name),['A','B']);
+  assert.equal(requests,2);assert.deepEqual(animations.map(a=>a.name),['A']);
+  assert.equal(root.querySelector('#krPopularRows li'),originalA);
   assert.equal(animations[0].frames[0].transform,'translateY(180px)');
-  assert.equal(animations[1].frames[0].transform,'translateY(-180px)');
-  assert.equal(animations[0].opts.duration,1250);assert.match(animations[0].frames[0].boxShadow,/#cbb067/);
+  assert.equal(animations[0].opts.duration,1900);assert.match(animations[0].frames[0].boxShadow,/#cbb067/);
   animations.length=0;
   tick();await new Promise(r=>setTimeout(r,20));assert.equal(animations.length,0);
+  items=items.map(x=>x.name==='A'?{...x,change_pct:7}:x);
+  tick();await new Promise(r=>setTimeout(r,20));assert.equal(animations.length,0);assert.equal(root.querySelector('#krPopularRows li'),originalA);
 });
 
 
