@@ -669,7 +669,9 @@
       if (fullscreen && width >= TREEMAP_MIN_WIDTH && viewport > 0) {
         // Record edge to edge. Any live caption paints over the map; it never
         // takes layout height, so the map stays fixed when the caption appears.
-        return { width, height: Math.floor(viewport) };
+        const header = list.parentElement?.querySelector(':scope > [data-sector-control]');
+        const headerHeight = header ? Math.ceil(header.getBoundingClientRect().height) : 0;
+        return { width, height: Math.max(180, Math.floor(viewport) - headerHeight) };
       }
       if (!pane || width < TREEMAP_MIN_WIDTH) return { width, height: normalHeight };
       if (!hasBounds) return { width, height: normalHeight };
