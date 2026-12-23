@@ -123,7 +123,7 @@
         if (!ours.signal.aborted && current === generation && target.isConnected) paintKr(panel,cached,true);
       } finally { if (controller === ours) controller=null; }
     };
-    paintKr(panel,cached,Boolean(cached)); if(target.getClientRects().length) void load(); else setTimeout(load,500); timer=setInterval(load,60000);
+    paintKr(panel,cached); if(target.getClientRects().length) void load(); else setTimeout(load,500); timer=setInterval(load,60000);
   }
   function bindSectorControl(target, map) {
     if (window.GaemiGTPPageMode !== 'broadcast' || target.querySelector('[data-sector-control]')) return;
