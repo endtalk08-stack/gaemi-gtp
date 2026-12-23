@@ -35,7 +35,7 @@ async function read(env, now) {
     const data=await object.json();
     if (data?.ok!==true || data.version!==1 || !Array.isArray(data.items)) return [];
     const unique=new Map();
-    for(const row of data.items.slice(0,150)) {
+    for(const row of data.items.slice(-150)) {
       const item=validate(row,now);
       if(item && !unique.has(item.id)) unique.set(item.id,item);
     }
@@ -52,7 +52,7 @@ const topic = name => {
   return c>=0xac00&&c<=0xd7a3&&(c-0xac00)%28!==0?'은':'는';
 };
 export async function readKrIpoNews(env, now=Date.now()) {
-  return (await read(env,now)).filter(r=>asDay(r.at)===asDay(r.publish) && r.publish<=now && now-r.publish<DAY)
+  return (await read(env,now)).filter(r=>asDay(r.at)===asDay(r.publish) && asDay(r.at)===asDay(now) && r.publish<=now && now-r.publish<DAY)
     .map(r=>{
       let first=r.name+topic(r.name)+' 오늘 '+(r.publish<r.at?'오전 9시 '+r.market+'에 신규 상장할 예정이다.':
         r.tradeStarted?r.market+'에 신규 상장했다.':r.market+' 신규 상장일을 맞았다.');
