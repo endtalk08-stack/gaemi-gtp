@@ -66,7 +66,7 @@
       data.items.every((row, index) => row.rank === index + 1 && typeof row.name === 'string' &&
         typeof row.market_name === 'string' && validNumber(row.change_pct) &&
         Array.isArray(row.stocks) && row.stocks.length <= 3 && row.stocks.every(stock =>
-          typeof stock.name === 'string' && validNumber(stock.change_pct) && stock.change_pct > 0));
+          typeof stock.name === 'string' && validNumber(stock.change_pct)));
   }
   function paintKr(panel, data, error = false) {
     const status = panel.querySelector('[data-kr-sector-status]');
@@ -91,11 +91,13 @@
       const tiles = node('div','kr-sector-tiles');
       row.stocks.forEach((stock,i)=>{
         const tile=node('div','kr-sector-tile kr-sector-tile-'+(i+1));
-        tile.dataset.intensity=stock.change_pct>=20?'4':stock.change_pct>=10?'3':stock.change_pct>=5?'2':'1';
+        tile.dataset.direction=stock.change_pct>0?'up':stock.change_pct<0?'down':'flat';
+        const magnitude=Math.abs(stock.change_pct);
+        tile.dataset.intensity=magnitude>=20?'4':magnitude>=10?'3':magnitude>=5?'2':'1';
         tile.append(node('span','kr-sector-stock-name',stock.name),node('strong','kr-sector-stock-rate',fmt(stock.change_pct)));
         tiles.append(tile);
       });
-      if (!row.stocks.length) tiles.append(node('div','kr-sector-no-stocks','확인된 상승 종목 없음'));
+      if (!row.stocks.length) tiles.append(node('div','kr-sector-no-stocks','확인된 종목 없음'));
       section.append(head,tiles); return section;
     }));
   }

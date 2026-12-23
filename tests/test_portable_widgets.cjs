@@ -2212,7 +2212,7 @@ test('domestic sector dropdown preserves existing US map, loads five groups and 
   w.HTMLElement.prototype.getClientRects=()=>[{}];
   const original=d.querySelector('#marketIndustryMap'),oldChild=d.querySelector('#usOriginal');
   let requests=0;
-  const data={ok:true,market:'kr',source:'kiwoom:ka20003+ka20002',as_of:'2026-12-23T15:30:00+09:00',mode:'closed',items:Array.from({length:5},(_,i)=>({rank:i+1,name:'섹터'+i,market_name:'코스피',change_pct:5-i,stocks:Array.from({length:3},(_,j)=>({name:'종목'+i+j,change_pct:10-j}))}))};
+  const data={ok:true,market:'kr',source:'kiwoom:ka20003+ka20002',as_of:'2026-12-23T15:30:00+09:00',mode:'closed',items:Array.from({length:5},(_,i)=>({rank:i+1,name:'섹터'+i,market_name:'코스피',change_pct:5-i,stocks:Array.from({length:3},(_,j)=>({name:'종목'+i+j,change_pct:j===0?10:j===1?0:-2.5}))}))};
   w.fetch=async (url)=>{assert.equal(url,'/market/us-industries?view=kr-strong');requests++;return {ok:true,json:async()=>data};};
   w.eval(readFileSync('frontend/widgets/industry/industry-widget.js','utf8'));
   w.GaemiGTPIndustryWidget.mount();
@@ -2227,6 +2227,11 @@ test('domestic sector dropdown preserves existing US map, loads five groups and 
   assert.equal(target.querySelector('.industry-sector-title').textContent,'섹터 국내');
   assert.equal(target.querySelectorAll('.kr-sector-group').length,5);
   assert.equal(target.querySelectorAll('.kr-sector-tile').length,15);
+  assert.equal(target.querySelectorAll('.kr-sector-tile[data-direction="up"]').length,5);
+  assert.equal(target.querySelectorAll('.kr-sector-tile[data-direction="down"]').length,5);
+  assert.equal(target.querySelectorAll('.kr-sector-tile[data-direction="flat"]').length,5);
+  assert.equal(target.querySelector('.kr-sector-tile[data-direction="down"] .kr-sector-stock-rate').textContent,'-2.50%');
+  assert.match(readFileSync('frontend/widgets/industry/industry-widget.css','utf8'), /\.kr-sector-tile\[data-direction="down"\]\s*\{background:#2f3a52\}/);
   assert.equal(target.querySelector('[data-kr-sector-status]').hidden,true);
   assert.equal(target.querySelectorAll('.kr-sector-market-name').length,0);
   const heading=target.querySelector('.kr-sector-group-head');
