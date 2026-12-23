@@ -28,7 +28,7 @@ function validate(raw,now) {
   }
   const fmt=v=>(v>0?'+':'')+v.toFixed(2)+'%';
   const rank=themes.map((t,i)=>(i+1)+'위 '+t.name+'('+fmt(t.pct)+')').join(', ');
-  const body=['미국 정규장 마감 기준 상승률 상위 테마는 '+rank+' 순이다. 골롱의 테마 구성종목 하루 수익률 중앙값 기준이다.',
+  const body=['미국 정규장 마감 기준 상승률 상위 테마는 '+rank+' 순이다.',
     ...themes.filter(t=>t.reason).map(t=>t.reason)].join('\n\n');
   const keyword='테마 '+themes.map(t=>t.name).join('·')+(themes.every(t=>t.pct>0)?' 강세':' 등락률 상위');
   const articles=[{title:'골롱 미국장 마감 테마 순위',url:source}];
