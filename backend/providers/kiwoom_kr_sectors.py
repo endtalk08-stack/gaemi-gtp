@@ -94,7 +94,7 @@ def leaders(token, request_pages=pages, now=None):
             name = str(stock.get("stk_nm","")).strip()
             change = rate(stock,"pred_pre_sig")
             price = number(stock.get("cur_prc"))
-            if CODE.fullmatch(code) and name and change is not None and change>0 and price and not re.search(r"스팩|SPAC|기업인수목적",name,re.I):
+            if CODE.fullmatch(code) and name and change is not None and price and not re.search(r"스팩|SPAC|기업인수목적",name,re.I):
                 unique[code] = {"symbol":code,"name":name,"change_pct":change}
         s["stocks"] = sorted(unique.values(),key=lambda x:(-x["change_pct"],x["symbol"]))[:3]
         s["rank"]=i
