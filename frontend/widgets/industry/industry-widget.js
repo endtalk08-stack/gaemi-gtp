@@ -188,7 +188,6 @@
     if (window.GaemiGTPPageMode !== 'broadcast' || target.querySelector('[data-sector-control]')) return;
     const header = node('div','industry-sector-control'); header.dataset.sectorControl='true';
     header.dataset.widgetDragHandle='industry';
-    const title=node('span','industry-sector-title');
     const menuHost=node('div','industry-sector-menu-host');
     const toggle=node('button','gnw-settings-toggle industry-sector-toggle','⋯');
     toggle.type='button'; toggle.setAttribute('aria-label','국내·미국 섹터 선택'); toggle.setAttribute('aria-expanded','false');
@@ -197,7 +196,7 @@
     const options=[['kr','국내'],['us','미국']].map(([id,label])=>{
       const button=node('button','industry-sector-option',label); button.type='button'; button.dataset.sectorMarket=id; menu.append(button); return button;
     });
-    menuHost.append(toggle,menu); header.append(title,menuHost);
+    menuHost.append(toggle,menu); header.append(menuHost);
     const panel=node('section','kr-sector-panel'); panel.hidden=true;
     const status=node('div','kr-sector-status'); status.dataset.krSectorStatus='true'; status.setAttribute('role','status');
     const grid=node('div','kr-sector-grid'); grid.dataset.krSectorGrid='true'; panel.append(status,grid);
@@ -205,7 +204,6 @@
     const closeMenu = () => {menu.hidden=true; toggle.setAttribute('aria-expanded','false');};
     const show = () => {
       const domestic=market==='kr';
-      title.textContent='섹터 '+(domestic?'국내':'미국');
       options.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.sectorMarket===market)));
       target.classList.toggle('industry-sector-domestic',domestic);
       map.inert=domestic;
