@@ -66,9 +66,9 @@
     active.querySelectorAll('[data-kr-popular-market]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.krPopularMarket === market));
     });
-    // Korean broadcast only: display the ten highest signed changes within the original 20.
+    // Both broadcast markets: display the ten highest signed changes within the original 20.
     const previous = new Map();
-    const animate = market === 'kr' && out.dataset.popularMarket === 'kr' &&
+    const animate = out.dataset.popularMarket === market &&
       !folded && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const scrollTop = out.scrollTop;
     if (animate) {
@@ -84,17 +84,15 @@
       r => r && Number.isInteger(r.rank) && r.rank >= 1 && r.rank <= 20 &&
         typeof r.name === 'string' && r.name && !used.has(r.rank) && used.add(r.rank)
     ).sort((a, b) => {
-      if (market === 'kr') {
-        const ar = missing(a.change_pct) ? -Infinity : a.change_pct;
-        const br = missing(b.change_pct) ? -Infinity : b.change_pct;
-        if (ar !== br) return ar > br ? -1 : 1;
-      }
+      const ar = missing(a.change_pct) ? -Infinity : a.change_pct;
+      const br = missing(b.change_pct) ? -Infinity : b.change_pct;
+      if (ar !== br) return ar > br ? -1 : 1;
       return a.rank - b.rank;
     });
-    const rows = allRows.slice(0, market === 'kr' && !more ? 10 : 20);
+    const rows = allRows.slice(0, more ? 20 : 10);
     const moreButton = active.querySelector('[data-kr-popular-more]');
     if (moreButton) {
-      moreButton.hidden = folded || market !== 'kr' || allRows.length <= 10;
+      moreButton.hidden = folded || allRows.length <= 10;
       moreButton.textContent = more ? '접기' : '더보기';
       moreButton.setAttribute('aria-expanded',String(more));
     }
@@ -102,17 +100,18 @@
     for (const [index,item] of rows.entries()) {
       const row = document.createElement('li');
       row.className = 'market-stock-row kr-popular__row';
-      if (market === 'kr') row.dataset.popularStock = item.name;
-      const name = label('market-stock-name', item.name);
+      row.dataset.popularStock = market === 'us' ? (item.symbol || item.name) : item.name;
+      const displayName = market === 'us' ? (item.display_name || window.GaemiGTPTradingValueNames?.nameFor?.(item.symbol) || item.name) : item.name;
+      const name = label('market-stock-name', displayName);
       name.title = item.name;
       const rate = item.change_pct;
       const displayed = missing(rate) ? '—' : (rate > 0 ? '+' : '') + rate.toFixed(2) + '%';
-      if (market === 'kr') row.dataset.popularRate = displayed;
+      row.dataset.popularRate = displayed;
       const change = label('kr-popular__rate', displayed);
       change.dataset.direction = missing(rate) ? 'none' : rate > 0 ? 'up' : rate < 0 ? 'down' : 'flat';
       const logo = label('market-stock-logo', '');
       logo.setAttribute('aria-hidden', 'true');
-      logo.append(label('market-stock-logo-fallback', [...item.name.trim()].slice(0, 2).join('')));
+      logo.append(label('market-stock-logo-fallback', [...displayName.trim()].slice(0, 2).join('')));
       const content = document.createElement('div');
       content.className = 'market-stock-content market-stock-oneline';
       const quote = document.createElement('span');
@@ -121,7 +120,7 @@
       const headline = document.createElement('span');
       headline.className = 'kr-popular__headline';
       headline.append(name);
-      if (market === 'kr' && typeof item.sector === 'string' && item.sector.trim()) {
+      if (typeof item.sector === 'string' && item.sector.trim()) {
         const sector = label('kr-popular__sector', item.sector.trim());
         sector.dataset.direction = change.dataset.direction;
         sector.title = sector.textContent;
@@ -139,7 +138,7 @@
       issue.title = issue.textContent;
       issue.hidden = !issue.textContent;
       content.append(headline);
-      const displayedRank = market === 'kr' ? index + 1 : item.rank;
+      const displayedRank = index + 1;
       row.append(label('market-stock-rank', String(displayedRank).padStart(2, '0')), logo, content, issue);
       out.append(row);
     }
@@ -225,7 +224,7 @@
     const message = widget.querySelector('.kr-popular__message');
     message.hidden = folded || !message.textContent;
     const moreButton = widget.querySelector('[data-kr-popular-more]');
-    if (moreButton) moreButton.hidden = folded || market !== 'kr' || !Array.isArray(last?.items) || last.items.length <= 10;
+    if (moreButton) moreButton.hidden = folded || !Array.isArray(last?.items) || last.items.length <= 10;
   }
   function sync(force = false) {
     const next = document.querySelector(mountSelector);
@@ -256,7 +255,7 @@
         '<p class="kr-popular__message" role="status"></p><ol id="krPopularRows" class="kr-popular__rows"></ol>' +
         '<button class="kr-popular__more" type="button" data-kr-popular-more aria-expanded="false" aria-controls="krPopularRows" hidden>더보기</button>';
       active.querySelector('[data-kr-popular-more]').addEventListener('click',()=>{
-        if (market !== 'kr' || folded) return;
+        if (folded) return;
         more = !more;
         paint(last,false);
       });
