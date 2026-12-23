@@ -981,8 +981,9 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
         result["items"].append({"key": "bitcoin_related", "name": "비트코인 관련 종목",
                                 "stocks": bitcoin_stocks, "source": "kiwoom:usa20100"})
         result["etf_quotes"] = etf_quotes
-        from backend.kis_broadcast_sector_etfs import snapshot as proxy_snapshot
+        from backend.kis_broadcast_sector_etfs import snapshot as proxy_snapshot, header_snapshot
         result["proxy_etf_quotes"] = proxy_snapshot()
+        result["sector_etf_header"] = header_snapshot()
     else:
         result["items"] = [row for row in map(add_stocks, source.get("items", [])) if row]
     if view == "heatmap":
@@ -2103,9 +2104,10 @@ class Handler(BaseHTTPRequestHandler):
         if path.path == "/market/us-industry-etf-quotes":
             if not getattr(self.server, "qqq_feed_enabled", False):
                 return self._json(503, {"ok": False, "items": []})
-            from backend.kis_broadcast_sector_etfs import snapshot as proxy_snapshot
+            from backend.kis_broadcast_sector_etfs import snapshot as proxy_snapshot, header_snapshot
             return self._json(200, {"ok": True, "items": _get_us_industry_etf_quotes(),
-                                    "proxy_items": proxy_snapshot()})
+                                    "proxy_items": proxy_snapshot(),
+                                    "sector_etf_header": header_snapshot()})
         if path.path == "/market/us-etf-quotes" and "indicator" in parse_qs(path.query):
             try:
                 from backend.kis_market_indicators import snapshot
