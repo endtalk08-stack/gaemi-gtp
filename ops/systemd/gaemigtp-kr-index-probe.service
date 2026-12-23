@@ -9,7 +9,7 @@ User=gaemigtp-news
 Group=gaemigtp-news
 EnvironmentFile=/etc/gaemigtp/kiwoom.env
 WorkingDirectory=/opt/gaemigtp-news/app
-ExecStart=/opt/gaemigtp-news/venv/bin/python -c "import json,requests; from backend.providers.kiwoom_us_quotes import issue_access_token,wait_for_us_read_slot; token=issue_access_token(); wait_for_us_read_slot(); d=requests.post('https://api.kiwoom.com/api/dostk/stkinfo',headers={'authorization':'Bearer '+token,'api-id':'ka10101','Content-Type':'application/json;charset=UTF-8'},json={'mrkt_tp':'7'},timeout=8,allow_redirects=False).json(); print('KRX_CODE_LIST='+json.dumps({'return_code':d.get('return_code'),'list':[{'code':r.get('code'),'name':r.get('name'),'marketCode':r.get('marketCode')} for r in d.get('list',[]) if isinstance(r,dict)]},ensure_ascii=False),flush=True)"
+ExecStart=/opt/gaemigtp-news/venv/bin/python -c "import json,requests; from backend.providers.kiwoom_us_quotes import issue_access_token,wait_for_us_read_slot; token=issue_access_token(); rows=[]; exec('for market in (\\'7\\',\\'0\\'):\\n wait_for_us_read_slot()\\n d=requests.post(\\'https://api.kiwoom.com/api/dostk/sect\\',headers={\\'authorization\\':\\'Bearer \\'+token,\\'api-id\\':\\'ka20001\\',\\'Content-Type\\':\\'application/json;charset=UTF-8\\'},json={\\'mrkt_tp\\':market,\\'inds_cd\\':\\'771\\'},timeout=8,allow_redirects=False).json()\\n rows.append({\\'market\\':market,\\'return_code\\':d.get(\\'return_code\\'),\\'price\\':d.get(\\'cur_prc\\'),\\'sign\\':d.get(\\'pred_pre_sig\\'),\\'rate\\':d.get(\\'flu_rt\\')})'); print('KRX771_QUOTE='+json.dumps(rows,ensure_ascii=False),flush=True)"
 TimeoutStartSec=45
 NoNewPrivileges=true
 ProtectSystem=strict
