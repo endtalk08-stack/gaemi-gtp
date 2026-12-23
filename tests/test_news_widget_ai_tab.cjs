@@ -304,25 +304,25 @@ test('news widget reads only newly arriving news while live mode is on', async (
   assert.match(calls[1].text, /두 번째 신규 뉴스 내용입니다/);
   assert.ok(targetSpaces.every(space => space === 'loopback'));
 
-  fakeNow += 59999;
-  const beforeGap = { id: 'ai:before-one-minute-gap', category: '움직임', title: '1분 이전 신규 뉴스',
-    summary: '1분 이전 신규 뉴스 내용입니다.', body: '1분 이전 신규 뉴스 내용입니다.',
+  fakeNow += 29999;
+  const beforeGap = { id: 'ai:before-thirty-second-gap', category: '움직임', title: '30초 이전 신규 뉴스',
+    summary: '30초 이전 신규 뉴스 내용입니다.', body: '30초 이전 신규 뉴스 내용입니다.',
     source: '개미지티피', published_at: '2026-12-06T05:23:00+09:00', ai: { story: {} } };
   loader.newsItems = () => [...previousNews(), beforeStart, ...incoming, beforeGap];
   w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
   await new Promise(resolve => setTimeout(resolve, 100));
-  assert.equal(calls.length, 3, 'article before one quiet minute is spoken');
-  assert.ok(!calls[2].text.startsWith('종목 뉴스입니다.'), 'same category stays silent before 60 seconds');
-  fakeNow += 60000;
-  const afterGap = { id: 'ai:after-one-minute-gap', category: '움직임', title: '1분 공백 후 신규 뉴스',
-    summary: '1분 공백 후 신규 뉴스 내용입니다.', body: '1분 공백 후 신규 뉴스 내용입니다.',
+  assert.equal(calls.length, 3, 'article before 30 quiet seconds is spoken');
+  assert.ok(!calls[2].text.startsWith('종목 뉴스입니다.'), 'same category stays silent before 30 seconds');
+  fakeNow += 30000;
+  const afterGap = { id: 'ai:after-thirty-second-gap', category: '움직임', title: '30초 공백 후 신규 뉴스',
+    summary: '30초 공백 후 신규 뉴스 내용입니다.', body: '30초 공백 후 신규 뉴스 내용입니다.',
     source: '개미지티피', published_at: '2026-12-06T05:24:00+09:00', ai: { story: {} } };
   loader.newsItems = () => [...previousNews(), beforeStart, ...incoming, beforeGap, afterGap];
   w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
   await new Promise(resolve => setTimeout(resolve, 100));
   assert.equal(calls.length, 4, 'the new article after a quiet gap is spoken');
-  assert.ok(calls[3].text.startsWith('종목 뉴스입니다.'), 'the same category is announced again after one quiet minute');
-  assert.match(calls[3].text, /1분 공백 후 신규 뉴스 내용입니다/);
+  assert.ok(calls[3].text.startsWith('종목 뉴스입니다.'), 'the same category is announced again after 30 quiet seconds');
+  assert.match(calls[3].text, /30초 공백 후 신규 뉴스 내용입니다/);
   assert.ok(calls.every(call => !call.text.startsWith('속보입니다.')), 'live news does not use breaking announcement');
   assert.equal(root.querySelector('[data-gnw-broadcast-status]').hidden, true);
   assert.equal(root.querySelector('[data-gnw-broadcast]').getAttribute('aria-pressed'), 'true');
