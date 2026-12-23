@@ -82,6 +82,7 @@
     list.replaceChildren(...data.items.map(row => {
       const section = node('section','kr-sector-group');
       const head = node('header','kr-sector-group-head');
+      head.dataset.direction = row.change_pct > 0 ? 'up' : row.change_pct < 0 ? 'down' : 'flat';
       head.append(node('span','kr-sector-rank',String(row.rank)+'위'),node('span','kr-sector-group-name',row.name),
         node('small','kr-sector-market-name',row.market_name),node('strong','kr-sector-group-rate',fmt(row.change_pct)));
       const tiles = node('div','kr-sector-tiles');
@@ -138,7 +139,7 @@
     const panel=node('section','kr-sector-panel'); panel.hidden=true;
     const status=node('div','kr-sector-status'); status.dataset.krSectorStatus='true'; status.setAttribute('role','status');
     const grid=node('div','kr-sector-grid'); grid.dataset.krSectorGrid='true'; panel.append(status,grid);
-    target.prepend(header); target.append(panel);
+    target.append(header,panel);
     const closeMenu = () => {menu.hidden=true; toggle.setAttribute('aria-expanded','false');};
     const show = () => {
       const domestic=market==='kr';
