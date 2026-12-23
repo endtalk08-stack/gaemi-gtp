@@ -197,10 +197,8 @@
       const button=node('button','industry-sector-option',label); button.type='button'; button.dataset.sectorMarket=id; menu.append(button); return button;
     });
     const fold=node('button','gtv-head__button industry-sector-fold');
-    fold.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6-6"/></svg>';
     fold.type='button'; fold.dataset.sectorFold='true';
     const close=node('button','gtv-head__button industry-sector-close');
-    close.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
     close.type='button'; close.dataset.sectorClose='true'; close.title='닫기'; close.setAttribute('aria-label','섹터 위젯 닫기');
     let folded=false;
     menuHost.append(toggle,menu); header.append(menuHost,fold,close);
