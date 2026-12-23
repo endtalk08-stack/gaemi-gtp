@@ -1,0 +1,62 @@
+"""Ranked domestic sector layout, using only read-only fixture data."""
+import datetime as dt
+import unittest
+
+from backend.providers.kiwoom_kr_sectors import CODES, KST, leaders, krx300_quote
+from unittest.mock import patch
+
+
+class RankedSectorTest(unittest.TestCase):
+    def query(self, api, body, token, field):
+        self.calls.append((api,body["inds_cd"]))
+        if api=="ka20003":
+            c=body["inds_cd"]
+            market,market_name,codes=CODES[c]
+            rows=[{"stk_cd":c,"stk_nm":"종합(KOSPI)" if c=="001" else "종합(KOSDAQ)",
+                   "flu_rt":"0.97" if c=="001" else "0.50","pre_sig":"2" if c=="001" else "5"}]
+            for code in codes:
+                change=self.changes.get(code,0.25)
+                rows.append({"stk_cd":code,"stk_nm":"업종"+code,"flu_rt":str(abs(change)),
+                             "pre_sig":"5" if change<0 else "2" if change>0 else "3"})
+            return rows
+        self.assertEqual(api,"ka20002")
+        return [
+            {"stk_cd":"123451","stk_nm":"상승","flu_rt":"12.5","pred_pre_sig":"2","cur_prc":"100"},
+            {"stk_cd":"123452","stk_nm":"급락","flu_rt":"22.0","pred_pre_sig":"5","cur_prc":"123"},
+            {"stk_cd":"123453","stk_nm":"하락","flu_rt":"11.0","pred_pre_sig":"5","cur_prc":"400"},
+            {"stk_cd":"123454","stk_nm":"보합","flu_rt":"0","pred_pre_sig":"3","cur_prc":"400"},
+            {"stk_cd":"123455","stk_nm":"스팩","flu_rt":"30","pred_pre_sig":"5","cur_prc":"400"},
+        ]
+    def setUp(self):
+        self.calls=[]
+        self.changes={"018":4.87,"012":4.06,"011":4.03,"125":-2.09}
+    def test_top_three_and_actual_worst(self):
+        d=leaders("fixture",self.query, dt.datetime(2026,12,23,15,40,tzinfo=KST),lambda _:0.75)
+        self.assertEqual(d["layout_version"],2)
+        self.assertEqual(d["sector_count"],44)
+        self.assertEqual([x["rank"] for x in d["items"]],[1,2,3,44])
+        self.assertEqual([x["code"] for x in d["items"]],["018","012","011","125"])
+        self.assertEqual(d["items"][3]["change_pct"],-2.09)
+        self.assertEqual([x["change_pct"] for x in d["items"][0]["stocks"]],[12.5,0,-11])
+        self.assertEqual([x["change_pct"] for x in d["items"][3]["stocks"]],[-22,-11,0])
+        self.assertEqual({x["id"]:x["change_pct"] for x in d["benchmarks"]},{"kospi":0.97,"kosdaq":-0.50,"krx300":0.75})
+        self.assertEqual(len(self.calls),6)
+    def test_all_positive_no_fabricated_fall(self):
+        self.changes["125"]=0.1
+        d=leaders("fixture",self.query,dt.datetime(2026,12,23,10,0,tzinfo=KST),lambda _:None)
+        self.assertEqual(d["items"][-1]["rank"],44)
+        self.assertEqual(d["items"][-1]["change_pct"],0.1)
+    def test_krx300_confirmed_code_and_response(self):
+        class Response:
+            status_code=200
+            def json(self):return {"return_code":0,"cur_prc":"+3484.99","pred_pre_sig":"2","flu_rt":"+0.75"}
+        def post(url,**kw):
+            self.assertEqual(kw["json"],{"mrkt_tp":"7","inds_cd":"771"})
+            self.assertEqual(kw["headers"]["api-id"],"ka20001")
+            return Response()
+        with patch("backend.providers.kiwoom_kr_sectors.wait_for_us_read_slot"):
+            self.assertEqual(krx300_quote("fixture",post),0.75)
+    def test_missing_krx300_uses_null_not_fake_data(self):
+        d=leaders("fixture",self.query,dt.datetime(2026,12,23,10,0,tzinfo=KST),lambda _:None)
+        self.assertIsNone(d["benchmarks"][-1]["change_pct"])
+        self.assertEqual(len(d["items"]),4)
