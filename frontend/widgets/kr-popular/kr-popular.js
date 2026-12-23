@@ -68,7 +68,7 @@
     active.querySelectorAll('[data-kr-popular-market]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.krPopularMarket === market));
     });
-    // Both broadcast markets: display the ten highest signed changes within the original 20.
+    // Both broadcast markets: preserve the original popularity ranks from Kiwoom.
     const previous = new Map();
     const sameMarket = out.dataset.popularMarket === market;
     const animate = animateUpdates && sameMarket && !folded && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -77,7 +77,7 @@
     if (animate) {
       for (const [index,node] of Array.from(out.children).entries()) {
         const y = node.getBoundingClientRect?.().top;
-        if (node.dataset.popularStock && Number.isFinite(y)) previous.set(node.dataset.popularStock, {y,index,rate:node.dataset.popularRate});
+        if (node.dataset.popularStock && Number.isFinite(y)) previous.set(node.dataset.popularStock, {y,index});
       }
     }
     if (!sameMarket) out.replaceChildren();
@@ -86,12 +86,7 @@
     const allRows = (Array.isArray(data?.items) ? data.items : []).filter(
       r => r && Number.isInteger(r.rank) && r.rank >= 1 && r.rank <= 20 &&
         typeof r.name === 'string' && r.name && !used.has(r.rank) && used.add(r.rank)
-    ).sort((a, b) => {
-      const ar = missing(a.change_pct) ? -Infinity : a.change_pct;
-      const br = missing(b.change_pct) ? -Infinity : b.change_pct;
-      if (ar !== br) return ar > br ? -1 : 1;
-      return a.rank - b.rank;
-    });
+    ).sort((a, b) => a.rank - b.rank);
     const rows = allRows.slice(0, more ? 20 : 10);
     const moreButton = active.querySelector('[data-kr-popular-more]');
     if (moreButton) {
@@ -101,7 +96,7 @@
     }
     const approved = approvalKeywords();
     const ordered = [];
-    for (const [index,item] of rows.entries()) {
+    for (const item of rows) {
       const identity = market === 'us' ? (item.symbol || item.name) : item.name;
       const displayName = market === 'us' ? (item.display_name || window.GaemiGTPTradingValueNames?.nameFor?.(item.symbol) || item.name) : item.name;
       let row = existing.get(identity), parts = row && rowParts.get(row);
@@ -165,7 +160,7 @@
       setText(issue,issueText);
       issue.title = issueText;
       issue.hidden = !issueText;
-      const displayedRank = index + 1;
+      const displayedRank = item.rank;
       setText(rank,String(displayedRank).padStart(2,'0'));
       ordered.push(row);
     }
@@ -191,14 +186,11 @@
         const old=previous.get(row.dataset.popularStock);
         if(!old) { entrants.push({row,index}); continue; }
         const delta=old.y-row.getBoundingClientRect().top;
-        const prior=parseFloat(old.rate),next=parseFloat(row.dataset.popularRate);
-        if(old.index!==index && Math.abs(delta)>1) moves.push({row,index,old,delta,priceChange:Number.isFinite(prior)&&Number.isFinite(next)?Math.abs(next-prior):0});
+        if(old.index!==index && Math.abs(delta)>1) moves.push({row,index,old,delta});
       }
-      // A single unmistakable move: favor the stock whose own rate changed;
-      // a new entrant gets the animation if the others merely shift to make room.
-      const changed=moves.filter(m=>m.priceChange>0).sort((a,b)=>Math.abs(b.old.index-b.index)-Math.abs(a.old.index-a.index)||b.priceChange-a.priceChange||a.index-b.index);
-      const fallback=moves.sort((a,b)=>Math.abs(b.old.index-b.index)-Math.abs(a.old.index-a.index)||a.index-b.index);
-      const focus=changed[0] || (!entrants.length ? fallback[0] : null);
+      // Show a single actual popularity move (largest rank jump), or a new entrant.
+      const rankedMoves=moves.sort((a,b)=>Math.abs(b.old.index-b.index)-Math.abs(a.old.index-a.index)||a.index-b.index);
+      const focus=!entrants.length ? rankedMoves[0] : null;
       const neutral={backgroundColor:'transparent',boxShadow:'inset 0 0 0 transparent',zIndex:0};
       const accent=up=>({backgroundColor:up?'#50432b':'#2e3955',boxShadow:'inset 4px 0 0 '+(up?'#cbb067':'#7F9CD6'),zIndex:5});
       if(focus) {
