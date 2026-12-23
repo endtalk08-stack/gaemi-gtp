@@ -2250,3 +2250,32 @@ test('domestic sector dropdown preserves existing US map, loads five groups and 
   assert.equal(requests,1);
   dom.window.close();
 });
+
+
+test('ranked KR layout uses sorted real benchmarks, top three and actual rank 44; no fabricated missing index',async ()=>{
+ const dom=new JSDOM('<div id="marketIndustryWidgetSlot"><div id="marketIndustryMap"><span id="usOriginal">반도체</span></div></div><div data-industry-widget-target="center"></div>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
+ const w=dom.window,d=w.document;w.GaemiGTPPageMode='broadcast';w.GaemiGTPMarketSidebar={syncIndustryLayout(){}};
+ w.HTMLElement.prototype.getClientRects=()=>[{}];
+ w.localStorage.setItem('gaemiGTP_broadcast_sector_market_v1','kr');
+ const sample={ok:true,market:'kr',source:'kiwoom:ka20003+ka20002',layout_version:2,as_of:'2026-12-23T15:30:00+09:00',mode:'closed',
+  benchmarks:[{id:'kospi',change_pct:.55},{id:'kosdaq',change_pct:1.2},{id:'krx300',change_pct:null}],
+  items:[1,2,3,44].map((rank,i)=>({rank,code:String(i+20),name:'업종'+rank,market_name:'코스피',change_pct:rank===44?-3.1:5-i,stocks:[{symbol:'S'+i+'0',name:'종목1',change_pct:rank===44?-20.1:21},{symbol:'S'+i+'1',name:'종목2',change_pct:rank===44?-12:12},{symbol:'S'+i+'2',name:'종목3',change_pct:rank===44?-6:-2}]}))};
+ w.fetch=async()=>({ok:true,json:async()=>sample});
+ w.eval(readFileSync('frontend/widgets/industry/industry-widget.js','utf8'));
+ w.GaemiGTPIndustryWidget.mount();
+ await new Promise(r=>setTimeout(r,20));
+ const grid=d.querySelector('[data-kr-sector-grid]');
+ assert.equal(grid.dataset.layout,'ranked');
+ assert.deepEqual([...grid.querySelectorAll('[data-index-id]')].map(x=>x.dataset.indexId),['kosdaq','kospi','krx300']);
+ assert.equal(grid.querySelector('[data-index-id="krx300"] strong').textContent,'—');
+ assert.deepEqual([...grid.querySelectorAll('.kr-sector-rank')].map(x=>x.textContent),['1위','2위','3위','44위']);
+ assert.equal(grid.querySelectorAll('.kr-sector-tile').length,12);
+ const low=grid.querySelector('[data-sector-rank="44"]');
+ assert.equal(low.querySelector('.kr-sector-group-head').dataset.direction,'down');
+ assert.equal(low.querySelector('.kr-sector-group-head').dataset.intensity,'3');
+ assert.equal(low.querySelector('.kr-sector-tile-1').dataset.intensity,'3');
+ assert.equal(grid.querySelector('[data-sector-rank="1"] .kr-sector-group-head').dataset.intensity,'3');
+ assert.equal(grid.querySelector('[data-sector-rank="1"] .kr-sector-tile-1').dataset.intensity,'3');
+ assert.equal(d.querySelector('#marketIndustryMap #usOriginal').textContent,'반도체');
+ dom.window.close();
+});
