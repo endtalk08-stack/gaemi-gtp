@@ -1816,7 +1816,7 @@
       ${item.markets?.length ? `<section class="gnw-detail-section"><h4>관련 시장</h4><div class="gnw-stock-list">${marketRows}</div></section>` : ''}
       ${item.industries?.length ? `<section class="gnw-detail-section"><h4>관련 산업·테마</h4><div class="gnw-chips">${chips(item.industries)}</div></section>` : ''}
       ${item.article_format === 'us_popular_close' && item.related_members?.length ? `<section class="gnw-detail-section"><h4>관련 구성종목</h4><div class="gnw-chips">${chips(item.related_members.map(m=>m.name))}</div></section>` : ''}
-      ${(item.article_format === 'us_popular_close' || isThemeClose(item)) && item.source_articles?.length ? item.source_articles.filter(r=>/^https?:\/\//.test(r.url)).map(r=>`<a class="gnw-source-link" href="${escape(r.url)}" target="_blank" rel="noopener noreferrer">${escape(r.title)} ↗</a>`).join('<br>') : item.url ? `<a class="gnw-source-link" href="${escape(item.url)}" target="_blank" rel="noopener noreferrer">기사 원문 ↗</a>` : ''}
+      ${isThemeClose(item) && !IS_EDITORIAL ? '' : (item.article_format === 'us_popular_close' || isThemeClose(item)) && item.source_articles?.length ? item.source_articles.filter(r=>/^https?:\/\//.test(r.url)).map(r=>`<a class="gnw-source-link" href="${escape(r.url)}" target="_blank" rel="noopener noreferrer">${escape(r.title)} ↗</a>`).join('<br>') : item.url ? `<a class="gnw-source-link" href="${escape(item.url)}" target="_blank" rel="noopener noreferrer">기사 원문 ↗</a>` : ''}
     `;
   }
   function render() {
