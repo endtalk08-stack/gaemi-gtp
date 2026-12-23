@@ -2227,6 +2227,12 @@ test('domestic sector dropdown preserves existing US map, loads five groups and 
   assert.equal(target.querySelector('.industry-sector-title').textContent,'섹터 국내');
   assert.equal(target.querySelectorAll('.kr-sector-group').length,5);
   assert.equal(target.querySelectorAll('.kr-sector-tile').length,15);
+  assert.equal(target.querySelector('[data-kr-sector-status]').hidden,true);
+  assert.equal(target.querySelectorAll('.kr-sector-market-name').length,0);
+  const heading=target.querySelector('.kr-sector-group-head');
+  assert.equal(heading.children[1].textContent,'섹터0');
+  assert.equal(heading.children[2].textContent,'+5.00%');
+  assert.equal(heading.dataset.direction,'up');
   assert.equal(target.querySelector('#marketIndustryMap'),original);
   assert.equal(original.querySelector('#usOriginal'),oldChild);
   assert.equal(original.getAttribute('aria-hidden'),'true');
