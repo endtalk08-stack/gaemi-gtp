@@ -649,7 +649,6 @@
       const windowed = solo && !fullscreen && !document.fullscreenElement &&
         width >= TREEMAP_MIN_WIDTH && available >= 180;
       main?.classList?.toggle('gaemi-industry-windowed-fill', windowed);
-      if (windowed) return { width, height: available };
       if (fullscreen && width >= TREEMAP_MIN_WIDTH && viewport > 0) {
         // Record edge to edge. Any live caption paints over the map; it never
         // takes layout height, so the map stays fixed when the caption appears.
@@ -657,6 +656,14 @@
         const headerHeight = header ? Math.ceil(header.getBoundingClientRect().height) : 0;
         return { width, height: Math.max(180, Math.floor(viewport) - headerHeight) };
       }
+      // The manual grip is independent of which market cards sit above the map.
+      // Fullscreen keeps its existing automatic fill; the ordinary desktop scene
+      // can resize, including when the sector is the only central widget.
+      const manualLimit = available - 24;
+      if (pane && window.innerWidth >= 1024 && requestedIndustryHeight > 0 && manualLimit >= 180) {
+        return { width, height: Math.min(manualLimit, Math.max(180, requestedIndustryHeight)) };
+      }
+      if (windowed) return { width, height: available };
       if (!pane || width < TREEMAP_MIN_WIDTH) return { width, height: normalHeight };
       if (!hasBounds) return { width, height: normalHeight };
       const usable = available - 10;
@@ -674,12 +681,6 @@
       const mapCard = list.closest?.('[data-central-widget-id="industry"]');
       const marketCardsAbove = window.innerWidth >= 1024 && mapCard && dock?.lastElementChild === mapCard &&
         Array.from(dock.children).some(card => card.classList?.contains('central-widget-card--kospi'));
-      // Only the central mixed desktop broadcast gains a manual override.
-      // Keep a real bottom gap for widget placement even at maximum height.
-      const manualLimit = available - 24;
-      if (marketCardsAbove && requestedIndustryHeight > 0 && manualLimit >= 180) {
-        return { width, height: Math.min(manualLimit, Math.max(180, requestedIndustryHeight)) };
-      }
       return { width, height: marketCardsAbove ? roomForMap : Math.min(normalHeight, roomForMap) };
     };
     const treemapSizeKey = ({width, height}) => width + 'x' + height;
@@ -962,6 +963,9 @@
       };
       industryTreemapHasData = orderedRows.reduce((n, row) => n + row.stocks.filter(capOf).length, 0) >= TREEMAP_MIN_CAPS;
       const size = industryTreemapSize(list);
+      if (requestedIndustryHeight && broadcastTreemapPane(list) && window.innerWidth >= 1024) {
+        list.style.setProperty('--industry-domestic-height', size.height + 'px');
+      } else list.style.removeProperty('--industry-domestic-height');
       const renderTreemap = () => {
         const { width, height } = size;
         // Fall back to the row layout on narrow panels and phones, or when the server
@@ -1652,6 +1656,10 @@
         if (requestedIndustryHeight) window.localStorage.setItem(INDUSTRY_BROADCAST_HEIGHT_KEY, String(requestedIndustryHeight));
         else window.localStorage.removeItem(INDUSTRY_BROADCAST_HEIGHT_KEY);
       } catch (_) {}
+      if (requestedIndustryHeight) {
+        const height = industryTreemapSize(industryMapElement).height;
+        industryMapElement.style.setProperty('--industry-domestic-height', height + 'px');
+      } else industryMapElement.style.removeProperty('--industry-domestic-height');
       if (industryMapData) renderIndustryMap(industryMapData);
       return true;
     };
