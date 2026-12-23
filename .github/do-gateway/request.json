@@ -1,1 +1,1 @@
-{"operation":"logs","unit":"gaemigtp-broadcast-us-popular.service","lines":100}
+{"operation":"restart","unit":"gaemigtp-broadcast-us-popular.service"}
