@@ -1,1 +1,1 @@
-{"operation":"logs","unit":"gaemigtp-kr-index-probe.service","lines":8}
+{"operation":"deploy","path":"ops/systemd/gaemigtp-kr-index-probe.service","target":"ops/systemd/gaemigtp-kr-index-probe.service"}
