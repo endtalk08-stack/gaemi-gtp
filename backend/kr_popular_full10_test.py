@@ -24,7 +24,9 @@ BASE_KEY = "private/broadcast-popular/kr-why-multi-source-all10-20261221.json"
 PREVIEW_KEY = "private/broadcast-popular/kr-why-alpaca-ten-sources-fallback-20261221.json"
 PILOT_DAYS = {"2026-12-22", "2026-12-23", "2026-12-24"}
 INTRADAY_START = "2026-12-22"
-INTRADAY_SLOTS = {9, 11, 13}
+INTRADAY_SLOTS = {11, 13, 19}
+AFTER_HOURS_RANK_KEY = "private/broadcast-popular/kr-after-hours.json"
+FEATURE_MOVE_PCT = 10.0
 CLOSE_RANK_LIMIT = 20
 PUBLIC_SUMMARY_KEY = "news/stocks/kr/POPULAROWN.json"
 ETF = re.compile(r"^(?:KODEX|TIGER|ACE|RISE|SOL|PLUS|HANARO|KIWOOM|1Q|WON|TIME|KoAct|FOCUS|마이티|파워|히어로즈|에셋플러스|트러스톤)\s|ETF|ETN|인버스|레버리지", re.I)
@@ -51,7 +53,21 @@ def stamp(value):
     return ts.astimezone(KST) if ts and ts.tzinfo else None
 
 
-def rank10(data, now, *, limit=10):
+def feature_move(rate):
+    return type(rate) in (int, float) and math.isfinite(rate) and abs(rate) >= FEATURE_MOVE_PCT
+
+
+def analyzed_names(earlier, day):
+    """Claim on a model attempt, including a skip or failed response; never repeat the same stock that day."""
+    seen = set()
+    for row in (earlier or {}).get("rows", []):
+        called = stamp(row.get("called_at")) if isinstance(row, dict) else None
+        if called and called.date().isoformat() == day and clean(row.get("name")):
+            seen.add(clean(row["name"]))
+    return seen
+
+
+def rank10(data, now, *, limit=10, include_rate=False):
     if limit not in (10, CLOSE_RANK_LIMIT):
         raise ValueError("invalid_rank_limit")
     observed = stamp(data.get("rank_as_of")) if isinstance(data, dict) else None
@@ -66,6 +82,8 @@ def rank10(data, now, *, limit=10):
         if pos in selected or not name or type(rate) not in (int, float) or not math.isfinite(rate):
             raise ValueError(f"invalid_top{limit}")
         selected[pos] = {"rank": pos, "name": name, "direction": "상승" if rate > 0 else "하락" if rate < 0 else "보합"}
+        if include_rate:
+            selected[pos]["change_pct"] = rate
     if sorted(selected) != list(range(1, limit + 1)):
         raise ValueError(f"incomplete_top{limit}")
     return observed, [selected[n] for n in range(1, limit + 1)]
@@ -260,15 +278,17 @@ def call_groq(stock, articles, *, keyword_only=False, summary_previous=None):
         "remaining_requests":int(remaining) if remaining.isdecimal() else None}
 
 
-def run(data, now, collect, groq=call_groq, *, enrich=lambda rows: rows, save=lambda data: None, pinned=None, summary_slot=None, earlier=None, publish_row=None):
-    observed, ranked = pinned if pinned is not None else rank10(data, now)
-    rows = [{"rank":stock["rank"],"name":stock["name"],"direction":stock["direction"],"status":"waiting"} for stock in ranked]
+def run(data, now, collect, groq=call_groq, *, enrich=lambda rows: rows, save=lambda data: None, pinned=None, summary_slot=None, earlier=None, publish_row=None, feature_only=False):
+    observed, ranked = pinned if pinned is not None else rank10(data, now, limit=CLOSE_RANK_LIMIT if feature_only else 10, include_rate=feature_only)
+    rows = [{"rank":stock["rank"],"name":stock["name"],"direction":stock["direction"],"status":"waiting",
+             **({"change_pct":stock.get("change_pct")} if feature_only else {})} for stock in ranked]
+    attempted = analyzed_names(earlier, now.date().isoformat()) if feature_only else set()
     calls, previous, stopped = 0, None, None
     def checkpoint(done=False):
         data = {"mode":"private_admin_popular_summary" if summary_slot else "private_admin_popular_pilot",
                 "slot":summary_slot or "close","completed":done,"started_at":now.isoformat(),
                 "updated_at":dt.datetime.now(KST).isoformat(),"rank_as_of":observed.isoformat(),
-                "calls":calls,"stopped":stopped,"rows":rows}
+                "calls":calls,"stopped":stopped,"rows":rows,**({"feature_only":True} if feature_only else {})}
         save(data)
         return data
     def links(items):
@@ -278,6 +298,14 @@ def run(data, now, collect, groq=call_groq, *, enrich=lambda rows: rows, save=la
         if stopped:
             row["status"] = "not_called_after_provider_stop"
             continue
+        if feature_only and not feature_move(stock.get("change_pct")):
+            row["status"] = "below_feature_threshold"
+            checkpoint()
+            continue
+        if feature_only and stock["name"] in attempted:
+            row["status"] = "already_analyzed_today"
+            checkpoint()
+            continue
         if not summary_slot and stock["direction"] == "보합":
             row["status"] = "flat"
             checkpoint()
@@ -285,9 +313,9 @@ def run(data, now, collect, groq=call_groq, *, enrich=lambda rows: rows, save=la
         try:
             mark = dt.datetime.now(KST)
             collected = collect(stock,mark)
-            papers = sources(collected,mark, limit=50 if summary_slot else 6)
+            papers = sources(collected,mark, limit=50 if summary_slot and not feature_only else 6)
             prior_summaries = []
-            if summary_slot:
+            if summary_slot and not feature_only:
                 if requires_preferred_match(stock):
                     papers = [paper for paper in papers if article_matches_stock(stock,paper)]
                 papers, prior_summaries = choose_summary_sources(papers, stock, mark, summary_slot, earlier)
@@ -320,16 +348,18 @@ def run(data, now, collect, groq=call_groq, *, enrich=lambda rows: rows, save=la
         previous = time.monotonic()
         row["status"] = "request_started_do_not_repeat"
         row["called_at"] = dt.datetime.now(KST).isoformat()
+        if feature_only:
+            attempted.add(stock["name"])
         checkpoint()
         try:
-            answer, usage = (groq(stock,papers,summary_previous=prior_summaries) if summary_slot
+            answer, usage = (groq(stock,papers,summary_previous=prior_summaries) if summary_slot and not feature_only
                              else groq(stock,papers))
             ids = answer.get("source_ids") if isinstance(answer,dict) else None
             row["reply"] = answer
             row["usage"] = usage
             row["selected_sources"] = links([item for item in papers if isinstance(ids,list) and item["id"] in ids])
             row["status"] = "model_skip" if isinstance(answer,dict) and answer.get("kind") == "skip" else "raw_response"
-            if summary_slot and row["status"] == "raw_response":
+            if summary_slot and not feature_only and row["status"] == "raw_response":
                 lines = answer.get("lines") if isinstance(answer,dict) else None
                 if (not isinstance(answer,dict) or answer.get("kind") != "news" or not row["selected_sources"]
                         or not clean(answer.get("headline_keyword")) or not isinstance(lines,list) or len(lines) != 2
@@ -377,7 +407,8 @@ def private_upload(report, object_key=PREVIEW_KEY):
     key, secret = os.environ["R2_ACCESS_KEY_ID"], os.environ["R2_SECRET_ACCESS_KEY"]
     body = json.dumps(report, ensure_ascii=False, separators=(",",":")).encode("utf-8")
     size_limit = 262_144 if (object_key == PUBLIC_SUMMARY_KEY or
-                             (report.get("mode") == "private_admin_popular_pilot" and report.get("slot") == "close")) else 65_536
+                             (report.get("mode") == "private_admin_popular_pilot" and report.get("slot") == "close") or
+                             report.get("feature_only") is True) else 65_536
     if len(body) > size_limit:
         raise ValueError("preview_size")
     digest = hashlib.sha256(body).hexdigest()
@@ -405,14 +436,16 @@ def publish_intraday(report, read, save, *, only_rank=None):
     # Never publish drafts, skipped rows, model prompts, private matches or token accounting.
     slot = report.get("slot")
     close = slot == "close" and report.get("mode") == "private_admin_popular_pilot"
-    intraday = slot in {"09","11","13"} and report.get("mode") == "private_admin_popular_summary"
+    feature = report.get("feature_only") is True
+    intraday = slot in {"09","11","13","19"} and report.get("mode") == "private_admin_popular_summary"
     if (only_rank is None and report.get('completed') is not True) or not (close or intraday):
         return 0
     started = stamp(report.get("started_at"))
     published = stamp(report.get("updated_at"))
     if not started or not published or started.date().isoformat() < INTRADAY_START:
         return 0
-    if close and (started.date().isoformat() not in PILOT_DAYS or
+    if close and ((not feature and started.date().isoformat() not in PILOT_DAYS) or
+                  (feature and started.weekday() >= 5) or
                   not (started.hour == 15 and 30 <= started.minute <= 42)):
         return 0
     items = []
@@ -420,14 +453,18 @@ def publish_intraday(report, read, save, *, only_rank=None):
         if only_rank is not None and row.get("rank") != only_rank:
             continue
         reply = row.get("reply")
-        if row.get("status") != "raw_response" or not isinstance(reply,dict) or (reply.get("kind") == "skip" if close else reply.get("kind") != "news"):
+        if feature and not feature_move(row.get("change_pct")):
+            continue
+        if row.get("status") != "raw_response" or not isinstance(reply,dict) or (reply.get("kind") == "skip" if close or feature else reply.get("kind") != "news"):
             continue
         rank,name,keyword = row.get("rank"),row.get("name"),reply.get("headline_keyword")
+        if feature and (not clean(keyword) or SIGNAL_ONLY.fullmatch(clean(keyword))):
+            continue
         words = reply.get("lines")
-        if close and isinstance(words,str):
+        if (close or feature) and isinstance(words,str):
             # Preserve the model's wording; only recover paragraph separation.
             words = re.split(r"(?<=[.!?。！？])\s+", words.strip(), maxsplit=1)
-        if (type(rank) is not int or not 1 <= rank <= (CLOSE_RANK_LIMIT if close else 10) or not isinstance(name,str) or not 0 < len(name) <= 80
+        if (type(rank) is not int or not 1 <= rank <= (CLOSE_RANK_LIMIT if close or feature else 10) or not isinstance(name,str) or not 0 < len(name) <= 80
                 or not isinstance(keyword,str) or not 0 < len(keyword.strip()) <= 100 or not isinstance(words,list)
                 or len(words) != 2 or not all(isinstance(w,str) and 0 < len(w.strip()) <= 450 for w in words)):
             continue
@@ -439,7 +476,8 @@ def publish_intraday(report, read, save, *, only_rank=None):
             continue
         items.append({"id":"kr-popular-intraday-"+started.date().isoformat()+"-"+slot+"-"+str(rank),
                       "stock_name":name,"keyword":keyword,"lines":words,"url":refs[0],
-                      "published_at":published.isoformat(),"ai_analyzed_at":row.get("called_at") or started.isoformat()})
+                      "published_at":published.isoformat(),"ai_analyzed_at":row.get("called_at") or started.isoformat(),
+                      **({"feature_only":True,"change_pct":row["change_pct"]} if feature else {})})
     if not items:
         return 0
     try:
@@ -471,7 +509,7 @@ def main():
         day = now.date().isoformat()
         slot = f"{now.hour:02d}" if (day >= INTRADAY_START and now.weekday() < 5
                                       and now.hour in INTRADAY_SLOTS and now.minute <= 12) else None
-        close = day in PILOT_DAYS and now.hour == 15 and 30 <= now.minute <= 42
+        close = day >= INTRADAY_START and now.weekday() < 5 and now.hour == 15 and 30 <= now.minute <= 42
         if not (slot or close):
             print("KR_POPULAR_PILOT=outside_trial_window", flush=True)
             return 0
@@ -485,21 +523,26 @@ def main():
         if previous is not None:
             print("KR_POPULAR_PILOT=already_started", flush=True)
             return 0
-        data = read_r2_json(RANK_KEY)
+        data = read_r2_json(AFTER_HOURS_RANK_KEY if slot == "19" else RANK_KEY)
         earlier = {"rows":[]}
-        if slot:
-            for before in ("09","11"):
-                if int(before) >= int(slot):
-                    continue
-                try:
-                    past = read_r2_json(summary_key(day,before))
-                except urllib.error.HTTPError as exc:
-                    if exc.code != 404:
-                        raise
-                    past = None
-                if isinstance(past,dict) and past.get("slot")==before:
-                    earlier["rows"].extend({**row,"slot":before} for row in past.get("rows",[]))
-        pinned = rank10(data,now.replace(hour=15,minute=30,second=0,microsecond=0), limit=CLOSE_RANK_LIMIT) if close else None
+        # Read previous same-day reports, including attempted/skipped AI calls.
+        # At 19:00, include the 15:30 report rather than overwriting its preserved snapshot.
+        cutoff = 15 if close else int(slot)
+        for before in ("09","11","13","close"):
+            if (15 if before == "close" else int(before)) >= cutoff:
+                continue
+            prior_key = ("private/broadcast-popular/kr-popular-pilot-" + day + ".json" if before == "close"
+                         else summary_key(day,before))
+            try:
+                past = read_r2_json(prior_key)
+            except urllib.error.HTTPError as exc:
+                if exc.code != 404:
+                    raise
+                past = None
+            if isinstance(past,dict) and past.get("slot")==before:
+                earlier["rows"].extend({**row,"slot":before} for row in past.get("rows",[]))
+        mark = now.replace(hour=15,minute=30,second=0,microsecond=0) if close else now
+        pinned = rank10(data,mark,limit=CLOSE_RANK_LIMIT,include_rate=True)
         def collect(stock, mark):
             return collect_existing(stock["name"], mark, fetch_stock_news, news_item, merge_news)
         def enrich(papers):
@@ -528,7 +571,7 @@ def main():
                 publication_errors += 1
                 print("KR_POPULAR_CLOSE_PUBLISH_ERROR rank=" + str(rank), flush=True)
         out = run(data, now, collect, enrich=enrich, save=lambda report: private_upload(report, key),
-                  pinned=pinned, summary_slot=slot, earlier=earlier, publish_row=publish_row)
+                  pinned=pinned, summary_slot=slot, earlier=earlier, publish_row=publish_row, feature_only=True)
         summary = {"stored":True,"rank_as_of":out["rank_as_of"],"calls":out["calls"],"completed":out["completed"],"published":published,"publication_errors":publication_errors,"slot":slot or "close"}
     except Exception as exc:
         summary = {"stored":False,"error":type(exc).__name__}

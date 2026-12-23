@@ -1,8 +1,8 @@
 const dates = ['2026-12-24', '2026-12-23', '2026-12-22', '2026-12-21'];
 const prefix = 'private/broadcast-popular/';
 const seed = prefix + 'kr-why-alpaca-six-sources-20261221.json';
-const rounds = day => day === '2026-12-21' ? [day] : [...(dates.includes(day) ? [day] : []), day+'@13', day+'@11', day+'@09'];
-const slotLabel = { '09':'09:00 종목뉴스', '11':'11:00 종목뉴스', '13':'13:00 종목뉴스', close:'15:30 왜 움직였나' };
+const rounds = day => day === '2026-12-21' ? [day] : [...(day >= '2026-12-24' ? [day+'@19',day] : dates.includes(day) ? [day] : []), day+'@13', day+'@11', day+'@09'];
+const slotLabel = { '09':'09:00 종목뉴스', '11':'11:00 종목뉴스', '13':'13:00 종목뉴스', '19':'19:00 특징주', close:'15:30 왜 움직였나' };
 const keyFor = (day, slot) => slot ? prefix + 'kr-popular-summary-' + day + '-' + slot + '.json' : day === '2026-12-21' ? seed : prefix + 'kr-popular-pilot-' + day + '.json';
 function text(val, max) { return typeof val === 'string' ? val.trim().slice(0, max) : ''; }
 function time(val) { return typeof val === 'string' && Number.isFinite(Date.parse(val)) ? val : null; }
@@ -25,14 +25,15 @@ export async function readPopularPilot(env, requested) {
     const [day,slot] = value.split('@');
     if (!days.includes(day)) continue;
     const object = await env.DATA_R2.get(keyFor(day,slot));
-    if (!object || object.size > (!slot && day !== '2026-12-21' ? 262144 : 65536)) continue;
+    if (!object || object.size > 262144) continue;
     const data = await object.json();
     const asOf = time(data?.rank_as_of);
+    if (slot && object.size > 65536 && data?.feature_only !== true) continue;
     if (!asOf?.startsWith(day) || data.completed !== true || !Array.isArray(data.rows) ||
         (slot && data.slot !== slot) ||
         data.mode !== (slot ? 'private_admin_popular_summary' : day === '2026-12-21' ? 'private_six_source_all10' : 'private_admin_popular_pilot')) continue;
     const unique = new Set();
-    const rows = data.rows.filter(row => Number.isInteger(row?.rank) && row.rank >= 1 && row.rank <= (!slot && day !== '2026-12-21' ? 20 : 10) &&
+    const rows = data.rows.filter(row => Number.isInteger(row?.rank) && row.rank >= 1 && row.rank <= (data.feature_only===true || !slot && day !== '2026-12-21' ? 20 : 10) &&
       !unique.has(row.rank) && unique.add(row.rank)).map(row => {
       const refs = (Array.isArray(row.selected_sources) ? row.selected_sources : []).slice(0,6).map(source).filter(Boolean);
       const matched = row.name !== '삼성전자우' || (day !== '2026-12-21' && refs.length > 0);
@@ -42,7 +43,7 @@ export async function readPopularPilot(env, requested) {
         ? row.reply.lines.slice(0,2).map(line=>text(line,500)).filter(Boolean) : [];
       // The closing model can return the two sentences as one string.
       // Display the saved wording unchanged, rather than discarding it.
-      if (reviewable && !slot && day !== '2026-12-21' && data.slot === 'close' && typeof row.reply?.lines === 'string') {
+      if (reviewable && (data.feature_only===true || !slot && day !== '2026-12-21' && data.slot === 'close') && typeof row.reply?.lines === 'string') {
         const body = row.reply.lines.trim();
         if (body && body.toLowerCase() !== 'skip') {
           const boundary = /[.!?。！？](?=\s+\S)/u.exec(body);

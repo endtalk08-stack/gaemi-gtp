@@ -11,7 +11,7 @@ import urllib.request
 import urllib.error
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from backend.kr_popular_full10_test import KST, MODEL, PROMPT, clean, stamp, sources, storage_environment, private_upload
+from backend.kr_popular_full10_test import KST, MODEL, PROMPT, clean, stamp, sources, storage_environment, private_upload, feature_move
 from backend.us_news_shared import news_item, merge_news, read_r2_json, upload_json, us_trading_day
 from backend.us_popular_surge import profiles, session_day
 from backend.broadcast_us_popular import OBJECT_KEY as RANK_KEY
@@ -100,19 +100,22 @@ def save_private_report(report,key,write=private_upload):
                     mini.pop(field,None)
     write(manifest,key)
 
-def run(now):
+def run(now, slot="close"):
     from backend.services.news_feed import fetch_stock_news
     from backend.services.news_detail import read_selected_article_details
     from backend.analysis.news.catalog import canonical_us_news_name
     from backend.us_market_ai import read_stored_market_news
     day=now.astimezone(NY).date().isoformat()
-    key="private/broadcast-popular/us-popular-close-"+day+".json"
+    if slot not in {"mid","close"}:raise ValueError("invalid_slot")
+    key="private/broadcast-popular/us-popular-"+slot+"-"+day+".json"
     if optional(key) is not None:return
+    prior=optional("private/broadcast-popular/us-popular-mid-"+day+".json") if slot=="close" else None
+    attempted={r["ticker"] for r in (prior or {}).get("rows",[]) if isinstance(r,dict) and r.get("ticker") and r.get("called_at")}
     observed,rows=select_rank(read_r2_json(RANK_KEY),now)
     etfs={x["ticker"]:x for x in json.loads(ETF_FILE.read_text())["items"]}
     known=profiles(read_r2_json,session_day(observed))
     by_symbol={x["symbol"]:x for x in rows}
-    report={"mode":"us_popular_close","session_date":day,"rank_as_of":observed.isoformat(),"started_at":now.isoformat(),"model":MODEL,"calls":0,"total_tokens":0,"completed":False,"rows":[{"rank":x["rank"],"ticker":x["symbol"],"name":(x["symbol"] if x["symbol"] in etfs else (known.get(x["symbol"]) or {}).get("name") or x["name"]),"change_pct":x["change_pct"],"status":"waiting"} for x in rows]}
+    report={"mode":"us_popular_close","slot":slot,"feature_only":True,"session_date":day,"rank_as_of":observed.isoformat(),"started_at":now.isoformat(),"model":MODEL,"calls":0,"total_tokens":0,"completed":False,"rows":[{"rank":x["rank"],"ticker":x["symbol"],"name":(x["symbol"] if x["symbol"] in etfs else (known.get(x["symbol"]) or {}).get("name") or x["name"]),"change_pct":x["change_pct"],"status":"waiting"} for x in rows]}
     def save():
         report["updated_at"]=dt.datetime.now(KST).isoformat()
         save_private_report(report,key)
@@ -167,13 +170,10 @@ def run(now):
         return [dict(p,body=body_cache.get(p["url"]) or p["body"]) for p in papers]
     last=None
     for row in report["rows"]:
-        if last is not None:
-            delay=300-(time.monotonic()-last)
-            if delay>0:time.sleep(delay)
-        if not isinstance(row["change_pct"],(int,float)) or not math.isfinite(row["change_pct"]):
-            row["status"]="missing_rate";save();continue
-        if not row["change_pct"]:
-            row["status"]="flat";save();continue
+        if not feature_move(row.get("change_pct")):
+            row["status"]="below_feature_threshold";save();continue
+        if row["ticker"] in attempted:
+            row["status"]="already_analyzed_today";save();continue
         if row["ticker"] not in etfs and re.search(r"ETF|ETN|인버스|레버리지",row["name"],re.I):
             row["status"]="etf_profile_missing";save();continue
         try:
@@ -185,7 +185,11 @@ def run(now):
             if not papers:row["status"]="no_collected_news";save();continue
             context={"name":row["name"],"ticker":row["ticker"],"direction":"상승" if row["change_pct"]>0 else "하락","observed_at":observed.isoformat(),"sources":[{k:v for k,v in p.items() if k!="url"} for p in papers]}
             if etf:context.update(etf=etf,observed_change_pct=row["change_pct"])
+            if last is not None:
+                delay=300-(time.monotonic()-last)
+                if delay>0:time.sleep(delay)
             row["status"]="calling";row["called_at"]=dt.datetime.now(KST).isoformat()
+            attempted.add(row["ticker"])
             report["calls"]+=1;save()
             answer,tokens=call(context,day,etf)
             row["tokens"]=tokens;report["total_tokens"]+=tokens
@@ -205,22 +209,35 @@ def run(now):
                 report["stopped"]=row["status"];break
         except Exception as exc:
             row["status"]="error_"+type(exc).__name__;save()
-        finally:last=time.monotonic()
+        finally:
+            if row.get("called_at"):last=time.monotonic()
     report["completed"]=True;save()
     print("US_POPULAR_CLOSE_RESULT="+json.dumps({"session":day,"calls":report["calls"],"tokens":report["total_tokens"],"published":sum(bool(x.get("published")) for x in report["rows"]),"stopped":report.get("stopped")}),flush=True)
-def start_window(now):
+def analysis_slot(now):
     ny=now.astimezone(NY)
-    return ny.hour==16 and 2<=ny.minute<=10 and us_trading_day(now) is not None
+    if us_trading_day(now) is None:return None
+    kst=now.astimezone(KST)
+    if kst.hour==1 and 0<=kst.minute<=10:return "mid"
+    # NYSE confirms Dec 24, 2026 is an early close at 13:00 ET.
+    # https://www.nyse.com/trade/hours-calendars
+    close_hour=13 if ny.date().isoformat() in {"2026-12-24","2027-11-26","2028-11-24"} else 16
+    if ny.hour==close_hour and 2<=ny.minute<=10:return "close"
+    return None
+
+def start_window(now):
+    return analysis_slot(now) is not None
 def main():
     storage_environment()
     print("US_POPULAR_CLOSE_READY",flush=True)
     last=None
     while True:
         now=dt.datetime.now(KST)
-        if start_window(now) and last!=now.astimezone(NY).date():
+        slot=analysis_slot(now)
+        identity=(now.astimezone(NY).date(),slot)
+        if slot and last!=identity:
             try:
-                run(now)
-                last=now.astimezone(NY).date()
+                run(now,slot)
+                last=identity
             except Exception as exc:
                 print("US_POPULAR_CLOSE_ERROR="+type(exc).__name__,flush=True)
         time.sleep(30)
