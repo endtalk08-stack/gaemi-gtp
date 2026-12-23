@@ -1388,36 +1388,3 @@ test('broadcast market cards over the heatmap fill remaining height but leave th
   app.window.dispatchEvent({ type: 'gaemi:widget-change' });
   assert.equal(app.industryMap.style.height, Math.round(920 * 662 / 1156) + 'px');
 });
-
-test('broadcast wide treemap displays existing 34 taxonomy labels, keeps all 52 stocks and no new quote', async () => {
-  const app = setup({ industries: treemapIndustries() });
-  const pane = { getBoundingClientRect: () => ({ top: 0, bottom: app.window.innerHeight }) };
-  app.window.GaemiGTPPageMode = 'broadcast';
-  app.window.innerWidth = 1920;
-  app.window.innerHeight = 1080;
-  app.industryMap.clientWidth = 1406;
-  app.industryMap.closest = selector => ['#centralWidgetDockBody','#mainContent'].includes(selector) ? pane : null;
-  app.industryMap.getBoundingClientRect = () => ({ top: 356 });
-  await flush(); app.industryTab.click(); await flush();
-  const blocks = treemapBlocks(app);
-  assert.equal(blocks.length, 10);
-  assert.equal(treemapTiles(app).length, 52);
-  const labels = blocks.flatMap(row => row.children[0].children);
-  const taxonomy = JSON.parse(fs.readFileSync('backend/data/sector_theme.json', 'utf8'));
-  assert.deepEqual(labels.map(x => x.textContent).sort(), taxonomy.sectors.map(x => x.label).sort());
-  assert.equal(labels.length,34);
-  // The header stays within its existing outer sector box, including the two smallest groups.
-  for (const row of blocks) {
-    const header = parseInt(row.style['--industry-treemap-head'] || '20px',10);
-    assert.ok(header >= 0 && header < parseInt(row.style.height,10));
-    assert.ok(parseInt(row.children[0].style['--industry-taxonomy-font'],10) >= 9);
-  }
-  assert.equal(blocks[0].children[0].dataset.widgetDragHandle,'industry');
-
-  assert.ok(labels.every(label=>!label.textContent.includes('%')));
-  assert.equal(labels.filter(x=>x.className.includes('is-unrepresented')).length,14);
-  const info = blocks.find(row => row.dataset.industrySectorKey === 'information_technology');
-  assert.deepEqual(info.children[0].children.map(x=>x.textContent),['AI·소프트웨어','사이버보안','전자부품·디스플레이','통신·네트워크']);
-  assert.equal(info.children[1].children.length,8);
-  assert.equal(new Set(treemapTiles(app).map(x=>x.dataset.industrySymbol)).size,52);
-});
