@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"ops/systemd/gaemigtp-kr-sector-probe.service","target":"ops/systemd/gaemigtp-kr-sector-probe.service"}
+{"operation":"restart","unit":"gaemigtp-kr-sector-probe.service"}
