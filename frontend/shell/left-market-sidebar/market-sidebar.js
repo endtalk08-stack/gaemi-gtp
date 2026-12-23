@@ -299,7 +299,8 @@
     const industryLastVerifiedQuotes = new Map();
     const industryEtfSymbols = new Set([
       'XLK', 'XLV', 'XLF', 'XLY', 'XLC', 'XLI', 'XLP',
-      'XLE', 'XLU', 'XLRE', 'XLB', 'SOXX', 'XBI', 'IBIT'
+      'XLE', 'XLU', 'XLRE', 'XLB', 'SOXX', 'XBI', 'IBIT',
+      'IGV', 'CIBR', 'IYZ', 'FDN', 'UFO', 'XRT', 'DRIV', 'AWAY', 'VOLT'
     ]);
     const industrySymbol = (symbol) => String(symbol || '').trim().toUpperCase().replace(/\.(?:O|N|K)$/, '');
     // Keep one last valid quote per ETF, including quiet/stale WebSocket
@@ -373,15 +374,16 @@
         });
         if (!response.ok) throw new Error('industry_etf_rates_unavailable');
         const data = await response.json();
-        const etfItems = Array.isArray(data?.items)
-          ? data.items.filter((quote) => industryEtfSymbols.has(industrySymbol(quote?.symbol))) : [];
+        const proxyItems = Array.isArray(data?.proxy_items) ? data.proxy_items : [];
+        const etfItems = [...(Array.isArray(data?.items) ? data.items : []), ...proxyItems]
+          .filter((quote) => industryEtfSymbols.has(industrySymbol(quote?.symbol)));
         if (data?.ok !== true || !etfItems.length) throw new Error('invalid_industry_etf_rates');
         // Partial responses update only valid ETFs. Keep the last rate for absent ETFs.
         if (!industryViewActive()) return;
         rememberIndustryEtfQuotes(etfItems, 'rest');
         industryRestQuotes = etfItems;
         if (industryMapData) {
-          industryMapData = { ...industryMapData, etf_quotes: etfItems };
+          industryMapData = { ...industryMapData, etf_quotes: etfItems, proxy_etf_quotes: [] };
           renderIndustryMap(industryMapData);
         }
       } catch (_) {
@@ -707,9 +709,11 @@
     };
     const renderIndustryMapFor = (data, list) => {
       const items = Array.isArray(data?.items) ? data.items : [];
-      if (Array.isArray(data?.etf_quotes) && data.etf_quotes.length) {
-        rememberIndustryEtfQuotes(data.etf_quotes, 'rest');
-        industryRestQuotes = data.etf_quotes;
+      const etfQuotes = [...(Array.isArray(data?.etf_quotes) ? data.etf_quotes : []),
+        ...(Array.isArray(data?.proxy_etf_quotes) ? data.proxy_etf_quotes : [])];
+      if (etfQuotes.length) {
+        rememberIndustryEtfQuotes(etfQuotes, 'rest');
+        industryRestQuotes = etfQuotes;
       }
       const featuredSectorKeys = new Set(['theme_semiconductors', 'information_technology']);
       // Owner-approved display membership and trading-value order.
@@ -793,7 +797,12 @@
         consumer_discretionary: 'XLY', communication_services: 'XLC',
         industrials: 'XLI', consumer_staples: 'XLP', energy: 'XLE',
         utilities: 'XLU', real_estate: 'XLRE', materials: 'XLB',
-        theme_semiconductors: 'SOXX', theme_bitcoin: 'IBIT'
+        theme_semiconductors: 'SOXX', theme_bitcoin: 'IBIT',
+        broadcast_electronics: 'XLK', broadcast_software: 'IGV',
+        broadcast_security: 'CIBR', broadcast_network: 'IYZ',
+        broadcast_internet: 'FDN', broadcast_aerospace: 'UFO',
+        broadcast_retail: 'XRT', broadcast_automotive: 'DRIV',
+        broadcast_travel: 'AWAY', broadcast_oil_gas: 'XLE', broadcast_power: 'VOLT'
       };
       list.classList?.add?.('industry-map-list');
       list.replaceChildren();
@@ -883,7 +892,7 @@
         const sectorChangeText = formatChange(sectorPct);
         change.textContent = sectorChangeText;
         heading.append(label, change);
-        if (etf) {
+        if (etf && !sector.key.startsWith('broadcast_')) {
           const etfMark = industryTickerMark(etf);
           etfMark.classList.add('industry-map-sector-logo');
           heading.append(etfMark);
@@ -986,11 +995,8 @@
             referenceH: Math.round(referenceH*(y1-y0))-(y1 < 1 ? 2 : 0),
             parentKey: sector.key
           };
-          // A subgroup uses only the complete set of displayed returns, never a
-          // parent ETF or a made-up sector figure; incomplete data is shown as —.
-          const changes = piece.ranked.map(stock => stockPctFor(stock));
-          piece.pct = changes.length && changes.every(Number.isFinite)
-            ? changes.reduce((total, value) => total + value, 0)/changes.length : null;
+          // Use the approved representative ETF; never substitute a constituent return.
+          piece.pct = sectorPctFor(piece.sector);
           piece.headTwoLines = (treemapTextEm(name) + treemapTextEm('+999.99%')) * 11 + 14 > piece.width;
           return piece;
         });
@@ -1050,7 +1056,12 @@
               row.dataset.industryParentKey = piece.parentKey;
               heading.classList.add('industry-map-sector-subgroup');
               if (piece.headTwoLines) heading.classList.add('industry-map-sector-subgroup-stacked');
-              heading.title = '표시 구성종목 등락률 단순평균 (' + ranked.length + '종목). 공식 업종지수 아님.';
+              const etf = sectorEtfs[sector.key];
+              const proxy = industryQuoteFor(etf);
+              heading.dataset.industryProxyEtf = etf;
+              heading.title = etf + ' 대표 ETF 등락률. 공식 업종지수 아님.'
+                + (proxy?.no_trade ? ' 현재 세션 거래 없음(직전 정규장 종가).' : '')
+                + (sector.key === 'broadcast_electronics' ? ' 정보기술 전체 ETF를 대리 지표로 사용.' : '');
               const font = Math.max(10, Math.min(13, Math.floor((blockW-10)/
                 Math.max(1, treemapTextEm(sector.name) + (piece.headTwoLines ? 0 : treemapTextEm('+999.99%'))))));
               heading.style.setProperty('--industry-subgroup-font', font + 'px');
