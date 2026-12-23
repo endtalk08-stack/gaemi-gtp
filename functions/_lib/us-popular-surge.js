@@ -1,3 +1,19 @@
+import { STOCK_TAXONOMY } from './stock-taxonomy.js';
+import { US_ETF_REGISTRY } from './us-etf-profiles.js';
+import { popularSurgeClassification } from './popular-surge-classification.js';
+
+const SECTORS = new Map(Object.values(STOCK_TAXONOMY).map(x=>x.s));
+const THEMES = new Map(Object.values(STOCK_TAXONOMY).flatMap(x=>x.t));
+const ETFS = new Map(US_ETF_REGISTRY.items.map(x=>[x.ticker,x]));
+function registeredClassification(ticker, kind) {
+  if (kind === 'stock') {
+    const entry = STOCK_TAXONOMY[ticker];
+    return entry ? popularSurgeClassification(entry.s[1],entry.t.map(x=>x[1])) : '';
+  }
+  const etf = ETFS.get(ticker);
+  if (!etf) return '';
+  return popularSurgeClassification(SECTORS.get(etf.primary_sector_id),etf.theme_ids.map(x=>THEMES.get(x)), 'etf');
+}
 // Verified US popular-stock/ETF 10% alerts; no separate rank text or AI rewriting.
 const KEY = 'news/stocks/us/POPULARSURGE.json';
 const SYMBOL = /^[A-Z][A-Z0-9.\-]{0,14}$/;
@@ -39,7 +55,8 @@ export async function readUsPopularSurges(env,now=Date.now()) {
       const dedupe=s+':'+r.ticker;
       if(seen.has(dedupe)) return [];
       seen.add(dedupe);
-      const body=r.lines.join('\n\n');
+      const classification=registeredClassification(r.ticker,r.kind);
+      const body=(classification ? [...r.lines,classification] : r.lines).join('\n\n');
       const namedKeyword=name+' '+keyword;
       return [{ id:'macro:'+r.id, category:'종목',source:'개미지티피',provider:'개미 FM',
         stock_name:name,title:name+' '+keyword,body,summary:body,body_only:true,
