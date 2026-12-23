@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/verify_popular_features_20261224.py","request_id":"popular-feature-offline-verify-20261224","timeout":90}
+{"operation":"restart","unit":"gaemigtp-us-popular-close.service"}
