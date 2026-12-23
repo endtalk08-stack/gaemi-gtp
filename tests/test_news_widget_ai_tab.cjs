@@ -707,9 +707,9 @@ test('새 뉴스 자동 낭독 shows the newest 20 headlines one at a time, sile
   assert.equal(rotated.length, afterStop, 'no rotation after stop');
 });
 
-test('broadcast page live mode keeps the idle caption hidden and reads only new news', async (t) => {
+test('broadcast page live mode rotates idle captions silently and reads only new news', async (t) => {
   const { root, w } = await widget(t, snapshot, 'broadcast');
-  w.GaemiGTPHeadlines = { dwellMs: 37 };
+  w.GaemiGTPHeadlines = { dwellMs: 1000 };
   const calls = [];
   const originalFetch = w.fetch;
   w.fetch = async (url, options = {}) => {
@@ -733,7 +733,7 @@ test('broadcast page live mode keeps the idle caption hidden and reads only new 
   const timers = [];
   const originalSetTimeout = w.setTimeout.bind(w);
   w.setTimeout = (cb, ms, ...args) => {
-    if (ms === 37 || ms === 3000 || ms === 5000) timers.push(ms);
+    if (ms === 1000 || ms === 3000 || ms === 5000) timers.push(ms);
     return originalSetTimeout(cb, ms, ...args);
   };
   const article = (id, title, minute) => ({ id, source: 'FinancialJuice', category: '속보',
@@ -752,9 +752,10 @@ test('broadcast page live mode keeps the idle caption hidden and reads only new 
   assert.deepEqual([...mode.options].map(o=>[o.value,o.textContent]),[['live','생방송'],['repeat','재방송']]);
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 120));
-  assert.equal(visible(), null, 'past article does not appear while waiting');
+  assert.equal(visible()?.querySelector('[data-gnw-onair-keyword]').textContent, '지난 기사');
+  assert.equal(w.document.querySelector('[data-gnw-onair-character].is-visible'),null);
   assert.equal(calls.length, 0);
-  assert.equal(timers.length, 0, 'no past-caption rotation timer');
+  assert.ok(timers.includes(1000), 'rotation uses headline dwell time');
 
   loader.newsItems = () => [incoming, old];
   w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
@@ -764,8 +765,8 @@ test('broadcast page live mode keeps the idle caption hidden and reads only new 
   assert.equal(visible()?.querySelector('[data-gnw-onair-keyword]').textContent, '신규 기사');
   finishReading();
   await new Promise(resolve => setTimeout(resolve, 120));
-  assert.equal(visible(), null, 'caption stays hidden when the new article finishes');
-  assert.equal(timers.length, 0, 'no rotation restarts');
+  assert.equal(visible()?.querySelector('[data-gnw-onair-keyword]').textContent, '신규 기사', 'rotation resumes from newest');
+  assert.equal(calls.length,1);
 
   loader.newsItems = () => [second, incoming, old];
   w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
@@ -774,9 +775,9 @@ test('broadcast page live mode keeps the idle caption hidden and reads only new 
   assert.equal(visible()?.querySelector('[data-gnw-onair-keyword]').textContent, '두 번째 신규 기사');
   finishReading();
   await new Promise(resolve => setTimeout(resolve, 120));
-  assert.equal(visible(), null);
-  assert.equal(timers.length, 0);
+  assert.equal(visible()?.querySelector('[data-gnw-onair-keyword]').textContent,'두 번째 신규 기사');
   root.querySelector('[data-gnw-broadcast]').click();
+  assert.equal(visible(),null);
 });
 
 test('개미롱 jumps or cries while an index close, earnings or analyst keyword says up or down', async (t) => {
