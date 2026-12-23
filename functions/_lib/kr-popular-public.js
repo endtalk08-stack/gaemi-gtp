@@ -139,7 +139,7 @@ const SURGE_STAGE = new Set(['10','down10']);
 const KST_STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?\+09:00$/;
 
 export async function readKrPopularSurges(env, now = Date.now()) {
-  if (env?.KR_POPULAR_SURGE_PUBLIC_ENABLED === 'false') return [];
+  if (env?.KR_POPULAR_SURGE_PUBLIC_ENABLED !== 'true') return [];
   try {
     const obj = await env.DATA_R2.get(SURGE_KEY);
     if (!obj || obj.size > 131072) return [];
