@@ -242,3 +242,40 @@ test('the News tab survives reload on / without changing the broadcast workspace
     second.dom.window.close();
   }
 });
+
+
+test('broadcast desktop left maximize replaces search and restores layout without moving widgets',()=>{
+ const {dom,window:w}=createWindow();
+ const d=w.document;
+ Object.defineProperty(w,'innerWidth',{value:1920,configurable:true});
+ w.GaemiGTPPageMode='broadcast';
+ w.workspaceUIReady=true;
+ const home=d.getElementById('leftSidebarHome');
+ home.innerHTML='<button data-left-home-search>search</button><button data-left-panel-maximize hidden><i data-left-panel-maximize-icon="maximize"></i><i data-left-panel-maximize-icon="restore" class="hidden"></i></button><ul id="leftSidebarHomePluginList"></ul><div id="portableMap">업종맵</div>';
+ const map=d.getElementById('portableMap');
+ d.body.classList.add('left-home-open','right-panel-open');
+ w.eval(readFileSync('frontend/shell/left-sidebar-home/left-sidebar-home.js','utf8'));
+ w.GaemiGTPWorkspaceShellState.apply();
+ const max=home.querySelector('[data-left-panel-maximize]'),search=home.querySelector('[data-left-home-search]');
+ assert.equal(max.hidden,false);assert.equal(search.hidden,true);
+ w.toggleLeftPanelMaximize();
+ assert.equal(d.body.classList.contains('left-home-maximized'),true);
+ assert.equal(d.body.classList.contains('right-panel-open'),true);
+ assert.equal(max.getAttribute('aria-pressed'),'true');
+ assert.equal(max.querySelector('[data-left-panel-maximize-icon="restore"]').classList.contains('hidden'),false);
+ assert.equal(map.parentElement,home);
+ w.toggleLeftPanelMaximize();
+ assert.equal(d.body.classList.contains('left-home-maximized'),false);
+ assert.equal(d.body.classList.contains('right-panel-open'),true);
+ assert.equal(map.parentElement,home);
+ w.toggleLeftPanelMaximize();w.closeLeftSidebarHome();
+ assert.equal(d.body.classList.contains('left-home-maximized'),false);
+ assert.equal(d.body.classList.contains('right-panel-open'),true);
+ w.GaemiGTPPageMode='news';w.GaemiGTPWorkspaceShellState.apply();
+ assert.equal(max.hidden,true);assert.equal(search.hidden,false);
+ w.GaemiGTPPageMode='broadcast';Object.defineProperty(w,'innerWidth',{value:500,configurable:true});
+ w.GaemiGTPWorkspaceShellState.apply();assert.equal(max.hidden,true);assert.equal(search.hidden,false);
+ const css=readFileSync('frontend/shell/left-sidebar-home/left-sidebar-home.css','utf8');
+ assert.match(css,/body\.left-home-open\.left-home-maximized #leftSidebarHome\.left-sidebar-home\s*\{[^}]*width:100vw!important/);
+ dom.window.close();
+});
