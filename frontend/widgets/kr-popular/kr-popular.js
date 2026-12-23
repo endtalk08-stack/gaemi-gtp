@@ -14,6 +14,7 @@
   let generation = 0, active, timer, abort, last, mountVisible = false;
   // Restore only the widget placement; start folded on each page load.
   let folded = !preview;
+  let more = false;
   const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => sync()) : null;
   function label(cls, str) {
     const node = document.createElement('span');
@@ -79,7 +80,7 @@
     out.replaceChildren();
     out.dataset.popularMarket = market;
     const used = new Set();
-    const rows = (Array.isArray(data?.items) ? data.items : []).filter(
+    const allRows = (Array.isArray(data?.items) ? data.items : []).filter(
       r => r && Number.isInteger(r.rank) && r.rank >= 1 && r.rank <= 20 &&
         typeof r.name === 'string' && r.name && !used.has(r.rank) && used.add(r.rank)
     ).sort((a, b) => {
@@ -89,7 +90,14 @@
         if (ar !== br) return ar > br ? -1 : 1;
       }
       return a.rank - b.rank;
-    }).slice(0, market === 'kr' ? 10 : 20);
+    });
+    const rows = allRows.slice(0, market === 'kr' && !more ? 10 : 20);
+    const moreButton = active.querySelector('[data-kr-popular-more]');
+    if (moreButton) {
+      moreButton.hidden = folded || market !== 'kr' || allRows.length <= 10;
+      moreButton.textContent = more ? '접기' : '더보기';
+      moreButton.setAttribute('aria-expanded',String(more));
+    }
     const approved = approvalKeywords();
     for (const [index,item] of rows.entries()) {
       const row = document.createElement('li');
@@ -216,6 +224,8 @@
     widget.querySelector('.kr-popular__rows').hidden = folded;
     const message = widget.querySelector('.kr-popular__message');
     message.hidden = folded || !message.textContent;
+    const moreButton = widget.querySelector('[data-kr-popular-more]');
+    if (moreButton) moreButton.hidden = folded || market !== 'kr' || !Array.isArray(last?.items) || last.items.length <= 10;
   }
   function sync(force = false) {
     const next = document.querySelector(mountSelector);
@@ -243,7 +253,13 @@
         '<button type="button" data-kr-popular-market="us" aria-pressed="false">해외</button></div></div>' +
         '<button type="button" class="gtv-head__button" data-kr-popular-toggle aria-expanded="true" aria-controls="krPopularRows" aria-label="개미인기종목 접기" title="접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>' +
         '<button type="button" class="gtv-head__button" data-kr-popular-close aria-label="개미인기종목 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div>' +
-        '<p class="kr-popular__message" role="status"></p><ol id="krPopularRows" class="kr-popular__rows"></ol>';
+        '<p class="kr-popular__message" role="status"></p><ol id="krPopularRows" class="kr-popular__rows"></ol>' +
+        '<button class="kr-popular__more" type="button" data-kr-popular-more aria-expanded="false" aria-controls="krPopularRows" hidden>더보기</button>';
+      active.querySelector('[data-kr-popular-more]').addEventListener('click',()=>{
+        if (market !== 'kr' || folded) return;
+        more = !more;
+        paint(last,false);
+      });
       active.querySelector('[data-kr-popular-market-toggle]').addEventListener('click', event => {
         showMarketMenu(event.currentTarget.getAttribute('aria-expanded') !== 'true');
       });
@@ -253,6 +269,7 @@
         showMarketMenu(false, true);
         if (next === market) return;
         market = next;
+        more = false;
         last = null;
         try { localStorage.setItem(MARKET_KEY, market); } catch (_) {}
         paint(null, false);
