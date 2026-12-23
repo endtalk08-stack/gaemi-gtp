@@ -1231,8 +1231,8 @@
     breakingTimer = null;
     document.querySelector('[data-gnw-onair-breaking-character]')?.classList.remove('is-visible');
   }
-  // 새 뉴스 읽기 헤드라인 순환 (owner 2026-12-15): off on the live broadcast page
-  // (owner 2026-12-22). Elsewhere, while 새 뉴스 자동 낭독 waits, the newest 20 captions
+  // 새 뉴스 읽기 헤드라인 순환: restore on the live broadcast page (owner 2026-12-24).
+  // While 새 뉴스 자동 낭독 waits, the newest 20 captions
   // take turns silently and without 개미롱 for 3 seconds.
   // The caption slides in, stays for that time, goes down, and the
   // screen stays clear for 3 seconds before the next one, so the bottom of the site shows half
@@ -1244,8 +1244,7 @@
     ? (window.GaemiGTPHeadlines?.dwellMs || 5000) : 3000;
   const BROADCAST_ROTATE_GAP_MS = 3000;
   function headlineRotationAllowed() {
-    return window.GaemiGTPPageMode !== 'broadcast'
-      && broadcast.running && broadcast.ready && broadcast.mode === 'live' && !broadcast.processing
+    return broadcast.running && broadcast.ready && broadcast.mode === 'live' && !broadcast.processing
       && !broadcast.incomingQueue.length && !broadcast.queue.length;
   }
   function stopHeadlineRotation() {
