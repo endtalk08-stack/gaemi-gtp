@@ -18,6 +18,7 @@ RANK_PATTERN = r"0*(?:[1-9]|1[0-9]|20)"
 OBJECT_KEY = "private/broadcast-popular/kr.json"
 AFTER_HOURS_KEY = "private/broadcast-popular/kr-after-hours.json"
 SURGE_KEY = "news/stocks/kr/POPULARSURGE.json"
+RANK_REAUTH_COOLDOWN_SECONDS = 300
 DIRECTIONS = {"1": 1, "2": 1, "3": 0, "4": -1, "5": -1, "+": 1, "-": -1, "−": -1}
 
 
@@ -52,9 +53,30 @@ def rank_timestamp(row):
     return dt.datetime.strptime(date + clock.ljust(6, "0"), "%Y%m%d%H%M%S").replace(tzinfo=KST)
 
 
+class RankUnavailable(ValueError):
+    """Broker rank response failed; keep only sanitized numeric diagnostics."""
+    def __init__(self, data):
+        super().__init__("rank_unavailable")
+        obj = data if isinstance(data, dict) else {}
+        code = str(obj.get("return_code", ""))
+        self.code = code if re.fullmatch(r"-?\d{1,6}", code) else "unknown"
+        msg = str(obj.get("return_msg", ""))
+        detail = re.search(r"\[(\d{3,5}):|CODE=(\d{3,5})", msg)
+        self.detail_code = (detail.group(1) or detail.group(2)) if detail else None
+
+
+def rank_needs_reauth(phase, exc, now, previous):
+    # Do not retry or refresh tokens for malformed/stale rows, R2 failures,
+    # or surge processing errors. Never issue a token on every failed poll.
+    return (phase == "ranking" and
+            (isinstance(exc, RankUnavailable) or str(exc) in ("rank_http_401", "rank_http_403")) and
+            now - previous >= RANK_REAUTH_COOLDOWN_SECONDS)
+
+
 def snapshot(data, now):
-    if str(data.get("return_code")) not in ("0", "0000") or not isinstance(data.get("item_inq_rank"), list):
-        raise ValueError("rank_unavailable")
+    if (not isinstance(data, dict) or str(data.get("return_code")) not in ("0", "0000")
+            or not isinstance(data.get("item_inq_rank"), list)):
+        raise RankUnavailable(data)
     rows = {}
     stamps = []
     for row in data["item_inq_rank"]:
@@ -174,6 +196,7 @@ def main(once=False):
             print("KR_POPULAR_SURGE_INIT=" + type(exc).__name__, flush=True)
     token = None
     token_until = 0
+    last_rank_reauth = float("-inf")
     last_stamp = None
     last_state = None
     while True:
@@ -218,10 +241,20 @@ def main(once=False):
                     in_flight = worker.submit(publisher.process, raw, data, token)
             state = "KR_POPULAR_READY rows=" + str(len(data["items"]))
         except Exception as exc:
+            if rank_needs_reauth(phase, exc, started, last_rank_reauth):
+                # Force a fresh token on the next regular minute poll,
+                # without increasing the rank request rate.
+                token = None
+                last_rank_reauth = started
+                print("KR_POPULAR_REAUTH_SCHEDULED", flush=True)
             # Do not emit broker messages, credentials, names, or rates.
             state = "KR_POPULAR_NOT_READY " + phase + " " + (str(exc) if re.fullmatch(r"r2_http_\d{3}", str(exc)) or str(exc) in {
                 "bad_rate", "bad_sign", "missing_rank_time", "invalid_rank", "rank_unavailable",
                 "incomplete_rank", "unexpected_r2_destination", "missing_r2_credentials", "rank_payload_size", "rank_http_401", "rank_http_403"} else type(exc).__name__)
+            if isinstance(exc, RankUnavailable):
+                state += " code=" + exc.code
+                if exc.detail_code:
+                    state += " detail_code=" + exc.detail_code
         if state != last_state or once:
             print(state, flush=True)
             last_state = state

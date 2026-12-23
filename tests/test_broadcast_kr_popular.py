@@ -3,8 +3,8 @@ import hashlib
 import hmac
 import unittest
 from types import SimpleNamespace
-from unittest.mock import patch
-from backend.broadcast_kr_popular import KST, AFTER_HOURS_KEY, SURGE_KEY, _upload_popularity_object, fetch_rank, market_open, regular_session, snapshot, upload_private_rank, upload_after_hours_rank, upload_surge_articles
+from unittest.mock import Mock, patch
+from backend.broadcast_kr_popular import KST, RankUnavailable, rank_needs_reauth, main, AFTER_HOURS_KEY, SURGE_KEY, _upload_popularity_object, fetch_rank, market_open, regular_session, snapshot, upload_private_rank, upload_after_hours_rank, upload_surge_articles
 
 
 def fixture(now):
@@ -50,6 +50,42 @@ class TestKoreanPopularity(unittest.TestCase):
         self.assertEqual(len(snapshot(fetch_rank("token", one), self.now)["items"]), 20)
         self.assertEqual(calls, [""])
         self.assertEqual(len(snapshot({"return_code":0,"item_inq_rank": full[:10]}, self.now)["items"]), 10)
+
+    def test_rank_error_reauth_is_bounded_and_does_not_log_raw_message(self):
+        failed = {"return_code": 3, "return_msg": "[1700: private message]"}
+        with self.assertRaises(RankUnavailable) as raised:
+            snapshot(failed, self.now)
+        exc = raised.exception
+        self.assertEqual(str(exc), "rank_unavailable")
+        self.assertEqual(exc.code, "3")
+        self.assertEqual(exc.detail_code, "1700")
+        self.assertTrue(rank_needs_reauth("ranking", exc, 100, float("-inf")))
+        self.assertFalse(rank_needs_reauth("ranking", exc, 399, 100))
+        self.assertTrue(rank_needs_reauth("ranking", exc, 400, 100))
+        self.assertTrue(rank_needs_reauth("ranking", RuntimeError("rank_http_401"), 400, 100))
+        self.assertFalse(rank_needs_reauth("ranking", ValueError("invalid_rank"), 400, 100))
+        self.assertFalse(rank_needs_reauth("storage", exc, 400, 100))
+        self.assertEqual(RankUnavailable({"return_code": "private"}).code, "unknown")
+
+    def test_live_loop_recovers_after_broker_rank_failure(self):
+        now = dt.datetime.now(KST)
+        issue = Mock(side_effect=["old-token", "new-token"])
+        rank = Mock(side_effect=[{"return_code": 3}, fixture(now)])
+        put = Mock()
+        with patch.dict("sys.modules", {"backend.providers.kiwoom_us_quotes":
+                                      SimpleNamespace(issue_access_token=issue)}), \
+             patch.dict("os.environ", {"KR_POPULAR_SURGE_ENABLED": "false"}), \
+             patch("backend.broadcast_kr_popular.market_open", return_value=True), \
+             patch("backend.broadcast_kr_popular.regular_session", return_value=True), \
+             patch("backend.broadcast_kr_popular.fetch_rank", rank), \
+             patch("backend.broadcast_kr_popular.upload_private_rank", put), \
+             patch("backend.broadcast_kr_popular.time.sleep", side_effect=[None, StopIteration]):
+            with self.assertRaises(StopIteration):
+                main()
+        self.assertEqual(issue.call_count, 2)
+        self.assertEqual([x.args[0] for x in rank.call_args_list], ["old-token", "new-token"])
+        self.assertEqual(put.call_count, 1)
+        self.assertEqual(len(put.call_args.args[0]["items"]), 20)
 
     def test_uploader_can_write_only_private_rank_object(self):
         endpoint = SimpleNamespace(ACCOUNT_ID="a"*32, BUCKET="gaemigtp-news-data",
