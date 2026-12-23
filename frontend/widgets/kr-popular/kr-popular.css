@@ -4,17 +4,16 @@
 .gtv.kr-popular #krPopularRows { list-style: none; margin: 0; overscroll-behavior: contain; }
 .gtv.kr-popular #krPopularRows[hidden] { display: none; }
 .gtv.kr-popular #krPopularRows > .market-stock-row {
-  cursor: default; grid-template-columns: 22px 20px minmax(0, 1fr);
+  cursor: default; grid-template-columns: 22px minmax(0, 1fr);
   padding-inline: 8px; column-gap: 6px; row-gap: 2px;
 }
 .gtv.kr-popular #krPopularRows > .market-stock-row::after { content: none; display: none; }
 .gtv.kr-popular #krPopularRows .market-stock-rank { text-align: left; }
 .gtv.kr-popular #krPopularRows .kr-popular__issue {
-  grid-column: 3 / -1; min-width: 0; max-width: none; text-align: left;
+  grid-column: 2 / -1; min-width: 0; max-width: none; text-align: left;
   white-space: normal; overflow: visible; overflow-wrap: anywhere; text-overflow: clip;
 }
 .gtv.kr-popular #krPopularRows .kr-popular__issue[hidden] { display: none; }
-.kr-popular .market-stock-logo { background: #d3d7de; }
 .kr-popular__headline {
   min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) max-content;
   align-items: center; column-gap: 8px;
@@ -47,7 +46,7 @@
 .kr-popular__message { color: var(--gtp-muted); font-size: 13px; padding-inline: 12px; }
 @container kr-popular (max-width: 315px) {
   .gtv.kr-popular #krPopularRows > .market-stock-row {
-    grid-template-columns: 20px 18px minmax(0, 1fr);
+    grid-template-columns: 20px minmax(0, 1fr);
     padding-inline: 6px; column-gap: 5px;
   }
   .kr-popular__headline { column-gap: 6px; }
