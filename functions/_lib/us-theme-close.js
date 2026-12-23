@@ -16,26 +16,37 @@ function validate(raw,now) {
   // US session must be the actual same US calendar day and already past the earliest market close.
   if(day!==raw.session_date||Number(ny.hour)<13)return null;
   const source='https://golong.si/market/'+day+'/';
-  if(raw.source_url!==source||!Array.isArray(raw.themes)||raw.themes.length!==3)return null;
-  const themes=[],seen=new Set();
-  for(const row of raw.themes) {
-    const name=clean(row.name,35),pct=row.change_pct;
-    if(!name||seen.has(name)||!Number.isFinite(pct)||Math.abs(pct)>1000||(themes.length&&pct>themes.at(-1).pct))return null;
-    seen.add(name);
-    const evidence=(Array.isArray(row.evidence)?row.evidence:[]).slice(0,3).map(e=>({title:clean(e?.title,180),url:url(e?.url)})).filter(e=>e.title&&e.url&&new URL(e.url).hostname!=='golong.si');
-    const reason=evidence.length?clean(row.reason,250):'';
-    themes.push({name,pct,reason,evidence:reason?evidence:[]});
+  if(raw.source_url!==source||!Array.isArray(raw.themes)||raw.themes.length!==1)return null;
+  const row=raw.themes[0],name=clean(row?.name,35),pct=row?.change_pct;
+  if(!name||!Number.isFinite(pct)||Math.abs(pct)>1000)return null;
+  const evidence=(Array.isArray(row.evidence)?row.evidence:[]).slice(0,4).map(e=>({title:clean(e?.title,180),url:url(e?.url)})).filter(e=>e.title&&e.url&&new URL(e.url).hostname!=='golong.si');
+  const reason=evidence.length?clean(row.reason,300):'';
+  // The cause phrase is separately researched; use it only with supported reason and evidence.
+  // Store the Korean phrase ending in 에/으로/로/따라, but never a duplicated theme or direction.
+  let cause=reason?clean(row.cause_keyword,48):'';
+  if(cause&&(!/(?:에|으로|로|따라)$/u.test(cause)||/테마|강세|약세|[%,;·]/u.test(cause)))cause='';
+  const number=v=>Math.abs(v).toFixed(2).replace(/0+$/,'').replace(/\.$/,'')+'%';
+  const move=pct>0?number(pct)+' 상승하며 테마 상승률 1위를 기록했다.':pct<0?number(pct)+' 하락했으나 테마 등락률 1위를 기록했다.':'보합으로 테마 등락률 1위를 기록했다.';
+  const memberRows=[],seen=new Set();
+  for(const m of (Array.isArray(row.members)?row.members:[]).slice(0,3)) {
+    const n=clean(m?.name,50),p=m?.change_pct,u=url(m?.source_url);
+    if(!n||seen.has(n)||!Number.isFinite(p)||Math.abs(p)>1000||!u)continue;
+    seen.add(n);memberRows.push({name:n,pct:p,url:u});
   }
-  const fmt=v=>(v>0?'+':'')+v.toFixed(2)+'%';
-  const rank=themes.map((t,i)=>(i+1)+'위 '+t.name+'('+fmt(t.pct)+')').join(', ');
-  const body=['미국 정규장 마감 기준 상승률 상위 테마는 '+rank+' 순이다.',
-    ...themes.filter(t=>t.reason).map(t=>t.reason)].join('\n\n');
-  const keyword='테마 '+themes.map(t=>t.name).join('·')+(themes.every(t=>t.pct>0)?' 강세':' 등락률 상위');
+  const endsWithBatchim=n=>/[가-힣]$/.test(n)&&(n.charCodeAt(n.length-1)-44032)%28!==0;
+  const topic=n=>n+(endsWithBatchim(n)?'은':'는');
+  const joinNames=ns=>ns.length<2?ns[0]:ns.slice(0,-1).join(', ')+(endsWithBatchim(ns.at(-2))?'과 ':'와 ')+ns.at(-1);
+  const memberText=!memberRows.length?'':memberRows.every(m=>m.pct>0)||memberRows.every(m=>m.pct<0)
+    ? '대표 종목인 '+topic(joinNames(memberRows.map(m=>m.name)))+(memberRows.length>1?' 각각 ':' ')+memberRows.map(m=>number(m.pct)).join(', ')+(memberRows[0].pct>0?' 상승했다.':' 하락했다.')
+    : memberRows.map(m=>topic(m.name)+' '+(m.pct===0?'보합으로 마감했다.':number(m.pct)+(m.pct>0?' 상승했다.':' 하락했다.'))).join(' ');
+  const body=['미국 증시에서 '+name+' 테마가 '+move,reason,memberText].filter(Boolean).join('\n\n');
+  const keyword=name+' 테마 '+(pct>0?(cause?cause+' ':'')+'강세':'등락률 1위');
   const articles=[{title:'골롱 미국장 마감 테마 순위',url:source}];
-  for(const t of themes)for(const e of t.evidence)if(!articles.some(a=>a.url===e.url))articles.push(e);
+  for(const e of reason?evidence:[])if(!articles.some(a=>a.url===e.url))articles.push(e);
+  for(const m of memberRows)if(!articles.some(a=>a.url===m.url))articles.push({title:m.name+' 마감 등락률',url:m.url});
   return {id:'macro:us-theme-close-'+day,source:'개미지티피',provider:'GoLong',category:'테마',article_format:'us_theme_close',
     title:body,body,summary:body,body_only:true,issues:[keyword],keyword,headline_keyword:keyword,
-    related_themes:themes.map(t=>t.name),tickers:[],markets:[],url:source,source_articles:articles,published_at:new Date(at).toISOString()};
+    related_themes:[name],tickers:[],markets:[],url:source,source_articles:articles,published_at:new Date(at).toISOString()};
 }
 export async function readUsThemeClose(env,now=Date.now()) {
   try{
