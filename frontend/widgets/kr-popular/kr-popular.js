@@ -105,10 +105,6 @@
         row.className = 'market-stock-row kr-popular__row';
         const name = label('market-stock-name','');
         const change = label('kr-popular__rate','');
-        const logo = label('market-stock-logo','');
-        logo.setAttribute('aria-hidden','true');
-        const mark = label('market-stock-logo-fallback','');
-        logo.append(mark);
         const content = document.createElement('div');
         content.className = 'market-stock-content market-stock-oneline';
         const quote = document.createElement('span');
@@ -120,15 +116,14 @@
         const issue = label('market-stock-issue kr-popular__issue','');
         const rank = label('market-stock-rank','');
         content.append(headline);
-        row.append(rank,logo,content,issue);
-        parts = {name,mark,change,quote,headline,issue,rank,sector:null};
+        row.append(rank,content,issue);
+        parts = {name,change,quote,headline,issue,rank,sector:null};
         rowParts.set(row,parts);
       }
       row.dataset.popularStock = identity;
-      const {name,mark,change,quote,headline,issue,rank} = parts;
+      const {name,change,quote,headline,issue,rank} = parts;
       setText(name,displayName);
       name.title = item.name;
-      setText(mark,[...displayName.trim()].slice(0,2).join(''));
       const rate = item.change_pct;
       const displayed = missing(rate) ? '—' : (rate > 0 ? '+' : '') + rate.toFixed(2) + '%';
       row.dataset.popularRate = displayed;
