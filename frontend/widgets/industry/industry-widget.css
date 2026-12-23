@@ -526,13 +526,13 @@
 /* The height grip is a separate control, not a portable-widget drag handle. */
 [data-industry-height-handle] { display: none; }
 @media (min-width: 1024px) {
-  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> .central-widget-card--kospi)
-  > .central-widget-card--industry:last-child [data-industry-widget-target]:has(> .industry-map-treemap)
+  :root[data-broadcast-market-layout] #mainContent:not(.gaemi-industry-fullscreen) #centralWidgetDockBody
+  > .central-widget-card--industry [data-industry-widget-target]:is(.industry-sector-domestic,:has(> .industry-map-treemap))
   > [data-industry-height-handle] {
     display: block;
     position: absolute;
     z-index: 4;
-    bottom: -16px;
+    bottom: 0;
     left: calc(50% - 32px);
     width: 64px;
     height: 16px;
@@ -550,7 +550,8 @@
     height: 4px;
     margin: 0 auto;
     border-radius: 4px;
-    background: var(--gtp-muted);
+    background: var(--gtp-muted,#b6b6b6);
+    box-shadow: 0 0 2px #111;
   }
   #marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector.industry-map-semi-readable .industry-map-stock {
     padding-inline: 2px !important;
@@ -607,3 +608,12 @@
 .kr-sector-group-head[data-direction="up"] :is(.kr-sector-group-name,.kr-sector-group-rate){color:#cbb067}
 .kr-sector-group-head[data-direction="down"] :is(.kr-sector-group-name,.kr-sector-group-rate){color:#7F9CD6}
 .kr-sector-group-head[data-direction="flat"] :is(.kr-sector-group-name,.kr-sector-group-rate){color:#b6b6b6}
+
+/* A domestic sector grid must also resize when the hidden US map is in its narrow row layout. */
+@media (min-width: 1024px) {
+  :root[data-broadcast-market-layout] #mainContent:not(.gaemi-industry-fullscreen) #centralWidgetDockBody
+  .industry-sector-domestic > #marketIndustryMap:not(.industry-map-treemap) {
+    height: var(--industry-domestic-height, auto) !important;
+    overflow: hidden;
+  }
+}
