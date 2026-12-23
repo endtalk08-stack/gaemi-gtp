@@ -102,6 +102,26 @@ def snapshot(data, now):
     return {"ok": True, "market": "us", "window": "1m", "rank_as_of": observed.isoformat(),
             "items": [rows[n] for n in range(1, 21)]}
 
+AUTH_RECOVERY_CODES = frozenset({"8005", "8031", "8103"})
+AUTH_RECOVERY_COOLDOWN_SECONDS = 300
+
+def rejected_code(data):
+    """Keep only a bounded numeric code, never log the vendor message."""
+    code = str(data.get("return_code", "")).strip()
+    detail = re.search(r"\[(\d{3,5}):|CODE=(\d{3,5})", str(data.get("return_msg", "")))
+    if detail:
+        code = detail.group(1) or detail.group(2)
+    return code if re.fullmatch(r"-?\d{1,6}", code) else "unknown"
+
+def should_recover_auth(reason, started, retry_after):
+    if started < retry_after:
+        return False
+    # HTTP401 and known official expiry codes. On a generic 3 without a
+    # detailed code, recover once with cooldown; do not loop on invalid keys.
+    return reason == "us_popular_http_401" or reason in {
+        "us_popular_rejected_" + code for code in AUTH_RECOVERY_CODES | {"3"}
+    }
+
 def fetch_page(token, cursor=""):
     import requests
     from backend.providers.kiwoom_us_quotes import wait_for_us_read_slot
@@ -119,7 +139,7 @@ def fetch_page(token, cursor=""):
         raise ValueError("rank_unavailable")
     code = str(data.get("return_code", ""))
     if code not in ("0", "0000"):
-        raise RuntimeError("us_popular_rejected_" + (code if re.fullmatch(r"-?\d{1,6}", code) else "unknown"))
+        raise RuntimeError("us_popular_rejected_" + rejected_code(data))
     key = resp.headers.get("next-key", "") if resp.headers.get("cont-yn", "").upper() == "Y" else ""
     return data, key
 
@@ -181,6 +201,7 @@ def upload_snapshot(data, *, uploader=None, put=None):
 def main():
     from backend.providers.kiwoom_us_quotes import issue_access_token
     token, token_until, last, last_error = None, 0, None, None
+    auth_retry_after = 0
     while True:
         started = time.monotonic()
         now = dt.datetime.now(KST)
@@ -207,8 +228,10 @@ def main():
             msg = str(exc)
             if not re.fullmatch(r"us_popular_(?:http|rejected)_[0-9a-z-]+|missing_rank_time|stale_rank_time|rank_unavailable|incomplete_us_top20|invalid_rank_identity|r2_http_\d{3}", msg):
                 msg = type(exc).__name__
-            if msg == "us_popular_http_401":
+            if should_recover_auth(msg, started, auth_retry_after):
                 token = None
+                auth_retry_after = started + AUTH_RECOVERY_COOLDOWN_SECONDS
+                print("US_POPULAR_AUTH_RECOVERY=scheduled_next_tick", flush=True)
             if msg != last_error:
                 fields = {k: str(raw.get(k,""))[:20] for k in ("base_date","base_time")
                           if re.fullmatch(r"[\d:/-]{1,20}", str(raw.get(k,"")))}

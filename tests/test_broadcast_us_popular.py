@@ -1,6 +1,6 @@
 import datetime as dt
 import unittest
-from backend.broadcast_us_popular import KST, market_open, snapshot, fetch_rank
+from backend.broadcast_us_popular import KST, market_open, snapshot, fetch_rank, rejected_code, should_recover_auth
 
 NOW = dt.datetime(2026, 12, 23, 4, 30, 30, tzinfo=KST)
 def raw():
@@ -10,6 +10,17 @@ def raw():
                             "curr_pric":"000012.50", "sign_for_gjga":"5", "diff_rate_for_gjga":"1.25",
                             "diff_rate_for_prev":"99.00"} for i in range(1,21)]}
 class USPopularityTest(unittest.TestCase):
+    def test_auth_recovery_safe_code(self):
+        self.assertEqual(rejected_code({"return_code":3, "return_msg":"인증 실패[8005:Token invalid]"}),"8005")
+        self.assertEqual(rejected_code({"return_code":3, "return_msg":"CODE=8031"}),"8031")
+        self.assertEqual(rejected_code({"return_code":3, "return_msg":"인증 실패"}),"3")
+        self.assertEqual(rejected_code({"return_code":3, "return_msg":"[8001:invalid key]"}),"8001")
+        self.assertTrue(should_recover_auth("us_popular_rejected_3",100,0))
+        self.assertTrue(should_recover_auth("us_popular_rejected_8005",100,0))
+        self.assertTrue(should_recover_auth("us_popular_http_401",100,0))
+        self.assertFalse(should_recover_auth("us_popular_rejected_8005",100,399))
+        self.assertFalse(should_recover_auth("us_popular_rejected_8001",100,0))
+        self.assertFalse(should_recover_auth("us_popular_rejected_1700",100,0))
     def test_hours(self):
         def t(day,hour,minute=0): return dt.datetime(2026,12,day,hour,minute,tzinfo=KST)
         self.assertTrue(market_open(t(22,20)))
