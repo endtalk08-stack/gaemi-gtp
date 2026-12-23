@@ -11,7 +11,7 @@ const req=()=>new Request('https://gaemigtp-main.pages.dev/broadcast-data/popula
 test('US route is private, keeps source ranks and ETF price',async()=>{
  const denied=await serveUnitedStatesPopularity({request:req(),env:{DATA_R2:{get(){assert.fail('private read')}}}},async()=>false,now);
  assert.equal(denied.status,403);
- const env={DATA_R2:{get:async key=>{assert.equal(key,'private/broadcast-popular/us.json');return {size:3000,json:async()=>snapshot};}}};
+ const env={DATA_R2:{get:async key=>{if(key==='private/broadcast-popular/us-stock-profiles.json') return null;assert.equal(key,'private/broadcast-popular/us.json');return {size:3000,json:async()=>snapshot};}}};
  const res=await serveUnitedStatesPopularity({request:req(),env},async()=>true,now);
  assert.equal(res.status,200);const out=await res.json();
  assert.equal(out.items.length,20);assert.equal(out.items[2].symbol,'TQQQ');assert.equal(out.items[2].rank,3);
@@ -94,4 +94,23 @@ test('current US popularity snapshot has verified sector labels for six new comp
  const later=await(await serveUnitedStatesPopularity({request:req(),env:nextEnv},async()=>true,now)).json();
  assert.equal(later.items[19].sector,'기계·산업장비');
  assert.ok(later.items.every(x=>x.sector));
+});
+
+test('missing US sector reads newly researched profile and keeps source rank and actual quote',async()=>{
+ const actual={...snapshot,items:items.map((r,i)=>i===0?{...r,symbol:'GPRO',name:'고프로'}:i===1?{...r,symbol:'EHGO',name:'이샬고 인터내셔널'}:i===3?{...r,symbol:'AAPL',name:'애플'}:r)};
+ const profile={version:1,items:{
+   GPRO:{name_ko:'고프로',intro:'카메라를 개발하고 판매하는 기업이다.',source_url:'https://example.com/gpro',taxonomy_version:'0.1.0-review',sector_id:'electronics',sector_label:'전자부품·디스플레이'},
+   EHGO:{name_ko:'이샬고 인터내셔널',intro:'사무기기 판매와 임대 서비스를 제공한다.',source_url:'https://example.com/ehgo',taxonomy_version:'0.1.0-review',sector_id:'business_services',sector_label:'기업·교육 서비스'},
+   AAPL:{name_ko:'wrong',intro:'test',source_url:'https://example.com',taxonomy_version:'0.1.0-review',sector_id:'software',sector_label:'AI·소프트웨어'},
+   TEST5:{name_ko:'bad',intro:'bad',source_url:'https://example.com',taxonomy_version:'0.1.0-review',sector_id:'electronics',sector_label:'잘못된 이름'}
+ }};
+ const calls=[];
+ const env={DATA_R2:{get:async key=>{calls.push(key);return {size:3000,json:async()=>key.endsWith('us.json')?actual:profile};}}};
+ const data=await(await serveUnitedStatesPopularity({request:req(),env},async()=>true,now)).json();
+ assert.equal(data.items[0].sector,'전자부품·디스플레이');
+ assert.equal(data.items[1].sector,'기업·교육 서비스');
+ assert.equal(data.items[3].sector,'전자부품·디스플레이');
+ assert.equal(data.items[4].sector,undefined);
+ assert.deepEqual(data.items.map(x=>[x.rank,x.price,x.change_pct]),actual.items.map(x=>[x.rank,x.price,x.change_pct]));
+ assert.deepEqual(calls,['private/broadcast-popular/us.json','private/broadcast-popular/us-stock-profiles.json']);
 });

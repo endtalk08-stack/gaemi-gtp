@@ -1,6 +1,7 @@
 // Generated from backend/data/stock_sector_theme.json by scripts/build_stock_taxonomy_js.py.
 // Do not edit by hand: change the table and run the script.
 export const STOCK_TAXONOMY_VERSION = "0.1.0-review";
+export const STOCK_SECTOR_LABELS = {"semiconductor": "반도체", "software": "AI·소프트웨어", "datacenter": "데이터센터", "electronics": "전자부품·디스플레이", "network": "통신·네트워크", "security": "사이버보안", "internet": "인터넷·플랫폼", "automotive": "자동차·모빌리티", "battery": "2차전지", "robotics": "로봇·자동화", "machinery": "기계·산업장비", "construction": "건설·인프라", "shipbuilding": "조선·해양", "aerospace": "우주·항공", "defense": "방위산업", "power": "전력·전기설비", "nuclear": "원자력", "oil_gas": "석유·가스", "renewables": "신재생에너지·수소", "metals": "철강·금속·광물", "chemicals": "화학·첨단소재", "environment": "환경·자원순환", "biopharma": "제약·바이오", "healthcare": "헬스케어·의료기기", "finance": "금융·핀테크", "digital_assets": "디지털자산·블록체인", "food_agri": "식품·농축수산", "consumer": "생활소비재", "retail": "유통·커머스", "travel": "여행·레저", "media": "콘텐츠·미디어", "transport": "운송·물류", "real_estate": "부동산", "business_services": "기업·교육 서비스"};
 export const STOCK_TAXONOMY = {
   "AAPL": {"s": ["electronics", "전자부품·디스플레이"], "t": [["smartphone", "스마트폰"], ["wearable", "웨어러블"]]},
   "ABBV": {"s": ["biopharma", "제약·바이오"], "t": [["oncology", "항암제"]]},
