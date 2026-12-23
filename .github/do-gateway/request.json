@@ -1,1 +1,1 @@
-{"operation":"restart","unit":"gaemigtp-kr-sector-probe.service"}
+{"operation":"logs","unit":"gaemigtp-kr-sector-probe.service","lines":8}
