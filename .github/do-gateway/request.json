@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/restore_kr_sector_close_20261224.py","request_id":"kr-close-recovery-v2-20261224","timeout":60}
+{"operation":"restart","unit":"gaemigtp-kiwoom-us-top20-https.service"}
