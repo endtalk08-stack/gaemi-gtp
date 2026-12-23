@@ -486,15 +486,15 @@ test('verified Korean listings share calendar and 07:10 news feeds without dupli
  } finally{Date.now=oldNow;}
 });
 
-test('GoLong close bulletin projects one dated attributed theme article and preserves existing feed',async()=>{
+test('GoLong close bulletin projects one top theme with a sourced cause caption and preserves existing feed',async()=>{
  const {onRequestGet:macro}=await import('../functions/news/macro/us.js');
  const {readUsThemeClose}=await import('../functions/_lib/us-theme-close.js');
  const at='2026-12-22T16:35:00-05:00',now=Date.parse(at);
  const row={status:'confirmed',session_date:'2026-12-22',published_at:at,source_url:'https://golong.si/market/2026-12-22/',themes:[
-  {name:'희토류',change_pct:6.78,reason:'공급망 재편 보도가 희토류주 투자심리를 자극했다.',evidence:[{title:'테스트 출처',url:'https://example.com/news'}]},
-  {name:'셰일오일',change_pct:1.96,reason:'검증되지 않은 원인'},
-  {name:'천연가스',change_pct:1.62}]};
- const data={ok:true,version:1,items:[row,row,{...row,session_date:'2026-12-21'},{...row,source_url:'https://example.com/market'}]};
+ {name:'희토류',change_pct:6.78,cause_keyword:'공급망 재편 기대감에',reason:'미중 무역 갈등에 따른 희토류 공급망 재편 기대감이 상승 재료가 됐다.',evidence:[{title:'테스트 출처',url:'https://example.com/news'}],members:[
+ {name:'MP머티리얼즈',change_pct:13.95,source_url:'https://golong.si/market/2026-12-22/'},
+ {name:'USA레어어스',change_pct:7.31,source_url:'https://golong.si/market/2026-12-22/'}]}]};
+ const data={ok:true,version:1,items:[row,row,{...row,session_date:'2026-12-21'},{...row,source_url:'https://example.com/market'},{...row,themes:[...row.themes,{name:'셰일오일',change_pct:1.96}]}]};
  const env={DATA_R2:{get:async key=>{
   const v=key==='news/stocks/us/GOLONG_THEME_CLOSE.json'?data:key.endsWith('/MACROFEED.json')?{ok:true,items:[{id:'0123456789abcdef',title:'기존 기사',source:'연준',category:'연준',url:'https://federalreserve.gov/foo',published_at:at}]}:null;
   return v?{size:1200,json:async()=>v}:null;
@@ -502,10 +502,11 @@ test('GoLong close bulletin projects one dated attributed theme article and pres
  const before=Date.now;Date.now=()=>now;
  try{
   const article=(await readUsThemeClose(env,now))[0];
-  assert.deepEqual(article.related_themes,['희토류','셰일오일','천연가스']);
-  assert.equal(article.keyword,'테마 희토류·셰일오일·천연가스 강세');
-  assert.match(article.body,/1위 희토류\(\+6.78%\), 2위 셰일오일\(\+1.96%\), 3위 천연가스\(\+1.62%\)/);
-  assert.doesNotMatch(article.body,/검증되지 않은 원인|골롱의 테마 구성종목|중앙값|출처/);
+  assert.deepEqual(article.related_themes,['희토류']);
+  assert.equal(article.keyword,'희토류 테마 공급망 재편 기대감에 강세');
+  assert.match(article.body,/희토류 테마가 6.78% 상승하며 테마 상승률 1위를 기록했다/);
+  assert.match(article.body,/MP머티리얼즈와 USA레어어스는 각각 13.95%, 7.31% 상승했다/);
+  assert.doesNotMatch(article.body,/셰일오일|골롱의 테마 구성종목|중앙값|출처/);
   assert.equal(article.source_articles.length,2);
   assert.deepEqual(await readUsThemeClose(env,now-1),[]);
   assert.deepEqual(await readUsThemeClose(env,now+86400000),[]);
@@ -513,5 +514,12 @@ test('GoLong close bulletin projects one dated attributed theme article and pres
   assert.equal(rows.filter(v=>v.article_format==='us_theme_close').length,1);
   assert.equal(rows.find(v=>v.article_format==='us_theme_close').category,'테마');
   assert.ok(rows.some(v=>v.title==='기존 기사'));
+  // A valid but unsupported reason/cause must never become a causal headline.
+  data.items=[{...row,themes:[{...row.themes[0],evidence:[]}]}];
+  const noEvidence=(await readUsThemeClose(env,now))[0];
+  assert.equal(noEvidence.keyword,'희토류 테마 강세');
+  assert.doesNotMatch(noEvidence.body,/공급망 재편/);
+  data.items=[{...row,themes:[{...row.themes[0],change_pct:-1}]}];
+  assert.equal((await readUsThemeClose(env,now))[0].keyword,'희토류 테마 등락률 1위');
  } finally {Date.now=before;}
 });
