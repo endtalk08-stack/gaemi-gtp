@@ -15,6 +15,8 @@
   // Restore only the widget placement; start folded on each page load.
   let folded = !preview;
   let more = false;
+  const rowParts = new WeakMap();
+  const setText = (node,text) => { if (node.textContent !== text) node.textContent = text; };
   const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => sync()) : null;
   function label(cls, str) {
     const node = document.createElement('span');
@@ -57,7 +59,7 @@
       issue.hidden = !issue.textContent;
     });
   }
-  function paint(data, error) {
+  function paint(data, error, animateUpdates = true) {
     if (!active?.isConnected) return;
     const out = active.querySelector('.kr-popular__rows');
     if (!out) return;
@@ -68,8 +70,9 @@
     });
     // Both broadcast markets: display the ten highest signed changes within the original 20.
     const previous = new Map();
-    const animate = out.dataset.popularMarket === market &&
-      !folded && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const sameMarket = out.dataset.popularMarket === market;
+    const animate = animateUpdates && sameMarket && !folded && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const existing = new Map(sameMarket ? Array.from(out.children).map(row=>[row.dataset.popularStock,row]) : []);
     const scrollTop = out.scrollTop;
     if (animate) {
       for (const [index,node] of Array.from(out.children).entries()) {
@@ -77,7 +80,7 @@
         if (node.dataset.popularStock && Number.isFinite(y)) previous.set(node.dataset.popularStock, {y,index,rate:node.dataset.popularRate});
       }
     }
-    out.replaceChildren();
+    if (!sameMarket) out.replaceChildren();
     out.dataset.popularMarket = market;
     const used = new Set();
     const allRows = (Array.isArray(data?.items) ? data.items : []).filter(
@@ -97,84 +100,120 @@
       moreButton.setAttribute('aria-expanded',String(more));
     }
     const approved = approvalKeywords();
+    const ordered = [];
     for (const [index,item] of rows.entries()) {
-      const row = document.createElement('li');
-      row.className = 'market-stock-row kr-popular__row';
-      row.dataset.popularStock = market === 'us' ? (item.symbol || item.name) : item.name;
+      const identity = market === 'us' ? (item.symbol || item.name) : item.name;
       const displayName = market === 'us' ? (item.display_name || window.GaemiGTPTradingValueNames?.nameFor?.(item.symbol) || item.name) : item.name;
-      const name = label('market-stock-name', displayName);
+      let row = existing.get(identity), parts = row && rowParts.get(row);
+      if (!parts) {
+        row = document.createElement('li');
+        row.className = 'market-stock-row kr-popular__row';
+        const name = label('market-stock-name','');
+        const change = label('kr-popular__rate','');
+        const logo = label('market-stock-logo','');
+        logo.setAttribute('aria-hidden','true');
+        const mark = label('market-stock-logo-fallback','');
+        logo.append(mark);
+        const content = document.createElement('div');
+        content.className = 'market-stock-content market-stock-oneline';
+        const quote = document.createElement('span');
+        quote.className = 'kr-popular__quote kr-popular__quote--rate';
+        quote.append(change);
+        const headline = document.createElement('span');
+        headline.className = 'kr-popular__headline';
+        headline.append(name,quote);
+        const issue = label('market-stock-issue kr-popular__issue','');
+        const rank = label('market-stock-rank','');
+        content.append(headline);
+        row.append(rank,logo,content,issue);
+        parts = {name,mark,change,quote,headline,issue,rank,sector:null};
+        rowParts.set(row,parts);
+      }
+      row.dataset.popularStock = identity;
+      const {name,mark,change,quote,headline,issue,rank} = parts;
+      setText(name,displayName);
       name.title = item.name;
+      setText(mark,[...displayName.trim()].slice(0,2).join(''));
       const rate = item.change_pct;
       const displayed = missing(rate) ? '—' : (rate > 0 ? '+' : '') + rate.toFixed(2) + '%';
       row.dataset.popularRate = displayed;
-      const change = label('kr-popular__rate', displayed);
+      setText(change,displayed);
       change.dataset.direction = missing(rate) ? 'none' : rate > 0 ? 'up' : rate < 0 ? 'down' : 'flat';
-      const logo = label('market-stock-logo', '');
-      logo.setAttribute('aria-hidden', 'true');
-      logo.append(label('market-stock-logo-fallback', [...displayName.trim()].slice(0, 2).join('')));
-      const content = document.createElement('div');
-      content.className = 'market-stock-content market-stock-oneline';
-      const quote = document.createElement('span');
-      quote.className = 'kr-popular__quote kr-popular__quote--rate';
-      quote.append(change);
-      const headline = document.createElement('span');
-      headline.className = 'kr-popular__headline';
-      headline.append(name);
-      if (typeof item.sector === 'string' && item.sector.trim()) {
-        const sector = label('kr-popular__sector', item.sector.trim());
-        sector.dataset.direction = change.dataset.direction;
-        sector.title = sector.textContent;
-        headline.className += ' kr-popular__headline--sector';
-        headline.append(sector);
+      const sectorName = typeof item.sector === 'string' ? item.sector.trim() : '';
+      if (sectorName) {
+        if (!parts.sector) {
+          parts.sector = label('kr-popular__sector','');
+          // Insert only if the underlying classification is newly available.
+          if (typeof headline.insertBefore === 'function') headline.insertBefore(parts.sector,quote);
+          else { headline.replaceChildren(); headline.append(name,parts.sector,quote); }
+        }
+        setText(parts.sector,sectorName);
+        parts.sector.title = sectorName;
+        parts.sector.dataset.direction = change.dataset.direction;
+        headline.className = 'kr-popular__headline kr-popular__headline--sector';
+      } else {
+        if (parts.sector) { parts.sector.remove(); parts.sector = null; }
+        headline.className = 'kr-popular__headline';
       }
-      headline.append(quote);
-      const issue = label('market-stock-issue kr-popular__issue', preview && market === 'kr' && item.rank === 1 ? '예시 · 반도체 설비 투자 확대와 차세대 메모리 생산 계획 발표, 주요 협력사 공급 일정과 신규 생산라인 가동 시점도 함께 공개' : (approved.get(exactName(item.name)) || ''));
+      let issueText = preview && market === 'kr' && item.rank === 1 ? '예시 · 반도체 설비 투자 확대와 차세대 메모리 생산 계획 발표, 주요 협력사 공급 일정과 신규 생산라인 가동 시점도 함께 공개' : (approved.get(exactName(item.name)) || '');
       if (!preview && market === 'us') {
         issue.dataset.usPopularKeywordSymbol = item.symbol || '';
-        issue.textContent = usKeyword(item.symbol);
+        issueText = usKeyword(item.symbol);
       } else {
         issue.dataset.krPopularKeywordStock = exactName(item.name);
       }
-      issue.title = issue.textContent;
-      issue.hidden = !issue.textContent;
-      content.append(headline);
+      setText(issue,issueText);
+      issue.title = issueText;
+      issue.hidden = !issueText;
       const displayedRank = index + 1;
-      row.append(label('market-stock-rank', String(displayedRank).padStart(2, '0')), logo, content, issue);
-      out.append(row);
+      setText(rank,String(displayedRank).padStart(2,'0'));
+      ordered.push(row);
+    }
+    // Do not clear and rebuild the visible list on every quote refresh.
+    // Preserve existing elements and move only nodes whose sorted position changed.
+    const keep = new Set(ordered);
+    for (const old of Array.from(out.children)) {
+      if (!keep.has(old)) {
+        if (typeof old.remove === 'function') old.remove();
+        else if (typeof out.removeChild === 'function') out.removeChild(old);
+      }
+    }
+    for(const [index,row] of ordered.entries()) {
+      if(out.children[index]===row) continue;
+      if(out.children[index] && typeof out.insertBefore==='function') out.insertBefore(row,out.children[index]);
+      else out.append(row);
     }
     if (animate && Number.isFinite(scrollTop)) out.scrollTop = scrollTop;
     if (previous.size) {
-      const neutral = {backgroundColor:'transparent',boxShadow:'inset 0 0 0 transparent'};
-      const accent = up => ({
-        backgroundColor:up?'rgba(203,176,103,.24)':'rgba(127,156,214,.24)',
-        boxShadow:'inset 4px 0 0 '+(up?'#cbb067':'#7F9CD6')
-      });
-      for (const [index,row] of Array.from(out.children).entries()) {
-        if (typeof row.animate !== 'function') continue;
-        const old = previous.get(row.dataset.popularStock);
-        const newY = row.getBoundingClientRect().top;
-        if (old && Number.isFinite(newY)) {
-          const delta = old.y - newY;
-          if (old.index !== index && Math.abs(delta) > 1) {
-            const flash = accent(index < old.index);
-            row.animate([
-              {transform:`translateY(${delta}px)`,...flash,zIndex:2},
-              {transform:'translateY(0)',...flash,zIndex:2,offset:.72},
-              {transform:'translateY(0)',...neutral,zIndex:0}
-            ],{duration:1250,easing:'cubic-bezier(.2,.65,.3,1)'});
-          } else if (old.rate !== row.dataset.popularRate) {
-            const prior=parseFloat(old.rate),next=parseFloat(row.dataset.popularRate);
-            if(Number.isFinite(prior)&&Number.isFinite(next)) {
-              const flash=accent(next>prior);
-              row.animate([{...flash},{...flash,offset:.5},neutral],{duration:1000,easing:'ease-out'});
-            }
-          }
-        } else if (!old) {
-          const flash=accent(true);
-          row.animate([{opacity:0,transform:'translateX(25px)',...flash},
-            {opacity:1,transform:'translateX(0)',...flash,offset:.7},{opacity:1,transform:'translateX(0)',...neutral}],
-            {duration:1150,easing:'ease-out'});
-        }
+      const moves=[], entrants=[];
+      for(const [index,row] of ordered.entries()) {
+        if(typeof row.animate!=='function') continue;
+        const old=previous.get(row.dataset.popularStock);
+        if(!old) { entrants.push({row,index}); continue; }
+        const delta=old.y-row.getBoundingClientRect().top;
+        const prior=parseFloat(old.rate),next=parseFloat(row.dataset.popularRate);
+        if(old.index!==index && Math.abs(delta)>1) moves.push({row,index,old,delta,priceChange:Number.isFinite(prior)&&Number.isFinite(next)?Math.abs(next-prior):0});
+      }
+      // A single unmistakable move: favor the stock whose own rate changed;
+      // a new entrant gets the animation if the others merely shift to make room.
+      const changed=moves.filter(m=>m.priceChange>0).sort((a,b)=>Math.abs(b.old.index-b.index)-Math.abs(a.old.index-a.index)||b.priceChange-a.priceChange||a.index-b.index);
+      const fallback=moves.sort((a,b)=>Math.abs(b.old.index-b.index)-Math.abs(a.old.index-a.index)||a.index-b.index);
+      const focus=changed[0] || (!entrants.length ? fallback[0] : null);
+      const neutral={backgroundColor:'transparent',boxShadow:'inset 0 0 0 transparent',zIndex:0};
+      const accent=up=>({backgroundColor:up?'#50432b':'#2e3955',boxShadow:'inset 4px 0 0 '+(up?'#cbb067':'#7F9CD6'),zIndex:5});
+      if(focus) {
+        const flash=accent(focus.index<focus.old.index);
+        focus.row.animate([
+          {transform:`translateY(${focus.delta}px)`,...flash,offset:0},
+          {transform:`translateY(${focus.delta}px)`,...flash,offset:.14},
+          {transform:'translateY(0)',...flash,offset:.74},
+          {transform:'translateY(0)',...neutral,offset:1}
+        ],{duration:1900,easing:'ease-in-out'});
+      } else if(entrants.length) {
+        const row=entrants[0].row,flash=accent(true);
+        row.animate([{opacity:0,transform:'translateX(28px)',...flash},
+          {opacity:1,transform:'translateX(0)',...flash,offset:.7},{opacity:1,transform:'translateX(0)',...neutral}],
+          {duration:1600,easing:'ease-out'});
       }
     }
     let notice = '';
@@ -257,7 +296,7 @@
       active.querySelector('[data-kr-popular-more]').addEventListener('click',()=>{
         if (folded) return;
         more = !more;
-        paint(last,false);
+        paint(last,false,false);
       });
       active.querySelector('[data-kr-popular-market-toggle]').addEventListener('click', event => {
         showMarketMenu(event.currentTarget.getAttribute('aria-expanded') !== 'true');
