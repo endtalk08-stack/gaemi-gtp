@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/us_popular_close.py","target":"backend/us_popular_close.py"}
+{"operation":"run","path":"ops/do-gateway/verify_popular_features_20261224.py","request_id":"popular-feature-offline-verify-20261224","timeout":90}
