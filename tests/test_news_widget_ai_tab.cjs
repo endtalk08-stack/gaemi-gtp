@@ -2423,7 +2423,7 @@ test('Alpaca captions keep verified company names even when a brand equals its t
 });
 
 
-test('broadcast dropdown starts at 재방송 and pressing play reads a recent article without selecting a mode', async (t) => {
+test('broadcast dropdown starts at 생방송 and pressing play only reads newly arriving news', async (t) => {
   const { root, w } = await widget(t, snapshot, 'broadcast');
   const calls = [];
   const originalFetch = w.fetch;
@@ -2435,7 +2435,7 @@ test('broadcast dropdown starts at 재방송 and pressing play reads a recent ar
     }
     return originalFetch(url, options);
   };
-  w.URL.createObjectURL = () => 'blob:repeat-default';
+  w.URL.createObjectURL = () => 'blob:live-default';
   w.URL.revokeObjectURL = () => {};
   w.Audio = class {
     constructor(src) {this.src=src;this.listeners={};}
@@ -2452,13 +2452,18 @@ test('broadcast dropdown starts at 재방송 and pressing play reads a recent ar
   root.querySelector('[data-gnw-cat="전체"]').click();
   root.querySelector('[data-gnw-settings-toggle]').click();
   const mode = root.querySelector('[data-gnw-mode]');
-  assert.deepEqual([...mode.options].map(o=>[o.value,o.textContent]),[['repeat','재방송'],['live','생방송']]);
-  assert.equal(mode.value,'repeat');
+  assert.deepEqual([...mode.options].map(o=>[o.value,o.textContent]),[['live','생방송'],['repeat','재방송']]);
+  assert.equal(mode.value,'live');
   root.querySelector('[data-gnw-broadcast]').click();
+  await new Promise(resolve=>setTimeout(resolve,150));
+  assert.equal(calls.length,0,'old news is silent on live start');
+  const prev=w.GaemiGTPUsMacroNews.newsItems();
+  w.GaemiGTPUsMacroNews.newsItems=()=>[article('new-live','신규 생방송 기사',0),...prev];
+  w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai',{detail:null}));
   for (let i=0;i<40 && calls.length===0;i++) await new Promise(resolve=>setTimeout(resolve,25));
-  assert.equal(calls.length,1,'a recent existing article starts playing immediately in repeat mode');
-  assert.match(calls[0],/최근 재방송 기사/);
-  assert.ok(!calls.some(s=>s.includes('오래된 제외 기사')));
+  assert.equal(calls.length,1,'a newly arriving article is spoken immediately in live mode');
+  assert.match(calls[0],/신규 생방송 기사/);
+  assert.ok(!calls.some(s=>s.includes('최근 재방송 기사')||s.includes('오래된 제외 기사')));
   root.querySelector('[data-gnw-broadcast]').click();
 });
 
