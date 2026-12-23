@@ -814,12 +814,7 @@
         consumer_discretionary: 'XLY', communication_services: 'XLC',
         industrials: 'XLI', consumer_staples: 'XLP', energy: 'XLE',
         utilities: 'XLU', real_estate: 'XLRE', materials: 'XLB',
-        theme_semiconductors: 'SOXX', theme_bitcoin: 'IBIT',
-        broadcast_electronics: 'XLK', broadcast_software: 'IGV',
-        broadcast_security: 'CIBR', broadcast_network: 'IYZ',
-        broadcast_internet: 'FDN', broadcast_aerospace: 'UFO',
-        broadcast_retail: 'XRT', broadcast_automotive: 'DRIV',
-        broadcast_travel: 'AWAY', broadcast_oil_gas: 'XLE', broadcast_power: 'VOLT'
+        theme_semiconductors: 'SOXX', theme_bitcoin: 'IBIT'
       };
       list.classList?.add?.('industry-map-list');
       list.replaceChildren();
@@ -917,9 +912,9 @@
           heading.title = etf + ' 대표 ETF 등락률. 공식 업종지수 아님.'
             + (sectorHeaderMode() === 'close' ? (headerQuote ? ' ' + headerQuote.session_date + ' 정규장 마감.' : ' 정규장 마감 데이터 확인 중.')
               : (headerQuote?.no_trade ? ' 현재 세션 거래 없음(직전 정규장 종가).' : ' 정규장 실시간.'))
-            + (sector.key === 'broadcast_electronics' ? ' 정보기술 전체 ETF를 대리 지표로 사용.' : '');
+           ;
         }
-        if (etf && !sector.key.startsWith('broadcast_')) {
+        if (etf) {
           const etfMark = industryTickerMark(etf);
           etfMark.classList.add('industry-map-sector-logo');
           heading.append(etfMark);
@@ -982,57 +977,6 @@
         const cap = Number(stock?.market_cap_usd);
         return Number.isFinite(cap) && cap > 0 ? cap : 0;
       };
-      // Approved broadcast-only layout: subdivide four mixed outer blocks, not the map
-      // itself. Other six blocks, original caps, roster and subscriptions are unchanged.
-      // [sector id, existing common label, existing tickers, left/top/right/bottom fractions]
-      const broadcastSubgroups = {
-        information_technology: [
-          ['electronics', '전자부품·디스플레이', ['AAPL'], [0, 0, .35, 1]],
-          ['software', 'AI·소프트웨어', ['MSFT','ANT','PLTR','ORCL'], [.35, 0, .78, 1]],
-          ['security', '사이버보안', ['PANW','CRWD'], [.78, 0, 1, .62]],
-          ['network', '통신·네트워크', ['CSCO'], [.78, .62, 1, 1]],
-        ],
-        communication_services: [
-          ['internet', '인터넷·플랫폼', ['GOOGL','META','APP'], [0, 0, 1, .63]],
-          ['aerospace', '우주·항공', ['SPCX'], [0, .63, 1, 1]],
-        ],
-        consumer_discretionary: [
-          ['retail', '유통·커머스', ['AMZN','HD'], [0, 0, 1, .60]],
-          ['automotive', '자동차·모빌리티', ['TSLA'], [0, .60, .72, 1]],
-          ['travel', '여행·레저', ['BKNG'], [.72, .60, 1, 1]],
-        ],
-        energy: [
-          ['oil_gas', '석유·가스', ['XOM','CVX','LNG'], [0, 0, .57, 1]],
-          ['power', '전력·전기설비', ['GEV'], [.57, 0, 1, 1]],
-        ],
-      };
-      const splitBroadcastSector = (sector, ranked, left, top, blockW, blockH, referenceH) => {
-        const plan = broadcastSubgroups[sector.key];
-        if (!plan) return null;
-        const entries = plan.map(([key, name, symbols, fractions]) => {
-          const [x0,y0,x1,y1] = fractions;
-          const startX = Math.round(blockW*x0), startY = Math.round(blockH*y0);
-          const endX = Math.round(blockW*x1), endY = Math.round(blockH*y1);
-          const piece = {
-            sector: {key: 'broadcast_' + key, name},
-            ranked: ranked.filter(stock => symbols.includes(canonicalCompanyTicker(stock.symbol))),
-            left: left + startX, top: top + startY,
-            width: endX-startX-(x1 < 1 ? 2 : 0),
-            height: endY-startY-(y1 < 1 ? 2 : 0),
-            referenceH: Math.round(referenceH*(y1-y0))-(y1 < 1 ? 2 : 0),
-            parentKey: sector.key
-          };
-          // Use the approved representative ETF; never substitute a constituent return.
-          piece.pct = sectorPctFor(piece.sector);
-          piece.headTwoLines = (treemapTextEm(name) + treemapTextEm('+999.99%')) * 11 + 14 > piece.width;
-          return piece;
-        });
-        // Shrink back to the original sector if the subgroup is too narrow/short
-        // or the cap roster is incomplete; no stock loss and no overlapping boxes.
-        if (entries.some(e => !e.ranked.length || e.width < 62 || e.height < (e.headTwoLines ? 48 : 40))
-          || entries.reduce((n,e)=>n+e.ranked.length,0) !== ranked.length) return null;
-        return entries;
-      };
       industryTreemapHasData = orderedRows.reduce((n, row) => n + row.stocks.filter(capOf).length, 0) >= TREEMAP_MIN_CAPS;
       const size = industryTreemapSize(list);
       const renderTreemap = () => {
@@ -1067,76 +1011,58 @@
           // sector touch the exact map edge (no artificial right/bottom margin).
           const blockW = right - left - (right < width ? 3 : 0);
           const blockH = bottom - top - (bottom < height ? 3 : 0);
-          const referenceH = naturalBottom - naturalTop - (naturalBottom < referenceHeight ? 3 : 0);
-          const pieces = (window.innerWidth >= 1024 && width >= 1024 && broadcastTreemapPane(list)
-            ? splitBroadcastSector(sector, ranked, left, top, blockW, blockH, referenceH) : null)
-            || [{ sector, ranked, left, top, width: blockW, height: blockH, referenceH }];
-          pieces.forEach((piece, pieceIndex) => {
-            const { sector, ranked, width: blockW, height: blockH } = piece;
-            const row = document.createElement('div');
-            row.className = 'industry-map-row industry-map-treemap-sector';
-            row.dataset.industrySectorKey = sector.key;
-            placeTreemapBox(row, piece.left, piece.top, blockW, blockH);
-            const heading = makeSectorHeading(sector, piece.parentKey ? piece.pct : sectorPctFor(sector),
-              index === 0 && pieceIndex === 0 ? 0 : 1);
-            if (piece.parentKey) {
-              row.dataset.industryParentKey = piece.parentKey;
-              heading.classList.add('industry-map-sector-subgroup');
-              if (piece.headTwoLines) heading.classList.add('industry-map-sector-subgroup-stacked');
-              const etf = sectorEtfs[sector.key];
-              heading.dataset.industryProxyEtf = etf;
-              const font = Math.max(10, Math.min(13, Math.floor((blockW-10)/
-                Math.max(1, treemapTextEm(sector.name) + (piece.headTwoLines ? 0 : treemapTextEm('+999.99%'))))));
-              heading.style.setProperty('--industry-subgroup-font', font + 'px');
-            }
-            const stocks = document.createElement('div');
-            stocks.className = 'industry-map-stocks';
-            const head = piece.parentKey ? (piece.headTwoLines ? 30 : TREEMAP_HEAD)
-              : height === referenceHeight ? TREEMAP_HEAD
-              : Math.min(TREEMAP_HEAD, Math.max(0, Math.floor(blockH * 0.45)));
-            if (head !== TREEMAP_HEAD) row.style.setProperty('--industry-treemap-head', head + 'px');
-            const areaH = Math.max(0, blockH - head);
-            const readableSemi = sector.key === 'theme_semiconductors' && window.innerWidth >= 1024 &&
-              Boolean(broadcastTreemapPane(list));
-            if (readableSemi) row.classList.add('industry-map-semi-readable');
-            const referenceAreaH = Math.max(0, piece.referenceH - (piece.parentKey ? head : TREEMAP_HEAD));
-            const scaledTileY = y => referenceAreaH ? Math.round(y * areaH / referenceAreaH) : 0;
-            squarify(ranked.map(stock => ({ stock, value: capOf(stock) })), 0, 0, blockW, referenceAreaH)
-              .forEach(cell => {
-                const { tile, displayName, changeText } = makeStockTile(cell.item.stock, sector);
-                const x0 = Math.round(cell.x);
-                const y0 = scaledTileY(Math.round(cell.y));
-                const cellRight = Math.round(cell.x + cell.w);
-                const cellBottom = scaledTileY(Math.round(cell.y + cell.h));
-                // Preserve 1px separators inside a sector without leaving a
-                // trailing strip at the sector's right or bottom edge.
-                const w = cellRight - x0 - (cellRight < blockW ? 1 : 0);
-                const h = cellBottom - y0 - (cellBottom < areaH ? 1 : 0);
-                placeTreemapBox(tile, x0, y0, w, h);
-                let label = treemapLabelLayout(displayName, changeText, w, h, readableSemi);
-                if ((readableSemi || piece.parentKey) && label.size < 15) {
-                  const ticker = canonicalMarkTicker(cell.item.stock.symbol);
-                  const shorter = ticker && treemapTextEm(ticker) < treemapTextEm(displayName)
-                    ? treemapLabelLayout(ticker, changeText, w, h, true) : null;
-                  if (shorter && shorter.size > label.size) {
-                    const nameSpan = tile.querySelector('.industry-map-stock-name');
-                    if (nameSpan) {
-                      nameSpan.textContent = ticker;
-                      label = shorter;
-                    }
+          const row = document.createElement('div');
+          row.className = 'industry-map-row industry-map-treemap-sector';
+          row.dataset.industrySectorKey = sector.key;
+          placeTreemapBox(row, left, top, blockW, blockH);
+          const heading = makeSectorHeading(sector, sectorPctFor(sector), index);
+          const stocks = document.createElement('div');
+          stocks.className = 'industry-map-stocks';
+          const head = height === referenceHeight ? TREEMAP_HEAD
+            : Math.min(TREEMAP_HEAD, Math.max(0, Math.floor(blockH * 0.45)));
+          if (head !== TREEMAP_HEAD) row.style.setProperty('--industry-treemap-head', head + 'px');
+          const areaH = Math.max(0, blockH - head);
+          const readableSemi = sector.key === 'theme_semiconductors' && window.innerWidth >= 1024 &&
+            Boolean(broadcastTreemapPane(list));
+          if (readableSemi) row.classList.add('industry-map-semi-readable');
+          const referenceAreaH = Math.max(0, naturalBottom - naturalTop
+            - (naturalBottom < referenceHeight ? 3 : 0) - TREEMAP_HEAD);
+          const scaledTileY = y => referenceAreaH ? Math.round(y * areaH / referenceAreaH) : 0;
+          squarify(ranked.map(stock => ({ stock, value: capOf(stock) })), 0, 0, blockW, referenceAreaH)
+            .forEach(cell => {
+              const { tile, displayName, changeText } = makeStockTile(cell.item.stock, sector);
+              const x0 = Math.round(cell.x);
+              const y0 = scaledTileY(Math.round(cell.y));
+              const cellRight = Math.round(cell.x + cell.w);
+              const cellBottom = scaledTileY(Math.round(cell.y + cell.h));
+              // Preserve 1px separators inside a sector without leaving a
+              // trailing strip at the sector's right or bottom edge.
+              const w = cellRight - x0 - (cellRight < blockW ? 1 : 0);
+              const h = cellBottom - y0 - (cellBottom < areaH ? 1 : 0);
+              placeTreemapBox(tile, x0, y0, w, h);
+              let label = treemapLabelLayout(displayName, changeText, w, h, readableSemi);
+              if (readableSemi && label.size < 15) {
+                const ticker = canonicalMarkTicker(cell.item.stock.symbol);
+                const shorter = ticker && treemapTextEm(ticker) < treemapTextEm(displayName)
+                  ? treemapLabelLayout(ticker, changeText, w, h, true) : null;
+                if (shorter && shorter.size > label.size) {
+                  const nameSpan = tile.querySelector('.industry-map-stock-name');
+                  if (nameSpan) {
+                    nameSpan.textContent = ticker;
+                    label = shorter;
                   }
                 }
-                if (label.mode === 'full') {
-                  tile.style.setProperty('--industry-treemap-font', label.size + 'px');
-                } else {
-                  tile.classList.add('industry-map-stock-no-text');
-                }
-                tile.setAttribute('aria-label', tile.title);
-                stocks.appendChild(tile);
-              });
-            row.append(heading, stocks);
-            list.appendChild(row);
-          });
+              }
+              if (label.mode === 'full') {
+                tile.style.setProperty('--industry-treemap-font', label.size + 'px');
+              } else {
+                tile.classList.add('industry-map-stock-no-text');
+              }
+              tile.setAttribute('aria-label', tile.title);
+              stocks.appendChild(tile);
+            });
+          row.append(heading, stocks);
+          list.appendChild(row);
         });
         return true;
       };
