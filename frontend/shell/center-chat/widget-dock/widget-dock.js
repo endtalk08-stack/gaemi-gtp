@@ -297,8 +297,15 @@
     const dragged = cards.get(id);
     // Ignore drops on the original card or on a different part of the page.
     if (hit === dragged && dragged?.parentElement === grid) return false;
-    const emptyBoard = !grid.children.length && grid.closest('#mainContent')?.classList.contains('is-news-view');
-    if (hit?.parentElement !== grid && !grid.contains(point) && !emptyBoard &&
+    const main = grid.closest('#mainContent');
+    const emptyBoard = !grid.children.length && main?.classList.contains('is-news-view');
+    // The empty dock is display:none. When returning the industry map from the
+    // left sidebar, accept the visible center workspace, including its blank area.
+    const returningIndustry = id === 'industry' && placementFor(id) === 'left' &&
+      window.GaemiGTPPageMode === 'broadcast' && window.innerWidth >= 1024 &&
+      acceptedDrop && (point?.closest?.('[data-widget-drop-zone]') === main ||
+        (!point && containsDropPoint(main, x, y)));
+    if (hit?.parentElement !== grid && !grid.contains(point) && !emptyBoard && !returningIndustry &&
       !(acceptedDrop && containsDropPoint(grid, x, y))) return false;
 
     const cardsInGrid = Array.from(grid.children);
@@ -414,6 +421,12 @@
     if (!dragState.dragging && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
     const desktopBroadcastDrag = window.GaemiGTPPageMode === 'broadcast' && event.pointerType === 'mouse';
     if (!dragState.dragging && desktopBroadcastDrag) {
+      // A maximized left panel hides the center drop zone. Restore the normal
+      // workspace on a real industry drag, not on a click or a resize.
+      if (dragState.id === 'industry' && placementFor('industry') === 'left' &&
+          document.body.classList.contains('left-home-maximized')) {
+        window.toggleLeftPanelMaximize?.();
+      }
       // Keep pointerup in the broadcast document even over an embedded chart or
       // when the source card is repainted. Hit testing still uses screen coordinates.
       try { document.documentElement.setPointerCapture?.(event.pointerId); } catch (_) {}
