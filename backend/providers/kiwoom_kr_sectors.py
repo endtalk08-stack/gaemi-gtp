@@ -2,6 +2,9 @@
 import datetime as dt
 import json
 import math
+import os
+from pathlib import Path
+import tempfile
 import re
 import threading
 import time
@@ -24,6 +27,9 @@ _cache = None
 _cache_at = 0.0
 _token = None
 _token_at = 0.0
+_cache_mode = None
+LAST_GOOD_PATH = Path('/var/lib/gaemigtp-news/kr-sector-last-good.json')
+MAX_CLOSED_AGE = dt.timedelta(days=10)
 
 def number(value):
     if isinstance(value, bool) or value is None or not str(value).strip():
@@ -116,6 +122,11 @@ def leaders(token, request_pages=pages, now=None, request_krx300=krx300_quote):
             pass
     # Rank the complete 44 official industry indices, including signed returns.
     # Do not substitute a low positive industry as a negative one.
+    # Kiwoom resets every industry before the opening; zeroing the complete
+    # universe is not a new ranked session. Do not request ranked members or
+    # replace the last verified snapshot with this placeholder response.
+    if sectors and all(s['change_pct']==0 for s in sectors):
+        raise ValueError('sector_all_zero_reset')
     ranked = sorted(sectors,key=lambda s:(-s["change_pct"],s["code"]))
     if len(ranked) != 44: raise ValueError("sector_index_incomplete")
     sectors = ranked[:3] + ranked[-1:]
@@ -139,23 +150,91 @@ def leaders(token, request_pages=pages, now=None, request_krx300=krx300_quote):
         "mode":mode,"stale":False,"layout_version":2,"sector_count":44,
         "benchmarks":list(benchmarks.values()),"items":sectors}
 
+def verified_snapshot(data, now):
+    """Reject incomplete, reset, future or excessively stale persisted rows."""
+    try:
+        if (data.get("ok") is not True or data.get("market") != "kr" or
+            data.get("source") != "kiwoom:ka20003+ka20002" or
+            data.get("layout_version") != 2 or data.get("sector_count") != 44 or
+            data.get("mode") not in ("live","closed")):
+            return False
+        observed = dt.datetime.fromisoformat(data["as_of"])
+        if not dt.timedelta(0) <= now - observed <= MAX_CLOSED_AGE: return False
+        rows=data["items"]
+        if [x["rank"] for x in rows] != [1,2,3,44]: return False
+        if not all(isinstance(x["name"],str) and isinstance(x["code"],str) and
+                   isinstance(x["market_name"],str) and number(x["change_pct"]) is not None and
+                   isinstance(x["stocks"],list) and len(x["stocks"])<=3 and
+                   all(isinstance(y["name"],str) and CODE.fullmatch(y["symbol"]) and
+                       number(y["change_pct"]) is not None for y in x["stocks"]) for x in rows):
+            return False
+        if all(x["change_pct"]==0 for x in rows): return False
+        bench=data["benchmarks"]
+        return (len(bench)==3 and {x["id"] for x in bench}=={"kospi","kosdaq","krx300"} and
+                all(x["change_pct"] is None or number(x["change_pct"]) is not None for x in bench))
+    except (KeyError,TypeError,ValueError,AttributeError):
+        return False
+
+
+def load_last_good(now):
+    try:
+        if LAST_GOOD_PATH.stat().st_size > 256000: return None
+        saved=json.loads(LAST_GOOD_PATH.read_text(encoding="utf-8"))
+        return saved if verified_snapshot(saved,now) else None
+    except (OSError,ValueError,TypeError):
+        return None
+
+
+def save_last_good(data):
+    """Keep the last successful read across restarts; atomically replace one file."""
+    tmp=None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w",encoding="utf-8",dir=LAST_GOOD_PATH.parent,
+                                        prefix=".kr-sector-",delete=False) as fp:
+            tmp=Path(fp.name)
+            json.dump(data,fp,ensure_ascii=False,separators=(",",":"))
+        os.replace(tmp,LAST_GOOD_PATH)
+    except OSError:
+        pass
+    finally:
+        if tmp is not None:
+            try: tmp.unlink(missing_ok=True)
+            except OSError: pass
+
+
 def snapshot():
-    global _cache,_cache_at,_token,_token_at
+    global _cache,_cache_at,_cache_mode,_token,_token_at
     now = dt.datetime.now(KST)
     live = now.weekday()<5 and (9,0)<=(now.hour,now.minute)<(15,31)
+    preopen = now.weekday()>=5 or (now.hour,now.minute)<(9,0)
     ttl = 60 if live else 1800
     mode = "live" if live else "closed"
     with _lock:
-        if _cache is not None and _cache["mode"]==mode and time.monotonic()-_cache_at<ttl:
+        if _cache is None:
+            _cache=load_last_good(now)
+        if _cache is not None and not verified_snapshot(_cache,now):
+            _cache=None
+        # The overnight reset must not re-rank the previous close or rewrite its
+        # observation timestamp. No new Kiwoom call is needed before opening.
+        if preopen and _cache is not None:
+            return dict(_cache,mode="closed",stale=_cache.get("mode")!="closed" or _cache.get("stale",False))
+        if _cache is not None and _cache_mode==mode and time.monotonic()-_cache_at<ttl:
             return _cache
         try:
             if not _token or time.monotonic()-_token_at>21600:
                 _token=issue_access_token();_token_at=time.monotonic()
             result=leaders(_token,now=now)
-        except Exception:
-            _token=None
-            return dict(_cache,stale=True) if _cache is not None else {"ok":False,"error":"kr_sector_unavailable","items":[]}
-        _cache=result;_cache_at=time.monotonic()
+            if not verified_snapshot(result,now):
+                raise ValueError("sector_snapshot_invalid")
+        except Exception as exc:
+            if str(exc)!="sector_all_zero_reset": _token=None
+            if _cache is not None:
+                # Preserve actual observation time and previous session mode.
+                _cache=dict(_cache,stale=True);_cache_at=time.monotonic();_cache_mode=mode
+                return _cache
+            return {"ok":False,"error":"kr_sector_unavailable","items":[]}
+        _cache=result;_cache_at=time.monotonic();_cache_mode=mode
+        save_last_good(result)
         return result
 
 if __name__=="__main__":
