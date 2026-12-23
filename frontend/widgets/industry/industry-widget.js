@@ -60,13 +60,25 @@
     const el = document.createElement(tag); el.className = cls;
     if (value !== undefined) el.textContent = value; return el;
   };
+  const direction = n => n > 0 ? 'up' : n < 0 ? 'down' : 'flat';
+  const heat = (n, mid, high) => Math.abs(n)>=high?'3':Math.abs(n)>=mid?'2':'1';
+  const BENCHMARKS = {kospi:'코스피',kosdaq:'코스닥',krx300:'KRX300'};
   function validSnapshot(data) {
-    return data?.ok === true && data.market === 'kr' && data.source === 'kiwoom:ka20003+ka20002' &&
+    if (!(data?.ok === true && data.market === 'kr' && data.source === 'kiwoom:ka20003+ka20002' &&
       Number.isFinite(Date.parse(data.as_of)) && Array.isArray(data.items) && data.items.length <= 5 &&
-      data.items.every((row, index) => row.rank === index + 1 && typeof row.name === 'string' &&
-        typeof row.market_name === 'string' && validNumber(row.change_pct) &&
-        Array.isArray(row.stocks) && row.stocks.length <= 3 && row.stocks.every(stock =>
-          typeof stock.name === 'string' && validNumber(stock.change_pct)));
+      data.items.every(row => typeof row.name === 'string' && typeof row.market_name === 'string' &&
+        validNumber(row.change_pct) && Array.isArray(row.stocks) && row.stocks.length <= 3 &&
+        row.stocks.every(stock => typeof stock.name === 'string' && validNumber(stock.change_pct))))) return false;
+    if (data.layout_version !== 2) return data.items.every((row,i)=>row.rank===i+1);
+    return data.items.length===4 && data.items.every((row,i)=>row.rank===[1,2,3,44][i] &&
+      typeof row.code==='string' && row.stocks.every(stock=>typeof stock.symbol==='string')) &&
+      Array.isArray(data.benchmarks) && data.benchmarks.length===3 &&
+      new Set(data.benchmarks.map(x=>x.id)).size===3 &&
+      data.benchmarks.every(x=>Object.hasOwn(BENCHMARKS,x.id) && (x.change_pct===null || validNumber(x.change_pct)));
+  }
+  function relativeBox(tile, parent) {
+    const a=tile.getBoundingClientRect(),b=parent.getBoundingClientRect();
+    return {x:a.left-b.left,y:a.top-b.top,width:a.width,height:a.height};
   }
   function paintKr(panel, data, error = false) {
     const status = panel.querySelector('[data-kr-sector-status]');
@@ -76,30 +88,75 @@
       status.textContent = error ? '국내 섹터 시세를 확인할 수 없습니다' : '국내 섹터 시세 조회 중…';
       list.replaceChildren(); return;
     }
-    // No normal-update banner in the broadcast. Keep a visible error only
-    // when there is no usable data or a cached snapshot is actually stale.
+    const ranked = data.layout_version===2;
+    const old = new Map();
+    if(ranked && list.dataset.layout==='ranked'){
+      for(const group of list.querySelectorAll('[data-kr-sector-code]')){
+        const tiles=group.querySelector('.kr-sector-tiles');
+        [...tiles.querySelectorAll('[data-stock-symbol]')].forEach((tile,index)=>{
+          tile.getAnimations?.().forEach(a=>a.cancel());
+          old.set(group.dataset.krSectorCode+'|'+tile.dataset.stockSymbol,{index,box:relativeBox(tile,tiles)});
+        });
+      }
+    }
+    if(ranked) list.dataset.layout='ranked'; else delete list.dataset.layout;
     status.hidden = !error && !data.stale && data.items.length > 0;
     status.textContent = (error || data.stale) ? '시세 갱신 지연' : '';
     if (!data.items.length) { status.hidden=false; status.textContent='상승 섹터 없음'; list.replaceChildren(); return; }
-    list.replaceChildren(...data.items.map(row => {
+    const sections=data.items.map(row => {
       const section = node('section','kr-sector-group');
+      if(ranked) section.dataset.krSectorCode=row.code;
+      section.dataset.sectorRank=String(row.rank);
       const head = node('header','kr-sector-group-head');
-      head.dataset.direction = row.change_pct > 0 ? 'up' : row.change_pct < 0 ? 'down' : 'flat';
+      head.dataset.direction = direction(row.change_pct);
+      if(ranked) head.dataset.intensity=heat(row.change_pct,1,3);
       head.title = row.market_name;
       head.append(node('span','kr-sector-rank',String(row.rank)+'위'),node('span','kr-sector-group-name',row.name),
         node('strong','kr-sector-group-rate',fmt(row.change_pct)));
       const tiles = node('div','kr-sector-tiles');
       row.stocks.forEach((stock,i)=>{
         const tile=node('div','kr-sector-tile kr-sector-tile-'+(i+1));
-        tile.dataset.direction=stock.change_pct>0?'up':stock.change_pct<0?'down':'flat';
+        tile.dataset.direction=direction(stock.change_pct);
         const magnitude=Math.abs(stock.change_pct);
-        tile.dataset.intensity=magnitude>=20?'4':magnitude>=10?'3':magnitude>=5?'2':'1';
+        tile.dataset.intensity=ranked?heat(stock.change_pct,10,20):magnitude>=20?'4':magnitude>=10?'3':magnitude>=5?'2':'1';
+        if(ranked) tile.dataset.stockSymbol=stock.symbol;
         tile.append(node('span','kr-sector-stock-name',stock.name),node('strong','kr-sector-stock-rate',fmt(stock.change_pct)));
         tiles.append(tile);
       });
       if (!row.stocks.length) tiles.append(node('div','kr-sector-no-stocks','확인된 종목 없음'));
       section.append(head,tiles); return section;
-    }));
+    });
+    if(ranked){
+      const indices=node('section','kr-sector-indices');
+      const sorted=[...data.benchmarks].sort((a,b)=>(b.change_pct??-Infinity)-(a.change_pct??-Infinity) ||
+        Object.keys(BENCHMARKS).indexOf(a.id)-Object.keys(BENCHMARKS).indexOf(b.id));
+      for(const bench of sorted){
+        const tile=node('div','kr-sector-index');
+        tile.dataset.indexId=bench.id;
+        tile.dataset.direction=bench.change_pct===null?'flat':direction(bench.change_pct);
+        tile.dataset.intensity=heat(bench.change_pct??0,.5,1);
+        tile.append(node('span','kr-sector-index-name',BENCHMARKS[bench.id]),
+          node('strong','kr-sector-index-rate',bench.change_pct===null?'—':fmt(bench.change_pct)));
+        if(bench.change_pct===null) tile.title='확인된 지수 시세 없음';
+        indices.append(tile);
+      }
+      list.replaceChildren(indices,...sections);
+      // Move only existing constituents whose position actually changed within
+      // the same industry. Do not animate sector groups or the whole page.
+      if(!error && !data.stale && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+        for(const group of sections){
+          const tiles=group.querySelector('.kr-sector-tiles');
+          [...tiles.querySelectorAll('[data-stock-symbol]')].forEach((tile,index)=>{
+            const prev=old.get(group.dataset.krSectorCode+'|'+tile.dataset.stockSymbol);
+            if(!prev || prev.index===index || !tile.animate) return;
+            const box=relativeBox(tile,tiles),before=prev.box;
+            if(!(box.width>0&&box.height>0&&before.width>0&&before.height>0))return;
+            tile.animate([{transformOrigin:'top left',transform:`translate(${before.x-box.x}px,${before.y-box.y}px) scale(${before.width/box.width},${before.height/box.height})`,zIndex:3},
+              {transformOrigin:'top left',transform:'none',zIndex:3}],{duration:900,easing:'cubic-bezier(.2,.75,.25,1)'});
+          });
+        }
+      }
+    } else list.replaceChildren(...sections);
   }
   function stopKr() {
     generation++; clearInterval(timer); timer=0;

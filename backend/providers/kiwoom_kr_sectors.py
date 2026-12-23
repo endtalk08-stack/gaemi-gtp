@@ -65,9 +65,28 @@ def pages(api, body, token, field, post=requests.post):
         seen.add(next_key)
     raise ValueError("sector_continuation_limit")
 
-def leaders(token, request_pages=pages, now=None):
+def krx300_quote(token, post=requests.post):
+    # ka10101 market 7 confirmed code 771 is KRX300 (2026-12-24).
+    # ka20001 market 7 / 771 returned a nonzero index and signed daily rate.
+    wait_for_us_read_slot()
+    response = post(URL, headers={"authorization":"Bearer "+token,"api-id":"ka20001",
+        "Content-Type":"application/json;charset=UTF-8"},
+        json={"mrkt_tp":"7","inds_cd":"771"},timeout=8,allow_redirects=False)
+    if response.status_code != 200: return None
+    data = response.json()
+    if not isinstance(data,dict) or str(data.get("return_code")) not in ("0","0000"):
+        return None
+    price = number(data.get("cur_prc"))
+    if price is None or price == 0: return None
+    return rate(data,"pred_pre_sig")
+
+
+def leaders(token, request_pages=pages, now=None, request_krx300=krx300_quote):
     now = now or dt.datetime.now(KST)
     sectors = []
+    benchmarks = {"kospi":{"id":"kospi","change_pct":None},
+        "kosdaq":{"id":"kosdaq","change_pct":None},
+        "krx300":{"id":"krx300","change_pct":None}}
     for composite,(market,market_name,codes) in CODES.items():
         rows = request_pages("ka20003", {"inds_cd":composite},token,"all_inds_idex")
         unique = {}
@@ -75,16 +94,32 @@ def leaders(token, request_pages=pages, now=None):
             code = str(row.get("stk_cd","")).strip()
             name = str(row.get("stk_nm","")).strip()
             change = rate(row,"pre_sig")
+            if code == composite and change is not None:
+                expected = "종합(KOSPI)" if composite == "001" else "종합(KOSDAQ)"
+                if name == expected:
+                    benchmarks["kospi" if composite == "001" else "kosdaq"]["change_pct"] = change
+            if re.sub(r"\s+", "", name).upper() == "KRX300" and change is not None:
+                benchmarks["krx300"]["change_pct"] = change
             if code in codes and name and change is not None:
                 unique[code] = {"code":code,"name":name.replace("/", "·"),"market_name":market_name,
                     "market":market,"change_pct":change}
         if set(unique) != set(codes):
             raise ValueError("sector_index_incomplete")
         sectors.extend(unique.values())
-    # Each official exchange index is kept separate: do not average unrelated indices.
-    sectors = sorted((s for s in sectors if s["change_pct"]>0),
-        key=lambda s:(-s["change_pct"],s["code"]))[:5]
-    for i,s in enumerate(sectors,1):
+    if benchmarks["krx300"]["change_pct"] is None:
+        # A third-index outage must not hide the official 44-industry ranking.
+        try:
+            change = request_krx300(token)
+            if isinstance(change,(int,float)) and not isinstance(change,bool) and math.isfinite(change):
+                benchmarks["krx300"]["change_pct"] = change
+        except Exception:
+            pass
+    # Rank the complete 44 official industry indices, including signed returns.
+    # Do not substitute a low positive industry as a negative one.
+    ranked = sorted(sectors,key=lambda s:(-s["change_pct"],s["code"]))
+    if len(ranked) != 44: raise ValueError("sector_index_incomplete")
+    sectors = ranked[:3] + ranked[-1:]
+    for i,s in zip((1,2,3,44), sectors):
         stocks = request_pages("ka20002", {"mrkt_tp":s["market"],"inds_cd":s["code"],"stex_tp":"1"},
             token,"inds_stkpc")
         if not stocks: raise ValueError("sector_members_empty")
@@ -96,12 +131,13 @@ def leaders(token, request_pages=pages, now=None):
             price = number(stock.get("cur_prc"))
             if CODE.fullmatch(code) and name and change is not None and price and not re.search(r"스팩|SPAC|기업인수목적",name,re.I):
                 unique[code] = {"symbol":code,"name":name,"change_pct":change}
-        s["stocks"] = sorted(unique.values(),key=lambda x:(-x["change_pct"],x["symbol"]))[:3]
+        s["stocks"] = sorted(unique.values(),key=lambda x:((x["change_pct"] if i==44 else -x["change_pct"]),x["symbol"]))[:3]
         s["rank"]=i
         del s["market"]
     mode = "live" if now.weekday()<5 and (9,0)<=(now.hour,now.minute)<(15,31) else "closed"
     return {"ok":True,"market":"kr","source":"kiwoom:ka20003+ka20002","as_of":now.isoformat(timespec="seconds"),
-        "mode":mode,"stale":False,"items":sectors}
+        "mode":mode,"stale":False,"layout_version":2,"sector_count":44,
+        "benchmarks":list(benchmarks.values()),"items":sectors}
 
 def snapshot():
     global _cache,_cache_at,_token,_token_at

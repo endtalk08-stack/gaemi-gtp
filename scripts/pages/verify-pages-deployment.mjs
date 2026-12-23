@@ -64,7 +64,7 @@ if (base.origin === 'https://gaemigtp-main.pages.dev') {
   const data = await response.json();
   if (!response.ok || data.ok !== true || data.market !== 'kr' ||
       data.source !== 'kiwoom:ka20003+ka20002' || !Array.isArray(data.items) ||
-      data.items.length > 5 || data.items.some((row,i)=>row.rank!==i+1 ||
+      data.items.length > 5 || (data.layout_version===2 && (data.items.length!==4 || !Array.isArray(data.benchmarks) || data.benchmarks.length!==3 || !data.benchmarks.every(b=>b.change_pct===null||Number.isFinite(b.change_pct)))) || data.items.some((row,i)=>row.rank!==(data.layout_version===2?[1,2,3,44][i]:i+1) ||
         !Number.isFinite(row.change_pct) || !Array.isArray(row.stocks) || row.stocks.length>3 ||
         row.stocks.some(stock=>!Number.isFinite(stock.change_pct)))) {
     throw new Error('Domestic sector quote response invalid');
