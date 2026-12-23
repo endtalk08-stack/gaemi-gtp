@@ -2217,14 +2217,16 @@ test('domestic sector dropdown preserves existing US map, loads five groups and 
   w.eval(readFileSync('frontend/widgets/industry/industry-widget.js','utf8'));
   w.GaemiGTPIndustryWidget.mount();
   const target=d.querySelector('[data-industry-widget-target]');
-  assert.equal(target.querySelector('.industry-sector-title').textContent,'섹터 미국');
+  assert.equal(target.querySelector('.industry-sector-title'),null);
+  assert.equal(target.querySelector('[data-sector-market="us"]').getAttribute('aria-pressed'),'true');
   assert.equal(requests,0);
   target.querySelector('.industry-sector-toggle').click();
   assert.equal(target.querySelector('.industry-sector-menu').hidden,false);
   target.querySelector('[data-sector-market="kr"]').click();
   await new Promise(resolve=>setTimeout(resolve,20));
   assert.equal(requests,1);
-  assert.equal(target.querySelector('.industry-sector-title').textContent,'섹터 국내');
+  assert.equal(target.querySelector('.industry-sector-title'),null);
+  assert.equal(target.querySelector('[data-sector-market="kr"]').getAttribute('aria-pressed'),'true');
   assert.equal(target.querySelectorAll('.kr-sector-group').length,5);
   assert.equal(target.querySelectorAll('.kr-sector-tile').length,15);
   assert.equal(target.querySelectorAll('.kr-sector-tile[data-direction="up"]').length,5);
