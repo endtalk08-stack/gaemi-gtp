@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"deploy","path":"ops/systemd/gaemigtp-kr-index-probe.service","target":"ops/systemd/gaemigtp-kr-index-probe.service"}
