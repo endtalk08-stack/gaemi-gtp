@@ -163,4 +163,5 @@ export const STOCK_TAXONOMY = {
   "AMOD": {"s": ["software", "AI·소프트웨어"], "t": [["data_analytics", "데이터 분석"], ["retail_automation", "리테일 기술"]]},
   "RETO": {"s": ["food_agri", "식품·농축수산"], "t": [["beverage", "음료·주류"], ["waste", "폐기물 처리"]]},
   "VRAX": {"s": ["healthcare", "헬스케어·의료기기"], "t": [["diagnostics", "진단키트"]]},
+  "HIHO": {"s": ["machinery", "기계·산업장비"], "t": [["metal_parts", "정밀금속부품"]]},
 };
