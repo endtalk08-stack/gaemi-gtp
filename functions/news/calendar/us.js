@@ -63,8 +63,9 @@ export async function onRequestGet({ env }) {
   try {
     const data = await object.json();
     if (data?.ok !== true || !Array.isArray(data.items)) throw new Error('invalid');
-    return Response.json({ ok: true, generated_at: text(data.generated_at, 40) || null,
-      items: [...data.items.map(cleanItem).filter(Boolean).slice(0, 400), ...krIpo].sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)) }, { headers: CACHE });
+    const base=data.items.map(cleanItem).filter(Boolean).slice(0,400);
+    const items=krIpo.length ? [...base,...krIpo].sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)) : base;
+    return Response.json({ ok: true, generated_at: text(data.generated_at, 40) || null, items }, { headers: CACHE });
   } catch (_) {
     return Response.json({ ok: false, error: 'invalid_calendar', items: [] }, { status: 502 });
   }
