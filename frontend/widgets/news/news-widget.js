@@ -41,7 +41,8 @@
     '천연가스':'NG','필라델피아 반도체':'SOXX','비트코인':'BTC','코스피':'KOSPI','코스닥':'KOSDAQ'};
   const OWN_MAIN = ['ETF'];   // ETF + 비트코인 news: 대분류 업종 (no 소분류)
   // FinancialJuice wire news is 대분류 속보 only, whatever label it carries (owner 2026-12-06).
-  const mainOf = item => item?.editorial_manual && ['속보','시장','업종','테마','종목'].includes(item.category)
+  const isThemeClose = item => item?.article_format === 'us_theme_close';
+  const mainOf = item => isThemeClose(item) ? '테마' : item?.editorial_manual && ['속보','시장','업종','테마','종목'].includes(item.category)
     ? item.category : (item && item.source === 'FinancialJuice') ? '속보' : OWN_MAIN.includes(subOf(item)) ? '업종' : (subOf(item) === '시장' || SUBS['시장'].includes(subOf(item))) ? '시장' : '종목';
   // The 시장 / 업종 / 종목 tab that also lists a 외신 row ('' when it has no rule label).
   const wireMainOf = item => {
@@ -417,7 +418,7 @@
   const isPopularSurge = item => isKrPopularSurge(item) || isUsPopularSurge(item);
   const isKrPopularArticle = item => item?.article_format === 'kr_ipo' || item?.article_format === 'kr_popular_published_summary' || item?.article_format === 'us_popular_close' || isPopularSurge(item);
   function prepareOwnFlash(item) {
-    if (!item || item.source !== '개미지티피' || item.ai?.alpaca || isKrPopularArticle(item) || isIndicatorPair(item)) return item;
+    if (!item || item.source !== '개미지티피' || item.ai?.alpaca || isKrPopularArticle(item) || isIndicatorPair(item) || isThemeClose(item)) return item;
     const summary = String(item.summary || '').trim();
     const copy = { ...item, issues: ownNewsIssues(item, summary) };
     if (!summary) return copy;
@@ -524,7 +525,7 @@
   // 섹터·테마 tabs list only news the site writes for them (owner 2026-12-17): our own 업종 news
   // (ETF category). Stock news (analyst, earnings, Alpaca), wire and other outside articles keep
   // their sector/theme labels but stay in their own tabs, so one article never shows in both.
-  const ownSectorThemeNews = item => !isForeign(item) && mainOf(item) === '업종';
+  const ownSectorThemeNews = item => !isForeign(item) && (mainOf(item) === '업종' || isThemeClose(item));
   function taxonomyLabels(item, field) {
     return Array.isArray(item?.[field])
       ? [...new Set(item[field].filter(x => typeof x === 'string').map(x => x.trim()).filter(Boolean))]
@@ -563,6 +564,7 @@
     const main = isWire(item) ? wireMainOf(item) : mainOf(item);
     const field = taxonomyField(tab);
     if (field) {
+      if (isThemeClose(item) && tab !== '테마') return false;
       if (!ownSectorThemeNews(item)) return false;
       const labels = taxonomyLabels(item, field);
       if (label) return labels.includes(label);
@@ -688,6 +690,7 @@
   }
   function broadcastCategory(item) {
     if (isWire(item)) return '속보';
+    if (isThemeClose(item)) return '업종';
     const category = mainOf(item);
     return BROADCAST_CATEGORIES.includes(category) ? category : '종목';
   }
@@ -755,7 +758,7 @@
     MYND: '마인드 AI', DXLG: '데스티네이션 XL 그룹', CSBR: '챔피언스 온콜로지', SHEL: '쉘'
   });
   function broadcastCaption(item) {
-    if (isIndicatorPair(item)) return cleanCaptionText(item.keyword);
+    if (isIndicatorPair(item) || isThemeClose(item)) return cleanCaptionText(item.keyword);
     if (isUsPopularSurge(item) || item?.article_format === 'us_popular_close') {
       const name = cleanCaptionText(item.stock_name);
       const keyword = cleanCaptionText(item.keyword);
@@ -1813,7 +1816,7 @@
       ${item.markets?.length ? `<section class="gnw-detail-section"><h4>관련 시장</h4><div class="gnw-stock-list">${marketRows}</div></section>` : ''}
       ${item.industries?.length ? `<section class="gnw-detail-section"><h4>관련 산업·테마</h4><div class="gnw-chips">${chips(item.industries)}</div></section>` : ''}
       ${item.article_format === 'us_popular_close' && item.related_members?.length ? `<section class="gnw-detail-section"><h4>관련 구성종목</h4><div class="gnw-chips">${chips(item.related_members.map(m=>m.name))}</div></section>` : ''}
-      ${item.article_format === 'us_popular_close' && item.source_articles?.length ? item.source_articles.filter(r=>/^https?:\/\//.test(r.url)).map(r=>`<a class="gnw-source-link" href="${escape(r.url)}" target="_blank" rel="noopener noreferrer">${escape(r.title)} ↗</a>`).join('<br>') : item.url ? `<a class="gnw-source-link" href="${escape(item.url)}" target="_blank" rel="noopener noreferrer">기사 원문 ↗</a>` : ''}
+      ${(item.article_format === 'us_popular_close' || isThemeClose(item)) && item.source_articles?.length ? item.source_articles.filter(r=>/^https?:\/\//.test(r.url)).map(r=>`<a class="gnw-source-link" href="${escape(r.url)}" target="_blank" rel="noopener noreferrer">${escape(r.title)} ↗</a>`).join('<br>') : item.url ? `<a class="gnw-source-link" href="${escape(item.url)}" target="_blank" rel="noopener noreferrer">기사 원문 ↗</a>` : ''}
     `;
   }
   function render() {
