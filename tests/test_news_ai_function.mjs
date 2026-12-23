@@ -481,6 +481,7 @@ test('verified Korean listings share calendar and 07:10 news feeds without dupli
    assert.match(ipo[0].body,/제논은 오늘 오전 9시 코스닥에 신규 상장할 예정이며 공모가는 8,000원이다\.\n\n제논은 기업용 생성형 AI 솔루션을 공급하는 기업이다\./);
    assert.doesNotMatch(ipo[0].body,/0158J0|IPO/);assert.equal(ipo[0].keyword,'신규 상장 예정');assert.equal(ipo[0].published_at,'2026-12-23T22:10:00.000Z');
    assert.ok(news.some(x=>x.title==='기존 뉴스'));assert.equal((await readKrIpoNews(env,date+3600000))[0].id,ipo[0].id);
+   assert.deepEqual(await readKrIpoNews(env,Date.parse('2026-12-25T00:01:00+09:00')),[]);
    assert.deepEqual(await readKrIpoNews(env,date+86400000),[]);
  } finally{Date.now=oldNow;}
 });
