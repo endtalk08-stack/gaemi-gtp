@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"deploy","path":"backend/kis_broadcast_sector_etfs.py","target":"backend/kis_broadcast_sector_etfs.py"}
