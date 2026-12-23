@@ -156,10 +156,14 @@ def _lookup_kis_regular_close(symbol, exchange, target):
     existing Kiwoom live trade price and never use KIS live prices here.
     """
     global _KIS_NEXT_READ
-    excd = {"NY": "NYS", "ND": "NAS", "NA": "AMS"}.get(exchange)
+    # Kiwoom groups NYSE Arca (industry ETFs) as NY whereas KIS uses AMS.
+    arca_etfs = {"SPY", "DIA", "XBI", "XLB", "XLC", "XLE", "XLF", "XLI", "XLK",
+                 "XLP", "XLRE", "XLU", "XLV", "XLY"}
+    excd = ("AMS" if exchange == "NY" and symbol in arca_etfs
+            else {"NY": "NYS", "ND": "NAS", "NA": "AMS"}.get(exchange))
     if excd is None or not _regular_close_final(target):
         return None
-    api_symbol = {"BRKB": "BRK.B", "BRKA": "BRK.A"}.get(symbol, symbol)
+    api_symbol = {"BRKB": "BRK/B", "BRKA": "BRK/A"}.get(symbol, symbol)
     if not isinstance(api_symbol, str) or not api_symbol or len(api_symbol) > 20:
         return None
     key = os.environ.get("KIS_APP_KEY", "").strip()
@@ -190,6 +194,9 @@ def _lookup_kis_regular_close(symbol, exchange, target):
             _KIS_NEXT_READ = time.monotonic() + 0.6
             with urllib.request.urlopen(request, timeout=8) as response:
                 payload = json.load(response)
+            identity = str((payload.get("output1") or {}).get("rsym", "")) if isinstance(payload, dict) else ""
+            if identity != "D" + excd + api_symbol:
+                return None
             result = _kis_daily_close_row(payload, target)
             if result is not None:
                 print("KIS_US_REGULAR_CLOSE_OK symbol=" + symbol + " date=" + target.isoformat(), flush=True)
