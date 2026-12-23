@@ -2202,3 +2202,40 @@ test('broadcast shell hides only the panel seam and header line paint', () => {
   assert.match(rules, /\.right-panel-header\) \{\s*border-bottom-color: transparent !important;/);
   assert.doesNotMatch(rules, /display:|pointer-events:|grid-|border-width:|\bwidth:|industry-map/);
 });
+
+
+test('domestic sector dropdown preserves existing US map, loads five groups and restores original map', async () => {
+  const dom = new JSDOM('<div id="marketIndustryWidgetSlot"><div id="marketIndustryMap"><span id="usOriginal">반도체</span></div></div><div data-industry-widget-target="center"></div>', {url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
+  const w=dom.window,d=w.document;
+  w.GaemiGTPPageMode='broadcast';
+  w.GaemiGTPMarketSidebar={syncIndustryLayout(){}};
+  w.HTMLElement.prototype.getClientRects=()=>[{}];
+  const original=d.querySelector('#marketIndustryMap'),oldChild=d.querySelector('#usOriginal');
+  let requests=0;
+  const data={ok:true,market:'kr',source:'kiwoom:ka20003+ka20002',as_of:'2026-12-23T15:30:00+09:00',mode:'closed',items:Array.from({length:5},(_,i)=>({rank:i+1,name:'섹터'+i,market_name:'코스피',change_pct:5-i,stocks:Array.from({length:3},(_,j)=>({name:'종목'+i+j,change_pct:10-j}))}))};
+  w.fetch=async (url)=>{assert.equal(url,'/market/us-industries?view=kr-strong');requests++;return {ok:true,json:async()=>data};};
+  w.eval(readFileSync('frontend/widgets/industry/industry-widget.js','utf8'));
+  w.GaemiGTPIndustryWidget.mount();
+  const target=d.querySelector('[data-industry-widget-target]');
+  assert.equal(target.querySelector('.industry-sector-title').textContent,'섹터 미국');
+  assert.equal(requests,0);
+  target.querySelector('.industry-sector-toggle').click();
+  assert.equal(target.querySelector('.industry-sector-menu').hidden,false);
+  target.querySelector('[data-sector-market="kr"]').click();
+  await new Promise(resolve=>setTimeout(resolve,20));
+  assert.equal(requests,1);
+  assert.equal(target.querySelector('.industry-sector-title').textContent,'섹터 국내');
+  assert.equal(target.querySelectorAll('.kr-sector-group').length,5);
+  assert.equal(target.querySelectorAll('.kr-sector-tile').length,15);
+  assert.equal(target.querySelector('#marketIndustryMap'),original);
+  assert.equal(original.querySelector('#usOriginal'),oldChild);
+  assert.equal(original.getAttribute('aria-hidden'),'true');
+  assert.equal(target.querySelector('[data-industry-height-handle]')!==null,true);
+  target.querySelector('.industry-sector-toggle').click();
+  target.querySelector('[data-sector-market="us"]').click();
+  assert.equal(target.querySelector('.kr-sector-panel').hidden,true);
+  assert.equal(original.getAttribute('aria-hidden'),null);
+  assert.equal(original.querySelector('#usOriginal'),oldChild);
+  assert.equal(requests,1);
+  dom.window.close();
+});

@@ -560,3 +560,49 @@
     line-height: .98;
   }
 }
+
+/* Broadcast-only sector selector – original US map geometry and drag are retained. */
+[data-industry-widget-target]:has(> .industry-sector-control) { position:relative;display:flex;flex-direction:column;align-items:stretch; } 
+[data-industry-widget-target]:has(> .industry-sector-control) > #marketIndustryMap {flex-shrink:0;}
+.industry-sector-control {order:-1;flex-shrink:0;height:32px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 6px 0 8px;background:var(--gtp-panel,#17181b);color:var(--gtp-text,#e6e6e6);cursor:grab;position:relative;z-index:6}
+.industry-sector-title {font-size:17px;font-weight:700;line-height:24px}
+.industry-sector-menu-host {position:relative;flex:0 0 32px;cursor:default}
+.industry-sector-toggle.gnw-settings-toggle {height:30px;width:32px;font-size:25px;font-weight:700;line-height:20px;padding:0}
+.industry-sector-menu.gnw-broadcast-menu {position:absolute;top:calc(100% + 4px);right:0;width:112px;padding:4px;z-index:60;background:var(--gtp-panel,#202228)}
+.industry-sector-menu[hidden],.kr-sector-panel[hidden] {display:none!important}
+.industry-sector-option {width:100%;min-height:33px;text-align:left;padding:0 10px;border:0;background:transparent;color:var(--gtp-text,#ddd);cursor:pointer;font-size:14px}
+.industry-sector-option:hover,.industry-sector-option:focus-visible,.industry-sector-option[aria-pressed="true"] {background:var(--gtp-hover,#30323a)}
+.industry-sector-option[aria-pressed="true"]::after {content:"✓";float:right}
+.industry-sector-domestic > #marketIndustryMap {visibility:hidden;pointer-events:none}
+.kr-sector-panel {position:absolute;inset:32px 0 0;display:flex;flex-direction:column;min-height:0;background:var(--gtp-bg,#111214);z-index:2;padding:2px}
+.kr-sector-status {min-height:20px;font-size:12px;text-align:right;color:var(--gtp-muted,#9ba2ad);padding:0 4px}
+.kr-sector-grid {flex:1;min-height:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:3px}
+.kr-sector-group {grid-column:span 2;min-height:0;min-width:0;display:grid;grid-template-rows:26px minmax(0,1fr)}
+.kr-sector-group:nth-child(-n+2) {grid-column:span 3}
+.kr-sector-group-head {min-width:0;display:flex;align-items:center;gap:6px;padding:0 7px;background:#202228;color:#fff;font-size:clamp(11px,1.15vw,17px);font-weight:700;white-space:nowrap}
+.kr-sector-group-name {overflow:hidden;text-overflow:ellipsis}
+.kr-sector-market-name {font-size:10px;font-weight:500;opacity:.85}
+.kr-sector-group-rate{margin-left:auto;font-variant-numeric:tabular-nums}
+.kr-sector-tiles {min-height:0;display:grid;grid-template-columns:1.1fr 1fr;grid-template-rows:1fr 1fr;gap:1px}
+.kr-sector-tile {background:#4b4331;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:3px;padding:4px;min-width:0;min-height:0;overflow:hidden;container-type:inline-size;color:white;font-weight:700}
+.kr-sector-tile[data-intensity="2"] {background:#645537}
+.kr-sector-tile[data-intensity="3"] {background:#78633f}
+.kr-sector-tile[data-intensity="4"] {background:#927a47}
+.kr-sector-tile-1 {grid-row:span 2}
+.kr-sector-tile:only-child {grid-column:1/-1}
+.kr-sector-tile:nth-last-child(1):nth-child(2) {grid-row:span 2}
+.kr-sector-stock-name,.kr-sector-stock-rate {font-size:clamp(12px,12cqi,34px);line-height:1.14;overflow-wrap:anywhere}
+.kr-sector-stock-rate {font-variant-numeric:tabular-nums}
+.kr-sector-no-stocks {grid-column:1/-1;grid-row:1/-1;display:grid;place-items:center;color:var(--gtp-muted,#9ba2ad);font-size:13px}
+@media(max-width:767px) {
+  .industry-sector-domestic > #marketIndustryMap {min-height:640px}
+  .kr-sector-grid {grid-template-columns:1fr;grid-template-rows:repeat(5,minmax(105px,1fr));overflow-y:auto}
+  .kr-sector-group,.kr-sector-group:nth-child(-n+2){grid-column:1}
+  .kr-sector-group-head {font-size:13px}
+  .kr-sector-stock-name,.kr-sector-stock-rate{font-size:clamp(12px,9cqi,20px)}
+}
+
+/* Only the domestic industry heading changes hue, not the stock tiles. */
+.kr-sector-group-head[data-direction="up"] :is(.kr-sector-group-name,.kr-sector-group-rate){color:#cbb067}
+.kr-sector-group-head[data-direction="down"] :is(.kr-sector-group-name,.kr-sector-group-rate){color:#7F9CD6}
+.kr-sector-group-head[data-direction="flat"] :is(.kr-sector-group-name,.kr-sector-group-rate){color:#b6b6b6}
