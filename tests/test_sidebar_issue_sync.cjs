@@ -130,7 +130,7 @@ class Element {
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featuredSix = false, newsAi = null, valueRows: initialValueRows = null, calendar = null, sectors = null, industries = null } = {}) {
+function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featuredSix = false, newsAi = null, valueRows: initialValueRows = null, calendar = null, sectors = null, industries = null, proxyEtfs = [] } = {}) {
   let mockNow = 1_000_000;
   const storage = new Map([[
     'gaemiGTP_market_sidebar_order_us_value_v1', JSON.stringify(initialOrder)
@@ -223,7 +223,7 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
       return { ok: true, json: async () => ({ ok: true, items: [] }) };
     }
     if (url === '/market/us-industries?include_stocks=1&view=heatmap' && industries) {
-      return { ok: true, json: async () => ({ ok: true, source: 'kiwoom:usa10101+usa23000', items: industries }) };
+      return { ok: true, json: async () => ({ ok: true, source: 'kiwoom:usa10101+usa23000', items: industries, proxy_etf_quotes: proxyEtfs }) };
     }
     if (url === '/market/us-industries?include_stocks=1&view=heatmap') {
       return { ok: true, json: async () => ({
@@ -1392,9 +1392,15 @@ test('broadcast market cards over the heatmap fill remaining height but leave th
 });
 
 
-test('approved broadcast partial sector split uses existing 52 stocks, keeps original outer boxes and reports subgroup returns', async () => {
+test('approved broadcast partial sector split uses existing 52 stocks, preserves outer boxes and uses representative ETF returns', async () => {
   const setupWide = async mode => {
-    const app = setup({ industries: treemapIndustries() });
+    const proxyEtfs = [
+      {symbol:'IGV',price:100,change_pct:2.25,received_at_ms:1_000_000,stale:false},
+      {symbol:'DRIV',price:100,change_pct:-0.75,received_at_ms:1_000_000,stale:false},
+      {symbol:'CIBR',price:100,change_pct:-2.5,received_at_ms:1_000_000,stale:false},
+      {symbol:'VOLT',price:33,change_pct:0,received_at_ms:1_000_000,stale:false,no_trade:true}
+    ];
+    const app = setup({ industries: treemapIndustries(), proxyEtfs });
     const pane = { getBoundingClientRect: () => ({ top: 0, bottom: app.window.innerHeight }) };
     app.window.GaemiGTPPageMode = mode;
     app.window.innerWidth = 1920;
@@ -1425,9 +1431,12 @@ test('approved broadcast partial sector split uses existing 52 stocks, keeps ori
     assert.deepEqual(row.children[1].children.map(x=>x.dataset.industrySymbol).sort(),symbols);
     assert.ok(row.children[0].title.includes('공식 업종지수 아님'));
   }
-  assert.equal(find('broadcast_software').children[0].children[1].textContent,'+1.50%');
-  assert.equal(find('broadcast_automotive').children[0].children[1].textContent,'-1.50%');
-  assert.equal(find('broadcast_security').children[0].children[1].textContent,'-1.50%');
+  assert.equal(find('broadcast_software').children[0].children[1].textContent,'+2.25%');
+  assert.equal(find('broadcast_automotive').children[0].children[1].textContent,'-0.75%');
+  assert.equal(find('broadcast_security').children[0].children[1].textContent,'-2.50%');
+  assert.equal(find('broadcast_power').children[0].dataset.industryProxyEtf,'VOLT');
+  assert.ok(find('broadcast_power').children[0].title.includes('거래 없음'));
+  assert.equal(find('broadcast_network').children[0].children[1].textContent,'—');
   // Each parent's exact bounding rectangle and unrelated sector shapes are preserved.
   const bounds = list => [
     Math.min(...list.map(r=>parseInt(r.style.left,10))),
@@ -1451,6 +1460,6 @@ test('approved broadcast partial sector split uses existing 52 stocks, keeps ori
   app.industryQuotes([{symbol:'ORCL.O',price:100,change_pct:25,received_at_ms:1_000_000,stale:false}]);
   assert.deepEqual(geo(),prior);
   const software=treemapBlocks(app).find(row=>row.dataset.industrySectorKey==='broadcast_software');
-  assert.equal(software.children[0].children[1].textContent,'+7.13%');
+  assert.equal(software.children[0].children[1].textContent,'+2.25%', 'stock movement must not change ETF rate');
   assert.equal(blocks[0].children[0].dataset.widgetDragHandle,'industry');
 });
