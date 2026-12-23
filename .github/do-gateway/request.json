@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/probe_kis_us_close_exchange_20261223.py","request_id":"kiscloseexchange20261223","timeout":100}
