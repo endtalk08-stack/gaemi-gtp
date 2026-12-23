@@ -1,0 +1,18 @@
+[Unit]
+Description=One-time read-only domestic sector index diagnostic
+After=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=gaemigtp-news
+Group=gaemigtp-news
+EnvironmentFile=/etc/gaemigtp/kiwoom.env
+WorkingDirectory=/opt/gaemigtp-news/app
+ExecStart=/opt/gaemigtp-news/venv/bin/python -c "import requests,json,time; from backend.providers.kiwoom_us_quotes import issue_access_token; t=issue_access_token(); h={'authorization':'Bearer '+t,'Content-Type':'application/json;charset=UTF-8','api-id':'ka20003'}; exec(\"for c in ('001','101'):\\n r=requests.post('https://api.kiwoom.com/api/dostk/sect',headers=h,json={'inds_cd':c},timeout=10,allow_redirects=False)\\n d=r.json() if r.status_code==200 else {}\\n print('KR_SECTORS='+json.dumps({'market':c,'http':r.status_code,'code':d.get('return_code'),'more':r.headers.get('cont-yn'),'rows':[{k:x.get(k) for k in ('stk_cd','stk_nm','flu_rt','pre_sig','flo_stk_num')} for x in d.get('all_inds_idex',[])]},ensure_ascii=False),flush=True)\\n time.sleep(1)\")"
+TimeoutStartSec=45
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
