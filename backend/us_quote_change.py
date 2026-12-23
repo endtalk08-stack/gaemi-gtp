@@ -2,6 +2,7 @@
 import datetime as dt
 import json
 import math
+import os
 import threading
 import time
 import urllib.parse
@@ -16,6 +17,9 @@ _CACHE = {}
 _OFFICIAL_CACHE = {}
 _KIWOOM_CLOSE_CACHE = {}
 _REGULAR_CLOSE_CACHE = {}
+_KIS_READ_LOCK = threading.Lock()
+_KIS_NEXT_READ = 0.0
+_KIS_RETRY = {}
 
 
 def _is_trading_day(day):
@@ -120,6 +124,78 @@ def _lookup(symbol, exchange, target, exact):
         return float(close), day.isoformat()
     except (OSError, ValueError, KeyError, IndexError, TypeError, OverflowError):
         return None
+
+
+def _kis_daily_close_row(payload, target):
+    """Validate the exact unadjusted historical daily close, not a current tick."""
+    if not isinstance(payload, dict) or str(payload.get("rt_cd")) != "0":
+        return None
+    rows = payload.get("output2")
+    if not isinstance(rows, list):
+        return None
+    exact = [row for row in rows if isinstance(row, dict)
+             and str(row.get("xymd")) == target.strftime("%Y%m%d")]
+    if len(exact) != 1:
+        return None
+    row = exact[0]
+    try:
+        close, low, high = (float(row[k]) for k in ("clos", "low", "high"))
+        if (not all(math.isfinite(v) for v in (close, low, high))
+                or not 0 < low <= close <= high < 10000000):
+            return None
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+    return close, target.isoformat()
+
+
+def _lookup_kis_regular_close(symbol, exchange, target):
+    """Fallback only for a final dated regular close from KIS daily history.
+
+    Production 2026-12-23: QQQ, NVDA, SOXX, XLK and MSFT all matched the
+    KIS day-session quote's previous regular close exactly. Keep the
+    existing Kiwoom live trade price and never use KIS live prices here.
+    """
+    global _KIS_NEXT_READ
+    excd = {"NY": "NYS", "ND": "NAS", "NA": "AMS"}.get(exchange)
+    if excd is None or not _regular_close_final(target):
+        return None
+    api_symbol = {"BRKB": "BRK.B", "BRKA": "BRK.A"}.get(symbol, symbol)
+    if not isinstance(api_symbol, str) or not api_symbol or len(api_symbol) > 20:
+        return None
+    key = os.environ.get("KIS_APP_KEY", "").strip()
+    secret = os.environ.get("KIS_APP_SECRET", "").strip()
+    if not key or not secret:
+        return None
+    retry_key = symbol, exchange, target
+    # Limit the new historical endpoint to two calls per second at most.
+    # The existing six-worker baseline pool keeps quote publication asynchronous.
+    with _KIS_READ_LOCK:
+        if time.monotonic() < _KIS_RETRY.get(retry_key, 0):
+            return None
+        if len(_KIS_RETRY) >= 512:
+            _KIS_RETRY.pop(next(iter(_KIS_RETRY)))
+        _KIS_RETRY[retry_key] = time.monotonic() + 300
+        try:
+            from backend.kis_night_futures_feed import REST_BASE, get_access_token
+            token = get_access_token(key, secret)
+            wait = _KIS_NEXT_READ - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            query = urllib.parse.urlencode({"AUTH": "", "EXCD": excd, "SYMB": api_symbol,
+                                             "GUBN": "0", "BYMD": target.strftime("%Y%m%d"), "MODP": "0"})
+            request = urllib.request.Request(
+                REST_BASE + "/uapi/overseas-price/v1/quotations/dailyprice?" + query,
+                headers={"authorization": "Bearer " + token, "appkey": key, "appsecret": secret,
+                         "tr_id": "HHDFS76240000", "custtype": "P"})
+            _KIS_NEXT_READ = time.monotonic() + 0.6
+            with urllib.request.urlopen(request, timeout=8) as response:
+                payload = json.load(response)
+            result = _kis_daily_close_row(payload, target)
+            if result is not None:
+                print("KIS_US_REGULAR_CLOSE_OK symbol=" + symbol + " date=" + target.isoformat(), flush=True)
+            return result
+        except (OSError, RuntimeError, ValueError, TypeError, ImportError, KeyError):
+            return None
 
 
 def _kiwoom_daily_close(symbol, exchange, day):
@@ -244,7 +320,7 @@ def _verified_baseline(symbol, exchange, target, exact):
     The Yahoo daily candle close is the regular-session close; on 2026-12-18
     it reproduced Kiwoom's own live rate for QQQ, NVDA, MU, SOXX, XLK and others.
     The verified day-session FE regular close is also cached when available.
-    An unverified baseline shows no percentage rather than a wrong one.
+    When Yahoo has no final close, cross-checkable KIS historical daily data\n    may provide that same exact regular close. Unverified values remain blank.
     """
     key = symbol, target
     with _LOCK:
@@ -252,6 +328,8 @@ def _verified_baseline(symbol, exchange, target, exact):
     if cached is not None:
         return cached
     row = _lookup(symbol, exchange, target, True)
+    if row is None:
+        row = _lookup_kis_regular_close(symbol, exchange, target)
     if row is None:
         return None
     result = (row[0], target.isoformat())
