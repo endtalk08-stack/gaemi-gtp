@@ -1061,10 +1061,10 @@
 [data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id][data-central-widget-id="qqq"] .central-widget-card__kospi-market strong{font-size:var(--us-market-price-size,clamp(12px,min(5cqi,3.5vh),36px))!important}
 [data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id][data-central-widget-id="qqq"] .central-widget-card__kospi-change{font-size:var(--us-market-rate-size,clamp(20px,min(17cqi,9vh),98px))!important}
 [data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id][data-central-widget-id="qqq"] > :is([data-market-tags],[data-qqq-reason]){
- grid-row:3;grid-column:1;align-self:stretch!important;width:calc(100% + 16px)!important;margin:0 -8px!important;background:#323232!important;border:0!important;padding:0 8px!important;box-sizing:border-box
+ grid-row:3;grid-column:1;align-self:stretch!important;width:100%!important;margin:0!important;background:transparent!important;border:0!important;padding:0!important;box-sizing:border-box
 }
-[data-industry-widget-target].industry-sector-us-board [data-market-tags="board-three"] .us-board-news-row{background:transparent!important;border:0!important;padding:0 3px!important;color:#ded8cb!important}
-[data-industry-widget-target].industry-sector-us-board [data-market-tags="board-three"] .us-board-news-title{color:#ded8cb!important}
+[data-industry-widget-target].industry-sector-us-board [data-market-tags="board-three"] .us-board-news-row{background:transparent!important;border:0!important;padding:0 3px!important;color:#bfc3cb!important}
+[data-industry-widget-target].industry-sector-us-board [data-market-tags="board-three"] .us-board-news-title{color:#bfc3cb!important}
 .us-board-market-placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:#343536;color:#ded8cb;border-right:2px solid #151515;border-bottom:2px solid #151515;container-type:inline-size;min-width:0;min-height:0;overflow:hidden;text-align:center}
 .us-board-placeholder-value{font-size:clamp(16px,min(20cqi,4vh),40px);font-weight:200;line-height:1.05;color:#ded8cb}
 @media(max-width:1023px){
