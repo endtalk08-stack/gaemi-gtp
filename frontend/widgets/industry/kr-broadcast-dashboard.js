@@ -37,11 +37,11 @@
         Array.isArray(r.stocks) && r.stocks.every(s=>typeof s.symbol==='string' && typeof s.name==='string' && finite(s.change_pct))) &&
       data.fixed_quotes && Object.keys(data.fixed_quotes).some(k=>finite(data.fixed_quotes[k]?.change_pct));
   }
-  function side(rows,weak){
+  function side(rows){
     const s=el('div','krbd-side');
-    rows.forEach((r,i)=>{
+    rows.forEach(r=>{
       const g=el('section','krbd-side-group'), h=el('header','krbd-side-head');
-      h.textContent=(weak?(r.change_pct<0?'하락 ':'하위 ')+(i+1)+'위':(i+1)+'위')+' '+r.name+' '+fmt(r.change_pct);
+      h.textContent=r.name+' '+fmt(r.change_pct);
       h.title=r.market_name;color(h,r.change_pct,true);g.append(h);
       const stocks=el('div','krbd-side-stocks');
       for(let k=0;k<3;k++){
@@ -62,16 +62,39 @@
       g.append(h,grid);row.append(g);
     }return row;
   }
-  const market=[['sox','반도체 지수'],['us-10y','미국 10년물'],['nasdaq','나스닥 선물'],['kospi','코스피'],['kosdaq','코스닥'],['usdkrw','달러/원'],['btc-krw','비트코인'],['wti','유가'],['gold','금']];
+  const market=[['sox','반도체'],['us-10y','미국 10년물'],['nasdaq','나스닥 선물'],['kospi','코스피'],['kosdaq','코스닥'],['usdkrw','달러/원'],['btc-krw','비트코인'],['wti','유가'],['gold','금']];
   let marketQuotes={}, lastRead=0, pending=null, observer=null;
   function fit(root){
     if(!root.isConnected)return;
     let canvas;
     try{canvas=document.createElement('canvas').getContext('2d');}catch(_){return;}
     if(!canvas)return;
+    // Keep the six industry labels on one line, without ranking prefixes.
+    // Measure against the actual font rather than a character-count estimate.
+    const widthAt=(e,text,size)=>{
+      canvas.font='700 '+size+'px '+(window.getComputedStyle(e).fontFamily||'sans-serif');
+      return canvas.measureText(text).width;
+    };
+    const fitWidth=(e,text,limit,max)=>{
+      let size=Math.max(10,Math.floor(max));
+      while(size>10&&widthAt(e,text,size)>limit)size--;
+      return size;
+    };
+    for(const head of root.querySelectorAll('.krbd-side-head')){
+      const width=head.clientWidth-8,height=head.clientHeight-4;
+      if(width>0&&height>0)head.style.fontSize=fitWidth(head,head.textContent,width,Math.min(23,height/1.13))+'px';
+    }
     for(const t of root.querySelectorAll('.krbd-tile')){
       const name=t.querySelector('.krbd-name'),price=t.querySelector('.krbd-price'),rate=t.querySelector('.krbd-rate');
       const w=t.clientWidth-10,h=t.clientHeight-8;if(w<=0||h<=0)continue;
+      if(price){
+        // Market values are secondary; spend the available room on movement.
+        const rs=fitWidth(rate,rate.textContent,w,Math.min(100,h/2.52));
+        const ns=fitWidth(name,t.dataset.label,w,rs*.90);
+        const ps=fitWidth(price,price.textContent,w,rs*.43);
+        name.style.fontSize=ns+'px';price.style.fontSize=ps+'px';rate.style.fontSize=rs+'px';
+        continue;
+      }
       function candidate(parts){
         for(let size=Math.min(96,Math.floor(h*.55));size>=10;size--){
           canvas.font='700 '+size+'px sans-serif';
@@ -133,7 +156,7 @@
       const t=tile(name,b?.change_pct??q?.changePct,undefined,id,b?.price??q?.price??null,id==='us-10y'?'%p':'%');top.append(t);
     }
     center.append(top,groupRow(groups.slice(0,5),data.fixed_quotes),groupRow(groups.slice(5),data.fixed_quotes));
-    root.replaceChildren(side(data.items.slice(0,3),false),center,side(data.weak_items,true));
+    root.replaceChildren(side(data.items.slice(0,3)),center,side(data.weak_items));
     fit(root);
     if(typeof ResizeObserver!=='undefined'){observer?.disconnect();observer=new ResizeObserver(()=>fit(root));observer.observe(root);}
     if(!data.stale&&!data.dashboard_stale&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){

@@ -707,12 +707,16 @@
 .krbd-side,.krbd-center {display:grid;grid-template-rows:repeat(3,minmax(0,1fr));min-width:0;min-height:0;gap:4px}
 .krbd-side-group,.krbd-group {display:grid;grid-template-rows:minmax(24px,12%) minmax(0,1fr);min-height:0;min-width:0;gap:1px;overflow:hidden}
 .krbd-side-head,.krbd-group-head {display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.13;font-size:clamp(11px,1.16vw,23px);font-weight:700;min-width:0;overflow:hidden;overflow-wrap:anywhere}
+.krbd-side-head {white-space:nowrap;overflow-wrap:normal;padding:0 3px}
 .krbd-group-head {background:#323232;color:#ded8cb;font-size:clamp(10px,1.05vw,21px)}
 .krbd-side-stocks {display:grid;grid-template-rows:repeat(3,minmax(0,1fr));gap:1px;min-height:0}
 .krbd-tile {display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-width:0;min-height:0;overflow:hidden;padding:3px;background:#292a2c;font-weight:700;line-height:1.05}
 .krbd-name {white-space:pre-line;line-height:1.05;max-width:100%;font-size:20px}
 .krbd-rate,.krbd-price {font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.05;font-size:15px}
 .krbd-markets {display:grid;grid-template-columns:minmax(0,214fr) minmax(0,530fr) minmax(0,265fr) minmax(0,265fr) minmax(0,214fr);grid-template-rows:repeat(2,minmax(0,1fr));min-height:0;gap:2px}
+.krbd-markets .krbd-name {white-space:nowrap;font-size:24px}
+.krbd-markets .krbd-price {font-size:12px}
+.krbd-markets .krbd-rate {font-size:27px}
 .krbd-markets [data-quote-id="sox"]{grid-area:1/1}
 .krbd-markets [data-quote-id="us-10y"]{grid-area:2/1}
 .krbd-markets [data-quote-id="nasdaq"]{grid-area:1/2/3/3}
