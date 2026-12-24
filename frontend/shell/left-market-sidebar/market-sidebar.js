@@ -640,6 +640,18 @@
       const fullscreen = solo && desktopFullscreen(list);
       main?.classList?.toggle('gaemi-industry-fullscreen', fullscreen);
       const width = Math.round(list.clientWidth || 0);
+      // In the optional broadcast board the market strip and the two map
+      // halves share the same exact row size as the three side groups.
+      if(pane && window.innerWidth>=1024 && list.parentElement?.classList?.contains('industry-sector-us-board')){
+        const host=list.parentElement, v=Math.min(window.innerHeight||0,window.visualViewport?.height||Infinity);
+        const hb=host.getBoundingClientRect(),pb=pane.getBoundingClientRect();
+        const available=Math.floor(Math.min(v,pb.bottom)-Math.max(hb.top,pb.top||0)-32);
+        if(available>=360&&width>=TREEMAP_MIN_WIDTH){
+          const row=Math.floor(Math.min(available/3, requestedIndustryHeight>0&&!fullscreen?Math.max(120,requestedIndustryHeight/2):Infinity));
+          host.style.setProperty('--us-board-row-height',row+'px');
+          return {width,height:row*2};
+        }
+      }
       const normalHeight = Math.round(width * TREEMAP_ASPECT);
       const viewport = Math.min(window.innerHeight || 0, window.visualViewport?.height || Infinity);
       const leftRecording=window.innerWidth>=1024 && document.body?.classList.contains('left-home-maximized') &&
@@ -662,7 +674,9 @@
         // takes layout height, so the map stays fixed when the caption appears.
         const header = list.parentElement?.querySelector(':scope > [data-sector-control]');
         const headerHeight = header ? Math.ceil(header.getBoundingClientRect().height) : 0;
-        return { width, height: Math.max(180, Math.floor(viewport) - headerHeight) };
+        const strip = list.parentElement?.querySelector(':scope > [data-us-industry-market-strip]:not([hidden])');
+        const stripHeight = strip ? Math.ceil(strip.getBoundingClientRect().height) : 0;
+        return { width, height: Math.max(180, Math.floor(viewport) - headerHeight - stripHeight) };
       }
       // The manual grip is independent of which market cards sit above the map.
       // Fullscreen keeps its existing automatic fill; the ordinary desktop scene
@@ -918,6 +932,12 @@
       const stockPctFor = (stock, live = industryQuoteFor(stock.symbol)) =>
         live ? (Number.isFinite(live.change_pct) ? live.change_pct : null)
           : stock.hideChange || closeExpired(stock) ? null : Number.isFinite(stock.change_pct) ? stock.change_pct : null;
+      // Reuse the same already validated quote and display-name logic for
+      // the side rank; this never performs a separate request.
+      if(window.GaemiGTPPageMode==='broadcast')window.GaemiGTPIndustryWidget?.setUsRankings?.(orderedRows.map(({sector,stocks})=>({
+        key:sector.key,name:sector.name,rate:sectorPctFor(sector),stocks:stocks.map(stock=>({symbol:String(stock.symbol),
+          name:tradingValueDisplayName({...stock,name:String(stock.source_name||stock.name||'')}),rate:stockPctFor(stock)}))
+      })));
       const makeStockTile = (stock, sector) => {
           const live = industryQuoteFor(stock.symbol);
           const pct = stockPctFor(stock, live);
@@ -995,7 +1015,15 @@
         // Packing against the fitted height changes which sector and company is above another.
         const referenceHeight = Math.round(width * TREEMAP_ASPECT);
         const scaledY = y => Math.round(y * height / referenceHeight);
-        alignTreemapSeams(squarify(sectors, 0, 0, width, referenceHeight), referenceHeight).forEach((box, index) => {
+        const board=window.innerWidth>=1024 && list.parentElement?.classList?.contains('industry-sector-us-board');
+        // Fixed sector blocks match the approved two halves, not a new
+        // market-cap arrangement on each quote. Stock sizing remains by cap.
+        const slots={information_technology:[0,0,.5,.5],communication_services:[.5,0,.304,.5],consumer_discretionary:[.804,0,.196,.5],
+          theme_semiconductors:[0,.5,.5,.5],finance:[.5,.5,.157,.5],consumer_staples:[.657,.5,.178,.25],healthcare:[.657,.75,.178,.25],
+          energy:[.835,.5,.165,.185],theme_bitcoin:[.835,.685,.165,.155],industrials:[.835,.84,.165,.16]};
+        const boxes=board?sectors.map(item=>{const [x,y,w,h]=slots[item.sector.key];return {item,x:x*width,y:y*referenceHeight,w:w*width,h:h*referenceHeight};})
+          :alignTreemapSeams(squarify(sectors,0,0,width,referenceHeight),referenceHeight);
+        boxes.forEach((box, index) => {
           const { sector, stocks: ranked } = box.item;
           const left = Math.round(box.x);
           const naturalTop = Math.round(box.y);
@@ -1047,6 +1075,21 @@
                     nameSpan.textContent = ticker;
                     label = shorter;
                   }
+                }
+              }
+              if (board) {
+                const nameSpan=tile.querySelector('.industry-map-stock-name');
+                const ticker=canonicalMarkTicker(cell.item.stock.symbol);
+                if(ticker==='COIN'&&nameSpan)nameSpan.textContent='코인베이스';
+                const text=nameSpan?.textContent||displayName;
+                const space=Math.max(0,w-8),height=Math.max(0,h-5);
+                // Fit the two lines independently: a long name must not shrink its return.
+                const pctSize=changeText?Math.floor(Math.min(40,height*.50,space/Math.max(1,treemapTextEm(changeText)))):0;
+                const nameSize=Math.floor(Math.min(40,height*.43,space/Math.max(1,treemapTextEm(text))));
+                if(nameSize>=8&&(!changeText||pctSize>=8)){
+                  tile.style.setProperty('--industry-treemap-font',nameSize+'px');
+                  tile.style.setProperty('--industry-treemap-rate-font',pctSize+'px');
+                  label={mode:'full',size:nameSize};
                 }
               }
               if (label.mode === 'full') {

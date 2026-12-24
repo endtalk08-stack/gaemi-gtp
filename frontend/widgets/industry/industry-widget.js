@@ -53,7 +53,7 @@
   // node and continues to own the existing height grip and layout.
   const SECTOR_MARKET_KEY = 'gaemiGTP_broadcast_sector_market_v1';
   let market = 'us', controller = null, timer = 0, generation = 0, cached = null;
-  try { if (localStorage.getItem(SECTOR_MARKET_KEY) === 'kr') market = 'kr'; } catch (_) {}
+  try { const saved=localStorage.getItem(SECTOR_MARKET_KEY); if (['kr','us-board'].includes(saved)) market=saved; } catch (_) {}
   const fmt = n => (n > 0 ? '+' : '') + n.toFixed(2) + '%';
   const validNumber = n => typeof n === 'number' && Number.isFinite(n);
   const node = (tag, cls, value) => {
@@ -192,6 +192,77 @@
     };
     paintKr(panel,cached); if(target.getClientRects().length) void load(); else setTimeout(load,500); timer=setInterval(load,60000);
   }
+  // Market strip belongs only to the central US broadcast heatmap.
+  // The adapter-owned quote DOM stays intact; heat colours follow the
+  // already displayed signed change, never a fabricated price.
+  function paintUsMarketStrip(strip) {
+    for (const card of strip.children) {
+      const raw = card.querySelector('.central-widget-card__kospi-change')?.textContent?.trim() || '';
+      const value = /^[+-]?\d+(?:\.\d+)?%$/.test(raw) ? Number(raw.slice(0,-1)) : NaN;
+      const tone = !Number.isFinite(value) || Math.abs(value)<0.005 ? 'flat'
+        : (value>0?'up':'down')+'-'+(Math.abs(value)>=3?'high':Math.abs(value)>=1?'mid':'low');
+      if(card.dataset.industryMarketHeat!==tone) card.dataset.industryMarketHeat=tone;
+    }
+  }
+  // The selected broadcast board ranks the exact groups and stocks already
+  // visible in the existing US map. No extra market API calls or estimates.
+  let usRankRows=[];
+  const boardColor=(value,sector=false)=>{
+    if(!validNumber(value)||value===0)return '#343536';
+    const a=Math.abs(value),tier=a>=(sector?3:5)?3:a>=2?2:a>=.75?1:0;
+    return (value>0?['#514632','#665538','#7a653e','#a88b4f']:['#303b4a','#38485f','#425571','#566c96'])[tier];
+  };
+  function paintUsRankings(target) {
+    const left=target?.querySelector('[data-us-rank-side="strong"]'),right=target?.querySelector('[data-us-rank-side="weak"]');
+    if(!left||!right)return;
+    const sorted=usRankRows.filter(r=>validNumber(r.rate)).slice().sort((a,b)=>b.rate-a.rate||a.key.localeCompare(b.key));
+    const strong=sorted.slice(0,Math.min(3,Math.ceil(sorted.length/2)));
+    const weak=sorted.slice(strong.length).reverse().slice(0,3);
+    for(const [side,rows,descending] of [[left,strong,true],[right,weak,false]]) {
+      const before=new Map([...side.querySelectorAll('[data-rank-key]')].map(x=>[x.dataset.rankKey,x.getBoundingClientRect()]));
+      const groups=[];
+      for(let i=0;i<3;i++) {
+        const r=rows[i],g=node('section','us-board-rank-group'),head=node('header','us-board-rank-head',r?r.name+' '+fmt(r.rate):'—');
+        const rankPalette=descending?['#566d4b','#435640','#343f32']:['#86564b','#69443d','#4e3432'];
+        head.style.backgroundColor=r?rankPalette[i]:'#343536';
+        head.title=(descending?'상위 ':'하위 ')+(i+1)+'위 · 기존 미국맵 대표 ETF 등락률 기준 상대 순위';g.append(head);
+        const tiles=(r?.stocks||[]).filter(st=>validNumber(st.rate)).slice().sort((a,b)=>(descending?b.rate-a.rate:a.rate-b.rate)||a.symbol.localeCompare(b.symbol)).slice(0,3);
+        for(let j=0;j<3;j++){
+          const st=tiles[j],tile=node('div','us-board-rank-stock');tile.style.backgroundColor=boardColor(st?.rate);
+          const rankName=st?.symbol==='COIN'?'코인베이스':st?.name||'—';
+          const nameNode=node('span','us-board-rank-name',rankName);
+          if(st) nameNode.title=st.name;
+          const nameEm=[...rankName].reduce((n,ch)=>n+(/[가-힣]/.test(ch)?1: /\s/.test(ch)?.35:.68),0);
+          nameNode.style.setProperty('--us-rank-name-em',String(Math.max(1,nameEm)));
+          if(st?.symbol==='MSTR'||st?.symbol==='COIN') nameNode.style.setProperty('--us-rank-name-max','32px');
+          tile.append(nameNode,node('strong','us-board-rank-rate',st?fmt(st.rate):'—'));
+          if(st)tile.dataset.rankKey=r.key+'|'+st.symbol;g.append(tile);
+        }groups.push(g);
+      }
+      side.replaceChildren(...groups);
+      if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)for(const t of side.querySelectorAll('[data-rank-key]')){
+        const a=t.getBoundingClientRect(),b=before.get(t.dataset.rankKey);
+        if(b&&a.width&&a.height&&(a.x!==b.x||a.y!==b.y)&&t.animate)t.animate([{transform:`translate(${b.x-a.x}px,${b.y-a.y}px)`},{transform:'none'}],{duration:850,easing:'ease-out'});
+      }
+    }
+  }
+  function setUsRankings(rows){
+    usRankRows=Array.isArray(rows)?rows:[];
+    const target=document.querySelector('[data-industry-widget-target].industry-sector-us-board');
+    if(target)paintUsRankings(target);
+  }
+  function syncUsMarketStrip(target) {
+    const strip=target?.querySelector('[data-us-industry-market-strip]');
+    const visible=Boolean(strip && market==='us-board' && !target.classList.contains('industry-sector-folded') &&
+      target.closest('[data-central-widget-id="industry"]')?.parentElement===document.getElementById('centralWidgetDockBody'));
+    if(strip) {
+      strip.hidden=!visible;
+      target.classList.toggle('industry-sector-us-board',visible);
+      for(const side of target.querySelectorAll('[data-us-rank-side]'))side.hidden=!visible;
+      if(visible){paintUsMarketStrip(strip);paintUsRankings(target);}
+    }
+    window.GaemiGTPWidgetDock?.setIndustryMarketStrip?.(visible?strip:null);
+  }
   function bindSectorControl(target, map) {
     if (window.GaemiGTPPageMode !== 'broadcast' || target.querySelector('[data-sector-control]')) return;
     const header = node('div','industry-sector-control'); header.dataset.sectorControl='true';
@@ -201,7 +272,7 @@
     toggle.type='button'; toggle.setAttribute('aria-label','국내·미국 섹터 선택'); toggle.setAttribute('aria-expanded','false');
     const menu=node('div','gnw-broadcast-menu industry-sector-menu'); menu.hidden=true;
     menu.setAttribute('role','group'); menu.setAttribute('aria-label','시장 선택');
-    const options=[['kr','국내'],['us','미국']].map(([id,label])=>{
+    const options=[['kr','국내'],['us','미국'],['us-board','미국 방송형']].map(([id,label])=>{
       const button=node('button','industry-sector-option',label); button.type='button'; button.dataset.sectorMarket=id; menu.append(button); return button;
     });
     const fold=node('button','gtv-head__button industry-sector-fold');
@@ -213,7 +284,16 @@
     const panel=node('section','kr-sector-panel'); panel.hidden=true;
     const status=node('div','kr-sector-status'); status.dataset.krSectorStatus='true'; status.setAttribute('role','status');
     const grid=node('div','kr-sector-grid'); grid.dataset.krSectorGrid='true'; panel.append(status,grid);
-    target.append(header,panel);
+    const strip=node('section','us-industry-market-strip');
+    strip.dataset.usIndustryMarketStrip='true'; strip.hidden=true; strip.setAttribute('aria-label','미국 시장 지표');
+    const left=node('aside','us-board-rank-side'),right=node('aside','us-board-rank-side');
+    left.dataset.usRankSide='strong';right.dataset.usRankSide='weak';left.hidden=true;right.hidden=true;
+    left.setAttribute('aria-label','표시 업종 등락률 상위 3개');right.setAttribute('aria-label','표시 업종 등락률 하위 3개');
+    target.append(header,strip,panel,left,right);
+    if(window.MutationObserver) {
+      const observer=new MutationObserver(()=>paintUsMarketStrip(strip));
+      observer.observe(strip,{childList:true,characterData:true,subtree:true});
+    }
     const closeMenu = () => {menu.hidden=true; toggle.setAttribute('aria-expanded','false');};
     const show = () => {
       const domestic=market==='kr';
@@ -226,6 +306,7 @@
       map.inert=domestic||folded;
       if(domestic||folded) map.setAttribute('aria-hidden','true'); else map.removeAttribute('aria-hidden');
       panel.hidden=!domestic||folded;
+      syncUsMarketStrip(target);
       if(domestic&&!folded) startKr(target,panel); else stopKr();
     };
     const clearSolo = () => document.getElementById('mainContent')?.classList.remove('gaemi-industry-fullscreen','gaemi-industry-windowed-fill');
@@ -264,6 +345,7 @@
       if (map.parentElement !== widgetTarget) widgetTarget.prepend(map);
       bindHeightHandle(widgetTarget, map);
       bindSectorControl(widgetTarget, map);
+      if(window.GaemiGTPPageMode==='broadcast') syncUsMarketStrip(widgetTarget);
     } else if (homeSlot && map.parentElement !== homeSlot) {
       // Removing the plugin returns the same map node to its original sidebar position.
       stopKr();
@@ -271,10 +353,15 @@
       map.removeAttribute('aria-hidden');
       homeSlot.appendChild(map);
     }
+    if(!widgetTarget) window.GaemiGTPWidgetDock?.setIndustryMarketStrip?.(null);
 
     window.GaemiGTPMarketSidebar?.syncIndustryLayout?.();
   }
 
-  window.GaemiGTPIndustryWidget = { mount };
+  window.addEventListener('gaemi:widget-placement', event=>{
+    if(event.detail?.id==='industry' && window.GaemiGTPPageMode==='broadcast')
+      syncUsMarketStrip(document.querySelector('[data-industry-widget-target]'));
+  });
+  window.GaemiGTPIndustryWidget = { mount, setUsRankings };
   document.addEventListener('DOMContentLoaded', mount);
 }());

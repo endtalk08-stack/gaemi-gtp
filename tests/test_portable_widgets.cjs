@@ -2395,3 +2395,85 @@ test('fixed domestic dashboard has eleven stable groups, nine market tiles and s
   await new Promise(resolve=>setTimeout(resolve,0));
   dom.window.close();
 });
+
+test('US broadcast industry reuses six market widgets, real quotes/news, and restores standalone selection on KR/fold/close', async () => {
+  const dom=new JSDOM('<aside id="leftMarketSidebar"><div id="marketIndustryWidgetSlot"><div id="marketIndustryMap"><div id="original-us">기존 종목</div></div></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
+  const w=dom.window,d=w.document;w.GaemiGTPPageMode='broadcast';d.documentElement.setAttribute('data-broadcast-market-layout','');
+  w.setInterval=()=>0;w.HTMLElement.prototype.getClientRects=()=>[{}];w.GaemiGTPMarketSidebar={syncIndustryLayout(){}};
+  const active=['qqq','btc-usd','wti','industry'];
+  w.localStorage.setItem('gaemiGTP_broadcast_sector_market_v1','us-board');
+  w.localStorage.setItem('gaemiGTP_central_widget_dock_broadcast_v2',JSON.stringify(active));
+  w.localStorage.setItem('gaemiGTP_widget_placements_v1',JSON.stringify(Object.fromEntries(active.map(id=>[id,'center']))));
+  w.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1','true');
+  const now=new Date().toISOString();
+  w.fetch=async url=>url==='/news/ai/us/market?include=kr'||url==='/news/ai/us/market'?{ok:true,json:async()=>({ok:true,items:[
+    {asset:'nasdaq',status:'ok',generated_at:now,headline:'나스닥 뉴스'},
+    {asset:'btc',status:'ok',generated_at:now,headline:'비트코인 뉴스'},
+    {asset:'wti',status:'ok',generated_at:now,headline:'원유 뉴스'}
+  ]})}: {ok:false};
+  w.GaemiGTPUsMacroNews={load:async()=>[]};
+  for(const p of ['frontend/widgets/catalog/catalog.js','frontend/widgets/industry/industry-widget.js','frontend/shell/center-chat/widget-dock/widget-dock.js','frontend/widgets/market-tags/market-tags.js'])w.eval(readFileSync(p,'utf8'));
+  const dock=w.GaemiGTPWidgetDock;dock.initialize();
+  const qqq=d.querySelector('[data-central-widget-id="qqq"]'),original=d.querySelector('#original-us'),grid=d.querySelector('#centralWidgetDockBody');
+  const tick=()=>new Promise(resolve=>setTimeout(resolve,20));await tick();
+  const strip=d.querySelector('[data-us-industry-market-strip]');
+  assert.equal(strip.hidden,false);
+  assert.deepEqual([...strip.children].map(x=>x.dataset.centralWidgetId),['qqq','btc-usd','wti','gold','dollar-index','night-futures']);
+  assert.deepEqual([...grid.children].map(x=>x.dataset.centralWidgetId),['industry']);
+  assert.equal(strip.children[0],qqq);
+  // Rankings are a read-only projection of existing verified group quotes,
+  // missing values never become zero, strong and weak groups never overlap.
+  const sideRows=[4,3,2,1,-1,-2,-3,null].map((rate,i)=>({key:String(i),name:'업종'+i,rate,stocks:[{symbol:'A'+i,name:'가',rate:2},{symbol:'B'+i,name:'나',rate:-1},{symbol:'C'+i,name:'다',rate:1},{symbol:'D'+i,name:'누락',rate:null}]}));
+  w.GaemiGTPIndustryWidget.setUsRankings(sideRows);
+  const left=d.querySelector('[data-us-rank-side="strong"]'),right=d.querySelector('[data-us-rank-side="weak"]');
+  assert.deepEqual([...left.querySelectorAll('header')].map(x=>x.textContent),['업종0 +4.00%','업종1 +3.00%','업종2 +2.00%']);
+  assert.deepEqual([...right.querySelectorAll('header')].map(x=>x.textContent),['업종6 -3.00%','업종5 -2.00%','업종4 -1.00%']);
+  assert.deepEqual([...left.querySelectorAll('header')].map(x=>x.style.backgroundColor),['rgb(86, 109, 75)','rgb(67, 86, 64)','rgb(52, 63, 50)']);
+  assert.deepEqual([...right.querySelectorAll('header')].map(x=>x.style.backgroundColor),['rgb(134, 86, 75)','rgb(105, 68, 61)','rgb(78, 52, 50)']);
+  assert.deepEqual([...right.querySelectorAll('.us-board-rank-group:first-child .us-board-rank-rate')].map(x=>x.textContent),['-1.00%','+1.00%','+2.00%']);
+  assert.ok(!left.textContent.includes('누락'));
+  d.querySelector('[data-sector-market="us"]').click();await tick();
+  assert.equal(strip.hidden,true);assert.equal(left.hidden,true);assert.equal(qqq.parentElement,grid);
+  d.querySelector('[data-sector-market="us-board"]').click();await tick();
+  assert.equal(strip.children[0],qqq);assert.equal(left.hidden,false);
+  assert.equal(d.querySelector('#original-us'),original);
+  assert.equal(d.querySelectorAll('[data-central-widget-id="qqq"]').length,1);
+  assert.deepEqual(Array.from(dock.getActiveIds()),active);
+  for(const id of ['gold','dollar-index','night-futures'])assert.equal(dock.isActive(id),true);
+  assert.equal(dock.move('qqq','right'),false,'embedded market cards cannot be separately dragged');
+  w.dispatchEvent(new w.CustomEvent('gaemi:qqq-quote',{detail:{quote:{symbol:'QQQ',price:677.88,change_pct:0.09,stale:false,received_at_ms:Date.now()-100}}}));
+  w.dispatchEvent(new w.CustomEvent('gaemi:qqq-quote',{detail:{quote:{symbol:'QQQ',price:677.92,change_pct:0.1,stale:false,received_at_ms:Date.now()}}}));
+  dock.setNightFuturesQuote({price:760.05,change_pct:-0.38,received_at_ms:Date.now(),connected:true});
+  await w.GaemiGTPMarketTags.refresh();await tick();
+  assert.equal(qqq.querySelector('[data-kospi-price]').textContent,'677.92');
+  assert.equal(qqq.querySelector('[data-kospi-change]').textContent,'+0.10%');
+  assert.notEqual(qqq.querySelector('[data-kospi-sparkline]').getAttribute('points'),'');
+  assert.equal(qqq.dataset.industryMarketHeat,'up-low');
+  assert.equal(strip.querySelector('[data-central-widget-id="night-futures"]').dataset.industryMarketHeat,'down-low');
+  assert.equal(strip.querySelector('[data-central-widget-id="gold"]').dataset.industryMarketHeat,'flat');
+  assert.equal(qqq.querySelector('[data-market-tags] .us-board-news-title').textContent,'나스닥 뉴스');
+  for(const [id,title] of [['btc-usd','비트코인 뉴스'],['wti','원유 뉴스']]){const tag=strip.querySelector('[data-central-widget-id="'+id+'"] [data-market-tags]');assert.equal(tag.querySelector('.us-board-news-title').textContent,title);assert.equal(tag.querySelector('time'),null);}
+  d.querySelector('[data-sector-market="kr"]').click();await tick();
+  assert.equal(strip.hidden,true);
+  assert.equal(strip.children.length,0);
+  assert.equal(qqq.parentElement,grid);
+  assert.deepEqual([...grid.children].map(x=>x.dataset.centralWidgetId),active);
+  assert.equal(d.querySelector('[data-central-widget-id="gold"]'),null);
+  assert.equal(dock.isActive('gold'),false);
+  d.querySelector('[data-sector-market="us-board"]').click();await tick();
+  assert.equal(strip.children[0],qqq);assert.equal(strip.children.length,6);
+  d.querySelector('[data-sector-fold]').click();await tick();
+  assert.equal(strip.hidden,true);assert.equal(qqq.parentElement,grid);
+  d.querySelector('[data-sector-fold]').click();await tick();
+  assert.equal(strip.children[0],qqq);
+  assert.equal(dock.move('industry','left'),true);await tick();
+  assert.equal(strip.hidden,true);assert.equal(qqq.parentElement,grid);
+  assert.equal(dock.move('industry','center'),true);await tick();
+  assert.equal(strip.children[0],qqq);
+  dock.remove('industry');await tick();
+  assert.equal(qqq.parentElement,grid);assert.equal(d.querySelector('#marketIndustryMap').parentElement.id,'marketIndustryWidgetSlot');
+  assert.equal(d.querySelectorAll('[data-central-widget-id="qqq"]').length,1);
+  assert.deepEqual(Array.from(dock.getActiveIds()),active.slice(0,-1));
+  assert.equal(d.querySelector('[data-central-widget-id="night-futures"]'),null);
+  dom.window.close();
+});
