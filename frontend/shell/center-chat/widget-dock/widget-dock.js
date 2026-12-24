@@ -34,10 +34,10 @@
   let dailySize = { ...DAILY_DEFAULT_SIZE };
   const cards = new Map();
   const placements = new Map();
-  // The US industry broadcast embeds the same six market cards, not copies
+  // The US industry broadcast embeds the same market cards, not copies
   // or a second data subscription. Standalone selections/placements remain
   // untouched so they can return when the market or widget is changed.
-  const INDUSTRY_MARKET_IDS = Object.freeze(['qqq', 'btc-usd', 'wti', 'gold', 'dollar-index', 'night-futures']);
+  const INDUSTRY_MARKET_IDS = Object.freeze(['qqq', 'wti', 'gold', 'dollar-index', 'us-2y', 'us-10y', 'night-futures', 'btc-usd']);
   let industryMarketHost = null, industryMarketQueued = false;
   function embeddedIndustryMarketHost() {
     return industryMarketHost?.isConnected && !industryMarketHost.hidden &&

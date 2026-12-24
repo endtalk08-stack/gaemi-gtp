@@ -198,7 +198,7 @@
   function paintUsMarketStrip(strip) {
     for (const card of strip.children) {
       const raw = card.querySelector('.central-widget-card__kospi-change')?.textContent?.trim() || '';
-      const value = /^[+-]?\d+(?:\.\d+)?%$/.test(raw) ? Number(raw.slice(0,-1)) : NaN;
+      const value = /^[+-]?\d+(?:\.\d+)?%p?$/.test(raw) ? Number(raw.replace(/%p?$/,'')) : NaN;
       const tone = !Number.isFinite(value) || Math.abs(value)<0.005 ? 'flat'
         : (value>0?'up':'down')+'-'+(Math.abs(value)>=3?'high':Math.abs(value)>=1?'mid':'low');
       if(card.dataset.industryMarketHeat!==tone) card.dataset.industryMarketHeat=tone;
@@ -275,7 +275,16 @@
       strip.hidden=!visible;
       target.classList.toggle('industry-sector-us-board',visible);
       for(const side of target.querySelectorAll('[data-us-rank-side]'))side.hidden=!visible;
-      if(visible){paintUsMarketStrip(strip);paintUsRankings(target);}
+      if(visible){
+        for(const [id,label] of [['eth','이더리움'],['xrp','리플']]){
+          if(strip.querySelector('[data-us-board-placeholder="'+id+'"]'))continue;
+          const tile=node('div','us-board-market-placeholder');
+          tile.dataset.usBoardPlaceholder=id;tile.title='시세 미연결';
+          tile.append(node('span','us-board-placeholder-name',label),node('strong','us-board-placeholder-value','X'));
+          strip.append(tile);
+        }
+        paintUsMarketStrip(strip);paintUsRankings(target);
+      }else strip.querySelectorAll('[data-us-board-placeholder]').forEach(tile=>tile.remove());
     }
     window.GaemiGTPWidgetDock?.setIndustryMarketStrip?.(visible?strip:null);
   }

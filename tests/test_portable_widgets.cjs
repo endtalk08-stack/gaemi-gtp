@@ -2396,7 +2396,7 @@ test('fixed domestic dashboard has eleven stable groups, nine market tiles and s
   dom.window.close();
 });
 
-test('US broadcast industry reuses six market widgets, real quotes/news, and restores standalone selection on KR/fold/close', async () => {
+test('US broadcast industry reuses eight market widgets, two placeholders, real quotes/news, and restores standalone selection on KR/fold/close', async () => {
   const dom=new JSDOM('<aside id="leftMarketSidebar"><div id="marketIndustryWidgetSlot"><div id="marketIndustryMap"><div id="original-us">기존 종목</div></div></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
   const w=dom.window,d=w.document;w.GaemiGTPPageMode='broadcast';d.documentElement.setAttribute('data-broadcast-market-layout','');
   w.setInterval=()=>0;w.HTMLElement.prototype.getClientRects=()=>[{}];w.GaemiGTPMarketSidebar={syncIndustryLayout(){}};
@@ -2418,7 +2418,9 @@ test('US broadcast industry reuses six market widgets, real quotes/news, and res
   const tick=()=>new Promise(resolve=>setTimeout(resolve,20));await tick();
   const strip=d.querySelector('[data-us-industry-market-strip]');
   assert.equal(strip.hidden,false);
-  assert.deepEqual([...strip.children].map(x=>x.dataset.centralWidgetId),['qqq','btc-usd','wti','gold','dollar-index','night-futures']);
+  assert.deepEqual([...strip.querySelectorAll(':scope > [data-central-widget-id]')].map(x=>x.dataset.centralWidgetId),['qqq','wti','gold','dollar-index','us-2y','us-10y','night-futures','btc-usd']);
+  assert.deepEqual([...strip.querySelectorAll('[data-us-board-placeholder]')].map(x=>[x.dataset.usBoardPlaceholder,x.textContent]),[['eth','이더리움X'],['xrp','리플X']]);
+  assert.equal(dock.isActive('eth'),false);assert.equal(dock.isActive('xrp'),false);
   assert.deepEqual([...grid.children].map(x=>x.dataset.centralWidgetId),['industry']);
   assert.equal(strip.children[0],qqq);
   // Rankings are a read-only projection of existing verified group quotes,
@@ -2439,7 +2441,7 @@ test('US broadcast industry reuses six market widgets, real quotes/news, and res
   assert.equal(d.querySelector('#original-us'),original);
   assert.equal(d.querySelectorAll('[data-central-widget-id="qqq"]').length,1);
   assert.deepEqual(Array.from(dock.getActiveIds()),active);
-  for(const id of ['gold','dollar-index','night-futures'])assert.equal(dock.isActive(id),true);
+  for(const id of ['gold','dollar-index','night-futures','us-2y','us-10y'])assert.equal(dock.isActive(id),true);
   assert.equal(dock.move('qqq','right'),false,'embedded market cards cannot be separately dragged');
   w.dispatchEvent(new w.CustomEvent('gaemi:qqq-quote',{detail:{quote:{symbol:'QQQ',price:677.88,change_pct:0.09,stale:false,received_at_ms:Date.now()-100}}}));
   w.dispatchEvent(new w.CustomEvent('gaemi:qqq-quote',{detail:{quote:{symbol:'QQQ',price:677.92,change_pct:0.1,stale:false,received_at_ms:Date.now()}}}));
@@ -2451,6 +2453,9 @@ test('US broadcast industry reuses six market widgets, real quotes/news, and res
   assert.equal(qqq.dataset.industryMarketHeat,'up-low');
   assert.equal(strip.querySelector('[data-central-widget-id="night-futures"]').dataset.industryMarketHeat,'down-low');
   assert.equal(strip.querySelector('[data-central-widget-id="gold"]').dataset.industryMarketHeat,'flat');
+  const bond=strip.querySelector('[data-central-widget-id="us-2y"]');
+  bond.querySelector('[data-market-indicator-change]').textContent='-0.03%p';
+  await tick();assert.equal(bond.dataset.industryMarketHeat,'down-low');
   assert.equal(qqq.querySelector('[data-market-tags] .us-board-news-title').textContent,'나스닥 뉴스');
   for(const [id,title] of [['btc-usd','비트코인 뉴스'],['wti','원유 뉴스']]){const tag=strip.querySelector('[data-central-widget-id="'+id+'"] [data-market-tags]');assert.equal(tag.querySelector('.us-board-news-title').textContent,title);assert.equal(tag.querySelector('time'),null);}
   d.querySelector('[data-sector-market="kr"]').click();await tick();
@@ -2461,7 +2466,7 @@ test('US broadcast industry reuses six market widgets, real quotes/news, and res
   assert.equal(d.querySelector('[data-central-widget-id="gold"]'),null);
   assert.equal(dock.isActive('gold'),false);
   d.querySelector('[data-sector-market="us-board"]').click();await tick();
-  assert.equal(strip.children[0],qqq);assert.equal(strip.children.length,6);
+  assert.equal(strip.children[0],qqq);assert.equal(strip.children.length,10);
   d.querySelector('[data-sector-fold]').click();await tick();
   assert.equal(strip.hidden,true);assert.equal(qqq.parentElement,grid);
   d.querySelector('[data-sector-fold]').click();await tick();
