@@ -938,15 +938,10 @@
  .industry-sector-us-board #marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock-change{font-size:var(--industry-treemap-rate-font,calc(var(--industry-treemap-font,13px)*.85))}
 }
 
-/* Broadcast board only: sector header is the largest tile in each group.
-   Keep the same side rank palette and the existing three stock rows. */
+/* US board sector heads use the domestic header size and one-line typography.
+   Preserve the Nasdaq value alignment and all market/central tile behavior. */
 @media(min-width:1024px){
- .industry-sector-us-board .us-board-rank-group{grid-template-rows:minmax(0,28fr) repeat(3,minmax(0,24fr))}
- .industry-sector-us-board .us-board-rank-head{flex-direction:column;gap:1px;padding:2px 4px;line-height:1.06}
- .industry-sector-us-board .us-board-rank-sector-name{font-size:clamp(12px,calc(91cqi / var(--us-rank-sector-em,5)),36px);white-space:nowrap;max-width:100%;line-height:1.04}
- .industry-sector-us-board .us-board-rank-sector-rate{font-size:clamp(14px,15.5cqi,37px);line-height:1.02;font-variant-numeric:tabular-nums}
- .industry-sector-us-board .us-board-rank-stock .us-board-rank-name{font-size:clamp(12px,calc(88cqi / var(--us-rank-name-em,5)),min(30px,var(--us-rank-name-max,35px)))}
- .industry-sector-us-board .us-board-rank-stock .us-board-rank-rate{font-size:clamp(15px,13.5cqi,30px)}
+ .industry-sector-us-board .us-board-rank-head{font-size:clamp(11px,1.16vw,23px);line-height:1.13;white-space:nowrap;overflow-wrap:normal;padding:0 3px;letter-spacing:normal}
  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id="qqq"] .central-widget-card__kospi-copy{justify-items:center;align-content:center;width:100%;text-align:center}
  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id="qqq"] .central-widget-card__kospi-market{width:100%;align-items:center!important;justify-content:center!important;text-align:center}
  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id="qqq"] .central-widget-card__kospi-market :is(strong,.central-widget-card__kospi-change){align-self:center!important;text-align:center;width:auto}

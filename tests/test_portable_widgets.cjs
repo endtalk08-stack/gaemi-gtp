@@ -2428,8 +2428,8 @@ test('US broadcast industry reuses six market widgets, real quotes/news, and res
   const left=d.querySelector('[data-us-rank-side="strong"]'),right=d.querySelector('[data-us-rank-side="weak"]');
   assert.deepEqual([...left.querySelectorAll('header')].map(x=>x.textContent),['업종0 +4.00%','업종1 +3.00%','업종2 +2.00%']);
   assert.deepEqual([...right.querySelectorAll('header')].map(x=>x.textContent),['업종6 -3.00%','업종5 -2.00%','업종4 -1.00%']);
-  assert.deepEqual([...left.querySelectorAll('header')].map(x=>x.style.backgroundColor),['rgb(86, 109, 75)','rgb(67, 86, 64)','rgb(52, 63, 50)']);
-  assert.deepEqual([...right.querySelectorAll('header')].map(x=>x.style.backgroundColor),['rgb(134, 86, 75)','rgb(105, 68, 61)','rgb(78, 52, 50)']);
+  assert.deepEqual([...left.querySelectorAll('header')].map(x=>x.style.backgroundColor),['rgb(140, 117, 70)','rgb(140, 117, 70)','rgb(122, 101, 62)']);
+  assert.deepEqual([...right.querySelectorAll('header')].map(x=>x.style.backgroundColor),['rgb(76, 97, 130)','rgb(66, 85, 113)','rgb(56, 72, 95)']);
   assert.deepEqual([...right.querySelectorAll('.us-board-rank-group:first-child .us-board-rank-rate')].map(x=>x.textContent),['-1.00%','+1.00%','+2.00%']);
   assert.ok(!left.textContent.includes('누락'));
   d.querySelector('[data-sector-market="us"]').click();await tick();
