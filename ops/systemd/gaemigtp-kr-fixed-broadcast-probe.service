@@ -1,0 +1,18 @@
+[Unit]
+Description=One-time read-only domestic fixed heatmap quote diagnostic
+After=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=gaemigtp-news
+Group=gaemigtp-news
+EnvironmentFile=/etc/gaemigtp/kiwoom.env
+WorkingDirectory=/opt/gaemigtp-news/app
+ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.kr_fixed_broadcast_probe
+TimeoutStartSec=90
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX

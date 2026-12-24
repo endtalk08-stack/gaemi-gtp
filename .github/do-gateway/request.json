@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"ops/do-gateway/probe_kr_fixed_broadcast_20261224.py","target":"backend/kr_fixed_broadcast_probe.py"}
+{"operation":"deploy","path":"ops/systemd/gaemigtp-kr-fixed-broadcast-probe.service","target":"ops/systemd/gaemigtp-kr-fixed-broadcast-probe.service"}
