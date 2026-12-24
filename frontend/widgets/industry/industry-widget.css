@@ -946,3 +946,34 @@
  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id="qqq"] .central-widget-card__kospi-market{width:100%;align-items:center!important;justify-content:center!important;text-align:center}
  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id="qqq"] .central-widget-card__kospi-market :is(strong,.central-widget-card__kospi-change){align-self:center!important;text-align:center;width:auto}
 }
+
+/* US broadcast center headings match the domestic dashboard: centered,
+   dark title strip, same readable font, with the US ETF change retained. */
+@media(min-width:1024px){
+ .industry-sector-us-board #marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector > .industry-map-sector{
+  --industry-tile-bg:#323232;background:#323232!important;justify-content:center!important;align-items:center;text-align:center;padding:0 3px;gap:5px;animation:none!important
+ }
+ .industry-sector-us-board #marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector > .industry-map-sector :is(.industry-map-sector-name,.industry-map-sector-change){
+  flex:0 0 auto;font-size:var(--us-board-sector-head-font,clamp(10px,1.05vw,21px))!important;color:#ded8cb!important;font-weight:700!important;line-height:1.13!important;white-space:nowrap;text-align:center;padding:0;margin:0
+ }
+}
+
+/* One consistent separator system, without changing any sector/stock slots.
+   The existing absolute treemap already reserves 3px between sectors and 1px
+   between stocks, so fill those gaps rather than stacking additional borders. */
+@media(min-width:1024px){
+ [data-industry-widget-target].industry-sector-us-board,
+ .industry-sector-us-board #marketIndustryMap.industry-map-list.industry-map-treemap,
+ .industry-sector-us-board #marketIndustryMap .industry-map-treemap-sector,
+ .industry-sector-us-board #marketIndustryMap .industry-map-treemap-sector .industry-map-stocks{
+  background:#151515!important;border-radius:0
+ }
+ .industry-sector-us-board #marketIndustryMap .industry-map-treemap-sector > .industry-map-sector{
+  box-sizing:border-box;border-bottom:1px solid #151515!important
+ }
+ .industry-sector-us-board > [data-us-rank-side="strong"]{box-sizing:border-box;border-right:3px solid #151515;background:#151515}
+ .industry-sector-us-board > [data-us-rank-side="weak"]{box-sizing:border-box;border-left:3px solid #151515;background:#151515}
+ .industry-sector-us-board .us-board-rank-group{box-sizing:border-box;background:#151515;padding:0;gap:1px;border-bottom:3px solid #151515}
+ .industry-sector-us-board > [data-us-industry-market-strip]{box-sizing:border-box;background:#151515;border-bottom:3px solid #151515}
+ .industry-sector-us-board > [data-us-industry-market-strip] > [data-industry-market-embedded]{border-right:2px solid #151515!important;border-bottom:2px solid #151515!important;box-shadow:none!important}
+}

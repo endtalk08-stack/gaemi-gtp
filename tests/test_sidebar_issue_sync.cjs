@@ -1500,3 +1500,25 @@ test('broadcast height grip is visible independent of whether the central dock h
   assert.match(rule[1], /bottom: 0;/, 'grip lies inside the bottom edge rather than below the viewport');
   assert.match(css, /height: var\(--industry-domestic-height, auto\) !important/);
 });
+
+test('US broadcast center sector headings reserve domestic proportions and fit both name and change', async () => {
+  const app=setup({industries:treemapIndustries()});
+  const pane={getBoundingClientRect:()=>({top:0,bottom:1080})};
+  app.window.GaemiGTPPageMode='broadcast';app.window.innerWidth=1920;app.window.innerHeight=1080;
+  app.industryMap.clientWidth=1490;
+  app.industryMap.parentElement.classList.add('industry-sector-us-board');
+  app.industryMap.parentElement.getBoundingClientRect=()=>({top:0,bottom:1080});
+  app.industryMap.closest=selector=>['#centralWidgetDockBody','#mainContent'].includes(selector)?pane:null;
+  app.industryMap.getBoundingClientRect=()=>({top:381});
+  await flush();app.industryTab.click();await flush();
+  const rows=treemapBlocks(app);assert.equal(rows.length,10);assert.equal(treemapTiles(app).length,52);
+  const semi=rows.find(r=>r.dataset.industrySectorKey==='theme_semiconductors');
+  assert.ok(parseInt(semi.style['--industry-treemap-head'])>=38);
+  assert.ok(parseInt(semi.children[0].style['--us-board-sector-head-font'])>=19);
+  for(const row of rows){
+    const h=parseInt(row.style.height),head=parseInt(row.style['--industry-treemap-head']);
+    assert.ok(head>=20 && head<=h*.4);
+    assert.ok(parseInt(row.children[0].style['--us-board-sector-head-font'])>=10);
+    assert.ok(row.children[0].querySelector('.industry-map-sector-change'));
+  }
+});
