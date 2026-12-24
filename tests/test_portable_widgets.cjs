@@ -2419,7 +2419,7 @@ test('US broadcast industry reuses eight market widgets, two placeholders, real 
   const strip=d.querySelector('[data-us-industry-market-strip]');
   assert.equal(strip.hidden,false);
   assert.deepEqual([...strip.querySelectorAll(':scope > [data-central-widget-id]')].map(x=>x.dataset.centralWidgetId),['qqq','wti','gold','dollar-index','us-2y','us-10y','night-futures','btc-usd']);
-  assert.deepEqual([...strip.querySelectorAll('[data-us-board-placeholder]')].map(x=>[x.dataset.usBoardPlaceholder,x.textContent]),[['eth','이더리움X'],['xrp','리플X']]);
+  assert.deepEqual([...strip.querySelectorAll('[data-us-board-placeholder]')].map(x=>[x.dataset.usBoardPlaceholder,x.textContent]),[['eth','X'],['xrp','X']]);
   assert.equal(dock.isActive('eth'),false);assert.equal(dock.isActive('xrp'),false);
   assert.deepEqual([...grid.children].map(x=>x.dataset.centralWidgetId),['industry']);
   assert.equal(strip.children[0],qqq);
@@ -2456,6 +2456,20 @@ test('US broadcast industry reuses eight market widgets, two placeholders, real 
   const bond=strip.querySelector('[data-central-widget-id="us-2y"]');
   bond.querySelector('[data-market-indicator-change]').textContent='-0.03%p';
   await tick();assert.equal(bond.dataset.industryMarketHeat,'down-low');
+  // Deterministic measurement fixture: real 1920px board cell dimensions.
+  // The browser fits the three lines inside each tile using its actual font.
+  Object.defineProperty(strip,'clientWidth',{value:1490});
+  for(const card of strip.querySelectorAll('[data-central-widget-id]')){
+    Object.defineProperty(card,'clientWidth',{value:card===qqq?744:248});
+    Object.defineProperty(card,'clientHeight',{value:card===qqq?346:114});
+  }
+  w.HTMLCanvasElement.prototype.getContext=()=>({font:'',measureText(value){return {width:[...value].reduce((n,ch)=>n+(/[가-힣]/.test(ch)?1:.56),0)*Number(this.font.match(/(\d+)px/)?.[1]||0)};}});
+  bond.querySelector('[data-market-indicator-change]').textContent='-0.04%p';await tick();
+  assert.equal(bond.style.getPropertyValue('--us-market-rate-size'),'42px');
+  assert.equal(bond.style.getPropertyValue('--us-market-name-size'),'37px');
+  assert.equal(bond.style.getPropertyValue('--us-market-price-size'),'18px');
+  assert.ok(parseInt(qqq.style.getPropertyValue('--us-market-rate-size'))>=85);
+  assert.ok(parseInt(strip.querySelector('[data-central-widget-id="night-futures"]').style.getPropertyValue('--us-market-name-size'))<=37);
   assert.equal(qqq.querySelector('[data-market-tags] .us-board-news-title').textContent,'나스닥 뉴스');
   for(const [id,title] of [['btc-usd','비트코인 뉴스'],['wti','원유 뉴스']]){const tag=strip.querySelector('[data-central-widget-id="'+id+'"] [data-market-tags]');assert.equal(tag.querySelector('.us-board-news-title').textContent,title);assert.equal(tag.querySelector('time'),null);}
   d.querySelector('[data-sector-market="kr"]').click();await tick();
