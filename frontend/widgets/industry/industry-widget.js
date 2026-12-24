@@ -222,7 +222,12 @@
       const before=new Map([...side.querySelectorAll('[data-rank-key]')].map(x=>[x.dataset.rankKey,x.getBoundingClientRect()]));
       const groups=[];
       for(let i=0;i<3;i++) {
-        const r=rows[i],g=node('section','us-board-rank-group'),head=node('header','us-board-rank-head',r?r.name+' '+fmt(r.rate):'—');
+        const r=rows[i],g=node('section','us-board-rank-group'),head=node('header','us-board-rank-head');
+        const sectorName=r?.name||'—',sectorLabel=node('span','us-board-rank-sector-name',sectorName);
+        const sectorEm=[...sectorName].reduce((n,ch)=>n+(/[가-힣]/.test(ch)?1:/\s/.test(ch)?.35:.68),0);
+        sectorLabel.style.setProperty('--us-rank-sector-em',String(Math.max(1,sectorEm)));
+        head.append(sectorLabel);
+        if(r) head.append(node('strong','us-board-rank-sector-rate',' '+fmt(r.rate)));
         const rankPalette=descending?['#566d4b','#435640','#343f32']:['#86564b','#69443d','#4e3432'];
         head.style.backgroundColor=r?rankPalette[i]:'#343536';
         head.title=(descending?'상위 ':'하위 ')+(i+1)+'위 · 기존 미국맵 대표 ETF 등락률 기준 상대 순위';g.append(head);
