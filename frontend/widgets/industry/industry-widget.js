@@ -222,14 +222,13 @@
       const before=new Map([...side.querySelectorAll('[data-rank-key]')].map(x=>[x.dataset.rankKey,x.getBoundingClientRect()]));
       const groups=[];
       for(let i=0;i<3;i++) {
-        const r=rows[i],g=node('section','us-board-rank-group'),head=node('header','us-board-rank-head');
-        const sectorName=r?.name||'—',sectorLabel=node('span','us-board-rank-sector-name',sectorName);
-        const sectorEm=[...sectorName].reduce((n,ch)=>n+(/[가-힣]/.test(ch)?1:/\s/.test(ch)?.35:.68),0);
-        sectorLabel.style.setProperty('--us-rank-sector-em',String(Math.max(1,sectorEm)));
-        head.append(sectorLabel);
-        if(r) head.append(node('strong','us-board-rank-sector-rate',' '+fmt(r.rate)));
-        const rankPalette=descending?['#566d4b','#435640','#343f32']:['#86564b','#69443d','#4e3432'];
-        head.style.backgroundColor=r?rankPalette[i]:'#343536';
+        const r=rows[i],g=node('section','us-board-rank-group'),head=node('header','us-board-rank-head',r?r.name+' '+fmt(r.rate):'—');
+        // Match the domestic dashboard's official-industry header palette:
+        // the signed return, not rank position, determines the color tier.
+        const rate=r?.rate,tier=Math.abs(rate)>=3?3:Math.abs(rate)>=2?2:Math.abs(rate)>=.75?1:0;
+        head.style.backgroundColor=!validNumber(rate)?'#292a2c':rate===0?'#343536':
+          (rate>0?['#514632','#665538','#7a653e','#8c7546']:['#303b4a','#38485f','#425571','#4c6182'])[tier];
+        head.style.color=rate<0?'#e0e8f3':'#efe9dc';
         head.title=(descending?'상위 ':'하위 ')+(i+1)+'위 · 기존 미국맵 대표 ETF 등락률 기준 상대 순위';g.append(head);
         const tiles=(r?.stocks||[]).filter(st=>validNumber(st.rate)).slice().sort((a,b)=>(descending?b.rate-a.rate:a.rate-b.rate)||a.symbol.localeCompare(b.symbol)).slice(0,3);
         for(let j=0;j<3;j++){
@@ -245,6 +244,18 @@
         }groups.push(g);
       }
       side.replaceChildren(...groups);
+      // Same one-line fit rule as kr-broadcast-dashboard.js; no new data requests.
+      for(const head of side.querySelectorAll('.us-board-rank-head')){
+        const width=head.clientWidth-8,height=head.clientHeight-4;if(width<=0||height<=0)continue;
+        try{
+          const canvas=document.createElement('canvas').getContext('2d');if(!canvas)continue;
+          const family=window.getComputedStyle(head).fontFamily||'sans-serif';
+          let size=Math.max(10,Math.floor(Math.min(23,height/1.13)));
+          while(size>10){canvas.font='700 '+size+'px '+family;if(canvas.measureText(head.textContent).width<=width)break;size--;}
+          head.style.fontSize=size+'px';
+        }catch(_){}
+      }
+
       if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)for(const t of side.querySelectorAll('[data-rank-key]')){
         const a=t.getBoundingClientRect(),b=before.get(t.dataset.rankKey);
         if(b&&a.width&&a.height&&(a.x!==b.x||a.y!==b.y)&&t.animate)t.animate([{transform:`translate(${b.x-a.x}px,${b.y-a.y}px)`},{transform:'none'}],{duration:850,easing:'ease-out'});
