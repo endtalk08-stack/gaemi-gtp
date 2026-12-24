@@ -1074,3 +1074,11 @@
 /* Preserve QQQ price/rate spacing while using the same three-line typography as KR. */
 [data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > [data-central-widget-id="qqq"][data-industry-market-embedded] .central-widget-card__kospi-title .central-widget-card__kospi-market-name{font-size:inherit!important;font-weight:700!important}
 [data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > [data-central-widget-id="qqq"][data-industry-market-embedded] .central-widget-card__kospi-market{gap:3px!important}
+
+/* Nasdaq only: reserve a trailing column for the genuine relative age.
+   Headlines retain their font size/weight and scroll only inside their crop. */
+[data-industry-widget-target].industry-sector-us-board [data-central-widget-id="qqq"] [data-market-tags="board-three"] .us-board-news-row{gap:8px}
+[data-industry-widget-target].industry-sector-us-board [data-central-widget-id="qqq"] [data-market-tags="board-three"] .us-board-news-time{
+ flex:0 0 auto;margin-left:auto;font-size:.74em!important;line-height:1.13!important;
+ color:#bfc3cb!important;font-weight:400!important;opacity:.88;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums
+}
