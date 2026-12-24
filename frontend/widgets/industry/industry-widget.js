@@ -195,6 +195,38 @@
   // Market strip belongs only to the central US broadcast heatmap.
   // The adapter-owned quote DOM stays intact; heat colours follow the
   // already displayed signed change, never a fabricated price.
+  const usMarketLabels={qqq:'QQQ 나스닥',wti:'유가',gold:'금','dollar-index':'달러인덱스',
+    'us-2y':'국채 2년','us-10y':'국채 10년','night-futures':'코스피200 선물','btc-usd':'비트코인'};
+  let usMarketMeasure=null;
+  // Same size hierarchy as the domestic market tiles: fill the actual cell
+  // and fit each text independently, rather than capping all titles at 30px.
+  function fitUsMarketStrip(strip) {
+    if(strip.hidden || !strip.clientWidth)return;
+    try { usMarketMeasure ||= document.createElement('canvas').getContext('2d'); } catch (_) {return;}
+    if(!usMarketMeasure)return;
+    const fit=(el,text,width,max)=>{
+      const style=window.getComputedStyle(el);
+      let size=Math.max(8,Math.floor(max));
+      while(size>8){
+        usMarketMeasure.font='700 '+size+'px '+(style.fontFamily||'sans-serif');
+        if(usMarketMeasure.measureText(text).width<=width)break;
+        size--;
+      }
+      return size+'px';
+    };
+    for(const card of strip.querySelectorAll('[data-central-widget-id]')){
+      const id=card.dataset.centralWidgetId,title=card.querySelector('.central-widget-card__kospi-title'),
+        price=card.querySelector('.central-widget-card__kospi-market strong'),
+        rate=card.querySelector('.central-widget-card__kospi-change');
+      const w=card.clientWidth-12,h=(card.clientHeight-8)*(id==='qqq'?.67:1);
+      if(!title||!price||!rate||!usMarketLabels[id]||w<=0||h<=0)continue;
+      const rs=parseFloat(fit(rate,rate.textContent,w,Math.min(100,h/2.52)));
+      const sizes={'--us-market-rate-size':rs+'px',
+        '--us-market-name-size':fit(title,usMarketLabels[id],w,rs*.90),
+        '--us-market-price-size':fit(price,price.textContent,w,rs*.43)};
+      for(const [key,value] of Object.entries(sizes))if(card.style.getPropertyValue(key)!==value)card.style.setProperty(key,value);
+    }
+  }
   function paintUsMarketStrip(strip) {
     for (const card of strip.children) {
       const raw = card.querySelector('.central-widget-card__kospi-change')?.textContent?.trim() || '';
@@ -203,6 +235,7 @@
         : (value>0?'up':'down')+'-'+(Math.abs(value)>=3?'high':Math.abs(value)>=1?'mid':'low');
       if(card.dataset.industryMarketHeat!==tone) card.dataset.industryMarketHeat=tone;
     }
+    fitUsMarketStrip(strip);
   }
   // The selected broadcast board ranks the exact groups and stocks already
   // visible in the existing US map. No extra market API calls or estimates.
@@ -279,8 +312,9 @@
         for(const [id,label] of [['eth','이더리움'],['xrp','리플']]){
           if(strip.querySelector('[data-us-board-placeholder="'+id+'"]'))continue;
           const tile=node('div','us-board-market-placeholder');
-          tile.dataset.usBoardPlaceholder=id;tile.title='시세 미연결';
-          tile.append(node('span','us-board-placeholder-name',label),node('strong','us-board-placeholder-value','X'));
+          tile.dataset.usBoardPlaceholder=id;tile.title=label+' 시세 미연결';
+          tile.setAttribute('aria-label',label+' 시세 미연결');
+          tile.append(node('span','us-board-placeholder-value','X'));
           strip.append(tile);
         }
         paintUsMarketStrip(strip);paintUsRankings(target);
@@ -319,6 +353,8 @@
       const observer=new MutationObserver(()=>paintUsMarketStrip(strip));
       observer.observe(strip,{childList:true,characterData:true,subtree:true});
     }
+    if(window.ResizeObserver)new ResizeObserver(()=>fitUsMarketStrip(strip)).observe(strip);
+    document.fonts?.ready?.then(()=>fitUsMarketStrip(strip));
     const closeMenu = () => {menu.hidden=true; toggle.setAttribute('aria-expanded','false');};
     const show = () => {
       const domestic=market==='kr';
