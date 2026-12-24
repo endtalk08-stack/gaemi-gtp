@@ -2354,7 +2354,11 @@ test('broadcast industry map returns from left to the visible center blank area,
 test('fixed domestic dashboard has eleven stable groups, nine market tiles and signed outer ranks', async () => {
   const dom=new JSDOM('<div id="grid"></div>',{url:'https://example.test/broadcast',runScripts:'outside-only'});
   const w=dom.window, d=w.document;
-  w.HTMLCanvasElement.prototype.getContext=()=>null;
+  w.HTMLCanvasElement.prototype.getContext=()=>({
+    font:'700 20px sans-serif',
+    measureText(text){const size=Number(this.font.match(/(\d+)px/)?.[1]||20);return {width:[...text].reduce((n,ch)=>n+(/[\u3131-\ud79d]/.test(ch)?size:size*.6),0)};}
+  });
+  Object.defineProperties(w.HTMLElement.prototype,{clientWidth:{get(){return 205;}},clientHeight:{get(){return this.classList.contains('krbd-side-head')?40:160;}}});
   w.fetch=async()=>({ok:false});
   w.matchMedia=()=>({matches:true});
   w.eval(readFileSync('frontend/widgets/industry/kr-broadcast-dashboard.js','utf8'));
@@ -2371,6 +2375,13 @@ test('fixed domestic dashboard has eleven stable groups, nine market tiles and s
   assert.equal(root.querySelectorAll('.krbd-group').length,11);
   assert.equal(root.querySelectorAll('.krbd-markets .krbd-tile').length,9);
   assert.equal(root.querySelectorAll('.krbd-side-group').length,6);
+  assert.deepEqual([...root.querySelectorAll('.krbd-side-head')].map(x=>x.textContent),['업종1 +4.00%','업종2 +3.00%','업종3 +2.00%','업종44 -3.00%','업종43 -2.00%','업종42 -1.00%']);
+  assert.equal(root.querySelector('[data-quote-id="sox"] .krbd-name').textContent,'반도체');
+  for(const market of root.querySelectorAll('.krbd-markets .krbd-tile')){
+    const price=parseFloat(market.querySelector('.krbd-price').style.fontSize);
+    const rate=parseFloat(market.querySelector('.krbd-rate').style.fontSize);
+    assert.ok(rate>price*1.8);
+  }
   assert.equal(root.querySelectorAll('.krbd-stock-grid .krbd-tile').length,30);
   const sequence=()=>[...root.querySelectorAll('.krbd-stock-grid [data-quote-id]')].map(x=>x.dataset.quoteId);
   const before=sequence();
