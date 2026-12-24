@@ -1042,9 +1042,20 @@
           const heading = makeSectorHeading(sector, sectorPctFor(sector), index);
           const stocks = document.createElement('div');
           stocks.className = 'industry-map-stocks';
-          const head = height === referenceHeight ? TREEMAP_HEAD
-            : Math.min(TREEMAP_HEAD, Math.max(0, Math.floor(blockH * 0.45)));
+          // In the US broadcast board the heading follows the domestic
+          // 12% header rule. Smaller nested sectors retain enough room for stocks.
+          const head = board
+            ? Math.min(Math.max(24,Math.round(blockH*.12)),Math.floor(blockH*.4))
+            : height === referenceHeight ? TREEMAP_HEAD
+              : Math.min(TREEMAP_HEAD, Math.max(0, Math.floor(blockH * 0.45)));
           if (head !== TREEMAP_HEAD) row.style.setProperty('--industry-treemap-head', head + 'px');
+          if(board){
+            const name=heading.querySelector('.industry-map-sector-name')?.textContent||'';
+            const change=heading.querySelector('.industry-map-sector-change')?.textContent||'';
+            const widthFit=(blockW-14)/Math.max(1,treemapTextEm(name)+treemapTextEm(change));
+            const size=Math.max(10,Math.floor(Math.min(21,window.innerWidth*.0105,(head-4)/1.13,widthFit)));
+            heading.style.setProperty('--us-board-sector-head-font',size+'px');
+          }
           const areaH = Math.max(0, blockH - head);
           const readableSemi = sector.key === 'theme_semiconductors' && window.innerWidth >= 1024 &&
             Boolean(broadcastTreemapPane(list));
