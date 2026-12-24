@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"ops/systemd/gaemigtp-kr-fixed-broadcast-probe.service","target":"ops/systemd/gaemigtp-kr-fixed-broadcast-probe.service"}
+{"operation":"restart","unit":"gaemigtp-kr-fixed-broadcast-probe.service"}
