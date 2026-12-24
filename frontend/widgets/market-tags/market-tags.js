@@ -17,15 +17,33 @@
       const key=entry.tag.trim();if(seen.has(key))return false;seen.add(key);return true;
     }).slice(0,limit);
   }
-  function renderBoardTags(line,tags,limit=3) {
-    const key=JSON.stringify([tags,limit]);if(line.gaemiBoardKey===key)return;
+  function boardAge(at,now=Date.now()) {
+    const stamp=Date.parse(at);
+    if(!Number.isFinite(stamp)||stamp>now)return '';
+    const minutes=Math.floor((now-stamp)/60000);
+    return minutes<1?'방금':minutes<60?minutes+'분전':Math.floor(minutes/60)+'시간전';
+  }
+  function refreshBoardAges(line,now=Date.now()) {
+    for(const age of line.querySelectorAll('.us-board-news-time')){
+      const value=boardAge(age.dateTime,now);
+      if(age.textContent!==value)age.textContent=value;
+    }
+  }
+  function renderBoardTags(line,tags,limit=3,showAge=false) {
+    const key=JSON.stringify([tags,limit,showAge]);
+    if(line.gaemiBoardKey===key){if(showAge)refreshBoardAges(line);return;}
     line.gaemiBoardKey=key;line.dataset.marketTags='board-three';line.dataset.boardNewsCount=String(limit);
     const rows=tags.map(entry=>{
       const r=document.createElement('div');r.className='us-board-news-row';
       const crop=document.createElement('span');crop.className='us-board-news-crop';
       const title=document.createElement(typeof entry.href==='string'&&entry.href.startsWith('https://')?'a':'span');title.className='us-board-news-title';title.textContent=entry.tag;title.title=entry.tag;
       if(title.tagName==='A'){title.href=entry.href;title.target='_blank';title.rel='noopener noreferrer';}
-      crop.append(title);r.append(crop);return r;
+      crop.append(title);r.append(crop);
+      if(showAge){
+        const age=document.createElement('time');age.className='us-board-news-time';age.dateTime=entry.at;
+        age.textContent=boardAge(entry.at);r.append(age);
+      }
+      return r;
     });line.replaceChildren(...rows);
   }
   function fitBoardTags(){
@@ -240,7 +258,7 @@
       const latest = latestOnly();
       const board=Boolean(latest&&card.closest('.industry-sector-us-board')&&['qqq','btc-usd','wti'].includes(id));
       // Nasdaq has three headlines; the compact oil and BTC cards
-      // show one each. The source times still determine ordering, but no time is displayed.
+      // show one each. Only Nasdaq displays a small relative age on the right.
       if(board){
         const selected=boardTags(withQqqReason(card,tags),Date.now(),id==='qqq'?3:1);
         if(!selected.length){line?.remove();return;}
@@ -248,7 +266,7 @@
         // its existing rotation timer can release the disconnected node.
         if(line&&line.dataset.marketTags!=='board-three'){line.remove();line=null;}
         if(!line){line=document.createElement('div');line.className='central-widget-card__market-tags';card.appendChild(line);}
-        renderBoardTags(line,selected,id==='qqq'?3:1);watchTags(line);return;
+        renderBoardTags(line,selected,id==='qqq'?3:1,id==='qqq');watchTags(line);return;
       }
       if(line?.dataset.marketTags==='board-three'){line.remove();line=null;}
       if (latest ? !latestTag(withQqqReason(card, tags)).length : !tags.length) { line?.remove(); return; }
@@ -304,6 +322,6 @@
   });
   document.addEventListener('DOMContentLoaded', refresh);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
-  window.setInterval(() => { if (!document.hidden) void refresh(); }, 60000);
+  window.setInterval(() => { if (!document.hidden) { paint(); void refresh(); } }, 60000);
   window.GaemiGTPMarketTags = { refresh, paint, tagsByCard, remarksByCard, aiTagsByCard };
 }());
