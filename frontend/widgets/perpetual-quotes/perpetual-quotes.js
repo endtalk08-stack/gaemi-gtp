@@ -590,5 +590,12 @@
   });
   document.addEventListener('DOMContentLoaded', sync);
 
-  window.GaemiGTPPerpetualWidgets = { mount, sync, stop };
+  async function broadcastNasdaqQuote(){
+    const id='nasdaq-cfd-chart', item=state[id];
+    await refreshDailyOpen(id);
+    if(!item.record || Date.now()-item.record.ts>45000)await refreshTicker(id);
+    if(item.record && Date.now()-item.record.ts<90000 && item.dailyOpenAt===baselineTimeFor(id))return {...item.record};
+    return null;
+  }
+  window.GaemiGTPPerpetualWidgets = { mount, sync, stop, broadcastNasdaqQuote };
 }());

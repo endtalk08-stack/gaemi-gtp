@@ -44,6 +44,43 @@ class RankedSectorTest(unittest.TestCase):
         self.assertEqual([x["change_pct"] for x in d["items"][3]["stocks"]],[-22,-11,0])
         self.assertEqual({x["id"]:x["change_pct"] for x in d["benchmarks"]},{"kospi":0.97,"kosdaq":-0.50,"krx300":0.75})
         self.assertEqual(len(self.calls),6)
+    def test_dashboard_extends_ranked_contract(self):
+        self.changes.update({"124":-1.2,"123":-0.9})
+        result=leaders("fixture",self.query,dt.datetime(2026,12,24,10,0,tzinfo=KST),lambda _:0.75,
+            dashboard=True,request_fixed=lambda _:{"005930":{"price":100000,"change_pct":1.2}})
+        self.assertEqual([x["rank"] for x in result["items"]],[1,2,3,44])
+        self.assertEqual([x["rank"] for x in result["weak_items"]],[44,43,42])
+        self.assertEqual([x["code"] for x in result["weak_items"]],["125","124","123"])
+        self.assertEqual([s["change_pct"] for s in result["weak_items"][1]["stocks"]],[-22,-11,0])
+        self.assertEqual(len(self.calls),8)
+        self.assertEqual(result["fixed_quotes"]["005930"]["change_pct"],1.2)
+
+    def test_batch_returns_only_matching_valid_signed_quotes(self):
+        class Response:
+            status_code=200
+            def json(self):
+                return {"return_code":0,"atn_stk_infr":[
+                    {"stk_cd":"005930","cur_prc":"+100000","flu_rt":"1.5","pred_pre_sig":"2"},
+                    {"stk_cd":"000660","cur_prc":"-500000","flu_rt":"2.5","pred_pre_sig":"5"},
+                    {"stk_cd":"123456","cur_prc":"100","flu_rt":"99","pred_pre_sig":"2"},
+                    {"stk_cd":"009150","cur_prc":"0","flu_rt":"0","pred_pre_sig":"3"}]}
+        def post(url,**kw):
+            self.assertEqual(kw["headers"]["api-id"],"ka10095")
+            self.assertEqual(set(kw["json"]["stk_cd"].split("|")),provider.FIXED_SYMBOLS)
+            return Response()
+        with patch.object(provider,"wait_for_us_read_slot"):
+            quotes=provider.fixed_quotes("fixture",post)
+        self.assertEqual(quotes,{"005930":{"price":100000,"change_pct":1.5},
+                                "000660":{"price":500000,"change_pct":-2.5}})
+
+    def test_frontend_fixed_symbols_match_provider_and_no_duplicates(self):
+        import re
+        script=(Path(__file__).resolve().parents[1]/"frontend/widgets/industry/kr-broadcast-dashboard.js").read_text()
+        group_text=script.split("const groups = [",1)[1].split("const finite",1)[0]
+        ids=re.findall(r"\['([0-9A-Z]{6})','",group_text)
+        self.assertEqual(len(ids),len(set(ids)))
+        self.assertEqual(set(ids),provider.FIXED_SYMBOLS)
+
     def test_all_positive_no_fabricated_fall(self):
         self.changes["125"]=0.1
         d=leaders("fixture",self.query,dt.datetime(2026,12,23,10,0,tzinfo=KST),lambda _:None)

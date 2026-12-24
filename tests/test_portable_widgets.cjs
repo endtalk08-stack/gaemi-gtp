@@ -2350,3 +2350,37 @@ test('broadcast industry map returns from left to the visible center blank area,
     dom.window.close();
   }
 });
+
+test('fixed domestic dashboard has eleven stable groups, nine market tiles and signed outer ranks', async () => {
+  const dom=new JSDOM('<div id="grid"></div>',{url:'https://example.test/broadcast',runScripts:'outside-only'});
+  const w=dom.window, d=w.document;
+  w.HTMLCanvasElement.prototype.getContext=()=>null;
+  w.fetch=async()=>({ok:false});
+  w.matchMedia=()=>({matches:true});
+  w.eval(readFileSync('frontend/widgets/industry/kr-broadcast-dashboard.js','utf8'));
+  const dash=w.GaemiGTPKrBroadcastDashboard, root=d.getElementById('grid');
+  const row=(rank,pct)=>({rank,name:'업종'+rank,code:String(rank),market_name:'코스피',change_pct:pct,
+    stocks:[{symbol:'005930',name:'삼성전자',change_pct:pct}]});
+  const data={items:[row(1,4),row(2,3),row(3,2),row(44,-3)],weak_items:[row(44,-3),row(43,-2),row(42,-1)],
+    benchmarks:[{id:'kospi',price:4000,change_pct:1},{id:'kosdaq',price:900,change_pct:-1}],
+    fixed_quotes:{'005930':{price:100000,change_pct:2},'000660':{price:500000,change_pct:-2}}};
+  assert.equal(dash.ready(data),true);
+  assert.equal(dash.ready({...data,weak_items:[]}),false);
+  dash.paint(root,data);
+  assert.equal(root.dataset.layout,'broadcast-dashboard');
+  assert.equal(root.querySelectorAll('.krbd-group').length,11);
+  assert.equal(root.querySelectorAll('.krbd-markets .krbd-tile').length,9);
+  assert.equal(root.querySelectorAll('.krbd-side-group').length,6);
+  assert.equal(root.querySelectorAll('.krbd-stock-grid .krbd-tile').length,30);
+  const sequence=()=>[...root.querySelectorAll('.krbd-stock-grid [data-quote-id]')].map(x=>x.dataset.quoteId);
+  const before=sequence();
+  assert.equal(root.querySelector('[data-quote-id="005930"] .krbd-rate').textContent,'+2.00%');
+  assert.equal(root.querySelector('[data-quote-id="000660"] .krbd-rate').textContent,'-2.00%');
+  assert.equal(root.querySelector('[data-quote-id="064400"] .krbd-rate').textContent,'—');
+  data.fixed_quotes['005930'].change_pct=-3;
+  dash.paint(root,data);
+  assert.deepEqual(sequence(),before);
+  assert.equal(root.querySelector('[data-quote-id="005930"] .krbd-rate').textContent,'-3.00%');
+  await new Promise(resolve=>setTimeout(resolve,0));
+  dom.window.close();
+});

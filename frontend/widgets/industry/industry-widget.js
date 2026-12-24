@@ -88,6 +88,13 @@
       status.textContent = error ? '국내 섹터 시세를 확인할 수 없습니다' : '국내 섹터 시세 조회 중…';
       list.replaceChildren(); return;
     }
+    const dashboard=window.GaemiGTPKrBroadcastDashboard;
+    if(dashboard?.ready(data)){
+      status.hidden=!error&&!data.stale&&!data.dashboard_stale;
+      status.textContent=status.hidden?'':'시세 갱신 지연';
+      dashboard.paint(list,data); return;
+    }
+    dashboard?.stop();
     const ranked = data.layout_version===2;
     const old = new Map();
     if(ranked && list.dataset.layout==='ranked'){
@@ -159,6 +166,7 @@
     } else list.replaceChildren(...sections);
   }
   function stopKr() {
+    window.GaemiGTPKrBroadcastDashboard?.stop();
     generation++; clearInterval(timer); timer=0;
     controller?.abort(); controller=null;
   }

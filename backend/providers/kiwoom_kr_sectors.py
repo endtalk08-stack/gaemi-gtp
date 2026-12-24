@@ -87,7 +87,39 @@ def krx300_quote(token, post=requests.post):
     return rate(data,"pred_pre_sig")
 
 
-def leaders(token, request_pages=pages, now=None, request_krx300=krx300_quote):
+# Fixed broadcast representatives. Classification is presentation-only, not
+# the official KRX universe or the company/news taxonomy.
+FIXED_SYMBOLS = frozenset(("005930","000660","009150","066570","011070",
+    "108490","277810","454910","005380","000270","012330","373220","006400",
+    "018260","064400","307950","267260","010120","298040","229640",
+    "053800","263860","093320","000500","083450","052690","034020",
+    "402340","034730","0126Z0"))
+
+def fixed_quotes(token, post=requests.post):
+    wait_for_us_read_slot()
+    response = post("https://api.kiwoom.com/api/dostk/stkinfo",
+        headers={"authorization":"Bearer "+token,"api-id":"ka10095",
+                 "Content-Type":"application/json;charset=UTF-8"},
+        json={"stk_cd":"|".join(sorted(FIXED_SYMBOLS))},timeout=8,allow_redirects=False)
+    if response.status_code != 200: raise ValueError("fixed_quote_http")
+    payload = response.json()
+    rows = payload.get("atn_stk_infr")
+    if str(payload.get("return_code")) not in ("0","0000") or not isinstance(rows,list):
+        raise ValueError("fixed_quote_api")
+    quotes = {}
+    for row in rows:
+        if not isinstance(row,dict): continue
+        code = str(row.get("stk_cd","")).strip()
+        price = number(row.get("cur_prc"))
+        pct = rate(row,"pred_pre_sig")
+        if code in FIXED_SYMBOLS and price and pct is not None:
+            quotes[code] = {"price":abs(price),"change_pct":pct}
+    if not quotes or all(q["change_pct"] == 0 for q in quotes.values()):
+        raise ValueError("fixed_quote_reset")
+    return quotes
+
+def leaders(token, request_pages=pages, now=None, request_krx300=krx300_quote,
+            dashboard=False, request_fixed=fixed_quotes):
     now = now or dt.datetime.now(KST)
     sectors = []
     benchmarks = {"kospi":{"id":"kospi","change_pct":None},
@@ -103,7 +135,10 @@ def leaders(token, request_pages=pages, now=None, request_krx300=krx300_quote):
             if code == composite and change is not None:
                 expected = "종합(KOSPI)" if composite == "001" else "종합(KOSDAQ)"
                 if name == expected:
-                    benchmarks["kospi" if composite == "001" else "kosdaq"]["change_pct"] = change
+                    bench = benchmarks["kospi" if composite == "001" else "kosdaq"]
+                    bench["change_pct"] = change
+                    p = number(row.get("cur_prc"))
+                    if p: bench["price"] = abs(p)
             if re.sub(r"\s+", "", name).upper() == "KRX300" and change is not None:
                 benchmarks["krx300"]["change_pct"] = change
             if code in codes and name and change is not None:
@@ -129,8 +164,10 @@ def leaders(token, request_pages=pages, now=None, request_krx300=krx300_quote):
         raise ValueError('sector_all_zero_reset')
     ranked = sorted(sectors,key=lambda s:(-s["change_pct"],s["code"]))
     if len(ranked) != 44: raise ValueError("sector_index_incomplete")
+        # Keep the old four-rank contract intact for existing clients.
     sectors = ranked[:3] + ranked[-1:]
-    for i,s in zip((1,2,3,44), sectors):
+    weak = ranked[-2:-4:-1] if dashboard else []
+    def populate(i,s):
         stocks = request_pages("ka20002", {"mrkt_tp":s["market"],"inds_cd":s["code"],"stex_tp":"1"},
             token,"inds_stkpc")
         if not stocks: raise ValueError("sector_members_empty")
@@ -142,13 +179,29 @@ def leaders(token, request_pages=pages, now=None, request_krx300=krx300_quote):
             price = number(stock.get("cur_prc"))
             if CODE.fullmatch(code) and name and change is not None and price and not re.search(r"스팩|SPAC|기업인수목적",name,re.I):
                 unique[code] = {"symbol":code,"name":name,"change_pct":change}
-        s["stocks"] = sorted(unique.values(),key=lambda x:((x["change_pct"] if i==44 else -x["change_pct"]),x["symbol"]))[:3]
+        s["stocks"] = sorted(unique.values(),key=lambda x:((x["change_pct"] if i>=42 else -x["change_pct"]),x["symbol"]))[:3]
         s["rank"]=i
         del s["market"]
+    for i,s in zip((1,2,3,44),sectors):
+        populate(i,s)
+    extras = {}
+    if dashboard:
+        try:
+            for i,s in zip((43,42),weak):
+                populate(i,s)
+            extras["weak_items"] = [sectors[-1],*weak]
+            extras["weak_items_as_of"] = now.isoformat(timespec="seconds")
+        except Exception:
+            pass
+        try:
+            extras["fixed_quotes"] = request_fixed(token)
+            extras["fixed_quotes_as_of"] = now.isoformat(timespec="seconds")
+        except Exception:
+            pass
     mode = "live" if now.weekday()<5 and (9,0)<=(now.hour,now.minute)<(15,31) else "closed"
     return {"ok":True,"market":"kr","source":"kiwoom:ka20003+ka20002","as_of":now.isoformat(timespec="seconds"),
         "mode":mode,"stale":False,"layout_version":2,"sector_count":44,
-        "benchmarks":list(benchmarks.values()),"items":sectors}
+        "benchmarks":list(benchmarks.values()),"items":sectors,**extras}
 
 def verified_snapshot(data, now):
     """Reject incomplete, reset, future or excessively stale persisted rows."""
@@ -223,7 +276,7 @@ def snapshot():
         try:
             if not _token or time.monotonic()-_token_at>21600:
                 _token=issue_access_token();_token_at=time.monotonic()
-            result=leaders(_token,now=now)
+            result=leaders(_token,now=now,dashboard=True)
             if not verified_snapshot(result,now):
                 raise ValueError("sector_snapshot_invalid")
         except Exception as exc:
@@ -233,6 +286,15 @@ def snapshot():
                 _cache=dict(_cache,stale=True);_cache_at=time.monotonic();_cache_mode=mode
                 return _cache
             return {"ok":False,"error":"kr_sector_unavailable","items":[]}
+        # A transient optional read failure must not make the fixed map jump
+        # back to the legacy layout. Retain the prior verified extras, mark
+        # their age separately and preserve the official rank contract.
+        if _cache:
+            for key in ("fixed_quotes","weak_items"):
+                if key not in result and key in _cache:
+                    result[key]=_cache[key]
+                    result[key+"_as_of"]=_cache.get(key+"_as_of",_cache["as_of"])
+                    result["dashboard_stale"]=True
         _cache=result;_cache_at=time.monotonic();_cache_mode=mode
         save_last_good(result)
         return result
