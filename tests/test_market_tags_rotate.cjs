@@ -273,7 +273,7 @@ test('broadcast market cards keep the newest related issue fixed across all exis
 });
 
 
-test('only the optional US broadcast board shows three fresh, deduplicated timestamped news rows',async()=>{
+test('only the optional US broadcast board shows three fresh, deduplicated untimed news rows',async()=>{
   const dom=new JSDOM('<html data-broadcast-market-layout><body><section class="industry-sector-us-board"><div class="central-widget-card--kospi" data-central-widget-id="qqq"><a data-qqq-reason href="https://example.com/reason" data-published-at="2026-12-24T20:10:00Z">최신 트럼프 발언</a></div><div class="central-widget-card--kospi" data-central-widget-id="btc-usd"></div></section><div class="central-widget-card--kospi" data-central-widget-id="spy"></div></body></html>',{runScripts:'outside-only'});
   const w=dom.window,now=Date.parse('2026-12-24T21:00:00Z');w.Date.now=()=>now;w.setInterval=()=>0;
   const rows=[['CPI 발표','2026-12-24T20:40:00Z'],['고용 지표','2026-12-24T20:25:00Z'],['Latest old','2026-12-24T14:40:00Z'],['CPI 발표','2026-12-24T19:40:00Z'],['만료','2026-12-23T20:00:00Z'],['미래','2026-12-24T21:01:00Z']].map(([tag,at])=>({source:'개미지티피',category:'지표',keyword:tag,issues:[tag],markets:['나스닥100','S&P500'],published_at:at}));
@@ -283,9 +283,8 @@ test('only the optional US broadcast board shows three fresh, deduplicated times
   await w.GaemiGTPMarketTags.refresh();
   const doc=w.document,card=doc.querySelector('[data-central-widget-id="qqq"]'),q=card.querySelector('[data-market-tags="board-three"]');
   assert.deepEqual([...q.querySelectorAll('.us-board-news-title')].map(x=>x.textContent),['장 마감 시황','CPI 발표','고용 지표']);
-  assert.deepEqual([...q.querySelectorAll('time')].map(x=>x.textContent),['05:50','05:40','05:25']);
-  assert.equal(q.querySelector('time').dateTime,'2026-12-24T20:50:00Z');
-  assert.match(q.querySelector('time').title,/분석시각/);
+  assert.equal(q.querySelectorAll('time').length,0);
+  assert.equal(q.dataset.boardNewsCount,'3');
   assert.equal(doc.querySelector('[data-central-widget-id="btc-usd"] .us-board-news-title').textContent,'비트코인 시황');
   assert.equal(doc.querySelector('[data-central-widget-id="btc-usd"] time'),null);
   assert.equal(doc.querySelectorAll('[data-central-widget-id="btc-usd"] .us-board-news-row').length,1);

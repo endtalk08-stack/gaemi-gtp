@@ -977,3 +977,27 @@
  .industry-sector-us-board > [data-us-industry-market-strip]{box-sizing:border-box;background:#151515;border-bottom:3px solid #151515}
  .industry-sector-us-board > [data-us-industry-market-strip] > [data-industry-market-embedded]{border-right:2px solid #151515!important;border-bottom:2px solid #151515!important;box-shadow:none!important}
 }
+
+/* Match central sector heading strips in the US broadcast only.
+   Three Nasdaq news rows and one each for oil/BTC, with no timestamps. */
+.industry-sector-us-board [data-market-tags="board-three"]{
+ background:#151515;border-top:0!important;padding:0!important;gap:1px;
+}
+.industry-sector-us-board [data-market-tags="board-three"] .us-board-news-row{
+ display:flex;align-items:center;justify-content:flex-start;background:#323232;
+ color:#ded8cb;font-size:clamp(10px,1.05vw,21px)!important;line-height:1.13!important;
+ padding:0 5px;gap:0;box-sizing:border-box;border:0;border-radius:0;
+}
+.industry-sector-us-board [data-market-tags="board-three"] .us-board-news-crop{
+ flex:1;line-height:1.13!important;text-align:left;
+}
+.industry-sector-us-board [data-market-tags="board-three"] .us-board-news-title{
+ color:#ded8cb!important;font-size:inherit!important;font-weight:700!important;line-height:1.13!important;
+}
+@media(min-width:1024px){
+ [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded] > [data-market-tags="board-three"]{
+  margin-inline:calc(-1 * clamp(5px,.7cqi,12px))!important;
+  width:calc(100% + 2 * clamp(5px,.7cqi,12px))!important;
+  align-self:stretch!important;justify-self:stretch!important;
+ }
+}
