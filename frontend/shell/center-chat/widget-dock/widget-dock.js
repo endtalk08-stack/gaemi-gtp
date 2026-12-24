@@ -34,6 +34,34 @@
   let dailySize = { ...DAILY_DEFAULT_SIZE };
   const cards = new Map();
   const placements = new Map();
+  // The US industry broadcast embeds the same six market cards, not copies
+  // or a second data subscription. Standalone selections/placements remain
+  // untouched so they can return when the market or widget is changed.
+  const INDUSTRY_MARKET_IDS = Object.freeze(['qqq', 'btc-usd', 'wti', 'gold', 'dollar-index', 'night-futures']);
+  let industryMarketHost = null, industryMarketQueued = false;
+  function embeddedIndustryMarketHost() {
+    return industryMarketHost?.isConnected && !industryMarketHost.hidden &&
+      window.GaemiGTPPageMode === 'broadcast' && !onEditorialPage() &&
+      activeIds.includes('industry') && placementFor('industry') === 'center'
+      ? industryMarketHost : null;
+  }
+  function isEmbeddedMarket(id) {
+    return Boolean(embeddedIndustryMarketHost() && INDUSTRY_MARKET_IDS.includes(id));
+  }
+  function marketWidgetActive(id) { return activeIds.includes(id) || isEmbeddedMarket(id); }
+  function setIndustryMarketStrip(host) {
+    if (industryMarketHost === host) return;
+    industryMarketHost = host;
+    // Sector mount also runs during dock rendering. Reconcile once afterwards
+    // instead of recursively rendering or mutating the saved widget state.
+    if (industryMarketQueued) return;
+    industryMarketQueued = true;
+    Promise.resolve().then(() => {
+      industryMarketQueued = false;
+      if (window.document?.getElementById('centralWidgetDockBody')) render({ preserveWorkspace: true });
+    });
+  }
+
 
   const EDITORIAL_IDS_KEY = 'gaemiGTP_editorial_dock_ids_v1';
   const EDITORIAL_PLACEMENTS_KEY = 'gaemiGTP_editorial_dock_placements_v1';
@@ -200,7 +228,7 @@
   function moveWidget(id, where, { restoring = false, preserveWorkspace = false, beforeId = null } = {}) {
     // 뉴스 페이지는 가운데 위젯 칸(옛 Plugin 탭)이 없어서, 가운데 자리는 왼쪽 메인으로 보낸다(민재 2026-12-19).
     if (where === 'center' && onNewsPage()) where = 'left';
-    if (!activeIds.includes(id) || !['left', 'center', 'right'].includes(where)) return false;
+    if (!activeIds.includes(id) || !['left', 'center', 'right'].includes(where) || isEmbeddedMarket(id)) return false;
     if (id === 'daily-chart' && !['left', 'right'].includes(where)) return false;
     const card = cards.get(id);
     if (!card) return false;
@@ -356,7 +384,7 @@
 
   function dragSource(event) {
     const origin = event.target?.nodeType === 1 ? event.target : event.target?.parentElement;
-    if (!origin?.closest) return null;
+    if (!origin?.closest || origin.closest('[data-us-industry-market-strip]')) return null;
     const dailyCard = origin.closest('[data-central-widget-id="daily-chart"]');
     if (dailyCard) {
       const handle = origin.closest('[data-daily-chart-drag-handle]');
@@ -1013,7 +1041,9 @@
     const bodyEl = body();
     if (!dock || !bodyEl) return;
     const staging = document.createElement('div');
-    staging.innerHTML = activeIds.filter(id => !cards.has(id)).map(id => {
+    const embeddedHost = embeddedIndustryMarketHost();
+    const renderIds = embeddedHost ? [...new Set([...activeIds, ...INDUSTRY_MARKET_IDS.filter(id => catalog()[id])])] : activeIds;
+    staging.innerHTML = renderIds.filter(id => !cards.has(id)).map(id => {
       const meta = catalog()[id];
       if (id === 'industry') {
         return '<article class="central-widget-card central-widget-card--industry" data-central-widget-id="industry" aria-label="업종 위젯"><div data-industry-widget-target="center"></div></article>';
@@ -1187,15 +1217,40 @@
       </article>`;
     }).join('');
     for (const [id, card] of cards) {
-      if (!activeIds.includes(id)) { card.remove(); cards.delete(id); placements.delete(id); }
+      if (!renderIds.includes(id)) { card.remove(); cards.delete(id); placements.delete(id); }
     }
     for (const card of Array.from(staging.children)) {
       const id = card.dataset.centralWidgetId;
       cards.set(id, card);
       if (onEditorialPage()) catalog()[id]?.mount?.(card.querySelector('[data-editorial-widget-mount]'));
       addCardActions(card, id);
-      bodyEl.appendChild(card);
-      moveWidget(id, placementFor(id), { restoring: true, preserveWorkspace });
+      if (embeddedHost && INDUSTRY_MARKET_IDS.includes(id)) {
+        card.dataset.industryMarketEmbedded = 'true';
+        embeddedHost.appendChild(card);
+      } else {
+        bodyEl.appendChild(card);
+        moveWidget(id, placementFor(id), { restoring: true, preserveWorkspace });
+      }
+    }
+    // Move the real nodes in their fixed broadcast order, and return selected
+    // nodes to their saved standalone placements on the KR tab, fold or close.
+    for (const id of activeIds) {
+      const card = cards.get(id);
+      if (card?.dataset.industryMarketEmbedded !== 'true' || (embeddedHost && INDUSTRY_MARKET_IDS.includes(id))) continue;
+      delete card.dataset.industryMarketEmbedded;
+      const where = placementFor(id);
+      const target = where === 'center' ? bodyEl : ensurePortableSlot(where, id);
+      const beforeId = activeIds.slice(activeIds.indexOf(id)+1).find(next => cards.get(next)?.parentElement === target);
+      moveWidget(id, where, { restoring: true, preserveWorkspace: true, beforeId });
+    }
+    if (embeddedHost) {
+      for (const [index,id] of INDUSTRY_MARKET_IDS.entries()) {
+        const card = cards.get(id);
+        if (!card) continue;
+        card.dataset.industryMarketEmbedded = 'true';
+        const before = embeddedHost.children[index] || null;
+        if (before !== card) insertWidgetCard(embeddedHost, card, before);
+      }
     }
     syncLeftTabs();
     dock.dataset.count = String(bodyEl.children.length);
@@ -1221,12 +1276,12 @@
     if (activeIds.includes('watchlist')) window.GaemiGTPWatchlistWidget?.refresh?.();
     window.dispatchEvent(new CustomEvent('gaemi:widget-change'));
     if (window.lucide) window.lucide.createIcons();
-    if (activeIds.includes('qqq')) updateQqqCard();
-    if (activeIds.includes('night-futures')) updateNightFuturesCard();
-    if (activeIds.includes('gold') || activeIds.includes('usdkrw')) {
+    if (marketWidgetActive('qqq')) updateQqqCard();
+    if (marketWidgetActive('night-futures')) updateNightFuturesCard();
+    if (marketWidgetActive('gold') || marketWidgetActive('usdkrw')) {
       window.GaemiGTPMarketQuoteWidgets?.mount?.();
     }
-    if (activeIds.some(id => ['us-2y', 'us-10y', 'dollar-index', 'vix', 'wti', 'sox', 'btc-usd', 'btc-krw'].includes(id))) {
+    if (['us-2y', 'us-10y', 'dollar-index', 'vix', 'wti', 'sox', 'btc-usd', 'btc-krw'].some(marketWidgetActive)) {
       window.GaemiGTPMarketIndicators?.mount?.();
     }
     for (const symbol of Object.keys(marketEtfs)) {
@@ -1599,10 +1654,10 @@
   // Editorial waits for the protected article API (or explicit fixture preview).
   document.addEventListener('DOMContentLoaded', () => { if (!onEditorialPage()) initialize(); });
   window.GaemiGTPWidgetDock = {
-    initialize, add, remove, move: moveWidget, syncLeftTabs,
+    initialize, add, remove, move: moveWidget, syncLeftTabs, setIndustryMarketStrip,
     getActiveIds: () => [...activeIds],
     getPlacement: placementFor,
-    setNewsHeadline, isActive: id => activeIds.includes(id),
+    setNewsHeadline, isActive: marketWidgetActive,
     setNightFuturesQuote: quote => onNightFuturesQuote({ detail: quote }),
     setChartSelection, renderInlineChart, isInlineChartActive, updateMarketQqqReason
   };

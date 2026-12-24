@@ -10,6 +10,36 @@
       return Number.isFinite(time) && time <= now && now - time < MAX_AGE_MS;
     }).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 1);
   }
+  function boardTags(entries,now=Date.now(),limit=3) {
+    const seen=new Set();return entries.filter(entry=>{
+      const time=Date.parse(entry.at);return typeof entry.tag==='string'&&entry.tag.trim()&&Number.isFinite(time)&&time<=now&&now-time<MAX_AGE_MS;
+    }).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)).filter(entry=>{
+      const key=entry.tag.trim();if(seen.has(key))return false;seen.add(key);return true;
+    }).slice(0,limit);
+  }
+  const boardClock=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const boardDay=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
+  function renderBoardTags(line,tags,now=Date.now(),showTime=true) {
+    const key=JSON.stringify([boardDay.format(now),tags,showTime]);if(line.gaemiBoardKey===key)return;
+    line.gaemiBoardKey=key;line.dataset.marketTags='board-three';line.dataset.boardNewsCount=showTime?'3':'1';
+    const rows=tags.map(entry=>{
+      const at=Date.parse(entry.at),r=document.createElement('div');r.className='us-board-news-row';
+      const time=document.createElement('time');time.className='us-board-news-time';time.dateTime=entry.at;time.textContent=(boardDay.format(at)!==boardDay.format(now)?'어제 ':'')+boardClock.format(at);
+      time.title=boardDay.format(at)+' '+boardClock.format(at)+' KST'+(entry.timeKind==='analysis'?' 분석시각':' 발행시각');
+      const crop=document.createElement('span');crop.className='us-board-news-crop';
+      const title=document.createElement(typeof entry.href==='string'&&entry.href.startsWith('https://')?'a':'span');title.className='us-board-news-title';title.textContent=entry.tag;title.title=entry.tag;
+      if(title.tagName==='A'){title.href=entry.href;title.target='_blank';title.rel='noopener noreferrer';}
+      crop.append(title);if(showTime)r.append(time);r.append(crop);return r;
+    });line.replaceChildren(...rows);
+  }
+  function fitBoardTags(){
+    for(const crop of document.querySelectorAll('[data-market-tags="board-three"] .us-board-news-crop')){
+      const title=crop.firstElementChild;if(!title||!crop.clientWidth)continue;
+      const shift=Math.ceil(title.scrollWidth-crop.clientWidth);
+      if(shift>2){title.style.setProperty('--board-news-shift',-shift+'px');title.style.setProperty('--board-news-duration',Math.max(8,4+shift/35)+'s');title.classList.add('us-board-news-scroll');}
+      else{title.classList.remove('us-board-news-scroll');title.style.removeProperty('--board-news-shift');title.style.removeProperty('--board-news-duration');}
+    }
+  }
   function withQqqReason(card, tags) {
     const reason = card.querySelector('[data-qqq-reason]:not([hidden])');
     const tag = reason?.textContent.trim();
@@ -190,6 +220,7 @@
     fitFrame = later(() => {
       fitFrame = 0;
       document.querySelectorAll('.central-widget-card__market-tags .ai-stock-keyword-text').forEach(fitTag);
+      fitBoardTags();
     });
   }
   function watchTags(line) {
@@ -211,6 +242,19 @@
       let line = card.querySelector('[data-market-tags]');
       const tags = [...(macro[id] || []), ...(remarks[id] || []), ...(ai[id] || [])];
       const latest = latestOnly();
+      const board=Boolean(latest&&card.closest('.industry-sector-us-board')&&['qqq','btc-usd','wti'].includes(id));
+      // Nasdaq has three timed headlines; the compact oil and BTC cards
+      // show only the latest headline without a timestamp.
+      if(board){
+        const selected=boardTags(withQqqReason(card,tags),Date.now(),id==='qqq'?3:1);
+        if(!selected.length){line?.remove();return;}
+        // Replace the old rotating element only when switching modes, so
+        // its existing rotation timer can release the disconnected node.
+        if(line&&line.dataset.marketTags!=='board-three'){line.remove();line=null;}
+        if(!line){line=document.createElement('div');line.className='central-widget-card__market-tags';card.appendChild(line);}
+        renderBoardTags(line,selected,Date.now(),id==='qqq');watchTags(line);return;
+      }
+      if(line?.dataset.marketTags==='board-three'){line.remove();line=null;}
       if (latest ? !latestTag(withQqqReason(card, tags)).length : !tags.length) { line?.remove(); return; }
       if (!line) {
         line = document.createElement('div');

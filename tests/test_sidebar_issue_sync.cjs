@@ -687,6 +687,21 @@ test('industry treemap draws the horizontal middle boundary as one line across a
   }
 });
 
+test('optional US board aligns the market band and two map halves to equal thirds', async () => {
+  const app=setup({industries:treemapIndustries()});
+  app.window.GaemiGTPPageMode='broadcast';app.window.innerWidth=1920;app.window.innerHeight=1080;
+  const pane=new Element('main');pane.getBoundingClientRect=()=>({top:0,bottom:1080});
+  const host=new Element('section');host.classList.add('industry-sector-us-board');host.getBoundingClientRect=()=>({top:0,bottom:1080});host.append(app.industryMap);
+  app.industryMap.clientWidth=1490;app.industryMap.closest=selector=>['#centralWidgetDockBody','#mainContent'].includes(selector)?pane:null;
+  await flush();app.industryTab.click();await flush();
+  assert.equal(host.style['--us-board-row-height'],'349px');
+  assert.equal(app.industryMap.style.height,'698px');
+  const blocks=treemapBlocks(app),it=blocks.find(x=>x.dataset.industrySectorKey==='information_technology'),semi=blocks.find(x=>x.dataset.industrySectorKey==='theme_semiconductors');
+  assert.equal(it.style.top,'0px');assert.equal(semi.style.top,'349px');
+  assert.equal(parseInt(it.style.height)+3,349);assert.equal(parseInt(semi.style.height),349);
+  assert.equal(blocks.length,10);assert.equal(treemapTiles(app).length,52);
+});
+
 test('central broadcast fits all treemap sectors and reserves the caption lane on height-only resize', async () => {
   const app = setup({ industries: treemapIndustries() });
   const pane = { getBoundingClientRect: () => ({ top: 0, bottom: app.window.innerHeight }) };
