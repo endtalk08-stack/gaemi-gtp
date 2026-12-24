@@ -1,0 +1,146 @@
+/* Fixed domestic broadcast treemap. Only the outer official industry ranks move. */
+(function () {
+  'use strict';
+  const groups = [
+    ['반도체','560','split',[['005930','삼성전자'],['000660','SK하이닉스']]],
+    ['전자부품·디스플레이','255','top',[['009150','삼성전기'],['066570','LG전자'],['011070','LG이노텍']]],
+    ['로봇·자동화','225','left',[['108490','로보티즈','로보|티즈'],['277810','레인보우로봇','레인보우|로봇'],['454910','두산로보틱스','두산|로보틱스']]],
+    ['자동차·모빌리티','245','top',[['005380','현대차'],['000270','기아'],['012330','현대모비스','현대|모비스']]],
+    ['2차전지','205','vertical',[['373220','LG엔솔'],['006400','삼성SDI']]],
+    ['AI·소프트웨어','560','left',[['018260','삼성SDS','삼성|SDS'],['064400','LG CNS'],['307950','현대오토에버','현대|오토에버']]],
+    ['전력·전기설비','250','four',[['267260','HD현대일렉','HD현대|일렉'],['010120','LS일렉트릭','LS|일렉트릭'],['298040','효성중공업','효성|중공업'],['229640','LS에코에너지','LS에코|에너지']]],
+    ['사이버보안','185','vertical',[['053800','안랩'],['263860','지니언스']]],
+    ['데이터센터 인프라','205','vertical',[['093320','케이아이엔엑스','케이아이|엔엑스'],['000500','가온전선'],['083450','GST']]],
+    ['원자력','125','vertical',[['052690','한전기술','한전|기술'],['034020','두산에너빌리티','두산|에너빌리티']]],
+    ['지주회사','165','vertical',[['402340','SK스퀘어','SK|스퀘어'],['034730','SK'],['0126Z0','삼성에피스홀딩스','삼성에피스|홀딩스']]]
+  ];
+  const finite = n => typeof n === 'number' && Number.isFinite(n);
+  const fmt = (n, unit='%') => finite(n) ? (n>0?'+':'')+n.toFixed(2)+unit : '—';
+  const el = (tag, cls, text) => {const e=document.createElement(tag); e.className=cls; if(text!==undefined)e.textContent=text;return e;};
+  const colors = {up:['#514632','#665538','#7a653e','#8c7546'],down:['#303b4a','#38485f','#425571','#4c6182']};
+  function color(e,n,sector=false){
+    const mag=Math.abs(n), tier=mag>=(sector?3:5)?3:mag>=2?2:mag>=.75?1:0;
+    e.style.backgroundColor=!finite(n)?'#292a2c':n===0?'#343536':colors[n>0?'up':'down'][tier];
+    e.style.color=n<0?'#e0e8f3':'#efe9dc';
+  }
+  function tile(name, rate, split, id, price, unit='%'){
+    const e=el('div','krbd-tile'); if(id)e.dataset.quoteId=id;
+    e.append(el('span','krbd-name',name));
+    if(price!==undefined)e.append(el('span','krbd-price',finite(price)?price.toLocaleString('en-US',{maximumFractionDigits:2}):'—'));
+    e.append(el('strong','krbd-rate',fmt(rate,unit)));
+    e.dataset.label=name;if(split)e.dataset.split=split;
+    color(e,rate);return e;
+  }
+  function ready(data){
+    return Array.isArray(data?.weak_items) && data.weak_items.length===3 &&
+      data.weak_items.every((r,i)=>r.rank===[44,43,42][i] && typeof r.name==='string' && finite(r.change_pct) &&
+        Array.isArray(r.stocks) && r.stocks.every(s=>typeof s.symbol==='string' && typeof s.name==='string' && finite(s.change_pct))) &&
+      data.fixed_quotes && Object.keys(data.fixed_quotes).some(k=>finite(data.fixed_quotes[k]?.change_pct));
+  }
+  function side(rows,weak){
+    const s=el('div','krbd-side');
+    rows.forEach((r,i)=>{
+      const g=el('section','krbd-side-group'), h=el('header','krbd-side-head');
+      h.textContent=(weak?(r.change_pct<0?'하락 ':'하위 ')+(i+1)+'위':(i+1)+'위')+' '+r.name+' '+fmt(r.change_pct);
+      h.title=r.market_name;color(h,r.change_pct,true);g.append(h);
+      const stocks=el('div','krbd-side-stocks');
+      for(let k=0;k<3;k++){
+        const st=r.stocks[k];const t=tile(st?.name||'—',st?.change_pct);
+        if(st)t.dataset.rankKey=r.code+'|'+st.symbol;
+        stocks.append(t);
+      }
+      g.append(stocks);s.append(g);
+    });return s;
+  }
+  function groupRow(groups,quotes){
+    const row=el('div','krbd-group-row');
+    row.style.gridTemplateColumns=groups.map(g=>'minmax(0,'+g[1]+'fr)').join(' ');
+    for(const [name,,layout,stocks] of groups){
+      const g=el('section','krbd-group'),h=el('header','krbd-group-head',name),grid=el('div','krbd-stock-grid');
+      grid.dataset.shape=layout;
+      for(const [id,label,split] of stocks)grid.append(tile(label,quotes[id]?.change_pct,split,id));
+      g.append(h,grid);row.append(g);
+    }return row;
+  }
+  const market=[['sox','반도체 지수'],['us-10y','미국 10년물'],['nasdaq','나스닥 선물'],['kospi','코스피'],['kosdaq','코스닥'],['usdkrw','달러/원'],['btc-krw','비트코인'],['wti','유가'],['gold','금']];
+  let marketQuotes={}, lastRead=0, pending=null, observer=null;
+  function fit(root){
+    if(!root.isConnected)return;
+    let canvas;
+    try{canvas=document.createElement('canvas').getContext('2d');}catch(_){return;}
+    if(!canvas)return;
+    for(const t of root.querySelectorAll('.krbd-tile')){
+      const name=t.querySelector('.krbd-name'),price=t.querySelector('.krbd-price'),rate=t.querySelector('.krbd-rate');
+      const w=t.clientWidth-10,h=t.clientHeight-8;if(w<=0||h<=0)continue;
+      function candidate(parts){
+        for(let size=Math.min(96,Math.floor(h*.55));size>=10;size--){
+          canvas.font='700 '+size+'px sans-serif';
+          const widest=Math.max(...parts.map(p=>canvas.measureText(p).width));
+          const rs=Math.max(10,Math.round(size*.72));canvas.font='700 '+rs+'px sans-serif';
+          if(widest<=w && canvas.measureText(rate.textContent).width<=w &&
+              (!price||canvas.measureText(price.textContent).width<=w) && (parts.length*1.05+(.76*(price?2:1)))*size+5<=h)return size;
+        }return 10;
+      }
+      const single=[t.dataset.label], split=t.dataset.split?.split('|'), one=candidate(single),two=split?candidate(split):0;
+      const parts=two>one*1.12?split:single, size=Math.max(one,two>one*1.12?two:one);
+      name.textContent=parts.join('\n');name.style.fontSize=size+'px';
+      rate.style.fontSize=Math.max(10,Math.round(size*.72))+'px';if(price)price.style.fontSize=rate.style.fontSize;
+    }
+  }
+  function applyMarket(root){
+    for(const [id] of market){
+      if(id==='kospi'||id==='kosdaq')continue;
+      const t=root.querySelector('[data-quote-id="'+id+'"]');if(!t)continue;
+      const q=marketQuotes[id];if(!q){t.querySelector('.krbd-price').textContent='—';t.querySelector('.krbd-rate').textContent='—';color(t,null);t.title='확인된 시세 없음';continue;}
+      t.querySelector('.krbd-price').textContent=finite(q.price)?q.price.toLocaleString('en-US',{maximumFractionDigits:2})+(id==='us-10y'?'%':''):'—';
+      t.querySelector('.krbd-rate').textContent=fmt(q.changePct,id==='us-10y'?'%p':'%');
+      color(t,q.changePct);t.title=q.asOf?'기준 '+q.asOf:'';
+    }fit(root);
+  }
+  async function json(url){const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(7000)});if(!r.ok)throw Error('quote');return r.json();}
+  const val=v=>v!=null&&v!==''&&Number.isFinite(Number(v))?Number(v):null;
+  function validTick(t){
+    if(val(t?.mid)<=0||val(t?.dayDiffPercent)===null)return false;
+    if(t.marketState==='closed')return true;
+    const raw=t.timestamp, ts=val(raw), at=ts!==null?(ts<1e12?ts*1000:ts):Date.parse(raw);
+    const age=val(t.quoteAgeSeconds);
+    return t.stale!==true&&(age!==null?age>=0&&age<=90:Number.isFinite(at)&&Date.now()-at>=-5000&&Date.now()-at<=90000);
+  }
+  async function readMarkets(root){
+    if(Date.now()-lastRead<45000){applyMarket(root);return;}
+    if(pending){await pending;applyMarket(root);return;}
+    lastRead=Date.now();
+    marketQuotes={};
+    pending=Promise.allSettled([
+      (async()=>{const q=await window.GaemiGTPPerpetualWidgets?.broadcastNasdaqQuote?.();if(q&&finite(q.price)&&finite(q.changePct))marketQuotes.nasdaq=q;})(),
+      ...['sox','us-10y'].map(async id=>{const d=await json('/market/us-etf-quotes?indicator='+id);if(!d.ok||d.indicator!==id||!finite(d.price)||d.price<=0||d.stale)return;
+        if(id==='sox'){marketQuotes[id]={price:d.price,changePct:d.change_pct,asOf:d.as_of};return;}
+        const rows=d.rows?.filter(r=>finite(r.value))||[],last=rows.at(-1),prev=rows.at(-2);
+        if(last&&prev)marketQuotes[id]={price:last.value,changePct:last.value-prev.value,asOf:last.date};}),
+      (async()=>{const d=await json('/market/bitcoin?currency=KRW');if(d.ok&&d.currency==='KRW'&&val(d.price)>0&&Date.now()-Date.parse(d.quote_at)<90000&&Date.now()-Date.parse(d.quote_at)>=-5000)marketQuotes['btc-krw']={price:val(d.price),changePct:val(d.change_pct)};})(),
+      (async()=>{const d=await json('https://biquote.io/api/latest?symbols=USOIL&symbols=USDKRW&symbols=XAUUSD');
+        for(const [sym,id] of [['USOIL','wti'],['USDKRW','usdkrw']]){const t=d[sym];if(validTick(t))marketQuotes[id]={price:val(t.mid),changePct:val(t.dayDiffPercent)};}
+        const g=d.XAUUSD,f=d.USDKRW;if(validTick(g)&&validTick(f))marketQuotes.gold={price:g.mid*f.mid/31.1034768,changePct:((1+g.dayDiffPercent/100)*(1+f.dayDiffPercent/100)-1)*100};})()
+    ]).finally(()=>{pending=null;});
+    await pending;if(root.isConnected&&root.dataset.layout==='broadcast-dashboard')applyMarket(root);
+  }
+  function paint(root,data){
+    const before=new Map([...root.querySelectorAll('[data-rank-key]')].map(t=>[t.dataset.rankKey,t.getBoundingClientRect()]));
+    root.dataset.layout='broadcast-dashboard';
+    const center=el('div','krbd-center'),top=el('div','krbd-markets');
+    for(const [id,name] of market){
+      const b=data.benchmarks.find(x=>x.id===id),q=marketQuotes[id];
+      const t=tile(name,b?.change_pct??q?.changePct,undefined,id,b?.price??q?.price??null,id==='us-10y'?'%p':'%');top.append(t);
+    }
+    center.append(top,groupRow(groups.slice(0,5),data.fixed_quotes),groupRow(groups.slice(5),data.fixed_quotes));
+    root.replaceChildren(side(data.items.slice(0,3),false),center,side(data.weak_items,true));
+    fit(root);
+    if(typeof ResizeObserver!=='undefined'){observer?.disconnect();observer=new ResizeObserver(()=>fit(root));observer.observe(root);}
+    if(!data.stale&&!data.dashboard_stale&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+      for(const t of root.querySelectorAll('[data-rank-key]')){const b=before.get(t.dataset.rankKey),a=t.getBoundingClientRect();if(b&&a.width&&a.height&&(a.x!==b.x||a.y!==b.y)&&t.animate)t.animate([{transform:`translate(${b.x-a.x}px,${b.y-a.y}px)`},{transform:'none'}],{duration:850,easing:'ease-out'});}
+    }
+    void readMarkets(root);
+  }
+  function stop(){observer?.disconnect();observer=null;}
+  window.GaemiGTPKrBroadcastDashboard={ready,paint,stop,groups};
+})();
