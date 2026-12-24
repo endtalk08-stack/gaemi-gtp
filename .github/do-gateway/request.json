@@ -1,1 +1,1 @@
-{"operation":"restart","unit":"gaemigtp-kiwoom-us-top20-https.service"}
+{"operation":"run","path":"ops/do-gateway/verify_kr_fixed_broadcast_20261224.py","request_id":"kr-fixed-broadcast-live-20261224","timeout":120}
