@@ -2562,6 +2562,7 @@ test('US broadcast industry reuses eight market widgets, futures quotes/news, an
   await w.GaemiGTPPerpetualWidgets.broadcastNasdaqQuote();await tick();
   dock.setNightFuturesQuote({price:760.05,change_pct:-0.38,received_at_ms:Date.now(),connected:true});
   await w.GaemiGTPMarketTags.refresh();await tick();
+  assert.equal(qqq.querySelector('.central-widget-card__kospi-title').textContent,'나스닥 선물');
   assert.equal(qqq.querySelector('[data-nasdaq-futures-price]').textContent,'25,250.0');
   assert.equal(qqq.querySelector('[data-nasdaq-futures-change]').textContent,'+1.00%');
   assert.equal(qqq.dataset.industryMarketHeat,'up-mid');
