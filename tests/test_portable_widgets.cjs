@@ -2061,6 +2061,27 @@ test('news page (/) search box has no "뉴스를 검색하세요" hint; /broadca
   }
 });
 
+test('news homepage keeps the existing centered heading and moves only its composer to the bottom', () => {
+  const html = readFileSync('frontend/index.html', 'utf8');
+  const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
+  assert.match(css, /\.gaemi-news-page #mainHeroView \.gaemi-home-center \{[\s\S]*?grid-template-rows: minmax\(0, 1fr\) auto minmax\(0, 1fr\)/);
+  assert.match(css, /\.gaemi-news-page #mainHeroView \.gaemi-home-heading \{ grid-row: 2; margin: 0; \}/);
+  assert.match(css, /\.gaemi-news-page #mainHeroView \.gaemi-home-search \{ grid-row: 3; align-self: end; \}/);
+  assert.match(css, /@media \(max-height: 540px\)/);
+  for (const url of ['https://example.test/', 'https://example.test/broadcast']) {
+    const dom = new JSDOM(html, { url, runScripts: 'outside-only' });
+    const w = dom.window;
+    w.eval(readFileSync('frontend/widgets/catalog/catalog.js','utf8'));
+    w.eval(readFileSync('frontend/shell/center-chat/news-feed.js','utf8'));
+    const news = url.endsWith('/');
+    assert.equal(w.document.documentElement.classList.contains('gaemi-news-page'), news);
+    assert.equal(w.document.querySelector('#mainHeroView .gaemi-home-heading').textContent, news ? '어떤 뉴스를 듣고 싶으세요?' : '시장이 움직인 순간');
+    assert.ok(w.document.querySelector('#mainHeroView .gaemi-home-search #heroStockInput'));
+    assert.match(w.document.querySelector('#mainHeroView .gaemi-home-composer').getAttribute('onsubmit'), /handleHeroSearch/);
+    dom.window.close();
+  }
+});
+
 test('news home has no latest-article rows; broadcast prompts and existing news entry remain', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
   const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
