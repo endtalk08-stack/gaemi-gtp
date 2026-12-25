@@ -208,7 +208,7 @@
   // Market strip belongs only to the central US broadcast heatmap.
   // The adapter-owned quote DOM stays intact; heat colours follow the
   // already displayed signed change, never a fabricated price.
-  const usMarketLabels={'qqq':'나스닥 선물',wti:'유가',gold:'금','dollar-index':'달러인덱스',
+  const usMarketLabels={'nasdaq-futures':'나스닥 선물',wti:'유가',gold:'금','dollar-index':'달러인덱스',
     'us-2y':'국채 2년','us-10y':'국채 10년','night-futures':'코스피200 선물','btc-usd':'비트코인'};
   let usMarketMeasure=null;
   // Same size hierarchy as the domestic market tiles: fill the actual cell
@@ -231,7 +231,7 @@
       const id=card.dataset.centralWidgetId,title=card.querySelector('.central-widget-card__kospi-title'),
         price=card.querySelector('.central-widget-card__kospi-market strong'),
         rate=card.querySelector('.central-widget-card__kospi-change');
-      const w=card.clientWidth-12,h=(card.clientHeight-8)*(id==='qqq'?.67:1);
+      const w=card.clientWidth-12,h=(card.clientHeight-8)*(id==='nasdaq-futures'?.67:1);
       if(!title||!price||!rate||!usMarketLabels[id]||w<=0||h<=0)continue;
       const rs=parseFloat(fit(rate,rate.textContent,w,Math.min(100,h/2.52)));
       const sizes={'--us-market-rate-size':rs+'px',

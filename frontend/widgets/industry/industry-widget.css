@@ -775,30 +775,30 @@
   color:#f8f8f8!important; font-weight:700!important; line-height:1.12!important; letter-spacing:-.035em;
 }
 /* Preserve the QQQ/BTC/WTI sparkline and existing related-news line. */
-[data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="qqq"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) {
+[data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="nasdaq-futures"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) {
   display:grid!important; grid-template-columns:minmax(0,1fr) minmax(0,34%);
   grid-template-rows:minmax(0,1fr) minmax(0,1.15fr) minmax(0,.78fr); align-items:center; column-gap:5px; row-gap:2px;
 }
-[data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="qqq"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__kospi-body {display:contents!important}
-[data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="qqq"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__kospi-title {
+[data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="nasdaq-futures"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__kospi-body {display:contents!important}
+[data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="nasdaq-futures"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__kospi-title {
   grid-column:1;grid-row:1; padding:0!important;gap:4px;min-width:0;
   font-size:clamp(12px,6cqi,30px)!important;white-space:nowrap;overflow:hidden;
 }
 [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded] .central-widget-card__kospi-market-name {
   font-size:inherit!important;line-height:inherit!important;color:inherit!important;
 }
-[data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="qqq"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__kospi-copy {grid-column:1;grid-row:2;min-width:0}
-[data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="qqq"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__kospi-market {
+[data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="nasdaq-futures"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__kospi-copy {grid-column:1;grid-row:2;min-width:0}
+[data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="nasdaq-futures"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__kospi-market {
   justify-content:flex-start!important;gap:clamp(3px,1.3cqi,8px)!important;white-space:nowrap;
 }
-[data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="qqq"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__kospi-market strong {
+[data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="nasdaq-futures"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__kospi-market strong {
   font-size:clamp(9px,3.2cqi,17px)!important;line-height:1.12!important;font-weight:700!important;
   color:#dfdfdc!important;letter-spacing:-.03em;
 }
-[data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="qqq"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__kospi-change {
+[data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="nasdaq-futures"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__kospi-change {
   font-size:clamp(12px,7.3cqi,36px)!important; font-variant-numeric:tabular-nums;
 }
-[data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="qqq"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__sparkline {
+[data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="nasdaq-futures"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__sparkline {
   display:block!important; grid-column:2;grid-row:1/3; width:100%;height:clamp(32px,12cqi,60px);align-self:center;
   color:#dedede;fill:none;stroke:currentColor;
 }
@@ -806,7 +806,7 @@
 [data-us-industry-market-strip] > [data-industry-market-heat^="down-"] .central-widget-card__sparkline {color:#b0cbf3!important}
 [data-us-industry-market-strip] .central-widget-card__sparkline polyline {stroke-width:1.5;vector-effect:non-scaling-stroke}
 [data-us-industry-market-strip] .central-widget-card__sparkline polygon {fill:currentColor;fill-opacity:.12;stroke:none}
-[data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="qqq"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) > :is([data-market-tags],[data-qqq-reason]) {
+[data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="nasdaq-futures"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) > :is([data-market-tags],[data-qqq-reason]) {
   grid-column:1/-1;grid-row:3;margin:0!important;min-width:0;text-align:left;
   font-size:clamp(9px,3.1cqi,16px)!important;line-height:1.15!important;color:#f1f1ee!important;
   overflow:hidden;white-space:nowrap;text-overflow:ellipsis;align-self:end;
@@ -863,24 +863,24 @@
   .us-board-rank-stock{flex-direction:column;gap:1px;padding:3px}
   .us-board-rank-name{font-size:clamp(16px,13cqi,35px);line-height:1.05;overflow-wrap:anywhere;letter-spacing:-.04em}
   .us-board-rank-rate{font-size:clamp(17px,15cqi,34px);line-height:1.1;font-variant-numeric:tabular-nums}
-  .industry-sector-us-board [data-us-industry-market-strip] > [data-central-widget-id="qqq"]{grid-column:1;grid-row:1/4}
+  .industry-sector-us-board [data-us-industry-market-strip] > [data-central-widget-id="nasdaq-futures"]{grid-column:1;grid-row:1/4}
   .industry-sector-us-board [data-us-industry-market-strip] > [data-central-widget-id="btc-usd"]{grid-column:2;grid-row:1/4}
   .industry-sector-us-board [data-us-industry-market-strip] > [data-central-widget-id="wti"]{grid-column:3;grid-row:1/4}
   .industry-sector-us-board [data-us-industry-market-strip] > [data-central-widget-id="gold"]{grid-column:4;grid-row:1}
   .industry-sector-us-board [data-us-industry-market-strip] > [data-central-widget-id="dollar-index"]{grid-column:4;grid-row:2}
   .industry-sector-us-board [data-us-industry-market-strip] > [data-central-widget-id="night-futures"]{grid-column:4;grid-row:3}
-  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="qqq"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]){
+  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="nasdaq-futures"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]){
     grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.45fr);gap:2px;text-align:center;align-items:center;
   }
-  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="qqq"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__kospi-title{
+  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="nasdaq-futures"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__kospi-title{
     grid-row:1;grid-column:1;justify-content:center;font-size:clamp(20px,9cqi,52px)!important;
   }
-  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="qqq"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__kospi-copy{grid-row:2;grid-column:1}
-  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="qqq"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__kospi-market{flex-direction:column;justify-content:center;gap:3px!important}
-  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="qqq"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__kospi-market strong{font-size:clamp(13px,5cqi,25px)!important}
-  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="qqq"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__kospi-change{font-size:clamp(25px,16cqi,72px)!important}
-  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="qqq"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__sparkline{grid-row:3;grid-column:1;max-height:100%;height:100%;width:100%}
-  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="qqq"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) > :is([data-market-tags],[data-qqq-reason]){
+  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="nasdaq-futures"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__kospi-copy{grid-row:2;grid-column:1}
+  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="nasdaq-futures"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__kospi-market{flex-direction:column;justify-content:center;gap:3px!important}
+  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="nasdaq-futures"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__kospi-market strong{font-size:clamp(13px,5cqi,25px)!important}
+  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="nasdaq-futures"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__kospi-change{font-size:clamp(25px,16cqi,72px)!important}
+  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="nasdaq-futures"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) .central-widget-card__sparkline{grid-row:3;grid-column:1;max-height:100%;height:100%;width:100%}
+  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="nasdaq-futures"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) > :is([data-market-tags],[data-qqq-reason]){
     grid-row:4;grid-column:1;align-self:stretch;display:flex!important;align-items:center;
     font-size:clamp(16px,5.7cqi,26px)!important;line-height:1.2!important;white-space:normal!important;text-align:center;overflow:hidden;min-height:0;}
   .industry-sector-us-board [data-market-tags] :is(.ai-stock-keyword-text,.market-tag-marquee-inner){white-space:normal!important;overflow-wrap:anywhere;animation:none!important;transform:none!important;font-size:inherit!important;line-height:inherit!important;max-width:100%;}
@@ -903,8 +903,8 @@
 @media(prefers-reduced-motion:reduce){.industry-sector-us-board .us-board-news-scroll{animation:none!important}}
 .industry-sector-us-board .central-widget-card--kospi:has([data-market-tags="board-three"]) > [data-qqq-reason] {display:none!important}
 @media(min-width:1024px){
-  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="qqq"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]){grid-template-rows:minmax(0,.82fr) minmax(0,1.18fr) minmax(0,.75fr) minmax(0,1.5fr)}
-  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="qqq"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) > [data-market-tags="board-three"]{display:grid!important;align-items:stretch!important;text-align:left!important}
+  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="nasdaq-futures"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]){grid-template-rows:minmax(0,.82fr) minmax(0,1.18fr) minmax(0,.75fr) minmax(0,1.5fr)}
+  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="nasdaq-futures"],[data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]) > [data-market-tags="board-three"]{display:grid!important;align-items:stretch!important;text-align:left!important}
 }
 @media(max-width:1023px){
  .industry-sector-us-board [data-us-industry-market-strip]{height:clamp(134px,25cqi,220px)}
@@ -916,7 +916,7 @@
 @media(min-width:1024px){
  .industry-sector-us-board > [data-us-industry-market-strip]{grid-template-columns:minmax(0,7.45fr) minmax(0,2.5fr) minmax(0,2.35fr) minmax(0,2.6fr)}
  [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded]:is([data-central-widget-id="btc-usd"],[data-central-widget-id="wti"]){grid-template-rows:minmax(0,.9fr) minmax(0,1.4fr) minmax(0,1.3fr)}
- [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id="qqq"] [data-market-tags="board-three"] .us-board-news-row{font-size:clamp(18px,4.5cqi,30px)}
+ [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id="nasdaq-futures"] [data-market-tags="board-three"] .us-board-news-row{font-size:clamp(18px,4.5cqi,30px)}
 }
 
 /* Oil above Bitcoin, identical horizontal charts in the middle column. */
@@ -924,7 +924,7 @@
 .industry-sector-us-board [data-board-news-count="1"] .us-board-news-row{grid-template-columns:minmax(0,1fr);gap:0}
 @media(min-width:1024px){
  .industry-sector-us-board > [data-us-industry-market-strip]{grid-template-columns:minmax(0,7.45fr) minmax(0,5.65fr) minmax(0,1.8fr);grid-template-rows:repeat(6,minmax(0,1fr))}
- .industry-sector-us-board [data-us-industry-market-strip] > [data-central-widget-id="qqq"]{grid-column:1;grid-row:1/7}
+ .industry-sector-us-board [data-us-industry-market-strip] > [data-central-widget-id="nasdaq-futures"]{grid-column:1;grid-row:1/7}
  .industry-sector-us-board [data-us-industry-market-strip] > [data-central-widget-id="wti"]{grid-column:2;grid-row:1/4}
  .industry-sector-us-board [data-us-industry-market-strip] > [data-central-widget-id="btc-usd"]{grid-column:2;grid-row:4/7}
  .industry-sector-us-board [data-us-industry-market-strip] > [data-central-widget-id="gold"]{grid-column:3;grid-row:1/3}
@@ -952,9 +952,9 @@
    Preserve the Nasdaq value alignment and all market/central tile behavior. */
 @media(min-width:1024px){
  .industry-sector-us-board .us-board-rank-head{font-size:clamp(11px,1.16vw,23px);line-height:1.13;white-space:nowrap;overflow-wrap:normal;padding:0 3px;letter-spacing:normal}
- [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id="qqq"] .central-widget-card__kospi-copy{justify-items:center;align-content:center;width:100%;text-align:center}
- [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id="qqq"] .central-widget-card__kospi-market{width:100%;align-items:center!important;justify-content:center!important;text-align:center}
- [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id="qqq"] .central-widget-card__kospi-market :is(strong,.central-widget-card__kospi-change){align-self:center!important;text-align:center;width:auto}
+ [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id="nasdaq-futures"] .central-widget-card__kospi-copy{justify-items:center;align-content:center;width:100%;text-align:center}
+ [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id="nasdaq-futures"] .central-widget-card__kospi-market{width:100%;align-items:center!important;justify-content:center!important;text-align:center}
+ [data-industry-widget-target].industry-sector-us-board [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id="nasdaq-futures"] .central-widget-card__kospi-market :is(strong,.central-widget-card__kospi-change){align-self:center!important;text-align:center;width:auto}
 }
 
 /* US broadcast center headings match the domestic dashboard: centered,
@@ -1018,7 +1018,7 @@
 [data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip]{
  display:grid;grid-template-columns:minmax(0,3fr) repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));
 }
-.industry-sector-us-board > [data-us-industry-market-strip] > [data-central-widget-id="qqq"]{grid-area:1/1/4/2}
+.industry-sector-us-board > [data-us-industry-market-strip] > [data-central-widget-id="nasdaq-futures"]{grid-area:1/1/4/2}
 .industry-sector-us-board > [data-us-industry-market-strip] > [data-central-widget-id="wti"]{grid-area:1/2}
 .industry-sector-us-board > [data-us-industry-market-strip] > [data-central-widget-id="gold"]{grid-area:1/3}
 .industry-sector-us-board > [data-us-industry-market-strip] > [data-central-widget-id="dollar-index"]{grid-area:1/4}
@@ -1053,8 +1053,8 @@
 [data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id] .central-widget-card__kospi-change{
  font-size:var(--us-market-rate-size,clamp(11px,min(20cqi,4.1vh),45px))!important;line-height:1.05!important;white-space:nowrap
 }
-[data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id]:not([data-central-widget-id="qqq"]) > :is([data-market-tags],[data-qqq-reason]){display:none!important}
-[data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id]:not([data-central-widget-id="qqq"]) .central-widget-card__kospi-title > span{display:none!important}
+[data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id]:not([data-central-widget-id="nasdaq-futures"]) > :is([data-market-tags],[data-qqq-reason]){display:none!important}
+[data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id]:not([data-central-widget-id="nasdaq-futures"]) .central-widget-card__kospi-title > span{display:none!important}
 .industry-sector-us-board > [data-us-industry-market-strip] > [data-central-widget-id="wti"] .central-widget-card__kospi-title::before{content:"유가"}
 .industry-sector-us-board > [data-us-industry-market-strip] > [data-central-widget-id="gold"] .central-widget-card__kospi-title::before{content:"금"}
 .industry-sector-us-board > [data-us-industry-market-strip] > [data-central-widget-id="us-2y"] .central-widget-card__kospi-title::before{content:"국채 2년"}
@@ -1062,15 +1062,15 @@
 .industry-sector-us-board > [data-us-industry-market-strip] > [data-central-widget-id="night-futures"] .central-widget-card__kospi-title::before{content:"코스피200 선물"}
 .industry-sector-us-board > [data-us-industry-market-strip] > [data-central-widget-id="btc-usd"] .central-widget-card__kospi-title::before{content:"비트코인"}
 [data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id][data-central-widget-id="night-futures"] .central-widget-card__kospi-title{font-size:var(--us-market-name-size,clamp(9px,min(12cqi,3.7vh),32px))!important}
-[data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id][data-central-widget-id="qqq"]{
+[data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id][data-central-widget-id="nasdaq-futures"]{
  display:grid!important;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,.95fr) minmax(0,1.45fr) minmax(0,1.15fr);padding:3px 8px 0!important
 }
-[data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id][data-central-widget-id="qqq"] .central-widget-card__kospi-body{display:contents!important}
-[data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id][data-central-widget-id="qqq"] .central-widget-card__kospi-title{grid-row:1;grid-column:1;gap:.28em!important;font-size:var(--us-market-name-size,clamp(16px,min(12cqi,7.1vh),78px))!important}
-[data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id][data-central-widget-id="qqq"] .central-widget-card__kospi-copy{grid-row:2;grid-column:1;align-self:center}
-[data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id][data-central-widget-id="qqq"] .central-widget-card__kospi-market strong{font-size:var(--us-market-price-size,clamp(12px,min(5cqi,3.5vh),36px))!important}
-[data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id][data-central-widget-id="qqq"] .central-widget-card__kospi-change{font-size:var(--us-market-rate-size,clamp(20px,min(17cqi,9vh),98px))!important}
-[data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id][data-central-widget-id="qqq"] > :is([data-market-tags],[data-qqq-reason]){
+[data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id][data-central-widget-id="nasdaq-futures"] .central-widget-card__kospi-body{display:contents!important}
+[data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id][data-central-widget-id="nasdaq-futures"] .central-widget-card__kospi-title{grid-row:1;grid-column:1;gap:.28em!important;font-size:var(--us-market-name-size,clamp(16px,min(12cqi,7.1vh),78px))!important}
+[data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id][data-central-widget-id="nasdaq-futures"] .central-widget-card__kospi-copy{grid-row:2;grid-column:1;align-self:center}
+[data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id][data-central-widget-id="nasdaq-futures"] .central-widget-card__kospi-market strong{font-size:var(--us-market-price-size,clamp(12px,min(5cqi,3.5vh),36px))!important}
+[data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id][data-central-widget-id="nasdaq-futures"] .central-widget-card__kospi-change{font-size:var(--us-market-rate-size,clamp(20px,min(17cqi,9vh),98px))!important}
+[data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id][data-central-widget-id="nasdaq-futures"] > :is([data-market-tags],[data-qqq-reason]){
  grid-row:3;grid-column:1;align-self:stretch!important;width:100%!important;margin:0!important;background:transparent!important;border:0!important;padding:0!important;box-sizing:border-box
 }
 [data-industry-widget-target].industry-sector-us-board [data-market-tags="board-three"] .us-board-news-row{background:transparent!important;border:0!important;padding:0 3px!important;color:#bfc3cb!important}
@@ -1082,13 +1082,13 @@
 }
 
 /* Preserve QQQ price/rate spacing while using the same three-line typography as KR. */
-[data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > [data-central-widget-id="qqq"][data-industry-market-embedded] .central-widget-card__kospi-title .central-widget-card__kospi-market-name{font-size:inherit!important;font-weight:700!important}
-[data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > [data-central-widget-id="qqq"][data-industry-market-embedded] .central-widget-card__kospi-market{gap:3px!important}
+[data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > [data-central-widget-id="nasdaq-futures"][data-industry-market-embedded] .central-widget-card__kospi-title .central-widget-card__kospi-market-name{font-size:inherit!important;font-weight:700!important}
+[data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > [data-central-widget-id="nasdaq-futures"][data-industry-market-embedded] .central-widget-card__kospi-market{gap:3px!important}
 
 /* Nasdaq only: reserve a trailing column for the genuine relative age.
    Headlines retain their font size/weight and scroll only inside their crop. */
-[data-industry-widget-target].industry-sector-us-board [data-central-widget-id="qqq"] [data-market-tags="board-three"] .us-board-news-row{gap:8px}
-[data-industry-widget-target].industry-sector-us-board [data-central-widget-id="qqq"] [data-market-tags="board-three"] .us-board-news-time{
+[data-industry-widget-target].industry-sector-us-board [data-central-widget-id="nasdaq-futures"] [data-market-tags="board-three"] .us-board-news-row{gap:8px}
+[data-industry-widget-target].industry-sector-us-board [data-central-widget-id="nasdaq-futures"] [data-market-tags="board-three"] .us-board-news-time{
  flex:0 0 auto;margin-left:auto;font-size:.74em!important;line-height:1.13!important;
  color:#bfc3cb!important;font-weight:400!important;opacity:.88;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums
 }

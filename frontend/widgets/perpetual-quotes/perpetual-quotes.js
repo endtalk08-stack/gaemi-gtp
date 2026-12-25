@@ -440,7 +440,7 @@
   // chart and KR board. No second socket, quote symbol, or server endpoint.
   let summaryCard=null, summaryTimer=0;
   function paintNasdaqSummary(){
-    const card=document.querySelector('[data-central-widget-id="qqq"][data-nasdaq-futures-widget]');
+    const card=document.querySelector('[data-central-widget-id="nasdaq-futures"][data-nasdaq-futures-widget]');
     if(!card)return;
     const q=state['nasdaq-cfd-chart'].record;
     const fresh=Boolean(q&&Date.now()-q.ts<90000&&q.ts<=Date.now()+5000);
@@ -454,7 +454,7 @@
     card.title=fresh?'Bitget NDX100USDT · USDT 무기한 선물':'나스닥 선물 시세 연결 대기';
   }
   function syncNasdaqSummary(){
-    const card=document.querySelector('[data-central-widget-id="qqq"][data-nasdaq-futures-widget]');
+    const card=document.querySelector('[data-central-widget-id="nasdaq-futures"][data-nasdaq-futures-widget]');
     if(!card){summaryCard=null;if(summaryTimer)window.clearInterval(summaryTimer);summaryTimer=0;return;}
     if(card===summaryCard)return;
     summaryCard=card;
