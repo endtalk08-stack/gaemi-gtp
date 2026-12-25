@@ -1885,10 +1885,14 @@ test('거래대금 rows have two lines on both pages (name ... ☆, then the key
   assert.match(readFileSync('frontend/index.html', 'utf8'), /trading-value\.css\?v=20261220-shared-rank-card-v1/);
 });
 
-test('news page (/) 관심종목 widget: ☆ on a 거래대금 row saves it in this browser and ★ removes it', async () => {
+test('news page (/) 관심종목 widget: star registration, bell alerts and exact stock news search', async () => {
   const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url: 'https://example.test/', runScripts: 'outside-only' });
   const w = dom.window;
   const painted = [];
+  let articles=[{id:'initial',tickers:['NVDA']}];
+  w.GaemiGTPNewsData={getItems:()=>articles};
+  const openedNews=[];
+  w.GaemiGTPApp={requestStock:(name,selection)=>openedNews.push([name,selection])};
   w.GaemiGTPUsNewsAi = { renderKeyword(el, symbol) { painted.push(symbol); el.textContent = symbol + ' 키워드'; }, load() { return Promise.resolve(); } };
   w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
   const list = w.document.getElementById('marketRankingList');
@@ -1928,7 +1932,22 @@ test('news page (/) 관심종목 widget: ☆ on a 거래대금 row saves it in t
   assert.ok(rows[0].querySelector('.market-stock-logo'));
   assert.equal(card.querySelector('.gwl-empty').hidden, true);
 
-  rows[0].querySelector('[data-watch-star]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  assert.equal(rows[0].querySelector('[data-watch-alert]').getAttribute('aria-pressed'),'true');
+  rows[0].querySelector('[data-watch-alert]').click();
+  assert.equal(card.querySelector('[data-watch-alert]').getAttribute('aria-pressed'),'false');
+  assert.equal(openedNews.length,0);
+  assert.equal(w.GaemiGTPWatchlistWidget.has('NVDA'),true);
+  card.querySelector('[data-watch-alert]').click();
+  articles=[...articles,{id:'fresh',tickers:['$NVDA']}];
+  w.dispatchEvent(new w.Event('gaemi:news-data-changed'));
+  assert.ok(card.querySelector('[data-watch-alert]').classList.contains('has-news'));
+  card.querySelector('.gwl-name').click();
+  assert.equal(openedNews.length,1);
+  assert.equal(openedNews[0][0],'엔비디아');
+  assert.equal(openedNews[0][1].symbol,'NVDA');
+  assert.equal(openedNews[0][1].market,'us');
+  assert.equal(card.querySelector('[data-watch-alert]').classList.contains('has-news'),false);
+  list.querySelector('[data-watch-star="NVDA"]').click();
   assert.deepEqual(JSON.parse(w.localStorage.getItem('gaemiGTP_watchlist_v1')), []);
   assert.equal(card.querySelectorAll('.gwl-row').length, 0);
   assert.equal(list.querySelector('[data-watch-star="NVDA"]').textContent, '☆');
