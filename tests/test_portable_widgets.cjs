@@ -2213,7 +2213,7 @@ test('domestic sector dropdown preserves existing US map, loads five groups and 
   const original=d.querySelector('#marketIndustryMap'),oldChild=d.querySelector('#usOriginal');
   let requests=0;
   const data={ok:true,market:'kr',source:'kiwoom:ka20003+ka20002',as_of:'2026-12-23T15:30:00+09:00',mode:'closed',items:Array.from({length:5},(_,i)=>({rank:i+1,name:'섹터'+i,market_name:'코스피',change_pct:5-i,stocks:Array.from({length:3},(_,j)=>({name:'종목'+i+j,change_pct:j===0?10:j===1?0:-2.5}))}))};
-  w.fetch=async (url)=>{assert.equal(url,'/market/us-industries?view=kr-strong');requests++;return {ok:true,json:async()=>data};};
+  w.fetch=async (url)=>{assert.equal(url,'/market/us-industries?view=kr-etf-ranks');requests++;return {ok:true,json:async()=>data};};
   w.eval(readFileSync('frontend/widgets/industry/industry-widget.js','utf8'));
   w.GaemiGTPIndustryWidget.mount();
   const target=d.querySelector('[data-industry-widget-target]');
@@ -2274,14 +2274,14 @@ test('domestic sector dropdown preserves existing US map, loads five groups and 
 });
 
 
-test('ranked KR layout uses sorted real benchmarks, top three and actual rank 44; no fabricated missing index',async ()=>{
+test('ranked KR ETF layout uses sorted real benchmarks, top three and actual rank 17; no fabricated missing index',async ()=>{
  const dom=new JSDOM('<div id="marketIndustryWidgetSlot"><div id="marketIndustryMap"><span id="usOriginal">반도체</span></div></div><div data-industry-widget-target="center"></div>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,d=w.document;w.GaemiGTPPageMode='broadcast';w.GaemiGTPMarketSidebar={syncIndustryLayout(){}};
  w.HTMLElement.prototype.getClientRects=()=>[{}];
  w.localStorage.setItem('gaemiGTP_broadcast_sector_market_v1','kr');
- const sample={ok:true,market:'kr',source:'kiwoom:ka20003+ka20002',layout_version:2,as_of:'2026-12-23T15:30:00+09:00',mode:'closed',
+ const sample={ok:true,market:'kr',source:'kis:etf-multprice+component-stock-price',sector_count:17,valid_count:17,layout_version:2,as_of:'2026-12-23T15:30:00+09:00',mode:'closed',
   benchmarks:[{id:'kospi',change_pct:.55},{id:'kosdaq',change_pct:1.2},{id:'krx300',change_pct:null}],
-  items:[1,2,3,44].map((rank,i)=>({rank,code:String(i+20),name:'업종'+rank,market_name:'코스피',change_pct:rank===44?-3.1:5-i,stocks:[{symbol:'S'+i+'0',name:'종목1',change_pct:rank===44?-20.1:21},{symbol:'S'+i+'1',name:'종목2',change_pct:rank===44?-12:12},{symbol:'S'+i+'2',name:'종목3',change_pct:rank===44?-6:-2}]}))};
+  items:[1,2,3,17].map((rank,i)=>({rank,code:String(i+20),name:'업종'+rank,market_name:'코스피',change_pct:rank===17?-3.1:5-i,stocks:[{symbol:'S'+i+'0',name:'종목1',change_pct:rank===17?-20.1:21},{symbol:'S'+i+'1',name:'종목2',change_pct:rank===17?-12:12},{symbol:'S'+i+'2',name:'종목3',change_pct:rank===17?-6:-2}]}))};
  w.fetch=async()=>({ok:true,json:async()=>sample});
  w.eval(readFileSync('frontend/widgets/industry/industry-widget.js','utf8'));
  w.GaemiGTPIndustryWidget.mount();
@@ -2290,9 +2290,9 @@ test('ranked KR layout uses sorted real benchmarks, top three and actual rank 44
  assert.equal(grid.dataset.layout,'ranked');
  assert.deepEqual([...grid.querySelectorAll('[data-index-id]')].map(x=>x.dataset.indexId),['kosdaq','kospi','krx300']);
  assert.equal(grid.querySelector('[data-index-id="krx300"] strong').textContent,'—');
- assert.deepEqual([...grid.querySelectorAll('.kr-sector-rank')].map(x=>x.textContent),['1위','2위','3위','44위']);
+ assert.deepEqual([...grid.querySelectorAll('.kr-sector-rank')].map(x=>x.textContent),['1위','2위','3위','17위']);
  assert.equal(grid.querySelectorAll('.kr-sector-tile').length,12);
- const low=grid.querySelector('[data-sector-rank="44"]');
+ const low=grid.querySelector('[data-sector-rank="17"]');
  assert.equal(low.querySelector('.kr-sector-group-head').dataset.direction,'down');
  assert.equal(low.querySelector('.kr-sector-group-head').dataset.intensity,'3');
  assert.equal(low.querySelector('.kr-sector-tile-1').dataset.intensity,'3');
@@ -2462,8 +2462,8 @@ test('US broadcast industry reuses eight market widgets, two placeholders, real 
   const now=new Date().toISOString();
   let officialCalls=0;
   const rankRow=(i,rank,rate)=>({code:String(i),key:String(i),name:'업종'+i,rank,change_pct:rate,stocks:[{symbol:'A'+i,name:'가',change_pct:2},{symbol:'B'+i,name:'나',change_pct:-1},{symbol:'C'+i,name:'다',change_pct:1}]});
-  const official={ok:true,market:'us',source:'kiwoom:usa10101+usa23000+usa23100',sector_count:41,valid_count:41,fetched_at:now,items:[rankRow(0,1,4),rankRow(1,2,3),rankRow(2,3,2)],weak_items:[rankRow(6,41,-3),rankRow(5,40,-2),rankRow(4,39,-1)]};
-  w.fetch=async url=>url==='/market/us-industries?view=us-official-ranks'?(officialCalls++,{ok:true,json:async()=>official}):url==='/news/ai/us/market?include=kr'||url==='/news/ai/us/market'?{ok:true,json:async()=>({ok:true,items:[
+  const official={ok:true,market:'us',source:'kis:regular-etf+registered-cap-holdings',sector_count:22,valid_count:22,fetched_at:now,items:[rankRow(0,1,4),rankRow(1,2,3),rankRow(2,3,2)],weak_items:[rankRow(6,22,-3),rankRow(5,21,-2),rankRow(4,20,-1)]};
+  w.fetch=async url=>url==='/market/us-industries?view=us-etf-ranks'?(officialCalls++,{ok:true,json:async()=>official}):url==='/news/ai/us/market?include=kr'||url==='/news/ai/us/market'?{ok:true,json:async()=>({ok:true,items:[
     {asset:'nasdaq',status:'ok',generated_at:now,headline:'나스닥 뉴스'},
     {asset:'btc',status:'ok',generated_at:now,headline:'비트코인 뉴스'},
     {asset:'wti',status:'ok',generated_at:now,headline:'원유 뉴스'}
@@ -2489,7 +2489,7 @@ test('US broadcast industry reuses eight market widgets, two placeholders, real 
   assert.deepEqual([...right.querySelectorAll('header')].map(x=>x.style.backgroundColor),['rgb(141, 77, 85)','rgb(129, 73, 81)','rgb(99, 64, 71)']);
   assert.deepEqual([...right.querySelectorAll('.us-board-rank-group:first-child .us-board-rank-rate')].map(x=>x.textContent),['-1.00%','+1.00%','+2.00%']);
   assert.ok(!left.textContent.includes('누락'));
-  assert.ok(left.querySelector('header').title.includes('키움 공식 41개'));
+  assert.ok(left.querySelector('header').title.includes('대표 ETF 22개'));
   d.querySelector('[data-sector-market="us"]').click();await tick();
   assert.equal(strip.hidden,true);assert.equal(left.hidden,true);assert.equal(qqq.parentElement,grid);
   d.querySelector('[data-sector-market="us-board"]').click();await tick();

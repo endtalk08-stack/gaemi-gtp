@@ -64,13 +64,13 @@
   const heat = (n, mid, high) => Math.abs(n)>=high?'3':Math.abs(n)>=mid?'2':'1';
   const BENCHMARKS = {kospi:'코스피',kosdaq:'코스닥',krx300:'KRX300'};
   function validSnapshot(data) {
-    if (!(data?.ok === true && data.market === 'kr' && data.source === 'kiwoom:ka20003+ka20002' &&
+    if (!(data?.ok === true && data.market === 'kr' && (data.source === 'kiwoom:ka20003+ka20002' || (data.source === 'kis:etf-multprice+component-stock-price' && data.sector_count===17 && data.valid_count===17)) &&
       Number.isFinite(Date.parse(data.as_of)) && Array.isArray(data.items) && data.items.length <= 5 &&
       data.items.every(row => typeof row.name === 'string' && typeof row.market_name === 'string' &&
         validNumber(row.change_pct) && Array.isArray(row.stocks) && row.stocks.length <= 3 &&
         row.stocks.every(stock => typeof stock.name === 'string' && validNumber(stock.change_pct))))) return false;
     if (data.layout_version !== 2) return data.items.every((row,i)=>row.rank===i+1);
-    return data.items.length===4 && data.items.every((row,i)=>row.rank===[1,2,3,44][i] &&
+    return data.items.length===4 && data.items.every((row,i)=>row.rank===[1,2,3,data.sector_count===17?17:44][i] &&
       typeof row.code==='string' && row.stocks.every(stock=>typeof stock.symbol==='string')) &&
       Array.isArray(data.benchmarks) && data.benchmarks.length===3 &&
       new Set(data.benchmarks.map(x=>x.id)).size===3 &&
@@ -182,7 +182,7 @@
       controller = new AbortController();
       const ours = controller;
       try {
-        const response = await fetch('/market/us-industries?view=kr-strong', { cache:'no-store', signal:ours.signal });
+        const response = await fetch('/market/us-industries?view=kr-etf-ranks', { cache:'no-store', signal:ours.signal });
         if (!response.ok) throw new Error('kr_sector_unavailable');
         const data = await response.json();
         if (!validSnapshot(data)) throw new Error('kr_sector_invalid');
@@ -239,12 +239,12 @@
     }
     fitUsMarketStrip(strip);
   }
-  // Board-only original Kiwoom industry ranks; never derive these from the center map.
+  // Board-only ETF ranks; keep the center map independent.
   let usRankRows=[], usRankData=null, usRankTarget=null, usRankTimer=null, usRankController=null;
   function validUsRankSnapshot(data){
-    if(!(data?.ok===true && data.market==='us' && data.source==='kiwoom:usa10101+usa23000+usa23100' && data.sector_count===41 && data.valid_count===41 && Number.isFinite(Date.parse(data.fetched_at)) && Array.isArray(data.items) && Array.isArray(data.weak_items) && data.items.length===3 && data.weak_items.length===3))return false;
+    if(!(data?.ok===true && data.market==='us' && data.source==='kis:regular-etf+registered-cap-holdings' && data.sector_count===22 && data.valid_count===22 && Number.isFinite(Date.parse(data.fetched_at)) && Array.isArray(data.items) && Array.isArray(data.weak_items) && data.items.length===3 && data.weak_items.length===3))return false;
     const rows=[...data.items,...data.weak_items];
-    return new Set(rows.map(r=>r.code)).size===6 && rows.every((r,i)=>r.rank===[1,2,3,41,40,39][i] && typeof r.code==='string' && typeof r.name==='string' && validNumber(r.change_pct) && Array.isArray(r.stocks) && r.stocks.length===3 && r.stocks.every(st=>typeof st.symbol==='string' && typeof st.name==='string' && validNumber(st.change_pct)));
+    return new Set(rows.map(r=>r.code)).size===6 && rows.every((r,i)=>r.rank===[1,2,3,22,21,20][i] && typeof r.code==='string' && typeof r.name==='string' && validNumber(r.change_pct) && Array.isArray(r.stocks) && r.stocks.length===3 && r.stocks.every(st=>typeof st.symbol==='string' && typeof st.name==='string' && validNumber(st.change_pct)));
   }
   function stopUsRankings(){
     if(usRankTimer!==null)clearInterval(usRankTimer);usRankTimer=null;
@@ -258,7 +258,7 @@
       const ours=new AbortController();usRankController=ours;
       const timeout=setTimeout(()=>ours.abort(),30000);
       try{
-        const response=await fetch('/market/us-industries?view=us-official-ranks',{cache:'no-store',signal:ours.signal});
+        const response=await fetch('/market/us-industries?view=us-etf-ranks',{cache:'no-store',signal:ours.signal});
         if(!response.ok)throw Error('us_rank_unavailable');
         const data=await response.json();if(!validUsRankSnapshot(data))throw Error('us_rank_invalid');
         if(ours.signal.aborted||usRankTarget!==target)return;
@@ -291,7 +291,7 @@
         head.style.backgroundColor=!validNumber(rate)?'#292a2c':rate===0?'#343536':
           (rate>0?['#35473d','#435b49','#567556','#637f5d']:['#4c383e','#634047','#814951','#8d4d55'])[tier];
         head.style.color=rate<0?'#f3e5e7':'#efe9dc';
-        head.title=(descending?'상위 ':'하위 ')+(i+1)+'위 · 키움 공식 41개 업종 1일 수익률'+(usRankData?.stale?' · 마지막 확인값':'')+(usRankData?.fetched_at?' · 조회 '+usRankData.fetched_at:'');g.append(head);
+        head.title=(descending?'상위 ':'하위 ')+(i+1)+'위 · 대표 ETF 22개 등락률 · 등록 편입주 시총 상위'+(usRankData?.stale?' · 마지막 확인값':'')+(usRankData?.fetched_at?' · 조회 '+usRankData.fetched_at:'');g.append(head);
         const tiles=(r?.stocks||[]).filter(st=>validNumber(st.rate)).slice().sort((a,b)=>(descending?b.rate-a.rate:a.rate-b.rate)||a.symbol.localeCompare(b.symbol)).slice(0,3);
         for(let j=0;j<3;j++){
           const st=tiles[j],tile=node('div','us-board-rank-stock');tile.style.backgroundColor=boardColor(st?.rate);
