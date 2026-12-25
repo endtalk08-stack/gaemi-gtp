@@ -234,7 +234,9 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       let text=body;
       const stockTargets=targets.filter(t=>t.kind==='stock');
       let intro='';
-      if(main==='종목'&&stockTargets.length===1){
+      // Company intros belong only to the existing why-moved analysis articles.
+      const whyMoved = ['kr_popular_published_summary','us_popular_close'].includes(item.article_format);
+      if(main==='종목'&&whyMoved&&stockTargets.length===1){
         const symbol=stockTargets[0].symbol;
         intro=fmText(item.company_profiles?.[symbol] || item.company_profiles?.['$'+symbol] ||
           window.GaemiGTPUsNewsAi?.introFor?.(symbol) || '');
