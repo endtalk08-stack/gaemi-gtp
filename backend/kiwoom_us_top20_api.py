@@ -24,6 +24,7 @@ RANKING_FILE = Path("/var/lib/gaemigtp-news/kiwoom-us-top20-news.json")
 
 _US_INDUSTRY_CACHE_LOCK = threading.Lock()
 _US_INDUSTRY_MAP_CACHE = {"expires_at": 0.0, "data": None}
+_US_HEATMAP_METADATA_CACHE = {"expires_at": 0.0, "data": None}
 _US_INDUSTRY_STOCK_CACHE = {}
 _US_INDUSTRY_STOCK_LOCKS = {}
 _US_INDUSTRY_ETF_CACHE_LOCK = threading.Lock()
@@ -180,12 +181,33 @@ def _get_us_internet_platform_group():
         return _US_PLATFORM_CACHE["data"]
 
 
-def _get_us_industry_map(view="legacy"):
-    maps = _get_us_industry_maps()
-    if view != "heatmap":
-        return dict(maps["legacy"])
 
-    heatmap = maps["heatmap"]
+def _get_us_heatmap_metadata():
+    from backend.providers.kiwoom_us_industries import fetch_us_heatmap_metadata
+
+    with _US_INDUSTRY_CACHE_LOCK:
+        now = time.monotonic()
+        cached = _US_HEATMAP_METADATA_CACHE["data"]
+        if cached is not None and now < _US_HEATMAP_METADATA_CACHE["expires_at"]:
+            return dict(cached)
+        try:
+            result = fetch_us_heatmap_metadata()
+        except Exception:
+            if cached is not None:
+                _US_HEATMAP_METADATA_CACHE["expires_at"] = now + 60
+                return {**cached, "stale": True}
+            raise
+        # Industry identities change rarely; quote streams and ETF rankings
+        # continue independently. Never refresh the 41-sector returns here.
+        _US_HEATMAP_METADATA_CACHE.update(data=result, expires_at=now + 86400)
+        return dict(result)
+
+
+def _get_us_industry_map(view="legacy"):
+    if view != "heatmap":
+        return dict(_get_us_industry_maps()["legacy"])
+
+    heatmap = _get_us_heatmap_metadata()
     missing = [
         item["key"] for item in heatmap["items"]
         if item["mapping_status"] != "matched"
@@ -2063,14 +2085,19 @@ def _websocket_text_frame(payload, opcode=0x1):
 _US_INDUSTRY_WARM_SECONDS = 40
 
 
+def _warm_industry_quotes_once():
+    # Existing visible stock/ETF live fallbacks stay intact. The fixed
+    # center's metadata is now loaded by viewers or membership refresh only.
+    _refresh_targeted_live_quotes()
+    _get_us_industry_etf_quotes(background=True)
+
+
 def _start_industry_warmer():
-    """Keep the heatmap and its ETF rates fresh so no viewer waits on Kiwoom."""
+    """Keep only currently used stock and ETF quote fallbacks warm."""
     def runner():
         while True:
             try:
-                _refresh_targeted_live_quotes()
-                _get_us_industry_etf_quotes(background=True)
-                _get_us_industry_map_with_stocks("heatmap")
+                _warm_industry_quotes_once()
             except Exception:
                 pass
             time.sleep(_US_INDUSTRY_WARM_SECONDS)
