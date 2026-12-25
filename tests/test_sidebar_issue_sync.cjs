@@ -699,7 +699,7 @@ test('optional US board aligns the market band and two map halves to equal third
   const blocks=treemapBlocks(app),it=blocks.find(x=>x.dataset.industrySectorKey==='information_technology'),semi=blocks.find(x=>x.dataset.industrySectorKey==='theme_semiconductors');
   assert.equal(it.style.top,'0px');assert.equal(semi.style.top,'349px');
   assert.equal(parseInt(it.style.height)+3,349);assert.equal(parseInt(semi.style.height),349);
-  assert.equal(blocks.length,10);assert.equal(treemapTiles(app).length,52);
+  assert.equal(blocks.length,10);assert.equal(treemapTiles(app).length,48);
 });
 
 test('central broadcast fits all treemap sectors and reserves the caption lane on height-only resize', async () => {
@@ -1511,7 +1511,10 @@ test('US broadcast center sector headings reserve domestic proportions and fit b
   app.industryMap.closest=selector=>['#centralWidgetDockBody','#mainContent'].includes(selector)?pane:null;
   app.industryMap.getBoundingClientRect=()=>({top:381});
   await flush();app.industryTab.click();await flush();
-  const rows=treemapBlocks(app);assert.equal(rows.length,10);assert.equal(treemapTiles(app).length,52);
+  const rows=treemapBlocks(app);assert.equal(rows.length,10);assert.equal(treemapTiles(app).length,48);
+  const symbols = new Set(treemapTiles(app).map(tile => tile.dataset.industrySymbol));
+  for (const symbol of ['CRWD','APP','LNG','IREN']) assert.ok(!symbols.has(symbol), symbol);
+  for (const symbol of ['AAPL','META','GEV','HOOD','COIN','MSTR']) assert.ok(symbols.has(symbol), symbol);
   const semi=rows.find(r=>r.dataset.industrySectorKey==='theme_semiconductors');
   assert.ok(parseInt(semi.style['--industry-treemap-head'])>=38);
   assert.ok(parseInt(semi.children[0].style['--us-board-sector-head-font'])>=19);
