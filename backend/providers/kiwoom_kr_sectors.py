@@ -119,7 +119,7 @@ def fixed_quotes(token, post=requests.post):
     return quotes
 
 def leaders(token, request_pages=pages, now=None, request_krx300=krx300_quote,
-            dashboard=False, request_fixed=fixed_quotes):
+            dashboard=False, request_fixed=fixed_quotes, center_only=False):
     now = now or dt.datetime.now(KST)
     sectors = []
     benchmarks = {"kospi":{"id":"kospi","change_pct":None},
@@ -155,6 +155,12 @@ def leaders(token, request_pages=pages, now=None, request_krx300=krx300_quote,
                 benchmarks["krx300"]["change_pct"] = change
         except Exception:
             pass
+    if center_only:
+        quotes=request_fixed(token)
+        if set(quotes)!=set(FIXED_SYMBOLS):
+            raise ValueError("fixed_quote_incomplete")
+        return {"benchmarks":list(benchmarks.values()),"fixed_quotes":quotes,
+                "fixed_quotes_as_of":now.isoformat(timespec="seconds")}
     # Rank the complete 44 official industry indices, including signed returns.
     # Do not substitute a low positive industry as a negative one.
     # Kiwoom resets every industry before the opening; zeroing the complete
@@ -298,6 +304,36 @@ def snapshot():
         _cache=result;_cache_at=time.monotonic();_cache_mode=mode
         save_last_good(result)
         return result
+
+# Separate broadcast center cache, avoiding all six old ka20002 member calls.
+_center_cache=None
+_center_key=None
+_center_at=0.0
+
+def center_snapshot():
+    global _center_cache,_center_at,_center_key,_token,_token_at
+    from backend.providers.broadcast_etf_ranks import kr_phase
+    now=dt.datetime.now(KST)
+    phase=kr_phase(now)
+    with _lock:
+        if _center_cache is not None and _center_key==phase and time.monotonic()-_center_at<(60 if phase[0]=="live" else 1800):
+            return _center_cache
+        if _center_cache is None:
+            old=load_last_good(now)
+            if old and set(old.get("fixed_quotes",{}))==set(FIXED_SYMBOLS):
+                _center_cache={k:old[k] for k in ("benchmarks","fixed_quotes","fixed_quotes_as_of") if k in old}
+        try:
+            if not _token or time.monotonic()-_token_at>21600:
+                _token=issue_access_token();_token_at=time.monotonic()
+            result=leaders(_token,now=now,center_only=True)
+            if any(x["change_pct"] is None for x in result["benchmarks"] if x["id"] in ("kospi","kosdaq")):
+                raise ValueError("center_benchmarks_missing")
+            _center_cache=result
+        except Exception:
+            if _center_cache is None:raise
+            _center_cache={**_center_cache,"dashboard_stale":True}
+        _center_at=time.monotonic();_center_key=phase
+        return _center_cache
 
 if __name__=="__main__":
     result=snapshot()
