@@ -1608,7 +1608,7 @@ test('first news visit must not consume the broadcast-only widget migration', ()
   news.window.close();
 });
 
-test('news page (/) shows "FM NEWS" instead of the top tabs and it returns to the first screen; /broadcast keeps News then Chat', () => {
+test('news page (/) shows "개미 FM NEWS" instead of the top tabs and it returns to the first screen; /broadcast keeps News then Chat', () => {
   for (const url of ['https://example.test/', 'https://example.test/broadcast']) {
     const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
     const w = dom.window;
@@ -1618,7 +1618,7 @@ test('news page (/) shows "FM NEWS" instead of the top tabs and it returns to th
     assert.equal(navs.length, 2);
     for (const nav of navs) {
       const labels = [...nav.querySelectorAll('button')].map(b => b.textContent.trim());
-      assert.deepEqual(labels, url.endsWith('/') ? ['FM NEWS'] : ['News', 'Chat']);
+      assert.deepEqual(labels, url.endsWith('/') ? ['개미 FM NEWS'] : ['News', 'Chat']);
     }
     if (url.endsWith('/')) {
       w.GaemiCenterNews.showNews();
