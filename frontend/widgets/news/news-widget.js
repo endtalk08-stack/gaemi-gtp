@@ -92,7 +92,7 @@
   const VOICE_PREFS_KEY = IS_EDITORIAL ? 'gaemiGTP_editorial_anchor_voices_v1' : 'gaemiGTP_news_anchor_voices_v1';
   const EDITORIAL_MODE_KEY = 'gaemiGTP_editorial_read_mode_v1';
   const playMode = () => {
-    if (!IS_EDITORIAL) return 'live';
+    if (!IS_EDITORIAL) return IS_BROADCAST_PAGE ? 'repeat' : 'live';
     try {
       const saved=localStorage.getItem(EDITORIAL_MODE_KEY);
       if (saved === 'live' || saved === 'repeat') return saved;

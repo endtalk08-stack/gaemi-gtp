@@ -748,8 +748,10 @@ test('broadcast page live mode rotates idle captions silently and reads only new
   await new Promise(resolve => setTimeout(resolve, 20));
   root.querySelector('[data-gnw-settings-toggle]').click();
   const mode = root.querySelector('[data-gnw-mode]');
-  assert.equal(mode.value, 'live');
+  assert.equal(mode.value, 'repeat');
   assert.deepEqual([...mode.options].map(o=>[o.value,o.textContent]),[['live','생방송'],['repeat','재방송']]);
+  mode.value = 'live';
+  mode.dispatchEvent(new w.Event('change', { bubbles: true }));
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 120));
   assert.equal(visible()?.querySelector('[data-gnw-onair-keyword]').textContent, '지난 기사');
@@ -2422,10 +2424,10 @@ test('Alpaca captions keep verified company names even when a brand equals its t
 });
 
 
-test('broadcast dropdown starts at 생방송 with replay second', async (t) => {
+test('broadcast dropdown defaults to 재방송 without changing option order', async (t) => {
   const { root } = await widget(t, snapshot, 'broadcast');
   const mode = root.querySelector('[data-gnw-mode]');
-  assert.equal(mode.value,'live');
+  assert.equal(mode.value,'repeat');
   assert.deepEqual([...mode.options].map(o=>[o.value,o.textContent]),[['live','생방송'],['repeat','재방송']]);
 });
 
