@@ -10,6 +10,62 @@
 
   const KEY = 'gaemiGTP_watchlist_v1';
   const LIMIT = 50;
+  const ALERT_KEY = 'gaemiGTP_watchlist_news_alerts_v1';
+  const unread = new Set();
+  let seenArticles = null;
+  function mutedAlerts() {
+    try { const rows=JSON.parse(localStorage.getItem(ALERT_KEY)||'[]'); return Array.isArray(rows)?rows:[]; }
+    catch (_) { return []; }
+  }
+  const alertsOn = symbol => !mutedAlerts().includes(symbol);
+  function toggleAlert(symbol) {
+    const muted=mutedAlerts();
+    try { localStorage.setItem(ALERT_KEY,JSON.stringify(alertsOn(symbol)?[...muted,symbol]:muted.filter(s=>s!==symbol))); }
+    catch (_) { return; }
+    unread.delete(symbol);
+    render();
+  }
+  const normalizedSymbol = s => String(s||'').trim().replace(/^[$#]+/,'').toUpperCase();
+  const articleKey = item => String(item.id || item.article_id || item.url || [item.title,item.published_at,item.sort_timestamp].join('|'));
+  function updateNewsAlerts() {
+    const items=window.GaemiGTPNewsData?.getItems?.() || [];
+    if(!items.length)return;
+    const current=new Set(items.map(articleKey));
+    if(seenArticles){
+      const watched=read();
+      for(const item of items) {
+        if(seenArticles.has(articleKey(item)))continue;
+        const symbols=new Set([...(Array.isArray(item.tickers)?item.tickers:[]),item.ai?.symbol,...(window.GaemiGTPTickerMarks?.forNewsList?.(item)||[]).map(m=>m.label)].map(normalizedSymbol));
+        for(const stock of watched)if(alertsOn(stock.symbol)&&symbols.has(normalizedSymbol(stock.symbol)))unread.add(stock.symbol);
+      }
+    }
+    seenArticles=current;
+  }
+  function alertFor(item) {
+    const bell=document.createElement('button');
+    bell.type='button';
+    bell.className='gwl-alert';
+    bell.dataset.watchAlert=item.symbol;
+    const on=alertsOn(item.symbol);
+    bell.setAttribute('aria-pressed',String(on));
+    bell.setAttribute('aria-label',(item.name||item.symbol)+' 뉴스 알림 '+(on?'끄기':'켜기'));
+    bell.title=bell.getAttribute('aria-label');
+    bell.classList.toggle('is-on',on);
+    if(on&&unread.has(item.symbol)){
+      bell.classList.add('has-news');
+      bell.title=(item.name||item.symbol)+' 새 뉴스 있음';
+    }
+    bell.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21a2 2 0 0 0 4 0"/></svg>';
+    bell.addEventListener('click',event=>{event.stopPropagation();toggleAlert(item.symbol);});
+    return bell;
+  }
+  function openNews(item) {
+    unread.delete(item.symbol);
+    const name=item.name||item.symbol;
+    if(window.GaemiGTPApp?.requestStock)window.GaemiGTPApp.requestStock(name,{name,symbol:item.symbol,market:/^[0-9][A-Z0-9]{5}$/.test(item.symbol)?'kr':'us'});
+    else window.openStockInChat?.(name);
+    render();
+  }
 
   function read() {
     try {
@@ -124,14 +180,16 @@
       const row = document.createElement('div');
       row.className = 'gwl-row';
       row.dataset.stockSymbol = item.symbol;
-      const name = document.createElement('span');
+      const name = document.createElement('button');
+      name.type = 'button';
       name.className = 'gwl-name';
       name.textContent = item.name || item.symbol;
       name.title = item.name || item.symbol;
       const issue = document.createElement('span');
       issue.className = 'gwl-issue';
       loader?.renderKeyword?.(issue, item.symbol);
-      row.append(logoFor(item.symbol), name, starFor(item.symbol, item.name), issue);
+      row.append(logoFor(item.symbol), name, alertFor(item), issue);
+      row.addEventListener('click',()=>openNews(item));
       return row;
     }));
   }
@@ -161,10 +219,12 @@
     if (window.MutationObserver) {
       new MutationObserver(scheduleDecorate).observe(document.body, { childList: true, subtree: true });
     }
-    // 키워드는 뉴스가 새로 오면 다시 그린다(같은 데이터, 추가 요청 없음).
-    window.addEventListener('gaemi:us-news-ai', render);
-    window.addEventListener('gaemi:news-data-changed', render);
-    window.addEventListener('storage', event => { if (event.key === KEY) { paintStars(); render(); } });
+    // Watch the existing snapshot only; no additional quote or news request.
+    updateNewsAlerts();
+    const onNewsChanged=()=>{updateNewsAlerts();render();};
+    window.addEventListener('gaemi:us-news-ai', onNewsChanged);
+    window.addEventListener('gaemi:news-data-changed', onNewsChanged);
+    window.addEventListener('storage', event => { if (event.key === KEY || event.key === ALERT_KEY) { paintStars(); render(); } });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
