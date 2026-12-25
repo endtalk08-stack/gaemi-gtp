@@ -1,0 +1,45 @@
+name: Reuters admin preview isolated deployment
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/reuters_admin_preview.py'
+      - 'ops/systemd/gaemigtp-reuters-admin-preview.service'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: gaemi-digitalocean-gateway
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: digitalocean-news-worker
+    timeout-minutes: 6
+    env:
+      DO_HOST: ${{ secrets.DO_HOST }}
+      SSH_KEY: ${{ secrets.NEWS_DEPLOY_SSH_KEY }}
+      SSH_KNOWN_HOSTS: ${{ secrets.NEWS_SSH_KNOWN_HOSTS }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate isolated code
+        run: python -m py_compile backend/reuters_admin_preview.py
+      - name: Deploy only Reuters administrator service
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+          SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=12)
+          ssh "${SSH_OPTS[@]}" gaemi-deploy@"$DO_HOST" 'install -d -m 0700 "$HOME/.gaemi-gateway"'
+          for path in backend/reuters_admin_preview.py ops/systemd/gaemigtp-reuters-admin-preview.service; do
+            sha=$(git hash-object -- "$path")
+            scp "${SSH_OPTS[@]}" "$path" gaemi-deploy@"$DO_HOST":.gaemi-gateway/payload
+            ssh "${SSH_OPTS[@]}" gaemi-deploy@"$DO_HOST" sudo -n /usr/local/sbin/gaemi-do-gateway deploy "$path" "$sha"
+          done
+          ssh "${SSH_OPTS[@]}" gaemi-deploy@"$DO_HOST" sudo -n /usr/local/sbin/gaemi-do-gateway restart gaemigtp-reuters-admin-preview.service
