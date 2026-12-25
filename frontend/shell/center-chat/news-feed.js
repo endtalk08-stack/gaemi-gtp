@@ -61,8 +61,8 @@
       const brand = document.createElement('button');
       brand.type = 'button';
       brand.className = 'gaemi-center-brand';
-      brand.textContent = 'FM NEWS';
-      brand.setAttribute('aria-label', 'FM NEWS 첫 화면');
+      brand.textContent = '개미 FM NEWS';
+      brand.setAttribute('aria-label', '개미 FM NEWS 첫 화면');
       brand.addEventListener('click', showChat);
       nav.classList.add('is-fm-brand');
       nav.replaceChildren(brand);
