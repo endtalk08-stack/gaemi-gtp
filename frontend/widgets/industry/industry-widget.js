@@ -239,9 +239,36 @@
     }
     fitUsMarketStrip(strip);
   }
-  // The selected broadcast board ranks the exact groups and stocks already
-  // visible in the existing US map. No extra market API calls or estimates.
-  let usRankRows=[];
+  // Board-only original Kiwoom industry ranks; never derive these from the center map.
+  let usRankRows=[], usRankData=null, usRankTarget=null, usRankTimer=null, usRankController=null;
+  function validUsRankSnapshot(data){
+    if(!(data?.ok===true && data.market==='us' && data.source==='kiwoom:usa10101+usa23000+usa23100' && data.sector_count===41 && data.valid_count===41 && Number.isFinite(Date.parse(data.fetched_at)) && Array.isArray(data.items) && Array.isArray(data.weak_items) && data.items.length===3 && data.weak_items.length===3))return false;
+    const rows=[...data.items,...data.weak_items];
+    return new Set(rows.map(r=>r.code)).size===6 && rows.every((r,i)=>r.rank===[1,2,3,41,40,39][i] && typeof r.code==='string' && typeof r.name==='string' && validNumber(r.change_pct) && Array.isArray(r.stocks) && r.stocks.length===3 && r.stocks.every(st=>typeof st.symbol==='string' && typeof st.name==='string' && validNumber(st.change_pct)));
+  }
+  function stopUsRankings(){
+    if(usRankTimer!==null)clearInterval(usRankTimer);usRankTimer=null;
+    usRankController?.abort();usRankController=null;usRankTarget=null;
+  }
+  function startUsRankings(target){
+    if(usRankTarget===target && usRankTimer!==null)return;
+    stopUsRankings();usRankTarget=target;
+    const load=async()=>{
+      if(usRankTarget!==target||usRankController||document.hidden||!target.isConnected||!target.classList.contains('industry-sector-us-board'))return;
+      const ours=new AbortController();usRankController=ours;
+      const timeout=setTimeout(()=>ours.abort(),30000);
+      try{
+        const response=await fetch('/market/us-industries?view=us-official-ranks',{cache:'no-store',signal:ours.signal});
+        if(!response.ok)throw Error('us_rank_unavailable');
+        const data=await response.json();if(!validUsRankSnapshot(data))throw Error('us_rank_invalid');
+        if(ours.signal.aborted||usRankTarget!==target)return;
+        usRankData=data;
+        setUsRankings([...data.items,...data.weak_items].map(r=>({key:r.code,name:r.name,rate:r.change_pct,stocks:r.stocks.map(st=>({symbol:st.symbol,name:st.name,rate:st.change_pct}))})));
+      }catch(_){if(!ours.signal.aborted && usRankTarget===target && usRankData){usRankData={...usRankData,stale:true};paintUsRankings(target);}}
+      finally{clearTimeout(timeout);if(usRankController===ours)usRankController=null;}
+    };
+    usRankTimer=setInterval(load,120000);void load();
+  }
   const boardColor=(value,sector=false)=>{
     if(!validNumber(value)||value===0)return '#343536';
     const a=Math.abs(value),tier=a>=(sector?3:5)?3:a>=2?2:a>=.75?1:0;
@@ -264,7 +291,7 @@
         head.style.backgroundColor=!validNumber(rate)?'#292a2c':rate===0?'#343536':
           (rate>0?['#35473d','#435b49','#567556','#637f5d']:['#4c383e','#634047','#814951','#8d4d55'])[tier];
         head.style.color=rate<0?'#f3e5e7':'#efe9dc';
-        head.title=(descending?'상위 ':'하위 ')+(i+1)+'위 · 기존 미국맵 대표 ETF 등락률 기준 상대 순위';g.append(head);
+        head.title=(descending?'상위 ':'하위 ')+(i+1)+'위 · 키움 공식 41개 업종 1일 수익률'+(usRankData?.stale?' · 마지막 확인값':'')+(usRankData?.fetched_at?' · 조회 '+usRankData.fetched_at:'');g.append(head);
         const tiles=(r?.stocks||[]).filter(st=>validNumber(st.rate)).slice().sort((a,b)=>(descending?b.rate-a.rate:a.rate-b.rate)||a.symbol.localeCompare(b.symbol)).slice(0,3);
         for(let j=0;j<3;j++){
           const st=tiles[j],tile=node('div','us-board-rank-stock');tile.style.backgroundColor=boardColor(st?.rate);
@@ -291,7 +318,7 @@
         }catch(_){}
       }
 
-      if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)for(const t of side.querySelectorAll('[data-rank-key]')){
+      if(!usRankData?.stale&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)for(const t of side.querySelectorAll('[data-rank-key]')){
         const a=t.getBoundingClientRect(),b=before.get(t.dataset.rankKey);
         if(b&&a.width&&a.height&&(a.x!==b.x||a.y!==b.y)&&t.animate)t.animate([{transform:`translate(${b.x-a.x}px,${b.y-a.y}px)`},{transform:'none'}],{duration:850,easing:'ease-out'});
       }
@@ -319,9 +346,10 @@
           tile.append(node('span','us-board-placeholder-value','X'));
           strip.append(tile);
         }
-        paintUsMarketStrip(strip);paintUsRankings(target);
+        paintUsMarketStrip(strip);paintUsRankings(target);startUsRankings(target);
       }else strip.querySelectorAll('[data-us-board-placeholder]').forEach(tile=>tile.remove());
     }
+    if(!visible)stopUsRankings();
     window.GaemiGTPWidgetDock?.setIndustryMarketStrip?.(visible?strip:null);
   }
   function bindSectorControl(target, map) {
@@ -349,7 +377,7 @@
     strip.dataset.usIndustryMarketStrip='true'; strip.hidden=true; strip.setAttribute('aria-label','미국 시장 지표');
     const left=node('aside','us-board-rank-side'),right=node('aside','us-board-rank-side');
     left.dataset.usRankSide='strong';right.dataset.usRankSide='weak';left.hidden=true;right.hidden=true;
-    left.setAttribute('aria-label','표시 업종 등락률 상위 3개');right.setAttribute('aria-label','표시 업종 등락률 하위 3개');
+    left.setAttribute('aria-label','키움 공식 업종 등락률 상위 3개');right.setAttribute('aria-label','키움 공식 업종 등락률 하위 3개');
     target.append(header,strip,panel,left,right);
     if(window.MutationObserver) {
       const observer=new MutationObserver(()=>paintUsMarketStrip(strip));
@@ -380,7 +408,7 @@
       show(); window.GaemiGTPMarketSidebar?.syncIndustryLayout?.();
     });
     close.addEventListener('click',event=>{
-      event.stopPropagation(); closeMenu(); stopKr(); clearSolo();
+      event.stopPropagation(); closeMenu(); stopKr(); stopUsRankings(); clearSolo();
       window.GaemiGTPWidgetDock?.remove?.('industry');
     });
     menuHost.addEventListener('pointerdown',event=>event.stopPropagation());
@@ -416,7 +444,7 @@
       map.removeAttribute('aria-hidden');
       homeSlot.appendChild(map);
     }
-    if(!widgetTarget) window.GaemiGTPWidgetDock?.setIndustryMarketStrip?.(null);
+    if(!widgetTarget){stopUsRankings();window.GaemiGTPWidgetDock?.setIndustryMarketStrip?.(null);}
 
     window.GaemiGTPMarketSidebar?.syncIndustryLayout?.();
   }
@@ -425,6 +453,6 @@
     if(event.detail?.id==='industry' && window.GaemiGTPPageMode==='broadcast')
       syncUsMarketStrip(document.querySelector('[data-industry-widget-target]'));
   });
-  window.GaemiGTPIndustryWidget = { mount, setUsRankings };
+  window.GaemiGTPIndustryWidget = { mount };
   document.addEventListener('DOMContentLoaded', mount);
 }());
