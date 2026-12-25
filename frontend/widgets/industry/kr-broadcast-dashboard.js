@@ -62,7 +62,7 @@
       g.append(h,grid);row.append(g);
     }return row;
   }
-  const market=[['sox','반도체'],['us-10y','미국 10년물'],['nasdaq','나스닥 선물'],['kospi','코스피'],['kosdaq','코스닥'],['usdkrw','달러/원'],['btc-krw','비트코인'],['wti','유가'],['gold','금']];
+  const market=[['sox','반도체'],['nasdaq','나스닥 선물'],['kospi','코스피'],['kosdaq','코스닥'],['usdkrw','달러/원'],['btc-krw','비트코인'],['wti','유가'],['gold','금']];
   let marketQuotes={}, lastRead=0, pending=null, observer=null;
   function fit(root){
     if(!root.isConnected)return;
@@ -115,8 +115,8 @@
       if(id==='kospi'||id==='kosdaq')continue;
       const t=root.querySelector('[data-quote-id="'+id+'"]');if(!t)continue;
       const q=marketQuotes[id];if(!q){t.querySelector('.krbd-price').textContent='—';t.querySelector('.krbd-rate').textContent='—';color(t,null);t.title='확인된 시세 없음';continue;}
-      t.querySelector('.krbd-price').textContent=finite(q.price)?q.price.toLocaleString('en-US',{maximumFractionDigits:2})+(id==='us-10y'?'%':''):'—';
-      t.querySelector('.krbd-rate').textContent=fmt(q.changePct,id==='us-10y'?'%p':'%');
+      t.querySelector('.krbd-price').textContent=finite(q.price)?q.price.toLocaleString('en-US',{maximumFractionDigits:2}):'—';
+      t.querySelector('.krbd-rate').textContent=fmt(q.changePct);
       color(t,q.changePct);t.title=(q.closed?'확인된 마감 시세 · ':q.fresh===false?'마지막 확인 시세 · 갱신 지연 · ':'')+(q.asOf?'기준 '+q.asOf:'');
     }fit(root);
   }
@@ -143,10 +143,8 @@
     }};
     pending=Promise.allSettled([
       (async()=>{const q=await window.GaemiGTPPerpetualWidgets?.broadcastNasdaqQuote?.();if(q)publish('nasdaq',q);})(),
-      ...['sox','us-10y'].map(async id=>{const d=await json('/market/us-etf-quotes?indicator='+id);if(!d.ok||d.indicator!==id||!finite(d.price)||d.price<=0||d.stale)return;
-        if(id==='sox'){publish(id,{price:d.price,changePct:d.change_pct,asOf:d.as_of});return;}
-        const rows=d.rows?.filter(r=>finite(r.value))||[],last=rows.at(-1),prev=rows.at(-2);
-        if(last&&prev)publish(id,{price:last.value,changePct:last.value-prev.value,asOf:last.date});}),
+      (async()=>{const d=await json('/market/us-etf-quotes?indicator=sox');if(!d.ok||d.indicator!=='sox'||!finite(d.price)||d.price<=0||d.stale)return;
+        publish('sox',{price:d.price,changePct:d.change_pct,asOf:d.as_of});})(),
       (async()=>{const d=await json('/market/bitcoin?currency=KRW');if(d.ok&&d.currency==='KRW'&&val(d.price)>0&&Date.now()-Date.parse(d.quote_at)<90000&&Date.now()-Date.parse(d.quote_at)>=-5000)publish('btc-krw',{price:val(d.price),changePct:val(d.change_pct),asOf:d.quote_at});})(),
       (async()=>{const d=await json('https://biquote.io/api/latest?symbols=USOIL');
         const t=d.USOIL;if(validTick(t))publish('wti',{price:val(t.mid),changePct:val(t.dayDiffPercent),asOf:t.timestamp});})(),
@@ -165,8 +163,9 @@
     const center=el('div','krbd-center'),top=el('div','krbd-markets');
     for(const [id,name] of market){
       const b=data.benchmarks.find(x=>x.id===id),q=marketQuotes[id];
-      const t=tile(name,b?.change_pct??q?.changePct,undefined,id,b?.price??q?.price??null,id==='us-10y'?'%p':'%');top.append(t);
+      const t=tile(name,b?.change_pct??q?.changePct,undefined,id,b?.price??q?.price??null);top.append(t);
     }
+    const empty=el('div','krbd-market-placeholder','X');empty.setAttribute('aria-label','미연결 시장지표');top.append(empty);
     center.append(top,groupRow(groups.slice(0,5),data.fixed_quotes),groupRow(groups.slice(5),data.fixed_quotes));
     root.replaceChildren(side(data.items.slice(0,3)),center,side(data.weak_items));
     fit(root);
