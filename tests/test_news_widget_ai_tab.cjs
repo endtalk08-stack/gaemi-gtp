@@ -44,14 +44,14 @@ async function widget(t, marketSnapshot = snapshot, pageMode) {
 }
 
 
-// 재방송 reads the last 12 hours of news (owner 2026-12-19). Fixtures carry fixed dates, so the clock
-// is set just after the oldest fixture article; every fixture is then inside the 12 hours.
+// 재방송 reads the last 24 hours of news (owner 2026-12-19). Fixtures carry fixed dates, so the clock
+// is set just after the oldest fixture article; every fixture is then inside the 24 hours.
 function keepNewsWithinRepeatWindow(w) {
   const rows = [...(w.GaemiGTPUsMacroNews?.newsItems?.() || []), ...(w.GaemiGTPUsNewsAi?.newsItems?.() || [])];
   const times = rows.map(item => Date.parse(item.published_at)).filter(Number.isFinite);
   if (!times.length) return;
   const oldest = Math.min(...times);
-  if (w.Date.now() - oldest >= 12 * 3600 * 1000) w.Date.now = () => oldest + 60000;
+  if (w.Date.now() - oldest >= 24 * 3600 * 1000) w.Date.now = () => oldest + 60000;
 }
 
 test('tabs and 소분류 order, and the loader asks for market AI, intros and macro news only', async (t) => {
@@ -506,8 +506,8 @@ test('the diagonal 속보 tag shows only on news read as breaking', async (t) =>
   w.GaemiGTPUsNewsAi.newsItems = () => [];
   const old = { id: 'own:tag-old', category: '실적', source: '개미지티피', title: '엔비디아 실적',
     summary: '엔비디아 EPS가 예상보다 높았어요.', tickers: ['$NVDA'], issues: ['EPS 예상치 상회'],
-    // inside the 12 hours when ▶ is pressed, past them two seconds later
-    published_at: new Date(Date.now() - 12 * 3600 * 1000 + 2000).toISOString() };
+    // inside the 24 hours when ▶ is pressed, past them two seconds later
+    published_at: new Date(Date.now() - 24 * 3600 * 1000 + 2000).toISOString() };
   loader.newsItems = () => [old];
   root.querySelector('[data-gnw-cat="전체"]').click();   // ▶ reads the chosen tab
   await new Promise(resolve => setTimeout(resolve, 20));
@@ -531,13 +531,13 @@ test('the diagonal 속보 tag shows only on news read as breaking', async (t) =>
   assert.equal(caption().querySelector('[data-gnw-onair-breaking]').textContent, '속보');
 
   await new Promise(resolve => setTimeout(resolve, 3300));
-  // 재방송 goes round again: the chosen tab's news of the last 12 hours, newest first,
-  // this time without 속보. The first article is now older than 12 hours and stays out.
+  // 재방송 goes round again: the chosen tab's news of the last 24 hours, newest first,
+  // this time without 속보. The first article is now older than 24 hours and stays out.
   assert.deepEqual(shown, ['엔비디아 EPS 예상치 상회', '펫코 CEO 교체 [속보]', '펫코 CEO 교체']);
   root.querySelector('[data-gnw-broadcast]').click();
 });
 
-test('▶ on the 종목 tab with 재방송 reads only 종목 news of the last 12 hours, over and over until stopped', async (t) => {
+test('▶ on the 종목 tab with 재방송 reads only 종목 news of the last 24 hours, over and over until stopped', async (t) => {
   const { root, w } = await widget(t);
   const calls = [];
   const originalFetch = w.fetch;
@@ -566,9 +566,9 @@ test('▶ on the 종목 tab with 재방송 reads only 종목 news of the last 12
   const wire = { id: 'wire:repeat-wire', source: 'FinancialJuice', category: '속보', title: '펫코 CEO 교체',
     summary: '', keyword: '펫코 CEO 교체', issues: ['펫코 CEO 교체'], published_at: ago(1.5) };
   const mu = { id: 'own:repeat-mu', category: '투자의견', source: '개미지티피', title: '마이크론 목표가 상향',
-    summary: '마이크론 목표가가 올랐어요.', tickers: ['$MU'], issues: ['목표가 상향'], published_at: ago(11) };
+    summary: '마이크론 목표가가 올랐어요.', tickers: ['$MU'], issues: ['목표가 상향'], published_at: ago(23) };
   const stale = { id: 'own:repeat-old', category: '실적', source: '개미지티피', title: '애플 실적',
-    summary: '애플 매출이 예상보다 낮았어요.', tickers: ['$AAPL'], issues: ['매출 부진'], published_at: ago(13) };
+    summary: '애플 매출이 예상보다 낮았어요.', tickers: ['$AAPL'], issues: ['매출 부진'], published_at: ago(25) };
   loader.newsItems = () => [nvda, wire, mu, stale];
   root.querySelector('[data-gnw-cat="종목"]').click();   // ▶ reads the chosen tab: 종목방송 is 종목 + 재방송
   await new Promise(resolve => setTimeout(resolve, 20));
@@ -584,10 +584,10 @@ test('▶ on the 종목 tab with 재방송 reads only 종목 news of the last 12
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 150));
   const spoken = () => calls.map(text => text.replace(/^(종목 뉴스입니다\.|외신입니다\.) /, ''));   // drop the category intro
-  assert.equal(spoken().length, 2, 'only the two 종목 articles of the last 12 hours are read');
+  assert.equal(spoken().length, 2, 'only the two 종목 articles of the last 24 hours are read');
   assert.ok(spoken()[0].includes('엔비디아') && spoken()[1].includes('마이크론'), 'newest first');
   assert.ok(!calls.some(text => text.includes('애플') || text.includes('펫코')),
-    'an article older than 12 hours and 외신 are not in the rounds');
+    'an article older than 24 hours and 외신 are not in the rounds');
 
   await new Promise(resolve => setTimeout(resolve, 3300));
   assert.equal(spoken().length, 4, 'after a short pause the 종목 news is read again');
@@ -916,8 +916,8 @@ test('상승·하락 개미롱 are off for now: 속보 still runs, then nothing 
   w.GaemiGTPUsNewsAi.newsItems = () => [];
   const old = { id: 'own:off-old', category: '실적', source: '개미지티피', title: '엔비디아 실적',
     summary: '엔비디아 EPS가 예상보다 높았어요.', tickers: ['$NVDA'], issues: ['EPS 예상치 상회'],
-    // inside the 12 hours when ▶ is pressed, past them two seconds later
-    published_at: new Date(Date.now() - 12 * 3600 * 1000 + 2000).toISOString() };
+    // inside the 24 hours when ▶ is pressed, past them two seconds later
+    published_at: new Date(Date.now() - 24 * 3600 * 1000 + 2000).toISOString() };
   loader.newsItems = () => [old];
   root.querySelector('[data-gnw-cat="전체"]').click();   // ▶ reads the chosen tab
   await new Promise(resolve => setTimeout(resolve, 20));
@@ -977,8 +977,8 @@ test('속보 개미롱 runs once on news read as breaking, then rise or fall fol
   w.GaemiGTPUsNewsAi.newsItems = () => [];
   const old = { id: 'own:runner-old', category: '실적', source: '개미지티피', title: '엔비디아 실적',
     summary: '엔비디아 EPS가 예상보다 높았어요.', tickers: ['$NVDA'], issues: ['EPS 예상치 상회'],
-    // inside the 12 hours when ▶ is pressed, past them two seconds later
-    published_at: new Date(Date.now() - 12 * 3600 * 1000 + 2000).toISOString() };
+    // inside the 24 hours when ▶ is pressed, past them two seconds later
+    published_at: new Date(Date.now() - 24 * 3600 * 1000 + 2000).toISOString() };
   loader.newsItems = () => [old];
   root.querySelector('[data-gnw-cat="전체"]').click();   // ▶ reads the chosen tab
   await new Promise(resolve => setTimeout(resolve, 20));

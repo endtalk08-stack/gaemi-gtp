@@ -254,19 +254,22 @@
     document.querySelectorAll('.central-widget-card--kospi[data-central-widget-id]').forEach(card => {
       const id = card.dataset.centralWidgetId;
       let line = card.querySelector('[data-market-tags]');
-      const tags = [...(macro[id] || []), ...(remarks[id] || []), ...(ai[id] || [])];
+      // Nasdaq futures and QQQ share the same saved market news, not new requests.
+      const newsId=id==='nasdaq-futures'?'qqq':id;
+      const tags = [...(macro[newsId] || []), ...(remarks[newsId] || []), ...(ai[newsId] || [])];
       const latest = latestOnly();
-      const board=Boolean(latest&&card.closest('.industry-sector-us-board')&&['qqq','btc-usd','wti'].includes(id));
+      const board=Boolean(latest&&card.closest('.industry-sector-us-board')&&['qqq','nasdaq-futures','btc-usd','wti'].includes(id));
+      const nasdaq=id==='qqq'||id==='nasdaq-futures';
       // Nasdaq has three headlines; the compact oil and BTC cards
       // show one each. Only Nasdaq displays a small relative age on the right.
       if(board){
-        const selected=boardTags(withQqqReason(card,tags),Date.now(),id==='qqq'?3:1);
+        const selected=boardTags(withQqqReason(card,tags),Date.now(),nasdaq?3:1);
         if(!selected.length){line?.remove();return;}
         // Replace the old rotating element only when switching modes, so
         // its existing rotation timer can release the disconnected node.
         if(line&&line.dataset.marketTags!=='board-three'){line.remove();line=null;}
         if(!line){line=document.createElement('div');line.className='central-widget-card__market-tags';card.appendChild(line);}
-        renderBoardTags(line,selected,id==='qqq'?3:1,id==='qqq');watchTags(line);return;
+        renderBoardTags(line,selected,nasdaq?3:1,nasdaq);watchTags(line);return;
       }
       if(line?.dataset.marketTags==='board-three'){line.remove();line=null;}
       if (latest ? !latestTag(withQqqReason(card, tags)).length : !tags.length) { line?.remove(); return; }

@@ -7,6 +7,7 @@
 
   const ALL_WIDGETS = Object.freeze({
     'qqq': { title: 'QQQ', icon: 'chart-no-axes-combined', description: '나스닥100 ETF 실시간 시세', defaultPlacement: 'center' },
+    'nasdaq-futures': { title: '나스닥 선물', icon: 'chart-no-axes-combined', description: '나스닥100 USDT 무기한 선물 시세 (차트 없음)', defaultPlacement: 'center' },
     'gold': { title: '금', icon: 'chart-no-axes-combined', description: '국제 금 현물 원화 환산 시세', defaultPlacement: 'center' },
     'usdkrw': { title: '달러/원', icon: 'chart-no-axes-combined', description: '미국 달러 원화 환율', defaultPlacement: 'center' },
     'spy': { title: 'SPY', icon: 'chart-no-axes-combined', description: 'S&P 500 ETF 실시간 시세', defaultPlacement: 'center' },
