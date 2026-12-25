@@ -287,3 +287,13 @@ test('feature-only evening and earlier top20 articles are projected without expo
   assert.equal(result.rows[0].rank,17);assert.equal(result.rows[0].keyword,article.keyword);
  }finally{Date.now=saved}
 });
+
+
+test('popular analysis dialog and native date options use explicit dark contrasting colors',()=>{
+  const css=readFileSync('frontend/editorial.css','utf8');
+  const html=readFileSync('frontend/editorial.html','utf8');
+  assert.match(css,/#popular-pilot-dialog\{[^}]*color-scheme:dark;[^}]*background:#191a1c;color:#e4e4e7/);
+  assert.match(css,/#popular-pilot-dialog #popular-pilot-date\{[^}]*color-scheme:dark;[^}]*background:#222326;color:#e4e4e7/);
+  assert.match(css,/#popular-pilot-dialog #popular-pilot-date option\{background:#222326;color:#e4e4e7\}/);
+  assert.match(html,/editorial\.css\?v=9-popular-dark-list/);
+});
