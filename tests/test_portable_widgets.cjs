@@ -2300,6 +2300,32 @@ test('domestic sector dropdown preserves existing US map, loads five groups and 
 });
 
 
+
+test('KR broadcast retains verified quotes without a visible delay banner, including fallback and recovery',async ()=>{
+ for (const fixed of [false,true]) {
+  const dom=new JSDOM('<div id="marketIndustryWidgetSlot"><div id="marketIndustryMap"></div></div><div data-industry-widget-target="center"></div>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
+  const w=dom.window,d=w.document;
+  w.GaemiGTPPageMode='broadcast';w.GaemiGTPMarketSidebar={syncIndustryLayout(){}};
+  w.HTMLElement.prototype.getClientRects=()=>[{}];
+  w.localStorage.setItem('gaemiGTP_broadcast_sector_market_v1','kr');
+  const data={ok:true,market:'kr',source:'kiwoom:ka20003+ka20002',as_of:'2026-12-24T15:30:00+09:00',mode:'closed',items:[{rank:1,name:'반도체',market_name:'코스피',change_pct:2,stocks:[{name:'삼성전자',change_pct:1}]}]};
+  if(fixed)w.GaemiGTPKrBroadcastDashboard={ready:()=>true,stop(){},paint(grid,snapshot){grid.textContent=snapshot.items[0].stocks[0].name;}};
+  let fail=false;
+  let stale=true;
+  w.fetch=async()=>{if(fail)throw Error('temporary');return {ok:true,json:async()=>({...data,stale:!fixed&&stale,dashboard_stale:fixed&&stale})}};
+  w.eval(readFileSync('frontend/widgets/industry/industry-widget.js','utf8'));
+  w.GaemiGTPIndustryWidget.mount();
+  await new Promise(r=>setTimeout(r,20));
+  const panel=d.querySelector('.kr-sector-panel'),status=d.querySelector('[data-kr-sector-status]'),grid=d.querySelector('[data-kr-sector-grid]'),fold=d.querySelector('[data-sector-fold]');
+  const check=()=>{assert.equal(status.hidden,true);assert.equal(status.textContent,'');assert.match(grid.textContent,/삼성전자/);assert.equal(panel.hasAttribute('data-quote-stale'),true);assert.match(panel.title,/2026-12-24T15:30:00/);};
+  check();
+  fail=true;fold.click();fold.click();await new Promise(r=>setTimeout(r,20));check();
+  fail=false;stale=false;fold.click();fold.click();await new Promise(r=>setTimeout(r,20));
+  assert.equal(status.hidden,true);assert.equal(panel.hasAttribute('data-quote-stale'),false);assert.equal(panel.title,'');assert.match(grid.textContent,/삼성전자/);
+  dom.window.close();
+ }
+});
+
 test('ranked KR ETF layout uses sorted real benchmarks, top three and actual rank 17; no fabricated missing index',async ()=>{
  const dom=new JSDOM('<div id="marketIndustryWidgetSlot"><div id="marketIndustryMap"><span id="usOriginal">반도체</span></div></div><div data-industry-widget-target="center"></div>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,d=w.document;w.GaemiGTPPageMode='broadcast';w.GaemiGTPMarketSidebar={syncIndustryLayout(){}};
