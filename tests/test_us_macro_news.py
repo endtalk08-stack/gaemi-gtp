@@ -983,6 +983,46 @@ class AlpacaTaxonomyTests(unittest.TestCase):
             self.assertEqual(article["related_sector_ids"],["semiconductor"])
             self.assertEqual(article["related_theme_ids"],["dram"])
 
+    def test_alpaca_full_original_and_variable_paragraphs_are_preserved(self):
+        import io
+        from collections import Counter
+        from backend import us_alpaca_private as alpaca
+        from backend import us_alpaca_public_export as exporter
+        now=dt.datetime.now(dt.timezone.utc)
+        full_body="Original article details. "*38 + "Final verified context."
+        full_summary="Summary context. "*25 + "Final summary context."
+        for count in (1, 3, 5):
+            with self.subTest(count=count), tempfile.TemporaryDirectory() as tmp:
+                path=Path(tmp)/"pilot.sqlite3"
+                db=alpaca.connect_db(path)
+                stats=Counter()
+                original={"id":1,"publish":True,"title":"마이크론, 메모리 생산 확대",
+                    "lines":[f"구체적 기사 내용 {i+1}이다." for i in range(count)],
+                    "category":"제품","keyword":"메모리 생산 확대","company_profiles":{}}
+                response=io.BytesIO(json.dumps({"choices":[{"finish_reason":"stop","message":{"content":json.dumps({"items":[original]},ensure_ascii=False)}}],"usage":{"total_tokens":1200}}).encode())
+                response.headers={}
+                alpaca.accept(db,{"id":1,"headline":"Micron expands DRAM manufacturing","symbols":["MU"],"created_at":now.isoformat(),"summary":full_summary,"content":full_body,"url":"https://example.com/one"},{"MU":"마이크론"},now.timestamp(),stats)
+                with patch.object(alpaca,"ranking",return_value={"MU":"마이크론"}), \
+                        patch.object(alpaca,"shared_profiles",return_value={}), \
+                        patch.object(alpaca,"own_news",return_value=[]), \
+                        patch.object(alpaca.urllib.request,"urlopen",return_value=response) as model:
+                    alpaca.process(db,"test",stats)
+                model.assert_called_once()
+                request=json.loads(model.call_args.args[0].data)
+                supplied=json.loads(request["messages"][1]["content"])[0]
+                self.assertEqual(supplied["body"],full_body)
+                self.assertEqual(supplied["summary"],full_summary)
+                self.assertNotIn("정확히 2개",request["messages"][0]["content"])
+                status,raw=db.execute("SELECT status,result FROM news").fetchone()
+                self.assertEqual(status,"private_ready")
+                self.assertEqual(json.loads(raw)["lines"],original["lines"])
+                db.close()
+                article=exporter.build_feed(path)["items"][0]
+                self.assertEqual(article["body"],"\n\n".join(original["lines"]))
+                self.assertEqual(article["title"],original["title"])
+                self.assertEqual(article["keyword"],original["keyword"])
+                self.assertEqual(article["category"],original["category"])
+
     def test_unclassified_and_malformed_labels_do_not_reject_news(self):
         from backend import us_alpaca_private as alpaca
         from backend import us_alpaca_public_export as exporter
