@@ -2397,7 +2397,7 @@ test('fixed domestic dashboard has eleven stable groups, nine market tiles and s
 });
 
 test('domestic market feeds paint independently and retain verified values across refresh failure', async () => {
-  const dom=new JSDOM('<div id="grid"></div>',{url:'https://example.test/broadcast',runScripts:'outside-only'});
+  const dom=new JSDOM('<div id="grid"></div>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
   const w=dom.window,d=w.document,root=d.getElementById('grid');
   w.matchMedia=()=>({matches:true});
   w.HTMLCanvasElement.prototype.getContext=()=>null;
@@ -2407,13 +2407,20 @@ test('domestic market feeds paint independently and retain verified values acros
   const quote=(mid,dayDiffPercent)=>({mid,dayDiffPercent,marketState:'closed',stale:true,timestamp:new Date(now-120000).toISOString()});
   w.fetch=async url=>{
     if(url.includes('biquote.io')) {
-      fxCalls++;
-      if(rejectFx)return {ok:false};
-      return {ok:true,json:async()=>({USOIL:quote(80,-4.02),USDKRW:quote(1333.55,-.31),XAUUSD:quote(3636.67,.84)})};
+      if(url.includes('USDKRW')){
+        fxCalls++;
+        assert.ok(url.includes('XAUUSD'));
+        assert.ok(!url.includes('USOIL'),'use the same FX/gold request as the existing market adapter');
+        if(rejectFx)return {ok:false};
+        return {ok:true,json:async()=>({USDKRW:quote(1333.55,-.31),XAUUSD:quote(3636.67,.84)})};
+      }
+      assert.ok(url.includes('USOIL'));
+      return {ok:true,json:async()=>({USOIL:quote(80,-4.02)})};
     }
     if(url.includes('indicator=sox'))return slow;
     return {ok:false};
   };
+  w.eval(readFileSync('frontend/widgets/market-quotes/market-quotes-widget.js','utf8'));
   w.eval(readFileSync('frontend/widgets/industry/kr-broadcast-dashboard.js','utf8'));
   const dash=w.GaemiGTPKrBroadcastDashboard;
   const row=(rank,pct)=>({rank,name:'업종'+rank,code:String(rank),market_name:'코스피',change_pct:pct,stocks:[]});
@@ -2426,6 +2433,7 @@ test('domestic market feeds paint independently and retain verified values acros
     assert.equal(rate('usdkrw'),'-0.31%');
     assert.equal(rate('wti'),'-4.02%');
     assert.equal(rate('gold'),'+0.53%');
+    assert.ok(root.querySelector('[data-quote-id="gold"]').title.includes('마감 시세'));
     assert.equal(rate('sox'),'—','slow feed has not finished');
     assert.equal(fxCalls,1,'prefetch and paint share one request');
     resolveSlow({ok:true,json:async()=>({ok:true,indicator:'sox',price:9743.25,change_pct:-.9,as_of:'2026-12-24'})});

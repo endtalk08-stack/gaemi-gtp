@@ -117,7 +117,7 @@
       const q=marketQuotes[id];if(!q){t.querySelector('.krbd-price').textContent='—';t.querySelector('.krbd-rate').textContent='—';color(t,null);t.title='확인된 시세 없음';continue;}
       t.querySelector('.krbd-price').textContent=finite(q.price)?q.price.toLocaleString('en-US',{maximumFractionDigits:2})+(id==='us-10y'?'%':''):'—';
       t.querySelector('.krbd-rate').textContent=fmt(q.changePct,id==='us-10y'?'%p':'%');
-      color(t,q.changePct);t.title=q.asOf?'기준 '+q.asOf:'';
+      color(t,q.changePct);t.title=(q.closed?'확인된 마감 시세 · ':q.fresh===false?'마지막 확인 시세 · 갱신 지연 · ':'')+(q.asOf?'기준 '+q.asOf:'');
     }fit(root);
   }
   async function json(url){const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(7000)});if(!r.ok)throw Error('quote');return r.json();}
@@ -148,9 +148,14 @@
         const rows=d.rows?.filter(r=>finite(r.value))||[],last=rows.at(-1),prev=rows.at(-2);
         if(last&&prev)publish(id,{price:last.value,changePct:last.value-prev.value,asOf:last.date});}),
       (async()=>{const d=await json('/market/bitcoin?currency=KRW');if(d.ok&&d.currency==='KRW'&&val(d.price)>0&&Date.now()-Date.parse(d.quote_at)<90000&&Date.now()-Date.parse(d.quote_at)>=-5000)publish('btc-krw',{price:val(d.price),changePct:val(d.change_pct),asOf:d.quote_at});})(),
-      (async()=>{const d=await json('https://biquote.io/api/latest?symbols=USOIL&symbols=USDKRW&symbols=XAUUSD');
-        for(const [sym,id] of [['USOIL','wti'],['USDKRW','usdkrw']]){const t=d[sym];if(validTick(t))publish(id,{price:val(t.mid),changePct:val(t.dayDiffPercent),asOf:t.timestamp});}
-        const g=d.XAUUSD,f=d.USDKRW;if(validTick(g)&&validTick(f))publish('gold',{price:g.mid*f.mid/31.1034768,changePct:((1+g.dayDiffPercent/100)*(1+f.dayDiffPercent/100)-1)*100,asOf:g.timestamp});})()
+      (async()=>{const d=await json('https://biquote.io/api/latest?symbols=USOIL');
+        const t=d.USOIL;if(validTick(t))publish('wti',{price:val(t.mid),changePct:val(t.dayDiffPercent),asOf:t.timestamp});})(),
+      (async()=>{
+        const adapter=window.GaemiGTPMarketQuoteWidgets;
+        const publishShared=quotes=>{for(const id of ['usdkrw','gold'])if(quotes?.[id])publish(id,quotes[id]);};
+        publishShared(adapter?.broadcastSnapshot?.());
+        publishShared(await adapter?.readBroadcastQuotes?.());
+      })()
     ]).finally(()=>{pending=null;});
     await pending;applyVisibleMarket(root);
   }
