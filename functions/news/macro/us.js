@@ -364,6 +364,25 @@ async function enabledAlpacaItems(env) {
     }));
   } catch (_) { return []; }
 }
+// Reuters has one approved whole-provider feed with a separately recorded article-source timestamp.
+async function enabledReutersItems(env) {
+  try {
+    const object = await env.DATA_R2.get('news/stocks/us/REUTERSOWN.json');
+    if (!object) return [];
+    const data = await object.json();
+    if (data?.ok !== true || data.publication_enabled !== true || data.provider !== 'Reuters' || !Array.isArray(data.items)) return [];
+    const now = Date.now();
+    const groups = {
+      시장: ['지수','가상자산','지표','금리','정책','국제','원자재'],
+      종목: ['일정','투자의견','실적','수급','계약','제품','재무','인수합병','경영','법률'],
+      업종: ['업종'], 테마: ['테마']
+    };
+    return data.items.slice(0,200).filter(row => row?.provider === 'Reuters' && row.source === OWN_SOURCE &&
+      groups[row.main_category]?.includes(row.category) && row.article_format === 'ai_body' &&
+      text(row.body,6000) && text(row.keyword,100) && Number.isFinite(Date.parse(row.source_published_at)) &&
+      Date.parse(row.published_at) <= now + 300000 && Date.parse(row.published_at) >= now - 86400000);
+  } catch (_) { return []; }
+}
 export async function macroFeed({ env }, original = false, withKrPopular = false) {
   if (!env.DATA_R2 || typeof env.DATA_R2.get !== 'function') {
     return Response.json({ ok: false, error: 'macro_news_unavailable', items: [] }, { status: 503 });
@@ -394,7 +413,7 @@ export async function macroFeed({ env }, original = false, withKrPopular = false
     }
   } catch (_) {}
   const seen = new Set(existing.map(row => row.id));
-  const extra = (await enabledAlpacaItems(env)).map(raw => {
+  const extra = [...await enabledAlpacaItems(env), ...await enabledReutersItems(env)].map(raw => {
     const item = cleanItem(raw, names, true);
     // Only the new feed may use the existing widget's company-movement category.
     if (!item) return null;
@@ -404,7 +423,10 @@ export async function macroFeed({ env }, original = false, withKrPopular = false
       return intro ? [[symbol, intro]] : [];
     }));
     return { ...item, category: raw.category, keyword: text(raw.keyword, 60), summary: body,
-      body, article_format: 'ai_body', company_profiles };
+      body, article_format: 'ai_body', company_profiles,
+      ...(raw.provider === 'Reuters' ? { provider: 'Reuters', main_category: raw.main_category,
+        source_published_at: raw.source_published_at, markets: list(raw.markets,10,30),
+        tickers: list(raw.tickers,20,12), url: /^https:\/\/kr\.tradingview\.com\/news\//.test(raw.url || '') ? raw.url : '' } : {}) };
   }).filter(row => row && !seen.has(row.id) && seen.add(row.id));
   // New one-time domestic surge alerts are independent of AI summaries and US premarket news.
   const intraday = withKrPopular ? await readKrPopularIntraday(env) : [];
