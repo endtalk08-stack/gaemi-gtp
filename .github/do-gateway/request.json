@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/test_alpaca_summary_long_20261226.py","request_id":"alpaca_summary_long_20261226","timeout":300}
+{"operation":"run","path":"ops/do-gateway/test_alpaca_anthropic_free_summary_20261226.py","request_id":"alpaca_anthropic_free_20261226","timeout":180}
