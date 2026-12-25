@@ -288,6 +288,7 @@
   }
 
   function paint(id) {
+    if(id==='nasdaq-cfd-chart')paintNasdaqSummary();
     const card = document.querySelector('[data-central-widget-id="' + id + '"]');
     const root = card?.querySelector('[data-perp-root]');
     if (!root) return;
@@ -435,6 +436,37 @@
     }
   }
 
+  // The chartless broadcast card reads the same Nasdaq state as the existing
+  // chart and KR board. No second socket, quote symbol, or server endpoint.
+  let summaryCard=null, summaryTimer=0;
+  function paintNasdaqSummary(){
+    const card=document.querySelector('[data-central-widget-id="nasdaq-futures"]');
+    if(!card)return;
+    const q=state['nasdaq-cfd-chart'].record;
+    const fresh=Boolean(q&&Date.now()-q.ts<90000&&q.ts<=Date.now()+5000);
+    const rate=fresh&&Number.isFinite(q.changePct)?q.changePct:null;
+    card.querySelector('[data-nasdaq-futures-price]').textContent=fresh?formatPrice(q.price,1):'—';
+    const change=card.querySelector('[data-nasdaq-futures-change]');
+    change.textContent=rate===null?'—':(rate>0?'+':'')+rate.toFixed(2)+'%';
+    change.classList.toggle('central-widget-card__kospi-change--up',rate!==null&&rate>0);
+    change.classList.toggle('central-widget-card__kospi-change--down',rate!==null&&rate<0);
+    card.classList.toggle('central-widget-card--qqq-muted',!fresh);
+    card.title=fresh?'Bitget NDX100USDT · USDT 무기한 선물':'나스닥 선물 시세 연결 대기';
+  }
+  function syncNasdaqSummary(){
+    const card=document.querySelector('[data-central-widget-id="nasdaq-futures"]');
+    if(!card){summaryCard=null;if(summaryTimer)window.clearInterval(summaryTimer);summaryTimer=0;return;}
+    if(card===summaryCard)return;
+    summaryCard=card;
+    const refresh=async()=>{
+      if(document.hidden||!summaryCard?.isConnected)return;
+      await broadcastNasdaqQuote(15000);
+      paintNasdaqSummary();
+    };
+    paintNasdaqSummary();void refresh();
+    if(!summaryTimer)summaryTimer=window.setInterval(refresh,15000);
+  }
+
   function activeIds() {
     return Object.keys(SPECS).filter(id => document.querySelector('[data-central-widget-id="' + id + '"]'));
   }
@@ -565,6 +597,7 @@
   }
 
   function sync() {
+    syncNasdaqSummary();
     const ids = activeIds();
     if (!ids.length) { stop(); return; }
     for (const id of ids) {
@@ -576,7 +609,7 @@
 
   window.addEventListener('gaemi:usdkrw-quote', paintKrw);
   window.addEventListener('gaemi:widget-change', sync);
-  window.addEventListener('pagehide', stop);
+  window.addEventListener('pagehide',()=>{stop();if(summaryTimer)window.clearInterval(summaryTimer);summaryTimer=0;summaryCard=null;});
   window.addEventListener('pageshow', sync);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
@@ -590,10 +623,10 @@
   });
   document.addEventListener('DOMContentLoaded', sync);
 
-  async function broadcastNasdaqQuote(){
+  async function broadcastNasdaqQuote(maxAge=45000){
     const id='nasdaq-cfd-chart', item=state[id];
     await refreshDailyOpen(id);
-    if(!item.record || Date.now()-item.record.ts>45000)await refreshTicker(id);
+    if(!item.record || Date.now()-item.record.ts>maxAge)await refreshTicker(id);
     if(item.record && Date.now()-item.record.ts<90000 && item.dailyOpenAt===baselineTimeFor(id))return {...item.record};
     return null;
   }
