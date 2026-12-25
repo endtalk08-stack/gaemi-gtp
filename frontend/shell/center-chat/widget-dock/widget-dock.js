@@ -37,7 +37,7 @@
   // The US industry broadcast embeds the same market cards, not copies
   // or a second data subscription. Standalone selections/placements remain
   // untouched so they can return when the market or widget is changed.
-  const INDUSTRY_MARKET_IDS = Object.freeze(['qqq', 'wti', 'gold', 'dollar-index', 'us-2y', 'us-10y', 'night-futures', 'btc-usd']);
+  const INDUSTRY_MARKET_IDS = Object.freeze(['nasdaq-futures', 'wti', 'gold', 'dollar-index', 'us-2y', 'us-10y', 'night-futures', 'btc-usd']);
   let industryMarketHost = null, industryMarketQueued = false;
   function embeddedIndustryMarketHost() {
     return industryMarketHost?.isConnected && !industryMarketHost.hidden &&
@@ -1162,6 +1162,13 @@
               </div>
             </div>
           </div>
+        </article>`;
+      }
+      if (id === 'nasdaq-futures') {
+        return `<article class="central-widget-card central-widget-card--kospi central-widget-card--qqq-muted" data-central-widget-id="nasdaq-futures" aria-label="나스닥100 USDT 무기한 선물">
+          <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="nasdaq-futures" onclick="window.GaemiGTPWidgetDock.remove('nasdaq-futures')" aria-label="나스닥 선물 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
+          <div class="central-widget-card__kospi-title"><span>나스닥 선물</span><span class="central-widget-card__kospi-market-name">USDT</span></div>
+          <div class="central-widget-card__kospi-body"><div class="central-widget-card__kospi-copy"><div class="central-widget-card__kospi-row central-widget-card__kospi-market"><strong data-nasdaq-futures-price>—</strong><span class="central-widget-card__kospi-change" data-nasdaq-futures-change>—</span></div></div></div>
         </article>`;
       }
       if (id === 'qqq' || id === 'spy' || id === 'dia' || id === 'gold' || id === 'usdkrw') {
