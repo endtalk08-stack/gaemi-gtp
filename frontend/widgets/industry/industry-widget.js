@@ -59,6 +59,7 @@
   let market = 'us', controller = null, timer = 0, generation = 0, cached = null;
   try { const saved=localStorage.getItem(SECTOR_MARKET_KEY); if (['kr','us-board'].includes(saved)) market=saved; } catch (_) {}
   const fmt = n => (n > 0 ? '+' : '') + n.toFixed(2) + '%';
+  const shortSector = name => ({'AI·소프트웨어':'AI·SW','로봇·자동화':'로봇','자동차·모빌리티':'자동차','전력·전기설비':'전력설비','데이터센터 인프라':'데이터센터','전자부품·디스플레이':'전자부품','지주회사':'지주사','조선·해양':'조선','방위산업':'방산','커뮤니케이션':'통신·미디어','경기소비재':'경기소비','필수소비재':'필수소비'}[name]||name);
   const validNumber = n => typeof n === 'number' && Number.isFinite(n);
   const node = (tag, cls, value) => {
     const el = document.createElement(tag); el.className = cls;
@@ -128,7 +129,7 @@
       head.dataset.direction = direction(row.change_pct);
       if(ranked) head.dataset.intensity=heat(row.change_pct,1,3);
       head.title = row.market_name;
-      head.append(node('span','kr-sector-rank',String(row.rank)+'위'),node('span','kr-sector-group-name',row.name),
+      head.append(node('span','kr-sector-rank',String(row.rank)+'위'),node('span','kr-sector-group-name',shortSector(row.name)),
         node('strong','kr-sector-group-rate',fmt(row.change_pct)));
       const tiles = node('div','kr-sector-tiles');
       row.stocks.forEach((stock,i)=>{
@@ -294,14 +295,14 @@
       const before=new Map([...side.querySelectorAll('[data-rank-key]')].map(x=>[x.dataset.rankKey,x.getBoundingClientRect()]));
       const groups=[];
       for(let i=0;i<3;i++) {
-        const r=rows[i],g=node('section','us-board-rank-group'),head=node('header','us-board-rank-head',r?r.name+' '+fmt(r.rate):'—');
+        const r=rows[i],g=node('section','us-board-rank-group'),head=node('header','us-board-rank-head',r?shortSector(r.name)+' '+fmt(r.rate):'—');
         // Match the domestic dashboard's official-industry header palette:
         // the signed return, not rank position, determines the color tier.
         const rate=r?.rate,tier=Math.abs(rate)>=3?3:Math.abs(rate)>=2?2:Math.abs(rate)>=.75?1:0;
         head.style.backgroundColor=!validNumber(rate)?'#292a2c':rate===0?'#343536':
           (rate>0?['#35473d','#435b49','#567556','#637f5d']:['#4c383e','#634047','#814951','#8d4d55'])[tier];
         head.style.color=rate<0?'#f3e5e7':'#efe9dc';
-        head.title=(descending?'상위 ':'하위 ')+(i+1)+'위 · 대표 ETF 22개 등락률 · 등록 편입주 시총 상위'+(usRankData?.stale?' · 마지막 확인값':'')+(usRankData?.fetched_at?' · 조회 '+usRankData.fetched_at:'');g.append(head);
+        head.title=(r?r.name+' · ':'')+(descending?'상위 ':'하위 ')+(i+1)+'위 · 대표 ETF 22개 등락률 · 등록 편입주 시총 상위'+(usRankData?.stale?' · 마지막 확인값':'')+(usRankData?.fetched_at?' · 조회 '+usRankData.fetched_at:'');g.append(head);
         const tiles=(r?.stocks||[]).filter(st=>validNumber(st.rate)).slice().sort((a,b)=>(descending?b.rate-a.rate:a.rate-b.rate)||a.symbol.localeCompare(b.symbol)).slice(0,3);
         for(let j=0;j<3;j++){
           const st=tiles[j],tile=node('div','us-board-rank-stock');tile.style.backgroundColor=boardColor(st?.rate);
@@ -318,13 +319,15 @@
       side.replaceChildren(...groups);
       // Same one-line fit rule as kr-broadcast-dashboard.js; no new data requests.
       for(const head of side.querySelectorAll('.us-board-rank-head')){
-        const width=head.clientWidth-8,height=head.clientHeight-4;if(width<=0||height<=0)continue;
+        const compact=head.clientWidth<90,min=compact?6:10;
+        const width=head.clientWidth-(compact?2:8),height=head.clientHeight-4;if(width<=0||height<=0)continue;
         try{
           const canvas=document.createElement('canvas').getContext('2d');if(!canvas)continue;
           const family=window.getComputedStyle(head).fontFamily||'sans-serif';
-          let size=Math.max(10,Math.floor(Math.min(23,height/1.13)));
-          while(size>10){canvas.font='700 '+size+'px '+family;if(canvas.measureText(head.textContent).width<=width)break;size--;}
-          head.style.fontSize=size+'px';
+          const measure=compact?head.textContent.split(/\s+/).reduce((a,b)=>a.length>b.length?a:b,''):head.textContent;
+          let size=Math.max(min,Math.floor(Math.min(23,height/(compact?2.26:1.13))));
+          while(size>min){canvas.font='700 '+size+'px '+family;if(canvas.measureText(measure).width<=width)break;size--;}
+          head.style.fontSize=size+'px';head.style.whiteSpace=compact?'normal':'';head.style.overflowWrap=compact?'anywhere':'';
         }catch(_){}
       }
 
