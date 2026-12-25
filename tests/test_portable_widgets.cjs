@@ -2431,7 +2431,7 @@ test('US broadcast industry reuses eight market widgets, two placeholders, real 
   assert.deepEqual([...left.querySelectorAll('header')].map(x=>x.textContent),['업종0 +4.00%','업종1 +3.00%','업종2 +2.00%']);
   assert.deepEqual([...right.querySelectorAll('header')].map(x=>x.textContent),['업종6 -3.00%','업종5 -2.00%','업종4 -1.00%']);
   assert.deepEqual([...left.querySelectorAll('header')].map(x=>x.style.backgroundColor),['rgb(99, 127, 93)','rgb(99, 127, 93)','rgb(86, 117, 86)']);
-  assert.deepEqual([...right.querySelectorAll('header')].map(x=>x.style.backgroundColor),['rgb(76, 97, 130)','rgb(66, 85, 113)','rgb(56, 72, 95)']);
+  assert.deepEqual([...right.querySelectorAll('header')].map(x=>x.style.backgroundColor),['rgb(141, 77, 85)','rgb(129, 73, 81)','rgb(99, 64, 71)']);
   assert.deepEqual([...right.querySelectorAll('.us-board-rank-group:first-child .us-board-rank-rate')].map(x=>x.textContent),['-1.00%','+1.00%','+2.00%']);
   assert.ok(!left.textContent.includes('누락'));
   d.querySelector('[data-sector-market="us"]').click();await tick();

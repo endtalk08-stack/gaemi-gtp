@@ -1018,13 +1018,13 @@
 .industry-sector-us-board > [data-us-industry-market-strip] > [data-central-widget-id="btc-usd"]{grid-area:3/2}
 .industry-sector-us-board > [data-us-industry-market-strip] > [data-us-board-placeholder="eth"]{grid-area:3/3}
 .industry-sector-us-board > [data-us-industry-market-strip] > [data-us-board-placeholder="xrp"]{grid-area:3/4}
-/* US broadcast: muted green advances, existing blue declines. */
+/* US broadcast: muted green advances and wine-red declines. */
 .industry-sector-us-board > [data-us-industry-market-strip] > [data-industry-market-heat="up-low"]{--strip-heat:#35473d!important}
 .industry-sector-us-board > [data-us-industry-market-strip] > [data-industry-market-heat="up-mid"]{--strip-heat:#567556!important}
 .industry-sector-us-board > [data-us-industry-market-strip] > [data-industry-market-heat="up-high"]{--strip-heat:#637f5d!important}
-.industry-sector-us-board > [data-us-industry-market-strip] > [data-industry-market-heat="down-low"]{--strip-heat:#303b4a!important}
-.industry-sector-us-board > [data-us-industry-market-strip] > [data-industry-market-heat="down-mid"]{--strip-heat:#425571!important}
-.industry-sector-us-board > [data-us-industry-market-strip] > [data-industry-market-heat="down-high"]{--strip-heat:#4c6182!important}
+.industry-sector-us-board > [data-us-industry-market-strip] > [data-industry-market-heat="down-low"]{--strip-heat:#4c383e!important}
+.industry-sector-us-board > [data-us-industry-market-strip] > [data-industry-market-heat="down-mid"]{--strip-heat:#814951!important}
+.industry-sector-us-board > [data-us-industry-market-strip] > [data-industry-market-heat="down-high"]{--strip-heat:#8d4d55!important}
 [data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip] > .central-widget-card--kospi[data-industry-market-embedded][data-central-widget-id]{
  display:flex!important;flex-direction:column;align-items:center!important;justify-content:center;gap:2px!important;padding:2px 3px!important;text-align:center;
 }
@@ -1087,3 +1087,8 @@
 .industry-sector-us-board #marketIndustryMap .industry-map-stock.is-up.heat-low{--industry-tile-bg:#35473d}
 .industry-sector-us-board #marketIndustryMap .industry-map-stock.is-up.heat-mid{--industry-tile-bg:#567556}
 .industry-sector-us-board #marketIndustryMap .industry-map-stock.is-up.heat-high{--industry-tile-bg:#6e8e65}
+
+/* US broadcast only: muted red declines at the same thresholds. */
+.industry-sector-us-board #marketIndustryMap .industry-map-stock.is-down.heat-low{--industry-tile-bg:#4c383e}
+.industry-sector-us-board #marketIndustryMap .industry-map-stock.is-down.heat-mid{--industry-tile-bg:#814951}
+.industry-sector-us-board #marketIndustryMap .industry-map-stock.is-down.heat-high{--industry-tile-bg:#9a555c}
