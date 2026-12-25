@@ -37,7 +37,7 @@
   // The US industry broadcast embeds the same market cards, not copies
   // or a second data subscription. Standalone selections/placements remain
   // untouched so they can return when the market or widget is changed.
-  const INDUSTRY_MARKET_IDS = Object.freeze(['qqq', 'wti', 'gold', 'dollar-index', 'us-2y', 'us-10y', 'night-futures', 'btc-usd']);
+  const INDUSTRY_MARKET_IDS = Object.freeze(['nasdaq-futures', 'wti', 'gold', 'dollar-index', 'us-2y', 'us-10y', 'night-futures', 'btc-usd']);
   let industryMarketHost = null, industryMarketQueued = false;
   function embeddedIndustryMarketHost() {
     return industryMarketHost?.isConnected && !industryMarketHost.hidden &&
@@ -752,7 +752,7 @@
 
   function updateQqqCard() {
     const card = cards.get('qqq');
-    if (!card || card.hasAttribute('data-nasdaq-futures-widget')) return;
+    if (!card) return;
     const priceNode = card.querySelector('[data-kospi-price]');
     const changeNode = card.querySelector('[data-kospi-change]');
     const chartNode = card.querySelector('.central-widget-card__sparkline');
@@ -1044,7 +1044,7 @@
     if (!dock || !bodyEl) return;
     const staging = document.createElement('div');
     const embeddedHost = embeddedIndustryMarketHost();
-    const renderIds = embeddedHost ? [...new Set([...activeIds, ...INDUSTRY_MARKET_IDS.filter(id => catalog()[id])])] : activeIds;
+    const renderIds = embeddedHost ? [...new Set([...activeIds, ...INDUSTRY_MARKET_IDS.filter(id => id === 'nasdaq-futures' || catalog()[id])])] : activeIds;
     staging.innerHTML = renderIds.filter(id => !cards.has(id)).map(id => {
       const meta = catalog()[id];
       if (id === 'industry') {
@@ -1166,14 +1166,14 @@
           </div>
         </article>`;
       }
-      if (id === 'qqq') {
-        return `<article class="central-widget-card central-widget-card--kospi central-widget-card--qqq-muted" data-central-widget-id="qqq" data-nasdaq-futures-widget aria-label="나스닥100 USDT 무기한 선물">
-          <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="qqq" onclick="window.GaemiGTPWidgetDock.remove('qqq')" aria-label="나스닥 선물 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
+      // A board-only cell, never a selectable or saved plugin. The separate QQQ ETF remains unchanged.
+      if (id === 'nasdaq-futures') {
+        return `<article class="central-widget-card central-widget-card--kospi central-widget-card--qqq-muted" data-central-widget-id="nasdaq-futures" data-nasdaq-futures-widget aria-label="나스닥100 USDT 무기한 선물">
           <div class="central-widget-card__kospi-title"><span>나스닥 선물</span></div>
           <div class="central-widget-card__kospi-body"><div class="central-widget-card__kospi-copy"><div class="central-widget-card__kospi-row central-widget-card__kospi-market"><strong data-kospi-price data-nasdaq-futures-price>—</strong><span class="central-widget-card__kospi-change" data-kospi-change data-nasdaq-futures-change>—</span></div></div></div>
         </article>`;
       }
-      if (id === 'spy' || id === 'dia' || id === 'gold' || id === 'usdkrw') {
+      if (id === 'qqq' || id === 'spy' || id === 'dia' || id === 'gold' || id === 'usdkrw') {
         const isQuoteWidget = id === 'gold' || id === 'usdkrw';
         const isEtf = id !== 'qqq';
         const symbol = id === 'gold' ? '금' : id === 'usdkrw' ? '달러/원' : id.toUpperCase();
