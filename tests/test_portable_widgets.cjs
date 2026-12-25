@@ -2445,6 +2445,10 @@ test('fixed domestic dashboard has eleven stable groups, eight market tiles, one
   dash.paint(root,data);
   assert.equal(root.dataset.layout,'broadcast-dashboard');
   assert.equal(root.querySelectorAll('.krbd-group').length,11);
+  assert.equal(root.classList.contains('krbd-compact'),true);
+  assert.ok([...root.querySelectorAll('.krbd-group-head')].some(h=>h.textContent==='AI·SW'&&h.title==='AI·소프트웨어'));
+  const boardCss=readFileSync('frontend/widgets/industry/industry-widget.css','utf8');
+  assert.doesNotMatch(boardCss,/\.kr-sector-grid\[data-layout="broadcast-dashboard"\]\{min-width:900px/);
   assert.equal(root.querySelectorAll('.krbd-markets .krbd-tile').length,8);
   assert.equal(root.querySelector('.krbd-market-placeholder').textContent,'X');
   assert.equal(root.querySelector('.krbd-markets [data-quote-id="us-10y"]'),null);

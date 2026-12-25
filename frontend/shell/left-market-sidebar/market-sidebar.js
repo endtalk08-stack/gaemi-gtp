@@ -648,7 +648,9 @@
         host.style.setProperty('--us-board-row-height',row+'px');
         return {width,height:row*2};
       }
-      const normalHeight = Math.round(width * TREEMAP_ASPECT);
+      const compactBroadcast=window.GaemiGTPPageMode==='broadcast' && width>0 && width<TREEMAP_MIN_WIDTH;
+      const domestic=list.parentElement?.classList?.contains('industry-sector-domestic');
+      const normalHeight = compactBroadcast ? Math.max(domestic?540:340,Math.round(width*TREEMAP_ASPECT)) : Math.round(width * TREEMAP_ASPECT);
       const viewport = Math.min(window.innerHeight || 0, window.visualViewport?.height || Infinity);
       const leftRecording=window.innerWidth>=1024 && document.body?.classList.contains('left-home-maximized') &&
         list.closest?.('#leftSidebarHome');
@@ -718,6 +720,7 @@
     };
     const renderIndustryMapFor = (data, list) => {
       const broadcastBoard = Boolean(list.parentElement?.classList?.contains('industry-sector-us-board'));
+      const keepBroadcastMap = broadcastBoard || window.GaemiGTPPageMode==='broadcast';
       const items = Array.isArray(data?.items) ? data.items : [];
       const etfQuotes = [...(Array.isArray(data?.etf_quotes) ? data.etf_quotes : []),
         ...(Array.isArray(data?.proxy_etf_quotes) ? data.proxy_etf_quotes : [])];
@@ -894,8 +897,10 @@
         }
         const label = document.createElement('span');
         label.className = 'industry-map-sector-name';
-        label.textContent = String(sector.name || '업종');
-        label.title = label.textContent;
+        const fullName=String(sector.name||'업종');
+        const shortNames={'커뮤니케이션':'통신·미디어','경기소비재':'경기소비','필수소비재':'필수소비'};
+        label.textContent = keepBroadcastMap?(shortNames[fullName]||fullName):fullName;
+        label.title = fullName;
         if (broadcastBoard) {
           // Sector/stock distinction stays readable; ETF returns are already
           // displayed in the two ranked side panels with their own baseline.
@@ -992,7 +997,7 @@
         const { width, height } = size;
         // Fall back to the row layout on narrow panels and phones, or when the server
         // has not sent today's market caps yet.
-        if (width <= 0 || (!broadcastBoard && width < TREEMAP_MIN_WIDTH) || !industryTreemapHasData) return false;
+        if (width <= 0 || (!keepBroadcastMap && width < TREEMAP_MIN_WIDTH) || !industryTreemapHasData) return false;
         const sectors = displayRows.map(row => ({
           ...row,
           stocks: row.stocks.filter(capOf).sort((a, b) => capOf(b) - capOf(a)),
@@ -1003,11 +1008,13 @@
         sectors.forEach(row => { row.value = Math.max(row.total, grand * TREEMAP_SECTOR_FLOOR); });
         sectors.sort((a, b) => b.value - a.value);
         list.classList.add('industry-map-treemap');
+        const compactMap=keepBroadcastMap&&width<TREEMAP_MIN_WIDTH;
+        list.classList.toggle('industry-map-compact-treemap',compactMap);
         list.style.setProperty('height', height + 'px', 'important');
         // Pack the same map as before fullscreen fitting, then compress Y only.
         // Packing against the fitted height changes which sector and company is above another.
         const board=broadcastBoard;
-        const referenceHeight = board&&width<TREEMAP_MIN_WIDTH ? Math.max(340,2*Math.round(width*TREEMAP_ASPECT/2)) : Math.round(width * TREEMAP_ASPECT);
+        const referenceHeight = keepBroadcastMap&&width<TREEMAP_MIN_WIDTH ? Math.max(340,2*Math.round(width*TREEMAP_ASPECT/2)) : Math.round(width * TREEMAP_ASPECT);
         const scaledY = y => Math.round(y * height / referenceHeight);
         // Fixed sector blocks match the approved two halves, not a new
         // market-cap arrangement on each quote. Stock sizing remains by cap.
@@ -1042,7 +1049,7 @@
             : height === referenceHeight ? TREEMAP_HEAD
               : Math.min(TREEMAP_HEAD, Math.max(0, Math.floor(blockH * 0.45)));
           if (head !== TREEMAP_HEAD) row.style.setProperty('--industry-treemap-head', head + 'px');
-          if(board){
+          if(board||compactMap){
             const name=heading.querySelector('.industry-map-sector-name')?.textContent||'';
             const change=heading.querySelector('.industry-map-sector-change')?.textContent||'';
             const widthFit=(blockW-(width<TREEMAP_MIN_WIDTH?4:14))/Math.max(1,treemapTextEm(name)+treemapTextEm(change));
@@ -1081,19 +1088,25 @@
                   }
                 }
               }
-              if (board) {
+              if (board||compactMap) {
                 const nameSpan=tile.querySelector('.industry-map-stock-name');
                 const ticker=canonicalMarkTicker(cell.item.stock.symbol);
                 if(ticker==='COIN'&&nameSpan)nameSpan.textContent='코인베이스';
                 const text=nameSpan?.textContent||displayName;
-                const space=Math.max(0,w-8),height=Math.max(0,h-5);
+                const space=Math.max(0,w-(compactMap?2:8)),height=Math.max(0,h-(compactMap?2:5));
                 // Fit the two lines independently: a long name must not shrink its return.
                 const pctSize=changeText?Math.floor(Math.min(40,height*.50,space/Math.max(1,treemapTextEm(changeText)))):0;
                 const nameSize=Math.floor(Math.min(40,height*.43,space/Math.max(1,treemapTextEm(text))));
-                if(nameSize>=8&&(!changeText||pctSize>=8)){
+                const minSize=compactMap?6:8;
+                if(nameSize>=minSize&&(!changeText||pctSize>=minSize)){
                   tile.style.setProperty('--industry-treemap-font',nameSize+'px');
                   tile.style.setProperty('--industry-treemap-rate-font',pctSize+'px');
                   label={mode:'full',size:nameSize};
+                }else if(compactMap&&changeText&&pctSize>=minSize){
+                  const rateSize=Math.floor(Math.min(40,height*.85,space/Math.max(1,treemapTextEm(changeText))));
+                  tile.classList.add('industry-map-stock-rate-only');
+                  tile.style.setProperty('--industry-treemap-rate-font',rateSize+'px');
+                  label={mode:'full',size:rateSize};
                 }
               }
               if (label.mode === 'full') {
@@ -1112,7 +1125,7 @@
       industryTreemapSizeKey = treemapSizeKey(size);
       bindIndustryTreemapResize(list);
       if (renderTreemap()) return;
-      list.classList?.remove?.('industry-map-treemap');
+      list.classList?.remove?.('industry-map-treemap','industry-map-compact-treemap');
       list.style?.removeProperty?.('height');
       displayRows.forEach(({ sector, stocks: ranked }, index) => {
         const sectorPct = sectorPctFor(sector);
@@ -1139,7 +1152,7 @@
           row.classList.add('industry-map-row-has-news');
         }
         row.append(heading, stocks);
-        if (!broadcastBoard && sector.key === 'theme_semiconductors') {
+        if (!keepBroadcastMap && sector.key === 'theme_semiconductors') {
           row.classList.add('industry-map-mobile-semiconductors');
           const caps = ranked.slice(0, MOBILE_SEMICONDUCTOR_TILES).map(capOf);
           const maxCap = Math.max(0, ...caps);
@@ -1149,7 +1162,7 @@
             const tracks = caps.map(cap => `minmax(min(18%, 64px), ${((cap / maxCap) * 100).toFixed(4)}fr)`);
             row.style.setProperty('--industry-mobile-semi-columns', tracks.join(' '));
           }
-          if (!broadcastBoard && ranked.length > MOBILE_SEMICONDUCTOR_TILES) {
+          if (ranked.length > MOBILE_SEMICONDUCTOR_TILES) {
             const more = document.createElement('button');
             more.type = 'button';
             more.className = 'industry-map-mobile-semiconductor-toggle';

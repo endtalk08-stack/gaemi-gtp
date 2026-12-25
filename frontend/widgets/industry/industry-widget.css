@@ -735,10 +735,20 @@
 .krbd-stock-grid[data-shape="top"]>:first-child{grid-column:span 2}
 .krbd-stock-grid[data-shape="vertical"]{grid-auto-rows:minmax(0,1fr)}
 .krbd-stock-grid[data-shape="four"]{grid-template-columns:minmax(0,55fr) minmax(0,45fr);grid-template-rows:minmax(0,54fr) minmax(0,46fr)}
-@media(max-width:767px) and (orientation:portrait) {
-  .kr-sector-grid[data-layout="broadcast-dashboard"]{min-width:900px;min-height:540px}
-  .kr-sector-panel:has([data-layout="broadcast-dashboard"]){overflow:auto}
-}
+/* Domestic broadcast keeps its original three-column shape instead of
+   forcing a 900px map into a narrow phone or desktop window. */
+.kr-sector-grid[data-layout="broadcast-dashboard"]{min-width:0;width:100%;min-height:0}
+.kr-sector-panel:has([data-layout="broadcast-dashboard"]){overflow:hidden}
+.industry-sector-domestic:has(.kr-sector-grid[data-layout="broadcast-dashboard"]) > #marketIndustryMap{min-height:0!important}
+.kr-sector-grid[data-layout="broadcast-dashboard"].krbd-compact{gap:1px}
+.krbd-compact :is(.krbd-side,.krbd-center,.krbd-group-row){gap:1px}
+.krbd-compact :is(.krbd-side-group,.krbd-group){grid-template-rows:minmax(14px,12%) minmax(0,1fr)}
+.krbd-compact .krbd-tile{padding:0 1px}
+.krbd-compact .krbd-side-head{white-space:normal;overflow-wrap:anywhere;padding:0 1px;line-height:1.05}
+.krbd-compact .krbd-group-head{font-size:clamp(7px,2.1vw,13px);line-height:1.05;overflow-wrap:anywhere}
+.krbd-compact .krbd-name{overflow-wrap:anywhere;line-height:1.05}
+.krbd-compact .krbd-markets{gap:1px}
+.krbd-compact .krbd-market-placeholder{font-size:clamp(8px,20cqi,20px)}
 
 /* US broadcast: the existing market widget nodes form one fixed strip inside
    the heatmap; no standalone duplicate, no changes to the KR panel. */
@@ -1143,3 +1153,12 @@
  .industry-sector-us-board #marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock{padding:0 1px!important}
  .industry-sector-us-board #marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock-change{font-size:var(--industry-treemap-rate-font,calc(var(--industry-treemap-font,13px)*.85))}
 }
+
+/* Compact US treemap: fit the existing header and labels without changing the
+   sector geometry, and keep a readable percentage if a tiny tile cannot fit both. */
+#marketIndustryMap.industry-map-list.industry-map-treemap.industry-map-compact-treemap .industry-map-treemap-sector > .industry-map-sector{padding:0 2px;gap:2px;justify-content:center}
+#marketIndustryMap.industry-map-list.industry-map-treemap.industry-map-compact-treemap .industry-map-treemap-sector > .industry-map-sector :is(.industry-map-sector-name,.industry-map-sector-change){font-size:var(--us-board-sector-head-font,10px)!important;line-height:1.05!important}
+#marketIndustryMap.industry-map-list.industry-map-treemap.industry-map-compact-treemap .industry-map-treemap-sector .industry-map-stock{padding:0 1px!important}
+#marketIndustryMap.industry-map-list.industry-map-treemap.industry-map-compact-treemap .industry-map-treemap-sector .industry-map-stock-change{font-size:var(--industry-treemap-rate-font,calc(var(--industry-treemap-font,13px)*.85))}
+#marketIndustryMap.industry-map-list.industry-map-treemap.industry-map-compact-treemap .industry-map-stock-rate-only{grid-template-rows:max-content!important}
+#marketIndustryMap.industry-map-list.industry-map-treemap.industry-map-compact-treemap .industry-map-stock-rate-only > .industry-map-stock-name{display:none!important}
