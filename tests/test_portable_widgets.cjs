@@ -1892,7 +1892,9 @@ test('news page (/) 관심종목 widget: star registration, bell alerts and exac
   let articles=[{id:'initial',tickers:['NVDA']}];
   w.GaemiGTPNewsData={getItems:()=>articles};
   const openedNews=[];
-  w.GaemiGTPApp={requestStock:(name,selection)=>openedNews.push([name,selection])};
+  w.GaemiGTPApp={requestStock:(name,selection)=>{openedNews.push([name,selection]);return true;}};
+  Object.defineProperty(w,'innerWidth',{value:800,configurable:true});
+  w.eval(readFileSync('frontend/shell/center-chat/news-search-controls.js','utf8'));
   w.GaemiGTPUsNewsAi = { renderKeyword(el, symbol) { painted.push(symbol); el.textContent = symbol + ' 키워드'; }, load() { return Promise.resolve(); } };
   w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
   const list = w.document.getElementById('marketRankingList');
@@ -1941,7 +1943,11 @@ test('news page (/) 관심종목 widget: star registration, bell alerts and exac
   articles=[...articles,{id:'fresh',tickers:['$NVDA']}];
   w.dispatchEvent(new w.Event('gaemi:news-data-changed'));
   assert.ok(card.querySelector('[data-watch-alert]').classList.contains('has-news'));
+  w.document.body.classList.add('left-home-open','left-market-open');
   card.querySelector('.gwl-name').click();
+  assert.equal(w.document.body.classList.contains('left-home-open'),false);
+  assert.equal(w.document.body.classList.contains('left-market-open'),false);
+  assert.ok(w.document.body.classList.contains('analysis-mode'));
   assert.equal(openedNews.length,1);
   assert.equal(openedNews[0][0],'엔비디아');
   assert.equal(openedNews[0][1].symbol,'NVDA');
