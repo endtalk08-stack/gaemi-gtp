@@ -28,7 +28,11 @@
 .gwl-row .market-stock-logo { width: 20px; height: 20px; margin-top: 1px; }
 .gwl-row .market-stock-logo-image { width: 14px; height: 14px; }
 .gwl-row .market-stock-logo-fallback { font-size: 6px !important; }
-.gwl-name { min-width: 0; font-size: 15px; font-weight: 500; line-height: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gwl-row { cursor: pointer; }
+.gwl-name { min-width: 0; font-size: 15px; font-weight: 500; line-height: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align:left; padding:0; border:0; background:none; color:inherit; cursor:pointer; }
+.gwl-alert { position:relative; display:grid; place-items:center; width:18px; height:22px; padding:0; border:0; background:none; color:var(--gtp-muted); cursor:pointer; }
+.gwl-alert.is-on { color:var(--gtp-text); }
+.gwl-alert.has-news::after { content:''; position:absolute; top:1px; right:0; width:6px; height:6px; border-radius:50%; background:#b89b55; }
 .gwl-issue { grid-column: 2 / 4; min-width: 0; font-size: 14px; font-weight: 500; line-height: 20px; color: var(--gtp-muted); white-space: normal; overflow: visible; }
 .gwl-issue .ai-stock-keyword-line { white-space: normal; gap: 0; }
 .gwl-issue .ai-stock-keyword-text { white-space: normal; overflow: visible; text-overflow: clip; text-align: left; }
