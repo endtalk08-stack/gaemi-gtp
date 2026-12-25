@@ -80,6 +80,9 @@ class RankedSectorTest(unittest.TestCase):
         ids=re.findall(r"\['([0-9A-Z]{6})','",group_text)
         self.assertEqual(len(ids),len(set(ids)))
         self.assertEqual(set(ids),provider.FIXED_SYMBOLS)
+        self.assertEqual(len(ids),30)
+        self.assertTrue({'015760','0091L0','003550'}.issubset(ids))
+        self.assertTrue({'229640','263860','0126Z0'}.isdisjoint(ids))
 
     def test_all_positive_no_fabricated_fall(self):
         self.changes["125"]=0.1
