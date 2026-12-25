@@ -899,7 +899,7 @@
         label.className = 'industry-map-sector-name';
         const fullName=String(sector.name||'업종');
         const shortNames={'커뮤니케이션':'통신·미디어','경기소비재':'경기소비','필수소비재':'필수소비'};
-        label.textContent = shortNames[fullName]||fullName;
+        label.textContent = keepBroadcastMap?(shortNames[fullName]||fullName):fullName;
         label.title = fullName;
         if (broadcastBoard) {
           // Sector/stock distinction stays readable; ETF returns are already
