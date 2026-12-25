@@ -57,18 +57,16 @@ if (failures.length) {
 }
 console.log('Verified all ' + verified + ' deployed frontend files byte-for-byte at ' + base.origin + '.');
 
-// Verify the new domestic route through the same authenticated production origin.
+// Verify both ETF-backed broadcast routes through the same authenticated production origin.
 if (base.origin === 'https://gaemigtp-main.pages.dev') {
-  const url = new URL('/market/us-industries?view=kr-strong',base);
-  const response = await fetch(url,{headers:{'cache-control':'no-cache',...accessHeaders},signal:AbortSignal.timeout(45000)});
-  const data = await response.json();
-  if (!response.ok || data.ok !== true || data.market !== 'kr' ||
-      data.source !== 'kiwoom:ka20003+ka20002' || !Array.isArray(data.items) ||
-      data.items.length > 5 || (data.layout_version===2 && (data.items.length!==4 || !Array.isArray(data.benchmarks) || data.benchmarks.length!==3 || !data.benchmarks.every(b=>b.change_pct===null||Number.isFinite(b.change_pct)))) || data.items.some((row,i)=>row.rank!==(data.layout_version===2?[1,2,3,44][i]:i+1) ||
-        !Number.isFinite(row.change_pct) || !Array.isArray(row.stocks) || row.stocks.length>3 ||
-        row.stocks.some(stock=>!Number.isFinite(stock.change_pct)))) {
-    throw new Error('Domestic sector quote response invalid');
+  for(const [market,count,source] of [['kr',17,'kis:etf-multprice+component-stock-price'],['us',22,'kis:regular-etf+registered-cap-holdings']]){
+    const url=new URL('/market/us-industries?view='+market+'-etf-ranks',base);
+    const response=await fetch(url,{headers:{'cache-control':'no-cache',...accessHeaders},signal:AbortSignal.timeout(45000)});
+    const data=await response.json(),strong=data.items?.slice(0,3),weak=data.weak_items;
+    const rows=[...(strong||[]),...(weak||[])];
+    if(!response.ok||data.ok!==true||data.market!==market||data.source!==source||data.sector_count!==count||data.valid_count!==count||
+       strong?.length!==3||weak?.length!==3||rows.some((r,i)=>r.rank!==[1,2,3,count,count-1,count-2][i]||!Number.isFinite(r.change_pct)||r.stocks?.length!==3||r.stocks.some(s=>!Number.isFinite(s.change_pct)))||
+       (market==='kr'&&(!Array.isArray(data.benchmarks)||data.benchmarks.length!==3||Object.keys(data.fixed_quotes||{}).length!==30)))throw new Error(market+' ETF rank response invalid');
+    console.log('ETF_RANK_ROUTE_OK='+JSON.stringify({market,groups:rows.length,stocks:rows.reduce((n,r)=>n+r.stocks.length,0),session_date:data.session_date,stale:data.stale}));
   }
-  console.log('DOMESTIC_SECTOR_ROUTE_OK='+JSON.stringify({as_of:data.as_of,mode:data.mode,
-      groups:data.items.length,stocks:data.items.reduce((n,x)=>n+x.stocks.length,0),stale:data.stale}));
 }
