@@ -90,6 +90,12 @@
   padding: 6px 12px; border-radius: 9999px; background: transparent; color: var(--gtp-text); font-family: inherit;
   font-size: 13px; font-weight: 700; line-height: 20px; letter-spacing: .32em; text-indent: .32em; white-space: nowrap; cursor: pointer;
 }
+.gaemi-news-page .gaemi-center-mode-nav .gaemi-center-brand { display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+.gaemi-news-page .gaemi-center-brand-mascot { width:24px; height:24px; object-fit:cover; object-position:50% 0%; flex:none; }
+@media(max-width:480px) {
+  .gaemi-news-page .gaemi-center-mode-nav .gaemi-center-brand { padding-inline:2px; letter-spacing:.16em; text-indent:.16em; gap:4px; }
+  .gaemi-news-page .gaemi-center-brand-mascot { width:20px; height:20px; }
+}
 .gaemi-news-page .gaemi-center-mode-nav .gaemi-center-brand:hover,
 .gaemi-news-page .gaemi-center-mode-nav .gaemi-center-brand:focus-visible { background: var(--gtp-surface-2); outline: none; }
 
