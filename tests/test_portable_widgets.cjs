@@ -2528,6 +2528,7 @@ test('US broadcast industry reuses eight market widgets, futures quotes/news, an
   w.setInterval=()=>0;w.HTMLElement.prototype.getClientRects=()=>[{}];w.GaemiGTPMarketSidebar={syncIndustryLayout(){}};
   const active=['qqq','btc-usd','wti','industry'];
   w.localStorage.setItem('gaemiGTP_broadcast_sector_market_v1','us-board');
+  w.localStorage.setItem('gaemiGTP_us_board_market_layout_v1','separate');
   w.localStorage.setItem('gaemiGTP_central_widget_dock_broadcast_v2',JSON.stringify(active));
   w.localStorage.setItem('gaemiGTP_widget_placements_v1',JSON.stringify(Object.fromEntries(active.map(id=>[id,'center']))));
   w.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1','true');
@@ -2607,14 +2608,8 @@ test('US broadcast industry reuses eight market widgets, futures quotes/news, an
   assert.ok(parseInt(strip.querySelector('[data-central-widget-id="night-futures"]').style.getPropertyValue('--us-market-name-size'))<=37);
   assert.equal(qqq.querySelector('[data-market-tags] .us-board-news-title').textContent,'나스닥 뉴스');
   for(const [id,title] of [['btc-usd','비트코인 뉴스'],['wti','원유 뉴스']]){const tag=strip.querySelector('[data-central-widget-id="'+id+'"] [data-market-tags]');assert.equal(tag.querySelector('.us-board-news-title').textContent,title);assert.equal(tag.querySelector('time'),null);}
-  // Separate mode only affects market embedding, not the rankings or saved placement.
-  d.querySelector('[data-us-market-layout]').click();await tick();
-  assert.equal(strip.hidden,true);assert.equal(left.hidden,false);
-  assert.equal(qqq.parentElement,grid);
-  assert.equal(dock.move('qqq','right'),true);
-  assert.equal(w.localStorage.getItem('gaemiGTP_us_board_market_layout_v1'),'separate');
-  assert.equal(dock.move('qqq','center',{beforeId:'btc-usd'}),true);
-  d.querySelector('[data-us-market-layout]').click();await tick();
+  assert.deepEqual([...d.querySelectorAll('.industry-sector-menu button')].map(b=>b.textContent),['국내','미국','미국 방송형']);
+  assert.equal(d.querySelector('[data-us-market-layout]'),null);
   assert.equal(strip.hidden,false);assert.equal(strip.children[0],qqq);
   assert.equal(d.querySelectorAll('[data-central-widget-id="qqq"]').length,1);
   d.querySelector('[data-sector-market="kr"]').click();await tick();
