@@ -129,23 +129,30 @@
     const age=val(t.quoteAgeSeconds);
     return t.stale!==true&&(age!==null?age>=0&&age<=90:Number.isFinite(at)&&Date.now()-at>=-5000&&Date.now()-at<=90000);
   }
+  function applyVisibleMarket(root){
+    if(root.isConnected&&root.dataset.layout==='broadcast-dashboard'&&!root.closest('[hidden]'))applyMarket(root);
+  }
   async function readMarkets(root){
-    if(Date.now()-lastRead<45000){applyMarket(root);return;}
-    if(pending){await pending;applyMarket(root);return;}
+    if(pending){applyVisibleMarket(root);await pending;applyVisibleMarket(root);return;}
+    if(Date.now()-lastRead<45000){applyVisibleMarket(root);return;}
     lastRead=Date.now();
-    marketQuotes={};
+    // Keep verified values while requests are running. Paint each completed
+    // feed independently so a slow provider cannot delay the other assets.
+    const publish=(id,q)=>{if(finite(q.price)&&q.price>0&&finite(q.changePct)){
+      marketQuotes[id]={...q,asOf:q.asOf||new Date().toISOString()};applyVisibleMarket(root);
+    }};
     pending=Promise.allSettled([
-      (async()=>{const q=await window.GaemiGTPPerpetualWidgets?.broadcastNasdaqQuote?.();if(q&&finite(q.price)&&finite(q.changePct))marketQuotes.nasdaq=q;})(),
+      (async()=>{const q=await window.GaemiGTPPerpetualWidgets?.broadcastNasdaqQuote?.();if(q)publish('nasdaq',q);})(),
       ...['sox','us-10y'].map(async id=>{const d=await json('/market/us-etf-quotes?indicator='+id);if(!d.ok||d.indicator!==id||!finite(d.price)||d.price<=0||d.stale)return;
-        if(id==='sox'){marketQuotes[id]={price:d.price,changePct:d.change_pct,asOf:d.as_of};return;}
+        if(id==='sox'){publish(id,{price:d.price,changePct:d.change_pct,asOf:d.as_of});return;}
         const rows=d.rows?.filter(r=>finite(r.value))||[],last=rows.at(-1),prev=rows.at(-2);
-        if(last&&prev)marketQuotes[id]={price:last.value,changePct:last.value-prev.value,asOf:last.date};}),
-      (async()=>{const d=await json('/market/bitcoin?currency=KRW');if(d.ok&&d.currency==='KRW'&&val(d.price)>0&&Date.now()-Date.parse(d.quote_at)<90000&&Date.now()-Date.parse(d.quote_at)>=-5000)marketQuotes['btc-krw']={price:val(d.price),changePct:val(d.change_pct)};})(),
+        if(last&&prev)publish(id,{price:last.value,changePct:last.value-prev.value,asOf:last.date});}),
+      (async()=>{const d=await json('/market/bitcoin?currency=KRW');if(d.ok&&d.currency==='KRW'&&val(d.price)>0&&Date.now()-Date.parse(d.quote_at)<90000&&Date.now()-Date.parse(d.quote_at)>=-5000)publish('btc-krw',{price:val(d.price),changePct:val(d.change_pct),asOf:d.quote_at});})(),
       (async()=>{const d=await json('https://biquote.io/api/latest?symbols=USOIL&symbols=USDKRW&symbols=XAUUSD');
-        for(const [sym,id] of [['USOIL','wti'],['USDKRW','usdkrw']]){const t=d[sym];if(validTick(t))marketQuotes[id]={price:val(t.mid),changePct:val(t.dayDiffPercent)};}
-        const g=d.XAUUSD,f=d.USDKRW;if(validTick(g)&&validTick(f))marketQuotes.gold={price:g.mid*f.mid/31.1034768,changePct:((1+g.dayDiffPercent/100)*(1+f.dayDiffPercent/100)-1)*100};})()
+        for(const [sym,id] of [['USOIL','wti'],['USDKRW','usdkrw']]){const t=d[sym];if(validTick(t))publish(id,{price:val(t.mid),changePct:val(t.dayDiffPercent),asOf:t.timestamp});}
+        const g=d.XAUUSD,f=d.USDKRW;if(validTick(g)&&validTick(f))publish('gold',{price:g.mid*f.mid/31.1034768,changePct:((1+g.dayDiffPercent/100)*(1+f.dayDiffPercent/100)-1)*100,asOf:g.timestamp});})()
     ]).finally(()=>{pending=null;});
-    await pending;if(root.isConnected&&root.dataset.layout==='broadcast-dashboard')applyMarket(root);
+    await pending;applyVisibleMarket(root);
   }
   function paint(root,data){
     const before=new Map([...root.querySelectorAll('[data-rank-key]')].map(t=>[t.dataset.rankKey,t.getBoundingClientRect()]));
@@ -165,5 +172,5 @@
     void readMarkets(root);
   }
   function stop(){observer?.disconnect();observer=null;}
-  window.GaemiGTPKrBroadcastDashboard={ready,paint,stop,groups};
+  window.GaemiGTPKrBroadcastDashboard={ready,paint,stop,groups,prefetch:readMarkets};
 })();

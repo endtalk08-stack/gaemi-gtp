@@ -2396,6 +2396,47 @@ test('fixed domestic dashboard has eleven stable groups, nine market tiles and s
   dom.window.close();
 });
 
+test('domestic market feeds paint independently and retain verified values across refresh failure', async () => {
+  const dom=new JSDOM('<div id="grid"></div>',{url:'https://example.test/broadcast',runScripts:'outside-only'});
+  const w=dom.window,d=w.document,root=d.getElementById('grid');
+  w.matchMedia=()=>({matches:true});
+  w.HTMLCanvasElement.prototype.getContext=()=>null;
+  let now=Date.now();w.Date.now=()=>now;
+  let resolveSlow, rejectFx=false, fxCalls=0;
+  const slow=new Promise(resolve=>{resolveSlow=resolve});
+  const quote=(mid,dayDiffPercent)=>({mid,dayDiffPercent,marketState:'closed',stale:true,timestamp:new Date(now-120000).toISOString()});
+  w.fetch=async url=>{
+    if(url.includes('biquote.io')) {
+      fxCalls++;
+      if(rejectFx)return {ok:false};
+      return {ok:true,json:async()=>({USOIL:quote(80,-4.02),USDKRW:quote(1333.55,-.31),XAUUSD:quote(3636.67,.84)})};
+    }
+    if(url.includes('indicator=sox'))return slow;
+    return {ok:false};
+  };
+  w.eval(readFileSync('frontend/widgets/industry/kr-broadcast-dashboard.js','utf8'));
+  const dash=w.GaemiGTPKrBroadcastDashboard;
+  const row=(rank,pct)=>({rank,name:'업종'+rank,code:String(rank),market_name:'코스피',change_pct:pct,stocks:[]});
+  const data={items:[row(1,4),row(2,3),row(3,2),row(44,-3)],weak_items:[row(44,-3),row(43,-2),row(42,-1)],
+    benchmarks:[{id:'kospi',price:4000,change_pct:1},{id:'kosdaq',price:900,change_pct:-1}],fixed_quotes:{'005930':{price:100000,change_pct:2}}};
+  try{
+    const pending=dash.prefetch(root);dash.paint(root,data);
+    await new Promise(resolve=>setTimeout(resolve,20));
+    const rate=id=>root.querySelector('[data-quote-id="'+id+'"] .krbd-rate').textContent;
+    assert.equal(rate('usdkrw'),'-0.31%');
+    assert.equal(rate('wti'),'-4.02%');
+    assert.equal(rate('gold'),'+0.53%');
+    assert.equal(rate('sox'),'—','slow feed has not finished');
+    assert.equal(fxCalls,1,'prefetch and paint share one request');
+    resolveSlow({ok:true,json:async()=>({ok:true,indicator:'sox',price:9743.25,change_pct:-.9,as_of:'2026-12-24'})});
+    await pending;
+    assert.equal(rate('sox'),'-0.90%');
+    rejectFx=true;now+=60000;
+    await dash.prefetch(root);
+    assert.equal(rate('usdkrw'),'-0.31%','failed refresh must not clear last verified quote');
+  }finally{dom.window.close();}
+});
+
 test('US broadcast industry reuses eight market widgets, two placeholders, real quotes/news, and restores standalone selection on KR/fold/close', async () => {
   const dom=new JSDOM('<aside id="leftMarketSidebar"><div id="marketIndustryWidgetSlot"><div id="marketIndustryMap"><div id="original-us">기존 종목</div></div></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
   const w=dom.window,d=w.document;w.GaemiGTPPageMode='broadcast';d.documentElement.setAttribute('data-broadcast-market-layout','');

@@ -627,6 +627,20 @@ const treemapBlocks = app => app.industryMap.children.filter(row =>
   String(row.className).includes('industry-map-treemap-sector'));
 const treemapTiles = app => treemapBlocks(app).flatMap(row => row.children[1].children);
 
+test('domestic selection prevents hidden US industry reads even when the old map has a rectangle', async () => {
+  const app=setup({industries:treemapIndustries()});
+  await flush();
+  app.industryMap.inert=true;
+  const before=app.calls.length;
+  app.industryTab.click();
+  await flush();
+  assert.ok(!app.calls.slice(before).some(call=>call.url.startsWith('/market/us-industries')||call.url.startsWith('/market/us-industry-etf-quotes')));
+  app.industryMap.inert=false;
+  app.industryTab.click();
+  await flush();
+  assert.ok(app.calls.slice(before).some(call=>call.url.startsWith('/market/us-industries')));
+});
+
 test('wide industry map with Kiwoom market caps draws the treemap: 10 sector blocks, 52 sized tiles', async () => {
   const app = setup({ industries: treemapIndustries() });
   app.industryMap.clientWidth = 1156;
