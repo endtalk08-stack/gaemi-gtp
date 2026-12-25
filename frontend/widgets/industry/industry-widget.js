@@ -243,7 +243,7 @@
   const boardColor=(value,sector=false)=>{
     if(!validNumber(value)||value===0)return '#343536';
     const a=Math.abs(value),tier=a>=(sector?3:5)?3:a>=2?2:a>=.75?1:0;
-    return (value>0?['#35473d','#435b49','#567556','#6e8e65']:['#303b4a','#38485f','#425571','#566c96'])[tier];
+    return (value>0?['#35473d','#435b49','#567556','#6e8e65']:['#4c383e','#634047','#814951','#9a555c'])[tier];
   };
   function paintUsRankings(target) {
     const left=target?.querySelector('[data-us-rank-side="strong"]'),right=target?.querySelector('[data-us-rank-side="weak"]');
@@ -260,8 +260,8 @@
         // the signed return, not rank position, determines the color tier.
         const rate=r?.rate,tier=Math.abs(rate)>=3?3:Math.abs(rate)>=2?2:Math.abs(rate)>=.75?1:0;
         head.style.backgroundColor=!validNumber(rate)?'#292a2c':rate===0?'#343536':
-          (rate>0?['#35473d','#435b49','#567556','#637f5d']:['#303b4a','#38485f','#425571','#4c6182'])[tier];
-        head.style.color=rate<0?'#e0e8f3':'#efe9dc';
+          (rate>0?['#35473d','#435b49','#567556','#637f5d']:['#4c383e','#634047','#814951','#8d4d55'])[tier];
+        head.style.color=rate<0?'#f3e5e7':'#efe9dc';
         head.title=(descending?'상위 ':'하위 ')+(i+1)+'위 · 기존 미국맵 대표 ETF 등락률 기준 상대 순위';g.append(head);
         const tiles=(r?.stocks||[]).filter(st=>validNumber(st.rate)).slice().sort((a,b)=>(descending?b.rate-a.rate:a.rate-b.rate)||a.symbol.localeCompare(b.symbol)).slice(0,3);
         for(let j=0;j<3;j++){
