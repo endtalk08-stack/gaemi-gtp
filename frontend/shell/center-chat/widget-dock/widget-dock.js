@@ -37,7 +37,7 @@
   // The US industry broadcast embeds the same market cards, not copies
   // or a second data subscription. Standalone selections/placements remain
   // untouched so they can return when the market or widget is changed.
-  const INDUSTRY_MARKET_IDS = Object.freeze(['nasdaq-futures', 'wti', 'gold', 'dollar-index', 'us-2y', 'us-10y', 'night-futures', 'btc-usd']);
+  const INDUSTRY_MARKET_IDS = Object.freeze(['qqq', 'wti', 'gold', 'dollar-index', 'us-2y', 'us-10y', 'night-futures', 'btc-usd']);
   let industryMarketHost = null, industryMarketQueued = false;
   function embeddedIndustryMarketHost() {
     return industryMarketHost?.isConnected && !industryMarketHost.hidden &&
@@ -72,6 +72,8 @@
     try {
       const value = JSON.parse(localStorage.getItem(placementKey()) || '{}');
       if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+      // Migrate the briefly added duplicate to the original QQQ placement.
+      if (!onNewsPage() && !onEditorialPage() && !Object.hasOwn(value,'qqq') && Object.hasOwn(value,'nasdaq-futures')) value.qqq=value['nasdaq-futures'];
       return Object.fromEntries(Object.entries(value).filter(([id, where]) =>
         catalog()[id] && ['left', 'center', 'right'].includes(where)));
     } catch (_) { return {}; }
@@ -619,7 +621,7 @@
       }
     }
     return sourceIds
-      .map(id => (id === 'why-up' || id === 'kospi') ? 'qqq' : id)
+      .map(id => (id === 'why-up' || id === 'kospi' || id === 'nasdaq-futures') ? 'qqq' : id)
       .filter((id, index, list) => id !== 'chart' && catalog()[id] && list.indexOf(id) === index);
   }
   function saveState() {
@@ -750,7 +752,7 @@
 
   function updateQqqCard() {
     const card = cards.get('qqq');
-    if (!card) return;
+    if (!card || card.hasAttribute('data-nasdaq-futures-widget')) return;
     const priceNode = card.querySelector('[data-kospi-price]');
     const changeNode = card.querySelector('[data-kospi-change]');
     const chartNode = card.querySelector('.central-widget-card__sparkline');
@@ -1164,14 +1166,14 @@
           </div>
         </article>`;
       }
-      if (id === 'nasdaq-futures') {
-        return `<article class="central-widget-card central-widget-card--kospi central-widget-card--qqq-muted" data-central-widget-id="nasdaq-futures" aria-label="나스닥100 USDT 무기한 선물">
-          <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="nasdaq-futures" onclick="window.GaemiGTPWidgetDock.remove('nasdaq-futures')" aria-label="나스닥 선물 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
+      if (id === 'qqq') {
+        return `<article class="central-widget-card central-widget-card--kospi central-widget-card--qqq-muted" data-central-widget-id="qqq" data-nasdaq-futures-widget aria-label="나스닥100 USDT 무기한 선물">
+          <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="qqq" onclick="window.GaemiGTPWidgetDock.remove('qqq')" aria-label="나스닥 선물 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
           <div class="central-widget-card__kospi-title"><span>나스닥 선물</span></div>
-          <div class="central-widget-card__kospi-body"><div class="central-widget-card__kospi-copy"><div class="central-widget-card__kospi-row central-widget-card__kospi-market"><strong data-nasdaq-futures-price>—</strong><span class="central-widget-card__kospi-change" data-nasdaq-futures-change>—</span></div></div></div>
+          <div class="central-widget-card__kospi-body"><div class="central-widget-card__kospi-copy"><div class="central-widget-card__kospi-row central-widget-card__kospi-market"><strong data-kospi-price data-nasdaq-futures-price>—</strong><span class="central-widget-card__kospi-change" data-kospi-change data-nasdaq-futures-change>—</span></div></div></div>
         </article>`;
       }
-      if (id === 'qqq' || id === 'spy' || id === 'dia' || id === 'gold' || id === 'usdkrw') {
+      if (id === 'spy' || id === 'dia' || id === 'gold' || id === 'usdkrw') {
         const isQuoteWidget = id === 'gold' || id === 'usdkrw';
         const isEtf = id !== 'qqq';
         const symbol = id === 'gold' ? '금' : id === 'usdkrw' ? '달러/원' : id.toUpperCase();
