@@ -15,6 +15,7 @@
     ['지주회사','165','vertical',[['402340','SK스퀘어','SK|스퀘어'],['034730','SK'],['003550','LG']]]
   ];
   const finite = n => typeof n === 'number' && Number.isFinite(n);
+  const shortSector = name => ({'AI·소프트웨어':'AI·SW','로봇·자동화':'로봇','자동차·모빌리티':'자동차','전력·전기설비':'전력설비','데이터센터 인프라':'데이터센터','전자부품·디스플레이':'전자부품','지주회사':'지주사','조선·해양':'조선','방위산업':'방산','커뮤니케이션':'통신·미디어','경기소비재':'경기소비','필수소비재':'필수소비'}[name]||name);
   const fmt = (n, unit='%') => finite(n) ? (n>0?'+':'')+n.toFixed(2)+unit : '—';
   const el = (tag, cls, text) => {const e=document.createElement(tag); e.className=cls; if(text!==undefined)e.textContent=text;return e;};
   const colors = {up:['#4b3031','#633b3e','#78494b','#925b5e'],down:['#303b4a','#38485f','#425571','#4c6182']};
@@ -41,8 +42,8 @@
     const s=el('div','krbd-side');
     rows.forEach(r=>{
       const g=el('section','krbd-side-group'), h=el('header','krbd-side-head');
-      h.textContent=r.name+' '+fmt(r.change_pct);
-      h.title=r.market_name;color(h,r.change_pct,true);g.append(h);
+      h.textContent=shortSector(r.name)+' '+fmt(r.change_pct);
+      h.title=r.name+' · '+r.market_name;color(h,r.change_pct,true);g.append(h);
       const stocks=el('div','krbd-side-stocks');
       for(let k=0;k<3;k++){
         const st=r.stocks[k];const t=tile(st?.name||'—',st?.change_pct);
@@ -56,8 +57,8 @@
     const row=el('div','krbd-group-row');
     row.style.gridTemplateColumns=groups.map(g=>'minmax(0,'+g[1]+'fr)').join(' ');
     for(const [name,,layout,stocks] of groups){
-      const g=el('section','krbd-group'),h=el('header','krbd-group-head',name),grid=el('div','krbd-stock-grid');
-      grid.dataset.shape=layout;
+      const g=el('section','krbd-group'),h=el('header','krbd-group-head',shortSector(name)),grid=el('div','krbd-stock-grid');
+      h.title=name;grid.dataset.shape=layout;
       for(const [id,label,split] of stocks)grid.append(tile(label,quotes[id]?.change_pct,split,id));
       g.append(h,grid);row.append(g);
     }return row;
