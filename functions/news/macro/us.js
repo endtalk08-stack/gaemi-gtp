@@ -398,7 +398,7 @@ export async function macroFeed({ env }, original = false, withKrPopular = false
     const item = cleanItem(raw, names, true);
     // Only the new feed may use the existing widget's company-movement category.
     if (!item) return null;
-    const body = text(raw.body || raw.summary, 900);
+    const body = text(raw.body || raw.summary, 6000);
     const company_profiles = Object.fromEntries(item.tickers.flatMap(symbol => {
       const intro = text(raw.company_profiles?.[symbol], 160);
       return intro ? [[symbol, intro]] : [];
