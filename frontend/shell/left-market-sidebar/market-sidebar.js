@@ -897,8 +897,10 @@
         }
         const label = document.createElement('span');
         label.className = 'industry-map-sector-name';
-        label.textContent = String(sector.name || '업종');
-        label.title = label.textContent;
+        const fullName=String(sector.name||'업종');
+        const shortNames={'커뮤니케이션':'통신·미디어','경기소비재':'경기소비','필수소비재':'필수소비'};
+        label.textContent = shortNames[fullName]||fullName;
+        label.title = fullName;
         if (broadcastBoard) {
           // Sector/stock distinction stays readable; ETF returns are already
           // displayed in the two ranked side panels with their own baseline.
@@ -1006,6 +1008,8 @@
         sectors.forEach(row => { row.value = Math.max(row.total, grand * TREEMAP_SECTOR_FLOOR); });
         sectors.sort((a, b) => b.value - a.value);
         list.classList.add('industry-map-treemap');
+        const compactMap=keepBroadcastMap&&width<TREEMAP_MIN_WIDTH;
+        list.classList.toggle('industry-map-compact-treemap',compactMap);
         list.style.setProperty('height', height + 'px', 'important');
         // Pack the same map as before fullscreen fitting, then compress Y only.
         // Packing against the fitted height changes which sector and company is above another.
@@ -1045,7 +1049,7 @@
             : height === referenceHeight ? TREEMAP_HEAD
               : Math.min(TREEMAP_HEAD, Math.max(0, Math.floor(blockH * 0.45)));
           if (head !== TREEMAP_HEAD) row.style.setProperty('--industry-treemap-head', head + 'px');
-          if(board){
+          if(board||compactMap){
             const name=heading.querySelector('.industry-map-sector-name')?.textContent||'';
             const change=heading.querySelector('.industry-map-sector-change')?.textContent||'';
             const widthFit=(blockW-(width<TREEMAP_MIN_WIDTH?4:14))/Math.max(1,treemapTextEm(name)+treemapTextEm(change));
@@ -1084,19 +1088,25 @@
                   }
                 }
               }
-              if (board) {
+              if (board||compactMap) {
                 const nameSpan=tile.querySelector('.industry-map-stock-name');
                 const ticker=canonicalMarkTicker(cell.item.stock.symbol);
                 if(ticker==='COIN'&&nameSpan)nameSpan.textContent='코인베이스';
                 const text=nameSpan?.textContent||displayName;
-                const space=Math.max(0,w-8),height=Math.max(0,h-5);
+                const space=Math.max(0,w-(compactMap?2:8)),height=Math.max(0,h-(compactMap?2:5));
                 // Fit the two lines independently: a long name must not shrink its return.
                 const pctSize=changeText?Math.floor(Math.min(40,height*.50,space/Math.max(1,treemapTextEm(changeText)))):0;
                 const nameSize=Math.floor(Math.min(40,height*.43,space/Math.max(1,treemapTextEm(text))));
-                if(nameSize>=8&&(!changeText||pctSize>=8)){
+                const minSize=compactMap?6:8;
+                if(nameSize>=minSize&&(!changeText||pctSize>=minSize)){
                   tile.style.setProperty('--industry-treemap-font',nameSize+'px');
                   tile.style.setProperty('--industry-treemap-rate-font',pctSize+'px');
                   label={mode:'full',size:nameSize};
+                }else if(compactMap&&changeText&&pctSize>=minSize){
+                  const rateSize=Math.floor(Math.min(40,height*.85,space/Math.max(1,treemapTextEm(changeText))));
+                  tile.classList.add('industry-map-stock-rate-only');
+                  tile.style.setProperty('--industry-treemap-rate-font',rateSize+'px');
+                  label={mode:'full',size:rateSize};
                 }
               }
               if (label.mode === 'full') {
@@ -1115,7 +1125,7 @@
       industryTreemapSizeKey = treemapSizeKey(size);
       bindIndustryTreemapResize(list);
       if (renderTreemap()) return;
-      list.classList?.remove?.('industry-map-treemap');
+      list.classList?.remove?.('industry-map-treemap','industry-map-compact-treemap');
       list.style?.removeProperty?.('height');
       displayRows.forEach(({ sector, stocks: ranked }, index) => {
         const sectorPct = sectorPctFor(sector);
