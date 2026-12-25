@@ -53,22 +53,6 @@
 
 /* 뉴스 페이지(/) 첫 화면: 검색창 아래 추천 질문 3줄은 안 보이게(민재 2026-12-19). 방송 페이지는 그대로. */
 .gaemi-news-page .gaemi-home-prompts { display: none !important; }
-/* 그 자리에 최신 기사 5개(민재 2026-12-21, latest-news.js). 방송 추천 질문과 같은 모양, 한 줄(넘치면 …), 움직이는 등장 효과는 없음. */
-.gaemi-news-page .gaemi-home-prompts.is-latest-news:not([hidden]) { display: grid !important; }
-/* 최신 기사 5줄은 검색창 아래 빈 공간에 떠 있게(자리를 차지하지 않음): 검색창이 5줄이 없을 때처럼 화면 세로 가운데에 온다(민재 2026-12-21).
-   전엔 제목+검색창+5줄 묶음 전체가 가운데라 검색창이 5줄 높이의 절반만큼 위로 밀렸다. */
-.gaemi-news-page .gaemi-home-center { position: relative; }
-/* 간격은 예전(자리 차지할 때)과 똑같이 검색창 바로 아래 18px(휴대폰 14px). .gaemi-home-center 아래 여백(4vh, 휴대폰 2vh)은 빼고 잰다(민재 2026-12-21). */
-.gaemi-news-page .gaemi-home-prompts.is-latest-news { position: absolute; left: 0; right: 0; top: calc(100% - 4vh + 18px); }
-/* 휴대폰: 한 줄 높이를 40px → 34px로 줄여 키 작은 화면(세로 약 660px)에서도 5줄째가 화면 아래에 잘리지 않게(민재 2026-12-21). */
-@media (max-width: 640px) {
-  .gaemi-news-page .gaemi-home-prompts.is-latest-news { top: calc(100% - 2vh + 14px); }
-  .gaemi-news-page .gaemi-home-prompts.is-latest-news button { min-height: 34px; padding-top: 6px; padding-bottom: 6px; }
-}
-.gaemi-news-page .gaemi-home-prompts.is-latest-news button {
-  animation: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-}
-
 
 /* 뉴스 페이지(/) Plugin 탭: 위젯 칸이 화면보다 길어지면 그 칸이 스크롤되게(민재 2026-12-19).
    지금은 위젯 칸이 줄지 않아 아래가 잘렸다. 거래대금·관심종목 같은 위젯이 늘어도 위젯 칸 안에서 내려 본다.
