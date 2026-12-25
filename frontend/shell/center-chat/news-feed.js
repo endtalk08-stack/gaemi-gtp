@@ -61,14 +61,8 @@
       const brand = document.createElement('button');
       brand.type = 'button';
       brand.className = 'gaemi-center-brand';
-      const mascot = document.createElement('img');
-      mascot.className = 'gaemi-center-brand-mascot';
-      mascot.src = 'character/talk/mouth_closed.webp';
-      mascot.alt = '';
-      mascot.width = 24;
-      mascot.height = 24;
-      brand.append(mascot, document.createTextNode('FM NEWS'));
-      brand.setAttribute('aria-label', '개미 FM NEWS 첫 화면');
+      brand.textContent = 'FM NEWS';
+      brand.setAttribute('aria-label', 'FM NEWS 첫 화면');
       brand.addEventListener('click', showChat);
       nav.classList.add('is-fm-brand');
       nav.replaceChildren(brand);
