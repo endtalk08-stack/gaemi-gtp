@@ -2061,44 +2061,24 @@ test('news page (/) search box has no "뉴스를 검색하세요" hint; /broadca
   }
 });
 
-test('news page (/) shows the broadcast keyword captions of the 5 latest articles under the search box in the old prompt rows; /broadcast keeps its 3 prompts (민재 2026-12-21)', async () => {
-  const rows = [1, 2, 3, 4, 5, 6].map(n => ({ id: 'n' + n, display_body: '긴 기사 본문 ' + n, caption: '키워드 ' + n }));
-  rows.splice(2, 0, { id: 'dup', display_body: '다른 본문', caption: '키워드 2' }, { id: 'nocaption', display_body: '자막 없는 기사', caption: '' });
-  for (const [url, expected] of [
-    ['https://example.test/', ['키워드 1', '키워드 2', '키워드 3', '키워드 4', '키워드 5']],
-    ['https://example.test/broadcast', ['오늘 미국 상승 테마 뭐야?', '전일 대비 거래량 폭증한 미국 종목 알려줘', '52주 신고가 신저가 종목 알려줘']]]) {
-    const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
+test('news home has no latest-article rows; broadcast prompts and existing news entry remain', () => {
+  const html = readFileSync('frontend/index.html', 'utf8');
+  const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
+  assert.doesNotMatch(html, /<script[^>]+latest-news\.js/);
+  assert.match(css, /\.gaemi-news-page \.gaemi-home-prompts \{ display: none !important; \}/);
+  assert.doesNotMatch(css, /\.gaemi-home-prompts\.is-latest-news/);
+  for (const url of ['https://example.test/', 'https://example.test/broadcast']) {
+    const dom = new JSDOM(html, { url, runScripts: 'outside-only' });
     const w = dom.window;
-    let loads = 0;
-    w.GaemiGTPNewsData = { getItems: () => rows };
-    w.GaemiGTPNewsWidget = { captionOf: item => item.caption };
-    w.GaemiGTPUsMacroNews = { load: () => { loads += 1; return Promise.resolve([]); } };
-    const opened = [];
-    w.GaemiGTPApp = { showAllNews: () => opened.push('all') };
     w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
-    w.eval(readFileSync('frontend/shell/center-chat/latest-news.js', 'utf8'));
-    if (w.document.readyState === 'loading') await new Promise(r => w.document.addEventListener('DOMContentLoaded', r, { once: true }));
-    await new Promise(r => setTimeout(r, 0));
-    const box = w.document.querySelector('#mainHeroView .gaemi-home-prompts');
-    assert.deepEqual([...box.querySelectorAll('button')].map(b => b.textContent), expected, url);
-    if (url.endsWith('/')) {
-      assert.ok(box.classList.contains('is-latest-news'));
-      box.querySelector('button').click();
-      assert.deepEqual(opened, ['all']);
-      assert.equal(loads, 1);
-    } else {
-      assert.equal(box.classList.contains('is-latest-news'), false);
-      assert.equal(loads, 0);
+    w.eval(readFileSync('frontend/shell/center-chat/news-feed.js', 'utf8'));
+    assert.equal(w.document.querySelectorAll('.gaemi-latest-news').length, 0);
+    assert.ok(w.document.getElementById('heroStockInput'));
+    if (url.endsWith('/broadcast')) {
+      assert.deepEqual([...w.document.querySelectorAll('#mainHeroView .gaemi-home-prompts button')].map(b=>b.textContent), ['오늘 미국 상승 테마 뭐야?', '전일 대비 거래량 폭증한 미국 종목 알려줘', '52주 신고가 신저가 종목 알려줘']);
     }
     dom.window.close();
   }
-  const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
-  assert.match(css, /\.gaemi-news-page \.gaemi-home-prompts\.is-latest-news:not\(\[hidden\]\) \{ display: grid !important; \}/);
-  // The 5 lines float under the search box, so the search box stays at the vertical center (민재 2026-12-21).
-  assert.match(css, /\.gaemi-news-page \.gaemi-home-center \{ position: relative; \}/);
-  assert.match(css, /\.gaemi-news-page \.gaemi-home-prompts\.is-latest-news \{ position: absolute; left: 0; right: 0; top: calc\(100% - 4vh \+ 18px\); \}/);
-  // The lines are the broadcast's own caption function, not a copy of it.
-  assert.match(readFileSync('frontend/widgets/news/news-widget.js', 'utf8'), /captionOf: broadcastCaption,/);
 });
 
 
