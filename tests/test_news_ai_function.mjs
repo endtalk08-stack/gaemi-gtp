@@ -384,6 +384,9 @@ test('Alpaca feed is isolated and opt-in, ignores disabled, expired and duplicat
   const now = new Date().toISOString();
   const existing={id:'aaaaaaaaaaaaaaaa',source:'개미지티피',category:'제품',title:'기존 뉴스',published_at:now,tickers:['AAPL'],url:''};
   const article={id:'bbbbbbbbbbbbbbbb',source:'개미지티피',category:'움직임',title:'테스트용 사건',summary:'테스트 문장입니다.\n\n실제 기사가 아닙니다.',body:'테스트 문장입니다.\n\n실제 기사가 아닙니다.',article_format:'ai_body',company_profiles:{TSLA:'전기차를 만드는 회사입니다.',OTHER:'관련 없는 소개입니다.'},keyword:'가상 합병 협상 종료',issues:['가상 합병 협상 종료'],published_at:now,ai_analyzed_at:new Date(Date.now()-60000).toISOString(),tickers:['TSLA'],url:'https://example.invalid/private'};
+  // The Alpaca-only response must not clip multi-paragraph summaries at the old 900-char cap.
+  article.body=article.summary=Array.from({length:4},(_,i)=>('검증용 본문 '+(i+1)+' 문장입니다. ').repeat(24).trim()).join('\n\n');
+  assert.ok(article.body.length>900);
   const requested=[];
   const env=(enabled,approved,broken=false)=>({
     ALPACA_PUBLIC_NEWS_ENABLED:enabled,DATA_R2:{get:async key=>{
