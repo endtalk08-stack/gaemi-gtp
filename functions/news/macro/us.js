@@ -367,7 +367,7 @@ async function enabledAlpacaItems(env) {
 // Reuters has one approved whole-provider feed with a separately recorded article-source timestamp.
 async function enabledReutersItems(env) {
   try {
-    const object = await env.DATA_R2.get('news/stocks/us/REUTERSOWN.json');
+    const object = await env.DATA_R2.get('news/stocks/us/REUTERSWEEKEND.json');
     if (!object) return [];
     const data = await object.json();
     if (data?.ok !== true || data.publication_enabled !== true || data.provider !== 'Reuters' || !Array.isArray(data.items)) return [];

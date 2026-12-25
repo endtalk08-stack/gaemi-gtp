@@ -11,7 +11,7 @@ from backend.us_stock_news_scope import canonical_news_symbol
 
 DB = p.ROOT / "reuters.sqlite3"
 QUOTA_DB = p.ROOT / "pilot.sqlite3"
-KEY = "news/stocks/us/REUTERSOWN.json"
+KEY = "news/stocks/us/REUTERSWEEKEND.json"
 MARKET = {"지수","가상자산","지표","금리","정책","국제","원자재"}
 STOCK = {"일정","투자의견","실적","수급","계약","제품","재무","인수합병","경영","법률"}
 MAINS = {"시장","종목","업종","테마"}

@@ -532,7 +532,7 @@ test('Reuters whole feed: cryptocurrency with no ticker and approved market arti
   const now=new Date().toISOString();
   const content='비트코인 시장에 대한 구체적인 기사. '.repeat(110);
   const row={id:'4444444444444444',source:'개미지티피',provider:'Reuters',main_category:'시장',category:'가상자산',article_format:'ai_body',title:'비트코인 시장',body:content,summary:content,keyword:'비트코인 반등',issues:['비트코인 반등'],markets:['비트코인'],tickers:[],published_at:now,ai_analyzed_at:now,source_published_at:new Date(Date.now()-26*3600000).toISOString(),url:'https://kr.tradingview.com/news/reuters.com,2026:newsml_ABC:0/'};
-  const env={DATA_R2:{get:async key=> key==='news/stocks/us/MACROFEED.json'?{json:async()=>({ok:true,items:[]})}:key==='news/stocks/us/REUTERSOWN.json'?{json:async()=>({ok:true,publication_enabled:true,provider:'Reuters',items:[row,{...row,id:'5555555555555555',body:''}]})}:null}};
+  const env={DATA_R2:{get:async key=> key==='news/stocks/us/MACROFEED.json'?{json:async()=>({ok:true,items:[]})}:key==='news/stocks/us/REUTERSWEEKEND.json'?{json:async()=>({ok:true,publication_enabled:true,provider:'Reuters',items:[row,{...row,id:'5555555555555555',body:''}]})}:null}};
   const data=await (await macro({env})).json();
   assert.equal(data.items.length,1);
   assert.equal(data.items[0].category,'가상자산');
