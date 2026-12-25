@@ -153,12 +153,9 @@
 .gaemi-news-page #chatArea .fm-news-article .fm-news-related-first { display:flex; align-items:baseline; gap:9px; min-width:0; }
 .gaemi-news-page #chatArea .fm-news-article .fm-news-target-name { color:var(--gtp-text); font-weight:650; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
 .gaemi-news-page #chatArea .fm-news-article .fm-news-target-ticker { color:var(--gtp-muted); flex-shrink:0; white-space:nowrap; }
-.gaemi-news-page #chatArea .fm-news-article .fm-news-tags { display:flex; align-items:baseline; justify-content:space-between; gap:8px 12px; flex-wrap:wrap; margin-top:0; color:var(--gtp-muted); font-size:16px; min-width:0; }
-.gaemi-news-page #chatArea .fm-news-article .fm-news-tag-group { display:flex; flex-wrap:wrap; gap:4px 12px; min-width:0; max-width:100%; }
-.gaemi-news-page #chatArea .fm-news-article .fm-news-sector-tags { justify-content:flex-start; margin-inline-end:auto; }
-.gaemi-news-page #chatArea .fm-news-article .fm-news-theme-tags { justify-content:flex-end; text-align:right; margin-inline-start:auto; }
+.gaemi-news-page #chatArea .fm-news-article .fm-news-tags { display:flex; align-items:baseline; justify-content:flex-start; gap:8px 12px; flex-wrap:wrap; margin-top:0; color:var(--gtp-muted); font-size:16px; min-width:0; }
+.gaemi-news-page #chatArea .fm-news-article .fm-news-tag-group { display:contents; }
 .gaemi-news-page #chatArea .fm-news-article .fm-news-tag-group .fm-news-link { overflow-wrap:anywhere; max-width:100%; }
-.gaemi-news-page #chatArea .fm-news-article .fm-news-theme-tags .fm-news-link { text-align:right; }
 .gaemi-news-page #chatArea .fm-news-article .fm-news-interest { display:grid; place-items:center; width:34px; height:34px; flex:0 0 34px; border:0; border-radius:50%; background:var(--gtp-surface-2); color:var(--gtp-muted); cursor:pointer; }
 .gaemi-news-page #chatArea .fm-news-article .fm-news-interest:hover { color:var(--gtp-text); }
 .gaemi-news-page #chatArea .fm-news-article .fm-news-interest[aria-pressed="true"] { color:#b89b55; }

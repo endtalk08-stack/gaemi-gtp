@@ -613,6 +613,6 @@ test('FM NEWS approved article layout uses existing metadata, actions, search an
   const css=read('shell/center-chat/news-feed.css');
   assert.match(css,/\.fm-news-article-feed \{ width:100%; max-width:680px/);
   assert.match(css,/\.fm-news-related \{[^}]*border:0; background:transparent/);
-  assert.match(css,/\.fm-news-sector-tags \{[^}]*justify-content:flex-start/);
-  assert.match(css,/\.fm-news-theme-tags \{[^}]*justify-content:flex-end; text-align:right/);
+  assert.match(css,/\.fm-news-tags \{[^}]*justify-content:flex-start/);
+  assert.match(css,/\.fm-news-tag-group \{ display:contents; \}/);
 });
