@@ -64,9 +64,10 @@
       // Korean only (it is read aloud); the original is reached through the 기사 원문 link.
       body,
       ...((['bitcoin_two_sentence_summary', 'reuters_two_sentence_summary'].includes(row.article_format) || krPopular || themeClose) ? { body: String(row.body || row.title || '').trim(), body_only: true, ai_analyzed_at: String(row.ai_analyzed_at || ''), article_format: row.article_format, provider: row.provider } : {}),
-      ...(aiBody ? { ai: { alpaca: true }, company_profiles: row.company_profiles || {},
+      ...(aiBody ? { ai: { alpaca: true, ...(row.provider === 'Reuters' ? {reuters:true} : {}) }, company_profiles: row.company_profiles || {},
         ai_analyzed_at: String(row.ai_analyzed_at || '') } : {}),
       source: row.source, published_at: row.published_at,
+      ...(row.provider === 'Reuters' ? {provider: 'Reuters', main_category: row.main_category, source_published_at: row.source_published_at} : {}),
       ...(['indicator_release_pair','indicator_schedule_pair'].includes(row.article_format) ? {article_format:row.article_format} : {}),
       ...(typeof row.indicator_intro === 'string' && row.indicator_intro.trim() ? {indicator_intro:row.indicator_intro} : {}),
       ...(row.article_format === 'us_popular_close' ? {source_articles: row.source_articles || [], related_members: row.related_members || []} : {}),

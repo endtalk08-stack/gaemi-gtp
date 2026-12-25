@@ -42,7 +42,7 @@
   const OWN_MAIN = ['ETF'];   // ETF + 비트코인 news: 대분류 업종 (no 소분류)
   // FinancialJuice wire news is 대분류 속보 only, whatever label it carries (owner 2026-12-06).
   const isThemeClose = item => item?.article_format === 'us_theme_close';
-  const mainOf = item => isThemeClose(item) ? '테마' : item?.editorial_manual && ['속보','시장','업종','테마','종목'].includes(item.category)
+  const mainOf = item => item?.ai?.reuters && ['시장','종목','업종','테마'].includes(item.main_category) ? item.main_category : isThemeClose(item) ? '테마' : item?.editorial_manual && ['속보','시장','업종','테마','종목'].includes(item.category)
     ? item.category : (item && item.source === 'FinancialJuice') ? '속보' : OWN_MAIN.includes(subOf(item)) ? '업종' : (subOf(item) === '시장' || SUBS['시장'].includes(subOf(item))) ? '시장' : '종목';
   // The 시장 / 업종 / 종목 tab that also lists a 외신 row ('' when it has no rule label).
   const wireMainOf = item => {
@@ -524,7 +524,7 @@
   // 섹터·테마 tabs list only news the site writes for them (owner 2026-12-17): our own 업종 news
   // (ETF category). Stock news (analyst, earnings, Alpaca), wire and other outside articles keep
   // their sector/theme labels but stay in their own tabs, so one article never shows in both.
-  const ownSectorThemeNews = item => !isForeign(item) && (mainOf(item) === '업종' || isThemeClose(item));
+  const ownSectorThemeNews = item => !isForeign(item) && (mainOf(item) === '업종' || isThemeClose(item) || (item?.ai?.reuters && mainOf(item) === '테마'));
   function taxonomyLabels(item, field) {
     return Array.isArray(item?.[field])
       ? [...new Set(item[field].filter(x => typeof x === 'string').map(x => x.trim()).filter(Boolean))]
@@ -563,12 +563,13 @@
     const main = isWire(item) ? wireMainOf(item) : mainOf(item);
     const field = taxonomyField(tab);
     if (field) {
+      if (item?.ai?.reuters && main !== tab) return false;
       if (isThemeClose(item) && tab !== '테마') return false;
       if (!ownSectorThemeNews(item)) return false;
       const labels = taxonomyLabels(item, field);
       if (label) return labels.includes(label);
       // Keep existing ETF/industry news in the sector view even without new metadata.
-      return labels.length > 0 || (tab === '업종' && main === '업종');
+      return labels.length > 0 || (tab === '업종' && main === '업종') || (item?.ai?.reuters && main === tab);
     }
     return main === tab && (!part || subOf(item) === part);
   }
@@ -685,11 +686,11 @@
       .replace(/\s+/g, ' ').trim();
     const copy = bodyOnly ? (detail || title) : [title, detail && detail !== title ? detail : ''].filter(Boolean).join('. ');
     const intro = ['지표','일정'].includes(item?.category) && item.source === '개미지티피' ? String(item.indicator_intro || '').trim() : '';
-    return [copy,intro && !copy.includes(intro) ? intro : ''].filter(Boolean).join(' ').slice(0, 1200).trim();
+    return [copy,intro && !copy.includes(intro) ? intro : ''].filter(Boolean).join(' ').slice(0, item?.ai?.reuters ? 6000 : 1200).trim();
   }
   function broadcastCategory(item) {
     if (isWire(item)) return '속보';
-    if (isThemeClose(item)) return '업종';
+    if (isThemeClose(item) || (item?.ai?.reuters && mainOf(item)==='테마')) return '업종';
     const category = mainOf(item);
     return BROADCAST_CATEGORIES.includes(category) ? category : '종목';
   }
@@ -1319,8 +1320,23 @@
     업종: '업종 뉴스입니다.',
     종목: '종목 뉴스입니다.'
   };
+  // Keep the existing TTS request size; long Reuters bodies are read in order, not truncated.
   async function speakBroadcastItem(item, session, breaking) {
-    const text = broadcastText(item);
+    let remaining = broadcastText(item);
+    if (!item?.ai?.reuters || remaining.length <= 1100) return speakBroadcastPart(item,session,breaking,remaining,false);
+    let continuation = false;
+    while (remaining && broadcast.running && broadcast.session === session) {
+      let end = Math.min(remaining.length,1100);
+      if (end < remaining.length) {
+        const boundary = Math.max(remaining.lastIndexOf('. ',end-1),remaining.lastIndexOf('? ',end-1),remaining.lastIndexOf('! ',end-1));
+        if (boundary > 550) end=boundary+1;
+        else { const space=remaining.lastIndexOf(' ',end-1); if(space>550) end=space; }
+      }
+      await speakBroadcastPart(item,session,breaking && !continuation,remaining.slice(0,end).trim(),continuation);
+      remaining=remaining.slice(end).trim(); continuation=true;
+    }
+  }
+  async function speakBroadcastPart(item, session, breaking, text, continuation) {
     if (!text) return;
     const category = broadcastCategory(item);
     const now = Date.now();
@@ -1329,7 +1345,7 @@
       && now - broadcast.lastSpokenAt >= reintroGap;
     const categoryChanged = broadcast.lastSpokenCategory !== category;
     const intro = BROADCAST_CATEGORY_INTROS[category];
-    const spokenText = breaking ? `속보입니다. ${text}`
+    const spokenText = continuation ? text : breaking ? `속보입니다. ${text}`
       : intro && (categoryChanged || silentLongEnough) ? `${intro} ${text}` : text;
     const controller = new AbortController();
     broadcast.abortController = controller;
