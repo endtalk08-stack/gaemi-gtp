@@ -1092,3 +1092,18 @@
 .industry-sector-us-board #marketIndustryMap .industry-map-stock.is-down.heat-low{--industry-tile-bg:#4c383e}
 .industry-sector-us-board #marketIndustryMap .industry-map-stock.is-down.heat-mid{--industry-tile-bg:#814951}
 .industry-sector-us-board #marketIndustryMap .industry-map-stock.is-down.heat-high{--industry-tile-bg:#9a555c}
+
+/* Narrow US broadcast uses the list fallback (including news-cell wrappers).
+   Both surfaces must use the exact desktop US palette, not the legacy mustard/navy.
+   Keep the news line transparent and avoid legacy hue flashes. KR and PC are unchanged. */
+@media(max-width:1023px){
+ .industry-sector-us-board #marketIndustryMap :is(.industry-map-stock,.industry-map-stock-cell-with-issue){background-color:var(--industry-tile-bg)!important}
+ .industry-sector-us-board #marketIndustryMap :is(.industry-map-stock,.industry-map-stock-cell-with-issue).is-up.heat-low{--industry-tile-bg:#35473d}
+ .industry-sector-us-board #marketIndustryMap :is(.industry-map-stock,.industry-map-stock-cell-with-issue).is-up.heat-mid{--industry-tile-bg:#567556}
+ .industry-sector-us-board #marketIndustryMap :is(.industry-map-stock,.industry-map-stock-cell-with-issue).is-up.heat-high{--industry-tile-bg:#6e8e65}
+ .industry-sector-us-board #marketIndustryMap :is(.industry-map-stock,.industry-map-stock-cell-with-issue).is-down.heat-low{--industry-tile-bg:#4c383e}
+ .industry-sector-us-board #marketIndustryMap :is(.industry-map-stock,.industry-map-stock-cell-with-issue).is-down.heat-mid{--industry-tile-bg:#814951}
+ .industry-sector-us-board #marketIndustryMap :is(.industry-map-stock,.industry-map-stock-cell-with-issue).is-down.heat-high{--industry-tile-bg:#9a555c}
+ .industry-sector-us-board #marketIndustryMap :is(.industry-map-stock,.industry-map-stock-cell-with-issue).is-flat{--industry-tile-bg:#202228}
+ .industry-sector-us-board #marketIndustryMap .industry-map-stock-cell-with-issue > .industry-map-stock{background-color:transparent!important}
+}

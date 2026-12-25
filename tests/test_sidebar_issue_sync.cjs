@@ -1557,3 +1557,16 @@ test('US broadcast center sector headings reserve domestic proportions and show 
   assert.equal(stock.querySelector('.industry-map-stock-change').textContent,'+9.01%');
   assert.ok(!app.calls.slice(before).some(call=>call.url.startsWith('/market/us-industry-etf-quotes')));
 });
+
+test('US narrow broadcast plain and news-wrapper tiles share desktop colors', () => {
+  const css=fs.readFileSync('frontend/widgets/industry/industry-widget.css','utf8');
+  const start=css.lastIndexOf('@media(max-width:1023px)');
+  const rules=css.slice(start);
+  const prefix='.industry-sector-us-board #marketIndustryMap :is(.industry-map-stock,.industry-map-stock-cell-with-issue)';
+  for(const [klass,color] of [
+    ['is-up.heat-low','#35473d'],['is-up.heat-mid','#567556'],['is-up.heat-high','#6e8e65'],
+    ['is-down.heat-low','#4c383e'],['is-down.heat-mid','#814951'],['is-down.heat-high','#9a555c'],['is-flat','#202228']
+  ])assert.ok(rules.includes(prefix+'.'+klass+'{--industry-tile-bg:'+color+'}'), klass);
+  assert.ok(rules.includes('> .industry-map-stock{background-color:transparent!important}'));
+  assert.ok(!rules.includes('.krbd-'), 'domestic unchanged');
+});
