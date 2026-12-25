@@ -714,6 +714,12 @@ test('optional US board aligns the market band and two map halves to equal third
   assert.equal(it.style.top,'0px');assert.equal(semi.style.top,'349px');
   assert.equal(parseInt(it.style.height)+3,349);assert.equal(parseInt(semi.style.height),349);
   assert.equal(blocks.length,10);assert.equal(treemapTiles(app).length,48);
+  host.classList.add('industry-sector-us-board-separate');
+  app.window.GaemiGTPMarketSidebar.setBroadcastIndustryHeight(2000);
+  assert.equal(host.style['--us-board-row-height'],'524px');
+  assert.equal(app.industryMap.style.height,'1048px','two-row board uses entire available height');
+  app.window.GaemiGTPMarketSidebar.setBroadcastIndustryHeight(800);
+  assert.equal(app.industryMap.style.height,'800px');
 });
 
 test('central broadcast fits all treemap sectors and reserves the caption lane on height-only resize', async () => {
