@@ -722,6 +722,25 @@ test('optional US board aligns the market band and two map halves to equal third
   assert.equal(app.industryMap.style.height,'800px');
 });
 
+test('narrow US broadcast keeps the fixed treemap and all 48 stock tiles without a more button', async () => {
+  for(const [width,viewport] of [[369,500],[620,1000],[500,1600]]){
+    const app=setup({industries:treemapIndustries()});
+    app.window.GaemiGTPPageMode='broadcast';app.window.innerWidth=viewport;app.window.innerHeight=907;
+    const pane=new Element('main');pane.getBoundingClientRect=()=>({top:0,bottom:907});
+    const host=new Element('section');host.classList.add('industry-sector-us-board');host.getBoundingClientRect=()=>({top:74,bottom:907});host.append(app.industryMap);
+    app.industryMap.clientWidth=width;app.industryMap.closest=selector=>['#centralWidgetDockBody','#mainContent'].includes(selector)?pane:null;
+    await flush();app.industryTab.click();await flush();
+    assert.equal(app.industryMap.classList.contains('industry-map-treemap'),true);
+    assert.equal(treemapBlocks(app).length,10);
+    assert.equal(treemapTiles(app).length,48);
+    assert.equal(app.industryMap.querySelector('.industry-map-mobile-semiconductor-toggle'),null);
+    const blocks=treemapBlocks(app),it=blocks.find(x=>x.dataset.industrySectorKey==='information_technology'),semi=blocks.find(x=>x.dataset.industrySectorKey==='theme_semiconductors');
+    assert.equal(it.style.top,'0px');
+    assert.equal(parseInt(semi.style.top),parseInt(app.industryMap.style.height)/2);
+    assert.equal(treemapTiles(app).filter(x=>parseFloat(x.style.width)<=0||parseFloat(x.style.height)<=0).length,0);
+  }
+});
+
 test('central broadcast fits all treemap sectors and reserves the caption lane on height-only resize', async () => {
   const app = setup({ industries: treemapIndustries() });
   const pane = { getBoundingClientRect: () => ({ top: 0, bottom: app.window.innerHeight }) };
@@ -1566,8 +1585,8 @@ test('US broadcast center sector headings reserve domestic proportions and show 
 
 test('US narrow broadcast plain and news-wrapper tiles share desktop colors', () => {
   const css=fs.readFileSync('frontend/widgets/industry/industry-widget.css','utf8');
-  const start=css.lastIndexOf('@media(max-width:1023px)');
-  const rules=css.slice(start);
+  const start=css.indexOf('@media(max-width:1023px)',css.indexOf('/* Narrow US broadcast uses the list fallback'));
+  const rules=css.slice(start,css.indexOf('/* Keep ETF rankings',start));
   const prefix='.industry-sector-us-board #marketIndustryMap :is(.industry-map-stock,.industry-map-stock-cell-with-issue)';
   for(const [klass,color] of [
     ['is-up.heat-low','#35473d'],['is-up.heat-mid','#567556'],['is-up.heat-high','#6e8e65'],

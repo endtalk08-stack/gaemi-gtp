@@ -635,16 +635,18 @@
       const width = Math.round(list.clientWidth || 0);
       // In the optional broadcast board the market strip and the two map
       // halves share the same exact row size as the three side groups.
-      if(pane && window.innerWidth>=1024 && list.parentElement?.classList?.contains('industry-sector-us-board')){
+      if(pane && width>0 && list.parentElement?.classList?.contains('industry-sector-us-board')){
         const host=list.parentElement, v=Math.min(window.innerHeight||0,window.visualViewport?.height||Infinity);
         const hb=host.getBoundingClientRect(),pb=pane.getBoundingClientRect();
         const available=Math.floor(Math.min(v,pb.bottom)-Math.max(hb.top,pb.top||0)-32);
-        if(available>=360&&width>=TREEMAP_MIN_WIDTH){
-          const rows=host.classList.contains('industry-sector-us-board-separate')?2:3;
-          const row=Math.floor(Math.min(available/rows, requestedIndustryHeight>0?Math.max(120,requestedIndustryHeight/2):Infinity));
-          host.style.setProperty('--us-board-row-height',row+'px');
-          return {width,height:row*2};
-        }
+        const rows=host.classList.contains('industry-sector-us-board-separate')?2:3;
+        // The broadcast layout is the same map even in a narrow viewport.
+        // Keep the three bands, allowing vertical scrolling on very short screens.
+        const room=Math.max(100,available/rows);
+        const manual=window.innerWidth>=1024&&requestedIndustryHeight>0?Math.max(120,requestedIndustryHeight/2):Infinity;
+        const row=Math.floor(Math.min(room,manual));
+        host.style.setProperty('--us-board-row-height',row+'px');
+        return {width,height:row*2};
       }
       const normalHeight = Math.round(width * TREEMAP_ASPECT);
       const viewport = Math.min(window.innerHeight || 0, window.visualViewport?.height || Infinity);
@@ -990,7 +992,7 @@
         const { width, height } = size;
         // Fall back to the row layout on narrow panels and phones, or when the server
         // has not sent today's market caps yet.
-        if (width < TREEMAP_MIN_WIDTH || !industryTreemapHasData) return false;
+        if (width <= 0 || (!broadcastBoard && width < TREEMAP_MIN_WIDTH) || !industryTreemapHasData) return false;
         const sectors = displayRows.map(row => ({
           ...row,
           stocks: row.stocks.filter(capOf).sort((a, b) => capOf(b) - capOf(a)),
@@ -1004,9 +1006,9 @@
         list.style.setProperty('height', height + 'px', 'important');
         // Pack the same map as before fullscreen fitting, then compress Y only.
         // Packing against the fitted height changes which sector and company is above another.
-        const referenceHeight = Math.round(width * TREEMAP_ASPECT);
+        const board=broadcastBoard;
+        const referenceHeight = board&&width<TREEMAP_MIN_WIDTH ? Math.max(340,2*Math.round(width*TREEMAP_ASPECT/2)) : Math.round(width * TREEMAP_ASPECT);
         const scaledY = y => Math.round(y * height / referenceHeight);
-        const board=window.innerWidth>=1024 && broadcastBoard;
         // Fixed sector blocks match the approved two halves, not a new
         // market-cap arrangement on each quote. Stock sizing remains by cap.
         const slots={information_technology:[0,0,.5,.5],communication_services:[.5,0,.304,.5],consumer_discretionary:[.804,0,.196,.5],
@@ -1036,15 +1038,15 @@
           // In the US broadcast board the heading follows the domestic
           // 12% header rule. Smaller nested sectors retain enough room for stocks.
           const head = board
-            ? Math.min(Math.max(24,Math.round(blockH*.12)),Math.floor(blockH*.4))
+            ? Math.min(Math.max(width<TREEMAP_MIN_WIDTH?14:24,Math.round(blockH*.12)),Math.floor(blockH*.4))
             : height === referenceHeight ? TREEMAP_HEAD
               : Math.min(TREEMAP_HEAD, Math.max(0, Math.floor(blockH * 0.45)));
           if (head !== TREEMAP_HEAD) row.style.setProperty('--industry-treemap-head', head + 'px');
           if(board){
             const name=heading.querySelector('.industry-map-sector-name')?.textContent||'';
             const change=heading.querySelector('.industry-map-sector-change')?.textContent||'';
-            const widthFit=(blockW-14)/Math.max(1,treemapTextEm(name)+treemapTextEm(change));
-            const size=Math.max(10,Math.floor(Math.min(21,window.innerWidth*.0105,(head-4)/1.13,widthFit)));
+            const widthFit=(blockW-(width<TREEMAP_MIN_WIDTH?4:14))/Math.max(1,treemapTextEm(name)+treemapTextEm(change));
+            const size=Math.max(width<TREEMAP_MIN_WIDTH?7:10,Math.floor(Math.min(21,window.innerWidth*.0105,(head-4)/1.13,widthFit)));
             heading.style.setProperty('--us-board-sector-head-font',size+'px');
           }
           const areaH = Math.max(0, blockH - head);
@@ -1137,7 +1139,7 @@
           row.classList.add('industry-map-row-has-news');
         }
         row.append(heading, stocks);
-        if (sector.key === 'theme_semiconductors') {
+        if (!broadcastBoard && sector.key === 'theme_semiconductors') {
           row.classList.add('industry-map-mobile-semiconductors');
           const caps = ranked.slice(0, MOBILE_SEMICONDUCTOR_TILES).map(capOf);
           const maxCap = Math.max(0, ...caps);
@@ -1147,7 +1149,7 @@
             const tracks = caps.map(cap => `minmax(min(18%, 64px), ${((cap / maxCap) * 100).toFixed(4)}fr)`);
             row.style.setProperty('--industry-mobile-semi-columns', tracks.join(' '));
           }
-          if (ranked.length > MOBILE_SEMICONDUCTOR_TILES) {
+          if (!broadcastBoard && ranked.length > MOBILE_SEMICONDUCTOR_TILES) {
             const more = document.createElement('button');
             more.type = 'button';
             more.className = 'industry-map-mobile-semiconductor-toggle';

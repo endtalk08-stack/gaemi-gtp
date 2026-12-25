@@ -1115,3 +1115,31 @@
  .industry-sector-us-board-separate > [data-us-rank-side]{grid-row:2;grid-template-rows:repeat(3,minmax(0,1fr))}
 }
 .industry-sector-option[hidden]{display:none!important}
+
+/* Keep US broadcast the same three-band, fixed-slot heatmap at small widths.
+   Ordinary US lists and the domestic board retain their existing layouts. */
+@media(max-width:1023px){
+ [data-industry-widget-target].industry-sector-us-board{
+  --us-board-row-height:clamp(100px,calc((100dvh - 106px)/3),320px);
+  display:grid!important;grid-template-columns:minmax(0,11.2fr) minmax(0,77.6fr) minmax(0,11.2fr);
+  grid-template-rows:32px var(--us-board-row-height) calc(var(--us-board-row-height)*2);
+  gap:0;align-items:stretch;min-width:0;background:#151515
+ }
+ .industry-sector-us-board > .industry-sector-control{grid-column:1/-1;grid-row:1;order:0}
+ [data-industry-widget-target].industry-sector-us-board > [data-us-industry-market-strip]{grid-column:2;grid-row:2;height:100%!important;min-width:0}
+ .industry-sector-us-board > #marketIndustryMap{grid-column:2;grid-row:3;align-self:start;min-width:0;width:100%}
+ .industry-sector-us-board > [data-us-rank-side]:not([hidden]){display:grid;grid-row:2/4;grid-template-rows:repeat(3,var(--us-board-row-height));gap:1px;min-width:0;min-height:0;overflow:hidden;background:#151515}
+ .industry-sector-us-board > [data-us-rank-side="strong"]{grid-column:1;border-right:1px solid #151515}
+ .industry-sector-us-board > [data-us-rank-side="weak"]{grid-column:3;border-left:1px solid #151515}
+ .industry-sector-us-board .us-board-rank-group{display:grid;grid-template-rows:minmax(20px,15fr) repeat(3,minmax(0,28.333fr));gap:1px;min-width:0;min-height:0;overflow:hidden;container-type:inline-size}
+ .industry-sector-us-board .us-board-rank-head,.industry-sector-us-board .us-board-rank-stock{display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;overflow:hidden;color:#f2eee4;text-align:center;font-weight:700}
+ .industry-sector-us-board .us-board-rank-head{font-size:clamp(7px,15cqi,16px);line-height:1.05;white-space:normal;overflow-wrap:anywhere;padding:1px}
+ .industry-sector-us-board .us-board-rank-stock{flex-direction:column;gap:2px;padding:1px}
+ .industry-sector-us-board .us-board-rank-name{font-size:clamp(8px,calc(92cqi / var(--us-rank-name-em,5)),25px);line-height:1.05;max-width:100%;overflow-wrap:anywhere}
+ .industry-sector-us-board .us-board-rank-rate{font-size:clamp(8px,15cqi,23px);line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}
+ .industry-sector-us-board #marketIndustryMap.industry-map-list.industry-map-treemap{background:#151515!important;border-radius:0}
+ .industry-sector-us-board #marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector > .industry-map-sector{background:#323232!important;justify-content:center!important;padding:0 2px;gap:1px}
+ .industry-sector-us-board #marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector > .industry-map-sector :is(.industry-map-sector-name,.industry-map-sector-change){font-size:var(--us-board-sector-head-font,10px)!important;line-height:1.05!important;color:#ded8cb!important;text-align:center;white-space:nowrap}
+ .industry-sector-us-board #marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock{padding:0 1px!important}
+ .industry-sector-us-board #marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock-change{font-size:var(--industry-treemap-rate-font,calc(var(--industry-treemap-font,13px)*.85))}
+}
