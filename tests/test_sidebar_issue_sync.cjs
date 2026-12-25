@@ -874,6 +874,21 @@ test('industry treemap keeps every tile in place when live quotes cross', async 
   assert.match(oracle.className, /is-up/);
 });
 
+test('ordinary US broadcast mode stays a complete treemap on narrow screens',async()=>{
+  for(const width of [390,500,620]){
+    const app=setup({industries:treemapIndustries()});
+    app.window.GaemiGTPPageMode='broadcast';app.window.innerWidth=width;app.industryMap.clientWidth=width;
+    await flush();app.industryTab.click();await flush();
+    assert.equal(app.industryMap.classList.contains('industry-map-compact-treemap'),true);
+    assert.equal(treemapBlocks(app).length,10);
+    assert.equal(treemapTiles(app).length,52);
+    assert.equal(app.industryMap.querySelector('.industry-map-mobile-semiconductor-toggle'),null);
+    const communication=treemapBlocks(app).find(x=>x.dataset.industrySectorKey==='communication_services');
+    assert.equal(communication.children[0].children[0].textContent,'통신·미디어');
+    assert.equal(communication.children[0].children[0].title,'커뮤니케이션');
+  }
+});
+
 test('industry map keeps the row layout on narrow panels or before the market caps arrive', async () => {
   const narrow = setup({ industries: treemapIndustries() });
   narrow.industryMap.clientWidth = 600;
