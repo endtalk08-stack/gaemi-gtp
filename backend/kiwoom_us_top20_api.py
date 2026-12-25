@@ -2252,6 +2252,15 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 return self._json(503, {"ok": False, "error": "kr_sector_unavailable", "items": []})
             return self._json(200 if result.get("ok") else 503, result)
+        if path.path == "/market/us-industries" and parse_qs(path.query).get("view") == ["us-etf-ranks"]:
+            if not getattr(self.server, "qqq_feed_enabled", False):
+                return self._json(503, {"ok": False, "error": "industry_api_unavailable"})
+            try:
+                from backend.providers.broadcast_us_etf_ranks import us_snapshot
+                result=us_snapshot()
+            except Exception:
+                return self._json(503,{"ok":False,"error":"us_etf_rank_unavailable","items":[]})
+            return self._json(200 if result.get("ok") else 503,result)
         if path.path == "/market/us-industries" and parse_qs(path.query).get("view") == ["us-official-ranks"]:
             if not getattr(self.server, "qqq_feed_enabled", False):
                 return self._json(503, {"ok": False, "error": "industry_api_unavailable"})
