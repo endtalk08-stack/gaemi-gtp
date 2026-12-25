@@ -366,6 +366,9 @@
     let nextEtfRateRefreshAt = 0;
     let etfRateRefreshInFlight = false;
     const refreshIndustryEtfRates = async () => {
+      // The US board's center shows names only. Its side ETF rankings use
+      // their existing separate shared route, so skip this center-only poll.
+      if (industryMapElement?.parentElement?.classList?.contains('industry-sector-us-board')) return;
       if (!industryViewActive()
           || etfRateRefreshInFlight || Date.now() < nextEtfRateRefreshAt) return;
       nextEtfRateRefreshAt = Date.now() + 20000;
@@ -711,6 +714,7 @@
       window.addEventListener('gaemi:left-panel-maximize',resize);
     };
     const renderIndustryMapFor = (data, list) => {
+      const broadcastBoard = Boolean(list.parentElement?.classList?.contains('industry-sector-us-board'));
       const items = Array.isArray(data?.items) ? data.items : [];
       const etfQuotes = [...(Array.isArray(data?.etf_quotes) ? data.etf_quotes : []),
         ...(Array.isArray(data?.proxy_etf_quotes) ? data.proxy_etf_quotes : [])];
@@ -868,12 +872,13 @@
       // Sector labels follow the existing verified ETF feed in every supported session.
       const sectorQuoteFor = (sector) => industryQuoteFor(sectorEtfs[sector.key]);
       const sectorPctFor = (sector) => {
+        if (broadcastBoard) return null;
         const etfQuote = sectorQuoteFor(sector);
         return etfQuote && Number.isFinite(etfQuote.change_pct) ? etfQuote.change_pct : null;
       };
       const makeSectorHeading = (sector, sectorPct, index) => {
         const etf = sectorEtfs[sector.key];
-        const headerQuote = sectorQuoteFor(sector);
+        const headerQuote = broadcastBoard ? null : sectorQuoteFor(sector);
         // Sector and stock tiles share the trading-value charcoal surface.
         // Direction is shown by the percentage text. Tiles do not flash when it changes (owner 2026-12-15).
         const sectorColor = mapTileColor(sectorPct, true);
@@ -888,6 +893,14 @@
         label.className = 'industry-map-sector-name';
         label.textContent = String(sector.name || '업종');
         label.title = label.textContent;
+        if (broadcastBoard) {
+          // Sector/stock distinction stays readable; ETF returns are already
+          // displayed in the two ranked side panels with their own baseline.
+          heading.append(label);
+          heading.title = label.textContent;
+          heading.dataset.industryQuoteMode = 'label-only';
+          return heading;
+        }
         const change = document.createElement('span');
         change.className = 'industry-map-sector-change';
         const sectorChangeText = formatChange(sectorPct);
@@ -963,7 +976,6 @@
       };
       // On the US broadcast board only, omit the four owner-marked unreadable
       // central tiles. Keep the shared quote roster and side ranking intact.
-      const broadcastBoard = Boolean(list.parentElement?.classList?.contains('industry-sector-us-board'));
       const hiddenBoardStocks = new Set(['CRWD', 'APP', 'LNG', 'IREN']);
       const displayRows = broadcastBoard ? orderedRows.map(row => ({
         ...row, stocks: row.stocks.filter(stock => !hiddenBoardStocks.has(industrySymbol(stock.symbol)))
