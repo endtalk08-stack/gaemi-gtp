@@ -15,13 +15,20 @@ function dispatchPointer(window, target, type, x, y, pointerType = 'mouse') {
   target.dispatchEvent(event);
 }
 
-test('widgets keep identity and live content while moving without move buttons', () => {
+test('widgets keep identity and live content while moving without move buttons', async () => {
   const dom = new JSDOM('<aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>', { url: 'https://example.test/broadcast', runScripts: 'outside-only' });
   const w = dom.window;
   w.setInterval = () => 0;
-  w.fetch = async () => ({ ok: false });
+  w.fetch=async url=>{
+    if(!String(url).includes('api.bitget.com'))return {ok:false};
+    const req=new URL(url);
+    const baseline=Number(req.searchParams.get('startTime'))+300000;
+    const data=req.pathname.endsWith('/candles')?[[String(baseline),'25000','25100','24900','25000','1']]:[{lastPr:'25250',ts:String(Date.now())}];
+    return {ok:true,json:async()=>({code:'00000',data})};
+  };
   w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
   w.eval(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js', 'utf8'));
+  w.eval(readFileSync('frontend/widgets/perpetual-quotes/perpetual-quotes.js','utf8'));
   const dock = w.GaemiGTPWidgetDock;
   dock.initialize();
   dock.add('qqq');
@@ -40,8 +47,9 @@ test('widgets keep identity and live content while moving without move buttons',
   dock.move('qqq', 'right');
   dock.add('spy');
   assert.equal(w.document.querySelector('[data-central-widget-id="qqq"]'), card);
-  w.dispatchEvent(new w.CustomEvent('gaemi:qqq-quote', { detail: { quote: { symbol: 'QQQ', price: 600, change_pct: 2, received_at_ms: Date.now(), stale: false } } }));
-  assert.equal(card.querySelector('[data-kospi-price]').textContent, '600.00');
+  await w.GaemiGTPPerpetualWidgets.broadcastNasdaqQuote();
+  await new Promise(r=>setTimeout(r,20));
+  assert.equal(card.querySelector('[data-kospi-price]').textContent,'25,250.0');
   dock.add('news-caption');
   dock.move('news-caption', 'left');
   dock.setNewsHeadline('테스트 속보');
