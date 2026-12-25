@@ -648,7 +648,9 @@
         host.style.setProperty('--us-board-row-height',row+'px');
         return {width,height:row*2};
       }
-      const normalHeight = Math.round(width * TREEMAP_ASPECT);
+      const compactBroadcast=window.GaemiGTPPageMode==='broadcast' && width>0 && width<TREEMAP_MIN_WIDTH;
+      const domestic=list.parentElement?.classList?.contains('industry-sector-domestic');
+      const normalHeight = compactBroadcast ? Math.max(domestic?540:340,Math.round(width*TREEMAP_ASPECT)) : Math.round(width * TREEMAP_ASPECT);
       const viewport = Math.min(window.innerHeight || 0, window.visualViewport?.height || Infinity);
       const leftRecording=window.innerWidth>=1024 && document.body?.classList.contains('left-home-maximized') &&
         list.closest?.('#leftSidebarHome');
@@ -718,6 +720,7 @@
     };
     const renderIndustryMapFor = (data, list) => {
       const broadcastBoard = Boolean(list.parentElement?.classList?.contains('industry-sector-us-board'));
+      const keepBroadcastMap = broadcastBoard || window.GaemiGTPPageMode==='broadcast';
       const items = Array.isArray(data?.items) ? data.items : [];
       const etfQuotes = [...(Array.isArray(data?.etf_quotes) ? data.etf_quotes : []),
         ...(Array.isArray(data?.proxy_etf_quotes) ? data.proxy_etf_quotes : [])];
@@ -992,7 +995,7 @@
         const { width, height } = size;
         // Fall back to the row layout on narrow panels and phones, or when the server
         // has not sent today's market caps yet.
-        if (width <= 0 || (!broadcastBoard && width < TREEMAP_MIN_WIDTH) || !industryTreemapHasData) return false;
+        if (width <= 0 || (!keepBroadcastMap && width < TREEMAP_MIN_WIDTH) || !industryTreemapHasData) return false;
         const sectors = displayRows.map(row => ({
           ...row,
           stocks: row.stocks.filter(capOf).sort((a, b) => capOf(b) - capOf(a)),
@@ -1007,7 +1010,7 @@
         // Pack the same map as before fullscreen fitting, then compress Y only.
         // Packing against the fitted height changes which sector and company is above another.
         const board=broadcastBoard;
-        const referenceHeight = board&&width<TREEMAP_MIN_WIDTH ? Math.max(340,2*Math.round(width*TREEMAP_ASPECT/2)) : Math.round(width * TREEMAP_ASPECT);
+        const referenceHeight = keepBroadcastMap&&width<TREEMAP_MIN_WIDTH ? Math.max(340,2*Math.round(width*TREEMAP_ASPECT/2)) : Math.round(width * TREEMAP_ASPECT);
         const scaledY = y => Math.round(y * height / referenceHeight);
         // Fixed sector blocks match the approved two halves, not a new
         // market-cap arrangement on each quote. Stock sizing remains by cap.
@@ -1139,7 +1142,7 @@
           row.classList.add('industry-map-row-has-news');
         }
         row.append(heading, stocks);
-        if (!broadcastBoard && sector.key === 'theme_semiconductors') {
+        if (!keepBroadcastMap && sector.key === 'theme_semiconductors') {
           row.classList.add('industry-map-mobile-semiconductors');
           const caps = ranked.slice(0, MOBILE_SEMICONDUCTOR_TILES).map(capOf);
           const maxCap = Math.max(0, ...caps);
@@ -1149,7 +1152,7 @@
             const tracks = caps.map(cap => `minmax(min(18%, 64px), ${((cap / maxCap) * 100).toFixed(4)}fr)`);
             row.style.setProperty('--industry-mobile-semi-columns', tracks.join(' '));
           }
-          if (!broadcastBoard && ranked.length > MOBILE_SEMICONDUCTOR_TILES) {
+          if (ranked.length > MOBILE_SEMICONDUCTOR_TILES) {
             const more = document.createElement('button');
             more.type = 'button';
             more.className = 'industry-map-mobile-semiconductor-toggle';
