@@ -1153,3 +1153,12 @@
  .industry-sector-us-board #marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock{padding:0 1px!important}
  .industry-sector-us-board #marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock-change{font-size:var(--industry-treemap-rate-font,calc(var(--industry-treemap-font,13px)*.85))}
 }
+
+/* Compact US treemap: fit the existing header and labels without changing the
+   sector geometry, and keep a readable percentage if a tiny tile cannot fit both. */
+#marketIndustryMap.industry-map-list.industry-map-treemap.industry-map-compact-treemap .industry-map-treemap-sector > .industry-map-sector{padding:0 2px;gap:2px;justify-content:center}
+#marketIndustryMap.industry-map-list.industry-map-treemap.industry-map-compact-treemap .industry-map-treemap-sector > .industry-map-sector :is(.industry-map-sector-name,.industry-map-sector-change){font-size:var(--us-board-sector-head-font,10px)!important;line-height:1.05!important}
+#marketIndustryMap.industry-map-list.industry-map-treemap.industry-map-compact-treemap .industry-map-treemap-sector .industry-map-stock{padding:0 1px!important}
+#marketIndustryMap.industry-map-list.industry-map-treemap.industry-map-compact-treemap .industry-map-treemap-sector .industry-map-stock-change{font-size:var(--industry-treemap-rate-font,calc(var(--industry-treemap-font,13px)*.85))}
+#marketIndustryMap.industry-map-list.industry-map-treemap.industry-map-compact-treemap .industry-map-stock-rate-only{grid-template-rows:max-content!important}
+#marketIndustryMap.industry-map-list.industry-map-treemap.industry-map-compact-treemap .industry-map-stock-rate-only > .industry-map-stock-name{display:none!important}
