@@ -54,6 +54,26 @@
 /* 뉴스 페이지(/) 첫 화면: 검색창 아래 추천 질문 3줄은 안 보이게(민재 2026-12-19). 방송 페이지는 그대로. */
 .gaemi-news-page .gaemi-home-prompts { display: none !important; }
 
+/* 뉴스 첫 화면: 기존 문구는 중앙, 검색 입력창과 바로가기는 하단. 방송 화면은 그대로. */
+.gaemi-news-page #mainHeroView .gaemi-home-center {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 auto;
+  padding-bottom: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 0;
+}
+.gaemi-news-page #mainHeroView .gaemi-home-heading { grid-row: 2; margin: 0; }
+.gaemi-news-page #mainHeroView .gaemi-home-search { grid-row: 3; align-self: end; }
+/* 낮은 창이나 모바일 키보드 표시 시 문구와 입력창이 겹치지 않게. */
+@media (max-height: 540px) {
+  .gaemi-news-page #mainHeroView .gaemi-home-center { grid-template-rows: minmax(0, 1fr) auto; gap: 12px; }
+  .gaemi-news-page #mainHeroView .gaemi-home-heading { grid-row: 1; align-self: center; }
+  .gaemi-news-page #mainHeroView .gaemi-home-search { grid-row: 2; }
+}
+
+
 /* 뉴스 페이지(/) Plugin 탭: 위젯 칸이 화면보다 길어지면 그 칸이 스크롤되게(민재 2026-12-19).
    지금은 위젯 칸이 줄지 않아 아래가 잘렸다. 거래대금·관심종목 같은 위젯이 늘어도 위젯 칸 안에서 내려 본다.
    뉴스 페이지에선 이 아래 빈 뉴스피드 칸(채워지지 않음)이 자리만 차지해서 숨긴다. 방송 페이지는 그대로. */
