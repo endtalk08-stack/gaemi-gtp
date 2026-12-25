@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/shell/right-panel/right-panel.css?v=20261202-equal-sidebar-width-v1">
 <link rel="stylesheet" href="/shell/center-chat/widget-dock/widget-dock.css?v=20261220-center-drag-v1" />
 <link rel="stylesheet" href="/widgets/news/news-widget.css?v=20261220-classify-reverted-v1-popular-paragraphs-compact" />
-<link rel="stylesheet" href="/editorial.css?v=9-popular-dark-list">
+<link rel="stylesheet" href="/editorial.css?v=10-reuters-preview">
 <script defer src="/shell/workspace-state.js?v=20261220-editorial-shared-shell-v1"></script>
 <script defer src="/shell/right-panel/right-panel.js?v=20261220-editorial-shared-shell-v1"></script>
 <script defer src="/shell/left-panel/left-panel-resizer.js?v=20261220-editorial-shared-shell-v1"></script>
@@ -20,7 +20,7 @@
 <script defer src="/widgets/news/news-widget.js?v=20261221-kr-market-close-v1-byline-popular-paragraphs-compact-kr-profiles-kr-popular-surge-fall-id-v2-alpaca-company-name-v1-repeat-12h-us-popular-surge-v2-named-keyword-us-close-etf-v1-indicator-pair-v1-kr-ipo-v1-us-theme-close-v1-theme-source-admin-only-v1"></script>
 <link rel="stylesheet" href="/editorial-shorts.css?v=4-compact">
 <script defer src="/editorial-shorts.js?v=4-compact"></script>
-<script defer src="/editorial.js?v=7"></script><script defer src="/editorial-popular-pilot.js?v=2-intraday"></script></head>
+<script defer src="/editorial.js?v=7"></script><script defer src="/editorial-popular-pilot.js?v=2-intraday"></script><script defer src="/editorial-reuters-preview.js?v=1"></script></head>
 <body class="bg-[#f8fafc] dark:bg-[#121316] text-[#1e293b] gtp-dark-text flex h-[100dvh] w-screen overflow-hidden select-none left-home-closed left-market-closed left-context-closed left-plugin-closed right-panel-closed analysis-mode editorial-workspace workspace-widget-only">
 <div id="sidebarBackdrop" class="hidden" aria-hidden="true"></div>
 <!-- Actual broadcast shell slots; only the owner's widgets mount in them. -->
@@ -41,6 +41,7 @@
     </div>
     <div class="editorial-tools">
       <label class="editorial-placement"><span class="editorial-sr-only">뉴스 위젯 위치</span><select id="widget-location" aria-label="뉴스 위젯 위치" disabled><option value="left">왼쪽</option><option value="center" selected>가운데</option><option value="right">오른쪽</option></select></label>
+      <button id="open-reuters-preview" type="button" class="editorial-tool">로이터 테스트</button>
       <button id="open-popular-pilot" type="button" class="editorial-tool">인기순위 AI</button>
       <button id="open-drafts" type="button" class="editorial-tool" disabled>초안·숨긴 기사</button>
       <button id="reload" type="button" class="editorial-tool" disabled>새로고침</button>
@@ -62,6 +63,11 @@
   </div>
 </aside>
 </div>
+  <dialog id="reuters-preview-dialog" class="panel editor listing" aria-labelledby="reuters-preview-title">
+  <div class="bar"><h2 id="reuters-preview-title">로이터 시총 30종목 요약 테스트</h2><button id="close-reuters-preview" type="button">닫기</button></div>
+  <button id="reuters-preview-fetch" type="button">목록 조회</button>
+  <p id="reuters-preview-status" role="status">비공개 테스트 · 자동 발행 없음</p><p id="reuters-preview-symbols"></p>
+  <div id="reuters-preview-rows"></div></dialog>
   <dialog id="popular-pilot-dialog" class="panel editor listing" aria-labelledby="popular-pilot-title">
   <div class="bar"><h2 id="popular-pilot-title">인기순위 AI</h2><button id="close-popular-pilot" type="button">닫기</button></div>
   <label class="search">분석일 <select id="popular-pilot-date" disabled></select></label>
