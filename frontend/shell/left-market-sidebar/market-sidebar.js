@@ -242,7 +242,9 @@
       && Boolean(list?.isConnected) && !list.hidden
       && (typeof list.getClientRects !== 'function' || list.getClientRects().length > 0);
     const industryViewActive = () => document.visibilityState === 'visible'
-      && Boolean(industryMapElement?.isConnected && industryMapElement.getClientRects().length);
+      && Boolean(industryMapElement?.isConnected && !industryMapElement.inert
+        && industryMapElement.getAttribute?.('aria-hidden') !== 'true'
+        && industryMapElement.getClientRects().length);
     let requestId = 0;
     let rankingRequestId = 0;
     let changeSorted = false;

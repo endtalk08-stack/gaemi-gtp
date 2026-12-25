@@ -177,6 +177,8 @@
     const load = async () => {
       if (market !== 'kr' || current !== generation || controller || document.hidden ||
           !target.isConnected || !target.getClientRects().length) return;
+      // Start the independent market feeds alongside the sector snapshot, not after it.
+      void window.GaemiGTPKrBroadcastDashboard?.prefetch?.(panel.querySelector('[data-kr-sector-grid]'));
       controller = new AbortController();
       const ours = controller;
       try {
@@ -388,7 +390,7 @@
       const next=button.dataset.sectorMarket;
       if(next===market)return; market=next;
       try{localStorage.setItem(SECTOR_MARKET_KEY,market);}catch(_){}
-      show(); toggle.focus();
+      show(); window.GaemiGTPMarketSidebar?.refreshRanking?.(); toggle.focus();
     }));
     document.addEventListener('click',event=>{if(!menuHost.contains(event.target))closeMenu();});
     document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!menu.hidden){closeMenu();toggle.focus();}});
