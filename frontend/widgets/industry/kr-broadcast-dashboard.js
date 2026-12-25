@@ -15,7 +15,7 @@
     ['지주회사','165','vertical',[['402340','SK스퀘어','SK|스퀘어'],['034730','SK'],['003550','LG']]]
   ];
   const finite = n => typeof n === 'number' && Number.isFinite(n);
-  const shortSector = name => ({'AI·소프트웨어':'AI·SW','로봇·자동화':'로봇','자동차·모빌리티':'자동차','전력·전기설비':'전력설비','데이터센터 인프라':'데이터센터','전자부품·디스플레이':'전자부품','지주회사':'지주사','조선·해양':'조선','방위산업':'방산','커뮤니케이션':'통신·미디어','경기소비재':'경기소비','필수소비재':'필수소비'}[name]||name);
+  const shortSector = name => ({'로봇·자동화':'로봇','자동차·모빌리티':'자동차','전력·전기설비':'전력설비','데이터센터 인프라':'데이터센터','전자부품·디스플레이':'전자부품','지주회사':'지주사','조선·해양':'조선','방위산업':'방산','커뮤니케이션':'통신·미디어','경기소비재':'경기소비','필수소비재':'필수소비'}[name]||name);
   const fmt = (n, unit='%') => finite(n) ? (n>0?'+':'')+n.toFixed(2)+unit : '—';
   const el = (tag, cls, text) => {const e=document.createElement(tag); e.className=cls; if(text!==undefined)e.textContent=text;return e;};
   const colors = {up:['#4b3031','#633b3e','#78494b','#925b5e'],down:['#303b4a','#38485f','#425571','#4c6182']};
@@ -84,9 +84,14 @@
       return size;
     };
     for(const head of root.querySelectorAll('.krbd-side-head')){
-      const width=head.clientWidth-(compact?2:8),height=head.clientHeight-4;
-      const label=compact?head.textContent.split(/\s+/).reduce((a,b)=>a.length>b.length?a:b,''):head.textContent;
-      if(width>0&&height>0)head.style.fontSize=fitWidth(head,label,width,Math.min(23,height/(compact?2.26:1.13)))+'px';
+      const width=head.clientWidth-4,height=head.clientHeight-2;
+      if(width<=0||height<=0)continue;
+      const whole=head.textContent,parts=whole.split(/\s+/),wide=parts.reduce((a,b)=>widthAt(head,a,12)>widthAt(head,b,12)?a:b,'');
+      const maxOne=Math.max(4,Math.floor(height/1.04));
+      let one=maxOne;while(one>4&&widthAt(head,whole,one)>width)one--;
+      let two=Math.max(4,Math.floor(height/2.08));while(two>4&&widthAt(head,wide,two)>width)two--;
+      const wrap=compact&&parts.length===2&&two>one;
+      head.style.fontSize=(wrap?two:one)+'px';head.style.whiteSpace=wrap?'normal':'nowrap';head.style.overflowWrap='normal';
     }
     for(const t of root.querySelectorAll('.krbd-tile')){
       const name=t.querySelector('.krbd-name'),price=t.querySelector('.krbd-price'),rate=t.querySelector('.krbd-rate');

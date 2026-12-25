@@ -59,7 +59,7 @@
   let market = 'us', controller = null, timer = 0, generation = 0, cached = null;
   try { const saved=localStorage.getItem(SECTOR_MARKET_KEY); if (['kr','us-board'].includes(saved)) market=saved; } catch (_) {}
   const fmt = n => (n > 0 ? '+' : '') + n.toFixed(2) + '%';
-  const shortSector = name => ({'AI·소프트웨어':'AI·SW','로봇·자동화':'로봇','자동차·모빌리티':'자동차','전력·전기설비':'전력설비','데이터센터 인프라':'데이터센터','전자부품·디스플레이':'전자부품','지주회사':'지주사','조선·해양':'조선','방위산업':'방산','커뮤니케이션':'통신·미디어','경기소비재':'경기소비','필수소비재':'필수소비'}[name]||name);
+  const shortSector = name => ({'로봇·자동화':'로봇','자동차·모빌리티':'자동차','전력·전기설비':'전력설비','데이터센터 인프라':'데이터센터','전자부품·디스플레이':'전자부품','지주회사':'지주사','조선·해양':'조선','방위산업':'방산','커뮤니케이션':'통신·미디어','경기소비재':'경기소비','필수소비재':'필수소비'}[name]||name);
   const validNumber = n => typeof n === 'number' && Number.isFinite(n);
   const node = (tag, cls, value) => {
     const el = document.createElement(tag); el.className = cls;
@@ -319,15 +319,17 @@
       side.replaceChildren(...groups);
       // Same one-line fit rule as kr-broadcast-dashboard.js; no new data requests.
       for(const head of side.querySelectorAll('.us-board-rank-head')){
-        const compact=head.clientWidth<90,min=compact?6:10;
-        const width=head.clientWidth-(compact?2:8),height=head.clientHeight-4;if(width<=0||height<=0)continue;
+        const compact=head.clientWidth<90;
+        const width=head.clientWidth-4,height=head.clientHeight-2;if(width<=0||height<=0)continue;
         try{
           const canvas=document.createElement('canvas').getContext('2d');if(!canvas)continue;
           const family=window.getComputedStyle(head).fontFamily||'sans-serif';
-          const measure=compact?head.textContent.split(/\s+/).reduce((a,b)=>a.length>b.length?a:b,''):head.textContent;
-          let size=Math.max(min,Math.floor(Math.min(23,height/(compact?2.26:1.13))));
-          while(size>min){canvas.font='700 '+size+'px '+family;if(canvas.measureText(measure).width<=width)break;size--;}
-          head.style.fontSize=size+'px';head.style.whiteSpace=compact?'normal':'';head.style.overflowWrap=compact?'anywhere':'';
+          const widthAt=(text,size)=>{canvas.font='700 '+size+'px '+family;return canvas.measureText(text).width;};
+          const whole=head.textContent,parts=whole.split(/\s+/),wide=parts.reduce((a,b)=>widthAt(a,12)>widthAt(b,12)?a:b,'');
+          let one=Math.max(4,Math.floor(height/1.04));while(one>4&&widthAt(whole,one)>width)one--;
+          let two=Math.max(4,Math.floor(height/2.08));while(two>4&&widthAt(wide,two)>width)two--;
+          const wrap=compact&&parts.length===2&&two>one;
+          head.style.fontSize=(wrap?two:one)+'px';head.style.whiteSpace=wrap?'normal':'nowrap';head.style.overflowWrap='normal';
         }catch(_){}
       }
 
