@@ -156,6 +156,184 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       if (date.iso) time.dateTime = date.iso;
       return time;
     }
+
+    // FM NEWS only: reuse the saved news snapshot, existing search, marks and stock watchlist.
+    // No price, AI, image or additional metadata request originates here.
+    const fmNewsMode = () => window.GaemiGTPPageMode === 'news';
+    const fmText = value => typeof value === 'string' ? value.trim().replace(/\s+/g,' ') : '';
+    const fmLabels = values => [...new Set((Array.isArray(values) ? values : []).map(fmText).map(v=>v.replace(/^#+\s*/, '')).filter(Boolean))];
+    const fmComparable = value => fmText(value).normalize('NFKC').replace(/[\s\p{P}\p{S}]+/gu,'').toLowerCase();
+    const fmExtraMarkets = [
+      {label:'KOSPI',name:'코스피',color:'#475569',aliases:['kospi','코스피','코스피 지수']},
+      {label:'KOSDAQ',name:'코스닥',color:'#475569',aliases:['kosdaq','코스닥','코스닥 지수']},
+      {label:'USDKRW',name:'원·달러 환율',color:'#16845b',aliases:['usdkrw','달러 환율','원달러','원·달러','달러원','원·달러 환율','달러/원']},
+      {label:'DJI',name:'다우존스',color:'#475569',aliases:['dow','다우존스']}
+    ];
+    function fmMarketMark(value) {
+      const key=fmComparable(value);
+      if (!key) return null;
+      return window.GaemiGTPTickerMarks?.market?.(value) ||
+        fmExtraMarkets.find(m=>[m.label,m.name,...m.aliases].some(x=>fmComparable(x)===key)) || null;
+    }
+    const fmMarketKey='gaemiGTP_market_watchlist_v1';
+    function fmMarketRead() {
+      try { const rows=JSON.parse(localStorage.getItem(fmMarketKey)||'[]'); return Array.isArray(rows)?rows.filter(x=>x&&typeof x.symbol==='string'&&x.symbol&&typeof x.name==='string'):[]; }
+      catch (_) { return []; }
+    }
+    const fmMarketHas = symbol => fmMarketRead().some(x=>x.symbol===symbol);
+    function fmMarketPaint() {
+      document.querySelectorAll('[data-chat-news-market-watch]').forEach(button=>{
+        const on=fmMarketHas(button.dataset.chatNewsMarketWatch);
+        button.setAttribute('aria-pressed', String(on));
+        button.title=on?'관심시장 해제':'관심시장 등록';
+      });
+    }
+    function fmMarketToggle(symbol,name) {
+      if (!symbol) return;
+      const rows=fmMarketRead();
+      const next=rows.some(x=>x.symbol===symbol)?rows.filter(x=>x.symbol!==symbol):[{symbol,name},...rows].slice(0,50);
+      try { localStorage.setItem(fmMarketKey,JSON.stringify(next)); } catch (_) {}
+      fmMarketPaint();
+    }
+    window.GaemiGTPNewsMarketWatchlist={read:fmMarketRead,has:fmMarketHas,toggle:fmMarketToggle};
+    window.addEventListener('storage',event=>{if(event.key===fmMarketKey)fmMarketPaint();});
+    function fmNewsTargets(item,marks) {
+      const out=[],seen=new Set();
+      const add=(kind,mark,name)=>{
+        if(!mark?.label||seen.has(kind+':'+mark.label))return;
+        seen.add(kind+':'+mark.label);
+        out.push({kind,symbol:mark.label,name:fmText(name)||mark.name||mark.label,color:mark.color});
+      };
+      const marketMain=fmMarketMark(item.ai?.asset);
+      if(marketMain)add('market',marketMain,item.ai?.name||marketMain.name);
+      const stocks=marks.filter(m=>m.name===m.label);
+      for(const mark of stocks) {
+        const name=stocks.length===1&&item.stock_name ? item.stock_name :
+          window.GaemiGTPNewsWidget?.relatedStockName?.(mark.label) ||
+          (fmComparable(item.ai?.symbol)===fmComparable(mark.label)?item.ai?.name:'') || mark.label;
+        add('stock',mark,name);
+      }
+      if(!stocks.length&&fmText(item.stock_name))out.push({kind:'stock-name',symbol:'',name:fmText(item.stock_name),color:'#475569'});
+      for(const m of Array.isArray(item.markets)?item.markets:[]) {
+        const mark=fmMarketMark(m);
+        if(mark)add('market',mark,mark.name);
+      }
+      return out;
+    }
+    function fmNewsArticle(item,body,marks) {
+      const targets=fmNewsTargets(item,marks);
+      const sectors=fmLabels(item.related_sectors),themes=fmLabels(item.related_themes);
+      const main=fmText(item.main_category),sub=fmText(item.display_category);
+      let title=fmText(item.title);
+      const market=targets.find(t=>t.kind==='market');
+      // Market analysis has a saved causal headline in issues, not a separate article title.
+      if(item.ai?.market && !item.editorial_edited && !item.editorial_manual) {
+        const key=fmLabels([item.keyword,...(Array.isArray(item.issues)?item.issues:[])])[0];
+        if(key)title=market&&!fmComparable(key).includes(fmComparable(market.name))?market.name+', '+key:key;
+      }
+      let text=body;
+      const stockTargets=targets.filter(t=>t.kind==='stock');
+      let intro='';
+      if(main==='종목'&&stockTargets.length===1){
+        const symbol=stockTargets[0].symbol;
+        intro=fmText(item.company_profiles?.[symbol] || item.company_profiles?.['$'+symbol] ||
+          window.GaemiGTPUsNewsAi?.introFor?.(symbol) || '');
+      }
+      if(!intro&&item.indicator_intro)intro=fmText(item.indicator_intro);
+      // Reuse existing saved introductions only; don't append a duplicate already in body.
+      if(intro&&!fmComparable(text).includes(fmComparable(intro))) {
+        if(!/[.!?。]$/.test(intro))intro+=/(?:다|요|음|함|임)$/.test(intro)?'.':'이다.';
+        text=[text,intro].filter(Boolean).join(' ');
+      }
+      // Avoid repeating a title-only wire story. If it has a distinct existing keyword,
+      // it may serve as the label, otherwise render the original sentence only once.
+      if(fmComparable(title)===fmComparable(body)){
+        const key=fmLabels([item.keyword,...(Array.isArray(item.issues)?item.issues:[])])[0];
+        title=key&&fmComparable(key)!==fmComparable(body)?key:'';
+      }
+      // Some AI article title fields contain their first body sentence; use an existing
+      // concise keyword if available, but never replace the underlying article text.
+      if(title&&fmComparable(title)!==fmComparable(text)&&fmComparable(text).startsWith(fmComparable(title))&&item.body_only&&item.keyword) {
+        const k=fmText(item.keyword); if(k&&fmComparable(k)!==fmComparable(title))title=k;
+      }
+      return {title,text,targets,sectors,themes,main,sub:sub!==main?sub:''};
+    }
+    function fmLink(label,action,className='') {
+      const b=document.createElement('button');b.type='button';b.className='fm-news-link '+className;b.textContent=label;
+      b.addEventListener('click',action);return b;
+    }
+    function fmCategoryRow(p) {
+      if(!p.main&&!p.sub)return null;
+      const row=document.createElement('div');row.className='fm-news-categories';
+      if(p.main)row.appendChild(fmLink(p.main,()=>requestNews('뉴스',null,{record:false,all:true,category:p.main}),'fm-news-category-major'));
+      if(p.sub)row.appendChild(fmLink(p.sub,()=>requestNews('뉴스',null,{record:false,all:true,category:p.sub}),'fm-news-category-minor'));
+      return row;
+    }
+    function fmLogo(target) {
+      const mark=document.createElement('span');mark.className='fm-news-symbol-mark';mark.setAttribute('aria-hidden','true');
+      const logo=target.kind==='stock'&&window.GaemiGTPStockMarks?.[target.symbol];
+      if(logo&&typeof logo.path==='string'){
+        const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+        svg.setAttribute('viewBox','0 0 24 24');
+        const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+        p.setAttribute('d',logo.path);p.setAttribute('fill','#'+logo.color);
+        svg.appendChild(p);mark.appendChild(svg);mark.classList.add('fm-news-local-logo');
+      } else {
+        mark.style.backgroundColor=target.color||'#475569';
+        mark.textContent=(target.symbol||target.name).slice(0,3);
+      }
+      return mark;
+    }
+    function fmInterestButton(target) {
+      if(!target.symbol||!['market','stock'].includes(target.kind))return null;
+      const b=document.createElement('button');b.type='button';b.className='fm-news-interest';b.setAttribute('aria-label',target.name+' 관심등록');
+      // Same heart design as the approved preview; article like remains thumbs-up.
+      b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.6a4.7 4.7 0 0 0-8-3.3l-.8.8-.8-.8a4.7 4.7 0 0 0-6.6 6.7L12 19.4l7.4-7.4a4.7 4.7 0 0 0 1.4-3.4Z"/></svg>';
+      if(target.kind==='market'){
+        b.dataset.chatNewsMarketWatch=target.symbol;
+        b.setAttribute('aria-pressed',String(fmMarketHas(target.symbol)));
+        b.title=fmMarketHas(target.symbol)?'관심시장 해제':'관심시장 등록';
+        b.addEventListener('click',()=>fmMarketToggle(target.symbol,target.name));
+      }else{
+        b.dataset.chatNewsStockWatch=target.symbol;
+        const on=Boolean(window.GaemiGTPWatchlistWidget?.has?.(target.symbol));
+        b.setAttribute('aria-pressed',String(on));b.title=on?'관심종목 해제':'관심종목 등록';
+        b.addEventListener('click',()=>{
+          window.GaemiGTPWatchlistWidget?.toggle?.(target.symbol,target.name);
+          const active=Boolean(window.GaemiGTPWatchlistWidget?.has?.(target.symbol));
+          b.setAttribute('aria-pressed',String(active));b.title=active?'관심종목 해제':'관심종목 등록';
+        });
+      }
+      return b;
+    }
+    function fmRelatedBlock(p) {
+      if(!p.targets.length&&!p.sectors.length&&!p.themes.length)return null;
+      const block=document.createElement('div');block.className='fm-news-related';
+      const searchTags=parent=>{
+        const tags=document.createElement('div');tags.className='fm-news-tags';
+        for(const value of [...new Set([...p.sectors,...p.themes])])tags.appendChild(fmLink(value,()=>requestNews(value)));
+        if(tags.childElementCount)parent.appendChild(tags);
+      };
+      for(const target of p.targets){
+        const row=document.createElement('div');row.className='fm-news-related-target';
+        const info=document.createElement('div');info.className='fm-news-related-info';
+        const first=document.createElement('div');first.className='fm-news-related-first';
+        const open=()=>target.kind==='stock'?requestNews(target.name,{name:target.name,symbol:target.symbol,market:/^[0-9][A-Z0-9]{5}$/.test(target.symbol)?'kr':'us'}):
+          target.kind==='market'?requestNews(target.name,{name:target.name,newsMarket:target.symbol}):requestNews(target.name);
+        first.appendChild(fmLink(target.name,open,'fm-news-target-name'));
+        if(target.symbol)first.appendChild(fmLink(target.symbol,open,'fm-news-target-ticker'));
+        info.appendChild(first);
+        if(p.targets.length===1)searchTags(info);
+        row.append(fmLogo(target),info);
+        const button=fmInterestButton(target);if(button)row.appendChild(button);
+        block.appendChild(row);
+      }
+      // The article-level sector/theme labels apply to the whole article, not
+      // individually to every stock when multiple targets are listed.
+      if(p.targets.length!==1)searchTags(block);
+      return block;
+    }
+
     // Search the existing normalized snapshot, never an AI or price endpoint.
     const searchNorm = value => String(value ?? '').normalize('NFKC').trim().toLowerCase().replace(/^[$#]+/, '').replace(/\s+/g, '');
     const companySearchSymbol = value => {
@@ -167,6 +345,12 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       const term = searchNorm(query);
       const symbolTerm = companySearchSymbol(query);
       if (!term) return [];
+      if (fmNewsMode() && !selection?.symbol) {
+        const market = selection?.newsMarket ? fmMarketMark(selection.newsMarket) : fmMarketMark(query);
+        if(market) return rows.filter(item=>[item.ai?.asset,...(item.markets||[])]
+          .some(value=>fmMarketMark(value)?.label===market.label))
+          .sort((a,b)=>(Number(b.sort_timestamp)||0)-(Number(a.sort_timestamp)||0));
+      }
       const ui = window.GaemiGTPTickerMarks;
       const knownName = symbol => window.GaemiGTPNewsWidget?.relatedStockName?.(symbol) || '';
       const symbolsFor = item => [...new Set([
@@ -248,6 +432,8 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       const host = document.createElement('div');
       host.className = 'flex flex-col gap-6 w-full min-w-0';
       host.dataset.chatNewsPreview = 'true';
+      const fmLayout = fmNewsMode();
+      if(fmLayout)host.classList.add('fm-news-article-feed');
       const entries = new Map();
       let initialSearch = Boolean(search);
       let animating = false;
@@ -266,11 +452,12 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
           if (!body) continue;
           const marks = window.GaemiGTPTickerMarks?.forNewsList(item) || [];
           const date = formatNewsDate(item);
+          const fm = fmLayout ? fmNewsArticle(item,body,marks) : null;
           // Metadata can arrive later; keep the existing article/actions intact.
-          const key = JSON.stringify([item.id, item.sort_timestamp, body, date, marks, item.keyword, item.issues, item.industries, item.image_url, item.editorial_manual ? item.title : '']);
+          const key = JSON.stringify([item.id, item.sort_timestamp, body, date, marks, item.keyword, item.issues, item.industries, item.image_url, item.editorial_manual ? item.title : '', fm]);
           if (seen.has(key)) continue;
           seen.add(key);
-          latest.push({ item, body, key, marks, date });
+          latest.push({ item, body: fm?.text || body, key, marks, date, fm });
 
         }
         if (!latest.length) {
@@ -288,13 +475,14 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         for (const [key, node] of entries) {
           if (!seen.has(key)) { node.remove(); entries.delete(key); }
         }
-        latest.forEach(({ item, body, key, date }, index) => {
+        latest.forEach(({ item, body, key, date, fm }, index) => {
           let article = entries.get(key);
           if (!article) {
             article = document.createElement('article');
             article.dataset.chatNewsArticle = String(item.id || '');
             article.className = 'w-full min-w-0';
-            if (item.editorial_manual && item.title && item.title.trim() !== body) {
+            if(fm)article.classList.add('fm-news-article');
+            if (!fm && item.editorial_manual && item.title && item.title.trim() !== body) {
               const headline = document.createElement('h3');
               headline.className = 'font-semibold mb-1';
               headline.textContent = item.title;
@@ -307,6 +495,11 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
             copy.style.display = 'flow-root';
             copy.style.textAlign = 'justify';
             copy.style.textAlignLast = 'start';
+            const heading = fm ? document.createElement('div') : copy;
+            if(fm){
+              const categories=fmCategoryRow(fm);if(categories)copy.appendChild(categories);
+              heading.className='fm-news-heading';copy.appendChild(heading);
+            }
             if (date?.clock) {
               const time = document.createElement('time');
               time.dataset.chatNewsTime = 'true';
@@ -314,13 +507,18 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
               Object.assign(time.style, {fontFamily:'inherit', fontSize:'inherit', fontWeight:'inherit', lineHeight:'inherit', verticalAlign:'baseline', marginInlineEnd:'8px'});
               time.textContent = date.clock;
               if (date.iso) time.dateTime = date.iso;
-              copy.appendChild(time);
+              heading.appendChild(time);
             }
             const bodyText = document.createElement('span');
             bodyText.dataset.chatNewsBody = 'true';
             // Use the same compact list layout for every article; preserve the full body for detail and reading.
             bodyText.textContent = body.replace(/\s*[\r\n]+\s*/g, ' ');
-            copy.appendChild(bodyText);
+            if(fm?.title){
+              const title=document.createElement('h3');title.className='fm-news-title';title.textContent=fm.title;
+              heading.appendChild(title);bodyText.className='fm-news-body';copy.appendChild(bodyText);
+            }else if(fm){
+              bodyText.className='fm-news-title fm-news-title-only';heading.appendChild(bodyText);
+            }else copy.appendChild(bodyText);
             article.appendChild(copy);
             if (/^\/news\/editorial-photo\?id=[a-f0-9-]{36}$/.test(item.image_url || '')) {
               const image = document.createElement('img');
@@ -331,6 +529,10 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
             // Icons are drawn once after the whole list below: drawing them for every article
             // rescanned the page each time and froze the screen for seconds (owner 2026-12-15).
             const actions = window.GaemiGTPFirstReplyActions?.appendFirstReplyActions?.(copy, body, 'news-article', '뉴스', { icons: false, captionItem: item });
+            if(fm){
+              const related=fmRelatedBlock(fm);
+              if(related)article.insertBefore(related,actions||null);
+            }
             chatArticleText.set(article, body);
             chatArticleItem.set(article, item);
             const dateNode = createNewsDate(date);
