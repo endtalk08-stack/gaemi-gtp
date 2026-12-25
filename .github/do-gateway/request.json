@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/compare_reuters_alpaca_20261226.py","request_id":"compare_reuters_alpaca52_20261226","timeout":180}
+{"operation":"run","path":"ops/do-gateway/test_alpaca_summary_depth_20261226.py","request_id":"alpaca_summary_ab_20261226","timeout":240}
