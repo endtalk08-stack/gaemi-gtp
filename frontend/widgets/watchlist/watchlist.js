@@ -62,8 +62,9 @@
   function openNews(item) {
     unread.delete(item.symbol);
     const name=item.name||item.symbol;
-    if(window.GaemiGTPApp?.requestStock)window.GaemiGTPApp.requestStock(name,{name,symbol:item.symbol,market:/^[0-9][A-Z0-9]{5}$/.test(item.symbol)?'kr':'us'});
-    else window.openStockInChat?.(name);
+    const selection={name,symbol:item.symbol,market:/^[0-9][A-Z0-9]{5}$/.test(item.symbol)?'kr':'us'};
+    if(typeof window.openStockInChat==='function')window.openStockInChat(name,selection);
+    else window.GaemiGTPApp?.requestStock?.(name,selection);
     render();
   }
 
