@@ -1018,10 +1018,10 @@
 .industry-sector-us-board > [data-us-industry-market-strip] > [data-central-widget-id="btc-usd"]{grid-area:3/2}
 .industry-sector-us-board > [data-us-industry-market-strip] > [data-us-board-placeholder="eth"]{grid-area:3/3}
 .industry-sector-us-board > [data-us-industry-market-strip] > [data-us-board-placeholder="xrp"]{grid-area:3/4}
-/* Same muted palette as the KR market tiles. */
-.industry-sector-us-board > [data-us-industry-market-strip] > [data-industry-market-heat="up-low"]{--strip-heat:#514632!important}
-.industry-sector-us-board > [data-us-industry-market-strip] > [data-industry-market-heat="up-mid"]{--strip-heat:#7a653e!important}
-.industry-sector-us-board > [data-us-industry-market-strip] > [data-industry-market-heat="up-high"]{--strip-heat:#8c7546!important}
+/* US broadcast: muted green advances, existing blue declines. */
+.industry-sector-us-board > [data-us-industry-market-strip] > [data-industry-market-heat="up-low"]{--strip-heat:#35473d!important}
+.industry-sector-us-board > [data-us-industry-market-strip] > [data-industry-market-heat="up-mid"]{--strip-heat:#567556!important}
+.industry-sector-us-board > [data-us-industry-market-strip] > [data-industry-market-heat="up-high"]{--strip-heat:#637f5d!important}
 .industry-sector-us-board > [data-us-industry-market-strip] > [data-industry-market-heat="down-low"]{--strip-heat:#303b4a!important}
 .industry-sector-us-board > [data-us-industry-market-strip] > [data-industry-market-heat="down-mid"]{--strip-heat:#425571!important}
 .industry-sector-us-board > [data-us-industry-market-strip] > [data-industry-market-heat="down-high"]{--strip-heat:#4c6182!important}
@@ -1082,3 +1082,8 @@
  flex:0 0 auto;margin-left:auto;font-size:.74em!important;line-height:1.13!important;
  color:#bfc3cb!important;font-weight:400!important;opacity:.88;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums
 }
+
+/* Scope the green comparison to US broadcast stock tiles, never the KR board. */
+.industry-sector-us-board #marketIndustryMap .industry-map-stock.is-up.heat-low{--industry-tile-bg:#35473d}
+.industry-sector-us-board #marketIndustryMap .industry-map-stock.is-up.heat-mid{--industry-tile-bg:#567556}
+.industry-sector-us-board #marketIndustryMap .industry-map-stock.is-up.heat-high{--industry-tile-bg:#6e8e65}
