@@ -17,7 +17,7 @@
   const finite = n => typeof n === 'number' && Number.isFinite(n);
   const fmt = (n, unit='%') => finite(n) ? (n>0?'+':'')+n.toFixed(2)+unit : '—';
   const el = (tag, cls, text) => {const e=document.createElement(tag); e.className=cls; if(text!==undefined)e.textContent=text;return e;};
-  const colors = {up:['#514632','#665538','#7a653e','#8c7546'],down:['#303b4a','#38485f','#425571','#4c6182']};
+  const colors = {up:['#4b3031','#633b3e','#78494b','#925b5e'],down:['#303b4a','#38485f','#425571','#4c6182']};
   function color(e,n,sector=false){
     const mag=Math.abs(n), tier=mag>=(sector?3:5)?3:mag>=2?2:mag>=.75?1:0;
     e.style.backgroundColor=!finite(n)?'#292a2c':n===0?'#343536':colors[n>0?'up':'down'][tier];
