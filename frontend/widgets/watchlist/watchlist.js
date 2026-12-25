@@ -25,9 +25,12 @@
   const has = symbol => read().some(r => r.symbol === symbol);
   function toggle(symbol, name) {
     if (!symbol) return;
-    const rows = read();
-    const next = rows.some(r => r.symbol === symbol)
-      ? rows.filter(r => r.symbol !== symbol)
+    // Keep legacy name-only entries from the existing context sidebar intact.
+    let rows;
+    try { const stored=JSON.parse(localStorage.getItem(KEY)||'[]'); rows=Array.isArray(stored)?stored:[]; }
+    catch (_) { rows=[]; }
+    const next = rows.some(r => r?.symbol === symbol)
+      ? rows.filter(r => r?.symbol !== symbol)
       : [{ symbol, name: name || symbol }, ...rows];
     write(next);
     paintStars();
@@ -53,7 +56,14 @@
     star.setAttribute('aria-label', (star.dataset.watchName || '') + (on ? ' 관심종목에서 빼기' : ' 관심종목에 넣기'));
     star.title = on ? '관심종목에서 빼기' : '관심종목에 넣기';
   }
-  function paintStars() { document.querySelectorAll('[data-watch-star]').forEach(paintStar); }
+  function paintStars() {
+    document.querySelectorAll('[data-watch-star]').forEach(paintStar);
+    document.querySelectorAll('[data-chat-news-stock-watch]').forEach(button=>{
+      const on=has(button.dataset.chatNewsStockWatch);
+      button.setAttribute('aria-pressed',String(on));
+      button.title=on?'관심종목 해제':'관심종목 등록';
+    });
+  }
 
   // 거래대금 줄마다 ☆를 붙인다(순위가 새로 오면 줄이 다시 만들어지므로 그때마다).
   function decorateRanking() {
