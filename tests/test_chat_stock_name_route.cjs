@@ -584,6 +584,10 @@ test('FM NEWS approved article layout uses existing metadata, actions, search an
   assert.match(texts.indicator,/PCE 물가지수는 개인 소비 물가 변화를 측정한다\.$/);
   assert.equal(a.querySelector('.fm-news-related-first').textContent,'메타META');
   assert.equal(a.querySelector('.fm-news-tags').textContent,'전자부품·디스플레이웨어러블');
+  assert.equal(a.querySelector('.fm-news-sector-tags').textContent,'전자부품·디스플레이');
+  assert.equal(a.querySelector('.fm-news-theme-tags').textContent,'웨어러블');
+  assert.equal(a.querySelector('.fm-news-tags').parentElement,a.querySelector('.fm-news-related'));
+  assert.equal(a.querySelector('.fm-news-related-target').nextElementSibling,a.querySelector('.fm-news-tags'));
   assert.ok(a.querySelector('.fm-news-local-logo svg'));
   const actions=a.querySelector('[data-reply-actions]');
   assert.equal(actions.querySelectorAll('[data-first-reply-action]').length,5);
@@ -609,4 +613,6 @@ test('FM NEWS approved article layout uses existing metadata, actions, search an
   const css=read('shell/center-chat/news-feed.css');
   assert.match(css,/\.fm-news-article-feed \{ width:100%; max-width:680px/);
   assert.match(css,/\.fm-news-related \{[^}]*border:0; background:transparent/);
+  assert.match(css,/\.fm-news-sector-tags \{[^}]*justify-content:flex-start/);
+  assert.match(css,/\.fm-news-theme-tags \{[^}]*justify-content:flex-end; text-align:right/);
 });

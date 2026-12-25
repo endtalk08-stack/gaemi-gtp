@@ -313,7 +313,12 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       const block=document.createElement('div');block.className='fm-news-related';
       const searchTags=parent=>{
         const tags=document.createElement('div');tags.className='fm-news-tags';
-        for(const value of [...new Set([...p.sectors,...p.themes])])tags.appendChild(fmLink(value,()=>requestNews(value)));
+        for(const [kind,values] of [['sector',p.sectors],['theme',p.themes]]){
+          if(!values.length)continue;
+          const group=document.createElement('div');group.className='fm-news-tag-group fm-news-'+kind+'-tags';
+          for(const value of [...new Set(values)])group.appendChild(fmLink(value,()=>requestNews(value)));
+          tags.appendChild(group);
+        }
         if(tags.childElementCount)parent.appendChild(tags);
       };
       for(const target of p.targets){
@@ -325,14 +330,13 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         first.appendChild(fmLink(target.name,open,'fm-news-target-name'));
         if(target.symbol)first.appendChild(fmLink(target.symbol,open,'fm-news-target-ticker'));
         info.appendChild(first);
-        if(p.targets.length===1)searchTags(info);
         row.append(fmLogo(target),info);
         const button=fmInterestButton(target);if(button)row.appendChild(button);
         block.appendChild(row);
       }
       // The article-level sector/theme labels apply to the whole article, not
       // individually to every stock when multiple targets are listed.
-      if(p.targets.length!==1)searchTags(block);
+      searchTags(block);
       return block;
     }
 
