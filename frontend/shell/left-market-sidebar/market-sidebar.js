@@ -990,7 +990,14 @@
         const cap = Number(stock?.market_cap_usd);
         return Number.isFinite(cap) && cap > 0 ? cap : 0;
       };
-      industryTreemapHasData = orderedRows.reduce((n, row) => n + row.stocks.filter(capOf).length, 0) >= TREEMAP_MIN_CAPS;
+      // On the US broadcast board only, omit the four owner-marked unreadable
+      // central tiles. Keep the shared quote roster and side ranking intact.
+      const broadcastBoard = Boolean(list.parentElement?.classList?.contains('industry-sector-us-board'));
+      const hiddenBoardStocks = new Set(['CRWD', 'APP', 'LNG', 'IREN']);
+      const displayRows = broadcastBoard ? orderedRows.map(row => ({
+        ...row, stocks: row.stocks.filter(stock => !hiddenBoardStocks.has(industrySymbol(stock.symbol)))
+      })) : orderedRows;
+      industryTreemapHasData = displayRows.reduce((n, row) => n + row.stocks.filter(capOf).length, 0) >= TREEMAP_MIN_CAPS;
       const size = industryTreemapSize(list);
       if (requestedIndustryHeight && broadcastTreemapPane(list) && window.innerWidth >= 1024) {
         list.style.setProperty('--industry-domestic-height', size.height + 'px');
@@ -1000,7 +1007,7 @@
         // Fall back to the row layout on narrow panels and phones, or when the server
         // has not sent today's market caps yet.
         if (width < TREEMAP_MIN_WIDTH || !industryTreemapHasData) return false;
-        const sectors = orderedRows.map(row => ({
+        const sectors = displayRows.map(row => ({
           ...row,
           stocks: row.stocks.filter(capOf).sort((a, b) => capOf(b) - capOf(a)),
         })).map(row => ({ ...row, total: row.stocks.reduce((sum, stock) => sum + capOf(stock), 0) }))
@@ -1015,7 +1022,7 @@
         // Packing against the fitted height changes which sector and company is above another.
         const referenceHeight = Math.round(width * TREEMAP_ASPECT);
         const scaledY = y => Math.round(y * height / referenceHeight);
-        const board=window.innerWidth>=1024 && list.parentElement?.classList?.contains('industry-sector-us-board');
+        const board=window.innerWidth>=1024 && broadcastBoard;
         // Fixed sector blocks match the approved two halves, not a new
         // market-cap arrangement on each quote. Stock sizing remains by cap.
         const slots={information_technology:[0,0,.5,.5],communication_services:[.5,0,.304,.5],consumer_discretionary:[.804,0,.196,.5],
@@ -1121,7 +1128,7 @@
       if (renderTreemap()) return;
       list.classList?.remove?.('industry-map-treemap');
       list.style?.removeProperty?.('height');
-      orderedRows.forEach(({ sector, stocks: ranked }, index) => {
+      displayRows.forEach(({ sector, stocks: ranked }, index) => {
         const sectorPct = sectorPctFor(sector);
         const row = document.createElement('div');
         row.className = 'industry-map-row'
