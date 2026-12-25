@@ -2232,6 +2232,24 @@ test('broadcast shell hides only the panel seam and header line paint', () => {
 });
 
 
+test('industry height grip matches visible drag distance in combined and separate US boards',()=>{
+  const dom=new JSDOM('<div data-industry-widget-target="center"><div id="marketIndustryMap"></div></div>',{url:'https://example.test/broadcast',runScripts:'outside-only'});
+  const w=dom.window,d=w.document;w.GaemiGTPPageMode='broadcast';
+  const heights=[];w.GaemiGTPMarketSidebar={syncIndustryLayout(){},setBroadcastIndustryHeight(h){heights.push(h);}};
+  w.eval(readFileSync('frontend/widgets/industry/industry-widget.js','utf8'));w.GaemiGTPIndustryWidget.mount();
+  const host=d.querySelector('[data-industry-widget-target]'),map=d.querySelector('#marketIndustryMap'),grip=d.querySelector('[data-industry-height-handle]');
+  map.getBoundingClientRect=()=>({height:600});
+  host.classList.add('industry-sector-us-board');
+  dispatchPointer(w,grip,'pointerdown',0,900);dispatchPointer(w,grip,'pointerup',0,750);
+  assert.equal(heights.at(-1),500);
+  grip.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowDown'}));assert.equal(heights.at(-1),616);
+  host.classList.add('industry-sector-us-board-separate');
+  dispatchPointer(w,grip,'pointerdown',0,900);dispatchPointer(w,grip,'pointerup',0,750);
+  assert.equal(heights.at(-1),450);
+  grip.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowDown'}));assert.equal(heights.at(-1),624);
+  dom.window.close();
+});
+
 test('domestic sector dropdown preserves existing US map, loads five groups and restores original map', async () => {
   const dom = new JSDOM('<div id="marketIndustryWidgetSlot"><div id="marketIndustryMap"><span id="usOriginal">반도체</span></div></div><div data-industry-widget-target="center"></div>', {url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
   const w=dom.window,d=w.document;

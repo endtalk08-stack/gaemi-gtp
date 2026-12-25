@@ -19,9 +19,13 @@
     let drag = null;
     const setHeight = height => window.GaemiGTPMarketSidebar?.setBroadcastIndustryHeight?.(height);
     const clear = () => { drag = null; button.style.removeProperty('--industry-height-delta'); };
+    // The combined US board has one market row for every two map rows.
+    // Convert the user's visible outer-height drag to the map's stored height.
+    const heightScale = () => target.classList.contains('industry-sector-us-board') &&
+      !target.classList.contains('industry-sector-us-board-separate') ? 2 / 3 : 1;
     button.addEventListener('pointerdown', event => {
       if (event.button !== 0) return;
-      drag = { id: event.pointerId, y: event.clientY, height: map.getBoundingClientRect().height };
+      drag = { id: event.pointerId, y: event.clientY, height: map.getBoundingClientRect().height, scale: heightScale() };
       try { button.setPointerCapture?.(event.pointerId); } catch (_) {}
     });
     button.addEventListener('pointermove', event => {
@@ -32,7 +36,7 @@
     button.addEventListener('pointerup', event => {
       if (!drag || drag.id !== event.pointerId) return;
       const delta = event.clientY - drag.y;
-      const height = drag.height + delta;
+      const height = drag.height + delta * drag.scale;
       clear();
       if (Math.abs(delta) >= 3) setHeight(height);
     });
@@ -41,7 +45,7 @@
     button.addEventListener('keydown', event => {
       if (event.key === 'Home') setHeight(null);
       else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-        setHeight(map.getBoundingClientRect().height + (event.key === 'ArrowDown' ? 24 : -24));
+        setHeight(map.getBoundingClientRect().height + (event.key === 'ArrowDown' ? 24 : -24) * heightScale());
       } else return;
       event.preventDefault();
     });

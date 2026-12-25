@@ -640,7 +640,8 @@
         const hb=host.getBoundingClientRect(),pb=pane.getBoundingClientRect();
         const available=Math.floor(Math.min(v,pb.bottom)-Math.max(hb.top,pb.top||0)-32);
         if(available>=360&&width>=TREEMAP_MIN_WIDTH){
-          const row=Math.floor(Math.min(available/3, requestedIndustryHeight>0?Math.max(120,requestedIndustryHeight/2):Infinity));
+          const rows=host.classList.contains('industry-sector-us-board-separate')?2:3;
+          const row=Math.floor(Math.min(available/rows, requestedIndustryHeight>0?Math.max(120,requestedIndustryHeight/2):Infinity));
           host.style.setProperty('--us-board-row-height',row+'px');
           return {width,height:row*2};
         }
