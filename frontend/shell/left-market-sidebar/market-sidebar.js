@@ -909,12 +909,6 @@
       const stockPctFor = (stock, live = industryQuoteFor(stock.symbol)) =>
         live ? (Number.isFinite(live.change_pct) ? live.change_pct : null)
           : stock.hideChange || closeExpired(stock) ? null : Number.isFinite(stock.change_pct) ? stock.change_pct : null;
-      // Reuse the same already validated quote and display-name logic for
-      // the side rank; this never performs a separate request.
-      if(window.GaemiGTPPageMode==='broadcast')window.GaemiGTPIndustryWidget?.setUsRankings?.(orderedRows.map(({sector,stocks})=>({
-        key:sector.key,name:sector.name,rate:sectorPctFor(sector),stocks:stocks.map(stock=>({symbol:String(stock.symbol),
-          name:tradingValueDisplayName({...stock,name:String(stock.source_name||stock.name||'')}),rate:stockPctFor(stock)}))
-      })));
       const makeStockTile = (stock, sector) => {
           const live = industryQuoteFor(stock.symbol);
           const pct = stockPctFor(stock, live);
