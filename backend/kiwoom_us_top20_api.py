@@ -59,6 +59,113 @@ def _get_us_industry_maps():
         return dict(result)
 
 
+
+_US_OFFICIAL_RANK_LOCK = threading.Lock()
+_US_OFFICIAL_RANK_CACHE = {"expires_at": 0.0, "data": None, "mode": None}
+_US_OFFICIAL_RANK_PATH = Path("/var/lib/gaemigtp-news/us-official-sector-ranks-last-good.json")
+
+
+def _valid_us_official_rank_snapshot(data, now):
+    try:
+        if not (data.get("ok") is True and data.get("market") == "us"
+                and data.get("source") == "kiwoom:usa10101+usa23000+usa23100"
+                and data.get("sector_count") == data.get("valid_count") == 41):
+            return False
+        stamp = datetime.fromisoformat(data["fetched_at"])
+        if not timedelta(0) <= now-stamp <= timedelta(days=10):
+            return False
+        rows = data["items"] + data["weak_items"]
+        if len(data["items"]) != 3 or len(data["weak_items"]) != 3:
+            return False
+        if [row["rank"] for row in rows] != [1, 2, 3, 41, 40, 39]:
+            return False
+        if len({row["code"] for row in rows}) != 6:
+            return False
+        for row in rows:
+            if not isinstance(row["name"], str) or not math.isfinite(row["change_pct"]):
+                return False
+            stocks = row["stocks"]
+            if len(stocks) != 3 or len({stock["symbol"] for stock in stocks}) != 3:
+                return False
+            if not all(isinstance(stock["name"], str) and stock["name"] and
+                       math.isfinite(stock["change_pct"]) for stock in stocks):
+                return False
+        return True
+    except (KeyError, AttributeError, TypeError, ValueError):
+        return False
+
+
+def _save_us_official_rank_snapshot(data):
+    tmp = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=_US_OFFICIAL_RANK_PATH.parent,
+                                         prefix=".us-official-ranks-", delete=False) as handle:
+            tmp = Path(handle.name)
+            json.dump(data, handle, ensure_ascii=False, separators=(",", ":"))
+        os.replace(tmp, _US_OFFICIAL_RANK_PATH)
+    except OSError:
+        pass
+    finally:
+        if tmp is not None:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
+def _get_us_official_ranks():
+    """On-demand board-only cache; reuse the already requested raw 41 industry returns."""
+    from backend.providers.kiwoom_us_industries import fetch_us_official_rank_members
+    now = datetime.now(timezone.utc)
+    # Only six member requests per shared 120-second regular-session cache;
+    # outside regular trading, keep last successful data and refresh less often.
+    mode = "live" if _us_close_phase(now)[0] == "capture" else "closed"
+    with _US_OFFICIAL_RANK_LOCK:
+        saved = _US_OFFICIAL_RANK_CACHE["data"]
+        if saved is None:
+            try:
+                if _US_OFFICIAL_RANK_PATH.stat().st_size <= 128000:
+                    candidate = json.loads(_US_OFFICIAL_RANK_PATH.read_text(encoding="utf-8"))
+                    if _valid_us_official_rank_snapshot(candidate, now):
+                        saved = candidate
+                        _US_OFFICIAL_RANK_CACHE["data"] = saved
+            except (OSError, ValueError):
+                pass
+        if saved is not None and not _valid_us_official_rank_snapshot(saved, now):
+            saved = None
+            _US_OFFICIAL_RANK_CACHE["data"] = None
+        if mode == _US_OFFICIAL_RANK_CACHE["mode"] and time.monotonic() < _US_OFFICIAL_RANK_CACHE["expires_at"]:
+            return {**saved, "mode": mode} if saved else {"ok": False, "error": "us_official_ranks_unavailable"}
+        ttl = 120 if mode == "live" else 1800
+        source = None
+        try:
+            source = _get_us_industry_maps().get("official")
+            if not source or not source.get("ok") or source.get("stale"):
+                raise ValueError("us_official_industry_incomplete")
+            rows = source["items"]
+            # Use the true original 1,2,3 and 41,40,39 ranks. No duplicate sectors.
+            strong = [{**row, "stocks": fetch_us_official_rank_members(row["code"], descending=True)}
+                      for row in rows[:3]]
+            weak = [{**row, "stocks": fetch_us_official_rank_members(row["code"], descending=False)}
+                    for row in rows[-1:-4:-1]]
+            result = {"ok": True, "market": "us", "source": "kiwoom:usa10101+usa23000+usa23100",
+                      "fetched_at": source["fetched_at"], "mode": mode, "stale": False,
+                      "sector_count": 41, "valid_count": 41, "items": strong, "weak_items": weak}
+            if not _valid_us_official_rank_snapshot(result, datetime.now(timezone.utc)):
+                raise ValueError("us_official_members_incomplete")
+        except Exception as exc:
+            _US_OFFICIAL_RANK_CACHE.update(expires_at=time.monotonic() + (120 if mode == "live" else 600), mode=mode)
+            if saved:
+                _US_OFFICIAL_RANK_CACHE["data"] = {**saved, "stale": True}
+                return {**saved, "mode": mode, "stale": True}
+            return {"ok": False, "error": _safe_industry_error(exc), "market": "us",
+                    "sector_count": source.get("sector_count") if source else None,
+                    "valid_count": source.get("valid_count") if source else None}
+        _US_OFFICIAL_RANK_CACHE.update(data=result, expires_at=time.monotonic()+ttl, mode=mode)
+        _save_us_official_rank_snapshot(result)
+        return result
+
+
 def _get_us_internet_platform_group():
     from backend.providers.kiwoom_us_industries import fetch_us_internet_platform_group
     from backend.providers.kiwoom_us_quotes import KiwoomReadOnlyError
@@ -2132,6 +2239,11 @@ class Handler(BaseHTTPRequestHandler):
                 result = snapshot()
             except Exception:
                 return self._json(503, {"ok": False, "error": "kr_sector_unavailable", "items": []})
+            return self._json(200 if result.get("ok") else 503, result)
+        if path.path == "/market/us-industries" and parse_qs(path.query).get("view") == ["us-official-ranks"]:
+            if not getattr(self.server, "qqq_feed_enabled", False):
+                return self._json(503, {"ok": False, "error": "industry_api_unavailable"})
+            result = _get_us_official_ranks()
             return self._json(200 if result.get("ok") else 503, result)
         if path.path == "/market/us-industries":
             if not getattr(self.server, "qqq_feed_enabled", False):

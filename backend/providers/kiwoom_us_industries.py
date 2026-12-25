@@ -243,7 +243,62 @@ def fetch_us_industry_maps(*, token=None):
     return {
         "legacy": _build_us_industry_map(official, performance, LEGACY_INDUSTRY_GROUPS),
         "heatmap": _build_us_industry_map(official, performance, INDUSTRY_GROUPS),
+        "official": build_us_official_industry_rows(official, performance),
     }
+
+
+
+def build_us_official_industry_rows(official, performance):
+    """Keep the complete original industry universe, without display-group averaging."""
+    names = {}
+    for row in official:
+        if not isinstance(row, dict):
+            continue
+        code = str(row.get("inds_cd") or "").strip()
+        name = str(row.get("inds_nm") or "").strip()
+        if re.fullmatch(r"[A-Za-z0-9]{1,12}", code) and name and len(name) <= 100:
+            names[code] = name
+    rates = {}
+    for row in performance:
+        if isinstance(row, dict):
+            code = str(row.get("inds_cd") or "").strip()
+            rate = _number(row.get("perf_1d"))
+            if code in names and rate is not None:
+                rates[code] = rate
+    rows = sorted(({"key": code, "code": code, "name": names[code], "change_pct": rate}
+                   for code, rate in rates.items()), key=lambda row: (-row["change_pct"], row["code"]))
+    complete = len(names) == 41 and len(rows) == 41 and any(row["change_pct"] != 0 for row in rows)
+    return {"ok": complete, "source": "kiwoom:usa10101+usa23000", "sector_count": len(names),
+            "valid_count": len(rows), "fetched_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+            "items": [{**row, "rank": i} for i, row in enumerate(rows, 1)]}
+
+
+def fetch_us_official_rank_members(industry_code, *, descending, token=None):
+    """Read only one selected industry's top or bottom constituents, never the entire market."""
+    code = _industry_code(industry_code)
+    records = _call("usa23100", {"stex_tp": "0", "sort_tp": "1" if descending else "2",
+                                  "inds_cd": code}, token=token).get("result_list")
+    if not isinstance(records, list):
+        raise KiwoomReadOnlyError("us_official_members_missing")
+    stocks = {}
+    for row in records:
+        if not isinstance(row, dict):
+            continue
+        symbol = str(row.get("stk_cd") or "").strip().upper()
+        name = str(row.get("stk_nm") or row.get("stk_enm") or "").strip()
+        price = _positive_price(row.get("cur_prc"))
+        change = _number(row.get("flu_rt"))
+        if not re.fullmatch(r"[A-Z0-9.-]{1,20}", symbol) or not name or len(name) > 100 or not price or change is None:
+            continue
+        sign = str(row.get("pred_pre_sig") or "").strip()
+        if sign in ("1", "2"):
+            change = abs(change)
+        elif sign in ("4", "5"):
+            change = -abs(change)
+        elif sign == "3":
+            change = 0.0
+        stocks.setdefault(symbol, {"symbol": symbol, "name": name, "change_pct": change})
+    return sorted(stocks.values(), key=lambda row: ((-1 if descending else 1)*row["change_pct"], row["symbol"]))[:3]
 
 
 def _build_us_industry_map(official, performance, groups):

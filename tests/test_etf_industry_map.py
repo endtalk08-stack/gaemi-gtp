@@ -640,5 +640,59 @@ class EtfIndustryMapTests(unittest.TestCase):
         self.assertEqual([row["symbol"] for row in rows], ["MSTR", "RIOT", "COIN"])
 
 
+    def test_official_industry_universe_uses_all_41_not_group_averages(self):
+        names = [{"inds_cd": str(i), "inds_nm": "업종"+str(i)} for i in range(1,42)]
+        returns = [{"inds_cd": str(i), "perf_1d": str(i-21)} for i in range(1,42)]
+        result = industries.build_us_official_industry_rows(names, returns)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["sector_count"], 41)
+        self.assertEqual([r["code"] for r in result["items"][:3]], ["41","40","39"])
+        self.assertEqual([r["code"] for r in result["items"][-1:-4:-1]], ["1","2","3"])
+        self.assertFalse(industries.build_us_official_industry_rows(names, returns[:-1])["ok"])
+        self.assertFalse(industries.build_us_official_industry_rows(names, [{**r,"perf_1d":"0"} for r in returns])["ok"])
+
+    def test_official_stock_ranking_requests_both_directions_and_keeps_signed_rates(self):
+        raw = {"result_list": [
+            {"stk_cd":"UP","stk_nm":"상승","cur_prc":"10","flu_rt":"10","pred_pre_sig":"2"},
+            {"stk_cd":"DOWN","stk_nm":"하락","cur_prc":"10","flu_rt":"9","pred_pre_sig":"5"},
+            {"stk_cd":"FLAT","stk_nm":"보합","cur_prc":"10","flu_rt":"0","pred_pre_sig":"3"},
+            {"stk_cd":"BAD","stk_nm":"누락","cur_prc":"0","flu_rt":"999"}]}
+        with patch.object(industries, "_call", return_value=raw) as call:
+            hi = industries.fetch_us_official_rank_members("310", descending=True, token="fixture")
+            lo = industries.fetch_us_official_rank_members("310", descending=False, token="fixture")
+        self.assertEqual([r["symbol"] for r in hi], ["UP","FLAT","DOWN"])
+        self.assertEqual([r["symbol"] for r in lo], ["DOWN","FLAT","UP"])
+        self.assertEqual(lo[0]["change_pct"], -9)
+        self.assertEqual([c.args[1]["sort_tp"] for c in call.call_args_list], ["1","2"])
+
+    def test_official_rank_cache_fetches_only_six_selected_members_and_keeps_last_good(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        names = [{"inds_cd":str(i),"inds_nm":"업종"+str(i)} for i in range(1,42)]
+        perf = [{"inds_cd":str(i),"perf_1d":str(i-21)} for i in range(1,42)]
+        raw = industries.build_us_official_industry_rows(names, perf)
+        members = [{"symbol":"A","name":"가","change_pct":1},
+                   {"symbol":"B","name":"나","change_pct":0},
+                   {"symbol":"C","name":"다","change_pct":-1}]
+        with TemporaryDirectory() as temp, \
+             patch.object(api,"_US_OFFICIAL_RANK_PATH",Path(temp)/"last.json"), \
+             patch.dict(api._US_OFFICIAL_RANK_CACHE, {"data":None,"expires_at":0,"mode":None}, clear=True), \
+             patch.object(api,"_get_us_industry_maps",return_value={"official":raw}) as maps, \
+             patch.object(industries,"fetch_us_official_rank_members",return_value=members) as fetch:
+            result = api._get_us_official_ranks()
+            self.assertTrue(result["ok"])
+            self.assertEqual([r["rank"] for r in result["items"]],[1,2,3])
+            self.assertEqual([r["rank"] for r in result["weak_items"]],[41,40,39])
+            self.assertEqual(fetch.call_count,6)
+            self.assertEqual(api._get_us_official_ranks(),result)
+            self.assertEqual(fetch.call_count,6)
+            api._US_OFFICIAL_RANK_CACHE["expires_at"] = 0
+            maps.return_value = {"official":{**raw,"ok":False}}
+            stale = api._get_us_official_ranks()
+            self.assertTrue(stale["stale"])
+            self.assertEqual(stale["items"],result["items"])
+            self.assertEqual(fetch.call_count,6)
+
+
 if __name__ == "__main__":
     unittest.main()
