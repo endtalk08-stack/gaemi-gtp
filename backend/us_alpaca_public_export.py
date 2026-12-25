@@ -15,9 +15,9 @@ CATEGORIES = {"계약", "제품", "재무", "인수합병", "경영", "법률", 
 
 
 def paragraphs(result):
-    """Canonical two paragraphs; retain every sentence of already saved legacy news."""
+    """Preserve every model-supplied nonempty paragraph; retain legacy fallback formatting."""
     lines = result.get("lines")
-    if isinstance(lines, list) and len(lines) == 2 and all(isinstance(s,str) and s.strip() for s in lines):
+    if isinstance(lines, list) and bool(lines) and all(isinstance(s,str) and s.strip() for s in lines):
         return [" ".join(s.split()) for s in lines]
     summary = str(result.get("summary") or "").strip()
     parts = [s.strip() for s in re.split(r"\n\s*\n|(?<=[다요죠음됨함]\.)\s+", summary) if s.strip()]
