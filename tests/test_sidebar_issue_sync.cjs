@@ -1585,8 +1585,8 @@ test('US broadcast center sector headings reserve domestic proportions and show 
 
 test('US narrow broadcast plain and news-wrapper tiles share desktop colors', () => {
   const css=fs.readFileSync('frontend/widgets/industry/industry-widget.css','utf8');
-  const start=css.lastIndexOf('@media(max-width:1023px)');
-  const rules=css.slice(start);
+  const start=css.indexOf('@media(max-width:1023px)',css.indexOf('/* Narrow US broadcast uses the list fallback'));
+  const rules=css.slice(start,css.indexOf('/* Keep ETF rankings',start));
   const prefix='.industry-sector-us-board #marketIndustryMap :is(.industry-map-stock,.industry-map-stock-cell-with-issue)';
   for(const [klass,color] of [
     ['is-up.heat-low','#35473d'],['is-up.heat-mid','#567556'],['is-up.heat-high','#6e8e65'],
