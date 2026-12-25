@@ -656,3 +656,29 @@ test('FM NEWS device voice picker selects and previews browser Korean voices wit
   assert.equal(spoken.at(-1).voice,undefined);
   w.GaemiGTPReplySpeech.stop();
 });
+
+test('FM NEWS continuous listening introduces a changed category only, without changing the body or order',async t=>{
+  const dom=new JSDOM('<body><button data-chat-play></button></body>',{url:'https://example.test/',runScripts:'outside-only'});
+  const w=dom.window,d=w.document;t.after(()=>w.close());
+  w.GaemiGTPPageMode='news';
+  w.speechSynthesis={speak(){}};
+  w.SpeechSynthesisUtterance=function(text){this.text=text;};
+  const entries=['속보','속보','종목','시장','업종','테마',''].map((category,i)=>{
+    const article=d.createElement('article');d.body.append(article);
+    return {article,text:'본문 '+i,item:{main_category:category}};
+  });
+  const timers=[];const spoken=[];let callback;
+  w.setTimeout=fn=>{timers.push(fn);return timers.length;};
+  w.clearTimeout=()=>{};
+  w.GaemiGTPReplySpeech={speak(text,opts){spoken.push(text);callback=opts.onEnd;return true;},stop(){}};
+  w.GaemiGTPApp={getNewsArticlesForPlay:()=>entries};
+  w.eval(fs.readFileSync(path.join(__dirname,'..','frontend/js/news-play.js'),'utf8'));
+  w.GaemiGTPNewsPlay.toggle();
+  for(let i=0;i<entries.length;i++){callback('done');timers.shift()?.();}
+  assert.deepEqual(spoken,['속보입니다. 본문 0','본문 1','종목 뉴스입니다. 본문 2','시장 뉴스입니다. 본문 3','업종 뉴스입니다. 본문 4','테마 뉴스입니다. 본문 5','본문 6']);
+  assert.deepEqual(entries.map(e=>e.text),entries.map((_,i)=>'본문 '+i));
+  w.GaemiGTPPageMode='broadcast';
+  w.GaemiGTPNewsPlay.toggle();
+  assert.equal(spoken.at(-1),'본문 0');
+  w.GaemiGTPNewsPlay.stop();
+});
