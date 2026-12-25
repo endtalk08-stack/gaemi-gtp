@@ -255,11 +255,11 @@
       const id = card.dataset.centralWidgetId;
       let line = card.querySelector('[data-market-tags]');
       // Nasdaq futures and QQQ share the same saved market news, not new requests.
-      const newsId=id==='nasdaq-futures'?'qqq':id;
+      const newsId=id;
       const tags = [...(macro[newsId] || []), ...(remarks[newsId] || []), ...(ai[newsId] || [])];
       const latest = latestOnly();
-      const board=Boolean(latest&&card.closest('.industry-sector-us-board')&&['qqq','nasdaq-futures','btc-usd','wti'].includes(id));
-      const nasdaq=id==='qqq'||id==='nasdaq-futures';
+      const board=Boolean(latest&&card.closest('.industry-sector-us-board')&&['qqq','btc-usd','wti'].includes(id));
+      const nasdaq=id==='qqq';
       // Nasdaq has three headlines; the compact oil and BTC cards
       // show one each. Only Nasdaq displays a small relative age on the right.
       if(board){
