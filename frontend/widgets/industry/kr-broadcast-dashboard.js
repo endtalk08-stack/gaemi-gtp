@@ -33,7 +33,7 @@
   }
   function ready(data){
     return Array.isArray(data?.weak_items) && data.weak_items.length===3 &&
-      data.weak_items.every((r,i)=>r.rank===[44,43,42][i] && typeof r.name==='string' && finite(r.change_pct) &&
+      data.weak_items.every((r,i)=>r.rank===(data.sector_count===17?[17,16,15]:[44,43,42])[i] && typeof r.name==='string' && finite(r.change_pct) &&
         Array.isArray(r.stocks) && r.stocks.every(s=>typeof s.symbol==='string' && typeof s.name==='string' && finite(s.change_pct))) &&
       data.fixed_quotes && Object.keys(data.fixed_quotes).some(k=>finite(data.fixed_quotes[k]?.change_pct));
   }
