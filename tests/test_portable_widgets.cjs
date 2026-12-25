@@ -2351,7 +2351,7 @@ test('broadcast industry map returns from left to the visible center blank area,
   }
 });
 
-test('fixed domestic dashboard has eleven stable groups, nine market tiles and signed outer ranks', async () => {
+test('fixed domestic dashboard has eleven stable groups, eight market tiles, one X and signed outer ranks', async () => {
   const dom=new JSDOM('<div id="grid"></div>',{url:'https://example.test/broadcast',runScripts:'outside-only'});
   const w=dom.window, d=w.document;
   w.HTMLCanvasElement.prototype.getContext=()=>({
@@ -2373,7 +2373,9 @@ test('fixed domestic dashboard has eleven stable groups, nine market tiles and s
   dash.paint(root,data);
   assert.equal(root.dataset.layout,'broadcast-dashboard');
   assert.equal(root.querySelectorAll('.krbd-group').length,11);
-  assert.equal(root.querySelectorAll('.krbd-markets .krbd-tile').length,9);
+  assert.equal(root.querySelectorAll('.krbd-markets .krbd-tile').length,8);
+  assert.equal(root.querySelector('.krbd-market-placeholder').textContent,'X');
+  assert.equal(root.querySelector('.krbd-markets [data-quote-id="us-10y"]'),null);
   assert.equal(root.querySelectorAll('.krbd-side-group').length,6);
   assert.deepEqual([...root.querySelectorAll('.krbd-side-head')].map(x=>x.textContent),['업종1 +4.00%','업종2 +3.00%','업종3 +2.00%','업종44 -3.00%','업종43 -2.00%','업종42 -1.00%']);
   assert.equal(root.querySelector('[data-quote-id="sox"] .krbd-name').textContent,'반도체');
@@ -2403,9 +2405,11 @@ test('domestic market feeds paint independently and retain verified values acros
   w.HTMLCanvasElement.prototype.getContext=()=>null;
   let now=Date.now();w.Date.now=()=>now;
   let resolveSlow, rejectFx=false, fxCalls=0;
+  const marketUrls=[];
   const slow=new Promise(resolve=>{resolveSlow=resolve});
   const quote=(mid,dayDiffPercent)=>({mid,dayDiffPercent,marketState:'closed',stale:true,timestamp:new Date(now-120000).toISOString()});
   w.fetch=async url=>{
+    marketUrls.push(url);
     if(url.includes('biquote.io')) {
       if(url.includes('USDKRW')){
         fxCalls++;
@@ -2438,6 +2442,7 @@ test('domestic market feeds paint independently and retain verified values acros
     assert.equal(fxCalls,1,'prefetch and paint share one request');
     resolveSlow({ok:true,json:async()=>({ok:true,indicator:'sox',price:9743.25,change_pct:-.9,as_of:'2026-12-24'})});
     await pending;
+    assert.ok(!marketUrls.some(url=>url.includes('indicator=us-10y')),'blank domestic slot must not request US 10-year quotes');
     assert.equal(rate('sox'),'-0.90%');
     rejectFx=true;now+=60000;
     await dash.prefetch(root);
