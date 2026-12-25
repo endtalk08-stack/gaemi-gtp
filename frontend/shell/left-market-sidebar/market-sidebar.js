@@ -612,19 +612,6 @@
         ? list.closest?.('#mainContent') : null;
     };
     let industryTreemapHasData = false;
-    const fullscreenDisplay = window.matchMedia?.('(display-mode: fullscreen)');
-    const desktopFullscreen = (list) => {
-      if (window.innerWidth < 1024) return false;
-      // An unrelated fullscreen video must not make the broadcast take over.
-      if (document.fullscreenElement) return document.fullscreenElement.contains(list);
-      if (fullscreenDisplay?.matches) return true;
-      // Browser F11 can leave document.fullscreenElement empty. Require both a
-      // screen-sized window and viewport with no browser chrome as a fallback.
-      const { screen, innerWidth, innerHeight, outerWidth, outerHeight } = window;
-      return screen?.width > 0 && screen?.height > 0 &&
-        Math.abs(screen.width - outerWidth) <= 4 && Math.abs(screen.height - outerHeight) <= 4 &&
-        Math.abs(outerWidth - innerWidth) <= 4 && Math.abs(outerHeight - innerHeight) <= 4;
-    };
     const isSoloBroadcastTreemap = (list, pane) => {
       const dockBody = list.closest?.('#centralWidgetDockBody');
       const sidebarsOpen = ['left-home-open', 'left-market-open', 'left-context-open', 'left-plugin-open', 'right-panel-open']
@@ -639,8 +626,9 @@
       const pane = broadcastTreemapPane(list);
       const main = document.getElementById('mainContent') || pane;
       const solo = isSoloBroadcastTreemap(list, pane);
-      const fullscreen = solo && desktopFullscreen(list);
-      main?.classList?.toggle('gaemi-industry-fullscreen', fullscreen);
+      // Never take over the workspace. F11 remains a browser-controlled
+      // choice; keep the normal header, dock, and sidebar controls available.
+      main?.classList?.toggle('gaemi-industry-fullscreen', false);
       const width = Math.round(list.clientWidth || 0);
       // In the optional broadcast board the market strip and the two map
       // halves share the same exact row size as the three side groups.
@@ -649,7 +637,7 @@
         const hb=host.getBoundingClientRect(),pb=pane.getBoundingClientRect();
         const available=Math.floor(Math.min(v,pb.bottom)-Math.max(hb.top,pb.top||0)-32);
         if(available>=360&&width>=TREEMAP_MIN_WIDTH){
-          const row=Math.floor(Math.min(available/3, requestedIndustryHeight>0&&!fullscreen?Math.max(120,requestedIndustryHeight/2):Infinity));
+          const row=Math.floor(Math.min(available/3, requestedIndustryHeight>0?Math.max(120,requestedIndustryHeight/2):Infinity));
           host.style.setProperty('--us-board-row-height',row+'px');
           return {width,height:row*2};
         }
@@ -668,21 +656,10 @@
       const hasBounds = viewport > 0 && Number.isFinite(top) && Number.isFinite(paneBox?.bottom);
       const available = hasBounds
         ? Math.floor(Math.min(viewport, paneBox.bottom) - Math.max(top, paneBox.top || 0)) : 0;
-      const windowed = solo && !fullscreen && !document.fullscreenElement &&
+      const windowed = solo &&
         width >= TREEMAP_MIN_WIDTH && available >= 180;
       main?.classList?.toggle('gaemi-industry-windowed-fill', windowed);
-      if (fullscreen && width >= TREEMAP_MIN_WIDTH && viewport > 0) {
-        // Record edge to edge. Any live caption paints over the map; it never
-        // takes layout height, so the map stays fixed when the caption appears.
-        const header = list.parentElement?.querySelector(':scope > [data-sector-control]');
-        const headerHeight = header ? Math.ceil(header.getBoundingClientRect().height) : 0;
-        const strip = list.parentElement?.querySelector(':scope > [data-us-industry-market-strip]:not([hidden])');
-        const stripHeight = strip ? Math.ceil(strip.getBoundingClientRect().height) : 0;
-        return { width, height: Math.max(180, Math.floor(viewport) - headerHeight - stripHeight) };
-      }
-      // The manual grip is independent of which market cards sit above the map.
-      // Fullscreen keeps its existing automatic fill; the ordinary desktop scene
-      // can resize, including when the sector is the only central widget.
+      // The normal workspace can resize even with only the sector widget.
       const manualLimit = available - 24;
       if (pane && window.innerWidth >= 1024 && requestedIndustryHeight > 0 && manualLimit >= 180) {
         return { width, height: Math.min(manualLimit, Math.max(180, requestedIndustryHeight)) };
@@ -699,8 +676,7 @@
         Math.max(0, usable - 340));
       const roomForMap = usable - caption;
       // For the market-cards-over-map scene, use the remaining vertical area.
-      // Preserve the caption lane and the bottom drop space; don't change
-      // the solo fullscreen scene or a layout with widgets below the map.
+      // Preserve the caption lane and bottom drop space, including layouts with widgets below the map.
       const dock = list.closest?.('#centralWidgetDockBody');
       const mapCard = list.closest?.('[data-central-widget-id="industry"]');
       const marketCardsAbove = window.innerWidth >= 1024 && mapCard && dock?.lastElementChild === mapCard &&
@@ -730,7 +706,6 @@
       window.addEventListener('resize', resize);
       window.visualViewport?.addEventListener?.('resize', resize);
       document.addEventListener('fullscreenchange', resize);
-      fullscreenDisplay?.addEventListener?.('change', resize);
       window.addEventListener('gaemi:widget-change', resize);
       window.addEventListener('gaemi:widget-placement', resize);
       window.addEventListener('gaemi:left-panel-maximize',resize);
