@@ -66,6 +66,8 @@
   let marketQuotes={}, lastRead=0, pending=null, observer=null;
   function fit(root){
     if(!root.isConnected)return;
+    const compact=root.clientWidth>0&&root.clientWidth<700, minFont=compact?6:10;
+    root.classList.toggle('krbd-compact',compact);
     let canvas;
     try{canvas=document.createElement('canvas').getContext('2d');}catch(_){return;}
     if(!canvas)return;
@@ -76,17 +78,18 @@
       return canvas.measureText(text).width;
     };
     const fitWidth=(e,text,limit,max)=>{
-      let size=Math.max(10,Math.floor(max));
-      while(size>10&&widthAt(e,text,size)>limit)size--;
+      let size=Math.max(minFont,Math.floor(max));
+      while(size>minFont&&widthAt(e,text,size)>limit)size--;
       return size;
     };
     for(const head of root.querySelectorAll('.krbd-side-head')){
-      const width=head.clientWidth-8,height=head.clientHeight-4;
-      if(width>0&&height>0)head.style.fontSize=fitWidth(head,head.textContent,width,Math.min(23,height/1.13))+'px';
+      const width=head.clientWidth-(compact?2:8),height=head.clientHeight-4;
+      const label=compact?head.textContent.split(/\s+/).reduce((a,b)=>a.length>b.length?a:b,''):head.textContent;
+      if(width>0&&height>0)head.style.fontSize=fitWidth(head,label,width,Math.min(23,height/(compact?2.26:1.13)))+'px';
     }
     for(const t of root.querySelectorAll('.krbd-tile')){
       const name=t.querySelector('.krbd-name'),price=t.querySelector('.krbd-price'),rate=t.querySelector('.krbd-rate');
-      const w=t.clientWidth-10,h=t.clientHeight-8;if(w<=0||h<=0)continue;
+      const w=t.clientWidth-(compact?2:10),h=t.clientHeight-(compact?2:8);if(w<=0||h<=0)continue;
       if(price){
         // Market values are secondary; spend the available room on movement.
         const rs=fitWidth(rate,rate.textContent,w,Math.min(100,h/2.52));
@@ -96,18 +99,18 @@
         continue;
       }
       function candidate(parts){
-        for(let size=Math.min(96,Math.floor(h*.55));size>=10;size--){
+        for(let size=Math.min(96,Math.floor(h*.55));size>=minFont;size--){
           canvas.font='700 '+size+'px sans-serif';
           const widest=Math.max(...parts.map(p=>canvas.measureText(p).width));
-          const rs=Math.max(10,Math.round(size*.72));canvas.font='700 '+rs+'px sans-serif';
+          const rs=Math.max(minFont,Math.round(size*.72));canvas.font='700 '+rs+'px sans-serif';
           if(widest<=w && canvas.measureText(rate.textContent).width<=w &&
               (!price||canvas.measureText(price.textContent).width<=w) && (parts.length*1.05+(.76*(price?2:1)))*size+5<=h)return size;
-        }return 10;
+        }return minFont;
       }
       const single=[t.dataset.label], split=t.dataset.split?.split('|'), one=candidate(single),two=split?candidate(split):0;
       const parts=two>one*1.12?split:single, size=Math.max(one,two>one*1.12?two:one);
       name.textContent=parts.join('\n');name.style.fontSize=size+'px';
-      rate.style.fontSize=Math.max(10,Math.round(size*.72))+'px';if(price)price.style.fontSize=rate.style.fontSize;
+      rate.style.fontSize=Math.max(minFont,Math.round(size*.72))+'px';if(price)price.style.fontSize=rate.style.fontSize;
     }
   }
   function applyMarket(root){
