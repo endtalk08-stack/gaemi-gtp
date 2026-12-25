@@ -2444,13 +2444,14 @@ test('fixed domestic dashboard has eleven stable groups, eight market tiles, one
   assert.equal(root.dataset.layout,'broadcast-dashboard');
   assert.equal(root.querySelectorAll('.krbd-group').length,11);
   assert.equal(root.classList.contains('krbd-compact'),true);
-  assert.ok([...root.querySelectorAll('.krbd-group-head')].some(h=>h.textContent==='AI·SW'&&h.title==='AI·소프트웨어'));
+  assert.ok([...root.querySelectorAll('.krbd-group-head')].some(h=>h.textContent==='AI·소프트웨어'&&h.title==='AI·소프트웨어'));
   const boardCss=readFileSync('frontend/widgets/industry/industry-widget.css','utf8');
   assert.doesNotMatch(boardCss,/\.kr-sector-grid\[data-layout="broadcast-dashboard"\]\{min-width:900px/);
   assert.equal(root.querySelectorAll('.krbd-markets .krbd-tile').length,8);
   assert.equal(root.querySelector('.krbd-market-placeholder').textContent,'X');
   assert.equal(root.querySelector('.krbd-markets [data-quote-id="us-10y"]'),null);
   assert.equal(root.querySelectorAll('.krbd-side-group').length,6);
+  assert.ok(parseFloat(root.querySelector('.krbd-side-head').style.fontSize)>23,'side heading uses available cell height');
   assert.deepEqual([...root.querySelectorAll('.krbd-side-head')].map(x=>x.textContent),['업종1 +4.00%','업종2 +3.00%','업종3 +2.00%','업종44 -3.00%','업종43 -2.00%','업종42 -1.00%']);
   assert.equal(root.querySelector('[data-quote-id="sox"] .krbd-name').textContent,'반도체');
   for(const market of root.querySelectorAll('.krbd-markets .krbd-tile')){

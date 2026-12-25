@@ -57,12 +57,27 @@ def symbols(row):
         if re.fullmatch(r"[A-Z][A-Z0-9.-]{0,11}|[0-9]{6}",s) and s not in out:out.append(s)
     return out[:20]
 
+def same_event(title_a,tickers_a,title_b,tickers_b):
+    """Conservative same-event wire update detection: overlapping ticker, two
+    substantive title terms, and an identical price/figure (not only a date)."""
+    if not set(tickers_a).intersection(tickers_b):return False
+    terms=lambda s:{w for w in re.findall(r"[가-힣A-Za-z]{3,}",s.casefold()) if w not in {"구매업체","구매업자","구매자","기업들","전망했다","발표했다"}}
+    figures=lambda s:set(re.findall(r"(?<!\d)\d{2,}(?:\.\d+)?(?!\d)",s.replace(",","")))
+    return len(terms(title_a)&terms(title_b))>=2 and bool(figures(title_a)&figures(title_b))
+
 def queue(db, row, now, stats, getter=tv):
     ident=str(row.get("id") or "")
     title=p.clean(row.get("title"))
     created=row.get("published")
     if not ident or not title or type(created) not in (int,float) or not now-p.DAY<=created<=now+300:return
     if db.execute("SELECT 1 FROM news WHERE id=? OR fingerprint=?",(ident,p.digest(p.norm(title)))).fetchone():return
+    syms=symbols(row)
+    # Skip older duplicate briefs only if the newer article already has a real body.
+    for old_title,raw in db.execute("SELECT title,input FROM news WHERE created>=? AND status IN ('queued','submitted','private_ready')",(created,)):
+        prev=json.loads(raw)
+        if same_event(title,syms,old_title,prev.get("tickers",[])):
+            db.execute("INSERT OR IGNORE INTO news(id,fingerprint,source_url,created,ticker,title,status,input,recorded) VALUES(?,?,?,?,?,?,?,?,?)",(ident,p.digest(p.norm(title)),"",created,syms[0] if syms else "",title,"duplicate_brief","{}",now));db.commit()
+            stats["duplicate_brief"]+=1;return
     detail=getter("/"+urllib.parse.quote(ident,safe=""))
     if detail.get("id")!=ident:raise ValueError("detail_id")
     body=clean_body(detail.get("astDescription"))
@@ -152,6 +167,13 @@ def feed(db,now):
         body="\n\n".join(p.clean(s) for s in x["lines"])
         iso=lambda t:dt.datetime.fromtimestamp(t,dt.timezone.utc).isoformat()
         items.append({**taxonomy_metadata(x),"id":p.digest("reuters:"+ident)[:16],"source":"개미지티피","provider":"Reuters","publication_enabled":True,"title":p.clean(x["title"]),"category":x["category"],"main_category":x["main_category"],"article_format":"ai_body","body":body,"summary":body,"keyword":p.clean(x["keyword"])[:100],"issues":[p.clean(x["keyword"])[:100]],"tickers":r.get("tickers",[])[:20],"markets":[s for s in x.get("markets",[]) if isinstance(s,str) and s in MARKETS][:10] if isinstance(x.get("markets"),list) else [],"published_at":iso(analyzed),"source_published_at":iso(created),"ai_analyzed_at":iso(analyzed),"url":url})
+    # For separate brief/full Reuters versions of the same fact, retain the newer
+    # source article. Unrelated stories about the same sector never match by category alone.
+    unique=[]
+    for item in sorted(items,key=lambda i:i["source_published_at"],reverse=True):
+        if any(item["main_category"]==other["main_category"] and item["category"]==other["category"] and same_event(item["title"],item["tickers"],other["title"],other["tickers"]) for other in unique):continue
+        unique.append(item)
+    items=sorted(unique,key=lambda i:i["published_at"],reverse=True)
     return {"ok":True,"publication_enabled":True,"provider":"Reuters","generated_at":dt.datetime.fromtimestamp(now,dt.timezone.utc).isoformat(),"items":items}
 
 APPROVED = json.loads("[{\"id\":\"tag:reuters.com,2026:newsml_L4N47Z0YO:0\",\"published_at\":\"2026-12-25T06:49:20+09:00\",\"title\":\"트럼프가 서명할 중국 반도체 규제 법안의 내용은 다음과 같다\",\"tickers\":[\"NVDA\",\"AMD\",\"AVGO\",\"ASML\",\"ANT\",\"GOOGL\"],\"result\":{\"article\":1,\"title\":\"트럼프, 중국 반도체 규제 및 AI 지식재산 보호 법안 서명 예정\",\"keyword\":\"중국 반도체 규제 법안\",\"category\":\"정책\",\"lines\":[\"도널드 트럼프 미국 대통령은 중국의 미국 민감 반도체 기술 접근을 단속하고 AI 칩 수출통제 체계를 개편하는 법안을 제정할 것이라고 밝혔다.\",\"해당 법안은 첨단 반도체 수출에 대한 의회의 권한을 확대하고, 기업들이 자사 반도체의 위치를 추적하며 밀수 의심 시 정부에 통보하도록 의무화한다.\",\"또한 미국 동맹국들이 중국으로 수출되는 반도체 제조 장비에 더 엄격한 제한을 두도록 압박하며, 미국 AI 모델의 무단 '증류'를 복제한 외국 기업을 제재하는 방안도 검토하도록 지시했다.\",\"이 조치로 엔비디아, AMD, 브로드컴, ASML 등 기업들의 매출에 타격이 예상되며, 향후 행정부가 엔비디아의 대중국 첨단 칩 판매 제한을 완화하기 어려워질 수 있다.\"],\"publish\":true,\"related_sectors\":[\"반도체\",\"AI·소프트웨어\"],\"related_themes\":[\"반도체 수출통제\",\"AI 지식재산 보호\"],\"usage\":{\"prompt_tokens\":1872,\"completion_tokens\":532,\"total_tokens\":2404},\"finish_reason\":\"stop\",\"main_category\":\"시장\",\"markets\":[\"필라델피아 반도체\"]},\"analyzed_at\":\"2026-12-25T23:24:50Z\"},{\"id\":\"tag:reuters.com,2026:newsml_L4N47Z0WG:0\",\"published_at\":\"2026-12-25T03:26:59+09:00\",\"title\":\"크리스마스 이브, 무역 낙관론과 초대형주 강세에 힘입어 월가 상승 마감\",\"tickers\":[\"META\",\"GOOGL\",\"NVDA\",\"ANT\"],\"result\":{\"article\":2,\"title\":\"미중 무역 휴전 연장 및 초대형주 강세로 월가 상승 마감\",\"keyword\":\"미중 무역 휴전 연장\",\"category\":\"지수\",\"lines\":[\"미국과 중국이 무역 휴전 기간을 6개월 연장하기로 합의하면서 월스트리트 주요 지수가 크리스마스 이브 단축 거래일에도 상승 마감했다.\",\"다우존스 산업평균지수는 0.86% 오른 50,539.15, S&P 500 지수는 0.71% 상승한 7,430.92, 나스닥 종합지수는 0.63% 오른 25,187.15를 기록했다.\",\"통신 서비스 부문이 1.2% 상승하며 가장 큰 폭의 오름세를 보였고, 메타 플랫폼스와 알파벳 등 초대형 기술주가 지수 상승을 견인했다.\",\"반도체 부문은 엔비디아가 0.7% 상승한 반면 마벨 테크놀로지가 2.4% 하락하는 등 엇갈린 흐름을 보였으며, 필라델피아 반도체 지수는 주간 4.4% 하락했다.\",\"앤트로픽은 장 초반 상장 후 최고치를 경신한 뒤 2.7% 상승 마감했으며, 이는 지난 11월 813억 달러 규모의 IPO 이후 지속된 강세 흐름의 연장선이다.\",\"중국 정부의 첨단 AI 칩 접근 제한 법안 관련 보복 조치 검토 가능성과 트럼프 대통령의 반도체 수출 제한 법안 서명 여부에 대한 불확실성은 여전히 시장 변동성 요인으로 남아 있다.\",\"크리스마스 휴장 영향으로 거래량은 20일 평균 대비 크게 낮은 104억2천만 주를 기록했으며, CBOE 변동성 지수는 2개월여 만의 최저치로 하락했다.\"],\"publish\":true,\"related_sectors\":[\"AI·소프트웨어\",\"반도체\",\"인터넷·플랫폼\"],\"related_themes\":[\"미중 무역 갈등\",\"AI 칩 규제\",\"산타클로스 랠리\"],\"usage\":{\"prompt_tokens\":2177,\"completion_tokens\":667,\"total_tokens\":2844},\"finish_reason\":\"stop\",\"main_category\":\"시장\",\"markets\":[\"나스닥100\",\"S&P500\",\"필라델피아 반도체\"]},\"analyzed_at\":\"2026-12-25T23:25:56Z\"}]")

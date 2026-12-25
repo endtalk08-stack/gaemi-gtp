@@ -33,3 +33,7 @@ class ReutersWeekendTest(unittest.TestCase):
         self.assertIsNone(r.reserve(db,1000,now+70))
         self.assertEqual(len(r.APPROVED),2)
         self.assertTrue(all(r.valid(s["result"]) for s in r.APPROVED))
+
+    def test_same_reuters_update(self):
+        self.assertTrue(r.same_event("일본 알루미늄 구매사, 1분기 프리미엄 톤당 125달러로 합의",["AA"],"일본 알루미늄 구매업체, 1~3월 프리미엄 톤당 125달러로 51% 인하 합의",["AA"]))
+        self.assertFalse(r.same_event("일본 알루미늄 구매사, 1분기 프리미엄 톤당 125달러로 합의",["AA"],"일본 알루미늄 프리미엄 톤당 200달러",["AA"]))
