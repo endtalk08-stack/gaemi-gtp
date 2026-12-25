@@ -248,6 +248,25 @@ def fetch_us_industry_maps(*, token=None):
 
 
 
+def fetch_us_heatmap_metadata(*, token=None):
+    """Catalog-only grouping for the fixed US heatmap; ETF quotes own the headers.
+
+    No usa23000 official 41-industry performance request. The old full
+    ranking remains available solely on the legacy/rollback API.
+    """
+    access_token = token or _access_token()
+    official = _call("usa10101", {"gubun": "1"}, token=access_token).get("list")
+    if not isinstance(official, list) or not official:
+        raise KiwoomReadOnlyError("kiwoom_industry_catalog_missing")
+    result = _build_us_industry_map(official, [], INDUSTRY_GROUPS)
+    for row in result["items"]:
+        row["mapping_status"] = "matched" if row["codes"] else "unmatched"
+        row["change_method"] = None
+    result["mapping_complete"] = all(row["mapping_status"] == "matched" for row in result["items"])
+    result["source"] = "kiwoom:usa10101"
+    return result
+
+
 def build_us_official_industry_rows(official, performance):
     """Keep the complete original industry universe, without display-group averaging."""
     names = {}
