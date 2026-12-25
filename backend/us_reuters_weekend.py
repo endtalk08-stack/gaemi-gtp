@@ -180,7 +180,7 @@ def main():
         # Any crash after reservation is conservatively accounted; never silently duplicate submission.
         db.execute("UPDATE news SET status='failed' WHERE status='submitted'");db.commit()
         seed_approved(db)
-        next_poll=0;signature=None;stop=False
+        next_poll=0;signature=None;stop=False;poll_ok=None;poll_error='';last_poll=0;last_stats={};next_health=0
         def halt(*_):
             nonlocal stop
             stop=True
@@ -190,17 +190,23 @@ def main():
             now=time.time()
             if now>=next_poll:
                 next_poll=now+300
-                try:collect(db,now,Counter())
-                except Exception as e:p.log("REUTERS_COLLECT_ERROR",type(e).__name__)
+                try:
+                    stats=Counter();collect(db,now,stats);poll_ok=True;poll_error="";last_stats=dict(stats)
+                except Exception as e:
+                    poll_ok=False;poll_error=type(e).__name__;p.log("REUTERS_COLLECT_ERROR",poll_error)
+                last_poll=time.time()
             try:
                 process(db,quota,groq,Counter())
                 result=feed(db,time.time())
                 sig=p.digest(json.dumps(result["items"],ensure_ascii=False,sort_keys=True))
                 if sig!=signature:
                     upload_json(result,KEY);signature=sig;p.log("REUTERS_EXPORT",{"count":len(result["items"])})
-                if now+15>=next_poll:
+                if now>=next_health:
+                    next_health=now+300
                     count,charged=quota.execute(f"SELECT count(*),coalesce(sum({p.CHARGED_TOKENS}),0) FROM usage WHERE at>?",(now-p.DAY,)).fetchone()
-                    p.log("REUTERS_HEARTBEAT",{"statuses":dict(db.execute("SELECT status,count(*) FROM news GROUP BY status")),"calls_24h":count,"charged_24h":charged})
+                    health={"ok":True,"provider":"Reuters","generated_at":dt.datetime.now(dt.timezone.utc).isoformat(),"last_poll":dt.datetime.fromtimestamp(last_poll,dt.timezone.utc).isoformat(),"poll_ok":poll_ok,"poll_error":poll_error,"poll_stats":last_stats,"statuses":dict(db.execute("SELECT status,count(*) FROM news GROUP BY status")),"calls_24h":count,"charged_24h":charged,"public_count":len(result["items"]),"max_body_chars":max((len(i["body"]) for i in result["items"]),default=0)}
+                    p.log("REUTERS_HEARTBEAT",health)
+                    upload_json(health,"news/stocks/us/REUTERSHEALTH.json")
                     db.execute("DELETE FROM news WHERE recorded<? AND (analyzed_at IS NULL OR analyzed_at<?)",(now-7*p.DAY,now-p.DAY));db.commit()
             except Exception as e:p.log("REUTERS_PROCESS_ERROR",type(e).__name__)
             for _ in range(15):
