@@ -87,14 +87,22 @@
     const status = panel.querySelector('[data-kr-sector-status]');
     const list = panel.querySelector('[data-kr-sector-grid]');
     if (!data) {
+      panel.removeAttribute('data-quote-stale');
+      panel.removeAttribute('title');
       status.hidden = false;
       status.textContent = error ? '국내 섹터 시세를 확인할 수 없습니다' : '국내 섹터 시세 조회 중…';
       list.replaceChildren(); return;
     }
+    // Keep the last verified board stable without exposing internal status
+    // banners on air. Retain stale metadata and observation time for inspection.
+    const delayed=!!(error||data.stale||data.dashboard_stale);
+    panel.toggleAttribute('data-quote-stale',delayed);
+    if(delayed)panel.title='마지막 확인 시세 · 기준 '+data.as_of;
+    else panel.removeAttribute('title');
+    status.hidden=true;
+    status.textContent='';
     const dashboard=window.GaemiGTPKrBroadcastDashboard;
     if(dashboard?.ready(data)){
-      status.hidden=!error&&!data.stale&&!data.dashboard_stale;
-      status.textContent=status.hidden?'':'시세 갱신 지연';
       dashboard.paint(list,data); return;
     }
     dashboard?.stop();
@@ -110,9 +118,7 @@
       }
     }
     if(ranked) list.dataset.layout='ranked'; else delete list.dataset.layout;
-    status.hidden = !error && !data.stale && data.items.length > 0;
-    status.textContent = (error || data.stale) ? '시세 갱신 지연' : '';
-    if (!data.items.length) { status.hidden=false; status.textContent='상승 섹터 없음'; list.replaceChildren(); return; }
+     if (!data.items.length) { status.hidden=false; status.textContent='상승 섹터 없음'; list.replaceChildren(); return; }
     const sections=data.items.map(row => {
       const section = node('section','kr-sector-group');
       if(ranked) section.dataset.krSectorCode=row.code;
@@ -200,7 +206,7 @@
   // Market strip belongs only to the central US broadcast heatmap.
   // The adapter-owned quote DOM stays intact; heat colours follow the
   // already displayed signed change, never a fabricated price.
-  const usMarketLabels={'nasdaq-futures':'나스닥 선물 USDT',wti:'유가',gold:'금','dollar-index':'달러인덱스',
+  const usMarketLabels={'qqq':'나스닥 선물',wti:'유가',gold:'금','dollar-index':'달러인덱스',
     'us-2y':'국채 2년','us-10y':'국채 10년','night-futures':'코스피200 선물','btc-usd':'비트코인'};
   let usMarketMeasure=null;
   // Same size hierarchy as the domestic market tiles: fill the actual cell
@@ -223,7 +229,7 @@
       const id=card.dataset.centralWidgetId,title=card.querySelector('.central-widget-card__kospi-title'),
         price=card.querySelector('.central-widget-card__kospi-market strong'),
         rate=card.querySelector('.central-widget-card__kospi-change');
-      const w=card.clientWidth-12,h=(card.clientHeight-8)*(id==='nasdaq-futures'?.67:1);
+      const w=card.clientWidth-12,h=(card.clientHeight-8)*(id==='qqq'?.67:1);
       if(!title||!price||!rate||!usMarketLabels[id]||w<=0||h<=0)continue;
       const rs=parseFloat(fit(rate,rate.textContent,w,Math.min(100,h/2.52)));
       const sizes={'--us-market-rate-size':rs+'px',
