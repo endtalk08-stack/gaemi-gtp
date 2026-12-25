@@ -757,7 +757,7 @@ test('central broadcast fits all treemap sectors and reserves the caption lane o
   assert.ok(Math.abs(nvidiaTop() * large / natural - nvLarge) <= 5, 'Nvidia stays in the same vertical slot');
 });
 
-test('a solo desktop broadcast map fills below the controls in a window and edge to edge in F11', async () => {
+test('a solo desktop broadcast map retains controls in both a window and F11', async () => {
   const app = setup({ industries: treemapIndustries(), sidebarOpen: false });
   const pane = new Element('main');
   pane.classList.add('is-news-view');
@@ -789,19 +789,27 @@ test('a solo desktop broadcast map fills below the controls in a window and edge
 
   app.window.innerHeight = 1080;
   app.window.dispatchEvent({ type: 'resize' });
-  assert.ok(pane.classList.contains('gaemi-industry-fullscreen'));
-  assert.equal(pane.classList.contains('gaemi-industry-windowed-fill'), false);
-  assert.equal(app.industryMap.style.height, '1080px');
+  assert.equal(pane.classList.contains('gaemi-industry-fullscreen'), false);
+  assert.equal(pane.classList.contains('gaemi-industry-windowed-fill'), true);
+  assert.equal(app.industryMap.style.height, '1006px');
   assert.equal(treemapTiles(app).length, 52);
-  assert.equal(Math.max(...treemapBlocks(app).map(x => parseInt(x.style.left) + parseInt(x.style.width))), 1920);
-  assert.equal(Math.max(...treemapBlocks(app).map(x => parseInt(x.style.top) + parseInt(x.style.height))), 1080);
+  assert.equal(Math.max(...treemapBlocks(app).map(x => parseInt(x.style.left) + parseInt(x.style.width))), 1896);
+  assert.equal(Math.max(...treemapBlocks(app).map(x => parseInt(x.style.top) + parseInt(x.style.height))), 1006);
 
   dock.children.push({ dataset: { centralWidgetId: 'qqq' } });
   app.window.dispatchEvent({ type: 'gaemi:widget-change' });
   assert.equal(pane.classList.contains('gaemi-industry-fullscreen'), false);
   dock.children.pop();
   app.window.dispatchEvent({ type: 'gaemi:widget-change' });
-  assert.equal(pane.classList.contains('gaemi-industry-fullscreen'), true);
+  assert.equal(pane.classList.contains('gaemi-industry-fullscreen'), false);
+
+  // Closing and reopening the map must not reactivate takeover even at F11 dimensions.
+  app.industryMap.parentElement.classList.add('industry-sector-folded');
+  app.window.dispatchEvent({ type: 'gaemi:widget-change' });
+  assert.equal(pane.classList.contains('gaemi-industry-fullscreen'), false);
+  app.industryMap.parentElement.classList.remove('industry-sector-folded');
+  app.window.dispatchEvent({ type: 'gaemi:widget-change' });
+  assert.equal(pane.classList.contains('gaemi-industry-fullscreen'), false);
 
   app.window.innerHeight = 953;
   app.window.dispatchEvent({ type: 'resize' });
