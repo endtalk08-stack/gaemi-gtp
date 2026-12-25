@@ -16,6 +16,23 @@
   const LIST_WAIT_MS = 6000;   // how long to wait for the all-news list to appear
   const LIST_POLL_MS = 250;
   const READING_ATTR = 'data-chat-news-reading';
+  const CATEGORY_INTROS = Object.freeze({
+    '속보':'속보입니다.',
+    '외신':'속보입니다.',
+    '시장':'시장 뉴스입니다.',
+    '종목':'종목 뉴스입니다.',
+    '업종':'업종 뉴스입니다.',
+    '섹터':'업종 뉴스입니다.',
+    '테마':'테마 뉴스입니다.'
+  });
+  function articleSpeech(current,item,text) {
+    if(window.GaemiGTPPageMode!=='news')return text;
+    const category=String(item?.main_category||'').trim();
+    const intro=CATEGORY_INTROS[category]||'';
+    const changed=intro&&intro!==current.lastIntro;
+    current.lastIntro=intro;
+    return changed&&!String(text).trim().startsWith(intro)?intro+' '+text:text;
+  }
   let run = null;
   let token = 0;
   let openingList = false;
@@ -74,7 +91,7 @@
     current.token = mine;
     mark(article);
     showCaption(item);
-    const started = reader()?.speak?.(text, {
+    const started = reader()?.speak?.(articleSpeech(current,item,text), {
       onEnd(reason) {
         if (run !== current || current.token !== mine) return;
         if (reason === 'done') {
