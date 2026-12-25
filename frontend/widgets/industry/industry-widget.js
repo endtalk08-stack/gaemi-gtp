@@ -56,9 +56,6 @@
   // Broadcast-only selector. The original map remains the same portable DOM
   // node and continues to own the existing height grip and layout.
   const SECTOR_MARKET_KEY = 'gaemiGTP_broadcast_sector_market_v1';
-  const US_MARKET_LAYOUT_KEY = 'gaemiGTP_us_board_market_layout_v1';
-  let combineUsMarkets = true;
-  try { combineUsMarkets=localStorage.getItem(US_MARKET_LAYOUT_KEY)!=='separate'; } catch (_) {}
   let market = 'us', controller = null, timer = 0, generation = 0, cached = null;
   try { const saved=localStorage.getItem(SECTOR_MARKET_KEY); if (['kr','us-board'].includes(saved)) market=saved; } catch (_) {}
   const fmt = n => (n > 0 ? '+' : '') + n.toFixed(2) + '%';
@@ -347,10 +344,10 @@
     const visible=Boolean(strip && market==='us-board' && !target.classList.contains('industry-sector-folded') &&
       target.closest('[data-central-widget-id="industry"]')?.parentElement===document.getElementById('centralWidgetDockBody'));
     if(strip) {
-      const embedded=visible&&combineUsMarkets;
+      const embedded=visible;
       strip.hidden=!embedded;
       target.classList.toggle('industry-sector-us-board',visible);
-      target.classList.toggle('industry-sector-us-board-separate',visible&&!embedded);
+      target.classList.remove('industry-sector-us-board-separate');
       for(const side of target.querySelectorAll('[data-us-rank-side]'))side.hidden=!visible;
       if(embedded){
         for(const [id,label] of [['eth','이더리움'],['xrp','리플']]){
@@ -366,7 +363,7 @@
       if(visible){paintUsRankings(target);startUsRankings(target);}
     }
     if(!visible)stopUsRankings();
-    window.GaemiGTPWidgetDock?.setIndustryMarketStrip?.(visible&&combineUsMarkets?strip:null);
+    window.GaemiGTPWidgetDock?.setIndustryMarketStrip?.(visible?strip:null);
   }
   function bindSectorControl(target, map) {
     if (window.GaemiGTPPageMode !== 'broadcast' || target.querySelector('[data-sector-control]')) return;
@@ -380,8 +377,6 @@
     const options=[['kr','국내'],['us','미국'],['us-board','미국 방송형']].map(([id,label])=>{
       const button=node('button','industry-sector-option',label); button.type='button'; button.dataset.sectorMarket=id; menu.append(button); return button;
     });
-    const marketLayout=node('button','industry-sector-option');
-    marketLayout.type='button';marketLayout.dataset.usMarketLayout='true';menu.append(marketLayout);
     const fold=node('button','gtv-head__button industry-sector-fold');
     fold.type='button'; fold.dataset.sectorFold='true';
     const close=node('button','gtv-head__button industry-sector-close');
@@ -406,9 +401,6 @@
     const closeMenu = () => {menu.hidden=true; toggle.setAttribute('aria-expanded','false');};
     const show = () => {
       const domestic=market==='kr';
-      marketLayout.hidden=market!=='us-board';
-      marketLayout.textContent=combineUsMarkets?'시장 위젯 개별 배치':'시장 위젯 합치기';
-      marketLayout.setAttribute('aria-pressed',String(!combineUsMarkets));
       options.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.sectorMarket===market)));
       target.classList.toggle('industry-sector-domestic',domestic);
       target.classList.toggle('industry-sector-folded',folded);
@@ -434,11 +426,6 @@
     });
     menuHost.addEventListener('pointerdown',event=>event.stopPropagation());
     toggle.addEventListener('click',event=>{event.stopPropagation();menu.hidden=!menu.hidden;toggle.setAttribute('aria-expanded',String(!menu.hidden));});
-    marketLayout.addEventListener('click',event=>{
-      event.stopPropagation();closeMenu();combineUsMarkets=!combineUsMarkets;
-      try{localStorage.setItem(US_MARKET_LAYOUT_KEY,combineUsMarkets?'combined':'separate');}catch(_){}
-      show();window.GaemiGTPMarketSidebar?.syncIndustryLayout?.();toggle.focus();
-    });
     options.forEach(button=>button.addEventListener('click',event=>{
       event.stopPropagation(); closeMenu();
       const next=button.dataset.sectorMarket;
