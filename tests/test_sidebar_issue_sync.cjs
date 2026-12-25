@@ -1523,7 +1523,7 @@ test('broadcast height grip is visible independent of whether the central dock h
   assert.match(css, /height: var\(--industry-domestic-height, auto\) !important/);
 });
 
-test('US broadcast center sector headings reserve domestic proportions and fit both name and change', async () => {
+test('US broadcast center sector headings reserve domestic proportions and show only the name', async () => {
   const app=setup({industries:treemapIndustries()});
   const pane={getBoundingClientRect:()=>({top:0,bottom:1080})};
   app.window.GaemiGTPPageMode='broadcast';app.window.innerWidth=1920;app.window.innerHeight=1080;
@@ -1544,6 +1544,16 @@ test('US broadcast center sector headings reserve domestic proportions and fit b
     const h=parseInt(row.style.height),head=parseInt(row.style['--industry-treemap-head']);
     assert.ok(head>=20 && head<=h*.4);
     assert.ok(parseInt(row.children[0].style['--us-board-sector-head-font'])>=10);
-    assert.ok(row.children[0].querySelector('.industry-map-sector-change'));
+    assert.ok(row.children[0].querySelector('.industry-map-sector-name'));
+    assert.equal(row.children[0].querySelector('.industry-map-sector-change'), null);
+    assert.equal(row.children[0].dataset.industryQuoteMode, 'label-only');
   }
+  const before=app.calls.length;
+  app.industryQuotes([{symbol:'SOXX',price:141,change_pct:-.96,received_at_ms:1_000_000,stale:false},
+    {symbol:'PANW.O',price:100,change_pct:9.01,received_at_ms:1_000_000,stale:false}]);
+  const semiAfter=treemapBlocks(app).find(r=>r.dataset.industrySectorKey==='theme_semiconductors');
+  assert.equal(semiAfter.children[0].querySelector('.industry-map-sector-change'), null);
+  const stock=treemapTiles(app).find(s=>s.dataset.industrySymbol==='PANW');
+  assert.equal(stock.querySelector('.industry-map-stock-change').textContent,'+9.01%');
+  assert.ok(!app.calls.slice(before).some(call=>call.url.startsWith('/market/us-industry-etf-quotes')));
 });
