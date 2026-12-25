@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/probe_etf_rank_20261225.py","request_id":"etf-rank-20261225-1555","timeout":120}
