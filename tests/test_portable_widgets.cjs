@@ -2460,7 +2460,10 @@ test('US broadcast industry reuses eight market widgets, two placeholders, real 
   w.localStorage.setItem('gaemiGTP_widget_placements_v1',JSON.stringify(Object.fromEntries(active.map(id=>[id,'center']))));
   w.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1','true');
   const now=new Date().toISOString();
-  w.fetch=async url=>url==='/news/ai/us/market?include=kr'||url==='/news/ai/us/market'?{ok:true,json:async()=>({ok:true,items:[
+  let officialCalls=0;
+  const rankRow=(i,rank,rate)=>({code:String(i),key:String(i),name:'업종'+i,rank,change_pct:rate,stocks:[{symbol:'A'+i,name:'가',change_pct:2},{symbol:'B'+i,name:'나',change_pct:-1},{symbol:'C'+i,name:'다',change_pct:1}]});
+  const official={ok:true,market:'us',source:'kiwoom:usa10101+usa23000+usa23100',sector_count:41,valid_count:41,fetched_at:now,items:[rankRow(0,1,4),rankRow(1,2,3),rankRow(2,3,2)],weak_items:[rankRow(6,41,-3),rankRow(5,40,-2),rankRow(4,39,-1)]};
+  w.fetch=async url=>url==='/market/us-industries?view=us-official-ranks'?(officialCalls++,{ok:true,json:async()=>official}):url==='/news/ai/us/market?include=kr'||url==='/news/ai/us/market'?{ok:true,json:async()=>({ok:true,items:[
     {asset:'nasdaq',status:'ok',generated_at:now,headline:'나스닥 뉴스'},
     {asset:'btc',status:'ok',generated_at:now,headline:'비트코인 뉴스'},
     {asset:'wti',status:'ok',generated_at:now,headline:'원유 뉴스'}
@@ -2477,10 +2480,8 @@ test('US broadcast industry reuses eight market widgets, two placeholders, real 
   assert.equal(dock.isActive('eth'),false);assert.equal(dock.isActive('xrp'),false);
   assert.deepEqual([...grid.children].map(x=>x.dataset.centralWidgetId),['industry']);
   assert.equal(strip.children[0],qqq);
-  // Rankings are a read-only projection of existing verified group quotes,
-  // missing values never become zero, strong and weak groups never overlap.
-  const sideRows=[4,3,2,1,-1,-2,-3,null].map((rate,i)=>({key:String(i),name:'업종'+i,rate,stocks:[{symbol:'A'+i,name:'가',rate:2},{symbol:'B'+i,name:'나',rate:-1},{symbol:'C'+i,name:'다',rate:1},{symbol:'D'+i,name:'누락',rate:null}]}));
-  w.GaemiGTPIndustryWidget.setUsRankings(sideRows);
+  // The six original industry ranks must come from the separate official API.
+  assert.ok(officialCalls>=1);
   const left=d.querySelector('[data-us-rank-side="strong"]'),right=d.querySelector('[data-us-rank-side="weak"]');
   assert.deepEqual([...left.querySelectorAll('header')].map(x=>x.textContent),['업종0 +4.00%','업종1 +3.00%','업종2 +2.00%']);
   assert.deepEqual([...right.querySelectorAll('header')].map(x=>x.textContent),['업종6 -3.00%','업종5 -2.00%','업종4 -1.00%']);
@@ -2488,6 +2489,7 @@ test('US broadcast industry reuses eight market widgets, two placeholders, real 
   assert.deepEqual([...right.querySelectorAll('header')].map(x=>x.style.backgroundColor),['rgb(141, 77, 85)','rgb(129, 73, 81)','rgb(99, 64, 71)']);
   assert.deepEqual([...right.querySelectorAll('.us-board-rank-group:first-child .us-board-rank-rate')].map(x=>x.textContent),['-1.00%','+1.00%','+2.00%']);
   assert.ok(!left.textContent.includes('누락'));
+  assert.ok(left.querySelector('header').title.includes('키움 공식 41개'));
   d.querySelector('[data-sector-market="us"]').click();await tick();
   assert.equal(strip.hidden,true);assert.equal(left.hidden,true);assert.equal(qqq.parentElement,grid);
   d.querySelector('[data-sector-market="us-board"]').click();await tick();
