@@ -206,7 +206,7 @@
   // Market strip belongs only to the central US broadcast heatmap.
   // The adapter-owned quote DOM stays intact; heat colours follow the
   // already displayed signed change, never a fabricated price.
-  const usMarketLabels={'nasdaq-futures':'나스닥 선물 USDT',wti:'유가',gold:'금','dollar-index':'달러인덱스',
+  const usMarketLabels={'nasdaq-futures':'나스닥 선물',wti:'유가',gold:'금','dollar-index':'달러인덱스',
     'us-2y':'국채 2년','us-10y':'국채 10년','night-futures':'코스피200 선물','btc-usd':'비트코인'};
   let usMarketMeasure=null;
   // Same size hierarchy as the domestic market tiles: fill the actual cell
