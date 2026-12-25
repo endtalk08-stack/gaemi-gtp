@@ -9,8 +9,8 @@
     gold: { points: [], record: null, historyLoaded: false },
     usdkrw: { points: [], record: null, historyLoaded: false }
   };
-  let timer = null, busy = false;
-  const num = value => { const n = Number(value); return Number.isFinite(n) ? n : null; };
+  let timer = null, busy = null;
+  const num = value => { if (value == null || value === '' || typeof value === 'boolean') return null; const n = Number(value); return Number.isFinite(n) ? n : null; };
   function timeMs(value) {
     if (typeof value === 'number' && Number.isFinite(value)) return value < 1e12 ? value * 1000 : value;
     if (typeof value !== 'string') return 0;
@@ -89,29 +89,30 @@
       state[id].points = state[id].points.slice(-120);
     } catch (_) { state[id].historyLoaded = false; }
   }
-  async function refresh() {
-    if (busy || document.hidden) return;
+  function refresh(forBroadcast = false) {
+    if (busy) return busy;
+    if (document.hidden) return;
     const hasFx = Boolean(document.querySelector('[data-market-quote-widget="usdkrw"]'));
     const hasGold = Boolean(document.querySelector('[data-market-quote-widget="gold"]'));
     const hasHynix = Boolean(document.querySelector('[data-central-widget-id="skhynix-chart"]'));
-    if (!hasFx && !hasGold && !hasHynix) return;
-    busy = true;
+    if (!hasFx && !hasGold && !hasHynix && !forBroadcast) return;
+    busy = (async () => {
     try {
-      const symbols = ['USDKRW', ...(hasGold ? ['XAUUSD'] : [])];
+      const symbols = ['USDKRW', ...(hasGold || forBroadcast ? ['XAUUSD'] : [])];
       const ticks = await json(API + 'latest?' + symbols.map(s => 'symbols=' + encodeURIComponent(s)).join('&'));
       const fxTick = ticks?.USDKRW, goldTick = ticks?.XAUUSD, fx = num(fxTick?.mid);
       if (fxTick && fx > 0) {
         const change = num(fxTick.dayDiffPercent);
-        state.usdkrw.record = { price: fx, changePct: change, fresh: fresh(fxTick) };
+        state.usdkrw.record = { price: fx, changePct: change, fresh: fresh(fxTick), asOf: fxTick.timestamp, closed: fxTick.marketState === 'closed', checkedAt: Date.now() };
         addPoint('usdkrw', fx, fxTick.timestamp);
         if (hasFx) paint('usdkrw');
         window.dispatchEvent(new CustomEvent('gaemi:usdkrw-quote'));
       }
       const goldUsd = num(goldTick?.mid);
-      if (hasGold && fx > 0 && goldUsd > 0) {
+      if ((hasGold || forBroadcast) && fx > 0 && goldUsd > 0) {
         const gc = num(goldTick.dayDiffPercent), fc = num(fxTick.dayDiffPercent);
         const change = gc === null || fc === null ? null : ((1 + gc / 100) * (1 + fc / 100) - 1) * 100;
-        state.gold.record = { price: goldUsd * fx / GRAMS_PER_TROY_OUNCE, changePct: change, fresh: fresh(goldTick) && fresh(fxTick) };
+        state.gold.record = { price: goldUsd * fx / GRAMS_PER_TROY_OUNCE, changePct: change, fresh: fresh(goldTick) && fresh(fxTick), asOf: goldTick.timestamp, fxAsOf: fxTick.timestamp, closed: goldTick.marketState === 'closed' && fxTick.marketState === 'closed', checkedAt: Date.now() };
         addPoint('gold', state.gold.record.price, goldTick.timestamp);
         paint('gold');
       }
@@ -127,12 +128,37 @@
         if (state[id].record) state[id].record.fresh = false;
         paint(id);
       }
-    } finally { busy = false; }
+    } finally { busy = null; }
+    })();
+    return busy;
+  }
+  // The Korean dashboard reads the very same validated values as the existing
+  // market widgets, without mounting hidden cards or fetching chart history.
+  function broadcastSnapshot() {
+    const result = {};
+    for (const id of ['usdkrw', 'gold']) {
+      const q = state[id].record;
+      const at = timeMs(q?.asOf), fxAt = id === 'gold' ? timeMs(q?.fxAsOf) : at;
+      if (q && Number.isFinite(q.price) && q.price > 0 && Number.isFinite(q.changePct) &&
+          at > 0 && fxAt > 0 && Math.max(at, fxAt) <= Date.now() + 5000 &&
+          Date.now() - Math.min(at, fxAt) <= 7 * 86400000) result[id] = { ...q };
+    }
+    return result;
+  }
+  async function readBroadcastQuotes() {
+    const freshCache = () => ['usdkrw','gold'].every(id => {
+      const q = state[id].record;
+      return q && Date.now() - q.checkedAt < 15000 &&
+        Number.isFinite(q.changePct) && (q.fresh || q.closed);
+    });
+    if (busy) await busy;
+    if (!freshCache()) await refresh(true);
+    return broadcastSnapshot();
   }
   function mount() {
     paint('gold'); paint('usdkrw'); void refresh();
     if (!timer) timer = window.setInterval(() => { void refresh(); }, POLL_MS);
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
-  window.GaemiGTPMarketQuoteWidgets = { mount, refresh, getUsdKrw: () => state.usdkrw.record ? { ...state.usdkrw.record } : null };
+  window.GaemiGTPMarketQuoteWidgets = { mount, refresh, readBroadcastQuotes, broadcastSnapshot, getUsdKrw: () => state.usdkrw.record ? { ...state.usdkrw.record } : null };
 }());
