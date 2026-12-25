@@ -147,8 +147,9 @@ def leaders(token, request_pages=pages, now=None, request_krx300=krx300_quote,
         if set(unique) != set(codes):
             raise ValueError("sector_index_incomplete")
         sectors.extend(unique.values())
-    if benchmarks["krx300"]["change_pct"] is None:
-        # A third-index outage must not hide the official 44-industry ranking.
+    if not center_only and benchmarks["krx300"]["change_pct"] is None:
+        # Rollback/legacy official layout alone still uses the third index.
+        # The current ETF-center layout displays only KOSPI and KOSDAQ.
         try:
             change = request_krx300(token)
             if isinstance(change,(int,float)) and not isinstance(change,bool) and math.isfinite(change):
