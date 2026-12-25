@@ -205,7 +205,7 @@
     const wrap=document.createElement('div');
     wrap.className='fm-voice-picker';
     wrap.setAttribute('data-news-voice-picker','');
-    wrap.innerHTML='<button type="button" class="icon-hit fm-voice-toggle" aria-label="뉴스 읽기 음성 선택" title="뉴스 음성 선택" aria-expanded="false" aria-controls="fmVoicePanel"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg></button><div id="fmVoicePanel" class="fm-voice-panel" hidden><label for="fmVoiceSelect">뉴스 읽기 음성</label><select id="fmVoiceSelect" aria-label="뉴스 읽기 음성"></select><button type="button" class="fm-voice-preview">미리 듣기</button><p class="fm-voice-message" role="status" hidden></p></div>';
+    wrap.innerHTML='<button type="button" class="icon-hit fm-voice-toggle" aria-label="뉴스 읽기 설정" title="뉴스 읽기 설정" aria-expanded="false" aria-controls="fmVoicePanel"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button><div id="fmVoicePanel" class="fm-voice-panel" hidden><label for="fmVoiceSelect">뉴스 읽기 음성</label><select id="fmVoiceSelect" aria-label="뉴스 읽기 음성"></select><button type="button" class="fm-voice-preview">미리 듣기</button><p class="fm-voice-message" role="status" hidden></p></div>';
     play.after(wrap);
     const toggle=wrap.querySelector('.fm-voice-toggle');
     const panel=wrap.querySelector('.fm-voice-panel');
