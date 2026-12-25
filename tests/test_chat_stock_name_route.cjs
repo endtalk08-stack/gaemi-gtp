@@ -575,6 +575,7 @@ test('FM NEWS approved article layout uses existing metadata, actions, search an
   assert.equal(a.querySelector('.fm-news-title').textContent,stock.title);
   assert.equal(a.querySelector('[data-chat-news-time]').textContent,'12:02');
   assert.equal(a.querySelector('[data-chat-news-body]').textContent,'메타가 판결에 항소할 예정이다. 법원은 판매 중단을 명령했다.');
+  d.getElementById('mainHeroView')?.classList.add('hidden');
   const spoken=w.GaemiGTPApp.getNewsArticlesForPlay().map(x=>[x.article.dataset.chatNewsArticle,x.text]);
   const texts=Object.fromEntries(spoken);
   assert.doesNotMatch(texts['meta-1'],/소셜미디어 플랫폼/);
