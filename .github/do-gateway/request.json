@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/test_reuters_real_body_two_20261226.py","request_id":"reuters_real_body_two_20261226","timeout":240}
+{"operation":"deploy","path":"backend/us_reuters_weekend.py","target":"backend/us_reuters_weekend.py"}
