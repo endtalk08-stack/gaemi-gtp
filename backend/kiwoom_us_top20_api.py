@@ -2231,6 +2231,18 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"ok": True, "items": _get_market_widget_quotes()})
         # Additive domestic selector on the already allowlisted read-only route.
         # All legacy and heatmap US requests follow the original path unchanged.
+        if path.path == "/market/us-industries" and parse_qs(path.query).get("view") == ["kr-etf-ranks"]:
+            if not getattr(self.server, "qqq_feed_enabled", False):
+                return self._json(503, {"ok": False, "items": []})
+            try:
+                from backend.providers.broadcast_etf_ranks import kr_snapshot
+                from backend.providers.kiwoom_kr_sectors import center_snapshot
+                ranks=kr_snapshot()
+                if not ranks.get("ok"):return self._json(503,ranks)
+                result={**ranks,**center_snapshot()}
+            except Exception:
+                return self._json(503,{"ok":False,"error":"kr_etf_rank_unavailable","items":[]})
+            return self._json(200,result)
         if path.path == "/market/us-industries" and parse_qs(path.query).get("view") == ["kr-strong"]:
             if not getattr(self.server, "qqq_feed_enabled", False):
                 return self._json(503, {"ok": False, "items": []})
