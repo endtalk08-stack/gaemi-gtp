@@ -233,10 +233,6 @@ def collect_asset(asset_id, *, search=None, read_stored=read_stored_market_news,
 
 def collect(asset_ids=DEFAULT_ASSETS, *, collect_one=collect_asset, sleeper=time.sleep):
     counts = {"ok": 0, "empty": 0, "failed": 0}
-    # The combined close reads the broad Nasdaq/news-wrap source once; retain
-    # explicit single-asset collection for diagnostics.
-    if set(US_CLOSE_INDEXES).issubset(asset_ids):
-        asset_ids = [a for a in asset_ids if a not in ("sp500", "dow")]
     for index, asset_id in enumerate(asset_ids):
         if index:
             sleeper(COLLECT_PACE_SECONDS)
@@ -443,7 +439,7 @@ def analyze(asset_id, *, now, quotes, groq=call_groq, fetch=None, reader=None):
     out = {"asset": asset_id, "name": ASSETS[asset_id]["name"], "quote": quote}
     if not quote:
         return {**out, "status": "no_quote"}
-    free_lines = ASSETS[asset_id].get("market","US") == "US"
+    free_lines = True
     headlines, stats = collect_naver(asset_id, now, fetch=fetch, reader=reader, limit=3)
     out["diagnostics"] = stats
     out["headlines"] = [{"title": h["title"], "url": h["url"], "source": h["source"], "body": bool(h.get("body")),
@@ -557,7 +553,7 @@ def site_item(result, generated_at):
     return {"asset": result["asset"], "name": result["name"], "status": "ok",
             "change_pct": quote.get("change_pct"), "change": quote.get("change"),
             "unit": ASSETS.get(result["asset"], {}).get("unit") or "%",
-            **({"article_format":"market_free_summary"} if ASSETS.get(result["asset"],{}).get("market","US")=="US" else {}),
+            "article_format": "market_free_summary",
             **({"related_assets":result["related_assets"],"session_date":result["session_date"]} if result["asset"]==US_CLOSE_ASSET else {}),
             "keywords": [label] if label else [],
             "lines": result["lines"],
@@ -570,8 +566,6 @@ def run(asset_ids, *, now=None, output=DRY_OUTPUT, sleeper=time.sleep, publish=F
         clock=lambda: dt.datetime.now(dt.timezone.utc)):
     now = now or dt.datetime.now(dt.timezone.utc)
     quotes = fetch_quotes(asset_ids)
-    if set(US_CLOSE_INDEXES).issubset(asset_ids):
-        asset_ids = [US_CLOSE_ASSET if a=="nasdaq" else a for a in asset_ids if a not in ("sp500","dow")]
     results = []
     if publish and upload is None:
         from backend.us_news_shared import upload_json as upload
@@ -580,7 +574,7 @@ def run(asset_ids, *, now=None, output=DRY_OUTPUT, sleeper=time.sleep, publish=F
         if index:
             sleeper(PACE_SECONDS)
         try:
-            result = analyze_usclose(now=now, quotes=quotes) if asset_id==US_CLOSE_ASSET else analyze(asset_id, now=now, quotes=quotes)
+            result = analyze(asset_id, now=now, quotes=quotes)
         except Exception as exc:
             result = {"asset": asset_id, "status": "error", "error": type(exc).__name__ + ": " + str(exc)[:200]}
         print("[market-ai] %s status=%s" % (asset_id, result.get("status")), flush=True)

@@ -301,7 +301,7 @@ class CombinedUsCloseTest(unittest.TestCase):
         self.assertEqual(m.site_item(out,now.isoformat())["related_assets"],list(m.US_CLOSE_INDEXES))
         bad=m.analyze_usclose(now=now,quotes=quotes,groq=lambda _:({"keywords":["무역 휴전 연장으로 상승"],"lines":["상승했다."]},1),fetch=lambda _:articles,reader=lambda *a,**k:[])
         self.assertEqual(bad["status"],"invalid")
-    def test_collect_combined_indexes_without_duplicates(self):
+    def test_collect_indexes_independently(self):
         called=[]
         m.collect(list(m.US_CLOSE_INDEXES)+["gold"],collect_one=lambda a:called.append(a) or 1,sleeper=lambda _:None)
-        self.assertEqual(called,["nasdaq","gold"])
+        self.assertEqual(called,["nasdaq","sp500","dow","gold"])
