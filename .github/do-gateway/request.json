@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/us_popular_close.py","target":"backend/us_popular_close.py"}
+{"operation":"restart","unit":"gaemigtp-us-popular-close.service"}
