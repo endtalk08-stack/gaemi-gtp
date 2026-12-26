@@ -38,6 +38,12 @@
 
 
 /* Broadcast only: make a little space for the small peeking gaemi; all other icons retain their size. */
+/* Shared shell header token also positions the left dropdown below its header. */
+.gaemi-broadcast-page { --gtp-header-height: 40px; }
+.gaemi-broadcast-page :is(#leftSidebarHome .left-sidebar-home__header, #rightPanel .right-panel-header, .market-sidebar-header, .context-sidebar-header, .earnings-calendar-sidebar__header, .plugin-sidebar-header) {
+  --gtp-header-control-size: 30px;
+}
+
 .gaemi-broadcast-page #mainContent .gaemi-app-header {height:40px;min-height:40px;flex-basis:40px}
 .gaemi-broadcast-page #mainContent .gaemi-app-header .icon-hit {height:30px!important;min-height:30px!important}
  /* Align the three controls above the sector menu, fold and close: same trailing inset and 8px spacing. */
