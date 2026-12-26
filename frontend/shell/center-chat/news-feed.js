@@ -6,7 +6,17 @@
   const list = document.getElementById('gaemiCenterNewsList');
   if (!main || !feed || !list) return;
 
-  // 뉴스 페이지(/)는 가운데 위 탭 대신 "FM NEWS"만 둔다(민재 2026-12-19). 방송 페이지(/broadcast)는 News · Chat 그대로.
+  // Broadcast header only: keep the existing two controls and their behavior.
+  if (window.GaemiGTPPageMode === 'broadcast') {
+    document.documentElement.classList.add('gaemi-broadcast-page');
+    document.querySelectorAll('[data-center-mode]').forEach(button=>{
+      const label=button.dataset.centerMode==='news'?'A':'B';
+      const target=button.querySelector('span')||button;
+      target.textContent=label;
+      button.setAttribute('aria-label',label+(label==='A'?' 뉴스':' 챗'));
+    });
+  }
+  // 뉴스 페이지(/)는 가운데 위 탭 대신 "FM NEWS"만 둔다.
   if (window.GaemiGTPPageMode === 'news') {
     // 뉴스 페이지 표시: Plugin 탭에서는 ▶ 플레이 버튼을 숨긴다(news-feed.css, 민재 2026-12-19).
     document.documentElement.classList.add('gaemi-news-page');

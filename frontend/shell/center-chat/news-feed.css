@@ -181,3 +181,10 @@
 .gaemi-news-page .fm-voice-panel select, .gaemi-news-page .fm-voice-preview { width:100%; padding:8px; background:var(--gtp-surface-3); color:var(--gtp-text); border:0; border-radius:6px; font:inherit; }
 .gaemi-news-page .fm-voice-preview { cursor:pointer; }
 .gaemi-news-page .fm-voice-message { margin:0; color:var(--gtp-muted); font-size:14px; }
+
+/* Broadcast only: the center shell header uses the existing 32px widget header height.
+   Keep every original icon and its glyph size; only the vertical hit area is fitted. */
+.gaemi-broadcast-page #mainContent .gaemi-app-header {height:32px;min-height:32px;flex-basis:32px}
+.gaemi-broadcast-page #mainContent .gaemi-app-header .icon-hit {height:30px!important;min-height:30px!important}
+.gaemi-broadcast-page #mainContent .gaemi-center-mode-nav {padding:2px;gap:2px}
+.gaemi-broadcast-page #mainContent .gaemi-center-mode-nav button {height:24px;min-width:28px;padding:0 10px;line-height:24px}
