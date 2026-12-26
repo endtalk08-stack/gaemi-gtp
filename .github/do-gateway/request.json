@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/alpaca_usage_model_merge_check_20261226.py","request_id":"alpaca-budget-merge-check-20261226","timeout":120}
