@@ -14,7 +14,7 @@ function el(attrs = {}) {
     classList: null,
     querySelectorAll(sel) { return this.children.filter(c => sel === '[data-chat-play-icon]' && c.hasAttribute('data-chat-play-icon')); },
     scrollIntoView() { this.scrolled++; },
-    closest(sel) { return sel === '[data-chat-play]' && this.hasAttribute('data-chat-play') ? this : null; }
+    closest(sel) { return (sel === '[data-chat-play]' && this.hasAttribute('data-chat-play')) || (sel === '[data-home-news-skip]' && this.hasAttribute('data-home-news-skip')) ? this : null; }
   };
   node.classList = { toggle(c, on) { on ? node.classes.add(c) : node.classes.delete(c); }, contains: c => node.classes.has(c) };
   return node;
@@ -39,6 +39,8 @@ function setup(articleTexts) {
   };
   const button = el({ 'data-chat-play': '' });
   const homeButton = el({ 'data-chat-play': '', 'data-home-chat-play': '' });
+  const previous = el({'data-home-news-skip':'previous'}); previous.disabled = true;
+  const next = el({'data-home-news-skip':'next'}); next.disabled = true;
   const playIcon = el({ 'data-chat-play-icon': 'play' });
   const stopIcon = el({ 'data-chat-play-icon': 'stop' });
   stopIcon.classes.add('hidden');
@@ -46,14 +48,14 @@ function setup(articleTexts) {
   let articles = articleTexts.map(text => ({ article: el({ 'data-chat-news-article': '1' }), text, item: { keyword: text + ' 키워드' } }));
   let homeArticles = [];
   let showAllCalls = 0, subscriptions = 0;
-  const captions = [];
+  const captions = [], homeFlags = [];
   const allNodes = () => [button, ...articles.map(a => a.article)];
   const win = {
     speechSynthesis: { speak() {} },
     SpeechSynthesisUtterance: function (t) { this.text = t; },
     GaemiGTPReplySpeech: reader,
     GaemiGTPNewsWidget: {
-      showChatCaption(item) { captions.push(item ? item.keyword : null); return true; },
+      showChatCaption(item, home) { captions.push(item ? item.keyword : null); homeFlags.push(Boolean(home)); return true; },
       hideChatCaption() { captions.push('hide'); }
     },
     GaemiGTPNewsData: { subscribe(){ subscriptions++; return ()=>{subscriptions--;}; } },
@@ -68,6 +70,7 @@ function setup(articleTexts) {
   const doc = {
     querySelectorAll(sel) {
       if (sel === '[data-chat-play]') return [button,homeButton];
+      if (sel === '[data-home-news-skip]') return [previous,next];
       if (sel === '[data-chat-news-reading]') return allNodes().filter(n => n.hasAttribute('data-chat-news-reading'));
       return [];
     },
@@ -77,8 +80,9 @@ function setup(articleTexts) {
     setTimeout(fn) { timers.push(fn); return timers.length; }, clearTimeout() {} };
   vm.runInNewContext(fs.readFileSync('frontend/js/news-play.js', 'utf8'), ctx);
   const click = (home=false) => listeners.click.forEach(fn => fn({ target: home ? homeButton : button, preventDefault() {} }));
+  const skip = node => listeners.click.forEach(fn => fn({target:node,preventDefault(){}}));
   const flush = () => { while (timers.length) timers.shift()(); };
-  return { win, button, homeButton, subscriptions:()=>subscriptions, setHomeArticles:a=>{homeArticles=a;}, playIcon, stopIcon, reader, spoken, click, flush,
+  return { win, button, homeButton, previous, next, skip, homeFlags, subscriptions:()=>subscriptions, setHomeArticles:a=>{homeArticles=a;}, playIcon, stopIcon, reader, spoken, click, flush,
     captions, articles: () => articles, setArticles: a => { articles = a; }, showAllCalls: () => showAllCalls };
 }
 
@@ -161,6 +165,24 @@ test('home play reads snapshot and caption without opening the news list; both b
   f.click(true);
   assert.equal(f.homeButton.getAttribute('aria-pressed'),'false');
   assert.equal(f.button.getAttribute('aria-pressed'),'false');
+  assert.equal(f.captions.at(-1),'hide');
+});
+
+test('home previous and next use the same fixed queue and cancel only the current utterance', () => {
+  const f = setup([]);
+  f.setHomeArticles(['A','B','C'].map(text=>({article:null,text,item:{keyword:text}})));
+  f.click(true);
+  assert.equal(f.previous.disabled,true);
+  assert.equal(f.next.disabled,false);
+  f.skip(f.next);
+  assert.deepEqual(f.spoken,['A','B']);
+  assert.equal(f.previous.disabled,false);
+  f.skip(f.previous);
+  assert.deepEqual(f.spoken,['A','B','A']);
+  assert.deepEqual(f.homeFlags,[true,true,true]);
+  f.click(true);
+  assert.equal(f.previous.disabled,true);
+  assert.equal(f.next.disabled,true);
   assert.equal(f.captions.at(-1),'hide');
 });
 

@@ -905,14 +905,24 @@
   // Chat Play (news-play.js, owner 2026-12-17): the same caption while Chat reads an article, with
   // no 개미롱 and no 속보 band. The broadcast reading owns the caption while it is on, so Chat
   // leaves it alone then: the two never show or hide each other's line.
-  function showChatCaption(item) {
+  function showChatCaption(item, home = false) {
     if (broadcast.running) return false;
+    const homeCaption = home && document.querySelector('[data-home-news-caption]');
+    if (homeCaption) {
+      hideBroadcastCaption();
+      const text = broadcastCaption(item);
+      homeCaption.textContent = text;
+      homeCaption.hidden = !text;
+      return Boolean(text);
+    }
     if (!broadcastCaption(item)) { hideBroadcastCaption(); return false; }
     showBroadcastCaption(item, false, true);
     return true;
   }
   function hideChatCaption() {
     if (broadcast.running) return;
+    const homeCaption = document.querySelector('[data-home-news-caption]');
+    if (homeCaption) { homeCaption.hidden = true; homeCaption.textContent = ''; }
     hideBroadcastCaption();
   }
   // 방송 캐릭터 개미롱: while a news item is read aloud, the direction its own keyword states picks
