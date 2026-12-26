@@ -617,43 +617,29 @@ test('FM NEWS approved article layout uses existing metadata, actions, search an
   assert.match(css,/\.fm-news-tag-group \{ display:contents; \}/);
 });
 
-test('FM NEWS device voice picker selects and previews browser Korean voices without changing broadcast',async t=>{
+test('FM NEWS uses default browser Korean voice without a voice picker or stored choice',async t=>{
   const dom=new JSDOM('<body><header><button data-chat-play>Play</button></header></body>',{url:'https://example.test/',runScripts:'outside-only'});
   const w=dom.window,d=w.document;
   t.after(()=>w.close());
   w.GaemiGTPPageMode='news';
   w.fetch=()=>assert.fail('Speech must not issue a network fetch');
-  let voices=[{voiceURI:'ko-1',lang:'ko-KR',name:'한국어 1'},{voiceURI:'en-1',lang:'en-US',name:'English'}];
+  w.localStorage.setItem('gaemiGTP_news_reader_voice_v1','ko-old');
   const spoken=[];
   const synth=new w.EventTarget();
-  Object.assign(synth,{getVoices:()=>voices,speak:u=>spoken.push(u),cancel(){},speaking:true,paused:false});
+  Object.assign(synth,{getVoices:()=>[{voiceURI:'ko-old',lang:'ko-KR'}],speak:u=>spoken.push(u),cancel(){},speaking:true,paused:false});
   w.speechSynthesis=synth;
   w.SpeechSynthesisUtterance=function(text){this.text=text;};
   w.eval(fs.readFileSync(path.join(__dirname,'..','frontend/js/reply-speech.js'),'utf8'));
   if(d.readyState==='loading')await new Promise(resolve=>d.addEventListener('DOMContentLoaded',resolve,{once:true}));
-  const picker=d.querySelector('[data-news-voice-picker]');
-  assert.ok(picker);
-  picker.querySelector('.fm-voice-toggle').click();
-  const select=picker.querySelector('select');
-  assert.deepEqual([...select.options].map(o=>o.value),['','ko-1']);
-  voices=[...voices,{voiceURI:'ko-2',lang:'ko-KR',name:'한국어 2'}];
-  synth.dispatchEvent(new w.Event('voiceschanged'));
-  select.value='ko-2';select.dispatchEvent(new w.Event('change'));
-  assert.equal(w.localStorage.getItem('gaemiGTP_news_reader_voice_v1'),'ko-2');
-  picker.querySelector('.fm-voice-preview').click();
-  assert.equal(spoken.at(-1).voice,voices[2]);
-  assert.match(spoken.at(-1).text,/뉴스 음성/);
+  assert.equal(d.querySelector('[data-news-voice-picker]'),null);
   w.GaemiGTPReplySpeech.speak('새로운 시장 뉴스입니다.');
-  assert.equal(spoken.at(-1).voice,voices[2]);
-  voices=voices.filter(v=>v.voiceURI!=='ko-2');
-  synth.dispatchEvent(new w.Event('voiceschanged'));
-  assert.equal(select.value,'');
-  w.GaemiGTPReplySpeech.speak('기본 음성입니다.');
+  assert.equal(spoken.at(-1).lang,'ko-KR');
   assert.equal(spoken.at(-1).voice,undefined);
+  assert.equal(spoken.at(-1).text,'새로운 시장 뉴스입니다.');
   w.GaemiGTPPageMode='broadcast';
-  voices.push({voiceURI:'ko-2',lang:'ko-KR',name:'한국어 2'});
   w.GaemiGTPReplySpeech.speak('방송 쪽 기본 동작 유지');
   assert.equal(spoken.at(-1).voice,undefined);
+  assert.equal(spoken.at(-1).lang,'ko-KR');
   w.GaemiGTPReplySpeech.stop();
 });
 
