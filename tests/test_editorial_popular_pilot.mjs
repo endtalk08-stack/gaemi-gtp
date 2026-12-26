@@ -297,3 +297,12 @@ test('popular analysis dialog and native date options use explicit dark contrast
   assert.match(css,/#popular-pilot-dialog #popular-pilot-date option\{background:#222326;color:#e4e4e7\}/);
   assert.match(html,/editorial\.css\?v=9-popular-dark-list/);
 });
+
+test('KR feature analysis keeps arbitrary sentences and classifies by saved observed direction',async()=>{
+  const at='2026-12-24T19:02:00+09:00';
+  const lines=['첫 문장.','둘째 문장.','세 번째 문장.','네 번째 문장.'];
+  const up={id:'kr-popular-intraday-2026-12-24-19-17',stock_name:'테스트',keyword:'계약 기대감에 상승',lines,published_at:at,url:'https://example.com/feature',feature_only:true,change_pct:12};
+  const down={...up,id:'kr-popular-intraday-2026-12-24-19-18',change_pct:-13};
+  const rows=await readKrPopularIntraday({DATA_R2:{get:async key=>key==='news/stocks/kr/POPULAROWN.json'?{size:500,json:async()=>({ok:true,publication_enabled:true,mode:'kr_popular_intraday_public',items:[up,down]})}:null}},Date.parse(at));
+  assert.equal(rows.length,2);assert.equal(rows[0].category,'왜 올랐어?');assert.equal(rows[1].category,'왜 떨어졌어?');assert.equal(rows[0].body,lines.join('\n\n'));
+});

@@ -6,3 +6,12 @@ const row={id:'us-popular-close-2026-12-22-SOXL',ticker:'SOXL',stock_name:'SOXL'
 const env=items=>({DATA_R2:{get:async key=>{assert.equal(key,'news/stocks/us/POPULAROWN.json');return {size:1000,json:async()=>({ok:true,publication_enabled:true,items})}}}});
 test('preserves two sentences, exact keyword and every evidence link, primary ticker only',async()=>{const [a]=await readUsPopularClose(env([row]),now);assert.equal(a.body,row.lines.join('\n\n'));assert.equal(a.keyword,row.keyword);assert.deepEqual(a.tickers,['SOXL']);assert.equal(a.source_articles.length,2);assert.equal(a.related_members[0].name,'엔비디아');assert.equal(a.company_profiles.SOXL,row.company_intro);});
 test('no repeat, stale, future, missing evidence or invalid URL',async()=>{assert.equal((await readUsPopularClose(env([row,row]),now)).length,1);assert.equal((await readUsPopularClose(env([row]),now+86400000)).length,0);assert.equal((await readUsPopularClose(env([{...row,published_at:'2026-12-23T06:10:00+09:00'}]),now)).length,0);assert.equal((await readUsPopularClose(env([{...row,sources:[]}]),now)).length,0);assert.equal((await readUsPopularClose(env([{...row,sources:[{url:'javascript:alert(1)'}]}]),now)).length,0);});
+
+test('US feature reasons keep arbitrary sentence counts and classify by observed movement',async()=>{
+  const lines=['첫 문장.','둘째 문장.','세 번째 문장.','네 번째 문장.'];
+  const down={...row,feature_only:true,change_pct:-12.1,lines};
+  const up={...row,id:'us-popular-close-2026-12-22-ANT',ticker:'ANT',stock_name:'앤트로픽',feature_only:true,change_pct:10,lines};
+  const result=await readUsPopularClose(env([down,up,{...up,id:'us-popular-close-2026-12-22-AMD',ticker:'AMD',change_pct:9.9}]),now);
+  assert.equal(result.length,2);assert.equal(result[0].category,'왜 떨어졌어?');assert.equal(result[1].category,'왜 올랐어?');assert.equal(result[0].body,lines.join('\n\n'));
+  assert.equal((await readUsPopularClose(env([{...row,lines}]),now)).length,0,'legacy still requires two sentences');
+});

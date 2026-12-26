@@ -33,12 +33,26 @@ ETF = re.compile(r"^(?:KODEX|TIGER|ACE|RISE|SOL|PLUS|HANARO|KIWOOM|1Q|WON|TIME|K
 UP = re.compile(r"상승|급등|올랐|반등|강세|상한가")
 DOWN = re.compile(r"하락|급락|내렸|약세|하한가|떨어")
 SIGNAL_ONLY = re.compile(r"^(?:\[[^\]]+\]\s*)?(?:주가\s*)?(?:강세|약세|상승|하락|급등|급락|상한가|하한가|신고가)[.!?]?$")
-PROMPT = """관련 기사들을 함께 읽고 이 종목이 오늘 왜 올랐거나 하락했는지 뉴스 기사체로 두 문장 써. 답에 쓴 기사 번호를 source_ids에 모두 적어. 설명할 근거가 없으면 skip이라고 알려줘. JSON으로 답하고 키워드와 본문은 headline_keyword와 lines에 넣어. headline_keyword는 분석 본문의 직접 원인과 상승·하락 방향을 함께 담은 간결한 완성된 문구 하나만 작성해. 키워드에서는 원인을 한 단계만 쓰고, 계약명·기술명 전체를 나열하지 말고 각 원인의 핵심 재료만 투자자가 한눈에 이해할 수 있는 말로 압축해. 본문이 ‘무엇에 대한 기대감·우려가 주가에 반영됐다’고 썼다면, 기사에 같이 나온 사건명만 적지 말고 그 기대·우려가 무엇인지 그대로 담아. 주가 움직임과 연결하지 않은 같은 날 소식은 키워드에서 뺀다. 별개의 이유를 두 개 이상 실제로 설명했다면 모두 살려 한 문구로 묶고, 하나만 설명했으면 하나만 쓴다. 본문에 없는 이유는 추가하지 마. 예: 수출탑 수상과 양자보안 대응 기대감에 상승. 단순 가격 변화나 별개 회사 소식보다 주가 방향을 설명하는 재료를 골라. 여러 기사에서 업종·테마가 함께 움직인 배경을 설명하면 그 배경도 쓸 수 있어. 가능성·전망·검토·예정·지연·취소처럼 사건 상태를 유지해. 키워드에서 종목명과 등락률 숫자는 제외해. 예: 반도체 수요 확대 기대에 상승, 실적 부진과 비용 증가 우려로 하락. 이유가 없으면 키워드는 비워."""
+PROMPT = """관련 기사들을 함께 읽고 이 종목이 오늘 왜 올랐거나 하락했는지 구체적인 뉴스 기사체로 분석해. 문장 수를 정하지 말고 관련 원문에 있는 중요한 사실, 수치, 배경을 필요한 분량으로 충분히 설명해. 같은 내용을 반복하지 말고 해당 종목의 주가 움직임과 직접 연결되는 내용만 분석해. 관련성이 확인되지 않은 다른 종목의 소식은 제외해. 사용한 기사 번호는 source_ids에만 적고 본문에는 출처 번호나 괄호 인용 번호를 쓰지 마. 설명할 근거가 없으면 skip이라고 알려줘. JSON으로 답하고 키워드와 본문은 headline_keyword와 lines에 넣어. headline_keyword는 분석 본문의 직접 원인과 상승·하락 방향을 함께 담은 간결한 완성된 문구 하나만 작성해. 키워드에서는 원인을 한 단계만 쓰고, 계약명·기술명 전체를 나열하지 말고 각 원인의 핵심 재료만 투자자가 한눈에 이해할 수 있는 말로 압축해. 본문이 ‘무엇에 대한 기대감·우려가 주가에 반영됐다’고 썼다면, 기사에 같이 나온 사건명만 적지 말고 그 기대·우려가 무엇인지 그대로 담아. 주가 움직임과 연결하지 않은 같은 날 소식은 키워드에서 뺀다. 별개의 이유를 두 개 이상 실제로 설명했다면 모두 살려 한 문구로 묶고, 하나만 설명했으면 하나만 쓴다. 본문에 없는 이유는 추가하지 마. 예: 수출탑 수상과 양자보안 대응 기대감에 상승. 단순 가격 변화나 별개 회사 소식보다 주가 방향을 설명하는 재료를 골라. 여러 기사에서 업종·테마가 함께 움직인 배경을 설명하면 그 배경도 쓸 수 있어. 가능성·전망·검토·예정·지연·취소처럼 사건 상태를 유지해. 키워드에서 종목명과 등락률 숫자는 제외해. 예: 반도체 수요 확대 기대에 상승, 실적 부진과 비용 증가 우려로 하락. 이유가 없으면 키워드는 비워."""
 
 KEYWORD_PROMPT = """본문에서 이 종목이 움직인 구체적인 이유를 쉽고 2~4어절로 표현해. 가능성·검토·예정·지연·취소 등 사건 상태는 그대로 유지해. 호재·악재처럼 추상적인 표현만 쓰지 마. 종목명, 등락률, ‘주가 상승·하락’은 반복하지 마. 예: AWS 클라우드 협력, AI 앱스토어 검토, 금리 인상 가능성, 합병 협상 종료. 길이 때문에 생성을 포기하지 마. 이유가 없으면 빈 문자열로 답해. JSON 형식: {"headline_keyword":"키워드"}."""
 
 def clean(value):
     return " ".join(html.unescape(re.sub(r"<[^>]*>", "", str(value or ""))).split())
+
+
+# Variable-length feature analysis only; legacy summaries retain their old shape.
+_FEATURE_CITATION = re.compile(r"\s*\((?:(?:소스|출처|source)\s*)?[1-6](?:\s*[,，]\s*[1-6])*\)(?=\s*[.!?。！？]|\s*$)", re.I)
+def feature_article_lines(raw):
+    if isinstance(raw,str):
+        raw=re.split(r"(?<=[.!?。！？])\s+",raw.strip())
+    if not isinstance(raw,list) or not raw or not all(isinstance(x,str) for x in raw):
+        return []
+    lines=[_FEATURE_CITATION.sub("",x.strip()).strip() for x in raw]
+    lines=[x for x in lines if x]
+    if not lines or (len(lines)==1 and lines[0].lower()=='skip') or any(len(x)>1200 for x in lines) or sum(map(len,lines))>3000:
+        return []
+    return lines
 
 
 def stamp(value):
@@ -461,12 +475,13 @@ def publish_intraday(report, read, save, *, only_rank=None):
         if feature and (not clean(keyword) or SIGNAL_ONLY.fullmatch(clean(keyword))):
             continue
         words = reply.get("lines")
-        if (close or feature) and isinstance(words,str):
-            # Preserve the model's wording; only recover paragraph separation.
+        if feature:
+            words = feature_article_lines(words)
+        elif close and isinstance(words,str):
             words = re.split(r"(?<=[.!?。！？])\s+", words.strip(), maxsplit=1)
         if (type(rank) is not int or not 1 <= rank <= (CLOSE_RANK_LIMIT if close or feature else 10) or not isinstance(name,str) or not 0 < len(name) <= 80
                 or not isinstance(keyword,str) or not 0 < len(keyword.strip()) <= 100 or not isinstance(words,list)
-                or len(words) != 2 or not all(isinstance(w,str) and 0 < len(w.strip()) <= 450 for w in words)):
+                or (not words if feature else len(words) != 2 or not all(isinstance(w,str) and 0 < len(w.strip()) <= 450 for w in words))):
             continue
         refs = [ref["url"] for ref in row.get("selected_sources",[]) if ref.get("url","").startswith(("http://","https://"))]
         if not refs or len(refs[0]) > 2048:
