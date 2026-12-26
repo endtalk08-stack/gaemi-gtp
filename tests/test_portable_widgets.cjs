@@ -1647,6 +1647,9 @@ test('news page (/) shows "개미 FM" instead of the top tabs and it returns to 
   }
   const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
   assert.match(css,/\.gaemi-broadcast-page #mainContent \.gaemi-app-header \{height:40px;min-height:40px/);
+  assert.match(css,/\.gaemi-broadcast-page \{ --gtp-header-height: 40px; \}/);
+  assert.match(readFileSync('frontend/shell/left-sidebar-home/left-sidebar-home.css','utf8'),/\.left-sidebar-home__header \{[^}]*height: var\(--gtp-header-height\);/);
+  assert.match(readFileSync('frontend/shell/right-panel/right-panel-tabs.css','utf8'),/\.right-panel-header \{[^}]*height: var\(--gtp-header-height\) !important;/);
   assert.match(css, /\.gaemi-news-page \.gaemi-center-mode-nav\.is-fm-brand \{ background: transparent !important; padding: 0; \}/);
   assert.match(css, /\.gaemi-news-page \.gaemi-center-mode-nav \.gaemi-center-brand \{[^}]*letter-spacing: \.32em;/);
 });
