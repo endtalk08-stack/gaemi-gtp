@@ -1,5 +1,5 @@
 [Unit]
-Description=ChartistMJ Reuters weekend pilot (Alpaca paused; restore previous ExecStart to resume)
+Description=ChartistMJ Alpaca news receiver and separate site feed
 Wants=network-online.target
 After=network-online.target
 
@@ -12,7 +12,7 @@ EnvironmentFile=/var/lib/gaemigtp-news/r2.env
 Environment=ALPACA_PUBLIC_NEWS_ENABLED=true
 Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WorkingDirectory=/opt/gaemigtp-news/app
-ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_reuters_weekend
+ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_alpaca_private
 Restart=on-failure
 RestartSec=15
 TimeoutStopSec=45

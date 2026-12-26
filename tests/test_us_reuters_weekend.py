@@ -4,6 +4,15 @@ from backend import us_reuters_weekend as r
 from backend import us_alpaca_private as p
 
 class ReutersWeekendTest(unittest.TestCase):
+    def test_us_market_filter_no_symbol_or_asset_type(self):
+        db=p.connect_db(":memory:")
+        calls=[]
+        def get(path, params):
+            calls.append((path, params))
+            return {"items":[]}
+        r.collect(db,time.time(),Counter(),get)
+        self.assertEqual(calls,[("",{"provider":"reuters","lang":"ko","market_country":"US","paginate":"true","limit":200})])
+
     def test_no_body_no_ai_queue(self):
         db=p.connect_db(":memory:")
         row={"id":"test","title":"뉴스","published":time.time(),"relatedSymbols":[]}
