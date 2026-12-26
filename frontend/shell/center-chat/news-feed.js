@@ -77,30 +77,11 @@
       const rename = { '메인': '일정', '실시간': '거래대금' }[label.textContent.trim()];
       if (rename) label.textContent = rename;
     });
-    // 검색창 아래 바로가기: 일정 · 뉴스 · 플러그인 3개만(민재 2026-12-21). 거래대금·관심종목 단추는 뺀다(왼쪽 위 메뉴엔 그대로).
-    // 일정 = 옛 프로젝트 단추(왼쪽 첫 화면), 뉴스 = 전체 뉴스(#heroNewsButton), 플러그인 = 왼쪽 플러그인 메뉴.
-    document.querySelectorAll('.gaemi-home-toolbar__center').forEach(function (bar) {
-      const find = function (text) {
-        return Array.from(bar.children).find(function (b) { return (b.getAttribute('onclick') || '').includes(text); });
-      };
-      const relabel = function (button, label, icon) {
-        if (!button) return null;
-        const span = button.querySelector('span');
-        if (span) span.textContent = label;
-        const mark = button.querySelector('[data-lucide]');
-        if (mark) mark.setAttribute('data-lucide', icon);
-        return button;
-      };
-      find("openLeftSidebarSection('market')")?.remove();
-      find("openLeftSidebarSection('context')")?.remove();
-      const order = [
-        relabel(find("showLeftSidebarHomeSection('home')"), '일정', 'calendar'),
-        bar.querySelector('#heroNewsButton'),
-        find("openLeftSidebarSection('plugin')")
-      ].filter(Boolean);
-      order.forEach(function (button) { bar.appendChild(button); });
-    });
-    // Home uses its composer shortcuts; the news workspace retains one centered
+    // News site: remove the home shortcuts and calculator/memo/sketch/fortune menu
+    // from the composer; the shared broadcast surface is not changed.
+    document.querySelectorAll('#mainHeroView .gaemi-home-toolbar__center').forEach(bar => bar.remove());
+    document.getElementById('stockToolsMenu')?.remove();
+    // The home has no top branding; the news workspace retains one centered
     // gaemi logo as the existing return-home control.
     document.querySelectorAll('.gaemi-center-mode-nav').forEach(function (nav) {
       if (nav.closest('#mainHeroView')) {
@@ -118,12 +99,20 @@
       brand.addEventListener('click', showChat);
       nav.classList.add('is-fm-brand');
       nav.replaceChildren(brand);
-      // Reuse the same play/stop control in the former composer mode slot.
+      // The same reader and state are shared by the home and news composers.
+      // The workspace button is the original node, moved into the former + slot.
       const player = nav.closest('.gaemi-chat-top')?.querySelector('[data-chat-play]');
-      const mode = document.getElementById('bottomModeBtn');
-      if (player && mode?.parentElement) {
+      const trigger = document.getElementById('stockToolsTrigger');
+      const homeMore = document.querySelector('#mainHeroView .gaemi-home-more');
+      if (player && homeMore) {
+        const homePlayer = player.cloneNode(true);
+        homePlayer.classList.add('fm-news-home-play');
+        homePlayer.setAttribute('data-home-chat-play','');
+        homeMore.replaceWith(homePlayer);
+      }
+      if (player && trigger) {
         player.classList.add('fm-news-bottom-play');
-        mode.parentElement.insertBefore(player, mode.nextSibling);
+        trigger.replaceWith(player);
       }
     });
   }

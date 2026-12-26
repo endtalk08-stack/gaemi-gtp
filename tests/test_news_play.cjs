@@ -38,12 +38,14 @@ function setup(articleTexts) {
     finish(reason = 'done') { const job = current; current = null; job.opts.onEnd?.(reason); }
   };
   const button = el({ 'data-chat-play': '' });
+  const homeButton = el({ 'data-chat-play': '', 'data-home-chat-play': '' });
   const playIcon = el({ 'data-chat-play-icon': 'play' });
   const stopIcon = el({ 'data-chat-play-icon': 'stop' });
   stopIcon.classes.add('hidden');
   button.children = [playIcon, stopIcon];
   let articles = articleTexts.map(text => ({ article: el({ 'data-chat-news-article': '1' }), text, item: { keyword: text + ' 키워드' } }));
-  let showAllCalls = 0;
+  let homeArticles = [];
+  let showAllCalls = 0, subscriptions = 0;
   const captions = [];
   const allNodes = () => [button, ...articles.map(a => a.article)];
   const win = {
@@ -54,8 +56,10 @@ function setup(articleTexts) {
       showChatCaption(item) { captions.push(item ? item.keyword : null); return true; },
       hideChatCaption() { captions.push('hide'); }
     },
+    GaemiGTPNewsData: { subscribe(){ subscriptions++; return ()=>{subscriptions--;}; } },
     GaemiGTPApp: {
       getNewsArticlesForPlay: () => articles,
+      getHomeNewsArticlesForPlay: () => homeArticles,
       showAllNews() { showAllCalls++; win.dispatch('gaemi:news-search'); }
     },
     addEventListener(n, fn) { (winListeners[n] ||= []).push(fn); },
@@ -63,7 +67,7 @@ function setup(articleTexts) {
   };
   const doc = {
     querySelectorAll(sel) {
-      if (sel === '[data-chat-play]') return [button];
+      if (sel === '[data-chat-play]') return [button,homeButton];
       if (sel === '[data-chat-news-reading]') return allNodes().filter(n => n.hasAttribute('data-chat-news-reading'));
       return [];
     },
@@ -72,9 +76,9 @@ function setup(articleTexts) {
   const ctx = { window: win, document: doc,
     setTimeout(fn) { timers.push(fn); return timers.length; }, clearTimeout() {} };
   vm.runInNewContext(fs.readFileSync('frontend/js/news-play.js', 'utf8'), ctx);
-  const click = () => listeners.click.forEach(fn => fn({ target: button, preventDefault() {} }));
+  const click = (home=false) => listeners.click.forEach(fn => fn({ target: home ? homeButton : button, preventDefault() {} }));
   const flush = () => { while (timers.length) timers.shift()(); };
-  return { win, button, playIcon, stopIcon, reader, spoken, click, flush,
+  return { win, button, homeButton, subscriptions:()=>subscriptions, setHomeArticles:a=>{homeArticles=a;}, playIcon, stopIcon, reader, spoken, click, flush,
     captions, articles: () => articles, setArticles: a => { articles = a; }, showAllCalls: () => showAllCalls };
 }
 
@@ -140,6 +144,24 @@ test('with no news on screen it opens the all-news list and reads it', () => {
   f.setArticles([{ article: el(), text: '전체 첫 기사' }]);
   f.flush();
   assert.deepEqual(f.spoken, ['전체 첫 기사']);
+});
+
+test('home play reads snapshot and caption without opening the news list; both buttons stop together', () => {
+  const f=setup([]);
+  f.click(true);
+  assert.equal(f.showAllCalls(),0);
+  assert.equal(f.subscriptions(),1);
+  f.setHomeArticles([{article:null,text:'홈 기사',item:{keyword:'홈 키워드'}}]);
+  f.flush();
+  assert.deepEqual(f.spoken,['홈 기사']);
+  assert.equal(f.subscriptions(),0);
+  assert.deepEqual(f.captions,['홈 키워드']);
+  assert.equal(f.homeButton.getAttribute('aria-pressed'),'true');
+  assert.equal(f.button.getAttribute('aria-pressed'),'true');
+  f.click(true);
+  assert.equal(f.homeButton.getAttribute('aria-pressed'),'false');
+  assert.equal(f.button.getAttribute('aria-pressed'),'false');
+  assert.equal(f.captions.at(-1),'hide');
 });
 
 test('page wiring: button beside the light/dark button in the Chat header, scripts loaded', () => {

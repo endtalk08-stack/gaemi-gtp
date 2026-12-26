@@ -420,6 +420,25 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         .map(article => ({ article, text: chatArticleText.get(article) || '', item: chatArticleItem.get(article) || null }))
         .filter(entry => entry.text);
     }
+    // Home Play reads the same already-loaded all-news snapshot without leaving
+    // the home screen or starting a new news, quote, or AI request.
+    function getHomeNewsArticlesForPlay() {
+      if (!fmNewsMode()) return [];
+      const rows = window.GaemiGTPNewsData?.getItems?.() || [];
+      const seen = new Set();
+      const items = [];
+      for (const item of rows) {
+        const body = String(item.display_body || item.body || item.summary || item.title || '').trim();
+        if (!body) continue;
+        const marks = window.GaemiGTPTickerMarks?.forNewsList(item) || [];
+        const fm = fmNewsArticle(item, body, marks);
+        const key = JSON.stringify([item.id, item.sort_timestamp, body, formatNewsDate(item), marks, item.keyword, item.issues, item.industries, item.image_url, item.editorial_manual ? item.title : '', fm]);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        items.push({article:null,text:fm.text || body,item});
+      }
+      return items;
+    }
     // Both all-news and search follow the same live snapshot as the news widget.
     function connectNewsPreview(loading, line, id, search = null, category = '') {
       const source = window.GaemiGTPNewsData;
@@ -670,7 +689,7 @@ window.addEventListener('resize', () => {
   window.GaemiGTPWorkspaceShellState?.apply?.();
 });
 
-window.GaemiGTPApp = { showAllNews, showNewsCategory, stopLiveNews, requestStock, submitQuestion, getChatState, restoreRecentConversation, restoreLastConversation, switchChatMode, getNewsArticlesForPlay };
+window.GaemiGTPApp = { showAllNews, showNewsCategory, stopLiveNews, requestStock, submitQuestion, getChatState, restoreRecentConversation, restoreLastConversation, switchChatMode, getNewsArticlesForPlay, getHomeNewsArticlesForPlay };
 
 document.addEventListener("DOMContentLoaded", () => {
   try {

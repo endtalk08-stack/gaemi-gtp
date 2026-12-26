@@ -86,7 +86,10 @@
   function end(title) {
     const finished = run;
     run = null;
-    if (finished) clearTimeout(finished.timer);
+    if (finished) {
+      clearTimeout(finished.timer);
+      finished.unsubscribe?.();
+    }
     clearMark();
     hideCaption();
     setButtons(false, title);
@@ -136,10 +139,15 @@
   function unlockVoice() {
     try { window.speechSynthesis.speak(new window.SpeechSynthesisUtterance('')); } catch (_) { /* no-op */ }
   }
+  function playableItems(home) {
+    return (home ? window.GaemiGTPApp?.getHomeNewsArticlesForPlay?.() : window.GaemiGTPApp?.getNewsArticlesForPlay?.()) || [];
+  }
   function waitForList(current, waited) {
     if (run !== current) return;
-    const items = window.GaemiGTPApp?.getNewsArticlesForPlay?.() || [];
+    const items = playableItems(current.home);
     if (items.length) {
+      current.unsubscribe?.();
+      current.unsubscribe = null;
       current.items = items;
       readNext(current);
       return;
@@ -148,18 +156,23 @@
     current.timer = setTimeout(() => waitForList(current, waited + LIST_POLL_MS), LIST_POLL_MS);
   }
 
-  function toggle() {
+  function toggle(home = false) {
     if (run) { stop(); return; }
     if (!supported() || !reader()?.speak) {
       setButtons(false, '이 브라우저는 음성 읽기를 지원하지 않습니다');
       return;
     }
-    const items = window.GaemiGTPApp?.getNewsArticlesForPlay?.() || [];
-    if (items.length) { start(items); return; }
+    // A home view may have no news consumer yet. Reuse the existing shared
+    // subscription (which wakes its normal fetcher), then release once a list is fixed.
+    const unsubscribe = home ? window.GaemiGTPNewsData?.subscribe?.(() => {}) : null;
+    const items = playableItems(home);
+    if (items.length) { unsubscribe?.(); start(items); return; }
     unlockVoice();
-    openingList = true;
-    try { window.GaemiGTPApp?.showAllNews?.(); } finally { openingList = false; }
-    run = { items: [], index: 0, token: 0, timer: null };
+    if (!home) {
+      openingList = true;
+      try { window.GaemiGTPApp?.showAllNews?.(); } finally { openingList = false; }
+    }
+    run = { items: [], index: 0, token: 0, timer: null, home, unsubscribe };
     setButtons(true);
     waitForList(run, 0);
   }
@@ -168,7 +181,7 @@
     const button = event.target?.closest?.('[data-chat-play]');
     if (!button) return;
     event.preventDefault();
-    toggle();
+    toggle(button.hasAttribute('data-home-chat-play'));
   });
   // A new search or the all-news button replaces the list being read.
   window.addEventListener('gaemi:news-search', () => { if (!openingList) stop(); });

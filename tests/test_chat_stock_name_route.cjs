@@ -570,7 +570,14 @@ test('FM NEWS approved article layout uses existing metadata, actions, search an
   w.eval(read('widgets/news/news-data.js'));w.GaemiGTPNewsData.registerReader(()=>[stock,gold,wire,translated,usFeature,krFeature,indicator]);
   w.eval(read('shell/left-market-sidebar/stock-marks.js'));
   w.eval(read('js/ticker-marks.js'));w.eval(read('js/first-reply-actions.js'));
-  w.eval(read('js/news-app.js'));w.GaemiGTPApp.showAllNews();
+  w.eval(read('js/news-app.js'));
+  const homeRead=w.GaemiGTPApp.getHomeNewsArticlesForPlay();
+  assert.equal(homeRead.length,7);
+  assert.ok(homeRead.every(x=>x.article===null));
+  assert.equal(homeRead[0].item.id,'meta-1');
+  assert.equal(homeRead[0].text,stock.display_body);
+  assert.match(homeRead.find(x=>x.item.id==='us-feature').text,/그래픽 처리 장치를 설계하는 기업이다\.$/);
+  w.GaemiGTPApp.showAllNews();
   const a=area.querySelector('[data-chat-news-article="meta-1"]');
   assert.equal(a.querySelector('.fm-news-categories').textContent,'종목법률');
   assert.equal(a.querySelector('.fm-news-title').textContent,w.GaemiGTPNewsWidget.captionOf(stock));
