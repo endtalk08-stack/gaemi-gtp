@@ -1660,8 +1660,9 @@ test('news page (/) shows the 개미 FM icon instead of the top tabs and it retu
   assert.match(css,/\.gaemi-broadcast-page \{ --gtp-header-height: 40px; \}/);
   assert.match(readFileSync('frontend/shell/left-sidebar-home/left-sidebar-home.css','utf8'),/\.left-sidebar-home__header \{[^}]*height: var\(--gtp-header-height\);/);
   assert.match(readFileSync('frontend/shell/right-panel/right-panel-tabs.css','utf8'),/\.right-panel-header \{[^}]*height: var\(--gtp-header-height\) !important;/);
-  assert.match(css, /\.gaemi-news-page \.gaemi-center-mode-nav\.is-fm-brand \{ background: var\(--gtp-surface-2\) !important; padding: 3px;/);
+  assert.match(css, /\.gaemi-news-page \.gaemi-center-mode-nav\.is-fm-brand \{ background: transparent !important; padding: 3px;/);
   assert.match(css, /\.gaemi-news-page \.gaemi-center-mode-nav\.is-fm-brand > button\.fm-gaemi-wordmark \{[^}]*font-size: 16px;/);
+  assert.match(css, /\.gaemi-center-mode-nav\.is-fm-brand > button\[aria-current="page"\] \{ background: transparent !important;/);
 });
 
 test('news page (/) hides the play button on the Plugin tab; /broadcast keeps it', () => {
