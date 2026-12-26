@@ -2090,13 +2090,14 @@ test('/broadcast: 주요일정·뉴스·거래대금 start folded on every load 
 });
 
 
-test('news page (/) search box has no "뉴스를 검색하세요" hint; /broadcast keeps it (민재 2026-12-21)', () => {
-  for (const [url, expected] of [['https://example.test/', ''], ['https://example.test/broadcast', '뉴스를 검색하세요']]) {
+test('news page (/) composer uses 개미 FM에게 물어보세요; /broadcast keeps its previous hint', () => {
+  for (const [url, expected] of [['https://example.test/', '개미 FM에게 물어보세요'], ['https://example.test/broadcast', '뉴스를 검색하세요']]) {
     const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
     const w = dom.window;
     w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
     w.eval(readFileSync('frontend/shell/center-chat/news-feed.js', 'utf8'));
     assert.equal(w.document.getElementById('heroStockInput').placeholder, expected, url);
+    assert.equal(w.document.getElementById('bottomStockInput').placeholder, expected, url);
     dom.window.close();
   }
 });
