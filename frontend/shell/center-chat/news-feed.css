@@ -188,18 +188,21 @@
 }
 
 .gaemi-news-page .gaemi-center-mode-nav.is-fm-brand > button:not([aria-current="page"]):hover { background: transparent; }
-/* News-only controls: replace the old analysis-mode picker visually with the existing player. */
+/* News composer's original + positions now hold the shared play/stop controls. */
 .gaemi-news-page #bottomModeBtn, .gaemi-news-page #bottomModeMenu { display: none !important; }
-.gaemi-news-page #bottomStockInput { padding-right: 98px; }
-.gaemi-news-page .gaemi-chat-bottom .fm-news-bottom-play {
-  display: grid; place-items: center; box-sizing: border-box; flex: 0 0 32px;
-  width: 32px !important; min-width: 32px !important;
-  height: 32px !important; min-height: 32px !important;
+.gaemi-news-page #bottomStockInput { padding-right: 56px; }
+.gaemi-news-page :is(.fm-news-home-play,.fm-news-bottom-play) {
+  display: grid; place-items: center; box-sizing: border-box; flex: 0 0 36px;
+  width: 36px !important; min-width: 36px !important;
+  height: 36px !important; min-height: 36px !important;
   padding: 0; border: 0; border-radius: 50% !important;
   color: var(--gtp-text);
 }
-.gaemi-news-page .gaemi-chat-bottom .fm-news-bottom-play[aria-pressed="true"] { background: var(--gtp-surface-3); }
-.gaemi-news-page .fm-news-bottom-play [data-chat-play-icon="play"] { transform: translateX(1px); }
+.gaemi-news-page .gaemi-chat-bottom .fm-news-bottom-play {
+  position: absolute; left: 8px; top: 50%; transform: translateY(-50%); z-index: 3;
+}
+.gaemi-news-page :is(.fm-news-home-play,.fm-news-bottom-play)[aria-pressed="true"] { background: var(--gtp-surface-3); }
+.gaemi-news-page :is(.fm-news-home-play,.fm-news-bottom-play) [data-chat-play-icon="play"] { transform: translateX(1px); }
 
 
 /* 뉴스 페이지(/) 오른쪽 패널 머리줄: ··· 메뉴와 최대화 단추는 뺀다(민재 2026-12-19, 오른쪽은 나중에 채팅 자리). 닫기(×)는 그대로. 방송 페이지는 그대로. */
@@ -247,7 +250,7 @@
 /* 뉴스 페이지(/) 검색창 아래 단추(일정·뉴스·플러그인)를 검색창 정가운데로(민재 2026-12-21).
    원래 칸은 왼쪽(+)·가운데·오른쪽(gaemi·↑)인데 오른쪽이 더 넓어 가운데 단추가 왼쪽으로 치우쳤다.
    양옆 칸을 같은 너비로 둬서 가운데를 맞춘다. 좁은 화면에서 오른쪽이 더 필요하면 그만큼만 넓어진다(넘치지 않음). 방송 페이지는 그대로. */
-.gaemi-news-page .gaemi-home-composer__toolbar { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
+.gaemi-news-page .gaemi-home-composer__toolbar { grid-template-columns: minmax(0, 1fr) auto; }
 .gaemi-news-page .gaemi-home-toolbar__right { justify-content: flex-end; }
 
 /* FM NEWS article content only. No new app navigation, search fields, cards or dividers. */

@@ -1640,7 +1640,7 @@ test('news page (/) shows the 개미 FM icon instead of the top tabs and it retu
     if (url.endsWith('/')) {
       let opened=0;
       w.GaemiGTPApp={showAllNews(){opened++;w.document.getElementById('mainHeroView').classList.add('hidden');}};
-      assert.match(w.document.getElementById('heroNewsButton').getAttribute('onclick'),/showAllNews/);
+      assert.equal(w.document.getElementById('heroNewsButton'),null);
       w.GaemiCenterNews.showAllNews();
       assert.equal(opened,1);
       assert.equal(w.document.getElementById('mainHeroView').classList.contains('hidden'),true);
@@ -1694,21 +1694,18 @@ test('news page (/) narrow header pulls the right icons to the edge; rules apply
   assert.match(html, /news-feed\.css\?v=20261221-latest-gap-v1/);
 });
 
-test('news page (/) links under the search box read 일정 · 뉴스 · 플러그인 (민재 2026-12-21); /broadcast keeps all five', () => {
-  for (const [url, expected] of [['https://example.test/', ['일정', '뉴스', '플러그인']], ['https://example.test/broadcast', ['뉴스', '플러그인', '관심종목', '실시간', '프로젝트']]]) {
+test('news page (/) removes composer shortcuts and + tools; /broadcast keeps original controls', () => {
+  for (const [url, isNews] of [['https://example.test/', true], ['https://example.test/broadcast', false]]) {
     const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
-    const w = dom.window;
+    const w = dom.window, d = w.document;
     w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
     w.eval(readFileSync('frontend/shell/center-chat/news-feed.js', 'utf8'));
-    const tools = [...w.document.querySelectorAll('.gaemi-home-toolbar__center > button')].map(b => b.textContent.trim());
-    assert.deepEqual(tools, expected);
-    assert.ok(w.document.querySelector('.gaemi-home-more'));
-    if (url.endsWith('/')) {
-      const actions = [...w.document.querySelectorAll('.gaemi-home-toolbar__center > button')].map(b => b.getAttribute('onclick'));
-      assert.deepEqual(actions, ["showLeftSidebarHomeSection('home')", 'window.GaemiGTPApp?.showAllNews?.()',
-        "openLeftSidebarSection('plugin')"]);
-      const icons = [...w.document.querySelectorAll('.gaemi-home-toolbar__center > button [data-lucide]')].map(i => i.getAttribute('data-lucide'));
-      assert.deepEqual(icons, ['calendar', 'newspaper', 'blocks']);
+    assert.deepEqual([...d.querySelectorAll('.gaemi-home-toolbar__center > button')].map(b=>b.textContent.trim()), isNews ? [] : ['뉴스','플러그인','관심종목','실시간','프로젝트']);
+    assert.equal(Boolean(d.querySelector('.gaemi-home-more')), !isNews);
+    for (const id of ['stockToolsTrigger','stockToolsMenu','stockCalculatorMenuItem','memoPadMenuItem','sketchPadMenuItem','fortuneMenuItem']) assert.equal(Boolean(d.getElementById(id)), !isNews, id);
+    if (isNews) {
+      assert.ok(d.querySelector('.gaemi-home-toolbar__left [data-home-chat-play]'));
+      assert.ok(d.querySelector('.gaemi-chat-bottom form > [data-chat-play]'));
     }
     dom.window.close();
   }
@@ -2704,14 +2701,14 @@ test('gaemi navigation and default news playback have no separate voice or botto
     assert.equal(Boolean(idle),isNews);
     assert.equal(floating,null);
     assert.equal(logos.length,isNews?1:0);
-    assert.equal(d.querySelectorAll('[data-chat-play]').length,1);
+    assert.equal(d.querySelectorAll('[data-chat-play]').length,isNews?2:1);
     const player=d.querySelector(isNews ? '.gaemi-chat-bottom [data-chat-play]' : '.gaemi-chat-top [data-chat-play]');
     assert.ok(player);
     if (isNews) {
       assert.equal(idle.querySelectorAll('.fm-gaemi-eye').length,2);
       assert.equal(idle.getAttribute('aria-hidden'),'true');
       assert.equal(d.querySelector('#mainContent > .gaemi-chat-bottom .fm-gaemi-mascot'),null);
-      // No selectable voice features; the original player uses the former composer mode slot.
+      // No selectable voice features; both players share one engine.
       w.speechSynthesis={getVoices:()=>[],addEventListener(){},speak(){},cancel(){}};
       w.SpeechSynthesisUtterance=function(){};
       w.eval(readFileSync('frontend/js/reply-speech.js','utf8'));
@@ -2719,8 +2716,9 @@ test('gaemi navigation and default news playback have no separate voice or botto
       assert.equal(d.querySelector('[data-news-voice-picker]'),null);
       assert.equal(d.querySelector('.fm-voice-toggle'),null);
       assert.equal(d.querySelector('.gaemi-chat-top [data-chat-play]'),null);
-      assert.equal(player.previousElementSibling.id,'bottomModeBtn');
-      assert.equal(player.nextElementSibling.type,'submit');
+      assert.equal(player.parentElement.tagName,'FORM');
+      assert.equal(player.nextElementSibling.id,'bottomStockInput');
+      assert.ok(d.querySelector('.gaemi-home-toolbar__left [data-home-chat-play]'));
       assert.equal(player.classList.contains('fm-news-bottom-play'),true);
       assert.equal(d.getElementById('bottomModeBtn').hidden,true);
       assert.equal(d.getElementById('bottomModeMenu').hidden,true);
@@ -2742,7 +2740,8 @@ test('gaemi navigation and default news playback have no separate voice or botto
   assert.match(css,/fmGaemiRoundBlink 5s steps\(1, end\) infinite/);
   assert.match(css,/fmGaemiBlink 5s/);
   assert.match(css,/\.gaemi-news-page #bottomModeBtn, \.gaemi-news-page #bottomModeMenu \{ display: none !important; \}/);
-  assert.match(css,/\.fm-news-bottom-play \{[^}]*width: 32px !important;[^}]*height: 32px !important;[^}]*border-radius: 50% !important;/);
-  assert.match(css,/\.gaemi-news-page #bottomStockInput \{ padding-right: 98px; \}/);
+  assert.match(css,/\.gaemi-news-page :is\(\.fm-news-home-play,\.fm-news-bottom-play\) \{[^}]*width: 36px !important;[^}]*height: 36px !important;[^}]*border-radius: 50% !important;/);
+  assert.match(css,/\.gaemi-news-page \.gaemi-chat-bottom \.fm-news-bottom-play \{[^}]*left: 8px;/);
+  assert.match(css,/\.gaemi-news-page #bottomStockInput \{ padding-right: 56px; \}/);
   assert.doesNotMatch(readFileSync('frontend/js/reply-speech.js','utf8'),/mountVoicePicker|gaemiGTP_news_reader_voice_v1/);
 });
