@@ -126,8 +126,9 @@
   font-size: 13px; font-weight: 700; line-height: 20px; letter-spacing: .32em; text-indent: .32em; white-space: nowrap; cursor: pointer;
 }
 .gaemi-news-page .gaemi-center-mode-nav .gaemi-center-brand {
-  display: grid; place-items: center; width: 52px; height: 44px; padding: 0; line-height: 0;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: auto; height: 44px; padding: 0 8px; line-height: 1; text-indent: 0;
 }
+.gaemi-news-page .fm-gaemi-wordmark { font-size: 13px; font-weight: 700; letter-spacing: .18em; line-height: 1; white-space: nowrap; }
 .gaemi-news-page .fm-gaemi-float-body {
   position: relative;
   display: block;
