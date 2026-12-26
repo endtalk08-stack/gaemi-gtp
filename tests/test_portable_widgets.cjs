@@ -1621,7 +1621,8 @@ test('news page (/) shows the 개미 FM icon instead of the top tabs and it retu
       assert.equal(visible.length,1);
       if(url.endsWith('/')) {
         assert.equal(visible[0].getAttribute('aria-label'),'개미 FM 첫 화면');
-        assert.equal(visible[0].querySelectorAll('.fm-news-header-gaemi .fm-gaemi-eye').length,2);
+        assert.equal(visible[0].querySelectorAll('.fm-gaemi-round-lid').length,2);
+        assert.match(visible[0].querySelector('img').getAttribute('src'),/assets\/gaemi-playing\.png/);
       }
       else {
         assert.ok(visible[0].hasAttribute('data-broadcast-gaemi'));
@@ -2682,7 +2683,7 @@ test('gaemi is in the news header and home composer; no extra news row; playback
     const d=w.document;
     const idle=d.querySelector('#mainHeroView .gaemi-home-search > .fm-gaemi-mascot');
     const floating=d.querySelector('#mainContent > .fm-gaemi-news-top');
-    const logos=d.querySelectorAll('.fm-news-header-gaemi');
+    const logos=d.querySelectorAll('.gaemi-center-brand .fm-gaemi-floating-picture');
     assert.equal(Boolean(idle),isNews);
     assert.equal(floating,null);
     assert.equal(logos.length,isNews?2:0);
@@ -2714,7 +2715,8 @@ test('gaemi is in the news header and home composer; no extra news row; playback
     dom.window.close();
   }
   assert.doesNotMatch(css,/\.fm-gaemi-mascot\[aria-pressed|\.fm-gaemi-active/);
-  assert.doesNotMatch(css,/\.fm-gaemi-news-top|fmGaemiPlayingFloat/);
-  assert.match(css,/\.fm-news-header-gaemi \{[^}]*width:44px/);
+  assert.doesNotMatch(css,/\.fm-gaemi-news-top/);
+  assert.match(css,/\.fm-gaemi-float-body \{[^}]*width: 36px/);
+  assert.match(css,/fmGaemiRoundBlink 5s steps\(1, end\) infinite/);
   assert.match(css,/fmGaemiBlink 5s/);
 });
