@@ -24,7 +24,7 @@ const ALPACA_CATEGORIES = new Set(['계약','제품','재무','인수합병','�
 const OWN_SOURCE = '개미지티피';
 // TradingView category-title feed is intentionally excluded. Official-source and own news remain.
 // 소분류 names written by backend/news_rules.py (and the older long names, mapped in the widget).
-const CATEGORIES = new Set(['연준·금리', '정책·규제', '경제지표', '실적', '투자의견', '계약', '제품', '재무', '인수합병',
+const CATEGORIES = new Set(['연준·금리', '정책·규제', '경제지표', '실적', '어닝콜', '투자의견', '계약', '제품', '재무', '인수합병',
   '법률', '수급', '지수', '지표', '일정', '연준', '정책', '국제', '채권', '원자재', 'ETF', '종목', '시장', '속보',
   // 장전 개미 인기종목 기술적 신호 (backend/us_ta_premarket_news.py) -> 종목 > 기술적.
   '기술적']);
@@ -263,7 +263,7 @@ function cleanMarkets(raw, title, issues) {
 
 // Own analyst/earnings news carries one ticker; its sector and themes come from the
 // per-ticker table (backend/data/stock_sector_theme.json), not from AI.
-const STOCK_TAGGED_CATEGORIES = new Set(['실적', '투자의견']);
+const STOCK_TAGGED_CATEGORIES = new Set(['실적', '투자의견', '어닝콜']);
 function stockTaxonomyTags(raw) {
   if (raw?.source !== OWN_SOURCE || !STOCK_TAGGED_CATEGORIES.has(raw?.category)) return null;
   const ticker = list(raw.tickers, 5, 12).map(t => t.replace(/^\$/, '').toUpperCase())
@@ -383,6 +383,20 @@ async function enabledReutersItems(env) {
       Date.parse(row.published_at) <= now + 300000 && Date.parse(row.published_at) >= now - 86400000);
   } catch (_) { return []; }
 }
+async function enabledEarningsCallItems(env) {
+  try {
+    const object = await env.DATA_R2.get('news/stocks/us/EARNINGSCALLS.json');
+    if (!object) return [];
+    const data = await object.json();
+    if (data?.ok !== true || data.provider !== 'Quartr' || data.publication_enabled !== true || !Array.isArray(data.items)) return [];
+    const now = Date.now();
+    return data.items.slice(0,200).filter(row => row?.provider === 'Quartr' && row.source === OWN_SOURCE &&
+      row.main_category === '종목' && row.category === '어닝콜' && row.article_format === 'ai_body' &&
+      text(row.body,6000) && text(row.keyword,100) && Array.isArray(row.tickers) && row.tickers.length === 1 &&
+      Number.isFinite(Date.parse(row.source_published_at)) &&
+      Date.parse(row.published_at) <= now+300000 && Date.parse(row.published_at) >= now-86400000);
+  } catch (_) { return []; }
+}
 export async function macroFeed({ env }, original = false, withKrPopular = false) {
   if (!env.DATA_R2 || typeof env.DATA_R2.get !== 'function') {
     return Response.json({ ok: false, error: 'macro_news_unavailable', items: [] }, { status: 503 });
@@ -413,7 +427,7 @@ export async function macroFeed({ env }, original = false, withKrPopular = false
     }
   } catch (_) {}
   const seen = new Set(existing.map(row => row.id));
-  const extra = [...await enabledAlpacaItems(env), ...await enabledReutersItems(env)].map(raw => {
+  const extra = [...await enabledAlpacaItems(env), ...await enabledReutersItems(env), ...await enabledEarningsCallItems(env)].map(raw => {
     const item = cleanItem(raw, names, true);
     // Only the new feed may use the existing widget's company-movement category.
     if (!item) return null;
@@ -426,7 +440,9 @@ export async function macroFeed({ env }, original = false, withKrPopular = false
       body, article_format: 'ai_body', company_profiles,
       ...(raw.provider === 'Reuters' ? { provider: 'Reuters', main_category: raw.main_category,
         source_published_at: raw.source_published_at, markets: list(raw.markets,10,30),
-        tickers: list(raw.tickers,20,12), url: /^https:\/\/kr\.tradingview\.com\/news\//.test(raw.url || '') ? raw.url : '' } : {}) };
+        tickers: list(raw.tickers,20,12), url: /^https:\/\/kr\.tradingview\.com\/news\//.test(raw.url || '') ? raw.url : '' } : {}),
+      ...(raw.provider === 'Quartr' ? {provider:'Quartr', main_category:'종목',source_published_at:raw.source_published_at,
+        issues:[text(raw.keyword,60)],url:/^https:\/\/www\.tradingview\.com\/news\//.test(raw.url || '')?raw.url:''} : {}) };
   }).filter(row => row && !seen.has(row.id) && seen.add(row.id));
   // New one-time domestic surge alerts are independent of AI summaries and US premarket news.
   const intraday = withKrPopular ? await readKrPopularIntraday(env) : [];

@@ -76,11 +76,13 @@ def build_feed(db_path=DB, now=None):
         ).fetchall()
     items = []
     for ident, created, ticker, inp, out, analyzed_at in rows:
-        # Visibility only: do not delete or rewrite historical database articles.
-        if canonical_news_symbol(ticker) not in US_NEWS_SYMBOLS:
-            continue
+        # Approved dynamic admissions remain visible for the normal 24h even as rankings change.
+        # Keep legacy fixed-scope validation for older unstamped records.
         try:
             raw, result = json.loads(inp), json.loads(out)
+            dynamic=raw.get("scope")=="turnover_top100"
+            if not dynamic and canonical_news_symbol(ticker) not in US_NEWS_SYMBOLS:
+                continue
             title, keyword = (str(result.get(k) or "").strip() for k in ("title", "keyword"))
             lines = paragraphs(result)
             summary = "\n\n".join(lines)
@@ -88,7 +90,8 @@ def build_feed(db_path=DB, now=None):
             if result.get("publish") is not True or not all((title, summary, keyword)) or category not in CATEGORIES:
                 continue
             tickers = raw.get("tickers") or [ticker]
-            tickers = list(dict.fromkeys(s for s in tickers if isinstance(s,str) and canonical_news_symbol(s) in US_NEWS_SYMBOLS))[:5]
+            tickers = list(dict.fromkeys(s for s in tickers if isinstance(s,str) and
+                (dynamic and re.fullmatch(r"[A-Z][A-Z0-9.-]{0,14}",s) or canonical_news_symbol(s) in US_NEWS_SYMBOLS)))[:5]
             if not tickers:
                 continue
             items.append({**taxonomy_metadata(result), "id": hashlib.sha256(("alpaca:"+str(ident)).encode()).hexdigest()[:16],

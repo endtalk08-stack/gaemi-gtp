@@ -10,6 +10,7 @@ MODEL="qwen/qwen3.8-27b"
 UA="gaemiGTP-ai-test/1.0"
 ROOT=Path("/var/lib/gaemigtp-news/alpaca-private")
 OWN=ROOT.parent/"us-econ-calendar-state.json"
+RANKING_PATH=ROOT.parent/"kiwoom-us-top100-news.json"
 DAY=86400
 MAX_OUTPUT=1200
 # A pending or unconfirmed request keeps its full conservative reservation.
@@ -54,10 +55,28 @@ def reserve(db,amount,now):
         row=db.execute("INSERT INTO usage(at,reserved) VALUES(?,?)",(now,amount)).lastrowid
         db.commit();return row
     except Exception:db.rollback();raise
+def turnover_scope(path=None):
+    """Reuse the current complete Kiwoom trading-value TOP100, no new quote/API calls."""
+    data=json.loads(Path(path or RANKING_PATH).read_text(encoding="utf-8"))
+    rows=data.get("items")
+    if not isinstance(rows,list):raise ValueError("ranking_missing")
+    selected=[r for r in rows if isinstance(r,dict) and type(r.get("rank")) is int and 1<=r["rank"]<=100]
+    if sorted(r["rank"] for r in selected)!=list(range(1,101)):raise ValueError("ranking_incomplete")
+    names={}
+    symbols=[]
+    for row in sorted(selected,key=lambda r:r["rank"]):
+        raw=str(row.get("symbol") or "").strip().upper()
+        symbol=canonical_news_symbol(raw)
+        name=clean(row.get("name"))
+        if not re.fullmatch(r"[A-Z][A-Z0-9.-]{0,14}",raw) or not name:raise ValueError("ranking_symbol_invalid")
+        provider_symbol="BRK.B" if raw=="BRKB" else raw
+        symbols.append(provider_symbol)
+        names.setdefault(symbol,US_NEWS_NAMES.get(symbol,name))
+    if len(set(symbols))!=100:raise ValueError("ranking_symbols_duplicate")
+    return names,tuple(symbols)
 def ranking():
-    """Fixed owner-selected heatmap scope; never reads the dynamic TOP100."""
-    return dict(US_NEWS_NAMES)
-def accept(db,r,names,now,stats):
+    return turnover_scope()[0]
+def accept(db,r,names,now,stats,*,turnover=False):
     title=clean(r.get("headline"))
     ident=str(r.get("id") or "")
     created=ts(r.get("created_at"))
@@ -75,6 +94,7 @@ def accept(db,r,names,now,stats):
     if len(url)>2048 or not url.startswith("https://"):url=""
     fingerprint=digest(norm(title))
     obj={"ticker":syms[0],"tickers":syms,"name":names[syms[0]],"headline":title,"summary":summary,"body":body}
+    if turnover:obj["scope"]="turnover_top100"
     try:
         db.execute("INSERT INTO news(id,fingerprint,source_url,created,ticker,title,status,input,result,event,recorded) VALUES(?,?,?,?,?,?,?,?,?,?,?)",(ident,fingerprint,url,created,syms[0],title[:300],"queued",json.dumps(obj,ensure_ascii=False),None,None,now));db.commit()
         stats["queued"]+=1
@@ -137,7 +157,7 @@ def normalize_taxonomy(result, inp, taxonomy):
 def process(db,groq,stats):
     # Submit one RSS article per AI request; reserve() keeps the existing 60-second minimum interval.
     names=ranking()
-    stored_symbols=tuple(sorted(US_NEWS_SYMBOLS | {"GOOG", "BRK.B"}))
+    stored_symbols=tuple(sorted(set(names) | ({"GOOG"} if "GOOGL" in names else set()) | ({"BRK.B"} if "BRKB" in names else set())))
     marks=",".join("?" for _ in stored_symbols)
     # Keep prior records, but never spend AI tokens on out-of-scope queued rows.
     retired=db.execute("UPDATE news SET status='outside_scope' WHERE status='queued' AND "
@@ -237,14 +257,14 @@ def process(db,groq,stats):
         db.rollback()
         stats["ai_error_"+type(e).__name__]+=1
         db.executemany("UPDATE news SET status='failed' WHERE id=?",ids);db.commit()
-def catchup(db,names,key,secret,stats,since=None):
+def catchup(db,names,key,secret,stats,since=None,symbols=None):
     now=time.time()
     # Bounded initial recovery window, not an ongoing polling source.
-    q={"start":dt.datetime.fromtimestamp(max(now-DAY,min(now,since if since is not None else now-3600)),dt.timezone.utc).isoformat(),"end":dt.datetime.fromtimestamp(now,dt.timezone.utc).isoformat(),"limit":50,"include_content":"true","sort":"desc","symbols":",".join(ALPACA_NEWS_SYMBOLS)}
+    q={"start":dt.datetime.fromtimestamp(max(now-DAY,min(now,since if since is not None else now-3600)),dt.timezone.utc).isoformat(),"end":dt.datetime.fromtimestamp(now,dt.timezone.utc).isoformat(),"limit":50,"include_content":"true","sort":"desc","symbols":",".join(symbols if symbols is not None else turnover_scope()[1])}
     for _ in range(6):
         req=urllib.request.Request("https://data.alpaca.markets/v1beta1/news?"+urllib.parse.urlencode(q),headers={"APCA-API-KEY-ID":key,"APCA-API-SECRET-KEY":secret,"Accept":"application/json"})
         with urllib.request.urlopen(req,timeout=10) as res:d=json.load(res)
-        for r in d.get("news",[]):stats["rest_received"]+=1;accept(db,r,names,now,stats)
+        for r in d.get("news",[]):stats["rest_received"]+=1;accept(db,r,names,now,stats,turnover=True)
         if not d.get("next_page_token"):break
         q["page_token"]=d["next_page_token"]
     else:stats["catchup_page_cap"]+=1
@@ -253,10 +273,10 @@ def merge_metrics(db,stats):
         if key=="own_news_rows_read":continue
         db.execute("INSERT INTO metrics VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=value+excluded.value",(key,value))
     db.commit()
-def recovery(path,key,secret,since):
+def recovery(path,key,secret,since,names,symbols):
     stats=Counter()
     with connect_db(path) as db:
-        try:catchup(db,ranking(),key,secret,stats,since)
+        try:catchup(db,names,key,secret,stats,since,symbols)
         except Exception as e:stats["catchup_error_"+type(e).__name__]+=1
         merge_metrics(db,stats)
     db.close()
@@ -292,6 +312,7 @@ async def stream_forever(path,key,secret,stop):
     try:
         while not stop.is_set():
             try:
+                names, symbols = turnover_scope()
                 async with websockets.connect("wss://stream.data.alpaca.markets/v1beta1/news",open_timeout=10,close_timeout=2,max_size=2**21,ping_interval=15,ping_timeout=8) as ws:
                     def messages(raw):
                         x=json.loads(raw);return x if isinstance(x,list) else [x]
@@ -300,25 +321,26 @@ async def stream_forever(path,key,secret,stop):
                     if not ack(await asyncio.wait_for(ws.recv(),8),"success","connected"):raise ValueError("connect_ack")
                     await ws.send(json.dumps({"action":"auth","key":key,"secret":secret}))
                     if not ack(await asyncio.wait_for(ws.recv(),8),"success","authenticated"):raise ValueError("auth_ack")
-                    await ws.send(json.dumps({"action":"subscribe","news":list(ALPACA_NEWS_SYMBOLS)}))
+                    await ws.send(json.dumps({"action":"subscribe","news":list(symbols)}))
                     raw=await asyncio.wait_for(ws.recv(),8)
                     if not any(x.get("T")=="subscription"
-                               and len(x.get("news",[]))==len(ALPACA_NEWS_SYMBOLS)
-                               and {canonical_news_symbol(s) for s in x.get("news",[])}==US_NEWS_SYMBOLS
+                               and len(x.get("news",[]))==len(symbols)
+                               and set(x.get("news",[]))==set(symbols)
                                for x in messages(raw)):raise ValueError("subscription_ack")
                     merge_metrics(db,Counter(subscription=1,reconnect=0 if first_connection else 1))
                     first_connection=False
-                    log("PRIVATE_STREAM_SUBSCRIBED",{"symbols":len(ALPACA_NEWS_SYMBOLS),"scope":"fixed_heatmap"})
+                    log("PRIVATE_STREAM_SUBSCRIBED",{"symbols":len(symbols),"scope":"turnover_top100"})
                     delay=2
-                    recovery_task=asyncio.create_task(asyncio.to_thread(recovery,path,key,secret,since))
+                    recovery_task=asyncio.create_task(asyncio.to_thread(recovery,path,key,secret,since,names,symbols))
                     last_status=0
+                    last_scope_check=time.time()
                     try:
                         while not stop.is_set():
                             stats=Counter()
                             for r in messages(raw):
                                 if r.get("T")=="n":
                                     stats["stream_received"]+=1
-                                    try:accept(db,r,ranking(),time.time(),stats)
+                                    try:accept(db,r,names,time.time(),stats,turnover=True)
                                     except Exception as e:
                                         db.rollback();stats["accept_error_"+type(e).__name__]+=1
                                 elif r.get("T")=="error":raise ValueError("provider_error")
@@ -326,6 +348,16 @@ async def stream_forever(path,key,secret,stop):
                             now=time.time()
                             db.execute("INSERT OR REPLACE INTO control VALUES('last_stream_seen',?)",(now,));db.commit()
                             since=now-60
+                            if now-last_scope_check>=300:
+                                last_scope_check=now
+                                try:
+                                    fresh_names,fresh_symbols=turnover_scope()
+                                    if set(fresh_symbols)!=set(symbols):
+                                        log("PRIVATE_SCOPE_REFRESH",{"old":len(symbols),"new":len(fresh_symbols)})
+                                        break # release old socket before subscribing once with the new complete list
+                                    names=fresh_names
+                                except (OSError,ValueError,TypeError):
+                                    pass # retain last complete subscription; never replace it with partial data
                             if now-last_status>=60:
                                 log("PRIVATE_HEARTBEAT",{"connected":True,"metrics":dict(db.execute("SELECT key,value FROM metrics")),"stored":dict(db.execute("SELECT status,count(*) FROM news GROUP BY status")),"usage_24h":dict(zip(("requests","reserved","actual","charged"),db.execute(f"SELECT count(*),coalesce(sum(reserved),0),coalesce(sum(actual),0),coalesce(sum({CHARGED_TOKENS}),0) FROM usage WHERE at>?",(now-DAY,)).fetchone())),"publication_enabled":os.environ.get("ALPACA_PUBLIC_NEWS_ENABLED")=="true"})
                                 last_status=now
@@ -344,7 +376,9 @@ async def serve(path,key,secret,groq):
     stop=asyncio.Event()
     loop=asyncio.get_running_loop()
     for sig in (signal.SIGTERM,signal.SIGINT):loop.add_signal_handler(sig,stop.set)
-    await asyncio.gather(stream_forever(path,key,secret,stop),processor(path,groq,stop))
+    from backend.us_earnings_calls import serve as serve_earnings_calls
+    await asyncio.gather(stream_forever(path,key,secret,stop),processor(path,groq,stop),
+                         serve_earnings_calls(path,groq,stop))
 def selftest():
     db=connect_db(":memory:");s=Counter();n=time.time()
     r={"id":123,"headline":"Example explores new product","symbols":["AAPL"],"created_at":dt.datetime.fromtimestamp(n,dt.timezone.utc).isoformat(),"summary":"Test only","url":"https://example.com/one"}
@@ -363,7 +397,7 @@ def selftest():
     db.execute("INSERT OR REPLACE INTO control VALUES('pause',?)",(n+200,));db.commit()
     assert reserve(db,10,n+130) is None
     assert reserve(db,10,n+201) is not None
-    log("PRIVATE_SELFTEST",{"duplicate":True,"excluded_category":True,"fixed_scope":len(US_NEWS_SYMBOLS),"one_call_per_minute":True,"retry_after_pause":True,"cross_source_exact_match":True})
+    log("PRIVATE_SELFTEST",{"duplicate":True,"excluded_category":True,"scope":"turnover_top100","one_call_per_minute":True,"retry_after_pause":True,"cross_source_exact_match":True})
 def main():
     selftest()
     key=first("APCA_API_KEY_ID","ALPACA_API_KEY_ID","ALPACA_API_KEY","ALPACA_KEY_ID","ALPACA_KEY")
