@@ -241,7 +241,7 @@
             </nav>
 
             <div class="gaemi-home-toolbar__right">
-              <button type="button" onclick="toggleModeDropdown('hero')" id="heroModeBtn" class="gaemi-home-mode" aria-label="분석 모드 선택">
+              <button type="button" onclick="toggleModeDropdown('hero')" id="heroModeBtn" hidden aria-hidden="true" style="display:none!important" class="gaemi-home-mode" aria-label="분석 모드 선택">
                 <span id="heroModeLabel">gaemi</span>
                 <i data-lucide="chevron-down" class="gaemi-home-mode__chevron" aria-hidden="true"></i>
               </button>
@@ -252,7 +252,7 @@
           </div>
         </form>
 
-        <div id="heroModeMenu" class="gaemi-home-mode-menu hidden animate-fade">
+        <div id="heroModeMenu" hidden aria-hidden="true" style="display:none!important" class="gaemi-home-mode-menu hidden animate-fade">
           <button type="button" onclick="selectAppMode('gaemi')">
             <span><strong>gaemi</strong><small>정보를 확인하세요</small></span>
             <span id="chk-hero-gaemi" class="gaemi-home-mode-menu__check">✓</span>
@@ -311,10 +311,10 @@
             id="bottomStockInput" 
             type="text" 
             placeholder="뉴스를 검색하세요" 
-            class="stock-tools-enabled w-full bg-white dark:bg-[#1e1f24] border border-[#cbd5e1] dark:border-[#282a30] hover:border-[#94a3b8] dark:hover:border-[#3a3d46] focus:border-[#0f172a] dark:focus:border-[#4a4e5a] rounded-full px-5 sm:px-6 py-3.5 sm:py-4 text-sm sm:text-base text-[#0f172a] gtp-dark-text placeholder-[#94a3b8] dark:placeholder-[#71717a] focus:outline-none pr-44 shadow-md transition"
+            class="stock-tools-enabled w-full bg-white dark:bg-[#1e1f24] border border-[#cbd5e1] dark:border-[#282a30] hover:border-[#94a3b8] dark:hover:border-[#3a3d46] focus:border-[#0f172a] dark:focus:border-[#4a4e5a] rounded-full px-5 sm:px-6 py-3.5 sm:py-4 text-sm sm:text-base text-[#0f172a] gtp-dark-text placeholder-[#94a3b8] dark:placeholder-[#71717a] focus:outline-none pr-14 shadow-md transition"
           >
           <div class="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
-            <button type="button" onclick="toggleModeDropdown('bottom')" id="bottomModeBtn" class="flex items-center gap-1 text-xs font-bold text-[#64748b] dark:text-[#a1a1aa] hover:text-[#0f172a] gtp-dark-hover-text px-2 py-1.5 rounded-lg hover:bg-[#f1f5f9] dark:hover:bg-[#282a30] transition cursor-pointer">
+            <button type="button" onclick="toggleModeDropdown('bottom')" id="bottomModeBtn" hidden aria-hidden="true" style="display:none!important" class="flex items-center gap-1 text-xs font-bold text-[#64748b] dark:text-[#a1a1aa] hover:text-[#0f172a] gtp-dark-hover-text px-2 py-1.5 rounded-lg hover:bg-[#f1f5f9] dark:hover:bg-[#282a30] transition cursor-pointer">
               <span id="bottomModeLabel">gaemi</span> <span class="text-[10px]">▲</span>
             </button>
             <button type="submit" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#0f172a] dark:bg-[#2a2b30] hover:bg-[#334155] dark:hover:bg-white text-white dark:text-[#a1a1aa] dark:hover:text-black flex items-center justify-center transition cursor-pointer shadow">
@@ -343,7 +343,7 @@
         </div>
 
         <!-- 하단 개미/인포/프로 드롭다운 -->
-        <div id="bottomModeMenu" class="absolute right-14 bottom-16 bg-white dark:bg-[#1e1f24] border border-[#cbd5e1] dark:border-[#2e3038] rounded-2xl p-2 w-48 shadow-2xl text-left hidden z-50 animate-fade">
+        <div id="bottomModeMenu" hidden aria-hidden="true" style="display:none!important" class="absolute right-14 bottom-16 bg-white dark:bg-[#1e1f24] border border-[#cbd5e1] dark:border-[#2e3038] rounded-2xl p-2 w-48 shadow-2xl text-left hidden z-50 animate-fade">
           <button type="button" onclick="selectAppMode('gaemi')" class="w-full flex items-center p-2.5 rounded-xl text-left hover:bg-[#f1f5f9] dark:hover:bg-[#282a30] transition">
             <div class="text-left flex-1">
               <div class="font-bold text-sm text-[#0f172a] gtp-dark-text text-left">gaemi</div>
