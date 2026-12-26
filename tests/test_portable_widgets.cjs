@@ -2090,8 +2090,8 @@ test('/broadcast: 주요일정·뉴스·거래대금 start folded on every load 
 });
 
 
-test('news page (/) composer uses 개미 FM에게 물어보세요; /broadcast keeps its previous hint', () => {
-  for (const [url, expected] of [['https://example.test/', '개미 FM에게 물어보세요'], ['https://example.test/broadcast', '뉴스를 검색하세요']]) {
+test('news page (/) composer uses gaemiFM에게 물어보세요; /broadcast keeps its previous hint', () => {
+  for (const [url, expected] of [['https://example.test/', 'gaemiFM에게 물어보세요'], ['https://example.test/broadcast', '뉴스를 검색하세요']]) {
     const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
     const w = dom.window;
     w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
