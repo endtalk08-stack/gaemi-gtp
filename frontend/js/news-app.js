@@ -224,13 +224,13 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       const targets=fmNewsTargets(item,marks);
       const sectors=fmLabels(item.related_sectors),themes=fmLabels(item.related_themes);
       const main=fmText(item.main_category),sub=fmText(item.display_category);
-      let title=fmText(item.title);
-      const market=targets.find(t=>t.kind==='market');
-      // Market analysis has a saved causal headline in issues, not a separate article title.
-      if(item.ai?.market && !item.editorial_edited && !item.editorial_manual) {
-        const key=fmLabels([item.keyword,...(Array.isArray(item.issues)?item.issues:[])])[0];
-        if(key)title=market&&!fmComparable(key).includes(fmComparable(market.name))?market.name+', '+key:key;
-      }
+      // FM article headings and playback captions use one formatter. Translated
+      // wire stories are already a short news sentence, so never add a heading.
+      const translated = main==='속보' || item.source==='FinancialJuice' ||
+        (Boolean(item.source) && item.source!=='개미지티피' && !item.ai && !item.editorial_manual);
+      const captionOf=window.GaemiGTPNewsWidget?.captionOf;
+      const title=translated ? '' : fmText(typeof captionOf==='function' ? captionOf(item) :
+        fmLabels([item.keyword,item.ai?.headline_keyword,...(Array.isArray(item.issues)?item.issues:[])])[0]);
       let text=body;
       const stockTargets=targets.filter(t=>t.kind==='stock');
       let intro='';
@@ -246,17 +246,6 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       if(intro&&!fmComparable(text).includes(fmComparable(intro))) {
         if(!/[.!?。]$/.test(intro))intro+=/(?:다|요|음|함|임)$/.test(intro)?'.':'이다.';
         text=[text,intro].filter(Boolean).join(' ');
-      }
-      // Avoid repeating a title-only wire story. If it has a distinct existing keyword,
-      // it may serve as the label, otherwise render the original sentence only once.
-      if(fmComparable(title)===fmComparable(body)){
-        const key=fmLabels([item.keyword,...(Array.isArray(item.issues)?item.issues:[])])[0];
-        title=key&&fmComparable(key)!==fmComparable(body)?key:'';
-      }
-      // Some AI article title fields contain their first body sentence; use an existing
-      // concise keyword if available, but never replace the underlying article text.
-      if(title&&fmComparable(title)!==fmComparable(text)&&fmComparable(text).startsWith(fmComparable(title))&&item.body_only&&item.keyword) {
-        const k=fmText(item.keyword); if(k&&fmComparable(k)!==fmComparable(title))title=k;
       }
       return {title,text,targets,sectors,themes,main,sub:sub!==main?sub:''};
     }
@@ -523,7 +512,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
               const title=document.createElement('h3');title.className='fm-news-title';title.textContent=fm.title;
               heading.appendChild(title);bodyText.className='fm-news-body';copy.appendChild(bodyText);
             }else if(fm){
-              bodyText.className='fm-news-title fm-news-title-only';heading.appendChild(bodyText);
+              bodyText.className='fm-news-body fm-news-body--inline';heading.appendChild(bodyText);
             }else copy.appendChild(bodyText);
             article.appendChild(copy);
             if (/^\/news\/editorial-photo\?id=[a-f0-9-]{36}$/.test(item.image_url || '')) {

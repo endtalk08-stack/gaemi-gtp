@@ -790,6 +790,9 @@
     const issues = Array.isArray(item?.issues) ? item.issues : [];
     // 외신: the server's keyword already names its subject (backend/us_macro_news.py prompt).
     if (isWire(item)) return cleanCaptionText(issues[0]) || cleanCaptionText(item.keyword);
+    // Reuters articles already carry an AI-written issue. A related market is
+    // searchable metadata, not the subject of every policy or stock article.
+    if (item?.ai?.reuters || item?.provider==='Reuters') return cleanCaptionText(item.keyword) || issues.map(cleanCaptionText).find(Boolean) || '';
     if (item?.source !== '개미지티피') {
       return cleanCaptionText(item?.keyword) || issues.map(cleanCaptionText).find(Boolean) || '';
     }

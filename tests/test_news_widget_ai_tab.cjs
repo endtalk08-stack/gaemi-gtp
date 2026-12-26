@@ -2488,3 +2488,12 @@ test('broadcast header live playback works with hidden widget, reads only new ne
   assert.equal(healthCount,3);
   top.click();assert.equal(top.getAttribute('aria-pressed'),'false');
 });
+
+
+test('Reuters captions use the AI keyword without adding related market or stock names',async t=>{
+  const {w}=await widget(t);
+  const article={source:'개미지티피',ai:{alpaca:true,reuters:true},provider:'Reuters',category:'정책',title:'트럼프, 중국 반도체 규제 법안 서명 예정',keyword:'중국 반도체 규제 법안',issues:['중국 반도체 규제 법안'],markets:['필라델피아 반도체'],tickers:['$NVDA','$AMD']};
+  assert.equal(w.GaemiGTPNewsWidget.captionOf(article),'중국 반도체 규제 법안');
+  assert.equal(w.GaemiGTPNewsWidget.captionOf({...article,keyword:'',issues:[]}),'');
+  assert.equal(w.GaemiGTPNewsWidget.captionOf({...article,ai:{market:true,name:'필라델피아 반도체'},provider:'',keyword:'반도체주 반등으로 상승',issues:['반도체주 반등으로 상승']}),'필라델피아 반도체 반도체주 반등으로 상승');
+});
