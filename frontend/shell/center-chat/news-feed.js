@@ -15,6 +15,21 @@
       target.textContent=label;
       button.setAttribute('aria-label',label+(label==='A'?' 뉴스':' 챗'));
     });
+    // Keep the original A/B mode controls for compatibility, but expose only
+    // the small blinking gaemi switch. The existing showNews/showChat paths
+    // remain the single source of truth for the selected center view.
+    document.querySelectorAll('.gaemi-center-mode-nav').forEach(nav=>{
+      nav.classList.add('is-broadcast-gaemi');
+      nav.querySelectorAll('[data-center-mode]').forEach(button=>{ button.hidden=true; });
+      const mascot=document.createElement('button');
+      mascot.type='button';
+      mascot.className='fm-broadcast-gaemi';
+      mascot.setAttribute('data-broadcast-gaemi','');
+      mascot.innerHTML='<svg class="fm-broadcast-gaemi-drawing" viewBox="0 0 580 440" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="currentColor" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"><path d="M58 105 L140 18 L204 151 M376 151 L442 18 L523 103"/><path d="M112 348 A181 181 0 1 1 468 348"/><path d="M9 397 H85 M187 397 H393 M495 397 H571"/><ellipse cx="136" cy="387" rx="45" ry="42"/><ellipse cx="444" cy="387" rx="45" ry="42"/></g><g fill="currentColor"><circle class="fm-broadcast-gaemi-eye" cx="212" cy="326" r="19"/><circle class="fm-broadcast-gaemi-eye" cx="368" cy="326" r="19"/></g></svg>';
+      mascot.addEventListener('click',()=>{ if(main.classList.contains('is-news-view'))showChat();else showNews(); });
+      nav.append(mascot);
+    });
+    syncBroadcastGaemi(main.classList.contains('is-news-view'));
   }
   // 뉴스 페이지(/)는 가운데 위 탭 대신 "FM NEWS"만 둔다.
   if (window.GaemiGTPPageMode === 'news') {
@@ -99,6 +114,13 @@
     });
   }
 
+  function syncBroadcastGaemi(newsMode) {
+    document.querySelectorAll('[data-broadcast-gaemi]').forEach(button=>{
+      const label=newsMode?'채팅 화면으로 전환':'방송 위젯 화면으로 전환';
+      button.setAttribute('aria-label',label);
+      button.title=label;
+    });
+  }
   function updateTabs(newsMode) { setActiveTab(newsMode ? 'news' : 'chat'); }
   function setActiveTab(mode) {
     document.querySelectorAll('[data-center-mode]').forEach(function (button) {
@@ -106,6 +128,7 @@
       if (active) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     });
+    syncBroadcastGaemi(mode === 'news');
   }
 
   function showNews() {
