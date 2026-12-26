@@ -91,8 +91,8 @@ def queue(db, row, now, stats, getter=tv):
     stats[status]+=1
 
 def collect(db,now,stats,getter=tv):
-    # One Korean whole-provider list each five minutes, not per ticker/category.
-    rows=getter("",{"provider":"reuters","lang":"ko","paginate":"true","limit":200}).get("items")
+    # One Korean US-market provider list each five minutes, not per ticker/category.
+    rows=getter("",{"provider":"reuters","lang":"ko","market_country":"US","paginate":"true","limit":200}).get("items")
     if not isinstance(rows,list):raise ValueError("bad_news_list")
     for row in sorted((r for r in rows if isinstance(r,dict) and (r.get("provider") or {}).get("id")=="reuters"),key=lambda r:r.get("published") or 0,reverse=True):
         try:queue(db,row,now,stats,getter)
@@ -207,7 +207,7 @@ def main():
             nonlocal stop
             stop=True
         signal.signal(signal.SIGTERM,halt);signal.signal(signal.SIGINT,halt)
-        p.log("REUTERS_START",{"interval":300,"lang":"ko","scope":"whole_provider","model":p.MODEL,"quota_requests":90,"quota_tokens":180000})
+        p.log("REUTERS_START",{"interval":300,"lang":"ko","scope":"us_market_provider","model":p.MODEL,"quota_requests":90,"quota_tokens":180000})
         while not stop:
             now=time.time()
             if now>=next_poll:
