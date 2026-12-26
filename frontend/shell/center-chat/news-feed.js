@@ -116,11 +116,12 @@
       brand.addEventListener('click', showChat);
       nav.classList.add('is-fm-brand');
       nav.replaceChildren(brand);
-      // Relocate the existing workspace player (not a new player).
+      // Reuse the same play/stop control in the former composer mode slot.
       const player = nav.closest('.gaemi-chat-top')?.querySelector('[data-chat-play]');
-      if (player) {
-        player.classList.add('fm-news-top-play');
-        nav.append(player);
+      const mode = document.getElementById('bottomModeBtn');
+      if (player && mode?.parentElement) {
+        player.classList.add('fm-news-bottom-play');
+        mode.parentElement.insertBefore(player, mode.nextSibling);
       }
     });
   }

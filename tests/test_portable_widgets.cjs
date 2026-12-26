@@ -2704,22 +2704,23 @@ test('gaemi navigation and default news playback have no separate voice or botto
     assert.equal(floating,null);
     assert.equal(logos.length,isNews?1:0);
     assert.equal(d.querySelectorAll('[data-chat-play]').length,1);
-    const player=d.querySelector('.gaemi-chat-top [data-chat-play]');
+    const player=d.querySelector(isNews ? '.gaemi-chat-bottom [data-chat-play]' : '.gaemi-chat-top [data-chat-play]');
     assert.ok(player);
     if (isNews) {
       assert.equal(idle.querySelectorAll('.fm-gaemi-eye').length,2);
       assert.equal(idle.getAttribute('aria-hidden'),'true');
       assert.equal(d.querySelector('#mainContent > .gaemi-chat-bottom .fm-gaemi-mascot'),null);
-      // No selectable voice features; the original player stays next to the centered gaemi.
+      // No selectable voice features; the original player uses the former composer mode slot.
       w.speechSynthesis={getVoices:()=>[],addEventListener(){},speak(){},cancel(){}};
       w.SpeechSynthesisUtterance=function(){};
       w.eval(readFileSync('frontend/js/reply-speech.js','utf8'));
       d.dispatchEvent(new w.Event('DOMContentLoaded'));
       assert.equal(d.querySelector('[data-news-voice-picker]'),null);
       assert.equal(d.querySelector('.fm-voice-toggle'),null);
-      assert.equal(player.parentElement.classList.contains('gaemi-center-mode-nav'),true);
-      assert.equal(player.previousElementSibling.classList.contains('gaemi-center-brand'),true);
-      assert.equal(player.classList.contains('fm-news-top-play'),true);
+      assert.equal(d.querySelector('.gaemi-chat-top [data-chat-play]'),null);
+      assert.equal(player.previousElementSibling.id,'bottomModeBtn');
+      assert.equal(player.nextElementSibling.type,'submit');
+      assert.equal(player.classList.contains('fm-news-bottom-play'),true);
       assert.equal(d.getElementById('bottomModeBtn').hidden,true);
       assert.equal(d.getElementById('bottomModeMenu').hidden,true);
       let opened=0;
@@ -2740,6 +2741,7 @@ test('gaemi navigation and default news playback have no separate voice or botto
   assert.match(css,/fmGaemiRoundBlink 5s steps\(1, end\) infinite/);
   assert.match(css,/fmGaemiBlink 5s/);
   assert.match(css,/\.gaemi-news-page #bottomModeBtn, \.gaemi-news-page #bottomModeMenu \{ display: none !important; \}/);
-  assert.match(css,/\.fm-news-top-play \{[^}]*width: 32px !important;[^}]*height: 32px !important;[^}]*border-radius: 50% !important;/);
+  assert.match(css,/\.fm-news-bottom-play \{[^}]*width: 32px !important;[^}]*height: 32px !important;[^}]*border-radius: 50% !important;/);
+  assert.match(css,/\.gaemi-news-page #bottomStockInput \{ padding-right: 98px; \}/);
   assert.doesNotMatch(readFileSync('frontend/js/reply-speech.js','utf8'),/mountVoicePicker|gaemiGTP_news_reader_voice_v1/);
 });
