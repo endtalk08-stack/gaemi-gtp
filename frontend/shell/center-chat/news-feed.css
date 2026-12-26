@@ -210,14 +210,10 @@
   background: transparent;
   border: 0;
   color: var(--gtp-text, #22252b);
-  cursor: pointer;
+  pointer-events: none;
   line-height: 0;
-  appearance: none;
 }
 .gaemi-news-page .fm-gaemi-mascot:where(.dark *) { color: #f5f5f6; }
-.gaemi-news-page .fm-gaemi-mascot:focus-visible { outline: 2px solid currentColor; outline-offset: 6px; border-radius: 6px; }
-/* The composer mascot replaces the workspace header play icon on the news page. */
-.gaemi-news-page #mainContent:not(.is-news-view) > .gaemi-chat-top [data-chat-play] { display: none !important; }
 .gaemi-news-page .fm-gaemi-drawing {
   display: block;
   width: 100%;
