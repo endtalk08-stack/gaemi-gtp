@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/probe_quartr_call_timing_20261227.py","request_id":"quartr20261227timing1","timeout":160}
