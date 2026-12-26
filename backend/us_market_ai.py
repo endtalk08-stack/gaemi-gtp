@@ -27,7 +27,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 KST = ZoneInfo("Asia/Seoul")
-MODEL = "openai/gpt-oss-20b"   # separate Groq limit from the stock AI (owner 2026-12-04)
+MODEL = "openai/gpt-oss-120b"   # shared stock / market movement analysis
 TV_API = "https://api.tradingviewapi.com/api/"
 TV_KEY_PATH = Path("/var/lib/gaemigtp-news/tradingview.env")
 INDUSTRY_URL = "https://127.0.0.1/market/us-industries?include_stocks=1&view=heatmap"

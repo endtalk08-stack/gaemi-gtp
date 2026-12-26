@@ -1,5 +1,5 @@
-"""Weekend Korean Reuters financial news pilot; the existing Alpaca collector is paused.
-No source-only or disclaimer-only body ever reaches the model. Shared Groq usage ledger.
+"""Korean US-market Reuters pilot alongside Alpaca.
+No source-only or disclaimer-only body ever reaches the model. Separate Groq 20B ledger.
 """
 import datetime as dt, json, re, os, time, signal, sqlite3, urllib.request, urllib.parse, urllib.error
 from collections import Counter
@@ -10,7 +10,10 @@ from backend.us_alpaca_public_export import taxonomy_metadata, cached_profiles, 
 from backend.us_stock_news_scope import canonical_news_symbol
 
 DB = p.ROOT / "reuters.sqlite3"
-QUOTA_DB = p.ROOT / "pilot.sqlite3"
+QUOTA_DB = p.ROOT / "reuters-20b-quota.sqlite3"
+MODEL = "openai/gpt-oss-20b"
+QUOTA_REQUESTS = 80
+QUOTA_TOKENS = 160000
 KEY = "news/stocks/us/REUTERSWEEKEND.json"
 MARKET = {"지수","가상자산","지표","금리","정책","국제","원자재"}
 STOCK = {"일정","투자의견","실적","수급","계약","제품","재무","인수합병","경영","법률"}
@@ -100,11 +103,11 @@ def collect(db,now,stats,getter=tv):
     p.log("REUTERS_COLLECT",dict(stats))
 
 def reserve(db,amount,now):
-    # Shared ledger for Alpaca and Reuters; leave margin for the earlier manual tests.
+    # Separate 20B ledger; leave headroom for existing BTC/Fed 20B jobs.
     db.execute("BEGIN IMMEDIATE")
     calls,charged,last=db.execute(f"SELECT count(*),coalesce(sum({p.CHARGED_TOKENS}),0),coalesce(max(at),0) FROM usage WHERE at>?",(now-p.DAY,)).fetchone()
     pause=db.execute("SELECT value FROM control WHERE key='pause'").fetchone()
-    if calls>=90 or charged+amount>180000 or now-last<60 or (pause and pause[0]>now):
+    if calls>=QUOTA_REQUESTS or charged+amount>QUOTA_TOKENS or now-last<60 or (pause and pause[0]>now):
         db.rollback();return None
     rid=db.execute("INSERT INTO usage(at,reserved) VALUES(?,?)",(now,amount)).lastrowid
     db.commit();return rid
@@ -122,22 +125,28 @@ def process(db,quota,groq,stats):
     ident,raw=row;inp=json.loads(raw)
     if not inp.get("body"):status="no_body";db.execute("UPDATE news SET status=? WHERE id=?",(status,ident));db.commit();return
     taxonomy,instruction=p.taxonomy_prompt()
-    payload={"model":p.MODEL,"messages":[{"role":"system","content":PROMPT+instruction},{"role":"user","content":json.dumps([inp],ensure_ascii=False)}],"max_completion_tokens":p.MAX_OUTPUT,"temperature":0.2,"reasoning_effort":"none","response_format":{"type":"json_object"},"stream":False}
+    payload={"model":MODEL,"messages":[{"role":"system","content":PROMPT+instruction},{"role":"user","content":json.dumps([inp],ensure_ascii=False)}],"max_completion_tokens":p.MAX_OUTPUT,"temperature":0.2,"reasoning_effort":"low","response_format":{"type":"json_object"},"stream":False}
     raw=json.dumps(payload,ensure_ascii=False).encode()
     # Byte-based conservative reservation; reported actual replaces this after response.
     amount=len(raw)+p.MAX_OUTPUT+256
-    if amount>180000:db.execute("UPDATE news SET status='too_large' WHERE id=?",(ident,));db.commit();return
+    if amount>QUOTA_TOKENS:db.execute("UPDATE news SET status='too_large' WHERE id=?",(ident,));db.commit();return
     rid=reserve(quota,amount,now)
     if rid is None:return
     db.execute("UPDATE news SET status='submitted' WHERE id=?",(ident,));db.commit()
     req=urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",data=raw,headers={"Authorization":"Bearer "+groq,"Content-Type":"application/json","User-Agent":p.UA},method="POST")
     try:
-        with urllib.request.urlopen(req,timeout=40) as res:reply=json.load(res)
+        with urllib.request.urlopen(req,timeout=40) as res:
+            reply=json.load(res)
+            remaining=res.headers.get("x-ratelimit-remaining-requests")
+            if remaining is not None and str(remaining).isdigit() and int(remaining)<=20:
+                quota.execute("INSERT OR REPLACE INTO control VALUES('pause',?)",(time.time()+p.DAY,));quota.commit()
     except urllib.error.HTTPError as e:
         status="queued" if e.code in (429,408,401,403) or e.code>=500 else "failed"
         if e.code==429:
-            try:wait=max(60,float(e.headers.get("retry-after")))
+            try:wait=max(300,float(e.headers.get("retry-after")))
             except (TypeError,ValueError):wait=300
+            remaining=e.headers.get("x-ratelimit-remaining-requests")
+            if remaining is not None and str(remaining).isdigit() and int(remaining)<=20:wait=max(wait,p.DAY)
             quota.execute("INSERT OR REPLACE INTO control VALUES('pause',?)",(time.time()+wait,));quota.commit()
         db.execute("UPDATE news SET status=? WHERE id=?",(status,ident));db.commit()
         p.log("REUTERS_AI_HTTP",{"code":e.code,"status":status});return
@@ -207,7 +216,7 @@ def main():
             nonlocal stop
             stop=True
         signal.signal(signal.SIGTERM,halt);signal.signal(signal.SIGINT,halt)
-        p.log("REUTERS_START",{"interval":300,"lang":"ko","scope":"us_market_provider","model":p.MODEL,"quota_requests":90,"quota_tokens":180000})
+        p.log("REUTERS_START",{"interval":300,"lang":"ko","scope":"us_market_provider","model":MODEL,"quota_requests":QUOTA_REQUESTS,"quota_tokens":QUOTA_TOKENS})
         while not stop:
             now=time.time()
             if now>=next_poll:
@@ -226,7 +235,7 @@ def main():
                 if now>=next_health:
                     next_health=now+300
                     count,charged=quota.execute(f"SELECT count(*),coalesce(sum({p.CHARGED_TOKENS}),0) FROM usage WHERE at>?",(now-p.DAY,)).fetchone()
-                    health={"ok":True,"provider":"Reuters","generated_at":dt.datetime.now(dt.timezone.utc).isoformat(),"last_poll":dt.datetime.fromtimestamp(last_poll,dt.timezone.utc).isoformat(),"poll_ok":poll_ok,"poll_error":poll_error,"poll_stats":last_stats,"statuses":dict(db.execute("SELECT status,count(*) FROM news GROUP BY status")),"calls_24h":count,"charged_24h":charged,"public_count":len(result["items"]),"max_body_chars":max((len(i["body"]) for i in result["items"]),default=0)}
+                    health={"ok":True,"provider":"Reuters","model":MODEL,"quota_requests":QUOTA_REQUESTS,"quota_tokens":QUOTA_TOKENS,"generated_at":dt.datetime.now(dt.timezone.utc).isoformat(),"last_poll":dt.datetime.fromtimestamp(last_poll,dt.timezone.utc).isoformat(),"poll_ok":poll_ok,"poll_error":poll_error,"poll_stats":last_stats,"statuses":dict(db.execute("SELECT status,count(*) FROM news GROUP BY status")),"calls_24h":count,"charged_24h":charged,"public_count":len(result["items"]),"max_body_chars":max((len(i["body"]) for i in result["items"]),default=0)}
                     p.log("REUTERS_HEARTBEAT",health)
                     upload_json(health,"news/stocks/us/REUTERSHEALTH.json")
                     db.execute("DELETE FROM news WHERE recorded<? AND (analyzed_at IS NULL OR analyzed_at<?)",(now-7*p.DAY,now-p.DAY));db.commit()
