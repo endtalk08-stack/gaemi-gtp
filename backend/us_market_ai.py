@@ -444,7 +444,7 @@ def analyze(asset_id, *, now, quotes, groq=call_groq, fetch=None, reader=None):
     if not quote:
         return {**out, "status": "no_quote"}
     free_lines = ASSETS[asset_id].get("market","US") == "US"
-    headlines, stats = collect_naver(asset_id, now, fetch=fetch, reader=reader, limit=3 if free_lines else NAVER_MAX)
+    headlines, stats = collect_naver(asset_id, now, fetch=fetch, reader=reader, limit=3)
     out["diagnostics"] = stats
     out["headlines"] = [{"title": h["title"], "url": h["url"], "source": h["source"], "body": bool(h.get("body")),
                          "published_at": h["_published"].isoformat()} for h in headlines]
