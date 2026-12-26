@@ -220,7 +220,7 @@
     // The 거래대금 widget node may already sit in a dock card, so look it up in the document.
     const list = document.getElementById('marketRankingList');
     // Ranking rows and the portable industry map are separate; only the map node moves between panels.
-    const industryMapElement = sidebar.querySelector('#marketIndustryMap');
+    const industryMapElement = document.getElementById('marketIndustryMap') || sidebar.querySelector('#marketIndustryMap');
     const industrySlot = sidebar.querySelector('#marketIndustryWidgetSlot');
     const title = document.getElementById('rightListTitle');
     const backendUrl = window.location.hostname.endsWith('github.io')
@@ -294,6 +294,23 @@
     const mapCacheTtl = 60000;
     let industryMapData = null;
     let industryMapFetchedAt = 0;
+    const INDUSTRY_CACHE_KEY='gaemiGTP_us_heatmap_last_verified_v1';
+    const INDUSTRY_CACHE_MAX_AGE=72*60*60*1000;
+    let industryMapFromCache=false;
+    let lastIndustryQuoteSignature='';
+    const verifiedHeatmap = data => {
+      if (data?.ok !== true || !Array.isArray(data.items)) return false;
+      const symbols=new Set(data.items.flatMap(row=>[...(row?.stocks||[]),...(row?.featured_stocks||[])])
+        .filter(stock=>typeof stock?.symbol==='string' && Number.isFinite(stock.market_cap_usd) && stock.market_cap_usd>0 && Number.isFinite(stock.change_pct))
+        .map(stock=>canonicalCompanyTicker(stock.symbol)));
+      return symbols.size>=40;
+    };
+    try {
+      const saved=JSON.parse(localStorage.getItem(INDUSTRY_CACHE_KEY)||'null');
+      if (saved && Number.isFinite(saved.savedAt) && Date.now()>=saved.savedAt && Date.now()-saved.savedAt<=INDUSTRY_CACHE_MAX_AGE && verifiedHeatmap(saved.data)) {
+        industryMapData=saved.data;industryMapFetchedAt=saved.savedAt;industryMapFromCache=true;
+      }
+    } catch (_) {}
     let industryMapPromise = null;
     let industryWarmupRetryScheduled = false;
     let industryLiveQuotes = [];
@@ -813,7 +830,7 @@
         theme_semiconductors: 'SOXX', theme_bitcoin: 'IBIT'
       };
       list.classList?.add?.('industry-map-list');
-      list.replaceChildren();
+      const nextRows=[];
       // Present the agreed 11 GICS sectors. Merge existing Kiwoom subgroups
       // into Information Technology and Communication Services without changing the API.
       const expectedIndustries = [
@@ -1118,13 +1135,13 @@
               stocks.appendChild(tile);
             });
           row.append(heading, stocks);
-          list.appendChild(row);
+          nextRows.push(row);
         });
         return true;
       };
       industryTreemapSizeKey = treemapSizeKey(size);
       bindIndustryTreemapResize(list);
-      if (renderTreemap()) return;
+      if (renderTreemap()) {list.replaceChildren(...nextRows);return;}
       list.classList?.remove?.('industry-map-treemap','industry-map-compact-treemap');
       list.style?.removeProperty?.('height');
       displayRows.forEach(({ sector, stocks: ranked }, index) => {
@@ -1182,8 +1199,9 @@
             row.appendChild(more);
           }
         }
-        list.appendChild(row);
+        nextRows.push(row);
       });
+      list.replaceChildren(...nextRows);
 
       applyIndustryMapAiNews(list);
       if (!list.dataset.aiNewsListenerBound) {
@@ -1196,29 +1214,37 @@
       syncIndustryTabLayout();
     };
     const loadIndustryMap = async (id) => {
-      if (industryMapData && id === requestId) renderIndustryMap(industryMapData);
-      if (industryMapData && Date.now() - industryMapFetchedAt < mapCacheTtl) return;
-      if (industryMapPromise) {
-        try {
-          const data = await industryMapPromise;
-          if (id === requestId && data) renderIndustryMap(data);
-        } catch (_) {}
-        return;
+      // Paint the last verified map immediately on reload or first placement.
+      // The 3-second widget check must not rebuild an unchanged DOM.
+      if (industryMapData && id === requestId && !industryMapElement?.children?.length) {
+        renderIndustryMap(industryMapData);
+        if(industryMapFromCache && industryMapElement)industryMapElement.title='마지막 확인 시세 · '+new Date(industryMapFetchedAt).toLocaleString('ko-KR');
       }
+      if (industryMapData && Date.now() - industryMapFetchedAt < mapCacheTtl) return;
+      if (industryMapPromise) return;
       if (industryMapElement) industryMapElement.classList?.add?.('industry-map-list');
       industryMapPromise = (async () => {
         // Industry membership and market-cap ranking come from the existing
         // DigitalOcean Kiwoom industry endpoint. Never derive this map from TOP20.
         const response = await fetch('/market/us-industries?include_stocks=1&view=heatmap', {
-          cache: 'no-store'
+          cache: 'default'
         });
         if (!response.ok) throw new Error('us_industries_http_' + response.status);
         const data = await response.json();
         if (data?.ok !== true || !Array.isArray(data.items)) {
           throw new Error('invalid_us_industry_marketcap');
         }
+        if (verifiedHeatmap(industryMapData) && !verifiedHeatmap(data)) {
+          industryMapFetchedAt=Date.now();
+          return industryMapData;
+        }
         industryMapData = data;
         industryMapFetchedAt = Date.now();
+        industryMapFromCache=false;
+        if(verifiedHeatmap(data)){
+          try{localStorage.setItem(INDUSTRY_CACHE_KEY,JSON.stringify({savedAt:industryMapFetchedAt,data}));}catch(_){}
+          if(industryMapElement)industryMapElement.title='';
+        }
         return data;
       })();
       try {
@@ -1653,7 +1679,22 @@
         }
       });
       if (industryViewActive() && industryMapData) {
-        renderIndustryMap(industryMapData);
+        // Quotes may arrive repeatedly with the same visible return: retain all
+        // verified values, but don't recreate the 52 tiles on identical frames.
+        const symbols=new Set(industryMapData.items.flatMap(row=>[...(row.stocks||[]),...(row.featured_stocks||[])])
+          .map(stock=>industrySymbol(stock.symbol)));
+        const board=industryMapElement?.parentElement?.classList?.contains('industry-sector-us-board');
+        for(const quote of [...industryLiveQuotes,...industryLastVerifiedQuotes.values()]){
+          const symbol=industrySymbol(quote.symbol);if(symbol&&(!board||!industryEtfSymbols.has(symbol)))symbols.add(symbol);
+        }
+        if(!board)for(const symbol of industryEtfSymbols) symbols.add(symbol);
+        const signature=[...symbols].sort().map(symbol=>{
+          const q=industryQuoteFor(symbol);
+          return symbol+':'+formatChange(q?.change_pct)+':'+(q?.market_session||'')+':'+Boolean(q?.no_trade);
+        }).join('|');
+        if(signature!==lastIndustryQuoteSignature){
+          lastIndustryQuoteSignature=signature;renderIndustryMap(industryMapData);
+        }
         void refreshIndustryEtfRates();
       }
     };

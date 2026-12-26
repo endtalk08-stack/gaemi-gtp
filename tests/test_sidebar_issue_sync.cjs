@@ -130,11 +130,12 @@ class Element {
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featuredSix = false, newsAi = null, valueRows: initialValueRows = null, calendar = null, sectors = null, industries = null, proxyEtfs = [], sectorHeader = null } = {}) {
+function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featuredSix = false, newsAi = null, valueRows: initialValueRows = null, calendar = null, sectors = null, industries = null, proxyEtfs = [], sectorHeader = null, initialHeatmapCache = null, deferHeatmap = false } = {}) {
   let mockNow = 1_000_000;
   const storage = new Map([[
     'gaemiGTP_market_sidebar_order_us_value_v1', JSON.stringify(initialOrder)
   ]]);
+  if(initialHeatmapCache)storage.set('gaemiGTP_us_heatmap_last_verified_v1',JSON.stringify(initialHeatmapCache));
   const localStorage = {
     getItem(key) { return storage.get(key) || null; },
     setItem(key, value) { storage.set(key, value); }
@@ -214,6 +215,7 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
     { name: '테슬라', symbol: 'TSLA.O', mark_ticker: 'TSLA', identity_status: 'verified', issue_headline: '기존 이슈' }
   ];
   let resolveDeferred = null;
+  let resolveHeatmap = null;
   const fetch = async (url, opts) => {
     calls.push({ url, opts });
     if (url === '/market/us-top100') {
@@ -223,6 +225,7 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
       return { ok: true, json: async () => ({ ok: true, items: [] }) };
     }
     if (url === '/market/us-industries?include_stocks=1&view=heatmap' && industries) {
+      if(deferHeatmap) await new Promise(resolve=>{resolveHeatmap=resolve;});
       return { ok: true, json: async () => ({ ok: true, source: 'kiwoom:usa10101+usa23000', items: industries, proxy_etf_quotes: proxyEtfs, sector_etf_header: sectorHeader }) };
     }
     if (url === '/market/us-industries?include_stocks=1&view=heatmap') {
@@ -332,7 +335,8 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
     advanceTime(milliseconds) { mockNow += milliseconds; },
     event(detail) { for (const handler of listeners['gaemi:analysis-issues-ready'] || []) handler({ detail }); },
     dispatchNewsAi() { window.dispatchEvent({ type: 'gaemi:us-news-ai' }); },
-    resolvePost() { assert.ok(resolveDeferred); resolveDeferred(); }
+    resolvePost() { assert.ok(resolveDeferred); resolveDeferred(); },
+    resolveMap() {assert.ok(resolveHeatmap);resolveHeatmap();}
   };
 }
 
@@ -1609,4 +1613,24 @@ test('US narrow broadcast plain and news-wrapper tiles share desktop colors', ()
   ])assert.ok(rules.includes(prefix+'.'+klass+'{--industry-tile-bg:'+color+'}'), klass);
   assert.ok(rules.includes('> .industry-map-stock{background-color:transparent!important}'));
   assert.ok(!rules.includes('.krbd-'), 'domestic unchanged');
+});
+
+test('refresh restores verified map immediately and single-flights new snapshot', async () => {
+  const industries=treemapIndustries();
+  const app=setup({industries,initialHeatmapCache:{savedAt:880000,data:{ok:true,items:industries}},deferHeatmap:true});
+  app.industryMap.clientWidth=1156;
+  await flush();
+  app.industryTab.click();
+  assert.equal(treemapTiles(app).length,52,'cached verified quotes paint before network resolves');
+  const first=treemapTiles(app)[0];
+  app.industryTab.click();app.industryTab.click();
+  await flush();
+  assert.equal(app.calls.filter(c=>c.url==='/market/us-industries?include_stocks=1&view=heatmap').length,1);
+  assert.equal(treemapTiles(app)[0],first,'unchanged widget checks do not replace tiles');
+  app.resolveMap();await flush();
+  assert.equal(treemapTiles(app).length,52);
+  assert.ok(app.storage.get('gaemiGTP_us_heatmap_last_verified_v1'));
+  const frame=[{symbol:'ORCL.O',price:100,change_pct:5,received_at_ms:1000000,stale:false}];
+  app.industryQuotes(frame);const tile=treemapTiles(app)[0];
+  app.industryQuotes(frame);assert.equal(treemapTiles(app)[0],tile,'identical live frame does not repaint map');
 });
