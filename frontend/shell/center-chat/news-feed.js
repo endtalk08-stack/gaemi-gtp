@@ -21,18 +21,13 @@
     // 뉴스 페이지 표시: Plugin 탭에서는 ▶ 플레이 버튼을 숨긴다(news-feed.css, 민재 2026-12-19).
     document.documentElement.classList.add('gaemi-news-page');
 
-    // gaemi is the news reader's own mascot, not a new widget or a second playback engine.
-    // The transparent vector uses the theme color for the original peeking ant's lines.
+    // Decorative gaemi is not a playback control; keep the original news reader button.
     const makeGaemi = function (placement) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'fm-gaemi-mascot fm-gaemi-mascot--' + placement;
-      button.setAttribute('data-chat-play', '');
-      button.setAttribute('aria-pressed', 'false');
-      button.setAttribute('aria-label', 'gaemi 뉴스 듣기');
-      button.title = 'gaemi 뉴스 듣기';
-      button.innerHTML = '<svg class="fm-gaemi-drawing" viewBox="0 0 580 440" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><path d="M58 105 L140 18 L204 151 M376 151 L442 18 L523 103"/><path d="M112 348 A181 181 0 1 1 468 348"/><path d="M9 397 H85 M187 397 H393 M495 397 H571"/><ellipse cx="136" cy="387" rx="45" ry="42"/><ellipse cx="444" cy="387" rx="45" ry="42"/></g><g fill="currentColor"><circle class="fm-gaemi-eye" cx="212" cy="326" r="17"/><circle class="fm-gaemi-eye" cx="368" cy="326" r="17"/></g></svg>';
-      return button;
+      const mascot = document.createElement('span');
+      mascot.className = 'fm-gaemi-mascot fm-gaemi-mascot--' + placement;
+      mascot.setAttribute('aria-hidden', 'true');
+      mascot.innerHTML = '<svg class="fm-gaemi-drawing" viewBox="0 0 580 440" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><path d="M58 105 L140 18 L204 151 M376 151 L442 18 L523 103"/><path d="M112 348 A181 181 0 1 1 468 348"/><path d="M9 397 H85 M187 397 H393 M495 397 H571"/><ellipse cx="136" cy="387" rx="45" ry="42"/><ellipse cx="444" cy="387" rx="45" ry="42"/></g><g fill="currentColor"><circle class="fm-gaemi-eye" cx="212" cy="326" r="17"/><circle class="fm-gaemi-eye" cx="368" cy="326" r="17"/></g></svg>';
+      return mascot;
     };
     // Both mascots perch on the top edge of the existing input. Mount outside
     // the home form itself, whose rounded overflow clips its contents.

@@ -2650,7 +2650,7 @@ test('US broadcast industry reuses eight market widgets, futures quotes/news, wi
   dom.window.close();
 });
 
-test('news gaemi mascot is transparent, theme-aware, and reuses chat playback without changing broadcast', () => {
+test('news gaemi mascot is decorative, theme-aware, and leaves existing playback intact without changing broadcast', () => {
   const html = readFileSync('frontend/index.html','utf8');
   const css = readFileSync('frontend/shell/center-chat/news-feed.css','utf8');
   for (const [url, isNews] of [['https://example.test/',true],['https://example.test/broadcast',false]]) {
@@ -2659,7 +2659,7 @@ test('news gaemi mascot is transparent, theme-aware, and reuses chat playback wi
     w.eval(readFileSync('frontend/widgets/catalog/catalog.js','utf8'));
     w.eval(readFileSync('frontend/shell/center-chat/news-feed.js','utf8'));
     const d=w.document;
-    const buttons=[...d.querySelectorAll('.fm-gaemi-mascot[data-chat-play]')];
+    const buttons=[...d.querySelectorAll('.fm-gaemi-mascot')];
     assert.equal(buttons.length,isNews?2:0);
     if (isNews) {
       assert.ok(d.querySelector('#mainHeroView .gaemi-home-search > .fm-gaemi-mascot--home'));
@@ -2668,10 +2668,12 @@ test('news gaemi mascot is transparent, theme-aware, and reuses chat playback wi
       for (const button of buttons) {
         assert.equal(button.querySelectorAll('.fm-gaemi-eye').length,2);
         assert.equal(button.querySelector('svg g').getAttribute('stroke'),'currentColor');
-        assert.equal(button.getAttribute('aria-pressed'),'false');
+        assert.equal(button.getAttribute('aria-hidden'),'true');
+        assert.equal(button.hasAttribute('data-chat-play'),false);
+        assert.equal(button.tagName,'SPAN');
         assert.equal(button.getAttribute('onclick'),null);
       }
-      // The same delegated playback button opens the existing all-news flow.
+      // Only the existing header play control opens the all-news flow.
       w.speechSynthesis={speak(){}};
       w.SpeechSynthesisUtterance=function(){};
       w.GaemiGTPReplySpeech={speak(){return true;},stop(){}};
@@ -2679,11 +2681,16 @@ test('news gaemi mascot is transparent, theme-aware, and reuses chat playback wi
       w.GaemiGTPApp={getNewsArticlesForPlay:()=>[],showAllNews(){opened++;}};
       w.eval(readFileSync('frontend/js/news-play.js','utf8'));
       buttons[0].click();
+      assert.equal(opened,0);
+      const play=d.querySelector('.gaemi-chat-top [data-chat-play]');
+      play.click();
       assert.equal(opened,1);
-      assert.equal(buttons[1].getAttribute('aria-pressed'),'true');
+      assert.equal(play.getAttribute('aria-pressed'),'true');
       buttons[1].click();
+      assert.equal(w.GaemiGTPNewsPlay.isPlaying(),true);
+      play.click();
       assert.equal(w.GaemiGTPNewsPlay.isPlaying(),false);
-      assert.equal(buttons[0].getAttribute('aria-pressed'),'false');
+      assert.equal(play.getAttribute('aria-pressed'),'false');
     }
     dom.window.close();
   }
