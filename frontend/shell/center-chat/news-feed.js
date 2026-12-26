@@ -66,12 +66,12 @@
     // News-site composer hint only; search behavior remains unchanged.
     for (const id of ['heroStockInput', 'bottomStockInput']) {
       const input = document.getElementById(id);
-      if (input) input.placeholder = 'gaemiFM에게 물어보세요';
+      if (input) input.placeholder = 'gaemiGTP에게 물어보세요';
     }
     // 왼쪽 사이드바 첫 화면(일정) 머리줄도 "일정"(민재 2026-12-19). 메뉴 단추의 aria 이름도 같이.
     document.querySelectorAll('#leftSidebarHome .left-sidebar-home__title').forEach(function (title) {
       if (title.textContent.trim() !== 'gaemiGTP') return;
-      title.textContent = 'gaemiFM';
+      title.textContent = 'gaemiGTP';
       title.classList.add('is-gaemifm-brand');
       const toggle = title.closest('[data-left-sidebar-home-menu-toggle]');
       if (toggle) { toggle.setAttribute('aria-label', '일정 메뉴'); toggle.setAttribute('title', '일정 메뉴'); }

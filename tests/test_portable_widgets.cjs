@@ -1890,7 +1890,7 @@ test('news page (/) left menu reads 일정 · 거래대금 · 관심종목 · �
     w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
     w.eval(readFileSync('frontend/shell/center-chat/news-feed.js', 'utf8'));
     w.eval(readFileSync('frontend/shell/left-sidebar-home/left-sidebar-home.js', 'utf8'));
-    assert.equal(w.document.querySelector('.left-sidebar-home__title').textContent, url.endsWith('/broadcast') ? 'gaemiGTP' : 'gaemiFM', url);
+    assert.equal(w.document.querySelector('.left-sidebar-home__title').textContent, 'gaemiGTP', url);
     assert.equal(w.document.querySelector('.left-sidebar-home__title').classList.contains('is-gaemifm-brand'), !url.endsWith('/broadcast'), url);
     assert.equal(w.document.querySelector('[data-left-sidebar-home-menu-toggle]').getAttribute('aria-label'), url.endsWith('/broadcast') ? 'gaemiGTP 메뉴' : '일정 메뉴', url);
     const labels = Array.from(w.document.querySelectorAll('#leftSidebarHomeMenu > button'), b => b.textContent.trim());
@@ -1899,7 +1899,7 @@ test('news page (/) left menu reads 일정 · 거래대금 · 관심종목 · �
     assert.equal(w.document.querySelector('.left-sidebar-home__title').textContent, marketTitle, url);
     assert.equal(w.document.querySelector('.left-sidebar-home__title').classList.contains('is-gaemifm-brand'), false, url);
     w.GaemiGTPSidebarHome.showSection('home');
-    assert.equal(w.document.querySelector('.left-sidebar-home__title').textContent, url.endsWith('/broadcast') ? 'gaemiGTP' : 'gaemiFM', url);
+    assert.equal(w.document.querySelector('.left-sidebar-home__title').textContent, 'gaemiGTP', url);
     assert.equal(w.document.querySelector('.left-sidebar-home__title').classList.contains('is-gaemifm-brand'), !url.endsWith('/broadcast'), url);
     assert.equal(w.document.querySelector('[data-left-sidebar-home-menu-toggle]').getAttribute('aria-label'), url.endsWith('/broadcast') ? 'gaemiGTP 메뉴' : '일정 메뉴', url);
     dom.window.close();
@@ -2087,8 +2087,8 @@ test('/broadcast: 주요일정·뉴스·거래대금 start folded on every load 
 });
 
 
-test('news page (/) composer uses gaemiFM에게 물어보세요; /broadcast keeps its previous hint', () => {
-  for (const [url, expected] of [['https://example.test/', 'gaemiFM에게 물어보세요'], ['https://example.test/broadcast', '뉴스를 검색하세요']]) {
+test('news page (/) composer uses gaemiGTP에게 물어보세요; /broadcast keeps its previous hint', () => {
+  for (const [url, expected] of [['https://example.test/', 'gaemiGTP에게 물어보세요'], ['https://example.test/broadcast', '뉴스를 검색하세요']]) {
     const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
     const w = dom.window;
     w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
