@@ -20,6 +20,30 @@
   if (window.GaemiGTPPageMode === 'news') {
     // 뉴스 페이지 표시: Plugin 탭에서는 ▶ 플레이 버튼을 숨긴다(news-feed.css, 민재 2026-12-19).
     document.documentElement.classList.add('gaemi-news-page');
+
+    // gaemi is the news reader's own mascot, not a new widget or a second playback engine.
+    // The transparent vector uses the theme color for the original peeking ant's lines.
+    const makeGaemi = function (placement) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'fm-gaemi-mascot fm-gaemi-mascot--' + placement;
+      button.setAttribute('data-chat-play', '');
+      button.setAttribute('aria-pressed', 'false');
+      button.setAttribute('aria-label', 'gaemi 뉴스 듣기');
+      button.title = 'gaemi 뉴스 듣기';
+      button.innerHTML = '<svg class="fm-gaemi-drawing" viewBox="0 0 580 440" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><path d="M58 105 L140 18 L204 151 M376 151 L442 18 L523 103"/><path d="M112 348 A181 181 0 1 1 468 348"/><path d="M9 397 H85 M187 397 H393 M495 397 H571"/><ellipse cx="136" cy="387" rx="45" ry="42"/><ellipse cx="444" cy="387" rx="45" ry="42"/></g><g fill="currentColor"><circle class="fm-gaemi-eye" cx="212" cy="326" r="17"/><circle class="fm-gaemi-eye" cx="368" cy="326" r="17"/></g></svg>';
+      return button;
+    };
+    const homeCenter = document.querySelector('#mainHeroView .gaemi-home-center');
+    if (homeCenter) homeCenter.insertBefore(makeGaemi('home'), homeCenter.firstChild);
+    const chatArea = document.getElementById('chatArea');
+    if (chatArea) {
+      const mascotRow = document.createElement('div');
+      mascotRow.className = 'fm-gaemi-news-top';
+      mascotRow.append(makeGaemi('list'));
+      chatArea.before(mascotRow);
+    }
+
     // 검색창 아래 바로가기 중 뉴스·실시간·프로젝트는 뺀다(민재 2026-12-19). 플러그인·관심종목은 그대로.
     // 뉴스는 상단 News 탭이 같은 화면을 연다.
     // 검색창 위 제목: "어떤 뉴스를 듣고 싶으세요?" 한 줄. FM NEWS는 가운데 위 탭 자리로 올라갔다(민재 2026-12-19).
