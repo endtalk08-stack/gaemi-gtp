@@ -46,15 +46,6 @@
       mascot.innerHTML = '<svg class="fm-gaemi-drawing" viewBox="0 0 580 440" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><path d="M58 105 L140 18 L204 151 M376 151 L442 18 L523 103"/><path d="M112 348 A181 181 0 1 1 468 348"/><path d="M9 397 H85 M187 397 H393 M495 397 H571"/><ellipse cx="136" cy="387" rx="45" ry="42"/><ellipse cx="444" cy="387" rx="45" ry="42"/></g><g fill="currentColor"><circle class="fm-gaemi-eye" cx="212" cy="326" r="17"/><circle class="fm-gaemi-eye" cx="368" cy="326" r="17"/></g></svg>';
       homeSearch.prepend(mascot);
     }
-    const chatArea = document.getElementById('chatArea');
-    if (chatArea) {
-      const mascotRow = document.createElement('div');
-      mascotRow.className = 'fm-gaemi-news-top';
-      mascotRow.setAttribute('aria-hidden', 'true');
-      mascotRow.innerHTML = '<span class="fm-gaemi-float-body"><img src="assets/gaemi-playing.png?v=20261226-bent" class="fm-gaemi-floating-picture" alt="" draggable="false"><span class="fm-gaemi-round-lid fm-gaemi-round-lid--left"></span><span class="fm-gaemi-round-lid fm-gaemi-round-lid--right"></span></span>';
-      chatArea.before(mascotRow);
-    }
-
     // 검색창 아래 바로가기 중 뉴스·실시간·프로젝트는 뺀다(민재 2026-12-19). 플러그인·관심종목은 그대로.
     // 뉴스는 상단 News 탭이 같은 화면을 연다.
     // 검색창 위 제목: "어떤 뉴스를 듣고 싶으세요?" 한 줄. FM NEWS는 가운데 위 탭 자리로 올라갔다(민재 2026-12-19).
@@ -106,7 +97,8 @@
       const brand = document.createElement('button');
       brand.type = 'button';
       brand.className = 'gaemi-center-brand';
-      brand.textContent = '개미 FM';
+      brand.innerHTML = '<svg class="fm-news-header-gaemi" viewBox="0 0 580 440" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="currentColor" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"><path d="M58 105 L140 18 L204 151 M376 151 L442 18 L523 103"/><path d="M112 348 A181 181 0 1 1 468 348"/><path d="M9 397 H85 M187 397 H393 M495 397 H571"/><ellipse cx="136" cy="387" rx="45" ry="42"/><ellipse cx="444" cy="387" rx="45" ry="42"/></g><g fill="currentColor"><circle class="fm-gaemi-eye" cx="212" cy="326" r="19"/><circle class="fm-gaemi-eye" cx="368" cy="326" r="19"/></g></svg>';
+      brand.title = '개미 FM 첫 화면';
       brand.setAttribute('aria-label', '개미 FM 첫 화면');
       brand.addEventListener('click', showChat);
       nav.classList.add('is-fm-brand');
