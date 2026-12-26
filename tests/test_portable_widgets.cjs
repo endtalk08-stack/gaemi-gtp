@@ -2063,12 +2063,12 @@ test('news page (/) search box has no "뉴스를 검색하세요" hint; /broadca
   }
 });
 
-test('news homepage keeps the existing centered heading and moves only its composer to the bottom', () => {
+test('news homepage centers heading in free space between header and bottom composer', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
   const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
-  assert.match(css, /\.gaemi-news-page #mainHeroView \.gaemi-home-center \{[\s\S]*?grid-template-rows: minmax\(0, 1fr\) auto minmax\(0, 1fr\)/);
-  assert.match(css, /\.gaemi-news-page #mainHeroView \.gaemi-home-heading \{ grid-row: 2; margin: 0; \}/);
-  assert.match(css, /\.gaemi-news-page #mainHeroView \.gaemi-home-search \{ grid-row: 3; align-self: end; \}/);
+  assert.match(css, /\.gaemi-news-page #mainHeroView \.gaemi-home-center \{[\s\S]*?grid-template-rows: minmax\(0, 1fr\) auto;\s*gap: 0;/);
+  assert.match(css, /\.gaemi-news-page #mainHeroView \.gaemi-home-heading \{ grid-row: 1; align-self: center; margin: 0; \}/);
+  assert.match(css, /\.gaemi-news-page #mainHeroView \.gaemi-home-search \{ grid-row: 2; align-self: end; \}/);
   assert.match(css, /@media \(max-height: 540px\)/);
   for (const url of ['https://example.test/', 'https://example.test/broadcast']) {
     const dom = new JSDOM(html, { url, runScripts: 'outside-only' });

@@ -68,23 +68,21 @@
 /* 뉴스 페이지(/) 첫 화면: 검색창 아래 추천 질문 3줄은 안 보이게(민재 2026-12-19). 방송 페이지는 그대로. */
 .gaemi-news-page .gaemi-home-prompts { display: none !important; }
 
-/* 뉴스 첫 화면: 기존 문구는 중앙, 검색 입력창과 바로가기는 하단. 방송 화면은 그대로. */
+/* 뉴스 첫 화면: 헤더 아래부터 검색 입력창 위까지의 빈 공간 정중앙에 문구를 배치한다. 입력창과 방송 화면은 그대로. */
 .gaemi-news-page #mainHeroView .gaemi-home-center {
   flex: 1 1 auto;
   min-height: 0;
   margin: 0 auto;
   padding-bottom: 0;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
   gap: 0;
 }
-.gaemi-news-page #mainHeroView .gaemi-home-heading { grid-row: 2; margin: 0; }
-.gaemi-news-page #mainHeroView .gaemi-home-search { grid-row: 3; align-self: end; }
+.gaemi-news-page #mainHeroView .gaemi-home-heading { grid-row: 1; align-self: center; margin: 0; }
+.gaemi-news-page #mainHeroView .gaemi-home-search { grid-row: 2; align-self: end; }
 /* 낮은 창이나 모바일 키보드 표시 시 문구와 입력창이 겹치지 않게. */
 @media (max-height: 540px) {
-  .gaemi-news-page #mainHeroView .gaemi-home-center { grid-template-rows: minmax(0, 1fr) auto; gap: 12px; }
-  .gaemi-news-page #mainHeroView .gaemi-home-heading { grid-row: 1; align-self: center; }
-  .gaemi-news-page #mainHeroView .gaemi-home-search { grid-row: 2; }
+  .gaemi-news-page #mainHeroView .gaemi-home-center { gap: 12px; }
 }
 
 
