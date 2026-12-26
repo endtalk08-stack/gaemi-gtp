@@ -222,16 +222,49 @@
   padding: 14px 0 4px;
   pointer-events: none;
 }
-.gaemi-news-page .fm-gaemi-floating-picture {
+.gaemi-news-page .fm-gaemi-float-body {
+  position: relative;
   display: block;
   width: 48px;
-  height: auto;
   background: transparent;
   filter: invert(1);
   transform-origin: 50% 100%;
   animation: fmGaemiPlayingFloat 3.6s ease-in-out infinite;
 }
-.gaemi-news-page .fm-gaemi-floating-picture:where(.dark *) { filter: none; }
+.gaemi-news-page .fm-gaemi-float-body:where(.dark *) { filter: none; }
+.gaemi-news-page .fm-gaemi-floating-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: transparent;
+}
+.gaemi-news-page .fm-gaemi-round-lid {
+  position: absolute;
+  top: 69.6%;
+  width: 13%;
+  height: 13%;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  animation: fmGaemiRoundBlink 5s steps(1, end) infinite;
+}
+.gaemi-news-page .fm-gaemi-round-lid--left { left: 32.25%; }
+.gaemi-news-page .fm-gaemi-round-lid--right { left: 68%; }
+.gaemi-news-page .fm-gaemi-round-lid::after {
+  content: '';
+  position: absolute;
+  left: 15%;
+  top: 46%;
+  width: 70%;
+  height: 13%;
+  border-radius: 999px;
+  background: #222;
+}
+@keyframes fmGaemiRoundBlink {
+  0%, 92%, 98%, 100% { opacity: 0; }
+  94%, 96% { opacity: 1; }
+}
 @keyframes fmGaemiPlayingFloat {
   0%, 100% { transform: translateY(0) rotate(-2deg); }
   50% { transform: translateY(-8px) rotate(2deg); }
@@ -254,11 +287,11 @@
 }
 @media (max-width: 640px), (max-height: 540px) {
   .gaemi-news-page .fm-gaemi-mascot { --fm-gaemi-width: 64px; }
-  .gaemi-news-page .fm-gaemi-floating-picture { width: 42px; }
+  .gaemi-news-page .fm-gaemi-float-body { width: 42px; }
 }
 @media (max-height: 360px) {
   .gaemi-news-page .fm-gaemi-mascot { --fm-gaemi-width: 56px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .gaemi-news-page .fm-gaemi-eye, .gaemi-news-page .fm-gaemi-floating-picture { animation: none; }
+  .gaemi-news-page .fm-gaemi-eye, .gaemi-news-page .fm-gaemi-float-body, .gaemi-news-page .fm-gaemi-round-lid { animation: none; }
 }

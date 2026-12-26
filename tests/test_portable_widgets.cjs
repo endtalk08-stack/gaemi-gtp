@@ -2671,6 +2671,7 @@ test('gaemi is decorative on home and news; voice settings and playback remain o
       assert.equal(idle.getAttribute('aria-hidden'),'true');
       assert.equal(floating.getAttribute('aria-hidden'),'true');
       assert.match(floating.querySelector('img').getAttribute('src'), /assets\/gaemi-playing\.png/);
+      assert.equal(floating.querySelectorAll('.fm-gaemi-round-lid').length,2);
       assert.equal(d.querySelector('#mainContent > .gaemi-chat-bottom .fm-gaemi-mascot'),null);
       // Mount the real voice setting, asserting the dots stay in the header, never the composer.
       w.speechSynthesis={getVoices:()=>[],addEventListener(){},speak(){},cancel(){}};
@@ -2696,5 +2697,6 @@ test('gaemi is decorative on home and news; voice settings and playback remain o
   assert.doesNotMatch(css,/\.fm-gaemi-mascot\[aria-pressed|\.fm-gaemi-active/);
   assert.match(css,/\.fm-gaemi-floating-picture \{[\s\S]*?background: transparent;/);
   assert.match(css,/fmGaemiPlayingFloat 3\.6s ease-in-out infinite/);
+  assert.match(css,/fmGaemiRoundBlink 5s steps\(1, end\) infinite/);
   assert.match(css,/fmGaemiBlink 5s/);
 });
