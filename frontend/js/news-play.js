@@ -86,7 +86,10 @@
   function end(title) {
     const finished = run;
     run = null;
-    if (finished) clearTimeout(finished.timer);
+    if (finished) {
+      clearTimeout(finished.timer);
+      finished.unsubscribe?.();
+    }
     clearMark();
     hideCaption();
     setButtons(false, title);
@@ -143,6 +146,8 @@
     if (run !== current) return;
     const items = playableItems(current.home);
     if (items.length) {
+      current.unsubscribe?.();
+      current.unsubscribe = null;
       current.items = items;
       readNext(current);
       return;
@@ -157,14 +162,17 @@
       setButtons(false, '이 브라우저는 음성 읽기를 지원하지 않습니다');
       return;
     }
+    // A home view may have no news consumer yet. Reuse the existing shared
+    // subscription (which wakes its normal fetcher), then release once a list is fixed.
+    const unsubscribe = home ? window.GaemiGTPNewsData?.subscribe?.(() => {}) : null;
     const items = playableItems(home);
-    if (items.length) { start(items); return; }
+    if (items.length) { unsubscribe?.(); start(items); return; }
     unlockVoice();
     if (!home) {
       openingList = true;
       try { window.GaemiGTPApp?.showAllNews?.(); } finally { openingList = false; }
     }
-    run = { items: [], index: 0, token: 0, timer: null, home };
+    run = { items: [], index: 0, token: 0, timer: null, home, unsubscribe };
     setButtons(true);
     waitForList(run, 0);
   }

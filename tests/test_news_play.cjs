@@ -45,7 +45,7 @@ function setup(articleTexts) {
   button.children = [playIcon, stopIcon];
   let articles = articleTexts.map(text => ({ article: el({ 'data-chat-news-article': '1' }), text, item: { keyword: text + ' 키워드' } }));
   let homeArticles = [];
-  let showAllCalls = 0;
+  let showAllCalls = 0, subscriptions = 0;
   const captions = [];
   const allNodes = () => [button, ...articles.map(a => a.article)];
   const win = {
@@ -56,6 +56,7 @@ function setup(articleTexts) {
       showChatCaption(item) { captions.push(item ? item.keyword : null); return true; },
       hideChatCaption() { captions.push('hide'); }
     },
+    GaemiGTPNewsData: { subscribe(){ subscriptions++; return ()=>{subscriptions--;}; } },
     GaemiGTPApp: {
       getNewsArticlesForPlay: () => articles,
       getHomeNewsArticlesForPlay: () => homeArticles,
@@ -77,7 +78,7 @@ function setup(articleTexts) {
   vm.runInNewContext(fs.readFileSync('frontend/js/news-play.js', 'utf8'), ctx);
   const click = (home=false) => listeners.click.forEach(fn => fn({ target: home ? homeButton : button, preventDefault() {} }));
   const flush = () => { while (timers.length) timers.shift()(); };
-  return { win, button, homeButton, setHomeArticles:a=>{homeArticles=a;}, playIcon, stopIcon, reader, spoken, click, flush,
+  return { win, button, homeButton, subscriptions:()=>subscriptions, setHomeArticles:a=>{homeArticles=a;}, playIcon, stopIcon, reader, spoken, click, flush,
     captions, articles: () => articles, setArticles: a => { articles = a; }, showAllCalls: () => showAllCalls };
 }
 
@@ -149,9 +150,11 @@ test('home play reads snapshot and caption without opening the news list; both b
   const f=setup([]);
   f.click(true);
   assert.equal(f.showAllCalls(),0);
+  assert.equal(f.subscriptions(),1);
   f.setHomeArticles([{article:null,text:'홈 기사',item:{keyword:'홈 키워드'}}]);
   f.flush();
   assert.deepEqual(f.spoken,['홈 기사']);
+  assert.equal(f.subscriptions(),0);
   assert.deepEqual(f.captions,['홈 키워드']);
   assert.equal(f.homeButton.getAttribute('aria-pressed'),'true');
   assert.equal(f.button.getAttribute('aria-pressed'),'true');
