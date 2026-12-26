@@ -66,9 +66,15 @@
       });
     });
   }
+  function syncHomeSkip() {
+    document.querySelectorAll('[data-home-news-skip]').forEach(button => {
+      button.disabled = !run?.home || !run.items.length ||
+        (button.getAttribute('data-home-news-skip') === 'previous' ? run.index <= 0 : run.index >= run.items.length - 1);
+    });
+  }
   const caption = () => window.GaemiGTPNewsWidget;
-  function showCaption(item) {
-    try { caption()?.showChatCaption?.(item); } catch (_) { /* the caption is extra; reading goes on */ }
+  function showCaption(item, home) {
+    try { caption()?.showChatCaption?.(item, home); } catch (_) { /* the caption is extra; reading goes on */ }
   }
   function hideCaption() {
     try { caption()?.hideChatCaption?.(); } catch (_) { /* no-op */ }
@@ -93,6 +99,7 @@
     clearMark();
     hideCaption();
     setButtons(false, title);
+    syncHomeSkip();
     return finished;
   }
   function stop() {
@@ -108,14 +115,18 @@
     const mine = ++token;
     current.token = mine;
     mark(article);
-    showCaption(item);
+    syncHomeSkip();
+    showCaption(item, current.home);
     const started = reader()?.speak?.(articleSpeech(current,item,text), {
       onEnd(reason) {
         if (run !== current || current.token !== mine) return;
         if (reason === 'done') {
           hideCaption();
-          current.index += 1;
-          current.timer = setTimeout(() => readNext(current), GAP_MS);
+          current.timer = setTimeout(() => {
+            if (run !== current || current.token !== mine) return;
+            current.index += 1;
+            readNext(current);
+          }, GAP_MS);
         } else if (reason === 'error') {
           end('읽기 중단 · 다시 눌러 시작');
         } else {
@@ -129,8 +140,19 @@
       readNext(current);
     }
   }
-  function start(items) {
-    run = { items, index: 0, token: 0, timer: null };
+  function jumpHome(direction) {
+    const current = run;
+    if (!current?.home || !current.items.length) return;
+    const target = current.index + (direction === 'previous' ? -1 : 1);
+    if (target < 0 || target >= current.items.length) return;
+    clearTimeout(current.timer);
+    current.token = ++token; // ignore the canceled utterance's callback
+    reader()?.stop?.();
+    current.index = target;
+    readNext(current);
+  }
+  function start(items, home) {
+    run = { items, index: 0, token: 0, timer: null, home };
     setButtons(true);
     readNext(run);
   }
@@ -166,7 +188,7 @@
     // subscription (which wakes its normal fetcher), then release once a list is fixed.
     const unsubscribe = home ? window.GaemiGTPNewsData?.subscribe?.(() => {}) : null;
     const items = playableItems(home);
-    if (items.length) { unsubscribe?.(); start(items); return; }
+    if (items.length) { unsubscribe?.(); start(items, home); return; }
     unlockVoice();
     if (!home) {
       openingList = true;
@@ -178,6 +200,12 @@
   }
 
   document.addEventListener('click', event => {
+    const skip = event.target?.closest?.('[data-home-news-skip]');
+    if (skip) {
+      event.preventDefault();
+      if (!skip.disabled) jumpHome(skip.getAttribute('data-home-news-skip'));
+      return;
+    }
     const button = event.target?.closest?.('[data-chat-play]');
     if (!button) return;
     event.preventDefault();

@@ -1906,6 +1906,21 @@ test('Chat Play shows the same keyword caption, without 개미롱, and leaves it
   api.hideChatCaption();
   assert.equal(caption().classList.contains('is-visible'), false);
 
+  // Home playback uses the same keyword, but only its inline bubble (no second mascot).
+  const homeCaption = w.document.createElement('div');
+  homeCaption.setAttribute('data-home-news-caption','');
+  homeCaption.hidden = true;
+  w.document.body.appendChild(homeCaption);
+  assert.equal(api.showChatCaption(earnings, true), true);
+  assert.equal(homeCaption.textContent, '엔비디아 EPS 예상치 상회');
+  assert.equal(homeCaption.hidden, false);
+  assert.equal(caption().classList.contains('is-visible'), false);
+  api.hideChatCaption();
+  assert.equal(homeCaption.hidden, true);
+  assert.equal(homeCaption.textContent, '');
+  assert.equal(api.showChatCaption(bare, true), false);
+  assert.equal(homeCaption.hidden, true);
+
   // The broadcast reading on: Chat neither shows nor hides the caption.
   const originalFetch = w.fetch;
   w.fetch = async (url, options = {}) => {

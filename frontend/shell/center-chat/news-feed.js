@@ -50,7 +50,12 @@
       mascot.className = 'fm-gaemi-mascot fm-gaemi-mascot--home';
       mascot.setAttribute('aria-hidden', 'true');
       mascot.innerHTML = '<svg class="fm-gaemi-drawing" viewBox="0 0 580 440" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><path d="M58 105 L140 18 L204 151 M376 151 L442 18 L523 103"/><path d="M112 348 A181 181 0 1 1 468 348"/><path d="M9 397 H85 M187 397 H393 M495 397 H571"/><ellipse cx="136" cy="387" rx="45" ry="42"/><ellipse cx="444" cy="387" rx="45" ry="42"/></g><g fill="currentColor"><circle class="fm-gaemi-eye" cx="212" cy="326" r="17"/><circle class="fm-gaemi-eye" cx="368" cy="326" r="17"/></g></svg>';
-      homeSearch.prepend(mascot);
+      const caption = document.createElement('div');
+      caption.className = 'fm-home-caption';
+      caption.setAttribute('data-home-news-caption','');
+      caption.setAttribute('role','status');
+      caption.hidden = true;
+      homeSearch.prepend(caption, mascot);
     }
     // 검색창 아래 바로가기 중 뉴스·실시간·프로젝트는 뺀다(민재 2026-12-19). 플러그인·관심종목은 그대로.
     // 뉴스는 상단 News 탭이 같은 화면을 연다.
@@ -108,7 +113,20 @@
         const homePlayer = player.cloneNode(true);
         homePlayer.classList.add('fm-news-home-play');
         homePlayer.setAttribute('data-home-chat-play','');
-        homeMore.replaceWith(homePlayer);
+        const makeSkip = (direction, label, drawing) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'fm-news-home-skip';
+          button.setAttribute('data-home-news-skip', direction);
+          button.setAttribute('aria-label', label);
+          button.title = label;
+          button.disabled = true;
+          button.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + drawing + '</svg>';
+          return button;
+        };
+        const previous = makeSkip('previous','이전 기사','<path d="M6 5v14M19 5 9 12l10 7Z"/>');
+        const next = makeSkip('next','다음 기사','<path d="M18 5v14M5 5l10 7-10 7Z"/>');
+        homeMore.replaceWith(previous, homePlayer, next);
       }
       if (player && trigger) {
         player.classList.add('fm-news-bottom-play');

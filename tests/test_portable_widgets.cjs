@@ -2099,12 +2099,13 @@ test('news page (/) composer uses gaemiFM에게 물어보세요; /broadcast keep
   }
 });
 
-test('news homepage centers composer and aligns heading left and mascot right above it', () => {
+test('news homepage centers greeting, anchors composer at bottom and centers mascot', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
   const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
-  assert.match(css, /\.gaemi-news-page #mainHeroView \.gaemi-home-center \{[^}]*left: 50%;[^}]*top: 50%;[^}]*transform: translate\(-50%, -50%\);/);
-  assert.match(css, /\.gaemi-news-page #mainHeroView \.gaemi-home-heading \{[^}]*bottom: calc\(100% \+ 8px\);[^}]*left: 16px;[^}]*text-align: left;/);
-  assert.match(css, /\.gaemi-news-page \.fm-gaemi-mascot \{[^}]*right: 24px;[^}]*transform: translateY\(-90%\);/);
+  assert.match(css, /\.gaemi-news-page #mainHeroView \.gaemi-home-center \{[^}]*left: 50%;[^}]*bottom: 0;[^}]*transform: translateX\(-50%\);/);
+  assert.match(css, /\.gaemi-news-page #mainHeroView \.gaemi-home-heading \{[^}]*top: calc\(50%[^}]*text-align: center;/);
+  assert.match(css, /\.gaemi-news-page \.fm-gaemi-mascot \{[^}]*left: 50%;[^}]*transform: translate\(-50%, -90%\);/);
+  assert.match(css, /\.gaemi-news-page #mainHeroView \.gaemi-home-search \{[^}]*bottom: max\(16px/);
   assert.match(css, /@media \(max-height: 540px\)/);
   for (const url of ['https://example.test/', 'https://example.test/broadcast']) {
     const dom = new JSDOM(html, { url, runScripts: 'outside-only' });
@@ -2115,6 +2116,12 @@ test('news homepage centers composer and aligns heading left and mascot right ab
     assert.equal(w.document.documentElement.classList.contains('gaemi-news-page'), news);
     assert.equal(w.document.querySelector('#mainHeroView .gaemi-home-heading').textContent, news ? '어떤 뉴스를 듣고 싶으세요?' : '시장이 움직인 순간');
     assert.ok(w.document.querySelector('#mainHeroView .gaemi-home-search #heroStockInput'));
+    const homeCaption = w.document.querySelector('#mainHeroView [data-home-news-caption]');
+    assert.equal(Boolean(homeCaption),news);
+    if (news) {
+      assert.equal(homeCaption.hidden,true);
+      assert.deepEqual([...w.document.querySelectorAll('.gaemi-home-toolbar__left button')].map(b=>b.getAttribute('data-home-news-skip')||'play'),['previous','play','next']);
+    } else assert.equal(w.document.querySelectorAll('[data-home-news-skip]').length,0);
     assert.match(w.document.querySelector('#mainHeroView .gaemi-home-composer').getAttribute('onsubmit'), /handleHeroSearch/);
     dom.window.close();
   }
