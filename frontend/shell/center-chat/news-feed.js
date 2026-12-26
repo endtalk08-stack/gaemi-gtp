@@ -91,18 +91,26 @@
       ].filter(Boolean);
       order.forEach(function (button) { bar.appendChild(button); });
     });
-    // 가운데 위 탭(Search·News·Plugin)은 없애고 그 자리에 "FM NEWS"를 둔다(민재 2026-12-19).
-    // 누르면 첫 화면(검색창)으로 돌아간다. 전체 뉴스는 검색창 아래 분류 칩이, 위젯은 왼쪽 사이드바가 맡는다.
+    // Two small top tabs: the original gaemi logo returns home, FM opens the
+    // existing all-news feed. Each of the two existing headers knows its view.
     document.querySelectorAll('.gaemi-center-mode-nav').forEach(function (nav) {
       const brand = document.createElement('button');
       brand.type = 'button';
       brand.className = 'gaemi-center-brand';
-      brand.innerHTML = '<span class="fm-gaemi-float-body"><img src="assets/gaemi-playing.png?v=20261226-bent" class="fm-gaemi-floating-picture" alt="" draggable="false"><span class="fm-gaemi-round-lid fm-gaemi-round-lid--left"></span><span class="fm-gaemi-round-lid fm-gaemi-round-lid--right"></span></span><span class="fm-gaemi-wordmark" aria-hidden="true">FM</span>';
+      brand.innerHTML = '<span class="fm-gaemi-float-body"><img src="assets/gaemi-playing.png?v=20261226-bent" class="fm-gaemi-floating-picture" alt="" draggable="false"><span class="fm-gaemi-round-lid fm-gaemi-round-lid--left"></span><span class="fm-gaemi-round-lid fm-gaemi-round-lid--right"></span></span>';
       brand.title = '개미 FM 첫 화면';
       brand.setAttribute('aria-label', '개미 FM 첫 화면');
       brand.addEventListener('click', showChat);
+      const fm = document.createElement('button');
+      fm.type = 'button';
+      fm.className = 'fm-gaemi-wordmark';
+      fm.textContent = 'FM';
+      fm.title = '전체 뉴스';
+      fm.setAttribute('aria-label', '전체 뉴스');
+      fm.addEventListener('click', showAllNews);
+      (nav.closest('#mainHeroView') ? brand : fm).setAttribute('aria-current','page');
       nav.classList.add('is-fm-brand');
-      nav.replaceChildren(brand);
+      nav.replaceChildren(brand, fm);
     });
   }
 
