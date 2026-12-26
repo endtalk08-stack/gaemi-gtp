@@ -41,6 +41,12 @@
    Keep every original icon and its glyph size; only the vertical hit area is fitted. */
 .gaemi-broadcast-page #mainContent .gaemi-app-header {height:32px;min-height:32px;flex-basis:32px}
 .gaemi-broadcast-page #mainContent .gaemi-app-header .icon-hit {height:30px!important;min-height:30px!important}
+ /* Align the three controls above the sector menu, fold and close: same trailing inset and 8px spacing. */
+.gaemi-broadcast-page #mainContent .gaemi-app-header {padding-right:18px}
+.gaemi-broadcast-page #mainContent .gaemi-app-header > div:last-child {gap:8px}
+.gaemi-broadcast-page #mainContent .gaemi-app-header > div:last-child > .icon-hit {width:28px!important;min-width:28px!important;padding:0}
+.gaemi-broadcast-page #mainContent .gaemi-app-header > div:last-child > [data-chat-play] {width:32px!important;min-width:32px!important}
+.gaemi-broadcast-page #mainContent .gaemi-app-header > div:last-child > .icon-hit svg {width:14px!important;height:14px!important}
 .gaemi-broadcast-page #mainContent .gaemi-center-mode-nav {padding:2px;gap:2px}
 .gaemi-broadcast-page #mainContent .gaemi-center-mode-nav button {height:24px;min-width:28px;padding:0 10px;line-height:24px}
 

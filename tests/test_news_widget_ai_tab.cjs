@@ -2437,3 +2437,46 @@ test('public news widget default and ordering remain live-first', async (t) => {
   assert.equal(mode.value,'live');
   assert.deepEqual([...mode.options].map(o=>[o.value,o.textContent]),[['live','생방송'],['repeat','재방송']]);
 });
+
+test('broadcast header live playback works with hidden widget, reads only new news and retains widget repeat default',async(t)=>{
+  const {root,w}=await widget(t,snapshot,'broadcast');
+  const doc=w.document,host=root.closest('[data-central-widget-id="news-feed"]');
+  const top=doc.createElement('button');top.setAttribute('data-chat-play','');top.innerHTML='<i data-chat-play-icon="play"></i><i data-chat-play-icon="stop" class="hidden"></i>';doc.body.append(top);
+  let source=[{id:'wire:top-existing',source:'FinancialJuice',category:'속보',title:'기존에 있던 뉴스',keyword:'기존 뉴스',issues:['기존 뉴스'],published_at:new Date().toISOString()}];
+  w.GaemiGTPUsMacroNews.newsItems=()=>source;w.GaemiGTPUsNewsAi.newsItems=()=>[];
+  let spoken=[],pauseCount=0,healthCount=0;
+  const oldFetch=w.fetch;
+  w.fetch=async(url,options={})=>{
+    if(url==='http://127.0.0.1:7788/v1/health'){healthCount++;return {ok:true,json:async()=>({status:'ok'})};}
+    if(url==='http://127.0.0.1:7788/v1/tts'){spoken.push(JSON.parse(options.body).text);return {ok:true,blob:async()=>new w.Blob(['RIFF'],{type:'audio/wav'})};}
+    return oldFetch(url,options);
+  };
+  w.URL.createObjectURL=()=> 'blob:top-live';w.URL.revokeObjectURL=()=>{};
+  w.Audio=class{constructor(){this.listeners={};}addEventListener(n,f){this.listeners[n]=f;}play(){return Promise.resolve();}pause(){pauseCount++;}};
+  w.eval(read('frontend/js/news-play.js'));
+  root.querySelector('[data-gnw-cat="전체"]').click();
+  const mode=()=>root.querySelector('[data-gnw-mode]');
+  assert.equal(mode().value,'repeat');
+  top.click();await new Promise(resolve=>setTimeout(resolve,120));
+  assert.equal(top.getAttribute('aria-pressed'),'true');
+  assert.equal(root.querySelector('[data-gnw-broadcast]').getAttribute('aria-pressed'),'false');
+  assert.equal(mode().value,'repeat','live header never changes widget replay default');
+  assert.equal(spoken.length,0,'live does not read existing news');
+  host.remove();
+  source=[{id:'wire:top-new',source:'FinancialJuice',category:'속보',title:'새 뉴스 도착',keyword:'새 뉴스',issues:['새 뉴스'],published_at:new Date(Date.now()+1000).toISOString()},...source];
+  w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai'));await new Promise(resolve=>setTimeout(resolve,160));
+  assert.equal(spoken.length,1);assert.match(spoken[0],/새 뉴스 도착/);
+  assert.equal(top.getAttribute('aria-pressed'),'true');
+  doc.body.append(host);w.GaemiGTPNewsWidget.mount();
+  root.querySelector('[data-gnw-broadcast]').click();await new Promise(resolve=>setTimeout(resolve,160));
+  assert.equal(top.getAttribute('aria-pressed'),'false');
+  assert.equal(root.querySelector('[data-gnw-broadcast]').getAttribute('aria-pressed'),'true');
+  assert.ok(pauseCount>=1,'switching to replay stops active live audio first');
+  assert.ok(spoken.length>=2,'widget repeat starts existing news');
+  top.click();await new Promise(resolve=>setTimeout(resolve,120));
+  assert.equal(top.getAttribute('aria-pressed'),'true');
+  assert.equal(root.querySelector('[data-gnw-broadcast]').getAttribute('aria-pressed'),'false');
+  assert.equal(mode().value,'repeat');
+  assert.equal(healthCount,3);
+  top.click();assert.equal(top.getAttribute('aria-pressed'),'false');
+});

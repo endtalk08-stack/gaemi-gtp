@@ -11,6 +11,21 @@
 (function () {
   'use strict';
   if (window.GaemiGTPNewsPlay) return;
+  // Broadcast: the top button is a true new-article live broadcast, never the
+  // browser's Chat reader. Use the same TTS/character engine as the replay widget.
+  if (window.GaemiGTPPageMode === 'broadcast') {
+    const engine=()=>window.GaemiGTPNewsWidget;
+    const toggle=()=>engine()?.toggleHeaderBroadcast?.();
+    const stop=()=>engine()?.stopBroadcastReading?.();
+    document.addEventListener('click',event=>{
+      if(!event.target?.closest?.('[data-chat-play]'))return;
+      event.preventDefault();void toggle();
+    });
+    window.addEventListener('pagehide',stop);
+    window.GaemiGTPNewsPlay=Object.freeze({toggle,stop,isPlaying:()=>Boolean(engine()?.isHeaderLiveActive?.())});
+    engine()?.updateHeaderBroadcastUI?.();
+    return;
+  }
 
   const GAP_MS = 400;          // short pause between two articles
   const LIST_WAIT_MS = 6000;   // how long to wait for the all-news list to appear
