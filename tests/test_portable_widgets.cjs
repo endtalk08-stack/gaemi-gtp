@@ -1608,7 +1608,7 @@ test('first news visit must not consume the broadcast-only widget migration', ()
   news.window.close();
 });
 
-test('news page (/) shows "개미 FM" instead of the top tabs and it returns to the first screen; /broadcast preserves A/B using the gaemi switch', () => {
+test('news page (/) shows the 개미 FM icon instead of the top tabs and it returns to the first screen; /broadcast preserves A/B using the gaemi switch', () => {
   for (const url of ['https://example.test/', 'https://example.test/broadcast']) {
     const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
     const w = dom.window;
@@ -1619,7 +1619,11 @@ test('news page (/) shows "개미 FM" instead of the top tabs and it returns to 
     for (const nav of navs) {
       const visible=[...nav.querySelectorAll('button')].filter(b=>!b.hidden);
       assert.equal(visible.length,1);
-      if(url.endsWith('/')) assert.deepEqual(visible.map(b=>b.textContent.trim()),['개미 FM']);
+      if(url.endsWith('/')) {
+        assert.equal(visible[0].getAttribute('aria-label'),'개미 FM 첫 화면');
+        assert.equal(visible[0].querySelectorAll('.fm-gaemi-round-lid').length,2);
+        assert.match(visible[0].querySelector('img').getAttribute('src'),/assets\/gaemi-playing\.png/);
+      }
       else {
         assert.ok(visible[0].hasAttribute('data-broadcast-gaemi'));
         assert.equal(visible[0].querySelectorAll('.fm-broadcast-gaemi-eye').length,2);
@@ -2668,7 +2672,7 @@ test('US broadcast industry reuses eight market widgets, futures quotes/news, wi
   dom.window.close();
 });
 
-test('gaemi is decorative on home and news; voice settings and playback remain on the original header', () => {
+test('gaemi is in the news header and home composer; no extra news row; playback and voice settings stay in the header', () => {
   const html = readFileSync('frontend/index.html','utf8');
   const css = readFileSync('frontend/shell/center-chat/news-feed.css','utf8');
   for (const [url, isNews] of [['https://example.test/',true],['https://example.test/broadcast',false]]) {
@@ -2679,17 +2683,16 @@ test('gaemi is decorative on home and news; voice settings and playback remain o
     const d=w.document;
     const idle=d.querySelector('#mainHeroView .gaemi-home-search > .fm-gaemi-mascot');
     const floating=d.querySelector('#mainContent > .fm-gaemi-news-top');
+    const logos=d.querySelectorAll('.gaemi-center-brand .fm-gaemi-floating-picture');
     assert.equal(Boolean(idle),isNews);
-    assert.equal(Boolean(floating),isNews);
+    assert.equal(floating,null);
+    assert.equal(logos.length,isNews?2:0);
     assert.equal(d.querySelectorAll('[data-chat-play]').length,1);
     const player=d.querySelector('.gaemi-chat-top [data-chat-play]');
     assert.ok(player);
     if (isNews) {
       assert.equal(idle.querySelectorAll('.fm-gaemi-eye').length,2);
       assert.equal(idle.getAttribute('aria-hidden'),'true');
-      assert.equal(floating.getAttribute('aria-hidden'),'true');
-      assert.match(floating.querySelector('img').getAttribute('src'), /assets\/gaemi-playing\.png/);
-      assert.equal(floating.querySelectorAll('.fm-gaemi-round-lid').length,2);
       assert.equal(d.querySelector('#mainContent > .gaemi-chat-bottom .fm-gaemi-mascot'),null);
       // Mount the real voice setting, asserting the dots stay in the header, never the composer.
       w.speechSynthesis={getVoices:()=>[],addEventListener(){},speak(){},cancel(){}};
@@ -2703,7 +2706,6 @@ test('gaemi is decorative on home and news; voice settings and playback remain o
       w.GaemiGTPApp={getNewsArticlesForPlay:()=>[],showAllNews(){opened++;}};
       w.eval(readFileSync('frontend/js/news-play.js','utf8'));
       idle.click();
-      floating.click();
       assert.equal(opened,0);
       player.click();
       assert.equal(opened,1);
@@ -2713,8 +2715,8 @@ test('gaemi is decorative on home and news; voice settings and playback remain o
     dom.window.close();
   }
   assert.doesNotMatch(css,/\.fm-gaemi-mascot\[aria-pressed|\.fm-gaemi-active/);
-  assert.match(css,/\.fm-gaemi-floating-picture \{[\s\S]*?background: transparent;/);
-  assert.match(css,/fmGaemiPlayingFloat 3\.6s ease-in-out infinite/);
+  assert.doesNotMatch(css,/\.fm-gaemi-news-top/);
+  assert.match(css,/\.fm-gaemi-float-body \{[^}]*width: 36px/);
   assert.match(css,/fmGaemiRoundBlink 5s steps\(1, end\) infinite/);
   assert.match(css,/fmGaemiBlink 5s/);
 });

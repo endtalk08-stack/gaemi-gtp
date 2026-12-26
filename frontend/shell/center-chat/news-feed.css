@@ -125,6 +125,57 @@
   padding: 6px 12px; border-radius: 9999px; background: transparent; color: var(--gtp-text); font-family: inherit;
   font-size: 13px; font-weight: 700; line-height: 20px; letter-spacing: .32em; text-indent: .32em; white-space: nowrap; cursor: pointer;
 }
+.gaemi-news-page .gaemi-center-mode-nav .gaemi-center-brand {
+  display: grid; place-items: center; width: 52px; height: 44px; padding: 0; line-height: 0;
+}
+.gaemi-news-page .fm-gaemi-float-body {
+  position: relative;
+  display: block;
+  width: 36px;
+  background: transparent;
+  filter: invert(1);
+  transform-origin: 50% 100%;
+  animation: fmGaemiPlayingFloat 3.6s ease-in-out infinite;
+}
+.gaemi-news-page .fm-gaemi-float-body:where(.dark *) { filter: none; }
+.gaemi-news-page .fm-gaemi-floating-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: transparent;
+}
+.gaemi-news-page .fm-gaemi-round-lid {
+  position: absolute;
+  top: 69.6%;
+  width: 13%;
+  height: 13%;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  animation: fmGaemiRoundBlink 5s steps(1, end) infinite;
+}
+.gaemi-news-page .fm-gaemi-round-lid--left { left: 32.25%; }
+.gaemi-news-page .fm-gaemi-round-lid--right { left: 68%; }
+.gaemi-news-page .fm-gaemi-round-lid::after {
+  content: '';
+  position: absolute;
+  left: 15%;
+  top: 46%;
+  width: 70%;
+  height: 13%;
+  border-radius: 999px;
+  background: #222;
+}
+@keyframes fmGaemiRoundBlink {
+  0%, 92%, 98%, 100% { opacity: 0; }
+  94%, 96% { opacity: 1; }
+}
+@keyframes fmGaemiPlayingFloat {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-4px) rotate(2deg); }
+}
+
 .gaemi-news-page .gaemi-center-mode-nav .gaemi-center-brand:hover,
 .gaemi-news-page .gaemi-center-mode-nav .gaemi-center-brand:focus-visible { background: var(--gtp-surface-2); outline: none; }
 
@@ -213,7 +264,7 @@
 .gaemi-news-page .fm-voice-preview { cursor:pointer; }
 .gaemi-news-page .fm-voice-message { margin:0; color:var(--gtp-muted); font-size:14px; }
 
-/* Decorative gaemi: home perches on the composer; news has a small floating mascot. */
+/* Decorative home gaemi remains perched on the composer. */
 .gaemi-news-page .fm-gaemi-mascot {
   --fm-gaemi-width: 72px;
   position: absolute;
@@ -233,61 +284,6 @@
   line-height: 0;
 }
 .gaemi-news-page .fm-gaemi-mascot:where(.dark *) { color: #f5f5f6; }
-.gaemi-news-page .fm-gaemi-news-top { display: none; }
-.gaemi-news-page #mainContent:not(.is-news-view):has(> #mainHeroView.hidden) > .fm-gaemi-news-top {
-  display: flex;
-  justify-content: center;
-  flex: 0 0 auto;
-  padding: 14px 0 4px;
-  pointer-events: none;
-}
-.gaemi-news-page .fm-gaemi-float-body {
-  position: relative;
-  display: block;
-  width: 48px;
-  background: transparent;
-  filter: invert(1);
-  transform-origin: 50% 100%;
-  animation: fmGaemiPlayingFloat 3.6s ease-in-out infinite;
-}
-.gaemi-news-page .fm-gaemi-float-body:where(.dark *) { filter: none; }
-.gaemi-news-page .fm-gaemi-floating-picture {
-  display: block;
-  width: 100%;
-  height: auto;
-  background: transparent;
-}
-.gaemi-news-page .fm-gaemi-round-lid {
-  position: absolute;
-  top: 69.6%;
-  width: 13%;
-  height: 13%;
-  border-radius: 50%;
-  background: #fff;
-  opacity: 0;
-  transform: translate(-50%, -50%);
-  animation: fmGaemiRoundBlink 5s steps(1, end) infinite;
-}
-.gaemi-news-page .fm-gaemi-round-lid--left { left: 32.25%; }
-.gaemi-news-page .fm-gaemi-round-lid--right { left: 68%; }
-.gaemi-news-page .fm-gaemi-round-lid::after {
-  content: '';
-  position: absolute;
-  left: 15%;
-  top: 46%;
-  width: 70%;
-  height: 13%;
-  border-radius: 999px;
-  background: #222;
-}
-@keyframes fmGaemiRoundBlink {
-  0%, 92%, 98%, 100% { opacity: 0; }
-  94%, 96% { opacity: 1; }
-}
-@keyframes fmGaemiPlayingFloat {
-  0%, 100% { transform: translateY(0) rotate(-2deg); }
-  50% { transform: translateY(-8px) rotate(2deg); }
-}
 .gaemi-news-page .fm-gaemi-drawing {
   display: block;
   width: 100%;
@@ -306,7 +302,6 @@
 }
 @media (max-width: 640px), (max-height: 540px) {
   .gaemi-news-page .fm-gaemi-mascot { --fm-gaemi-width: 64px; }
-  .gaemi-news-page .fm-gaemi-float-body { width: 42px; }
 }
 @media (max-height: 360px) {
   .gaemi-news-page .fm-gaemi-mascot { --fm-gaemi-width: 56px; }
