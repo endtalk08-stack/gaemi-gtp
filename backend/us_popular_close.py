@@ -11,7 +11,7 @@ import urllib.request
 import urllib.error
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from backend.kr_popular_full10_test import KST, MODEL, PROMPT, clean, stamp, sources, storage_environment, private_upload, feature_move
+from backend.kr_popular_full10_test import KST, MODEL, PROMPT, clean, stamp, sources, storage_environment, private_upload, feature_move, feature_article_lines
 from backend.us_news_shared import news_item, merge_news, read_r2_json, upload_json, us_trading_day
 from backend.us_popular_surge import profiles, session_day
 from backend.broadcast_us_popular import OBJECT_KEY as RANK_KEY
@@ -22,7 +22,7 @@ ETF_FILE=Path(__file__).resolve().parent/"data/us/etf_profiles.json"
 SYMBOL=re.compile(r"[A-Z][A-Z0-9.\-]{0,14}")
 MARKET_SOURCE={"SOXL":"sox","SOXS":"sox","SOXX":"sox","QQQ":"nasdaq","TQQQ":"nasdaq","SQQQ":"nasdaq","SPY":"sp500","SPXL":"sp500","DIA":"dow","GLD":"gold","IBIT":"btc","TLT":"us10y"}
 # Other ETFs have their own news and actual constituent news, not a generic Nasdaq fallback.
-ETF_PROMPT="""\nETF라면 실제 추종 지수·기초자산과 일일 레버리지/인버스 방향, 기사에 나타난 시장·업종 및 주요 구성종목 이슈를 함께 설명해. 시장·업종 기사가 실제 추종 지수와 동일하다고 단정하지 마. 기사 시각과 관측 시각의 등락률은 구분하고 기사에 없는 구성종목 움직임이나 기여도를 만들지 마. 신용등급 등 수치는 원문 그대로 적고 확인할 수 없으면 수치 대신 사건을 설명해. 구성종목이 실제 펀드 편입인지 추종 지수의 구성인지 구분해. 기사로 설명한 주요 구성종목 티커는 related_tickers에 적어. 본문은 시장과 ETF의 관계가 이해되게 두 문장으로 쓰고 키워드는 핵심 원인과 관측된 ETF 방향을 한 문구로 써. 소개글은 별도이므로 반복하지 마."""
+ETF_PROMPT="""\nETF라면 실제 추종 지수·기초자산과 일일 레버리지/인버스 방향, 기사에 나타난 시장·업종 및 주요 구성종목 이슈를 함께 설명해. 시장·업종 기사가 실제 추종 지수와 동일하다고 단정하지 마. 기사 시각과 관측 시각의 등락률은 구분하고 기사에 없는 구성종목 움직임이나 기여도를 만들지 마. 신용등급 등 수치는 원문 그대로 적고 확인할 수 없으면 수치 대신 사건을 설명해. 구성종목이 실제 펀드 편입인지 추종 지수의 구성인지 구분해. 기사로 설명한 주요 구성종목 티커는 related_tickers에 적어. 본문은 시장과 ETF의 관계가 이해되도록 필요한 분량으로 구체적으로 쓰고 키워드는 핵심 원인과 관측된 ETF 방향을 한 문구로 써. 소개글은 별도이므로 반복하지 마."""
 def select_rank(data,now):
     at=stamp(data.get("rank_as_of"))
     rows=data.get("items",[])
@@ -51,15 +51,17 @@ def same_grade_fix(sentence):
 def project(row,day,at):
     reply=row.get("reply") or {}
     words=reply.get("lines")
-    if isinstance(words,str):words=re.split(r"(?<=[.!?。！？])\s+",words.strip(),maxsplit=1)
+    feature=feature_move(row.get("change_pct"))
+    if feature:words=feature_article_lines(words)
+    elif isinstance(words,str):words=re.split(r"(?<=[.!?。！？])\s+",words.strip(),maxsplit=1)
     keyword=reply.get("headline_keyword")
     refs=row.get("selected_sources",[])
-    if row.get("status")!="raw_response" or reply.get("kind")=="skip" or not valid_text(keyword,100) or not isinstance(words,list) or len(words)!=2 or not all(valid_text(x,450) for x in words) or not refs:
+    if row.get("status")!="raw_response" or reply.get("kind")=="skip" or not valid_text(keyword,100) or not isinstance(words,list) or (not words if feature else len(words)!=2 or not all(valid_text(x,450) for x in words)) or not refs:
         return None
     ticker=row["ticker"]
     if not SYMBOL.fullmatch(ticker) or not valid_text(row["name"],80):return None
     related=[x for x in row.get("etf",{}).get("constituents",[]) if x.get("ticker") in (reply.get("related_tickers") if isinstance(reply.get("related_tickers"),list) else [])]
-    return {"id":f"us-popular-close-{day}-{ticker}","ticker":ticker,"stock_name":row["name"],"keyword":keyword,"lines":[same_grade_fix(w) for w in words],"sources":refs,"published_at":at.isoformat(),"ai_analyzed_at":row["called_at"],"company_intro":row.get("company_intro",""),"related_members":related}
+    return {"id":f"us-popular-close-{day}-{ticker}","ticker":ticker,"stock_name":row["name"],"keyword":keyword,"lines":[same_grade_fix(w) for w in words],"sources":refs,"published_at":at.isoformat(),"ai_analyzed_at":row["called_at"],"company_intro":row.get("company_intro",""),"related_members":related,**({"feature_only":True,"change_pct":row["change_pct"]} if feature else {})}
 def publish(row,day,now,read=read_r2_json,write=upload_json):
     item=project(row,day,now)
     if not item:return False
@@ -68,7 +70,7 @@ def publish(row,day,now,read=read_r2_json,write=upload_json):
     write({"ok":True,"publication_enabled":True,"items":[item]+old},PUBLIC_KEY)
     return True
 def call(context,day,etf):
-    prompt=PROMPT+"\n미국 현지 거래일 "+day+"의 관측시점으로 분석해. 입력한 실제 미국 종목 또는 ETF의 방향이며 다른 시장의 등락과 혼동하지 마. 기사 시각과 내용을 함께 읽고 실제 원인을 설명해. 신용등급 변경 보도의 이전과 이후 등급이 동일하다고 적혀 있으면 등급을 나열하지 말고 기사에 나온 강등·상향 사실만 표현해. JSON 형태: {kind: news 또는 skip, headline_keyword, lines: 두 문장 배열, source_ids: 기사 번호 배열, related_tickers: ETF 관련 티커 배열(있을 때)}."
+    prompt=PROMPT+"\n미국 현지 거래일 "+day+"의 관측시점으로 분석해. 입력한 실제 미국 종목 또는 ETF의 방향이며 다른 시장의 등락과 혼동하지 마. 기사 시각과 내용을 함께 읽고 실제 원인을 설명해. 신용등급 변경 보도의 이전과 이후 등급이 동일하다고 적혀 있으면 등급을 나열하지 말고 기사에 나온 강등·상향 사실만 표현해. JSON 형태: {kind: news 또는 skip, headline_keyword, lines: 필요한 분량의 문장 배열, source_ids: 기사 번호 배열, related_tickers: ETF 관련 티커 배열(있을 때)}."
     if etf:prompt+=ETF_PROMPT
     payload={"model":MODEL,"temperature":0.2,"reasoning_effort":"low","max_completion_tokens":900,"response_format":{"type":"json_object"},"messages":[{"role":"system","content":prompt},{"role":"user","content":json.dumps(context,ensure_ascii=False)}]}
     req=urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",data=json.dumps(payload,ensure_ascii=False).encode(),headers={"Authorization":"Bearer "+os.environ["GROQ_API_KEY"],"Content-Type":"application/json","User-Agent":"gaemiGTP-market-ai/1.0"},method="POST")

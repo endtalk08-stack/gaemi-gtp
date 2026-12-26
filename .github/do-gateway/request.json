@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/feature_long_summary_test_20261226.py","request_id":"feature-long-20261226-first-two","timeout":900}
+{"operation":"deploy","path":"backend/kr_popular_full10_test.py","target":"backend/kr_popular_full10_test.py"}

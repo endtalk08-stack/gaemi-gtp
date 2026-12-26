@@ -2,12 +2,13 @@
 (function () {
   'use strict';
   const AI_CATEGORY = '움직임';
+  const WHY_UP = '왜 올랐어?', WHY_DOWN = '왜 떨어졌어?';
   // 대분류 (always one row) and 소분류 (shown under 종목 / 시장 only).
   const MAIN = ['전체','속보','시장','업종','테마','종목'];
   const SUBS = {
     // 종목 소분류 in the order things happen: 일정 -> 의견 -> 실적 -> 기술적 -> 움직임 -> 수급 -> 회사 소식.
     // 기술적(민재 2026-12-19): 나중 키움 조건검색 기술적 뉴스 자리. 경영: 임원 인사·이사회·CEO 계약·기부 같은 회사 경영 소식.
-    '종목': ['일정','투자의견','실적','기술적',AI_CATEGORY,'수급','계약','제품','재무','인수합병','경영','법률'],
+    '종목': ['일정','투자의견','실적','기술적',WHY_UP,WHY_DOWN,AI_CATEGORY,'수급','계약','제품','재무','인수합병','경영','법률'],
     // 비트코인 칸은 이름만 가상자산(민재 2026-12-19). 분류 기준은 그대로, 관련 시장 이름 '비트코인'도 그대로.
     '시장': ['지수','가상자산','지표','금리','정책','국제','원자재']
   };
@@ -431,6 +432,7 @@
   const isKrPopularSurge = item => item?.source === '개미지티피' && item?.article_format === 'kr_popular_surge';
   const isUsPopularSurge = item => item?.source === '개미지티피' && item?.article_format === 'us_popular_surge';
   const isPopularSurge = item => isKrPopularSurge(item) || isUsPopularSurge(item);
+  const isLongFeatureArticle = item => ['kr_popular_published_summary','us_popular_close'].includes(item?.article_format) && [WHY_UP,WHY_DOWN].includes(item?.category);
   const isKrPopularArticle = item => item?.article_format === 'kr_ipo' || item?.article_format === 'kr_popular_published_summary' || item?.article_format === 'us_popular_close' || isPopularSurge(item);
   function prepareOwnFlash(item) {
     if (!item || item.source !== '개미지티피' || item.ai?.alpaca || isKrPopularArticle(item) || isIndicatorPair(item) || isThemeClose(item)) return item;
@@ -702,7 +704,7 @@
       .replace(/\s+/g, ' ').trim();
     const copy = bodyOnly ? (detail || title) : [title, detail && detail !== title ? detail : ''].filter(Boolean).join('. ');
     const intro = ['지표','일정'].includes(item?.category) && item.source === '개미지티피' ? String(item.indicator_intro || '').trim() : '';
-    return [copy,intro && !copy.includes(intro) ? intro : ''].filter(Boolean).join(' ').slice(0, item?.ai?.reuters ? 6000 : 1200).trim();
+    return [copy,intro && !copy.includes(intro) ? intro : ''].filter(Boolean).join(' ').slice(0, item?.ai?.reuters || isLongFeatureArticle(item) ? 6000 : 1200).trim();
   }
   function broadcastCategory(item) {
     if (isWire(item)) return '속보';
@@ -1356,7 +1358,7 @@
   // Keep the existing TTS request size; long Reuters bodies are read in order, not truncated.
   async function speakBroadcastItem(item, session, breaking) {
     let remaining = broadcastText(item);
-    if (!item?.ai?.reuters || remaining.length <= 1100) return speakBroadcastPart(item,session,breaking,remaining,false);
+    if (!(item?.ai?.reuters || isLongFeatureArticle(item)) || remaining.length <= 1100) return speakBroadcastPart(item,session,breaking,remaining,false);
     let continuation = false;
     while (remaining && broadcast.running && broadcast.session === session) {
       let end = Math.min(remaining.length,1100);

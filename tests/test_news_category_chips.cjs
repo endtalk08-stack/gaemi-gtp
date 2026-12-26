@@ -16,6 +16,9 @@ test('news categories follow the news widget tabs exactly: wire news = 외신 (+
   assert.deepEqual(of({ source: '개미지티피', category: '경제지표' }), ['시장', '전체', '지표'].sort());
   assert.deepEqual(of({ source: '개미지티피', category: 'ETF', related_sectors: ['반도체'] }), ['ETF', '섹터', '전체'].sort());
   assert.deepEqual(of({ source: '개미지티피', category: 'ETF', related_themes: ['AI 반도체'] }), ['ETF', '섹터', '전체', '테마'].sort());
+  assert.deepEqual(of({source:'개미지티피',category:'왜 올랐어?',article_format:'kr_popular_published_summary'}), ['왜 올랐어?','전체','종목'].sort());
+  assert.deepEqual(of({source:'개미지티피',category:'왜 떨어졌어?',article_format:'us_popular_close'}), ['왜 떨어졌어?','전체','종목'].sort());
+  assert.deepEqual(of({source:'개미지티피',category:'움직임'}), ['움직임','전체','종목'].sort());
   dom.window.close();
 });
 
@@ -142,5 +145,5 @@ test('종목 소분류 기술적(실적 옆)·경영 칸, 경영 알파카 기�
   const fn = readFileSync('functions/news/macro/us.js', 'utf8');
   assert.match(fn, /ALPACA_CATEGORIES = new Set\(\[[^\]]*'경영'/);
   const src = readFileSync('frontend/widgets/news/news-widget.js', 'utf8');
-  assert.match(src, /'종목': \['일정','투자의견','실적','기술적',AI_CATEGORY,'수급','계약','제품','재무','인수합병','경영','법률'\]/);
+  assert.match(src, /'종목': \['일정','투자의견','실적','기술적',WHY_UP,WHY_DOWN,AI_CATEGORY,'수급','계약','제품','재무','인수합병','경영','법률'\]/);
 });

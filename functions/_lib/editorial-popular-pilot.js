@@ -40,14 +40,14 @@ export async function readPopularPilot(env, requested) {
       const reviewable = matched && refs.length > 0 && row.status === 'raw_response' && row.reply?.kind !== 'skip';
       const keyword = reviewable ? text(row.reply?.headline_keyword,100) : '';
       let lines = reviewable && Array.isArray(row.reply?.lines)
-        ? row.reply.lines.slice(0,2).map(line=>text(line,500)).filter(Boolean) : [];
+        ? (data.feature_only===true ? row.reply.lines : row.reply.lines.slice(0,2)).map(line=>text(line,data.feature_only===true?1200:500)).filter(Boolean) : [];
       // The closing model can return the two sentences as one string.
       // Display the saved wording unchanged, rather than discarding it.
       if (reviewable && (data.feature_only===true || !slot && day !== '2026-12-21' && data.slot === 'close') && typeof row.reply?.lines === 'string') {
         const body = row.reply.lines.trim();
         if (body && body.toLowerCase() !== 'skip') {
           const boundary = /[.!?。！？](?=\s+\S)/u.exec(body);
-          lines = boundary ? [body.slice(0,boundary.index+1),body.slice(boundary.index+1).trimStart()] : [body];
+          lines = data.feature_only===true ? body.split(/(?<=[.!?。！？])\s+/u).filter(Boolean) : boundary ? [body.slice(0,boundary.index+1),body.slice(boundary.index+1).trimStart()] : [body];
         }
       }
       return {rank:row.rank,name:text(row.name,80),direction:['상승','하락','보합'].includes(row.direction) ? row.direction : '',
