@@ -210,7 +210,11 @@
       context: '관심종목',
       plugin: '플러그인'
     })[section] || (window.GaemiGTPPageMode === 'news' ? '일정' : 'gaemiGTP'); // 뉴스 페이지 메인 = 일정(민재 2026-12-19)
-    if (title) title.textContent = sectionTitle;
+    if (title) {
+      const showBrand = window.GaemiGTPPageMode === 'news' && section === 'home';
+      title.textContent = showBrand ? 'gaemiFM' : sectionTitle;
+      title.classList.toggle('is-gaemifm-brand', showBrand);
+    }
     const menuToggle = document.querySelector('[data-left-sidebar-home-menu-toggle]');
     if (menuToggle) {
       const menuLabel = sectionTitle + ' 메뉴';
