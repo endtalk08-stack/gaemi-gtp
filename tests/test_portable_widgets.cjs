@@ -2649,3 +2649,45 @@ test('US broadcast industry reuses eight market widgets, futures quotes/news, wi
   assert.equal(d.querySelector('[data-central-widget-id="night-futures"]'),null);
   dom.window.close();
 });
+
+test('news gaemi mascot is transparent, theme-aware, and reuses chat playback without changing broadcast', () => {
+  const html = readFileSync('frontend/index.html','utf8');
+  const css = readFileSync('frontend/shell/center-chat/news-feed.css','utf8');
+  for (const [url, isNews] of [['https://example.test/',true],['https://example.test/broadcast',false]]) {
+    const dom = new JSDOM(html, {url, runScripts:'outside-only'});
+    const w = dom.window;
+    w.eval(readFileSync('frontend/widgets/catalog/catalog.js','utf8'));
+    w.eval(readFileSync('frontend/shell/center-chat/news-feed.js','utf8'));
+    const d=w.document;
+    const buttons=[...d.querySelectorAll('.fm-gaemi-mascot[data-chat-play]')];
+    assert.equal(buttons.length,isNews?2:0);
+    if (isNews) {
+      assert.ok(d.querySelector('#mainHeroView .fm-gaemi-mascot--home'));
+      assert.ok(d.querySelector('.fm-gaemi-news-top > .fm-gaemi-mascot--list'));
+      for (const button of buttons) {
+        assert.equal(button.querySelectorAll('.fm-gaemi-eye').length,2);
+        assert.equal(button.querySelector('svg g').getAttribute('stroke'),'currentColor');
+        assert.equal(button.getAttribute('aria-pressed'),'false');
+        assert.equal(button.getAttribute('onclick'),null);
+      }
+      // The same delegated playback button opens the existing all-news flow.
+      w.speechSynthesis={speak(){}};
+      w.SpeechSynthesisUtterance=function(){};
+      w.GaemiGTPReplySpeech={speak(){return true;},stop(){}};
+      let opened=0;
+      w.GaemiGTPApp={getNewsArticlesForPlay:()=>[],showAllNews(){opened++;}};
+      w.eval(readFileSync('frontend/js/news-play.js','utf8'));
+      buttons[0].click();
+      assert.equal(opened,1);
+      assert.equal(buttons[1].getAttribute('aria-pressed'),'true');
+      buttons[1].click();
+      assert.equal(w.GaemiGTPNewsPlay.isPlaying(),false);
+      assert.equal(buttons[0].getAttribute('aria-pressed'),'false');
+    }
+    dom.window.close();
+  }
+  assert.match(css,/fmGaemiFloat 3\.6s ease-in-out infinite/);
+  assert.match(css,/translateY\(-12px\) rotate\(2deg\)/);
+  assert.match(css,/fmGaemiBlink 5s/);
+  assert.match(css,/prefers-reduced-motion: reduce/);
+});
