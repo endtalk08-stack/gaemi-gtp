@@ -5,6 +5,7 @@ usage ledger. No new market-data requests, no changes to existing article prompt
 from __future__ import annotations
 import asyncio, datetime as dt, json, os, re, tempfile, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
+from zoneinfo import ZoneInfo
 from backend import us_alpaca_private as alpaca
 from backend.us_reuters_weekend import tv, clean_body
 from backend.us_stock_news_scope import canonical_news_symbol, US_NEWS_NAMES
@@ -50,7 +51,7 @@ def source_body(detail):
     return body if len(body)>=40 and re.search(r"[A-Za-z]{3}",body) else ""
 
 def blank():
-    return {"seen":{},"pending":[],"items":[],"events":[],"last_poll":0,"dirty":True}
+    return {"seen":{},"pending":[],"items":[],"events":[],"last_poll":0,"last_live_poll":0,"dirty":True}
 
 def read_state(path=STATE):
     if not path.exists():return blank()
@@ -74,11 +75,21 @@ def prune(state,now):
         if len(keep)!=len(state[key]):state["dirty"]=True
         state[key]=keep
 
-def collect(state,names,now,getter=tv):
-    # Both providers are returned in one list; no per-symbol polling or extra Kiwoom.
-    data=getter("",{"provider":"quartr,tradingview","lang":"en","market_country":"US","paginate":"true","limit":200})
-    rows=data.get("items")
-    if not isinstance(rows,list):raise ValueError("bad_list")
+def collect(state,names,now,getter=tv,include_live=True):
+    # Separate lists: the actual combined response was dominated by TradingView headlines,
+    # which could conceal fresh Quartr summaries. No per-symbol polling or new Kiwoom calls.
+    rows=[]
+    providers=["quartr"]
+    if include_live:providers.append("tradingview")
+    for provider in providers:
+        try:
+            data=getter("",{"provider":provider,"lang":"en","market_country":"US","paginate":"true","limit":200})
+            batch=data.get("items")
+            if not isinstance(batch,list):raise ValueError("bad_list")
+            rows.extend(batch)
+        except Exception as e:
+            alpaca.log("EARNINGS_LIST_ERROR",{"provider":provider,"type":type(e).__name__})
+        if provider=="tradingview":state["last_live_poll"]=now
     count={"listed":len(rows),"eligible":0,"queued":0,"start":0,"excluded":0}
     for row in rows:
         if not isinstance(row,dict):continue
@@ -160,7 +171,10 @@ def work(path,groq):
     if now-state["last_poll"]>=POLL:
         try:
             names=top100()
-            count=collect(state,names,now)
+            # US weekends have very few calls: keep summaries every 5 min, start-alert checks every 15 min.
+            weekend=dt.datetime.fromtimestamp(now,ZoneInfo("America/New_York")).weekday()>=5
+            include_live=not weekend or now-state.get("last_live_poll",0)>=900
+            count=collect(state,names,now,include_live=include_live)
             alpaca.log("EARNINGS_POLL",count)
         except Exception as e:
             state["last_poll"]=now

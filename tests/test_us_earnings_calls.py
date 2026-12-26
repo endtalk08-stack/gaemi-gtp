@@ -22,7 +22,7 @@ class EarningsCallTests(unittest.TestCase):
         calls=[]
         def get(path="",params=None):
             calls.append((path,params))
-            if not path:return {"items":rows}
+            if not path:return {"items":[r for r in rows if r["provider"]["id"]==params["provider"]]}
             import urllib.parse
             ident=urllib.parse.unquote(path[1:])
             return {"id":ident,"provider":{"id":"tradingview" if ident==ids[2] else "quartr"},
@@ -37,7 +37,7 @@ class EarningsCallTests(unittest.TestCase):
         self.assertNotIn("Based on",state["pending"][0]["body"])
         self.assertEqual(state["events"][0]["title"],"마이크론 어닝콜 시작 알림")
         self.assertEqual(state["events"][0]["time"],job.iso(now-10))
-        self.assertEqual(calls[0][1]["provider"],"quartr,tradingview")
+        self.assertEqual([q["provider"] for path,q in calls if not path],["quartr","tradingview"])
         repeat=job.collect(state,{"MU":"마이크론"},now,get)
         self.assertEqual(repeat["queued"],0)
         self.assertEqual(repeat["start"],0)
