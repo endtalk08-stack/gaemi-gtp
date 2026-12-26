@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/us_combined_close_original_prompt_test_20261226.py","request_id":"us-combined-original-prompt-20261226","timeout":600}
+{"operation":"deploy","path":"backend/us_market_ai.py","target":"backend/us_market_ai.py"}
