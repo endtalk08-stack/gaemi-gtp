@@ -164,3 +164,16 @@ test('each article shows its own keyword caption while read, and it goes down af
   f.reader.speak('기사 스피커', {});   // an article's own speaker takes over
   assert.deepEqual(f.captions, ['A 키워드', 'hide']);
 });
+
+test('broadcast top play delegates to shared live engine, not browser voice or chat search',()=>{
+  const button=el({'data-chat-play':''});let handler,starts=0,stops=0,active=false;
+  const win={GaemiGTPPageMode:'broadcast',GaemiGTPNewsWidget:{
+    toggleHeaderBroadcast(){starts++;active=!active;},
+    stopBroadcastReading(){stops++;active=false;},isHeaderLiveActive(){return active;},updateHeaderBroadcastUI(){}
+  },addEventListener(){}};
+  const doc={addEventListener(n,fn){if(n==='click')handler=fn;}};
+  vm.runInNewContext(fs.readFileSync('frontend/js/news-play.js','utf8'),{window:win,document:doc});
+  handler({target:button,preventDefault(){}});
+  assert.equal(starts,1);assert.equal(win.GaemiGTPNewsPlay.isPlaying(),true);
+  win.GaemiGTPNewsPlay.stop();assert.equal(stops,1);
+});

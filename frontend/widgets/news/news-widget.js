@@ -115,7 +115,7 @@
     try { localStorage.setItem(VOICE_PREFS_KEY, JSON.stringify(broadcast.voiceByCategory)); } catch (_) {}
   }
   const broadcast = {
-    running: false, ready: false, mode: playMode(), voiceByCategory: loadCategoryVoices(),
+    running: false, ready: false, mode: playMode(), activeMode: null, source: 'widget', voiceByCategory: loadCategoryVoices(),
     settingsOpen: false, notice: '', queue: [], incomingQueue: [], seenKeys: new Set(), processing: false,
     rotateTimer: null, rotateList: [], rotateIndex: 0,
     lastSpokenCategory: null, lastSpokenAt: 0,
@@ -125,7 +125,22 @@
     previewController: null, previewAudio: null, previewObjectUrl: null, finishPreview: null
   };
   let deskControl = null;
-  const isPlayActive = () => broadcast.running;
+  const isPlayActive = () => broadcast.running && broadcast.source !== 'header';
+  const currentBroadcastMode = () => broadcast.activeMode || broadcast.mode;
+  const isHeaderLiveActive = () => IS_BROADCAST_PAGE && broadcast.running && broadcast.source === 'header';
+  function updateHeaderBroadcastUI() {
+    if (!IS_BROADCAST_PAGE) return;
+    const active=isHeaderLiveActive();
+    document.querySelectorAll('[data-chat-play]').forEach(button=>{
+      button.setAttribute('aria-pressed',String(active));
+      button.setAttribute('aria-label',active?'생방송 정지':'생방송 시작');
+      button.title=active?'생방송 중 · 다시 누르면 정지':(broadcast.source==='header'&&broadcast.notice?broadcast.notice:'생방송 시작');
+      button.disabled=broadcast.previewing;
+      button.querySelectorAll('[data-chat-play-icon]').forEach(icon=>{
+        icon.classList.toggle('hidden',icon.getAttribute('data-chat-play-icon')!==(active?'stop':'play'));
+      });
+    });
+  }
   const deskStory = () => detailId === null ? (allRows()[0] || null) : allRows().find(item => String(item.id) === String(detailId));
   function broadcastIconMarkup() {
     return isPlayActive()
@@ -134,7 +149,7 @@
   }
   function broadcastSettingsMarkup() {
     const locked = broadcast.running || broadcast.previewing;
-    const label = broadcast.running ? '방송 정지' : '방송 시작';
+    const label = isPlayActive() ? '방송 정지' : '방송 시작';
     const categoryVoices = BROADCAST_CATEGORIES.map(category => {
       const selectedVoice = broadcast.voiceByCategory[category] || DEFAULT_CATEGORY_VOICES[category];
       const previewing = broadcast.previewing && broadcast.previewCategory === category;
@@ -155,7 +170,7 @@
     // chosen in this widget. The three dots keep only the settings (방식, 앵커 목소리).
     return `<div class="gnw-broadcast-settings">
       <button type="button" class="gnw-settings-toggle gnw-play-button" data-gnw-broadcast
-        aria-label="${label}" title="${label}" aria-pressed="${broadcast.running ? 'true' : 'false'}" ${broadcast.previewing ? 'disabled' : ''}>
+        aria-label="${label}" title="${label}" aria-pressed="${isPlayActive() ? 'true' : 'false'}" ${broadcast.previewing ? 'disabled' : ''}>
         ${broadcastIconMarkup()}
       </button>
       <button type="button" class="gnw-settings-toggle" data-gnw-settings-toggle
@@ -193,6 +208,7 @@
     return widget()?.querySelector('.gnw-head [data-gnw-settings-toggle]') ? '' : broadcastSettingsMarkup();
   }
   function updateBroadcastUI() {
+    updateHeaderBroadcastUI();
     const root = widget();
     const toggle = root?.querySelector('[data-gnw-settings-toggle]');
     const menu = root?.querySelector('[data-gnw-settings-menu]');
@@ -1245,7 +1261,7 @@
     ? (window.GaemiGTPHeadlines?.dwellMs || 5000) : 3000;
   const BROADCAST_ROTATE_GAP_MS = 3000;
   function headlineRotationAllowed() {
-    return broadcast.running && broadcast.ready && broadcast.mode === 'live' && !broadcast.processing
+    return broadcast.running && broadcast.ready && currentBroadcastMode() === 'live' && !broadcast.processing
       && !broadcast.incomingQueue.length && !broadcast.queue.length;
   }
   function stopHeadlineRotation() {
@@ -1340,7 +1356,7 @@
     if (!text) return;
     const category = broadcastCategory(item);
     const now = Date.now();
-    const reintroGap = broadcast.mode === 'live' ? LIVE_BROADCAST_REINTRO_GAP_MS : BROADCAST_REINTRO_GAP_MS;
+    const reintroGap = currentBroadcastMode() === 'live' ? LIVE_BROADCAST_REINTRO_GAP_MS : BROADCAST_REINTRO_GAP_MS;
     const silentLongEnough = broadcast.lastSpokenAt > 0
       && now - broadcast.lastSpokenAt >= reintroGap;
     const categoryChanged = broadcast.lastSpokenCategory !== category;
@@ -1438,12 +1454,14 @@
           if (!latest) continue;
           item = latest;
         }
-        await speakBroadcastItem(item, session, Boolean(incoming) && broadcast.mode !== 'live');
+        await speakBroadcastItem(item, session, Boolean(incoming) && currentBroadcastMode() !== 'live');
       }
     } catch (error) {
       if (broadcast.running && broadcast.session === session) {
         broadcast.running = false;
         broadcast.ready = false;
+        broadcast.activeMode=null;
+        syncAiRefresh();
         broadcast.queue.length = 0;
         broadcast.incomingQueue.length = 0;
         notifyDeskAudio('playback_failed');
@@ -1457,7 +1475,7 @@
       }
       updateBroadcastUI();
       if (broadcast.running && (broadcast.incomingQueue.length || broadcast.queue.length)) void drainBroadcastQueue();
-      else if (isRepeatMode(broadcast.mode)) scheduleBroadcastRepeat();
+      else if (isRepeatMode(currentBroadcastMode())) scheduleBroadcastRepeat();
       else startHeadlineRotation();
     }
   }
@@ -1477,7 +1495,7 @@
     return broadcastRows().filter(item => now - stamp(item) < BROADCAST_REPEAT_WINDOW_MS);
   }
   function scheduleBroadcastRepeat(delay = BROADCAST_REPEAT_GAP_MS) {
-    if (!broadcast.running || !broadcast.ready || !isRepeatMode(broadcast.mode) || broadcast.repeatTimer) return;
+    if (!broadcast.running || !broadcast.ready || !isRepeatMode(currentBroadcastMode()) || broadcast.repeatTimer) return;
     const session = broadcast.session;
     broadcast.repeatTimer = setTimeout(() => {
       broadcast.repeatTimer = null;
@@ -1503,8 +1521,12 @@
     if (IS_EDITORIAL) editorialShortSession?.stop();
     if (broadcast.running) return {ok:true,code:'ready',running:true};
     const session = ++broadcast.session;
-    const mode = broadcast.mode;
+    const mode = IS_BROADCAST_PAGE && options.source==='header' ? 'live' : broadcast.mode;
+    broadcast.source=IS_BROADCAST_PAGE&&options.source==='header'?'header':'widget';
+    broadcast.activeMode=mode;
+    if(IS_BROADCAST_PAGE)window.GaemiGTPReplySpeech?.stop?.();
     broadcast.running = true;
+    syncAiRefresh();
     broadcast.notice = '';
     broadcast.ready = false;
     broadcast.lastSpokenCategory = null;
@@ -1559,6 +1581,8 @@
       if (broadcast.running && broadcast.session === session) {
         broadcast.running = false;
         broadcast.ready = false;
+        broadcast.activeMode=null;
+        syncAiRefresh();
         broadcast.single = false;
         broadcast.notice = error?.message || '음성 서버 연결에 실패했습니다.';
         notifyDeskAudio('playback_failed');
@@ -1574,6 +1598,7 @@
     ++broadcast.session;
     broadcast.running = false;
     broadcast.ready = false;
+    broadcast.activeMode=null;
     broadcast.single = false;
     broadcast.queue.length = 0;
     broadcast.incomingQueue.length = 0;
@@ -1588,7 +1613,16 @@
     const finish = broadcast.finishAudio;
     broadcast.finishAudio = null;
     finish?.();
+    syncAiRefresh();
     updateBroadcastUI();
+  }
+  // The header controls the same broadcast engine without adding or opening the news widget.
+  // Switching sources stops the prior run; the widget's selected default mode stays unchanged.
+  function toggleHeaderBroadcast(){
+    if(!IS_BROADCAST_PAGE||broadcast.previewing)return;
+    if(isHeaderLiveActive()){stopBroadcast();return;}
+    if(broadcast.running)stopBroadcast();
+    return startBroadcast({source:'header',view:{selected:'전체',sub:'',taxonomySelection:''}});
   }
   let aiRefreshTimer = null;
   function refreshAi() {
@@ -1608,7 +1642,7 @@
     });
   }
   function syncAiRefresh() {
-    const active = Boolean(widget()) || Boolean(window.GaemiGTPNewsData?.hasSubscribers?.());
+    const active = broadcast.running || Boolean(widget()) || Boolean(window.GaemiGTPNewsData?.hasSubscribers?.());
     if (active && !aiRefreshTimer) aiRefreshTimer = setInterval(refreshAi, 60000);
     if (active && !macroRefreshTimer) macroRefreshTimer = setInterval(refreshMacro, 30000);
     if (!active && aiRefreshTimer) { clearInterval(aiRefreshTimer); aiRefreshTimer = null; }
@@ -1892,7 +1926,10 @@
     }
     const broadcastButton = e.target.closest('[data-gnw-broadcast]');
     if (broadcastButton) {
-      if (broadcast.running) {
+      if (isHeaderLiveActive()) {
+        stopBroadcast();
+        void startBroadcast();
+      } else if (broadcast.running) {
         stopBroadcast();
         if (deskControl) notifyDeskAudio('stopped');
       } else if (deskControl && (detailId !== null || broadcast.mode === 'single')) {
@@ -1986,6 +2023,7 @@
   // captionOf: the same keyword caption the broadcast shows while reading an article (뉴스 페이지 첫 화면 최신 기사 5줄, 민재 2026-12-21).
   window.GaemiGTPNewsWidget={mount,setItems,relatedStockName,loadRelatedRankingNames,showChatCaption,hideChatCaption,categoriesOf,
     captionOf: broadcastCaption,
+    ...(IS_BROADCAST_PAGE?{toggleHeaderBroadcast,stopBroadcastReading:stopBroadcast,isHeaderLiveActive,updateHeaderBroadcastUI}:{}),
     playEditorialShort, configureEditorial(control){if (IS_EDITORIAL) { deskControl=control;render(); }}};
   window.GaemiGTPNewsData?.registerReader?.(sharedNewsRows);
 }());
