@@ -20,5 +20,9 @@ for day in ("2026-12-23","2026-12-24"):
     a,b=dayrows["US"],dayrows["KR"]
     both=set(a)&set(b)
     report["summary"][day]={"US":len(a),"KR":len(b),"duplicate_ids":len(both),"unique":len(set(a)|set(b)),"US_only":len(set(a)-set(b)),"KR_only":len(set(b)-set(a)),"US_earliest":min((x["time"] for x in a.values()),default=None),"KR_earliest":min((x["time"] for x in b.values()),default=None),"overlap_titles":[a[i]["title"] for i in sorted(both)]}
-kr.private_upload(report,"private/broadcast-popular/reuters-us-kr-day-list-20261226.json")
 print("DAY_COMPARE="+json.dumps(report["summary"],ensure_ascii=False),flush=True)
+kr.private_upload({"summary":report["summary"],"collected_at":report["collected_at"]},"private/broadcast-popular/reuters-us-kr-day-list-20261226.json")
+for country,rows in report["lists"].items():
+    for day in ("2026-12-23","2026-12-24"):
+        subset=[{k:x[k] for k in ("id","title","time","permission")} for x in rows if x["time"].startswith(day)]
+        kr.private_upload({"country":country,"day":day,"items":subset},"private/broadcast-popular/reuters-"+country.lower()+"-"+day+"-list.json")
