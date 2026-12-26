@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/us_market_sentence_test_20261226.py","request_id":"market-sentence-test-20261226-nasdaq","timeout":900}
