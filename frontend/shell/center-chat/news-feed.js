@@ -35,6 +35,12 @@
   if (window.GaemiGTPPageMode === 'news') {
     // 뉴스 페이지 표시: Plugin 탭에서는 ▶ 플레이 버튼을 숨긴다(news-feed.css, 민재 2026-12-19).
     document.documentElement.classList.add('gaemi-news-page');
+    // The news input does not expose the shared analysis-mode chooser.
+    // Keep the hidden shared DOM IDs for legacy mode initialization and broadcast.
+    for (const id of ['bottomModeBtn','bottomModeMenu']) {
+      const control = document.getElementById(id);
+      if (control) { control.hidden = true; control.setAttribute('aria-hidden','true'); }
+    }
 
     // Home and news each have a decorative mascot; neither is a play control.
     // Keep all original header play and voice settings controls unchanged.
@@ -111,6 +117,12 @@
       (nav.closest('#mainHeroView') ? brand : fm).setAttribute('aria-current','page');
       nav.classList.add('is-fm-brand');
       nav.replaceChildren(brand, fm);
+      // Relocate the existing workspace player (not a new player).
+      const player = nav.closest('.gaemi-chat-top')?.querySelector('[data-chat-play]');
+      if (player) {
+        player.classList.add('fm-news-top-play');
+        nav.append(player);
+      }
     });
   }
 

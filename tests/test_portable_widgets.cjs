@@ -1617,7 +1617,7 @@ test('news page (/) shows the 개미 FM icon instead of the top tabs and it retu
     const navs = [...w.document.querySelectorAll('.gaemi-center-mode-nav')];
     assert.equal(navs.length, 2);
     for (const nav of navs) {
-      const visible=[...nav.querySelectorAll('button')].filter(b=>!b.hidden);
+      const visible=[...nav.querySelectorAll('button')].filter(b=>!b.hidden&&!b.hasAttribute('data-chat-play'));
       assert.equal(visible.length,url.endsWith('/')?2:1);
       if(url.endsWith('/')) {
         assert.equal(visible[0].getAttribute('aria-label'),'개미 FM 첫 화면');
@@ -2679,7 +2679,7 @@ test('US broadcast industry reuses eight market widgets, futures quotes/news, wi
   dom.window.close();
 });
 
-test('gaemi is in the news header and home composer; no extra news row; playback and voice settings stay in the header', () => {
+test('gaemi navigation and default news playback have no separate voice or bottom mode controls', () => {
   const html = readFileSync('frontend/index.html','utf8');
   const css = readFileSync('frontend/shell/center-chat/news-feed.css','utf8');
   for (const [url, isNews] of [['https://example.test/',true],['https://example.test/broadcast',false]]) {
@@ -2701,14 +2701,18 @@ test('gaemi is in the news header and home composer; no extra news row; playback
       assert.equal(idle.querySelectorAll('.fm-gaemi-eye').length,2);
       assert.equal(idle.getAttribute('aria-hidden'),'true');
       assert.equal(d.querySelector('#mainContent > .gaemi-chat-bottom .fm-gaemi-mascot'),null);
-      // Mount the real voice setting, asserting the dots stay in the header, never the composer.
+      // No selectable voice features; the original player stays next to FM.
       w.speechSynthesis={getVoices:()=>[],addEventListener(){},speak(){},cancel(){}};
       w.SpeechSynthesisUtterance=function(){};
       w.eval(readFileSync('frontend/js/reply-speech.js','utf8'));
       d.dispatchEvent(new w.Event('DOMContentLoaded'));
-      assert.ok(d.querySelector('.gaemi-chat-top [data-news-voice-picker]'));
-      assert.equal(d.querySelector('#mainHeroView [data-news-voice-picker]'),null);
-      assert.equal(player.nextElementSibling.getAttribute('data-news-voice-picker'),'');
+      assert.equal(d.querySelector('[data-news-voice-picker]'),null);
+      assert.equal(d.querySelector('.fm-voice-toggle'),null);
+      assert.equal(player.parentElement.classList.contains('gaemi-center-mode-nav'),true);
+      assert.equal(player.previousElementSibling.textContent,'FM');
+      assert.equal(player.classList.contains('fm-news-top-play'),true);
+      assert.equal(d.getElementById('bottomModeBtn').hidden,true);
+      assert.equal(d.getElementById('bottomModeMenu').hidden,true);
       let opened=0;
       w.GaemiGTPApp={getNewsArticlesForPlay:()=>[],showAllNews(){opened++;}};
       w.eval(readFileSync('frontend/js/news-play.js','utf8'));
@@ -2726,4 +2730,7 @@ test('gaemi is in the news header and home composer; no extra news row; playback
   assert.match(css,/\.fm-gaemi-float-body \{[^}]*width: 36px/);
   assert.match(css,/fmGaemiRoundBlink 5s steps\(1, end\) infinite/);
   assert.match(css,/fmGaemiBlink 5s/);
+  assert.match(css,/\.gaemi-news-page #bottomModeBtn, \.gaemi-news-page #bottomModeMenu \{ display: none !important; \}/);
+  assert.match(css,/\.fm-news-top-play \{[^}]*width: 32px !important;[^}]*height: 32px !important;[^}]*border-radius: 50% !important;/);
+  assert.doesNotMatch(readFileSync('frontend/js/reply-speech.js','utf8'),/mountVoicePicker|gaemiGTP_news_reader_voice_v1/);
 });

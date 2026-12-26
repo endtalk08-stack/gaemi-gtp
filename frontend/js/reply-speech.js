@@ -41,25 +41,6 @@
 
   function synth() { return window.speechSynthesis; }
 
-  // Device/browser voices only. Do not change Supertonic or send news to a new service.
-  const VOICE_PREF_KEY = 'gaemiGTP_news_reader_voice_v1';
-  const voiceKey = voice => String(voice.voiceURI || voice.name || '');
-  let selectedVoiceKey = '';
-  try { selectedVoiceKey=window.localStorage?.getItem(VOICE_PREF_KEY)||''; } catch (_) {}
-  function koreanVoices() {
-    try {
-      return [...(synth()?.getVoices?.()||[])].filter(v=>voiceKey(v)&&/^ko(?:[-_]|$)/i.test(v.lang||''));
-    } catch (_) { return []; }
-  }
-  function chosenVoice() {
-    if(window.GaemiGTPPageMode!=='news'||!selectedVoiceKey)return null;
-    return koreanVoices().find(v=>voiceKey(v)===selectedVoiceKey)||null;
-  }
-  function saveVoice(key) {
-    selectedVoiceKey=key;
-    try { window.localStorage?.setItem(VOICE_PREF_KEY,key); } catch (_) {}
-  }
-
   function isActive(job, utterance) {
     return current === job && (!utterance || job.utterance === utterance);
   }
@@ -131,8 +112,7 @@
       return;
     }
     const utterance = new SpeechSynthesisUtterance(job.chunks[job.index]);
-    utterance.lang = job.voice?.lang || 'ko-KR';
-    if(job.voice)utterance.voice=job.voice;
+    utterance.lang = 'ko-KR';
     utterance.rate = 1;
     job.utterance = utterance;
     job.issuedAt = Date.now();
@@ -185,7 +165,7 @@
     }
     const chunks = splitIntoChunks(text);
     if (!chunks.length) return false;
-    const job = {id: ++sequence, chunks, voice:chosenVoice(), index: 0, retries: 0, utterance: null,
+    const job = {id: ++sequence, chunks, index: 0, retries: 0, utterance: null,
       button, nextTimer: null, healthTimer: null, issuedAt: 0,
       onEnd: typeof options.onEnd === 'function' ? options.onEnd : null};
     current = job;
@@ -198,58 +178,6 @@
   }
 
 
-  function mountVoicePicker() {
-    if(window.GaemiGTPPageMode!=='news'||!('speechSynthesis' in window))return;
-    // Always anchor the voice setting beside the original header player.
-    const play=document.querySelector('.gaemi-chat-top [data-chat-play]')||document.querySelector('[data-chat-play]');
-    if(!play||document.querySelector('[data-news-voice-picker]'))return;
-    const wrap=document.createElement('div');
-    wrap.className='fm-voice-picker';
-    wrap.setAttribute('data-news-voice-picker','');
-    wrap.innerHTML='<button type="button" class="icon-hit fm-voice-toggle" aria-label="뉴스 읽기 설정" title="뉴스 읽기 설정" aria-expanded="false" aria-controls="fmVoicePanel"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button><div id="fmVoicePanel" class="fm-voice-panel" hidden><label for="fmVoiceSelect">뉴스 읽기 음성</label><select id="fmVoiceSelect" aria-label="뉴스 읽기 음성"></select><button type="button" class="fm-voice-preview">미리 듣기</button><p class="fm-voice-message" role="status" hidden></p></div>';
-    play.after(wrap);
-    const toggle=wrap.querySelector('.fm-voice-toggle');
-    const panel=wrap.querySelector('.fm-voice-panel');
-    const select=wrap.querySelector('select');
-    const preview=wrap.querySelector('.fm-voice-preview');
-    const message=wrap.querySelector('.fm-voice-message');
-    let previewing=false;
-    function setMessage(text) { message.textContent=text;message.hidden=!text; }
-    function refreshVoices() {
-      const voices=koreanVoices(),available=new Set();
-      select.replaceChildren();
-      const add=(value,label)=>{const o=document.createElement('option');o.value=value;o.textContent=label;select.appendChild(o);};
-      add('','기본 한국어 음성');
-      for(const voice of voices){
-        const key=voiceKey(voice);if(available.has(key))continue;
-        available.add(key);
-        add(key,voice.name||key);
-      }
-      select.value=available.has(selectedVoiceKey)?selectedVoiceKey:'';
-      if(!previewing)setMessage(!voices.length?'한국어 추가 음성이 아직 없거나 불러오는 중이야.':selectedVoiceKey&&!available.has(selectedVoiceKey)?'저장된 음성을 사용할 수 없어 기본 음성으로 읽어.':'');
-    }
-    function setOpen(open) {
-      panel.hidden=!open;
-      toggle.setAttribute('aria-expanded',String(open));
-      if(open)refreshVoices();
-    }
-    toggle.addEventListener('click',()=>setOpen(panel.hidden));
-    select.addEventListener('change',()=>{saveVoice(select.value);setMessage('');});
-    preview.addEventListener('click',()=>{
-      if(previewing){stop();return;}
-      window.GaemiGTPNewsPlay?.stop?.();
-      previewing=true;preview.textContent='미리 듣기 정지';setMessage('');
-      const reset=reason=>{previewing=false;preview.textContent='미리 듣기';if(reason==='error')setMessage('이 음성을 재생하지 못했어. 다른 음성을 선택해 줘.');};
-      if(!speak('안녕하세요. 지금 들어보고 있는 뉴스 음성입니다. 오늘의 시장 흐름과 주요 뉴스를 전해 드립니다.',{onEnd:reset}))reset('error');
-    });
-    document.addEventListener('click',e=>{if(!panel.hidden&&!wrap.contains(e.target))setOpen(false);});
-    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){setOpen(false);toggle.focus();}});
-    synth()?.addEventListener?.('voiceschanged',refreshVoices);
-    refreshVoices();
-  }
-
   window.addEventListener('pagehide', stop);
   window.GaemiGTPReplySpeech = Object.freeze({toggle, speak, stop, splitIntoChunks});
-  if(document.readyState==='loading')document.addEventListener?.('DOMContentLoaded',mountVoicePicker,{once:true});
-  else mountVoicePicker();
 }());

@@ -183,6 +183,20 @@
 }
 
 .gaemi-news-page .gaemi-center-mode-nav.is-fm-brand > button:not([aria-current="page"]):hover { background: transparent; }
+/* News-only controls: no analysis mode picker; reuse the player right of FM. */
+.gaemi-news-page #bottomModeBtn, .gaemi-news-page #bottomModeMenu { display: none !important; }
+.gaemi-news-page #bottomStockInput { padding-right: 56px; }
+.gaemi-news-page .gaemi-center-mode-nav.is-fm-brand > button.fm-news-top-play {
+  position: absolute; left: calc(100% + 8px); top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center; box-sizing: border-box;
+  width: 32px !important; min-width: 32px !important;
+  height: 32px !important; min-height: 32px !important;
+  padding: 0; border: 1px solid var(--gtp-muted); border-radius: 50% !important;
+  background: transparent; color: var(--gtp-text);
+}
+.gaemi-news-page .gaemi-center-mode-nav.is-fm-brand > button.fm-news-top-play[aria-pressed="true"] { background: var(--gtp-surface-3); }
+.gaemi-news-page .fm-news-top-play [data-chat-play-icon="play"] { transform: translateX(1px); }
+
 
 /* 뉴스 페이지(/) 오른쪽 패널 머리줄: ··· 메뉴와 최대화 단추는 뺀다(민재 2026-12-19, 오른쪽은 나중에 채팅 자리). 닫기(×)는 그대로. 방송 페이지는 그대로. */
 .gaemi-news-page #rightPanel .right-panel-workspace-menu-wrap,
@@ -260,14 +274,6 @@
 }
 
 /* News-mode browser voice selector; one small control beside Play. */
-.gaemi-news-page .fm-voice-picker { display:flex; align-items:center; }
-.gaemi-news-page .fm-voice-toggle { display:grid; place-items:center; width:30px; height:32px; padding:0; border:0; border-radius:50%; background:transparent; color:var(--gtp-muted); cursor:pointer; }
-.gaemi-news-page .fm-voice-toggle:hover, .gaemi-news-page .fm-voice-toggle[aria-expanded="true"] { background:var(--gtp-surface-3); color:var(--gtp-text); }
-.gaemi-news-page .fm-voice-panel { position:absolute; top:calc(100% + 5px); right:12px; width:270px; max-width:calc(100vw - 24px); padding:14px; border-radius:10px; z-index:90; display:grid; gap:10px; background:var(--gtp-surface-2); color:var(--gtp-text); box-shadow:0 3px 16px #0003; font-size:16px; }
-.gaemi-news-page .fm-voice-panel[hidden] { display:none; }
-.gaemi-news-page .fm-voice-panel select, .gaemi-news-page .fm-voice-preview { width:100%; padding:8px; background:var(--gtp-surface-3); color:var(--gtp-text); border:0; border-radius:6px; font:inherit; }
-.gaemi-news-page .fm-voice-preview { cursor:pointer; }
-.gaemi-news-page .fm-voice-message { margin:0; color:var(--gtp-muted); font-size:14px; }
 
 /* Decorative home gaemi remains perched on the composer. */
 .gaemi-news-page .fm-gaemi-mascot {
