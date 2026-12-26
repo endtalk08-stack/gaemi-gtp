@@ -12,6 +12,7 @@ const number = value => (typeof value === 'number' && Number.isFinite(value) ? v
 const MARKET_SUBJECT = {
   kospi: /코스피(?:\s*지수)?/i,
   kosdaq: /코스닥(?:\s*지수)?/i,
+  usclose: /뉴욕\s?증시/i,
   nasdaq: /나스닥(?:\s*(?:100|종합))?(?:\s*지수)?/i,
   sp500: /(?:S\s*&\s*P\s*500|스탠더드앤드푸어스\s*500)(?:\s*지수)?/i,
   dow: /다우(?:\s*존스)?(?:\s*산업평균)?(?:\s*지수)?/i,
@@ -39,9 +40,10 @@ function cleanItem(raw) {
   if (!raw || typeof raw !== 'object' || raw.status !== 'ok' || !ASSET.test(String(raw.asset || ''))) return null;
   const keywords = Array.isArray(raw.keywords)
     ? raw.keywords.filter(k => typeof k === 'string').map(k => k.trim().replace(/^#+/, '').trim()).filter(Boolean).slice(0, 3) : [];
-  const lines = Array.isArray(raw.lines) ? raw.lines.map(line => text(line, 220)).filter(Boolean) : [];
+  const combined = raw.asset === 'usclose';
+  const lines = Array.isArray(raw.lines) ? raw.lines.map(line => text(line, combined ? 2800 : 220)).filter(Boolean) : [];
   const market = Object.hasOwn(MARKET_SUBJECT, raw.asset);
-  if (lines.length < 1 || lines.length > 3) return null;
+  if (lines.length < 1 || (combined ? lines.join('').length > 3000 : lines.length > 3)) return null;
   const savedHeadline = typeof raw.headline === 'string' ? raw.headline.trim() : '';
   const completed = keywords.length === 1 && savedHeadline === keywords[0];
   const headline = market && !completed ? marketLabel(raw.asset, lines) : savedHeadline;
@@ -51,14 +53,16 @@ function cleanItem(raw) {
     asset: raw.asset, name: text(raw.name, 40) || raw.asset, status: 'ok',
     change_pct: number(raw.change_pct), change: number(raw.change),
     unit: raw.unit === '%p' ? '%p' : '%',
+    ...(combined ? { related_assets: ['nasdaq','sp500','dow'], session_date: text(raw.session_date,10) } : {}),
     keywords: market ? (headline ? [headline] : []) : keywords, lines, generated_at: text(raw.generated_at, 40)
   };
 }
 
 function snapshotRows(data, isKr) {
   if (data?.ok !== true || !Array.isArray(data.items)) throw new Error('invalid_snapshot');
-  return data.items.map(cleanItem).filter(row => row && KR_ASSETS.has(row.asset) === isKr
+  const rows = data.items.map(cleanItem).filter(row => row && KR_ASSETS.has(row.asset) === isKr
     && Date.parse(row.generated_at) >= Date.now() - 86400000);
+  return rows.some(row => row.asset === 'usclose') ? rows.filter(row => !['nasdaq','sp500','dow'].includes(row.asset)) : rows;
 }
 
 export async function marketFeed({ env, request }, original = false, withKorea = false) {

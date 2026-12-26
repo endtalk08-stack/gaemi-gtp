@@ -99,3 +99,13 @@ test('domestic opt-in adds fresh index articles without overwriting the US feed'
   kr = [];
   assert.deepEqual((await (await onRequestGet(context)).json()).items.map(row => row.asset), ['nasdaq']);
 });
+
+test('combined New York close is one article and retains long body and linked indexes', async () => {
+  const date=new Date().toISOString(), keyword='미중 무역 휴전 연장으로 상승';
+  const body=['뉴욕증시에서 24일 세 지수가 상승했다.', ...Array.from({length:5},(_,i)=>'구체적인 원문 근거에 따른 시황 분석 문장이다. '.repeat(8)+i+'다.')];
+  const base={status:'ok',keywords:[keyword],headline:keyword,lines:body,generated_at:date};
+  const data=await (await onRequestGet({env:env({ok:true,items:[{...base,asset:'usclose',name:'뉴욕증시',session_date:'2026-12-24'}, {...base,asset:'nasdaq',lines:['나스닥이 올랐다.']} ]})})).json();
+  assert.equal(data.items.length,1);
+  assert.deepEqual(data.items[0].related_assets,['nasdaq','sp500','dow']);
+  assert.deepEqual(data.items[0].lines,body);
+});

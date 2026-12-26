@@ -78,6 +78,9 @@ ASSETS = {
 }
 
 DEFAULT_ASSETS = ("nasdaq", "sp500", "dow", "sox", "btc", "us10y", "dxy", "gold", "wti", "usdkrw")   # all 10 existing market-widget assets
+US_CLOSE_INDEXES = ("nasdaq", "sp500", "dow")
+US_CLOSE_ASSET = "usclose"
+US_CLOSE_NAME = "뉴욕증시"
 
 
 # ------------------------------------------------------------------ quotes --
@@ -230,6 +233,10 @@ def collect_asset(asset_id, *, search=None, read_stored=read_stored_market_news,
 
 def collect(asset_ids=DEFAULT_ASSETS, *, collect_one=collect_asset, sleeper=time.sleep):
     counts = {"ok": 0, "empty": 0, "failed": 0}
+    # The combined close reads the broad Nasdaq/news-wrap source once; retain
+    # explicit single-asset collection for diagnostics.
+    if set(US_CLOSE_INDEXES).issubset(asset_ids):
+        asset_ids = [a for a in asset_ids if a not in ("sp500", "dow")]
     for index, asset_id in enumerate(asset_ids):
         if index:
             sleeper(COLLECT_PACE_SECONDS)
@@ -330,14 +337,14 @@ def build_user_message(asset_id, quotes, headlines):
     return "\n".join(lines)
 
 
-def call_groq(user_message, *, api_key=None, opener=urllib.request.urlopen):
+def call_groq(user_message, *, api_key=None, opener=urllib.request.urlopen, system_prompt=None, json_object=False):
     api_key = api_key or os.environ.get("GROQ_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("groq_key_missing")
     payload = {
         "model": MODEL, "temperature": 0.2, "max_completion_tokens": 1500, "reasoning_effort": "low",
-        "response_format": {"type": "json_schema", "json_schema": RESPONSE_SCHEMA},
-        "messages": [{"role": "system", "content": SYSTEM_PROMPT},
+        "response_format": {"type": "json_object"} if json_object else {"type": "json_schema", "json_schema": RESPONSE_SCHEMA},
+        "messages": [{"role": "system", "content": system_prompt or SYSTEM_PROMPT},
                      {"role": "user", "content": user_message}],
     }
     request = urllib.request.Request(
@@ -459,6 +466,86 @@ def analyze(asset_id, *, now, quotes, groq=call_groq, fetch=None, reader=None):
             "source_ids": result.get("source_ids")}
 
 
+# One close article per session; do not duplicate it for the three indexes.
+US_CLOSE_PROMPT = """미국 뉴욕증시 마감 원인을 한국어 뉴스 기사체로 분석하세요. 제공된 마감일, 지수별 실제 상승·하락 방향과 기사만 근거로 작성하세요. 자료의 발행일과 마감 거래일을 혼동하지 마세요. 직접적인 원인이 없다면 세 필드를 빈 배열로 반환하세요.
+keywords: 시장명은 빼고 직접 원인과 실제 상승/하락/혼조 방향을 담은 하나의 문구.
+lines: 직접 원인부터 설명하고 관련 사실·수치·배경을 기사에 근거해 충분히 설명하세요. 문장 수는 정하지 않습니다. 완전한 기사체 문장으로 작성하세요. 이미 제공될 지수별 방향이나 마감일을 다시 나열하거나 같은 원인을 반복하지 마세요. 주간·연간 수치를 당일 움직임으로 설명하거나 근거 없는 영향·전망을 만들지 마세요. 본문에는 출처 번호를 쓰지 마세요.
+source_ids: 실제 원인 설명에 사용한 기사 번호를 반드시 포함하세요.
+정확한 JSON 형태: {"keywords":["원인으로 상승"],"lines":["직접 원인을 설명한 기사체 문장이다."],"source_ids":[1]}."""
+
+def close_session(quote):
+    try:
+        stamp = float(quote.get("at"))
+        if stamp > 10_000_000_000:
+            stamp /= 1000
+        return dt.datetime.fromtimestamp(stamp, ZoneInfo("America/New_York")).date()
+    except (AttributeError, TypeError, ValueError, OSError, OverflowError):
+        return None
+
+def usclose_sources(now, fetch=read_stored_market_news, reader=None):
+    rows, _ = select_naver("nasdaq", fetch("nasdaq"), now)
+    # Avoid individual stock stories, outlooks, and articles not covering the broad market close.
+    broad = re.compile(r"뉴욕\s?증시|미국\s?증시|미\s?증시|월가|3대\s?지수", re.I)
+    skip = re.compile(r"목표주가|고점\s*대비|전망|내년|다음\s*주|주간|연간")
+    rows = [r for r in rows if now - dt.timedelta(days=1) <= r["_published"] <= now + dt.timedelta(minutes=5)
+            and broad.search(r["title"]) and not skip.search(r["title"])][:3]
+    if reader is None:
+        from backend.services.news_detail import read_selected_article_details as reader
+    try:
+        details = reader([{"title": r["title"], "url": r["url"]} for r in rows], limit=len(rows), with_sources=True, skip_links=True)
+        for row, detail in zip(rows, details or []):
+            body = str((detail or {}).get("text") or "").strip() if isinstance(detail, dict) else ""
+            if len(body) >= 300: row["body"] = body[:BODY_CHARS]
+    except Exception as exc:
+        print("[market-ai] usclose_body_error=" + type(exc).__name__, flush=True)
+    return rows
+
+def analyze_usclose(*, now, quotes, groq=None, fetch=read_stored_market_news, reader=None):
+    out = {"asset": US_CLOSE_ASSET, "name": US_CLOSE_NAME, "quote": {}}
+    if any(not quotes.get(a) for a in US_CLOSE_INDEXES):
+        return {**out, "status": "no_quote"}
+    days = {close_session(quotes[a]) for a in US_CLOSE_INDEXES}
+    if None in days or len(days) != 1:
+        return {**out, "status": "different_sessions"}
+    day = next(iter(days))
+    if not dt.timedelta() <= now.astimezone(ZoneInfo("America/New_York")).date() - day <= dt.timedelta(days=3):
+        return {**out, "status": "stale_quote"}
+    dirs = [direction(a, quotes[a]) for a in US_CLOSE_INDEXES]
+    names = ["나스닥", "S&P500", "다우"]
+    if len(set(dirs))==1:
+        prefix = f"뉴욕증시에서 {day.month}월 {day.day}일(현지시간) 나스닥·S&P500·다우가 동반 {dirs[0]} 마감했다."
+        movement = dirs[0]
+    else:
+        prefix = f"뉴욕증시에서 {day.month}월 {day.day}일(현지시간) " + ", ".join(f"{name}은 {d}" for name,d in zip(names,dirs)) + " 마감했다."
+        movement = "혼조"
+    heads = usclose_sources(now, fetch, reader)
+    out["headlines"] = [{"title":r["title"], "url":r["url"], "source":r["source"], "body":bool(r.get("body")), "published_at":r["_published"].isoformat()} for r in heads]
+    if not heads:
+        return {**out, "status": "no_news"}
+    if not any(len(r.get("body") or r.get("description") or "") >= 80 for r in heads):
+        return {**out, "status": "no_body"}
+    msg = f"대상: 뉴욕증시 마감\n실제 거래일: {day.isoformat()} (미국 현지)\n" + "\n".join(f"{n}: {d}" for n,d in zip(names,dirs)) + f"\n전체: {movement}\n기사:\n"
+    msg += "\n".join(f"[{i}] ({r['_published'].astimezone(KST).strftime('%m-%d %H:%M')}) {r['title']} / {(r.get('body') or r.get('description') or '')[:BODY_CHARS]}" for i,r in enumerate(heads,1))
+    call = groq or (lambda message: call_groq(message,system_prompt=US_CLOSE_PROMPT,json_object=True))
+    result,tokens = call(msg)
+    if not isinstance(result,dict):
+        return {**out,"status":"invalid","tokens":tokens}
+    tags, lines, ids = result.get("keywords"),result.get("lines"),result.get("source_ids")
+    if tags == []:
+        return {**out,"status":"no_reason","tokens":tokens}
+    if not isinstance(tags,list) or len(tags)!=1 or not isinstance(tags[0],str) or not 0<len(tags[0].strip())<=100 or movement not in tags[0]:
+        return {**out,"status":"invalid_keyword","tokens":tokens}
+    if not isinstance(ids,list) or not ids or any(type(i) is not int or not 1<=i<=len(heads) for i in ids):
+        return {**out,"status":"invalid_sources","tokens":tokens}
+    if not isinstance(lines,list) or not lines or not polite(result) or any(not l.strip() for l in lines):
+        return {**out,"status":"invalid_lines","tokens":tokens}
+    clean = [l.strip() for l in lines]
+    if sum(map(len, clean))>2800:
+        return {**out,"status":"too_long","tokens":tokens}
+    return {**out,"status":"ok","tokens":tokens,"keywords":[tags[0].strip()],"lines":[prefix,*clean],
+            "source_ids":ids,"session_date":day.isoformat(),"related_assets":list(US_CLOSE_INDEXES)}
+
+
 MARKET_KEY = "news/ai/us/MARKET.json"
 
 
@@ -470,7 +557,8 @@ def site_item(result, generated_at):
     label = result["keywords"][0]
     return {"asset": result["asset"], "name": result["name"], "status": "ok",
             "change_pct": quote.get("change_pct"), "change": quote.get("change"),
-            "unit": ASSETS[result["asset"]].get("unit") or "%",
+            "unit": ASSETS.get(result["asset"], {}).get("unit") or "%",
+            **({"related_assets":result["related_assets"],"session_date":result["session_date"]} if result["asset"]==US_CLOSE_ASSET else {}),
             "keywords": [label] if label else [],
             "lines": result["lines"],
             **({"headline": label} if label else {}),
@@ -482,6 +570,8 @@ def run(asset_ids, *, now=None, output=DRY_OUTPUT, sleeper=time.sleep, publish=F
         clock=lambda: dt.datetime.now(dt.timezone.utc)):
     now = now or dt.datetime.now(dt.timezone.utc)
     quotes = fetch_quotes(asset_ids)
+    if set(US_CLOSE_INDEXES).issubset(asset_ids):
+        asset_ids = [US_CLOSE_ASSET if a=="nasdaq" else a for a in asset_ids if a not in ("sp500","dow")]
     results = []
     if publish and upload is None:
         from backend.us_news_shared import upload_json as upload
@@ -490,7 +580,7 @@ def run(asset_ids, *, now=None, output=DRY_OUTPUT, sleeper=time.sleep, publish=F
         if index:
             sleeper(PACE_SECONDS)
         try:
-            result = analyze(asset_id, now=now, quotes=quotes)
+            result = analyze_usclose(now=now, quotes=quotes) if asset_id==US_CLOSE_ASSET else analyze(asset_id, now=now, quotes=quotes)
         except Exception as exc:
             result = {"asset": asset_id, "status": "error", "error": type(exc).__name__ + ": " + str(exc)[:200]}
         print("[market-ai] %s status=%s" % (asset_id, result.get("status")), flush=True)

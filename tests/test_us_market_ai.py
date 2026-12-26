@@ -282,3 +282,26 @@ class MarketAiTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class CombinedUsCloseTest(unittest.TestCase):
+    def test_grouped_close_one_call_and_verified_date(self):
+        stamp=dt.datetime(2026,12,24,18,tzinfo=dt.timezone.utc)
+        now=dt.datetime(2026,12,25,0,tzinfo=dt.timezone.utc)
+        quotes={a:{"at":stamp.timestamp(),"price":100,"change_pct":1,"change":1} for a in m.US_CLOSE_INDEXES}
+        articles=[{"title":"뉴욕증시 상승 마감","url":"https://a/close","description":"직접 원인에 대한 구체적인 보도."*10,"published_at":now.isoformat()}]
+        calls=[]
+        def groq(msg):
+            calls.append(msg)
+            return {"keywords":["무역 휴전 연장으로 상승"],"lines":["무역 휴전 연장에 매수세가 유입됐다.","원문이 전한 사실이다."],"source_ids":[1]},100
+        out=m.analyze_usclose(now=now,quotes=quotes,groq=groq,fetch=lambda _:articles,reader=lambda *a,**k:[])
+        self.assertEqual(out["status"],"ok")
+        self.assertEqual(len(calls),1)
+        self.assertIn("2026-12-24",calls[0])
+        self.assertIn("12월 24일",out["lines"][0])
+        self.assertEqual(m.site_item(out,now.isoformat())["related_assets"],list(m.US_CLOSE_INDEXES))
+        bad=m.analyze_usclose(now=now,quotes=quotes,groq=lambda _:({"keywords":["무역 휴전 연장으로 상승"],"lines":["상승했다."]},1),fetch=lambda _:articles,reader=lambda *a,**k:[])
+        self.assertEqual(bad["status"],"invalid_sources")
+    def test_collect_combined_indexes_without_duplicates(self):
+        called=[]
+        m.collect(list(m.US_CLOSE_INDEXES)+["gold"],collect_one=lambda a:called.append(a) or 1,sleeper=lambda _:None)
+        self.assertEqual(called,["nasdaq","gold"])
