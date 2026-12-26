@@ -109,3 +109,16 @@ test('combined New York close is one article and retains long body and linked in
   assert.deepEqual(data.items[0].related_assets,['nasdaq','sp500','dow']);
   assert.deepEqual(data.items[0].lines,body);
 });
+
+test('combined Korean close is one article with both index links and all lines', async () => {
+  const keyword='기관 매수와 매도로 혼조', date=new Date().toISOString();
+  const lines=['코스피가 상승했다.','기관의 매수세가 이어졌다.','코스닥은 하락했다.','기관 매도가 이어졌다.'];
+  const row={asset:'krclose',name:'국내증시',status:'ok',keywords:[keyword],headline:keyword,lines,session_date:'2026-12-24',generated_at:date};
+  const binding={DATA_R2:{get:async key=>key==='news/ai/us/KRMARKET.json'?{json:async()=>({ok:true,items:[row,{...row,asset:'kospi'},{...row,asset:'kosdaq'}]})}:null}};
+  const context={env:binding,request:new Request('https://gaemigtp.example/news/ai/us/market?include=kr')};
+  const result=await (await onRequestGet(context)).json();
+  assert.equal(result.items.length,1);
+  assert.deepEqual(result.items[0].related_assets,['kospi','kosdaq']);
+  assert.deepEqual(result.items[0].lines,lines);
+  assert.equal(result.items[0].headline,keyword);
+});

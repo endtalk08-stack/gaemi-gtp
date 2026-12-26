@@ -3,7 +3,7 @@ import { applyMarketEditorial, readPublicDesk } from '../../../_lib/editorial-st
 // the DigitalOcean job (backend/us_market_ai.py --publish). Read-only.
 const OBJECT_KEY = 'news/ai/us/MARKET.json';
 const KR_OBJECT_KEY = 'news/ai/us/KRMARKET.json';
-const KR_ASSETS = new Set(['kospi', 'kosdaq']);
+const KR_ASSETS = new Set(['kospi', 'kosdaq', 'krclose']);
 const ASSET = /^[a-z0-9]{2,12}$/;
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 const number = value => (typeof value === 'number' && Number.isFinite(value) ? value : null);
@@ -13,6 +13,7 @@ const MARKET_SUBJECT = {
   kospi: /코스피(?:\s*지수)?/i,
   kosdaq: /코스닥(?:\s*지수)?/i,
   usclose: /뉴욕\s?증시/i,
+  krclose: /국내\s?증시/i,
   nasdaq: /나스닥(?:\s*(?:100|종합))?(?:\s*지수)?/i,
   sp500: /(?:S\s*&\s*P\s*500|스탠더드앤드푸어스\s*500)(?:\s*지수)?/i,
   dow: /다우(?:\s*존스)?(?:\s*산업평균)?(?:\s*지수)?/i,
@@ -40,7 +41,7 @@ function cleanItem(raw) {
   if (!raw || typeof raw !== 'object' || raw.status !== 'ok' || !ASSET.test(String(raw.asset || ''))) return null;
   const keywords = Array.isArray(raw.keywords)
     ? raw.keywords.filter(k => typeof k === 'string').map(k => k.trim().replace(/^#+/, '').trim()).filter(Boolean).slice(0, 3) : [];
-  const combined = raw.asset === 'usclose';
+  const combined = raw.asset === 'usclose' || raw.asset === 'krclose';
   const free = combined || raw.article_format === 'market_free_summary';
   const lines = Array.isArray(raw.lines) ? raw.lines.map(line => text(line, free ? 6000 : 220)).filter(Boolean) : [];
   const market = Object.hasOwn(MARKET_SUBJECT, raw.asset);
@@ -55,7 +56,7 @@ function cleanItem(raw) {
     change_pct: number(raw.change_pct), change: number(raw.change),
     unit: raw.unit === '%p' ? '%p' : '%',
     ...(free ? { article_format:'market_free_summary' } : {}),
-    ...(combined ? { related_assets: ['nasdaq','sp500','dow'], session_date: text(raw.session_date,10) } : {}),
+    ...(combined ? { related_assets: raw.asset === 'krclose' ? ['kospi','kosdaq'] : ['nasdaq','sp500','dow'], session_date: text(raw.session_date,10) } : {}),
     keywords: market ? (headline ? [headline] : []) : keywords, lines, generated_at: text(raw.generated_at, 40)
   };
 }
@@ -64,6 +65,7 @@ function snapshotRows(data, isKr) {
   if (data?.ok !== true || !Array.isArray(data.items)) throw new Error('invalid_snapshot');
   const rows = data.items.map(cleanItem).filter(row => row && KR_ASSETS.has(row.asset) === isKr
     && Date.parse(row.generated_at) >= Date.now() - 86400000);
+  if (isKr && rows.some(row => row.asset === 'krclose')) return rows.filter(row => !['kospi','kosdaq'].includes(row.asset));
   return rows.some(row => row.asset === 'usclose') ? rows.filter(row => !['nasdaq','sp500','dow'].includes(row.asset)) : rows;
 }
 
