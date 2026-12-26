@@ -21,20 +21,34 @@
     // 뉴스 페이지 표시: Plugin 탭에서는 ▶ 플레이 버튼을 숨긴다(news-feed.css, 민재 2026-12-19).
     document.documentElement.classList.add('gaemi-news-page');
 
-    // Decorative gaemi is not a playback control; keep the original news reader button.
-    const makeGaemi = function (placement) {
-      const mascot = document.createElement('span');
-      mascot.className = 'fm-gaemi-mascot fm-gaemi-mascot--' + placement;
-      mascot.setAttribute('aria-hidden', 'true');
-      mascot.innerHTML = '<svg class="fm-gaemi-drawing" viewBox="0 0 580 440" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><path d="M58 105 L140 18 L204 151 M376 151 L442 18 L523 103"/><path d="M112 348 A181 181 0 1 1 468 348"/><path d="M9 397 H85 M187 397 H393 M495 397 H571"/><ellipse cx="136" cy="387" rx="45" ry="42"/><ellipse cx="444" cy="387" rx="45" ry="42"/></g><g fill="currentColor"><circle class="fm-gaemi-eye" cx="212" cy="326" r="17"/><circle class="fm-gaemi-eye" cx="368" cy="326" r="17"/></g></svg>';
+    // The peeking gaemi is the idle play control. While the shared reader runs,
+    // its aria-pressed state swaps it for the user's round floating gaemi.
+    const makeGaemi = function (placement, active) {
+      const mascot = document.createElement('button');
+      mascot.type = 'button';
+      mascot.className = active ? 'fm-gaemi-active fm-gaemi-active--' + placement : 'fm-gaemi-mascot fm-gaemi-mascot--' + placement;
+      mascot.setAttribute('data-chat-play', '');
+      mascot.setAttribute('aria-pressed', 'false');
+      mascot.setAttribute('aria-label', active ? 'gaemi 뉴스 듣기 멈추기' : 'gaemi 뉴스 듣기');
+      mascot.title = active ? '뉴스 듣기 멈추기' : '뉴스 듣기';
+      mascot.innerHTML = active ? '<img src="assets/gaemi-playing.png?v=20261226" class="fm-gaemi-playing-picture" alt="" draggable="false">' : '<svg class="fm-gaemi-drawing" viewBox="0 0 580 440" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><path d="M58 105 L140 18 L204 151 M376 151 L442 18 L523 103"/><path d="M112 348 A181 181 0 1 1 468 348"/><path d="M9 397 H85 M187 397 H393 M495 397 H571"/><ellipse cx="136" cy="387" rx="45" ry="42"/><ellipse cx="444" cy="387" rx="45" ry="42"/></g><g fill="currentColor"><circle class="fm-gaemi-eye" cx="212" cy="326" r="17"/><circle class="fm-gaemi-eye" cx="368" cy="326" r="17"/></g></svg>';
       return mascot;
     };
-    // Both mascots perch on the top edge of the existing input. Mount outside
-    // the home form itself, whose rounded overflow clips its contents.
-    const homeSearch = document.querySelector('#mainHeroView .gaemi-home-search');
-    if (homeSearch) homeSearch.prepend(makeGaemi('home'));
+    const hero = document.getElementById('mainHeroView');
+    const homeSearch = hero?.querySelector('.gaemi-home-search');
+    if (homeSearch) {
+      homeSearch.prepend(makeGaemi('home', false));
+      hero.append(makeGaemi('home', true));
+    }
     const bottomComposer = document.querySelector('#mainContent > .gaemi-chat-bottom > div');
-    if (bottomComposer) bottomComposer.prepend(makeGaemi('list'));
+    if (bottomComposer) bottomComposer.prepend(makeGaemi('list', false));
+    const chatArea = document.getElementById('chatArea');
+    if (chatArea) {
+      const playingRow = document.createElement('div');
+      playingRow.className = 'fm-gaemi-playing-row';
+      playingRow.append(makeGaemi('list', true));
+      chatArea.before(playingRow);
+    }
 
     // 검색창 아래 바로가기 중 뉴스·실시간·프로젝트는 뺀다(민재 2026-12-19). 플러그인·관심종목은 그대로.
     // 뉴스는 상단 News 탭이 같은 화면을 연다.
