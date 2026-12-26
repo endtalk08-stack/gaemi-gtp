@@ -87,21 +87,29 @@
 /* 뉴스 페이지(/) 첫 화면: 검색창 아래 추천 질문 3줄은 안 보이게(민재 2026-12-19). 방송 페이지는 그대로. */
 .gaemi-news-page .gaemi-home-prompts { display: none !important; }
 
-/* 뉴스 첫 화면: 헤더 아래부터 검색 입력창 위까지의 빈 공간 정중앙에 문구를 배치한다. 입력창과 방송 화면은 그대로. */
+/* News home: center the composer itself, with its heading and peeking gaemi at the upper corners. */
 .gaemi-news-page #mainHeroView .gaemi-home-center {
-  flex: 1 1 auto;
-  min-height: 0;
-  margin: 0 auto;
-  padding-bottom: 0;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: 0;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  padding: 0;
+  display: block;
 }
-.gaemi-news-page #mainHeroView .gaemi-home-heading { grid-row: 1; align-self: center; margin: 0; }
-.gaemi-news-page #mainHeroView .gaemi-home-search { grid-row: 2; align-self: end; }
-/* 낮은 창이나 모바일 키보드 표시 시 문구와 입력창이 겹치지 않게. */
+.gaemi-news-page #mainHeroView .gaemi-home-heading {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 16px;
+  right: 100px;
+  margin: 0;
+  text-align: left;
+}
+.gaemi-news-page #mainHeroView .gaemi-home-search { width: 100%; }
+.gaemi-news-page #mainHeroView .gaemi-center-mode-nav[hidden] { display: none !important; }
+/* Keep enough room above the form when the viewport is short, e.g. mobile keyboard. */
 @media (max-height: 540px) {
-  .gaemi-news-page #mainHeroView .gaemi-home-center { gap: 12px; }
+  .gaemi-news-page #mainHeroView .gaemi-home-center { top: max(50%, calc(var(--gtp-header-height) + 105px)); }
 }
 
 
@@ -126,13 +134,10 @@
   border: 0; border-radius: 9999px; background: transparent; color: var(--gtp-text); font-family: inherit; line-height: 1; cursor: pointer;
 }
 .gaemi-news-page .gaemi-center-mode-nav.is-fm-brand > button.gaemi-center-brand { width: 46px; min-width: 46px; }
-.gaemi-news-page .gaemi-center-mode-nav.is-fm-brand > button.fm-gaemi-wordmark { width: 44px; min-width: 44px; font-size: 16px; font-weight: 700; letter-spacing: .12em; white-space: nowrap; }
 .gaemi-news-page .gaemi-center-mode-nav.is-fm-brand > button[aria-current="page"] { background: transparent !important; box-shadow: none; color: var(--gtp-text); }
 .gaemi-news-page .gaemi-center-mode-nav.is-fm-brand > button:focus-visible { outline: 2px solid var(--gtp-muted); outline-offset: -2px; }
 @media (max-width: 340px) {
-  .gaemi-news-page .gaemi-app-header .gaemi-center-mode-nav.is-fm-brand { left: calc(50% - 12px) !important; }
   .gaemi-news-page .gaemi-center-mode-nav.is-fm-brand > button.gaemi-center-brand { width: 42px; min-width: 42px; }
-  .gaemi-news-page .gaemi-center-mode-nav.is-fm-brand > button.fm-gaemi-wordmark { width: 36px; min-width: 36px; }
 }
 .gaemi-news-page .fm-gaemi-float-body {
   position: relative;
@@ -286,14 +291,15 @@
 
 /* News-mode browser voice selector; one small control beside Play. */
 
-/* Decorative home gaemi remains perched on the composer. */
+/* Decorative home gaemi remains perched on the composer's right edge. */
 .gaemi-news-page .fm-gaemi-mascot {
   --fm-gaemi-width: 72px;
   position: absolute;
-  left: 50%;
+  left: auto;
+  right: 24px;
   top: 0;
   z-index: 3;
-  transform: translate(-50%, -90%);
+  transform: translateY(-90%);
   display: block;
   width: var(--fm-gaemi-width);
   height: auto;
