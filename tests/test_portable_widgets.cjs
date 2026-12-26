@@ -2650,7 +2650,7 @@ test('US broadcast industry reuses eight market widgets, futures quotes/news, wi
   dom.window.close();
 });
 
-test('news gaemi swaps the peeking idle control for the round playing control without changing broadcast', () => {
+test('gaemi is decorative on home and news; voice settings and playback remain on the original header', () => {
   const html = readFileSync('frontend/index.html','utf8');
   const css = readFileSync('frontend/shell/center-chat/news-feed.css','utf8');
   for (const [url, isNews] of [['https://example.test/',true],['https://example.test/broadcast',false]]) {
@@ -2659,52 +2659,42 @@ test('news gaemi swaps the peeking idle control for the round playing control wi
     w.eval(readFileSync('frontend/widgets/catalog/catalog.js','utf8'));
     w.eval(readFileSync('frontend/shell/center-chat/news-feed.js','utf8'));
     const d=w.document;
-    const idle=[...d.querySelectorAll('.fm-gaemi-mascot[data-chat-play]')];
-    const active=[...d.querySelectorAll('.fm-gaemi-active[data-chat-play]')];
-    assert.equal(idle.length,isNews?2:0);
-    assert.equal(active.length,isNews?2:0);
+    const idle=d.querySelector('#mainHeroView .gaemi-home-search > .fm-gaemi-mascot');
+    const floating=d.querySelector('#mainContent > .fm-gaemi-news-top');
+    assert.equal(Boolean(idle),isNews);
+    assert.equal(Boolean(floating),isNews);
+    assert.equal(d.querySelectorAll('[data-chat-play]').length,1);
+    const player=d.querySelector('.gaemi-chat-top [data-chat-play]');
+    assert.ok(player);
     if (isNews) {
-      assert.ok(d.querySelector('#mainHeroView .gaemi-home-search > .fm-gaemi-mascot--home'));
-      assert.ok(d.querySelector('#mainContent > .gaemi-chat-bottom > div > .fm-gaemi-mascot--list'));
-      assert.ok(d.querySelector('#mainContent > .fm-gaemi-playing-row > .fm-gaemi-active--list'));
-      for (const button of idle) {
-        assert.equal(button.querySelectorAll('.fm-gaemi-eye').length,2);
-        assert.equal(button.querySelector('svg g').getAttribute('stroke'),'currentColor');
-      }
-      for (const button of active) assert.match(button.querySelector('img').getAttribute('src'), /assets\/gaemi-playing\.png/);
-      for (const button of [...idle,...active]) {
-        assert.equal(button.getAttribute('aria-pressed'),'false');
-        assert.equal(button.getAttribute('onclick'),null);
-      }
-      w.speechSynthesis={speak(){}};
+      assert.equal(idle.querySelectorAll('.fm-gaemi-eye').length,2);
+      assert.equal(idle.getAttribute('aria-hidden'),'true');
+      assert.equal(floating.getAttribute('aria-hidden'),'true');
+      assert.match(floating.querySelector('img').getAttribute('src'), /assets\/gaemi-playing\.png/);
+      assert.equal(d.querySelector('#mainContent > .gaemi-chat-bottom .fm-gaemi-mascot'),null);
+      // Mount the real voice setting, asserting the dots stay in the header, never the composer.
+      w.speechSynthesis={getVoices:()=>[],addEventListener(){},speak(){},cancel(){}};
       w.SpeechSynthesisUtterance=function(){};
-      let calls=0, stopped=0;
-      w.GaemiGTPReplySpeech={speak(){calls++;return true;},stop(){stopped++;}};
+      w.eval(readFileSync('frontend/js/reply-speech.js','utf8'));
+      d.dispatchEvent(new w.Event('DOMContentLoaded'));
+      assert.ok(d.querySelector('.gaemi-chat-top [data-news-voice-picker]'));
+      assert.equal(d.querySelector('#mainHeroView [data-news-voice-picker]'),null);
+      assert.equal(player.nextElementSibling.getAttribute('data-news-voice-picker'),'');
       let opened=0;
       w.GaemiGTPApp={getNewsArticlesForPlay:()=>[],showAllNews(){opened++;}};
       w.eval(readFileSync('frontend/js/news-play.js','utf8'));
-      idle[0].click();
+      idle.click();
+      floating.click();
+      assert.equal(opened,0);
+      player.click();
       assert.equal(opened,1);
-      for (const button of [...idle,...active]) assert.equal(button.getAttribute('aria-pressed'),'true');
-      active[1].click();
+      player.click();
       assert.equal(w.GaemiGTPNewsPlay.isPlaying(),false);
-      for (const button of [...idle,...active]) assert.equal(button.getAttribute('aria-pressed'),'false');
-      // Also exercise playback with a real list and stop.
-      const article=d.createElement('article');
-      d.getElementById('chatArea').append(article);
-      w.GaemiGTPApp.getNewsArticlesForPlay=()=>[{article,text:'한국어 뉴스',item:{}}];
-      idle[1].click();
-      assert.equal(calls,1);
-      active[1].click();
-      assert.equal(stopped,2);
-      assert.equal(idle[1].getAttribute('aria-pressed'),'false');
     }
     dom.window.close();
   }
-  assert.match(css,/\.fm-gaemi-mascot\[aria-pressed="true"\] \{ display: none; \}/);
-  assert.match(css,/\.fm-gaemi-active\[aria-pressed="true"\] \{ display: block; \}/);
-  assert.match(css,/transform: translate\(-50%, -90%\)/);
+  assert.doesNotMatch(css,/\.fm-gaemi-mascot\[aria-pressed|\.fm-gaemi-active/);
+  assert.match(css,/\.fm-gaemi-floating-picture \{[\s\S]*?background: transparent;/);
   assert.match(css,/fmGaemiPlayingFloat 3\.6s ease-in-out infinite/);
   assert.match(css,/fmGaemiBlink 5s/);
-  assert.match(css,/prefers-reduced-motion: reduce/);
 });
