@@ -18,7 +18,7 @@
       if (Number.isFinite(at) && now - at > MAX_AGE_MS) continue;
       const keywords = item.keywords.filter(k => typeof k === 'string' && k.trim()).slice(0, 3);
       const lines = item.lines.filter(l => typeof l === 'string' && l.trim());
-      if (item.asset !== 'usclose') lines.splice(3);
+      if (item.asset !== 'usclose' && item.article_format !== 'market_free_summary') lines.splice(3);
       if (keywords.length && lines.length) out[id] = { keywords, lines, at: item.generated_at || '' };
     }
     return out;

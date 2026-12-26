@@ -41,9 +41,10 @@ function cleanItem(raw) {
   const keywords = Array.isArray(raw.keywords)
     ? raw.keywords.filter(k => typeof k === 'string').map(k => k.trim().replace(/^#+/, '').trim()).filter(Boolean).slice(0, 3) : [];
   const combined = raw.asset === 'usclose';
-  const lines = Array.isArray(raw.lines) ? raw.lines.map(line => text(line, combined ? 2800 : 220)).filter(Boolean) : [];
+  const free = combined || raw.article_format === 'market_free_summary';
+  const lines = Array.isArray(raw.lines) ? raw.lines.map(line => text(line, free ? 6000 : 220)).filter(Boolean) : [];
   const market = Object.hasOwn(MARKET_SUBJECT, raw.asset);
-  if (lines.length < 1 || (combined ? lines.join('').length > 3000 : lines.length > 3)) return null;
+  if (lines.length < 1 || (free ? lines.join('').length > 6000 : lines.length > 3)) return null;
   const savedHeadline = typeof raw.headline === 'string' ? raw.headline.trim() : '';
   const completed = keywords.length === 1 && savedHeadline === keywords[0];
   const headline = market && !completed ? marketLabel(raw.asset, lines) : savedHeadline;
@@ -53,6 +54,7 @@ function cleanItem(raw) {
     asset: raw.asset, name: text(raw.name, 40) || raw.asset, status: 'ok',
     change_pct: number(raw.change_pct), change: number(raw.change),
     unit: raw.unit === '%p' ? '%p' : '%',
+    ...(free ? { article_format:'market_free_summary' } : {}),
     ...(combined ? { related_assets: ['nasdaq','sp500','dow'], session_date: text(raw.session_date,10) } : {}),
     keywords: market ? (headline ? [headline] : []) : keywords, lines, generated_at: text(raw.generated_at, 40)
   };

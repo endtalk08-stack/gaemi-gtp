@@ -251,7 +251,7 @@ def collect(asset_ids=DEFAULT_ASSETS, *, collect_one=collect_asset, sleeper=time
     return counts
 
 
-def select_naver(asset_id, raw, now):
+def select_naver(asset_id, raw, now, *, limit=NAVER_MAX):
     """Stored articles, newest first, the newest NAVER_MAX (owner 2026-12-05: nothing else)."""
     from backend.us_news_shared import published_at
     rows = []
@@ -269,13 +269,13 @@ def select_naver(asset_id, raw, now):
     is_kr = ASSETS[asset_id].get("market") == "KR"
     rows.sort(key=lambda r: (bool(WRAP_TITLE.search(r["title"]) or (is_kr and "마감" in r["title"])),
                              r["_published"]), reverse=True)
-    return rows[:NAVER_MAX], None
+    return rows[:limit], None
 
 
-def collect_naver(asset_id, now, *, fetch=None, reader=None):
+def collect_naver(asset_id, now, *, fetch=None, reader=None, limit=NAVER_MAX):
     """Stored articles for the asset (selected like the stock AI), bodies read without link text."""
     raw = (fetch or read_stored_market_news)(asset_id) or []
-    rows, _ = select_naver(asset_id, raw, now)
+    rows, _ = select_naver(asset_id, raw, now, limit=limit)
     try:
         if reader is None:
             from backend.services.news_detail import read_selected_article_details as reader
@@ -303,6 +303,11 @@ SYSTEM_PROMPT = """당신은 미국 시장 뉴스를 한국 개인투자자에�
    - lines[1]: lines[0]을 반복하지 말고, 그 원인이 대상에 어떻게 영향을 주었는지 한 가지만
 4. 기사에 나온 기간이 긴 등락(한 달, 일주일, 연초 이후)은 오늘 움직인 이유로 쓰지 않는다.
 5. 기사에서 이 대상이 상승 또는 하락한 이유를 찾지 못하면 keywords, lines, source_ids를 모두 빈 목록으로 쓰세요."""
+
+# Only the sentence-count wording differs from the existing owner prompt.
+US_FREE_PROMPT = SYSTEM_PROMPT.replace("정확히 2개, 각 1문장", "문장 수 제한 없이, 각 1문장").replace(
+    "lines[1]: lines[0]을 반복하지 말고, 그 원인이 대상에 어떻게 영향을 주었는지 한 가지만",
+    "이후 문장: lines[0]을 반복하지 말고, 그 원인이 대상에 어떻게 영향을 주었는지 설명")
 
 RESPONSE_SCHEMA = {
     "name": "market_move_analysis", "strict": True,
@@ -337,13 +342,13 @@ def build_user_message(asset_id, quotes, headlines):
     return "\n".join(lines)
 
 
-def call_groq(user_message, *, api_key=None, opener=urllib.request.urlopen, system_prompt=None, json_object=False):
+def call_groq(user_message, *, api_key=None, opener=urllib.request.urlopen, system_prompt=None):
     api_key = api_key or os.environ.get("GROQ_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("groq_key_missing")
     payload = {
         "model": MODEL, "temperature": 0.2, "max_completion_tokens": 1500, "reasoning_effort": "low",
-        "response_format": {"type": "json_object"} if json_object else {"type": "json_schema", "json_schema": RESPONSE_SCHEMA},
+        "response_format": {"type": "json_schema", "json_schema": RESPONSE_SCHEMA},
         "messages": [{"role": "system", "content": system_prompt or SYSTEM_PROMPT},
                      {"role": "user", "content": user_message}],
     }
@@ -414,7 +419,7 @@ def keywords_in_titles(keywords, headlines, source_ids):
     return kept
 
 
-def validate(result, headline_count):
+def validate(result, headline_count, *, free_lines=False):
     """2 lines and valid source ids. An empty keyword list means no reason found."""
     problems = []
     if not isinstance(result, dict):
@@ -423,10 +428,10 @@ def validate(result, headline_count):
     if not isinstance(tags, list) or len(tags) > 1 or not all(isinstance(t, str) and t.strip() for t in tags):
         problems.append("keywords")
     lines = result.get("lines")
-    if not isinstance(lines, list) or len(lines) != 2 or not all(isinstance(l, str) and l.strip() for l in lines):
+    if not isinstance(lines, list) or (not lines if free_lines else len(lines) != 2) or not all(isinstance(l, str) and l.strip() for l in lines):
         problems.append("lines")
     ids = result.get("source_ids") or []
-    if any(type(i) is not int or not 1 <= i <= headline_count for i in ids):
+    if (free_lines and tags and not ids) or any(type(i) is not int or not 1 <= i <= headline_count for i in ids):
         problems.append("source_ids")
     return problems
 
@@ -438,7 +443,8 @@ def analyze(asset_id, *, now, quotes, groq=call_groq, fetch=None, reader=None):
     out = {"asset": asset_id, "name": ASSETS[asset_id]["name"], "quote": quote}
     if not quote:
         return {**out, "status": "no_quote"}
-    headlines, stats = collect_naver(asset_id, now, fetch=fetch, reader=reader)
+    free_lines = ASSETS[asset_id].get("market","US") == "US"
+    headlines, stats = collect_naver(asset_id, now, fetch=fetch, reader=reader, limit=3 if free_lines else NAVER_MAX)
     out["diagnostics"] = stats
     out["headlines"] = [{"title": h["title"], "url": h["url"], "source": h["source"], "body": bool(h.get("body")),
                          "published_at": h["_published"].isoformat()} for h in headlines]
@@ -447,9 +453,10 @@ def analyze(asset_id, *, now, quotes, groq=call_groq, fetch=None, reader=None):
     message = build_user_message(asset_id, quotes, headlines)
     out["user_message"] = message
     # One request; a wrong tone (not 뉴스 기사체) is asked once more, and still wrong -> not published (owner 2026-12-05).
-    result, tokens = groq(message)
+    call = (lambda msg: call_groq(msg, system_prompt=US_FREE_PROMPT)) if free_lines and groq is call_groq else groq
+    result, tokens = call(message)
     if not polite(result):
-        result, more = groq(message)
+        result, more = call(message)
         tokens = (tokens or 0) + (more or 0)
         if not polite(result):
             return {**out, "status": "bad_tone", "tokens": tokens}
@@ -458,7 +465,7 @@ def analyze(asset_id, *, now, quotes, groq=call_groq, fetch=None, reader=None):
         return {**out, "status": "no_reason", "tokens": tokens}
     if isinstance(result, dict) and percent_off(asset_id, quote, result):
         return {**out, "status": "wrong_number", "tokens": tokens}
-    problems = validate(result, len(headlines))
+    problems = validate(result, len(headlines), free_lines=free_lines)
     if problems:
         return {**out, "status": "invalid", "tokens": tokens, "problems": problems}
     return {**out, "status": "ok", "tokens": tokens,
@@ -467,11 +474,7 @@ def analyze(asset_id, *, now, quotes, groq=call_groq, fetch=None, reader=None):
 
 
 # One close article per session; do not duplicate it for the three indexes.
-US_CLOSE_PROMPT = """미국 뉴욕증시 마감 원인을 한국어 뉴스 기사체로 분석하세요. 제공된 마감일, 지수별 실제 상승·하락 방향과 기사만 근거로 작성하세요. 자료의 발행일과 마감 거래일을 혼동하지 마세요. 직접적인 원인이 없다면 세 필드를 빈 배열로 반환하세요.
-keywords: 시장명은 빼고 직접 원인과 실제 상승/하락/혼조 방향을 담은 하나의 문구.
-lines: 직접 원인부터 설명하고 관련 사실·수치·배경을 기사에 근거해 충분히 설명하세요. 문장 수는 정하지 않습니다. 완전한 기사체 문장으로 작성하세요. 이미 제공될 지수별 방향이나 마감일을 다시 나열하거나 같은 원인을 반복하지 마세요. 주간·연간 수치를 당일 움직임으로 설명하거나 근거 없는 영향·전망을 만들지 마세요. 본문에는 출처 번호를 쓰지 마세요.
-source_ids: 실제 원인 설명에 사용한 기사 번호를 반드시 포함하세요.
-정확한 JSON 형태: {"keywords":["원인으로 상승"],"lines":["직접 원인을 설명한 기사체 문장이다."],"source_ids":[1]}."""
+US_CLOSE_PROMPT = US_FREE_PROMPT
 
 def close_session(quote):
     try:
@@ -512,12 +515,7 @@ def analyze_usclose(*, now, quotes, groq=None, fetch=read_stored_market_news, re
         return {**out, "status": "stale_quote"}
     dirs = [direction(a, quotes[a]) for a in US_CLOSE_INDEXES]
     names = ["나스닥", "S&P500", "다우"]
-    if len(set(dirs))==1:
-        prefix = f"뉴욕증시에서 {day.month}월 {day.day}일(현지시간) 나스닥·S&P500·다우가 동반 {dirs[0]} 마감했다."
-        movement = dirs[0]
-    else:
-        prefix = f"뉴욕증시에서 {day.month}월 {day.day}일(현지시간) " + ", ".join(f"{name}은 {d}" for name,d in zip(names,dirs)) + " 마감했다."
-        movement = "혼조"
+    movement = dirs[0] if len(set(dirs))==1 else "혼조"
     heads = usclose_sources(now, fetch, reader)
     out["headlines"] = [{"title":r["title"], "url":r["url"], "source":r["source"], "body":bool(r.get("body")), "published_at":r["_published"].isoformat()} for r in heads]
     if not heads:
@@ -526,24 +524,25 @@ def analyze_usclose(*, now, quotes, groq=None, fetch=read_stored_market_news, re
         return {**out, "status": "no_body"}
     msg = f"대상: 뉴욕증시 마감\n실제 거래일: {day.isoformat()} (미국 현지)\n" + "\n".join(f"{n}: {d}" for n,d in zip(names,dirs)) + f"\n전체: {movement}\n기사:\n"
     msg += "\n".join(f"[{i}] ({r['_published'].astimezone(KST).strftime('%m-%d %H:%M')}) {r['title']} / {(r.get('body') or r.get('description') or '')[:BODY_CHARS]}" for i,r in enumerate(heads,1))
-    call = groq or (lambda message: call_groq(message,system_prompt=US_CLOSE_PROMPT,json_object=True))
+    call = groq or (lambda message: call_groq(message,system_prompt=US_CLOSE_PROMPT))
     result,tokens = call(msg)
-    if not isinstance(result,dict):
-        return {**out,"status":"invalid","tokens":tokens}
-    tags, lines, ids = result.get("keywords"),result.get("lines"),result.get("source_ids")
-    if tags == []:
+    if not polite(result):
+        result,more = call(msg)
+        tokens=(tokens or 0)+(more or 0)
+        if not polite(result):
+            return {**out,"status":"bad_tone","tokens":tokens}
+    if isinstance(result,dict) and result.get("keywords")==[]:
         return {**out,"status":"no_reason","tokens":tokens}
-    if not isinstance(tags,list) or len(tags)!=1 or not isinstance(tags[0],str) or not 0<len(tags[0].strip())<=100 or movement not in tags[0]:
-        return {**out,"status":"invalid_keyword","tokens":tokens}
-    if not isinstance(ids,list) or not ids or any(type(i) is not int or not 1<=i<=len(heads) for i in ids):
-        return {**out,"status":"invalid_sources","tokens":tokens}
-    if not isinstance(lines,list) or not lines or not polite(result) or any(not l.strip() for l in lines):
-        return {**out,"status":"invalid_lines","tokens":tokens}
-    clean = [l.strip() for l in lines]
-    if sum(map(len, clean))>2800:
-        return {**out,"status":"too_long","tokens":tokens}
-    return {**out,"status":"ok","tokens":tokens,"keywords":[tags[0].strip()],"lines":[prefix,*clean],
-            "source_ids":ids,"session_date":day.isoformat(),"related_assets":list(US_CLOSE_INDEXES)}
+    problems=validate(result,len(heads),free_lines=True)
+    if problems:
+        return {**out,"status":"invalid","tokens":tokens,"problems":problems}
+    # Preserve the existing numerical guard, using the largest of the three actual changes.
+    ref=max(US_CLOSE_INDEXES,key=lambda a:abs(quotes[a]["change_pct"]))
+    if percent_off(ref,quotes[ref],result):
+        return {**out,"status":"wrong_number","tokens":tokens}
+    return {**out,"status":"ok","tokens":tokens,"keywords":[result["keywords"][0].strip()],
+            "lines":[l.strip() for l in result["lines"]],"source_ids":result["source_ids"],
+            "session_date":day.isoformat(),"related_assets":list(US_CLOSE_INDEXES)}
 
 
 MARKET_KEY = "news/ai/us/MARKET.json"
@@ -558,6 +557,7 @@ def site_item(result, generated_at):
     return {"asset": result["asset"], "name": result["name"], "status": "ok",
             "change_pct": quote.get("change_pct"), "change": quote.get("change"),
             "unit": ASSETS.get(result["asset"], {}).get("unit") or "%",
+            **({"article_format":"market_free_summary"} if ASSETS.get(result["asset"],{}).get("market","US")=="US" else {}),
             **({"related_assets":result["related_assets"],"session_date":result["session_date"]} if result["asset"]==US_CLOSE_ASSET else {}),
             "keywords": [label] if label else [],
             "lines": result["lines"],

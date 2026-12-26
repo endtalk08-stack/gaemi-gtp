@@ -432,7 +432,7 @@
   const isKrPopularSurge = item => item?.source === '개미지티피' && item?.article_format === 'kr_popular_surge';
   const isUsPopularSurge = item => item?.source === '개미지티피' && item?.article_format === 'us_popular_surge';
   const isPopularSurge = item => isKrPopularSurge(item) || isUsPopularSurge(item);
-  const isCombinedUsClose = item => item?.ai?.market === true && item.ai.asset === 'usclose';
+  const isFreeMarketSummary = item => item?.ai?.market === true && (item.article_format === 'market_free_summary' || item.ai.asset === 'usclose');
   const isLongFeatureArticle = item => ['kr_popular_published_summary','us_popular_close'].includes(item?.article_format) && [WHY_UP,WHY_DOWN].includes(item?.category);
   const isKrPopularArticle = item => item?.article_format === 'kr_ipo' || item?.article_format === 'kr_popular_published_summary' || item?.article_format === 'us_popular_close' || isPopularSurge(item);
   function prepareOwnFlash(item) {
@@ -705,7 +705,7 @@
       .replace(/\s+/g, ' ').trim();
     const copy = bodyOnly ? (detail || title) : [title, detail && detail !== title ? detail : ''].filter(Boolean).join('. ');
     const intro = ['지표','일정'].includes(item?.category) && item.source === '개미지티피' ? String(item.indicator_intro || '').trim() : '';
-    return [copy,intro && !copy.includes(intro) ? intro : ''].filter(Boolean).join(' ').slice(0, item?.ai?.reuters || isLongFeatureArticle(item) || isCombinedUsClose(item) ? 6000 : 1200).trim();
+    return [copy,intro && !copy.includes(intro) ? intro : ''].filter(Boolean).join(' ').slice(0, item?.ai?.reuters || isLongFeatureArticle(item) || isFreeMarketSummary(item) ? 6000 : 1200).trim();
   }
   function broadcastCategory(item) {
     if (isWire(item)) return '속보';
@@ -1359,7 +1359,7 @@
   // Keep the existing TTS request size; long Reuters bodies are read in order, not truncated.
   async function speakBroadcastItem(item, session, breaking) {
     let remaining = broadcastText(item);
-    if (!(item?.ai?.reuters || isLongFeatureArticle(item) || isCombinedUsClose(item)) || remaining.length <= 1100) return speakBroadcastPart(item,session,breaking,remaining,false);
+    if (!(item?.ai?.reuters || isLongFeatureArticle(item) || isFreeMarketSummary(item)) || remaining.length <= 1100) return speakBroadcastPart(item,session,breaking,remaining,false);
     let continuation = false;
     while (remaining && broadcast.running && broadcast.session === session) {
       let end = Math.min(remaining.length,1100);
