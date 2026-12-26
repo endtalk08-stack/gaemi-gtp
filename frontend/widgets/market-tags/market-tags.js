@@ -139,7 +139,7 @@
   }
 
   // Market AI keywords (backend/us_market_ai.py -> /news/ai/us/market): same one-line rolling tags.
-  const AI_CARDS = { usclose: ['qqq','spy','dia'], kospi: 'night-futures', nasdaq: 'qqq', sp500: 'spy', dow: 'dia', sox: 'sox', us10y: 'us-10y', dxy: 'dollar-index', gold: 'gold', wti: 'wti', usdkrw: 'usdkrw', btc: ['btc-usd', 'btc-krw'] };
+  const AI_CARDS = { krclose: 'night-futures', usclose: ['qqq','spy','dia'], kospi: 'night-futures', nasdaq: 'qqq', sp500: 'spy', dow: 'dia', sox: 'sox', us10y: 'us-10y', dxy: 'dollar-index', gold: 'gold', wti: 'wti', usdkrw: 'usdkrw', btc: ['btc-usd', 'btc-krw'] };
   function aiTagsByCard(items, now = Date.now()) {
     const out = {};
     for (const item of Array.isArray(items) ? items : []) {

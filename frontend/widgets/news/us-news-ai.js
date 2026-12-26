@@ -36,7 +36,7 @@
           ...(item.editorial_edited ? { editorial_edited: true } : {}),
           ...(item.article_format === 'market_free_summary' ? { article_format: item.article_format } : {}),
           source: '개미지티피', published_at: item.generated_at, time: '', url: '',
-          tickers: [], markets: item.asset === 'usclose' ? ['나스닥100','S&P500','다우존스'] : [MARKET_NAME[item.asset] || item.name].filter(Boolean),
+          tickers: [], markets: item.asset === 'krclose' ? ['코스피','코스닥'] : item.asset === 'usclose' ? ['나스닥100','S&P500','다우존스'] : [MARKET_NAME[item.asset] || item.name].filter(Boolean),
           issues: (item.keywords || []).map(k => '#' + String(k).replace(/^#+/, '')),
           industries: [], ai: { market: true, asset: item.asset, name: item.name, story: { type: 'market', lines } }
         };
@@ -45,7 +45,7 @@
 
   // The AI keywords of one market asset ('sox', 'btc') as [{tag, at}] for the rolling tags.
   function marketKeywordEntriesFor(asset, now = Date.now()) {
-    const item = marketItems.find(row => row && row.status === 'ok' && (row.asset === asset || (row.asset === 'usclose' && ['nasdaq','sp500','dow'].includes(asset))));
+    const item = marketItems.find(row => row && row.status === 'ok' && (row.asset === asset || (row.asset === 'usclose' && ['nasdaq','sp500','dow'].includes(asset)) || (row.asset === 'krclose' && ['kospi','kosdaq'].includes(asset))));
     const at = Date.parse(item?.generated_at);
     if (!item || !Number.isFinite(at) || now - at > 24 * 60 * 60 * 1000 || at - now > 300000) return [];
     return (Array.isArray(item.keywords) ? item.keywords : [])
