@@ -6,7 +6,7 @@
   const ENDPOINT = '/news/ai/us/market';
   const MAX_AGE_MS = 24 * 3600 * 1000;   // one after-close analysis each US trading day (07:10 KST)
   const CARD_BY_ASSET = {
-    nasdaq: 'qqq', sp500: 'spy', dow: 'dia', us10y: 'us-10y', dxy: 'dollar-index', gold: 'gold', wti: 'wti', usdkrw: 'usdkrw'
+    usclose: 'qqq', nasdaq: 'qqq', sp500: 'spy', dow: 'dia', us10y: 'us-10y', dxy: 'dollar-index', gold: 'gold', wti: 'wti', usdkrw: 'usdkrw'
   };
 
   function byCard(data, now = Date.now()) {
@@ -17,7 +17,8 @@
       const at = Date.parse(item.generated_at);
       if (Number.isFinite(at) && now - at > MAX_AGE_MS) continue;
       const keywords = item.keywords.filter(k => typeof k === 'string' && k.trim()).slice(0, 3);
-      const lines = item.lines.filter(l => typeof l === 'string' && l.trim()).slice(0, 3);
+      const lines = item.lines.filter(l => typeof l === 'string' && l.trim());
+      if (item.asset !== 'usclose' && item.article_format !== 'market_free_summary') lines.splice(3);
       if (keywords.length && lines.length) out[id] = { keywords, lines, at: item.generated_at || '' };
     }
     return out;
