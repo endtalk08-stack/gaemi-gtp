@@ -398,7 +398,12 @@ export async function macroFeed({ env }, original = false, withKrPopular = false
   try { own = await readItems(env, OWN_KEY); } catch (_) {}
   const names = await analystKoreanNames(env, own.items);
   const cutoff = Date.now() - 86400000;
-  const existing = [...macro.items, ...own.items].map(raw => cleanItem(raw, names)).filter(row => row && Date.parse(row.published_at) >= cutoff);
+  // 2026-12-18: the "발표 1시간 전" own schedule rows (backend/us_econ_calendar.py, category 일정)
+  // are no longer shown anywhere on the site. The server still writes them to OWNNEWS.json.
+  // The 주요일정 widget and the schedule headline read /news/calendar/us and are unaffected.
+  const ownSchedule = raw => raw?.source === OWN_SOURCE && raw?.category === '일정';
+  const existing = [...macro.items, ...own.items].filter(raw => !ownSchedule(raw))
+    .map(raw => cleanItem(raw, names)).filter(row => row && Date.parse(row.published_at) >= cutoff);
   // Isolated Bitcoin own-news object: errors never affect existing feeds.
   try {
     const bitcoin = await readItems(env, BITCOIN_KEY);
