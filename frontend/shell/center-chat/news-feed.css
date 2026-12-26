@@ -202,6 +202,8 @@
 .gaemi-news-page #rightPanel .right-panel-workspace-menu-wrap,
 .gaemi-news-page #rightPanel [data-panel-maximize] { display: none !important; }
 
+.gaemi-news-page .gnw-chat-peek { display: none; }
+
 /* 뉴스 페이지(/) 휴대폰(480px 이하) 읽기 자막: 반투명 큰 띠 대신 검색창 바로 위 말풍선(민재 2026-12-19).
    불투명 바탕, 글씨 크기 고정, 1~2줄(넘치면 …). 자리(--gaemi-caption-bottom)는 news-widget.js가 검색창 위로 맞춘다.
    PC와 방송 페이지(/broadcast) 자막은 그대로. */
@@ -216,6 +218,14 @@
     transform: translateY(8px);
   }
   .gaemi-news-page .gnw-onair-caption.is-visible { transform: none; }
+  .gaemi-news-page .gnw-onair-caption.is-chat-read-caption.is-visible .gnw-chat-peek {
+    display: block; position: absolute; top: calc(100% + 8px); left: 50%;
+    width: 44px; height: auto; transform: translateX(-50%);
+    color: var(--gtp-text, #22252b); pointer-events: none; line-height: 0;
+  }
+  .gaemi-news-page .gnw-chat-peek:where(.dark *) { color: #f5f5f6; }
+  .gaemi-news-page .gnw-chat-peek-drawing { display: block; width: 100%; height: auto; overflow: visible; }
+
   .gaemi-news-page .gnw-onair-caption:where(.dark *) { --gaemi-caption-bg: #78633C; --gaemi-caption-line: #A88B4F; --gaemi-caption-text: #FFF6DF; }
   .gaemi-news-page .gnw-onair-caption::after {
     content: ""; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px;

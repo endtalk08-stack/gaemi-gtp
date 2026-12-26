@@ -834,10 +834,20 @@
     return element;
   }
   // breaking: the same flag that makes the broadcast say "속보입니다" (new news during a repeat broadcast).
-  function showBroadcastCaption(item, breaking) {
+  function showBroadcastCaption(item, breaking, chatReading = false) {
     const text = broadcastCaption(item);
     if (!text) { hideBroadcastCaption(); return; }
     const element = captionElement();
+    const chatPeek = chatReading && document.documentElement.classList.contains('gaemi-news-page');
+    element.classList.toggle('is-chat-read-caption', chatPeek);
+    if (chatPeek && !element.querySelector('[data-gnw-chat-peek]')) {
+      const mascot = document.createElement('span');
+      mascot.className = 'gnw-chat-peek';
+      mascot.setAttribute('data-gnw-chat-peek', '');
+      mascot.setAttribute('aria-hidden', 'true');
+      mascot.innerHTML = '<svg class="gnw-chat-peek-drawing" viewBox="0 0 580 440" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="currentColor" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"><path d="M58 105 L140 18 L204 151 M376 151 L442 18 L523 103"/><path d="M112 348 A181 181 0 1 1 468 348"/><path d="M9 397 H85 M187 397 H393 M495 397 H571"/><ellipse cx="136" cy="387" rx="45" ry="42"/><ellipse cx="444" cy="387" rx="45" ry="42"/></g><g fill="currentColor"><circle class="fm-gaemi-eye" cx="212" cy="326" r="19"/><circle class="fm-gaemi-eye" cx="368" cy="326" r="19"/></g></svg>';
+      element.appendChild(mascot);
+    }
     const keywordEl = element.querySelector('[data-gnw-onair-keyword]');
     keywordEl.textContent = text;
     element.classList.toggle('is-breaking', Boolean(breaking));
@@ -855,7 +865,11 @@
       .map((selector) => document.querySelector(selector))
       .find((el) => el && el.offsetParent !== null && el.getBoundingClientRect().height > 0);
     if (!composer) { element.style.removeProperty('--gaemi-caption-bottom'); return; }
-    const gap = Math.max(12, Math.round(window.innerHeight - composer.getBoundingClientRect().top + 12));
+    // Only the phone chat-reading bubble needs room for gaemi's head and hands.
+    // Anchor to the actual input form so the paws meet its upper edge.
+    const chatPeek = element.classList.contains('is-chat-read-caption');
+    const edge = chatPeek ? (composer.querySelector('form') || composer) : composer;
+    const gap = Math.max(12, Math.round(window.innerHeight - edge.getBoundingClientRect().top + (chatPeek ? 38 : 12)));
     element.style.setProperty('--gaemi-caption-bottom', gap + 'px');
   }
   function fitCaptionKeyword(element, keywordEl) {
@@ -888,7 +902,7 @@
   function showChatCaption(item) {
     if (broadcast.running) return false;
     if (!broadcastCaption(item)) { hideBroadcastCaption(); return false; }
-    showBroadcastCaption(item, false);
+    showBroadcastCaption(item, false, true);
     return true;
   }
   function hideChatCaption() {
