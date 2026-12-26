@@ -36,7 +36,7 @@
       const mascotRow = document.createElement('div');
       mascotRow.className = 'fm-gaemi-news-top';
       mascotRow.setAttribute('aria-hidden', 'true');
-      mascotRow.innerHTML = '<img src="assets/gaemi-playing.png?v=20261226" class="fm-gaemi-floating-picture" alt="" draggable="false">';
+      mascotRow.innerHTML = '<img src="assets/gaemi-playing.png?v=20261226-bent" class="fm-gaemi-floating-picture" alt="" draggable="false">';
       chatArea.before(mascotRow);
     }
 
