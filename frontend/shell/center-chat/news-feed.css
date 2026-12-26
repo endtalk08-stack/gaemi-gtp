@@ -37,9 +37,8 @@
 .gaemi-news-page #mainContent.is-news-view [data-chat-play] { display: none !important; }
 
 
-/* Broadcast only: the center shell header uses the existing 32px widget header height.
-   Keep every original icon and its glyph size; only the vertical hit area is fitted. */
-.gaemi-broadcast-page #mainContent .gaemi-app-header {height:32px;min-height:32px;flex-basis:32px}
+/* Broadcast only: make a little space for the small peeking gaemi; all other icons retain their size. */
+.gaemi-broadcast-page #mainContent .gaemi-app-header {height:40px;min-height:40px;flex-basis:40px}
 .gaemi-broadcast-page #mainContent .gaemi-app-header .icon-hit {height:30px!important;min-height:30px!important}
  /* Align the three controls above the sector menu, fold and close: same trailing inset and 8px spacing. */
 .gaemi-broadcast-page #mainContent .gaemi-app-header {padding-right:18px}
@@ -49,6 +48,20 @@
 .gaemi-broadcast-page #mainContent .gaemi-app-header > div:last-child > .icon-hit svg {width:14px!important;height:14px!important}
 .gaemi-broadcast-page #mainContent .gaemi-center-mode-nav {padding:2px;gap:2px}
 .gaemi-broadcast-page #mainContent .gaemi-center-mode-nav button {height:24px;min-width:28px;padding:0 10px;line-height:24px}
+.gaemi-broadcast-page #mainContent .gaemi-center-mode-nav.is-broadcast-gaemi {padding:0;gap:0;background:transparent!important}
+.gaemi-broadcast-page #mainContent .gaemi-center-mode-nav.is-broadcast-gaemi [hidden] {display:none!important}
+.gaemi-broadcast-page #mainContent .gaemi-center-mode-nav button.fm-broadcast-gaemi {
+  display:grid; place-items:end center; width:52px; min-width:52px; height:40px;
+  padding:0; border:0; border-radius:0; line-height:0; background:transparent; color:var(--gtp-text);
+}
+.gaemi-broadcast-page #mainContent .fm-broadcast-gaemi:where(.dark *) {color:#f5f5f6}
+.gaemi-broadcast-page #mainContent .fm-broadcast-gaemi:focus-visible {outline:2px solid currentColor;outline-offset:-2px;border-radius:4px}
+.gaemi-broadcast-page #mainContent .fm-broadcast-gaemi-drawing {display:block;width:44px;height:auto;overflow:visible}
+.gaemi-broadcast-page #mainContent .fm-broadcast-gaemi-eye {transform-box:fill-box;transform-origin:center;animation:fmGaemiBlink 5s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce) {
+  .gaemi-broadcast-page #mainContent .fm-broadcast-gaemi-eye {animation:none}
+}
+
 
 /* 뉴스 페이지(/) 좁은 화면: 탭이 3개(Search·News·Plugin)라 오른쪽 아이콘(▶·해·패널)과 겹쳤다(민재 2026-12-19).
    아이콘을 오른쪽 끝으로 더 붙이고(간격 0, 32px), 아주 좁으면 탭 글자 여백을 줄이고 탭을 살짝 왼쪽으로. 방송 페이지는 그대로. */

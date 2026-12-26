@@ -1608,7 +1608,7 @@ test('first news visit must not consume the broadcast-only widget migration', ()
   news.window.close();
 });
 
-test('news page (/) shows "개미 FM" instead of the top tabs and it returns to the first screen; /broadcast keeps A then B', () => {
+test('news page (/) shows "개미 FM" instead of the top tabs and it returns to the first screen; /broadcast preserves A/B using the gaemi switch', () => {
   for (const url of ['https://example.test/', 'https://example.test/broadcast']) {
     const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
     const w = dom.window;
@@ -1617,9 +1617,15 @@ test('news page (/) shows "개미 FM" instead of the top tabs and it returns to 
     const navs = [...w.document.querySelectorAll('.gaemi-center-mode-nav')];
     assert.equal(navs.length, 2);
     for (const nav of navs) {
-      const labels = [...nav.querySelectorAll('button')].map(b => b.textContent.trim());
-      assert.deepEqual(labels, url.endsWith('/') ? ['개미 FM'] : ['A', 'B']);
-      if(!url.endsWith('/'))assert.deepEqual([...nav.querySelectorAll('button')].map(b=>b.getAttribute('aria-label')),['A 뉴스','B 챗']);
+      const visible=[...nav.querySelectorAll('button')].filter(b=>!b.hidden);
+      assert.equal(visible.length,1);
+      if(url.endsWith('/')) assert.deepEqual(visible.map(b=>b.textContent.trim()),['개미 FM']);
+      else {
+        assert.ok(visible[0].hasAttribute('data-broadcast-gaemi'));
+        assert.equal(visible[0].querySelectorAll('.fm-broadcast-gaemi-eye').length,2);
+        assert.equal(visible[0].querySelector('svg g').getAttribute('stroke-width'),'25');
+        assert.deepEqual([...nav.querySelectorAll('[data-center-mode]')].map(b=>[b.hidden,b.textContent.trim()]),[[true,'A'],[true,'B']]);
+      }
     }
     if (url.endsWith('/')) {
       w.GaemiCenterNews.showNews();
@@ -1627,11 +1633,20 @@ test('news page (/) shows "개미 FM" instead of the top tabs and it returns to 
       navs[1].querySelector('.gaemi-center-brand').click();
       assert.equal(w.document.getElementById('mainContent').classList.contains('is-news-view'), false);
       assert.equal(w.document.getElementById('mainHeroView').classList.contains('hidden'), false);
+    } else {
+      const heroToggle=navs[0].querySelector('[data-broadcast-gaemi]');
+      const workspaceToggle=navs[1].querySelector('[data-broadcast-gaemi]');
+      heroToggle.click();
+      assert.equal(w.document.getElementById('mainContent').classList.contains('is-news-view'),true);
+      assert.equal(workspaceToggle.getAttribute('aria-label'),'채팅 화면으로 전환');
+      workspaceToggle.click();
+      assert.equal(w.document.getElementById('mainContent').classList.contains('is-news-view'),false);
+      assert.equal(heroToggle.getAttribute('aria-label'),'방송 위젯 화면으로 전환');
     }
     dom.window.close();
   }
   const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
-  assert.match(css,/\.gaemi-broadcast-page #mainContent \.gaemi-app-header \{height:32px;min-height:32px/);
+  assert.match(css,/\.gaemi-broadcast-page #mainContent \.gaemi-app-header \{height:40px;min-height:40px/);
   assert.match(css, /\.gaemi-news-page \.gaemi-center-mode-nav\.is-fm-brand \{ background: transparent !important; padding: 0; \}/);
   assert.match(css, /\.gaemi-news-page \.gaemi-center-mode-nav \.gaemi-center-brand \{[^}]*letter-spacing: \.32em;/);
 });
