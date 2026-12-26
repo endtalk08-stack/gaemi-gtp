@@ -38,10 +38,17 @@ class ReutersWeekendTest(unittest.TestCase):
         db=p.connect_db(":memory:");now=time.time()
         self.assertIsNotNone(r.reserve(db,1000,now))
         self.assertIsNone(r.reserve(db,1000,now+10))
-        db.execute("UPDATE usage SET actual=179500");db.commit()
+        db.execute("UPDATE usage SET actual=159500");db.commit()
         self.assertIsNone(r.reserve(db,1000,now+70))
         self.assertEqual(len(r.APPROVED),2)
         self.assertTrue(all(r.valid(s["result"]) for s in r.APPROVED))
+
+    def test_old_queue_requires_us_list_id(self):
+        db=p.connect_db(":memory:");now=time.time()
+        db.execute("INSERT INTO news(id,title,created,status,input) VALUES(?,?,?,?,?)",("old","기사",now,"scope_pending",json.dumps({"body":"기사 본문"})))
+        db.commit()
+        r.queue(db,{"id":"old","title":"기사","published":now},now,Counter(),lambda *_:self.fail("detail requery"))
+        self.assertEqual(db.execute("SELECT status FROM news").fetchone()[0],"queued")
 
     def test_same_reuters_update(self):
         self.assertTrue(r.same_event("일본 알루미늄 구매사, 1분기 프리미엄 톤당 125달러로 합의",["AA"],"일본 알루미늄 구매업체, 1~3월 프리미엄 톤당 125달러로 51% 인하 합의",["AA"]))

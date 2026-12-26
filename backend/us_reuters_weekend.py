@@ -73,7 +73,11 @@ def queue(db, row, now, stats, getter=tv):
     title=p.clean(row.get("title"))
     created=row.get("published")
     if not ident or not title or type(created) not in (int,float) or not now-p.DAY<=created<=now+300:return
-    if db.execute("SELECT 1 FROM news WHERE id=? OR fingerprint=?",(ident,p.digest(p.norm(title)))).fetchone():return
+    prior=db.execute("SELECT id,status FROM news WHERE id=? OR fingerprint=?",(ident,p.digest(p.norm(title)))).fetchone()
+    if prior:
+        if prior[0]==ident and prior[1]=="scope_pending":
+            db.execute("UPDATE news SET status='queued' WHERE id=?",(ident,));db.commit()
+        return
     syms=symbols(row)
     # Skip older duplicate briefs only if the newer article already has a real body.
     for old_title,raw in db.execute("SELECT title,input FROM news WHERE created>=? AND status IN ('queued','submitted','private_ready')",(created,)):
@@ -209,7 +213,9 @@ def main():
     from backend.us_macro_news import upload_json
     with p.connect_db(DB) as db,p.connect_db(QUOTA_DB) as quota:
         # Any crash after reservation is conservatively accounted; never silently duplicate submission.
-        db.execute("UPDATE news SET status='failed' WHERE status='submitted'");db.commit()
+        db.execute("UPDATE news SET status='failed' WHERE status='submitted'")
+        # Previous whole-provider pilot queued entries require current US-list verification.
+        db.execute("UPDATE news SET status='scope_pending' WHERE status='queued'");db.commit()
         seed_approved(db)
         next_poll=0;signature=None;stop=False;poll_ok=None;poll_error='';last_poll=0;last_stats={};next_health=0
         def halt(*_):

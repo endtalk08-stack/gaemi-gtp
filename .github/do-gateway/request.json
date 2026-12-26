@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/model_reallocation_test_20261227.py","request_id":"model-reallocation-20261227","timeout":300}
+{"operation":"deploy","path":"backend/us_reuters_weekend.py","target":"backend/us_reuters_weekend.py"}
