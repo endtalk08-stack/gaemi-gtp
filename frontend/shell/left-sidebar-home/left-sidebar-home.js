@@ -212,7 +212,7 @@
     })[section] || (window.GaemiGTPPageMode === 'news' ? '일정' : 'gaemiGTP'); // 뉴스 페이지 메인 = 일정(민재 2026-12-19)
     if (title) {
       const showBrand = window.GaemiGTPPageMode === 'news' && section === 'home';
-      title.textContent = showBrand ? 'gaemiFM' : sectionTitle;
+      title.textContent = showBrand ? 'gaemiGTP' : sectionTitle;
       title.classList.toggle('is-gaemifm-brand', showBrand);
     }
     const menuToggle = document.querySelector('[data-left-sidebar-home-menu-toggle]');
