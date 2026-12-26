@@ -28,12 +28,16 @@ class ReutersWeekendTest(unittest.TestCase):
         self.assertEqual(db.execute("SELECT status FROM news").fetchone()[0],"no_body")
     def test_crypto_and_market_body_without_ticker(self):
         db=p.connect_db(":memory:");now=time.time();stats=Counter()
-        row={"id":"btc","title":"비트코인 시장","published":now,"relatedSymbols":[{"symbol":"BINANCE:BTCUSDT"}]}
+        row={"id":"btc","title":"비트코인 시장","published":now,"relatedSymbols":[{"symbol":"BINANCE:BTCUSDT"},{"symbol":"NASDAQ:COIN"}]}
         r.queue(db,row,now,stats,lambda *_:{"id":"btc","astDescription":{"type":"root","children":[{"type":"p","children":["비트코인이 반등했다."]}]}})
         x={"publish":True,"main_category":"시장","category":"가상자산","title":"비트코인 반등","keyword":"비트코인 반등","markets":["비트코인"],"lines":["비트코인이 반등했다."]}
         db.execute("UPDATE news SET status='private_ready',result=?,analyzed_at=?",(json.dumps(x),now))
         f=r.feed(db,now)["items"][0]
         self.assertEqual(f["category"],"가상자산");self.assertEqual(f["tickers"],[]);self.assertEqual(f["markets"],["비트코인"])
+        self.assertEqual(json.loads(db.execute("SELECT input FROM news").fetchone()[0])["tickers"],["COIN"])
+        x.update(main_category="종목",category="경영")
+        db.execute("UPDATE news SET result=?",(json.dumps(x),))
+        self.assertEqual(r.feed(db,now)["items"][0]["tickers"],["COIN"])
     def test_limits_and_seeds(self):
         db=p.connect_db(":memory:");now=time.time()
         self.assertIsNotNone(r.reserve(db,1000,now))
