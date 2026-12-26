@@ -2662,8 +2662,9 @@ test('news gaemi mascot is transparent, theme-aware, and reuses chat playback wi
     const buttons=[...d.querySelectorAll('.fm-gaemi-mascot[data-chat-play]')];
     assert.equal(buttons.length,isNews?2:0);
     if (isNews) {
-      assert.ok(d.querySelector('#mainHeroView .fm-gaemi-mascot--home'));
-      assert.ok(d.querySelector('.fm-gaemi-news-top > .fm-gaemi-mascot--list'));
+      assert.ok(d.querySelector('#mainHeroView .gaemi-home-search > .fm-gaemi-mascot--home'));
+      assert.ok(d.querySelector('#mainContent > .gaemi-chat-bottom > div > .fm-gaemi-mascot--list'));
+      assert.equal(d.querySelector('.fm-gaemi-news-top'),null);
       for (const button of buttons) {
         assert.equal(button.querySelectorAll('.fm-gaemi-eye').length,2);
         assert.equal(button.querySelector('svg g').getAttribute('stroke'),'currentColor');
@@ -2686,8 +2687,8 @@ test('news gaemi mascot is transparent, theme-aware, and reuses chat playback wi
     }
     dom.window.close();
   }
-  assert.match(css,/fmGaemiFloat 3\.6s ease-in-out infinite/);
-  assert.match(css,/translateY\(-12px\) rotate\(2deg\)/);
+  assert.doesNotMatch(css,/fmGaemiFloat/);
+  assert.match(css,/transform: translate\(-50%, -90%\)/);
   assert.match(css,/fmGaemiBlink 5s/);
   assert.match(css,/prefers-reduced-motion: reduce/);
 });
