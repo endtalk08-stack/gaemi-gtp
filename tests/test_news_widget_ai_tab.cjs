@@ -1416,7 +1416,7 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   root.querySelector('[data-gnw-cat="시장"]').click();
   // The same 소분류 block stays on every tab (no jump); only 시장's group is enabled here.
   const subs = [...root.querySelectorAll('[data-gnw-sub]:not([disabled])')].map(b => b.textContent);
-  assert.deepEqual(subs, ['지수', '왜 올랐어?', '왜 떨어졌어?', '가상자산', '지표', '금리', '정책', '국제', '원자재']);
+  assert.deepEqual(subs, ['지수', '가상자산', '지표', '금리', '정책', '국제', '원자재']);
   assert.equal(root.querySelectorAll('[data-gnw-sub]').length, 21);
   const titles = () => [...root.querySelectorAll('.gnw-item .gnw-title')].map(n => n.textContent);
   assert.deepEqual(titles(), ['연준, FOMC 성명 발표', '2026년 3분기 국내총생산(GDP, 2차 추정치)']);
@@ -2511,24 +2511,4 @@ test('feature reason tabs isolate upside and downside without changing surge ale
   assert.deepEqual([...root.querySelectorAll('[data-gnw-open]')].map(el=>el.dataset.gnwOpen),['down']);
   root.querySelector('[data-gnw-sub="움직임"]').click();
   assert.deepEqual([...root.querySelectorAll('[data-gnw-open]')].map(el=>el.dataset.gnwOpen),['surge']);
-});
-
-test('index movement analysis keeps each index keyword and belongs to the market tab', async t => {
-  const mk=(asset,name,pct,keyword)=>({asset,name,status:'ok',change_pct:pct,keywords:[keyword],headline:keyword,
-    lines:[name+'가 움직였다.'],generated_at:new Date().toISOString(),article_format:'market_free_summary'});
-  const {w,root}=await widget(t,{ok:true,items:[mk('nasdaq','나스닥',-1,'금리 부담으로 하락'),mk('kospi','코스피',1,'기관 매수로 상승')]});
-  const shown=asset=>Boolean(root.querySelector('[data-gnw-open="ai:market:'+asset+'"]'));
-  root.querySelector('[data-gnw-cat="시장"]').click();
-  root.querySelector('[data-gnw-sub="왜 올랐어?"]').click();
-  assert.equal(shown('kospi'),true);
-  assert.equal(shown('nasdaq'),false);
-  root.querySelector('[data-gnw-sub="왜 떨어졌어?"]').click();
-  assert.equal(shown('nasdaq'),true);
-  assert.equal(shown('kospi'),false);
-  root.querySelector('[data-gnw-sub="지수"]').click();
-  assert.equal(shown('nasdaq'),true);
-  assert.equal(shown('kospi'),true);
-  root.querySelector('[data-gnw-cat="종목"]').click();
-  root.querySelector('[data-gnw-sub="왜 올랐어?"]').click();
-  assert.equal(shown('kospi'),false);
 });

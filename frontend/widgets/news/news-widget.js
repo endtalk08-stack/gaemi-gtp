@@ -10,9 +10,9 @@
     // 기술적(민재 2026-12-19): 나중 키움 조건검색 기술적 뉴스 자리. 경영: 임원 인사·이사회·CEO 계약·기부 같은 회사 경영 소식.
     '종목': ['일정','투자의견','실적','기술적',WHY_UP,WHY_DOWN,AI_CATEGORY,'수급','계약','제품','재무','인수합병','경영','법률'],
     // 비트코인 칸은 이름만 가상자산(민재 2026-12-19). 분류 기준은 그대로, 관련 시장 이름 '비트코인'도 그대로.
-    '시장': ['지수',WHY_UP,WHY_DOWN,'가상자산','지표','금리','정책','국제','원자재']
+    '시장': ['지수','가상자산','지표','금리','정책','국제','원자재']
   };
-  SUBS['전체'] = [...new Set([...SUBS['종목'], ...SUBS['시장']])];   // 전체 lists every 소분류
+  SUBS['전체'] = [...SUBS['종목'], ...SUBS['시장']];   // 전체 lists every 소분류
   // Category names already stored with articles (older and longer ones) -> current 소분류.
   const LEGACY = {'실적 발표':'실적','실적 전망':'실적','실적·가이던스':'실적','증권사 평가':'투자의견',
     '계약·수주':'계약','계약·제휴':'계약','제품·기술':'제품','재무·주주환원':'재무','인수합병·경영':'인수합병',
@@ -32,7 +32,6 @@
   };
   const subOf = item => {
     if (item && item.source === 'FinancialJuice') return wireSubOf(item);
-    if (item?.ai?.market === true && [WHY_UP,WHY_DOWN].includes(item.movement_category)) return item.movement_category;
     if (item.category === '시장' &&
         (item.article_format === 'bitcoin_two_sentence_summary' || item.ai?.asset === 'btc')) return '가상자산';
     const category = LEGACY[item.category] || item.category;
@@ -44,8 +43,8 @@
   const OWN_MAIN = ['ETF'];   // ETF + 비트코인 news: 대분류 업종 (no 소분류)
   // FinancialJuice wire news is 대분류 속보 only, whatever label it carries (owner 2026-12-06).
   const isThemeClose = item => item?.article_format === 'us_theme_close';
-  const mainOf = item => item?.ai?.market === true && [WHY_UP,WHY_DOWN].includes(item.movement_category) ? '시장' : item?.ai?.reuters && ['시장','종목','업종','테마'].includes(item.main_category) ? item.main_category : isThemeClose(item) ? '테마' : item?.editorial_manual && ['속보','시장','업종','테마','종목'].includes(item.category)
-    ? item.category : (item && item.source === 'FinancialJuice') ? '속보' : OWN_MAIN.includes(subOf(item)) ? '업종' : (subOf(item) === '시장' || (SUBS['시장'].includes(subOf(item)) && ![WHY_UP,WHY_DOWN].includes(subOf(item)))) ? '시장' : '종목';
+  const mainOf = item => item?.ai?.reuters && ['시장','종목','업종','테마'].includes(item.main_category) ? item.main_category : isThemeClose(item) ? '테마' : item?.editorial_manual && ['속보','시장','업종','테마','종목'].includes(item.category)
+    ? item.category : (item && item.source === 'FinancialJuice') ? '속보' : OWN_MAIN.includes(subOf(item)) ? '업종' : (subOf(item) === '시장' || SUBS['시장'].includes(subOf(item))) ? '시장' : '종목';
   // The 시장 / 업종 / 종목 tab that also lists a 외신 row ('' when it has no rule label).
   const wireMainOf = item => {
     const category = wireSubOf(item);
@@ -578,8 +577,7 @@
   }
   function inCategory(item, view = { selected, sub, taxonomySelection }) {
     const { selected: tab, sub: part, taxonomySelection: label } = view;
-    const matchesSub = !part || subOf(item) === part || (part === '지수' && item?.ai?.market === true && item.category === '지수');
-    if (tab === '전체') return matchesSub;
+    if (tab === '전체') return !part || subOf(item) === part;
     if (tab === '속보') return isWire(item) && (!part || subOf(item) === part);
     const main = isWire(item) ? wireMainOf(item) : mainOf(item);
     const field = taxonomyField(tab);
@@ -592,7 +590,7 @@
       // Keep existing ETF/industry news in the sector view even without new metadata.
       return labels.length > 0 || (tab === '업종' && main === '업종') || (item?.ai?.reuters && main === tab);
     }
-    return main === tab && matchesSub;
+    return main === tab && (!part || subOf(item) === part);
   }
   function listTimeText(item) {
     if (item?.ai?.alpaca) return alpacaAnalysisTimeText(item);

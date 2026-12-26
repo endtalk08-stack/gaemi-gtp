@@ -24,7 +24,6 @@
   // Names the 관련 시장 rows already know (news-widget MARKET_SYMBOLS) so the symbol badge shows.
   const MARKET_NAME = { dow:'다우존스', nasdaq: '나스닥100', sp500: 'S&P500', sox: '필라델피아 반도체', btc: '비트코인', us10y: '미 국채', dxy: '달러', gold: '금', wti: 'WTI 유가' };
   const MARKET_CATEGORY = { gold: '원자재', wti: '원자재', us10y: '채권', sox: 'ETF', btc: '시장' };   // SOX = 업종; BTC = 시장 (no new subcategory)
-  const INDEX_ANALYSIS = new Set(['nasdaq','sp500','dow','kospi','kosdaq']);
   function marketNewsItems() {
     const now = Date.now();
     return marketItems.filter(item => item && item.status === 'ok' && Array.isArray(item.lines) && item.lines.length &&
@@ -33,7 +32,6 @@
         const lines = item.lines.filter(Boolean);
         return {
           id: 'ai:market:' + item.asset, category: MARKET_CATEGORY[item.asset] || '지수',
-          ...(INDEX_ANALYSIS.has(item.asset) && Number.isFinite(item.change_pct) && item.change_pct !== 0 ? { movement_category: item.change_pct > 0 ? '왜 올랐어?' : '왜 떨어졌어?' } : {}),
           title: item.editorial_edited ? (item.title || lines[0]) : (lines[0] || ''), summary: lines.join('\n'), body: lines.join('\n\n'),
           ...(item.editorial_edited ? { editorial_edited: true } : {}),
           ...(item.article_format === 'market_free_summary' ? { article_format: item.article_format } : {}),
