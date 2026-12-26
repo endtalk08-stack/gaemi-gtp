@@ -454,7 +454,7 @@ test('Reuters market summaries are no longer served, even when the old R2 object
   assert.equal(read.some(key => key.endsWith('/REUTERSOWN.json')), false);
 });
 
-test('Reuters gold and rate summaries reach the 금 and 미 국채 market cards; other Reuters categories do not', () => {
+test('Reuters gold and rate summaries tied to US rates reach the 금 and 미 국채 cards; foreign oil or gold stories and other categories do not', () => {
   const at = new Date(now - 60000).toISOString();
   const reuters = (id, category, keyword, markets) => ({ id, source: '개미지티피', provider: 'Reuters', category,
     article_format: 'reuters_two_sentence_summary', keyword, issues: [keyword], markets, published_at: at });
@@ -465,13 +465,16 @@ test('Reuters gold and rate summaries reach the 금 and 미 국채 market cards;
     reuters('r1', '원자재', '금리 인상 우려로 금 가격 하락', ['미 국채', '금']),
     reuters('r2', '금리', '미 국채금리 하락', ['미 국채']),
     reuters('r3', '지수', '미 증시 상승 마감', ['나스닥100', 'S&P500']),
-    reuters('r4', '국제', '달러 약세', ['달러'])
+    reuters('r4', '국제', '달러 약세', ['달러']),
+    reuters('r5', '원자재', '인도 증시 유가 상승에 하락', ['WTI 유가']),
+    reuters('r6', '원자재', '인도 금 수입 급증', ['금'])
   ], now);
   assert.equal(cards.gold.map(x => x.tag).join('|'), '금리 인상 우려로 금 가격 하락');
   assert.equal(cards['us-10y'].map(x => x.tag).join('|'), '금리 인상 우려로 금 가격 하락|미 국채금리 하락');
   assert.equal(cards['us-2y'].map(x => x.tag).join('|'), '금리 인상 우려로 금 가격 하락|미 국채금리 하락');
   assert.equal(cards.qqq, undefined);
   assert.equal(cards['dollar-index'], undefined);
+  assert.equal(cards.wti, undefined);
 });
 
 test('hourly sector news is switched off: its object is not read and its rows are not shown', async () => {
