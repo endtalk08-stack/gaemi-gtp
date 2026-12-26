@@ -1618,12 +1618,15 @@ test('news page (/) shows the 개미 FM icon instead of the top tabs and it retu
     assert.equal(navs.length, 2);
     for (const nav of navs) {
       const visible=[...nav.querySelectorAll('button')].filter(b=>!b.hidden&&!b.hasAttribute('data-chat-play'));
-      assert.equal(visible.length,url.endsWith('/')?2:1);
+      if(url.endsWith('/') && nav.closest('#mainHeroView')) {
+        assert.equal(nav.hidden,true);
+        assert.equal(visible.length,0);
+        continue;
+      }
+      assert.equal(visible.length,1);
       if(url.endsWith('/')) {
         assert.equal(visible[0].getAttribute('aria-label'),'개미 FM 첫 화면');
-        assert.equal(visible[1].textContent,'FM');
-        assert.equal(visible[1].getAttribute('aria-label'),'전체 뉴스');
-        assert.equal((nav.closest('#mainHeroView') ? visible[0] : visible[1]).getAttribute('aria-current'),'page');
+        assert.equal(nav.querySelector('.fm-gaemi-wordmark'),null);
         assert.equal(visible[0].querySelectorAll('.fm-gaemi-round-lid').length,2);
         assert.match(visible[0].querySelector('img').getAttribute('src'),/assets\/gaemi-playing\.png/);
       }
@@ -1637,7 +1640,8 @@ test('news page (/) shows the 개미 FM icon instead of the top tabs and it retu
     if (url.endsWith('/')) {
       let opened=0;
       w.GaemiGTPApp={showAllNews(){opened++;w.document.getElementById('mainHeroView').classList.add('hidden');}};
-      navs[0].querySelector('.fm-gaemi-wordmark').click();
+      assert.match(w.document.getElementById('heroNewsButton').getAttribute('onclick'),/showAllNews/);
+      w.GaemiCenterNews.showAllNews();
       assert.equal(opened,1);
       assert.equal(w.document.getElementById('mainHeroView').classList.contains('hidden'),true);
       navs[1].querySelector('.gaemi-center-brand').click();
@@ -1661,7 +1665,7 @@ test('news page (/) shows the 개미 FM icon instead of the top tabs and it retu
   assert.match(readFileSync('frontend/shell/left-sidebar-home/left-sidebar-home.css','utf8'),/\.left-sidebar-home__header \{[^}]*height: var\(--gtp-header-height\);/);
   assert.match(readFileSync('frontend/shell/right-panel/right-panel-tabs.css','utf8'),/\.right-panel-header \{[^}]*height: var\(--gtp-header-height\) !important;/);
   assert.match(css, /\.gaemi-news-page \.gaemi-center-mode-nav\.is-fm-brand \{ background: transparent !important; padding: 3px;/);
-  assert.match(css, /\.gaemi-news-page \.gaemi-center-mode-nav\.is-fm-brand > button\.fm-gaemi-wordmark \{[^}]*font-size: 16px;/);
+  assert.match(css, /\.gaemi-news-page #mainHeroView \.gaemi-center-mode-nav\[hidden\] \{ display: none !important; \}/);
   assert.match(css, /\.gaemi-center-mode-nav\.is-fm-brand > button\[aria-current="page"\] \{ background: transparent !important;/);
 });
 
@@ -2097,12 +2101,12 @@ test('news page (/) search box has no "뉴스를 검색하세요" hint; /broadca
   }
 });
 
-test('news homepage centers heading in free space between header and bottom composer', () => {
+test('news homepage centers composer and aligns heading left and mascot right above it', () => {
   const html = readFileSync('frontend/index.html', 'utf8');
   const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
-  assert.match(css, /\.gaemi-news-page #mainHeroView \.gaemi-home-center \{[\s\S]*?grid-template-rows: minmax\(0, 1fr\) auto;\s*gap: 0;/);
-  assert.match(css, /\.gaemi-news-page #mainHeroView \.gaemi-home-heading \{ grid-row: 1; align-self: center; margin: 0; \}/);
-  assert.match(css, /\.gaemi-news-page #mainHeroView \.gaemi-home-search \{ grid-row: 2; align-self: end; \}/);
+  assert.match(css, /\.gaemi-news-page #mainHeroView \.gaemi-home-center \{[^}]*left: 50%;[^}]*top: 50%;[^}]*transform: translate\(-50%, -50%\);/);
+  assert.match(css, /\.gaemi-news-page #mainHeroView \.gaemi-home-heading \{[^}]*bottom: calc\(100% \+ 8px\);[^}]*left: 16px;[^}]*text-align: left;/);
+  assert.match(css, /\.gaemi-news-page \.fm-gaemi-mascot \{[^}]*right: 24px;[^}]*transform: translateY\(-90%\);/);
   assert.match(css, /@media \(max-height: 540px\)/);
   for (const url of ['https://example.test/', 'https://example.test/broadcast']) {
     const dom = new JSDOM(html, { url, runScripts: 'outside-only' });
@@ -2698,7 +2702,7 @@ test('gaemi navigation and default news playback have no separate voice or botto
     const logos=d.querySelectorAll('.gaemi-center-brand .fm-gaemi-floating-picture');
     assert.equal(Boolean(idle),isNews);
     assert.equal(floating,null);
-    assert.equal(logos.length,isNews?2:0);
+    assert.equal(logos.length,isNews?1:0);
     assert.equal(d.querySelectorAll('[data-chat-play]').length,1);
     const player=d.querySelector('.gaemi-chat-top [data-chat-play]');
     assert.ok(player);
@@ -2706,7 +2710,7 @@ test('gaemi navigation and default news playback have no separate voice or botto
       assert.equal(idle.querySelectorAll('.fm-gaemi-eye').length,2);
       assert.equal(idle.getAttribute('aria-hidden'),'true');
       assert.equal(d.querySelector('#mainContent > .gaemi-chat-bottom .fm-gaemi-mascot'),null);
-      // No selectable voice features; the original player stays next to FM.
+      // No selectable voice features; the original player stays next to the centered gaemi.
       w.speechSynthesis={getVoices:()=>[],addEventListener(){},speak(){},cancel(){}};
       w.SpeechSynthesisUtterance=function(){};
       w.eval(readFileSync('frontend/js/reply-speech.js','utf8'));
@@ -2714,7 +2718,7 @@ test('gaemi navigation and default news playback have no separate voice or botto
       assert.equal(d.querySelector('[data-news-voice-picker]'),null);
       assert.equal(d.querySelector('.fm-voice-toggle'),null);
       assert.equal(player.parentElement.classList.contains('gaemi-center-mode-nav'),true);
-      assert.equal(player.previousElementSibling.textContent,'FM');
+      assert.equal(player.previousElementSibling.classList.contains('gaemi-center-brand'),true);
       assert.equal(player.classList.contains('fm-news-top-play'),true);
       assert.equal(d.getElementById('bottomModeBtn').hidden,true);
       assert.equal(d.getElementById('bottomModeMenu').hidden,true);

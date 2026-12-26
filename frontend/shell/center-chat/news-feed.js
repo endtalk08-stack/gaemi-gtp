@@ -98,9 +98,15 @@
       ].filter(Boolean);
       order.forEach(function (button) { bar.appendChild(button); });
     });
-    // Two small top tabs: the original gaemi logo returns home, FM opens the
-    // existing all-news feed. Each of the two existing headers knows its view.
+    // Home uses its composer shortcuts; the news workspace retains one centered
+    // gaemi logo as the existing return-home control.
     document.querySelectorAll('.gaemi-center-mode-nav').forEach(function (nav) {
+      if (nav.closest('#mainHeroView')) {
+        nav.hidden = true;
+        nav.setAttribute('aria-hidden', 'true');
+        nav.replaceChildren();
+        return;
+      }
       const brand = document.createElement('button');
       brand.type = 'button';
       brand.className = 'gaemi-center-brand';
@@ -108,16 +114,8 @@
       brand.title = '개미 FM 첫 화면';
       brand.setAttribute('aria-label', '개미 FM 첫 화면');
       brand.addEventListener('click', showChat);
-      const fm = document.createElement('button');
-      fm.type = 'button';
-      fm.className = 'fm-gaemi-wordmark';
-      fm.textContent = 'FM';
-      fm.title = '전체 뉴스';
-      fm.setAttribute('aria-label', '전체 뉴스');
-      fm.addEventListener('click', showAllNews);
-      (nav.closest('#mainHeroView') ? brand : fm).setAttribute('aria-current','page');
       nav.classList.add('is-fm-brand');
-      nav.replaceChildren(brand, fm);
+      nav.replaceChildren(brand);
       // Relocate the existing workspace player (not a new player).
       const player = nav.closest('.gaemi-chat-top')?.querySelector('[data-chat-play]');
       if (player) {
