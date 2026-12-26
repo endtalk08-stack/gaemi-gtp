@@ -1618,10 +1618,12 @@ test('news page (/) shows the 개미 FM icon instead of the top tabs and it retu
     assert.equal(navs.length, 2);
     for (const nav of navs) {
       const visible=[...nav.querySelectorAll('button')].filter(b=>!b.hidden);
-      assert.equal(visible.length,1);
+      assert.equal(visible.length,url.endsWith('/')?2:1);
       if(url.endsWith('/')) {
         assert.equal(visible[0].getAttribute('aria-label'),'개미 FM 첫 화면');
-        assert.equal(visible[0].querySelector('.fm-gaemi-wordmark').textContent,'FM');
+        assert.equal(visible[1].textContent,'FM');
+        assert.equal(visible[1].getAttribute('aria-label'),'전체 뉴스');
+        assert.equal((nav.closest('#mainHeroView') ? visible[0] : visible[1]).getAttribute('aria-current'),'page');
         assert.equal(visible[0].querySelectorAll('.fm-gaemi-round-lid').length,2);
         assert.match(visible[0].querySelector('img').getAttribute('src'),/assets\/gaemi-playing\.png/);
       }
@@ -1633,8 +1635,11 @@ test('news page (/) shows the 개미 FM icon instead of the top tabs and it retu
       }
     }
     if (url.endsWith('/')) {
-      w.GaemiCenterNews.showNews();
-      w.document.getElementById('mainHeroView').classList.add('hidden');
+      let opened=0;
+      w.GaemiGTPApp={showAllNews(){opened++;w.document.getElementById('mainHeroView').classList.add('hidden');}};
+      navs[0].querySelector('.fm-gaemi-wordmark').click();
+      assert.equal(opened,1);
+      assert.equal(w.document.getElementById('mainHeroView').classList.contains('hidden'),true);
       navs[1].querySelector('.gaemi-center-brand').click();
       assert.equal(w.document.getElementById('mainContent').classList.contains('is-news-view'), false);
       assert.equal(w.document.getElementById('mainHeroView').classList.contains('hidden'), false);
@@ -1655,8 +1660,8 @@ test('news page (/) shows the 개미 FM icon instead of the top tabs and it retu
   assert.match(css,/\.gaemi-broadcast-page \{ --gtp-header-height: 40px; \}/);
   assert.match(readFileSync('frontend/shell/left-sidebar-home/left-sidebar-home.css','utf8'),/\.left-sidebar-home__header \{[^}]*height: var\(--gtp-header-height\);/);
   assert.match(readFileSync('frontend/shell/right-panel/right-panel-tabs.css','utf8'),/\.right-panel-header \{[^}]*height: var\(--gtp-header-height\) !important;/);
-  assert.match(css, /\.gaemi-news-page \.gaemi-center-mode-nav\.is-fm-brand \{ background: transparent !important; padding: 0; \}/);
-  assert.match(css, /\.gaemi-news-page \.gaemi-center-mode-nav \.gaemi-center-brand \{[^}]*letter-spacing: \.32em;/);
+  assert.match(css, /\.gaemi-news-page \.gaemi-center-mode-nav\.is-fm-brand \{ background: var\(--gtp-surface-2\) !important; padding: 3px;/);
+  assert.match(css, /\.gaemi-news-page \.gaemi-center-mode-nav\.is-fm-brand > button\.fm-gaemi-wordmark \{[^}]*font-size: 16px;/);
 });
 
 test('news page (/) hides the play button on the Plugin tab; /broadcast keeps it', () => {

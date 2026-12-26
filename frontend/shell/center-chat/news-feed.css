@@ -118,17 +118,22 @@
 .gaemi-news-page #mainContent.is-news-view > #gaemiCenterNewsFeed { display: none !important; }
 
 /* 뉴스 페이지(/) 가운데 위: 탭 대신 "FM NEWS" 한 줄(민재 2026-12-19). 누르면 첫 화면. 방송 페이지 탭은 그대로. */
-.gaemi-news-page .gaemi-center-mode-nav.is-fm-brand { background: transparent !important; padding: 0; }
+.gaemi-news-page .gaemi-center-mode-nav.is-fm-brand { background: var(--gtp-surface-2) !important; padding: 3px; gap: 2px; }
 /* 좁은 화면의 '탭 3개용 왼쪽 16px 당김'(위 480px 규칙)이 FM NEWS까지 왼쪽으로 밀었다(민재 2026-12-19). FM NEWS는 늘 가운데 칸 정가운데. */
 .gaemi-news-page .gaemi-app-header .gaemi-center-mode-nav.is-fm-brand { left: 50% !important; }
-.gaemi-news-page .gaemi-center-mode-nav .gaemi-center-brand {
-  padding: 6px 12px; border-radius: 9999px; background: transparent; color: var(--gtp-text); font-family: inherit;
-  font-size: 13px; font-weight: 700; line-height: 20px; letter-spacing: .32em; text-indent: .32em; white-space: nowrap; cursor: pointer;
+.gaemi-news-page .gaemi-center-mode-nav.is-fm-brand > button {
+  display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0;
+  border: 0; border-radius: 9999px; background: transparent; color: var(--gtp-text); font-family: inherit; line-height: 1; cursor: pointer;
 }
-.gaemi-news-page .gaemi-center-mode-nav .gaemi-center-brand {
-  display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: auto; height: 44px; padding: 0 8px; line-height: 1; text-indent: 0;
+.gaemi-news-page .gaemi-center-mode-nav.is-fm-brand > button.gaemi-center-brand { width: 46px; min-width: 46px; }
+.gaemi-news-page .gaemi-center-mode-nav.is-fm-brand > button.fm-gaemi-wordmark { width: 44px; min-width: 44px; font-size: 16px; font-weight: 700; letter-spacing: .12em; white-space: nowrap; }
+.gaemi-news-page .gaemi-center-mode-nav.is-fm-brand > button[aria-current="page"] { background: var(--gtp-surface-3); box-shadow: none; color: var(--gtp-text); }
+.gaemi-news-page .gaemi-center-mode-nav.is-fm-brand > button:focus-visible { outline: 2px solid var(--gtp-muted); outline-offset: -2px; }
+@media (max-width: 340px) {
+  .gaemi-news-page .gaemi-app-header .gaemi-center-mode-nav.is-fm-brand { left: calc(50% - 12px) !important; }
+  .gaemi-news-page .gaemi-center-mode-nav.is-fm-brand > button.gaemi-center-brand { width: 42px; min-width: 42px; }
+  .gaemi-news-page .gaemi-center-mode-nav.is-fm-brand > button.fm-gaemi-wordmark { width: 36px; min-width: 36px; }
 }
-.gaemi-news-page .fm-gaemi-wordmark { font-size: 13px; font-weight: 700; letter-spacing: .18em; line-height: 1; white-space: nowrap; }
 .gaemi-news-page .fm-gaemi-float-body {
   position: relative;
   display: block;
@@ -177,8 +182,7 @@
   50% { transform: translateY(-4px) rotate(2deg); }
 }
 
-.gaemi-news-page .gaemi-center-mode-nav .gaemi-center-brand:hover,
-.gaemi-news-page .gaemi-center-mode-nav .gaemi-center-brand:focus-visible { background: var(--gtp-surface-2); outline: none; }
+.gaemi-news-page .gaemi-center-mode-nav.is-fm-brand > button:not([aria-current="page"]):hover { background: var(--gtp-hover); }
 
 /* 뉴스 페이지(/) 오른쪽 패널 머리줄: ··· 메뉴와 최대화 단추는 뺀다(민재 2026-12-19, 오른쪽은 나중에 채팅 자리). 닫기(×)는 그대로. 방송 페이지는 그대로. */
 .gaemi-news-page #rightPanel .right-panel-workspace-menu-wrap,
