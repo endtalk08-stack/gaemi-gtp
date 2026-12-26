@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/reuters_two_country_filter_test_20261226.py","request_id":"reuters-two-country-filter-20261226","timeout":180}
