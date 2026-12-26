@@ -2148,10 +2148,16 @@ test('News page on a phone: the reading caption sits right above the visible sea
 
   api.showChatCaption(item);
   assert.equal(caption().style.getPropertyValue('--gaemi-caption-bottom'), '', 'broadcast page: no bubble position');
+  assert.equal(caption().querySelector('[data-gnw-chat-peek]'),null,'no mascot in broadcast');
 
   w.document.documentElement.classList.add('gaemi-news-page');
   api.showChatCaption(item);
-  assert.equal(caption().style.getPropertyValue('--gaemi-caption-bottom'), '112px', '12px above the search box');
+  assert.equal(caption().style.getPropertyValue('--gaemi-caption-bottom'), '138px', 'space for gaemi above the input box');
+  assert.ok(caption().classList.contains('is-chat-read-caption'));
+  assert.equal(caption().querySelectorAll('[data-gnw-chat-peek] .fm-gaemi-eye').length,2);
+  assert.ok(caption().classList.contains('is-visible'));
+  api.hideChatCaption();
+  assert.equal(caption().classList.contains('is-visible'),false,'hide includes mascot');
 
   caption().style.removeProperty('--gaemi-caption-bottom');
   narrow = false;
@@ -2161,6 +2167,8 @@ test('News page on a phone: the reading caption sits right above the visible sea
   const css = require('node:fs').readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
   assert.match(css, /@media \(max-width: 480px\) \{\n  \.gaemi-news-page \.gnw-onair-caption \{/);
   assert.match(css, /-webkit-line-clamp: 2;/);
+  assert.match(css, /\.gaemi-news-page \.gnw-chat-peek \{ display: none; \}/);
+  assert.match(css, /\.gnw-onair-caption\.is-chat-read-caption\.is-visible \.gnw-chat-peek \{/);
 });
 
 test('News page phone caption bubble is pastel mustard: light #F6E7B4 with dark text, dark mode #78633C with light text', () => {
