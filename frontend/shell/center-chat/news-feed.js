@@ -97,7 +97,7 @@
       const brand = document.createElement('button');
       brand.type = 'button';
       brand.className = 'gaemi-center-brand';
-      brand.innerHTML = '<span class="fm-gaemi-float-body"><img src="assets/gaemi-playing.png?v=20261226-bent" class="fm-gaemi-floating-picture" alt="" draggable="false"><span class="fm-gaemi-round-lid fm-gaemi-round-lid--left"></span><span class="fm-gaemi-round-lid fm-gaemi-round-lid--right"></span></span>';
+      brand.innerHTML = '<span class="fm-gaemi-float-body"><img src="assets/gaemi-playing.png?v=20261226-bent" class="fm-gaemi-floating-picture" alt="" draggable="false"><span class="fm-gaemi-round-lid fm-gaemi-round-lid--left"></span><span class="fm-gaemi-round-lid fm-gaemi-round-lid--right"></span></span><span class="fm-gaemi-wordmark" aria-hidden="true">FM</span>';
       brand.title = '개미 FM 첫 화면';
       brand.setAttribute('aria-label', '개미 FM 첫 화면');
       brand.addEventListener('click', showChat);

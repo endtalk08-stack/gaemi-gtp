@@ -1621,6 +1621,7 @@ test('news page (/) shows the 개미 FM icon instead of the top tabs and it retu
       assert.equal(visible.length,1);
       if(url.endsWith('/')) {
         assert.equal(visible[0].getAttribute('aria-label'),'개미 FM 첫 화면');
+        assert.equal(visible[0].querySelector('.fm-gaemi-wordmark').textContent,'FM');
         assert.equal(visible[0].querySelectorAll('.fm-gaemi-round-lid').length,2);
         assert.match(visible[0].querySelector('img').getAttribute('src'),/assets\/gaemi-playing\.png/);
       }
