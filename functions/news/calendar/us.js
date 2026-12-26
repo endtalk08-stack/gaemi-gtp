@@ -11,6 +11,10 @@ function cleanItem(raw) {
   const title = text(raw?.title, 70);
   const time = text(raw?.time, 40);
   if (!title || Number.isNaN(Date.parse(time))) return null;
+  if (raw.kind === 'earnings_call') {
+    return {id:text(raw.id,40),kind:'earnings_call',time,title,
+      ticker:text(raw.ticker,15),detail:text(raw.detail,150),source:'TradingView'};
+  }
   if (raw.kind === 'fed_event') {
     const eventType = ['fomc_press_conference', 'testimony', 'speech'].includes(raw.event_type) ? raw.event_type : null;
     if (!eventType) return null;
@@ -48,6 +52,15 @@ function cleanItem(raw) {
   };
 }
 
+async function readCallNotices(env) {
+  try {
+    const object=await env.DATA_R2.get('news/stocks/us/EARNINGSCALLS.json');
+    if (!object) return [];
+    const data=await object.json();
+    if (data?.ok !== true || data.provider !== 'Quartr' || data.publication_enabled !== true || !Array.isArray(data.events)) return [];
+    return data.events.filter(x=>x?.kind==='earnings_call').slice(-400).map(cleanItem).filter(Boolean);
+  } catch (_) { return []; }
+}
 export async function onRequestGet({ env }) {
   if (!env.DATA_R2 || typeof env.DATA_R2.get !== 'function') {
     return Response.json({ ok: false, error: 'calendar_unavailable', items: [] }, { status: 503 });
@@ -59,12 +72,13 @@ export async function onRequestGet({ env }) {
     return Response.json({ ok: false, error: 'calendar_unavailable', items: [] }, { status: 503 });
   }
   const krIpo = await readKrIpoSchedule(env);
-  if (!object) return Response.json({ ok: true, generated_at: null, items: krIpo }, { headers: CACHE });
+  const callNotices = await readCallNotices(env);
+  if (!object) return Response.json({ ok: true, generated_at: null, items: [...krIpo,...callNotices].sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)) }, { headers: CACHE });
   try {
     const data = await object.json();
     if (data?.ok !== true || !Array.isArray(data.items)) throw new Error('invalid');
     const base=data.items.map(cleanItem).filter(Boolean).slice(0,400);
-    const items=krIpo.length ? [...base,...krIpo].sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)) : base;
+    const items=krIpo.length || callNotices.length ? [...base,...krIpo,...callNotices].sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)) : base;
     return Response.json({ ok: true, generated_at: text(data.generated_at, 40) || null, items }, { headers: CACHE });
   } catch (_) {
     return Response.json({ ok: false, error: 'invalid_calendar', items: [] }, { status: 502 });

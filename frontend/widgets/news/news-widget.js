@@ -8,7 +8,7 @@
   const SUBS = {
     // 종목 소분류 in the order things happen: 일정 -> 의견 -> 실적 -> 기술적 -> 움직임 -> 수급 -> 회사 소식.
     // 기술적(민재 2026-12-19): 나중 키움 조건검색 기술적 뉴스 자리. 경영: 임원 인사·이사회·CEO 계약·기부 같은 회사 경영 소식.
-    '종목': ['일정','투자의견','실적','기술적',WHY_UP,WHY_DOWN,AI_CATEGORY,'수급','계약','제품','재무','인수합병','경영','법률'],
+    '종목': ['일정','투자의견','실적','어닝콜','기술적',WHY_UP,WHY_DOWN,AI_CATEGORY,'수급','계약','제품','재무','인수합병','경영','법률'],
     // 비트코인 칸은 이름만 가상자산(민재 2026-12-19). 분류 기준은 그대로, 관련 시장 이름 '비트코인'도 그대로.
     '시장': ['지수','가상자산','지표','금리','정책','국제','원자재']
   };
@@ -1699,7 +1699,7 @@
         ${bodyBroadcastSettingsMarkup()}
       </div>
       ${taxonomyField() ? taxonomyFilterMarkup() : `<div class="gnw-subcategories" role="group" aria-label="세부 분류">
-        ${['종목','시장'].map(name=>[name,SUBS[name],subsOn(name)]).map(([name,group,on])=>`<div class="gnw-subgroup gnw-subgroup--${name==='종목'?'stock':'market'}${on?'':' is-off'}">${group.map((c,i)=>`${name==='종목'&&i===6?'<span class="gnw-subbreak" aria-hidden="true"></span>':''}<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}"${on?'':' disabled'}>${escape(c)}</button>`).join('')}</div>`).join('')}
+        ${['종목','시장'].map(name=>[name,SUBS[name],subsOn(name)]).map(([name,group,on])=>`<div class="gnw-subgroup gnw-subgroup--${name==='종목'?'stock':'market'}${on?'':' is-off'}">${group.map((c,i)=>`${name==='종목'&&i===7?'<span class="gnw-subbreak" aria-hidden="true"></span>':''}<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}"${on?'':' disabled'}>${escape(c)}</button>`).join('')}</div>`).join('')}
       </div>`}
       <div class="gnw-list">
         ${renderAllList()}

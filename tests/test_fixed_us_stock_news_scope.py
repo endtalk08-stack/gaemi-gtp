@@ -1,4 +1,4 @@
-"""Fixed scope shared by both independent news collectors."""
+"""Analyst fixed scope and Alpaca turnover-based scope are independent."""
 import datetime as dt
 import io
 import json
@@ -59,7 +59,16 @@ class FixedStockNewsScope(unittest.TestCase):
         self.assertTrue(calendar.analyst_in_top100({"tickers":["GOOG"]},US_NEWS_SYMBOLS))
         self.assertFalse(calendar.analyst_in_top100({"tickers":["NVDA","HPE"]},US_NEWS_SYMBOLS))
 
-class FixedAlpacaScope(unittest.TestCase):
+class TurnoverAlpacaScope(unittest.TestCase):
+    def setUp(self):
+        from unittest.mock import patch
+        from backend import us_alpaca_private as job
+        self.names={"NVDA":"엔비디아","HPE":"HP엔터프라이즈","IREN":"아이렌","BRKB":"버크셔","GOOGL":"알파벳"}
+        self.names.update({f"MOCK{i}":f"종목{i}" for i in range(94)})
+        self.symbols=tuple("BRK.B" if s=="BRKB" else s for s in self.names)+("GOOG",)
+        self.addCleanup(patch.stopall)
+        patch.object(job,"turnover_scope",return_value=(self.names,self.symbols)).start()
+
     def test_receive_and_pending_gate_before_ai(self):
         from collections import Counter
         from unittest.mock import patch
@@ -70,10 +79,11 @@ class FixedAlpacaScope(unittest.TestCase):
         def row(ident, symbol):
             return {"id":ident,"headline":"New product "+ident,"symbols":[symbol],
                     "created_at":now.isoformat(),"summary":"Example", "url":"https://example.com/"+ident}
-        self.assertEqual(set(job.ranking()),US_NEWS_SYMBOLS)
-        job.accept(db,row("a","HPE"),job.ranking(),now.timestamp(),stats)
+        self.assertEqual(set(job.ranking()),set(self.names))
+        self.assertEqual(len(self.symbols),100)
+        job.accept(db,row("a","XYZ"),job.ranking(),now.timestamp(),stats)
         self.assertEqual(stats["outside_scope"],1)
-        job.accept(db,row("old","HPE"),{"HPE":"HP엔터프라이즈"},now.timestamp(),stats)
+        job.accept(db,row("old","XYZ"),{"XYZ":"기타"},now.timestamp(),stats)
         with patch.object(job.urllib.request,"urlopen",side_effect=AssertionError("no AI calls")):
             job.process(db,"fixture",stats)
         self.assertEqual(db.execute("SELECT status FROM news WHERE id='old'").fetchone()[0],"outside_scope")
@@ -83,7 +93,7 @@ class FixedAlpacaScope(unittest.TestCase):
         self.assertEqual(db.execute("SELECT ticker FROM news WHERE id='stock'").fetchone()[0],"IREN")
         db.close()
 
-    def test_catchup_single_request_exact_scope(self):
+    def test_catchup_single_request_exact_turnover_scope(self):
         from collections import Counter
         from unittest.mock import patch
         from backend import us_alpaca_private as job
@@ -96,10 +106,10 @@ class FixedAlpacaScope(unittest.TestCase):
             job.catchup(db,job.ranking(),"key","secret",Counter())
         self.assertEqual(len(requests),1)
         query=urllib.parse.parse_qs(urllib.parse.urlsplit(requests[0].full_url).query)
-        self.assertEqual(tuple(query["symbols"][0].split(",")),ALPACA_NEWS_SYMBOLS)
+        self.assertEqual(tuple(query["symbols"][0].split(",")),self.symbols)
         db.close()
 
-    def test_stream_subscribes_to_only_fixed_scope(self):
+    def test_stream_subscribes_to_exact_100_turnover_symbols(self):
         import asyncio
         import tempfile
         from types import SimpleNamespace
@@ -108,6 +118,7 @@ class FixedAlpacaScope(unittest.TestCase):
         async def run(path):
             stop=asyncio.Event()
             sent=[]
+            symbols=self.symbols
             class Socket:
                 async def __aenter__(self): return self
                 async def __aexit__(self,*args): pass
@@ -116,11 +127,11 @@ class FixedAlpacaScope(unittest.TestCase):
                     if not sent: return json.dumps([{"T":"success","msg":"connected"}])
                     if len(sent)==1: return json.dumps([{"T":"success","msg":"authenticated"}])
                     stop.set()
-                    return json.dumps([{"T":"subscription","news":list(ALPACA_NEWS_SYMBOLS)}])
+                    return json.dumps([{"T":"subscription","news":list(symbols)}])
             provider=SimpleNamespace(connect=lambda *a,**k:Socket())
             with patch.dict("sys.modules",{"websockets":provider}), patch.object(job,"recovery"):
                 await job.stream_forever(path,"key","secret",stop)
-            self.assertEqual(sent[-1],{"action":"subscribe","news":list(ALPACA_NEWS_SYMBOLS)})
+            self.assertEqual(sent[-1],{"action":"subscribe","news":list(symbols)})
         with tempfile.TemporaryDirectory() as temp:
             asyncio.run(run(Path(temp)/"pilot.sqlite3"))
 
@@ -142,8 +153,17 @@ class FixedAlpacaScope(unittest.TestCase):
                 db.commit()
             rows=export.build_feed(path,now)["items"]
             self.assertEqual([row["tickers"] for row in rows],[["NVDA"]])
+            # New articles accepted through a complete turnover scope are exported even if
+            # the ticker wasn't in the original fixed heatmap list.
             with job.connect_db(path) as db:
-                self.assertEqual(db.execute("SELECT count(*) FROM news").fetchone()[0],2)
+                job.accept(db,{"id":"new-HPE","headline":"New HPE contract","symbols":["HPE"],
+                    "created_at":now.isoformat(),"summary":"Example","url":"https://example.com/new-HPE"},
+                    self.names,now.timestamp(),Counter(),turnover=True)
+                db.execute("UPDATE news SET status='private_ready',result=? WHERE id='new-HPE'",(json.dumps(result),))
+                db.commit()
+            self.assertEqual({tuple(row["tickers"]) for row in export.build_feed(path,now)["items"]},{("NVDA",),("HPE",)})
+            with job.connect_db(path) as db:
+                self.assertEqual(db.execute("SELECT count(*) FROM news").fetchone()[0],3)
 
 if __name__ == "__main__":
     unittest.main()

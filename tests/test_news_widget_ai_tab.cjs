@@ -60,7 +60,7 @@ test('tabs and 소분류 order, and the loader asks for market AI, intros and ma
   assert.deepEqual(tabs, ['전체', '외신', '시장', '섹터', '테마', '종목']);
   const subs = [...root.querySelectorAll('[data-gnw-sub]')].map(b => b.textContent);
   assert.equal(subs[0], '일정');                        // no 전체 chip; 종목 소분류 in time order
-  assert.deepEqual(subs.slice(0, 14), ['일정', '투자의견', '실적', '기술적', '왜 올랐어?', '왜 떨어졌어?', '움직임', '수급', '계약', '제품', '재무', '인수합병', '경영', '법률']);
+  assert.deepEqual(subs.slice(0, 15), ['일정', '투자의견', '실적', '어닝콜', '기술적', '왜 올랐어?', '왜 떨어졌어?', '움직임', '수급', '계약', '제품', '재무', '인수합병', '경영', '법률']);
   // The 120b TOP20 stock analysis (/news/ai/us/top20) was removed on 2026-12-15.
   assert.deepEqual([...new Set(requested)].sort(),
     ['/news/ai/us/market?include=kr', '/news/ai/us/profiles', '/news/macro/us']);

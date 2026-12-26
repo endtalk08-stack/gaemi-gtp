@@ -541,3 +541,27 @@ test('Reuters whole feed: cryptocurrency with no ticker and approved market arti
   assert.equal(data.items[0].body,content.trim());
   assert.deepEqual(data.items[0].markets,['비트코인']);
 });
+
+test('Quartr earnings calls are separate stock articles and start notices in the schedule', async () => {
+  const {onRequestGet:macro}=await import('../functions/news/macro/us.js');
+  const {onRequestGet:calendar}=await import('../functions/news/calendar/us.js');
+  const now=new Date().toISOString();
+  const article={id:'4abc456789abcdef',source:'개미지티피',provider:'Quartr',main_category:'종목',category:'어닝콜',
+    article_format:'ai_body',title:'마이크론 전망',body:'마이크론 경영진은 수요가 증가할 것으로 전망했다.',summary:'마이크론 경영진은 수요가 증가할 것으로 전망했다.',
+    keyword:'메모리 수요 증가',issues:['메모리 수요 증가'],tickers:['MU'],markets:[],published_at:now,source_published_at:now,ai_analyzed_at:now,
+    url:'https://www.tradingview.com/news/example/'};
+  const events=[{id:'call:1',kind:'earnings_call',ticker:'MU',title:'마이크론 어닝콜 시작 알림',time:now,detail:'TradingView 시작 알림 게시 시각'}];
+  const env={DATA_R2:{get:async key=>{
+    if(key==='news/stocks/us/EARNINGSCALLS.json')return {json:async()=>({ok:true,provider:'Quartr',publication_enabled:true,items:[article],events})};
+    if(key==='news/stocks/us/MACROFEED.json'||key==='news/stocks/us/ECONCAL.json')return {json:async()=>({ok:true,items:[]})};
+    return null;
+  }}};
+  const result=await(await macro({env})).json();
+  const row=result.items.find(x=>x.provider==='Quartr');
+  assert.equal(row.category,'어닝콜');
+  assert.equal(row.main_category,'종목');
+  assert.equal(row.body,article.body);
+  assert.deepEqual(row.tickers,['MU']);
+  const schedule=await(await calendar({env})).json();
+  assert.ok(schedule.items.some(x=>x.kind==='earnings_call'&&x.title==='마이크론 어닝콜 시작 알림'&&x.time===now));
+});
