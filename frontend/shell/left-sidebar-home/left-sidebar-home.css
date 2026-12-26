@@ -54,6 +54,25 @@ body.left-home-closed #leftSidebarHome.left-sidebar-home {
   letter-spacing: -0.025em;
 }
 
+.gaemi-news-page .left-sidebar-home__title.is-gaemifm-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 18px;
+  line-height: 1;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.gaemi-news-page .left-sidebar-home__title.is-gaemifm-brand::before {
+  content: '';
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  background: url("../../assets/gaemi-playing.png?v=20261226-bent") center / contain no-repeat;
+  filter: invert(1);
+}
+.gaemi-news-page .left-sidebar-home__title.is-gaemifm-brand:where(.dark *)::before { filter: none; }
+
 .left-sidebar-home__brand-menu {
   min-width: 0;
   height: var(--gtp-header-control-size);
