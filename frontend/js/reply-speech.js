@@ -200,7 +200,8 @@
 
   function mountVoicePicker() {
     if(window.GaemiGTPPageMode!=='news'||!('speechSynthesis' in window))return;
-    const play=document.querySelector('[data-chat-play]');
+    // Always anchor the voice setting beside the original header player.
+    const play=document.querySelector('.gaemi-chat-top [data-chat-play]')||document.querySelector('[data-chat-play]');
     if(!play||document.querySelector('[data-news-voice-picker]'))return;
     const wrap=document.createElement('div');
     wrap.className='fm-voice-picker';
