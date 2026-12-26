@@ -380,7 +380,8 @@ async function enabledReutersItems(env) {
     return data.items.slice(0,200).filter(row => row?.provider === 'Reuters' && row.source === OWN_SOURCE &&
       groups[row.main_category]?.includes(row.category) && row.article_format === 'ai_body' &&
       text(row.body,6000) && text(row.keyword,100) && Number.isFinite(Date.parse(row.source_published_at)) &&
-      Date.parse(row.published_at) <= now + 300000 && Date.parse(row.published_at) >= now - 86400000);
+      Date.parse(row.published_at) <= now + 300000 && Date.parse(row.published_at) >= now - 86400000)
+      .map(row => row.main_category === "시장" ? { ...row, tickers: [], company_profiles: {} } : row);
   } catch (_) { return []; }
 }
 export async function macroFeed({ env }, original = false, withKrPopular = false) {
