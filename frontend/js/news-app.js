@@ -225,6 +225,12 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       return fmText(typeof captionOf==='function' ? captionOf(item) :
         fmLabels([item.keyword,item.ai?.headline_keyword,...(Array.isArray(item.issues)?item.issues:[])])[0]);
     }
+    function fmAnalystShortIssue(item) {
+      // A legacy analyst row can have a full numerical issue and a shorter,
+      // separately stored keyword. Reuse the saved keyword only; no rewriting.
+      if((item.display_category||item.category)!=='투자의견'||!fmText(item.keyword))return '';
+      return fmIssueOf({...item,issues:[]});
+    }
     function fmNewsArticle(item,body,marks) {
       const targets=fmNewsTargets(item,marks);
       const sectors=fmLabels(item.related_sectors),themes=fmLabels(item.related_themes);
@@ -236,10 +242,14 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       // Short translated wire articles keep the existing title-free layout.
       const translated = main==='속보' || item.source==='FinancialJuice' ||
         (Boolean(item.source) && item.source!=='개미지티피' && !item.ai && !item.editorial_manual);
-      const issue=translated ? '' : fmIssueOf(item);
+      let issue=translated ? '' : fmIssueOf(item);
       const savedTitle=fmText(item.title);
       const isBodyCopy=Boolean(fmComparable(savedTitle) && fmComparable(body).startsWith(fmComparable(savedTitle)));
       const title=translated ? '' : savedTitle && !isBodyCopy ? savedTitle : issue;
+      if (sub==='투자의견' && issue && fmComparable(title)===fmComparable(issue)) {
+        const short=fmAnalystShortIssue(item);
+        issue=short && fmComparable(short)!==fmComparable(title) ? short : '';
+      }
       let text=body;
       const stockTargets=targets.filter(t=>t.kind==='stock');
       let intro='';
@@ -387,7 +397,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
           item.source, ...(item.issues || []), ...(item.industries || []), ...(item.related_sectors || []), ...(item.related_themes || []), ...(item.markets || []),
           ...symbolsFor(item).map(knownName)];
         return fields.some(field=>searchNorm(field).includes(term)) ||
-          (fmNewsMode() && searchNorm(fmIssueOf(item)).includes(term));
+          (fmNewsMode() && [fmIssueOf(item),fmAnalystShortIssue(item)].some(value=>searchNorm(value).includes(term)));
       });
       return matched.sort((a,b)=>(Number(b.sort_timestamp)||0)-(Number(a.sort_timestamp)||0));
     }
