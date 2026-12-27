@@ -384,6 +384,11 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       // when the same spelling is a stock ticker (such as HBM). Explicit stock
       // or market selections retain their own existing routing.
       if (fmNewsMode() && !selection?.symbol && !selection?.newsMarket) {
+        // Literal category names are different from article-level tags. Use
+        // exactly the existing news category view (업종 is displayed as 섹터).
+        const group=['섹터','섹터분류','업종','업종분류'].includes(term) ? '섹터'
+          : ['테마','테마분류'].includes(term) ? '테마' : '';
+        if(group)return newest(rows.filter(item=>(window.GaemiGTPNewsWidget?.categoriesOf?.(item)||[]).includes(group)));
         const taxonomyMatches=rows.filter(item=>['sector','theme'].some(kind=>hasNewsTaxonomy(item,kind,query)));
         if(taxonomyMatches.length)return newest(taxonomyMatches);
       }
