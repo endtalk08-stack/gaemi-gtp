@@ -707,6 +707,41 @@
     const intro = ['지표','일정'].includes(item?.category) && item.source === '개미지티피' ? String(item.indicator_intro || '').trim() : '';
     return [copy,intro && !copy.includes(intro) ? intro : ''].filter(Boolean).join(' ').slice(0, item?.ai?.reuters || isLongFeatureArticle(item) || isFreeMarketSummary(item) ? 6000 : 1200).trim();
   }
+  // Only normalize financial percentage expressions in text sent to local TTS.
+  // Preserve article data, captions, ticker names and the original voice selection.
+  function broadcastSpeechText(text) {
+    const digits = ['영','일','이','삼','사','오','육','칠','팔','구'];
+    function integer(word) {
+      const value = word.replace(/,/g,'').replace(/^0+(?=\d)/,'');
+      if (value === '0' || !value) return '영';
+      const units = ['', '만', '억', '조', '경'];
+      if (value.length > 20) return [...value].map(d => digits[Number(d)]).join(' ');
+      const groups = [];
+      for (let end=value.length, g=0; end>0; end-=4,g++) {
+        const part = value.slice(Math.max(0,end-4),end);
+        let spoken = '';
+        for (let i=0; i<part.length; i++) {
+          const d=Number(part[i]), power=part.length-i-1;
+          if (d) spoken += (d===1 && power>0 ? '' : digits[d]) + ['', '십','백','천'][power];
+        }
+        if (spoken) groups.unshift((spoken==='일' && g===1 ? '' : spoken) + units[g]);
+      }
+      return groups.join(' ');
+    }
+    function number(word) {
+      const sign=word[0]==='+' ? '플러스 ' : /^[−-]/.test(word) ? '마이너스 ' : '';
+      const [whole,fraction]=word.replace(/^[+−-]\s*/,'').split('.');
+      return sign + integer(whole) + (fraction === undefined ? '' : ' 점 ' + [...fraction].map(d=>digits[Number(d)]).join(' '));
+    }
+    const amount = '[+−-]?\\s*(?:\\d{1,3}(?:,\\d{3})+|\\d+|(?=\\.\\d))(?:\\.\\d+)?';
+    const unit = '(?:[%％]\\s*(?:[pP](?![A-Za-z])|포인트)|퍼센트\\s*포인트|[%％]|퍼센트)';
+    const pattern = new RegExp('(?<![A-Za-z0-9.,])(' + amount + ')(?:\\s*[~～–—-]\\s*(' + amount + '))?\\s*(' + unit + ')','g');
+    return String(text || '').replace(pattern,(match,first,second,unitText) => {
+      const keptSpace = /^\s+/.exec(match)?.[0] || '';
+      const point = /[pP]|포인트/.test(unitText);
+      return keptSpace + number(first.trim()) + (second ? '에서 ' + number(second.trim()) : '') + (point ? ' 퍼센트 포인트' : ' 퍼센트');
+    });
+  }
   function broadcastCategory(item) {
     if (isWire(item)) return '속보';
     if (isThemeClose(item) || (item?.ai?.reuters && mainOf(item)==='테마')) return '업종';
@@ -1203,7 +1238,7 @@
         const response = await fetch(TTS_ENDPOINT, {
           method:'POST', mode:'cors', targetAddressSpace:'loopback',
           headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({text,voice:voiceForBroadcastItem(directText ? {category:'종목'} : article),lang:'ko',response_format:'wav'}),
+          body:JSON.stringify({text:broadcastSpeechText(text),voice:voiceForBroadcastItem(directText ? {category:'종목'} : article),lang:'ko',response_format:'wav'}),
           signal:request.signal
         });
         if (!response.ok) throw Error('voice_unavailable');
@@ -1422,7 +1457,7 @@
       mode: 'cors',
       targetAddressSpace: 'loopback',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: spokenText, voice: voiceForBroadcastItem(item), lang: 'ko', response_format: 'wav' }),
+      body: JSON.stringify({ text: broadcastSpeechText(spokenText), voice: voiceForBroadcastItem(item), lang: 'ko', response_format: 'wav' }),
       signal: controller.signal
     });
     if (broadcast.abortController === controller) broadcast.abortController = null;
