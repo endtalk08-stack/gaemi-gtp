@@ -25,8 +25,10 @@ body{background:var(--bg);color:var(--paper);font-family:Pretendard,"Noto Sans K
 .sector-change{color:var(--accent);font-size:clamp(19px,2.3vw,47px);font-weight:750;letter-spacing:-.045em;line-height:1.1}.stocks{display:grid;gap:clamp(8px,1.65vh,20px);margin-top:clamp(8px,2.6vh,40px);width:100%}
 .company{font-size:clamp(20px,2.65vw,55px);font-weight:650;line-height:1.1;letter-spacing:-.055em;max-width:100%;overflow-wrap:anywhere}
 .roll{overflow:hidden;padding:.05em .06em}
-.roll>span{display:block;animation:rollIn .75s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*.62s)}
+.roll>span{display:block;animation:rollIn .75s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*.045s)}
 .rank-group.out .roll>span{animation:rollOut .55s cubic-bezier(.4,0,.7,.3) both;animation-delay:calc(var(--i,0)*.075s)}
+.roll.replay>span{animation:detailRoll .92s cubic-bezier(.4,0,.2,1) both;animation-delay:0s}
+@keyframes detailRoll{0%{opacity:1;transform:translateY(0)}38%{opacity:0;transform:translateY(-110%)}42%{opacity:0;transform:translateY(110%)}100%{opacity:1;transform:translateY(0)}}
 @keyframes rollIn{from{opacity:0;transform:translateY(115%)}to{opacity:1;transform:translateY(0)}}
 @keyframes rollOut{to{opacity:0;transform:translateY(-115%)}}
 .brand{position:absolute;top:clamp(16px,2.4vh,30px);left:clamp(16px,1.6vw,30px);font-size:clamp(15px,1.2vw,23px);font-weight:850;letter-spacing:-.055em;display:flex;gap:7px;align-items:center;z-index:5}
@@ -92,12 +94,13 @@ body{background:var(--bg);color:var(--paper);font-family:Pretendard,"Noto Sans K
   {word:'테마를',color:'var(--blue)',topics:['자율주행','로보택시','HBM']}
  ];
  const strong=document.getElementById('strong'),weak=document.getElementById('weak'),cat=document.getElementById('category'),topics=document.getElementById('topics'),core=document.getElementById('core'),speed=document.getElementById('speed');
- let rank=0,phase=0,period=10000,rankTimer,transition=null;
+ let rank=0,phase=0,period=10000,rankTimer,transition=null,detailTimers=[];
  function node(tag,cls,text){let el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el}
  function roll(cls,txt,i){const box=node('div','roll '+cls);box.style.setProperty('--i',i);const s=node('span','',txt);box.append(s);return box}
  function drawSide(el,data,index){el.classList.remove('out');const n=roll('rank-num',index+1,0),label=node('small','','위');n.firstChild.append(label);const name=roll('sector-name'+(data.name.length>6?' long':''),data.name,1);const stocks=node('div','stocks');data.stocks.forEach((s,i)=>stocks.append(roll('company',s,2)));el.replaceChildren(n,roll('sector-label','섹터',1),name,roll('sector-change',(el===strong?['+2.41%','+1.62%','+0.98%']:['−1.85%','−1.21%','−0.76%'])[index],1),stocks)}
  function drawRank(){drawSide(strong,sets[0][rank],rank);drawSide(weak,sets[1][rank],rank)}
- function scheduleRank(){clearTimeout(rankTimer);rankTimer=setTimeout(()=>{strong.classList.add('out');weak.classList.add('out');transition=setTimeout(()=>{rank=(rank+1)%3;drawRank();transition=null;scheduleRank()},780)},period-780)}
+ function replayDetails(step){for(const panel of [strong,weak]){const rows=step===0?[panel.querySelector('.rank-num')]:step===1?[...panel.querySelectorAll('.sector-label,.sector-name,.sector-change')]:[panel.querySelectorAll('.company')[step-2]];for(const row of rows.filter(Boolean)){row.classList.remove('replay');void row.offsetWidth;row.classList.add('replay');row.addEventListener('animationend',()=>row.classList.remove('replay'),{once:true})}}}
+ function scheduleRank(){clearTimeout(rankTimer);detailTimers.forEach(clearTimeout);detailTimers=[];for(let step=0;step<5;step++){detailTimers.push(setTimeout(()=>replayDetails(step),Math.round(period*(step+1)/7)))}rankTimer=setTimeout(()=>{strong.classList.add('out');weak.classList.add('out');transition=setTimeout(()=>{rank=(rank+1)%3;drawRank();transition=null;scheduleRank()},780)},period-780)}
  function drawCenter(){const c=categories[phase];core.style.setProperty('--topic',c.color);cat.classList.remove('out');topics.classList.remove('out');cat.replaceChildren(node('span','',c.word));topics.replaceChildren(...c.topics.map((t,i)=>{const el=node('div','topic');el.style.setProperty('--i',i);el.append(node('span','n',String(i+1)),node('span','word',t));return el}))}
  function changeCenter(){cat.classList.add('out');topics.classList.add('out');setTimeout(()=>{phase=(phase+1)%categories.length;drawCenter()},500)}
  speed.onclick=()=>{period=period===10000?60000:10000;speed.textContent='샘플 · '+period/1000+'초 순환';if(transition!==null){clearTimeout(transition);transition=null;drawRank()}scheduleRank()};
