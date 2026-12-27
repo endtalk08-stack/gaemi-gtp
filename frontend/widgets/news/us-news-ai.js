@@ -124,6 +124,12 @@
   const isOwnStockRow = row => Boolean(row) && row.source === '개미지티피' && row.category !== '속보';
   // All own stock news with a factual keyword, one tag per article. Preserve analyst/earnings priorities.
   function displayStockKeyword(row, usePremarketIssue) {
+    // Reuters stock keywords must retain the article's actual subject for every
+    // related ticker. Reuse the same formatter as the news article and caption.
+    if (row.provider === 'Reuters' && row.main_category === '종목') {
+      const shared = window.GaemiGTPNewsWidget?.captionOf?.(row);
+      if (typeof shared === 'string' && shared.trim()) return shared.trim();
+    }
     if (OWN_TAG_ORDER[row.category]) return spaceAnalystTag(ownTag(row.category, row.issues));
     if (usePremarketIssue && isOwnStockRow(row) && row.category === '기술적') {
       const issue = (Array.isArray(row.issues) ? row.issues : [])

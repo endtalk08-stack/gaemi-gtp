@@ -797,7 +797,21 @@
     // searchable metadata, not the subject of every policy or stock article.
     if (item?.ai?.reuters || item?.provider==='Reuters') {
       const keyword = cleanCaptionText(item.keyword) || issues.map(cleanCaptionText).find(Boolean) || '';
-      const symbol = relatedSymbol(item.tickers?.[0]);
+      if (item.main_category !== '종목' || !keyword) return keyword;
+      // Each related ticker shares ONE event, not a separate event of its own.
+      // Find the actual issuer at the start of the generated article title using
+      // exact registered names. Provider related-symbol order is not proof of
+      // the issuer. A single known ticker may use its own name as before.
+      const symbols = [...new Set((item.tickers || []).map(relatedSymbol).filter(Boolean))];
+      const names = symbols.flatMap(symbol => {
+        const name = captionCompanyName(symbol, relatedStockName(symbol),
+          symbols.length === 1 ? item.stock_name : '') || ALPACA_CAPTION_NAMES[symbol] || '';
+        return name ? [{symbol,name}] : [];
+      });
+      const title = cleanCaptionText(item.title);
+      const leads = names.filter(({name}) => title.toLowerCase().startsWith(name.toLowerCase()) &&
+        captionNameIn(title.slice(0,name.length), name, true) &&
+        new RegExp('^' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\      const symbol = relatedSymbol(item.tickers?.[0]);
       // For a domestic company article only, use the existing subject + keyword
       // format. A market article's related companies must not become its title.
       if (item.main_category === '종목' && /^[0-9][0-9A-Z]{5}$/.test(symbol)) {
@@ -805,7 +819,12 @@
         const issue = captionStockKeyword(keyword, symbol, name);
         return name && issue && !captionNameIn(issue, name, true) ? name + ' ' + issue : issue;
       }
-      return keyword;
+      return keyword;') + CAPTION_NAME_AFTER, 'i').test(title))
+        .sort((a,b) => b.name.length-a.name.length);
+      const issuer = leads[0] || (symbols.length===1 ? names[0] : null);
+      if (!issuer) return keyword;
+      const issue = captionStockKeyword(keyword, issuer.symbol, issuer.name);
+      return issue && !captionNameIn(issue,issuer.name,true) ? issuer.name + ' ' + issue : issue;
     }
     if (item?.source !== '개미지티피') {
       return cleanCaptionText(item?.keyword) || issues.map(cleanCaptionText).find(Boolean) || '';

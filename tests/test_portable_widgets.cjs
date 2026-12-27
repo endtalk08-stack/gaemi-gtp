@@ -2752,3 +2752,32 @@ test('gaemi navigation and default news playback have no separate voice or botto
   assert.match(css,/\.gaemi-news-page #bottomStockInput \{ padding-right: 56px; \}/);
   assert.doesNotMatch(readFileSync('frontend/js/reply-speech.js','utf8'),/mountVoicePicker|gaemiGTP_news_reader_voice_v1/);
 });
+
+test('Reuters company subject is the same in each related stock watchlist keyword', t=>{
+  const dom=new JSDOM('<div id="gwlBody"><div class="gwl-list"></div><div class="gwl-empty"></div></div>',{url:'https://example.test',runScripts:'outside-only'});
+  const w=dom.window,d=w.document;
+  t.after(()=>w.close());
+  w.GaemiGTPPageMode='news';w.setInterval=()=>0;
+  w.fetch=async url=>{assert.equal(url,'/news/ai/us/market?include=kr');return {ok:false};};
+  const now=Date.now();
+  const article={id:'kr-reuters',provider:'Reuters',source:'개미지티피',main_category:'종목',category:'수급',title:'SK하이닉스, HBM4E 칩 양산 개시',keyword:'HBM4E 양산',issues:['HBM4E 양산'],tickers:['000660','005930','NVDA'],published_at:new Date(now-1000).toISOString()};
+  let rows=[article];
+  w.GaemiGTPUsMacroNews={rows:()=>rows};
+  w.eval(readFileSync('frontend/widgets/news/us-news-ai.js','utf8'));
+  w.eval(readFileSync('frontend/widgets/news/news-widget.js','utf8'));
+  const ai=w.GaemiGTPUsNewsAi;
+  const names=[['005930','삼성전자'],['000660','SK하이닉스'],['NVDA','엔비디아']];
+  for(const [symbol] of names)assert.deepEqual(Array.from(ai.keywordsFor(symbol,now)),['SK하이닉스 HBM4E 양산']);
+  assert.equal(w.GaemiGTPNewsWidget.captionOf({...article,tickers:['005930','NVDA','000660']}),'SK하이닉스 HBM4E 양산');
+  assert.equal(w.GaemiGTPNewsWidget.captionOf({...article,keyword:'SK하이닉스 HBM4E 양산'}),'SK하이닉스 HBM4E 양산');
+  assert.equal(w.GaemiGTPNewsWidget.captionOf({...article,main_category:'시장'}),'HBM4E 양산');
+  assert.equal(w.GaemiGTPNewsWidget.captionOf({...article,title:'업계 전망',tickers:['005930','000660']}),'HBM4E 양산');
+  rows=[article,{...article,id:'alpaca',provider:'Alpaca',title:'삼성전자 계약',keyword:'신규 계약',tickers:['005930'],published_at:new Date(now-2000).toISOString()}];
+  assert.deepEqual(Array.from(ai.keywordsFor('005930',now)),['SK하이닉스 HBM4E 양산','신규 계약']);
+  rows=[article];
+  w.localStorage.setItem('gaemiGTP_watchlist_v1',JSON.stringify(names.map(([symbol,name])=>({symbol,name}))));
+  w.eval(readFileSync('frontend/widgets/watchlist/watchlist.js','utf8'));
+  w.GaemiGTPWatchlistWidget.refresh();
+  assert.deepEqual([...d.querySelectorAll('.gwl-row .ai-stock-keyword-text')].map(x=>x.textContent),
+    ['SK하이닉스 HBM4E 양산','SK하이닉스 HBM4E 양산','SK하이닉스 HBM4E 양산']);
+});
