@@ -147,3 +147,15 @@ test('종목 소분류 기술적(실적 옆)·경영 칸, 경영 알파카 기�
   const src = readFileSync('frontend/widgets/news/news-widget.js', 'utf8');
   assert.match(src, /'종목': \['일정','투자의견','실적','어닝콜','기술적',WHY_UP,WHY_DOWN,AI_CATEGORY,'수급','계약','제품','재무','인수합병','경영','법률'\]/);
 });
+
+test('news shell hides only three header divider colors and redundant search shortcut', () => {
+  const css=readFileSync('frontend/shell/center-chat/news-feed.css','utf8');
+  assert.match(css,/\.gaemi-news-page :is\(#leftSidebarHome \.left-sidebar-home__header, #mainContent \.gaemi-app-header, #rightPanel \.right-panel-header\) \{ border-bottom-color: transparent !important; \}/);
+  assert.match(css,/\.gaemi-news-page #leftSidebarHome \[data-left-home-search\] \{ display: none !important; \}/);
+  const dom=new JSDOM(readFileSync('frontend/index.html','utf8'),{runScripts:'outside-only'});
+  assert.equal(dom.window.document.querySelectorAll('#leftSidebarHome header [data-left-home-search]').length,1);
+  assert.ok(dom.window.document.querySelector('#leftSidebarHome header button[onclick="closeLeftSidebarHome()"]'));
+  assert.ok(dom.window.document.querySelector('#mainContent .gaemi-app-header [data-panel-header-toggle]'));
+  assert.ok(dom.window.document.querySelector('#rightPanel .right-panel-header button[onclick="toggleRightPanel()"]'));
+  dom.window.close();
+});
