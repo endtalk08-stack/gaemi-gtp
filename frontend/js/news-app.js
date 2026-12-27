@@ -313,7 +313,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         const tags=document.createElement('div');tags.className='fm-news-tags';
 
         const seen=new Set();
-        for(const [kind,values] of [['issue',p.issue?[p.issue]:[]],['sector',p.sectors],['theme',p.themes]]){
+        for(const [kind,values] of [['sector',p.sectors],['theme',p.themes],['issue',p.issue?[p.issue]:[]]]){
           if(!values.length)continue;
           const group=document.createElement('div');group.className='fm-news-tag-group fm-news-'+kind+'-tags';
           for(const value of values){

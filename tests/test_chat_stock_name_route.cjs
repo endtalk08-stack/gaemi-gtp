@@ -592,11 +592,11 @@ test('FM NEWS approved article layout uses existing metadata, actions, search an
   assert.match(texts['kr-feature'],/전자제품과 반도체를 생산하는 기업이다\.$/);
   assert.match(texts.indicator,/PCE 물가지수는 개인 소비 물가 변화를 측정한다\.$/);
   assert.equal(a.querySelector('.fm-news-related-first').textContent,'메타META');
-  assert.equal(a.querySelector('.fm-news-tags').textContent,'메타 판매 중단 항소전자부품·디스플레이웨어러블');
+  assert.equal(a.querySelector('.fm-news-tags').textContent,'전자부품·디스플레이웨어러블메타 판매 중단 항소');
   assert.equal(a.querySelector('.fm-news-sector-tags').textContent,'전자부품·디스플레이');
   assert.equal(a.querySelector('.fm-news-theme-tags').textContent,'웨어러블');
   assert.equal(a.querySelector('.fm-news-tags').parentElement,a.querySelector('.fm-news-related'));
-  assert.deepEqual([...a.querySelectorAll('.fm-news-tag-group')].map(x=>x.textContent),['메타 판매 중단 항소','전자부품·디스플레이','웨어러블']);
+  assert.deepEqual([...a.querySelectorAll('.fm-news-tag-group')].map(x=>x.textContent),['전자부품·디스플레이','웨어러블','메타 판매 중단 항소']);
   assert.equal(a.querySelector('.fm-news-related-target').nextElementSibling,a.querySelector('.fm-news-tags'));
   assert.ok(a.querySelector('.fm-news-local-logo svg'));
   const actions=a.querySelector('[data-reply-actions]');
