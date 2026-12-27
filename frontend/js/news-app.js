@@ -317,7 +317,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         const open=()=>target.kind==='stock'?requestNews(target.name,{name:target.name,symbol:target.symbol,market:/^[0-9][A-Z0-9]{5}$/.test(target.symbol)?'kr':'us'}):
           target.kind==='market'?requestNews(target.name,{name:target.name,newsMarket:target.symbol}):requestNews(target.name);
         first.appendChild(fmLink(target.name,open,'fm-news-target-name'));
-        if(target.symbol)first.appendChild(fmLink(target.symbol,open,'fm-news-target-ticker'));
+        if(target.symbol && !(target.kind==='stock' && /^[0-9][A-Z0-9]{5}$/.test(target.symbol) && fmComparable(target.name)===fmComparable(target.symbol)))first.appendChild(fmLink(target.symbol,open,'fm-news-target-ticker'));
         info.appendChild(first);
         row.append(fmLogo(target),info);
         const button=fmInterestButton(target);if(button)row.appendChild(button);
