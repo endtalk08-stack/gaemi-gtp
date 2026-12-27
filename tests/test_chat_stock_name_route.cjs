@@ -580,8 +580,8 @@ test('FM NEWS approved article layout uses existing metadata, actions, search an
   w.GaemiGTPApp.showAllNews();
   const a=area.querySelector('[data-chat-news-article="meta-1"]');
   assert.equal(a.querySelector('.fm-news-categories').textContent,'종목법률');
-  assert.equal(a.querySelector('.fm-news-title').textContent,w.GaemiGTPNewsWidget.captionOf(stock));
-  assert.doesNotMatch(a.textContent,/스마트글래스 판매 중단 판결 항소/);
+  assert.equal(a.querySelector('.fm-news-title').textContent,stock.title);
+  assert.equal(a.querySelector('.fm-news-issue-tags').textContent,w.GaemiGTPNewsWidget.captionOf(stock));
   assert.equal(a.querySelector('[data-chat-news-time]').textContent,'12:02');
   assert.equal(a.querySelector('[data-chat-news-body]').textContent,'메타가 판결에 항소할 예정이다. 법원은 판매 중단을 명령했다.');
   d.getElementById('mainHeroView')?.classList.add('hidden');
@@ -592,10 +592,11 @@ test('FM NEWS approved article layout uses existing metadata, actions, search an
   assert.match(texts['kr-feature'],/전자제품과 반도체를 생산하는 기업이다\.$/);
   assert.match(texts.indicator,/PCE 물가지수는 개인 소비 물가 변화를 측정한다\.$/);
   assert.equal(a.querySelector('.fm-news-related-first').textContent,'메타META');
-  assert.equal(a.querySelector('.fm-news-tags').textContent,'전자부품·디스플레이웨어러블');
+  assert.equal(a.querySelector('.fm-news-tags').textContent,'메타 판매 중단 항소전자부품·디스플레이웨어러블');
   assert.equal(a.querySelector('.fm-news-sector-tags').textContent,'전자부품·디스플레이');
   assert.equal(a.querySelector('.fm-news-theme-tags').textContent,'웨어러블');
   assert.equal(a.querySelector('.fm-news-tags').parentElement,a.querySelector('.fm-news-related'));
+  assert.deepEqual([...a.querySelectorAll('.fm-news-tag-group')].map(x=>x.textContent),['메타 판매 중단 항소','전자부품·디스플레이','웨어러블']);
   assert.equal(a.querySelector('.fm-news-related-target').nextElementSibling,a.querySelector('.fm-news-tags'));
   assert.ok(a.querySelector('.fm-news-local-logo svg'));
   const actions=a.querySelector('[data-reply-actions]');
@@ -614,11 +615,13 @@ test('FM NEWS approved article layout uses existing metadata, actions, search an
   const wireCard=area.querySelector('[data-chat-news-article="wire-1"]');
   assert.equal(wireCard.querySelector('[data-chat-news-body]').textContent,'짧은 속보');
   assert.equal(wireCard.querySelector('.fm-news-title'),null);
+  assert.equal(wireCard.querySelector('.fm-news-issue-tags'),null);
   assert.doesNotMatch(wireCard.textContent,/키워드 속보/);
   const translatedCard=area.querySelector('[data-chat-news-article="translated-1"]');
   assert.equal(translatedCard.querySelector('.fm-news-title'),null);
   assert.equal(translatedCard.querySelector('[data-chat-news-body]').textContent,'공식 발표 번역 내용.');
   assert.equal(m.querySelector('.fm-news-title').textContent,w.GaemiGTPNewsWidget.captionOf(gold));
+  assert.equal(m.querySelector('.fm-news-issue-tags').textContent,w.GaemiGTPNewsWidget.captionOf(gold));
   m.querySelector('.fm-news-target-name').click();
   await new Promise(resolve=>setTimeout(resolve,450));
   assert.deepEqual([...area.querySelectorAll('[data-chat-news-article]')].map(x=>x.dataset.chatNewsArticle),['gold-1']);
@@ -631,6 +634,7 @@ test('FM NEWS approved article layout uses existing metadata, actions, search an
   assert.match(css,/\.fm-news-related \{[^}]*border:0; background:transparent/);
   assert.match(css,/\.fm-news-tags \{[^}]*justify-content:flex-start/);
   assert.match(css,/\.fm-news-tag-group \{ display:contents; \}/);
+  assert.match(css,/\.fm-news-tag-group \.fm-news-link \{[^}]*border:0; border-radius:6px/);
 });
 
 test('FM NEWS uses default browser Korean voice without a voice picker or stored choice',async t=>{
@@ -708,7 +712,8 @@ test('Reuters domestic company article reuses verified names and subject keyword
   w.eval(read('js/ticker-marks.js'));w.eval(read('js/first-reply-actions.js'));w.eval(read('js/news-app.js'));
   w.GaemiGTPApp.showAllNews();
   const card=d.querySelector('[data-chat-news-article="kr-reuters"]');
-  assert.equal(card.querySelector('.fm-news-title').textContent,'SK하이닉스 HBM4E 양산');
+  assert.equal(card.querySelector('.fm-news-title').textContent,article.title);
+  assert.equal(card.querySelector('.fm-news-issue-tags').textContent,'SK하이닉스 HBM4E 양산');
   assert.deepEqual([...card.querySelectorAll('.fm-news-target-name')].map(e=>e.textContent),['SK하이닉스','삼성전자','엔비디아']);
   assert.deepEqual([...card.querySelectorAll('.fm-news-target-ticker')].map(e=>e.textContent),['000660','005930','NVDA']);
   assert.equal(d.querySelector('[data-chat-news-article="unknown"] .fm-news-target-name').textContent,'999999');
