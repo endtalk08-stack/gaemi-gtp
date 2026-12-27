@@ -365,7 +365,7 @@ def center_snapshot():
     benchmark_phase=kr_phase(now)
     key=(phase,benchmark_phase)
     with _lock:
-        if _center_cache is not None and _center_key==key and time.monotonic()-_center_at<(4 if phase[0]=="live" else 1800):
+        if _center_cache is not None and _center_key==key and time.monotonic()-_center_at<(60 if _center_cache.get("dashboard_stale") else 4 if phase[0]=="live" else 1800):
             return _center_cache
         if _center_cache is None:
             old=load_last_good(now)
@@ -381,13 +381,13 @@ def center_snapshot():
             quotes=unified_fixed_quotes()
         except Exception:
             if not previous:raise
-            _center_cache={**previous,"dashboard_stale":True}
+            _center_cache={**previous,"dashboard_stale":True,"fixed_quotes_mode":phase[0]}
             _center_at=time.monotonic();_center_key=key
             return _center_cache
         close_refresh=(now.hour,now.minute)>=(15,30) and (_center_key is None or _center_key[1]!=benchmark_phase)
         benchmark_due=(_center_benchmark_at is None or time.monotonic()-_center_benchmark_at>=60
                        or _center_key is None or _center_key[1]!=benchmark_phase)
-        if (benchmark_phase[0]=="live" or not benchmark_ok) and benchmark_due or close_refresh:
+        if ((benchmark_phase[0]=="live" or not benchmark_ok) and benchmark_due) or close_refresh:
             _center_benchmark_at=time.monotonic()
             try:
                 if not _token or time.monotonic()-_token_at>21600:
@@ -401,7 +401,7 @@ def center_snapshot():
                 pass
         _center_cache={"benchmarks":benchmarks,"fixed_quotes":quotes,
                        "fixed_quotes_as_of":now.isoformat(timespec="seconds"),
-                       "fixed_quotes_source":"kis:intstock-multprice:UN"}
+                       "fixed_quotes_source":"kis:intstock-multprice:UN","fixed_quotes_mode":phase[0]}
         _center_at=time.monotonic();_center_key=key
         return _center_cache
 
