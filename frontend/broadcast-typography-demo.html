@@ -15,20 +15,18 @@ body{background:var(--bg);color:var(--paper);font-family:Pretendard,"Noto Sans K
 .side{padding:clamp(14px,2.7vw,58px);align-items:center;text-align:center}
 .side.strong{--accent:var(--green)}
 .side.weak{--accent:var(--red)}
-.side .direction{position:absolute;top:clamp(65px,11vh,130px);font-size:clamp(18px,1.85vw,36px);font-weight:750;letter-spacing:-.04em;color:var(--accent)}
-.rank-group{width:100%;display:flex;flex-direction:column;align-items:center;gap:clamp(7px,1.3vh,20px);padding-top:0;transform:translateY(-4vh)}
+.side .direction{position:absolute;top:clamp(65px,11vh,130px);font-size:clamp(13px,1.25vw,25px);font-weight:600;letter-spacing:.045em;color:var(--accent)}
+.rank-group{width:100%;display:flex;flex-direction:column;align-items:center;gap:clamp(7px,1.3vh,20px);padding-top:3vh}
 .rank-num{font-size:clamp(64px,7.5vw,158px);font-weight:900;letter-spacing:-.085em;line-height:.95;color:var(--accent)}
 .rank-num small{font-size:.37em;letter-spacing:-.08em;font-weight:800;margin-left:.12em;color:var(--accent)}
 .sector-label{font-size:clamp(20px,2vw,38px);font-weight:400;color:var(--muted);letter-spacing:-.04em}
 .sector-name{font-weight:900;color:var(--paper);font-size:clamp(25px,3.8vw,79px);line-height:1.05;letter-spacing:-.075em;max-width:100%;word-break:keep-all;overflow-wrap:break-word}
 .sector-name.long{font-size:clamp(22px,2.9vw,60px)}
-.sector-change{color:var(--accent);font-size:clamp(19px,2.3vw,47px);font-weight:750;letter-spacing:-.045em;line-height:1.1}.stocks{display:grid;gap:clamp(8px,1.65vh,20px);margin-top:clamp(8px,2.6vh,40px);width:100%}
+.stocks{display:grid;gap:clamp(8px,1.65vh,20px);margin-top:clamp(16px,4vh,60px);width:100%}
 .company{font-size:clamp(20px,2.65vw,55px);font-weight:650;line-height:1.1;letter-spacing:-.055em;max-width:100%;overflow-wrap:anywhere}
 .roll{overflow:hidden;padding:.05em .06em}
-.roll>span{display:block;animation:rollIn .75s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*.045s)}
-.rank-group.out .roll>span{animation:rollOut .55s cubic-bezier(.4,0,.7,.3) both;animation-delay:calc(var(--i,0)*.075s)}
-.roll.replay>span{animation:detailRoll .92s cubic-bezier(.4,0,.2,1) both;animation-delay:0s}
-@keyframes detailRoll{0%{opacity:1;transform:translateY(0)}38%{opacity:0;transform:translateY(-110%)}42%{opacity:0;transform:translateY(110%)}100%{opacity:1;transform:translateY(0)}}
+.roll>span{display:block;animation:rollIn .85s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*.115s)}
+.rank-group.out .roll>span{animation:rollOut .55s cubic-bezier(.4,0,.7,.3) both;animation-delay:calc(var(--i,0)*.035s)}
 @keyframes rollIn{from{opacity:0;transform:translateY(115%)}to{opacity:1;transform:translateY(0)}}
 @keyframes rollOut{to{opacity:0;transform:translateY(-115%)}}
 .brand{position:absolute;top:clamp(16px,2.4vh,30px);left:clamp(16px,1.6vw,30px);font-size:clamp(15px,1.2vw,23px);font-weight:850;letter-spacing:-.055em;display:flex;gap:7px;align-items:center;z-index:5}
@@ -36,7 +34,7 @@ body{background:var(--bg);color:var(--paper);font-family:Pretendard,"Noto Sans K
 .preview{position:absolute;top:clamp(16px,2.4vh,30px);right:clamp(16px,1.6vw,30px);z-index:5;border:0;background:none;color:#96989d;font:inherit;font-weight:500;font-size:14px;padding:4px;cursor:pointer}
 .preview:is(:hover,:focus-visible){color:var(--paper);outline:1px solid #777;border-radius:6px}
 .center{align-items:center;padding:0 clamp(10px,2vw,40px);justify-content:flex-start}
-.index-line{position:absolute;top:2.5%;left:0;right:0;display:flex;justify-content:center;align-items:baseline;gap:.6em;text-align:center;font-size:clamp(16px,1.75vw,34px);font-weight:650;letter-spacing:-.04em}.index-line strong{color:var(--green)}.center-core{position:absolute;left:4%;right:4%;top:19%;display:grid;justify-items:center;gap:clamp(24px,5.5vh,75px);--topic:var(--green)}
+.center-core{position:absolute;left:4%;right:4%;top:23%;display:grid;justify-items:center;gap:clamp(24px,5.5vh,75px);--topic:var(--green)}
 .question{display:flex;align-items:center;justify-content:center;gap:.25em;white-space:nowrap;font-size:clamp(18px,2.2vw,46px);font-weight:650;letter-spacing:-.055em;line-height:1.35}
 .question-slot{height:1.4em;display:inline-grid;align-items:center;overflow:hidden;color:var(--topic)}
 .question-slot span{display:block;animation:rollIn .65s ease-out both}
@@ -52,7 +50,7 @@ body{background:var(--bg);color:var(--paper);font-family:Pretendard,"Noto Sans K
 @keyframes floatDrift{0%,100%{transform:translate(-.9vw,3px)}50%{transform:translate(.9vw,-8px)}}
 @keyframes topicIn{from{opacity:0;transform:translateY(20px) scale(.94)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes topicOut{to{opacity:0;transform:translateY(-18px) scale(.97)}}
-.caption-zone{position:absolute;top:8%;left:11%;right:11%;text-align:center;display:grid;justify-items:center;gap:19px}
+.caption-zone{position:absolute;bottom:8.8%;left:11%;right:11%;text-align:center;display:grid;justify-items:center;gap:19px}
 .caption{color:var(--gold);font-size:clamp(17px,2.05vw,43px);font-weight:750;letter-spacing:-.055em;line-height:1.2;animation:captionIn .85s ease both;min-height:1.45em;max-width:100%;text-wrap:balance}
 @keyframes captionIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
 .ant{width:clamp(40px,4.2vw,86px);height:auto;color:var(--paper)}
@@ -60,7 +58,7 @@ body{background:var(--bg);color:var(--paper);font-family:Pretendard,"Noto Sans K
 @keyframes blink{0%,93%,100%{transform:scaleY(1)}95%,97%{transform:scaleY(.12)}}
 .footer{position:absolute;bottom:2.2%;left:0;right:0;text-align:center;font-size:clamp(11px,.85vw,16px);font-weight:500;color:#666872;letter-spacing:.13em;pointer-events:none}
 @media(max-width:720px){.stage{grid-template-columns:25% 50% 25%}.side{padding:6px}.side .direction{font-size:12px;top:12%}.rank-num{font-size:clamp(36px,10vw,68px)}.sector-label{font-size:14px}.sector-name,.sector-name.long{font-size:clamp(15px,4vw,29px)}.company{font-size:clamp(12px,3.1vw,23px)}.question{font-size:clamp(10px,3vw,22px);gap:.12em}.topic:nth-child(1){font-size:clamp(24px,6vw,45px)}.topic:nth-child(2){font-size:clamp(19px,4.5vw,34px)}.topic:nth-child(3){font-size:clamp(15px,3.8vw,29px)}.center-core{gap:5vh}.caption{font-size:clamp(13px,3.2vw,24px)}.preview{font-size:11px}.brand svg{width:18px;height:18px}.brand{font-size:13px}.footer{font-size:10px}}
-@media(max-height:550px){.side .direction{top:12%}.side .rank-group{gap:3px}.rank-num{font-size:min(12vh,6vw)}.sector-name{font-size:min(7vh,3.8vw)}.sector-name.long{font-size:min(6vh,2.9vw)}.sector-label{font-size:min(4vh,2vw)}.stocks{margin-top:3vh;gap:7px}.company{font-size:min(5vh,2.65vw)}.center-core{top:19%;gap:3vh}.topic-stack{gap:1.5vh}.topic:nth-child(1){font-size:min(10vh,5.5vw)}.topic:nth-child(2){font-size:min(7vh,3.7vw)}.topic:nth-child(3){font-size:min(6vh,2.85vw)}.caption-zone{gap:7px;top:8%}.ant{width:32px}}
+@media(max-height:550px){.side .direction{top:12%}.side .rank-group{gap:3px}.rank-num{font-size:min(12vh,6vw)}.sector-name{font-size:min(7vh,3.8vw)}.sector-name.long{font-size:min(6vh,2.9vw)}.sector-label{font-size:min(4vh,2vw)}.stocks{margin-top:3vh;gap:7px}.company{font-size:min(5vh,2.65vw)}.center-core{top:19%;gap:3vh}.topic-stack{gap:1.5vh}.topic:nth-child(1){font-size:min(10vh,5.5vw)}.topic:nth-child(2){font-size:min(7vh,3.7vw)}.topic:nth-child(3){font-size:min(6vh,2.85vw)}.caption-zone{gap:7px;bottom:7%}.ant{width:32px}}
 @media(prefers-reduced-motion:reduce){*,*::after,*::before{animation:none!important}.rank-group.out,.topic-stack.out{opacity:1}}
 </style>
 </head>
@@ -68,9 +66,8 @@ body{background:var(--bg);color:var(--paper);font-family:Pretendard,"Noto Sans K
 <main class="stage" aria-label="개미GTP 타이포그래피 방송 시안">
   <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 12 4 4 1 8M23 12 28 4 31 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="16" cy="19" r="11" fill="currentColor"/><circle cx="12" cy="18" r="1.3" fill="#111216"/><circle cx="20" cy="18" r="1.3" fill="#111216"/></svg>gaemiGTP</div>
   <button class="preview" id="speed" type="button" title="클릭하여 10초 미리보기 / 60초 실제 속도 전환">샘플 · 10초 순환</button>
-  <section class="side strong"><div class="direction">강한 섹터</div><div class="rank-group" id="strong"></div></section>
+  <section class="side strong"><div class="direction">강세 섹터</div><div class="rank-group" id="strong"></div></section>
   <section class="center">
-    <div class="index-line">나스닥 <strong>+1.28%</strong></div>
     <div class="center-core" id="core">
       <div class="question">어떤 <span class="question-slot" id="category"><span>섹터를</span></span> 듣고 싶으세요?</div>
       <div class="topic-stack" id="topics" aria-label="분류별 인기 주제 1~3위"></div>
@@ -79,8 +76,8 @@ body{background:var(--bg);color:var(--paper);font-family:Pretendard,"Noto Sans K
       <svg class="ant" viewBox="0 0 80 59" aria-label="개미 캐릭터"><g stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M30 21 19 3 9 13M50 21 61 3 71 13M16 48a24 24 0 0 1 48 0M3 54h74"/><circle cx="23" cy="51" r="7" fill="#111216"/><circle cx="57" cy="51" r="7" fill="#111216"/></g><g fill="currentColor"><circle class="ant-eye" cx="31" cy="43" r="2.3"/><circle class="ant-eye" cx="49" cy="43" r="2.3"/></g></svg>
     </div>
   </section>
-  <section class="side weak"><div class="direction">약한 섹터</div><div class="rank-group" id="weak"></div></section>
-  <div class="footer">방송 디자인 시안 · 순위·종목·등락률은 예시 데이터</div>
+  <section class="side weak"><div class="direction">약세 섹터</div><div class="rank-group" id="weak"></div></section>
+  <div class="footer">방송 디자인 시안 · 순위 및 종목은 예시 데이터</div>
 </main>
 <script>
 (()=>{
@@ -94,13 +91,12 @@ body{background:var(--bg);color:var(--paper);font-family:Pretendard,"Noto Sans K
   {word:'테마를',color:'var(--blue)',topics:['자율주행','로보택시','HBM']}
  ];
  const strong=document.getElementById('strong'),weak=document.getElementById('weak'),cat=document.getElementById('category'),topics=document.getElementById('topics'),core=document.getElementById('core'),speed=document.getElementById('speed');
- let rank=0,phase=0,period=10000,rankTimer,transition=null,detailTimers=[];
+ let rank=0,phase=0,period=10000,rankTimer,transition=null;
  function node(tag,cls,text){let el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el}
  function roll(cls,txt,i){const box=node('div','roll '+cls);box.style.setProperty('--i',i);const s=node('span','',txt);box.append(s);return box}
- function drawSide(el,data,index){el.classList.remove('out');const n=roll('rank-num',index+1,0),label=node('small','','위');n.firstChild.append(label);const name=roll('sector-name'+(data.name.length>6?' long':''),data.name,1);const stocks=node('div','stocks');data.stocks.forEach((s,i)=>stocks.append(roll('company',s,2)));el.replaceChildren(n,roll('sector-label','섹터',1),name,roll('sector-change',(el===strong?['+2.41%','+1.62%','+0.98%']:['−1.85%','−1.21%','−0.76%'])[index],1),stocks)}
+ function drawSide(el,data,index){el.classList.remove('out');const n=roll('rank-num',index+1,0),label=node('small','','위');n.firstChild.append(label);const name=roll('sector-name'+(data.name.length>6?' long':''),data.name,2);const stocks=node('div','stocks');data.stocks.forEach((s,i)=>stocks.append(roll('company',s,3+i)));el.replaceChildren(n,roll('sector-label','섹터',1),name,stocks)}
  function drawRank(){drawSide(strong,sets[0][rank],rank);drawSide(weak,sets[1][rank],rank)}
- function replayDetails(step){for(const panel of [strong,weak]){const rows=step===0?[panel.querySelector('.rank-num')]:step===1?[...panel.querySelectorAll('.sector-label,.sector-name,.sector-change')]:[panel.querySelectorAll('.company')[step-2]];for(const row of rows.filter(Boolean)){row.classList.remove('replay');void row.offsetWidth;row.classList.add('replay');row.addEventListener('animationend',()=>row.classList.remove('replay'),{once:true})}}}
- function scheduleRank(){clearTimeout(rankTimer);detailTimers.forEach(clearTimeout);detailTimers=[];for(let step=0;step<5;step++){detailTimers.push(setTimeout(()=>replayDetails(step),Math.round(period*(step+1)/7)))}rankTimer=setTimeout(()=>{strong.classList.add('out');weak.classList.add('out');transition=setTimeout(()=>{rank=(rank+1)%3;drawRank();transition=null;scheduleRank()},780)},period-780)}
+ function scheduleRank(){clearTimeout(rankTimer);rankTimer=setTimeout(()=>{strong.classList.add('out');weak.classList.add('out');transition=setTimeout(()=>{rank=(rank+1)%3;drawRank();transition=null;scheduleRank()},780)},period-780)}
  function drawCenter(){const c=categories[phase];core.style.setProperty('--topic',c.color);cat.classList.remove('out');topics.classList.remove('out');cat.replaceChildren(node('span','',c.word));topics.replaceChildren(...c.topics.map((t,i)=>{const el=node('div','topic');el.style.setProperty('--i',i);el.append(node('span','n',String(i+1)),node('span','word',t));return el}))}
  function changeCenter(){cat.classList.add('out');topics.classList.add('out');setTimeout(()=>{phase=(phase+1)%categories.length;drawCenter()},500)}
  speed.onclick=()=>{period=period===10000?60000:10000;speed.textContent='샘플 · '+period/1000+'초 순환';if(transition!==null){clearTimeout(transition);transition=null;drawRank()}scheduleRank()};
