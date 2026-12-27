@@ -739,3 +739,25 @@ test('news stock logo uses bundled viewBox, keeping default for 24x24 marks',t=>
     assert.equal(svg.querySelector('path').getAttribute('d'),w.GaemiGTPStockMarks[symbol].path);
   }
 });
+
+test('analyst headline and issue chip reuse the different stored keyword when identical',async t=>{
+  const read=p=>fs.readFileSync(path.join(__dirname,'..','frontend',p),'utf8');
+  const dom=new JSDOM(read('index.html'),{url:'https://gaemigtp-main.pages.dev',runScripts:'outside-only'});
+  const w=dom.window,d=w.document;t.after(()=>w.close());
+  w.GaemiGTPPageMode='news';w.matchMedia=()=>({matches:true});w.setInterval=()=>0;
+  w.fetch=()=>assert.fail('No new data or AI request for analyst chip');
+  w.eval(read('widgets/news/us-news-ai.js'));w.eval(read('widgets/news/news-widget.js'));
+  const raw='인텔 애널리스트 평균 목표주가가 84.69달러로 내려갔다. 현재 주가보다 48% 높은 수준이다.';
+  const article={id:'intel-analyst',source:'개미지티피',title:raw,display_body:raw,keyword:'목표가 하향',issues:['평균 목표주가 84.69달러 하향'],category:'투자의견',main_category:'종목',display_category:'투자의견',tickers:['$INTC'],related_sectors:['반도체'],related_themes:['파운드리'],published_at:new Date().toISOString()};
+  w.eval(read('widgets/news/news-data.js'));w.GaemiGTPNewsData.registerReader(()=>[article]);
+  w.eval(read('shell/left-market-sidebar/stock-marks.js'));w.eval(read('js/ticker-marks.js'));w.eval(read('js/first-reply-actions.js'));w.eval(read('js/news-app.js'));
+  w.GaemiGTPApp.showAllNews();
+  const card=d.querySelector('[data-chat-news-article="intel-analyst"]');
+  assert.equal(card.querySelector('.fm-news-title').textContent,'인텔 평균 목표주가 84.69달러 하향');
+  assert.equal(card.querySelector('.fm-news-issue-tags').textContent,'인텔 목표가 하향');
+  assert.equal(card.querySelector('.fm-news-tags').textContent,'반도체파운드리인텔 목표가 하향');
+  assert.equal(w.GaemiGTPNewsWidget.captionOf(article),'인텔 평균 목표주가 84.69달러 하향');
+  card.querySelector('.fm-news-issue-tags button').click();
+  await new Promise(resolve=>setTimeout(resolve,450));
+  assert.ok(d.querySelector('[data-chat-news-article="intel-analyst"]'));
+});
