@@ -310,6 +310,7 @@ def snapshot():
 _center_cache=None
 _center_key=None
 _center_at=0.0
+_center_benchmark_at=None
 
 def center_quote_phase(now):
     """Domestic stock quotes follow the full 08:00–20:00 session, not ETFs."""
@@ -357,14 +358,14 @@ def unified_fixed_quotes(credentials=None, request=None):
 
 
 def center_snapshot():
-    global _center_cache,_center_at,_center_key,_token,_token_at
+    global _center_cache,_center_at,_center_key,_center_benchmark_at,_token,_token_at
     from backend.providers.broadcast_etf_ranks import kr_phase
     now=dt.datetime.now(KST)
     phase=center_quote_phase(now)
     benchmark_phase=kr_phase(now)
     key=(phase,benchmark_phase)
     with _lock:
-        if _center_cache is not None and _center_key==key and time.monotonic()-_center_at<(60 if phase[0]=="live" else 1800):
+        if _center_cache is not None and _center_key==key and time.monotonic()-_center_at<(4 if phase[0]=="live" else 1800):
             return _center_cache
         if _center_cache is None:
             old=load_last_good(now)
@@ -384,7 +385,10 @@ def center_snapshot():
             _center_at=time.monotonic();_center_key=key
             return _center_cache
         close_refresh=(now.hour,now.minute)>=(15,30) and (_center_key is None or _center_key[1]!=benchmark_phase)
-        if benchmark_phase[0]=="live" or close_refresh or not benchmark_ok:
+        benchmark_due=(_center_benchmark_at is None or time.monotonic()-_center_benchmark_at>=60
+                       or _center_key is None or _center_key[1]!=benchmark_phase)
+        if (benchmark_phase[0]=="live" or not benchmark_ok) and benchmark_due or close_refresh:
+            _center_benchmark_at=time.monotonic()
             try:
                 if not _token or time.monotonic()-_token_at>21600:
                     _token=issue_access_token();_token_at=time.monotonic()
