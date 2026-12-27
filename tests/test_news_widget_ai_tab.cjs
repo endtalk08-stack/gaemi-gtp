@@ -289,7 +289,7 @@ test('news widget reads only newly arriving news while live mode is on', async (
       summary: '두 번째 신규 뉴스 내용입니다.', body: '두 번째 신규 뉴스 내용입니다.',
       source: '개미지티피', published_at: '2026-12-06T05:22:00+09:00', ai: { story: {} } },
     { id: 'ai:newer:reason:0', category: '움직임', title: '첫 번째 신규 뉴스',
-      summary: '첫 번째 신규 뉴스 내용입니다.', body: '첫 번째 신규 뉴스 내용입니다.',
+      summary: '첫 번째 신규 뉴스 내용입니다.', body: '첫 번째 신규 뉴스 내용입니다. 나스닥100은 +2.35%, 반도체는 −0.47%, 예상치는 0.25%p입니다. HBM4E, S&P500, 2026년, 120달러.',
       source: '개미지티피', published_at: '2026-12-06T05:21:00+09:00', ai: { story: {} } }
   ];
   loader.newsItems = () => [...previousNews(), beforeStart, ...incoming];
@@ -300,6 +300,9 @@ test('news widget reads only newly arriving news while live mode is on', async (
   assert.ok(calls.every(call => call.voice === 'F1' && call.lang === 'ko' && call.response_format === 'wav'), 'own generated stock news uses the default stock anchor F1');
   assert.ok(calls[0].text.startsWith('종목 뉴스입니다.'), 'the first news item starts with its category announcement');
   assert.match(calls[0].text, /첫 번째 신규 뉴스 내용입니다/);
+  assert.match(calls[0].text, /나스닥100은 플러스 이 점 삼 오 퍼센트, 반도체는 마이너스 영 점 사 칠 퍼센트, 예상치는 영 점 이 오 퍼센트 포인트입니다/);
+  assert.match(calls[0].text, /HBM4E, S&P500, 2026년, 120달러/);
+  assert.ok(incoming[1].body.includes('+2.35%'), 'original article retains its numeric text');
   assert.ok(!calls[1].text.startsWith('종목 뉴스입니다.'), 'the same category is not announced again while news continues');
   assert.match(calls[1].text, /두 번째 신규 뉴스 내용입니다/);
   assert.ok(targetSpaces.every(space => space === 'loopback'));
