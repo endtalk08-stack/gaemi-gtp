@@ -168,7 +168,6 @@
   }
   function paint(root,data){
     const before=new Map([...root.querySelectorAll('[data-rank-key]')].map(t=>[t.dataset.rankKey,t.getBoundingClientRect()]));
-    const previousRates=new Map([...root.querySelectorAll('.krbd-stock-grid [data-quote-id]')].map(t=>[t.dataset.quoteId,parseFloat(t.querySelector('.krbd-rate')?.textContent)]));
     root.dataset.layout='broadcast-dashboard';
     const center=el('div','krbd-center'),top=el('div','krbd-markets');
     for(const [id,name] of market){
@@ -179,17 +178,6 @@
     center.append(top,groupRow(groups.slice(0,5),data.fixed_quotes),groupRow(groups.slice(5),data.fixed_quotes));
     root.replaceChildren(side(data.items.slice(0,3)),center,side(data.weak_items));
     fit(root);
-    // Flash only the fixed domestic stock tiles whose displayed rate changed.
-    // The original heatmap background, layout and one-minute polling stay intact.
-    if(!data.dashboard_stale && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
-      for(const t of root.querySelectorAll('.krbd-stock-grid [data-quote-id]')){
-        const old=previousRates.get(t.dataset.quoteId), next=parseFloat(t.querySelector('.krbd-rate')?.textContent);
-        if(!finite(old)||!finite(next)||old===next||!t.animate)continue;
-        const base=t.style.backgroundColor, flash=next>old?'#a85b60':'#527bb0';
-        t.animate([{backgroundColor:flash,offset:0},{backgroundColor:flash,offset:.35},{backgroundColor:base,offset:1}],
-          {duration:2100,easing:'ease-out'});
-      }
-    }
     if(typeof ResizeObserver!=='undefined'){observer?.disconnect();observer=new ResizeObserver(()=>fit(root));observer.observe(root);}
     if(!data.stale&&!data.dashboard_stale&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
       for(const t of root.querySelectorAll('[data-rank-key]')){const b=before.get(t.dataset.rankKey),a=t.getBoundingClientRect();if(b&&a.width&&a.height&&(a.x!==b.x||a.y!==b.y)&&t.animate)t.animate([{transform:`translate(${b.x-a.x}px,${b.y-a.y}px)`},{transform:'none'}],{duration:850,easing:'ease-out'});}
