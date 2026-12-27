@@ -11,7 +11,8 @@ test('anonymous pilot requests cannot read R2', async () => {
 test('pilot serve projection drops unsafe references and unverified preferred-share seed', async (t) => {
   // The seed is intentionally visible only during its seven-day window. Freeze
   // this fixture's clock instead of altering production retention behavior.
-  t.mock.method(Date, 'now', () => Date.parse('2026-12-21T15:00:00+09:00'));
+  let fixtureNow = Date.parse('2026-12-21T15:00:00+09:00');
+  t.mock.method(Date, 'now', () => fixtureNow);
   const env={DATA_R2:{get:async key=>{
     assert.match(key,/^private\/broadcast-popular\/kr-why-alpaca-six-sources-20261221\.json$/);
     return {size:300,json:async()=>({mode:'private_six_source_all10',completed:true,rank_as_of:'2026-12-21T14:39:00+09:00',
@@ -26,7 +27,7 @@ test('pilot serve projection drops unsafe references and unverified preferred-sh
   assert.deepEqual(data.rows[1].lines,[]);
   assert.equal(data.rows[1].state,'match_pending');
   assert.equal(await readPopularPilot(env,'../../'),null);
-  t.mock.method(Date, 'now', () => Date.parse('2026-12-28T08:00:00+09:00'));
+  fixtureNow = Date.parse('2026-12-28T08:00:00+09:00');
   assert.equal(await readPopularPilot(env,'2026-12-21'),null, 'expired seed is not accessible');
 });
 test('pilot UI appears only on the editorial screen',()=>{
