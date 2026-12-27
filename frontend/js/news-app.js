@@ -330,7 +330,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
             const key=fmComparable(value);
             if(!key||seen.has(key))continue;
             seen.add(key);
-            const chip=fmLink(value,()=>requestNews(value),'fm-news-tag');
+            const chip=fmLink(value,()=>requestNews(value,kind==='issue'?null:{newsTag:{kind,value}}),'fm-news-tag');
             chip.title=({issue:'이슈',sector:'섹터',theme:'테마'})[kind]+': '+value;
             group.appendChild(chip);
           }
@@ -364,10 +364,29 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         .replace(/\.(?:O|N|K)$/i, '').toUpperCase();
       return ['GOOG','GOOGL','GOOGLE','ALPHABET'].includes(symbol) ? 'ALPHABET' : searchNorm(value);
     };
+    function hasNewsTaxonomy(item,kind,value) {
+      const key=fmComparable(value);
+      const field=kind==='sector'?'related_sectors':kind==='theme'?'related_themes':'';
+      return Boolean(field&&key&&fmLabels(item[field]).some(label=>fmComparable(label)===key));
+    }
     function findNews(rows, query, selection) {
       const term = searchNorm(query);
       const symbolTerm = companySearchSymbol(query);
       if (!term) return [];
+      // A clicked taxonomy tag is an explicit filter, not a ticker, a market
+      // alias, or a loose body-text query. This also keeps recent searches exact.
+      const newest=items=>items.sort((a,b)=>(Number(b.sort_timestamp)||0)-(Number(a.sort_timestamp)||0));
+      if (fmNewsMode() && ['sector','theme'].includes(selection?.newsTag?.kind)) {
+        const {kind,value}=selection.newsTag;
+        return newest(rows.filter(item=>hasNewsTaxonomy(item,kind,value)));
+      }
+      // An exact typed sector/theme label should find classified articles even
+      // when the same spelling is a stock ticker (such as HBM). Explicit stock
+      // or market selections retain their own existing routing.
+      if (fmNewsMode() && !selection?.symbol && !selection?.newsMarket) {
+        const taxonomyMatches=rows.filter(item=>['sector','theme'].some(kind=>hasNewsTaxonomy(item,kind,query)));
+        if(taxonomyMatches.length)return newest(taxonomyMatches);
+      }
       if (fmNewsMode() && !selection?.symbol) {
         const market = selection?.newsMarket ? fmMarketMark(selection.newsMarket) : fmMarketMark(query);
         if(market) return rows.filter(item=>[item.ai?.asset,...(item.markets||[])]

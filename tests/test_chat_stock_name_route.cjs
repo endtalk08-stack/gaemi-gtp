@@ -761,3 +761,35 @@ test('analyst headline and issue chip reuse the different stored keyword when id
   await new Promise(resolve=>setTimeout(resolve,450));
   assert.ok(d.querySelector('[data-chat-news-article="intel-analyst"]'));
 });
+
+test('sector and theme chips filter actual taxonomy, even when a tag is a listed ticker',async t=>{
+  const read=p=>fs.readFileSync(path.join(__dirname,'..','frontend',p),'utf8');
+  const dom=new JSDOM(read('index.html'),{url:'https://gaemigtp-main.pages.dev',runScripts:'outside-only'});
+  const w=dom.window,d=w.document;t.after(()=>w.close());
+  w.GaemiGTPPageMode='news';w.matchMedia=()=>({matches:true});
+  w.fetch=()=>assert.fail('Taxonomy search must use the existing news snapshot');
+  const names={NVDA:'엔비디아','000660':'SK하이닉스',HBM:'허드베이 미네랄스',MSFT:'마이크로소프트'};
+  w.GaemiGTPNewsWidget={relatedStockName:s=>names[String(s).replace(/^\$/,'')]||''};
+  const base={main_category:'종목',display_category:'제품',published_at:new Date().toISOString(),keyword:'소식'};
+  const rows=[
+    {...base,id:'memory',title:'메모리 양산',display_body:'메모리 제품을 양산한다.',tickers:['$000660'],related_sectors:['반도체'],related_themes:['HBM'],sort_timestamp:4},
+    {...base,id:'gpu',title:'GPU 제품',display_body:'GPU를 출시했다.',tickers:['$NVDA'],related_sectors:['반도체'],related_themes:['AI 가속기'],sort_timestamp:3},
+    {...base,id:'miner',title:'광산 개발',display_body:'광업 기업의 소식이다.',tickers:['$HBM'],related_sectors:['철강·금속·광물'],sort_timestamp:2},
+    {...base,id:'software',title:'소프트웨어 제품',display_body:'새 제품에 HBM과 반도체가 언급되었다.',tickers:['$MSFT'],related_sectors:['AI·소프트웨어'],sort_timestamp:1}
+  ];
+  w.eval(read('widgets/news/news-data.js'));w.GaemiGTPNewsData.registerReader(()=>rows);
+  w.eval(read('js/ticker-marks.js'));w.eval(read('js/first-reply-actions.js'));w.eval(read('js/news-app.js'));
+  const resultIds=()=>[...d.querySelectorAll('[data-chat-news-article]')].map(x=>x.dataset.chatNewsArticle);
+  const settle=()=>new Promise(resolve=>setTimeout(resolve,430));
+  w.GaemiGTPApp.showAllNews();
+  d.querySelector('[data-chat-news-article="memory"] .fm-news-sector-tags button').click();
+  await settle();assert.deepEqual(resultIds(),['memory','gpu']);
+  d.querySelector('[data-chat-news-article="memory"] .fm-news-theme-tags button').click();
+  await settle();assert.deepEqual(resultIds(),['memory']);
+  w.GaemiGTPApp.requestStock('HBM');
+  await settle();assert.deepEqual(resultIds(),['memory']);
+  w.GaemiGTPApp.requestStock('AI 소프트웨어');
+  await settle();assert.deepEqual(resultIds(),['software']);
+  w.GaemiGTPApp.requestStock('HBM',{symbol:'HBM',market:'us'});
+  await settle();assert.deepEqual(resultIds(),['miner']);
+});
