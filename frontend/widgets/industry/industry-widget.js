@@ -192,7 +192,7 @@
       const dashboard=window.GaemiGTPKrBroadcastDashboard, grid=panel.querySelector('[data-kr-sector-grid]');
       const full=lastFull===0 || Date.now()-lastFull>=60000;
       // Keep the old full board/market feeds on their existing schedule.
-      if(!full && !dashboard?.ready(cached))return;
+      if(!full && (cached?.fixed_quotes_mode!=='live' || !dashboard?.ready(cached)))return;
       if(full)void dashboard?.prefetch?.(grid);
       controller = new AbortController();
       const ours = controller;
