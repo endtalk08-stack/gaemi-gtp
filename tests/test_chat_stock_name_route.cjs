@@ -684,3 +684,33 @@ test('FM NEWS continuous listening introduces a changed category only, without c
   assert.equal(spoken.at(-1),'본문 0');
   w.GaemiGTPNewsPlay.stop();
 });
+
+test('Reuters domestic company article reuses verified names and subject keyword without duplicating codes', t=>{
+  const read=p=>fs.readFileSync(path.join(__dirname,'..','frontend',p),'utf8');
+  const dom=new JSDOM(read('index.html'),{url:'https://gaemigtp-main.pages.dev',runScripts:'outside-only'});
+  const w=dom.window,d=w.document;
+  t.after(()=>w.close());
+  w.GaemiGTPPageMode='news';
+  w.matchMedia=()=>({matches:true});
+  w.fetch=()=>assert.fail('no new requests for article display');
+  w.GaemiGTPWatchlistWidget={has:()=>false,toggle:()=>{}};
+  w.eval(read('widgets/news/news-widget.js'));
+  assert.equal(w.GaemiGTPNewsWidget.relatedStockName('$000660'),'SK하이닉스');
+  assert.equal(w.GaemiGTPNewsWidget.relatedStockName('005930'),'삼성전자');
+  const base={source:'개미지티피',provider:'Reuters',ai:{alpaca:true,reuters:true},main_category:'종목',display_category:'수급',category:'수급',keyword:'HBM4E 양산',issues:['HBM4E 양산'],published_at:new Date().toISOString(),sort_timestamp:Date.now(),display_body:'SK하이닉스가 HBM4E 양산을 시작했다.'};
+  const article={...base,id:'kr-reuters',title:'SK하이닉스, HBM4E 칩 양산 개시',tickers:['$000660','$005930','$NVDA']};
+  assert.equal(w.GaemiGTPNewsWidget.captionOf(article),'SK하이닉스 HBM4E 양산');
+  assert.equal(w.GaemiGTPNewsWidget.captionOf({...article,keyword:'SK하이닉스 HBM4E 양산'}),'SK하이닉스 HBM4E 양산');
+  assert.equal(w.GaemiGTPNewsWidget.captionOf({...article,main_category:'시장'}),'HBM4E 양산');
+  const unknown={...base,id:'unknown',title:'종목 소식',tickers:['$999999']};
+  w.eval(read('widgets/news/news-data.js'));w.GaemiGTPNewsData.registerReader(()=>[article,unknown]);
+  w.eval(read('shell/left-market-sidebar/stock-marks.js'));
+  w.eval(read('js/ticker-marks.js'));w.eval(read('js/first-reply-actions.js'));w.eval(read('js/news-app.js'));
+  w.GaemiGTPApp.showAllNews();
+  const card=d.querySelector('[data-chat-news-article="kr-reuters"]');
+  assert.equal(card.querySelector('.fm-news-title').textContent,'SK하이닉스 HBM4E 양산');
+  assert.deepEqual([...card.querySelectorAll('.fm-news-target-name')].map(e=>e.textContent),['SK하이닉스','삼성전자','엔비디아']);
+  assert.deepEqual([...card.querySelectorAll('.fm-news-target-ticker')].map(e=>e.textContent),['000660','005930','NVDA']);
+  assert.equal(d.querySelector('[data-chat-news-article="unknown"] .fm-news-target-name').textContent,'999999');
+  assert.equal(d.querySelector('[data-chat-news-article="unknown"] .fm-news-target-ticker'),null);
+});

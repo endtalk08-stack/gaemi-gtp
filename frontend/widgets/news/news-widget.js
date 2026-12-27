@@ -795,7 +795,18 @@
     if (isWire(item)) return cleanCaptionText(issues[0]) || cleanCaptionText(item.keyword);
     // Reuters articles already carry an AI-written issue. A related market is
     // searchable metadata, not the subject of every policy or stock article.
-    if (item?.ai?.reuters || item?.provider==='Reuters') return cleanCaptionText(item.keyword) || issues.map(cleanCaptionText).find(Boolean) || '';
+    if (item?.ai?.reuters || item?.provider==='Reuters') {
+      const keyword = cleanCaptionText(item.keyword) || issues.map(cleanCaptionText).find(Boolean) || '';
+      const symbol = relatedSymbol(item.tickers?.[0]);
+      // For a domestic company article only, use the existing subject + keyword
+      // format. A market article's related companies must not become its title.
+      if (item.main_category === '종목' && /^[0-9][0-9A-Z]{5}$/.test(symbol)) {
+        const name = captionCompanyName(symbol, relatedStockName(symbol), item.stock_name);
+        const issue = captionStockKeyword(keyword, symbol, name);
+        return name && issue && !captionNameIn(issue, name, true) ? name + ' ' + issue : issue;
+      }
+      return keyword;
+    }
     if (item?.source !== '개미지티피') {
       return cleanCaptionText(item?.keyword) || issues.map(cleanCaptionText).find(Boolean) || '';
     }
@@ -1740,6 +1751,9 @@
 
   // Display-only fallback copied from the existing earnings/analyst Korean name tables.
   // Current AI names and Kiwoom TOP100 names are preferred; never infer a company from a headline.
+  // Existing registered domestic stock codes from the KR taxonomy and broadcast groups.
+  // Exact code lookup only, not company-name guesses or new market-data calls.
+  const KR_RELATED_STOCK_NAMES = Object.freeze({"108490":"로보티즈","267260":"HD현대일렉","273940":"데스틴파워","277810":"레인보우로봇","298040":"효성중공업","307950":"현대오토에버","373220":"LG엔솔","402340":"SK스퀘어","451760":"컨텍","454910":"두산로보틱스","480200":"인터엑스","034020":"두산에너빌리티","054920":"한컴위드","005930":"삼성전자","000660":"SK하이닉스","005380":"현대차","053800":"안랩","0091L0":"엔키화이트햇","0012G0":"다비오","012210":"삼미금속","0015S0":"페스카로","009150":"삼성전기","066570":"LG전자","011070":"LG이노텍","000270":"기아","012330":"현대모비스","006400":"삼성SDI","018260":"삼성SDS","064400":"LG CNS","010120":"LS일렉트릭","015760":"한국전력","093320":"케이아이엔엑스","000500":"가온전선","083450":"GST","052690":"한전기술","034730":"SK","003550":"LG"});
   const RELATED_STOCK_NAMES = Object.freeze({
     "AAPL": "애플", "ABBV": "애브비", "ABNB": "에어비앤비", "ABT": "애보트", "ACN": "액센츄어",
     "ADAM": "아다마스 트러스트", "ADBE": "어도비", "ADI": "아날로그 디바이스", "ADSK": "오토데스크", "AEE": "애머런",
@@ -1806,6 +1820,17 @@
   function relatedStockName(ticker) {
     const symbol = relatedSymbol(ticker);
     if (symbol === 'GOOGL' || symbol === 'ALPHABET' || symbol === 'GOOGLE') return '알파벳';
+    if (/^[0-9][0-9A-Z]{5}$/.test(symbol)) {
+      const registered = KR_RELATED_STOCK_NAMES[symbol];
+      if (registered) return registered;
+      // Existing own domestic stories already carry a verified issuer display name.
+      // Use it only when the exact, single ticker matches; no external requests.
+      const row = (window.GaemiGTPUsMacroNews?.rows?.() || []).find(r =>
+        ['kr_popular_published_summary','kr_popular_surge','kr_ipo'].includes(r.article_format) &&
+        Array.isArray(r.tickers) && r.tickers.length === 1 && relatedSymbol(r.tickers[0]) === symbol &&
+        typeof r.stock_name === 'string' && r.stock_name.trim() && relatedSymbol(r.stock_name) !== symbol);
+      return row?.stock_name?.trim() || '';
+    }
     // Short names of the trading-value TOP100 / sector map (market-sidebar.js) come first,
     // so news shows "메타" rather than the ranking's long "메타 플랫폼스(페이스북)".
     const shortName = window.GaemiGTPTradingValueNames?.nameFor?.(symbol);
