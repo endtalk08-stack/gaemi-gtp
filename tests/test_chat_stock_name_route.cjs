@@ -719,3 +719,23 @@ test('Reuters domestic company article reuses verified names and subject keyword
   assert.equal(d.querySelector('[data-chat-news-article="unknown"] .fm-news-target-name').textContent,'999999');
   assert.equal(d.querySelector('[data-chat-news-article="unknown"] .fm-news-target-ticker'),null);
 });
+
+test('news stock logo uses bundled viewBox, keeping default for 24x24 marks',t=>{
+  const read=p=>fs.readFileSync(path.join(__dirname,'..','frontend',p),'utf8');
+  const dom=new JSDOM(read('index.html'),{url:'https://gaemigtp-main.pages.dev',runScripts:'outside-only'});
+  const w=dom.window,d=w.document;t.after(()=>w.close());
+  w.GaemiGTPPageMode='news';w.matchMedia=()=>({matches:true});
+  w.fetch=()=>assert.fail('No external logo request');
+  w.GaemiGTPNewsWidget={relatedStockName:s=>({MSFT:'마이크로소프트',AMZN:'아마존',NVDA:'엔비디아'})[s]||''};
+  w.eval(read('widgets/news/news-data.js'));
+  const rows=['MSFT','AMZN','NVDA'].map(symbol=>({id:symbol,title:symbol+' 제목',keyword:'신규 소식',display_body:'기업 뉴스 본문이다.',main_category:'종목',display_category:'제품',tickers:['$'+symbol],published_at:new Date().toISOString()}));
+  w.GaemiGTPNewsData.registerReader(()=>rows);
+  w.eval(read('shell/left-market-sidebar/stock-marks.js'));
+  w.eval(read('js/ticker-marks.js'));w.eval(read('js/first-reply-actions.js'));w.eval(read('js/news-app.js'));
+  w.GaemiGTPApp.showAllNews();
+  for(const symbol of ['MSFT','AMZN','NVDA']){
+    const svg=d.querySelector('[data-chat-news-article="'+symbol+'"] .fm-news-local-logo svg');
+    assert.equal(svg.getAttribute('viewBox'),w.GaemiGTPStockMarks[symbol].viewBox||'0 0 24 24');
+    assert.equal(svg.querySelector('path').getAttribute('d'),w.GaemiGTPStockMarks[symbol].path);
+  }
+});

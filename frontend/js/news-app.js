@@ -274,7 +274,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       const logo=target.kind==='stock'&&window.GaemiGTPStockMarks?.[target.symbol];
       if(logo&&typeof logo.path==='string'){
         const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-        svg.setAttribute('viewBox','0 0 24 24');
+        svg.setAttribute('viewBox',logo.viewBox || '0 0 24 24');
         const p=document.createElementNS('http://www.w3.org/2000/svg','path');
         p.setAttribute('d',logo.path);p.setAttribute('fill','#'+logo.color);
         svg.appendChild(p);mark.appendChild(svg);mark.classList.add('fm-news-local-logo');
