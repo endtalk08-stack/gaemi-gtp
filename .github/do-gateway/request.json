@@ -1,1 +1,1 @@
-{"operation":"restart","unit":"gaemigtp-kiwoom-us-top20-https.service"}
+{"operation":"run","path":"ops/do-gateway/verify_kr_center_extended_20261228.py","request_id":"krcenter20261228verify","timeout":90}
