@@ -2513,7 +2513,7 @@ test('fixed domestic dashboard has eleven stable groups, eight market tiles, one
   const flashed=[];
   w.matchMedia=()=>({matches:false});
   w.HTMLElement.prototype.animate=function(frames,options){
-    if(this.closest('.krbd-stock-grid'))flashed.push({id:this.dataset.quoteId,frames,options});
+    if(this.closest('.krbd-stock-grid'))flashed.push({id:this.closest('[data-quote-id]')?.dataset.quoteId,rateOnly:this.classList.contains('krbd-rate'),frames,options});
   };
   data.fixed_quotes['005930'].change_pct=-3;
   data.fixed_quotes['000660'].change_pct=-1;
@@ -2523,7 +2523,7 @@ test('fixed domestic dashboard has eleven stable groups, eight market tiles, one
   assert.deepEqual(flashed.map(x=>x.id).sort(),['000660','005930']);
   assert.equal(flashed.find(x=>x.id==='005930').frames[0].backgroundColor,'#527bb0');
   assert.equal(flashed.find(x=>x.id==='000660').frames[0].backgroundColor,'#527bb0','negative rate remains blue even when rising');
-  assert.ok(flashed.every(x=>x.options.duration===2100));
+  assert.ok(flashed.every(x=>x.options.duration===2100 && x.rateOnly),'only the changed rate field may flash, not the stock tile');
   flashed.length=0;
   dash.paint(root,data);
   assert.equal(flashed.length,0,'unchanged values must not flash');
