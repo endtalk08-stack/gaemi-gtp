@@ -311,29 +311,94 @@ _center_cache=None
 _center_key=None
 _center_at=0.0
 
+def center_quote_phase(now):
+    """Domestic stock quotes follow the full 08:00–20:00 session, not ETFs."""
+    from backend.providers.broadcast_etf_ranks import KR_HOLIDAYS
+    t=now.astimezone(KST)
+    day=t.date()
+    def trading(d):
+        return d.weekday()<5 and d.isoformat() not in KR_HOLIDAYS
+    live=trading(day) and (8,0)<=(t.hour,t.minute)<(20,0)
+    if not trading(day) or (t.hour,t.minute)<(8,0):
+        day-=dt.timedelta(days=1)
+        while not trading(day):
+            day-=dt.timedelta(days=1)
+    return ("live" if live else "close",day.isoformat())
+
+
+def unified_fixed_quotes(credentials=None, request=None):
+    """One existing KIS batch, UN=KRX+NXT, for the original 30 symbols."""
+    from backend.providers.broadcast_etf_ranks import auth, read, signed
+    credentials=credentials or auth()
+    request=request or read
+    params={}
+    for i,symbol in enumerate(sorted(FIXED_SYMBOLS),1):
+        params.update({f"FID_COND_MRKT_DIV_CODE_{i}":"UN",f"FID_INPUT_ISCD_{i}":symbol})
+    payload=request("/uapi/domestic-stock/v1/quotations/intstock-multprice",
+                    "FHKST11300006",params,credentials)
+    quotes={}
+    valid_volume=False
+    for row in payload.get("output",[]):
+        if not isinstance(row,dict):
+            continue
+        code=str(row.get("inter_shrn_iscd","")).strip()
+        price=number(row.get("inter2_prpr"))
+        base=number(row.get("inter2_prdy_clpr"))
+        pct=signed(row.get("prdy_ctrt"),row.get("prdy_vrss_sign"))
+        if code not in FIXED_SYMBOLS or code in quotes or not price or not base or min(price,base)<=0 or pct is None:
+            continue
+        if abs((price/base-1)*100-pct)>.025:
+            continue
+        valid_volume=valid_volume or (number(row.get("acml_vol")) or 0)>0
+        quotes[code]={"price":price,"change_pct":pct}
+    if set(quotes)!=set(FIXED_SYMBOLS) or not valid_volume:
+        raise ValueError("unified_fixed_quote_incomplete_or_reset")
+    return quotes
+
+
 def center_snapshot():
     global _center_cache,_center_at,_center_key,_token,_token_at
     from backend.providers.broadcast_etf_ranks import kr_phase
     now=dt.datetime.now(KST)
-    phase=kr_phase(now)
+    phase=center_quote_phase(now)
+    benchmark_phase=kr_phase(now)
+    key=(phase,benchmark_phase)
     with _lock:
-        if _center_cache is not None and _center_key==phase and time.monotonic()-_center_at<(60 if phase[0]=="live" else 1800):
+        if _center_cache is not None and _center_key==key and time.monotonic()-_center_at<(60 if phase[0]=="live" else 1800):
             return _center_cache
         if _center_cache is None:
             old=load_last_good(now)
             if old and set(old.get("fixed_quotes",{}))==set(FIXED_SYMBOLS):
                 _center_cache={k:old[k] for k in ("benchmarks","fixed_quotes","fixed_quotes_as_of") if k in old}
+        previous=_center_cache or {}
+        benchmarks=previous.get("benchmarks",[
+            {"id":"kospi","change_pct":None},{"id":"kosdaq","change_pct":None},{"id":"krx300","change_pct":None}])
+        benchmark_ok=all(any(x.get("id")==i and x.get("change_pct") is not None for x in benchmarks)
+                         for i in ("kospi","kosdaq"))
+        # Fetch stocks independently of KRX index availability before 09:00.
         try:
-            if not _token or time.monotonic()-_token_at>21600:
-                _token=issue_access_token();_token_at=time.monotonic()
-            result=leaders(_token,now=now,center_only=True)
-            if any(x["change_pct"] is None for x in result["benchmarks"] if x["id"] in ("kospi","kosdaq")):
-                raise ValueError("center_benchmarks_missing")
-            _center_cache=result
+            quotes=unified_fixed_quotes()
         except Exception:
-            if _center_cache is None:raise
-            _center_cache={**_center_cache,"dashboard_stale":True}
-        _center_at=time.monotonic();_center_key=phase
+            if not previous:raise
+            _center_cache={**previous,"dashboard_stale":True}
+            _center_at=time.monotonic();_center_key=key
+            return _center_cache
+        close_refresh=(now.hour,now.minute)>=(15,30) and (_center_key is None or _center_key[1]!=benchmark_phase)
+        if benchmark_phase[0]=="live" or close_refresh or not benchmark_ok:
+            try:
+                if not _token or time.monotonic()-_token_at>21600:
+                    _token=issue_access_token();_token_at=time.monotonic()
+                result=leaders(_token,now=now,center_only=True,request_fixed=lambda _:quotes)
+                if any(x["change_pct"] is None for x in result["benchmarks"] if x["id"] in ("kospi","kosdaq")):
+                    raise ValueError("center_benchmarks_missing")
+                benchmarks=result["benchmarks"]
+            except Exception:
+                # A KRX index error must not freeze the NXT/UN stock prices.
+                pass
+        _center_cache={"benchmarks":benchmarks,"fixed_quotes":quotes,
+                       "fixed_quotes_as_of":now.isoformat(timespec="seconds"),
+                       "fixed_quotes_source":"kis:intstock-multprice:UN"}
+        _center_at=time.monotonic();_center_key=key
         return _center_cache
 
 if __name__=="__main__":

@@ -29,4 +29,52 @@ class EtfRanksTests(unittest.TestCase):
         self.assertEqual(r.signed("3.1","5"),-3.1)
         self.assertEqual(r.signed("-3.1","2"),3.1)
         self.assertEqual(r.signed("0","3"),0)
+class ExtendedDomesticCenterTests(unittest.TestCase):
+    def test_center_uses_8_to_20_not_etf_hours(self):
+        from backend.providers import kiwoom_kr_sectors as c
+        from zoneinfo import ZoneInfo
+        kst=ZoneInfo("Asia/Seoul")
+        def at(hour,minute): return datetime(2026,12,28,hour,minute,tzinfo=kst)
+        for hour,minute,expected in [(7,59,"close"),(8,0,"live"),(8,50,"live"),(9,0,"live"),(15,30,"live"),(19,59,"live"),(20,0,"close")]:
+            self.assertEqual(c.center_quote_phase(at(hour,minute))[0],expected)
+        self.assertEqual(r.kr_phase(at(8,0))[0],"close")
+        self.assertEqual(r.kr_phase(at(15,40))[0],"close")
+        self.assertEqual(c.center_quote_phase(datetime(2026,12,25,10,tzinfo=kst))[0],"close")
+
+    def test_unified_reads_all_30_with_existing_single_batch(self):
+        from backend.providers import kiwoom_kr_sectors as c
+        calls=[]
+        def read(path,tr,params,creds):
+            calls.append((path,tr,params))
+            return {"output":[{"inter_shrn_iscd":symbol,"inter2_prpr":"990","inter2_prdy_clpr":"1000",
+                "prdy_ctrt":"-1.00","prdy_vrss_sign":"5","acml_vol":"10"} for symbol in c.FIXED_SYMBOLS]}
+        rows=c.unified_fixed_quotes(credentials=("test","test","test"),request=read)
+        self.assertEqual(set(rows),set(c.FIXED_SYMBOLS))
+        self.assertEqual(len(calls),1)
+        self.assertEqual(len(calls[0][2]),60)
+        self.assertTrue(all(v=="UN" for k,v in calls[0][2].items() if "DIV_CODE" in k))
+        self.assertEqual(rows["005930"],{"price":990.0,"change_pct":-1.0})
+        with self.assertRaises(ValueError):
+            c.unified_fixed_quotes(credentials=("test","test","test"),request=lambda *args:{"output":[]})
+        with self.assertRaises(ValueError):
+            c.unified_fixed_quotes(credentials=("test","test","test"),request=lambda *args:{"output":[
+                {"inter_shrn_iscd":symbol,"inter2_prpr":"1000","inter2_prdy_clpr":"1000",
+                 "prdy_ctrt":"0.00","prdy_vrss_sign":"3","acml_vol":"0"} for symbol in c.FIXED_SYMBOLS]})
+
+    def test_premarket_refresh_independent_of_etf_and_benchmark_cache(self):
+        from backend.providers import kiwoom_kr_sectors as c
+        from unittest.mock import patch
+        from zoneinfo import ZoneInfo
+        now=datetime(2026,12,28,8,16,tzinfo=ZoneInfo("Asia/Seoul"))
+        benchmarks=[{"id":"kospi","change_pct":1.0},{"id":"kosdaq","change_pct":-0.5},{"id":"krx300","change_pct":None}]
+        old={"benchmarks":benchmarks,"fixed_quotes":{s:{"price":1000,"change_pct":0} for s in c.FIXED_SYMBOLS}}
+        new={s:{"price":990,"change_pct":-1.0} for s in c.FIXED_SYMBOLS}
+        with patch.object(c,"_center_cache",old),patch.object(c,"_center_key",None),patch.object(c,"_center_at",0),patch.object(c.dt,"datetime") as clock,patch.object(c,"unified_fixed_quotes",return_value=new) as reader,patch.object(c,"leaders",side_effect=AssertionError("must keep KRX benchmark during NXT premarket")):
+            clock.now.return_value=now
+            result=c.center_snapshot()
+            self.assertEqual(result["fixed_quotes"],new)
+            self.assertEqual(result["benchmarks"],benchmarks)
+            self.assertEqual(c.center_snapshot(),result)
+            self.assertEqual(reader.call_count,1)
+
 if __name__=="__main__":unittest.main()
