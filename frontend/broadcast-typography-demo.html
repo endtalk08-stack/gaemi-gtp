@@ -73,7 +73,6 @@ body{background:var(--bg);color:var(--paper);font-family:Pretendard,"Noto Sans K
       <div class="topic-stack" id="topics" aria-label="분류별 인기 주제 1~3위"></div>
     </div>
     <div class="caption-zone">
-      <div class="caption" id="caption">SK하이닉스 HBM4E 양산</div>
       <svg class="ant" viewBox="0 0 80 59" aria-label="개미 캐릭터"><g stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M30 21 19 3 9 13M50 21 61 3 71 13M16 48a24 24 0 0 1 48 0M3 54h74"/><circle cx="23" cy="51" r="7" fill="#111216"/><circle cx="57" cy="51" r="7" fill="#111216"/></g><g fill="currentColor"><circle class="ant-eye" cx="31" cy="43" r="2.3"/><circle class="ant-eye" cx="49" cy="43" r="2.3"/></g></svg>
     </div>
   </section>
@@ -91,9 +90,8 @@ body{background:var(--bg);color:var(--paper);font-family:Pretendard,"Noto Sans K
   {word:'종목을',color:'var(--red)',topics:['스페이스X','우버','마이크로소프트']},
   {word:'테마를',color:'var(--blue)',topics:['자율주행','로보택시','HBM']}
  ];
- const captions=['SK하이닉스 HBM4E 양산','우버 로보택시 첫 인도','항공기 위성 인터넷 설치','AI 거버넌스 전략'];
- const strong=document.getElementById('strong'),weak=document.getElementById('weak'),cat=document.getElementById('category'),topics=document.getElementById('topics'),core=document.getElementById('core'),caption=document.getElementById('caption'),speed=document.getElementById('speed');
- let rank=0,phase=0,ci=0,period=10000,rankTimer,transition=null;
+ const strong=document.getElementById('strong'),weak=document.getElementById('weak'),cat=document.getElementById('category'),topics=document.getElementById('topics'),core=document.getElementById('core'),speed=document.getElementById('speed');
+ let rank=0,phase=0,period=10000,rankTimer,transition=null;
  function node(tag,cls,text){let el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el}
  function roll(cls,txt,i){const box=node('div','roll '+cls);box.style.setProperty('--i',i);const s=node('span','',txt);box.append(s);return box}
  function drawSide(el,data,index){el.classList.remove('out');const n=roll('rank-num',index+1,0),label=node('small','','위');n.firstChild.append(label);const name=roll('sector-name'+(data.name.length>6?' long':''),data.name,2);const stocks=node('div','stocks');data.stocks.forEach((s,i)=>stocks.append(roll('company',s,3+i)));el.replaceChildren(n,roll('sector-label','섹터',1),name,stocks)}
@@ -101,9 +99,8 @@ body{background:var(--bg);color:var(--paper);font-family:Pretendard,"Noto Sans K
  function scheduleRank(){clearTimeout(rankTimer);rankTimer=setTimeout(()=>{strong.classList.add('out');weak.classList.add('out');transition=setTimeout(()=>{rank=(rank+1)%3;drawRank();transition=null;scheduleRank()},780)},period-780)}
  function drawCenter(){const c=categories[phase];core.style.setProperty('--topic',c.color);cat.classList.remove('out');topics.classList.remove('out');cat.replaceChildren(node('span','',c.word));topics.replaceChildren(...c.topics.map((t,i)=>{const el=node('div','topic');el.style.setProperty('--i',i);el.append(node('span','n',String(i+1)),node('span','word',t));return el}))}
  function changeCenter(){cat.classList.add('out');topics.classList.add('out');setTimeout(()=>{phase=(phase+1)%categories.length;drawCenter()},500)}
- function changeCaption(){ci=(ci+1)%captions.length;const fresh=node('div','caption',captions[ci]);fresh.id='caption';document.getElementById('caption').replaceWith(fresh)}
  speed.onclick=()=>{period=period===10000?60000:10000;speed.textContent='샘플 · '+period/1000+'초 순환';if(transition!==null){clearTimeout(transition);transition=null;drawRank()}scheduleRank()};
- drawRank();drawCenter();scheduleRank();setInterval(changeCenter,7600);setInterval(changeCaption,12500);
+ drawRank();drawCenter();scheduleRank();setInterval(changeCenter,7600);
 })();
 </script>
 </body>
