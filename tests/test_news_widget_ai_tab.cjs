@@ -2286,7 +2286,7 @@ test('own Korean popularity surge has one caption and plays the existing rise ma
   end[0]();
   await new Promise(resolve=>setTimeout(resolve,100));
   assert.deepEqual(seen[1],{move:'rise',src:'/character/rise.webp?play=1',breaking:false,talker:false});
-  assert.ok(spoken.some(value=>value.includes('27.26%')&&value.includes('데이터 암호화')));
+  assert.ok(spoken.some(value=>value.includes('이십칠 점 이 육 퍼센트')&&value.includes('데이터 암호화')));
   end[1]();
   await new Promise(resolve=>setTimeout(resolve,20));
   assert.equal(visible('[data-gnw-onair-character]'),false);
@@ -2351,7 +2351,7 @@ test('own Korean popularity drop has one caption and plays the existing crying m
   end[0]();
   await new Promise(resolve=>setTimeout(resolve,100));
   assert.deepEqual(seen[1],{move:'fall',src:'/character/fall.webp?play=1',breaking:false,talker:false});
-  assert.ok(spoken.some(value=>value.includes('14% 이상 급락')&&value.includes('데이터 암호화')));
+  assert.ok(spoken.some(value=>value.includes('십사 퍼센트 이상 급락')&&value.includes('데이터 암호화')));
   end[1]();
   await new Promise(resolve=>setTimeout(resolve,20));
   assert.equal(visible('[data-gnw-onair-character]'),false);
@@ -2416,7 +2416,7 @@ test('down10 article still plays crying mascot when its headline has no directio
   end[0]();
   await new Promise(resolve=>setTimeout(resolve,100));
   assert.deepEqual(seen[1],{move:'fall',src:'/character/fall.webp?play=1',breaking:false,talker:false});
-  assert.ok(spoken.some(value=>value.includes('14% 이상 급락')&&value.includes('데이터 암호화')));
+  assert.ok(spoken.some(value=>value.includes('십사 퍼센트 이상 급락')&&value.includes('데이터 암호화')));
   end[1]();
   await new Promise(resolve=>setTimeout(resolve,20));
   assert.equal(visible('[data-gnw-onair-character]'),false);
