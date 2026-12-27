@@ -185,7 +185,7 @@
       for(const t of root.querySelectorAll('.krbd-stock-grid [data-quote-id]')){
         const old=previousRates.get(t.dataset.quoteId), next=parseFloat(t.querySelector('.krbd-rate')?.textContent);
         if(!finite(old)||!finite(next)||old===next||!t.animate)continue;
-        const base=t.style.backgroundColor, flash=next>old?'#a85b60':'#527bb0';
+        const base=t.style.backgroundColor, flash=next>0?'#a85b60':next<0?'#527bb0':'#626262';
         t.animate([{backgroundColor:flash,offset:0},{backgroundColor:flash,offset:.35},{backgroundColor:base,offset:1}],
           {duration:2100,easing:'ease-out'});
       }
