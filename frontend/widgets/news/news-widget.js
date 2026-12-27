@@ -809,6 +809,10 @@
         return name ? [{symbol,name}] : [];
       });
       const title = cleanCaptionText(item.title);
+      // The existing stock search alias maps 하이닉스 to SK하이닉스.
+      // Treat that exact alias as the same issuer, not an additional company.
+      const aliases = name => name === 'SK하이닉스' ? [name,'하이닉스'] : [name];
+      const startsName = (text,name) => new RegExp('^' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\      const title = cleanCaptionText(item.title);
       const leads = names.filter(({name}) => title.toLowerCase().startsWith(name.toLowerCase()) &&
         captionNameIn(title.slice(0,name.length), name, true) &&
         new RegExp('^' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\      const symbol = relatedSymbol(item.tickers?.[0]);
@@ -824,7 +828,14 @@
       const issuer = leads[0] || (symbols.length===1 ? names[0] : null);
       if (!issuer) return keyword;
       const issue = captionStockKeyword(keyword, issuer.symbol, issuer.name);
-      return issue && !captionNameIn(issue,issuer.name,true) ? issuer.name + ' ' + issue : issue;
+      return issue && !captionNameIn(issue,issuer.name,true) ? issuer.name + ' ' + issue : issue;') + CAPTION_NAME_AFTER, 'i').test(text);
+      const leads = names.filter(({name}) => aliases(name).some(alias => startsName(title,alias)))
+        .sort((a,b) => b.name.length-a.name.length);
+      const issuer = leads[0] || (symbols.length===1 ? names[0] : null);
+      if (!issuer) return keyword;
+      let issue = captionStockKeyword(keyword, issuer.symbol, issuer.name);
+      if (issuer.name==='SK하이닉스' && startsName(issue,'하이닉스')) issue=issuer.name+issue.slice('하이닉스'.length);
+      return issue && !aliases(issuer.name).some(name=>captionNameIn(issue,name,true)) ? issuer.name + ' ' + issue : issue;
     }
     if (item?.source !== '개미지티피') {
       return cleanCaptionText(item?.keyword) || issues.map(cleanCaptionText).find(Boolean) || '';

@@ -2770,6 +2770,8 @@ test('Reuters company subject is the same in each related stock watchlist keywor
   for(const [symbol] of names)assert.deepEqual(Array.from(ai.keywordsFor(symbol,now)),['SK하이닉스 HBM4E 양산']);
   assert.equal(w.GaemiGTPNewsWidget.captionOf({...article,tickers:['005930','NVDA','000660']}),'SK하이닉스 HBM4E 양산');
   assert.equal(w.GaemiGTPNewsWidget.captionOf({...article,keyword:'SK하이닉스 HBM4E 양산'}),'SK하이닉스 HBM4E 양산');
+  assert.equal(w.GaemiGTPNewsWidget.captionOf({...article,keyword:'하이닉스 HBM4E 양산'}),'SK하이닉스 HBM4E 양산');
+  assert.equal(w.GaemiGTPNewsWidget.captionOf({...article,title:'하이닉스, HBM4E 양산 개시'}),'SK하이닉스 HBM4E 양산');
   assert.equal(w.GaemiGTPNewsWidget.captionOf({...article,main_category:'시장'}),'HBM4E 양산');
   assert.equal(w.GaemiGTPNewsWidget.captionOf({...article,title:'업계 전망',tickers:['005930','000660']}),'HBM4E 양산');
   rows=[article,{...article,id:'alpaca',provider:'Alpaca',title:'삼성전자 계약',keyword:'신규 계약',tickers:['005930'],published_at:new Date(now-2000).toISOString()}];
