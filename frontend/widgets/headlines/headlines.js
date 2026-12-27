@@ -134,7 +134,9 @@
             if (!marketOrIndustry && !subject) return null;
             // Some keywords already contain the company/market name. Never add it twice.
             const hasSubject = subject && captionAlreadyNamed(keyword, subject, marketOrIndustry, row, symbol, stockName);
-            const title = subject && !hasSubject ? subject + ' ' + keyword : keyword;
+            const sharedReuters = row.provider === 'Reuters' && row.main_category === '종목'
+              ? news?.captionOf?.(row) : '';
+            const title = sharedReuters || (subject && !hasSubject ? subject + ' ' + keyword : keyword);
             return {
               title,
               published_at: row.ai_analyzed_at || row.published_at,
