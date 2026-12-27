@@ -793,3 +793,30 @@ test('sector and theme chips filter actual taxonomy, even when a tag is a listed
   w.GaemiGTPApp.requestStock('HBM',{symbol:'HBM',market:'us'});
   await settle();assert.deepEqual(resultIds(),['miner']);
 });
+
+test('literal sector and theme queries use the existing main-category filter, not all related tags',async t=>{
+  const read=p=>fs.readFileSync(path.join(__dirname,'..','frontend',p),'utf8');
+  const dom=new JSDOM(read('index.html'),{url:'https://gaemigtp-main.pages.dev',runScripts:'outside-only'});
+  const w=dom.window,d=w.document;t.after(()=>w.close());
+  w.GaemiGTPPageMode='news';w.matchMedia=()=>({matches:true});w.setInterval=()=>0;
+  w.fetch=()=>assert.fail('Category search does not fetch anything new');
+  w.eval(read('widgets/news/news-widget.js'));
+  const base={source:'개미지티피',published_at:new Date().toISOString(),keyword:'소식'};
+  let rows=[
+    {...base,id:'sector',category:'ETF',main_category:'업종',display_category:'ETF',title:'반도체 지수 움직임',display_body:'반도체 ETF가 상승했다.',related_sectors:['반도체'],sort_timestamp:4},
+    {...base,id:'theme',category:'테마',main_category:'테마',display_category:'테마',article_format:'us_theme_close',title:'비트코인 보유기업 강세',display_body:'관련 테마가 상승했다.',related_themes:['비트코인 보유기업'],sort_timestamp:3},
+    {...base,id:'stock',category:'제품',main_category:'종목',display_category:'제품',title:'HBM 양산',display_body:'반도체 제품 양산.',tickers:['$000660'],related_sectors:['반도체'],related_themes:['HBM'],sort_timestamp:2},
+    {...base,id:'market',category:'지수',main_category:'시장',display_category:'지수',title:'시장 상승',display_body:'시장 상승.',sort_timestamp:1}
+  ];
+  w.eval(read('widgets/news/news-data.js'));w.GaemiGTPNewsData.registerReader(()=>rows);
+  w.eval(read('js/ticker-marks.js'));w.eval(read('js/first-reply-actions.js'));w.eval(read('js/news-app.js'));
+  const ids=()=>[...d.querySelectorAll('[data-chat-news-article]')].map(x=>x.dataset.chatNewsArticle);
+  const settle=()=>new Promise(resolve=>setTimeout(resolve,430));
+  for(const term of ['섹터','섹터 분류','업종']){
+    w.GaemiGTPApp.requestStock(term);await settle();assert.deepEqual(ids(),['sector'],term);
+  }
+  w.GaemiGTPApp.requestStock('테마');await settle();assert.deepEqual(ids(),['theme']);
+  w.GaemiGTPApp.requestStock('HBM');await settle();assert.deepEqual(ids(),['stock']);
+  rows=rows.filter(x=>x.id!=='sector');w.GaemiGTPApp.requestStock('섹터');await settle();
+  assert.deepEqual(ids(),[]);assert.match(d.getElementById('chatArea').textContent,/관련 뉴스가 없습니다/);
+});
