@@ -179,14 +179,15 @@
     center.append(top,groupRow(groups.slice(0,5),data.fixed_quotes),groupRow(groups.slice(5),data.fixed_quotes));
     root.replaceChildren(side(data.items.slice(0,3)),center,side(data.weak_items));
     fit(root);
-    // Flash only the fixed domestic stock tiles whose displayed rate changed.
+    // Flash only the rate text of fixed domestic stocks whose displayed rate changed.
     // The original heatmap background, layout and one-minute polling stay intact.
     if(!data.dashboard_stale && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
       for(const t of root.querySelectorAll('.krbd-stock-grid [data-quote-id]')){
-        const old=previousRates.get(t.dataset.quoteId), next=parseFloat(t.querySelector('.krbd-rate')?.textContent);
-        if(!finite(old)||!finite(next)||old===next||!t.animate)continue;
-        const base=t.style.backgroundColor, flash=next>0?'#a85b60':next<0?'#527bb0':'#626262';
-        t.animate([{backgroundColor:flash,offset:0},{backgroundColor:flash,offset:.35},{backgroundColor:base,offset:1}],
+        const rate=t.querySelector('.krbd-rate');
+        const old=previousRates.get(t.dataset.quoteId), next=parseFloat(rate?.textContent);
+        if(!finite(old)||!finite(next)||old===next||!rate?.animate)continue;
+        const flash=next>0?'#a85b60':next<0?'#527bb0':'#626262';
+        rate.animate([{backgroundColor:flash,offset:0},{backgroundColor:flash,offset:.35},{backgroundColor:'transparent',offset:1}],
           {duration:2100,easing:'ease-out'});
       }
     }
