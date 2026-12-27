@@ -2522,11 +2522,17 @@ test('fixed domestic dashboard has eleven stable groups, eight market tiles, one
   assert.equal(root.querySelector('[data-quote-id="005930"] .krbd-rate').textContent,'-3.00%');
   assert.deepEqual(flashed.map(x=>x.id).sort(),['000660','005930']);
   assert.equal(flashed.find(x=>x.id==='005930').frames[0].backgroundColor,'#527bb0');
-  assert.equal(flashed.find(x=>x.id==='000660').frames[0].backgroundColor,'#a85b60');
+  assert.equal(flashed.find(x=>x.id==='000660').frames[0].backgroundColor,'#527bb0','negative rate remains blue even when rising');
   assert.ok(flashed.every(x=>x.options.duration===2100));
   flashed.length=0;
   dash.paint(root,data);
   assert.equal(flashed.length,0,'unchanged values must not flash');
+  data.fixed_quotes['005930'].change_pct=1;
+  data.fixed_quotes['000660'].change_pct=0;
+  dash.paint(root,data);
+  assert.equal(flashed.find(x=>x.id==='005930').frames[0].backgroundColor,'#a85b60');
+  assert.equal(flashed.find(x=>x.id==='000660').frames[0].backgroundColor,'#626262');
+  flashed.length=0;
   data.fixed_quotes['000660'].change_pct=-2;
   dash.paint(root,{...data,dashboard_stale:true});
   assert.equal(flashed.length,0,'stale dashboard must not flash');
