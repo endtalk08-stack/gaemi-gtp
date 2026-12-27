@@ -166,6 +166,23 @@
     ]).finally(()=>{pending=null;});
     await pending;applyVisibleMarket(root);
   }
+  function updateFixedQuotes(root,data){
+    if(!root?.isConnected || root.dataset.layout!=='broadcast-dashboard' || !ready(data))return false;
+    // A temporarily stale response cannot clear a verified live quote.
+    if(data.dashboard_stale)return true;
+    let refit=false;
+    for(const t of root.querySelectorAll('.krbd-stock-grid [data-quote-id]')){
+      const q=data.fixed_quotes[t.dataset.quoteId], rate=t.querySelector('.krbd-rate');
+      if(!finite(q?.change_pct)||!rate)continue;
+      const next=fmt(q.change_pct);
+      if(rate.textContent===next)continue;
+      refit ||= next.length>rate.textContent.length;
+      rate.textContent=next;
+      color(t,q.change_pct);
+    }
+    if(refit)fit(root);
+    return true;
+  }
   function paint(root,data){
     const before=new Map([...root.querySelectorAll('[data-rank-key]')].map(t=>[t.dataset.rankKey,t.getBoundingClientRect()]));
     root.dataset.layout='broadcast-dashboard';
@@ -185,5 +202,5 @@
     void readMarkets(root);
   }
   function stop(){observer?.disconnect();observer=null;}
-  window.GaemiGTPKrBroadcastDashboard={ready,paint,stop,groups,prefetch:readMarkets};
+  window.GaemiGTPKrBroadcastDashboard={ready,paint,stop,groups,prefetch:readMarkets,updateFixedQuotes};
 })();
