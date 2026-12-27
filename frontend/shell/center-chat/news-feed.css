@@ -36,6 +36,13 @@
 /* 뉴스 페이지(/)의 Plugin 탭(위젯 칸)에서는 ▶ 플레이 버튼을 숨긴다(민재 2026-12-19). 방송 페이지는 그대로. */
 .gaemi-news-page #mainContent.is-news-view [data-chat-play] { display: none !important; }
 
+/* News shell: hide only the three top horizontal dividers and the redundant
+   sidebar search shortcut. Keep header heights, vertical panel dividers,
+   close/toggle/theme buttons and the central search composer unchanged. */
+.gaemi-news-page :is(#leftSidebarHome .left-sidebar-home__header, #mainContent .gaemi-app-header, #rightPanel .right-panel-header) { border-bottom-color: transparent !important; }
+.gaemi-news-page #leftSidebarHome [data-left-home-search] { display: none !important; }
+
+
 
 /* Broadcast only: make a little space for the small peeking gaemi; all other icons retain their size. */
 /* Shared shell header token also positions the left dropdown below its header. */
