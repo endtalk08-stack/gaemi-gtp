@@ -419,9 +419,9 @@
 .gaemi-news-page #mainHeroView .fm-home-topic--sector { --topic-color:#177c57; }
 .gaemi-news-page #mainHeroView .fm-home-topic--theme { --topic-color:#285fbb; }
 .gaemi-news-page #mainHeroView .fm-home-topic--stock { --topic-color:#b93645; }
-.dark.gaemi-news-page #mainHeroView .fm-home-topic--sector { --topic-color:#59bd91; }
-.dark.gaemi-news-page #mainHeroView .fm-home-topic--theme { --topic-color:#7da9ee; }
-.dark.gaemi-news-page #mainHeroView .fm-home-topic--stock { --topic-color:#f07d84; }
+.gaemi-news-page #mainHeroView .fm-home-topic--sector:where(.dark *) { --topic-color:#59bd91; }
+.gaemi-news-page #mainHeroView .fm-home-topic--theme:where(.dark *) { --topic-color:#7da9ee; }
+.gaemi-news-page #mainHeroView .fm-home-topic--stock:where(.dark *) { --topic-color:#f07d84; }
 .gaemi-news-page #mainHeroView .fm-home-topic:is(:hover,:focus-visible) { animation-play-state:paused; text-decoration:underline; }
 @keyframes gaemiHomeTopicFloat { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-4px); } }
 @media(prefers-reduced-motion:reduce) { .gaemi-news-page #mainHeroView .fm-home-topic { animation:none; } }
