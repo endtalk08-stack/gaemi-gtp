@@ -707,7 +707,7 @@
     const intro = ['지표','일정'].includes(item?.category) && item.source === '개미지티피' ? String(item.indicator_intro || '').trim() : '';
     return [copy,intro && !copy.includes(intro) ? intro : ''].filter(Boolean).join(' ').slice(0, item?.ai?.reuters || isLongFeatureArticle(item) || isFreeMarketSummary(item) ? 6000 : 1200).trim();
   }
-  // Only normalize financial percentage expressions in text sent to local TTS.
+  // Normalize explicit numeric units and Boeing model numbers in text sent to local TTS.
   // Preserve article data, captions, ticker names and the original voice selection.
   function broadcastSpeechText(text) {
     const digits = ['영','일','이','삼','사','오','육','칠','팔','구'];
@@ -736,11 +736,40 @@
     const amount = '[+−-]?\\s*(?:\\d{1,3}(?:,\\d{3})+|\\d+|(?=\\.\\d))(?:\\.\\d+)?';
     const unit = '(?:[%％]\\s*(?:[pP](?![A-Za-z])|포인트)|퍼센트\\s*포인트|[%％]|퍼센트)';
     const pattern = new RegExp('(?<![A-Za-z0-9.,])(' + amount + ')(?:\\s*[~～–—-]\\s*(' + amount + '))?\\s*(' + unit + ')','g');
-    return String(text || '').replace(pattern,(match,first,second,unitText) => {
+    let spoken = String(text || '').replace(pattern,(match,first,second,unitText) => {
       const keptSpace = /^\s+/.exec(match)?.[0] || '';
       const point = /[pP]|포인트/.test(unitText);
       return keptSpace + number(first.trim()) + (second ? '에서 ' + number(second.trim()) : '') + (point ? ' 퍼센트 포인트' : ' 퍼센트');
     });
+    // A model identifier is not an arithmetic expression. Only read the Boeing
+    // 7x7 family as digits when the article actually refers to Boeing aircraft.
+    if (/(?:보잉|Boeing)/i.test(spoken)) {
+      spoken = spoken.replace(/(?<![A-Za-z0-9])((?:7[2-8]7))\s*[-–]\s*(\d{1,3})(?![A-Za-z0-9-])/g,
+        (_, family, variant) => [...family].map(d => digits[Number(d)]).join('') + ' 다시 ' + integer(variant));
+    }
+    // ISO dates are unambiguous; do not interpret their hyphens as minus signs.
+    spoken = spoken.replace(/(?<![A-Za-z0-9])((?:19|20)\d{2})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?![A-Za-z0-9-])/g,
+      (_, year, month, day) => integer(year) + ' 년 ' + integer(month) + ' 월 ' + integer(day) + ' 일');
+    // Currency symbols are spoken in the correct order, with optional magnitude.
+    // Tickers such as $NVDA and mixed alphanumeric model names remain untouched.
+    const currency = {'$':'달러','₩':'원','€':'유로','£':'파운드'};
+    const prefix = new RegExp('(?<![A-Za-z0-9])([$₩€£])(' + amount + ')(?:\\s*(천|만|억|조|경))?(?![A-Za-z0-9]|[.,]\\d)','g');
+    spoken = spoken.replace(prefix, (match, symbol, value, scale, at, input) => {
+      // Avoid guessing an unparsed English magnitude or reading a repeated unit.
+      if (/^\s*(?:million|billion|trillion|thousand|[KMBT](?![A-Za-z])|달러|원|유로|파운드)/i.test(input.slice(at+match.length))) return match;
+      return number(value.trim()) + (scale || '') + ' ' + currency[symbol];
+    });
+    // Only explicitly stated units: dates, prices, financial quantities and
+    // Korean magnitudes. Leave bare numbers/codes and ordinary text alone.
+    const counts = '(?:년|개월|월|일|분기|주|달러|유로|파운드|엔|위안|원(?!자)|만|억|조|경|명|건|개|대|배|톤|포인트|bp(?![A-Za-z]))';
+    const quantities = new RegExp('(?<![A-Za-z0-9.,$₩€£¥-])(' + amount + ')\\s*(' + counts + ')','g');
+    spoken = spoken.replace(quantities, (match,value,unitText) => {
+      const keptSpace = /^\s+/.exec(match)?.[0] || '';
+      const converted = number(value.trim());
+      if (/^[만억조경]$/.test(unitText)) return keptSpace + converted + unitText;
+      return keptSpace + converted + ' ' + (unitText==='bp' ? '베이시스 포인트' : unitText);
+    });
+    return spoken;
   }
   function broadcastCategory(item) {
     if (isWire(item)) return '속보';

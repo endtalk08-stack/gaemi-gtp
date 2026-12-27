@@ -289,7 +289,7 @@ test('news widget reads only newly arriving news while live mode is on', async (
       summary: '두 번째 신규 뉴스 내용입니다.', body: '두 번째 신규 뉴스 내용입니다.',
       source: '개미지티피', published_at: '2026-12-06T05:22:00+09:00', ai: { story: {} } },
     { id: 'ai:newer:reason:0', category: '움직임', title: '첫 번째 신규 뉴스',
-      summary: '첫 번째 신규 뉴스 내용입니다.', body: '첫 번째 신규 뉴스 내용입니다. 나스닥100은 +2.35%, 반도체는 −0.47%, 예상치는 0.25%p입니다. HBM4E, S&P500, 2026년, 120달러.',
+      summary: '첫 번째 신규 뉴스 내용입니다.', body: '첫 번째 신규 뉴스 내용입니다. 나스닥100은 +2.35%, 반도체는 −0.47%, 예상치는 0.25%p입니다. HBM4E, S&P500, 2026년, 120달러. 전일본공수(ANA)가 2028년부터 보잉 787-8, 787-9, 787-10 기체에 서비스를 설치할 계획이다. 2027년 1분기, 2026-12-27, $123.45, 28억 달러, 920만 명. $NVDA, 005930, A320, 3M.',
       source: '개미지티피', published_at: '2026-12-06T05:21:00+09:00', ai: { story: {} } }
   ];
   loader.newsItems = () => [...previousNews(), beforeStart, ...incoming];
@@ -301,7 +301,11 @@ test('news widget reads only newly arriving news while live mode is on', async (
   assert.ok(calls[0].text.startsWith('종목 뉴스입니다.'), 'the first news item starts with its category announcement');
   assert.match(calls[0].text, /첫 번째 신규 뉴스 내용입니다/);
   assert.match(calls[0].text, /나스닥100은 플러스 이 점 삼 오 퍼센트, 반도체는 마이너스 영 점 사 칠 퍼센트, 예상치는 영 점 이 오 퍼센트 포인트입니다/);
-  assert.match(calls[0].text, /HBM4E, S&P500, 2026년, 120달러/);
+  assert.match(calls[0].text, /HBM4E, S&P500, 이천이십육 년, 백이십 달러/);
+  assert.match(calls[0].text, /전일본공수\(ANA\)가 이천이십팔 년부터 보잉 칠팔칠 다시 팔, 칠팔칠 다시 구, 칠팔칠 다시 십 기체에/);
+  assert.match(calls[0].text, /이천이십칠 년 일 분기, 이천이십육 년 십이 월 이십칠 일, 백이십삼 점 사 오 달러, 이십팔억 달러, 구백이십만 명/);
+  assert.ok(calls[0].text.includes('$NVDA, 005930, A320, 3M'));
+  assert.ok(incoming[1].body.includes('2028년부터 보잉 787-8, 787-9, 787-10'), 'original article keeps year and aircraft model names');
   assert.ok(incoming[1].body.includes('+2.35%'), 'original article retains its numeric text');
   assert.ok(!calls[1].text.startsWith('종목 뉴스입니다.'), 'the same category is not announced again while news continues');
   assert.match(calls[1].text, /두 번째 신규 뉴스 내용입니다/);
