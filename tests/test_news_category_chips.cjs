@@ -159,3 +159,29 @@ test('news shell hides only three header divider colors and redundant search sho
   assert.ok(dom.window.document.querySelector('#rightPanel .right-panel-header button[onclick="toggleRightPanel()"]'));
   dom.window.close();
 });
+
+test('home floating topics rank two per kind from the existing 24h snapshot and click exact filters',async()=>{
+  const dom=new JSDOM('<div id="mainHeroView"><h1 class="gaemi-home-heading">어떤 뉴스를 듣고 싶으세요?</h1></div>',{url:'https://example.test',runScripts:'outside-only'});
+  const w=dom.window,d=w.document;
+  w.GaemiGTPPageMode='news';w.fetch=()=>assert.fail('No independent API call');
+  const now=Date.now(), at=offset=>new Date(now-offset).toISOString();
+  const rows=[
+    {id:'a',published_at:at(1000),tickers:['$SPCX','$SPCX'],related_sectors:['반도체','반도체'],related_themes:['HBM']},
+    {id:'b',published_at:at(2000),tickers:['$SPCX'],related_sectors:['반도체'],related_themes:['자율주행']},
+    {id:'c',published_at:at(3000),tickers:['$UBER'],related_sectors:['자동차·모빌리티'],related_themes:['HBM','자율주행']},
+    {id:'old',published_at:at(86400001),tickers:['$OLD'],related_sectors:['오래된 섹터'],related_themes:['오래된 테마']}
+  ];
+  let loads=0;const clicks=[];
+  w.GaemiGTPNewsData={getItems:()=>[...rows,rows[0]]};
+  w.GaemiGTPUsMacroNews={load:()=>{loads++;return Promise.resolve();}};
+  w.GaemiGTPNewsWidget={relatedStockName:x=>({SPCX:'스페이스X',UBER:'우버'})[x]||''};
+  w.GaemiGTPApp={requestStock:(name,selection)=>clicks.push({name,selection})};
+  w.eval(readFileSync('frontend/shell/center-chat/home-topics.js','utf8'));
+  const groups=[...d.querySelectorAll('.fm-home-topics__row')].map(row=>[...row.querySelectorAll('button')].map(b=>b.textContent));
+  assert.deepEqual(groups,[['반도체','스페이스X','HBM'],['자율주행','우버','자동차·모빌리티']]);
+  assert.equal(d.querySelector('.fm-home-topic--sector').title,'섹터 1위 · 기사 2건');
+  d.querySelector('.fm-home-topic--sector').click();d.querySelector('.fm-home-topic--stock').click();
+  assert.equal(clicks[0].selection.newsTag.kind,'sector');assert.equal(clicks[0].selection.newsTag.value,'반도체');
+  assert.equal(clicks[1].selection.symbol,'SPCX');assert.equal(loads,1);
+  await Promise.resolve();dom.window.close();
+});
