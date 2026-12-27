@@ -220,17 +220,26 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       }
       return out;
     }
+    function fmIssueOf(item) {
+      const captionOf=window.GaemiGTPNewsWidget?.captionOf;
+      return fmText(typeof captionOf==='function' ? captionOf(item) :
+        fmLabels([item.keyword,item.ai?.headline_keyword,...(Array.isArray(item.issues)?item.issues:[])])[0]);
+    }
     function fmNewsArticle(item,body,marks) {
       const targets=fmNewsTargets(item,marks);
       const sectors=fmLabels(item.related_sectors),themes=fmLabels(item.related_themes);
       const main=fmText(item.main_category),sub=fmText(item.display_category);
-      // FM article headings and playback captions use one formatter. Translated
-      // wire stories are already a short news sentence, so never add a heading.
+
+      // The saved editorial headline belongs to the article, while the existing
+      // issue keyword remains the shared widget/caption label. Some legacy
+      // analyses store their first body sentence as title: don't repeat it.
+      // Short translated wire articles keep the existing title-free layout.
       const translated = main==='속보' || item.source==='FinancialJuice' ||
         (Boolean(item.source) && item.source!=='개미지티피' && !item.ai && !item.editorial_manual);
-      const captionOf=window.GaemiGTPNewsWidget?.captionOf;
-      const title=translated ? '' : fmText(typeof captionOf==='function' ? captionOf(item) :
-        fmLabels([item.keyword,item.ai?.headline_keyword,...(Array.isArray(item.issues)?item.issues:[])])[0]);
+      const issue=translated ? '' : fmIssueOf(item);
+      const savedTitle=fmText(item.title);
+      const isBodyCopy=Boolean(fmComparable(savedTitle) && fmComparable(body).startsWith(fmComparable(savedTitle)));
+      const title=translated ? '' : savedTitle && !isBodyCopy ? savedTitle : issue;
       let text=body;
       const stockTargets=targets.filter(t=>t.kind==='stock');
       let intro='';
@@ -247,7 +256,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         if(!/[.!?。]$/.test(intro))intro+=/(?:다|요|음|함|임)$/.test(intro)?'.':'이다.';
         text=[text,intro].filter(Boolean).join(' ');
       }
-      return {title,text,targets,sectors,themes,main,sub:sub!==main?sub:''};
+      return {title,issue,text,targets,sectors,themes,main,sub:sub!==main?sub:''};
     }
     function fmLink(label,action,className='') {
       const b=document.createElement('button');b.type='button';b.className='fm-news-link '+className;b.textContent=label;
@@ -298,15 +307,24 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       return b;
     }
     function fmRelatedBlock(p) {
-      if(!p.targets.length&&!p.sectors.length&&!p.themes.length)return null;
+      if(!p.targets.length&&!p.issue&&!p.sectors.length&&!p.themes.length)return null;
       const block=document.createElement('div');block.className='fm-news-related';
       const searchTags=parent=>{
         const tags=document.createElement('div');tags.className='fm-news-tags';
-        for(const [kind,values] of [['sector',p.sectors],['theme',p.themes]]){
+
+        const seen=new Set();
+        for(const [kind,values] of [['issue',p.issue?[p.issue]:[]],['sector',p.sectors],['theme',p.themes]]){
           if(!values.length)continue;
           const group=document.createElement('div');group.className='fm-news-tag-group fm-news-'+kind+'-tags';
-          for(const value of [...new Set(values)])group.appendChild(fmLink(value,()=>requestNews(value)));
-          tags.appendChild(group);
+          for(const value of values){
+            const key=fmComparable(value);
+            if(!key||seen.has(key))continue;
+            seen.add(key);
+            const chip=fmLink(value,()=>requestNews(value),'fm-news-tag');
+            chip.title=({issue:'이슈',sector:'섹터',theme:'테마'})[kind]+': '+value;
+            group.appendChild(chip);
+          }
+          if(group.childElementCount)tags.appendChild(group);
         }
         if(tags.childElementCount)parent.appendChild(tags);
       };
@@ -368,7 +386,8 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
           item.keyword, item.main_category, item.display_category, item.ai?.name,
           item.source, ...(item.issues || []), ...(item.industries || []), ...(item.related_sectors || []), ...(item.related_themes || []), ...(item.markets || []),
           ...symbolsFor(item).map(knownName)];
-        return fields.some(field=>searchNorm(field).includes(term));
+        return fields.some(field=>searchNorm(field).includes(term)) ||
+          (fmNewsMode() && searchNorm(fmIssueOf(item)).includes(term));
       });
       return matched.sort((a,b)=>(Number(b.sort_timestamp)||0)-(Number(a.sort_timestamp)||0));
     }
