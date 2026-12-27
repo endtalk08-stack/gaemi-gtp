@@ -397,3 +397,34 @@
 @media (prefers-reduced-motion: reduce) {
   .gaemi-news-page .fm-gaemi-eye, .gaemi-news-page .fm-gaemi-float-body, .gaemi-news-page .fm-gaemi-round-lid { animation: none; }
 }
+
+/* Home suggestions preview: plain colored words, two rows, no pills or borders. */
+.gaemi-news-page #mainHeroView .fm-home-topics {
+  position:absolute; top:calc(50% - var(--gtp-header-height) / 2 + 50px);
+  left:0; right:0; display:grid; gap:14px; pointer-events:auto;
+  padding:0 12px; text-align:center;
+}
+.gaemi-news-page #mainHeroView .fm-home-topics[hidden] { display:none !important; }
+.gaemi-news-page #mainHeroView .fm-home-topics__row {
+  display:flex; justify-content:center; align-items:center; gap:24px;
+  min-height:34px; flex-wrap:wrap;
+}
+.gaemi-news-page #mainHeroView .fm-home-topic {
+  color:var(--topic-color); border:0; background:transparent; padding:3px 4px;
+  font:inherit; font-size:16px; font-weight:600; line-height:1.45;
+  cursor:pointer; text-align:center; overflow-wrap:anywhere;
+  animation:gaemiHomeTopicFloat 3.8s ease-in-out infinite;
+  animation-delay:var(--topic-delay,0s);
+}
+.gaemi-news-page #mainHeroView .fm-home-topic--sector { --topic-color:#177c57; }
+.gaemi-news-page #mainHeroView .fm-home-topic--theme { --topic-color:#285fbb; }
+.gaemi-news-page #mainHeroView .fm-home-topic--stock { --topic-color:#b93645; }
+.dark.gaemi-news-page #mainHeroView .fm-home-topic--sector { --topic-color:#59bd91; }
+.dark.gaemi-news-page #mainHeroView .fm-home-topic--theme { --topic-color:#7da9ee; }
+.dark.gaemi-news-page #mainHeroView .fm-home-topic--stock { --topic-color:#f07d84; }
+.gaemi-news-page #mainHeroView .fm-home-topic:is(:hover,:focus-visible) { animation-play-state:paused; text-decoration:underline; }
+@keyframes gaemiHomeTopicFloat { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-4px); } }
+@media(prefers-reduced-motion:reduce) { .gaemi-news-page #mainHeroView .fm-home-topic { animation:none; } }
+@media(max-width:640px) { .gaemi-news-page #mainHeroView .fm-home-topics__row { gap:10px; } }
+@media(max-height:540px) { .gaemi-news-page #mainHeroView .fm-home-topics { top:52px; gap:8px; } }
+@media(max-height:380px) { .gaemi-news-page #mainHeroView .fm-home-topics { display:none !important; } }
