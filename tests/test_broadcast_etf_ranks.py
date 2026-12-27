@@ -77,4 +77,28 @@ class ExtendedDomesticCenterTests(unittest.TestCase):
             self.assertEqual(c.center_snapshot(),result)
             self.assertEqual(reader.call_count,1)
 
+
+    def test_fast_stock_batch_keeps_benchmarks_at_60_seconds(self):
+        from backend.providers import kiwoom_kr_sectors as c
+        from unittest.mock import patch
+        from zoneinfo import ZoneInfo
+        moment=[1000.0]
+        now=datetime(2026,12,28,9,10,tzinfo=ZoneInfo("Asia/Seoul"))
+        benchmarks=[{"id":"kospi","change_pct":1.0},{"id":"kosdaq","change_pct":-0.5},{"id":"krx300","change_pct":None}]
+        quotes={s:{"price":990,"change_pct":-1.0} for s in c.FIXED_SYMBOLS}
+        with patch.object(c,"_center_cache",None),patch.object(c,"_center_key",None),patch.object(c,"_center_at",0),patch.object(c,"_center_benchmark_at",None),patch.object(c,"_token","test"),patch.object(c,"_token_at",1000),patch.object(c.dt,"datetime") as clock,patch.object(c.time,"monotonic",side_effect=lambda:moment[0]),patch.object(c,"load_last_good",return_value=None),patch.object(c,"unified_fixed_quotes",return_value=quotes) as reader,patch.object(c,"leaders",return_value={"benchmarks":benchmarks}) as indices:
+            clock.now.return_value=now
+            self.assertEqual(c.center_snapshot()["fixed_quotes_mode"],"live")
+            moment[0]+=2
+            c.center_snapshot()
+            self.assertEqual(reader.call_count,1)
+            moment[0]+=3
+            c.center_snapshot()
+            self.assertEqual(reader.call_count,2)
+            self.assertEqual(indices.call_count,1)
+            moment[0]+=60
+            c.center_snapshot()
+            self.assertEqual(reader.call_count,3)
+            self.assertEqual(indices.call_count,2)
+
 if __name__=="__main__":unittest.main()
