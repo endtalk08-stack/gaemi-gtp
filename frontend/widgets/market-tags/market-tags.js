@@ -91,8 +91,16 @@
   }
 
   const REUTERS_MARKET_CATEGORIES = new Set(['원자재', '금리']);
+  // Match the existing typed news search's Bitcoin taxonomy priority.
+  // This changes only widget eligibility, not news search or saved articles.
+  const bitcoinTaxonomyMatch = row => ['related_sectors','related_themes'].some(field=>
+    Array.isArray(row?.[field]) && row[field].some(label=>typeof label==='string' &&
+      label.trim().replace(/^#+\s*/,'').normalize('NFKC').replace(/[\s\p{P}\p{S}]+/gu,'').toLowerCase()==='비트코인'));
+  const bitcoinSearchIsTaxonomy = rows => Array.isArray(rows) && rows.some(bitcoinTaxonomyMatch);
+  const bitcoinCard = id => id==='btc-usd' || id==='btc-krw';
   function tagsByCard(rows, now = Date.now()) {
     const out = {};
+    const bitcoinThemeOnly = bitcoinSearchIsTaxonomy(rows);
     const fresh = (Array.isArray(rows) ? rows : [])
       .filter(r => r && r.source === '개미지티피' && (r.category === '지표' || (r.category === '시장' && r.article_format === 'bitcoin_two_sentence_summary')
         // Reuters commodity and rate summaries (gold, oil, Treasuries) reach the cards their saved markets name.
@@ -105,6 +113,7 @@
         .flatMap(name => MARKET_CARDS[String(name || '').trim()] || []));
       for (const id of ids) {
         if (id==='qqq' && r.provider==='Reuters') continue;
+        if (bitcoinCard(id) && bitcoinThemeOnly && !bitcoinTaxonomyMatch(r)) continue;
         const tag = String((r.issues || [])[0] || r.keyword || '')
           .replace(/^#+/, '').trim();
         if (!tag) continue;
@@ -264,6 +273,7 @@
   document.fonts?.ready?.then(fitTags);
 
   let macro = {};
+  let bitcoinThemeOnly = false;
   let nasdaqRelated = [];
   let remarks = {};
   let ai = {};
@@ -274,7 +284,8 @@
       let line = card.querySelector('[data-market-tags]');
       // Nasdaq futures and QQQ share the same saved market news, not new requests.
       const newsId=id==='nasdaq-futures'?'qqq':id;
-      const tags = [...(macro[newsId] || []), ...(remarks[newsId] || []), ...(ai[newsId] || [])];
+      const tags = [...(macro[newsId] || []), ...(remarks[newsId] || []),
+        ...(bitcoinCard(newsId) && bitcoinThemeOnly ? [] : (ai[newsId] || []))];
       const latest = latestOnly();
       const board=Boolean(latest&&card.closest('.industry-sector-us-board')&&['nasdaq-futures','btc-usd','wti'].includes(id));
       const nasdaq=id==='nasdaq-futures';
@@ -336,7 +347,7 @@
     const feed = window.GaemiGTPUsMacroNews;
     if (!feed?.load) return;
     const indicatorLoad = Promise.resolve().then(() => feed.load())
-      .then(rows => { macro = tagsByCard(rows); nasdaqRelated=nasdaqMarketTags(rows); remarks = remarksByCard(rows); paint(); })
+      .then(rows => { bitcoinThemeOnly=bitcoinSearchIsTaxonomy(rows); macro = tagsByCard(rows); nasdaqRelated=nasdaqMarketTags(rows); remarks = remarksByCard(rows); paint(); })
       .catch(() => {});
     const analysisLoad = loadAi().then(tags => { ai = tags; paint(); });
     pending = Promise.all([indicatorLoad, analysisLoad]).finally(() => { pending = null; });
@@ -348,6 +359,7 @@
     if (!latestOnly()) return;
     const rows = window.GaemiGTPUsMacroNews?.rows?.();
     if (!Array.isArray(rows)) return;
+    bitcoinThemeOnly=bitcoinSearchIsTaxonomy(rows);
     macro = tagsByCard(rows);
     nasdaqRelated=nasdaqMarketTags(rows);
     remarks = remarksByCard(rows);

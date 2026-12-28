@@ -319,3 +319,28 @@ test('center broadcast QQQ excludes Reuters, preserves five eligible market entr
  const first=line.firstElementChild;w.GaemiGTPMarketTags.paint();assert.equal(line.firstElementChild,first);
  dom.window.close();
 });
+
+
+test('Bitcoin widgets omit articles excluded by the existing typed taxonomy search', async (t) => {
+  const dom=new JSDOM('<!doctype html><body><div class="central-widget-card--kospi" data-central-widget-id="btc-usd"></div><div class="central-widget-card--kospi" data-central-widget-id="btc-krw"></div><div class="central-widget-card--kospi" data-central-widget-id="wti"></div></body>',{runScripts:'outside-only'});
+  const w=dom.window; t.after(()=>w.close());
+  const now=Date.parse('2026-12-29T06:40:00+09:00');w.Date.now=()=>now;w.setInterval=()=>0;
+  const base={source:'개미지티피',published_at:'2026-12-28T15:58:28Z'};
+  const btc={...base,id:'btc-own',provider:'The Block',category:'시장',article_format:'bitcoin_two_sentence_summary',keyword:'스트래티지 STRC 매입',issues:['스트래티지 STRC 매입'],markets:['비트코인']};
+  const theme={...base,id:'stock',category:'경영',article_format:'ai_body',keyword:'비트코인 매입 중단',related_themes:['비트코인'],markets:[]};
+  const both={...btc,id:'both',keyword:'시장 테마 기사',issues:['시장 테마 기사'],related_themes:['비트코인']};
+  const oil={...base,id:'oil',category:'지표',issues:['원유 재고 발표'],markets:['WTI 유가']};
+  let rows=[btc,theme,oil];
+  w.GaemiGTPUsMacroNews={load:async()=>rows,rows:()=>rows};w.fetch=async()=>({ok:true,json:async()=>({ok:true,items:[{asset:'btc',status:'ok',generated_at:'2026-12-28T21:00:00Z',headline:'비트코인 시장 분석'}]})});
+  w.eval(read('frontend/widgets/market-tags/market-tags.js'));
+  const tags=w.GaemiGTPMarketTags.tagsByCard(rows,now);
+  assert.equal(tags['btc-usd'],undefined);assert.equal(tags['btc-krw'],undefined);assert.equal(tags.wti[0].tag,'원유 재고 발표');
+  const shared=w.GaemiGTPMarketTags.tagsByCard([...rows,both],now);
+  assert.equal(shared['btc-usd'].length,1);assert.equal(shared['btc-usd'][0].tag,'시장 테마 기사');
+  await w.GaemiGTPMarketTags.refresh();
+  const d=w.document;const selector=id=>'[data-central-widget-id="'+id+'"] [data-market-tags]';
+  assert.equal(d.querySelector(selector('btc-usd')),null);assert.equal(d.querySelector(selector('btc-krw')),null);
+  assert.ok(d.querySelector(selector('wti')));
+  rows=[btc,oil]; await w.GaemiGTPMarketTags.refresh();
+  assert.ok(d.querySelector(selector('btc-usd')));assert.ok(d.querySelector(selector('btc-krw')));
+});
