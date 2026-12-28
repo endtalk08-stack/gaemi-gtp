@@ -29,10 +29,10 @@
       if(age.textContent!==value)age.textContent=value;
     }
   }
-  function renderBoardTags(line,tags,limit=3,showAge=false) {
-    const key=JSON.stringify([tags,limit,showAge]);
+  function renderBoardTags(line,tags,limit=3,showAge=false,mode='board-three') {
+    const key=JSON.stringify([tags,limit,showAge,mode]);
     if(line.gaemiBoardKey===key){if(showAge)refreshBoardAges(line);return;}
-    line.gaemiBoardKey=key;line.dataset.marketTags='board-three';line.dataset.boardNewsCount=String(limit);
+    line.gaemiBoardKey=key;line.dataset.marketTags=mode;line.dataset.boardNewsCount=String(limit);
     const rows=tags.map(entry=>{
       const r=document.createElement('div');r.className='us-board-news-row';
       const crop=document.createElement('span');crop.className='us-board-news-crop';
@@ -73,6 +73,22 @@
     '필라델피아 반도체': ['sox'],
     '비트코인': ['btc-usd', 'btc-krw']
   };
+
+  // The standalone Nasdaq market column uses only existing saved Nasdaq market news.
+  // Stock-only Reuters/Alpaca stories and unlabeled outside headlines do not qualify.
+  function nasdaqMarketTags(rows,now=Date.now()) {
+    return (Array.isArray(rows)?rows:[]).filter(r=>{
+      if(!r||!Array.isArray(r.markets)||!r.markets.some(m=>MARKET_CARDS[String(m).trim()]?.includes('qqq')))return false;
+      const t=Date.parse(r.published_at);
+      if(!Number.isFinite(t)||t>now||now-t>=MAX_AGE_MS)return false;
+      if(r.provider==='Reuters')return r.source==='개미지티피'&&r.main_category==='시장';
+      if(r.source==='FinancialJuice')return ['시장','지수','지표','금리','연준','연준·금리','정책','정책·규제','정책·관세'].includes(r.rule_category||r.category);
+      return false;
+    }).flatMap(r=>{
+      const tag=String(r.keyword||(r.issues||[])[0]||'').replace(/^#+/,'').trim();
+      return tag?[{tag,at:r.published_at,...(typeof r.url==='string'&&r.url.startsWith('https://')?{href:r.url}:{})}]:[];
+    });
+  }
 
   const REUTERS_MARKET_CATEGORIES = new Set(['원자재', '금리']);
   function tagsByCard(rows, now = Date.now()) {
@@ -247,6 +263,7 @@
   document.fonts?.ready?.then(fitTags);
 
   let macro = {};
+  let nasdaqRelated = [];
   let remarks = {};
   let ai = {};
   let pending = null;
@@ -260,6 +277,16 @@
       const latest = latestOnly();
       const board=Boolean(latest&&card.closest('.industry-sector-us-board')&&['nasdaq-futures','btc-usd','wti'].includes(id));
       const nasdaq=id==='nasdaq-futures';
+      // On the main broadcast only, the existing QQQ card shows four related headlines.
+      // No quote changes and no new data or model request.
+      const nasdaqList=latest&&!board&&id==='qqq'&&Boolean(card.closest('[data-portable-widget-slot="left"]'));
+      if(nasdaqList){
+        const selected=boardTags(withQqqReason(card,[...tags,...nasdaqRelated]),Date.now(),4);
+        if(line&&line.dataset.marketTags!=='nasdaq-list'){line.remove();line=null;}
+        if(!line){line=document.createElement('div');line.className='central-widget-card__market-tags';card.appendChild(line);}
+        renderBoardTags(line,selected,4,true,'nasdaq-list');return;
+      }
+      if(line?.dataset.marketTags==='nasdaq-list'){line.remove();line=null;}
       // Nasdaq has three headlines; the compact oil and BTC cards
       // show one each. Only Nasdaq displays a small relative age on the right.
       if(board){
@@ -307,7 +334,7 @@
     const feed = window.GaemiGTPUsMacroNews;
     if (!feed?.load) return;
     const indicatorLoad = Promise.resolve().then(() => feed.load())
-      .then(rows => { macro = tagsByCard(rows); remarks = remarksByCard(rows); paint(); })
+      .then(rows => { macro = tagsByCard(rows); nasdaqRelated=nasdaqMarketTags(rows); remarks = remarksByCard(rows); paint(); })
       .catch(() => {});
     const analysisLoad = loadAi().then(tags => { ai = tags; paint(); });
     pending = Promise.all([indicatorLoad, analysisLoad]).finally(() => { pending = null; });
@@ -320,6 +347,7 @@
     const rows = window.GaemiGTPUsMacroNews?.rows?.();
     if (!Array.isArray(rows)) return;
     macro = tagsByCard(rows);
+    nasdaqRelated=nasdaqMarketTags(rows);
     remarks = remarksByCard(rows);
     paint();
   });
