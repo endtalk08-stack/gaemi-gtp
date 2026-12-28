@@ -70,7 +70,7 @@
     return true;
   }
   async function load(){
-    if(!card?.isConnected||document.hidden||!card.getClientRects().length)return;
+    if(!card?.isConnected||card.dataset.gswrFolded==='true'||document.hidden||!card.getClientRects().length)return;
     measure();
     const selected=market,adapter=window.GaemiGTPIndustryWidget;
     const shared=adapter?.peekRank?.(selected);
@@ -94,14 +94,31 @@
     clearInterval(loadTimer);clearInterval(rollTimer);loadTimer=rollTimer=0;
     pending?.abort();pending=null;++serial;resize?.disconnect();resize=null;card=null;
   }
+  function closeMenu(){
+    const menu=card?.querySelector('[data-gswr-menu]'),toggle=card?.querySelector('[data-gswr-menu-toggle]');
+    if(menu)menu.hidden=true;
+    if(toggle)toggle.setAttribute('aria-expanded','false');
+  }
+  document.addEventListener('click',e=>{if(card&&!e.target?.closest?.('.gswr-menu-host'))closeMenu();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&card?.querySelector('[data-gswr-menu]')?.hidden===false){closeMenu();card.querySelector('[data-gswr-menu-toggle]')?.focus();}});
   function mount(next){
     if(!next||!next.isConnected){stop();return;}
     if(card===next)return;
     stop();card=next;market=readMarket();index=0;
-    next.querySelectorAll('[data-gswr-market]').forEach(b=>b.addEventListener('click',()=>{const selected=b.dataset.gswrMarket;if(selected===market)return;market=selected;index=0;try{localStorage.setItem(KEY,selected);}catch(_){}pending?.abort();pending=null;++serial;draw();void load();}));
+    const menu=next.querySelector('[data-gswr-menu]'),toggle=next.querySelector('[data-gswr-menu-toggle]'),fold=next.querySelector('[data-gswr-fold]'),content=next.querySelector('[data-gswr-content]');
+    next.querySelector('.gswr-menu-host')?.addEventListener('pointerdown',e=>e.stopPropagation());
+    toggle?.addEventListener('click',e=>{e.stopPropagation();menu.hidden=!menu.hidden;toggle.setAttribute('aria-expanded',String(!menu.hidden));});
+    fold?.addEventListener('pointerdown',e=>e.stopPropagation());
+    fold?.addEventListener('click',e=>{
+      e.stopPropagation();closeMenu();const folded=next.dataset.gswrFolded!=='true';
+      next.dataset.gswrFolded=String(folded);content.hidden=folded;
+      fold.setAttribute('aria-expanded',String(!folded));fold.setAttribute('aria-label',folded?'상승 섹터 펼치기':'상승 섹터 접기');fold.title=folded?'펼치기':'접기';
+      if(folded){pending?.abort();pending=null;++serial;}else{measure();draw();void load();}
+    });
+    next.querySelectorAll('[data-gswr-market]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();closeMenu();toggle?.focus();const selected=b.dataset.gswrMarket;if(selected===market)return;market=selected;index=0;try{localStorage.setItem(KEY,selected);}catch(_){}pending?.abort();pending=null;++serial;draw();void load();}));
     if(window.ResizeObserver){resize=new ResizeObserver(measure);resize.observe(next.parentElement);}
     measure();draw();void load();loadTimer=setInterval(load,5000);
-    rollTimer=setInterval(()=>{if(card?.isConnected&&!document.hidden&&card.getClientRects().length){index++;draw();}},10000);
+    rollTimer=setInterval(()=>{if(card?.isConnected&&card.dataset.gswrFolded!=='true'&&!document.hidden&&card.getClientRects().length){index++;draw();}},10000);
   }
   window.GaemiGTPRisingSectorWidget={mount,parse};
 })();
