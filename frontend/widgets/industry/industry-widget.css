@@ -1180,3 +1180,16 @@
   .krbd-stock-grid .krbd-rate-float,
   .krbd-stock-grid .krbd-tile:has(>.krbd-rate-float)>.krbd-name { animation: none; }
 }
+
+/* US broadcast center only: both labels move together, never the colored tile or market strip. */
+.industry-sector-us-board #marketIndustryMap .us-board-paired-float>:is(.industry-map-stock-name,.industry-map-stock-change) {
+  animation: us-board-center-pair-float 3.6s ease-in-out infinite;
+  animation-delay: var(--us-board-float-delay,0s);
+}
+@keyframes us-board-center-pair-float {
+  0%,100% { transform: translateY(1px); }
+  50% { transform: translateY(var(--us-board-float-low,-1.5px)); }
+}
+@media(prefers-reduced-motion:reduce){
+  .industry-sector-us-board #marketIndustryMap .us-board-paired-float>:is(.industry-map-stock-name,.industry-map-stock-change){animation:none}
+}
