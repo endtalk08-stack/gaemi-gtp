@@ -172,14 +172,80 @@ def process(db,quota,groq,stats):
         db.execute("UPDATE news SET status='failed' WHERE id=?",(ident,));db.commit()
         p.log("REUTERS_AI_ERROR",type(e).__name__)
 
+
+def reuters_taxonomy(result, taxonomy):
+    """Preserve normalized AI metadata; recover explicit named headline themes.
+    A registered theme supplies its canonical parent, never guessed tickers.
+    Only Reuters uses this fallback; body mentions and keywords are not scanned.
+    """
+    tags = taxonomy_metadata(result)
+    if not taxonomy:
+        return tags
+    from backend.us_macro_news import _resolve_wire_labels
+    sector_index = {r["id"]: r for r in taxonomy["sectors"]}
+    theme_index = {r["id"]: r for r in taxonomy["themes"]}
+    sector_ids = list(tags.get("related_sector_ids", []))
+    theme_ids = list(tags.get("related_theme_ids", []))
+    if not theme_ids:
+        title = result.get("title") or ""
+
+        def named(term):
+            if (not isinstance(term, str) or len(term.strip()) < 2
+                    or term.strip().casefold() not in title.casefold()):
+                return False
+            # Match full registered words, not substrings inside company names.
+            # Product generation suffixes such as HBM4E belong to the HBM theme.
+            pattern = re.escape(term.strip())
+            if re.fullmatch(r"[A-Z]{3,}", term.strip()):
+                pattern += r"(?:[0-9][A-Z0-9]*)?"
+            if re.search(r"[가-힣]$", term.strip()):
+                pattern += r"(?=$|[^가-힣A-Za-z0-9]|(?:이|가|은|는|을|를|의|에|에서|로|으로|과|와|도|만)(?=$|[^가-힣A-Za-z0-9]))"
+            else:
+                pattern += r"(?![A-Za-z0-9])"
+            return bool(re.search(r"(?<![가-힣A-Za-z0-9])" + pattern, title, re.I))
+
+        candidates = []
+        for theme in taxonomy["themes"]:
+            parent = theme.get("primary_sector_id")
+            if parent not in sector_index or (sector_ids and parent not in sector_ids):
+                continue
+            for term in [theme["label"], *theme.get("aliases", [])]:
+                if named(term):
+                    resolved = _resolve_wire_labels([term], taxonomy["themes"], use_aliases=True)
+                    if len(resolved) == 1 and resolved[0]["id"] == theme["id"]:
+                        candidates.append(theme)
+                        break
+        # Do not guess the main sector for an ambiguous cross-industry headline.
+        if sector_ids or len({t["primary_sector_id"] for t in candidates}) == 1:
+            theme_ids = [t["id"] for t in candidates]
+
+    # A directly confirmed theme implies its registered primary sector.
+    if not sector_ids:
+        sector_ids = list(dict.fromkeys(theme_index[t].get("primary_sector_id")
+                                       for t in theme_ids if t in theme_index))
+        sector_ids = [s for s in sector_ids if s in sector_index]
+    if not sector_ids and not theme_ids:
+        return tags
+    # Preserve existing validated pairs; fill only absent metadata.
+    if sector_ids and not tags.get("related_sector_ids"):
+        tags["related_sector_ids"] = sector_ids
+        tags["related_sectors"] = [sector_index[s]["label"] for s in sector_ids]
+    if theme_ids and not tags.get("related_theme_ids"):
+        tags["related_theme_ids"] = theme_ids
+        tags["related_themes"] = [theme_index[t]["label"] for t in theme_ids]
+    tags["taxonomy_version"] = taxonomy["version"]
+    return tags
+
+
 def feed(db,now):
+    taxonomy,_=p.taxonomy_prompt()
     items=[]
     for ident,created,inp,out,analyzed,url in db.execute("SELECT id,created,input,result,analyzed_at,source_url FROM news WHERE status='private_ready' AND analyzed_at>=? ORDER BY analyzed_at DESC LIMIT 200",(now-p.DAY,)):
         r,x=json.loads(inp),json.loads(out)
         if not valid(x):continue
         body="\n\n".join(p.clean(s) for s in x["lines"])
         iso=lambda t:dt.datetime.fromtimestamp(t,dt.timezone.utc).isoformat()
-        items.append({**taxonomy_metadata(x),"id":p.digest("reuters:"+ident)[:16],"source":"개미지티피","provider":"Reuters","publication_enabled":True,"title":p.clean(x["title"]),"category":x["category"],"main_category":x["main_category"],"article_format":"ai_body","body":body,"summary":body,"keyword":p.clean(x["keyword"])[:100],"issues":[p.clean(x["keyword"])[:100]],"tickers":r.get("tickers",[])[:20],"markets":[s for s in x.get("markets",[]) if isinstance(s,str) and s in MARKETS][:10] if isinstance(x.get("markets"),list) else [],"published_at":iso(analyzed),"source_published_at":iso(created),"ai_analyzed_at":iso(analyzed),"url":url})
+        items.append({**reuters_taxonomy(x,taxonomy),"id":p.digest("reuters:"+ident)[:16],"source":"개미지티피","provider":"Reuters","publication_enabled":True,"title":p.clean(x["title"]),"category":x["category"],"main_category":x["main_category"],"article_format":"ai_body","body":body,"summary":body,"keyword":p.clean(x["keyword"])[:100],"issues":[p.clean(x["keyword"])[:100]],"tickers":r.get("tickers",[])[:20],"markets":[s for s in x.get("markets",[]) if isinstance(s,str) and s in MARKETS][:10] if isinstance(x.get("markets"),list) else [],"published_at":iso(analyzed),"source_published_at":iso(created),"ai_analyzed_at":iso(analyzed),"url":url})
     # For separate brief/full Reuters versions of the same fact, retain the newer
     # source article. Unrelated stories about the same sector never match by category alone.
     unique=[]
