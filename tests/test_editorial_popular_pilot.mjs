@@ -160,7 +160,8 @@ test('new once-only alerts and AI summaries return only to opt-in feed; old US t
     assert.doesNotMatch(surge.body, /조회 순위|관심을 받고 있다/);
     assert.equal(surge.keyword, '27% 이상 급등');
     assert.equal(surge.provider, '개미 FM');
-    assert.equal(surge.related_sectors, undefined);
+    assert.deepEqual(surge.related_sectors, ['사이버보안']);
+    assert.deepEqual(surge.related_themes, ['인증·접근관리','데이터 보안']);
     assert.equal(hidden.some(x => x.id === 'macro:1234567890abcdef'),false);
     assert.equal(hidden.some(x => x.id === 'macro:abcdef1234567890'),true);
     assert.ok(reads.includes('news/stocks/kr/POPULARSURGE.json'));
@@ -200,7 +201,8 @@ test('observed CONTEC first surge hides captured rank and preserves verified com
   const rows=await readKrPopularSurges({KR_POPULAR_SURGE_PUBLIC_ENABLED:'true',DATA_R2:{get:async()=>({size:1000,json:async()=>({ok:true,items:[row]})})}},Date.parse('2026-12-22T14:29:00+09:00'));
   assert.equal(rows.length,1);
   assert.equal(rows[0].body,'컨텍이 10% 이상 급등했다.\n\n컨텍은 위성 지상국을 설계·구축하고 위성 데이터 수신·처리·분석 서비스를 제공하는 기업이다.');
-  assert.equal(rows[0].related_sectors,undefined);
+  assert.deepEqual(rows[0].related_sectors,['우주·항공']);
+  assert.deepEqual(rows[0].related_themes,['인공위성','우주 서비스']);
 });
 
 
@@ -211,7 +213,8 @@ test('new stored company metadata connects a real surge without adding rank tags
   const items=await readKrPopularSurges(env,Date.parse('2026-12-22T14:01:00+09:00'));
   assert.equal(items.length,1);
   assert.ok(items[0].body.includes('AP위성은 위성통신 단말기를 제조하는 기업이다.'));
-  assert.equal(items[0].related_sectors,undefined);
+  assert.deepEqual(items[0].related_sectors,['통신·네트워크']);
+  assert.deepEqual(items[0].related_themes,['위성통신']);
   assert.equal(items[0].keyword,'16% 이상 급등');
 });
 
@@ -259,7 +262,8 @@ test('negative threshold stock uses the existing news format without rank and pr
  assert.equal(rows[0].body,'한컴위드가 14% 이상 급락했다.\n\n한컴위드는 전자 인증과 데이터 암호화 솔루션을 제공하는 기업이다.');
  assert.equal(rows[0].summary, rows[0].body);
  assert.doesNotMatch(rows[0].body, /조회 순위|관심을 받고 있다/);
- assert.equal(rows[0].related_sectors,undefined);
+ assert.deepEqual(rows[0].related_sectors,['사이버보안']);
+ assert.deepEqual(rows[0].related_themes,['인증·접근관리','데이터 보안']);
 });
 
 test('closing ranks 11–20 reach both existing admin and public news routes; summary stays capped at ten', async()=>{
