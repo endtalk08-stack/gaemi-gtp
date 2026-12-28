@@ -2848,7 +2848,8 @@ test('gaemi navigation and default news playback have no separate voice or botto
     assert.ok(player);
     if (isNews) {
       assert.equal(idle.querySelectorAll('.fm-gaemi-eye').length,2);
-      assert.equal(idle.getAttribute('aria-hidden'),'true');
+      assert.equal(idle.tagName,'BUTTON');
+      assert.equal(idle.getAttribute('aria-label'),'전체 뉴스 열기');
       assert.equal(d.querySelector('#mainContent > .gaemi-chat-bottom .fm-gaemi-mascot'),null);
       // No selectable voice features; both players share one engine.
       w.speechSynthesis={getVoices:()=>[],addEventListener(){},speak(){},cancel(){}};
@@ -2868,9 +2869,10 @@ test('gaemi navigation and default news playback have no separate voice or botto
       w.GaemiGTPApp={getNewsArticlesForPlay:()=>[],showAllNews(){opened++;}};
       w.eval(readFileSync('frontend/js/news-play.js','utf8'));
       idle.click();
-      assert.equal(opened,0);
-      player.click();
       assert.equal(opened,1);
+      assert.equal(w.GaemiGTPNewsPlay.isPlaying(),false);
+      player.click();
+      assert.equal(opened,2);
       player.click();
       assert.equal(w.GaemiGTPNewsPlay.isPlaying(),false);
     }
