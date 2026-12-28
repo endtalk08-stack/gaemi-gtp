@@ -714,7 +714,7 @@ test('새 뉴스 자동 낭독 shows the newest 20 headlines one at a time, sile
   assert.equal(rotated.length, afterStop, 'no rotation after stop');
 });
 
-test('broadcast page live mode rotates idle captions silently and reads only new news', async (t) => {
+test('broadcast page live mode hides idle captions and shows captions only for actually played news', async (t) => {
   const { root, w } = await widget(t, snapshot, 'broadcast');
   w.GaemiGTPHeadlines = { dwellMs: 1000 };
   const calls = [];
@@ -761,10 +761,10 @@ test('broadcast page live mode rotates idle captions silently and reads only new
   mode.dispatchEvent(new w.Event('change', { bubbles: true }));
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(resolve => setTimeout(resolve, 120));
-  assert.equal(visible()?.querySelector('[data-gnw-onair-keyword]').textContent, '지난 기사');
+  assert.equal(visible(), null, 'no caption while the live broadcast waits for news');
   assert.equal(w.document.querySelector('[data-gnw-onair-character].is-visible'),null);
   assert.equal(calls.length, 0);
-  assert.ok(timers.includes(1000), 'rotation uses headline dwell time');
+  assert.ok(!timers.includes(1000), 'no silent headline rotation timer');
 
   loader.newsItems = () => [incoming, old];
   w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
@@ -774,7 +774,7 @@ test('broadcast page live mode rotates idle captions silently and reads only new
   assert.equal(visible()?.querySelector('[data-gnw-onair-keyword]').textContent, '신규 기사');
   finishReading();
   await new Promise(resolve => setTimeout(resolve, 120));
-  assert.equal(visible()?.querySelector('[data-gnw-onair-keyword]').textContent, '신규 기사', 'rotation resumes from newest');
+  assert.equal(visible(), null, 'caption disappears once the actual news ends');
   assert.equal(calls.length,1);
 
   loader.newsItems = () => [second, incoming, old];
@@ -784,7 +784,7 @@ test('broadcast page live mode rotates idle captions silently and reads only new
   assert.equal(visible()?.querySelector('[data-gnw-onair-keyword]').textContent, '두 번째 신규 기사');
   finishReading();
   await new Promise(resolve => setTimeout(resolve, 120));
-  assert.equal(visible()?.querySelector('[data-gnw-onair-keyword]').textContent,'두 번째 신규 기사');
+  assert.equal(visible(),null, 'idle stays clear after later news');
   root.querySelector('[data-gnw-broadcast]').click();
   assert.equal(visible(),null);
 });
