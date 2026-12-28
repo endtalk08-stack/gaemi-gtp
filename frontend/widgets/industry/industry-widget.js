@@ -18,6 +18,8 @@
     button.setAttribute('aria-label', '업종맵 높이 조절: 위아래 화살표, Home 키로 자동 맞춤');
     let drag = null;
     const setHeight = height => window.GaemiGTPMarketSidebar?.setBroadcastIndustryHeight?.(height);
+    const boardHeight = () => (target.classList.contains('industry-sector-domestic') ?
+      target.querySelector('.kr-sector-panel') : map)?.getBoundingClientRect().height || 0;
     const clear = () => { drag = null; button.style.removeProperty('--industry-height-delta'); };
     // The combined US board has one market row for every two map rows.
     // Convert the user's visible outer-height drag to the map's stored height.
@@ -25,7 +27,7 @@
       !target.classList.contains('industry-sector-us-board-separate') ? 2 / 3 : 1;
     button.addEventListener('pointerdown', event => {
       if (event.button !== 0) return;
-      drag = { id: event.pointerId, y: event.clientY, height: map.getBoundingClientRect().height, scale: heightScale() };
+      drag = { id: event.pointerId, y: event.clientY, height: boardHeight(), scale: heightScale() };
       try { button.setPointerCapture?.(event.pointerId); } catch (_) {}
     });
     button.addEventListener('pointermove', event => {
@@ -45,7 +47,7 @@
     button.addEventListener('keydown', event => {
       if (event.key === 'Home') setHeight(null);
       else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-        setHeight(map.getBoundingClientRect().height + (event.key === 'ArrowDown' ? 24 : -24) * heightScale());
+        setHeight(boardHeight() + (event.key === 'ArrowDown' ? 24 : -24) * heightScale());
       } else return;
       event.preventDefault();
     });
