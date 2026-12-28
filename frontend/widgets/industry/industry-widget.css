@@ -1193,3 +1193,9 @@
 @media(prefers-reduced-motion:reduce){
   .industry-sector-us-board #marketIndustryMap .us-board-paired-float>:is(.industry-map-stock-name,.industry-map-stock-change){animation:none}
 }
+
+/* US broadcast only: fixed colored boxes; only the text layers animate. */
+.industry-sector-us-board #marketIndustryMap .industry-map-stock,
+.industry-sector-us-board .us-board-rank-stock,.industry-sector-us-board .us-board-rank-head{animation:none!important;transform:none!important;translate:none!important;transition:none!important}
+.industry-sector-us-board .us-board-side-roll-mask{display:grid;overflow:hidden;max-width:100%;min-width:0;justify-items:center}
+.industry-sector-us-board .us-board-side-heading-text{display:block;max-width:100%}
