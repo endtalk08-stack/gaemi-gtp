@@ -2935,6 +2935,12 @@ test('optional rising-sector widget uses the existing ETF snapshot, keeps positi
   const card=w.document.querySelector('[data-central-widget-id="rising-sector"]');
   assert.equal(card.parentElement.dataset.portableWidgetSlot,'left');
   assert.equal(card.querySelector('.gswr-name').textContent,'헬스케어');
+  assert.equal(card.querySelector('.gswr-strong').textContent,'강세 섹터');
+  assert.deepEqual([...card.querySelectorAll('.gswr-rate')].map(x=>x.textContent),['+2.09%','+1.00%','+1.00%','+1.00%']);
+  snapshot.items[0].stocks[1].change_pct=-1.23;
+  [...timers.values()].find(x=>x.delay===5000).fn();
+  assert.equal(card.querySelectorAll('.gswr-rate')[2].textContent,'-1.23%');
+  assert.equal(card.querySelectorAll('.gswr-rate')[2].dataset.direction,'down');
   assert.equal(card.querySelectorAll('.gswr-stock').length,3);
   const roll=[...timers.values()].find(x=>x.delay===10000);
   assert.ok(roll);roll.fn();assert.equal(card.querySelector('.gswr-name').textContent,'2차전지');
