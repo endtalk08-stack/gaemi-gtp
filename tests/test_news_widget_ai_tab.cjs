@@ -2571,3 +2571,45 @@ test('broadcast actual audio shows sector left and theme right beside the on-air
   assert.equal(node().hidden,true);
   assert.deepEqual(labels('sector'),[]);assert.deepEqual(labels('theme'),[]);
 });
+
+test('broadcast move badge uses saved market direction and stock classification only, clearing it for regular articles', async t=>{
+  const now=Date.now();
+  const {root,w}=await widget(t,{ok:true,items:[
+    {asset:'kospi',name:'코스피',status:'ok',article_format:'market_free_summary',change_pct:-1.4,unit:'%',keywords:['유가 상승 부담'],lines:['코스피가 하락했다.'],generated_at:new Date(now-1000).toISOString()},
+    {asset:'kosdaq',name:'코스닥',status:'ok',article_format:'market_free_summary',change_pct:0,unit:'%',keywords:['보합'],lines:['코스닥이 보합이었다.'],generated_at:new Date(now-3000).toISOString()}
+  ]},'broadcast');
+  const oldFetch=w.fetch, doc=w.document, frames=[],ends=[];
+  w.fetch=async(url,options={})=>{
+    if(url==='http://127.0.0.1:7788/v1/health')return {ok:true,json:async()=>({status:'ok'})};
+    if(url==='http://127.0.0.1:7788/v1/tts')return {ok:true,blob:async()=>new w.Blob(['RIFF'],{type:'audio/wav'})};
+    if(String(url).startsWith('/character/'))return {ok:false};
+    return oldFetch(url,options);
+  };
+  w.URL.createObjectURL=()=> 'blob:move-badge';w.URL.revokeObjectURL=()=>{};
+  w.Audio=class{constructor(){this.listeners={};}addEventListener(n,f){this.listeners[n]=f;}play(){
+    const el=doc.querySelector('[data-gnw-onair-caption]');
+    frames.push({label:el.querySelector('[data-gnw-onair-breaking]').textContent,move:el.classList.contains('is-movement'),breaking:el.classList.contains('is-breaking')});
+    ends.push(this.listeners.ended);return Promise.resolve();
+  }pause(){}};
+  const stock=(id,category,at)=>({id,category,source:'개미지티피',title:'테스트 종목 소식',stock_name:'테스트주',keyword:'계약 수주',issues:['계약 수주'],summary:'회사의 수주 소식이 확인됐다.',published_at:new Date(now-at).toISOString(),article_format:'kr_popular_published_summary'});
+  w.GaemiGTPUsMacroNews.newsItems=()=>[
+    stock('stock:move-up','왜 올랐어?',0),
+    stock('stock:move-down','왜 떨어졌어?',2000),
+    {id:'wire:ordinary',source:'FinancialJuice',category:'속보',title:'일반 외신',keyword:'일반 외신',published_at:new Date(now-4000).toISOString()}
+  ];
+  assert.equal(w.GaemiGTPUsNewsAi.newsItems().find(i=>i.ai.asset==='kospi').ai.change_pct,-1.4);
+  root.querySelector('[data-gnw-cat="전체"]').click();
+  root.querySelector('[data-gnw-broadcast]').click();
+  await new Promise(r=>setTimeout(r,160));
+  for(let i=0;i<4;i++){assert.equal(typeof ends[i],'function');ends[i]();await new Promise(r=>setTimeout(r,130));}
+  assert.deepEqual(frames.slice(0,5),[
+    {label:'왜 올랐을까?',move:true,breaking:false},
+    {label:'왜 하락했을까?',move:true,breaking:false},
+    {label:'왜 하락했을까?',move:true,breaking:false},
+    {label:'속보',move:false,breaking:false},
+    {label:'속보',move:false,breaking:false}
+  ]);
+  root.querySelector('[data-gnw-broadcast]').click();
+  await new Promise(r=>setTimeout(r,30));
+  assert.equal(doc.querySelector('[data-gnw-onair-caption]').classList.contains('is-visible'),false);
+});
