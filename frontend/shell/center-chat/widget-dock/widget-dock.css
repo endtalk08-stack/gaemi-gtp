@@ -1297,3 +1297,15 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 :root.dark[data-broadcast-market-layout] :is(.gtv-head, .gsc-head, .gnw-head) {
   background-color: #17181b;
 }
+
+/* Moving the two rank cards into the center must not impose a viewport-tail
+   height or a special grid span; the normal grid and the card's content size it. */
+#centralWidgetDockBody > .central-widget-card--rising-sector:not([data-gswr-folded="true"]) {
+  height:auto; min-height:0; align-self:start;
+}
+#centralWidgetDockBody > .central-widget-card--rising-sector > .gswr-content {
+  flex:0 0 auto; overflow:visible;
+}
+#centralWidgetDockBody > .central-widget-card--kr-popular {
+  padding:0; min-height:0; align-self:start; background:transparent;
+}

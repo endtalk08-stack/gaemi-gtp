@@ -15,7 +15,7 @@
   let groupIndex=0, groupPages=[], unsubscribeRoll=null;
   const GROUP_SIZE=4;
   const stockUnits=name=>String(Math.max(3,[...name].reduce((n,ch)=>n+(/[A-Za-z0-9]/.test(ch)?.65:1),0)));
-  const grouped = node => window.GaemiGTPPageMode==='broadcast' && Boolean(node?.closest?.('#rightPanel'));
+  const grouped = node => window.GaemiGTPPageMode==='broadcast' && Boolean(node);
   // Restore only the widget placement; start folded on each page load.
   let folded = !preview;
   let more = false;

@@ -2948,6 +2948,12 @@ test('optional rising-sector widget uses the existing ETF snapshot, keeps positi
   advance();assert.equal(card.querySelector('.gswr-name').textContent,'헬스케어');
   assert.equal(requests.filter(u=>String(u).includes('etf-ranks')).length,0);
   assert.equal(dock.isActive('trading-value'),true);
+  dock.move('rising-sector','center',{preserveWorkspace:true});
+  assert.equal(card.parentElement.id,'centralWidgetDockBody');
+  assert.equal(card.querySelector('.gswr-name').textContent,'헬스케어');
+  assert.equal(w.document.querySelector('[data-central-widget-id="trading-value"]'),turnover);
+  assert.match(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8'),/#centralWidgetDockBody > \.central-widget-card--rising-sector:not\(\[data-gswr-folded="true"\]\)\s*\{\s*height:auto; min-height:0; align-self:start;/);
+  dock.move('rising-sector','left',{preserveWorkspace:true});
   card.querySelector('[data-gswr-menu-toggle]').click();
   assert.equal(card.querySelector('[data-gswr-menu]').hidden,false);
   card.querySelector('[data-gswr-market="kr"]').click();
@@ -2989,6 +2995,17 @@ test('broadcast right popularity rotates four actual ranks, no sector, with a la
   assert.ok(roll);
   for(const start of [5,9,13,17,1]){roll();assert.deepEqual(ranks(),Array.from({length:4},(_,i)=>String(i+start)));assert.deepEqual(ranges(),[String(start),'~ '+(start+3)+'위']);}
   assert.equal(calls,1,'pure visual page rotation never reloads quotes');
+  const target=d.querySelector('[data-kr-popular-target]');
+  const center=d.createElement('main');center.id='centralWidgetDockBody';d.body.append(center);center.append(target);
+  w.dispatchEvent(new w.Event('gaemi:widget-placement'));await tick();
+  assert.equal(target.classList.contains('kr-popular--typography'),true);
+  assert.deepEqual(ranks(),['1','2','3','4']);
+  assert.deepEqual(ranges(),['1','~ 4위']);
+  assert.equal(calls,1,'moving the same rank widget does not reload quotes');
+  const left=d.createElement('aside');left.id='leftMarketSidebar';d.body.append(left);left.append(target);
+  w.dispatchEvent(new w.Event('gaemi:widget-placement'));await tick();
+  assert.equal(target.classList.contains('kr-popular--typography'),true);
+  assert.deepEqual(ranks(),['1','2','3','4']);
   d.querySelector('[data-kr-popular-toggle]').click();assert.equal(d.querySelector('[data-kr-popular-group-head]').hidden,true);
   dom.window.close();
 });

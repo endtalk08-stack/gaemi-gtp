@@ -1033,16 +1033,26 @@
       const symbol = symbols.length === 1 ? symbols[0] : relatedSymbol(item.ai?.symbol || '');
       const technicalName = item.category === '기술적'
         ? String(item.title || '').match(/^장전 개미 인기종목\s+(.+?)의 일봉\s/)?.[1] : '';
-      subject = captionCompanyName(symbol, item.stock_name, item.ai?.name, item.name, technicalName,
-        symbol ? relatedStockName(symbol) : '') || (symbol ? ALPACA_CAPTION_NAMES[symbol] || '' : '');
-      // A Reuters related ticker can refer to a different company: only a
-      // verified leading issuer is a safe label in a multi-company article.
-      if (!subject && symbols.length > 1) {
-        const title = cleanCaptionText(item.title);
-        const names = symbols.map(code => captionCompanyName(code, relatedStockName(code)) || ALPACA_CAPTION_NAMES[code] || '')
-          .filter(name => name && title.toLowerCase().startsWith(name.toLowerCase()))
-          .sort((a,b) => b.length-a.length);
-        subject = names[0] || '';
+      const title = cleanCaptionText(item.title);
+      const explicitName = captionCompanyName(symbol, item.stock_name, item.ai?.name, item.name, technicalName);
+      const knownNames = symbols.map(code => captionCompanyName(code, relatedStockName(code)) || ALPACA_CAPTION_NAMES[code] || '').filter(Boolean);
+      const titleName = knownNames.filter(name => title.toLowerCase().startsWith(name.toLowerCase()))
+        .sort((a,b) => b.length-a.length)[0] || '';
+      // The source article's explicit leading subject (e.g. "라파엘 홀딩스, ...")
+      // is useful when an exact issuer isn't in the currently loaded name table.
+      // Never mistake a generic headline clause for a company name.
+      const lead = title.match(/^([^,，:：]{1,38})[,，:：]\s*/)?.[1]?.trim() || '';
+      const namedLead = lead && lead.split(/\s+/).length <= 5 &&
+        !/(?:당국|정부|대통령|장관|투자자|관계자|증시|시장|주가|업계|전망|분석|발표|상승|하락)$/.test(lead) ? lead : '';
+      const reuters = item.ai?.reuters || item.provider === 'Reuters';
+      if (reuters) {
+        // A related ticker is not necessarily the actual issuer. Preserve the
+        // article's own leading subject instead of displaying an unrelated firm.
+        subject = explicitName || titleName || namedLead ||
+          knownNames.filter(name => captionNameIn(title,name,true)).join(' · ');
+      } else {
+        subject = explicitName || (symbol ? relatedStockName(symbol) || ALPACA_CAPTION_NAMES[symbol] || '' : titleName)
+          || (symbols.length === 1 ? namedLead || symbol : knownNames.filter(name => captionNameIn(title,name,true)).join(' · '));
       }
     } else if (main === '업종') {
       subject = labels(item.industries).join(' · ') || labels(item.related_sectors).join(' · ');
