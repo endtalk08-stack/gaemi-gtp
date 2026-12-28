@@ -177,16 +177,32 @@
     // A temporarily stale response cannot clear a verified live quote.
     if(data.dashboard_stale)return true;
     let refit=false;
+    const changed=[];
     for(const t of root.querySelectorAll('.krbd-stock-grid [data-quote-id]')){
       const q=data.fixed_quotes[t.dataset.quoteId], rate=t.querySelector('.krbd-rate');
       if(!finite(q?.change_pct)||!rate)continue;
       const next=fmt(q.change_pct);
       if(rate.textContent===next)continue;
+      const old=parseFloat(rate.textContent);
       refit ||= next.length>rate.textContent.length;
       rate.textContent=next;
       color(t,q.change_pct);
+      if(finite(old))changed.push({tile:t,rate});
     }
     if(refit)fit(root);
+    // Different from the side rolls: an actual changed percentage gives only
+    // its numeric text a small, staggered scale motion. Never flash a box or
+    // color; leave all prices readable and never animate unchanged values.
+    if(!document.hidden && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+      changed.forEach(({tile,rate},i)=>{
+        if(!rate.animate)return;
+        const width=rate.getBoundingClientRect().width;
+        const room=width>0?Math.max(1,(tile.clientWidth-4)/width):1;
+        const peak=Math.min(1.05,room);
+        rate.animate([{transform:'scale(.94)',offset:0},{transform:'scale('+peak+')',offset:.42},
+          {transform:'scale(1)',offset:1}],{duration:520,delay:i*36,easing:'cubic-bezier(.2,.75,.25,1)',fill:'none'});
+      });
+    }
     return true;
   }
   // Yesterday's typography roll: out above, back in from below.
