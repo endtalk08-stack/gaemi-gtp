@@ -279,8 +279,8 @@
   let ai = {};
   let pending = null;
   function paint() {
-    document.querySelectorAll('.central-widget-card--kospi[data-central-widget-id]').forEach(card => {
-      const id = card.dataset.centralWidgetId;
+    document.querySelectorAll('.central-widget-card--kospi[data-central-widget-id],.central-widget-card--kospi[data-us-board-market-id]').forEach(card => {
+      const id = card.dataset.centralWidgetId || card.dataset.usBoardMarketId;
       let line = card.querySelector('[data-market-tags]');
       // Nasdaq futures and QQQ share the same saved market news, not new requests.
       const newsId=id==='nasdaq-futures'?'qqq':id;

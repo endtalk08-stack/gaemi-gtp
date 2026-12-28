@@ -46,9 +46,53 @@
       ? industryMarketHost : null;
   }
   function isEmbeddedMarket(id) {
-    return Boolean(embeddedIndustryMarketHost() && INDUSTRY_MARKET_IDS.includes(id));
+    return Boolean(embeddedIndustryMarketHost() && INDUSTRY_MARKET_IDS.includes(id) && !activeIds.includes(id));
   }
   function marketWidgetActive(id) { return activeIds.includes(id) || isEmbeddedMarket(id); }
+  // Display-only mirror of an already selected card. There is one canonical quote
+  // widget and data subscription; the user's node never leaves its saved slot.
+  const industryMarketMirrors = new Map();
+  function removeIndustryMarketMirror(id) {
+    const entry=industryMarketMirrors.get(id);
+    if(!entry)return;
+    entry.observer?.disconnect();
+    entry.node.remove();
+    industryMarketMirrors.delete(id);
+  }
+  function industryMarketMirror(id, source) {
+    let entry=industryMarketMirrors.get(id);
+    if(entry?.source!==source){
+      removeIndustryMarketMirror(id);
+      const node=document.createElement('article');
+      node.className=source.className;
+      node.dataset.usBoardMarketId=id;
+      node.dataset.industryMarketEmbedded='true';
+      node.setAttribute('aria-label',(source.getAttribute('aria-label')||id)+' 방송용 시세');
+      let signature='';
+      const sync=()=>{
+        const parts=[...source.children].filter(el=>el.matches('.central-widget-card__kospi-title,.central-widget-card__kospi-body'));
+        const next=parts.map(el=>el.outerHTML).join('');
+        if(next===signature)return;
+        signature=next;
+        const copies=parts.map(part=>{
+          const copy=part.cloneNode(true);
+          // Cloned quote fields are never attached to quote adapters, DOM IDs or input handlers.
+          for(const el of [copy,...copy.querySelectorAll('*')]){
+            for(const attr of [...el.attributes])if(attr.name==='id'||attr.name.startsWith('data-')||attr.name.startsWith('on'))el.removeAttribute(attr.name);
+          }
+          return copy;
+        });
+        node.querySelectorAll(':scope > .central-widget-card__kospi-title,:scope > .central-widget-card__kospi-body').forEach(el=>el.remove());
+        node.prepend(...copies);
+      };
+      const observer=window.MutationObserver ? new window.MutationObserver(sync) : null;
+      observer?.observe(source,{subtree:true,childList:true,characterData:true,attributes:true});
+      entry={source,node,observer,sync};
+      industryMarketMirrors.set(id,entry);
+    }
+    entry.sync();
+    return entry.node;
+  }
   function setIndustryMarketStrip(host) {
     if (industryMarketHost === host) return;
     industryMarketHost = host;
@@ -1242,7 +1286,7 @@
       cards.set(id, card);
       if (onEditorialPage()) catalog()[id]?.mount?.(card.querySelector('[data-editorial-widget-mount]'));
       addCardActions(card, id);
-      if (embeddedHost && INDUSTRY_MARKET_IDS.includes(id)) {
+      if (embeddedHost && isEmbeddedMarket(id)) {
         card.dataset.industryMarketEmbedded = 'true';
         embeddedHost.appendChild(card);
       } else {
@@ -1254,20 +1298,24 @@
     // nodes to their saved standalone placements on the KR tab, fold or close.
     for (const id of activeIds) {
       const card = cards.get(id);
-      if (card?.dataset.industryMarketEmbedded !== 'true' || (embeddedHost && INDUSTRY_MARKET_IDS.includes(id))) continue;
+      if (card?.dataset.industryMarketEmbedded !== 'true' || isEmbeddedMarket(id)) continue;
       delete card.dataset.industryMarketEmbedded;
       const where = placementFor(id);
       const target = where === 'center' ? bodyEl : ensurePortableSlot(where, id);
       const beforeId = activeIds.slice(activeIds.indexOf(id)+1).find(next => cards.get(next)?.parentElement === target);
       moveWidget(id, where, { restoring: true, preserveWorkspace: true, beforeId });
     }
+    for(const id of [...industryMarketMirrors.keys()]){
+      if(!embeddedHost||!activeIds.includes(id)||!cards.has(id))removeIndustryMarketMirror(id);
+    }
     if (embeddedHost) {
       for (const [index,id] of INDUSTRY_MARKET_IDS.entries()) {
-        const card = cards.get(id);
-        if (!card) continue;
-        card.dataset.industryMarketEmbedded = 'true';
-        const before = embeddedHost.children[index] || null;
-        if (before !== card) insertWidgetCard(embeddedHost, card, before);
+        const card=cards.get(id);
+        if(!card)continue;
+        const display=activeIds.includes(id)?industryMarketMirror(id,card):card;
+        if(display===card)card.dataset.industryMarketEmbedded='true';
+        const before=embeddedHost.children[index]||null;
+        if(before!==display)insertWidgetCard(embeddedHost,display,before);
       }
     }
     syncLeftTabs();

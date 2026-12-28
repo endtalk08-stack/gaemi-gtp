@@ -2678,7 +2678,7 @@ test('domestic market feeds paint independently and retain verified values acros
   }finally{dom.window.close();}
 });
 
-test('US broadcast industry preserves selected market widget placements and independent QQQ ETF', async () => {
+test('US full-screen board mirrors active market cards without taking their placement', async () => {
   const dom=new JSDOM('<aside id="leftMarketSidebar"><div id="marketIndustryWidgetSlot"><div id="marketIndustryMap"><div id="original-us">기존 종목</div></div></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
   const w=dom.window,d=w.document;w.GaemiGTPPageMode='broadcast';d.documentElement.setAttribute('data-broadcast-market-layout','');
   let usSideTick;const usSideAnimations=[];w.setInterval=(fn,ms)=>{if(ms===5000)usSideTick=fn;return 0;};w.HTMLElement.prototype.animate=function(frames,options){usSideAnimations.push({target:this,frames,options})};w.HTMLElement.prototype.getClientRects=()=>[{}];w.GaemiGTPMarketSidebar={syncIndustryLayout(){}};
@@ -2716,18 +2716,33 @@ test('US broadcast industry preserves selected market widget placements and inde
   const card=id=>d.querySelector('[data-central-widget-id="'+id+'"]');
   const btc=card('btc-usd'),oil=card('wti');
   const placement=(node)=>node.parentElement.dataset.portableWidgetSlot||'center';
+  const mirror=id=>strip.querySelector('[data-us-board-market-id="'+id+'"]');
   const checkExisting=()=>{
     assert.equal(card('qqq'),etf);assert.equal(card('btc-usd'),btc);assert.equal(card('wti'),oil);
-    assert.equal(strip.hidden,true);assert.equal(strip.children.length,0);
-    assert.equal(d.querySelector('[data-central-widget-id="nasdaq-futures"]'),null);
-    for(const id of ['gold','dollar-index','night-futures','us-2y','us-10y','eth','xrp'])assert.equal(dock.isActive(id),false,id);
+    assert.equal(d.querySelectorAll('[data-central-widget-id="btc-usd"]').length,1);
+    assert.equal(d.querySelectorAll('[data-central-widget-id="wti"]').length,1);
+    if(root.classList.contains('industry-sector-us-board')){
+      assert.equal(strip.hidden,false);
+      assert.equal(strip.querySelectorAll(':scope > [data-central-widget-id],:scope > [data-us-board-market-id]').length,8);
+      assert.ok(mirror('btc-usd'));assert.ok(mirror('wti'));
+      assert.equal(mirror('btc-usd').querySelector('[data-market-indicator-value]'),null,'no quote-adapter hooks in mirror');
+      assert.equal(mirror('wti').querySelector('button'),null,'no duplicate controls in mirror');
+      assert.equal(card('nasdaq-futures').parentElement,strip);
+    }else{
+      assert.equal(strip.hidden,true);assert.equal(strip.children.length,0);
+      assert.equal(card('nasdaq-futures'),null);
+    }
   };
   checkExisting();
   assert.equal(root.classList.contains('industry-sector-us-board'),true);
-  assert.equal(root.classList.contains('industry-sector-us-board-separate'),true);
+  assert.equal(root.classList.contains('industry-sector-us-board-separate'),false);
   for(const id of ['qqq','btc-usd','wti']){assert.equal(dock.getPlacement(id),savedPlacements[id]);assert.equal(placement(card(id)),savedPlacements[id]);}
   assert.deepEqual(Array.from(dock.getActiveIds()),active);
   assert.equal(w.GaemiGTPWidgetCatalog.qqq.title,'QQQ');
+  btc.querySelector('[data-market-indicator-value]').textContent='48,123.45';await tick();
+  assert.equal(mirror('btc-usd').querySelector('.central-widget-card__kospi-market strong').textContent,'48,123.45');
+  await w.GaemiGTPPerpetualWidgets.broadcastNasdaqQuote();await tick();
+  assert.equal(card('nasdaq-futures').querySelector('[data-nasdaq-futures-price]').textContent,'25,250.0');
   // The six original industry ranks must come from the separate official API.
   assert.ok(officialCalls>=1);
   const left=d.querySelector('[data-us-rank-side="strong"]'),right=d.querySelector('[data-us-rank-side="weak"]');
