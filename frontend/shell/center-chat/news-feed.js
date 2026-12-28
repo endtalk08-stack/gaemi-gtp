@@ -42,13 +42,16 @@
       if (control) { control.hidden = true; control.setAttribute('aria-hidden','true'); }
     }
 
-    // Home and news each have a decorative mascot; neither is a play control.
+    // Home mascot opens the existing all-news view; it is not a play control.
     // Keep all original header play and voice settings controls unchanged.
     const homeSearch = document.querySelector('#mainHeroView .gaemi-home-search');
     if (homeSearch) {
-      const mascot = document.createElement('span');
+      const mascot = document.createElement('button');
+      mascot.type = 'button';
       mascot.className = 'fm-gaemi-mascot fm-gaemi-mascot--home';
-      mascot.setAttribute('aria-hidden', 'true');
+      mascot.setAttribute('aria-label', '전체 뉴스 열기');
+      mascot.title = '전체 뉴스';
+      mascot.addEventListener('click', showAllNews);
       mascot.innerHTML = '<svg class="fm-gaemi-drawing" viewBox="0 0 580 440" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><path d="M58 105 L140 18 L204 151 M376 151 L442 18 L523 103"/><path d="M112 348 A181 181 0 1 1 468 348"/><path d="M9 397 H85 M187 397 H393 M495 397 H571"/><ellipse cx="136" cy="387" rx="45" ry="42"/><ellipse cx="444" cy="387" rx="45" ry="42"/></g><g fill="currentColor"><circle class="fm-gaemi-eye" cx="212" cy="326" r="17"/><circle class="fm-gaemi-eye" cx="368" cy="326" r="17"/></g></svg>';
       const caption = document.createElement('div');
       caption.className = 'fm-home-caption';
