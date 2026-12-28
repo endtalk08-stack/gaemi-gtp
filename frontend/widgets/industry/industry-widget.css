@@ -1187,8 +1187,8 @@
   animation-delay: var(--us-board-float-delay,0s);
 }
 @keyframes us-board-center-pair-float {
-  0%,100% { transform: translateY(1px); }
-  50% { transform: translateY(var(--us-board-float-low,-1.5px)); }
+  0%,100% { translate: 0 1px; }
+  50% { translate: 0 var(--us-board-float-low,-1.5px); }
 }
 @media(prefers-reduced-motion:reduce){
   .industry-sector-us-board #marketIndustryMap .us-board-paired-float>:is(.industry-map-stock-name,.industry-map-stock-change){animation:none}
