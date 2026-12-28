@@ -277,14 +277,15 @@
       const latest = latestOnly();
       const board=Boolean(latest&&card.closest('.industry-sector-us-board')&&['nasdaq-futures','btc-usd','wti'].includes(id));
       const nasdaq=id==='nasdaq-futures';
-      // On the main broadcast only, the existing QQQ card shows four related headlines.
+      // On the main broadcast only, the existing QQQ shows five center headlines (four in the sidebar).
       // No quote changes and no new data or model request.
       const nasdaqList=latest&&!board&&id==='qqq'&&Boolean(card.closest('#centralWidgetDockBody, [data-portable-widget-slot="left"]'));
       if(nasdaqList){
-        const selected=boardTags(withQqqReason(card,[...tags,...nasdaqRelated]),Date.now(),4);
+        const limit=card.closest('#centralWidgetDockBody')?5:4;
+        const selected=boardTags(withQqqReason(card,[...tags,...nasdaqRelated]),Date.now(),limit);
         if(line&&line.dataset.marketTags!=='nasdaq-list'){line.remove();line=null;}
         if(!line){line=document.createElement('div');line.className='central-widget-card__market-tags';card.appendChild(line);}
-        renderBoardTags(line,selected,4,true,'nasdaq-list');return;
+        renderBoardTags(line,selected,limit,true,'nasdaq-list');return;
       }
       if(line?.dataset.marketTags==='nasdaq-list'){line.remove();line=null;}
       // Nasdaq has three headlines; the compact oil and BTC cards
