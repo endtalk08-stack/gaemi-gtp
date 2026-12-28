@@ -1190,8 +1190,10 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 .gswr-sector-line {display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;column-gap:10px;row-gap:2px;max-width:100%}
 .gswr-name {font-size:clamp(28px,12cqw,58px);font-weight:900;line-height:1.08;letter-spacing:-.055em;max-width:100%;overflow-wrap:anywhere;word-break:keep-all;text-wrap:balance}
 .gswr-stocks {display:grid;gap:clamp(5px,.7vh,8px);width:100%;margin-top:clamp(16px,2.2vh,26px)}
-.gswr-stock {position:relative;box-sizing:border-box;padding-inline:20px;display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;column-gap:9px;row-gap:1px;max-width:100%;font-weight:800;line-height:1.14}
-.gswr-stock-rank {position:absolute;left:0;top:.8em;font-size:clamp(11px,3cqw,15px);line-height:1;color:var(--gtp-faint);font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:.02em;white-space:nowrap}
+.gswr-stock {display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;column-gap:9px;row-gap:1px;max-width:100%;font-weight:800;line-height:1.14}
+.gswr-stock-name-group {display:inline-flex;align-items:baseline;justify-content:center;gap:4px;min-width:0;max-width:100%}
+.gswr-stock-name-group > .gswr-stock-name {min-width:0}
+.gswr-stock-rank {flex:none;font-size:clamp(11px,3cqw,15px);line-height:1;color:var(--gtp-muted);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .gswr-stock-name {font-size:clamp(22px,min(10cqw,calc((100cqw - 112px) / var(--gswr-stock-units,5))),48px);letter-spacing:-.055em;overflow-wrap:anywhere;word-break:keep-all;text-wrap:balance}
 .gswr-rate {font-size:clamp(22px,min(10cqw,calc((100cqw - 112px) / var(--gswr-stock-units,5))),48px);font-weight:800;white-space:nowrap;letter-spacing:-.055em;color:var(--gtp-faint)}
 .gswr-sector-line .gswr-rate {font-size:clamp(28px,12cqw,58px);font-weight:900}
