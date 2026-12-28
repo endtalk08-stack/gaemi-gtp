@@ -1203,3 +1203,50 @@
 .industry-sector-us-board .us-board-rank-stock,.industry-sector-us-board .us-board-rank-head{animation:none!important;transform:none!important;translate:none!important;transition:none!important}
 .industry-sector-us-board .us-board-side-roll-mask{display:grid;overflow:hidden;max-width:100%;min-width:0;justify-items:center}
 .industry-sector-us-board .us-board-side-heading-text{display:block;max-width:100%}
+
+/* Broadcast center only: typography news view, not a second map. */
+.industry-sector-option[hidden],.industry-news-topics[hidden]{display:none!important}
+.industry-sector-news-topics > :is(#marketIndustryMap,.kr-sector-panel,[data-industry-height-handle]){display:none!important}
+.industry-news-topics {
+  --topic-color:#6cc5a0;
+  width:100%;min-width:0;min-height:clamp(340px,57vh,680px);box-sizing:border-box;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  gap:clamp(18px,3vh,42px);padding:clamp(16px,3vh,35px) 8px 20px;
+  text-align:center;overflow:hidden;container-type:inline-size;
+  color:var(--gtp-text,#e7e9ee);background:transparent;
+}
+.industry-news-topics[data-topic-kind="sector"]{--topic-color:#177c57}
+.industry-news-topics[data-topic-kind="theme"]{--topic-color:#285fbb}
+.industry-news-topics[data-topic-kind="stock"]{--topic-color:#b93645}
+.dark .industry-news-topics[data-topic-kind="sector"]{--topic-color:#6cc5a0}
+.dark .industry-news-topics[data-topic-kind="theme"]{--topic-color:#80a9ef}
+.dark .industry-news-topics[data-topic-kind="stock"]{--topic-color:#f0818a}
+.industry-news-topic-question{
+  margin:0;font-size:clamp(20px,min(1.85vw,5cqw),38px);font-weight:650;line-height:1.35;
+  letter-spacing:-.055em;text-wrap:balance;max-width:100%;
+}
+.industry-news-topic-slot{display:inline-grid;align-items:center;height:1.78em;overflow:hidden;vertical-align:middle}
+.industry-news-topic-noun{display:block;white-space:nowrap;color:var(--topic-color);font-size:1.26em;font-weight:750;line-height:1.1;animation:gaemiHomeRollIn .65s cubic-bezier(.2,.8,.2,1) both}
+.industry-news-topics.is-rolling-out .industry-news-topic-noun{animation:gaemiHomeRollOut .45s ease-in both}
+.industry-news-topic-words{display:grid;justify-items:center;width:100%;max-width:100%;gap:clamp(8px,2vh,25px);text-align:center}
+.industry-news-topic-line {
+  display:flex;align-items:baseline;justify-content:center;gap:.12em;min-width:0;max-width:100%;
+  color:var(--topic-color);font-size:clamp(34px,min(5vw,8vh,14cqw),100px);
+  font-weight:800;line-height:1.12;letter-spacing:-.065em;
+  animation:gaemiHomeTopicFloat 6.4s ease-in-out infinite;animation-delay:var(--topic-delay,0s)
+}
+.industry-news-topic-line[data-rank="2"]{font-size:clamp(27px,min(3.6vw,5.8vh,11cqw),70px);opacity:.92}
+.industry-news-topic-line[data-rank="3"]{font-size:clamp(22px,min(2.8vw,4.5vh,9cqw),54px);opacity:.78}
+.industry-news-topic-rank{color:var(--gtp-muted);font-size:.28em;font-weight:600;flex:none}
+.industry-news-topic-word{min-width:0;max-width:100%;word-break:keep-all;overflow-wrap:anywhere;animation:gaemiHomeWordIn .65s cubic-bezier(.2,.8,.2,1) both}
+.industry-news-topics.is-rolling-out .industry-news-topic-word{animation:gaemiHomeWordOut .45s ease-in both}
+.industry-news-topic-empty{font-size:16px;color:var(--gtp-muted)}
+@media(max-width:640px){
+  .industry-news-topics{gap:clamp(12px,2vh,20px);padding:16px 4px}
+  .industry-news-topic-question{font-size:clamp(16px,4.3vw,21px)}
+  .industry-news-topic-words{gap:8px}
+  .industry-news-topic-line{font-size:clamp(28px,8vw,42px)}
+  .industry-news-topic-line[data-rank="2"]{font-size:clamp(22px,6vw,32px)}
+  .industry-news-topic-line[data-rank="3"]{font-size:clamp(18px,5vw,27px)}
+}
+@media(prefers-reduced-motion:reduce){.industry-news-topics :is(.industry-news-topic-line,.industry-news-topic-noun,.industry-news-topic-word){animation:none!important}}
