@@ -2534,3 +2534,40 @@ test('feature reason tabs isolate upside and downside without changing surge ale
   root.querySelector('[data-gnw-sub="움직임"]').click();
   assert.deepEqual([...root.querySelectorAll('[data-gnw-open]')].map(el=>el.dataset.gnwOpen),['surge']);
 });
+
+test('broadcast actual audio shows sector left and theme right beside the on-air talker, never stale', async t=>{
+  const {root,w}=await widget(t,snapshot,'broadcast');
+  const doc=w.document;
+  const originalFetch=w.fetch;
+  w.fetch=async(url,options={})=>{
+    if(url==='http://127.0.0.1:7788/v1/health')return {ok:true,json:async()=>({status:'ok'})};
+    if(url==='http://127.0.0.1:7788/v1/tts')return {ok:true,blob:async()=>new w.Blob(['RIFF'],{type:'audio/wav'})};
+    if(String(url).startsWith('/character/'))return {ok:false};
+    return originalFetch(url,options);
+  };
+  w.URL.createObjectURL=()=> 'blob:onair-taxonomy';w.URL.revokeObjectURL=()=>{};
+  const label=kind=>doc.querySelector('[data-gnw-onair-tag="'+kind+'"]')?.textContent||'';
+  const node=()=>doc.querySelector('[data-gnw-onair-taxonomy]');
+  const enders=[],frames=[];
+  w.Audio=class{constructor(){this.listeners={};}addEventListener(n,f){this.listeners[n]=f;}play(){
+    frames.push({talker:doc.querySelector('[data-gnw-onair-talker]')?.classList.contains('is-visible'),sector:label('sector'),theme:label('theme'),hidden:node()?.hidden});
+    enders.push(this.listeners.ended);return Promise.resolve();
+  }pause(){}};
+  const now=Date.now();
+  w.GaemiGTPUsNewsAi.newsItems=()=>[];
+  w.GaemiGTPUsMacroNews.newsItems=()=>[
+    {id:'wire:taxonomy-copper',source:'FinancialJuice',category:'속보',title:'구리 공급 부족',keyword:'구리 공급 부족',related_sectors:['철강·금속·광물'],related_themes:['구리'],published_at:new Date(now).toISOString()},
+    {id:'wire:taxonomy-fx',source:'FinancialJuice',category:'속보',title:'환율 변동',keyword:'환율 변동',published_at:new Date(now-1000).toISOString()}
+  ];
+  root.querySelector('[data-gnw-cat="전체"]').click();
+  assert.equal(node(),null,'no classification before actual voice');
+  root.querySelector('[data-gnw-broadcast]').click();
+  await new Promise(r=>setTimeout(r,160));
+  assert.deepEqual(frames[0],{talker:true,sector:'철강·금속·광물',theme:'구리',hidden:false});
+  enders[0]();await new Promise(r=>setTimeout(r,100));
+  assert.deepEqual(frames[1],{talker:true,sector:'',theme:'',hidden:true});
+  root.querySelector('[data-gnw-broadcast]').click();
+  await new Promise(r=>setTimeout(r,10));
+  assert.equal(node().hidden,true);
+  assert.equal(label('sector'),'');assert.equal(label('theme'),'');
+});

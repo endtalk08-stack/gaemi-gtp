@@ -985,6 +985,43 @@
     document.documentElement.style.setProperty('--gnw-onair-above-caption',
       Math.round(aboveKeyword + window.innerWidth * 0.004) + 'px');
   }
+
+  // Broadcast only: show the current spoken article's saved classification next
+  // to the real on-air mascot. Silent headline rotation never enters this path.
+  function hideBroadcastTaxonomy() {
+    const node = document.querySelector('[data-gnw-onair-taxonomy]');
+    if (!node) return;
+    node.hidden = true;
+    node.querySelectorAll('[data-gnw-onair-tag]').forEach(tag => { tag.textContent = ''; });
+  }
+  function showBroadcastTaxonomy(item) {
+    if (!IS_BROADCAST_PAGE) return;
+    const sector = taxonomyLabels(item, 'related_sectors')[0] || '';
+    const theme = taxonomyLabels(item, 'related_themes')[0] || '';
+    if (!sector && !theme) { hideBroadcastTaxonomy(); return; }
+    let node = document.querySelector('[data-gnw-onair-taxonomy]');
+    if (!node) {
+      node = document.createElement('div');
+      node.className = 'gnw-onair-taxonomy';
+      node.setAttribute('data-gnw-onair-taxonomy', '');
+      node.setAttribute('aria-hidden', 'true');
+      for (const kind of ['sector','theme']) {
+        const side = document.createElement('div');
+        side.className = 'gnw-onair-taxonomy-side gnw-onair-taxonomy-side--' + kind;
+        const tag = document.createElement('span');
+        tag.setAttribute('data-gnw-onair-tag', kind);
+        side.appendChild(tag);
+        node.appendChild(side);
+      }
+      document.body.appendChild(node);
+    }
+    for (const [kind,label] of [['sector',sector],['theme',theme]]) {
+      const tag = node.querySelector('[data-gnw-onair-tag="' + kind + '"]');
+      tag.textContent = label;
+      tag.style.setProperty('--gnw-tag-units', String(Math.max(3, Array.from(label).length)));
+    }
+    node.hidden = false;
+  }
   function hideBroadcastCaption() {
     document.querySelector('[data-gnw-onair-caption]')?.classList.remove('is-visible');
   }
@@ -1531,6 +1568,7 @@
         showBroadcastCharacter(item);
       } else if (breaking) playBroadcastBreakingCharacter(item);
       else showBroadcastCharacter(item);
+      showBroadcastTaxonomy(item);
       Promise.resolve(audio.play()).then(() => {
         if (broadcast.session === session && broadcast.running) notifyDeskAudio('speaking');
       }).catch(fail);
@@ -1542,6 +1580,7 @@
         broadcast.lastSpokenAt = Date.now();
       }
     } finally {
+      hideBroadcastTaxonomy();
       hideBroadcastCaption();
       hideBroadcastBreakingCharacter();
       hideBroadcastCharacter();
@@ -1711,6 +1750,7 @@
   }
   function stopBroadcast() {
     if (!broadcast.running) return;
+    hideBroadcastTaxonomy();
     ++broadcast.session;
     broadcast.running = false;
     broadcast.ready = false;
