@@ -2985,7 +2985,7 @@ test('optional rising-sector widget uses the existing ETF snapshot, keeps positi
 });
 
 
-test('broadcast right popularity rotates five actual ranks and keeps the sector under its return', async () => {
+test('broadcast right popularity rotates five actual ranks and keeps the inline sector and centered news separate', async () => {
   const dom=new JSDOM('<aside id="rightPanel"><div data-kr-popular-target></div></aside>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
   const w=dom.window,d=w.document;w.GaemiGTPPageMode='broadcast';
   w.localStorage.setItem('gaemiGTP_broadcast_popular_market_v1','us');
@@ -3003,8 +3003,8 @@ test('broadcast right popularity rotates five actual ranks and keeps the sector 
   assert.deepEqual(ranks(),['1','2','3','4','5']);assert.deepEqual(ranges(),['1','~ 5위']);
   const first=d.querySelector('#krPopularRows > li');
   assert.equal(first.querySelector('.kr-popular__right-group .kr-popular__rate').textContent,'-2.50%');
-  assert.equal(first.querySelector('.kr-popular__right-group .kr-popular__sector').textContent,'반도체');
-  assert.equal(first.querySelector('.kr-popular__left-group .kr-popular__issue').textContent,'실제 종목 뉴스');
+  assert.equal(first.querySelector('.kr-popular__name-group .kr-popular__sector').textContent,'반도체');
+  assert.equal(first.querySelector('.kr-popular__headline > .kr-popular__issue').textContent,'실제 종목 뉴스');
   assert.equal(d.querySelector('[data-kr-popular-more]').hidden,true);
   assert.ok(roll);
   for(const start of [6,11,16,1]){roll();assert.deepEqual(ranks(),Array.from({length:5},(_,i)=>String(i+start)));assert.deepEqual(ranges(),[String(start),'~ '+(start+4)+'위']);}
