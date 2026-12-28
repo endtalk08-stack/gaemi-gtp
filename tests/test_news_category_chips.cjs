@@ -182,7 +182,7 @@ test('home topics cycle three ranked entries per kind without extra data request
   const heading=()=>d.querySelector('.gaemi-home-heading').textContent;
   assert.deepEqual(words(),['반도체','자동차·모빌리티','전자부품']);
   assert.equal(heading(),'어떤 섹터를 듣고 싶으세요?');
-  assert.equal(d.querySelector('.fm-home-topic-noun').textContent,'섹터');assert.equal(d.querySelector('.fm-home-topic-particle').textContent,'를');
+  assert.equal(d.querySelector('.fm-home-topic-noun').textContent,'섹터');assert.equal(d.querySelector('.fm-home-topic-particle').textContent,'를');assert.ok(!d.querySelector('.fm-home-topic-slot').contains(d.querySelector('.fm-home-topic-particle')));
   assert.equal(d.querySelector('.fm-home-topic--sector').title,'섹터 1위 · 기사 2건');
   d.querySelector('.fm-home-topic--sector').click();
   cycle();assert.ok(d.querySelector('.is-rolling-out'));finishRoll();

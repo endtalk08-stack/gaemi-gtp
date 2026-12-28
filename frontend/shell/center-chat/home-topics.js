@@ -86,9 +86,9 @@
     const particle=document.createElement('span');
     particle.className='fm-home-topic-particle';
     particle.textContent=particles[kind];
-    noun.append(emphasis,particle);
+    noun.append(emphasis);
     slot.append(noun);
-    heading.replaceChildren(document.createTextNode('어떤 '),slot,document.createTextNode(' 듣고 싶으세요?'));
+    heading.replaceChildren(document.createTextNode('어떤 '),slot,particle,document.createTextNode(' 듣고 싶으세요?'));
     area.hidden=false;
     area.replaceChildren();
     for(const [index,entry] of entries.entries()){
