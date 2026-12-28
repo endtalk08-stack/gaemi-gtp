@@ -1173,15 +1173,15 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 .gswr-head {flex:0 0 auto}
 .gswr-head .gswr-market {font:inherit;font-size:12px;color:var(--gtp-faint);padding:0 7px;border:0;background:none;cursor:pointer}
 .gswr-head .gswr-market[aria-pressed="true"] {color:#6cc5a0;font-weight:700}
-.gswr-content {flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;text-align:center;padding:18px 12px 24px;}
-.gswr-group {width:100%;max-width:100%;display:flex;flex-direction:column;align-items:center;gap:clamp(9px,1.4vh,16px);animation:gswrEnter .65s cubic-bezier(.2,.75,.25,1) both}
-.gswr-strong {color:#6cc5a0;font-size:clamp(20px,6cqw,30px);font-weight:800;line-height:1.1;margin-bottom:clamp(4px,1vh,12px)}
+.gswr-content {flex:1;min-height:0;display:flex;align-items:flex-start;justify-content:center;overflow:hidden;text-align:center;padding:12px 12px 24px;}
+.gswr-group {width:100%;max-width:100%;display:flex;flex-direction:column;align-items:center;gap:clamp(5px,.6vh,8px);animation:gswrEnter .65s cubic-bezier(.2,.75,.25,1) both}
+.gswr-strong {color:#6cc5a0;font-size:clamp(20px,6cqw,30px);font-weight:800;line-height:1.1;margin-bottom:0}
 .gswr-rank {color:#6cc5a0;font-size:clamp(72px,min(32cqw,15vh),150px);line-height:.95;letter-spacing:-.06em;font-weight:900;white-space:nowrap}
 .gswr-rank small {font-size:.42em;margin-left:3px;letter-spacing:-.04em}
 .gswr-label {color:var(--gtp-faint);font-size:clamp(20px,6cqw,32px);line-height:1;font-weight:500}
 .gswr-sector-line {display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;column-gap:10px;row-gap:2px;max-width:100%}
 .gswr-name {font-size:clamp(28px,12cqw,58px);font-weight:900;line-height:1.08;letter-spacing:-.055em;max-width:100%;overflow-wrap:anywhere;word-break:keep-all;text-wrap:balance}
-.gswr-stocks {display:grid;gap:clamp(8px,1.4vh,16px);width:100%;margin-top:clamp(10px,1.8vh,22px)}
+.gswr-stocks {display:grid;gap:clamp(5px,.7vh,8px);width:100%;margin-top:clamp(5px,.8vh,9px)}
 .gswr-stock {display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;column-gap:9px;row-gap:1px;max-width:100%;font-weight:800;line-height:1.14}
 .gswr-stock-name {font-size:clamp(22px,min(10cqw,calc((100cqw - 112px) / var(--gswr-stock-units,5))),48px);letter-spacing:-.055em;overflow-wrap:anywhere;word-break:keep-all;text-wrap:balance}
 .gswr-rate {font-size:clamp(16px,5.6cqw,28px);font-weight:800;white-space:nowrap;letter-spacing:-.025em;color:var(--gtp-faint)}
