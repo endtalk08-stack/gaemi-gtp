@@ -925,6 +925,15 @@
     }
     return element;
   }
+  // The badge follows the analysis's saved direction, never the current quote or a cause word.
+  function broadcastMoveBadge(item) {
+    if (item?.source !== '개미지티피') return '';
+    if (item.category === WHY_UP) return '왜 올랐을까?';
+    if (item.category === WHY_DOWN) return '왜 하락했을까?';
+    if (item.ai?.market !== true || ['usclose','krclose'].includes(item.ai.asset)) return '';
+    const value = item.ai.unit === '%p' ? item.ai.change : item.ai.change_pct;
+    return Number.isFinite(value) && value !== 0 ? (value > 0 ? '왜 올랐을까?' : '왜 하락했을까?') : '';
+  }
   // breaking: the same flag that makes the broadcast say "속보입니다" (new news during a repeat broadcast).
   function showBroadcastCaption(item, breaking, chatReading = false) {
     const text = broadcastCaption(item);
@@ -942,6 +951,9 @@
     }
     const keywordEl = element.querySelector('[data-gnw-onair-keyword]');
     keywordEl.textContent = text;
+    const movement = IS_BROADCAST_PAGE && !chatReading ? broadcastMoveBadge(item) : '';
+    element.querySelector('[data-gnw-onair-breaking]').textContent = movement || '속보';
+    element.classList.toggle('is-movement', Boolean(movement));
     element.classList.toggle('is-breaking', Boolean(breaking));
     element.classList.add('is-visible');
     fitCaptionKeyword(element, keywordEl);
