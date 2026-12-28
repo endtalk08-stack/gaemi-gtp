@@ -1232,3 +1232,7 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
   background-color: #17181b;
 }
 
+
+/* One existing news keyword line below each strong-sector constituent. */
+.gswr-stock-issue{display:block;flex:0 0 100%;min-width:0;max-width:100%;min-height:20px;line-height:20px;font-size:var(--gtp-quote-size,16px);font-weight:500;color:var(--gtp-muted);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gswr-stock-issue.is-empty{visibility:hidden}
