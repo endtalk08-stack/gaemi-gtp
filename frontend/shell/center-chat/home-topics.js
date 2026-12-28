@@ -25,7 +25,7 @@
     const s=clean(v).replace(/^\$/,'').replace(/^US:/i,'').replace(/\.(?:O|N|K)$/i,'').toUpperCase();
     return s==='GOOG'?'GOOGL':s;
   };
-  let painted='', ranked={sector:[],stock:[],theme:[]}, phase=0, cycle=0;
+  let painted='', ranked={sector:[],stock:[],theme:[]}, phase=0, cycle=0, transition=0;
   function rank(rows,now){
     const tables={sector:new Map(),stock:new Map(),theme:new Map()};
     let order=0;
@@ -60,6 +60,8 @@
     return Object.fromEntries(Object.entries(tables).map(([kind,map])=>[kind,[...map.values()].sort((a,b)=>b.count-a.count||b.latest-a.latest||a.order-b.order).slice(0,3)]));
   }
   function draw(){
+    if(transition){clearTimeout(transition);transition=0;}
+    panel.classList.remove('is-rolling-out');
     const available=kinds.filter(kind=>ranked[kind].length);
     if(!available.length){
       panel.classList.remove('is-active');
@@ -74,8 +76,11 @@
     panel.dataset.topicKind=kind;
     const noun=document.createElement('span');
     noun.className='fm-home-topic-kind';
+    const slot=document.createElement('span');
+    slot.className='fm-home-topic-slot';
     noun.textContent=question[kind];
-    heading.replaceChildren(document.createTextNode('어떤 '),noun,document.createTextNode(' 듣고 싶으세요?'));
+    slot.append(noun);
+    heading.replaceChildren(document.createTextNode('어떤 '),slot,document.createTextNode(' 듣고 싶으세요?'));
     area.hidden=false;
     area.replaceChildren();
     for(const [index,entry] of entries.entries()){
@@ -115,15 +120,24 @@
   }
   function updateCycle(){
     if(cycle){clearInterval(cycle);cycle=0;}
+    if(transition){clearTimeout(transition);transition=0;}
+    panel.classList.remove('is-rolling-out');
     if(hero.classList.contains('hidden')||document.hidden)return;
     // A purely local visual cycle: it never fetches data.
     cycle=setInterval(()=>{
       if(hero.classList.contains('hidden')||document.hidden||!panel.classList.contains('is-active'))return;
       const available=kinds.filter(kind=>ranked[kind].length);
       if(available.length<2)return;
-      const active=available.indexOf(kinds[phase]);
-      phase=kinds.indexOf(available[(active+1)%available.length]);
-      draw();
+      const advance=()=>{
+        transition=0;
+        if(hero.classList.contains('hidden')||document.hidden){panel.classList.remove('is-rolling-out');return;}
+        const active=available.indexOf(kinds[phase]);
+        phase=kinds.indexOf(available[(active+1)%available.length]);
+        draw();
+      };
+      if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){advance();return;}
+      panel.classList.add('is-rolling-out');
+      transition=setTimeout(advance,500);
     },7600);
   }
   let wasVisible=false;

@@ -402,49 +402,56 @@
 .gaemi-news-page #mainHeroView .fm-home-typography {display:contents}
 .gaemi-news-page #mainHeroView .fm-home-typography.is-active {
   position:absolute; inset:0 0 248px; display:flex; flex-direction:column;
-  justify-content:center; align-items:center; gap:clamp(16px,3.5vh,42px);
-  padding:8px 5px; pointer-events:none; min-height:0;
+  justify-content:center; align-items:center; gap:clamp(18px,3vh,45px);
+  padding:clamp(24px,5vh,46px) 5px 8px; pointer-events:none; min-height:0;
 }
 .gaemi-news-page #mainHeroView .fm-home-typography.is-active .gaemi-home-heading {
-  position:static; transform:none; margin:0; font-size:clamp(20px,2.2vw,38px);
-  font-weight:650; line-height:1.3; letter-spacing:-.05em; text-wrap:balance;
+  position:static; transform:none; margin:0; font-size:clamp(18px,1.85vw,38px);
+  font-weight:650; line-height:1.35; letter-spacing:-.055em; text-wrap:balance;
 }
 .gaemi-news-page #mainHeroView .fm-home-typography[data-topic-kind="sector"] {--topic-color:#177c57}
 .gaemi-news-page #mainHeroView .fm-home-typography[data-topic-kind="stock"] {--topic-color:#b93645}
 .gaemi-news-page #mainHeroView .fm-home-typography[data-topic-kind="theme"] {--topic-color:#285fbb}
-.gaemi-news-page #mainHeroView .fm-home-typography[data-topic-kind="sector"]:where(.dark *) {--topic-color:#59bd91}
-.gaemi-news-page #mainHeroView .fm-home-typography[data-topic-kind="stock"]:where(.dark *) {--topic-color:#f07d84}
-.gaemi-news-page #mainHeroView .fm-home-typography[data-topic-kind="theme"]:where(.dark *) {--topic-color:#7da9ee}
-.gaemi-news-page #mainHeroView .fm-home-topic-kind {color:var(--topic-color)}
+.gaemi-news-page #mainHeroView .fm-home-typography[data-topic-kind="sector"]:where(.dark *) {--topic-color:#6cc5a0}
+.gaemi-news-page #mainHeroView .fm-home-typography[data-topic-kind="stock"]:where(.dark *) {--topic-color:#f0818a}
+.gaemi-news-page #mainHeroView .fm-home-typography[data-topic-kind="theme"]:where(.dark *) {--topic-color:#80a9ef}
+.gaemi-news-page #mainHeroView .fm-home-topic-slot {display:inline-grid;align-items:center;height:1.4em;overflow:hidden;vertical-align:middle}
+.gaemi-news-page #mainHeroView .fm-home-topic-kind {display:block;color:var(--topic-color);animation:gaemiHomeRollIn .65s cubic-bezier(.2,.8,.2,1) both}
+.gaemi-news-page #mainHeroView .fm-home-typography.is-rolling-out .fm-home-topic-kind {animation:gaemiHomeRollOut .45s ease-in both}
+@keyframes gaemiHomeRollIn {from{transform:translateY(110%)}to{transform:translateY(0)}}
+@keyframes gaemiHomeRollOut {from{transform:translateY(0)}to{transform:translateY(-110%)}}
 .gaemi-news-page #mainHeroView .fm-home-topics {
-  display:grid; justify-items:center; gap:clamp(8px,2.3vh,24px);
+  display:grid; justify-items:center; gap:clamp(8px,2vh,25px);
   width:100%; max-width:100%; padding:0 8px; pointer-events:auto; text-align:center;
 }
 .gaemi-news-page #mainHeroView .fm-home-topics[hidden] {display:none!important}
 .gaemi-news-page #mainHeroView .fm-home-topic {
   display:flex; align-items:baseline; justify-content:center; gap:.12em; min-width:0; max-width:100%;
   border:0; background:transparent; padding:2px 4px; cursor:pointer; font:inherit; color:var(--topic-color);
-  font-size:clamp(30px,4.5vw,75px); font-weight:850; line-height:1.12; letter-spacing:-.055em;
+  font-size:clamp(34px,min(5vw,8vh),100px); font-weight:800; line-height:1.12; letter-spacing:-.065em;
   animation:gaemiHomeTopicFloat 6.4s ease-in-out infinite; animation-delay:var(--topic-delay,0s);
 }
-.gaemi-news-page #mainHeroView .fm-home-topic[data-rank="2"] {font-size:clamp(24px,3.4vw,56px);opacity:.92}
-.gaemi-news-page #mainHeroView .fm-home-topic[data-rank="3"] {font-size:clamp(20px,2.7vw,44px);opacity:.8}
+.gaemi-news-page #mainHeroView .fm-home-topic[data-rank="2"] {font-size:clamp(27px,min(3.6vw,5.8vh),70px);opacity:.92}
+.gaemi-news-page #mainHeroView .fm-home-topic[data-rank="3"] {font-size:clamp(22px,min(2.8vw,4.5vh),54px);opacity:.78}
 .gaemi-news-page #mainHeroView .fm-home-topic-rank {color:var(--gtp-muted);font-size:.28em;font-weight:600;flex:none}
-.gaemi-news-page #mainHeroView .fm-home-topic-word {min-width:0;max-width:100%;word-break:keep-all;overflow-wrap:anywhere}
+.gaemi-news-page #mainHeroView .fm-home-topic-word {min-width:0;max-width:100%;word-break:keep-all;overflow-wrap:anywhere;animation:gaemiHomeWordIn .65s cubic-bezier(.2,.8,.2,1) both}
+.gaemi-news-page #mainHeroView .fm-home-typography.is-rolling-out .fm-home-topic-word {animation:gaemiHomeWordOut .45s ease-in both}
+@keyframes gaemiHomeWordIn {from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+@keyframes gaemiHomeWordOut {from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-24px)}}
 .gaemi-news-page #mainHeroView .fm-home-topic:is(:hover,:focus-visible,:active) {
   animation-play-state:paused; text-decoration:none; border-radius:6px; outline:1px solid currentColor; outline-offset:2px;
 }
 @keyframes gaemiHomeTopicFloat {0%,100%{transform:translate(-4px,3px)}50%{transform:translate(4px,-5px)}}
 @media(max-width:640px){
-  .gaemi-news-page #mainHeroView .fm-home-typography.is-active {inset:0 0 223px;gap:clamp(12px,2.6vh,22px);padding-inline:4px}
-  .gaemi-news-page #mainHeroView .fm-home-typography.is-active .gaemi-home-heading {font-size:clamp(17px,4.6vw,24px)}
+  .gaemi-news-page #mainHeroView .fm-home-typography.is-active {inset:0 0 223px;gap:clamp(13px,2vh,20px);padding:clamp(18px,4vh,32px) 4px 8px}
+  .gaemi-news-page #mainHeroView .fm-home-typography.is-active .gaemi-home-heading {font-size:clamp(16px,4.3vw,21px)}
   .gaemi-news-page #mainHeroView .fm-home-topics {gap:8px}
-  .gaemi-news-page #mainHeroView .fm-home-topic {font-size:clamp(30px,8.5vw,42px)}
-  .gaemi-news-page #mainHeroView .fm-home-topic[data-rank="2"] {font-size:clamp(23px,6.5vw,32px)}
-  .gaemi-news-page #mainHeroView .fm-home-topic[data-rank="3"] {font-size:clamp(19px,5.2vw,27px)}
+  .gaemi-news-page #mainHeroView .fm-home-topic {font-size:clamp(28px,8vw,42px)}
+  .gaemi-news-page #mainHeroView .fm-home-topic[data-rank="2"] {font-size:clamp(22px,6vw,32px)}
+  .gaemi-news-page #mainHeroView .fm-home-topic[data-rank="3"] {font-size:clamp(18px,5vw,27px)}
 }
 @media(max-height:540px){
-  .gaemi-news-page #mainHeroView .fm-home-typography.is-active {inset:0 0 200px;gap:5px;justify-content:flex-start}
+  .gaemi-news-page #mainHeroView .fm-home-typography.is-active {inset:0 0 200px;gap:5px;justify-content:flex-start;padding:8px 4px}
   .gaemi-news-page #mainHeroView .fm-home-typography.is-active .gaemi-home-heading {font-size:18px}
   .gaemi-news-page #mainHeroView .fm-home-topics {gap:2px}
   .gaemi-news-page #mainHeroView .fm-home-topic {font-size:24px}
@@ -452,4 +459,4 @@
   .gaemi-news-page #mainHeroView .fm-home-topic[data-rank="3"] {font-size:17px}
 }
 @media(max-height:380px){.gaemi-news-page #mainHeroView .fm-home-topics{display:none!important}}
-@media(prefers-reduced-motion:reduce){.gaemi-news-page #mainHeroView .fm-home-topic{animation:none}}
+@media(prefers-reduced-motion:reduce){.gaemi-news-page #mainHeroView :is(.fm-home-topic,.fm-home-topic-kind,.fm-home-topic-word){animation:none!important}}
