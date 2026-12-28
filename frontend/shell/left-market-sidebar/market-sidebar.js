@@ -685,6 +685,15 @@
       const hasBounds = viewport > 0 && Number.isFinite(top) && Number.isFinite(paneBox?.bottom);
       const available = hasBounds
         ? Math.floor(Math.min(viewport, paneBox.bottom) - Math.max(top, paneBox.top || 0)) : 0;
+      // A narrow recording window should use its remaining vertical space, not
+      // the old width-derived 340/540px floors. Keep layouts with widgets below
+      // the map scrollable; never force the user's other widgets out of view.
+      const narrowDock = list.closest?.('#centralWidgetDockBody');
+      const narrowCard = list.closest?.('[data-central-widget-id="industry"]');
+      if(pane && window.innerWidth<1024 && width>0 && narrowCard &&
+        narrowDock?.lastElementChild===narrowCard && available>=180) {
+        return {width,height:Math.max(180,available-10)};
+      }
       const windowed = solo &&
         width >= TREEMAP_MIN_WIDTH && available >= 180;
       main?.classList?.toggle('gaemi-industry-windowed-fill', windowed);
