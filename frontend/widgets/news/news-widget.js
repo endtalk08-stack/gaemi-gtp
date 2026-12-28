@@ -1000,7 +1000,68 @@
 
   // Broadcast only: show the current spoken article's saved classification next
   // to the real on-air mascot. Silent headline rotation never enters this path.
+  // Display the already-saved subject and news classification above the mascot.
+  // No changes to article metadata, filtering, caption text, or speech.
+  function broadcastHeadlineMetadata(item) {
+    const labels = values => [...new Set((Array.isArray(values) ? values : []).map(cleanCaptionText).filter(Boolean))];
+    const main = mainOf(item);
+    const rawSub = subOf(item);
+    const movement = broadcastMoveBadge(item);
+    const sub = movement || (rawSub && rawSub !== main ? rawSub : '');
+    let subject = '';
+    if (item.ai?.market === true) {
+      subject = cleanCaptionText(item.ai.name) || labels(item.markets).join(' · ') || labels(item.industries).join(' · ');
+    } else if (main === '시장') {
+      subject = labels(item.markets).join(' · ');
+    } else if (main === '종목') {
+      const symbols = [...new Set(labels(item.tickers).map(relatedSymbol).filter(Boolean))];
+      const symbol = symbols.length === 1 ? symbols[0] : relatedSymbol(item.ai?.symbol || '');
+      const technicalName = item.category === '기술적'
+        ? String(item.title || '').match(/^장전 개미 인기종목\s+(.+?)의 일봉\s/)?.[1] : '';
+      subject = captionCompanyName(symbol, item.stock_name, item.ai?.name, item.name, technicalName,
+        symbol ? relatedStockName(symbol) : '') || (symbol ? ALPACA_CAPTION_NAMES[symbol] || '' : '');
+      // A Reuters related ticker can refer to a different company: only a
+      // verified leading issuer is a safe label in a multi-company article.
+      if (!subject && symbols.length > 1) {
+        const title = cleanCaptionText(item.title);
+        const names = symbols.map(code => captionCompanyName(code, relatedStockName(code)) || ALPACA_CAPTION_NAMES[code] || '')
+          .filter(name => name && title.toLowerCase().startsWith(name.toLowerCase()))
+          .sort((a,b) => b.length-a.length);
+        subject = names[0] || '';
+      }
+    } else if (main === '업종') {
+      subject = labels(item.industries).join(' · ') || labels(item.related_sectors).join(' · ');
+    } else if (main === '테마') {
+      subject = cleanCaptionText(item.ai?.name || item.name) || labels(item.related_themes).join(' · ');
+    } else if (main === '속보') {
+      subject = labels(item.markets).join(' · ');
+    }
+    return {subject, main, sub, direction: movement === '왜 올랐을까?' ? 'up' : movement === '왜 하락했을까?' ? 'down' : ''};
+  }
+  function showBroadcastHeadline(item) {
+    if (!IS_BROADCAST_PAGE) return;
+    const meta = broadcastHeadlineMetadata(item);
+    let node = document.querySelector('[data-gnw-onair-headline]');
+    if (!node) {
+      node = document.createElement('div');
+      node.className = 'gnw-onair-headline';
+      node.setAttribute('data-gnw-onair-headline', '');
+      node.setAttribute('aria-hidden', 'true');
+      node.innerHTML = '<div class="gnw-onair-subject" data-gnw-onair-subject></div><div class="gnw-onair-classification"><span data-gnw-onair-main></span><span data-gnw-onair-sub></span></div>';
+      document.body.appendChild(node);
+    }
+    node.querySelector('[data-gnw-onair-subject]').textContent = meta.subject || meta.main;
+    node.querySelector('[data-gnw-onair-main]').textContent = meta.subject ? meta.main : '';
+    node.querySelector('[data-gnw-onair-sub]').textContent = meta.sub;
+    node.dataset.direction = meta.direction;
+    node.hidden = false;
+  }
+  function hideBroadcastHeadline() {
+    const node = document.querySelector('[data-gnw-onair-headline]');
+    if (node) node.hidden = true;
+  }
   function hideBroadcastTaxonomy() {
+    hideBroadcastHeadline();
     const node = document.querySelector('[data-gnw-onair-taxonomy]');
     if (!node) return;
     node.hidden = true;
@@ -1590,6 +1651,7 @@
       } else if (breaking) playBroadcastBreakingCharacter(item);
       else showBroadcastCharacter(item);
       showBroadcastTaxonomy(item);
+      showBroadcastHeadline(item);
       Promise.resolve(audio.play()).then(() => {
         if (broadcast.session === session && broadcast.running) notifyDeskAudio('speaking');
       }).catch(fail);
