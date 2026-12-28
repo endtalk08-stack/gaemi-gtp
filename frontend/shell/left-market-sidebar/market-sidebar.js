@@ -1157,9 +1157,9 @@
       if(broadcastBoard&&list.classList.contains('industry-map-treemap')&&
         list.dataset.usBoardGeometryKey===boardGeometryKey&&existing.length===boardRoster.length){
         const quotes=new Map(boardRoster.map(x=>[x.key,x.stock]));
-        if(existing.every(tile=>quotes.has(tile.closest('[data-industry-sector-key]')?.dataset.industrySectorKey+'|'+tile.dataset.industrySymbol))){
+        if(existing.every(tile=>quotes.has(tile.parentElement?.parentElement?.dataset.industrySectorKey+'|'+tile.dataset.industrySymbol))){
           for(const tile of existing){
-            const stock=quotes.get(tile.closest('[data-industry-sector-key]').dataset.industrySectorKey+'|'+tile.dataset.industrySymbol);
+            const stock=quotes.get(tile.parentElement.parentElement.dataset.industrySectorKey+'|'+tile.dataset.industrySymbol);
             const pct=stockPctFor(stock),rate=tile.querySelector('.industry-map-stock-change');
             if(!Number.isFinite(pct))continue; // keep last verified quote during a transient missing frame
             tile.dataset.industryLivePct=String(pct);
