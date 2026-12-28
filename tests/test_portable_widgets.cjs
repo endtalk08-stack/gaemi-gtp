@@ -2911,3 +2911,38 @@ test('US broadcast live board keeps geometry and does not replace its stock tile
  assert.ok(js.includes('if(rate)rate.textContent=formatChange(pct)'));
  assert.ok(js.includes('if(broadcastBoard)list.dataset.usBoardGeometryKey=boardGeometryKey'));
 });
+
+test('optional rising-sector widget uses the existing ETF snapshot, keeps positive ranks only, and leaves other widgets in place', () => {
+  const dom=new JSDOM('<aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>', {url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
+  const w=dom.window,timers=new Map(),requests=[];
+  let sequence=0;w.setInterval=(fn,delay)=>{const id=++sequence;timers.set(id,{fn,delay});return id;};w.clearInterval=id=>timers.delete(id);
+  w.fetch=async url=>{requests.push(url);return {ok:false};};
+  w.HTMLElement.prototype.getClientRects=function(){return [{}];};
+  w.localStorage.setItem('gaemiGTP_rising_sector_market_v1','kr');
+  const snapshot={ok:true,market:'kr',source:'kis:etf-multprice+component-stock-price',sector_count:17,valid_count:17,fetched_at:new Date().toISOString(),as_of:new Date().toISOString(),items:[
+    {rank:1,name:'헬스케어',change_pct:2.09,stocks:['삼성에피스홀딩스','삼천당제약','셀트리온'].map(name=>({name,change_pct:1}))},
+    {rank:2,name:'2차전지',change_pct:0.87,stocks:['포스코퓨처엠','에코프로비엠','엘앤에프'].map(name=>({name,change_pct:1}))},
+    {rank:3,name:'에너지화학',change_pct:-0.45,stocks:['금호석유화학','OCI홀딩스','LG화학'].map(name=>({name,change_pct:1}))},
+  ]};
+  w.GaemiGTPIndustryWidget={mount(){},peekRank:()=>snapshot,rankPolling:()=>true};
+  w.eval(readFileSync('frontend/widgets/catalog/catalog.js','utf8'));
+  w.eval(readFileSync('frontend/widgets/industry/rising-sector-widget.js','utf8'));
+  w.eval(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js','utf8'));
+  const dock=w.GaemiGTPWidgetDock;dock.initialize();
+  const turnover=w.document.querySelector('[data-central-widget-id="trading-value"]');
+  assert.ok(turnover);
+  dock.add('rising-sector');
+  const card=w.document.querySelector('[data-central-widget-id="rising-sector"]');
+  assert.equal(card.parentElement.dataset.portableWidgetSlot,'left');
+  assert.equal(card.querySelector('.gswr-name').textContent,'헬스케어');
+  assert.equal(card.querySelectorAll('.gswr-stock').length,3);
+  const roll=[...timers.values()].find(x=>x.delay===10000);
+  assert.ok(roll);roll.fn();assert.equal(card.querySelector('.gswr-name').textContent,'2차전지');
+  roll.fn();assert.equal(card.querySelector('.gswr-name').textContent,'헬스케어');
+  assert.equal(requests.filter(u=>String(u).includes('etf-ranks')).length,0);
+  assert.equal(dock.isActive('trading-value'),true);
+  dock.remove('rising-sector');
+  assert.equal(card.isConnected,false);assert.equal(w.document.querySelector('[data-central-widget-id="trading-value"]'),turnover);
+  assert.equal([...timers.values()].filter(x=>x.delay===10000).length,0);
+  dom.window.close();
+});
