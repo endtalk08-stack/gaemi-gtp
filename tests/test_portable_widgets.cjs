@@ -2510,32 +2510,46 @@ test('fixed domestic dashboard has eleven stable groups, eight market tiles, one
   assert.equal(root.querySelector('[data-quote-id="005930"] .krbd-rate').textContent,'+2.00%');
   assert.equal(root.querySelector('[data-quote-id="000660"] .krbd-rate').textContent,'-2.00%');
   assert.equal(root.querySelector('[data-quote-id="064400"] .krbd-rate').textContent,'—');
-  const flashed=[];
-  w.matchMedia=()=>({matches:false});
-  w.HTMLElement.prototype.animate=function(frames,options){
-    if(this.closest('.krbd-stock-grid'))flashed.push({id:this.dataset.quoteId,frames,options});
-  };
+  const retained=root.querySelector('[data-quote-id="005930"]'), retainedSide=root.querySelector('.krbd-side-head');
   data.fixed_quotes['005930'].change_pct=-3;
-  data.fixed_quotes['000660'].change_pct=-1;
-  dash.paint(root,data);
+  assert.equal(dash.updateFixedQuotes(root,data),true);
+  assert.equal(root.querySelector('[data-quote-id="005930"]'),retained);
+  assert.equal(root.querySelector('.krbd-side-head'),retainedSide);
   assert.deepEqual(sequence(),before);
   assert.equal(root.querySelector('[data-quote-id="005930"] .krbd-rate').textContent,'-3.00%');
-  assert.deepEqual(flashed.map(x=>x.id).sort(),['000660','005930']);
-  assert.equal(flashed.find(x=>x.id==='005930').frames[0].backgroundColor,'#527bb0');
-  assert.equal(flashed.find(x=>x.id==='000660').frames[0].backgroundColor,'#a85b60');
-  assert.ok(flashed.every(x=>x.options.duration===2100));
-  flashed.length=0;
-  dash.paint(root,data);
-  assert.equal(flashed.length,0,'unchanged values must not flash');
-  data.fixed_quotes['000660'].change_pct=-2;
-  dash.paint(root,{...data,dashboard_stale:true});
-  assert.equal(flashed.length,0,'stale dashboard must not flash');
-  w.matchMedia=()=>({matches:true});
-  data.fixed_quotes['000660'].change_pct=-3;
-  dash.paint(root,data);
-  assert.equal(flashed.length,0,'reduced motion must not flash');
   await new Promise(resolve=>setTimeout(resolve,0));
   dom.window.close();
+});
+
+
+test('KR broadcast fast stock refresh does not repaint full board or market feeds',async()=>{
+  const dom=new JSDOM('<div id="marketIndustryWidgetSlot"><div id="marketIndustryMap"></div></div><div data-industry-widget-target="center"></div>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
+  const w=dom.window,d=w.document;
+  w.GaemiGTPPageMode='broadcast';w.GaemiGTPMarketSidebar={syncIndustryLayout(){}};
+  w.HTMLElement.prototype.getClientRects=()=>[{}];
+  w.localStorage.setItem('gaemiGTP_broadcast_sector_market_v1','kr');
+  let now=100000,painted=0,prefetched=0,partial=0,requests=0,mode='live';
+  w.Date.now=()=>now;
+  const timers=[];
+  w.setInterval=(fn,ms)=>{timers.push({fn,ms});return timers.length};
+  w.GaemiGTPKrBroadcastDashboard={ready:data=>!!data,stop(){},paint(){painted++},prefetch(){prefetched++},updateFixedQuotes(){partial++;return true}};
+  w.fetch=async()=>{requests++;return {ok:true,json:async()=>({ok:true,market:'kr',source:'kiwoom:ka20003+ka20002',as_of:'2026-12-28T09:10:00+09:00',fixed_quotes_mode:mode,items:[{rank:1,name:'반도체',market_name:'코스피',change_pct:2,stocks:[{name:'삼성전자',change_pct:1}]}]})}};
+  try{
+    w.eval(readFileSync('frontend/widgets/industry/industry-widget.js','utf8'));
+    w.GaemiGTPIndustryWidget.mount();
+    await new Promise(r=>setTimeout(r,20));
+    const tick=timers.find(t=>t.ms===5000);
+    assert.ok(tick,'stock refresh timer is five seconds');
+    const before={painted,prefetched,requests};
+    now+=5000;await tick.fn();
+    assert.equal(partial,1);
+    assert.equal(requests,before.requests+1);
+    assert.equal(painted,before.painted);assert.equal(prefetched,before.prefetched);
+    now+=55000;await tick.fn();
+    assert.equal(painted,before.painted+1);assert.equal(prefetched,before.prefetched+1);
+    mode='close';now+=5000;await tick.fn();
+    const after=requests;now+=5000;await tick.fn();assert.equal(requests,after,'closed stocks skip fast polling');
+  }finally{dom.window.close();}
 });
 
 test('domestic market feeds paint independently and retain verified values across refresh failure', async () => {

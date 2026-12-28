@@ -185,11 +185,15 @@
     stopKr();
     if (market !== 'kr' || !target.isConnected) return;
     const current = generation;
+    let lastFull=0;
     const load = async () => {
       if (market !== 'kr' || current !== generation || controller || document.hidden ||
           !target.isConnected || !target.getClientRects().length) return;
-      // Start the independent market feeds alongside the sector snapshot, not after it.
-      void window.GaemiGTPKrBroadcastDashboard?.prefetch?.(panel.querySelector('[data-kr-sector-grid]'));
+      const dashboard=window.GaemiGTPKrBroadcastDashboard, grid=panel.querySelector('[data-kr-sector-grid]');
+      const full=lastFull===0 || Date.now()-lastFull>=60000;
+      // Keep the old full board/market feeds on their existing schedule.
+      if(!full && (cached?.fixed_quotes_mode!=='live' || !dashboard?.ready(cached)))return;
+      if(full)void dashboard?.prefetch?.(grid);
       controller = new AbortController();
       const ours = controller;
       try {
@@ -198,12 +202,15 @@
         const data = await response.json();
         if (!validSnapshot(data)) throw new Error('kr_sector_invalid');
         if (current !== generation || market !== 'kr' || !target.isConnected) return;
-        cached = data; paintKr(panel,data);
+        cached = data;
+        if(full || !dashboard?.updateFixedQuotes?.(grid,data)){
+          paintKr(panel,data);lastFull=Date.now();
+        }
       } catch (_) {
-        if (!ours.signal.aborted && current === generation && target.isConnected) paintKr(panel,cached,true);
+        if (!ours.signal.aborted && current === generation && target.isConnected && full) paintKr(panel,cached,true);
       } finally { if (controller === ours) controller=null; }
     };
-    paintKr(panel,cached); if(target.getClientRects().length) void load(); else setTimeout(load,500); timer=setInterval(load,60000);
+    paintKr(panel,cached); if(target.getClientRects().length) void load(); else setTimeout(load,500); timer=setInterval(load,5000);
   }
   // Market strip belongs only to the central US broadcast heatmap.
   // The adapter-owned quote DOM stays intact; heat colours follow the
