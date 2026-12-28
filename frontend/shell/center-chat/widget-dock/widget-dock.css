@@ -1226,7 +1226,8 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 .gswr-shared-roll .gswr-stock-issue{grid-column:1/-1}
 .gswr-shared-roll :is(.gswr-name,.gswr-stock-name){font-size:var(--side-name-font);white-space:nowrap;text-wrap:nowrap;overflow-wrap:normal}
 .gswr-shared-roll .gswr-stock-name{text-align:left}
-.gswr-shared-roll .gswr-rate{font-size:var(--side-rate-font);text-align:right}
+.gswr-shared-roll .gswr-stock:first-child .gswr-stock-name{font-size:var(--side-name-font)}
+.gswr-shared-roll .gswr-rate,.gswr-shared-roll .gswr-stock:first-child .gswr-rate{font-size:var(--side-rate-font);text-align:right}
 .gswr-shared-roll .gswr-sector-line :is(.gswr-name,.gswr-rate){line-height:1.08}
 
 
