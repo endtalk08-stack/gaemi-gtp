@@ -1188,10 +1188,13 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 .gswr-sector-line .gswr-rate {font-size:clamp(20px,6.5cqw,32px)}
 .gswr-rate[data-direction="up"] {color:#C5A65C}
 .gswr-rate[data-direction="down"] {color:#7F9CD6}
+.gswr-stock:first-child .gswr-stock-name {font-size:clamp(26px,min(11.8cqw,calc((100cqw - 38px) / var(--gswr-stock-units,5))),55px);font-weight:900;animation:gswrLeadFloat 5s ease-in-out infinite}
+.gswr-stock:first-child .gswr-rate {font-size:clamp(18px,6cqw,30px)}
+@keyframes gswrLeadFloat {0%,100%{transform:translateY(2px)}50%{transform:translateY(-3px)}}
 .gswr-stock:nth-child(1){animation:gswrEnter .65s .12s both}.gswr-stock:nth-child(2){animation:gswrEnter .65s .22s both}.gswr-stock:nth-child(3){animation:gswrEnter .65s .32s both}
 .gswr-empty {color:var(--gtp-faint);font-size:15px}
 @keyframes gswrEnter{from{opacity:0;transform:translateY(32px)}to{opacity:1;transform:translateY(0)}}
-@media(prefers-reduced-motion:reduce){.gswr-group,.gswr-stock{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.gswr-group,.gswr-stock,.gswr-stock:first-child .gswr-stock-name{animation:none!important}}
 
 /* Broadcast shell: hide the line paint, not the layout widths or resize hit areas. */
 :root[data-broadcast-market-layout] :is(#leftMarketSidebar, #leftContextSidebar, #leftPluginSidebar, #leftSidebarHome) {
