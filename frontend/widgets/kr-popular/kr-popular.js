@@ -11,7 +11,6 @@
     (['localhost', '127.0.0.1'].includes(location.hostname) ||
       /^pr-\d+\.gaemigtp-main\.pages\.dev$/.test(location.hostname));
   // Temporary comparison on preview only; never change the default view from a URL on production.
-  const compareInline=new URLSearchParams(location.search).get('sector-inline')==='1'&&location.hostname!=='gaemigtp-main.pages.dev';
   const mountSelector = '[data-kr-popular-target]';
   let generation = 0, active, timer, rollTimer, abort, last, mountVisible = false, mountGrouped = false;
   let groupIndex=0, groupPages=[];
@@ -75,7 +74,6 @@
     // Both broadcast markets: preserve the original popularity ranks from Kiwoom.
     const isGrouped=grouped(active);
     active.classList.toggle('kr-popular--typography',isGrouped);
-    active.classList.toggle('kr-popular--sector-inline',isGrouped&&compareInline);
     const previous = new Map();
     const sameMarket = out.dataset.popularMarket === market;
     const animate = !isGrouped && animateUpdates && sameMarket && !folded && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -150,7 +148,7 @@
         if (!parts.sector) {
           parts.sector = label('kr-popular__sector','');
           // Insert only if the underlying classification is newly available.
-          if(parts.rightGroup)(compareInline?parts.nameGroup:parts.rightGroup).append(parts.sector);
+          if(parts.rightGroup)parts.nameGroup.append(parts.sector);
           else if (typeof headline.insertBefore === 'function') headline.insertBefore(parts.sector,quote);
           else { headline.replaceChildren(); headline.append(name,parts.sector,quote); }
         }
@@ -167,9 +165,9 @@
           parts.nameGroup=document.createElement('span');parts.nameGroup.className='kr-popular__name-group';
           parts.leftGroup=document.createElement('span');parts.leftGroup.className='kr-popular__left-group';
           parts.rightGroup=document.createElement('span');parts.rightGroup.className='kr-popular__right-group';
-          parts.nameGroup.append(rank,name);parts.leftGroup.append(parts.nameGroup,issue);
-          parts.rightGroup.append(quote);if(parts.sector)(compareInline?parts.nameGroup:parts.rightGroup).append(parts.sector);
-          headline.replaceChildren(parts.leftGroup,parts.rightGroup);
+          parts.nameGroup.append(rank,name);parts.leftGroup.append(parts.nameGroup);
+          parts.rightGroup.append(quote);if(parts.sector)parts.nameGroup.append(parts.sector);
+          headline.replaceChildren(parts.leftGroup,parts.rightGroup,issue);
         }
       }else if(parts.nameGroup){
         row.insertBefore(rank,row.firstChild);
