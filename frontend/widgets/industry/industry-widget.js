@@ -243,8 +243,8 @@
       }
       return size+'px';
     };
-    for(const card of strip.querySelectorAll('[data-central-widget-id]')){
-      const id=card.dataset.centralWidgetId,title=card.querySelector('.central-widget-card__kospi-title'),
+    for(const card of strip.querySelectorAll('[data-central-widget-id],[data-us-board-market-id]')){
+      const id=card.dataset.centralWidgetId||card.dataset.usBoardMarketId,title=card.querySelector('.central-widget-card__kospi-title'),
         price=card.querySelector('.central-widget-card__kospi-market strong'),
         rate=card.querySelector('.central-widget-card__kospi-change');
       const w=card.clientWidth-12,h=(card.clientHeight-8)*(id==='nasdaq-futures'?.67:1);
@@ -378,17 +378,26 @@
     const visible=Boolean(strip && market==='us-board' && !target.classList.contains('industry-sector-folded') && !target.classList.contains('industry-sector-news-topics') &&
       target.closest('[data-central-widget-id="industry"]')?.parentElement===document.getElementById('centralWidgetDockBody'));
     if(strip) {
-      // Broadcast industry is an independent widget. Never take existing market cards
-      // from their saved positions or activate cards the user has not added.
-      strip.hidden=true;
+      const embedded=visible;
+      strip.hidden=!embedded;
       target.classList.toggle('industry-sector-us-board',visible);
-      target.classList.toggle('industry-sector-us-board-separate',visible);
+      target.classList.remove('industry-sector-us-board-separate');
       for(const side of target.querySelectorAll('[data-us-rank-side]'))side.hidden=!visible;
-      strip.querySelectorAll('[data-us-board-placeholder]').forEach(tile=>tile.remove());
+      if(embedded){
+        for(const [id,label] of [['eth','이더리움'],['xrp','리플']]){
+          if(strip.querySelector('[data-us-board-placeholder="'+id+'"]'))continue;
+          const tile=node('div','us-board-market-placeholder');
+          tile.dataset.usBoardPlaceholder=id;tile.title=label+' 시세 미연결';
+          tile.setAttribute('aria-label',label+' 시세 미연결');
+          tile.append(node('span','us-board-placeholder-value','X'));
+          strip.append(tile);
+        }
+        paintUsMarketStrip(strip);
+      }else strip.querySelectorAll('[data-us-board-placeholder]').forEach(tile=>tile.remove());
       if(visible){paintUsRankings(target);startUsRankings(target);}
     }
     if(!visible)stopUsRankings();
-    window.GaemiGTPWidgetDock?.setIndustryMarketStrip?.(null);
+    window.GaemiGTPWidgetDock?.setIndustryMarketStrip?.(visible?strip:null);
   }
   // The center's optional news-frequency view reuses the same 24h ranker
   // and normalized news snapshot as the home page. No new provider or quote poll.
