@@ -573,7 +573,11 @@
 .industry-sector-option {width:100%;min-height:33px;text-align:left;padding:0 10px;border:0;background:transparent;color:var(--gtp-text,#ddd);cursor:pointer;font-size:14px}
 .industry-sector-option:hover,.industry-sector-option:focus-visible,.industry-sector-option[aria-pressed="true"] {background:var(--gtp-hover,#30323a)}
 .industry-sector-option[aria-pressed="true"]::after {content:"✓";float:right}
-.industry-sector-domestic > #marketIndustryMap {visibility:hidden;pointer-events:none}
+/* Domestic board owns its size, even when the unused US map has never loaded. */
+[data-industry-widget-target].industry-sector-domestic:not(.industry-sector-folded) {
+  height:calc(32px + var(--industry-kr-board-height, max(340px,65vh)));
+}
+.industry-sector-domestic > #marketIndustryMap {display:none!important;pointer-events:none}
 .kr-sector-panel {position:absolute;inset:32px 0 0;display:flex;flex-direction:column;min-height:0;background:var(--gtp-bg,#111214);z-index:2;padding:2px}
 .kr-sector-status[hidden] {display:none!important}
 .kr-sector-status {min-height:20px;font-size:12px;text-align:right;color:var(--gtp-muted,#9ba2ad);padding:0 4px}

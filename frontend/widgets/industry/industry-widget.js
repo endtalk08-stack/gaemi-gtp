@@ -18,6 +18,8 @@
     button.setAttribute('aria-label', '업종맵 높이 조절: 위아래 화살표, Home 키로 자동 맞춤');
     let drag = null;
     const setHeight = height => window.GaemiGTPMarketSidebar?.setBroadcastIndustryHeight?.(height);
+    const boardHeight = () => (target.classList.contains('industry-sector-domestic') ?
+      target.querySelector('.kr-sector-panel') : map)?.getBoundingClientRect().height || 0;
     const clear = () => { drag = null; button.style.removeProperty('--industry-height-delta'); };
     // The combined US board has one market row for every two map rows.
     // Convert the user's visible outer-height drag to the map's stored height.
@@ -25,7 +27,7 @@
       !target.classList.contains('industry-sector-us-board-separate') ? 2 / 3 : 1;
     button.addEventListener('pointerdown', event => {
       if (event.button !== 0) return;
-      drag = { id: event.pointerId, y: event.clientY, height: map.getBoundingClientRect().height, scale: heightScale() };
+      drag = { id: event.pointerId, y: event.clientY, height: boardHeight(), scale: heightScale() };
       try { button.setPointerCapture?.(event.pointerId); } catch (_) {}
     });
     button.addEventListener('pointermove', event => {
@@ -45,7 +47,7 @@
     button.addEventListener('keydown', event => {
       if (event.key === 'Home') setHeight(null);
       else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-        setHeight(map.getBoundingClientRect().height + (event.key === 'ArrowDown' ? 24 : -24) * heightScale());
+        setHeight(boardHeight() + (event.key === 'ArrowDown' ? 24 : -24) * heightScale());
       } else return;
       event.preventDefault();
     });
@@ -187,8 +189,10 @@
     const current = generation;
     let lastFull=0;
     const load = async () => {
-      if (market !== 'kr' || current !== generation || controller || document.hidden ||
-          !target.isConnected || !target.getClientRects().length) return;
+      if (market !== 'kr' || current !== generation || controller || !target.isConnected) return;
+      // A saved KR selection must bootstrap even while the dock is still hidden
+      // during a cold reload. Visibility only gates subsequent refreshes.
+      if (lastFull!==0 && (document.hidden || !target.getClientRects().length)) return;
       const dashboard=window.GaemiGTPKrBroadcastDashboard, grid=panel.querySelector('[data-kr-sector-grid]');
       const full=lastFull===0 || Date.now()-lastFull>=60000;
       // Keep the old full board/market feeds on their existing schedule.
@@ -196,6 +200,8 @@
       if(full)void dashboard?.prefetch?.(grid);
       controller = new AbortController();
       const ours = controller;
+      // A stalled initial response must not hold the single-request guard forever.
+      const timeout=setTimeout(()=>ours.abort(),12000);
       try {
         const response = await fetch('/market/us-industries?view=kr-etf-ranks', { cache:'no-store', signal:ours.signal });
         if (!response.ok) throw new Error('kr_sector_unavailable');
@@ -208,9 +214,9 @@
         }
       } catch (_) {
         if (!ours.signal.aborted && current === generation && target.isConnected && full) paintKr(panel,cached,true);
-      } finally { if (controller === ours) controller=null; }
+      } finally { clearTimeout(timeout); if (controller === ours) controller=null; }
     };
-    paintKr(panel,cached); if(target.getClientRects().length) void load(); else setTimeout(load,500); timer=setInterval(load,5000);
+    paintKr(panel,cached); void load(); timer=setInterval(load,5000);
   }
   // Market strip belongs only to the central US broadcast heatmap.
   // The adapter-owned quote DOM stays intact; heat colours follow the

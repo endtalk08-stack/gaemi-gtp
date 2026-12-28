@@ -236,6 +236,10 @@
       const industryOnLeft = window.GaemiGTPWidgetDock?.isActive?.('industry') === true
         && window.GaemiGTPWidgetDock?.getPlacement?.('industry') === 'left';
       if (industrySlot) industrySlot.hidden = !mapInLeftSlot || !industryOnLeft;
+      if(industryMapElement?.parentElement?.classList.contains('industry-sector-domestic')){
+        syncDomesticIndustryHeight(industryMapElement);
+        bindIndustryTreemapResize(industryMapElement);
+      }
     };
     // The ranking reads only while the 거래대금 widget is on screen and open.
     const rankingVisible = () => document.visibilityState === 'visible'
@@ -636,7 +640,7 @@
       const dockBody = list.closest?.('#centralWidgetDockBody');
       const sidebarsOpen = ['left-home-open', 'left-market-open', 'left-context-open', 'left-plugin-open', 'right-panel-open']
         .some(name => document.body?.classList.contains(name));
-      return Boolean(window.innerWidth >= 1024 && industryTreemapHasData &&
+      return Boolean(window.innerWidth >= 1024 && (industryTreemapHasData || list.parentElement?.classList?.contains('industry-sector-domestic')) &&
         !list.parentElement?.classList?.contains('industry-sector-folded') &&
         pane?.classList?.contains('is-news-view') &&
         dockBody?.children?.length === 1 && dockBody.children[0].dataset?.centralWidgetId === 'industry' &&
@@ -649,7 +653,8 @@
       // Never take over the workspace. F11 remains a browser-controlled
       // choice; keep the normal header, dock, and sidebar controls available.
       main?.classList?.toggle('gaemi-industry-fullscreen', false);
-      const width = Math.round(list.clientWidth || 0);
+      const domestic=list.parentElement?.classList?.contains('industry-sector-domestic');
+      const width = Math.round((domestic?list.parentElement.clientWidth:list.clientWidth) || 0);
       // In the optional broadcast board the market strip and the two map
       // halves share the same exact row size as the three side groups.
       if(pane && width>0 && list.parentElement?.classList?.contains('industry-sector-us-board')){
@@ -666,7 +671,6 @@
         return {width,height:row*2};
       }
       const compactBroadcast=window.GaemiGTPPageMode==='broadcast' && width>0 && width<TREEMAP_MIN_WIDTH;
-      const domestic=list.parentElement?.classList?.contains('industry-sector-domestic');
       const normalHeight = compactBroadcast ? Math.max(domestic?540:340,Math.round(width*TREEMAP_ASPECT)) : Math.round(width * TREEMAP_ASPECT);
       const viewport = Math.min(window.innerHeight || 0, window.visualViewport?.height || Infinity);
       const leftRecording=window.innerWidth>=1024 && document.body?.classList.contains('left-home-maximized') &&
@@ -677,7 +681,7 @@
           return {width,height:Math.max(180,Math.floor(viewport-top)-12)};
       }
       const paneBox = pane?.getBoundingClientRect?.();
-      const top = list.getBoundingClientRect?.().top;
+      const top = domestic ? list.parentElement.getBoundingClientRect?.().top + 32 : list.getBoundingClientRect?.().top;
       const hasBounds = viewport > 0 && Number.isFinite(top) && Number.isFinite(paneBox?.bottom);
       const available = hasBounds
         ? Math.floor(Math.min(viewport, paneBox.bottom) - Math.max(top, paneBox.top || 0)) : 0;
@@ -708,6 +712,14 @@
         Array.from(dock.children).some(card => card.classList?.contains('central-widget-card--kospi'));
       return { width, height: marketCardsAbove ? roomForMap : Math.min(normalHeight, roomForMap) };
     };
+    function syncDomesticIndustryHeight(list){
+      const host=list.parentElement;
+      if(!host?.classList.contains('industry-sector-domestic') || host.classList.contains('industry-sector-folded'))return;
+      const size=industryTreemapSize(list);
+      if(!size.width || size.height<180)return;
+      const value=size.height+'px';
+      if(host.style.getPropertyValue('--industry-kr-board-height')!==value)host.style.setProperty('--industry-kr-board-height',value);
+    }
     const treemapSizeKey = ({width, height}) => width + 'x' + height;
     const bindIndustryTreemapResize = (list) => {
       if (industryTreemapResizeObserver) return;
@@ -717,6 +729,10 @@
         scheduled = true;
         const run = () => {
           scheduled = false;
+          if(list.parentElement?.classList.contains('industry-sector-domestic')){
+            syncDomesticIndustryHeight(list);
+            return;
+          }
           const size = industryTreemapSize(list);
           if (!size.width || treemapSizeKey(size) === industryTreemapSizeKey) return;
           if (industryMapData) renderIndustryMap(industryMapData);
@@ -726,6 +742,7 @@
       };
       industryTreemapResizeObserver = window.ResizeObserver ? new window.ResizeObserver(resize) : {};
       industryTreemapResizeObserver.observe?.(list);
+      if(list.parentElement?.classList?.contains('industry-sector-domestic'))industryTreemapResizeObserver.observe?.(list.parentElement);
       const pane = document.getElementById('mainContent');
       if (pane) industryTreemapResizeObserver.observe?.(pane);
       window.addEventListener('resize', resize);
@@ -1805,7 +1822,8 @@
         const height = industryTreemapSize(industryMapElement).height;
         industryMapElement.style.setProperty('--industry-domestic-height', height + 'px');
       } else industryMapElement.style.removeProperty('--industry-domestic-height');
-      if (industryMapData) renderIndustryMap(industryMapData);
+      if (industryMapElement.parentElement?.classList.contains('industry-sector-domestic'))syncDomesticIndustryHeight(industryMapElement);
+      else if (industryMapData) renderIndustryMap(industryMapData);
       return true;
     };
     window.GaemiGTPMarketSidebar.selectTab = selectTab;
