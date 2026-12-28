@@ -962,6 +962,7 @@
           });
           stockTile.title = sourceName + (stock.hideChange ? '' : ' ' + formatChange(pct));
           stockTile.dataset.industrySymbol = industrySymbol(stock.symbol);
+          if(broadcastBoard) stockTile.dataset.industryLivePct=Number.isFinite(pct)?String(pct):'';
           const name = document.createElement('span');
           name.className = 'industry-map-stock-name';
           name.textContent = displayName;
@@ -988,7 +989,7 @@
               symbol: stock.symbol,
               rank: stock.rank,
               industry: sector.name,
-              change_pct: pct,
+              change_pct: broadcastBoard?(stockTile.dataset.industryLivePct===''?null:Number(stockTile.dataset.industryLivePct)):pct,
               currency: 'USD',
               source: 'kiwoom'
             });
@@ -1146,9 +1147,36 @@
         });
         return true;
       };
+      // A live quote changes labels and signed color only, never the geometry or animation phase.
+      // Repack only when the viewport or eligible stock roster really changes.
+      const boardRoster=displayRows.flatMap(row=>row.stocks.filter(capOf).map(stock=>({
+        key:row.sector.key+'|'+industrySymbol(stock.symbol),stock
+      })));
+      const boardGeometryKey=treemapSizeKey(size)+'|'+boardRoster.map(x=>x.key).sort().join(',');
+      const existing=[...list.querySelectorAll('.industry-map-stock[data-industry-symbol]')];
+      if(broadcastBoard&&list.classList.contains('industry-map-treemap')&&
+        list.dataset.usBoardGeometryKey===boardGeometryKey&&existing.length===boardRoster.length){
+        const quotes=new Map(boardRoster.map(x=>[x.key,x.stock]));
+        if(existing.every(tile=>quotes.has(tile.parentElement?.parentElement?.dataset.industrySectorKey+'|'+tile.dataset.industrySymbol))){
+          for(const tile of existing){
+            const stock=quotes.get(tile.parentElement.parentElement.dataset.industrySectorKey+'|'+tile.dataset.industrySymbol);
+            const pct=stockPctFor(stock),rate=tile.querySelector('.industry-map-stock-change');
+            if(!Number.isFinite(pct))continue; // keep last verified quote during a transient missing frame
+            tile.dataset.industryLivePct=String(pct);
+            if(rate)rate.textContent=formatChange(pct);
+            const title=String(stock.source_name||stock.name||tile.dataset.industrySymbol)+' '+formatChange(pct);
+            tile.title=title;tile.setAttribute('aria-label',title);
+            tile.classList.remove('is-up','is-down','is-flat','heat-low','heat-mid','heat-high','flash-up','flash-down','flash-flat');
+            tile.classList.add(...mapTileColor(pct).tone.split(' '));
+            if(rate&&!tile.classList.contains('industry-map-stock-rate-only')&&!tile.classList.contains('industry-map-stock-no-text'))tile.classList.add('us-board-paired-float');
+          }
+          return;
+        }
+      }
+      delete list.dataset.usBoardGeometryKey;
       industryTreemapSizeKey = treemapSizeKey(size);
       bindIndustryTreemapResize(list);
-      if (renderTreemap()) {list.replaceChildren(...nextRows);return;}
+      if (renderTreemap()) {list.replaceChildren(...nextRows);if(broadcastBoard)list.dataset.usBoardGeometryKey=boardGeometryKey;return;}
       list.classList?.remove?.('industry-map-treemap','industry-map-compact-treemap');
       list.style?.removeProperty?.('height');
       displayRows.forEach(({ sector, stocks: ranked }, index) => {

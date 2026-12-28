@@ -2633,7 +2633,7 @@ test('domestic market feeds paint independently and retain verified values acros
 test('US broadcast industry reuses eight market widgets, futures quotes/news, without changing the independent QQQ ETF', async () => {
   const dom=new JSDOM('<aside id="leftMarketSidebar"><div id="marketIndustryWidgetSlot"><div id="marketIndustryMap"><div id="original-us">기존 종목</div></div></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
   const w=dom.window,d=w.document;w.GaemiGTPPageMode='broadcast';d.documentElement.setAttribute('data-broadcast-market-layout','');
-  w.setInterval=()=>0;w.HTMLElement.prototype.getClientRects=()=>[{}];w.GaemiGTPMarketSidebar={syncIndustryLayout(){}};
+  let usSideTick;const usSideAnimations=[];w.setInterval=(fn,ms)=>{if(ms===5000)usSideTick=fn;return 0;};w.HTMLElement.prototype.animate=function(frames,options){usSideAnimations.push({target:this,frames,options})};w.HTMLElement.prototype.getClientRects=()=>[{}];w.GaemiGTPMarketSidebar={syncIndustryLayout(){}};
   const active=['qqq','btc-usd','wti','industry'];
   w.localStorage.setItem('gaemiGTP_broadcast_sector_market_v1','us-board');
   w.localStorage.setItem('gaemiGTP_us_board_market_layout_v1','separate');
@@ -2683,6 +2683,11 @@ test('US broadcast industry reuses eight market widgets, futures quotes/news, wi
   assert.deepEqual([...right.querySelectorAll('header')].map(x=>x.style.backgroundColor),['rgb(141, 77, 85)','rgb(129, 73, 81)','rgb(99, 64, 71)']);
   assert.deepEqual([...right.querySelectorAll('.us-board-rank-group:first-child .us-board-rank-rate')].map(x=>x.textContent),['-1.00%','+1.00%','+2.00%']);
   assert.ok(!left.textContent.includes('누락'));
+  assert.ok(usSideTick,'US side roll timer installed');usSideTick();
+  assert.equal(usSideAnimations.length,14,'seven labels in one rank group per side');
+  assert.ok(usSideAnimations.every(x=>x.target.closest('.us-board-rank-group')===x.target.closest('[data-us-rank-side]').firstElementChild&&!x.target.classList.contains('us-board-rank-stock')));
+  usSideAnimations.length=0;usSideTick();assert.equal(usSideAnimations.length,14);
+  assert.ok(usSideAnimations.every(x=>x.target.closest('.us-board-rank-group')===x.target.closest('[data-us-rank-side]').children[1]));
   assert.ok(left.querySelector('header').title.includes('대표 ETF 22개'));
   d.querySelector('[data-sector-market="us"]').click();await tick();
   assert.equal(strip.hidden,true);assert.equal(left.hidden,true);assert.equal(etf.parentElement,grid);assert.equal(qqq.isConnected,false);
@@ -2850,4 +2855,11 @@ test('US broadcast paired float is scoped to the central stock labels',()=>{
   assert.ok(css.includes('.industry-sector-us-board #marketIndustryMap .us-board-paired-float>:is(.industry-map-stock-name,.industry-map-stock-change)'));
   assert.ok(js.includes("if(board&&label.mode==='full'&&!tile.classList.contains('industry-map-stock-rate-only')&&Number.isFinite(stockPctFor(cell.item.stock)))"));
   assert.ok(js.includes("tile.style.setProperty('--us-board-float-low',h<70?'-1.5px':'-3px')"));
+});
+
+test('US broadcast live board keeps geometry and does not replace its stock tiles on quote changes',()=>{
+ const js=readFileSync('frontend/shell/left-market-sidebar/market-sidebar.js','utf8');
+ assert.ok(js.includes('list.dataset.usBoardGeometryKey===boardGeometryKey&&existing.length===boardRoster.length'));
+ assert.ok(js.includes('if(rate)rate.textContent=formatChange(pct)'));
+ assert.ok(js.includes('if(broadcastBoard)list.dataset.usBoardGeometryKey=boardGeometryKey'));
 });

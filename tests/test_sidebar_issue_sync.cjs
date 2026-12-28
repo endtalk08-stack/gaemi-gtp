@@ -1593,12 +1593,14 @@ test('US broadcast center sector headings reserve domestic proportions and show 
     assert.equal(row.children[0].dataset.industryQuoteMode, 'label-only');
   }
   const before=app.calls.length;
+  const beforeTiles=treemapTiles(app).map(t=>({tile:t,box:[t.style.left,t.style.top,t.style.width,t.style.height]}));
   app.industryQuotes([{symbol:'SOXX',price:141,change_pct:-.96,received_at_ms:1_000_000,stale:false},
     {symbol:'PANW.O',price:100,change_pct:9.01,received_at_ms:1_000_000,stale:false}]);
   const semiAfter=treemapBlocks(app).find(r=>r.dataset.industrySectorKey==='theme_semiconductors');
   assert.equal(semiAfter.children[0].querySelector('.industry-map-sector-change'), null);
   const stock=treemapTiles(app).find(s=>s.dataset.industrySymbol==='PANW');
   assert.equal(stock.querySelector('.industry-map-stock-change').textContent,'+9.01%');
+  assert.ok(beforeTiles.every(({tile,box},i)=>treemapTiles(app)[i]===tile&&JSON.stringify([tile.style.left,tile.style.top,tile.style.width,tile.style.height])===JSON.stringify(box)),'live quotes preserve DOM and geometry');
   assert.ok(!app.calls.slice(before).some(call=>call.url.startsWith('/market/us-industry-etf-quotes')));
 });
 
