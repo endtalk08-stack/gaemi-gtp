@@ -2947,6 +2947,15 @@ test('optional rising-sector widget uses the existing ETF snapshot, keeps positi
   roll.fn();assert.equal(card.querySelector('.gswr-name').textContent,'헬스케어');
   assert.equal(requests.filter(u=>String(u).includes('etf-ranks')).length,0);
   assert.equal(dock.isActive('trading-value'),true);
+  card.querySelector('[data-gswr-menu-toggle]').click();
+  assert.equal(card.querySelector('[data-gswr-menu]').hidden,false);
+  card.querySelector('[data-gswr-market="kr"]').click();
+  assert.equal(card.querySelector('[data-gswr-menu]').hidden,true);
+  card.querySelector('[data-gswr-fold]').click();
+  assert.equal(card.querySelector('[data-gswr-content]').hidden,true);
+  roll.fn();assert.equal(card.querySelector('.gswr-name').textContent,'헬스케어');
+  card.querySelector('[data-gswr-fold]').click();
+  assert.equal(card.querySelector('[data-gswr-content]').hidden,false);
   dock.remove('rising-sector');
   assert.equal(card.isConnected,false);assert.equal(w.document.querySelector('[data-central-widget-id="trading-value"]'),turnover);
   assert.equal([...timers.values()].filter(x=>x.delay===10000).length,0);
