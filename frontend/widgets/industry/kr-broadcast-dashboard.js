@@ -69,7 +69,7 @@
         const t=tile(label,quotes[id]?.change_pct,split,id),rate=t.querySelector('.krbd-rate');
         rate.classList.toggle('krbd-rate-float',finite(quotes[id]?.change_pct));
         const phase=[...id].reduce((a,ch)=>a+ch.charCodeAt(0),0)%12;
-        rate.style.setProperty('--krbd-float-delay',(-phase*.3)+'s');
+        t.style.setProperty('--krbd-float-delay',(-phase*.3)+'s');
         grid.append(t);
       }
       g.append(h,grid);row.append(g);
