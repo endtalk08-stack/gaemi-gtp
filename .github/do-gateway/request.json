@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/verify_kr_center_extended_20261228.py","request_id":"krcentercompare0934","timeout":90}
