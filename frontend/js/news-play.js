@@ -73,11 +73,50 @@
     });
   }
   const caption = () => window.GaemiGTPNewsWidget;
+  // Home-only display of the article's saved taxonomy. No classification or data request.
+  function clearHomeTaxonomy() {
+    if(window.GaemiGTPPageMode!=='news')return;
+    const node=document.querySelector('[data-home-play-taxonomy]');
+    if(node){node.hidden=true;node.querySelectorAll('span[data-home-play-tag]').forEach(tag=>tag.textContent='');}
+  }
+  function showHomeTaxonomy(item) {
+    if(window.GaemiGTPPageMode!=='news')return;
+    const host=document.querySelector('#mainHeroView .gaemi-home-search');
+    if(!host)return;
+    const firstLabel=values=>Array.isArray(values)?(values.find(v=>typeof v==='string'&&v.trim())||'').trim():'';
+    const sector=firstLabel(item?.related_sectors),theme=firstLabel(item?.related_themes);
+    if(!sector&&!theme){clearHomeTaxonomy();return;}
+    let node=host.querySelector('[data-home-play-taxonomy]');
+    if(!node){
+      node=document.createElement('div');
+      node.className='fm-home-play-taxonomy';
+      node.setAttribute('data-home-play-taxonomy','');
+      node.setAttribute('role','group');
+      node.setAttribute('aria-label','재생 중인 기사 분류');
+      for(const kind of ['sector','theme']){
+        const side=document.createElement('div');
+        side.className='fm-home-play-taxonomy-side fm-home-play-taxonomy-side--'+kind;
+        const tag=document.createElement('span');
+        tag.setAttribute('data-home-play-tag',kind);
+        side.append(tag);
+        node.append(side);
+      }
+      host.append(node);
+    }
+    for(const [kind,label] of [['sector',sector],['theme',theme]]){
+      const tag=node.querySelector('[data-home-play-tag="'+kind+'"]');
+      tag.textContent=label;
+      tag.style.setProperty('--fm-tag-units',String(Math.max(4,Array.from(label).length)));
+    }
+    node.hidden=false;
+  }
   function showCaption(item, home) {
     try { caption()?.showChatCaption?.(item, home); } catch (_) { /* the caption is extra; reading goes on */ }
+    try { if(home)showHomeTaxonomy(item);else clearHomeTaxonomy(); } catch (_) { /* reading goes on */ }
   }
   function hideCaption() {
     try { caption()?.hideChatCaption?.(); } catch (_) { /* no-op */ }
+    try { clearHomeTaxonomy(); } catch (_) { /* no-op */ }
   }
   function clearMark() {
     document.querySelectorAll('[' + READING_ATTR + ']').forEach(node => node.removeAttribute(READING_ATTR));
