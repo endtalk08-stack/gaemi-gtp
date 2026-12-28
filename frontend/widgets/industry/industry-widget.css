@@ -1178,3 +1178,11 @@
 @media(prefers-reduced-motion:reduce) {
   .krbd-stock-grid .krbd-rate-float { animation: none; }
 }
+
+/* Comparison-only controls: never merge this preview to production. */
+.krbd-motion-compare-control{position:fixed;top:7px;left:56px;z-index:9999;display:flex;gap:5px;background:#18191c;border-radius:4px;padding:3px;border:1px solid #45464b}
+.krbd-motion-compare-button{color:#dedfe1;background:#2c2d31;border:0;border-radius:3px;padding:6px 10px;font:600 13px sans-serif;cursor:pointer}
+.krbd-motion-compare-button[aria-pressed=true]{background:#56585e;color:#fff}
+[data-motion-compare="names"] .krbd-stock-grid .krbd-rate-float,[data-motion-compare="positive"] .krbd-stock-grid [data-motion-positive="false"] .krbd-rate-float{animation:none}
+[data-motion-compare="names"] .krbd-stock-grid .krbd-name{animation:krbd-center-rate-float 3.6s ease-in-out infinite;animation-delay:var(--krbd-float-delay,0s)}
+@media(prefers-reduced-motion:reduce){[data-motion-compare="names"] .krbd-stock-grid .krbd-name{animation:none}}
