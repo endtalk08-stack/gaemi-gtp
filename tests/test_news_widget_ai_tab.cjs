@@ -2610,5 +2610,6 @@ test('broadcast move badge uses saved market direction and stock classification 
     {label:'속보',move:false,breaking:false}
   ]);
   root.querySelector('[data-gnw-broadcast]').click();
+  await new Promise(r=>setTimeout(r,30));
   assert.equal(doc.querySelector('[data-gnw-onair-caption]').classList.contains('is-visible'),false);
 });
