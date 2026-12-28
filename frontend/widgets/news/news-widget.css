@@ -363,8 +363,8 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 @media(min-width:641px) and (min-height:541px) {
   .gnw-onair-taxonomy {
     position:fixed; left:50%; bottom:calc(var(--gnw-onair-above-caption,11.2vw) + 24vh);
-    width:min(54vh,82vw,680px); transform:translate(-50%,50%); z-index:10001;
-    grid-template-columns:minmax(0,1fr) 15vh minmax(0,1fr);
+    width:min(82vw,1200px); transform:translate(-50%,50%); z-index:10001;
+    grid-template-columns:minmax(0,1fr) 18vh minmax(0,1fr);
     align-items:center; pointer-events:none; text-align:center;
   }
   body:has(.gnw-onair-talker.is-visible) .gnw-onair-taxonomy:not([hidden]),
@@ -372,19 +372,18 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
   body:has(.gnw-onair-breaking-character.is-visible) .gnw-onair-taxonomy:not([hidden]) {display:grid}
   body:has(.gnw-onair-character.is-visible) .gnw-onair-taxonomy {
     bottom:calc(var(--gnw-onair-above-caption,11.2vw) + 29vh);
-    grid-template-columns:minmax(0,1fr) 32vh minmax(0,1fr);
+    grid-template-columns:minmax(0,1fr) 34vh minmax(0,1fr);
   }
   body:has(.gnw-onair-breaking-character.is-visible) .gnw-onair-taxonomy {
-    bottom:calc(var(--gnw-onair-above-caption,11.2vw) + 37vh);
-    transform:translate(-50%,0);
-    grid-template-columns:minmax(0,1fr) 2vh minmax(0,1fr);
+    bottom:calc(var(--gnw-onair-above-caption,11.2vw) + 27vh);
+    grid-template-columns:minmax(0,1fr) min(57vh,46vw) minmax(0,1fr);
   }
   .gnw-onair-taxonomy-side {
-    container-type:inline-size; min-width:0; padding:0 6px;
+    container-type:inline-size; min-width:0; padding:0 12px;
     display:grid; grid-template-columns:repeat(var(--gnw-tag-columns,1),minmax(0,1fr)); gap:clamp(2px,.5vh,5px);
   }
-  .gnw-onair-taxonomy-side--sector {grid-column:1;color:#6cc5a0}
-  .gnw-onair-taxonomy-side--theme {grid-column:3;color:#80a9ef}
+  .gnw-onair-taxonomy-side--sector {grid-column:1;color:#6cc5a0;text-align:right}
+  .gnw-onair-taxonomy-side--theme {grid-column:3;color:#80a9ef;text-align:left}
   .gnw-onair-taxonomy-side span {
     display:block; font-size:clamp(20px,3.5vw,64px);
     font-size:clamp(14px,min(3.5vw,7vh,calc(95cqw / var(--gnw-tag-columns,1) / var(--gnw-tag-units,4)),calc(23vh / var(--gnw-tag-rows,1))),64px);
