@@ -2033,14 +2033,16 @@ test('news page (/) first screen has no hashtags: the #sector chips, the #전체
   assert.match(html, /news-feed\.css\?v=20261221-latest-gap-v1/);
 });
 
-test('news page (/) heading reads only "어떤 뉴스를 듣고 싶으세요?" (FM NEWS moved to the top); /broadcast keeps its heading', () => {
+test('news home uses only its current topic heading; /broadcast keeps its original heading', () => {
   for (const [url, news] of [['https://example.test/', true], ['https://example.test/broadcast', false]]) {
     const dom = new JSDOM(readFileSync('frontend/index.html', 'utf8'), { url, runScripts: 'outside-only' });
     const w = dom.window;
     w.eval(readFileSync('frontend/widgets/catalog/catalog.js', 'utf8'));
     w.eval(readFileSync('frontend/shell/center-chat/news-feed.js', 'utf8'));
+    w.eval(readFileSync('frontend/shell/center-chat/home-topics.js', 'utf8'));
     const heading = w.document.querySelector('#mainHeroView .gaemi-home-heading');
-    assert.equal(heading.textContent, news ? '어떤 뉴스를 듣고 싶으세요?' : '시장이 움직인 순간');
+    assert.equal(heading.textContent, news ? '어떤 섹터를 듣고 싶으세요?' : '시장이 움직인 순간');
+    assert.equal(w.document.querySelectorAll('.fm-home-typography').length,news ? 1 : 0);
     assert.equal(heading.querySelector('.gaemi-home-kicker'), null);
     dom.window.close();
   }

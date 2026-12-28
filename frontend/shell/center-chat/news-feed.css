@@ -431,7 +431,7 @@
 .gaemi-news-page #mainHeroView .fm-home-topics[hidden] {display:none!important}
 .gaemi-news-page #mainHeroView .fm-home-topic {
   display:flex; align-items:baseline; justify-content:center; gap:.12em; min-width:0; max-width:100%;
-  border:0; background:transparent; padding:2px 4px; cursor:pointer; font:inherit; color:var(--topic-color);
+  border:0; background:transparent; padding:2px 4px; cursor:pointer; font:inherit; color:var(--topic-color); overflow:hidden;
   font-size:clamp(34px,min(5vw,8vh),100px); font-weight:800; line-height:1.12; letter-spacing:-.065em;
   animation:gaemiHomeTopicFloat 6.4s ease-in-out infinite; animation-delay:var(--topic-delay,0s);
 }

@@ -5,7 +5,7 @@
   if(window.GaemiGTPPageMode!=='news')return;
   const hero=document.getElementById('mainHeroView');
   const heading=hero?.querySelector('.gaemi-home-heading');
-  if(!heading)return;
+  if(!heading||hero.querySelector('.fm-home-typography'))return;
   const panel=document.createElement('div');
   panel.className='fm-home-typography is-loading';
   const area=document.createElement('div');
@@ -65,7 +65,8 @@
     panel.classList.remove('is-rolling-out');
     const available=kinds.filter(kind=>ranked[kind].length);
     if(!available.length){
-      panel.classList.remove('is-active');
+      // Keep even the empty state in the current layout; never reveal the old hero position.
+      panel.classList.add('is-active');
       area.hidden=true;
       area.replaceChildren();
       heading.textContent=fallbackHeading;

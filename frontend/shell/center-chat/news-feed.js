@@ -59,10 +59,7 @@
     }
     // 검색창 아래 바로가기 중 뉴스·실시간·프로젝트는 뺀다(민재 2026-12-19). 플러그인·관심종목은 그대로.
     // 뉴스는 상단 News 탭이 같은 화면을 연다.
-    // 검색창 위 제목: "어떤 뉴스를 듣고 싶으세요?" 한 줄. FM NEWS는 가운데 위 탭 자리로 올라갔다(민재 2026-12-19).
-    document.querySelectorAll('#mainHeroView .gaemi-home-heading').forEach(function (heading) {
-      heading.textContent = '어떤 뉴스를 듣고 싶으세요?';
-    });
+    // The single home-topics renderer owns the news-home heading.
     // News-site composer hint only; search behavior remains unchanged.
     for (const id of ['heroStockInput', 'bottomStockInput']) {
       const input = document.getElementById(id);

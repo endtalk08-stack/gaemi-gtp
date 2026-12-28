@@ -178,6 +178,9 @@ test('home topics cycle three ranked entries per kind without extra data request
   w.GaemiGTPNewsWidget={relatedStockName:x=>({SPCX:'스페이스X',UBER:'우버',AAPL:'애플'})[x]||''};
   w.GaemiGTPApp={requestStock:(name,selection)=>clicks.push({name,selection})};
   w.eval(readFileSync('frontend/shell/center-chat/home-topics.js','utf8'));
+  w.eval(readFileSync('frontend/shell/center-chat/home-topics.js','utf8'));
+  assert.equal(d.querySelectorAll('.fm-home-typography').length,1);
+  assert.equal(d.querySelectorAll('.gaemi-home-heading').length,1);
   const words=()=>[...d.querySelectorAll('.fm-home-topic-word')].map(x=>x.textContent);
   const heading=()=>d.querySelector('.gaemi-home-heading').textContent;
   assert.deepEqual(words(),['반도체','자동차·모빌리티','전자부품']);

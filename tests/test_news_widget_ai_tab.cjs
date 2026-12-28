@@ -2556,14 +2556,14 @@ test('broadcast actual audio shows sector left and theme right beside the on-air
   const now=Date.now();
   w.GaemiGTPUsNewsAi.newsItems=()=>[];
   w.GaemiGTPUsMacroNews.newsItems=()=>[
-    {id:'wire:taxonomy-copper',source:'FinancialJuice',category:'속보',title:'구리 공급 부족',keyword:'구리 공급 부족',related_sectors:['철강·금속·광물'],related_themes:['구리'],published_at:new Date(now).toISOString()},
+    {id:'wire:taxonomy-copper',source:'FinancialJuice',category:'속보',title:'희토류 수혜',keyword:'희토류 수혜 기대 상승',related_sectors:['전력·전기설비'],related_themes:['전력 케이블','전력망·스마트그리드','희토류'],published_at:new Date(now).toISOString()},
     {id:'wire:taxonomy-fx',source:'FinancialJuice',category:'속보',title:'환율 변동',keyword:'환율 변동',published_at:new Date(now-1000).toISOString()}
   ];
   root.querySelector('[data-gnw-cat="전체"]').click();
   assert.equal(node(),null,'no classification before actual voice');
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(r=>setTimeout(r,160));
-  assert.deepEqual(frames[0],{talker:true,sector:'철강·금속·광물',theme:'구리',hidden:false});
+  assert.deepEqual(frames[0],{talker:true,sector:'전력·전기설비',theme:'희토류',hidden:false});
   enders[0]();await new Promise(r=>setTimeout(r,100));
   assert.deepEqual(frames[1],{talker:true,sector:'',theme:'',hidden:true});
   root.querySelector('[data-gnw-broadcast]').click();

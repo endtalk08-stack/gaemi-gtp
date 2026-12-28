@@ -996,8 +996,20 @@
   }
   function showBroadcastTaxonomy(item) {
     if (!IS_BROADCAST_PAGE) return;
-    const sector = taxonomyLabels(item, 'related_sectors')[0] || '';
-    const theme = taxonomyLabels(item, 'related_themes')[0] || '';
+    // A stock may have several registered themes. Prefer the actual article's
+    // keyword/title over the arbitrary first company theme (e.g. 희토류).
+    const normalize = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g,'');
+    const choose = field => {
+      const labels = taxonomyLabels(item, field);
+      for (const value of [item.keyword, ...(Array.isArray(item.issues) ? item.issues : []), item.title]) {
+        const text = normalize(value);
+        const hits = labels.filter(label => normalize(label) && text.includes(normalize(label)));
+        if (hits.length) return hits.sort((a,b)=>Array.from(b).length-Array.from(a).length)[0];
+      }
+      return labels[0] || '';
+    };
+    const sector = choose('related_sectors');
+    const theme = choose('related_themes');
     if (!sector && !theme) { hideBroadcastTaxonomy(); return; }
     let node = document.querySelector('[data-gnw-onair-taxonomy]');
     if (!node) {
