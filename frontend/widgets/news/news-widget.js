@@ -996,21 +996,10 @@
   }
   function showBroadcastTaxonomy(item) {
     if (!IS_BROADCAST_PAGE) return;
-    // A stock may have several registered themes. Prefer the actual article's
-    // keyword/title over the arbitrary first company theme (e.g. 희토류).
-    const normalize = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g,'');
-    const choose = field => {
-      const labels = taxonomyLabels(item, field);
-      for (const value of [item.keyword, ...(Array.isArray(item.issues) ? item.issues : []), item.title]) {
-        const text = normalize(value);
-        const hits = labels.filter(label => normalize(label) && text.includes(normalize(label)));
-        if (hits.length) return hits.sort((a,b)=>Array.from(b).length-Array.from(a).length)[0];
-      }
-      return labels[0] || '';
-    };
-    const sector = choose('related_sectors');
-    const theme = choose('related_themes');
-    if (!sector && !theme) { hideBroadcastTaxonomy(); return; }
+    // Use every saved sector/theme exactly as registered. No ranking or guessing.
+    const sectors = taxonomyLabels(item, 'related_sectors');
+    const themes = taxonomyLabels(item, 'related_themes');
+    if (!sectors.length && !themes.length) { hideBroadcastTaxonomy(); return; }
     let node = document.querySelector('[data-gnw-onair-taxonomy]');
     if (!node) {
       node = document.createElement('div');
@@ -1020,17 +1009,25 @@
       for (const kind of ['sector','theme']) {
         const side = document.createElement('div');
         side.className = 'gnw-onair-taxonomy-side gnw-onair-taxonomy-side--' + kind;
-        const tag = document.createElement('span');
-        tag.setAttribute('data-gnw-onair-tag', kind);
-        side.appendChild(tag);
+        side.setAttribute('data-gnw-onair-side', kind);
         node.appendChild(side);
       }
       document.body.appendChild(node);
     }
-    for (const [kind,label] of [['sector',sector],['theme',theme]]) {
-      const tag = node.querySelector('[data-gnw-onair-tag="' + kind + '"]');
-      tag.textContent = label;
-      tag.style.setProperty('--gnw-tag-units', String(Math.max(3, Array.from(label).length)));
+    for (const [kind,labels] of [['sector',sectors],['theme',themes]]) {
+      const side = node.querySelector('[data-gnw-onair-side="' + kind + '"]');
+      // Fit large lists in additional columns instead of dropping registered labels.
+      const columns = Math.max(1, Math.ceil(labels.length / 6));
+      side.style.setProperty('--gnw-tag-columns', String(columns));
+      side.style.setProperty('--gnw-tag-rows', String(Math.max(1, Math.ceil(labels.length / columns))));
+      side.replaceChildren();
+      for (const label of labels) {
+        const tag = document.createElement('span');
+        tag.setAttribute('data-gnw-onair-tag', kind);
+        tag.textContent = label;
+        tag.style.setProperty('--gnw-tag-units', String(Math.max(3, Array.from(label).length)));
+        side.appendChild(tag);
+      }
     }
     node.hidden = false;
   }

@@ -2546,11 +2546,11 @@ test('broadcast actual audio shows sector left and theme right beside the on-air
     return originalFetch(url,options);
   };
   w.URL.createObjectURL=()=> 'blob:onair-taxonomy';w.URL.revokeObjectURL=()=>{};
-  const label=kind=>doc.querySelector('[data-gnw-onair-tag="'+kind+'"]')?.textContent||'';
+  const labels=kind=>[...doc.querySelectorAll('[data-gnw-onair-tag="'+kind+'"]')].map(x=>x.textContent).filter(Boolean);
   const node=()=>doc.querySelector('[data-gnw-onair-taxonomy]');
   const enders=[],frames=[];
   w.Audio=class{constructor(){this.listeners={};}addEventListener(n,f){this.listeners[n]=f;}play(){
-    frames.push({talker:doc.querySelector('[data-gnw-onair-talker]')?.classList.contains('is-visible'),sector:label('sector'),theme:label('theme'),hidden:node()?.hidden});
+    frames.push({talker:doc.querySelector('[data-gnw-onair-talker]')?.classList.contains('is-visible'),sector:labels('sector'),theme:labels('theme'),hidden:node()?.hidden});
     enders.push(this.listeners.ended);return Promise.resolve();
   }pause(){}};
   const now=Date.now();
@@ -2563,11 +2563,11 @@ test('broadcast actual audio shows sector left and theme right beside the on-air
   assert.equal(node(),null,'no classification before actual voice');
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(r=>setTimeout(r,160));
-  assert.deepEqual(frames[0],{talker:true,sector:'전력·전기설비',theme:'희토류',hidden:false});
+  assert.deepEqual(frames[0],{talker:true,sector:['전력·전기설비'],theme:['전력 케이블','전력망·스마트그리드','희토류'],hidden:false});
   enders[0]();await new Promise(r=>setTimeout(r,100));
-  assert.deepEqual(frames[1],{talker:true,sector:'',theme:'',hidden:true});
+  assert.deepEqual(frames[1],{talker:true,sector:[],theme:[],hidden:true});
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(r=>setTimeout(r,10));
   assert.equal(node().hidden,true);
-  assert.equal(label('sector'),'');assert.equal(label('theme'),'');
+  assert.deepEqual(labels('sector'),[]);assert.deepEqual(labels('theme'),[]);
 });
