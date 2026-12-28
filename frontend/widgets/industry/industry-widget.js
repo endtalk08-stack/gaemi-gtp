@@ -497,6 +497,9 @@
     if(event.detail?.id==='industry' && window.GaemiGTPPageMode==='broadcast')
       syncUsMarketStrip(document.querySelector('[data-industry-widget-target]'));
   });
-  window.GaemiGTPIndustryWidget = { mount };
+  window.GaemiGTPIndustryWidget = { mount,
+    peekRank: selected => selected === 'kr' ? cached : usRankData,
+    rankPolling: selected => selected === 'kr' ? !!timer && market==='kr' : usRankTimer!==null && !!usRankTarget?.isConnected
+  };
   document.addEventListener('DOMContentLoaded', mount);
 }());
