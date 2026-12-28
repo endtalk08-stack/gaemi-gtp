@@ -301,7 +301,7 @@ test('only the optional US broadcast board shows three fresh, deduplicated news 
   dom.window.close();
 });
 
-test('center broadcast QQQ shows four existing market-only news entries, no new fetch or quote change',async()=>{
+test('center broadcast QQQ shows five existing market-only news entries, no new fetch or quote change',async()=>{
  const dom=new JSDOM('<html data-broadcast-market-layout><body><div class="central-widget-dock__body" id="centralWidgetDockBody" data-center-manual><div class="central-widget-card--kospi" data-central-widget-id="qqq"><strong data-kospi-price>650.00</strong><span data-kospi-change>-1.25%</span></div><div class="central-widget-card--kospi" data-central-widget-id="btc-krw"></div><div class="central-widget-card--kospi" data-central-widget-id="btc-usd"></div></div><aside id="leftMarketSidebar"><div data-portable-widget-slot="left"><div class="central-widget-card--kospi" data-central-widget-id="dollar-index"></div></div></aside></body></html>',{runScripts:'outside-only'});
  const w=dom.window,now=Date.parse('2026-12-28T11:00:00Z');w.Date.now=()=>now;w.setInterval=()=>0;let feedCalls=0;const requests=[];
  const row=(tag,minutes,fields={})=>({source:'개미지티피',category:'정책',main_category:'시장',provider:'Reuters',keyword:tag,issues:[tag],markets:['나스닥100'],published_at:new Date(now-minutes*60000).toISOString(),url:'https://example.com/news',...fields});
@@ -310,9 +310,9 @@ test('center broadcast QQQ shows four existing market-only news entries, no new 
  w.fetch=async url=>{requests.push(url);return {ok:true,json:async()=>({ok:true,items:[{asset:'nasdaq',status:'ok',generated_at:new Date(now-3*60000).toISOString(),headline:'정책 긴축으로 하락'}]})};};
  w.eval(read('frontend/widgets/market-tags/market-tags.js'));await w.GaemiGTPMarketTags.refresh();
  const d=w.document,line=d.querySelector('[data-central-widget-id="qqq"] [data-market-tags="nasdaq-list"]');
- assert.ok(line);assert.equal(line.dataset.boardNewsCount,'4');
- assert.deepEqual([...line.querySelectorAll('.us-board-news-title')].map(x=>x.textContent),['나스닥 하락 원인','정책 긴축으로 하락','미국 금리 압박','PCE 예상 상회']);
- assert.deepEqual([...line.querySelectorAll('time')].map(x=>x.textContent),['2분전','3분전','5분전','8분전']);
+ assert.ok(line);assert.equal(line.dataset.boardNewsCount,'5');
+ assert.deepEqual([...line.querySelectorAll('.us-board-news-title')].map(x=>x.textContent),['나스닥 하락 원인','정책 긴축으로 하락','미국 금리 압박','PCE 예상 상회','연준 발언']);
+ assert.deepEqual([...line.querySelectorAll('time')].map(x=>x.textContent),['2분전','3분전','5분전','8분전','12분전']);
  assert.equal(d.querySelector('[data-central-widget-id="qqq"] [data-kospi-change]').textContent,'-1.25%');
  assert.equal(d.querySelector('[data-central-widget-id="dollar-index"] [data-market-tags]').dataset.marketTags,'latest');
  assert.equal(feedCalls,1);assert.deepEqual(requests,['/news/ai/us/market']);
