@@ -69,7 +69,8 @@
         const t=tile(label,quotes[id]?.change_pct,split,id),rate=t.querySelector('.krbd-rate');
         rate.classList.toggle('krbd-rate-float',finite(quotes[id]?.change_pct));
         const phase=[...id].reduce((a,ch)=>a+ch.charCodeAt(0),0)%12;
-        rate.style.setProperty('--krbd-float-delay',(-phase*.3)+'s');
+        t.style.setProperty('--krbd-float-delay',(-phase*.3)+'s');
+        t.dataset.motionPositive=String(finite(quotes[id]?.change_pct)&&quotes[id].change_pct>0);
         grid.append(t);
       }
       g.append(h,grid);row.append(g);
@@ -191,6 +192,7 @@
       refit ||= next.length>rate.textContent.length;
       rate.textContent=next;
       rate.classList.add('krbd-rate-float');
+      t.dataset.motionPositive=String(q.change_pct>0);
       color(t,q.change_pct);
     }
     if(refit)fit(root);
@@ -229,6 +231,24 @@
     },5000);
   }
   function stopSideRoll(){clearInterval(sideRollTimer);sideRollTimer=0;sideRollRoot=null;}
+  // Comparison controls exist only on this separately deployed preview.
+  let compareMode='rates',compareControls=null,compareRoot=null;
+  function startCompare(root){
+    compareRoot=root;root.dataset.motionCompare=compareMode;
+    if(compareControls)return;
+    compareControls=el('div','krbd-motion-compare-control');
+    compareControls.setAttribute('aria-label','중앙 효과 비교 전용');
+    const opts=[['rates','전체 등락률'],['names','종목명'],['positive','상승 종목만']];
+    for(const [mode,label] of opts){
+      const b=el('button','krbd-motion-compare-button',label);b.type='button';b.dataset.mode=mode;b.setAttribute('aria-pressed',String(mode===compareMode));
+      b.addEventListener('click',()=>{
+        compareMode=mode;if(compareRoot)compareRoot.dataset.motionCompare=mode;
+        for(const other of compareControls.querySelectorAll('button'))other.setAttribute('aria-pressed',String(other.dataset.mode===mode));
+      });compareControls.append(b);
+    }
+    document.body.append(compareControls);
+  }
+  function stopCompare(){compareControls?.remove();compareControls=null;compareRoot=null;}
   function paint(root,data){
     const before=new Map([...root.querySelectorAll('[data-rank-key]')].map(t=>[t.dataset.rankKey,t.getBoundingClientRect()]));
     root.dataset.layout='broadcast-dashboard';
@@ -246,8 +266,9 @@
       for(const t of root.querySelectorAll('[data-rank-key]')){const b=before.get(t.dataset.rankKey),a=t.getBoundingClientRect();if(b&&a.width&&a.height&&(a.x!==b.x||a.y!==b.y)&&t.animate)t.animate([{transform:`translate(${b.x-a.x}px,${b.y-a.y}px)`},{transform:'none'}],{duration:850,easing:'ease-out'});}
     }
     startSideRoll(root);
+    startCompare(root);
     void readMarkets(root);
   }
-  function stop(){stopSideRoll();observer?.disconnect();observer=null;}
+  function stop(){stopCompare();stopSideRoll();observer?.disconnect();observer=null;}
   window.GaemiGTPKrBroadcastDashboard={ready,paint,stop,groups,prefetch:readMarkets,updateFixedQuotes};
 })();
