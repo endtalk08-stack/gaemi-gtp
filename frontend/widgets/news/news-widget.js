@@ -1423,7 +1423,8 @@
     ? (window.GaemiGTPHeadlines?.dwellMs || 5000) : 3000;
   const BROADCAST_ROTATE_GAP_MS = 3000;
   function headlineRotationAllowed() {
-    return broadcast.running && broadcast.ready && currentBroadcastMode() === 'live' && !broadcast.processing
+    // The broadcast page now reserves the opening caption for actual speech.
+    return !IS_BROADCAST_PAGE && broadcast.running && broadcast.ready && currentBroadcastMode() === 'live' && !broadcast.processing
       && !broadcast.incomingQueue.length && !broadcast.queue.length;
   }
   function stopHeadlineRotation() {
