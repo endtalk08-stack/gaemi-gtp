@@ -390,7 +390,14 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
           : ['테마','테마분류'].includes(term) ? '테마' : '';
         if(group)return newest(rows.filter(item=>(window.GaemiGTPNewsWidget?.categoriesOf?.(item)||[]).includes(group)));
         const taxonomyMatches=rows.filter(item=>['sector','theme'].some(kind=>hasNewsTaxonomy(item,kind,query)));
-        if(taxonomyMatches.length)return newest(taxonomyMatches);
+        if(taxonomyMatches.length){
+          // A typed market name can also be a registered taxonomy label (e.g. 비트코인).
+          // Include its market articles as well; explicit market/theme clicks remain strict.
+          const market=fmMarketMark(query);
+          if(!market)return newest(taxonomyMatches);
+          return newest(rows.filter(item=>taxonomyMatches.includes(item) ||
+            [item.ai?.asset,...(item.markets||[])].some(value=>fmMarketMark(value)?.label===market.label)));
+        }
       }
       if (fmNewsMode() && !selection?.symbol) {
         const market = selection?.newsMarket ? fmMarketMark(selection.newsMarket) : fmMarketMark(query);
