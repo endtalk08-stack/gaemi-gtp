@@ -2275,6 +2275,32 @@ test('broadcast shell hides only the panel seam and header line paint', () => {
 });
 
 
+test('cold domestic broadcast owns a nonzero board height without a rendered US map',()=>{
+  const html='<main id="mainContent" class="is-news-view"><div id="centralWidgetDockBody"><article data-central-widget-id="industry"><div data-industry-widget-target class="industry-sector-domestic"><div id="marketIndustryMap" aria-hidden="true"></div></div></article></div></main>';
+  const dom=new JSDOM(html,{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
+  const w=dom.window,d=w.document,host=d.querySelector('[data-industry-widget-target]'),map=d.querySelector('#marketIndustryMap'),pane=d.getElementById('mainContent');
+  w.GaemiGTPPageMode='broadcast';
+  Object.defineProperty(w,'innerWidth',{value:1280});
+  Object.defineProperty(w,'innerHeight',{value:720});
+  Object.defineProperty(host,'clientWidth',{value:1000});
+  Object.defineProperty(map,'clientWidth',{value:0});
+  host.getBoundingClientRect=()=>({top:100,bottom:132});
+  pane.getBoundingClientRect=()=>({top:0,bottom:720});
+  map.getBoundingClientRect=()=>({top:0,bottom:0,height:0});
+  const js=readFileSync('frontend/shell/left-market-sidebar/market-sidebar.js','utf8');
+  const geometry=js.slice(js.indexOf('    const broadcastTreemapPane ='),js.indexOf('    const treemapSizeKey ='));
+  const fit=w.eval('(()=>{let requestedIndustryHeight=0;const TREEMAP_MIN_WIDTH=900,TREEMAP_ASPECT=.6;'+geometry+';return (map,manual)=>{requestedIndustryHeight=manual;syncDomesticIndustryHeight(map);};})()');
+  fit(map,0);
+  assert.equal(host.style.getPropertyValue('--industry-kr-board-height'),'588px');
+  fit(map,420);
+  assert.equal(host.style.getPropertyValue('--industry-kr-board-height'),'420px','existing height grip preference is retained');
+  assert.equal(pane.classList.contains('gaemi-industry-windowed-fill'),true);
+  const css=readFileSync('frontend/widgets/industry/industry-widget.css','utf8');
+  assert.match(css,/height:calc\(32px \+ var\(--industry-kr-board-height,/);
+  assert.match(css,/\.industry-sector-domestic > #marketIndustryMap \{display:none!important/);
+  dom.window.close();
+});
+
 test('industry height grip matches visible drag distance in combined and separate US boards',()=>{
   const dom=new JSDOM('<div data-industry-widget-target="center"><div id="marketIndustryMap"></div></div>',{url:'https://example.test/broadcast',runScripts:'outside-only'});
   const w=dom.window,d=w.document;w.GaemiGTPPageMode='broadcast';
