@@ -1203,3 +1203,10 @@
 .industry-sector-us-board .us-board-rank-stock,.industry-sector-us-board .us-board-rank-head{animation:none!important;transform:none!important;translate:none!important;transition:none!important}
 .industry-sector-us-board .us-board-side-roll-mask{display:grid;overflow:hidden;max-width:100%;min-width:0;justify-items:center}
 .industry-sector-us-board .us-board-side-heading-text{display:block;max-width:100%}
+
+/* Preview only: retain the domestic industry names without full-width dark separators. */
+@media (min-width: 900px) {
+  .kr-sector-grid[data-layout="broadcast-dashboard"] .krbd-group {position:relative;grid-template-rows:minmax(0,1fr);gap:0}
+  .kr-sector-grid[data-layout="broadcast-dashboard"] .krbd-group-head {position:absolute;z-index:2;top:4px;left:6px;right:6px;justify-content:flex-start;pointer-events:none;background:transparent;color:rgba(255,255,255,.84);font-size:clamp(10px,.8vw,16px);font-weight:600;line-height:1.1;text-shadow:0 1px 2px rgba(0,0,0,.65);white-space:nowrap}
+  .kr-sector-grid[data-layout="broadcast-dashboard"] .krbd-stock-grid {grid-row:1}
+}
