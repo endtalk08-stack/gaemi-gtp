@@ -1636,3 +1636,31 @@ test('refresh restores verified map immediately and single-flights new snapshot'
   app.industryQuotes(frame);const tile=treemapTiles(app)[0];
   app.industryQuotes(frame);assert.equal(treemapTiles(app)[0],tile,'identical live frame does not repaint map');
 });
+
+
+test('narrow vertical broadcast resizes regular US and domestic maps with the available window height',async()=>{
+  const app=setup({industries:treemapIndustries()});
+  const pane=new Element('main'),mapCard=new Element('section'),quote=new Element('section');
+  mapCard.dataset.centralWidgetId='industry';quote.dataset.centralWidgetId='qqq';
+  const dock={children:[quote,mapCard],get lastElementChild(){return this.children.at(-1)}};
+  pane.getBoundingClientRect=()=>({top:0,bottom:app.window.innerHeight});
+  app.window.GaemiGTPPageMode='broadcast';app.window.innerWidth=500;app.window.innerHeight=900;
+  const host=new Element('section');host.clientWidth=390;host.getBoundingClientRect=()=>({top:68,bottom:app.window.innerHeight});host.append(app.industryMap);
+  app.industryMap.clientWidth=390;app.industryMap.getBoundingClientRect=()=>({top:100});
+  app.industryMap.closest=sel=>sel==='#centralWidgetDockBody'?dock:sel==='#mainContent'?pane:sel==='[data-central-widget-id="industry"]'?mapCard:null;
+  await flush();app.industryTab.click();await flush();
+  assert.equal(app.industryMap.style.height,'790px','normal US fills available portrait height');
+  assert.equal(treemapTiles(app).length,52);
+  app.window.innerHeight=700;app.window.dispatchEvent({type:'resize'});
+  assert.equal(app.industryMap.style.height,'590px');
+  app.window.innerHeight=1000;app.window.dispatchEvent({type:'resize'});
+  assert.equal(app.industryMap.style.height,'890px');
+  assert.equal(treemapTiles(app).length,52);
+  host.classList.add('industry-sector-domestic');app.window.dispatchEvent({type:'gaemi:widget-change'});
+  assert.equal(host.style['--industry-kr-board-height'],'890px','domestic board fills the same remaining height');
+  app.window.innerHeight=740;app.window.dispatchEvent({type:'resize'});
+  assert.equal(host.style['--industry-kr-board-height'],'630px');
+  host.classList.remove('industry-sector-domestic');app.window.dispatchEvent({type:'gaemi:widget-change'});
+  dock.children.push(new Element('section'));app.window.dispatchEvent({type:'gaemi:widget-change'});
+  assert.equal(app.industryMap.style.height,'340px','leave room for an existing widget below');
+});
