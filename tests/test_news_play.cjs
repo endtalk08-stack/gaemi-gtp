@@ -221,3 +221,29 @@ test('broadcast top play delegates to shared live engine, not browser voice or c
   assert.equal(starts,1);assert.equal(win.GaemiGTPNewsPlay.isPlaying(),true);
   win.GaemiGTPNewsPlay.stop();assert.equal(stops,1);
 });
+
+test('home playback shows only the first saved sector and theme per article; clears on skip, stop, and non-home playback',()=>{
+  const {JSDOM}=require('jsdom');
+  const dom=new JSDOM('<div id="mainHeroView"><div class="gaemi-home-search"><div data-home-news-caption hidden></div></div></div><button data-chat-play data-home-chat-play></button><button data-home-news-skip="next"></button>',{runScripts:'outside-only',pretendToBeVisual:true});
+  const w=dom.window,d=w.document;
+  w.GaemiGTPPageMode='news';w.speechSynthesis={speak(){}};w.SpeechSynthesisUtterance=function(){};
+  w.GaemiGTPReplySpeech={speak(){return true},stop(){}};
+  w.GaemiGTPNewsWidget={showChatCaption(){return true},hideChatCaption(){}};
+  w.GaemiGTPNewsData={subscribe:()=>()=>{}};
+  const rows=[{text:'A',item:{related_sectors:['반도체','다른 섹터'],related_themes:['HBM']}},
+    {text:'B',item:{related_themes:['로보택시']}},{text:'C',item:{}}];
+  w.GaemiGTPApp={getHomeNewsArticlesForPlay:()=>rows,getNewsArticlesForPlay:()=>rows};
+  w.eval(fs.readFileSync('frontend/js/news-play.js','utf8'));
+  const tag=k=>d.querySelector('[data-home-play-tag="'+k+'"]').textContent;
+  const node=()=>d.querySelector('[data-home-play-taxonomy]');
+  const skip=()=>d.querySelector('[data-home-news-skip]').click();
+  w.GaemiGTPNewsPlay.toggle(true);
+  assert.equal(tag('sector'),'반도체');assert.equal(tag('theme'),'HBM');assert.equal(node().hidden,false);
+  skip();assert.equal(tag('sector'),'');assert.equal(tag('theme'),'로보택시');
+  skip();assert.equal(node().hidden,true);assert.equal(tag('theme'),'');
+  w.GaemiGTPNewsPlay.stop();assert.equal(node().hidden,true);
+  w.GaemiGTPNewsPlay.toggle(true);assert.equal(node().hidden,false);
+  w.GaemiGTPNewsPlay.stop();assert.equal(node().hidden,true);
+  w.GaemiGTPNewsPlay.toggle(false);assert.equal(node().hidden,true);
+  w.GaemiGTPNewsPlay.stop();dom.window.close();
+});
