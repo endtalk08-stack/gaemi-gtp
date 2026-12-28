@@ -6,71 +6,61 @@
       "rank": 1,
       "name": "삼성전자",
       "price": 61000,
-      "change_pct": 1.25,
-      "sector": "반도체"
+      "change_pct": 1.25
     },
     {
       "rank": 2,
       "name": "SK하이닉스",
       "price": 184500,
-      "change_pct": 2.41,
-      "sector": "반도체"
+      "change_pct": 2.41
     },
     {
       "rank": 3,
       "name": "현대로템",
       "price": 172200,
-      "change_pct": -0.78,
-      "sector": "방위산업"
+      "change_pct": -0.78
     },
     {
       "rank": 4,
       "name": "한화오션",
       "price": 80200,
-      "change_pct": 4.2,
-      "sector": "조선·해양"
+      "change_pct": 4.2
     },
     {
       "rank": 5,
       "name": "두산에너빌리티",
       "price": 64700,
-      "change_pct": -1.85,
-      "sector": "전력·전기설비"
+      "change_pct": -1.85
     },
     {
       "rank": 6,
       "name": "기아",
       "price": 99200,
-      "change_pct": 1.29,
-      "sector": "자동차·모빌리티"
+      "change_pct": 1.29
     },
     {
       "rank": 7,
       "name": "카카오",
       "price": 49700,
-      "change_pct": 0.25,
-      "sector": "인터넷·플랫폼"
+      "change_pct": 0.25
     },
     {
       "rank": 8,
       "name": "NAVER",
       "price": 222500,
-      "change_pct": -0.81,
-      "sector": "인터넷·플랫폼"
+      "change_pct": -0.81
     },
     {
       "rank": 9,
       "name": "현대차",
       "price": 221500,
-      "change_pct": 0.5,
-      "sector": "자동차·모빌리티"
+      "change_pct": 0.5
     },
     {
       "rank": 10,
       "name": "한미반도체",
       "price": 84400,
-      "change_pct": 6.15,
-      "sector": "반도체"
+      "change_pct": 6.15
     }
   ]
 }
