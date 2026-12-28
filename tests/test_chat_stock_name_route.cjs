@@ -820,3 +820,32 @@ test('literal sector and theme queries use the existing main-category filter, no
   rows=rows.filter(x=>x.id!=='sector');w.GaemiGTPApp.requestStock('섹터');await settle();
   assert.deepEqual(ids(),[]);assert.match(d.getElementById('chatArea').textContent,/관련 뉴스가 없습니다/);
 });
+
+
+test('typed Bitcoin combines market and theme articles without changing explicit filters',async t=>{
+  const read=p=>fs.readFileSync(path.join(__dirname,'..','frontend',p),'utf8');
+  const dom=new JSDOM(read('index.html'),{url:'https://gaemigtp-main.pages.dev',runScripts:'outside-only'});
+  const w=dom.window,d=w.document;t.after(()=>w.close());
+  w.GaemiGTPPageMode='news';w.matchMedia=()=>({matches:true});w.setInterval=()=>0;
+  w.fetch=()=>assert.fail('Bitcoin search must reuse the news snapshot');
+  w.GaemiGTPNewsWidget={relatedStockName:s=>String(s).replace(/^\$/,'')==='MSTR'?'스트래티지':''};
+  const base={source:'개미지티피',published_at:new Date().toISOString()};
+  const rows=[
+    {...base,id:'strategy',category:'경영',main_category:'종목',display_category:'경영',title:'스트래티지, 비트코인 매입 중단 및 우선주 매입 재개',display_body:'스트래티지가 비트코인 매입을 일시 중단했다.',keyword:'비트코인 매입 중단',tickers:['$MSTR'],related_sectors:['디지털자산·블록체인'],related_themes:['비트코인'],sort_timestamp:4},
+    {...base,id:'bitcoin-market',category:'시장',main_category:'시장',display_category:'가상자산',article_format:'bitcoin_two_sentence_summary',title:'스태트리지는 비트코인 매입을 건너뛰었다.',display_body:'스태트리지는 비트코인 매입을 건너뛰었다.',keyword:'스태트리지가 비트코인 매입 대신 STRC 주식 매입',markets:['비트코인'],tickers:[],sort_timestamp:3},
+    {...base,id:'bitcoin-both',category:'시장',main_category:'시장',display_category:'가상자산',title:'비트코인 시세 변동',display_body:'비트코인 가격이 움직였다.',markets:['비트코인'],related_themes:['비트코인'],sort_timestamp:2},
+    {...base,id:'unrelated',category:'제품',main_category:'종목',display_category:'제품',title:'소프트웨어 신제품',display_body:'비트코인이라는 단어만 언급했다.',sort_timestamp:1}
+  ];
+  w.eval(read('widgets/news/news-data.js'));w.GaemiGTPNewsData.registerReader(()=>rows);
+  w.eval(read('js/ticker-marks.js'));w.eval(read('js/first-reply-actions.js'));w.eval(read('js/news-app.js'));
+  const ids=()=>[...d.querySelectorAll('[data-chat-news-article]')].map(x=>x.dataset.chatNewsArticle);
+  const settle=()=>new Promise(resolve=>setTimeout(resolve,430));
+  w.GaemiGTPApp.requestStock('비트코인');await settle();
+  assert.deepEqual(ids(),['strategy','bitcoin-market','bitcoin-both']);
+  w.GaemiGTPApp.requestStock('비트코인',{newsMarket:'BTC'});await settle();
+  assert.deepEqual(ids(),['bitcoin-market','bitcoin-both']);
+  w.GaemiGTPApp.requestStock('비트코인',{newsTag:{kind:'theme',value:'비트코인'}});await settle();
+  assert.deepEqual(ids(),['strategy','bitcoin-both']);
+  w.GaemiGTPApp.requestStock('스트래티지',{symbol:'MSTR',market:'us'});await settle();
+  assert.deepEqual(ids(),['strategy']);
+});
