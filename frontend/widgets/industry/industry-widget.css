@@ -1165,3 +1165,16 @@
 
 /* Side ranking headings only: text fills the existing cell height; no tile resizing. */
 .krbd-side-head,.industry-sector-us-board .us-board-rank-head{line-height:1.04;letter-spacing:normal;padding:0 1px;min-height:0}
+
+/* Broadcast-only center percentage drift: actual value and signed color remain unchanged. */
+.krbd-stock-grid .krbd-rate-float {
+  animation: krbd-center-rate-float 3.6s ease-in-out infinite;
+  animation-delay: var(--krbd-float-delay,0s);
+}
+@keyframes krbd-center-rate-float {
+  0%,100% { transform: translateY(clamp(1px,.04em,3px)); }
+  50% { transform: translateY(clamp(-5px,-.075em,-2px)); }
+}
+@media(prefers-reduced-motion:reduce) {
+  .krbd-stock-grid .krbd-rate-float { animation: none; }
+}

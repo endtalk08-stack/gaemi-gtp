@@ -65,7 +65,13 @@
     for(const [name,,layout,stocks] of groups){
       const g=el('section','krbd-group'),h=el('header','krbd-group-head',shortSector(name)),grid=el('div','krbd-stock-grid');
       h.title=name;grid.dataset.shape=layout;
-      for(const [id,label,split] of stocks)grid.append(tile(label,quotes[id]?.change_pct,split,id));
+      for(const [id,label,split] of stocks){
+        const t=tile(label,quotes[id]?.change_pct,split,id),rate=t.querySelector('.krbd-rate');
+        rate.classList.toggle('krbd-rate-float',finite(quotes[id]?.change_pct));
+        const phase=[...id].reduce((a,ch)=>a+ch.charCodeAt(0),0)%12;
+        rate.style.setProperty('--krbd-float-delay',(-phase*.3)+'s');
+        grid.append(t);
+      }
       g.append(h,grid);row.append(g);
     }return row;
   }
@@ -184,31 +190,32 @@
       if(rate.textContent===next)continue;
       refit ||= next.length>rate.textContent.length;
       rate.textContent=next;
+      rate.classList.add('krbd-rate-float');
       color(t,q.change_pct);
     }
     if(refit)fit(root);
     return true;
   }
   // Yesterday's typography roll: out above, back in from below.
-  // One row on each side every five seconds, top to bottom (12 rows/minute).
+  // One complete rank group on each side every five seconds (1→2→3).
   // The displayed text, signed background and data polling never change.
   let sideRollTimer=0,sideRollRoot=null,sideRollIndex=0;
   function rollSideText(root,index){
     if(!root?.isConnected || document.hidden || root.dataset.layout!=='broadcast-dashboard' ||
        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
     for(const side of root.querySelectorAll('.krbd-side')){
-      const rows=[...side.querySelectorAll('.krbd-side-head,.krbd-side-stocks .krbd-tile')];
-      if(!rows.length)continue;
-      const row=rows[index%rows.length];
-      const parts=row.querySelectorAll('.krbd-side-heading-text,.krbd-name,.krbd-rate');
+      const rankGroups=[...side.querySelectorAll('.krbd-side-group')];
+      if(!rankGroups.length)continue;
+      const rank=rankGroups[index%rankGroups.length];
+      const parts=rank.querySelectorAll('.krbd-side-heading-text,[data-rank-key] .krbd-name,[data-rank-key] .krbd-rate');
       [...parts].forEach((part,i)=>{
         if(!part.animate)return;
         part.animate([
-          {transform:'translateY(0)',opacity:1,offset:0},
+          {transform:'translateY(0)',opacity:1,offset:0,easing:'cubic-bezier(.4,0,.7,.3)'},
           {transform:'translateY(-115%)',opacity:0,offset:.40},
-          {transform:'translateY(115%)',opacity:0,offset:.41},
+          {transform:'translateY(115%)',opacity:0,offset:.41,easing:'cubic-bezier(.2,.8,.2,1)'},
           {transform:'translateY(0)',opacity:1,offset:1}
-        ],{duration:1250,delay:i*115,easing:'cubic-bezier(.2,.8,.2,1)',fill:'none'});
+        ],{duration:1400,delay:i*65,easing:'linear',fill:'none'});
       });
     }
   }
@@ -218,7 +225,7 @@
     if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
     sideRollRoot=root;sideRollIndex=0;
     sideRollTimer=setInterval(()=>{
-      rollSideText(root,sideRollIndex);sideRollIndex=(sideRollIndex+1)%12;
+      rollSideText(root,sideRollIndex);sideRollIndex=(sideRollIndex+1)%3;
     },5000);
   }
   function stopSideRoll(){clearInterval(sideRollTimer);sideRollTimer=0;sideRollRoot=null;}
