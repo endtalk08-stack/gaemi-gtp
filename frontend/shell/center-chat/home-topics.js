@@ -19,7 +19,7 @@
   heading.textContent=fallbackHeading;
   const kinds=['sector','stock','theme'];
   const labels={sector:'섹터',stock:'종목',theme:'테마'};
-  const question={sector:'섹터를',stock:'종목을',theme:'테마를'};
+  const particles={sector:'를',stock:'을',theme:'를'};
   const DAY=86400000;
   const clean=v=>typeof v==='string'?v.trim().replace(/\s+/g,' '):'';
   const canonical=v=>{
@@ -80,7 +80,13 @@
     noun.className='fm-home-topic-kind';
     const slot=document.createElement('span');
     slot.className='fm-home-topic-slot';
-    noun.textContent=question[kind];
+    const emphasis=document.createElement('span');
+    emphasis.className='fm-home-topic-noun';
+    emphasis.textContent=labels[kind];
+    const particle=document.createElement('span');
+    particle.className='fm-home-topic-particle';
+    particle.textContent=particles[kind];
+    noun.append(emphasis,particle);
     slot.append(noun);
     heading.replaceChildren(document.createTextNode('어떤 '),slot,document.createTextNode(' 듣고 싶으세요?'));
     area.hidden=false;
