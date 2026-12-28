@@ -160,8 +160,8 @@ test('news shell hides only three header divider colors and redundant search sho
   dom.window.close();
 });
 
-test('home floating topics rank two per kind from the existing 24h snapshot and click exact filters',async()=>{
-  const dom=new JSDOM('<div id="mainHeroView"><h1 class="gaemi-home-heading">어떤 뉴스를 듣고 싶으세요?</h1></div>',{url:'https://example.test',runScripts:'outside-only'});
+test('home topics cycle three ranked entries per kind without extra data requests and preserve exact clicks',async()=>{
+  const dom=new JSDOM('<div id="mainHeroView"><h1 class="gaemi-home-heading">어떤 뉴스를 듣고 싶으세요?</h1></div>',{url:'https://example.test',runScripts:'outside-only',pretendToBeVisual:true});
   const w=dom.window,d=w.document;
   w.GaemiGTPPageMode='news';w.fetch=()=>assert.fail('No independent API call');
   const now=Date.now(), at=offset=>new Date(now-offset).toISOString();
@@ -169,19 +169,34 @@ test('home floating topics rank two per kind from the existing 24h snapshot and 
     {id:'a',published_at:at(1000),tickers:['$SPCX','$SPCX'],related_sectors:['반도체','반도체'],related_themes:['HBM']},
     {id:'b',published_at:at(2000),tickers:['$SPCX'],related_sectors:['반도체'],related_themes:['자율주행']},
     {id:'c',published_at:at(3000),tickers:['$UBER'],related_sectors:['자동차·모빌리티'],related_themes:['HBM','자율주행']},
+    {id:'d',published_at:at(4000),tickers:['$AAPL'],related_sectors:['전자부품'],related_themes:['스마트폰']},
     {id:'old',published_at:at(86400001),tickers:['$OLD'],related_sectors:['오래된 섹터'],related_themes:['오래된 테마']}
   ];
-  let loads=0;const clicks=[];
+  let loads=0,cycle;const clicks=[];w.setInterval=(fn,ms)=>{assert.equal(ms,7600);cycle=fn;return 1};w.clearInterval=()=>{};
   w.GaemiGTPNewsData={getItems:()=>[...rows,rows[0]]};
   w.GaemiGTPUsMacroNews={load:()=>{loads++;return Promise.resolve();}};
-  w.GaemiGTPNewsWidget={relatedStockName:x=>({SPCX:'스페이스X',UBER:'우버'})[x]||''};
+  w.GaemiGTPNewsWidget={relatedStockName:x=>({SPCX:'스페이스X',UBER:'우버',AAPL:'애플'})[x]||''};
   w.GaemiGTPApp={requestStock:(name,selection)=>clicks.push({name,selection})};
   w.eval(readFileSync('frontend/shell/center-chat/home-topics.js','utf8'));
-  const groups=[...d.querySelectorAll('.fm-home-topics__row')].map(row=>[...row.querySelectorAll('button')].map(b=>b.textContent));
-  assert.deepEqual(groups,[['반도체','스페이스X','HBM'],['자율주행','우버','자동차·모빌리티']]);
+  const words=()=>[...d.querySelectorAll('.fm-home-topic-word')].map(x=>x.textContent);
+  const heading=()=>d.querySelector('.gaemi-home-heading').textContent;
+  assert.deepEqual(words(),['반도체','자동차·모빌리티','전자부품']);
+  assert.equal(heading(),'어떤 섹터를 듣고 싶으세요?');
   assert.equal(d.querySelector('.fm-home-topic--sector').title,'섹터 1위 · 기사 2건');
-  d.querySelector('.fm-home-topic--sector').click();d.querySelector('.fm-home-topic--stock').click();
+  d.querySelector('.fm-home-topic--sector').click();
+  cycle();
+  assert.deepEqual(words(),['스페이스X','우버','애플']);
+  assert.equal(heading(),'어떤 종목을 듣고 싶으세요?');
+  d.querySelector('.fm-home-topic--stock').click();
+  cycle();
+  assert.deepEqual(words(),['HBM','자율주행','스마트폰']);
+  assert.equal(heading(),'어떤 테마를 듣고 싶으세요?');
+  d.querySelector('.fm-home-topic--theme').click();
   assert.equal(clicks[0].selection.newsTag.kind,'sector');assert.equal(clicks[0].selection.newsTag.value,'반도체');
-  assert.equal(clicks[1].selection.symbol,'SPCX');assert.equal(loads,1);
+  assert.equal(clicks[1].selection.symbol,'SPCX');
+  assert.equal(clicks[2].selection.newsTag.kind,'theme');assert.equal(clicks[2].selection.newsTag.value,'HBM');
+  assert.equal(loads,1);
+  cycle();assert.deepEqual(words(),['반도체','자동차·모빌리티','전자부품']);
+  assert.equal(loads,1);
   await Promise.resolve();dom.window.close();
 });
