@@ -1047,6 +1047,14 @@
     const renderIds = embeddedHost ? [...new Set([...activeIds, ...INDUSTRY_MARKET_IDS.filter(id => id === 'nasdaq-futures' || catalog()[id])])] : activeIds;
     staging.innerHTML = renderIds.filter(id => !cards.has(id)).map(id => {
       const meta = catalog()[id];
+      if (id === 'rising-sector') {
+        return `<article class="central-widget-card central-widget-card--rising-sector" data-central-widget-id="rising-sector" aria-label="상승 섹터 위젯">
+          <div class="gsc-head gswr-head"><span class="gsc-head__title" data-widget-drag-handle="rising-sector" title="끌어서 이동">상승 섹터</span>
+            <button type="button" class="gswr-market" data-gswr-market="kr" aria-pressed="false">국내</button><button type="button" class="gswr-market" data-gswr-market="us" aria-pressed="false">해외</button>
+            <button type="button" class="gsc-head__button" data-central-widget-remove="rising-sector" onclick="window.GaemiGTPWidgetDock.remove('rising-sector')" aria-label="상승 섹터 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>
+          <div class="gswr-content" data-gswr-content role="region" aria-label="상승 섹터 순위"><div class="gswr-empty">순위 불러오는 중…</div></div>
+        </article>`;
+      }
       if (id === 'industry') {
         return '<article class="central-widget-card central-widget-card--industry" data-central-widget-id="industry" aria-label="업종 위젯"><div data-industry-widget-target="center"></div></article>';
       }
@@ -1280,6 +1288,7 @@
     mountTvDailyChart(cards.get('daily-chart'));
     mountMarketTicker(cards.get('market-ticker-tape'));
     window.GaemiGTPIndustryWidget?.mount?.();
+    window.GaemiGTPRisingSectorWidget?.mount?.(cards.get('rising-sector'));
     window.GaemiGTPTradingValueWidget?.mount?.();
     if (activeIds.includes('schedule')) window.GaemiGTPSchedule?.render?.();
     if (activeIds.includes('watchlist')) window.GaemiGTPWatchlistWidget?.refresh?.();
