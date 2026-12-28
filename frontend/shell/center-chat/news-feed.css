@@ -399,6 +399,8 @@
 }
 
 /* Home-only animated 24h news topic ranking. No price requests or server polling. */
+.gaemi-news-page #mainHeroView :not(.fm-home-typography) > .gaemi-home-heading,
+.gaemi-news-page #mainHeroView .fm-home-typography.is-loading .gaemi-home-heading {visibility:hidden}
 .gaemi-news-page #mainHeroView .fm-home-typography {display:contents}
 .gaemi-news-page #mainHeroView .fm-home-typography.is-active {
   position:absolute; inset:0 0 248px; display:flex; flex-direction:column;

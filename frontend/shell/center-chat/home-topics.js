@@ -7,7 +7,7 @@
   const heading=hero?.querySelector('.gaemi-home-heading');
   if(!heading)return;
   const panel=document.createElement('div');
-  panel.className='fm-home-typography';
+  panel.className='fm-home-typography is-loading';
   const area=document.createElement('div');
   area.className='fm-home-topics';
   area.setAttribute('aria-label','최근 24시간 뉴스에 자주 등장한 섹터·종목·테마');
@@ -15,7 +15,8 @@
   area.hidden=true;
   heading.before(panel);
   panel.append(heading,area);
-  const fallbackHeading=heading.textContent;
+  const fallbackHeading='어떤 섹터를 듣고 싶으세요?';
+  heading.textContent=fallbackHeading;
   const kinds=['sector','stock','theme'];
   const labels={sector:'섹터',stock:'종목',theme:'테마'};
   const question={sector:'섹터를',stock:'종목을',theme:'테마를'};
@@ -72,6 +73,7 @@
     }
     if(!available.includes(kinds[phase]))phase=kinds.indexOf(available[0]);
     const kind=kinds[phase], entries=ranked[kind];
+    panel.classList.remove('is-loading');
     panel.classList.add('is-active');
     panel.dataset.topicKind=kind;
     const noun=document.createElement('span');
@@ -147,7 +149,7 @@
       refresh();
       // Reuse the existing deduplicated macro-news loader once on opening home.
       // Existing feed events update the suggestions; no independent polling.
-      if(!wasVisible)Promise.resolve(window.GaemiGTPUsMacroNews?.load?.()).then(refresh).catch(()=>{});
+      if(!wasVisible)Promise.resolve(window.GaemiGTPUsMacroNews?.load?.()).then(refresh).catch(()=>{}).finally(()=>panel.classList.remove('is-loading'));
     }
     if(visible!==wasVisible)updateCycle();
     wasVisible=visible;
