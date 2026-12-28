@@ -1,4 +1,5 @@
 // Verified US popular-stock/ETF 10% alerts; no separate rank text or AI rewriting.
+import { STOCK_TAXONOMY, STOCK_TAXONOMY_VERSION } from './stock-taxonomy.js';
 const KEY = 'news/stocks/us/POPULARSURGE.json';
 const SYMBOL = /^[A-Z][A-Z0-9.\-]{0,14}$/;
 const KST = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?\+09:00$/;
@@ -41,11 +42,14 @@ export async function readUsPopularSurges(env,now=Date.now()) {
       seen.add(dedupe);
       const body=r.lines.join('\n\n');
       const namedKeyword=name+' '+keyword;
+      const meta=Object.hasOwn(STOCK_TAXONOMY,r.ticker) ? STOCK_TAXONOMY[r.ticker] : null;
+      const taxonomy=meta?.s ? {related_sectors:[meta.s[1]],related_sector_ids:[meta.s[0]],
+        related_themes:meta.t.map(t=>t[1]),related_theme_ids:meta.t.map(t=>t[0]),taxonomy_version:STOCK_TAXONOMY_VERSION} : {};
       return [{ id:'macro:'+r.id, category:'종목',source:'개미지티피',provider:'개미 FM',
         stock_name:name,title:name+' '+keyword,body,summary:body,body_only:true,
         article_format:'us_popular_surge',keyword:namedKeyword,headline_keyword:namedKeyword,issues:[namedKeyword],
         tickers:[r.ticker],markets:[],url:'',published_at:r.published_at,
-        company_profiles:{[r.ticker]:r.lines[1]} }];
+        company_profiles:{[r.ticker]:r.lines[1]}, ...taxonomy }];
     });
   } catch { return []; }
 }

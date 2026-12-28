@@ -174,7 +174,9 @@ export async function readKrPopularSurges(env, now = Date.now()) {
       if (keyword !== expectedKeyword) return [];
       seen.add(row.id);
       const meta = companyMetadata(name, registry);
-      const verified = meta.tickers?.[0] === row.ticker ? { company_profiles:meta.company_profiles } : {};
+      // Exact issuer match: preserve the registered sector/theme alongside its profile.
+      const { tickers: metaTickers, ...issuerMetadata } = meta;
+      const verified = metaTickers?.[0] === row.ticker ? issuerMetadata : {};
       const intro = verified.company_profiles?.[row.ticker];
       // Keep the internal captured rank for validation only; do not narrate it.
       const articleLines = [...row.lines];
