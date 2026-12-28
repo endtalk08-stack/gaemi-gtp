@@ -42,12 +42,18 @@
     const s=el('div','krbd-side');
     rows.forEach(r=>{
       const g=el('section','krbd-side-group'), h=el('header','krbd-side-head');
-      h.textContent=shortSector(r.name)+' '+fmt(r.change_pct);
+      h.append(el('span','krbd-side-heading-text',shortSector(r.name)+' '+fmt(r.change_pct)));
       h.title=r.name+' · '+r.market_name;color(h,r.change_pct,true);g.append(h);
       const stocks=el('div','krbd-side-stocks');
       for(let k=0;k<3;k++){
         const st=r.stocks[k];const t=tile(st?.name||'—',st?.change_pct);
         if(st)t.dataset.rankKey=r.code+'|'+st.symbol;
+        // Clip only the text while it rolls, not the colored stock box.
+        for(const text of [...t.children]){
+          const mask=el('span','krbd-side-roll-mask');
+          mask.style.display='grid';mask.style.overflow='hidden';mask.style.maxWidth='100%';
+          text.before(mask);mask.append(text);
+        }
         stocks.append(t);
       }
       g.append(stocks);s.append(g);
@@ -183,6 +189,39 @@
     if(refit)fit(root);
     return true;
   }
+  // Yesterday's typography roll: out above, back in from below.
+  // One row on each side every five seconds, top to bottom (12 rows/minute).
+  // The displayed text, signed background and data polling never change.
+  let sideRollTimer=0,sideRollRoot=null,sideRollIndex=0;
+  function rollSideText(root,index){
+    if(!root?.isConnected || document.hidden || root.dataset.layout!=='broadcast-dashboard' ||
+       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+    for(const side of root.querySelectorAll('.krbd-side')){
+      const rows=[...side.querySelectorAll('.krbd-side-head,.krbd-side-stocks .krbd-tile')];
+      if(!rows.length)continue;
+      const row=rows[index%rows.length];
+      const parts=row.querySelectorAll('.krbd-side-heading-text,.krbd-name,.krbd-rate');
+      [...parts].forEach((part,i)=>{
+        if(!part.animate)return;
+        part.animate([
+          {transform:'translateY(0)',opacity:1,offset:0},
+          {transform:'translateY(-115%)',opacity:0,offset:.40},
+          {transform:'translateY(115%)',opacity:0,offset:.41},
+          {transform:'translateY(0)',opacity:1,offset:1}
+        ],{duration:1250,delay:i*115,easing:'cubic-bezier(.2,.8,.2,1)',fill:'none'});
+      });
+    }
+  }
+  function startSideRoll(root){
+    if(sideRollRoot===root && sideRollTimer)return;
+    stopSideRoll();
+    if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+    sideRollRoot=root;sideRollIndex=0;
+    sideRollTimer=setInterval(()=>{
+      rollSideText(root,sideRollIndex);sideRollIndex=(sideRollIndex+1)%12;
+    },5000);
+  }
+  function stopSideRoll(){clearInterval(sideRollTimer);sideRollTimer=0;sideRollRoot=null;}
   function paint(root,data){
     const before=new Map([...root.querySelectorAll('[data-rank-key]')].map(t=>[t.dataset.rankKey,t.getBoundingClientRect()]));
     root.dataset.layout='broadcast-dashboard';
@@ -199,8 +238,9 @@
     if(!data.stale&&!data.dashboard_stale&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
       for(const t of root.querySelectorAll('[data-rank-key]')){const b=before.get(t.dataset.rankKey),a=t.getBoundingClientRect();if(b&&a.width&&a.height&&(a.x!==b.x||a.y!==b.y)&&t.animate)t.animate([{transform:`translate(${b.x-a.x}px,${b.y-a.y}px)`},{transform:'none'}],{duration:850,easing:'ease-out'});}
     }
+    startSideRoll(root);
     void readMarkets(root);
   }
-  function stop(){observer?.disconnect();observer=null;}
+  function stop(){stopSideRoll();observer?.disconnect();observer=null;}
   window.GaemiGTPKrBroadcastDashboard={ready,paint,stop,groups,prefetch:readMarkets,updateFixedQuotes};
 })();
