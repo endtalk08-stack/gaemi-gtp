@@ -140,7 +140,7 @@
       setText(name,displayName);
       name.title = item.name;
       row.classList.toggle('kr-popular__hero',isGrouped&&item.rank===rows[0]?.rank);
-      if(isGrouped)row.style.setProperty('--popular-stock-units',stockUnits(displayName));
+      if(isGrouped){row.style.setProperty('--popular-stock-units',stockUnits(displayName));row.style.setProperty('--popular-rank-digits',String(String(item.rank).length));}
       const rate = item.change_pct;
       const displayed = missing(rate) ? '—' : (rate > 0 ? '+' : '') + rate.toFixed(2) + '%';
       row.dataset.popularRate = displayed;

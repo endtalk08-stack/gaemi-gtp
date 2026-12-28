@@ -97,7 +97,7 @@
   display:block;height:auto;min-height:0;padding:0;background:transparent;border:0;
 }
 .gtv.kr-popular--typography #krPopularRows > .market-stock-row:nth-child(2){--side-max-font:clamp(26px,11.8cqi,55px)}
-.gtv.kr-popular--typography #krPopularRows > .kr-popular__hero{--side-max-font:clamp(28px,12cqi,58px);margin-bottom:clamp(0px,.3vh,4px)}
+.gtv.kr-popular--typography #krPopularRows > .kr-popular__hero{--side-max-font:clamp(28px,12cqi,58px);margin-bottom:clamp(8px,1.7vh,19px)}
 .gtv.kr-popular--typography #krPopularRows .market-stock-content{display:block;min-width:0}
 .gtv.kr-popular--typography #krPopularRows .kr-popular__headline{
   display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:baseline;column-gap:8px;row-gap:1px
@@ -116,15 +116,15 @@
 .kr-popular--typography .kr-popular__quote{display:block;font-size:var(--side-rate-font);line-height:1.14;font-weight:800;letter-spacing:-.055em;white-space:nowrap;text-align:right}
 .kr-popular--typography .kr-popular__rate[data-direction="up"]{color:#C5A65C}
 .kr-popular--typography .kr-popular__rate[data-direction="down"]{color:#7F9CD6}
-.gtv.kr-popular--typography #krPopularRows .kr-popular__hero .kr-popular__headline{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;max-width:100%}
-.gtv.kr-popular--typography #krPopularRows .kr-popular__hero .kr-popular__issue{flex:0 0 100%;min-width:0}
+.gtv.kr-popular--typography #krPopularRows .kr-popular__hero .kr-popular__headline{grid-template-columns:minmax(0,max-content) max-content;justify-content:center;max-width:100%}
+.gtv.kr-popular--typography #krPopularRows .kr-popular__hero .kr-popular__issue{contain:inline-size;min-width:0;padding-inline-start:0}
 .gtv.kr-popular--typography #krPopularRows .kr-popular__hero .market-stock-rank{display:none}
 .gtv.kr-popular--typography #krPopularRows .kr-popular__hero .market-stock-name{font-weight:900;line-height:1.08;text-align:center}
 .kr-popular--typography .kr-popular__hero .kr-popular__quote{font-weight:900;line-height:1.08}
 .gtv.kr-popular--typography #krPopularRows > .market-stock-row:nth-child(2) :is(.market-stock-name,.kr-popular__quote){font-weight:900}
 .gtv.kr-popular--typography #krPopularRows .kr-popular__issue{
   display:block;min-height:20px;max-width:100%;line-height:20px;font-weight:500;
-  grid-column:1/-1;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;color:var(--gtp-muted)
+  grid-column:1/-1;width:100%;min-width:0;box-sizing:border-box;padding-inline-start:calc(4px + clamp(11px,3cqi,15px)*.6*var(--popular-rank-digits,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;color:var(--gtp-muted)
 }
 .gtv.kr-popular--typography #krPopularRows .kr-popular__issue[hidden]{display:block!important;visibility:hidden}
 .kr-popular--typography .kr-popular__more{display:none!important}
