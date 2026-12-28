@@ -2777,7 +2777,29 @@ test('US broadcast industry reuses eight market widgets, futures quotes/news, wi
   assert.ok(parseInt(strip.querySelector('[data-central-widget-id="night-futures"]').style.getPropertyValue('--us-market-name-size'))<=37);
   assert.equal(qqq.querySelector('[data-market-tags] .us-board-news-title').textContent,'나스닥 뉴스');
   for(const [id,title] of [['btc-usd','비트코인 뉴스'],['wti','원유 뉴스']]){const tag=strip.querySelector('[data-central-widget-id="'+id+'"] [data-market-tags]');assert.equal(tag.querySelector('.us-board-news-title').textContent,title);assert.equal(tag.querySelector('time'),null);}
-  assert.deepEqual([...d.querySelectorAll('.industry-sector-menu button')].map(b=>b.textContent),['국내','미국','미국 방송형']);
+  assert.deepEqual([...d.querySelectorAll('.industry-sector-menu button')].map(b=>b.textContent),['국내','미국','미국 방송형','뉴스 순위']);
+  // The new choice is a separate center-only view, backed by the shared 24h news ranker.
+  w.eval(readFileSync('frontend/widgets/news/news-data.js','utf8'));
+  w.eval(readFileSync('frontend/shell/center-chat/home-topics.js','utf8'));
+  const topicRows=[0,1,2].map(i=>({id:'topic-'+i,published_at:now,related_sectors:['반도체','반도체',i===2?'전력·전기설비':'AI·소프트웨어'],related_themes:['HBM',i===2?'전력망':'AI 가속기'],tickers:[i===2?'AAPL':'NVDA'],stock_name:i===2?'애플':'엔비디아'}));
+  topicRows.push({...topicRows[0]},{id:'old',published_at:new Date(Date.now()-86400001).toISOString(),related_sectors:['오래된 뉴스'],tickers:['OLD']});
+  w.GaemiGTPNewsData.registerReader(()=>topicRows);
+  const originalMap=d.querySelector('#marketIndustryMap');
+  const callsBeforeNews=officialCalls;
+  d.querySelector('[data-sector-market="news-topics"]').click();await tick();
+  const topics=d.querySelector('.industry-news-topics');
+  assert.equal(topics.hidden,false);assert.equal(originalMap.inert,true);assert.equal(strip.hidden,true);assert.equal(left.hidden,true);
+  assert.equal(topics.querySelector('h2').textContent,'어떤 섹터 뉴스가 가장 많았나요?');
+  assert.deepEqual([...topics.querySelectorAll('.industry-news-topic-word')].map(x=>x.textContent),['반도체','AI·소프트웨어','전력·전기설비']);
+  assert.equal(w.GaemiGTPNewsData.hasSubscribers(),true);assert.equal(officialCalls,callsBeforeNews);
+  d.querySelector('[data-sector-fold]').click();await tick();
+  assert.equal(topics.hidden,true);assert.equal(w.GaemiGTPNewsData.hasSubscribers(),false);
+  d.querySelector('[data-sector-fold]').click();await tick();
+  assert.equal(topics.hidden,false);assert.equal(w.GaemiGTPNewsData.hasSubscribers(),true);
+  d.querySelector('[data-sector-market="us-board"]').click();await tick();
+  qqq=strip.querySelector('[data-central-widget-id="nasdaq-futures"]');
+  assert.equal(topics.hidden,true);assert.equal(originalMap.inert,false);assert.equal(w.GaemiGTPNewsData.hasSubscribers(),false);
+  assert.equal(d.querySelector('#original-us'),original);
   assert.equal(d.querySelector('[data-us-market-layout]'),null);
   assert.equal(strip.hidden,false);assert.equal(strip.children[0],qqq);
   assert.equal(d.querySelectorAll('[data-central-widget-id="qqq"]').length,1);
