@@ -307,7 +307,7 @@ test('news widget reads only newly arriving news while live mode is on', async (
   assert.ok(calls[0].text.includes('$NVDA, 005930, A320, 3M'));
   assert.ok(incoming[1].body.includes('2028년부터 보잉 787-8, 787-9, 787-10'), 'original article keeps year and aircraft model names');
   assert.ok(incoming[1].body.includes('+2.35%'), 'original article retains its numeric text');
-  assert.ok(!calls[1].text.startsWith('종목 뉴스입니다.'), 'the same category is not announced again while news continues');
+  assert.ok(calls[1].text.startsWith('종목 뉴스입니다.'), 'live repeats the category announcement for each article');
   assert.match(calls[1].text, /두 번째 신규 뉴스 내용입니다/);
   assert.ok(targetSpaces.every(space => space === 'loopback'));
 
@@ -319,7 +319,7 @@ test('news widget reads only newly arriving news while live mode is on', async (
   w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
   await new Promise(resolve => setTimeout(resolve, 100));
   assert.equal(calls.length, 3, 'article before 30 quiet seconds is spoken');
-  assert.ok(!calls[2].text.startsWith('종목 뉴스입니다.'), 'same category stays silent before 30 seconds');
+  assert.ok(calls[2].text.startsWith('종목 뉴스입니다.'), 'live announces each same-category article even without a quiet gap');
   fakeNow += 30000;
   const afterGap = { id: 'ai:after-thirty-second-gap', category: '움직임', title: '30초 공백 후 신규 뉴스',
     summary: '30초 공백 후 신규 뉴스 내용입니다.', body: '30초 공백 후 신규 뉴스 내용입니다.',
@@ -328,7 +328,7 @@ test('news widget reads only newly arriving news while live mode is on', async (
   w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
   await new Promise(resolve => setTimeout(resolve, 100));
   assert.equal(calls.length, 4, 'the new article after a quiet gap is spoken');
-  assert.ok(calls[3].text.startsWith('종목 뉴스입니다.'), 'the same category is announced again after 30 quiet seconds');
+  assert.ok(calls[3].text.startsWith('종목 뉴스입니다.'), 'live also announces articles after a quiet gap');
   assert.match(calls[3].text, /30초 공백 후 신규 뉴스 내용입니다/);
   assert.ok(calls.every(call => !call.text.startsWith('속보입니다.')), 'live news does not use breaking announcement');
   assert.equal(root.querySelector('[data-gnw-broadcast-status]').hidden, true);
@@ -592,6 +592,7 @@ test('▶ on the 종목 tab with 재방송 reads only 종목 news of the last 24
   await new Promise(resolve => setTimeout(resolve, 150));
   const spoken = () => calls.map(text => text.replace(/^(종목 뉴스입니다\.|외신입니다\.) /, ''));   // drop the category intro
   assert.equal(spoken().length, 2, 'only the two 종목 articles of the last 24 hours are read');
+  assert.ok(calls[0].startsWith('종목 뉴스입니다.') && !calls[1].startsWith('종목 뉴스입니다.'), 'replay keeps the existing category-change announcement');
   assert.ok(spoken()[0].includes('엔비디아') && spoken()[1].includes('마이크론'), 'newest first');
   assert.ok(!calls.some(text => text.includes('애플') || text.includes('펫코')),
     'an article older than 24 hours and 외신 are not in the rounds');
@@ -770,6 +771,7 @@ test('broadcast page live mode hides idle captions and shows captions only for a
   w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
   await new Promise(resolve => setTimeout(resolve, 120));
   assert.equal(calls.length, 1);
+  assert.ok(calls[0].startsWith('외신입니다.'), 'each wire article has its live intro');
   assert.match(calls[0], /신규 기사/);
   assert.equal(visible()?.querySelector('[data-gnw-onair-keyword]').textContent, '신규 기사');
   finishReading();
@@ -781,6 +783,7 @@ test('broadcast page live mode hides idle captions and shows captions only for a
   w.dispatchEvent(new w.CustomEvent('gaemi:us-news-ai', { detail: null }));
   await new Promise(resolve => setTimeout(resolve, 120));
   assert.equal(calls.length, 2, 'later new articles still read normally');
+  assert.ok(calls[1].startsWith('외신입니다.'), 'the next same-category wire article has its own intro');
   assert.equal(visible()?.querySelector('[data-gnw-onair-keyword]').textContent, '두 번째 신규 기사');
   finishReading();
   await new Promise(resolve => setTimeout(resolve, 120));

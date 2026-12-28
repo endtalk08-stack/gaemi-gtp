@@ -1504,7 +1504,6 @@
   }
   const BROADCAST_RENDER_SETTLE_MS = 50;
   const BROADCAST_REINTRO_GAP_MS = 3 * 60 * 1000;
-  const LIVE_BROADCAST_REINTRO_GAP_MS = 30 * 1000;
   const BROADCAST_CATEGORY_INTROS = {
     속보: '외신입니다.',
     시장: '시장 뉴스입니다.',
@@ -1531,13 +1530,13 @@
     if (!text) return;
     const category = broadcastCategory(item);
     const now = Date.now();
-    const reintroGap = currentBroadcastMode() === 'live' ? LIVE_BROADCAST_REINTRO_GAP_MS : BROADCAST_REINTRO_GAP_MS;
+    const isLive = currentBroadcastMode() === 'live';
     const silentLongEnough = broadcast.lastSpokenAt > 0
-      && now - broadcast.lastSpokenAt >= reintroGap;
+      && now - broadcast.lastSpokenAt >= BROADCAST_REINTRO_GAP_MS;
     const categoryChanged = broadcast.lastSpokenCategory !== category;
     const intro = BROADCAST_CATEGORY_INTROS[category];
     const spokenText = continuation ? text : breaking ? `속보입니다. ${text}`
-      : intro && (categoryChanged || silentLongEnough) ? `${intro} ${text}` : text;
+      : intro && (isLive || categoryChanged || silentLongEnough) ? `${intro} ${text}` : text;
     const controller = new AbortController();
     broadcast.abortController = controller;
     const response = await fetch(TTS_ENDPOINT, {
