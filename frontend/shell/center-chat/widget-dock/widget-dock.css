@@ -1211,6 +1211,26 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 .gswr-stock-issue{display:block;flex:0 0 100%;min-width:0;max-width:100%;min-height:20px;line-height:20px;font-size:var(--gtp-quote-size,16px);font-weight:500;color:var(--gtp-muted);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gswr-stock-issue.is-empty{visibility:hidden}
 
+/* Mirror the two broadcast side panels: lead centered, three stock lines left/right aligned.
+   The shared clock owns text-only roll animations; the panel and its quote requests stay fixed. */
+.gswr-shared-roll .gswr-group,.gswr-shared-roll .gswr-stock,.gswr-shared-roll .gswr-stock:first-child .gswr-stock-name{animation:none}
+.gswr-shared-roll :is(.gswr-stock,.gswr-sector-line){
+  --side-max-font:clamp(22px,10cqw,48px);
+  --side-name-font:clamp(16px,calc((100cqw - 108px) / var(--gswr-stock-units,5)),var(--side-max-font));
+  --side-rate-font:clamp(16px,calc((100cqw - 46px - var(--gswr-stock-units,5)*var(--side-name-font)) / 4.2),var(--side-max-font))
+}
+.gswr-shared-roll .gswr-stock:first-child{--side-max-font:clamp(26px,11.8cqw,55px)}
+.gswr-shared-roll .gswr-sector-line{--side-max-font:clamp(28px,12cqw,58px);flex-wrap:nowrap}
+.gswr-shared-roll .gswr-stock{display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:baseline;column-gap:8px;row-gap:1px}
+.gswr-shared-roll .gswr-stock-name-group{justify-content:flex-start}
+.gswr-shared-roll .gswr-stock-issue{grid-column:1/-1}
+.gswr-shared-roll :is(.gswr-name,.gswr-stock-name){font-size:var(--side-name-font);white-space:nowrap;text-wrap:nowrap;overflow-wrap:normal}
+.gswr-shared-roll .gswr-stock-name{text-align:left}
+.gswr-shared-roll .gswr-stock:first-child .gswr-stock-name{font-size:var(--side-name-font)}
+.gswr-shared-roll .gswr-rate,.gswr-shared-roll .gswr-stock:first-child .gswr-rate{font-size:var(--side-rate-font);text-align:right}
+.gswr-shared-roll .gswr-sector-line :is(.gswr-name,.gswr-rate){line-height:1.08}
+
+
 /* Broadcast shell: hide the line paint, not the layout widths or resize hit areas. */
 :root[data-broadcast-market-layout] :is(#leftMarketSidebar, #leftContextSidebar, #leftPluginSidebar, #leftSidebarHome) {
   border-right-color: transparent !important;
