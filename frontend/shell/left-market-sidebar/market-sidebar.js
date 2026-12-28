@@ -742,7 +742,7 @@
       };
       industryTreemapResizeObserver = window.ResizeObserver ? new window.ResizeObserver(resize) : {};
       industryTreemapResizeObserver.observe?.(list);
-      if(list.parentElement?.hasAttribute('data-industry-widget-target'))industryTreemapResizeObserver.observe?.(list.parentElement);
+      if(list.parentElement?.classList?.contains('industry-sector-domestic'))industryTreemapResizeObserver.observe?.(list.parentElement);
       const pane = document.getElementById('mainContent');
       if (pane) industryTreemapResizeObserver.observe?.(pane);
       window.addEventListener('resize', resize);
