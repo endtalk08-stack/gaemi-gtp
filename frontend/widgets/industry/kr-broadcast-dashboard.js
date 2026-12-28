@@ -69,7 +69,7 @@
         const t=tile(label,quotes[id]?.change_pct,split,id),rate=t.querySelector('.krbd-rate');
         rate.classList.toggle('krbd-rate-float',finite(quotes[id]?.change_pct));
         const phase=[...id].reduce((a,ch)=>a+ch.charCodeAt(0),0)%12;
-        rate.style.setProperty('--krbd-float-delay',(-phase*.3)+'s');
+        t.style.setProperty('--krbd-float-delay',(-phase*.3)+'s');
         grid.append(t);
       }
       g.append(h,grid);row.append(g);
@@ -128,7 +128,13 @@
       const single=[t.dataset.label], split=t.dataset.split?.split('|'), one=candidate(single),two=split?candidate(split):0;
       const parts=two>one*1.12?split:single, size=Math.max(one,two>one*1.12?two:one);
       name.textContent=parts.join('\n');name.style.fontSize=size+'px';
-      rate.style.fontSize=Math.max(minFont,Math.round(size*.72))+'px';if(price)price.style.fontSize=rate.style.fontSize;
+      let rateSize=Math.max(minFont,Math.round(size*.72));
+      rate.style.fontSize=rateSize+'px';if(price)price.style.fontSize=rate.style.fontSize;
+      if(t.closest('.krbd-stock-grid')){
+        // Real element width accounts for tabular digits and the browser font.
+        while(rateSize>minFont&&rate.getBoundingClientRect().width>t.clientWidth-4)
+          rate.style.fontSize=(--rateSize)+'px';
+      }
     }
   }
   function applyMarket(root){
@@ -190,6 +196,7 @@
       if(rate.textContent===next)continue;
       refit ||= next.length>rate.textContent.length;
       rate.textContent=next;
+      refit ||= rate.getBoundingClientRect().width>t.clientWidth-4;
       rate.classList.add('krbd-rate-float');
       color(t,q.change_pct);
     }

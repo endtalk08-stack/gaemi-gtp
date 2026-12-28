@@ -2539,6 +2539,8 @@ test('fixed domestic dashboard has eleven stable groups, eight market tiles, one
   dash.stop();assert.equal(cleared,true);
   assert.equal(root.querySelectorAll('.krbd-stock-grid .krbd-rate-float').length,2,'only valid central rates float');
   assert.equal(root.querySelectorAll('.krbd-side .krbd-rate-float').length,0,'side rates use group roll only');
+  assert.ok([...root.querySelectorAll('.krbd-stock-grid .krbd-rate-float')].every(rate=>rate.parentElement.style.getPropertyValue('--krbd-float-delay')!==''),'both central labels inherit the exact same phase');
+  assert.match(boardCss,/\.krbd-stock-grid \.krbd-tile:has\(>\.krbd-rate-float\)>\.krbd-name/);
   assert.match(boardCss,/\bkrbd-center-rate-float\b/);
   assert.match(boardCss,/prefers-reduced-motion:reduce/);
   await new Promise(resolve=>setTimeout(resolve,0));
