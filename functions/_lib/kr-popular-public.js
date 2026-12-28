@@ -130,9 +130,10 @@ export async function readKrPopularIntraday(env, now = Date.now()) {
       try {url=new URL(r.url);} catch {return [];}
       if (!['https:','http:'].includes(url.protocol)||url.username||url.password||url.href.length>2048) return [];
       const body=r.lines.join('\n\n'), name=r.stock_name, keyword=r.keyword;
+      const title=feature && typeof r.title==='string' && r.title.trim() && r.title.length<=180 ? r.title.trim() : name+' · '+keyword;
       seen.add(r.id);
       return [{id:'macro:'+r.id,category:feature?(r.change_pct>0?'왜 올랐어?':'왜 떨어졌어?'):'종목',source:'개미지티피',provider:'국내 인기순위',
-        stock_name:name,title:name+' · '+keyword,body,summary:body,body_only:true,article_format:'kr_popular_published_summary',
+        stock_name:name,title,body,summary:body,body_only:true,article_format:'kr_popular_published_summary',
         keyword,headline_keyword:keyword,issues:[keyword],tickers:[],markets:[],url:url.href,published_at:r.published_at,
         ai_analyzed_at:Number.isFinite(Date.parse(r.ai_analyzed_at))?r.ai_analyzed_at:r.published_at,...companyMetadata(name, registry)}];
     });
