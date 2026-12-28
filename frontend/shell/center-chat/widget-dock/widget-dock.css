@@ -1243,6 +1243,9 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
   :root[data-broadcast-market-layout] #centralWidgetDockBody > .central-widget-card--kospi[data-central-widget-id="qqq"]:has(> [data-market-tags="nasdaq-list"]){
     height:180px;min-height:180px;grid-template-rows:24px 24px minmax(0,1fr);
   }
+  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> [data-central-widget-id="btc-krw"]):has(> [data-central-widget-id="btc-usd"]) > .central-widget-card--kospi[data-central-widget-id="qqq"]:has(> [data-market-tags="nasdaq-list"]){
+    grid-row:span 2!important;
+  }
 }
 /* Broadcast's selected QQQ + BTC/KRW + BTC/USD combination: reserve the three
    market slots even when a saved manual order puts a caption/map between them.
