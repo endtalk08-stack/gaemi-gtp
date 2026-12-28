@@ -440,7 +440,7 @@ export async function macroFeed({ env }, original = false, withKrPopular = false
       body, article_format: 'ai_body', company_profiles,
       ...(raw.provider === 'Reuters' ? { provider: 'Reuters', main_category: raw.main_category,
         source_published_at: raw.source_published_at, markets: list(raw.markets,10,30),
-        tickers: list(raw.tickers,20,12), url: /^https:\/\/kr\.tradingview\.com\/news\//.test(raw.url || '') ? raw.url : '' } : {}),
+        tickers: raw.main_category === '시장' ? [] : list(raw.tickers,20,12), url: /^https:\/\/kr\.tradingview\.com\/news\//.test(raw.url || '') ? raw.url : '' } : {}),
       ...(raw.provider === 'Quartr' ? {provider:'Quartr', main_category:'종목',source_published_at:raw.source_published_at,
         issues:[text(raw.keyword,60)],url:/^https:\/\/www\.tradingview\.com\/news\//.test(raw.url || '')?raw.url:''} : {}) };
   }).filter(row => row && !seen.has(row.id) && seen.add(row.id));
