@@ -378,26 +378,17 @@
     const visible=Boolean(strip && market==='us-board' && !target.classList.contains('industry-sector-folded') && !target.classList.contains('industry-sector-news-topics') &&
       target.closest('[data-central-widget-id="industry"]')?.parentElement===document.getElementById('centralWidgetDockBody'));
     if(strip) {
-      const embedded=visible;
-      strip.hidden=!embedded;
+      // Broadcast industry is an independent widget. Never take existing market cards
+      // from their saved positions or activate cards the user has not added.
+      strip.hidden=true;
       target.classList.toggle('industry-sector-us-board',visible);
-      target.classList.remove('industry-sector-us-board-separate');
+      target.classList.toggle('industry-sector-us-board-separate',visible);
       for(const side of target.querySelectorAll('[data-us-rank-side]'))side.hidden=!visible;
-      if(embedded){
-        for(const [id,label] of [['eth','이더리움'],['xrp','리플']]){
-          if(strip.querySelector('[data-us-board-placeholder="'+id+'"]'))continue;
-          const tile=node('div','us-board-market-placeholder');
-          tile.dataset.usBoardPlaceholder=id;tile.title=label+' 시세 미연결';
-          tile.setAttribute('aria-label',label+' 시세 미연결');
-          tile.append(node('span','us-board-placeholder-value','X'));
-          strip.append(tile);
-        }
-        paintUsMarketStrip(strip);
-      }else strip.querySelectorAll('[data-us-board-placeholder]').forEach(tile=>tile.remove());
+      strip.querySelectorAll('[data-us-board-placeholder]').forEach(tile=>tile.remove());
       if(visible){paintUsRankings(target);startUsRankings(target);}
     }
     if(!visible)stopUsRankings();
-    window.GaemiGTPWidgetDock?.setIndustryMarketStrip?.(visible?strip:null);
+    window.GaemiGTPWidgetDock?.setIndustryMarketStrip?.(null);
   }
   // The center's optional news-frequency view reuses the same 24h ranker
   // and normalized news snapshot as the home page. No new provider or quote poll.
