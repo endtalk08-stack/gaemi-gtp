@@ -2536,6 +2536,19 @@ test('fixed domestic dashboard has eleven stable groups, eight market tiles, one
   assert.deepEqual([...root.querySelectorAll('.krbd-side')].map(side=>side.textContent),unchanged);
   assert.ok(animated.every(x=>x.frames.every(f=>!('backgroundColor' in f))));
   dash.stop();assert.equal(cleared,true);
+  // Central change motion differs from side translation and never flashes colors.
+  animated.length=0;
+  data.fixed_quotes['005930'].change_pct=-2;
+  data.fixed_quotes['000660'].change_pct=1;
+  dash.updateFixedQuotes(root,data);
+  assert.equal(animated.length,2);
+  assert.ok(animated.every(x=>x.target.matches('.krbd-stock-grid .krbd-rate')));
+  assert.deepEqual(animated.map(x=>x.options.delay),[0,36]);
+  assert.ok(animated.every(x=>x.frames.every(f=>/^scale\(/.test(f.transform)&&!('backgroundColor' in f)&&!('opacity' in f))));
+  animated.length=0;dash.updateFixedQuotes(root,data);assert.equal(animated.length,0);
+  data.fixed_quotes['005930'].change_pct=-1;
+  dash.updateFixedQuotes(root,{...data,dashboard_stale:true});assert.equal(animated.length,0);
+  w.matchMedia=()=>({matches:true});dash.updateFixedQuotes(root,data);assert.equal(animated.length,0);
   await new Promise(resolve=>setTimeout(resolve,0));
   dom.window.close();
 });
