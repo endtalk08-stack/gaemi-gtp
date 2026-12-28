@@ -2116,7 +2116,8 @@ test('news homepage centers greeting, anchors composer at bottom and centers mas
     w.eval(readFileSync('frontend/shell/center-chat/news-feed.js','utf8'));
     const news = url.endsWith('/');
     assert.equal(w.document.documentElement.classList.contains('gaemi-news-page'), news);
-    assert.equal(w.document.querySelector('#mainHeroView .gaemi-home-heading').textContent, news ? '어떤 뉴스를 듣고 싶으세요?' : '시장이 움직인 순간');
+    w.eval(readFileSync('frontend/shell/center-chat/home-topics.js','utf8'));
+    assert.equal(w.document.querySelector('#mainHeroView .gaemi-home-heading').textContent, news ? '어떤 섹터를 듣고 싶으세요?' : '시장이 움직인 순간');
     assert.ok(w.document.querySelector('#mainHeroView .gaemi-home-search #heroStockInput'));
     const homeCaption = w.document.querySelector('#mainHeroView [data-home-news-caption]');
     assert.equal(Boolean(homeCaption),news);
