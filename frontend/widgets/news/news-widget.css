@@ -387,5 +387,9 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
     font-weight:800; line-height:1.12; letter-spacing:-.055em;
     word-break:keep-all; overflow-wrap:anywhere; text-wrap:balance;
     text-shadow:0 2px 8px rgba(0,0,0,.85);
+    animation:gnwOnAirTagFloat 6.4s ease-in-out infinite;
   }
+  .gnw-onair-taxonomy-side--theme span {animation-delay:-1.6s}
 }
+@keyframes gnwOnAirTagFloat {0%,100%{transform:translate(-4px,3px)}50%{transform:translate(4px,-5px)}}
+@media(prefers-reduced-motion:reduce){.gnw-onair-taxonomy-side span{animation:none!important}}
