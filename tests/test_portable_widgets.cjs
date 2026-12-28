@@ -2938,6 +2938,7 @@ test('optional rising-sector widget uses the existing ETF snapshot, keeps positi
   const dom=new JSDOM('<aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>', {url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
   const w=dom.window,timers=new Map(),requests=[];
   let sequence=0;w.setInterval=(fn,delay)=>{const id=++sequence;timers.set(id,{fn,delay});return id;};w.clearInterval=id=>timers.delete(id);
+  let finishRoll;const nativeTimeout=w.setTimeout.bind(w);w.setTimeout=(fn,ms)=>{if(ms===780){finishRoll=fn;return 99;}return nativeTimeout(fn,ms);};
   w.fetch=async url=>{requests.push(url);return {ok:false};};
   w.HTMLElement.prototype.getClientRects=function(){return [{}];};
   w.localStorage.setItem('gaemiGTP_rising_sector_market_v1','kr');
@@ -2965,8 +2966,8 @@ test('optional rising-sector widget uses the existing ETF snapshot, keeps positi
   assert.equal(card.querySelectorAll('.gswr-rate')[2].dataset.direction,'down');
   assert.equal(card.querySelectorAll('.gswr-stock').length,3);
   const roll=[...timers.values()].find(x=>x.delay===10000);
-  assert.ok(roll);roll.fn();assert.equal(card.querySelector('.gswr-name').textContent,'2차전지');
-  roll.fn();assert.equal(card.querySelector('.gswr-name').textContent,'헬스케어');
+  assert.ok(roll);const advance=()=>{roll.fn();if(finishRoll){const finish=finishRoll;finishRoll=null;finish();}};advance();assert.equal(card.querySelector('.gswr-name').textContent,'2차전지');
+  advance();assert.equal(card.querySelector('.gswr-name').textContent,'헬스케어');
   assert.equal(requests.filter(u=>String(u).includes('etf-ranks')).length,0);
   assert.equal(dock.isActive('trading-value'),true);
   card.querySelector('[data-gswr-menu-toggle]').click();
