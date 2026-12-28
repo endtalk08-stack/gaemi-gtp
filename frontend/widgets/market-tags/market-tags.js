@@ -75,13 +75,13 @@
   };
 
   // The standalone Nasdaq market column uses only existing saved Nasdaq market news.
-  // Stock-only Reuters/Alpaca stories and unlabeled outside headlines do not qualify.
+  // Reuters and unlabeled outside headlines do not qualify for the Nasdaq widget.
   function nasdaqMarketTags(rows,now=Date.now()) {
     return (Array.isArray(rows)?rows:[]).filter(r=>{
       if(!r||!Array.isArray(r.markets)||!r.markets.some(m=>MARKET_CARDS[String(m).trim()]?.includes('qqq')))return false;
       const t=Date.parse(r.published_at);
       if(!Number.isFinite(t)||t>now||now-t>=MAX_AGE_MS)return false;
-      if(r.provider==='Reuters')return r.source==='개미지티피'&&r.main_category==='시장';
+      if(r.provider==='Reuters')return false;
       if(r.source==='FinancialJuice')return ['시장','지수','지표','금리','연준','연준·금리','정책','정책·규제','정책·관세'].includes(r.rule_category||r.category);
       return false;
     }).flatMap(r=>{
@@ -104,6 +104,7 @@
       const ids = new Set((Array.isArray(r.markets) ? r.markets : [])
         .flatMap(name => MARKET_CARDS[String(name || '').trim()] || []));
       for (const id of ids) {
+        if (id==='qqq' && r.provider==='Reuters') continue;
         const tag = String((r.issues || [])[0] || r.keyword || '')
           .replace(/^#+/, '').trim();
         if (!tag) continue;
