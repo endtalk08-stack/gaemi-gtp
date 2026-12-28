@@ -7,7 +7,7 @@
   const heading=hero?.querySelector('.gaemi-home-heading');
   if(!heading)return;
   const panel=document.createElement('div');
-  panel.className='fm-home-typography';
+  panel.className='fm-home-typography is-loading';
   const area=document.createElement('div');
   area.className='fm-home-topics';
   area.setAttribute('aria-label','최근 24시간 뉴스에 자주 등장한 섹터·종목·테마');
@@ -15,7 +15,8 @@
   area.hidden=true;
   heading.before(panel);
   panel.append(heading,area);
-  const fallbackHeading=heading.textContent;
+  const fallbackHeading='어떤 섹터를 듣고 싶으세요?';
+  heading.textContent=fallbackHeading;
   const kinds=['sector','stock','theme'];
   const labels={sector:'섹터',stock:'종목',theme:'테마'};
   const question={sector:'섹터를',stock:'종목을',theme:'테마를'};
@@ -25,7 +26,7 @@
     const s=clean(v).replace(/^\$/,'').replace(/^US:/i,'').replace(/\.(?:O|N|K)$/i,'').toUpperCase();
     return s==='GOOG'?'GOOGL':s;
   };
-  let painted='', ranked={sector:[],stock:[],theme:[]}, phase=0, cycle=0;
+  let painted='', ranked={sector:[],stock:[],theme:[]}, phase=0, cycle=0, transition=0;
   function rank(rows,now){
     const tables={sector:new Map(),stock:new Map(),theme:new Map()};
     let order=0;
@@ -60,6 +61,8 @@
     return Object.fromEntries(Object.entries(tables).map(([kind,map])=>[kind,[...map.values()].sort((a,b)=>b.count-a.count||b.latest-a.latest||a.order-b.order).slice(0,3)]));
   }
   function draw(){
+    if(transition){clearTimeout(transition);transition=0;}
+    panel.classList.remove('is-rolling-out');
     const available=kinds.filter(kind=>ranked[kind].length);
     if(!available.length){
       panel.classList.remove('is-active');
@@ -70,12 +73,16 @@
     }
     if(!available.includes(kinds[phase]))phase=kinds.indexOf(available[0]);
     const kind=kinds[phase], entries=ranked[kind];
+    panel.classList.remove('is-loading');
     panel.classList.add('is-active');
     panel.dataset.topicKind=kind;
     const noun=document.createElement('span');
     noun.className='fm-home-topic-kind';
+    const slot=document.createElement('span');
+    slot.className='fm-home-topic-slot';
     noun.textContent=question[kind];
-    heading.replaceChildren(document.createTextNode('어떤 '),noun,document.createTextNode(' 듣고 싶으세요?'));
+    slot.append(noun);
+    heading.replaceChildren(document.createTextNode('어떤 '),slot,document.createTextNode(' 듣고 싶으세요?'));
     area.hidden=false;
     area.replaceChildren();
     for(const [index,entry] of entries.entries()){
@@ -115,15 +122,24 @@
   }
   function updateCycle(){
     if(cycle){clearInterval(cycle);cycle=0;}
+    if(transition){clearTimeout(transition);transition=0;}
+    panel.classList.remove('is-rolling-out');
     if(hero.classList.contains('hidden')||document.hidden)return;
     // A purely local visual cycle: it never fetches data.
     cycle=setInterval(()=>{
       if(hero.classList.contains('hidden')||document.hidden||!panel.classList.contains('is-active'))return;
       const available=kinds.filter(kind=>ranked[kind].length);
       if(available.length<2)return;
-      const active=available.indexOf(kinds[phase]);
-      phase=kinds.indexOf(available[(active+1)%available.length]);
-      draw();
+      const advance=()=>{
+        transition=0;
+        if(hero.classList.contains('hidden')||document.hidden){panel.classList.remove('is-rolling-out');return;}
+        const active=available.indexOf(kinds[phase]);
+        phase=kinds.indexOf(available[(active+1)%available.length]);
+        draw();
+      };
+      if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){advance();return;}
+      panel.classList.add('is-rolling-out');
+      transition=setTimeout(advance,500);
     },7600);
   }
   let wasVisible=false;
@@ -133,7 +149,7 @@
       refresh();
       // Reuse the existing deduplicated macro-news loader once on opening home.
       // Existing feed events update the suggestions; no independent polling.
-      if(!wasVisible)Promise.resolve(window.GaemiGTPUsMacroNews?.load?.()).then(refresh).catch(()=>{});
+      if(!wasVisible)Promise.resolve(window.GaemiGTPUsMacroNews?.load?.()).then(refresh).catch(()=>{}).finally(()=>panel.classList.remove('is-loading'));
     }
     if(visible!==wasVisible)updateCycle();
     wasVisible=visible;

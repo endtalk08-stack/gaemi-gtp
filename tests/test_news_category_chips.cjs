@@ -172,7 +172,7 @@ test('home topics cycle three ranked entries per kind without extra data request
     {id:'d',published_at:at(4000),tickers:['$AAPL'],related_sectors:['전자부품'],related_themes:['스마트폰']},
     {id:'old',published_at:at(86400001),tickers:['$OLD'],related_sectors:['오래된 섹터'],related_themes:['오래된 테마']}
   ];
-  let loads=0,cycle;const clicks=[];w.setInterval=(fn,ms)=>{assert.equal(ms,7600);cycle=fn;return 1};w.clearInterval=()=>{};
+  let loads=0,cycle,finishRoll;const clicks=[];w.setInterval=(fn,ms)=>{assert.equal(ms,7600);cycle=fn;return 1};w.clearInterval=()=>{};w.setTimeout=(fn,ms)=>{assert.equal(ms,500);finishRoll=fn;return 2};w.clearTimeout=()=>{};
   w.GaemiGTPNewsData={getItems:()=>[...rows,rows[0]]};
   w.GaemiGTPUsMacroNews={load:()=>{loads++;return Promise.resolve();}};
   w.GaemiGTPNewsWidget={relatedStockName:x=>({SPCX:'스페이스X',UBER:'우버',AAPL:'애플'})[x]||''};
@@ -184,11 +184,11 @@ test('home topics cycle three ranked entries per kind without extra data request
   assert.equal(heading(),'어떤 섹터를 듣고 싶으세요?');
   assert.equal(d.querySelector('.fm-home-topic--sector').title,'섹터 1위 · 기사 2건');
   d.querySelector('.fm-home-topic--sector').click();
-  cycle();
+  cycle();assert.ok(d.querySelector('.is-rolling-out'));finishRoll();
   assert.deepEqual(words(),['스페이스X','우버','애플']);
   assert.equal(heading(),'어떤 종목을 듣고 싶으세요?');
   d.querySelector('.fm-home-topic--stock').click();
-  cycle();
+  cycle();assert.ok(d.querySelector('.is-rolling-out'));finishRoll();
   assert.deepEqual(words(),['HBM','자율주행','스마트폰']);
   assert.equal(heading(),'어떤 테마를 듣고 싶으세요?');
   d.querySelector('.fm-home-topic--theme').click();
@@ -196,7 +196,7 @@ test('home topics cycle three ranked entries per kind without extra data request
   assert.equal(clicks[1].selection.symbol,'SPCX');
   assert.equal(clicks[2].selection.newsTag.kind,'theme');assert.equal(clicks[2].selection.newsTag.value,'HBM');
   assert.equal(loads,1);
-  cycle();assert.deepEqual(words(),['반도체','자동차·모빌리티','전자부품']);
+  cycle();assert.ok(d.querySelector('.is-rolling-out'));finishRoll();assert.deepEqual(words(),['반도체','자동차·모빌리티','전자부품']);
   assert.equal(loads,1);
   await Promise.resolve();dom.window.close();
 });
