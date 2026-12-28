@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/feature_keyword_length_smoke_20261228.py","request_id":"feature-keyword-length-smoke-20261228","timeout":180}
