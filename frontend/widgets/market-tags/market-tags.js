@@ -279,7 +279,7 @@
       const nasdaq=id==='nasdaq-futures';
       // On the main broadcast only, the existing QQQ card shows four related headlines.
       // No quote changes and no new data or model request.
-      const nasdaqList=latest&&!board&&id==='qqq'&&Boolean(card.closest('[data-portable-widget-slot="left"]'));
+      const nasdaqList=latest&&!board&&id==='qqq'&&Boolean(card.closest('#centralWidgetDockBody, [data-portable-widget-slot="left"]'));
       if(nasdaqList){
         const selected=boardTags(withQqqReason(card,[...tags,...nasdaqRelated]),Date.now(),4);
         if(line&&line.dataset.marketTags!=='nasdaq-list'){line.remove();line=null;}
