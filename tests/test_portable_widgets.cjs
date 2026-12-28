@@ -2843,3 +2843,11 @@ test('Reuters company subject is the same in each related stock watchlist keywor
   assert.deepEqual([...d.querySelectorAll('.gwl-row .ai-stock-keyword-text')].map(x=>x.textContent),
     ['SK하이닉스 HBM4E 양산','SK하이닉스 HBM4E 양산','SK하이닉스 HBM4E 양산']);
 });
+
+test('US broadcast paired float is scoped to the central stock labels',()=>{
+  const css=readFileSync('frontend/widgets/industry/industry-widget.css','utf8');
+  const js=readFileSync('frontend/shell/left-market-sidebar/market-sidebar.js','utf8');
+  assert.ok(css.includes('.industry-sector-us-board #marketIndustryMap .us-board-paired-float>:is(.industry-map-stock-name,.industry-map-stock-change)'));
+  assert.ok(js.includes("if(board&&label.mode==='full'&&!tile.classList.contains('industry-map-stock-rate-only')&&Number.isFinite(stockPctFor(cell.item.stock)))"));
+  assert.ok(js.includes("tile.style.setProperty('--us-board-float-low',h<70?'-1.5px':'-3px')"));
+});
