@@ -310,7 +310,8 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
   font-size:2.6vw; line-height:1.15; font-weight:900; letter-spacing:0.02em;
   transform:skewX(-14deg); box-shadow:0 0.3vw 0.8vw rgba(0,0,0,.55);
 }
-.gnw-onair-caption.is-breaking .gnw-onair-breaking { display:block; }
+.gnw-onair-caption.is-breaking .gnw-onair-breaking,
+.gnw-onair-caption.is-movement .gnw-onair-breaking { display:block; }
 
 /* 방송 캐릭터 개미롱: centered right above the headline keyword caption while an article is read
    (owner 2026-12-15; 768x1024 drawings, 36% of the screen height). showBroadcastCaption sets
