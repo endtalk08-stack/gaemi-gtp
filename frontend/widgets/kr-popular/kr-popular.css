@@ -119,4 +119,4 @@
 }
 .gtv.kr-popular--typography #krPopularRows .kr-popular__issue[hidden]{display:block!important;visibility:hidden}
 .kr-popular--typography .kr-popular__more{display:none!important}
-.kr-popular--typography .kr-popular__name-group > .kr-popular__sector{line-height:1.12;max-width:40%;text-align:center;flex:0 1 auto}
+.kr-popular--typography .kr-popular__name-group > .kr-popular__sector{line-height:1.12;max-width:none;text-align:center;flex:0 0 auto;white-space:nowrap;overflow:visible;text-overflow:clip}
