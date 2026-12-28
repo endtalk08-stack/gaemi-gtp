@@ -1,32 +1,13 @@
-/* Home-only topic suggestions from the existing 24-hour news snapshot.
+/* Shared 24-hour news topic ranking; the original home display remains news-only.
    No new endpoint, polling timer, AI or quote request. */
 (function(){
   'use strict';
-  if(window.GaemiGTPPageMode!=='news')return;
-  const hero=document.getElementById('mainHeroView');
-  const heading=hero?.querySelector('.gaemi-home-heading');
-  if(!heading||hero.querySelector('.fm-home-typography'))return;
-  const panel=document.createElement('div');
-  panel.className='fm-home-typography is-loading';
-  const area=document.createElement('div');
-  area.className='fm-home-topics';
-  area.setAttribute('aria-label','최근 24시간 뉴스에 자주 등장한 섹터·종목·테마');
-  area.setAttribute('data-home-topics','');
-  area.hidden=true;
-  heading.before(panel);
-  panel.append(heading,area);
-  const fallbackHeading='어떤 섹터를 듣고 싶으세요?';
-  heading.textContent=fallbackHeading;
-  const kinds=['sector','stock','theme'];
-  const labels={sector:'섹터',stock:'종목',theme:'테마'};
-  const particles={sector:'를',stock:'을',theme:'를'};
   const DAY=86400000;
   const clean=v=>typeof v==='string'?v.trim().replace(/\s+/g,' '):'';
   const canonical=v=>{
     const s=clean(v).replace(/^\$/,'').replace(/^US:/i,'').replace(/\.(?:O|N|K)$/i,'').toUpperCase();
     return s==='GOOG'?'GOOGL':s;
   };
-  let painted='', ranked={sector:[],stock:[],theme:[]}, phase=0, cycle=0, transition=0;
   function rank(rows,now){
     const tables={sector:new Map(),stock:new Map(),theme:new Map()};
     let order=0;
@@ -60,6 +41,27 @@
     }
     return Object.fromEntries(Object.entries(tables).map(([kind,map])=>[kind,[...map.values()].sort((a,b)=>b.count-a.count||b.latest-a.latest||a.order-b.order).slice(0,3)]));
   }
+  window.GaemiGTPNewsTopicRanking=Object.freeze({rank});
+  window.dispatchEvent(new CustomEvent('gaemi:topic-ranking-ready'));
+  if(window.GaemiGTPPageMode!=='news')return;
+  const hero=document.getElementById('mainHeroView');
+  const heading=hero?.querySelector('.gaemi-home-heading');
+  if(!heading||hero.querySelector('.fm-home-typography'))return;
+  const panel=document.createElement('div');
+  panel.className='fm-home-typography is-loading';
+  const area=document.createElement('div');
+  area.className='fm-home-topics';
+  area.setAttribute('aria-label','최근 24시간 뉴스에 자주 등장한 섹터·종목·테마');
+  area.setAttribute('data-home-topics','');
+  area.hidden=true;
+  heading.before(panel);
+  panel.append(heading,area);
+  const fallbackHeading='어떤 섹터를 듣고 싶으세요?';
+  heading.textContent=fallbackHeading;
+  const kinds=['sector','stock','theme'];
+  const labels={sector:'섹터',stock:'종목',theme:'테마'};
+  const particles={sector:'를',stock:'을',theme:'를'};
+  let painted='', ranked={sector:[],stock:[],theme:[]}, phase=0, cycle=0, transition=0;
   function draw(){
     if(transition){clearTimeout(transition);transition=0;}
     panel.classList.remove('is-rolling-out');
