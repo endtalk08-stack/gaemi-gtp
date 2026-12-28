@@ -116,7 +116,8 @@
 .kr-popular--typography .kr-popular__quote{display:block;font-size:var(--side-rate-font);line-height:1.14;font-weight:800;letter-spacing:-.055em;white-space:nowrap;text-align:right}
 .kr-popular--typography .kr-popular__rate[data-direction="up"]{color:#C5A65C}
 .kr-popular--typography .kr-popular__rate[data-direction="down"]{color:#7F9CD6}
-.gtv.kr-popular--typography #krPopularRows .kr-popular__hero .kr-popular__headline{grid-template-columns:minmax(0,max-content) max-content;justify-content:center}
+.gtv.kr-popular--typography #krPopularRows .kr-popular__hero .kr-popular__headline{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;max-width:100%}
+.gtv.kr-popular--typography #krPopularRows .kr-popular__hero .kr-popular__issue{flex:0 0 100%;min-width:0}
 .gtv.kr-popular--typography #krPopularRows .kr-popular__hero .market-stock-rank{display:none}
 .gtv.kr-popular--typography #krPopularRows .kr-popular__hero .market-stock-name{font-weight:900;line-height:1.08;text-align:center}
 .kr-popular--typography .kr-popular__hero .kr-popular__quote{font-weight:900;line-height:1.08}
