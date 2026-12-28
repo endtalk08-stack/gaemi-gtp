@@ -10,10 +10,11 @@
   const preview = new URLSearchParams(location.search).get('kr-rank-demo') === '1' &&
     (['localhost', '127.0.0.1'].includes(location.hostname) ||
       /^pr-\d+\.gaemigtp-main\.pages\.dev$/.test(location.hostname));
-  // Temporary comparison on preview only; never change the default view from a URL on production.
   const mountSelector = '[data-kr-popular-target]';
   let generation = 0, active, timer, rollTimer, abort, last, mountVisible = false, mountGrouped = false;
-  let groupIndex=0, groupPages=[];
+  let groupIndex=0, groupPages=[], unsubscribeRoll=null;
+  const GROUP_SIZE=4;
+  const stockUnits=name=>String(Math.max(3,[...name].reduce((n,ch)=>n+(/[A-Za-z0-9]/.test(ch)?.65:1),0)));
   const grouped = node => window.GaemiGTPPageMode==='broadcast' && Boolean(node?.closest?.('#rightPanel'));
   // Restore only the widget placement; start folded on each page load.
   let folded = !preview;
@@ -92,9 +93,9 @@
       r => r && Number.isInteger(r.rank) && r.rank >= 1 && r.rank <= 20 &&
         typeof r.name === 'string' && r.name && !used.has(r.rank) && used.add(r.rank)
     ).sort((a, b) => a.rank - b.rank);
-    groupPages=[...new Set(allRows.map(row=>Math.floor((row.rank-1)/5)))];
+    groupPages=[...new Set(allRows.map(row=>Math.floor((row.rank-1)/GROUP_SIZE)))];
     if(!groupPages.includes(groupIndex))groupIndex=groupPages[0]??0;
-    const first=groupIndex*5+1,lastRank=first+4;
+    const first=groupIndex*GROUP_SIZE+1,lastRank=first+GROUP_SIZE-1;
     const rows=isGrouped?allRows.filter(r=>r.rank>=first&&r.rank<=lastRank):allRows.slice(0, more ? 20 : 10);
     const groupHead=active.querySelector('[data-kr-popular-group-head]');
     if(groupHead){
@@ -138,12 +139,14 @@
       const {name,change,quote,headline,issue,rank} = parts;
       setText(name,displayName);
       name.title = item.name;
+      row.classList.toggle('kr-popular__hero',isGrouped&&item.rank===rows[0]?.rank);
+      if(isGrouped)row.style.setProperty('--popular-stock-units',stockUnits(displayName));
       const rate = item.change_pct;
       const displayed = missing(rate) ? '—' : (rate > 0 ? '+' : '') + rate.toFixed(2) + '%';
       row.dataset.popularRate = displayed;
       setText(change,displayed);
       change.dataset.direction = missing(rate) ? 'none' : rate > 0 ? 'up' : rate < 0 ? 'down' : 'flat';
-      const sectorName = typeof item.sector === 'string' ? item.sector.trim() : '';
+      const sectorName = !isGrouped && typeof item.sector === 'string' ? item.sector.trim() : '';
       if (sectorName) {
         if (!parts.sector) {
           parts.sector = label('kr-popular__sector','');
@@ -297,6 +300,7 @@
     }
     mountVisible = nextVisible;
     generation++;
+    unsubscribeRoll?.();unsubscribeRoll=null;
     clearInterval(timer);clearInterval(rollTimer);
     timer = rollTimer = 0;
     abort?.abort();
@@ -314,7 +318,7 @@
         '<button type="button" class="gtv-head__button" data-kr-popular-toggle aria-expanded="true" aria-controls="krPopularRows" aria-label="개미인기종목 접기" title="접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>' +
         '<button type="button" class="gtv-head__button" data-kr-popular-close aria-label="개미인기종목 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div>' +
         '<p class="kr-popular__message" role="status"></p>'+
-        '<div class="kr-popular__group-head" data-kr-popular-group-head hidden><div class="kr-popular__group-label">인기 종목</div><div class="kr-popular__group-start"><span data-kr-popular-start>1</span><small>위</small></div><div class="kr-popular__group-end" data-kr-popular-end>~ 5위</div></div>'+
+        '<div class="kr-popular__group-head" data-kr-popular-group-head hidden><div class="kr-popular__group-label">인기 종목</div><div class="kr-popular__group-start"><span data-kr-popular-start>1</span><small>위</small></div><div class="kr-popular__group-end" data-kr-popular-end>~ 4위</div></div>'+
         '<ol id="krPopularRows" class="kr-popular__rows"></ol>' +
         '<button class="kr-popular__more" type="button" data-kr-popular-more aria-expanded="false" aria-controls="krPopularRows" hidden>더보기</button>';
       active.querySelector('[data-kr-popular-more]').addEventListener('click',()=>{
@@ -352,10 +356,16 @@
     if (folded || !nextVisible) return;
     if(grouped(active)){
       paint(last,false,false);
-      rollTimer=setInterval(()=>{
-        if(folded||!visible(active)||!grouped(active)||!last||groupPages.length<2)return;
-        groupIndex=groupPages[(groupPages.indexOf(groupIndex)+1)%groupPages.length];
-        paint(last,false,false,true);
+      const shared=window.GaemiGTPBroadcastSideRoll;
+      const canRoll=()=>!folded&&visible(active)&&grouped(active)&&last&&groupPages.length>=2;
+      const advance=()=>{groupIndex=groupPages[(groupPages.indexOf(groupIndex)+1)%groupPages.length];};
+      if(shared)unsubscribeRoll=shared.subscribe(phase=>{
+        if(!canRoll())return;
+        if(phase==='in'){advance();paint(last,false,false,false);}
+        shared.animate(active.querySelectorAll('.kr-popular__group-start,.kr-popular__group-end,#krPopularRows > .market-stock-row'),phase);
+      });
+      else rollTimer=setInterval(()=>{
+        if(!canRoll())return;advance();paint(last,false,false,true);
       },10000);
     }
     abort = new AbortController();
