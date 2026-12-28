@@ -1223,7 +1223,8 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 .gswr-shared-roll .gswr-sector-line{--side-max-font:clamp(28px,12cqw,58px);flex-wrap:nowrap}
 .gswr-shared-roll .gswr-stock{display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:baseline;column-gap:8px;row-gap:1px}
 .gswr-shared-roll .gswr-stock-name-group{justify-content:flex-start}
-.gswr-shared-roll .gswr-stock-issue{grid-column:1/-1}
+.gswr-shared-roll .gswr-stocks{margin-top:clamp(28px,4.5vh,51px)}
+.gswr-shared-roll .gswr-stock-issue{grid-column:1/-1;box-sizing:border-box;padding-inline-start:calc(4px + clamp(11px,3cqw,15px)*.6);text-align:left}
 .gswr-shared-roll :is(.gswr-name,.gswr-stock-name){font-size:var(--side-name-font);white-space:nowrap;text-wrap:nowrap;overflow-wrap:normal}
 .gswr-shared-roll .gswr-stock-name{text-align:left}
 .gswr-shared-roll .gswr-stock:first-child .gswr-stock-name{font-size:var(--side-name-font)}
