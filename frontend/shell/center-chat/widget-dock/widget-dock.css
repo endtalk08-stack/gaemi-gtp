@@ -1243,9 +1243,25 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
   :root[data-broadcast-market-layout] #centralWidgetDockBody > .central-widget-card--kospi[data-central-widget-id="qqq"]:has(> [data-market-tags="nasdaq-list"]){
     height:180px;min-height:180px;grid-template-rows:24px 24px minmax(0,1fr);
   }
-  /* User's current two-column market layout: QQQ fills both rows; the two BTC cards keep their existing order. */
   :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> [data-central-widget-id="btc-krw"]):has(> [data-central-widget-id="btc-usd"]) > .central-widget-card--kospi[data-central-widget-id="qqq"]:has(> [data-market-tags="nasdaq-list"]){
     grid-row:span 2!important;
+  }
+}
+/* Broadcast's selected QQQ + BTC/KRW + BTC/USD combination: reserve the three
+   market slots even when a saved manual order puts a caption/map between them.
+   No widget is removed; moving either BTC out of this dock releases the preset. */
+@container central-dock (724px <= width < 1180px){
+  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> [data-central-widget-id="qqq"] > [data-market-tags="nasdaq-list"]):has(> [data-central-widget-id="btc-krw"]):has(> [data-central-widget-id="btc-usd"]){
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> [data-central-widget-id="qqq"] > [data-market-tags="nasdaq-list"]):has(> [data-central-widget-id="btc-krw"]):has(> [data-central-widget-id="btc-usd"]) > [data-central-widget-id="qqq"]{
+    grid-column:1!important;grid-row:1 / span 2!important;
+  }
+  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> [data-central-widget-id="qqq"] > [data-market-tags="nasdaq-list"]):has(> [data-central-widget-id="btc-krw"]):has(> [data-central-widget-id="btc-usd"]) > [data-central-widget-id="btc-krw"]{
+    grid-column:2!important;grid-row:1!important;
+  }
+  :root[data-broadcast-market-layout] #centralWidgetDockBody:has(> [data-central-widget-id="qqq"] > [data-market-tags="nasdaq-list"]):has(> [data-central-widget-id="btc-krw"]):has(> [data-central-widget-id="btc-usd"]) > [data-central-widget-id="btc-usd"]{
+    grid-column:2!important;grid-row:2!important;
   }
 }
 :root[data-broadcast-market-layout] [data-central-widget-id="qqq"] > [data-market-tags="nasdaq-list"]{
