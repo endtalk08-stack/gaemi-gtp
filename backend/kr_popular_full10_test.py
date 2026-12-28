@@ -35,6 +35,8 @@ DOWN = re.compile(r"하락|급락|내렸|약세|하한가|떨어")
 SIGNAL_ONLY = re.compile(r"^(?:\[[^\]]+\]\s*)?(?:주가\s*)?(?:강세|약세|상승|하락|급등|급락|상한가|하한가|신고가)[.!?]?$")
 PROMPT = """관련 기사들을 함께 읽고 이 종목이 오늘 왜 올랐거나 하락했는지 구체적인 뉴스 기사체로 분석해. 문장 수를 정하지 말고 관련 원문에 있는 중요한 사실, 수치, 배경을 필요한 분량으로 충분히 설명해. 같은 내용을 반복하지 말고 해당 종목의 주가 움직임과 직접 연결되는 내용만 분석해. 관련성이 확인되지 않은 다른 종목의 소식은 제외해. 사용한 기사 번호는 source_ids에만 적고 본문에는 출처 번호나 괄호 인용 번호를 쓰지 마. 설명할 근거가 없으면 skip이라고 알려줘. JSON으로 답하고 키워드와 본문은 headline_keyword와 lines에 넣어. headline_keyword는 분석 본문의 직접 원인과 상승·하락 방향을 함께 담은 간결한 완성된 문구 하나만 작성해. 키워드는 상승·하락 방향을 포함해 2~4어절을 목표로, 각 원인의 핵심 재료만 한눈에 이해할 수 있게 압축해. 여러 원인이 있으면 의미를 보존하면서 짧게 묶어. 본문이 ‘무엇에 대한 기대감·우려가 주가에 반영됐다’고 썼다면, 기사에 같이 나온 사건명만 적지 말고 그 기대·우려가 무엇인지 그대로 담아. 주가 움직임과 연결하지 않은 같은 날 소식은 키워드에서 뺀다. 별개의 이유를 두 개 이상 실제로 설명했다면 모두 살려 한 문구로 묶고, 하나만 설명했으면 하나만 쓴다. 본문에 없는 이유는 추가하지 마. 예: 수출탑 수상과 양자보안 대응 기대감에 상승. 단순 가격 변화나 별개 회사 소식보다 주가 방향을 설명하는 재료를 골라. 여러 기사에서 업종·테마가 함께 움직인 배경을 설명하면 그 배경도 쓸 수 있어. 가능성·전망·검토·예정·지연·취소처럼 사건 상태를 유지해. 키워드에서 종목명과 등락률 숫자는 제외해. 예: 반도체 수요 확대 기대에 상승, 실적 부진과 비용 증가 우려로 하락. 이유가 없으면 키워드는 비워."""
 
+FEATURE_TITLE_PROMPT = "\n뉴스인 경우 JSON에 title, headline_keyword, lines, source_ids를 넣어. title은 종목명을 포함해 핵심 사실과 필요한 배경을 자연스럽고 구체적인 기사 제목으로 작성해. headline_keyword는 상세 제목을 반복하지 말고 직접 원인의 핵심만 남겨 상승·하락 방향까지 포함해 반드시 2~4어절로 간결하게 작성해."
+
 KEYWORD_PROMPT = """본문에서 이 종목이 움직인 구체적인 이유를 쉽고 2~4어절로 표현해. 가능성·검토·예정·지연·취소 등 사건 상태는 그대로 유지해. 호재·악재처럼 추상적인 표현만 쓰지 마. 종목명, 등락률, ‘주가 상승·하락’은 반복하지 마. 예: AWS 클라우드 협력, AI 앱스토어 검토, 금리 인상 가능성, 합병 협상 종료. 길이 때문에 생성을 포기하지 마. 이유가 없으면 빈 문자열로 답해. JSON 형식: {"headline_keyword":"키워드"}."""
 
 def clean(value):
@@ -53,6 +55,11 @@ def feature_article_lines(raw):
     if not lines or (len(lines)==1 and lines[0].lower()=='skip') or any(len(x)>1200 for x in lines) or sum(map(len,lines))>3000:
         return []
     return lines
+
+
+def feature_article_title(value):
+    title = clean(value) if isinstance(value, str) else ""
+    return title if 0 < len(title) <= 180 else ""
 
 
 def stamp(value):
@@ -260,7 +267,7 @@ def summary_self_test():
     assert choose_summary_sources(candidates[2:3], {"name":"새 순위"}, now, "13", initial)[0]
 
 
-def call_groq(stock, articles, *, keyword_only=False, summary_previous=None):
+def call_groq(stock, articles, *, keyword_only=False, summary_previous=None, feature_only=False):
     key = os.environ.get("GROQ_API_KEY", "").strip()
     if not key:
         raise RuntimeError("groq_key_missing")
@@ -275,7 +282,7 @@ def call_groq(stock, articles, *, keyword_only=False, summary_previous=None):
         context = {"name": stock["name"], "lines":stock["reply"]["lines"]}
     payload = {"model": MODEL, "temperature": 0.2, "reasoning_effort": "low", "max_completion_tokens": 900,
                "response_format": {"type": "json_object"},
-               "messages": [{"role":"system","content":KEYWORD_PROMPT if keyword_only else SUMMARY_PROMPT if summary_previous is not None else PROMPT}, {"role":"user","content":json.dumps(context,ensure_ascii=False)}]}
+               "messages": [{"role":"system","content":KEYWORD_PROMPT if keyword_only else SUMMARY_PROMPT if summary_previous is not None else PROMPT + (FEATURE_TITLE_PROMPT if feature_only else "")}, {"role":"user","content":json.dumps(context,ensure_ascii=False)}]}
     req = urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",
         data=json.dumps(payload,ensure_ascii=False).encode(),
         headers={"Authorization":"Bearer "+key,"Content-Type":"application/json","User-Agent":"gaemiGTP-market-ai/1.0"},method="POST")
@@ -292,7 +299,9 @@ def call_groq(stock, articles, *, keyword_only=False, summary_previous=None):
         "remaining_requests":int(remaining) if remaining.isdecimal() else None}
 
 
-def run(data, now, collect, groq=call_groq, *, enrich=lambda rows: rows, save=lambda data: None, pinned=None, summary_slot=None, earlier=None, publish_row=None, feature_only=False):
+def run(data, now, collect, groq=None, *, enrich=lambda rows: rows, save=lambda data: None, pinned=None, summary_slot=None, earlier=None, publish_row=None, feature_only=False):
+    if groq is None:
+        groq = lambda stock, articles, **kwargs: call_groq(stock, articles, feature_only=feature_only, **kwargs)
     observed, ranked = pinned if pinned is not None else rank10(data, now, limit=CLOSE_RANK_LIMIT if feature_only else 10, include_rate=feature_only)
     rows = [{"rank":stock["rank"],"name":stock["name"],"direction":stock["direction"],"status":"waiting",
              **({"change_pct":stock.get("change_pct")} if feature_only else {})} for stock in ranked]
@@ -489,10 +498,12 @@ def publish_intraday(report, read, save, *, only_rank=None):
         # Financial offer language is not publishable in news summaries.
         if re.search(r"수익(?:률)?\s*(?:을?\s*)?(?:보장|확정)|높은\s*수익률을?\s*제공|매수(?:를)?\s*추천", " ".join(words), re.I):
             continue
+        title = feature_article_title(reply.get("title")) if feature else ""
         items.append({"id":"kr-popular-intraday-"+started.date().isoformat()+"-"+slot+"-"+str(rank),
                       "stock_name":name,"keyword":keyword,"lines":words,"url":refs[0],
                       "published_at":published.isoformat(),"ai_analyzed_at":row.get("called_at") or started.isoformat(),
-                      **({"feature_only":True,"change_pct":row["change_pct"]} if feature else {})})
+                      **({"feature_only":True,"change_pct":row["change_pct"]} if feature else {}),
+                      **({"title":title} if title else {})})
     if not items:
         return 0
     try:

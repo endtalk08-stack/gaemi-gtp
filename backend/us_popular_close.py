@@ -11,7 +11,7 @@ import urllib.request
 import urllib.error
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from backend.kr_popular_full10_test import KST, MODEL, PROMPT, clean, stamp, sources, storage_environment, private_upload, feature_move, feature_article_lines
+from backend.kr_popular_full10_test import KST, MODEL, PROMPT, FEATURE_TITLE_PROMPT, clean, stamp, sources, storage_environment, private_upload, feature_move, feature_article_lines, feature_article_title
 from backend.us_news_shared import news_item, merge_news, read_r2_json, upload_json, us_trading_day
 from backend.us_popular_surge import profiles, session_day
 from backend.broadcast_us_popular import OBJECT_KEY as RANK_KEY
@@ -61,7 +61,8 @@ def project(row,day,at):
     ticker=row["ticker"]
     if not SYMBOL.fullmatch(ticker) or not valid_text(row["name"],80):return None
     related=[x for x in row.get("etf",{}).get("constituents",[]) if x.get("ticker") in (reply.get("related_tickers") if isinstance(reply.get("related_tickers"),list) else [])]
-    return {"id":f"us-popular-close-{day}-{ticker}","ticker":ticker,"stock_name":row["name"],"keyword":keyword,"lines":[same_grade_fix(w) for w in words],"sources":refs,"published_at":at.isoformat(),"ai_analyzed_at":row["called_at"],"company_intro":row.get("company_intro",""),"related_members":related,**({"feature_only":True,"change_pct":row["change_pct"]} if feature else {})}
+    title=feature_article_title(reply.get("title")) if feature else ""
+    return {"id":f"us-popular-close-{day}-{ticker}","ticker":ticker,"stock_name":row["name"],"keyword":keyword,"lines":[same_grade_fix(w) for w in words],"sources":refs,"published_at":at.isoformat(),"ai_analyzed_at":row["called_at"],"company_intro":row.get("company_intro",""),"related_members":related,**({"feature_only":True,"change_pct":row["change_pct"]} if feature else {}),**({"title":title} if title else {})}
 def publish(row,day,now,read=read_r2_json,write=upload_json):
     item=project(row,day,now)
     if not item:return False
@@ -70,7 +71,7 @@ def publish(row,day,now,read=read_r2_json,write=upload_json):
     write({"ok":True,"publication_enabled":True,"items":[item]+old},PUBLIC_KEY)
     return True
 def call(context,day,etf):
-    prompt=PROMPT+"\n미국 현지 거래일 "+day+"의 관측시점으로 분석해. 입력한 실제 미국 종목 또는 ETF의 방향이며 다른 시장의 등락과 혼동하지 마. 기사 시각과 내용을 함께 읽고 실제 원인을 설명해. 신용등급 변경 보도의 이전과 이후 등급이 동일하다고 적혀 있으면 등급을 나열하지 말고 기사에 나온 강등·상향 사실만 표현해. JSON 형태: {kind: news 또는 skip, headline_keyword, lines: 필요한 분량의 문장 배열, source_ids: 기사 번호 배열, related_tickers: ETF 관련 티커 배열(있을 때)}."
+    prompt=PROMPT+FEATURE_TITLE_PROMPT+"\n미국 현지 거래일 "+day+"의 관측시점으로 분석해. 입력한 실제 미국 종목 또는 ETF의 방향이며 다른 시장의 등락과 혼동하지 마. 기사 시각과 내용을 함께 읽고 실제 원인을 설명해. 신용등급 변경 보도의 이전과 이후 등급이 동일하다고 적혀 있으면 등급을 나열하지 말고 기사에 나온 강등·상향 사실만 표현해. JSON 형태: {kind: news 또는 skip, title, headline_keyword, lines: 필요한 분량의 문장 배열, source_ids: 기사 번호 배열, related_tickers: ETF 관련 티커 배열(있을 때)}."
     if etf:prompt+=ETF_PROMPT
     payload={"model":MODEL,"temperature":0.2,"reasoning_effort":"low","max_completion_tokens":900,"response_format":{"type":"json_object"},"messages":[{"role":"system","content":prompt},{"role":"user","content":json.dumps(context,ensure_ascii=False)}]}
     req=urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",data=json.dumps(payload,ensure_ascii=False).encode(),headers={"Authorization":"Bearer "+os.environ["GROQ_API_KEY"],"Content-Type":"application/json","User-Agent":"gaemiGTP-market-ai/1.0"},method="POST")
