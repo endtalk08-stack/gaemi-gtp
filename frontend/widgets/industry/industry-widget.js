@@ -259,18 +259,35 @@
   }
   // Board-only ETF ranks; keep the center map independent.
   let usRankRows=[], usRankData=null, usRankTarget=null, usRankTimer=null, usRankController=null;
+  let usSideRollTimer=null,usSideRollIndex=0;
+  function stopUsSideRoll(){if(usSideRollTimer!==null)clearInterval(usSideRollTimer);usSideRollTimer=null;}
+  function startUsSideRoll(target){
+    if(usSideRollTimer!==null||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+    usSideRollIndex=0;
+    usSideRollTimer=setInterval(()=>{
+      if(!target.isConnected||document.hidden||!target.classList.contains('industry-sector-us-board')||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+      for(const side of target.querySelectorAll('[data-us-rank-side]')){
+        const group=side.querySelectorAll('.us-board-rank-group')[usSideRollIndex];if(!group)continue;
+        const parts=group.querySelectorAll('.us-board-side-heading-text,[data-rank-key] .us-board-rank-name,[data-rank-key] .us-board-rank-rate');
+        [...parts].forEach((part,i)=>{if(part.animate)part.animate([{transform:'translateY(0)',opacity:1,offset:0,easing:'cubic-bezier(.4,0,.7,.3)'},{transform:'translateY(-115%)',opacity:0,offset:.40},{transform:'translateY(115%)',opacity:0,offset:.41,easing:'cubic-bezier(.2,.8,.2,1)'},{transform:'translateY(0)',opacity:1,offset:1}],{duration:1400,delay:i*65,easing:'linear',fill:'none'});});
+      }
+      usSideRollIndex=(usSideRollIndex+1)%3;
+    },5000);
+  }
+  function usSideMask(label){const mask=node('span','us-board-side-roll-mask');mask.append(label);return mask;}
   function validUsRankSnapshot(data){
     if(!(data?.ok===true && data.market==='us' && data.source==='kis:regular-etf+registered-cap-holdings' && data.sector_count===22 && data.valid_count===22 && Number.isFinite(Date.parse(data.fetched_at)) && Array.isArray(data.items) && Array.isArray(data.weak_items) && data.items.length===3 && data.weak_items.length===3))return false;
     const rows=[...data.items,...data.weak_items];
     return new Set(rows.map(r=>r.code)).size===6 && rows.every((r,i)=>r.rank===[1,2,3,22,21,20][i] && typeof r.code==='string' && typeof r.name==='string' && validNumber(r.change_pct) && Array.isArray(r.stocks) && r.stocks.length===3 && r.stocks.every(st=>typeof st.symbol==='string' && typeof st.name==='string' && validNumber(st.change_pct)));
   }
   function stopUsRankings(){
+    stopUsSideRoll();
     if(usRankTimer!==null)clearInterval(usRankTimer);usRankTimer=null;
     usRankController?.abort();usRankController=null;usRankTarget=null;
   }
   function startUsRankings(target){
     if(usRankTarget===target && usRankTimer!==null)return;
-    stopUsRankings();usRankTarget=target;
+    stopUsRankings();usRankTarget=target;startUsSideRoll(target);
     const load=async()=>{
       if(usRankTarget!==target||usRankController||document.hidden||!target.isConnected||!target.classList.contains('industry-sector-us-board'))return;
       const ours=new AbortController();usRankController=ours;
@@ -299,10 +316,10 @@
     const strong=sorted.slice(0,Math.min(3,Math.ceil(sorted.length/2)));
     const weak=sorted.slice(strong.length).reverse().slice(0,3);
     for(const [side,rows,descending] of [[left,strong,true],[right,weak,false]]) {
-      const before=new Map([...side.querySelectorAll('[data-rank-key]')].map(x=>[x.dataset.rankKey,x.getBoundingClientRect()]));
       const groups=[];
       for(let i=0;i<3;i++) {
-        const r=rows[i],g=node('section','us-board-rank-group'),head=node('header','us-board-rank-head',r?shortSector(r.name)+' '+fmt(r.rate):'—');
+        const r=rows[i],g=node('section','us-board-rank-group'),head=node('header','us-board-rank-head');
+        head.append(usSideMask(node('span','us-board-side-heading-text',r?shortSector(r.name)+' '+fmt(r.rate):'—')));
         // Match the domestic dashboard's official-industry header palette:
         // the signed return, not rank position, determines the color tier.
         const rate=r?.rate,tier=Math.abs(rate)>=3?3:Math.abs(rate)>=2?2:Math.abs(rate)>=.75?1:0;
@@ -319,7 +336,7 @@
           const nameEm=[...rankName].reduce((n,ch)=>n+(/[가-힣]/.test(ch)?1: /\s/.test(ch)?.35:.68),0);
           nameNode.style.setProperty('--us-rank-name-em',String(Math.max(1,nameEm)));
           if(st?.symbol==='MSTR'||st?.symbol==='COIN') nameNode.style.setProperty('--us-rank-name-max','32px');
-          tile.append(nameNode,node('strong','us-board-rank-rate',st?fmt(st.rate):'—'));
+          tile.append(usSideMask(nameNode),usSideMask(node('strong','us-board-rank-rate',st?fmt(st.rate):'—')));
           if(st)tile.dataset.rankKey=r.key+'|'+st.symbol;g.append(tile);
         }groups.push(g);
       }
@@ -340,10 +357,6 @@
         }catch(_){}
       }
 
-      if(!usRankData?.stale&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)for(const t of side.querySelectorAll('[data-rank-key]')){
-        const a=t.getBoundingClientRect(),b=before.get(t.dataset.rankKey);
-        if(b&&a.width&&a.height&&(a.x!==b.x||a.y!==b.y)&&t.animate)t.animate([{transform:`translate(${b.x-a.x}px,${b.y-a.y}px)`},{transform:'none'}],{duration:850,easing:'ease-out'});
-      }
     }
   }
   function setUsRankings(rows){
