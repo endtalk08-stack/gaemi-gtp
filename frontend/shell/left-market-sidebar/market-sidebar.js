@@ -1131,6 +1131,13 @@
               } else {
                 tile.classList.add('industry-map-stock-no-text');
               }
+              if(board&&label.mode==='full'&&!tile.classList.contains('industry-map-stock-rate-only')&&Number.isFinite(stockPctFor(cell.item.stock))){
+                // Same phase for the two labels; keep the colored cell still.
+                const phase=[...String(cell.item.stock.symbol)].reduce((a,c)=>a+c.charCodeAt(0),0)%12;
+                tile.classList.add('us-board-paired-float');
+                tile.style.setProperty('--us-board-float-delay',(-phase*.3)+'s');
+                tile.style.setProperty('--us-board-float-low',h<70?'-1.5px':'-3px');
+              }
               tile.setAttribute('aria-label', tile.title);
               stocks.appendChild(tile);
             });
