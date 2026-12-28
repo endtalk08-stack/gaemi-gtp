@@ -18,6 +18,14 @@
   }
   let card=null,market=readMarket(),cache={},index=0,loadTimer=0,rollTimer=0,pending=null,serial=0,lastAttempt={},resize=null;
   function el(tag,cls,value){const n=document.createElement(tag);n.className=cls;if(value!==undefined)n.textContent=value;return n;}
+  function paintRate(node,value){
+    const label=(value>0?'+':'')+value.toFixed(2)+'%',side=value>0?'up':value<0?'down':'flat';
+    if(node.textContent!==label)node.textContent=label;
+    if(node.dataset.direction!==side)node.dataset.direction=side;
+  }
+  function rateNode(value){
+    const n=el('span','gswr-rate');paintRate(n,value);return n;
+  }
   function measure(){
     if(!card||!card.isConnected)return;
     const scroll=card.closest('.overflow-y-auto');
@@ -35,8 +43,15 @@
     const wrap=el('div','gswr-group');
     wrap.title=(data.stale?'마지막 확인 시세 · ':'')+row.name+' '+row.change_pct.toFixed(2)+'% · '+data.as_of;
     const rank=el('div','gswr-rank',String(row.rank));rank.append(el('small','','위'));
-    const names=el('div','gswr-stocks');row.stocks.forEach(stock=>{const label=el('div','gswr-stock',stock.name);label.title=stock.change_pct.toFixed(2)+'%';names.append(label);});
-    wrap.append(rank,el('div','gswr-label','섹터'),el('div','gswr-name',row.name),names);box.replaceChildren(wrap);
+    const sector=el('div','gswr-sector-line');sector.append(el('div','gswr-name',row.name),rateNode(row.change_pct));
+    const names=el('div','gswr-stocks');
+    row.stocks.forEach(stock=>{
+      const label=el('div','gswr-stock');
+      // Size just the long name, not its actual signed return.
+      label.style.setProperty('--gswr-stock-units',String(Math.max(3,[...stock.name].reduce((n,ch)=>n+(/[A-Za-z0-9]/.test(ch)?.65:1),0))));
+      label.append(el('span','gswr-stock-name',stock.name),rateNode(stock.change_pct));names.append(label);
+    });
+    wrap.append(el('div','gswr-strong','강세 섹터'),rank,el('div','gswr-label','섹터'),sector,names);box.replaceChildren(wrap);
   }
   function adopt(data,selected){
     if(!parse(data,selected))return false;
@@ -44,7 +59,14 @@
     const before=parse(current,selected);const after=parse(data,selected);
     cache[selected]=data;
     const signature=rows=>JSON.stringify(rows?.map(r=>[r.rank,r.name,r.stocks.map(s=>s.name)]));
-    if(selected===market&&signature(before)!==signature(after))draw();
+    if(selected===market){
+      if(signature(before)!==signature(after))draw();
+      else if(after?.length&&card?.isConnected){
+        const row=after[index%after.length];
+        const values=[row.change_pct,...row.stocks.map(s=>s.change_pct)];
+        card.querySelectorAll('.gswr-rate').forEach((node,i)=>{if(Number.isFinite(values[i]))paintRate(node,values[i]);});
+      }
+    }
     return true;
   }
   async function load(){

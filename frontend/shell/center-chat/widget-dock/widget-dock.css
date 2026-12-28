@@ -1173,18 +1173,28 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 .gswr-head {flex:0 0 auto}
 .gswr-head .gswr-market {font:inherit;font-size:12px;color:var(--gtp-faint);padding:0 7px;border:0;background:none;cursor:pointer}
 .gswr-head .gswr-market[aria-pressed="true"] {color:#6cc5a0;font-weight:700}
-.gswr-content {flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;text-align:center;padding:18px 12px 24px;}
-.gswr-group {width:100%;max-width:100%;display:flex;flex-direction:column;align-items:center;gap:clamp(12px,1.9vh,23px);animation:gswrEnter .65s cubic-bezier(.2,.75,.25,1) both}
-.gswr-rank {color:#6cc5a0;font-size:clamp(72px,28cqw,138px);line-height:.95;letter-spacing:-.06em;font-weight:900;white-space:nowrap}
+.gswr-content {flex:1;min-height:0;display:flex;align-items:flex-start;justify-content:center;overflow:hidden;text-align:center;padding:12px 12px 24px;}
+.gswr-group {width:100%;max-width:100%;display:flex;flex-direction:column;align-items:center;gap:clamp(5px,.6vh,8px);animation:gswrEnter .65s cubic-bezier(.2,.75,.25,1) both}
+.gswr-strong {color:#6cc5a0;font-size:clamp(20px,6cqw,30px);font-weight:800;line-height:1.1;margin-bottom:0}
+.gswr-rank {color:#6cc5a0;font-size:clamp(72px,min(32cqw,15vh),150px);line-height:.95;letter-spacing:-.06em;font-weight:900;white-space:nowrap}
 .gswr-rank small {font-size:.42em;margin-left:3px;letter-spacing:-.04em}
 .gswr-label {color:var(--gtp-faint);font-size:clamp(20px,6cqw,32px);line-height:1;font-weight:500}
-.gswr-name {font-size:clamp(26px,10.5cqw,52px);font-weight:900;line-height:1.08;letter-spacing:-.055em;max-width:100%;overflow-wrap:anywhere;word-break:keep-all;text-wrap:balance}
-.gswr-stocks {display:grid;gap:clamp(8px,1.6vh,18px);width:100%;margin-top:clamp(12px,2.4vh,27px)}
-.gswr-stock {font-size:clamp(24px,8.4cqw,43px);font-weight:800;line-height:1.12;letter-spacing:-.055em;max-width:100%;overflow-wrap:anywhere;word-break:keep-all;text-wrap:balance}
+.gswr-sector-line {display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;column-gap:10px;row-gap:2px;max-width:100%}
+.gswr-name {font-size:clamp(28px,12cqw,58px);font-weight:900;line-height:1.08;letter-spacing:-.055em;max-width:100%;overflow-wrap:anywhere;word-break:keep-all;text-wrap:balance}
+.gswr-stocks {display:grid;gap:clamp(5px,.7vh,8px);width:100%;margin-top:clamp(5px,.8vh,9px)}
+.gswr-stock {display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;column-gap:9px;row-gap:1px;max-width:100%;font-weight:800;line-height:1.14}
+.gswr-stock-name {font-size:clamp(22px,min(10cqw,calc((100cqw - 112px) / var(--gswr-stock-units,5))),48px);letter-spacing:-.055em;overflow-wrap:anywhere;word-break:keep-all;text-wrap:balance}
+.gswr-rate {font-size:clamp(16px,5.6cqw,28px);font-weight:800;white-space:nowrap;letter-spacing:-.025em;color:var(--gtp-faint)}
+.gswr-sector-line .gswr-rate {font-size:clamp(20px,6.5cqw,32px)}
+.gswr-rate[data-direction="up"] {color:#C5A65C}
+.gswr-rate[data-direction="down"] {color:#7F9CD6}
+.gswr-stock:first-child .gswr-stock-name {font-size:clamp(26px,min(11.8cqw,calc((100cqw - 38px) / var(--gswr-stock-units,5))),55px);font-weight:900;animation:gswrLeadFloat 5s ease-in-out infinite}
+.gswr-stock:first-child .gswr-rate {font-size:clamp(18px,6cqw,30px)}
+@keyframes gswrLeadFloat {0%,100%{transform:translateY(2px)}50%{transform:translateY(-3px)}}
 .gswr-stock:nth-child(1){animation:gswrEnter .65s .12s both}.gswr-stock:nth-child(2){animation:gswrEnter .65s .22s both}.gswr-stock:nth-child(3){animation:gswrEnter .65s .32s both}
 .gswr-empty {color:var(--gtp-faint);font-size:15px}
 @keyframes gswrEnter{from{opacity:0;transform:translateY(32px)}to{opacity:1;transform:translateY(0)}}
-@media(prefers-reduced-motion:reduce){.gswr-group,.gswr-stock{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.gswr-group,.gswr-stock,.gswr-stock:first-child .gswr-stock-name{animation:none!important}}
 
 /* Broadcast shell: hide the line paint, not the layout widths or resize hit areas. */
 :root[data-broadcast-market-layout] :is(#leftMarketSidebar, #leftContextSidebar, #leftPluginSidebar, #leftSidebarHome) {
