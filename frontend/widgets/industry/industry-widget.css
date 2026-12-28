@@ -1250,3 +1250,10 @@
   .industry-news-topic-line[data-rank="3"]{font-size:clamp(18px,5vw,27px)}
 }
 @media(prefers-reduced-motion:reduce){.industry-news-topics :is(.industry-news-topic-line,.industry-news-topic-noun,.industry-news-topic-word){animation:none!important}}
+
+/* Separate market widgets: the compact US board uses the same two-band map and ranks. */
+@media(max-width:1023px){
+ [data-industry-widget-target].industry-sector-us-board-separate{grid-template-rows:32px calc(var(--us-board-row-height)*2)}
+ .industry-sector-us-board-separate > #marketIndustryMap{grid-row:2}
+ .industry-sector-us-board-separate > [data-us-rank-side]:not([hidden]){grid-row:2;grid-template-rows:repeat(3,minmax(0,1fr))}
+}
