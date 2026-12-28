@@ -1207,6 +1207,10 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 @keyframes gswrEnter{from{opacity:0;transform:translateY(32px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.gswr-group,.gswr-stock,.gswr-stock:first-child .gswr-stock-name{animation:none!important}}
 
+/* One existing news keyword line below each strong-sector constituent. */
+.gswr-stock-issue{display:block;flex:0 0 100%;min-width:0;max-width:100%;min-height:20px;line-height:20px;font-size:var(--gtp-quote-size,16px);font-weight:500;color:var(--gtp-muted);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gswr-stock-issue.is-empty{visibility:hidden}
+
 /* Broadcast shell: hide the line paint, not the layout widths or resize hit areas. */
 :root[data-broadcast-market-layout] :is(#leftMarketSidebar, #leftContextSidebar, #leftPluginSidebar, #leftSidebarHome) {
   border-right-color: transparent !important;
@@ -1231,4 +1235,3 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 :root.dark[data-broadcast-market-layout] :is(.gtv-head, .gsc-head, .gnw-head) {
   background-color: #17181b;
 }
-

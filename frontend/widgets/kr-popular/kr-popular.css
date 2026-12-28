@@ -77,3 +77,46 @@
 .kr-popular__more { display:block; width:100%; min-height:28px; margin:2px 0 4px; border:0; background:transparent; color:var(--gtp-muted); font:500 13px/20px var(--gtp-font-family); cursor:pointer; }
 .kr-popular__more:hover,.kr-popular__more:focus-visible { color:var(--gtp-text); background:var(--gtp-hover); }
 .kr-popular__more[hidden] { display:none; }
+
+/* Broadcast right only: five actual popularity ranks per page. */
+.kr-popular__group-head[hidden]{display:none!important}
+.gtv.kr-popular--typography {--popular-type-size:clamp(22px,9cqi,42px)}
+.kr-popular--typography .kr-popular__group-head {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:clamp(4px,.6vh,8px);padding:8px 8px clamp(12px,1.8vh,20px);text-align:center
+}
+.kr-popular--typography .kr-popular__group-label{font-size:clamp(20px,6cqi,30px);font-weight:800;color:#f0818a;line-height:1.1}
+.kr-popular--typography .kr-popular__group-start{font-size:clamp(66px,min(24cqi,11vh),120px);font-weight:900;color:#f0818a;line-height:.95;letter-spacing:-.06em;white-space:nowrap}
+.kr-popular--typography .kr-popular__group-start small{font-size:.42em;margin-left:3px}
+.kr-popular--typography .kr-popular__group-end{color:var(--gtp-muted);font-size:clamp(20px,6cqi,30px);line-height:1.1}
+.gtv.kr-popular--typography #krPopularRows {display:grid;gap:clamp(5px,.9vh,10px);padding:0 10px}
+.gtv.kr-popular--typography #krPopularRows[hidden]{display:none!important}
+.gtv.kr-popular--typography #krPopularRows > .market-stock-row {
+  display:block;height:auto;min-height:0;padding:3px 0;background:transparent;border:0;
+}
+.gtv.kr-popular--typography #krPopularRows .market-stock-content{display:block;min-width:0}
+.gtv.kr-popular--typography #krPopularRows .kr-popular__headline{
+  display:grid;grid-template-columns:minmax(0,max-content) max-content;justify-content:center;align-items:baseline;column-gap:8px
+}
+.kr-popular--typography .kr-popular__left-group,.kr-popular--typography .kr-popular__right-group{display:flex;flex-direction:column;min-width:0;gap:2px}
+.kr-popular--typography .kr-popular__left-group{align-items:center}
+.kr-popular--typography .kr-popular__right-group{align-items:center;justify-content:center;max-width:100%}
+.kr-popular--typography .kr-popular__name-group{display:flex;align-items:baseline;justify-content:center;gap:4px;min-width:0;max-width:100%}
+.gtv.kr-popular--typography #krPopularRows .market-stock-rank{
+  flex:none;font-size:clamp(11px,3cqi,15px);line-height:1;color:var(--gtp-muted);text-align:left;font-weight:600
+}
+.gtv.kr-popular--typography #krPopularRows .market-stock-name{
+  font-size:var(--popular-type-size)!important;line-height:1.12;font-weight:800;letter-spacing:-.055em;
+  min-width:0;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;text-overflow:clip;overflow:visible;text-align:center
+}
+.kr-popular--typography .kr-popular__quote{display:block;font-size:var(--popular-type-size);line-height:1.12;font-weight:800;letter-spacing:-.055em;white-space:nowrap}
+.kr-popular--typography .kr-popular__sector{
+  flex:none;max-width:100%;font-size:clamp(11px,3.7cqi,15px);line-height:20px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;text-align:right
+}
+.gtv.kr-popular--typography #krPopularRows .kr-popular__issue{
+  display:block;min-height:20px;max-width:100%;line-height:20px;font-weight:500;
+  grid-column:1/-1;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;color:var(--gtp-muted)
+}
+.gtv.kr-popular--typography #krPopularRows .kr-popular__issue[hidden]{display:block!important;visibility:hidden}
+.kr-popular--typography .kr-popular__more{display:none!important}
+.kr-popular--typography .kr-popular__name-group > .kr-popular__sector{line-height:1.12;max-width:none;text-align:center;flex:0 0 auto;white-space:nowrap;overflow:visible;text-overflow:clip}

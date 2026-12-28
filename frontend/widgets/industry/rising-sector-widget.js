@@ -17,6 +17,45 @@
     return rows.filter(r=>r.change_pct>0);
   }
   let card=null,market=readMarket(),cache={},index=0,loadTimer=0,rollTimer=0,pending=null,serial=0,lastAttempt={},resize=null;
+  let unsubscribeNews=null,newsByTicker=new Map(),newsByName=new Map();
+  const stockTicker=value=>{
+    const ticker=String(value||'').trim().replace(/^\$/,'').replace(/^(?:US|KR):/i,'').replace(/\.(?:O|N|K|KS|KQ)$/i,'').toUpperCase();
+    return ticker==='GOOG'?'GOOGL':ticker;
+  };
+  const stockName=value=>String(value||'').normalize('NFKC').replace(/\s+/g,'').trim().toUpperCase();
+  function indexStockNews(rows){
+    newsByTicker=new Map();newsByName=new Map();
+    const now=Date.now(),remember=(map,key,entry)=>{if(key&&(!map.has(key)||map.get(key).at<entry.at))map.set(key,entry);};
+    for(const row of Array.isArray(rows)?rows:[]){
+      const at=Date.parse(row?.published_at)||Number(row?.sort_timestamp);
+      const keyword=[row?.keyword,row?.ai?.headline_keyword,...(Array.isArray(row?.issues)?row.issues:[])].find(v=>typeof v==='string'&&v.trim());
+      if(!keyword||!Number.isFinite(at)||at>now||now-at>=86400000)continue;
+      const entry={at,text:keyword.replace(/^#+/,'').trim()};if(!entry.text)continue;
+      for(const ticker of [...(Array.isArray(row.tickers)?row.tickers:[]),row.symbol])remember(newsByTicker,stockTicker(ticker),entry);
+      remember(newsByName,stockName(row.stock_name),entry);
+    }
+    paintStockNews();
+  }
+  function paintStockNews(){
+    if(!card?.isConnected)return;
+    const now=Date.now();
+    card.querySelectorAll('[data-gswr-news]').forEach(node=>{
+      const ticker=node.dataset.gswrNewsSymbol,name=node.dataset.gswrNewsName;
+      const candidates=[newsByTicker.get(stockTicker(ticker)),newsByName.get(stockName(name))].filter(e=>e&&now-e.at<86400000);
+      const text=candidates.sort((a,b)=>b.at-a.at)[0]?.text||'';
+      if(node.textContent!==text)node.textContent=text;
+      node.title=text;node.classList.toggle('is-empty',!text);
+    });
+  }
+  function syncStockNews(){
+    const isActive=!!card?.isConnected&&card.dataset.gswrFolded!=='true'&&!document.hidden&&card.getClientRects().length>0;
+    if(!isActive){unsubscribeNews?.();unsubscribeNews=null;return;}
+    if(unsubscribeNews)return;
+    const data=window.GaemiGTPNewsData;
+    if(!data?.subscribe)return;
+    unsubscribeNews=data.subscribe(indexStockNews);
+    indexStockNews(data.getItems());
+  }
   function el(tag,cls,value){const n=document.createElement(tag);n.className=cls;if(value!==undefined)n.textContent=value;return n;}
   function paintRate(node,value){
     const label=(value>0?'+':'')+value.toFixed(2)+'%',side=value>0?'up':value<0?'down':'flat';
@@ -50,9 +89,10 @@
       // Size just the long name, not its actual signed return.
       label.style.setProperty('--gswr-stock-units',String(Math.max(3,[...stock.name].reduce((n,ch)=>n+(/[A-Za-z0-9]/.test(ch)?.65:1),0))));
       const nameGroup=el('span','gswr-stock-name-group');nameGroup.append(el('span','gswr-stock-rank',String(stockIndex+1)),el('span','gswr-stock-name',stock.name));
-      label.append(nameGroup,rateNode(stock.change_pct));names.append(label);
+      const issue=el('span','gswr-stock-issue is-empty');issue.dataset.gswrNews='true';issue.dataset.gswrNewsSymbol=stock.symbol||'';issue.dataset.gswrNewsName=stock.name;
+      label.append(nameGroup,rateNode(stock.change_pct),issue);names.append(label);
     });
-    wrap.append(el('div','gswr-strong','강세 섹터'),rank,el('div','gswr-label','섹터'),sector,names);box.replaceChildren(wrap);
+    wrap.append(el('div','gswr-strong','강세 섹터'),rank,el('div','gswr-label','섹터'),sector,names);box.replaceChildren(wrap);paintStockNews();
   }
   function adopt(data,selected){
     if(!parse(data,selected))return false;
@@ -71,6 +111,7 @@
     return true;
   }
   async function load(){
+    syncStockNews();
     if(!card?.isConnected||card.dataset.gswrFolded==='true'||document.hidden||!card.getClientRects().length)return;
     measure();
     const selected=market,adapter=window.GaemiGTPIndustryWidget;
@@ -93,7 +134,7 @@
   }
   function stop(){
     clearInterval(loadTimer);clearInterval(rollTimer);loadTimer=rollTimer=0;
-    pending?.abort();pending=null;++serial;resize?.disconnect();resize=null;card=null;
+    pending?.abort();pending=null;++serial;resize?.disconnect();resize=null;unsubscribeNews?.();unsubscribeNews=null;card=null;
   }
   function closeMenu(){
     const menu=card?.querySelector('[data-gswr-menu]'),toggle=card?.querySelector('[data-gswr-menu-toggle]');
@@ -114,12 +155,13 @@
       e.stopPropagation();closeMenu();const folded=next.dataset.gswrFolded!=='true';
       next.dataset.gswrFolded=String(folded);content.hidden=folded;
       fold.setAttribute('aria-expanded',String(!folded));fold.setAttribute('aria-label',folded?'상승 섹터 펼치기':'상승 섹터 접기');fold.title=folded?'펼치기':'접기';
-      if(folded){pending?.abort();pending=null;++serial;}else{measure();draw();void load();}
+      if(folded){pending?.abort();pending=null;++serial;syncStockNews();}else{measure();draw();void load();}
     });
     next.querySelectorAll('[data-gswr-market]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();closeMenu();toggle?.focus();const selected=b.dataset.gswrMarket;if(selected===market)return;market=selected;index=0;try{localStorage.setItem(KEY,selected);}catch(_){}pending?.abort();pending=null;++serial;draw();void load();}));
     if(window.ResizeObserver){resize=new ResizeObserver(measure);resize.observe(next.parentElement);}
     measure();draw();void load();loadTimer=setInterval(load,5000);
     rollTimer=setInterval(()=>{if(card?.isConnected&&card.dataset.gswrFolded!=='true'&&!document.hidden&&card.getClientRects().length){index++;draw();}},10000);
   }
+  document.addEventListener('visibilitychange',syncStockNews);
   window.GaemiGTPRisingSectorWidget={mount,parse};
 })();

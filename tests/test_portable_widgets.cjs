@@ -2983,3 +2983,47 @@ test('optional rising-sector widget uses the existing ETF snapshot, keeps positi
   assert.equal([...timers.values()].filter(x=>x.delay===10000).length,0);
   dom.window.close();
 });
+
+
+test('broadcast right popularity rotates five actual ranks and keeps the inline sector and centered news separate', async () => {
+  const dom=new JSDOM('<aside id="rightPanel"><div data-kr-popular-target></div></aside>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
+  const w=dom.window,d=w.document;w.GaemiGTPPageMode='broadcast';
+  w.localStorage.setItem('gaemiGTP_broadcast_popular_market_v1','us');
+  w.HTMLElement.prototype.getClientRects=()=>[{}];
+  let roll,calls=0,serial=0;
+  w.setInterval=(fn,ms)=>{if(ms===10000)roll=fn;return ++serial;};w.clearInterval=()=>{};
+  const items=Array.from({length:20},(_,i)=>({rank:i+1,name:'회사'+(i+1),symbol:'X'+(i+1),sector:'반도체',change_pct:i===0?-2.5:1}));
+  w.fetch=async url=>{assert.equal(url,'/broadcast-data/popular/us');calls++;return {ok:true,json:async()=>({ok:true,market:'us',items})};};
+  w.GaemiGTPUsMacroNews={load:async()=>[]};w.GaemiGTPUsNewsAi={keywordsFor:s=>s==='X1'?['실제 종목 뉴스']:[]};
+  w.eval(readFileSync('frontend/widgets/kr-popular/kr-popular.js','utf8'));
+  const tick=()=>new Promise(r=>setTimeout(r,20));await tick();
+  d.querySelector('[data-kr-popular-toggle]').click();await tick();
+  const ranks=()=>Array.from(d.querySelectorAll('#krPopularRows .market-stock-rank')).map(n=>n.textContent);
+  const ranges=()=>[d.querySelector('[data-kr-popular-start]').textContent,d.querySelector('[data-kr-popular-end]').textContent];
+  assert.deepEqual(ranks(),['1','2','3','4','5']);assert.deepEqual(ranges(),['1','~ 5위']);
+  const first=d.querySelector('#krPopularRows > li');
+  assert.equal(first.querySelector('.kr-popular__right-group .kr-popular__rate').textContent,'-2.50%');
+  assert.equal(first.querySelector('.kr-popular__name-group .kr-popular__sector').textContent,'반도체');
+  assert.equal(first.querySelector('.kr-popular__headline > .kr-popular__issue').textContent,'실제 종목 뉴스');
+  assert.equal(d.querySelector('[data-kr-popular-more]').hidden,true);
+  assert.ok(roll);
+  for(const start of [6,11,16,1]){roll();assert.deepEqual(ranks(),Array.from({length:5},(_,i)=>String(i+start)));assert.deepEqual(ranges(),[String(start),'~ '+(start+4)+'위']);}
+  assert.equal(calls,1,'pure visual page rotation never reloads quotes');
+  d.querySelector('[data-kr-popular-toggle]').click();assert.equal(d.querySelector('[data-kr-popular-group-head]').hidden,true);
+  dom.window.close();
+});
+
+test('strong sector stock news is exact-match, 24-hour, and never adds a quote request', () => {
+  const dom=new JSDOM('<div class="card"><div data-gswr-content></div></div>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
+  const w=dom.window,d=w.document;w.localStorage.setItem('gaemiGTP_rising_sector_market_v1','kr');w.HTMLElement.prototype.getClientRects=()=>[{}];
+  const now=Date.now(),rows=[{published_at:new Date(now-2000).toISOString(),tickers:['005930'],keyword:'반도체 공급 계약'},{published_at:new Date(now-1000).toISOString(),stock_name:'SK하이닉스',keyword:'HBM 양산 확대'},{published_at:new Date(now-86400001).toISOString(),tickers:['000270'],keyword:'오래된 뉴스'}];
+  w.GaemiGTPNewsData={subscribe:()=>()=>{},getItems:()=>rows};
+  const stock=(symbol,name)=>({symbol,name,change_pct:1});
+  const data={ok:true,market:'kr',source:'kis:etf-multprice+component-stock-price',sector_count:17,valid_count:17,fetched_at:new Date(now).toISOString(),items:[1,2,3].map(i=>({rank:i,name:'반도체',change_pct:4-i,stocks:[stock('005930','삼성전자'),stock('000660','SK하이닉스'),stock('000270','기아')]}))};
+  w.GaemiGTPIndustryWidget={peekRank:()=>data,rankPolling:()=>true};w.fetch=()=>{throw Error('existing rank snapshot must be reused')};
+  w.eval(readFileSync('frontend/widgets/industry/rising-sector-widget.js','utf8'));
+  w.GaemiGTPRisingSectorWidget.mount(d.querySelector('.card'));
+  assert.deepEqual(Array.from(d.querySelectorAll('.gswr-stock-issue')).map(n=>n.textContent),['반도체 공급 계약','HBM 양산 확대','']);
+  assert.equal(d.querySelectorAll('.gswr-stock-issue.is-empty').length,1);
+  w.GaemiGTPRisingSectorWidget.mount(null);dom.window.close();
+});
