@@ -2517,6 +2517,25 @@ test('fixed domestic dashboard has eleven stable groups, eight market tiles, one
   assert.equal(root.querySelector('.krbd-side-head'),retainedSide);
   assert.deepEqual(sequence(),before);
   assert.equal(root.querySelector('[data-quote-id="005930"] .krbd-rate').textContent,'-3.00%');
+  // The new idle motion is on text only, sequentially down the two sides.
+  const animated=[];let rollTick,cleared=false;
+  Object.defineProperty(d,'hidden',{configurable:true,value:false});
+  w.matchMedia=()=>({matches:false});
+  w.setInterval=(fn,ms)=>{assert.equal(ms,5000);rollTick=fn;return 99;};
+  w.clearInterval=id=>{if(id===99)cleared=true;};
+  w.HTMLElement.prototype.animate=function(frames,options){animated.push({target:this,frames,options})};
+  dash.paint(root,data);
+  assert.ok(rollTick);
+  const unchanged=[...root.querySelectorAll('.krbd-side')].map(side=>side.textContent);
+  rollTick();
+  assert.equal(animated.length,2);
+  assert.ok(animated.every(x=>x.target.classList.contains('krbd-side-heading-text')));
+  animated.length=0;rollTick();
+  assert.equal(animated.length,4);
+  assert.ok(animated.every(x=>x.target.closest('.krbd-side') && (x.target.classList.contains('krbd-name')||x.target.classList.contains('krbd-rate'))));
+  assert.deepEqual([...root.querySelectorAll('.krbd-side')].map(side=>side.textContent),unchanged);
+  assert.ok(animated.every(x=>x.frames.every(f=>!('backgroundColor' in f))));
+  dash.stop();assert.equal(cleared,true);
   await new Promise(resolve=>setTimeout(resolve,0));
   dom.window.close();
 });
