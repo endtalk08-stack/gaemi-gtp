@@ -382,11 +382,12 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
     container-type:inline-size; min-width:0; padding:0 12px;
     display:grid; grid-template-columns:repeat(var(--gnw-tag-columns,1),minmax(0,1fr)); gap:clamp(2px,.5vh,5px);
   }
-  .gnw-onair-taxonomy-side--sector {grid-column:1;color:#6cc5a0;text-align:right}
-  .gnw-onair-taxonomy-side--theme {grid-column:3;color:#80a9ef;text-align:left}
+  .gnw-onair-taxonomy-side--sector {grid-column:1;color:#fff;text-align:right}
+  .gnw-onair-taxonomy-side--theme {grid-column:3;color:#fff;text-align:left}
   .gnw-onair-taxonomy-side span {
-    display:block; font-size:clamp(20px,3.5vw,64px);
-    font-size:clamp(14px,min(3.5vw,7vh,calc(95cqw / var(--gnw-tag-columns,1) / var(--gnw-tag-units,4)),calc(23vh / var(--gnw-tag-rows,1))),64px);
+    display:block; font-size:clamp(34px,min(5vw,8vh),100px);
+    /* Match center rank 1 at normal tag counts; wrap long labels and retain all registered tags. */
+    font-size:clamp(14px,min(5vw,8vh,calc(95cqw / var(--gnw-tag-columns,1) / 3),calc(50vh / var(--gnw-tag-rows,1))),100px);
     font-weight:800; line-height:1.12; letter-spacing:-.055em;
     word-break:keep-all; overflow-wrap:anywhere; text-wrap:balance;
     text-shadow:0 2px 8px rgba(0,0,0,.85);
