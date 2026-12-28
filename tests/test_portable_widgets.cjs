@@ -2548,6 +2548,25 @@ test('fixed domestic dashboard has eleven stable groups, eight market tiles, one
 });
 
 
+test('saved domestic board bootstraps on cold reload before layout is measurable',async()=>{
+  const dom=new JSDOM('<div id="marketIndustryWidgetSlot"><div id="marketIndustryMap"></div></div><div data-industry-widget-target="center"></div>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
+  const w=dom.window,d=w.document;
+  w.GaemiGTPPageMode='broadcast';w.GaemiGTPMarketSidebar={syncIndustryLayout(){}};
+  w.HTMLElement.prototype.getClientRects=()=>[];
+  w.localStorage.setItem('gaemiGTP_broadcast_sector_market_v1','kr');
+  let requests=0,painted=0;
+  w.GaemiGTPKrBroadcastDashboard={ready:data=>!!data,stop(){},paint(){painted++},prefetch(){},updateFixedQuotes(){return true}};
+  w.fetch=async()=>{requests++;return {ok:true,json:async()=>({ok:true,market:'kr',source:'kiwoom:ka20003+ka20002',as_of:'2026-12-28T09:10:00+09:00',fixed_quotes_mode:'live',items:[{rank:1,name:'반도체',market_name:'코스피',change_pct:2,stocks:[{name:'삼성전자',change_pct:1}]}]})}};
+  try{
+    w.eval(readFileSync('frontend/widgets/industry/industry-widget.js','utf8'));
+    w.GaemiGTPIndustryWidget.mount();
+    await new Promise(r=>setTimeout(r,20));
+    assert.equal(requests,1,'saved domestic selection requests data without a tab switch');
+    assert.equal(painted,1,'verified first response paints without layout measurements');
+    assert.equal(d.querySelector('.kr-sector-panel').hidden,false);
+  }finally{dom.window.close();}
+});
+
 test('KR broadcast fast stock refresh does not repaint full board or market feeds',async()=>{
   const dom=new JSDOM('<div id="marketIndustryWidgetSlot"><div id="marketIndustryMap"></div></div><div data-industry-widget-target="center"></div>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
   const w=dom.window,d=w.document;
