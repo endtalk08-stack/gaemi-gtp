@@ -2678,15 +2678,16 @@ test('domestic market feeds paint independently and retain verified values acros
   }finally{dom.window.close();}
 });
 
-test('US broadcast industry reuses eight market widgets, futures quotes/news, without changing the independent QQQ ETF', async () => {
+test('US broadcast industry preserves selected market widget placements and independent QQQ ETF', async () => {
   const dom=new JSDOM('<aside id="leftMarketSidebar"><div id="marketIndustryWidgetSlot"><div id="marketIndustryMap"><div id="original-us">기존 종목</div></div></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
   const w=dom.window,d=w.document;w.GaemiGTPPageMode='broadcast';d.documentElement.setAttribute('data-broadcast-market-layout','');
   let usSideTick;const usSideAnimations=[];w.setInterval=(fn,ms)=>{if(ms===5000)usSideTick=fn;return 0;};w.HTMLElement.prototype.animate=function(frames,options){usSideAnimations.push({target:this,frames,options})};w.HTMLElement.prototype.getClientRects=()=>[{}];w.GaemiGTPMarketSidebar={syncIndustryLayout(){}};
   const active=['qqq','btc-usd','wti','industry'];
+  const savedPlacements={qqq:'left','btc-usd':'center',wti:'right',industry:'center'};
   w.localStorage.setItem('gaemiGTP_broadcast_sector_market_v1','us-board');
   w.localStorage.setItem('gaemiGTP_us_board_market_layout_v1','separate');
   w.localStorage.setItem('gaemiGTP_central_widget_dock_broadcast_v2',JSON.stringify(active));
-  w.localStorage.setItem('gaemiGTP_widget_placements_v1',JSON.stringify(Object.fromEntries(active.map(id=>[id,'center']))));
+  w.localStorage.setItem('gaemiGTP_widget_placements_v1',JSON.stringify(savedPlacements));
   w.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1','true');
   const now=new Date().toISOString();
   let officialCalls=0;
@@ -2711,17 +2712,22 @@ test('US broadcast industry reuses eight market widgets, futures quotes/news, wi
   const etf=d.querySelector('[data-central-widget-id="qqq"]'),original=d.querySelector('#original-us'),grid=d.querySelector('#centralWidgetDockBody');
   const tick=()=>new Promise(resolve=>setTimeout(resolve,20));await tick();
   const strip=d.querySelector('[data-us-industry-market-strip]');
-  let qqq=strip.querySelector('[data-central-widget-id="nasdaq-futures"]');
+  const root=strip.parentElement;
+  const card=id=>d.querySelector('[data-central-widget-id="'+id+'"]');
+  const btc=card('btc-usd'),oil=card('wti');
+  const placement=(node)=>node.parentElement.dataset.portableWidgetSlot||'center';
+  const checkExisting=()=>{
+    assert.equal(card('qqq'),etf);assert.equal(card('btc-usd'),btc);assert.equal(card('wti'),oil);
+    assert.equal(strip.hidden,true);assert.equal(strip.children.length,0);
+    assert.equal(d.querySelector('[data-central-widget-id="nasdaq-futures"]'),null);
+    for(const id of ['gold','dollar-index','night-futures','us-2y','us-10y','eth','xrp'])assert.equal(dock.isActive(id),false,id);
+  };
+  checkExisting();
+  assert.equal(root.classList.contains('industry-sector-us-board'),true);
+  assert.equal(root.classList.contains('industry-sector-us-board-separate'),true);
+  for(const id of ['qqq','btc-usd','wti']){assert.equal(dock.getPlacement(id),savedPlacements[id]);assert.equal(placement(card(id)),savedPlacements[id]);}
+  assert.deepEqual(Array.from(dock.getActiveIds()),active);
   assert.equal(w.GaemiGTPWidgetCatalog.qqq.title,'QQQ');
-  assert.equal(w.GaemiGTPWidgetCatalog['nasdaq-futures'],undefined);
-  assert.equal(dock.add('nasdaq-futures'),false);
-  assert.equal(etf.parentElement,grid);
-  assert.equal(strip.hidden,false);
-  assert.deepEqual([...strip.querySelectorAll(':scope > [data-central-widget-id]')].map(x=>x.dataset.centralWidgetId),['nasdaq-futures','wti','gold','dollar-index','us-2y','us-10y','night-futures','btc-usd']);
-  assert.deepEqual([...strip.querySelectorAll('[data-us-board-placeholder]')].map(x=>[x.dataset.usBoardPlaceholder,x.textContent]),[['eth','X'],['xrp','X']]);
-  assert.equal(dock.isActive('eth'),false);assert.equal(dock.isActive('xrp'),false);
-  assert.deepEqual([...grid.children].map(x=>x.dataset.centralWidgetId),['qqq','industry']);
-  assert.equal(strip.children[0],qqq);
   // The six original industry ranks must come from the separate official API.
   assert.ok(officialCalls>=1);
   const left=d.querySelector('[data-us-rank-side="strong"]'),right=d.querySelector('[data-us-rank-side="weak"]');
@@ -2738,45 +2744,16 @@ test('US broadcast industry reuses eight market widgets, futures quotes/news, wi
   assert.ok(usSideAnimations.every(x=>x.target.closest('.us-board-rank-group')===x.target.closest('[data-us-rank-side]').children[1]));
   assert.ok(left.querySelector('header').title.includes('대표 ETF 22개'));
   d.querySelector('[data-sector-market="us"]').click();await tick();
-  assert.equal(strip.hidden,true);assert.equal(left.hidden,true);assert.equal(etf.parentElement,grid);assert.equal(qqq.isConnected,false);
+  assert.equal(left.hidden,true);checkExisting();
   d.querySelector('[data-sector-market="us-board"]').click();await tick();
-  qqq=strip.querySelector('[data-central-widget-id="nasdaq-futures"]');assert.equal(strip.children[0],qqq);assert.equal(left.hidden,false);
-  assert.equal(d.querySelector('#original-us'),original);
-  assert.equal(d.querySelectorAll('[data-central-widget-id="qqq"]').length,1);
-  assert.deepEqual(Array.from(dock.getActiveIds()),active);
-  for(const id of ['gold','dollar-index','night-futures','us-2y','us-10y'])assert.equal(dock.isActive(id),true);
-  assert.equal(dock.move('nasdaq-futures','right'),false,'board-only cell cannot be separately dragged');
-  await w.GaemiGTPPerpetualWidgets.broadcastNasdaqQuote();await tick();
-  dock.setNightFuturesQuote({price:760.05,change_pct:-0.38,received_at_ms:Date.now(),connected:true});
-  await w.GaemiGTPMarketTags.refresh();await tick();
-  assert.equal(qqq.querySelector('.central-widget-card__kospi-title').textContent,'나스닥 선물');
-  assert.equal(qqq.querySelector('[data-nasdaq-futures-price]').textContent,'25,250.0');
-  assert.equal(qqq.querySelector('[data-nasdaq-futures-change]').textContent,'+1.00%');
-  w.dispatchEvent(new w.CustomEvent('gaemi:qqq-quote',{detail:{quote:{symbol:'QQQ',price:650.58,change_pct:2.63,received_at_ms:Date.now(),stale:false}}}));
-  assert.equal(etf.querySelector('[data-kospi-price]').textContent,'650.58');
-  assert.equal(qqq.querySelector('[data-nasdaq-futures-price]').textContent,'25,250.0');
-  assert.equal(qqq.dataset.industryMarketHeat,'up-mid');
-  assert.equal(strip.querySelector('[data-central-widget-id="night-futures"]').dataset.industryMarketHeat,'down-low');
-  assert.equal(strip.querySelector('[data-central-widget-id="gold"]').dataset.industryMarketHeat,'flat');
-  const bond=strip.querySelector('[data-central-widget-id="us-2y"]');
-  bond.querySelector('[data-market-indicator-change]').textContent='-0.03%p';
-  await tick();assert.equal(bond.dataset.industryMarketHeat,'down-low');
-  // Deterministic measurement fixture: real 1920px board cell dimensions.
-  // The browser fits the three lines inside each tile using its actual font.
-  Object.defineProperty(strip,'clientWidth',{value:1490});
-  for(const card of strip.querySelectorAll('[data-central-widget-id]')){
-    Object.defineProperty(card,'clientWidth',{value:card===qqq?744:248});
-    Object.defineProperty(card,'clientHeight',{value:card===qqq?346:114});
-  }
-  w.HTMLCanvasElement.prototype.getContext=()=>({font:'',measureText(value){return {width:[...value].reduce((n,ch)=>n+(/[가-힣]/.test(ch)?1:.56),0)*Number(this.font.match(/(\d+)px/)?.[1]||0)};}});
-  bond.querySelector('[data-market-indicator-change]').textContent='-0.04%p';await tick();
-  assert.equal(bond.style.getPropertyValue('--us-market-rate-size'),'42px');
-  assert.equal(bond.style.getPropertyValue('--us-market-name-size'),'37px');
-  assert.equal(bond.style.getPropertyValue('--us-market-price-size'),'18px');
-  assert.ok(parseInt(qqq.style.getPropertyValue('--us-market-rate-size'))>=85);
-  assert.ok(parseInt(strip.querySelector('[data-central-widget-id="night-futures"]').style.getPropertyValue('--us-market-name-size'))<=37);
-  assert.equal(qqq.querySelector('[data-market-tags] .us-board-news-title').textContent,'나스닥 뉴스');
-  for(const [id,title] of [['btc-usd','비트코인 뉴스'],['wti','원유 뉴스']]){const tag=strip.querySelector('[data-central-widget-id="'+id+'"] [data-market-tags]');assert.equal(tag.querySelector('.us-board-news-title').textContent,title);assert.equal(tag.querySelector('time'),null);}
+  assert.equal(left.hidden,false);assert.equal(d.querySelector('#original-us'),original);checkExisting();
+  // A user can move each selected widget independently while the US board stays open.
+  assert.equal(dock.move('qqq','center'),true);assert.equal(placement(etf),'center');
+  assert.equal(dock.move('btc-usd','left'),true);assert.equal(placement(btc),'left');
+  assert.equal(dock.move('wti','center'),true);assert.equal(placement(oil),'center');checkExisting();
+  const afterMove=Object.fromEntries(active.map(id=>[id,dock.getPlacement(id)]));
+  const assertSaved=()=>{for(const id of ['qqq','btc-usd','wti']){assert.equal(dock.getPlacement(id),afterMove[id]);assert.equal(placement(card(id)),afterMove[id]);}checkExisting();};
+  await w.GaemiGTPMarketTags.refresh();await tick();assertSaved();
   assert.deepEqual([...d.querySelectorAll('.industry-sector-menu button')].map(b=>b.textContent),['국내','미국','미국 방송형','뉴스 순위']);
   // The new choice is a separate center-only view, backed by the shared 24h news ranker.
   w.eval(readFileSync('frontend/widgets/news/news-data.js','utf8'));
@@ -2797,34 +2774,18 @@ test('US broadcast industry reuses eight market widgets, futures quotes/news, wi
   d.querySelector('[data-sector-fold]').click();await tick();
   assert.equal(topics.hidden,false);assert.equal(w.GaemiGTPNewsData.hasSubscribers(),true);
   d.querySelector('[data-sector-market="us-board"]').click();await tick();
-  qqq=strip.querySelector('[data-central-widget-id="nasdaq-futures"]');
   assert.equal(topics.hidden,true);assert.equal(originalMap.inert,false);assert.equal(w.GaemiGTPNewsData.hasSubscribers(),false);
-  assert.equal(d.querySelector('#original-us'),original);
-  assert.equal(d.querySelector('[data-us-market-layout]'),null);
-  assert.equal(strip.hidden,false);assert.equal(strip.children[0],qqq);
-  assert.equal(d.querySelectorAll('[data-central-widget-id="qqq"]').length,1);
-  d.querySelector('[data-sector-market="kr"]').click();await tick();
-  assert.equal(strip.hidden,true);
-  assert.equal(strip.children.length,0);
-  assert.equal(etf.parentElement,grid);assert.equal(qqq.isConnected,false);
-  assert.deepEqual([...grid.children].map(x=>x.dataset.centralWidgetId),active);
-  assert.equal(d.querySelector('[data-central-widget-id="gold"]'),null);
-  assert.equal(dock.isActive('gold'),false);
-  d.querySelector('[data-sector-market="us-board"]').click();await tick();
-  qqq=strip.querySelector('[data-central-widget-id="nasdaq-futures"]');assert.equal(strip.children[0],qqq);assert.equal(strip.children.length,10);
-  d.querySelector('[data-sector-fold]').click();await tick();
-  assert.equal(strip.hidden,true);assert.equal(etf.parentElement,grid);assert.equal(qqq.isConnected,false);
-  d.querySelector('[data-sector-fold]').click();await tick();
-  qqq=strip.querySelector('[data-central-widget-id="nasdaq-futures"]');assert.equal(strip.children[0],qqq);
-  assert.equal(dock.move('industry','left'),true);await tick();
-  assert.equal(strip.hidden,true);assert.equal(etf.parentElement,grid);assert.equal(qqq.isConnected,false);
-  assert.equal(dock.move('industry','center'),true);await tick();
-  qqq=strip.querySelector('[data-central-widget-id="nasdaq-futures"]');assert.equal(strip.children[0],qqq);
+  assert.equal(d.querySelector('#original-us'),original);assertSaved();
+  d.querySelector('[data-sector-market="kr"]').click();await tick();assertSaved();
+  d.querySelector('[data-sector-market="us-board"]').click();await tick();assertSaved();
+  d.querySelector('[data-sector-fold]').click();await tick();assertSaved();
+  d.querySelector('[data-sector-fold]').click();await tick();assertSaved();
+  assert.equal(dock.move('industry','left'),true);await tick();assertSaved();
+  assert.equal(dock.move('industry','center'),true);await tick();assertSaved();
   dock.remove('industry');await tick();
-  assert.equal(etf.parentElement,grid);assert.equal(qqq.isConnected,false);assert.equal(d.querySelector('#marketIndustryMap').parentElement.id,'marketIndustryWidgetSlot');
-  assert.equal(d.querySelectorAll('[data-central-widget-id="qqq"]').length,1);
+  assert.equal(etf.isConnected,true);assert.equal(btc.isConnected,true);assert.equal(oil.isConnected,true);
   assert.deepEqual(Array.from(dock.getActiveIds()),active.slice(0,-1));
-  assert.equal(d.querySelector('[data-central-widget-id="night-futures"]'),null);
+  assert.equal(d.querySelector('#marketIndustryMap').parentElement.id,'marketIndustryWidgetSlot');
   dom.window.close();
 });
 
