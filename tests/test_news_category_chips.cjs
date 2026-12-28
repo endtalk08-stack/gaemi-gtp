@@ -182,15 +182,18 @@ test('home topics cycle three ranked entries per kind without extra data request
   const heading=()=>d.querySelector('.gaemi-home-heading').textContent;
   assert.deepEqual(words(),['반도체','자동차·모빌리티','전자부품']);
   assert.equal(heading(),'어떤 섹터를 듣고 싶으세요?');
+  assert.equal(d.querySelector('.fm-home-topic-noun').textContent,'섹터');assert.equal(d.querySelector('.fm-home-topic-particle').textContent,'를');
   assert.equal(d.querySelector('.fm-home-topic--sector').title,'섹터 1위 · 기사 2건');
   d.querySelector('.fm-home-topic--sector').click();
   cycle();assert.ok(d.querySelector('.is-rolling-out'));finishRoll();
   assert.deepEqual(words(),['스페이스X','우버','애플']);
   assert.equal(heading(),'어떤 종목을 듣고 싶으세요?');
+  assert.equal(d.querySelector('.fm-home-topic-noun').textContent,'종목');assert.equal(d.querySelector('.fm-home-topic-particle').textContent,'을');
   d.querySelector('.fm-home-topic--stock').click();
   cycle();assert.ok(d.querySelector('.is-rolling-out'));finishRoll();
   assert.deepEqual(words(),['HBM','자율주행','스마트폰']);
   assert.equal(heading(),'어떤 테마를 듣고 싶으세요?');
+  assert.equal(d.querySelector('.fm-home-topic-noun').textContent,'테마');assert.equal(d.querySelector('.fm-home-topic-particle').textContent,'를');
   d.querySelector('.fm-home-topic--theme').click();
   assert.equal(clicks[0].selection.newsTag.kind,'sector');assert.equal(clicks[0].selection.newsTag.value,'반도체');
   assert.equal(clicks[1].selection.symbol,'SPCX');
