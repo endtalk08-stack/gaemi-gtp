@@ -1645,7 +1645,7 @@ test('narrow vertical broadcast resizes regular US and domestic maps with the av
   const dock={children:[quote,mapCard],get lastElementChild(){return this.children.at(-1)}};
   pane.getBoundingClientRect=()=>({top:0,bottom:app.window.innerHeight});
   app.window.GaemiGTPPageMode='broadcast';app.window.innerWidth=500;app.window.innerHeight=900;
-  const host=new Element('section');host.clientWidth=390;host.getBoundingClientRect=()=>({top:68,bottom:app.window.innerHeight});host.append(app.industryMap);
+  const host=new Element('section');host.clientWidth=390;host.style.getPropertyValue=(name)=>host.style[name]||'';host.getBoundingClientRect=()=>({top:68,bottom:app.window.innerHeight});host.append(app.industryMap);
   app.industryMap.clientWidth=390;app.industryMap.getBoundingClientRect=()=>({top:100});
   app.industryMap.closest=sel=>sel==='#centralWidgetDockBody'?dock:sel==='#mainContent'?pane:sel==='[data-central-widget-id="industry"]'?mapCard:null;
   await flush();app.industryTab.click();await flush();
