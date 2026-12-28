@@ -383,8 +383,10 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
     container-type:inline-size; min-width:0; padding:0 12px;
     display:grid; grid-template-columns:repeat(var(--gnw-tag-columns,1),minmax(0,1fr)); gap:clamp(2px,.5vh,5px);
   }
-  .gnw-onair-taxonomy-side--sector {grid-column:1;color:#909090;text-align:right}
-  .gnw-onair-taxonomy-side--theme {grid-column:3;color:#909090;text-align:left}
+  .gnw-onair-taxonomy-side--sector {grid-column:1;color:#177c57;text-align:right}
+  .gnw-onair-taxonomy-side--theme {grid-column:3;color:#285fbb;text-align:left}
+  .dark .gnw-onair-taxonomy-side--sector {color:#6cc5a0}
+  .dark .gnw-onair-taxonomy-side--theme {color:#80a9ef}
   .gnw-onair-taxonomy-side span {
     display:block; font-size:clamp(34px,min(5vw,8vh),100px);
     /* Match center rank 1 at normal tag counts; wrap long labels and retain all registered tags. */
