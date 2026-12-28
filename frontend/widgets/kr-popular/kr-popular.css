@@ -120,6 +120,7 @@
 .gtv.kr-popular--typography #krPopularRows .kr-popular__hero .market-stock-rank{display:none}
 .gtv.kr-popular--typography #krPopularRows .kr-popular__hero .market-stock-name{font-weight:900;line-height:1.08;text-align:center}
 .kr-popular--typography .kr-popular__hero .kr-popular__quote{font-weight:900;line-height:1.08}
+.gtv.kr-popular--typography #krPopularRows > .market-stock-row:nth-child(2) :is(.market-stock-name,.kr-popular__quote){font-weight:900}
 .gtv.kr-popular--typography #krPopularRows .kr-popular__issue{
   display:block;min-height:20px;max-width:100%;line-height:20px;font-size:var(--gtp-quote-size,16px);font-weight:500;
   grid-column:1/-1;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;color:var(--gtp-muted)
