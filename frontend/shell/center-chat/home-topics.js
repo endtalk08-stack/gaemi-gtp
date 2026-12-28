@@ -6,19 +6,26 @@
   const hero=document.getElementById('mainHeroView');
   const heading=hero?.querySelector('.gaemi-home-heading');
   if(!heading)return;
+  const panel=document.createElement('div');
+  panel.className='fm-home-typography';
   const area=document.createElement('div');
   area.className='fm-home-topics';
   area.setAttribute('aria-label','최근 24시간 뉴스에 자주 등장한 섹터·종목·테마');
   area.setAttribute('data-home-topics','');
   area.hidden=true;
-  heading.after(area);
+  heading.before(panel);
+  panel.append(heading,area);
+  const fallbackHeading=heading.textContent;
+  const kinds=['sector','stock','theme'];
+  const labels={sector:'섹터',stock:'종목',theme:'테마'};
+  const question={sector:'섹터를',stock:'종목을',theme:'테마를'};
   const DAY=86400000;
   const clean=v=>typeof v==='string'?v.trim().replace(/\s+/g,' '):'';
   const canonical=v=>{
     const s=clean(v).replace(/^\$/,'').replace(/^US:/i,'').replace(/\.(?:O|N|K)$/i,'').toUpperCase();
     return s==='GOOG'?'GOOGL':s;
   };
-  let painted='';
+  let painted='', ranked={sector:[],stock:[],theme:[]}, phase=0, cycle=0;
   function rank(rows,now){
     const tables={sector:new Map(),stock:new Map(),theme:new Map()};
     let order=0;
@@ -50,40 +57,74 @@
         if(label)add('stock',ticker,label,at);
       }
     }
-    return Object.fromEntries(Object.entries(tables).map(([kind,map])=>[kind,[...map.values()].sort((a,b)=>b.count-a.count||b.latest-a.latest||a.order-b.order).slice(0,2)]));
+    return Object.fromEntries(Object.entries(tables).map(([kind,map])=>[kind,[...map.values()].sort((a,b)=>b.count-a.count||b.latest-a.latest||a.order-b.order).slice(0,3)]));
+  }
+  function draw(){
+    const available=kinds.filter(kind=>ranked[kind].length);
+    if(!available.length){
+      panel.classList.remove('is-active');
+      area.hidden=true;
+      area.replaceChildren();
+      heading.textContent=fallbackHeading;
+      return;
+    }
+    if(!available.includes(kinds[phase]))phase=kinds.indexOf(available[0]);
+    const kind=kinds[phase], entries=ranked[kind];
+    panel.classList.add('is-active');
+    panel.dataset.topicKind=kind;
+    const noun=document.createElement('span');
+    noun.className='fm-home-topic-kind';
+    noun.textContent=question[kind];
+    heading.replaceChildren(document.createTextNode('어떤 '),noun,document.createTextNode(' 듣고 싶으세요?'));
+    area.hidden=false;
+    area.replaceChildren();
+    for(const [index,entry] of entries.entries()){
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='fm-home-topic fm-home-topic--'+entry.kind;
+      button.style.setProperty('--topic-delay',(-1.3*index)+'s');
+      button.dataset.rank=String(index+1);
+      const number=document.createElement('span');
+      number.className='fm-home-topic-rank';
+      number.setAttribute('aria-hidden','true');
+      number.textContent=String(index+1);
+      const word=document.createElement('span');
+      word.className='fm-home-topic-word';
+      word.textContent=entry.label;
+      button.append(number,word);
+      button.title=labels[entry.kind]+' '+(index+1)+'위 · 기사 '+entry.count+'건';
+      button.setAttribute('aria-label',entry.label+' '+button.title);
+      button.addEventListener('click',()=>{
+        const selection=entry.kind==='stock'
+          ? {symbol:entry.key,name:entry.label,market:/^[0-9][A-Z0-9]{5}$/.test(entry.key)?'kr':'us'}
+          : {newsTag:{kind:entry.kind,value:entry.label}};
+        window.GaemiGTPApp?.requestStock?.(entry.label,selection);
+      });
+      area.appendChild(button);
+    }
   }
   function refresh(){
     if(hero.classList.contains('hidden'))return;
     const rows=window.GaemiGTPNewsData?.getItems?.()||[];
-    const ranked=rank(rows,Date.now());
-    const groups=[['sector','stock','theme'],['theme','stock','sector']].map((kinds,i)=>kinds.map(kind=>ranked[kind][i]).filter(Boolean));
-    const signature=JSON.stringify(groups.map(group=>group.map(x=>[x.kind,x.key,x.label,x.count])));
+    const next=rank(rows,Date.now());
+    const signature=JSON.stringify(kinds.map(kind=>next[kind].map(x=>[x.key,x.label,x.count])));
     if(signature===painted)return;
     painted=signature;
-    area.hidden=!groups.some(group=>group.length);
-    area.replaceChildren();
-    for(const [i,group] of groups.entries()){
-      if(!group.length)continue;
-      const row=document.createElement('div');
-      row.className='fm-home-topics__row';
-      for(const [j,entry] of group.entries()){
-        const button=document.createElement('button');
-        button.type='button';
-        button.className='fm-home-topic fm-home-topic--'+entry.kind;
-        button.style.setProperty('--topic-delay',(-0.42*(j+i*3))+'s');
-        button.textContent=entry.label;
-        button.title=({sector:'섹터',stock:'종목',theme:'테마'})[entry.kind]+' '+(i+1)+'위 · 기사 '+entry.count+'건';
-        button.setAttribute('aria-label',entry.label+' '+button.title);
-        button.addEventListener('click',()=>{
-          const selection=entry.kind==='stock'
-            ? {symbol:entry.key,name:entry.label,market:/^[0-9][A-Z0-9]{5}$/.test(entry.key)?'kr':'us'}
-            : {newsTag:{kind:entry.kind,value:entry.label}};
-          window.GaemiGTPApp?.requestStock?.(entry.label,selection);
-        });
-        row.appendChild(button);
-      }
-      area.appendChild(row);
-    }
+    ranked=next;
+    draw();
+  }
+  function updateCycle(){
+    if(cycle){clearInterval(cycle);cycle=0;}
+    if(hero.classList.contains('hidden')||document.hidden)return;
+    // A purely local visual cycle: it never fetches data.
+    cycle=setInterval(()=>{
+      if(hero.classList.contains('hidden')||document.hidden||!panel.classList.contains('is-active'))return;
+      const available=kinds.filter(kind=>ranked[kind].length);
+      if(available.length<2)return;
+      const active=available.indexOf(kinds[phase]);
+      phase=kinds.indexOf(available[(active+1)%available.length]);
+      draw();
+    },7600);
   }
   let wasVisible=false;
   function show(){
@@ -94,8 +135,10 @@
       // Existing feed events update the suggestions; no independent polling.
       if(!wasVisible)Promise.resolve(window.GaemiGTPUsMacroNews?.load?.()).then(refresh).catch(()=>{});
     }
+    if(visible!==wasVisible)updateCycle();
     wasVisible=visible;
   }
+  document.addEventListener('visibilitychange',updateCycle);
   window.addEventListener('gaemi:us-news-ai',refresh);
   window.addEventListener('gaemi:news-data-changed',refresh);
   if(window.MutationObserver)new MutationObserver(show).observe(hero,{attributes:true,attributeFilter:['class']});
