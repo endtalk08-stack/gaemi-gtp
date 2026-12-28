@@ -977,6 +977,12 @@
     element.style.setProperty('--gaemi-caption-bottom', gap + 'px');
   }
   function fitCaptionKeyword(element, keywordEl) {
+    // Portrait capture: CSS keeps the text readable and wraps at word boundaries.
+    // Do not force the entire keyword into a single line at ever smaller sizes.
+    if (IS_BROADCAST_PAGE && window.matchMedia?.('(max-width:640px) and (min-height:541px)').matches) {
+      element.style.removeProperty('--gnw-onair-size');
+      return;
+    }
     for (const size of CAPTION_KEYWORD_SIZES) {
       element.style.setProperty('--gnw-onair-size', (size / 19.2) + 'vw');
       if (keywordEl.scrollWidth <= keywordEl.clientWidth) return;
@@ -997,6 +1003,15 @@
     document.documentElement.style.setProperty('--gnw-onair-above-caption',
       Math.round(aboveKeyword + window.innerWidth * 0.004) + 'px');
   }
+
+  // Re-anchor the active broadcast overlay if the owner resizes the recording window.
+  if (IS_BROADCAST_PAGE) window.addEventListener?.('resize', () => {
+    const element = document.querySelector('[data-gnw-onair-caption].is-visible');
+    const keywordEl = element?.querySelector('[data-gnw-onair-keyword]');
+    if (!keywordEl) return;
+    fitCaptionKeyword(element, keywordEl);
+    placeCharacterAboveCaption(element, keywordEl);
+  });
 
   // Broadcast only: show the current spoken article's saved classification next
   // to the real on-air mascot. Silent headline rotation never enters this path.
