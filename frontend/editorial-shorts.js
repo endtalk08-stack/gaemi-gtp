@@ -111,10 +111,10 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   ctx.textAlign='left';ctx.textBaseline='middle';font(px,800);ctx.fillStyle=portrait?'#a9a9a9':['종목','시장'].includes(main)?colors.subject:main==='업종'?colors.sector:main==='테마'?colors.theme:'#a9a9a9';if(main)ctx.fillText(main,left,cy);
   font(subPx,800);ctx.fillStyle=model.direction==='up'?'#d4bd78':model.direction==='down'?'#80a9ef':'#8ab4f8';if(sub)ctx.fillText(sub,left+mw+gap,cy);
  }
- function tags(values,heading,x,y,w,h,fill,align='center'){
+ function tags(values,heading,x,y,w,h,fill,align='center',size=86){
   if(!values?.length)return;
   const headingPx=43*scale,gap=5*scale;
-  let px=86*scale,lines=[];
+  let px=size*scale,lines=[];
   const fit=()=>values.flatMap((value,index)=>wrap(value,w).map(line=>({line,index})));
   while(px>14*scale){font(px,800);lines=fit();if(headingPx*1.15+gap+lines.length*px*1.12<=h)break;px-=2*scale;}
   font(px,800);lines=fit();
@@ -214,14 +214,16 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   const captionY=H*.965-cap.height;
   const mascotHeight=H*.22,mascotY=model.keyword?captionY-mascotHeight-16*scale:H*.53;
   const origin=mascotY/H-.145; // The entire foreground stays attached just above the fitted caption.
-  block(model.subject,W/2,H*origin+titleY,W*.94,H*.09,140,subjectColor,900);
+  // The lower reason is the hero text; keep the name subordinate without changing any other placement.
+  const subjectSize=captionText?Math.min(86,cap.px*.92/scale):86;
+  block(model.subject,W/2,H*origin+titleY,W*.94,H*.09,subjectSize,subjectColor,900);
   classification(W/2,H*(origin+.088),W*.94,H*.05,56);
   if(model.rate)block(model.rate,W/2,H*(origin+.135),W*.9,H*.043,72,movement);
   
   mascot(W*.36,mascotY,W*.28,mascotHeight);
   const gap=96*scale,sideWidth=W*.47-gap;
-  tags(model.sectors,'섹터',W/2-gap,mascotY-18*scale,sideWidth,H*.24,colors.sector,'right');
-  tags(model.themes,'테마',W/2+gap,mascotY-18*scale,sideWidth,H*.24,colors.theme,'left');
+  tags(model.sectors,'섹터',W/2-gap,mascotY-18*scale,sideWidth,H*.24,colors.sector,'right',subjectSize);
+  tags(model.themes,'테마',W/2+gap,mascotY-18*scale,sideWidth,H*.24,colors.theme,'left',subjectSize);
   // Largest fixed keyword, with room for two or three lines rather than a tiny caption.
   if(captionText){
    font(cap.px,900);ctx.fillStyle=colors.keyword;ctx.textAlign='left';ctx.textBaseline='middle';
