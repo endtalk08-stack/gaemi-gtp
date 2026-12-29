@@ -3233,6 +3233,12 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  const portraitInitial=['현우산업','섹터','테마','공급망 진입 기대감'].map(sample);
  assert.ok(parseFloat(portraitInitial[3].font.split(' ')[1])>parseFloat(portraitInitial[0].font.split(' ')[1]),'the lower reason is larger than the stock name');
  assert.equal(parseFloat(portraitInitial[3].font.split(' ')[1]),120,'portrait lower keyword uses one fixed font size');assert.equal(portraitInitial[3].x,0);assert.ok(parseFloat(portraitInitial[3].wordSpacing)>0,'short keyword is justified to both edges');
+ // The label edges match the PC reference, not independent mascot columns.
+ const categoryMain=sample('종목'),categoryQuestion=sample('왜 올랐을까?');
+ assert.equal(portraitInitial[1].x,categoryMain.x+2*30,'sector ends beneath main category');
+ assert.equal(portraitInitial[2].x+2*30,categoryQuestion.x+'왜 올랐을까?'.length*30,'theme ends beneath the question');
+ assert.equal(portraitInitial[1].font,categoryMain.font);
+ assert.equal(portraitInitial[2].font,categoryMain.font);
  const sameFont=sample('전자 PCB');assert.ok(sameFont);assert.equal(parseFloat(sameFont.font.split(' ')[1]),parseFloat(portraitInitial[0].font.split(' ')[1]));
  const locked=['현우산업','섹터','테마','전자 PCB'].map(sample);
  w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'왜 올랐을까?',direction:'up',keyword:'아일리아 바이오시밀러 임상 자금조달 기대감 상승 아주 긴 뉴스의 원인 설명 추가',sectors:['전자부품·디스플레이'],themes:['전자 PCB','자동차 전장']});
@@ -3272,6 +3278,9 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  backdrop.value='popular';await backdrop.onchange();assert.deepEqual(backdropRequests,['/broadcast-data/popular/kr']);assert.ok(drawn.includes(captured),'Canvas uses original DOM snapshot');assert.equal(painted.includes('실제순위1'),false,'No duplicate imitation text');assert.equal(rec.disabled,false);
  backdropMarket.value='us';await backdropMarket.onchange();assert.deepEqual(backdropRequests,['/broadcast-data/popular/kr','/broadcast-data/popular/us']);
  backdrop.value='none';await backdrop.onchange();assert.equal(backdropRequests.length,2);assert.deepEqual(captureCalls,[['popular','kr'],['popular','us']]);
+ w.GaemiGTPEditorialWidgetSnapshot.capture=async()=>{throw Error('snapshot_blank');};
+ backdrop.value='popular';await backdrop.onchange();assert.equal(rec.disabled,true,'blank original capture must never enable recording');assert.match(d.querySelector('[data-esh-background-status]').textContent,/PC 원본 위젯 영상/);
+ backdrop.value='none';await backdrop.onchange();assert.equal(backdropRequests.length,3);
  const mode=d.querySelector('[data-esh-mode]'),gen=d.querySelector('[data-esh-generate]'),ai=d.querySelector('[data-esh-ai-script]'),playButton=d.querySelector('[data-esh-play]');
  let aiCalls=0;
  w.fetch=async(url,opts)=>{aiCalls++;assert.equal(url,'/admin/news?view=short-script');assert.equal(opts.method,'POST');assert.equal(JSON.parse(opts.body).title,'현우산업');return {ok:true,json:async()=>({ok:true,script:'야그들아, 현우산업은 공급망 진입 기대감이 있었어.',used:1,limit:50})};};
