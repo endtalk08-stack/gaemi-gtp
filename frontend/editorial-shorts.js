@@ -46,14 +46,14 @@ function backgroundPath(kind,market) {
 function normalizeBackground(kind,market,data,now=Date.now()){
  if(data?.ok!==true||!Array.isArray(data.items))return null;
  if(kind==='popular'){
-  const rows=data.items.filter(r=>Number.isInteger(r.rank)&&r.rank>=1&&r.rank<=20&&typeof r.name==='string'&&Number.isFinite(r.change_pct)).sort((a,b)=>a.rank-b.rank);
+  const rows=data.items.filter(r=>Number.isInteger(r.rank)&&r.rank>=1&&r.rank<=20&&typeof r.name==='string'&&(r.change_pct===null||Number.isFinite(r.change_pct))).sort((a,b)=>a.rank-b.rank);
   if(rows.length!==20||rows.some((r,i)=>r.rank!==i+1)||!Number.isFinite(Date.parse(data.rank_as_of)))return null;
-  return {kind,market,asOf:data.rank_as_of,rows};
+  return {kind,market,asOf:data.rank_as_of,stale:data.stale===true,rows};
  }
  if(kind==='sector'){
   const rows=data.items.slice(0,3).filter(r=>Number.isInteger(r.rank)&&typeof r.name==='string'&&Number.isFinite(r.change_pct)&&r.change_pct>0&&Array.isArray(r.stocks)&&r.stocks.every(s=>typeof s.name==='string'&&Number.isFinite(s.change_pct)));
   if(data.market!==market||!Number.isFinite(Date.parse(data.as_of)))return null;
-  return {kind,market,asOf:data.as_of,rows};
+  return {kind,market,asOf:data.as_of,stale:data.stale===true,rows};
  }
  if(kind==='schedule'){
   const hour=3600000,day=24*hour,kst=new Date(now+9*hour),monday=Date.UTC(kst.getUTCFullYear(),kst.getUTCMonth(),kst.getUTCDate())-((kst.getUTCDay()+6)%7)*day+7*day-9*hour;
@@ -157,7 +157,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    }
    ctx.save();ctx.globalAlpha=.88;
    block(label+(bg.kind==='schedule'?'':' · '+marketLabel),W/2,H*.03,W*.92,H*.065,60,featureColor,850);
-   if(stamp)block(stamp+' 기준',W/2,H*.09,W*.92,H*.038,30,colors.muted,650);
+   if(stamp)block(stamp+' 기준'+(bg.stale?' · 마지막 확인':''),W/2,H*.09,W*.92,H*.038,30,colors.muted,650);
    const rows=bg.rows||[];
    if(bg.kind==='popular'&&rows.length){
     const page=(phase%Math.ceil(rows.length/4))*4,group=rows.slice(page,page+4);
@@ -189,17 +189,17 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    ctx.fillStyle=shade;ctx.fillRect(0,H*.39,W,H*.61);
   }
   // Headline, category and the character remain one compact group like PC.
-  const origin=hasBackground?.46:.16;
+  const origin=hasBackground ? .37 : .12;
   block(model.subject,W/2,H*origin+titleY,W*.94,H*.09,124,subjectColor,900);
   classification(W/2,H*(origin+.088),W*.94,H*.05,56);
   if(model.rate)block(model.rate,W/2,H*(origin+.135),W*.9,H*.043,72,movement);
-  const mascotY=H*(origin+.19),mascotHeight=H*(hasBackground?.14:.34);
+  const mascotY=H*(origin+.19),mascotHeight=H*(hasBackground ? .19 : .34);
   mascot(W*.36,mascotY,W*.28,mascotHeight);
   const gap=96*scale,sideWidth=W*.47-gap;
   tags(model.sectors,'섹터',W/2-gap,mascotY,sideWidth,mascotHeight,colors.sector,'right');
   tags(model.themes,'테마',W/2+gap,mascotY,sideWidth,mascotHeight,colors.theme,'left');
   // Largest fixed keyword, with room for two or three lines rather than a tiny caption.
-  block(model.keyword,W/2,H*.79,W*.94,H*.175,142,colors.keyword,900);
+  block(model.keyword,W/2,H*.74,W*.94,H*.23,142,colors.keyword,900);
  }else{
   block(model.subject,W/2,H*.13+titleY,W*.54,H*.105,86,subjectColor,900);
   classification(W/2,H*.235,W*.54,H*.065,43);
