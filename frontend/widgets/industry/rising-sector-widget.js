@@ -293,5 +293,6 @@
     }else rollTimer=setInterval(()=>{if(canRoll()){index++;draw();}},10000);
   }
   document.addEventListener('visibilitychange',syncStockNews);
-  window.GaemiGTPRisingSectorWidget={mount,parse,renderSnapshot};
+  window.GaemiGTPRisingSectorWidget={mount,parse,renderSnapshot,
+    peekRank:selected=>cache[selected],rankPolling:selected=>Boolean(market===selected&&loadTimer&&card?.isConnected&&card.dataset.gswrFolded!=='true'&&card.getClientRects().length)};
 })();

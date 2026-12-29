@@ -5,6 +5,8 @@
   const API = 'https://biquote.io/api/';
   const POLL_MS = 5000;
   const CRYPTO = { 'btc-usd': 'USD', 'btc-krw': 'KRW' };
+  const KR_INDICES = { 'kospi-index': 'kospi', 'kosdaq-index': 'kosdaq' };
+  let krIndicesAt = 0, krIndicesBusy = false;
   // BTC/USD comes straight from Bitget's public ticker, the same feed as the Nasdaq-100 futures card.
   const BITGET_BTC = 'https://api.bitget.com/api/v2/mix/market/ticker?productType=USDT-FUTURES&symbol=BTCUSDT';
   const IDS = ['dollar-index', 'wti'];
@@ -14,7 +16,9 @@
     wti: { points: [], record: null, historyLoaded: false },
     sox: { points: [], record: null },
     'btc-usd': { points: [], record: null },
-    'btc-krw': { points: [], record: null }
+    'btc-krw': { points: [], record: null },
+    'kospi-index': { points: [], record: null },
+    'kosdaq-index': { points: [], record: null }
   };
   // 국채: one official value per trading day (U.S. Treasury), refreshed every 10 minutes.
   const TREASURY = { 'us-2y': 'y2', 'us-10y': 'y10' };
@@ -78,6 +82,8 @@
       change.classList.toggle('central-widget-card__kospi-change--down', Number.isFinite(pct) && pct < 0);
     }
     if (source) source.textContent = '';
+    if (KR_INDICES[id]) card.title = record
+      ? '키움 국내 지수 · ' + (record.asOf || '') + (record.fresh ? '' : ' · 마지막 확인 시세') : '국내 지수 시세 확인 중';
     if (id === 'sox') card.title = record
       ? '한국투자증권 · ' + record.asOf + ' 기준' + (record.fresh ? '' : ' · 재조회 중') : 'SOX 시세 확인 중';
     if (CRYPTO[id]) card.title = (id === 'btc-usd'
@@ -176,6 +182,47 @@
       }));
     } finally { cryptoBusy = false; }
   }
+  // One existing cached KR benchmark feed serves both cards. When an industry
+  // or rising-sector widget is already loading it, reuse that snapshot instead.
+  function adoptKrIndices(data, active) {
+    if (data?.ok !== true || data.market !== 'kr' || !Array.isArray(data.benchmarks)) return false;
+    let complete = true;
+    for (const id of active) {
+      const row = data.benchmarks.find(r => r.id === KR_INDICES[id]);
+      if (!(typeof row?.price === 'number' && Number.isFinite(row.price) && row.price > 0 &&
+            typeof row.change_pct === 'number' && Number.isFinite(row.change_pct))) {
+        complete=false;if(state[id].record)state[id].record.fresh=false;paint(id);continue;
+      }
+      const previous=state[id].record;
+      const asOf=String(data.session_date || data.as_of || '');
+      const stamp=timeMs(data.fixed_quotes_as_of || data.fetched_at || data.as_of);
+      if (previous?.stamp && stamp && stamp < previous.stamp) continue;
+      const fresh=data.stale!==true && data.dashboard_stale!==true;
+      state[id].record={price:row.price,changePct:row.change_pct,asOf,stamp,fresh};
+      if ((!previous || previous.price!==row.price) && fresh) addPoint(id,row.price,Date.now());
+      paint(id);
+    }
+    return complete;
+  }
+  async function refreshKrIndices() {
+    const active=Object.keys(KR_INDICES).filter(id=>window.GaemiGTPWidgetDock?.isActive?.(id));
+    if (!active.length) return;
+    active.forEach(paint);
+    if (document.hidden || krIndicesBusy) return;
+    const industry=window.GaemiGTPIndustryWidget, rising=window.GaemiGTPRisingSectorWidget;
+    const shared=[industry?.peekRank?.('kr'),rising?.peekRank?.('kr')].filter(Boolean)
+      .sort((a,b)=>(timeMs(b.fixed_quotes_as_of||b.fetched_at||b.as_of)-timeMs(a.fixed_quotes_as_of||a.fetched_at||a.as_of)));
+    if (shared.length && adoptKrIndices(shared[0],active)) {
+      const timestamp=timeMs(shared[0].fixed_quotes_as_of||shared[0].fetched_at||shared[0].as_of);
+      if (timestamp && Date.now()-timestamp<120000) return;
+    }
+    if (industry?.rankPolling?.('kr') || rising?.rankPolling?.('kr')) return;
+    if (krIndicesAt && Date.now()-krIndicesAt<60000) return;
+    krIndicesAt=Date.now();krIndicesBusy=true;
+    try { adoptKrIndices(await json('/market/us-industries?view=kr-etf-ranks'),active); }
+    catch (_) { for (const id of active) { if(state[id].record)state[id].record.fresh=false;paint(id); } }
+    finally {krIndicesBusy=false;}
+  }
   async function refreshKis() {
     if (document.hidden) return;
     await Promise.all(['sox', 'us-10y'].map(async id => {
@@ -261,12 +308,13 @@
     void refreshTreasury();
     void refreshCrypto();
     void refreshKis();
-    if (!timer) timer = window.setInterval(() => { void refresh(); void refreshCrypto(); void refreshKis(); }, POLL_MS);
+    void refreshKrIndices();
+    if (!timer) timer = window.setInterval(() => { void refresh(); void refreshCrypto(); void refreshKis(); void refreshKrIndices(); }, POLL_MS);
     if (!IDS.some(id => window.GaemiGTPWidgetDock?.isActive?.(id))) return;
     void refresh();
   }
   window.setInterval(() => { if (!document.hidden) void refreshTreasury(); }, 60000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { void refresh(); void refreshCrypto(); void refreshKis(); void refreshTreasury(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { void refresh(); void refreshCrypto(); void refreshKis(); void refreshTreasury(); void refreshKrIndices(); } });
   window.addEventListener('gaemi:widget-change', mount);
-  window.GaemiGTPMarketIndicators = { mount, refresh, refreshCrypto, refreshKis, refreshTreasury };
+  window.GaemiGTPMarketIndicators = { mount, refresh, refreshCrypto, refreshKis, refreshTreasury, refreshKrIndices };
 }());

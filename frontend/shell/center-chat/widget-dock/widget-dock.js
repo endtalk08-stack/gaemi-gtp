@@ -116,6 +116,13 @@
     try {
       const value = JSON.parse(localStorage.getItem(placementKey()) || '{}');
       if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+      // Replace the two retired broadcast cards without moving their saved slots.
+      if (!onNewsPage() && !onEditorialPage()) for (const [id, meta] of Object.entries(catalog())) {
+        if (meta.replacedBy && Object.hasOwn(value,id)) {
+          if (!Object.hasOwn(value,meta.replacedBy)) value[meta.replacedBy]=value[id];
+          delete value[id];
+        }
+      }
       // Migrate the briefly added duplicate to the original QQQ placement.
       if (!onNewsPage() && !onEditorialPage() && !Object.hasOwn(value,'qqq') && Object.hasOwn(value,'nasdaq-futures')) value.qqq=value['nasdaq-futures'];
       return Object.fromEntries(Object.entries(value).filter(([id, where]) =>
@@ -665,7 +672,7 @@
       }
     }
     return sourceIds
-      .map(id => (id === 'why-up' || id === 'kospi' || id === 'nasdaq-futures') ? 'qqq' : id)
+      .map(id => (id === 'why-up' || id === 'kospi' || id === 'nasdaq-futures') ? 'qqq' : (!onNewsPage() ? (catalog()[id]?.replacedBy || id) : id))
       .filter((id, index, list) => id !== 'chart' && catalog()[id] && list.indexOf(id) === index);
   }
   function saveState() {
@@ -1200,9 +1207,9 @@
           <button type="button" class="central-widget-card__daily-resize" data-daily-chart-resize aria-label="일봉 차트 크기 조절 (방향키 사용 가능)" title="끌어서 가로·세로 크기 조절"></button>
         </article>`;
       }
-      if (['dollar-index', 'wti', 'us-2y', 'us-10y', 'sox', 'btc-usd', 'btc-krw'].includes(id)) {
+      if (['dollar-index', 'wti', 'us-2y', 'us-10y', 'sox', 'btc-usd', 'btc-krw','kospi-index','kosdaq-index'].includes(id)) {
         const meta = catalog()[id];
-        const marketNames = { 'dollar-index': 'DXY 달러인덱스', wti: 'WTI 유가', sox: '필라델피아 반도체', 'btc-usd': '비트코인 USD', 'btc-krw': 'BTC/KRW', 'us-2y': '미국 2년물', 'us-10y': '미국 10년물' };
+        const marketNames = { 'dollar-index': 'DXY 달러인덱스', wti: 'WTI 유가', sox: '필라델피아 반도체', 'btc-usd': '비트코인 USD', 'btc-krw': 'BTC/KRW', 'kospi-index':'코스피', 'kosdaq-index':'코스닥', 'us-2y': '미국 2년물', 'us-10y': '미국 10년물' };
         return `
         <article class="central-widget-card central-widget-card--kospi central-widget-card--qqq-muted" data-central-widget-id="${escapeHtml(id)}" data-market-indicator-widget="${escapeHtml(id)}">
           <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="${escapeHtml(id)}" onclick="window.GaemiGTPWidgetDock.remove('${escapeHtml(id)}')" aria-label="${escapeHtml(meta.title)} 위젯 삭제" title="위젯 삭제">
@@ -1358,7 +1365,7 @@
     if (marketWidgetActive('gold') || marketWidgetActive('usdkrw')) {
       window.GaemiGTPMarketQuoteWidgets?.mount?.();
     }
-    if (['us-2y', 'us-10y', 'dollar-index', 'vix', 'wti', 'sox', 'btc-usd', 'btc-krw'].some(marketWidgetActive)) {
+    if (['us-2y', 'us-10y', 'dollar-index', 'vix', 'wti', 'sox', 'btc-usd', 'btc-krw','kospi-index','kosdaq-index'].some(marketWidgetActive)) {
       window.GaemiGTPMarketIndicators?.mount?.();
     }
     for (const symbol of Object.keys(marketEtfs)) {
@@ -1675,6 +1682,13 @@
     });
     Object.entries(readPlacements()).forEach(([id, where]) => placements.set(id, where));
     activeIds = readState();
+    if (!onNewsPage()) {
+      const savedIds=storedJson(stateKey()), savedPlaces=storedJson(placementKey());
+      if ((Array.isArray(savedIds)&&savedIds.some(id=>catalog()[id]?.replacedBy)) ||
+          (savedPlaces&&Object.keys(savedPlaces).some(id=>catalog()[id]?.replacedBy))) {
+        savePlacements();saveState();
+      }
+    }
     // One time, when the 시장/업종/거래대금 tabs went away: quote widgets saved on the
     // left move to the center news area, and 거래대금 becomes a left widget.
     try {

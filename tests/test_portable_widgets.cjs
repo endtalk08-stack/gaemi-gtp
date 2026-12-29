@@ -1289,7 +1289,7 @@ test('market card names and changes use the headline size on PC, prices keep the
   const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
   const caption = css.match(/\.central-widget-card__news-caption-title\.hl-roll \{([^}]*)\}/);
   assert.match(caption[1], /font-size: 21px/, 'the headline caption is 21px');
-  const block = css.slice(css.indexOf('민재 2026-12-16: on PC, market cards'));
+  const block = css.slice(css.indexOf('민재 2026-12-16: on PC, market cards'),css.indexOf('/* The two replacement index cards'));
   for (const scope of ['.central-widget-dock__body > ', ':is(#leftMarketSidebar [data-portable-widget-slot="left"], #rightPanelContent > [data-portable-widget-slot="right"]) > ']) {
     const esc = scope.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     assert.match(block, new RegExp(esc + '\\.central-widget-card--kospi:not\\(\\[data-central-widget-id="us-2y"\\]\\):not\\(\\[data-central-widget-id="us-10y"\\]\\) \\{\\s*grid-template-rows: 24px 24px 18px;\\s*row-gap: 0;'), scope + ' rows keep the card at 86px');
@@ -2270,7 +2270,7 @@ test('the Nasdaq futures card remains two rows high at all adaptive broadcast wi
 
 test('broadcast shell hides only the panel seam and header line paint', () => {
   const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css', 'utf8');
-  const rules = css.slice(css.indexOf('/* Broadcast shell: hide the line paint'));
+  const rules = css.slice(css.indexOf('/* Broadcast shell: hide the line paint'),css.indexOf('/* The two replacement index cards'));
   assert.match(rules, /:root\[data-broadcast-market-layout\][^{}]+\{\s*border-right-color: transparent !important;/);
   assert.match(rules, /#rightPanelResizer::after \{\s*background-color: transparent !important;/);
   assert.match(rules, /\.right-panel-header\) \{\s*border-bottom-color: transparent !important;/);
@@ -3528,4 +3528,15 @@ test('editorial short script is isolated, free model only, and reserves at most 
  const truncated=await makeShortScript(body,env,async(_url,opts)=>{const req=JSON.parse(opts.body);assert.equal(req.max_tokens,2000);assert.equal(req.reasoning.exclude,true);return Response.json({model:'free-test',choices:[{finish_reason:'length',message:{content:''}}]});},new Date('2026-12-30T00:00:00Z'));assert.equal((await truncated.json()).error,'short_output_truncated');
  const empty=await makeShortScript(body,env,async()=>Response.json({model:'free-test',choices:[{finish_reason:'stop',message:{content:'<think>private</think>'}}]}),new Date('2026-12-30T00:00:00Z'));assert.equal((await empty.json()).error,'short_output_empty');
  const parts=await makeShortScript(body,env,async()=>Response.json({model:'free-test',choices:[{finish_reason:'stop',message:{content:[{type:'reasoning',text:'private'},{type:'text',text:'야그들아, 공급망 진입 기대감으로 올랐어.'}]}}]}),new Date('2026-12-30T00:00:00Z'));assert.equal((await parts.json()).script,'야그들아, 공급망 진입 기대감으로 올랐어.');
+});
+
+
+test('only the two replacement KRX cards get Nasdaq-sized headline typography',()=>{
+ const css=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8');
+ const rules=css.slice(css.indexOf('/* The two replacement index cards'));
+ assert.match(rules,/\[data-central-widget-id="kospi-index"\],\[data-central-widget-id="kosdaq-index"\]/);
+ assert.match(rules,/font-size:21px!important;line-height:24px!important/);
+ assert.match(rules,/> \[data-market-tags\]\{font-size:21px;line-height:24px;font-weight:400/);
+ assert.match(rules,/grid-template-rows:24px 24px 24px!important/);
+ assert.doesNotMatch(rules,/\[data-central-widget-id="qqq"\]|--gtp-quote-size:/);
 });

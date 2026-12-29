@@ -71,7 +71,9 @@
     'WTI 유가': ['wti'],
     '금': ['gold'],
     '필라델피아 반도체': ['sox'],
-    '비트코인': ['btc-usd', 'btc-krw']
+    '비트코인': ['btc-usd', 'btc-krw'],
+    '코스피': ['kospi-index'],
+    '코스닥': ['kosdaq-index']
   };
 
   // The standalone Nasdaq market column uses only existing saved Nasdaq market news.
@@ -165,7 +167,7 @@
   }
 
   // Market AI keywords (backend/us_market_ai.py -> /news/ai/us/market): same one-line rolling tags.
-  const AI_CARDS = { krclose: 'night-futures', usclose: ['qqq','spy','dia'], kospi: 'night-futures', nasdaq: 'qqq', sp500: 'spy', dow: 'dia', sox: 'sox', us10y: 'us-10y', dxy: 'dollar-index', gold: 'gold', wti: 'wti', usdkrw: 'usdkrw', btc: ['btc-usd', 'btc-krw'] };
+  const AI_CARDS = { krclose: 'night-futures', usclose: ['qqq','spy','dia'], kospi: ['night-futures','kospi-index'], kosdaq: 'kosdaq-index', nasdaq: 'qqq', sp500: 'spy', dow: 'dia', sox: 'sox', us10y: 'us-10y', dxy: 'dollar-index', gold: 'gold', wti: 'wti', usdkrw: 'usdkrw', btc: ['btc-usd', 'btc-krw'] };
   function aiTagsByCard(items, now = Date.now()) {
     const out = {};
     for (const item of Array.isArray(items) ? items : []) {
@@ -184,7 +186,7 @@
   }
   async function loadAi() {
     try {
-      const includeKr = Boolean(document.querySelector('.central-widget-card--kospi[data-central-widget-id="night-futures"]'));
+      const includeKr = Boolean(document.querySelector('.central-widget-card--kospi:is([data-central-widget-id="night-futures"],[data-central-widget-id="kospi-index"],[data-central-widget-id="kosdaq-index"])'));
       const response = await fetch(includeKr ? '/news/ai/us/market?include=kr' : '/news/ai/us/market', { cache: 'no-store' });
       const data = response.ok ? await response.json() : null;
       return data?.ok === true ? aiTagsByCard(data.items) : {};

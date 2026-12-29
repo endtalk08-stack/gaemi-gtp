@@ -187,8 +187,8 @@ test('remarks: only Trump and Fed speakers from the 외신 정책 / 연준 rows,
   dom.window.close();
 });
 
-test('KOSPI closing keyword appears on the night futures card only, uses existing market endpoint', async()=>{
- const dom = new JSDOM('<div class="central-widget-card--kospi" data-central-widget-id="night-futures"><strong data-night-futures-price>802.20</strong></div><div class="central-widget-card--kospi" data-central-widget-id="qqq"></div>', {runScripts:'outside-only'});
+test('KOSPI and KOSDAQ closing keywords use their own cards and existing market endpoint', async()=>{
+ const dom = new JSDOM('<div class="central-widget-card--kospi" data-central-widget-id="night-futures"><strong data-night-futures-price>802.20</strong></div><div class="central-widget-card--kospi" data-central-widget-id="qqq"></div><div class="central-widget-card--kospi" data-central-widget-id="kospi-index"></div><div class="central-widget-card--kospi" data-central-widget-id="kosdaq-index"></div>', {runScripts:'outside-only'});
  const w=dom.window, now=Date.parse('2026-12-22T07:30:00Z');
  w.Date.now=()=>now; w.setInterval=()=>{};
  const requests=[];
@@ -204,6 +204,8 @@ test('KOSPI closing keyword appears on the night futures card only, uses existin
  const night=w.document.querySelector('[data-central-widget-id="night-futures"]');
  assert.equal(night.querySelector('[data-market-tags]').textContent,headline);
  assert.equal(night.querySelector('[data-night-futures-price]').textContent,'802.20');
+ assert.equal(w.document.querySelector('[data-central-widget-id="kospi-index"] [data-market-tags]').textContent,headline);
+ assert.equal(w.document.querySelector('[data-central-widget-id="kosdaq-index"] [data-market-tags]').textContent,'코스닥 관련 키워드');
  assert.equal(w.document.querySelector('[data-central-widget-id="qqq"] [data-market-tags]').textContent,'나스닥 뉴스');
  assert.ok(requests.every(url=>url==='/news/ai/us/market?include=kr'));
  const stale=w.GaemiGTPMarketTags.aiTagsByCard([{asset:'kospi',status:'ok',generated_at:new Date(now-86400001).toISOString(),headline}],now);
