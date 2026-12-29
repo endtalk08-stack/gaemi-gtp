@@ -3094,7 +3094,9 @@ test('domestic recording option uses the same 30 stock cells, no markets or rank
     assert.equal(w.localStorage.getItem('gaemiGTP_broadcast_sector_market_v1'),'kr');
     assert.equal(w.localStorage.getItem('gaemiGTP_broadcast_kr_stock_only_v1'),'true');
     assert.equal(grid.querySelectorAll('.krbd-stock-grid .krbd-tile').length,30);
-    assert.equal(grid.querySelectorAll('.krbd-markets,.krbd-side,.krbd-group-head').length,0);
+    assert.equal(grid.querySelectorAll('.krbd-markets,.krbd-side').length,0);
+    assert.equal(grid.querySelectorAll('.krbd-group-head').length,11);
+    assert.ok([...grid.querySelectorAll('.krbd-group-head')].some(h=>h.textContent==='반도체'));
     assert.deepEqual(calls,['/market/us-industries?view=kr-etf-ranks'],'no separate market feed for stock-only mode');
     const symbols=[...grid.querySelectorAll('[data-quote-id]')].map(x=>x.dataset.quoteId);
     data.fixed_quotes['005930'].change_pct=3;
