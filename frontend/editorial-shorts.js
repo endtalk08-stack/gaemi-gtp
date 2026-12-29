@@ -34,6 +34,38 @@ function createRecording(canvas){
  }
  return {prepare,finish,mime};
 }
+// Recording-only snapshots. Read existing widget endpoints once per selection;
+// the original broadcast widgets and their polling are untouched.
+function backgroundPath(kind,market) {
+ if(kind==='popular')return '/broadcast-data/popular/'+market;
+ if(kind==='sector')return '/market/us-industries?view='+market+'-etf-ranks';
+ if(kind==='schedule')return '/news/calendar/us';
+ if(kind==='market')return '/news/ai/us/market?include=kr';
+ return '';
+}
+function normalizeBackground(kind,market,data,now=Date.now()){
+ if(data?.ok!==true||!Array.isArray(data.items))return null;
+ if(kind==='popular'){
+  const rows=data.items.filter(r=>Number.isInteger(r.rank)&&r.rank>=1&&r.rank<=20&&typeof r.name==='string'&&Number.isFinite(r.change_pct)).sort((a,b)=>a.rank-b.rank);
+  if(rows.length!==20||rows.some((r,i)=>r.rank!==i+1)||!Number.isFinite(Date.parse(data.rank_as_of)))return null;
+  return {kind,market,asOf:data.rank_as_of,rows};
+ }
+ if(kind==='sector'){
+  const rows=data.items.slice(0,3).filter(r=>Number.isInteger(r.rank)&&typeof r.name==='string'&&Number.isFinite(r.change_pct)&&r.change_pct>0&&Array.isArray(r.stocks)&&r.stocks.every(s=>typeof s.name==='string'&&Number.isFinite(s.change_pct)));
+  if(data.market!==market||!Number.isFinite(Date.parse(data.as_of)))return null;
+  return {kind,market,asOf:data.as_of,rows};
+ }
+ if(kind==='schedule'){
+  const hour=3600000,day=24*hour,kst=new Date(now+9*hour),monday=Date.UTC(kst.getUTCFullYear(),kst.getUTCMonth(),kst.getUTCDate())-((kst.getUTCDay()+6)%7)*day+7*day-9*hour;
+  const rows=data.items.filter(r=>typeof r.title==='string'&&Number.isFinite(Date.parse(r.time))&&Date.parse(r.time)>=monday&&Date.parse(r.time)<monday+7*day).sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
+  return {kind,market,asOf:new Date(now).toISOString(),rows};
+ }
+ if(kind==='market'){
+  const kr=new Set(['kospi','kosdaq','kospi200']),unique=new Set(),rows=data.items.filter(r=>r.status==='ok'&&typeof r.name==='string'&&Number.isFinite(r.change_pct)&&Number.isFinite(Date.parse(r.generated_at))&&(market==='kr'?kr.has(r.asset):!kr.has(r.asset))).sort((a,b)=>Date.parse(b.generated_at)-Date.parse(a.generated_at)).filter(r=>!unique.has(r.asset)&&unique.add(r.asset));
+  return {kind,market,asOf:rows[0]?.generated_at,rows};
+ }
+ return null;
+}
 function renderCanvas(canvas,model,mouth,animationTime=null){
  const ctx=canvas.getContext('2d');if(!ctx)return;
  const W=canvas.width,H=canvas.height,portrait=H>W,scale=W/(portrait?1080:1920);
@@ -76,8 +108,8 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
  }
  function tags(values,heading,x,y,w,h,fill,align='center'){
   if(!values?.length)return;
-  const headingPx=(portrait?36:43)*scale,gap=5*scale;
-  let px=(portrait?72:86)*scale,lines=[];
+  const headingPx=43*scale,gap=5*scale;
+  let px=86*scale,lines=[];
   const fit=()=>values.flatMap((value,index)=>wrap(value,w).map(line=>({line,index})));
   while(px>14*scale){font(px,800);lines=fit();if(headingPx*1.15+gap+lines.length*px*1.12<=h)break;px-=2*scale;}
   font(px,800);lines=fit();
@@ -104,13 +136,70 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
  const movement=colors[model.direction]||colors.muted;
  const subjectColor=model.main==='업종'?colors.sector:model.main==='테마'?colors.theme:['종목','시장'].includes(model.main)?colors.subject:colors.text;
  if(portrait){
-  block(model.subject,W/2,H*.105+titleY,W*.86,H*.14,124,subjectColor,900);
-  classification(W/2,H*.25,W*.87,H*.065,56);
-  if(model.rate)block(model.rate,W/2,H*.32,W*.84,H*.065,72,movement);
-  mascot(W*.27,H*.39,W*.46,H*.32);
-  tags(model.sectors,'섹터',W*.16,H*.40,W*.29,H*.29,colors.sector);
-  tags(model.themes,'테마',W*.84,H*.40,W*.29,H*.29,colors.theme);
-  block(model.keyword,W/2,H*.75,W*.86,H*.14,83,colors.keyword,850);
+  // Reuse the PC's centered headline/taxonomy and largest lower caption.
+  // A single full-width widget is a separate rear layer, never a side column.
+  const bg=model.background;
+  const hasBackground=bg&&bg.kind!=='none';
+  if(hasBackground){
+   const marketLabel=bg.market==='kr'?'국내':'해외';
+   const label={popular:'인기 종목',sector:'강세 섹터',schedule:'다음 주 주요일정',market:'시장 분석'}[bg.kind];
+   const featureColor=bg.kind==='popular'?colors.subject:bg.kind==='sector'?colors.sector:colors.text;
+   const percentage=v=>(v>0?'+':'')+v.toFixed(2)+'%';
+   const stamp=bg.asOf?new Date(bg.asOf).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+   const phase=animationTime===null?0:Math.floor(animationTime/10000);
+   function row(name,pct,at,rank=''){
+    let px=70*scale;const max=W*.89;
+    const p=Number.isFinite(pct)?percentage(pct):'';
+    while(px>36*scale){font(px,900);if(ctx.measureText(name).width+ctx.measureText(p).width+(p?40*scale:0)<=max)break;px-=2*scale;}
+    font(px,900);ctx.textBaseline='middle';ctx.textAlign='left';ctx.fillStyle=colors.text;ctx.fillText(name,W*.055,at,W*.89-(p?ctx.measureText(p).width+20*scale:0));
+    if(p){ctx.textAlign='right';ctx.fillStyle=pct>0?colors.up:pct<0?colors.down:colors.muted;ctx.fillText(p,W*.945,at);}
+    if(rank){font(27*scale,800);ctx.textAlign='left';ctx.fillStyle=colors.muted;ctx.fillText(rank,W*.055,at-55*scale);}
+   }
+   ctx.save();ctx.globalAlpha=.88;
+   block(label+(bg.kind==='schedule'?'':' · '+marketLabel),W/2,H*.03,W*.92,H*.065,60,featureColor,850);
+   if(stamp)block(stamp+' 기준',W/2,H*.09,W*.92,H*.038,30,colors.muted,650);
+   const rows=bg.rows||[];
+   if(bg.kind==='popular'&&rows.length){
+    const page=(phase%Math.ceil(rows.length/4))*4,group=rows.slice(page,page+4);
+    block(String(group[0].rank)+'위',W/2,H*.13,W*.9,H*.15,208,featureColor,900);
+    group.forEach((r,i)=>row(r.name,r.change_pct,H*(.31+i*.065),String(r.rank)));
+   }else if(bg.kind==='sector'&&rows.length){
+    const r=rows[phase%rows.length];
+    block(String(r.rank)+'위',W/2,H*.13,W*.9,H*.13,184,featureColor,900);
+    row(r.name,r.change_pct,H*.29);
+    r.stocks.slice(0,3).forEach((s,i)=>row(s.name,s.change_pct,H*(.36+i*.069),String(i+1)));
+   }else if(bg.kind==='market'&&rows.length){
+    const page=(phase%Math.ceil(rows.length/4))*4;
+    rows.slice(page,page+4).forEach((r,i)=>{
+     row(r.name,r.change_pct,H*(.19+i*.10));
+     const keyword=String(r.keywords?.[0]||r.headline||'').replace(/^#+\s*/,'');
+     block(keyword,W/2,H*(.213+i*.10),W*.87,H*.043,36,colors.muted,700);
+    });
+   }else if(bg.kind==='schedule'&&rows.length){
+    const page=(phase%Math.ceil(rows.length/4))*4;
+    rows.slice(page,page+4).forEach((r,i)=>{
+     const dayTime=new Date(r.time).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit'});
+     block(dayTime,W/2,H*(.15+i*.095),W*.90,H*.035,36,colors.muted,700);
+     block(r.title,W/2,H*(.18+i*.095),W*.90,H*.053,64,colors.text,850);
+    });
+   }else block('확인된 데이터가 없어요',W/2,H*.20,W*.9,H*.10,50,colors.muted,700);
+   ctx.restore();
+   const shade=ctx.createLinearGradient(0,H*.39,0,H*.66);
+   shade.addColorStop(0,'rgba(15,16,19,0)');shade.addColorStop(1,'rgba(15,16,19,.94)');
+   ctx.fillStyle=shade;ctx.fillRect(0,H*.39,W,H*.61);
+  }
+  // Headline, category and the character remain one compact group like PC.
+  const origin=hasBackground?.46:.16;
+  block(model.subject,W/2,H*origin+titleY,W*.94,H*.09,124,subjectColor,900);
+  classification(W/2,H*(origin+.088),W*.94,H*.05,56);
+  if(model.rate)block(model.rate,W/2,H*(origin+.135),W*.9,H*.043,72,movement);
+  const mascotY=H*(origin+.19),mascotHeight=H*(hasBackground?.14:.34);
+  mascot(W*.36,mascotY,W*.28,mascotHeight);
+  const gap=96*scale,sideWidth=W*.47-gap;
+  tags(model.sectors,'섹터',W/2-gap,mascotY,sideWidth,mascotHeight,colors.sector,'right');
+  tags(model.themes,'테마',W/2+gap,mascotY,sideWidth,mascotHeight,colors.theme,'left');
+  // Largest fixed keyword, with room for two or three lines rather than a tiny caption.
+  block(model.keyword,W/2,H*.79,W*.94,H*.175,142,colors.keyword,900);
  }else{
   block(model.subject,W/2,H*.13+titleY,W*.54,H*.105,86,subjectColor,900);
   classification(W/2,H*.235,W*.54,H*.065,43);
@@ -130,7 +219,7 @@ function mount(host){
  const card=host.closest('[data-central-widget-id]');
  const head=document.createElement('div');
  head.className='gsc-head gnw-head esh-head';
- head.innerHTML='<span class="gsc-head__title" data-widget-drag-handle="editorial-shorts" title="끌어서 이동">영상 녹화</span><button type="button" class="esh-action esh-play" data-esh-play disabled>▶ 재생</button><button type="button" class="esh-action esh-record" data-esh-record disabled>● 녹화</button><button type="button" class="esh-action" data-esh-download hidden>다운로드</button><button type="button" class="esh-action" data-esh-full>캡처 화면</button><div class="esh-option-control" data-esh-option-control><button type="button" class="esh-action" data-esh-edit-toggle aria-expanded="false" aria-controls="editorialVideoDirect">편집</button><div class="esh-option-panel esh-direct-panel" id="editorialVideoDirect" hidden><label>낭독 방식<select data-esh-mode><option value="article">기사 그대로</option><option value="gaemirong">개미롱 반말</option><option value="custom" selected>직접 멘트</option></select></label><label>등락률·문구<input data-esh-rate type="text" placeholder="예: 12% 급등"></label><label data-esh-custom-wrap>직접 쓴 멘트<textarea data-esh-script maxlength="1200" rows="5"></textarea></label><div data-esh-ai-wrap hidden><button type="button" class="esh-action" data-esh-generate>반말 대본 만들기</button><button type="button" class="esh-action" data-esh-check>연결 · 무료 한도 확인</button><label>영상용 대본<textarea data-esh-ai-script maxlength="1200" rows="7" placeholder="대본을 만든 뒤 수정할 수 있어요."></textarea></label><p class="esh-ai-status" data-esh-ai-status role="status"></p></div></div></div><div class="esh-option-control" data-esh-option-control><button type="button" class="esh-action esh-menu-toggle" data-esh-size-toggle aria-label="영상 크기 선택" title="영상 크기 선택" aria-expanded="false" aria-controls="editorialVideoMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button><div class="esh-option-panel esh-size-menu" id="editorialVideoMenu" role="group" aria-label="영상 크기" hidden><button type="button" data-esh-size-choice="1920" aria-pressed="false">가로 · 16:9</button><button type="button" data-esh-size-choice="1080" aria-pressed="true">세로 · 9:16</button></div></div><button type="button" class="gsc-head__button" aria-expanded="true" aria-controls="editorialShortsBody" aria-label="쇼츠 접기" title="쇼츠 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>';
+ head.innerHTML='<span class="gsc-head__title" data-widget-drag-handle="editorial-shorts" title="끌어서 이동">영상 녹화</span><button type="button" class="esh-action esh-play" data-esh-play disabled>▶ 재생</button><button type="button" class="esh-action esh-record" data-esh-record disabled>● 녹화</button><button type="button" class="esh-action" data-esh-download hidden>다운로드</button><button type="button" class="esh-action" data-esh-full>캡처 화면</button><div class="esh-option-control" data-esh-option-control><button type="button" class="esh-action" data-esh-edit-toggle aria-expanded="false" aria-controls="editorialVideoDirect">편집</button><div class="esh-option-panel esh-direct-panel" id="editorialVideoDirect" hidden><label>세로 영상 배경<select data-esh-background><option value="none">검은 배경</option><option value="popular">인기순위</option><option value="sector">강세섹터</option><option value="schedule">다음 주 주요일정</option><option value="market">시장 분석</option></select></label><label>배경 시장<select data-esh-background-market><option value="kr">국내</option><option value="us">해외</option></select></label><p data-esh-background-status role="status"></p><label>낭독 방식<select data-esh-mode><option value="article">기사 그대로</option><option value="gaemirong">개미롱 반말</option><option value="custom" selected>직접 멘트</option></select></label><label>등락률·문구<input data-esh-rate type="text" placeholder="예: 12% 급등"></label><label data-esh-custom-wrap>직접 쓴 멘트<textarea data-esh-script maxlength="1200" rows="5"></textarea></label><div data-esh-ai-wrap hidden><button type="button" class="esh-action" data-esh-generate>반말 대본 만들기</button><button type="button" class="esh-action" data-esh-check>연결 · 무료 한도 확인</button><label>영상용 대본<textarea data-esh-ai-script maxlength="1200" rows="7" placeholder="대본을 만든 뒤 수정할 수 있어요."></textarea></label><p class="esh-ai-status" data-esh-ai-status role="status"></p></div></div></div><div class="esh-option-control" data-esh-option-control><button type="button" class="esh-action esh-menu-toggle" data-esh-size-toggle aria-label="영상 크기 선택" title="영상 크기 선택" aria-expanded="false" aria-controls="editorialVideoMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button><div class="esh-option-panel esh-size-menu" id="editorialVideoMenu" role="group" aria-label="영상 크기" hidden><button type="button" data-esh-size-choice="1920" aria-pressed="false">가로 · 16:9</button><button type="button" data-esh-size-choice="1080" aria-pressed="true">세로 · 9:16</button></div></div><button type="button" class="gsc-head__button" aria-expanded="true" aria-controls="editorialShortsBody" aria-label="쇼츠 접기" title="쇼츠 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>';
  card.querySelector(':scope > .central-widget-card__top')?.remove();
  host.before(head);
  host.id='editorialShortsBody';
@@ -167,6 +256,15 @@ function mount(host){
  const recordButton=head.querySelector('[data-esh-record]'),downloadButton=head.querySelector('[data-esh-download]');
  const mode=get('mode'),aiScript=get('ai-script'),generate=get('generate'),check=get('check'),aiStatus=get('ai-status'),customWrap=get('custom-wrap'),aiWrap=get('ai-wrap');
  const drafts=new Map();let generating=false,checking=false;
+ const background=get('background'),backgroundMarket=get('background-market'),backgroundStatus=get('background-status');let backgroundData=null,backgroundPending=false,backgroundSerial=0;
+ async function loadBackground(){
+  const id=++backgroundSerial,kind=background.value,market=backgroundMarket.value; backgroundData=null;backgroundPending=kind!=='none';backgroundStatus.textContent=backgroundPending?'기존 위젯 데이터 불러오는 중…':'';paint();
+  if(!backgroundPending)return;
+  try{const response=await fetch(backgroundPath(kind,market),{cache:'no-store',signal:AbortSignal.timeout(20000)});if(!response.ok)throw Error('background_unavailable');const data=normalizeBackground(kind,market,await response.json());if(id!==backgroundSerial)return;if(!data)throw Error('background_invalid');backgroundData=data;backgroundStatus.textContent=data.rows.length?'기존 위젯 데이터 준비 완료':'확정 데이터 없음';}
+  catch(_){if(id===backgroundSerial)backgroundStatus.textContent='위젯 데이터를 불러오지 못했어요. 다시 선택해 주세요.';}
+  finally{if(id===backgroundSerial){backgroundPending=false;paint();}}
+ }
+ background.onchange=backgroundMarket.onchange=loadBackground;
  const sizeToggle=get('size-toggle'),editToggle=get('edit-toggle'),sizeMenu=head.querySelector('#editorialVideoMenu'),editPanel=head.querySelector('#editorialVideoDirect');
  const choices=[...head.querySelectorAll('[data-esh-size-choice]')];
  function closeOptions(){sizeMenu.hidden=editPanel.hidden=true;sizeToggle.setAttribute('aria-expanded','false');editToggle.setAttribute('aria-expanded','false');}
@@ -180,13 +278,13 @@ function mount(host){
  const images=Object.fromEntries([...character.querySelectorAll('img')].map(img=>[img.dataset.mouth,img]));
  const contextAvailable=(()=>{try{return Boolean(canvas.getContext('2d'));}catch(_){return false;}})();
  if(contextAvailable)frame.classList.add('esh-canvas-active');
- function draw(){if(contextAvailable)renderCanvas(canvas,{...model,images},mouth,phase==='speaking'?Math.max(0,Date.now()-speakingStartedAt):null);}
+ function draw(){if(contextAvailable)renderCanvas(canvas,{...model,images,background:size.value==='1080'?backgroundData:null},mouth,phase==='speaking'?Math.max(0,Date.now()-speakingStartedAt):null);}
  function animate(){if(!frameRequest)frameRequest=requestAnimationFrame(function tick(){frameRequest=0;draw();if(phase==='speaking')animate();});}
  for(const img of Object.values(images))img.addEventListener('load',draw);
  document.fonts?.ready?.then(draw).catch(()=>{});
  const articleKey=()=>selected?String(selected.article.id||'')+'|'+String(selected.article.published_at||'')+'|'+String(selected.article.title||''):'';
  const directText=()=>mode.value==='custom'?script.value.trim():mode.value==='gaemirong'?aiScript.value.trim():'';
- const canPlay=()=>!generating&&(mode.value==='article'?Boolean(selected):mode.value==='gaemirong'?Boolean(selected&&directText()):Boolean(directText()));
+ const canPlay=()=>!generating&&(size.value!=='1080'||background.value==='none'||Boolean(backgroundData&&!backgroundPending))&&(mode.value==='article'?Boolean(selected):mode.value==='gaemirong'?Boolean(selected&&directText()):Boolean(directText()));
  function selectMode(){
    aiScript.value=drafts.get(articleKey())||'';
    aiStatus.textContent='';
@@ -245,7 +343,7 @@ function mount(host){
    frame.dataset.orientation=h>w?'portrait':'landscape';
    choices.forEach(choice=>choice.setAttribute('aria-pressed',String(choice.dataset.eshSizeChoice===String(w))));
    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
-   draw();
+   paint();
  }
  new ResizeObserver(scale).observe(frame);
  size.onchange=scale;rate.oninput=paint;
@@ -275,7 +373,7 @@ function mount(host){
    model={subject:current?.subject||'',main:current?.main||'',sub:current?.sub||'',direction:current?.direction||art.dataset.direction,keyword:current?.keyword||'',sectors:current?.sectors||[],themes:current?.themes||[],rate:wording};
    customWrap.hidden=mode.value!=='custom';aiWrap.hidden=mode.value!=='gaemirong';
    const locked=size.disabled||generating;
-   mode.disabled=aiScript.disabled=locked;
+   mode.disabled=aiScript.disabled=locked;background.disabled=backgroundMarket.disabled=locked||size.value!=='1080';
    generate.disabled=locked||!selected||checking;check.disabled=locked||checking;
    button.disabled=Boolean(recording)||finalizing||(!play&&!canPlay());
    recordButton.disabled=!contextAvailable||finalizing||(!recording&&!canPlay())||Boolean(play&&!recording);
