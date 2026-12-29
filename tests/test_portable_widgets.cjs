@@ -3279,9 +3279,10 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'왜 올랐을까?',direction:'up',keyword:'공급망 진입 기대감',sectors:['전자부품·디스플레이'],themes:['전자 PCB','자동차 전장']});
  d.querySelector('[data-esh-play]').click();assert.equal(tts,2);report('speaking');now+=800;report('mouth','half');
  const portraitMoving=['현우산업','섹터','테마','공급망 진입 기대감'].map(sample);
- assert.equal(portraitMoving[0].y,portraitInitial[0].y,'PC subject is static throughout narration');
- assert.equal(sample('종목').y,categoryMain.y,'category remains fixed');
- assert.equal(sample('왜 올랐을까?').y,categoryQuestion.y,'question remains fixed');
+ const dx=portraitMoving[0].x-portraitInitial[0].x,dy=portraitMoving[0].y-portraitInitial[0].y;
+ assert.ok(Math.abs(dx-12*Math.sin(Math.PI/5))<.01&&Math.abs(dy+6*Math.sin(Math.PI/5))<.01,'gentle portrait drift');
+ for(const [label,original] of [['종목',categoryMain],['왜 올랐을까?',categoryQuestion]]){const p=sample(label);assert.ok(Math.abs(p.x-original.x-dx)<.01&&Math.abs(p.y-original.y-dy)<.01,'headline and category preserve relative spacing');assert.equal(p.font,original.font);}
+ assert.equal(portraitMoving[0].font,portraitInitial[0].font);
  const movingTag=sample('전자');assert.ok(Math.abs(movingTag.y-locked[3].y)<=10,'portrait motion is doubled without speeding up');
  now+=2400;report('mouth','open');const portraitMid=sample('전자');assert.ok(Math.abs(portraitMid.y-locked[3].y-6)<.01);now+=3200;report('mouth','open');assert.ok(Math.abs(sample('전자').y-locked[3].y+10)<.01);
  assert.equal(portraitMoving[1].y,portraitInitial[1].y);
@@ -3314,10 +3315,10 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  // switching tone does not alter the chosen colour semantics or article text.
  const tone=d.querySelector('[data-esh-tone]');
  tone.value='light';tone.dispatchEvent(new w.Event('change'));
- assert.equal(sample('종목').fill,'#b94250');assert.equal(sample('현우산업').fill,'#b94250');
+ assert.equal(sample('종목').fill,'#62656a');assert.equal(sample('왜 올랐을까?').fill,'#b94250');assert.equal(sample('현우산업').fill,'#b94250');
  assert.equal(sample('공급망 진입 기대감').fill,'#35373a');
  tone.value='dark';tone.dispatchEvent(new w.Event('change'));
- assert.equal(sample('종목').fill,'#f0818a','classification retains the stock color');assert.equal(sample('현우산업').fill,'#ffffff','dark portrait title is pure white');assert.equal(sample('공급망 진입 기대감').fill,'#d9d9d9','dark portrait caption is light gray');
+ assert.equal(sample('종목').fill,'#d9d9d9','neutral category contrasts with the red question');assert.equal(sample('왜 올랐을까?').fill,'#f0818a');assert.equal(sample('현우산업').fill,'#ffffff','dark portrait title is pure white');assert.equal(sample('공급망 진입 기대감').fill,'#d9d9d9','dark portrait caption is light gray');
  let controlRequests=[];
  w.fetch=async url=>{controlRequests.push(url);return {ok:true,json:async()=>({ok:true,rank_as_of:'2026-12-29T15:30:00+09:00',items:Array.from({length:20},(_,i)=>({rank:i+1,name:'실제순위'+(i+1),change_pct:i+1}))})};};
  const geo={width:880,height:1000,header:{x:0,y:0,width:880,height:48},body:{x:0,y:48,width:880,height:952},controls:{market:{x:720,y:0,width:40,height:48},fold:{x:760,y:0,width:40,height:48},close:{x:800,y:0,width:40,height:48}},nodes:[]};
