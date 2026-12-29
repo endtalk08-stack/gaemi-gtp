@@ -3234,8 +3234,9 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  d.querySelector('[data-esh-play]').click();assert.equal(tts,2);report('speaking');now+=800;report('mouth','half');
  const portraitMoving=['현우산업','섹터','테마','공급망 진입 기대감'].map(sample);
  assert.ok(Math.abs(portraitMoving[0].y-portraitInitial[0].y)>5);
- assert.ok(Math.abs(portraitMoving[1].y-portraitInitial[1].y)>15);
- assert.ok(Math.abs(portraitMoving[2].y-portraitInitial[2].y)>15);
+ assert.equal(portraitMoving[1].y,portraitInitial[1].y);
+ assert.equal(portraitMoving[2].y,portraitInitial[2].y);
+ assert.equal(portraitMoving[1].y,portraitMoving[2].y,'portrait sector and theme labels stay aligned at the antenna');
  assert.equal(portraitMoving[3].y,portraitInitial[3].y);assert.equal(portraitMoving[3].x,portraitInitial[3].x);
  report('finished');
  rec.click();assert.equal(tts,3);rec.click();await new Promise(r=>setTimeout(r,20));assert.equal(starts,1);assert.equal(downloaded.length,1);
