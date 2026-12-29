@@ -3308,10 +3308,20 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  backdrop.value='popular';await backdrop.onchange();assert.equal(rec.disabled,true,'blank original capture must never enable recording');assert.match(d.querySelector('[data-esh-background-status]').textContent,/PC 원본 위젯 영상/);
  backdrop.value='none';await backdrop.onchange();assert.equal(backdropRequests.length,3);
  const savedNow=w.Date.now;w.Date.now=()=>Date.parse('2026-12-29T08:00:00Z');
- w.fetch=async(url)=>{backdropRequests.push(url);return {ok:true,json:async()=>({ok:true,items:[{time:'2027-01-04T01:00:00Z',title:'경제지표 테스트'}]})};};
- w.GaemiGTPEditorialWidgetSnapshot.capture=async(kind,market,raw,rows)=>{assert.equal(kind,'schedule');assert.equal(rows[0].title,'경제지표 테스트');return [{taxonomy:captured,news:captured}];};
- backdrop.value='schedule';await backdrop.onchange();assert.equal(backdropRequests.at(-1),'/news/calendar/us');assert.equal(rec.disabled,false);assert.equal(painted.includes('경제지표 테스트'),false);
+ const dates=[{time:'2026-12-29T09:00:00Z',title:'오늘 일정'},...Array.from({length:8},(_,i)=>({time:new Date(Date.parse('2027-01-04T01:00:00Z')+i*3600000).toISOString(),title:i?'경제지표 '+i:'경제지표 테스트'})),{time:'2027-01-15T04:00:00Z',title:'다음 일정'}];
+ w.fetch=async(url)=>{backdropRequests.push(url);return {ok:true,json:async()=>({ok:true,items:dates})};};
+ let scheduleCaptures=[];const tabs=['today','week','month','all'].map((value,i)=>({value,label:['오늘','주별','월별','전체'][i],rect:{x:i*220,y:60,width:220,height:64}}));
+ w.GaemiGTPEditorialWidgetSnapshot.capture=async(kind,market,raw,rows,valid,tone,period)=>{assert.equal(kind,'schedule');scheduleCaptures.push([period,rows.length]);return [{taxonomy:captured,news:captured,geometry:{controls:{scheduleTabs:tabs},header:{x:0,y:0,width:880,height:50}}}];};
+ backdrop.value='schedule';await backdrop.onchange();assert.equal(backdropRequests.at(-1),'/news/calendar/us');assert.equal(rec.disabled,false);assert.equal(painted.includes('경제지표 테스트'),false);assert.deepEqual(scheduleCaptures,[['week',8]]);
+ const beforeTabs=backdropRequests.length;d.querySelector('[data-esh-schedule-period="all"]').click();await new Promise(r=>setTimeout(r,10));assert.deepEqual(scheduleCaptures.at(-1),['all',10]);assert.equal(backdropRequests.length,beforeTabs);assert.equal(d.querySelector('[data-esh-schedule-period="all"]').getAttribute('aria-pressed'),'true');
+ d.querySelector('[data-esh-schedule-period="today"]').click();await new Promise(r=>setTimeout(r,10));assert.deepEqual(scheduleCaptures.at(-1),['today',1]);assert.equal(backdropRequests.length,beforeTabs);
  backdrop.value='none';await backdrop.onchange();w.Date.now=savedNow;
+ // Local video is decoded and drawn as the muted background, never uploaded or mixed into audio.
+ let videoPlay=0,videoPause=0;Object.defineProperties(w.HTMLVideoElement.prototype,{videoWidth:{get:()=>1080,configurable:true},videoHeight:{get:()=>1920,configurable:true},readyState:{get:()=>4,configurable:true},paused:{get(){return !this._playing;},configurable:true}});
+ w.HTMLMediaElement.prototype.load=function(){if(this.getAttribute('src'))w.setTimeout(()=>this.onloadeddata?.(),0);};w.HTMLMediaElement.prototype.play=function(){this._playing=true;videoPlay++;return Promise.resolve();};w.HTMLMediaElement.prototype.pause=function(){this._playing=false;videoPause++;};
+ const vf=d.querySelector('[data-esh-background-video]');Object.defineProperty(vf,'files',{value:[new w.File(['fixture'],'background.mp4',{type:'video/mp4'})]});
+ const beforeVideo=backdropRequests.length;backdrop.value='video';await backdrop.onchange();const video=drawn.filter(x=>x instanceof w.HTMLVideoElement).at(-1);assert.ok(video&&video.muted&&video.loop&&video.volume===0);assert.ok(videoPlay>0);assert.equal(rec.disabled,false);assert.equal(backdropRequests.length,beforeVideo);assert.equal(d.querySelector('[data-esh-video-wrap]').hidden,false);
+ backdrop.value='none';await backdrop.onchange();assert.ok(videoPause>0);assert.equal(video.hasAttribute('src'),false);
  // The original card header controls are functional in preview only;
  // switching tone does not alter the chosen colour semantics or article text.
  const tone=d.querySelector('[data-esh-tone]');
@@ -3386,6 +3396,8 @@ test('recording rank snapshot renders the same PC widget DOM without mounting or
  assert.equal(schedule.querySelector('.gsc-tab.is-active').textContent,'주별');
  assert.equal(schedule.querySelector('.gsc-name').textContent,'경제지표 테스트');
  assert.ok(schedule.textContent.includes('2.1%')&&schedule.textContent.includes('2.0%')&&schedule.textContent.includes('1.9%'));
+ const allSchedule=Array.from({length:9},(_,i)=>({time:new Date(Date.parse('2027-01-04T01:00:00Z')+i*86400000).toISOString(),title:'실제일정'+i}));
+ assert.equal(w.GaemiGTPSchedule.renderSnapshot(schedule,allSchedule,Date.parse('2027-01-04T01:00:00Z'),'all'),true);assert.equal(schedule.querySelectorAll('.gsc-name').length,9);assert.equal(schedule.querySelector('.gsc-tab.is-active').textContent,'전체');
  assert.equal(requests,0);assert.equal(timers,0);dom.window.close();
 });
 
@@ -3409,6 +3421,8 @@ test('recording background keeps original header and uses staggered original rol
  assert.equal(draws.length,1);assert.equal(draws[0].args[0],b);
  draws=[];api.drawWidgetBackground(ctx,{...bg,folded:true},100,200,12500);
  assert.equal(draws[0].args[4],20,'folding draws only measured original header');
+ const tall={width:100,height:450};const schedule={kind:'schedule',frames:[{taxonomy:tall,geometry:{header:{x:0,y:0,width:100,height:20},captureScale:1,controls:{scheduleTabs:[{value:'all',rect:{x:75,y:20,width:25,height:20}}]}}}]};
+ draws=[];api.drawWidgetBackground(ctx,schedule,100,200,1200);assert.equal(draws.length,2);const originalHeader=draws[0].args.slice(),initialY=draws[1].args[2];draws=[];api.drawWidgetBackground(ctx,schedule,100,200,12000);assert.deepEqual(draws[0].args,originalHeader);assert.ok(draws[1].args[2]>initialY,'long calendar scrolls beneath fixed tabs');
 });
 
 test('recorded center news ranking uses the same actual card width as popularity',()=>{
