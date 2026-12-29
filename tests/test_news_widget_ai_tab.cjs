@@ -1133,7 +1133,7 @@ test('news widget selects and remembers an anchor voice for each news category',
   const ownStockCall = calls.find(call => /종목 자체 분석 뉴스/.test(call.text));
   assert.ok(ownMarketCall?.voice === 'M2' && ownMarketCall.text.startsWith('시장 뉴스입니다.'),
     'market category changes trigger the market announcement with its configured anchor');
-  assert.ok(ownIndustryCall?.voice === 'F2' && ownIndustryCall.text.startsWith('업종 뉴스입니다.'),
+  assert.ok(ownIndustryCall?.voice === 'F2' && ownIndustryCall.text.startsWith('섹터 뉴스입니다.'),
     'industry category changes trigger the industry announcement with its configured anchor');
   assert.ok(ownStockCall?.voice === 'F5' && ownStockCall.text.startsWith('종목 뉴스입니다.'),
     'stock category changes trigger the stock announcement with its configured anchor');
@@ -2639,6 +2639,9 @@ test('sector why-up selection plays the same dedicated article, not individual s
  w.GaemiGTPNewsWidget.setItems([]);
  const shown=id=>Boolean(root.querySelector('[data-gnw-open="'+id+'"]'));
  root.querySelector('[data-gnw-cat="업종"]').click();
+ assert.equal(root.querySelector('[data-gnw-cat="업종"]').textContent,'섹터');
+ assert.ok(w.GaemiGTPNewsWidget.categoriesOf(sector).includes('섹터'));
+ assert.ok(!w.GaemiGTPNewsWidget.categoriesOf(sector).includes('업종'));
  assert.ok(shown(sector.id));assert.ok(shown(ordinary.id));assert.ok(!shown(stock.id));
  root.querySelector('[data-gnw-sub="왜 올랐어?"]').click();
  assert.ok(shown(sector.id));assert.ok(!shown(ordinary.id));assert.ok(!shown(stock.id));
@@ -2654,7 +2657,7 @@ test('sector why-up selection plays the same dedicated article, not individual s
  root.querySelector('[data-gnw-settings-toggle]').click();
  const mode=root.querySelector('[data-gnw-mode]');mode.value='repeat';mode.dispatchEvent(new w.Event('change',{bubbles:true}));
  root.querySelector('[data-gnw-broadcast]').click();await new Promise(r=>setTimeout(r,150));root.querySelector('[data-gnw-broadcast]').click();
- assert.ok(calls.some(text=>text.includes('업종 뉴스입니다')&&text.includes('보안 수요 기대에 업종이 상승했다')));
+ assert.ok(calls.some(text=>text.includes('섹터 뉴스입니다')&&text.includes('보안 수요 기대에 업종이 상승했다')));
  assert.ok(calls.every(text=>!text.includes('종목 뉴스입니다')&&!text.includes('일반 뉴스')));
  root.querySelector('[data-gnw-cat="종목"]').click();
  assert.ok(!shown(sector.id));assert.ok(shown(stock.id));

@@ -91,8 +91,8 @@
   ];
   const BROADCAST_CATEGORIES = ['속보', '시장', '업종', '종목'];
   const DEFAULT_CATEGORY_VOICES = { 속보: 'M1', 시장: 'F1', 업종: 'F1', 종목: 'F1' };
-  const categoryLabel = category => category === '속보' ? '외신' : category;
-  const tabLabel = category => category === '업종' ? '섹터' : categoryLabel(category);
+  const categoryLabel = category => category === '속보' ? '외신' : category === '업종' ? '섹터' : category;
+  const tabLabel = categoryLabel;
   const IS_EDITORIAL = /^\/editorial(?:\.html)?\/?$/.test(window.location.pathname);
   const IS_BROADCAST_PAGE = !IS_EDITORIAL && window.GaemiGTPPageMode === 'broadcast';
   const VOICE_PREFS_KEY = IS_EDITORIAL ? 'gaemiGTP_editorial_anchor_voices_v1' : 'gaemiGTP_news_anchor_voices_v1';
@@ -686,7 +686,7 @@
         (articleBodyForDisplay(item) || item.title);
       return { ...item, display_body: marketDisplayCopy(item, text),
         display_time: timeText(item), main_category: mainOf(item),
-        display_category: ['속보','업종'].includes(mainOf(item)) ? mainOf(item) : (subOf(item) || mainOf(item)),
+        display_category: isSectorWhyUp(item) ? subOf(item) : mainOf(item)==='업종' ? '섹터' : mainOf(item)==='속보' ? '속보' : (subOf(item) || mainOf(item)),
         sort_timestamp: Number.isFinite(listTimestamp(item)) ? listTimestamp(item) : null };
     });
   }
@@ -1609,7 +1609,7 @@
   const BROADCAST_CATEGORY_INTROS = {
     속보: '외신입니다.',
     시장: '시장 뉴스입니다.',
-    업종: '업종 뉴스입니다.',
+    업종: '섹터 뉴스입니다.',
     종목: '종목 뉴스입니다.'
   };
   // Keep the existing TTS request size; long Reuters bodies are read in order, not truncated.

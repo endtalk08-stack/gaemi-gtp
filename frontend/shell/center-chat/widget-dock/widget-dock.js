@@ -352,7 +352,7 @@
     close.textContent = '×';
     close.className = 'central-widget-card__close central-widget-card__close--overlay';
     close.dataset.centralWidgetRemove = 'industry';
-    close.setAttribute('aria-label', '업종 위젯 삭제');
+    close.setAttribute('aria-label', '섹터 위젯 삭제');
     close.addEventListener('click', () => remove(id));
     card.appendChild(close);
   }
@@ -1117,7 +1117,7 @@
         </article>`;
       }
       if (id === 'industry') {
-        return '<article class="central-widget-card central-widget-card--industry" data-central-widget-id="industry" aria-label="업종 위젯"><div data-industry-widget-target="center"></div></article>';
+        return '<article class="central-widget-card central-widget-card--industry" data-central-widget-id="industry" aria-label="섹터 위젯"><div data-industry-widget-target="center"></div></article>';
       }
     return null;
   }

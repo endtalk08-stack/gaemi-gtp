@@ -120,7 +120,7 @@ function startWidget(){
 }
 async function load(keep=true){
  const data=await api();rows=data.items;
- $('category').replaceChildren(...data.categories.map(c=>new Option(c,c)));
+ $('category').replaceChildren(...data.categories.map(c=>new Option(c==='업종'?'섹터':c,c)));
  $('reload').disabled=false;
  const old=keep&&current?.id?rows.find(r=>r.id===current.id):null;
  if($('edit-dialog').open&&old)select(old);else drawRows();
