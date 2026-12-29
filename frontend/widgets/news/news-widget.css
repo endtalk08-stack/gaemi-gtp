@@ -484,3 +484,9 @@ body:has(.gnw-onair-breaking-character.is-visible) .gnw-onair-headline:not([hidd
   .gnw-onair-taxonomy-side span:nth-child(even) {animation-delay:-3.2s}
   @media(prefers-reduced-motion:reduce){.gnw-onair-taxonomy-side span{animation:none!important}}
 }
+
+/* The owner prefers clean lower-caption typography during broadcasting and recording. */
+.gnw-onair-caption.is-live-broadcast-caption .gnw-onair-keyword {
+  text-shadow:none;
+  -webkit-text-stroke:0;
+}
