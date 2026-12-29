@@ -128,3 +128,20 @@
 }
 .gtv.kr-popular--typography #krPopularRows .kr-popular__issue[hidden]{display:block!important;visibility:hidden}
 .kr-popular--typography .kr-popular__more{display:none!important}
+
+/* Broadcast popularity: taxonomy and news occupy exactly the same one-line grid cell. */
+.gtv.kr-popular--typography #krPopularRows .kr-popular__issue,
+.gtv.kr-popular--typography #krPopularRows .kr-popular__taxonomy {grid-row:2;grid-column:1/-1}
+.gtv.kr-popular--typography #krPopularRows .kr-popular__taxonomy {
+  display:flex;align-items:center;gap:6px;min-height:20px;height:20px;line-height:20px;
+  width:100%;min-width:0;max-width:100%;box-sizing:border-box;contain:inline-size;
+  padding-inline-start:calc(4px + clamp(11px,3cqi,15px)*.6*var(--popular-rank-digits,1));
+  font-size:clamp(12px,4cqi,16px);font-weight:500;text-align:left;white-space:nowrap;overflow:hidden
+}
+.gtv.kr-popular--typography #krPopularRows .kr-popular__hero .kr-popular__taxonomy{padding-inline-start:0}
+.kr-popular__taxonomy[hidden]{visibility:hidden}
+.kr-popular__taxonomy-sector,.kr-popular__taxonomy-themes{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kr-popular__taxonomy-sector{color:#6cc5a0;flex:0 1 auto}
+.kr-popular__taxonomy-themes{color:#80a9ef;flex:1 1 auto}
+.kr-popular__taxonomy-sector:not([hidden]):has(+.kr-popular__taxonomy-themes:not([hidden])){max-width:48%}
+.kr-popular__taxonomy span[hidden]{display:none}

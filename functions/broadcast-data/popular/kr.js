@@ -40,13 +40,16 @@ export async function serveKoreanPopularity({ request, env }, authorize = author
     if (late && (!latest || late.asOf > latest.asOf)) latest = late;
   }
   if (!latest) return reply({ok:false},503);
-  // Reuse the existing company registry. Only the sector label is added to an owner-authorized rank response.
+  // Reuse existing company classifications for the owner-authorized rank response. No new feed.
   const registry = await readKrCompanyRegistry(env);
   for (const item of latest.data.items) {
     const name = item.name.trim();
-    const sector = krPopularCompanyMetadata(name).related_sectors?.[0] ||
-      registry.get(name)?.related_sectors?.[0];
+    const saved = krPopularCompanyMetadata(name);
+    const profile = saved.related_sectors?.length ? saved : registry.get(name);
+    const sector = profile?.related_sectors?.[0];
     if (sector) item.sector = sector;
+    const themes = profile?.related_themes;
+    if (Array.isArray(themes) && themes.length) item.themes = themes;
   }
   return reply(latest.data,200);
 }

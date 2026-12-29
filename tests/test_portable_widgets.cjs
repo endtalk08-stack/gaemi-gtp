@@ -2992,14 +2992,18 @@ test('optional rising-sector widget uses the existing ETF snapshot, keeps positi
 });
 
 
-test('broadcast right popularity rotates four actual ranks, no sector, with a large lead and centered news', async () => {
+test('broadcast right popularity rotates four actual ranks, with a large lead and a shared taxonomy/news line', async () => {
   const dom=new JSDOM('<aside id="rightPanel"><div data-kr-popular-target></div></aside>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
   const w=dom.window,d=w.document;w.GaemiGTPPageMode='broadcast';
   w.localStorage.setItem('gaemiGTP_broadcast_popular_market_v1','us');
   w.HTMLElement.prototype.getClientRects=()=>[{}];
   let roll,calls=0,serial=0;
+  const timers=new Map(),nativeTimeout=w.setTimeout.bind(w),nativeClear=w.clearTimeout.bind(w);
+  w.setTimeout=(fn,ms)=>{if(ms===4000||ms===6000){const id=100000+(++serial);timers.set(id,{fn,ms});return id;}return nativeTimeout(fn,ms);};
+  w.clearTimeout=id=>{if(!timers.delete(id))nativeClear(id);};
+  const phase=ms=>{const entry=[...timers].find(([,v])=>v.ms===ms);assert.ok(entry);timers.delete(entry[0]);entry[1].fn();};
   w.setInterval=(fn,ms)=>{if(ms===10000)roll=fn;return ++serial;};w.clearInterval=()=>{};
-  const items=Array.from({length:20},(_,i)=>({rank:i+1,name:'회사'+(i+1),symbol:'X'+(i+1),sector:'반도체',change_pct:i===0?-2.5:1}));
+  const items=Array.from({length:20},(_,i)=>({rank:i+1,name:'회사'+(i+1),symbol:'X'+(i+1),sector:i===2?undefined:'반도체',themes:i===0?['AI 가속기','팹리스']:i===2?[]:['HBM'],change_pct:i===0?-2.5:1}));
   w.fetch=async url=>{assert.equal(url,'/broadcast-data/popular/us');calls++;return {ok:true,json:async()=>({ok:true,market:'us',items})};};
   w.GaemiGTPUsMacroNews={load:async()=>[]};w.GaemiGTPUsNewsAi={keywordsFor:s=>s==='X1'?['실제 종목 뉴스']:[]};
   w.eval(readFileSync('frontend/widgets/kr-popular/kr-popular.js','utf8'));
@@ -3015,6 +3019,15 @@ test('broadcast right popularity rotates four actual ranks, no sector, with a la
   assert.equal(first.classList.contains('kr-popular__hero'),true);
   assert.equal(d.querySelectorAll('#krPopularRows .kr-popular__sector').length,0);
   assert.equal(first.querySelector('.kr-popular__headline > .kr-popular__issue').textContent,'실제 종목 뉴스');
+  const tags=first.querySelector('.kr-popular__taxonomy'),issue=first.querySelector('.kr-popular__issue');
+  assert.equal(tags.querySelector('.kr-popular__taxonomy-sector').textContent,'반도체');
+  assert.equal(tags.querySelector('.kr-popular__taxonomy-themes').textContent,'AI 가속기 · 팹리스');
+  assert.equal(tags.hidden,false);assert.equal(issue.hidden,true);
+  const second=d.querySelectorAll('#krPopularRows > li')[1];assert.equal(second.querySelector('.kr-popular__taxonomy').hidden,false);
+  const unknown=d.querySelectorAll('#krPopularRows > li')[2];assert.equal(unknown.querySelector('.kr-popular__taxonomy').hidden,true);
+  phase(4000);assert.equal(tags.hidden,true);assert.equal(issue.hidden,false);assert.equal(second.querySelector('.kr-popular__taxonomy').hidden,false);
+  w.dispatchEvent(new w.Event('gaemi:us-news-ai'));assert.equal(issue.hidden,false);
+  phase(6000);assert.equal(tags.hidden,false);assert.equal(issue.hidden,true);
   assert.equal(d.querySelector('[data-kr-popular-more]').hidden,true);
   assert.ok(roll);
   for(const start of [5,9,13,17,1]){roll();assert.deepEqual(ranks(),Array.from({length:4},(_,i)=>String(i+start)));assert.deepEqual(ranges(),[String(start),'~ '+(start+3)+'위']);}
@@ -3031,6 +3044,7 @@ test('broadcast right popularity rotates four actual ranks, no sector, with a la
   assert.equal(target.classList.contains('kr-popular--typography'),true);
   assert.deepEqual(ranks(),['1','2','3','4']);
   d.querySelector('[data-kr-popular-toggle]').click();assert.equal(d.querySelector('[data-kr-popular-group-head]').hidden,true);
+  assert.equal(timers.size,0);
   dom.window.close();
 });
 
@@ -3137,4 +3151,22 @@ test('domestic recording option uses the same 30 stock cells, no markets or rank
     assert.equal(grid.querySelectorAll('.krbd-markets,.krbd-side').length,0);
     assert.equal(w.GaemiGTPKrBroadcastDashboard.updateFixedQuotes(grid,data),true);
   }finally{w.GaemiGTPKrBroadcastDashboard.stop();dom.window.close();}
+});
+
+test('popular rank routes reuse exact registered sector and theme metadata in both markets',async()=>{
+ const {serveKoreanPopularity}=await import('../functions/broadcast-data/popular/kr.js');
+ const {serveUnitedStatesPopularity}=await import('../functions/broadcast-data/popular/us.js');
+ const at='2026-12-29T03:30:00Z',now=Date.parse(at)+1000;
+ const krNames=['삼성전자','LS에코에너지','미등록',...Array.from({length:7},(_,i)=>'미등록'+i)];
+ const kr={ok:true,market:'kr',window:'1m',rank_as_of:at,items:krNames.map((name,i)=>({rank:i+1,name,change_pct:i}))};
+ const krProfile={ok:true,taxonomy_version:'0.1.0-review',items:{'229640':{ticker:'229640',name:'LS에코에너지',intro:'전력 케이블을 제조한다.',sector_id:'power',sector_label:'전력·전기설비',theme_ids:['power_cable'],theme_labels:['전력 케이블']}}};
+ const reads=[];const krEnv={DATA_R2:{get:async key=>{reads.push(key);return {size:3000,json:async()=>key.endsWith('kr-company-profiles.json')?krProfile:kr}}}};
+ const krRes=await serveKoreanPopularity({request:new Request('https://example.test/broadcast-data/popular/kr'),env:krEnv},async()=>true,now);
+ const kd=await krRes.json();assert.equal(krRes.status,200);assert.deepEqual(kd.items[0].themes,['HBM','DRAM','파운드리']);assert.deepEqual(kd.items[1].themes,['전력 케이블']);assert.equal(kd.items[2].themes,undefined);assert.equal(reads.length,2);
+ const syms=['NVDA','FLD','UNKNOWN',...Array.from({length:17},(_,i)=>'TEST'+i)];
+ const us={ok:true,market:'us',window:'1m',rank_as_of:at,items:syms.map((symbol,i)=>({rank:i+1,name:symbol,symbol,price:100,change_pct:i,quote_at:at}))};
+ const usProfile={version:1,items:{FLD:{name_ko:'폴드 홀딩스',intro:'디지털 자산 관련 서비스를 제공한다.',source_url:'https://example.test/fld',taxonomy_version:'0.1.0-review',sector_id:'digital_assets',sector_label:'디지털자산·블록체인',theme_ids:['bitcoin'],theme_labels:['비트코인']}}};
+ const ur=[];const usEnv={DATA_R2:{get:async key=>{ur.push(key);return {size:3000,json:async()=>key.endsWith('us-stock-profiles.json')?usProfile:us}}}};
+ const usRes=await serveUnitedStatesPopularity({request:new Request('https://example.test/broadcast-data/popular/us'),env:usEnv},async()=>true,now);
+ const ud=await usRes.json();assert.equal(usRes.status,200);assert.deepEqual(ud.items[0].themes,['AI 가속기','팹리스']);assert.deepEqual(ud.items[1].themes,['비트코인']);assert.equal(ud.items[2].themes,undefined);assert.equal(ur.length,2);
 });
