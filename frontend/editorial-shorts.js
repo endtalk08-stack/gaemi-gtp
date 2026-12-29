@@ -114,14 +114,14 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
  }
  function tags(values,heading,x,y,w,h,fill,align='center',size=86,headingSize=43){
   if(!values?.length)return;
-  const headingPx=headingSize*scale,gap=(portrait?5*120/130:5)*scale;
+  const headingPx=headingSize*scale,gap=(portrait?32:5)*scale;
   let px=size*scale,lines=[];
   // Portrait: each sector/theme is one row at the shared title size.
   // Long names clip at the side boundary instead of wrapping or shrinking.
   const fit=()=>portrait?values.map((value,index)=>({line:String(value),index})):values.flatMap((value,index)=>wrap(value,w).map(line=>({line,index})));
   while(!portrait&&px>14*scale){font(px,800);lines=fit();if(headingPx*1.15+gap+lines.length*px*1.12<=h)break;px-=2*scale;}
   font(px,800);lines=fit();
-  const lineHeight=px*1.12,rowStep=lineHeight+(portrait?gap:0),total=headingPx*1.15+gap+lines.length*lineHeight;
+  const lineHeight=px*1.12,rowStep=lineHeight+(portrait?16*scale:0),total=headingPx*1.15+gap+lines.length*lineHeight;
   const top=align==='center'?y+Math.max(0,(h-total)/2):y;
   // Match gnwOnAirTagFloat in the existing PC broadcast: 6.4 seconds,
   // ease-in-out, from (-4, 3) to (4, -5) and back. No larger/faster bobbing.
@@ -277,8 +277,9 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   const sectorX=category.main?Math.min(W/2-gap,category.mainEnd):W/2-gap;
   const themeX=category.sub?Math.max(W/2+gap,category.subEnd-themeHeadingWidth):W/2+gap;
   const tagY=mascotY+16*scale-category.mainPx/2;
-  tags(model.sectors,'섹터',sectorX,tagY,sectorX,H*.30,colors.sector,'right',subjectSize,headingSize);
-  tags(model.themes,'테마',themeX,tagY,W-themeX,H*.30,colors.theme,'left',subjectSize,headingSize);
+  const tagHeight=captionY-tagY; // all five spaced lines fit above the fixed caption
+  tags(model.sectors,'섹터',sectorX,tagY,sectorX,tagHeight,colors.sector,'right',subjectSize,headingSize);
+  tags(model.themes,'테마',themeX,tagY,W-themeX,tagHeight,colors.theme,'left',subjectSize,headingSize);
   // Fixed 120px caption, with three reserved lines and no horizontal padding.
   if(captionText){
    font(cap.px,900);ctx.fillStyle=colors.keyword;ctx.textAlign='left';ctx.textBaseline='middle';
