@@ -32,9 +32,9 @@
   const missing = value => typeof value !== 'number' || !Number.isFinite(value);
   const visible = node => Boolean(node?.isConnected && node.getClientRects().length && !document.hidden);
   const exactName = value => String(value || '').normalize('NFKC').replace(/\s+/g,'').trim();
-  function approvalKeywords() {
+  function approvalKeywords(selected=market) {
     const found = new Map();
-    if (preview || market !== 'kr') return found;
+    if (preview || selected !== 'kr') return found;
     const rows = window.GaemiGTPUsMacroNews?.rows?.() || [];
     for (const row of rows) {
       if (row?.article_format !== 'kr_popular_published_summary' || !row.stock_name ||
@@ -48,11 +48,11 @@
     return window.GaemiGTPUsNewsAi?.keywordsFor?.(symbol)?.[0] || '';
   }
   // The news and taxonomy share the same second grid row. No quote or news request.
-  function updateDetail(parts) {
+  function updateDetail(parts,phase=detailPhase) {
     const {issue,taxonomy}=parts;
     const hasTags=Boolean(taxonomy?.textContent);
     const hasNews=Boolean(issue.textContent);
-    const showTags=hasTags && (!hasNews || detailPhase==='taxonomy');
+    const showTags=hasTags && (!hasNews || phase==='taxonomy');
     if(taxonomy) taxonomy.hidden=!showTags;
     issue.hidden=!hasNews || showTags;
   }
@@ -95,21 +95,22 @@
     });
     updateVisibleDetails();
   }
-  function paint(data, error, animateUpdates = true, animatePage = false) {
-    if (!active?.isConnected) return;
-    const out = active.querySelector('.kr-popular__rows');
+  function paint(data, error, animateUpdates = true, animatePage = false, snapshot = null) {
+    const host=snapshot?.host || active, selected=snapshot?.market || market, collapsed=snapshot ? false : folded;
+    if (!host?.isConnected) return;
+    const out = host.querySelector('.kr-popular__rows');
     if (!out) return;
-    const message = active.querySelector('.kr-popular__message');
-    active.querySelector('[data-kr-popular-title]').textContent = '인기순위 ' + markets[market].label;
-    active.querySelectorAll('[data-kr-popular-market]').forEach(button => {
-      button.setAttribute('aria-pressed', String(button.dataset.krPopularMarket === market));
+    const message = host.querySelector('.kr-popular__message');
+    host.querySelector('[data-kr-popular-title]').textContent = '인기순위 ' + markets[selected].label;
+    host.querySelectorAll('[data-kr-popular-market]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.krPopularMarket === selected));
     });
     // Both broadcast markets: preserve the original popularity ranks from Kiwoom.
-    const isGrouped=grouped(active);
-    active.classList.toggle('kr-popular--typography',isGrouped);
+    const isGrouped=snapshot ? true : grouped(host);
+    host.classList.toggle('kr-popular--typography',isGrouped);
     const previous = new Map();
-    const sameMarket = out.dataset.popularMarket === market;
-    const animate = !isGrouped && animateUpdates && sameMarket && !folded && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const sameMarket = out.dataset.popularMarket === selected;
+    const animate = !isGrouped && animateUpdates && sameMarket && !collapsed && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const existing = new Map(sameMarket ? Array.from(out.children).map(row=>[row.dataset.popularStock,row]) : []);
     const scrollTop = out.scrollTop;
     if (animate) {
@@ -119,33 +120,34 @@
       }
     }
     if (!sameMarket) out.replaceChildren();
-    out.dataset.popularMarket = market;
+    out.dataset.popularMarket = selected;
     const used = new Set();
     const allRows = (Array.isArray(data?.items) ? data.items : []).filter(
       r => r && Number.isInteger(r.rank) && r.rank >= 1 && r.rank <= 20 &&
         typeof r.name === 'string' && r.name && !used.has(r.rank) && used.add(r.rank)
     ).sort((a, b) => a.rank - b.rank);
-    groupPages=[...new Set(allRows.map(row=>Math.floor((row.rank-1)/GROUP_SIZE)))];
-    if(!groupPages.includes(groupIndex))groupIndex=groupPages[0]??0;
-    const first=groupIndex*GROUP_SIZE+1,lastRank=first+GROUP_SIZE-1;
+    const pages=[...new Set(allRows.map(row=>Math.floor((row.rank-1)/GROUP_SIZE)))];
+    let page=snapshot?.page??groupIndex;if(!pages.includes(page))page=pages[0]??0;
+    if(!snapshot){groupPages=pages;groupIndex=page;}
+    const first=page*GROUP_SIZE+1,lastRank=first+GROUP_SIZE-1;
     const rows=isGrouped?allRows.filter(r=>r.rank>=first&&r.rank<=lastRank):allRows.slice(0, more ? 20 : 10);
-    const groupHead=active.querySelector('[data-kr-popular-group-head]');
+    const groupHead=host.querySelector('[data-kr-popular-group-head]');
     if(groupHead){
-      groupHead.hidden=!isGrouped||folded||!rows.length;
+      groupHead.hidden=!isGrouped||collapsed||!rows.length;
       setText(groupHead.querySelector('[data-kr-popular-start]'),String(first));
       setText(groupHead.querySelector('[data-kr-popular-end]'),'~ '+lastRank+'위');
     }
-    const moreButton = active.querySelector('[data-kr-popular-more]');
+    const moreButton = host.querySelector('[data-kr-popular-more]');
     if (moreButton) {
-      moreButton.hidden = isGrouped || folded || allRows.length <= 10;
+      moreButton.hidden = isGrouped || collapsed || allRows.length <= 10;
       moreButton.textContent = more ? '접기' : '더보기';
       moreButton.setAttribute('aria-expanded',String(more));
     }
-    const approved = approvalKeywords();
+    const approved = approvalKeywords(selected);
     const ordered = [];
     for (const item of rows) {
-      const identity = market === 'us' ? (item.symbol || item.name) : item.name;
-      const displayName = market === 'us' ? (item.display_name || window.GaemiGTPTradingValueNames?.nameFor?.(item.symbol) || item.name) : item.name;
+      const identity = selected === 'us' ? (item.symbol || item.name) : item.name;
+      const displayName = selected === 'us' ? (item.display_name || window.GaemiGTPTradingValueNames?.nameFor?.(item.symbol) || item.name) : item.name;
       let row = existing.get(identity), parts = row && rowParts.get(row);
       if (!parts) {
         row = document.createElement('li');
@@ -215,8 +217,8 @@
         headline.replaceChildren(name,...(parts.sector?[parts.sector]:[]),quote);
         row.append(issue);parts.nameGroup=parts.leftGroup=parts.rightGroup=parts.taxonomy=parts.taxonomySector=parts.taxonomyThemes=null;
       }
-      let issueText = preview && market === 'kr' && item.rank === 1 ? '예시 · 반도체 설비 투자 확대와 차세대 메모리 생산 계획 발표, 주요 협력사 공급 일정과 신규 생산라인 가동 시점도 함께 공개' : (approved.get(exactName(item.name)) || '');
-      if (!preview && market === 'us') {
+      let issueText = preview && selected === 'kr' && item.rank === 1 ? '예시 · 반도체 설비 투자 확대와 차세대 메모리 생산 계획 발표, 주요 협력사 공급 일정과 신규 생산라인 가동 시점도 함께 공개' : (approved.get(exactName(item.name)) || '');
+      if (!preview && selected === 'us') {
         issue.dataset.usPopularKeywordSymbol = item.symbol || '';
         issueText = usKeyword(item.symbol);
       } else {
@@ -233,7 +235,7 @@
         parts.taxonomySector.hidden=!sector;
         parts.taxonomyThemes.hidden=!themes.length;
         parts.taxonomy.title=[sector,...themes].filter(Boolean).join(' · ');
-        updateDetail(parts);
+        updateDetail(parts,snapshot?.detailPhase);
       }
       const displayedRank = item.rank;
       setText(rank,isGrouped?String(displayedRank):String(displayedRank).padStart(2,'0'));
@@ -253,7 +255,7 @@
       if(out.children[index] && typeof out.insertBefore==='function') out.insertBefore(row,out.children[index]);
       else out.append(row);
     }
-    if(isGrouped&&ordered.length&&!detailTimer&&!folded&&visible(active))startDetailCycle();
+    if(!snapshot&&isGrouped&&ordered.length&&!detailTimer&&!collapsed&&visible(host))startDetailCycle();
     if (animate && Number.isFinite(scrollTop)) out.scrollTop = scrollTop;
     if(isGrouped&&animatePage&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
       ordered.forEach((row,i)=>row.animate?.([{opacity:0,transform:'translateY(30px)'},{opacity:1,transform:'translateY(0)'}],{duration:650,delay:70*i,easing:'cubic-bezier(.2,.75,.25,1)'}));
@@ -291,7 +293,7 @@
     if (preview) notice = '예시 데이터';
     else if (!rows.length) notice = error ? '아직 키움 데이터를 받지 못했어요.' : '불러오는 중…';
     message.textContent = notice;
-    message.hidden = !notice || active.classList.contains('is-folded');
+    message.hidden = !notice || host.classList.contains('is-folded');
   }
   async function load(myGeneration, signal) {
     if (myGeneration !== generation || signal.aborted || folded || !visible(active)) return;
@@ -337,6 +339,31 @@
     if (moreButton) moreButton.hidden = grouped(widget) || folded || !Array.isArray(last?.items) || last.items.length <= 10;
     const groupHead=widget.querySelector('[data-kr-popular-group-head]');if(groupHead)groupHead.hidden=folded||!grouped(widget)||!last?.items?.length;
   }
+  function initializeMarkup(host) {
+    host.className = 'gtv kr-popular';
+    host.innerHTML = '<div class="gtv-head" data-widget-drag-handle="kr-popular">' +
+      '<span class="gtv-head__title" data-kr-popular-title>인기순위 국내</span>' +
+      '<div class="kr-popular__market-control" data-kr-popular-market-control>' +
+      '<button type="button" class="gtv-head__button gnw-settings-toggle" data-kr-popular-market-toggle aria-label="국내·해외 선택" title="국내·해외 선택" aria-expanded="false" aria-controls="krPopularMarketMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button>' +
+      '<div id="krPopularMarketMenu" class="gnw-broadcast-menu kr-popular__market-menu" data-kr-popular-market-menu role="group" aria-label="조회 시장 선택" hidden>' +
+      '<button type="button" data-kr-popular-market="kr" aria-pressed="true">국내</button>' +
+      '<button type="button" data-kr-popular-market="us" aria-pressed="false">해외</button></div></div>' +
+      '<button type="button" class="gtv-head__button" data-kr-popular-toggle aria-expanded="true" aria-controls="krPopularRows" aria-label="개미인기종목 접기" title="접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>' +
+      '<button type="button" class="gtv-head__button" data-kr-popular-close aria-label="개미인기종목 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div>' +
+      '<p class="kr-popular__message" role="status"></p>'+
+      '<div class="kr-popular__group-head" data-kr-popular-group-head hidden><div class="kr-popular__group-label">인기 종목</div><div class="kr-popular__group-start"><span data-kr-popular-start>1</span><small>위</small></div><div class="kr-popular__group-end" data-kr-popular-end>~ 4위</div></div>'+
+      '<ol id="krPopularRows" class="kr-popular__rows"></ol>' +
+      '<button class="kr-popular__more" type="button" data-kr-popular-more aria-expanded="false" aria-controls="krPopularRows" hidden>더보기</button>';
+  }
+  // Offscreen recording-only rendering: no listeners, timers, or network requests.
+  function renderSnapshot(host,data,selected,page=0,detailPhase='taxonomy'){
+    if(!host?.isConnected||!markets[selected]||!Array.isArray(data?.items))return false;
+    if(!host.querySelector('.kr-popular__rows'))initializeMarkup(host);
+    paint(data,false,false,false,{host,market:selected,page,detailPhase});
+    host.querySelector('.gtv-head').style.display='none';
+    return true;
+  }
+  window.GaemiGTPPopularWidgetSnapshot={render:renderSnapshot};
   function sync(force = false) {
     const next = document.querySelector(mountSelector);
     const nextVisible = visible(next), nextGrouped=grouped(next);
@@ -356,20 +383,7 @@
     active = next;
     if (!active) return;
     if (!active.querySelector('.kr-popular__rows')) {
-      active.className = 'gtv kr-popular';
-      active.innerHTML = '<div class="gtv-head" data-widget-drag-handle="kr-popular">' +
-        '<span class="gtv-head__title" data-kr-popular-title>인기순위 국내</span>' +
-        '<div class="kr-popular__market-control" data-kr-popular-market-control>' +
-        '<button type="button" class="gtv-head__button gnw-settings-toggle" data-kr-popular-market-toggle aria-label="국내·해외 선택" title="국내·해외 선택" aria-expanded="false" aria-controls="krPopularMarketMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button>' +
-        '<div id="krPopularMarketMenu" class="gnw-broadcast-menu kr-popular__market-menu" data-kr-popular-market-menu role="group" aria-label="조회 시장 선택" hidden>' +
-        '<button type="button" data-kr-popular-market="kr" aria-pressed="true">국내</button>' +
-        '<button type="button" data-kr-popular-market="us" aria-pressed="false">해외</button></div></div>' +
-        '<button type="button" class="gtv-head__button" data-kr-popular-toggle aria-expanded="true" aria-controls="krPopularRows" aria-label="개미인기종목 접기" title="접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>' +
-        '<button type="button" class="gtv-head__button" data-kr-popular-close aria-label="개미인기종목 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div>' +
-        '<p class="kr-popular__message" role="status"></p>'+
-        '<div class="kr-popular__group-head" data-kr-popular-group-head hidden><div class="kr-popular__group-label">인기 종목</div><div class="kr-popular__group-start"><span data-kr-popular-start>1</span><small>위</small></div><div class="kr-popular__group-end" data-kr-popular-end>~ 4위</div></div>'+
-        '<ol id="krPopularRows" class="kr-popular__rows"></ol>' +
-        '<button class="kr-popular__more" type="button" data-kr-popular-more aria-expanded="false" aria-controls="krPopularRows" hidden>더보기</button>';
+      initializeMarkup(active);
       active.querySelector('[data-kr-popular-more]').addEventListener('click',()=>{
         if (folded||grouped(active)) return;
         more = !more;

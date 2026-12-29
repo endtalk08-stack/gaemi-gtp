@@ -173,6 +173,13 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   if(hasBackground&&bg.kind==='photo'&&bg.image?.naturalWidth){
    const img=bg.image,ratio=Math.max(W/img.naturalWidth,H/img.naturalHeight);
    ctx.save();ctx.globalAlpha=.55;ctx.drawImage(img,(W-img.naturalWidth*ratio)/2,(H-img.naturalHeight*ratio)/2,img.naturalWidth*ratio,img.naturalHeight*ratio);ctx.restore();
+  }else if(hasBackground&&bg.frames?.length){
+   const elapsed=animationTime??0,page=bg.frames[Math.floor(elapsed/10000)%bg.frames.length];
+   const image=elapsed%10000<4000?page.taxonomy:page.news;
+   if(image?.width&&image?.height){
+    const ratio=W/image.width;
+    ctx.drawImage(image,0,H*.03,W,image.height*ratio);
+   }
   }else if(hasBackground){
    const marketLabel=bg.market==='kr'?'국내':'해외';
    const label={popular:'인기 종목',sector:'강세 섹터',schedule:'다음 주 주요일정',market:'시장 분석'}[bg.kind];
@@ -190,16 +197,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    ctx.save();ctx.globalAlpha=.88;
    block(label+(bg.kind==='schedule'?'':' · '+marketLabel),W/2,H*.03,W*.92,H*.065,60,featureColor,800);
    const rows=bg.rows||[];
-   if(bg.kind==='popular'&&rows.length){
-    const page=(phase%Math.ceil(rows.length/4))*4,group=rows.slice(page,page+4);
-    block(String(group[0].rank)+'위',W/2,H*.095,W*.9,H*.15,208,featureColor,900);
-    group.forEach((r,i)=>row(r.name,r.change_pct,H*(.275+i*.065),String(r.rank)));
-   }else if(bg.kind==='sector'&&rows.length){
-    const r=rows[phase%rows.length];
-    block(String(r.rank)+'위',W/2,H*.095,W*.9,H*.13,184,featureColor,900);
-    row(r.name,r.change_pct,H*.255);
-    r.stocks.slice(0,3).forEach((s,i)=>row(s.name,s.change_pct,H*(.325+i*.069),String(i+1)));
-   }else if(bg.kind==='market'&&rows.length){
+   if(bg.kind==='market'&&rows.length){
     const page=(phase%Math.ceil(rows.length/4))*4;
     rows.slice(page,page+4).forEach((r,i)=>{
      row(r.name,r.change_pct,H*(.19+i*.10));
@@ -339,7 +337,7 @@ function mount(host){
    return;
   }
   if(!backgroundPending)return;
-  try{const response=await fetch(backgroundPath(kind,market),{cache:'no-store',signal:AbortSignal.timeout(20000)});if(!response.ok)throw Error('background_unavailable');const data=normalizeBackground(kind,market,await response.json());if(id!==backgroundSerial)return;if(!data)throw Error('background_invalid');backgroundData=data;backgroundStatus.textContent=data.rows.length?'기존 위젯 데이터 준비 완료':'확정 데이터 없음';}
+  try{const response=await fetch(backgroundPath(kind,market),{cache:'no-store',signal:AbortSignal.timeout(20000)});if(!response.ok)throw Error('background_unavailable');const raw=await response.json(),data=normalizeBackground(kind,market,raw);if(id!==backgroundSerial)return;if(!data)throw Error('background_invalid');if((kind==='popular'||kind==='sector')&&data.rows.length){backgroundStatus.textContent='PC 원본 위젯 영상 준비 중…';data.frames=await window.GaemiGTPEditorialWidgetSnapshot.capture(kind,market,raw,data.rows,()=>id===backgroundSerial);if(!data.frames.length)throw Error('snapshot_empty');}if(id!==backgroundSerial)return;backgroundData=data;backgroundStatus.textContent=data.rows.length?'기존 위젯 데이터 준비 완료':'확정 데이터 없음';}
   catch(_){if(id===backgroundSerial)backgroundStatus.textContent='위젯 데이터를 불러오지 못했어요. 다시 선택해 주세요.';}
   finally{if(id===backgroundSerial){backgroundPending=false;paint();}}
  }

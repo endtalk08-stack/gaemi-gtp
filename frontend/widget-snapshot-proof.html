@@ -1,0 +1,31 @@
+<!doctype html><html lang="ko" class="dark" data-theme="dark" data-broadcast-market-layout><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PC widget snapshot proof (fixtures only)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css"><link rel="stylesheet" href="/theme/theme.css"><link rel="stylesheet" href="/css/app.css"><link rel="stylesheet" href="/shell/center-chat/widget-dock/widget-dock.css"><link rel="stylesheet" href="/widgets/trading-value/trading-value.css"><link rel="stylesheet" href="/widgets/kr-popular/kr-popular.css">
+<style>html,body{margin:0!important;background:#0f1013!important;color:#eee!important}body{overflow:auto!important}#root{width:440px!important;max-width:none!important;height:auto!important;min-height:0!important;overflow:visible!important;margin:0!important}#root .gswr-content{flex:0 0 auto!important;overflow:visible!important}#root #krPopularRows{max-height:none!important;overflow:visible!important}#root .gtv-head{display:none!important} .pair{display:flex;gap:8px;align-items:flex-start} .clip{width:440px;height:700px;overflow:hidden} iframe{width:1920px;height:1080px;border:0;display:block}canvas{display:block;width:440px;height:auto} h1,h2{font-size:18px!important;margin:8px}pre{font:14px monospace!important}</style></head><body><div id="root"></div><script>
+(async()=>{
+if(!/^pr-\d+\.gaemigtp-main\.pages\.dev$/.test(location.hostname)&&!['127.0.0.1','localhost'].includes(location.hostname)){document.body.textContent='Unavailable';return;}
+const q=new URLSearchParams(location.search),kind=q.get('ref'),root=document.querySelector('#root');
+const names=['엔비디아','테슬라','애플','마이크로소프트','알파벳','아마존','브로드컴','팔란티어','마이크론','AMD','애플2','테슬라2','엔비디아2','알파벳2','마이크로소프트2','아마존2','브로드컴2','팔란티어2','마이크론2','AMD2'];
+const items=names.map((name,i)=>({name,rank:i+1,symbol:['NVDA','TSLA','AAPL','MSFT'][i]||'FIXTURE'+i,change_pct:i%3===0?2.9:-1.23,sector:'정보기술',themes:['AI','반도체'],price:100}));
+const popular={ok:true,market:'us',rank_as_of:new Date().toISOString(),items};
+const sector={ok:true,market:'us',source:'kis:regular-etf+registered-cap-holdings',sector_count:22,valid_count:22,fetched_at:new Date().toISOString(),as_of:new Date().toISOString(),items:[1,2,3].map(rank=>({rank,name:['반도체','로봇·자동화','신재생에너지'][rank-1],change_pct:4-rank,stocks:items.slice(0,3)}))};
+window.GaemiGTPUsNewsAi={keywordsFor:()=>['테스트 AI 수요 상승']};window.GaemiGTPNewsData={subscribe:()=>()=>{},getItems:()=>[]};
+const script=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=reject;document.head.append(s)});
+if(kind){
+ window.GaemiGTPPageMode='broadcast';
+ localStorage.setItem('gaemiGTP_broadcast_popular_market_v1','us');localStorage.setItem('gaemiGTP_rising_sector_market_v1','us');
+ // Only this temporary preview fixture intercepts requests. No real quote/news call.
+ window.fetch=async()=>({ok:true,json:async()=>kind==='sector'?sector:popular});
+ if(kind==='popular'){root.setAttribute('data-kr-popular-target','');await script('/widgets/kr-popular/kr-popular.js');root.querySelector('[data-kr-popular-toggle]').click();}
+ else{root.className='central-widget-card central-widget-card--rising-sector';root.innerHTML='<div class="gswr-content" data-gswr-content></div>';window.GaemiGTPIndustryWidget={peekRank:()=>sector,rankPolling:()=>true};await script('/widgets/industry/rising-sector-widget.js');window.GaemiGTPRisingSectorWidget.mount(root);}
+ return;
+}
+root.remove();document.body.innerHTML='<h1>PC 원본 vs 녹화 캡처 — 테스트 데이터, 실시간 시세 아님</h1><pre id="status">Preparing original widgets</pre><div class="pair"><div><h2>PC 인기순위</h2><div class="clip"><iframe src="?ref=popular"></iframe></div></div><div id="pop"><h2>인기순위 녹화 캡처</h2></div></div><div class="pair"><div><h2>PC 강세섹터</h2><div class="clip"><iframe src="?ref=sector"></iframe></div></div><div id="sec"><h2>강세섹터 녹화 캡처</h2></div></div>';
+await script('/editorial-widget-snapshot.js');
+const capture=window.GaemiGTPEditorialWidgetSnapshot.capture, status=document.querySelector('#status');
+const pop=await capture('popular','us',popular,items);document.querySelector('#pop').append(pop[0].taxonomy);
+status.textContent='인기 '+pop.length+'페이지 캡처 성공 ('+pop[0].taxonomy.width+'x'+pop[0].taxonomy.height+')';
+const sec=await capture('sector','us',sector,sector.items);document.querySelector('#sec').append(sec[0].taxonomy);
+status.textContent+='\n강세 '+sec.length+'페이지 캡처 성공 ('+sec[0].taxonomy.width+'x'+sec[0].taxonomy.height+')';
+status.textContent+='\nCAPTURE PASS';
+})().catch(e=>{const el=document.querySelector('#status')||document.body;el.textContent='CAPTURE FAIL '+String(e)});
+</script></body></html>
