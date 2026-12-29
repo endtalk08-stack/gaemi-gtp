@@ -3237,23 +3237,24 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  // The label edges match the PC reference, not independent mascot columns.
  const categoryMain=sample('종목'),categoryQuestion=sample('왜 올랐을까?');
  assert.ok(Math.abs(categoryQuestion.x+15-540)<.01,'first glyph centered over the mascot');
- assert.equal(parseFloat(portraitInitial[1].font.split(' ')[1]),40);
- assert.equal(parseFloat(portraitInitial[2].font.split(' ')[1]),40);
+ assert.equal(parseFloat(portraitInitial[1].font.split(' ')[1]),96);
+ assert.equal(parseFloat(portraitInitial[2].font.split(' ')[1]),96);
  const titlePx=parseFloat(portraitInitial[0].font.split(' ')[1]),subPx=parseFloat(categoryQuestion.font.split(' ')[1]);
  assert.equal(titlePx,200,'foreground title enlarged independently to match PC preview scale');assert.equal(parseFloat(categoryMain.font.split(' ')[1]),100);assert.equal(subPx,136);
  assert.ok(Math.abs(categoryMain.y-portraitInitial[0].y-(titlePx*1.1/2+subPx*1.15/2+28))<.01,'headline uses widened fixed margin');
  const mascotHalf=1920*.30*470/1080/2;
  assert.ok(portraitInitial[1].x<=540-mascotHalf-28+.01,'sector stays clear of mascot');assert.ok(portraitInitial[2].x>=540+mascotHalf+28-.01,'theme stays clear of mascot');
- const sameFont=sample('전자 PCB');assert.ok(sameFont);assert.equal(parseFloat(sameFont.font.split(' ')[1]),80,'side taxonomy remains unchanged');
- const pcGap=32;
- const expectedTagCenter=40*1.15/2+40*1.15/2-40/2+pcGap+80*1.12/2;
- const sectorFirst=sample('전자부품·디스플레이');
- assert.ok(Math.abs(sectorFirst.y-portraitInitial[1].y-expectedTagCenter)<.01,'sector heading-to-name has widened fixed clearance');
- assert.ok(Math.abs(sameFont.y-portraitInitial[2].y-expectedTagCenter)<.01,'theme heading-to-name exactly matches sector');
- assert.ok(Math.abs(sample('자동차 전장').y-sameFont.y-(80*1.12+16))<.01,'multiple names retain widened 16px row gap');
- const locked=['현우산업','섹터','테마','전자 PCB'].map(sample);
+ const pxOf=s=>parseFloat(s.font.split(' ')[1]);
+ const sameFont=sample('전자'),pcb=sample('PCB'),sectorFirst=sample('전자부품'),sectorSecond=sample('디스플레이');
+ assert.ok(sameFont&&pcb&&sectorFirst&&sectorSecond,'compound names split at their word boundaries');
+ assert.ok(pxOf(sameFont)>80&&pxOf(sameFont)<=200,'portrait side names enlarged');
+ assert.ok(Math.abs(sectorFirst.y-portraitInitial[1].y-(96*1.15-96/2+32+pxOf(sectorFirst)*1.12/2))<.01,'fixed heading clearance');
+ assert.ok(Math.abs(sameFont.y-portraitInitial[2].y-(96*1.15-96/2+32+pxOf(sameFont)*1.12/2))<.01);
+ assert.ok(Math.abs(pcb.y-sameFont.y-(pxOf(pcb)+pxOf(sameFont))*1.12/2)<.01,'split lines grouped');
+ const car=sample('자동차');assert.ok(Math.abs(car.y-pcb.y-(pxOf(car)+pxOf(pcb))*1.12/2-16)<.01,'separate names preserve 16px gap');
+ const locked=['현우산업','섹터','테마','전자'].map(sample);
  w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'왜 올랐을까?',direction:'up',keyword:'아일리아 바이오시밀러 임상 자금조달 기대감 상승 아주 긴 뉴스의 원인 설명 추가',sectors:['전자부품·디스플레이'],themes:['전자 PCB','자동차 전장']});
- ['현우산업','섹터','테마','전자 PCB'].forEach((s,i)=>{const p=sample(s);assert.deepEqual([p.x,p.y,p.font],[locked[i].x,locked[i].y,locked[i].font],'caption line count does not shift foreground');});
+ ['현우산업','섹터','테마','전자'].forEach((s,i)=>{const p=sample(s);assert.deepEqual([p.x,p.y,p.font],[locked[i].x,locked[i].y,locked[i].font],'caption line count does not shift foreground');});
  // Mock measurements use 30px per character, so these cases require two and three fixed lines.
  for(const [count,keyword] of [[2,'가나다라마바사아자차 가나다라마바서아자차 가나다라바사아자차 가나다라마바서아자차'],[3,Array(8).fill('가나다라마바사아자차').join(' ')]]) {
   const at=fontSamples.length;
@@ -3262,12 +3263,16 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
   const lines=new Map(samples.map(x=>[x.y,x]));assert.equal(lines.size,count);
   for(const x of lines.values()){assert.equal(x.x,0);assert.ok(x.y>=1920*.705&&x.y<1920);}
   assert.equal([...lines.values()].map(x=>x.t).join(' '),keyword,'all caption words preserved');
-  ['현우산업','섹터','테마','전자 PCB'].forEach((s,i)=>{const p=sample(s);assert.deepEqual([p.x,p.y,p.font],[locked[i].x,locked[i].y,locked[i].font]);});
+  ['현우산업','섹터','테마','전자'].forEach((s,i)=>{const p=sample(s);assert.deepEqual([p.x,p.y,p.font],[locked[i].x,locked[i].y,locked[i].font]);});
  }
  const five=['바이오시밀러','비만치료제','장기테마이름이아주길어도폭에딱맞춰서표시하기','전자부품·디스플레이','데이터센터'];
  w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'왜 올랐을까?',direction:'up',keyword:'공급망 진입 기대감',sectors:['전자부품·디스플레이'],themes:five});
- const fiveSamples=five.map(sample);assert.ok(fiveSamples.every(Boolean));assert.equal(new Set(fiveSamples.map(s=>s.y)).size,5);for(const s of fiveSamples)assert.ok(parseFloat(s.font.split(' ')[1])<=80);for(let i=1;i<fiveSamples.length;i++)assert.ok(Math.abs(fiveSamples[i].y-fiveSamples[i-1].y-(80*1.12+16))<.01);assert.ok(fiveSamples.at(-1).y+80*1.12/2+6<=1920*.705,'five spaced themes remain above the fixed caption even at the lowest floating phase');
- assert.ok(parseFloat(fiveSamples[2].font.split(' ')[1])<80,'long theme shrinks individually without changing row spacing');
+ const fiveSamples=five.map(sample);assert.ok(fiveSamples.every(Boolean),'dense list keeps each full name');
+ assert.equal(new Set(fiveSamples.map(s=>s.y)).size,5);
+ for(const s of fiveSamples)assert.ok(pxOf(s)<=200);
+ for(let i=1;i<fiveSamples.length;i++)assert.ok(Math.abs(fiveSamples[i].y-fiveSamples[i-1].y-(pxOf(fiveSamples[i])+pxOf(fiveSamples[i-1]))*1.12/2-16)<.01);
+ assert.ok(fiveSamples.at(-1).y+pxOf(fiveSamples.at(-1))*1.12/2+6<=1920*.705,'five names stay above fixed caption');
+ assert.ok(pxOf(fiveSamples[2])<pxOf(fiveSamples[0]),'long name fits its available width');
  w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'투자의견',keyword:'공급망 진입 기대감',sectors:['전자부품·디스플레이'],themes:['전자 PCB']});
  assert.equal(parseFloat(sample('투자의견').font.split(' ')[1]),100);
  assert.equal(parseFloat(sample('종목').font.split(' ')[1]),100);
@@ -3277,8 +3282,8 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(portraitMoving[0].y,portraitInitial[0].y,'PC subject is static throughout narration');
  assert.equal(sample('종목').y,categoryMain.y,'category remains fixed');
  assert.equal(sample('왜 올랐을까?').y,categoryQuestion.y,'question remains fixed');
- const movingTag=sample('전자 PCB');assert.ok(Math.abs(movingTag.y-locked[3].y)<=10,'portrait motion is doubled without speeding up');
- now+=2400;report('mouth','open');const portraitMid=sample('전자 PCB');assert.ok(Math.abs(portraitMid.y-locked[3].y-6)<.01);now+=3200;report('mouth','open');assert.ok(Math.abs(sample('전자 PCB').y-locked[3].y+10)<.01);
+ const movingTag=sample('전자');assert.ok(Math.abs(movingTag.y-locked[3].y)<=10,'portrait motion is doubled without speeding up');
+ now+=2400;report('mouth','open');const portraitMid=sample('전자');assert.ok(Math.abs(portraitMid.y-locked[3].y-6)<.01);now+=3200;report('mouth','open');assert.ok(Math.abs(sample('전자').y-locked[3].y+10)<.01);
  assert.equal(portraitMoving[1].y,portraitInitial[1].y);
  assert.equal(portraitMoving[2].y,portraitInitial[2].y);
  assert.equal(portraitMoving[1].y,portraitMoving[2].y,'portrait sector and theme labels stay aligned at the antenna');
