@@ -2552,25 +2552,30 @@ test('broadcast actual audio shows sector left and theme right beside the on-air
   const labels=kind=>[...doc.querySelectorAll('[data-gnw-onair-tag="'+kind+'"]')].map(x=>x.textContent).filter(Boolean);
   const node=()=>doc.querySelector('[data-gnw-onair-taxonomy]');
   const enders=[],frames=[];
+  const headings=kind=>doc.querySelector('[data-gnw-onair-side-title="'+kind+'"]')?.textContent||'';
   w.Audio=class{constructor(){this.listeners={};}addEventListener(n,f){this.listeners[n]=f;}play(){
-    frames.push({talker:doc.querySelector('[data-gnw-onair-talker]')?.classList.contains('is-visible'),sector:labels('sector'),theme:labels('theme'),hidden:node()?.hidden});
+    frames.push({talker:doc.querySelector('[data-gnw-onair-talker]')?.classList.contains('is-visible'),sector:labels('sector'),theme:labels('theme'),hidden:node()?.hidden,sectorTitle:headings('sector'),themeTitle:headings('theme')});
     enders.push(this.listeners.ended);return Promise.resolve();
   }pause(){}};
   const now=Date.now();
   w.GaemiGTPUsNewsAi.newsItems=()=>[];
   w.GaemiGTPUsMacroNews.newsItems=()=>[
     {id:'wire:taxonomy-copper',source:'FinancialJuice',category:'속보',title:'희토류 수혜',keyword:'희토류 수혜 기대 상승',related_sectors:['전력·전기설비'],related_themes:['전력 케이블','전력망·스마트그리드','희토류'],published_at:new Date(now).toISOString()},
-    {id:'wire:taxonomy-fx',source:'FinancialJuice',category:'속보',title:'환율 변동',keyword:'환율 변동',published_at:new Date(now-1000).toISOString()}
+    {id:'wire:taxonomy-fx',source:'FinancialJuice',category:'속보',title:'환율 변동',keyword:'환율 변동',published_at:new Date(now-1000).toISOString()},
+    {id:'wire:taxonomy-sector',source:'FinancialJuice',category:'속보',title:'반도체',keyword:'반도체',related_sectors:['반도체'],published_at:new Date(now-2000).toISOString()},
+    {id:'wire:taxonomy-theme',source:'FinancialJuice',category:'속보',title:'희토류',keyword:'희토류',related_themes:['희토류'],published_at:new Date(now-3000).toISOString()}
   ];
   root.querySelector('[data-gnw-cat="전체"]').click();
   assert.equal(node(),null,'no classification before actual voice');
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(r=>setTimeout(r,160));
-  assert.deepEqual(frames[0],{talker:true,sector:['전력·전기설비'],theme:['전력 케이블','전력망·스마트그리드','희토류'],hidden:false});
+  assert.deepEqual(frames[0],{talker:true,sector:['전력·전기설비'],theme:['전력 케이블','전력망·스마트그리드','희토류'],hidden:false,sectorTitle:'섹터',themeTitle:'테마'});
   enders[0]();await new Promise(r=>setTimeout(r,100));
-  assert.deepEqual(frames[1],{talker:true,sector:[],theme:[],hidden:false});
-  assert.equal(node().querySelector('[data-gnw-onair-side-title="sector"]').textContent,'섹터');
-  assert.equal(node().querySelector('[data-gnw-onair-side-title="theme"]').textContent,'테마');
+  assert.deepEqual(frames[1],{talker:true,sector:[],theme:[],hidden:true,sectorTitle:'',themeTitle:''});
+  enders[1]();await new Promise(r=>setTimeout(r,100));
+  assert.deepEqual(frames[2],{talker:true,sector:['반도체'],theme:[],hidden:false,sectorTitle:'섹터',themeTitle:''});
+  enders[2]();await new Promise(r=>setTimeout(r,100));
+  assert.deepEqual(frames[3],{talker:true,sector:[],theme:['희토류'],hidden:false,sectorTitle:'',themeTitle:'테마'});
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(r=>setTimeout(r,10));
   assert.equal(node().hidden,true);
