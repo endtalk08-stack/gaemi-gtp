@@ -1109,6 +1109,9 @@
           <div id="scheduleWidgetBody" data-schedule-root></div>
         </article>`;
       }
+      if (id === 'industry') {
+        return '<article class="central-widget-card central-widget-card--industry" data-central-widget-id="industry" aria-label="업종 위젯"><div data-industry-widget-target="center"></div></article>';
+      }
     return null;
   }
 
@@ -1122,9 +1125,7 @@
     staging.innerHTML = renderIds.filter(id => !cards.has(id)).map(id => {
       const meta = catalog()[id];
       if (id === 'rising-sector') return recordingWidgetCardMarkup(id);
-      if (id === 'industry') {
-        return '<article class="central-widget-card central-widget-card--industry" data-central-widget-id="industry" aria-label="업종 위젯"><div data-industry-widget-target="center"></div></article>';
-      }
+      if (id === 'industry') return recordingWidgetCardMarkup(id);
       if (id === 'kr-popular') return recordingWidgetCardMarkup(id);
       if (id === 'trading-value') {
         return '<article class="central-widget-card central-widget-card--trading-value" data-central-widget-id="trading-value" aria-label="거래대금 위젯"><div data-trading-value-target></div></article>';
