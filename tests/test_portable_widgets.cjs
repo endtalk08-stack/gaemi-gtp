@@ -3235,12 +3235,15 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(parseFloat(portraitInitial[3].font.split(' ')[1]),120,'portrait lower keyword uses one fixed font size');assert.equal(portraitInitial[3].x,0);assert.ok(parseFloat(portraitInitial[3].wordSpacing)>0,'short keyword is justified to both edges');
  // The label edges match the PC reference, not independent mascot columns.
  const categoryMain=sample('종목'),categoryQuestion=sample('왜 올랐을까?');
- assert.equal(portraitInitial[1].x,categoryMain.x+2*30,'sector ends beneath main category');
- assert.equal(portraitInitial[2].x+2*30,categoryQuestion.x+'왜 올랐을까?'.length*30,'theme ends beneath the question');
+ assert.ok(Math.abs(portraitInitial[1].x-(categoryMain.x+2*30))<.01,'sector ends beneath main category');
+ assert.ok(Math.abs(portraitInitial[2].x+2*30-(categoryQuestion.x+'왜 올랐을까?'.length*30))<.01,'theme ends beneath the question');
  assert.equal(portraitInitial[1].font,categoryMain.font);
  assert.equal(portraitInitial[2].font,categoryMain.font);
  const titlePx=parseFloat(portraitInitial[0].font.split(' ')[1]),subPx=parseFloat(categoryQuestion.font.split(' ')[1]);
- assert.ok(Math.abs(categoryMain.y-portraitInitial[0].y-(titlePx*1.1/2+subPx*1.15/2+8))<.01,'headline uses PC line-box spacing and fixed margin');
+ assert.equal(titlePx,80,'PC headline ratio to 120px caption');assert.equal(parseFloat(categoryMain.font.split(' ')[1]),40);assert.equal(subPx,50);
+ assert.ok(Math.abs(categoryMain.y-portraitInitial[0].y-(titlePx*1.1/2+subPx*1.15/2+28))<.01,'headline uses widened fixed margin');
+ const mascotHalf=1920*.30*470/1080/2;
+ assert.ok(portraitInitial[1].x<=540-mascotHalf-28+.01,'sector stays clear of mascot');assert.ok(portraitInitial[2].x>=540+mascotHalf+28-.01,'theme stays clear of mascot');
  const sameFont=sample('전자 PCB');assert.ok(sameFont);assert.equal(parseFloat(sameFont.font.split(' ')[1]),parseFloat(portraitInitial[0].font.split(' ')[1]));
  const locked=['현우산업','섹터','테마','전자 PCB'].map(sample);
  w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'왜 올랐을까?',direction:'up',keyword:'아일리아 바이오시밀러 임상 자금조달 기대감 상승 아주 긴 뉴스의 원인 설명 추가',sectors:['전자부품·디스플레이'],themes:['전자 PCB','자동차 전장']});
