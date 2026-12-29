@@ -1,5 +1,5 @@
 /* Row and header geometry are inherited from trading-value.css. */
-.gtv.kr-popular { container: kr-popular / inline-size; }
+.gtv.kr-popular { container: kr-popular / inline-size; width:100%; box-sizing:border-box; }
 .kr-popular.is-folded .gtv-head { margin-bottom: 0; }
 .gtv.kr-popular #krPopularRows { list-style: none; margin: 0; overscroll-behavior: contain; }
 .gtv.kr-popular #krPopularRows[hidden] { display: none; }
@@ -91,13 +91,13 @@
 .gtv.kr-popular--typography #krPopularRows {display:grid;gap:clamp(5px,.7vh,8px);padding:0 12px 24px}
 .gtv.kr-popular--typography #krPopularRows[hidden]{display:none!important}
 .gtv.kr-popular--typography #krPopularRows > .market-stock-row {
-  --side-max-font:clamp(22px,10cqi,48px);
-  --side-name-font:clamp(16px,calc((100cqi - 108px) / var(--popular-stock-units,5)),var(--side-max-font));
-  --side-rate-font:clamp(16px,calc((100cqi - 46px - var(--popular-stock-units,5)*var(--side-name-font)) / 4.2),var(--side-max-font));
+  --side-max-font:10.8cqi;
+  --side-name-font:clamp(16px,calc((100cqi - var(--rank-reserve,44px)) / (var(--popular-stock-units,5) + var(--rank-rate-units,4.2))),var(--side-max-font));
+  --side-rate-font:var(--side-name-font);
   display:block;height:auto;min-height:0;padding:0;background:transparent;border:0;
 }
-.gtv.kr-popular--typography #krPopularRows > .market-stock-row:nth-child(2){--side-max-font:clamp(26px,11.8cqi,55px)}
-.gtv.kr-popular--typography #krPopularRows > .kr-popular__hero{--side-max-font:clamp(28px,12cqi,58px);margin-bottom:clamp(8px,1.7vh,19px)}
+.gtv.kr-popular--typography #krPopularRows > .market-stock-row:nth-child(2){--side-max-font:11.8cqi}
+.gtv.kr-popular--typography #krPopularRows > .kr-popular__hero{--side-max-font:12.8cqi;--rank-reserve:32px;margin-bottom:clamp(8px,1.7vh,19px)}
 .gtv.kr-popular--typography #krPopularRows .market-stock-content{display:block;min-width:0}
 .gtv.kr-popular--typography #krPopularRows .kr-popular__headline{
   display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:baseline;column-gap:8px;row-gap:1px
@@ -111,7 +111,7 @@
 }
 .gtv.kr-popular--typography #krPopularRows .market-stock-name{
   font-size:var(--side-name-font)!important;line-height:1.14;font-weight:800;letter-spacing:-.055em;
-  min-width:0;white-space:nowrap;text-overflow:clip;overflow:visible;text-align:left
+  min-width:0;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;text-overflow:clip;overflow:visible;text-align:left
 }
 .kr-popular--typography .kr-popular__quote{display:block;font-size:var(--side-rate-font);line-height:1.14;font-weight:800;letter-spacing:-.055em;white-space:nowrap;text-align:right}
 .kr-popular--typography .kr-popular__rate[data-direction="up"]{color:#C5A65C}
