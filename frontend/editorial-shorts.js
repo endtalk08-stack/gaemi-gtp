@@ -124,7 +124,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   const shiftY=sway(3200,phase)*(portrait?18:14)*scale;
   const shiftX=sway(4200,phase)*(portrait?6:9)*scale;
   ctx.textAlign=align;ctx.textBaseline='middle';
-  font(headingPx,800);ctx.fillStyle=fill;ctx.fillText(heading,x+shiftX,top+headingPx/2+shiftY,w);
+  font(headingPx,800);ctx.fillStyle=fill;ctx.fillText(heading,x+(portrait?0:shiftX),top+headingPx/2+(portrait?0:shiftY),w);
   font(px,800);
   // Keep all wrapped lines in a tag together and retain the existing spacing.
   lines.forEach(({line},i)=>{
@@ -215,8 +215,8 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   
   mascot(W*.36,mascotY,W*.28,mascotHeight);
   const gap=96*scale,sideWidth=W*.47-gap;
-  tags(model.sectors,'섹터',W/2-gap,mascotY,sideWidth,H*.24,colors.sector,'right');
-  tags(model.themes,'테마',W/2+gap,mascotY,sideWidth,H*.24,colors.theme,'left');
+  tags(model.sectors,'섹터',W/2-gap,mascotY-18*scale,sideWidth,H*.24,colors.sector,'right');
+  tags(model.themes,'테마',W/2+gap,mascotY-18*scale,sideWidth,H*.24,colors.theme,'left');
   // Largest fixed keyword, with room for two or three lines rather than a tiny caption.
   if(captionText){font(cap.px,900);ctx.fillStyle=colors.keyword;ctx.textAlign='center';ctx.textBaseline='middle';cap.lines.forEach((line,i)=>ctx.fillText(line,W/2,captionY+(i+.5)*cap.px*1.24,captionWidth));}
  }else{
