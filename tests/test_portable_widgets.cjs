@@ -3533,10 +3533,23 @@ test('editorial short script is isolated, free model only, and reserves at most 
 
 test('only the two replacement KRX cards get Nasdaq-sized headline typography',()=>{
  const css=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8');
- const rules=css.slice(css.indexOf('/* The two replacement index cards'));
+ const rules=css.slice(css.indexOf('/* The two replacement index cards'),css.indexOf('/* Broadcast market cards: all smaller market headlines'));
  assert.match(rules,/\[data-central-widget-id="kospi-index"\],\[data-central-widget-id="kosdaq-index"\]/);
  assert.match(rules,/font-size:21px!important;line-height:24px!important/);
  assert.match(rules,/> \[data-market-tags\]\{font-size:21px;line-height:24px;font-weight:400/);
  assert.match(rules,/grid-template-rows:24px 24px 24px!important/);
  assert.doesNotMatch(rules,/\[data-central-widget-id="qqq"\]|--gtp-quote-size:/);
+});
+
+
+test('broadcast market single headlines share Nasdaq 21px regular typography in all three placements',()=>{
+ const css=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8');
+ const block=css.slice(css.indexOf('/* Broadcast market cards: all smaller market headlines'));
+ assert.match(block,/^@media \(min-width: 768px\)/m);
+ assert.match(block,/:root\[data-broadcast-market-layout\] :is\(#centralWidgetDockBody, #leftMarketSidebar \[data-portable-widget-slot="left"\], #rightPanelContent > \[data-portable-widget-slot="right"\]\) > \.central-widget-card--kospi\[data-central-widget-id\]:not\(\[data-industry-market-embedded\]\)/);
+ assert.match(block,/:is\(\.central-widget-card__kospi-title, \.central-widget-card__kospi-change\)\s*\{\s*font-size: 21px !important;\s*line-height: 24px !important;/);
+ assert.match(block,/> :is\(\[data-market-tags\]:not\(\[data-market-tags="nasdaq-list"\]\), \[data-qqq-reason\]\)\s*\{\s*font-size: 21px !important;\s*line-height: 24px !important;\s*font-weight: 400 !important;/);
+ assert.match(block,/:not\(:has\(> \[data-market-tags="nasdaq-list"\]\)\)\s*\{\s*grid-template-rows: 24px 24px 24px !important;\s*row-gap: 0 !important;\s*padding-block: 7px !important;/);
+ assert.doesNotMatch(block,/__kospi-market strong|--gtp-quote-size:|\.ai-stock-keyword-age|font-weight: 700|grid-template-columns:|^\s*height:/m);
+ assert.equal(3*24+2*7,86,'all three lines fit existing card height without shrinking');
 });

@@ -1332,3 +1332,27 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
   :root[data-broadcast-market-layout] .central-widget-card--kospi:is([data-central-widget-id="kospi-index"],[data-central-widget-id="kosdaq-index"]) :is(.central-widget-card__kospi-title,.central-widget-card__kospi-change){font-size:21px!important;line-height:24px!important}
   :root[data-broadcast-market-layout] .central-widget-card--kospi:is([data-central-widget-id="kospi-index"],[data-central-widget-id="kosdaq-index"]) > [data-market-tags]{font-size:21px;line-height:24px;font-weight:400;margin-top:0;text-align:left}
 }
+
+/* Broadcast market cards: all smaller market headlines match Nasdaq's 21px regular line.
+   Keep quote prices, time stamps, card positions, embedded industry-board and phones unchanged. */
+@media (min-width: 768px) {
+  :root[data-broadcast-market-layout] :is(#centralWidgetDockBody, #leftMarketSidebar [data-portable-widget-slot="left"], #rightPanelContent > [data-portable-widget-slot="right"]) > .central-widget-card--kospi[data-central-widget-id]:not([data-industry-market-embedded]) :is(.central-widget-card__kospi-title, .central-widget-card__kospi-change) {
+    font-size: 21px !important;
+    line-height: 24px !important;
+  }
+  :root[data-broadcast-market-layout] :is(#centralWidgetDockBody, #leftMarketSidebar [data-portable-widget-slot="left"], #rightPanelContent > [data-portable-widget-slot="right"]) > .central-widget-card--kospi[data-central-widget-id]:not([data-industry-market-embedded]) > :is([data-market-tags]:not([data-market-tags="nasdaq-list"]), [data-qqq-reason]) {
+    font-size: 21px !important;
+    line-height: 24px !important;
+    font-weight: 400 !important;
+    margin-top: 0;
+    text-align: left;
+  }
+  :root[data-broadcast-market-layout] :is(#centralWidgetDockBody, #leftMarketSidebar [data-portable-widget-slot="left"], #rightPanelContent > [data-portable-widget-slot="right"]) > .central-widget-card--kospi[data-central-widget-id]:not([data-industry-market-embedded]):not(:has(> [data-market-tags="nasdaq-list"])) {
+    grid-template-rows: 24px 24px 24px !important;
+    row-gap: 0 !important;
+    padding-block: 7px !important;
+  }
+  :root[data-broadcast-market-layout] :is(#centralWidgetDockBody, #leftMarketSidebar [data-portable-widget-slot="left"], #rightPanelContent > [data-portable-widget-slot="right"]) > .central-widget-card--kospi[data-central-widget-id]:not([data-industry-market-embedded]):not(:has(> [data-market-tags="nasdaq-list"])) .central-widget-card__kospi-body {
+    margin-top: 0;
+  }
+}
