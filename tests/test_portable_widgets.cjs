@@ -3410,7 +3410,7 @@ test('recorded center news ranking uses the same actual card width as popularity
  const body=src.slice(src.indexOf('function pcWidth('),src.indexOf('function contents('));
  for(const width of [360,420,480]){
   const layout=Function('localStorage','const VIEWPORT_WIDTH=1920,PC_PANEL_DEFAULT=360;'+body+';return cardLayout;')({getItem:()=>String(width)});
-  assert.equal(layout('topics').width,layout('popular').width-16,'same inner card width after original side-slot padding');
+  assert.equal(layout('topics').width-24,layout('popular').width-16,'same inner card width after original center and side-slot padding');
   assert.equal(layout('topics').where,'center','keep original center widget markup and responsive styles');
  }
 });
