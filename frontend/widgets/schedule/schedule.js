@@ -15,7 +15,7 @@
   const WEEKDAYS = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
   let items = [];
   // day: Korean date at 00:00 (UTC ms); null means today.
-  const state = { period: 'today', day: null, more: false };
+  const state = { period: 'today', day: null, more: false, recording: false };
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
   const kst = ms => new Date(ms + KST);                      // read with getUTC* = Korean wall clock
   const today = () => { const d = kst(Date.now()); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); };
@@ -36,7 +36,7 @@
     return [start, start + (state.more ? 7 : 1) * DAY];      // 오늘, or today and the next six after 더보기
   }
   function visible() {
-    const [from, to] = range();
+    const [from, to] = state.recording ? [-Infinity, Infinity] : range();
     return items.filter(i => i && typeof i.title === 'string' && Number.isFinite(Date.parse(i.time)))
       .filter(i => { const d = dayOf(Date.parse(i.time)); return d >= from && d < to; })
       .sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
@@ -119,10 +119,10 @@
     }).join('');
   }
   function more() {
-    return state.period === 'today' ? '<button type="button" class="gsc-more" data-gsc-more>' + (state.more ? '접기' : '더보기') + '</button>' : '';
+    return !state.recording && state.period === 'today' ? '<button type="button" class="gsc-more" data-gsc-more>' + (state.more ? '접기' : '더보기') + '</button>' : '';
   }
   function controls() {
-    return '<div class="gsc-tabs">' + [['today', '오늘'], ['week', '주별'], ['month', '월별']].map(([v, l]) =>
+    return '<div class="gsc-tabs">' + (state.recording ? [['today', '오늘'], ['week', '주별'], ['month', '월별'], ['all','전체']] : [['today', '오늘'], ['week', '주별'], ['month', '월별']]).map(([v, l]) =>
       '<button type="button" class="gsc-tab' + (state.period === v ? ' is-active' : '') + '" data-gsc-period="' + v + '">' + l + '</button>').join('') + '</div>';
   }
   function renderHost(host) {
@@ -132,10 +132,10 @@
     document.querySelectorAll('[data-schedule-root]').forEach(renderHost);
   }
   // Recording uses the very same weekly widget, with only the selected rows.
-  function renderSnapshot(host,next,startMs){
+  function renderSnapshot(host,next,startMs,period='week'){
     if(!host?.isConnected||!Array.isArray(next)||!Number.isFinite(startMs))return false;
     const savedItems=items,savedState={...state};
-    try{items=next;state.period='week';state.day=dayOf(startMs);state.more=false;renderHost(host);return true;}
+    try{items=next;state.period=['today','week','month','all'].includes(period)?period:'week';state.day=dayOf(startMs);state.more=false;state.recording=true;renderHost(host);return true;}
     finally{items=savedItems;Object.assign(state,savedState);}
   }
   function setItems(next) { items = Array.isArray(next) ? next : []; render(); }
