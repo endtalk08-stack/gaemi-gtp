@@ -111,10 +111,11 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   const left=x-(mw+sw+gap)/2,cy=y+h/2;
   ctx.textAlign='left';ctx.textBaseline='middle';font(px,800);ctx.fillStyle=portrait?'#a9a9a9':['종목','시장'].includes(main)?colors.subject:main==='업종'?colors.sector:main==='테마'?colors.theme:'#a9a9a9';if(main)ctx.fillText(main,left,cy);
   font(subPx,800);ctx.fillStyle=model.direction==='up'?'#d4bd78':model.direction==='down'?'#80a9ef':'#8ab4f8';if(sub)ctx.fillText(sub,left+mw+gap,cy);
+  return {mainEnd:left+mw,subEnd:left+mw+gap+sw,main,sub,mainPx:px};
  }
- function tags(values,heading,x,y,w,h,fill,align='center',size=86){
+ function tags(values,heading,x,y,w,h,fill,align='center',size=86,headingSize=43){
   if(!values?.length)return;
-  const headingPx=43*scale,gap=5*scale;
+  const headingPx=headingSize*scale,gap=5*scale;
   let px=size*scale,lines=[];
   // Portrait: each sector/theme is one row at the shared title size.
   // Long names clip at the side boundary instead of wrapping or shrinking.
@@ -248,13 +249,22 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   // line count must never resize or move those three elements.
   const subjectSize=fitBlock(model.subject,W*.94,H*.09,86,900).px/scale;
   block(model.subject,W/2,H*origin+titleY,W*.94,H*.09,subjectSize,subjectColor,900);
-  classification(W/2,H*(origin+.088),W*.94,H*.05,56);
+  const category=classification(W/2,H*(origin+.088),W*.94,H*.05,56);
   if(model.rate)block(model.rate,W/2,H*(origin+.135),W*.9,H*.043,72,movement);
   
   mascot(W*.29,mascotY,W*.42,mascotHeight);
-  const gap=96*scale,sideWidth=W*.47-gap;
-  tags(model.sectors,'섹터',W/2-gap,mascotY-18*scale,sideWidth,H*.30,colors.sector,'right',subjectSize);
-  tags(model.themes,'테마',W/2+gap,mascotY-18*scale,sideWidth,H*.30,colors.theme,'left',subjectSize);
+  // PC reference: the sector heading ends underneath the main category,
+  // and the theme heading ends underneath the last question character.
+  // Keep a clear mascot gap for short or absent categories.
+  const gap=96*scale,headingSize=category.mainPx/scale;
+  font(category.mainPx,800);
+  const themeHeadingWidth=ctx.measureText('테마').width;
+  const question=category.main&&category.sub&&['up','down'].includes(model.direction);
+  const sectorX=category.main?(question?category.mainEnd:Math.min(W/2-gap,category.mainEnd)):W/2-gap;
+  const themeX=category.sub?(question?category.subEnd-themeHeadingWidth:Math.max(W/2+gap,category.subEnd-themeHeadingWidth)):W/2+gap;
+  const tagY=mascotY-category.mainPx/2;
+  tags(model.sectors,'섹터',sectorX,tagY,sectorX,H*.30,colors.sector,'right',subjectSize,headingSize);
+  tags(model.themes,'테마',themeX,tagY,W-themeX,H*.30,colors.theme,'left',subjectSize,headingSize);
   // Fixed 120px caption, with three reserved lines and no horizontal padding.
   if(captionText){
    font(cap.px,900);ctx.fillStyle=colors.keyword;ctx.textAlign='left';ctx.textBaseline='middle';
