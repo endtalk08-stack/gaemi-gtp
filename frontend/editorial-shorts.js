@@ -43,7 +43,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
  // Gentle, visible typography-only motion. Use the same canvas for preview
  // and video export, with a relative clock that starts on speech playback.
  const sway=(period,phase=0)=>animationTime===null?0:Math.sin((animationTime/period+phase)*2*Math.PI);
- const titleY=sway(3800)*8*scale,keywordY=sway(2900)*13*scale;
+ const titleY=sway(3800)*8*scale;
  function wrap(value,maxWidth){
   const words=String(value||'').trim().split(/\s+/).filter(Boolean),lines=[];let line='';
   for(const word of words){
@@ -110,7 +110,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   mascot(W*.27,H*.39,W*.46,H*.32);
   tags(model.sectors,'섹터',W*.16,H*.40,W*.29,H*.29,colors.sector);
   tags(model.themes,'테마',W*.84,H*.40,W*.29,H*.29,colors.theme);
-  block(model.keyword,W/2,H*.75+keywordY,W*.86,H*.14,83,colors.keyword,850);
+  block(model.keyword,W/2,H*.75,W*.86,H*.14,83,colors.keyword,850);
  }else{
   block(model.subject,W/2,H*.13+titleY,W*.54,H*.105,86,subjectColor,900);
   classification(W/2,H*.235,W*.54,H*.065,43);
@@ -122,7 +122,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   tags(model.themes,'테마',W/2+columnGap,H*.345,sideWidth,H*.37,colors.theme,'left');
   // Same lower caption centre as the current recording; larger type, using the
   // available width rather than moving the caption or resizing the mascot.
-  block(model.keyword,W/2,H*.755+keywordY,W*.94,H*.17,130,colors.keyword,900);
+  block(model.keyword,W/2,H*.755,W*.94,H*.17,130,colors.keyword,900);
  }
 }
 function mount(host){
@@ -194,7 +194,7 @@ function mount(host){
  }
  mode.onchange=selectMode;
  aiScript.oninput=()=>{if(selected)drafts.set(articleKey(),aiScript.value);status.textContent='';paint();};
- const aiErrors={short_key_required:'OpenRouter 연결 키 등록이 필요해요.',short_daily_limit:'오늘 무료 50회 한도에 도달했어요. 내일 오전 9시 이후 이용해 주세요.',short_provider_limit:'무료 제공처 요청 한도에 도달했어요. 잠시 후 이용해 주세요.',short_provider_access:'OpenRouter 무료 모델 연결을 확인해 주세요.',short_provider_unavailable:'무료 모델에 일시적으로 연결할 수 없어요.',short_model_unavailable:'무료 모델 제공처를 찾을 수 없어요.',short_provider_timeout:'무료 모델 응답 시간이 초과됐어요.',short_quota_unavailable:'무료 사용량 확인이 안 되어 요청하지 않았어요.',short_output_invalid:'대본 결과가 올바르지 않아요.',short_article_required:'뉴스를 먼저 선택해 주세요.'};
+ const aiErrors={short_key_required:'OpenRouter 연결 키 등록이 필요해요.',short_daily_limit:'오늘 무료 50회 한도에 도달했어요. 내일 오전 9시 이후 이용해 주세요.',short_provider_limit:'무료 제공처 요청 한도에 도달했어요. 잠시 후 이용해 주세요.',short_provider_access:'OpenRouter 무료 모델 연결을 확인해 주세요.',short_provider_unavailable:'무료 모델에 일시적으로 연결할 수 없어요.',short_model_unavailable:'무료 모델 제공처를 찾을 수 없어요.',short_provider_timeout:'무료 모델 응답 시간이 초과됐어요.',short_quota_unavailable:'무료 사용량 확인이 안 되어 요청하지 않았어요.',short_output_invalid:'대본 결과가 올바르지 않아요.',short_output_truncated:'모델이 대본을 끝내기 전에 응답이 잘렸어요.',short_output_empty:'모델이 읽을 수 있는 최종 대본을 보내지 않았어요.',short_output_too_long:'대본이 너무 길어서 다시 작성해야 해요.',short_article_required:'뉴스를 먼저 선택해 주세요.'};
  generate.onclick=async()=>{
    if(!selected||generating||size.disabled||play||recording||finalizing)return;
    const key=articleKey(),article=selected.article;
@@ -206,11 +206,11 @@ function mount(host){
    try{
      const response=await fetch('/admin/news?view=short-script',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,text:content})});
      const data=await response.json();
-     if(!response.ok||!data.ok){const e=Error(data.error||'short_provider_unavailable');if(Number.isInteger(data.provider_status))e.providerStatus=data.provider_status;if(data.limit_source)e.limitSource=data.limit_source;if(data.provider_code)e.providerCode=data.provider_code;if(Number.isInteger(data.retry_after_seconds))e.retryAfter=data.retry_after_seconds;throw e;}
+     if(!response.ok||!data.ok){const e=Error(data.error||'short_provider_unavailable');if(Number.isInteger(data.provider_status))e.providerStatus=data.provider_status;if(data.limit_source)e.limitSource=data.limit_source;if(data.provider_code)e.providerCode=data.provider_code;if(Number.isInteger(data.retry_after_seconds))e.retryAfter=data.retry_after_seconds;if(typeof data.resolved_model==='string')e.model=data.resolved_model;throw e;}
      if(typeof data.script!=='string'||!data.script.trim()||data.script.length>1200)throw Error('short_output_invalid');
      drafts.set(key,data.script);
      if(articleKey()===key){aiScript.value=data.script;aiStatus.textContent='대본 준비 완료 · 오늘 '+data.used+'/'+data.limit+'회 · 원하는 표현으로 수정 가능';}
-   }catch(error){if(articleKey()===key)aiStatus.textContent=(aiErrors[error.message]||'대본 제작 연결 실패. 다시 확인해 주세요.')+(error.providerStatus?' (HTTP '+error.providerStatus+')':'')+(error.limitSource?' · '+error.limitSource:error.providerCode?' · 제공처 '+error.providerCode:'')+(error.retryAfter?' · '+error.retryAfter+'초 후 다시 시도':'');}
+   }catch(error){if(articleKey()===key)aiStatus.textContent=(aiErrors[error.message]||'대본 제작 연결 실패. 다시 확인해 주세요.')+(error.providerStatus?' (HTTP '+error.providerStatus+')':'')+(error.limitSource?' · '+error.limitSource:error.providerCode?' · 제공처 '+error.providerCode:'')+(error.retryAfter?' · '+error.retryAfter+'초 후 다시 시도':'')+(error.model?' · '+error.model:'');}
    finally{generating=false;paint();}
  };
  check.onclick=async()=>{
