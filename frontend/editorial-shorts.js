@@ -195,7 +195,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    ctx.fillStyle=shade;ctx.fillRect(0,H*.39,W,H*.61);
   }
   // Headline, category and the character remain one compact group like PC.
-  const captionWidth=W*.98,captionText=String(model.keyword||'').trim();
+  const captionWidth=W,captionText=String(model.keyword||'').trim();
   const upper=Math.min(280*scale,H*.23/1.24);
   font(upper,900);
   const singlePx=Math.floor(upper*captionWidth/Math.max(1,ctx.measureText(captionText).width));
@@ -226,7 +226,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   if(captionText){
    font(cap.px,900);ctx.fillStyle=colors.keyword;ctx.textAlign='left';ctx.textBaseline='middle';
    cap.lines.forEach((line,i)=>{
-    const y=captionY+(i+.5)*cap.px*1.24,x=W*.01,words=line.split(/\s+/).filter(Boolean);
+    const y=captionY+(i+.5)*cap.px*1.24,x=0,words=line.split(/\s+/).filter(Boolean);
     if(words.length>1&&'wordSpacing' in ctx){
      ctx.wordSpacing='0px';const extra=Math.max(0,(captionWidth-ctx.measureText(line).width)/(words.length-1));
      ctx.wordSpacing=extra+'px';ctx.fillText(line,x,y,captionWidth);ctx.wordSpacing='0px';
