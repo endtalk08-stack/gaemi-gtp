@@ -68,8 +68,8 @@ try:
         if len(ar["body"])<=100:raise RuntimeError("input_limit")
         ar["body"]=ar["body"][:-50]
     report["input_estimate"]={"type":estimate_type,"count":estimate(),"max_completion_tokens":1200}
-    report["source_articles"]=[{"id":r["id"],"title":r["title"],"url":r["url"],"at":r["at"],"matched_groups":r["matched_groups"],"body_source":r["body_source"],"original_excerpt_chars":len(r["body"]),"model_excerpt_chars":len(context["articles"][i]["body"])} for i,r in enumerate(eligible)]
-    report["source_list"]=[{k:v for k,v in r.items() if k not in ("body_source","original_excerpt_chars")} for r in report["source_articles"]]
+    report["source_articles"]=[{"id":r["id"],"title":r["title"],"url":r["url"],"at":r["at"],"matched_groups":r["matched_groups"],"body_source":r["body_source"],"original_excerpt_chars":len(r["body"]),"model_excerpt_chars":len(context["articles"][i]["body"]),"model_excerpt":context["articles"][i]["body"]} for i,r in enumerate(eligible)]
+    report["source_list"]=[{k:v for k,v in r.items() if k not in ("body_source","original_excerpt_chars","model_excerpt")} for r in report["source_articles"]]
     payload={"model":"openai/gpt-oss-120b","temperature":0.2,"reasoning_effort":"low","max_completion_tokens":1200,"response_format":{"type":"json_object"},"messages":[{"role":"system","content":prompt},{"role":"user","content":message()}]}
     key=os.environ.get("GROQ_API_KEY","").strip()
     if not key:raise RuntimeError("groq_key_missing")
