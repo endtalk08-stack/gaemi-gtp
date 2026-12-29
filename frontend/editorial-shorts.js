@@ -387,7 +387,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   tags(model.themes,'테마',themeX,tagY,W-themeX,tagHeight,colors.theme,'left',subjectSize,headingSize);
   // Fixed 170px caption, with three reserved lines and no horizontal padding.
   if(captionText){
-   font(cap.px,900);ctx.fillStyle=light?colors.keyword:'#d9d9d9';ctx.textAlign='left';ctx.textBaseline='middle';
+   font(cap.px,900);ctx.fillStyle=colors.keyword;ctx.textAlign='left';ctx.textBaseline='middle';
    cap.lines.forEach((line,i)=>{
     const y=captionY+(i+.5)*captionStep,x=0,words=line.split(/\s+/).filter(Boolean);
     if(ctx.measureText(line).width>captionWidth){if('wordSpacing' in ctx)ctx.wordSpacing='0px';ctx.fillText(line,x,y,captionWidth);return;}
