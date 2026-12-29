@@ -94,11 +94,12 @@
   function rateNode(value){
     const n=el('span','gswr-rate');paintRate(n,value);return n;
   }
-  function measure(){
-    if(!card||!card.isConnected)return;
-    const scroll=card.closest('.overflow-y-auto');
-    const top=Math.max(0,Math.round(card.getBoundingClientRect().top+(scroll?.scrollTop||0)));
-    card.style.setProperty('--gswr-top',top+'px');
+  function measure(){measureCard(card);}
+  function measureCard(target){
+    if(!target||!target.isConnected)return;
+    const scroll=target.closest('.overflow-y-auto');
+    const top=Math.max(0,Math.round(target.getBoundingClientRect().top+(scroll?.scrollTop||0)));
+    target.style.setProperty('--gswr-top',top+'px');
   }
   function draw(){
     if(!card?.isConnected)return;
@@ -130,10 +131,12 @@
   function renderSnapshot(host,data,selected,page=0,newsRows=[]){
     const rows=parse(data,selected);
     if(!host?.isConnected||!rows?.length)return false;
-    host.className='central-widget-card central-widget-card--rising-sector';
-    const content=el('div','gswr-content gswr-shared-roll');
-    content.append(renderGroup(rows[((page%rows.length)+rows.length)%rows.length],data));
-    host.replaceChildren(content);
+    const content=host.querySelector('[data-gswr-content]');
+    if(!content)return false;
+    host.querySelectorAll('[data-gswr-market]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.gswrMarket===selected)));
+    measureCard(host);
+    content.classList.add('gswr-shared-roll');
+    content.replaceChildren(renderGroup(rows[((page%rows.length)+rows.length)%rows.length],data));
     const indexed=buildStockNewsIndex(newsRows);paintStockNews(host,indexed.tickerIndex,indexed.nameIndex);
     return true;
   }

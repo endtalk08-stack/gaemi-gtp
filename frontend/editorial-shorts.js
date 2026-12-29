@@ -207,13 +207,6 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
      const keyword=String(r.keywords?.[0]||r.headline||'').replace(/^#+\s*/,'');
      block(keyword,W/2,H*(.213+i*.10),W*.87,H*.043,36,colors.muted,700);
     });
-   }else if(bg.kind==='schedule'&&rows.length){
-    const page=(phase%Math.ceil(rows.length/4))*4;
-    rows.slice(page,page+4).forEach((r,i)=>{
-     const dayTime=new Date(r.time).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit'});
-     block(dayTime,W/2,H*(.15+i*.095),W*.90,H*.035,36,colors.muted,700);
-     block(r.title,W/2,H*(.18+i*.095),W*.90,H*.053,64,colors.text,800);
-    });
    }else block('확인된 데이터가 없어요',W/2,H*.20,W*.9,H*.10,50,colors.muted,700);
    ctx.restore();
    const shade=ctx.createLinearGradient(0,H*.39,0,H*.66);
@@ -368,7 +361,7 @@ function mount(host){
    return;
   }
   if(!backgroundPending)return;
-  try{const response=await fetch(backgroundPath(kind,market),{cache:'no-store',signal:AbortSignal.timeout(20000)});if(!response.ok)throw Error('background_unavailable');const raw=await response.json(),data=normalizeBackground(kind,market,raw);if(id!==backgroundSerial)return;if(!data)throw Error('background_invalid');if((kind==='popular'||kind==='sector')&&data.rows.length){backgroundStatus.textContent='PC 원본 위젯 영상 준비 중…';data.frames=await window.GaemiGTPEditorialWidgetSnapshot.capture(kind,market,raw,data.rows,()=>id===backgroundSerial);if(!data.frames.length)throw Error('snapshot_empty');}if(id!==backgroundSerial)return;backgroundData=data;backgroundStatus.textContent=data.rows.length?'기존 위젯 데이터 준비 완료':'확정 데이터 없음';}
+  try{const response=await fetch(backgroundPath(kind,market),{cache:'no-store',signal:AbortSignal.timeout(20000)});if(!response.ok)throw Error('background_unavailable');const raw=await response.json(),data=normalizeBackground(kind,market,raw);if(id!==backgroundSerial)return;if(!data)throw Error('background_invalid');if(kind==='schedule'||((kind==='popular'||kind==='sector')&&data.rows.length)){backgroundStatus.textContent='PC 원본 위젯 영상 준비 중…';data.frames=await window.GaemiGTPEditorialWidgetSnapshot.capture(kind,market,raw,data.rows,()=>id===backgroundSerial);if(!data.frames.length)throw Error('snapshot_empty');}if(id!==backgroundSerial)return;backgroundData=data;backgroundStatus.textContent=data.rows.length?'기존 위젯 데이터 준비 완료':'확정 데이터 없음';}
   catch(error){if(id===backgroundSerial)backgroundStatus.textContent=String(error?.message||'').startsWith('snapshot_')?'PC 원본 위젯 영상을 만들지 못했어요. 다시 선택해 주세요.':'위젯 데이터를 불러오지 못했어요. 다시 선택해 주세요.';}
   finally{if(id===backgroundSerial){backgroundPending=false;paint();}}
  }

@@ -1,0 +1,42 @@
+<!doctype html><html lang="ko" class="dark" data-theme="dark" data-broadcast-market-layout data-workspace-kind="editorial"><head><meta charset="utf-8"><title>전체 원본 위젯 캡처 검증</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css"><link rel="stylesheet" href="/theme/theme.css?v=20261215-quote-text-size-v1"><link rel="stylesheet" href="/css/app.css?v=20261216-chat-play-v1"><link rel="stylesheet" href="/shell/center-chat/widget-dock/widget-dock.css?v=20261220-center-drag-v1-before-today-layout-market-columns-nasdaq-two-rows-shell-lines-dark-surfaces-narrow-column-broadcast-latest-market-keyword-rising-sector-v9-side-spacing-nasdaq-news-v5-five-lines"><link rel="stylesheet" href="/widgets/trading-value/trading-value.css?v=20261220-shared-rank-card-v1-right-uses-turnover-height-market-keyword-16px-trading-age-broadcast-only-v3"><link rel="stylesheet" href="/widgets/kr-popular/kr-popular.css?v=18-side-spacing"><link rel="stylesheet" href="/shell/left-market-sidebar/market-sidebar.css?v=20261217-industry-navy-down-v1"><link rel="stylesheet" href="/shell/right-panel/right-panel.css?v=20261202-equal-sidebar-width-v1"><link rel="stylesheet" href="/widgets/schedule/schedule.css?v=20261219-head-theme-v1-indicator-pair-v1"><link rel="stylesheet" href="/widgets/news/news-widget.css?v=20261220-classify-reverted-v1-live-caption-pace-popular-paragraphs-compact-onair-taxonomy-v1-float-all-tags-v1-onair-white-rank-size-v1-caption-gray-v1-move-badge-v1-topic-colors-v1"><style>html,body{margin:0;padding:0;background:#0f1013}.pair{display:flex;gap:8px;align-items:flex-start}.clip{width:480px;max-height:1000px;overflow:hidden}iframe{border:0;width:1920px;height:1080px;display:block}img.capture{display:block;height:auto;margin:8px 0}h1,h2{font-size:18px;margin:8px}pre{font:14px monospace;white-space:pre-wrap}</style></head><body><script>
+(async()=>{
+ if(!/^(?:pr-\d+|[a-f0-9]{8})\.gaemigtp-main\.pages\.dev$/.test(location.hostname)){document.body.textContent='Preview only';return;}
+ const q=new URLSearchParams(location.search),kind=q.get('ref'),names=['엔비디아','테슬라','애플','마이크로소프트','알파벳','아마존','브로드컴','팔란티어','마이크론','AMD','애플2','테슬라2','엔비디아2','알파벳2','마이크로소프트2','아마존2','브로드컴2','팔란티어2','마이크론2','AMD2'];
+ const items=names.map((name,i)=>({name,rank:i+1,symbol:['NVDA','TSLA','AAPL','MSFT'][i]||'FIXTURE'+i,change_pct:i%3===0?2.9:-1.23,sector:'정보기술',themes:['AI','반도체'],price:100}));
+ const popular={ok:true,market:'us',rank_as_of:new Date().toISOString(),items};
+ const sector={ok:true,market:'us',source:'kis:regular-etf+registered-cap-holdings',sector_count:22,valid_count:22,fetched_at:new Date().toISOString(),as_of:new Date().toISOString(),items:[1,2,3].map(rank=>({rank,name:['반도체','로봇·자동화','신재생에너지'][rank-1],change_pct:4-rank,stocks:items.slice(0,3)}))};
+ const scheduleRows=[{time:'2027-01-04T01:00:00Z',title:'산업생산',actual:'2.1%',forecast:'2.0%',previous:'1.8%'},{time:'2027-01-04T02:00:00Z',title:'고용지표',actual:'',forecast:'1.2%',previous:'1.1%'},{time:'2027-01-05T08:00:00Z',title:'연준 위원 발언',kind:'fed_event',speaker:'테스트'},{time:'2027-01-06T09:00:00Z',title:'실적 발표',kind:'earnings',session:'after',eps_forecast:'$1.12'}];
+ const schedule={ok:true,items:scheduleRows};const data={popular,sector,schedule};
+ const script=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=reject;document.head.append(s)});
+ localStorage.setItem('gaemiGTP_left_sidebar_width_v2','480');localStorage.setItem('gaemiGTP_right_panel_width_v2','480');localStorage.setItem('gaemiGTP_broadcast_popular_market_v1','us');localStorage.setItem('gaemiGTP_rising_sector_market_v1','us');
+ window.GaemiGTPUsNewsAi={keywordsFor:()=>['테스트 AI 수요 상승']};window.GaemiGTPNewsData={subscribe:()=>()=>{},getItems:()=>[]};
+ await script('/shell/center-chat/widget-dock/widget-dock.js?v=full-card-proof-v1');
+ if(kind){
+  window.GaemiGTPPageMode='broadcast';window.GaemiGTPBroadcastSideRoll={subscribe:()=>()=>{},animate:()=>{}};const nativeTimeout=window.setTimeout.bind(window);window.setTimeout=(f,ms,...args)=>[4000,6000].includes(ms)?0:nativeTimeout(f,ms,...args);
+  const right=kind==='popular',where=right?'right':'left',panelId=right?'rightPanelContent':'leftMarketSidebar',id=right?'kr-popular':kind==='sector'?'rising-sector':'schedule';
+  const slotStyle=right?'display:flex;flex-direction:column;gap:8px;padding:8px;min-width:0;flex-shrink:0;max-height:none;overflow:visible':'display:flex;flex-direction:column;gap:8px;padding:8px 16px;min-width:0;flex-shrink:0';
+  document.body.innerHTML='<div id="'+panelId+'" style="width:480px;box-sizing:border-box"><div data-portable-widget-slot="'+where+'" style="'+slotStyle+'">'+window.GaemiGTPWidgetDock.recordingWidgetCardMarkup(id)+'</div></div>';
+  const root=document.querySelector('[data-central-widget-id]');
+  window.fetch=async()=>({ok:true,json:async()=>data[kind]});
+  if(kind==='popular'){await script('/widgets/kr-popular/kr-popular.js?v=full-card-proof-v1');root.querySelector('[data-kr-popular-toggle]').click();}
+  else if(kind==='sector'){window.GaemiGTPIndustryWidget={peekRank:()=>sector,rankPolling:()=>true};await script('/widgets/industry/rising-sector-widget.js?v=full-card-proof-v1');window.GaemiGTPRisingSectorWidget.mount(root);}
+  else {await script('/widgets/schedule/schedule.js?v=full-card-proof-v1');window.GaemiGTPSchedule.setItems(scheduleRows);window.GaemiGTPSchedule.setDay(Date.parse(scheduleRows[0].time));root.querySelector('[data-gsc-period=week]').click();}
+  return;
+ }
+ document.body.innerHTML='<h1>PC 전체 원본 위젯 vs 녹화 PNG (테스트 데이터)</h1><pre id="status">Preparing</pre>'+['popular','sector','schedule'].map((id,i)=>'<div class="pair"><section><h2>PC '+['인기순위','강세섹터','주요일정'][i]+'</h2><div class="clip"><iframe id="ref-'+id+'" src="?ref='+id+'"></iframe></div></section><section id="pic-'+id+'"><h2>원본 전체 녹화 캡처</h2></section></div>').join('');
+ await script('/editorial-widget-snapshot.js?v=full-card-proof-v1');
+ const cap=window.GaemiGTPEditorialWidgetSnapshot.capture, status=document.querySelector('#status');
+ const samples=[];
+ for(const k of ['popular','sector','schedule']){
+  const frames=await cap(k,'us',data[k],data[k].items),c=frames[0].taxonomy,pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+  let ink=0,dark=0;for(let i=0;i<pixels.length;i+=64){if(pixels[i]>90||pixels[i+1]>90||pixels[i+2]>90)ink++;if(pixels[i]<35&&pixels[i+1]<35&&pixels[i+2]<35)dark++;}
+  const img=new Image();img.className='capture';img.style.width=(c.width/2)+'px';img.src=c.toDataURL('image/png');document.querySelector('#pic-'+k).append(img);
+  const ref=document.querySelector('#ref-'+k).contentDocument.querySelector('[data-central-widget-id]'),rect=ref.getBoundingClientRect();
+  const head=ref.querySelector('.gtv-head,.gsc-head'),headRect=head.getBoundingClientRect();
+  if(!headRect.height||headRect.height<20||ink<100||dark<100)throw Error(k+' missing original content or header');
+  if(Math.abs(c.width/2-rect.width)>2||Math.abs(c.height/2-rect.height)>2)throw Error(k+' full-card size mismatch '+rect.width+'×'+rect.height+' vs '+c.width/2+'×'+c.height/2);
+  samples.push(c);status.textContent=(status.textContent==='Preparing'?'':status.textContent+'\n')+k+' '+frames.length+' pages · PC '+rect.width+'x'+rect.height+' / captured '+c.width/2+'x'+c.height/2+' · header '+headRect.height+'px · ink='+ink+' dark='+dark+' png='+img.src.length;
+ }
+ const out=document.createElement('canvas');out.width=1080;out.height=1920;const ctx=out.getContext('2d');samples.forEach(c=>ctx.drawImage(c,0,0,1080,c.height*1080/c.width));const stream=out.captureStream(30),tracks=stream.getVideoTracks();if(tracks.length!==1)throw Error('record_stream_missing');tracks.forEach(t=>t.stop());status.textContent+='\nFULL ORIGINAL CARD + PIXELS + 1080x1920 captureStream(30) PASS';
+})().catch(e=>{(document.querySelector('#status')||document.body).textContent='FAIL '+String(e)});
+</script></body></html>

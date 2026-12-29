@@ -3297,6 +3297,11 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  w.GaemiGTPEditorialWidgetSnapshot.capture=async()=>{throw Error('snapshot_blank');};
  backdrop.value='popular';await backdrop.onchange();assert.equal(rec.disabled,true,'blank original capture must never enable recording');assert.match(d.querySelector('[data-esh-background-status]').textContent,/PC 원본 위젯 영상/);
  backdrop.value='none';await backdrop.onchange();assert.equal(backdropRequests.length,3);
+ const savedNow=w.Date.now;w.Date.now=()=>Date.parse('2026-12-29T08:00:00Z');
+ w.fetch=async(url)=>{backdropRequests.push(url);return {ok:true,json:async()=>({ok:true,items:[{time:'2027-01-04T01:00:00Z',title:'경제지표 테스트'}]})};};
+ w.GaemiGTPEditorialWidgetSnapshot.capture=async(kind,market,raw,rows)=>{assert.equal(kind,'schedule');assert.equal(rows[0].title,'경제지표 테스트');return [{taxonomy:captured,news:captured}];};
+ backdrop.value='schedule';await backdrop.onchange();assert.equal(backdropRequests.at(-1),'/news/calendar/us');assert.equal(rec.disabled,false);assert.equal(painted.includes('경제지표 테스트'),false);
+ backdrop.value='none';await backdrop.onchange();w.Date.now=savedNow;
  const mode=d.querySelector('[data-esh-mode]'),gen=d.querySelector('[data-esh-generate]'),ai=d.querySelector('[data-esh-ai-script]'),playButton=d.querySelector('[data-esh-play]');
  let aiCalls=0;
  w.fetch=async(url,opts)=>{aiCalls++;assert.equal(url,'/admin/news?view=short-script');assert.equal(opts.method,'POST');assert.equal(JSON.parse(opts.body).title,'현우산업');return {ok:true,json:async()=>({ok:true,script:'야그들아, 현우산업은 공급망 진입 기대감이 있었어.',used:1,limit:50})};};
@@ -3317,24 +3322,35 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
 });
 
 test('recording rank snapshot renders the same PC widget DOM without mounting or polling',()=>{
- const dom=new JSDOM('<div id="pop"></div><div id="sec"></div>',{url:'https://example.test/editorial',runScripts:'outside-only',pretendToBeVisual:true});
+ const dom=new JSDOM('<html data-workspace-kind="editorial" data-recording-snapshot><body><div id="pop"></div><div id="sec"></div><div id="sched"></div></body></html>',{url:'https://example.test/editorial',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,d=w.document;let requests=0,timers=0;
  w.fetch=async()=>{requests++;throw Error('should not request');};
  const oldInterval=w.setInterval;w.setInterval=(...args)=>{timers++;return oldInterval.apply(w,args);};
  w.GaemiGTPUsNewsAi={keywordsFor:()=>['AI 수요 증가']};
+ w.eval(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js','utf8'));
  w.eval(readFileSync('frontend/widgets/kr-popular/kr-popular.js','utf8'));
  w.eval(readFileSync('frontend/widgets/industry/rising-sector-widget.js','utf8'));
+ w.eval(readFileSync('frontend/widgets/schedule/schedule.js','utf8'));
+ const markup=w.GaemiGTPWidgetDock.recordingWidgetCardMarkup;
+ assert.equal(markup('missing'),null);
+ d.querySelector('#pop').innerHTML=markup('kr-popular');d.querySelector('#sec').innerHTML=markup('rising-sector');d.querySelector('#sched').innerHTML=markup('schedule');
  const rows=Array.from({length:20},(_,i)=>({rank:i+1,name:'종목'+(i+1),symbol:'FIX'+i,change_pct:i+1,sector:'반도체',themes:['AI']}));
- const pop=d.querySelector('#pop');
+ const pop=d.querySelector('#pop [data-kr-popular-target]');
  assert.equal(w.GaemiGTPPopularWidgetSnapshot.render(pop,{items:rows},'us',0,'taxonomy'),true);
- assert.ok(pop.classList.contains('kr-popular--typography'));assert.equal(pop.querySelectorAll('#krPopularRows .market-stock-row').length,4);
+ assert.ok(pop.classList.contains('kr-popular--typography'));assert.equal(pop.closest('[data-central-widget-id]').dataset.centralWidgetId,'kr-popular');assert.equal(pop.querySelector('.gtv-head').style.display,'');assert.equal(pop.querySelector('[data-kr-popular-title]').textContent,'인기순위 해외');assert.ok(pop.querySelector('[data-kr-popular-close]'));assert.equal(pop.querySelectorAll('#krPopularRows .market-stock-row').length,4);
  assert.equal(pop.querySelector('[data-kr-popular-start]').textContent,'1');assert.equal(pop.querySelector('.kr-popular__rate').textContent,'+1.00%');assert.equal(pop.querySelector('.kr-popular__taxonomy').hidden,false);
  assert.equal(w.GaemiGTPPopularWidgetSnapshot.render(pop,{items:rows},'us',4,'news'),true);
  assert.equal(pop.querySelector('[data-kr-popular-start]').textContent,'17');assert.equal(pop.querySelector('.market-stock-name').textContent,'종목17');assert.equal(pop.querySelector('.kr-popular__taxonomy').hidden,true);assert.equal(pop.querySelector('.kr-popular__issue').hidden,false);
  const secData={ok:true,market:'us',source:'kis:regular-etf+registered-cap-holdings',sector_count:22,valid_count:22,fetched_at:new Date().toISOString(),as_of:new Date().toISOString(),items:[1,2,3].map(rank=>({rank,name:'섹터'+rank,change_pct:4-rank,stocks:rows.slice(0,3)}))};
- const sec=d.querySelector('#sec');assert.equal(w.GaemiGTPRisingSectorWidget.renderSnapshot(sec,secData,'us',2,[]),true);
- assert.ok(sec.querySelector('.gswr-shared-roll'));assert.equal(sec.querySelector('.gswr-rank').textContent,'3위');assert.equal(sec.querySelector('.gswr-name').textContent,'섹터3');assert.equal(sec.querySelectorAll('.gswr-stock').length,3);
+ const sec=d.querySelector('#sec [data-central-widget-id]');assert.equal(w.GaemiGTPRisingSectorWidget.renderSnapshot(sec,secData,'us',2,[]),true);
+ assert.ok(sec.querySelector('.gswr-shared-roll'));assert.equal(sec.querySelector('.gswr-head .gsc-head__title').textContent,'상승 섹터');assert.ok(sec.querySelector('[data-central-widget-remove]'));assert.equal(sec.querySelector('[data-gswr-market=us]').getAttribute('aria-pressed'),'true');assert.equal(sec.querySelector('.gswr-rank').textContent,'3위');assert.equal(sec.querySelector('.gswr-name').textContent,'섹터3');assert.equal(sec.querySelectorAll('.gswr-stock').length,3);
  assert.equal(w.GaemiGTPRisingSectorWidget.renderSnapshot(sec,{...secData,market:'kr'},'us',0,[]),false);
+ const schedule=d.querySelector('#sched [data-schedule-root]');
+ assert.equal(w.GaemiGTPSchedule.renderSnapshot(schedule,[{time:'2027-01-04T01:00:00Z',title:'경제지표 테스트',actual:'2.1%',forecast:'2.0%',previous:'1.9%'}],Date.parse('2027-01-04T01:00:00Z')),true);
+ assert.equal(schedule.closest('[data-central-widget-id]').querySelector('.gsc-head__title').textContent,'주요일정');
+ assert.equal(schedule.querySelector('.gsc-tab.is-active').textContent,'주별');
+ assert.equal(schedule.querySelector('.gsc-name').textContent,'경제지표 테스트');
+ assert.ok(schedule.textContent.includes('2.1%')&&schedule.textContent.includes('2.0%')&&schedule.textContent.includes('1.9%'));
  assert.equal(requests,0);assert.equal(timers,0);dom.window.close();
 });
 

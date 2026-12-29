@@ -360,11 +360,11 @@
     if(!host?.isConnected||!markets[selected]||!Array.isArray(data?.items))return false;
     if(!host.querySelector('.kr-popular__rows'))initializeMarkup(host);
     paint(data,false,false,false,{host,market:selected,page,detailPhase});
-    host.querySelector('.gtv-head').style.display='none';
     return true;
   }
   window.GaemiGTPPopularWidgetSnapshot={render:renderSnapshot};
   function sync(force = false) {
+    if(document.documentElement?.hasAttribute?.('data-recording-snapshot'))return;
     const next = document.querySelector(mountSelector);
     const nextVisible = visible(next), nextGrouped=grouped(next);
     if (force !== true && next === active && mountVisible === nextVisible && mountGrouped===nextGrouped) return;
