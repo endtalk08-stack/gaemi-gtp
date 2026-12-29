@@ -9,9 +9,9 @@ test('no repeat, stale, future, missing evidence or invalid URL',async()=>{asser
 
 test('US feature reasons keep arbitrary sentence counts and classify by observed movement',async()=>{
   const lines=['첫 문장.','둘째 문장.','세 번째 문장.','네 번째 문장.'];
-  const down={...row,feature_only:true,change_pct:-12.1,lines};
-  const up={...row,id:'us-popular-close-2026-12-22-ANT',ticker:'ANT',stock_name:'앤트로픽',feature_only:true,change_pct:10,lines};
-  const result=await readUsPopularClose(env([down,up,{...up,id:'us-popular-close-2026-12-22-AMD',ticker:'AMD',change_pct:9.9}]),now);
+  const down={...row,feature_only:true,change_pct:-5,lines};
+  const up={...row,id:'us-popular-close-2026-12-22-ANT',ticker:'ANT',stock_name:'앤트로픽',feature_only:true,change_pct:5,lines};
+  const result=await readUsPopularClose(env([down,up,{...up,id:'us-popular-close-2026-12-22-AMD',ticker:'AMD',change_pct:4.999},{...down,id:'us-popular-close-2026-12-22-NVDA',ticker:'NVDA',change_pct:-4.999},{...down,id:'us-popular-close-2026-12-22-AAPL',ticker:'AAPL',sources:[]}]),now);
   assert.equal(result.length,2);assert.equal(result[0].category,'왜 떨어졌어?');assert.equal(result[1].category,'왜 올랐어?');assert.equal(result[0].body,lines.join('\n\n'));
   assert.equal((await readUsPopularClose(env([{...row,lines}]),now)).length,0,'legacy still requires two sentences');
 });
