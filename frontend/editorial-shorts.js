@@ -120,15 +120,31 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   font(px,800);lines=fit();
   const lineHeight=px*1.12,total=headingPx*1.15+gap+lines.length*lineHeight;
   const top=align==='center'?y+Math.max(0,(h-total)/2):y;
-  const phase=heading==='테마'?.5:0;
-  const shiftY=sway(3200,phase)*(portrait?18:14)*scale;
-  const shiftX=sway(4200,phase)*(portrait?6:9)*scale;
+  // Match gnwOnAirTagFloat in the existing PC broadcast: 6.4 seconds,
+  // ease-in-out, from (-4, 3) to (4, -5) and back. No larger/faster bobbing.
+  function tagShift(delay){
+   if(animationTime===null)return {x:0,y:0};
+   const progress=((animationTime+delay)%6400)/3200;
+   const time=progress<=1?progress:2-progress;
+   // CSS ease-in-out = cubic-bezier(.42,0,.58,1).
+   let low=0,high=1;
+   for(let i=0;i<14;i++){
+    const u=(low+high)/2,v=1-u;
+    const bx=3*v*v*u*.42+3*v*u*u*.58+u*u*u;
+    if(bx<time)low=u;else high=u;
+   }
+   const u=(low+high)/2,eased=3*(1-u)*u*u+u*u*u;
+   return {x:(-4+8*eased)*scale,y:(3-8*eased)*scale};
+  }
+  const sideDelay=heading==='테마'?1600:0;
+  const headingShift=tagShift(sideDelay);
   ctx.textAlign=align;ctx.textBaseline='middle';
-  font(headingPx,800);ctx.fillStyle=fill;ctx.fillText(heading,x+(portrait?0:shiftX),top+headingPx/2+(portrait?0:shiftY),w);
+  font(headingPx,800);ctx.fillStyle=fill;ctx.fillText(heading,x+(portrait?0:headingShift.x),top+headingPx/2+(portrait?0:headingShift.y),w);
   font(px,800);
-  // Keep all wrapped lines in a tag together and retain the existing spacing.
-  lines.forEach(({line},i)=>{
-   ctx.fillText(line,x+shiftX,top+headingPx*1.15+gap+(i+.5)*lineHeight+shiftY,w);
+  // Keep all wrapped lines of each individual tag moving together.
+  lines.forEach(({line,index},i)=>{
+   const shift=tagShift(index%2===0?3200:sideDelay);
+   ctx.fillText(line,x+shift.x,top+headingPx*1.15+gap+(i+.5)*lineHeight+shift.y,w);
   });
  }
  function mascot(x,y,w,h){
