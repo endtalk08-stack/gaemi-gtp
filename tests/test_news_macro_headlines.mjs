@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { cleanItems as cleanHeadlines, onRequestGet as getHeadlines } from '../functions/news/headlines.js';
 import { onRequestGet as getMacroNews } from '../functions/news/macro/us.js';
+import { readUsSectorWhyUp } from '../functions/_lib/us-sector-why-up.js';
 
 const now = Date.now();
 const url = 'https://www.financialjuice.com/News/1';
@@ -662,4 +663,25 @@ test('own analyst and earnings news take sector and themes from the per-ticker t
   assert.deepEqual(Array.from(shaped.related_sectors), ['반도체']);
   assert.deepEqual(Array.from(shaped.related_themes), ['HBM', 'DRAM', 'NAND·플래시']);
   assert.equal(context.window.GaemiGTPUsMacroNews.shape({ ...byId('e'), related_sectors: ['반도체'] }).related_sectors, undefined);
+});
+
+test('confirmed US sector analysis reaches news as one exact sector, separate title and keyword',async t=>{
+ const fixed=Date.parse('2026-12-29T22:20:00Z');t.mock.method(Date,'now',()=>fixed);
+ const record={status:'confirmed',market:'us',session_date:'2026-12-29',sector_code:'CIBR',sector_name:'사이버보안',rank:1,change_pct:1.98,
+   title:'구글 코드 유출 공개에 보안업종 강세',keyword:'제미나이 코드 유출에 보안주 상승',
+   lines:['구글이 AI 모델 코드 유출 사실을 밝혔다.','보안 수요 기대감에 업종이 상승했다.'],published_at:'2026-12-29T22:10:00Z',
+   sources:[{title:'공식 발표',url:'https://blog.google/test'},{title:'시장 기사',url:'https://www.benzinga.com/test'}]};
+ const payload={ok:true,version:1,publication_enabled:true,items:[record,record,{...record,sector_code:'SOXX'},{...record,keyword:'단순 키워드'},{...record,session_date:'2026-12-28'}]};
+ const env={DATA_R2:{get:async key=>key==='news/stocks/us/SECTOR_WHY_UP.json'?{size:1000,json:async()=>payload}:key==='news/stocks/us/MACROFEED.json'?{json:async()=>({ok:true,items:[]})}:null}};
+ const direct=await readUsSectorWhyUp(env,fixed);assert.equal(direct.length,1);
+ const data=await (await getMacroNews({env})).json();
+ const item=data.items.find(x=>x.article_format==='us_sector_why_up');assert.ok(item);
+ assert.equal(item.main_category,'업종');assert.equal(item.category,'왜 올랐어?');assert.equal(item.keyword,record.keyword);
+ assert.equal(item.title,record.title);assert.deepEqual(item.industries,['사이버보안']);assert.deepEqual(item.tickers,[]);
+ assert.equal(item.session_date,record.session_date);assert.deepEqual(item.source_articles,record.sources);
+ const window={};runInNewContext(readFileSync(new URL('../frontend/widgets/news/us-macro-news.js',import.meta.url),'utf8'),{window});
+ const shaped=window.GaemiGTPUsMacroNews.shape(item);
+ assert.equal(shaped.main_category,'업종');assert.equal(shaped.sector_code,'CIBR');assert.equal(shaped.session_date,record.session_date);
+ assert.equal(shaped.body,record.lines.join('\n\n'));assert.equal(shaped.keyword,record.keyword);
+ assert.equal((await readUsSectorWhyUp({DATA_R2:{get:async()=>({json:async()=>({...payload,publication_enabled:false})})}},fixed)).length,0);
 });
