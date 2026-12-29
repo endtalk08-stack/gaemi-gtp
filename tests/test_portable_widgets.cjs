@@ -3383,6 +3383,28 @@ test('recording rank snapshot renders the same PC widget DOM without mounting or
  assert.equal(requests,0);assert.equal(timers,0);dom.window.close();
 });
 
+test('recording background keeps original header and uses staggered original roll transitions',()=>{
+ const src=readFileSync('frontend/editorial-shorts.js','utf8');
+ const api=Function(src.slice(src.indexOf('function bgFrameState('),src.indexOf('function renderCanvas('))+';return {bgFrameState,drawWidgetBackground};')();
+ const a={width:100,height:200,id:'a'},b={width:100,height:200,id:'b'},base={width:100,height:200,id:'clean'};
+ const motion={periodMs:10000,switchOffsetMs:780,out:{durationMs:550,delayStepMs:35,translateYPercent:-115,easing:'cubic-bezier(.4,0,.7,.3)'},in:{durationMs:850,delayStepMs:115,translateYPercent:115,easing:'cubic-bezier(.2,.8,.2,1)'}};
+ const geo={width:100,height:200,header:{x:0,y:0,width:100,height:20},body:{x:0,y:20,width:100,height:180},nodes:[{x:0,y:50,width:100,height:30},{x:0,y:100,width:100,height:30}],motion};
+ const frame=img=>({taxonomy:img,news:img,geometry:{taxonomy:geo,news:geo},base:{taxonomy:base,news:base}});
+ const bg={kind:'sector',frames:[frame(a),frame(b)]};
+ let draws=[];const ctx={save(){},restore(){},beginPath(){},rect(){},clip(){},drawImage(...args){draws.push({args,alpha:this.globalAlpha});}};
+ api.drawWidgetBackground(ctx,bg,100,200,9000);
+ assert.equal(draws.length,1);assert.equal(draws[0].args[0],a);
+ draws=[];api.drawWidgetBackground(ctx,bg,100,200,10200);
+ assert.equal(draws[0].args[0],base);assert.equal(draws[1].args[0],a);
+ assert.ok(draws[1].args[6]<56);assert.ok(draws[2].args[6]<106);assert.ok(56-draws[1].args[6]>106-draws[2].args[6],'original staggered exit');
+ draws=[];api.drawWidgetBackground(ctx,bg,100,200,11000);
+ assert.equal(draws[0].args[0],base);assert.equal(draws[1].args[0],b);assert.ok(draws[1].args[6]>56);
+ draws=[];api.drawWidgetBackground(ctx,bg,100,200,12500);
+ assert.equal(draws.length,1);assert.equal(draws[0].args[0],b);
+ draws=[];api.drawWidgetBackground(ctx,{...bg,folded:true},100,200,12500);
+ assert.equal(draws[0].args[4],20,'folding draws only measured original header');
+});
+
 test('recording news-topic snapshot reuses original center card, ranker and three-category question without polling',()=>{
  const dom=new JSDOM('<html data-workspace-kind="editorial" data-recording-snapshot><body><div id="centralWidgetDockBody"></div></body></html>',{url:'https://example.test/editorial',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,d=w.document;let requests=0,timers=0;
