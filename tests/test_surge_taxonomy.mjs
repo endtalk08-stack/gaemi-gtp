@@ -32,3 +32,21 @@ test('US surge export carries only the existing registered ticker taxonomy',asyn
   const [b]=await readUsPopularSurges(env({...us,id:'us-popular-surge-2026-12-22-UNKNOWN-10',ticker:'UNKNOWN'}),Date.parse('2026-12-23T05:42:15+09:00'));
   assert.equal(b.related_themes,undefined);
 });
+
+test('US registered CRML taxonomy is displayed on the existing surge article, static and missing entries unchanged',async()=>{
+  const actual={"id":"us-popular-surge-2026-12-29-CRML-10","session_date":"2026-12-29","stock_name":"크리티컬 메탈스","ticker":"CRML","kind":"stock","stage":"10","change_pct":17.09,"lines":["크리티컬 메탈스가 17% 이상 급등했다.","그린란드 희토류와 오스트리아 리튬 프로젝트를 개발하는 광물 탐사·개발 기업."],"keyword":"17% 이상 급등","format_version":1,"published_at":"2026-12-29T23:32:56+09:00","rank_as_of":"2026-12-29T23:32:00+09:00"};
+  const profile={name_ko:'크리티컬 메탈스',source_url:'https://www.sec.gov/Archives/edgar/data/1951089/000121390026103607/R7.htm',taxonomy_version:STOCK_TAXONOMY_VERSION,sector_id:'metals',sector_label:'철강·금속·광물',theme_ids:['rare_earth','lithium','critical_minerals'],theme_labels:['희토류','리튬','핵심광물']};
+  const at=Date.parse('2026-12-30T01:57:00+09:00');
+  const env=(profiles,row=actual)=>({US_POPULAR_SURGE_PUBLIC_ENABLED:'true',DATA_R2:{get:async key=>key.endsWith('POPULARSURGE.json')?{size:1024,json:async()=>({ok:true,items:[row]})}:profiles==null?null:{size:1024,json:async()=>({version:1,items:profiles})}}});
+  const [a]=await readUsPopularSurges(env({CRML:profile}),at);
+  assert.deepEqual(a.related_sector_ids,['metals']);
+  assert.deepEqual(a.related_themes,['희토류','리튬','핵심광물']);
+  assert.deepEqual(a.related_theme_ids,['rare_earth','lithium','critical_minerals']);
+  assert.equal(a.title,'크리티컬 메탈스 17% 이상 급등');
+  assert.equal(a.body,actual.lines.join('\n\n'));
+  assert.equal(a.keyword,'크리티컬 메탈스 17% 이상 급등');
+  const [b]=await readUsPopularSurges(env(null),at);
+  assert.equal(b.related_sectors,undefined);assert.equal(b.title,a.title);
+  const [c]=await readUsPopularSurges(env({CRML:{...profile,sector_label:'잘못된 섹터'}}),at);
+  assert.equal(c.related_sectors,undefined);
+});
