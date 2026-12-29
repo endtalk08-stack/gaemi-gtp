@@ -63,6 +63,28 @@ class FeatureLongTest(unittest.TestCase):
         self.assertIn(kr.FEATURE_TITLE_PROMPT,prompts[4])
         self.assertTrue(all(payload["model"]==kr.MODEL for payload in calls))
 
+    def test_us_feature_five_percent_isolated_from_domestic(self):
+        self.assertTrue(all(us.feature_move(rate) for rate in (-10, -5.01, -5, 5, 5.01, 10)))
+        self.assertFalse(any(us.feature_move(rate) for rate in (-4.999, 0, 4.999, None, True, "5", float("nan"), float("inf"))))
+        self.assertTrue(kr.feature_move(10))
+        self.assertTrue(kr.feature_move(-10))
+        self.assertFalse(kr.feature_move(5))
+        self.assertFalse(kr.feature_move(-5))
+        row={"ticker":"ANT","name":"앤트로픽","status":"raw_response","called_at":"2026-12-24T06:02:00+09:00",
+             "reply":{"kind":"news","title":"앤트로픽 공급 계약 체결","headline_keyword":"신규 공급 계약 체결","lines":["첫 문장.","둘째 문장.","셋째 문장."]},
+             "selected_sources":[{"url":"https://example.com/source"}]}
+        at=datetime.now(timezone.utc)
+        for rate in (5,-5):
+            item=project(dict(row,change_pct=rate),"2026-12-23",at)
+            self.assertTrue(item["feature_only"])
+            self.assertEqual(item["change_pct"],rate)
+            self.assertEqual(item["title"],row["reply"]["title"])
+            self.assertEqual(item["keyword"],row["reply"]["headline_keyword"])
+            self.assertEqual(item["lines"],row["reply"]["lines"])
+            self.assertEqual(item["sources"],row["selected_sources"])
+        self.assertIsNone(project(dict(row,change_pct=5,selected_sources=[]),"2026-12-23",at))
+        self.assertIsNone(project(dict(row,change_pct=4.999),"2026-12-23",at))
+
     def test_us_projection_observed_direction(self):
         r={"ticker":"ANT","name":"앤트로픽","change_pct":-12,"status":"raw_response","called_at":"2026-12-24T06:02:00+09:00","reply":{"kind":"news","headline_keyword":"하락 원인","lines":["첫 문장.","둘째 문장.","셋째 문장."]},"selected_sources":[{"url":"https://example.com/source"}]}
         item=project(r,"2026-12-23",datetime.now(timezone.utc))
