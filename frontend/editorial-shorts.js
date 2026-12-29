@@ -115,7 +115,9 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   if(!values?.length)return;
   const headingPx=43*scale,gap=5*scale;
   let px=size*scale,lines=[];
-  const fit=()=>values.flatMap((value,index)=>wrap(value,w).map(line=>({line,index})));
+  // Portrait: each sector/theme is one row at the shared title size.
+  // Long names clip at the side boundary instead of wrapping or shrinking.
+  const fit=()=>portrait?values.map((value,index)=>({line:String(value),index})):values.flatMap((value,index)=>wrap(value,w).map(line=>({line,index})));
   while(!portrait&&px>14*scale){font(px,800);lines=fit();if(headingPx*1.15+gap+lines.length*px*1.12<=h)break;px-=2*scale;}
   font(px,800);lines=fit();
   const lineHeight=px*1.12,total=headingPx*1.15+gap+lines.length*lineHeight;
@@ -142,10 +144,17 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   font(headingPx,800);ctx.fillStyle=fill;ctx.fillText(heading,x+(portrait?0:headingShift.x),top+headingPx/2+(portrait?0:headingShift.y),w);
   font(px,800);
   // Keep all wrapped lines of each individual tag moving together.
+  const clipSide=portrait&&typeof ctx.clip==='function';
+  if(clipSide){
+   ctx.save();ctx.beginPath();ctx.rect(align==='right'?x-w:x,y,w,h);ctx.clip();
+  }
   lines.forEach(({line,index},i)=>{
    const shift=tagShift(index%2===0?3200:sideDelay);
-   ctx.fillText(line,x+shift.x,top+headingPx*1.15+gap+(i+.5)*lineHeight+shift.y,w);
+   const yy=top+headingPx*1.15+gap+(i+.5)*lineHeight+shift.y;
+   if(portrait)ctx.fillText(line,x+shift.x,yy);
+   else ctx.fillText(line,x+shift.x,yy,w);
   });
+  if(clipSide)ctx.restore();
  }
  function mascot(x,y,w,h){
   const img=model.images?.[mouth]||model.images?.closed;
