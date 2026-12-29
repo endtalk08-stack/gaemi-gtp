@@ -2628,3 +2628,21 @@ test('broadcast move badge uses saved market direction and stock classification 
   await new Promise(r=>setTimeout(r,30));
   assert.equal(doc.querySelector('[data-gnw-onair-caption]').classList.contains('is-visible'),false);
 });
+
+test('sector why-up selection plays the same dedicated article, not individual stock analysis or ordinary ETF news',async t=>{
+ const {w,root}=await widget(t);
+ const loader=w.GaemiGTPUsMacroNews,now=new Date().toISOString();
+ const sector=loader.shape({id:'macro:verified-sector',source:'개미지티피',provider:'개미 FM',main_category:'업종',category:'왜 올랐어?',article_format:'us_sector_why_up',market:'us',session_date:'2026-12-29',sector_code:'CIBR',sector_name:'사이버보안',industries:['사이버보안'],related_sectors:['사이버보안'],title:'제미나이 코드 유출에 사이버보안 주가 강세',body:'구글이 코드 유출을 밝혔다.\n\n보안 수요 기대에 업종이 상승했다.',summary:'구글이 코드 유출을 밝혔다.\n\n보안 수요 기대에 업종이 상승했다.',keyword:'제미나이 코드 유출에 보안주 상승',issues:['제미나이 코드 유출에 보안주 상승'],tickers:[],published_at:now});
+ const ordinary=loader.shape({id:'macro:etf',source:'개미지티피',category:'ETF',title:'일반 ETF',keyword:'ETF 일반 뉴스',related_sectors:['사이버보안'],summary:'일반 뉴스',published_at:now});
+ const stock=loader.shape({id:'macro:stock',source:'개미지티피',category:'왜 올랐어?',article_format:'us_popular_close',stock_name:'포티넷',title:'포티넷 종목 뉴스',keyword:'개별 종목 상승 이유',tickers:['FTNT'],body:'종목 뉴스',summary:'종목 뉴스',published_at:now});
+ loader.newsItems=()=>[sector,ordinary,stock];
+ w.GaemiGTPNewsWidget.setItems([]);
+ const shown=id=>Boolean(root.querySelector('[data-gnw-open="'+id+'"]'));
+ root.querySelector('[data-gnw-cat="업종"]').click();
+ assert.ok(shown(sector.id));assert.ok(shown(ordinary.id));assert.ok(!shown(stock.id));
+ root.querySelector('[data-gnw-sub="왜 올랐어?"]').click();
+ assert.ok(shown(sector.id));assert.ok(!shown(ordinary.id));assert.ok(!shown(stock.id));
+ assert.equal(w.GaemiGTPNewsWidget.captionOf(sector),'제미나이 코드 유출에 보안주 상승');
+ root.querySelector('[data-gnw-cat="종목"]').click();
+ assert.ok(!shown(sector.id));assert.ok(shown(stock.id));
+});
