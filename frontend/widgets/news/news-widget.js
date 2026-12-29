@@ -1136,7 +1136,9 @@
         const tag = document.createElement('span');
         tag.setAttribute('data-gnw-onair-tag', kind);
         tag.textContent = label;
-        tag.style.setProperty('--gnw-tag-units', String(Math.max(2.5, Array.from(label).reduce((sum,ch)=>sum+(/[A-Za-z0-9]/.test(ch)?.65:/[·\s-]/.test(ch)?.45:1),0))));
+        const units = Math.max(2.5, Array.from(label).reduce((sum,ch)=>sum+(/[A-Za-z0-9]/.test(ch)?.65:/[·\s-]/.test(ch)?.45:1),0));
+        tag.style.setProperty('--gnw-tag-units', String(units));
+        tag.style.setProperty('--gnw-tag-lines', units > 4.8 ? '2' : '1');
         side.appendChild(tag);
       }
     }
