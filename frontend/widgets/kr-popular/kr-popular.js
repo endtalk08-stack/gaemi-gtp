@@ -32,29 +32,50 @@
   const missing = value => typeof value !== 'number' || !Number.isFinite(value);
   const visible = node => Boolean(node?.isConnected && node.getClientRects().length && !document.hidden);
   const exactName = value => String(value || '').normalize('NFKC').replace(/\s+/g,'').trim();
+  // Preserve the original approved domestic source and shared US news loader.
+  // Two distinct actual recent keywords; never synthesize a second article.
+  function uniqueNews(values){
+    const seen=new Set();
+    return values.map(v=>String(v||'').trim()).filter(v=>{
+      const key=v.replace(/[^0-9A-Za-z가-힣]/g,'').toLowerCase();
+      if(!key||seen.has(key))return false;seen.add(key);return true;
+    }).slice(0,2);
+  }
   function approvalKeywords(selected=market) {
     const found = new Map();
     if (preview || selected !== 'kr') return found;
-    const rows = window.GaemiGTPUsMacroNews?.rows?.() || [];
+    const now=Date.now(),rows=(window.GaemiGTPUsMacroNews?.rows?.() || []).slice()
+      .sort((a,b)=>Date.parse(b.published_at)-Date.parse(a.published_at));
     for (const row of rows) {
+      const at=Date.parse(row?.published_at);
       if (row?.article_format !== 'kr_popular_published_summary' || !row.stock_name ||
-          !Number.isFinite(Date.parse(row.published_at)) || Date.now() - Date.parse(row.published_at) >= 86400000) continue;
-      const id = exactName(row.stock_name);
-      if (!found.has(id) && typeof row.keyword === 'string' && row.keyword.trim()) found.set(id,row.keyword.trim());
+          !Number.isFinite(at) || at>now || now-at>=86400000) continue;
+      const id=exactName(row.stock_name);
+      if(typeof row.keyword==='string'&&row.keyword.trim())found.set(id,uniqueNews([...(found.get(id)||[]),row.keyword]));
     }
     return found;
   }
-  function usKeyword(symbol) {
-    return window.GaemiGTPUsNewsAi?.keywordsFor?.(symbol)?.[0] || '';
+  function usKeywords(symbol) {
+    const loader=window.GaemiGTPUsNewsAi;
+    const entries=loader?.keywordEntriesFor?.(symbol);
+    return uniqueNews(Array.isArray(entries)?entries.map(e=>e.tag):(loader?.keywordsFor?.(symbol)||[]));
   }
-  // The news and taxonomy share the same second grid row. No quote or news request.
-  function updateDetail(parts,phase=detailPhase) {
-    const {issue,taxonomy}=parts;
-    const hasTags=Boolean(taxonomy?.textContent);
-    const hasNews=Boolean(issue.textContent);
-    const showTags=hasTags && (!hasNews || phase==='taxonomy');
-    if(taxonomy) taxonomy.hidden=!showTags;
-    issue.hidden=!hasNews || showTags;
+  // News is now always visible. Use the spare line for classification only
+  // when fewer than two articles exist, rather than hiding news during a roll.
+  function updateDetail(parts) {
+    const {issue,issue2,taxonomy}=parts;
+    const hasNews=Boolean(issue.textContent),hasSecond=Boolean(issue2?.textContent),hasTags=Boolean(taxonomy?.textContent);
+    issue.hidden=!hasNews;
+    if(issue2)issue2.hidden=!hasSecond;
+    if(taxonomy){
+      taxonomy.hidden=!hasTags||hasSecond;
+      taxonomy.classList.toggle('kr-popular__taxonomy-second',hasNews);
+    }
+  }
+  function setNews(parts,values){
+    const items=uniqueNews(values);
+    setText(parts.issue,items[0]||'');parts.issue.title=parts.issue.textContent;parts.issue.hidden=!parts.issue.textContent;
+    if(parts.issue2){setText(parts.issue2,items[1]||'');parts.issue2.title=parts.issue2.textContent;parts.issue2.hidden=!parts.issue2.textContent;}
   }
   function updateVisibleDetails() {
     if(!active || !grouped(active))return;
@@ -63,37 +84,16 @@
       if(parts)updateDetail(parts);
     }
   }
-  function stopDetailCycle(){
-    clearTimeout(detailTimer);detailTimer=0;detailPhase='taxonomy';
-  }
-  function startDetailCycle(){
-    stopDetailCycle();updateVisibleDetails();
-    const tick=()=>{
-      if(folded||!visible(active)||!grouped(active)){stopDetailCycle();return;}
-      detailPhase=detailPhase==='taxonomy'?'news':'taxonomy';
-      updateVisibleDetails();
-      detailTimer=setTimeout(tick,detailPhase==='taxonomy'?4000:6000);
-    };
-    detailTimer=setTimeout(tick,4000);
-  }
+  function stopDetailCycle(){clearTimeout(detailTimer);detailTimer=0;detailPhase='taxonomy';}
+  function startDetailCycle(){stopDetailCycle();updateVisibleDetails();}
   function refreshVisibleKeywords() {
     if (!active?.isConnected || preview) return;
-    if (market === 'us') {
-      active.querySelectorAll('[data-us-popular-keyword-symbol]').forEach(issue => {
-        setText(issue,usKeyword(issue.dataset.usPopularKeywordSymbol));
-        issue.title = issue.textContent;
-        issue.hidden = !issue.textContent;
-      });
-      updateVisibleDetails();
-      return;
+    const approved=approvalKeywords();
+    for(const row of active.querySelectorAll('#krPopularRows > li')){
+      const parts=rowParts.get(row);if(!parts)continue;
+      setNews(parts,market==='us'?usKeywords(parts.issue.dataset.usPopularKeywordSymbol):(approved.get(parts.issue.dataset.krPopularKeywordStock)||[]));
+      if(grouped(active))updateDetail(parts);
     }
-    const keywords = approvalKeywords();
-    active.querySelectorAll('[data-kr-popular-keyword-stock]').forEach(issue => {
-      setText(issue,keywords.get(issue.dataset.krPopularKeywordStock) || '');
-      issue.title = issue.textContent;
-      issue.hidden = !issue.textContent;
-    });
-    updateVisibleDetails();
   }
   function paint(data, error, animateUpdates = true, animatePage = false, snapshot = null) {
     const host=snapshot?.host || active, selected=snapshot?.market || market, collapsed=snapshot ? false : folded;
@@ -210,23 +210,22 @@
           parts.taxonomySector=label('kr-popular__taxonomy-sector','');
           parts.taxonomyThemes=label('kr-popular__taxonomy-themes','');
           parts.taxonomy.append(parts.taxonomySector,parts.taxonomyThemes);
-          headline.replaceChildren(parts.leftGroup,parts.rightGroup,issue,parts.taxonomy);
+          parts.issue2=label('market-stock-issue kr-popular__issue kr-popular__issue-secondary','');
+          headline.replaceChildren(parts.leftGroup,parts.rightGroup,issue,parts.issue2,parts.taxonomy);
         }
       }else if(parts.nameGroup){
         row.insertBefore(rank,row.firstChild);
         headline.replaceChildren(name,...(parts.sector?[parts.sector]:[]),quote);
-        row.append(issue);parts.nameGroup=parts.leftGroup=parts.rightGroup=parts.taxonomy=parts.taxonomySector=parts.taxonomyThemes=null;
+        row.append(issue);parts.issue2=null;parts.nameGroup=parts.leftGroup=parts.rightGroup=parts.taxonomy=parts.taxonomySector=parts.taxonomyThemes=null;
       }
-      let issueText = preview && selected === 'kr' && item.rank === 1 ? '예시 · 반도체 설비 투자 확대와 차세대 메모리 생산 계획 발표, 주요 협력사 공급 일정과 신규 생산라인 가동 시점도 함께 공개' : (approved.get(exactName(item.name)) || '');
+      let issueTexts = preview && selected === 'kr' && item.rank === 1 ? ['예시 · 반도체 설비 투자 확대와 차세대 메모리 생산 계획 발표, 주요 협력사 공급 일정과 신규 생산라인 가동 시점도 함께 공개'] : (approved.get(exactName(item.name)) || []);
       if (!preview && selected === 'us') {
         issue.dataset.usPopularKeywordSymbol = item.symbol || '';
-        issueText = usKeyword(item.symbol);
+        issueTexts = usKeywords(item.symbol);
       } else {
         issue.dataset.krPopularKeywordStock = exactName(item.name);
       }
-      setText(issue,issueText);
-      issue.title = issueText;
-      issue.hidden = !issueText;
+      setNews(parts,issueTexts);
       if(isGrouped){
         const sector=typeof item.sector==='string'?item.sector.trim():'';
         const themes=Array.isArray(item.themes)?[...new Set(item.themes.filter(t=>typeof t==='string'&&t.trim()).map(t=>t.trim()))]:[];
