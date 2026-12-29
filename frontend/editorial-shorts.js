@@ -208,7 +208,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   }
   const captionY=H*.965-cap.height;
   const mascotHeight=H*.22,mascotY=model.keyword?captionY-mascotHeight-16*scale:H*.53;
-  const origin=mascotY/H-.19; // The entire foreground stays attached just above the fitted caption.
+  const origin=mascotY/H-.145; // The entire foreground stays attached just above the fitted caption.
   block(model.subject,W/2,H*origin+titleY,W*.94,H*.09,140,subjectColor,900);
   classification(W/2,H*(origin+.088),W*.94,H*.05,56);
   if(model.rate)block(model.rate,W/2,H*(origin+.135),W*.9,H*.043,72,movement);
