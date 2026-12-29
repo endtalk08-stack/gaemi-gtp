@@ -284,7 +284,7 @@ test('Both markets default to top ten from twenty and more exposes 11–20', asy
  more.click();assert.equal(rows().length,20);assert.equal(names()[19],'종목20');
 });
 
-test('broadcast detail slots prioritize two articles with taxonomy fallback, without extra requests',async t=>{
+test('broadcast detail slots retain taxonomy plus two articles without extra requests',async t=>{
  const dom=new JSDOM('<div data-kr-popular-target></div>',{url:'https://gaemigtp-main.pages.dev/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,root=w.document.querySelector('[data-kr-popular-target]');t.after(()=>w.close());
  w.GaemiGTPPageMode='broadcast';root.getClientRects=()=>[{}];
@@ -302,11 +302,13 @@ test('broadcast detail slots prioritize two articles with taxonomy fallback, wit
  const rows=[...root.querySelectorAll('#krPopularRows > li')];
  const tag=i=>rows[i].querySelector('.kr-popular__taxonomy'),issue=i=>rows[i].querySelector('.kr-popular__issue');
  assert.equal(rows.length,4);assert.equal(tag(0).querySelector('.kr-popular__taxonomy-sector').textContent,'반도체');assert.equal(tag(0).querySelector('.kr-popular__taxonomy-themes').textContent,'HBM · DRAM');
- assert.equal(tag(0).hidden,true);assert.equal(issue(0).hidden,false);assert.equal(issue(0).textContent,'HBM 공급 확대');assert.equal(rows[0].querySelector('.kr-popular__issue-secondary').textContent,'신규 반도체 투자');
+ assert.equal(tag(0).hidden,false);assert.equal(issue(0).hidden,false);assert.equal(issue(0).textContent,'HBM 공급 확대');assert.equal(rows[0].querySelector('.kr-popular__issue-secondary').textContent,'신규 반도체 투자');
  assert.equal(tag(1).hidden,false);assert.equal(issue(1).hidden,true);assert.equal(tag(2).hidden,true);assert.equal(issue(2).hidden,true);assert.equal(issue(3).hidden,false);
- assert.equal(delays.size,0);assert.equal(tag(0).hidden,true);assert.equal(issue(0).hidden,false);
+ assert.equal(delays.size,0);assert.equal(tag(0).hidden,false);assert.equal(issue(0).hidden,false);
  news=news.map(x=>x.stock_name==='삼성전자'?{...x,keyword:'새로운 뉴스'}:x);w.dispatchEvent(new w.Event('gaemi:news-data-changed'));assert.equal(issue(0).textContent,'새로운 뉴스');assert.equal(issue(0).hidden,false);
  assert.equal(tag(0).hidden,false);assert.equal(issue(0).hidden,false);assert.equal(requests,1);
  root.querySelector('[data-kr-popular-toggle]').click();assert.equal(delays.size,0);
  const css=readFileSync('frontend/widgets/kr-popular/kr-popular.css','utf8');assert.match(css,/\.kr-popular__taxonomy \{grid-row:2;grid-column:1\/-1\}/);
+ assert.match(css,/\.kr-popular__issue\{\s*display:block;[^}]*padding-inline-start:0;/s);
+ assert.ok(tag(0).compareDocumentPosition(issue(0))&w.Node.DOCUMENT_POSITION_FOLLOWING);
 });
