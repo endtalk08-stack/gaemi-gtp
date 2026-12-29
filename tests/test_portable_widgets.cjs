@@ -3176,7 +3176,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  const w=dom.window,d=w.document;let callback,report,starts=0,stops=0,tts=0,downloaded=[],trackStops=0,streams=[],connects=0,painted=[],fontSamples=[],lastDirect='';
  w.ResizeObserver=class{observe(){}};
  w.HTMLImageElement.prototype.decode=async()=>{};
- w.HTMLCanvasElement.prototype.getContext=function(){return {save(){},restore(){},createLinearGradient(){return {addColorStop(){}}},fillRect(){},fillText(t,x,y){painted.push(t);fontSamples.push({t,font:this.font,x,y});},drawImage(){},measureText(t){return {width:t.length*30};}}};
+ w.HTMLCanvasElement.prototype.getContext=function(){return {wordSpacing:'0px',save(){},restore(){},createLinearGradient(){return {addColorStop(){}}},fillRect(){},fillText(t,x,y){painted.push(t);fontSamples.push({t,font:this.font,x,y,wordSpacing:this.wordSpacing});},drawImage(){},measureText(t){return {width:t.length*30};}}};
  const v={kind:'video',stop(){trackStops++;}},a={kind:'audio',stop(){trackStops++;}};
  w.HTMLCanvasElement.prototype.captureStream=function(fps){assert.equal(fps,30);streams.push([this.width,this.height]);return {getVideoTracks:()=>[v]};};
  w.MediaStream=class{constructor(tracks){this.tracks=tracks;}getTracks(){return this.tracks;}};
@@ -3230,7 +3230,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(stops,1);assert.equal(trackStops,2);assert.equal(downloaded.length,1);assert.match(downloaded[0],/현우산업_1920x1080.*\.mp4$/);
  toggle.click();menu.querySelector('[data-esh-size-choice="1080"]').click();assert.equal(canvas.width,1080);assert.equal(canvas.height,1920);
  const portraitInitial=['현우산업','섹터','테마','공급망 진입 기대감'].map(sample);
- assert.ok(parseFloat(portraitInitial[3].font.split(' ')[1])>=130,'portrait lower keyword is PC-sized or larger');
+ assert.ok(parseFloat(portraitInitial[3].font.split(' ')[1])>=130,'portrait lower keyword is PC-sized or larger');assert.equal(portraitInitial[3].x,10.8);assert.ok(parseFloat(portraitInitial[3].wordSpacing)>0,'short keyword is justified to both edges');
  d.querySelector('[data-esh-play]').click();assert.equal(tts,2);report('speaking');now+=800;report('mouth','half');
  const portraitMoving=['현우산업','섹터','테마','공급망 진입 기대감'].map(sample);
  assert.ok(Math.abs(portraitMoving[0].y-portraitInitial[0].y)>5);
