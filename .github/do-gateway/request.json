@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"deploy","path":"ops/systemd/gaemigtp-us-reuters-weekend.service","target":"ops/systemd/gaemigtp-us-reuters-weekend.service"}
