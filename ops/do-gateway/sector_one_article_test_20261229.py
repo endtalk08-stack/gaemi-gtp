@@ -61,8 +61,9 @@ try:
         estimate=lambda:len(tok.encode(prompt+message()))+100
         estimate_type="o200k_base"
     except Exception:
-        estimate=lambda:len((prompt+message()).encode("utf-8"))+100
-        estimate_type="conservative_utf8_bytes"
+        # Conservative character estimate for mostly Korean input; cap below the existing request budget.
+        estimate=lambda:2*len(prompt+message())+100
+        estimate_type="conservative_double_character_count"
     while estimate()>6400:
         ar=max(context["articles"],key=lambda x:len(x["body"]))
         if len(ar["body"])<=100:raise RuntimeError("input_limit")
