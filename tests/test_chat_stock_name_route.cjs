@@ -681,7 +681,7 @@ test('FM NEWS continuous listening introduces a changed category only, without c
   w.eval(fs.readFileSync(path.join(__dirname,'..','frontend/js/news-play.js'),'utf8'));
   w.GaemiGTPNewsPlay.toggle();
   for(let i=0;i<entries.length;i++){callback('done');timers.shift()?.();}
-  assert.deepEqual(spoken,['속보입니다. 본문 0','본문 1','종목 뉴스입니다. 본문 2','시장 뉴스입니다. 본문 3','업종 뉴스입니다. 본문 4','테마 뉴스입니다. 본문 5','본문 6']);
+  assert.deepEqual(spoken,['속보입니다. 본문 0','본문 1','종목 뉴스입니다. 본문 2','시장 뉴스입니다. 본문 3','섹터 뉴스입니다. 본문 4','테마 뉴스입니다. 본문 5','본문 6']);
   assert.deepEqual(entries.map(e=>e.text),entries.map((_,i)=>'본문 '+i));
   w.GaemiGTPPageMode='broadcast';
   w.GaemiGTPNewsPlay.toggle();
@@ -803,7 +803,7 @@ test('literal sector and theme queries use the existing main-category filter, no
   w.eval(read('widgets/news/news-widget.js'));
   const base={source:'개미지티피',published_at:new Date().toISOString(),keyword:'소식'};
   let rows=[
-    {...base,id:'sector',category:'ETF',main_category:'업종',display_category:'ETF',title:'반도체 지수 움직임',display_body:'반도체 ETF가 상승했다.',related_sectors:['반도체'],sort_timestamp:4},
+    {...base,id:'sector',category:'ETF',main_category:'업종',display_category:'섹터',title:'반도체 지수 움직임',display_body:'반도체 ETF가 상승했다.',related_sectors:['반도체'],sort_timestamp:4},
     {...base,id:'theme',category:'테마',main_category:'테마',display_category:'테마',article_format:'us_theme_close',title:'비트코인 보유기업 강세',display_body:'관련 테마가 상승했다.',related_themes:['비트코인 보유기업'],sort_timestamp:3},
     {...base,id:'stock',category:'제품',main_category:'종목',display_category:'제품',title:'HBM 양산',display_body:'반도체 제품 양산.',tickers:['$000660'],related_sectors:['반도체'],related_themes:['HBM'],sort_timestamp:2},
     {...base,id:'market',category:'지수',main_category:'시장',display_category:'지수',title:'시장 상승',display_body:'시장 상승.',sort_timestamp:1}
@@ -814,6 +814,8 @@ test('literal sector and theme queries use the existing main-category filter, no
   const settle=()=>new Promise(resolve=>setTimeout(resolve,430));
   for(const term of ['섹터','섹터 분류','업종']){
     w.GaemiGTPApp.requestStock(term);await settle();assert.deepEqual(ids(),['sector'],term);
+    assert.equal(d.querySelector('[data-chat-news-article="sector"] .fm-news-category-major').textContent,'섹터');
+    assert.equal(d.querySelector('[data-chat-news-article="sector"] .fm-news-category-minor'),null);
   }
   w.GaemiGTPApp.requestStock('테마');await settle();assert.deepEqual(ids(),['theme']);
   w.GaemiGTPApp.requestStock('HBM');await settle();assert.deepEqual(ids(),['stock']);
