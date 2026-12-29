@@ -1184,7 +1184,8 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 .gswr-content {flex:1;min-height:0;display:flex;align-items:flex-start;justify-content:center;overflow:hidden;text-align:center;padding:12px 12px 24px;}
 .gswr-group {width:100%;max-width:100%;display:flex;flex-direction:column;align-items:center;gap:clamp(5px,.6vh,8px);animation:gswrEnter .65s cubic-bezier(.2,.75,.25,1) both}
 .gswr-strong {color:#6cc5a0;font-size:clamp(20px,6cqw,30px);font-weight:800;line-height:1.1;margin-bottom:0}
-.gswr-rank {color:#6cc5a0;font-size:clamp(72px,min(32cqw,15vh),150px);line-height:.95;letter-spacing:-.06em;font-weight:900;white-space:nowrap}
+.gswr-rank-line{display:flex;align-items:baseline;justify-content:center;gap:clamp(8px,2cqw,18px);max-width:100%;min-width:0;white-space:nowrap}
+.gswr-rank {color:#6cc5a0;font-size:clamp(56px,min(27cqw,12vh),120px);line-height:.95;letter-spacing:-.06em;font-weight:900;white-space:nowrap}
 .gswr-rank small {font-size:.42em;margin-left:3px;letter-spacing:-.04em}
 .gswr-label {color:var(--gtp-faint);font-size:clamp(20px,6cqw,32px);line-height:1;font-weight:500}
 .gswr-sector-line {display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;column-gap:10px;row-gap:2px;max-width:100%}
@@ -1207,6 +1208,16 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 @keyframes gswrEnter{from{opacity:0;transform:translateY(32px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.gswr-group,.gswr-stock,.gswr-stock:first-child .gswr-stock-name{animation:none!important}}
 
+/* Related news directly under the current sector; match Nasdaq typography. */
+.gswr-sector-news{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;width:100%;min-width:0;text-align:left;color:#bfc3cb;font-size:21px;font-weight:400;line-height:24px}
+.gswr-sector-news[hidden]{display:none!important}
+.gswr-sector-news-line{display:flex;align-items:baseline;gap:8px;min-width:0;min-height:24px}
+.gswr-sector-news-check{flex:none;font-weight:400;color:inherit}
+.gswr-sector-news-text{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}
+@media(max-width:767px){.gswr-sector-news{font-size:15px;line-height:18px}.gswr-sector-news-line{min-height:18px}}
+.gswr-sector-news:not([hidden]) + .gswr-stocks{margin-top:12px}
+.gswr-shared-roll .gswr-sector-news:not([hidden]) + .gswr-stocks{margin-top:clamp(10px,1.5vh,18px)}
+
 /* One existing news keyword line below each strong-sector constituent. */
 .gswr-stock-issue{display:block;flex:0 0 100%;min-width:0;max-width:100%;min-height:20px;line-height:20px;font-size:var(--gtp-quote-size,16px);font-weight:500;color:var(--gtp-muted);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gswr-stock-issue.is-empty{visibility:hidden}
@@ -1220,6 +1231,7 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
   --side-rate-font:var(--side-name-font)
 }
 .gswr-shared-roll .gswr-stock:first-child{--side-max-font:11.8cqw}
+@media(max-height:850px){.gswr-shared-roll .gswr-stock{--side-max-font:9.6cqw}.gswr-shared-roll .gswr-stock:first-child{--side-max-font:10.5cqw}}
 .gswr-shared-roll .gswr-sector-line{--side-max-font:12.8cqw;--rank-reserve:32px;flex-wrap:nowrap}
 .gswr-shared-roll .gswr-stock{display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:baseline;column-gap:8px;row-gap:1px}
 .gswr-shared-roll .gswr-stock-name-group{justify-content:flex-start}
