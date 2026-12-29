@@ -1082,15 +1082,9 @@
     host.appendChild(script);
   }
 
-  function render({ preserveWorkspace = false } = {}) {
-    const dock = root();
-    const bodyEl = body();
-    if (!dock || !bodyEl) return;
-    const staging = document.createElement('div');
-    const embeddedHost = embeddedIndustryMarketHost();
-    const renderIds = embeddedHost ? [...new Set([...activeIds, ...INDUSTRY_MARKET_IDS.filter(id => id === 'nasdaq-futures' || catalog()[id])])] : activeIds;
-    staging.innerHTML = renderIds.filter(id => !cards.has(id)).map(id => {
-      const meta = catalog()[id];
+  // This is the same complete card template for live widgets and recording.
+  // No mount, timers or data requests occur when callers request the markup.
+  function recordingWidgetCardMarkup(id) {
       if (id === 'rising-sector') {
         return `<article class="central-widget-card central-widget-card--rising-sector" data-central-widget-id="rising-sector" aria-label="상승 섹터 위젯">
           <div class="gsc-head gswr-head"><span class="gsc-head__title" data-widget-drag-handle="rising-sector" title="끌어서 이동">상승 섹터</span>
@@ -1100,12 +1094,38 @@
           <div id="gswrBody" class="gswr-content" data-gswr-content role="region" aria-label="상승 섹터 순위"><div class="gswr-empty">순위 불러오는 중…</div></div>
         </article>`;
       }
-      if (id === 'industry') {
-        return '<article class="central-widget-card central-widget-card--industry" data-central-widget-id="industry" aria-label="업종 위젯"><div data-industry-widget-target="center"></div></article>';
-      }
       if (id === 'kr-popular') {
         return '<article class="central-widget-card central-widget-card--kr-popular" data-central-widget-id="kr-popular" aria-label="개미인기종목 위젯"><div data-kr-popular-target class="gtv"><div class="gtv-head" data-widget-drag-handle="kr-popular"><span class="gtv-head__title">개미인기종목</span><button type="button" class="gtv-head__button" onclick="window.GaemiGTPWidgetDock.remove(&quot;kr-popular&quot;)" aria-label="개미인기종목 닫기">×</button></div><p role="status">위젯을 불러오는 중…</p></div></article>';
       }
+      if (id === 'schedule') {
+        return `<article class="central-widget-card central-widget-card--schedule" data-central-widget-id="schedule" aria-label="주요일정 위젯">
+          <div class="gsc-head">
+            <span class="gsc-head__title">주요일정</span>
+            <button type="button" class="gsc-head__button" data-schedule-toggle aria-expanded="true" aria-controls="scheduleWidgetBody" aria-label="주요일정 접기" title="주요일정 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+            <button type="button" class="gsc-head__button" data-schedule-close aria-label="주요일정 위젯 닫기" title="닫기">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+            </button>
+          </div>
+          <div id="scheduleWidgetBody" data-schedule-root></div>
+        </article>`;
+      }
+    return null;
+  }
+
+  function render({ preserveWorkspace = false } = {}) {
+    const dock = root();
+    const bodyEl = body();
+    if (!dock || !bodyEl) return;
+    const staging = document.createElement('div');
+    const embeddedHost = embeddedIndustryMarketHost();
+    const renderIds = embeddedHost ? [...new Set([...activeIds, ...INDUSTRY_MARKET_IDS.filter(id => id === 'nasdaq-futures' || catalog()[id])])] : activeIds;
+    staging.innerHTML = renderIds.filter(id => !cards.has(id)).map(id => {
+      const meta = catalog()[id];
+      if (id === 'rising-sector') return recordingWidgetCardMarkup(id);
+      if (id === 'industry') {
+        return '<article class="central-widget-card central-widget-card--industry" data-central-widget-id="industry" aria-label="업종 위젯"><div data-industry-widget-target="center"></div></article>';
+      }
+      if (id === 'kr-popular') return recordingWidgetCardMarkup(id);
       if (id === 'trading-value') {
         return '<article class="central-widget-card central-widget-card--trading-value" data-central-widget-id="trading-value" aria-label="거래대금 위젯"><div data-trading-value-target></div></article>';
       }
@@ -1133,18 +1153,7 @@
           <div id="gwlBody"><div class="gwl-list"></div><p class="gwl-empty">거래대금에서 ☆를 누르면 여기에 모여요</p></div>
         </article>`;
       }
-      if (id === 'schedule') {
-        return `<article class="central-widget-card central-widget-card--schedule" data-central-widget-id="schedule" aria-label="주요일정 위젯">
-          <div class="gsc-head">
-            <span class="gsc-head__title">주요일정</span>
-            <button type="button" class="gsc-head__button" data-schedule-toggle aria-expanded="true" aria-controls="scheduleWidgetBody" aria-label="주요일정 접기" title="주요일정 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
-            <button type="button" class="gsc-head__button" data-schedule-close aria-label="주요일정 위젯 닫기" title="닫기">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
-            </button>
-          </div>
-          <div id="scheduleWidgetBody" data-schedule-root></div>
-        </article>`;
-      }
+      if (id === 'schedule') return recordingWidgetCardMarkup(id);
       if (id === 'market-ticker-tape') {
         return `<article class="central-widget-card central-widget-card--market-ticker" data-central-widget-id="market-ticker-tape" aria-label="24시간 시장 티커 위젯">
           <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="market-ticker-tape" onclick="window.GaemiGTPWidgetDock.remove('market-ticker-tape')" aria-label="24시간 시장 티커 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
@@ -1722,6 +1731,7 @@
   document.addEventListener('DOMContentLoaded', () => { if (!onEditorialPage()) initialize(); });
   window.GaemiGTPWidgetDock = {
     initialize, add, remove, move: moveWidget, syncLeftTabs, setIndustryMarketStrip,
+    recordingWidgetCardMarkup,
     getActiveIds: () => [...activeIds],
     getPlacement: placementFor,
     setNewsHeadline, isActive: marketWidgetActive,

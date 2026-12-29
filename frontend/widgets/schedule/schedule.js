@@ -125,10 +125,18 @@
     return '<div class="gsc-tabs">' + [['today', '오늘'], ['week', '주별'], ['month', '월별']].map(([v, l]) =>
       '<button type="button" class="gsc-tab' + (state.period === v ? ' is-active' : '') + '" data-gsc-period="' + v + '">' + l + '</button>').join('') + '</div>';
   }
+  function renderHost(host) {
+    host.innerHTML = '<div class="gsc">' + controls() + '<div class="gsc-list">' + list() + '</div>' + (items.length ? more() : '') + '</div>';
+  }
   function render() {
-    document.querySelectorAll('[data-schedule-root]').forEach(host => {
-      host.innerHTML = '<div class="gsc">' + controls() + '<div class="gsc-list">' + list() + '</div>' + (items.length ? more() : '') + '</div>';
-    });
+    document.querySelectorAll('[data-schedule-root]').forEach(renderHost);
+  }
+  // Recording uses the very same weekly widget, with only the selected rows.
+  function renderSnapshot(host,next,startMs){
+    if(!host?.isConnected||!Array.isArray(next)||!Number.isFinite(startMs))return false;
+    const savedItems=items,savedState={...state};
+    try{items=next;state.period='week';state.day=dayOf(startMs);state.more=false;renderHost(host);return true;}
+    finally{items=savedItems;Object.assign(state,savedState);}
   }
   function setItems(next) { items = Array.isArray(next) ? next : []; render(); }
   document.addEventListener('click', event => {
@@ -160,9 +168,11 @@
       .finally(() => { loading = null; });
     return loading;
   }
-  setInterval(load, 30000);
-  window.addEventListener('gaemi:widget-change', load);
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { render(); load(); });
-  else { render(); load(); }
-  window.GaemiGTPSchedule = { setItems, render, load, setDay: ms => { state.day = ms == null ? null : dayOf(ms); render(); } };
+  if (!document.documentElement?.hasAttribute?.('data-recording-snapshot')) {
+    setInterval(load, 30000);
+    window.addEventListener('gaemi:widget-change', load);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { render(); load(); });
+    else { render(); load(); }
+  }
+  window.GaemiGTPSchedule = { setItems, render, load, renderSnapshot, setDay: ms => { state.day = ms == null ? null : dayOf(ms); render(); } };
 }());
