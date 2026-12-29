@@ -69,8 +69,8 @@ test('US sector and ETF display metadata use exact ticker, preserve original nam
  assert.equal(data.items[0].name,'원본 SOXL');assert.equal(data.items[0].display_name,'SOXL');assert.equal(data.items[0].sector,'반도체');
  assert.equal(data.items[1].sector,'반도체');assert.equal(data.items[5].sector,'한국주식');
  assert.equal(data.items[6].sector,'디지털자산·블록체인');assert.equal(data.items[7].sector,'기업·교육 서비스');
- assert.equal(data.items[8].sector,'반도체');assert.equal(data.items[11].sector,'AI·소프트웨어');
- assert.equal(data.items[19].sector,undefined);assert.equal(data.items[19].display_name,undefined);
+ assert.equal(data.items[8].sector,'반도체');assert.deepEqual(data.items[8].themes,['AI 가속기','팹리스']);assert.equal(data.items[11].sector,'AI·소프트웨어');
+ assert.equal(data.items[19].sector,undefined);assert.equal(data.items[19].display_name,undefined);assert.equal(data.items[19].themes,undefined);
 });
 
 test('current US popularity snapshot has verified sector labels for six new companies',async()=>{
@@ -99,7 +99,7 @@ test('current US popularity snapshot has verified sector labels for six new comp
 test('missing US sector reads newly researched profile and keeps source rank and actual quote',async()=>{
  const actual={...snapshot,items:items.map((r,i)=>i===0?{...r,symbol:'GPRO',name:'고프로'}:i===1?{...r,symbol:'EHGO',name:'이샬고 인터내셔널'}:i===3?{...r,symbol:'AAPL',name:'애플'}:r)};
  const profile={version:1,items:{
-   GPRO:{name_ko:'고프로',intro:'카메라를 개발하고 판매하는 기업이다.',source_url:'https://example.com/gpro',taxonomy_version:'0.1.0-review',sector_id:'electronics',sector_label:'전자부품·디스플레이'},
+   GPRO:{name_ko:'고프로',intro:'카메라를 개발하고 판매하는 기업이다.',source_url:'https://example.com/gpro',taxonomy_version:'0.1.0-review',sector_id:'electronics',sector_label:'전자부품·디스플레이',theme_ids:['camera'],theme_labels:['카메라']},
    EHGO:{name_ko:'이샬고 인터내셔널',intro:'사무기기 판매와 임대 서비스를 제공한다.',source_url:'https://example.com/ehgo',taxonomy_version:'0.1.0-review',sector_id:'business_services',sector_label:'기업·교육 서비스'},
    AAPL:{name_ko:'wrong',intro:'test',source_url:'https://example.com',taxonomy_version:'0.1.0-review',sector_id:'software',sector_label:'AI·소프트웨어'},
    TEST5:{name_ko:'bad',intro:'bad',source_url:'https://example.com',taxonomy_version:'0.1.0-review',sector_id:'electronics',sector_label:'잘못된 이름'}
@@ -107,7 +107,7 @@ test('missing US sector reads newly researched profile and keeps source rank and
  const calls=[];
  const env={DATA_R2:{get:async key=>{calls.push(key);return {size:3000,json:async()=>key.endsWith('us.json')?actual:profile};}}};
  const data=await(await serveUnitedStatesPopularity({request:req(),env},async()=>true,now)).json();
- assert.equal(data.items[0].sector,'전자부품·디스플레이');
+ assert.equal(data.items[0].sector,'전자부품·디스플레이');assert.deepEqual(data.items[0].themes,['카메라']);
  assert.equal(data.items[1].sector,'기업·교육 서비스');
  assert.equal(data.items[3].sector,'전자부품·디스플레이');
  assert.equal(data.items[4].sector,undefined);
