@@ -192,15 +192,15 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    ctx.fillStyle=shade;ctx.fillRect(0,H*.39,W,H*.61);
   }
   // Headline, category and the character remain one compact group like PC.
-  const origin=hasBackground ? .37 : .12;
+  const origin=.34; // Preserve the same compact PC-like foreground regardless of backdrop.
   block(model.subject,W/2,H*origin+titleY,W*.94,H*.09,124,subjectColor,900);
   classification(W/2,H*(origin+.088),W*.94,H*.05,56);
   if(model.rate)block(model.rate,W/2,H*(origin+.135),W*.9,H*.043,72,movement);
-  const mascotY=H*(origin+.19),mascotHeight=H*(hasBackground ? .19 : .34);
+  const mascotY=H*(origin+.19),mascotHeight=H*.22;
   mascot(W*.36,mascotY,W*.28,mascotHeight);
   const gap=96*scale,sideWidth=W*.47-gap;
-  tags(model.sectors,'섹터',W/2-gap,mascotY,sideWidth,mascotHeight,colors.sector,'right');
-  tags(model.themes,'테마',W/2+gap,mascotY,sideWidth,mascotHeight,colors.theme,'left');
+  tags(model.sectors,'섹터',W/2-gap,mascotY,sideWidth,H*.24,colors.sector,'right');
+  tags(model.themes,'테마',W/2+gap,mascotY,sideWidth,H*.24,colors.theme,'left');
   // Largest fixed keyword, with room for two or three lines rather than a tiny caption.
   block(model.keyword,W/2,H*.74,W*.94,H*.23,142,colors.keyword,900);
  }else{
