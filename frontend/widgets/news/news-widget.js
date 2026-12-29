@@ -1006,7 +1006,6 @@
 
   // Re-anchor the active broadcast overlay if the owner resizes the recording window.
   if (IS_BROADCAST_PAGE) window.addEventListener?.('resize', () => {
-    fitBroadcastHeadlineKeyword(document.querySelector('[data-gnw-onair-headline]:not([hidden])'));
     const element = document.querySelector('[data-gnw-onair-caption].is-visible');
     const keywordEl = element?.querySelector('[data-gnw-onair-keyword]');
     if (!keywordEl) return;
@@ -1064,15 +1063,6 @@
     }
     return {subject, main, sub, direction: movement === '왜 올랐을까?' ? 'up' : movement === '왜 하락했을까?' ? 'down' : ''};
   }
-  function fitBroadcastHeadlineKeyword(node) {
-    if (!node) return;
-    if (!window.matchMedia?.('(orientation:landscape)').matches) {
-      node.style.removeProperty('--gnw-onair-size');
-      return;
-    }
-    const keyword = node.querySelector('[data-gnw-onair-head-keyword]');
-    if (keyword?.textContent) fitCaptionKeyword(node, keyword);
-  }
   function showBroadcastHeadline(item) {
     if (!IS_BROADCAST_PAGE) return;
     const meta = broadcastHeadlineMetadata(item);
@@ -1082,25 +1072,14 @@
       node.className = 'gnw-onair-headline';
       node.setAttribute('data-gnw-onair-headline', '');
       node.setAttribute('aria-hidden', 'true');
-      node.innerHTML = '<div class="gnw-onair-subject" data-gnw-onair-subject></div><div class="gnw-onair-classification"><span data-gnw-onair-main></span><span data-gnw-onair-sub></span></div><div class="gnw-onair-head-keyword" data-gnw-onair-head-keyword></div>';
+      node.innerHTML = '<div class="gnw-onair-subject" data-gnw-onair-subject></div><div class="gnw-onair-classification"><span data-gnw-onair-main></span><span data-gnw-onair-sub></span></div>';
       document.body.appendChild(node);
     }
     node.querySelector('[data-gnw-onair-subject]').textContent = meta.subject || meta.main;
     node.querySelector('[data-gnw-onair-main]').textContent = meta.subject ? meta.main : '';
     node.querySelector('[data-gnw-onair-sub]').textContent = meta.sub;
-    // The old caption often repeats the subject. The consolidated stage has the
-    // subject immediately above it, so drop that duplicate prefix visually only.
-    let keyword = broadcastCaption(item);
-    if (meta.subject && keyword.toLowerCase() === meta.subject.toLowerCase()) keyword = '';
-    else if (meta.subject && keyword.toLowerCase().startsWith(meta.subject.toLowerCase())) {
-      const remainder = keyword.slice(meta.subject.length);
-      if (/^[\s,，·:：]/.test(remainder)) keyword = remainder.replace(/^[\s,，·:：]+/, '');
-    }
-    node.querySelector('[data-gnw-onair-head-keyword]').textContent = keyword;
-    node.style.setProperty('--gnw-keyword-units', String(Math.max(3,Array.from(keyword).reduce((sum,ch)=>sum+(/[A-Za-z0-9]/.test(ch)?.65:/[·\s-]/.test(ch)?.45:1),0))));
     node.dataset.direction = meta.direction;
     node.hidden = false;
-    fitBroadcastHeadlineKeyword(node);
   }
   function hideBroadcastHeadline() {
     const node = document.querySelector('[data-gnw-onair-headline]');
@@ -1118,6 +1097,7 @@
     // Use every saved sector/theme exactly as registered. No ranking or guessing.
     const sectors = taxonomyLabels(item, 'related_sectors');
     const themes = taxonomyLabels(item, 'related_themes');
+    if (!sectors.length && !themes.length) { hideBroadcastTaxonomy(); return; }
     let node = document.querySelector('[data-gnw-onair-taxonomy]');
     if (!node) {
       node = document.createElement('div');
@@ -1138,18 +1118,12 @@
       const columns = Math.max(1, Math.ceil(labels.length / 6));
       side.style.setProperty('--gnw-tag-columns', String(columns));
       side.style.setProperty('--gnw-tag-rows', String(Math.max(1, Math.ceil(labels.length / columns))));
-      const heading = document.createElement('span');
-      heading.className = 'gnw-onair-taxonomy-title';
-      heading.setAttribute('data-gnw-onair-side-title', kind);
-      heading.textContent = kind === 'sector' ? '섹터' : '테마';
-      side.replaceChildren(heading);
+      side.replaceChildren();
       for (const label of labels) {
         const tag = document.createElement('span');
         tag.setAttribute('data-gnw-onair-tag', kind);
         tag.textContent = label;
-        const units = Math.max(2.5, Array.from(label).reduce((sum,ch)=>sum+(/[A-Za-z0-9]/.test(ch)?.65:/[·\s-]/.test(ch)?.45:1),0));
-        tag.style.setProperty('--gnw-tag-units', String(units));
-        tag.style.setProperty('--gnw-tag-lines', units > 4.8 ? '2' : '1');
+        tag.style.setProperty('--gnw-tag-units', String(Math.max(3, Array.from(label).length)));
         side.appendChild(tag);
       }
     }
