@@ -13,6 +13,7 @@
   const mountSelector = '[data-kr-popular-target]';
   let generation = 0, active, timer, rollTimer, abort, last, mountVisible = false, mountGrouped = false;
   let groupIndex=0, groupPages=[], unsubscribeRoll=null;
+  let detailTimer=0, detailPhase='taxonomy';
   const GROUP_SIZE=4;
   const stockUnits=name=>String(Math.max(3,[...name].reduce((n,ch)=>n+(/[A-Za-z0-9]/.test(ch)?.65:1),0)));
   const grouped = node => window.GaemiGTPPageMode==='broadcast' && Boolean(node);
@@ -46,6 +47,35 @@
   function usKeyword(symbol) {
     return window.GaemiGTPUsNewsAi?.keywordsFor?.(symbol)?.[0] || '';
   }
+  // The news and taxonomy share the same second grid row. No quote or news request.
+  function updateDetail(parts) {
+    const {issue,taxonomy}=parts;
+    const hasTags=Boolean(taxonomy?.textContent);
+    const hasNews=Boolean(issue.textContent);
+    const showTags=hasTags && (!hasNews || detailPhase==='taxonomy');
+    if(taxonomy) taxonomy.hidden=!showTags;
+    issue.hidden=!hasNews || showTags;
+  }
+  function updateVisibleDetails() {
+    if(!active || !grouped(active))return;
+    for(const row of active.querySelectorAll('#krPopularRows > li')){
+      const parts=rowParts.get(row);
+      if(parts)updateDetail(parts);
+    }
+  }
+  function stopDetailCycle(){
+    clearTimeout(detailTimer);detailTimer=0;detailPhase='taxonomy';
+  }
+  function startDetailCycle(){
+    stopDetailCycle();updateVisibleDetails();
+    const tick=()=>{
+      if(folded||!visible(active)||!grouped(active)){stopDetailCycle();return;}
+      detailPhase=detailPhase==='taxonomy'?'news':'taxonomy';
+      updateVisibleDetails();
+      detailTimer=setTimeout(tick,detailPhase==='taxonomy'?4000:6000);
+    };
+    detailTimer=setTimeout(tick,4000);
+  }
   function refreshVisibleKeywords() {
     if (!active?.isConnected || preview) return;
     if (market === 'us') {
@@ -54,6 +84,7 @@
         issue.title = issue.textContent;
         issue.hidden = !issue.textContent;
       });
+      updateVisibleDetails();
       return;
     }
     const keywords = approvalKeywords();
@@ -62,6 +93,7 @@
       issue.title = issue.textContent;
       issue.hidden = !issue.textContent;
     });
+    updateVisibleDetails();
   }
   function paint(data, error, animateUpdates = true, animatePage = false) {
     if (!active?.isConnected) return;
@@ -171,12 +203,17 @@
           parts.rightGroup=document.createElement('span');parts.rightGroup.className='kr-popular__right-group';
           parts.nameGroup.append(rank,name);parts.leftGroup.append(parts.nameGroup);
           parts.rightGroup.append(quote);if(parts.sector)parts.nameGroup.append(parts.sector);
-          headline.replaceChildren(parts.leftGroup,parts.rightGroup,issue);
+          parts.taxonomy=document.createElement('span');
+          parts.taxonomy.className='kr-popular__taxonomy';
+          parts.taxonomySector=label('kr-popular__taxonomy-sector','');
+          parts.taxonomyThemes=label('kr-popular__taxonomy-themes','');
+          parts.taxonomy.append(parts.taxonomySector,parts.taxonomyThemes);
+          headline.replaceChildren(parts.leftGroup,parts.rightGroup,issue,parts.taxonomy);
         }
       }else if(parts.nameGroup){
         row.insertBefore(rank,row.firstChild);
         headline.replaceChildren(name,...(parts.sector?[parts.sector]:[]),quote);
-        row.append(issue);parts.nameGroup=parts.leftGroup=parts.rightGroup=null;
+        row.append(issue);parts.nameGroup=parts.leftGroup=parts.rightGroup=parts.taxonomy=parts.taxonomySector=parts.taxonomyThemes=null;
       }
       let issueText = preview && market === 'kr' && item.rank === 1 ? '예시 · 반도체 설비 투자 확대와 차세대 메모리 생산 계획 발표, 주요 협력사 공급 일정과 신규 생산라인 가동 시점도 함께 공개' : (approved.get(exactName(item.name)) || '');
       if (!preview && market === 'us') {
@@ -188,6 +225,16 @@
       setText(issue,issueText);
       issue.title = issueText;
       issue.hidden = !issueText;
+      if(isGrouped){
+        const sector=typeof item.sector==='string'?item.sector.trim():'';
+        const themes=Array.isArray(item.themes)?[...new Set(item.themes.filter(t=>typeof t==='string'&&t.trim()).map(t=>t.trim()))]:[];
+        setText(parts.taxonomySector,sector);
+        setText(parts.taxonomyThemes,themes.join(' · '));
+        parts.taxonomySector.hidden=!sector;
+        parts.taxonomyThemes.hidden=!themes.length;
+        parts.taxonomy.title=[sector,...themes].filter(Boolean).join(' · ');
+        updateDetail(parts);
+      }
       const displayedRank = item.rank;
       setText(rank,isGrouped?String(displayedRank):String(displayedRank).padStart(2,'0'));
       ordered.push(row);
@@ -206,6 +253,7 @@
       if(out.children[index] && typeof out.insertBefore==='function') out.insertBefore(row,out.children[index]);
       else out.append(row);
     }
+    if(isGrouped&&ordered.length&&!detailTimer&&!folded&&visible(active))startDetailCycle();
     if (animate && Number.isFinite(scrollTop)) out.scrollTop = scrollTop;
     if(isGrouped&&animatePage&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
       ordered.forEach((row,i)=>row.animate?.([{opacity:0,transform:'translateY(30px)'},{opacity:1,transform:'translateY(0)'}],{duration:650,delay:70*i,easing:'cubic-bezier(.2,.75,.25,1)'}));
@@ -302,7 +350,7 @@
     mountVisible = nextVisible;
     generation++;
     unsubscribeRoll?.();unsubscribeRoll=null;
-    clearInterval(timer);clearInterval(rollTimer);
+    clearInterval(timer);clearInterval(rollTimer);stopDetailCycle();
     timer = rollTimer = 0;
     abort?.abort();
     active = next;
@@ -359,7 +407,7 @@
       paint(last,false,false);
       const shared=window.GaemiGTPBroadcastSideRoll;
       const canRoll=()=>!folded&&visible(active)&&grouped(active)&&last&&groupPages.length>=2;
-      const advance=()=>{groupIndex=groupPages[(groupPages.indexOf(groupIndex)+1)%groupPages.length];};
+      const advance=()=>{stopDetailCycle();groupIndex=groupPages[(groupPages.indexOf(groupIndex)+1)%groupPages.length];};
       if(shared)unsubscribeRoll=shared.subscribe(phase=>{
         if(!canRoll())return;
         if(phase==='in'){advance();paint(last,false,false,false);}
