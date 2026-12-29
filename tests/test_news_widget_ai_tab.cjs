@@ -2643,6 +2643,19 @@ test('sector why-up selection plays the same dedicated article, not individual s
  root.querySelector('[data-gnw-sub="왜 올랐어?"]').click();
  assert.ok(shown(sector.id));assert.ok(!shown(ordinary.id));assert.ok(!shown(stock.id));
  assert.equal(w.GaemiGTPNewsWidget.captionOf(sector),'제미나이 코드 유출에 보안주 상승');
+ const calls=[],originalFetch=w.fetch;
+ w.fetch=async (url,options={})=>{
+   if(url==='http://127.0.0.1:7788/v1/health')return {ok:true,json:async()=>({status:'ok'})};
+   if(url==='http://127.0.0.1:7788/v1/tts'){calls.push(JSON.parse(options.body).text);return {ok:true,blob:async()=>new w.Blob(['RIFF'],{type:'audio/wav'})};}
+   return originalFetch(url,options);
+ };
+ w.URL.createObjectURL=()=> 'blob:sector-why-up';w.URL.revokeObjectURL=()=>{};
+ w.Audio=class{constructor(){this.listeners={};}addEventListener(name,fn){this.listeners[name]=fn;}play(){queueMicrotask(()=>this.listeners.ended?.());return Promise.resolve();}pause(){}};
+ root.querySelector('[data-gnw-settings-toggle]').click();
+ const mode=root.querySelector('[data-gnw-mode]');mode.value='repeat';mode.dispatchEvent(new w.Event('change',{bubbles:true}));
+ root.querySelector('[data-gnw-broadcast]').click();await new Promise(r=>setTimeout(r,150));root.querySelector('[data-gnw-broadcast]').click();
+ assert.ok(calls.some(text=>text.includes('업종 뉴스입니다')&&text.includes('보안 수요 기대에 업종이 상승했다')));
+ assert.ok(calls.every(text=>!text.includes('종목 뉴스입니다')&&!text.includes('일반 뉴스')));
  root.querySelector('[data-gnw-cat="종목"]').click();
  assert.ok(!shown(sector.id));assert.ok(shown(stock.id));
 });
