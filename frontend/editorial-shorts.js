@@ -101,7 +101,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
  function classification(x,y,w,h,size,sideGap=0){
   const main=String(model.main||''),sub=String(model.sub||'');
   const question=model.direction==='up'||model.direction==='down';
-  let px=size*scale,subPx=question?px*1.25:px;
+  let px=size*scale,subPx=portrait?60*scale:question?px*1.25:px;
   let gap=main&&sub?24*scale:0;
   const widths=()=>{font(px,800);const m=ctx.measureText(main).width;font(subPx,800);return [m,ctx.measureText(sub).width];};
   let [mw,sw]=widths();
@@ -116,8 +116,8 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   if(!values?.length)return;
   const headingPx=headingSize*scale,gap=(portrait?32:5)*scale;
   let px=size*scale,lines=[];
-  // Portrait: each sector/theme is one row at the shared title size.
-  // Long names clip at the side boundary instead of wrapping or shrinking.
+  // Portrait: keep the existing fixed row height and gap. Fit each whole
+  // label into its side column with the title size as the maximum.
   const fit=()=>portrait?values.map((value,index)=>({line:String(value),index})):values.flatMap((value,index)=>wrap(value,w).map(line=>({line,index})));
   while(!portrait&&px>14*scale){font(px,800);lines=fit();if(headingPx*1.15+gap+lines.length*px*1.12<=h)break;px-=2*scale;}
   font(px,800);lines=fit();
@@ -154,8 +154,17 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   lines.forEach(({line,index},i)=>{
    const shift=tagShift(index%2===0?3200:sideDelay);
    const yy=top+headingPx*1.15+gap+i*rowStep+.5*lineHeight+shift.y;
-   if(portrait)ctx.fillText(line,x+shift.x,yy);
-   else ctx.fillText(line,x+shift.x,yy,w);
+   if(portrait){
+    // Reserve the full horizontal floating range; even the longest name
+    // remains on one line at every phase without moving other rows.
+    const motionInset=8*scale,available=Math.max(1,w-motionInset*2);
+    font(px,800);
+    const width=ctx.measureText(line).width;
+    const fitted=width>available?px*available/width:px;
+    font(fitted,800);
+    const anchor=x+(align==='right'?-motionInset:motionInset);
+    ctx.fillText(line,anchor+shift.x,yy,available);
+   }else ctx.fillText(line,x+shift.x,yy,w);
   });
   if(clipSide)ctx.restore();
  }
