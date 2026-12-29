@@ -32,6 +32,7 @@
     e.dataset.label=name;if(split)e.dataset.split=split;
     color(e,rate);return e;
   }
+  function readyStocks(data){return Boolean(data?.fixed_quotes && Object.keys(data.fixed_quotes).some(k=>finite(data.fixed_quotes[k]?.change_pct)));}
   function ready(data){
     return Array.isArray(data?.weak_items) && data.weak_items.length===3 &&
       data.weak_items.every((r,i)=>r.rank===(data.sector_count===17?[17,16,15]:[44,43,42])[i] && typeof r.name==='string' && finite(r.change_pct) &&
@@ -59,7 +60,7 @@
       g.append(stocks);s.append(g);
     });return s;
   }
-  function groupRow(groups,quotes){
+  function groupRow(groups,quotes,stocksOnly=false){
     const row=el('div','krbd-group-row');
     row.style.gridTemplateColumns=groups.map(g=>'minmax(0,'+g[1]+'fr)').join(' ');
     for(const [name,,layout,stocks] of groups){
@@ -72,7 +73,8 @@
         t.style.setProperty('--krbd-float-delay',(-phase*.3)+'s');
         grid.append(t);
       }
-      g.append(h,grid);row.append(g);
+      if(stocksOnly){g.setAttribute('aria-label',name);g.append(grid);}else g.append(h,grid);
+      row.append(g);
     }return row;
   }
   const market=[['sox','반도체'],['nasdaq','나스닥 선물'],['kospi','코스피'],['kosdaq','코스닥'],['usdkrw','달러/원'],['btc-krw','비트코인'],['wti','유가'],['gold','금']];
@@ -184,7 +186,7 @@
     await pending;applyVisibleMarket(root);
   }
   function updateFixedQuotes(root,data){
-    if(!root?.isConnected || root.dataset.layout!=='broadcast-dashboard' || !ready(data))return false;
+    if(!root?.isConnected || root.dataset.layout!=='broadcast-dashboard' || !(root.classList.contains('krbd-stocks-only')?readyStocks(data):ready(data)))return false;
     // A temporarily stale response cannot clear a verified live quote.
     if(data.dashboard_stale)return true;
     let refit=false;
@@ -235,10 +237,18 @@
     },5000);
   }
   function stopSideRoll(){clearInterval(sideRollTimer);sideRollTimer=0;sideRollRoot=null;}
-  function paint(root,data){
+  function paint(root,data,stocksOnly=false){
     const before=new Map([...root.querySelectorAll('[data-rank-key]')].map(t=>[t.dataset.rankKey,t.getBoundingClientRect()]));
     root.dataset.layout='broadcast-dashboard';
+    root.classList.toggle('krbd-stocks-only',stocksOnly);
     const center=el('div','krbd-center'),top=el('div','krbd-markets');
+    if(stocksOnly){
+      stopSideRoll();
+      center.append(groupRow(groups.slice(0,5),data.fixed_quotes,true),groupRow(groups.slice(5),data.fixed_quotes,true));
+      root.replaceChildren(center);fit(root);
+      if(typeof ResizeObserver!=='undefined'){observer?.disconnect();observer=new ResizeObserver(()=>fit(root));observer.observe(root);}
+      return;
+    }
     for(const [id,name] of market){
       const b=data.benchmarks.find(x=>x.id===id),q=marketQuotes[id];
       const t=tile(name,b?.change_pct??q?.changePct,undefined,id,b?.price??q?.price??null);top.append(t);
@@ -255,5 +265,5 @@
     void readMarkets(root);
   }
   function stop(){stopSideRoll();observer?.disconnect();observer=null;}
-  window.GaemiGTPKrBroadcastDashboard={ready,paint,stop,groups,prefetch:readMarkets,updateFixedQuotes};
+  window.GaemiGTPKrBroadcastDashboard={ready,readyStocks,paint,stop,groups,prefetch:readMarkets,updateFixedQuotes};
 })();

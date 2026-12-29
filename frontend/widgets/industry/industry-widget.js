@@ -59,6 +59,9 @@
   // node and continues to own the existing height grip and layout.
   const SECTOR_MARKET_KEY = 'gaemiGTP_broadcast_sector_market_v1';
   const NEWS_TOPICS_VIEW_KEY = 'gaemiGTP_broadcast_industry_news_view_v1';
+  const KR_STOCK_ONLY_KEY='gaemiGTP_broadcast_kr_stock_only_v1';
+  let krStockOnly=false;
+  try{krStockOnly=localStorage.getItem(KR_STOCK_ONLY_KEY)==='true';}catch(_){}
   let newsTopicsSelected=false;
   try {newsTopicsSelected=localStorage.getItem(NEWS_TOPICS_VIEW_KEY)==='true';}catch(_){}
   let market = 'us', controller = null, timer = 0, generation = 0, cached = null;
@@ -109,10 +112,12 @@
     status.hidden=true;
     status.textContent='';
     const dashboard=window.GaemiGTPKrBroadcastDashboard;
-    if(dashboard?.ready(data)){
-      dashboard.paint(list,data); return;
+    if(krStockOnly?dashboard?.readyStocks(data):dashboard?.ready(data)){
+      dashboard.paint(list,data,krStockOnly); return;
     }
     dashboard?.stop();
+    if(krStockOnly){status.hidden=false;status.textContent='국내 종목 시세를 확인할 수 없습니다';list.replaceChildren();return;}
+    list.classList.remove('krbd-stocks-only');
     const ranked = data.layout_version===2;
     const old = new Map();
     if(ranked && list.dataset.layout==='ranked'){
@@ -199,8 +204,8 @@
       const dashboard=window.GaemiGTPKrBroadcastDashboard, grid=panel.querySelector('[data-kr-sector-grid]');
       const full=lastFull===0 || Date.now()-lastFull>=60000;
       // Keep the old full board/market feeds on their existing schedule.
-      if(!full && (cached?.fixed_quotes_mode!=='live' || !dashboard?.ready(cached)))return;
-      if(full)void dashboard?.prefetch?.(grid);
+      if(!full && (cached?.fixed_quotes_mode!=='live' || !(krStockOnly?dashboard?.readyStocks(cached):dashboard?.ready(cached))))return;
+      if(full&&!krStockOnly)void dashboard?.prefetch?.(grid);
       controller = new AbortController();
       const ours = controller;
       // A stalled initial response must not hold the single-request guard forever.
@@ -484,7 +489,7 @@
     toggle.type='button'; toggle.setAttribute('aria-label','업종 위젯 보기 선택'); toggle.setAttribute('aria-expanded','false');
     const menu=node('div','gnw-broadcast-menu industry-sector-menu'); menu.hidden=true;
     menu.setAttribute('role','group'); menu.setAttribute('aria-label','시장 선택');
-    const options=[['kr','국내'],['us','미국'],['us-board','미국 방송형'],['news-topics','뉴스 순위']].map(([id,label])=>{
+    const options=[['kr','국내'],['kr-stocks','국내 종목만'],['us','미국'],['us-board','미국 방송형'],['news-topics','뉴스 순위']].map(([id,label])=>{
       const button=node('button','industry-sector-option',label); button.type='button'; button.dataset.sectorMarket=id; menu.append(button); return button;
     });
     const fold=node('button','gtv-head__button industry-sector-fold');
@@ -514,7 +519,7 @@
     const closeMenu = () => {menu.hidden=true; toggle.setAttribute('aria-expanded','false');};
     const show = () => {
       const news=newsTopicsActive(target),domestic=!news&&market==='kr';
-      const selected=news?'news-topics':market;
+      const selected=news?'news-topics':market==='kr'&&krStockOnly?'kr-stocks':market;
       options.forEach(button=>{button.hidden=button.dataset.sectorMarket==='news-topics'&&!newsTopicsInCenter(target);button.setAttribute('aria-pressed',String(button.dataset.sectorMarket===selected));});
       target.classList.toggle('industry-sector-news-topics',news);
       target.classList.toggle('industry-sector-domestic',domestic);
@@ -547,10 +552,10 @@
       event.stopPropagation(); closeMenu();
       const next=button.dataset.sectorMarket;
       if(next==='news-topics'&&!newsTopicsInCenter(target))return;
-      if(next===(newsTopicsActive(target)?'news-topics':market))return;
+      if(next===(newsTopicsActive(target)?'news-topics':market==='kr'&&krStockOnly?'kr-stocks':market))return;
       newsTopicsSelected=next==='news-topics';
-      if(!newsTopicsSelected)market=next;
-      try{localStorage.setItem(NEWS_TOPICS_VIEW_KEY,String(newsTopicsSelected));if(!newsTopicsSelected)localStorage.setItem(SECTOR_MARKET_KEY,market);}catch(_){}
+      if(!newsTopicsSelected){krStockOnly=next==='kr-stocks';market=krStockOnly?'kr':next;}
+      try{localStorage.setItem(NEWS_TOPICS_VIEW_KEY,String(newsTopicsSelected));if(!newsTopicsSelected){localStorage.setItem(SECTOR_MARKET_KEY,market);localStorage.setItem(KR_STOCK_ONLY_KEY,String(krStockOnly));}}catch(_){}
       if(newsTopicsSelected)clearSolo();
       show(); window.GaemiGTPMarketSidebar?.refreshRanking?.(); toggle.focus();
     }));

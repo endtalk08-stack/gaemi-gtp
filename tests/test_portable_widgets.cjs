@@ -2781,7 +2781,7 @@ test('US full-screen board mirrors active market cards without taking their plac
   const afterMove=Object.fromEntries(active.map(id=>[id,dock.getPlacement(id)]));
   const assertSaved=()=>{for(const id of ['qqq','btc-usd','wti']){assert.equal(dock.getPlacement(id),afterMove[id]);assert.equal(placement(card(id)),afterMove[id]);}checkExisting();};
   await w.GaemiGTPMarketTags.refresh();await tick();assertSaved();
-  assert.deepEqual([...d.querySelectorAll('.industry-sector-menu button')].map(b=>b.textContent),['국내','미국','미국 방송형','뉴스 순위']);
+  assert.deepEqual([...d.querySelectorAll('.industry-sector-menu button')].map(b=>b.textContent),['국내','국내 종목만','미국','미국 방송형','뉴스 순위']);
   // The new choice is a separate center-only view, backed by the shared 24h news ranker.
   w.eval(readFileSync('frontend/widgets/news/news-data.js','utf8'));
   w.eval(readFileSync('frontend/shell/center-chat/home-topics.js','utf8'));
@@ -3071,4 +3071,41 @@ test('both broadcast typography sides use one clock for synchronized exit and ne
   d.querySelector('[data-kr-popular-toggle]').click();w.GaemiGTPRisingSectorWidget.mount(null);
   assert.equal([...intervals.values()].filter(x=>x.delay===10000).length,0);
   dom.window.close();
+});
+
+test('domestic recording option uses the same 30 stock cells, no markets or ranks, and restores the full mode',async()=>{
+  const dom=new JSDOM('<div id="marketIndustryWidgetSlot"><div id="marketIndustryMap"></div></div><div data-industry-widget-target="center"></div>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
+  const w=dom.window,d=w.document;
+  w.GaemiGTPPageMode='broadcast';w.GaemiGTPMarketSidebar={syncIndustryLayout(){}};
+  w.HTMLElement.prototype.getClientRects=()=>[{}];
+  w.HTMLCanvasElement.prototype.getContext=()=>null;
+  w.matchMedia=()=>({matches:true});
+  const row=(rank,pct)=>({rank,name:'업종'+rank,code:String(rank),market_name:'코스피',change_pct:pct,stocks:[{symbol:'005930',name:'삼성전자',change_pct:pct}]});
+  const data={ok:true,market:'kr',source:'kis:etf-multprice+component-stock-price',sector_count:17,valid_count:17,layout_version:2,as_of:'2026-12-29T13:30:00+09:00',fixed_quotes_mode:'live',items:[row(1,4),row(2,3),row(3,2),row(17,-3)],weak_items:[row(17,-3),row(16,-2),row(15,-1)],benchmarks:[{id:'kospi',change_pct:1},{id:'kosdaq',change_pct:-1},{id:'krx300',change_pct:0}],fixed_quotes:{'005930':{change_pct:2},'000660':{change_pct:-2}}};
+  const calls=[];w.fetch=async url=>{calls.push(String(url));return String(url)==='/market/us-industries?view=kr-etf-ranks'?{ok:true,json:async()=>data}:{ok:false};};
+  try{
+    w.eval(readFileSync('frontend/widgets/industry/kr-broadcast-dashboard.js','utf8'));
+    w.eval(readFileSync('frontend/widgets/industry/industry-widget.js','utf8'));
+    w.GaemiGTPIndustryWidget.mount();
+    const target=d.querySelector('[data-industry-widget-target]'),grid=target.querySelector('[data-kr-sector-grid]');
+    target.querySelector('[data-sector-market="kr-stocks"]').click();
+    await new Promise(r=>setTimeout(r,25));
+    assert.equal(target.querySelector('[data-sector-market="kr-stocks"]').getAttribute('aria-pressed'),'true');
+    assert.equal(w.localStorage.getItem('gaemiGTP_broadcast_sector_market_v1'),'kr');
+    assert.equal(w.localStorage.getItem('gaemiGTP_broadcast_kr_stock_only_v1'),'true');
+    assert.equal(grid.querySelectorAll('.krbd-stock-grid .krbd-tile').length,30);
+    assert.equal(grid.querySelectorAll('.krbd-markets,.krbd-side,.krbd-group-head').length,0);
+    assert.deepEqual(calls,['/market/us-industries?view=kr-etf-ranks'],'no separate market feed for stock-only mode');
+    const symbols=[...grid.querySelectorAll('[data-quote-id]')].map(x=>x.dataset.quoteId);
+    data.fixed_quotes['005930'].change_pct=3;
+    assert.equal(w.GaemiGTPKrBroadcastDashboard.updateFixedQuotes(grid,data),true);
+    assert.equal(grid.querySelector('[data-quote-id="005930"] .krbd-rate').textContent,'+3.00%');
+    target.querySelector('[data-sector-market="kr"]').click();
+    await new Promise(r=>setTimeout(r,25));
+    assert.equal(target.querySelector('[data-sector-market="kr"]').getAttribute('aria-pressed'),'true');
+    assert.equal(grid.classList.contains('krbd-stocks-only'),false);
+    assert.equal(grid.querySelectorAll('.krbd-markets .krbd-tile').length,8);
+    assert.equal(grid.querySelectorAll('.krbd-side-group').length,6);
+    assert.deepEqual([...grid.querySelectorAll('.krbd-stock-grid [data-quote-id]')].map(x=>x.dataset.quoteId),symbols);
+  }finally{w.GaemiGTPKrBroadcastDashboard.stop();dom.window.close();}
 });
