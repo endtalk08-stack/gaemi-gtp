@@ -87,10 +87,15 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   }
   if(line)lines.push(line);return lines;
  }
- function block(value,x,y,w,h,size,fill,weight=800){
-  if(!value)return;let px=size*scale,lines=[];
+ function fitBlock(value,w,h,size,weight=800){
+  let px=size*scale,lines=[];
   while(px>12*scale){font(px,weight);lines=wrap(value,w);if(lines.length*px*1.24<=h)break;px-=2*scale;}
-  font(px,weight);lines=wrap(value,w);ctx.fillStyle=fill;ctx.textAlign='center';ctx.textBaseline='middle';
+  font(px,weight);lines=wrap(value,w);
+  return {px,lines,height:lines.length*px*1.24};
+ }
+ function block(value,x,y,w,h,size,fill,weight=800){
+  if(!value)return;
+  const {px,lines}=fitBlock(value,w,h,size,weight);ctx.fillStyle=fill;ctx.textAlign='center';ctx.textBaseline='middle';
   const step=px*1.24,start=y+(h-(lines.length-1)*step)/2;lines.forEach((line,i)=>ctx.fillText(line,x,start+i*step,w));
  }
  // Match the live on-air hierarchy: the category label is neutral, movement has
@@ -192,17 +197,20 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    ctx.fillStyle=shade;ctx.fillRect(0,H*.39,W,H*.61);
   }
   // Headline, category and the character remain one compact group like PC.
-  const origin=.34; // Preserve the same compact PC-like foreground regardless of backdrop.
+  const cap=fitBlock(model.keyword,W*.96,H*.23,160,900);
+  const captionY=H*.965-cap.height;
+  const mascotHeight=H*.22,mascotY=model.keyword?captionY-mascotHeight-16*scale:H*.53;
+  const origin=mascotY/H-.19; // The entire foreground stays attached just above the fitted caption.
   block(model.subject,W/2,H*origin+titleY,W*.94,H*.09,140,subjectColor,900);
   classification(W/2,H*(origin+.088),W*.94,H*.05,56);
   if(model.rate)block(model.rate,W/2,H*(origin+.135),W*.9,H*.043,72,movement);
-  const mascotY=H*(origin+.19),mascotHeight=H*.22;
+  
   mascot(W*.36,mascotY,W*.28,mascotHeight);
   const gap=96*scale,sideWidth=W*.47-gap;
   tags(model.sectors,'섹터',W/2-gap,mascotY,sideWidth,H*.24,colors.sector,'right');
   tags(model.themes,'테마',W/2+gap,mascotY,sideWidth,H*.24,colors.theme,'left');
   // Largest fixed keyword, with room for two or three lines rather than a tiny caption.
-  block(model.keyword,W/2,H*.74,W*.96,H*.23,160,colors.keyword,900);
+  block(model.keyword,W/2,captionY,W*.96,cap.height+1,160,colors.keyword,900);
  }else{
   block(model.subject,W/2,H*.13+titleY,W*.54,H*.105,86,subjectColor,900);
   classification(W/2,H*.235,W*.54,H*.065,43);
