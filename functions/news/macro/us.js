@@ -1,4 +1,5 @@
 import { readUsThemeClose } from '../../_lib/us-theme-close.js';
+import { readUsSectorWhyUp } from '../../_lib/us-sector-why-up.js';
 import { readKrIpoNews } from '../../_lib/kr-ipo-public.js';
 import { krPopularPublished, readKrPopularIntraday, readKrPopularSurges } from '../../_lib/kr-popular-public.js';
 import { readUsPopularClose } from '../../_lib/us-popular-close.js';
@@ -451,7 +452,8 @@ export async function macroFeed({ env }, original = false, withKrPopular = false
   const usClose = await readUsPopularClose(env);
   const krIpos = await readKrIpoNews(env);
   const themeClose = await readUsThemeClose(env);
-  const rows = [...existing, ...extra, ...(withKrPopular ? krPopularPublished() : []), ...intraday, ...surges, ...usSurges, ...usClose, ...krIpos, ...themeClose].sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
+  const sectorWhyUp = await readUsSectorWhyUp(env);
+  const rows = [...existing, ...extra, ...(withKrPopular ? krPopularPublished() : []), ...intraday, ...surges, ...usSurges, ...usClose, ...krIpos, ...themeClose, ...sectorWhyUp].sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
   const items = (original ? rows : applyMacroEditorial(rows, await readPublicDesk(env))).slice(0, 500);
   return Response.json({ ok: true, generated_at: macro.generated_at, items }, { headers: CACHE });
 }
