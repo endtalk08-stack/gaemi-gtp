@@ -2623,7 +2623,7 @@ test('broadcast move badge uses saved market direction and stock classification 
   await new Promise(r=>setTimeout(r,30));
   assert.equal(doc.querySelector('[data-gnw-onair-caption]').classList.contains('is-visible'),false);
   assert.equal(doc.querySelector('[data-gnw-onair-headline]').hidden,true);
-  const css=readFileSync('frontend/widgets/news/news-widget.css','utf8');
+  const css=read('frontend/widgets/news/news-widget.css');
   assert.match(css,/--gnw-stage-w:min\(100vw,56\.25dvh\)/);
   assert.match(css,/\.gnw-onair-caption\.is-live-broadcast-caption:not\(\.is-chat-read-caption\) \{display:none\}/);
 });
