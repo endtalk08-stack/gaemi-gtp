@@ -167,16 +167,26 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
  function classification(x,y,w,h,size,sideGap=0){
   const main=String(model.main||''),sub=String(model.sub||'');
   const question=model.direction==='up'||model.direction==='down';
-  let px=size*scale,subPx=portrait?60*scale:question?px*1.25:px;
+  let px=size*scale,subPx=portrait?(question?136:100)*scale:question?px*1.25:px;
   let gap=main&&sub?24*scale:0;
   const widths=()=>{font(px,800);const m=ctx.measureText(main).width;font(subPx,800);return [m,ctx.measureText(sub).width];};
   let [mw,sw]=widths();
-  if(portrait&&question&&main&&sub&&sideGap){font(px,800);const heading=ctx.measureText('테마').width;gap=Math.min(w*.46,Math.max(gap,2*sideGap+mw-sw,2*sideGap+2*heading-mw-sw));}
-  if(mw+sw+gap>w){const ratio=(w-gap)/(mw+sw);px*=ratio;subPx*=ratio;[mw,sw]=widths();}
-  const left=x-(mw+sw+gap)/2,cy=y+h/2;
+  let left,subLeft;
+  if(portrait&&question&&sub.startsWith('왜')){
+   // Center the first question glyph above the character, as in the PC view.
+   font(subPx,800);let first=ctx.measureText('왜').width;
+   if(sw-first/2>w/2){subPx*=w/2/(sw-first/2);[mw,sw]=widths();font(subPx,800);first=ctx.measureText('왜').width;}
+   subLeft=x-first/2;
+   if(main&&mw+gap>subLeft-(x-w/2)){px*=Math.max(1,subLeft-(x-w/2)-gap)/mw;[mw,sw]=widths();}
+   left=subLeft-gap-mw;
+  }else{
+   if(mw+sw+gap>w){const ratio=(w-gap)/(mw+sw);px*=ratio;subPx*=ratio;[mw,sw]=widths();}
+   left=x-(mw+sw+gap)/2;subLeft=left+mw+gap;
+  }
+  const cy=y+h/2;
   ctx.textAlign='left';ctx.textBaseline='middle';font(px,800);ctx.fillStyle=['종목','시장'].includes(main)?colors.subject:main==='업종'?colors.sector:main==='테마'?colors.theme:light?colors.muted:'#a9a9a9';if(main)ctx.fillText(main,left,cy);
-  font(subPx,800);ctx.fillStyle=model.direction==='up'?(light?colors.up:'#d4bd78'):model.direction==='down'?colors.theme:(light?colors.theme:'#8ab4f8');if(sub)ctx.fillText(sub,left+mw+gap,cy);
-  return {mainEnd:left+mw,subEnd:left+mw+gap+sw,main,sub,mainPx:px,subPx,cy};
+  font(subPx,800);ctx.fillStyle=model.direction==='up'?(portrait?colors.subject:light?colors.up:'#d4bd78'):model.direction==='down'?colors.theme:(light?colors.theme:'#8ab4f8');if(sub)ctx.fillText(sub,subLeft,cy);
+  return {mainEnd:left+mw,subEnd:subLeft+sw,main,sub,mainPx:px,subPx,cy};
  }
  function tags(values,heading,x,y,w,h,fill,align='center',size=86,headingSize=43){
   if(!values?.length)return;
@@ -287,7 +297,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   // Reserve three lines at the fixed typography size before drawing anything.
   // One, two and three-line articles keep exactly the same foreground positions.
   const captionWidth=W,captionText=String(model.keyword||'').trim();
-  const captionY=H*.75,captionPx=120*scale,captionStep=captionPx*1.24;
+  const captionY=H*.705,captionPx=170*scale,captionStep=captionPx*1.10;
   font(captionPx,900);
   function captionLines(text){
    if(!text)return [];
@@ -305,11 +315,11 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   let cached=portraitCaptionLayout.get(canvas);
   if(cached?.key!==layoutKey){cached={key:layoutKey,lines:captionLines(captionText)};portraitCaptionLayout.set(canvas,cached);}
   const cap={px:captionPx,lines:cached.lines};
-  const mascotHeight=H*.30,mascotY=H*.44;
+  const mascotHeight=H*.30,mascotY=H*.44-140*scale;
   const origin=mascotY/H-.145;
-  // Enlarge only the foreground subject; the existing side taxonomy,
-  // category and 120px caption keep their own prior sizes and positions.
-  const subjectSize=80,categorySize=40,titleMaxPx=200*scale;
+  // Match PC text heights as closely as the portrait width permits.
+  // Keep the approved 200px title and the existing side taxonomy size.
+  const subjectSize=80,categorySize=100,titleMaxPx=200*scale;
   const mascotWidth=Math.min(W*.42,mascotHeight*470/1080);
   const mascotClearance=28*scale;
   const gap=mascotWidth/2+mascotClearance;
@@ -334,16 +344,14 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   // PC reference: the sector heading ends underneath the main category,
   // and the theme heading ends underneath the last question character.
   // Keep a clear mascot gap for short or absent categories.
-  const headingSize=category.mainPx/scale;
-  font(category.mainPx,800);
-  const themeHeadingWidth=ctx.measureText('테마').width;
-  const sectorX=category.main?Math.min(W/2-gap,category.mainEnd):W/2-gap;
-  const themeX=category.sub?Math.max(W/2+gap,category.subEnd-themeHeadingWidth):W/2+gap;
-  const tagY=mascotY+16*scale-category.mainPx/2;
+  const headingSize=40;
+  // A wider classification must not squeeze either taxonomy column.
+  const sectorX=W/2-gap,themeX=W/2+gap;
+  const tagY=mascotY+16*scale-headingSize*scale/2;
   const tagHeight=captionY-tagY; // all five spaced lines fit above the fixed caption
   tags(model.sectors,'섹터',sectorX,tagY,sectorX,tagHeight,colors.sector,'right',subjectSize,headingSize);
   tags(model.themes,'테마',themeX,tagY,W-themeX,tagHeight,colors.theme,'left',subjectSize,headingSize);
-  // Fixed 120px caption, with three reserved lines and no horizontal padding.
+  // Fixed 170px caption, with three reserved lines and no horizontal padding.
   if(captionText){
    font(cap.px,900);ctx.fillStyle=colors.keyword;ctx.textAlign='left';ctx.textBaseline='middle';
    cap.lines.forEach((line,i)=>{
