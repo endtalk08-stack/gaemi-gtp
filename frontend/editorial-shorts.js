@@ -194,7 +194,7 @@ function mount(host){
  }
  mode.onchange=selectMode;
  aiScript.oninput=()=>{if(selected)drafts.set(articleKey(),aiScript.value);status.textContent='';paint();};
- const aiErrors={short_key_required:'OpenRouter 연결 키 등록이 필요해요.',short_daily_limit:'오늘 무료 50회 한도에 도달했어요. 내일 오전 9시 이후 이용해 주세요.',short_provider_limit:'무료 제공처 요청 한도에 도달했어요. 잠시 후 이용해 주세요.',short_provider_access:'OpenRouter 무료 모델 연결을 확인해 주세요.',short_provider_unavailable:'무료 모델에 일시적으로 연결할 수 없어요.',short_quota_unavailable:'무료 사용량 확인이 안 되어 요청하지 않았어요.',short_output_invalid:'대본 결과가 올바르지 않아요.',short_article_required:'뉴스를 먼저 선택해 주세요.'};
+ const aiErrors={short_key_required:'OpenRouter 연결 키 등록이 필요해요.',short_daily_limit:'오늘 무료 50회 한도에 도달했어요. 내일 오전 9시 이후 이용해 주세요.',short_provider_limit:'무료 제공처 요청 한도에 도달했어요. 잠시 후 이용해 주세요.',short_provider_access:'OpenRouter 무료 모델 연결을 확인해 주세요.',short_provider_unavailable:'무료 모델에 일시적으로 연결할 수 없어요.',short_model_unavailable:'무료 모델 제공처를 찾을 수 없어요.',short_provider_timeout:'무료 모델 응답 시간이 초과됐어요.',short_quota_unavailable:'무료 사용량 확인이 안 되어 요청하지 않았어요.',short_output_invalid:'대본 결과가 올바르지 않아요.',short_article_required:'뉴스를 먼저 선택해 주세요.'};
  generate.onclick=async()=>{
    if(!selected||generating||size.disabled||play||recording||finalizing)return;
    const key=articleKey(),article=selected.article;
@@ -206,11 +206,11 @@ function mount(host){
    try{
      const response=await fetch('/admin/news?view=short-script',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,text:content})});
      const data=await response.json();
-     if(!response.ok||!data.ok)throw Error(data.error||'short_provider_unavailable');
+     if(!response.ok||!data.ok){const e=Error(data.error||'short_provider_unavailable');if(Number.isInteger(data.provider_status))e.providerStatus=data.provider_status;throw e;}
      if(typeof data.script!=='string'||!data.script.trim()||data.script.length>1200)throw Error('short_output_invalid');
      drafts.set(key,data.script);
      if(articleKey()===key){aiScript.value=data.script;aiStatus.textContent='대본 준비 완료 · 오늘 '+data.used+'/'+data.limit+'회 · 원하는 표현으로 수정 가능';}
-   }catch(error){if(articleKey()===key)aiStatus.textContent=aiErrors[error.message]||'대본 제작 연결 실패. 다시 확인해 주세요.';}
+   }catch(error){if(articleKey()===key)aiStatus.textContent=(aiErrors[error.message]||'대본 제작 연결 실패. 다시 확인해 주세요.')+(error.providerStatus?' (HTTP '+error.providerStatus+')':'');}
    finally{generating=false;paint();}
  };
  const fold=head.querySelector('[aria-controls="editorialShortsBody"]');
