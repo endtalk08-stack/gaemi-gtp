@@ -130,7 +130,7 @@ function mount(host){
  const card=host.closest('[data-central-widget-id]');
  const head=document.createElement('div');
  head.className='gsc-head gnw-head esh-head';
- head.innerHTML='<span class="gsc-head__title" data-widget-drag-handle="editorial-shorts" title="끌어서 이동">영상 녹화</span><button type="button" class="esh-action esh-play" data-esh-play disabled>▶ 재생</button><button type="button" class="esh-action esh-record" data-esh-record disabled>● 녹화</button><button type="button" class="esh-action" data-esh-download hidden>다운로드</button><button type="button" class="esh-action" data-esh-full>캡처 화면</button><div class="esh-option-control" data-esh-option-control><button type="button" class="esh-action" data-esh-edit-toggle aria-expanded="false" aria-controls="editorialVideoDirect">편집</button><div class="esh-option-panel esh-direct-panel" id="editorialVideoDirect" hidden><label>낭독 방식<select data-esh-mode><option value="article">기사 그대로</option><option value="gaemirong">개미롱 반말</option><option value="custom" selected>직접 멘트</option></select></label><label>등락률·문구<input data-esh-rate type="text" placeholder="예: 12% 급등"></label><label data-esh-custom-wrap>직접 쓴 멘트<textarea data-esh-script maxlength="1200" rows="5"></textarea></label><div data-esh-ai-wrap hidden><button type="button" class="esh-action" data-esh-generate>반말 대본 만들기</button><label>영상용 대본<textarea data-esh-ai-script maxlength="1200" rows="7" placeholder="대본을 만든 뒤 수정할 수 있어요."></textarea></label><p class="esh-ai-status" data-esh-ai-status role="status"></p></div></div></div><div class="esh-option-control" data-esh-option-control><button type="button" class="esh-action esh-menu-toggle" data-esh-size-toggle aria-label="영상 크기 선택" title="영상 크기 선택" aria-expanded="false" aria-controls="editorialVideoMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button><div class="esh-option-panel esh-size-menu" id="editorialVideoMenu" role="group" aria-label="영상 크기" hidden><button type="button" data-esh-size-choice="1920" aria-pressed="false">가로 · 16:9</button><button type="button" data-esh-size-choice="1080" aria-pressed="true">세로 · 9:16</button></div></div><button type="button" class="gsc-head__button" aria-expanded="true" aria-controls="editorialShortsBody" aria-label="쇼츠 접기" title="쇼츠 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>';
+ head.innerHTML='<span class="gsc-head__title" data-widget-drag-handle="editorial-shorts" title="끌어서 이동">영상 녹화</span><button type="button" class="esh-action esh-play" data-esh-play disabled>▶ 재생</button><button type="button" class="esh-action esh-record" data-esh-record disabled>● 녹화</button><button type="button" class="esh-action" data-esh-download hidden>다운로드</button><button type="button" class="esh-action" data-esh-full>캡처 화면</button><div class="esh-option-control" data-esh-option-control><button type="button" class="esh-action" data-esh-edit-toggle aria-expanded="false" aria-controls="editorialVideoDirect">편집</button><div class="esh-option-panel esh-direct-panel" id="editorialVideoDirect" hidden><label>낭독 방식<select data-esh-mode><option value="article">기사 그대로</option><option value="gaemirong">개미롱 반말</option><option value="custom" selected>직접 멘트</option></select></label><label>등락률·문구<input data-esh-rate type="text" placeholder="예: 12% 급등"></label><label data-esh-custom-wrap>직접 쓴 멘트<textarea data-esh-script maxlength="1200" rows="5"></textarea></label><div data-esh-ai-wrap hidden><button type="button" class="esh-action" data-esh-generate>반말 대본 만들기</button><button type="button" class="esh-action" data-esh-check>연결 · 무료 한도 확인</button><label>영상용 대본<textarea data-esh-ai-script maxlength="1200" rows="7" placeholder="대본을 만든 뒤 수정할 수 있어요."></textarea></label><p class="esh-ai-status" data-esh-ai-status role="status"></p></div></div></div><div class="esh-option-control" data-esh-option-control><button type="button" class="esh-action esh-menu-toggle" data-esh-size-toggle aria-label="영상 크기 선택" title="영상 크기 선택" aria-expanded="false" aria-controls="editorialVideoMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button><div class="esh-option-panel esh-size-menu" id="editorialVideoMenu" role="group" aria-label="영상 크기" hidden><button type="button" data-esh-size-choice="1920" aria-pressed="false">가로 · 16:9</button><button type="button" data-esh-size-choice="1080" aria-pressed="true">세로 · 9:16</button></div></div><button type="button" class="gsc-head__button" aria-expanded="true" aria-controls="editorialShortsBody" aria-label="쇼츠 접기" title="쇼츠 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>';
  card.querySelector(':scope > .central-widget-card__top')?.remove();
  host.before(head);
  host.id='editorialShortsBody';
@@ -165,8 +165,8 @@ function mount(host){
  const button=head.querySelector('[data-esh-play]'), status=get('status'), art=get('art'), frame=get('frame'), capture=get('capture');
  const character=get('character'),size=get('size'),rate=get('rate'),script=get('script'),canvas=get('canvas');
  const recordButton=head.querySelector('[data-esh-record]'),downloadButton=head.querySelector('[data-esh-download]');
- const mode=get('mode'),aiScript=get('ai-script'),generate=get('generate'),aiStatus=get('ai-status'),customWrap=get('custom-wrap'),aiWrap=get('ai-wrap');
- const drafts=new Map();let generating=false;
+ const mode=get('mode'),aiScript=get('ai-script'),generate=get('generate'),check=get('check'),aiStatus=get('ai-status'),customWrap=get('custom-wrap'),aiWrap=get('ai-wrap');
+ const drafts=new Map();let generating=false,checking=false;
  const sizeToggle=get('size-toggle'),editToggle=get('edit-toggle'),sizeMenu=head.querySelector('#editorialVideoMenu'),editPanel=head.querySelector('#editorialVideoDirect');
  const choices=[...head.querySelectorAll('[data-esh-size-choice]')];
  function closeOptions(){sizeMenu.hidden=editPanel.hidden=true;sizeToggle.setAttribute('aria-expanded','false');editToggle.setAttribute('aria-expanded','false');}
@@ -206,12 +206,25 @@ function mount(host){
    try{
      const response=await fetch('/admin/news?view=short-script',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,text:content})});
      const data=await response.json();
-     if(!response.ok||!data.ok){const e=Error(data.error||'short_provider_unavailable');if(Number.isInteger(data.provider_status))e.providerStatus=data.provider_status;throw e;}
+     if(!response.ok||!data.ok){const e=Error(data.error||'short_provider_unavailable');if(Number.isInteger(data.provider_status))e.providerStatus=data.provider_status;if(data.limit_source)e.limitSource=data.limit_source;if(data.provider_code)e.providerCode=data.provider_code;if(Number.isInteger(data.retry_after_seconds))e.retryAfter=data.retry_after_seconds;throw e;}
      if(typeof data.script!=='string'||!data.script.trim()||data.script.length>1200)throw Error('short_output_invalid');
      drafts.set(key,data.script);
      if(articleKey()===key){aiScript.value=data.script;aiStatus.textContent='대본 준비 완료 · 오늘 '+data.used+'/'+data.limit+'회 · 원하는 표현으로 수정 가능';}
-   }catch(error){if(articleKey()===key)aiStatus.textContent=(aiErrors[error.message]||'대본 제작 연결 실패. 다시 확인해 주세요.')+(error.providerStatus?' (HTTP '+error.providerStatus+')':'');}
+   }catch(error){if(articleKey()===key)aiStatus.textContent=(aiErrors[error.message]||'대본 제작 연결 실패. 다시 확인해 주세요.')+(error.providerStatus?' (HTTP '+error.providerStatus+')':'')+(error.limitSource?' · '+error.limitSource:error.providerCode?' · 제공처 '+error.providerCode:'')+(error.retryAfter?' · '+error.retryAfter+'초 후 다시 시도':'');}
    finally{generating=false;paint();}
+ };
+ check.onclick=async()=>{
+   if(checking||generating||size.disabled)return;
+   checking=true;aiStatus.textContent='키와 무료 한도 확인 중…';paint();
+   try{
+     const response=await fetch('/admin/news?view=short-script',{cache:'no-store'});
+     const data=await response.json();
+     if(!response.ok||!data.ok){aiStatus.textContent=(aiErrors[data.error]||'키 연결을 확인하지 못했어요.')+(data.provider_status?' (HTTP '+data.provider_status+')':'');return;}
+     const usage=typeof data.usage==='number'?' · 사용 $'+data.usage:'';
+     const quota=Number.isInteger(data.daily_remaining)&&Number.isInteger(data.daily_limit)?' · 무료 '+data.daily_remaining+'/'+data.daily_limit+'회 남음':' · 무료 횟수 정보 없음';
+     aiStatus.textContent='키 정상 · '+(data.free_tier?'무료 계정':'기존 크레딧 계정')+usage+quota;
+   }catch{aiStatus.textContent='연결 확인 실패';}
+   finally{checking=false;paint();}
  };
  const fold=head.querySelector('[aria-controls="editorialShortsBody"]');
  function open(value){
@@ -263,7 +276,7 @@ function mount(host){
    customWrap.hidden=mode.value!=='custom';aiWrap.hidden=mode.value!=='gaemirong';
    const locked=size.disabled||generating;
    mode.disabled=aiScript.disabled=locked;
-   generate.disabled=locked||!selected;
+   generate.disabled=locked||!selected||checking;check.disabled=locked||checking;
    button.disabled=Boolean(recording)||finalizing||(!play&&!canPlay());
    recordButton.disabled=!contextAvailable||finalizing||(!recording&&!canPlay())||Boolean(play&&!recording);
    sizeToggle.disabled=editToggle.disabled=size.disabled;choices.forEach(choice=>choice.disabled=size.disabled);

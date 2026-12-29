@@ -40,7 +40,19 @@ export async function makeShortScript(body,env,fetcher=fetch,now=new Date()) {
     });
     if(!response.ok){
       const failure={...extra,provider_status:response.status};
-      if(response.status===429)return fail('short_provider_limit',429,failure);
+      if(response.status===429){
+        try {
+          const error=(await response.json())?.error;
+          const metadata=error?.metadata||{};
+          const source=metadata.limit_source;
+          if(typeof source==='string'&&/^[a-z0-9_-]{1,80}$/i.test(source))failure.limit_source=source;
+          const upstream=metadata.provider_code;
+          if((typeof upstream==='string'||typeof upstream==='number')&&/^[a-z0-9_-]{1,40}$/i.test(String(upstream)))failure.provider_code=String(upstream);
+        } catch {}
+        const retry=response.headers.get('Retry-After');
+        if(retry&&/^\d{1,8}$/.test(retry))failure.retry_after_seconds=Number(retry);
+        return fail('short_provider_limit',429,failure);
+      }
       if(response.status===401||response.status===403||response.status===402)return fail('short_provider_access',503,failure);
       if(response.status===404)return fail('short_model_unavailable',503,failure);
       return fail('short_provider_unavailable',503,failure);
@@ -51,3 +63,18 @@ export async function makeShortScript(body,env,fetcher=fetch,now=new Date()) {
     return reply({ok:true,script:text.trim(),model:SHORT_MODEL,...extra});
   }catch(error){return fail(error?.name==='TimeoutError'||error?.name==='AbortError'?'short_provider_timeout':'short_provider_unavailable',503,extra);}
 }
+
+ // Read only: no generation, no article content, no local quota reservation.
+ export async function shortScriptStatus(env,fetcher=fetch) {
+   if(typeof env.OPENROUTER_API_KEY!=='string'||!env.OPENROUTER_API_KEY.trim())return fail('short_key_required',503);
+   try {
+     const response=await fetcher('https://openrouter.ai/api/v1/key',{method:'GET',headers:{Authorization:'Bearer '+env.OPENROUTER_API_KEY.trim()},signal:AbortSignal.timeout(10000)});
+     if(!response.ok)return fail('short_key_check_failed',503,{provider_status:response.status});
+     const data=(await response.json())?.data;
+     if(!data||typeof data.is_free_tier!=='boolean')return fail('short_key_check_failed',502);
+     const free=data.free_model_daily_requests||{};
+     const count=x=>Number.isInteger(x)&&x>=0?x:null;
+     const amount=x=>Number.isFinite(x)&&x>=0?x:null;
+     return reply({ok:true,model:SHORT_MODEL,free_tier:data.is_free_tier,credit_limit:amount(data.limit),usage:amount(data.usage),daily_limit:count(free.limit),daily_used:count(free.used),daily_remaining:count(free.remaining)});
+   } catch {return fail('short_key_check_failed',503);}
+ }

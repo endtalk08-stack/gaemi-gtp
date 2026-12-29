@@ -3252,7 +3252,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
 });
 
 test('editorial short script is isolated, free model only, and reserves at most 50 requests per UTC day',async()=>{
- const { makeShortScript, SHORT_MODEL }=await import('../functions/_lib/editorial-short-script.js');
+ const { makeShortScript, shortScriptStatus, SHORT_MODEL }=await import('../functions/_lib/editorial-short-script.js');
  const { onRequest }=await import('../functions/admin/news.js');
  const auth=await onRequest({request:new Request('https://example.test/admin/news?view=short-script',{method:'POST'}),env:{}});
  assert.equal(auth.status,403);
@@ -3269,4 +3269,8 @@ test('editorial short script is isolated, free model only, and reserves at most 
  result=await makeShortScript(body,env,fetcher,now);assert.equal(result.status,429);assert.equal((await result.json()).error,'short_daily_limit');assert.equal(requests,2);
  result=await makeShortScript(body,env,fetcher,new Date('2026-12-30T00:00:00Z'));assert.equal(result.status,200);assert.equal(state.count,1);assert.equal(requests,3);
  result=await makeShortScript(body,env,async()=>new Response('',{status:404}),new Date('2026-12-30T00:00:00Z'));assert.equal(result.status,503);const rejected=await result.json();assert.equal(rejected.error,'short_model_unavailable');assert.equal(rejected.provider_status,404);
+ const before=state.count;
+ const status=await shortScriptStatus(env,async(url,opts)=>{assert.equal(url,'https://openrouter.ai/api/v1/key');assert.equal(opts.method,'GET');return Response.json({data:{label:'private',is_free_tier:true,limit:0,usage:0,free_model_daily_requests:{used:3,limit:50,remaining:47}}});});
+ const statusData=await status.json();assert.equal(statusData.daily_remaining,47);assert.equal(statusData.credit_limit,0);assert.equal(statusData.usage,0);assert.equal(statusData.label,undefined);assert.equal(state.count,before);
+ const limited=await makeShortScript(body,env,async()=>Response.json({error:{metadata:{limit_source:'openrouter_new_account',provider_code:429,raw:'secret'}}},{status:429,headers:{'Retry-After':'30'}}),new Date('2026-12-30T00:00:00Z'));let ld=await limited.json();assert.equal(ld.limit_source,'openrouter_new_account');assert.equal(ld.retry_after_seconds,30);assert.equal(ld.raw,undefined);
 });
