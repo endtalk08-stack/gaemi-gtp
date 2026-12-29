@@ -14,8 +14,8 @@
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.industryHeightHandle = 'true';
-    button.title = '끌어서 업종맵 높이 조절, 두 번 클릭하면 자동 맞춤';
-    button.setAttribute('aria-label', '업종맵 높이 조절: 위아래 화살표, Home 키로 자동 맞춤');
+    button.title = '끌어서 섹터맵 높이 조절, 두 번 클릭하면 자동 맞춤';
+    button.setAttribute('aria-label', '섹터맵 높이 조절: 위아래 화살표, Home 키로 자동 맞춤');
     let drag = null;
     const setHeight = height => window.GaemiGTPMarketSidebar?.setBroadcastIndustryHeight?.(height);
     const boardHeight = () => (target.classList.contains('industry-sector-domestic') ?
@@ -489,7 +489,7 @@
     header.dataset.widgetDragHandle='industry';
     const menuHost=node('div','industry-sector-menu-host');
     const toggle=node('button','gnw-settings-toggle industry-sector-toggle','⋯');
-    toggle.type='button'; toggle.setAttribute('aria-label','업종 위젯 보기 선택'); toggle.setAttribute('aria-expanded','false');
+    toggle.type='button'; toggle.setAttribute('aria-label','섹터 위젯 보기 선택'); toggle.setAttribute('aria-expanded','false');
     const menu=node('div','gnw-broadcast-menu industry-sector-menu'); menu.hidden=true;
     menu.setAttribute('role','group'); menu.setAttribute('aria-label','시장 선택');
     const options=[['kr','국내'],['kr-stocks','국내 종목만'],['us','미국'],['us-board','미국 방송형'],['news-topics','뉴스 순위']].map(([id,label])=>{
