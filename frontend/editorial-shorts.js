@@ -140,7 +140,10 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   // A single full-width widget is a separate rear layer, never a side column.
   const bg=model.background;
   const hasBackground=bg&&bg.kind!=='none';
-  if(hasBackground){
+  if(hasBackground&&bg.kind==='photo'&&bg.image?.naturalWidth){
+   const img=bg.image,ratio=Math.max(W/img.naturalWidth,H/img.naturalHeight);
+   ctx.save();ctx.globalAlpha=.55;ctx.drawImage(img,(W-img.naturalWidth*ratio)/2,(H-img.naturalHeight*ratio)/2,img.naturalWidth*ratio,img.naturalHeight*ratio);ctx.restore();
+  }else if(hasBackground){
    const marketLabel=bg.market==='kr'?'국내':'해외';
    const label={popular:'인기 종목',sector:'강세 섹터',schedule:'다음 주 주요일정',market:'시장 분석'}[bg.kind];
    const featureColor=bg.kind==='popular'?colors.subject:bg.kind==='sector'?colors.sector:colors.text;
@@ -185,7 +188,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    }else block('확인된 데이터가 없어요',W/2,H*.20,W*.9,H*.10,50,colors.muted,700);
    ctx.restore();
    const shade=ctx.createLinearGradient(0,H*.39,0,H*.66);
-   shade.addColorStop(0,'rgba(15,16,19,0)');shade.addColorStop(1,'rgba(15,16,19,.94)');
+   shade.addColorStop(0,'rgba(15,16,19,0)');shade.addColorStop(1,'rgba(15,16,19,.26)');
    ctx.fillStyle=shade;ctx.fillRect(0,H*.39,W,H*.61);
   }
   // Headline, category and the character remain one compact group like PC.
@@ -219,7 +222,7 @@ function mount(host){
  const card=host.closest('[data-central-widget-id]');
  const head=document.createElement('div');
  head.className='gsc-head gnw-head esh-head';
- head.innerHTML='<span class="gsc-head__title" data-widget-drag-handle="editorial-shorts" title="끌어서 이동">영상 녹화</span><button type="button" class="esh-action esh-play" data-esh-play disabled>▶ 재생</button><button type="button" class="esh-action esh-record" data-esh-record disabled>● 녹화</button><button type="button" class="esh-action" data-esh-download hidden>다운로드</button><button type="button" class="esh-action" data-esh-full>캡처 화면</button><div class="esh-option-control" data-esh-option-control><button type="button" class="esh-action" data-esh-edit-toggle aria-expanded="false" aria-controls="editorialVideoDirect">편집</button><div class="esh-option-panel esh-direct-panel" id="editorialVideoDirect" hidden><label>세로 영상 배경<select data-esh-background><option value="none">검은 배경</option><option value="popular">인기순위</option><option value="sector">강세섹터</option><option value="schedule">다음 주 주요일정</option><option value="market">시장 분석</option></select></label><label>배경 시장<select data-esh-background-market><option value="kr">국내</option><option value="us">해외</option></select></label><p data-esh-background-status role="status"></p><label>낭독 방식<select data-esh-mode><option value="article">기사 그대로</option><option value="gaemirong">개미롱 반말</option><option value="custom" selected>직접 멘트</option></select></label><label>등락률·문구<input data-esh-rate type="text" placeholder="예: 12% 급등"></label><label data-esh-custom-wrap>직접 쓴 멘트<textarea data-esh-script maxlength="1200" rows="5"></textarea></label><div data-esh-ai-wrap hidden><button type="button" class="esh-action" data-esh-generate>반말 대본 만들기</button><button type="button" class="esh-action" data-esh-check>연결 · 무료 한도 확인</button><label>영상용 대본<textarea data-esh-ai-script maxlength="1200" rows="7" placeholder="대본을 만든 뒤 수정할 수 있어요."></textarea></label><p class="esh-ai-status" data-esh-ai-status role="status"></p></div></div></div><div class="esh-option-control" data-esh-option-control><button type="button" class="esh-action esh-menu-toggle" data-esh-size-toggle aria-label="영상 크기 선택" title="영상 크기 선택" aria-expanded="false" aria-controls="editorialVideoMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button><div class="esh-option-panel esh-size-menu" id="editorialVideoMenu" role="group" aria-label="영상 크기" hidden><button type="button" data-esh-size-choice="1920" aria-pressed="false">가로 · 16:9</button><button type="button" data-esh-size-choice="1080" aria-pressed="true">세로 · 9:16</button></div></div><button type="button" class="gsc-head__button" aria-expanded="true" aria-controls="editorialShortsBody" aria-label="쇼츠 접기" title="쇼츠 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>';
+ head.innerHTML='<span class="gsc-head__title" data-widget-drag-handle="editorial-shorts" title="끌어서 이동">영상 녹화</span><button type="button" class="esh-action esh-play" data-esh-play disabled>▶ 재생</button><button type="button" class="esh-action esh-record" data-esh-record disabled>● 녹화</button><button type="button" class="esh-action" data-esh-download hidden>다운로드</button><button type="button" class="esh-action" data-esh-full>캡처 화면</button><div class="esh-option-control" data-esh-option-control><button type="button" class="esh-action" data-esh-edit-toggle aria-expanded="false" aria-controls="editorialVideoDirect">편집</button><div class="esh-option-panel esh-direct-panel" id="editorialVideoDirect" hidden><label>세로 영상 배경<select data-esh-background><option value="none">검은 배경</option><option value="popular">인기순위</option><option value="sector">강세섹터</option><option value="schedule">다음 주 주요일정</option><option value="market">시장 분석</option><option value="photo">사진</option></select></label><label data-esh-photo-wrap hidden>배경 사진<input data-esh-background-photo type="file" accept="image/png,image/jpeg,image/webp"></label><label>배경 시장<select data-esh-background-market><option value="kr">국내</option><option value="us">해외</option></select></label><p data-esh-background-status role="status"></p><label>낭독 방식<select data-esh-mode><option value="article">기사 그대로</option><option value="gaemirong">개미롱 반말</option><option value="custom" selected>직접 멘트</option></select></label><label>등락률·문구<input data-esh-rate type="text" placeholder="예: 12% 급등"></label><label data-esh-custom-wrap>직접 쓴 멘트<textarea data-esh-script maxlength="1200" rows="5"></textarea></label><div data-esh-ai-wrap hidden><button type="button" class="esh-action" data-esh-generate>반말 대본 만들기</button><button type="button" class="esh-action" data-esh-check>연결 · 무료 한도 확인</button><label>영상용 대본<textarea data-esh-ai-script maxlength="1200" rows="7" placeholder="대본을 만든 뒤 수정할 수 있어요."></textarea></label><p class="esh-ai-status" data-esh-ai-status role="status"></p></div></div></div><div class="esh-option-control" data-esh-option-control><button type="button" class="esh-action esh-menu-toggle" data-esh-size-toggle aria-label="영상 크기 선택" title="영상 크기 선택" aria-expanded="false" aria-controls="editorialVideoMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button><div class="esh-option-panel esh-size-menu" id="editorialVideoMenu" role="group" aria-label="영상 크기" hidden><button type="button" data-esh-size-choice="1920" aria-pressed="false">가로 · 16:9</button><button type="button" data-esh-size-choice="1080" aria-pressed="true">세로 · 9:16</button></div></div><button type="button" class="gsc-head__button" aria-expanded="true" aria-controls="editorialShortsBody" aria-label="쇼츠 접기" title="쇼츠 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>';
  card.querySelector(':scope > .central-widget-card__top')?.remove();
  host.before(head);
  host.id='editorialShortsBody';
@@ -256,15 +259,26 @@ function mount(host){
  const recordButton=head.querySelector('[data-esh-record]'),downloadButton=head.querySelector('[data-esh-download]');
  const mode=get('mode'),aiScript=get('ai-script'),generate=get('generate'),check=get('check'),aiStatus=get('ai-status'),customWrap=get('custom-wrap'),aiWrap=get('ai-wrap');
  const drafts=new Map();let generating=false,checking=false;
- const background=get('background'),backgroundMarket=get('background-market'),backgroundStatus=get('background-status');let backgroundData=null,backgroundPending=false,backgroundSerial=0;
+ const background=get('background'),backgroundMarket=get('background-market'),backgroundStatus=get('background-status'),backgroundPhoto=get('background-photo'),photoWrap=get('photo-wrap');let backgroundData=null,backgroundPending=false,backgroundSerial=0,photoUrl='';
  async function loadBackground(){
-  const id=++backgroundSerial,kind=background.value,market=backgroundMarket.value; backgroundData=null;backgroundPending=kind!=='none';backgroundStatus.textContent=backgroundPending?'기존 위젯 데이터 불러오는 중…':'';paint();
+  const id=++backgroundSerial,kind=background.value,market=backgroundMarket.value; backgroundData=null;backgroundPending=kind!=='none'&&kind!=='photo';backgroundStatus.textContent=backgroundPending?'기존 위젯 데이터 불러오는 중…':'';paint();
+  if(kind==='photo'){
+   const file=backgroundPhoto.files[0];photoWrap.hidden=false;
+   if(!file){backgroundStatus.textContent='배경 사진을 선택해 주세요.';return;}
+   if(file.size>15000000){backgroundStatus.textContent='15MB 이하 사진을 선택해 주세요.';return;}
+   if(photoUrl)URL.revokeObjectURL(photoUrl);
+   photoUrl=URL.createObjectURL(file);const img=new Image();img.src=photoUrl;
+   try{await img.decode();if(id!==backgroundSerial)return;if(!img.naturalWidth)throw Error('photo_invalid');backgroundData={kind:'photo',market,image:img};backgroundStatus.textContent='사진 배경 준비 완료';}
+   catch(_){if(id===backgroundSerial)backgroundStatus.textContent='사진을 불러오지 못했어요.';}
+   finally{if(id===backgroundSerial)paint();}
+   return;
+  }
   if(!backgroundPending)return;
   try{const response=await fetch(backgroundPath(kind,market),{cache:'no-store',signal:AbortSignal.timeout(20000)});if(!response.ok)throw Error('background_unavailable');const data=normalizeBackground(kind,market,await response.json());if(id!==backgroundSerial)return;if(!data)throw Error('background_invalid');backgroundData=data;backgroundStatus.textContent=data.rows.length?'기존 위젯 데이터 준비 완료':'확정 데이터 없음';}
   catch(_){if(id===backgroundSerial)backgroundStatus.textContent='위젯 데이터를 불러오지 못했어요. 다시 선택해 주세요.';}
   finally{if(id===backgroundSerial){backgroundPending=false;paint();}}
  }
- background.onchange=backgroundMarket.onchange=loadBackground;
+ background.onchange=backgroundMarket.onchange=backgroundPhoto.onchange=loadBackground;
  const sizeToggle=get('size-toggle'),editToggle=get('edit-toggle'),sizeMenu=head.querySelector('#editorialVideoMenu'),editPanel=head.querySelector('#editorialVideoDirect');
  const choices=[...head.querySelectorAll('[data-esh-size-choice]')];
  function closeOptions(){sizeMenu.hidden=editPanel.hidden=true;sizeToggle.setAttribute('aria-expanded','false');editToggle.setAttribute('aria-expanded','false');}
@@ -373,7 +387,7 @@ function mount(host){
    model={subject:current?.subject||'',main:current?.main||'',sub:current?.sub||'',direction:current?.direction||art.dataset.direction,keyword:current?.keyword||'',sectors:current?.sectors||[],themes:current?.themes||[],rate:wording};
    customWrap.hidden=mode.value!=='custom';aiWrap.hidden=mode.value!=='gaemirong';
    const locked=size.disabled||generating;
-   mode.disabled=aiScript.disabled=locked;background.disabled=backgroundMarket.disabled=locked||size.value!=='1080';
+   mode.disabled=aiScript.disabled=locked;background.disabled=backgroundMarket.disabled=backgroundPhoto.disabled=locked||size.value!=='1080';photoWrap.hidden=background.value!=='photo';
    generate.disabled=locked||!selected||checking;check.disabled=locked||checking;
    button.disabled=Boolean(recording)||finalizing||(!play&&!canPlay());
    recordButton.disabled=!contextAvailable||finalizing||(!recording&&!canPlay())||Boolean(play&&!recording);
@@ -445,7 +459,7 @@ function mount(host){
  };
  capture.addEventListener('fullscreenchange',()=>requestAnimationFrame(scale));
  capture.addEventListener('click',()=>{if(document.fullscreenElement===capture&&!button.disabled)button.click();});
- window.addEventListener('pagehide',()=>{recording?.finish(false).catch(()=>{});if(downloadUrl)URL.revokeObjectURL(downloadUrl);},{once:true});
+ window.addEventListener('pagehide',()=>{recording?.finish(false).catch(()=>{});if(downloadUrl)URL.revokeObjectURL(downloadUrl);if(photoUrl)URL.revokeObjectURL(photoUrl);},{once:true});
  mounted={open,stop,paint,card,status,scale,onSelection(){mode.value='article';selectMode();}};
  paint();scale();
 }
