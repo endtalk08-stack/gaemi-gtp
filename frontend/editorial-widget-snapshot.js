@@ -49,15 +49,20 @@
      if(doc.fonts?.ready)await timed(doc.fonts.ready,10000);
      const image=await timed(w.html2canvas(host,{backgroundColor:'#0f1013',scale:2,logging:false,useCORS:true}),10000);
      if(!image?.width||!image?.height)throw Error('snapshot_empty');
-     // Also verifies that the captured layer can safely enter captureStream.
-     const pixels=image.getContext('2d').getImageData(0,0,image.width,image.height).data;
+     // The iframe's browsing context is discarded after capture. Copy its
+     // bitmap to a canvas owned by this document before removing the frame.
+     const retained=document.createElement('canvas');
+     retained.width=image.width;retained.height=image.height;
+     const ctx=retained.getContext('2d');ctx.drawImage(image,0,0);
+     // Verify the retained layer can safely enter captureStream.
+     const pixels=ctx.getImageData(0,0,retained.width,retained.height).data;
      let dark=0,ink=0;
      for(let p=0;p<pixels.length;p+=64){
       if(pixels[p]<35&&pixels[p+1]<35&&pixels[p+2]<35)dark++;
       if(pixels[p]>90||pixels[p+1]>90||pixels[p+2]>90)ink++;
      }
-     if(dark<100||ink<100)throw Error('snapshot_blank');
-     return image;
+     if(dark<100||ink<100)throw Error('snapshot_blank: dark='+dark+' ink='+ink);
+     return retained;
     };
     const taxonomy=await render('taxonomy');
     const news=kind==='popular'?await render('news'):taxonomy;
