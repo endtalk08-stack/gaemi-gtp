@@ -37,8 +37,9 @@ function createRecording(canvas){
 function renderCanvas(canvas,model,mouth,animationTime=0){
  const ctx=canvas.getContext('2d');if(!ctx)return;
  const W=canvas.width,H=canvas.height,portrait=H>W,scale=W/(portrait?1080:1920);
- const colors={subject:'#f0818a',sector:'#6cc5a0',theme:'#80a9ef',text:'#eeeae4',muted:'#a4a4a4',up:'#c5a65c',down:'#7f9cd6'};
- const font=(px,weight)=>{ctx.font=weight+' '+px+'px Pretendard, "Noto Sans KR", "Malgun Gothic", sans-serif';};
+ const colors={subject:'#f0818a',sector:'#6cc5a0',theme:'#80a9ef',text:'#dedede',keyword:'#909090',muted:'#a4a4a4',up:'#c5a65c',down:'#7f9cd6'};
+ const family=getComputedStyle(document.documentElement).getPropertyValue('--gtp-font-family').trim()||'"Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+ const font=(px,weight)=>{ctx.font=weight+' '+px+'px '+family;};
  function wrap(value,maxWidth){
   const words=String(value||'').trim().split(/\s+/).filter(Boolean),lines=[];let line='';
   for(const word of words){
@@ -93,7 +94,7 @@ function renderCanvas(canvas,model,mouth,animationTime=0){
   const ratio=Math.min(w/img.naturalWidth,h/img.naturalHeight),iw=img.naturalWidth*ratio,ih=img.naturalHeight*ratio;
   ctx.drawImage(img,x+(w-iw)/2,y+(h-ih)/2,iw,ih);
  }
- ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='#0f1013';ctx.fillRect(0,0,W,H);
  const movement=colors[model.direction]||colors.muted;
  const subjectColor=model.main==='업종'?colors.sector:model.main==='테마'?colors.theme:['종목','시장'].includes(model.main)?colors.subject:colors.text;
  if(portrait){
@@ -103,7 +104,7 @@ function renderCanvas(canvas,model,mouth,animationTime=0){
   mascot(W*.27,H*.39,W*.46,H*.32);
   tags(model.sectors,'섹터',W*.16,H*.40,W*.29,H*.29,colors.sector);
   tags(model.themes,'테마',W*.84,H*.40,W*.29,H*.29,colors.theme);
-  block(model.keyword,W/2,H*.75,W*.86,H*.14,83,colors.text,850);
+  block(model.keyword,W/2,H*.75,W*.86,H*.14,83,colors.keyword,850);
  }else{
   block(model.subject||'개미 FM',W/2,H*.13,W*.54,H*.105,86,subjectColor,900);
   classification(W/2,H*.235,W*.54,H*.065,43);
@@ -115,7 +116,7 @@ function renderCanvas(canvas,model,mouth,animationTime=0){
   tags(model.themes,'테마',W/2+columnGap,H*.345,sideWidth,H*.37,colors.theme,'left');
   // Same lower caption centre as the current recording; larger type, using the
   // available width rather than moving the caption or resizing the mascot.
-  block(model.keyword,W/2,H*.755,W*.94,H*.17,130,colors.text,900);
+  block(model.keyword,W/2,H*.755,W*.94,H*.17,130,colors.keyword,900);
  }
 }
 function mount(host){
