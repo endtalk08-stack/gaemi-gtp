@@ -66,7 +66,7 @@ function renderCanvas(canvas,model,mouth,animationTime=0){
   const widths=()=>{font(px,800);const m=ctx.measureText(main).width;font(subPx,800);return [m,ctx.measureText(sub).width];};
   let [mw,sw]=widths();if(mw+sw+gap>w){const ratio=(w-gap)/(mw+sw);px*=ratio;subPx*=ratio;[mw,sw]=widths();}
   const left=x-(mw+sw+gap)/2,cy=y+h/2;
-  ctx.textAlign='left';ctx.textBaseline='middle';font(px,800);ctx.fillStyle='#a9a9a9';if(main)ctx.fillText(main,left,cy);
+  ctx.textAlign='left';ctx.textBaseline='middle';font(px,800);ctx.fillStyle=['종목','시장'].includes(main)?colors.subject:main==='업종'?colors.sector:main==='테마'?colors.theme:'#a9a9a9';if(main)ctx.fillText(main,left,cy);
   font(subPx,800);ctx.fillStyle=model.direction==='up'?'#d4bd78':model.direction==='down'?'#80a9ef':'#8ab4f8';if(sub)ctx.fillText(sub,left+mw+gap,cy);
  }
  function tags(values,heading,x,y,w,h,fill,align='center'){
