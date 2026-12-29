@@ -431,6 +431,8 @@ body:has(.gnw-onair-breaking-character.is-visible) .gnw-onair-headline:not([hidd
 .gnw-onair-classification [data-gnw-onair-sub] { color:#8ab4f8; }
 .gnw-onair-headline[data-direction="up"] [data-gnw-onair-sub] { color:#d4bd78; }
 .gnw-onair-headline[data-direction="down"] [data-gnw-onair-sub] { color:#80a9ef; }
+/* Highlight the movement question only; keep the normal subtitle and side headings unchanged. */
+.gnw-onair-headline:is([data-direction="up"],[data-direction="down"]) [data-gnw-onair-sub] { font-size:1.25em; }
 .gnw-onair-classification span:empty { display:none; }
 @media (max-width:640px) {
   body:has(.gnw-onair-talker.is-visible) .gnw-onair-headline:not([hidden]),
