@@ -10,8 +10,8 @@
   function render() {
     const el = content();
     if (!el) return;
-    const entries = Object.entries(catalog());
     const active = window.GaemiGTPWidgetDock?.getActiveIds ? window.GaemiGTPWidgetDock.getActiveIds() : [];
+    const entries = Object.entries(catalog()).filter(([id,meta])=>!meta.replacedBy || active.includes(id));
     el.innerHTML = `
       <div class="plugin-widget-list">
         ${entries.map(([id, meta]) => {
