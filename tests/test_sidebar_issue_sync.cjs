@@ -742,6 +742,9 @@ test('narrow US broadcast keeps the fixed treemap and all 48 stock tiles without
     assert.equal(it.style.top,'0px');
     assert.equal(parseInt(semi.style.top),parseInt(app.industryMap.style.height)/2);
     assert.equal(treemapTiles(app).filter(x=>parseFloat(x.style.width)<=0||parseFloat(x.style.height)<=0).length,0);
+    const readable=treemapTiles(app).filter(tile=>tile.style['--industry-treemap-rate-font']&&!tile.classList.contains('industry-map-stock-rate-only'));
+    assert.ok(readable.length>0);
+    for(const tile of readable)assert.equal(tile.style['--industry-treemap-rate-font'],tile.style['--industry-treemap-font'],'broadcast stock label and return use the exact same size');
   }
 });
 
