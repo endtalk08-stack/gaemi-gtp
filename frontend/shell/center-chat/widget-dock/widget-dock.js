@@ -1085,30 +1085,30 @@
   // This is the same complete card template for live widgets and recording.
   // No mount, timers or data requests occur when callers request the markup.
   function recordingWidgetCardMarkup(id) {
-    if (id === 'rising-sector') {
-      return `<article class="central-widget-card central-widget-card--rising-sector" data-central-widget-id="rising-sector" aria-label="상승 섹터 위젯">
-        <div class="gsc-head gswr-head"><span class="gsc-head__title" data-widget-drag-handle="rising-sector" title="끌어서 이동">상승 섹터</span>
-          <div class="gswr-menu-host"><button type="button" class="gsc-head__button gswr-menu-toggle" data-gswr-menu-toggle aria-label="국내·해외 선택" title="시장 선택" aria-expanded="false" aria-controls="gswrMarketMenu">⋯</button><div id="gswrMarketMenu" class="gswr-market-menu" data-gswr-menu role="group" aria-label="시장 선택" hidden><button type="button" class="gswr-market" data-gswr-market="kr" aria-pressed="false">국내</button><button type="button" class="gswr-market" data-gswr-market="us" aria-pressed="false">해외</button></div></div>
-          <button type="button" class="gsc-head__button" data-gswr-fold aria-expanded="true" aria-controls="gswrBody" aria-label="상승 섹터 접기" title="접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
-          <button type="button" class="gsc-head__button" data-central-widget-remove="rising-sector" onclick="window.GaemiGTPWidgetDock.remove('rising-sector')" aria-label="상승 섹터 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>
-        <div id="gswrBody" class="gswr-content" data-gswr-content role="region" aria-label="상승 섹터 순위"><div class="gswr-empty">순위 불러오는 중…</div></div>
-      </article>`;
-    }
-    if (id === 'kr-popular') {
-      return '<article class="central-widget-card central-widget-card--kr-popular" data-central-widget-id="kr-popular" aria-label="개미인기종목 위젯"><div data-kr-popular-target class="gtv"><div class="gtv-head" data-widget-drag-handle="kr-popular"><span class="gtv-head__title">개미인기종목</span><button type="button" class="gtv-head__button" onclick="window.GaemiGTPWidgetDock.remove(&quot;kr-popular&quot;)" aria-label="개미인기종목 닫기">×</button></div><p role="status">위젯을 불러오는 중…</p></div></article>';
-    }
-    if (id === 'schedule') {
-      return `<article class="central-widget-card central-widget-card--schedule" data-central-widget-id="schedule" aria-label="주요일정 위젯">
-        <div class="gsc-head">
-          <span class="gsc-head__title">주요일정</span>
-          <button type="button" class="gsc-head__button" data-schedule-toggle aria-expanded="true" aria-controls="scheduleWidgetBody" aria-label="주요일정 접기" title="주요일정 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
-          <button type="button" class="gsc-head__button" data-schedule-close aria-label="주요일정 위젯 닫기" title="닫기">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
-          </button>
-        </div>
-        <div id="scheduleWidgetBody" data-schedule-root></div>
-      </article>`;
-    }
+      if (id === 'rising-sector') {
+        return `<article class="central-widget-card central-widget-card--rising-sector" data-central-widget-id="rising-sector" aria-label="상승 섹터 위젯">
+          <div class="gsc-head gswr-head"><span class="gsc-head__title" data-widget-drag-handle="rising-sector" title="끌어서 이동">상승 섹터</span>
+            <div class="gswr-menu-host"><button type="button" class="gsc-head__button gswr-menu-toggle" data-gswr-menu-toggle aria-label="국내·해외 선택" title="시장 선택" aria-expanded="false" aria-controls="gswrMarketMenu">⋯</button><div id="gswrMarketMenu" class="gswr-market-menu" data-gswr-menu role="group" aria-label="시장 선택" hidden><button type="button" class="gswr-market" data-gswr-market="kr" aria-pressed="false">국내</button><button type="button" class="gswr-market" data-gswr-market="us" aria-pressed="false">해외</button></div></div>
+            <button type="button" class="gsc-head__button" data-gswr-fold aria-expanded="true" aria-controls="gswrBody" aria-label="상승 섹터 접기" title="접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+            <button type="button" class="gsc-head__button" data-central-widget-remove="rising-sector" onclick="window.GaemiGTPWidgetDock.remove('rising-sector')" aria-label="상승 섹터 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>
+          <div id="gswrBody" class="gswr-content" data-gswr-content role="region" aria-label="상승 섹터 순위"><div class="gswr-empty">순위 불러오는 중…</div></div>
+        </article>`;
+      }
+      if (id === 'kr-popular') {
+        return '<article class="central-widget-card central-widget-card--kr-popular" data-central-widget-id="kr-popular" aria-label="개미인기종목 위젯"><div data-kr-popular-target class="gtv"><div class="gtv-head" data-widget-drag-handle="kr-popular"><span class="gtv-head__title">개미인기종목</span><button type="button" class="gtv-head__button" onclick="window.GaemiGTPWidgetDock.remove(&quot;kr-popular&quot;)" aria-label="개미인기종목 닫기">×</button></div><p role="status">위젯을 불러오는 중…</p></div></article>';
+      }
+      if (id === 'schedule') {
+        return `<article class="central-widget-card central-widget-card--schedule" data-central-widget-id="schedule" aria-label="주요일정 위젯">
+          <div class="gsc-head">
+            <span class="gsc-head__title">주요일정</span>
+            <button type="button" class="gsc-head__button" data-schedule-toggle aria-expanded="true" aria-controls="scheduleWidgetBody" aria-label="주요일정 접기" title="주요일정 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+            <button type="button" class="gsc-head__button" data-schedule-close aria-label="주요일정 위젯 닫기" title="닫기">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+            </button>
+          </div>
+          <div id="scheduleWidgetBody" data-schedule-root></div>
+        </article>`;
+      }
     return null;
   }
 
