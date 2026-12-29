@@ -177,7 +177,7 @@ def valid_snapshot(data,market,source,count,now):
         if len(strong)!=3 or len(weak)!=3 or [r["rank"] for r in strong+weak]!=[1,2,3,count,count-1,count-2]:return False
         if len({r["code"] for r in strong+weak})!=6:return False
         return all(isinstance(r["name"],str) and number(r["change_pct"]) is not None and (len(r["stocks"])<=3 if data.get("members_partial") is True else len(r["stocks"])==3)
-            and len({s["symbol"] for s in r["stocks"]})==3
+            and len({s["symbol"] for s in r["stocks"]})==len(r["stocks"])
             and all(isinstance(s["name"],str) and number(s["change_pct"]) is not None for s in r["stocks"]) for r in strong+weak)
     except (KeyError,TypeError,ValueError,AttributeError):return False
 
