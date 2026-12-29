@@ -101,28 +101,30 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
  }
  // Match the live on-air hierarchy: the category label is neutral, movement has
  // its own accent. Subject, keyword and registered taxonomy gently move.
- function classification(x,y,w,h,size){
+ function classification(x,y,w,h,size,sideGap=0){
   const main=String(model.main||''),sub=String(model.sub||'');
   const question=model.direction==='up'||model.direction==='down';
   let px=size*scale,subPx=question?px*1.25:px;
-  const gap=main&&sub?24*scale:0;
+  let gap=main&&sub?24*scale:0;
   const widths=()=>{font(px,800);const m=ctx.measureText(main).width;font(subPx,800);return [m,ctx.measureText(sub).width];};
-  let [mw,sw]=widths();if(mw+sw+gap>w){const ratio=(w-gap)/(mw+sw);px*=ratio;subPx*=ratio;[mw,sw]=widths();}
+  let [mw,sw]=widths();
+  if(portrait&&question&&main&&sub&&sideGap){font(px,800);const heading=ctx.measureText('테마').width;gap=Math.min(w*.46,Math.max(gap,2*sideGap+mw-sw,2*sideGap+2*heading-mw-sw));}
+  if(mw+sw+gap>w){const ratio=(w-gap)/(mw+sw);px*=ratio;subPx*=ratio;[mw,sw]=widths();}
   const left=x-(mw+sw+gap)/2,cy=y+h/2;
   ctx.textAlign='left';ctx.textBaseline='middle';font(px,800);ctx.fillStyle=portrait?'#a9a9a9':['종목','시장'].includes(main)?colors.subject:main==='업종'?colors.sector:main==='테마'?colors.theme:'#a9a9a9';if(main)ctx.fillText(main,left,cy);
   font(subPx,800);ctx.fillStyle=model.direction==='up'?'#d4bd78':model.direction==='down'?'#80a9ef':'#8ab4f8';if(sub)ctx.fillText(sub,left+mw+gap,cy);
-  return {mainEnd:left+mw,subEnd:left+mw+gap+sw,main,sub,mainPx:px};
+  return {mainEnd:left+mw,subEnd:left+mw+gap+sw,main,sub,mainPx:px,subPx,cy};
  }
  function tags(values,heading,x,y,w,h,fill,align='center',size=86,headingSize=43){
   if(!values?.length)return;
-  const headingPx=headingSize*scale,gap=5*scale;
+  const headingPx=headingSize*scale,gap=(portrait?22:5)*scale;
   let px=size*scale,lines=[];
   // Portrait: each sector/theme is one row at the shared title size.
   // Long names clip at the side boundary instead of wrapping or shrinking.
   const fit=()=>portrait?values.map((value,index)=>({line:String(value),index})):values.flatMap((value,index)=>wrap(value,w).map(line=>({line,index})));
   while(!portrait&&px>14*scale){font(px,800);lines=fit();if(headingPx*1.15+gap+lines.length*px*1.12<=h)break;px-=2*scale;}
   font(px,800);lines=fit();
-  const lineHeight=px*1.12,total=headingPx*1.15+gap+lines.length*lineHeight;
+  const lineHeight=px*1.12,rowStep=lineHeight+(portrait?5*scale:0),total=headingPx*1.15+gap+lines.length*lineHeight;
   const top=align==='center'?y+Math.max(0,(h-total)/2):y;
   // Match gnwOnAirTagFloat in the existing PC broadcast: 6.4 seconds,
   // ease-in-out, from (-4, 3) to (4, -5) and back. No larger/faster bobbing.
@@ -152,7 +154,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   }
   lines.forEach(({line,index},i)=>{
    const shift=tagShift(index%2===0?3200:sideDelay);
-   const yy=top+headingPx*1.15+gap+(i+.5)*lineHeight+shift.y;
+   const yy=top+headingPx*1.15+gap+i*rowStep+.5*lineHeight+shift.y;
    if(portrait)ctx.fillText(line,x+shift.x,yy);
    else ctx.fillText(line,x+shift.x,yy,w);
   });
@@ -245,22 +247,37 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   const origin=mascotY/H-.145;
   // One computed font size for subject and both taxonomy values; the caption
   // line count must never resize or move those three elements.
-  const subjectSize=fitBlock(model.subject,W*.94,H*.09,86,900).px/scale;
-  block(model.subject,W/2,H*origin+titleY,W*.94,H*.09,subjectSize,subjectColor,900);
-  const category=classification(W/2,H*(origin+.088),W*.94,H*.05,56);
+  // PC screenshot: 130px lower caption, 86.4px subject and names,
+  // 43.2px category/label (1.25x for why-up/down). Normalize to 120px.
+  const subjectSize=80,subjectPx=subjectSize*scale,categorySize=40;
+  const mascotWidth=Math.min(W*.42,mascotHeight*470/1080);
+  const mascotClearance=28*scale;
+  const gap=mascotWidth/2+mascotClearance;
+  const category=classification(W/2,H*(origin+.088),W*.94,H*.05,categorySize,gap);
+  // PC headline is static; its two lines use CSS line-height 1.1/1.15
+  // and a small fixed margin, not a second independent bobbing animation.
+  // Anchor the final subject line above classification so the gap is stable
+  // for any title length and any reading frame.
+  if(model.subject){
+   const titleStep=subjectPx*1.1;
+   const categoryHeight=Math.max(category.main?category.mainPx:0,category.sub?category.subPx:0)*1.15;
+   const titleMargin=28*scale;
+   const lastY=category.cy-categoryHeight/2-titleMargin-titleStep/2;
+   font(subjectPx,900);ctx.fillStyle=subjectColor;ctx.textAlign='center';ctx.textBaseline='middle';
+   ctx.fillText(model.subject,W/2,lastY,W*.94);
+  }
   if(model.rate)block(model.rate,W/2,H*(origin+.135),W*.9,H*.043,72,movement);
   
   mascot(W*.29,mascotY,W*.42,mascotHeight);
   // PC reference: the sector heading ends underneath the main category,
   // and the theme heading ends underneath the last question character.
   // Keep a clear mascot gap for short or absent categories.
-  const gap=96*scale,headingSize=category.mainPx/scale;
+  const headingSize=category.mainPx/scale;
   font(category.mainPx,800);
   const themeHeadingWidth=ctx.measureText('테마').width;
-  const question=category.main&&category.sub&&['up','down'].includes(model.direction);
-  const sectorX=category.main?(question?category.mainEnd:Math.min(W/2-gap,category.mainEnd)):W/2-gap;
-  const themeX=category.sub?(question?category.subEnd-themeHeadingWidth:Math.max(W/2+gap,category.subEnd-themeHeadingWidth)):W/2+gap;
-  const tagY=mascotY-category.mainPx/2;
+  const sectorX=category.main?Math.min(W/2-gap,category.mainEnd):W/2-gap;
+  const themeX=category.sub?Math.max(W/2+gap,category.subEnd-themeHeadingWidth):W/2+gap;
+  const tagY=mascotY+16*scale-category.mainPx/2;
   tags(model.sectors,'섹터',sectorX,tagY,sectorX,H*.30,colors.sector,'right',subjectSize,headingSize);
   tags(model.themes,'테마',themeX,tagY,W-themeX,H*.30,colors.theme,'left',subjectSize,headingSize);
   // Fixed 120px caption, with three reserved lines and no horizontal padding.
