@@ -1,3 +1,1 @@
-{
-  "operation": "status"
-}
+{"operation":"run","path":"ops/do-gateway/sector_one_article_test_20261230.py","request_id":"sectorprivate20261230a","timeout":300}
