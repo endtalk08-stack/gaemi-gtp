@@ -2568,7 +2568,9 @@ test('broadcast actual audio shows sector left and theme right beside the on-air
   await new Promise(r=>setTimeout(r,160));
   assert.deepEqual(frames[0],{talker:true,sector:['전력·전기설비'],theme:['전력 케이블','전력망·스마트그리드','희토류'],hidden:false});
   enders[0]();await new Promise(r=>setTimeout(r,100));
-  assert.deepEqual(frames[1],{talker:true,sector:[],theme:[],hidden:true});
+  assert.deepEqual(frames[1],{talker:true,sector:[],theme:[],hidden:false});
+  assert.equal(node().querySelector('[data-gnw-onair-side-title="sector"]').textContent,'섹터');
+  assert.equal(node().querySelector('[data-gnw-onair-side-title="theme"]').textContent,'테마');
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(r=>setTimeout(r,10));
   assert.equal(node().hidden,true);
