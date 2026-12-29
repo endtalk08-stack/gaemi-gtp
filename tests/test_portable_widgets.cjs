@@ -3405,6 +3405,16 @@ test('recording background keeps original header and uses staggered original rol
  assert.equal(draws[0].args[4],20,'folding draws only measured original header');
 });
 
+test('recorded center news ranking uses the same actual card width as popularity',()=>{
+ const src=readFileSync('frontend/editorial-widget-snapshot.js','utf8');
+ const body=src.slice(src.indexOf('function pcWidth('),src.indexOf('function contents('));
+ for(const width of [360,420,480]){
+  const layout=Function('localStorage','const VIEWPORT_WIDTH=1920,PC_PANEL_DEFAULT=360;'+body+';return cardLayout;')({getItem:()=>String(width)});
+  assert.equal(layout('topics').width-24,layout('popular').width-16,'same inner card width after original center and side-slot padding');
+  assert.equal(layout('topics').where,'center','keep original center widget markup and responsive styles');
+ }
+});
+
 test('recording news-topic snapshot reuses original center card, ranker and three-category question without polling',()=>{
  const dom=new JSDOM('<html data-workspace-kind="editorial" data-recording-snapshot><body><div id="centralWidgetDockBody"></div></body></html>',{url:'https://example.test/editorial',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,d=w.document;let requests=0,timers=0;
