@@ -3217,7 +3217,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  const moving=['현우산업','왜 올랐을까?','공급망 진입 기대감','섹터','테마'].map(sample);
  assert.ok(Math.abs(moving[0].y-initial[0].y)>5);
  assert.equal(moving[1].y,initial[1].y);
- assert.ok(Math.abs(moving[2].y-initial[2].y)>10);
+ assert.equal(moving[2].y,initial[2].y);assert.equal(moving[2].x,initial[2].x);
  assert.ok(Math.abs(moving[3].y-initial[3].y)>10);
  assert.ok(Math.abs(moving[4].y-initial[4].y)>10);
  assert.equal(moving[0].font,initial[0].font);assert.equal(moving[2].font,initial[2].font);
@@ -3229,12 +3229,13 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  script.value='';script.dispatchEvent(new w.Event('input'));assert.equal(d.querySelector('[data-esh-subject]').textContent,'현우산업');
  assert.equal(stops,1);assert.equal(trackStops,2);assert.equal(downloaded.length,1);assert.match(downloaded[0],/현우산업_1920x1080.*\.mp4$/);
  toggle.click();menu.querySelector('[data-esh-size-choice="1080"]').click();assert.equal(canvas.width,1080);assert.equal(canvas.height,1920);
- const portraitInitial=['현우산업','섹터','테마'].map(sample);
+ const portraitInitial=['현우산업','섹터','테마','공급망 진입 기대감'].map(sample);
  d.querySelector('[data-esh-play]').click();assert.equal(tts,2);report('speaking');now+=800;report('mouth','half');
- const portraitMoving=['현우산업','섹터','테마'].map(sample);
+ const portraitMoving=['현우산업','섹터','테마','공급망 진입 기대감'].map(sample);
  assert.ok(Math.abs(portraitMoving[0].y-portraitInitial[0].y)>5);
  assert.ok(Math.abs(portraitMoving[1].y-portraitInitial[1].y)>15);
  assert.ok(Math.abs(portraitMoving[2].y-portraitInitial[2].y)>15);
+ assert.equal(portraitMoving[3].y,portraitInitial[3].y);assert.equal(portraitMoving[3].x,portraitInitial[3].x);
  report('finished');
  rec.click();assert.equal(tts,3);rec.click();await new Promise(r=>setTimeout(r,20));assert.equal(starts,1);assert.equal(downloaded.length,1);
  const mode=d.querySelector('[data-esh-mode]'),gen=d.querySelector('[data-esh-generate]'),ai=d.querySelector('[data-esh-ai-script]'),playButton=d.querySelector('[data-esh-play]');
@@ -3273,4 +3274,7 @@ test('editorial short script is isolated, free model only, and reserves at most 
  const status=await shortScriptStatus(env,async(url,opts)=>{assert.equal(url,'https://openrouter.ai/api/v1/key');assert.equal(opts.method,'GET');return Response.json({data:{label:'private',is_free_tier:true,limit:0,usage:0,free_model_daily_requests:{used:3,limit:50,remaining:47}}});});
  const statusData=await status.json();assert.equal(statusData.daily_remaining,47);assert.equal(statusData.credit_limit,0);assert.equal(statusData.usage,0);assert.equal(statusData.label,undefined);assert.equal(state.count,before);
  const limited=await makeShortScript(body,env,async()=>Response.json({error:{metadata:{limit_source:'openrouter_new_account',provider_code:429,raw:'secret'}}},{status:429,headers:{'Retry-After':'30'}}),new Date('2026-12-30T00:00:00Z'));let ld=await limited.json();assert.equal(ld.limit_source,'openrouter_new_account');assert.equal(ld.retry_after_seconds,30);assert.equal(ld.raw,undefined);
+ const truncated=await makeShortScript(body,env,async(_url,opts)=>{const req=JSON.parse(opts.body);assert.equal(req.max_tokens,2000);assert.equal(req.reasoning.exclude,true);return Response.json({model:'free-test',choices:[{finish_reason:'length',message:{content:''}}]});},new Date('2026-12-30T00:00:00Z'));assert.equal((await truncated.json()).error,'short_output_truncated');
+ const empty=await makeShortScript(body,env,async()=>Response.json({model:'free-test',choices:[{finish_reason:'stop',message:{content:'<think>private</think>'}}]}),new Date('2026-12-30T00:00:00Z'));assert.equal((await empty.json()).error,'short_output_empty');
+ const parts=await makeShortScript(body,env,async()=>Response.json({model:'free-test',choices:[{finish_reason:'stop',message:{content:[{type:'reasoning',text:'private'},{type:'text',text:'야그들아, 공급망 진입 기대감으로 올랐어.'}]}}]}),new Date('2026-12-30T00:00:00Z'));assert.equal((await parts.json()).script,'야그들아, 공급망 진입 기대감으로 올랐어.');
 });
