@@ -523,6 +523,7 @@
       options.forEach(button=>{button.hidden=button.dataset.sectorMarket==='news-topics'&&!newsTopicsInCenter(target);button.setAttribute('aria-pressed',String(button.dataset.sectorMarket===selected));});
       target.classList.toggle('industry-sector-news-topics',news);
       target.classList.toggle('industry-sector-domestic',domestic);
+      target.classList.toggle('industry-sector-us-standard',!news&&market==='us');
       target.classList.toggle('industry-sector-folded',folded);
       fold.setAttribute('aria-expanded',String(!folded));
       fold.setAttribute('aria-label',folded?'섹터 위젯 펼치기':'섹터 위젯 접기');
