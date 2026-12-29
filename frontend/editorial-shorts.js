@@ -66,6 +66,7 @@ function normalizeBackground(kind,market,data,now=Date.now()){
  }
  return null;
 }
+const portraitCaptionLayout=new WeakMap();
 function renderCanvas(canvas,model,mouth,animationTime=null){
  const ctx=canvas.getContext('2d');if(!ctx)return;
  const W=canvas.width,H=canvas.height,portrait=H>W,scale=W/(portrait?1080:1920);
@@ -218,26 +219,28 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    ctx.fillStyle=shade;ctx.fillRect(0,H*.39,W,H*.61);
   }
   // Headline, category and the character remain one compact group like PC.
-  // The position follows the observed PC broadcast proportions. Reserve the same
-  // bottom slot for either one or two lines before painting the foreground.
+  // Reserve three lines at the fixed typography size before drawing anything.
+  // One, two and three-line articles keep exactly the same foreground positions.
   const captionWidth=W,captionText=String(model.keyword||'').trim();
-  const captionY=H*.83,captionHeight=H*.155;
-  const upper=Math.min(280*scale,captionHeight/1.24);
-  font(upper,900);
-  const singlePx=Math.floor(upper*captionWidth/Math.max(1,ctx.measureText(captionText).width));
-  let cap;
-  if(!captionText)cap={px:upper,lines:[],height:0};
-  else if(singlePx>=86*scale){const px=Math.min(upper,singlePx);cap={px,lines:[captionText],height:px*1.24};}
-  else {
-   const words=captionText.split(/\s+/),choices=[];
-   for(let i=1;i<words.length;i++)choices.push([words.slice(0,i).join(' '),words.slice(i).join(' ')]);
-   if(!choices.length){const chars=Array.from(captionText),i=Math.ceil(chars.length/2);choices.push([chars.slice(0,i).join(''),chars.slice(i).join('')]);}
-   const width=lines=>Math.max(...lines.map(line=>ctx.measureText(line).width));
-   choices.sort((a,b)=>width(a)-width(b));
-   const lines=choices[0],px=Math.min(upper,Math.floor(upper*captionWidth/Math.max(1,width(lines))),captionHeight/2/1.24);
-   cap={px,lines,height:lines.length*px*1.24};
+  const captionY=H*.75,captionPx=120*scale,captionStep=captionPx*1.24;
+  font(captionPx,900);
+  function captionLines(text){
+   if(!text)return [];
+   const words=text.split(/\s+/).filter(Boolean),groups=[[words.join(' ')]];
+   for(let i=1;i<words.length;i++)groups.push([words.slice(0,i).join(' '),words.slice(i).join(' ')]);
+   for(let i=1;i<words.length-1;i++)for(let j=i+1;j<words.length;j++)groups.push([words.slice(0,i).join(' '),words.slice(i,j).join(' '),words.slice(j).join(' ')]);
+   const maxWidth=lines=>Math.max(...lines.map(line=>ctx.measureText(line).width));
+   const fits=groups.filter(lines=>maxWidth(lines)<=captionWidth);
+   // Choose the fewest lines that fit, then balance the words. Exceptionally
+   // long text fits horizontally on at most three lines, never shrinking height.
+   const selected=fits.length?fits.sort((a,b)=>a.length-b.length||maxWidth(a)-maxWidth(b))[0]:groups.sort((a,b)=>maxWidth(a)-maxWidth(b)||a.length-b.length)[0];
+   return selected;
   }
-  const mascotHeight=H*.30,mascotY=H*.52;
+  const layoutKey=captionText+'|'+captionWidth+'|'+captionPx+'|'+family;
+  let cached=portraitCaptionLayout.get(canvas);
+  if(cached?.key!==layoutKey){cached={key:layoutKey,lines:captionLines(captionText)};portraitCaptionLayout.set(canvas,cached);}
+  const cap={px:captionPx,lines:cached.lines};
+  const mascotHeight=H*.30,mascotY=H*.44;
   const origin=mascotY/H-.145;
   // One computed font size for subject and both taxonomy values; the caption
   // line count must never resize or move those three elements.
@@ -250,11 +253,12 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   const gap=96*scale,sideWidth=W*.47-gap;
   tags(model.sectors,'섹터',W/2-gap,mascotY-18*scale,sideWidth,H*.30,colors.sector,'right',subjectSize);
   tags(model.themes,'테마',W/2+gap,mascotY-18*scale,sideWidth,H*.30,colors.theme,'left',subjectSize);
-  // Largest fixed keyword, with room for two or three lines rather than a tiny caption.
+  // Fixed 120px caption, with three reserved lines and no horizontal padding.
   if(captionText){
    font(cap.px,900);ctx.fillStyle=colors.keyword;ctx.textAlign='left';ctx.textBaseline='middle';
    cap.lines.forEach((line,i)=>{
-    const y=captionY+(i+.5)*cap.px*1.24,x=0,words=line.split(/\s+/).filter(Boolean);
+    const y=captionY+(i+.5)*captionStep,x=0,words=line.split(/\s+/).filter(Boolean);
+    if(ctx.measureText(line).width>captionWidth){if('wordSpacing' in ctx)ctx.wordSpacing='0px';ctx.fillText(line,x,y,captionWidth);return;}
     if(words.length>1&&'wordSpacing' in ctx){
      ctx.wordSpacing='0px';const extra=Math.max(0,(captionWidth-ctx.measureText(line).width)/(words.length-1));
      ctx.wordSpacing=extra+'px';ctx.fillText(line,x,y,captionWidth);ctx.wordSpacing='0px';
