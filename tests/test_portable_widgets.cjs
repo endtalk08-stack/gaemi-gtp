@@ -3245,6 +3245,12 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  const mascotHalf=1920*.30*470/1080/2;
  assert.ok(portraitInitial[1].x<=540-mascotHalf-28+.01,'sector stays clear of mascot');assert.ok(portraitInitial[2].x>=540+mascotHalf+28-.01,'theme stays clear of mascot');
  const sameFont=sample('전자 PCB');assert.ok(sameFont);assert.equal(parseFloat(sameFont.font.split(' ')[1]),parseFloat(portraitInitial[0].font.split(' ')[1]));
+ const pcGap=5*120/130;
+ const expectedTagCenter=40*1.15/2+40*1.15/2-40/2+pcGap+80*1.12/2;
+ const sectorFirst=sample('전자부품·디스플레이');
+ assert.ok(Math.abs(sectorFirst.y-portraitInitial[1].y-expectedTagCenter)<.01,'sector heading-to-name follows PC ratio');
+ assert.ok(Math.abs(sameFont.y-portraitInitial[2].y-expectedTagCenter)<.01,'theme heading-to-name exactly matches sector');
+ assert.ok(Math.abs(sample('자동차 전장').y-sameFont.y-(80*1.12+pcGap))<.01,'multiple names retain PC row gap');
  const locked=['현우산업','섹터','테마','전자 PCB'].map(sample);
  w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'왜 올랐을까?',direction:'up',keyword:'아일리아 바이오시밀러 임상 자금조달 기대감 상승 아주 긴 뉴스의 원인 설명 추가',sectors:['전자부품·디스플레이'],themes:['전자 PCB','자동차 전장']});
  ['현우산업','섹터','테마','전자 PCB'].forEach((s,i)=>{const p=sample(s);assert.deepEqual([p.x,p.y,p.font],[locked[i].x,locked[i].y,locked[i].font],'caption line count does not shift foreground');});
