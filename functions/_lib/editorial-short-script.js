@@ -1,5 +1,5 @@
 // Editorial-only OpenRouter free model. No public article is rewritten or persisted.
-export const SHORT_MODEL = 'qwen/qwen3.8-27b:free';
+export const SHORT_MODEL = 'google/gemma-4-31b-it:free';
 const LIMIT = 50;
 const QUOTA_KEY = 'private/editorial/short-script-quota.json';
 const reply = (data, status=200) => Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
@@ -13,6 +13,7 @@ async function reserve(env, day) {
     const previous=await env.DATA_R2.get(QUOTA_KEY);
     const old=previous?await previous.json():null;
     if(previous&&(!old||typeof old.day!=='string'||!Number.isInteger(old.count)||old.count<0)) throw Error('short_quota_unavailable');
+    if(old?.day>day)throw Error('short_quota_unavailable');
     const count=old?.day===day?old.count:0;
     if(count>=LIMIT)return null;
     const onlyIf=previous?{etagMatches:previous.etag}:{etagDoesNotMatch:'*'};
@@ -37,12 +38,16 @@ export async function makeShortScript(body,env,fetcher=fetch,now=new Date()) {
       body:JSON.stringify({model:SHORT_MODEL,provider:{allow_fallbacks:false},messages:[{role:'system',content:instruction},{role:'user',content:JSON.stringify({title,article:source})}],max_tokens:500,temperature:0.5,reasoning:{enabled:false},stream:false}),
       signal:AbortSignal.timeout(30000)
     });
-    if(response.status===429)return fail('short_provider_limit',429,extra);
-    if(response.status===401||response.status===403||response.status===402)return fail('short_provider_access',503,extra);
-    if(!response.ok)return fail('short_provider_unavailable',503,extra);
+    if(!response.ok){
+      const failure={...extra,provider_status:response.status};
+      if(response.status===429)return fail('short_provider_limit',429,failure);
+      if(response.status===401||response.status===403||response.status===402)return fail('short_provider_access',503,failure);
+      if(response.status===404)return fail('short_model_unavailable',503,failure);
+      return fail('short_provider_unavailable',503,failure);
+    }
     const answer=await response.json();
     const text=answer.choices?.[0]?.message?.content;
     if(answer.choices?.[0]?.finish_reason==='length'||typeof text!=='string'||!text.trim()||text.trim().length>1200)return fail('short_output_invalid',502,extra);
     return reply({ok:true,script:text.trim(),model:SHORT_MODEL,...extra});
-  }catch{return fail('short_provider_unavailable',503,extra);}
+  }catch(error){return fail(error?.name==='TimeoutError'||error?.name==='AbortError'?'short_provider_timeout':'short_provider_unavailable',503,extra);}
 }
