@@ -3230,6 +3230,8 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(stops,1);assert.equal(trackStops,2);assert.equal(downloaded.length,1);assert.match(downloaded[0],/현우산업_1920x1080.*\.mp4$/);
  toggle.click();menu.querySelector('[data-esh-size-choice="1080"]').click();assert.equal(canvas.width,1080);assert.equal(canvas.height,1920);
  const portraitInitial=['현우산업','섹터','테마','공급망 진입 기대감'].map(sample);
+ assert.ok(parseFloat(portraitInitial[3].font.split(' ')[1])>parseFloat(portraitInitial[0].font.split(' ')[1]),'the lower reason is larger than the stock name');
+ assert.ok(painted.includes('전자부품·디스플레이'),'sector name is never split inside a word in portrait');
  assert.ok(parseFloat(portraitInitial[3].font.split(' ')[1])>=130,'portrait lower keyword is PC-sized or larger');assert.equal(portraitInitial[3].x,0);assert.ok(parseFloat(portraitInitial[3].wordSpacing)>0,'short keyword is justified to both edges');
  d.querySelector('[data-esh-play]').click();assert.equal(tts,2);report('speaking');now+=800;report('mouth','half');
  const portraitMoving=['현우산업','섹터','테마','공급망 진입 기대감'].map(sample);
