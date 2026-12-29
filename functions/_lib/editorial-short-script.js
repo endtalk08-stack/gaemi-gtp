@@ -1,6 +1,6 @@
 // Editorial-only OpenRouter free model. No public article is rewritten or persisted.
-// The documented zero-cost router chooses currently available free endpoints.
-export const SHORT_MODEL = 'openrouter/free';
+// Pin a free text-capable model with optional reasoning; the random router can select small reasoning models.
+export const SHORT_MODEL = 'nvidia/nemotron-3.5-super-vl:free';
 const LIMIT = 50;
 const QUOTA_KEY = 'private/editorial/short-script-quota.json';
 const reply = (data, status=200) => Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
@@ -36,7 +36,7 @@ export async function makeShortScript(body,env,fetcher=fetch,now=new Date()) {
   try {
     const response=await fetcher('https://openrouter.ai/api/v1/chat/completions',{
       method:'POST',headers:{Authorization:'Bearer '+env.OPENROUTER_API_KEY.trim(),'Content-Type':'application/json'},
-      body:JSON.stringify({model:SHORT_MODEL,provider:{allow_fallbacks:true,ignore:['google-ai-studio'],max_price:{prompt:0,completion:0,request:0}},messages:[{role:'system',content:instruction},{role:'user',content:JSON.stringify({title,article:source})}],max_tokens:2000,temperature:0.5,reasoning:{effort:'low',exclude:true},stream:false}),
+      body:JSON.stringify({model:SHORT_MODEL,provider:{allow_fallbacks:false,max_price:{prompt:0,completion:0,request:0}},messages:[{role:'system',content:instruction},{role:'user',content:JSON.stringify({title,article:source})}],max_tokens:2000,temperature:0.5,reasoning:{enabled:false,exclude:true},stream:false}),
       signal:AbortSignal.timeout(60000)
     });
     if(!response.ok){
