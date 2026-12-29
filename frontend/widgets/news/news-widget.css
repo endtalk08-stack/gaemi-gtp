@@ -471,5 +471,15 @@ body:has(.gnw-onair-headline:not([hidden])) .gnw-onair-taxonomy:not([hidden]) {
   .gnw-onair-headline:not([hidden]) {
     justify-content:center;
     gap:clamp(6px,1.1dvh,12px);
+    width:94.8vw;
+  }
+  /* Restore the prior PC subject/category sizes and the former caption's
+     original 130/120/110/100/90px width-fit scale, now above the mascot. */
+  .gnw-onair-subject {font-size:clamp(20px,min(5vw,8vh),100px)}
+  .gnw-onair-classification {font-size:clamp(15px,min(2.5vw,4vh),46px)}
+  .gnw-onair-head-keyword {
+    font-size:min(var(--gnw-onair-size,6.77vw),14dvh);
+    white-space:nowrap;text-wrap:nowrap;overflow-wrap:normal;
+    line-height:1.12;
   }
 }
