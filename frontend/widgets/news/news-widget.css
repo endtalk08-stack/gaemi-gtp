@@ -469,7 +469,10 @@ body:has(.gnw-onair-headline:not([hidden])) .gnw-onair-taxonomy:not([hidden]) {
    The exact same 9:16 safe width and portrait typography are retained. */
 @media (orientation:landscape) {
   .gnw-onair-headline:not([hidden]) {
-    justify-content:center;
+    /* Match the former caption-to-character gap, but anchor above the
+       actual mascot rather than distributing the text across the stage. */
+    justify-content:flex-end;
+    bottom:calc(var(--gnw-stage-image-bottom) + var(--gnw-stage-image-h) + .4vw);
     gap:clamp(6px,1.1dvh,12px);
     width:94.8vw;
   }
