@@ -27,6 +27,6 @@ const pop=await capture('popular','us',popular,items);const firstPop=show('#pop'
 status.textContent='인기 '+pop.length+'페이지 캡처 성공 ('+pop[0].taxonomy.width+'x'+pop[0].taxonomy.height+')'+firstPop;
 const sec=await capture('sector','us',sector,sector.items);const firstSec=show('#sec',sec[0].taxonomy);
 status.textContent+='\n강세 '+sec.length+'페이지 캡처 성공 ('+sec[0].taxonomy.width+'x'+sec[0].taxonomy.height+')'+firstSec;
-status.textContent+='\nCAPTURE PASS';
+const out=document.createElement('canvas');out.width=1080;out.height=1920;const ctx=out.getContext('2d');ctx.drawImage(pop[0].taxonomy,0,57,1080,pop[0].taxonomy.height*1080/pop[0].taxonomy.width);ctx.drawImage(sec[0].taxonomy,0,57,1080,sec[0].taxonomy.height*1080/sec[0].taxonomy.width);const stream=out.captureStream(30);const tracks=stream.getVideoTracks();if(tracks.length!==1)throw Error('record_stream_missing');tracks.forEach(t=>t.stop());status.textContent+='\nCAPTURE PASS · 1080x1920 captureStream(30) PASS';
 })().catch(e=>{const el=document.querySelector('#status')||document.body;el.textContent='CAPTURE FAIL '+String(e)});
 </script></body></html>
