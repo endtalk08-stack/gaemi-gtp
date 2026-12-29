@@ -13,7 +13,7 @@ class EtfRanksTests(unittest.TestCase):
                     for i,s in enumerate(r.KR_ETFS)]}
             return {"output2":[{"stck_shrn_iscd":str(i).zfill(6),"hts_kor_isnm":"stock"+str(i),
                     "hts_avls":i+100,"tday_rsfl_rate":i-5} for i in range(12)]}
-        now=datetime(2026,12,25,7,tzinfo=timezone.utc)
+        now=datetime(2026,12,24,1,tzinfo=timezone.utc)
         d=r.build_kr(now,request,credentials=("test","test","test"))
         self.assertEqual(len(calls),7)
         self.assertEqual(len(calls[0][2]),34)
@@ -23,6 +23,31 @@ class EtfRanksTests(unittest.TestCase):
         self.assertEqual(d["weak_items"][0]["stocks"][0]["symbol"],"000002")
         self.assertEqual(d["session_date"],"2026-12-24")
         self.assertTrue(r.valid_snapshot(d,"kr",r.KR_SOURCE,17,now))
+    def test_closed_etf_uses_dated_daily_even_when_member_feed_empty(self):
+        from unittest.mock import patch
+        calls=[]
+        def request(path,tr,params,auth):
+            calls.append(tr)
+            if tr=="FHKST03010100":
+                i=list(r.KR_ETFS).index(params["FID_INPUT_ISCD"])
+                return {"output2":[{"stck_bsop_date":"20261229","stck_clpr":1000+i*10},
+                                   {"stck_bsop_date":"20261228","stck_clpr":1000}]}
+            if tr=="FHKST121600C0":return {"output2":[]}
+            raise AssertionError("closed rank must not use reset multprice")
+        now=datetime(2026,12,29,21,tzinfo=timezone.utc)
+        with patch.object(r,"_cache",{}),patch.object(r,"_read_saved",return_value=None):
+            d=r.build_kr(now,request,credentials=("test","test","test"))
+        self.assertEqual(d["session_date"],"2026-12-29")
+        self.assertEqual(d["items"][0]["code"],list(r.KR_ETFS)[-1])
+        self.assertAlmostEqual(d["items"][0]["change_pct"],16)
+        self.assertFalse(d["stale"])
+        self.assertTrue(d["members_partial"])
+        self.assertEqual(d["items"][0]["stocks"],[])
+        self.assertEqual(calls.count("FHKST03010100"),17)
+        self.assertTrue(r.valid_snapshot(d,"kr",r.KR_SOURCE,17,now))
+    def test_dated_day_missing_rejected(self):
+        with self.assertRaises(ValueError):
+            r.kr_daily_change("091160","2026-12-29",None,lambda *a:{"output2":[{"stck_bsop_date":"20261228","stck_clpr":1000}]})
     def test_no_zero_or_missing_etf_replacement(self):
         with self.assertRaises(ValueError):r.kr_etf_rows(None,lambda *a:{"output":[]})
     def test_signed(self):
