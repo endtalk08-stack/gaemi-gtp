@@ -9,8 +9,10 @@ test('the existing editorial grid installs the Shorts widget without putting it 
   assert.doesNotMatch(index,/editorial-shorts\.js|editorial-shorts\.css/);
   assert.match(edit,/'editorial-shorts':\{title:'쇼츠',required:true/);
   assert.match(ui,/gsc-head gnw-head/);
-  assert.match(ui,/'1080':1920,'720':1280/);
+  assert.match(ui,/'1080':1920,'1920':1080/);
   assert.match(css,/aspect-ratio:9\/16/);
+  assert.match(ui,/data-esh-size-toggle/);
+  assert.equal((ui.match(/data-esh-size-choice="(?:1080|1920)"/g)||[]).length,2);
 });
 test('shorts read the selected detail with existing voice/character and do not enter the broadcast queue',()=>{
   assert.match(news,/data-gnw-editor-single/);

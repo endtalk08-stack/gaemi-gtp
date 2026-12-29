@@ -1,6 +1,6 @@
 (() => {
 'use strict';
-const SIZES = {'1080':1920,'720':1280,'1920':1080,'1280':720};
+const SIZES = {'1080':1920,'1920':1080};
 let mounted=null, selected=null, play=null;
 const FORMATS=['video/mp4;codecs=avc1.420034,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm'];
 function createRecording(canvas){
@@ -124,17 +124,13 @@ function mount(host){
  const card=host.closest('[data-central-widget-id]');
  const head=document.createElement('div');
  head.className='gsc-head gnw-head esh-head';
- head.innerHTML='<span class="gsc-head__title" data-widget-drag-handle="editorial-shorts" title="끌어서 이동">영상 녹화</span><button type="button" class="esh-action esh-play" data-esh-play disabled>▶ 재생</button><button type="button" class="esh-action esh-record" data-esh-record disabled>● 녹화</button><button type="button" class="esh-action" data-esh-download hidden>다운로드</button><button type="button" class="esh-action" data-esh-full>캡처 화면</button><button type="button" class="gsc-head__button" aria-expanded="true" aria-controls="editorialShortsBody" aria-label="쇼츠 접기" title="쇼츠 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>';
+ head.innerHTML='<span class="gsc-head__title" data-widget-drag-handle="editorial-shorts" title="끌어서 이동">영상 녹화</span><button type="button" class="esh-action esh-play" data-esh-play disabled>▶ 재생</button><button type="button" class="esh-action esh-record" data-esh-record disabled>● 녹화</button><button type="button" class="esh-action" data-esh-download hidden>다운로드</button><button type="button" class="esh-action" data-esh-full>캡처 화면</button><div class="esh-option-control" data-esh-option-control><button type="button" class="esh-action" data-esh-edit-toggle aria-expanded="false" aria-controls="editorialVideoDirect">편집</button><div class="esh-option-panel esh-direct-panel" id="editorialVideoDirect" hidden><label>등락률·문구<input data-esh-rate type="text" placeholder="예: 12% 급등"></label><label>직접 쓴 멘트<textarea data-esh-script maxlength="1200" rows="5"></textarea></label></div></div><div class="esh-option-control" data-esh-option-control><button type="button" class="esh-action esh-menu-toggle" data-esh-size-toggle aria-label="영상 크기 선택" title="영상 크기 선택" aria-expanded="false" aria-controls="editorialVideoMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button><div class="esh-option-panel esh-size-menu" id="editorialVideoMenu" role="group" aria-label="영상 크기" hidden><button type="button" data-esh-size-choice="1920" aria-pressed="false">가로 · 16:9</button><button type="button" data-esh-size-choice="1080" aria-pressed="true">세로 · 9:16</button></div></div><button type="button" class="gsc-head__button" aria-expanded="true" aria-controls="editorialShortsBody" aria-label="쇼츠 접기" title="쇼츠 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>';
  card.querySelector(':scope > .central-widget-card__top')?.remove();
  host.before(head);
  host.id='editorialShortsBody';
  host.className='esh-body';
  host.innerHTML=`
-   <div class="esh-controls">
-     <label>영상 사이즈<select data-esh-size><option value="1080">세로 · 1080 × 1920</option><option value="1920">가로 · 1920 × 1080</option><option value="720">세로 · 720 × 1280</option><option value="1280">가로 · 1280 × 720</option></select></label>
-     <label>등락률·문구<input data-esh-rate type="text" placeholder="예: 12% 급등"></label>
-     <label>직접 쓴 멘트<textarea data-esh-script maxlength="1200" rows="5"></textarea></label>
-   </div>
+   <select data-esh-size hidden aria-hidden="true" tabindex="-1"><option value="1080">세로 · 1080 × 1920</option><option value="1920">가로 · 1920 × 1080</option></select>
    <div class="esh-preview">
      <p class="esh-status" role="status" data-esh-status></p>
      <div class="esh-capture" data-esh-capture>
@@ -159,10 +155,19 @@ function mount(host){
        </div>
      </div>
    </div>`;
- const get=id=>host.querySelector('[data-esh-'+id+']');
+ const get=id=>host.querySelector('[data-esh-'+id+']')||head.querySelector('[data-esh-'+id+']');
  const button=head.querySelector('[data-esh-play]'), status=get('status'), art=get('art'), frame=get('frame'), capture=get('capture');
  const character=get('character'),size=get('size'),rate=get('rate'),script=get('script'),canvas=get('canvas');
  const recordButton=head.querySelector('[data-esh-record]'),downloadButton=head.querySelector('[data-esh-download]');
+ const sizeToggle=get('size-toggle'),editToggle=get('edit-toggle'),sizeMenu=head.querySelector('#editorialVideoMenu'),editPanel=head.querySelector('#editorialVideoDirect');
+ const choices=[...head.querySelectorAll('[data-esh-size-choice]')];
+ function closeOptions(){sizeMenu.hidden=editPanel.hidden=true;sizeToggle.setAttribute('aria-expanded','false');editToggle.setAttribute('aria-expanded','false');}
+ function toggleOption(panel,button){const open=panel.hidden;closeOptions();panel.hidden=!open;button.setAttribute('aria-expanded',String(open));}
+ sizeToggle.onclick=()=>{if(!size.disabled)toggleOption(sizeMenu,sizeToggle);};
+ editToggle.onclick=()=>{if(!script.disabled)toggleOption(editPanel,editToggle);};
+ choices.forEach(choice=>{choice.onclick=()=>{if(size.disabled)return;size.value=choice.dataset.eshSizeChoice;scale();closeOptions();sizeToggle.focus();};});
+ document.addEventListener('click',event=>{if(!event.target.closest?.('[data-esh-option-control]'))closeOptions();});
+ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&(!sizeMenu.hidden||!editPanel.hidden)){closeOptions();sizeToggle.focus();}});
  let recording=null,finalizing=false,downloadUrl='',downloadName='',phase='idle',mouth='closed',frameRequest=0,model={};
  const images=Object.fromEntries([...character.querySelectorAll('img')].map(img=>[img.dataset.mouth,img]));
  const contextAvailable=(()=>{try{return Boolean(canvas.getContext('2d'));}catch(_){return false;}})();
@@ -180,7 +185,7 @@ function mount(host){
    fold.setAttribute('aria-label','쇼츠 '+(value?'접기':'펼치기'));
    fold.title=fold.getAttribute('aria-label');
    if(value)requestAnimationFrame(scale);
-   else stop();
+   else {closeOptions();stop();}
  }
  fold.onclick=()=>open(host.hidden);
  function scale(){
@@ -189,6 +194,7 @@ function mount(host){
    if(frame.clientWidth)art.style.setProperty('--esh-scale',String(frame.clientWidth/w));
    art.dataset.captureWidth=String(w);art.dataset.captureHeight=String(h);
    frame.dataset.orientation=h>w?'portrait':'landscape';
+   choices.forEach(choice=>choice.setAttribute('aria-pressed',String(choice.dataset.eshSizeChoice===String(w))));
    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
    draw();
  }
@@ -220,6 +226,7 @@ function mount(host){
    model={subject:current?.subject||'개미 FM',main:current?.main||'',sub:current?.sub||'',direction:current?.direction||art.dataset.direction,keyword:current?.keyword||'',sectors:current?.sectors||[],themes:current?.themes||[],rate:wording};
    button.disabled=Boolean(recording)||finalizing||(!selected&&!directText());
    recordButton.disabled=!contextAvailable||finalizing||(!selected&&!directText())||Boolean(play&&!recording);
+   sizeToggle.disabled=editToggle.disabled=size.disabled;choices.forEach(choice=>choice.disabled=size.disabled);
    draw();
  }
  function setPhase(state,nextMouth){
@@ -228,6 +235,7 @@ function mount(host){
    const active=state==='loading'||state==='speaking';
    character.hidden=state!=='speaking';
    script.disabled=size.disabled=rate.disabled=active;
+   if(active)closeOptions();
    if(!active){play=null;mouth='closed';character.dataset.mouth=mouth;if(frameRequest)cancelAnimationFrame(frameRequest);frameRequest=0;}
    button.textContent=active?'■ 정지':'▶ 재생';
    button.setAttribute('aria-pressed',String(active));
