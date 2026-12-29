@@ -190,7 +190,9 @@
     for (const id of active) {
       const row = data.benchmarks.find(r => r.id === KR_INDICES[id]);
       if (!(typeof row?.price === 'number' && Number.isFinite(row.price) && row.price > 0 &&
-            typeof row.change_pct === 'number' && Number.isFinite(row.change_pct))) { complete=false; continue; }
+            typeof row.change_pct === 'number' && Number.isFinite(row.change_pct))) {
+        complete=false;if(state[id].record)state[id].record.fresh=false;paint(id);continue;
+      }
       const previous=state[id].record;
       const asOf=String(data.session_date || data.as_of || '');
       const stamp=timeMs(data.fixed_quotes_as_of || data.fetched_at || data.as_of);
