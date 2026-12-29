@@ -3241,7 +3241,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(portraitInitial[1].font,categoryMain.font);
  assert.equal(portraitInitial[2].font,categoryMain.font);
  const titlePx=parseFloat(portraitInitial[0].font.split(' ')[1]),subPx=parseFloat(categoryQuestion.font.split(' ')[1]);
- assert.equal(titlePx,80,'PC headline ratio to 120px caption');assert.equal(parseFloat(categoryMain.font.split(' ')[1]),40);assert.equal(subPx,50);
+ assert.equal(titlePx,80,'PC headline ratio to 120px caption');assert.equal(parseFloat(categoryMain.font.split(' ')[1]),40);assert.equal(subPx,60);
  assert.ok(Math.abs(categoryMain.y-portraitInitial[0].y-(titlePx*1.1/2+subPx*1.15/2+28))<.01,'headline uses widened fixed margin');
  const mascotHalf=1920*.30*470/1080/2;
  assert.ok(portraitInitial[1].x<=540-mascotHalf-28+.01,'sector stays clear of mascot');assert.ok(portraitInitial[2].x>=540+mascotHalf+28-.01,'theme stays clear of mascot');
@@ -3265,9 +3265,13 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
   assert.equal([...lines.values()].map(x=>x.t).join(' '),keyword,'all caption words preserved');
   ['현우산업','섹터','테마','전자 PCB'].forEach((s,i)=>{const p=sample(s);assert.deepEqual([p.x,p.y,p.font],[locked[i].x,locked[i].y,locked[i].font]);});
  }
- const five=['바이오시밀러','비만치료제','장기테마이름이아주길어도','전자부품·디스플레이','데이터센터'];
+ const five=['바이오시밀러','비만치료제','장기테마이름이아주길어도폭에딱맞춰서표시하기','전자부품·디스플레이','데이터센터'];
  w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'왜 올랐을까?',direction:'up',keyword:'공급망 진입 기대감',sectors:['전자부품·디스플레이'],themes:five});
- const fiveSamples=five.map(sample);assert.ok(fiveSamples.every(Boolean));assert.equal(new Set(fiveSamples.map(s=>s.y)).size,5);for(const s of fiveSamples)assert.equal(parseFloat(s.font.split(' ')[1]),parseFloat(locked[0].font.split(' ')[1]));assert.ok(fiveSamples.at(-1).y+80*1.12/2+6<=1920*.75,'five spaced themes remain above the fixed caption even at the lowest floating phase');
+ const fiveSamples=five.map(sample);assert.ok(fiveSamples.every(Boolean));assert.equal(new Set(fiveSamples.map(s=>s.y)).size,5);for(const s of fiveSamples)assert.ok(parseFloat(s.font.split(' ')[1])<=80);for(let i=1;i<fiveSamples.length;i++)assert.ok(Math.abs(fiveSamples[i].y-fiveSamples[i-1].y-(80*1.12+16))<.01);assert.ok(fiveSamples.at(-1).y+80*1.12/2+6<=1920*.75,'five spaced themes remain above the fixed caption even at the lowest floating phase');
+ assert.ok(parseFloat(fiveSamples[2].font.split(' ')[1])<80,'long theme shrinks individually without changing row spacing');
+ w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'투자의견',keyword:'공급망 진입 기대감',sectors:['전자부품·디스플레이'],themes:['전자 PCB']});
+ assert.equal(parseFloat(sample('투자의견').font.split(' ')[1]),60);
+ assert.equal(parseFloat(sample('종목').font.split(' ')[1]),40);
  w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'왜 올랐을까?',direction:'up',keyword:'공급망 진입 기대감',sectors:['전자부품·디스플레이'],themes:['전자 PCB','자동차 전장']});
  d.querySelector('[data-esh-play]').click();assert.equal(tts,2);report('speaking');now+=800;report('mouth','half');
  const portraitMoving=['현우산업','섹터','테마','공급망 진입 기대감'].map(sample);
