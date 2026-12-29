@@ -3262,10 +3262,11 @@ test('editorial short script is isolated, free model only, and reserves at most 
   put:async(key,value,opts)=>{assert.equal(key,'private/editorial/short-script-quota.json');assert.deepEqual(opts.onlyIf,state?{etagMatches:String(etag)}:{etagDoesNotMatch:'*'});state=JSON.parse(value);etag++;return {etag:String(etag)};}
  }};
  const body={title:'현우산업',text:'공급망 진입 기대감으로 상승했다.'},now=new Date('2026-12-29T08:00:00Z');
- const fetcher=async(url,opts)=>{requests++;assert.equal(url,'https://openrouter.ai/api/v1/chat/completions');const v=JSON.parse(opts.body);assert.equal(v.model,SHORT_MODEL);assert.match(v.model,/:free$/);assert.equal(v.provider.allow_fallbacks,false);assert.equal(v.models,undefined);assert.equal(v.stream,false);assert.match(v.messages[1].content,/공급망 진입 기대감/);return Response.json({choices:[{finish_reason:'stop',message:{content:'야그들아, 공급망 진입 기대감으로 올랐어.'}}]});};
+ const fetcher=async(url,opts)=>{requests++;assert.equal(url,'https://openrouter.ai/api/v1/chat/completions');const v=JSON.parse(opts.body);assert.equal(v.model,SHORT_MODEL);assert.equal(SHORT_MODEL,'google/gemma-4-31b-it:free');assert.match(v.model,/:free$/);assert.equal(v.provider.allow_fallbacks,false);assert.equal(v.models,undefined);assert.equal(v.stream,false);assert.match(v.messages[1].content,/공급망 진입 기대감/);return Response.json({choices:[{finish_reason:'stop',message:{content:'야그들아, 공급망 진입 기대감으로 올랐어.'}}]});};
  assert.equal((await makeShortScript(body,{},fetcher,now)).status,503);assert.equal(requests,0);assert.equal(state,null);
  let result=await makeShortScript(body,env,fetcher,now);assert.equal(result.status,200);assert.equal((await result.json()).used,1);assert.equal(requests,1);
  state.count=49;result=await makeShortScript(body,env,async()=>{requests++;return new Response('',{status:429});},now);assert.equal(result.status,429);assert.equal(state.count,50);
  result=await makeShortScript(body,env,fetcher,now);assert.equal(result.status,429);assert.equal((await result.json()).error,'short_daily_limit');assert.equal(requests,2);
  result=await makeShortScript(body,env,fetcher,new Date('2026-12-30T00:00:00Z'));assert.equal(result.status,200);assert.equal(state.count,1);assert.equal(requests,3);
+ result=await makeShortScript(body,env,async()=>new Response('',{status:404}),new Date('2026-12-30T00:00:00Z'));assert.equal(result.status,503);const rejected=await result.json();assert.equal(rejected.error,'short_model_unavailable');assert.equal(rejected.provider_status,404);
 });
