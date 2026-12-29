@@ -309,7 +309,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   const origin=mascotY/H-.145;
   // Enlarge only the foreground subject; the existing side taxonomy,
   // category and 120px caption keep their own prior sizes and positions.
-  const subjectSize=80,categorySize=40,titleMaxPx=140*scale;
+  const subjectSize=80,categorySize=40,titleMaxPx=200*scale;
   const mascotWidth=Math.min(W*.42,mascotHeight*470/1080);
   const mascotClearance=28*scale;
   const gap=mascotWidth/2+mascotClearance;
