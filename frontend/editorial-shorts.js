@@ -34,11 +34,12 @@ function createRecording(canvas){
  }
  return {prepare,finish,mime};
 }
-function renderCanvas(canvas,model,mouth,float=0){
+function renderCanvas(canvas,model,mouth,animationTime=0){
  const ctx=canvas.getContext('2d');if(!ctx)return;
  const W=canvas.width,H=canvas.height,portrait=H>W,scale=W/(portrait?1080:1920);
- const colors={subject:'#f0818a',sector:'#6cc5a0',theme:'#80a9ef',text:'#eeeae4',muted:'#a4a4a4',up:'#c5a65c',down:'#7f9cd6'};
- const font=(px,weight)=>{ctx.font=weight+' '+px+'px Pretendard, "Noto Sans KR", "Malgun Gothic", sans-serif';};
+ const colors={subject:'#f0818a',sector:'#6cc5a0',theme:'#80a9ef',text:'#dedede',keyword:'#909090',muted:'#a4a4a4',up:'#c5a65c',down:'#7f9cd6'};
+ const family=getComputedStyle(document.documentElement).getPropertyValue('--gtp-font-family').trim()||'"Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+ const font=(px,weight)=>{ctx.font=weight+' '+px+'px '+family;};
  function wrap(value,maxWidth){
   const words=String(value||'').trim().split(/\s+/).filter(Boolean),lines=[];let line='';
   for(const word of words){
@@ -56,44 +57,66 @@ function renderCanvas(canvas,model,mouth,float=0){
   font(px,weight);lines=wrap(value,w);ctx.fillStyle=fill;ctx.textAlign='center';ctx.textBaseline='middle';
   const step=px*1.24,start=y+(h-(lines.length-1)*step)/2;lines.forEach((line,i)=>ctx.fillText(line,x,start+i*step,w));
  }
- function tags(values,heading,x,y,w,h,fill){
+ // Match the live on-air hierarchy: the category label is neutral, movement has
+ // its own accent, and only the registered sector/theme text gently moves.
+ function classification(x,y,w,h,size){
+  const main=String(model.main||''),sub=String(model.sub||'');
+  const question=model.direction==='up'||model.direction==='down';
+  let px=size*scale,subPx=question?px*1.25:px;
+  const gap=main&&sub?24*scale:0;
+  const widths=()=>{font(px,800);const m=ctx.measureText(main).width;font(subPx,800);return [m,ctx.measureText(sub).width];};
+  let [mw,sw]=widths();if(mw+sw+gap>w){const ratio=(w-gap)/(mw+sw);px*=ratio;subPx*=ratio;[mw,sw]=widths();}
+  const left=x-(mw+sw+gap)/2,cy=y+h/2;
+  ctx.textAlign='left';ctx.textBaseline='middle';font(px,800);ctx.fillStyle=['종목','시장'].includes(main)?colors.subject:main==='업종'?colors.sector:main==='테마'?colors.theme:'#a9a9a9';if(main)ctx.fillText(main,left,cy);
+  font(subPx,800);ctx.fillStyle=model.direction==='up'?'#d4bd78':model.direction==='down'?'#80a9ef':'#8ab4f8';if(sub)ctx.fillText(sub,left+mw+gap,cy);
+ }
+ function tags(values,heading,x,y,w,h,fill,align='center'){
   if(!values?.length)return;
-  const caption=values.join(' · '),headingPx=(portrait?36:42)*scale,gap=12*scale;
-  let px=(portrait?72:76)*scale,lines=[];
-  while(px>14*scale){font(px,800);lines=wrap(caption,w);if(headingPx*1.2+gap+lines.length*px*1.23<=h)break;px-=2*scale;}
-  font(px,800);lines=wrap(caption,w);
-  const lineHeight=px*1.23,total=headingPx*1.2+gap+lines.length*lineHeight;
-  const top=y+Math.max(0,(h-total)/2);
-  ctx.textAlign='center';ctx.textBaseline='middle';
-  font(headingPx,650);ctx.fillStyle=colors.muted;ctx.fillText(heading,x,top+headingPx/2,w);
-  font(px,850);ctx.fillStyle=fill;
-  lines.forEach((line,i)=>ctx.fillText(line,x,top+headingPx*1.2+gap+(i+.5)*lineHeight,w));
+  const headingPx=(portrait?36:43)*scale,gap=5*scale;
+  let px=(portrait?72:86)*scale,lines=[];
+  const fit=()=>values.flatMap((value,index)=>wrap(value,w).map(line=>({line,index})));
+  while(px>14*scale){font(px,800);lines=fit();if(headingPx*1.15+gap+lines.length*px*1.12<=h)break;px-=2*scale;}
+  font(px,800);lines=fit();
+  const lineHeight=px*1.12,total=headingPx*1.15+gap+lines.length*lineHeight;
+  const top=align==='center'?y+Math.max(0,(h-total)/2):y;
+  ctx.textAlign=align;ctx.textBaseline='middle';
+  font(headingPx,800);ctx.fillStyle=fill;ctx.fillText(heading,x,top+headingPx/2,w);
+  font(px,800);
+  lines.forEach(({line,index},i)=>{
+   const phase=(heading==='테마'?-.25:0)-(index%2)*.5;
+   const wave=animationTime?Math.sin((animationTime/6400+phase)*2*Math.PI):0;
+   ctx.fillText(line,x+wave*4*scale,top+headingPx*1.15+gap+(i+.5)*lineHeight-wave*4*scale,w);
+  });
  }
  function mascot(x,y,w,h){
   const img=model.images?.[mouth]||model.images?.closed;
   if(!img?.complete||!img.naturalWidth)return;
   const ratio=Math.min(w/img.naturalWidth,h/img.naturalHeight),iw=img.naturalWidth*ratio,ih=img.naturalHeight*ratio;
-  ctx.drawImage(img,x+(w-iw)/2,y+(h-ih)/2+float*scale,iw,ih);
+  ctx.drawImage(img,x+(w-iw)/2,y+(h-ih)/2,iw,ih);
  }
- ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='#0f1013';ctx.fillRect(0,0,W,H);
  const movement=colors[model.direction]||colors.muted;
  const subjectColor=model.main==='업종'?colors.sector:model.main==='테마'?colors.theme:['종목','시장'].includes(model.main)?colors.subject:colors.text;
  if(portrait){
   block(model.subject||'개미 FM',W/2,H*.105,W*.86,H*.14,124,subjectColor,900);
-  block([model.main,model.sub].filter(Boolean).join('  ·  '),W/2,H*.25,W*.87,H*.065,56,movement);
+  classification(W/2,H*.25,W*.87,H*.065,56);
   if(model.rate)block(model.rate,W/2,H*.32,W*.84,H*.065,72,movement);
   mascot(W*.27,H*.39,W*.46,H*.32);
   tags(model.sectors,'섹터',W*.16,H*.40,W*.29,H*.29,colors.sector);
   tags(model.themes,'테마',W*.84,H*.40,W*.29,H*.29,colors.theme);
-  block(model.keyword,W/2,H*.75,W*.86,H*.14,83,colors.text,850);
+  block(model.keyword,W/2,H*.75,W*.86,H*.14,83,colors.keyword,850);
  }else{
-  block(model.subject||'개미 FM',W/2,H*.095,W*.80,H*.13,112,subjectColor,900);
-  block([model.main,model.sub].filter(Boolean).join('  ·  '),W/2,H*.225,W*.83,H*.08,54,movement);
+  block(model.subject||'개미 FM',W/2,H*.13,W*.54,H*.105,86,subjectColor,900);
+  classification(W/2,H*.235,W*.54,H*.065,43);
   if(model.rate)block(model.rate,W/2,H*.315,W*.58,H*.06,61,movement);
   mascot(W*.345,H*.34,W*.31,H*.39);
-  tags(model.sectors,'섹터',W*.20,H*.40,W*.31,H*.25,colors.sector);
-  tags(model.themes,'테마',W*.80,H*.40,W*.31,H*.25,colors.theme);
-  block(model.keyword,W/2,H*.77,W*.86,H*.14,77,colors.text,850);
+  // Actual broadcast aligns text toward the mascot, beginning near its antenna.
+  const columnGap=H*.18/2+12*scale,sideWidth=Math.min(W*.82,1200*scale)/2-columnGap;
+  tags(model.sectors,'섹터',W/2-columnGap,H*.345,sideWidth,H*.37,colors.sector,'right');
+  tags(model.themes,'테마',W/2+columnGap,H*.345,sideWidth,H*.37,colors.theme,'left');
+  // Same lower caption centre as the current recording; larger type, using the
+  // available width rather than moving the caption or resizing the mascot.
+  block(model.keyword,W/2,H*.755,W*.94,H*.17,130,colors.keyword,900);
  }
 }
 function mount(host){
@@ -144,7 +167,7 @@ function mount(host){
  const images=Object.fromEntries([...character.querySelectorAll('img')].map(img=>[img.dataset.mouth,img]));
  const contextAvailable=(()=>{try{return Boolean(canvas.getContext('2d'));}catch(_){return false;}})();
  if(contextAvailable)frame.classList.add('esh-canvas-active');
- function draw(){if(contextAvailable)renderCanvas(canvas,{...model,images},mouth,phase==='speaking'?Math.sin(Date.now()/500)*6:0);}
+ function draw(){if(contextAvailable)renderCanvas(canvas,{...model,images},mouth,phase==='speaking'?Date.now():0);}
  function animate(){if(!frameRequest)frameRequest=requestAnimationFrame(function tick(){frameRequest=0;draw();if(phase==='speaking')animate();});}
  for(const img of Object.values(images))img.addEventListener('load',draw);
  document.fonts?.ready?.then(draw).catch(()=>{});

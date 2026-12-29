@@ -3173,10 +3173,10 @@ test('popular rank routes reuse exact registered sector and theme metadata in bo
 
 test('administrator recording preserves exact pixel dimensions, waits for voice, and captures only its audio',async()=>{
  const dom=new JSDOM('<section data-central-widget-id="editorial-shorts"><div id="host"></div></section>',{url:'https://example.test/editorial',runScripts:'outside-only',pretendToBeVisual:true});
- const w=dom.window,d=w.document;let callback,report,starts=0,stops=0,tts=0,downloaded=[],trackStops=0,streams=[],connects=0,painted=[];
+ const w=dom.window,d=w.document;let callback,report,starts=0,stops=0,tts=0,downloaded=[],trackStops=0,streams=[],connects=0,painted=[],fontSamples=[];
  w.ResizeObserver=class{observe(){}};
  w.HTMLImageElement.prototype.decode=async()=>{};
- w.HTMLCanvasElement.prototype.getContext=function(){return {fillRect(){},fillText(t){painted.push(t);},drawImage(){},measureText(t){return {width:t.length*30};}}};
+ w.HTMLCanvasElement.prototype.getContext=function(){return {fillRect(){},fillText(t,x,y){painted.push(t);fontSamples.push({t,font:this.font,x,y});},drawImage(){},measureText(t){return {width:t.length*30};}}};
  const v={kind:'video',stop(){trackStops++;}},a={kind:'audio',stop(){trackStops++;}};
  w.HTMLCanvasElement.prototype.captureStream=function(fps){assert.equal(fps,30);streams.push([this.width,this.height]);return {getVideoTracks:()=>[v]};};
  w.MediaStream=class{constructor(tracks){this.tracks=tracks;}getTracks(){return this.tracks;}};
@@ -3203,6 +3203,8 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(canvas.width,1080);assert.equal(canvas.height,1920);
  sel.value='1920';sel.onchange();assert.equal(canvas.width,1920);assert.equal(canvas.height,1080);
  assert.ok(painted.some(x=>x.includes('현우산업')));assert.ok(painted.some(x=>x.includes('왜 올랐을까?')));
+ const caption=fontSamples.filter(x=>x.t==='공급망 진입 기대감').at(-1);assert.ok(parseFloat(caption.font.split(' ')[1])>=120);assert.ok(Math.abs(caption.y-1080*.84)<1);
+ const source=readFileSync('frontend/editorial-shorts.js','utf8');assert.match(source,/ctx\.drawImage\(img,x\+\(w-iw\)\/2,y\+\(h-ih\)\/2,iw,ih\)/);assert.doesNotMatch(source,/drawImage[^\n]*float/);
  rec.click();assert.equal(tts,1);assert.equal(starts,0);assert.match(d.querySelector('[data-esh-status]').textContent,/음성 준비 중/);
  await callback({id:'existing-local-tts'});assert.equal(starts,1);assert.deepEqual(streams,[[1920,1080]]);assert.equal(connects,2);
  report('speaking');report('mouth','open');report('finished');await new Promise(r=>setTimeout(r,20));
