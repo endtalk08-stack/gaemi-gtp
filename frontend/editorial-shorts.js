@@ -69,19 +69,24 @@ function normalizeBackground(kind,market,data,now=Date.now()){
 const portraitCaptionLayout=new WeakMap();
 function bgFrameState(bg,elapsed){
  const frames=bg?.frames||[],topics=bg?.kind==='topics',rolling=bg?.kind==='popular'||bg?.kind==='sector'||topics;
- const period=topics?7600:10000,swap=topics?500:780;
+ const motion=frames[0]?.geometry?.taxonomy?.motion||frames[0]?.geometry?.motion;
+ const period=motion?.periodMs||(topics?7600:10000),swap=motion?.switchOffsetMs||(topics?500:780);
  const cycle=Math.floor(Math.max(0,elapsed)/period),offset=Math.max(0,elapsed)%period;
  const out=rolling&&frames.length>1&&cycle>0&&offset<swap;
  const incoming=rolling&&(topics||frames.length>1&&cycle>0)&&!out;
  const index=(Math.max(0,cycle-(out?1:0)))%Math.max(1,frames.length);
  const page=frames[index],age=out?period:Math.max(0,offset-(cycle&&rolling&&frames.length>1?swap:0));
  const detail=bg?.kind==='popular'&&age>=4000?'news':'taxonomy';
- return {page,image:page?.[detail],detail,out,incoming,offset,age,rolling,topics};
+ return {page,image:page?.[detail],detail,out,incoming,offset,age,rolling,topics,motion};
 }
 function bgEase(t,x1,y1,x2,y2){
  t=Math.max(0,Math.min(1,t));let lo=0,hi=1;
  for(let i=0;i<14;i++){const u=(lo+hi)/2,v=1-u;if(3*v*v*u*x1+3*v*u*u*x2+u*u*u<t)lo=u;else hi=u;}
  const u=(lo+hi)/2,v=1-u;return 3*v*v*u*y1+3*v*u*u*y2+u*u*u;
+}
+function bgMotionEase(t,name){
+ const m=String(name||'').match(/^cubic-bezier\(([^)]+)\)$/);const values=m?m[1].split(',').map(Number):name==='ease-in'?[.42,0,1,1]:[.42,0,.58,1];
+ return bgEase(t,...values);
 }
 function drawWidgetBackground(ctx,bg,W,H,elapsed){
  const state=bgFrameState(bg,elapsed),{page,image}=state;if(!image?.width||!image?.height)return false;
@@ -94,7 +99,7 @@ function drawWidgetBackground(ctx,bg,W,H,elapsed){
  }
  const nodes=g?.nodes||[],body=g?.body,base=page.base?.[state.detail]||page.base;
  if(!state.rolling||!nodes.length||!body||!base?.width){ctx.drawImage(image,0,top,W,image.height*ratio);return true;}
- const isTopics=state.topics,animating=state.out||state.incoming&&state.age<(isTopics?650:850+Math.max(0,nodes.length-1)*115);
+ const isTopics=state.topics,m=g.motion||state.motion||{},animating=state.out||state.incoming&&state.age<(isTopics?(m.nounIn?.durationMs||650):(m.in?.durationMs||850)+Math.max(0,nodes.length-1)*(m.in?.delayStepMs||115));
  if(!animating&&!isTopics){ctx.drawImage(image,0,top,W,image.height*ratio);return true;}
  ctx.drawImage(base,0,top,W,base.height*ratio);
  for(let i=0;i<nodes.length;i++){
@@ -102,17 +107,18 @@ function drawWidgetBackground(ctx,bg,W,H,elapsed){
   let dx=0,dy=0,alpha=1;
   if(isTopics){
    if(n.role==='noun'){
-    if(state.out)dy=-1.1*n.height*bgEase(state.offset/450,.42,0,1,1);
-    else if(state.incoming)dy=1.1*n.height*(1-bgEase(state.age/650,.2,.8,.2,1));
+    if(state.out){const a=m.nounOut||{};dy=(a.translateYPercent??-110)/100*n.height*bgMotionEase(state.offset/(a.durationMs||450),a.easing||'ease-in');}
+    else if(state.incoming){const a=m.nounIn||{};dy=(a.translateYPercent??110)/100*n.height*(1-bgMotionEase(state.age/(a.durationMs||650),a.easing||'cubic-bezier(.2,.8,.2,1)'));}
    }else{
     const idx=Number.isInteger(n.index)?n.index:i;
-    const t=((elapsed+6400-(1300*idx)%6400)%6400)/3200;
-    const p=bgEase(t<=1?t:2-t,.42,0,.58,1),rowScale=g.captureScale||2;
-    dx=(-4+8*p)*rowScale;dy=(3-8*p)*rowScale;
-    if(state.out){const p=bgEase(state.offset/450,.42,0,1,1);alpha=1-p;dy-=24*rowScale*p;}
+    const f=m.float||{},period=f.periodMs||6400,delay=f.delayStepMs??-1300;
+    const t=((elapsed-delay*idx)%period+period)%period/(period/2),p=bgMotionEase(t<=1?t:2-t,f.easing||'ease-in-out'),rowScale=g.captureScale||2;
+    dx=((f.fromX??-4)+((f.toX??4)-(f.fromX??-4))*p)*rowScale;
+    dy=((f.fromY??3)+((f.toY??-5)-(f.fromY??3))*p)*rowScale;
+    if(state.out){const a=m.wordOut||{},p=bgMotionEase(state.offset/(a.durationMs||450),a.easing||'ease-in');alpha=1-p;dy+=(a.translateYPx??-24)*rowScale*p;}
    }
-  }else if(state.out){const p=bgEase((state.offset-i*35)/550,.4,0,.7,.3);dy=-1.15*n.height*p;alpha=1-p;}
-  else if(state.incoming){const p=bgEase((state.age-i*115)/850,.2,.8,.2,1);dy=1.15*n.height*(1-p);alpha=p;}
+  }else if(state.out){const a=m.out||{},p=bgMotionEase((state.offset-i*(a.delayStepMs||35))/(a.durationMs||550),a.easing||'cubic-bezier(.4,0,.7,.3)');dy=(a.translateYPercent??-115)/100*n.height*p;alpha=1-p;}
+  else if(state.incoming){const a=m.in||{},p=bgMotionEase((state.age-i*(a.delayStepMs||115))/(a.durationMs||850),a.easing||'cubic-bezier(.2,.8,.2,1)');dy=(a.translateYPercent??115)/100*n.height*(1-p);alpha=p;}
   if(alpha<=.001)continue;
   const clip=n.clip||body;ctx.save();ctx.beginPath();ctx.rect(clip.x*ratio,top+clip.y*ratio,clip.width*ratio,clip.height*ratio);ctx.clip();
   ctx.globalAlpha=alpha;ctx.drawImage(image,n.x,n.y,n.width,n.height,(n.x+dx)*ratio,top+(n.y+dy)*ratio,n.width*ratio,n.height*ratio);ctx.restore();
@@ -419,7 +425,7 @@ function mount(host){
    return;
   }
   if(!backgroundPending)return;
-  try{let raw,data;if(kind==='topics'){const articles=window.GaemiGTPNewsData?.getItems?.()||[];data={kind,market,rows:articles};}else{const response=await fetch(backgroundPath(kind,market),{cache:'no-store',signal:AbortSignal.timeout(20000)});if(!response.ok)throw Error('background_unavailable');raw=await response.json();data=normalizeBackground(kind,market,raw);}if(id!==backgroundSerial)return;if(!data)throw Error('background_invalid');if(kind==='topics'||kind==='schedule'||((kind==='popular'||kind==='sector')&&data.rows.length)){backgroundStatus.textContent='PC 원본 위젯 영상 준비 중…';data.frames=await window.GaemiGTPEditorialWidgetSnapshot.capture(kind,market,raw,data.rows,()=>id===backgroundSerial,tone.value);if(!data.frames.length)throw Error('snapshot_empty');}if(id!==backgroundSerial)return;backgroundData=data;backgroundStatus.textContent=data.rows.length?'기존 위젯 데이터 준비 완료':'확정 데이터 없음';}
+  try{let raw=null,data;if(kind==='topics'){const articles=window.GaemiGTPNewsData?.getItems?.()||[];data={kind,market,rows:articles};}else{const response=await fetch(backgroundPath(kind,market),{cache:'no-store',signal:AbortSignal.timeout(20000)});if(!response.ok)throw Error('background_unavailable');raw=await response.json();data=normalizeBackground(kind,market,raw);}if(id!==backgroundSerial)return;if(!data)throw Error('background_invalid');if(kind==='topics'||kind==='schedule'||((kind==='popular'||kind==='sector')&&data.rows.length)){backgroundStatus.textContent='PC 원본 위젯 영상 준비 중…';data.frames=await window.GaemiGTPEditorialWidgetSnapshot.capture(kind,market,raw,data.rows,()=>id===backgroundSerial,tone.value);if(!data.frames.length)throw Error('snapshot_empty');}if(id!==backgroundSerial)return;backgroundData=data;backgroundStatus.textContent=data.rows.length?'기존 위젯 데이터 준비 완료':'확정 데이터 없음';}
   catch(error){if(id===backgroundSerial)backgroundStatus.textContent=String(error?.message||'').startsWith('snapshot_')?'PC 원본 위젯 영상을 만들지 못했어요. 다시 선택해 주세요.':'위젯 데이터를 불러오지 못했어요. 다시 선택해 주세요.';}
   finally{if(id===backgroundSerial){backgroundPending=false;paint();}}
  }
@@ -547,9 +553,11 @@ function mount(host){
    fold?.setAttribute('aria-expanded',String(!backgroundData.folded));
    control('close','배경 위젯 닫기',()=>{background.value='none';void loadBackground();});
    if(widgetMenuOpen&&markets&&g.controls.market){
-    const rect=g.controls.market,m=document.createElement('div');m.className='gnw-broadcast-menu kr-popular__market-menu';m.dataset.eshWidgetMarketMenu='true';m.setAttribute('role','group');m.setAttribute('aria-label','시장 선택');
+    const rect=g.controls.market,m=document.createElement('div');m.className=backgroundData.kind==='sector'?'gswr-market-menu':'gnw-broadcast-menu kr-popular__market-menu';m.dataset.eshWidgetMarketMenu='true';m.setAttribute('role','group');m.setAttribute('aria-label','시장 선택');
     Object.assign(m.style,{position:'absolute',left:'auto',right:Math.max(0,100-(rect.x+rect.width)*ratio/W*100)+'%',top:((H*.03+(rect.y+rect.height)*ratio)/H*100)+'%',width:'112px',maxWidth:'45%',pointerEvents:'auto',zIndex:'3',background:tone.value==='light'?'#fff':'#1b1c20',color:tone.value==='light'?'#262626':'#ddd',border:'1px solid '+(tone.value==='light'?'#ddd':'#444')});
-    for(const [market,name] of [['kr','국내'],['us','해외']]){const b=document.createElement('button');b.type='button';b.textContent=name;b.dataset.eshWidgetMarket=market;b.setAttribute('aria-pressed',String(backgroundMarket.value===market));b.onclick=e=>{e.stopPropagation();widgetMenuOpen=false;if(backgroundMarket.value!==market){backgroundMarket.value=market;void loadBackground();}else syncWidgetControls();};m.append(b);}
+    if(g.controls.menu){const p=g.controls.menu;place(m,p);m.style.right='auto';m.style.maxWidth='none';m.style.width=(p.width*ratio/W*100)+'%';m.style.height='auto';}
+    const options=g.controls.options?.filter(o=>['kr','us'].includes(o.value))||[];
+    for(const [market,name] of options.length?options.map(o=>[o.value,o.label]):[['kr','국내'],['us','해외']]){const b=document.createElement('button');b.type='button';b.textContent=name;b.dataset.eshWidgetMarket=market;b.setAttribute('aria-pressed',String(backgroundMarket.value===market));b.onclick=e=>{e.stopPropagation();widgetMenuOpen=false;if(backgroundMarket.value!==market){backgroundMarket.value=market;void loadBackground();}else syncWidgetControls();};m.append(b);}
     m.addEventListener('pointerdown',e=>e.stopPropagation());widgetControls.append(m);
    }
  }
