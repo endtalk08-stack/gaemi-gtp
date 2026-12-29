@@ -32,6 +32,25 @@
     e.dataset.label=name;if(split)e.dataset.split=split;
     color(e,rate);return e;
   }
+  function resolvedGroups(data){
+    const rows=data?.fixed_groups;
+    if(!Array.isArray(rows)||rows.length!==groups.length)return groups;
+    const seen=new Set(),out=[];
+    for(let i=0;i<groups.length;i++){
+      const original=groups[i],row=rows[i];
+      if(row?.label!==original[0]||!Array.isArray(row.stocks)||row.stocks.length!==original[3].length)return groups;
+      const stocks=[];
+      for(const stock of row.stocks){
+        const code=stock?.ticker,name=stock?.name;
+        if(typeof code!=='string'||!(/^[0-9][A-Z0-9]{5}$/).test(code)||seen.has(code)||typeof name!=='string'||!name.trim()||!finite(data.fixed_quotes?.[code]?.change_pct))return groups;
+        seen.add(code);
+        // Reuse the owner's short display names for existing companies.
+        stocks.push(original[3].find(x=>x[0]===code)||[code,name]);
+      }
+      out.push([original[0],original[1],original[2],stocks]);
+    }
+    return seen.size===30?out:groups;
+  }
   function readyStocks(data){return Boolean(data?.fixed_quotes && Object.keys(data.fixed_quotes).some(k=>finite(data.fixed_quotes[k]?.change_pct)));}
   function ready(data){
     return Array.isArray(data?.weak_items) && data.weak_items.length===3 &&
@@ -189,6 +208,9 @@
     if(!root?.isConnected || root.dataset.layout!=='broadcast-dashboard' || !(root.classList.contains('krbd-stocks-only')?readyStocks(data):ready(data)))return false;
     // A temporarily stale response cannot clear a verified live quote.
     if(data.dashboard_stale)return true;
+    const actual=[...root.querySelectorAll('.krbd-stock-grid [data-quote-id]')].map(e=>e.dataset.quoteId);
+    const expected=resolvedGroups(data).flatMap(g=>g[3].map(x=>x[0]));
+    if(actual.length!==expected.length||actual.some((x,i)=>x!==expected[i]))return false;
     let refit=false;
     for(const t of root.querySelectorAll('.krbd-stock-grid [data-quote-id]')){
       const q=data.fixed_quotes[t.dataset.quoteId], rate=t.querySelector('.krbd-rate');
@@ -241,10 +263,10 @@
     const before=new Map([...root.querySelectorAll('[data-rank-key]')].map(t=>[t.dataset.rankKey,t.getBoundingClientRect()]));
     root.dataset.layout='broadcast-dashboard';
     root.classList.toggle('krbd-stocks-only',stocksOnly);
-    const center=el('div','krbd-center'),top=el('div','krbd-markets');
+    const center=el('div','krbd-center'),top=el('div','krbd-markets'),selected=resolvedGroups(data);
     if(stocksOnly){
       stopSideRoll();
-      center.append(groupRow(groups.slice(0,5),data.fixed_quotes,true),groupRow(groups.slice(5),data.fixed_quotes,true));
+      center.append(groupRow(selected.slice(0,5),data.fixed_quotes,true),groupRow(selected.slice(5),data.fixed_quotes,true));
       root.replaceChildren(center);fit(root);
       if(typeof ResizeObserver!=='undefined'){observer?.disconnect();observer=new ResizeObserver(()=>fit(root));observer.observe(root);}
       return;
@@ -254,7 +276,7 @@
       const t=tile(name,b?.change_pct??q?.changePct,undefined,id,b?.price??q?.price??null);top.append(t);
     }
     const empty=el('div','krbd-market-placeholder','X');empty.setAttribute('aria-label','미연결 시장지표');top.append(empty);
-    center.append(top,groupRow(groups.slice(0,5),data.fixed_quotes),groupRow(groups.slice(5),data.fixed_quotes));
+    center.append(top,groupRow(selected.slice(0,5),data.fixed_quotes),groupRow(selected.slice(5),data.fixed_quotes));
     root.replaceChildren(side(data.items.slice(0,3)),center,side(data.weak_items));
     fit(root);
     if(typeof ResizeObserver!=='undefined'){observer?.disconnect();observer=new ResizeObserver(()=>fit(root));observer.observe(root);}
