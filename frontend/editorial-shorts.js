@@ -77,7 +77,7 @@ function bgFrameState(bg,elapsed){
  const index=(Math.max(0,cycle-(out?1:0)))%Math.max(1,frames.length);
  const page=frames[index],age=out?period:Math.max(0,offset-(cycle&&rolling&&frames.length>1?swap:0));
  const detail=bg?.kind==='popular'&&age>=4000?'news':'taxonomy';
- return {page,image:page?.[detail],detail,out,incoming,offset,age,rolling,topics,motion};
+ return {page,image:page?.[detail],detail,out,incoming,offset,age,cycle,period,swap,rolling,topics,motion};
 }
 function bgEase(t,x1,y1,x2,y2){
  t=Math.max(0,Math.min(1,t));let lo=0,hi=1;
@@ -102,6 +102,7 @@ function drawWidgetBackground(ctx,bg,W,H,elapsed){
  const isTopics=state.topics,m=g.motion||state.motion||{},animating=state.out||state.incoming&&state.age<(isTopics?(m.nounIn?.durationMs||650):(m.in?.durationMs||850)+Math.max(0,nodes.length-1)*(m.in?.delayStepMs||115));
  if(!animating&&!isTopics){ctx.drawImage(image,0,top,W,image.height*ratio);return true;}
  ctx.drawImage(base,0,top,W,base.height*ratio);
+ const piece=(rect,dx,dy,alpha,clip)=>{if(!rect?.width||!rect.height||alpha<=.001)return;ctx.save();ctx.beginPath();ctx.rect(clip.x*ratio,top+clip.y*ratio,clip.width*ratio,clip.height*ratio);ctx.clip();ctx.globalAlpha=alpha;ctx.drawImage(image,rect.x,rect.y,rect.width,rect.height,(rect.x+dx)*ratio,top+(rect.y+dy)*ratio,rect.width*ratio,rect.height*ratio);ctx.restore();};
  for(let i=0;i<nodes.length;i++){
   const n=nodes[i];if(!n?.width||!n.height)continue;
   let dx=0,dy=0,alpha=1;
@@ -112,16 +113,21 @@ function drawWidgetBackground(ctx,bg,W,H,elapsed){
    }else{
     const idx=Number.isInteger(n.index)?n.index:i;
     const f=m.float||{},period=f.periodMs||6400,delay=f.delayStepMs??-1300;
-    const t=((elapsed-delay*idx)%period+period)%period/(period/2),p=bgMotionEase(t<=1?t:2-t,f.easing||'ease-in-out'),rowScale=g.captureScale||2;
+    const floatAge=state.out?state.period+state.offset-(state.cycle>1?state.swap:0):state.age;
+    const t=((floatAge-delay*idx)%period+period)%period/(period/2),p=bgMotionEase(t<=1?t:2-t,f.easing||'ease-in-out'),rowScale=g.captureScale||2;
     dx=((f.fromX??-4)+((f.toX??4)-(f.fromX??-4))*p)*rowScale;
     dy=((f.fromY??3)+((f.toY??-5)-(f.fromY??3))*p)*rowScale;
-    if(state.out){const a=m.wordOut||{},p=bgMotionEase(state.offset/(a.durationMs||450),a.easing||'ease-in');alpha=1-p;dy+=(a.translateYPx??-24)*rowScale*p;}
+    if(n.rank?.width&&n.word?.width){
+     piece(n.rank,dx,dy,1,n.clip||body);
+     let wordDy=dy;
+     if(state.out){const a=m.wordOut||{},p=bgMotionEase(state.offset/(a.durationMs||450),a.easing||'ease-in');alpha=1-p;wordDy+=(a.translateYPx??-24)*rowScale*p;}
+     else if(state.incoming){const a=m.wordIn||{},p=bgMotionEase(state.age/(a.durationMs||650),a.easing||'cubic-bezier(.2,.8,.2,1)');alpha=p;wordDy+=(a.translateYPx??24)*rowScale*(1-p);}
+     piece(n.word,dx,wordDy,alpha,n.clip||body);continue;
+    }
    }
   }else if(state.out){const a=m.out||{},p=bgMotionEase((state.offset-i*(a.delayStepMs||35))/(a.durationMs||550),a.easing||'cubic-bezier(.4,0,.7,.3)');dy=(a.translateYPercent??-115)/100*n.height*p;alpha=1-p;}
   else if(state.incoming){const a=m.in||{},p=bgMotionEase((state.age-i*(a.delayStepMs||115))/(a.durationMs||850),a.easing||'cubic-bezier(.2,.8,.2,1)');dy=(a.translateYPercent??115)/100*n.height*(1-p);alpha=p;}
-  if(alpha<=.001)continue;
-  const clip=n.clip||body;ctx.save();ctx.beginPath();ctx.rect(clip.x*ratio,top+clip.y*ratio,clip.width*ratio,clip.height*ratio);ctx.clip();
-  ctx.globalAlpha=alpha;ctx.drawImage(image,n.x,n.y,n.width,n.height,(n.x+dx)*ratio,top+(n.y+dy)*ratio,n.width*ratio,n.height*ratio);ctx.restore();
+  piece(n,dx,dy,alpha,n.clip||body);
  }
  return true;
 }
