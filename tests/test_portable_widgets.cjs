@@ -3233,6 +3233,14 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  const portraitInitial=['현우산업','섹터','테마','공급망 진입 기대감'].map(sample);
  assert.ok(parseFloat(portraitInitial[3].font.split(' ')[1])>parseFloat(portraitInitial[0].font.split(' ')[1]),'the lower reason is larger than the stock name');
  assert.ok(parseFloat(portraitInitial[3].font.split(' ')[1])>=130,'portrait lower keyword is PC-sized or larger');assert.equal(portraitInitial[3].x,0);assert.ok(parseFloat(portraitInitial[3].wordSpacing)>0,'short keyword is justified to both edges');
+ const sameFont=sample('전자 PCB');assert.ok(sameFont);assert.equal(parseFloat(sameFont.font.split(' ')[1]),parseFloat(portraitInitial[0].font.split(' ')[1]));
+ const locked=['현우산업','섹터','테마','전자 PCB'].map(sample);
+ w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'왜 올랐을까?',direction:'up',keyword:'아일리아 바이오시밀러 임상 자금조달 기대감 상승 아주 긴 뉴스의 원인 설명 추가',sectors:['전자부품·디스플레이'],themes:['전자 PCB','자동차 전장']});
+ ['현우산업','섹터','테마','전자 PCB'].forEach((s,i)=>{const p=sample(s);assert.deepEqual([p.x,p.y,p.font],[locked[i].x,locked[i].y,locked[i].font],'caption line count does not shift foreground');});
+ const five=['바이오시밀러','비만치료제','장기테마이름이아주길어도','전자부품·디스플레이','데이터센터'];
+ w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'왜 올랐을까?',direction:'up',keyword:'공급망 진입 기대감',sectors:['전자부품·디스플레이'],themes:five});
+ const fiveSamples=five.map(sample);assert.ok(fiveSamples.every(Boolean));assert.equal(new Set(fiveSamples.map(s=>s.y)).size,5);for(const s of fiveSamples)assert.equal(parseFloat(s.font.split(' ')[1]),parseFloat(locked[0].font.split(' ')[1]));
+ w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'왜 올랐을까?',direction:'up',keyword:'공급망 진입 기대감',sectors:['전자부품·디스플레이'],themes:['전자 PCB','자동차 전장']});
  d.querySelector('[data-esh-play]').click();assert.equal(tts,2);report('speaking');now+=800;report('mouth','half');
  const portraitMoving=['현우산업','섹터','테마','공급망 진입 기대감'].map(sample);
  assert.ok(Math.abs(portraitMoving[0].y-portraitInitial[0].y)>5);

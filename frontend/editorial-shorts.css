@@ -78,6 +78,7 @@
 .esh-direct-panel [data-esh-ai-wrap]{display:grid;gap:7px}
 .esh-ai-status{font-size:11px;line-height:1.4;color:var(--gtp-text);margin:0}
 
-/* Portrait preview fills the available widget width; recording stays 1080 × 1920. */
+/* Fit the complete portrait frame to both pane width and available viewport height.
+   Only the outer preview scales; the video remains exactly 1080 × 1920. */
 .esh-body:has(.esh-frame[data-orientation="portrait"]){padding-inline:0}
-.esh-capture:not(:fullscreen) .esh-frame[data-orientation="portrait"]{width:100%}
+.esh-capture:not(:fullscreen) .esh-frame[data-orientation="portrait"]{width:min(100%,max(0px,calc(56.25dvh - 63px)))}
