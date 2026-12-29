@@ -166,3 +166,38 @@ test('Treasury close status is only visible for confirmed daily observations, pr
   assert.equal(status('sox'),null);
   dom.window.close();
 });
+
+
+test('saved BTC KRW and Hynix positions become independent KRX index cards, sharing existing benchmarks', async t=>{
+ const dom=new JSDOM('<main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><aside id="rightPanel"><div id="rightPanelContent"></div></aside><div id="leftPluginContent"></div>',{url:'https://example.test/broadcast',runScripts:'outside-only'});
+ const w=dom.window,d=w.document;t.after(()=>w.close());w.setInterval=()=>0;Object.defineProperty(d,'hidden',{value:false});
+ const saved=['news-feed','btc-krw','skhynix-chart','schedule'];
+ w.localStorage.setItem('gaemiGTP_central_widget_dock_broadcast_v2',JSON.stringify(saved));
+ w.localStorage.setItem('gaemiGTP_widget_placements_v1',JSON.stringify({'news-feed':'center','btc-krw':'left','skhynix-chart':'right','schedule':'right'}));
+ w.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1','true');
+ let stamp=Date.now(),data={ok:true,market:'kr',mode:'closed',session_date:'2026-12-29',fixed_quotes_as_of:new Date(stamp).toISOString(),benchmarks:[{id:'kospi',price:4555.12,change_pct:1.23},{id:'kosdaq',price:934.56,change_pct:-0.56},{id:'krx300',price:100,change_pct:0}]};
+ const calls=[];w.fetch=async url=>{calls.push(url);assert.equal(url,'/market/us-industries?view=kr-etf-ranks');return {ok:true,json:async()=>data};};
+ w.GaemiGTPIndustryWidget={peekRank:()=>data,rankPolling:()=>true};
+ for(const p of ['frontend/widgets/catalog/catalog.js','frontend/shell/center-chat/widget-dock/widget-dock.js','frontend/shell/left-plugin-sidebar/plugin-sidebar.js'])w.eval(readFileSync(p,'utf8'));
+ const dock=w.GaemiGTPWidgetDock;dock.initialize();
+ assert.deepEqual(Array.from(dock.getActiveIds()),['news-feed','kospi-index','kosdaq-index','schedule']);
+ assert.equal(dock.getPlacement('kospi-index'),'left');assert.equal(dock.getPlacement('kosdaq-index'),'right');
+ assert.equal(dock.getPlacement('schedule'),'right');
+ assert.equal(d.querySelector('[data-central-widget-id="btc-krw"],[data-central-widget-id="skhynix-chart"]'),null);
+ assert.equal(d.querySelector('[data-plugin-widget-id="btc-krw"],[data-plugin-widget-id="skhynix-chart"]'),null);
+ assert.ok(d.querySelector('[data-plugin-widget-id="kospi-index"]'));assert.ok(d.querySelector('[data-plugin-widget-id="kosdaq-index"]'));
+ w.eval(readFileSync('frontend/widgets/market-indicators/market-indicators-widget.js','utf8'));
+ const api=w.GaemiGTPMarketIndicators;
+ const price=id=>d.querySelector('[data-market-indicator-widget="'+id+'"] [data-market-indicator-value]').textContent;
+ const pct=id=>d.querySelector('[data-market-indicator-widget="'+id+'"] [data-market-indicator-change]').textContent;
+ await api.refreshKrIndices();
+ assert.equal(price('kospi-index'),'4,555.12');assert.equal(pct('kospi-index'),'+1.23%');
+ assert.equal(price('kosdaq-index'),'934.56');assert.equal(pct('kosdaq-index'),'-0.56%');
+ assert.equal(calls.length,0,'existing industry response is reused; no extra request');
+ w.GaemiGTPIndustryWidget=undefined;
+ await api.refreshKrIndices();await api.refreshKrIndices();
+ assert.equal(calls.length,1,'standalone cards share one cached existing endpoint request');
+ assert.equal(price('kospi-index'),'4,555.12');assert.equal(price('kosdaq-index'),'934.56');
+ assert.equal(dock.move('kosdaq-index','center'),true);
+ assert.equal(dock.getPlacement('kosdaq-index'),'center');
+});
