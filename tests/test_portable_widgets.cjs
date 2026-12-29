@@ -3109,5 +3109,24 @@ test('domestic recording option uses the same 30 stock cells, no markets or rank
     assert.equal(grid.querySelectorAll('.krbd-markets .krbd-tile').length,8);
     assert.equal(grid.querySelectorAll('.krbd-side-group').length,6);
     assert.deepEqual([...grid.querySelectorAll('.krbd-stock-grid [data-quote-id]')].map(x=>x.dataset.quoteId),symbols);
+    // The weekly snapshot changes the membership/order once; the same existing
+    // batch drives both board variants, without changing the market/side ranks.
+    const current=JSON.parse(JSON.stringify(w.GaemiGTPKrBroadcastDashboard.groups));
+    data.fixed_groups=current.map(g=>({label:g[0],stocks:g[3].map(x=>({ticker:x[0],name:x[1],market_cap:100}))}));
+    const last=data.fixed_groups.at(-1).stocks;
+    last[2]={ticker:'005490',name:'POSCO홀딩스',market_cap:100};
+    data.fixed_groups[2].stocks.reverse();
+    data.fixed_quotes=Object.fromEntries(data.fixed_groups.flatMap(g=>g.stocks.map(s=>[s.ticker,{change_pct:1}])));
+    assert.equal(w.GaemiGTPKrBroadcastDashboard.updateFixedQuotes(grid,data),false);
+    w.GaemiGTPKrBroadcastDashboard.paint(grid,data);
+    assert.equal(grid.querySelectorAll('.krbd-stock-grid [data-quote-id]').length,30);
+    assert.ok(grid.querySelector('.krbd-stock-grid [data-quote-id="005490"]'));
+    assert.equal(grid.querySelector('.krbd-stock-grid [data-quote-id="003550"]'),null);
+    assert.equal(grid.querySelectorAll('.krbd-side-group').length,6);
+    w.GaemiGTPKrBroadcastDashboard.paint(grid,data,true);
+    assert.equal(grid.querySelectorAll('.krbd-group-head').length,11);
+    assert.ok(grid.querySelector('.krbd-stock-grid [data-quote-id="005490"]'));
+    assert.equal(grid.querySelectorAll('.krbd-markets,.krbd-side').length,0);
+    assert.equal(w.GaemiGTPKrBroadcastDashboard.updateFixedQuotes(grid,data),true);
   }finally{w.GaemiGTPKrBroadcastDashboard.stop();dom.window.close();}
 });

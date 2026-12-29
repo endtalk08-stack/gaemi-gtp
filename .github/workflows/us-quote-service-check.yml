@@ -11,6 +11,9 @@ on:
       - 'backend/kis_night_futures_feed.py'
       - 'backend/kiwoom_us_live_prices.py'
       - 'backend/us_quote_change.py'
+      - 'backend/providers/kiwoom_kr_sectors.py'
+      - 'tests/test_broadcast_etf_ranks.py'
+      - 'tests/test_kr_ranked_sector.py'
       - 'backend/providers/kiwoom_us_industries.py'
       - 'backend/providers/kiwoom_us_quotes.py'
       - 'ops/systemd/gaemigtp-kiwoom-us-top20-*.service'
@@ -27,6 +30,9 @@ on:
       - 'backend/kis_night_futures_feed.py'
       - 'backend/kiwoom_us_live_prices.py'
       - 'backend/us_quote_change.py'
+      - 'backend/providers/kiwoom_kr_sectors.py'
+      - 'tests/test_broadcast_etf_ranks.py'
+      - 'tests/test_kr_ranked_sector.py'
       - 'backend/providers/kiwoom_us_industries.py'
       - 'backend/providers/kiwoom_us_quotes.py'
       - 'ops/systemd/gaemigtp-kiwoom-us-top20-*.service'
@@ -71,4 +77,5 @@ jobs:
           python -m pytest -q -p no:cacheprovider \
             tests/test_us_quote_close_fallbacks.py tests/test_etf_industry_map.py \
             tests/test_us_quote_change.py tests/test_us_quote_operating.py \
-            tests/test_kis_night_futures_feed.py tests/test_broadcast_quote_cleanup.py
+            tests/test_kis_night_futures_feed.py tests/test_broadcast_quote_cleanup.py \
+            tests/test_broadcast_etf_ranks.py tests/test_kr_ranked_sector.py
