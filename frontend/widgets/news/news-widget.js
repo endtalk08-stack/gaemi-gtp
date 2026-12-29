@@ -43,7 +43,8 @@
   const OWN_MAIN = ['ETF'];   // ETF + 비트코인 news: 대분류 업종 (no 소분류)
   // FinancialJuice wire news is 대분류 속보 only, whatever label it carries (owner 2026-12-06).
   const isThemeClose = item => item?.article_format === 'us_theme_close';
-  const mainOf = item => item?.ai?.reuters && ['시장','종목','업종','테마'].includes(item.main_category) ? item.main_category : isThemeClose(item) ? '테마' : item?.editorial_manual && ['속보','시장','업종','테마','종목'].includes(item.category)
+  const isSectorWhyUp = item => item?.source==='개미지티피' && item?.article_format==='us_sector_why_up' && item?.main_category==='업종' && item?.category===WHY_UP;
+  const mainOf = item => isSectorWhyUp(item) ? '업종' : item?.ai?.reuters && ['시장','종목','업종','테마'].includes(item.main_category) ? item.main_category : isThemeClose(item) ? '테마' : item?.editorial_manual && ['속보','시장','업종','테마','종목'].includes(item.category)
     ? item.category : (item && item.source === 'FinancialJuice') ? '속보' : OWN_MAIN.includes(subOf(item)) ? '업종' : (subOf(item) === '시장' || SUBS['시장'].includes(subOf(item))) ? '시장' : '종목';
   // The 시장 / 업종 / 종목 tab that also lists a 외신 row ('' when it has no rule label).
   const wireMainOf = item => {
@@ -436,7 +437,7 @@
   const isLongFeatureArticle = item => ['kr_popular_published_summary','us_popular_close'].includes(item?.article_format) && [WHY_UP,WHY_DOWN].includes(item?.category);
   const isKrPopularArticle = item => item?.article_format === 'kr_ipo' || item?.article_format === 'kr_popular_published_summary' || item?.article_format === 'us_popular_close' || isPopularSurge(item);
   function prepareOwnFlash(item) {
-    if (!item || item.source !== '개미지티피' || item.ai?.alpaca || isKrPopularArticle(item) || isIndicatorPair(item) || isThemeClose(item)) return item;
+    if (!item || item.source !== '개미지티피' || item.ai?.alpaca || isKrPopularArticle(item) || isIndicatorPair(item) || isThemeClose(item) || isSectorWhyUp(item)) return item;
     const summary = String(item.summary || '').trim();
     const copy = { ...item, issues: ownNewsIssues(item, summary) };
     if (!summary) return copy;
@@ -567,7 +568,7 @@
     return `<div class="gnw-taxonomy-filter"><select data-gnw-taxonomy-select aria-label="관련 ${label} 선택">
       <option value="">전체 ${label}</option>
       ${options.map(name => `<option value="${escape(name)}"${name === taxonomySelection ? ' selected' : ''}>${escape(name)}</option>`).join('')}
-    </select></div>`;
+    </select>${selected==='업종'?`<button type="button" data-gnw-sub="${escape(WHY_UP)}" class="gnw-subcategory${sub===WHY_UP?' is-active':''}" aria-pressed="${sub===WHY_UP?'true':'false'}">${escape(WHY_UP)}</button>`:''}</div>`;
   }
   function matches(item) {
     const c=eligibleNews(item) && inCategory(item);
@@ -582,6 +583,8 @@
     const main = isWire(item) ? wireMainOf(item) : mainOf(item);
     const field = taxonomyField(tab);
     if (field) {
+      if (tab==='업종' && part===WHY_UP && !isSectorWhyUp(item)) return false;
+      if (isSectorWhyUp(item) && tab!=='업종') return false;
       if (item?.ai?.reuters && main !== tab) return false;
       if (isThemeClose(item) && tab !== '테마') return false;
       if (!ownSectorThemeNews(item)) return false;
@@ -841,7 +844,7 @@
     MYND: '마인드 AI', DXLG: '데스티네이션 XL 그룹', CSBR: '챔피언스 온콜로지', SHEL: '쉘'
   });
   function broadcastCaption(item) {
-    if (isIndicatorPair(item) || isThemeClose(item)) return cleanCaptionText(item.keyword);
+    if (isIndicatorPair(item) || isThemeClose(item) || isSectorWhyUp(item)) return cleanCaptionText(item.keyword);
     if (isUsPopularSurge(item) || item?.article_format === 'us_popular_close') {
       const name = cleanCaptionText(item.stock_name);
       const keyword = cleanCaptionText(item.keyword);

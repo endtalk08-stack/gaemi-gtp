@@ -160,6 +160,8 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 /* Standalone body fallback only; the dock header owns the settings on the main site. */
 .gnw-tabbar:has(> .gnw-broadcast-settings) .gnw-categories { padding-right:52px; box-sizing:border-box; }
 .gnw-taxonomy-filter { margin:0 0 6px; }
+.gnw-taxonomy-filter:has(> [data-gnw-sub]){display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:4px;align-items:stretch}
+.gnw-taxonomy-filter > [data-gnw-sub]{white-space:nowrap;min-width:0;height:32px}
 .gnw-taxonomy-filter select {
   width:100%; min-width:0; height:32px; box-sizing:border-box; padding:0 9px;
   border:0; border-radius:0; background:var(--gtp-surface); color:var(--gtp-muted);

@@ -54,7 +54,8 @@
     const stockTagged = row.source === '개미지티피' && (row.category === '실적' || row.category === '투자의견');
     const krPopular = ['kr_popular_published_summary', 'kr_popular_surge', 'us_popular_surge', 'us_popular_close', 'kr_ipo'].includes(row.article_format);
     const themeClose = row.article_format === 'us_theme_close';
-    const taxonomy = themeClose || row.source === 'FinancialJuice' || aiBody || stockTagged || krPopular;
+    const sectorWhyUp = row.article_format === 'us_sector_why_up';
+    const taxonomy = sectorWhyUp || themeClose || row.source === 'FinancialJuice' || aiBody || stockTagged || krPopular;
     const body = aiBody ? String(row.body || summary).trim() : summary;
     // White House: title and body as they are; only the 관련 이슈 is one short fixed word.
     const own = row.source === '백악관' ? { issues: [whiteHouseIssue(row.title, summary)] } : null;
@@ -63,7 +64,7 @@
       summary: aiBody ? body : (summary ? summary.split(/\n\s*\n/)[0] : ''),
       // Korean only (it is read aloud); the original is reached through the 기사 원문 link.
       body,
-      ...((['bitcoin_two_sentence_summary', 'reuters_two_sentence_summary'].includes(row.article_format) || krPopular || themeClose) ? { body: String(row.body || row.title || '').trim(), body_only: true, ai_analyzed_at: String(row.ai_analyzed_at || ''), article_format: row.article_format, provider: row.provider } : {}),
+      ...((['bitcoin_two_sentence_summary', 'reuters_two_sentence_summary'].includes(row.article_format) || krPopular || themeClose || sectorWhyUp) ? { body: String(row.body || row.title || '').trim(), body_only: true, ai_analyzed_at: String(row.ai_analyzed_at || ''), article_format: row.article_format, provider: row.provider } : {}),
       ...(aiBody ? { ai: { alpaca: true, ...(row.provider === 'Reuters' ? {reuters:true} : {}) }, company_profiles: row.company_profiles || {},
         ai_analyzed_at: String(row.ai_analyzed_at || '') } : {}),
       source: row.source, published_at: row.published_at,
@@ -71,7 +72,8 @@
       ...(['indicator_release_pair','indicator_schedule_pair'].includes(row.article_format) ? {article_format:row.article_format} : {}),
       ...(typeof row.indicator_intro === 'string' && row.indicator_intro.trim() ? {indicator_intro:row.indicator_intro} : {}),
       ...(row.article_format === 'us_popular_close' ? {source_articles: row.source_articles || [], related_members: row.related_members || []} : {}),
-      ...(themeClose ? {source_articles: row.source_articles || []} : {}),
+      ...(themeClose || sectorWhyUp ? {source_articles: row.source_articles || []} : {}),
+      ...(sectorWhyUp ? {main_category:'업종',market:'us',session_date:row.session_date,sector_code:row.sector_code,sector_name:row.sector_name} : {}),
       ...(krPopular ? {stock_name: String(row.stock_name || '').trim(),company_profiles: row.company_profiles || {}} : {}),
       ...(row.editorial_edited ? { editorial_edited: true } : {}),
       ...(row.editorial_manual ? { editorial_manual: true, image_url: row.image_url || '' } : {}),
@@ -84,7 +86,7 @@
       // 관련 종목 / 이슈 / 시장 labelled on the server by fixed rules (backend/news_rules.py).
       tickers: (Array.isArray(row.tickers) ? row.tickers : []).map(t => '$' + String(t).replace(/^\$/, '')),
       issues: own ? own.issues : (Array.isArray(row.issues) ? row.issues : []),
-      markets: Array.isArray(row.markets) ? row.markets : [], industries: [],
+      markets: Array.isArray(row.markets) ? row.markets : [], industries: sectorWhyUp && Array.isArray(row.industries) ? row.industries : [],
       // Short Toss-style label for boards (empty when no rule fits).
       keyword: typeof row.keyword === 'string' ? row.keyword : ''
     };
