@@ -126,7 +126,7 @@ test('popularity starts folded on reload and fetches as soon as the panel can be
   assert.equal(reloaded.message.hidden,true);
 });
 
-test('broadcast desktop popularity name matches market-card title without resizing quotes or issues',()=>{
+test('broadcast desktop popularity name matches market-card title without resizing quotes; broadcast news matches title size',()=>{
  const shared=readFileSync('frontend/widgets/trading-value/trading-value.css','utf8');
  const popular=readFileSync('frontend/widgets/kr-popular/kr-popular.css','utf8');
  assert.match(shared,/\.gtv \.market-stock-name\s*\{[^}]*font-size:\s*15px/);
@@ -134,7 +134,7 @@ test('broadcast desktop popularity name matches market-card title without resizi
  assert.match(popular,/@media \(min-width: 768px\)\s*\{\s*:root\[data-broadcast-market-layout\] \.gtv\.kr-popular #krPopularRows \.market-stock-name\s*\{\s*font-size:\s*21px;\s*\}/);
  const market=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8');
  assert.match(market,/\.central-widget-card__kospi-change\s*\{\s*font-size: 21px !important;/);
- assert.doesNotMatch(popular,/\.kr-popular__issue\s*\{[^}]*font-size:/);
+ assert.match(popular,/\.gtv\.kr-popular--typography #krPopularRows \.kr-popular__issue\{font-size:21px;line-height:24px;min-height:24px;font-weight:400\}/);
  assert.match(popular,/\.kr-popular__quote\s*\{[^}]*font-size:\s*clamp\(13px, 4\.25cqi, 21px\)/);
 });
 
