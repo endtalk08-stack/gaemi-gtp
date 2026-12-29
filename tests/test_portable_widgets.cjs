@@ -3239,6 +3239,8 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(portraitInitial[2].x+2*30,categoryQuestion.x+'왜 올랐을까?'.length*30,'theme ends beneath the question');
  assert.equal(portraitInitial[1].font,categoryMain.font);
  assert.equal(portraitInitial[2].font,categoryMain.font);
+ const titlePx=parseFloat(portraitInitial[0].font.split(' ')[1]),subPx=parseFloat(categoryQuestion.font.split(' ')[1]);
+ assert.ok(Math.abs(categoryMain.y-portraitInitial[0].y-(titlePx*1.1/2+subPx*1.15/2+8))<.01,'headline uses PC line-box spacing and fixed margin');
  const sameFont=sample('전자 PCB');assert.ok(sameFont);assert.equal(parseFloat(sameFont.font.split(' ')[1]),parseFloat(portraitInitial[0].font.split(' ')[1]));
  const locked=['현우산업','섹터','테마','전자 PCB'].map(sample);
  w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'왜 올랐을까?',direction:'up',keyword:'아일리아 바이오시밀러 임상 자금조달 기대감 상승 아주 긴 뉴스의 원인 설명 추가',sectors:['전자부품·디스플레이'],themes:['전자 PCB','자동차 전장']});
@@ -3259,7 +3261,10 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'왜 올랐을까?',direction:'up',keyword:'공급망 진입 기대감',sectors:['전자부품·디스플레이'],themes:['전자 PCB','자동차 전장']});
  d.querySelector('[data-esh-play]').click();assert.equal(tts,2);report('speaking');now+=800;report('mouth','half');
  const portraitMoving=['현우산업','섹터','테마','공급망 진입 기대감'].map(sample);
- assert.ok(Math.abs(portraitMoving[0].y-portraitInitial[0].y)>5);
+ assert.equal(portraitMoving[0].y,portraitInitial[0].y,'PC subject is static throughout narration');
+ assert.equal(sample('종목').y,categoryMain.y,'category remains fixed');
+ assert.equal(sample('왜 올랐을까?').y,categoryQuestion.y,'question remains fixed');
+ const movingTag=sample('전자 PCB');assert.ok(Math.abs(movingTag.y-locked[3].y)<=5,'taxonomy moves within PC float bounds');
  assert.equal(portraitMoving[1].y,portraitInitial[1].y);
  assert.equal(portraitMoving[2].y,portraitInitial[2].y);
  assert.equal(portraitMoving[1].y,portraitMoving[2].y,'portrait sector and theme labels stay aligned at the antenna');
