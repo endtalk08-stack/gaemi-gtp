@@ -1221,6 +1221,10 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 /* One existing news keyword line below each strong-sector constituent. */
 .gswr-stock-issue{display:block;flex:0 0 100%;min-width:0;max-width:100%;min-height:20px;line-height:20px;font-size:var(--gtp-quote-size,16px);font-weight:500;color:var(--gtp-muted);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gswr-stock-issue.is-empty{visibility:hidden}
+.gswr-stock-issue[data-gswr-stock-market="us"]{font-size:21px;font-weight:400;line-height:24px;min-height:24px;text-align:left;color:#bfc3cb}
+.gswr-stock-issue[data-gswr-stock-market="us"]:not([hidden])::before{content:'✓';margin-right:6px;font-weight:400}
+.gswr-stock-issue[data-gswr-stock-market="us"][hidden]{display:none!important}
+@media(max-width:767px){.gswr-stock-issue[data-gswr-stock-market="us"]{font-size:15px;line-height:18px;min-height:18px}}
 
 /* Mirror the two broadcast side panels: lead centered, three stock lines left/right aligned.
    The shared clock owns text-only roll animations; the panel and its quote requests stay fixed. */
