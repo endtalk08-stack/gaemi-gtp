@@ -2781,7 +2781,7 @@ test('US full-screen board mirrors active market cards without taking their plac
   const afterMove=Object.fromEntries(active.map(id=>[id,dock.getPlacement(id)]));
   const assertSaved=()=>{for(const id of ['qqq','btc-usd','wti']){assert.equal(dock.getPlacement(id),afterMove[id]);assert.equal(placement(card(id)),afterMove[id]);}checkExisting();};
   await w.GaemiGTPMarketTags.refresh();await tick();assertSaved();
-  assert.deepEqual([...d.querySelectorAll('.industry-sector-menu button')].map(b=>b.textContent),['국내','미국','미국 방송형','뉴스 순위']);
+  assert.deepEqual([...d.querySelectorAll('.industry-sector-menu button')].map(b=>b.textContent),['국내','국내 종목만','미국','미국 방송형','뉴스 순위']);
   // The new choice is a separate center-only view, backed by the shared 24h news ranker.
   w.eval(readFileSync('frontend/widgets/news/news-data.js','utf8'));
   w.eval(readFileSync('frontend/shell/center-chat/home-topics.js','utf8'));
