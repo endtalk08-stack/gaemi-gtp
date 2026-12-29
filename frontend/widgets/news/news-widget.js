@@ -1379,18 +1379,16 @@
   // enters the regular broadcast queue or creates the bottom caption.
   let editorialShortSession = null;
   function editorialShortMetadata(item) {
-    const list = value => Array.isArray(value) ? value.filter(x => typeof x === 'string').map(x => x.trim()).filter(Boolean) : [];
-    const markets = list(item.markets);
-    const symbol = list(item.tickers)[0] || item.ai?.symbol || '';
-    const market = markets[0] || (item.ai?.market ? item.ai.name : '') || '';
-    const subject = item.ai?.market ? market : (relatedStockName(symbol) || item.name || item.ai?.name || symbol || market);
-    const keyword = [item.issues?.[0],item.keyword,item.ai?.headline_keyword].map(cleanCaptionText).find(Boolean) || '';
-    return {
-      subject: subject || '시장 뉴스',
-      market: market && market !== subject ? market : '',
-      keyword: keyword || String(item.title || ''),
-      tags: [...list(item.related_sectors), ...list(item.related_themes), ...list(item.industries)]
-    };
+    // Use the same verified subject, category, movement and taxonomy as the live character.
+    // The recorder reuses data without mutating the article or the broadcast presentation.
+    const meta = broadcastHeadlineMetadata(item);
+    const sectors = taxonomyLabels(item,'related_sectors');
+    const themes = taxonomyLabels(item,'related_themes');
+    const caption = String(broadcastCaption(item)||'');
+    const subject = meta.subject || categoryLabel(meta.main) || '개미 FM';
+    const keyword = subject && caption.startsWith(subject+' ') ? caption.slice(subject.length+1) : caption;
+    return {subject,market:'',main:meta.subject?categoryLabel(meta.main):'',sub:meta.sub,direction:meta.direction,keyword,
+      sectors,themes,tags:[...sectors,...themes]};
   }
   function playEditorialShort(article, report, options = {}) {
     if (!IS_EDITORIAL || !deskControl || typeof report !== 'function') return null;
@@ -1429,6 +1427,10 @@
         audio.addEventListener('ended',()=>finish('finished'),{once:true});
         audio.addEventListener('error',()=>finish('failed'),{once:true});
         talkerEnvelope(blob).then(value=>{envelope=value;}).catch(()=>{});
+        // In the administrator only, let the local video recorder attach to this existing
+        // audio element and start after TTS becomes available, before any speech plays.
+        if (typeof options.prepareAudio === 'function') await options.prepareAudio(audio);
+        if (ended) return;
         await audio.play();
         if (ended) return;
         report('speaking');

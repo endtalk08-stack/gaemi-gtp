@@ -3170,3 +3170,44 @@ test('popular rank routes reuse exact registered sector and theme metadata in bo
  const usRes=await serveUnitedStatesPopularity({request:new Request('https://example.test/broadcast-data/popular/us'),env:usEnv},async()=>true,now);
  const ud=await usRes.json();assert.equal(usRes.status,200);assert.deepEqual(ud.items[0].themes,['AI 가속기','팹리스']);assert.deepEqual(ud.items[1].themes,['비트코인']);assert.equal(ud.items[2].themes,undefined);assert.equal(ur.length,2);
 });
+
+test('administrator recording preserves exact pixel dimensions, waits for voice, and captures only its audio',async()=>{
+ const dom=new JSDOM('<section data-central-widget-id="editorial-shorts"><div id="host"></div></section>',{url:'https://example.test/editorial',runScripts:'outside-only',pretendToBeVisual:true});
+ const w=dom.window,d=w.document;let callback,report,starts=0,stops=0,tts=0,downloaded=[],trackStops=0,streams=[],connects=0,painted=[];
+ w.ResizeObserver=class{observe(){}};
+ w.HTMLImageElement.prototype.decode=async()=>{};
+ w.HTMLCanvasElement.prototype.getContext=function(){return {fillRect(){},fillText(t){painted.push(t);},drawImage(){},measureText(t){return {width:t.length*30};}}};
+ const v={kind:'video',stop(){trackStops++;}},a={kind:'audio',stop(){trackStops++;}};
+ w.HTMLCanvasElement.prototype.captureStream=function(fps){assert.equal(fps,30);streams.push([this.width,this.height]);return {getVideoTracks:()=>[v]};};
+ w.MediaStream=class{constructor(tracks){this.tracks=tracks;}getTracks(){return this.tracks;}};
+ w.AudioContext=class{
+   constructor(){this.destination={};}
+   resume(){return Promise.resolve();}
+   close(){return Promise.resolve();}
+   createMediaStreamDestination(){return {stream:{getAudioTracks:()=>[a]}};}
+   createMediaElementSource(audio){assert.equal(audio.id,'existing-local-tts');return {connect(){connects++;}};}
+ };
+ w.MediaRecorder=class extends w.EventTarget{
+  static isTypeSupported(type){return type==='video/mp4';}
+  constructor(stream,opts){super();assert.deepEqual(Array.from(stream.getTracks(),x=>x.kind),['video','audio']);this.mimeType=opts.mimeType;this.state='inactive';}
+  start(){starts++;this.state='recording';this.dispatchEvent(new w.Event('start'));}
+  stop(){stops++;this.state='inactive';this.ondataavailable({data:new w.Blob(['fake mp4 bytes'])});this.onstop();}
+ };
+ w.URL.createObjectURL=()=>'blob:recording';w.URL.revokeObjectURL=()=>{};
+ w.HTMLAnchorElement.prototype.click=function(){downloaded.push(this.download);};
+ w.GaemiGTPNewsWidget={playEditorialShort(article,cb,opts){tts++;assert.equal(article.id,'real-article');report=cb;callback=opts.prepareAudio;cb('loading');return {stop:()=>cb('stopped')};}};
+ w.eval(readFileSync('frontend/editorial-shorts.js','utf8'));
+ w.GaemiGTPEditorialShorts.mount(d.querySelector('#host'));
+ w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'왜 올랐을까?',direction:'up',keyword:'공급망 진입 기대감',sectors:['전자부품·디스플레이'],themes:['전자 PCB','자동차 전장']});
+ const sel=d.querySelector('[data-esh-size]'),canvas=d.querySelector('[data-esh-canvas]'),rec=d.querySelector('[data-esh-record]');
+ assert.equal(canvas.width,1080);assert.equal(canvas.height,1920);
+ sel.value='1920';sel.onchange();assert.equal(canvas.width,1920);assert.equal(canvas.height,1080);
+ assert.ok(painted.some(x=>x.includes('현우산업')));assert.ok(painted.some(x=>x.includes('왜 올랐을까?')));
+ rec.click();assert.equal(tts,1);assert.equal(starts,0);assert.match(d.querySelector('[data-esh-status]').textContent,/음성 준비 중/);
+ await callback({id:'existing-local-tts'});assert.equal(starts,1);assert.deepEqual(streams,[[1920,1080]]);assert.equal(connects,2);
+ report('speaking');report('mouth','open');report('finished');await new Promise(r=>setTimeout(r,20));
+ assert.equal(stops,1);assert.equal(trackStops,2);assert.equal(downloaded.length,1);assert.match(downloaded[0],/현우산업_1920x1080.*\.mp4$/);
+ sel.value='1080';sel.onchange();assert.equal(canvas.width,1080);assert.equal(canvas.height,1920);
+ rec.click();assert.equal(tts,2);rec.click();await new Promise(r=>setTimeout(r,20));assert.equal(starts,1);assert.equal(downloaded.length,1);
+ dom.window.close();
+});
