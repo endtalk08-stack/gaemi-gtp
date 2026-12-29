@@ -1098,7 +1098,6 @@
     // Use every saved sector/theme exactly as registered. No ranking or guessing.
     const sectors = taxonomyLabels(item, 'related_sectors');
     const themes = taxonomyLabels(item, 'related_themes');
-    if (!sectors.length && !themes.length) { hideBroadcastTaxonomy(); return; }
     let node = document.querySelector('[data-gnw-onair-taxonomy]');
     if (!node) {
       node = document.createElement('div');
@@ -1119,7 +1118,11 @@
       const columns = Math.max(1, Math.ceil(labels.length / 6));
       side.style.setProperty('--gnw-tag-columns', String(columns));
       side.style.setProperty('--gnw-tag-rows', String(Math.max(1, Math.ceil(labels.length / columns))));
-      side.replaceChildren();
+      const heading = document.createElement('div');
+      heading.className = 'gnw-onair-taxonomy-title';
+      heading.setAttribute('data-gnw-onair-side-title', kind);
+      heading.textContent = kind === 'sector' ? '섹터' : '테마';
+      side.replaceChildren(heading);
       for (const label of labels) {
         const tag = document.createElement('span');
         tag.setAttribute('data-gnw-onair-tag', kind);
