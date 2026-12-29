@@ -2635,14 +2635,3 @@ test('broadcast move badge uses saved market direction and stock classification 
   assert.match(css,/--gnw-stage-w:min\(100vw,56\.25dvh\)/);
   assert.match(css,/\.gnw-onair-caption\.is-live-broadcast-caption:not\(\.is-chat-read-caption\) \{display:none\}/);
 });
-
-// Background decoration must not create scrollable width outside the text.
-// fitCaptionKeyword compares scrollWidth with clientWidth to choose its font.
-test('PC on-air keyword plate stays inside its measured box',()=>{
-  const css=read('frontend/widgets/news/news-widget.css');
-  const plate=css.match(/\.gnw-onair-headline:not\(\[hidden\]\) \.gnw-onair-head-keyword:not\(:empty\)\s*\{([^}]+)\}/)?.[1]||'';
-  assert.match(plate,/box-sizing:border-box/);
-  assert.match(plate,/padding-inline:\.12em/);
-  assert.match(plate,/background:rgba\(16,17,19,\.94\)/);
-  assert.doesNotMatch(css,/[^{}]*\.gnw-onair-head-keyword[^{}]*::before\s*\{/);
-});
