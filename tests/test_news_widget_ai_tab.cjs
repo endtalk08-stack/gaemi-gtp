@@ -2581,7 +2581,7 @@ test('broadcast move badge uses saved market direction and stock classification 
     {asset:'kospi',name:'코스피',status:'ok',article_format:'market_free_summary',change_pct:-1.4,unit:'%',keywords:['유가 상승 부담'],lines:['코스피가 하락했다.'],generated_at:new Date(now-1000).toISOString()},
     {asset:'kosdaq',name:'코스닥',status:'ok',article_format:'market_free_summary',change_pct:0,unit:'%',keywords:['보합'],lines:['코스닥이 보합이었다.'],generated_at:new Date(now-3000).toISOString()}
   ]},'broadcast');
-  const oldFetch=w.fetch, doc=w.document, frames=[],ends=[];
+  const oldFetch=w.fetch, doc=w.document, frames=[],headFrames=[],ends=[];
   w.fetch=async(url,options={})=>{
     if(url==='http://127.0.0.1:7788/v1/health')return {ok:true,json:async()=>({status:'ok'})};
     if(url==='http://127.0.0.1:7788/v1/tts')return {ok:true,blob:async()=>new w.Blob(['RIFF'],{type:'audio/wav'})};
@@ -2592,6 +2592,8 @@ test('broadcast move badge uses saved market direction and stock classification 
   w.Audio=class{constructor(){this.listeners={};}addEventListener(n,f){this.listeners[n]=f;}play(){
     const el=doc.querySelector('[data-gnw-onair-caption]');
     frames.push({label:el.querySelector('[data-gnw-onair-breaking]').textContent,move:el.classList.contains('is-movement'),breaking:el.classList.contains('is-breaking')});
+    const head=doc.querySelector('[data-gnw-onair-headline]');
+    headFrames.push({subject:head.querySelector('[data-gnw-onair-subject]').textContent,sub:head.querySelector('[data-gnw-onair-sub]').textContent,keyword:head.querySelector('[data-gnw-onair-head-keyword]').textContent,hidden:head.hidden});
     ends.push(this.listeners.ended);return Promise.resolve();
   }pause(){}};
   const stock=(id,category,at)=>({id,category,source:'개미지티피',title:'테스트 종목 소식',stock_name:'테스트주',keyword:'계약 수주',issues:['계약 수주'],summary:'회사의 수주 소식이 확인됐다.',published_at:new Date(now-at).toISOString(),article_format:'kr_popular_published_summary'});
@@ -2612,7 +2614,16 @@ test('broadcast move badge uses saved market direction and stock classification 
     {label:'속보',move:false,breaking:false},
     {label:'속보',move:false,breaking:false}
   ]);
+  assert.deepEqual(headFrames.slice(0,3),[
+    {subject:'테스트주',sub:'왜 올랐을까?',keyword:'계약 수주',hidden:false},
+    {subject:'코스피',sub:'왜 하락했을까?',keyword:'유가 상승 부담',hidden:false},
+    {subject:'테스트주',sub:'왜 하락했을까?',keyword:'계약 수주',hidden:false}
+  ]);
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(r=>setTimeout(r,30));
   assert.equal(doc.querySelector('[data-gnw-onair-caption]').classList.contains('is-visible'),false);
+  assert.equal(doc.querySelector('[data-gnw-onair-headline]').hidden,true);
+  const css=read('frontend/widgets/news/news-widget.css');
+  assert.match(css,/--gnw-stage-w:min\(100vw,56\.25dvh\)/);
+  assert.match(css,/\.gnw-onair-caption\.is-live-broadcast-caption:not\(\.is-chat-read-caption\) \{display:none\}/);
 });

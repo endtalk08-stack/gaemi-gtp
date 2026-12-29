@@ -1072,12 +1072,22 @@
       node.className = 'gnw-onair-headline';
       node.setAttribute('data-gnw-onair-headline', '');
       node.setAttribute('aria-hidden', 'true');
-      node.innerHTML = '<div class="gnw-onair-subject" data-gnw-onair-subject></div><div class="gnw-onair-classification"><span data-gnw-onair-main></span><span data-gnw-onair-sub></span></div>';
+      node.innerHTML = '<div class="gnw-onair-subject" data-gnw-onair-subject></div><div class="gnw-onair-classification"><span data-gnw-onair-main></span><span data-gnw-onair-sub></span></div><div class="gnw-onair-head-keyword" data-gnw-onair-head-keyword></div>';
       document.body.appendChild(node);
     }
     node.querySelector('[data-gnw-onair-subject]').textContent = meta.subject || meta.main;
     node.querySelector('[data-gnw-onair-main]').textContent = meta.subject ? meta.main : '';
     node.querySelector('[data-gnw-onair-sub]').textContent = meta.sub;
+    // The old caption often repeats the subject. The consolidated stage has the
+    // subject immediately above it, so drop that duplicate prefix visually only.
+    let keyword = broadcastCaption(item);
+    if (meta.subject && keyword.toLowerCase() === meta.subject.toLowerCase()) keyword = '';
+    else if (meta.subject && keyword.toLowerCase().startsWith(meta.subject.toLowerCase())) {
+      const remainder = keyword.slice(meta.subject.length);
+      if (/^[\s,，·:：]/.test(remainder)) keyword = remainder.replace(/^[\s,，·:：]+/, '');
+    }
+    node.querySelector('[data-gnw-onair-head-keyword]').textContent = keyword;
+    node.style.setProperty('--gnw-keyword-units', String(Math.max(3,Array.from(keyword).reduce((sum,ch)=>sum+(/[A-Za-z0-9]/.test(ch)?.65:/[·\s-]/.test(ch)?.45:1),0))));
     node.dataset.direction = meta.direction;
     node.hidden = false;
   }
@@ -1123,7 +1133,7 @@
         const tag = document.createElement('span');
         tag.setAttribute('data-gnw-onair-tag', kind);
         tag.textContent = label;
-        tag.style.setProperty('--gnw-tag-units', String(Math.max(3, Array.from(label).length)));
+        tag.style.setProperty('--gnw-tag-units', String(Math.max(2.5, Array.from(label).reduce((sum,ch)=>sum+(/[A-Za-z0-9]/.test(ch)?.65:/[·\s-]/.test(ch)?.45:1),0))));
         side.appendChild(tag);
       }
     }
