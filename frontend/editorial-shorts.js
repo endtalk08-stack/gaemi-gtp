@@ -153,7 +153,6 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    const label={popular:'인기 종목',sector:'강세 섹터',schedule:'다음 주 주요일정',market:'시장 분석'}[bg.kind];
    const featureColor=bg.kind==='popular'?colors.subject:bg.kind==='sector'?colors.sector:colors.text;
    const percentage=v=>(v>0?'+':'')+v.toFixed(2)+'%';
-   const stamp=bg.asOf?new Date(bg.asOf).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
    const phase=animationTime===null?0:Math.floor(animationTime/10000);
    function row(name,pct,at,rank=''){
     let px=70*scale;const max=W*.89;
@@ -165,17 +164,16 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    }
    ctx.save();ctx.globalAlpha=.88;
    block(label+(bg.kind==='schedule'?'':' · '+marketLabel),W/2,H*.03,W*.92,H*.065,60,featureColor,800);
-   if(stamp)block(stamp+' 기준'+(bg.stale?' · 마지막 확인':''),W/2,H*.09,W*.92,H*.038,30,colors.muted,700);
    const rows=bg.rows||[];
    if(bg.kind==='popular'&&rows.length){
     const page=(phase%Math.ceil(rows.length/4))*4,group=rows.slice(page,page+4);
-    block(String(group[0].rank)+'위',W/2,H*.13,W*.9,H*.15,208,featureColor,900);
-    group.forEach((r,i)=>row(r.name,r.change_pct,H*(.31+i*.065),String(r.rank)));
+    block(String(group[0].rank)+'위',W/2,H*.095,W*.9,H*.15,208,featureColor,900);
+    group.forEach((r,i)=>row(r.name,r.change_pct,H*(.275+i*.065),String(r.rank)));
    }else if(bg.kind==='sector'&&rows.length){
     const r=rows[phase%rows.length];
-    block(String(r.rank)+'위',W/2,H*.13,W*.9,H*.13,184,featureColor,900);
-    row(r.name,r.change_pct,H*.29);
-    r.stocks.slice(0,3).forEach((s,i)=>row(s.name,s.change_pct,H*(.36+i*.069),String(i+1)));
+    block(String(r.rank)+'위',W/2,H*.095,W*.9,H*.13,184,featureColor,900);
+    row(r.name,r.change_pct,H*.255);
+    r.stocks.slice(0,3).forEach((s,i)=>row(s.name,s.change_pct,H*(.325+i*.069),String(i+1)));
    }else if(bg.kind==='market'&&rows.length){
     const page=(phase%Math.ceil(rows.length/4))*4;
     rows.slice(page,page+4).forEach((r,i)=>{
@@ -197,7 +195,17 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    ctx.fillStyle=shade;ctx.fillRect(0,H*.39,W,H*.61);
   }
   // Headline, category and the character remain one compact group like PC.
-  const cap=fitBlock(model.keyword,W*.96,H*.23,160,900);
+  const captionWidth=W*.98,captionText=String(model.keyword||'').trim();
+  font(160*scale,900);
+  const singlePx=Math.min(160*scale,Math.floor(160*scale*captionWidth/Math.max(1,ctx.measureText(captionText).width)));
+  let cap;
+  if(!captionText)cap={px:160*scale,lines:[],height:0};
+  else if(singlePx>=86*scale)cap={px:singlePx,lines:[captionText],height:singlePx*1.24};
+  else {
+   let px=160*scale,lines=[];
+   while(px>16*scale){font(px,900);lines=wrap(captionText,captionWidth);if(lines.length<=2&&lines.length*px*1.24<=H*.23)break;px-=2*scale;}
+   cap={px,lines,height:lines.length*px*1.24};
+  }
   const captionY=H*.965-cap.height;
   const mascotHeight=H*.22,mascotY=model.keyword?captionY-mascotHeight-16*scale:H*.53;
   const origin=mascotY/H-.19; // The entire foreground stays attached just above the fitted caption.
@@ -210,7 +218,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   tags(model.sectors,'섹터',W/2-gap,mascotY,sideWidth,H*.24,colors.sector,'right');
   tags(model.themes,'테마',W/2+gap,mascotY,sideWidth,H*.24,colors.theme,'left');
   // Largest fixed keyword, with room for two or three lines rather than a tiny caption.
-  block(model.keyword,W/2,captionY,W*.96,cap.height+1,160,colors.keyword,900);
+  if(captionText){font(cap.px,900);ctx.fillStyle=colors.keyword;ctx.textAlign='center';ctx.textBaseline='middle';cap.lines.forEach((line,i)=>ctx.fillText(line,W/2,captionY+(i+.5)*cap.px*1.24,captionWidth));}
  }else{
   block(model.subject,W/2,H*.13+titleY,W*.54,H*.105,86,subjectColor,900);
   classification(W/2,H*.235,W*.54,H*.065,43);
