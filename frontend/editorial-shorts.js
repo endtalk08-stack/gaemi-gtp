@@ -104,7 +104,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
  const movement=colors[model.direction]||colors.muted;
  const subjectColor=model.main==='업종'?colors.sector:model.main==='테마'?colors.theme:['종목','시장'].includes(model.main)?colors.subject:colors.text;
  if(portrait){
-  block(model.subject||'개미 FM',W/2,H*.105+titleY,W*.86,H*.14,124,subjectColor,900);
+  block(model.subject,W/2,H*.105+titleY,W*.86,H*.14,124,subjectColor,900);
   classification(W/2,H*.25,W*.87,H*.065,56);
   if(model.rate)block(model.rate,W/2,H*.32,W*.84,H*.065,72,movement);
   mascot(W*.27,H*.39,W*.46,H*.32);
@@ -112,7 +112,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   tags(model.themes,'테마',W*.84,H*.40,W*.29,H*.29,colors.theme);
   block(model.keyword,W/2,H*.75+keywordY,W*.86,H*.14,83,colors.keyword,850);
  }else{
-  block(model.subject||'개미 FM',W/2,H*.13+titleY,W*.54,H*.105,86,subjectColor,900);
+  block(model.subject,W/2,H*.13+titleY,W*.54,H*.105,86,subjectColor,900);
   classification(W/2,H*.235,W*.54,H*.065,43);
   if(model.rate)block(model.rate,W/2,H*.315,W*.58,H*.06,61,movement);
   mascot(W*.345,H*.34,W*.31,H*.39);
@@ -146,7 +146,7 @@ function mount(host){
            <div class="esh-brand"><i></i> 개미 FM <span>·</span> 시장이 움직이는 순간</div>
            <div class="esh-info">
              <div class="esh-market" data-esh-market hidden></div>
-             <h2 data-esh-subject>개미 FM</h2>
+             <h2 data-esh-subject hidden></h2>
              <div class="esh-rate" data-esh-value hidden></div>
              <p class="esh-keyword" data-esh-keyword hidden></p>
              <div class="esh-tags" data-esh-tags></div>
@@ -210,7 +210,7 @@ function mount(host){
  function text(id,value){const node=get(id);node.textContent=value||'';node.hidden=!value;node.classList.toggle('esh-long',String(value||'').length>(id==='subject'?13:43));}
  function paint(){
    const current=directText()?null:selected?.meta;
-   text('subject',current?.subject||'개미 FM');
+   text('subject',current?.subject||'');
    text('market',current?.market);
    text('keyword',current?.keyword);
    const wording=rate.value.trim();
@@ -229,7 +229,7 @@ function mount(host){
      const chip=document.createElement('span');chip.textContent=tag;tags.append(chip);seen.add(tag);
      if(seen.size>=5)break;
    }
-   model={subject:current?.subject||'개미 FM',main:current?.main||'',sub:current?.sub||'',direction:current?.direction||art.dataset.direction,keyword:current?.keyword||'',sectors:current?.sectors||[],themes:current?.themes||[],rate:wording};
+   model={subject:current?.subject||'',main:current?.main||'',sub:current?.sub||'',direction:current?.direction||art.dataset.direction,keyword:current?.keyword||'',sectors:current?.sectors||[],themes:current?.themes||[],rate:wording};
    button.disabled=Boolean(recording)||finalizing||(!selected&&!directText());
    recordButton.disabled=!contextAvailable||finalizing||(!selected&&!directText())||Boolean(play&&!recording);
    sizeToggle.disabled=editToggle.disabled=size.disabled;choices.forEach(choice=>choice.disabled=size.disabled);
