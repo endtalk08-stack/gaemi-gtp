@@ -116,7 +116,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   const headingPx=43*scale,gap=5*scale;
   let px=size*scale,lines=[];
   const fit=()=>values.flatMap((value,index)=>wrap(value,w).map(line=>({line,index})));
-  while(px>14*scale){font(px,800);lines=fit();if(headingPx*1.15+gap+lines.length*px*1.12<=h)break;px-=2*scale;}
+  while(!portrait&&px>14*scale){font(px,800);lines=fit();if(headingPx*1.15+gap+lines.length*px*1.12<=h)break;px-=2*scale;}
   font(px,800);lines=fit();
   const lineHeight=px*1.12,total=headingPx*1.15+gap+lines.length*lineHeight;
   const top=align==='center'?y+Math.max(0,(h-total)/2):y;
@@ -211,8 +211,11 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    ctx.fillStyle=shade;ctx.fillRect(0,H*.39,W,H*.61);
   }
   // Headline, category and the character remain one compact group like PC.
+  // The position follows the observed PC broadcast proportions. Reserve the same
+  // bottom slot for either one or two lines before painting the foreground.
   const captionWidth=W,captionText=String(model.keyword||'').trim();
-  const upper=Math.min(280*scale,H*.23/1.24);
+  const captionY=H*.83,captionHeight=H*.155;
+  const upper=Math.min(280*scale,captionHeight/1.24);
   font(upper,900);
   const singlePx=Math.floor(upper*captionWidth/Math.max(1,ctx.measureText(captionText).width));
   let cap;
@@ -224,22 +227,22 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    if(!choices.length){const chars=Array.from(captionText),i=Math.ceil(chars.length/2);choices.push([chars.slice(0,i).join(''),chars.slice(i).join('')]);}
    const width=lines=>Math.max(...lines.map(line=>ctx.measureText(line).width));
    choices.sort((a,b)=>width(a)-width(b));
-   const lines=choices[0],px=Math.min(upper,Math.floor(upper*captionWidth/Math.max(1,width(lines))),H*.23/2/1.24);
+   const lines=choices[0],px=Math.min(upper,Math.floor(upper*captionWidth/Math.max(1,width(lines))),captionHeight/2/1.24);
    cap={px,lines,height:lines.length*px*1.24};
   }
-  const captionY=H*.965-cap.height;
-  const mascotHeight=H*.22,mascotY=model.keyword?captionY-mascotHeight-16*scale:H*.53;
-  const origin=mascotY/H-.145; // The entire foreground stays attached just above the fitted caption.
-  // The lower reason is the hero text; keep the name subordinate without changing any other placement.
-  const subjectSize=captionText?Math.min(86,cap.px*.92/scale):86;
+  const mascotHeight=H*.30,mascotY=H*.52;
+  const origin=mascotY/H-.145;
+  // One computed font size for subject and both taxonomy values; the caption
+  // line count must never resize or move those three elements.
+  const subjectSize=fitBlock(model.subject,W*.94,H*.09,86,900).px/scale;
   block(model.subject,W/2,H*origin+titleY,W*.94,H*.09,subjectSize,subjectColor,900);
   classification(W/2,H*(origin+.088),W*.94,H*.05,56);
   if(model.rate)block(model.rate,W/2,H*(origin+.135),W*.9,H*.043,72,movement);
   
-  mascot(W*.36,mascotY,W*.28,mascotHeight);
+  mascot(W*.29,mascotY,W*.42,mascotHeight);
   const gap=96*scale,sideWidth=W*.47-gap;
-  tags(model.sectors,'섹터',W/2-gap,mascotY-18*scale,sideWidth,H*.24,colors.sector,'right',subjectSize);
-  tags(model.themes,'테마',W/2+gap,mascotY-18*scale,sideWidth,H*.24,colors.theme,'left',subjectSize);
+  tags(model.sectors,'섹터',W/2-gap,mascotY-18*scale,sideWidth,H*.30,colors.sector,'right',subjectSize);
+  tags(model.themes,'테마',W/2+gap,mascotY-18*scale,sideWidth,H*.30,colors.theme,'left',subjectSize);
   // Largest fixed keyword, with room for two or three lines rather than a tiny caption.
   if(captionText){
    font(cap.px,900);ctx.fillStyle=colors.keyword;ctx.textAlign='left';ctx.textBaseline='middle';
