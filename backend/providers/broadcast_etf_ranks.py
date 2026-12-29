@@ -90,30 +90,83 @@ def kr_etf_rows(credentials,request=read):
         raise ValueError("kr_etf_prices_incomplete")
     return list(rows.values())
 
-def kr_members(symbol,credentials,descending,request=read):
+def kr_daily_change(symbol,day,credentials,request=read):
+    target=datetime.fromisoformat(day).date()
+    prior=target-timedelta(days=1)
+    while prior.weekday()>=5 or prior.isoformat() in KR_HOLIDAYS:prior-=timedelta(days=1)
+    d=request("/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice","FHKST03010100",
+        {"FID_COND_MRKT_DIV_CODE":"J","FID_INPUT_ISCD":symbol,
+         "FID_INPUT_DATE_1":prior.strftime("%Y%m%d"),"FID_INPUT_DATE_2":target.strftime("%Y%m%d"),
+         "FID_PERIOD_DIV_CODE":"D","FID_ORG_ADJ_PRC":"1"},credentials)
+    rows={}
+    for x in d.get("output2",[]):
+        price=number(x.get("stck_clpr"))
+        if price is not None and price>0:rows[str(x.get("stck_bsop_date") or "")]=price
+    a,b=rows.get(target.strftime("%Y%m%d")),rows.get(prior.strftime("%Y%m%d"))
+    if a is None or b is None:raise ValueError("kr_daily_close_missing:"+symbol)
+    return (a/b-1)*100
+
+def kr_member_candidates(symbol,credentials,request=read):
     d=request("/uapi/etfetn/v1/quotations/inquire-component-stock-price","FHKST121600C0",
         {"FID_COND_MRKT_DIV_CODE":"J","FID_INPUT_ISCD":symbol,"FID_COND_SCR_DIV_CODE":"11216"},credentials)
     unique={}
     for x in d.get("output2",[]):
         sym=str(x.get("stck_shrn_iscd") or "").strip();name=x.get("hts_kor_isnm")
         cap=number(x.get("hts_avls"));rate=signed(x.get("tday_rsfl_rate"),x.get("prdy_vrss_sign"))
-        if not re.fullmatch(r"[0-9A-Z]{6}",sym) or not isinstance(name,str) or not name or cap is None or cap<=0 or rate is None:continue
+        if not re.fullmatch(r"[0-9A-Z]{6}",sym) or not isinstance(name,str) or not name or cap is None or cap<=0:continue
         unique[sym]={"symbol":sym,"name":name,"change_pct":rate,"market_cap":cap}
-    candidates=sorted(unique.values(),key=lambda x:(-x["market_cap"],x["symbol"]))[:10]
-    result=sorted(candidates,key=lambda x:(-x["change_pct"] if descending else x["change_pct"],x["symbol"]))[:3]
+    return sorted(unique.values(),key=lambda x:(-x["market_cap"],x["symbol"]))[:10]
+
+def kr_members(symbol,credentials,descending,request=read):
+    candidates=kr_member_candidates(symbol,credentials,request)
+    result=sorted((x for x in candidates if x["change_pct"] is not None),key=lambda x:(-x["change_pct"] if descending else x["change_pct"],x["symbol"]))[:3]
     if len(result)!=3:raise ValueError("kr_etf_members_incomplete")
     return result
 
 def build_kr(now,request=read,credentials=None):
     credentials=credentials or auth()
-    rows=sorted(kr_etf_rows(credentials,request),key=lambda x:(-x["change_pct"],x["code"]))
-    count=len(rows)
-    strong=[{**x,"rank":i+1,"stocks":kr_members(x["code"],credentials,True,request)} for i,x in enumerate(rows[:3])]
-    weak=[{**x,"rank":count-i,"stocks":kr_members(x["code"],credentials,False,request)} for i,x in enumerate(reversed(rows[-3:]))]
     mode,day=kr_phase(now)
+    # Multi-price resets to zero before the next open. Closed-session rates
+    # must come from exact regular-session daily bars, never a stale rank.
+    if mode=="close":
+        rows=[{"code":s,"name":name,"market_name":name+" · ETF 등락률",
+               "change_pct":kr_daily_change(s,day,credentials,request)} for s,name in KR_ETFS.items()]
+    else:
+        rows=kr_etf_rows(credentials,request)
+    rows.sort(key=lambda x:(-x["change_pct"],x["code"]))
+    count=len(rows)
+    old=_cache.get("kr") or _read_saved("kr",KR_SOURCE,count,now) or {}
+    saved=old.get("member_candidates",{}) if old.get("session_date")==day else {}
+    registry=dict(saved)
+    memo={}
+    def members(row,i,descending):
+        code=row["code"]
+        try:candidates=kr_member_candidates(code,credentials,request)
+        except (OSError,RuntimeError,ValueError,TypeError):candidates=[]
+        if mode=="close" and len(candidates)<3:
+            # Reuse only a same-session verified membership list, never yesterday's
+            # member rates. If none exists, the ETF rank remains valid by itself.
+            candidates=saved.get(code,[])
+        if len(candidates)>=3:
+            registry[code]=[{k:x[k] for k in ("symbol","name","market_cap")} for x in candidates]
+        verified=[]
+        for stock in candidates:
+            s=stock["symbol"]
+            if mode=="close":
+                if s not in memo:
+                    try:memo[s]=kr_daily_change(s,day,credentials,request)
+                    except (OSError,RuntimeError,ValueError,TypeError):memo[s]=None
+                rate=memo[s]
+            else:rate=number(stock.get("change_pct"))
+            if rate is not None:verified.append({**stock,"change_pct":rate})
+        selected=sorted(verified,key=lambda x:(-x["change_pct"] if descending else x["change_pct"],x["symbol"]))[:3]
+        return {**row,"rank":i,"stocks":selected,"registered_count":len(candidates),"member_valid_count":len(verified)}
+    strong=[members(x,i+1,True) for i,x in enumerate(rows[:3])]
+    weak=[members(x,count-i,False) for i,x in enumerate(reversed(rows[-3:]))]
+    member_partial=any(len(x["stocks"])!=3 or x["member_valid_count"]!=x["registered_count"] for x in strong+weak)
     return {"ok":True,"market":"kr","source":KR_SOURCE,"mode":mode,"session_date":day,"as_of":now.isoformat(),
         "fetched_at":now.isoformat(),"stale":False,"sector_count":count,"valid_count":count,"layout_version":2,
-        "items":strong+weak[:1],"weak_items":weak}
+        "items":strong+weak[:1],"weak_items":weak,"members_partial":member_partial,"member_candidates":registry}
 
 def valid_snapshot(data,market,source,count,now):
     try:
@@ -123,8 +176,8 @@ def valid_snapshot(data,market,source,count,now):
         strong=data["items"][:3];weak=data["weak_items"]
         if len(strong)!=3 or len(weak)!=3 or [r["rank"] for r in strong+weak]!=[1,2,3,count,count-1,count-2]:return False
         if len({r["code"] for r in strong+weak})!=6:return False
-        return all(isinstance(r["name"],str) and number(r["change_pct"]) is not None and len(r["stocks"])==3
-            and len({s["symbol"] for s in r["stocks"]})==3
+        return all(isinstance(r["name"],str) and number(r["change_pct"]) is not None and (len(r["stocks"])<=3 if data.get("members_partial") is True else len(r["stocks"])==3)
+            and len({s["symbol"] for s in r["stocks"]})==len(r["stocks"])
             and all(isinstance(s["name"],str) and number(s["change_pct"]) is not None for s in r["stocks"]) for r in strong+weak)
     except (KeyError,TypeError,ValueError,AttributeError):return False
 
@@ -170,7 +223,7 @@ def cached(market,source,count,phase,builder,ttl=120):
                     _save(market,data)
                     with _lock:_cache[market]=data
                 except Exception as exc:
-                    print("ETF_RANK_REFRESH_FAILED",market,type(exc).__name__,flush=True)
+                    print("ETF_RANK_REFRESH_FAILED",market,type(exc).__name__,str(exc)[:120] if isinstance(exc,ValueError) else "",flush=True)
                     with _lock:_invalid_until[market]=time.monotonic()+120
                 finally:
                     with _lock:_running.discard(market)

@@ -292,7 +292,7 @@
   function validUsRankSnapshot(data){
     if(!(data?.ok===true && data.market==='us' && data.source==='kis:regular-etf+registered-cap-holdings' && data.sector_count===22 && data.valid_count===22 && Number.isFinite(Date.parse(data.fetched_at)) && Array.isArray(data.items) && Array.isArray(data.weak_items) && data.items.length===3 && data.weak_items.length===3))return false;
     const rows=[...data.items,...data.weak_items];
-    return new Set(rows.map(r=>r.code)).size===6 && rows.every((r,i)=>r.rank===[1,2,3,22,21,20][i] && typeof r.code==='string' && typeof r.name==='string' && validNumber(r.change_pct) && Array.isArray(r.stocks) && r.stocks.length===3 && r.stocks.every(st=>typeof st.symbol==='string' && typeof st.name==='string' && validNumber(st.change_pct)));
+    return new Set(rows.map(r=>r.code)).size===6 && rows.every((r,i)=>r.rank===[1,2,3,22,21,20][i] && typeof r.code==='string' && typeof r.name==='string' && validNumber(r.change_pct) && Array.isArray(r.stocks) && (data.members_partial===true?r.stocks.length<=3:r.stocks.length===3) && r.stocks.every(st=>typeof st.symbol==='string' && typeof st.name==='string' && validNumber(st.change_pct)));
   }
   function stopUsRankings(){
     stopUsSideRoll();
