@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/apply_kr_center_representatives_20261229.py","request_id":"krcenterapply20261229v1","timeout":60}
+{"operation":"restart","unit":"gaemigtp-kiwoom-us-top20-https.service"}
