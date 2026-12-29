@@ -3218,8 +3218,9 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.ok(Math.abs(moving[0].y-initial[0].y)>5);
  assert.equal(moving[1].y,initial[1].y);
  assert.equal(moving[2].y,initial[2].y);assert.equal(moving[2].x,initial[2].x);
- assert.ok(Math.abs(moving[3].y-initial[3].y)>10);
- assert.ok(Math.abs(moving[4].y-initial[4].y)>10);
+ for(const i of [3,4]){assert.ok(Math.abs(moving[i].y-initial[i].y)>0.1);assert.ok(Math.abs(moving[i].y-initial[i].y)<=5);assert.ok(Math.abs(moving[i].x-initial[i].x)<=4);}
+ // A full PC cycle returns to the starting displacement rather than bobbing every 3 seconds.
+ now+=2400;report('mouth','open');const mid=sample('섹터');assert.ok(Math.abs(mid.y-initial[3].y+5)<.01);now+=3200;report('mouth','open');assert.ok(Math.abs(sample('섹터').y-initial[3].y-3)<.01);
  assert.equal(moving[0].font,initial[0].font);assert.equal(moving[2].font,initial[2].font);
  report('finished');await new Promise(r=>setTimeout(r,20));
  assert.equal(sample('공급망 진입 기대감').y,initial[2].y);
