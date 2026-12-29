@@ -3212,15 +3212,16 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  await callback({id:'existing-local-tts'});assert.equal(starts,1);assert.deepEqual(streams,[[1920,1080]]);assert.equal(connects,2);
  let now=10000;w.Date.now=()=>now;
  const sample=t=>fontSamples.filter(x=>x.t===t).at(-1);
- const initial=['현우산업','왜 올랐을까?','공급망 진입 기대감','섹터','테마'].map(sample);
+ const initial=['현우산업','왜 올랐을까?','공급망 진입 기대감','섹터','테마','전자부품·디스플레이','전자 PCB'].map(sample);
  report('speaking');now+=800;report('mouth','open');
- const moving=['현우산업','왜 올랐을까?','공급망 진입 기대감','섹터','테마'].map(sample);
- assert.ok(Math.abs(moving[0].y-initial[0].y)>5);
+ const moving=['현우산업','왜 올랐을까?','공급망 진입 기대감','섹터','테마','전자부품·디스플레이','전자 PCB'].map(sample);
+ assert.equal(moving[0].y,initial[0].y,'PC subject remains static');
  assert.equal(moving[1].y,initial[1].y);
  assert.equal(moving[2].y,initial[2].y);assert.equal(moving[2].x,initial[2].x);
- for(const i of [3,4]){assert.ok(Math.abs(moving[i].y-initial[i].y)>0.1);assert.ok(Math.abs(moving[i].y-initial[i].y)<=5);assert.ok(Math.abs(moving[i].x-initial[i].x)<=4);}
+ for(const i of [3,4])assert.deepEqual([moving[i].x,moving[i].y],[initial[i].x,initial[i].y],'PC headings are static');
+ for(const i of [5,6]){assert.ok(Math.abs(moving[i].y-initial[i].y)>0.1);assert.ok(Math.abs(moving[i].y-initial[i].y)<=5);assert.ok(Math.abs(moving[i].x-initial[i].x)<=4);}
  // A full PC cycle returns to the starting displacement rather than bobbing every 3 seconds.
- now+=2400;report('mouth','open');const mid=sample('섹터');assert.ok(Math.abs(mid.y-initial[3].y+5)<.01);now+=3200;report('mouth','open');assert.ok(Math.abs(sample('섹터').y-initial[3].y-3)<.01);
+ now+=2400;report('mouth','open');const mid=sample('전자부품·디스플레이');assert.ok(Math.abs(mid.y-initial[5].y-3)<.01);now+=3200;report('mouth','open');assert.ok(Math.abs(sample('전자부품·디스플레이').y-initial[5].y+5)<.01);
  assert.equal(moving[0].font,initial[0].font);assert.equal(moving[2].font,initial[2].font);
  report('finished');await new Promise(r=>setTimeout(r,20));
  assert.equal(sample('공급망 진입 기대감').y,initial[2].y);
@@ -3273,7 +3274,8 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(portraitMoving[0].y,portraitInitial[0].y,'PC subject is static throughout narration');
  assert.equal(sample('종목').y,categoryMain.y,'category remains fixed');
  assert.equal(sample('왜 올랐을까?').y,categoryQuestion.y,'question remains fixed');
- const movingTag=sample('전자 PCB');assert.ok(Math.abs(movingTag.y-locked[3].y)<=5,'taxonomy moves within PC float bounds');
+ const movingTag=sample('전자 PCB');assert.ok(Math.abs(movingTag.y-locked[3].y)<=10,'portrait motion is doubled without speeding up');
+ now+=2400;report('mouth','open');const portraitMid=sample('전자 PCB');assert.ok(Math.abs(portraitMid.y-locked[3].y-6)<.01);now+=3200;report('mouth','open');assert.ok(Math.abs(sample('전자 PCB').y-locked[3].y+10)<.01);
  assert.equal(portraitMoving[1].y,portraitInitial[1].y);
  assert.equal(portraitMoving[2].y,portraitInitial[2].y);
  assert.equal(portraitMoving[1].y,portraitMoving[2].y,'portrait sector and theme labels stay aligned at the antenna');
@@ -3306,6 +3308,11 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  playButton.click();assert.equal(lastDirect,ai.value);report('finished');assert.equal(aiCalls,1);
  mode.value='article';mode.dispatchEvent(new w.Event('change'));assert.equal(playButton.disabled,false);assert.equal(aiCalls,1);
  mode.value='gaemirong';mode.dispatchEvent(new w.Event('change'));assert.match(ai.value,/야그들아/);assert.equal(aiCalls,1);
+ mode.value='article';mode.dispatchEvent(new w.Event('change'));
+ const stationary=sample('전자 PCB'),staticHeading=sample('테마');
+ await new Promise(r=>setTimeout(r,70));
+ assert.notEqual(sample('전자 PCB').y,stationary.y,'visible idle preview animates even without local TTS');
+ assert.equal(sample('테마').y,staticHeading.y,'idle animation leaves headings fixed');
  dom.window.close();
 });
 
