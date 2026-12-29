@@ -196,14 +196,19 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   }
   // Headline, category and the character remain one compact group like PC.
   const captionWidth=W*.98,captionText=String(model.keyword||'').trim();
-  font(160*scale,900);
-  const singlePx=Math.min(160*scale,Math.floor(160*scale*captionWidth/Math.max(1,ctx.measureText(captionText).width)));
+  const upper=Math.min(280*scale,H*.23/1.24);
+  font(upper,900);
+  const singlePx=Math.floor(upper*captionWidth/Math.max(1,ctx.measureText(captionText).width));
   let cap;
-  if(!captionText)cap={px:160*scale,lines:[],height:0};
-  else if(singlePx>=86*scale)cap={px:singlePx,lines:[captionText],height:singlePx*1.24};
+  if(!captionText)cap={px:upper,lines:[],height:0};
+  else if(singlePx>=86*scale){const px=Math.min(upper,singlePx);cap={px,lines:[captionText],height:px*1.24};}
   else {
-   let px=160*scale,lines=[];
-   while(px>16*scale){font(px,900);lines=wrap(captionText,captionWidth);if(lines.length<=2&&lines.length*px*1.24<=H*.23)break;px-=2*scale;}
+   const words=captionText.split(/\s+/),choices=[];
+   for(let i=1;i<words.length;i++)choices.push([words.slice(0,i).join(' '),words.slice(i).join(' ')]);
+   if(!choices.length){const chars=Array.from(captionText),i=Math.ceil(chars.length/2);choices.push([chars.slice(0,i).join(''),chars.slice(i).join('')]);}
+   const width=lines=>Math.max(...lines.map(line=>ctx.measureText(line).width));
+   choices.sort((a,b)=>width(a)-width(b));
+   const lines=choices[0],px=Math.min(upper,Math.floor(upper*captionWidth/Math.max(1,width(lines))),H*.23/2/1.24);
    cap={px,lines,height:lines.length*px*1.24};
   }
   const captionY=H*.965-cap.height;
@@ -218,7 +223,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   tags(model.sectors,'섹터',W/2-gap,mascotY-18*scale,sideWidth,H*.24,colors.sector,'right');
   tags(model.themes,'테마',W/2+gap,mascotY-18*scale,sideWidth,H*.24,colors.theme,'left');
   // Largest fixed keyword, with room for two or three lines rather than a tiny caption.
-  if(captionText){font(cap.px,900);ctx.fillStyle=colors.keyword;ctx.textAlign='center';ctx.textBaseline='middle';cap.lines.forEach((line,i)=>ctx.fillText(line,W/2,captionY+(i+.5)*cap.px*1.24,captionWidth));}
+  if(captionText){font(cap.px,900);ctx.fillStyle=colors.keyword;ctx.textAlign='left';ctx.textBaseline='middle';cap.lines.forEach((line,i)=>ctx.fillText(line,W*.01,captionY+(i+.5)*cap.px*1.24,captionWidth));}
  }else{
   block(model.subject,W/2,H*.13+titleY,W*.54,H*.105,86,subjectColor,900);
   classification(W/2,H*.235,W*.54,H*.065,43);
