@@ -194,7 +194,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    left=x-(mw+sw+gap)/2;subLeft=left+mw+gap;
   }
   const cy=y+h/2;
-  ctx.textAlign='left';ctx.textBaseline='middle';font(px,800);ctx.fillStyle=portrait&&main==='종목'?(light?colors.text:'#ffffff'):['종목','시장'].includes(main)?(portrait&&question?(light?colors.muted:'#d9d9d9'):colors.subject):main==='업종'?colors.sector:main==='테마'?colors.theme:light?colors.muted:'#a9a9a9';if(main)ctx.fillText(main,left,cy);
+  ctx.textAlign='left';ctx.textBaseline='middle';font(px,800);ctx.fillStyle=portrait&&main==='종목'?(light?colors.text:'#ffffff'):['종목','시장'].includes(main)?(portrait&&question?(light?colors.muted:'#d9d9d9'):colors.subject):['업종','섹터'].includes(main)?colors.sector:main==='테마'?colors.theme:light?colors.muted:'#a9a9a9';if(main)ctx.fillText(main,left,cy);
   font(subPx,800);ctx.fillStyle=model.direction==='up'?(portrait?colors.subject:light?colors.up:'#d4bd78'):model.direction==='down'?colors.theme:(light?colors.theme:'#8ab4f8');if(sub){const detailY=portrait&&animationTime!==null?-8*scale*Math.sin((animationTime%7600)*Math.PI*2/7600):0;ctx.fillText(sub,subLeft,cy+detailY);}
   return {mainEnd:left+mw,subEnd:subLeft+sw,main,sub,mainPx:px,subPx,cy};
  }
@@ -294,7 +294,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
  }
  ctx.fillStyle=light?'#ffffff':'#0f1013';ctx.fillRect(0,0,W,H);
  const movement=colors[model.direction]||colors.muted;
- const subjectColor=model.main==='업종'?colors.sector:model.main==='테마'?colors.theme:['종목','시장'].includes(model.main)?colors.subject:colors.text;
+ const subjectColor=['업종','섹터'].includes(model.main)?colors.sector:model.main==='테마'?colors.theme:['종목','시장'].includes(model.main)?colors.subject:colors.text;
  if(portrait){
   // Reuse the PC's centered headline/taxonomy and largest lower caption.
   // A single full-width widget is a separate rear layer, never a side column.
