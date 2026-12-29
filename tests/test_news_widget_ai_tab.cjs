@@ -2584,6 +2584,7 @@ test('broadcast move badge uses saved market direction and stock classification 
     {asset:'kosdaq',name:'코스닥',status:'ok',article_format:'market_free_summary',change_pct:0,unit:'%',keywords:['보합'],lines:['코스닥이 보합이었다.'],generated_at:new Date(now-3000).toISOString()}
   ]},'broadcast');
   const oldFetch=w.fetch, doc=w.document, frames=[],headFrames=[],ends=[];
+  w.matchMedia=q=>({matches:q==='(orientation:landscape)'});
   w.fetch=async(url,options={})=>{
     if(url==='http://127.0.0.1:7788/v1/health')return {ok:true,json:async()=>({status:'ok'})};
     if(url==='http://127.0.0.1:7788/v1/tts')return {ok:true,blob:async()=>new w.Blob(['RIFF'],{type:'audio/wav'})};
@@ -2621,6 +2622,11 @@ test('broadcast move badge uses saved market direction and stock classification 
     {subject:'코스피',sub:'왜 하락했을까?',keyword:'유가 상승 부담',hidden:false},
     {subject:'테스트주',sub:'왜 하락했을까?',keyword:'계약 수주',hidden:false}
   ]);
+  const onAir=doc.querySelector('[data-gnw-onair-headline]');
+  assert.equal(onAir.style.getPropertyValue('--gnw-onair-size'),(130/19.2)+'vw','legacy PC caption scale is applied to the upper keyword');
+  w.matchMedia=q=>({matches:q==='(orientation:portrait)'});
+  w.dispatchEvent(new w.Event('resize'));
+  assert.equal(onAir.style.getPropertyValue('--gnw-onair-size'),'','portrait uses its existing responsive size');
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(r=>setTimeout(r,30));
   assert.equal(doc.querySelector('[data-gnw-onair-caption]').classList.contains('is-visible'),false);
