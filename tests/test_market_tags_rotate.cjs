@@ -301,7 +301,7 @@ test('only the optional US broadcast board shows three fresh, deduplicated news 
   dom.window.close();
 });
 
-test('center broadcast QQQ excludes Reuters, preserves five eligible market entries and quotes',async()=>{
+test('broadcast QQQ excludes Reuters, shows three eligible headlines in either position, preserves quotes',async()=>{
  const dom=new JSDOM('<html data-broadcast-market-layout><body><div class="central-widget-dock__body" id="centralWidgetDockBody" data-center-manual><div class="central-widget-card--kospi" data-central-widget-id="qqq"><strong data-kospi-price>650.00</strong><span data-kospi-change>-1.25%</span></div><div class="central-widget-card--kospi" data-central-widget-id="btc-krw"></div><div class="central-widget-card--kospi" data-central-widget-id="btc-usd"></div></div><aside id="leftMarketSidebar"><div data-portable-widget-slot="left"><div class="central-widget-card--kospi" data-central-widget-id="dollar-index"></div></div></aside></body></html>',{runScripts:'outside-only'});
  const w=dom.window,now=Date.parse('2026-12-28T11:00:00Z');w.Date.now=()=>now;w.setInterval=()=>0;let feedCalls=0;const requests=[];
  const row=(tag,minutes,fields={})=>({source:'개미지티피',category:'정책',main_category:'시장',provider:'Reuters',keyword:tag,issues:[tag],markets:['나스닥100'],published_at:new Date(now-minutes*60000).toISOString(),url:'https://example.com/news',...fields});
@@ -310,13 +310,20 @@ test('center broadcast QQQ excludes Reuters, preserves five eligible market entr
  w.fetch=async url=>{requests.push(url);return {ok:true,json:async()=>({ok:true,items:[{asset:'nasdaq',status:'ok',generated_at:new Date(now-3*60000).toISOString(),headline:'정책 긴축으로 하락'}]})};};
  w.eval(read('frontend/widgets/market-tags/market-tags.js'));await w.GaemiGTPMarketTags.refresh();
  const d=w.document,line=d.querySelector('[data-central-widget-id="qqq"] [data-market-tags="nasdaq-list"]');
- assert.ok(line);assert.equal(line.dataset.boardNewsCount,'5');
- assert.deepEqual([...line.querySelectorAll('.us-board-news-title')].map(x=>x.textContent),['정책 긴축으로 하락','미국 고용 지표','트럼프 발언','PCE 예상 상회','연준 발언']);
- assert.deepEqual([...line.querySelectorAll('time')].map(x=>x.textContent),['3분전','6분전','7분전','8분전','12분전']);
+ assert.ok(line);assert.equal(line.dataset.boardNewsCount,'3');
+ assert.deepEqual([...line.querySelectorAll('.us-board-news-title')].map(x=>x.textContent),['정책 긴축으로 하락','미국 고용 지표','트럼프 발언']);
+ assert.deepEqual([...line.querySelectorAll('time')].map(x=>x.textContent),['3분전','6분전','7분전']);
  assert.equal(d.querySelector('[data-central-widget-id="qqq"] [data-kospi-change]').textContent,'-1.25%');
  assert.equal(d.querySelector('[data-central-widget-id="dollar-index"] [data-market-tags]').dataset.marketTags,'latest');
  assert.equal(feedCalls,1);assert.deepEqual(requests,['/news/ai/us/market']);
  const first=line.firstElementChild;w.GaemiGTPMarketTags.paint();assert.equal(line.firstElementChild,first);
+ const qqq=d.querySelector('[data-central-widget-id="qqq"]');
+ d.querySelector('#leftMarketSidebar [data-portable-widget-slot="left"]').append(qqq);
+ w.GaemiGTPMarketTags.paint();
+ assert.equal(qqq.querySelector('[data-market-tags]').dataset.boardNewsCount,'3');
+ assert.deepEqual([...qqq.querySelectorAll('.us-board-news-title')].map(x=>x.textContent),['정책 긴축으로 하락','미국 고용 지표','트럼프 발언']);
+ assert.equal(qqq.querySelector('[data-kospi-price]').textContent,'650.00');
+ assert.equal(feedCalls,1);assert.deepEqual(requests,['/news/ai/us/market']);
  dom.window.close();
 });
 
@@ -343,4 +350,12 @@ test('Bitcoin widgets omit articles excluded by the existing typed taxonomy sear
   assert.ok(d.querySelector(selector('wti')));
   rows=[btc,oil]; await w.GaemiGTPMarketTags.refresh();
   assert.ok(d.querySelector(selector('btc-usd')));assert.ok(d.querySelector(selector('btc-krw')));
+});
+
+// The line block uses the existing allocated card height; no change to quote grid.
+test('Nasdaq list allocates three equal rows and scales title to available height',()=>{
+ const css=read('frontend/shell/center-chat/widget-dock/widget-dock.css');
+ assert.match(css,/\[data-market-tags="nasdaq-list"\]\{\s*display:grid;grid-template-rows:repeat\(3,minmax\(0,1fr\)\)/);
+ assert.match(css,/container-type:size;min-width:0;min-height:0;text-align:left/);
+ assert.match(css,/\.us-board-news-row\{[\s\S]*?font-size:min\(32px,28cqb,max\(20px,10cqi\)\)/);
 });
