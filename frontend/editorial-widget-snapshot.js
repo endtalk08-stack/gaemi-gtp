@@ -45,7 +45,7 @@
    '<div id="'+panelId+'"><div data-portable-widget-slot="'+layout.where+'" style="'+slotStyle+'">'+markup+'</div></div>';
   return '<!doctype html><html lang="ko"'+(light?'':' class="dark"')+' data-theme="'+(light?'light':'dark')+'" data-broadcast-market-layout data-recording-snapshot><head><meta charset="UTF-8">'+
    indexCSS.map(src=>'<link rel="stylesheet" href="'+src+'">').join('')+
-   '<style>html,body{margin:0;padding:0;background:var(--gtp-bg)}#'+panelId+'{width:'+layout.width+'px;box-sizing:border-box}</style>'+
+   '<style>html,body{margin:0;padding:0;background:var(--gtp-bg)}#'+panelId+'{width:'+layout.width+'px;box-sizing:border-box}'+(kind==='schedule'?'#leftMarketSidebar,.central-widget-card--schedule,[data-schedule-root],.gsc-list{height:auto!important;max-height:none!important;overflow:visible!important}':'')+'</style>'+
    scripts[kind].map(src=>'<script src="'+src+'"></script>').join('')+'<script src="'+captureScript+'"></script></head><body>'+shell+'</body></html>';
  }
  function timed(p,ms){let timer;return Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('snapshot_timeout')),ms);})]).finally(()=>clearTimeout(timer));}
@@ -97,7 +97,7 @@
    if(doc.fonts?.ready)await timed(doc.fonts.ready,10000);
    const pages=kind==='topics'?kinds.length:kind==='schedule'?Math.max(1,Math.ceil(rows.length/18)):kind==='popular'?Math.max(1,Math.ceil(rows.length/4)):rows.length,frames=[];
    async function bitmap(validate=true){
-    const image=await timed(w.html2canvas(host,{backgroundColor:bg,scale:CAPTURE_SCALE,logging:false,useCORS:true}),10000);
+    const image=await timed(w.html2canvas(host,{backgroundColor:bg,scale:CAPTURE_SCALE,logging:false,useCORS:true,...(kind==='schedule'?{windowHeight:Math.max(VIEWPORT_HEIGHT,Math.ceil(host.scrollHeight+32))}:{})}),10000);
     if(!image?.width||!image?.height)throw Error('snapshot_empty');
     const retained=document.createElement('canvas');retained.width=image.width;retained.height=image.height;
     const ctx=retained.getContext('2d');ctx.drawImage(image,0,0);
