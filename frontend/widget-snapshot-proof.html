@@ -1,6 +1,6 @@
 <!doctype html><html lang="ko" class="dark" data-theme="dark" data-broadcast-market-layout><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PC widget snapshot proof (fixtures only)</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css"><link rel="stylesheet" href="/theme/theme.css"><link rel="stylesheet" href="/css/app.css"><link rel="stylesheet" href="/shell/center-chat/widget-dock/widget-dock.css"><link rel="stylesheet" href="/widgets/trading-value/trading-value.css"><link rel="stylesheet" href="/widgets/kr-popular/kr-popular.css">
-<style>html,body{margin:0!important;background:#0f1013!important;color:#eee!important}body{overflow:auto!important}#root{width:440px!important;max-width:none!important;height:auto!important;min-height:0!important;overflow:visible!important;margin:0!important}#root .gswr-content{flex:0 0 auto!important;overflow:visible!important}#root #krPopularRows{max-height:none!important;overflow:visible!important}#root .gtv-head{display:none!important} .pair{display:flex;gap:8px;align-items:flex-start} .clip{width:440px;height:700px;overflow:hidden} iframe{width:1920px;height:1080px;border:0;display:block}canvas{display:block;width:440px;height:auto} h1,h2{font-size:18px!important;margin:8px}pre{font:14px monospace!important}</style></head><body><div id="root"></div><script>
+<style>html,body{margin:0!important;background:#0f1013!important;color:#eee!important}body{overflow:auto!important}#root{width:440px!important;max-width:none!important;height:auto!important;min-height:0!important;overflow:visible!important;margin:0!important}#root .gswr-content{flex:0 0 auto!important;overflow:visible!important}#root #krPopularRows{max-height:none!important;overflow:visible!important}#root .gtv-head{display:none!important} .pair{display:flex;gap:8px;align-items:flex-start} .clip{width:440px;height:700px;overflow:hidden} iframe{width:1920px;height:1080px;border:0;display:block}canvas,img.capture{display:block;width:440px;height:auto} h1,h2{font-size:18px!important;margin:8px}pre{font:14px monospace!important}</style></head><body><div id="root"></div><script>
 (async()=>{
 if(!/^pr-\d+\.gaemigtp-main\.pages\.dev$/.test(location.hostname)&&!['127.0.0.1','localhost'].includes(location.hostname)){document.body.textContent='Unavailable';return;}
 const q=new URLSearchParams(location.search),kind=q.get('ref'),root=document.querySelector('#root');
@@ -11,7 +11,7 @@ const sector={ok:true,market:'us',source:'kis:regular-etf+registered-cap-holding
 window.GaemiGTPUsNewsAi={keywordsFor:()=>['테스트 AI 수요 상승']};window.GaemiGTPNewsData={subscribe:()=>()=>{},getItems:()=>[]};
 const script=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=reject;document.head.append(s)});
 if(kind){
- window.GaemiGTPPageMode='broadcast';
+ window.GaemiGTPPageMode='broadcast';window.GaemiGTPBroadcastSideRoll={subscribe:()=>()=>{},animate:()=>{}};const nativeTimeout=window.setTimeout.bind(window);window.setTimeout=(f,ms,...args)=>[4000,6000].includes(ms)?0:nativeTimeout(f,ms,...args);
  localStorage.setItem('gaemiGTP_broadcast_popular_market_v1','us');localStorage.setItem('gaemiGTP_rising_sector_market_v1','us');
  // Only this temporary preview fixture intercepts requests. No real quote/news call.
  window.fetch=async()=>({ok:true,json:async()=>kind==='sector'?sector:popular});
@@ -22,10 +22,11 @@ if(kind){
 root.remove();document.body.innerHTML='<h1>PC 원본 vs 녹화 캡처 — 테스트 데이터, 실시간 시세 아님</h1><pre id="status">Preparing original widgets</pre><div class="pair"><div><h2>PC 인기순위</h2><div class="clip"><iframe src="?ref=popular"></iframe></div></div><div id="pop"><h2>인기순위 녹화 캡처</h2></div></div><div class="pair"><div><h2>PC 강세섹터</h2><div class="clip"><iframe src="?ref=sector"></iframe></div></div><div id="sec"><h2>강세섹터 녹화 캡처</h2></div></div>';
 await script('/editorial-widget-snapshot.js');
 const capture=window.GaemiGTPEditorialWidgetSnapshot.capture, status=document.querySelector('#status');
-const pop=await capture('popular','us',popular,items);document.querySelector('#pop').append(pop[0].taxonomy);
-status.textContent='인기 '+pop.length+'페이지 캡처 성공 ('+pop[0].taxonomy.width+'x'+pop[0].taxonomy.height+')';
-const sec=await capture('sector','us',sector,sector.items);document.querySelector('#sec').append(sec[0].taxonomy);
-status.textContent+='\n강세 '+sec.length+'페이지 캡처 성공 ('+sec[0].taxonomy.width+'x'+sec[0].taxonomy.height+')';
+const show=(selector,c)=>{const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let dark=0,ink=0;for(let i=0;i<pixels.length;i+=64){if(pixels[i]<35&&pixels[i+1]<35&&pixels[i+2]<35)dark++;if(pixels[i]>90||pixels[i+1]>90||pixels[i+2]>90)ink++;}const img=new Image();img.className='capture';img.src=c.toDataURL('image/png');document.querySelector(selector).append(img);return ' dark='+dark+' ink='+ink+' png='+img.src.length;};
+const pop=await capture('popular','us',popular,items);const firstPop=show('#pop',pop[0].taxonomy);
+status.textContent='인기 '+pop.length+'페이지 캡처 성공 ('+pop[0].taxonomy.width+'x'+pop[0].taxonomy.height+')'+firstPop;
+const sec=await capture('sector','us',sector,sector.items);const firstSec=show('#sec',sec[0].taxonomy);
+status.textContent+='\n강세 '+sec.length+'페이지 캡처 성공 ('+sec[0].taxonomy.width+'x'+sec[0].taxonomy.height+')'+firstSec;
 status.textContent+='\nCAPTURE PASS';
 })().catch(e=>{const el=document.querySelector('#status')||document.body;el.textContent='CAPTURE FAIL '+String(e)});
 </script></body></html>

@@ -49,6 +49,14 @@
      if(doc.fonts?.ready)await timed(doc.fonts.ready,10000);
      const image=await timed(w.html2canvas(host,{backgroundColor:'#0f1013',scale:2,logging:false,useCORS:true}),10000);
      if(!image?.width||!image?.height)throw Error('snapshot_empty');
+     // Also verifies that the captured layer can safely enter captureStream.
+     const pixels=image.getContext('2d').getImageData(0,0,image.width,image.height).data;
+     let dark=0,ink=0;
+     for(let p=0;p<pixels.length;p+=64){
+      if(pixels[p]<35&&pixels[p+1]<35&&pixels[p+2]<35)dark++;
+      if(pixels[p]>90||pixels[p+1]>90||pixels[p+2]>90)ink++;
+     }
+     if(dark<100||ink<100)throw Error('snapshot_blank');
      return image;
     };
     const taxonomy=await render('taxonomy');
