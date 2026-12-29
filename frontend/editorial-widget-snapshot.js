@@ -31,9 +31,9 @@
  }
  function cardLayout(kind){
   // Recorder cards fill the same output width. Use the popular card's actual
-  // inner width (the original right slot's 8px padding on each side), not
+  // inner width (8px right-slot padding per side, 12px center-body padding per side), not
   // the full PC center column; otherwise the 32px header and its type halve.
-  if(kind==='topics')return {id:'industry',where:'center',width:pcWidth(true)-16};
+  if(kind==='topics')return {id:'industry',where:'center',width:pcWidth(true)-16+24};
   const right=kind==='popular';
   return {id:right?'kr-popular':kind==='sector'?'rising-sector':'schedule',where:right?'right':'left',width:pcWidth(right)};
  }
