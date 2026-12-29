@@ -3232,7 +3232,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(stops,1);assert.equal(trackStops,2);assert.equal(downloaded.length,1);assert.match(downloaded[0],/현우산업_1920x1080.*\.mp4$/);
  toggle.click();menu.querySelector('[data-esh-size-choice="1080"]').click();assert.equal(canvas.width,1080);assert.equal(canvas.height,1920);
  const portraitInitial=['현우산업','섹터','테마','공급망 진입 기대감'].map(sample);
- assert.ok(parseFloat(portraitInitial[3].font.split(' ')[1])>parseFloat(portraitInitial[0].font.split(' ')[1]),'the lower reason is larger than the stock name');
+ assert.equal(parseFloat(portraitInitial[0].font.split(' ')[1]),200,'only the foreground subject is enlarged above existing background type');
  assert.equal(parseFloat(portraitInitial[3].font.split(' ')[1]),120,'portrait lower keyword uses one fixed font size');assert.equal(portraitInitial[3].x,0);assert.ok(parseFloat(portraitInitial[3].wordSpacing)>0,'short keyword is justified to both edges');
  // The label edges match the PC reference, not independent mascot columns.
  const categoryMain=sample('종목'),categoryQuestion=sample('왜 올랐을까?');
@@ -3241,11 +3241,11 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(portraitInitial[1].font,categoryMain.font);
  assert.equal(portraitInitial[2].font,categoryMain.font);
  const titlePx=parseFloat(portraitInitial[0].font.split(' ')[1]),subPx=parseFloat(categoryQuestion.font.split(' ')[1]);
- assert.equal(titlePx,80,'PC headline ratio to 120px caption');assert.equal(parseFloat(categoryMain.font.split(' ')[1]),40);assert.equal(subPx,60);
+ assert.equal(titlePx,200,'foreground title enlarged independently to match PC preview scale');assert.equal(parseFloat(categoryMain.font.split(' ')[1]),40);assert.equal(subPx,60);
  assert.ok(Math.abs(categoryMain.y-portraitInitial[0].y-(titlePx*1.1/2+subPx*1.15/2+28))<.01,'headline uses widened fixed margin');
  const mascotHalf=1920*.30*470/1080/2;
  assert.ok(portraitInitial[1].x<=540-mascotHalf-28+.01,'sector stays clear of mascot');assert.ok(portraitInitial[2].x>=540+mascotHalf+28-.01,'theme stays clear of mascot');
- const sameFont=sample('전자 PCB');assert.ok(sameFont);assert.equal(parseFloat(sameFont.font.split(' ')[1]),parseFloat(portraitInitial[0].font.split(' ')[1]));
+ const sameFont=sample('전자 PCB');assert.ok(sameFont);assert.equal(parseFloat(sameFont.font.split(' ')[1]),80,'side taxonomy remains unchanged');
  const pcGap=32;
  const expectedTagCenter=40*1.15/2+40*1.15/2-40/2+pcGap+80*1.12/2;
  const sectorFirst=sample('전자부품·디스플레이');

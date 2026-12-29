@@ -307,11 +307,9 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   const cap={px:captionPx,lines:cached.lines};
   const mascotHeight=H*.30,mascotY=H*.44;
   const origin=mascotY/H-.145;
-  // One computed font size for subject and both taxonomy values; the caption
-  // line count must never resize or move those three elements.
-  // PC screenshot: 130px lower caption, 86.4px subject and names,
-  // 43.2px category/label (1.25x for why-up/down). Normalize to 120px.
-  const subjectSize=80,subjectPx=subjectSize*scale,categorySize=40;
+  // Enlarge only the foreground subject; the existing side taxonomy,
+  // category and 120px caption keep their own prior sizes and positions.
+  const subjectSize=80,categorySize=40,titleMaxPx=200*scale;
   const mascotWidth=Math.min(W*.42,mascotHeight*470/1080);
   const mascotClearance=28*scale;
   const gap=mascotWidth/2+mascotClearance;
@@ -321,6 +319,8 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   // Anchor the final subject line above classification so the gap is stable
   // for any title length and any reading frame.
   if(model.subject){
+   font(titleMaxPx,900);const titleWidth=ctx.measureText(model.subject).width;
+   const subjectPx=titleWidth>W*.94?titleMaxPx*(W*.94/titleWidth):titleMaxPx;
    const titleStep=subjectPx*1.1;
    const categoryHeight=Math.max(category.main?category.mainPx:0,category.sub?category.subPx:0)*1.15;
    const titleMargin=28*scale;
