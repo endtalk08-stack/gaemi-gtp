@@ -130,7 +130,7 @@ function mount(host){
  const card=host.closest('[data-central-widget-id]');
  const head=document.createElement('div');
  head.className='gsc-head gnw-head esh-head';
- head.innerHTML='<span class="gsc-head__title" data-widget-drag-handle="editorial-shorts" title="끌어서 이동">영상 녹화</span><button type="button" class="esh-action esh-play" data-esh-play disabled>▶ 재생</button><button type="button" class="esh-action esh-record" data-esh-record disabled>● 녹화</button><button type="button" class="esh-action" data-esh-download hidden>다운로드</button><button type="button" class="esh-action" data-esh-full>캡처 화면</button><div class="esh-option-control" data-esh-option-control><button type="button" class="esh-action" data-esh-edit-toggle aria-expanded="false" aria-controls="editorialVideoDirect">편집</button><div class="esh-option-panel esh-direct-panel" id="editorialVideoDirect" hidden><label>등락률·문구<input data-esh-rate type="text" placeholder="예: 12% 급등"></label><label>직접 쓴 멘트<textarea data-esh-script maxlength="1200" rows="5"></textarea></label></div></div><div class="esh-option-control" data-esh-option-control><button type="button" class="esh-action esh-menu-toggle" data-esh-size-toggle aria-label="영상 크기 선택" title="영상 크기 선택" aria-expanded="false" aria-controls="editorialVideoMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button><div class="esh-option-panel esh-size-menu" id="editorialVideoMenu" role="group" aria-label="영상 크기" hidden><button type="button" data-esh-size-choice="1920" aria-pressed="false">가로 · 16:9</button><button type="button" data-esh-size-choice="1080" aria-pressed="true">세로 · 9:16</button></div></div><button type="button" class="gsc-head__button" aria-expanded="true" aria-controls="editorialShortsBody" aria-label="쇼츠 접기" title="쇼츠 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>';
+ head.innerHTML='<span class="gsc-head__title" data-widget-drag-handle="editorial-shorts" title="끌어서 이동">영상 녹화</span><button type="button" class="esh-action esh-play" data-esh-play disabled>▶ 재생</button><button type="button" class="esh-action esh-record" data-esh-record disabled>● 녹화</button><button type="button" class="esh-action" data-esh-download hidden>다운로드</button><button type="button" class="esh-action" data-esh-full>캡처 화면</button><div class="esh-option-control" data-esh-option-control><button type="button" class="esh-action" data-esh-edit-toggle aria-expanded="false" aria-controls="editorialVideoDirect">편집</button><div class="esh-option-panel esh-direct-panel" id="editorialVideoDirect" hidden><label>낭독 방식<select data-esh-mode><option value="article">기사 그대로</option><option value="gaemirong">개미롱 반말</option><option value="custom" selected>직접 멘트</option></select></label><label>등락률·문구<input data-esh-rate type="text" placeholder="예: 12% 급등"></label><label data-esh-custom-wrap>직접 쓴 멘트<textarea data-esh-script maxlength="1200" rows="5"></textarea></label><div data-esh-ai-wrap hidden><button type="button" class="esh-action" data-esh-generate>반말 대본 만들기</button><label>영상용 대본<textarea data-esh-ai-script maxlength="1200" rows="7" placeholder="대본을 만든 뒤 수정할 수 있어요."></textarea></label><p class="esh-ai-status" data-esh-ai-status role="status"></p></div></div></div><div class="esh-option-control" data-esh-option-control><button type="button" class="esh-action esh-menu-toggle" data-esh-size-toggle aria-label="영상 크기 선택" title="영상 크기 선택" aria-expanded="false" aria-controls="editorialVideoMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button><div class="esh-option-panel esh-size-menu" id="editorialVideoMenu" role="group" aria-label="영상 크기" hidden><button type="button" data-esh-size-choice="1920" aria-pressed="false">가로 · 16:9</button><button type="button" data-esh-size-choice="1080" aria-pressed="true">세로 · 9:16</button></div></div><button type="button" class="gsc-head__button" aria-expanded="true" aria-controls="editorialShortsBody" aria-label="쇼츠 접기" title="쇼츠 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>';
  card.querySelector(':scope > .central-widget-card__top')?.remove();
  host.before(head);
  host.id='editorialShortsBody';
@@ -165,6 +165,8 @@ function mount(host){
  const button=head.querySelector('[data-esh-play]'), status=get('status'), art=get('art'), frame=get('frame'), capture=get('capture');
  const character=get('character'),size=get('size'),rate=get('rate'),script=get('script'),canvas=get('canvas');
  const recordButton=head.querySelector('[data-esh-record]'),downloadButton=head.querySelector('[data-esh-download]');
+ const mode=get('mode'),aiScript=get('ai-script'),generate=get('generate'),aiStatus=get('ai-status'),customWrap=get('custom-wrap'),aiWrap=get('ai-wrap');
+ const drafts=new Map();let generating=false;
  const sizeToggle=get('size-toggle'),editToggle=get('edit-toggle'),sizeMenu=head.querySelector('#editorialVideoMenu'),editPanel=head.querySelector('#editorialVideoDirect');
  const choices=[...head.querySelectorAll('[data-esh-size-choice]')];
  function closeOptions(){sizeMenu.hidden=editPanel.hidden=true;sizeToggle.setAttribute('aria-expanded','false');editToggle.setAttribute('aria-expanded','false');}
@@ -182,7 +184,35 @@ function mount(host){
  function animate(){if(!frameRequest)frameRequest=requestAnimationFrame(function tick(){frameRequest=0;draw();if(phase==='speaking')animate();});}
  for(const img of Object.values(images))img.addEventListener('load',draw);
  document.fonts?.ready?.then(draw).catch(()=>{});
- const directText=()=>script.value.trim();
+ const articleKey=()=>selected?String(selected.article.id||'')+'|'+String(selected.article.published_at||'')+'|'+String(selected.article.title||''):'';
+ const directText=()=>mode.value==='custom'?script.value.trim():mode.value==='gaemirong'?aiScript.value.trim():'';
+ const canPlay=()=>!generating&&(mode.value==='article'?Boolean(selected):mode.value==='gaemirong'?Boolean(selected&&directText()):Boolean(directText()));
+ function selectMode(){
+   aiScript.value=drafts.get(articleKey())||'';
+   aiStatus.textContent='';
+   paint();
+ }
+ mode.onchange=selectMode;
+ aiScript.oninput=()=>{if(selected)drafts.set(articleKey(),aiScript.value);status.textContent='';paint();};
+ const aiErrors={short_key_required:'OpenRouter 연결 키 등록이 필요해요.',short_daily_limit:'오늘 무료 50회 한도에 도달했어요. 내일 오전 9시 이후 이용해 주세요.',short_provider_limit:'무료 제공처 요청 한도에 도달했어요. 잠시 후 이용해 주세요.',short_provider_access:'OpenRouter 무료 모델 연결을 확인해 주세요.',short_provider_unavailable:'무료 모델에 일시적으로 연결할 수 없어요.',short_quota_unavailable:'무료 사용량 확인이 안 되어 요청하지 않았어요.',short_output_invalid:'대본 결과가 올바르지 않아요.',short_article_required:'뉴스를 먼저 선택해 주세요.'};
+ generate.onclick=async()=>{
+   if(!selected||generating||size.disabled||play||recording||finalizing)return;
+   const key=articleKey(),article=selected.article;
+   const title=String(article.title||selected.meta.subject||'').trim();
+   const raw=article.body||article.summary||(Array.isArray(article.lines)?article.lines.join(' '):'')||title;
+   const content=String(raw).trim().slice(0,6000);
+   if(!title||!content){aiStatus.textContent=aiErrors.short_article_required;return;}
+   generating=true;aiStatus.textContent='영상용 반말 대본 만드는 중…';paint();
+   try{
+     const response=await fetch('/admin/news?view=short-script',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,text:content})});
+     const data=await response.json();
+     if(!response.ok||!data.ok)throw Error(data.error||'short_provider_unavailable');
+     if(typeof data.script!=='string'||!data.script.trim()||data.script.length>1200)throw Error('short_output_invalid');
+     drafts.set(key,data.script);
+     if(articleKey()===key){aiScript.value=data.script;aiStatus.textContent='대본 준비 완료 · 오늘 '+data.used+'/'+data.limit+'회 · 원하는 표현으로 수정 가능';}
+   }catch(error){if(articleKey()===key)aiStatus.textContent=aiErrors[error.message]||'대본 제작 연결 실패. 다시 확인해 주세요.';}
+   finally{generating=false;paint();}
+ };
  const fold=head.querySelector('[aria-controls="editorialShortsBody"]');
  function open(value){
    host.hidden=!value;
@@ -206,10 +236,10 @@ function mount(host){
  }
  new ResizeObserver(scale).observe(frame);
  size.onchange=scale;rate.oninput=paint;
- script.oninput=()=>{ status.textContent=''; paint(); };
+ script.oninput=()=>{ if(script.value.trim())mode.value='custom';else if(selected)mode.value='article';status.textContent='';paint(); };
  function text(id,value){const node=get(id);node.textContent=value||'';node.hidden=!value;node.classList.toggle('esh-long',String(value||'').length>(id==='subject'?13:43));}
  function paint(){
-   const current=directText()?null:selected?.meta;
+   const current=mode.value==='custom'?null:selected?.meta;
    text('subject',current?.subject||'');
    text('market',current?.market);
    text('keyword',current?.keyword);
@@ -230,8 +260,12 @@ function mount(host){
      if(seen.size>=5)break;
    }
    model={subject:current?.subject||'',main:current?.main||'',sub:current?.sub||'',direction:current?.direction||art.dataset.direction,keyword:current?.keyword||'',sectors:current?.sectors||[],themes:current?.themes||[],rate:wording};
-   button.disabled=Boolean(recording)||finalizing||(!selected&&!directText());
-   recordButton.disabled=!contextAvailable||finalizing||(!selected&&!directText())||Boolean(play&&!recording);
+   customWrap.hidden=mode.value!=='custom';aiWrap.hidden=mode.value!=='gaemirong';
+   const locked=size.disabled||generating;
+   mode.disabled=aiScript.disabled=locked;
+   generate.disabled=locked||!selected;
+   button.disabled=Boolean(recording)||finalizing||(!play&&!canPlay());
+   recordButton.disabled=!contextAvailable||finalizing||(!recording&&!canPlay())||Boolean(play&&!recording);
    sizeToggle.disabled=editToggle.disabled=size.disabled;choices.forEach(choice=>choice.disabled=size.disabled);
    draw();
  }
@@ -269,7 +303,7 @@ function mount(host){
    if(play){stop();return;}
    if(recording||finalizing)return;
    const text=directText();
-   if(!selected&&!text)return;
+   if(!canPlay())return;
    const next=window.GaemiGTPNewsWidget?.playEditorialShort?.(selected?.article,setPhase,{directText:text});
    if(next){play=next;paint();}else if(!window.GaemiGTPNewsWidget?.playEditorialShort)setPhase('failed');
  };
@@ -279,7 +313,7 @@ function mount(host){
  };
  recordButton.onclick=()=>{
    if(recording){stop();return;}
-   if(play||finalizing||(!selected&&!directText()))return;
+   if(play||finalizing||!canPlay())return;
    try{
     const session=createRecording(canvas);
     session.filename=(model.subject||'개미FM').replace(/[\\/:*?"<>|]/g,'_')+'_'+canvas.width+'x'+canvas.height+'_'+new Date().toISOString().slice(0,10);
@@ -301,17 +335,17 @@ function mount(host){
  capture.addEventListener('fullscreenchange',()=>requestAnimationFrame(scale));
  capture.addEventListener('click',()=>{if(document.fullscreenElement===capture&&!button.disabled)button.click();});
  window.addEventListener('pagehide',()=>{recording?.finish(false).catch(()=>{});if(downloadUrl)URL.revokeObjectURL(downloadUrl);},{once:true});
- mounted={open,stop,paint,card,status,scale,hasScript:()=>Boolean(directText())};
+ mounted={open,stop,paint,card,status,scale,onSelection(){mode.value='article';selectMode();}};
  paint();scale();
 }
 function select(article,meta,{focus=false}={}){
  if(!article||!meta)return;
  const same=selected?.article.id===article.id&&selected?.article.published_at===article.published_at;
- if(!same&&!mounted?.hasScript())mounted?.stop();
+ if(!same)mounted?.stop();
  selected={article,meta};
  if(!mounted)return;
- if(!same)mounted.status.textContent='';
- mounted.paint();
+ if(!same){mounted.status.textContent='';mounted.onSelection();}
+ else mounted.paint();
  if(focus){
    const dock=window.GaemiGTPWidgetDock;
    if(dock?.getPlacement('editorial-shorts')==='left' && !document.body.classList.contains('left-market-open'))document.getElementById('toggle-left')?.click();
