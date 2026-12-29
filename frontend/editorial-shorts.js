@@ -159,8 +159,8 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
     if(rank){font(27*scale,800);ctx.textAlign='left';ctx.fillStyle=colors.muted;ctx.fillText(rank,W*.055,at-55*scale);}
    }
    ctx.save();ctx.globalAlpha=.88;
-   block(label+(bg.kind==='schedule'?'':' · '+marketLabel),W/2,H*.03,W*.92,H*.065,60,featureColor,850);
-   if(stamp)block(stamp+' 기준'+(bg.stale?' · 마지막 확인':''),W/2,H*.09,W*.92,H*.038,30,colors.muted,650);
+   block(label+(bg.kind==='schedule'?'':' · '+marketLabel),W/2,H*.03,W*.92,H*.065,60,featureColor,800);
+   if(stamp)block(stamp+' 기준'+(bg.stale?' · 마지막 확인':''),W/2,H*.09,W*.92,H*.038,30,colors.muted,700);
    const rows=bg.rows||[];
    if(bg.kind==='popular'&&rows.length){
     const page=(phase%Math.ceil(rows.length/4))*4,group=rows.slice(page,page+4);
@@ -183,7 +183,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
     rows.slice(page,page+4).forEach((r,i)=>{
      const dayTime=new Date(r.time).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit'});
      block(dayTime,W/2,H*(.15+i*.095),W*.90,H*.035,36,colors.muted,700);
-     block(r.title,W/2,H*(.18+i*.095),W*.90,H*.053,64,colors.text,850);
+     block(r.title,W/2,H*(.18+i*.095),W*.90,H*.053,64,colors.text,800);
     });
    }else block('확인된 데이터가 없어요',W/2,H*.20,W*.9,H*.10,50,colors.muted,700);
    ctx.restore();
@@ -193,7 +193,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   }
   // Headline, category and the character remain one compact group like PC.
   const origin=.34; // Preserve the same compact PC-like foreground regardless of backdrop.
-  block(model.subject,W/2,H*origin+titleY,W*.94,H*.09,124,subjectColor,900);
+  block(model.subject,W/2,H*origin+titleY,W*.94,H*.09,140,subjectColor,900);
   classification(W/2,H*(origin+.088),W*.94,H*.05,56);
   if(model.rate)block(model.rate,W/2,H*(origin+.135),W*.9,H*.043,72,movement);
   const mascotY=H*(origin+.19),mascotHeight=H*.22;
@@ -202,7 +202,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   tags(model.sectors,'섹터',W/2-gap,mascotY,sideWidth,H*.24,colors.sector,'right');
   tags(model.themes,'테마',W/2+gap,mascotY,sideWidth,H*.24,colors.theme,'left');
   // Largest fixed keyword, with room for two or three lines rather than a tiny caption.
-  block(model.keyword,W/2,H*.74,W*.94,H*.23,142,colors.keyword,900);
+  block(model.keyword,W/2,H*.74,W*.96,H*.23,160,colors.keyword,900);
  }else{
   block(model.subject,W/2,H*.13+titleY,W*.54,H*.105,86,subjectColor,900);
   classification(W/2,H*.235,W*.54,H*.065,43);
