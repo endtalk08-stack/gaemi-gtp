@@ -95,6 +95,42 @@ FIXED_SYMBOLS = frozenset(("005930","000660","009150","066570","011070",
     "053800","0091L0","093320","000500","083450","052690","034020",
     "402340","034730","003550"))
 
+# A single verified weekly selection is read locally; quote requests still contain exactly 30 symbols.
+CENTER_REP_PATH = Path("/var/lib/gaemigtp-news/kr-center-representatives.json")
+CENTER_GROUP_COUNTS = (
+    ("반도체",2),("전자부품·디스플레이",3),("로봇·자동화",3),("자동차·모빌리티",3),
+    ("2차전지",2),("AI·소프트웨어",3),("전력·전기설비",4),("사이버보안",2),
+    ("데이터센터 인프라",3),("원자력",2),("지주회사",3)
+)
+
+def center_representatives(path=None):
+    """Reject incomplete, duplicate or unsorted selections; no remote reads."""
+    try:
+        p = path or CENTER_REP_PATH
+        if p.stat().st_size > 64000: return None
+        d = json.loads(p.read_text(encoding="utf-8"))
+        if d.get("version") != 1 or not isinstance(d.get("as_of"),str) or not d["as_of"]: return None
+        rows=d.get("groups")
+        if not isinstance(rows,list) or len(rows)!=len(CENTER_GROUP_COUNTS):return None
+        seen=set()
+        for row,(label,count) in zip(rows,CENTER_GROUP_COUNTS):
+            if not isinstance(row,dict) or row.get("label")!=label:return None
+            stocks=row.get("stocks")
+            if not isinstance(stocks,list) or len(stocks)!=count:return None
+            prev=float("inf")
+            for s in stocks:
+                if not isinstance(s,dict):return None
+                code=s.get("ticker");name=s.get("name");cap=s.get("market_cap")
+                if not isinstance(code,str) or not re.fullmatch(r"[0-9][A-Z0-9]{5}",code) or code in seen:return None
+                if not isinstance(name,str) or not name.strip() or len(name)>80:return None
+                if not isinstance(cap,(int,float)) or isinstance(cap,bool) or not math.isfinite(cap) or not 0<cap<=prev:return None
+                seen.add(code);prev=cap
+        return d if len(seen)==30 else None
+    except (OSError,ValueError,TypeError,AttributeError):return None
+
+def center_selection_key(selection):
+    return tuple(tuple(s["ticker"] for s in group["stocks"]) for group in selection["groups"]) if selection else ()
+
 def fixed_quotes(token, post=requests.post):
     wait_for_us_read_slot()
     response = post("https://api.kiwoom.com/api/dostk/stkinfo",
@@ -119,7 +155,7 @@ def fixed_quotes(token, post=requests.post):
     return quotes
 
 def leaders(token, request_pages=pages, now=None, request_krx300=krx300_quote,
-            dashboard=False, request_fixed=fixed_quotes, center_only=False):
+            dashboard=False, request_fixed=fixed_quotes, center_only=False, expected_fixed_symbols=None):
     now = now or dt.datetime.now(KST)
     sectors = []
     benchmarks = {"kospi":{"id":"kospi","change_pct":None},
@@ -158,7 +194,7 @@ def leaders(token, request_pages=pages, now=None, request_krx300=krx300_quote,
             pass
     if center_only:
         quotes=request_fixed(token)
-        if set(quotes)!=set(FIXED_SYMBOLS):
+        if set(quotes)!=set(expected_fixed_symbols if expected_fixed_symbols is not None else FIXED_SYMBOLS):
             raise ValueError("fixed_quote_incomplete")
         return {"benchmarks":list(benchmarks.values()),"fixed_quotes":quotes,
                 "fixed_quotes_as_of":now.isoformat(timespec="seconds")}
@@ -327,13 +363,15 @@ def center_quote_phase(now):
     return ("live" if live else "close",day.isoformat())
 
 
-def unified_fixed_quotes(credentials=None, request=None):
-    """One existing KIS batch, UN=KRX+NXT, for the original 30 symbols."""
+def unified_fixed_quotes(credentials=None, request=None, symbols=None):
+    """One existing KIS batch, UN=KRX+NXT, for the selected 30 symbols."""
     from backend.providers.broadcast_etf_ranks import auth, read, signed
     credentials=credentials or auth()
     request=request or read
+    symbols=FIXED_SYMBOLS if symbols is None else frozenset(symbols)
+    if len(symbols)!=30:raise ValueError("center_selection_size")
     params={}
-    for i,symbol in enumerate(sorted(FIXED_SYMBOLS),1):
+    for i,symbol in enumerate(sorted(symbols),1):
         params.update({f"FID_COND_MRKT_DIV_CODE_{i}":"UN",f"FID_INPUT_ISCD_{i}":symbol})
     payload=request("/uapi/domestic-stock/v1/quotations/intstock-multprice",
                     "FHKST11300006",params,credentials)
@@ -346,13 +384,13 @@ def unified_fixed_quotes(credentials=None, request=None):
         price=number(row.get("inter2_prpr"))
         base=number(row.get("inter2_prdy_clpr"))
         pct=signed(row.get("prdy_ctrt"),row.get("prdy_vrss_sign"))
-        if code not in FIXED_SYMBOLS or code in quotes or not price or not base or min(price,base)<=0 or pct is None:
+        if code not in symbols or code in quotes or not price or not base or min(price,base)<=0 or pct is None:
             continue
         if abs((price/base-1)*100-pct)>.025:
             continue
         valid_volume=valid_volume or (number(row.get("acml_vol")) or 0)>0
         quotes[code]={"price":price,"change_pct":pct}
-    if set(quotes)!=set(FIXED_SYMBOLS) or not valid_volume:
+    if set(quotes)!=set(symbols) or not valid_volume:
         raise ValueError("unified_fixed_quote_incomplete_or_reset")
     return quotes
 
@@ -363,8 +401,13 @@ def center_snapshot():
     now=dt.datetime.now(KST)
     phase=center_quote_phase(now)
     benchmark_phase=kr_phase(now)
-    key=(phase,benchmark_phase)
     with _lock:
+        selection=center_representatives()
+        if not selection and (_center_cache or {}).get('fixed_groups'):
+            selection={'groups':_center_cache['fixed_groups'],'as_of':_center_cache['fixed_selection_as_of']}
+        selection_key=center_selection_key(selection)
+        symbols=frozenset(code for group in selection_key for code in group) if selection_key else FIXED_SYMBOLS
+        key=(phase,benchmark_phase,selection_key)
         if _center_cache is not None and _center_key==key and time.monotonic()-_center_at<(60 if _center_cache.get("dashboard_stale") else 4 if phase[0]=="live" else 1800):
             return _center_cache
         if _center_cache is None:
@@ -378,7 +421,7 @@ def center_snapshot():
                          for i in ("kospi","kosdaq"))
         # Fetch stocks independently of KRX index availability before 09:00.
         try:
-            quotes=unified_fixed_quotes()
+            quotes=unified_fixed_quotes(symbols=symbols) if selection else unified_fixed_quotes()
         except Exception:
             if not previous:raise
             _center_cache={**previous,"dashboard_stale":True,"fixed_quotes_mode":phase[0]}
@@ -392,7 +435,7 @@ def center_snapshot():
             try:
                 if not _token or time.monotonic()-_token_at>21600:
                     _token=issue_access_token();_token_at=time.monotonic()
-                result=leaders(_token,now=now,center_only=True,request_fixed=lambda _:quotes)
+                result=leaders(_token,now=now,center_only=True,request_fixed=lambda _:quotes,expected_fixed_symbols=symbols)
                 if any(x["change_pct"] is None for x in result["benchmarks"] if x["id"] in ("kospi","kosdaq")):
                     raise ValueError("center_benchmarks_missing")
                 benchmarks=result["benchmarks"]
@@ -402,6 +445,8 @@ def center_snapshot():
         _center_cache={"benchmarks":benchmarks,"fixed_quotes":quotes,
                        "fixed_quotes_as_of":now.isoformat(timespec="seconds"),
                        "fixed_quotes_source":"kis:intstock-multprice:UN","fixed_quotes_mode":phase[0]}
+        if selection:
+            _center_cache.update(fixed_groups=selection['groups'],fixed_selection_as_of=selection['as_of'])
         _center_at=time.monotonic();_center_key=key
         return _center_cache
 
