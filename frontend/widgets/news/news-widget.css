@@ -491,15 +491,21 @@ body:has(.gnw-onair-headline:not([hidden])) .gnw-onair-taxonomy:not([hidden]) {
    Paint small local text plates, not a full-screen dimmer, and avoid blur,
    shadows or changed font sizing. Pseudo-elements add no layout padding. */
 @media (orientation:landscape) {
-  .gnw-onair-headline:not([hidden]) :is(.gnw-onair-subject,.gnw-onair-head-keyword) {
+  .gnw-onair-headline:not([hidden]) .gnw-onair-subject {
     width:fit-content;max-width:100%;position:relative;isolation:isolate;
   }
-  .gnw-onair-headline:not([hidden]) :is(.gnw-onair-subject,.gnw-onair-head-keyword):not(:empty)::before {
+  .gnw-onair-headline:not([hidden]) .gnw-onair-subject:not(:empty)::before {
     content:"";position:absolute;inset:-.005em -.12em;z-index:-1;
     background:rgba(16,17,19,.94);border-radius:.14em;
   }
   .gnw-onair-headline:not([hidden]) .gnw-onair-subject:not(:empty)::before {
     border:1px solid rgba(110,124,88,.7);border-radius:.12em;
+  }
+  /* Keep the keyword plate inside its measured box. An outlying pseudo-element
+     increases scrollWidth and causes the legacy width-fit loop to collapse text. */
+  .gnw-onair-headline:not([hidden]) .gnw-onair-head-keyword:not(:empty) {
+    width:fit-content;max-width:100%;box-sizing:border-box;
+    padding-inline:.12em;background:rgba(16,17,19,.94);border-radius:.14em;
   }
   .gnw-onair-headline:not([hidden]) .gnw-onair-classification span:not(:empty) {
     position:relative;isolation:isolate;
