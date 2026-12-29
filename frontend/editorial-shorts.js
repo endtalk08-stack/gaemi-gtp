@@ -367,7 +367,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    const categoryHeight=Math.max(category.main?category.mainPx:0,category.sub?category.subPx:0)*1.15;
    const titleMargin=28*scale;
    const lastY=category.cy-categoryHeight/2-titleMargin-titleStep/2;
-   font(subjectPx,900);ctx.fillStyle=subjectColor;ctx.textAlign='center';ctx.textBaseline='middle';
+   font(subjectPx,900);ctx.fillStyle=light?subjectColor:'#ffffff';ctx.textAlign='center';ctx.textBaseline='middle';
    ctx.fillText(model.subject,W/2,lastY,W*.94);
   }
   if(model.rate)block(model.rate,W/2,H*(origin+.135),W*.9,H*.043,72,movement);
@@ -385,7 +385,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   tags(model.themes,'테마',themeX,tagY,W-themeX,tagHeight,colors.theme,'left',subjectSize,headingSize);
   // Fixed 170px caption, with three reserved lines and no horizontal padding.
   if(captionText){
-   font(cap.px,900);ctx.fillStyle=colors.keyword;ctx.textAlign='left';ctx.textBaseline='middle';
+   font(cap.px,900);ctx.fillStyle=light?colors.keyword:'#d9d9d9';ctx.textAlign='left';ctx.textBaseline='middle';
    cap.lines.forEach((line,i)=>{
     const y=captionY+(i+.5)*captionStep,x=0,words=line.split(/\s+/).filter(Boolean);
     if(ctx.measureText(line).width>captionWidth){if('wordSpacing' in ctx)ctx.wordSpacing='0px';ctx.fillText(line,x,y,captionWidth);return;}
