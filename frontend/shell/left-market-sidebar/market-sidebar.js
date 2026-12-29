@@ -1138,19 +1138,39 @@
                 if(ticker==='COIN'&&nameSpan)nameSpan.textContent='코인베이스';
                 const text=nameSpan?.textContent||displayName;
                 const space=Math.max(0,w-(compactMap?2:8)),height=Math.max(0,h-(compactMap?2:5));
-                // Fit the two lines independently: a long name must not shrink its return.
-                const pctSize=changeText?Math.floor(Math.min(40,height*.50,space/Math.max(1,treemapTextEm(changeText)))):0;
-                const nameSize=Math.floor(Math.min(40,height*.43,space/Math.max(1,treemapTextEm(text))));
-                const minSize=compactMap?6:8;
-                if(nameSize>=minSize&&(!changeText||pctSize>=minSize)){
-                  tile.style.setProperty('--industry-treemap-font',nameSize+'px');
-                  tile.style.setProperty('--industry-treemap-rate-font',pctSize+'px');
-                  label={mode:'full',size:nameSize};
-                }else if(compactMap&&changeText&&pctSize>=minSize){
-                  const rateSize=Math.floor(Math.min(40,height*.85,space/Math.max(1,treemapTextEm(changeText))));
-                  tile.classList.add('industry-map-stock-rate-only');
-                  tile.style.setProperty('--industry-treemap-rate-font',rateSize+'px');
-                  label={mode:'full',size:rateSize};
+                if(board){
+                  // The broadcast stock name and return share one font size.
+                  // Wrapping a long name is preferable to a tiny percentage.
+                  const chars=[...text],mid=Math.ceil(chars.length/2);
+                  const split=chars.length>=6?[chars.slice(0,mid).join('').trim(),chars.slice(mid).join('').trim()]:null;
+                  const shared=parts=>Math.floor(Math.min(96,height/((parts.length+(changeText?1:0))*1.15),space/Math.max(1,treemapTextEm(changeText),...parts.map(treemapTextEm))));
+                  const one=shared([text]),two=split?shared(split):0;
+                  const size=Math.max(one,two),minSize=compactMap?6:8;
+                  if(size>=minSize){
+                    if(two>one&&nameSpan){nameSpan.textContent=split.join('\n');tile.classList.add('us-board-name-wrapped');}
+                    tile.style.setProperty('--industry-treemap-font',size+'px');
+                    tile.style.setProperty('--industry-treemap-rate-font',size+'px');
+                    label={mode:'full',size};
+                  }else if(compactMap&&changeText){
+                    const rateSize=Math.floor(Math.min(40,height*.85,space/Math.max(1,treemapTextEm(changeText))));
+                    if(rateSize>=minSize){tile.classList.add('industry-map-stock-rate-only');tile.style.setProperty('--industry-treemap-rate-font',rateSize+'px');label={mode:'full',size:rateSize};}
+                    else label={mode:'none',size:0};
+                  }else label={mode:'none',size:0};
+                }else{
+                  // Fit the two lines independently: a long name must not shrink its return.
+                  const pctSize=changeText?Math.floor(Math.min(40,height*.50,space/Math.max(1,treemapTextEm(changeText)))):0;
+                  const nameSize=Math.floor(Math.min(40,height*.43,space/Math.max(1,treemapTextEm(text))));
+                  const minSize=compactMap?6:8;
+                  if(nameSize>=minSize&&(!changeText||pctSize>=minSize)){
+                    tile.style.setProperty('--industry-treemap-font',nameSize+'px');
+                    tile.style.setProperty('--industry-treemap-rate-font',pctSize+'px');
+                    label={mode:'full',size:nameSize};
+                  }else if(compactMap&&changeText&&pctSize>=minSize){
+                    const rateSize=Math.floor(Math.min(40,height*.85,space/Math.max(1,treemapTextEm(changeText))));
+                    tile.classList.add('industry-map-stock-rate-only');
+                    tile.style.setProperty('--industry-treemap-rate-font',rateSize+'px');
+                    label={mode:'full',size:rateSize};
+                  }
                 }
               }
               if (label.mode === 'full') {

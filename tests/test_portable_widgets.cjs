@@ -2502,7 +2502,7 @@ test('fixed domestic dashboard has eleven stable groups, eight market tiles, one
     font:'700 20px sans-serif',
     measureText(text){const size=Number(this.font.match(/(\d+)px/)?.[1]||20);return {width:[...text].reduce((n,ch)=>n+(/[\u3131-\ud79d]/.test(ch)?size:size*.6),0)};}
   });
-  Object.defineProperties(w.HTMLElement.prototype,{clientWidth:{get(){return 205;}},clientHeight:{get(){return this.classList.contains('krbd-side-head')?40:160;}}});
+  Object.defineProperties(w.HTMLElement.prototype,{clientWidth:{get(){return 205;}},clientHeight:{get(){return this.classList.contains('krbd-side-head')?40:this.classList.contains('krbd-tile')&&this.closest('.krbd-side')?86:160;}}});
   w.fetch=async()=>({ok:false});
   w.matchMedia=()=>({matches:true});
   w.eval(readFileSync('frontend/widgets/industry/kr-broadcast-dashboard.js','utf8'));
@@ -2534,6 +2534,11 @@ test('fixed domestic dashboard has eleven stable groups, eight market tiles, one
     assert.ok(rate>price*1.8);
   }
   assert.equal(root.querySelectorAll('.krbd-stock-grid .krbd-tile').length,30);
+  for(const tile of root.querySelectorAll('.krbd-side .krbd-tile,.krbd-stock-grid .krbd-tile')){
+    assert.equal(tile.querySelector('.krbd-name').style.fontSize,tile.querySelector('.krbd-rate').style.fontSize,'name and return have exactly the same size');
+  }
+  const leader=root.querySelector('.krbd-side [data-rank-key]');
+  assert.ok(parseFloat(leader.querySelector('.krbd-rate').style.fontSize)>=24,'first ranked return uses available tile space');
   const sequence=()=>[...root.querySelectorAll('.krbd-stock-grid [data-quote-id]')].map(x=>x.dataset.quoteId);
   const before=sequence();
   assert.equal(root.querySelector('[data-quote-id="005930"] .krbd-rate').textContent,'+2.00%');
@@ -2681,6 +2686,8 @@ test('domestic market feeds paint independently and retain verified values acros
 test('US full-screen board mirrors active market cards without taking their placement', async () => {
   const dom=new JSDOM('<aside id="leftMarketSidebar"><div id="marketIndustryWidgetSlot"><div id="marketIndustryMap"><div id="original-us">기존 종목</div></div></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
   const w=dom.window,d=w.document;w.GaemiGTPPageMode='broadcast';d.documentElement.setAttribute('data-broadcast-market-layout','');
+  w.HTMLCanvasElement.prototype.getContext=()=>({font:'700 20px sans-serif',measureText(text){const size=Number(this.font.match(/(\d+)px/)?.[1]||20);return {width:[...text].reduce((n,ch)=>n+(/[가-힣]/.test(ch)?size:size*.6),0)};}});
+  Object.defineProperties(w.HTMLElement.prototype,{clientWidth:{get(){return this.classList.contains('us-board-rank-stock')?205:0;}},clientHeight:{get(){return this.classList.contains('us-board-rank-stock')?86:0;}}});
   let usSideTick;const usSideAnimations=[];w.setInterval=(fn,ms)=>{if(ms===5000)usSideTick=fn;return 0;};w.HTMLElement.prototype.animate=function(frames,options){usSideAnimations.push({target:this,frames,options})};w.HTMLElement.prototype.getClientRects=()=>[{}];w.GaemiGTPMarketSidebar={syncIndustryLayout(){}};
   const active=['qqq','btc-usd','wti','industry'];
   const savedPlacements={qqq:'left','btc-usd':'center',wti:'right',industry:'center'};
@@ -2752,6 +2759,11 @@ test('US full-screen board mirrors active market cards without taking their plac
   assert.deepEqual([...right.querySelectorAll('header')].map(x=>x.style.backgroundColor),['rgb(141, 77, 85)','rgb(129, 73, 81)','rgb(99, 64, 71)']);
   assert.deepEqual([...right.querySelectorAll('.us-board-rank-group:first-child .us-board-rank-rate')].map(x=>x.textContent),['-1.00%','+1.00%','+2.00%']);
   assert.ok(!left.textContent.includes('누락'));
+  for(const tile of [...left.querySelectorAll('.us-board-rank-stock'),...right.querySelectorAll('.us-board-rank-stock')]){
+    const name=tile.querySelector('.us-board-rank-name'),rate=tile.querySelector('.us-board-rank-rate');
+    assert.equal(name.style.fontSize,rate.style.fontSize);
+    assert.ok(parseFloat(rate.style.fontSize)>=24,'percentage uses the same large typography as the stock name');
+  }
   assert.ok(usSideTick,'US side roll timer installed');usSideTick();
   assert.equal(usSideAnimations.length,14,'seven labels in one rank group per side');
   assert.ok(usSideAnimations.every(x=>x.target.closest('.us-board-rank-group')===x.target.closest('[data-us-rank-side]').firstElementChild&&!x.target.classList.contains('us-board-rank-stock')));

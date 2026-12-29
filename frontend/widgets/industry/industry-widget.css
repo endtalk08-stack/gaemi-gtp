@@ -1257,3 +1257,13 @@
  .industry-sector-us-board-separate > #marketIndustryMap{grid-row:2}
  .industry-sector-us-board-separate > [data-us-rank-side]:not([hidden]){grid-row:2;grid-template-rows:repeat(3,minmax(0,1fr))}
 }
+
+/* Broadcast stock labels share one size, including the first ranked stock.
+   Inline measured sizes stay equal; the fallback is a shared cell font. */
+.industry-sector-us-board .us-board-rank-stock{font-size:clamp(6px,13cqi,35px)}
+.industry-sector-us-board .us-board-rank-stock :is(.us-board-rank-name,.us-board-rank-rate){font-size:inherit;line-height:1.05;letter-spacing:normal;font-weight:700;max-width:100%}
+.industry-sector-us-board .us-board-rank-stock .us-board-rank-name{white-space:pre-line;overflow-wrap:normal}
+.industry-sector-us-board .us-board-rank-stock .us-board-rank-rate{white-space:nowrap}
+.krbd-side .krbd-tile :is(.krbd-name,.krbd-rate),.krbd-stock-grid .krbd-tile :is(.krbd-name,.krbd-rate){line-height:1.05;font-weight:700}
+.industry-sector-us-board #marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .us-board-name-wrapped .industry-map-stock-name{white-space:pre-line}
+.industry-sector-us-board #marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock:not(.industry-map-stock-rate-only) .industry-map-stock-change{font-size:var(--industry-treemap-font,13px)}

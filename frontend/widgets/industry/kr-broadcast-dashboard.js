@@ -116,24 +116,23 @@
         name.style.fontSize=ns+'px';price.style.fontSize=ps+'px';rate.style.fontSize=rs+'px';
         continue;
       }
-      function candidate(parts){
-        for(let size=Math.min(96,Math.floor(h*.55));size>=minFont;size--){
-          canvas.font='700 '+size+'px sans-serif';
-          const widest=Math.max(...parts.map(p=>canvas.measureText(p).width));
-          const rs=Math.max(minFont,Math.round(size*.72));canvas.font='700 '+rs+'px sans-serif';
-          if(widest<=w && canvas.measureText(rate.textContent).width<=w &&
-              (!price||canvas.measureText(price.textContent).width<=w) && (parts.length*1.05+(.76*(price?2:1)))*size+5<=h)return size;
-        }return minFont;
-      }
-      const single=[t.dataset.label], split=t.dataset.split?.split('|'), one=candidate(single),two=split?candidate(split):0;
-      const parts=two>one*1.12?split:single, size=Math.max(one,two>one*1.12?two:one);
-      name.textContent=parts.join('\n');name.style.fontSize=size+'px';
-      let rateSize=Math.max(minFont,Math.round(size*.72));
-      rate.style.fontSize=rateSize+'px';if(price)price.style.fontSize=rate.style.fontSize;
-      if(t.closest('.krbd-stock-grid')){
-        // Real element width accounts for tabular digits and the browser font.
-        while(rateSize>minFont&&rate.getBoundingClientRect().width>t.clientWidth-4)
-          rate.style.fontSize=(--rateSize)+'px';
+      // One font size for the stock name AND the signed return. A long
+      // name can use two balanced lines rather than making the return tiny.
+      const candidate=parts=>{
+        const widest=Math.max(widthAt(rate,rate.textContent,100),...parts.map(part=>widthAt(name,part,100)))/100;
+        return Math.max(minFont,Math.floor(Math.min(96,w/Math.max(1,widest),(h-3)/(1.05*(parts.length+1)))));
+      };
+      const label=t.dataset.label, letters=[...label], mid=Math.ceil(letters.length/2);
+      const balanced=letters.length>=6?[letters.slice(0,mid).join('').trim(),letters.slice(mid).join('').trim()]:null;
+      const split=t.dataset.split?.split('|')||balanced;
+      const single=[label], one=candidate(single), two=split?candidate(split):0;
+      const parts=two>one?split:single;
+      let size=Math.max(one,two);
+      name.textContent=parts.join('\n');
+      name.style.fontSize=rate.style.fontSize=size+'px';
+      // Real rendered widths include tabular digits and the actual font.
+      while(size>minFont&&(rate.getBoundingClientRect().width>t.clientWidth-4||name.getBoundingClientRect().width>t.clientWidth-4)){
+        name.style.fontSize=rate.style.fontSize=(--size)+'px';
       }
     }
   }
