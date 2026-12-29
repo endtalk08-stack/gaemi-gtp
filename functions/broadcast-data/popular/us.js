@@ -32,7 +32,8 @@ async function readRegisteredProfiles(env) {
         typeof r.name_ko!=='string' || !r.name_ko.trim() || r.name_ko.length>80 ||
         typeof r.intro!=='string' || !r.intro.trim() || r.intro.length>250 ||
         typeof r.source_url!=='string' || !r.source_url.startsWith('https://')) continue;
-      profiles.set(symbol,{display_name:r.name_ko.trim(),sector:r.sector_label});
+      const themes=Array.isArray(r.theme_ids)&&Array.isArray(r.theme_labels)&&r.theme_ids.length===r.theme_labels.length&&r.theme_ids.length<=40&&new Set(r.theme_ids).size===r.theme_ids.length&&r.theme_ids.every(t=>typeof t==='string'&&/^[a-z0-9_]{1,60}$/.test(t))&&r.theme_labels.every(t=>typeof t==='string'&&t.trim()&&t.length<=80)?r.theme_labels.map(t=>t.trim()):[];
+      profiles.set(symbol,{display_name:r.name_ko.trim(),sector:r.sector_label,...(themes.length?{themes}:{})});
     }
     return profiles;
   } catch { return new Map(); }
@@ -43,13 +44,17 @@ function displayMetadata(symbol, profiles = new Map()) {
   if(etf) {
     const underlying = etf.underlying_ticker && STOCK_TAXONOMY[etf.underlying_ticker]?.s?.[1];
     const label=underlying || etf.name_ko.trim().replace(/\s+ETF$/,'').replace(/\s+섹터$/,'').replace(/\s+-?\d+배$/,'').replace(/\s+현물$/,'');
-    return {display_name:ticker,sector:label};
+    const themeRows=etf.underlying_ticker?STOCK_TAXONOMY[etf.underlying_ticker]?.t:STOCK_TAXONOMY[ticker]?.t;
+    const themes=Array.isArray(themeRows)?themeRows.map(t=>t[1]).filter(Boolean):[];
+    return {display_name:ticker,sector:label,...(themes.length?{themes}:{})};
   }
   const extra=Object.hasOwn(VERIFIED_DISPLAY,ticker)?VERIFIED_DISPLAY[ticker]:null;
   const registered=Object.hasOwn(STOCK_TAXONOMY,ticker)?STOCK_TAXONOMY[ticker]:null;
   if(!registered && !extra) return profiles.get(ticker)||{};
+  const profile=profiles.get(ticker);
   const label=registered?.s?.[1]||extra?.sector;
-  return {...(extra?.display_name?{display_name:extra.display_name}:{}),...(label?{sector:label}:{})};
+  const themes=registered?.t?.map(t=>t[1]).filter(Boolean)||profile?.themes||[];
+  return {...(extra?.display_name?{display_name:extra.display_name}:{}),...(label?{sector:label}:{}),...(themes.length?{themes}:{})};
 }
 export async function serveUnitedStatesPopularity({ request, env }, authorize = authorizeEditor, now = Date.now()) {
   if (request.method !== 'GET') return reply({ok:false},405);
@@ -62,7 +67,7 @@ export async function serveUnitedStatesPopularity({ request, env }, authorize = 
     if (d.ok!==true || d.market!=='us' || d.window!=='1m' ||
         !Number.isFinite(at) || at>now+60000 || now-at>7*86400000 ||
         !Array.isArray(d.items) || d.items.length!==20) return reply({ok:false},503);
-    const profiles=d.items.some(r=>typeof r?.symbol==='string' && !displayMetadata(r.symbol).sector)
+    const profiles=d.items.some(r=>typeof r?.symbol==='string' && !ETF_BY_SYMBOL.has(r.symbol.toUpperCase()) && !Object.hasOwn(STOCK_TAXONOMY,r.symbol.toUpperCase()))
       ? await readRegisteredProfiles(env) : new Map();
     const items=d.items.map((r,i)=>{
       if (!r || r.rank!==i+1 || typeof r.name!=='string' || !r.name.trim() || r.name.length>80 ||
