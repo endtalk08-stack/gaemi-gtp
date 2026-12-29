@@ -234,7 +234,8 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
     function fmNewsArticle(item,body,marks) {
       const targets=fmNewsTargets(item,marks);
       const sectors=fmLabels(item.related_sectors),themes=fmLabels(item.related_themes);
-      const main=fmText(item.main_category),sub=fmText(item.display_category);
+      const categoryName=value=>fmText(value)==='업종'?'섹터':fmText(value);
+      const main=categoryName(item.main_category),sub=categoryName(item.display_category);
 
       // The saved editorial headline belongs to the article, while the existing
       // issue keyword remains the shared widget/caption label. Some legacy
