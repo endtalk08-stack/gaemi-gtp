@@ -1,1 +1,1 @@
-{"operation":"restart","unit":"gaemigtp-kiwoom-us-top20-https.service"}
+{"operation":"run","path":"ops/do-gateway/verify_sector_rank_repair_20261230.py","request_id":"verifysectorrepair20261230","timeout":220}
