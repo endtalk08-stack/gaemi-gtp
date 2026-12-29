@@ -1,4 +1,5 @@
 import { readPopularPilot } from '../_lib/editorial-popular-pilot.js';
+import { makeShortScript } from '../_lib/editorial-short-script.js';
 import { authorizeEditor } from '../_lib/editorial-auth.js';
 import { macroFeed } from '../news/macro/us.js';
 import { marketFeed } from '../news/ai/us/market.js';
@@ -59,6 +60,11 @@ function jpeg(value) {
 export async function onRequest({ request, env }) {
   if (!await authorizeEditor(request, env)) return reject('editor_access_required',403);
   const params = new URL(request.url).searchParams;
+  if (params.get('view') === 'short-script') {
+    if (request.method !== 'POST') return reject('method_not_allowed',405);
+    const body=await parseRequest(request);
+    return body?makeShortScript(body,env):reject('invalid_request');
+  }
   if (params.get('view') === 'popular-analysis') {
     if (request.method !== 'GET') return reject('method_not_allowed',405);
     if (!env.DATA_R2?.get) return reject('editor_storage_unavailable',503);
