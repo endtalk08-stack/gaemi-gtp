@@ -3063,6 +3063,42 @@ test('strong sector stock news is exact-match, 24-hour, and never adds a quote r
   w.GaemiGTPRisingSectorWidget.mount(null);dom.window.close();
 });
 
+test('US rising sector places two verified recent representative-company news lines below the sector, reuses the map, and clears on rotation',()=>{
+  const dom=new JSDOM('<aside><div class="card"><div data-gswr-content></div></div></aside><div id="marketIndustryMap"><div class="industry-map-row"><span class="industry-map-sector-name" title="에너지">에너지</span><button class="industry-map-stock" data-industry-symbol="XOM"><span class="industry-map-stock-name">엑손모빌</span></button></div><div class="industry-map-row"><span class="industry-map-sector-name" title="반도체">반도체</span><button class="industry-map-stock" data-industry-symbol="NVDA"><span class="industry-map-stock-name">엔비디아</span></button></div></div>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
+  const w=dom.window,d=w.document;w.fetch=()=>{throw Error('must not request news or prices')};
+  const now=Date.now(),at=ms=>new Date(now-ms).toISOString();
+  const articles=[
+    {ticker:'NVDA',tickers:['NVDA'],published_at:at(100),keyword:'다른 업종 뉴스'},
+    {tickers:['005930'],stock_name:'엑손모빌',published_at:at(200),keyword:'잘못된 종목'},
+    {tickers:['XOM'],published_at:at(1000),keyword:'생산량 확대 발표'},
+    {tickers:['XOM'],published_at:at(1200),keyword:'생산량 확대 발표'},
+    {tickers:['VLO'],published_at:at(2000),keyword:'정제설비 개선 계획'},
+    {tickers:['MPC'],published_at:at(3000),keyword:'추가 뉴스'},
+    {tickers:['PSX'],published_at:at(86400001),keyword:'지난 뉴스'},
+    {tickers:['VLO'],published_at:at(-5000),keyword:'미래 뉴스'}
+  ];
+  const stock=(symbol,name)=>({symbol,name,change_pct:1});
+  const data={ok:true,market:'us',source:'kis:regular-etf+registered-cap-holdings',sector_count:22,valid_count:22,fetched_at:at(0),items:[
+    {rank:1,code:'XLE',name:'에너지',change_pct:3,stocks:[stock('VLO','발레로'),stock('PSX','필립스66'),stock('MPC','마라톤석유')]},
+    {rank:2,code:'XLF',name:'금융',change_pct:2,stocks:[stock('JPM','JP모건'),stock('MA','마스터카드'),stock('V','비자')]},
+    {rank:3,code:'SOXX',name:'반도체',change_pct:1,stocks:[stock('MU','마이크론'),stock('ASML','ASML'),stock('AMD','AMD')]}
+  ]};
+  w.eval(readFileSync('frontend/widgets/industry/rising-sector-widget.js','utf8'));
+  const card=d.querySelector('.card'),widget=w.GaemiGTPRisingSectorWidget;
+  assert.equal(widget.renderSnapshot(card,data,'us',0,articles),true);
+  const block=card.querySelector('.gswr-sector-news');
+  assert.equal(block.previousElementSibling.className,'gswr-sector-line');
+  assert.equal(block.nextElementSibling.className,'gswr-stocks');
+  assert.deepEqual([...block.querySelectorAll('.gswr-sector-news-text')].map(x=>x.textContent),['엑손모빌 생산량 확대 발표','발레로 정제설비 개선 계획']);
+  assert.equal(block.querySelectorAll('.gswr-sector-news-check').length,2);
+  assert.equal(card.querySelector('.gswr-rank').parentElement,card.querySelector('.gswr-label').parentElement);
+  assert.equal(widget.renderSnapshot(card,data,'us',1,articles),true);
+  assert.equal(card.querySelector('.gswr-sector-news').hidden,true);
+  assert.equal(card.querySelectorAll('.gswr-stock').length,3);
+  assert.equal(widget.renderSnapshot(card,{...data,members_partial:true,items:data.items.map(r=>({...r,stocks:[]}))},'us',0,articles),true,'verified sector ranks remain visible if member API is incomplete');
+  dom.window.close();
+});
+
 test('both broadcast typography sides use one clock for synchronized exit and next group',async()=>{
   const dom=new JSDOM('<aside id="leftMarketSidebar"><div class="card"><div data-gswr-content></div></div></aside><aside id="rightPanel"><div data-kr-popular-target></div></aside>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
   const w=dom.window,d=w.document;w.GaemiGTPPageMode='broadcast';
@@ -3083,6 +3119,8 @@ test('both broadcast typography sides use one clock for synchronized exit and ne
   await new Promise(r=>setTimeout(r,20));d.querySelector('[data-kr-popular-toggle]').click();await new Promise(r=>setTimeout(r,20));
   const roll=[...intervals.values()].filter(x=>x.delay===10000);assert.equal(roll.length,1);
   assert.equal(d.querySelector('.gswr-name').textContent,'섹터1');assert.equal(d.querySelector('[data-kr-popular-start]').textContent,'1');
+  assert.equal(d.querySelector('.kr-popular__group-start').parentElement,d.querySelector('.kr-popular__group-end').parentElement);
+  assert.equal(d.querySelector('[data-kr-popular-end]').textContent,'~ 4위');
   roll[0].fn();assert.ok(animations.some(a=>a.node==='gswr-rank'&&a.frames[1].transform==='translateY(-115%)'));
   assert.ok(animations.some(a=>a.node==='kr-popular__group-start'&&a.frames[1].transform==='translateY(-115%)'));
   assert.equal(typeof finishTransition,'function');finishTransition();

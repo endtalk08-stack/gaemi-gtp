@@ -85,9 +85,10 @@
   gap:clamp(5px,.6vh,8px);padding:12px 12px clamp(5px,.6vh,8px);text-align:center
 }
 .kr-popular--typography .kr-popular__group-label{font-size:clamp(20px,6cqi,30px);font-weight:800;color:#f0818a;line-height:1.1}
-.kr-popular--typography .kr-popular__group-start{font-size:clamp(72px,min(32cqi,15vh),150px);font-weight:900;color:#f0818a;line-height:.95;letter-spacing:-.06em;white-space:nowrap}
+.kr-popular--typography .kr-popular__group-rank-line{display:flex;align-items:baseline;justify-content:center;gap:clamp(8px,2cqi,18px);max-width:100%;min-width:0;white-space:nowrap}
+.kr-popular--typography .kr-popular__group-start{font-size:clamp(56px,min(27cqi,12vh),120px);font-weight:900;color:#f0818a;line-height:.95;letter-spacing:-.06em;white-space:nowrap}
 .kr-popular--typography .kr-popular__group-start small{font-size:.42em;margin-left:3px;letter-spacing:-.04em}
-.kr-popular--typography .kr-popular__group-end{color:var(--gtp-faint);font-size:clamp(20px,6cqi,32px);line-height:1;font-weight:500}
+.kr-popular--typography .kr-popular__group-end{color:var(--gtp-faint);font-size:clamp(16px,5cqi,26px);line-height:1;font-weight:500;white-space:nowrap}
 .gtv.kr-popular--typography #krPopularRows {display:grid;gap:clamp(5px,.7vh,8px);padding:0 12px 24px}
 .gtv.kr-popular--typography #krPopularRows[hidden]{display:none!important}
 .gtv.kr-popular--typography #krPopularRows > .market-stock-row {
@@ -98,6 +99,7 @@
 }
 .gtv.kr-popular--typography #krPopularRows > .market-stock-row:nth-child(2){--side-max-font:11.8cqi}
 .gtv.kr-popular--typography #krPopularRows > .kr-popular__hero{--side-max-font:12.8cqi;--rank-reserve:32px;margin-bottom:clamp(8px,1.7vh,19px)}
+@media(max-height:850px){.gtv.kr-popular--typography #krPopularRows > .market-stock-row{--side-max-font:9.6cqi}.gtv.kr-popular--typography #krPopularRows > .market-stock-row:nth-child(2){--side-max-font:10.5cqi}.gtv.kr-popular--typography #krPopularRows > .kr-popular__hero{--side-max-font:11.5cqi}}
 .gtv.kr-popular--typography #krPopularRows .market-stock-content{display:block;min-width:0}
 .gtv.kr-popular--typography #krPopularRows .kr-popular__headline{
   display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:baseline;column-gap:8px;row-gap:1px
