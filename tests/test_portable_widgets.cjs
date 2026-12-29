@@ -3173,7 +3173,7 @@ test('popular rank routes reuse exact registered sector and theme metadata in bo
 
 test('administrator recording preserves exact pixel dimensions, waits for voice, and captures only its audio',async()=>{
  const dom=new JSDOM('<section data-central-widget-id="editorial-shorts"><div id="host"></div></section>',{url:'https://example.test/editorial',runScripts:'outside-only',pretendToBeVisual:true});
- const w=dom.window,d=w.document;let callback,report,starts=0,stops=0,tts=0,downloaded=[],trackStops=0,streams=[],connects=0,painted=[],fontSamples=[];
+ const w=dom.window,d=w.document;let callback,report,starts=0,stops=0,tts=0,downloaded=[],trackStops=0,streams=[],connects=0,painted=[],fontSamples=[],lastDirect='';
  w.ResizeObserver=class{observe(){}};
  w.HTMLImageElement.prototype.decode=async()=>{};
  w.HTMLCanvasElement.prototype.getContext=function(){return {fillRect(){},fillText(t,x,y){painted.push(t);fontSamples.push({t,font:this.font,x,y});},drawImage(){},measureText(t){return {width:t.length*30};}}};
@@ -3195,7 +3195,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  };
  w.URL.createObjectURL=()=>'blob:recording';w.URL.revokeObjectURL=()=>{};
  w.HTMLAnchorElement.prototype.click=function(){downloaded.push(this.download);};
- w.GaemiGTPNewsWidget={playEditorialShort(article,cb,opts){tts++;assert.equal(article.id,'real-article');report=cb;callback=opts.prepareAudio;cb('loading');return {stop:()=>cb('stopped')};}};
+ w.GaemiGTPNewsWidget={playEditorialShort(article,cb,opts){tts++;assert.equal(article.id,'real-article');lastDirect=opts.directText;report=cb;callback=opts.prepareAudio;cb('loading');return {stop:()=>cb('stopped')};}};
  w.eval(readFileSync('frontend/editorial-shorts.js','utf8'));
  w.GaemiGTPEditorialShorts.mount(d.querySelector('#host'));
  assert.equal(painted.includes('개미 FM'),false);
@@ -3237,5 +3237,35 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.ok(Math.abs(portraitMoving[2].y-portraitInitial[2].y)>15);
  report('finished');
  rec.click();assert.equal(tts,3);rec.click();await new Promise(r=>setTimeout(r,20));assert.equal(starts,1);assert.equal(downloaded.length,1);
+ const mode=d.querySelector('[data-esh-mode]'),gen=d.querySelector('[data-esh-generate]'),ai=d.querySelector('[data-esh-ai-script]'),playButton=d.querySelector('[data-esh-play]');
+ let aiCalls=0;
+ w.fetch=async(url,opts)=>{aiCalls++;assert.equal(url,'/admin/news?view=short-script');assert.equal(opts.method,'POST');assert.equal(JSON.parse(opts.body).title,'현우산업');return {ok:true,json:async()=>({ok:true,script:'야그들아, 현우산업은 공급망 진입 기대감이 있었어.',used:1,limit:50})};};
+ script.value='내 멘트';script.dispatchEvent(new w.Event('input'));assert.equal(mode.value,'custom');
+ mode.value='article';mode.dispatchEvent(new w.Event('change'));assert.equal(script.value,'내 멘트');assert.equal(d.querySelector('[data-esh-subject]').textContent,'현우산업');assert.equal(aiCalls,0);
+ playButton.click();assert.equal(lastDirect,'');report('finished');
+ mode.value='gaemirong';mode.dispatchEvent(new w.Event('change'));assert.equal(playButton.disabled,true);assert.equal(aiCalls,0);
+ await gen.onclick();assert.equal(aiCalls,1);assert.match(ai.value,/야그들아/);assert.equal(d.querySelector('[data-esh-subject]').textContent,'현우산업');assert.equal(d.querySelector('[data-esh-keyword]').textContent,'공급망 진입 기대감');
+ playButton.click();assert.equal(lastDirect,ai.value);report('finished');assert.equal(aiCalls,1);
+ mode.value='article';mode.dispatchEvent(new w.Event('change'));assert.equal(playButton.disabled,false);assert.equal(aiCalls,1);
+ mode.value='gaemirong';mode.dispatchEvent(new w.Event('change'));assert.match(ai.value,/야그들아/);assert.equal(aiCalls,1);
  dom.window.close();
+});
+
+test('editorial short script is isolated, free model only, and reserves at most 50 requests per UTC day',async()=>{
+ const { makeShortScript, SHORT_MODEL }=await import('../functions/_lib/editorial-short-script.js');
+ const { onRequest }=await import('../functions/admin/news.js');
+ const auth=await onRequest({request:new Request('https://example.test/admin/news?view=short-script',{method:'POST'}),env:{}});
+ assert.equal(auth.status,403);
+ let state=null,etag=0,requests=0;
+ const env={OPENROUTER_API_KEY:'test-key',DATA_R2:{
+  get:async key=>{assert.equal(key,'private/editorial/short-script-quota.json');return state?{etag:String(etag),json:async()=>({...state})}:null;},
+  put:async(key,value,opts)=>{assert.equal(key,'private/editorial/short-script-quota.json');assert.deepEqual(opts.onlyIf,state?{etagMatches:String(etag)}:{etagDoesNotMatch:'*'});state=JSON.parse(value);etag++;return {etag:String(etag)};}
+ }};
+ const body={title:'현우산업',text:'공급망 진입 기대감으로 상승했다.'},now=new Date('2026-12-29T08:00:00Z');
+ const fetcher=async(url,opts)=>{requests++;assert.equal(url,'https://openrouter.ai/api/v1/chat/completions');const v=JSON.parse(opts.body);assert.equal(v.model,SHORT_MODEL);assert.match(v.model,/:free$/);assert.equal(v.provider.allow_fallbacks,false);assert.equal(v.models,undefined);assert.equal(v.stream,false);assert.match(v.messages[1].content,/공급망 진입 기대감/);return Response.json({choices:[{finish_reason:'stop',message:{content:'야그들아, 공급망 진입 기대감으로 올랐어.'}}]});};
+ assert.equal((await makeShortScript(body,{},fetcher,now)).status,503);assert.equal(requests,0);assert.equal(state,null);
+ let result=await makeShortScript(body,env,fetcher,now);assert.equal(result.status,200);assert.equal((await result.json()).used,1);assert.equal(requests,1);
+ state.count=49;result=await makeShortScript(body,env,async()=>{requests++;return new Response('',{status:429});},now);assert.equal(result.status,429);assert.equal(state.count,50);
+ result=await makeShortScript(body,env,fetcher,now);assert.equal(result.status,429);assert.equal((await result.json()).error,'short_daily_limit');assert.equal(requests,2);
+ result=await makeShortScript(body,env,fetcher,new Date('2026-12-30T00:00:00Z'));assert.equal(result.status,200);assert.equal(state.count,1);assert.equal(requests,3);
 });
