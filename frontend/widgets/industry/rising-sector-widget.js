@@ -90,11 +90,12 @@
       const symbols=[...new Set([...(Array.isArray(row.tickers)?row.tickers:[]),row.symbol,row.ai?.symbol].map(stockTicker).filter(Boolean))];
       const matched=symbols.filter(symbol=>companies.has(symbol));
       const explicitName=String(row.stock_name||'').trim();
-      const namedMatch=[...companies.values()].find(name=>explicitName&&stockName(name)===stockName(explicitName));
+      const exactName=[...companies.values()].find(name=>explicitName&&stockName(name)===stockName(explicitName));
       // A direct sector article must explicitly identify the US market;
       // a matching ETF ticker or verified company is sufficient on its own.
       const region=[row.market,row.country,row.market_country,...(Array.isArray(row.markets)?row.markets:[])].map(stockName);
       const isUs=region.some(value=>['US','USA','미국','미국증시','NYSE','NASDAQ'].includes(value));
+      const namedMatch=exactName&&(matched.length||(!symbols.length&&isUs))?exactName:'';
       const directSector=(row.main_category==='업종'||row.category==='업종'||row.main_category==='섹터')&&isUs&&
         [...(Array.isArray(row.industries)?row.industries:[]),...(Array.isArray(row.related_sectors)?row.related_sectors:[])].some(value=>stockName(value)===sector);
       if(!matched.length&&!namedMatch&&!directSector&&!(code&&symbols.includes(code)))continue;
