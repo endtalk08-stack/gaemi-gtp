@@ -11,13 +11,19 @@ import urllib.request
 import urllib.error
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from backend.kr_popular_full10_test import KST, MODEL, PROMPT, FEATURE_TITLE_PROMPT, clean, stamp, sources, storage_environment, private_upload, feature_move, feature_article_lines, feature_article_title
+from backend.kr_popular_full10_test import KST, MODEL, PROMPT, FEATURE_TITLE_PROMPT, clean, stamp, sources, storage_environment, private_upload, feature_article_lines, feature_article_title
 from backend.us_news_shared import news_item, merge_news, read_r2_json, upload_json, us_trading_day
 from backend.us_popular_surge import profiles, session_day
 from backend.broadcast_us_popular import OBJECT_KEY as RANK_KEY
 
 NY=ZoneInfo("America/New_York")
 PUBLIC_KEY="news/stocks/us/POPULAROWN.json"
+US_FEATURE_MOVE_PCT=5.0
+
+def feature_move(rate):
+    """US TOP20 analysis only; domestic and standalone price-alert rules stay unchanged."""
+    return type(rate) in (int,float) and math.isfinite(rate) and abs(rate)>=US_FEATURE_MOVE_PCT
+
 ETF_FILE=Path(__file__).resolve().parent/"data/us/etf_profiles.json"
 SYMBOL=re.compile(r"[A-Z][A-Z0-9.\-]{0,14}")
 MARKET_SOURCE={"SOXL":"sox","SOXS":"sox","SOXX":"sox","QQQ":"nasdaq","TQQQ":"nasdaq","SQQQ":"nasdaq","SPY":"sp500","SPXL":"sp500","DIA":"dow","GLD":"gold","IBIT":"btc","TLT":"us10y"}
