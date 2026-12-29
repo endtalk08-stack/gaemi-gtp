@@ -20,7 +20,7 @@
  const scripts={
   popular:['/widgets/kr-popular/kr-popular.js?v=recording-full-card-v1'],
   sector:['/widgets/industry/rising-sector-widget.js?v=recording-full-card-v1'],
-  schedule:['/widgets/schedule/schedule.js?v=recording-full-card-v1'],
+  schedule:['/widgets/schedule/schedule.js?v=recording-schedule-full-v2'],
   topics:['/shell/center-chat/home-topics.js?v=recording-topic-rank-v1','/widgets/industry/industry-widget.js?v=recording-topic-rank-v1']
  };
  const captureScript='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
@@ -61,6 +61,7 @@
   const fold=host.querySelector('[data-kr-popular-toggle],[data-gswr-fold],[data-schedule-toggle],[data-sector-fold]');
   const close=host.querySelector('[data-kr-popular-close],[data-central-widget-remove="rising-sector"],[data-schedule-close],[data-sector-close]');
   const controls={market:rect(market),fold:rect(fold),close:rect(close),foldIcon:rect(fold?.querySelector('svg')||fold)};
+  if(kind==='schedule')controls.scheduleTabs=[...host.querySelectorAll('[data-gsc-period]')].map(b=>({value:b.dataset.gscPeriod,label:b.textContent.trim(),rect:rect(b)}));
   // Measure the actual original popup and its options in the open state, then
   // restore it before the recording bitmap is drawn. No synthetic controls.
   const menu=host.querySelector('[data-kr-popular-market-menu],[data-gswr-menu],.industry-sector-menu');
@@ -74,7 +75,7 @@
   });
   return {geometry:{width:image.width,height:image.height,captureScale:CAPTURE_SCALE,header:hrect,body:brect,controls,nodes,motion:kind==='topics'?topicMotion:kind==='popular'||kind==='sector'?sideMotion:null},elements};
  }
- async function capture(kind,market,raw,rows,stillCurrent=()=>true,tone='dark'){
+ async function capture(kind,market,raw,rows,stillCurrent=()=>true,tone='dark',schedulePeriod='week'){
   if(!scripts[kind]||(!rows.length&&kind!=='schedule'))return [];
   const layout=cardLayout(kind),markup=window.GaemiGTPWidgetDock?.recordingWidgetCardMarkup?.(layout.id);
   if(!markup)throw Error('snapshot_original_card_unavailable');
@@ -94,7 +95,7 @@
    const kinds=ranked?['sector','theme','stock'].filter(k=>ranked[k]?.length):[];
    if(kind==='topics'&&!kinds.length)return [];
    if(doc.fonts?.ready)await timed(doc.fonts.ready,10000);
-   const pages=kind==='topics'?kinds.length:kind==='popular'||kind==='schedule'?Math.max(1,Math.ceil(rows.length/4)):rows.length,frames=[];
+   const pages=kind==='topics'?kinds.length:kind==='schedule'?Math.max(1,Math.ceil(rows.length/18)):kind==='popular'?Math.max(1,Math.ceil(rows.length/4)):rows.length,frames=[];
    async function bitmap(validate=true){
     const image=await timed(w.html2canvas(host,{backgroundColor:bg,scale:CAPTURE_SCALE,logging:false,useCORS:true}),10000);
     if(!image?.width||!image?.height)throw Error('snapshot_empty');
@@ -110,8 +111,8 @@
    for(let page=0;page<pages;page++){
     if(!stillCurrent())throw Error('snapshot_cancelled');
     const render=async(detailPhase,cachedBase=null)=>{
-     const scheduleRows=kind==='schedule'?rows.slice(page*4,page*4+4):[];
-     const ok=kind==='popular'?w.GaemiGTPPopularWidgetSnapshot?.render(host.querySelector('[data-kr-popular-target]'),raw,market,page,detailPhase):kind==='sector'?w.GaemiGTPRisingSectorWidget?.renderSnapshot(host,raw,market,page,articles):kind==='topics'?w.GaemiGTPIndustryWidget?.renderNewsTopicSnapshot(host.querySelector('[data-industry-widget-target]'),ranked,kinds[page]):w.GaemiGTPSchedule?.renderSnapshot(host.querySelector('[data-schedule-root]'),scheduleRows,Date.parse(scheduleRows[0]?.time)||Date.now()+7*86400000);
+     const scheduleRows=kind==='schedule'?rows.slice(page*18,page*18+18):[];
+     const ok=kind==='popular'?w.GaemiGTPPopularWidgetSnapshot?.render(host.querySelector('[data-kr-popular-target]'),raw,market,page,detailPhase):kind==='sector'?w.GaemiGTPRisingSectorWidget?.renderSnapshot(host,raw,market,page,articles):kind==='topics'?w.GaemiGTPIndustryWidget?.renderNewsTopicSnapshot(host.querySelector('[data-industry-widget-target]'),ranked,kinds[page]):w.GaemiGTPSchedule?.renderSnapshot(host.querySelector('[data-schedule-root]'),scheduleRows,Date.parse(scheduleRows[0]?.time)||Date.now()+7*86400000,schedulePeriod);
      if(!ok)throw Error('snapshot_invalid');
      // Capture the original resting positions. The recorder replays the exact
      // original animation using measured node geometry and the clean base.
