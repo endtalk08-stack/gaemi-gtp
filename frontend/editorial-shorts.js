@@ -139,7 +139,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
  const colors=light?{subject:'#b94250',sector:'#226c51',theme:'#285aa9',text:'#25262a',keyword:'#35373a',muted:'#62656a',up:'#805900',down:'#245ca5'}:{subject:'#f0818a',sector:'#6cc5a0',theme:'#80a9ef',text:'#dedede',keyword:'#909090',muted:'#a4a4a4',up:'#c5a65c',down:'#7f9cd6'};
  const family=getComputedStyle(document.documentElement).getPropertyValue('--gtp-font-family').trim()||'"Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
  const font=(px,weight)=>{ctx.font=weight+' '+px+'px '+family;};
- // The original PC subject/classification are static. Only taxonomy values float.
+ // Landscape keeps the original static subject/classification; portrait uses a gentle shared drift.
  function wrap(value,maxWidth){
   const words=String(value||'').trim().split(/\s+/).filter(Boolean),lines=[];let line='';
   for(const word of words){
@@ -163,7 +163,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   const step=px*1.24,start=y+(h-(lines.length-1)*step)/2;lines.forEach((line,i)=>ctx.fillText(line,x,start+i*step,w));
  }
  // Match the live on-air hierarchy: the category label is neutral, movement has
- // its own accent. Subject, keyword and registered taxonomy gently move.
+ // its own accent. Only portrait headline/category and taxonomy float.
  function classification(x,y,w,h,size,sideGap=0){
   const main=String(model.main||''),sub=String(model.sub||'');
   const question=model.direction==='up'||model.direction==='down';
@@ -184,7 +184,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    left=x-(mw+sw+gap)/2;subLeft=left+mw+gap;
   }
   const cy=y+h/2;
-  ctx.textAlign='left';ctx.textBaseline='middle';font(px,800);ctx.fillStyle=['종목','시장'].includes(main)?colors.subject:main==='업종'?colors.sector:main==='테마'?colors.theme:light?colors.muted:'#a9a9a9';if(main)ctx.fillText(main,left,cy);
+  ctx.textAlign='left';ctx.textBaseline='middle';font(px,800);ctx.fillStyle=['종목','시장'].includes(main)?(portrait&&question?(light?colors.muted:'#d9d9d9'):colors.subject):main==='업종'?colors.sector:main==='테마'?colors.theme:light?colors.muted:'#a9a9a9';if(main)ctx.fillText(main,left,cy);
   font(subPx,800);ctx.fillStyle=model.direction==='up'?(portrait?colors.subject:light?colors.up:'#d4bd78'):model.direction==='down'?colors.theme:(light?colors.theme:'#8ab4f8');if(sub)ctx.fillText(sub,subLeft,cy);
   return {mainEnd:left+mw,subEnd:subLeft+sw,main,sub,mainPx:px,subPx,cy};
  }
@@ -355,9 +355,11 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   const mascotWidth=Math.min(W*.42,mascotHeight*470/1080);
   const mascotClearance=28*scale;
   const gap=mascotWidth/2+mascotClearance;
-  const category=classification(W/2,H*(origin+.088),W*.94,H*.05,categorySize,gap);
-  // PC headline is static; its two lines use CSS line-height 1.1/1.15
-  // and a small fixed margin, not a second independent bobbing animation.
+  // Drift headline and classification as one group at a slow eight-second
+  // cycle; this preserves their vertical gap, font size and the mascot anchor.
+  const headlinePhase=animationTime===null?0:Math.sin((animationTime%8000)*Math.PI*2/8000);
+  const headlineX=12*scale*headlinePhase,headlineY=-6*scale*headlinePhase;
+  const category=classification(W/2+headlineX,H*(origin+.088)+headlineY,W*.94,H*.05,categorySize,gap);
   // Anchor the final subject line above classification so the gap is stable
   // for any title length and any reading frame.
   if(model.subject){
@@ -368,7 +370,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    const titleMargin=28*scale;
    const lastY=category.cy-categoryHeight/2-titleMargin-titleStep/2;
    font(subjectPx,900);ctx.fillStyle=light?subjectColor:'#ffffff';ctx.textAlign='center';ctx.textBaseline='middle';
-   ctx.fillText(model.subject,W/2,lastY,W*.94);
+   ctx.fillText(model.subject,W/2+headlineX,lastY,W*.94);
   }
   if(model.rate)block(model.rate,W/2,H*(origin+.135),W*.9,H*.043,72,movement);
   
