@@ -3232,11 +3232,21 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  toggle.click();menu.querySelector('[data-esh-size-choice="1080"]').click();assert.equal(canvas.width,1080);assert.equal(canvas.height,1920);
  const portraitInitial=['현우산업','섹터','테마','공급망 진입 기대감'].map(sample);
  assert.ok(parseFloat(portraitInitial[3].font.split(' ')[1])>parseFloat(portraitInitial[0].font.split(' ')[1]),'the lower reason is larger than the stock name');
- assert.ok(parseFloat(portraitInitial[3].font.split(' ')[1])>=130,'portrait lower keyword is PC-sized or larger');assert.equal(portraitInitial[3].x,0);assert.ok(parseFloat(portraitInitial[3].wordSpacing)>0,'short keyword is justified to both edges');
+ assert.equal(parseFloat(portraitInitial[3].font.split(' ')[1]),120,'portrait lower keyword uses one fixed font size');assert.equal(portraitInitial[3].x,0);assert.ok(parseFloat(portraitInitial[3].wordSpacing)>0,'short keyword is justified to both edges');
  const sameFont=sample('전자 PCB');assert.ok(sameFont);assert.equal(parseFloat(sameFont.font.split(' ')[1]),parseFloat(portraitInitial[0].font.split(' ')[1]));
  const locked=['현우산업','섹터','테마','전자 PCB'].map(sample);
  w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'왜 올랐을까?',direction:'up',keyword:'아일리아 바이오시밀러 임상 자금조달 기대감 상승 아주 긴 뉴스의 원인 설명 추가',sectors:['전자부품·디스플레이'],themes:['전자 PCB','자동차 전장']});
  ['현우산업','섹터','테마','전자 PCB'].forEach((s,i)=>{const p=sample(s);assert.deepEqual([p.x,p.y,p.font],[locked[i].x,locked[i].y,locked[i].font],'caption line count does not shift foreground');});
+ // Mock measurements use 30px per character, so these cases require two and three fixed lines.
+ for(const [count,keyword] of [[2,'가나다라마바사아자차 가나다라마바서아자차 가나다라바사아자차 가나다라마바서아자차'],[3,Array(8).fill('가나다라마바사아자차').join(' ')]]) {
+  const at=fontSamples.length;
+  w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'왜 올랐을까?',direction:'up',keyword,sectors:['전자부품·디스플레이'],themes:['전자 PCB','자동차 전장']});
+  const samples=fontSamples.slice(at).filter(x=>parseFloat(x.font.split(' ')[1])===120);
+  const lines=new Map(samples.map(x=>[x.y,x]));assert.equal(lines.size,count);
+  for(const x of lines.values()){assert.equal(x.x,0);assert.ok(x.y>=1920*.75&&x.y<1920);}
+  assert.equal([...lines.values()].map(x=>x.t).join(' '),keyword,'all caption words preserved');
+  ['현우산업','섹터','테마','전자 PCB'].forEach((s,i)=>{const p=sample(s);assert.deepEqual([p.x,p.y,p.font],[locked[i].x,locked[i].y,locked[i].font]);});
+ }
  const five=['바이오시밀러','비만치료제','장기테마이름이아주길어도','전자부품·디스플레이','데이터센터'];
  w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'왜 올랐을까?',direction:'up',keyword:'공급망 진입 기대감',sectors:['전자부품·디스플레이'],themes:five});
  const fiveSamples=five.map(sample);assert.ok(fiveSamples.every(Boolean));assert.equal(new Set(fiveSamples.map(s=>s.y)).size,5);for(const s of fiveSamples)assert.equal(parseFloat(s.font.split(' ')[1]),parseFloat(locked[0].font.split(' ')[1]));
