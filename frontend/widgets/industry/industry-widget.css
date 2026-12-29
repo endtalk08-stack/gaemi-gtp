@@ -1268,7 +1268,6 @@
 .industry-sector-us-board #marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .us-board-name-wrapped .industry-map-stock-name{white-space:pre-line}
 .industry-sector-us-board #marketIndustryMap.industry-map-list.industry-map-treemap .industry-map-treemap-sector .industry-map-stock:not(.industry-map-stock-rate-only) .industry-map-stock-change{font-size:var(--industry-treemap-font,13px)}
 
-/* Recording option: the same 30 domestic stock cells, no market row, side ranks or sector headings. */
+/* Recording option: the same 30 domestic stock cells, no market row or side ranks; keep the central sector headings. */
 .kr-sector-grid[data-layout="broadcast-dashboard"].krbd-stocks-only {grid-template-columns:minmax(0,1fr);}
 .krbd-stocks-only .krbd-center {grid-template-rows:repeat(2,minmax(0,1fr));}
-.krbd-stocks-only .krbd-group {grid-template-rows:minmax(0,1fr);}

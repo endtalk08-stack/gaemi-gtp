@@ -73,7 +73,7 @@
         t.style.setProperty('--krbd-float-delay',(-phase*.3)+'s');
         grid.append(t);
       }
-      if(stocksOnly){g.setAttribute('aria-label',name);g.append(grid);}else g.append(h,grid);
+      g.append(h,grid);
       row.append(g);
     }return row;
   }
