@@ -438,7 +438,7 @@ body:has(.gnw-onair-headline:not([hidden])) .gnw-onair-taxonomy:not([hidden]) {
 .dark .gnw-onair-taxonomy-side--sector {color:#6cc5a0}
 .dark .gnw-onair-taxonomy-side--theme {color:#80a9ef}
 .gnw-onair-taxonomy-side span {
-  display:block;font-size:clamp(14px,min(calc(94cqw / var(--gnw-tag-columns,1) / var(--gnw-tag-units,4)),calc(var(--gnw-stage-h) * .25 / var(--gnw-tag-rows,1))),calc(var(--gnw-stage-w) * .08));
+  display:block;width:100%;min-width:0;font-size:clamp(16px,min(calc(98cqw * var(--gnw-tag-lines,1) / var(--gnw-tag-columns,1) / var(--gnw-tag-units,4)),calc(var(--gnw-stage-h) * .25 / var(--gnw-tag-rows,1) / var(--gnw-tag-lines,1))),calc(var(--gnw-stage-w) * .13));
   font-weight:800;line-height:1.12;letter-spacing:-.045em;
   word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance;
   text-shadow:0 2px 6px rgba(0,0,0,.8);animation:gnwOnAirTagFloat 6.4s ease-in-out infinite;
