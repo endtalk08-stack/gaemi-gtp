@@ -101,4 +101,53 @@ class ExtendedDomesticCenterTests(unittest.TestCase):
             self.assertEqual(reader.call_count,3)
             self.assertEqual(indices.call_count,2)
 
+
+    def test_weekly_center_selection_requires_complete_unique_sorted_groups(self):
+        import json, tempfile
+        from pathlib import Path
+        from backend.providers import kiwoom_kr_sectors as c
+        from unittest.mock import patch
+        from zoneinfo import ZoneInfo
+        groups=[]
+        k=0
+        for label,count in c.CENTER_GROUP_COUNTS:
+            stocks=[]
+            for n in range(count):
+                k+=1
+                stocks.append({"ticker":str(k).zfill(6),"name":"Test"+str(k),"market_cap":10000-k})
+            groups.append({"label":label,"stocks":stocks})
+        manifest={"version":1,"as_of":"2026-12-29T14:25:00+09:00","groups":groups}
+        with tempfile.TemporaryDirectory() as temp:
+            path=Path(temp)/"selection.json"
+            path.write_text(json.dumps(manifest),encoding="utf-8")
+            self.assertEqual(c.center_representatives(path),manifest)
+            groups[1]["stocks"][0]["ticker"]=groups[0]["stocks"][0]["ticker"]
+            path.write_text(json.dumps(manifest),encoding="utf-8")
+            self.assertIsNone(c.center_representatives(path))
+            groups[1]["stocks"][0]["ticker"]="000003"
+            groups[1]["stocks"][1]["market_cap"]=999999
+            path.write_text(json.dumps(manifest),encoding="utf-8")
+            self.assertIsNone(c.center_representatives(path))
+            groups[1]["stocks"][1]["market_cap"]=9996
+            path.write_text(json.dumps(manifest),encoding="utf-8")
+            self.assertEqual(c.center_representatives(path),manifest)
+        codes={s["ticker"] for g in groups for s in g["stocks"]}
+        calls=[]
+        def read(path,tr,params,credentials):
+            calls.append(params)
+            return {"output":[{"inter_shrn_iscd":symbol,"inter2_prpr":"990","inter2_prdy_clpr":"1000","prdy_ctrt":"-1.00","prdy_vrss_sign":"5","acml_vol":"10"} for symbol in codes]}
+        quotes=c.unified_fixed_quotes(credentials=("test","test","test"),request=read,symbols=codes)
+        self.assertEqual(set(quotes),codes)
+        self.assertEqual(len(calls),1)
+        self.assertEqual(len(calls[0]),60)
+        now=datetime(2026,12,29,14,25,tzinfo=ZoneInfo("Asia/Seoul"))
+        benchmarks=[{"id":"kospi","change_pct":1.0},{"id":"kosdaq","change_pct":-0.5}]
+        with patch.object(c,"center_representatives",return_value=manifest),patch.object(c,"_center_cache",None),patch.object(c,"_center_key",None),patch.object(c,"_center_at",0),patch.object(c,"_center_benchmark_at",None),patch.object(c,"_token","test"),patch.object(c,"_token_at",0),patch.object(c.dt,"datetime") as clock,patch.object(c,"load_last_good",return_value=None),patch.object(c,"unified_fixed_quotes",return_value=quotes) as reader,patch.object(c,"issue_access_token",return_value="test"),patch.object(c,"leaders",return_value={"benchmarks":benchmarks}):
+            clock.now.return_value=now
+            result=c.center_snapshot()
+            self.assertEqual(result["fixed_groups"],groups)
+            self.assertEqual(set(result["fixed_quotes"]),codes)
+            self.assertEqual(reader.call_count,1)
+            self.assertEqual(reader.call_args.kwargs["symbols"],codes)
+
 if __name__=="__main__":unittest.main()
