@@ -1271,3 +1271,24 @@
 /* Recording option: the same 30 domestic stock cells, no market row or side ranks; keep the central sector headings. */
 .kr-sector-grid[data-layout="broadcast-dashboard"].krbd-stocks-only {grid-template-columns:minmax(0,1fr);}
 .krbd-stocks-only .krbd-center {grid-template-rows:repeat(2,minmax(0,1fr));}
+
+/* Owner 2026-12-29: the ordinary US map uses the existing US broadcast palette.
+   Scope this to the explicit 미국 option; the KR and 미국 방송형 layouts stay intact. */
+.industry-sector-us-standard #marketIndustryMap :is(.industry-map-sector,.industry-map-stock,.industry-map-stock-cell-with-issue).is-up {--industry-tile-bg:#35473d}
+.industry-sector-us-standard #marketIndustryMap :is(.industry-map-sector,.industry-map-stock,.industry-map-stock-cell-with-issue).is-up.heat-mid {--industry-tile-bg:#567556}
+.industry-sector-us-standard #marketIndustryMap :is(.industry-map-sector,.industry-map-stock,.industry-map-stock-cell-with-issue).is-up.heat-high {--industry-tile-bg:#6e8e65}
+.industry-sector-us-standard #marketIndustryMap :is(.industry-map-sector,.industry-map-stock,.industry-map-stock-cell-with-issue).is-down {--industry-tile-bg:#4c383e}
+.industry-sector-us-standard #marketIndustryMap :is(.industry-map-sector,.industry-map-stock,.industry-map-stock-cell-with-issue).is-down.heat-mid {--industry-tile-bg:#814951}
+.industry-sector-us-standard #marketIndustryMap :is(.industry-map-sector,.industry-map-stock,.industry-map-stock-cell-with-issue).is-down.heat-high {--industry-tile-bg:#9a555c}
+.industry-sector-us-standard #marketIndustryMap .is-up {--industry-mark-bg:#35473d;--industry-mark-color:#d6e7d4}
+.industry-sector-us-standard #marketIndustryMap .is-down {--industry-mark-bg:#4c383e;--industry-mark-color:#f3e5e7}
+/* Retain the current pulse timing but never flash an unrelated hue. */
+.industry-sector-us-standard #marketIndustryMap :is(.industry-map-sector,.industry-map-stock,.industry-map-stock-cell-with-issue):is(.flash-up,.flash-down,.flash-flat) {animation-name:gtp-us-standard-heat-pulse}
+@keyframes gtp-us-standard-heat-pulse {
+  0%,45% {background-color:color-mix(in srgb,var(--industry-tile-bg),white 18%);box-shadow:none}
+  65% {background-color:color-mix(in srgb,var(--industry-tile-bg),white 8%);box-shadow:none}
+  100% {background-color:var(--industry-tile-bg);box-shadow:none}
+}
+@media(prefers-reduced-motion:reduce){
+ .industry-sector-us-standard #marketIndustryMap :is(.industry-map-sector,.industry-map-stock,.industry-map-stock-cell-with-issue):is(.flash-up,.flash-down,.flash-flat){animation:none}
+}
