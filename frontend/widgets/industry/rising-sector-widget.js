@@ -80,9 +80,11 @@
     indexStockNews(data.getItems());
   }
   function el(tag,cls,value){const n=document.createElement(tag);n.className=cls;if(value!==undefined)n.textContent=value;return n;}
+  const rateUnits=label=>String(Math.max(3.5,[...label].reduce((n,ch)=>n+(ch==='%'?.9:ch==='.'?.3:.62),0)));
   function paintRate(node,value){
     const label=(value>0?'+':'')+value.toFixed(2)+'%',side=value>0?'up':value<0?'down':'flat';
     if(node.textContent!==label)node.textContent=label;
+    node.parentElement?.style.setProperty('--rank-rate-units',rateUnits(label));
     if(node.dataset.direction!==side)node.dataset.direction=side;
   }
   function rateNode(value){
@@ -105,7 +107,7 @@
     const wrap=el('div','gswr-group');
     wrap.title=(data.stale?'마지막 확인 시세 · ':'')+row.name+' '+row.change_pct.toFixed(2)+'% · '+data.as_of;
     const rank=el('div','gswr-rank',String(row.rank));rank.append(el('small','','위'));
-    const sector=el('div','gswr-sector-line');sector.style.setProperty('--gswr-stock-units',stockUnits(row.name));sector.append(el('div','gswr-name',row.name),rateNode(row.change_pct));
+    const sector=el('div','gswr-sector-line');sector.style.setProperty('--gswr-stock-units',stockUnits(row.name));sector.append(el('div','gswr-name',row.name),rateNode(row.change_pct));paintRate(sector.lastElementChild,row.change_pct);
     const names=el('div','gswr-stocks');
     row.stocks.forEach((stock,stockIndex)=>{
       const label=el('div','gswr-stock');
@@ -113,7 +115,7 @@
       label.style.setProperty('--gswr-stock-units',stockUnits(stock.name));
       const nameGroup=el('span','gswr-stock-name-group');nameGroup.append(el('span','gswr-stock-rank',String(stockIndex+1)),el('span','gswr-stock-name',stock.name));
       const issue=el('span','gswr-stock-issue is-empty');issue.dataset.gswrNews='true';issue.dataset.gswrNewsSymbol=stock.symbol||'';issue.dataset.gswrNewsName=stock.name;
-      label.append(nameGroup,rateNode(stock.change_pct),issue);names.append(label);
+      const rate=rateNode(stock.change_pct);label.append(nameGroup,rate,issue);paintRate(rate,stock.change_pct);names.append(label);
     });
     wrap.append(el('div','gswr-strong','강세 섹터'),rank,el('div','gswr-label','섹터'),sector,names);box.replaceChildren(wrap);paintStockNews();
   }

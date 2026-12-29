@@ -2942,6 +2942,8 @@ test('optional rising-sector widget uses the existing ETF snapshot, keeps positi
   [...timers.values()].find(x=>x.delay===5000).fn();
   assert.equal(card.querySelectorAll('.gswr-rate')[2].textContent,'-1.23%');
   assert.equal(card.querySelectorAll('.gswr-rate')[2].dataset.direction,'down');
+  assert.ok(Number(card.querySelectorAll('.gswr-rate')[2].parentElement.style.getPropertyValue('--rank-rate-units'))>=3.5);
+  assert.match(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8'),/--side-rate-font:var\(--side-name-font\)/);
   assert.equal(card.querySelectorAll('.gswr-stock').length,3);
   const roll=[...timers.values()].find(x=>x.delay===10000);
   assert.ok(roll);const advance=()=>{roll.fn();if(finishRoll){const finish=finishRoll;finishRoll=null;finish();}};advance();assert.equal(card.querySelector('.gswr-name').textContent,'2차전지');
@@ -2988,6 +2990,8 @@ test('broadcast right popularity rotates four actual ranks, no sector, with a la
   assert.deepEqual(ranks(),['1','2','3','4']);assert.deepEqual(ranges(),['1','~ 4위']);
   const first=d.querySelector('#krPopularRows > li');
   assert.equal(first.querySelector('.kr-popular__right-group .kr-popular__rate').textContent,'-2.50%');
+  assert.ok(Number(first.style.getPropertyValue('--rank-rate-units'))>=3.5);
+  assert.match(readFileSync('frontend/widgets/kr-popular/kr-popular.css','utf8'),/--side-rate-font:var\(--side-name-font\)/);
   assert.equal(first.classList.contains('kr-popular__hero'),true);
   assert.equal(d.querySelectorAll('#krPopularRows .kr-popular__sector').length,0);
   assert.equal(first.querySelector('.kr-popular__headline > .kr-popular__issue').textContent,'실제 종목 뉴스');

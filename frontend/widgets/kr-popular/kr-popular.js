@@ -144,6 +144,7 @@
       const rate = item.change_pct;
       const displayed = missing(rate) ? '—' : (rate > 0 ? '+' : '') + rate.toFixed(2) + '%';
       row.dataset.popularRate = displayed;
+      if(isGrouped)row.style.setProperty('--rank-rate-units',String(Math.max(3.5,[...displayed].reduce((n,ch)=>n+(ch==='%'?.9:ch==='.'?.3:.62),0))));
       setText(change,displayed);
       change.dataset.direction = missing(rate) ? 'none' : rate > 0 ? 'up' : rate < 0 ? 'down' : 'flat';
       const sectorName = !isGrouped && typeof item.sector === 'string' ? item.sector.trim() : '';
