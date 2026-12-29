@@ -363,9 +363,9 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 @media(min-width:641px) and (min-height:541px) {
   .gnw-onair-taxonomy {
     position:fixed; left:50%; bottom:calc(var(--gnw-onair-above-caption,11.2vw) + 24vh);
-    width:min(82vw,1200px); transform:translate(-50%,50%); z-index:10001;
+    width:min(82vw,1200px); transform:translate(-50%,calc(100% - var(--gnw-side-heading-size) * .575)); z-index:10001;
     grid-template-columns:minmax(0,1fr) 18vh minmax(0,1fr);
-    align-items:center; pointer-events:none; text-align:center;
+    align-items:start; pointer-events:none; text-align:center;
   }
   body:has(.gnw-onair-talker.is-visible) .gnw-onair-taxonomy:not([hidden]),
   body:has(.gnw-onair-character.is-visible) .gnw-onair-taxonomy:not([hidden]),
@@ -451,9 +451,9 @@ body:has(.gnw-onair-breaking-character.is-visible) .gnw-onair-headline:not([hidd
   }
   .gnw-onair-taxonomy {
     position:fixed; left:50%; bottom:calc(var(--gnw-onair-above-caption,11.2vw) + 24vh);
-    width:94vw; transform:translate(-50%,50%); z-index:10001;
+    width:94vw; transform:translate(-50%,calc(100% - var(--gnw-side-heading-size) * .575)); z-index:10001;
     grid-template-columns:minmax(0,1fr) min(18vh,30vw) minmax(0,1fr);
-    align-items:center; pointer-events:none; text-align:center;
+    align-items:start; pointer-events:none; text-align:center;
   }
   body:has(.gnw-onair-talker.is-visible) .gnw-onair-taxonomy:not([hidden]),
   body:has(.gnw-onair-character.is-visible) .gnw-onair-taxonomy:not([hidden]),
@@ -493,9 +493,11 @@ body:has(.gnw-onair-breaking-character.is-visible) .gnw-onair-headline:not([hidd
 }
 
 /* Side labels match the upper classification typography, including mobile. */
+.gnw-onair-taxonomy { --gnw-side-heading-size:clamp(15px,min(2.5vw,4vh),46px); }
 .gnw-onair-taxonomy-side .gnw-onair-taxonomy-title {
-  grid-column:1/-1;font-size:clamp(15px,min(2.5vw,4vh),46px);font-weight:800;line-height:1.15;
+  grid-column:1/-1;font-size:var(--gnw-side-heading-size);font-weight:800;line-height:1.15;
+  text-shadow:0 2px 5px #151515,0 0 10px rgba(0,0,0,.9);
 }
 @media (max-width:640px) {
-  .gnw-onair-taxonomy-side .gnw-onair-taxonomy-title { font-size:clamp(15px,4.2vw,26px); }
+  .gnw-onair-taxonomy { --gnw-side-heading-size:clamp(15px,4.2vw,26px); }
 }
