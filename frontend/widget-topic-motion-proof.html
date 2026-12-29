@@ -12,7 +12,7 @@ localStorage.setItem('gaemiGTP_left_sidebar_width_v2','480');localStorage.setIte
 await script('/shell/center-chat/widget-dock/widget-dock.js?v=topic-proof-v1');
 if(ref){
  window.GaemiGTPPageMode='broadcast';const originalInterval=window.setInterval.bind(window);window.setInterval=(f,ms,...args)=>ms===7600?0:originalInterval(f,ms,...args);
- document.body.innerHTML='<div id="centralWidgetDock" class="central-widget-dock" style="width:940px;box-sizing:border-box"><div id="centralWidgetDockBody" class="central-widget-dock__body">'+window.GaemiGTPWidgetDock.recordingWidgetCardMarkup('industry')+'</div></div><div id="marketIndustryMap"></div>';
+ document.body.innerHTML='<div id="centralWidgetDock" class="central-widget-dock" style="width:488px;box-sizing:border-box"><div id="centralWidgetDockBody" class="central-widget-dock__body">'+window.GaemiGTPWidgetDock.recordingWidgetCardMarkup('industry')+'</div></div><div id="marketIndustryMap"></div>';
  window.fetch=async()=>{throw Error('no fetch in topic proof')};await script('/shell/center-chat/home-topics.js?v=topic-proof-v1');await script('/widgets/industry/industry-widget.js?v=topic-proof-v1');window.GaemiGTPIndustryWidget.mount();return;
 }
 document.body.innerHTML='<h1>원본 PC 뉴스 순위 / 녹화 PNG 비교 (테스트 자료)</h1><pre id="status">Preparing</pre><div class="pair"><section><h2>실제 PC 원본 뉴스 순위</h2><div class="clip"><iframe src="?ref=topics" id="ref"></iframe></div></section><section id="topic-dark"><h2>원본 녹화 캡처</h2></section></div><section id="topic-light"><h2>원본 라이트 테마 캡처</h2></section><section id="base"><h2>동일 원본 clean base (이동할 항목만 숨김)</h2></section>';
@@ -31,7 +31,7 @@ const topics=await cap('topics','us',null,rows);if(topics.map(x=>x.category).joi
 show('#topic-dark',topics[0].taxonomy);show('#base',topics[0].base.taxonomy);status.textContent=check(topics[0],'topic dark');
 const rect=document.querySelector('#ref').contentDocument.querySelector('[data-central-widget-id]').getBoundingClientRect();const g=topics[0].geometry.taxonomy;if(Math.abs(g.width/2-rect.width)>2||Math.abs(g.height/2-rect.height)>2)throw Error('PC topic full size mismatch '+rect.width+'x'+rect.height+' '+g.width/2+'x'+g.height/2);
 const light=await cap('topics','us',null,rows,()=>true,'white');show('#topic-light',light[0].taxonomy);status.textContent+='\n'+check(light[0],'topic light');
-const pop=await cap('popular','us',popular,items);status.textContent+='\n'+check(pop[0],'popular');
+const pop=await cap('popular','us',popular,items);status.textContent+='\n'+check(pop[0],'popular');if(topics[0].taxonomy.width!==pop[0].taxonomy.width||topics[0].geometry.taxonomy.header.height!==pop[0].geometry.taxonomy.header.height)throw Error('header/card width mismatch');status.textContent+='\nEQUAL ORIGINAL HEADER '+topics[0].geometry.taxonomy.header.height+'px; EQUAL CARD '+topics[0].taxonomy.width+'px PASS';
 const sec=await cap('sector','us',sector,sector.items);status.textContent+='\n'+check(sec[0],'sector');
 const c=document.createElement('canvas');c.width=1080;c.height=1920;const x=c.getContext('2d');[topics[0],light[0],pop[0],sec[0]].forEach(p=>x.drawImage(p.taxonomy,0,0,1080,p.taxonomy.height*1080/p.taxonomy.width));const stream=c.captureStream(30),tracks=stream.getVideoTracks();if(tracks.length!==1)throw Error('capture stream');tracks.forEach(t=>t.stop());status.textContent+='\nORIGINAL TOPIC / MOTION GEOMETRY / LIGHT / 1080x1920 STREAM PASS';
 })().catch(e=>{(document.querySelector('#status')||document.body).textContent='FAIL '+String(e)});
