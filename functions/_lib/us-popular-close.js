@@ -13,7 +13,7 @@ export async function readUsPopularClose(env,now=Date.now()){
     const seen=new Set();
     return data.items.slice(0,40).flatMap(r=>{
       const feature=r?.feature_only===true;
-      if(feature && (!Number.isFinite(r.change_pct)||Math.abs(r.change_pct)<10))return [];
+      if(feature && (!Number.isFinite(r.change_pct)||Math.abs(r.change_pct)<5))return [];
       if(!r||!symbol.test(r.ticker)||!new RegExp('^us-popular-close-\\d{4}-\\d{2}-\\d{2}-'+r.ticker.replace(/[.\-]/g,x=>'\\'+x)+'$').test(r.id)||seen.has(r.id)||!valid(r.stock_name,80)||!valid(r.keyword,100)||!Array.isArray(r.lines)||(feature?r.lines.length<1:r.lines.length!==2)||!r.lines.every(x=>valid(x,feature?1200:450))||(feature&&r.lines.reduce((n,x)=>n+x.length,0)>3000))return [];
       const at=Date.parse(r.published_at);
       if(!Number.isFinite(at)||at>now||now-at>=86400000)return [];
