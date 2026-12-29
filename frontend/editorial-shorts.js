@@ -111,7 +111,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   const left=x-(mw+sw+gap)/2,cy=y+h/2;
   ctx.textAlign='left';ctx.textBaseline='middle';font(px,800);ctx.fillStyle=portrait?'#a9a9a9':['종목','시장'].includes(main)?colors.subject:main==='업종'?colors.sector:main==='테마'?colors.theme:'#a9a9a9';if(main)ctx.fillText(main,left,cy);
   font(subPx,800);ctx.fillStyle=model.direction==='up'?'#d4bd78':model.direction==='down'?'#80a9ef':'#8ab4f8';if(sub)ctx.fillText(sub,left+mw+gap,cy);
-  return {mainEnd:left+mw,subEnd:left+mw+gap+sw,main,sub,mainPx:px};
+  return {mainEnd:left+mw,subEnd:left+mw+gap+sw,main,sub,mainPx:px,subPx,cy};
  }
  function tags(values,heading,x,y,w,h,fill,align='center',size=86,headingSize=43){
   if(!values?.length)return;
@@ -245,9 +245,21 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   const origin=mascotY/H-.145;
   // One computed font size for subject and both taxonomy values; the caption
   // line count must never resize or move those three elements.
-  const subjectSize=fitBlock(model.subject,W*.94,H*.09,86,900).px/scale;
-  block(model.subject,W/2,H*origin+titleY,W*.94,H*.09,subjectSize,subjectColor,900);
+  const subjectLayout=fitBlock(model.subject,W*.94,H*.09,86,900);
+  const subjectSize=subjectLayout.px/scale;
   const category=classification(W/2,H*(origin+.088),W*.94,H*.05,56);
+  // PC headline is static; its two lines use CSS line-height 1.1/1.15
+  // and a small fixed margin, not a second independent bobbing animation.
+  // Anchor the final subject line above classification so the gap is stable
+  // for any title length and any reading frame.
+  if(model.subject){
+   const titleStep=subjectLayout.px*1.1;
+   const categoryHeight=Math.max(category.main?category.mainPx:0,category.sub?category.subPx:0)*1.15;
+   const titleMargin=Math.max(3*scale,Math.min(H*.006,8*scale));
+   const lastY=category.cy-categoryHeight/2-titleMargin-titleStep/2;
+   font(subjectLayout.px,900);ctx.fillStyle=subjectColor;ctx.textAlign='center';ctx.textBaseline='middle';
+   subjectLayout.lines.forEach((line,i)=>ctx.fillText(line,W/2,lastY-(subjectLayout.lines.length-1-i)*titleStep,W*.94));
+  }
   if(model.rate)block(model.rate,W/2,H*(origin+.135),W*.9,H*.043,72,movement);
   
   mascot(W*.29,mascotY,W*.42,mascotHeight);
