@@ -3233,6 +3233,12 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  const portraitInitial=['현우산업','섹터','테마','공급망 진입 기대감'].map(sample);
  assert.ok(parseFloat(portraitInitial[3].font.split(' ')[1])>parseFloat(portraitInitial[0].font.split(' ')[1]),'the lower reason is larger than the stock name');
  assert.equal(parseFloat(portraitInitial[3].font.split(' ')[1]),120,'portrait lower keyword uses one fixed font size');assert.equal(portraitInitial[3].x,0);assert.ok(parseFloat(portraitInitial[3].wordSpacing)>0,'short keyword is justified to both edges');
+ // The label edges match the PC reference, not independent mascot columns.
+ const categoryMain=sample('종목'),categoryQuestion=sample('왜 올랐을까?');
+ assert.equal(portraitInitial[1].x,categoryMain.x+2*30,'sector ends beneath main category');
+ assert.equal(portraitInitial[2].x+2*30,categoryQuestion.x+'왜 올랐을까?'.length*30,'theme ends beneath the question');
+ assert.equal(portraitInitial[1].font,categoryMain.font);
+ assert.equal(portraitInitial[2].font,categoryMain.font);
  const sameFont=sample('전자 PCB');assert.ok(sameFont);assert.equal(parseFloat(sameFont.font.split(' ')[1]),parseFloat(portraitInitial[0].font.split(' ')[1]));
  const locked=['현우산업','섹터','테마','전자 PCB'].map(sample);
  w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'왜 올랐을까?',direction:'up',keyword:'아일리아 바이오시밀러 임상 자금조달 기대감 상승 아주 긴 뉴스의 원인 설명 추가',sectors:['전자부품·디스플레이'],themes:['전자 PCB','자동차 전장']});
