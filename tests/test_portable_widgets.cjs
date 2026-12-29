@@ -3327,7 +3327,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  d.querySelector('[data-esh-widget-action="fold"]').click();assert.equal(d.querySelector('[data-esh-widget-action="fold"]').getAttribute('aria-expanded'),'true');
  d.querySelector('[data-esh-widget-action="close"]').click();assert.equal(backdrop.value,'none');assert.equal(d.querySelector('[data-esh-widget-action="fold"]'),null);
  let topicSeen=false;w.GaemiGTPNewsData={getItems:()=>[{id:'topic_fixture'}]};
- w.GaemiGTPEditorialWidgetSnapshot.capture=async(kind,market,raw,rows)=>{assert.equal(kind,'topics');assert.equal(raw,undefined);assert.equal(rows[0].id,'topic_fixture');topicSeen=true;return [{taxonomy:captured,news:captured,geometry:geo}];};
+ w.GaemiGTPEditorialWidgetSnapshot.capture=async(kind,market,raw,rows)=>{assert.equal(kind,'topics');assert.equal(raw,null);assert.equal(rows[0].id,'topic_fixture');topicSeen=true;return [{taxonomy:captured,news:captured,geometry:geo}];};
  backdrop.value='topics';await backdrop.onchange();assert.equal(topicSeen,true);assert.equal(controlRequests.length,2,'topics uses current shared news data, never a new fetch');
  backdrop.value='none';await backdrop.onchange();
  
@@ -3381,6 +3381,30 @@ test('recording rank snapshot renders the same PC widget DOM without mounting or
  assert.equal(schedule.querySelector('.gsc-name').textContent,'경제지표 테스트');
  assert.ok(schedule.textContent.includes('2.1%')&&schedule.textContent.includes('2.0%')&&schedule.textContent.includes('1.9%'));
  assert.equal(requests,0);assert.equal(timers,0);dom.window.close();
+});
+
+test('recording news-topic snapshot reuses original center card, ranker and three-category question without polling',()=>{
+ const dom=new JSDOM('<html data-workspace-kind="editorial" data-recording-snapshot><body><div id="centralWidgetDockBody"></div></body></html>',{url:'https://example.test/editorial',runScripts:'outside-only',pretendToBeVisual:true});
+ const w=dom.window,d=w.document;let requests=0,timers=0;
+ w.fetch=async()=>{requests++;throw Error('unexpected request');};
+ const oldInterval=w.setInterval;w.setInterval=(...args)=>{timers++;return oldInterval.apply(w,args);};
+ w.eval(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js','utf8'));
+ w.eval(readFileSync('frontend/shell/center-chat/home-topics.js','utf8'));
+ w.eval(readFileSync('frontend/widgets/industry/industry-widget.js','utf8'));
+ d.querySelector('#centralWidgetDockBody').innerHTML=w.GaemiGTPWidgetDock.recordingWidgetCardMarkup('industry');
+ const target=d.querySelector('[data-industry-widget-target]');
+ const now=new Date().toISOString(),rows=[0,1,2].map(i=>({id:'topic-'+i,published_at:now,related_sectors:['반도체','반도체',i===2?'전력·전기설비':'AI·소프트웨어'],related_themes:['HBM',i===2?'전력망':'AI 가속기'],tickers:[i===2?'AAPL':'NVDA'],stock_name:i===2?'애플':'엔비디아'}));
+ const ranked=w.GaemiGTPNewsTopicRanking.rank(rows,Date.now());
+ for(const [kind,label] of [['sector','섹터'],['theme','테마'],['stock','종목']]){
+  assert.equal(w.GaemiGTPIndustryWidget.renderNewsTopicSnapshot(target,ranked,kind),true);
+  assert.equal(target.querySelector('.industry-news-topic-question').textContent,'어떤 '+label+' 뉴스가 가장 많았나요?');
+  assert.equal(target.querySelectorAll('.industry-news-topic-line').length,ranked[kind].length);
+  assert.deepEqual([...target.querySelectorAll('.industry-news-topic-word')].map(x=>x.textContent),Array.from(ranked[kind],x=>x.label));
+  assert.ok(target.querySelector('.industry-sector-control'));assert.equal(target.querySelector('[data-sector-fold]').getAttribute('aria-expanded'),'true');
+  assert.equal(target.querySelector('[data-sector-market="news-topics"]').getAttribute('aria-pressed'),'true');
+ }
+ assert.equal(target.querySelectorAll('.industry-news-topics').length,1);assert.equal(requests,0);assert.equal(timers,0);
+ dom.window.close();
 });
 
 test('editorial short script is isolated, free model only, and reserves at most 50 requests per UTC day',async()=>{
