@@ -3198,6 +3198,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  w.GaemiGTPNewsWidget={playEditorialShort(article,cb,opts){tts++;assert.equal(article.id,'real-article');report=cb;callback=opts.prepareAudio;cb('loading');return {stop:()=>cb('stopped')};}};
  w.eval(readFileSync('frontend/editorial-shorts.js','utf8'));
  w.GaemiGTPEditorialShorts.mount(d.querySelector('#host'));
+ assert.equal(painted.includes('개미 FM'),false);
  w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'왜 올랐을까?',direction:'up',keyword:'공급망 진입 기대감',sectors:['전자부품·디스플레이'],themes:['전자 PCB','자동차 전장']});
  const sel=d.querySelector('[data-esh-size]'),canvas=d.querySelector('[data-esh-canvas]'),rec=d.querySelector('[data-esh-record]');
  const menu=d.querySelector('#editorialVideoMenu'),toggle=d.querySelector('[data-esh-size-toggle]');
@@ -3222,6 +3223,10 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(moving[0].font,initial[0].font);assert.equal(moving[2].font,initial[2].font);
  report('finished');await new Promise(r=>setTimeout(r,20));
  assert.equal(sample('공급망 진입 기대감').y,initial[2].y);
+ const script=d.querySelector('[data-esh-script]');let before=painted.length;
+ script.value='야그들아! 오늘의 인기종목을 알려줄게.';script.dispatchEvent(new w.Event('input'));
+ assert.equal(d.querySelector('[data-esh-subject]').hidden,true);assert.ok(!painted.slice(before).some(t=>t==='개미 FM'||t==='현우산업'));
+ script.value='';script.dispatchEvent(new w.Event('input'));assert.equal(d.querySelector('[data-esh-subject]').textContent,'현우산업');
  assert.equal(stops,1);assert.equal(trackStops,2);assert.equal(downloaded.length,1);assert.match(downloaded[0],/현우산업_1920x1080.*\.mp4$/);
  toggle.click();menu.querySelector('[data-esh-size-choice="1080"]').click();assert.equal(canvas.width,1080);assert.equal(canvas.height,1920);
  const portraitInitial=['현우산업','섹터','테마'].map(sample);
