@@ -1324,3 +1324,11 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 #centralWidgetDockBody > .central-widget-card--kr-popular {
   padding:0; min-height:0; align-self:start; background:transparent;
 }
+
+/* The two replacement index cards use the same typography as the Nasdaq market card.
+   Keep all other cards and the existing 86px slots untouched. */
+@media(min-width:768px){
+  :root[data-broadcast-market-layout] .central-widget-card--kospi:is([data-central-widget-id="kospi-index"],[data-central-widget-id="kosdaq-index"]){grid-template-rows:24px 24px 24px;row-gap:0;padding-block:7px}
+  :root[data-broadcast-market-layout] .central-widget-card--kospi:is([data-central-widget-id="kospi-index"],[data-central-widget-id="kosdaq-index"]) :is(.central-widget-card__kospi-title,.central-widget-card__kospi-change){font-size:21px!important;line-height:24px!important}
+  :root[data-broadcast-market-layout] .central-widget-card--kospi:is([data-central-widget-id="kospi-index"],[data-central-widget-id="kosdaq-index"]) > [data-market-tags]{font-size:21px;line-height:24px;font-weight:400;margin-top:0;text-align:left}
+}
