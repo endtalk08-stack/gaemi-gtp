@@ -435,28 +435,32 @@
     if(!topicView)return;
     topicView.stop();topicView=null;
   }
+  function renderNewsTopicPanel(panel,ranked,kind){
+    const heading=panel.querySelector('[data-industry-news-question]'),list=panel.querySelector('[data-industry-news-words]');
+    const label=newsTopicLabels[kind];
+    panel.dataset.topicKind=kind;
+    const mask=node('span','industry-news-topic-slot'),noun=node('span','industry-news-topic-noun',label);
+    mask.append(noun);heading.replaceChildren(document.createTextNode('어떤 '),mask,document.createTextNode(' 뉴스가 가장 많았나요?'));
+    const entries=ranked[kind]||[];
+    list.replaceChildren(...entries.map((entry,i)=>{
+      const line=node('div','industry-news-topic-line');line.dataset.rank=String(i+1);
+      line.style.setProperty('--topic-delay',(-1.3*i)+'s');
+      line.title=entry.label+' · 최근 24시간 기사 '+entry.count+'건';
+      line.append(node('span','industry-news-topic-rank',String(i+1)),node('span','industry-news-topic-word',entry.label));
+      return line;
+    }));
+    if(!entries.length)list.append(node('span','industry-news-topic-empty','뉴스를 불러오는 중…'));
+  }
   function startNewsTopics(panel){
     if(topicView?.panel===panel)return;
     stopNewsTopics();
-    const heading=panel.querySelector('[data-industry-news-question]'),list=panel.querySelector('[data-industry-news-words]');
     let phase=0,ranked={},signature='',transition=0;
     const draw=()=>{
       clearTimeout(transition);transition=0;panel.classList.remove('is-rolling-out');
       const kinds=newsTopicKinds.filter(k=>ranked[k]?.length);
       if(kinds.length&&!kinds.includes(newsTopicKinds[phase]))phase=newsTopicKinds.indexOf(kinds[0]);
-      const kind=newsTopicKinds[phase],label=newsTopicLabels[kind];
-      panel.dataset.topicKind=kind;
-      const mask=node('span','industry-news-topic-slot'),noun=node('span','industry-news-topic-noun',label);
-      mask.append(noun);heading.replaceChildren(document.createTextNode('어떤 '),mask,document.createTextNode(' 뉴스가 가장 많았나요?'));
-      const entries=ranked[kind]||[];
-      list.replaceChildren(...entries.map((entry,i)=>{
-        const line=node('div','industry-news-topic-line');line.dataset.rank=String(i+1);
-        line.style.setProperty('--topic-delay',(-1.3*i)+'s');
-        line.title=entry.label+' · 최근 24시간 기사 '+entry.count+'건';
-        line.append(node('span','industry-news-topic-rank',String(i+1)),node('span','industry-news-topic-word',entry.label));
-        return line;
-      }));
-      if(!entries.length)list.append(node('span','industry-news-topic-empty','뉴스를 불러오는 중…'));
+      const kind=newsTopicKinds[phase];
+      renderNewsTopicPanel(panel,ranked,kind);
     };
     const refresh=rows=>{
       if(!panel.isConnected||panel.hidden)return;
@@ -480,8 +484,7 @@
     topicView={panel,stop(){clearInterval(interval);clearTimeout(transition);unsubscribe?.();window.removeEventListener('gaemi:topic-ranking-ready',ready);panel.classList.remove('is-rolling-out');}};
     draw();refresh();
   }
-  function bindSectorControl(target, map) {
-    if (window.GaemiGTPPageMode !== 'broadcast' || target.querySelector('[data-sector-control]')) return;
+  function createIndustrySectorControl(){
     const header = node('div','industry-sector-control'); header.dataset.sectorControl='true';
     header.dataset.widgetDragHandle='industry';
     const menuHost=node('div','industry-sector-menu-host');
@@ -496,8 +499,34 @@
     fold.type='button'; fold.dataset.sectorFold='true';
     const close=node('button','gtv-head__button industry-sector-close');
     close.type='button'; close.dataset.sectorClose='true'; close.title='닫기'; close.setAttribute('aria-label','섹터 위젯 닫기');
-    let folded=false;
     menuHost.append(toggle,menu); header.append(menuHost,fold,close);
+    return {header,menuHost,toggle,menu,options,fold,close};
+  }
+  function createIndustryNewsTopicPanel(){
+    const topics=node('section','industry-news-topics');topics.hidden=true;topics.setAttribute('aria-label','최근 24시간 뉴스 순위');
+    const question=node('h2','industry-news-topic-question');question.dataset.industryNewsQuestion='true';
+    const words=node('div','industry-news-topic-words');words.dataset.industryNewsWords='true';topics.append(question,words);
+    return topics;
+  }
+  // Same original control and three-item template, without mounting the map or polling.
+  function renderNewsTopicSnapshot(target,ranked,kind){
+    if(!target?.isConnected||!newsTopicKinds.includes(kind)||!Array.isArray(ranked?.[kind]))return false;
+    let panel=target.querySelector('.industry-news-topics');
+    if(!panel){
+      const {header,options,fold}=createIndustrySectorControl();
+      options.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.sectorMarket==='news-topics')));
+      fold.setAttribute('aria-expanded','true');fold.setAttribute('aria-label','섹터 위젯 접기');fold.title='접기';
+      panel=createIndustryNewsTopicPanel();panel.hidden=false;
+      target.append(header,panel);
+    }
+    target.classList.add('industry-sector-news-topics');
+    renderNewsTopicPanel(panel,ranked,kind);
+    return true;
+  }
+  function bindSectorControl(target, map) {
+    if (window.GaemiGTPPageMode !== 'broadcast' || target.querySelector('[data-sector-control]')) return;
+    const {header,menuHost,toggle,menu,options,fold,close}=createIndustrySectorControl();
+    let folded=false;
     const panel=node('section','kr-sector-panel'); panel.hidden=true;
     const status=node('div','kr-sector-status'); status.dataset.krSectorStatus='true'; status.setAttribute('role','status');
     const grid=node('div','kr-sector-grid'); grid.dataset.krSectorGrid='true'; panel.append(status,grid);
@@ -506,9 +535,7 @@
     const left=node('aside','us-board-rank-side'),right=node('aside','us-board-rank-side');
     left.dataset.usRankSide='strong';right.dataset.usRankSide='weak';left.hidden=true;right.hidden=true;
     left.setAttribute('aria-label','키움 공식 업종 등락률 상위 3개');right.setAttribute('aria-label','키움 공식 업종 등락률 하위 3개');
-    const topics=node('section','industry-news-topics');topics.hidden=true;topics.setAttribute('aria-label','최근 24시간 뉴스 순위');
-    const question=node('h2','industry-news-topic-question');question.dataset.industryNewsQuestion='true';
-    const words=node('div','industry-news-topic-words');words.dataset.industryNewsWords='true';topics.append(question,words);
+    const topics=createIndustryNewsTopicPanel();
     target.append(header,strip,panel,left,right,topics);
     if(window.MutationObserver) {
       const observer=new MutationObserver(()=>paintUsMarketStrip(strip));
@@ -599,7 +626,7 @@
       const target=document.querySelector('[data-industry-widget-target]');syncTopicPlacement(target);syncUsMarketStrip(target);
     }
   });
-  window.GaemiGTPIndustryWidget = { mount,
+  window.GaemiGTPIndustryWidget = { mount,renderNewsTopicSnapshot,
     peekRank: selected => selected === 'kr' ? cached : usRankData,
     rankPolling: selected => selected === 'kr' ? !!timer && market==='kr' : usRankTimer!==null && !!usRankTarget?.isConnected
   };
