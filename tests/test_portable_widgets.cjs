@@ -3347,9 +3347,9 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  mode.value='article';mode.dispatchEvent(new w.Event('change'));assert.equal(playButton.disabled,false);assert.equal(aiCalls,1);
  mode.value='gaemirong';mode.dispatchEvent(new w.Event('change'));assert.match(ai.value,/야그들아/);assert.equal(aiCalls,1);
  mode.value='article';mode.dispatchEvent(new w.Event('change'));
- const stationary=sample('전자 PCB'),staticHeading=sample('테마');
+ const stationary=sample('전자'),staticHeading=sample('테마');
  await new Promise(r=>setTimeout(r,70));
- assert.notEqual(sample('전자 PCB').y,stationary.y,'visible idle preview animates even without local TTS');
+ assert.notEqual(sample('전자').y,stationary.y,'visible idle preview animates even without local TTS');
  assert.equal(sample('테마').y,staticHeading.y,'idle animation leaves headings fixed');
  dom.window.close();
 });
