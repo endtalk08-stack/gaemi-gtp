@@ -1078,6 +1078,7 @@
     node.querySelector('[data-gnw-onair-subject]').textContent = meta.subject || meta.main;
     node.querySelector('[data-gnw-onair-main]').textContent = meta.subject ? meta.main : '';
     node.querySelector('[data-gnw-onair-sub]').textContent = meta.sub;
+    node.dataset.mainCategory = meta.main;
     node.dataset.direction = meta.direction;
     node.hidden = false;
   }
