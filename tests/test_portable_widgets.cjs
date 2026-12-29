@@ -3319,7 +3319,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(sample('종목').fill,'#25262a');assert.equal(sample('왜 올랐을까?').fill,'#b94250');assert.equal(sample('현우산업').fill,'#b94250');
  assert.equal(sample('공급망 진입 기대감').fill,'#35373a');
  tone.value='dark';tone.dispatchEvent(new w.Event('change'));
- assert.equal(sample('종목').fill,'#ffffff','dark portrait stock category is white');assert.equal(sample('왜 올랐을까?').fill,'#f0818a');assert.equal(sample('현우산업').fill,'#ffffff','dark portrait title is pure white');assert.equal(sample('공급망 진입 기대감').fill,'#d9d9d9','dark portrait caption is light gray');
+ assert.equal(sample('종목').fill,'#ffffff','dark portrait stock category is white');assert.equal(sample('왜 올랐을까?').fill,'#f0818a');assert.equal(sample('현우산업').fill,'#ffffff','dark portrait title is pure white');assert.equal(sample('공급망 진입 기대감').fill,'#909090','dark portrait caption returns to original gray');
  let controlRequests=[];
  w.fetch=async url=>{controlRequests.push(url);return {ok:true,json:async()=>({ok:true,rank_as_of:'2026-12-29T15:30:00+09:00',items:Array.from({length:20},(_,i)=>({rank:i+1,name:'실제순위'+(i+1),change_pct:i+1}))})};};
  const geo={width:880,height:1000,header:{x:0,y:0,width:880,height:48},body:{x:0,y:48,width:880,height:952},controls:{market:{x:720,y:0,width:40,height:48},fold:{x:760,y:0,width:40,height:48},close:{x:800,y:0,width:40,height:48}},nodes:[]};
