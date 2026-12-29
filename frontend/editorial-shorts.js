@@ -58,8 +58,16 @@ function renderCanvas(canvas,model,mouth,float=0){
  }
  function tags(values,heading,x,y,w,h,fill){
   if(!values?.length)return;
-  block(heading,x,y,w,h*.15,portrait?35:29,colors.muted,600);
-  block(values.join(' · '),x,y+h*.15,w,h*.85,portrait?58:57,fill);
+  const caption=values.join(' · '),headingPx=(portrait?36:42)*scale,gap=12*scale;
+  let px=(portrait?72:76)*scale,lines=[];
+  while(px>14*scale){font(px,800);lines=wrap(caption,w);if(headingPx*1.2+gap+lines.length*px*1.23<=h)break;px-=2*scale;}
+  font(px,800);lines=wrap(caption,w);
+  const lineHeight=px*1.23,total=headingPx*1.2+gap+lines.length*lineHeight;
+  const top=y+Math.max(0,(h-total)/2);
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  font(headingPx,650);ctx.fillStyle=colors.muted;ctx.fillText(heading,x,top+headingPx/2,w);
+  font(px,850);ctx.fillStyle=fill;
+  lines.forEach((line,i)=>ctx.fillText(line,x,top+headingPx*1.2+gap+(i+.5)*lineHeight,w));
  }
  function mascot(x,y,w,h){
   const img=model.images?.[mouth]||model.images?.closed;
@@ -82,7 +90,7 @@ function renderCanvas(canvas,model,mouth,float=0){
   block(model.subject||'개미 FM',W/2,H*.095,W*.80,H*.13,112,subjectColor,900);
   block([model.main,model.sub].filter(Boolean).join('  ·  '),W/2,H*.225,W*.83,H*.08,54,movement);
   if(model.rate)block(model.rate,W/2,H*.315,W*.58,H*.06,61,movement);
-  mascot(W*.36,H*.37,W*.28,H*.34);
+  mascot(W*.345,H*.34,W*.31,H*.39);
   tags(model.sectors,'섹터',W*.20,H*.40,W*.31,H*.25,colors.sector);
   tags(model.themes,'테마',W*.80,H*.40,W*.31,H*.25,colors.theme);
   block(model.keyword,W/2,H*.77,W*.86,H*.14,77,colors.text,850);
