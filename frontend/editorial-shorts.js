@@ -191,14 +191,6 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
  function tags(values,heading,x,y,w,h,fill,align='center',size=86,headingSize=43){
   if(!values?.length)return;
   const headingPx=headingSize*scale,gap=(portrait?32:5)*scale;
-  let px=size*scale,lines=[];
-  // Portrait: keep the existing fixed row height and gap. Fit each whole
-  // label into its side column with the title size as the maximum.
-  const fit=()=>portrait?values.map((value,index)=>({line:String(value),index})):values.flatMap((value,index)=>wrap(value,w).map(line=>({line,index})));
-  while(!portrait&&px>14*scale){font(px,800);lines=fit();if(headingPx*1.15+gap+lines.length*px*1.12<=h)break;px-=2*scale;}
-  font(px,800);lines=fit();
-  const lineHeight=px*1.12,rowStep=lineHeight+(portrait?16*scale:0),total=headingPx*1.15+gap+lines.length*lineHeight;
-  const top=align==='center'?y+Math.max(0,(h-total)/2):y;
   // Match gnwOnAirTagFloat in the existing PC broadcast: 6.4 seconds,
   // ease-in-out, from (-4, 3) to (4, -5) and back. No larger/faster bobbing.
   function tagShift(delay){
@@ -219,30 +211,70 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    return {x:(-4+8*eased)*scale*amplitude,y:(3-8*eased)*scale*amplitude};
   }
   const sideDelay=heading==='테마'?1600:0;
-  ctx.textAlign=align;ctx.textBaseline='middle';
-  font(headingPx,800);ctx.fillStyle=fill;ctx.fillText(heading,x,top+headingPx/2,w);
-  font(px,800);
-  // Keep all wrapped lines of each individual tag moving together.
-  const clipSide=portrait&&typeof ctx.clip==='function';
-  if(clipSide){
-   ctx.save();ctx.beginPath();ctx.rect(align==='right'?x-w:x,y,w,h);ctx.clip();
+  ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillStyle=fill;
+  if(portrait){
+   // Measure each name independently. Split compound names at a semantic break
+   // before shrinking them; both lines of a name share the same float phase.
+   const motionInset=8*scale,available=Math.max(1,w-motionInset*2),rowGap=16*scale;
+   const anchor=x+(align==='right'?-motionInset:motionInset);
+   function splitName(value){
+    const label=String(value).trim(),chars=Array.from(label);
+    if(chars.length<4||!/[가-힣]/.test(label))return [label];
+    const semantic={'양자컴퓨팅':['양자','컴퓨팅'],'방위산업':['방위','산업'],'데이터센터':['데이터','센터'],'바이오시밀러':['바이오','시밀러'],'비만치료제':['비만','치료제'],'신재생에너지':['신재생','에너지'],'전력설비':['전력','설비'],'사이버보안':['사이버','보안'],'우주항공':['우주','항공'],'소프트웨어':['소프트','웨어']};
+    if(semantic[label])return semantic[label];
+    const breaks=Array.from(label.matchAll(/[·ㆍ/\s]+/g)).map(m=>[label.slice(0,m.index).trim(),label.slice(m.index+m[0].length).trim()]).filter(a=>a.every(Boolean));
+    if(breaks.length){font(size*scale,800);return breaks.sort((a,b)=>Math.max(...a.map(t=>ctx.measureText(t).width))-Math.max(...b.map(t=>ctx.measureText(t).width)))[0];}
+    if(/^[가-힣]+$/.test(label)){const mid=Math.floor(chars.length/2);return [chars.slice(0,mid).join(''),chars.slice(mid).join('')];}
+    return [label];
+   }
+   const measureGroup=lines=>lines.map(line=>{
+    font(size*scale,800);const width=ctx.measureText(line).width;
+    return {line,px:Math.min(size*scale,size*scale*available/Math.max(1,width))};
+   });
+   let groups=values.map(value=>measureGroup(splitName(value)));
+   const visibleHeading=Math.min(headingPx,headingPx*available/Math.max(1,(()=>{font(headingPx,800);return ctx.measureText(heading).width;})()));
+   font(visibleHeading,800);ctx.fillText(heading,x,y+visibleHeading/2,w);
+   const nameTop=y+visibleHeading*1.15+gap;
+   const heightOf=rows=>rows.flat().reduce((sum,entry)=>sum+entry.px*1.12,0);
+   const room=Math.max(1,y+h-nameTop-rowGap*(groups.length-1)-12*scale);
+   // Dense lists retain every name. Use compact one-line names if splitting
+   // makes all names too small; reintroduce splits only when room permits.
+   if(groups.length>=3&&heightOf(groups)>room/.65){
+    const expanded=groups;groups=values.map(value=>measureGroup([String(value).trim()]));
+    for(let i=0;i<groups.length;i++){
+     if(expanded[i].length<2)continue;
+     const proposal=groups.map((group,j)=>j===i?expanded[j]:group);
+     if(heightOf(proposal)<=room)groups=proposal;
+    }
+   }
+   const ratio=Math.min(1,room/Math.max(1,heightOf(groups)));
+   const clipSide=typeof ctx.clip==='function';
+   if(clipSide){ctx.save();ctx.beginPath();ctx.rect(align==='right'?x-w:x,y,w,h);ctx.clip();}
+   let cursor=nameTop;
+   groups.forEach((group,index)=>{
+    const shift=tagShift(index%2===0?3200:sideDelay);
+    group.forEach(({line,px})=>{
+     const fitted=px*ratio,lineHeight=fitted*1.12;
+     font(fitted,800);ctx.fillText(line,anchor+shift.x,cursor+lineHeight/2+shift.y,available);
+     cursor+=lineHeight;
+    });
+    cursor+=rowGap;
+   });
+   if(clipSide)ctx.restore();
+   return;
   }
+  let px=size*scale,lines=[];
+  const fit=()=>values.flatMap((value,index)=>wrap(value,w).map(line=>({line,index})));
+  while(px>14*scale){font(px,800);lines=fit();if(headingPx*1.15+gap+lines.length*px*1.12<=h)break;px-=2*scale;}
+  font(px,800);lines=fit();
+  const lineHeight=px*1.12,rowStep=lineHeight,total=headingPx*1.15+gap+lines.length*lineHeight;
+  const top=align==='center'?y+Math.max(0,(h-total)/2):y;
+  font(headingPx,800);ctx.fillText(heading,x,top+headingPx/2,w);
+  font(px,800);
   lines.forEach(({line,index},i)=>{
    const shift=tagShift(index%2===0?3200:sideDelay);
-   const yy=top+headingPx*1.15+gap+i*rowStep+.5*lineHeight+shift.y;
-   if(portrait){
-    // Reserve the full horizontal floating range; even the longest name
-    // remains on one line at every phase without moving other rows.
-    const motionInset=8*scale,available=Math.max(1,w-motionInset*2);
-    font(px,800);
-    const width=ctx.measureText(line).width;
-    const fitted=width>available?px*available/width:px;
-    font(fitted,800);
-    const anchor=x+(align==='right'?-motionInset:motionInset);
-    ctx.fillText(line,anchor+shift.x,yy,available);
-   }else ctx.fillText(line,x+shift.x,yy,w);
+   ctx.fillText(line,x+shift.x,top+headingPx*1.15+gap+i*rowStep+.5*lineHeight+shift.y,w);
   });
-  if(clipSide)ctx.restore();
  }
  function mascot(x,y,w,h){
   const img=model.images?.[mouth]||model.images?.closed;
@@ -318,8 +350,8 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   const mascotHeight=H*.30,mascotY=H*.44-140*scale;
   const origin=mascotY/H-.145;
   // Match PC text heights as closely as the portrait width permits.
-  // Keep the approved 200px title and the existing side taxonomy size.
-  const subjectSize=80,categorySize=100,titleMaxPx=200*scale;
+  // Keep the approved 200px title and use the same ceiling for side names.
+  const subjectSize=200,categorySize=100,titleMaxPx=200*scale;
   const mascotWidth=Math.min(W*.42,mascotHeight*470/1080);
   const mascotClearance=28*scale;
   const gap=mascotWidth/2+mascotClearance;
@@ -344,10 +376,10 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   // PC reference: the sector heading ends underneath the main category,
   // and the theme heading ends underneath the last question character.
   // Keep a clear mascot gap for short or absent categories.
-  const headingSize=40;
+  const headingSize=96;
   // A wider classification must not squeeze either taxonomy column.
   const sectorX=W/2-gap,themeX=W/2+gap;
-  const tagY=mascotY+16*scale-headingSize*scale/2;
+  const tagY=mascotY-4*scale;
   const tagHeight=captionY-tagY; // all five spaced lines fit above the fixed caption
   tags(model.sectors,'섹터',sectorX,tagY,sectorX,tagHeight,colors.sector,'right',subjectSize,headingSize);
   tags(model.themes,'테마',themeX,tagY,W-themeX,tagHeight,colors.theme,'left',subjectSize,headingSize);
