@@ -1087,6 +1087,7 @@
       if (/^[\s,，·:：]/.test(remainder)) keyword = remainder.replace(/^[\s,，·:：]+/, '');
     }
     node.querySelector('[data-gnw-onair-head-keyword]').textContent = keyword;
+    node.style.setProperty('--gnw-keyword-units', String(Math.max(3,Array.from(keyword).reduce((sum,ch)=>sum+(/[A-Za-z0-9]/.test(ch)?.65:/[·\s-]/.test(ch)?.45:1),0))));
     node.dataset.direction = meta.direction;
     node.hidden = false;
   }
