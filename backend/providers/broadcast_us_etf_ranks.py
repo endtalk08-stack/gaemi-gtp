@@ -1171,21 +1171,47 @@ def us_phase(now):
     mode,day,_=_header_calendar(now)
     return mode,(now.astimezone(_NY).date() if mode=="live" else day).isoformat()
 
+def _fresh_live_prices(live):
+    recent={}
+    now_ms=int(time.time()*1000)
+    for x in live or []:
+        s=x.get("symbol");p=number(x.get("price"));stamp=x.get("received_at_ms")
+        if s not in US_ETFS or not p or p<=0 or not isinstance(stamp,int) or not 0<=now_ms-stamp<=180000:continue
+        if x.get("market_session") in ("after_hours_close","session_baseline"):continue
+        if x.get("stale") is True and x.get("source")!="kiwoom:rest":continue
+        recent[s]=p
+    return recent
+
+def _fill_missing_live_etfs(header,live,creds,request=read):
+    # A missing subscription / proxy tick must not freeze all 22 ranks.
+    # Reuse existing ticks; query only missing ETFs with the verified KIS
+    # listing identity and prior regular close. Never fall back to old rates.
+    from backend.kis_broadcast_sector_etfs import CLOSE_ETFS
+    current=_fresh_live_prices(live)
+    prior={x["symbol"]:x for x in header.get("items",[]) if x.get("session_date")==header.get("session_date")}
+    result=list(live)
+    for s in sorted(set(US_ETFS)-set(current)):
+        ex=CLOSE_ETFS[s];base=number(prior.get(s,{}).get("price"))
+        if not base or base<=0:continue
+        try:
+            d=request("/uapi/overseas-price/v1/quotations/price","HHDFS00000300",
+                {"AUTH":"","EXCD":ex,"SYMB":s},creds)
+            x=d.get("output") or {}
+            last,reported_base=number(x.get("last")),number(x.get("base"))
+            if x.get("rsym")!="D"+ex+s or not last or last<=0 or not reported_base or abs(reported_base/base-1)>.001:continue
+            result.append({"symbol":s,"price":last,"received_at_ms":int(time.time()*1000),
+                           "source":"kis:regular-etf-quote","stale":False})
+        except (OSError,RuntimeError,ValueError,TypeError):continue
+    return result
+
 def _rows(header,mode,day,live=None):
     close_date=header.get("session_date")
     close={r["symbol"]:r for r in header.get("items",[]) if r.get("symbol") in US_ETFS and r.get("session_date")==close_date}
-    if set(close)!=set(US_ETFS):raise ValueError("us_etf_close_incomplete")
+    if set(close)!=set(US_ETFS):raise ValueError("us_etf_close_incomplete:"+",".join(sorted(set(US_ETFS)-set(close))))
     if mode=="close" and close_date!=day:raise ValueError("us_etf_close_date_mismatch")
-    recent={}
-    if mode=="live":
-        now_ms=int(time.time()*1000)
-        for x in live or []:
-            s=x.get("symbol");p=number(x.get("price"));stamp=x.get("received_at_ms")
-            if s not in US_ETFS or not p or p<=0 or not isinstance(stamp,int) or not 0<=now_ms-stamp<=180000:continue
-            if x.get("market_session")=="after_hours_close":continue
-            if x.get("stale") is True and x.get("source")!="kiwoom:rest":continue
-            recent[s]=p
-        if set(recent)!=set(US_ETFS):raise ValueError("us_etf_live_incomplete")
+    recent=_fresh_live_prices(live) if mode=="live" else {}
+    if mode=="live" and set(recent)!=set(US_ETFS):
+        raise ValueError("us_etf_live_incomplete:"+",".join(sorted(set(US_ETFS)-set(recent))))
     result=[]
     for s,label in US_ETFS.items():
         r=close[s];p=number(r.get("price"));rate=number(r.get("change_pct"))
@@ -1240,7 +1266,7 @@ def rank_us(header,live,mode,day,quote):
                 try:memo[symbol]=quote(stock)
                 except Exception:memo[symbol]=None
             if memo[symbol] is not None:results.append(memo[symbol])
-        if len(results)<3:raise ValueError("us_etf_members_incomplete")
+        
         selected=sorted(results,key=lambda x:((-x["change_pct"] if descending else x["change_pct"]),x["symbol"]))[:3]
         return {**row,"rank":i,"stocks":selected,"registered_count":len(candidates),"member_valid_count":len(results)}
     strong=[members(x,i+1,True) for i,x in enumerate(ranks[:3])]
@@ -1257,12 +1283,13 @@ def build_us(now):
         live=_get_us_industry_etf_quotes()+snapshot()
         existing={r["symbol"]:r for r in _industry_snapshot() if r.get("symbol")}
     creds=auth()
+    if mode=="live":live=_fill_missing_live_etfs(header,live,creds)
     strong,weak=rank_us(header,live,mode,day,lambda stock:_read_stock(stock,mode,day,creds,existing=existing,reference_day=header.get("session_date")))
     partial=any(x["member_valid_count"]!=x["registered_count"] for x in strong+weak)
     return {"ok":True,"market":"us","source":US_SOURCE,"mode":mode,"session_date":day,
-        "as_of":now.isoformat(),"fetched_at":now.isoformat(),"stale":partial,
+        "as_of":now.isoformat(),"fetched_at":now.isoformat(),"stale":False,
         "sector_count":len(US_ETFS),"valid_count":len(US_ETFS),"registry_as_of":REGISTERED_ON,
-        "items":strong,"weak_items":weak,"partial":partial}
+        "items":strong,"weak_items":weak,"partial":False,"members_partial":partial}
 
 def us_snapshot():
     # Only while the board is open; at most 6 selected funds * 10 registered
