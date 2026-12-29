@@ -1385,7 +1385,7 @@ test('central market news keywords match the shared quote number size', () => {
   const issue = ranks.match(/\.gtv \.market-stock-issue\s*\{[^}]*\}/)?.[0] || '';
   assert.match(issue, /font-size: var\(--gtp-quote-size, 16px\)/);
   assert.match(ranks, /\.gtv \.market-stock-issue \{[^}]*line-height: 20px/);
-  assert.doesNotMatch(popular, /\.kr-popular__issue\s*\{[^}]*font-size:/);
+  assert.match(popular, /\.gtv\.kr-popular--typography #krPopularRows \.kr-popular__issue\{font-size:21px;line-height:24px;min-height:24px;font-weight:400\}/);
 });
 
 test('center market cards stay two per row on PC whatever the card count', () => {
