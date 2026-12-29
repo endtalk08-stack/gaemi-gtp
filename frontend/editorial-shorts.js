@@ -1,20 +1,106 @@
 (() => {
 'use strict';
-const SIZES = {'1080':1920,'720':1280};
+const SIZES = {'1080':1920,'720':1280,'1920':1080,'1280':720};
 let mounted=null, selected=null, play=null;
+const FORMATS=['video/mp4;codecs=avc1.420034,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm'];
+function createRecording(canvas){
+ const mime=typeof MediaRecorder==='function'&&FORMATS.find(f=>MediaRecorder.isTypeSupported(f)), AudioCtor=window.AudioContext||window.webkitAudioContext;
+ if(!mime||!AudioCtor||typeof canvas.captureStream!=='function')throw Error('record_unsupported');
+ const context=new AudioCtor(),resumed=context.resume();resumed.catch(()=>{});
+ let recorder=null,stream=null,closed=false,started=false,chunks=[],resolveResult,rejectResult;
+ const result=new Promise((resolve,reject)=>{resolveResult=resolve;rejectResult=reject;});result.catch(()=>{});
+ function cleanup(){if(closed)return;closed=true;stream?.getTracks().forEach(t=>t.stop());context.close().catch(()=>{});}
+ async function prepare(audio){
+  await resumed;if(closed)throw Error('record_cancelled');
+  const dest=context.createMediaStreamDestination(),source=context.createMediaElementSource(audio);
+  source.connect(dest);source.connect(context.destination);
+  stream=new MediaStream([...canvas.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]);
+  recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:3500000,audioBitsPerSecond:128000});
+  recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};
+  recorder.onstop=()=>{const type=recorder.mimeType||mime,blob=new Blob(chunks,{type});cleanup();resolveResult(blob.size?{blob,type}:null);};
+  recorder.onerror=e=>{cleanup();rejectResult(e.error||Error('record_failed'));};
+  await new Promise((resolve,reject)=>{
+   const timeout=setTimeout(()=>reject(Error('record_start_timeout')),3000);
+   recorder.addEventListener('start',()=>{started=true;clearTimeout(timeout);resolve();},{once:true});
+   recorder.addEventListener('error',e=>{clearTimeout(timeout);reject(e.error||Error('record_failed'));},{once:true});
+   recorder.start(250);
+  });
+  if(closed)throw Error('record_cancelled');
+ }
+ function finish(save){
+  if(!recorder||recorder.state==='inactive'){cleanup();if(!recorder||!started)resolveResult(null);}
+  else try{recorder.stop();}catch(e){cleanup();rejectResult(e);}
+  return result.then(file=>save?file:null);
+ }
+ return {prepare,finish,mime};
+}
+function renderCanvas(canvas,model,mouth,float=0){
+ const ctx=canvas.getContext('2d');if(!ctx)return;
+ const W=canvas.width,H=canvas.height,portrait=H>W,scale=W/(portrait?1080:1920);
+ const colors={subject:'#f0818a',sector:'#6cc5a0',theme:'#80a9ef',text:'#eeeae4',muted:'#a4a4a4',up:'#c5a65c',down:'#7f9cd6'};
+ const font=(px,weight)=>{ctx.font=weight+' '+px+'px Pretendard, "Noto Sans KR", "Malgun Gothic", sans-serif';};
+ function wrap(value,maxWidth){
+  const words=String(value||'').trim().split(/\s+/).filter(Boolean),lines=[];let line='';
+  for(const word of words){
+   const candidate=line?line+' '+word:word;
+   if(ctx.measureText(candidate).width<=maxWidth){line=candidate;continue;}
+   if(line){lines.push(line);line='';}
+   if(ctx.measureText(word).width<=maxWidth){line=word;continue;}
+   for(const ch of Array.from(word)){if(line&&ctx.measureText(line+ch).width>maxWidth){lines.push(line);line='';}line+=ch;}
+  }
+  if(line)lines.push(line);return lines;
+ }
+ function block(value,x,y,w,h,size,fill,weight=800){
+  if(!value)return;let px=size*scale,lines=[];
+  while(px>12*scale){font(px,weight);lines=wrap(value,w);if(lines.length*px*1.24<=h)break;px-=2*scale;}
+  font(px,weight);lines=wrap(value,w);ctx.fillStyle=fill;ctx.textAlign='center';ctx.textBaseline='middle';
+  const step=px*1.24,start=y+(h-(lines.length-1)*step)/2;lines.forEach((line,i)=>ctx.fillText(line,x,start+i*step,w));
+ }
+ function tags(values,heading,x,y,w,h,fill){
+  if(!values?.length)return;
+  block(heading,x,y,w,h*.15,portrait?35:29,colors.muted,600);
+  block(values.join(' · '),x,y+h*.15,w,h*.85,portrait?58:57,fill);
+ }
+ function mascot(x,y,w,h){
+  const img=model.images?.[mouth]||model.images?.closed;
+  if(!img?.complete||!img.naturalWidth)return;
+  const ratio=Math.min(w/img.naturalWidth,h/img.naturalHeight),iw=img.naturalWidth*ratio,ih=img.naturalHeight*ratio;
+  ctx.drawImage(img,x+(w-iw)/2,y+(h-ih)/2+float*scale,iw,ih);
+ }
+ ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+ const movement=colors[model.direction]||colors.muted;
+ const subjectColor=model.main==='업종'?colors.sector:model.main==='테마'?colors.theme:['종목','시장'].includes(model.main)?colors.subject:colors.text;
+ if(portrait){
+  block(model.subject||'개미 FM',W/2,H*.105,W*.86,H*.14,124,subjectColor,900);
+  block([model.main,model.sub].filter(Boolean).join('  ·  '),W/2,H*.25,W*.87,H*.065,56,movement);
+  if(model.rate)block(model.rate,W/2,H*.32,W*.84,H*.065,72,movement);
+  mascot(W*.27,H*.39,W*.46,H*.32);
+  tags(model.sectors,'섹터',W*.16,H*.40,W*.29,H*.29,colors.sector);
+  tags(model.themes,'테마',W*.84,H*.40,W*.29,H*.29,colors.theme);
+  block(model.keyword,W/2,H*.75,W*.86,H*.14,83,colors.text,850);
+ }else{
+  block(model.subject||'개미 FM',W/2,H*.095,W*.80,H*.13,112,subjectColor,900);
+  block([model.main,model.sub].filter(Boolean).join('  ·  '),W/2,H*.225,W*.83,H*.08,54,movement);
+  if(model.rate)block(model.rate,W/2,H*.315,W*.58,H*.06,61,movement);
+  mascot(W*.36,H*.37,W*.28,H*.34);
+  tags(model.sectors,'섹터',W*.20,H*.40,W*.31,H*.25,colors.sector);
+  tags(model.themes,'테마',W*.80,H*.40,W*.31,H*.25,colors.theme);
+  block(model.keyword,W/2,H*.77,W*.86,H*.14,77,colors.text,850);
+ }
+}
 function mount(host){
  if (!host || mounted) return;
  const card=host.closest('[data-central-widget-id]');
  const head=document.createElement('div');
  head.className='gsc-head gnw-head esh-head';
- head.innerHTML='<span class="gsc-head__title" data-widget-drag-handle="editorial-shorts" title="끌어서 이동">쇼츠</span><button type="button" class="esh-action esh-play" data-esh-play disabled>▶ 재생</button><button type="button" class="esh-action" data-esh-full>캡처 화면</button><button type="button" class="gsc-head__button" aria-expanded="true" aria-controls="editorialShortsBody" aria-label="쇼츠 접기" title="쇼츠 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>';
+ head.innerHTML='<span class="gsc-head__title" data-widget-drag-handle="editorial-shorts" title="끌어서 이동">영상 녹화</span><button type="button" class="esh-action esh-play" data-esh-play disabled>▶ 재생</button><button type="button" class="esh-action esh-record" data-esh-record disabled>● 녹화</button><button type="button" class="esh-action" data-esh-download hidden>다운로드</button><button type="button" class="esh-action" data-esh-full>캡처 화면</button><button type="button" class="gsc-head__button" aria-expanded="true" aria-controls="editorialShortsBody" aria-label="쇼츠 접기" title="쇼츠 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>';
  card.querySelector(':scope > .central-widget-card__top')?.remove();
  host.before(head);
  host.id='editorialShortsBody';
  host.className='esh-body';
  host.innerHTML=`
    <div class="esh-controls">
-     <label>영상 사이즈<select data-esh-size><option value="1080">1080 × 1920 · 9:16</option><option value="720">720 × 1280 · 9:16</option></select></label>
+     <label>영상 사이즈<select data-esh-size><option value="1080">세로 · 1080 × 1920</option><option value="1920">가로 · 1920 × 1080</option><option value="720">세로 · 720 × 1280</option><option value="1280">가로 · 1280 × 720</option></select></label>
      <label>등락률·문구<input data-esh-rate type="text" placeholder="예: 12% 급등"></label>
      <label>직접 쓴 멘트<textarea data-esh-script maxlength="1200" rows="5"></textarea></label>
    </div>
@@ -22,6 +108,7 @@ function mount(host){
      <p class="esh-status" role="status" data-esh-status></p>
      <div class="esh-capture" data-esh-capture>
        <div class="esh-frame" data-esh-frame>
+         <canvas class="esh-video-canvas" data-esh-canvas aria-label="녹화 영상 미리보기"></canvas>
          <div class="esh-art" data-esh-art data-direction="flat" aria-label="쇼츠 세로 영상 프레임">
            <div class="esh-brand"><i></i> 개미 FM <span>·</span> 시장이 움직이는 순간</div>
            <div class="esh-info">
@@ -43,12 +130,21 @@ function mount(host){
    </div>`;
  const get=id=>host.querySelector('[data-esh-'+id+']');
  const button=head.querySelector('[data-esh-play]'), status=get('status'), art=get('art'), frame=get('frame'), capture=get('capture');
- const character=get('character'),size=get('size'),rate=get('rate'),script=get('script');
+ const character=get('character'),size=get('size'),rate=get('rate'),script=get('script'),canvas=get('canvas');
+ const recordButton=head.querySelector('[data-esh-record]'),downloadButton=head.querySelector('[data-esh-download]');
+ let recording=null,finalizing=false,downloadUrl='',downloadName='',phase='idle',mouth='closed',frameRequest=0,model={};
+ const images=Object.fromEntries([...character.querySelectorAll('img')].map(img=>[img.dataset.mouth,img]));
+ const contextAvailable=(()=>{try{return Boolean(canvas.getContext('2d'));}catch(_){return false;}})();
+ if(contextAvailable)frame.classList.add('esh-canvas-active');
+ function draw(){if(contextAvailable)renderCanvas(canvas,{...model,images},mouth,phase==='speaking'?Math.sin(Date.now()/500)*6:0);}
+ function animate(){if(!frameRequest)frameRequest=requestAnimationFrame(function tick(){frameRequest=0;draw();if(phase==='speaking')animate();});}
+ for(const img of Object.values(images))img.addEventListener('load',draw);
+ document.fonts?.ready?.then(draw).catch(()=>{});
  const directText=()=>script.value.trim();
  const fold=head.querySelector('[aria-controls="editorialShortsBody"]');
  function open(value){
    host.hidden=!value;
-   head.querySelectorAll('.esh-action').forEach(control=>{control.hidden=!value;});
+   head.querySelectorAll('.esh-action').forEach(control=>{control.hidden=!value||(control===downloadButton&&!downloadUrl);});
    fold.setAttribute('aria-expanded',String(value));
    fold.setAttribute('aria-label','쇼츠 '+(value?'접기':'펼치기'));
    fold.title=fold.getAttribute('aria-label');
@@ -61,6 +157,9 @@ function mount(host){
    art.style.setProperty('--esh-w',w+'px');art.style.setProperty('--esh-h',h+'px');
    if(frame.clientWidth)art.style.setProperty('--esh-scale',String(frame.clientWidth/w));
    art.dataset.captureWidth=String(w);art.dataset.captureHeight=String(h);
+   frame.dataset.orientation=h>w?'portrait':'landscape';
+   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+   draw();
  }
  new ResizeObserver(scale).observe(frame);
  size.onchange=scale;rate.oninput=paint;
@@ -87,33 +186,75 @@ function mount(host){
      const chip=document.createElement('span');chip.textContent=tag;tags.append(chip);seen.add(tag);
      if(seen.size>=5)break;
    }
-   button.disabled=!selected&&!directText();
+   model={subject:current?.subject||'개미 FM',main:current?.main||'',sub:current?.sub||'',direction:current?.direction||art.dataset.direction,keyword:current?.keyword||'',sectors:current?.sectors||[],themes:current?.themes||[],rate:wording};
+   button.disabled=Boolean(recording)||finalizing||(!selected&&!directText());
+   recordButton.disabled=!contextAvailable||finalizing||(!selected&&!directText())||Boolean(play&&!recording);
+   draw();
  }
- function setPhase(state,mouth){
-   if(state==='mouth') { character.dataset.mouth=mouth;return; }
+ function setPhase(state,nextMouth){
+   if(state==='mouth') { mouth=nextMouth;character.dataset.mouth=mouth;draw();return; }
+   phase=state;
    const active=state==='loading'||state==='speaking';
    character.hidden=state!=='speaking';
-   script.disabled=active;
-   if(!active){play=null;character.dataset.mouth='closed';}
+   script.disabled=size.disabled=rate.disabled=active;
+   if(!active){play=null;mouth='closed';character.dataset.mouth=mouth;if(frameRequest)cancelAnimationFrame(frameRequest);frameRequest=0;}
    button.textContent=active?'■ 정지':'▶ 재생';
    button.setAttribute('aria-pressed',String(active));
-   status.textContent={failed:'음성 연결 실패. PC 음성 프로그램을 확인해 주세요.',busy:'뉴스 낭독을 먼저 멈춰 주세요.'}[state]||'';
+   status.textContent={loading:recording?'음성 준비 중 · 준비되면 자동 녹화 시작':'음성 준비 중',speaking:recording?'녹화 중 · 이 탭 유지 · 끝나면 자동 저장':'',failed:'음성 또는 녹화 연결 실패. PC 음성 프로그램과 브라우저를 확인해 주세요.',busy:'뉴스 낭독을 먼저 멈춰 주세요.'}[state]||'';
+   if(recording&&!active){
+     const session=recording;recording=null;finalizing=true;script.disabled=size.disabled=rate.disabled=true;recordButton.textContent='● 녹화';
+     const save=state==='finished'||state==='stopped';
+     if(save)status.textContent='영상 저장 중…';
+     session.finish(save).then(file=>{
+      if(!file){if(save)status.textContent='녹화를 시작하기 전에 취소되었어요.';return;}
+      if(downloadUrl)URL.revokeObjectURL(downloadUrl);
+      downloadUrl=URL.createObjectURL(file.blob);
+      downloadName=session.filename+(file.type.includes('mp4')?'.mp4':'.webm');
+      downloadButton.hidden=host.hidden;status.textContent='영상 준비 완료 · '+downloadName;
+      downloadButton.click();
+     }).catch(()=>{status.textContent='녹화 파일 저장 실패. 다시 시도해 주세요.';}).finally(()=>{finalizing=false;script.disabled=size.disabled=rate.disabled=false;paint();});
+   }
+   recordButton.textContent=recording?'■ 녹화 중지':'● 녹화';
+   paint();
+   if(state==='speaking')animate();
  }
  function stop(){play?.stop();}
  button.onclick=()=>{
    if(play){stop();return;}
+   if(recording||finalizing)return;
    const text=directText();
    if(!selected&&!text)return;
    const next=window.GaemiGTPNewsWidget?.playEditorialShort?.(selected?.article,setPhase,{directText:text});
-   if(next){play=next;}else if(!window.GaemiGTPNewsWidget?.playEditorialShort)setPhase('failed');
+   if(next){play=next;paint();}else if(!window.GaemiGTPNewsWidget?.playEditorialShort)setPhase('failed');
+ };
+ downloadButton.onclick=()=>{
+   if(!downloadUrl)return;
+   const link=document.createElement('a');link.href=downloadUrl;link.download=downloadName;document.body.append(link);link.click();link.remove();
+ };
+ recordButton.onclick=()=>{
+   if(recording){stop();return;}
+   if(play||finalizing||(!selected&&!directText()))return;
+   try{
+    const session=createRecording(canvas);
+    session.filename=(model.subject||'개미FM').replace(/[\\/:*?"<>|]/g,'_')+'_'+canvas.width+'x'+canvas.height+'_'+new Date().toISOString().slice(0,10);
+    recording=session;
+    recordButton.textContent='■ 녹화 중지';paint();
+    const next=window.GaemiGTPNewsWidget?.playEditorialShort?.(selected?.article,setPhase,{directText:directText(),prepareAudio:async audio=>{
+      await Promise.all(Object.values(images).map(img=>img.decode?img.decode():Promise.resolve()));
+      if(recording!==session)throw Error('record_cancelled');
+      draw();await session.prepare(audio);
+    }});
+    if(next)play=next;else if(recording===session)setPhase('failed');
+   }catch(error){if(recording){recording.finish(false).catch(()=>{});recording=null;}recordButton.textContent='● 녹화';status.textContent='이 브라우저에서 녹화를 지원하지 않아요. Chrome에서 다시 시도해 주세요.';paint();}
  };
  head.querySelector('[data-esh-full]').onclick=async()=>{
    if(document.fullscreenElement===capture){await document.exitFullscreen();return;}
    try{if(!capture.requestFullscreen)throw Error();await capture.requestFullscreen();}
-   catch(_){status.textContent='전체화면을 열 수 없어요. 세로판만 캡처해 주세요.';}
+   catch(_){status.textContent='전체화면을 열 수 없어요. 관리자 미리보기에서 녹화해 주세요.';}
  };
  capture.addEventListener('fullscreenchange',()=>requestAnimationFrame(scale));
  capture.addEventListener('click',()=>{if(document.fullscreenElement===capture&&!button.disabled)button.click();});
+ window.addEventListener('pagehide',()=>{recording?.finish(false).catch(()=>{});if(downloadUrl)URL.revokeObjectURL(downloadUrl);},{once:true});
  mounted={open,stop,paint,card,status,scale,hasScript:()=>Boolean(directText())};
  paint();scale();
 }
