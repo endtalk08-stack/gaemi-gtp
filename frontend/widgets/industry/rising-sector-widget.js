@@ -46,25 +46,29 @@
     return ticker==='GOOG'?'GOOGL':ticker;
   };
   const stockName=value=>String(value||'').normalize('NFKC').replace(/\s+/g,'').trim().toUpperCase();
-  function indexStockNews(rows){
-    newsByTicker=new Map();newsByName=new Map();
+  function buildStockNewsIndex(rows){
+    const tickerIndex=new Map(),nameIndex=new Map();
     const now=Date.now(),remember=(map,key,entry)=>{if(key&&(!map.has(key)||map.get(key).at<entry.at))map.set(key,entry);};
     for(const row of Array.isArray(rows)?rows:[]){
       const at=Date.parse(row?.published_at)||Number(row?.sort_timestamp);
       const keyword=[row?.keyword,row?.ai?.headline_keyword,...(Array.isArray(row?.issues)?row.issues:[])].find(v=>typeof v==='string'&&v.trim());
       if(!keyword||!Number.isFinite(at)||at>now||now-at>=86400000)continue;
       const entry={at,text:keyword.replace(/^#+/,'').trim()};if(!entry.text)continue;
-      for(const ticker of [...(Array.isArray(row.tickers)?row.tickers:[]),row.symbol])remember(newsByTicker,stockTicker(ticker),entry);
-      remember(newsByName,stockName(row.stock_name),entry);
+      for(const ticker of [...(Array.isArray(row.tickers)?row.tickers:[]),row.symbol])remember(tickerIndex,stockTicker(ticker),entry);
+      remember(nameIndex,stockName(row.stock_name),entry);
     }
+    return {tickerIndex,nameIndex};
+  }
+  function indexStockNews(rows){
+    const indexed=buildStockNewsIndex(rows);newsByTicker=indexed.tickerIndex;newsByName=indexed.nameIndex;
     paintStockNews();
   }
-  function paintStockNews(){
-    if(!card?.isConnected)return;
+  function paintStockNews(target=card,tickerIndex=newsByTicker,nameIndex=newsByName){
+    if(!target?.isConnected)return;
     const now=Date.now();
-    card.querySelectorAll('[data-gswr-news]').forEach(node=>{
+    target.querySelectorAll('[data-gswr-news]').forEach(node=>{
       const ticker=node.dataset.gswrNewsSymbol,name=node.dataset.gswrNewsName;
-      const candidates=[newsByTicker.get(stockTicker(ticker)),newsByName.get(stockName(name))].filter(e=>e&&now-e.at<86400000);
+      const candidates=[tickerIndex.get(stockTicker(ticker)),nameIndex.get(stockName(name))].filter(e=>e&&now-e.at<86400000);
       const text=candidates.sort((a,b)=>b.at-a.at)[0]?.text||'';
       if(node.textContent!==text)node.textContent=text;
       node.title=text;node.classList.toggle('is-empty',!text);
@@ -104,6 +108,9 @@
     if(!rows||!rows.length){box.replaceChildren(el('div','gswr-empty',rows?'상승 섹터 없음':'순위 불러오는 중…'));return;}
     index=((index%rows.length)+rows.length)%rows.length;
     const row=rows[index];
+    box.replaceChildren(renderGroup(row,data));paintStockNews();
+  }
+  function renderGroup(row,data){
     const wrap=el('div','gswr-group');
     wrap.title=(data.stale?'마지막 확인 시세 · ':'')+row.name+' '+row.change_pct.toFixed(2)+'% · '+data.as_of;
     const rank=el('div','gswr-rank',String(row.rank));rank.append(el('small','','위'));
@@ -117,7 +124,18 @@
       const issue=el('span','gswr-stock-issue is-empty');issue.dataset.gswrNews='true';issue.dataset.gswrNewsSymbol=stock.symbol||'';issue.dataset.gswrNewsName=stock.name;
       const rate=rateNode(stock.change_pct);label.append(nameGroup,rate,issue);paintRate(rate,stock.change_pct);names.append(label);
     });
-    wrap.append(el('div','gswr-strong','강세 섹터'),rank,el('div','gswr-label','섹터'),sector,names);box.replaceChildren(wrap);paintStockNews();
+    wrap.append(el('div','gswr-strong','강세 섹터'),rank,el('div','gswr-label','섹터'),sector,names);return wrap;
+  }
+  // Snapshot uses exactly the broadcast group renderer, without calling mount() or load().
+  function renderSnapshot(host,data,selected,page=0,newsRows=[]){
+    const rows=parse(data,selected);
+    if(!host?.isConnected||!rows?.length)return false;
+    host.className='central-widget-card central-widget-card--rising-sector';
+    const content=el('div','gswr-content gswr-shared-roll');
+    content.append(renderGroup(rows[((page%rows.length)+rows.length)%rows.length],data));
+    host.replaceChildren(content);
+    const indexed=buildStockNewsIndex(newsRows);paintStockNews(host,indexed.tickerIndex,indexed.nameIndex);
+    return true;
   }
   function adopt(data,selected){
     if(!parse(data,selected))return false;
@@ -197,5 +215,5 @@
     }else rollTimer=setInterval(()=>{if(canRoll()){index++;draw();}},10000);
   }
   document.addEventListener('visibilitychange',syncStockNews);
-  window.GaemiGTPRisingSectorWidget={mount,parse};
+  window.GaemiGTPRisingSectorWidget={mount,parse,renderSnapshot};
 })();
