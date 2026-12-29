@@ -1006,6 +1006,7 @@
 
   // Re-anchor the active broadcast overlay if the owner resizes the recording window.
   if (IS_BROADCAST_PAGE) window.addEventListener?.('resize', () => {
+    fitBroadcastHeadlineKeyword(document.querySelector('[data-gnw-onair-headline]:not([hidden])'));
     const element = document.querySelector('[data-gnw-onair-caption].is-visible');
     const keywordEl = element?.querySelector('[data-gnw-onair-keyword]');
     if (!keywordEl) return;
@@ -1063,6 +1064,15 @@
     }
     return {subject, main, sub, direction: movement === '왜 올랐을까?' ? 'up' : movement === '왜 하락했을까?' ? 'down' : ''};
   }
+  function fitBroadcastHeadlineKeyword(node) {
+    if (!node) return;
+    if (!window.matchMedia?.('(orientation:landscape)').matches) {
+      node.style.removeProperty('--gnw-onair-size');
+      return;
+    }
+    const keyword = node.querySelector('[data-gnw-onair-head-keyword]');
+    if (keyword?.textContent) fitCaptionKeyword(node, keyword);
+  }
   function showBroadcastHeadline(item) {
     if (!IS_BROADCAST_PAGE) return;
     const meta = broadcastHeadlineMetadata(item);
@@ -1090,6 +1100,7 @@
     node.style.setProperty('--gnw-keyword-units', String(Math.max(3,Array.from(keyword).reduce((sum,ch)=>sum+(/[A-Za-z0-9]/.test(ch)?.65:/[·\s-]/.test(ch)?.45:1),0))));
     node.dataset.direction = meta.direction;
     node.hidden = false;
+    fitBroadcastHeadlineKeyword(node);
   }
   function hideBroadcastHeadline() {
     const node = document.querySelector('[data-gnw-onair-headline]');
