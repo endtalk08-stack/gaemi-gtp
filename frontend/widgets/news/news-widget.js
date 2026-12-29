@@ -952,7 +952,7 @@
     const keywordEl = element.querySelector('[data-gnw-onair-keyword]');
     keywordEl.textContent = text;
     const movement = IS_BROADCAST_PAGE && !chatReading ? broadcastMoveBadge(item) : '';
-    element.querySelector('[data-gnw-onair-breaking]').textContent = movement || '속보';
+    element.querySelector('[data-gnw-onair-breaking]').textContent = movement || (IS_BROADCAST_PAGE && !chatReading && isWire(item) ? '외신' : '속보');
     element.classList.toggle('is-movement', Boolean(movement));
     element.classList.toggle('is-breaking', Boolean(breaking));
     element.classList.add('is-visible');
@@ -1075,8 +1075,9 @@
       node.innerHTML = '<div class="gnw-onair-subject" data-gnw-onair-subject></div><div class="gnw-onair-classification"><span data-gnw-onair-main></span><span data-gnw-onair-sub></span></div>';
       document.body.appendChild(node);
     }
-    node.querySelector('[data-gnw-onair-subject]').textContent = meta.subject || meta.main;
-    node.querySelector('[data-gnw-onair-main]').textContent = meta.subject ? meta.main : '';
+    const displayMain = categoryLabel(meta.main);
+    node.querySelector('[data-gnw-onair-subject]').textContent = meta.subject || displayMain;
+    node.querySelector('[data-gnw-onair-main]').textContent = meta.subject ? displayMain : '';
     node.querySelector('[data-gnw-onair-sub]').textContent = meta.sub;
     node.dataset.mainCategory = meta.main;
     node.dataset.direction = meta.direction;
