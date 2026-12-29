@@ -1168,7 +1168,7 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 .central-widget-card--rising-sector {
   height:clamp(440px,calc(100dvh - var(--gswr-top,340px) - 12px),920px);
   min-height:440px;box-sizing:border-box;padding:0;display:flex;flex-direction:column;
-  min-width:0;overflow:hidden;background:transparent;container-type:inline-size;color:var(--gtp-text);
+  width:100%;min-width:0;overflow:hidden;background:transparent;container-type:inline-size;color:var(--gtp-text);
 }
 .gswr-head {flex:0 0 auto;position:relative;overflow:visible;z-index:6}
 .gswr-menu-host {position:relative;flex:0 0 auto}
@@ -1215,17 +1215,17 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
    The shared clock owns text-only roll animations; the panel and its quote requests stay fixed. */
 .gswr-shared-roll .gswr-group,.gswr-shared-roll .gswr-stock,.gswr-shared-roll .gswr-stock:first-child .gswr-stock-name{animation:none}
 .gswr-shared-roll :is(.gswr-stock,.gswr-sector-line){
-  --side-max-font:clamp(22px,10cqw,48px);
-  --side-name-font:clamp(16px,calc((100cqw - 108px) / var(--gswr-stock-units,5)),var(--side-max-font));
-  --side-rate-font:clamp(16px,calc((100cqw - 46px - var(--gswr-stock-units,5)*var(--side-name-font)) / 4.2),var(--side-max-font))
+  --side-max-font:10.8cqw;
+  --side-name-font:clamp(16px,calc((100cqw - var(--rank-reserve,44px)) / (var(--gswr-stock-units,5) + var(--rank-rate-units,4.2))),var(--side-max-font));
+  --side-rate-font:var(--side-name-font)
 }
-.gswr-shared-roll .gswr-stock:first-child{--side-max-font:clamp(26px,11.8cqw,55px)}
-.gswr-shared-roll .gswr-sector-line{--side-max-font:clamp(28px,12cqw,58px);flex-wrap:nowrap}
+.gswr-shared-roll .gswr-stock:first-child{--side-max-font:11.8cqw}
+.gswr-shared-roll .gswr-sector-line{--side-max-font:12.8cqw;--rank-reserve:32px;flex-wrap:nowrap}
 .gswr-shared-roll .gswr-stock{display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:baseline;column-gap:8px;row-gap:1px}
 .gswr-shared-roll .gswr-stock-name-group{justify-content:flex-start}
 .gswr-shared-roll .gswr-stocks{margin-top:clamp(28px,4.5vh,51px)}
 .gswr-shared-roll .gswr-stock-issue{grid-column:1/-1;box-sizing:border-box;padding-inline-start:calc(4px + clamp(11px,3cqw,15px)*.6);text-align:left}
-.gswr-shared-roll :is(.gswr-name,.gswr-stock-name){font-size:var(--side-name-font);white-space:nowrap;text-wrap:nowrap;overflow-wrap:normal}
+.gswr-shared-roll :is(.gswr-name,.gswr-stock-name){font-size:var(--side-name-font);white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
 .gswr-shared-roll .gswr-stock-name{text-align:left}
 .gswr-shared-roll .gswr-stock:first-child .gswr-stock-name{font-size:var(--side-name-font)}
 .gswr-shared-roll .gswr-rate,.gswr-shared-roll .gswr-stock:first-child .gswr-rate{font-size:var(--side-rate-font);text-align:right}
