@@ -6,6 +6,13 @@ import math
 import socket
 import ssl
 import time
+import sys
+sys.path.insert(0,"/opt/gaemigtp-news/app")
+from backend import us_popular_close as us, kr_popular_full10_test as kr
+assert all(us.feature_move(x) for x in (5,-5))
+assert not any(us.feature_move(x) for x in (4.999,-4.999))
+assert not kr.feature_move(5) and not kr.feature_move(-5) and kr.feature_move(10) and kr.feature_move(-10)
+print("US_FEATURE_THRESHOLD_5_KR_THRESHOLD_10_PASS",flush=True)
 
 class Origin(http.client.HTTPSConnection):
     def connect(self):
