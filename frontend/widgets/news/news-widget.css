@@ -491,3 +491,11 @@ body:has(.gnw-onair-breaking-character.is-visible) .gnw-onair-headline:not([hidd
   text-shadow:none;
   -webkit-text-stroke:0;
 }
+
+/* Side labels match the upper classification typography, including mobile. */
+.gnw-onair-taxonomy-side .gnw-onair-taxonomy-title {
+  grid-column:1/-1;font-size:clamp(15px,min(2.5vw,4vh),46px);font-weight:800;line-height:1.15;
+}
+@media (max-width:640px) {
+  .gnw-onair-taxonomy-side .gnw-onair-taxonomy-title { font-size:clamp(15px,4.2vw,26px); }
+}
