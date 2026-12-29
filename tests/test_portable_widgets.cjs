@@ -2337,6 +2337,10 @@ test('domestic sector dropdown preserves existing US map, loads five groups and 
   const target=d.querySelector('[data-industry-widget-target]');
   assert.equal(target.querySelector('.industry-sector-title'),null);
   assert.equal(target.querySelector('[data-sector-market="us"]').getAttribute('aria-pressed'),'true');
+  assert.equal(target.classList.contains('industry-sector-us-standard'),true);
+  const usCss=readFileSync('frontend/widgets/industry/industry-widget.css','utf8');
+  assert.match(usCss,/\.industry-sector-us-standard #marketIndustryMap[^\n]*\.is-up\.heat-high\s*\{--industry-tile-bg:#6e8e65\}/);
+  assert.match(usCss,/\.industry-sector-us-standard #marketIndustryMap[^\n]*\.is-down\.heat-high\s*\{--industry-tile-bg:#9a555c\}/);
   assert.equal(requests,0);
   target.querySelector('.industry-sector-toggle').click();
   assert.equal(target.querySelector('.industry-sector-menu').hidden,false);
@@ -2345,6 +2349,7 @@ test('domestic sector dropdown preserves existing US map, loads five groups and 
   assert.equal(requests,1);
   assert.equal(target.querySelector('.industry-sector-title'),null);
   assert.equal(target.querySelector('[data-sector-market="kr"]').getAttribute('aria-pressed'),'true');
+  assert.equal(target.classList.contains('industry-sector-us-standard'),false);
   assert.equal(target.querySelectorAll('.kr-sector-group').length,5);
   assert.equal(target.querySelectorAll('.kr-sector-tile').length,15);
   assert.equal(target.querySelectorAll('.kr-sector-tile[data-direction="up"]').length,5);
@@ -2742,6 +2747,7 @@ test('US full-screen board mirrors active market cards without taking their plac
   };
   checkExisting();
   assert.equal(root.classList.contains('industry-sector-us-board'),true);
+  assert.equal(root.classList.contains('industry-sector-us-standard'),false);
   assert.equal(root.classList.contains('industry-sector-us-board-separate'),false);
   for(const id of ['qqq','btc-usd','wti']){assert.equal(dock.getPlacement(id),savedPlacements[id]);assert.equal(placement(card(id)),savedPlacements[id]);}
   assert.deepEqual(Array.from(dock.getActiveIds()),active);
@@ -2771,8 +2777,10 @@ test('US full-screen board mirrors active market cards without taking their plac
   assert.ok(usSideAnimations.every(x=>x.target.closest('.us-board-rank-group')===x.target.closest('[data-us-rank-side]').children[1]));
   assert.ok(left.querySelector('header').title.includes('대표 ETF 22개'));
   d.querySelector('[data-sector-market="us"]').click();await tick();
+  assert.equal(root.classList.contains('industry-sector-us-standard'),true);
   assert.equal(left.hidden,true);checkExisting();
   d.querySelector('[data-sector-market="us-board"]').click();await tick();
+  assert.equal(root.classList.contains('industry-sector-us-standard'),false);
   assert.equal(left.hidden,false);assert.equal(d.querySelector('#original-us'),original);checkExisting();
   // A user can move each selected widget independently while the US board stays open.
   assert.equal(dock.move('qqq','center'),true);assert.equal(placement(etf),'center');
