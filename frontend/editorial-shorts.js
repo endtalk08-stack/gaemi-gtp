@@ -73,10 +73,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
  const colors={subject:'#f0818a',sector:'#6cc5a0',theme:'#80a9ef',text:'#dedede',keyword:'#909090',muted:'#a4a4a4',up:'#c5a65c',down:'#7f9cd6'};
  const family=getComputedStyle(document.documentElement).getPropertyValue('--gtp-font-family').trim()||'"Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
  const font=(px,weight)=>{ctx.font=weight+' '+px+'px '+family;};
- // Gentle, visible typography-only motion. Use the same canvas for preview
- // and video export, with a relative clock that starts on speech playback.
- const sway=(period,phase=0)=>animationTime===null?0:Math.sin((animationTime/period+phase)*2*Math.PI);
- const titleY=sway(3800)*8*scale;
+ // The original PC subject/classification are static. Only taxonomy values float.
  function wrap(value,maxWidth){
   const words=String(value||'').trim().split(/\s+/).filter(Boolean),lines=[];let line='';
   for(const word of words){
@@ -140,12 +137,14 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
     if(bx<time)low=u;else high=u;
    }
    const u=(low+high)/2,eased=3*(1-u)*u*u+u*u*u;
-   return {x:(-4+8*eased)*scale,y:(3-8*eased)*scale};
+   // A 1080 portrait preview is displayed at about half source size; preserve
+   // the visible PC motion without speeding up its 6.4-second cycle.
+   const amplitude=portrait?2:1;
+   return {x:(-4+8*eased)*scale*amplitude,y:(3-8*eased)*scale*amplitude};
   }
   const sideDelay=heading==='테마'?1600:0;
-  const headingShift=tagShift(sideDelay);
   ctx.textAlign=align;ctx.textBaseline='middle';
-  font(headingPx,800);ctx.fillStyle=fill;ctx.fillText(heading,x+(portrait?0:headingShift.x),top+headingPx/2+(portrait?0:headingShift.y),w);
+  font(headingPx,800);ctx.fillStyle=fill;ctx.fillText(heading,x,top+headingPx/2,w);
   font(px,800);
   // Keep all wrapped lines of each individual tag moving together.
   const clipSide=portrait&&typeof ctx.clip==='function';
@@ -298,7 +297,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    });
   }
  }else{
-  block(model.subject,W/2,H*.13+titleY,W*.54,H*.105,86,subjectColor,900);
+  block(model.subject,W/2,H*.13,W*.54,H*.105,86,subjectColor,900);
   classification(W/2,H*.235,W*.54,H*.065,43);
   if(model.rate)block(model.rate,W/2,H*.315,W*.58,H*.06,61,movement);
   mascot(W*.345,H*.34,W*.31,H*.39);
@@ -382,12 +381,22 @@ function mount(host){
  choices.forEach(choice=>{choice.onclick=()=>{if(size.disabled)return;size.value=choice.dataset.eshSizeChoice;scale();closeOptions();sizeToggle.focus();};});
  document.addEventListener('click',event=>{if(!event.target.closest?.('[data-esh-option-control]'))closeOptions();});
  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&(!sizeMenu.hidden||!editPanel.hidden)){closeOptions();sizeToggle.focus();}});
- let recording=null,finalizing=false,downloadUrl='',downloadName='',phase='idle',mouth='closed',frameRequest=0,speakingStartedAt=0,model={};
+ let recording=null,finalizing=false,downloadUrl='',downloadName='',phase='idle',mouth='closed',frameRequest=0,speakingStartedAt=0,previewStartedAt=null,model={};
  const images=Object.fromEntries([...character.querySelectorAll('img')].map(img=>[img.dataset.mouth,img]));
  const contextAvailable=(()=>{try{return Boolean(canvas.getContext('2d'));}catch(_){return false;}})();
  if(contextAvailable)frame.classList.add('esh-canvas-active');
- function draw(){if(contextAvailable)renderCanvas(canvas,{...model,images,background:size.value==='1080'?backgroundData:null},mouth,phase==='speaking'?Math.max(0,Date.now()-speakingStartedAt):null);}
- function animate(){if(!frameRequest)frameRequest=requestAnimationFrame(function tick(){frameRequest=0;draw();if(phase==='speaking')animate();});}
+ function draw(previewTime=null){if(contextAvailable)renderCanvas(canvas,{...model,images,background:size.value==='1080'?backgroundData:null},mouth,phase==='speaking'?Math.max(0,Date.now()-speakingStartedAt):Number.isFinite(previewTime)?previewTime:null);}
+ function motionVisible(){return !host.hidden&&!document.hidden&&(phase==='speaking'||Boolean(model.sectors?.length||model.themes?.length||(size.value==='1080'&&backgroundData?.frames?.length)));}
+ function animate(){
+   if(frameRequest||!motionVisible())return;
+   frameRequest=requestAnimationFrame(function tick(ts){
+     frameRequest=0;
+     if(!motionVisible()){previewStartedAt=null;return;}
+     if(phase==='speaking')draw();
+     else{if(previewStartedAt===null)previewStartedAt=ts;draw(Math.max(0,ts-previewStartedAt));}
+     animate();
+   });
+ }
  for(const img of Object.values(images))img.addEventListener('load',draw);
  document.fonts?.ready?.then(draw).catch(()=>{});
  const articleKey=()=>selected?String(selected.article.id||'')+'|'+String(selected.article.published_at||'')+'|'+String(selected.article.title||''):'';
@@ -486,7 +495,7 @@ function mount(host){
    button.disabled=Boolean(recording)||finalizing||(!play&&!canPlay());
    recordButton.disabled=!contextAvailable||finalizing||(!recording&&!canPlay())||Boolean(play&&!recording);
    sizeToggle.disabled=editToggle.disabled=size.disabled;choices.forEach(choice=>choice.disabled=size.disabled);
-   draw();
+   draw();animate();
  }
  function setPhase(state,nextMouth){
    if(state==='mouth') { mouth=nextMouth;character.dataset.mouth=mouth;draw();return; }
@@ -496,7 +505,7 @@ function mount(host){
    character.hidden=state!=='speaking';
    script.disabled=size.disabled=rate.disabled=active;
    if(active)closeOptions();
-   if(!active){play=null;mouth='closed';character.dataset.mouth=mouth;if(frameRequest)cancelAnimationFrame(frameRequest);frameRequest=0;}
+   if(!active){play=null;mouth='closed';character.dataset.mouth=mouth;if(frameRequest)cancelAnimationFrame(frameRequest);frameRequest=0;previewStartedAt=null;}
    button.textContent=active?'■ 정지':'▶ 재생';
    button.setAttribute('aria-pressed',String(active));
    status.textContent={loading:recording?'음성 준비 중 · 준비되면 자동 녹화 시작':'음성 준비 중',speaking:recording?'녹화 중 · 이 탭 유지 · 끝나면 자동 저장':'',failed:'음성 또는 녹화 연결 실패. PC 음성 프로그램과 브라우저를 확인해 주세요.',busy:'뉴스 낭독을 먼저 멈춰 주세요.'}[state]||'';
@@ -553,7 +562,8 @@ function mount(host){
  };
  capture.addEventListener('fullscreenchange',()=>requestAnimationFrame(scale));
  capture.addEventListener('click',()=>{if(document.fullscreenElement===capture&&!button.disabled)button.click();});
- window.addEventListener('pagehide',()=>{recording?.finish(false).catch(()=>{});if(downloadUrl)URL.revokeObjectURL(downloadUrl);if(photoUrl)URL.revokeObjectURL(photoUrl);},{once:true});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){if(frameRequest)cancelAnimationFrame(frameRequest);frameRequest=0;previewStartedAt=null;}else animate();});
+ window.addEventListener('pagehide',()=>{if(frameRequest)cancelAnimationFrame(frameRequest);frameRequest=0;recording?.finish(false).catch(()=>{});if(downloadUrl)URL.revokeObjectURL(downloadUrl);if(photoUrl)URL.revokeObjectURL(photoUrl);},{once:true});
  mounted={open,stop,paint,card,status,scale,onSelection(){mode.value='article';selectMode();}};
  paint();scale();
 }
