@@ -420,6 +420,8 @@ body:has(.gnw-onair-breaking-character.is-visible) .gnw-onair-headline:not([hidd
   width:100%; color:#dedede; font-size:clamp(20px,min(5vw,8vh),100px);
   font-weight:900; line-height:1.1; letter-spacing:-.045em; overflow-wrap:anywhere; word-break:keep-all; text-wrap:balance;
 }
+.gnw-onair-headline:is([data-main-category="시장"],[data-main-category="종목"]) .gnw-onair-subject { color:#b93645; }
+.dark .gnw-onair-headline:is([data-main-category="시장"],[data-main-category="종목"]) .gnw-onair-subject { color:#f0818a; }
 .gnw-onair-classification {
   display:flex; justify-content:center; align-items:center; flex-wrap:wrap;
   gap:clamp(8px,1.5vw,24px); margin-top:clamp(3px,.6vh,8px);
