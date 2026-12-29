@@ -318,6 +318,26 @@
     const a=Math.abs(value),tier=a>=(sector?3:5)?3:a>=2?2:a>=.75?1:0;
     return (value>0?['#35473d','#435b49','#567556','#6e8e65']:['#4c383e','#634047','#814951','#9a555c'])[tier];
   };
+  function fitUsRankStocks(root) {
+    let canvas;try{canvas=document.createElement('canvas').getContext('2d');}catch(_){return;}
+    if(!canvas)return;
+    for(const tile of root.querySelectorAll('.us-board-rank-stock')){
+      const name=tile.querySelector('.us-board-rank-name'),rate=tile.querySelector('.us-board-rank-rate');
+      const compact=tile.clientWidth<90,w=tile.clientWidth-(compact?2:10),h=tile.clientHeight-(compact?3:8);
+      if(!name||!rate||w<=0||h<=0)continue;
+      const measure=(el,text)=>{canvas.font='700 100px '+(window.getComputedStyle(el).fontFamily||'sans-serif');return canvas.measureText(text).width/100;};
+      const label=tile.dataset.stockLabel||name.textContent,letters=[...label],mid=Math.ceil(letters.length/2);
+      const split=letters.length>=6?[letters.slice(0,mid).join('').trim(),letters.slice(mid).join('').trim()]:null;
+      const candidate=parts=>Math.floor(Math.min(96,w/Math.max(1,measure(rate,rate.textContent),...parts.map(part=>measure(name,part))),(h-3)/(1.05*(parts.length+1))));
+      const one=candidate([label]),two=split?candidate(split):0,parts=two>one?split:[label];
+      let size=Math.max(compact?6:10,one,two);
+      name.textContent=parts.join('\n');
+      name.style.fontSize=rate.style.fontSize=size+'px';
+      while(size>(compact?6:10)&&(name.getBoundingClientRect().width>tile.clientWidth-4||rate.getBoundingClientRect().width>tile.clientWidth-4)){
+        name.style.fontSize=rate.style.fontSize=(--size)+'px';
+      }
+    }
+  }
   function paintUsRankings(target) {
     const left=target?.querySelector('[data-us-rank-side="strong"]'),right=target?.querySelector('[data-us-rank-side="weak"]');
     if(!left||!right)return;
@@ -342,14 +362,13 @@
           const rankName=st?.symbol==='COIN'?'코인베이스':st?.name||'—';
           const nameNode=node('span','us-board-rank-name',rankName);
           if(st) nameNode.title=st.name;
-          const nameEm=[...rankName].reduce((n,ch)=>n+(/[가-힣]/.test(ch)?1: /\s/.test(ch)?.35:.68),0);
-          nameNode.style.setProperty('--us-rank-name-em',String(Math.max(1,nameEm)));
-          if(st?.symbol==='MSTR'||st?.symbol==='COIN') nameNode.style.setProperty('--us-rank-name-max','32px');
+          tile.dataset.stockLabel=rankName;
           tile.append(usSideMask(nameNode),usSideMask(node('strong','us-board-rank-rate',st?fmt(st.rate):'—')));
           if(st)tile.dataset.rankKey=r.key+'|'+st.symbol;g.append(tile);
         }groups.push(g);
       }
       side.replaceChildren(...groups);
+      fitUsRankStocks(side);
       // Same one-line fit rule as kr-broadcast-dashboard.js; no new data requests.
       for(const head of side.querySelectorAll('.us-board-rank-head')){
         const compact=head.clientWidth<90;
@@ -490,8 +509,8 @@
       const observer=new MutationObserver(()=>paintUsMarketStrip(strip));
       observer.observe(strip,{childList:true,characterData:true,subtree:true});
     }
-    if(window.ResizeObserver)new ResizeObserver(()=>fitUsMarketStrip(strip)).observe(strip);
-    document.fonts?.ready?.then(()=>fitUsMarketStrip(strip));
+    if(window.ResizeObserver){new ResizeObserver(()=>fitUsMarketStrip(strip)).observe(strip);const ranksObserver=new ResizeObserver(()=>fitUsRankStocks(target));ranksObserver.observe(left);ranksObserver.observe(right);}
+    document.fonts?.ready?.then(()=>{fitUsMarketStrip(strip);fitUsRankStocks(target);});
     const closeMenu = () => {menu.hidden=true; toggle.setAttribute('aria-expanded','false');};
     const show = () => {
       const news=newsTopicsActive(target),domestic=!news&&market==='kr';
