@@ -2659,3 +2659,31 @@ test('sector why-up selection plays the same dedicated article, not individual s
  root.querySelector('[data-gnw-cat="종목"]').click();
  assert.ok(!shown(sector.id));assert.ok(shown(stock.id));
 });
+
+
+test('economic calendar 일정 routes to 시장 지표 without moving company schedules', async t => {
+  const {root,w}=await widget(t);
+  const loader=w.GaemiGTPUsMacroNews;
+  const base={source:'개미지티피',category:'일정',published_at:'2026-12-29T22:10:33Z',summary:'',url:''};
+  const rows=[
+    loader.shape({...base,id:'schedule:pmi',title:'미국 시카고 PMI 발표 예정',tickers:[],markets:['나스닥100','미 국채','달러'],indicator_intro:'시카고 PMI는 경기 활동 지표다.',keyword:'시카고 PMI 발표 예정'}),
+    loader.shape({...base,id:'schedule:eia',title:'미국 EIA 원유재고 발표 예정',tickers:[],markets:['나스닥100','미 국채','달러'],keyword:'EIA 원유재고 발표 예정'}),
+    loader.shape({...base,id:'schedule:pair',title:'미국 고용지표 발표 예정',tickers:[],markets:[],article_format:'indicator_schedule_pair',keyword:'미국 고용지표 발표 예정'}),
+    loader.shape({...base,id:'schedule:meta',title:'메타 플랫폼스 CEO 청문회 증언 예정',tickers:['META'],markets:[],article_format:'ai_body',keyword:'메타 청문회 증언 예정'}),
+    loader.shape({...base,id:'schedule:earnings',title:'오라클 실적 발표 예정',tickers:['ORCL'],markets:[],keyword:'실적 발표 예정'})
+  ];
+  loader.newsItems=()=>rows;
+  w.GaemiGTPUsNewsAi.newsItems=()=>[];
+  const ids=()=>[...root.querySelectorAll('[data-gnw-open]')].map(x=>x.dataset.gnwOpen).sort();
+  root.querySelector('[data-gnw-cat="시장"]').click();
+  root.querySelector('[data-gnw-sub="지표"]').click();
+  assert.deepEqual(ids(),['schedule:eia','schedule:pair','schedule:pmi']);
+  assert.equal(rows[0].category,'일정');
+  assert.ok(w.GaemiGTPNewsWidget.categoriesOf(rows[0]).includes('시장'));
+  assert.ok(!w.GaemiGTPNewsWidget.categoriesOf(rows[0]).includes('종목'));
+  root.querySelector('[data-gnw-cat="종목"]').click();
+  root.querySelector('[data-gnw-sub="일정"]').click();
+  assert.deepEqual(ids(),['schedule:earnings','schedule:meta']);
+  assert.ok(w.GaemiGTPNewsWidget.categoriesOf(rows[3]).includes('종목'));
+  assert.ok(!w.GaemiGTPNewsWidget.categoriesOf(rows[3]).includes('시장'));
+});
