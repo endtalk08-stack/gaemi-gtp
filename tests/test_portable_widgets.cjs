@@ -3063,22 +3063,26 @@ test('strong sector stock news is exact-match, 24-hour, and never adds a quote r
   w.GaemiGTPRisingSectorWidget.mount(null);dom.window.close();
 });
 
-test('US rising sector places two verified recent representative-company news lines below the sector, reuses the map, and clears on rotation',()=>{
-  const dom=new JSDOM('<aside><div class="card"><div data-gswr-content></div></div></aside><div id="marketIndustryMap"><div class="industry-map-row"><span class="industry-map-sector-name" title="에너지">에너지</span><button class="industry-map-stock" data-industry-symbol="XOM"><span class="industry-map-stock-name">엑손모빌</span></button></div><div class="industry-map-row"><span class="industry-map-sector-name" title="반도체">반도체</span><button class="industry-map-stock" data-industry-symbol="NVDA"><span class="industry-map-stock-name">엔비디아</span></button></div></div>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
+test('US rising sector accepts only its own dated upward sector analysis, never individual stock news',()=>{
+  const dom=new JSDOM('<aside><div class="card"><div data-gswr-content></div></div></aside><div id="marketIndustryMap"><div class="industry-map-row"><span class="industry-map-sector-name" title="에너지">에너지</span><button class="industry-map-stock" data-industry-symbol="XOM"><span class="industry-map-stock-name">엑손모빌</span></button></div></div>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
   const w=dom.window,d=w.document;w.fetch=()=>{throw Error('must not request news or prices')};
-  const now=Date.now(),at=ms=>new Date(now-ms).toISOString();
+  const now=Date.now(),at=ms=>new Date(now-ms).toISOString(),day='2026-12-29';
+  const own={source:'개미지티피',main_category:'업종',category:'왜 올랐어?',market:'us',sector_code:'XLE',industries:['에너지'],session_date:day};
   const articles=[
-    {ticker:'NVDA',tickers:['NVDA'],published_at:at(100),keyword:'다른 업종 뉴스'},
-    {tickers:['005930'],stock_name:'엑손모빌',published_at:at(200),keyword:'잘못된 종목'},
-    {tickers:['XOM'],published_at:at(1000),keyword:'생산량 확대 발표'},
-    {tickers:['XOM'],published_at:at(1200),keyword:'생산량 확대 발표'},
-    {tickers:['VLO'],published_at:at(2000),keyword:'정제설비 개선 계획'},
-    {tickers:['MPC'],published_at:at(3000),keyword:'추가 뉴스'},
-    {tickers:['PSX'],published_at:at(86400001),keyword:'지난 뉴스'},
-    {tickers:['VLO'],published_at:at(-5000),keyword:'미래 뉴스'}
+    {source:'개미지티피',main_category:'종목',category:'왜 올랐어?',tickers:['XOM'],published_at:at(100),keyword:'종목뉴스 제외'},
+    {source:'개미지티피',main_category:'종목',category:'계약',tickers:['VLO'],published_at:at(200),keyword:'대표기업 뉴스 제외'},
+    {...own,session_date:'2026-12-28',published_at:at(300),keyword:'다른 거래일 분석 제외'},
+    {...own,category:'왜 떨어졌어?',published_at:at(400),keyword:'하락 분석 제외'},
+    {...own,sector_code:'SOXX',industries:['반도체'],published_at:at(500),keyword:'다른 업종 제외'},
+    {...own,source:'FinancialJuice',published_at:at(600),keyword:'외신 제외'},
+    {...own,published_at:at(1000),keyword:'유가 상승과 공급 우려'},
+    {...own,published_at:at(1200),keyword:'유가 상승과 공급 우려'},
+    {...own,category:'업종',sub_category:'왜 올랐을까?',published_at:at(2000),keyword:'정제 수요 확대 기대'},
+    {...own,published_at:at(3000),keyword:'세 번째 분석 제외'},
+    {...own,published_at:at(86400001),keyword:'지난 뉴스 제외'}
   ];
   const stock=(symbol,name)=>({symbol,name,change_pct:1});
-  const data={ok:true,market:'us',source:'kis:regular-etf+registered-cap-holdings',sector_count:22,valid_count:22,fetched_at:at(0),items:[
+  const data={ok:true,market:'us',source:'kis:regular-etf+registered-cap-holdings',sector_count:22,valid_count:22,session_date:day,fetched_at:at(0),items:[
     {rank:1,code:'XLE',name:'에너지',change_pct:3,stocks:[stock('VLO','발레로'),stock('PSX','필립스66'),stock('MPC','마라톤석유')]},
     {rank:2,code:'XLF',name:'금융',change_pct:2,stocks:[stock('JPM','JP모건'),stock('MA','마스터카드'),stock('V','비자')]},
     {rank:3,code:'SOXX',name:'반도체',change_pct:1,stocks:[stock('MU','마이크론'),stock('ASML','ASML'),stock('AMD','AMD')]}
@@ -3087,15 +3091,14 @@ test('US rising sector places two verified recent representative-company news li
   const card=d.querySelector('.card'),widget=w.GaemiGTPRisingSectorWidget;
   assert.equal(widget.renderSnapshot(card,data,'us',0,articles),true);
   const block=card.querySelector('.gswr-sector-news');
-  assert.equal(block.previousElementSibling.className,'gswr-sector-line');
-  assert.equal(block.nextElementSibling.className,'gswr-stocks');
-  assert.deepEqual([...block.querySelectorAll('.gswr-sector-news-text')].map(x=>x.textContent),['엑손모빌 생산량 확대 발표','발레로 정제설비 개선 계획']);
+  assert.equal(block.previousElementSibling.className,'gswr-sector-line');assert.equal(block.nextElementSibling.className,'gswr-stocks');
+  assert.deepEqual([...block.querySelectorAll('.gswr-sector-news-text')].map(x=>x.textContent),['유가 상승과 공급 우려','정제 수요 확대 기대']);
   assert.equal(block.querySelectorAll('.gswr-sector-news-check').length,2);
+  assert.equal(card.querySelectorAll('.gswr-stock-issue').length,0);
   assert.equal(card.querySelector('.gswr-rank').parentElement,card.querySelector('.gswr-label').parentElement);
   assert.equal(widget.renderSnapshot(card,data,'us',1,articles),true);
-  assert.equal(card.querySelector('.gswr-sector-news').hidden,true);
-  assert.equal(card.querySelectorAll('.gswr-stock').length,3);
-  assert.equal(widget.renderSnapshot(card,{...data,members_partial:true,items:data.items.map(r=>({...r,stocks:[]}))},'us',0,articles),true,'verified sector ranks remain visible if member API is incomplete');
+  assert.equal(card.querySelector('.gswr-sector-news').hidden,true);assert.equal(card.querySelectorAll('.gswr-stock').length,3);
+  assert.equal(widget.renderSnapshot(card,{...data,members_partial:true,items:data.items.map(r=>({...r,stocks:[]}))},'us',0,articles),true);
   dom.window.close();
 });
 
