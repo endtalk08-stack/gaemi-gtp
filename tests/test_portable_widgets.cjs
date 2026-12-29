@@ -3176,7 +3176,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  const w=dom.window,d=w.document;let callback,report,starts=0,stops=0,tts=0,downloaded=[],trackStops=0,streams=[],connects=0,painted=[],fontSamples=[],lastDirect='';
  w.ResizeObserver=class{observe(){}};
  w.HTMLImageElement.prototype.decode=async()=>{};
- w.HTMLCanvasElement.prototype.getContext=function(){return {fillRect(){},fillText(t,x,y){painted.push(t);fontSamples.push({t,font:this.font,x,y});},drawImage(){},measureText(t){return {width:t.length*30};}}};
+ w.HTMLCanvasElement.prototype.getContext=function(){return {wordSpacing:'0px',save(){},restore(){},createLinearGradient(){return {addColorStop(){}}},fillRect(){},fillText(t,x,y){painted.push(t);fontSamples.push({t,font:this.font,x,y,wordSpacing:this.wordSpacing});},drawImage(){},measureText(t){return {width:t.length*30};}}};
  const v={kind:'video',stop(){trackStops++;}},a={kind:'audio',stop(){trackStops++;}};
  w.HTMLCanvasElement.prototype.captureStream=function(fps){assert.equal(fps,30);streams.push([this.width,this.height]);return {getVideoTracks:()=>[v]};};
  w.MediaStream=class{constructor(tracks){this.tracks=tracks;}getTracks(){return this.tracks;}};
@@ -3230,14 +3230,23 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(stops,1);assert.equal(trackStops,2);assert.equal(downloaded.length,1);assert.match(downloaded[0],/현우산업_1920x1080.*\.mp4$/);
  toggle.click();menu.querySelector('[data-esh-size-choice="1080"]').click();assert.equal(canvas.width,1080);assert.equal(canvas.height,1920);
  const portraitInitial=['현우산업','섹터','테마','공급망 진입 기대감'].map(sample);
+ assert.ok(parseFloat(portraitInitial[3].font.split(' ')[1])>=130,'portrait lower keyword is PC-sized or larger');assert.equal(portraitInitial[3].x,0);assert.ok(parseFloat(portraitInitial[3].wordSpacing)>0,'short keyword is justified to both edges');
  d.querySelector('[data-esh-play]').click();assert.equal(tts,2);report('speaking');now+=800;report('mouth','half');
  const portraitMoving=['현우산업','섹터','테마','공급망 진입 기대감'].map(sample);
  assert.ok(Math.abs(portraitMoving[0].y-portraitInitial[0].y)>5);
- assert.ok(Math.abs(portraitMoving[1].y-portraitInitial[1].y)>15);
- assert.ok(Math.abs(portraitMoving[2].y-portraitInitial[2].y)>15);
+ assert.equal(portraitMoving[1].y,portraitInitial[1].y);
+ assert.equal(portraitMoving[2].y,portraitInitial[2].y);
+ assert.equal(portraitMoving[1].y,portraitMoving[2].y,'portrait sector and theme labels stay aligned at the antenna');
  assert.equal(portraitMoving[3].y,portraitInitial[3].y);assert.equal(portraitMoving[3].x,portraitInitial[3].x);
  report('finished');
  rec.click();assert.equal(tts,3);rec.click();await new Promise(r=>setTimeout(r,20));assert.equal(starts,1);assert.equal(downloaded.length,1);
+ 
+ // The recording background is one existing widget read, not new polling or AI.
+ const backdrop=d.querySelector('[data-esh-background]'),backdropMarket=d.querySelector('[data-esh-background-market]');let backdropRequests=[];
+ w.fetch=async(url)=>{backdropRequests.push(url);return {ok:true,json:async()=>({ok:true,rank_as_of:'2026-12-29T15:30:00+09:00',items:Array.from({length:20},(_,i)=>({rank:i+1,name:'실제순위'+(i+1),change_pct:i+1}))})};};
+ backdrop.value='popular';await backdrop.onchange();assert.deepEqual(backdropRequests,['/broadcast-data/popular/kr']);assert.ok(painted.includes('실제순위1'));assert.ok(painted.includes('+1.00%'));assert.equal(rec.disabled,false);
+ backdropMarket.value='us';await backdropMarket.onchange();assert.deepEqual(backdropRequests,['/broadcast-data/popular/kr','/broadcast-data/popular/us']);
+ backdrop.value='none';await backdrop.onchange();assert.equal(backdropRequests.length,2);
  const mode=d.querySelector('[data-esh-mode]'),gen=d.querySelector('[data-esh-generate]'),ai=d.querySelector('[data-esh-ai-script]'),playButton=d.querySelector('[data-esh-play]');
  let aiCalls=0;
  w.fetch=async(url,opts)=>{aiCalls++;assert.equal(url,'/admin/news?view=short-script');assert.equal(opts.method,'POST');assert.equal(JSON.parse(opts.body).title,'현우산업');return {ok:true,json:async()=>({ok:true,script:'야그들아, 현우산업은 공급망 진입 기대감이 있었어.',used:1,limit:50})};};
