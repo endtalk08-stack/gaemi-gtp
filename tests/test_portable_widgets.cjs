@@ -3022,12 +3022,13 @@ test('broadcast right popularity rotates four actual ranks and keeps up to two s
   const tags=first.querySelector('.kr-popular__taxonomy'),issue=first.querySelector('.kr-popular__issue');
   assert.equal(tags.querySelector('.kr-popular__taxonomy-sector').textContent,'반도체');
   assert.equal(tags.querySelector('.kr-popular__taxonomy-themes').textContent,'AI 가속기 · 팹리스');
-  assert.equal(tags.hidden,true);assert.equal(issue.hidden,false);
+  assert.equal(tags.hidden,false);assert.equal(issue.hidden,false);
+  assert.ok(tags.compareDocumentPosition(issue)&w.Node.DOCUMENT_POSITION_FOLLOWING,'classification stays above both news rows');
   assert.equal(first.querySelector('.kr-popular__issue-secondary').textContent,'두 번째 종목 뉴스');assert.equal(first.querySelector('.kr-popular__issue-secondary').hidden,false);
   const second=d.querySelectorAll('#krPopularRows > li')[1];assert.equal(second.querySelector('.kr-popular__taxonomy').hidden,false);
   const unknown=d.querySelectorAll('#krPopularRows > li')[2];assert.equal(unknown.querySelector('.kr-popular__taxonomy').hidden,true);
   assert.equal(timers.size,0,'news no longer auto-hides during a taxonomy phase');
-  w.dispatchEvent(new w.Event('gaemi:us-news-ai'));assert.equal(issue.hidden,false);assert.equal(tags.hidden,true);
+  w.dispatchEvent(new w.Event('gaemi:us-news-ai'));assert.equal(issue.hidden,false);assert.equal(tags.hidden,false);
   assert.equal(d.querySelector('[data-kr-popular-more]').hidden,true);
   assert.ok(roll);
   for(const start of [5,9,13,17,1]){roll();assert.deepEqual(ranks(),Array.from({length:4},(_,i)=>String(i+start)));assert.deepEqual(ranges(),[String(start),'~ '+(start+3)+'위']);}

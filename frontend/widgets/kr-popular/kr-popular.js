@@ -60,17 +60,13 @@
     const entries=loader?.keywordEntriesFor?.(symbol);
     return uniqueNews(Array.isArray(entries)?entries.map(e=>e.tag):(loader?.keywordsFor?.(symbol)||[]));
   }
-  // News is now always visible. Use the spare line for classification only
-  // when fewer than two articles exist, rather than hiding news during a roll.
+  // Classification has its own row above the stock news; both remain visible.
   function updateDetail(parts) {
     const {issue,issue2,taxonomy}=parts;
     const hasNews=Boolean(issue.textContent),hasSecond=Boolean(issue2?.textContent),hasTags=Boolean(taxonomy?.textContent);
     issue.hidden=!hasNews;
     if(issue2)issue2.hidden=!hasSecond;
-    if(taxonomy){
-      taxonomy.hidden=!hasTags||hasSecond;
-      taxonomy.classList.toggle('kr-popular__taxonomy-second',hasNews);
-    }
+    if(taxonomy)taxonomy.hidden=!hasTags;
   }
   function setNews(parts,values){
     const items=uniqueNews(values);
@@ -211,7 +207,7 @@
           parts.taxonomyThemes=label('kr-popular__taxonomy-themes','');
           parts.taxonomy.append(parts.taxonomySector,parts.taxonomyThemes);
           parts.issue2=label('market-stock-issue kr-popular__issue kr-popular__issue-secondary','');
-          headline.replaceChildren(parts.leftGroup,parts.rightGroup,issue,parts.issue2,parts.taxonomy);
+          headline.replaceChildren(parts.leftGroup,parts.rightGroup,parts.taxonomy,issue,parts.issue2);
         }
       }else if(parts.nameGroup){
         row.insertBefore(rank,row.firstChild);
