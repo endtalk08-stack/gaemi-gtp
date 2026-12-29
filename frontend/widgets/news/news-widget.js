@@ -1114,6 +1114,8 @@
     }
     for (const [kind,labels] of [['sector',sectors],['theme',themes]]) {
       const side = node.querySelector('[data-gnw-onair-side="' + kind + '"]');
+      // Missing classifications leave that side empty, including its heading.
+      if (!labels.length) { side.replaceChildren(); continue; }
       // Fit large lists in additional columns instead of dropping registered labels.
       const columns = Math.max(1, Math.ceil(labels.length / 6));
       side.style.setProperty('--gnw-tag-columns', String(columns));
@@ -1131,7 +1133,7 @@
         side.appendChild(tag);
       }
     }
-    node.hidden = false;
+    node.hidden = !sectors.length && !themes.length;
   }
   function hideBroadcastCaption() {
     document.querySelector('[data-gnw-onair-caption]')?.classList.remove('is-visible');
