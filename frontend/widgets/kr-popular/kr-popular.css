@@ -157,3 +157,7 @@
 
 .gtv.kr-popular--typography #krPopularRows .kr-popular__issue-secondary,
 .gtv.kr-popular--typography #krPopularRows .kr-popular__taxonomy.kr-popular__taxonomy-second{grid-row:3;grid-column:1/-1}
+
+/* Do not reserve blank lines: real stock news sits right under the name. */
+.gtv.kr-popular--typography #krPopularRows .kr-popular__issue[hidden],
+.gtv.kr-popular--typography #krPopularRows .kr-popular__taxonomy[hidden]{display:none!important}
