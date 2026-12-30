@@ -763,6 +763,7 @@
     };
     const renderIndustryMapFor = (data, list) => {
       const broadcastBoard = Boolean(list.parentElement?.classList?.contains('industry-sector-us-board'));
+      const standardUsMap = Boolean(list.parentElement?.classList?.contains('industry-sector-us-standard'));
       const keepBroadcastMap = broadcastBoard || window.GaemiGTPPageMode==='broadcast';
       const items = Array.isArray(data?.items) ? data.items : [];
       const etfQuotes = [...(Array.isArray(data?.etf_quotes) ? data.etf_quotes : []),
@@ -1183,6 +1184,14 @@
                 const phase=[...String(cell.item.stock.symbol)].reduce((a,c)=>a+c.charCodeAt(0),0)%12;
                 tile.classList.add('us-board-paired-float');
                 tile.style.setProperty('--us-board-float-delay',(-phase*.3)+'s');
+                tile.style.setProperty('--us-board-float-low',h<70?'-1.5px':'-3px');
+              } else if(standardUsMap&&label.mode==='full'&&!tile.classList.contains('industry-map-stock-rate-only')&&Number.isFinite(stockPctFor(cell.item.stock))){
+                // Same visual motion as the US broadcast board, only on the two labels.
+                // The standard map may repaint on quotes; absolute phase prevents a restart jump.
+                const phase=[...String(cell.item.stock.symbol)].reduce((a,c)=>a+c.charCodeAt(0),0)%12;
+                const elapsed=performance.now()/1000;
+                tile.classList.add('us-standard-paired-float');
+                tile.style.setProperty('--us-board-float-delay',(-((elapsed+phase*.3)%3.6))+'s');
                 tile.style.setProperty('--us-board-float-low',h<70?'-1.5px':'-3px');
               }
               tile.setAttribute('aria-label', tile.title);

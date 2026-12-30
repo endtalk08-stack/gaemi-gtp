@@ -3553,3 +3553,36 @@ test('broadcast market single headlines share Nasdaq 21px regular typography in 
  assert.doesNotMatch(block,/__kospi-market strong|--gtp-quote-size:|\.ai-stock-keyword-age|font-weight: 700|grid-template-columns:|^\s*height:/m);
  assert.equal(3*24+2*7,86,'all three lines fit existing card height without shrinking');
 });
+
+
+test('US standard map floats only readable stock name and return pairs with a continuous phase',()=>{
+  const css=readFileSync('frontend/widgets/industry/industry-widget.css','utf8');
+  const js=readFileSync('frontend/shell/left-market-sidebar/market-sidebar.js','utf8');
+  assert.match(js,/const standardUsMap = Boolean\(list\.parentElement\?\.classList\?\.contains\('industry-sector-us-standard'\)\)/);
+  const start=js.indexOf("else if(standardUsMap&&label.mode==='full'");
+  const end=js.indexOf("tile.setAttribute('aria-label', tile.title)",start);
+  assert.ok(start>0&&end>start);
+  const dom=new JSDOM('<section class="industry-sector-us-standard"><div id="marketIndustryMap"><button class="industry-map-stock"><span class="industry-map-stock-name">엔비디아</span><span class="industry-map-stock-change">+1.02%</span><span class="industry-map-stock-logo"></span></button></div></section>',{runScripts:'outside-only'});
+  const w=dom.window,d=w.document,tile=d.querySelector('button');
+  const mark=w.eval('(tile,standardUsMap,label,h,cell,stockPctFor,performance)=>{'+js.slice(start,end).replace(/^else if/,'if')+'}');
+  const stock={item:{stock:{symbol:'NVDA'}}};
+  mark(tile,true,{mode:'full'},100,stock,()=>1.02,{now:()=>1000});
+  const selector='.industry-sector-us-standard #marketIndustryMap .us-standard-paired-float>:is(.industry-map-stock-name,.industry-map-stock-change)';
+  assert.equal(d.querySelectorAll(selector).length,2);
+  assert.equal(tile.matches(selector),false);
+  assert.equal(tile.querySelector('.industry-map-stock-logo').matches(selector),false);
+  assert.equal(tile.style.getPropertyValue('--us-board-float-low'),'-3px');
+  const first=parseFloat(tile.style.getPropertyValue('--us-board-float-delay'));
+  mark(tile,true,{mode:'full'},100,stock,()=>1.02,{now:()=>1200});
+  const next=parseFloat(tile.style.getPropertyValue('--us-board-float-delay'));
+  assert.ok(Math.abs(((first-next+3.6)%3.6)-.2)<1e-8,'repaint phase advances with elapsed time');
+  tile.classList.remove('us-standard-paired-float');
+  for(const [standard,mode,pct,rateOnly] of [[false,'full',1,false],[true,'none',1,false],[true,'full',null,false],[true,'full',1,true]]){
+    tile.classList.toggle('industry-map-stock-rate-only',rateOnly);
+    mark(tile,standard,{mode},50,stock,()=>pct,{now:()=>1000});
+    assert.equal(tile.classList.contains('us-standard-paired-float'),false);
+  }
+  assert.ok(css.includes(selector+' {'));
+  assert.match(css.slice(css.indexOf('/* Standard US stock map: drift')), /animation: us-board-center-pair-float 3\.6s ease-in-out infinite;[\s\S]*@media\(prefers-reduced-motion:reduce\)[\s\S]*\{animation:none\}/);
+  dom.window.close();
+});
