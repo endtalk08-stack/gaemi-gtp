@@ -1196,27 +1196,58 @@ def _copula_end(text):
     return text + ("이다" if _final_consonant(text) else "다")
 
 
-def _is_minutes_schedule(item):
-    return item.get("kind") == "fed_event" and item.get("event_type") == "fomc_minutes"
+def _is_fed_schedule(item):
+    return item.get("kind") == "fed_event" and item.get("event_type") in {
+        "fomc_minutes", "fomc_press_conference", "speech", "testimony"}
 
 
 def _schedule_news_items(state):
-    """Preserve existing economic/earnings reminders, and add the official minutes only."""
-    minutes = [item for item in state.get("fed_events") or [] if _is_minutes_schedule(item)]
-    minute_times = {_parse_datetime(item.get("time")) for item in minutes}
-    economic = []
-    for item in pair_economic_items(state.get("items") or []):
-        name = str(item.get("title") or "")
-        duplicate = (_parse_datetime(item.get("time")) in minute_times and
-                     (name in {"FOMC 의사록", "FOMC 회의록", "연준 의사록", "연준 회의록"} or
-                      re.fullmatch(r"FOMC\s+Minutes", str(item.get("en") or name), re.I)))
-        if not duplicate:
-            economic.append(item)
-    return economic + (state.get("earnings") or []) + minutes
+    """Preserve existing economic/earnings reminders and include official Fed events."""
+    raw = state.get("items") or []
+    events = [event for event in state.get("fed_events") or [] if _is_fed_schedule(event)]
+    # Reuse the already tested same-time official/TradingView duplicate filter.
+    canonical_ids = {item["id"] for item in combine_schedule_items(raw, [], [], events)}
+    economic = [item for item in pair_economic_items(raw) if item.get("id") in canonical_ids]
+    return economic + (state.get("earnings") or []) + events
+
+
+def _fed_schedule_copy(item, day, clock):
+    event_type = item["event_type"]
+    if event_type == "fomc_minutes":
+        return ("미국 연방준비제도는 %s %s(한국시간)에 FOMC 의사록을 공개할 예정이다." % (day, clock),
+                "FOMC 의사록 발표 예정")
+    if event_type == "fomc_press_conference":
+        return ("미국 연방준비제도는 %s %s(한국시간)에 FOMC 기자회견을 열 예정이다." % (day, clock),
+                "FOMC 기자회견 예정")
+    speaker = str(item.get("speaker") or "").strip()
+    subject = (speaker + " 연준 위원") if speaker else "연준"
+    if event_type == "testimony":
+        action, label = "의회에서 증언할", "의회 증언"
+    elif "대담" in str(item.get("title") or ""):
+        action, label = "대담에 참석할", "대담"
+    elif "개회사" in str(item.get("title") or ""):
+        action, label = "개회사를 할", "개회사"
+    else:
+        action, label = "연설할", "연설"
+    return ("%s %s %s(한국시간)에 %s 예정이다." % (_topic(subject), day, clock, action),
+            (speaker + " " if speaker else "연준 ") + label + " 예정")
+
+
+def _same_fed_reminder(row, item, when):
+    if (row.get("category") != "일정" or _parse_datetime(row.get("event_time")) != when):
+        return False
+    text = str(row.get("title") or "") + " " + str(row.get("keyword") or "")
+    if item["event_type"] == "fomc_minutes":
+        return bool(re.search(r"(?:FOMC|연준)\s*(?:의사록|회의록)", text, re.I))
+    if item["event_type"] == "fomc_press_conference":
+        return bool(re.search(r"(?:FOMC|연준)\s*기자회견", text, re.I))
+    speaker = str(item.get("speaker") or "")
+    action = r"증언" if item["event_type"] == "testimony" else r"연설|발언|대담|개회사"
+    return bool(speaker and speaker in text and re.search(action, text))
 
 
 def upcoming_news(state, now):
-    """일정 news from 07:10 KST to 07:10 the next day, including FOMC minutes."""
+    """일정 news from 07:10 KST to 07:10 the next day, including official Fed events."""
     import hashlib
     reminded = state.get("reminded") if isinstance(state.get("reminded"), list) else []
     done = set(reminded)
@@ -1238,16 +1269,13 @@ def upcoming_news(state, now):
         day = _schedule_day_word(release, now)
         local = when.astimezone(KST)
         clock = "%d시" % local.hour + (" %d분" % local.minute if local.minute else "")
-        if _is_minutes_schedule(item):
-            # If a TradingView reminder already appeared before the official Fed refresh,
-            # keep that existing article rather than issue the same reminder twice.
-            if any(row.get("category") == "일정" and
-                   _parse_datetime(row.get("event_time")) == when and
-                   re.search(r"(?:FOMC|연준)\s*(?:의사록|회의록)", str(row.get("title") or "") + " " + str(row.get("keyword") or ""), re.I)
+        if _is_fed_schedule(item):
+            # A TradingView reminder already published before official refresh stays as-is.
+            if any(_same_fed_reminder(row, item, when)
                    for row in state.get("news") or [] if isinstance(row, dict)):
                 continue
-            body = "미국 연방준비제도는 %s %s(한국시간)에 FOMC 의사록을 공개할 예정이다." % (day, clock)
-            tickers, issues, markets, keyword = [], [], [], "FOMC 의사록 발표 예정"
+            body, keyword = _fed_schedule_copy(item, day, clock)
+            tickers, issues, markets = [], [], []
         elif item.get("kind") == "earnings":
             if item.get("eps_actual") is not None:
                 continue
@@ -1275,6 +1303,9 @@ def upcoming_news(state, now):
                 continue
             name = "미국 " + item["title"] + (" 전월비와 전년비" if periods else "")
             body = "%s %s %s(한국시간)에 발표된다." % (_topic(name), day, clock)
+            rate_decision = str(item.get("en") or "").strip().casefold() == "interest rate"
+            if rate_decision:
+                body = "미국 연방준비제도는 %s %s(한국시간)에 FOMC 기준금리 결정을 발표할 예정이다." % (day, clock)
             raw = item.get("raw") or {}
             facts = [("예상", ko_number(raw.get("forecast"), raw.get("scale"), raw.get("unit")) or item.get("forecast")),
                      ("이전", ko_number(raw.get("previous"), raw.get("scale"), raw.get("unit")) or item.get("previous"))]
@@ -1293,7 +1324,7 @@ def upcoming_news(state, now):
             tickers = []
             issues = []
             markets = news_rules.markets_for("지표", item.get("en", ""))
-            keyword = re.sub(r"\s*\([^)]*\)", "", item["title"]).strip() + " 발표 예정"
+            keyword = "FOMC 기준금리 결정 예정" if rate_decision else re.sub(r"\s*\([^)]*\)", "", item["title"]).strip() + " 발표 예정"
         issues = (["발표 시간 미정"] if item.get("time_tbd")
                   else ["%02d:%02d 발표 예정" % (local.hour, local.minute)])    # Korean time; same time groups together
         done.add(remind_key)
@@ -1306,7 +1337,7 @@ def upcoming_news(state, now):
                     "published_at": now.isoformat(), "event_time": item["time"], "event_id": key,
                     "received_at": now.isoformat(), "updated_at": now.isoformat(),
                     "tickers": tickers, "issues": issues, "markets": markets, "keyword": keyword,
-                    **({"indicator_intro":indicator_intro(item.get("en"))} if item.get("kind")!="earnings" and not _is_minutes_schedule(item) else {}),
+                    **({"indicator_intro":indicator_intro(item.get("en"))} if item.get("kind")!="earnings" and not _is_fed_schedule(item) else {}),
                     **({"article_format":"indicator_schedule_pair","event_ids":item["event_ids"],
                         "member_article_ids":[hashlib.sha1(("soon:"+p["id"]+":"+p["time"]).encode()).hexdigest()[:16] for p in periods]} if periods else {})})
     state["reminded"] = reminded[-500:]
@@ -1332,8 +1363,8 @@ def _schedule_news_deadline(item, event_time):
         return window_[1]
     when = _parse_datetime(item.get("time")) if item else None
     when = when or _parse_datetime(event_time)
-    # Minutes are a document release, with no actual/forecast value to await.
-    if item and _is_minutes_schedule(item):
+    # The official event has no actual/forecast value to await.
+    if item and _is_fed_schedule(item):
         return when
     return when + SCHEDULE_NEWS_KEEP_AFTER if when else None
 
