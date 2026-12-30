@@ -70,7 +70,7 @@ class MarketAiTests(unittest.TestCase):
     def test_message_is_like_the_stock_message(self):
         quotes = {"sox": {"price": 10000, "change_pct": 3.9, "change": 375}}
         msg = m.build_user_message("sox", quotes, [{"title": "반도체 강세", "_published": NOW, "source": "네이버", "body": "본문"}])
-        self.assertEqual(msg, "대상: 필라델피아 반도체 (SOX)\n오늘 움직임: 상승\n\n기사:\n[1] (네이버, 12-04 15:00) 반도체 강세 / 본문")
+        self.assertEqual(msg, "대상: 필라델피아 반도체 (SOX)\n오늘 움직임: 상승\n실제 시세(기준): 현재가/수준 10000포인트, 전일 대비 등락률 3.9%, 변동 폭 375포인트\n시세 기준 시각: 미확인 (기사 발행 시각과 구분)\n\n기사:\n[1] (네이버, 12-04 15:00) 반도체 강세 / 본문")
         self.assertEqual(set(m.DEFAULT_ASSETS), {asset for asset, config in m.ASSETS.items() if config.get("market", "US") == "US"})
 
     def test_analyze_ok_keeps_keywords_and_no_news(self):
@@ -285,7 +285,7 @@ class MarketAiTests(unittest.TestCase):
         self.assertTrue(m.percent_off("us10y", {"change": .038, "change_pct": .76},
                                      {**original, "lines": ["미국 10년물 국채금리는 300bp 상승했다."]}))
 
-        # Test the actual publishing entry point: don't strip the rate from the AI answer.
+        # Test the publishing entry point: strip only the index return, keep the contextual treasury rate.
         from unittest.mock import patch
         heads = [{"title": "뉴욕증시 하락 마감", "body": original["lines"][1],
                   "url": "https://example.com/market", "source": "시험", "_published": NOW}]
@@ -293,9 +293,94 @@ class MarketAiTests(unittest.TestCase):
             result = m.analyze("nasdaq", now=NOW, quotes={"nasdaq": quote},
                                groq=lambda message: ({**original, "source_ids": [1]}, 10))
         self.assertEqual(result["status"], "ok")
-        self.assertEqual(m.site_item(result, NOW.isoformat())["lines"], original["lines"])
+        self.assertEqual(m.site_item(result, NOW.isoformat())["lines"], ["나스닥은 오늘 하락하며 마감했다.", *original["lines"][1:]])
 
         self.assertIn("한 달", m.SYSTEM_PROMPT)
+
+    def test_primary_quote_confusion_at_publishing_entrypoint(self):
+        from unittest.mock import patch
+        examples = [
+            ("btc", {"price":90000,"change_pct":2.29,"change":2015}, "비트코인은 기관 매수에 1.12% 상승했다.", "비트코인은 기관 매수에 상승했다."),
+            ("wti", {"price":61,"change_pct":-1.65,"change":-1.01}, "WTI는 수요 우려로 3.26% 하락했다.", "WTI는 수요 우려로 하락했다."),
+            ("usdkrw", {"price":1440,"change_pct":-0.02,"change":-.29}, "환율이 225원대에서 200원대 초반으로 하락했다.", None),
+            ("us10y", {"price":4.1,"change_pct":.76,"change":.031}, "안전자산 수요 증가로 국채 금리가 상승했다.", None),
+            ("us10y", {"price":4.1,"change_pct":.76,"change":.031}, "미국 10년물 국채금리는 물가 상승 우려로 상승했다.", "미국 10년물 국채금리는 물가 상승 우려로 상승했다.")
+        ]
+        facts = "원유 재고가 200만 배럴 감소했고 소비자물가는 3.2% 상승했다."
+        for asset,quote,line,expected in examples:
+            heads=[{"title":"시황 기사","body":line+" "+facts,"url":"https://example.com/article","source":"시험","_published":NOW}]
+            answer={"keywords":["시장 변동 요인"],"lines":[line,facts],"source_ids":[1]}
+            with self.subTest(asset=asset,line=line), patch.object(m,"collect_naver",return_value=(heads,{})):
+                calls=[]
+                def groq(message):
+                    calls.append(message)
+                    return answer,10
+                result=m.analyze(asset,now=NOW,quotes={asset:quote},groq=groq)
+                self.assertEqual(len(calls),1)
+                if expected is None:
+                    self.assertEqual(result["status"],"wrong_number")
+                else:
+                    self.assertEqual(result["status"],"ok")
+                    self.assertEqual(result["lines"],[expected,facts])
+                    self.assertEqual(m.site_item(result,NOW.isoformat())["change_pct"],quote["change_pct"])
+    def test_exact_production_examples_fail_safe_or_preserve_independent_cause(self):
+        from unittest.mock import patch
+        btc_line="비트코인은 연준 의사록에서 추가 금리 인상 가능성이 제시된 가운데에도 전날보다 1.12% 상승해 4만8,373.35달러에 거래되었습니다."
+        wti_line="WTI는 12월 31일 배럴당 76.36달러로 전일 대비 3.26% 급락하며 하락 마감했다."
+        yield_line="또한 지정학적 리스크가 확대되면서 투자심리가 위축돼 안전자산 선호가 강화돼 국채수요가 증가, 금리 상승을 부추겼다."
+        cases=[
+            ("btc",{"price":49000,"change_pct":2.29,"change":1100},btc_line,
+             "기관 투자자의 매수 수요가 비트코인 상승을 뒷받침했다.", "기관 매수 수요로 상승",
+             ["비트코인은 연준 의사록에서 추가 금리 인상 가능성이 제시된 가운데에도 전날보다 상승했다.","기관 투자자의 매수 수요가 비트코인 상승을 뒷받침했다."]),
+            ("wti",{"price":77,"change_pct":-1.65,"change":-1.2},wti_line,
+             "원유 재고가 200만 배럴 증가하고 수요 둔화 우려가 가격을 압박했다.", "재고 증가·수요 우려로 하락",
+             ["원유 재고가 200만 배럴 증가하고 수요 둔화 우려가 가격을 압박했다."]),
+            ("us10y",{"price":4.1,"change_pct":.76,"change":.031},yield_line,
+             "미국 10년물 국채금리는 상승했다.", "안전자산 선호 확대로 상승",None),
+        ]
+        for asset,quote,line,cause,keyword,expected in cases:
+            heads=[{"title":"당일 시장 시황","body":line+" "+cause,"url":"https://example.com/today","source":"시험","_published":NOW}]
+            answer={"keywords":[keyword],"lines":[line,cause],"source_ids":[1]}
+            with self.subTest(asset=asset),patch.object(m,"collect_naver",return_value=(heads,{})):
+                calls=[]
+                def groq(message):
+                    calls.append(message)
+                    return answer,10
+                result=m.analyze(asset,now=NOW,quotes={asset:quote},groq=groq)
+                self.assertEqual(len(calls),1)
+                if expected is None:
+                    self.assertEqual(result["status"],"wrong_number")
+                else:
+                    self.assertEqual(result["status"],"ok")
+                    self.assertEqual(result["lines"],expected)
+                    self.assertEqual(m.site_item(result,NOW.isoformat())["change_pct"],quote["change_pct"])
+        # A standalone quote is never sufficient reason to publish.
+        self.assertIsNone(m.sanitize_primary_figures("wti",{"keywords":["수요 둔화로 하락"],"lines":[wti_line]},cases[1][1]))
+
+    def test_long_horizon_only_sources_are_not_current_market_reasons(self):
+        from unittest.mock import patch
+        quote={"price":1440,"change_pct":-0.02,"change":-.29}
+        heads=[{"title":"외국인 주식자금 690억달러 빠졌는데…환율은 225원 뚝","body":"올해 하반기 누적 외국인 자금 유출에도 불구하고 환율이 225원 하락한 것으로 집계됐다.","url":"https://example.com/historical","source":"시험","_published":NOW}]
+        answer={"keywords":["외국인 자금 유출로 하락"],"lines":["환율은 외국인 자금 유출에 하락했다."],"source_ids":[1]}
+        with patch.object(m,"collect_naver",return_value=(heads,{})):
+            result=m.analyze("usdkrw",now=NOW,quotes={"usdkrw":quote},groq=lambda _: (answer,10))
+        self.assertEqual(result["status"],"no_reason")
+        current={"title":"원·달러 환율, 전장보다 하락","body":"달러 약세로 이날 원·달러 환율이 소폭 하락했다. 소비자물가는 3.2% 상승했다.","url":"https://example.com/today","source":"시험","_published":NOW}
+        good={"keywords":["달러 약세로 하락"],"lines":["환율은 달러 약세로 하락했다.","소비자물가는 3.2% 상승했다."],"source_ids":[1,2]}
+        with patch.object(m,"collect_naver",return_value=(heads+[current],{})):
+            result=m.analyze("usdkrw",now=NOW,quotes={"usdkrw":quote},groq=lambda _: (good,10))
+        self.assertEqual(result["status"],"ok")
+        self.assertEqual(result["lines"],good["lines"])
+
+    def test_quote_reference_time_and_context_are_preserved(self):
+        quote={"price":10000,"change_pct":3.9,"change":375,"at":NOW.timestamp()}
+        msg=m.build_user_message("sox",{"sox":quote},[{"title":"기사","body":"본문","source":"시험","_published":NOW-dt.timedelta(hours=1)}])
+        self.assertIn("시세 기준 시각: 2026-12-04 15:00 KST",msg)
+        self.assertIn("12-04 14:00",msg)
+        self.assertIn("현재가/수준 10000포인트, 전일 대비 등락률 3.9%, 변동 폭 375포인트",msg)
+        rate=m.quote_context("us10y",{"price":4.1,"change_pct":0.76,"change":0.031})
+        self.assertIn("현재가/수준 4.1%, 전일 대비 등락률 0.76%, 변동 폭 0.031%p",rate)
+        self.assertIn("현재가/수준 1440원",m.quote_context("usdkrw",{"price":1440,"change_pct":-0.02,"change":-0.29}))
 
     def test_keeps_the_single_ai_keyword_with_both_causes_verbatim(self):
         from unittest.mock import patch

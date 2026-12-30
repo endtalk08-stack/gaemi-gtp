@@ -4,7 +4,7 @@
   --collect (its own unit and timer, same times as the stock news): Naver search per asset, 24 hours
   kept in R2 news/stocks/us/MKT-{ASSET}.json
   analysis: the newest 10 stored articles, bodies read without link text
-  -> "대상: 이름 (기호)", "오늘 움직임: 상승/하락" and the articles, nothing else
+  -> "대상: 이름 (기호)", authoritative observed quote and direction, and the articles
   -> one Groq request, never asked again -> validate.
 
 --dry writes the results to a local file only; --publish also uploads the 'ok' ones to
@@ -15,6 +15,7 @@ from __future__ import annotations
 import datetime as dt
 import html
 import json
+import math
 import os
 import re
 import sys
@@ -121,7 +122,7 @@ def tv_quote(symbol, *, get=tv_get):
 
 
 def fetch_quotes(asset_ids, *, get=tv_get):
-    """{asset id: quote}; only the direction (상승/하락) goes to the AI."""
+    """{asset id: quote}; the fetched observation is authoritative for the AI."""
     out = {}
     for asset_id in asset_ids:
         symbol = ASSETS[asset_id]["quote"][1]
@@ -307,7 +308,7 @@ SYSTEM_PROMPT = """당신은 미국 시장 뉴스를 한국 개인투자자에�
 _TWO_LINE_RULE = """3. lines는 정확히 2개, 각 1문장, 뉴스 기사체로 쓰세요. 원인은 한 단계만 쓰세요.
    - lines[0]: 대상 이름으로 시작해서, 가격이 움직인 직접 원인
    - lines[1]: lines[0]을 반복하지 말고, 그 원인이 대상에 어떻게 영향을 주었는지 한 가지만"""
-_FREE_MARKET_RULE = """3. lines는 문장 수 제한 없이 주어진 기사 내용에 맞는 충분한 분량의 자연스러운 한국어 뉴스 기사체로 작성하세요. 대상 이름으로 시작하고 실제 움직임의 직접 원인뿐 아니라 그 원인과 관련된 구체적인 사실, 배경과 시장 영향을 기사에서 확인되는 만큼 빠짐없이 설명하세요. 각 배열 항목은 완결된 기사 문장으로 쓰고, 같은 내용을 반복하거나 기사에 없는 일반론과 추측을 덧붙이지 마세요. 본문과 키워드에는 등락률·금리 등 퍼센트 수치를 넣지 말고 움직임의 방향과 원인을 설명하세요."""
+_FREE_MARKET_RULE = """3. lines는 문장 수 제한 없이 주어진 기사 내용에 맞는 충분한 분량의 자연스러운 한국어 뉴스 기사체로 작성하세요. 대상 이름으로 시작하고 실제 움직임의 직접 원인뿐 아니라 그 원인과 관련된 구체적인 사실, 배경과 시장 영향을 기사에서 확인되는 만큼 빠짐없이 설명하세요. 각 배열 항목은 완결된 기사 문장으로 쓰고, 같은 내용을 반복하거나 기사에 없는 일반론과 추측을 덧붙이지 마세요. 별도로 제공된 실제 시세 관측값이 현재 변동 방향·가격·변동 폭의 기준입니다. 기사 속 과거 또는 다른 시각의 수치로 실제 시세를 대체하지 마세요. 실제 시세 숫자는 참고용이며 본문과 키워드에는 분석 대상 자체의 가격·지수 수준·환율 수준·금리 수준·등락률·변동 폭 수치를 적지 말고 실제 움직임의 방향과 원인을 설명하세요. 대상 외의 재고·물가·정책금리 등 원문에서 확인되는 중요한 원인 수치는 그대로 사용할 수 있습니다. 기사 속 장중·전일·주간 수치나 변동 폭을 현재 가격 또는 오늘 등락률로 해석하지 마세요. 장기 누적 움직임만 설명하는 기사에서 오늘의 직접 원인을 추정하지 말고, 같은 거래일에 실제 움직임과 연결되는 원문 근거가 없으면 기존 규칙 5에 따라 빈 배열로 응답하세요. 예를 들어 환율이 225원 하락했다는 것은 변동 폭이지 225원대 환율이라는 뜻이 아닙니다. 10년물 국채 수익률과 채권 가격은 반대로 움직이며 안전자산 국채 매수 수요 증가 자체를 금리 상승의 직접 원인이라고 쓰지 마세요."""
 assert _TWO_LINE_RULE in SYSTEM_PROMPT
 US_FREE_PROMPT = SYSTEM_PROMPT.replace(_TWO_LINE_RULE, _FREE_MARKET_RULE, 1)
 
@@ -330,11 +331,36 @@ def direction(asset_id, quote):
     return "상승" if value > 0 else "하락" if value < 0 else "보합"
 
 
+def quote_timestamp(quote):
+    try:
+        stamp = float(quote.get("at"))
+        if stamp > 10_000_000_000:
+            stamp /= 1000
+        return dt.datetime.fromtimestamp(stamp, KST).strftime("%Y-%m-%d %H:%M KST")
+    except (AttributeError, TypeError, ValueError, OSError, OverflowError):
+        return ""
+
+
+def quote_context(asset_id, quote):
+    """Label observed quote fields and units separately from article data."""
+    unit = "%" if asset_id == "us10y" else "원" if asset_id == "usdkrw" else "달러" if asset_id in {"wti","gold","btc"} else "포인트"
+    delta_unit = "%p" if asset_id == "us10y" else unit
+    def value(key, suffix):
+        raw = quote.get(key)
+        return f"{raw}{suffix}" if type(raw) in (int,float) and math.isfinite(raw) else "미확인"
+    return (f"실제 시세(기준): 현재가/수준 {value('price',unit)}, "
+            f"전일 대비 등락률 {value('change_pct','%')}, 변동 폭 {value('change',delta_unit)}")
+
+
 def build_user_message(asset_id, quotes, headlines):
     """Same shape as the stock AI message: subject, direction, articles."""
     asset = ASSETS[asset_id]
     lines = [f"대상: {asset['name']} ({asset['symbol']})",
-             f"오늘 움직임: {direction(asset_id, quotes[asset_id])}", "", "기사:"]
+             f"오늘 움직임: {direction(asset_id, quotes[asset_id])}",
+             quote_context(asset_id, quotes[asset_id])]
+    stamp = quote_timestamp(quotes[asset_id])
+    lines.append(f"시세 기준 시각: {stamp or '미확인'} (기사 발행 시각과 구분)")
+    lines.extend(["", "기사:"])
     budget = TOTAL_CHARS
     for index, row in enumerate(headlines, 1):
         stamp = row["_published"].astimezone(KST).strftime("%m-%d %H:%M")
@@ -450,6 +476,161 @@ def percent_off(asset_id, quote, result):
     return False
 
 
+# A separately displayed current quote is authoritative. Never copy the
+# article's own market-price numbers into today's AI narrative. Remove a
+# clearly attached amount only when its removal leaves the causal sentence
+# intact; otherwise reject that output (without guessing a replacement).
+_PRICE_NUMBER = rf"{_MOVE_NUMBER}(?:\s*[만억천백](?:\s*{_MOVE_NUMBER})?)*"
+_PRICE_UNITS = {
+    "usdkrw": r"원(?:대|선)?", "btc": r"(?:달러|원)(?:대|선)?",
+    "gold": r"(?:달러|원)(?:대|선)?", "wti": r"(?:달러|원)(?:대|선)?",
+    "us10y": r"(?:%\s*[pP]?|퍼센트(?:\s*포인트)?|[bB][pP]|베이시스\s*포인트)(?:대|선)?",
+}
+_PERCENT_UNITS = r"(?:%\s*[pP]?|퍼센트(?:\s*포인트)?|프로(?:\s*포인트)?|[bB][pP]|베이시스\s*포인트)"
+_DIRECT_SUBJECT = dict(_MOVE_SUBJECT, usdkrw=r"(?:원\s*[·/\-]?\s*달러\s*환율|달러\s*환율|환율|USDKRW)",
+                       wti=r"(?:WTI(?:\s*(?:유가|선물))?|서부텍사스산\s*원유|국제\s*유가|원유\s*가격|USOIL)")
+# Exact economic contradiction: a direct increase in demand for safe-haven
+# bonds cannot itself cause their yield to rise. Other simultaneous drivers
+# (inflation, supply, monetary policy) must not be silently replaced.
+_SAFE_DEMAND = re.compile(r"(?:안전\s*자산(?:인)?\s*(?:미국\s*)?(?:국채|채권)?|(?:미국\s*)?(?:국채|채권))\s*"
+                          r"(?:(?:수요|선호|매수세|매수)\s*)?(?:이|가|는|은|의)?\s*(?:증가|확대|강화|강해|높아|늘어|몰리)"
+                          r"[^.!?。！？]{0,22}(?:로 인해|때문에|영향으로|로|해|면서|따라|돼|되어|[,，])[^.!?。！？]{0,42}"
+                          r"(?:금리|수익률)(?:이|가|은|는|를|을)?\s*(?:상승|올랐|급등|끌어올)", re.I)
+_REVERSED_SAFE_CAUSE = re.compile(r"(?:금리|수익률)(?:이|가|은|는)?\s*(?:상승|올랐|급등)[^.!?。！？]{0,16}"
+                                  r"(?:원인|이유|배경)(?:은|는|이|가)?\s*[^.!?。！？]{0,15}"
+                                  r"(?:안전\s*자산|국채|채권)\s*(?:수요|선호|매수세|매수)\s*(?:증가|확대|강화)", re.I)
+
+
+def sanitize_primary_figures(asset_id, result, quote=None):
+    """Keep valid cause facts; remove only safely identifiable quote figures.
+
+    Direct target statements with complicated ranges or price-level phrasing
+    are not rewritten: interpretation would require guessing.
+    """
+    if not isinstance(result, dict):
+        return result
+    units = rf"(?:{_PERCENT_UNITS}|{_PRICE_UNITS.get(asset_id, r'포인트|p')})"
+    subject = _DIRECT_SUBJECT[asset_id]
+    # Only the plain movement-amount form can be removed independently.
+    amount = rf"[+\-−]?\s*{_PRICE_NUMBER}\s*{units}"
+    plain = re.compile(rf"(?<![\w])(?P<subject>{subject})(?P<prefix>{_MOVE_PREFIX})"
+                       rf"(?P<amount>{amount})[\s]*(?:가량\s*|정도\s*)?(?={_MOVE_VERB})", re.I)
+    # Find direct subject + number where the phrase is a market quote or level,
+    # rather than a surrounding cause (CPI 3%, inventory 20만배럴, etc.).
+    direct = re.compile(rf"(?<![\w])(?:{subject})\s*(?:은|는|이|가|의|도)?\s*"
+                        rf"(?:(?:오늘|금일|장중|한때|마감|전일\s*대비|전날보다|전장보다|전\s*거래일\s*대비|가격|수준|달러당|등락률|변동\s*폭|종가|약)\s*)*"
+                        rf"[,：:]?\s*{amount}(?:\s*(?:에서|까지|에서부터|부근|수준|선|대|를|을|에|로|가량|정도|보다|\(|\)))?", re.I)
+    causal_amount = re.compile(rf"(?P<lead>(?<![\w])(?:{subject})[^.!?。！？]{{0,140}}?"
+                               rf"(?:영향으로|여파로|기대감에|우려로|소식에|부담에|힘입어|때문에|따라|속에|가운데에도|가운데|에|로)"
+                               rf"\s+(?:(?:전날보다|전일\s*대비|전장보다|전\s*거래일\s*대비)\s*)?){amount}\s*(?:가량\s*|정도\s*)?(?={_MOVE_VERB})", re.I)
+    # Quote direction must agree for an explicitly current direct move.
+    # Historical observations may differ; do not compare their directions.
+    current_move = re.compile(rf"(?<![\w])(?:{subject}){_MOVE_PREFIX}"
+                              r"(?P<move>상승|급등|폭등|반등|올랐|오르|하락|급락|폭락|내렸|떨어|내려|밀렸|보합)", re.I)
+    # A target-only quote sentence provides no analytical reason; if another
+    # sentence independently explains the reason it can be omitted. This is
+    # intentionally a strict whole-sentence grammar, not a blanket filter.
+    quote_only = re.compile(rf"^\s*(?:{subject})(?:은|는|이|가)?\s*"
+                            rf"(?:\d{{1,2}}월\s*\d{{1,2}}일\s*)?(?:배럴당\s*|온스당\s*|달러당\s*)?"
+                            rf"{amount}\s*(?:로|에|에서|를|을)?\s*(?:전일\s*대비|전날보다|전장보다|전\s*거래일\s*대비)?\s*"
+                            rf"(?:{amount}\s*)?(?:{_MOVE_VERB})(?:하며|해|했다|했고|했으며|하며\s*하락|하며\s*상승|했다가)?\s*"
+                            r"(?:하락|상승)?\s*(?:마감했다|거래됐다|거래되었다|거래되었습니다|마감하였다|했다|다)?[.!?。！？]?\s*$", re.I)
+    # Preserve the independently explained move, while removing a trailing
+    # target-price quote (e.g. 상승해 4만8,373.35달러에 거래됐다).
+    trailing_level = re.compile(rf"(?P<move>상승|하락|급등|급락|폭등|폭락|반등)해\s*"
+                                rf"(?:배럴당\s*|온스당\s*)?{amount}\s*(?:에|로)\s*"
+                                r"(?:거래(?:됐다|되었다|되었습니다|를 마쳤다)|마감(?:했다|하였다))[.!?。！？]?\s*$", re.I)
+    causal_line = re.compile(r"(?:영향으로|여파로|기대감에|우려로|소식에|부담에|힘입어|때문에|따라|속에|가운데|원인|요인|압박|부추겼|끌어올렸|수요|공급|매도|매수|재고|물가|정책|금리)")
+    # Residual price only when directly associated with a quote predicate;
+    # context quantities (e.g. inventory, CPI) don't have a quote predicate.
+    residual_level = re.compile(rf"{amount}\s*(?:에서|까지|부근|수준|대|선|를|을|에|로)?\s*"
+                                r"(?:거래(?:되|됐)|마감|기록|돌파|넘어|찍었|유지)", re.I)
+    orphan = re.compile(rf"^\s*(?:오늘|금일|장중|한때|마감)?\s*{amount}\s*(?:가량\s*|정도\s*)?(?={_MOVE_VERB})", re.I)
+    # An isolated number before a price predicate is ambiguous. Fail closed
+    # rather than deleting unrelated economic statistics within a statement.
+    orphan_level = re.compile(rf"^\s*(?:오늘|금일|장중|한때|마감)?\s*{amount}\s*(?:에서|까지|수준|부근|대|선|를|을|에|로)", re.I)
+    def direction_of(verb):
+        return "보합" if verb == "보합" else "상승" if verb in {"상승","급등","폭등","반등","올랐","오르","뛰었"} else "하락"
+    def wrong_current_amount(text):
+        if quote is None:
+            return False
+        for pattern in (plain, causal_amount, orphan):
+            for match in pattern.finditer(text):
+                verb = re.match(_MOVE_VERB, text[match.end():], re.I)
+                if verb and direction_of(verb.group()) != direction(asset_id, quote):
+                    return True
+        return False
+    clean_result = dict(result)
+    omitted_quote = False
+    for field in ("keywords", "lines"):
+        values = result.get(field)
+        if not isinstance(values, list):
+            continue
+        clean_values = []
+        for value in values:
+            if not isinstance(value,str):
+                clean_values.append(value)
+                continue
+            if asset_id == "us10y" and (_SAFE_DEMAND.search(value) or _REVERSED_SAFE_CAUSE.search(value)):
+                return None
+            if wrong_current_amount(value):
+                return None
+            before = value
+            if field == "lines" and quote_only.fullmatch(value):
+                omitted_quote = True
+                continue
+            # Preserve the cause token and movement verb; remove the quoted
+            # amount without substituting a fresh number or fabricated cause.
+            value = plain.sub(lambda m: (m.group("subject") + m.group("prefix")).rstrip() + " ", value)
+            value = causal_amount.sub(lambda m: m.group("lead"), value)
+            value = orphan.sub("", value)
+            if re.search(rf"(?<![\w])(?:{subject})", value, re.I):
+                value = trailing_level.sub(lambda m: m.group("move")+"했다.", value)
+            if quote is not None:
+                expected = direction(asset_id, quote)
+                for found in current_move.finditer(value):
+                    verb = found.group("move")
+                    observed = direction_of(verb)
+                    if observed != expected:
+                        return None
+            if field == "keywords" and before != value and len(value.split()) < 2:
+                return None
+            if direct.search(value) or orphan_level.search(value):
+                return None
+            if re.search(rf"(?<![\w])(?:{subject})", value, re.I) and residual_level.search(value):
+                return None
+            clean_values.append(value)
+        clean_result[field] = clean_values
+    if omitted_quote and (not clean_result.get("lines") or not any(causal_line.search(line) for line in clean_result["lines"])):
+        return None
+    return clean_result
+
+
+_LONG_HORIZON = re.compile(r"상반기|하반기|연초\s*이후|연초\s*대비|올해\s*들어|지난해|연간|월간|분기\s*누적|누적|"
+                           r"(?:지난|최근|올해)\s*\d+\s*(?:개월|달|주|년)(?!\s*물)")
+_CURRENT_MARKER = re.compile(r"오늘|금일|이날|장중|마감|전일\s*대비|전장\s*(?:대비|보다)|전날\s*(?:대비|보다)|"
+                             r"전\s*거래일\s*(?:대비|보다)|현재|\d{1,2}일\s*(?:오전|오후|장중|장\s*마감)")
+def historical_only_sources(asset_id, result, headlines):
+    """Guard explicit long-period-only evidence, not ordinary recent reporting.
+
+    Only refuse if all cited articles unequivocally contain long-horizon
+    descriptions of the target and no same-session target evidence. Source
+    timestamps alone cannot establish whether the event is today's event.
+    """
+    subjects = re.compile(_DIRECT_SUBJECT[asset_id], re.I)
+    selected = [headlines[i-1] for i in result["source_ids"]]
+    if not selected:
+        return False
+    for article in selected:
+        text = " ".join(str(article.get(k) or "") for k in ("title","description","body"))
+        target_contexts = [text[max(0, match.start()-100):match.end()+100] for match in subjects.finditer(text)]
+        if any(_CURRENT_MARKER.search(context) for context in target_contexts):
+            return False
+        if not any(_LONG_HORIZON.search(context) for context in target_contexts):
+            return False
+    return True
+
+
 def keywords_in_titles(keywords, headlines, source_ids):
     """Keep only keywords whose words (2+ letters) all appear in the titles of the cited articles
     (all given articles when none is cited). Drops the AI's own interpretations (owner 2026-12-07)."""
@@ -508,13 +689,16 @@ def analyze(asset_id, *, now, quotes, groq=call_groq, fetch=None, reader=None):
     raw = result.get("keywords") if isinstance(result, dict) else None
     if raw == []:
         return {**out, "status": "no_reason", "tokens": tokens}
-    if isinstance(result, dict) and percent_off(asset_id, quote, result):
-        return {**out, "status": "wrong_number", "tokens": tokens}
     problems = validate(result, len(headlines), free_lines=free_lines)
     if problems:
         return {**out, "status": "invalid", "tokens": tokens, "problems": problems}
+    if historical_only_sources(asset_id, result, headlines):
+        return {**out, "status": "no_reason", "tokens": tokens}
+    result = sanitize_primary_figures(asset_id, result, quote)
+    if result is None or percent_off(asset_id, quote, result):
+        return {**out, "status": "wrong_number", "tokens": tokens}
     return {**out, "status": "ok", "tokens": tokens,
-            "keywords": [raw[0].strip()], "lines": [l.strip() for l in result["lines"]],
+            "keywords": [result["keywords"][0].strip()], "lines": [l.strip() for l in result["lines"]],
             "source_ids": result.get("source_ids")}
 
 
@@ -567,7 +751,8 @@ def analyze_usclose(*, now, quotes, groq=None, fetch=read_stored_market_news, re
         return {**out, "status": "no_news"}
     if not any(len(r.get("body") or r.get("description") or "") >= 80 for r in heads):
         return {**out, "status": "no_body"}
-    msg = f"대상: 뉴욕증시 마감\n실제 거래일: {day.isoformat()} (미국 현지)\n" + "\n".join(f"{n}: {d}" for n,d in zip(names,dirs)) + f"\n전체: {movement}\n기사:\n"
+    msg = f"대상: 뉴욕증시 마감\n실제 거래일: {day.isoformat()} (미국 현지)\n" + "\n".join(f"{n}: {d}" for n,d in zip(names,dirs)) + f"\n전체: {movement}\n"
+    msg += "\n".join(f"{name} {quote_context(a, quotes[a])}; 시세 기준 시각: {quote_timestamp(quotes[a]) or '미확인'}" for name,a in zip(names,US_CLOSE_INDEXES)) + "\n기사:\n"
     msg += "\n".join(f"[{i}] ({r['_published'].astimezone(KST).strftime('%m-%d %H:%M')}) {r['title']} / {(r.get('body') or r.get('description') or '')[:BODY_CHARS]}" for i,r in enumerate(heads,1))
     call = groq or (lambda message: call_groq(message,system_prompt=US_CLOSE_PROMPT))
     result,tokens = call(msg)
@@ -582,8 +767,10 @@ def analyze_usclose(*, now, quotes, groq=None, fetch=read_stored_market_news, re
     if problems:
         return {**out,"status":"invalid","tokens":tokens,"problems":problems}
     # Each index has its own quote; contextual figures are not index returns.
-    if any(percent_off(a, quotes[a], result) for a in US_CLOSE_INDEXES):
-        return {**out,"status":"wrong_number","tokens":tokens}
+    for a in US_CLOSE_INDEXES:
+        result = sanitize_primary_figures(a, result, quotes[a])
+        if result is None or percent_off(a, quotes[a], result):
+            return {**out,"status":"wrong_number","tokens":tokens}
     return {**out,"status":"ok","tokens":tokens,"keywords":[result["keywords"][0].strip()],
             "lines":[l.strip() for l in result["lines"]],"source_ids":result["source_ids"],
             "session_date":day.isoformat(),"related_assets":list(US_CLOSE_INDEXES)}
