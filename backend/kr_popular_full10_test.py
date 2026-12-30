@@ -643,7 +643,7 @@ def main(expected_slot=None):
             return 0
         if slot == "20":
             # Do not capture 19:59 before the final 20:00 poll has had time to finish.
-            final_wait = (now.replace(hour=20, minute=1, second=5, microsecond=0) - now).total_seconds()
+            final_wait = (now.replace(hour=20, minute=1, second=30, microsecond=0) - now).total_seconds()
             if final_wait > 0:
                 time.sleep(final_wait)
                 now = dt.datetime.now(KST)
