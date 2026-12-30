@@ -89,9 +89,26 @@ function bgMotionEase(t,name){
  const m=String(name||'').match(/^cubic-bezier\(([^)]+)\)$/);const values=m?m[1].split(',').map(Number):name==='ease-in'?[.42,0,1,1]:[.42,0,.58,1];
  return bgEase(t,...values);
 }
+function widgetTop(H,offset=0){return H*(.03+Math.max(-20,Math.min(20,Number(offset)||0))/100);}
+// The topic widget is a real original snapshot. If foreground news is present,
+// fit all of its animated rank rows into the otherwise empty top band, instead
+// of drawing them through the headline. Other snapshot widgets keep their size.
+function widgetFrameWidth(bg,W,H,hasForeground){
+ if(bg?.kind!=='topics'||!hasForeground)return W;
+ let width=W;
+ for(const page of bg.frames||[]){
+  for(const detail of ['taxonomy','news']){
+   const image=page[detail],g=page.geometry?.[detail]||page.geometry;
+   if(!image?.width||!g?.nodes?.length)continue;
+   const bottom=Math.max(...g.nodes.map(n=>n.y+n.height),g.header?g.header.y+g.header.height:0)+32;
+   if(bottom>0)width=Math.min(width,image.width*(H*.15-widgetTop(H))/bottom);
+  }
+ }
+ return Math.max(1,width);
+}
 function drawWidgetBackground(ctx,bg,W,H,elapsed,hideChrome=false){
  const state=bgFrameState(bg,elapsed),{page,image}=state;if(!image?.width||!image?.height)return false;
- const g=page.geometry?.[state.detail]||page.geometry,ratio=W/image.width,top=H*.03;
+ const g=page.geometry?.[state.detail]||page.geometry,ratio=W/image.width,top=widgetTop(H,bg.positionY);
  // Keep the original interactive header in the editor, but not in playback
  // or captured video. Preserve the original rows, placement and animation.
  if(hideChrome&&g){
@@ -190,7 +207,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
  function classification(x,y,w,h,size,sideGap=0){
   const main=String(model.main||''),sub=String(model.sub||'');
   const question=model.direction==='up'||model.direction==='down';
-  const mainCategoryColor=light?'#66686D':'#A9A9A9',subCategoryColor=light?'#936800':'#FFD84D';
+  const mainCategoryColor=light?'#936800':'#FFD84D',subCategoryColor=mainCategoryColor;
   let px=size*scale,subPx=portrait?(question?136:100)*scale:question?px*1.25:px;
   let gap=main&&sub?24*scale:0;
   const widths=()=>{font(px,800);const m=ctx.measureText(main).width;font(subPx,800);return [m,ctx.measureText(sub).width];};
@@ -321,7 +338,8 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    const v=bg.video,ratio=Math.max(W/v.videoWidth,H/v.videoHeight);
    ctx.save();ctx.globalAlpha=.55;ctx.drawImage(v,(W-v.videoWidth*ratio)/2,(H-v.videoHeight*ratio)/2,v.videoWidth*ratio,v.videoHeight*ratio);ctx.restore();
   }else if(hasBackground&&bg.frames?.length){
-   drawWidgetBackground(ctx,bg,W,H,animationTime??0,model.hideWidgetChrome===true);
+   const width=widgetFrameWidth(bg,W,H,Boolean(model.subject||model.keyword));
+   ctx.save();ctx.translate((W-width)/2,0);drawWidgetBackground(ctx,bg,width,H,animationTime??0,model.hideWidgetChrome===true);ctx.restore();
   }else if(hasBackground){
    const marketLabel=bg.market==='kr'?'국내':'해외';
    const label={popular:'인기 종목',sector:'강세 섹터',schedule:'다음 주 주요일정',market:'시장 분석'}[bg.kind];
@@ -448,7 +466,7 @@ function mount(host){
  const card=host.closest('[data-central-widget-id]');
  const head=document.createElement('div');
  head.className='gsc-head gnw-head esh-head';
- head.innerHTML='<span class="gsc-head__title" data-widget-drag-handle="editorial-shorts" title="끌어서 이동">영상 녹화</span><button type="button" class="esh-action esh-play" data-esh-play disabled>▶ 재생</button><button type="button" class="esh-action esh-record" data-esh-record disabled>● 녹화</button><button type="button" class="esh-action" data-esh-download hidden>다운로드</button><button type="button" class="esh-action" data-esh-full>캡처 화면</button><div class="esh-option-control" data-esh-option-control><button type="button" class="esh-action" data-esh-edit-toggle aria-expanded="false" aria-controls="editorialVideoDirect">편집</button><div class="esh-option-panel esh-direct-panel" id="editorialVideoDirect" hidden><label>바탕색<select data-esh-tone><option value="dark">블랙</option><option value="light">화이트</option></select></label><label>세로 영상 배경<select data-esh-background><option value="none">배경 위젯 없음</option><option value="topics">뉴스순위 · 섹터·테마·종목</option><option value="popular">인기순위</option><option value="sector">강세섹터</option><option value="schedule">다음 주 주요일정</option><option value="market">시장 분석</option><option value="photo">사진</option><option value="video">영상</option></select></label><label data-esh-photo-wrap hidden>배경 사진<input data-esh-background-photo type="file" accept="image/png,image/jpeg,image/webp"></label><label data-esh-video-wrap hidden>배경 영상 (무음 반복)<input data-esh-background-video type="file" accept="video/mp4,video/webm,video/quicktime,video/*"></label><label>배경 시장<select data-esh-background-market><option value="kr">국내</option><option value="us">해외</option></select></label><p data-esh-background-status role="status"></p><label>낭독 방식<select data-esh-mode><option value="article">기사 그대로</option><option value="gaemirong">개미롱 반말</option><option value="custom" selected>직접 멘트</option></select></label><label>등락률·문구<input data-esh-rate type="text" placeholder="예: 12% 급등"></label><label data-esh-custom-wrap>직접 쓴 멘트<textarea data-esh-script maxlength="1200" rows="5"></textarea></label><div data-esh-ai-wrap hidden><button type="button" class="esh-action" data-esh-generate>반말 대본 만들기</button><button type="button" class="esh-action" data-esh-check>연결 · 무료 한도 확인</button><label>영상용 대본<textarea data-esh-ai-script maxlength="1200" rows="7" placeholder="대본을 만든 뒤 수정할 수 있어요."></textarea></label><p class="esh-ai-status" data-esh-ai-status role="status"></p></div></div></div><div class="esh-option-control" data-esh-option-control><button type="button" class="esh-action esh-menu-toggle" data-esh-size-toggle aria-label="영상 크기 선택" title="영상 크기 선택" aria-expanded="false" aria-controls="editorialVideoMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button><div class="esh-option-panel esh-size-menu" id="editorialVideoMenu" role="group" aria-label="영상 크기" hidden><button type="button" data-esh-size-choice="1920" aria-pressed="false">가로 · 16:9</button><button type="button" data-esh-size-choice="1080" aria-pressed="true">세로 · 9:16</button></div></div><button type="button" class="gsc-head__button" aria-expanded="true" aria-controls="editorialShortsBody" aria-label="쇼츠 접기" title="쇼츠 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>';
+ head.innerHTML='<span class="gsc-head__title" data-widget-drag-handle="editorial-shorts" title="끌어서 이동">영상 녹화</span><button type="button" class="esh-action esh-play" data-esh-play disabled>▶ 재생</button><button type="button" class="esh-action esh-record" data-esh-record disabled>● 녹화</button><button type="button" class="esh-action" data-esh-download hidden>다운로드</button><button type="button" class="esh-action" data-esh-full>캡처 화면</button><div class="esh-option-control" data-esh-option-control><button type="button" class="esh-action" data-esh-edit-toggle aria-expanded="false" aria-controls="editorialVideoDirect">편집</button><div class="esh-option-panel esh-direct-panel" id="editorialVideoDirect" hidden><label>바탕색<select data-esh-tone><option value="dark">블랙</option><option value="light">화이트</option></select></label><label>세로 영상 배경<select data-esh-background><option value="none">배경 위젯 없음</option><option value="topics">뉴스순위 · 섹터·테마·종목</option><option value="popular">인기순위</option><option value="sector">강세섹터</option><option value="schedule">다음 주 주요일정</option><option value="market">시장 분석</option><option value="photo">사진</option><option value="video">영상</option></select></label><label data-esh-photo-wrap hidden>배경 사진<input data-esh-background-photo type="file" accept="image/png,image/jpeg,image/webp"></label><label data-esh-video-wrap hidden>배경 영상 (무음 반복)<input data-esh-background-video type="file" accept="video/mp4,video/webm,video/quicktime,video/*"></label><label>배경 시장<select data-esh-background-market><option value="kr">국내</option><option value="us">해외</option></select></label><label data-esh-widget-position-wrap hidden>배경 위젯 위치 (위 ↔ 아래)<input type="range" data-esh-widget-position min="-20" max="20" step="1" value="0"><output data-esh-position-value>0%</output></label><p data-esh-background-status role="status"></p><label>낭독 방식<select data-esh-mode><option value="article">기사 그대로</option><option value="gaemirong">개미롱 반말</option><option value="custom" selected>직접 멘트</option></select></label><label>등락률·문구<input data-esh-rate type="text" placeholder="예: 12% 급등"></label><label data-esh-custom-wrap>직접 쓴 멘트<textarea data-esh-script maxlength="1200" rows="5"></textarea></label><div data-esh-ai-wrap hidden><button type="button" class="esh-action" data-esh-generate>반말 대본 만들기</button><button type="button" class="esh-action" data-esh-check>연결 · 무료 한도 확인</button><label>영상용 대본<textarea data-esh-ai-script maxlength="1200" rows="7" placeholder="대본을 만든 뒤 수정할 수 있어요."></textarea></label><p class="esh-ai-status" data-esh-ai-status role="status"></p></div></div></div><div class="esh-option-control" data-esh-option-control><button type="button" class="esh-action esh-menu-toggle" data-esh-size-toggle aria-label="영상 크기 선택" title="영상 크기 선택" aria-expanded="false" aria-controls="editorialVideoMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button><div class="esh-option-panel esh-size-menu" id="editorialVideoMenu" role="group" aria-label="영상 크기" hidden><button type="button" data-esh-size-choice="1920" aria-pressed="false">가로 · 16:9</button><button type="button" data-esh-size-choice="1080" aria-pressed="true">세로 · 9:16</button></div></div><button type="button" class="gsc-head__button" aria-expanded="true" aria-controls="editorialShortsBody" aria-label="쇼츠 접기" title="쇼츠 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>';
  card.querySelector(':scope > .central-widget-card__top')?.remove();
  host.before(head);
  host.id='editorialShortsBody';
@@ -485,7 +503,7 @@ function mount(host){
  const recordButton=head.querySelector('[data-esh-record]'),downloadButton=head.querySelector('[data-esh-download]');
  const mode=get('mode'),aiScript=get('ai-script'),generate=get('generate'),check=get('check'),aiStatus=get('ai-status'),customWrap=get('custom-wrap'),aiWrap=get('ai-wrap');
  const drafts=new Map();let generating=false,checking=false;
- const background=get('background'),backgroundMarket=get('background-market'),backgroundStatus=get('background-status'),backgroundPhoto=get('background-photo'),photoWrap=get('photo-wrap'),backgroundVideo=get('background-video'),videoWrap=get('video-wrap'),tone=get('tone'),widgetControls=get('widget-controls');let backgroundData=null,backgroundPending=false,backgroundSerial=0,photoUrl='',videoUrl='',videoElement=null,widgetMenuOpen=false,schedulePeriod='week',scheduleRaw=null;
+ const background=get('background'),backgroundMarket=get('background-market'),backgroundStatus=get('background-status'),backgroundPhoto=get('background-photo'),photoWrap=get('photo-wrap'),backgroundVideo=get('background-video'),videoWrap=get('video-wrap'),tone=get('tone'),widgetControls=get('widget-controls'),widgetPosition=get('widget-position'),widgetPositionWrap=get('widget-position-wrap'),positionValue=get('position-value');const widgetOffsets=new Map();let backgroundData=null,backgroundPending=false,backgroundSerial=0,photoUrl='',videoUrl='',videoElement=null,widgetMenuOpen=false,schedulePeriod='week',scheduleRaw=null;
  function releaseVideo(){if(videoElement){videoElement.onloadeddata=videoElement.onerror=null;videoElement.pause();videoElement.removeAttribute('src');videoElement.load();videoElement=null;}if(videoUrl){URL.revokeObjectURL(videoUrl);videoUrl='';}}
  function playVideo(){if(videoElement&&backgroundData?.kind==='video'&&size.value==='1080'&&!host.hidden&&!document.hidden&&videoElement.paused)void videoElement.play().catch(()=>{});}
  function pauseVideo(){if(videoElement&&!videoElement.paused)videoElement.pause();}
@@ -519,6 +537,7 @@ function mount(host){
   finally{if(id===backgroundSerial){backgroundPending=false;paint();}}
  }
  background.onchange=backgroundMarket.onchange=backgroundPhoto.onchange=backgroundVideo.onchange=loadBackground;
+ widgetPosition.oninput=()=>{if(widgetPosition.disabled||!backgroundData?.frames?.length)return;widgetOffsets.set(backgroundData.kind,Math.max(-20,Math.min(20,Number(widgetPosition.value)||0)));paint();};
  tone.onchange=()=>{if(['topics','popular','sector','schedule'].includes(background.value))void loadBackground();else paint();};
  const sizeToggle=get('size-toggle'),editToggle=get('edit-toggle'),sizeMenu=head.querySelector('#editorialVideoMenu'),editPanel=head.querySelector('#editorialVideoDirect');
  const choices=[...head.querySelectorAll('[data-esh-size-choice]')];
@@ -533,7 +552,7 @@ function mount(host){
  const images=Object.fromEntries([...character.querySelectorAll('img')].map(img=>[img.dataset.mouth,img]));
  const contextAvailable=(()=>{try{return Boolean(canvas.getContext('2d'));}catch(_){return false;}})();
  if(contextAvailable)frame.classList.add('esh-canvas-active');
- function draw(previewTime=null){if(contextAvailable)renderCanvas(canvas,{...model,images,tone:tone.value,background:size.value==='1080'?backgroundData:null,hideWidgetChrome:phase==='loading'||phase==='speaking'||Boolean(recording)||finalizing},mouth,phase==='speaking'?Math.max(0,Date.now()-speakingStartedAt):Number.isFinite(previewTime)?previewTime:null);}
+ function draw(previewTime=null){if(contextAvailable)renderCanvas(canvas,{...model,images,tone:tone.value,background:size.value==='1080'&&backgroundData?{...backgroundData,positionY:widgetOffsets.get(backgroundData.kind)||0}:null,hideWidgetChrome:phase==='loading'||phase==='speaking'||Boolean(recording)||finalizing},mouth,phase==='speaking'?Math.max(0,Date.now()-speakingStartedAt):Number.isFinite(previewTime)?previewTime:null);}
  function motionVisible(){return !host.hidden&&!document.hidden&&(phase==='speaking'||Boolean(model.sectors?.length||model.themes?.length||(size.value==='1080'&&(backgroundData?.frames?.length||backgroundData?.kind==='video'))));}
  function animate(){
    if(frameRequest||!motionVisible())return;
@@ -621,10 +640,10 @@ function mount(host){
    const first=backgroundData?.frames?.[0],image=first?.taxonomy,g=first?.geometry?.taxonomy||first?.geometry;
    if(size.value!=='1080'||size.disabled||Boolean(recording)||finalizing||!image?.width||!g?.controls){widgetControls.hidden=true;return;}
    widgetControls.hidden=false;
-   Object.assign(widgetControls.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:'2'});
-   const ratio=canvas.width/image.width,W=canvas.width,H=canvas.height;
+   Object.assign(widgetControls.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:'2',overflow:'hidden'});
+   const W=canvas.width,H=canvas.height,width=widgetFrameWidth(backgroundData,W,H,Boolean(model.subject||model.keyword)),left=(W-width)/2,ratio=width/image.width,top=widgetTop(H,widgetOffsets.get(backgroundData.kind));
    const place=(el,rect)=>{
-    Object.assign(el.style,{position:'absolute',left:(rect.x*ratio/W*100)+'%',top:((H*.03+rect.y*ratio)/H*100)+'%',width:(rect.width*ratio/W*100)+'%',height:(rect.height*ratio/H*100)+'%',pointerEvents:'auto'});
+    Object.assign(el.style,{position:'absolute',left:((left+rect.x*ratio)/W*100)+'%',top:((top+rect.y*ratio)/H*100)+'%',width:(rect.width*ratio/W*100)+'%',height:(rect.height*ratio/H*100)+'%',pointerEvents:'auto'});
    };
    const control=(key,label,fn)=>{
     const rect=g.controls[key];if(!rect?.width||!rect.height)return;
@@ -644,7 +663,7 @@ function mount(host){
    control('close','배경 위젯 닫기',()=>{background.value='none';void loadBackground();});
    if(widgetMenuOpen&&markets&&g.controls.market){
     const rect=g.controls.market,m=document.createElement('div');m.className=backgroundData.kind==='sector'?'gswr-market-menu':'gnw-broadcast-menu kr-popular__market-menu';m.dataset.eshWidgetMarketMenu='true';m.setAttribute('role','group');m.setAttribute('aria-label','시장 선택');
-    Object.assign(m.style,{position:'absolute',left:'auto',right:Math.max(0,100-(rect.x+rect.width)*ratio/W*100)+'%',top:((H*.03+(rect.y+rect.height)*ratio)/H*100)+'%',width:'112px',maxWidth:'45%',pointerEvents:'auto',zIndex:'3',background:tone.value==='light'?'#fff':'#1b1c20',color:tone.value==='light'?'#262626':'#ddd',border:'1px solid '+(tone.value==='light'?'#ddd':'#444')});
+    Object.assign(m.style,{position:'absolute',left:'auto',right:Math.max(0,100-(left+(rect.x+rect.width)*ratio)/W*100)+'%',top:((top+(rect.y+rect.height)*ratio)/H*100)+'%',width:'112px',maxWidth:'45%',pointerEvents:'auto',zIndex:'3',background:tone.value==='light'?'#fff':'#1b1c20',color:tone.value==='light'?'#262626':'#ddd',border:'1px solid '+(tone.value==='light'?'#ddd':'#444')});
     if(g.controls.menu){const p=g.controls.menu;place(m,p);m.style.right='auto';m.style.maxWidth='none';m.style.width=(p.width*ratio/W*100)+'%';m.style.height='auto';}
     const options=g.controls.options?.filter(o=>['kr','us'].includes(o.value))||[];
     for(const [market,name] of options.length?options.map(o=>[o.value,o.label]):[['kr','국내'],['us','해외']]){const b=document.createElement('button');b.type='button';b.textContent=name;b.dataset.eshWidgetMarket=market;b.setAttribute('aria-pressed',String(backgroundMarket.value===market));b.onclick=e=>{e.stopPropagation();widgetMenuOpen=false;if(backgroundMarket.value!==market){backgroundMarket.value=market;void loadBackground();}else syncWidgetControls();};m.append(b);}
@@ -676,6 +695,7 @@ function mount(host){
    customWrap.hidden=mode.value!=='custom';aiWrap.hidden=mode.value!=='gaemirong';
    const locked=size.disabled||generating;
    mode.disabled=aiScript.disabled=tone.disabled=locked;background.disabled=backgroundMarket.disabled=backgroundPhoto.disabled=backgroundVideo.disabled=locked||size.value!=='1080';photoWrap.hidden=background.value!=='photo';videoWrap.hidden=background.value!=='video';
+   widgetPositionWrap.hidden=size.value!=='1080'||!backgroundData?.frames?.length;widgetPosition.disabled=locked||widgetPositionWrap.hidden;widgetPosition.value=String(widgetOffsets.get(backgroundData?.kind)||0);positionValue.textContent=(Number(widgetPosition.value)>0?'+':'')+widgetPosition.value+'%';
    generate.disabled=locked||!selected||checking;check.disabled=locked||checking;
    button.disabled=Boolean(recording)||finalizing||(!play&&!canPlay());
    recordButton.disabled=!contextAvailable||finalizing||(!recording&&!canPlay())||Boolean(play&&!recording);
