@@ -6,6 +6,7 @@ analysis, independent quote provider, model fallback, or price/news mutation.
 from __future__ import annotations
 import datetime as dt
 import http.client
+import hashlib
 import json
 import os
 import re
@@ -18,7 +19,7 @@ from urllib.parse import urlsplit
 
 from backend import kr_popular_full10_test as common
 from backend.providers import broadcast_etf_ranks as ranks
-from backend.us_news_shared import read_r2_json, upload_json
+from backend.us_news_shared import read_r2_json
 from backend.services.news_feed import _fetch_queries
 from backend.services.news_detail import read_selected_article_details
 
@@ -152,10 +153,44 @@ def validated(answer, sector, papers, slot, now):
 def fingerprint(papers):
     return sorted(set(common.source_identity(p["url"]) for p in papers if p.get("url")))
 
+def write_public_sector(payload):
+    """Signed PUT restricted to the new domestic sector feed, not general news."""
+    if payload.get("ok") is not True or payload.get("version") != 1 or payload.get("publication_enabled") is not True or not isinstance(payload.get("items"), list):
+        raise ValueError("invalid_kr_sector_public_feed")
+    if any(not isinstance(x, dict) or x.get("market") != "kr" or not str(x.get("id", "")).startswith("kr-sector-why-up-") for x in payload["items"]):
+        raise ValueError("invalid_kr_sector_public_item")
+    from backend.services import r2_news_uploader as uploader
+    import requests
+    account = str(uploader.ACCOUNT_ID)
+    if not re.fullmatch(r"[a-f0-9]{32}", account) or uploader.BUCKET != "gaemigtp-news-data":
+        raise ValueError("unexpected_kr_sector_bucket")
+    body = json.dumps(payload, ensure_ascii=False, separators=(",",":")).encode("utf-8")
+    if len(body) > 262_144:
+        raise ValueError("kr_sector_public_size")
+    digest = hashlib.sha256(body).hexdigest()
+    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    day = stamp[:8]
+    uri = f"/{uploader.BUCKET}/{PUBLIC_KEY}"
+    host = f"{account}.r2.cloudflarestorage.com"
+    headers = {"content-type":"application/json","host":host,"x-amz-content-sha256":digest,"x-amz-date":stamp}
+    signed = ";".join(headers)
+    canonical = "\n".join(("PUT",uri,"","".join(f"{k}:{v}\n" for k,v in headers.items()),signed,digest))
+    scope = f"{day}/auto/s3/aws4_request"
+    message = "\n".join(("AWS4-HMAC-SHA256",stamp,scope,hashlib.sha256(canonical.encode()).hexdigest()))
+    signing = ("AWS4" + os.environ["R2_SECRET_ACCESS_KEY"]).encode()
+    for part in (day,"auto","s3","aws4_request"):
+        signing = uploader._sign(signing,part)
+    signature = uploader._sign(signing,message).hex()
+    headers["Authorization"] = f"AWS4-HMAC-SHA256 Credential={os.environ['R2_ACCESS_KEY_ID']}/{scope}, SignedHeaders={signed}, Signature={signature}"
+    response = requests.put(f"https://{host}{uri}",data=body,headers=headers,allow_redirects=False,timeout=10)
+    if not 200 <= response.status_code <= 299:
+        raise RuntimeError("kr_sector_public_write_failed")
+
+
 def write_sector_json(payload, object_key):
-    """Use the existing private-report writer only for this worker's own state."""
+    """Route only this domestic sector worker's two exact object schemas."""
     if object_key == PUBLIC_KEY:
-        return upload_json(payload, object_key)
+        return write_public_sector(payload)
     match = re.fullmatch(r"private/broadcast-popular/kr-sector-why-up-(\d{4}-\d{2}-\d{2})\.json", object_key)
     if not match or payload.get("version") != 1 or payload.get("day") != match.group(1) or not isinstance(payload.get("slots"), dict) or not isinstance(payload.get("attempted"), dict):
         raise ValueError("unexpected_kr_sector_report_key")
