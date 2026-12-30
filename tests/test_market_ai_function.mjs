@@ -35,17 +35,17 @@ test('empty list before the first analysis and 503 without R2', async () => {
 
 
 test('index analysis keeps its body and uses exactly one body-grounded keyword', async () => {
-  const lines = ['S&P 500 지수는 반도체 주 반등으로 상승했다.', 'AI 수요 기대가 지수 상승을 견인했다.'];
+  const lines = ['나스닥 지수는 반도체 주 반등으로 상승했다.', 'AI 수요 기대가 지수 상승을 견인했다.'];
   const analysis = { status: 'ok', keywords: ['반도체 주 반등', '유가 급락'], lines, change_pct: 0.62 };
   const response = await onRequestGet({ env: env({ ok: true, items: [
-    { ...analysis, asset: 'sp500', headline: '반도체 주 반등·유가 급락으로 상승' },
-    { ...analysis, asset: 'sp500' },
+    { ...analysis, asset: 'nasdaq', headline: '반도체 주 반등·유가 급락으로 상승' },
+    { ...analysis, asset: 'nasdaq' },
     { ...analysis, asset: 'sox', lines: ['필라델피아 반도체지수는 AI 데이터센터 투자 차질 우려가 완화되면서 반등했다.', '매수세가 가속화됐다.'] },
     { ...analysis, asset: 'dxy', lines: ['달러 인덱스(DXY)가 중동 긴장 완화 기대와 유가 급락으로 하락했다.', '달러 가치가 떨어졌다.'] },
     { ...analysis, asset: 'btc', lines: ['비트코인 가격이 달러 강세와 금리 인상 우려로 하락했다.', '위험자산 매도세가 이어졌다.'] }
   ] }) });
   const body = await response.json();
-  assert.deepEqual(body.items.map(i => i.asset), ['sp500', 'sp500', 'sox', 'dxy', 'btc']);
+  assert.deepEqual(body.items.map(i => i.asset), ['nasdaq', 'nasdaq', 'sox', 'dxy', 'btc']);
   for (const item of body.items.slice(0, 2)) {
     assert.deepEqual(item.lines, lines);
     assert.deepEqual(item.keywords, ['반도체 주 반등으로 상승']);
@@ -121,4 +121,14 @@ test('combined Korean close is one article with both index links and all lines',
   assert.deepEqual(result.items[0].related_assets,['kospi','kosdaq']);
   assert.deepEqual(result.items[0].lines,lines);
   assert.equal(result.items[0].headline,keyword);
+});
+
+test('only individual Dow and S&P500 close articles are excluded; other assets and original view remain intact', async () => {
+  const {marketFeed} = await import('../functions/news/ai/us/market.js');
+  const row = asset => ({asset,status:'ok',keywords:['금리 우려로 하락'],headline:'금리 우려로 하락',lines:['금리 우려로 하락했다.']});
+  const input = {ok:true,items:['nasdaq','sp500','dow','sox','btc','us10y','dxy','gold','wti','usdkrw'].map(row)};
+  for (const original of [false,true]) {
+    const result = await (await marketFeed({env:env(input)}, original)).json();
+    assert.deepEqual(result.items.map(i=>i.asset), ['nasdaq','sox','btc','us10y','dxy','gold','wti','usdkrw']);
+  }
 });
