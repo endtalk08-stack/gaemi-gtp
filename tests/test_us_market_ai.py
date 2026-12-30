@@ -285,7 +285,7 @@ class MarketAiTests(unittest.TestCase):
         self.assertTrue(m.percent_off("us10y", {"change": .038, "change_pct": .76},
                                      {**original, "lines": ["미국 10년물 국채금리는 300bp 상승했다."]}))
 
-        # Test the actual publishing entry point: don't strip the rate from the AI answer.
+        # Test the publishing entry point: strip only the index return, keep the contextual treasury rate.
         from unittest.mock import patch
         heads = [{"title": "뉴욕증시 하락 마감", "body": original["lines"][1],
                   "url": "https://example.com/market", "source": "시험", "_published": NOW}]
@@ -293,9 +293,58 @@ class MarketAiTests(unittest.TestCase):
             result = m.analyze("nasdaq", now=NOW, quotes={"nasdaq": quote},
                                groq=lambda message: ({**original, "source_ids": [1]}, 10))
         self.assertEqual(result["status"], "ok")
-        self.assertEqual(m.site_item(result, NOW.isoformat())["lines"], original["lines"])
+        self.assertEqual(m.site_item(result, NOW.isoformat())["lines"], ["나스닥은 오늘 하락하며 마감했다.", *original["lines"][1:]])
 
         self.assertIn("한 달", m.SYSTEM_PROMPT)
+
+    def test_primary_quote_confusion_at_publishing_entrypoint(self):
+        from unittest.mock import patch
+        examples = [
+            ("btc", {"price":90000,"change_pct":2.29,"change":2015}, "비트코인은 기관 매수에 1.12% 상승했다.", "비트코인은 기관 매수에 상승했다."),
+            ("wti", {"price":61,"change_pct":-1.65,"change":-1.01}, "WTI는 수요 우려로 3.26% 하락했다.", "WTI는 수요 우려로 하락했다."),
+            ("usdkrw", {"price":1440,"change_pct":-0.02,"change":-.29}, "환율이 225원대에서 200원대 초반으로 하락했다.", None),
+            ("us10y", {"price":4.1,"change_pct":.76,"change":.031}, "안전자산 수요 증가로 국채 금리가 상승했다.", None),
+            ("us10y", {"price":4.1,"change_pct":.76,"change":.031}, "미국 10년물 국채금리는 물가 상승 우려로 상승했다.", "미국 10년물 국채금리는 물가 상승 우려로 상승했다.")
+        ]
+        facts = "원유 재고가 200만 배럴 감소했고 소비자물가는 3.2% 상승했다."
+        for asset,quote,line,expected in examples:
+            heads=[{"title":"시황 기사","body":line+" "+facts,"url":"https://example.com/article","source":"시험","_published":NOW}]
+            answer={"keywords":["시장 변동 요인"],"lines":[line,facts],"source_ids":[1]}
+            with self.subTest(asset=asset,line=line), patch.object(m,"collect_naver",return_value=(heads,{})):
+                calls=[]
+                def groq(message):
+                    calls.append(message)
+                    return answer,10
+                result=m.analyze(asset,now=NOW,quotes={asset:quote},groq=groq)
+                self.assertEqual(len(calls),1)
+                if expected is None:
+                    self.assertEqual(result["status"],"wrong_number")
+                else:
+                    self.assertEqual(result["status"],"ok")
+                    self.assertEqual(result["lines"],[expected,facts])
+                    self.assertEqual(m.site_item(result,NOW.isoformat())["change_pct"],quote["change_pct"])
+    def test_long_horizon_only_sources_are_not_current_market_reasons(self):
+        from unittest.mock import patch
+        quote={"price":1440,"change_pct":-0.02,"change":-.29}
+        heads=[{"title":"외국인 주식자금 690억달러 빠졌는데…환율은 225원 뚝","body":"올해 하반기 누적 외국인 자금 유출에도 불구하고 환율이 225원 하락한 것으로 집계됐다.","url":"https://example.com/historical","source":"시험","_published":NOW}]
+        answer={"keywords":["외국인 자금 유출로 하락"],"lines":["환율은 외국인 자금 유출에 하락했다."],"source_ids":[1]}
+        with patch.object(m,"collect_naver",return_value=(heads,{})):
+            result=m.analyze("usdkrw",now=NOW,quotes={"usdkrw":quote},groq=lambda _: (answer,10))
+        self.assertEqual(result["status"],"no_reason")
+        current={"title":"원·달러 환율, 전장보다 하락","body":"달러 약세로 이날 원·달러 환율이 소폭 하락했다. 소비자물가는 3.2% 상승했다.","url":"https://example.com/today","source":"시험","_published":NOW}
+        good={"keywords":["달러 약세로 하락"],"lines":["환율은 달러 약세로 하락했다.","소비자물가는 3.2% 상승했다."],"source_ids":[1,2]}
+        with patch.object(m,"collect_naver",return_value=(heads+[current],{})):
+            result=m.analyze("usdkrw",now=NOW,quotes={"usdkrw":quote},groq=lambda _: (good,10))
+        self.assertEqual(result["status"],"ok")
+        self.assertEqual(result["lines"],good["lines"])
+
+    def test_quote_reference_time_and_context_are_preserved(self):
+        quote={"price":10000,"change_pct":3.9,"change":375,"at":NOW.timestamp()}
+        msg=m.build_user_message("sox",{"sox":quote},[{"title":"기사","body":"본문","source":"시험","_published":NOW-dt.timedelta(hours=1)}])
+        self.assertIn("시세 기준 시각: 2026-12-04 15:00 KST",msg)
+        self.assertIn("12-04 14:00",msg)
+        self.assertNotIn("3.9",msg)
+        self.assertNotIn("10000",msg)
 
     def test_keeps_the_single_ai_keyword_with_both_causes_verbatim(self):
         from unittest.mock import patch
