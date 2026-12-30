@@ -78,6 +78,8 @@ ASSETS = {
 }
 
 DEFAULT_ASSETS = ("nasdaq", "sp500", "dow", "sox", "btc", "us10y", "dxy", "gold", "wti", "usdkrw")   # all 10 existing market-widget assets
+# Exclude only the two individual US close articles from production; collection and other assets stay unchanged.
+EXCLUDED_CLOSE_ASSETS = frozenset(("sp500", "dow"))
 US_CLOSE_INDEXES = ("nasdaq", "sp500", "dow")
 US_CLOSE_ASSET = "usclose"
 US_CLOSE_NAME = "뉴욕증시"
@@ -611,6 +613,8 @@ def site_item(result, generated_at):
 def run(asset_ids, *, now=None, output=DRY_OUTPUT, sleeper=time.sleep, publish=False, upload=None,
         clock=lambda: dt.datetime.now(dt.timezone.utc)):
     now = now or dt.datetime.now(dt.timezone.utc)
+    if publish:
+        asset_ids = [asset for asset in asset_ids if asset not in EXCLUDED_CLOSE_ASSETS]
     quotes = fetch_quotes(asset_ids)
     results = []
     if publish and upload is None:
