@@ -312,7 +312,8 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
  const movement=colors[model.direction]||colors.muted;
  const subjectColor=['업종','섹터'].includes(model.main)?colors.sector:model.main==='테마'?colors.theme:['종목','시장'].includes(model.main)?colors.subject:colors.text;
  const directTitle=model.direct===true;
- const titleColor=!light&&(portrait||directTitle)?'#ffffff':subjectColor;
+ const titleColor=!light&&portrait?'#ffffff':subjectColor;
+ const directCaptionColor=light?titleColor:'#E0E0E0';
  if(portrait){
   // Reuse the PC's centered headline/taxonomy and largest lower caption.
   // A single full-width widget is a separate rear layer, never a side column.
@@ -422,7 +423,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    // Cap the group at three lines in the existing lower region without moving the mascot.
    font(cap.px,900);const widest=Math.max(1,...cap.lines.map(line=>ctx.measureText(line).width));
    const fitted=Math.min(cap.px,cap.px*captionWidth/widest,(H-captionY-12*scale)/Math.max(1,cap.lines.length)/1.10);
-   font(fitted,900);ctx.fillStyle=titleColor;ctx.textAlign='center';ctx.textBaseline='middle';
+   font(fitted,900);ctx.fillStyle=directCaptionColor;ctx.textAlign='center';ctx.textBaseline='middle';
    if('wordSpacing' in ctx)ctx.wordSpacing='0px';
    cap.lines.forEach((line,i)=>ctx.fillText(line,W/2,captionY+(i+.5)*fitted*1.10,captionWidth));
   }else if(captionText){
@@ -452,7 +453,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   tags(model.themes,model.themeHeading??'테마',W/2+columnGap,H*.345,sideWidth,H*.37,colors.theme,'left');
   // Same lower caption centre as the current recording; larger type, using the
   // available width rather than moving the caption or resizing the mascot.
-  block(model.keyword,W/2,H*.755,W*.94,H*.17,130,directTitle?titleColor:colors.keyword,900);
+  block(model.keyword,W/2,H*.755,W*.94,H*.17,130,directTitle?directCaptionColor:colors.keyword,900);
  }
 }
 function mount(host){
