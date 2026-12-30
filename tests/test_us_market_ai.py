@@ -240,8 +240,8 @@ class MarketAiTests(unittest.TestCase):
 
     def test_percent_far_bigger_than_todays_move_is_wrong(self):
         quote = {"change": -1.27, "change_pct": -1.51}
-        bad = {"keywords": ["브렌트유 19% 하락"], "lines": ["WTI가 하락했다.", "압박했다."]}
-        ok = {"keywords": ["고용 부진"], "lines": ["WTI가 1.5% 하락했다.", "CPI 0.3% 상승 영향이다."]}
+        bad = {"keywords": ["WTI 19% 하락"], "lines": ["WTI가 하락했다.", "압박했다."]}
+        ok = {"keywords": ["고용 부진"], "lines": ["WTI가 1.5% 하락했다.", "CPI 0.3% 상승 영향이다.", "브렌트유는 19% 하락했다.", "거래량은 일주일 전 대비 30% 줄었다."]}
         self.assertTrue(m.percent_off("wti", quote, bad))
         self.assertFalse(m.percent_off("wti", quote, ok))
 
@@ -252,15 +252,31 @@ class MarketAiTests(unittest.TestCase):
                               "반도체주 전반의 약세가 이어졌다.",
                               "나스닥은 이틀 연속 하락했다."], "source_ids": [1, 2, 3]}
         quote = {"change_pct": -0.61, "change": -154.3}
-        self.assertTrue(m.percent_off("nasdaq", quote, original))
-        revised = m.normalize_market_rate_levels(original)
-        self.assertEqual(revised["lines"][1], "미국 10년물 국채금리가 상승하면서 투자심리가 악화됐다.")
-        self.assertEqual(len(revised["lines"]), 4)
-        self.assertFalse(m.percent_off("nasdaq", quote, revised))
-        self.assertEqual(revised["keywords"], original["keywords"])
-        self.assertEqual(revised["source_ids"], original["source_ids"])
-        bad = {**original, "lines": ["나스닥은 오늘 19% 하락했다."]}
-        self.assertTrue(m.percent_off("nasdaq", quote, m.normalize_market_rate_levels(bad)))
+        self.assertFalse(m.percent_off("nasdaq", quote, original))
+        for line in [
+            "미국 10년물 국채금리가 장중 5.10%까지 상승하며 5% 선을 유지했습니다.",
+            "미국 10년물 국채금리가 5% 선을 유지했다.",
+            "엔비디아는 9% 떨어졌다.",
+            "나스닥 상장 종목은 19% 상승했다.",
+            "나스닥100 지수는 19% 하락했다.",
+        ]:
+            self.assertFalse(m.percent_off("nasdaq", quote, {**original, "lines": [line]}))
+        for line in ["나스닥은 오늘 19% 하락했다.", "나스닥 지수는 전 거래일 대비 700포인트(19%) 하락했다."]:
+            self.assertTrue(m.percent_off("nasdaq", quote, {**original, "lines": [line]}))
+        self.assertFalse(m.percent_off("us10y", {"change": .038, "change_pct": .76},
+                                      {**original, "lines": ["미국 10년물 국채금리는 5.10%까지 상승했다.", "미국 10년물 국채금리는 3.8bp 상승했다."]}))
+        self.assertTrue(m.percent_off("us10y", {"change": .038, "change_pct": .76},
+                                     {**original, "lines": ["미국 10년물 국채금리는 300bp 상승했다."]}))
+
+        # Test the actual publishing entry point: don't strip the rate from the AI answer.
+        from unittest.mock import patch
+        heads = [{"title": "뉴욕증시 하락 마감", "body": original["lines"][1],
+                  "url": "https://example.com/market", "source": "시험", "_published": NOW}]
+        with patch.object(m, "collect_naver", return_value=(heads, {})):
+            result = m.analyze("nasdaq", now=NOW, quotes={"nasdaq": quote},
+                               groq=lambda message: ({**original, "source_ids": [1]}, 10))
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(m.site_item(result, NOW.isoformat())["lines"], original["lines"])
 
         self.assertIn("한 달", m.SYSTEM_PROMPT)
 

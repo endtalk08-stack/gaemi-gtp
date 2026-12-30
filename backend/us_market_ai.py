@@ -368,25 +368,7 @@ def call_groq(user_message, *, api_key=None, opener=urllib.request.urlopen, syst
         raise RuntimeError("groq_truncated")
     usage = body.get("usage") or {}
     result = json.loads(choice["message"]["content"])
-    if system_prompt == US_FREE_PROMPT:
-        result = normalize_market_rate_levels(result)
     return result, usage.get("total_tokens")
-
-
-# Remove a contextual interest-rate *level* before the existing move-percentage
-# guard. The direction is already explicit: this never changes a target's
-# reported move or masks a suspicious stock/commodity percentage.
-_RATE_LEVEL = re.compile(
-    r"((?:국채|채권|기준)\s*(?:금리|수익률)(?:가|는|이|은)\s*)"
-    r"\d+(?:\.\d+)?\s*(?:%|퍼센트|프로)\s*(?:(?:를|을)\s*넘어(?:서)?|까지)\s*"
-    r"(?=상승|오르|높아)"
-)
-
-def normalize_market_rate_levels(result):
-    if not isinstance(result, dict) or not isinstance(result.get("lines"), list):
-        return result
-    return {**result, "lines": [_RATE_LEVEL.sub(r"\1", line) if isinstance(line, str) else line
-                                for line in result["lines"]]}
 
 
 # A keyword is "issue + what it means for the market" ("물가 부담", "고용 견조"), like the 지표 tags.
@@ -410,16 +392,58 @@ def polite(result):
     return all(isinstance(l, str) and re.search("다[.!?]?\\s*$", l.strip()) for l in lines)
 
 
+# Only an explicitly named target's own move can be compared against its
+# quote. A percentage elsewhere in the article may be a rate, volume, another
+# stock, or historical context; it must not be treated as the target's move.
+_MOVE_SUBJECT = {
+    "kospi": r"(?:코스피|KOSPI)(?!\s*200)(?:\s*지수)?",
+    "kosdaq": r"(?:코스닥|KOSDAQ)(?!\s*150)(?:\s*지수)?",
+    "nasdaq": r"(?:나스닥|NASDAQ)(?!\s*100)(?:\s*종합)?(?:\s*지수)?|IXIC",
+    "sp500": r"(?:S\s*&\s*P\s*500|SPX|에스앤피\s*500)(?:\s*지수)?",
+    "dow": r"(?:다우(?:존스)?(?:\s*30)?(?:\s*산업평균)?(?:\s*지수)?|DJI)",
+    "sox": r"(?:필라델피아\s*반도체(?:\s*지수)?|SOX)",
+    "btc": r"(?:비트코인(?:\s*가격)?|BTC(?:USD)?)",
+    "us10y": r"(?:(?:미국|미|美)\s*)?10년(?:\s*만기|물)\s*(?:국채|채권)\s*(?:금리|수익률)|US10Y",
+    "dxy": r"(?:달러\s*(?:인덱스|지수)|DXY)",
+    "gold": r"(?:국제\s*)?(?:금값|금\s*가격|금\s*선물|금\s*현물|금)|GOLD",
+    "wti": r"(?:WTI(?:\s*(?:유가|선물))?|서부텍사스산\s*원유|USOIL)",
+    "usdkrw": r"(?:원\s*[·/\-]?\s*달러\s*환율|달러\s*환율|USDKRW)",
+}
+_MOVE_NUMBER = r"\d+(?:,\d{3})*(?:\.\d+)?"
+_MOVE_PREFIX = (
+    r"\s*(?:은|는|이|가|의|도)?\s*"
+    r"(?:(?:오늘|금일|전일\s*대비|전\s*거래일\s*(?:대비|보다)|전장\s*(?:대비|보다)|"
+    r"전날\s*(?:대비|보다)|마감\s*(?:등락률|수익률)?|등락률|상승률|하락률)\s*)*"
+    rf"(?:{_MOVE_NUMBER}\s*(?:포인트|p|원|달러)\s*\(?\s*)?"
+)
+_MOVE_VERB = r"(?:상승|하락|급등|급락|폭등|폭락|반등|내렸|올랐|떨어|오르|내려|밀렸|뛰었|보합)"
+
+
 def percent_off(asset_id, quote, result):
-    """True when a % figure in keywords/lines is far bigger than today's move (e.g. a one-month 19% fall
-    written as today's move). Limit: the larger of 2 and 3x today's move (owner 2026-12-06)."""
-    ref = quote["change"] if ASSETS[asset_id].get("unit") == "%p" else quote["change_pct"]
+    """Apply the existing tolerance only to an unambiguous target move.
+
+    The risk-free yield level (e.g. 5.10%) is not a change in percentage
+    points. Do not alter the article to make unrelated numbers pass.
+    """
+    is_rate = ASSETS[asset_id].get("unit") == "%p"
+    ref = quote["change"] if is_rate else quote["change_pct"]
     limit = max(2.0, 3 * abs(ref))
-    texts = [t for t in (result.get("keywords") or []) if isinstance(t, str)]
-    texts += [t for t in (result.get("lines") or []) if isinstance(t, str)]
-    for text in texts:
-        for number in re.findall(r"(\d+(?:\.\d+)?)\s*(?:%|퍼센트|프로)", text):
-            if float(number) > limit:
+    unit = r"%\s*[pP]|퍼센트\s*포인트|[bB][pP]|베이시스\s*포인트" if is_rate else r"%(?!\s*[pP])|퍼센트(?!\s*포인트)|프로(?!\s*포인트)"
+    # Deliberately match only a directly attributed number; never search
+    # arbitrary text between a subject and a percentage.
+    pattern = re.compile(
+        rf"(?<![\w])(?:{_MOVE_SUBJECT[asset_id]}){_MOVE_PREFIX}"
+        rf"[+\-−]?\s*({_MOVE_NUMBER})\s*({unit})\s*\)?\s*(?:가량\s*|정도\s*)?{_MOVE_VERB}",
+        re.I,
+    )
+    for text in [*(result.get("keywords") or []), *(result.get("lines") or [])]:
+        if not isinstance(text, str):
+            continue
+        for number, units in pattern.findall(text):
+            value = float(number.replace(",", ""))
+            if is_rate and (units.lower() == "bp" or "베이시스" in units):
+                value /= 100
+            if value > limit:
                 return True
     return False
 
@@ -555,9 +579,8 @@ def analyze_usclose(*, now, quotes, groq=None, fetch=read_stored_market_news, re
     problems=validate(result,len(heads),free_lines=True)
     if problems:
         return {**out,"status":"invalid","tokens":tokens,"problems":problems}
-    # Preserve the existing numerical guard, using the largest of the three actual changes.
-    ref=max(US_CLOSE_INDEXES,key=lambda a:abs(quotes[a]["change_pct"]))
-    if percent_off(ref,quotes[ref],result):
+    # Each index has its own quote; contextual figures are not index returns.
+    if any(percent_off(a, quotes[a], result) for a in US_CLOSE_INDEXES):
         return {**out,"status":"wrong_number","tokens":tokens}
     return {**out,"status":"ok","tokens":tokens,"keywords":[result["keywords"][0].strip()],
             "lines":[l.strip() for l in result["lines"]],"source_ids":result["source_ids"],
