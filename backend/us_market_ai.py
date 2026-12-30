@@ -367,7 +367,26 @@ def call_groq(user_message, *, api_key=None, opener=urllib.request.urlopen, syst
     if choice.get("finish_reason") == "length":
         raise RuntimeError("groq_truncated")
     usage = body.get("usage") or {}
-    return json.loads(choice["message"]["content"]), usage.get("total_tokens")
+    result = json.loads(choice["message"]["content"])
+    if system_prompt == US_FREE_PROMPT:
+        result = normalize_market_rate_levels(result)
+    return result, usage.get("total_tokens")
+
+
+# Remove a contextual interest-rate *level* before the existing move-percentage
+# guard. The direction is already explicit: this never changes a target's
+# reported move or masks a suspicious stock/commodity percentage.
+_RATE_LEVEL = re.compile(
+    r"((?:국채|채권|기준)\s*(?:금리|수익률)(?:가|는|이|은)\s*)"
+    r"\d+(?:\.\d+)?\s*(?:%|퍼센트|프로)\s*(?:(?:를|을)\s*넘어(?:서)?|까지)\s*"
+    r"(?=상승|오르|높아)"
+)
+
+def normalize_market_rate_levels(result):
+    if not isinstance(result, dict) or not isinstance(result.get("lines"), list):
+        return result
+    return {**result, "lines": [_RATE_LEVEL.sub(r"\1", line) if isinstance(line, str) else line
+                                for line in result["lines"]]}
 
 
 # A keyword is "issue + what it means for the market" ("물가 부담", "고용 견조"), like the 지표 tags.
