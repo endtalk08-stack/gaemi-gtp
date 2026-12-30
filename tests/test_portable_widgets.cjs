@@ -2813,10 +2813,10 @@ test('popular rank routes reuse exact registered sector and theme metadata in bo
 
 test('administrator recording preserves exact pixel dimensions, waits for voice, and captures only its audio',async()=>{
  const dom=new JSDOM('<section data-central-widget-id="editorial-shorts"><div id="host"></div></section>',{url:'https://example.test/editorial',runScripts:'outside-only',pretendToBeVisual:true});
- const w=dom.window,d=w.document;let callback,report,starts=0,stops=0,tts=0,downloaded=[],trackStops=0,streams=[],connects=0,painted=[],fontSamples=[],drawn=[],lastDirect='';
+ const w=dom.window,d=w.document;let callback,report,starts=0,stops=0,tts=0,downloaded=[],trackStops=0,streams=[],connects=0,painted=[],fontSamples=[],drawn=[],drawLog=[],lastDirect='';
  w.ResizeObserver=class{observe(){}};
  w.HTMLImageElement.prototype.decode=async()=>{};
- w.HTMLCanvasElement.prototype.getContext=function(){return {wordSpacing:'0px',save(){},restore(){},beginPath(){},rect(){},clip(){},translate(){},scale(){},createLinearGradient(){return {addColorStop(){}}},fillRect(){},fillText(t,x,y){painted.push(t);fontSamples.push({t,font:this.font,x,y,wordSpacing:this.wordSpacing,fill:this.fillStyle});},drawImage(image){drawn.push(image);},measureText(t){return {width:t.length*30};}}};
+ w.HTMLCanvasElement.prototype.getContext=function(){return {wordSpacing:'0px',save(){},restore(){},beginPath(){},rect(){},clip(){},translate(){},scale(){},createLinearGradient(){return {addColorStop(){}}},fillRect(){},fillText(t,x,y){painted.push(t);fontSamples.push({t,font:this.font,x,y,wordSpacing:this.wordSpacing,fill:this.fillStyle});},drawImage(image,...args){drawn.push(image);drawLog.push({image,args});},measureText(t){return {width:t.length*30};}}};
  const v={kind:'video',stop(){trackStops++;}},a={kind:'audio',stop(){trackStops++;}};
  w.HTMLCanvasElement.prototype.captureStream=function(fps){assert.equal(fps,30);streams.push([this.width,this.height]);return {getVideoTracks:()=>[v]};};
  w.MediaStream=class{constructor(tracks){this.tracks=tracks;}getTracks(){return this.tracks;}};
@@ -2942,6 +2942,14 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
   return Array.from({length:5},()=>({taxonomy:captured,news:captured}));
  }};
  backdrop.value='popular';await backdrop.onchange();assert.deepEqual(backdropRequests,['/broadcast-data/popular/kr']);assert.ok(drawn.includes(captured),'Canvas uses original DOM snapshot');assert.equal(painted.includes('실제순위1'),false,'No duplicate imitation text');assert.equal(rec.disabled,false);
+ const offset=d.querySelector('[data-esh-widget-position]');assert.equal(offset.disabled,false);
+ const initialTop=drawLog.filter(x=>x.image===captured).at(-1).args[1],captionBefore=sample('공급망 진입 기대감');
+ offset.value='10';offset.dispatchEvent(new w.Event('input'));
+ assert.ok(Math.abs(drawLog.filter(x=>x.image===captured).at(-1).args[1]-initialTop-192)<.001);
+ assert.deepEqual(sample('공급망 진입 기대감'),captionBefore,'background shift preserves foreground caption');
+ assert.equal(backdropRequests.length,1,'position changes never fetch additional data');
+ offset.value='0';offset.dispatchEvent(new w.Event('input'));
+ assert.ok(Math.abs(drawLog.filter(x=>x.image===captured).at(-1).args[1]-initialTop)<.001);
  backdropMarket.value='us';await backdropMarket.onchange();assert.deepEqual(backdropRequests,['/broadcast-data/popular/kr','/broadcast-data/popular/us']);
  backdrop.value='none';await backdrop.onchange();assert.equal(backdropRequests.length,2);assert.deepEqual(captureCalls,[['popular','kr'],['popular','us']]);
  w.GaemiGTPEditorialWidgetSnapshot.capture=async()=>{throw Error('snapshot_blank');};
@@ -2966,10 +2974,10 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  // switching tone does not alter the chosen colour semantics or article text.
  const tone=d.querySelector('[data-esh-tone]');
  tone.value='light';tone.dispatchEvent(new w.Event('change'));
- assert.equal(sample('종목').fill,'#66686D');assert.equal(sample('왜 올랐을까?').fill,'#936800');assert.equal(sample('현우산업').fill,'#b94250');
+ assert.equal(sample('종목').fill,'#936800');assert.equal(sample('왜 올랐을까?').fill,'#936800');assert.equal(sample('현우산업').fill,'#b94250');
  assert.equal(sample('공급망 진입 기대감').fill,'#35373a');
  tone.value='dark';tone.dispatchEvent(new w.Event('change'));
- assert.equal(sample('종목').fill,'#A9A9A9','dark main classification is gray');assert.equal(sample('왜 올랐을까?').fill,'#FFD84D','dark sub classification is yellow');assert.equal(sample('현우산업').fill,'#ffffff','dark portrait title is pure white');assert.equal(sample('공급망 진입 기대감').fill,'#909090','dark portrait caption returns to original gray');
+ assert.equal(sample('종목').fill,'#FFD84D','dark main classification is yellow');assert.equal(sample('왜 올랐을까?').fill,'#FFD84D','dark sub classification is yellow');assert.equal(sample('현우산업').fill,'#ffffff','dark portrait title is pure white');assert.equal(sample('공급망 진입 기대감').fill,'#909090','dark portrait caption returns to original gray');
  let controlRequests=[];
  w.fetch=async url=>{controlRequests.push(url);return {ok:true,json:async()=>({ok:true,rank_as_of:'2026-12-29T15:30:00+09:00',items:Array.from({length:20},(_,i)=>({rank:i+1,name:'실제순위'+(i+1),change_pct:i+1}))})};};
  const geo={width:880,height:1000,header:{x:0,y:0,width:880,height:48},body:{x:0,y:48,width:880,height:952},controls:{market:{x:720,y:0,width:40,height:48},fold:{x:760,y:0,width:40,height:48},close:{x:800,y:0,width:40,height:48}},nodes:[]};
@@ -2983,8 +2991,10 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  d.querySelector('[data-esh-widget-action="fold"]').click();assert.equal(d.querySelector('[data-esh-widget-action="fold"]').getAttribute('aria-expanded'),'true');
  d.querySelector('[data-esh-widget-action="close"]').click();assert.equal(backdrop.value,'none');assert.equal(d.querySelector('[data-esh-widget-action="fold"]'),null);
  let topicSeen=false;w.GaemiGTPNewsData={getItems:()=>[{id:'topic_fixture'}]};
- w.GaemiGTPEditorialWidgetSnapshot.capture=async(kind,market,raw,rows)=>{assert.equal(kind,'topics');assert.equal(raw,null);assert.equal(rows[0].id,'topic_fixture');topicSeen=true;return [{taxonomy:captured,news:captured,geometry:geo}];};
+ const topicGeo={...geo,nodes:[{x:10,y:300,width:800,height:120},{x:10,y:530,width:800,height:100},{x:10,y:730,width:800,height:100}]};
+ w.GaemiGTPEditorialWidgetSnapshot.capture=async(kind,market,raw,rows)=>{assert.equal(kind,'topics');assert.equal(raw,null);assert.equal(rows[0].id,'topic_fixture');topicSeen=true;return [{taxonomy:captured,news:captured,geometry:topicGeo}];};
  backdrop.value='topics';await backdrop.onchange();assert.equal(topicSeen,true);assert.equal(controlRequests.length,2,'topics uses current shared news data, never a new fetch');
+ const topicDraw=drawLog.filter(x=>x.image===captured).at(-1).args;assert.ok(topicDraw[2]<1080);assert.ok(topicDraw[1]+830*topicDraw[2]/880<=1920*.15,'topic rank ends above headline');
  backdrop.value='none';await backdrop.onchange();
  
  const mode=d.querySelector('[data-esh-mode]'),gen=d.querySelector('[data-esh-generate]'),ai=d.querySelector('[data-esh-ai-script]'),playButton=d.querySelector('[data-esh-play]');
@@ -3009,7 +3019,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(d.querySelector('[data-esh-subject]').textContent,'나스닥');
  assert.deepEqual(marketArticle.markets,['나스닥','미 국채','달러']);
  assert.equal(marketMeta.subject,'나스닥 · 미 국채 · 달러');
- assert.equal(sample('시장').fill,'#A9A9A9');assert.equal(sample('지표').fill,'#FFD84D');
+ assert.equal(sample('시장').fill,'#FFD84D');assert.equal(sample('지표').fill,'#FFD84D');
  w.GaemiGTPEditorialShorts.select({id:'market-close-test',markets:['나스닥','다우존스'],ai:{market:true,name:'미장 마감시황'}},{subject:'미장 마감시황',main:'시장',sub:'지수',keyword:'마감시황'});
  assert.equal(d.querySelector('[data-esh-subject]').textContent,'미장 마감시황');
  dom.window.close();

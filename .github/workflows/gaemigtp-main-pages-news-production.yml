@@ -30,7 +30,7 @@ permissions:
 
 concurrency:
   group: gaemigtp-main-pages-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[replace-stalled-editorial-deploy-20261230]')) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   validate:
