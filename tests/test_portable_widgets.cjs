@@ -2813,10 +2813,10 @@ test('popular rank routes reuse exact registered sector and theme metadata in bo
 
 test('administrator recording preserves exact pixel dimensions, waits for voice, and captures only its audio',async()=>{
  const dom=new JSDOM('<section data-central-widget-id="editorial-shorts"><div id="host"></div></section>',{url:'https://example.test/editorial',runScripts:'outside-only',pretendToBeVisual:true});
- const w=dom.window,d=w.document;let callback,report,starts=0,stops=0,tts=0,downloaded=[],trackStops=0,streams=[],connects=0,painted=[],fontSamples=[],drawn=[],drawLog=[],lastDirect='';
+ const w=dom.window,d=w.document;let callback,report,starts=0,stops=0,tts=0,downloaded=[],trackStops=0,streams=[],connects=0,painted=[],fontSamples=[],drawn=[],drawLog=[],translations=[],lastDirect='';
  w.ResizeObserver=class{observe(){}};
  w.HTMLImageElement.prototype.decode=async()=>{};
- w.HTMLCanvasElement.prototype.getContext=function(){return {wordSpacing:'0px',save(){},restore(){},beginPath(){},rect(){},clip(){},translate(){},scale(){},createLinearGradient(){return {addColorStop(){}}},fillRect(){},fillText(t,x,y){painted.push(t);fontSamples.push({t,font:this.font,x,y,wordSpacing:this.wordSpacing,fill:this.fillStyle});},drawImage(image,...args){drawn.push(image);drawLog.push({image,args});},measureText(t){return {width:t.length*30};}}};
+ w.HTMLCanvasElement.prototype.getContext=function(){return {wordSpacing:'0px',save(){},restore(){},beginPath(){},rect(){},clip(){},translate(x,y){translations.push([x,y]);},scale(){},createLinearGradient(){return {addColorStop(){}}},fillRect(){},fillText(t,x,y){painted.push(t);fontSamples.push({t,font:this.font,x,y,wordSpacing:this.wordSpacing,fill:this.fillStyle});},drawImage(image,...args){drawn.push(image);drawLog.push({image,args});},measureText(t){return {width:t.length*30};}}};
  const v={kind:'video',stop(){trackStops++;}},a={kind:'audio',stop(){trackStops++;}};
  w.HTMLCanvasElement.prototype.captureStream=function(fps){assert.equal(fps,30);streams.push([this.width,this.height]);return {getVideoTracks:()=>[v]};};
  w.MediaStream=class{constructor(tracks){this.tracks=tracks;}getTracks(){return this.tracks;}};
@@ -2950,6 +2950,12 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(backdropRequests.length,1,'position changes never fetch additional data');
  offset.value='0';offset.dispatchEvent(new w.Event('input'));
  assert.ok(Math.abs(drawLog.filter(x=>x.image===captured).at(-1).args[1]-initialTop)<.001);
+ const horizontal=d.querySelector('[data-esh-widget-position-x]');assert.equal(horizontal.disabled,false);
+ const beforeX=translations.length;horizontal.value='10';horizontal.dispatchEvent(new w.Event('input'));
+ assert.ok(translations.slice(beforeX).some(([x,y])=>x===108&&y===0),'background moves horizontally only');
+ assert.deepEqual(sample('공급망 진입 기대감'),captionBefore,'horizontal shift preserves foreground caption');
+ assert.equal(drawLog.filter(x=>x.image===captured).at(-1).args[2],1080,'full-width widget is never resized');assert.equal(backdropRequests.length,1);
+ horizontal.value='0';horizontal.dispatchEvent(new w.Event('input'));
  backdropMarket.value='us';await backdropMarket.onchange();assert.deepEqual(backdropRequests,['/broadcast-data/popular/kr','/broadcast-data/popular/us']);
  backdrop.value='none';await backdrop.onchange();assert.equal(backdropRequests.length,2);assert.deepEqual(captureCalls,[['popular','kr'],['popular','us']]);
  w.GaemiGTPEditorialWidgetSnapshot.capture=async()=>{throw Error('snapshot_blank');};
