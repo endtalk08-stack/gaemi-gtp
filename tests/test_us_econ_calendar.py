@@ -128,6 +128,58 @@ class FedCalendarScheduleTest(unittest.TestCase):
         merged = job.combine_schedule_items([tv_duplicate, other_time, unrelated], [], [], [fed])
         self.assertEqual({item["id"] for item in merged}, {fed["id"], "tv:other", "tv:rate"})
 
+    def test_minutes_upcoming_news_uses_existing_0710_window_without_ai(self):
+        now = dt.datetime(2026, 12, 29, 22, 10, tzinfo=dt.timezone.utc)  # 12/30 07:10 KST
+        fed = {"id": "fed:minutes", "kind": "fed_event", "event_type": "fomc_minutes",
+               "time": "2026-12-30T19:00:00Z", "title": "FOMC 의사록"}
+        speech = {"id": "fed:speech", "kind": "fed_event", "event_type": "speech",
+                  "time": "2026-12-30T18:00:00Z", "title": "연준 위원 발언"}
+        dup = {"id": "tv:minutes", "time": "2026-12-30T19:00:00.000Z",
+               "title": "FOMC 의사록", "en": "FOMC Minutes"}
+        state = {"items": [dup], "fed_events": [fed, speech]}
+        self.assertEqual(job.upcoming_news(state, now-dt.timedelta(minutes=1)), [])
+        rows = job.upcoming_news(state, now)
+        self.assertEqual({r["event_id"] for r in rows}, {"fed:minutes","fed:speech"})
+        row = next(r for r in rows if r["event_id"]=="fed:minutes")
+        self.assertEqual(row["category"], "일정")
+        self.assertEqual(row["event_id"], "fed:minutes")
+        self.assertEqual(row["keyword"], "FOMC 의사록 발표 예정")
+        self.assertEqual(row["title"], "미국 연방준비제도는 내일 4시(한국시간)에 FOMC 의사록을 공개할 예정이다.")
+        self.assertEqual(row["issues"], ["04:00 발표 예정"])
+        self.assertNotIn("indicator_intro", row)
+        self.assertEqual(job.upcoming_news(state, now+dt.timedelta(minutes=1)), [])
+        state["news"] = [row]
+        release = dt.datetime(2026, 12, 30, 19, 0, tzinfo=dt.timezone.utc)
+        self.assertEqual(job.prune_schedule_news(state, release-dt.timedelta(seconds=1), lambda *args: None), 0)
+        self.assertEqual(job.prune_schedule_news(state, release, lambda *args: None), 1)
+        self.assertEqual(state["news"], [])
+        self.assertEqual(job.upcoming_news({"fed_events": [fed]}, release), [])
+
+    def test_minutes_already_announced_by_tradingview_is_not_repeated(self):
+        now = dt.datetime(2026, 12, 29, 22, 10, tzinfo=dt.timezone.utc)
+        fed = {"id":"fed:minutes", "kind":"fed_event", "event_type":"fomc_minutes",
+               "time":"2026-12-30T19:00:00Z", "title":"FOMC 의사록"}
+        existing={"category":"일정","event_time":"2026-12-30T19:00:00.000Z",
+                  "title":"미국 FOMC 의사록이 내일 발표된다."}
+        self.assertEqual(job.upcoming_news({"fed_events":[fed],"news":[existing]},now),[])
+
+    def test_fed_press_testimony_and_rate_decision_reminders(self):
+        now=dt.datetime(2026,12,29,22,10,tzinfo=dt.timezone.utc)
+        press={"id":"fed:press","kind":"fed_event","event_type":"fomc_press_conference",
+               "title":"연준 기자회견","time":"2026-12-30T19:30:00Z"}
+        test={"id":"fed:test","kind":"fed_event","event_type":"testimony",
+              "title":"연준 의회 증언 · 미셸 보먼","speaker":"미셸 보먼","time":"2026-12-30T15:00:00Z"}
+        rate={"id":"rate","title":"금리","en":"Interest Rate","time":"2026-12-30T19:00:00Z",
+              "actual":None,"forecast":"4.25%","previous":"4%"}
+        duplicate={"id":"tv:press","title":"연준 기자회견","time":press["time"]}
+        news=job.upcoming_news({"fed_events":[press,test],"items":[rate,duplicate]},now)
+        by_id={r["event_id"]:r for r in news}
+        self.assertEqual(set(by_id),{"fed:press","fed:test","rate"})
+        self.assertIn("FOMC 기자회견을 열 예정이다",by_id["fed:press"]["title"])
+        self.assertIn("미셸 보먼 연준 위원은",by_id["fed:test"]["title"])
+        self.assertEqual(by_id["rate"]["keyword"],"FOMC 기준금리 결정 예정")
+        self.assertIn("FOMC 기준금리 결정",by_id["rate"]["title"])
+
     def test_eastern_daylight_saving_conversion_is_applied(self):
         june_html = """
         <html><body><h1>Calendar</h1><h1>June 2026</h1><h2>Speeches</h2><div>Time:</div><div>Release Date(s):</div>
