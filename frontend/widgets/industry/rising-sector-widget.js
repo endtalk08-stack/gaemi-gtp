@@ -86,8 +86,9 @@
       if(!subjectMatches&&!codeMatches)continue;
       const region=[row.market,row.country,row.market_country,...(Array.isArray(row.markets)?row.markets:[])].map(stockName);
       const isUs=region.some(value=>['US','USA','미국','미국증시','NYSE','NASDAQ'].includes(value));
-      if(!isUs&&!codeMatches)continue;
-      const dateParts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(at)).map(p=>[p.type,p.value]));
+      const isKr=region.some(value=>['KR','KOREA','한국','국내','한국증시','국내증시','KOSPI','KOSDAQ'].includes(value));
+      if(context.market==='kr'){if(!isKr||isUs||!codeMatches)continue;}else if(!isUs&&!codeMatches)continue;
+      const dateParts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:context.market==='kr'?'Asia/Seoul':'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(at)).map(p=>[p.type,p.value]));
       const day=String(row.session_date||row.ai?.session_date||dateParts.year+'-'+dateParts.month+'-'+dateParts.day);
       if(context.sessionDate&&day!==context.sessionDate)continue;
       const keyword=[row.keyword,row.ai?.headline_keyword].find(v=>typeof v==='string'&&v.trim())?.replace(/^#+/,'').trim();
@@ -194,10 +195,10 @@
     });
     const rankLine=el('div','gswr-rank-line');rankLine.append(rank,el('div','gswr-label','섹터'));
     wrap.append(el('div','gswr-strong','강세 섹터'),rankLine,sector);
-    if(data.market==='us'){
+    if(data.market==='us'||data.market==='kr'){
       const news=el('div','gswr-sector-news');news.dataset.gswrSectorNews='true';news.hidden=true;
       news.setAttribute('aria-label','해당 업종 상승 분석');
-      sectorNewsContext.set(news,{code:row.code,name:row.name,sessionDate:data.session_date});
+      sectorNewsContext.set(news,{code:row.code,name:row.name,sessionDate:data.session_date,market:data.market});
       wrap.append(news);
     }
     wrap.append(names);return wrap;
