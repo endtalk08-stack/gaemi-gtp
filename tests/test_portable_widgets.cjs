@@ -2868,7 +2868,20 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  const script=d.querySelector('[data-esh-script]');let before=painted.length;
  script.value='야그들아! 오늘의 인기종목을 알려줄게.';script.dispatchEvent(new w.Event('input'));
  assert.equal(d.querySelector('[data-esh-subject]').hidden,true);assert.ok(!painted.slice(before).some(t=>t==='개미 FM'||t==='현우산업'));
+ const directFields=d.querySelector('[data-esh-custom-fields]');assert.equal(directFields.hidden,false);
+ const directSet=(name,value)=>{const el=d.querySelector('[data-esh-custom-'+name+']');el.value=value;el.dispatchEvent(new w.Event('input'));};
+ before=painted.length;
+ directSet('subject','미국 국채금리');directSet('main','경제상식');directSet('sub','나스닥');
+ directSet('left-heading','원인');directSet('right-heading','영향');
+ directSet('left','채권\n금리\n채권');directSet('right','기술주\n현재 가치');directSet('keyword','금리 상승');
+ assert.equal(d.querySelector('[data-esh-subject]').textContent,'미국 국채금리');
+ assert.equal(d.querySelector('[data-esh-keyword]').textContent,'금리 상승');
+ for(const label of ['미국 국채금리','경제상식','나스닥','원인','영향','채권','금리','기술주','현재 가치','금리 상승'])assert.ok(painted.slice(before).includes(label),label);
+ assert.equal(sample('원인').fill,sample('섹터').fill);assert.equal(sample('영향').fill,sample('테마').fill);
+ assert.equal(sample('금리 상승').font,sample('공급망 진입 기대감').font);
+
  script.value='';script.dispatchEvent(new w.Event('input'));assert.equal(d.querySelector('[data-esh-subject]').textContent,'현우산업');
+ assert.equal(directFields.hidden,true);assert.equal(d.querySelector('[data-esh-custom-subject]').value,'미국 국채금리');
  assert.equal(stops,1);assert.equal(trackStops,2);assert.equal(downloaded.length,1);assert.match(downloaded[0],/현우산업_1920x1080.*\.mp4$/);
  toggle.click();menu.querySelector('[data-esh-size-choice="1080"]').click();assert.equal(canvas.width,1080);assert.equal(canvas.height,1920);
  const portraitInitial=['현우산업','섹터','테마','공급망 진입 기대감'].map(sample);
@@ -3015,6 +3028,10 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  let aiCalls=0;
  w.fetch=async(url,opts)=>{aiCalls++;assert.equal(url,'/admin/news?view=short-script');assert.equal(opts.method,'POST');assert.equal(JSON.parse(opts.body).title,'현우산업');return {ok:true,json:async()=>({ok:true,script:'야그들아, 현우산업은 공급망 진입 기대감이 있었어.',used:1,limit:50})};};
  script.value='내 멘트';script.dispatchEvent(new w.Event('input'));assert.equal(mode.value,'custom');
+ assert.equal(d.querySelector('[data-esh-subject]').textContent,'미국 국채금리');assert.equal(directFields.hidden,false);
+ assert.equal(sample('금리 상승').font, portraitInitial[3].font);
+ playButton.click();assert.equal(lastDirect,'내 멘트');assert.ok([...directFields.querySelectorAll('input,textarea')].every(el=>el.disabled));report('finished');
+ assert.ok([...directFields.querySelectorAll('input,textarea')].every(el=>!el.disabled));
  mode.value='article';mode.dispatchEvent(new w.Event('change'));assert.equal(script.value,'내 멘트');assert.equal(d.querySelector('[data-esh-subject]').textContent,'현우산업');assert.equal(aiCalls,0);
  playButton.click();assert.equal(lastDirect,'');report('finished');
  mode.value='gaemirong';mode.dispatchEvent(new w.Event('change'));assert.equal(playButton.disabled,true);assert.equal(aiCalls,0);
