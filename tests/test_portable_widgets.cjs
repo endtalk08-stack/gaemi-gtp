@@ -3065,20 +3065,29 @@ test('recording background keeps original header and uses staggered original rol
  draws=[];api.drawWidgetBackground(ctx,schedule,100,200,1200);assert.equal(draws.length,2);const originalHeader=draws[0].args.slice(),initialY=draws[1].args[2];draws=[];api.drawWidgetBackground(ctx,schedule,100,200,12000);assert.deepEqual(draws[0].args,originalHeader);assert.ok(draws[1].args[2]>initialY,'long calendar scrolls beneath fixed tabs');
 });
 
-test('popular recording masks only the original header during playback, retaining edit controls and row coordinates',()=>{
+test('all original recording widgets mask header and calendar tabs without altering edit controls or rows',()=>{
  const src=readFileSync('frontend/editorial-shorts.js','utf8');
  const api=Function(src.slice(src.indexOf('function bgFrameState('),src.indexOf('function renderCanvas('))+';return {drawWidgetBackground};')();
  const image={width:200,height:400,id:'original'},geo={header:{x:0,y:4,width:200,height:20},body:{x:0,y:24,width:200,height:376},nodes:[]};
  let calls=[];const ctx={save(){calls.push(['save']);},restore(){calls.push(['restore']);},beginPath(){},rect(...r){calls.push(['clipRect',...r]);},clip(){},drawImage(...a){calls.push(['draw',...a]);}};
  for(const market of ['kr','us']){
-  const bg={kind:'popular',market,frames:[{taxonomy:image,news:image,geometry:{taxonomy:geo,news:geo}}]};
-  api.drawWidgetBackground(ctx,bg,100,200,1000,false);const edit=calls.slice();assert.equal(edit.length,1);
-  calls=[];api.drawWidgetBackground(ctx,bg,100,200,1000,true);
-  assert.deepEqual(calls,[['save'],['clipRect',0,18,100,182],edit[0],['restore']]);
-  calls=[];api.drawWidgetBackground(ctx,{...bg,folded:true},100,200,1000,true);assert.equal(calls.length,0);
-  calls=[];api.drawWidgetBackground(ctx,{...bg,kind:'sector'},100,200,1000,true);assert.deepEqual(calls,edit);calls=[];
+  for(const kind of ['popular','sector','topics','schedule']){
+   const geometry=kind==='schedule'?{...geo,controls:{scheduleTabsBar:{x:0,y:24,width:200,height:24},scheduleTabs:[{value:'all',rect:{x:0,y:26,width:40,height:20}}]}}:geo;
+   const bg={kind,market,frames:[{taxonomy:image,news:image,geometry:{taxonomy:geometry,news:geometry}}]};
+   calls=[];api.drawWidgetBackground(ctx,bg,100,200,1000,false);const edit=calls.slice();assert.ok(edit.length>=1);
+   calls=[];api.drawWidgetBackground(ctx,bg,100,200,1000,true);
+   const y=kind==='schedule'?30:18;
+   assert.deepEqual(calls,[['save'],['clipRect',0,y,100,200-y],...edit,['restore']],kind+' preserves row coordinates');
+   calls=[];api.drawWidgetBackground(ctx,{...bg,folded:true},100,200,1000,true);assert.equal(calls.length,0);
+   calls=[];api.drawWidgetBackground(ctx,{...bg,folded:true},100,200,1000,false);assert.ok(calls.length>0);
+  }
  }
+ // Long calendar scroll geometry is unchanged, but neither header nor period tabs appear.
+ const tall={width:100,height:450},schedule={kind:'schedule',frames:[{taxonomy:tall,geometry:{header:{x:0,y:0,width:100,height:20},captureScale:1,controls:{scheduleTabsBar:{x:0,y:20,width:100,height:20},scheduleTabs:[{value:'all',rect:{x:75,y:20,width:25,height:20}}]}}}]};
+ calls=[];api.drawWidgetBackground(ctx,schedule,100,200,12000,false);const edit=calls.slice();assert.equal(edit.length,2);
+ calls=[];api.drawWidgetBackground(ctx,schedule,100,200,12000,true);assert.deepEqual(calls,[['save'],['clipRect',0,46,100,154],...edit,['restore']]);
  assert.ok(src.includes("hideWidgetChrome:phase==='loading'||phase==='speaking'||Boolean(recording)||finalizing"));
+ assert.ok(readFileSync('frontend/editorial-widget-snapshot.js','utf8').includes("controls.scheduleTabsBar=rect(host.querySelector('.gsc-tabs'))"));
 });
 
 test('recorded center news ranking uses the same actual card width as popularity',()=>{

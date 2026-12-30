@@ -94,12 +94,16 @@ function drawWidgetBackground(ctx,bg,W,H,elapsed,hideChrome=false){
  const g=page.geometry?.[state.detail]||page.geometry,ratio=W/image.width,top=H*.03;
  // Keep the original interactive header in the editor, but not in playback
  // or captured video. Preserve the original rows, placement and animation.
- if(hideChrome&&bg.kind==='popular'&&g?.header){
+ if(hideChrome&&g){
   if(bg.folded)return true;
-  const y=Math.min(H,Math.max(0,top+(g.header.y+g.header.height)*ratio));
-  ctx.save();
-  try{ctx.beginPath();ctx.rect(0,y,W,H-y);ctx.clip();return drawWidgetBackground(ctx,bg,W,H,elapsed,false);}
-  finally{ctx.restore();}
+  const chrome=[g.header,g.controls?.scheduleTabsBar,...(g.controls?.scheduleTabs||[]).map(t=>t.rect)].filter(r=>r?.height>0);
+  if(chrome.length){
+   const bottom=Math.max(...chrome.map(r=>r.y+r.height));
+   const y=Math.min(H,Math.max(0,top+bottom*ratio));
+   ctx.save();
+   try{ctx.beginPath();ctx.rect(0,y,W,H-y);ctx.clip();return drawWidgetBackground(ctx,bg,W,H,elapsed,false);}
+   finally{ctx.restore();}
+  }
  }
  if(bg.folded&&g?.header){
   const folded=page.foldedHeader||page.folded;
