@@ -3214,3 +3214,33 @@ test('KR sector news matches own Korean sector and date only',()=>{
  assert.deepEqual([...card.querySelectorAll('.gswr-sector-news-text')].map(x=>x.textContent),['전기차 수요 관련 상승']);
  assert.equal(card.querySelectorAll('.gswr-stock').length,3);dom.window.close();
 });
+
+
+test('KR rising sector polls one-minute rank-only data and reads one asynchronous refresh, US stays two-minute frontend polling', async t=>{
+ const dom=new JSDOM('<aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
+ const w=dom.window;t.after(()=>w.close());
+ let now=Date.now(),initial=now,seq=0;w.Date.now=()=>now;
+ const timers=new Map(),calls=[];w.setInterval=(fn,delay)=>{const id=++seq;timers.set(id,{fn,delay});return id;};w.clearInterval=id=>timers.delete(id);
+ w.HTMLElement.prototype.getClientRects=()=>[{}];
+ w.localStorage.setItem('gaemiGTP_rising_sector_market_v1','kr');
+ const rows=[1,2,3].map(rank=>({rank,name:'섹터'+rank,change_pct:5-rank,stocks:[1,2,3].map(i=>({name:'종목'+i,change_pct:1}))}));
+ const krURL='/market/us-industries?view=kr-etf-ranks&part=rank',usURL='/market/us-industries?view=us-etf-ranks';
+ w.fetch=async url=>{
+  if(url!==krURL&&url!==usURL)return {ok:false};
+  calls.push(url);const kr=url===krURL,n=calls.filter(x=>x===url).length;
+  const stale=kr&&n===1;
+  return {ok:true,json:async()=>({ok:true,market:kr?'kr':'us',source:kr?'kis:etf-multprice+component-stock-price':'kis:regular-etf+registered-cap-holdings',sector_count:kr?17:22,valid_count:kr?17:22,fetched_at:new Date(stale?initial-60000:kr&&n===2?initial:now).toISOString(),stale,items:rows})};
+ };
+ for(const p of ['frontend/widgets/catalog/catalog.js','frontend/widgets/industry/rising-sector-widget.js','frontend/shell/center-chat/widget-dock/widget-dock.js'])w.eval(readFileSync(p,'utf8'));
+ const dock=w.GaemiGTPWidgetDock;dock.initialize();dock.add('rising-sector');
+ const flush=()=>new Promise(r=>setTimeout(r,5));await flush();
+ const tick=timers.values();const poll=[...tick].find(x=>x.delay===5000);assert.ok(poll);
+ assert.deepEqual(calls,[krURL]);now+=5000;await poll.fn();assert.deepEqual(calls,[krURL,krURL]);
+ now=initial+55000;await poll.fn();assert.equal(calls.length,2);
+ now=initial+60000;await poll.fn();assert.deepEqual(calls,[krURL,krURL,krURL]);
+ const card=w.document.querySelector('[data-central-widget-id="rising-sector"]');
+ card.querySelector('[data-gswr-market="us"]').click();await flush();assert.equal(calls.at(-1),usURL);
+ const n=calls.length;now+=60000;await poll.fn();assert.equal(calls.length,n,'US cadence remains unchanged');
+ now+=60000;await poll.fn();assert.equal(calls.length,n+1);assert.equal(calls.at(-1),usURL);
+ dock.remove('rising-sector');
+});
