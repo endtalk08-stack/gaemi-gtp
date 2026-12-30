@@ -40,6 +40,7 @@
     return rows.filter(r=>r.change_pct>0);
   }
   let card=null,market=readMarket(),cache={},index=0,loadTimer=0,rollTimer=0,pending=null,serial=0,lastAttempt={},resize=null;
+  let krRetryAt=0,krRetries=0;
   let unsubscribeNews=null,newsByTicker=new Map(),newsByName=new Map(),sectorSourceRows=[];
   const sectorNewsContext=new WeakMap();
   const stockTicker=value=>{
@@ -240,19 +241,36 @@
     const shared=adapter?.peekRank?.(selected);
     adopt(shared,selected);
     if(adapter?.rankPolling?.(selected))return; // reuse the actual map subscription
-    const now=Date.now();
-    if(pending||now-(lastAttempt[selected]||0)<120000)return;
-    const actual=cache[selected];
-    if(actual&&!actual.stale&&now-Date.parse(actual.fetched_at)<120000)return;
-    lastAttempt[selected]=now;
+    const now=Date.now(),interval=selected==='kr'?60000:120000;
+    if(pending)return;
+    const retry=selected==='kr'&&krRetryAt>0;
+    if(retry){
+      if(now<krRetryAt)return;
+      krRetryAt=0;
+    }else{
+      if(now-(lastAttempt[selected]||0)<interval)return;
+      const actual=cache[selected];
+      if(actual&&!actual.stale&&now-Date.parse(actual.fetched_at)<interval)return;
+      lastAttempt[selected]=now;
+      if(selected==='kr')krRetries=0;
+    }
+    // The server builds a stale/missing KR snapshot asynchronously. Read the
+    // shared result up to twice without starting new upstream work (cache lock).
+    const retryKr=()=>{
+      if(selected==='kr'&&krRetries<2&&selected===market){
+        krRetries++;krRetryAt=Date.now()+5000;
+      }
+    };
     const id=++serial,controller=new AbortController();pending=controller;
     const timeout=setTimeout(()=>controller.abort(),20000);
     try{
       const response=await fetch('/market/us-industries?view='+selected+'-etf-ranks'+(selected==='kr'?'&part=rank':''),{cache:'no-store',signal:controller.signal});
       if(!response.ok)throw Error('rank unavailable');
       const data=await response.json();
-      if(!controller.signal.aborted&&id===serial&&card?.isConnected)adopt(data,selected);
-    }catch(_){/* retain only last valid, market-specific snapshot */}finally{clearTimeout(timeout);if(pending===controller)pending=null;}
+      if(!controller.signal.aborted&&id===serial&&card?.isConnected){
+        if(!adopt(data,selected)||data.stale)retryKr();
+      }
+    }catch(_){if(!controller.signal.aborted&&id===serial)retryKr();/* keep last valid snapshot */}finally{clearTimeout(timeout);if(pending===controller)pending=null;}
   }
   function stop(){
     unsubscribeRoll?.();unsubscribeRoll=null;
