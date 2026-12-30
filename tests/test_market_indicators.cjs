@@ -176,7 +176,7 @@ test('saved BTC KRW and Hynix positions become independent KRX index cards, shar
  w.localStorage.setItem('gaemiGTP_widget_placements_v1',JSON.stringify({'news-feed':'center','btc-krw':'left','skhynix-chart':'right','schedule':'right'}));
  w.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1','true');
  let stamp=Date.now(),data={ok:true,market:'kr',mode:'closed',session_date:'2026-12-29',fixed_quotes_as_of:new Date(stamp).toISOString(),benchmarks:[{id:'kospi',price:4555.12,change_pct:1.23},{id:'kosdaq',price:934.56,change_pct:-0.56},{id:'krx300',price:100,change_pct:0}]};
- const calls=[];w.fetch=async url=>{calls.push(url);assert.equal(url,'/market/us-industries?view=kr-etf-ranks');return {ok:true,json:async()=>data};};
+ const calls=[];w.fetch=async url=>{calls.push(url);assert.equal(url,'/market/us-industries?view=kr-etf-ranks&part=indices');return {ok:true,json:async()=>data};};
  w.GaemiGTPIndustryWidget={peekRank:()=>data,rankPolling:()=>true};
  for(const p of ['frontend/widgets/catalog/catalog.js','frontend/shell/center-chat/widget-dock/widget-dock.js','frontend/shell/left-plugin-sidebar/plugin-sidebar.js'])w.eval(readFileSync(p,'utf8'));
  const dock=w.GaemiGTPWidgetDock;dock.initialize();
@@ -193,7 +193,7 @@ test('saved BTC KRW and Hynix positions become independent KRX index cards, shar
  await api.refreshKrIndices();
  assert.equal(price('kospi-index'),'4,555.12');assert.equal(pct('kospi-index'),'+1.23%');
  assert.equal(price('kosdaq-index'),'934.56');assert.equal(pct('kosdaq-index'),'-0.56%');
- assert.equal(calls.length,0,'existing industry response is reused; no extra request');
+ assert.equal(calls.length,1,'index cards use one independent request, never the stock or rank response');
  w.GaemiGTPIndustryWidget=undefined;
  await api.refreshKrIndices();await api.refreshKrIndices();
  assert.equal(calls.length,1,'standalone cards share one cached existing endpoint request');

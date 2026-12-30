@@ -94,7 +94,7 @@ class ExtendedDomesticCenterTests(unittest.TestCase):
         benchmarks=[{"id":"kospi","change_pct":1.0},{"id":"kosdaq","change_pct":-0.5},{"id":"krx300","change_pct":None}]
         old={"benchmarks":benchmarks,"fixed_quotes":{s:{"price":1000,"change_pct":0} for s in c.FIXED_SYMBOLS}}
         new={s:{"price":990,"change_pct":-1.0} for s in c.FIXED_SYMBOLS}
-        with patch.object(c,"_center_cache",old),patch.object(c,"_center_key",None),patch.object(c,"_center_at",0),patch.object(c.dt,"datetime") as clock,patch.object(c,"unified_fixed_quotes",return_value=new) as reader,patch.object(c,"leaders",side_effect=AssertionError("must keep KRX benchmark during NXT premarket")):
+        with patch.object(c,"_center_benchmark_cache",None),patch.object(c,"_center_benchmark_key",None),patch.object(c,"_center_cache",old),patch.object(c,"_center_key",None),patch.object(c,"_center_at",0),patch.object(c.dt,"datetime") as clock,patch.object(c,"unified_fixed_quotes",return_value=new) as reader,patch.object(c,"leaders",side_effect=AssertionError("must keep KRX benchmark during NXT premarket")):
             clock.now.return_value=now
             result=c.center_snapshot()
             self.assertEqual(result["fixed_quotes"],new)
@@ -111,13 +111,13 @@ class ExtendedDomesticCenterTests(unittest.TestCase):
         now=datetime(2026,12,28,9,10,tzinfo=ZoneInfo("Asia/Seoul"))
         benchmarks=[{"id":"kospi","change_pct":1.0},{"id":"kosdaq","change_pct":-0.5},{"id":"krx300","change_pct":None}]
         quotes={s:{"price":990,"change_pct":-1.0} for s in c.FIXED_SYMBOLS}
-        with patch.object(c,"_center_cache",None),patch.object(c,"_center_key",None),patch.object(c,"_center_at",0),patch.object(c,"_center_benchmark_at",None),patch.object(c,"_token","test"),patch.object(c,"_token_at",1000),patch.object(c.dt,"datetime") as clock,patch.object(c.time,"monotonic",side_effect=lambda:moment[0]),patch.object(c,"load_last_good",return_value=None),patch.object(c,"unified_fixed_quotes",return_value=quotes) as reader,patch.object(c,"leaders",return_value={"benchmarks":benchmarks}) as indices:
+        with patch.object(c,"_center_benchmark_cache",None),patch.object(c,"_center_benchmark_key",None),patch.object(c,"_center_cache",None),patch.object(c,"_center_key",None),patch.object(c,"_center_at",0),patch.object(c,"_center_benchmark_at",None),patch.object(c,"_token","test"),patch.object(c,"_token_at",1000),patch.object(c.dt,"datetime") as clock,patch.object(c.time,"monotonic",side_effect=lambda:moment[0]),patch.object(c,"load_last_good",return_value=None),patch.object(c,"unified_fixed_quotes",return_value=quotes) as reader,patch.object(c,"leaders",return_value={"benchmarks":benchmarks}) as indices:
             clock.now.return_value=now
             self.assertEqual(c.center_snapshot()["fixed_quotes_mode"],"live")
             moment[0]+=2
             c.center_snapshot()
             self.assertEqual(reader.call_count,1)
-            moment[0]+=3
+            moment[0]+=28
             c.center_snapshot()
             self.assertEqual(reader.call_count,2)
             self.assertEqual(indices.call_count,1)
@@ -167,7 +167,7 @@ class ExtendedDomesticCenterTests(unittest.TestCase):
         self.assertEqual(len(calls[0]),60)
         now=datetime(2026,12,29,14,25,tzinfo=ZoneInfo("Asia/Seoul"))
         benchmarks=[{"id":"kospi","change_pct":1.0},{"id":"kosdaq","change_pct":-0.5}]
-        with patch.object(c,"center_representatives",return_value=manifest),patch.object(c,"_center_cache",None),patch.object(c,"_center_key",None),patch.object(c,"_center_at",0),patch.object(c,"_center_benchmark_at",None),patch.object(c,"_token","test"),patch.object(c,"_token_at",0),patch.object(c.dt,"datetime") as clock,patch.object(c,"load_last_good",return_value=None),patch.object(c,"unified_fixed_quotes",return_value=quotes) as reader,patch.object(c,"issue_access_token",return_value="test"),patch.object(c,"leaders",return_value={"benchmarks":benchmarks}):
+        with patch.object(c,"center_representatives",return_value=manifest),patch.object(c,"_center_benchmark_cache",None),patch.object(c,"_center_benchmark_key",None),patch.object(c,"_center_cache",None),patch.object(c,"_center_key",None),patch.object(c,"_center_at",0),patch.object(c,"_center_benchmark_at",None),patch.object(c,"_token","test"),patch.object(c,"_token_at",0),patch.object(c.dt,"datetime") as clock,patch.object(c,"load_last_good",return_value=None),patch.object(c,"unified_fixed_quotes",return_value=quotes) as reader,patch.object(c,"issue_access_token",return_value="test"),patch.object(c,"leaders",return_value={"benchmarks":benchmarks}):
             clock.now.return_value=now
             result=c.center_snapshot()
             self.assertEqual(result["fixed_groups"],groups)
@@ -176,3 +176,20 @@ class ExtendedDomesticCenterTests(unittest.TestCase):
             self.assertEqual(reader.call_args.kwargs["symbols"],codes)
 
 if __name__=="__main__":unittest.main()
+
+class IndependentDomesticPartsTest(unittest.TestCase):
+    def test_stock_only_read_never_touches_indices_and_reuses_30_second_cache(self):
+        from backend.providers import kiwoom_kr_sectors as c
+        from unittest.mock import patch
+        from zoneinfo import ZoneInfo
+        now=datetime(2026,12,30,14,0,tzinfo=ZoneInfo("Asia/Seoul"))
+        moment=[1000.]
+        values={s:{"price":100,"change_pct":1} for s in c.FIXED_SYMBOLS}
+        with patch.object(c,"_center_cache",None),patch.object(c,"_center_at",0),patch.object(c,"_center_key",None),patch.object(c,"center_representatives",return_value=None),patch.object(c,"load_last_good",return_value=None),patch.object(c.dt,"datetime") as clock,patch.object(c.time,"monotonic",side_effect=lambda:moment[0]),patch.object(c,"unified_fixed_quotes",return_value=values) as stocks,patch.object(c,"leaders",side_effect=AssertionError("must not read indices")) as indices:
+            clock.now.return_value=now
+            self.assertEqual(c.center_stocks_snapshot()["fixed_quotes"],values)
+            moment[0]+=29;c.center_stocks_snapshot()
+            self.assertEqual(stocks.call_count,1)
+            moment[0]+=1;c.center_stocks_snapshot()
+            self.assertEqual(stocks.call_count,2)
+            indices.assert_not_called()

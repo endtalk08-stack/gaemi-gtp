@@ -11,7 +11,6 @@
     'usdkrw': { title: '달러/원', icon: 'chart-no-axes-combined', description: '미국 달러 원화 환율', defaultPlacement: 'center' },
     'spy': { title: 'SPY', icon: 'chart-no-axes-combined', description: 'S&P 500 ETF 실시간 시세', defaultPlacement: 'center' },
     'dia': { title: 'DIA', icon: 'chart-no-axes-combined', description: '다우 ETF 실시간 시세', defaultPlacement: 'center' },
-    'night-futures': { title: '코스피200 야간선물', icon: 'moon-star', description: '야간 선물 흐름', defaultPlacement: 'center' },
     'news-caption': { title: '시장 헤드라인', icon: 'radio-tower', description: '오늘의 주요뉴스 제목이 아래에서 위로 한 줄씩 (방송 자막)', defaultPlacement: 'center' },
     'securities-caption': { title: '종목 헤드라인', icon: 'radio-tower', description: 'Google 뉴스의 증권 기사 제목', defaultPlacement: 'center' },
     'schedule-caption': { title: '일정 헤드라인', icon: 'radio-tower', description: '미국장 마감부터 다음 마감까지의 주요일정을 시간순으로 한 줄씩', defaultPlacement: 'center' },

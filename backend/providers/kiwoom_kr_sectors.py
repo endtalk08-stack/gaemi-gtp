@@ -155,7 +155,8 @@ def fixed_quotes(token, post=requests.post):
     return quotes
 
 def leaders(token, request_pages=pages, now=None, request_krx300=krx300_quote,
-            dashboard=False, request_fixed=fixed_quotes, center_only=False, expected_fixed_symbols=None):
+            dashboard=False, request_fixed=fixed_quotes, center_only=False, expected_fixed_symbols=None,
+            benchmarks_only=False):
     now = now or dt.datetime.now(KST)
     sectors = []
     benchmarks = {"kospi":{"id":"kospi","change_pct":None},
@@ -180,9 +181,11 @@ def leaders(token, request_pages=pages, now=None, request_krx300=krx300_quote,
             if code in codes and name and change is not None:
                 unique[code] = {"code":code,"name":name.replace("/", "·"),"market_name":market_name,
                     "market":market,"change_pct":change}
-        if set(unique) != set(codes):
+        if not benchmarks_only and set(unique) != set(codes):
             raise ValueError("sector_index_incomplete")
         sectors.extend(unique.values())
+    if benchmarks_only:
+        return {"benchmarks":list(benchmarks.values())}
     if not center_only and benchmarks["krx300"]["change_pct"] is None:
         # Rollback/legacy official layout alone still uses the third index.
         # The current ETF-center layout displays only KOSPI and KOSDAQ.
@@ -347,6 +350,9 @@ _center_cache=None
 _center_key=None
 _center_at=0.0
 _center_benchmark_at=None
+_center_benchmark_key=None
+_center_benchmark_cache=None
+CENTER_STOCK_TTL=30
 
 def center_quote_phase(now):
     """Domestic stock quotes follow the full 08:00–20:00 session, not ETFs."""
@@ -395,31 +401,27 @@ def unified_fixed_quotes(credentials=None, request=None, symbols=None):
     return quotes
 
 
-def center_snapshot():
-    global _center_cache,_center_at,_center_key,_center_benchmark_at,_token,_token_at
+def center_stocks_snapshot():
+    """Only the selected 30 representative stocks, one batch per 30 seconds."""
+    global _center_cache,_center_at,_center_key
     from backend.providers.broadcast_etf_ranks import kr_phase
     now=dt.datetime.now(KST)
     phase=center_quote_phase(now)
-    benchmark_phase=kr_phase(now)
     with _lock:
         selection=center_representatives()
         if not selection and (_center_cache or {}).get('fixed_groups'):
             selection={'groups':_center_cache['fixed_groups'],'as_of':_center_cache['fixed_selection_as_of']}
         selection_key=center_selection_key(selection)
         symbols=frozenset(code for group in selection_key for code in group) if selection_key else FIXED_SYMBOLS
-        key=(phase,benchmark_phase,selection_key)
-        if _center_cache is not None and _center_key==key and time.monotonic()-_center_at<(60 if _center_cache.get("dashboard_stale") else 4 if phase[0]=="live" else 1800):
+        key=(phase,kr_phase(now),selection_key)
+        ttl=60 if (_center_cache or {}).get("dashboard_stale") else CENTER_STOCK_TTL if phase[0]=="live" else 1800
+        if _center_cache is not None and _center_key==key and time.monotonic()-_center_at<ttl:
             return _center_cache
         if _center_cache is None:
             old=load_last_good(now)
             if old and set(old.get("fixed_quotes",{}))==set(FIXED_SYMBOLS):
                 _center_cache={k:old[k] for k in ("benchmarks","fixed_quotes","fixed_quotes_as_of") if k in old}
         previous=_center_cache or {}
-        benchmarks=previous.get("benchmarks",[
-            {"id":"kospi","change_pct":None},{"id":"kosdaq","change_pct":None},{"id":"krx300","change_pct":None}])
-        benchmark_ok=all(any(x.get("id")==i and x.get("change_pct") is not None for x in benchmarks)
-                         for i in ("kospi","kosdaq"))
-        # Fetch stocks independently of KRX index availability before 09:00.
         try:
             quotes=unified_fixed_quotes(symbols=symbols) if selection else unified_fixed_quotes()
         except Exception:
@@ -427,28 +429,66 @@ def center_snapshot():
             _center_cache={**previous,"dashboard_stale":True,"fixed_quotes_mode":phase[0]}
             _center_at=time.monotonic();_center_key=key
             return _center_cache
-        close_refresh=(now.hour,now.minute)>=(15,30) and (_center_key is None or _center_key[1]!=benchmark_phase)
-        benchmark_due=(_center_benchmark_at is None or time.monotonic()-_center_benchmark_at>=60
-                       or _center_key is None or _center_key[1]!=benchmark_phase)
-        if ((benchmark_phase[0]=="live" or not benchmark_ok) and benchmark_due) or close_refresh:
-            _center_benchmark_at=time.monotonic()
-            try:
-                if not _token or time.monotonic()-_token_at>21600:
-                    _token=issue_access_token();_token_at=time.monotonic()
-                result=leaders(_token,now=now,center_only=True,request_fixed=lambda _:quotes,expected_fixed_symbols=symbols)
-                if any(x["change_pct"] is None for x in result["benchmarks"] if x["id"] in ("kospi","kosdaq")):
-                    raise ValueError("center_benchmarks_missing")
-                benchmarks=result["benchmarks"]
-            except Exception:
-                # A KRX index error must not freeze the NXT/UN stock prices.
-                pass
-        _center_cache={"benchmarks":benchmarks,"fixed_quotes":quotes,
+        _center_cache={"fixed_quotes":quotes,
                        "fixed_quotes_as_of":now.isoformat(timespec="seconds"),
-                       "fixed_quotes_source":"kis:intstock-multprice:UN","fixed_quotes_mode":phase[0]}
+                       "fixed_quotes_source":"kis:intstock-multprice:UN","fixed_quotes_mode":phase[0],
+                       **({"benchmarks":previous["benchmarks"]} if "benchmarks" in previous else {})}
         if selection:
             _center_cache.update(fixed_groups=selection['groups'],fixed_selection_as_of=selection['as_of'])
         _center_at=time.monotonic();_center_key=key
         return _center_cache
+
+
+def center_indices_snapshot():
+    """Independent KOSPI/KOSDAQ cache; never requests ETF members or stock prices."""
+    global _center_benchmark_at,_center_benchmark_key,_center_benchmark_cache,_token,_token_at
+    from backend.providers.broadcast_etf_ranks import kr_phase
+    now=dt.datetime.now(KST)
+    phase=kr_phase(now)
+    with _lock:
+        old=_center_benchmark_cache
+        if old is None:
+            last=(_center_cache or {})
+            if not last.get("benchmarks"):
+                last=load_last_good(now) or {}
+            if last.get("benchmarks"):
+                old={"benchmarks":last["benchmarks"],"as_of":last.get("as_of") or last.get("fixed_quotes_as_of") or "",
+                     "session_date":last.get("session_date") or "", "dashboard_stale":True}
+        benchmarks=(old or {}).get("benchmarks",[])
+        benchmark_ok=all(any(x.get("id")==i and x.get("change_pct") is not None for x in benchmarks)
+                         for i in ("kospi","kosdaq"))
+        due=(_center_benchmark_at is None or time.monotonic()-_center_benchmark_at>=60 or _center_benchmark_key!=phase)
+        close_refresh=(now.hour,now.minute)>=(15,30) and _center_benchmark_key!=phase
+        retry_close=(phase[0]=="close" and (now.hour,now.minute)>=(15,30) and (old or {}).get("dashboard_stale") and due)
+        if ((phase[0]=="live" or not benchmark_ok) and due) or close_refresh or retry_close:
+            _center_benchmark_at=time.monotonic();_center_benchmark_key=phase
+            try:
+                if not _token or time.monotonic()-_token_at>21600:
+                    _token=issue_access_token();_token_at=time.monotonic()
+                result=leaders(_token,now=now,benchmarks_only=True)
+                benchmarks=result["benchmarks"]
+                if not all(any(x.get("id")==i and x.get("change_pct") is not None for x in benchmarks) for i in ("kospi","kosdaq")):
+                    raise ValueError("center_benchmarks_missing")
+                old={"benchmarks":benchmarks,"as_of":now.isoformat(timespec="seconds"),"session_date":phase[1]}
+            except Exception:
+                if old is None:raise
+                old={**old,"dashboard_stale":True}
+        if old is None:
+            raise ValueError("center_benchmarks_missing")
+        _center_benchmark_cache=old
+        return old
+
+
+def center_snapshot():
+    # Backwards compatibility for existing viewers/tools. New consumers choose
+    # only the part they need; both paths share the same process caches.
+    stocks=center_stocks_snapshot()
+    try:
+        indices=center_indices_snapshot()
+        benchmarks=indices["benchmarks"]
+    except Exception:
+        benchmarks=stocks.get("benchmarks", [{"id":i,"change_pct":None} for i in ("kospi","kosdaq","krx300")])
+    return {**stocks,"benchmarks":benchmarks}
 
 if __name__=="__main__":
     result=snapshot()

@@ -12,7 +12,7 @@
   const TRADING_VALUE_MIGRATION_KEY = 'gaemiGTP_trading_value_widget_added_v1';
   const DRAG_THRESHOLD = 8;
   // Only the user's five retired TradingView embed plugins. Native quotes stay.
-  const RETIRED_TV_WIDGET_IDS = Object.freeze(["market-ticker-tape","nasdaq-chart","treasury-10y-chart","semiconductor-chart","daily-chart"]);
+  const RETIRED_WIDGET_IDS = Object.freeze(["market-ticker-tape","nasdaq-chart","treasury-10y-chart","semiconductor-chart","daily-chart","night-futures"]);
   const MINI_CHART_ORDER = Object.freeze(['skhynix-chart']);
   const isMiniChart = id => MINI_CHART_ORDER.includes(id);
   let activeIds = [];
@@ -1182,21 +1182,7 @@
           ${isEtf ? '' : '<a class="central-widget-card__kospi-reason" data-qqq-reason target="_blank" rel="noopener noreferrer" hidden></a>'}
         </article>`;
       }
-      if (id === 'night-futures') {
-        const title = '코스피200';
-        return `<article class="central-widget-card central-widget-card--kospi central-widget-card--qqq-muted" data-central-widget-id="${escapeHtml(id)}" data-night-futures-widget="true">
-          <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="${escapeHtml(id)}" onclick="window.GaemiGTPWidgetDock.remove('${escapeHtml(id)}')" aria-label="${escapeHtml(title)} 야간선물 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
-          <div class="central-widget-card__kospi-title"><span>${escapeHtml(title)}</span><span class="central-widget-card__kospi-market-name">야간선물</span><span class="central-widget-card__night-status" data-night-futures-status data-state="waiting">연결 대기</span></div>
-          <div class="central-widget-card__kospi-body" aria-label="코스피200 야간선물 실시간 시세 흐름">
-            <svg class="central-widget-card__sparkline" viewBox="0 0 72 28" preserveAspectRatio="none" aria-hidden="true">
-              <defs><linearGradient id="kospiSparklineGradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="currentColor" stop-opacity="0.28"></stop><stop offset="100%" stop-color="currentColor" stop-opacity="0"></stop></linearGradient></defs>
-              <polygon data-kospi-sparkline-fill data-night-futures-fill points=""></polygon>
-              <polyline data-kospi-sparkline data-night-futures-line points=""></polyline>
-            </svg>
-            <div class="central-widget-card__kospi-copy"><div class="central-widget-card__kospi-row central-widget-card__kospi-market"><strong data-kospi-price data-night-futures-price>—</strong><span class="central-widget-card__kospi-change" data-kospi-change data-night-futures-change>—</span></div></div>
-          </div>
-        </article>`;
-      }
+
       return `<article class="central-widget-card" data-central-widget-id="${escapeHtml(id)}">
         <div class="central-widget-card__top">
           <div class="central-widget-card__name">${escapeHtml(meta.title)}</div>
@@ -1565,19 +1551,18 @@
     }
     return changed;
   }
-  function purgeRetiredTvWidgets() {
+  function purgeRetiredWidgets() {
     // Delete only retired IDs from legacy/current saved layout, preserving all
     // other widget rows, positions and order even on a different page.
-    if (onEditorialPage()) return;
-    for (const key of [LEGACY_STATE_KEY, BROADCAST_STATE_KEY, NEWS_STATE_KEY, PLACEMENT_KEY, NEWS_PLACEMENT_KEY]) {
+    for (const key of [LEGACY_STATE_KEY, BROADCAST_STATE_KEY, NEWS_STATE_KEY, PLACEMENT_KEY, NEWS_PLACEMENT_KEY, EDITORIAL_IDS_KEY, EDITORIAL_PLACEMENTS_KEY]) {
       const value = storedJson(key);
       try {
         if (Array.isArray(value)) {
-          const next=value.filter(id=>!RETIRED_TV_WIDGET_IDS.includes(id));
+          const next=value.filter(id=>!RETIRED_WIDGET_IDS.includes(id));
           if (next.length!==value.length) localStorage.setItem(key,JSON.stringify(next));
         } else if (value && typeof value==='object') {
           let removed=false;
-          for (const id of RETIRED_TV_WIDGET_IDS) {
+          for (const id of RETIRED_WIDGET_IDS) {
             if (Object.hasOwn(value,id)) {delete value[id];removed=true;}
           }
           if (removed) localStorage.setItem(key,JSON.stringify(value));
@@ -1589,7 +1574,7 @@
     const dock = root();
     if (!dock || dock.dataset.bound === 'true') return;
     dock.dataset.bound = 'true';
-    purgeRetiredTvWidgets();
+    purgeRetiredWidgets();
     if (onEditorialPage()) {
       initializeWidgetDragging();
       Object.entries(readPlacements()).forEach(([id, where]) => placements.set(id, where));

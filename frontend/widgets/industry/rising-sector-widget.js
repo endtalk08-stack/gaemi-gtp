@@ -248,7 +248,7 @@
     const id=++serial,controller=new AbortController();pending=controller;
     const timeout=setTimeout(()=>controller.abort(),20000);
     try{
-      const response=await fetch('/market/us-industries?view='+selected+'-etf-ranks',{cache:'no-store',signal:controller.signal});
+      const response=await fetch('/market/us-industries?view='+selected+'-etf-ranks'+(selected==='kr'?'&part=rank':''),{cache:'no-store',signal:controller.signal});
       if(!response.ok)throw Error('rank unavailable');
       const data=await response.json();
       if(!controller.signal.aborted&&id===serial&&card?.isConnected)adopt(data,selected);

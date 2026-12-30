@@ -59,3 +59,35 @@ class BroadcastQuoteCleanupTest(TestCase):
         unexpected.assert_not_called()
         self.assertEqual(len(result["fixed_quotes"]),30)
         self.assertEqual([r["change_pct"] for r in result["benchmarks"]],[1.2,1.2,None])
+
+    def test_kr_quote_parts_call_only_the_requested_provider(self):
+        from types import SimpleNamespace
+        from backend.providers import broadcast_etf_ranks as ranks
+        sample_rank={"ok":True,"items":[{"rank":1}],"market":"kr"}
+        sample_stock={"fixed_quotes":{"005930":{"change_pct":1}},"fixed_quotes_source":"kis:intstock-multprice:UN"}
+        sample_index={"benchmarks":[{"id":"kospi","price":4000,"change_pct":1}]}
+        for part,expected in (("rank",sample_rank),("stocks",{"ok":True,"market":"kr","source":"kis:intstock-multprice:UN",**sample_stock}),("indices",{"ok":True,"market":"kr",**sample_index})):
+            with patch.object(ranks,"kr_snapshot",return_value=sample_rank) as r, patch.object(kr,"center_stocks_snapshot",return_value=sample_stock) as s, patch.object(kr,"center_indices_snapshot",return_value=sample_index) as i, patch.object(kr,"center_snapshot") as old:
+                request=SimpleNamespace(path="/market/us-industries?view=kr-etf-ranks&part="+part,server=SimpleNamespace(qqq_feed_enabled=True),_json=lambda code,data:(code,data))
+                self.assertEqual(api.Handler.do_GET(request),(200,expected))
+                self.assertEqual([r.call_count,s.call_count,i.call_count,old.call_count],[int(part=="rank"),int(part=="stocks"),int(part=="indices"),0])
+
+    def test_indices_fetch_never_reads_stock_batch_or_members(self):
+        calls=[]
+        def query(api_id,body,token,field):
+            calls.append((api_id,body["inds_cd"]))
+            composite=body["inds_cd"]
+            return [{"stk_cd":composite,"stk_nm":"종합(KOSPI)" if composite=="001" else "종합(KOSDAQ)",
+                     "flu_rt":"1.2","pre_sig":"2","cur_prc":"4400"}]
+        def unexpected(_):
+            raise AssertionError("unused stock or KRX300 request")
+        result=kr.leaders("fixture",query,datetime(2026,12,24,10,tzinfo=kr.KST),
+                          request_krx300=unexpected,request_fixed=unexpected,benchmarks_only=True)
+        self.assertEqual(calls,[("ka20003","001"),("ka20003","101")])
+        self.assertEqual(set(result),{"benchmarks"})
+        self.assertEqual([x["change_pct"] for x in result["benchmarks"]],[1.2,1.2,None])
+
+    def test_night_futures_no_longer_started_or_serialized(self):
+        import inspect
+        self.assertNotIn("_start_kis_night_futures_feed()",inspect.getsource(api.main))
+        self.assertNotIn("night-futures-quote",inspect.getsource(api.Handler._serve_qqq_websocket))
