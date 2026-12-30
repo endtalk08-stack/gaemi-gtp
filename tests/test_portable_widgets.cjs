@@ -2994,7 +2994,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  const topicGeo={...geo,nodes:[{x:10,y:300,width:800,height:120},{x:10,y:530,width:800,height:100},{x:10,y:730,width:800,height:100}]};
  w.GaemiGTPEditorialWidgetSnapshot.capture=async(kind,market,raw,rows)=>{assert.equal(kind,'topics');assert.equal(raw,null);assert.equal(rows[0].id,'topic_fixture');topicSeen=true;return [{taxonomy:captured,news:captured,geometry:topicGeo}];};
  backdrop.value='topics';await backdrop.onchange();assert.equal(topicSeen,true);assert.equal(controlRequests.length,2,'topics uses current shared news data, never a new fetch');
- const topicDraw=drawLog.filter(x=>x.image===captured).at(-1).args;assert.ok(topicDraw[2]<1080);assert.ok(topicDraw[1]+830*topicDraw[2]/880<=1920*.15,'topic rank ends above headline');
+ const topicDraw=drawLog.filter(x=>x.image===captured).at(-1).args;assert.equal(topicDraw[2],1080,'topic background retains original full-width scale');assert.ok(Math.abs(topicDraw[1]-1920*(.03-.08))<.001,'only topic background position changes');
  backdrop.value='none';await backdrop.onchange();
  
  const mode=d.querySelector('[data-esh-mode]'),gen=d.querySelector('[data-esh-generate]'),ai=d.querySelector('[data-esh-ai-script]'),playButton=d.querySelector('[data-esh-play]');
