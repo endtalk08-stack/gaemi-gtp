@@ -90,22 +90,6 @@ function bgMotionEase(t,name){
  return bgEase(t,...values);
 }
 function widgetTop(H,offset=0){return H*(.03+Math.max(-20,Math.min(20,Number(offset)||0))/100);}
-// The topic widget is a real original snapshot. If foreground news is present,
-// fit all of its animated rank rows into the otherwise empty top band, instead
-// of drawing them through the headline. Other snapshot widgets keep their size.
-function widgetFrameWidth(bg,W,H,hasForeground){
- if(bg?.kind!=='topics'||!hasForeground)return W;
- let width=W;
- for(const page of bg.frames||[]){
-  for(const detail of ['taxonomy','news']){
-   const image=page[detail],g=page.geometry?.[detail]||page.geometry;
-   if(!image?.width||!g?.nodes?.length)continue;
-   const bottom=Math.max(...g.nodes.map(n=>n.y+n.height),g.header?g.header.y+g.header.height:0)+32;
-   if(bottom>0)width=Math.min(width,image.width*(H*.15-widgetTop(H))/bottom);
-  }
- }
- return Math.max(1,width);
-}
 function drawWidgetBackground(ctx,bg,W,H,elapsed,hideChrome=false){
  const state=bgFrameState(bg,elapsed),{page,image}=state;if(!image?.width||!image?.height)return false;
  const g=page.geometry?.[state.detail]||page.geometry,ratio=W/image.width,top=widgetTop(H,bg.positionY);
@@ -338,8 +322,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    const v=bg.video,ratio=Math.max(W/v.videoWidth,H/v.videoHeight);
    ctx.save();ctx.globalAlpha=.55;ctx.drawImage(v,(W-v.videoWidth*ratio)/2,(H-v.videoHeight*ratio)/2,v.videoWidth*ratio,v.videoHeight*ratio);ctx.restore();
   }else if(hasBackground&&bg.frames?.length){
-   const width=widgetFrameWidth(bg,W,H,Boolean(model.subject||model.keyword));
-   ctx.save();ctx.translate((W-width)/2,0);drawWidgetBackground(ctx,bg,width,H,animationTime??0,model.hideWidgetChrome===true);ctx.restore();
+   drawWidgetBackground(ctx,bg,W,H,animationTime??0,model.hideWidgetChrome===true);
   }else if(hasBackground){
    const marketLabel=bg.market==='kr'?'국내':'해외';
    const label={popular:'인기 종목',sector:'강세 섹터',schedule:'다음 주 주요일정',market:'시장 분석'}[bg.kind];
@@ -503,7 +486,7 @@ function mount(host){
  const recordButton=head.querySelector('[data-esh-record]'),downloadButton=head.querySelector('[data-esh-download]');
  const mode=get('mode'),aiScript=get('ai-script'),generate=get('generate'),check=get('check'),aiStatus=get('ai-status'),customWrap=get('custom-wrap'),aiWrap=get('ai-wrap');
  const drafts=new Map();let generating=false,checking=false;
- const background=get('background'),backgroundMarket=get('background-market'),backgroundStatus=get('background-status'),backgroundPhoto=get('background-photo'),photoWrap=get('photo-wrap'),backgroundVideo=get('background-video'),videoWrap=get('video-wrap'),tone=get('tone'),widgetControls=get('widget-controls'),widgetPosition=get('widget-position'),widgetPositionWrap=get('widget-position-wrap'),positionValue=get('position-value');const widgetOffsets=new Map();let backgroundData=null,backgroundPending=false,backgroundSerial=0,photoUrl='',videoUrl='',videoElement=null,widgetMenuOpen=false,schedulePeriod='week',scheduleRaw=null;
+ const background=get('background'),backgroundMarket=get('background-market'),backgroundStatus=get('background-status'),backgroundPhoto=get('background-photo'),photoWrap=get('photo-wrap'),backgroundVideo=get('background-video'),videoWrap=get('video-wrap'),tone=get('tone'),widgetControls=get('widget-controls'),widgetPosition=get('widget-position'),widgetPositionWrap=get('widget-position-wrap'),positionValue=get('position-value');const widgetOffsets=new Map([['topics',-8]]);let backgroundData=null,backgroundPending=false,backgroundSerial=0,photoUrl='',videoUrl='',videoElement=null,widgetMenuOpen=false,schedulePeriod='week',scheduleRaw=null;
  function releaseVideo(){if(videoElement){videoElement.onloadeddata=videoElement.onerror=null;videoElement.pause();videoElement.removeAttribute('src');videoElement.load();videoElement=null;}if(videoUrl){URL.revokeObjectURL(videoUrl);videoUrl='';}}
  function playVideo(){if(videoElement&&backgroundData?.kind==='video'&&size.value==='1080'&&!host.hidden&&!document.hidden&&videoElement.paused)void videoElement.play().catch(()=>{});}
  function pauseVideo(){if(videoElement&&!videoElement.paused)videoElement.pause();}
@@ -641,9 +624,9 @@ function mount(host){
    if(size.value!=='1080'||size.disabled||Boolean(recording)||finalizing||!image?.width||!g?.controls){widgetControls.hidden=true;return;}
    widgetControls.hidden=false;
    Object.assign(widgetControls.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:'2',overflow:'hidden'});
-   const W=canvas.width,H=canvas.height,width=widgetFrameWidth(backgroundData,W,H,Boolean(model.subject||model.keyword)),left=(W-width)/2,ratio=width/image.width,top=widgetTop(H,widgetOffsets.get(backgroundData.kind));
+   const W=canvas.width,H=canvas.height,ratio=W/image.width,top=widgetTop(H,widgetOffsets.get(backgroundData.kind));
    const place=(el,rect)=>{
-    Object.assign(el.style,{position:'absolute',left:((left+rect.x*ratio)/W*100)+'%',top:((top+rect.y*ratio)/H*100)+'%',width:(rect.width*ratio/W*100)+'%',height:(rect.height*ratio/H*100)+'%',pointerEvents:'auto'});
+    Object.assign(el.style,{position:'absolute',left:(rect.x*ratio/W*100)+'%',top:((top+rect.y*ratio)/H*100)+'%',width:(rect.width*ratio/W*100)+'%',height:(rect.height*ratio/H*100)+'%',pointerEvents:'auto'});
    };
    const control=(key,label,fn)=>{
     const rect=g.controls[key];if(!rect?.width||!rect.height)return;
@@ -663,7 +646,7 @@ function mount(host){
    control('close','배경 위젯 닫기',()=>{background.value='none';void loadBackground();});
    if(widgetMenuOpen&&markets&&g.controls.market){
     const rect=g.controls.market,m=document.createElement('div');m.className=backgroundData.kind==='sector'?'gswr-market-menu':'gnw-broadcast-menu kr-popular__market-menu';m.dataset.eshWidgetMarketMenu='true';m.setAttribute('role','group');m.setAttribute('aria-label','시장 선택');
-    Object.assign(m.style,{position:'absolute',left:'auto',right:Math.max(0,100-(left+(rect.x+rect.width)*ratio)/W*100)+'%',top:((top+(rect.y+rect.height)*ratio)/H*100)+'%',width:'112px',maxWidth:'45%',pointerEvents:'auto',zIndex:'3',background:tone.value==='light'?'#fff':'#1b1c20',color:tone.value==='light'?'#262626':'#ddd',border:'1px solid '+(tone.value==='light'?'#ddd':'#444')});
+    Object.assign(m.style,{position:'absolute',left:'auto',right:Math.max(0,100-(rect.x+rect.width)*ratio/W*100)+'%',top:((top+(rect.y+rect.height)*ratio)/H*100)+'%',width:'112px',maxWidth:'45%',pointerEvents:'auto',zIndex:'3',background:tone.value==='light'?'#fff':'#1b1c20',color:tone.value==='light'?'#262626':'#ddd',border:'1px solid '+(tone.value==='light'?'#ddd':'#444')});
     if(g.controls.menu){const p=g.controls.menu;place(m,p);m.style.right='auto';m.style.maxWidth='none';m.style.width=(p.width*ratio/W*100)+'%';m.style.height='auto';}
     const options=g.controls.options?.filter(o=>['kr','us'].includes(o.value))||[];
     for(const [market,name] of options.length?options.map(o=>[o.value,o.label]):[['kr','국내'],['us','해외']]){const b=document.createElement('button');b.type='button';b.textContent=name;b.dataset.eshWidgetMarket=market;b.setAttribute('aria-pressed',String(backgroundMarket.value===market));b.onclick=e=>{e.stopPropagation();widgetMenuOpen=false;if(backgroundMarket.value!==market){backgroundMarket.value=market;void loadBackground();}else syncWidgetControls();};m.append(b);}
