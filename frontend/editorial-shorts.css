@@ -76,6 +76,10 @@
 
 .esh-direct-panel [hidden]{display:none!important}
 .esh-direct-panel [data-esh-ai-wrap]{display:grid;gap:7px}
+.esh-direct-panel:has([data-esh-custom-fields]:not([hidden])){width:min(320px,86vw);max-height:min(70vh,650px);overflow-y:auto}
+.esh-direct-panel [data-esh-custom-fields]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.esh-direct-panel [data-esh-custom-fields] .esh-custom-wide{grid-column:1/-1}
+.esh-direct-panel [data-esh-custom-fields] textarea{resize:vertical;min-height:50px}
 .esh-ai-status{font-size:11px;line-height:1.4;color:var(--gtp-text);margin:0}
 
 /* Fit the complete portrait frame to both pane width and available viewport height.
