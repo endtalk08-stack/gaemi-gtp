@@ -2966,10 +2966,10 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  // switching tone does not alter the chosen colour semantics or article text.
  const tone=d.querySelector('[data-esh-tone]');
  tone.value='light';tone.dispatchEvent(new w.Event('change'));
- assert.equal(sample('종목').fill,'#25262a');assert.equal(sample('왜 올랐을까?').fill,'#b94250');assert.equal(sample('현우산업').fill,'#b94250');
+ assert.equal(sample('종목').fill,'#66686D');assert.equal(sample('왜 올랐을까?').fill,'#936800');assert.equal(sample('현우산업').fill,'#b94250');
  assert.equal(sample('공급망 진입 기대감').fill,'#35373a');
  tone.value='dark';tone.dispatchEvent(new w.Event('change'));
- assert.equal(sample('종목').fill,'#ffffff','dark portrait stock category is white');assert.equal(sample('왜 올랐을까?').fill,'#f0818a');assert.equal(sample('현우산업').fill,'#ffffff','dark portrait title is pure white');assert.equal(sample('공급망 진입 기대감').fill,'#909090','dark portrait caption returns to original gray');
+ assert.equal(sample('종목').fill,'#A9A9A9','dark main classification is gray');assert.equal(sample('왜 올랐을까?').fill,'#FFD84D','dark sub classification is yellow');assert.equal(sample('현우산업').fill,'#ffffff','dark portrait title is pure white');assert.equal(sample('공급망 진입 기대감').fill,'#909090','dark portrait caption returns to original gray');
  let controlRequests=[];
  w.fetch=async url=>{controlRequests.push(url);return {ok:true,json:async()=>({ok:true,rank_as_of:'2026-12-29T15:30:00+09:00',items:Array.from({length:20},(_,i)=>({rank:i+1,name:'실제순위'+(i+1),change_pct:i+1}))})};};
  const geo={width:880,height:1000,header:{x:0,y:0,width:880,height:48},body:{x:0,y:48,width:880,height:952},controls:{market:{x:720,y:0,width:40,height:48},fold:{x:760,y:0,width:40,height:48},close:{x:800,y:0,width:40,height:48}},nodes:[]};
@@ -3003,6 +3003,15 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  await new Promise(r=>setTimeout(r,70));
  assert.notEqual(sample('전자').y,stationary.y,'visible idle preview animates even without local TTS');
  assert.equal(sample('테마').y,staticHeading.y,'idle animation leaves headings fixed');
+ const marketArticle={id:'market-indicator-test',markets:['나스닥','미 국채','달러']};
+ const marketMeta={subject:'나스닥 · 미 국채 · 달러',main:'시장',sub:'지표',keyword:'시카고 PMI 발표'};
+ w.GaemiGTPEditorialShorts.select(marketArticle,marketMeta);
+ assert.equal(d.querySelector('[data-esh-subject]').textContent,'나스닥');
+ assert.deepEqual(marketArticle.markets,['나스닥','미 국채','달러']);
+ assert.equal(marketMeta.subject,'나스닥 · 미 국채 · 달러');
+ assert.equal(sample('시장').fill,'#A9A9A9');assert.equal(sample('지표').fill,'#FFD84D');
+ w.GaemiGTPEditorialShorts.select({id:'market-close-test',markets:['나스닥','다우존스'],ai:{market:true,name:'미장 마감시황'}},{subject:'미장 마감시황',main:'시장',sub:'지수',keyword:'마감시황'});
+ assert.equal(d.querySelector('[data-esh-subject]').textContent,'미장 마감시황');
  dom.window.close();
 });
 
