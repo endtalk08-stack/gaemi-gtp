@@ -145,6 +145,19 @@ test('Fed official schedule rows show the converted KST time without economic re
   assert.equal(row.querySelectorAll('.gsc-cell').length, 0);
 
   window.GaemiGTPSchedule.setItems([{
+    id: 'fed:minutes', kind: 'fed_event', event_type: 'fomc_minutes',
+    time: '2026-12-30T19:00:00Z', title: 'FOMC 의사록', speaker: '',
+    detail: 'Meeting of December 8-9'
+  }]);
+  window.GaemiGTPSchedule.setDay(Date.parse('2026-12-31T00:00:00+09:00'));
+  const minutes = window.document.querySelector('.gsc-row--event');
+  assert.equal(minutes.querySelector('.gsc-time').textContent, '04:00');
+  assert.equal(minutes.querySelector('.gsc-name').textContent, 'FOMC 의사록');
+  assert.match(minutes.querySelector('.gsc-name').title, /Meeting of December 8-9/);
+  assert.equal(minutes.children.length, 2);
+  assert.equal(minutes.querySelectorAll('.gsc-cell').length, 0);
+
+  window.GaemiGTPSchedule.setItems([{
     id: 'trump:1', kind: 'president_event', time: '2026-12-12T20:00:00Z',
     title: '트럼프 공개 행사', detail: 'MetLife Stadium'
   }]);

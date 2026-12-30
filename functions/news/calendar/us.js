@@ -1,7 +1,7 @@
 import { readKrIpoSchedule } from '../../_lib/kr-ipo-public.js';
 // Cloudflare Pages: US economic calendar for the 주요일정 widget, written to R2 by the
 // DigitalOcean job backend/us_econ_calendar.py: TradingView economic releases and earnings,
-// plus official Fed speech, testimony and FOMC press-conference schedule rows. Read-only.
+// plus official Fed speech, testimony, FOMC minutes and press-conference schedule rows. Read-only.
 const OBJECT_KEY = 'news/stocks/us/ECONCAL.json';
 const CACHE = { 'Cache-Control': 'public, max-age=15, s-maxage=15' };
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
@@ -16,7 +16,7 @@ function cleanItem(raw) {
       ticker:text(raw.ticker,15),detail:text(raw.detail,150),source:'TradingView'};
   }
   if (raw.kind === 'fed_event') {
-    const eventType = ['fomc_press_conference', 'testimony', 'speech'].includes(raw.event_type) ? raw.event_type : null;
+    const eventType = ['fomc_press_conference', 'fomc_minutes', 'testimony', 'speech'].includes(raw.event_type) ? raw.event_type : null;
     if (!eventType) return null;
     return {
       id: text(raw.id, 40), kind: 'fed_event', event_type: eventType, time, title,
