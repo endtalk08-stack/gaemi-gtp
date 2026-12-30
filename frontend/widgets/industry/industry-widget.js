@@ -194,7 +194,7 @@
     toggle.type='button'; toggle.setAttribute('aria-label','섹터 위젯 보기 선택'); toggle.setAttribute('aria-expanded','false');
     const menu=node('div','gnw-broadcast-menu industry-sector-menu'); menu.hidden=true;
     menu.setAttribute('role','group'); menu.setAttribute('aria-label','시장 선택');
-    const options=[['kr-stocks','국내 종목만'],['us','미국 종목만'],['news-topics','뉴스 순위']].map(([id,label])=>{
+    const options=[['kr-stocks','국장'],['us','미장'],['news-topics','통계']].map(([id,label])=>{
       const button=node('button','industry-sector-option',label); button.type='button'; button.dataset.sectorMarket=id; menu.append(button); return button;
     });
     const fold=node('button','gtv-head__button industry-sector-fold');
