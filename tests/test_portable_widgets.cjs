@@ -3253,3 +3253,36 @@ test('KR rising sector polls one-minute rank-only data and reads one asynchronou
  now+=60000;await poll.fn();assert.equal(calls.length,n+1);assert.equal(calls.at(-1),usURL);
  dock.remove('rising-sector');
 });
+
+test('rising sector shares existing registered taxonomy, preserves rank/news, skips unregistered or weak stocks',async()=>{
+ const {onRequestGet}=await import('../functions/market/us-industries.js');
+ const now=new Date().toISOString(),calls=[],reads=[];
+ const profileKR={ok:true,taxonomy_version:'0.1.0-review',items:{'229640':{ticker:'229640',name:'LS에코에너지',intro:'전력 케이블을 제조한다.',sector_id:'power',sector_label:'전력·전기설비',theme_ids:['power_cable'],theme_labels:['전력 케이블']}}};
+ const profileUS={version:1,items:{FLD:{name_ko:'폴드 홀딩스',intro:'디지털 자산 관련 서비스를 제공한다.',source_url:'https://example.test/fld',taxonomy_version:'0.1.0-review',sector_id:'digital_assets',sector_label:'디지털자산·블록체인',theme_ids:['bitcoin'],theme_labels:['비트코인']}}};
+ const data={};for(const market of ['kr','us']){
+  const stocks=(market==='kr'?[['005930','삼성전자'],['229640','LS에코에너지'],['999999','미등록']]:[['NVDA','엔비디아'],['FLD','폴드 홀딩스'],['UNKNOWN','미등록']]).map(([symbol,name],i)=>({symbol,name,change_pct:3-i}));
+  data[market]={ok:true,market,source:market==='kr'?'kis:etf-multprice+component-stock-price':'kis:regular-etf+registered-cap-holdings',sector_count:market==='kr'?17:22,valid_count:market==='kr'?17:22,fetched_at:now,items:[{rank:1,name:'테스트',change_pct:2,stocks},{rank:2,name:'보합',change_pct:0,stocks},{rank:3,name:'약세',change_pct:-1,stocks}],weak_items:[{rank:17,name:'약세',change_pct:-2,stocks}]};
+ }
+ const env={DATA_R2:{get:async key=>{reads.push(key);return {size:3000,json:async()=>key.endsWith('kr-company-profiles.json')?profileKR:profileUS};}},NEWS_QUOTES:{fetch:async request=>{calls.push(request.url);const u=new URL(request.url);return Response.json(data[u.searchParams.get('view').startsWith('kr')?'kr':'us'],{headers:{'Cache-Control':'no-store'}});}}};
+ const get=(market,part='')=>onRequestGet({request:new Request('https://example.test/market/us-industries?view='+market+'-etf-ranks'+part),env});
+ for(const market of ['kr','us']){
+  const response=await get(market);assert.equal(response.status,200);assert.equal(response.headers.get('Cache-Control'),'no-store');const result=await response.json();
+  const stocks=result.items[0].stocks;
+  assert.deepEqual(stocks[0].own_themes,market==='kr'?['HBM','DRAM','파운드리']:['AI 가속기','팹리스']);
+  assert.deepEqual(stocks[1].own_themes,market==='kr'?['전력 케이블']:['비트코인']);
+  assert.equal(stocks[2].own_sector,undefined);assert.equal(stocks[2].own_themes,undefined);
+  assert.deepEqual(result.items[1],data[market].items[1]);assert.deepEqual(result.weak_items,data[market].weak_items);
+  assert.deepEqual(stocks.map(({own_sector,own_themes,...s})=>s),data[market].items[0].stocks);
+  const dom=new JSDOM('<div class="card"><div data-gswr-content></div></div>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window,d=w.document;
+  w.fetch=()=>{throw Error('recording must not add fetches')};w.eval(readFileSync('frontend/widgets/industry/rising-sector-widget.js','utf8'));
+  assert.equal(w.GaemiGTPRisingSectorWidget.renderSnapshot(d.querySelector('.card'),result,market,0),true);
+  const rows=[...d.querySelectorAll('.gswr-stock')];assert.equal(rows.length,3);
+  assert.equal(rows[0].querySelector('.gswr-stock-taxonomy-sector').textContent,stocks[0].own_sector);
+  assert.equal(rows[0].querySelector('.gswr-stock-taxonomy-themes').textContent,stocks[0].own_themes.join(' · '));
+  assert.equal(rows[1].querySelector('.gswr-stock-taxonomy').nextElementSibling.classList.contains('gswr-stock-issue'),true);
+  assert.equal(rows[2].querySelector('.gswr-stock-taxonomy'),null);dom.window.close();
+  await get(market);
+ }
+ assert.equal(reads.length,2,'reuse registry cache, not an extra quote feed');assert.equal(calls.length,4);
+ const stockOnly=await get('kr','&part=stocks');assert.deepEqual(await stockOnly.json(),data.kr);assert.equal(reads.length,2);
+});

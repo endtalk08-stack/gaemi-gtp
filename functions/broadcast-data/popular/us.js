@@ -19,7 +19,7 @@ const VERIFIED_DISPLAY = Object.freeze({
   FLD: { display_name:'폴드 홀딩스', sector:'디지털자산·블록체인' },
 });
 const profileKey = 'private/broadcast-popular/us-stock-profiles.json';
-async function readRegisteredProfiles(env) {
+export async function readRegisteredProfiles(env) {
   try {
     const object=await env.DATA_R2.get(profileKey);
     if(!object || object.size>2000000) return new Map();
@@ -38,7 +38,7 @@ async function readRegisteredProfiles(env) {
     return profiles;
   } catch { return new Map(); }
 }
-function displayMetadata(symbol, profiles = new Map()) {
+export function displayMetadata(symbol, profiles = new Map()) {
   const ticker=symbol.toUpperCase();
   const etf=ETF_BY_SYMBOL.get(ticker);
   if(etf) {
