@@ -192,7 +192,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
  function classification(x,y,w,h,size,sideGap=0){
   const main=String(model.main||''),sub=String(model.sub||'');
   const question=model.direction==='up'||model.direction==='down';
-  const mainCategoryColor=light?'#66686D':'#A9A9A9',subCategoryColor=light?'#936800':'#FFD84D';
+  const mainCategoryColor=light?'#66686D':'#A9A9A9',subCategoryColor=light?'#936800':'#d4bd78';
   let px=size*scale,subPx=portrait?(question?136:100)*scale:question?px*1.25:px;
   let gap=main&&sub?24*scale:0;
   const widths=()=>{font(px,800);const m=ctx.measureText(main).width;font(subPx,800);return [m,ctx.measureText(sub).width];};
@@ -413,7 +413,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    const categoryHeight=Math.max(category.main?category.mainPx:0,category.sub?category.subPx:0)*1.15;
    const titleMargin=28*scale;
    const lastY=category.cy-categoryHeight/2-titleMargin-titleStep/2;
-   font(subjectPx,900);ctx.fillStyle=model.main==='종목'?colors.subject:light?subjectColor:'#ffffff';ctx.textAlign='center';ctx.textBaseline='middle';
+   font(subjectPx,900);ctx.fillStyle=subjectColor;ctx.textAlign='center';ctx.textBaseline='middle';
    ctx.fillText(model.subject,W/2+headlineX,lastY,W*.94);
   }
   if(model.rate)block(model.rate,W/2,H*(origin+.135),W*.9,H*.043,72,movement);

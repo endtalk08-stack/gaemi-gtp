@@ -3005,7 +3005,15 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(sample('종목').fill,'#66686D');assert.equal(sample('왜 올랐을까?').fill,'#936800');assert.equal(sample('현우산업').fill,'#b94250');
  assert.equal(sample('공급망 진입 기대감').fill,'#35373a');
  tone.value='dark';tone.dispatchEvent(new w.Event('change'));
- assert.equal(sample('종목').fill,'#A9A9A9','dark main classification is gray');assert.equal(sample('왜 올랐을까?').fill,'#FFD84D','dark sub classification is yellow');assert.equal(sample('현우산업').fill,'#f0818a','dark portrait stock title matches broadcast pink');assert.equal(sample('공급망 진입 기대감').fill,'#909090','dark portrait caption returns to original gray');
+ assert.equal(sample('종목').fill,'#A9A9A9','dark main classification is gray');assert.equal(sample('왜 올랐을까?').fill,'#d4bd78','dark sub classification is yellow');assert.equal(sample('현우산업').fill,'#f0818a','dark portrait stock title matches broadcast pink');assert.equal(sample('공급망 진입 기대감').fill,'#909090','dark portrait caption returns to original gray');
+ // Recording article titles use the same muted category palette in both aspect ratios.
+ for (const [main,subject,fill] of [['시장','나스닥','#f0818a'],['업종','사이버보안','#6cc5a0'],['테마','AI 데이터센터','#80a9ef']]) {
+  w.GaemiGTPEditorialShorts.select({id:'color-'+main},{subject,main,sub:'분석',keyword:'테스트 키워드',sectors:[],themes:[]});
+  assert.equal(sample(subject).fill,fill,main+' portrait subject has no forced white');
+  toggle.click();menu.querySelector('[data-esh-size-choice="1920"]').click();assert.equal(sample(subject).fill,fill,main+' landscape subject matches');
+  toggle.click();menu.querySelector('[data-esh-size-choice="1080"]').click();
+ }
+ w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'왜 올랐을까?',direction:'up',keyword:'공급망 진입 기대감',sectors:['전자부품·디스플레이'],themes:['전자 PCB','자동차 전장']});
  let controlRequests=[];
  w.fetch=async url=>{controlRequests.push(url);return {ok:true,json:async()=>({ok:true,rank_as_of:'2026-12-29T15:30:00+09:00',items:Array.from({length:20},(_,i)=>({rank:i+1,name:'실제순위'+(i+1),change_pct:i+1}))})};};
  const geo={width:880,height:1000,header:{x:0,y:0,width:880,height:48},body:{x:0,y:48,width:880,height:952},controls:{market:{x:720,y:0,width:40,height:48},fold:{x:760,y:0,width:40,height:48},close:{x:800,y:0,width:40,height:48}},nodes:[]};
@@ -3056,7 +3064,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(d.querySelector('[data-esh-subject]').textContent,'나스닥');
  assert.deepEqual(marketArticle.markets,['나스닥','미 국채','달러']);
  assert.equal(marketMeta.subject,'나스닥 · 미 국채 · 달러');
- assert.equal(sample('시장').fill,'#A9A9A9');assert.equal(sample('지표').fill,'#FFD84D');
+ assert.equal(sample('시장').fill,'#A9A9A9');assert.equal(sample('지표').fill,'#d4bd78');
  w.GaemiGTPEditorialShorts.select({id:'market-close-test',markets:['나스닥','다우존스'],ai:{market:true,name:'미장 마감시황'}},{subject:'미장 마감시황',main:'시장',sub:'지수',keyword:'마감시황'});
  assert.equal(d.querySelector('[data-esh-subject]').textContent,'미장 마감시황');
  dom.window.close();
