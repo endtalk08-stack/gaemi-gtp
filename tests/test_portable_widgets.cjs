@@ -2879,6 +2879,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  for(const label of ['미국 국채금리','경제상식','나스닥','원인','영향','채권','금리','기술주','현재 가치','금리 상승'])assert.ok(painted.slice(before).includes(label),label);
  assert.equal(sample('원인').fill,sample('섹터').fill);assert.equal(sample('영향').fill,sample('테마').fill);
  assert.equal(sample('금리 상승').font,sample('공급망 진입 기대감').font);
+ assert.equal(sample('금리 상승').fill,sample('미국 국채금리').fill);assert.equal(sample('금리 상승').fill,'#ffffff');assert.equal(sample('금리 상승').x,960);
 
  script.value='';script.dispatchEvent(new w.Event('input'));assert.equal(d.querySelector('[data-esh-subject]').textContent,'현우산업');
  assert.equal(directFields.hidden,true);assert.equal(d.querySelector('[data-esh-custom-subject]').value,'미국 국채금리');
@@ -2886,7 +2887,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  toggle.click();menu.querySelector('[data-esh-size-choice="1080"]').click();assert.equal(canvas.width,1080);assert.equal(canvas.height,1920);
  const portraitInitial=['현우산업','섹터','테마','공급망 진입 기대감'].map(sample);
  assert.equal(parseFloat(portraitInitial[0].font.split(' ')[1]),200,'only the foreground subject is enlarged above existing background type');
- assert.equal(parseFloat(portraitInitial[3].font.split(' ')[1]),170,'portrait lower keyword uses one fixed font size');assert.equal(portraitInitial[3].x,0);assert.ok(parseFloat(portraitInitial[3].wordSpacing)>0,'short keyword is justified to both edges');
+ assert.equal(portraitInitial[3].fill,'#909090');assert.equal(parseFloat(portraitInitial[3].font.split(' ')[1]),170,'portrait lower keyword uses one fixed font size');assert.equal(portraitInitial[3].x,0);assert.ok(parseFloat(portraitInitial[3].wordSpacing)>0,'short keyword is justified to both edges');
  // The label edges match the PC reference, not independent mascot columns.
  const categoryMain=sample('종목'),categoryQuestion=sample('왜 올랐을까?');
  assert.ok(Math.abs(categoryQuestion.x+15-540)<.01,'first glyph centered over the mascot');
@@ -3029,7 +3030,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  w.fetch=async(url,opts)=>{aiCalls++;assert.equal(url,'/admin/news?view=short-script');assert.equal(opts.method,'POST');assert.equal(JSON.parse(opts.body).title,'현우산업');return {ok:true,json:async()=>({ok:true,script:'야그들아, 현우산업은 공급망 진입 기대감이 있었어.',used:1,limit:50})};};
  script.value='내 멘트';script.dispatchEvent(new w.Event('input'));assert.equal(mode.value,'custom');
  assert.equal(d.querySelector('[data-esh-subject]').textContent,'미국 국채금리');assert.equal(directFields.hidden,false);
- assert.equal(sample('금리 상승').font, portraitInitial[3].font);
+ assert.equal(sample('금리 상승').font,sample('미국 국채금리').font);assert.equal(sample('금리 상승').fill,'#ffffff');assert.equal(sample('금리 상승').x,540);assert.equal(sample('금리 상승').wordSpacing,'0px');
  playButton.click();assert.equal(lastDirect,'내 멘트');assert.ok([...directFields.querySelectorAll('input,textarea')].every(el=>el.disabled));report('finished');
  assert.ok([...directFields.querySelectorAll('input,textarea')].every(el=>!el.disabled));
  mode.value='article';mode.dispatchEvent(new w.Event('change'));assert.equal(script.value,'내 멘트');assert.equal(d.querySelector('[data-esh-subject]').textContent,'현우산업');assert.equal(aiCalls,0);
