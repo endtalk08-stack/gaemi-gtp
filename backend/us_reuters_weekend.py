@@ -16,6 +16,7 @@ MODEL = "openai/gpt-oss-20b"
 QUOTA_REQUESTS = 80
 QUOTA_TOKENS = 160000
 TOP30_COUNT = 30
+SOURCE_MAX_AGE = 6 * 3600  # Reuters source publication time, not analysis completion time
 # Do not republish the previously hidden Reuters articles on resumption.
 RESUME_AFTER = dt.datetime(2026,12,30,13,29,57,tzinfo=dt.timezone.utc).timestamp()
 _TOP30_CACHE = {"day":None,"scope":{}}
@@ -202,7 +203,7 @@ def queue(db, row, now, stats, getter=tv, *, scope=None):
     ident=str(row.get("id") or "")
     title=p.clean(row.get("title"))
     created=row.get("published")
-    if not ident or not title or type(created) not in (int,float) or not now-p.DAY<=created<=now+300:return
+    if not ident or not title or type(created) not in (int,float) or not now-SOURCE_MAX_AGE<created<=now+300:return
     prior=db.execute("SELECT id,status,input FROM news WHERE id=? OR fingerprint=?",(ident,p.digest(p.norm(title)))).fetchone()
     if prior:
         if prior[0]==ident and prior[1]=="scope_pending":
@@ -276,7 +277,7 @@ def collect(db,now,stats,getter=tv,scope_loader=top30_universe):
 
 def requeue_source_classification(db,now,scope,stats):
     """Re-evaluate held source evidence; no refetch or AI request."""
-    rows=db.execute("SELECT id,input,created,title FROM news WHERE status='needs_classification' AND created>=? ORDER BY created DESC",(now-p.DAY,)).fetchall()
+    rows=db.execute("SELECT id,input,created,title FROM news WHERE status='needs_classification' AND created>? ORDER BY created DESC",(now-SOURCE_MAX_AGE,)).fetchall()
     for ident,raw,created,title in rows:
         inp=scoped_input(json.loads(raw or "{}"),scope)
         status=reuters_queue_status(inp,scope)
@@ -445,7 +446,7 @@ def classify_generated(x, inp):
 def process(db,quota,groq,stats,*,scope=None):
     scope=scope or {}
     now=time.time()
-    row=db.execute("SELECT id,input FROM news WHERE status='queued' AND created>=? ORDER BY created ASC LIMIT 1",(now-p.DAY,)).fetchone()
+    row=db.execute("SELECT id,input FROM news WHERE status='queued' AND created>? ORDER BY created DESC LIMIT 1",(now-SOURCE_MAX_AGE,)).fetchone()
     if not row:return
     ident,raw=row;inp=scoped_input(json.loads(raw),scope)
     status=reuters_queue_status(inp,scope)
@@ -565,7 +566,7 @@ def feed(db,now,*,scope=None):
     scope=scope or {}
     taxonomy,_=p.taxonomy_prompt()
     items=[]
-    for ident,created,inp,out,analyzed,url in db.execute("SELECT id,created,input,result,analyzed_at,source_url FROM news WHERE status='private_ready' AND analyzed_at>=? ORDER BY analyzed_at DESC LIMIT 200",(max(now-p.DAY,RESUME_AFTER),)):
+    for ident,created,inp,out,analyzed,url in db.execute("SELECT id,created,input,result,analyzed_at,source_url FROM news WHERE status='private_ready' AND analyzed_at>=? AND created>? ORDER BY analyzed_at DESC LIMIT 200",(max(now-p.DAY,RESUME_AFTER),now-SOURCE_MAX_AGE)):
         r,x=scoped_input(json.loads(inp),scope),json.loads(out)
         pair=scoped_category(r,scope)
         if not pair:continue
