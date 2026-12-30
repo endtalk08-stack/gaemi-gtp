@@ -3469,6 +3469,22 @@ test('recording background keeps original header and uses staggered original rol
  draws=[];api.drawWidgetBackground(ctx,schedule,100,200,1200);assert.equal(draws.length,2);const originalHeader=draws[0].args.slice(),initialY=draws[1].args[2];draws=[];api.drawWidgetBackground(ctx,schedule,100,200,12000);assert.deepEqual(draws[0].args,originalHeader);assert.ok(draws[1].args[2]>initialY,'long calendar scrolls beneath fixed tabs');
 });
 
+test('popular recording masks only the original header during playback, retaining edit controls and row coordinates',()=>{
+ const src=readFileSync('frontend/editorial-shorts.js','utf8');
+ const api=Function(src.slice(src.indexOf('function bgFrameState('),src.indexOf('function renderCanvas('))+';return {drawWidgetBackground};')();
+ const image={width:200,height:400,id:'original'},geo={header:{x:0,y:4,width:200,height:20},body:{x:0,y:24,width:200,height:376},nodes:[]};
+ let calls=[];const ctx={save(){calls.push(['save']);},restore(){calls.push(['restore']);},beginPath(){},rect(...r){calls.push(['clipRect',...r]);},clip(){},drawImage(...a){calls.push(['draw',...a]);}};
+ for(const market of ['kr','us']){
+  const bg={kind:'popular',market,frames:[{taxonomy:image,news:image,geometry:{taxonomy:geo,news:geo}}]};
+  api.drawWidgetBackground(ctx,bg,100,200,1000,false);const edit=calls.slice();assert.equal(edit.length,1);
+  calls=[];api.drawWidgetBackground(ctx,bg,100,200,1000,true);
+  assert.deepEqual(calls,[['save'],['clipRect',0,18,100,182],edit[0],['restore']]);
+  calls=[];api.drawWidgetBackground(ctx,{...bg,folded:true},100,200,1000,true);assert.equal(calls.length,0);
+  calls=[];api.drawWidgetBackground(ctx,{...bg,kind:'sector'},100,200,1000,true);assert.deepEqual(calls,edit);calls=[];
+ }
+ assert.ok(src.includes("hideWidgetChrome:phase==='loading'||phase==='speaking'||Boolean(recording)||finalizing"));
+});
+
 test('recorded center news ranking uses the same actual card width as popularity',()=>{
  const src=readFileSync('frontend/editorial-widget-snapshot.js','utf8');
  const body=src.slice(src.indexOf('function pcWidth('),src.indexOf('function contents('));
