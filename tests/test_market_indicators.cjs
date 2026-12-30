@@ -78,36 +78,47 @@ test('Bitcoin currency cards refresh independently and retain but mute quotes af
   dom.window.close();
 });
 
-test('SOX and 10-year use dated KIS quotes; 2-year stays on Treasury and failed KIS keeps dated value', async () => {
+test('SOXX USDT uses Bitget quotes and candles, while 10-year KIS and 2-year Treasury remain unchanged', async () => {
   const dom=new JSDOM('<main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><aside id="rightPanel"><div id="rightPanelContent"></div></aside>',{url:'https://example.test/broadcast',runScripts:'outside-only'});
-  const w=dom.window;w.setInterval=()=>0;Object.defineProperty(w.document,'hidden',{value:false});
-  let fail=false;
-  w.Date.now = () => Date.parse('2026-12-07T12:00:00Z');
-  w.fetch=async url=>({ok:true,json:async()=>{
+  const w=dom.window;w.setInterval=()=>0;Object.defineProperty(w.document,'hidden',{value:false,configurable:true});
+  let fail=false, soxxPrice=141.48, soxxSymbol='SOXXUSDT';const calls=[];
+  let now=Date.parse('2026-12-07T12:00:00Z');w.Date.now=()=>now;
+  w.fetch=async url=>{calls.push(String(url));return {ok:true,json:async()=>{
     if(url==='/market/us-treasury')return {ok:true,rows:[{date:'2026-12-02',y2:4.86,y10:5.07},{date:'2026-12-03',y2:4.86,y10:5.08}]};
-    if(fail)throw new Error('offline');const id=String(url).split('indicator=')[1];
-    return {ok:true,indicator:id,price:id==='sox'?9362.48:5.01,change_pct:-6.4,as_of:'2026-12-04',rows:[{date:'2026-12-03',value:id==='sox'?10002.29:5.08},{date:'2026-12-04',value:id==='sox'?9362.48:5.01}]};
-  }});
+    if(fail)throw new Error('offline');
+    if(String(url).includes('/market/ticker?')&&String(url).includes('symbol=SOXXUSDT'))return {code:'00000',data:[{symbol:soxxSymbol,lastPr:String(soxxPrice),open24h:'143.2',ts:String(now)}]};
+    if(String(url).includes('/market/candles?')&&String(url).includes('symbol=SOXXUSDT'))return {code:'00000',data:[[String(now-600000),'140','141','139','140.5','10'],[String(now-300000),'141','142','140','141.1','10']]};
+    assert.equal(url,'/market/us-etf-quotes?indicator=us-10y');
+    return {ok:true,indicator:'us-10y',price:5.01,change_pct:-6.4,as_of:'2026-12-04',rows:[{date:'2026-12-03',value:5.08},{date:'2026-12-04',value:5.01}]};
+  }};};
   for(const path of ['frontend/widgets/catalog/catalog.js','frontend/shell/center-chat/widget-dock/widget-dock.js'])w.eval(readFileSync(path,'utf8'));
   w.GaemiGTPWidgetDock.initialize();for(const id of ['sox','us-2y','us-10y'])w.GaemiGTPWidgetDock.add(id);
   w.eval(readFileSync('frontend/widgets/market-indicators/market-indicators-widget.js','utf8'));
-  const api=w.GaemiGTPMarketIndicators;await api.refreshTreasury();await api.refreshKis();
-  const text=(id,field)=>w.document.querySelector('[data-market-indicator-widget="'+id+'"] [data-market-indicator-'+field+']').textContent;
-  assert.equal(text('sox','value'),'9,362.48');assert.equal(text('us-10y','value'),'5.01%');
-  assert.equal(w.document.querySelector('[data-market-indicator-widget="sox"] .central-widget-card__kospi-title > span').textContent,'필라델피아 반도체');
+  const api=w.GaemiGTPMarketIndicators;await api.refreshTreasury();await api.refreshKis();await api.refreshSox();
+  const card=id=>w.document.querySelector('[data-market-indicator-widget="'+id+'"]');
+  const text=(id,field)=>card(id).querySelector('[data-market-indicator-'+field+']').textContent;
+  assert.equal(text('sox','value'),'141.48');assert.equal(text('sox','change'),'-1.20%');assert.equal(text('us-10y','value'),'5.01%');
+  assert.equal(card('sox').querySelector('.central-widget-card__kospi-title > span').textContent,'반도체 USDT');
+  assert.match(card('sox').title,/비트겟.*SOXXUSDT.*24시간/);
+  assert.notEqual(card('sox').querySelector('[data-market-indicator-line]').getAttribute('points'),'');
+  assert.ok(!calls.some(u=>u.includes('indicator=sox')),'do not query KIS SOX for this card');
   assert.equal(text('us-10y','change'),'-0.07%p');assert.equal(text('us-10y','source'),'');
-  assert.match(w.document.querySelector('[data-market-indicator-widget="us-10y"]').title,/한국투자증권.*2026-12-04/);
+  assert.match(card('us-10y').title,/한국투자증권.*2026-12-04/);
   assert.equal(text('us-2y','value'),'4.86%');assert.equal(text('us-2y','source'),'');
   for (const id of ['us-2y', 'us-10y']) {
-    const status = w.document.querySelector('[data-market-indicator-widget="'+id+'"] [data-treasury-close-status]');
-    assert.equal(status.textContent, '마감');
-    assert.equal(status.hidden, false);
+    const status = card(id).querySelector('[data-treasury-close-status]');
+    assert.equal(status.textContent, '마감');assert.equal(status.hidden, false);
   }
-  assert.equal(w.document.querySelector('[data-market-indicator-widget="sox"] [data-treasury-close-status]'), null);
-  assert.match(w.document.querySelector('[data-market-indicator-widget="us-2y"]').title,/미국 재무부.*2026-12-03/);
-  fail=true;const now=w.Date.now;w.Date.now=()=>now()+61000;await api.refreshKis();
-  assert.equal(text('sox','value'),'9,362.48');assert.equal(text('sox','source'),'');
-  assert.match(w.document.querySelector('[data-market-indicator-widget="sox"]').title,/재조회 중/);
+  assert.equal(card('sox').querySelector('[data-treasury-close-status]'), null);
+  assert.match(card('us-2y').title,/미국 재무부.*2026-12-03/);
+  now+=5000;soxxPrice=143.2;await api.refreshSox();
+  assert.equal(text('sox','value'),'143.20');assert.equal(text('sox','change'),'0.00%');
+  assert.equal(calls.filter(u=>u.includes('/market/candles?')).length,1);
+  soxxSymbol='SOXUSDT';now+=5000;await api.refreshSox();assert.equal(text('sox','value'),'143.20');assert.ok(card('sox').classList.contains('central-widget-card--qqq-muted'));
+  soxxSymbol='SOXXUSDT';fail=true;now+=61000;await api.refreshKis();await api.refreshSox();
+  assert.equal(text('sox','value'),'143.20');assert.equal(text('sox','source'),'');assert.match(card('sox').title,/재조회 중/);
+  assert.equal(text('us-10y','value'),'5.01%');
+  const prior=calls.length;Object.defineProperty(w.document,'hidden',{value:true});await api.refreshSox();assert.equal(calls.length,prior);
   dom.window.close();
 });
 
