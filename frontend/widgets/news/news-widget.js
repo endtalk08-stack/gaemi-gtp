@@ -959,7 +959,7 @@
     const keywordEl = element.querySelector('[data-gnw-onair-keyword]');
     keywordEl.textContent = text;
     const movement = IS_BROADCAST_PAGE && !chatReading ? broadcastMoveBadge(item) : '';
-    element.querySelector('[data-gnw-onair-breaking]').textContent = movement || (isWire(item) ? '외신' : '속보');
+    element.querySelector('[data-gnw-onair-breaking]').textContent = movement || (isWire(item) && (IS_BROADCAST_PAGE && !chatReading || !breaking) ? '외신' : '속보');
     element.classList.toggle('is-movement', Boolean(movement));
     element.classList.toggle('is-breaking', Boolean(breaking));
     element.classList.add('is-visible');
