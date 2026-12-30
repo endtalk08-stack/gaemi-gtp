@@ -61,7 +61,10 @@
   const fold=host.querySelector('[data-kr-popular-toggle],[data-gswr-fold],[data-schedule-toggle],[data-sector-fold]');
   const close=host.querySelector('[data-kr-popular-close],[data-central-widget-remove="rising-sector"],[data-schedule-close],[data-sector-close]');
   const controls={market:rect(market),fold:rect(fold),close:rect(close),foldIcon:rect(fold?.querySelector('svg')||fold)};
-  if(kind==='schedule')controls.scheduleTabs=[...host.querySelectorAll('[data-gsc-period]')].map(b=>({value:b.dataset.gscPeriod,label:b.textContent.trim(),rect:rect(b)}));
+  if(kind==='schedule'){
+   controls.scheduleTabsBar=rect(host.querySelector('.gsc-tabs'));
+   controls.scheduleTabs=[...host.querySelectorAll('[data-gsc-period]')].map(b=>({value:b.dataset.gscPeriod,label:b.textContent.trim(),rect:rect(b)}));
+  }
   // Measure the actual original popup and its options in the open state, then
   // restore it before the recording bitmap is drawn. No synthetic controls.
   const menu=host.querySelector('[data-kr-popular-market-menu],[data-gswr-menu],.industry-sector-menu');
