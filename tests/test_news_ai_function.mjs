@@ -61,6 +61,9 @@ test('economic calendar: keeps clean events and number strings only', async () =
       eps_actual: '2.68', eps_forecast: '2.49' },
     { id: 'fed:abc123', kind: 'fed_event', event_type: 'speech', time: '2026-12-11T19:15:00Z',
       title: '연준 위원 발언 · 리사 쿡', speaker: '리사 쿡', detail: 'Continuous Improvement in Financial Stability Analysis' },
+    { id: 'fed:minutes', kind: 'fed_event', event_type: 'fomc_minutes', time: '2026-12-30T19:00:00Z',
+      title: 'FOMC 의사록', speaker: '', detail: 'Meeting of December 8-9' },
+    { id: 'fed:other', kind: 'fed_event', event_type: 'board_meeting', time: '2026-12-30T20:00:00Z', title: 'unsupported' },
     { id: 'trump:1', kind: 'president_event', time: '2026-12-12T20:00:00Z', title: '트럼프 공개 행사', detail: 'MetLife Stadium' },
   ] }) })).json();
   const nvda = body.items.find(i => i.kind === 'earnings');
@@ -70,6 +73,11 @@ test('economic calendar: keeps clean events and number strings only', async () =
   assert.deepEqual([nvda.title, nvda.session, nvda.eps_actual, nvda.eps_forecast], ['엔비디아', 'after', '2.68', '2.49']);
   assert.deepEqual([fed.event_type, fed.title, fed.speaker, fed.detail, fed.source],
     ['speech', '연준 위원 발언 · 리사 쿡', '리사 쿡', 'Continuous Improvement in Financial Stability Analysis', '연준 공식 일정']);
+  assert.deepEqual(body.items.find(i => i.event_type === 'fomc_minutes'), {
+    id: 'fed:minutes', kind: 'fed_event', event_type: 'fomc_minutes', time: '2026-12-30T19:00:00Z',
+    title: 'FOMC 의사록', speaker: '', detail: 'Meeting of December 8-9', source: '연준 공식 일정'
+  });
+  assert.ok(!body.items.some(i => i.id === 'fed:other'));
   assert.deepEqual(body.items.filter(i => !i.kind).map(i => [i.title, i.importance, i.actual, i.forecast, i.previous]),
     [['비농업 고용', 3, null, '90K', '165K'], ['상품수지 (속보)', 2, '-149.5B', null, '-134.9B']]);
   assert.deepEqual(await (await calendar({ env: env(null) })).json(), { ok: true, generated_at: null, items: [] });
