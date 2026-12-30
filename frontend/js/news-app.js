@@ -234,14 +234,14 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
     function fmNewsArticle(item,body,marks) {
       const targets=fmNewsTargets(item,marks);
       const sectors=fmLabels(item.related_sectors),themes=fmLabels(item.related_themes);
-      const categoryName=value=>fmText(value)==='업종'?'섹터':fmText(value);
+      const categoryName=value=>fmText(value)==='업종'?'섹터':fmText(value)==='속보'?'외신':fmText(value);
       const main=categoryName(item.main_category),sub=categoryName(item.display_category);
 
       // The saved editorial headline belongs to the article, while the existing
       // issue keyword remains the shared widget/caption label. Some legacy
       // analyses store their first body sentence as title: don't repeat it.
       // Short translated wire articles keep the existing title-free layout.
-      const translated = main==='속보' || item.source==='FinancialJuice' ||
+      const translated = main==='외신' || item.source==='FinancialJuice' ||
         (Boolean(item.source) && item.source!=='개미지티피' && !item.ai && !item.editorial_manual);
       let issue=translated ? '' : fmIssueOf(item);
       const savedTitle=fmText(item.title);

@@ -686,7 +686,7 @@
         (articleBodyForDisplay(item) || item.title);
       return { ...item, display_body: marketDisplayCopy(item, text),
         display_time: timeText(item), main_category: mainOf(item),
-        display_category: isSectorWhyUp(item) ? subOf(item) : mainOf(item)==='업종' ? '섹터' : mainOf(item)==='속보' ? '속보' : (subOf(item) || mainOf(item)),
+        display_category: isSectorWhyUp(item) ? subOf(item) : mainOf(item)==='업종' ? '섹터' : mainOf(item)==='속보' ? '외신' : (subOf(item) || mainOf(item)),
         sort_timestamp: Number.isFinite(listTimestamp(item)) ? listTimestamp(item) : null };
     });
   }
@@ -959,7 +959,7 @@
     const keywordEl = element.querySelector('[data-gnw-onair-keyword]');
     keywordEl.textContent = text;
     const movement = IS_BROADCAST_PAGE && !chatReading ? broadcastMoveBadge(item) : '';
-    element.querySelector('[data-gnw-onair-breaking]').textContent = movement || (IS_BROADCAST_PAGE && !chatReading && isWire(item) ? '외신' : '속보');
+    element.querySelector('[data-gnw-onair-breaking]').textContent = movement || (isWire(item) && (IS_BROADCAST_PAGE && !chatReading || !breaking) ? '외신' : '속보');
     element.classList.toggle('is-movement', Boolean(movement));
     element.classList.toggle('is-breaking', Boolean(breaking));
     element.classList.add('is-visible');

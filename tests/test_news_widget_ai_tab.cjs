@@ -1761,7 +1761,7 @@ test('shared news data reads existing articles independently of the widget UI wi
   assert.equal(rows.map(x=>x.id).join(','),'ai:bridge,bridge-macro,bridge-wire');
   assert.equal(data.getLatest().display_body,stock.body);
   assert.equal(data.getLatest().main_category,'종목');
-  assert.equal(rows.map(x=>x.display_category).join(','),'움직임,금리,속보');
+  assert.equal(rows.map(x=>x.display_category).join(','),'움직임,금리,외신');
   rows[0].ai.story.lines[0]='수정 금지';
   rows[0].tickers.push('$AAPL');
   assert.equal(stock.ai.story.lines[0],'첫 문장');
@@ -1909,6 +1909,8 @@ test('Chat Play shows the same keyword caption, without 개미롱, and leaves it
   assert.equal(caption().classList.contains('is-breaking'), false, 'no 속보 band');
   assert.equal(w.document.querySelector('[data-gnw-onair-character].is-visible'), null, 'no 개미롱');
   assert.equal(api.showChatCaption(wire), true);
+  assert.equal(caption().querySelector('[data-gnw-onair-breaking]').textContent,'외신');
+  assert.equal(caption().classList.contains('is-breaking'),false);
   assert.equal(text(), '파월, 금리 인하 서두르지 않아');
   assert.equal(api.showChatCaption(bare), false, 'no keyword, no caption');
   assert.equal(caption().classList.contains('is-visible'), false);

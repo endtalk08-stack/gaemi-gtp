@@ -32,8 +32,8 @@
   const LIST_POLL_MS = 250;
   const READING_ATTR = 'data-chat-news-reading';
   const CATEGORY_INTROS = Object.freeze({
-    '속보':'속보입니다.',
-    '외신':'속보입니다.',
+    '속보':'외신입니다.',
+    '외신':'외신입니다.',
     '시장':'시장 뉴스입니다.',
     '종목':'종목 뉴스입니다.',
     '업종':'섹터 뉴스입니다.',
