@@ -75,6 +75,14 @@ FED_DECEMBER_HTML = """
 """
 
 
+# Calendar row as published in the Fed's December 2026 official monthly calendar.
+FED_MINUTES_DECEMBER_HTML = FED_DECEMBER_HTML.replace(
+    "<div>2:30 p.m.</div><div>FOMC Press Conference</div>",
+    "<div>2:00 p.m.</div><div>FOMC Minutes</div>"
+    "<div>Meeting of December 8-9</div><div>30</div>"
+    "<div>2:30 p.m.</div><div>FOMC Press Conference</div>",
+)
+
 class FedCalendarScheduleTest(unittest.TestCase):
     def test_official_speeches_testimony_and_fomc_press_conference_use_eastern_time(self):
         now = dt.datetime(2026, 12, 10, 12, 0, tzinfo=dt.timezone.utc)
@@ -93,6 +101,32 @@ class FedCalendarScheduleTest(unittest.TestCase):
         self.assertIn("Continuous Improvement", lisa["detail"])
         self.assertEqual(waller["time"], "2026-12-11T19:00:00Z")
         self.assertTrue(all(item["kind"] == "fed_event" and item["id"].startswith("fed:") for item in events))
+
+
+    def test_official_minutes_follow_real_release_time_and_are_not_an_extra_press_conference(self):
+        now = dt.datetime(2026, 12, 30, 14, 10, tzinfo=dt.timezone.utc)
+        page = {"year": 2026, "month": 12, "html": FED_MINUTES_DECEMBER_HTML}
+        events = job.build_fed_events([page, page], now)
+        minutes, = [event for event in events if event["event_type"] == "fomc_minutes"]
+        self.assertEqual((minutes["kind"], minutes["title"], minutes["time"], minutes["speaker"],
+                          minutes["detail"], minutes["source"], minutes["importance"]),
+                         ("fed_event", "FOMC 의사록", "2026-12-30T19:00:00Z", "",
+                          "Meeting of December 8-9", "연준 공식 일정", 3))
+        self.assertEqual(len([event for event in events if event["event_type"] == "fomc_press_conference"]), 1)
+        self.assertEqual(dt.datetime.fromisoformat(minutes["time"].replace("Z", "+00:00")).astimezone(job.KST)
+                         .strftime("%Y-%m-%d %H:%M"), "2026-12-31 04:00")
+
+    def test_minutes_replace_only_same_time_tradingview_duplicate(self):
+        now = dt.datetime(2026, 12, 30, 14, 10, tzinfo=dt.timezone.utc)
+        fed = next(event for event in job.build_fed_events(
+            [{"year": 2026, "month": 12, "html": FED_MINUTES_DECEMBER_HTML}], now)
+            if event["event_type"] == "fomc_minutes")
+        tv_duplicate = {"id": "tv:minutes", "time": "2026-12-30T19:00:00.000Z",
+                        "title": "FOMC 의사록", "en": "FOMC Minutes"}
+        other_time = {"id": "tv:other", "time": "2026-12-30T19:30:00Z", "title": "FOMC 의사록"}
+        unrelated = {"id": "tv:rate", "time": fed["time"], "title": "연준 기준금리 결정"}
+        merged = job.combine_schedule_items([tv_duplicate, other_time, unrelated], [], [], [fed])
+        self.assertEqual({item["id"] for item in merged}, {fed["id"], "tv:other", "tv:rate"})
 
     def test_eastern_daylight_saving_conversion_is_applied(self):
         june_html = """
@@ -144,6 +178,39 @@ class FedCalendarFetchTest(unittest.TestCase):
 
 
 class FedCalendarRunTest(unittest.TestCase):
+
+    def test_minutes_format_upgrade_refreshes_only_fed_cache_before_hourly_due(self):
+        now = dt.datetime(2026, 12, 30, 14, 10, tzinfo=dt.timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            state_path = Path(tmp) / "state.json"
+            job.write_state({
+                "day": now.astimezone(job.KST).date().isoformat(), "requests": 0,
+                "fetched_at": now.isoformat(), "earnings_fetched_at": now.isoformat(),
+                "analyst_fetched_at": now.isoformat(), "corp_fetched_at": now.isoformat(),
+                "fed_calendar_fetched_at": now.isoformat(),
+                "items": [], "earnings": [], "corp": [], "fed_events": [],
+            }, state_path)
+            uploads, calls = [], []
+            def fed_fetch(_now):
+                calls.append(_now)
+                return [{"year": 2026, "month": 12, "html": FED_MINUTES_DECEMBER_HTML}]
+            kwargs = dict(
+                fetcher=lambda _now: self.fail("must not call TradingView"),
+                earnings_fetcher=lambda _now, symbols=None: self.fail("must not call earnings API"),
+                analyst_fetcher=lambda: [], analyst_top100_path=Path(tmp) / "missing-ranking.json",
+                translate_names=lambda names: self.fail("must not translate"),
+                state_path=state_path, fed_calendar_fetcher=fed_fetch,
+                upload=lambda payload, key: uploads.append((key, payload)),
+            )
+            job.run(now, **kwargs)
+            minutes, = [event for key, payload in uploads if key == job.OBJECT_KEY
+                        for event in payload["items"] if event.get("event_type") == "fomc_minutes"]
+            self.assertEqual(minutes["time"], "2026-12-30T19:00:00Z")
+            self.assertFalse(any(key == job.NEWS_KEY for key, _ in uploads))
+            self.assertEqual(job.read_state(state_path)["fed_calendar_format_version"], job.FED_CALENDAR_FORMAT_VERSION)
+            job.run(now + dt.timedelta(minutes=1), **kwargs)
+            self.assertEqual(calls, [now])
+
     def test_official_events_publish_to_existing_calendar_without_news_generation(self):
         now = dt.datetime(2026, 12, 10, 12, 0, tzinfo=dt.timezone.utc)
         tmp = tempfile.TemporaryDirectory()
