@@ -169,6 +169,7 @@ def run(now, data, *, read=read_r2_json, write=upload_json, collect=gather, mode
     state["slots"][slot]=report
     def checkpoint():write(state,state_key)
     checkpoint()
+    last_call_end=None
     for sector in selected:
         row={"code":sector["code"],"name":sector["name"],"status":"collecting"}
         report["rows"].append(row)
@@ -178,11 +179,17 @@ def run(now, data, *, read=read_r2_json, write=upload_json, collect=gather, mode
             previous=set(state["attempted"].get(sector["code"],[]))
             if len(papers)<2:row["status"]="no_actual_article_body";checkpoint();continue
             if set(signatures).issubset(previous):row["status"]="no_new_sources";checkpoint();continue
+            if last_call_end is not None:
+                delay=65-(time.monotonic()-last_call_end)
+                if delay>0:time.sleep(delay)
             # Persist source-attempt identity before any network model request.
             state["attempted"][sector["code"]]=sorted(previous|set(signatures))
             report["calls"]+=1;row["status"]="request_started_do_not_repeat";checkpoint()
             prior=[{"title":v["title"],"keyword":v["keyword"]} for v in public["items"] if isinstance(v,dict) and v.get("session_date")==day and v.get("sector_code")==sector["code"] and isinstance(v.get("title"),str) and isinstance(v.get("keyword"),str)][:8]
-            answer=model({**sector,"prior_reasons":prior},papers,now)
+            try:
+                answer=model({**sector,"prior_reasons":prior},papers,now)
+            finally:
+                last_call_end=time.monotonic()
             article=validated(answer,sector,papers,slot,clock())
             if not article:row["status"]="model_skip_or_invalid";checkpoint();continue
             # Re-read before public update; keep existing distinct valid rows.
