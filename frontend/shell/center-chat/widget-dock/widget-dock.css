@@ -1342,6 +1342,17 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
   :root[data-broadcast-market-layout] .central-widget-card--kospi:is([data-central-widget-id="kospi-index"],[data-central-widget-id="kosdaq-index"]) > [data-market-tags]{font-size:21px;line-height:24px;font-weight:400;margin-top:0;text-align:left}
 }
 
+/* Market news checks match the sector/popularity news marks. Only nonempty news
+   rows get a mark; keep the original quote grid, font, news links and rotation. */
+.central-widget-card--kospi [data-market-tags] .us-board-news-row::before,
+.central-widget-card--kospi [data-market-tags] .ai-stock-keyword-line:has(.ai-stock-keyword-text)::before {
+  content: '✓'; flex: none; font-weight: 400; color: inherit;
+}
+.central-widget-card--kospi > [data-market-tags]:not(:has(> *)):not(:empty)::before,
+.central-widget-card--kospi > [data-qqq-reason]:not([hidden]):not(:empty)::before {
+  content: '✓'; margin-inline-end: 8px; font-weight: 400; color: inherit;
+}
+
 /* Broadcast market cards: all smaller market headlines match Nasdaq's 21px regular line.
    Keep quote prices, time stamps, card positions, embedded industry-board and phones unchanged. */
 @media (min-width: 768px) {
