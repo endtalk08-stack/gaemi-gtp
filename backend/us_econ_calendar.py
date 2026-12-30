@@ -18,7 +18,7 @@ All generated release text uses templates, not AI.
 
 Only indicators in NAMES are shown under their Korean name. Unknown high-importance names are
 translated once and remembered. The Fed's official speeches, testimony and FOMC press-conference
-schedule is merged into the same ECONCAL object without creating news. Output: R2
+schedule and FOMC minutes are merged into the same ECONCAL object without creating news. Output: R2
 news/stocks/us/ECONCAL.json, consumed by GaemiGTPSchedule.setItems().
 """
 from __future__ import annotations
@@ -49,6 +49,7 @@ FED_CALENDAR_URL = "https://www.federalreserve.gov/newsevents/{year}-{month}.htm
 FED_MONTH_NAMES = ("january", "february", "march", "april", "may", "june",
                    "july", "august", "september", "october", "november", "december")
 FED_TIMEZONE = ZoneInfo("America/New_York")
+FED_CALENDAR_FORMAT_VERSION = 2  # Include official FOMC minutes on the next existing timer tick.
 FED_SPEAKER_NAMES = {
     "Jerome H. Powell": "제롬 파월", "Jerome Powell": "제롬 파월",
     "Kevin Warsh": "케빈 워시", "Michelle W. Bowman": "미셸 보먼",
@@ -354,7 +355,7 @@ def _fed_speaker(raw_title):
 
 
 def build_fed_events(pages, now):
-    """Convert official Fed speech, testimony and FOMC press-conference schedule rows to UTC items."""
+    """Convert official Fed speech, testimony, press-conference and minutes rows to UTC items."""
     start, end = window(now)
     out, seen = [], set()
     for page in pages or []:
@@ -364,17 +365,21 @@ def build_fed_events(pages, now):
                 or not any(str(year) in line for line in lines)
                 or not any(line in FED_SECTION_HEADINGS for line in lines)):
             raise RuntimeError("fed_calendar_unexpected_page")
-        for heading, event_type in (("Speeches", "speech"), ("Testimony", "testimony"),
-                                    ("FOMC Meetings", "fomc_press_conference")):
+        for heading, section_event_type in (("Speeches", "speech"), ("Testimony", "testimony"),
+                                            ("FOMC Meetings", "fomc")):
             for record in _fed_records(_fed_section(lines, heading)):
+                event_type = section_event_type
                 raw_lines = record["lines"]
                 raw_title = raw_lines[0] if raw_lines else ""
                 block_text = " ".join(raw_lines)
-                if event_type == "fomc_press_conference":
-                    if not re.search(r"\bFOMC\s+Press\s+Conference\b", block_text, re.I):
-                        continue
+                if section_event_type == "fomc":
                     speaker = ""
-                    title = "연준 기자회견"
+                    if re.fullmatch(r"FOMC\s+Minutes", raw_title, re.I):
+                        event_type, title = "fomc_minutes", "FOMC 의사록"
+                    elif re.search(r"\bFOMC\s+Press\s+Conference\b", block_text, re.I):
+                        event_type, title = "fomc_press_conference", "연준 기자회견"
+                    else:
+                        continue
                 else:
                     if not raw_title:
                         continue
@@ -1668,6 +1673,10 @@ def combine_schedule_items(items, earnings, corp, fed_events):
                 continue
             if event.get("event_type") == "fomc_press_conference" and title == "연준 기자회견":
                 return True
+            if when == event_when and event.get("event_type") == "fomc_minutes":
+                if (title in {"FOMC 의사록", "FOMC 회의록", "연준 의사록", "연준 회의록"}
+                        or re.fullmatch(r"FOMC\s+Minutes", str(item.get("en") or title), re.I)):
+                    return True
             if when == event_when and event.get("event_type") == "speech":
                 raw = str(item.get("en") or "")
                 speaker = str(event.get("speaker") or "")
@@ -1787,7 +1796,9 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
     fed_events = state.get("fed_events") if isinstance(state.get("fed_events"), list) else []
 
     # 0) Fed official schedule: independent hourly refresh; no TradingView quota or AI calls.
-    if refresh_due(state, "fed_calendar_fetched_at", "fed_calendar_refresh_attempted_at", now):
+    # A format upgrade invalidates only the Fed schedule cache, retaining the existing retry throttle.
+    fed_refresh_state = state if state.get("fed_calendar_format_version") == FED_CALENDAR_FORMAT_VERSION else {**state, "fed_calendar_fetched_at": None}
+    if refresh_due(fed_refresh_state, "fed_calendar_fetched_at", "fed_calendar_refresh_attempted_at", now):
         state["fed_calendar_refresh_attempted_at"] = now.isoformat()
         try:
             fed_pages = fed_calendar_fetcher(now)
@@ -1796,6 +1807,7 @@ def run(now=None, *, fetcher=fetch, upload=None, translate_names=None, state_pat
                 fed_events = updated_fed_events
                 changed_schedule = True
             state["fed_calendar_fetched_at"] = now.isoformat()
+            state["fed_calendar_format_version"] = FED_CALENDAR_FORMAT_VERSION
             state.pop("fed_calendar_refresh_attempted_at", None)
             print("[us-econ-calendar] fed_calendar=%d changed=%s" %
                   (len(fed_events), str(updated_fed_events != state.get("fed_events", [])).lower()), flush=True)
