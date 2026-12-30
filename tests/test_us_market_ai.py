@@ -178,6 +178,21 @@ class MarketAiTests(unittest.TestCase):
         self.assertNotIn("근거가 약할 때", m.SYSTEM_PROMPT)
         self.assertIn("이유를 찾지 못하면 keywords, lines, source_ids를 모두 빈 목록으로 쓰세요", m.SYSTEM_PROMPT)
 
+    def test_market_free_prompt_removes_the_entire_two_sentence_structure(self):
+        self.assertIn("문장 수 제한 없이", m.US_FREE_PROMPT)
+        self.assertIn("구체적인 사실, 배경과 시장 영향", m.US_FREE_PROMPT)
+        for obsolete in ("정확히 2개", "원인은 한 단계만", "lines[0]", "lines[1]", "한 가지만"):
+            self.assertNotIn(obsolete, m.US_FREE_PROMPT)
+        self.assertEqual(m.US_CLOSE_PROMPT, m.US_FREE_PROMPT)
+        self.assertEqual(m.US_FREE_PROMPT.replace(m._FREE_MARKET_RULE, m._TWO_LINE_RULE), m.SYSTEM_PROMPT)
+        lines=["나스닥은 금리 상승으로 하락했다.", "시장에서 확인된 구체적 배경이 있었다.",
+               "관련 업종에서 별도의 움직임이 확인됐다.", "기사에서 확인한 영향도 있었다."]
+        answer={"keywords":["금리 상승으로 하락"],"lines":lines,"source_ids":[1]}
+        self.assertEqual(m.validate(answer,3,free_lines=True),[])
+        result={"asset":"nasdaq","name":"나스닥","quote":{},"keywords":answer["keywords"],
+                "lines":lines,"source_ids":[1],"headlines":[{"title":"기사","url":"https://example.com/article","published_at":NOW.isoformat()}]}
+        self.assertEqual(m.site_item(result,NOW.isoformat())["lines"],lines)
+
     def test_title_must_name_the_asset(self):
         self.assertTrue(m.title_ok("gold", "[금시세]금값 5일 가격은?"))
         self.assertFalse(m.title_ok("gold", "서브컬처 축제 AGF 개막"))

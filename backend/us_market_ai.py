@@ -300,10 +300,14 @@ SYSTEM_PROMPT = """당신은 미국 시장 뉴스를 한국 개인투자자에�
 4. 기사에 나온 기간이 긴 등락(한 달, 일주일, 연초 이후)은 오늘 움직인 이유로 쓰지 않는다.
 5. 기사에서 이 대상이 상승 또는 하락한 이유를 찾지 못하면 keywords, lines, source_ids를 모두 빈 목록으로 쓰세요."""
 
-# Only the sentence-count wording differs from the existing owner prompt.
-US_FREE_PROMPT = SYSTEM_PROMPT.replace("정확히 2개, 각 1문장", "문장 수 제한 없이, 각 1문장").replace(
-    "lines[1]: lines[0]을 반복하지 말고, 그 원인이 대상에 어떻게 영향을 주었는지 한 가지만",
-    "이후 문장: lines[0]을 반복하지 말고, 그 원인이 대상에 어떻게 영향을 주었는지 설명")
+# Preserve the approved market prompt, keywords and no-reason rules; replace
+# the entire old two-sentence structure rather than only the sentence count.
+_TWO_LINE_RULE = """3. lines는 정확히 2개, 각 1문장, 뉴스 기사체로 쓰세요. 원인은 한 단계만 쓰세요.
+   - lines[0]: 대상 이름으로 시작해서, 가격이 움직인 직접 원인
+   - lines[1]: lines[0]을 반복하지 말고, 그 원인이 대상에 어떻게 영향을 주었는지 한 가지만"""
+_FREE_MARKET_RULE = """3. lines는 문장 수 제한 없이 주어진 기사 내용에 맞는 충분한 분량의 자연스러운 한국어 뉴스 기사체로 작성하세요. 대상 이름으로 시작하고 실제 움직임의 직접 원인뿐 아니라 그 원인과 관련된 구체적인 사실, 배경과 시장 영향을 기사에서 확인되는 만큼 빠짐없이 설명하세요. 각 배열 항목은 완결된 기사 문장으로 쓰고, 같은 내용을 반복하거나 기사에 없는 일반론과 추측을 덧붙이지 마세요."""
+assert _TWO_LINE_RULE in SYSTEM_PROMPT
+US_FREE_PROMPT = SYSTEM_PROMPT.replace(_TWO_LINE_RULE, _FREE_MARKET_RULE, 1)
 
 RESPONSE_SCHEMA = {
     "name": "market_move_analysis", "strict": True,
