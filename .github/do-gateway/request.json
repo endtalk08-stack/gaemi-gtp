@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/reuters_recovery_metadata_20261230.py","request_id":"reuters-recovery-audit-20261230","timeout":60}
