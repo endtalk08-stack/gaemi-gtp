@@ -89,9 +89,18 @@ function bgMotionEase(t,name){
  const m=String(name||'').match(/^cubic-bezier\(([^)]+)\)$/);const values=m?m[1].split(',').map(Number):name==='ease-in'?[.42,0,1,1]:[.42,0,.58,1];
  return bgEase(t,...values);
 }
-function drawWidgetBackground(ctx,bg,W,H,elapsed){
+function drawWidgetBackground(ctx,bg,W,H,elapsed,hideChrome=false){
  const state=bgFrameState(bg,elapsed),{page,image}=state;if(!image?.width||!image?.height)return false;
  const g=page.geometry?.[state.detail]||page.geometry,ratio=W/image.width,top=H*.03;
+ // Keep the original interactive header in the editor, but not in playback
+ // or captured video. Preserve the original rows, placement and animation.
+ if(hideChrome&&bg.kind==='popular'&&g?.header){
+  if(bg.folded)return true;
+  const y=Math.min(H,Math.max(0,top+(g.header.y+g.header.height)*ratio));
+  ctx.save();
+  try{ctx.beginPath();ctx.rect(0,y,W,H-y);ctx.clip();return drawWidgetBackground(ctx,bg,W,H,elapsed,false);}
+  finally{ctx.restore();}
+ }
  if(bg.folded&&g?.header){
   const folded=page.foldedHeader||page.folded;
   if(folded?.width)ctx.drawImage(folded,0,top,W,folded.height*W/folded.width);
@@ -307,7 +316,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    const v=bg.video,ratio=Math.max(W/v.videoWidth,H/v.videoHeight);
    ctx.save();ctx.globalAlpha=.55;ctx.drawImage(v,(W-v.videoWidth*ratio)/2,(H-v.videoHeight*ratio)/2,v.videoWidth*ratio,v.videoHeight*ratio);ctx.restore();
   }else if(hasBackground&&bg.frames?.length){
-   drawWidgetBackground(ctx,bg,W,H,animationTime??0);
+   drawWidgetBackground(ctx,bg,W,H,animationTime??0,model.hideWidgetChrome===true);
   }else if(hasBackground){
    const marketLabel=bg.market==='kr'?'국내':'해외';
    const label={popular:'인기 종목',sector:'강세 섹터',schedule:'다음 주 주요일정',market:'시장 분석'}[bg.kind];
@@ -519,7 +528,7 @@ function mount(host){
  const images=Object.fromEntries([...character.querySelectorAll('img')].map(img=>[img.dataset.mouth,img]));
  const contextAvailable=(()=>{try{return Boolean(canvas.getContext('2d'));}catch(_){return false;}})();
  if(contextAvailable)frame.classList.add('esh-canvas-active');
- function draw(previewTime=null){if(contextAvailable)renderCanvas(canvas,{...model,images,tone:tone.value,background:size.value==='1080'?backgroundData:null},mouth,phase==='speaking'?Math.max(0,Date.now()-speakingStartedAt):Number.isFinite(previewTime)?previewTime:null);}
+ function draw(previewTime=null){if(contextAvailable)renderCanvas(canvas,{...model,images,tone:tone.value,background:size.value==='1080'?backgroundData:null,hideWidgetChrome:phase==='loading'||phase==='speaking'||Boolean(recording)||finalizing},mouth,phase==='speaking'?Math.max(0,Date.now()-speakingStartedAt):Number.isFinite(previewTime)?previewTime:null);}
  function motionVisible(){return !host.hidden&&!document.hidden&&(phase==='speaking'||Boolean(model.sectors?.length||model.themes?.length||(size.value==='1080'&&(backgroundData?.frames?.length||backgroundData?.kind==='video'))));}
  function animate(){
    if(frameRequest||!motionVisible())return;
