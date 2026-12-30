@@ -32,17 +32,21 @@ class TestSector(unittest.TestCase):
         key="private/broadcast-popular/kr-sector-why-up-2026-12-30.json"
         state={"version":1,"day":"2026-12-30","slots":{},"attempted":{}}
         public={"ok":True,"version":1,"publication_enabled":True,"items":[]}
-        with patch.object(m.common,"private_upload") as private, patch.object(m,"upload_json") as published:
+        with patch.object(m.common,"private_upload") as private, patch.object(m,"write_public_sector") as published:
             m.write_sector_json(state,key)
             private.assert_called_once_with(state,key)
             published.assert_not_called()
             m.write_sector_json(public,m.PUBLIC_KEY)
-            published.assert_called_once_with(public,m.PUBLIC_KEY)
+            published.assert_called_once_with(public)
             for bad in ("private/broadcast-popular/kr.json","private/broadcast-popular/kr-sector-why-up-2026-12-29.json","news/stocks/us/SECTOR_WHY_UP.json"):
                 with self.assertRaises(ValueError):m.write_sector_json(state,bad)
             self.assertEqual(private.call_count,1)
             self.assertEqual(published.call_count,1)
         self.assertIs(m.run.__kwdefaults__["write"],m.write_sector_json)
+    def test_public_writer_rejects_invalid_payload(self):
+        invalid = {"ok":True,"version":1,"publication_enabled":True,"items":[{"market":"us","id":"us-sector-why-up-1"}]}
+        with self.assertRaises(ValueError):m.write_sector_json(invalid,m.PUBLIC_KEY)
+        with self.assertRaises(ValueError):m.write_sector_json({"items":[]},m.PUBLIC_KEY)
     def test_publish_dedupe_and_no_body(self):
         db={};calls=[]
         def read(k):

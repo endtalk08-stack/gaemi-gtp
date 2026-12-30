@@ -39,7 +39,7 @@ def ureq(request,*args,**kwargs):
 day="2026-12-30"
 statekey="private/broadcast-popular/kr-sector-why-up-"+day+".json"
 state={"version":1,"day":day,"slots":{},"attempted":{}}
-public={"ok":True,"version":1,"publication_enabled":True,"items":[]}
+public={"ok":True,"version":1,"publication_enabled":True,"items":[{"id":"kr-sector-why-up-2026-12-30-14-091160","market":"kr"}]}
 m.common.storage_environment()
 # Real uploader validation, signing and path selection; network transport mocked.
 with patch("requests.sessions.Session.request",req),patch("urllib.request.urlopen",ureq),patch("socket.create_connection",side_effect=AssertionError("network forbidden")),patch("socket.socket.connect",side_effect=AssertionError("network forbidden")):
@@ -51,6 +51,9 @@ with patch("requests.sessions.Session.request",req),patch("urllib.request.urlope
         try: m.write_sector_json(state,bad)
         except ValueError: pass
         else: raise AssertionError("unexpected key allowed")
+    try: m.write_sector_json({**public,"items":[{"id":"us-sector-why-up-1","market":"us"}]},m.PUBLIC_KEY)
+    except ValueError: pass
+    else: raise AssertionError("wrong market allowed")
     assert len(calls)==2
 assert m.run.__kwdefaults__["write"] is m.write_sector_json
 p=(APP/"backend/kr_sector_why_up.py").read_bytes()
