@@ -231,4 +231,4 @@ def cached(market,source,count,phase,builder,ttl=120):
         return {**current,"stale":True} if current else {"ok":False,"market":market,"source":source,"error":"etf_rank_loading","items":[]}
 
 def kr_snapshot():
-    return cached("kr",KR_SOURCE,len(KR_ETFS),kr_phase,build_kr,ttl=120)
+    return cached("kr",KR_SOURCE,len(KR_ETFS),kr_phase,build_kr,ttl=60)
