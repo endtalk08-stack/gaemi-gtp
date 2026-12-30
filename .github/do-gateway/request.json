@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/reuters_day29_review_export_20261230.py","request_id":"reuters-day29-review-20261230","timeout":60}
