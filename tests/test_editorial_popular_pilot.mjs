@@ -357,3 +357,20 @@ test('public feed projects independent feature headlines and directional keyword
     }
   } finally {Date.now=savedNow;}
 });
+
+test('all six Korean regular analysis slots and preserved close appear only as qualified feature news',async()=>{
+  const at='2026-12-30T20:03:00+09:00';
+  const base={stock_name:'삼성전자',title:'삼성전자 주요 공급계약',keyword:'공급계약 체결에 상승',lines:['첫 문장.','둘째 문장.','셋째 문장.'],url:'https://example.com/source',published_at:at,feature_only:true,change_pct:10};
+  const slots=['10','12','14','16','18','20','close','19'];
+  const good=slots.map((slot,i)=>({...base,id:'kr-popular-intraday-2026-12-30-'+slot+'-'+(i+1),change_pct:i%2===0?10:-10}));
+  const items=[...good,
+    {...base,id:'kr-popular-intraday-2026-12-30-16-19',change_pct:9.999},
+    {...base,id:'kr-popular-intraday-2026-12-30-18-20',change_pct:-9.999},
+    {...base,id:'kr-popular-intraday-2026-12-30-17-1'},
+    {...base,id:'kr-popular-intraday-2026-12-30-10-20',feature_only:false,lines:['첫 문장.','둘째 문장.']}];
+  const env={DATA_R2:{get:async key=>key==='news/stocks/kr/POPULAROWN.json'?{size:1024,json:async()=>({ok:true,publication_enabled:true,mode:'kr_popular_intraday_public',items})}:null}};
+  const rows=await readKrPopularIntraday(env,Date.parse(at));
+  assert.deepEqual(rows.map(row=>row.id),good.map(row=>'macro:'+row.id));
+  assert.deepEqual(rows.map(row=>row.category),good.map(row=>row.change_pct>0?'왜 올랐어?':'왜 떨어졌어?'));
+  assert.equal(rows[0].keyword,base.keyword);
+});
