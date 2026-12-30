@@ -175,6 +175,50 @@ def fetch_article(url, *, opener=urllib.request.urlopen, fallback_title=""):
     return {"url": final_url, "title": title or fallback_title, "body": body}
 
 
+def fetch_minutes(event, *, opener=urllib.request.urlopen):
+    """Resolve the scheduled release to its exact, official minutes HTML."""
+    when = parse_datetime(event.get("time"))
+    if when is None:
+        raise ValueError("fed_minutes_time_missing")
+    release_day = when.astimezone(FED_TZ).date()
+    release_url = "https://www.federalreserve.gov/newsevents/pressreleases/monetary%sa.htm" % release_day.strftime("%Y%m%d")
+    _, raw = fetch_official(release_url, opener=opener)
+    release = raw.decode("utf-8", errors="replace")
+    if not re.search(r"Minutes of the Federal Open Market Committee", release, re.I):
+        raise ValueError("fed_minutes_release_not_confirmed")
+    matches = set(re.findall(r'href\s*=\s*["\'](/monetarypolicy/fomcminutes(\d{8})\.htm)["\']', release, re.I))
+    if len(matches) != 1:
+        raise ValueError("fed_minutes_link_not_unique")
+    path, date_text = matches.pop()
+    meeting_day = dt.datetime.strptime(date_text, "%Y%m%d").date()
+    if not 0 < (release_day - meeting_day).days <= 45:
+        raise ValueError("fed_minutes_meeting_date_mismatch")
+    final_url, raw = fetch_official(urllib.parse.urljoin(release_url, path), opener=opener)
+    if urllib.parse.urlsplit(final_url).path.lower() != path.lower():
+        raise ValueError("fed_minutes_redirect_mismatch")
+    parser = FedArticle()
+    parser.feed(raw.decode("utf-8", errors="replace"))
+    parser.close()
+    if "minutes of the federal open market committee" not in parser.title.lower():
+        raise ValueError("fed_minutes_article_title_mismatch")
+    paragraphs = list(dict.fromkeys(parser.paragraphs))
+    # Attendance and prior-meeting notation votes are not the policy discussion.
+    end = next((i for i, p in enumerate(paragraphs)
+                if re.match(r"^(?:Notation Vote|Attendance)\b", p, re.I)), len(paragraphs))
+    relevant = paragraphs[:end]
+    body = "\n\n".join(relevant)
+    if len(body) > MAX_BODY_CHARS:
+        start = next((i for i, p in enumerate(relevant)
+                      if re.match(r"^(?:Policymakers['’] Discussion|Participants['’] Views|Staff Economic Outlook)", p, re.I)), None)
+        if start is None:
+            raise ValueError("fed_minutes_policy_section_missing")
+        body = "\n\n".join(relevant[start:])
+    if not 100 <= len(body) <= MAX_BODY_CHARS:
+        raise ValueError("fed_minutes_policy_body_invalid")
+    return {"url": final_url, "title": parser.title + " (" + date_text + ")",
+            "body": body, "published_at": when.isoformat(), "event_type": "fomc_minutes"}
+
+
 def fetch_press_conference_transcript(event, *, opener=urllib.request.urlopen):
     """Fetch the Fed's official opening-statement transcript PDF for the scheduled date."""
     when = parse_datetime(event.get("time"))
@@ -262,7 +306,7 @@ def summarize(article, *, api_key=None, opener=urllib.request.urlopen):
         "reasoning_effort": "low",
         "response_format": {"type": "json_object"},
         "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": SYSTEM_PROMPT + ("\nFOMC 의사록의 회의 날짜와 공개 날짜를 구분하고, 당시 결정과 향후 정책에 대한 참가자들의 의견 및 물가·고용 판단을 중심으로 작성하라. 새 금리 결정으로 오인시키지 말고 키워드에 연준 의사록을 포함하라." if article.get("event_type") == "fomc_minutes" else "")},
             {"role": "user", "content": "공식 출처: " + article["url"] +
              "\n원문 제목: " + article.get("title", "") + "\n원문:\n" + body},
         ],
@@ -475,7 +519,7 @@ def write_state(state, path=STATE_PATH):
 
 def run_scheduled_events(events, now=None, *, on_news=None, state_path=STATE_PATH,
                          feed_fetcher=fetch_feed, article_fetcher=fetch_article,
-                         pdf_fetcher=fetch_press_conference_transcript, summarizer=summarize):
+                         pdf_fetcher=fetch_press_conference_transcript, minutes_fetcher=fetch_minutes, summarizer=summarize):
     """Check the existing Fed schedule; summarize only official source material after its event."""
     now = now or dt.datetime.now(dt.timezone.utc)
     state = read_state(state_path)
@@ -487,7 +531,7 @@ def run_scheduled_events(events, now=None, *, on_news=None, state_path=STATE_PAT
         state["processed_urls"] = []
     due = []
     for event in events or []:
-        if event.get("event_type") not in {"speech", "testimony", "fomc_press_conference"}:
+        if event.get("event_type") not in {"speech", "testimony", "fomc_press_conference", "fomc_minutes"}:
             continue
         when = parse_datetime(event.get("time"))
         ident = str(event.get("id") or "")
@@ -537,13 +581,13 @@ def run_scheduled_events(events, now=None, *, on_news=None, state_path=STATE_PAT
             record = {"attempts": 0}
             state["events"][ident] = record
         try:
-            if event.get("event_type") == "fomc_press_conference":
+            if event.get("event_type") in {"fomc_press_conference", "fomc_minutes"}:
                 last_source_check = parse_datetime(record.get("last_source_check_at"))
                 if last_source_check and now - last_source_check < POLL_INTERVAL:
                     continue
                 record["last_source_check_at"] = now.isoformat()
                 write_state(state, state_path)
-                article = pdf_fetcher(event)
+                article = minutes_fetcher(event) if event.get("event_type") == "fomc_minutes" else pdf_fetcher(event)
             else:
                 last_source_check = parse_datetime(record.get("last_source_check_at"))
                 if last_source_check and now - last_source_check < POLL_INTERVAL:
@@ -608,3 +652,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
