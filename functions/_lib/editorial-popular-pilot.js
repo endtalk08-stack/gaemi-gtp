@@ -40,7 +40,7 @@ export async function readPopularPilot(env, requested) {
       const reviewable = matched && refs.length > 0 && row.status === 'raw_response' && row.reply?.kind !== 'skip';
       const keyword = reviewable ? text(row.reply?.headline_keyword,100) : '';
       let lines = reviewable && Array.isArray(row.reply?.lines)
-        ? (data.feature_only===true ? row.reply.lines : row.reply.lines.slice(0,2)).map(line=>text(line,data.feature_only===true?1200:500)).filter(Boolean) : [];
+        ? (data.feature_only===true || slot ? row.reply.lines : row.reply.lines.slice(0,2)).map(line=>text(line,data.feature_only===true?1200:500)).filter(Boolean) : [];
       // The closing model can return the two sentences as one string.
       // Display the saved wording unchanged, rather than discarding it.
       if (reviewable && (data.feature_only===true || !slot && day !== '2026-12-21' && data.slot === 'close') && typeof row.reply?.lines === 'string') {

@@ -18,7 +18,8 @@ class FeatureLongTest(unittest.TestCase):
         self.assertEqual(feature_article_lines("skip"),[])
         self.assertNotIn("두 문장",PROMPT)
         self.assertNotIn("두 문장",ETF_PROMPT)
-        self.assertIn("두 문장",SUMMARY_PROMPT)
+        self.assertNotIn("두 문장",SUMMARY_PROMPT)
+        self.assertIn("문장 수를 정하지 말고",SUMMARY_PROMPT)
     def test_kr_publish_long_feature_only(self):
         saved=[]
         at="2026-12-24T19:02:00+09:00"
@@ -27,6 +28,18 @@ class FeatureLongTest(unittest.TestCase):
         self.assertEqual(publish_intraday(report,lambda _:None,lambda data,key:saved.append(data)),1)
         self.assertEqual(len(saved[0]["items"][0]["lines"]),3)
         self.assertEqual(saved[0]["items"][0]["change_pct"],12)
+
+    def test_kr_publish_ordinary_summary_preserves_all_sentences(self):
+        at="2026-12-24T13:02:00+09:00"
+        lines=["첫 문장.", "둘째 문장.", "셋째 문장."]
+        row={"rank":1,"name":"테스트","direction":"보합","status":"raw_response","reply":{"kind":"news","headline_keyword":"신규 공급계약 발표","lines":lines},"selected_sources":[{"url":"https://example.com/source"}]}
+        report={"mode":"private_admin_popular_summary","slot":"13","completed":True,"started_at":at,"updated_at":at,"rows":[row]}
+        saved=[]
+        self.assertEqual(publish_intraday(report,lambda _:None,lambda data,key:saved.append(data)),1)
+        self.assertEqual(saved[0]["items"][0]["lines"],lines)
+        for invalid in ([],["첫 문장.",None]):
+            bad=dict(row,reply=dict(row["reply"],lines=invalid))
+            self.assertEqual(publish_intraday(dict(report,rows=[bad]),lambda _:None,lambda *_:None),0)
 
     def test_kr_and_us_preserve_feature_title_without_changing_body_or_keyword(self):
         at="2026-12-24T19:02:00+09:00"

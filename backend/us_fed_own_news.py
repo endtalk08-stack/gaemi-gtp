@@ -42,10 +42,10 @@ MAX_FEED_ITEMS = 250
 
 SYSTEM_PROMPT = """연방준비제도(Fed)의 공식 원문을 읽고 한국어 자체뉴스를 작성하라.
 별도의 뉴스 제목이나 헤드라인은 만들지 마라.
-lines 배열에는 원문 전체 내용을 읽고 발표의 내용과 설명을 자연스럽게 이어 쓴 한국어 요약 문장 두 개만 넣어라.
-lines 배열은 반드시 문자열 원소 두 개만 포함해야 한다. "keyword", "키워드", 콜론(:) 또는 키워드 문구를 lines 배열에 넣지 마라.
-키워드 나열이나 한 줄짜리 핵심 문구가 아니라, 원문에서 확인되는 사실을 독자가 이해할 수 있는 완결된 서술형 문장 두 개로 요약하라.
-첫 문장에는 발표의 주요 내용과 중요한 수치·결정을 담고, 두 번째 문장에는 원문에 이어지는 세부 내용·근거·전망을 자연스럽게 연결하라. 원문에 없는 내용을 억지로 채우지 마라.
+lines 배열에는 원문 전체 내용을 읽고 발표의 내용과 설명을 자연스럽게 이어 쓴 한국어 뉴스 기사체 문장을 넣어라. 문장 수를 정하지 말고 원문의 중요한 사실을 필요한 분량으로 충분히 설명하라.
+lines 배열의 각 원소는 완결된 문장 문자열로 작성하라. "keyword", "키워드", 콜론(:) 또는 키워드 문구를 lines 배열에 넣지 마라.
+키워드 나열이나 한 줄짜리 핵심 문구가 아니라, 원문에서 확인되는 사실을 독자가 이해할 수 있는 완결된 서술형 문장으로 작성하라.
+발표의 주요 내용과 중요한 수치·결정을 담고, 원문에 있는 세부 내용·근거·전망을 자연스럽게 연결하라. 같은 내용을 반복하거나 원문에 없는 내용을 억지로 채우지 마라.
 keyword는 헤드라인에 쓸 수 있도록 핵심 주체와 핵심 사실을 포함한 한국어 문구 하나로 요약해. 키워드는 3~6어절로 작성해.
 keyword도 반드시 자연스러운 한국어 문구로 작성하라. 영어 키워드는 사용하지 마라. 단, 고유명사와 공식 약어는 예외로 한다.
 인명·기관명·기업명·지명 등 고유명사는 원문 철자를 기준으로 확인하라. 표준 한글 표기가 확실한 경우에만 한글로 쓰고, 확실하지 않으면 원문 영어 이름과 약어를 그대로 병기하라. 발음만으로 임의 음역하거나 비슷한 이름으로 바꾸지 마라.
@@ -53,9 +53,9 @@ keyword도 반드시 자연스러운 한국어 문구로 작성하라. 영어 �
 원문에 없는 원인·해석·시장 방향·투자 의견을 만들지 마라.
 인사말, 행사 소개, 반복 문구보다 실제 정책·경제·금융 관련 발언을 우선하라.
 원문에 실질적인 경제·통화·금융 관련 내용이 부족하면 내용을 지어내지 말고 생성하지 마라.
-반드시 lines와 keyword만 포함한 JSON 객체로 응답하라. lines는 두 문자열만 담는 배열이고, keyword는 배열 바깥에 있는 별도 문자열 필드다.
-형식 예시: {"lines":["원문에서 확인되는 주요 내용을 설명하는 첫 번째 완결된 문장.","원문에서 확인되는 관련 세부 내용과 전망을 설명하는 두 번째 완결된 문장."],"keyword":"한국어 문구"}
-키워드를 만들기 어렵다면 keyword는 빈 문자열로 두고, 두 문장 요약은 반드시 작성하라.
+반드시 lines와 keyword만 포함한 JSON 객체로 응답하라. lines는 본문 문장 문자열을 담는 배열이고, keyword는 배열 바깥에 있는 별도 문자열 필드다.
+형식 예시: {"lines":["원문에서 확인되는 내용에 따라 작성한 완결된 문장."],"keyword":"한국어 문구"}
+키워드를 만들기 어렵다면 keyword는 빈 문자열로 두고, 본문은 반드시 작성하라.
 지정된 JSON 객체 외의 설명이나 마크다운은 출력하지 마라."""
 
 SPEAKER_NAMES = {
@@ -225,23 +225,22 @@ def normalize(result):
         raise ValueError("invalid_summary_lines")
     keyword = result.get("keyword")
     keyword = keyword.strip().lstrip("#").strip()[:60] if isinstance(keyword, str) else ""
-    # GPT-OSS 20B can append a "keyword: ..." label as extra array elements.
-    # Recover that separate field instead of treating it as a third sentence.
-    if len(raw_lines) > 2:
-        tail = [part.strip() for part in raw_lines[2:] if part.strip()]
-        marker = re.match(r"^(?:keyword|키워드)\s*[:：]?\s*(.*)$", tail[0], flags=re.IGNORECASE) if tail else None
-        if not marker:
-            raise ValueError("invalid_summary_lines")
-        tail_keyword = " ".join([marker.group(1), *tail[1:]]).strip()
-        tail_keyword = re.sub(r"^[:：]\s*", "", tail_keyword).strip()
-        if tail_keyword and not keyword:
-            keyword = tail_keyword[:60]
-        raw_lines = raw_lines[:2]
+    # GPT-OSS 20B can append a "keyword: ..." label after the actual
+    # article. Recover that field without discarding valid article sentences.
+    for index, value in enumerate(raw_lines):
+        marker = re.match(r"^(?:keyword|키워드)(?:\s*[:：]\s*(.*)|\s*$)", value.strip(), flags=re.IGNORECASE)
+        if marker:
+            tail_keyword = " ".join([(marker.group(1) or "").strip(), *[part.strip() for part in raw_lines[index + 1:]]]).strip()
+            tail_keyword = re.sub(r"^[:：]\s*", "", tail_keyword).strip()
+            if tail_keyword and not keyword:
+                keyword = tail_keyword[:60]
+            raw_lines = raw_lines[:index]
+            break
     keyword = correct_known_name_variants(keyword)
     lines = []
     for value in raw_lines:
         lines.extend(correct_known_name_variants(part) for part in sentence_parts(value.replace("。", ".")))
-    if len(lines) != 2:
+    if not lines:
         raise ValueError("invalid_summary_lines")
     return {
         "lines": lines,
