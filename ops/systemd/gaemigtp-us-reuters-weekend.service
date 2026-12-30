@@ -11,9 +11,8 @@ EnvironmentFile=/etc/gaemigtp/news-worker.env
 EnvironmentFile=/var/lib/gaemigtp-news/r2.env
 Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WorkingDirectory=/opt/gaemigtp-news/app
-# Temporarily paused on user request 2026-12-29; restore the original ExecStart to resume.
-# Original ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_reuters_weekend
-ExecStart=/usr/bin/sleep infinity
+# User requested resume with source-verified top-30 stock filtering on 2026-12-30.
+ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.us_reuters_weekend
 Restart=on-failure
 RestartSec=15
 TimeoutStopSec=45

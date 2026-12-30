@@ -10,7 +10,7 @@ class ReutersWeekendTest(unittest.TestCase):
         def get(path, params):
             calls.append((path, params))
             return {"items":[]}
-        r.collect(db,time.time(),Counter(),get)
+        r.collect(db,time.time(),Counter(),get,scope_loader=lambda now:{})
         self.assertEqual(calls,[("",{"provider":"reuters","lang":"ko","market_country":"US","paginate":"true","limit":200})])
 
     def test_no_body_no_ai_queue(self):
@@ -28,7 +28,7 @@ class ReutersWeekendTest(unittest.TestCase):
         self.assertEqual(db.execute("SELECT status FROM news").fetchone()[0],"no_body")
     def test_crypto_and_market_body_without_ticker(self):
         db=p.connect_db(":memory:");now=time.time();stats=Counter()
-        row={"id":"btc","title":"비트코인 시장","published":now,"relatedSymbols":[{"symbol":"BINANCE:BTCUSDT"}]}
+        row={"id":"btc","title":"비트코인 반등","published":now,"relatedSymbols":[{"symbol":"BINANCE:BTCUSDT"}]}
         r.queue(db,row,now,stats,lambda *_:{"id":"btc","astDescription":{"type":"root","children":[{"type":"p","children":["비트코인이 반등했다."]}]}})
         x={"publish":True,"main_category":"시장","category":"가상자산","title":"비트코인 반등","keyword":"비트코인 반등","markets":["비트코인"],"lines":["비트코인이 반등했다."]}
         db.execute("UPDATE news SET status='private_ready',result=?,analyzed_at=?",(json.dumps(x),now))
@@ -45,7 +45,7 @@ class ReutersWeekendTest(unittest.TestCase):
 
     def test_old_queue_requires_us_list_id(self):
         db=p.connect_db(":memory:");now=time.time()
-        db.execute("INSERT INTO news(id,title,created,status,input) VALUES(?,?,?,?,?)",("old","기사",now,"scope_pending",json.dumps({"body":"기사 본문"})))
+        db.execute("INSERT INTO news(id,title,created,status,input) VALUES(?,?,?,?,?)",("old","나스닥 하락 마감",now,"scope_pending",json.dumps({"headline":"나스닥 하락 마감","body":"기사 본문"})))
         db.commit()
         r.queue(db,{"id":"old","title":"기사","published":now},now,Counter(),lambda *_:self.fail("detail requery"))
         self.assertEqual(db.execute("SELECT status FROM news").fetchone()[0],"queued")
@@ -116,3 +116,50 @@ class ReutersWeekendTest(unittest.TestCase):
         for title,body,expected in samples:
             with self.subTest(title=title):
                 self.assertEqual(r.classify_reuters({"headline":title,"body":body}),expected)
+
+    def test_top30_exact_company_rank_and_title_identity(self):
+        data={"data":[{"symbol":"NASDAQ:"+("AAPL" if i==1 else "X%02d"%i),
+                        "type":"stock","marketcap":10000-i,"description":"Apple Inc." if i==1 else "Company "+str(i)} for i in range(1,31)]}
+        scope=r.build_top30(data)
+        self.assertEqual(len(scope),30)
+        self.assertEqual(r.verified_stock_symbols("애플 신제품 공개",["AAPL","MSFT"],scope),["AAPL"])
+        self.assertEqual(r.verified_stock_symbols("코인베이스 사업 관련 법원 판결",["AAPL","MSFT"],scope),[])
+        self.assertEqual(r.verified_stock_symbols("달러 강세",["AAPL"],scope),[])
+        with self.assertRaises(ValueError):r.build_top30({"data":data["data"][:-1]})
+
+    def test_top30_list_request_and_exclusion_before_model(self):
+        now=time.time();db=p.connect_db(":memory:");stats=Counter()
+        data={"data":[{"symbol":"NASDAQ:"+("AAPL" if i==1 else "X%02d"%i),
+                        "type":"stock","marketcap":10000-i,"description":"Apple Inc." if i==1 else "Company "+str(i)} for i in range(1,31)]}
+        scope=r.build_top30(data)
+        list_calls=[];detail_calls=[]
+        def row(id,title,symbol):
+            return {"id":id,"title":title,"published":now,"provider":{"id":"reuters"},"relatedSymbols":[{"symbol":symbol}]}
+        def get(path,params=None):
+            if path=="":
+                list_calls.append(params)
+                if "symbol" in params:return {"items":[row("ok","애플 신제품 공개","NASDAQ:AAPL")]}
+                return {"items":[row("bad","아이온큐 지수 편입","NASDAQ:IONQ"),row("wrong","코인베이스 투자의견 하향","NASDAQ:AAPL"),row("market","나스닥 하락 마감","NASDAQ:NVDA")]}
+            ident=path[1:];detail_calls.append(ident)
+            return {"id":ident,"astDescription":{"type":"root","children":[{"type":"p","children":["원문 내용이다."]}]}}
+        r.collect(db,now,stats,get,scope_loader=lambda _:scope)
+        self.assertEqual(len(list_calls),2)
+        self.assertEqual(len(list_calls[1]["symbol"].split(",")),30)
+        self.assertEqual(set(detail_calls),{"ok","market"})
+        states=dict(db.execute("SELECT id,status FROM news"))
+        self.assertEqual(states,{"ok":"queued","market":"queued","bad":"outside_top30_or_unverified","wrong":"outside_top30_or_unverified"})
+        self.assertEqual(json.loads(db.execute("SELECT input FROM news WHERE id='ok'").fetchone()[0])["tickers"],["AAPL"])
+
+    def test_old_stock_not_in_scope_skips_ai_quota_and_export(self):
+        from unittest.mock import patch
+        now=time.time();db=p.connect_db(":memory:");quota=p.connect_db(":memory:")
+        title="아이온큐 지수 편입"
+        inp={"headline":title,"body":"기사 본문","tickers":["IONQ","AAPL"]}
+        out={"publish":True,"title":title,"keyword":"핵심 이슈","lines":["본문."],"main_category":"시장","category":"지수"}
+        db.execute("INSERT INTO news(id,created,title,status,input,result,analyzed_at,source_url) VALUES(?,?,?,?,?,?,?,?)",("old",now,title,"queued",json.dumps(inp),json.dumps(out),now,""))
+        db.commit()
+        with patch.object(r,"reserve",side_effect=AssertionError("outside top30 must not reserve")):
+            r.process(db,quota,"not-used",Counter(),scope={"AAPL":{"symbol":"NASDAQ:AAPL","name":"애플","aliases":["애플"]}})
+        self.assertEqual(db.execute("SELECT status FROM news").fetchone()[0],"outside_top30_or_unverified")
+        db.execute("UPDATE news SET status='private_ready'")
+        self.assertEqual(r.feed(db,now,scope={"AAPL":{"symbol":"NASDAQ:AAPL","name":"애플","aliases":["애플"]}})["items"],[])
