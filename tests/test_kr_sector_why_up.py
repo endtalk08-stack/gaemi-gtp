@@ -57,7 +57,7 @@ class TestSector(unittest.TestCase):
             if s["rank"]==2:return []
             return [{"id":1,"title":"업종 보도 1","body":"실제 기사", "url":"https://a.example/one"},
                     {"id":2,"title":"업종 보도 2","body":"실제 기사", "url":"https://b.example/two"}]
-        def model(s,p,n):calls.append(s["rank"]);return {"kind":"news","title":"반도체 업종 공급 확대로 강세","headline_keyword":"공급 확대 기대에 상승","lines":["반도체 수요 확대 기대가 주가에 반영됐다.","관련 기업 투자 개선 기대가 확산됐다."],"source_ids":[1,2]}
+        def model(s,p,n):calls.append(s["rank"]);return {"kind":"news","title":"반도체 업종 공급 확대로 강세","headline_keyword":"공급 확대 기대에 상승","lines":["반도체 수요 확대 기대가 주가에 반영됐다.","관련 기업 투자 개선 기대가 확산됐다.","공급 계약 규모 확대가 투자 기대를 뒷받침했다."],"source_ids":[1,2]}
         r=m.run(NOW,snapshot(),read=read,write=write,collect=collector,model=model,clock=lambda:NOW)
         self.assertEqual((r["calls"],r["published"],calls),(1,1,[1]))
         self.assertEqual(len(db[m.PUBLIC_KEY]["items"]),1)

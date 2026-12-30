@@ -20,7 +20,7 @@ function validate(raw,now) {
   const row=raw.themes[0],name=clean(row?.name,35),pct=row?.change_pct;
   if(!name||!Number.isFinite(pct)||Math.abs(pct)>1000)return null;
   const evidence=(Array.isArray(row.evidence)?row.evidence:[]).slice(0,4).map(e=>({title:clean(e?.title,180),url:url(e?.url)})).filter(e=>e.title&&e.url&&new URL(e.url).hostname!=='golong.si');
-  const reason=evidence.length?clean(row.reason,300):'';
+  const reason=evidence.length?clean(row.reason,1800):'';
   // The cause phrase is separately researched; use it only with supported reason and evidence.
   // Store the Korean phrase ending in 에/으로/로/따라, but never a duplicated theme or direction.
   let cause=reason?clean(row.cause_keyword,48):'';

@@ -18,7 +18,7 @@ function project(raw,now){
   const p=Object.fromEntries(clock.formatToParts(at).map(x=>[x.type,x.value]));
   if([p.year,p.month,p.day].join('-')!==raw.session_date||Number(p.hour)<16)return null;
   const title=text(raw.title,180),keyword=text(raw.keyword,80),words=keyword.split(/\s+/).length;
-  if(!title||!keyword||title===keyword||words<3||words>6||!/(?:상승|강세)$/.test(keyword)||!Array.isArray(raw.lines)||raw.lines.length!==2)return null;
+  if(!title||!keyword||title===keyword||words<3||words>6||!/(?:상승|강세)$/.test(keyword)||!Array.isArray(raw.lines)||!raw.lines.length)return null;
   const lines=raw.lines.map(x=>text(x,450));
   if(lines.some(x=>!x))return null;
   const sources=[...new Map((Array.isArray(raw.sources)?raw.sources:[]).slice(0,6).map(articleLink).filter(Boolean).map(x=>[x.url,x])).values()];

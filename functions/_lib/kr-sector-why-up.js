@@ -20,7 +20,7 @@ function project(raw,now){
   const slotHour=raw.slot==='close'?15:Number(raw.slot);
   if(Number(p.hour)!==slotHour && Number(p.hour)!==slotHour+1)return null;
   const title=text(raw.title,180),keyword=text(raw.keyword,80),words=keyword.split(/\s+/).length;
-  if(!title||!keyword||title===keyword||words<3||words>6||!/(?:상승|강세)$/.test(keyword)||!Array.isArray(raw.lines)||raw.lines.length!==2)return null;
+  if(!title||!keyword||title===keyword||words<3||words>6||!/(?:상승|강세)$/.test(keyword)||!Array.isArray(raw.lines)||!raw.lines.length)return null;
   const lines=raw.lines.map(x=>text(x,450));
   if(lines.some(x=>!x))return null;
   const sources=[...new Map((Array.isArray(raw.sources)?raw.sources:[]).slice(0,6).map(articleLink).filter(Boolean).map(x=>[x.url,x])).values()];
