@@ -22,11 +22,12 @@ const macro = { ok: true, items: [
     url: 'https://www.bea.gov/gdp', published_at: '2026-11-25T13:30:00Z' },
 ] };
 
-async function widget(t, marketSnapshot = snapshot, pageMode) {
+async function widget(t, marketSnapshot = snapshot, pageMode, registerReader) {
   const dom = new JSDOM('<div data-central-widget-id="news-feed"><section data-gnw-root></section></div>',
     { url: 'https://example.test', runScripts: 'outside-only' });
   const w = dom.window;
   if (pageMode) w.GaemiGTPPageMode = pageMode;
+  if (registerReader) w.GaemiGTPNewsData = { registerReader };
   const requested = [];
   w.fetch = async (url) => { requested.push(url);
     return { ok: true, json: async () => (url === '/news/ai/us/profiles' ? intros
@@ -1723,6 +1724,39 @@ test('market own news keeps the existing list and adds a blank line only in deta
     root.querySelector('[data-gnw-back]').click();
   }
   assert.match(read('frontend/widgets/news/news-widget.css'),/\.gnw-detail-title\.gnw-market-paragraphs\s*\{\s*white-space:pre-wrap;/);
+});
+
+test('Reuters widget detail separates each Korean sentence without changing shared news or other articles', async t => {
+  let readShared;
+  const {root,w}=await widget(t,snapshot,undefined,reader=>{readShared=reader;});
+  const lines=[
+    '알루미늄은 2,508.50달러에 거래됐다.',
+    'U.S. Steel은 1.7% 하락했다.',
+    '관계자는 “공급이 부족하다.”라고 말했다.',
+    '다른 상품은 가격이 올랐다.'
+  ];
+  const body=lines.join(' ');
+  const loader=w.GaemiGTPUsMacroNews;
+  const prior=loader.newsItems.bind(loader);
+  const stamp=new Date().toISOString();
+  const rows=[
+    {id:'reuters-market-long',provider:'Reuters',main_category:'시장',category:'원자재'},
+    {id:'reuters-stock-long',provider:'Reuters',main_category:'종목',category:'움직임'},
+    {id:'alpaca-stock-long',main_category:'종목',category:'움직임'}
+  ].map(row=>loader.shape({source:'개미지티피',article_format:'ai_body',published_at:stamp,title:body,body,...row}));
+  loader.newsItems=()=>[...prior(),...rows];
+  root.querySelector('[data-gnw-cat="전체"]').click();
+  for(const row of rows){
+    const list=root.querySelector('[data-gnw-open="'+row.id+'"]');
+    assert.ok(list,row.id);
+    assert.equal(list.querySelector('.gnw-title').textContent,body);
+    list.click();
+    assert.equal(root.querySelector('.gnw-detail-title').textContent,row.provider==='Reuters'?lines.join('\n\n'):body);
+    assert.equal(row.body,body);
+    assert.equal(readShared().find(item=>item.id===row.id).display_body,body);
+    root.querySelector('[data-gnw-back]').click();
+  }
+  assert.match(read('frontend/widgets/news/news-widget.css'),/\.gnw-ai-detail-body\s*\{\s*white-space:pre-line/);
 });
 
 test('market AI keeps the compact list and preserves two paragraphs in detail', async t=>{
