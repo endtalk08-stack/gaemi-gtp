@@ -60,7 +60,7 @@ def get_rank():
     ctx.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
     conn = Origin("quotes.gaemigtp.com", timeout=25, context=ctx)
     try:
-        conn.request("GET", "/market/us-industries?view=kr-etf-ranks", headers={"Origin":"https://gaemigtp-main.pages.dev"})
+        conn.request("GET", "/market/us-industries?view=kr-etf-ranks&part=rank", headers={"Origin":"https://gaemigtp-main.pages.dev"})
         response = conn.getresponse()
         if response.status != 200:
             raise RuntimeError("rank_http_" + str(response.status))

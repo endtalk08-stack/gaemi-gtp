@@ -2263,7 +2263,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(503, {"ok": False, "items": []})
             try:
                 from backend.providers.broadcast_etf_ranks import kr_snapshot
-                from backend.providers.kiwoom_kr_sectors import center_snapshot
+                from backend.providers.kiwoom_kr_sectors import center_snapshot, center_stocks_snapshot, center_indices_snapshot
+                part=parse_qs(path.query).get("part",["combined"])
+                if part == ["rank"]:
+                    ranks=kr_snapshot()
+                    return self._json(200 if ranks.get("ok") else 503,ranks)
+                if part == ["stocks"]:
+                    stocks=center_stocks_snapshot()
+                    result={k:v for k,v in stocks.items() if k!="benchmarks"}
+                    return self._json(200,{"ok":True,"market":"kr","source":"kis:intstock-multprice:UN",**result})
+                if part == ["indices"]:
+                    return self._json(200,{"ok":True,"market":"kr",**center_indices_snapshot()})
+                if part != ["combined"]:
+                    return self._json(400,{"ok":False,"error":"invalid_kr_quote_part"})
                 ranks=kr_snapshot()
                 if not ranks.get("ok"):return self._json(503,ranks)
                 result={**ranks,**center_snapshot()}
@@ -2352,7 +2364,6 @@ class Handler(BaseHTTPRequestHandler):
             last_top20_message = None
             last_industry_message = None
             last_market_widget_message = None
-            last_night_futures_message = None
             while True:
                 quote = _qqq_snapshot()
                 signature = ((quote["received_at_ms"], quote["stale"], quote.get("market_session"))
@@ -2388,13 +2399,6 @@ class Handler(BaseHTTPRequestHandler):
                     if latest_market_widgets != last_market_widget_message:
                         self.connection.sendall(_websocket_text_frame(latest_market_widgets))
                         last_market_widget_message = latest_market_widgets
-                    latest_night_futures = json.dumps(
-                        {"type": "night-futures-quote", "quote": _night_futures_snapshot()},
-                        separators=(",", ":"), allow_nan=False,
-                    ).encode("utf-8")
-                    if latest_night_futures != last_night_futures_message:
-                        self.connection.sendall(_websocket_text_frame(latest_night_futures))
-                        last_night_futures_message = latest_night_futures
                     last_top20_at = now
                 with _QQQ_CHANGED:
                     _QQQ_CHANGED.wait(timeout=1.0)
@@ -2474,7 +2478,7 @@ def main():
         if tls:
             _start_qqq_feed()
             _start_industry_warmer()
-            _start_kis_night_futures_feed()
+            # Retired night-futures widget: no KIS night feed or polling.
             from backend.kis_broadcast_sector_etfs import start as start_sector_etfs
             start_sector_etfs()
         server.serve_forever()

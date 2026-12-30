@@ -209,17 +209,9 @@
     if (!active.length) return;
     active.forEach(paint);
     if (document.hidden || krIndicesBusy) return;
-    const industry=window.GaemiGTPIndustryWidget, rising=window.GaemiGTPRisingSectorWidget;
-    const shared=[industry?.peekRank?.('kr'),rising?.peekRank?.('kr')].filter(Boolean)
-      .sort((a,b)=>(timeMs(b.fixed_quotes_as_of||b.fetched_at||b.as_of)-timeMs(a.fixed_quotes_as_of||a.fetched_at||a.as_of)));
-    if (shared.length && adoptKrIndices(shared[0],active)) {
-      const timestamp=timeMs(shared[0].fixed_quotes_as_of||shared[0].fetched_at||shared[0].as_of);
-      if (timestamp && Date.now()-timestamp<120000) return;
-    }
-    if (industry?.rankPolling?.('kr') || rising?.rankPolling?.('kr')) return;
     if (krIndicesAt && Date.now()-krIndicesAt<60000) return;
     krIndicesAt=Date.now();krIndicesBusy=true;
-    try { adoptKrIndices(await json('/market/us-industries?view=kr-etf-ranks'),active); }
+    try { adoptKrIndices(await json('/market/us-industries?view=kr-etf-ranks&part=indices'),active); }
     catch (_) { for (const id of active) { if(state[id].record)state[id].record.fresh=false;paint(id); } }
     finally {krIndicesBusy=false;}
   }
