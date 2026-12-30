@@ -190,6 +190,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
  function classification(x,y,w,h,size,sideGap=0){
   const main=String(model.main||''),sub=String(model.sub||'');
   const question=model.direction==='up'||model.direction==='down';
+  const marketIndex=main==='시장'&&sub==='지수',marketIndexColor=light?'#916519':'#E8C56A';
   let px=size*scale,subPx=portrait?(question?136:100)*scale:question?px*1.25:px;
   let gap=main&&sub?24*scale:0;
   const widths=()=>{font(px,800);const m=ctx.measureText(main).width;font(subPx,800);return [m,ctx.measureText(sub).width];};
@@ -207,8 +208,8 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    left=x-(mw+sw+gap)/2;subLeft=left+mw+gap;
   }
   const cy=y+h/2;
-  ctx.textAlign='left';ctx.textBaseline='middle';font(px,800);ctx.fillStyle=portrait&&main==='종목'?(light?colors.text:'#ffffff'):['종목','시장'].includes(main)?(portrait&&question?(light?colors.muted:'#d9d9d9'):colors.subject):['업종','섹터'].includes(main)?colors.sector:main==='테마'?colors.theme:light?colors.muted:'#a9a9a9';if(main)ctx.fillText(main,left,cy);
-  font(subPx,800);ctx.fillStyle=model.direction==='up'?(portrait?colors.subject:light?colors.up:'#d4bd78'):model.direction==='down'?colors.theme:(light?colors.theme:'#8ab4f8');if(sub){const detailY=portrait&&animationTime!==null?-8*scale*Math.sin((animationTime%7600)*Math.PI*2/7600):0;ctx.fillText(sub,subLeft,cy+detailY);}
+  ctx.textAlign='left';ctx.textBaseline='middle';font(px,800);ctx.fillStyle=marketIndex?marketIndexColor:portrait&&main==='종목'?(light?colors.text:'#ffffff'):['종목','시장'].includes(main)?(portrait&&question?(light?colors.muted:'#d9d9d9'):colors.subject):['업종','섹터'].includes(main)?colors.sector:main==='테마'?colors.theme:light?colors.muted:'#a9a9a9';if(main)ctx.fillText(main,left,cy);
+  font(subPx,800);ctx.fillStyle=marketIndex?marketIndexColor:model.direction==='up'?(portrait?colors.subject:light?colors.up:'#d4bd78'):model.direction==='down'?colors.theme:(light?colors.theme:'#8ab4f8');if(sub){const detailY=portrait&&animationTime!==null?-8*scale*Math.sin((animationTime%7600)*Math.PI*2/7600):0;ctx.fillText(sub,subLeft,cy+detailY);}
   return {mainEnd:left+mw,subEnd:subLeft+sw,main,sub,mainPx:px,subPx,cy};
  }
  function tags(values,heading,x,y,w,h,fill,align='center',size=86,headingSize=43){
