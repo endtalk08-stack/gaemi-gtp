@@ -12,13 +12,14 @@
   // The semiconductor display tracks the Bitget SOXX ETF perpetual. It is not
   // the official SOX index; keep the existing SOX news/analysis feed separate.
   const BITGET_SOXX = 'https://api.bitget.com/api/v2/mix/market/ticker?productType=USDT-FUTURES&symbol=SOXXUSDT';
+  const BITGET_SOXX_BASELINE = 'https://api.bitget.com/api/v2/mix/market/history-candles?productType=USDT-FUTURES&symbol=SOXXUSDT&granularity=1m&limit=3';
   const BITGET_SOXX_CANDLES = 'https://api.bitget.com/api/v2/mix/market/candles?productType=USDT-FUTURES&symbol=SOXXUSDT&granularity=5m&limit=60';
   const IDS = ['dollar-index', 'wti'];
   const SYMBOLS = { 'dollar-index': 'DXY', wti: 'USOIL' };
   const state = {
     'dollar-index': { points: [], record: null, historyLoaded: false },
     wti: { points: [], record: null, historyLoaded: false },
-    sox: { points: [], record: null, historyLoaded: false, historyAt: 0 },
+    sox: { points: [], record: null, historyLoaded: false, historyAt: 0, baseline: null, baselineAttempt: null },
     'btc-usd': { points: [], record: null },
     'btc-krw': { points: [], record: null },
     'kospi-index': { points: [], record: null },
@@ -80,7 +81,7 @@
       ? (id === 'wti' || id === 'btc-usd' ? '$' : id === 'btc-krw' ? '₩' : '') + record.price.toLocaleString('en-US', { minimumFractionDigits: id === 'btc-krw' ? 0 : 2, maximumFractionDigits: id === 'btc-krw' ? 0 : 2 })
       : '—';
     if (change) {
-      const pct = record?.changePct;
+      const pct = id === 'sox' && record?.baselineTime !== soxxSessionStart(Date.now()) ? null : record?.changePct;
       change.textContent = Number.isFinite(pct) ? (pct > 0 ? '+' : '') + pct.toFixed(2) + '%' : '—';
       change.classList.toggle('central-widget-card__kospi-change--up', Number.isFinite(pct) && pct > 0);
       change.classList.toggle('central-widget-card__kospi-change--down', Number.isFinite(pct) && pct < 0);
@@ -89,7 +90,7 @@
     if (KR_INDICES[id]) card.title = record
       ? '키움 국내 지수 · ' + (record.asOf || '') + (record.fresh ? '' : ' · 마지막 확인 시세') : '국내 지수 시세 확인 중';
     if (id === 'sox') card.title = record
-      ? '비트겟 · SOXXUSDT 반도체 ETF 무기한 선물 · 24시간 대비' + (record.fresh ? '' : ' · 재조회 중') : 'SOXXUSDT 시세 확인 중';
+      ? '비트겟 · SOXXUSDT 반도체 ETF 무기한 선물 · 한국시간 매일 오전 8시 대비' + (record.baselineTime === soxxSessionStart(Date.now()) && Number.isFinite(record.changePct) ? '' : ' · 기준가 확인 중') + (record.fresh ? '' : ' · 재조회 중') : 'SOXXUSDT 시세 확인 중';
     if (CRYPTO[id]) card.title = (id === 'btc-usd'
       ? '비트겟 · BTCUSDT 무기한 선물 · 24시간 대비' : '업비트 · BTC/KRW · UTC 전일 종가 대비')
       + (record?.fresh ? '' : ' · 시세 확인 중');
@@ -219,6 +220,28 @@
     catch (_) { for (const id of active) { if(state[id].record)state[id].record.fresh=false;paint(id); } }
     finally {krIndicesBusy=false;}
   }
+  // Korean extended-market clock: 08:00 KST = 23:00 UTC on the prior day.
+  // This benchmark resets every calendar day including weekends and holidays.
+  function soxxSessionStart(at) {
+    const hour = 3600000, day = 24 * hour, shift = (9 - 8) * hour;
+    return Math.floor((at + shift) / day) * day - shift;
+  }
+  async function soxxBaseline(item, at) {
+    if (item.baseline?.at === at) return item.baseline.price;
+    if (item.baselineAttempt?.at === at && Date.now() - item.baselineAttempt.requested < 60000) return null;
+    item.baselineAttempt = { at, requested: Date.now() };
+    try {
+      // The final completed one-minute candle before 08:00 is the price at the
+      // boundary. Never substitute a rolling 24h price, a late bar, or zero.
+      const result = await json(BITGET_SOXX_BASELINE + '&startTime=' + (at - 120000) + '&endTime=' + at);
+      const minute = result?.code === '00000' && Array.isArray(result.data)
+        ? result.data.find(r => Array.isArray(r) && timeMs(r[0]) === at - 60000) : null;
+      const base = num(minute?.[4]);
+      if (base === null || base <= 0) return null;
+      item.baseline = { at, price: base };
+      return base;
+    } catch (_) { return null; }
+  }
   let soxBusy = false;
   async function refreshSox() {
     if (!window.GaemiGTPWidgetDock?.isActive?.('sox')) return;
@@ -230,13 +253,20 @@
       const data = await json(BITGET_SOXX);
       const row = data?.code === '00000' && Array.isArray(data.data)
         ? data.data.find(r => r.symbol === 'SOXXUSDT') : null;
-      const price = num(row?.lastPr), open = num(row?.open24h), stamp = timeMs(row?.ts);
+      const price = num(row?.lastPr), stamp = timeMs(row?.ts);
       const age = Date.now() - stamp;
-      if (!row || price === null || price <= 0 || open === null || open <= 0 || !stamp || age < -5000 || age > 90000
+      if (!row || price === null || price <= 0 || !stamp || age < -5000 || age > 90000
           || (item.record?.stamp && stamp < item.record.stamp)) throw new Error('invalid_bitget_soxx');
-      item.record = { price, changePct: (price / open - 1) * 100, fresh: true, stamp };
+      const baselineTime = soxxSessionStart(stamp);
+      const cached = item.baseline?.at === baselineTime ? item.baseline.price : null;
+      item.record = { price, changePct: cached === null ? null : (price / cached - 1) * 100, fresh: true, stamp, baselineTime };
       addPoint('sox', price, stamp);
       paint('sox');
+      if (cached === null) {
+        const base = await soxxBaseline(item, baselineTime);
+        if (base !== null) item.record.changePct = (price / base - 1) * 100;
+        paint('sox');
+      }
       const card = document.querySelector('[data-market-indicator-widget="sox"]');
       if (card && !card.closest('[data-us-industry-market-strip]') && !item.historyLoaded
           && (!item.historyAt || Date.now() - item.historyAt >= 60000)) {

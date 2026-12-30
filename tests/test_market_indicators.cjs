@@ -78,7 +78,7 @@ test('Bitcoin currency cards refresh independently and retain but mute quotes af
   dom.window.close();
 });
 
-test('SOXX USDT uses Bitget quotes and candles, while 10-year KIS and 2-year Treasury remain unchanged', async () => {
+test('SOXX USDT uses Bitget live prices with a daily 08:00 KST baseline, while Treasury remains unchanged', async () => {
   const dom=new JSDOM('<main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><aside id="rightPanel"><div id="rightPanelContent"></div></aside>',{url:'https://example.test/broadcast',runScripts:'outside-only'});
   const w=dom.window;w.setInterval=()=>0;Object.defineProperty(w.document,'hidden',{value:false,configurable:true});
   let fail=false, soxxPrice=141.48, soxxSymbol='SOXXUSDT';const calls=[];
@@ -86,7 +86,8 @@ test('SOXX USDT uses Bitget quotes and candles, while 10-year KIS and 2-year Tre
   w.fetch=async url=>{calls.push(String(url));return {ok:true,json:async()=>{
     if(url==='/market/us-treasury')return {ok:true,rows:[{date:'2026-12-02',y2:4.86,y10:5.07},{date:'2026-12-03',y2:4.86,y10:5.08}]};
     if(fail)throw new Error('offline');
-    if(String(url).includes('/market/ticker?')&&String(url).includes('symbol=SOXXUSDT'))return {code:'00000',data:[{symbol:soxxSymbol,lastPr:String(soxxPrice),open24h:'143.2',ts:String(now)}]};
+    if(String(url).includes('/market/ticker?')&&String(url).includes('symbol=SOXXUSDT'))return {code:'00000',data:[{symbol:soxxSymbol,lastPr:String(soxxPrice),open24h:'145.0',ts:String(now)}]};
+    if(String(url).includes('/market/history-candles?')&&String(url).includes('symbol=SOXXUSDT')){const end=Number(new URL(url).searchParams.get('endTime'));return {code:'00000',data:[[String(end-60000),'143.1','143.3','143.1','143.2','10']]};}
     if(String(url).includes('/market/candles?')&&String(url).includes('symbol=SOXXUSDT'))return {code:'00000',data:[[String(now-600000),'140','141','139','140.5','10'],[String(now-300000),'141','142','140','141.1','10']]};
     assert.equal(url,'/market/us-etf-quotes?indicator=us-10y');
     return {ok:true,indicator:'us-10y',price:5.01,change_pct:-6.4,as_of:'2026-12-04',rows:[{date:'2026-12-03',value:5.08},{date:'2026-12-04',value:5.01}]};
@@ -99,7 +100,7 @@ test('SOXX USDT uses Bitget quotes and candles, while 10-year KIS and 2-year Tre
   const text=(id,field)=>card(id).querySelector('[data-market-indicator-'+field+']').textContent;
   assert.equal(text('sox','value'),'141.48');assert.equal(text('sox','change'),'-1.20%');assert.equal(text('us-10y','value'),'5.01%');
   assert.equal(card('sox').querySelector('.central-widget-card__kospi-title > span').textContent,'반도체 USDT');
-  assert.match(card('sox').title,/비트겟.*SOXXUSDT.*24시간/);
+  assert.match(card('sox').title,/비트겟.*SOXXUSDT.*매일 오전 8시/);
   assert.notEqual(card('sox').querySelector('[data-market-indicator-line]').getAttribute('points'),'');
   assert.ok(!calls.some(u=>u.includes('indicator=sox')),'do not query KIS SOX for this card');
   assert.equal(text('us-10y','change'),'-0.07%p');assert.equal(text('us-10y','source'),'');
@@ -114,6 +115,7 @@ test('SOXX USDT uses Bitget quotes and candles, while 10-year KIS and 2-year Tre
   now+=5000;soxxPrice=143.2;await api.refreshSox();
   assert.equal(text('sox','value'),'143.20');assert.equal(text('sox','change'),'0.00%');
   assert.equal(calls.filter(u=>u.includes('/market/candles?')).length,1);
+  assert.equal(calls.filter(u=>u.includes('/market/history-candles?')).length,1);
   soxxSymbol='SOXUSDT';now+=5000;await api.refreshSox();assert.equal(text('sox','value'),'143.20');assert.ok(card('sox').classList.contains('central-widget-card--qqq-muted'));
   soxxSymbol='SOXXUSDT';fail=true;now+=61000;await api.refreshKis();await api.refreshSox();
   assert.equal(text('sox','value'),'143.20');assert.equal(text('sox','source'),'');assert.match(card('sox').title,/재조회 중/);
@@ -211,4 +213,34 @@ test('saved BTC KRW and Hynix positions become independent KRX index cards, shar
  assert.equal(price('kospi-index'),'4,555.12');assert.equal(price('kosdaq-index'),'934.56');
  assert.equal(dock.move('kosdaq-index','center'),true);
  assert.equal(dock.getPlacement('kosdaq-index'),'center');
+});
+
+test('SOXX boundary resets at 8 KST Saturday, Sunday and Monday and never uses rolling 24h when the baseline is missing',async()=>{
+ const dom=new JSDOM('<article data-market-indicator-widget="sox"><span data-market-indicator-value></span><span data-market-indicator-change></span></article>',{url:'https://example.test',runScripts:'outside-only'});
+ const w=dom.window;w.setInterval=()=>0;Object.defineProperty(w.document,'hidden',{value:false});
+ w.GaemiGTPWidgetDock={isActive:id=>id==='sox'};
+ let now=Date.parse('2026-12-25T22:59:00Z'),price=140,missing=false;const history=[];
+ w.Date.now=()=>now;
+ w.fetch=async url=>({ok:true,json:async()=>{
+  if(url.includes('/market/ticker?'))return {code:'00000',data:[{symbol:'SOXXUSDT',lastPr:String(price),open24h:'200',ts:String(now)}]};
+  if(url.includes('/market/history-candles?')){
+   const end=Number(new URL(url).searchParams.get('endTime'));history.push(end);
+   return {code:'00000',data:missing?[[String(end-120000),'99','99','99','99','10']]:[[String(end-60000),'139','140','139','140','10']]};
+  }
+  if(url.includes('/market/candles?'))return {code:'00000',data:[]};
+  throw Error('unexpected request '+url);
+ }});
+ w.eval(readFileSync('frontend/widgets/market-indicators/market-indicators-widget.js','utf8'));
+ const api=w.GaemiGTPMarketIndicators,change=()=>w.document.querySelector('[data-market-indicator-change]').textContent,value=()=>w.document.querySelector('[data-market-indicator-value]').textContent;
+ await api.refreshSox();assert.equal(change(),'0.00%');
+ for(const time of ['2026-12-25T23:00:00Z','2026-12-26T23:00:00Z','2026-12-27T23:00:00Z']){
+  now=Date.parse(time);price=142;await api.refreshSox();assert.equal(change(),'+1.43%');assert.equal(history.at(-1),now);
+  now+=5000;await api.refreshSox();assert.equal(history.at(-1),now-5000);
+ }
+ assert.equal(history.length,4,'one successful baseline every calendar day');
+ now=Date.parse('2026-12-28T23:00:00Z');missing=true;price=145;await api.refreshSox();
+ assert.equal(value(),'145.00');assert.equal(change(),'—','no wrong 24h or prior-day rate');assert.equal(history.length,5);
+ now+=5000;await api.refreshSox();assert.equal(history.length,5);
+ now+=60000;missing=false;await api.refreshSox();assert.equal(change(),'+3.57%');assert.equal(history.length,6);
+ dom.window.close();
 });
