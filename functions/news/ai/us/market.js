@@ -4,6 +4,8 @@ import { applyMarketEditorial, readPublicDesk } from '../../../_lib/editorial-st
 const OBJECT_KEY = 'news/ai/us/MARKET.json';
 const KR_OBJECT_KEY = 'news/ai/us/KRMARKET.json';
 const KR_ASSETS = new Set(['kospi', 'kosdaq', 'krclose']);
+// Hide only the individual US closing articles, including remaining older snapshots.
+const EXCLUDED_US_CLOSE_ASSETS = new Set(['sp500', 'dow']);
 const ASSET = /^[a-z0-9]{2,12}$/;
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 const number = value => (typeof value === 'number' && Number.isFinite(value) ? value : null);
@@ -66,7 +68,9 @@ function snapshotRows(data, isKr) {
   const rows = data.items.map(cleanItem).filter(row => row && KR_ASSETS.has(row.asset) === isKr
     && Date.parse(row.generated_at) >= Date.now() - 86400000);
   if (isKr && rows.some(row => row.asset === 'krclose')) return rows.filter(row => !['kospi','kosdaq'].includes(row.asset));
-  return rows.some(row => row.asset === 'usclose') ? rows.filter(row => !['nasdaq','sp500','dow'].includes(row.asset)) : rows;
+  if (isKr) return rows;
+  const usRows = rows.filter(row => !EXCLUDED_US_CLOSE_ASSETS.has(row.asset));
+  return usRows.some(row => row.asset === 'usclose') ? usRows.filter(row => row.asset !== 'nasdaq') : usRows;
 }
 
 export async function marketFeed({ env, request }, original = false, withKorea = false) {

@@ -142,6 +142,23 @@ class MarketAiTests(unittest.TestCase):
         self.assertEqual(counts, [1, 2])
         self.assertEqual(len(set(stamps[-1])), 2)   # each item has its own finish time
 
+    def test_publish_skips_dow_and_sp500_but_preserves_all_other_assets(self):
+        from unittest.mock import patch
+        expected = ["nasdaq", "sox", "btc", "us10y", "dxy", "gold", "wti", "usdkrw"]
+        uploads = []
+        def fake_analyze(asset, **kwargs):
+            return {"asset": asset, "name": m.ASSETS[asset]["name"], "status": "ok",
+                    "keywords": ["원인으로 상승"], "lines": ["원인으로 상승했다."], "source_ids": []}
+        with patch.object(m, "fetch_quotes", return_value={}) as quotes, patch.object(m, "analyze", side_effect=fake_analyze) as analyze:
+            result = m.run(m.DEFAULT_ASSETS, now=NOW, publish=True, sleeper=lambda _: None,
+                           upload=lambda payload, key: uploads.append(payload))
+        quotes.assert_called_once_with(expected)
+        self.assertEqual([c.args[0] for c in analyze.call_args_list], expected)
+        self.assertEqual([x["asset"] for x in result["results"]], expected)
+        self.assertEqual([x["asset"] for x in uploads[-1]["items"]], expected)
+        self.assertIn("sp500", m.DEFAULT_ASSETS)
+        self.assertIn("dow", m.DEFAULT_ASSETS)
+
     def test_collect_keeps_24_hours_in_r2(self):
         uploaded = {}
         old = {"title": "국제 금값 상승", "url": "https://old/1", "published_at": (NOW - dt.timedelta(hours=30)).isoformat(),
