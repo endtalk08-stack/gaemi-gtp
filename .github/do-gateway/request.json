@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/verify_sector_rank_repair_20261230.py","request_id":"sector-open-20261230-2336","timeout":220}
