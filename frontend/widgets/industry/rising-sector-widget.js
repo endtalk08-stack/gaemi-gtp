@@ -186,6 +186,15 @@
       label.style.setProperty('--gswr-stock-units',stockUnits(stock.name));
       const nameGroup=el('span','gswr-stock-name-group');nameGroup.append(el('span','gswr-stock-rank',String(stockIndex+1)),el('span','gswr-stock-name',stock.name));
       const rate=rateNode(stock.change_pct);label.append(nameGroup,rate);
+      const ownSector=typeof stock.own_sector==='string'?stock.own_sector.trim():'';
+      const ownThemes=Array.isArray(stock.own_themes)?[...new Set(stock.own_themes.filter(t=>typeof t==='string'&&t.trim()).map(t=>t.trim()))]:[];
+      if(ownSector||ownThemes.length){
+        const taxonomy=el('span','gswr-stock-taxonomy');
+        const sectorTag=el('span','gswr-stock-taxonomy-sector',ownSector),themeTag=el('span','gswr-stock-taxonomy-themes',ownThemes.join(' · '));
+        sectorTag.hidden=!ownSector;themeTag.hidden=!ownThemes.length;
+        taxonomy.title=[ownSector,...ownThemes].filter(Boolean).join(' · ');
+        taxonomy.append(sectorTag,themeTag);label.append(taxonomy);
+      }
       for(let i=0;i<(data.market==='us'?2:1);i++){
         const issue=el('span','gswr-stock-issue is-empty');issue.dataset.gswrNews='true';issue.dataset.gswrNewsSymbol=stock.symbol||'';issue.dataset.gswrNewsName=stock.name;
         issue.dataset.gswrNewsIndex=String(i);issue.dataset.gswrStockMarket=data.market;
@@ -222,7 +231,7 @@
     const current=cache[selected];if(current&&Date.parse(data.fetched_at)<Date.parse(current.fetched_at))return true;
     const before=parse(current,selected);const after=parse(data,selected);
     cache[selected]=data;
-    const signature=rows=>JSON.stringify(rows?.map(r=>[r.rank,r.name,r.stocks.map(s=>s.name)]));
+    const signature=rows=>JSON.stringify(rows?.map(r=>[r.rank,r.name,r.stocks.map(s=>[s.symbol,s.name,s.own_sector,s.own_themes])]));
     if(selected===market){
       if(signature(before)!==signature(after))draw();
       else if(after?.length&&card?.isConnected){
