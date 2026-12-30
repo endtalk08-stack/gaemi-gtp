@@ -250,6 +250,60 @@ class FedNewsTests(unittest.TestCase):
         self.assertIn("Warsh", article["title"])
         self.assertGreater(len(article["body"]), 100)
 
+    def test_minutes_release_resolves_exact_official_html(self):
+        event = {"time": "2026-12-30T19:00:00Z"}
+        release = b'<h1>Minutes of the Federal Open Market Committee</h1><a href="/monetarypolicy/fomcminutes20261209.htm">Minutes</a>'
+        minutes = ('<article><h3>Minutes of the Federal Open Market Committee</h3>'
+                   '<p>Policymakers discussed inflation and employment and agreed that future changes would depend on incoming data. '
+                   'Further increases were considered by most participants.</p>'
+                   '<p>Attendance This is information about attendees only.</p></article>').encode()
+        seen = []
+        def opener(req, timeout):
+            seen.append(req.full_url)
+            return io.BytesIO(release if "pressreleases" in req.full_url else minutes)
+        article = fed.fetch_minutes(event, opener=opener)
+        self.assertEqual(seen, [
+            "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261230a.htm",
+            "https://www.federalreserve.gov/monetarypolicy/fomcminutes20261209.htm"])
+        self.assertEqual(article["published_at"], "2026-12-30T19:00:00+00:00")
+        self.assertNotIn("attendees only", article["body"])
+        self.assertEqual(article["event_type"], "fomc_minutes")
+
+    def test_minutes_missing_or_ambiguous_link_does_not_summarize(self):
+        event = {"time": "2026-12-30T19:00:00Z"}
+        for release in [
+            b'<h1>Minutes of the Federal Open Market Committee</h1>',
+            b'<h1>Minutes of the Federal Open Market Committee</h1><a href="/monetarypolicy/fomcminutes20261209.htm">A</a><a href="/monetarypolicy/fomcminutes20261101.htm">B</a>',
+            b'<h1>Minutes of the Federal Open Market Committee</h1><a href="/monetarypolicy/fomcminutes20251209.htm">Old</a>',
+        ]:
+            with self.assertRaises(ValueError):
+                fed.fetch_minutes(event, opener=lambda req, timeout: io.BytesIO(release))
+
+    def test_due_minutes_once_no_rss(self):
+        now = dt.datetime(2026, 12, 30, 19, 5, tzinfo=dt.timezone.utc)
+        event = {"id": "fed:minutes", "event_type": "fomc_minutes", "time": "2026-12-30T19:00:00Z"}
+        calls, published = [], []
+        def fetch(event):
+            calls.append(event["id"])
+            return {"url": "https://www.federalreserve.gov/monetarypolicy/fomcminutes20261209.htm",
+                    "published_at": event["time"], "title": "Minutes", "body": "Test policy text. " * 10,
+                    "event_type": "fomc_minutes"}
+        def summarize(article):
+            self.assertEqual(article["event_type"], "fomc_minutes")
+            return {"lines": ["연준 의사록에서 지난 회의의 정책 결정이 확인됐다.", "위원들은 물가 흐름을 주시했다."], "keyword": "연준 의사록 물가 위험"}
+        with tempfile.TemporaryDirectory() as directory:
+            opts = dict(state_path=Path(directory) / "state.json", minutes_fetcher=fetch,
+                        feed_fetcher=lambda url: self.fail("minutes must not poll speech RSS"),
+                        summarizer=summarize, on_news=lambda items: published.extend(items))
+            self.assertEqual(fed.run_scheduled_events([event], now-dt.timedelta(minutes=10), **opts)["generated"], 0)
+            self.assertEqual(fed.run_scheduled_events([event], now, **opts)["generated"], 1)
+            self.assertEqual(fed.run_scheduled_events([event], now+dt.timedelta(minutes=5), **opts)["generated"], 0)
+        self.assertEqual(calls, ["fed:minutes"])
+        self.assertEqual(len(published), 1)
+        self.assertEqual(published[0]["category"], "연준")
+        self.assertEqual(published[0]["article_format"], "fed_two_sentence_summary")
+        self.assertEqual(published[0]["source_url"], "https://www.federalreserve.gov/monetarypolicy/fomcminutes20261209.htm")
+
     def test_independent_20b_request_shape(self):
         body = "The Committee discussed inflation and financial stability. Policy remains data dependent. " * 2
         article = {"url": fed.TEST_URL, "title": "Speech", "body": body}
@@ -279,3 +333,4 @@ class FedNewsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
