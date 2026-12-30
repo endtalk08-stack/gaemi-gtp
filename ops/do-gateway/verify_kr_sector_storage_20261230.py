@@ -42,7 +42,7 @@ state={"version":1,"day":day,"slots":{},"attempted":{}}
 public={"ok":True,"version":1,"publication_enabled":True,"items":[]}
 m.common.storage_environment()
 # Real uploader validation, signing and path selection; network transport mocked.
-with patch("requests.sessions.Session.request",req),patch("urllib.request.urlopen",ureq),patch("socket.create_connection",side_effect=AssertionError("network forbidden")):
+with patch("requests.sessions.Session.request",req),patch("urllib.request.urlopen",ureq),patch("socket.create_connection",side_effect=AssertionError("network forbidden")),patch("socket.socket.connect",side_effect=AssertionError("network forbidden")):
     m.write_sector_json(state,statekey)
     assert len(calls)==1 and calls[-1].endswith("/"+statekey),calls
     m.write_sector_json(public,m.PUBLIC_KEY)
@@ -54,5 +54,5 @@ with patch("requests.sessions.Session.request",req),patch("urllib.request.urlope
     assert len(calls)==2
 assert m.run.__kwdefaults__["write"] is m.write_sector_json
 p=(APP/"backend/kr_sector_why_up.py").read_bytes()
-print("KR_SECTOR_STORAGE_BACKEND_BLOB="+hashlib.sha1(("blob "+str(len(p))+"\\0").replace("\\0","\0").encode()+p).hexdigest(),flush=True)
+print("KR_SECTOR_STORAGE_BACKEND_BLOB="+hashlib.sha1(("blob "+str(len(p))).encode()+bytes([0])+p).hexdigest(),flush=True)
 print("KR_SECTOR_STORAGE_VERIFY_PASS private=exact public=exact actual_put=0 ai=0",flush=True)
