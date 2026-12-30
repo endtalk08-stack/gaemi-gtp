@@ -1909,6 +1909,8 @@ test('Chat Play shows the same keyword caption, without 개미롱, and leaves it
   assert.equal(caption().classList.contains('is-breaking'), false, 'no 속보 band');
   assert.equal(w.document.querySelector('[data-gnw-onair-character].is-visible'), null, 'no 개미롱');
   assert.equal(api.showChatCaption(wire), true);
+  assert.equal(caption().querySelector('[data-gnw-onair-breaking]').textContent,'외신');
+  assert.equal(caption().classList.contains('is-breaking'),false);
   assert.equal(text(), '파월, 금리 인하 서두르지 않아');
   assert.equal(api.showChatCaption(bare), false, 'no keyword, no caption');
   assert.equal(caption().classList.contains('is-visible'), false);
