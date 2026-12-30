@@ -757,7 +757,10 @@ function select(article,meta,{focus=false}={}){
  if(!article||!meta)return;
  const same=selected?.article.id===article.id&&selected?.article.published_at===article.published_at;
  if(!same)mounted?.stop();
- selected={article,meta};
+ // Only the recording title is reduced to the first registered related market.
+ // Keep original market links, article text, caption and named AI summaries intact.
+ const primaryMarket=meta.main==='시장'&&!(article.ai?.market===true&&String(article.ai?.name||'').trim())&&Array.isArray(article.markets)?article.markets.map(x=>String(x||'').trim()).find(Boolean):'';
+ selected={article,meta:primaryMarket?{...meta,subject:primaryMarket}:meta};
  if(!mounted)return;
  if(!same){mounted.status.textContent='';mounted.onSelection();}
  else mounted.paint();
