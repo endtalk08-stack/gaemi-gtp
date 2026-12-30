@@ -362,3 +362,15 @@ test('Nasdaq list keeps three equal rows at normal stock-name size',()=>{
  assert.match(css,/\[data-market-tags="nasdaq-list"\] \.us-board-news-row\{font-size:21px;line-height:24px;font-weight:400\}/);
  assert.doesNotMatch(css,/font-size:min\(32px,28cqb,max\(20px,10cqi\)\)/);
 });
+
+test('market news check is decorative and restricted to actual market news rows',()=>{
+ const css=read('frontend/shell/center-chat/widget-dock/widget-dock.css');
+ const block=css.slice(css.indexOf('/* Market news checks'),css.indexOf('/* Broadcast market cards: all smaller market headlines'));
+ assert.equal((block.match(/content: '✓'/g)||[]).length,2);
+ const selectors=[...block.matchAll(/([^{}]+)\{[^}]*content: '✓'[^}]*\}/g)].flatMap(m=>m[1].replace(/\/\*[\s\S]*?\*\//g,'').split(',').map(s=>s.trim().replace(/::before$/,'')));
+ const dom=new JSDOM('<div class="central-widget-card--kospi"><div data-market-tags="nasdaq-list"><div class="us-board-news-row">뉴스</div></div><div data-market-tags="latest"><span class="ai-stock-keyword-line"><span class="ai-stock-keyword-text">뉴스</span></span><span class="ai-stock-keyword-line"></span></div><div data-market-tags="latest">뉴스</div><div data-market-tags="latest"></div><a data-qqq-reason>뉴스</a><strong>가격</strong></div><div class="ai-stock-keyword-line"><span class="ai-stock-keyword-text">종목 뉴스</span></div>');
+ const matched=selectors.flatMap(s=>[...dom.window.document.querySelectorAll(s)]);
+ assert.equal(matched.length,4);
+ assert.ok(matched.every(node=>node.textContent==='뉴스'));
+ dom.window.close();
+});
