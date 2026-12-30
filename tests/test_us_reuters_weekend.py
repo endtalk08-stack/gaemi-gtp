@@ -34,6 +34,25 @@ class ReutersWeekendTest(unittest.TestCase):
         db.execute("UPDATE news SET status='private_ready',result=?,analyzed_at=?",(json.dumps(x),now))
         f=r.feed(db,now)["items"][0]
         self.assertEqual(f["category"],"가상자산");self.assertEqual(f["tickers"],[]);self.assertEqual(f["markets"],["비트코인"])
+    def test_six_hour_source_age_excludes_old_and_boundary_even_if_analyzed_now(self):
+        from unittest.mock import patch
+        now=max(time.time(),r.RESUME_AFTER+1);db=p.connect_db(":memory:");quota=p.connect_db(":memory:")
+        self.assertEqual(r.SOURCE_MAX_AGE,21600)
+        for ident,age in [("old",21601),("boundary",21600)]:
+            r.queue(db,{"id":ident,"title":"비트코인 반등","published":now-age},now,Counter(),lambda *_:self.fail("expired source must not fetch"))
+        self.assertEqual(db.execute("SELECT count(*) FROM news").fetchone()[0],0)
+        for ident,age,title in [("old",21601,"비트코인 반등"),("boundary",21600,"비트코인 급등"),("fresh",21599,"비트코인 상승")]:
+            inp={"headline":title,"body":"비트코인이 상승했다.","tickers":[]}
+            out={"publish":True,"title":title,"keyword":"비트코인 상승","lines":["비트코인이 상승했다."],"markets":["비트코인"]}
+            db.execute("INSERT INTO news(id,created,title,status,input,result,analyzed_at,source_url) VALUES(?,?,?,?,?,?,?,?)",(ident,now-age,title,"private_ready",json.dumps(inp),json.dumps(out),now,""))
+        self.assertEqual([a["title"] for a in r.feed(db,now)["items"]],["비트코인 상승"])
+        db.execute("UPDATE news SET status='queued' WHERE id != 'fresh'")
+        db.commit()
+        with patch.object(r,"time") as clock,patch.object(r,"reserve",side_effect=AssertionError("expired source must not consume quota")):
+            clock.time.return_value=now
+            r.process(db,quota,"not-used",Counter())
+        self.assertEqual(db.execute("SELECT count(*) FROM usage").fetchone()[0],0)
+
     def test_limits_and_seeds(self):
         db=p.connect_db(":memory:");now=time.time()
         self.assertIsNotNone(r.reserve(db,1000,now))
