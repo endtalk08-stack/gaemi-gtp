@@ -413,7 +413,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    const categoryHeight=Math.max(category.main?category.mainPx:0,category.sub?category.subPx:0)*1.15;
    const titleMargin=28*scale;
    const lastY=category.cy-categoryHeight/2-titleMargin-titleStep/2;
-   font(subjectPx,900);ctx.fillStyle=light?subjectColor:'#ffffff';ctx.textAlign='center';ctx.textBaseline='middle';
+   font(subjectPx,900);ctx.fillStyle=model.main==='종목'?colors.subject:light?subjectColor:'#ffffff';ctx.textAlign='center';ctx.textBaseline='middle';
    ctx.fillText(model.subject,W/2+headlineX,lastY,W*.94);
   }
   if(model.rate)block(model.rate,W/2,H*(origin+.135),W*.9,H*.043,72,movement);
