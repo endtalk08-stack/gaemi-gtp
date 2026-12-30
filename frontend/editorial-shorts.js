@@ -311,6 +311,8 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
  ctx.fillStyle=light?'#ffffff':'#0f1013';ctx.fillRect(0,0,W,H);
  const movement=colors[model.direction]||colors.muted;
  const subjectColor=['업종','섹터'].includes(model.main)?colors.sector:model.main==='테마'?colors.theme:['종목','시장'].includes(model.main)?colors.subject:colors.text;
+ const directTitle=model.direct===true;
+ const titleColor=!light&&(portrait||directTitle)?'#ffffff':subjectColor;
  if(portrait){
   // Reuse the PC's centered headline/taxonomy and largest lower caption.
   // A single full-width widget is a separate rear layer, never a side column.
@@ -357,8 +359,8 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   // Headline, category and the character remain one compact group like PC.
   // Reserve three lines at the fixed typography size before drawing anything.
   // One, two and three-line articles keep exactly the same foreground positions.
-  const captionWidth=W,captionText=String(model.keyword||'').trim();
-  const captionY=H*.705,captionPx=170*scale,captionStep=captionPx*1.10;
+  const captionWidth=directTitle?W*.94:W,captionText=String(model.keyword||'').trim();
+  const captionY=H*.705,captionPx=(directTitle?200:170)*scale,captionStep=captionPx*1.10;
   font(captionPx,900);
   function captionLines(text){
    if(!text)return [];
@@ -398,7 +400,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    const categoryHeight=Math.max(category.main?category.mainPx:0,category.sub?category.subPx:0)*1.15;
    const titleMargin=28*scale;
    const lastY=category.cy-categoryHeight/2-titleMargin-titleStep/2;
-   font(subjectPx,900);ctx.fillStyle=light?subjectColor:'#ffffff';ctx.textAlign='center';ctx.textBaseline='middle';
+   font(subjectPx,900);ctx.fillStyle=titleColor;ctx.textAlign='center';ctx.textBaseline='middle';
    ctx.fillText(model.subject,W/2+headlineX,lastY,W*.94);
   }
   if(model.rate)block(model.rate,W/2,H*(origin+.135),W*.9,H*.043,72,movement);
@@ -415,7 +417,15 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   tags(model.sectors,model.sectorHeading??'섹터',sectorX,tagY,sectorX,tagHeight,colors.sector,'right',subjectSize,headingSize);
   tags(model.themes,model.themeHeading??'테마',themeX,tagY,W-themeX,tagHeight,colors.theme,'left',subjectSize,headingSize);
   // Fixed 170px caption, with three reserved lines and no horizontal padding.
-  if(captionText){
+  if(captionText&&directTitle){
+   // Direct scripts use the headline's centered, width-fitted white typography.
+   // Cap the group at three lines in the existing lower region without moving the mascot.
+   font(cap.px,900);const widest=Math.max(1,...cap.lines.map(line=>ctx.measureText(line).width));
+   const fitted=Math.min(cap.px,cap.px*captionWidth/widest,(H-captionY-12*scale)/Math.max(1,cap.lines.length)/1.10);
+   font(fitted,900);ctx.fillStyle=titleColor;ctx.textAlign='center';ctx.textBaseline='middle';
+   if('wordSpacing' in ctx)ctx.wordSpacing='0px';
+   cap.lines.forEach((line,i)=>ctx.fillText(line,W/2,captionY+(i+.5)*fitted*1.10,captionWidth));
+  }else if(captionText){
    font(cap.px,900);ctx.fillStyle=colors.keyword;ctx.textAlign='left';ctx.textBaseline='middle';
    cap.lines.forEach((line,i)=>{
     const y=captionY+(i+.5)*captionStep,x=0,words=line.split(/\s+/).filter(Boolean);
@@ -432,7 +442,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    });
   }
  }else{
-  block(model.subject,W/2,H*.13,W*.54,H*.105,86,subjectColor,900);
+  block(model.subject,W/2,H*.13,W*.54,H*.105,86,titleColor,900);
   classification(W/2,H*.235,W*.54,H*.065,43);
   if(model.rate)block(model.rate,W/2,H*.315,W*.58,H*.06,61,movement);
   mascot(W*.345,H*.34,W*.31,H*.39);
@@ -442,7 +452,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   tags(model.themes,model.themeHeading??'테마',W/2+columnGap,H*.345,sideWidth,H*.37,colors.theme,'left');
   // Same lower caption centre as the current recording; larger type, using the
   // available width rather than moving the caption or resizing the mascot.
-  block(model.keyword,W/2,H*.755,W*.94,H*.17,130,colors.keyword,900);
+  block(model.keyword,W/2,H*.755,W*.94,H*.17,130,directTitle?titleColor:colors.keyword,900);
  }
 }
 function mount(host){
@@ -683,7 +693,7 @@ function mount(host){
      const chip=document.createElement('span');chip.textContent=tag;tags.append(chip);seen.add(tag);
      if(seen.size>=5)break;
    }
-   model={subject:current?.subject||'',main:current?.main||'',sub:current?.sub||'',direction:current?.direction||art.dataset.direction,keyword:current?.keyword||'',sectors:current?.sectors||[],themes:current?.themes||[],sectorHeading:current?.sectorHeading,themeHeading:current?.themeHeading,rate:wording};
+   model={direct:mode.value==='custom',subject:current?.subject||'',main:current?.main||'',sub:current?.sub||'',direction:current?.direction||art.dataset.direction,keyword:current?.keyword||'',sectors:current?.sectors||[],themes:current?.themes||[],sectorHeading:current?.sectorHeading,themeHeading:current?.themeHeading,rate:wording};
    customWrap.hidden=customFields.hidden=mode.value!=='custom';aiWrap.hidden=mode.value!=='gaemirong';
    const locked=size.disabled||generating;
    for(const input of customInputs)input.disabled=locked;
