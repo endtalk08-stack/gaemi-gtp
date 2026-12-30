@@ -3,6 +3,7 @@ No source-only or disclaimer-only body ever reaches the model. Separate Groq 20B
 """
 import datetime as dt, json, re, os, time, signal, sqlite3, urllib.request, urllib.parse, urllib.error
 from collections import Counter
+from functools import lru_cache
 from pathlib import Path
 from backend import us_alpaca_private as p
 from backend.tv_news_collect import api_key
@@ -76,7 +77,7 @@ _NAME_ALIASES={
     "WMT":["월마트","Walmart"],"V":["비자카드","비자 결제","Visa Inc"],
     "JPM":["JP모건","제이피모건","JP Morgan","JPMorgan"],"MU":["마이크론","Micron"],
     "AMD":["AMD","어드밴스드 마이크로 디바이시스"],"XOM":["엑손모빌","엑손 모빌","엑슨모빌","엑슨 모빌","ExxonMobil"],
-    "JNJ":["존슨앤존슨","존슨 앤 존슨","Johnson & Johnson"],"MA":["마스터카드","Mastercard"],
+    "JNJ":["존슨앤존슨","존슨 앤 존슨","Johnson & Johnson","J&J","J & J"],"MA":["마스터카드","Mastercard"],
     "CSCO":["시스코","Cisco"],"ABBV":["애브비","AbbVie"],"PLTR":["팔란티어","Palantir"],
     "COST":["코스트코","Costco"],"CVX":["셰브론","Chevron"],"PANW":["팔로알토","팔로 알토","Palo Alto Networks"],
     "KO":["코카콜라","Coca-Cola"],"PG":["프록터앤드갬블","프록터 앤 갬블","P&G","Procter & Gamble"],
@@ -189,6 +190,9 @@ def same_event(title_a,tickers_a,title_b,tickers_b):
     """Conservative same-event wire update detection: overlapping ticker, two
     substantive title terms, and an identical price/figure (not only a date)."""
     if not set(tickers_a).intersection(tickers_b):return False
+    def event_title(title):
+        return p.norm(re.sub(r"탈크","활석",title))
+    if event_title(title_a)==event_title(title_b):return True
     terms=lambda s:{w for w in re.findall(r"[가-힣A-Za-z]{3,}",s.casefold()) if w not in {"구매업체","구매업자","구매자","기업들","전망했다","발표했다"}}
     figures=lambda s:set(re.findall(r"(?<!\d)\d{2,}(?:\.\d+)?(?!\d)",s.replace(",","")))
     return len(terms(title_a)&terms(title_b))>=2 and bool(figures(title_a)&figures(title_b))
@@ -265,8 +269,26 @@ def collect(db,now,stats,getter=tv,scope_loader=top30_universe):
     for row in sorted(unique.values(),key=lambda r:r.get("published") or 0,reverse=True):
         try:queue(db,row,now,stats,getter,scope=scope)
         except Exception as e:stats["detail_error_"+type(e).__name__]+=1
+    requeue_source_classification(db,now,scope,stats)
     p.log("REUTERS_COLLECT",dict(stats))
     return scope
+
+
+def requeue_source_classification(db,now,scope,stats):
+    """Re-evaluate held source evidence; no refetch or AI request."""
+    rows=db.execute("SELECT id,input,created,title FROM news WHERE status='needs_classification' AND created>=? ORDER BY created DESC",(now-p.DAY,)).fetchall()
+    for ident,raw,created,title in rows:
+        inp=scoped_input(json.loads(raw or "{}"),scope)
+        status=reuters_queue_status(inp,scope)
+        if status not in {"queued","outside_top30_or_unverified"}:continue
+        if status=="queued" and inp["tickers"]:
+            for other,other_raw in db.execute("SELECT title,input FROM news WHERE created>=? AND status IN ('queued','submitted','private_ready')",(created,)):
+                previous=scoped_input(json.loads(other_raw or "{}"),scope)
+                if same_event(title,inp["tickers"],other,previous["tickers"]):
+                    status="duplicate_brief";break
+        db.execute("UPDATE news SET status=?,input=?,ticker=? WHERE id=?",(status,json.dumps(inp,ensure_ascii=False),inp["ticker"],ident))
+        stats["review_"+status]+=1
+    db.commit()
 
 def reserve(db,amount,now):
     # Separate 20B ledger; leave headroom for existing BTC/Fed 20B jobs.
@@ -285,22 +307,72 @@ _REUTERS_CATEGORY_RULES = [
     ("종목","투자의견",r"투자\s*의견|목표\s*(?:주가|가)|증권사\s*등급|애널리스트.{0,24}(?:등급|목표가)"),
     ("종목","재무",r"회계\s*(?:오류|부정|조작)|재무\s*제표\s*(?:수정|재작성)|감사\s*의견|(?:최대\s*)?(?:\d[\d,.억조만\s]*달러\s*)?차입|채권\s*발행"),
     ("종목","수급",r"지수\s*(?:신규\s*)?편입|지수\s*편출|S\s*&\s*P\s*(?:MidCap|미드캡)\s*400\s*편입|(?:주식|지분|수백만\s*주|\d[\d,만천백억.\s]*주).{0,18}(?:매입|매수|매도)|자사주\s*(?:매입|소각)|주식\s*(?:분할|병합)"),
-    ("종목","제품",r"제품\s*리콜|차량.{0,32}리콜|카메라.{0,32}리콜|리콜.{0,32}(?:차량|제품)|신제품\s*(?:출시|공개)|(?:생산|출시)\s*착수|위성망\s*구축.{0,25}승인\s*추진"),
-    ("종목","법률",r"(?:판사|법원).{0,35}(?:SEC|증권거래위원회|합의|소송|판결)|(?:차량|도어\s*핸들).{0,24}조사|조사.{0,24}(?:차량|도어\s*핸들)|반독점\s*(?:소송|조사)|기업\s*소송"),
-    ("종목","실적",r"(?:분기|연간)\s*(?:실적|매출|순이익|영업이익).{0,25}(?:발표|예상|증가|감소|상회|하회)|실적\s*(?:발표|전망)|가이던스\s*(?:상향|하향)|인도량.{0,25}(?:부진|증가|감소|전망)"),
-    ("종목","인수합병",r"(?:기업|회사|사업부|경쟁사).{0,25}(?:인수\s*합병|인수\s*제안)|합병\s*(?:합의|계약|완료|발표)|경영권.{0,55}제안\s*거부|제안\s*거부.{0,55}경영권"),
-    ("종목","경영",r"최고경영자\s*(?:사임|교체|선임)|CEO\s*(?:사임|교체|선임)|감원\s*(?:계획|발표)|(?:테스트\s*환경|서비스).{0,30}침해.{0,40}(?:코드|정보|자료)(?:를|을)?\s*탈취|시장\s*장악력.{0,12}(?:약화|강화)|시장\s*점유율.{0,12}(?:증가|감소)"),
-    ("종목","계약",r"공급\s*계약|수주\s*(?:성공|발표|계약)|납품\s*계약|석유\s*계약.{0,25}지분\s*과반\s*확보"),
-    ("시장","지수",r"(?:월가|뉴욕\s*증시|미국\s*증시|美\s*증시|(?:전\s*)?세계\s*증시|미국\s*(?:주식|주가지수|주가\s*지수)\s*선물|미국\s*주요\s*주가\s*지수|나스닥|S\s*&\s*P\s*500|다우(?:존스)?|코스피|코스닥).{0,34}(?:상승|하락|마감|약세|강세|급등|급락|혼조|반등|압박|먹구름)|(?:상승|하락|마감|급등|급락).{0,16}(?:뉴욕\s*증시|월가)|달러\s*인덱스"),
+    ("종목","제품",r"제품\s*리콜|차량.{0,32}리콜|카메라.{0,32}리콜|리콜.{0,32}(?:차량|제품)|신제품\s*(?:출시|공개)|(?:생산|출시)\s*착수|(?:위성망|달\s*통신망)\s*구축.{0,25}승인\s*(?:추진|신청)"),
+    ("종목","법률",r"(?:판사|법원).{0,35}(?:SEC|증권거래위원회|합의|소송|판결)|(?:차량|도어\s*핸들).{0,24}조사|조사.{0,24}(?:차량|도어\s*핸들)|반독점\s*(?:소송|조사)|기업\s*소송|특허.{0,20}(?:소송|배상|청구|합의)|(?:탈크|활석).{0,20}합의|소송.{0,20}(?:합의|해결)|FDA.{0,30}경고|판사.{0,30}(?:주식\s*영구선물|퍼페추얼\s*거래)"),
+    ("종목","실적",r"(?:분기|연간)\s*(?:실적|매출|순이익|영업이익).{0,25}(?:발표|예상|증가|감소|상회|하회)|실적\s*(?:발표|전망)|가이던스\s*(?:상향|하향)|인도량.{0,25}(?:부진|증가|감소|전망)|매출.{0,18}(?:사상\s*최대|전년\s*수준\s*유지)"),
+    ("종목","인수합병",r"(?:기업|회사|사업부|경쟁사).{0,25}(?:인수\s*합병|인수\s*제안)|합병\s*(?:합의|계약|완료|발표)|합작사\s*지분.{0,35}(?:매각|인수|확보)|경영권.{0,55}제안\s*거부|제안\s*거부.{0,55}경영권"),
+    ("종목","경영",r"최고경영자\s*(?:사임|교체|선임)|CEO\s*(?:사임|교체|선임)|감원\s*(?:계획|발표)|신임.{0,15}사장\s*임명|(?:테스트\s*환경|서비스).{0,30}침해.{0,40}(?:코드|정보|자료)(?:를|을)?\s*탈취|시장\s*장악력.{0,12}(?:약화|강화)|시장\s*점유율.{0,12}(?:증가|감소)|해킹\s*공개\s*후\s*주가"),
+    ("종목","계약",r"공급\s*계약|수주\s*(?:성공|발표|계약)|납품\s*계약|석유\s*계약.{0,25}지분\s*과반\s*확보|\d+년.{0,35}계약|계약에\s*따라|컴퓨팅\s*계약|데이터센터\s*계약"),
+    ("시장","지수",r"(?:월가|뉴욕\s*증시|미국\s*증시|美\s*증시|(?:전\s*)?세계\s*증시|미국\s*(?:주식|주가지수|주가\s*지수)\s*선물|미국\s*주요\s*주가\s*지수|나스닥|S\s*&\s*P\s*500|다우(?:존스)?|코스피|코스닥).{0,34}(?:상승|하락|마감|약세|강세|급등|급락|혼조|반등|압박|먹구름|주춤|등락|보합)|(?:상승|하락|마감|급등|급락).{0,16}(?:뉴욕\s*증시|월가)|달러\s*인덱스"),
     ("시장","가상자산",r"(?:비트코인|이더리움|암호화폐|가상자산).{0,30}(?:가격|고점|하락|상승|반등|약세|강세|급락|급등)"),
     ("시장","지표",r"무역\s*(?:적자|흑자|수지)|소비자물가\s*지수|생산자물가\s*지수|비농업\s*고용|실업\s*수당|국내총생산|GDP\s*성장"),
-    ("시장","원자재",r"(?:대두|원유|천연가스|알루미늄|구리|옥수수).{0,24}(?:대량\s*매입|수입량|공급량|선물|가격|프리미엄)|국제\s*유가|유가\s*(?:상승|하락|급등|급락)|금값"),
-    ("업종","업종",r"크루즈\s*선사들|항공사들.{0,40}(?:운항\s*중단|항공편\s*취소)|금융\s*업계|(?:반도체|희토류|보안|항공|해운|제약|바이오|금광|기술)\s*관련주.{0,20}(?:강세|약세|상승|하락)"),
-    ("시장","금리",r"연준\s*(?:회의록|의사록|금리|독립성|,?\s*독립\s*전쟁)|머니마켓|FOMC|국채\s*(?:금리|수익률)|기준\s*금리\s*(?:인상|인하|동결)"),
+    ("시장","원자재",r"(?:대두|원유|천연가스|알루미늄|구리|옥수수).{0,24}(?:대량\s*매입|수입량|공급량|선물|가격|프리미엄|최저치|최고치|상승|하락)|국제\s*유가|유가\s*(?:상승|하락|급등|급락)|금값"),
+    ("업종","업종",r"크루즈\s*선사들|항공사들.{0,40}(?:운항\s*중단|항공편\s*(?:취소|중단))|금융\s*업계|(?:반도체|희토류|보안|항공|해운|제약|바이오|금광|기술)\s*관련주.{0,20}(?:강세|약세|상승|하락)"),
+    ("시장","금리",r"연준\s*,?\s*(?:회의록|의사록|금리|독립성|독립\s*전쟁)|머니마켓|FOMC|국채\s*(?:금리|수익률)|기준\s*금리\s*(?:인상|인하|동결)"),
     ("시장","정책",r"긴급\s*사용\s*승인\s*종료|수출\s*통제|반도체\s*규제\s*법안|AI\s*칩\s*법안|무역\s*장벽\s*조사|관세\s*(?:부과|면제|인상|인하)|법안.{0,25}(?:서명|발효|제정)"),
-    ("시장","국제",r"달러\s*(?:강세|약세)|엔화\s*(?:강세|약세)|외환\s*개입|외교\s*(?:갈등|협상)|정상\s*회담"),
+    ("시장","국제",r"달러\s*[·/\-]\s*엔.{0,12}(?:상승|하락)|달러\s*(?:강세|약세)|엔화\s*(?:강세|약세)|외환\s*개입|외교\s*(?:갈등|협상)|정상\s*회담"),
 ]
 _REUTERS_CATEGORY_RULES = [(main,cat,re.compile(pattern,re.I)) for main,cat,pattern in _REUTERS_CATEGORY_RULES]
+
+
+@lru_cache(maxsize=2)
+def _read_source_taxonomy(mtime):
+    return (Path(__file__).parent/"data"/"sector_theme.json").read_text(encoding="utf-8")
+
+
+@lru_cache(maxsize=3)
+def _source_topic_patterns(raw):
+    taxonomy=json.loads(raw)
+    suffix=r"\s*(?:관련\s*주|관련\s*기업|테마|섹터|업종|업계|ETF)"
+    def compile_name(label):
+        label=p.clean(label)
+        if len(label)<2 or label.lower() in {"ai","it","관련주","시장"}:return None
+        if not re.search(r"[가-힣]",label) and len(label)<3:return None
+        pattern=r"\s*".join(re.escape(part) for part in label.split())
+        return re.compile(r"(?<![A-Za-z0-9가-힣])"+pattern+suffix,re.I)
+    def group(rows,kind):
+        result=[]
+        for row in rows:
+            if kind=="테마":
+                aliases=[row.get("label",""),*(row.get("aliases") or [])]
+                pair=(kind,row.get("primary_sector_id"),row.get("id"))
+            else:
+                aliases=[row.get("label",""),*row.get("label","").split("·")]
+                pair=(kind,row.get("id"),None)
+            pats=[compiled for alias in aliases if (compiled:=compile_name(alias))]
+            if pats:result.append((pair,pats))
+        return result
+    return group(taxonomy.get("themes",[]),"테마"),group(taxonomy.get("sectors",[]),"업종")
+
+
+def source_topic(headline,taxonomy=None):
+    """Explicit registered sector/theme as subject; not a mere mention."""
+    title=p.clean(headline)
+    if re.search(r"사이버\s*위협.{0,30}보안\s*ETF",title):return ("업종","security",None)
+    try:
+        if taxonomy is None:
+            path=Path(__file__).parent/"data"/"sector_theme.json"
+            raw=_read_source_taxonomy(path.stat().st_mtime_ns)
+        else:
+            raw=json.dumps(taxonomy,ensure_ascii=False,sort_keys=True)
+        themes,sectors=_source_topic_patterns(raw)
+    except (OSError,ValueError,TypeError):
+        return None
+    matches=[pair for pair,patterns in themes if any(regex.search(title) for regex in patterns)]
+    if len(matches)==1:return matches[0]
+    if matches:return None
+    matches=[pair for pair,patterns in sectors if any(regex.search(title) for regex in patterns)]
+    return matches[0] if len(matches)==1 else None
 
 
 def classify_reuters(inp):
@@ -308,7 +380,12 @@ def classify_reuters(inp):
     headline=p.clean(inp.get("headline"))
     for main,cat,rule in _REUTERS_CATEGORY_RULES:
         if rule.search(headline):
+            if main=="업종":
+                topic=source_topic(headline)
+                if topic:return topic[0],topic[0]
             return main,cat
+    topic=source_topic(headline)
+    if topic:return topic[0],topic[0]
     # A short list of company names sometimes has no event in the headline.
     # Only use the actual source lead for this specific analyst-report case.
     lead=p.clean((inp.get("body") or "")[:650])
@@ -327,7 +404,7 @@ def classify_reuters(inp):
     # Broad market summaries sometimes use a comma-list of featured stocks
     # in the title. Their first source paragraph explicitly names the index.
     first_paragraph=p.clean((inp.get("body") or "").split("\n\n",1)[0])
-    if "," in headline and re.search(r"미국\s*주요\s*주가\s*지수",first_paragraph) and re.search(r"상승|하락|약세|강세",first_paragraph):
+    if ("," in headline or "증시" in headline) and re.search(r"미국\s*(?:주요\s*주가\s*지수|증시)|월스트리트의\s*주요\s*지수",first_paragraph) and re.search(r"상승|하락|약세|강세|등락|보합",first_paragraph):
         return "시장","지수"
     # Existing external news rules can classify a verified English source title,
     # but do not reuse their drop filters or ticker suggestions for Reuters.
@@ -494,6 +571,17 @@ def feed(db,now,*,scope=None):
         if not pair:continue
         x["main_category"],x["category"]=pair
         if not valid(x):continue
+        if pair[0] in {"업종","테마"}:
+            topic=source_topic(r.get("headline",""),taxonomy)
+            if topic and topic[0]==pair[0]:
+                _,sid,tid=topic
+                sec=next((a for a in taxonomy.get("sectors",[]) if a["id"]==sid),None)
+                th=next((a for a in taxonomy.get("themes",[]) if a["id"]==tid),None)
+                if sec:
+                    x["related_sector_ids"]=[sid];x["related_sectors"]=[sec["label"]]
+                if th:
+                    x["related_theme_ids"]=[tid];x["related_themes"]=[th["label"]]
+                x["taxonomy_version"]=taxonomy.get("version","")
         body="\n\n".join(p.clean(s) for s in x["lines"])
         iso=lambda t:dt.datetime.fromtimestamp(t,dt.timezone.utc).isoformat()
         items.append({**reuters_taxonomy(x,taxonomy),"id":p.digest("reuters:"+ident)[:16],"source":"개미지티피","provider":"Reuters","publication_enabled":True,"title":p.clean(x["title"]),"category":x["category"],"main_category":x["main_category"],"article_format":"ai_body","body":body,"summary":body,"keyword":p.clean(x["keyword"])[:100],"issues":[p.clean(x["keyword"])[:100]],"tickers":r.get("tickers",[])[:20],"markets":[s for s in x.get("markets",[]) if isinstance(s,str) and s in MARKETS][:10] if isinstance(x.get("markets"),list) else [],"published_at":iso(analyzed),"source_published_at":iso(created),"ai_analyzed_at":iso(analyzed),"url":url})

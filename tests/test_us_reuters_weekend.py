@@ -163,3 +163,33 @@ class ReutersWeekendTest(unittest.TestCase):
         self.assertEqual(db.execute("SELECT status FROM news").fetchone()[0],"outside_top30_or_unverified")
         db.execute("UPDATE news SET status='private_ready'")
         self.assertEqual(r.feed(db,now,scope={"AAPL":{"symbol":"NASDAQ:AAPL","name":"애플","aliases":["애플"]}})["items"],[])
+
+    def test_explicit_source_sector_and_theme_codes(self):
+        for title,pair in [
+            ("사이버보안 관련주",("업종","업종")),
+            ("사이버 위협 급증, 보안 ETF 급등",("업종","업종")),
+            ("양자컴퓨터 관련주 강세",("테마","테마")),
+            ("HBM 관련주 상승",("테마","테마")),
+            ("월가 하락, 양자컴퓨터 관련주 약세",("시장","지수")),
+            ("스페이스X, 루나링크 달 통신망 구축 위해 미국 승인 신청",("종목","제품")),
+            ("중동 제련소 가동 재개에 알루미늄 18개월 만의 최저치로 하락",("시장","원자재")),
+        ]:
+            with self.subTest(title=title):self.assertEqual(r.classify_reuters({"headline":title}),pair)
+        self.assertEqual(r.source_topic("양자컴퓨터 관련주 강세"),("테마","software","quantum"))
+        self.assertEqual(r.source_topic("사이버보안 관련주"),("업종","security",None))
+        self.assertIsNone(r.source_topic("양자컴퓨터를 언급했다"))
+
+    def test_held_source_rows_requeued_without_another_detail_or_ai_call(self):
+        db=p.connect_db(":memory:");now=time.time();stats=Counter()
+        for ident,title in [("sector","사이버보안 관련주"),("stock","모더나, 특허 소송 배상"),("unknown","뉴욕 공항 승객 대피")]:
+            db.execute("INSERT INTO news(id,title,created,status,input) VALUES(?,?,?,?,?)",(ident,title,now,"needs_classification",json.dumps({"headline":title,"body":"실제 원문 본문","provider_tickers":["MRNA","AAPL"]})))
+        db.commit()
+        r.requeue_source_classification(db,now,{"AAPL":{"symbol":"NASDAQ:AAPL","name":"애플","aliases":["애플"]}},stats)
+        self.assertEqual(dict(db.execute("SELECT id,status FROM news")),{"sector":"queued","stock":"outside_top30_or_unverified","unknown":"needs_classification"})
+        self.assertEqual(stats,{"review_queued":1,"review_outside_top30_or_unverified":1})
+
+    def test_jnj_source_alias_and_exact_same_event(self):
+        scope={"JNJ":{"symbol":"NYSE:JNJ","name":"존슨앤드존슨","aliases":r._NAME_ALIASES["JNJ"]}}
+        self.assertEqual(r.verified_stock_symbols("J&J, 55억 달러 규모 탈크 합의 추진",["JNJ"],scope),["JNJ"])
+        self.assertEqual(r.classify_reuters({"headline":"J&J, 55억 달러 규모 활석 합의 추진"}),("종목","법률"))
+        self.assertTrue(r.same_event("J&J, 55억 달러 규모 탈크 합의 추진",["JNJ"],"J&J, 55억 달러 규모 활석 합의 추진",["JNJ"]))
