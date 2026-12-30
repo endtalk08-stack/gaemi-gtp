@@ -244,6 +244,24 @@ class MarketAiTests(unittest.TestCase):
         ok = {"keywords": ["고용 부진"], "lines": ["WTI가 1.5% 하락했다.", "CPI 0.3% 상승 영향이다."]}
         self.assertTrue(m.percent_off("wti", quote, bad))
         self.assertFalse(m.percent_off("wti", quote, ok))
+
+    def test_contextual_rate_threshold_not_confused_with_index_return(self):
+        original = {"keywords": ["미국 국채금리 상승·반도체주 약세로 하락"],
+                    "lines": ["나스닥은 오늘 0.6% 하락하며 마감했다.",
+                              "미국 10년물 국채금리가 5%를 넘어 상승하면서 투자심리가 악화됐다.",
+                              "반도체주 전반의 약세가 이어졌다.",
+                              "나스닥은 이틀 연속 하락했다."], "source_ids": [1, 2, 3]}
+        quote = {"change_pct": -0.61, "change": -154.3}
+        self.assertTrue(m.percent_off("nasdaq", quote, original))
+        revised = m.normalize_market_rate_levels(original)
+        self.assertEqual(revised["lines"][1], "미국 10년물 국채금리가 상승하면서 투자심리가 악화됐다.")
+        self.assertEqual(len(revised["lines"]), 4)
+        self.assertFalse(m.percent_off("nasdaq", quote, revised))
+        self.assertEqual(revised["keywords"], original["keywords"])
+        self.assertEqual(revised["source_ids"], original["source_ids"])
+        bad = {**original, "lines": ["나스닥은 오늘 19% 하락했다."]}
+        self.assertTrue(m.percent_off("nasdaq", quote, m.normalize_market_rate_levels(bad)))
+
         self.assertIn("한 달", m.SYSTEM_PROMPT)
 
     def test_keeps_the_single_ai_keyword_with_both_causes_verbatim(self):
