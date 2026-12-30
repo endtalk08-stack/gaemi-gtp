@@ -42,12 +42,12 @@
   function forNews(item) {
     const group = item.main_category || '';
     const generic = {
-      '속보':{label:'속보',color:'#b91c1c',name:'속보'},
+      '속보':{label:'외신',color:'#b91c1c',name:'외신'},
       '시장':{label:'시장',color:'#315c94',name:'시장'},
       '업종':{label:'섹터',color:'#176b60',name:'섹터'},
       '종목':{label:'종목',color:'#475569',name:'종목'}
     };
-    if (group === '속보') return generic['속보'];
+    if (group === '속보' || group === '외신') return generic['속보'];
     // Prefer a specific analyzed asset, not an arbitrary related market.
     const primary = market(item.ai?.asset);
     if (primary) return primary;
@@ -67,22 +67,22 @@
   function forNewsList(item) {
     const primary = forNews(item);
     const marks = [];
-    if (primary && !['속보','시장','업종','섹터','종목'].includes(primary.label)) marks.push(primary);
+    if (primary && !['속보','외신','시장','업종','섹터','종목'].includes(primary.label)) marks.push(primary);
     for (const ticker of Array.isArray(item.tickers) ? item.tickers : []) {
       const mark = stock(newsTicker(ticker));
       if (mark && !marks.some(existing => existing.label === mark.label)) marks.push(mark);
     }
     return marks;
   }
-  const mainColors = Object.freeze({속보:'#b91c1c', 시장:'#315c94', 업종:'#176b60', 종목:'#475569'});
+  const mainColors = Object.freeze({속보:'#b91c1c', 외신:'#b91c1c', 시장:'#315c94', 업종:'#176b60', 종목:'#475569'});
   function forMainCategory(item) {
     const label = item.main_category;
     return Object.prototype.hasOwnProperty.call(mainColors, label)
-      ? {label:label==='업종'?'섹터':label, color:mainColors[label], name:label==='업종'?'섹터':label} : null;
+      ? {label:label==='업종'?'섹터':label==='속보'?'외신':label, color:mainColors[label], name:label==='업종'?'섹터':label==='속보'?'외신':label} : null;
   }
   // Existing article classifications only: no new AI classification or source rules.
   const categoryColors = Object.freeze({
-    속보:'#b23b42', 시장:'#42679c', 업종:'#287b70', 종목:'#636675',
+    속보:'#b23b42', 외신:'#b23b42', 시장:'#42679c', 업종:'#287b70', 종목:'#636675',
     법률:'#704b96', 제품:'#315c94', 계약:'#0e766e', 일정:'#666d87',
     투자의견:'#795d37', 실적:'#9b542b', 움직임:'#387453', 수급:'#805277',
     재무:'#52747b', 인수합병:'#814c66', 경영:'#6b5b8a', 기술적:'#5a6f4a', 공시:'#4d6585',
@@ -92,7 +92,7 @@
   function forCategory(item) {
     const label = item.display_category || item.main_category;
     if (!label) return null;
-    const shown=label==='업종'?'섹터':label;
+    const shown=label==='업종'?'섹터':label==='속보'?'외신':label;
     return {label:shown, color:categoryColors[label==='섹터'?'업종':label] || '#636675', name:shown};
   }
   function create(mark, kind = 'ticker') {
