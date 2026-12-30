@@ -1,5 +1,5 @@
 [Unit]
-Description=Korean popularity analysis for pinned hourly slot %i
+Description=Korean popularity analysis for pinned hourly slot 18
 Wants=network-online.target
 After=network-online.target
 
@@ -11,7 +11,7 @@ EnvironmentFile=/etc/gaemigtp/news-worker.env
 EnvironmentFile=/var/lib/gaemigtp-news/r2.env
 Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WorkingDirectory=/opt/gaemigtp-news/app
-ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.kr_popular_full10_test --slot %i
+ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.kr_popular_full10_test --slot 18
 RuntimeMaxSec=18000
 StateDirectory=gaemigtp-kr-popular-analysis
 StateDirectoryMode=0700
