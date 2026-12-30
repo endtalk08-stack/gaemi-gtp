@@ -172,11 +172,22 @@ class FeatureLongTest(unittest.TestCase):
             worker.join(2)
             self.assertTrue(acquired.is_set())
         unit_dir=Path(__file__).resolve().parents[1]/"ops/systemd"
-        for file in ("gaemigtp-kr-popular-full10-test.service","gaemigtp-kr-popular-full10-test@.service"):
+        unit_files=["gaemigtp-kr-popular-full10-test.service"]+[f"gaemigtp-kr-popular-full10-test-{slot:02d}.service" for slot in sorted(kr.INTRADAY_SLOTS)]
+        for file in unit_files:
             text=(unit_dir/file).read_text()
             self.assertIn("StateDirectory=gaemigtp-kr-popular-analysis",text)
             self.assertIn("StateDirectoryMode=0700",text)
-        self.assertIn("--slot %i",(unit_dir/"gaemigtp-kr-popular-full10-test@.service").read_text())
+            # Both existing gateway workflow source/target path allowlists exclude @.
+            deploy_path="ops/systemd/"+file
+            self.assertRegex(deploy_path,r"^[A-Za-z0-9_./-]{1,220}$")
+            self.assertRegex(deploy_path,r"^[A-Za-z0-9_./-]{1,230}$")
+            exec_line=next(line for line in text.splitlines() if line.startswith("ExecStart="))
+            if file == unit_files[0]:
+                self.assertNotIn("--slot",exec_line)
+            else:
+                slot=file.rsplit("-",1)[1].removesuffix(".service")
+                self.assertTrue(exec_line.endswith(" --slot "+slot),exec_line)
+        self.assertFalse((unit_dir/"gaemigtp-kr-popular-full10-test@.service").exists())
 
     def test_kr_main_pins_before_wait_and_rechecks_report_after_lock(self):
         from backend import us_news_shared
