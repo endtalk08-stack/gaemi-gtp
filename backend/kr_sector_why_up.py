@@ -152,7 +152,17 @@ def validated(answer, sector, papers, slot, now):
 def fingerprint(papers):
     return sorted(set(common.source_identity(p["url"]) for p in papers if p.get("url")))
 
-def run(now, data, *, read=read_r2_json, write=upload_json, collect=gather, model=analyze, clock=lambda:dt.datetime.now(dt.timezone.utc)):
+def write_sector_json(payload, object_key):
+    """Use the existing private-report writer only for this worker's own state."""
+    if object_key == PUBLIC_KEY:
+        return upload_json(payload, object_key)
+    match = re.fullmatch(r"private/broadcast-popular/kr-sector-why-up-(\d{4}-\d{2}-\d{2})\.json", object_key)
+    if not match or payload.get("version") != 1 or payload.get("day") != match.group(1) or not isinstance(payload.get("slots"), dict) or not isinstance(payload.get("attempted"), dict):
+        raise ValueError("unexpected_kr_sector_report_key")
+    return common.private_upload(payload, object_key)
+
+
+def run(now, data, *, read=read_r2_json, write=write_sector_json, collect=gather, model=analyze, clock=lambda:dt.datetime.now(dt.timezone.utc)):
     slot=slot_at(now)
     if not slot:return {"status":"outside_slot"}
     day=now.astimezone(ranks.KST).date().isoformat()
