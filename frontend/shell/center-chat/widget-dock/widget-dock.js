@@ -11,19 +11,10 @@
   // The left sidebar has no tabs: left-placed widgets stack in one slot.
   const TRADING_VALUE_MIGRATION_KEY = 'gaemiGTP_trading_value_widget_added_v1';
   const DRAG_THRESHOLD = 8;
-  const MINI_CHARTS = Object.freeze({
-    'nasdaq-chart': 'MEXC:NAS100USDT.P',
-    'treasury-10y-chart': 'HIP3PARA:10YUSDC.P',
-    'semiconductor-chart': 'BYBIT:SOXXUSDT.P',
-  });
-  // SK Hynix remains in the mini-chart placement order, but is rendered by the Bitget adapter.
-  const MINI_CHART_ORDER = Object.freeze([...Object.keys(MINI_CHARTS), 'skhynix-chart']);
+  // Only the user's five retired TradingView embed plugins. Native quotes stay.
+  const RETIRED_TV_WIDGET_IDS = Object.freeze(["market-ticker-tape","nasdaq-chart","treasury-10y-chart","semiconductor-chart","daily-chart"]);
+  const MINI_CHART_ORDER = Object.freeze(['skhynix-chart']);
   const isMiniChart = id => MINI_CHART_ORDER.includes(id);
-  const TICKER_SYMBOLS = [
-    'MEXC:NAS100USDT.P', 'MEXC:SP500USDT.P', 'BYBIT:SOXXUSDT.P',
-    'HIP3PARA:30YUSDC.P', 'BYBIT:CLUSDT.P', 'BINANCE:SKHYNIXUSDT.P',
-    'BINANCE:SAMSUNGUSDT.P', 'BINANCE:BTCUSDT', 'BINANCE:ETHUSDT',
-  ];
   let activeIds = [];
   let dragState = null;
   let dailyResize = null;
@@ -1030,65 +1021,6 @@
     if (target) target.textContent = captionHeadline;
   }
 
-  // Official mini-chart component, shared by the individual chart plugins.
-  function mountTvChart(card) {
-    const host = card?.querySelector('[data-tv-chart-host]');
-    if (!host || host.dataset.tvMounted === 'true') return;
-    const symbol = MINI_CHARTS[card.dataset.centralWidgetId];
-    if (!symbol) return;
-    host.dataset.tvMounted = 'true';
-    if (!document.querySelector('script[data-tv-mini-module]')) {
-      const script = document.createElement('script');
-      script.type = 'module';
-      script.dataset.tvMiniModule = '';
-      script.src = 'https://widgets.tradingview-widget.com/w/en/tv-mini-chart.js';
-      document.head.appendChild(script);
-    }
-    const widget = document.createElement('tv-mini-chart');
-    widget.setAttribute('symbol', symbol);
-    widget.setAttribute('theme', 'dark');
-    widget.setAttribute('transparent', '');
-    host.appendChild(widget);
-  }
-
-  function mountMarketTicker(card) {
-    const host = card?.querySelector('[data-market-ticker-host]');
-    if (!host || host.dataset.tvMounted === 'true') return;
-    host.dataset.tvMounted = 'true';
-    if (!document.querySelector('script[data-tv-ticker-module]')) {
-      const script = document.createElement('script');
-      script.type = 'module';
-      script.dataset.tvTickerModule = '';
-      script.src = 'https://widgets.tradingview-widget.com/w/en/tv-ticker-tape.js';
-      document.head.appendChild(script);
-    }
-    const widget = document.createElement('tv-ticker-tape');
-    widget.setAttribute('symbols', TICKER_SYMBOLS.join(','));
-    widget.setAttribute('direction', 'horizontal');
-    widget.setAttribute('item-size', 'normal');
-    widget.setAttribute('theme', 'dark');
-    widget.setAttribute('transparent', '');
-    host.appendChild(widget);
-  }
-
-  // 트레이딩뷰 무료 차트: 나스닥100 CFD 일봉 캔들 차트. 카드 높이에 꽉 차게(autosize).
-  function mountTvDailyChart(card) {
-    const host = card?.querySelector('[data-tv-daily-host]');
-    if (!host || host.dataset.tvMounted === 'true') return;
-    host.dataset.tvMounted = 'true';
-    const script = document.createElement('script');
-    script.async = true;
-    script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
-    // 위쪽 도구 막대(종목 검색 · 분/일/주봉 선택)를 켜 둔다. 이 카드 위에는 아무것도 덮지 않아 클릭이 그대로 된다.
-    script.text = JSON.stringify({
-      autosize: true, symbol: 'FOREXCOM:NSXUSD', interval: 'D', timezone: 'Asia/Seoul', theme: 'dark',
-      style: '1', locale: 'kr', backgroundColor: 'rgba(0,0,0,0)', hide_top_toolbar: false, hide_legend: true,
-      hide_side_toolbar: true, allow_symbol_change: true, save_image: false, calendar: false,
-      withdateranges: false, support_host: 'https://www.tradingview.com',
-    });
-    host.appendChild(script);
-  }
-
   // This is the same complete card template for live widgets and recording.
   // No mount, timers or data requests occur when callers request the markup.
   function recordingWidgetCardMarkup(id) {
@@ -1162,12 +1094,6 @@
         </article>`;
       }
       if (id === 'schedule') return recordingWidgetCardMarkup(id);
-      if (id === 'market-ticker-tape') {
-        return `<article class="central-widget-card central-widget-card--market-ticker" data-central-widget-id="market-ticker-tape" aria-label="24시간 시장 티커 위젯">
-          <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="market-ticker-tape" onclick="window.GaemiGTPWidgetDock.remove('market-ticker-tape')" aria-label="24시간 시장 티커 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
-          <div data-market-ticker-host></div>
-        </article>`;
-      }
       if (id === 'news-caption' || id === 'securities-caption' || id === 'schedule-caption') {
         const label = meta.title;
         return `<article class="central-widget-card central-widget-card--news-caption" data-central-widget-id="${id}" aria-label="${label} 위젯">
@@ -1189,22 +1115,6 @@
           <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="skhynix-chart" onclick="window.GaemiGTPWidgetDock.remove('skhynix-chart')" aria-label="${label} 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
           <div class="central-widget-card__tv-drag" data-widget-drag-handle="skhynix-chart" title="끌어서 이동" aria-hidden="true"></div>
           <div data-perp-widget-host></div>
-        </article>`;
-      }
-      if (MINI_CHARTS[id]) {
-        const label = escapeHtml(meta.title);
-        return `<article class="central-widget-card central-widget-card--tv-chart central-widget-card--tv-mini" data-central-widget-id="${id}" aria-label="${label} 위젯">
-          <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="${id}" onclick="window.GaemiGTPWidgetDock.remove('${id}')" aria-label="${label} 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
-          <div class="central-widget-card__tv-drag" data-widget-drag-handle="${id}" title="끌어서 이동" aria-hidden="true"></div>
-          <div data-tv-chart-host></div>
-        </article>`;
-      }
-      if (id === 'daily-chart') {
-        return `<article class="central-widget-card central-widget-card--tv-chart central-widget-card--tv-daily" data-central-widget-id="daily-chart" aria-label="나스닥100 일봉 차트">
-          <div class="tradingview-widget-container" data-tv-daily-host><div class="tradingview-widget-container__widget"></div></div>
-          <div data-daily-chart-drag-handle title="사이드바로 이동" aria-hidden="true"></div>
-          <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="daily-chart" onclick="window.GaemiGTPWidgetDock.remove('daily-chart')" aria-label="일봉 차트 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
-          <button type="button" class="central-widget-card__daily-resize" data-daily-chart-resize aria-label="일봉 차트 크기 조절 (방향키 사용 가능)" title="끌어서 가로·세로 크기 조절"></button>
         </article>`;
       }
       if (['dollar-index', 'wti', 'us-2y', 'us-10y', 'sox', 'btc-usd', 'btc-krw','kospi-index','kosdaq-index'].includes(id)) {
@@ -1348,11 +1258,8 @@
       window.GaemiGTPNewsWidget?.mount?.();
       if (cards.has('news-feed')) cards.get('news-feed').dataset.newsMounted = 'true';
     }
-    for (const id of Object.keys(MINI_CHARTS)) mountTvChart(cards.get(id));
     window.GaemiGTPPerpetualWidgets?.mount?.(cards.get('nasdaq-cfd-chart'));
     window.GaemiGTPPerpetualWidgets?.mount?.(cards.get('skhynix-chart'));
-    mountTvDailyChart(cards.get('daily-chart'));
-    mountMarketTicker(cards.get('market-ticker-tape'));
     window.GaemiGTPIndustryWidget?.mount?.();
     window.GaemiGTPRisingSectorWidget?.mount?.(cards.get('rising-sector'));
     window.GaemiGTPTradingValueWidget?.mount?.();
@@ -1658,10 +1565,31 @@
     }
     return changed;
   }
+  function purgeRetiredTvWidgets() {
+    // Delete only retired IDs from legacy/current saved layout, preserving all
+    // other widget rows, positions and order even on a different page.
+    if (onEditorialPage()) return;
+    for (const key of [LEGACY_STATE_KEY, BROADCAST_STATE_KEY, NEWS_STATE_KEY, PLACEMENT_KEY, NEWS_PLACEMENT_KEY]) {
+      const value = storedJson(key);
+      try {
+        if (Array.isArray(value)) {
+          const next=value.filter(id=>!RETIRED_TV_WIDGET_IDS.includes(id));
+          if (next.length!==value.length) localStorage.setItem(key,JSON.stringify(next));
+        } else if (value && typeof value==='object') {
+          let removed=false;
+          for (const id of RETIRED_TV_WIDGET_IDS) {
+            if (Object.hasOwn(value,id)) {delete value[id];removed=true;}
+          }
+          if (removed) localStorage.setItem(key,JSON.stringify(value));
+        }
+      } catch (_) {}
+    }
+  }
   function initialize() {
     const dock = root();
     if (!dock || dock.dataset.bound === 'true') return;
     dock.dataset.bound = 'true';
+    purgeRetiredTvWidgets();
     if (onEditorialPage()) {
       initializeWidgetDragging();
       Object.entries(readPlacements()).forEach(([id, where]) => placements.set(id, where));
