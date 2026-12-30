@@ -24,7 +24,7 @@
     'nasdaq-cfd-chart': { title: '나스닥선물 100', icon: 'chart-line', description: '나스닥100 지수 USDT 무기한 선물 실시간 시세', defaultPlacement: 'left' },
     'skhynix-chart': { title: 'SK하이닉스', icon: 'chart-line', description: 'SK하이닉스 USDT 무기한 선물 실시간 시세', defaultPlacement: 'right', replacedBy: 'kosdaq-index' },
     'kosdaq-index': { title: '코스닥', icon: 'chart-no-axes-combined', description: '기존 국내 지수 시세 · 코스닥', defaultPlacement: 'right' },
-    'sox': { title: 'SOX', icon: 'chart-no-axes-combined', description: '필라델피아 반도체지수', defaultPlacement: 'center' },
+    'sox': { title: 'SOXX USDT', icon: 'chart-no-axes-combined', description: '비트겟 반도체 ETF 연동 무기한 선물 · 24시간 등락률', defaultPlacement: 'center' },
     'btc-usd': { title: 'BTC/USD', icon: 'chart-no-axes-combined', description: '비트코인 달러 시세', defaultPlacement: 'center' },
     'btc-krw': { title: 'BTC/KRW', icon: 'chart-no-axes-combined', description: '비트코인 원화 시세', defaultPlacement: 'center', replacedBy: 'kospi-index' },
     'kospi-index': { title: '코스피', icon: 'chart-no-axes-combined', description: '기존 국내 지수 시세 · 코스피', defaultPlacement: 'center' },

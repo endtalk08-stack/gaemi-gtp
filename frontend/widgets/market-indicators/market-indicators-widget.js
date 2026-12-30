@@ -9,12 +9,16 @@
   let krIndicesAt = 0, krIndicesBusy = false;
   // BTC/USD comes straight from Bitget's public ticker, the same feed as the Nasdaq-100 futures card.
   const BITGET_BTC = 'https://api.bitget.com/api/v2/mix/market/ticker?productType=USDT-FUTURES&symbol=BTCUSDT';
+  // The semiconductor display tracks the Bitget SOXX ETF perpetual. It is not
+  // the official SOX index; keep the existing SOX news/analysis feed separate.
+  const BITGET_SOXX = 'https://api.bitget.com/api/v2/mix/market/ticker?productType=USDT-FUTURES&symbol=SOXXUSDT';
+  const BITGET_SOXX_CANDLES = 'https://api.bitget.com/api/v2/mix/market/candles?productType=USDT-FUTURES&symbol=SOXXUSDT&granularity=5m&limit=60';
   const IDS = ['dollar-index', 'wti'];
   const SYMBOLS = { 'dollar-index': 'DXY', wti: 'USOIL' };
   const state = {
     'dollar-index': { points: [], record: null, historyLoaded: false },
     wti: { points: [], record: null, historyLoaded: false },
-    sox: { points: [], record: null },
+    sox: { points: [], record: null, historyLoaded: false, historyAt: 0 },
     'btc-usd': { points: [], record: null },
     'btc-krw': { points: [], record: null },
     'kospi-index': { points: [], record: null },
@@ -85,7 +89,7 @@
     if (KR_INDICES[id]) card.title = record
       ? '키움 국내 지수 · ' + (record.asOf || '') + (record.fresh ? '' : ' · 마지막 확인 시세') : '국내 지수 시세 확인 중';
     if (id === 'sox') card.title = record
-      ? '한국투자증권 · ' + record.asOf + ' 기준' + (record.fresh ? '' : ' · 재조회 중') : 'SOX 시세 확인 중';
+      ? '비트겟 · SOXXUSDT 반도체 ETF 무기한 선물 · 24시간 대비' + (record.fresh ? '' : ' · 재조회 중') : 'SOXXUSDT 시세 확인 중';
     if (CRYPTO[id]) card.title = (id === 'btc-usd'
       ? '비트겟 · BTCUSDT 무기한 선물 · 24시간 대비' : '업비트 · BTC/KRW · UTC 전일 종가 대비')
       + (record?.fresh ? '' : ' · 시세 확인 중');
@@ -215,31 +219,62 @@
     catch (_) { for (const id of active) { if(state[id].record)state[id].record.fresh=false;paint(id); } }
     finally {krIndicesBusy=false;}
   }
+  let soxBusy = false;
+  async function refreshSox() {
+    if (!window.GaemiGTPWidgetDock?.isActive?.('sox')) return;
+    paint('sox');
+    if (soxBusy || document.hidden) return;
+    soxBusy = true;
+    const item = state.sox;
+    try {
+      const data = await json(BITGET_SOXX);
+      const row = data?.code === '00000' && Array.isArray(data.data)
+        ? data.data.find(r => r.symbol === 'SOXXUSDT') : null;
+      const price = num(row?.lastPr), open = num(row?.open24h), stamp = timeMs(row?.ts);
+      const age = Date.now() - stamp;
+      if (!row || price === null || price <= 0 || open === null || open <= 0 || !stamp || age < -5000 || age > 90000
+          || (item.record?.stamp && stamp < item.record.stamp)) throw new Error('invalid_bitget_soxx');
+      item.record = { price, changePct: (price / open - 1) * 100, fresh: true, stamp };
+      addPoint('sox', price, stamp);
+      paint('sox');
+      const card = document.querySelector('[data-market-indicator-widget="sox"]');
+      if (card && !card.closest('[data-us-industry-market-strip]') && !item.historyLoaded
+          && (!item.historyAt || Date.now() - item.historyAt >= 60000)) {
+        item.historyAt = Date.now();
+        try {
+          const candles = await json(BITGET_SOXX_CANDLES);
+          const bars = candles?.code === '00000' && Array.isArray(candles.data) ? candles.data : [];
+          const points = bars.map(r => ({ value: num(r?.[4]), time: timeMs(r?.[0]) }))
+            .filter(r => r.value !== null && r.value > 0 && r.time > 0).sort((a,b) => a.time - b.time);
+          if (points.length) {
+            const latest = item.points.at(-1);
+            item.points = points.slice(-60);
+            if (latest && latest.time > item.points.at(-1).time) item.points.push(latest);
+            item.historyLoaded = true;
+          }
+        } catch (_) { /* Keep valid live prices; retry history later. */ }
+      }
+    } catch (_) {
+      if (item.record) item.record.fresh = false;
+    } finally { soxBusy = false; paint('sox'); }
+  }
   async function refreshKis() {
     if (document.hidden) return;
-    await Promise.all(['sox', 'us-10y'].map(async id => {
-      if (!window.GaemiGTPWidgetDock?.isActive?.(id) || kisBusy.has(id)) return;
-      if (Date.now() - (kisAt[id] || 0) < 60000) { if (id === 'sox') paint(id); return; }
-      kisBusy.add(id);
-      try {
-        const data = await json('/market/us-etf-quotes?indicator=' + id);
-        if (data?.ok !== true || data.indicator !== id || !Array.isArray(data.rows)
-            || !/^\d{4}-\d{2}-\d{2}$/.test(data.as_of) || !Number.isFinite(data.price) || data.price <= 0) throw new Error('invalid_kis_quote');
-        kisAt[id] = Date.now();
-        if (id === 'sox') {
-          state.sox.record = { price: data.price, changePct: num(data.change_pct), fresh: data.stale !== true, asOf: data.as_of };
-          state.sox.points = data.rows.filter(r => Number.isFinite(r.value)).map(r => ({value:r.value}));
-          paint(id);
-        } else {
-          kisTenYear = data;
-          paintTreasury(id);
-        }
-      } catch (_) {
-        kisAt[id] = Date.now() - 45000;
-        if (id === 'sox' && state.sox.record) { state.sox.record.fresh = false; paint(id); }
-        if (id === 'us-10y' && kisTenYear) { kisTenYear.stale = true; paintTreasury(id); }
-      } finally { kisBusy.delete(id); }
-    }));
+    const id = 'us-10y';
+    if (!window.GaemiGTPWidgetDock?.isActive?.(id) || kisBusy.has(id)) return;
+    if (Date.now() - (kisAt[id] || 0) < 60000) return;
+    kisBusy.add(id);
+    try {
+      const data = await json('/market/us-etf-quotes?indicator=' + id);
+      if (data?.ok !== true || data.indicator !== id || !Array.isArray(data.rows)
+          || !/^\d{4}-\d{2}-\d{2}$/.test(data.as_of) || !Number.isFinite(data.price) || data.price <= 0) throw new Error('invalid_kis_quote');
+      kisAt[id] = Date.now();
+      kisTenYear = data;
+      paintTreasury(id);
+    } catch (_) {
+      kisAt[id] = Date.now() - 45000;
+      if (kisTenYear) { kisTenYear.stale = true; paintTreasury(id); }
+    } finally { kisBusy.delete(id); }
   }
   function paintTreasury(id) {
     const card = document.querySelector('[data-market-indicator-widget="' + id + '"]');
@@ -300,13 +335,14 @@
     void refreshTreasury();
     void refreshCrypto();
     void refreshKis();
+    void refreshSox();
     void refreshKrIndices();
-    if (!timer) timer = window.setInterval(() => { void refresh(); void refreshCrypto(); void refreshKis(); void refreshKrIndices(); }, POLL_MS);
+    if (!timer) timer = window.setInterval(() => { void refresh(); void refreshCrypto(); void refreshKis(); void refreshSox(); void refreshKrIndices(); }, POLL_MS);
     if (!IDS.some(id => window.GaemiGTPWidgetDock?.isActive?.(id))) return;
     void refresh();
   }
   window.setInterval(() => { if (!document.hidden) void refreshTreasury(); }, 60000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { void refresh(); void refreshCrypto(); void refreshKis(); void refreshTreasury(); void refreshKrIndices(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { void refresh(); void refreshCrypto(); void refreshKis(); void refreshSox(); void refreshTreasury(); void refreshKrIndices(); } });
   window.addEventListener('gaemi:widget-change', mount);
-  window.GaemiGTPMarketIndicators = { mount, refresh, refreshCrypto, refreshKis, refreshTreasury, refreshKrIndices };
+  window.GaemiGTPMarketIndicators = { mount, refresh, refreshCrypto, refreshKis, refreshSox, refreshTreasury, refreshKrIndices };
 }());
