@@ -669,7 +669,7 @@ test('confirmed US sector analysis reaches news as one exact sector, separate ti
  const fixed=Date.parse('2026-12-29T22:20:00Z');t.mock.method(Date,'now',()=>fixed);
  const record={status:'confirmed',market:'us',session_date:'2026-12-29',sector_code:'CIBR',sector_name:'사이버보안',rank:1,change_pct:1.98,
    title:'구글 코드 유출 공개에 보안업종 강세',keyword:'제미나이 코드 유출에 보안주 상승',
-   lines:['구글이 AI 모델 코드 유출 사실을 밝혔다.','보안 수요 기대감에 업종이 상승했다.'],published_at:'2026-12-29T22:10:00Z',
+   lines:['구글이 AI 모델 코드 유출 사실을 밝혔다.','보안 수요 기대감에 업종이 상승했다.','기업 보안 투자 확대 기대도 상승 배경으로 거론됐다.'],published_at:'2026-12-29T22:10:00Z',
    sources:[{title:'공식 발표',url:'https://blog.google/test'},{title:'시장 기사',url:'https://www.benzinga.com/test'}]};
  const payload={ok:true,version:1,publication_enabled:true,items:[record,record,{...record,sector_code:'SOXX'},{...record,keyword:'단순 키워드'},{...record,session_date:'2026-12-28'}]};
  const env={DATA_R2:{get:async key=>key==='news/stocks/us/SECTOR_WHY_UP.json'?{size:1000,json:async()=>payload}:key==='news/stocks/us/MACROFEED.json'?{json:async()=>({ok:true,items:[]})}:null}};
@@ -690,7 +690,7 @@ test('domestic sector analysis is published without crossing markets or duplicat
  const fixed=Date.parse('2026-12-30T03:20:00Z');t.mock.method(Date,'now',()=>fixed);
  const record={status:'confirmed',market:'kr',session_date:'2026-12-30',slot:'12',sector_code:'305720',sector_name:'2차전지',rank:1,change_pct:2.1,
  title:'전기차 수요 회복 기대에 2차전지 강세',keyword:'전기차 수요 회복에 상승',
- lines:['수요 회복 기대가 2차전지 업종에 반영됐다.','관련 공급사들의 실적 개선 기대가 확산됐다.'],published_at:'2026-12-30T03:10:00Z',
+ lines:['수요 회복 기대가 2차전지 업종에 반영됐다.','관련 공급사들의 실적 개선 기대가 확산됐다.','배터리 분야 신규 수요 전망이 개선됐다.'],published_at:'2026-12-30T03:10:00Z',
  sources:[{title:'산업 기사',url:'https://a.example/news'},{title:'증시 기사',url:'https://b.example/news'}]};
  const payload={ok:true,version:1,publication_enabled:true,items:[record,record,{...record,sector_code:'091160'},{...record,market:'us'},{...record,session_date:'2026-12-29'}]};
  const env={DATA_R2:{get:async key=>key==='news/stocks/kr/SECTOR_WHY_UP.json'?{size:1000,json:async()=>payload}:key==='news/stocks/us/MACROFEED.json'?{json:async()=>({ok:true,items:[]})}:null}};
