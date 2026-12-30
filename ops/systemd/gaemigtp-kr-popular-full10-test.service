@@ -12,7 +12,9 @@ EnvironmentFile=/var/lib/gaemigtp-news/r2.env
 Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WorkingDirectory=/opt/gaemigtp-news/app
 ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.kr_popular_full10_test
-RuntimeMaxSec=9000
+RuntimeMaxSec=18000
+StateDirectory=gaemigtp-kr-popular-analysis
+StateDirectoryMode=0700
 Restart=no
 NoNewPrivileges=true
 PrivateTmp=true

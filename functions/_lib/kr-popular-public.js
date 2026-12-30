@@ -115,7 +115,7 @@ export async function readKrPopularIntraday(env, now = Date.now()) {
         'kr-popular-intraday-2026-12-22-13-7'
       ].includes(r?.id)) return [];
       const legacyId = /^kr-popular-intraday-\d{4}-\d{2}-\d{2}-(?:(?:09|11|13)-(?:[1-9]|10)|close-(?:[1-9]|1[0-9]|20))$/;
-      const featureId = /^kr-popular-intraday-\d{4}-\d{2}-\d{2}-(?:11|13|19|close)-(?:[1-9]|1[0-9]|20)$/;
+      const featureId = /^kr-popular-intraday-\d{4}-\d{2}-\d{2}-(?:10|11|12|13|14|16|18|19|20|close)-(?:[1-9]|1[0-9]|20)$/;
       const feature = r?.feature_only===true;
       if (!r || typeof r.id!=='string' || seen.has(r.id) ||
           (feature ? !featureId.test(r.id) || !Number.isFinite(r.change_pct) || Math.abs(r.change_pct)<10 : !legacyId.test(r.id))) return [];

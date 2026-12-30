@@ -1,6 +1,10 @@
 import unittest
 import io
 import json
+import tempfile
+import threading
+from contextlib import contextmanager
+from pathlib import Path
 from unittest.mock import patch
 from backend import kr_popular_full10_test as kr, us_popular_close as us
 from backend.kr_popular_full10_test import feature_article_lines, PROMPT, SUMMARY_PROMPT, publish_intraday
@@ -84,6 +88,149 @@ class FeatureLongTest(unittest.TestCase):
             self.assertEqual(item["sources"],row["selected_sources"])
         self.assertIsNone(project(dict(row,change_pct=5,selected_sources=[]),"2026-12-23",at))
         self.assertIsNone(project(dict(row,change_pct=4.999),"2026-12-23",at))
+
+    def test_kr_six_slots_and_existing_close(self):
+        at=lambda hour, minute=0:datetime(2026,12,30,hour,minute,tzinfo=kr.KST)
+        self.assertEqual(kr.INTRADAY_SLOTS,{10,12,14,16,18,20})
+        for hour in sorted(kr.INTRADAY_SLOTS):
+            slot=f"{hour:02d}"
+            self.assertEqual(kr.scheduled_slot(at(hour),slot),slot)
+            self.assertEqual(kr.scheduled_slot(at(hour,12),slot),slot)
+            self.assertIsNone(kr.scheduled_slot(at(hour,13),slot))
+        self.assertEqual(kr.scheduled_slot(at(15,30)),"close")
+        self.assertEqual(kr.scheduled_slot(at(15,42)),"close")
+        self.assertIsNone(kr.scheduled_slot(at(15,30),"16"))
+        for hour in (9,11,13,19):
+            self.assertIsNone(kr.scheduled_slot(at(hour)))
+        self.assertIsNone(kr.scheduled_slot(datetime(2027,1,2,12,tzinfo=kr.KST),"12"))
+
+    @staticmethod
+    def _kr_board(at,prefix="테스트",count=20):
+        return {"ok":True,"market":"kr","window":"1m","rank_as_of":at.isoformat(),
+                "items":[{"rank":i+1,"name":prefix+str(i+1),"change_pct":10 if i==0 else -10}
+                         for i in range(count)]}
+
+    def test_kr_capture_regular_after_hours_and_final_original(self):
+        at=lambda h,m=0,day=30:datetime(2026,12,day,h,m,tzinfo=kr.KST)
+        board=self._kr_board
+        snapshots={kr.RANK_KEY:board(at(15,29),"종가"),kr.AFTER_HOURS_RANK_KEY:board(at(16),"시간외")}
+        reads=[]
+        def read(key):
+            reads.append(key)
+            return snapshots.get(key)
+        _,pinned=kr.capture_rank(read,at(15,33),"close")
+        self.assertEqual(reads,[kr.RANK_KEY])
+        self.assertEqual(pinned[0],at(15,29))
+        self.assertEqual(pinned[1][0]["name"],"종가1")
+        reads.clear()
+        _,pinned=kr.capture_rank(read,at(16,1),"16")
+        self.assertEqual(reads,[kr.RANK_KEY,kr.AFTER_HOURS_RANK_KEY])
+        self.assertEqual(pinned[0],at(16))
+        self.assertEqual(pinned[1][0]["name"],"시간외1")
+        snapshots[kr.AFTER_HOURS_RANK_KEY]=board(at(18),"시간외",19)
+        with self.assertRaisesRegex(ValueError,"ranking_unavailable_or_stale"):
+            kr.capture_rank(read,at(18,1),"18")
+        snapshots[kr.AFTER_HOURS_RANK_KEY]=board(at(18),"시간외")
+        self.assertEqual(kr.capture_rank(read,at(18,1),"18")[1][0],at(18))
+        snapshots[kr.AFTER_HOURS_RANK_KEY]=board(at(20),"마지막")
+        self.assertEqual(kr.capture_rank(read,at(20,8),"20")[1][0],at(20))
+        snapshots[kr.AFTER_HOURS_RANK_KEY]=board(at(20,1),"장후오류")
+        with self.assertRaisesRegex(ValueError,"ranking_unavailable_or_stale"):
+            kr.capture_rank(read,at(20,8),"20")
+        snapshots[kr.AFTER_HOURS_RANK_KEY]=board(at(19,57),"오래된")
+        with self.assertRaisesRegex(ValueError,"ranking_unavailable_or_stale"):
+            kr.capture_rank(read,at(20,8),"20")
+        snapshots[kr.RANK_KEY]=board(at(10),"정규")
+        self.assertEqual(kr.capture_rank(read,at(10,1),"10")[1][0],at(10))
+        snapshots[kr.RANK_KEY]=board(at(10,day=29),"전일")
+        with self.assertRaisesRegex(ValueError,"ranking_unavailable_or_stale"):
+            kr.capture_rank(read,at(10,1),"10")
+
+    def test_kr_prior_reports_include_close_legacy_and_elapsed_slots(self):
+        day="2026-12-30"
+        called=day+"T15:31:00+09:00"
+        reports={}
+        for slot,name in (("10","오전"),("11","구슬롯"),("14","오후"),("close","종가"),("18","지연실행"),("20","미래")):
+            reports[kr.slot_key(day,slot)]={"slot":slot,"rows":[{"name":name,"called_at":called}]}
+        reports[kr.slot_key(day,"12")]={"slot":"12","rows":[{"name":"전일", "called_at":"2026-12-29T12:01:00+09:00"}]}
+        # A queued 16:00 worker acquired the lock after an 18:00 worker; don't re-call any already attempted ticker.
+        prior=kr.same_day_reports(reports.get,day,"16",datetime(2026,12,30,18,5,tzinfo=kr.KST))
+        self.assertEqual(kr.analyzed_names(prior,day),{"오전","구슬롯","오후","종가","지연실행"})
+
+    def test_kr_common_lock_serializes_two_service_instances(self):
+        with tempfile.TemporaryDirectory() as directory:
+            waiting,acquired=threading.Event(),threading.Event()
+            def second():
+                waiting.set()
+                with kr.analysis_lock(directory):
+                    acquired.set()
+            with kr.analysis_lock(directory):
+                worker=threading.Thread(target=second)
+                worker.start()
+                self.assertTrue(waiting.wait(2))
+                self.assertFalse(acquired.wait(.1))
+            worker.join(2)
+            self.assertTrue(acquired.is_set())
+        unit_dir=Path(__file__).resolve().parents[1]/"ops/systemd"
+        for file in ("gaemigtp-kr-popular-full10-test.service","gaemigtp-kr-popular-full10-test@.service"):
+            text=(unit_dir/file).read_text()
+            self.assertIn("StateDirectory=gaemigtp-kr-popular-analysis",text)
+            self.assertIn("StateDirectoryMode=0700",text)
+        self.assertIn("--slot %i",(unit_dir/"gaemigtp-kr-popular-full10-test@.service").read_text())
+
+    def test_kr_main_pins_before_wait_and_rechecks_report_after_lock(self):
+        from backend import us_news_shared
+        day="2026-12-30"
+        rank_at=datetime(2026,12,30,16,0,tzinfo=kr.KST)
+        acquired_at=datetime(2026,12,30,16,45,tzinfo=kr.KST)
+        captured=self._kr_board(rank_at,"시간외")
+        slot_key=kr.slot_key(day,"16")
+        events=[]
+        state={"locked":False,"repeat":False}
+        class Clock(datetime):
+            @classmethod
+            def now(cls,tz=None):
+                return acquired_at if state["locked"] else rank_at
+        def read(key):
+            events.append(("read",key,state["locked"]))
+            if key==kr.AFTER_HOURS_RANK_KEY:return captured
+            if key==kr.RANK_KEY:return self._kr_board(datetime(2026,12,30,15,30,tzinfo=kr.KST),"종가")
+            if key==slot_key and state["locked"] and state["repeat"]:return {"slot":"16","rows":[]}
+            if key==kr.slot_key(day,"close") and state["locked"]:
+                return {"slot":"close","rows":[{"name":"마감분석","called_at":day+"T16:10:00+09:00"}]}
+            return None
+        @contextmanager
+        def lock():
+            self.assertTrue(any(e[1]==kr.AFTER_HOURS_RANK_KEY and not e[2] for e in events if e[0]=="read"))
+            state["locked"]=True
+            try:yield
+            finally:state["locked"]=False
+        def run(data,now,collect,**kwargs):
+            events.append(("run",state["locked"]))
+            self.assertTrue(state["locked"])
+            self.assertEqual(now,rank_at)
+            self.assertEqual(kwargs["pinned"][0],rank_at)
+            self.assertEqual(kwargs["summary_slot"],"16")
+            self.assertIn("마감분석",kr.analyzed_names(kwargs["earlier"],day))
+            return {"rank_as_of":rank_at.isoformat(),"calls":0,"completed":True}
+        with patch.object(kr.dt,"datetime",Clock),patch.object(kr,"storage_environment"),patch.object(us_news_shared,"read_r2_json",read),patch.object(kr,"analysis_lock",lock),patch.object(kr,"run",run):
+            self.assertEqual(kr.main("16"),0)
+            self.assertEqual(len([e for e in events if e[0]=="run"]),1)
+            state["repeat"]=True
+            self.assertEqual(kr.main("16"),0)
+            self.assertEqual(len([e for e in events if e[0]=="run"]),1)
+
+    def test_new_kr_feature_slots_publish_only_qualified_articles(self):
+        row={"rank":1,"name":"테스트","direction":"상승","change_pct":10,"status":"raw_response",
+             "reply":{"headline_keyword":"수요 증가 기대에 상승","lines":["첫 문장.","둘째 문장.","셋째 문장."]},
+             "selected_sources":[{"url":"https://example.com/source"}]}
+        for hour in (10,12,14,16,18,20):
+            saved=[];slot=f"{hour:02d}";at=f"2026-12-30T{slot}:02:00+09:00"
+            report={"feature_only":True,"mode":"private_admin_popular_summary","slot":slot,"completed":True,
+                    "started_at":at,"updated_at":at,"rows":[row]}
+            self.assertEqual(publish_intraday(report,lambda _:None,lambda data,key:saved.append(data)),1)
+            self.assertEqual(saved[0]["items"][0]["id"],f"kr-popular-intraday-2026-12-30-{slot}-1")
+            self.assertEqual(publish_intraday(dict(report,rows=[dict(row,change_pct=9.999)]),lambda _:None,lambda *_:None),0)
 
     def test_us_projection_observed_direction(self):
         r={"ticker":"ANT","name":"앤트로픽","change_pct":-12,"status":"raw_response","called_at":"2026-12-24T06:02:00+09:00","reply":{"kind":"news","headline_keyword":"하락 원인","lines":["첫 문장.","둘째 문장.","셋째 문장."]},"selected_sources":[{"url":"https://example.com/source"}]}

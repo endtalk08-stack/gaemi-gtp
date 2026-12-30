@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from contextlib import contextmanager
 import hashlib
 import html
 import json
@@ -24,7 +25,10 @@ BASE_KEY = "private/broadcast-popular/kr-why-multi-source-all10-20261221.json"
 PREVIEW_KEY = "private/broadcast-popular/kr-why-alpaca-ten-sources-fallback-20261221.json"
 PILOT_DAYS = {"2026-12-22", "2026-12-23", "2026-12-24"}
 INTRADAY_START = "2026-12-22"
-INTRADAY_SLOTS = {11, 13, 19}
+INTRADAY_SLOTS = {10, 12, 14, 16, 18, 20}
+LEGACY_INTRADAY_SLOTS = {"09", "11", "13", "19"}
+ALL_FEATURE_SLOTS = LEGACY_INTRADAY_SLOTS | {f"{hour:02d}" for hour in INTRADAY_SLOTS}
+ANALYSIS_STATE_DIRECTORY = "/var/lib/gaemigtp-kr-popular-analysis"
 AFTER_HOURS_RANK_KEY = "private/broadcast-popular/kr-after-hours.json"
 FEATURE_MOVE_PCT = 10.0
 CLOSE_RANK_LIMIT = 20
@@ -108,6 +112,96 @@ def rank10(data, now, *, limit=10, include_rate=False):
     if sorted(selected) != list(range(1, limit + 1)):
         raise ValueError(f"incomplete_top{limit}")
     return observed, [selected[n] for n in range(1, limit + 1)]
+
+
+def scheduled_slot(now, expected_slot=None):
+    now = now.astimezone(KST)
+    if now.date().isoformat() < INTRADAY_START or now.weekday() >= 5:
+        return None
+    slot = f"{now.hour:02d}" if now.hour in INTRADAY_SLOTS and now.minute <= 12 else None
+    if now.hour == 15 and 30 <= now.minute <= 42:
+        slot = "close"
+    if expected_slot is not None and expected_slot != slot:
+        return None
+    return slot
+
+
+def optional_report(read, key):
+    try:
+        return read(key)
+    except urllib.error.HTTPError as exc:
+        if exc.code != 404:
+            raise
+        return None
+
+
+def slot_key(day, slot):
+    return ("private/broadcast-popular/kr-popular-pilot-" + day + ".json"
+            if slot == "close" else summary_key(day, slot))
+
+
+def capture_rank(read, now, slot):
+    """Pin the latest eligible original 20-rank response, before contending for analysis."""
+    now = now.astimezone(KST)
+    mark = now
+    if slot == "close":
+        mark = now.replace(hour=15, minute=30, second=0, microsecond=0)
+    elif slot == "20":
+        # The rank collector accepts 20:00 through 20:00:59 and then stops.
+        # Use that final minute's original, even when the 20:00 trigger arrives late.
+        mark = now.replace(hour=20, minute=1, second=0, microsecond=0)
+    keys = (RANK_KEY, AFTER_HOURS_RANK_KEY) if slot in {"16", "18", "20"} else (RANK_KEY,)
+    candidates = []
+    for key in keys:
+        data = optional_report(read, key)
+        if not isinstance(data, dict) or data.get("window") != "1m":
+            continue
+        try:
+            pinned = rank10(data, mark, limit=CLOSE_RANK_LIMIT, include_rate=True)
+        except ValueError:
+            continue
+        observed = pinned[0]
+        minute = observed.hour * 60 + observed.minute
+        # Preserve the regular-session close object; after-hours is a distinct original feed.
+        if (key == RANK_KEY and not 8*60 <= minute <= 15*60+30
+                or key == AFTER_HOURS_RANK_KEY and not 15*60+31 <= minute <= 20*60
+                or slot == "20" and observed > now):
+            continue
+        candidates.append((observed, data, pinned))
+    if not candidates:
+        raise ValueError("ranking_unavailable_or_stale")
+    _, data, pinned = max(candidates, key=lambda item: item[0])
+    return data, pinned
+
+
+def same_day_reports(read, day, current_slot, now):
+    # A later instance may have acquired the shared lock first. Read all elapsed
+    # same-day slots, including old schedules during the rollout and the 15:30 job.
+    def minute(slot):
+        return 15*60+30 if slot == "close" else int(slot)*60
+    available = sorted(ALL_FEATURE_SLOTS | {"close"}, key=minute)
+    cutoff = now.astimezone(KST).hour*60+now.astimezone(KST).minute
+    prior = {"rows": []}
+    for slot in available:
+        if slot == current_slot or minute(slot) > cutoff:
+            continue
+        past = optional_report(read, slot_key(day, slot))
+        if isinstance(past, dict) and past.get("slot") == slot and isinstance(past.get("rows"), list):
+            prior["rows"].extend({**row, "slot": slot} for row in past["rows"] if isinstance(row, dict))
+    return prior
+
+
+@contextmanager
+def analysis_lock(state_directory=None):
+    """One analysis/publish stream across independent slot services and the close service."""
+    import fcntl
+    directory = Path(state_directory or os.environ.get("STATE_DIRECTORY", ANALYSIS_STATE_DIRECTORY))
+    with (directory / "analysis.lock").open("a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
 
 
 def collect_existing(name, now, fetch, normalise, merge):
@@ -299,7 +393,7 @@ def call_groq(stock, articles, *, keyword_only=False, summary_previous=None, fea
         "remaining_requests":int(remaining) if remaining.isdecimal() else None}
 
 
-def run(data, now, collect, groq=None, *, enrich=lambda rows: rows, save=lambda data: None, pinned=None, summary_slot=None, earlier=None, publish_row=None, feature_only=False):
+def run(data, now, collect, groq=None, *, enrich=lambda rows: rows, save=lambda data: None, pinned=None, summary_slot=None, earlier=None, publish_row=None, feature_only=False, session_deadline=None):
     if groq is None:
         groq = lambda stock, articles, **kwargs: call_groq(stock, articles, feature_only=feature_only, **kwargs)
     observed, ranked = pinned if pinned is not None else rank10(data, now, limit=CLOSE_RANK_LIMIT if feature_only else 10, include_rate=feature_only)
@@ -367,6 +461,11 @@ def run(data, now, collect, groq=None, *, enrich=lambda rows: rows, save=lambda 
                 row["status"] = "waiting_for_test_spacing"
                 checkpoint()
                 time.sleep(left)
+        if session_deadline is not None and dt.datetime.now(KST) >= session_deadline:
+            row["status"] = "not_called_after_session_end"
+            stopped = "session_expired"
+            checkpoint()
+            continue
         calls += 1
         previous = time.monotonic()
         row["status"] = "request_started_do_not_repeat"
@@ -460,7 +559,7 @@ def publish_intraday(report, read, save, *, only_rank=None):
     slot = report.get("slot")
     close = slot == "close" and report.get("mode") == "private_admin_popular_pilot"
     feature = report.get("feature_only") is True
-    intraday = slot in {"09","11","13","19"} and report.get("mode") == "private_admin_popular_summary"
+    intraday = slot in (ALL_FEATURE_SLOTS if feature else {"09","11","13","19"}) and report.get("mode") == "private_admin_popular_summary"
     if (only_rank is None and report.get('completed') is not True) or not (close or intraday):
         return 0
     started = stamp(report.get("started_at"))
@@ -523,7 +622,7 @@ def publish_intraday(report, read, save, *, only_rank=None):
     return len(items)
 
 
-def main():
+def main(expected_slot=None):
     app = Path("/opt/gaemigtp-news/app")
     sys.path.insert(0, str(app))
     from backend.services.news_feed import fetch_stock_news
@@ -532,73 +631,66 @@ def main():
     try:
         storage_environment()
         now = dt.datetime.now(KST)
-        day = now.date().isoformat()
-        slot = f"{now.hour:02d}" if (day >= INTRADAY_START and now.weekday() < 5
-                                      and now.hour in INTRADAY_SLOTS and now.minute <= 12) else None
-        close = day >= INTRADAY_START and now.weekday() < 5 and now.hour == 15 and 30 <= now.minute <= 42
-        if not (slot or close):
+        slot = scheduled_slot(now, expected_slot)
+        if not slot:
             print("KR_POPULAR_PILOT=outside_trial_window", flush=True)
             return 0
-        key = summary_key(day,slot) if slot else "private/broadcast-popular/kr-popular-pilot-" + day + ".json"
-        try:
-            previous = read_r2_json(key)
-        except urllib.error.HTTPError as exc:
-            if exc.code != 404:
-                raise
-            previous = None
-        if previous is not None:
+        close = slot == "close"
+        day = now.date().isoformat()
+        key = slot_key(day, slot)
+        if optional_report(read_r2_json, key) is not None:
             print("KR_POPULAR_PILOT=already_started", flush=True)
             return 0
-        data = read_r2_json(AFTER_HOURS_RANK_KEY if slot == "19" else RANK_KEY)
-        earlier = {"rows":[]}
-        # Read previous same-day reports, including attempted/skipped AI calls.
-        # At 19:00, include the 15:30 report rather than overwriting its preserved snapshot.
-        cutoff = 15 if close else int(slot)
-        for before in ("09","11","13","close"):
-            if (15 if before == "close" else int(before)) >= cutoff:
-                continue
-            prior_key = ("private/broadcast-popular/kr-popular-pilot-" + day + ".json" if before == "close"
-                         else summary_key(day,before))
-            try:
-                past = read_r2_json(prior_key)
-            except urllib.error.HTTPError as exc:
-                if exc.code != 404:
-                    raise
-                past = None
-            if isinstance(past,dict) and past.get("slot")==before:
-                earlier["rows"].extend({**row,"slot":before} for row in past.get("rows",[]))
-        mark = now.replace(hour=15,minute=30,second=0,microsecond=0) if close else now
-        pinned = rank10(data,mark,limit=CLOSE_RANK_LIMIT,include_rate=True)
-        def collect(stock, mark):
-            return collect_existing(stock["name"], mark, fetch_stock_news, news_item, merge_news)
-        def enrich(papers):
-            # The market-close worker also uses this bounded source reader. Do
-            # not resolve more than six articles or any links in article text.
-            news = [paper for paper in papers if paper["kind"] == "보도"]
-            try:
-                details = read_selected_article_details(news, limit=len(news), with_sources=True, skip_links=True) if news else []
-                for paper, detail in zip(news, details):
-                    excerpt = clean(detail.get("text")) if isinstance(detail, dict) else ""
-                    if len(excerpt) >= 300:
-                        paper["body"] = excerpt[:1200]
-                        paper["body_enriched"] = True
-            except Exception:
-                pass
-            return papers
-        published = 0
-        publication_errors = 0
-        def publish_row(report, rank):
-            nonlocal published, publication_errors
-            try:
-                published += publish_intraday(report,read_r2_json,private_upload,only_rank=rank)
-            except Exception:
-                if not close:
-                    raise
-                publication_errors += 1
-                print("KR_POPULAR_CLOSE_PUBLISH_ERROR rank=" + str(rank), flush=True)
-        out = run(data, now, collect, enrich=enrich, save=lambda report: private_upload(report, key),
-                  pinned=pinned, summary_slot=slot, earlier=earlier, publish_row=publish_row, feature_only=True)
-        summary = {"stored":True,"rank_as_of":out["rank_as_of"],"calls":out["calls"],"completed":out["completed"],"published":published,"publication_errors":publication_errors,"slot":slot or "close"}
+        if slot == "20":
+            # Do not capture 19:59 before the final 20:00 poll has had time to finish.
+            final_wait = (now.replace(hour=20, minute=1, second=30, microsecond=0) - now).total_seconds()
+            if final_wait > 0:
+                time.sleep(final_wait)
+                now = dt.datetime.now(KST)
+        # Capture independently even if the previous job is still analyzing.
+        data, pinned = capture_rank(read_r2_json, now, slot)
+        print("KR_POPULAR_PINNED=" + json.dumps({"slot":slot,"rank_as_of":pinned[0].isoformat()}), flush=True)
+        with analysis_lock():
+            acquired = dt.datetime.now(KST)
+            if acquired.date().isoformat() != day:
+                print("KR_POPULAR_PILOT=previous_session_pending", flush=True)
+                return 0
+            # An instance may have been launched twice while waiting for the lock.
+            if optional_report(read_r2_json, key) is not None:
+                print("KR_POPULAR_PILOT=already_started", flush=True)
+                return 0
+            earlier = same_day_reports(read_r2_json, day, slot, acquired)
+            def collect(stock, mark):
+                return collect_existing(stock["name"], mark, fetch_stock_news, news_item, merge_news)
+            def enrich(papers):
+                # The market-close worker also uses this bounded source reader. Do
+                # not resolve more than six articles or any links in article text.
+                news = [paper for paper in papers if paper["kind"] == "보도"]
+                try:
+                    details = read_selected_article_details(news, limit=len(news), with_sources=True, skip_links=True) if news else []
+                    for paper, detail in zip(news, details):
+                        excerpt = clean(detail.get("text")) if isinstance(detail, dict) else ""
+                        if len(excerpt) >= 300:
+                            paper["body"] = excerpt[:1200]
+                            paper["body_enriched"] = True
+                except Exception:
+                    pass
+                return papers
+            published = 0
+            publication_errors = 0
+            def publish_row(report, rank):
+                nonlocal published, publication_errors
+                try:
+                    published += publish_intraday(report,read_r2_json,private_upload,only_rank=rank)
+                except Exception:
+                    if not close:
+                        raise
+                    publication_errors += 1
+                    print("KR_POPULAR_CLOSE_PUBLISH_ERROR rank=" + str(rank), flush=True)
+            out = run(data, now, collect, enrich=enrich, save=lambda report: private_upload(report, key),
+                      pinned=pinned, summary_slot=None if close else slot, earlier=earlier, publish_row=publish_row, feature_only=True,
+                      session_deadline=now.replace(hour=23,minute=59,second=0,microsecond=0))
+            summary = {"stored":True,"rank_as_of":out["rank_as_of"],"calls":out["calls"],"completed":out["completed"],"published":published,"publication_errors":publication_errors,"slot":slot}
     except Exception as exc:
         summary = {"stored":False,"error":type(exc).__name__}
         if str(exc) in {"r2_env_unavailable","ranking_unavailable_or_stale","preview_write_failed"}:
@@ -660,6 +752,9 @@ if __name__ == "__main__":
     preferred_match_self_test()
     summary_self_test()
     if "--check-share-class" not in sys.argv:
-        raise SystemExit(main())
+        args = sys.argv[1:]
+        if args and (len(args) != 2 or args[0] != "--slot" or args[1] not in {f"{hour:02d}" for hour in INTRADAY_SLOTS}):
+            raise SystemExit("invalid_analysis_slot")
+        raise SystemExit(main(args[1] if args else None))
 
 
