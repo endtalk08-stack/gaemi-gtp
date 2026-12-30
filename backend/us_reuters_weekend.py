@@ -7,13 +7,17 @@ from pathlib import Path
 from backend import us_alpaca_private as p
 from backend.tv_news_collect import api_key
 from backend.us_alpaca_public_export import taxonomy_metadata, cached_profiles, shared_profiles
-from backend.us_stock_news_scope import canonical_news_symbol
+from backend.us_stock_news_scope import canonical_news_symbol, US_NEWS_NAMES
 
 DB = p.ROOT / "reuters.sqlite3"
 QUOTA_DB = p.ROOT / "reuters-20b-quota.sqlite3"
 MODEL = "openai/gpt-oss-20b"
 QUOTA_REQUESTS = 80
 QUOTA_TOKENS = 160000
+TOP30_COUNT = 30
+# Do not republish the previously hidden Reuters articles on resumption.
+RESUME_AFTER = dt.datetime(2026,12,30,13,29,57,tzinfo=dt.timezone.utc).timestamp()
+_TOP30_CACHE = {"day":None,"scope":{}}
 KEY = "news/stocks/us/REUTERSWEEKEND.json"
 MARKET = {"지수","가상자산","지표","금리","정책","국제","원자재"}
 STOCK = {"일정","투자의견","실적","수급","계약","제품","재무","인수합병","경영","법률"}
@@ -60,6 +64,127 @@ def symbols(row):
         if re.fullmatch(r"[A-Z][A-Z0-9.-]{0,11}|[0-9]{6}",s) and s not in out:out.append(s)
     return out[:20]
 
+# Exchange-qualified top-cap ranking is obtained once per Korea calendar day.
+# A failed/incomplete ranking never falls back to an unrestricted stock feed.
+_NAME_ALIASES={
+    "AAPL":["애플","Apple"],"GOOGL":["구글","알파벳","Google","Alphabet"],
+    "MSFT":["마이크로소프트","Microsoft"],"NVDA":["엔비디아","NVIDIA"],
+    "AMZN":["아마존","Amazon"],"SPCX":["스페이스X","스페이스엑스","SpaceX"],
+    "ANT":["앤트로픽","Anthropic"],"AVGO":["브로드컴","Broadcom"],
+    "META":["메타 플랫폼스","메타","Meta Platforms"],"TSLA":["테슬라","Tesla"],
+    "LLY":["일라이 릴리","일라이릴리","Eli Lilly"],"BRK.A":["버크셔 해서웨이","Berkshire Hathaway"],
+    "WMT":["월마트","Walmart"],"V":["비자카드","비자 결제","Visa Inc"],
+    "JPM":["JP모건","제이피모건","JP Morgan","JPMorgan"],"MU":["마이크론","Micron"],
+    "AMD":["AMD","어드밴스드 마이크로 디바이시스"],"XOM":["엑손모빌","엑손 모빌","엑슨모빌","엑슨 모빌","ExxonMobil"],
+    "JNJ":["존슨앤존슨","존슨 앤 존슨","Johnson & Johnson"],"MA":["마스터카드","Mastercard"],
+    "CSCO":["시스코","Cisco"],"ABBV":["애브비","AbbVie"],"PLTR":["팔란티어","Palantir"],
+    "COST":["코스트코","Costco"],"CVX":["셰브론","Chevron"],"PANW":["팔로알토","팔로 알토","Palo Alto Networks"],
+    "KO":["코카콜라","Coca-Cola"],"PG":["프록터앤드갬블","프록터 앤 갬블","P&G","Procter & Gamble"],
+    "GE":["GE 에어로스페이스","GE Aerospace"],"ORCL":["오라클","Oracle"],
+}
+
+def rank_get():
+    query=urllib.parse.urlencode({"tab":"large_cap","market_code":"america","count":TOP30_COUNT,"columnset":"overview","lang":"en"})
+    req=urllib.request.Request("https://api.tradingviewapi.com/api/leaderboard/stocks?"+query,
+        headers={"Authorization":"Bearer "+api_key(),"User-Agent":"gaemiGTP-news/1.0"})
+    with urllib.request.urlopen(req,timeout=25) as response:
+        return json.load(response).get("data") or {}
+
+
+def _company_key(raw):
+    sym=canonical_news_symbol(str(raw or "").split(":")[-1])
+    return "BRK.A" if sym in {"BRK.A","BRKB"} else sym
+
+
+def build_top30(data):
+    rows=data.get("data")
+    if not isinstance(rows,list) or len(rows)!=TOP30_COUNT:raise ValueError("top30_incomplete")
+    ranked={}
+    try:
+        registry=json.loads((Path(__file__).parent/"data"/"stock_sector_theme.json").read_text(encoding="utf-8"))
+        ko_names={_company_key(x["ticker"]):x.get("name_ko") for x in registry.get("stocks",[]) if x.get("market")!="KR"}
+    except (OSError,ValueError,KeyError,TypeError):
+        ko_names={}
+    last=float("inf")
+    for row in rows:
+        symbol=str(row.get("symbol") or "")
+        cap=row.get("marketcap")
+        if not re.fullmatch(r"(?:NYSE|NASDAQ|AMEX):[A-Z][A-Z0-9.\-]{0,14}",symbol) or row.get("type")!="stock" or type(cap) not in (int,float) or not 0<cap<=last:
+            raise ValueError("top30_invalid_rank")
+        key=_company_key(symbol)
+        if key in ranked:raise ValueError("top30_duplicate_company")
+        last=cap
+        description=p.clean(row.get("description"))
+        short=re.sub(r"\s+(?:Inc\.?|Corporation|Corp\.?|Incorporated|Company|PBC)(?:[,. ]|$).*$","",description,flags=re.I).strip(", ")
+        aliases=set(_NAME_ALIASES.get(key,[]))
+        if key!="V":
+            aliases.update(x for x in (description,short,US_NEWS_NAMES.get(key),ko_names.get(key)) if x and len(x)>=2)
+        if not aliases:raise ValueError("top30_missing_name")
+        ranked[key]={"symbol":symbol,"name":US_NEWS_NAMES.get(key) or ko_names.get(key) or description,"aliases":sorted(aliases),"marketcap":cap}
+    return ranked
+
+
+def top30_universe(now=None,fetcher=rank_get):
+    now=time.time() if now is None else now
+    day=dt.datetime.fromtimestamp(now,dt.timezone(dt.timedelta(hours=9))).date().isoformat()
+    if _TOP30_CACHE["day"]==day and _TOP30_CACHE["scope"]:
+        return _TOP30_CACHE["scope"]
+    scope=build_top30(fetcher())
+    _TOP30_CACHE.update(day=day,scope=scope)
+    return scope
+
+
+def verified_stock_symbols(headline,candidates,scope):
+    """Restrict to rank AND explicit source-headline identity, never provider tags alone."""
+    title=p.clean(headline)
+    found=[]
+    for raw in candidates or []:
+        key=_company_key(raw)
+        company=scope.get(key)
+        if not company or key in found:continue
+        direct=False
+        for name in company["aliases"]:
+            if re.search(r"[가-힣]",name):
+                # Keep name boundaries: 애플리케이션 is not Apple, 메타버스
+                # is not Meta. Korean particles after a company name are allowed.
+                token=r"\s*".join(re.escape(part) for part in name.split())
+                boundary=r"(?=$|[\s.,:;·()\[\]\-]|(?:이|가|은|는|의|과|와|를|을|도|에|에서|만|측)(?=$|[\s.,:;·()]))"
+                if re.search(r"(?<![가-힣A-Za-z0-9])"+token+boundary,title,re.I):direct=True;break
+            elif re.search(r"(?<![A-Za-z0-9])"+re.escape(name)+r"(?![A-Za-z0-9])",title,re.I):
+                direct=True;break
+        # An exchange-qualified or $ticker is explicit; do not match ordinary
+        # letters such as V, MA, or GE in unrelated prose.
+        ticker=company["symbol"].split(":")[-1]
+        if key=="V" and re.match(r"^비자(?:,|는\s|가\s|의\s|\s*주가)",title):direct=True
+        if direct or re.search(r"(?:\$|\b(?:NYSE|NASDAQ|AMEX):)"+re.escape(ticker)+r"(?![A-Z0-9.])",title,re.I):
+            found.append(key)
+    return found
+
+
+def scoped_input(inp,scope):
+    r=dict(inp)
+    raw=inp.get("provider_tickers",inp.get("tickers",[]))
+    verified=verified_stock_symbols(inp.get("headline"),raw,scope)
+    r.update(provider_tickers=list(raw),tickers=verified,ticker=verified[0] if verified else "",
+             company_names={k:scope[k]["name"] for k in verified})
+    return r
+
+
+def scoped_category(inp,scope):
+    pair=classify_reuters(inp)
+    if pair and pair[0]=="종목" and not inp.get("tickers"):return None
+    return pair
+
+
+def reuters_queue_status(inp,scope):
+    pair=classify_reuters(inp)
+    if pair and pair[0]=="종목" and not scope:return "scope_pending"
+    if pair and pair[0]=="종목" and not inp.get("tickers"):return "outside_top30_or_unverified"
+    if not inp.get("body"):return "no_body"
+    if not pair:return "needs_classification"
+    return "queued"
+
+
 def same_event(title_a,tickers_a,title_b,tickers_b):
     """Conservative same-event wire update detection: overlapping ticker, two
     substantive title terms, and an identical price/figure (not only a date)."""
@@ -68,17 +193,28 @@ def same_event(title_a,tickers_a,title_b,tickers_b):
     figures=lambda s:set(re.findall(r"(?<!\d)\d{2,}(?:\.\d+)?(?!\d)",s.replace(",","")))
     return len(terms(title_a)&terms(title_b))>=2 and bool(figures(title_a)&figures(title_b))
 
-def queue(db, row, now, stats, getter=tv):
+def queue(db, row, now, stats, getter=tv, *, scope=None):
+    scope=scope or {}
     ident=str(row.get("id") or "")
     title=p.clean(row.get("title"))
     created=row.get("published")
     if not ident or not title or type(created) not in (int,float) or not now-p.DAY<=created<=now+300:return
-    prior=db.execute("SELECT id,status FROM news WHERE id=? OR fingerprint=?",(ident,p.digest(p.norm(title)))).fetchone()
+    prior=db.execute("SELECT id,status,input FROM news WHERE id=? OR fingerprint=?",(ident,p.digest(p.norm(title)))).fetchone()
     if prior:
         if prior[0]==ident and prior[1]=="scope_pending":
-            db.execute("UPDATE news SET status='queued' WHERE id=?",(ident,));db.commit()
+            inp=scoped_input(json.loads(prior[2] or "{}"),scope)
+            status=reuters_queue_status(inp,scope)
+            db.execute("UPDATE news SET status=?,input=?,ticker=? WHERE id=?",(status,json.dumps(inp,ensure_ascii=False),inp["ticker"],ident));db.commit()
         return
-    syms=symbols(row)
+    raw_syms=symbols(row)
+    syms=verified_stock_symbols(title,raw_syms,scope)
+    headline_pair=classify_reuters({"headline":title})
+    if headline_pair and headline_pair[0]=="종목" and not scope:
+        stats["stock_scope_unavailable"]+=1;return
+    if headline_pair and headline_pair[0]=="종목" and not syms:
+        db.execute("INSERT OR IGNORE INTO news(id,fingerprint,source_url,created,ticker,title,status,input,recorded) VALUES(?,?,?,?,?,?,?,?,?)",
+                   (ident,p.digest(p.norm(title)),"",created,"",title,"outside_top30_or_unverified","{}",now))
+        db.commit();stats["outside_top30_or_unverified"]+=1;return
     # Skip older duplicate briefs only if the newer article already has a real body.
     for old_title,raw in db.execute("SELECT title,input FROM news WHERE created>=? AND status IN ('queued','submitted','private_ready')",(created,)):
         prev=json.loads(raw)
@@ -88,23 +224,49 @@ def queue(db, row, now, stats, getter=tv):
     detail=getter("/"+urllib.parse.quote(ident,safe=""))
     if detail.get("id")!=ident:raise ValueError("detail_id")
     body=clean_body(detail.get("astDescription"))
-    status="queued" if body else "no_body"
     # Never send the title or shortDescription as a replacement for missing actual body.
-    syms=symbols(row)
-    inp={"id":1,"headline":title,"body":body,"tickers":syms,"ticker":syms[0] if syms else "","company_names":{s:p.ranking().get(s,s) for s in syms}}
+    inp=scoped_input({"id":1,"headline":title,"body":body,"provider_tickers":raw_syms},scope)
+    status=reuters_queue_status(inp,scope)
+    if status=="outside_top30_or_unverified":
+        inp={"headline":title,"ticker":"","tickers":[]}
     link="https://kr.tradingview.com"+row["storyPath"] if str(row.get("storyPath","")).startswith("/news/") else ""
     db.execute("INSERT OR IGNORE INTO news(id,fingerprint,source_url,created,ticker,title,status,input,recorded) VALUES(?,?,?,?,?,?,?,?,?)",(ident,p.digest(p.norm(title)),link,created,inp["ticker"],title,status,json.dumps(inp,ensure_ascii=False),now))
     db.commit()
     stats[status]+=1
 
-def collect(db,now,stats,getter=tv):
-    # One Korean US-market provider list each five minutes, not per ticker/category.
-    rows=getter("",{"provider":"reuters","lang":"ko","market_country":"US","paginate":"true","limit":200}).get("items")
+def collect(db,now,stats,getter=tv,scope_loader=top30_universe):
+    params={"provider":"reuters","lang":"ko","market_country":"US","paginate":"true","limit":200}
+    try:
+        scope=scope_loader(now)
+        if len(scope)!=TOP30_COUNT:raise ValueError("top30_incomplete")
+        stats["top30_ranked"]=len(scope)
+    except Exception as e:
+        scope={};stats["top30_unavailable_"+type(e).__name__]+=1
+    # Broad list preserves macro/sector/theme news. A second explicit
+    # symbol-filtered list supplies stock news only for the top-30 universe.
+    rows=getter("",params).get("items")
     if not isinstance(rows,list):raise ValueError("bad_news_list")
-    for row in sorted((r for r in rows if isinstance(r,dict) and (r.get("provider") or {}).get("id")=="reuters"),key=lambda r:r.get("published") or 0,reverse=True):
-        try:queue(db,row,now,stats,getter)
+    if scope:
+        try:
+            selected=getter("",{**params,"symbol":",".join(x["symbol"] for x in scope.values())}).get("items")
+            if not isinstance(selected,list):raise ValueError("bad_top30_news_list")
+            rows+=selected
+            stats["top30_list_count"]=len(selected)
+        except Exception as e:stats["top30_list_error_"+type(e).__name__]+=1
+    unique={}
+    for row in rows:
+        if isinstance(row,dict) and (row.get("provider") or {}).get("id")=="reuters" and row.get("id"):
+            ident=row["id"]
+            if ident not in unique:unique[ident]=row
+            else:
+                previous=unique[ident]
+                merged={x.get("symbol"):x for x in [*(previous.get("relatedSymbols") or []),*(row.get("relatedSymbols") or [])] if isinstance(x,dict) and x.get("symbol")}
+                unique[ident]={**previous,"relatedSymbols":list(merged.values())}
+    for row in sorted(unique.values(),key=lambda r:r.get("published") or 0,reverse=True):
+        try:queue(db,row,now,stats,getter,scope=scope)
         except Exception as e:stats["detail_error_"+type(e).__name__]+=1
     p.log("REUTERS_COLLECT",dict(stats))
+    return scope
 
 def reserve(db,amount,now):
     # Separate 20B ledger; leave headroom for existing BTC/Fed 20B jobs.
@@ -121,13 +283,13 @@ def reserve(db,amount,now):
 # Narrow, ordered event rules; unresolved items remain saved for review.
 _REUTERS_CATEGORY_RULES = [
     ("종목","투자의견",r"투자\s*의견|목표\s*(?:주가|가)|증권사\s*등급|애널리스트.{0,24}(?:등급|목표가)"),
-    ("종목","재무",r"회계\s*(?:오류|부정|조작)|재무\s*제표\s*(?:수정|재작성)|감사\s*의견"),
+    ("종목","재무",r"회계\s*(?:오류|부정|조작)|재무\s*제표\s*(?:수정|재작성)|감사\s*의견|(?:최대\s*)?(?:\d[\d,.억조만\s]*달러\s*)?차입|채권\s*발행"),
     ("종목","수급",r"지수\s*(?:신규\s*)?편입|지수\s*편출|S\s*&\s*P\s*(?:MidCap|미드캡)\s*400\s*편입|(?:주식|지분|수백만\s*주|\d[\d,만천백억.\s]*주).{0,18}(?:매입|매수|매도)|자사주\s*(?:매입|소각)|주식\s*(?:분할|병합)"),
-    ("종목","제품",r"제품\s*리콜|차량.{0,32}리콜|카메라.{0,32}리콜|리콜.{0,32}(?:차량|제품)|신제품\s*(?:출시|공개)|(?:생산|출시)\s*착수"),
+    ("종목","제품",r"제품\s*리콜|차량.{0,32}리콜|카메라.{0,32}리콜|리콜.{0,32}(?:차량|제품)|신제품\s*(?:출시|공개)|(?:생산|출시)\s*착수|위성망\s*구축.{0,25}승인\s*추진"),
     ("종목","법률",r"(?:판사|법원).{0,35}(?:SEC|증권거래위원회|합의|소송|판결)|(?:차량|도어\s*핸들).{0,24}조사|조사.{0,24}(?:차량|도어\s*핸들)|반독점\s*(?:소송|조사)|기업\s*소송"),
-    ("종목","실적",r"(?:분기|연간)\s*(?:실적|매출|순이익|영업이익).{0,25}(?:발표|예상|증가|감소|상회|하회)|실적\s*(?:발표|전망)|가이던스\s*(?:상향|하향)"),
+    ("종목","실적",r"(?:분기|연간)\s*(?:실적|매출|순이익|영업이익).{0,25}(?:발표|예상|증가|감소|상회|하회)|실적\s*(?:발표|전망)|가이던스\s*(?:상향|하향)|인도량.{0,25}(?:부진|증가|감소|전망)"),
     ("종목","인수합병",r"(?:기업|회사|사업부|경쟁사).{0,25}(?:인수\s*합병|인수\s*제안)|합병\s*(?:합의|계약|완료|발표)|경영권.{0,55}제안\s*거부|제안\s*거부.{0,55}경영권"),
-    ("종목","경영",r"최고경영자\s*(?:사임|교체|선임)|CEO\s*(?:사임|교체|선임)|감원\s*(?:계획|발표)|(?:테스트\s*환경|서비스).{0,30}침해.{0,40}(?:코드|정보|자료)(?:를|을)?\s*탈취"),
+    ("종목","경영",r"최고경영자\s*(?:사임|교체|선임)|CEO\s*(?:사임|교체|선임)|감원\s*(?:계획|발표)|(?:테스트\s*환경|서비스).{0,30}침해.{0,40}(?:코드|정보|자료)(?:를|을)?\s*탈취|시장\s*장악력.{0,12}(?:약화|강화)|시장\s*점유율.{0,12}(?:증가|감소)"),
     ("종목","계약",r"공급\s*계약|수주\s*(?:성공|발표|계약)|납품\s*계약|석유\s*계약.{0,25}지분\s*과반\s*확보"),
     ("시장","지수",r"(?:월가|뉴욕\s*증시|미국\s*증시|美\s*증시|(?:전\s*)?세계\s*증시|미국\s*(?:주식|주가지수|주가\s*지수)\s*선물|미국\s*주요\s*주가\s*지수|나스닥|S\s*&\s*P\s*500|다우(?:존스)?|코스피|코스닥).{0,34}(?:상승|하락|마감|약세|강세|급등|급락|혼조|반등|압박|먹구름)|(?:상승|하락|마감|급등|급락).{0,16}(?:뉴욕\s*증시|월가)|달러\s*인덱스"),
     ("시장","가상자산",r"(?:비트코인|이더리움|암호화폐|가상자산).{0,30}(?:가격|고점|하락|상승|반등|약세|강세|급락|급등)"),
@@ -203,14 +365,18 @@ def classify_generated(x, inp):
     if not pair:return "needs_classification"
     return "private_ready"
 
-def process(db,quota,groq,stats):
+def process(db,quota,groq,stats,*,scope=None):
+    scope=scope or {}
     now=time.time()
     row=db.execute("SELECT id,input FROM news WHERE status='queued' AND created>=? ORDER BY created ASC LIMIT 1",(now-p.DAY,)).fetchone()
     if not row:return
-    ident,raw=row;inp=json.loads(raw)
-    if not inp.get("body"):status="no_body";db.execute("UPDATE news SET status=? WHERE id=?",(status,ident));db.commit();return
+    ident,raw=row;inp=scoped_input(json.loads(raw),scope)
+    status=reuters_queue_status(inp,scope)
+    if status!="queued":
+        db.execute("UPDATE news SET status=? WHERE id=?",(status,ident));db.commit();return
+    db.execute("UPDATE news SET input=?,ticker=? WHERE id=?",(json.dumps(inp,ensure_ascii=False),inp["ticker"],ident));db.commit()
     taxonomy,instruction=p.taxonomy_prompt()
-    payload={"model":MODEL,"messages":[{"role":"system","content":PROMPT+instruction},{"role":"user","content":json.dumps([inp],ensure_ascii=False)}],"max_completion_tokens":p.MAX_OUTPUT,"temperature":0.2,"reasoning_effort":"low","response_format":{"type":"json_object"},"stream":False}
+    payload={"model":MODEL,"messages":[{"role":"system","content":PROMPT+instruction},{"role":"user","content":json.dumps([{k:v for k,v in inp.items() if k!="provider_tickers"}],ensure_ascii=False)}],"max_completion_tokens":p.MAX_OUTPUT,"temperature":0.2,"reasoning_effort":"low","response_format":{"type":"json_object"},"stream":False}
     raw=json.dumps(payload,ensure_ascii=False).encode()
     # Byte-based conservative reservation; reported actual replaces this after response.
     amount=len(raw)+p.MAX_OUTPUT+256
@@ -318,11 +484,15 @@ def reuters_taxonomy(result, taxonomy):
     return tags
 
 
-def feed(db,now):
+def feed(db,now,*,scope=None):
+    scope=scope or {}
     taxonomy,_=p.taxonomy_prompt()
     items=[]
-    for ident,created,inp,out,analyzed,url in db.execute("SELECT id,created,input,result,analyzed_at,source_url FROM news WHERE status='private_ready' AND analyzed_at>=? ORDER BY analyzed_at DESC LIMIT 200",(now-p.DAY,)):
-        r,x=json.loads(inp),json.loads(out)
+    for ident,created,inp,out,analyzed,url in db.execute("SELECT id,created,input,result,analyzed_at,source_url FROM news WHERE status='private_ready' AND analyzed_at>=? ORDER BY analyzed_at DESC LIMIT 200",(max(now-p.DAY,RESUME_AFTER),)):
+        r,x=scoped_input(json.loads(inp),scope),json.loads(out)
+        pair=scoped_category(r,scope)
+        if not pair:continue
+        x["main_category"],x["category"]=pair
         if not valid(x):continue
         body="\n\n".join(p.clean(s) for s in x["lines"])
         iso=lambda t:dt.datetime.fromtimestamp(t,dt.timezone.utc).isoformat()
@@ -364,7 +534,7 @@ def main():
         # Previous whole-provider pilot queued entries require current US-list verification.
         db.execute("UPDATE news SET status='scope_pending' WHERE status='queued'");db.commit()
         seed_approved(db)
-        next_poll=0;signature=None;stop=False;poll_ok=None;poll_error='';last_poll=0;last_stats={};next_health=0
+        next_poll=0;signature=None;stop=False;poll_ok=None;poll_error='';last_poll=0;last_stats={};next_health=0;scope={}
         def halt(*_):
             nonlocal stop
             stop=True
@@ -375,20 +545,20 @@ def main():
             if now>=next_poll:
                 next_poll=now+300
                 try:
-                    stats=Counter();collect(db,now,stats);poll_ok=True;poll_error="";last_stats=dict(stats)
+                    stats=Counter();scope=collect(db,now,stats);poll_ok=True;poll_error="";last_stats=dict(stats)
                 except Exception as e:
                     poll_ok=False;poll_error=type(e).__name__;p.log("REUTERS_COLLECT_ERROR",poll_error)
                 last_poll=time.time()
             try:
-                process(db,quota,groq,Counter())
-                result=feed(db,time.time())
+                process(db,quota,groq,Counter(),scope=scope)
+                result=feed(db,time.time(),scope=scope)
                 sig=p.digest(json.dumps(result["items"],ensure_ascii=False,sort_keys=True))
                 if sig!=signature:
                     upload_json(result,KEY);signature=sig;p.log("REUTERS_EXPORT",{"count":len(result["items"])})
                 if now>=next_health:
                     next_health=now+300
                     count,charged=quota.execute(f"SELECT count(*),coalesce(sum({p.CHARGED_TOKENS}),0) FROM usage WHERE at>?",(now-p.DAY,)).fetchone()
-                    health={"ok":True,"provider":"Reuters","model":MODEL,"quota_requests":QUOTA_REQUESTS,"quota_tokens":QUOTA_TOKENS,"generated_at":dt.datetime.now(dt.timezone.utc).isoformat(),"last_poll":dt.datetime.fromtimestamp(last_poll,dt.timezone.utc).isoformat(),"poll_ok":poll_ok,"poll_error":poll_error,"poll_stats":last_stats,"statuses":dict(db.execute("SELECT status,count(*) FROM news GROUP BY status")),"calls_24h":count,"charged_24h":charged,"public_count":len(result["items"]),"max_body_chars":max((len(i["body"]) for i in result["items"]),default=0)}
+                    health={"ok":True,"provider":"Reuters","model":MODEL,"quota_requests":QUOTA_REQUESTS,"quota_tokens":QUOTA_TOKENS,"generated_at":dt.datetime.now(dt.timezone.utc).isoformat(),"last_poll":dt.datetime.fromtimestamp(last_poll,dt.timezone.utc).isoformat(),"poll_ok":poll_ok,"poll_error":poll_error,"poll_stats":last_stats,"top30_symbols":[v["symbol"] for v in scope.values()],"top30_scope_date":_TOP30_CACHE["day"],"statuses":dict(db.execute("SELECT status,count(*) FROM news GROUP BY status")),"calls_24h":count,"charged_24h":charged,"public_count":len(result["items"]),"max_body_chars":max((len(i["body"]) for i in result["items"]),default=0)}
                     p.log("REUTERS_HEARTBEAT",health)
                     upload_json(health,"news/stocks/us/REUTERSHEALTH.json")
                     db.execute("DELETE FROM news WHERE recorded<? AND (analyzed_at IS NULL OR analyzed_at<?)",(now-7*p.DAY,now-p.DAY));db.commit()
