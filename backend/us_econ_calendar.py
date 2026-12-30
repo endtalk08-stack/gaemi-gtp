@@ -1196,14 +1196,33 @@ def _copula_end(text):
     return text + ("이다" if _final_consonant(text) else "다")
 
 
+def _is_minutes_schedule(item):
+    return item.get("kind") == "fed_event" and item.get("event_type") == "fomc_minutes"
+
+
+def _schedule_news_items(state):
+    """Preserve existing economic/earnings reminders, and add the official minutes only."""
+    minutes = [item for item in state.get("fed_events") or [] if _is_minutes_schedule(item)]
+    minute_times = {_parse_datetime(item.get("time")) for item in minutes}
+    economic = []
+    for item in pair_economic_items(state.get("items") or []):
+        name = str(item.get("title") or "")
+        duplicate = (_parse_datetime(item.get("time")) in minute_times and
+                     (name in {"FOMC 의사록", "FOMC 회의록", "연준 의사록", "연준 회의록"} or
+                      re.fullmatch(r"FOMC\s+Minutes", str(item.get("en") or name), re.I)))
+        if not duplicate:
+            economic.append(item)
+    return economic + (state.get("earnings") or []) + minutes
+
+
 def upcoming_news(state, now):
-    """일정 news for every scheduled 경제지표 release or 실적 발표 from 07:10 KST to 07:10 the next day."""
+    """일정 news from 07:10 KST to 07:10 the next day, including FOMC minutes."""
     import hashlib
     reminded = state.get("reminded") if isinstance(state.get("reminded"), list) else []
     done = set(reminded)
     out = []
     window_start, window_end = _schedule_news_window(now)
-    for item in pair_economic_items(state.get("items") or []) + (state.get("earnings") or []):
+    for item in _schedule_news_items(state):
         key = item.get("id")
         periods=item.get("periods")
         remind_key=("pair:"+":".join(item["event_ids"])) if periods else key
@@ -1219,7 +1238,17 @@ def upcoming_news(state, now):
         day = _schedule_day_word(release, now)
         local = when.astimezone(KST)
         clock = "%d시" % local.hour + (" %d분" % local.minute if local.minute else "")
-        if item.get("kind") == "earnings":
+        if _is_minutes_schedule(item):
+            # If a TradingView reminder already appeared before the official Fed refresh,
+            # keep that existing article rather than issue the same reminder twice.
+            if any(row.get("category") == "일정" and
+                   _parse_datetime(row.get("event_time")) == when and
+                   re.search(r"(?:FOMC|연준)\s*(?:의사록|회의록)", str(row.get("title") or "") + " " + str(row.get("keyword") or ""), re.I)
+                   for row in state.get("news") or [] if isinstance(row, dict)):
+                continue
+            body = "미국 연방준비제도는 %s %s(한국시간)에 FOMC 의사록을 공개할 예정이다." % (day, clock)
+            tickers, issues, markets, keyword = [], [], [], "FOMC 의사록 발표 예정"
+        elif item.get("kind") == "earnings":
             if item.get("eps_actual") is not None:
                 continue
             name = item["title"]
@@ -1277,7 +1306,7 @@ def upcoming_news(state, now):
                     "published_at": now.isoformat(), "event_time": item["time"], "event_id": key,
                     "received_at": now.isoformat(), "updated_at": now.isoformat(),
                     "tickers": tickers, "issues": issues, "markets": markets, "keyword": keyword,
-                    **({"indicator_intro":indicator_intro(item.get("en"))} if item.get("kind")!="earnings" else {}),
+                    **({"indicator_intro":indicator_intro(item.get("en"))} if item.get("kind")!="earnings" and not _is_minutes_schedule(item) else {}),
                     **({"article_format":"indicator_schedule_pair","event_ids":item["event_ids"],
                         "member_article_ids":[hashlib.sha1(("soon:"+p["id"]+":"+p["time"]).encode()).hexdigest()[:16] for p in periods]} if periods else {})})
     state["reminded"] = reminded[-500:]
@@ -1303,6 +1332,9 @@ def _schedule_news_deadline(item, event_time):
         return window_[1]
     when = _parse_datetime(item.get("time")) if item else None
     when = when or _parse_datetime(event_time)
+    # Minutes are a document release, with no actual/forecast value to await.
+    if item and _is_minutes_schedule(item):
+        return when
     return when + SCHEDULE_NEWS_KEEP_AFTER if when else None
 
 
@@ -1329,7 +1361,7 @@ def prune_schedule_news(state, now, upload):
     if not isinstance(state.get("news"), list):
         return 0
     schedule = {}
-    for item in pair_economic_items(state.get("items") or []) + (state.get("earnings") or []):
+    for item in _schedule_news_items(state):
         if not isinstance(item, dict) or not item.get("id"):
             continue
         schedule.setdefault("event:" + str(item["id"]), item)
