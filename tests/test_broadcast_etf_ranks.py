@@ -3,6 +3,12 @@ from datetime import datetime,timezone
 from backend.providers import broadcast_etf_ranks as r
 
 class EtfRanksTests(unittest.TestCase):
+    def test_domestic_rank_cache_is_one_minute(self):
+        from unittest.mock import patch
+        with patch.object(r,"cached",return_value={}) as cached:
+            r.kr_snapshot()
+            cached.assert_called_once_with("kr",r.KR_SOURCE,len(r.KR_ETFS),r.kr_phase,r.build_kr,ttl=60)
+
     def test_kr_rank_single_batch_six_members(self):
         calls=[]
         def request(path,tr,params,auth):
