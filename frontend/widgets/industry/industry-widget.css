@@ -1292,3 +1292,12 @@
 @media(prefers-reduced-motion:reduce){
  .industry-sector-us-standard #marketIndustryMap :is(.industry-map-sector,.industry-map-stock,.industry-map-stock-cell-with-issue):is(.flash-up,.flash-down,.flash-flat){animation:none}
 }
+
+/* Standard US stock map: drift the name and return together, never the box or heading. */
+.industry-sector-us-standard #marketIndustryMap .us-standard-paired-float>:is(.industry-map-stock-name,.industry-map-stock-change) {
+  animation: us-board-center-pair-float 3.6s ease-in-out infinite;
+  animation-delay: var(--us-board-float-delay,0s);
+}
+@media(prefers-reduced-motion:reduce){
+  .industry-sector-us-standard #marketIndustryMap .us-standard-paired-float>:is(.industry-map-stock-name,.industry-map-stock-change){animation:none}
+}
