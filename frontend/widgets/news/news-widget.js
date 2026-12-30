@@ -47,7 +47,7 @@
   const OWN_MAIN = ['ETF'];   // ETF + 비트코인 news: 대분류 업종 (no 소분류)
   // FinancialJuice wire news is 대분류 속보 only, whatever label it carries (owner 2026-12-06).
   const isThemeClose = item => item?.article_format === 'us_theme_close';
-  const isSectorWhyUp = item => item?.source==='개미지티피' && item?.article_format==='us_sector_why_up' && item?.main_category==='업종' && item?.category===WHY_UP;
+  const isSectorWhyUp = item => item?.source==='개미지티피' && ['us_sector_why_up','kr_sector_why_up'].includes(item?.article_format) && item?.main_category==='업종' && item?.category===WHY_UP;
   const mainOf = item => isSectorWhyUp(item) ? '업종' : item?.ai?.reuters && ['시장','종목','업종','테마'].includes(item.main_category) ? item.main_category : isThemeClose(item) ? '테마' : item?.editorial_manual && ['속보','시장','업종','테마','종목'].includes(item.category)
     ? item.category : (item && item.source === 'FinancialJuice') ? '속보' : OWN_MAIN.includes(subOf(item)) ? '업종' : (subOf(item) === '시장' || SUBS['시장'].includes(subOf(item))) ? '시장' : '종목';
   // The 시장 / 업종 / 종목 tab that also lists a 외신 row ('' when it has no rule label).

@@ -54,7 +54,7 @@
     const stockTagged = row.source === '개미지티피' && (row.category === '실적' || row.category === '투자의견');
     const krPopular = ['kr_popular_published_summary', 'kr_popular_surge', 'us_popular_surge', 'us_popular_close', 'kr_ipo'].includes(row.article_format);
     const themeClose = row.article_format === 'us_theme_close';
-    const sectorWhyUp = row.article_format === 'us_sector_why_up';
+    const sectorWhyUp = ['us_sector_why_up','kr_sector_why_up'].includes(row.article_format);
     const taxonomy = sectorWhyUp || themeClose || row.source === 'FinancialJuice' || aiBody || stockTagged || krPopular;
     const body = aiBody ? String(row.body || summary).trim() : summary;
     // White House: title and body as they are; only the 관련 이슈 is one short fixed word.
@@ -73,7 +73,7 @@
       ...(typeof row.indicator_intro === 'string' && row.indicator_intro.trim() ? {indicator_intro:row.indicator_intro} : {}),
       ...(row.article_format === 'us_popular_close' ? {source_articles: row.source_articles || [], related_members: row.related_members || []} : {}),
       ...(themeClose || sectorWhyUp ? {source_articles: row.source_articles || []} : {}),
-      ...(sectorWhyUp ? {main_category:'업종',market:'us',session_date:row.session_date,sector_code:row.sector_code,sector_name:row.sector_name} : {}),
+      ...(sectorWhyUp ? {main_category:'업종',market:row.market,session_date:row.session_date,sector_code:row.sector_code,sector_name:row.sector_name} : {}),
       ...(krPopular ? {stock_name: String(row.stock_name || '').trim(),company_profiles: row.company_profiles || {}} : {}),
       ...(row.editorial_edited ? { editorial_edited: true } : {}),
       ...(row.editorial_manual ? { editorial_manual: true, image_url: row.image_url || '' } : {}),

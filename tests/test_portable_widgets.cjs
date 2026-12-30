@@ -3586,3 +3586,19 @@ test('US standard map floats only readable stock name and return pairs with a co
   assert.match(css.slice(css.indexOf('/* Standard US stock map: drift')), /animation: us-board-center-pair-float 3\.6s ease-in-out infinite;[\s\S]*@media\(prefers-reduced-motion:reduce\)[\s\S]*\{animation:none\}/);
   dom.window.close();
 });
+
+test('KR sector news matches own Korean sector and date only',()=>{
+ const dom=new JSDOM('<div class="card"><div data-gswr-content></div></div>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window,d=w.document;
+ w.fetch=()=>{throw Error('must reuse data')};
+ const now=Date.now(),at=new Date(now-1000).toISOString(),day='2026-12-30',stock=(symbol,name)=>({symbol,name,change_pct:1});
+ const data={ok:true,market:'kr',source:'kis:etf-multprice+component-stock-price',sector_count:17,valid_count:17,session_date:day,fetched_at:at,items:[
+ {rank:1,code:'305720',name:'2차전지',change_pct:3,stocks:[stock('373220','LG에너지솔루션'),stock('247540','에코프로비엠'),stock('450080','에코프로머티')]},
+ {rank:2,code:'091160',name:'반도체',change_pct:2,stocks:[stock('005930','삼성전자'),stock('000660','SK하이닉스'),stock('042700','한미반도체')]},
+ {rank:3,code:'445290',name:'로봇',change_pct:1,stocks:[stock('108490','로보티즈'),stock('466100','클로봇'),stock('277810','레인보우로보틱스')]}]};
+ const own={source:'개미지티피',main_category:'업종',category:'왜 올랐어?',market:'kr',sector_code:'305720',industries:['2차전지'],session_date:day,published_at:at};
+ const news=[{...own,keyword:'전기차 수요 관련 상승'},{...own,market:'us',keyword:'미국 기사는 제외'},{...own,sector_code:'091160',keyword:'다른 업종 제외'},{...own,session_date:'2026-12-29',keyword:'전일 제외'},{...own,main_category:'종목',keyword:'개별 회사 제외'}];
+ w.eval(readFileSync('frontend/widgets/industry/rising-sector-widget.js','utf8'));
+ const card=d.querySelector('.card');assert.equal(w.GaemiGTPRisingSectorWidget.renderSnapshot(card,data,'kr',0,news),true);
+ assert.deepEqual([...card.querySelectorAll('.gswr-sector-news-text')].map(x=>x.textContent),['전기차 수요 관련 상승']);
+ assert.equal(card.querySelectorAll('.gswr-stock').length,3);dom.window.close();
+});

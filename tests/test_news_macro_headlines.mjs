@@ -685,3 +685,18 @@ test('confirmed US sector analysis reaches news as one exact sector, separate ti
  assert.equal(shaped.body,record.lines.join('\n\n'));assert.equal(shaped.keyword,record.keyword);
  assert.equal((await readUsSectorWhyUp({DATA_R2:{get:async()=>({json:async()=>({...payload,publication_enabled:false})})}},fixed)).length,0);
 });
+
+test('domestic sector analysis is published without crossing markets or duplicating slots',async t=>{
+ const fixed=Date.parse('2026-12-30T03:20:00Z');t.mock.method(Date,'now',()=>fixed);
+ const record={status:'confirmed',market:'kr',session_date:'2026-12-30',slot:'12',sector_code:'305720',sector_name:'2차전지',rank:1,change_pct:2.1,
+ title:'전기차 수요 회복 기대에 2차전지 강세',keyword:'전기차 수요 회복에 상승',
+ lines:['수요 회복 기대가 2차전지 업종에 반영됐다.','관련 공급사들의 실적 개선 기대가 확산됐다.'],published_at:'2026-12-30T03:10:00Z',
+ sources:[{title:'산업 기사',url:'https://a.example/news'},{title:'증시 기사',url:'https://b.example/news'}]};
+ const payload={ok:true,version:1,publication_enabled:true,items:[record,record,{...record,sector_code:'091160'},{...record,market:'us'},{...record,session_date:'2026-12-29'}]};
+ const env={DATA_R2:{get:async key=>key==='news/stocks/kr/SECTOR_WHY_UP.json'?{size:1000,json:async()=>payload}:key==='news/stocks/us/MACROFEED.json'?{json:async()=>({ok:true,items:[]})}:null}};
+ const data=await (await getMacroNews({env})).json();
+ const rows=data.items.filter(x=>x.article_format==='kr_sector_why_up');
+ assert.equal(rows.length,1);const item=rows[0];assert.equal(item.market,'kr');assert.equal(item.main_category,'업종');assert.equal(item.category,'왜 올랐어?');assert.deepEqual(item.tickers,[]);assert.equal(item.keyword,record.keyword);assert.equal(item.sector_name,'2차전지');
+ const window={};runInNewContext(readFileSync(new URL('../frontend/widgets/news/us-macro-news.js',import.meta.url),'utf8'),{window});
+ const shaped=window.GaemiGTPUsMacroNews.shape(item);assert.equal(shaped.market,'kr');assert.equal(shaped.sector_code,'305720');assert.equal(shaped.body,record.lines.join('\n\n'));
+});
