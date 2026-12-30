@@ -323,7 +323,11 @@ test('colored ticker marks use fixed company colors and stable fallback without 
   assert.equal(marks.forNews({main_category:'업종',ai:{asset:'sox'}}).label,'SOX');
   assert.equal(marks.forNews({main_category:'시장',markets:['미 국채','달러']}).label,'시장');
   assert.equal(marks.forNews({main_category:'종목',tickers:['NVDA','TSLA']}).label,'종목');
-  assert.equal(marks.forNews({main_category:'속보',tickers:['NVDA']}).label,'속보');
+  assert.equal(marks.forNews({main_category:'속보',tickers:['NVDA']}).label,'외신');
+  assert.equal(marks.forMainCategory({main_category:'속보'}).label,'외신');
+  assert.equal(marks.forCategory({display_category:'속보'}).label,'외신');
+  assert.equal(marks.forCategory({display_category:'외신'}).color,'#b23b42');
+  assert.deepEqual(Array.from(marks.forNewsList({main_category:'속보',tickers:[]}),m=>m.label),[]);
   assert.equal(marks.forNews({main_category:'시장',article_format:'bitcoin_two_sentence_summary'}).label,'BTC');
   assert.equal(marks.create(marks.stock('LONGTICKER')).textContent,'LONGTICKER');
   for (const mark of [marks.stock('NVDA'),marks.stock('LONGTICKER'),marks.market('BTC'),marks.market('NDX'),marks.market('DXY'),marks.market('GOLD')]) {
@@ -614,6 +618,7 @@ test('FM NEWS approved article layout uses existing metadata, actions, search an
   assert.equal(favorites.has('XAU'),false);
   const wireCard=area.querySelector('[data-chat-news-article="wire-1"]');
   assert.equal(wireCard.querySelector('[data-chat-news-body]').textContent,'짧은 속보');
+  assert.equal(wireCard.querySelector('.fm-news-categories').textContent,'외신');
   assert.equal(wireCard.querySelector('.fm-news-title'),null);
   assert.equal(wireCard.querySelector('.fm-news-issue-tags'),null);
   assert.doesNotMatch(wireCard.textContent,/키워드 속보/);
@@ -681,7 +686,7 @@ test('FM NEWS continuous listening introduces a changed category only, without c
   w.eval(fs.readFileSync(path.join(__dirname,'..','frontend/js/news-play.js'),'utf8'));
   w.GaemiGTPNewsPlay.toggle();
   for(let i=0;i<entries.length;i++){callback('done');timers.shift()?.();}
-  assert.deepEqual(spoken,['속보입니다. 본문 0','본문 1','종목 뉴스입니다. 본문 2','시장 뉴스입니다. 본문 3','섹터 뉴스입니다. 본문 4','테마 뉴스입니다. 본문 5','본문 6']);
+  assert.deepEqual(spoken,['외신입니다. 본문 0','본문 1','종목 뉴스입니다. 본문 2','시장 뉴스입니다. 본문 3','섹터 뉴스입니다. 본문 4','테마 뉴스입니다. 본문 5','본문 6']);
   assert.deepEqual(entries.map(e=>e.text),entries.map((_,i)=>'본문 '+i));
   w.GaemiGTPPageMode='broadcast';
   w.GaemiGTPNewsPlay.toggle();
