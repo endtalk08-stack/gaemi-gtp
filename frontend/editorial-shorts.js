@@ -391,7 +391,22 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   const category=classification(W/2,H*(origin+.088),W*.94,H*.05,categorySize,gap);
   // Anchor the final subject line above classification so the gap is stable
   // for any title length and any reading frame.
-  if(model.subject){
+  if(model.subject&&model.direct===true){
+   // Direct educational titles may be full questions. Use the lower caption's
+   // full-width, up-to-three-line typography in the top-only reserved area.
+   const categoryHeight=Math.max(category.main?category.mainPx:0,category.sub?category.subPx:0)*1.15;
+   const top=H*.025,bottom=category.cy-categoryHeight/2-28*scale;
+   font(captionPx,900);const lines=captionLines(String(model.subject).trim());
+   const fitted=Math.min(captionPx,Math.max(1,bottom-top)/Math.max(1,lines.length)/1.10),step=fitted*1.10;
+   font(fitted,900);ctx.fillStyle=light?colors.text:'#E0E0E0';ctx.textAlign='left';ctx.textBaseline='middle';
+   lines.forEach((line,i)=>{
+    const y=top+(i+.5)*step,words=line.split(/\s+/).filter(Boolean);
+    if('wordSpacing' in ctx)ctx.wordSpacing='0px';
+    if(ctx.measureText(line).width>W){ctx.fillText(line,0,y,W);return;}
+    if(words.length>1&&'wordSpacing' in ctx){ctx.wordSpacing=Math.max(0,(W-ctx.measureText(line).width)/(words.length-1))+'px';ctx.fillText(line,0,y,W);ctx.wordSpacing='0px';}
+    else{const units=words.length>1?words:Array.from(line);if(units.length<2){ctx.fillText(line,0,y,W);return;}const widths=units.map(unit=>ctx.measureText(unit).width),gap=Math.max(0,(W-widths.reduce((sum,width)=>sum+width,0))/(units.length-1));let left=0;units.forEach((unit,j)=>{ctx.fillText(unit,left,y);left+=widths[j]+gap;});}
+   });
+  }else if(model.subject){
    font(titleMaxPx,900);const titleWidth=ctx.measureText(model.subject).width;
    const subjectPx=titleWidth>W*.94?titleMaxPx*(W*.94/titleWidth):titleMaxPx;
    const titleStep=subjectPx*1.1;
@@ -432,7 +447,8 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    });
   }
  }else{
-  block(model.subject,W/2,H*.13,W*.54,H*.105,86,subjectColor,900);
+  if(model.direct===true)block(model.subject,W/2,H*.025,W*.94,H*.19,130,light?colors.text:'#E0E0E0',900);
+  else block(model.subject,W/2,H*.13,W*.54,H*.105,86,subjectColor,900);
   classification(W/2,H*.235,W*.54,H*.065,43);
   if(model.rate)block(model.rate,W/2,H*.315,W*.58,H*.06,61,movement);
   mascot(W*.345,H*.34,W*.31,H*.39);
@@ -683,7 +699,7 @@ function mount(host){
      const chip=document.createElement('span');chip.textContent=tag;tags.append(chip);seen.add(tag);
      if(seen.size>=5)break;
    }
-   model={subject:current?.subject||'',main:current?.main||'',sub:current?.sub||'',direction:current?.direction||art.dataset.direction,keyword:current?.keyword||'',sectors:current?.sectors||[],themes:current?.themes||[],sectorHeading:current?.sectorHeading,themeHeading:current?.themeHeading,rate:wording};
+   model={direct:mode.value==='custom',subject:current?.subject||'',main:current?.main||'',sub:current?.sub||'',direction:current?.direction||art.dataset.direction,keyword:current?.keyword||'',sectors:current?.sectors||[],themes:current?.themes||[],sectorHeading:current?.sectorHeading,themeHeading:current?.themeHeading,rate:wording};
    customWrap.hidden=customFields.hidden=mode.value!=='custom';aiWrap.hidden=mode.value!=='gaemirong';
    const locked=size.disabled||generating;
    for(const input of customInputs)input.disabled=locked;

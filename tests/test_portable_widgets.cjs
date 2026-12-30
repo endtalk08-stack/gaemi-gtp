@@ -2879,6 +2879,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  for(const label of ['미국 국채금리','경제상식','나스닥','원인','영향','채권','금리','기술주','현재 가치','금리 상승'])assert.ok(painted.slice(before).includes(label),label);
  assert.equal(sample('원인').fill,sample('섹터').fill);assert.equal(sample('영향').fill,sample('테마').fill);
  assert.equal(sample('금리 상승').font,sample('공급망 진입 기대감').font);
+ assert.equal(sample('미국 국채금리').fill,'#E0E0E0');assert.equal(sample('금리 상승').fill,'#909090');
 
  script.value='';script.dispatchEvent(new w.Event('input'));assert.equal(d.querySelector('[data-esh-subject]').textContent,'현우산업');
  assert.equal(directFields.hidden,true);assert.equal(d.querySelector('[data-esh-custom-subject]').value,'미국 국채금리');
@@ -3029,7 +3030,12 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  w.fetch=async(url,opts)=>{aiCalls++;assert.equal(url,'/admin/news?view=short-script');assert.equal(opts.method,'POST');assert.equal(JSON.parse(opts.body).title,'현우산업');return {ok:true,json:async()=>({ok:true,script:'야그들아, 현우산업은 공급망 진입 기대감이 있었어.',used:1,limit:50})};};
  script.value='내 멘트';script.dispatchEvent(new w.Event('input'));assert.equal(mode.value,'custom');
  assert.equal(d.querySelector('[data-esh-subject]').textContent,'미국 국채금리');assert.equal(directFields.hidden,false);
- assert.equal(sample('금리 상승').font, portraitInitial[3].font);
+ assert.equal(sample('금리 상승').font, portraitInitial[3].font);assert.equal(sample('금리 상승').fill,'#909090');
+ assert.equal(sample('미국 국채금리').fill,'#E0E0E0');assert.equal(sample('미국 국채금리').x,0);assert.ok(sample('미국 국채금리').y<sample('경제상식').y);
+ assert.equal(parseFloat(sample('미국 국채금리').font.split(' ')[1]),170);
+ const longQuestion='미국 국채금리가 오르면 왜 나스닥이 하락할까 그 이유를 쉽게 한 번 알아보자';
+ before=fontSamples.length;directSet('subject',longQuestion);const questionLines=fontSamples.slice(before).filter(p=>p.fill==='#E0E0E0');
+ assert.ok(questionLines.length>=2&&questionLines.length<=3);assert.equal(questionLines.map(p=>p.t).join(' '),longQuestion);assert.ok(questionLines.every(p=>p.y<sample('경제상식').y&&p.x===0));directSet('subject','미국 국채금리');
  playButton.click();assert.equal(lastDirect,'내 멘트');assert.ok([...directFields.querySelectorAll('input,textarea')].every(el=>el.disabled));report('finished');
  assert.ok([...directFields.querySelectorAll('input,textarea')].every(el=>!el.disabled));
  mode.value='article';mode.dispatchEvent(new w.Event('change'));assert.equal(script.value,'내 멘트');assert.equal(d.querySelector('[data-esh-subject]').textContent,'현우산업');assert.equal(aiCalls,0);
