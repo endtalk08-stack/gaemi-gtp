@@ -25,7 +25,7 @@ fixtures = {kr.RANK_KEY:board(at(15,30),"종가"),kr.AFTER_HOURS_RANK_KEY:board(
 assert kr.capture_rank(fixtures.get,at(15,30),"close")[1][0] == at(15,30)
 assert kr.capture_rank(fixtures.get,at(20,3),"20")[1][0] == at(20)
 for slot in ("close","10","12","14","16","18","20"):
-    unit = "gaemigtp-kr-popular-full10-test" + ("" if slot=="close" else "@"+slot) + ".service"
+    unit = "gaemigtp-kr-popular-full10-test" + ("" if slot=="close" else "-"+slot) + ".service"
     raw = subprocess.check_output(["systemctl","show",unit,"--property=LoadState,FragmentPath,StateDirectory,ExecStart,ActiveState"],text=True)
     props = dict(x.split("=",1) for x in raw.splitlines() if "=" in x)
     assert props.get("LoadState") == "loaded",unit
@@ -33,7 +33,7 @@ for slot in ("close","10","12","14","16","18","20"):
     assert "backend.kr_popular_full10_test" in props.get("ExecStart",""),unit
     if slot!="close":
         assert "--slot "+slot in props["ExecStart"],unit
-        assert props["FragmentPath"].endswith("gaemigtp-kr-popular-full10-test@.service"),unit
+        assert props["FragmentPath"].endswith(unit),unit
     else:
         assert "--slot" not in props["ExecStart"],unit
         assert props["FragmentPath"].endswith("gaemigtp-kr-popular-full10-test.service"),unit
