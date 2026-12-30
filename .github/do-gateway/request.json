@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/correct_fomc_minutes_20261231.py","request_id":"fed-minutes-correct-20261231","timeout":75}
