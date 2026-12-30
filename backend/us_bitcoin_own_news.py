@@ -1,4 +1,4 @@
-"""Independent The Block RSS -> two-sentence Bitcoin own news. No other feeds are written."""
+"""Independent The Block RSS -> Bitcoin own news. No other feeds are written."""
 from __future__ import annotations
 
 import datetime as dt
@@ -21,7 +21,7 @@ OBJECT_KEY = "news/stocks/us/BITCOINOWN.json"
 STATE_PATH = Path("/var/lib/gaemigtp-news/us-bitcoin-own-news-state.json")
 EVERY = dt.timedelta(minutes=5)
 KEEP = dt.timedelta(hours=24)
-PROMPT = """원문에 있는 핵심 사실을 유지하여 자연스러운 한국어 뉴스 기사체로 두 문장으로 요약해.
+PROMPT = """원문에 있는 핵심 사실을 유지하여 자연스러운 한국어 뉴스 기사체로 작성해. 문장 수를 정하지 말고 중요한 사실과 세부 내용, 배경을 필요한 분량으로 충분히 설명해. 같은 내용을 반복하거나 원문에 없는 내용을 지어내지 마. lines 배열에는 완결된 본문 문장을 넣어.
 keyword는 헤드라인에 쓸 수 있도록 핵심 주체와 핵심 사실을 포함한 한국어 문구 하나로 요약해. 키워드는 3~6어절로 작성해."""
 SCHEMA = {"name":"bitcoin_news_test","strict":True,"schema":{"type":"object","additionalProperties":False,"required":["items"],"properties":{"items":{"type":"array","items":{"type":"object","additionalProperties":False,"required":["id","lines","keyword"],"properties":{"id":{"type":"integer"},"lines":{"type":"array","items":{"type":"string"}},"keyword":{"type":"string"}}}}}}}
 
@@ -83,7 +83,7 @@ def ask_groq(rows):
 def build_item(article, output, now):
     lines=output.get("lines")
     keyword=clean(output.get("keyword")).lstrip("#").strip()
-    if not isinstance(lines,list) or len(lines)!=2 or not all(isinstance(line,str) and clean(line) for line in lines) or not keyword:
+    if not isinstance(lines,list) or not lines or not all(isinstance(line,str) and clean(line) for line in lines) or not keyword:
         return None
     summary="\n\n".join(clean(line) for line in lines)
     if len(summary)>900 or len(keyword)>80:

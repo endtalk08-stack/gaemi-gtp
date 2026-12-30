@@ -134,15 +134,13 @@ class FedNewsTests(unittest.TestCase):
         self.assertEqual(result["keyword"], "금융안정 감독체계")
         self.assertEqual(len(result["lines"]), 2)
 
-    def test_normalize_rejects_unrecognized_extra_sentence(self):
+    def test_normalize_preserves_variable_sentence_count(self):
+        lines = ["첫 번째 사실 문장입니다.", "두 번째 사실 문장입니다.", "세 번째 사실 문장입니다.", "네 번째 사실 문장입니다."]
+        for count in (1, 3, 4):
+            result = fed.normalize({"lines": lines[:count] + ["keyword", ":", "금융안정 위험 점검"]})
+            self.assertEqual(result, {"lines": lines[:count], "keyword": "금융안정 위험 점검"})
         with self.assertRaises(ValueError):
-            fed.normalize({
-                "lines": [
-                    "첫 번째 사실 문장입니다.",
-                    "두 번째 사실 문장입니다.",
-                    "세 번째 사실 문장입니다.",
-                ],
-            })
+            fed.normalize({"lines": []})
 
     def test_sentence_split_does_not_split_english_middle_initial(self):
         result = fed.normalize({
@@ -212,7 +210,7 @@ class FedNewsTests(unittest.TestCase):
             return {"url": url, "title": "Continuous Improvement in Financial Stability Analysis",
                     "body": "Governor Lisa D. Cook discussed financial stability analysis and the importance of monitoring emerging risks across the banking system. " * 2}
         def summarizer(article):
-            return {"lines": ["첫 번째 사실 문장입니다.", "두 번째 사실 문장입니다."],
+            return {"lines": ["첫 번째 사실 문장입니다.", "두 번째 사실 문장입니다.", "세 번째 사실 문장입니다."],
                     "keyword": "금융안정 위험 감시", "generated_at": NOW.isoformat(),
                     "model": fed.MODEL, "usage": {"total_tokens": 120}}
         with tempfile.TemporaryDirectory() as directory:
@@ -225,6 +223,7 @@ class FedNewsTests(unittest.TestCase):
             self.assertEqual(result, {"status": "published", "generated": 1})
             self.assertEqual(len(published), 1)
             self.assertEqual(published[0]["category"], "연준")
+            self.assertIn("세 번째 사실 문장입니다.", published[0]["summary"])
             again = fed.run_scheduled_events(
                 [event], NOW + dt.timedelta(minutes=1), on_news=lambda items: self.fail("duplicate publish"),
                 state_path=state_path, feed_fetcher=feed_fetcher,
@@ -258,7 +257,7 @@ class FedNewsTests(unittest.TestCase):
             self.assertEqual(payload["model"], "openai/gpt-oss-20b")
             self.assertEqual(payload["response_format"], {"type": "json_object"})
             self.assertEqual(payload["messages"][0]["content"], fed.SYSTEM_PROMPT)
-            self.assertIn("한국어 요약 문장 두 개만 넣어라", fed.SYSTEM_PROMPT)
+            self.assertIn("문장 수를 정하지 말고", fed.SYSTEM_PROMPT)
             self.assertIn("keyword는 배열 바깥에 있는 별도 문자열 필드다", fed.SYSTEM_PROMPT)
             self.assertIn("별도의 뉴스 제목이나 헤드라인은 만들지 마라", fed.SYSTEM_PROMPT)
             self.assertNotIn('"title"', fed.SYSTEM_PROMPT)
@@ -267,13 +266,13 @@ class FedNewsTests(unittest.TestCase):
             self.assertEqual(req.get_header("User-agent"), "gaemiGTP-market-ai/1.0")
             return io.BytesIO(json.dumps({
                 "choices": [{"finish_reason": "stop", "message": {"content": json.dumps({
-                    "lines": ["연준은 금융안정 위험을 점검하고 있다.", "정책 결정은 경제 상황을 바탕으로 이뤄진다."],
+                    "lines": ["연준은 금융안정 위험을 점검하고 있다.", "정책 결정은 경제 상황을 바탕으로 이뤄진다.", "추가 위험도 함께 점검한다."],
                     "keyword": "금융안정 위험 점검"
                 })}}], "model": fed.MODEL, "usage": {"total_tokens": 100}
             }).encode())
         result = fed.summarize(article, api_key="unit-test-only", opener=opener)
         self.assertEqual(result["keyword"], "금융안정 위험 점검")
-        self.assertEqual(len(result["lines"]), 2)
+        self.assertEqual(len(result["lines"]), 3)
         self.assertNotIn("title", result)
 
 

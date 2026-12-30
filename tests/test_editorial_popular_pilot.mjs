@@ -87,11 +87,12 @@ test('separate intraday sessions keep close report unchanged and reject wrong sl
   const env={DATA_R2:{get:async key=>{
     reads.push(key);
     return {size:300,json:async()=>({mode:'private_admin_popular_summary',slot:'13',completed:true,rank_as_of:'2026-12-22T13:00:00+09:00',
-      rows:[{rank:1,name:'안랩',direction:'보합',status:'raw_response',reply:{kind:'news',headline_keyword:'새 계약',lines:['첫 문장','둘째 문장']},
+      rows:[{rank:1,name:'안랩',direction:'보합',status:'raw_response',reply:{kind:'news',headline_keyword:'새 계약',lines:['첫 문장','둘째 문장','셋째 문장']},
         selected_sources:[{title:'원문',url:'https://example.com/new'}]}]})};
   }}};
   const afternoon=await readPopularPilot(env,'2026-12-22@13');
   assert.equal(afternoon.rows[0].keyword,'새 계약');
+  assert.deepEqual(afternoon.rows[0].lines,['첫 문장','둘째 문장','셋째 문장']);
   assert.equal(afternoon.day,'2026-12-22@13');
   assert.equal(reads[0],'private/broadcast-popular/kr-popular-summary-2026-12-22-13.json');
   assert.deepEqual((await readPopularPilot(env,'2026-12-22@11')).rows,[]);
@@ -102,14 +103,14 @@ test('separate intraday sessions keep close report unchanged and reject wrong sl
 
 test('public feed shows only projected scheduled domestic summaries',async()=>{
  const now=Date.parse('2026-12-22T11:05:00+09:00');
- const good={id:'kr-popular-intraday-2026-12-22-11-2',stock_name:'현대차',keyword:'정비 서비스 확대',lines:['첫 문장.','둘째 문장.'],published_at:'2026-12-22T11:02:00+09:00',url:'https://example.com/story',reply:{do_not_expose:true}};
+ const good={id:'kr-popular-intraday-2026-12-22-11-2',stock_name:'현대차',keyword:'정비 서비스 확대',lines:['첫 문장.','둘째 문장.','셋째 문장.'],published_at:'2026-12-22T11:02:00+09:00',url:'https://example.com/story',reply:{do_not_expose:true}};
  const blob={ok:true,publication_enabled:true,mode:'kr_popular_intraday_public',items:[good,{...good,id:'kr-popular-intraday-2026-12-22-09-4'},{...good,id:'kr-popular-intraday-2026-12-22-11-1'},{...good,id:'kr-popular-intraday-2026-12-22-13-1',published_at:'2026-12-22T13:02:00+09:00'},{...good,id:'kr-popular-intraday-2026-12-22-11-4',url:'javascript:alert(1)'},{...good,id:'kr-popular-intraday-2026-12-21-09-3',published_at:'2026-12-21T09:05:00+09:00'}]};
  let reads=0;
  const env={DATA_R2:{get:async key=>{assert.equal(key,'news/stocks/kr/POPULAROWN.json');reads++;return {size:400,json:async()=>blob};}}};
  const rows=await readKrPopularIntraday(env,now);
  assert.equal(reads,1);
  assert.equal(rows.length,1);
- assert.equal(rows[0].body,'첫 문장.\n\n둘째 문장.');
+ assert.equal(rows[0].body,'첫 문장.\n\n둘째 문장.\n\n셋째 문장.');
  assert.equal(rows[0].keyword,'정비 서비스 확대');
  assert.equal(rows[0].reply,undefined);
  assert.equal((await readKrPopularIntraday({...env,KR_POPULAR_PUBLIC_NEWS_ENABLED:'false'},now)).length,0);

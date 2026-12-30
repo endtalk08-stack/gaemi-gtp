@@ -161,9 +161,9 @@ test('macro headlines also carry 개미지티피 own news (no source link) and s
   assert.equal(requested.includes('news/stocks/us/TVNEWS.json'), false);
 });
 
-test('Fed own news is delivered as a title-free two-sentence body', async () => {
+test('Fed own news is delivered as a title-free variable-length body', async () => {
   const { onRequestGet: macro } = await import('../functions/news/macro/us.js');
-  const summary = '연준은 금융안정 위험을 점검하고 감독 체계를 개선하고 있다고 밝혔다. 보먼 부의장은 은행별 위험 평가와 감독 기준 개정을 진행하고 있다고 설명했다.';
+  const summary = '연준은 금융안정 위험을 점검하고 감독 체계를 개선하고 있다고 밝혔다. 보먼 부의장은 은행별 위험 평가와 감독 기준 개정을 진행하고 있다고 설명했다. 금융안정 위험도 함께 점검한다.';
   const objects = {
     'news/stocks/us/MACROFEED.json': { ok: true, generated_at: 'g', items: [] },
     'news/stocks/us/OWNNEWS.json': { ok: true, items: [{

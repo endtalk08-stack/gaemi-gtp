@@ -123,7 +123,7 @@ export async function readKrPopularIntraday(env, now = Date.now()) {
       if (!Number.isFinite(at) || at>now || now-at>=86400000 || r.published_at<'2026-12-22') return [];
       if (typeof r.stock_name!=='string' || !r.stock_name.trim() || r.stock_name.length>80 ||
           typeof r.keyword!=='string' || !r.keyword.trim() || r.keyword.length>100 ||
-          !Array.isArray(r.lines) || (feature ? r.lines.length<1 : r.lines.length!==2) ||
+          !Array.isArray(r.lines) || (r.lines.length<1 || (!feature && r.id.includes("-close-") && r.lines.length!==2)) ||
           !r.lines.every(s=>typeof s==='string'&&s.trim()&&s.length<=(feature?1200:450)) ||
           (feature && r.lines.reduce((n,s)=>n+s.length,0)>3000)) return [];
       let url;
