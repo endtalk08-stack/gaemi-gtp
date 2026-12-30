@@ -393,7 +393,7 @@ def call_groq(stock, articles, *, keyword_only=False, summary_previous=None, fea
         "remaining_requests":int(remaining) if remaining.isdecimal() else None}
 
 
-def run(data, now, collect, groq=None, *, enrich=lambda rows: rows, save=lambda data: None, pinned=None, summary_slot=None, earlier=None, publish_row=None, feature_only=False):
+def run(data, now, collect, groq=None, *, enrich=lambda rows: rows, save=lambda data: None, pinned=None, summary_slot=None, earlier=None, publish_row=None, feature_only=False, session_deadline=None):
     if groq is None:
         groq = lambda stock, articles, **kwargs: call_groq(stock, articles, feature_only=feature_only, **kwargs)
     observed, ranked = pinned if pinned is not None else rank10(data, now, limit=CLOSE_RANK_LIMIT if feature_only else 10, include_rate=feature_only)
@@ -461,6 +461,11 @@ def run(data, now, collect, groq=None, *, enrich=lambda rows: rows, save=lambda 
                 row["status"] = "waiting_for_test_spacing"
                 checkpoint()
                 time.sleep(left)
+        if session_deadline is not None and dt.datetime.now(KST) >= session_deadline:
+            row["status"] = "not_called_after_session_end"
+            stopped = "session_expired"
+            checkpoint()
+            continue
         calls += 1
         previous = time.monotonic()
         row["status"] = "request_started_do_not_repeat"
@@ -683,7 +688,8 @@ def main(expected_slot=None):
                     publication_errors += 1
                     print("KR_POPULAR_CLOSE_PUBLISH_ERROR rank=" + str(rank), flush=True)
             out = run(data, now, collect, enrich=enrich, save=lambda report: private_upload(report, key),
-                      pinned=pinned, summary_slot=None if close else slot, earlier=earlier, publish_row=publish_row, feature_only=True)
+                      pinned=pinned, summary_slot=None if close else slot, earlier=earlier, publish_row=publish_row, feature_only=True,
+                      session_deadline=now.replace(hour=23,minute=59,second=0,microsecond=0))
             summary = {"stored":True,"rank_as_of":out["rank_as_of"],"calls":out["calls"],"completed":out["completed"],"published":published,"publication_errors":publication_errors,"slot":slot}
     except Exception as exc:
         summary = {"stored":False,"error":type(exc).__name__}
