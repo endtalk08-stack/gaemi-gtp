@@ -190,7 +190,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
  function classification(x,y,w,h,size,sideGap=0){
   const main=String(model.main||''),sub=String(model.sub||'');
   const question=model.direction==='up'||model.direction==='down';
-  const mainCategoryColor=light?'#916519':'#E8C56A',subCategoryColor=light?'#594631':'#F2E6CE';
+  const mainCategoryColor=light?'#916519':'#E8C56A',subCategoryColor=mainCategoryColor;
   let px=size*scale,subPx=portrait?(question?136:100)*scale:question?px*1.25:px;
   let gap=main&&sub?24*scale:0;
   const widths=()=>{font(px,800);const m=ctx.measureText(main).width;font(subPx,800);return [m,ctx.measureText(sub).width];};
