@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/us_reuters_weekend.py","target":"backend/us_reuters_weekend.py"}
+{"operation":"run","path":"ops/do-gateway/reuters_deployed_category_verify_20261230.py","request_id":"reuters-deployed-category-verify-20261230","timeout":60}
