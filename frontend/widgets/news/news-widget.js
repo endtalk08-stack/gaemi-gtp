@@ -496,6 +496,7 @@
     const category = String(raw.category || raw.cat || '종목');
     return prepareOwnFlash({
       id: String(raw.id ?? raw.url ?? index), category,
+      ...(raw.provider==='Hankyung' && raw.source==='개미지티피' ? {provider:'Hankyung',main_category:raw.main_category,source_published_at:raw.source_published_at} : {}),
       title: raw.title.trim(),
       summary: String(raw.summary || raw.description || (raw.body ? String(raw.body).slice(0,220) : '')),
       body: String(raw.article_body || raw.content || raw.body || ''),
