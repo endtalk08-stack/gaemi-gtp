@@ -717,6 +717,73 @@ def release_keyword(item, raw):
     return short + (" 예상 상회" if a > f else " 예상 하회")
 
 
+def _surprise_sign(raw):
+    """Only a finite actual/forecast comparison can support a directional explanation."""
+    try:
+        actual, forecast = float(raw.get("actual")), float(raw.get("forecast"))
+    except (TypeError, ValueError):
+        return 0
+    if not math.isfinite(actual) or not math.isfinite(forecast):
+        return 0
+    return (actual > forecast) - (actual < forecast)
+
+
+def indicator_impact(item):
+    """Conditional economic transmission, never a claim about actual market moves."""
+    periods = item.get("periods") or [item]
+    # Do not infer the missing half of a paired report.
+    signs = [_surprise_sign(p.get("raw") or {}) for p in periods]
+    nonzero = {v for v in signs if v}
+    base = _base_name(item.get("en"))
+    meaning = MEANING.get(base)
+    inflation = meaning in (_CPI, ("근원물가 부담", "근원물가 둔화"),
+                            ("생산자물가 부담", "생산자물가 둔화"),
+                            ("근원 생산자물가 부담", "근원 생산자물가 둔화"),
+                            ("PCE 물가 부담", "PCE 물가 둔화"),
+                            ("근원 PCE 부담", "근원 PCE 둔화")) or base in (
+        "Average Hourly Earnings MoM", "Average Hourly Earnings YoY",
+        "Unit Labour Costs QoQ", "Michigan 1 Year Inflation Expectations")
+    growth = meaning in (_JOBS, _CLAIMS, _MFG, _SVC, _HOUSING, _SENTIMENT, _RETAIL) or base in (
+        "JOLTs Job Openings", "Personal Income MoM", "GDP Growth Rate QoQ",
+        "Durable Goods Orders MoM", "Durable Goods Orders Ex Transp MoM",
+        "Factory Orders MoM", "Industrial Production MoM", "S&P Global Composite PMI")
+    if not nonzero:
+        return ""
+    if len(nonzero) > 1:
+        if inflation:
+            return "전월비와 전년비가 예상 대비 엇갈려 물가와 금리 전망에 미치는 영향을 한쪽 방향으로 판단하기는 어렵다."
+        if growth:
+            return "전월비와 전년비가 예상 대비 엇갈려 경기와 증시에 미치는 영향을 한쪽 방향으로 판단하기는 어렵다."
+        return ""
+    up = next(iter(nonzero)) > 0
+    if base == "EIA Crude Oil Stocks Change":
+        return ("원유재고 변화가 예상보다 높으면 공급 여유에 대한 기대가 커져 유가에 하락 압력을 줄 수 있다."
+                if up else "원유재고 변화가 예상보다 낮으면 원유 수급이 예상보다 빠듯할 수 있다는 인식이 커져 유가에 상승 압력을 줄 수 있다.")
+    if base in ("Fed Interest Rate Decision", "Interest Rate"):
+        return ("예상보다 높은 기준금리는 기업의 자금 조달 비용과 할인율 부담을 높여 증시, 특히 성장주에 부정적인 영향을 줄 수 있다."
+                if up else "예상보다 낮은 기준금리는 자금 조달 및 할인율 부담을 낮춰 증시에 긍정적으로 작용할 수 있다. 다만 경기 둔화 우려에 따라 반응은 달라질 수 있다.")
+    if inflation:
+        return ("예상보다 높은 물가 또는 비용 압력은 연준의 긴축 장기화 우려를 키워 성장주 투자심리에 부담을 줄 수 있다."
+                if up else "예상보다 낮은 물가 또는 비용 압력은 금리 인상 부담을 완화해 성장주 투자심리에 긍정적으로 작용할 수 있다.")
+    if growth:
+        strong = not up if meaning == _CLAIMS else up
+        if (meaning in (_MFG, _SVC) and "PMI" in base) or base == "S&P Global Composite PMI":
+            try:
+                value = float((item.get("raw") or {}).get("actual"))
+            except (ValueError, TypeError):
+                return ""
+            if not math.isfinite(value):
+                return ""
+            level = "경기 확장 기준선인 50을 웃돌지만 " if value > 50 and not up else (
+                "경기 위축 구간인 50 미만이지만 " if value < 50 and up else "")
+            return (level + ("경기 활동이 예상보다 견조해 기업 실적 기대를 뒷받침할 수 있다."
+                             if up else "경기 활동이 예상보다 약해 기업 실적에 대한 우려가 커질 수 있다.")
+                    + " 다만 금리 전망에 따라 증시 반응은 달라질 수 있다.")
+        return ("경기 또는 고용 여건이 예상보다 견조하다는 신호로 기업 실적 기대를 뒷받침할 수 있다. 다만 금리 인상 우려가 증시 상승을 제한할 수 있다."
+                if strong else "경기 또는 고용 둔화 우려가 커져 기업 실적에 부담이 될 수 있다. 반면 금리 인하 기대가 높아질 가능성도 있다.")
+    return ""
+
+
 def release_news(item, now=None):
     """'미국 비농업 고용 12만, 예상(9만)보다 높았다' + a 발표·예상·이전 line."""
     now = now or dt.datetime.now(dt.timezone.utc)
@@ -787,6 +854,7 @@ def release_news(item, now=None):
         "tickers": [], "issues": issues[:3],
         "markets": RELEASE_MARKETS.get(_base_name(item.get("en"))) or news_rules.markets_for("지표", item.get("en", "")),
         "keyword": keyword, "indicator_intro": indicator_intro(item.get("en")),
+        "market_impact": indicator_impact(item),
     }
 
 
@@ -822,7 +890,7 @@ def paired_release_news(item, now):
     article_ids=[hashlib.sha1(("econ:"+p["id"]+":"+p["time"]).encode()).hexdigest()[:16] for p in periods]
     first.update(id=article_ids[0], event_time=item["time"], article_format="indicator_release_pair", event_ids=item["event_ids"],
                  member_article_ids=article_ids, keyword=keyword,issues=[keyword],
-                 indicator_intro=indicator_intro(item.get("en")))
+                 indicator_intro=indicator_intro(item.get("en")), market_impact=indicator_impact(item))
     return first
 
 def paired_releases(items,existing,now):
@@ -945,6 +1013,25 @@ def earnings_issue_tags(item):
     return ["실적 발표"]
 
 
+def earnings_impact(item):
+    """Explain the comparison actually available; mixed EPS/revenue is not a single signal."""
+    comparisons = []
+    for actual, forecast, label in (("eps_actual", "eps_forecast", "주당순이익"),
+                                    ("revenue", "revenue_forecast", "매출")):
+        sign = _surprise_sign({"actual": item.get(actual), "forecast": item.get(forecast)})
+        if sign:
+            comparisons.append((label, sign))
+    if not comparisons:
+        return ""
+    above = "·".join(label for label, sign in comparisons if sign > 0)
+    below = "·".join(label for label, sign in comparisons if sign < 0)
+    if above and below:
+        return f"{above}은 예상치를 웃돌았지만 {below}은 예상치를 밑돌아 긍정·부정 요인이 엇갈린다. 향후 실적 전망에 따라 주가 반응은 달라질 수 있다."
+    if above:
+        return f"{above}의 예상치 상회는 실적 기대를 높여 주가에 긍정적인 영향을 줄 수 있다. 향후 분기 전망도 함께 살펴야 한다."
+    return f"{below}의 예상치 하회는 실적 우려를 키워 주가에 부정적인 영향을 줄 수 있다. 향후 분기 전망도 함께 살펴야 한다."
+
+
 def earnings_news(item, now=None):
     """Create one own-news item as EPS or revenue arrives; later values update the same article."""
     now = now or dt.datetime.now(dt.timezone.utc)
@@ -969,6 +1056,7 @@ def earnings_news(item, now=None):
         "received_at": now.isoformat(), "updated_at": now.isoformat(),
         "tickers": [item.get("ticker")] if item.get("ticker") else [],
         "issues": earnings_issue_tags(item), "markets": [], "keyword": keyword,
+        "market_impact": earnings_impact(item),
     }
 
 
