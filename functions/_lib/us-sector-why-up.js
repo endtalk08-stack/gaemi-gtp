@@ -1,4 +1,4 @@
-// Verified, evidence-backed US strong-sector analysis; never restore the old hourly rank feed.
+// Verified, evidence-backed US directional sector analysis; never restore the old hourly rank feed.
 const KEY='news/stocks/us/SECTOR_WHY_UP.json';
 const DAY=86400000;
 const ETFS={XLK:'정보기술',XLV:'헬스케어',XLF:'금융',XLY:'경기소비재',XLC:'커뮤니케이션',XLI:'산업재',XLP:'필수소비재',XLE:'에너지',XLU:'유틸리티',XLRE:'부동산',XLB:'소재',SOXX:'반도체',XBI:'바이오',IGV:'AI·소프트웨어',CIBR:'사이버보안',IYZ:'통신·네트워크',FDN:'인터넷',UFO:'우주',XRT:'유통',DRIV:'자동차·모빌리티',AWAY:'여행',VOLT:'전력설비'};
@@ -33,19 +33,20 @@ function articleLink(ref){
 }
 function project(raw,now){
   if(raw?.status!=='confirmed'||raw.market!=='us'||!Object.hasOwn(ETFS,raw.sector_code)||ETFS[raw.sector_code]!==raw.sector_name||
-    !Number.isInteger(raw.rank)||raw.rank<1||raw.rank>3||!Number.isFinite(raw.change_pct)||raw.change_pct<=0||!/^\d{4}-\d{2}-\d{2}$/.test(raw.session_date||''))return null;
+    !Number.isInteger(raw.rank)||raw.rank<1||raw.rank>3||!Number.isFinite(raw.change_pct)||raw.change_pct===0||!/^\d{4}-\d{2}-\d{2}$/.test(raw.session_date||''))return null;
+  const down=raw.change_pct<0;
   const at=Date.parse(raw.published_at);
   if(!Number.isFinite(at)||at>now||now-at>=DAY)return null;
   if(!validTiming(raw,at))return null;
   const title=text(raw.title,180),keyword=text(raw.keyword,80),words=keyword.split(/\s+/).length;
-  if(!title||!keyword||title===keyword||words<3||words>6||!/(?:상승|강세)$/.test(keyword)||!Array.isArray(raw.lines)||!raw.lines.length)return null;
+  if(!title||!keyword||title===keyword||words<3||words>6||!(down?/(?:하락|약세)$/:/(?:상승|강세)$/).test(keyword)||!Array.isArray(raw.lines)||!raw.lines.length)return null;
   const lines=raw.lines.map(x=>text(x,450));
   if(lines.some(x=>!x))return null;
   const sources=[...new Map((Array.isArray(raw.sources)?raw.sources:[]).slice(0,6).map(articleLink).filter(Boolean).map(x=>[x.url,x])).values()];
   if(sources.length<2)return null;
   const body=lines.join('\n\n');
-  return {id:'macro:us-sector-why-up-'+raw.session_date+'-'+(raw.slot?raw.slot+'-':'')+raw.sector_code,source:'개미지티피',provider:'개미 FM',
-    main_category:'업종',category:'왜 올랐어?',article_format:'us_sector_why_up',market:'us',session_date:raw.session_date,...(raw.slot?{slot:raw.slot,rank_as_of:raw.rank_as_of}:{}),
+  return {id:'macro:us-sector-why-'+(down?'down':'up')+'-'+raw.session_date+'-'+(raw.slot?raw.slot+'-':'')+raw.sector_code,source:'개미지티피',provider:'개미 FM',
+    main_category:'업종',category:down?'왜 떨어졌어?':'왜 올랐어?',article_format:down?'us_sector_why_down':'us_sector_why_up',market:'us',session_date:raw.session_date,...(raw.slot?{slot:raw.slot,rank_as_of:raw.rank_as_of}:{}),
     sector_code:raw.sector_code,sector_name:raw.sector_name,sector_rank:raw.rank,sector_change_pct:raw.change_pct,
     industries:[raw.sector_name],related_sectors:[raw.sector_name],related_themes:[],markets:['미국'],tickers:[],
     title,keyword,headline_keyword:keyword,issues:[keyword],body,summary:body,body_only:true,
