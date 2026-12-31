@@ -1425,9 +1425,11 @@ test('switching tabs never cuts the list to five articles', async (t) => {
 test('시장 shows its 소분류 and maps older macro categories into them', async (t) => {
   const { root } = await widget(t);
   root.querySelector('[data-gnw-cat="시장"]').click();
-  // The same 소분류 block stays on every tab (no jump); only 시장's group is enabled here.
+  // Both parts of the shared middle-filter block remain enabled without duplicated labels.
   const subs = [...root.querySelectorAll('[data-gnw-sub]:not([disabled])')].map(b => b.textContent);
-  assert.deepEqual(subs, ['지수', '가상자산', '지표', '금리', '정책', '국제', '원자재']);
+  assert.equal(subs.length, 22);
+  assert.equal(new Set(subs).size,22);
+  assert.ok(subs.includes('일정') && subs.includes('왜 올랐어?') && subs.includes('지표'));
   assert.equal(root.querySelectorAll('[data-gnw-sub]').length, 22);
   const titles = () => [...root.querySelectorAll('.gnw-item .gnw-title')].map(n => n.textContent);
   assert.deepEqual(titles(), ['연준, FOMC 성명 발표', '2026년 3분기 국내총생산(GDP, 2차 추정치)']);
@@ -2700,29 +2702,59 @@ test('sector why-up selection plays the same dedicated article, not individual s
 });
 
 
-test('economic calendar 일정 routes to 시장 지표 without moving company schedules', async t => {
+test('one 일정 filter serves macro, Fed and company schedules while releases stay indicators', async t => {
   const {root,w}=await widget(t);
   const loader=w.GaemiGTPUsMacroNews;
-  const base={source:'개미지티피',category:'일정',published_at:'2026-12-29T22:10:33Z',summary:'',url:''};
+  const base={source:'개미지티피',category:'일정',published_at:new Date().toISOString(),summary:'',url:''};
   const rows=[
-    loader.shape({...base,id:'schedule:pmi',title:'미국 시카고 PMI 발표 예정',tickers:[],markets:['나스닥100','미 국채','달러'],indicator_intro:'시카고 PMI는 경기 활동 지표다.',keyword:'시카고 PMI 발표 예정'}),
-    loader.shape({...base,id:'schedule:eia',title:'미국 EIA 원유재고 발표 예정',tickers:[],markets:['나스닥100','미 국채','달러'],keyword:'EIA 원유재고 발표 예정'}),
+    loader.shape({...base,id:'schedule:claims',title:'미국 신규실업수당 청구건수 발표 예정',tickers:[],markets:['나스닥100','미 국채','달러'],indicator_intro:'고용 지표다.',keyword:'신규실업수당 발표 예정'}),
+    loader.shape({...base,id:'schedule:fed',title:'연준 인사 연설 예정',tickers:[],markets:[],keyword:'연준 인사 연설 예정'}),
     loader.shape({...base,id:'schedule:pair',title:'미국 고용지표 발표 예정',tickers:[],markets:[],article_format:'indicator_schedule_pair',keyword:'미국 고용지표 발표 예정'}),
-    loader.shape({...base,id:'schedule:meta',title:'메타 플랫폼스 CEO 청문회 증언 예정',tickers:['META'],markets:[],article_format:'ai_body',keyword:'메타 청문회 증언 예정'}),
-    loader.shape({...base,id:'schedule:earnings',title:'오라클 실적 발표 예정',tickers:['ORCL'],markets:[],keyword:'실적 발표 예정'})
+    loader.shape({...base,id:'schedule:aal',title:'아메리칸항공 실적 발표 예정',tickers:['AAL'],markets:[],article_format:'ai_body',keyword:'실적 발표 예정'}),
+    loader.shape({...base,id:'release:claims',category:'지표',title:'미국 신규실업수당 청구건수 발표',tickers:[],markets:['미 국채'],keyword:'신규실업수당 발표'}),
+    loader.shape({...base,id:'release:fed',category:'연준',title:'연준 기준금리 결정',tickers:[],markets:['미 국채'],keyword:'기준금리 결정'})
   ];
   loader.newsItems=()=>rows;
   w.GaemiGTPUsNewsAi.newsItems=()=>[];
   const ids=()=>[...root.querySelectorAll('[data-gnw-open]')].map(x=>x.dataset.gnwOpen).sort();
-  root.querySelector('[data-gnw-cat="시장"]').click();
-  root.querySelector('[data-gnw-sub="지표"]').click();
-  assert.deepEqual(ids(),['schedule:eia','schedule:pair','schedule:pmi']);
-  assert.equal(rows[0].category,'일정');
-  assert.ok(w.GaemiGTPNewsWidget.categoriesOf(rows[0]).includes('시장'));
-  assert.ok(!w.GaemiGTPNewsWidget.categoriesOf(rows[0]).includes('종목'));
-  root.querySelector('[data-gnw-cat="종목"]').click();
-  root.querySelector('[data-gnw-sub="일정"]').click();
-  assert.deepEqual(ids(),['schedule:earnings','schedule:meta']);
+  const cat=name=>root.querySelector('[data-gnw-cat="'+name+'"]').click();
+  const sub=name=>root.querySelector('[data-gnw-sub="'+name+'"]').click();
+  cat('전체'); sub('일정');
+  assert.deepEqual(ids(),['schedule:aal','schedule:claims','schedule:fed','schedule:pair']);
+  cat('시장'); sub('일정');
+  assert.deepEqual(ids(),['schedule:claims','schedule:fed','schedule:pair']);
+  assert.equal(root.querySelectorAll('[data-gnw-sub="일정"]').length,1);
+  assert.ok(!root.querySelector('[data-gnw-sub="일정"]').disabled);
+  cat('시장'); sub('지표');
+  assert.deepEqual(ids(),['release:claims']);
+  cat('시장'); sub('금리');
+  assert.deepEqual(ids(),['release:fed']);
+  cat('종목'); sub('일정');
+  assert.deepEqual(ids(),['schedule:aal']);
+  for(const row of rows.slice(0,3)) {
+    assert.equal(row.category,'일정');
+    const cats=w.GaemiGTPNewsWidget.categoriesOf(row);
+    assert.ok(cats.includes('시장') && cats.includes('일정') && !cats.includes('지표') && !cats.includes('종목'));
+  }
   assert.ok(w.GaemiGTPNewsWidget.categoriesOf(rows[3]).includes('종목'));
-  assert.ok(!w.GaemiGTPNewsWidget.categoriesOf(rows[3]).includes('시장'));
+});
+test('market movement filters use verified stored direction as an alias, never overwrite the category', async t => {
+  const now=new Date().toISOString();
+  const mk=(asset,change_pct)=>({asset,change_pct,status:'ok',name:asset,generated_at:now,lines:['시장 분석 기사'],keywords:['원인 키워드']});
+  const {root,w}=await widget(t,{ok:true,items:[mk('nasdaq',1),mk('gold',-1),mk('usclose',2),mk('btc',0)]});
+  const ids=()=>[...root.querySelectorAll('[data-gnw-open]')].map(x=>x.dataset.gnwOpen).sort();
+  const cat=name=>root.querySelector('[data-gnw-cat="'+name+'"]').click();
+  const sub=name=>root.querySelector('[data-gnw-sub="'+name+'"]').click();
+  cat('시장');sub('왜 올랐어?');
+  assert.deepEqual(ids(),['ai:market:nasdaq']);
+  cat('시장');sub('왜 떨어졌어?');
+  assert.deepEqual(ids(),['ai:market:gold']);
+  cat('시장');sub('지수');
+  assert.deepEqual(ids(),['ai:market:nasdaq','ai:market:usclose']);
+  cat('전체');sub('왜 올랐어?');
+  assert.deepEqual(ids(),['ai:market:nasdaq']);
+  const nasdaq=w.GaemiGTPUsNewsAi.newsItems().find(x=>x.ai.asset==='nasdaq');
+  assert.equal(nasdaq.category,'지수');assert.ok(nasdaq.issues.includes('#원인 키워드'));
+  const cats=w.GaemiGTPNewsWidget.categoriesOf(nasdaq);
+  assert.ok(cats.includes('시장') && cats.includes('지수') && cats.includes('왜 올랐어?'));
 });
