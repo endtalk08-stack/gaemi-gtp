@@ -142,9 +142,9 @@ class MarketAiTests(unittest.TestCase):
         self.assertEqual(counts, [1, 2])
         self.assertEqual(len(set(stamps[-1])), 2)   # each item has its own finish time
 
-    def test_publish_skips_dow_and_sp500_but_preserves_all_other_assets(self):
+    def test_publish_skips_dow_sp500_and_sox_but_preserves_all_other_assets(self):
         from unittest.mock import patch
-        expected = ["nasdaq", "sox", "btc", "us10y", "dxy", "gold", "wti", "usdkrw"]
+        expected = ["nasdaq", "btc", "us10y", "dxy", "gold", "wti", "usdkrw"]
         uploads = []
         def fake_analyze(asset, **kwargs):
             return {"asset": asset, "name": m.ASSETS[asset]["name"], "status": "ok",
@@ -158,6 +158,7 @@ class MarketAiTests(unittest.TestCase):
         self.assertEqual([x["asset"] for x in uploads[-1]["items"]], expected)
         self.assertIn("sp500", m.DEFAULT_ASSETS)
         self.assertIn("dow", m.DEFAULT_ASSETS)
+        self.assertIn("sox", m.DEFAULT_ASSETS)  # original source collection remains
 
     def test_collect_keeps_24_hours_in_r2(self):
         uploaded = {}
