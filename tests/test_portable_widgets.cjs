@@ -436,9 +436,11 @@ test('right panel constrains only vertical scrolling and keeps the moved news wi
 });
 
 
-test('retired TradingView loader code is removed; native history route remains',()=>{
+test('only daily TradingView loader is restored; native history route remains',()=>{
   const js=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js','utf8');
-  for(const source of ['mountTvDailyChart','mountTvChart','mountMarketTicker','tv-mini-chart.js','tv-ticker-tape.js','embed-widget-advanced-chart.js'])assert.ok(!js.includes(source),source);
+  for(const source of ['mountTvChart','mountMarketTicker','tv-mini-chart.js','tv-ticker-tape.js'])assert.ok(!js.includes(source),source);
+  assert.ok(js.includes('mountTvDailyChart'));
+  assert.ok(js.includes('embed-widget-advanced-chart.js'));
   assert.ok(js.includes('/market/us-daily-chart?symbol='));
   assert.ok(js.includes('renderInlineChart'));
   const html=readFileSync('frontend/index.html','utf8');
@@ -672,12 +674,120 @@ test('manual SPY and DIA moves preserve actual panel order across reloads and qu
   for(const x of [a,b,c]) x.dom.window.close();
 });
 
+test('daily TradingView chart drags from its invisible top-left hotspot to the left sidebar and restores its placement', () => {
+  const html = '<aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>';
+  const boot = (saved = {}) => {
+    const dom = new JSDOM(html, {url:'https://example.test/broadcast',runScripts:'outside-only'});
+    const w=dom.window; w.setInterval=()=>0; w.fetch=async()=>({ok:false});
+    w.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1','true');
+    for(const [k,v] of Object.entries(saved)) w.localStorage.setItem(k,v);
+    w.eval(readFileSync('frontend/widgets/catalog/catalog.js','utf8'));
+    w.eval(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js','utf8'));
+    const dock=w.GaemiGTPWidgetDock; dock.initialize();
+    return {dom,w,dock};
+  };
+  const {dom,w,dock}=boot({
+    'gaemiGTP_daily_chart_size_v1': JSON.stringify({width:360,height:320})
+  });
+  dock.add('qqq'); dock.add('schedule'); dock.add('daily-chart');
+  const card=w.document.querySelector('[data-central-widget-id="daily-chart"]');
+  const host=card.querySelector('[data-tv-daily-host]');
+  const grip=card.querySelector('[data-daily-chart-resize]');
+  const close=card.querySelector('[data-central-widget-remove="daily-chart"]');
+  const script=host.querySelector('script');
+  const config=JSON.parse(script.text);
+  assert.equal(config.autosize,true);
+  assert.equal(config.symbol,'FOREXCOM:NSXUSD');
+  assert.equal(config.interval,'D');
+  assert.equal(config.style,'1');
+  assert.equal(script.src,'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js');
+  assert.equal(config.allow_symbol_change,true);
+  assert.equal(config.hide_top_toolbar,false);
+  assert.equal(config.hide_legend,true);
+  assert.equal(dock.getPlacement('daily-chart'),'right');
+  const rightSlot=card.parentElement;
+  assert.equal(rightSlot.dataset.portableWidgetSlot,'right');
+  assert.equal(rightSlot.firstElementChild,card,'daily chart stays above other right-panel widgets');
+  assert.ok(close);
+  assert.equal(card.querySelector('.central-widget-card__daily-drag'),null,'visible title and move grip are removed');
+  assert.equal(card.querySelector('[data-widget-drag-handle]'),null,'daily chart has no generic visible drag handle');
+  const dragHandle=card.querySelector('[data-daily-chart-drag-handle]');
+  assert.ok(dragHandle,'an invisible drag hotspot is available at the chart top-left');
+  assert.equal(dragHandle.previousElementSibling,host,'drag hotspot overlays the chart rather than creating a separate title row');
+  assert.equal(close.previousElementSibling,dragHandle,'close control remains over the chart, not in a separate title row');
+  assert.equal(card.style.getPropertyValue('--daily-chart-width'),'360px');
+  assert.equal(card.style.getPropertyValue('--daily-chart-height'),'244px','legacy 320px height is migrated to the combined gold, dollar and headline height');
+
+  const css=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8');
+  const closeRule=css.match(/\.central-widget-card--tv-daily > \.central-widget-card__close--overlay\s*\{([^}]*)\}/);
+  assert.ok(closeRule,'daily chart has its own close-control position');
+  assert.match(closeRule[1],/top:\s*44px/,'X sits below the TradingView candle toolbar');
+  const chartFrameRule=css.match(/\.central-widget-card--tv-daily > \.tradingview-widget-container\s*\{([^}]*)\}/);
+  assert.ok(chartFrameRule);
+  assert.match(chartFrameRule[1],/inset:\s*0/,'chart fills the card after the title row is removed');
+  assert.match(css,/height:\s*var\(--daily-chart-height,\s*244px\)/);
+  const dragRule=css.match(/\.central-widget-card--tv-daily > \[data-daily-chart-drag-handle\]\s*\{([^}]*)\}/);
+  assert.ok(dragRule,'daily chart has a dedicated invisible drag hotspot');
+  assert.match(dragRule[1],/top:\s*44px/);
+  assert.match(dragRule[1],/left:\s*0/);
+  assert.match(dragRule[1],/width:\s*36px/);
+  assert.match(dragRule[1],/cursor:\s*grab/);
+
+  card.getBoundingClientRect=()=>({width:360,height:244,top:0,left:0,bottom:244,right:360});
+  dispatchPointer(w,grip,'pointerdown',360,244);
+  dispatchPointer(w,w.document,'pointermove',560,470);
+  dispatchPointer(w,w.document,'pointerup',560,470);
+  assert.equal(card.style.getPropertyValue('--daily-chart-width'),'560px');
+  assert.equal(card.style.getPropertyValue('--daily-chart-height'),'470px');
+  assert.equal(w.localStorage.getItem('gaemiGTP_daily_chart_size_v2'),JSON.stringify({width:560,height:470}));
+
+  const left=w.document.getElementById('leftMarketSidebar');
+  w.document.elementFromPoint=()=>left;
+  // Clicking the chart body must not start a drag or interfere with TradingView.
+  dispatchPointer(w,card,'pointerdown',20,0);
+  dispatchPointer(w,w.document,'pointermove',100,0);
+  dispatchPointer(w,w.document,'pointerup',100,0);
+  assert.equal(dock.getPlacement('daily-chart'),'right');
+  assert.equal(card.parentElement, rightSlot);
+
+  // The invisible top-left hotspot is the only area that starts a daily-chart drag.
+  dispatchPointer(w,dragHandle,'pointerdown',4,48);
+  dispatchPointer(w,w.document,'pointermove',100,0);
+  dispatchPointer(w,w.document,'pointerup',100,0);
+  assert.equal(dock.getPlacement('daily-chart'),'left','daily chart can be moved into the left sidebar');
+  const leftSlot=card.parentElement;
+  assert.equal(leftSlot.dataset.portableWidgetSlot,'left');
+  assert.equal(leftSlot.firstElementChild,card);
+  assert.equal(dock.move('daily-chart','center',{beforeId:'qqq'}),false,'daily chart is limited to the sidebars');
+  assert.equal(card.querySelector('[data-tv-daily-host]'),host);
+  assert.equal(host.querySelector('script'),script,'moving the chart does not remount the TradingView embed');
+
+  const slot=card.parentElement; Object.defineProperty(slot,'clientWidth',{value:316});
+  card.getBoundingClientRect=()=>({width:300,height:470,top:0});
+  dispatchPointer(w,grip,'pointerdown',300,470);
+  dispatchPointer(w,w.document,'pointermove',500,520);
+  dispatchPointer(w,w.document,'pointerup',500,520);
+  assert.equal(card.style.getPropertyValue('--daily-chart-width'),'284px');
+  assert.equal(card.style.getPropertyValue('--daily-chart-height'),'520px');
+  const saved=Object.fromEntries(['gaemiGTP_central_widget_dock_broadcast_v2','gaemiGTP_widget_placements_v1','gaemiGTP_daily_chart_size_v2'].map(k=>[k,w.localStorage.getItem(k)]));
+  const next=boot(saved);
+  const restored=next.w.document.querySelector('[data-central-widget-id="daily-chart"]');
+  assert.equal(next.dock.getPlacement('daily-chart'),'left','the left-sidebar placement survives refresh');
+  assert.equal(restored.parentElement.dataset.portableWidgetSlot,'left');
+  assert.equal(restored.style.getPropertyValue('--daily-chart-width'),'284px');
+  assert.equal(restored.style.getPropertyValue('--daily-chart-height'),'520px');
+  assert.equal(next.dock.move('daily-chart','right'),true,'the chart can also be moved back to the right sidebar');
+  assert.equal(next.dock.getPlacement('daily-chart'),'right');
+  dom.window.close(); next.dom.window.close();
+
+});
+
 test('retired TradingView widgets disappear from existing saved layouts, preserving all other IDs and positions',()=>{
   const dom=new JSDOM(readFileSync('frontend/index.html','utf8'),{url:'https://example.test/broadcast',runScripts:'outside-only'});
   const w=dom.window;w.setInterval=()=>0;w.fetch=async()=>({ok:false});
   w.localStorage.setItem('gaemiGTP_trading_value_widget_added_v1','true');
-  const retired=["market-ticker-tape","nasdaq-chart","treasury-10y-chart","semiconductor-chart","daily-chart","night-futures"];
-  const saved=['qqq',retired[0],'gold',retired[1],'us-10y',retired[2],'sox',retired[3],'schedule',retired[4],retired[5]];
+  const retired=["market-ticker-tape","nasdaq-chart","treasury-10y-chart","semiconductor-chart","night-futures"];
+  const saved=['qqq',retired[0],'gold',retired[1],'us-10y',retired[2],'sox',retired[3],'schedule',retired[4]];
   const places={qqq:'center',gold:'right','us-10y':'right',sox:'center',schedule:'left',...Object.fromEntries(retired.map(x=>[x,'left']))};
   const savedKey='gaemiGTP_central_widget_dock_broadcast_v2',placeKey='gaemiGTP_widget_placements_v1';
   w.localStorage.setItem(savedKey,JSON.stringify(saved));w.localStorage.setItem(placeKey,JSON.stringify(places));
