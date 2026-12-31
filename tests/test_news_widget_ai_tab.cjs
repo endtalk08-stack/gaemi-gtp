@@ -1440,7 +1440,7 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   assert.equal(titles().length, 2);
   assert.equal(root.querySelector('.gnw-subcategory.is-active'), null);
   root.querySelector('[data-gnw-cat="전체"]').click();
-  assert.equal(root.querySelectorAll('[data-gnw-sub]:not([disabled])').length, 22);   // 전체 enables every 소분류
+  assert.equal(root.querySelectorAll('[data-gnw-sub]:not([disabled])').length, 27);   // 전체 enables every 소분류
   root.querySelector('[data-gnw-sub="지표"]').click();
   assert.deepEqual(titles(), ['2026년 3분기 국내총생산(GDP, 2차 추정치)']);
   root.querySelector('[data-gnw-cat="업종"]').click();
