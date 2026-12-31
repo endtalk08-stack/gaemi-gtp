@@ -32,10 +32,7 @@
   };
   const subOf = item => {
     if (item && item.source === 'FinancialJuice') return wireSubOf(item);
-    // Economic calendar alerts are market indicators, not company schedules.
-    // Preserve their stored 일정 category for the existing prayer/TTS presentation.
-    if (item.source === '개미지티피' && item.category === '일정' && !(item.tickers || []).length &&
-        (item.article_format === 'indicator_schedule_pair' || String(item.indicator_intro || '').trim() || (item.markets || []).length)) return '지표';
+    // All upcoming schedules share 일정; the actual release keeps its stored 지표/금리 category.
     if (item.category === '시장' &&
         (item.article_format === 'bitcoin_two_sentence_summary' || item.ai?.asset === 'btc')) return '가상자산';
     const category = LEGACY[item.category] || item.category;
@@ -48,7 +45,11 @@
   // FinancialJuice wire news is 대분류 속보 only, whatever label it carries (owner 2026-12-06).
   const isThemeClose = item => item?.article_format === 'us_theme_close';
   const isSectorWhyUp = item => item?.source==='개미지티피' && ['us_sector_why_up','kr_sector_why_up'].includes(item?.article_format) && item?.main_category==='업종' && item?.category===WHY_UP;
-  const mainOf = item => isSectorWhyUp(item) ? '업종' : item?.ai?.reuters && ['시장','종목','업종','테마'].includes(item.main_category) ? item.main_category : isThemeClose(item) ? '테마' : item?.editorial_manual && ['속보','시장','업종','테마','종목'].includes(item.category)
+  // A calendar event without a company ticker is a market schedule (Fed and macro).
+  // The calendar's explicit corporate earnings keyword stays corporate even if its ticker is missing.
+  const isMarketSchedule = item => item?.source === '개미지티피' && item.category === '일정' &&
+    !(item.tickers || []).length && !item.ai?.alpaca && item.keyword !== '실적 발표 예정';
+  const mainOf = item => isMarketSchedule(item) ? '시장' : isSectorWhyUp(item) ? '업종' : item?.ai?.reuters && ['시장','종목','업종','테마'].includes(item.main_category) ? item.main_category : isThemeClose(item) ? '테마' : item?.editorial_manual && ['속보','시장','업종','테마','종목'].includes(item.category)
     ? item.category : (item && item.source === 'FinancialJuice') ? '속보' : OWN_MAIN.includes(subOf(item)) ? '업종' : (subOf(item) === '시장' || SUBS['시장'].includes(subOf(item))) ? '시장' : '종목';
   // The 시장 / 업종 / 종목 tab that also lists a 외신 row ('' when it has no rule label).
   const wireMainOf = item => {
@@ -580,9 +581,15 @@
     const fields=[item.title,item.summary,item.body,item.source,item.category,...(item.tickers||[]),...taxonomyLabels(item,'related_sectors'),...taxonomyLabels(item,'related_themes')];
     return c && (!q || fields.map(normalizeNewsSearch).join(' ').includes(q));
   }
+  // Keep the stored category (지수/원자재/etc.) while exposing verified movement as an additional filter.
+  function movementFilter(item) {
+    const badge = broadcastMoveBadge(item);
+    return badge === '왜 올랐을까?' ? WHY_UP : badge === '왜 하락했을까?' ? WHY_DOWN : '';
+  }
+  const subMatches = (item, part) => !part || subOf(item) === part || movementFilter(item) === part;
   function inCategory(item, view = { selected, sub, taxonomySelection }) {
     const { selected: tab, sub: part, taxonomySelection: label } = view;
-    if (tab === '전체') return !part || subOf(item) === part;
+    if (tab === '전체') return subMatches(item, part);
     if (tab === '속보') return isWire(item) && (!part || subOf(item) === part);
     const main = isWire(item) ? wireMainOf(item) : mainOf(item);
     const field = taxonomyField(tab);
@@ -597,7 +604,7 @@
       // Keep existing ETF/industry news in the sector view even without new metadata.
       return labels.length > 0 || (tab === '업종' && main === '업종') || (item?.ai?.reuters && main === tab);
     }
-    return main === tab && (!part || subOf(item) === part);
+    return main === tab && subMatches(item, part);
   }
   function listTimeText(item) {
     if (item?.ai?.alpaca) return alpacaAnalysisTimeText(item);
@@ -1948,7 +1955,7 @@
   window.addEventListener('gaemi:widget-change', syncAiRefresh);
 
   // Existing tabs retain the shared 소분류 block. Sector/theme tabs use their own metadata filter.
-  const subsOn = group => ['전체','속보'].includes(selected) || selected === group;
+  const subsOn = () => true; // one shared middle-filter block; neither group is disabled
   function renderList(host) {
     host.innerHTML = `
       <div class="gnw-tabbar">
@@ -2321,6 +2328,8 @@
     }
     const sub = subOf(item);
     if (sub) out.add(sub);
+    const movement = movementFilter(item);
+    if (movement) out.add(movement);
     return [...out];
   }
   // captionOf: the same keyword caption the broadcast shows while reading an article (뉴스 페이지 첫 화면 최신 기사 5줄, 민재 2026-12-21).
