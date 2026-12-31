@@ -578,3 +578,23 @@ test('Quartr earnings calls are separate stock articles and start notices in the
   const schedule=await(await calendar({env})).json();
   assert.ok(schedule.items.some(x=>x.kind==='earnings_call'&&x.title==='마이크론 어닝콜 시작 알림'&&x.time===now));
 });
+
+test('own market impact is appended only to eligible completed articles, not schedules or wire', async () => {
+  const { onRequestGet: macro } = await import('../functions/news/macro/us.js');
+  const now = new Date().toISOString(), impact = '예상보다 높은 원유재고는 유가에 하락 압력을 줄 수 있다.';
+  const base = {source:'개미지티피',published_at:now,summary:'',tickers:[],markets:['WTI 유가'],issues:['EIA 원유재고 예상 상회'],keyword:'EIA 원유재고 예상 상회',market_impact:impact};
+  const input = [
+    {...base,id:'0654321000000001',category:'지표',title:'미국 EIA 원유재고는 496만으로 예상보다 높았다.'},
+    {...base,id:'0654321000000002',category:'일정',title:'미국 EIA 원유재고 발표 예정이다.'},
+    {...base,id:'0654321000000003',category:'실적',title:'마이크론은 EPS 예상치를 상회했다.',market_impact:'실적 기대를 뒷받침할 수 있다.',tickers:['MU'],markets:[],keyword:'실적 서프라이즈',issues:['EPS 예상치 상회']},
+    {...base,id:'0654321000000004',category:'지표',title:'미국 신규 실업수당은 예상과 같았다.',market_impact:''},
+  ];
+  const env={DATA_R2:{get:async key=>({json:async()=>({ok:true,items:key.endsWith('/OWNNEWS.json')?input:[]})})}};
+  const result=await(await macro({env})).json();
+  function row(i){return result.items.find(x=>x.id==='macro:'+ input[i].id);}
+  assert.equal(row(0).title,input[0].title+' '+impact);
+  assert.equal(row(0).keyword,input[0].keyword);
+  assert.equal(row(1).title,input[1].title);
+  assert.equal(row(2).title,input[2].title+' '+input[2].market_impact);
+  assert.equal(row(3).title,input[3].title);
+});
