@@ -54,7 +54,7 @@
     const stockTagged = row.source === '개미지티피' && (row.category === '실적' || row.category === '투자의견');
     const krPopular = ['kr_popular_published_summary', 'kr_popular_surge', 'us_popular_surge', 'us_popular_close', 'kr_ipo'].includes(row.article_format);
     const themeClose = row.article_format === 'us_theme_close';
-    const sectorWhyUp = ['us_sector_why_up','kr_sector_why_up'].includes(row.article_format);
+    const sectorWhyUp = ['us_sector_why_up','kr_sector_why_up','us_sector_why_down','kr_sector_why_down'].includes(row.article_format);
     const taxonomy = sectorWhyUp || themeClose || row.source === 'FinancialJuice' || aiBody || stockTagged || krPopular;
     const body = aiBody ? String(row.body || summary).trim() : summary;
     // White House: title and body as they are; only the 관련 이슈 is one short fixed word.
