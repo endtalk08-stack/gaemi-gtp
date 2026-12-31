@@ -87,6 +87,7 @@
         !/^(?:kr_|us_popular_surge)/.test(row.article_format||'')&&
         symbols.some(s=>/^[A-Z][A-Z0-9.\-]{0,14}$/.test(s));
       if(/^(?:kr_|us_popular_surge)/.test(row.article_format||''))continue;
+      if(!feature && row.main_category!=='종목' && !window.GaemiGTPNewsWidget?.categoriesOf?.(row)?.includes('종목'))continue;
       const symbol=(feature?symbols.find(s=>/^[A-Z][A-Z0-9.\-]{0,14}$/.test(s)):symbols.find(s=>members.has(s)));
       if(!symbol)continue;
       const member=members.get(symbol);
