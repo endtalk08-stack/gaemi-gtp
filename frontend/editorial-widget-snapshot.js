@@ -38,14 +38,14 @@
   return {id:right?'kr-popular':kind==='sector'?'rising-sector':'schedule',where:right?'right':'left',width:pcWidth(right)};
  }
  function contents(kind,layout,markup,tone){
-  const light=tone==='light'||tone==='white',right=layout.where==='right',center=layout.where==='center';
+  const light=tone==='light'||tone==='white',gray=tone==='gray',right=layout.where==='right',center=layout.where==='center';
   const panelId=center?'centralWidgetDock':right?'rightPanelContent':'leftMarketSidebar';
   const slotStyle=right?'display:flex;flex-direction:column;gap:8px;padding:8px;min-width:0;flex-shrink:0;max-height:none;overflow:visible':'display:flex;flex-direction:column;gap:8px;padding:8px 16px;min-width:0;flex-shrink:0';
   const shell=center?'<div id="centralWidgetDock" class="central-widget-dock"><div id="centralWidgetDockBody" class="central-widget-dock__body">'+markup+'</div></div>':
    '<div id="'+panelId+'"><div data-portable-widget-slot="'+layout.where+'" style="'+slotStyle+'">'+markup+'</div></div>';
   return '<!doctype html><html lang="ko"'+(light?'':' class="dark"')+' data-theme="'+(light?'light':'dark')+'" data-broadcast-market-layout data-recording-snapshot><head><meta charset="UTF-8">'+
    indexCSS.map(src=>'<link rel="stylesheet" href="'+src+'">').join('')+
-   '<style>html,body{margin:0;padding:0;background:var(--gtp-bg)}#'+panelId+'{width:'+layout.width+'px;box-sizing:border-box}'+(kind==='schedule'?'#leftMarketSidebar,.central-widget-card--schedule,[data-schedule-root],.gsc-list{height:auto!important;max-height:none!important;overflow:visible!important}':'')+'</style>'+
+   '<style>'+ (gray?'html.dark[data-recording-snapshot]{--gtp-bg:#292b30;--gtp-panel-bg:#292b30;--gtp-surface:#32343a;--gtp-surface-2:#35373d;--gtp-surface-3:#393b41}':'') +'html,body{margin:0;padding:0;background:var(--gtp-bg)}#'+panelId+'{width:'+layout.width+'px;box-sizing:border-box}'+(kind==='schedule'?'#leftMarketSidebar,.central-widget-card--schedule,[data-schedule-root],.gsc-list{height:auto!important;max-height:none!important;overflow:visible!important}':'')+'</style>'+
    scripts[kind].map(src=>'<script src="'+src+'"></script>').join('')+'<script src="'+captureScript+'"></script></head><body>'+shell+'</body></html>';
  }
  function timed(p,ms){let timer;return Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('snapshot_timeout')),ms);})]).finally(()=>clearTimeout(timer));}
@@ -92,8 +92,8 @@
    if(!host||typeof w.html2canvas!=='function')throw Error('snapshot_unavailable');
    w.GaemiGTPUsNewsAi=window.GaemiGTPUsNewsAi;w.GaemiGTPUsMacroNews=window.GaemiGTPUsMacroNews;
    w.GaemiGTPTradingValueNames=window.GaemiGTPTradingValueNames;w.GaemiGTPNewsWidget=window.GaemiGTPNewsWidget;
-   const articles=window.GaemiGTPNewsData?.getItems?.()||[],light=tone==='light'||tone==='white';
-   const bg=w.getComputedStyle(doc.documentElement).getPropertyValue('--gtp-bg').trim()||(light?'#f8fafc':'#0f1013');
+   const articles=window.GaemiGTPNewsData?.getItems?.()||[],light=tone==='light'||tone==='white',gray=tone==='gray';
+   const bg=w.getComputedStyle(doc.documentElement).getPropertyValue('--gtp-bg').trim()||(light?'#f8fafc':gray?'#292b30':'#0f1013');
    const ranked=kind==='topics'?w.GaemiGTPNewsTopicRanking?.rank(rows,Date.now()):null;
    const kinds=ranked?['sector','theme','stock'].filter(k=>ranked[k]?.length):[];
    if(kind==='topics'&&!kinds.length)return [];
@@ -109,7 +109,7 @@
     const pixels=ctx.getImageData(0,0,retained.width,retained.height).data;
     if(validate){let background=0,ink=0;for(let p=0;p<pixels.length;p+=64){
       if(light){if(pixels[p]>210&&pixels[p+1]>210&&pixels[p+2]>210)background++;if(pixels[p]<150||pixels[p+1]<150||pixels[p+2]<150)ink++;}
-      else{if(pixels[p]<35&&pixels[p+1]<35&&pixels[p+2]<35)background++;if(pixels[p]>90||pixels[p+1]>90||pixels[p+2]>90)ink++;}
+      else{const limit=gray?64:35;if(pixels[p]<limit&&pixels[p+1]<limit&&pixels[p+2]<limit)background++;if(pixels[p]>90||pixels[p+1]>90||pixels[p+2]>90)ink++;}
     }if(background<100||ink<100)throw Error('snapshot_blank: background='+background+' ink='+ink);}
     return retained;
    }
