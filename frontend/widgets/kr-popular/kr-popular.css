@@ -189,26 +189,30 @@
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero .kr-popular__article-age{grid-column:3;grid-row:1}
 
 /* Compact US news list: same title size as the existing market quote cards,
-   then a single full-width news line. Keep market controls accessible. */
+   then up to two full-width news lines. Keep market controls accessible. */
 .gtv.kr-popular--us-news .kr-popular__group-head{display:none!important}
-.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows{gap:4px;padding:0 12px 8px}
+.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows{gap:8px;padding:0 12px 8px}
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .market-stock-row,
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero{margin:0;min-height:0}
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__headline,
-.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero .kr-popular__headline{grid-template-columns:fit-content(44%) minmax(0,1fr) max-content;column-gap:6px;row-gap:1px;justify-content:stretch;align-items:baseline}
+.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero .kr-popular__headline{grid-template-columns:fit-content(52%) minmax(0,1fr) max-content;column-gap:6px;row-gap:1px;justify-content:stretch;align-items:baseline}
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__left-group,
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero .kr-popular__left-group{grid-column:1;grid-row:1;justify-content:flex-start;min-width:0}
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .market-stock-name,
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero .market-stock-name{font-size:var(--gtp-quote-size,16px)!important;line-height:20px!important;font-weight:var(--gtp-quote-weight,700);letter-spacing:-.3px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:normal;min-width:0}
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__taxonomy,
-.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero .kr-popular__taxonomy{grid-column:2;grid-row:1;justify-content:flex-end;text-align:right;padding:0;gap:4px;min-width:0}
+.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero .kr-popular__taxonomy{grid-column:2;grid-row:1;justify-content:flex-start;text-align:left;padding:0;gap:4px;min-width:0}
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__taxonomy-themes{flex:0 1 auto}
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__article-age,
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero .kr-popular__article-age{grid-column:3;grid-row:1;justify-self:end}
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__issue,
-.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero .kr-popular__issue{grid-column:1/-1;grid-row:2;min-height:20px;text-align:left}
+.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero .kr-popular__issue{grid-column:1/-1;grid-row:2;min-height:20px;text-align:left;white-space:normal;overflow-wrap:anywhere;word-break:keep-all;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-overflow:ellipsis}
 @media(min-width:768px){
  .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .market-stock-name,
  .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero .market-stock-name{font-size:21px!important;line-height:24px!important}
  .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__issue{min-height:24px}
 }
+
+/* Actual company ticker replaces the ordinal; the taxonomy starts right after the name. */
+.gtv.kr-popular--us-news #krPopularRows .kr-popular__ticker{flex:0 0 auto;color:var(--gtp-muted);font-size:clamp(11px,3cqi,14px);font-weight:600;line-height:1.2;white-space:nowrap}
+.gtv.kr-popular--us-news #krPopularRows .kr-popular__ticker[hidden]{display:none}
