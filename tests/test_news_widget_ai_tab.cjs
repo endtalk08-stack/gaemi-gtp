@@ -58,10 +58,11 @@ function keepNewsWithinRepeatWindow(w) {
 test('tabs and 소분류 order, and the loader asks for market AI, intros and macro news only', async (t) => {
   const { requested, root } = await widget(t);
   const tabs = [...root.querySelectorAll('[data-gnw-cat]')].map(b => b.textContent);
-  assert.deepEqual(tabs, ['전체', '외신', '시장', '섹터', '테마', '종목']);
+  assert.deepEqual(tabs, ['전체', '외신', '시장', '섹터', '테마', '종목', '경제']);
   const subs = [...root.querySelectorAll('[data-gnw-sub]')].map(b => b.textContent);
   assert.equal(subs[0], '일정');                        // no 전체 chip; 종목 소분류 in time order
   assert.deepEqual(subs.slice(0, 15), ['일정', '투자의견', '실적', '어닝콜', '기술적', '왜 올랐어?', '왜 떨어졌어?', '움직임', '수급', '계약', '제품', '재무', '인수합병', '경영', '법률']);
+  assert.deepEqual(subs.slice(-5), ['경제정책','세금','금융제도','주식상식','경제상식']);
   // The 120b TOP20 stock analysis (/news/ai/us/top20) was removed on 2026-12-15.
   assert.deepEqual([...new Set(requested)].sort(),
     ['/news/ai/us/market?include=kr', '/news/ai/us/profiles', '/news/macro/us']);
@@ -2812,3 +2813,14 @@ test('every main tab exposes the identical enabled middle filters; taxonomy rema
   assert.ok(w.GaemiGTPNewsWidget.categoriesOf(rows[2]).includes('왜 올랐어?'));
   assert.ok(!w.GaemiGTPNewsWidget.categoriesOf(rows[3]).includes('왜 올랐어?'));
 });
+
+ test('Hankyung economy does not land in stock or foreign categories', async (t) => {
+ const { w, root } = await widget(t);
+ const article={id:'hk-economy',provider:'Hankyung',source:'개미지티피',main_category:'경제',category:'세금',title:'분리과세 설명',body:'세금 개념 설명',keyword:'배당소득 분리과세 기준',published_at:new Date().toISOString(),tickers:[]};
+ assert.deepEqual(Array.from(w.GaemiGTPNewsWidget.categoriesOf(article)).sort(),['경제','세금','전체'].sort());
+ w.GaemiGTPNewsWidget.setItems([article]);
+ root.querySelector('[data-gnw-cat="경제"]').click();
+ assert.ok(root.querySelector('[data-gnw-open="hk-economy"]'));
+ root.querySelector('[data-gnw-cat="종목"]').click();
+ assert.equal(root.querySelector('[data-gnw-open="hk-economy"]'),null);
+ });
