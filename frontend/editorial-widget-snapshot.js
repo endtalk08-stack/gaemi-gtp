@@ -45,7 +45,7 @@
    '<div id="'+panelId+'"><div data-portable-widget-slot="'+layout.where+'" style="'+slotStyle+'">'+markup+'</div></div>';
   return '<!doctype html><html lang="ko"'+(light?'':' class="dark"')+' data-theme="'+(light?'light':'dark')+'" data-broadcast-market-layout data-recording-snapshot><head><meta charset="UTF-8">'+
    indexCSS.map(src=>'<link rel="stylesheet" href="'+src+'">').join('')+
-   '<style>'+ (gray?'html.dark[data-recording-snapshot]{--gtp-bg:#292b30;--gtp-panel-bg:#292b30;--gtp-surface:#32343a;--gtp-surface-2:#35373d;--gtp-surface-3:#393b41}':'') +'html,body{margin:0;padding:0;background:var(--gtp-bg)}#'+panelId+'{width:'+layout.width+'px;box-sizing:border-box}'+(kind==='schedule'?'#leftMarketSidebar,.central-widget-card--schedule,[data-schedule-root],.gsc-list{height:auto!important;max-height:none!important;overflow:visible!important}':'')+'</style>'+
+   '<style>'+ (gray?'html.dark[data-recording-snapshot]{--gtp-bg:#292b30;--gtp-panel-bg:#292b30;--gtp-surface:#32343a;--gtp-surface-2:#35373d;--gtp-surface-3:#393b41}':light?'html[data-recording-snapshot][data-theme="light"]{--gtp-bg:#B4B0AD;--gtp-panel-bg:#B4B0AD;--gtp-surface:#B4B0AD;--gtp-surface-2:#BCB8B5;--gtp-surface-3:#C4C0BD}':'') +'html,body{margin:0;padding:0;background:var(--gtp-bg)}#'+panelId+'{width:'+layout.width+'px;box-sizing:border-box}'+(kind==='schedule'?'#leftMarketSidebar,.central-widget-card--schedule,[data-schedule-root],.gsc-list{height:auto!important;max-height:none!important;overflow:visible!important}':'')+'</style>'+
    scripts[kind].map(src=>'<script src="'+src+'"></script>').join('')+'<script src="'+captureScript+'"></script></head><body>'+shell+'</body></html>';
  }
  function timed(p,ms){let timer;return Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('snapshot_timeout')),ms);})]).finally(()=>clearTimeout(timer));}
@@ -93,7 +93,7 @@
    w.GaemiGTPUsNewsAi=window.GaemiGTPUsNewsAi;w.GaemiGTPUsMacroNews=window.GaemiGTPUsMacroNews;
    w.GaemiGTPTradingValueNames=window.GaemiGTPTradingValueNames;w.GaemiGTPNewsWidget=window.GaemiGTPNewsWidget;
    const articles=window.GaemiGTPNewsData?.getItems?.()||[],light=tone==='light'||tone==='white',gray=tone==='gray';
-   const bg=w.getComputedStyle(doc.documentElement).getPropertyValue('--gtp-bg').trim()||(light?'#f8fafc':gray?'#292b30':'#0f1013');
+   const bg=w.getComputedStyle(doc.documentElement).getPropertyValue('--gtp-bg').trim()||(light?'#B4B0AD':gray?'#292b30':'#0f1013');
    const ranked=kind==='topics'?w.GaemiGTPNewsTopicRanking?.rank(rows,Date.now()):null;
    const kinds=ranked?['sector','theme','stock'].filter(k=>ranked[k]?.length):[];
    if(kind==='topics'&&!kinds.length)return [];
@@ -108,7 +108,7 @@
     const ctx=retained.getContext('2d');ctx.drawImage(image,0,0);
     const pixels=ctx.getImageData(0,0,retained.width,retained.height).data;
     if(validate){let background=0,ink=0;for(let p=0;p<pixels.length;p+=64){
-      if(light){if(pixels[p]>210&&pixels[p+1]>210&&pixels[p+2]>210)background++;if(pixels[p]<150||pixels[p+1]<150||pixels[p+2]<150)ink++;}
+      if(light){if(pixels[p]>155&&pixels[p+1]>155&&pixels[p+2]>155)background++;if(pixels[p]<150||pixels[p+1]<150||pixels[p+2]<150)ink++;}
       else{const limit=gray?64:35;if(pixels[p]<limit&&pixels[p+1]<limit&&pixels[p+2]<limit)background++;if(pixels[p]>90||pixels[p+1]>90||pixels[p+2]>90)ink++;}
     }if(background<100||ink<100)throw Error('snapshot_blank: background='+background+' ink='+ink);}
     return retained;
