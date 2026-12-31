@@ -773,7 +773,8 @@ def analyze_usclose(*, now, quotes, groq=None, fetch=read_stored_market_news, re
             return {**out,"status":"wrong_number","tokens":tokens}
     return {**out,"status":"ok","tokens":tokens,"keywords":[result["keywords"][0].strip()],
             "lines":[l.strip() for l in result["lines"]],"source_ids":result["source_ids"],
-            "session_date":day.isoformat(),"related_assets":list(US_CLOSE_INDEXES)}
+            "session_date":day.isoformat(),"related_assets":list(US_CLOSE_INDEXES),
+            **({"market_direction":{"상승":"up","하락":"down"}[movement]} if movement in {"상승","하락"} else {})}
 
 
 MARKET_KEY = "news/ai/us/MARKET.json"
@@ -790,6 +791,7 @@ def site_item(result, generated_at):
             "unit": ASSETS.get(result["asset"], {}).get("unit") or "%",
             "article_format": "market_free_summary",
             **({"related_assets":result["related_assets"],"session_date":result["session_date"]} if result["asset"]==US_CLOSE_ASSET else {}),
+            **({"market_direction":result["market_direction"]} if result["asset"]==US_CLOSE_ASSET and result.get("market_direction") in {"up","down"} else {}),
             "keywords": [label] if label else [],
             "lines": result["lines"],
             **({"headline": label} if label else {}),

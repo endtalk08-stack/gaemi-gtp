@@ -449,7 +449,15 @@ class CombinedUsCloseTest(unittest.TestCase):
         self.assertEqual(len(calls),1)
         self.assertIn("2026-12-24",calls[0])
         self.assertEqual(out["session_date"],"2026-12-24")
-        self.assertEqual(m.site_item(out,now.isoformat())["related_assets"],list(m.US_CLOSE_INDEXES))
+        site=m.site_item(out,now.isoformat())
+        self.assertEqual(site["related_assets"],list(m.US_CLOSE_INDEXES))
+        self.assertEqual(site["market_direction"],"up")
+        self.assertIsNone(site["change_pct"])
+        for expected,changes in (("down",[-1,-1,-1]),(None,[1,-1,1]),(None,[1,0,1])):
+            q={a:{**quotes[a],"change":v,"change_pct":v} for a,v in zip(m.US_CLOSE_INDEXES,changes)}
+            result=m.analyze_usclose(now=now,quotes=q,groq=groq,fetch=lambda _:articles,reader=lambda *a,**k:[])
+            self.assertEqual(result["status"],"ok")
+            self.assertEqual(m.site_item(result,now.isoformat()).get("market_direction"),expected)
         bad=m.analyze_usclose(now=now,quotes=quotes,groq=lambda _:({"keywords":["무역 휴전 연장으로 상승"],"lines":["상승했다."]},1),fetch=lambda _:articles,reader=lambda *a,**k:[])
         self.assertEqual(bad["status"],"invalid")
     def test_collect_indexes_independently(self):

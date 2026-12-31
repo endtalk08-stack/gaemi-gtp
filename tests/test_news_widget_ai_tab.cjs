@@ -2738,25 +2738,33 @@ test('one 일정 filter serves macro, Fed and company schedules while releases s
   }
   assert.ok(w.GaemiGTPNewsWidget.categoriesOf(rows[3]).includes('종목'));
 });
-test('market movement filters use verified stored direction as an alias, never overwrite the category', async t => {
+test('directional analyses have why subcategories while preserving source data, main group and old aggregates', async t => {
   const now=new Date().toISOString();
-  const mk=(asset,change_pct)=>({asset,change_pct,status:'ok',name:asset,generated_at:now,lines:['시장 분석 기사'],keywords:['원인 키워드']});
-  const {root,w}=await widget(t,{ok:true,items:[mk('nasdaq',1),mk('gold',-1),mk('usclose',2),mk('btc',0)]});
+  const mk=(asset,change_pct,extra={})=>({asset,change_pct,status:'ok',name:asset,generated_at:now,lines:['시장 분석 기사'],keywords:['원인 키워드'],...extra});
+  let reader;
+  const {root,w}=await widget(t,{ok:true,items:[mk('nasdaq',1),mk('gold',-1),mk('usclose',null),mk('btc',0),mk('sox',1),mk('krclose',null,{market_direction:'down'})]},undefined,r=>{reader=r});
   const ids=()=>[...root.querySelectorAll('[data-gnw-open]')].map(x=>x.dataset.gnwOpen).sort();
   const cat=name=>root.querySelector('[data-gnw-cat="'+name+'"]').click();
   const sub=name=>root.querySelector('[data-gnw-sub="'+name+'"]').click();
   cat('시장');sub('왜 올랐어?');
   assert.deepEqual(ids(),['ai:market:nasdaq']);
   cat('시장');sub('왜 떨어졌어?');
-  assert.deepEqual(ids(),['ai:market:gold']);
+  assert.deepEqual(ids(),['ai:market:gold','ai:market:krclose']);
   cat('시장');sub('지수');
-  assert.deepEqual(ids(),['ai:market:nasdaq','ai:market:usclose']);
+  assert.deepEqual(ids(),['ai:market:usclose']);
   cat('전체');sub('왜 올랐어?');
-  assert.deepEqual(ids(),['ai:market:nasdaq']);
+  assert.deepEqual(ids(),['ai:market:nasdaq','ai:market:sox']);
+  cat('업종');sub('왜 올랐어?');
+  assert.deepEqual(ids(),['ai:market:sox']);
   const nasdaq=w.GaemiGTPUsNewsAi.newsItems().find(x=>x.ai.asset==='nasdaq');
   assert.equal(nasdaq.category,'지수');assert.ok(nasdaq.issues.includes('#원인 키워드'));
   const cats=w.GaemiGTPNewsWidget.categoriesOf(nasdaq);
-  assert.ok(cats.includes('시장') && cats.includes('지수') && cats.includes('왜 올랐어?'));
+  assert.ok(cats.includes('시장') && !cats.includes('지수') && cats.includes('왜 올랐어?'));
+  const displayed=reader();
+  assert.equal(displayed.find(x=>x.id==='ai:market:nasdaq').display_category,'왜 올랐어?');
+  assert.equal(displayed.find(x=>x.id==='ai:market:sox').display_category,'왜 올랐어?');
+  assert.equal(displayed.find(x=>x.id==='ai:market:sox').main_category,'업종');
+  assert.equal(displayed.find(x=>x.id==='ai:market:usclose').display_category,'지수');
 });
 
 

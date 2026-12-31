@@ -58,6 +58,7 @@ function cleanItem(raw) {
     change_pct: number(raw.change_pct), change: number(raw.change),
     unit: raw.unit === '%p' ? '%p' : '%',
     ...(free ? { article_format:'market_free_summary' } : {}),
+    ...(combined && ['up','down'].includes(raw.market_direction) ? { market_direction:raw.market_direction } : {}),
     ...(combined ? { related_assets: raw.asset === 'krclose' ? ['kospi','kosdaq'] : ['nasdaq','sp500','dow'], session_date: text(raw.session_date,10) } : {}),
     keywords: market ? (headline ? [headline] : []) : keywords, lines, generated_at: text(raw.generated_at, 40)
   };
