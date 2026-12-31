@@ -15,8 +15,7 @@
   let groupIndex=0, groupPages=[], unsubscribeRoll=null, unsubscribeNews=null;
   let detailTimer=0, detailPhase='taxonomy';
   const GROUP_SIZE=4;
-  const US_NEWS_PAGE_SIZE_KEY='gaemiGTP_us_company_news_page_size_v1';
-  let usPageSize=GROUP_SIZE;
+  const US_NEWS_PAGE_SIZE=10;
   const stockUnits=name=>String(Math.max(3,[...name].reduce((n,ch)=>n+(/[A-Za-z0-9]/.test(ch)?.65:1),0)));
   const grouped = node => window.GaemiGTPPageMode==='broadcast' && Boolean(node);
   // Restore only the widget placement; start folded on each page load.
@@ -94,31 +93,37 @@
       if(grouped(active))updateDetail(parts);
     }
   }
-  // Fit as many complete compact articles as the actual visible panel can hold,
-  // accounting for all other right panel cards rather than guessing a viewport.
-  function usPanelSpace(host, rows) {
-    const panel=host.closest('#rightPanelContent')||host.closest('#rightPanel');
-    const card=host.closest('[data-central-widget-id="kr-popular"]')||host;
-    const pr=panel?.getBoundingClientRect(),cr=card.getBoundingClientRect();
-    if(!pr||!Number.isFinite(pr.bottom)||pr.height<200||cr.height<60||cr.top<pr.top-2||!rows.length)return null;
-    const siblings=Array.from(card.parentElement?.children||[]).map(n=>n.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
-    const bottom=Math.min(pr.bottom,window.innerHeight||pr.bottom);
-    const end=Math.max(cr.bottom,...siblings.map(r=>r.bottom));
-    const rects=rows.map(row=>row.getBoundingClientRect()).filter(r=>Number.isFinite(r.height)&&r.height>0);
-    if(!rects.length)return null;
-    const gap=parseFloat(window.getComputedStyle(host.querySelector('.kr-popular__rows')).rowGap)||4;
-    const steps=rects.slice(1).map((r,i)=>r.top-rects[i].top).filter(v=>Number.isFinite(v)&&v>0);
-    const step=Math.max(...rects.map(r=>r.height+gap),...steps);
-    return {room:bottom-end, step};
-  }
-  function persistUsPageSize(size){
-    try{localStorage.setItem(US_NEWS_PAGE_SIZE_KEY,String(size));}catch(_){}
-  }
   function stripUsAdr(value){
     return String(value||'').replace(/\s*\(\s*ADR\s*\)\s*$/i,'').replace(/\s+ADR\s*$/i,'').trim();
   }
   function usNewsDisplayName(item){
     return stripUsAdr(window.GaemiGTPTradingValueNames?.nameFor?.(item.symbol)||item.name);
+  }
+  // Match the news page's existing local company logo/color mark.
+  // Keep it one name-line tall; never download an image or request a quote.
+  function updateUsTicker(node,value){
+    const mark=window.GaemiGTPTickerMarks?.stock?.(value);
+    const ticker=mark?.label||String(value||'').trim();
+    node.hidden=!ticker;
+    node.title=ticker;node.setAttribute('aria-label',ticker);
+    if(node.dataset.ticker===ticker)return;
+    node.dataset.ticker=ticker;
+    node.replaceChildren();
+    const logo=window.GaemiGTPStockMarks?.[ticker];
+    const hasLogo=Boolean(logo&&typeof logo.path==='string');
+    node.classList.toggle('kr-popular__ticker--logo',hasLogo);
+    if(hasLogo){
+      const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      svg.setAttribute('viewBox',logo.viewBox||'0 0 24 24');
+      const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+      path.setAttribute('d',logo.path);path.setAttribute('fill','#'+logo.color);
+      svg.append(path);node.append(svg);
+      node.style.removeProperty('background-color');node.style.removeProperty('font-size');
+    }else{
+      node.textContent=ticker;
+      node.style.backgroundColor=mark?.color||'#475569';
+      node.style.fontSize=ticker.length<=3?'11px':Math.max(6,Math.min(10,24/ticker.length+2))+'px';
+    }
   }
   function articleAgeText(value,now=Date.now()){
     const at=Date.parse(value);
@@ -137,18 +142,15 @@
     if(market!=='us'||folded||!active?.isConnected||!visible(active))return;
     active.querySelectorAll('[data-us-news-published-at]').forEach(updateArticleAge);
   }
-  function paintUsNews(host,data,collapsed,animatePage,snapshot,sizing=0) {
+  function paintUsNews(host,data,collapsed,animatePage,snapshot) {
     const out=host.querySelector('.kr-popular__rows'),message=host.querySelector('.kr-popular__message');
     host.classList.add('kr-popular--us-news');
     host.classList.toggle('kr-popular--typography',true);
     host.querySelector('[data-kr-popular-title]').textContent='미국 주요 종목 뉴스';
     host.querySelectorAll('[data-kr-popular-market]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.krPopularMarket==='us')));
     const all=data?.mode==='company_news'&&Array.isArray(data.items)?data.items:[];
-    const pageSize=snapshot?(Number.isInteger(snapshot.pageSize)&&snapshot.pageSize>=GROUP_SIZE?snapshot.pageSize:GROUP_SIZE):usPageSize;
-    const pages=Array.from({length:Math.ceil(all.length/pageSize)},(_,i)=>i);
-    let page=snapshot?.page??0;if(!pages.includes(page))page=0;
     if(!snapshot){groupPages=all.length?[0]:[];groupIndex=0;}
-    const rows=all.slice(page*pageSize,(page+1)*pageSize);
+    const rows=all.slice(0,US_NEWS_PAGE_SIZE);
     const groupHead=host.querySelector('[data-kr-popular-group-head]');
     if(groupHead){groupHead.hidden=true;}
     host.querySelector('[data-kr-popular-more]').hidden=true;
@@ -164,19 +166,16 @@
         const headline=document.createElement('span');headline.className='kr-popular__headline';
         const left=document.createElement('span');left.className='kr-popular__left-group';
         const nameGroup=document.createElement('span');nameGroup.className='kr-popular__name-group';
-        const rank=label('market-stock-rank','');const name=label('market-stock-name','');nameGroup.append(rank,name);left.append(nameGroup);
+        const ticker=label('kr-popular__ticker','');const name=label('market-stock-name','');nameGroup.append(ticker,name);left.append(nameGroup);
         const taxonomy=document.createElement('span');taxonomy.className='kr-popular__taxonomy';
         const taxonomySector=label('kr-popular__taxonomy-sector',''),taxonomyThemes=label('kr-popular__taxonomy-themes','');taxonomy.append(taxonomySector,taxonomyThemes);
         const issue=label('market-stock-issue kr-popular__issue','');
         const age=label('kr-popular__article-age','');
         headline.append(left,age,taxonomy,issue);content.append(headline);row.append(content);
-        parts={rank,name,age,issue,taxonomy,taxonomySector,taxonomyThemes};rowParts.set(row,parts);
+        parts={ticker,name,age,issue,taxonomy,taxonomySector,taxonomyThemes};rowParts.set(row,parts);
       }
       row.dataset.popularStock=item.id;
-      const articleNumber=page*pageSize+i+1;
-      setText(parts.rank,String(articleNumber));
-      parts.rank.title='최신 뉴스 '+articleNumber+'번째';
-      row.style.setProperty('--popular-rank-digits',String(String(articleNumber).length));
+      updateUsTicker(parts.ticker,item.symbol);
       row.classList.toggle('kr-popular__hero',i===0);
       const displayName=usNewsDisplayName(item);
       row.style.setProperty('--popular-stock-units',stockUnits(displayName));
@@ -197,21 +196,6 @@
     if(animatePage&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)ordered.forEach((row,i)=>row.animate?.([{opacity:0,transform:'translateY(30px)'},{opacity:1,transform:'translateY(0)'}],{duration:650,delay:70*i,easing:'cubic-bezier(.2,.75,.25,1)'}));
     message.textContent=rows.length?'':data?.roster_available?'최근 주요 종목 뉴스 없음':'확인된 주요 종목 뉴스 준비 중…';
     message.hidden=collapsed||!message.textContent;
-    if(!snapshot&&!collapsed&&grouped(host)&&all.length>0){
-      const space=usPanelSpace(host,ordered);
-      if(space){
-        const minimum=Math.min(GROUP_SIZE,all.length);
-        const fit=Math.max(minimum,Math.min(all.length,ordered.length+Math.floor((space.room-2)/space.step)));
-        // Measure again after rendering the candidate. Bounded refinement
-        // avoids clipped last cards or a resize loop.
-        if(fit!==ordered.length&&sizing<4){
-          usPageSize=fit;groupIndex=0;
-          paintUsNews(host,data,collapsed,false,null,sizing+1);return;
-        }
-        usPageSize=Math.max(GROUP_SIZE,ordered.length);
-        persistUsPageSize(usPageSize);
-      }
-    }
   }
   function paint(data, error, animateUpdates = true, animatePage = false, snapshot = null) {
     const host=snapshot?.host || active, selected=snapshot?.market || market, collapsed=snapshot ? false : folded;
@@ -489,7 +473,7 @@
     const next = document.querySelector(mountSelector);
     const nextVisible = visible(next), nextGrouped=grouped(next);
     if (force !== true && next === active && mountVisible === nextVisible && mountGrouped===nextGrouped) return;
-    if(next!==active||mountGrouped!==nextGrouped){groupIndex=0;usPageSize=GROUP_SIZE;}
+    if(next!==active||mountGrouped!==nextGrouped){groupIndex=0;}
     mountGrouped=nextGrouped;
     if (next !== active) {
       resize?.disconnect();
@@ -521,7 +505,7 @@
         if (next === market) return;
         market = next;
         more = false;
-        groupIndex=0;groupPages=[];usPageSize=GROUP_SIZE;
+        groupIndex=0;groupPages=[];
         last = null;
         try { localStorage.setItem(MARKET_KEY, market); } catch (_) {}
         paint(null, false);
@@ -575,12 +559,6 @@
     if (event.key === 'Escape' && active?.querySelector('[data-kr-popular-market-toggle]')?.getAttribute('aria-expanded') === 'true') {
       showMarketMenu(false, true);
     }
-  });
-  window.addEventListener('resize',()=>{
-    if(market!=='us'||!active?.isConnected||folded||!grouped(active)||!last)return;
-    groupIndex=Math.floor(groupIndex*usPageSize/GROUP_SIZE);
-    usPageSize=GROUP_SIZE;
-    paint(last,false,false);
   });
   window.addEventListener('gaemi:us-news-ai', refreshVisibleKeywords);
   window.addEventListener('gaemi:news-data-changed', refreshVisibleKeywords);
