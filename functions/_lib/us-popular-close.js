@@ -1,4 +1,7 @@
-import { STOCK_TAXONOMY } from './stock-taxonomy.js';
+import { STOCK_TAXONOMY, STOCK_SECTOR_LABELS } from './stock-taxonomy.js';
+import { US_ETF_REGISTRY } from './us-etf-profiles.js';
+// ETF rows intentionally live outside the common-stock map. Use only the registered primary sector.
+const ETF_SECTORS=Object.freeze(Object.fromEntries(US_ETF_REGISTRY.items.filter(row=>row.primary_sector_id&&STOCK_SECTOR_LABELS[row.primary_sector_id]).map(row=>[row.ticker,STOCK_SECTOR_LABELS[row.primary_sector_id]])));
 const KEY='news/stocks/us/POPULAROWN.json';
 const symbol=/^[A-Z][A-Z0-9.\-]{0,14}$/;
 const valid=(x,n)=>typeof x==='string'&&x.trim()&&x.length<=n;
@@ -23,7 +26,7 @@ export async function readUsPopularClose(env,now=Date.now()){
       const body=r.lines.join('\n\n'),name=r.stock_name,keyword=r.keyword,meta=STOCK_TAXONOMY[r.ticker];
       const title=feature&&valid(r.title,180)?r.title.trim():name+' · '+keyword;
       const related_members=Array.isArray(r.related_members)?r.related_members.filter(m=>symbol.test(m?.ticker)&&valid(m.name_ko,80)).slice(0,5).map(m=>({ticker:m.ticker,name:m.name_ko})):[];
-      return [{id:'macro:'+r.id,category:feature?(r.change_pct>0?'왜 올랐어?':'왜 떨어졌어?'):'종목',source:'개미지티피',provider:'개미 FM',stock_name:name,title,body,summary:body,body_only:true,article_format:'us_popular_close',keyword,headline_keyword:keyword,issues:[keyword],tickers:[r.ticker],markets:[],url:source_articles[0].url,source_articles,related_members,published_at:r.published_at,ai_analyzed_at:r.ai_analyzed_at,company_profiles:valid(r.company_intro,450)?{[r.ticker]:r.company_intro}:{},related_sectors:meta?.s?[meta.s[1]]:[],related_themes:meta?.t?.map(x=>x[1])||[]}];
+      return [{id:'macro:'+r.id,category:feature?(r.change_pct>0?'왜 올랐어?':'왜 떨어졌어?'):'종목',source:'개미지티피',provider:'개미 FM',stock_name:name,title,body,summary:body,body_only:true,article_format:'us_popular_close',keyword,headline_keyword:keyword,issues:[keyword],tickers:[r.ticker],markets:[],url:source_articles[0].url,source_articles,related_members,published_at:r.published_at,ai_analyzed_at:r.ai_analyzed_at,company_profiles:valid(r.company_intro,450)?{[r.ticker]:r.company_intro}:{},related_sectors:meta?.s?[meta.s[1]]:ETF_SECTORS[r.ticker]?[ETF_SECTORS[r.ticker]]:[],related_themes:meta?.t?.map(x=>x[1])||[]}];
     });
   }catch{return [];}
 }
