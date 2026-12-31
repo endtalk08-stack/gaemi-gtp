@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/probe_crypto_flows_20270101.py","request_id":"crypto20270101flows","timeout":180}
