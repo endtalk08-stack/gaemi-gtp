@@ -998,21 +998,28 @@
     placeCharacterAboveCaption(element, keywordEl);
     placeCaptionAboveComposer(element);
   }
-  // News page (/) on a phone: the caption is a speech bubble right above the visible search box
-  // (owner 2026-12-19, news-feed.css). The broadcast page and wide screens keep the band at the bottom.
+  // News-page captions follow the visible composer; broadcast geometry is independent.
   function placeCaptionAboveComposer(element) {
     const root = document.documentElement;
-    if (!root.classList.contains('gaemi-news-page') || !window.matchMedia?.('(max-width: 480px)').matches) return;
+    if (!root.classList.contains('gaemi-news-page')) return;
+    const narrow = window.matchMedia?.('(max-width: 480px)').matches;
+    const chatPeek = element.classList.contains('is-chat-read-caption');
+    if (!narrow && !chatPeek) return;
     const composer = ['#mainContent > .gaemi-chat-bottom', '.gaemi-home-composer']
       .map((selector) => document.querySelector(selector))
       .find((el) => el && el.offsetParent !== null && el.getBoundingClientRect().height > 0);
+    element.style.removeProperty('--gaemi-caption-center');
+    element.style.removeProperty('--gaemi-caption-width');
     if (!composer) { element.style.removeProperty('--gaemi-caption-bottom'); return; }
-    // Only the phone chat-reading bubble needs room for gaemi's head and hands.
-    // Anchor to the actual input form so the paws meet its upper edge.
-    const chatPeek = element.classList.contains('is-chat-read-caption');
+    // The phone bubble retains space for the original mascot; desktop matches the input width.
     const edge = chatPeek ? (composer.querySelector('form') || composer) : composer;
-    const gap = Math.max(12, Math.round(window.innerHeight - edge.getBoundingClientRect().top + (chatPeek ? 38 : 12)));
+    const rect = edge.getBoundingClientRect();
+    const gap = Math.max(12, Math.round(window.innerHeight - rect.top + (narrow && chatPeek ? 38 : 12)));
     element.style.setProperty('--gaemi-caption-bottom', gap + 'px');
+    if (!narrow && Number.isFinite(rect.left) && rect.width > 0) {
+      element.style.setProperty('--gaemi-caption-center', (rect.left + rect.width / 2) + 'px');
+      element.style.setProperty('--gaemi-caption-width', rect.width + 'px');
+    }
   }
   function fitCaptionKeyword(element, keywordEl) {
     // Portrait capture: CSS keeps the text readable and wraps at word boundaries.
