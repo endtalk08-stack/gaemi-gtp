@@ -1443,7 +1443,7 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   root.querySelector('[data-gnw-sub="지표"]').click();
   assert.deepEqual(titles(), ['2026년 3분기 국내총생산(GDP, 2차 추정치)']);
   root.querySelector('[data-gnw-cat="업종"]').click();
-  assert.deepEqual([...root.querySelectorAll('[data-gnw-sub]:not([disabled])')].map(b => b.textContent), ['왜 올랐어?']); // 업종: own sector analysis only
+  assert.deepEqual([...root.querySelectorAll('[data-gnw-sub]:not([disabled])')].map(b => b.textContent), subs); // 섹터 also uses all common middle filters
   root.querySelector('[data-gnw-cat="속보"]').click();
   assert.deepEqual(titles(), []);   // 속보 is the FinancialJuice wire only
 });
