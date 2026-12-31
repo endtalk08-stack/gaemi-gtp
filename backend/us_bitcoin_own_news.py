@@ -22,7 +22,7 @@ STATE_PATH = Path("/var/lib/gaemigtp-news/us-bitcoin-own-news-state.json")
 EVERY = dt.timedelta(minutes=5)
 KEEP = dt.timedelta(hours=24)
 PROMPT = """원문에 있는 핵심 사실을 유지하여 자연스러운 한국어 뉴스 기사체로 작성해. 문장 수를 정하지 말고 중요한 사실과 세부 내용, 배경을 필요한 분량으로 충분히 설명해. 같은 내용을 반복하거나 원문에 없는 내용을 지어내지 마. lines 배열에는 완결된 본문 문장을 넣어.
-keyword는 헤드라인에 쓸 수 있도록 핵심 주체와 핵심 사실을 포함한 한국어 문구 하나로 요약해. 키워드는 3~6어절로 작성해."""
+keyword는 헤드라인에서 기사 전체의 중심 사실을 알 수 있도록 3~6어절 한국어 문구 하나로 요약해. 비트코인 또는 암호화폐와 직접 관련된 핵심 사건을 우선하고 장소·인물 등 주변 정보만 뽑지 마. 행위 주체와 방향, 혐의·전망·확정 등의 상태를 본문과 대조해 그대로 유지해."""
 SCHEMA = {"name":"bitcoin_news_test","strict":True,"schema":{"type":"object","additionalProperties":False,"required":["items"],"properties":{"items":{"type":"array","items":{"type":"object","additionalProperties":False,"required":["id","lines","keyword"],"properties":{"id":{"type":"integer"},"lines":{"type":"array","items":{"type":"string"}},"keyword":{"type":"string"}}}}}}}
 
 def clean(value):
