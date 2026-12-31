@@ -304,6 +304,28 @@
   .gaemi-news-page .gnw-onair-breaking { display: none !important; }
 }
 
+/* Desktop news reading only: match the home caption (not the broadcast band). */
+@media (min-width: 481px) {
+  .gaemi-news-page .gnw-onair-caption.is-chat-read-caption {
+    left: var(--gaemi-caption-center, 50%); right: auto;
+    width: var(--gaemi-caption-width, min(704px, calc(100vw - 32px)));
+    bottom: var(--gaemi-caption-bottom, 96px);
+    padding: 12px 16px; border: 0; border-radius: 16px;
+    background: #F6E7B4; box-shadow: none;
+    transform: translate(-50%, 8px);
+  }
+  .gaemi-news-page .gnw-onair-caption.is-chat-read-caption.is-visible { transform: translateX(-50%); }
+  .gaemi-news-page .gnw-onair-caption.is-chat-read-caption:where(.dark *) { background: #78633C; }
+  .gaemi-news-page .gnw-onair-caption.is-chat-read-caption .gnw-onair-keyword {
+    color: #3B3220; font-size: 16px !important; font-weight: 600; line-height: 1.45;
+    letter-spacing: normal; -webkit-text-stroke: 0; text-shadow: none; padding: 0;
+    white-space: normal; overflow: hidden; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  }
+  .gaemi-news-page .gnw-onair-caption.is-chat-read-caption:where(.dark *) .gnw-onair-keyword { color: #FFF6DF; }
+  .gaemi-news-page .gnw-onair-caption.is-chat-read-caption .gnw-onair-breaking { display: none !important; }
+}
+
 /* 뉴스 페이지(/) 검색창 아래 단추(일정·뉴스·플러그인)를 검색창 정가운데로(민재 2026-12-21).
    원래 칸은 왼쪽(+)·가운데·오른쪽(gaemi·↑)인데 오른쪽이 더 넓어 가운데 단추가 왼쪽으로 치우쳤다.
    양옆 칸을 같은 너비로 둬서 가운데를 맞춘다. 좁은 화면에서 오른쪽이 더 필요하면 그만큼만 넓어진다(넘치지 않음). 방송 페이지는 그대로. */
