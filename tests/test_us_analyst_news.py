@@ -373,5 +373,13 @@ class AnalystTest(unittest.TestCase):
             self.assertEqual(row["summary"], "")
 
 
+class AnalystImpactTests(unittest.TestCase):
+    def test_only_confirmed_revision_has_an_impact(self):
+        self.assertIn("긍정적인", job.analyst_impact("상향", "유지"))
+        self.assertIn("부정적인", job.analyst_impact("", "하향"))
+        self.assertIn("엇갈려", job.analyst_impact("하향", "상향"))
+        self.assertEqual(job.analyst_impact("유지", "제시"), "")
+        self.assertEqual(job.analyst_impact("신규", ""), "")
+
 if __name__ == "__main__":
     unittest.main()
