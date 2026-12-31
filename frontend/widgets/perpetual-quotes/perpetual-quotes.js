@@ -123,6 +123,12 @@
   }
 
   function svgMarkup(id, width, height) {
+    if (id === 'nasdaq-cfd-chart') {
+      const colors = { up: '#26a69a', down: '#ef5350', flat: '#aeb4bf' };
+      return `<svg class="gtp-perp-widget__chart" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">
+        ${Object.entries(colors).map(([direction, color]) => `<path data-perp-candle-wicks="${direction}" stroke="${color}" stroke-width="1" fill="none" d=""></path><path data-perp-candle-bodies="${direction}" fill="${color}" d=""></path>`).join('')}
+      </svg>`;
+    }
     const safeId = id.replace(/[^a-z0-9-]/gi, '-');
     return `<svg class="gtp-perp-widget__chart" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">
       <defs>
@@ -244,6 +250,37 @@
       .slice(-CANDLE_LIMIT);
   }
 
+  // Use exactly the already-loaded 5-minute OHLC records. No history or subscription changes.
+  function drawNasdaqCandles(root, candles, spec) {
+    const groups = { up: {wicks:'', bodies:''}, down: {wicks:'', bodies:''}, flat: {wicks:'', bodies:''} };
+    if (candles.length) {
+      const min = Math.min(...candles.map(c => Math.min(c.low, c.open, c.close)));
+      const max = Math.max(...candles.map(c => Math.max(c.high, c.open, c.close)));
+      const top = 3, bottom = spec.height - 4, span = max - min;
+      const y = value => span === 0 ? (top + bottom) / 2 : bottom - (value - min) / span * (bottom - top);
+      const step = (spec.width - 4) / candles.length;
+      const width = Math.max(0.8, Math.min(8, step * 0.62));
+      const n = v => v.toFixed(2);
+      candles.forEach((c, index) => {
+        const x = 2 + (index + 0.5) * step;
+        const high = y(Math.max(c.high, c.open, c.close));
+        const low = y(Math.min(c.low, c.open, c.close));
+        const open = y(c.open), close = y(c.close);
+        const bodyTop = Math.min(open, close);
+        const bodyBottom = Math.max(open, close, bodyTop + 0.9);
+        const left = x - width / 2, right = x + width / 2;
+        const direction = c.close > c.open ? 'up' : c.close < c.open ? 'down' : 'flat';
+        const path = groups[direction];
+        path.wicks += `M ${n(x)} ${n(high)} L ${n(x)} ${n(low)} `;
+        path.bodies += `M ${n(left)} ${n(bodyTop)} H ${n(right)} V ${n(bodyBottom)} H ${n(left)} Z `;
+      });
+    }
+    Object.entries(groups).forEach(([direction, paths]) => {
+      root.querySelector('[data-perp-candle-wicks="' + direction + '"]')?.setAttribute('d', paths.wicks);
+      root.querySelector('[data-perp-candle-bodies="' + direction + '"]')?.setAttribute('d', paths.bodies);
+    });
+  }
+
   function draw(id, root) {
     const spec = SPECS[id];
     const candles = state[id].candles;
@@ -251,6 +288,10 @@
     const area = root.querySelector('[data-perp-area]');
     root.dataset.candleInterval = CANDLE_INTERVAL;
     root.dataset.candleCount = String(candles.length);
+    if (id === 'nasdaq-cfd-chart') {
+      drawNasdaqCandles(root, candles, spec);
+      return;
+    }
     if (!line || !area) return;
     if (candles.length < 2) {
       line.setAttribute('d', '');
