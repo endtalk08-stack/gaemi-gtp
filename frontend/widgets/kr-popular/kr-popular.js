@@ -23,7 +23,7 @@
   let more = false;
   const rowParts = new WeakMap();
   const setText = (node,text) => { if (node.textContent !== text) node.textContent = text; };
-  const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => sync()) : null;
+  const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {sync();fitUsNewsSpacing(active);}) : null;
   function label(cls, str) {
     const node = document.createElement('span');
     node.className = cls;
@@ -142,6 +142,24 @@
     if(market!=='us'||folded||!active?.isConnected||!visible(active))return;
     active.querySelectorAll('[data-us-news-published-at]').forEach(updateArticleAge);
   }
+  // Fill the remaining visible right-sidebar height with spacing, never with
+  // larger text or extra stories. Long headlines keep their own two-line height.
+  function fitUsNewsSpacing(host){
+    const list=host?.querySelector('.kr-popular__rows');
+    if(!list)return;
+    const clear=()=>list.style.removeProperty('--us-news-fill-height');
+    const panel=host.closest('#rightPanelContent');
+    if(!grouped(host)||!panel||!host.classList.contains('kr-popular--us-news')||list.hidden||list.children.length<2){clear();return;}
+    const card=host.closest('[data-central-widget-id="kr-popular"]')||host;
+    const pr=panel.getBoundingClientRect(),lr=list.getBoundingClientRect(),cr=card.getBoundingClientRect();
+    if(pr.height<200||lr.width<=0||lr.top<pr.top-2||lr.top>=pr.bottom){clear();return;}
+    // Reserve actual widget/footer space after the list and any cards below it.
+    const siblings=Array.from(card.parentElement?.children||[]).map(n=>n.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
+    const tail=Math.max(0,Math.max(cr.bottom,...siblings.map(r=>r.bottom))-lr.bottom);
+    const available=Math.max(0,Math.floor(Math.min(pr.bottom,window.innerHeight||pr.bottom)-lr.top-tail-24));
+    const value=available+'px';
+    if(list.style.getPropertyValue('--us-news-fill-height')!==value)list.style.setProperty('--us-news-fill-height',value);
+  }
   function paintUsNews(host,data,collapsed,animatePage,snapshot) {
     const out=host.querySelector('.kr-popular__rows'),message=host.querySelector('.kr-popular__message');
     host.classList.add('kr-popular--us-news');
@@ -196,12 +214,14 @@
     if(animatePage&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)ordered.forEach((row,i)=>row.animate?.([{opacity:0,transform:'translateY(30px)'},{opacity:1,transform:'translateY(0)'}],{duration:650,delay:70*i,easing:'cubic-bezier(.2,.75,.25,1)'}));
     message.textContent=rows.length?'':data?.roster_available?'최근 주요 종목 뉴스 없음':'확인된 주요 종목 뉴스 준비 중…';
     message.hidden=collapsed||!message.textContent;
+    if(!snapshot&&!collapsed)fitUsNewsSpacing(host);
   }
   function paint(data, error, animateUpdates = true, animatePage = false, snapshot = null) {
     const host=snapshot?.host || active, selected=snapshot?.market || market, collapsed=snapshot ? false : folded;
     if (!host?.isConnected) return;
     if(selected==='us'){paintUsNews(host,data,collapsed,animatePage,snapshot);return;}
     host.classList.remove('kr-popular--us-news');
+    host.querySelector('.kr-popular__rows')?.style.removeProperty('--us-news-fill-height');
     const out = host.querySelector('.kr-popular__rows');
     if (!out) return;
     const message = host.querySelector('.kr-popular__message');
@@ -472,12 +492,17 @@
     if(document.documentElement?.hasAttribute?.('data-recording-snapshot'))return;
     const next = document.querySelector(mountSelector);
     const nextVisible = visible(next), nextGrouped=grouped(next);
-    if (force !== true && next === active && mountVisible === nextVisible && mountGrouped===nextGrouped) return;
+    if (force !== true && next === active && mountVisible === nextVisible && mountGrouped===nextGrouped) {fitUsNewsSpacing(next);return;}
     if(next!==active||mountGrouped!==nextGrouped){groupIndex=0;}
     mountGrouped=nextGrouped;
     if (next !== active) {
       resize?.disconnect();
-      if (next) resize?.observe(next);
+      if (next) {
+        resize?.observe(next);
+        const panel=next.closest('#rightPanelContent'),slot=next.closest('[data-portable-widget-slot]');
+        if(panel)resize?.observe(panel);
+        if(slot)resize?.observe(slot);
+      }
     }
     mountVisible = nextVisible;
     generation++;
@@ -560,6 +585,7 @@
       showMarketMenu(false, true);
     }
   });
+  window.addEventListener('resize',()=>fitUsNewsSpacing(active));
   window.addEventListener('gaemi:us-news-ai', refreshVisibleKeywords);
   window.addEventListener('gaemi:news-data-changed', refreshVisibleKeywords);
   window.addEventListener('gaemi:widget-change', sync);

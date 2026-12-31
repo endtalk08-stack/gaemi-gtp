@@ -191,7 +191,7 @@
 /* Compact US news list: same title size as the existing market quote cards,
    then up to two full-width news lines. Keep market controls accessible. */
 .gtv.kr-popular--us-news .kr-popular__group-head{display:none!important}
-.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows{gap:8px;padding:0 12px 8px}
+.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows{gap:8px;padding:0 12px 8px;grid-auto-rows:max-content;align-content:space-between;min-height:var(--us-news-fill-height,0px);box-sizing:border-box}
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .market-stock-row,
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero{margin:0;min-height:0}
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__headline,
