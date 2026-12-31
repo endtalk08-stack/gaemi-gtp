@@ -99,6 +99,32 @@
   function usNewsDisplayName(item){
     return stripUsAdr(window.GaemiGTPTradingValueNames?.nameFor?.(item.symbol)||item.name);
   }
+  // Match the news page's existing local company logo/color mark.
+  // Keep it one name-line tall; never download an image or request a quote.
+  function updateUsTicker(node,value){
+    const mark=window.GaemiGTPTickerMarks?.stock?.(value);
+    const ticker=mark?.label||String(value||'').trim();
+    node.hidden=!ticker;
+    node.title=ticker;node.setAttribute('aria-label',ticker);
+    if(node.dataset.ticker===ticker)return;
+    node.dataset.ticker=ticker;
+    node.replaceChildren();
+    const logo=window.GaemiGTPStockMarks?.[ticker];
+    const hasLogo=Boolean(logo&&typeof logo.path==='string');
+    node.classList.toggle('kr-popular__ticker--logo',hasLogo);
+    if(hasLogo){
+      const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      svg.setAttribute('viewBox',logo.viewBox||'0 0 24 24');
+      const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+      path.setAttribute('d',logo.path);path.setAttribute('fill','#'+logo.color);
+      svg.append(path);node.append(svg);
+      node.style.removeProperty('background-color');node.style.removeProperty('font-size');
+    }else{
+      node.textContent=ticker;
+      node.style.backgroundColor=mark?.color||'#475569';
+      node.style.fontSize=ticker.length<=3?'11px':Math.max(6,Math.min(10,24/ticker.length+2))+'px';
+    }
+  }
   function articleAgeText(value,now=Date.now()){
     const at=Date.parse(value);
     if(!Number.isFinite(at)||at>now)return '';
@@ -149,8 +175,7 @@
         parts={ticker,name,age,issue,taxonomy,taxonomySector,taxonomyThemes};rowParts.set(row,parts);
       }
       row.dataset.popularStock=item.id;
-      const ticker=String(item.symbol||'').trim();
-      setText(parts.ticker,ticker);parts.ticker.title=ticker;parts.ticker.hidden=!ticker;
+      updateUsTicker(parts.ticker,item.symbol);
       row.classList.toggle('kr-popular__hero',i===0);
       const displayName=usNewsDisplayName(item);
       row.style.setProperty('--popular-stock-units',stockUnits(displayName));
