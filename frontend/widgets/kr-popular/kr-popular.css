@@ -158,3 +158,10 @@
 /* Do not reserve blank lines: real stock news sits right under the name. */
 .gtv.kr-popular--typography #krPopularRows .kr-popular__issue[hidden],
 .gtv.kr-popular--typography #krPopularRows .kr-popular__taxonomy[hidden]{display:none!important}
+
+/* US news-only cards keep the existing typography, tags and check line. */
+.gtv.kr-popular--us-news .kr-popular__group-rank-line{display:none!important}
+.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .market-stock-row{--rank-reserve:0px;--rank-rate-units:0;}
+.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__headline,
+.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__hero .kr-popular__headline{grid-template-columns:minmax(0,1fr);justify-content:stretch}
+.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__taxonomy{padding-inline-start:0}
