@@ -3,7 +3,7 @@
   const MARKET_KEY = 'gaemiGTP_broadcast_popular_market_v1';
   const markets = {
     kr: { label: '국내', endpoint: '/broadcast-data/popular/kr', sample: 'kr-popular-sample.json' },
-    us: { label: '해외', endpoint: '/broadcast-data/popular/us', sample: 'us-popular-sample.json' },
+    us: { label: '해외' },
   };
   let market = 'kr';
   try { if (localStorage.getItem(MARKET_KEY) === 'us') market = 'us'; } catch (_) {}
@@ -12,7 +12,7 @@
       /^pr-\d+\.gaemigtp-main\.pages\.dev$/.test(location.hostname));
   const mountSelector = '[data-kr-popular-target]';
   let generation = 0, active, timer, rollTimer, abort, last, mountVisible = false, mountGrouped = false;
-  let groupIndex=0, groupPages=[], unsubscribeRoll=null;
+  let groupIndex=0, groupPages=[], unsubscribeRoll=null, unsubscribeNews=null;
   let detailTimer=0, detailPhase='taxonomy';
   const GROUP_SIZE=4;
   const stockUnits=name=>String(Math.max(3,[...name].reduce((n,ch)=>n+(/[A-Za-z0-9]/.test(ch)?.65:1),0)));
@@ -84,6 +84,7 @@
   function startDetailCycle(){stopDetailCycle();updateVisibleDetails();}
   function refreshVisibleKeywords() {
     if (!active?.isConnected || preview) return;
+    if (market==='us') {last=window.GaemiGTPNewsData?.getUsMajorCompanyNews?.()||null;paint(last,false,false);return;}
     const approved=approvalKeywords();
     for(const row of active.querySelectorAll('#krPopularRows > li')){
       const parts=rowParts.get(row);if(!parts)continue;
@@ -91,9 +92,61 @@
       if(grouped(active))updateDetail(parts);
     }
   }
+  function paintUsNews(host,data,collapsed,animatePage,snapshot) {
+    const out=host.querySelector('.kr-popular__rows'),message=host.querySelector('.kr-popular__message');
+    host.classList.add('kr-popular--us-news');
+    host.classList.toggle('kr-popular--typography',true);
+    host.querySelector('[data-kr-popular-title]').textContent='미국 주요 종목 뉴스';
+    host.querySelectorAll('[data-kr-popular-market]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.krPopularMarket==='us')));
+    const all=data?.mode==='company_news'&&Array.isArray(data.items)?data.items:[];
+    const pages=Array.from({length:Math.ceil(all.length/GROUP_SIZE)},(_,i)=>i);
+    let page=snapshot?.page??groupIndex;if(!pages.includes(page))page=pages[0]??0;
+    if(!snapshot){groupPages=pages;groupIndex=page;}
+    const rows=all.slice(page*GROUP_SIZE,(page+1)*GROUP_SIZE);
+    const groupHead=host.querySelector('[data-kr-popular-group-head]');
+    if(groupHead){groupHead.hidden=collapsed||!rows.length;setText(groupHead.querySelector('.kr-popular__group-label'),'미국 종목 뉴스');}
+    host.querySelector('[data-kr-popular-more]').hidden=true;
+    if(out.dataset.popularMarket!=='us-news')out.replaceChildren();
+    out.dataset.popularMarket='us-news';
+    const old=new Map(Array.from(out.children).map(r=>[r.dataset.popularStock,r]));
+    const ordered=[];
+    for(const [i,item] of rows.entries()){
+      let row=old.get(item.id),parts=row&&rowParts.get(row);
+      if(!parts){
+        row=document.createElement('li');row.className='market-stock-row kr-popular__row';
+        const content=document.createElement('div');content.className='market-stock-content market-stock-oneline';
+        const headline=document.createElement('span');headline.className='kr-popular__headline';
+        const left=document.createElement('span');left.className='kr-popular__left-group';
+        const nameGroup=document.createElement('span');nameGroup.className='kr-popular__name-group';
+        const name=label('market-stock-name','');nameGroup.append(name);left.append(nameGroup);
+        const taxonomy=document.createElement('span');taxonomy.className='kr-popular__taxonomy';
+        const taxonomySector=label('kr-popular__taxonomy-sector',''),taxonomyThemes=label('kr-popular__taxonomy-themes','');taxonomy.append(taxonomySector,taxonomyThemes);
+        const issue=label('market-stock-issue kr-popular__issue','');
+        headline.append(left,taxonomy,issue);content.append(headline);row.append(content);
+        parts={name,issue,taxonomy,taxonomySector,taxonomyThemes};rowParts.set(row,parts);
+      }
+      row.dataset.popularStock=item.id;
+      row.classList.toggle('kr-popular__hero',i===0);
+      row.style.setProperty('--popular-stock-units',stockUnits(item.name));
+      setText(parts.name,item.name);parts.name.title=item.name;
+      setText(parts.taxonomySector,item.sector||'');parts.taxonomySector.hidden=!parts.taxonomySector.textContent;
+      setText(parts.taxonomyThemes,(item.themes||[]).join(' · '));parts.taxonomyThemes.hidden=!parts.taxonomyThemes.textContent;
+      parts.taxonomy.title=[parts.taxonomySector.textContent,parts.taxonomyThemes.textContent].filter(Boolean).join(' · ');
+      parts.taxonomy.hidden=!parts.taxonomy.title;
+      setText(parts.issue,item.keyword);parts.issue.title=item.keyword;parts.issue.hidden=false;
+      ordered.push(row);
+    }
+    const keep=new Set(ordered);for(const node of Array.from(out.children))if(!keep.has(node))node.remove();
+    for(const [i,row] of ordered.entries())if(out.children[i]!==row)out.insertBefore(row,out.children[i]||null);
+    if(animatePage&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)ordered.forEach((row,i)=>row.animate?.([{opacity:0,transform:'translateY(30px)'},{opacity:1,transform:'translateY(0)'}],{duration:650,delay:70*i,easing:'cubic-bezier(.2,.75,.25,1)'}));
+    message.textContent=rows.length?'':data?.roster_available?'최근 주요 종목 뉴스 없음':'확인된 주요 종목 뉴스 준비 중…';
+    message.hidden=collapsed||!message.textContent;
+  }
   function paint(data, error, animateUpdates = true, animatePage = false, snapshot = null) {
     const host=snapshot?.host || active, selected=snapshot?.market || market, collapsed=snapshot ? false : folded;
     if (!host?.isConnected) return;
+    if(selected==='us'){paintUsNews(host,data,collapsed,animatePage,snapshot);return;}
+    host.classList.remove('kr-popular--us-news');
     const out = host.querySelector('.kr-popular__rows');
     if (!out) return;
     const message = host.querySelector('.kr-popular__message');
@@ -130,6 +183,7 @@
     const groupHead=host.querySelector('[data-kr-popular-group-head]');
     if(groupHead){
       groupHead.hidden=!isGrouped||collapsed||!rows.length;
+      setText(groupHead.querySelector('.kr-popular__group-label'),'인기 종목');
       setText(groupHead.querySelector('[data-kr-popular-start]'),String(first));
       setText(groupHead.querySelector('[data-kr-popular-end]'),'~ '+lastRank+'위');
     }
@@ -291,7 +345,7 @@
     message.hidden = !notice || host.classList.contains('is-folded');
   }
   async function load(myGeneration, signal) {
-    if (myGeneration !== generation || signal.aborted || folded || !visible(active)) return;
+    if (myGeneration !== generation || signal.aborted || folded || !visible(active) || market==='us') return;
     const request = new AbortController();
     const cancel = () => request.abort();
     signal.addEventListener('abort', cancel, { once: true });
@@ -372,6 +426,7 @@
     mountVisible = nextVisible;
     generation++;
     unsubscribeRoll?.();unsubscribeRoll=null;
+    unsubscribeNews?.();unsubscribeNews=null;
     clearInterval(timer);clearInterval(rollTimer);stopDetailCycle();
     timer = rollTimer = 0;
     abort?.abort();
@@ -425,6 +480,12 @@
       else rollTimer=setInterval(()=>{
         if(!canRoll())return;advance();paint(last,false,false,true);
       },10000);
+    }
+    if(market==='us'){
+      last=window.GaemiGTPNewsData?.getUsMajorCompanyNews?.()||null;
+      paint(last,false,false);
+      unsubscribeNews=window.GaemiGTPNewsData?.subscribe?.(()=>refreshVisibleKeywords());
+      return;
     }
     abort = new AbortController();
     const current = generation;
