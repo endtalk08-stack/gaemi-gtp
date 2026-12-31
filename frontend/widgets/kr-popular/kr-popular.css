@@ -178,3 +178,12 @@
 
 /* The number is a chronological article ordinal, never a stock rank. */
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__hero .market-stock-rank{display:inline-block}
+
+/* Article time belongs to the news item, not the stock quote. Keep the lead
+   name centered and reserve symmetric space for its small right-hand label. */
+.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__headline{grid-template-columns:minmax(0,1fr) max-content}
+.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__article-age{grid-column:2;grid-row:1;justify-self:end;align-self:baseline;color:var(--gtp-faint);font-size:clamp(11px,3cqi,15px);font-weight:500;line-height:1.2;white-space:nowrap}
+.kr-popular__article-age[hidden]{display:none!important}
+.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero .kr-popular__headline{--us-news-age-space:clamp(50px,16cqi,72px);grid-template-columns:var(--us-news-age-space) minmax(0,1fr) var(--us-news-age-space);column-gap:0}
+.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero .kr-popular__left-group{grid-column:2;grid-row:1;justify-content:center}
+.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero .kr-popular__article-age{grid-column:3;grid-row:1}
