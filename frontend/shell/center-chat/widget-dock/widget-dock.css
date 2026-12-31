@@ -626,7 +626,15 @@ body.gaemi-widget-dragging .central-widget-card--tv-chart iframe { pointer-event
   inset: 0;
   height: 100%;
   width: 100%;
+  --tv-widget-positive-color: #C5A65C;
+  --tv-widget-negative-color: #7F9CD6;
 }
+.central-widget-card--tv-daily tv-advanced-chart {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+body.gaemi-daily-chart-resizing .central-widget-card--tv-daily [data-tv-daily-host] { pointer-events: none; }
 /* Invisible top-left grab zone: keeps all TradingView chart controls clickable elsewhere. */
 .central-widget-card--tv-daily > [data-daily-chart-drag-handle] {
   position: absolute;
