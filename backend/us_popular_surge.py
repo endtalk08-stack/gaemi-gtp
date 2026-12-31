@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from urllib.error import HTTPError
 from zoneinfo import ZoneInfo
-from backend.broadcast_us_popular import market_open, OBJECT_KEY as RANK_KEY
+from backend.broadcast_us_popular import market_open, OBJECT_KEY as RANK_KEY, slot_identity, snapshot_matches_slot
 
 KST = ZoneInfo("Asia/Seoul")
 NY = ZoneInfo("America/New_York")
@@ -190,19 +190,21 @@ def main():
         return upload_json(payload,key)
     last = None
     while True:
-        started=time.monotonic()
         now=dt.datetime.now(KST)
-        try:
-            result=process(read,write,now)
-            status=(result["published"],tuple(result["pending"]))
-            if status!=last or status[0]:
-                print("US_POPULAR_SURGE="+json.dumps(result),flush=True)
-                last=status
-        except Exception as e:
-            if type(e).__name__!=last:
+        identity=slot_identity(now)
+        if identity and identity != last:
+            try:
+                rank_data=read_optional(read,RANK_KEY)
+                mark=stamp(rank_data.get("rank_as_of"))
+                if snapshot_matches_slot(rank_data,identity) and mark and -30 <= (now-mark).total_seconds() <= 180:
+                    last=identity
+                    # Preserve the existing threshold alerts at scheduled samples,
+                    # not a separate one-minute market or R2 poll.
+                    result=process(lambda key: rank_data if key==RANK_KEY else read(key),write,now)
+                    print("US_POPULAR_SURGE="+json.dumps(result),flush=True)
+            except Exception as e:
                 print("US_POPULAR_SURGE_ERROR="+type(e).__name__,flush=True)
-                last=type(e).__name__
-        time.sleep(max(1,60-(time.monotonic()-started)))
+        time.sleep(30)
 
 if __name__=="__main__":
     main()
