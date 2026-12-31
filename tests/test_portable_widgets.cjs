@@ -888,6 +888,16 @@ test('native Bitget and market widgets remain available without external Trading
   dock.remove('nasdaq-cfd-chart');assert.equal(dock.isActive('skhynix-chart'),true);
 });
 
+test('Nasdaq USDT percent alone uses the five-minute candle colors, preserving other widgets', () => {
+  const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8');
+  const js = readFileSync('frontend/widgets/perpetual-quotes/perpetual-quotes.js','utf8');
+  assert.match(css,/\.gtp-perp-widget\[data-direction="up"\] \.gtp-perp-widget__change \{ color: #C5A65C; \}/);
+  assert.match(css,/\.gtp-perp-widget\[data-direction="down"\] \.gtp-perp-widget__change \{ color: #7F9CD6; \}/);
+  assert.match(css,/\[data-perp-symbol="NDX100USDT"\]\[data-direction="up"\] \.gtp-perp-widget__change \{ color: #26a69a; \}/);
+  assert.match(css,/\[data-perp-symbol="NDX100USDT"\]\[data-direction="down"\] \.gtp-perp-widget__change \{ color: #ef5350; \}/);
+  assert.match(js,/up: '#26a69a', down: '#ef5350'/);
+});
+
 test('large Nasdaq chart matches two market rows and their gap', () => {
   const css=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8');
   const frame=css.match(/\n\.central-widget-card--tv-nasdaq-cfd\s*\{([^}]*)\}/);
@@ -920,7 +930,7 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
     const price = 100 + index;
     return [
       String(candleStart + index * 300000),
-      String(price), String(price + 2), String(price - 2), String(price + 1),
+      String(price), String(price + 2), String(price - 2), String(index === 0 ? price - 1 : index === 1 ? price : price + 1),
       '10', '1000'
     ];
   }).reverse();
@@ -1028,13 +1038,20 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
   await w.GaemiGTPMarketQuoteWidgets.refresh();
   assert.equal(skhynix.querySelector('[data-perp-krw]').textContent,'212,800원');
   const root = nasdaq.querySelector('[data-perp-root]');
-  const line = root.querySelector('[data-perp-line]');
+  const candlePaths = [...root.querySelectorAll('[data-perp-candle-bodies]')];
+  const candleSignature = () => [...root.querySelectorAll('[data-perp-candle-bodies],[data-perp-candle-wicks]')].map(p=>p.getAttribute('d')).join('|');
+  assert.equal(root.querySelector('[data-perp-line]'),null);
+  assert.ok(skhynix.querySelector('[data-perp-line]'));
   assert.equal(root.dataset.candleInterval, '5m');
   assert.equal(root.dataset.candleCount, '60');
   assert.equal(skhynix.querySelector('[data-perp-root]').dataset.candleInterval, '5m');
   assert.equal(skhynix.querySelector('[data-perp-root]').dataset.candleCount, '60');
-  const before = line.getAttribute('d');
-  assert.ok(before.includes('L '), 'the 60 historical closes render a chart line');
+  const before = candleSignature();
+  assert.equal(candlePaths.length,3);
+  assert.equal(candlePaths.map(p=>(p.getAttribute('d').match(/M /g)||[]).length).reduce((a,b)=>a+b,0),60,'all 60 actual OHLC candles render');
+  assert.ok(root.querySelector('[data-perp-candle-bodies="up"]').getAttribute('d').includes('Z'));
+  assert.ok(root.querySelector('[data-perp-candle-bodies="down"]').getAttribute('d').includes('Z'));
+  assert.ok(root.querySelector('[data-perp-candle-bodies="flat"]').getAttribute('d').includes('Z'));
 
   const latest = candleRows[0];
   ws.push({
@@ -1046,7 +1063,7 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
       volume: '20', turnover: '9000'
     }]
   });
-  const after = line.getAttribute('d');
+  const after = candleSignature();
   assert.notEqual(after, before, 'the live 5-minute candle update changes the plotted close');
 
   ws.push({
@@ -1068,7 +1085,7 @@ test('Bitget Nasdaq and SK Hynix charts use 60 five-minute OHLC bars, live kline
   await new Promise(resolve => setImmediate(resolve));
   assert.ok(candleRequests().length > beforeFallback, 'stale kline WebSocket data triggers REST candle refresh');
   assert.ok(requests.filter(url => url.pathname.endsWith('/ticker')).length > beforeTickerFallback, 'stale ticker WebSocket data triggers REST quote refresh');
-  assert.notEqual(line.getAttribute('d'), after, 'REST fallback replaces the stale WebSocket candle in the plotted series');
+  assert.notEqual(candleSignature(), after, 'REST fallback replaces the stale WebSocket candle in the plotted series');
   w.Date.now = () => fixedNow + 60000; // 08:00 KST: both widgets' winter reset.
   ws.push({
     arg: { instType: 'usdt-futures', topic: 'ticker', symbol: 'NDX100USDT' },
