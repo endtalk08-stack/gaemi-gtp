@@ -136,7 +136,7 @@
     const clean=s=>String(s||'').replace(/^#+\s*/,'').replace(/\s+/g,' ').trim();
     const unique=values=>[...new Set(values.map(clean).filter(Boolean))];
     const only=values=>values.length===1?values[0]:'';
-    const generic=(label,row)=>marks?.forMainCategory?.({main_category:label==='섹터'?'업종':label})||marks?.forCategory?.({display_category:label})||{label,color:'#475569',name:label};
+    const validTicker=s=>/^(?:[A-Z][A-Z0-9.\-]{0,14}|[0-9][A-Z0-9]{5})$/.test(s);
     const rows=getItems().sort((a,b)=>Date.parse(b.published_at)-Date.parse(a.published_at)),seen=new Set(),items=[];
     for(const row of rows){
       const id=String(row.id||''),at=Date.parse(row.published_at);
@@ -144,34 +144,39 @@
       const main=categories[row.main_category];if(!main)continue;
       const keyword=clean(row.keyword||row.ai?.headline_keyword||list(row.issues)[0]||row.title);
       if(!keyword)continue;
-      const symbols=unique(list(row.tickers).map(symbolOf)),sectors=list(row.related_sectors),themes=list(row.related_themes);
+      const symbols=unique(list(row.tickers).map(symbolOf)).filter(validTicker),sectors=list(row.related_sectors),themes=list(row.related_themes);
       let name=main,symbol='',kind='category',mark=null,sector='',shownThemes=[];
       const relatedMarketMarks=(list(row.markets)).map(value=>marks?.market?.(value)).filter(Boolean);
       const marketMarks=[...new Map(relatedMarketMarks.map(value=>[value.label,value])).values()];
-      const primaryMarket=marks?.market?.(row.ai?.asset)||(only(marketMarks)||null);
+      // The first saved related market is the representative, e.g. policy -> Nasdaq before S&P500.
+      // Never infer a ticker from a headline or use a generic foreign/market mark.
+      const primaryMarket=marks?.market?.(row.ai?.asset)||marketMarks[0]||null;
       const singleStock=only(symbols);
+      const registeredName=s=>clean(window.GaemiGTPNewsWidget?.relatedStockName?.(s)||window.GaemiGTPTradingValueNames?.nameFor?.(s));
       if(main==='시장'||(main==='외신'&&primaryMarket)){
-        if(primaryMarket){kind='market';mark=primaryMarket;symbol=mark.label;name=mark.name;}
-        else{name=clean(row.ai?.name)||((row.display_category&&row.display_category!=='시장')?clean(row.display_category):'시장');mark=generic('시장',row);}
-        sector=clean(row.display_category);
-        if(!sector||sector===name)sector=main;
-      }else if(main==='종목'||(main==='외신'&&singleStock)){
-        const primary=clean(row.ai?.symbol);
-        symbol=primary&&symbols.includes(symbolOf(primary))?symbolOf(primary):singleStock;
-        if(symbol){
-          kind='stock';mark=marks?.stock?.(symbol)||{label:symbol,color:'#475569',name:symbol};
-          name=clean(row.stock_name||window.GaemiGTPNewsWidget?.relatedStockName?.(symbol)||symbol);
-        }else{name=clean(row.stock_name)||'종목';mark=generic(main,row);}
+        if(!primaryMarket)continue;
+        kind='market';mark=primaryMarket;symbol=mark.label;name=mark.name;
+        sector=clean(main==='외신'?row.rule_category:row.display_category);
+        if(!sector||sector===name||sector==='외신')sector='시장';
+      }else if(main==='종목'||(main==='외신'&&symbols.length)){
+        const primary=symbolOf(row.ai?.symbol);
+        const storedName=clean(row.stock_name);
+        symbol=primary&&symbols.includes(primary)?primary:singleStock||
+          (storedName?symbols.find(s=>registeredName(s)===storedName):symbols.find(s=>registeredName(s)));
+        if(!symbol)continue;
+        name=storedName||registeredName(symbol);
+        if(!name)continue;
+        kind='stock';mark=marks?.stock?.(symbol)||{label:symbol,color:'#475569',name:symbol};
         sector=sectors.join(' · ');shownThemes=themes;
       }else if(main==='섹터'||main==='테마'){
-        name=main==='섹터'?clean(row.sector_name)||only(list(row.industries))||only(sectors)||main:clean(row.theme_name||row.theme_label)||only(themes)||main;
+        name=main==='섹터'?clean(row.sector_name)||only(list(row.industries))||only(sectors):clean(row.theme_name||row.theme_label)||only(themes);
         const code=clean(row.sector_code);
-        mark=code?marks?.stock?.(code):null;if(mark){symbol=mark.label;kind='sector';}
+        if(!name||!validTicker(code))continue;
+        mark=marks?.stock?.(code);if(!mark)continue;
+        symbol=mark.label;kind='sector';
         sector=clean(row.display_category);if(!sector||sector===name)sector=main;
-      }else{
-        name='외신';sector=clean(row.display_category);if(sector===name)sector='';
-      }
-      mark=mark||generic(main,row);
+      }else continue;
+      if(!mark?.label||!symbol||!name)continue;
       items.push({id,symbol,name,kind,mark,keyword,sector,themes:shownThemes,published_at:row.published_at});
       seen.add(id);
     }
