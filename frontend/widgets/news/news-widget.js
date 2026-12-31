@@ -1416,45 +1416,69 @@
   // A small, separate one-line typewriter timed from the already-playing audio.
   // No new TTS, audio, or article requests; no change to the big keyword caption.
   const typing={audio:null,timer:null};
-  // Keep a single continuous typing stream. When full, the oldest glyphs
-  // scroll out of the visible line; never clear a half-typed phrase.
-  function typewriterTail(chars,count){
-    let width=0,start=count;
-    while(start>0){
-      const ch=chars[start-1],units=/[\x00-\x7F]/.test(ch)?0.58:1;
-      if(width+units>14)break;
-      width+=units;start--;
+  // Prepare short phrases that fit one line. Their full width is reserved
+  // invisibly, so visible characters grow from left to right, never slide.
+  function typewriterPhrases(text){
+    const chars=Array.from(String(text||'').replace(/\s+/g,' ').trim()),phrases=[];
+    for(let from=0;from<chars.length;){
+      let width=0,to=from,lastSpace=-1;
+      while(to<chars.length){
+        const ch=chars[to],units=/[\x00-\x7F]/.test(ch)?0.58:1;
+        if(width+units>13)break;
+        width+=units;
+        if(ch===' ')lastSpace=to+1;
+        to++;
+      }
+      if(to<chars.length&&lastSpace>from+4)to=lastSpace;
+      to=Math.max(from+1,to);
+      const value=chars.slice(from,to).join('').trim();
+      if(value)phrases.push({value,from,to,chars:Array.from(value)});
+      from=to;
     }
-    return chars.slice(start,count).join('').trimStart();
+    return {phrases,total:chars.length};
   }
   function endBroadcastTyping(audio){
     if(audio&&typing.audio!==audio)return;
     clearInterval(typing.timer);typing.timer=null;typing.audio=null;
     const node=document.querySelector('[data-gnw-onair-typing]');
-    if(node){node.classList.remove('is-visible');node.textContent='';}
+    if(node){node.classList.remove('is-visible');node.removeAttribute('data-phase');node.replaceChildren();}
   }
   function startBroadcastTyping(audio,text){
     if(!IS_BROADCAST_PAGE||!broadcastTalkerOn())return;
     endBroadcastTyping();
-    const chars=Array.from(String(text||'').replace(/\s+/g,' ').trim()),total=chars.length;
-    if(!total)return;
+    const {phrases,total}=typewriterPhrases(text);
+    if(!phrases.length)return;
     let node=document.querySelector('[data-gnw-onair-typing]');
     if(!node){
       node=document.createElement('div');node.className='gnw-onair-typing';
       node.setAttribute('data-gnw-onair-typing','');node.setAttribute('aria-hidden','true');document.body.append(node);
     }
     typing.audio=audio;
-    let shown='';
+    const line=document.createElement('span');line.className='gnw-typing-line';
+    const ink=document.createElement('span');ink.className='gnw-typing-ink';line.append(ink);node.replaceChildren(line);
+    let previous=null,shown='';
     const tick=()=>{
       if(typing.audio!==audio||audio.ended)return;
       const time=Math.max(0,Number(audio.currentTime)||0);
       const duration=Number(audio.duration);
-      // Whole-clip proportional timing: the original display text may differ
-      // slightly from normalized TTS numbers; no word-level timestamps exist.
+      // Whole-clip proportional timing; no word-level timestamps exist.
       const secondsPerChar=Number.isFinite(duration)&&duration>0?duration/total:0.17;
-      const count=Math.min(total,Math.max(1,Math.floor(time/secondsPerChar)+1));
-      const value=typewriterTail(chars,count);
-      if(shown!==value){node.textContent=value;shown=value;}
+      const position=Math.min(total-1,time/secondsPerChar);
+      const phrase=phrases.find(p=>position<p.to)||phrases[phrases.length-1];
+      const elapsed=Math.max(0,time-phrase.from*secondsPerChar);
+      const slot=Math.max(0.06,(phrase.to-phrase.from)*secondsPerChar);
+      const typeTime=slot*0.78;
+      const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const count=reduced?phrase.chars.length:Math.min(phrase.chars.length,Math.floor(elapsed/typeTime*phrase.chars.length)+1);
+      if(previous!==phrase){
+        previous=phrase;line.dataset.full=phrase.value;ink.textContent='';shown='';
+        node.dataset.phase='typing';
+      }
+      const value=phrase.chars.slice(0,count).join('');
+      if(shown!==value){ink.textContent=value;shown=value;}
+      // The whole phrase finishes, briefly holds, then disappears before the
+      // next phrase restarts at its left edge. No marquee or moving text.
+      node.dataset.phase=elapsed>=slot*0.92?'fade':count>=phrase.chars.length?'hold':'typing';
       node.classList.add('is-visible');
     };
     tick();typing.timer=setInterval(tick,35);
