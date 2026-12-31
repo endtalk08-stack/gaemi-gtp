@@ -2194,7 +2194,7 @@ test('말하는 개미롱: rises above the caption center while the broadcast re
   }
 });
 
-test('News page on a phone: the reading caption sits right above the visible search box as a bubble; elsewhere it stays the bottom band', async (t) => {
+test('News page reading caption follows the visible search box on phone and PC; broadcast stays independent', async (t) => {
   const { w } = await widget(t);
   const api = w.GaemiGTPNewsWidget;
   const item = { id: 'wire:mobile-caption', source: 'FinancialJuice', category: '속보', rule_category: '',
@@ -2224,12 +2224,19 @@ test('News page on a phone: the reading caption sits right above the visible sea
 
   caption().style.removeProperty('--gaemi-caption-bottom');
   narrow = false;
+  const form = w.document.createElement('form');
+  bottom.appendChild(form);
+  form.getBoundingClientRect = () => ({ top: w.innerHeight - 80, height: 64, left: 190, width: 704 });
   api.showChatCaption(item);
-  assert.equal(caption().style.getPropertyValue('--gaemi-caption-bottom'), '', 'wide screen: bottom band as before');
+  assert.equal(caption().style.getPropertyValue('--gaemi-caption-bottom'), '92px', 'PC caption above the actual input');
+  assert.equal(caption().style.getPropertyValue('--gaemi-caption-center'), '542px');
+  assert.equal(caption().style.getPropertyValue('--gaemi-caption-width'), '704px');
+  assert.ok(caption().classList.contains('is-chat-read-caption'));
 
   const css = require('node:fs').readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
   assert.match(css, /@media \(max-width: 480px\) \{\n  \.gaemi-news-page \.gnw-onair-caption \{/);
   assert.match(css, /-webkit-line-clamp: 2;/);
+  assert.match(css, /@media \(min-width: 481px\) \{\n  \.gaemi-news-page \.gnw-onair-caption\.is-chat-read-caption \{/);
   assert.match(css, /\.gaemi-news-page \.gnw-chat-peek \{ display: none; \}/);
   assert.match(css, /\.gnw-onair-caption\.is-chat-read-caption\.is-visible \.gnw-chat-peek \{/);
 });
