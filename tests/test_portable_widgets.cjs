@@ -2962,10 +2962,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(stops,1);assert.equal(trackStops,2);assert.equal(downloaded.length,1);assert.match(downloaded[0],/현우산업_1920x1080.*\.mp4$/);
  toggle.click();menu.querySelector('[data-esh-size-choice="1080"]').click();assert.equal(canvas.width,1080);assert.equal(canvas.height,1920);
  const portraitInitial=['현우산업','섹터','테마','공급망 진입 기대감'].map(sample);
- assert.equal(portraitInitial[0].shadowColor,'#151515');assert.equal(portraitInitial[0].shadowBlur,10);assert.equal(portraitInitial[0].shadowOffsetY,4);
- assert.ok(fontSamples.some(p=>p.t==='현우산업'&&p.shadowColor==='rgba(0,0,0,.9)'&&p.shadowBlur===20&&p.shadowOffsetY===0));
- assert.equal(portraitInitial[1].shadowColor,'#151515');assert.equal(portraitInitial[2].shadowColor,'#151515');assert.equal(portraitInitial[3].shadowBlur,0,'lower caption stays clean as in PC');
- assert.equal(sample('전자').shadowColor,'rgba(0,0,0,.85)');assert.equal(sample('전자').shadowBlur,16);assert.equal(sample('전자').shadowOffsetY,4);
+ for(const p of [...portraitInitial,sample('전자'),sample('종목'),sample('왜 올랐을까?')]){assert.equal(p.shadowColor,'rgba(0,0,0,0)');assert.equal(p.shadowBlur,0);assert.equal(p.shadowOffsetY,0);}
  assert.equal(initial[0].shadowBlur,0,'landscape unchanged');
  assert.equal(parseFloat(portraitInitial[0].font.split(' ')[1]),200,'only the foreground subject is enlarged above existing background type');
  assert.equal(parseFloat(portraitInitial[3].font.split(' ')[1]),170,'portrait lower keyword uses one fixed font size');assert.equal(portraitInitial[3].x,0);assert.ok(parseFloat(portraitInitial[3].wordSpacing)>0,'short keyword is justified to both edges');
@@ -3131,7 +3128,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(sample('미국 국채금리').fill,'#E0E0E0');assert.equal(sample('미국 국채금리').x,0);assert.ok(sample('미국 국채금리').y<sample('경제상식').y);
  assert.equal(parseFloat(sample('미국 국채금리').font.split(' ')[1]),170);
  const longQuestion='미국 국채금리가 오르면 왜 나스닥이 하락할까 그 이유를 쉽게 한 번 알아보자';
- before=fontSamples.length;directSet('subject',longQuestion);const questionLines=fontSamples.slice(before).filter(p=>p.fill==='#E0E0E0'&&p.shadowColor!=='rgba(0,0,0,.9)');
+ before=fontSamples.length;directSet('subject',longQuestion);const questionLines=fontSamples.slice(before).filter(p=>p.fill==='#E0E0E0');
  assert.ok(questionLines.length>=2&&questionLines.length<=3);assert.equal(questionLines.map(p=>p.t).join(' '),longQuestion);assert.ok(questionLines.every(p=>p.y<sample('경제상식').y&&p.x===0));directSet('subject','미국 국채금리');
  playButton.click();assert.equal(lastDirect,'내 멘트');assert.ok([...directFields.querySelectorAll('input,textarea')].every(el=>el.disabled));report('finished');
  assert.ok([...directFields.querySelectorAll('input,textarea')].every(el=>!el.disabled));

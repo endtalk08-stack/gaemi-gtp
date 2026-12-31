@@ -173,24 +173,6 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
  const foreground=portrait?(light?{subject:'#A17F84',sector:'#789B8C',theme:'#8997AE',text:'#55585B',keyword:'#55585B',main:'#55585B',sub:'#B59A68'}:{subject:'#C69CA3',sector:'#9DB6A9',theme:'#9CAFC7',text:'#B4B0AD',keyword:'#B4B0AD',main:'#B4B0AD',sub:'#C5AA78'}):colors;
  const family=getComputedStyle(document.documentElement).getPropertyValue('--gtp-font-family').trim()||'"Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
  const font=(px,weight)=>{ctx.font=weight+' '+px+'px '+family;};
- // Reproduce the PC on-air title and side-tag CSS shadows on the actual
- // portrait recording canvas (displayed at roughly half its source size).
- // Keep the background, mascot, landscape and clean lower caption unchanged.
- function foregroundText(kind,...args){
-  if(!portrait){ctx.fillText(...args);return;}
-  const k=2*scale,previous=[ctx.shadowColor||'rgba(0,0,0,0)',ctx.shadowBlur||0,ctx.shadowOffsetX||0,ctx.shadowOffsetY||0];
-  try{
-   ctx.shadowOffsetX=0;
-   if(kind==='headline'){
-    // PC headline: 0 2px 5px #151515, 0 0 10px rgba(0,0,0,.9).
-    ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=10*k;ctx.shadowOffsetY=0;ctx.fillText(...args);
-    ctx.shadowColor='#151515';ctx.shadowBlur=5*k;ctx.shadowOffsetY=2*k;ctx.fillText(...args);
-   }else{
-    // PC taxonomy names: 0 2px 8px rgba(0,0,0,.85).
-    ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=8*k;ctx.shadowOffsetY=2*k;ctx.fillText(...args);
-   }
-  }finally{[ctx.shadowColor,ctx.shadowBlur,ctx.shadowOffsetX,ctx.shadowOffsetY]=previous;}
- }
  // Landscape keeps the original static subject/classification; portrait uses independent gentle motion.
  function wrap(value,maxWidth){
   const words=String(value||'').trim().split(/\s+/).filter(Boolean),lines=[];let line='';
@@ -237,8 +219,8 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    left=x-(mw+sw+gap)/2;subLeft=left+mw+gap;
   }
   const cy=y+h/2;
-  ctx.textAlign='left';ctx.textBaseline='middle';font(px,800);ctx.fillStyle=mainCategoryColor;if(main)foregroundText('headline',main,left,cy);
-  font(subPx,800);ctx.fillStyle=subCategoryColor;if(sub){const detailY=portrait&&animationTime!==null?-8*scale*Math.sin((animationTime%7600)*Math.PI*2/7600):0;foregroundText('headline',sub,subLeft,cy+detailY);}
+  ctx.textAlign='left';ctx.textBaseline='middle';font(px,800);ctx.fillStyle=mainCategoryColor;if(main)ctx.fillText(main,left,cy);
+  font(subPx,800);ctx.fillStyle=subCategoryColor;if(sub){const detailY=portrait&&animationTime!==null?-8*scale*Math.sin((animationTime%7600)*Math.PI*2/7600):0;ctx.fillText(sub,subLeft,cy+detailY);}
   return {mainEnd:left+mw,subEnd:subLeft+sw,main,sub,mainPx:px,subPx,cy};
  }
  function tags(values,heading,x,y,w,h,fill,align='center',size=86,headingSize=43){
@@ -286,7 +268,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    });
    let groups=values.map(value=>measureGroup(splitName(value)));
    const visibleHeading=Math.min(headingPx,headingPx*available/Math.max(1,(()=>{font(headingPx,800);return ctx.measureText(heading).width;})()));
-   font(visibleHeading,800);foregroundText('headline',heading,x,y+visibleHeading/2,w);
+   font(visibleHeading,800);ctx.fillText(heading,x,y+visibleHeading/2,w);
    const nameTop=y+visibleHeading*1.15+gap;
    const heightOf=rows=>rows.flat().reduce((sum,entry)=>sum+entry.px*1.12,0);
    const room=Math.max(1,y+h-nameTop-rowGap*(groups.length-1)-12*scale);
@@ -308,7 +290,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
     const shift=tagShift(index%2===0?3200:sideDelay);
     group.forEach(({line,px})=>{
      const fitted=px*ratio,lineHeight=fitted*1.12;
-     font(fitted,800);foregroundText('tag',line,anchor+shift.x,cursor+lineHeight/2+shift.y,available);
+     font(fitted,800);ctx.fillText(line,anchor+shift.x,cursor+lineHeight/2+shift.y,available);
      cursor+=lineHeight;
     });
     cursor+=rowGap;
@@ -429,9 +411,9 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    lines.forEach((line,i)=>{
     const y=top+(i+.5)*step,words=line.split(/\s+/).filter(Boolean);
     if('wordSpacing' in ctx)ctx.wordSpacing='0px';
-    if(ctx.measureText(line).width>W){foregroundText('headline',line,0,y,W);return;}
-    if(words.length>1&&'wordSpacing' in ctx){ctx.wordSpacing=Math.max(0,(W-ctx.measureText(line).width)/(words.length-1))+'px';foregroundText('headline',line,0,y,W);ctx.wordSpacing='0px';}
-    else{const units=words.length>1?words:Array.from(line);if(units.length<2){foregroundText('headline',line,0,y,W);return;}const widths=units.map(unit=>ctx.measureText(unit).width),gap=Math.max(0,(W-widths.reduce((sum,width)=>sum+width,0))/(units.length-1));let left=0;units.forEach((unit,j)=>{foregroundText('headline',unit,left,y);left+=widths[j]+gap;});}
+    if(ctx.measureText(line).width>W){ctx.fillText(line,0,y,W);return;}
+    if(words.length>1&&'wordSpacing' in ctx){ctx.wordSpacing=Math.max(0,(W-ctx.measureText(line).width)/(words.length-1))+'px';ctx.fillText(line,0,y,W);ctx.wordSpacing='0px';}
+    else{const units=words.length>1?words:Array.from(line);if(units.length<2){ctx.fillText(line,0,y,W);return;}const widths=units.map(unit=>ctx.measureText(unit).width),gap=Math.max(0,(W-widths.reduce((sum,width)=>sum+width,0))/(units.length-1));let left=0;units.forEach((unit,j)=>{ctx.fillText(unit,left,y);left+=widths[j]+gap;});}
    });
   }else if(model.subject){
    font(titleMaxPx,900);const titleWidth=ctx.measureText(model.subject).width;
@@ -441,7 +423,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    const titleMargin=28*scale;
    const lastY=category.cy-categoryHeight/2-titleMargin-titleStep/2;
    font(subjectPx,900);ctx.fillStyle=subjectColor;ctx.textAlign='center';ctx.textBaseline='middle';
-   foregroundText('headline',model.subject,W/2+headlineX,lastY,W*.94);
+   ctx.fillText(model.subject,W/2+headlineX,lastY,W*.94);
   }
   if(model.rate)block(model.rate,W/2,H*(origin+.135),W*.9,H*.043,72,movement);
   
