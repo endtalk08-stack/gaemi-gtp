@@ -4,8 +4,8 @@ import { applyMarketEditorial, readPublicDesk } from '../../../_lib/editorial-st
 const OBJECT_KEY = 'news/ai/us/MARKET.json';
 const KR_OBJECT_KEY = 'news/ai/us/KRMARKET.json';
 const KR_ASSETS = new Set(['kospi', 'kosdaq', 'krclose']);
-// Hide only the individual US closing articles, including remaining older snapshots.
-const EXCLUDED_US_CLOSE_ASSETS = new Set(['sp500', 'dow']);
+// Hide individual US closing articles and duplicate SOX market analysis, including older snapshots.
+const EXCLUDED_US_CLOSE_ASSETS = new Set(['sp500', 'dow', 'sox']);
 const ASSET = /^[a-z0-9]{2,12}$/;
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 const number = value => (typeof value === 'number' && Number.isFinite(value) ? value : null);
