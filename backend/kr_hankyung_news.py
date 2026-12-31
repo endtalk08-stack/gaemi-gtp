@@ -143,3 +143,22 @@ def read_only_candidates():
             yield prepare(row,detail,clean_body)
         except Exception:
             yield {"status":"detail_error","id":ident}
+
+def summarize_private(input_row, infer, remaining_neurons, *, reserve=300):
+    """Use a caller-provided authenticated Workers AI adapter and fresh quota check.
+    Fail closed: no paid fallback, no publication. The caller must enforce a shared
+    account budget and reserve the conservative limit before this call.
+    """
+    if input_row.get("status") != "queued_for_private_test": return {"status":"needs_review"}
+    if not isinstance(remaining_neurons,(int,float)) or remaining_neurons < reserve: return {"status":"quota_stop"}
+    if len(input_row.get("body",""))>12000: return {"status":"needs_review","id":input_row.get("id")}
+    payload={k:input_row[k] for k in ("id","headline","body","main_category","category")}
+    response=infer(MODEL,{"messages":[{"role":"system","content":PROMPT},{"role":"user","content":json.dumps(payload,ensure_ascii=False)}],"max_tokens":1100,"temperature":0.2})
+    if not isinstance(response,dict): return {"status":"model_error"}
+    result=response.get("result",response)
+    usage=result.get("usage") or {}
+    choices=result.get("choices") or []
+    if not choices or choices[0].get("finish_reason")!="stop":return {"status":"needs_review","usage":usage}
+    try: output=json.loads(choices[0]["message"]["content"])
+    except (ValueError,KeyError,TypeError):return {"status":"needs_review","usage":usage}
+    return draft(input_row,output,usage=usage)
