@@ -731,9 +731,9 @@ test('broadcast page live mode hides idle captions and shows captions only for a
   };
   w.URL.createObjectURL = () => 'blob:live-only-test';
   w.URL.revokeObjectURL = () => {};
-  let finishReading;
+  let finishReading,typingAudio;
   w.Audio = class {
-    constructor(src) { this.src = src; this.listeners = {}; }
+    constructor(src) { this.src = src; this.listeners = {}; this.duration=5;this.currentTime=0;typingAudio=this; }
     addEventListener(name, cb) { this.listeners[name] = cb; }
     play() { finishReading = this.listeners.ended; return Promise.resolve(); }
     pause() {}
@@ -775,9 +775,15 @@ test('broadcast page live mode hides idle captions and shows captions only for a
   assert.ok(calls[0].startsWith('외신입니다.'), 'each wire article has its live intro');
   assert.match(calls[0], /신규 기사/);
   assert.equal(visible()?.querySelector('[data-gnw-onair-keyword]').textContent, '신규 기사');
+  const typing=w.document.querySelector('[data-gnw-onair-typing]');
+  assert.equal(typing.classList.contains('is-visible'),true);assert.equal(typing.textContent,'외');
+  typingAudio.currentTime=0.15;await new Promise(r=>setTimeout(r,60));
+  assert.ok(typing.textContent.length>1);assert.ok(typing.textContent.startsWith('외신'));
+  assert.equal(visible()?.querySelector('[data-gnw-onair-keyword]').textContent,'신규 기사');
   finishReading();
   await new Promise(resolve => setTimeout(resolve, 120));
   assert.equal(visible(), null, 'caption disappears once the actual news ends');
+  assert.equal(typing.classList.contains('is-visible'),false);assert.equal(typing.textContent,'');
   assert.equal(calls.length,1);
 
   loader.newsItems = () => [second, incoming, old];
