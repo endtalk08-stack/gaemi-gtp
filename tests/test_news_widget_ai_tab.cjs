@@ -778,7 +778,8 @@ test('broadcast page live mode hides idle captions and shows captions only for a
   const typing=w.document.querySelector('[data-gnw-onair-typing]');
   assert.equal(typing.classList.contains('is-visible'),true);assert.equal(typing.textContent,'외');
   typingAudio.currentTime=0.9;await new Promise(r=>setTimeout(r,60));
-  assert.ok(typing.textContent.length>1);assert.ok(typing.textContent.startsWith('외신'));
+  assert.ok(typing.textContent.length>1);assert.ok(typing.textContent.startsWith('외신'));assert.ok(typing.querySelector('.gnw-typing-line').dataset.full.startsWith('외신'));
+  assert.equal(typing.querySelectorAll('.gnw-typing-line').length,1);
   assert.equal(visible()?.querySelector('[data-gnw-onair-keyword]').textContent,'신규 기사');
   finishReading();
   await new Promise(resolve => setTimeout(resolve, 120));
@@ -792,9 +793,10 @@ test('broadcast page live mode hides idle captions and shows captions only for a
   assert.equal(calls.length, 2, 'later new articles still read normally');
   assert.ok(calls[1].startsWith('외신입니다.'), 'the next same-category wire article has its own intro');
   assert.equal(visible()?.querySelector('[data-gnw-onair-keyword]').textContent, '두 번째 신규 기사');
-  typingAudio.currentTime=2.5;await new Promise(r=>setTimeout(r,60));const middle=typing.textContent;
-  typingAudio.currentTime=2.65;await new Promise(r=>setTimeout(r,60));assert.ok(typing.textContent.length>0);assert.ok(middle.length>0);
-  typingAudio.currentTime=4.99;await new Promise(r=>setTimeout(r,60));assert.match(typing.textContent,/마지막 문장까지 표시한다\.$/);
+  const firstLine=typing.querySelector('.gnw-typing-line').dataset.full;
+  typingAudio.currentTime=0.15;await new Promise(r=>setTimeout(r,60));assert.equal(typing.querySelector('.gnw-typing-line').dataset.full,firstLine);assert.ok(firstLine.startsWith(typing.textContent));
+  typingAudio.currentTime=2.5;await new Promise(r=>setTimeout(r,60));assert.notEqual(typing.querySelector('.gnw-typing-line').dataset.full,firstLine);assert.ok(typing.querySelector('.gnw-typing-line').dataset.full.startsWith(typing.textContent));
+  typingAudio.currentTime=4.99;await new Promise(r=>setTimeout(r,60));assert.match(typing.textContent,/표시한다\.$/);assert.equal(typing.dataset.phase,'fade');
   const typingCSS=read('frontend/widgets/news/news-widget.css');assert.match(typingCSS,/\.gnw-onair-typing\{[^}]*text-align:center;color:#909090;background:transparent;border:0/);
   finishReading();
   await new Promise(resolve => setTimeout(resolve, 120));
