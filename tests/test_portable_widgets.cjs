@@ -2639,7 +2639,7 @@ test('broadcast US right cards keep individual news, exact taxonomy, newest orde
  assert.match(css,/kr-popular--us-news #krPopularRows > \.kr-popular__hero \.market-stock-name\{font-size:21px!important;line-height:24px!important\}/);
  assert.match(css,/kr-popular--us-news #krPopularRows > \.kr-popular__hero \.kr-popular__taxonomy\{grid-column:2;grid-row:1;justify-content:flex-start/);
  assert.match(css,/grid-row:2;min-height:20px;text-align:left;white-space:normal;[^}]*-webkit-line-clamp:2/);
- assert.match(css,/kr-popular--us-news #krPopularRows\{gap:8px[^}]*align-content:space-between;min-height:var\(--us-news-fill-height,0px\)/);
+ assert.match(css,/kr-popular--us-news #krPopularRows\{gap:8px;padding:8px 12px 8px;[^}]*align-content:space-between;min-height:var\(--us-news-fill-height,0px\)/);
  assert.equal(roll,undefined);assert.equal(cards().length,10);assert.equal(calls,0);
  rows.unshift({...rows[0],id:'newest',keyword:'새 기사',published_at:new Date(now).toISOString()});news.notify();
  assert.equal(cards()[0].dataset.popularStock,'newest');assert.equal(cards()[0].querySelector('.kr-popular__ticker').textContent,'X0');assert.equal(cards()[0].querySelector('.kr-popular__article-age').textContent,'방금');
