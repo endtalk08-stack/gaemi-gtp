@@ -1033,6 +1033,11 @@
       const displayRows = broadcastBoard ? orderedRows.map(row => ({
         ...row, stocks: row.stocks.filter(stock => !hiddenBoardStocks.has(industrySymbol(stock.symbol)))
       })) : orderedRows;
+      if (broadcastBoard && verifiedHeatmap(data)) {
+        window.GaemiGTPNewsData?.setUsMajorCompanyRoster?.(displayRows.flatMap(row=>row.stocks.map(stock=>({
+          symbol:stock.symbol,name:stock.name,sector:row.sector.name,market_cap_usd:stock.market_cap_usd
+        }))),industryMapFetchedAt);
+      }
       industryTreemapHasData = displayRows.reduce((n, row) => n + row.stocks.filter(capOf).length, 0) >= TREEMAP_MIN_CAPS;
       const size = industryTreemapSize(list);
       if (requestedIndustryHeight && broadcastTreemapPane(list) && window.innerWidth >= 1024) {
