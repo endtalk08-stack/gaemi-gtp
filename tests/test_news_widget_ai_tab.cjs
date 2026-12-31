@@ -749,7 +749,7 @@ test('broadcast page live mode hides idle captions and shows captions only for a
     title, keyword: title, issues: [title], summary: '', published_at: '2026-12-22T10:' + minute + ':00Z' });
   const old = article('wire:live-old', '지난 기사', '01');
   const incoming = article('wire:live-new', '신규 기사', '02');
-  const second = article('wire:live-next', '두 번째 신규 기사', '03');
+  const second = {...article('wire:live-next', '두 번째 신규 기사', '03'),summary:'시장에 여러 가지 변화가 있었으며 관련 기업은 추가 발표를 앞두고 있다. 마지막 문장까지 표시한다.'};
   const loader = w.GaemiGTPUsMacroNews;
   w.GaemiGTPUsNewsAi.newsItems = () => [];
   loader.newsItems = () => [old];
@@ -777,7 +777,7 @@ test('broadcast page live mode hides idle captions and shows captions only for a
   assert.equal(visible()?.querySelector('[data-gnw-onair-keyword]').textContent, '신규 기사');
   const typing=w.document.querySelector('[data-gnw-onair-typing]');
   assert.equal(typing.classList.contains('is-visible'),true);assert.equal(typing.textContent,'외');
-  typingAudio.currentTime=0.15;await new Promise(r=>setTimeout(r,60));
+  typingAudio.currentTime=0.9;await new Promise(r=>setTimeout(r,60));
   assert.ok(typing.textContent.length>1);assert.ok(typing.textContent.startsWith('외신'));
   assert.equal(visible()?.querySelector('[data-gnw-onair-keyword]').textContent,'신규 기사');
   finishReading();
@@ -792,6 +792,10 @@ test('broadcast page live mode hides idle captions and shows captions only for a
   assert.equal(calls.length, 2, 'later new articles still read normally');
   assert.ok(calls[1].startsWith('외신입니다.'), 'the next same-category wire article has its own intro');
   assert.equal(visible()?.querySelector('[data-gnw-onair-keyword]').textContent, '두 번째 신규 기사');
+  typingAudio.currentTime=2.5;await new Promise(r=>setTimeout(r,60));const middle=typing.textContent;
+  typingAudio.currentTime=2.65;await new Promise(r=>setTimeout(r,60));assert.ok(typing.textContent.length>0);assert.ok(middle.length>0);
+  typingAudio.currentTime=4.99;await new Promise(r=>setTimeout(r,60));assert.match(typing.textContent,/마지막 문장까지 표시한다\.$/);
+  const typingCSS=read('frontend/widgets/news/news-widget.css');assert.match(typingCSS,/\.gnw-onair-typing\{[^}]*text-align:center;color:#909090;background:transparent;border:0/);
   finishReading();
   await new Promise(resolve => setTimeout(resolve, 120));
   assert.equal(visible(),null, 'idle stays clear after later news');
