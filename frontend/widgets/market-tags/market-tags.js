@@ -291,11 +291,11 @@
       const latest = latestOnly();
       const board=Boolean(latest&&card.closest('.industry-sector-us-board')&&['nasdaq-futures','btc-usd','wti'].includes(id));
       const nasdaq=id==='nasdaq-futures';
-      // On the main broadcast only, the existing QQQ shows three larger headlines in either position.
+      // The central broadcast QQQ shows up to four headlines in its two-cell space; the sidebar stays at three.
       // No quote changes and no new data or model request.
       const nasdaqList=latest&&!board&&id==='qqq'&&Boolean(card.closest('#centralWidgetDockBody, [data-portable-widget-slot="left"]'));
       if(nasdaqList){
-        const limit=3;
+        const limit=card.closest('#centralWidgetDockBody')?4:3;
         const selected=boardTags(withQqqReason(card,[...tags,...nasdaqRelated]),Date.now(),limit);
         if(line&&line.dataset.marketTags!=='nasdaq-list'){line.remove();line=null;}
         if(!line){line=document.createElement('div');line.className='central-widget-card__market-tags';card.appendChild(line);}

@@ -3460,13 +3460,14 @@ test('only the two replacement KRX cards get Nasdaq-sized headline typography',(
 });
 
 
-test('Nasdaq only: three headlines use compact natural rows aligned to the bottom',()=>{
+test('Nasdaq only: four central headlines fit the existing two-cell card',()=>{
  const css=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8');
  const block=css.slice(css.indexOf('/* QQQ broadcast market news:'),css.indexOf('/* Broadcast shell: hide'));
  assert.match(block,/\[data-central-widget-id="qqq"\] > \[data-market-tags="nasdaq-list"\]\{\s*display:grid;grid-template-rows:repeat\(3,max-content\);gap:4px;align-content:end;align-self:stretch;/);
  assert.match(block,/\.us-board-news-row\{font-size:21px;line-height:24px;font-weight:400\}/);
  assert.match(block,/height:180px;min-height:180px;grid-template-rows:24px 24px minmax\(0,1fr\)/);
- assert.equal(3*24+2*4,80,'three natural lines use eighty pixels');
+ assert.match(block,/grid-template-rows:repeat\(4,max-content\);gap:2px/);
+ assert.ok(4*24+3*2 <= 180-2*10-2*24-2*4,'four full-size rows fit the existing card after padding and quote rows');
 });
 
 test('broadcast market single headlines share Nasdaq 21px regular typography in all three placements',()=>{
