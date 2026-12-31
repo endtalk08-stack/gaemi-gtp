@@ -2651,17 +2651,24 @@ test('broadcast US right cards keep individual news, exact taxonomy, newest orde
  rows.push({id:'wti-new',main_category:'시장',display_category:'원자재',markets:['국제유가'],keyword:'유가 공급 전망',published_at:mixedAt},
   {id:'sector-new',main_category:'업종',sector_name:'사이버보안',sector_code:'CIBR',keyword:'보안주 강세',published_at:new Date(now+2).toISOString()},
   {id:'wire-new',main_category:'속보',display_category:'외신',title:'새로운 외신 제목',published_at:new Date(now+3).toISOString()},
-  {id:'mixed-market',main_category:'시장',ai:{asset:'nasdaq'},markets:['나스닥','국제유가'],keyword:'나스닥 분석',published_at:new Date(now+4).toISOString()});
+  {id:'mixed-market',main_category:'시장',ai:{asset:'nasdaq'},markets:['나스닥','국제유가'],keyword:'나스닥 분석',published_at:new Date(now+4).toISOString()},
+  {id:'wire-policy',main_category:'속보',source:'FinancialJuice',rule_category:'정책',markets:['나스닥100','S&P500'],keyword:'백악관 관세 뉴스',published_at:new Date(now+5).toISOString()},
+  {id:'kr-stock',main_category:'종목',stock_name:'삼성전자',tickers:['005930'],keyword:'국내 종목 뉴스',published_at:new Date(now+6).toISOString()},
+  {id:'kr-market',main_category:'시장',markets:['코스피'],keyword:'국장 뉴스',published_at:new Date(now+7).toISOString()},
+  {id:'untagged-stock',main_category:'종목',keyword:'태그 없는 기업',published_at:new Date(now+8).toISOString()},
+  {id:'untagged-market',main_category:'시장',keyword:'태그 없는 시장',published_at:new Date(now+9).toISOString()});
  news.notify();
  const latest=news.getLatestBroadcastNews(now+10);
  assert.ok(latest.items.some(x=>x.id==='story21'),'latest feed no longer tied to cap roster');
- assert.ok(!latest.items.some(x=>x.id==='fake'),'raw surge alert is not a news story');
- assert.deepEqual(cards().slice(0,4).map(x=>x.querySelector('.kr-popular__ticker').title),['NDX','외신','CIBR','WTI']);
- assert.equal(cards()[3].querySelector('.market-stock-name').textContent,'국제유가');
- assert.equal(cards()[3].querySelector('.kr-popular__ticker').querySelector('svg'),null);
- assert.equal(cards()[3].querySelector('.kr-popular__ticker').style.backgroundColor,'rgb(55, 65, 81)');
- assert.equal(cards()[3].querySelector('.kr-popular__issue').textContent,'유가 공급 전망');
- assert.equal(cards()[0].querySelector('.kr-popular__ticker').title,'NDX');
+ assert.ok(!latest.items.some(x=>['fake','wire-new','untagged-stock','untagged-market'].includes(x.id)),'untagged and raw surge alerts do not appear');
+ assert.deepEqual(cards().slice(0,6).map(x=>x.querySelector('.kr-popular__ticker').title),['KOSPI','005930','NDX','NDX','CIBR','WTI']);
+ assert.equal(cards()[2].querySelector('.market-stock-name').textContent,'나스닥100');
+ assert.equal(cards()[2].querySelector('.kr-popular__taxonomy-sector').textContent,'정책');
+ assert.equal(cards()[5].querySelector('.market-stock-name').textContent,'국제유가');
+ assert.equal(cards()[5].querySelector('.kr-popular__ticker').querySelector('svg'),null);
+ assert.equal(cards()[5].querySelector('.kr-popular__ticker').style.backgroundColor,'rgb(55, 65, 81)');
+ assert.equal(cards()[5].querySelector('.kr-popular__issue').textContent,'유가 공급 전망');
+ assert.equal(cards()[0].querySelector('.kr-popular__ticker').title,'KOSPI');
  w.Date.now=originalNow;
  assert.match(css,/kr-popular--us-news #krPopularRows \.kr-popular__article-age\{grid-column:2;grid-row:1;justify-self:end/);
  d.querySelector('[data-kr-popular-toggle]').click();assert.equal(d.querySelector('[data-kr-popular-group-head]').hidden,true);
