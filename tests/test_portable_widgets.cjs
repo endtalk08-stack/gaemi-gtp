@@ -2619,6 +2619,21 @@ test('broadcast US right cards keep individual news, exact taxonomy, newest orde
  dom.window.close();
 });
 
+test('US article cards recover the existing verified heatmap cache without mounting or requesting map data',()=>{
+ const dom=new JSDOM('',{url:'https://example.test/editorial',runScripts:'outside-only'});
+ const w=dom.window,now=Date.now(),symbols='NVDA MU SNDK AMD AVGO INTC TSM MRVL ASML LRCX AMAT SKHY ANT AAPL MSFT PANW ORCL CSCO PLTR SPCX META GOOGL TSLA AMZN HD BKNG MSTR COIN HOOD BE UBER CAT VRT GEV XOM CVX JPM V BRKB MA LLY GILD MRNA UNH WMT COST KO PEP'.split(' ');
+ let calls=0;w.fetch=async()=>{calls++;throw Error('unexpected fetch');};
+ const stocks=symbols.map((symbol,i)=>({symbol,name:'회사 '+symbol,market_cap_usd:100-i,change_pct:1}));
+ stocks.push({symbol:'CRWD',name:'숨김 회사',market_cap_usd:10000,change_pct:2});
+ w.localStorage.setItem('gaemiGTP_us_heatmap_last_verified_v1',JSON.stringify({savedAt:now,data:{ok:true,items:[{stocks}]}}));
+ w.eval(readFileSync('frontend/widgets/news/news-data.js','utf8'));
+ w.GaemiGTPNewsData.registerReader(()=>stocks.map((r,i)=>({id:r.symbol,main_category:'종목',tickers:[r.symbol],keyword:'기사 '+r.symbol,published_at:new Date(now-i).toISOString()})));
+ const got=w.GaemiGTPNewsData.getUsMajorCompanyNews();
+ assert.equal(got.roster_available,true);assert.equal(got.items.length,20);assert.ok(!got.items.some(r=>r.symbol==='CRWD'));
+ assert.equal(got.items[0].symbol,'NVDA');assert.equal(calls,0);
+ dom.window.close();
+});
+
 test('strong sector stock news is exact-match, 24-hour, and never adds a quote request', () => {
   const dom=new JSDOM('<div class="card"><div data-gswr-content></div></div>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
   const w=dom.window,d=w.document;w.localStorage.setItem('gaemiGTP_rising_sector_market_v1','kr');w.HTMLElement.prototype.getClientRects=()=>[{}];
