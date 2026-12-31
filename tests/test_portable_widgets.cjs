@@ -2615,7 +2615,7 @@ test('broadcast US right cards keep individual news, exact taxonomy, newest orde
  assert.equal(d.querySelectorAll('#krPopularRows .market-stock-rank,#krPopularRows .kr-popular__rate').length,0);
  assert.equal(d.querySelector('[data-kr-popular-title]').textContent,'미국 주요 종목 뉴스');
  assert.equal(d.querySelector('.kr-popular__group-label').textContent,'인기 종목');
- assert.equal(d.querySelector('[data-kr-popular-group-news-label]').textContent,'주요뉴스');
+ assert.equal(d.querySelector('[data-kr-popular-group-news-label]').textContent,'뉴스');
  assert.equal(d.querySelector('[data-kr-popular-group-news-label]').hidden,false);
  assert.equal(cards()[0].classList.contains('kr-popular__hero'),true);
  assert.equal(cards().slice(1).some(x=>x.classList.contains('kr-popular__hero')),false);
