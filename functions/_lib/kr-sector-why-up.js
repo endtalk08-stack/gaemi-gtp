@@ -1,4 +1,4 @@
-// Verified domestic strong-sector cause analysis, per current session and approved slot.
+// Verified domestic directional sector cause analysis, per current session and approved slot.
 const KEY='news/stocks/kr/SECTOR_WHY_UP.json';
 const DAY=86400000;
 const ETFS={'091160':'반도체','0105D0':'AI소프트웨어','445290':'로봇','487240':'AI전력설비','0098F0':'원자력','305720':'2차전지','091180':'자동차','0115D0':'조선','463250':'방산·우주','266420':'헬스케어','102970':'증권','091170':'은행','0008T0':'화장품','117460':'에너지화학','139220':'건설','138530':'LG그룹','266360':'콘텐츠'};
@@ -12,7 +12,8 @@ function articleLink(ref){
 }
 function project(raw,now){
   if(raw?.status!=='confirmed'||raw.market!=='kr'||!Object.hasOwn(ETFS,raw.sector_code)||ETFS[raw.sector_code]!==raw.sector_name||
-    !Number.isInteger(raw.rank)||raw.rank<1||raw.rank>3||!Number.isFinite(raw.change_pct)||raw.change_pct<=0||!/^\d{4}-\d{2}-\d{2}$/.test(raw.session_date||''))return null;
+    !Number.isInteger(raw.rank)||raw.rank<1||raw.rank>3||!Number.isFinite(raw.change_pct)||raw.change_pct===0||!/^\d{4}-\d{2}-\d{2}$/.test(raw.session_date||''))return null;
+  const down=raw.change_pct<0;
   const at=Date.parse(raw.published_at);
   if(!Number.isFinite(at)||at>now||now-at>=DAY)return null;
   const p=Object.fromEntries(clock.formatToParts(at).map(x=>[x.type,x.value]));
@@ -20,14 +21,14 @@ function project(raw,now){
   const slotHour=raw.slot==='close'?15:Number(raw.slot);
   if(Number(p.hour)!==slotHour && Number(p.hour)!==slotHour+1)return null;
   const title=text(raw.title,180),keyword=text(raw.keyword,80),words=keyword.split(/\s+/).length;
-  if(!title||!keyword||title===keyword||words<3||words>6||!/(?:상승|강세)$/.test(keyword)||!Array.isArray(raw.lines)||!raw.lines.length)return null;
+  if(!title||!keyword||title===keyword||words<3||words>6||!(down?/(?:하락|약세)$/:/(?:상승|강세)$/).test(keyword)||!Array.isArray(raw.lines)||!raw.lines.length)return null;
   const lines=raw.lines.map(x=>text(x,450));
   if(lines.some(x=>!x))return null;
   const sources=[...new Map((Array.isArray(raw.sources)?raw.sources:[]).slice(0,6).map(articleLink).filter(Boolean).map(x=>[x.url,x])).values()];
   if(sources.length<2)return null;
   const body=lines.join('\n\n');
-  return {id:'macro:kr-sector-why-up-'+raw.session_date+'-'+raw.slot+'-'+raw.sector_code,source:'개미지티피',provider:'개미 FM',
-    main_category:'업종',category:'왜 올랐어?',article_format:'kr_sector_why_up',market:'kr',session_date:raw.session_date,
+  return {id:'macro:kr-sector-why-'+(down?'down':'up')+'-'+raw.session_date+'-'+raw.slot+'-'+raw.sector_code,source:'개미지티피',provider:'개미 FM',
+    main_category:'업종',category:down?'왜 떨어졌어?':'왜 올랐어?',article_format:down?'kr_sector_why_down':'kr_sector_why_up',market:'kr',session_date:raw.session_date,
     sector_code:raw.sector_code,sector_name:raw.sector_name,sector_rank:raw.rank,sector_change_pct:raw.change_pct,
     industries:[raw.sector_name],related_sectors:[raw.sector_name],related_themes:[],markets:['한국'],tickers:[],
     title,keyword,headline_keyword:keyword,issues:[keyword],body,summary:body,body_only:true,
