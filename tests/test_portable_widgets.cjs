@@ -2605,12 +2605,14 @@ test('broadcast US right cards keep individual news, exact taxonomy, newest orde
  const news=w.GaemiGTPNewsData;news.registerReader(()=>rows);
  news.setUsMajorCompanyRoster(Array.from({length:22},(_,i)=>({symbol:'X'+i,name:'회사'+i,market_cap_usd:100-i,sector:'반도체'})),now);
  const data=news.getUsMajorCompanyNews();assert.equal(data.items.length,22);assert.ok(data.items.some(x=>x.id==='feature'));assert.ok(!data.items.some(x=>['fake','story20','story21'].includes(x.id)));
+ w.GaemiGTPTradingValueNames={nameFor:s=>s==='X2'?'짧은 이름':''};
  w.eval(readFileSync('frontend/widgets/kr-popular/kr-popular.js','utf8'));
  await new Promise(r=>setTimeout(r,20));d.querySelector('[data-kr-popular-toggle]').click();
  const cards=()=>[...d.querySelectorAll('#krPopularRows > li')];
  assert.equal(cards().length,4);assert.equal(cards()[0].querySelector('.market-stock-name').textContent,'회사0');assert.equal(cards()[1].querySelector('.market-stock-name').textContent,'회사0');
  assert.equal(cards()[0].querySelector('.kr-popular__issue').textContent,'두 번째 실제 기사');
  assert.equal(cards()[2].querySelector('.market-stock-name').textContent,'회사1');
+ assert.equal(cards()[3].querySelector('.market-stock-name').textContent,'짧은 이름');
  assert.equal(cards()[0].querySelector('.kr-popular__article-age').textContent,'1분전');
  assert.equal(cards()[0].querySelector('.kr-popular__article-age').hidden,false);
  assert.ok(ageTick);const originalNow=w.Date.now;w.Date.now=()=>now+3600000;ageTick();assert.equal(cards()[0].querySelector('.kr-popular__article-age').textContent,'1시간전');w.Date.now=originalNow;
@@ -2623,7 +2625,7 @@ test('broadcast US right cards keep individual news, exact taxonomy, newest orde
  assert.equal(d.querySelector('[data-kr-popular-title]').textContent,'미국 주요 종목 뉴스');
  assert.equal(d.querySelector('.kr-popular__group-label').textContent,'인기 종목');
  assert.equal(d.querySelector('[data-kr-popular-group-news-label]').textContent,'뉴스');
- assert.equal(d.querySelector('[data-kr-popular-group-news-label]').hidden,false);
+ assert.equal(d.querySelector('[data-kr-popular-group-head]').hidden,true);
  assert.equal(cards()[0].classList.contains('kr-popular__hero'),true);
  assert.equal(cards().slice(1).some(x=>x.classList.contains('kr-popular__hero')),false);
  const css=readFileSync('frontend/widgets/kr-popular/kr-popular.css','utf8');
@@ -2633,6 +2635,9 @@ test('broadcast US right cards keep individual news, exact taxonomy, newest orde
  assert.match(css,/kr-popular--us-news #krPopularRows > \.market-stock-row:not\(\.kr-popular__hero\)\{--side-max-font:9\.6cqi;--rank-rate-units:4\.2;\}/);
  assert.match(css,/kr-popular--us-news #krPopularRows > \.kr-popular__hero\{--rank-reserve:[^;]+;--rank-rate-units:0;\}/);
  assert.doesNotMatch(css,/kr-popular--us-news #krPopularRows > \.market-stock-row\{--rank-reserve:/);
+ assert.match(css,/\.gtv\.kr-popular--us-news \.kr-popular__group-head\{display:none!important\}/);
+ assert.match(css,/kr-popular--us-news #krPopularRows > \.kr-popular__hero \.market-stock-name\{font-size:21px!important;line-height:24px!important\}/);
+ assert.match(css,/kr-popular--us-news #krPopularRows > \.kr-popular__hero \.kr-popular__taxonomy\{grid-column:2;grid-row:1;justify-content:flex-end/);
  assert.equal(roll,undefined);assert.deepEqual(cards().map(x=>x.querySelector('.market-stock-rank').textContent),['1','2','3','4']);assert.equal(calls,0);
  rows.unshift({...rows[0],id:'newest',keyword:'새 기사',published_at:new Date(now).toISOString()});news.notify();
  assert.equal(cards()[0].dataset.popularStock,'newest');assert.equal(cards()[0].querySelector('.market-stock-rank').textContent,'1');assert.equal(cards()[0].querySelector('.kr-popular__article-age').textContent,'방금');
@@ -2641,28 +2646,28 @@ test('broadcast US right cards keep individual news, exact taxonomy, newest orde
  dom.window.close();
 });
 
-test('US right news fits a fifth card only with measured room and keeps consecutive page numbers', async()=>{
+test('US compact right news fits all complete rows in measured panel space', async()=>{
  const dom=new JSDOM('<aside id="rightPanel"><div id="rightPanelContent"><div data-kr-popular-target></div></div></aside>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,d=w.document;w.GaemiGTPPageMode='broadcast';w.localStorage.setItem('gaemiGTP_broadcast_popular_market_v1','us');
- w.HTMLElement.prototype.getClientRects=()=>[{}];
- let panelHeight=400,roll;
- const rect=(height)=>({x:0,y:0,top:0,left:0,bottom:height,right:360,width:360,height});
+ Object.defineProperty(w,'innerHeight',{value:1080,writable:true});w.HTMLElement.prototype.getClientRects=()=>[{}];
+ let panelHeight=550,roll;
+ const rect=(height,top=0)=>({x:0,y:top,top,left:0,bottom:top+height,right:460,width:460,height});
  w.HTMLElement.prototype.getBoundingClientRect=function(){
   if(this.id==='rightPanelContent'||this.id==='rightPanel')return rect(panelHeight);
-  if(this.hasAttribute('data-kr-popular-target'))return rect(80+this.querySelectorAll('#krPopularRows>li').length*70);
-  if(this.classList.contains('market-stock-row'))return rect(70);
+  if(this.hasAttribute('data-kr-popular-target'))return rect(40+this.querySelectorAll('#krPopularRows>li').length*53,340);
+  if(this.classList.contains('market-stock-row'))return rect(49,380+[...this.parentElement.children].indexOf(this)*53);
   return rect(0);
  };
  w.setInterval=(fn,ms)=>{if(ms===10000)roll=fn;return 1;};w.clearInterval=()=>{};
- const rows=Array.from({length:12},(_,i)=>({id:'news'+i,name:'회사'+i,symbol:'FIX'+i,sector:'반도체',themes:['AI'],keyword:'기사 '+i}));
+ const rows=Array.from({length:23},(_,i)=>({id:'news'+i,name:'회사'+i,symbol:'FIX'+i,sector:'반도체',themes:['AI'],keyword:'기사 '+i}));
  w.GaemiGTPNewsData={getUsMajorCompanyNews:()=>({mode:'company_news',items:rows}),subscribe:()=>()=>{}};
  w.eval(readFileSync('frontend/widgets/kr-popular/kr-popular.js','utf8'));
  await new Promise(r=>setTimeout(r,20));d.querySelector('[data-kr-popular-toggle]').click();
  const ranks=()=>[...d.querySelectorAll('#krPopularRows .market-stock-rank')].map(r=>r.textContent);
  assert.deepEqual(ranks(),['1','2','3','4']);assert.equal(w.localStorage.getItem('gaemiGTP_us_company_news_page_size_v1'),'4');
- panelHeight=900;w.dispatchEvent(new w.Event('resize'));
- assert.deepEqual(ranks(),['1','2','3','4','5']);assert.equal(w.localStorage.getItem('gaemiGTP_us_company_news_page_size_v1'),'5');
- assert.equal(roll,undefined);assert.deepEqual(ranks(),['1','2','3','4','5']);
+ panelHeight=1000;w.dispatchEvent(new w.Event('resize'));
+ assert.deepEqual(ranks(),Array.from({length:11},(_,i)=>String(i+1)));assert.equal(w.localStorage.getItem('gaemiGTP_us_company_news_page_size_v1'),'11');
+ assert.equal(roll,undefined);
  dom.window.close();
 });
 
@@ -3124,7 +3129,7 @@ test('recording rank snapshot renders the same PC widget DOM without mounting or
  assert.equal(w.GaemiGTPPopularWidgetSnapshot.render(pop,newsData,'us',0,'taxonomy'),true);
  assert.ok(pop.classList.contains('kr-popular--typography'));assert.equal(pop.closest('[data-central-widget-id]').dataset.centralWidgetId,'kr-popular');assert.equal(pop.querySelector('.gtv-head').style.display,'');assert.equal(pop.querySelector('[data-kr-popular-title]').textContent,'미국 주요 종목 뉴스');assert.ok(pop.querySelector('[data-kr-popular-close]'));assert.equal(pop.querySelectorAll('#krPopularRows .market-stock-row').length,4);
  assert.equal(pop.querySelector('.kr-popular__rate'),null);assert.deepEqual([...pop.querySelectorAll('#krPopularRows .market-stock-rank')].map(x=>x.textContent),['1','2','3','4']);assert.equal(pop.querySelector('.kr-popular__taxonomy').hidden,false);
- assert.equal(pop.querySelector('.kr-popular__group-label').textContent,'인기 종목');assert.equal(pop.querySelector('[data-kr-popular-group-news-label]').hidden,false);
+ assert.equal(pop.querySelector('.kr-popular__group-label').textContent,'인기 종목');assert.equal(pop.querySelector('[data-kr-popular-group-head]').hidden,true);
  assert.equal(pop.querySelector('.kr-popular__article-age').textContent,'1분전');
  assert.ok(readFileSync('frontend/editorial-widget-snapshot.js','utf8').includes("kind==='popular'?(market==='us'?1:"));
  assert.equal(pop.querySelectorAll('#krPopularRows > .kr-popular__hero').length,1);
@@ -3132,6 +3137,8 @@ test('recording rank snapshot renders the same PC widget DOM without mounting or
  assert.equal(pop.querySelector('.market-stock-name').textContent,'종목17');assert.deepEqual([...pop.querySelectorAll('#krPopularRows .market-stock-rank')].map(x=>x.textContent),['17','18','19','20']);assert.equal(pop.querySelector('.kr-popular__taxonomy').hidden,false);assert.equal(pop.querySelector('.kr-popular__issue').hidden,false);
  assert.equal(w.GaemiGTPPopularWidgetSnapshot.render(pop,newsData,'us',1,'taxonomy',5),true);
  assert.deepEqual([...pop.querySelectorAll('#krPopularRows .market-stock-rank')].map(x=>x.textContent),['6','7','8','9','10']);
+ assert.equal(w.GaemiGTPPopularWidgetSnapshot.render(pop,newsData,'us',0,'taxonomy',11),true);
+ assert.deepEqual([...pop.querySelectorAll('#krPopularRows .market-stock-rank')].map(x=>x.textContent),Array.from({length:11},(_,i)=>String(i+1)));
  const secData={ok:true,market:'us',source:'kis:regular-etf+registered-cap-holdings',sector_count:22,valid_count:22,fetched_at:new Date().toISOString(),as_of:new Date().toISOString(),items:[1,2,3].map(rank=>({rank,name:'섹터'+rank,change_pct:4-rank,stocks:rows.slice(0,3)}))};
  const sec=d.querySelector('#sec [data-central-widget-id]');assert.equal(w.GaemiGTPRisingSectorWidget.renderSnapshot(sec,secData,'us',2,[]),true);
  assert.ok(sec.querySelector('.gswr-shared-roll'));assert.equal(sec.querySelector('.gswr-head .gsc-head__title').textContent,'상승 섹터');assert.ok(sec.querySelector('[data-central-widget-remove]'));assert.equal(sec.querySelector('[data-gswr-market=us]').getAttribute('aria-pressed'),'true');assert.equal(sec.querySelector('.gswr-rank').textContent,'3위');assert.equal(sec.querySelector('.gswr-name').textContent,'섹터3');assert.equal(sec.querySelectorAll('.gswr-stock').length,3);
