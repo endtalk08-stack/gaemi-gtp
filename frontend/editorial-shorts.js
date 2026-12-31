@@ -168,6 +168,9 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
  const W=canvas.width,H=canvas.height,portrait=H>W,scale=W/(portrait?1080:1920);
  const light=model.tone==='light',gray=model.tone==='gray';
  const colors=light?{subject:'#b94250',sector:'#226c51',theme:'#285aa9',text:'#25262a',keyword:'#35373a',muted:'#62656a',up:'#805900',down:'#245ca5'}:{subject:'#f0818a',sector:'#6cc5a0',theme:'#80a9ef',text:'#dedede',keyword:'#909090',muted:'#a4a4a4',up:'#c5a65c',down:'#7f9cd6'};
+ // Owner-approved softer palette, applied to portrait foreground only.
+ // Keep the original colors for live-style background widgets and landscape.
+ const foreground=portrait?(light?{subject:'#A17F84',sector:'#789B8C',theme:'#8997AE',text:'#55585B',keyword:'#55585B',main:'#55585B',sub:'#B59A68'}:{subject:'#C69CA3',sector:'#9DB6A9',theme:'#9CAFC7',text:'#B4B0AD',keyword:'#B4B0AD',main:'#B4B0AD',sub:'#C5AA78'}):colors;
  const family=getComputedStyle(document.documentElement).getPropertyValue('--gtp-font-family').trim()||'"Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
  const font=(px,weight)=>{ctx.font=weight+' '+px+'px '+family;};
  // Reproduce the PC on-air title and side-tag CSS shadows on the actual
@@ -216,7 +219,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
  function classification(x,y,w,h,size,sideGap=0){
   const main=String(model.main||''),sub=String(model.sub||'');
   const question=model.direction==='up'||model.direction==='down';
-  const mainCategoryColor=light?'#66686D':'#A9A9A9',subCategoryColor=light?'#936800':'#d4bd78';
+  const mainCategoryColor=portrait?foreground.main:light?'#66686D':'#A9A9A9',subCategoryColor=portrait?foreground.sub:light?'#936800':'#d4bd78';
   let px=size*scale,subPx=portrait?(question?136:100)*scale:question?px*1.25:px;
   let gap=main&&sub?24*scale:0;
   const widths=()=>{font(px,800);const m=ctx.measureText(main).width;font(subPx,800);return [m,ctx.measureText(sub).width];};
@@ -334,7 +337,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
  }
  ctx.fillStyle=light?'#B4B0AD':gray?'#292b30':'#0f1013';ctx.fillRect(0,0,W,H);
  const movement=colors[model.direction]||colors.muted;
- const subjectColor=['업종','섹터'].includes(model.main)?colors.sector:model.main==='테마'?colors.theme:['종목','시장'].includes(model.main)?colors.subject:colors.text;
+ const subjectColor=['업종','섹터'].includes(model.main)?foreground.sector:model.main==='테마'?foreground.theme:['종목','시장'].includes(model.main)?foreground.subject:foreground.text;
  if(portrait){
   // Reuse the PC's centered headline/taxonomy and largest lower caption.
   // A single full-width widget is a separate rear layer, never a side column.
@@ -451,11 +454,11 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   const sectorX=W/2-gap,themeX=W/2+gap;
   const tagY=mascotY-4*scale;
   const tagHeight=captionY-tagY; // all five spaced lines fit above the fixed caption
-  tags(model.sectors,model.sectorHeading??'섹터',sectorX,tagY,sectorX,tagHeight,colors.sector,'right',subjectSize,headingSize);
-  tags(model.themes,model.themeHeading??'테마',themeX,tagY,W-themeX,tagHeight,colors.theme,'left',subjectSize,headingSize);
+  tags(model.sectors,model.sectorHeading??'섹터',sectorX,tagY,sectorX,tagHeight,foreground.sector,'right',subjectSize,headingSize);
+  tags(model.themes,model.themeHeading??'테마',themeX,tagY,W-themeX,tagHeight,foreground.theme,'left',subjectSize,headingSize);
   // Fixed 170px caption, with three reserved lines and no horizontal padding.
   if(captionText){
-   font(cap.px,900);ctx.fillStyle=colors.keyword;ctx.textAlign='left';ctx.textBaseline='middle';
+   font(cap.px,900);ctx.fillStyle=foreground.keyword;ctx.textAlign='left';ctx.textBaseline='middle';
    cap.lines.forEach((line,i)=>{
     const y=captionY+(i+.5)*captionStep,x=0,words=line.split(/\s+/).filter(Boolean);
     if(ctx.measureText(line).width>captionWidth){if('wordSpacing' in ctx)ctx.wordSpacing='0px';ctx.fillText(line,x,y,captionWidth);return;}
