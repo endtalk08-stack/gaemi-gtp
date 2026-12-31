@@ -401,7 +401,7 @@
       '<button type="button" class="gtv-head__button" data-kr-popular-toggle aria-expanded="true" aria-controls="krPopularRows" aria-label="개미인기종목 접기" title="접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>' +
       '<button type="button" class="gtv-head__button" data-kr-popular-close aria-label="개미인기종목 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div>' +
       '<p class="kr-popular__message" role="status"></p>'+
-      '<div class="kr-popular__group-head" data-kr-popular-group-head hidden><div class="kr-popular__group-title-line"><div class="kr-popular__group-label">인기 종목</div><span class="kr-popular__group-news-label" data-kr-popular-group-news-label hidden>주요뉴스</span></div><div class="kr-popular__group-rank-line"><div class="kr-popular__group-start"><span data-kr-popular-start>1</span><small>위</small></div><div class="kr-popular__group-end" data-kr-popular-end>~ 4위</div></div></div>'+
+      '<div class="kr-popular__group-head" data-kr-popular-group-head hidden><div class="kr-popular__group-title-line"><div class="kr-popular__group-label">인기 종목</div><span class="kr-popular__group-news-label" data-kr-popular-group-news-label hidden>뉴스</span></div><div class="kr-popular__group-rank-line"><div class="kr-popular__group-start"><span data-kr-popular-start>1</span><small>위</small></div><div class="kr-popular__group-end" data-kr-popular-end>~ 4위</div></div></div>'+
       '<ol id="krPopularRows" class="kr-popular__rows"></ol>' +
       '<button class="kr-popular__more" type="button" data-kr-popular-more aria-expanded="false" aria-controls="krPopularRows" hidden>더보기</button>';
   }
