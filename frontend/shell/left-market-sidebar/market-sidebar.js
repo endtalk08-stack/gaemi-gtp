@@ -298,6 +298,7 @@
     const mapCacheTtl = 60000;
     let industryMapData = null;
     let industryMapFetchedAt = 0;
+    let industryMapVerifiedAt = 0;
     const INDUSTRY_CACHE_KEY='gaemiGTP_us_heatmap_last_verified_v1';
     const INDUSTRY_CACHE_MAX_AGE=72*60*60*1000;
     let industryMapFromCache=false;
@@ -312,7 +313,7 @@
     try {
       const saved=JSON.parse(localStorage.getItem(INDUSTRY_CACHE_KEY)||'null');
       if (saved && Number.isFinite(saved.savedAt) && Date.now()>=saved.savedAt && Date.now()-saved.savedAt<=INDUSTRY_CACHE_MAX_AGE && verifiedHeatmap(saved.data)) {
-        industryMapData=saved.data;industryMapFetchedAt=saved.savedAt;industryMapFromCache=true;
+        industryMapData=saved.data;industryMapFetchedAt=saved.savedAt;industryMapVerifiedAt=saved.savedAt;industryMapFromCache=true;
       }
     } catch (_) {}
     let industryMapPromise = null;
@@ -1033,6 +1034,11 @@
       const displayRows = broadcastBoard ? orderedRows.map(row => ({
         ...row, stocks: row.stocks.filter(stock => !hiddenBoardStocks.has(industrySymbol(stock.symbol)))
       })) : orderedRows;
+      if (broadcastBoard && verifiedHeatmap(data)) {
+        window.GaemiGTPNewsData?.setUsMajorCompanyRoster?.(displayRows.flatMap(row=>row.stocks.map(stock=>({
+          symbol:stock.symbol,name:stock.name,sector:row.sector.name,market_cap_usd:stock.market_cap_usd
+        }))),industryMapVerifiedAt);
+      }
       industryTreemapHasData = displayRows.reduce((n, row) => n + row.stocks.filter(capOf).length, 0) >= TREEMAP_MIN_CAPS;
       const size = industryTreemapSize(list);
       if (requestedIndustryHeight && broadcastTreemapPane(list) && window.innerWidth >= 1024) {
@@ -1332,6 +1338,7 @@
         industryMapFetchedAt = Date.now();
         industryMapFromCache=false;
         if(verifiedHeatmap(data)){
+          industryMapVerifiedAt=industryMapFetchedAt;
           try{localStorage.setItem(INDUSTRY_CACHE_KEY,JSON.stringify({savedAt:industryMapFetchedAt,data}));}catch(_){}
           if(industryMapElement)industryMapElement.title='';
         }
