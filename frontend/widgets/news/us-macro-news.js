@@ -73,6 +73,7 @@
       ...(typeof row.indicator_intro === 'string' && row.indicator_intro.trim() ? {indicator_intro:row.indicator_intro} : {}),
       ...(row.article_format === 'us_popular_close' ? {source_articles: row.source_articles || [], related_members: row.related_members || []} : {}),
       ...(themeClose || sectorWhyUp ? {source_articles: row.source_articles || []} : {}),
+      ...(themeClose && ['up','down'].includes(row.theme_movement) ? {theme_movement:row.theme_movement} : {}),
       ...(sectorWhyUp ? {main_category:'업종',market:row.market,session_date:row.session_date,sector_code:row.sector_code,sector_name:row.sector_name} : {}),
       ...(krPopular ? {stock_name: String(row.stock_name || '').trim(),company_profiles: row.company_profiles || {}} : {}),
       ...(row.editorial_edited ? { editorial_edited: true } : {}),

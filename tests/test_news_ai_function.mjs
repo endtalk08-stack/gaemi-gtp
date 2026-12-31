@@ -517,6 +517,7 @@ test('GoLong close bulletin projects one top theme with a sourced cause caption 
   const article=(await readUsThemeClose(env,now))[0];
   assert.deepEqual(article.related_themes,['희토류']);
   assert.equal(article.keyword,'희토류 테마 공급망 재편 기대감에 강세');
+  assert.equal(article.theme_movement,'up');
   assert.match(article.body,/희토류 테마가 6.78% 상승하며 테마 상승률 1위를 기록했다/);
   assert.match(article.body,/MP머티리얼즈와 USA레어어스는 각각 13.95%, 7.31% 상승했다/);
   assert.doesNotMatch(article.body,/셰일오일|골롱의 테마 구성종목|중앙값|출처/);
@@ -531,6 +532,7 @@ test('GoLong close bulletin projects one top theme with a sourced cause caption 
   data.items=[{...row,themes:[{...row.themes[0],evidence:[]}]}];
   const noEvidence=(await readUsThemeClose(env,now))[0];
   assert.equal(noEvidence.keyword,'희토류 테마 강세');
+  assert.equal(noEvidence.theme_movement,undefined);
   assert.doesNotMatch(noEvidence.body,/공급망 재편/);
   data.items=[{...row,themes:[{...row.themes[0],change_pct:-1}]}];
   assert.equal((await readUsThemeClose(env,now))[0].keyword,'희토류 테마 등락률 1위');

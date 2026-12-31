@@ -573,7 +573,7 @@
     return `<div class="gnw-taxonomy-filter"><select data-gnw-taxonomy-select aria-label="관련 ${label} 선택">
       <option value="">전체 ${label}</option>
       ${options.map(name => `<option value="${escape(name)}"${name === taxonomySelection ? ' selected' : ''}>${escape(name)}</option>`).join('')}
-    </select>${selected==='업종'?`<button type="button" data-gnw-sub="${escape(WHY_UP)}" class="gnw-subcategory${sub===WHY_UP?' is-active':''}" aria-pressed="${sub===WHY_UP?'true':'false'}">${escape(WHY_UP)}</button>`:''}</div>`;
+    </select></div>`;
   }
   function matches(item) {
     const c=eligibleNews(item) && inCategory(item);
@@ -583,6 +583,10 @@
   }
   // Keep the stored category (지수/원자재/etc.) while exposing verified movement as an additional filter.
   function movementFilter(item) {
+    // A theme close article has a direction only if its validated source-backed cause exists.
+    if (isThemeClose(item) && item.source === '개미지티피') {
+      return item.theme_movement === 'up' ? WHY_UP : item.theme_movement === 'down' ? WHY_DOWN : '';
+    }
     const badge = broadcastMoveBadge(item);
     return badge === '왜 올랐을까?' ? WHY_UP : badge === '왜 하락했을까?' ? WHY_DOWN : '';
   }
@@ -594,7 +598,7 @@
     const main = isWire(item) ? wireMainOf(item) : mainOf(item);
     const field = taxonomyField(tab);
     if (field) {
-      if (tab==='업종' && part===WHY_UP && !isSectorWhyUp(item)) return false;
+      if (!subMatches(item, part)) return false;
       if (isSectorWhyUp(item) && tab!=='업종') return false;
       if (item?.ai?.reuters && main !== tab) return false;
       if (isThemeClose(item) && tab !== '테마') return false;
@@ -1954,7 +1958,7 @@
   });
   window.addEventListener('gaemi:widget-change', syncAiRefresh);
 
-  // Existing tabs retain the shared 소분류 block. Sector/theme tabs use their own metadata filter.
+  // All six main categories share the same middle filters, including sector/theme metadata views.
   const subsOn = () => true; // one shared middle-filter block; neither group is disabled
   function renderList(host) {
     host.innerHTML = `
@@ -1964,9 +1968,10 @@
       </div>
         ${bodyBroadcastSettingsMarkup()}
       </div>
-      ${taxonomyField() ? taxonomyFilterMarkup() : `<div class="gnw-subcategories" role="group" aria-label="세부 분류">
+      ${taxonomyFilterMarkup()}
+      <div class="gnw-subcategories" role="group" aria-label="세부 분류">
         ${['종목','시장'].map(name=>[name,SUBS[name],subsOn(name)]).map(([name,group,on])=>`<div class="gnw-subgroup gnw-subgroup--${name==='종목'?'stock':'market'}${on?'':' is-off'}">${group.map((c,i)=>`${name==='종목'&&i===7?'<span class="gnw-subbreak" aria-hidden="true"></span>':''}<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}"${on?'':' disabled'}>${escape(c)}</button>`).join('')}</div>`).join('')}
-      </div>`}
+      </div>
       <div class="gnw-list">
         ${renderAllList()}
       </div>
