@@ -3420,7 +3420,7 @@ test('KR rising sector polls one-minute rank-only data and reads one asynchronou
  dock.remove('rising-sector');
 });
 
-test('rising sector shares existing registered taxonomy, preserves rank/news, skips unregistered or weak stocks',async()=>{
+test('rising sector shares existing registered taxonomy, preserves rank/news and includes weak stocks using the same registry',async()=>{
  const {onRequestGet}=await import('../functions/market/us-industries.js');
  const now=new Date().toISOString(),calls=[],reads=[];
  const profileKR={ok:true,taxonomy_version:'0.1.0-review',items:{'229640':{ticker:'229640',name:'LS에코에너지',intro:'전력 케이블을 제조한다.',sector_id:'power',sector_label:'전력·전기설비',theme_ids:['power_cable'],theme_labels:['전력 케이블']}}};
@@ -3437,7 +3437,7 @@ test('rising sector shares existing registered taxonomy, preserves rank/news, sk
   assert.deepEqual(stocks[0].own_themes,market==='kr'?['HBM','DRAM','파운드리']:['AI 가속기','팹리스']);
   assert.deepEqual(stocks[1].own_themes,market==='kr'?['전력 케이블']:['비트코인']);
   assert.equal(stocks[2].own_sector,undefined);assert.equal(stocks[2].own_themes,undefined);
-  assert.deepEqual(result.items[1],data[market].items[1]);assert.deepEqual(result.weak_items,data[market].weak_items);
+  assert.deepEqual(result.items[1],data[market].items[1]);assert.deepEqual(result.weak_items[0].stocks,stocks);
   assert.deepEqual(stocks.map(({own_sector,own_themes,...s})=>s),data[market].items[0].stocks);
   const dom=new JSDOM('<div class="card"><div data-gswr-content></div></div>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window,d=w.document;
   w.fetch=()=>{throw Error('recording must not add fetches')};w.eval(readFileSync('frontend/widgets/industry/rising-sector-widget.js','utf8'));
@@ -3451,4 +3451,29 @@ test('rising sector shares existing registered taxonomy, preserves rank/news, sk
  }
  assert.equal(reads.length,2,'reuse registry cache, not an extra quote feed');assert.equal(calls.length,4);
  const stockOnly=await get('kr','&part=stocks');assert.deepEqual(await stockOnly.json(),data.kr);assert.equal(reads.length,2);
+});
+
+test('rising sector rotates strong 1 to 3 and weak 1 to 3, matches direction-specific news',()=>{
+ const dom=new JSDOM('<div class="card"><div data-gswr-content></div></div>',{url:'https://example.test/broadcast',runScripts:'outside-only'}),w=dom.window,d=w.document;
+ w.fetch=()=>{throw Error('must reuse existing data')};
+ const at=new Date().toISOString(),day='2026-12-30',stock={name:'테스트 기업',change_pct:1};
+ for(const market of ['kr','us']){
+  const count=market==='kr'?17:22;
+  const row=(rank,change_pct,name,code)=>({rank,change_pct,name,code,stocks:[stock,stock,stock]});
+  const data={ok:true,market,source:market==='kr'?'kis:etf-multprice+component-stock-price':'kis:regular-etf+registered-cap-holdings',sector_count:count,valid_count:count,session_date:day,fetched_at:at,items:[row(1,3,'강1','S1'),row(2,2,'강2','S2'),row(3,1,'강3','S3')],weak_items:[row(count,-3,'약1','W1'),row(count-1,-2,'약2','W2'),row(count-2,-1,'약3','W3')]};
+  w.eval(readFileSync('frontend/widgets/industry/rising-sector-widget.js','utf8'));
+  const widget=w.GaemiGTPRisingSectorWidget,card=d.querySelector('.card');
+  const own={source:'개미지티피',main_category:'업종',market,sector_code:'W1',industries:['약1'],session_date:day,published_at:at};
+  const news=[{...own,category:'왜 올랐어?',keyword:'상승 원인 제외'},{...own,category:'왜 떨어졌어?',keyword:'수요 둔화로 하락'}];
+  for(let i=0;i<7;i++){
+   assert.equal(widget.renderSnapshot(card,data,market,i,news),true);
+   const j=i%6;assert.equal(card.querySelector('.gswr-strong').textContent,j<3?'강세 섹터':'약세 섹터');
+   assert.equal(card.querySelector('.gswr-rank').textContent,(j%3+1)+'위');
+   assert.equal(card.querySelector('.gswr-name').textContent,(j<3?'강':'약')+(j%3+1));
+   assert.equal(card.querySelector('.gswr-sector-news').hidden,j!==3);
+   if(j===3)assert.equal(card.querySelector('.gswr-sector-news-text').textContent,'수요 둔화로 하락');
+  }
+  assert.equal(widget.parse({...data,weak_items:data.weak_items.map(r=>({...r,change_pct:0}))},market).length,3);
+ }
+ dom.window.close();
 });
