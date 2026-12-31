@@ -1186,6 +1186,7 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 .gswr-strong {color:#6cc5a0;font-size:clamp(20px,6cqw,30px);font-weight:800;line-height:1.1;margin-bottom:0}
 .gswr-rank-line{display:flex;align-items:baseline;justify-content:center;gap:clamp(8px,2cqw,18px);max-width:100%;min-width:0;white-space:nowrap}
 .gswr-rank {color:#6cc5a0;font-size:clamp(56px,min(27cqw,12vh),120px);line-height:.95;letter-spacing:-.06em;font-weight:900;white-space:nowrap}
+.gswr-group[data-direction="down"] .gswr-strong,.gswr-group[data-direction="down"] .gswr-rank{color:#7F9CD6}
 .gswr-rank small {font-size:.42em;margin-left:3px;letter-spacing:-.04em}
 .gswr-label {color:var(--gtp-faint);font-size:clamp(20px,6cqw,32px);line-height:1;font-weight:500}
 .gswr-sector-line {display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;column-gap:10px;row-gap:2px;max-width:100%;margin-top:clamp(10px,1.5vh,18px)}
