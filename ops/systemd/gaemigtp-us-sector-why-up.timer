@@ -1,0 +1,12 @@
+[Unit]
+Description=Analyze US positive sectors every two regular-session hours and at close
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 10,12,14:00:00 America/New_York
+OnCalendar=Mon..Fri *-*-* 13,16:15:00 America/New_York
+AccuracySec=10s
+Persistent=false
+Unit=gaemigtp-us-sector-why-up.service
+
+[Install]
+WantedBy=timers.target
