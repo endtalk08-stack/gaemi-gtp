@@ -2614,6 +2614,15 @@ test('broadcast US right cards keep individual news, exact taxonomy, newest orde
  assert.equal(cards()[0].querySelector('.kr-popular__taxonomy-themes').textContent,'AI 가속기 · 팹리스');
  assert.equal(d.querySelectorAll('#krPopularRows .market-stock-rank,#krPopularRows .kr-popular__rate').length,0);
  assert.equal(d.querySelector('[data-kr-popular-title]').textContent,'미국 주요 종목 뉴스');
+ assert.equal(d.querySelector('.kr-popular__group-label').textContent,'인기 종목');
+ assert.equal(d.querySelector('[data-kr-popular-group-news-label]').textContent,'뉴스');
+ assert.equal(d.querySelector('[data-kr-popular-group-news-label]').hidden,false);
+ assert.equal(cards()[0].classList.contains('kr-popular__hero'),true);
+ assert.equal(cards().slice(1).some(x=>x.classList.contains('kr-popular__hero')),false);
+ const css=readFileSync('frontend/widgets/kr-popular/kr-popular.css','utf8');
+ assert.match(css,/\.kr-popular--typography \.kr-popular__group-end,\.kr-popular--typography \.kr-popular__group-news-label\{color:var\(--gtp-faint\);font-size:clamp\(16px,5cqi,26px\)/);
+ assert.match(css,/kr-popular--us-news #krPopularRows > \.kr-popular__hero \.kr-popular__left-group\{justify-content:center\}/);
+ assert.match(css,/kr-popular--us-news #krPopularRows > \.kr-popular__hero \.kr-popular__issue\{text-align:center\}/);
  assert.ok(roll);roll();assert.equal(cards()[0].dataset.popularStock,'story3');assert.equal(calls,0);
  d.querySelector('[data-kr-popular-toggle]').click();assert.equal(d.querySelector('[data-kr-popular-group-head]').hidden,true);
  dom.window.close();
@@ -3077,6 +3086,8 @@ test('recording rank snapshot renders the same PC widget DOM without mounting or
  assert.equal(w.GaemiGTPPopularWidgetSnapshot.render(pop,newsData,'us',0,'taxonomy'),true);
  assert.ok(pop.classList.contains('kr-popular--typography'));assert.equal(pop.closest('[data-central-widget-id]').dataset.centralWidgetId,'kr-popular');assert.equal(pop.querySelector('.gtv-head').style.display,'');assert.equal(pop.querySelector('[data-kr-popular-title]').textContent,'미국 주요 종목 뉴스');assert.ok(pop.querySelector('[data-kr-popular-close]'));assert.equal(pop.querySelectorAll('#krPopularRows .market-stock-row').length,4);
  assert.equal(pop.querySelector('.kr-popular__rate'),null);assert.equal(pop.querySelector('.market-stock-rank'),null);assert.equal(pop.querySelector('.kr-popular__taxonomy').hidden,false);
+ assert.equal(pop.querySelector('.kr-popular__group-label').textContent,'인기 종목');assert.equal(pop.querySelector('[data-kr-popular-group-news-label]').hidden,false);
+ assert.equal(pop.querySelectorAll('#krPopularRows > .kr-popular__hero').length,1);
  assert.equal(w.GaemiGTPPopularWidgetSnapshot.render(pop,newsData,'us',4,'news'),true);
  assert.equal(pop.querySelector('.market-stock-name').textContent,'종목17');assert.equal(pop.querySelector('.kr-popular__taxonomy').hidden,false);assert.equal(pop.querySelector('.kr-popular__issue').hidden,false);
  const secData={ok:true,market:'us',source:'kis:regular-etf+registered-cap-holdings',sector_count:22,valid_count:22,fetched_at:new Date().toISOString(),as_of:new Date().toISOString(),items:[1,2,3].map(rank=>({rank,name:'섹터'+rank,change_pct:4-rank,stocks:rows.slice(0,3)}))};
