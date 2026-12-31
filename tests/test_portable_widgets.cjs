@@ -3142,6 +3142,12 @@ test('recording rank snapshot renders the same PC widget DOM without mounting or
  assert.deepEqual([...pop.querySelectorAll('#krPopularRows .kr-popular__ticker')].map(x=>x.textContent),Array.from({length:10},(_,i)=>'FIX'+i));
  assert.equal(w.GaemiGTPPopularWidgetSnapshot.render(pop,newsData,'us',0,'taxonomy',11),true);
  assert.deepEqual([...pop.querySelectorAll('#krPopularRows .kr-popular__ticker')].map(x=>x.textContent),Array.from({length:10},(_,i)=>'FIX'+i));
+ // Use the existing news-page logo data, not a newly invented ticker icon.
+ w.eval(readFileSync('frontend/shell/left-market-sidebar/stock-marks.js','utf8'));
+ w.eval(readFileSync('frontend/js/ticker-marks.js','utf8'));
+ const logoData={...newsData,items:[{...newsRows[0],id:'tsla-logo',symbol:'TSLA'},...newsRows.slice(1)]};
+ assert.equal(w.GaemiGTPPopularWidgetSnapshot.render(pop,logoData,'us'),true);
+ const logo=pop.querySelector('.kr-popular__ticker');assert.equal(logo.title,'TSLA');assert.ok(logo.classList.contains('kr-popular__ticker--logo'));assert.equal(logo.querySelector('path').getAttribute('d'),w.GaemiGTPStockMarks.TSLA.path);
  const secData={ok:true,market:'us',source:'kis:regular-etf+registered-cap-holdings',sector_count:22,valid_count:22,fetched_at:new Date().toISOString(),as_of:new Date().toISOString(),items:[1,2,3].map(rank=>({rank,name:'섹터'+rank,change_pct:4-rank,stocks:rows.slice(0,3)}))};
  const sec=d.querySelector('#sec [data-central-widget-id]');assert.equal(w.GaemiGTPRisingSectorWidget.renderSnapshot(sec,secData,'us',2,[]),true);
  assert.ok(sec.querySelector('.gswr-shared-roll'));assert.equal(sec.querySelector('.gswr-head .gsc-head__title').textContent,'상승 섹터');assert.ok(sec.querySelector('[data-central-widget-remove]'));assert.equal(sec.querySelector('[data-gswr-market=us]').getAttribute('aria-pressed'),'true');assert.equal(sec.querySelector('.gswr-rank').textContent,'3위');assert.equal(sec.querySelector('.gswr-name').textContent,'섹터3');assert.equal(sec.querySelectorAll('.gswr-stock').length,3);
