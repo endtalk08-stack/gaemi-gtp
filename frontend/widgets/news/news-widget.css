@@ -505,16 +505,3 @@ body:has(.gnw-onair-breaking-character.is-visible) .gnw-onair-headline:not([hidd
 @media (max-width:640px) {
   .gnw-onair-taxonomy { --gnw-side-heading-size:clamp(15px,4.2vw,26px); }
 }
-
-/* Live mascot waist: a compact stable single line, separate from the main caption. */
-.gnw-onair-typing{display:none;position:fixed;left:50%;bottom:calc(var(--gnw-onair-above-caption,11.2vw) + 10.9vh);transform:translateX(-50%);z-index:10002;pointer-events:none;box-sizing:border-box;width:clamp(200px,14vw,280px);max-width:90vw;height:32px;padding:6px 0;overflow:hidden;white-space:nowrap;text-align:center;color:#909090;background:transparent;border:0;font:500 clamp(14px,.95vw,18px)/20px var(--gtp-font-family,"Pretendard",sans-serif);text-shadow:0 1px 2px rgba(0,0,0,.45)}
-body:has(.gnw-onair-talker.is-visible) .gnw-onair-typing.is-visible{display:grid;justify-items:center;align-items:center}
-
-.gnw-onair-typing{opacity:0;transition:opacity .12s linear}
-.gnw-onair-typing.is-visible{opacity:1}
-.gnw-onair-typing.is-visible[data-phase="fade"]{opacity:0}
-.gnw-typing-line{position:relative;display:inline-block;max-width:100%;white-space:pre;text-align:left;line-height:20px}
-.gnw-typing-line::before{content:attr(data-full);visibility:hidden;white-space:pre}
-.gnw-typing-ink{position:absolute;left:0;top:0;white-space:pre}
-.gnw-onair-typing[data-phase="typing"] .gnw-typing-ink::after{content:"";display:inline-block;width:1px;height:.95em;vertical-align:-.1em;margin-left:2px;background:currentColor}
-@media(prefers-reduced-motion:reduce){.gnw-onair-typing{transition:none}.gnw-onair-typing[data-phase="typing"] .gnw-typing-ink::after{display:none}}
