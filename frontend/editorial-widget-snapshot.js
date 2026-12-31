@@ -18,7 +18,7 @@
   "/shell/center-chat/news-feed.css?v=20261221-latest-gap-v1-fm-article-v1-taxonomy-left-voice-picker-no-home-latest-bottom-composer-broadcast-header-32px-v1-align-controls-v1-home-vertical-center-v1-gaemi-decor-pages-v2-bent-blink-broadcast-gaemi-v1-sides40-v1-site-gaemi-fm-tabs-v2-transparent-clean-controls-v2-chat-peek-v1-keyword-head-v1-home-center-v2-no-top-play-v1-bottom-play-v1-left-play-v1-home-bottom-caption-v1-article-title-chips-v1-same-tag-text-v1-header-lines-clean-v1-floating-topics-preview-v1-20261228-center-typography-lower-v4-home-play-taxonomy-v1-home-taxonomy-removed-v1-mobile-centered-v1-clip-old-topic-v1-home-gaemi-all-news-v1"
 ];
  const scripts={
-  popular:['/widgets/kr-popular/kr-popular.js?v=recording-full-card-v1-us-company-news-v7'],
+  popular:['/shell/left-market-sidebar/stock-marks.js?v=20261022-visible-logos-v2','/js/ticker-marks.js?v=20261220-ta-premarket-caption-v1-foreign-label-v1','/widgets/kr-popular/kr-popular.js?v=recording-full-card-v1-us-company-news-v7'],
   sector:['/widgets/industry/rising-sector-widget.js?v=recording-full-card-v1-own-stock-taxonomy-v1'],
   schedule:['/widgets/schedule/schedule.js?v=recording-schedule-full-v2'],
   topics:['/shell/center-chat/home-topics.js?v=recording-topic-rank-v1','/widgets/industry/industry-widget.js?v=recording-topic-rank-v1']
