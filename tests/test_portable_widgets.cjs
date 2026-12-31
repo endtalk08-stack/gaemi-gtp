@@ -3084,7 +3084,10 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  toggle.click();menu.querySelector('[data-esh-size-choice="1080"]').click();assert.equal(fills.at(-1).fill,'#292b30');assert.equal(fills.at(-1).height,1920);
  tone.value='light';tone.dispatchEvent(new w.Event('change'));
  assert.equal(sample('종목').fill,'#66686D');assert.equal(sample('왜 올랐을까?').fill,'#936800');assert.equal(sample('현우산업').fill,'#b94250');
- assert.equal(sample('공급망 진입 기대감').fill,'#35373a');assert.equal(fills.at(-1).fill,'#ffffff');
+ assert.equal(sample('공급망 진입 기대감').fill,'#35373a');assert.equal(fills.at(-1).fill,'#B4B0AD');
+ assert.equal(tone.options[2].textContent,'웜그레이');
+ toggle.click();menu.querySelector('[data-esh-size-choice="1920"]').click();assert.equal(fills.at(-1).fill,'#B4B0AD');assert.equal(fills.at(-1).width,1920);
+ toggle.click();menu.querySelector('[data-esh-size-choice="1080"]').click();assert.equal(fills.at(-1).fill,'#B4B0AD');assert.equal(fills.at(-1).height,1920);
  tone.value='dark';tone.dispatchEvent(new w.Event('change'));
  assert.equal(sample('종목').fill,'#A9A9A9','dark main classification is gray');assert.equal(sample('왜 올랐을까?').fill,'#d4bd78','dark sub classification is yellow');assert.equal(sample('현우산업').fill,'#f0818a','dark portrait stock title matches broadcast pink');assert.equal(sample('공급망 진입 기대감').fill,'#909090','dark portrait caption returns to original gray');assert.equal(fills.at(-1).fill,'#0f1013');
  // Recording article titles use the same muted category palette in both aspect ratios.
@@ -3482,15 +3485,17 @@ test('rising sector rotates strong 1 to 3 and weak 1 to 3, matches direction-spe
  dom.window.close();
 });
 
-test('gray recording snapshot has isolated charcoal surfaces, while other tones stay unchanged',()=>{
+test('recording snapshots apply only the chosen charcoal or warm-gray surfaces',()=>{
  const src=readFileSync('frontend/editorial-widget-snapshot.js','utf8');
  const make=Function('const indexCSS=[],scripts={sector:[]},captureScript="";'+src.slice(src.indexOf('function contents('),src.indexOf('function timed('))+';return contents;')();
  const layout={where:'left',width:360};
  for(const tone of ['gray','dark','light']){
   const markup=make('sector',layout,'<div></div>',tone);
   assert.equal(markup.includes('--gtp-bg:#292b30'),tone==='gray');
+  assert.equal(markup.includes('--gtp-bg:#B4B0AD'),tone==='light');
   assert.equal(markup.includes('data-theme="light"'),tone==='light');
   assert.equal(markup.includes('class="dark"'),tone!=='light');
  }
  assert.match(src,/const limit=gray\?64:35/);
+ assert.match(src,/pixels\[p\]>155&&pixels\[p\+1\]>155&&pixels\[p\+2\]>155/);
 });
