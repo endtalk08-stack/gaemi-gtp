@@ -9,7 +9,7 @@
   "/css/app.css?v=20261216-chat-play-v1",
   "/shell/center-chat/widget-dock/widget-dock.css?v=20261220-center-drag-v1-before-today-layout-market-columns-nasdaq-two-rows-shell-lines-dark-surfaces-narrow-column-broadcast-latest-market-keyword-rising-sector-v9-side-spacing-nasdaq-news-v5-five-lines-own-stock-taxonomy-v1",
   "/widgets/trading-value/trading-value.css?v=20261220-shared-rank-card-v1-right-uses-turnover-height-market-keyword-16px-trading-age-broadcast-only-v3",
-  "/widgets/kr-popular/kr-popular.css?v=18-side-spacing-us-company-news-v3",
+  "/widgets/kr-popular/kr-popular.css?v=18-side-spacing-us-company-news-v4",
   "/shell/left-market-sidebar/market-sidebar.css?v=20261217-industry-navy-down-v1",
   "/shell/right-panel/right-panel.css?v=20261202-equal-sidebar-width-v1",
   "/widgets/schedule/schedule.css?v=20261219-head-theme-v1-indicator-pair-v1",
@@ -18,7 +18,7 @@
   "/shell/center-chat/news-feed.css?v=20261221-latest-gap-v1-fm-article-v1-taxonomy-left-voice-picker-no-home-latest-bottom-composer-broadcast-header-32px-v1-align-controls-v1-home-vertical-center-v1-gaemi-decor-pages-v2-bent-blink-broadcast-gaemi-v1-sides40-v1-site-gaemi-fm-tabs-v2-transparent-clean-controls-v2-chat-peek-v1-keyword-head-v1-home-center-v2-no-top-play-v1-bottom-play-v1-left-play-v1-home-bottom-caption-v1-article-title-chips-v1-same-tag-text-v1-header-lines-clean-v1-floating-topics-preview-v1-20261228-center-typography-lower-v4-home-play-taxonomy-v1-home-taxonomy-removed-v1-mobile-centered-v1-clip-old-topic-v1-home-gaemi-all-news-v1"
 ];
  const scripts={
-  popular:['/widgets/kr-popular/kr-popular.js?v=recording-full-card-v1-us-company-news-v3'],
+  popular:['/widgets/kr-popular/kr-popular.js?v=recording-full-card-v1-us-company-news-v4'],
   sector:['/widgets/industry/rising-sector-widget.js?v=recording-full-card-v1-own-stock-taxonomy-v1'],
   schedule:['/widgets/schedule/schedule.js?v=recording-schedule-full-v2'],
   topics:['/shell/center-chat/home-topics.js?v=recording-topic-rank-v1','/widgets/industry/industry-widget.js?v=recording-topic-rank-v1']
@@ -98,7 +98,10 @@
    const kinds=ranked?['sector','theme','stock'].filter(k=>ranked[k]?.length):[];
    if(kind==='topics'&&!kinds.length)return [];
    if(doc.fonts?.ready)await timed(doc.fonts.ready,10000);
-   const pages=kind==='topics'?kinds.length:kind==='schedule'?Math.max(1,Math.ceil(rows.length/18)):kind==='popular'?Math.max(1,Math.ceil(rows.length/4)):rows.length,frames=[];
+   // Match the verified live right-panel capacity, never force five in an unmeasured layout.
+   let popularPageSize=4;
+   if(kind==='popular'&&market==='us'){try{if(localStorage.getItem('gaemiGTP_us_company_news_page_size_v1')==='5')popularPageSize=5;}catch(_){}}
+   const pages=kind==='topics'?kinds.length:kind==='schedule'?Math.max(1,Math.ceil(rows.length/18)):kind==='popular'?Math.max(1,Math.ceil(rows.length/popularPageSize)):rows.length,frames=[];
    async function bitmap(validate=true){
     const image=await timed(w.html2canvas(host,{backgroundColor:bg,scale:CAPTURE_SCALE,logging:false,useCORS:true,...(kind==='schedule'?{windowHeight:Math.max(VIEWPORT_HEIGHT,Math.ceil(host.scrollHeight+32))}:{})}),10000);
     if(!image?.width||!image?.height)throw Error('snapshot_empty');
@@ -115,7 +118,7 @@
     if(!stillCurrent())throw Error('snapshot_cancelled');
     const render=async(detailPhase,cachedBase=null)=>{
      const scheduleRows=kind==='schedule'?rows.slice(page*18,page*18+18):[];
-     const ok=kind==='popular'?w.GaemiGTPPopularWidgetSnapshot?.render(host.querySelector('[data-kr-popular-target]'),raw,market,page,detailPhase):kind==='sector'?w.GaemiGTPRisingSectorWidget?.renderSnapshot(host,raw,market,page,articles):kind==='topics'?w.GaemiGTPIndustryWidget?.renderNewsTopicSnapshot(host.querySelector('[data-industry-widget-target]'),ranked,kinds[page]):w.GaemiGTPSchedule?.renderSnapshot(host.querySelector('[data-schedule-root]'),scheduleRows,Date.parse(scheduleRows[0]?.time)||Date.now()+7*86400000,schedulePeriod);
+     const ok=kind==='popular'?w.GaemiGTPPopularWidgetSnapshot?.render(host.querySelector('[data-kr-popular-target]'),raw,market,page,detailPhase,popularPageSize):kind==='sector'?w.GaemiGTPRisingSectorWidget?.renderSnapshot(host,raw,market,page,articles):kind==='topics'?w.GaemiGTPIndustryWidget?.renderNewsTopicSnapshot(host.querySelector('[data-industry-widget-target]'),ranked,kinds[page]):w.GaemiGTPSchedule?.renderSnapshot(host.querySelector('[data-schedule-root]'),scheduleRows,Date.parse(scheduleRows[0]?.time)||Date.now()+7*86400000,schedulePeriod);
      if(!ok)throw Error('snapshot_invalid');
      // Capture the original resting positions. The recorder replays the exact
      // original animation using measured node geometry and the clean base.
