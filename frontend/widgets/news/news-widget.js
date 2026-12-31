@@ -30,8 +30,20 @@
     if (category === 'ETF' && (item.markets || []).includes('비트코인')) return '가상자산';
     return category === '연준' || category === '채권' ? '금리' : category;
   };
+  // Classify actual market analyses by their verified, stored direction.
+  // Combined close reports may only use a direction explicitly saved by the quote validator.
+  function marketDirection(item) {
+    if (item?.source !== '개미지티피' || item.ai?.market !== true) return '';
+    if (['usclose','krclose'].includes(item.ai.asset)) {
+      return item.ai.market_direction === 'up' ? WHY_UP : item.ai.market_direction === 'down' ? WHY_DOWN : '';
+    }
+    const value = item.ai.unit === '%p' ? item.ai.change : item.ai.change_pct;
+    return Number.isFinite(value) && value !== 0 ? (value > 0 ? WHY_UP : WHY_DOWN) : '';
+  }
   const subOf = item => {
     if (item && item.source === 'FinancialJuice') return wireSubOf(item);
+    const direction = marketDirection(item);
+    if (direction) return direction;
     // All upcoming schedules share 일정; the actual release keeps its stored 지표/금리 category.
     if (item.category === '시장' &&
         (item.article_format === 'bitcoin_two_sentence_summary' || item.ai?.asset === 'btc')) return '가상자산';
@@ -49,7 +61,7 @@
   // The calendar's explicit corporate earnings keyword stays corporate even if its ticker is missing.
   const isMarketSchedule = item => item?.source === '개미지티피' && item.category === '일정' &&
     !(item.tickers || []).length && !item.ai?.alpaca && item.keyword !== '실적 발표 예정';
-  const mainOf = item => isMarketSchedule(item) ? '시장' : isSectorWhyUp(item) ? '업종' : item?.ai?.reuters && ['시장','종목','업종','테마'].includes(item.main_category) ? item.main_category : isThemeClose(item) ? '테마' : item?.editorial_manual && ['속보','시장','업종','테마','종목'].includes(item.category)
+  const mainOf = item => isMarketSchedule(item) ? '시장' : isSectorWhyUp(item) ? '업종' : item?.source==='개미지티피' && item.ai?.market === true ? (OWN_MAIN.includes(item.category) ? '업종' : '시장') : item?.ai?.reuters && ['시장','종목','업종','테마'].includes(item.main_category) ? item.main_category : isThemeClose(item) ? '테마' : item?.editorial_manual && ['속보','시장','업종','테마','종목'].includes(item.category)
     ? item.category : (item && item.source === 'FinancialJuice') ? '속보' : OWN_MAIN.includes(subOf(item)) ? '업종' : (subOf(item) === '시장' || SUBS['시장'].includes(subOf(item))) ? '시장' : '종목';
   // The 시장 / 업종 / 종목 tab that also lists a 외신 row ('' when it has no rule label).
   const wireMainOf = item => {
@@ -581,7 +593,7 @@
     const fields=[item.title,item.summary,item.body,item.source,item.category,...(item.tickers||[]),...taxonomyLabels(item,'related_sectors'),...taxonomyLabels(item,'related_themes')];
     return c && (!q || fields.map(normalizeNewsSearch).join(' ').includes(q));
   }
-  // Keep the stored category (지수/원자재/etc.) while exposing verified movement as an additional filter.
+  // Theme movements may also match directional filters; market movement is now the display subcategory.
   function movementFilter(item) {
     // A theme close article has a direction only if its validated source-backed cause exists.
     if (isThemeClose(item) && item.source === '개미지티피') {
@@ -706,7 +718,7 @@
         (articleBodyForDisplay(item) || item.title);
       return { ...item, display_body: marketDisplayCopy(item, text),
         display_time: timeText(item), main_category: mainOf(item),
-        display_category: isSectorWhyUp(item) ? subOf(item) : mainOf(item)==='업종' ? '섹터' : mainOf(item)==='속보' ? '외신' : (subOf(item) || mainOf(item)),
+        display_category: (isSectorWhyUp(item) || marketDirection(item)) ? subOf(item) : mainOf(item)==='업종' ? '섹터' : mainOf(item)==='속보' ? '외신' : (subOf(item) || mainOf(item)),
         sort_timestamp: Number.isFinite(listTimestamp(item)) ? listTimestamp(item) : null };
     });
   }
@@ -957,9 +969,8 @@
     if (item?.source !== '개미지티피') return '';
     if (item.category === WHY_UP) return '왜 올랐을까?';
     if (item.category === WHY_DOWN) return '왜 하락했을까?';
-    if (item.ai?.market !== true || ['usclose','krclose'].includes(item.ai.asset)) return '';
-    const value = item.ai.unit === '%p' ? item.ai.change : item.ai.change_pct;
-    return Number.isFinite(value) && value !== 0 ? (value > 0 ? '왜 올랐을까?' : '왜 하락했을까?') : '';
+    const direction = marketDirection(item);
+    return direction === WHY_UP ? '왜 올랐을까?' : direction === WHY_DOWN ? '왜 하락했을까?' : '';
   }
   // breaking: the same flag that makes the broadcast say "속보입니다" (new news during a repeat broadcast).
   function showBroadcastCaption(item, breaking, chatReading = false) {
