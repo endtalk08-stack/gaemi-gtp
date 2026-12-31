@@ -355,9 +355,9 @@ test('Bitcoin widgets omit articles excluded by the existing typed taxonomy sear
 });
 
 // The line block uses the existing allocated card height; no change to quote grid.
-test('Nasdaq list keeps three equal rows at normal stock-name size',()=>{
+test('Nasdaq list keeps three natural rows bottom-aligned at normal stock-name size',()=>{
  const css=read('frontend/shell/center-chat/widget-dock/widget-dock.css');
- assert.match(css,/\[data-market-tags="nasdaq-list"\]\{\s*display:grid;grid-template-rows:repeat\(3,minmax\(0,1fr\)\)/);
+ assert.match(css,/\[data-market-tags="nasdaq-list"\]\{\s*display:grid;grid-template-rows:repeat\(3,max-content\);gap:4px;align-content:end/);
  assert.match(css,/container-type:size;min-width:0;min-height:0;text-align:left/);
  assert.match(css,/\[data-market-tags="nasdaq-list"\] \.us-board-news-row\{font-size:21px;line-height:24px;font-weight:400\}/);
  assert.doesNotMatch(css,/font-size:min\(32px,28cqb,max\(20px,10cqi\)\)/);
