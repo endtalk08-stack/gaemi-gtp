@@ -1021,22 +1021,28 @@
     if (target) target.textContent = captionHeadline;
   }
 
-  // 트레이딩뷰 무료 차트: 나스닥100 CFD 일봉 캔들 차트. 카드 높이에 꽉 차게(autosize).
+  // TradingView's current Advanced Chart Web Component. The data symbol and existing dock controls remain unchanged.
   function mountTvDailyChart(card) {
     const host = card?.querySelector('[data-tv-daily-host]');
     if (!host || host.dataset.tvMounted === 'true') return;
     host.dataset.tvMounted = 'true';
-    const script = document.createElement('script');
-    script.async = true;
-    script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
-    // 위쪽 도구 막대(종목 검색 · 분/일/주봉 선택)를 켜 둔다. 이 카드 위에는 아무것도 덮지 않아 클릭이 그대로 된다.
-    script.text = JSON.stringify({
-      autosize: true, symbol: 'FOREXCOM:NSXUSD', interval: 'D', timezone: 'Asia/Seoul', theme: 'dark',
-      style: '1', locale: 'kr', backgroundColor: 'rgba(0,0,0,0)', hide_top_toolbar: false, hide_legend: true,
-      hide_side_toolbar: true, allow_symbol_change: true, save_image: false, calendar: false,
-      withdateranges: false, support_host: 'https://www.tradingview.com',
-    });
-    host.appendChild(script);
+    if (!document.querySelector('script[data-tv-advanced-module]')) {
+      const script = document.createElement('script');
+      script.type = 'module';
+      script.dataset.tvAdvancedModule = '';
+      script.src = 'https://widgets.tradingview-widget.com/w/kr/tv-advanced-chart.js';
+      document.head.appendChild(script);
+    }
+    const chart = document.createElement('tv-advanced-chart');
+    chart.setAttribute('symbol', 'FOREXCOM:NSXUSD');
+    chart.setAttribute('interval', '1D');
+    chart.setAttribute('timezone', 'Asia/Seoul');
+    chart.setAttribute('chart-type', 'candles');
+    chart.setAttribute('theme', 'dark');
+    chart.setAttribute('allow-symbol-change', '');
+    chart.setAttribute('hide-snapshot-button', '');
+    // The official widget exposes only a shared legend toggle: leave the legend visible for change % testing.
+    host.replaceChildren(chart);
   }
 
   // This is the same complete card template for live widgets and recording.
