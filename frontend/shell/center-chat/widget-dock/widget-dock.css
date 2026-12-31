@@ -805,6 +805,9 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 .gtp-perp-widget[data-direction="up"] .gtp-perp-widget__change { color: #C5A65C; }
 .gtp-perp-widget[data-direction="down"] .gtp-perp-widget__change { color: #7F9CD6; }
 .gtp-perp-widget[data-direction="flat"] .gtp-perp-widget__change { color: #aeb4bf; }
+/* Match the Nasdaq USDT candle palette only. Other market widgets retain their existing colors. */
+.gtp-perp-widget[data-perp-symbol="NDX100USDT"][data-direction="up"] .gtp-perp-widget__change { color: #26a69a; }
+.gtp-perp-widget[data-perp-symbol="NDX100USDT"][data-direction="down"] .gtp-perp-widget__change { color: #ef5350; }
 .gtp-perp-widget__chart {
   display: block;
   width: 100%;
