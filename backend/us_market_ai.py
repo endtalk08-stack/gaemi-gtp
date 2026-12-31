@@ -79,8 +79,9 @@ ASSETS = {
 }
 
 DEFAULT_ASSETS = ("nasdaq", "sp500", "dow", "sox", "btc", "us10y", "dxy", "gold", "wti", "usdkrw")   # all 10 existing market-widget assets
-# Exclude only the two individual US close articles from production; collection and other assets stay unchanged.
-EXCLUDED_CLOSE_ASSETS = frozenset(("sp500", "dow"))
+# Exclude individual Dow/S&P closes and SOX (covered by separate sector analysis).
+# Quote/source collection and the other market assets stay unchanged.
+EXCLUDED_CLOSE_ASSETS = frozenset(("sp500", "dow", "sox"))
 US_CLOSE_INDEXES = ("nasdaq", "sp500", "dow")
 US_CLOSE_ASSET = "usclose"
 US_CLOSE_NAME = "뉴욕증시"
