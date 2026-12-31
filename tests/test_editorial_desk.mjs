@@ -85,3 +85,14 @@ test('admin draft is private, photos follow publication, edit keeps time, hiding
    assert.equal((await (await getMarket({env})).json()).items.length,1);
  }finally{globalThis.fetch=prev;}
 });
+
+test('market endpoint projects only validated explicit aggregate direction, preserves prior quote/headline fields',async()=>{
+ const fb=bucket(), env={DATA_R2:fb}, when=new Date().toISOString();
+ const base={asset:'usclose',status:'ok',lines:['뉴욕 증시 마감 기사.'],keywords:['별도 원인'],headline:'별도 원인',generated_at:when,change_pct:null,change:null};
+ for(const value of ['up','down','mixed',undefined]) {
+   await fb.put('news/ai/us/MARKET.json',JSON.stringify({ok:true,items:[{...base,market_direction:value}]}));
+   const row=(await (await getMarket({env})).json()).items[0];
+   assert.equal(row.market_direction,['up','down'].includes(value)?value:undefined);
+   assert.equal(row.headline,'별도 원인');assert.equal(row.change_pct,null);assert.equal(row.change,null);
+ }
+});
