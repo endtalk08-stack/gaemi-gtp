@@ -118,14 +118,18 @@
         const headline=document.createElement('span');headline.className='kr-popular__headline';
         const left=document.createElement('span');left.className='kr-popular__left-group';
         const nameGroup=document.createElement('span');nameGroup.className='kr-popular__name-group';
-        const name=label('market-stock-name','');nameGroup.append(name);left.append(nameGroup);
+        const rank=label('market-stock-rank','');const name=label('market-stock-name','');nameGroup.append(rank,name);left.append(nameGroup);
         const taxonomy=document.createElement('span');taxonomy.className='kr-popular__taxonomy';
         const taxonomySector=label('kr-popular__taxonomy-sector',''),taxonomyThemes=label('kr-popular__taxonomy-themes','');taxonomy.append(taxonomySector,taxonomyThemes);
         const issue=label('market-stock-issue kr-popular__issue','');
         headline.append(left,taxonomy,issue);content.append(headline);row.append(content);
-        parts={name,issue,taxonomy,taxonomySector,taxonomyThemes};rowParts.set(row,parts);
+        parts={rank,name,issue,taxonomy,taxonomySector,taxonomyThemes};rowParts.set(row,parts);
       }
       row.dataset.popularStock=item.id;
+      const articleNumber=page*GROUP_SIZE+i+1;
+      setText(parts.rank,String(articleNumber));
+      parts.rank.title='최신 뉴스 '+articleNumber+'번째';
+      row.style.setProperty('--popular-rank-digits',String(String(articleNumber).length));
       row.classList.toggle('kr-popular__hero',i===0);
       row.style.setProperty('--popular-stock-units',stockUnits(item.name));
       setText(parts.name,item.name);parts.name.title=item.name;
