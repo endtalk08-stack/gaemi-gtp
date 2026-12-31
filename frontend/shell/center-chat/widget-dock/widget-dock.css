@@ -1188,7 +1188,7 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 .gswr-rank {color:#6cc5a0;font-size:clamp(56px,min(27cqw,12vh),120px);line-height:.95;letter-spacing:-.06em;font-weight:900;white-space:nowrap}
 .gswr-rank small {font-size:.42em;margin-left:3px;letter-spacing:-.04em}
 .gswr-label {color:var(--gtp-faint);font-size:clamp(20px,6cqw,32px);line-height:1;font-weight:500}
-.gswr-sector-line {display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;column-gap:10px;row-gap:2px;max-width:100%}
+.gswr-sector-line {display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;column-gap:10px;row-gap:2px;max-width:100%;margin-top:clamp(10px,1.5vh,18px)}
 .gswr-name {font-size:clamp(28px,12cqw,58px);font-weight:900;line-height:1.08;letter-spacing:-.055em;max-width:100%;overflow-wrap:anywhere;word-break:keep-all;text-wrap:balance}
 .gswr-stocks {display:grid;gap:clamp(5px,.7vh,8px);width:100%;margin-top:clamp(16px,2.2vh,26px)}
 .gswr-stock {display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;column-gap:9px;row-gap:1px;max-width:100%;font-weight:800;line-height:1.14}
@@ -1215,8 +1215,8 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 .gswr-sector-news-check{flex:none;font-weight:400;color:inherit}
 .gswr-sector-news-text{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}
 @media(max-width:767px){.gswr-sector-news{font-size:15px;line-height:18px}.gswr-sector-news-line{min-height:18px}}
-.gswr-sector-news:not([hidden]) + .gswr-stocks{margin-top:12px}
-.gswr-shared-roll .gswr-sector-news:not([hidden]) + .gswr-stocks{margin-top:clamp(10px,1.5vh,18px)}
+.gswr-sector-news:not([hidden]) + .gswr-stocks{margin-top:clamp(22px,3vh,34px)}
+.gswr-shared-roll .gswr-sector-news:not([hidden]) + .gswr-stocks{margin-top:clamp(24px,3.6vh,40px)}
 
 /* Own classification uses the same single-row scale and colors as popularity. */
 .gswr-stock-taxonomy{display:flex;align-items:center;gap:6px;flex:0 0 100%;grid-column:1/-1;width:100%;min-width:0;max-width:100%;box-sizing:border-box;contain:inline-size;text-align:left;white-space:nowrap;overflow:hidden;font-size:clamp(12px,4cqi,16px);font-weight:500;line-height:20px;height:20px}
