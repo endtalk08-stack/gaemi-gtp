@@ -11,8 +11,8 @@
   // The left sidebar has no tabs: left-placed widgets stack in one slot.
   const TRADING_VALUE_MIGRATION_KEY = 'gaemiGTP_trading_value_widget_added_v1';
   const DRAG_THRESHOLD = 8;
-  // Only the user's five retired TradingView embed plugins. Native quotes stay.
-  const RETIRED_WIDGET_IDS = Object.freeze(["market-ticker-tape","nasdaq-chart","treasury-10y-chart","semiconductor-chart","daily-chart","night-futures"]);
+  // Keep the other retired TradingView embeds and night futures disabled.
+  const RETIRED_WIDGET_IDS = Object.freeze(["market-ticker-tape","nasdaq-chart","treasury-10y-chart","semiconductor-chart","night-futures"]);
   const MINI_CHART_ORDER = Object.freeze(['skhynix-chart']);
   const isMiniChart = id => MINI_CHART_ORDER.includes(id);
   let activeIds = [];
@@ -1021,6 +1021,24 @@
     if (target) target.textContent = captionHeadline;
   }
 
+  // 트레이딩뷰 무료 차트: 나스닥100 CFD 일봉 캔들 차트. 카드 높이에 꽉 차게(autosize).
+  function mountTvDailyChart(card) {
+    const host = card?.querySelector('[data-tv-daily-host]');
+    if (!host || host.dataset.tvMounted === 'true') return;
+    host.dataset.tvMounted = 'true';
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
+    // 위쪽 도구 막대(종목 검색 · 분/일/주봉 선택)를 켜 둔다. 이 카드 위에는 아무것도 덮지 않아 클릭이 그대로 된다.
+    script.text = JSON.stringify({
+      autosize: true, symbol: 'FOREXCOM:NSXUSD', interval: 'D', timezone: 'Asia/Seoul', theme: 'dark',
+      style: '1', locale: 'kr', backgroundColor: 'rgba(0,0,0,0)', hide_top_toolbar: false, hide_legend: true,
+      hide_side_toolbar: true, allow_symbol_change: true, save_image: false, calendar: false,
+      withdateranges: false, support_host: 'https://www.tradingview.com',
+    });
+    host.appendChild(script);
+  }
+
   // This is the same complete card template for live widgets and recording.
   // No mount, timers or data requests occur when callers request the markup.
   function recordingWidgetCardMarkup(id) {
@@ -1115,6 +1133,14 @@
           <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="skhynix-chart" onclick="window.GaemiGTPWidgetDock.remove('skhynix-chart')" aria-label="${label} 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
           <div class="central-widget-card__tv-drag" data-widget-drag-handle="skhynix-chart" title="끌어서 이동" aria-hidden="true"></div>
           <div data-perp-widget-host></div>
+        </article>`;
+      }
+      if (id === 'daily-chart') {
+        return `<article class="central-widget-card central-widget-card--tv-chart central-widget-card--tv-daily" data-central-widget-id="daily-chart" aria-label="나스닥100 일봉 차트">
+          <div class="tradingview-widget-container" data-tv-daily-host><div class="tradingview-widget-container__widget"></div></div>
+          <div data-daily-chart-drag-handle title="사이드바로 이동" aria-hidden="true"></div>
+          <button type="button" class="central-widget-card__close central-widget-card__close--overlay" data-central-widget-remove="daily-chart" onclick="window.GaemiGTPWidgetDock.remove('daily-chart')" aria-label="일봉 차트 위젯 삭제" title="위젯 삭제"><i data-lucide="x" class="w-3 h-3"></i></button>
+          <button type="button" class="central-widget-card__daily-resize" data-daily-chart-resize aria-label="일봉 차트 크기 조절 (방향키 사용 가능)" title="끌어서 가로·세로 크기 조절"></button>
         </article>`;
       }
       if (['dollar-index', 'wti', 'us-2y', 'us-10y', 'sox', 'btc-usd', 'btc-krw','kospi-index','kosdaq-index'].includes(id)) {
@@ -1246,6 +1272,7 @@
     }
     window.GaemiGTPPerpetualWidgets?.mount?.(cards.get('nasdaq-cfd-chart'));
     window.GaemiGTPPerpetualWidgets?.mount?.(cards.get('skhynix-chart'));
+    mountTvDailyChart(cards.get('daily-chart'));
     window.GaemiGTPIndustryWidget?.mount?.();
     window.GaemiGTPRisingSectorWidget?.mount?.(cards.get('rising-sector'));
     window.GaemiGTPTradingValueWidget?.mount?.();
