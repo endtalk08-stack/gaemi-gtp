@@ -440,7 +440,8 @@ test('only daily TradingView loader is restored; native history route remains',(
   const js=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js','utf8');
   for(const source of ['mountTvChart','mountMarketTicker','tv-mini-chart.js','tv-ticker-tape.js'])assert.ok(!js.includes(source),source);
   assert.ok(js.includes('mountTvDailyChart'));
-  assert.ok(js.includes('embed-widget-advanced-chart.js'));
+  assert.ok(js.includes('tv-advanced-chart.js'));
+  assert.ok(!js.includes('embed-widget-advanced-chart.js'));
   assert.ok(js.includes('/market/us-daily-chart?symbol='));
   assert.ok(js.includes('renderInlineChart'));
   const html=readFileSync('frontend/index.html','utf8');
@@ -694,16 +695,18 @@ test('daily TradingView chart drags from its invisible top-left hotspot to the l
   const host=card.querySelector('[data-tv-daily-host]');
   const grip=card.querySelector('[data-daily-chart-resize]');
   const close=card.querySelector('[data-central-widget-remove="daily-chart"]');
-  const script=host.querySelector('script');
-  const config=JSON.parse(script.text);
-  assert.equal(config.autosize,true);
-  assert.equal(config.symbol,'FOREXCOM:NSXUSD');
-  assert.equal(config.interval,'D');
-  assert.equal(config.style,'1');
-  assert.equal(script.src,'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js');
-  assert.equal(config.allow_symbol_change,true);
-  assert.equal(config.hide_top_toolbar,false);
-  assert.equal(config.hide_legend,true);
+  const chart=host.querySelector('tv-advanced-chart');
+  const script=w.document.querySelector('script[data-tv-advanced-module]');
+  assert.ok(chart);
+  assert.equal(chart.getAttribute('symbol'),'FOREXCOM:NSXUSD');
+  assert.equal(chart.getAttribute('interval'),'1D');
+  assert.equal(chart.getAttribute('chart-type'),'candles');
+  assert.equal(chart.getAttribute('theme'),'dark');
+  assert.equal(chart.getAttribute('timezone'),'Asia/Seoul');
+  assert.equal(script.src,'https://widgets.tradingview-widget.com/w/kr/tv-advanced-chart.js');
+  assert.ok(chart.hasAttribute('allow-symbol-change'));
+  assert.ok(!chart.hasAttribute('hide-legend'));
+  assert.ok(chart.hasAttribute('hide-snapshot-button'));
   assert.equal(dock.getPlacement('daily-chart'),'right');
   const rightSlot=card.parentElement;
   assert.equal(rightSlot.dataset.portableWidgetSlot,'right');
@@ -760,7 +763,8 @@ test('daily TradingView chart drags from its invisible top-left hotspot to the l
   assert.equal(leftSlot.firstElementChild,card);
   assert.equal(dock.move('daily-chart','center',{beforeId:'qqq'}),false,'daily chart is limited to the sidebars');
   assert.equal(card.querySelector('[data-tv-daily-host]'),host);
-  assert.equal(host.querySelector('script'),script,'moving the chart does not remount the TradingView embed');
+  assert.equal(host.querySelector('tv-advanced-chart'),chart,'moving the chart does not remount the TradingView embed');
+  assert.equal(w.document.querySelectorAll('script[data-tv-advanced-module]').length,1);
 
   const slot=card.parentElement; Object.defineProperty(slot,'clientWidth',{value:316});
   card.getBoundingClientRect=()=>({width:300,height:470,top:0});
