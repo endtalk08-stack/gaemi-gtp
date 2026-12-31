@@ -88,7 +88,7 @@
 .kr-popular--typography .kr-popular__group-rank-line{display:flex;align-items:baseline;justify-content:center;gap:clamp(8px,2cqi,18px);max-width:100%;min-width:0;white-space:nowrap}
 .kr-popular--typography .kr-popular__group-start{font-size:clamp(56px,min(27cqi,12vh),120px);font-weight:900;color:#f0818a;line-height:.95;letter-spacing:-.06em;white-space:nowrap}
 .kr-popular--typography .kr-popular__group-start small{font-size:.42em;margin-left:3px;letter-spacing:-.04em}
-.kr-popular--typography .kr-popular__group-end{color:var(--gtp-faint);font-size:clamp(16px,5cqi,26px);line-height:1;font-weight:500;white-space:nowrap}
+.kr-popular--typography .kr-popular__group-end,.kr-popular--typography .kr-popular__group-news-label{color:var(--gtp-faint);font-size:clamp(16px,5cqi,26px);line-height:1;font-weight:500;white-space:nowrap}
 .gtv.kr-popular--typography #krPopularRows {display:grid;gap:clamp(5px,.7vh,8px);padding:0 12px 24px}
 .gtv.kr-popular--typography #krPopularRows[hidden]{display:none!important}
 .gtv.kr-popular--typography #krPopularRows > .market-stock-row {
@@ -165,3 +165,11 @@
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__headline,
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__hero .kr-popular__headline{grid-template-columns:minmax(0,1fr);justify-content:stretch}
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__taxonomy{padding-inline-start:0}
+
+/* Match the existing rank-tail gray label and align only the first US article. */
+.gtv.kr-popular--us-news .kr-popular__group-title-line{display:flex;align-items:baseline;justify-content:center;gap:clamp(8px,2cqi,18px);white-space:nowrap}
+.kr-popular__group-news-label[hidden]{display:none!important}
+.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero .kr-popular__left-group{justify-content:center}
+.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero .kr-popular__taxonomy{justify-content:center;text-align:center}
+.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero .kr-popular__taxonomy-themes{flex:0 1 auto}
+.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero .kr-popular__issue{text-align:center}
