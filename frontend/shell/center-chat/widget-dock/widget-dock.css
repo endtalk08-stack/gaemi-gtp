@@ -1257,7 +1257,7 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
 .gswr-shared-roll .gswr-sector-line :is(.gswr-name,.gswr-rate){line-height:1.08}
 
 
-/* QQQ broadcast market news: three full-height rows in existing card space. */
+/* QQQ broadcast market news: keep the three rows together at the bottom of the existing card. */
 :root[data-broadcast-market-layout] #leftMarketSidebar [data-portable-widget-slot="left"] > .central-widget-card--kospi[data-central-widget-id="qqq"]:has(> [data-market-tags="nasdaq-list"]){
   height:156px;min-height:156px;grid-template-rows:20px 20px minmax(0,1fr)
 }
@@ -1281,7 +1281,7 @@ body.gaemi-daily-chart-resizing .central-widget-card--tv-daily iframe { pointer-
   }
 }
 :root[data-broadcast-market-layout] [data-central-widget-id="qqq"] > [data-market-tags="nasdaq-list"]{
-  display:grid;grid-template-rows:repeat(3,minmax(0,1fr));gap:2px;align-content:stretch;align-self:stretch;
+  display:grid;grid-template-rows:repeat(3,max-content);gap:4px;align-content:end;align-self:stretch;
   container-type:size;min-width:0;min-height:0;text-align:left;font-weight:400
 }
 [data-market-tags="nasdaq-list"] .us-board-news-row{
