@@ -2758,3 +2758,42 @@ test('market movement filters use verified stored direction as an alias, never o
   const cats=w.GaemiGTPNewsWidget.categoriesOf(nasdaq);
   assert.ok(cats.includes('시장') && cats.includes('지수') && cats.includes('왜 올랐어?'));
 });
+
+
+test('every main tab exposes the identical enabled middle filters; taxonomy remains an independent selector',async t=>{
+  const {w,root}=await widget(t);
+  const loader=w.GaemiGTPUsMacroNews,now=new Date().toISOString(),base={source:'개미지티피',published_at:now,issues:['테스트']};
+  const rows=[
+    loader.shape({...base,id:'check:up-sector',category:'왜 올랐어?',article_format:'us_sector_why_up',sector_name:'보안',related_sectors:['보안'],title:'보안 상승 원인',body:'보안 수요 증가',keyword:'보안 수요 증가'}),
+    loader.shape({...base,id:'check:product-sector',category:'제품',provider:'Reuters',main_category:'업종',article_format:'ai_body',related_sectors:['보안'],title:'보안 업종 제품 뉴스',body:'보안 제품 소식',keyword:'보안 제품'}),
+    loader.shape({...base,id:'check:theme-up',category:'테마',article_format:'us_theme_close',related_themes:['희토류'],theme_movement:'up',title:'희토류 상승 원인',body:'공급망 재편',keyword:'희토류 강세'}),
+    loader.shape({...base,id:'check:theme-plain',category:'테마',article_format:'us_theme_close',related_themes:['배터리'],title:'배터리 순위',body:'배터리 등락률 순위',keyword:'배터리 순위'}),
+    loader.shape({...base,id:'check:theme-down',category:'테마',article_format:'us_theme_close',related_themes:['반도체'],theme_movement:'down',title:'반도체 하락 원인',body:'수요 감소',keyword:'반도체 약세'})
+  ];
+  loader.newsItems=()=>rows;w.GaemiGTPNewsWidget.setItems([]);
+  const buttons=()=>[...root.querySelectorAll('[data-gnw-sub]')];
+  const expected=buttons().map(b=>b.dataset.gnwSub);
+  for(const main of ['전체','속보','시장','종목','업종','테마']){
+    root.querySelector('[data-gnw-cat="'+main+'"]').click();
+    assert.deepEqual(buttons().map(b=>b.dataset.gnwSub),expected,main+' same common categories');
+    assert.equal(new Set(expected).size,expected.length);
+    assert.ok(buttons().every(b=>!b.disabled),main+' no disabled filter');
+    assert.equal(Boolean(root.querySelector('[data-gnw-taxonomy-select]')),['업종','테마'].includes(main));
+  }
+  const ids=()=>[...root.querySelectorAll('[data-gnw-open]')].map(el=>el.dataset.gnwOpen).sort();
+  const select=v=>{const el=root.querySelector('[data-gnw-taxonomy-select]');el.value=v;el.dispatchEvent(new w.Event('change',{bubbles:true}));};
+  root.querySelector('[data-gnw-cat="업종"]').click();
+  assert.deepEqual(ids(),['check:product-sector','check:up-sector']);
+  root.querySelector('[data-gnw-sub="제품"]').click();
+  assert.deepEqual(ids(),['check:product-sector']);select('보안');
+  assert.deepEqual(ids(),['check:product-sector']);
+  root.querySelector('[data-gnw-cat="테마"]').click();
+  assert.deepEqual(ids(),['check:theme-down','check:theme-plain','check:theme-up']);
+  root.querySelector('[data-gnw-sub="왜 올랐어?"]').click();
+  assert.deepEqual(ids(),['check:theme-up']);
+  select('배터리');assert.deepEqual(ids(),[]);
+  select('');root.querySelector('[data-gnw-sub="왜 떨어졌어?"]').click();
+  assert.deepEqual(ids(),['check:theme-down']);
+  assert.ok(w.GaemiGTPNewsWidget.categoriesOf(rows[2]).includes('왜 올랐어?'));
+  assert.ok(!w.GaemiGTPNewsWidget.categoriesOf(rows[3]).includes('왜 올랐어?'));
+});
