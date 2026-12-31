@@ -673,7 +673,7 @@ class GeminiWireTests(unittest.TestCase):
             prompt = seen["body"]["contents"][0]["parts"][0]["text"]
             self.assertIn("번역하지 마세요", prompt)
             self.assertNotIn("subject", prompt)
-            self.assertIn("핵심 주체와 핵심 사실을 포함한", prompt)
+            self.assertIn("핵심 주체와 핵심 사실을 3~6어절", prompt)
             saved = json.loads(state_path.read_text(encoding="utf-8"))
             self.assertEqual(saved["gemini_quota"]["requests"], 1)
             self.assertEqual(saved["gemini_quota"]["tokens"], 175)
