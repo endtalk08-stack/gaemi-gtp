@@ -4,15 +4,16 @@
   const AI_CATEGORY = '움직임';
   const WHY_UP = '왜 올랐어?', WHY_DOWN = '왜 떨어졌어?';
   // 대분류 (always one row) and 소분류 (shown under 종목 / 시장 only).
-  const MAIN = ['전체','속보','시장','업종','테마','종목'];
+  const MAIN = ['전체','속보','시장','업종','테마','종목','경제'];
   const SUBS = {
     // 종목 소분류 in the order things happen: 일정 -> 의견 -> 실적 -> 기술적 -> 움직임 -> 수급 -> 회사 소식.
     // 기술적(민재 2026-12-19): 나중 키움 조건검색 기술적 뉴스 자리. 경영: 임원 인사·이사회·CEO 계약·기부 같은 회사 경영 소식.
     '종목': ['일정','투자의견','실적','어닝콜','기술적',WHY_UP,WHY_DOWN,AI_CATEGORY,'수급','계약','제품','재무','인수합병','경영','법률'],
     // 비트코인 칸은 이름만 가상자산(민재 2026-12-19). 분류 기준은 그대로, 관련 시장 이름 '비트코인'도 그대로.
-    '시장': ['지수','가상자산','지표','금리','정책','국제','원자재']
+    '시장': ['지수','가상자산','지표','금리','정책','국제','원자재'],
+    '경제': ['경제정책','세금','금융제도','주식상식','경제상식']
   };
-  SUBS['전체'] = [...SUBS['종목'], ...SUBS['시장']];   // 전체 lists every 소분류
+  SUBS['전체'] = [...SUBS['종목'], ...SUBS['시장'], ...SUBS['경제']];   // 전체 lists every 소분류
   // Category names already stored with articles (older and longer ones) -> current 소분류.
   const LEGACY = {'실적 발표':'실적','실적 전망':'실적','실적·가이던스':'실적','증권사 평가':'투자의견',
     '계약·수주':'계약','계약·제휴':'계약','제품·기술':'제품','재무·주주환원':'재무','인수합병·경영':'인수합병',
@@ -61,7 +62,8 @@
   // The calendar's explicit corporate earnings keyword stays corporate even if its ticker is missing.
   const isMarketSchedule = item => item?.source === '개미지티피' && item.category === '일정' &&
     !(item.tickers || []).length && !item.ai?.alpaca && item.keyword !== '실적 발표 예정';
-  const mainOf = item => isMarketSchedule(item) ? '시장' : isSectorWhyUp(item) ? '업종' : item?.source==='개미지티피' && item.ai?.market === true ? (OWN_MAIN.includes(item.category) ? '업종' : '시장') : item?.ai?.reuters && ['시장','종목','업종','테마'].includes(item.main_category) ? item.main_category : isThemeClose(item) ? '테마' : item?.editorial_manual && ['속보','시장','업종','테마','종목'].includes(item.category)
+  const isHankyung = item => item?.source==='개미지티피' && item?.provider==='Hankyung' && ['시장','종목','업종','테마','경제'].includes(item.main_category);
+  const mainOf = item => isHankyung(item) ? item.main_category : isMarketSchedule(item) ? '시장' : isSectorWhyUp(item) ? '업종' : item?.source==='개미지티피' && item.ai?.market === true ? (OWN_MAIN.includes(item.category) ? '업종' : '시장') : item?.ai?.reuters && ['시장','종목','업종','테마'].includes(item.main_category) ? item.main_category : isThemeClose(item) ? '테마' : item?.editorial_manual && ['속보','시장','업종','테마','종목'].includes(item.category)
     ? item.category : (item && item.source === 'FinancialJuice') ? '속보' : OWN_MAIN.includes(subOf(item)) ? '업종' : (subOf(item) === '시장' || SUBS['시장'].includes(subOf(item))) ? '시장' : '종목';
   // The 시장 / 업종 / 종목 tab that also lists a 외신 row ('' when it has no rule label).
   const wireMainOf = item => {
@@ -102,8 +104,8 @@
     { value: 'F4', label: '여성 4 (F4)' },
     { value: 'F5', label: '여성 5 (F5)' }
   ];
-  const BROADCAST_CATEGORIES = ['속보', '시장', '업종', '종목'];
-  const DEFAULT_CATEGORY_VOICES = { 속보: 'M1', 시장: 'F1', 업종: 'F1', 종목: 'F1' };
+  const BROADCAST_CATEGORIES = ['속보', '시장', '업종', '종목', '경제'];
+  const DEFAULT_CATEGORY_VOICES = { 속보: 'M1', 시장: 'F1', 업종: 'F1', 종목: 'F1', 경제: 'F1' };
   const categoryLabel = category => category === '속보' ? '외신' : category === '업종' ? '섹터' : category;
   const tabLabel = categoryLabel;
   const IS_EDITORIAL = /^\/editorial(?:\.html)?\/?$/.test(window.location.pathname);
@@ -561,7 +563,7 @@
   // 섹터·테마 tabs list only news the site writes for them (owner 2026-12-17): our own 업종 news
   // (ETF category). Stock news (analyst, earnings, Alpaca), wire and other outside articles keep
   // their sector/theme labels but stay in their own tabs, so one article never shows in both.
-  const ownSectorThemeNews = item => !isForeign(item) && (mainOf(item) === '업종' || isThemeClose(item) || (item?.ai?.reuters && mainOf(item) === '테마'));
+  const ownSectorThemeNews = item => !isForeign(item) && (mainOf(item) === '업종' || isThemeClose(item) || ((item?.ai?.reuters || isHankyung(item)) && mainOf(item) === '테마'));
   function taxonomyLabels(item, field) {
     return Array.isArray(item?.[field])
       ? [...new Set(item[field].filter(x => typeof x === 'string').map(x => x.trim()).filter(Boolean))]
@@ -612,13 +614,13 @@
     if (field) {
       if (!subMatches(item, part)) return false;
       if (isSectorWhyUp(item) && tab!=='업종') return false;
-      if (item?.ai?.reuters && main !== tab) return false;
+      if ((item?.ai?.reuters || isHankyung(item)) && main !== tab) return false;
       if (isThemeClose(item) && tab !== '테마') return false;
       if (!ownSectorThemeNews(item)) return false;
       const labels = taxonomyLabels(item, field);
       if (label) return labels.includes(label);
       // Keep existing ETF/industry news in the sector view even without new metadata.
-      return labels.length > 0 || (tab === '업종' && main === '업종') || (item?.ai?.reuters && main === tab);
+      return labels.length > 0 || (tab === '업종' && main === '업종') || ((item?.ai?.reuters || isHankyung(item)) && main === tab);
     }
     return main === tab && subMatches(item, part);
   }
@@ -812,7 +814,7 @@
   }
   function broadcastCategory(item) {
     if (isWire(item)) return '속보';
-    if (isThemeClose(item) || (item?.ai?.reuters && mainOf(item)==='테마')) return '업종';
+    if (isThemeClose(item) || ((item?.ai?.reuters || isHankyung(item)) && mainOf(item)==='테마')) return '업종';
     const category = mainOf(item);
     return BROADCAST_CATEGORIES.includes(category) ? category : '종목';
   }
@@ -1089,7 +1091,7 @@
       const lead = title.match(/^([^,，:：]{1,38})[,，:：]\s*/)?.[1]?.trim() || '';
       const namedLead = lead && lead.split(/\s+/).length <= 5 &&
         !/(?:당국|정부|대통령|장관|투자자|관계자|증시|시장|주가|업계|전망|분석|발표|상승|하락)$/.test(lead) ? lead : '';
-      const reuters = item.ai?.reuters || item.provider === 'Reuters';
+      const reuters = item.ai?.reuters || item.provider === 'Reuters' || isHankyung(item);
       if (reuters) {
         // A related ticker is not necessarily the actual issuer. Preserve the
         // article's own leading subject instead of displaying an unrelated firm.
@@ -1648,7 +1650,8 @@
     속보: '외신입니다.',
     시장: '시장 뉴스입니다.',
     업종: '섹터 뉴스입니다.',
-    종목: '종목 뉴스입니다.'
+    종목: '종목 뉴스입니다.',
+    경제: '경제 뉴스입니다.'
   };
   // Keep the existing TTS request size; long Reuters bodies are read in order, not truncated.
   async function speakBroadcastItem(item, session, breaking) {
@@ -1988,7 +1991,7 @@
       </div>
       ${taxonomyFilterMarkup()}
       <div class="gnw-subcategories" role="group" aria-label="세부 분류">
-        ${['종목','시장'].map(name=>[name,SUBS[name],subsOn(name)]).map(([name,group,on])=>`<div class="gnw-subgroup gnw-subgroup--${name==='종목'?'stock':'market'}${on?'':' is-off'}">${group.map((c,i)=>`${name==='종목'&&i===7?'<span class="gnw-subbreak" aria-hidden="true"></span>':''}<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}"${on?'':' disabled'}>${escape(c)}</button>`).join('')}</div>`).join('')}
+        ${['종목','시장','경제'].map(name=>[name,SUBS[name],subsOn(name)]).map(([name,group,on])=>`<div class="gnw-subgroup gnw-subgroup--${name==='종목'?'stock':name==='시장'?'market':'economy'}${on?'':' is-off'}">${group.map((c,i)=>`${name==='종목'&&i===7?'<span class="gnw-subbreak" aria-hidden="true"></span>':''}<button type="button" data-gnw-sub="${escape(c)}" class="gnw-subcategory${c===sub?' is-active':''}" aria-pressed="${c===sub?'true':'false'}"${on?'':' disabled'}>${escape(c)}</button>`).join('')}</div>`).join('')}
       </div>
       <div class="gnw-list">
         ${renderAllList()}
