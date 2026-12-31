@@ -1413,6 +1413,64 @@
       if (element.dataset.mouth !== mouth) element.dataset.mouth = mouth;
     }, BROADCAST_TALKER_TICK_MS);
   }
+  // A small, separate one-line typewriter timed from the already-playing audio.
+  // No new TTS, audio, or article requests; no change to the big keyword caption.
+  const typing={audio:null,timer:null};
+  function typewriterChunks(text){
+    const chars=Array.from(String(text||'').replace(/\s+/g,' ').trim());
+    const chunks=[];
+    for(let offset=0;offset<chars.length;){
+      let width=0,end=offset,lastSpace=-1;
+      while(end<chars.length){
+        const ch=chars[end],units=/[\x00-\x7F]/.test(ch)?0.58:1;
+        if(width+units>12)break;
+        width+=units;if(ch===' ')lastSpace=end+1;end++;
+      }
+      if(end<chars.length&&lastSpace>offset+4)end=lastSpace;
+      end=Math.max(offset+1,end);
+      const value=chars.slice(offset,end).join('').trim();
+      if(value)chunks.push({value,from:offset,to:end});
+      offset=end;
+    }
+    return {chunks,total:chars.length};
+  }
+  function endBroadcastTyping(audio){
+    if(audio&&typing.audio!==audio)return;
+    clearInterval(typing.timer);typing.timer=null;typing.audio=null;
+    const node=document.querySelector('[data-gnw-onair-typing]');
+    if(node){node.classList.remove('is-visible');node.textContent='';}
+  }
+  function startBroadcastTyping(audio,text){
+    if(!IS_BROADCAST_PAGE||!broadcastTalkerOn())return;
+    endBroadcastTyping();
+    const {chunks,total}=typewriterChunks(text);
+    if(!chunks.length)return;
+    let node=document.querySelector('[data-gnw-onair-typing]');
+    if(!node){
+      node=document.createElement('div');node.className='gnw-onair-typing';
+      node.setAttribute('data-gnw-onair-typing','');node.setAttribute('aria-hidden','true');document.body.append(node);
+    }
+    typing.audio=audio;
+    let shown='';
+    const tick=()=>{
+      if(typing.audio!==audio||audio.ended)return;
+      const time=Math.max(0,Number(audio.currentTime)||0);
+      const duration=Number(audio.duration);
+      // Whole-clip proportional timing: the original display text may differ
+      // slightly from normalized TTS numbers; no word-level timestamps exist.
+      const secondsPerChar=Number.isFinite(duration)&&duration>0?duration/total:0.17;
+      const position=Math.min(total-1,time/secondsPerChar);
+      const part=chunks.find(row=>position<row.to)||chunks[chunks.length-1];
+      const chars=Array.from(part.value);
+      const elapsed=Math.max(0,time-part.from*secondsPerChar);
+      const perChar=Math.max(0.018,Math.min(0.055,secondsPerChar*0.5));
+      const count=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?chars.length:Math.min(chars.length,Math.floor(elapsed/perChar)+1);
+      const value=chars.slice(0,count).join('');
+      if(shown!==value){node.textContent=value;shown=value;}
+      node.classList.add('is-visible');
+    };
+    tick();typing.timer=setInterval(tick,35);
+  }
   // The Shorts widget has its own one-shot audio and mouth state. It never
   // enters the regular broadcast queue or creates the bottom caption.
   let editorialShortSession = null;
@@ -1725,7 +1783,10 @@
       showBroadcastTaxonomy(item);
       showBroadcastHeadline(item);
       Promise.resolve(audio.play()).then(() => {
-        if (broadcast.session === session && broadcast.running) notifyDeskAudio('speaking');
+        if (broadcast.session === session && broadcast.running && broadcast.audio===audio) {
+          startBroadcastTyping(audio,spokenText);
+          notifyDeskAudio('speaking');
+        }
       }).catch(fail);
     });
     try {
@@ -1739,6 +1800,7 @@
       hideBroadcastCaption();
       hideBroadcastBreakingCharacter();
       hideBroadcastCharacter();
+      endBroadcastTyping(audio);
       endBroadcastTalker();
       if (broadcast.finishAudio === finish) broadcast.finishAudio = null;
       if (broadcast.audio === audio) broadcast.audio = null;
@@ -1905,6 +1967,7 @@
   }
   function stopBroadcast() {
     if (!broadcast.running) return;
+    endBroadcastTyping();
     hideBroadcastTaxonomy();
     ++broadcast.session;
     broadcast.running = false;

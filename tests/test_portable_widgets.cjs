@@ -2694,7 +2694,7 @@ test('US article cards recover the existing verified heatmap cache without mount
  dom.window.close();
 });
 
-test('strong sector stock news is exact-match, 24-hour, and never adds a quote request', () => {
+test('strong sector keeps constituent names and rates but never duplicates constituent news', () => {
   const dom=new JSDOM('<div class="card"><div data-gswr-content></div></div>',{url:'https://example.test/broadcast',runScripts:'outside-only',pretendToBeVisual:true});
   const w=dom.window,d=w.document;w.localStorage.setItem('gaemiGTP_rising_sector_market_v1','kr');w.HTMLElement.prototype.getClientRects=()=>[{}];
   const now=Date.now(),rows=[{published_at:new Date(now-2000).toISOString(),tickers:['005930'],keyword:'반도체 공급 계약'},{published_at:new Date(now-1000).toISOString(),stock_name:'SK하이닉스',keyword:'HBM 양산 확대'},{published_at:new Date(now-86400001).toISOString(),tickers:['000270'],keyword:'오래된 뉴스'}];
@@ -2704,8 +2704,9 @@ test('strong sector stock news is exact-match, 24-hour, and never adds a quote r
   w.GaemiGTPIndustryWidget={peekRank:()=>data,rankPolling:()=>true};w.fetch=()=>{throw Error('existing rank snapshot must be reused')};
   w.eval(readFileSync('frontend/widgets/industry/rising-sector-widget.js','utf8'));
   w.GaemiGTPRisingSectorWidget.mount(d.querySelector('.card'));
-  assert.deepEqual(Array.from(d.querySelectorAll('.gswr-stock-issue')).map(n=>n.textContent),['반도체 공급 계약','HBM 양산 확대','']);
-  assert.equal(d.querySelectorAll('.gswr-stock-issue.is-empty').length,1);
+  assert.equal(d.querySelectorAll('.gswr-stock-issue').length,0);
+  assert.equal(d.querySelectorAll('.gswr-stock').length,3);
+  assert.equal(d.querySelectorAll('.gswr-rate').length,4);
   w.GaemiGTPRisingSectorWidget.mount(null);dom.window.close();
 });
 
@@ -2739,10 +2740,12 @@ test('US rising sector accepts only its own dated upward sector analysis, never 
   assert.equal(widget.renderSnapshot(card,data,'us',0,articles),true);
   const block=card.querySelector('.gswr-sector-news');
   assert.equal(block.previousElementSibling.className,'gswr-sector-line');assert.equal(block.nextElementSibling.className,'gswr-stocks');
-  assert.deepEqual([...block.querySelectorAll('.gswr-sector-news-text')].map(x=>x.textContent),['유가 상승과 공급 우려','정제 수요 확대 기대']);
-  assert.equal(block.querySelectorAll('.gswr-sector-news-check').length,2);
-  assert.deepEqual([...card.querySelector('.gswr-stock').querySelectorAll('.gswr-stock-issue')].map(x=>x.textContent),['발레로 실제 뉴스','발레로 두 번째 뉴스']);
-  assert.equal(card.querySelectorAll('.gswr-stock-issue:not([hidden])').length,2);
+  assert.deepEqual([...block.querySelectorAll('.gswr-sector-news-text')].map(x=>x.textContent),['유가 상승과 공급 우려']);
+  assert.equal(block.querySelectorAll('.gswr-sector-news-check').length,1);
+  assert.equal(card.querySelectorAll('.gswr-stock-issue').length,0);
+  const css=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8');
+  assert.match(css,/\.gswr-sector-line \{[^}]*margin-top:clamp\(10px,1\.5vh,18px\)/);
+  assert.match(css,/\.gswr-shared-roll \.gswr-sector-news:not\(\[hidden\]\) \+ \.gswr-stocks\{margin-top:clamp\(24px,3\.6vh,40px\)/);
   assert.equal(card.querySelector('.gswr-rank').parentElement,card.querySelector('.gswr-label').parentElement);
   assert.equal(widget.renderSnapshot(card,data,'us',1,articles),true);
   assert.equal(card.querySelector('.gswr-sector-news').hidden,true);assert.equal(card.querySelectorAll('.gswr-stock').length,3);
@@ -3415,7 +3418,7 @@ test('rising sector shares existing registered taxonomy, preserves rank/news, sk
   const rows=[...d.querySelectorAll('.gswr-stock')];assert.equal(rows.length,3);
   assert.equal(rows[0].querySelector('.gswr-stock-taxonomy-sector').textContent,stocks[0].own_sector);
   assert.equal(rows[0].querySelector('.gswr-stock-taxonomy-themes').textContent,stocks[0].own_themes.join(' · '));
-  assert.equal(rows[1].querySelector('.gswr-stock-taxonomy').nextElementSibling.classList.contains('gswr-stock-issue'),true);
+  assert.equal(rows[1].querySelector('.gswr-stock-taxonomy').nextElementSibling,null);assert.equal(d.querySelectorAll('.gswr-stock-issue').length,0);
   assert.equal(rows[2].querySelector('.gswr-stock-taxonomy'),null);dom.window.close();
   await get(market);
  }

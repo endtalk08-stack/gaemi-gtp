@@ -505,3 +505,7 @@ body:has(.gnw-onair-breaking-character.is-visible) .gnw-onair-headline:not([hidd
 @media (max-width:640px) {
   .gnw-onair-taxonomy { --gnw-side-heading-size:clamp(15px,4.2vw,26px); }
 }
+
+/* Live mascot waist: a compact stable single line, separate from the main caption. */
+.gnw-onair-typing{display:none;position:fixed;left:50%;bottom:calc(var(--gnw-onair-above-caption,11.2vw) + 10.9vh);transform:translateX(-50%);z-index:10002;pointer-events:none;box-sizing:border-box;width:clamp(180px,14vw,280px);max-width:90vw;height:32px;padding:6px 8px;overflow:hidden;white-space:nowrap;text-align:left;color:#e4e4e6;background:rgba(15,16,19,.84);font:600 clamp(14px,.95vw,18px)/20px var(--gtp-font-family,"Pretendard",sans-serif);border-radius:4px}
+body:has(.gnw-onair-talker.is-visible) .gnw-onair-typing.is-visible{display:block}
