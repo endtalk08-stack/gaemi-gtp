@@ -1416,23 +1416,16 @@
   // A small, separate one-line typewriter timed from the already-playing audio.
   // No new TTS, audio, or article requests; no change to the big keyword caption.
   const typing={audio:null,timer:null};
-  function typewriterChunks(text){
-    const chars=Array.from(String(text||'').replace(/\s+/g,' ').trim());
-    const chunks=[];
-    for(let offset=0;offset<chars.length;){
-      let width=0,end=offset,lastSpace=-1;
-      while(end<chars.length){
-        const ch=chars[end],units=/[\x00-\x7F]/.test(ch)?0.58:1;
-        if(width+units>12)break;
-        width+=units;if(ch===' ')lastSpace=end+1;end++;
-      }
-      if(end<chars.length&&lastSpace>offset+4)end=lastSpace;
-      end=Math.max(offset+1,end);
-      const value=chars.slice(offset,end).join('').trim();
-      if(value)chunks.push({value,from:offset,to:end});
-      offset=end;
+  // Keep a single continuous typing stream. When full, the oldest glyphs
+  // scroll out of the visible line; never clear a half-typed phrase.
+  function typewriterTail(chars,count){
+    let width=0,start=count;
+    while(start>0){
+      const ch=chars[start-1],units=/[\x00-\x7F]/.test(ch)?0.58:1;
+      if(width+units>14)break;
+      width+=units;start--;
     }
-    return {chunks,total:chars.length};
+    return chars.slice(start,count).join('').trimStart();
   }
   function endBroadcastTyping(audio){
     if(audio&&typing.audio!==audio)return;
@@ -1443,8 +1436,8 @@
   function startBroadcastTyping(audio,text){
     if(!IS_BROADCAST_PAGE||!broadcastTalkerOn())return;
     endBroadcastTyping();
-    const {chunks,total}=typewriterChunks(text);
-    if(!chunks.length)return;
+    const chars=Array.from(String(text||'').replace(/\s+/g,' ').trim()),total=chars.length;
+    if(!total)return;
     let node=document.querySelector('[data-gnw-onair-typing]');
     if(!node){
       node=document.createElement('div');node.className='gnw-onair-typing';
@@ -1459,13 +1452,8 @@
       // Whole-clip proportional timing: the original display text may differ
       // slightly from normalized TTS numbers; no word-level timestamps exist.
       const secondsPerChar=Number.isFinite(duration)&&duration>0?duration/total:0.17;
-      const position=Math.min(total-1,time/secondsPerChar);
-      const part=chunks.find(row=>position<row.to)||chunks[chunks.length-1];
-      const chars=Array.from(part.value);
-      const elapsed=Math.max(0,time-part.from*secondsPerChar);
-      const perChar=Math.max(0.018,Math.min(0.055,secondsPerChar*0.5));
-      const count=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?chars.length:Math.min(chars.length,Math.floor(elapsed/perChar)+1);
-      const value=chars.slice(0,count).join('');
+      const count=Math.min(total,Math.max(1,Math.floor(time/secondsPerChar)+1));
+      const value=typewriterTail(chars,count);
       if(shown!==value){node.textContent=value;shown=value;}
       node.classList.add('is-visible');
     };
