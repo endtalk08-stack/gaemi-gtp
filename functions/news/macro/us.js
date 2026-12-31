@@ -388,6 +388,34 @@ async function enabledReutersItems(env) {
       Date.parse(row.published_at) <= now + 300000 && Date.parse(row.published_at) >= now - 86400000);
   } catch (_) { return []; }
 }
+// Disabled until private source/summary review and downstream rights are confirmed.
+async function enabledHankyungItems(env) {
+  if (env.HANKYUNG_PUBLICATION_ENABLED !== 'true') return [];
+  try {
+    const object = await env.DATA_R2.get('news/stocks/kr/HANKYUNGOWN.json');
+    if (!object) return [];
+    const data = await object.json();
+    if (data?.ok !== true || data.publication_enabled !== true || data.provider !== 'Hankyung' || !Array.isArray(data.items)) return [];
+    const groups = {
+      경제:['경제정책','세금','금융제도','주식상식','경제상식'],
+      시장:['지수','금리','지표','정책','국제','원자재','가상자산'],
+      업종:['업종'], 테마:['테마'],
+      종목:['실적','투자의견','계약','제품','재무','인수합병','경영','법률','수급','일정']
+    };
+    const now = Date.now();
+    return data.items.slice(0,200).filter(row => {
+      if (row?.provider !== 'Hankyung' || row.source !== OWN_SOURCE || row.review_approved !== true ||
+          !groups[row.main_category]?.includes(row.category) || row.article_format !== 'ai_body' ||
+          !text(row.body,6000) || !text(row.keyword,100) ||
+          !/^https:\/\/kr\.tradingview\.com\/news\/hankyung(?::|%3A)/i.test(rawUrl(row))) return false;
+      if (row.main_category === '종목' && !row.tickers?.length) return false;
+      const ts = Date.parse(row.source_published_at);
+      const maxAge = row.main_category === '경제' ? 86400000 : 21600000;
+      return ts >= now-maxAge && ts <= now+300000 && Date.parse(row.published_at) >= now-86400000 && Date.parse(row.published_at) <= now+300000;
+    });
+  } catch (_) { return []; }
+}
+const rawUrl = row => String(row?.url || '');
 async function enabledEarningsCallItems(env) {
   try {
     const object = await env.DATA_R2.get('news/stocks/us/EARNINGSCALLS.json');
@@ -432,7 +460,7 @@ export async function macroFeed({ env }, original = false, withKrPopular = false
     }
   } catch (_) {}
   const seen = new Set(existing.map(row => row.id));
-  const extra = [...await enabledAlpacaItems(env), ...await enabledReutersItems(env), ...await enabledEarningsCallItems(env)].map(raw => {
+  const extra = [...await enabledAlpacaItems(env), ...await enabledReutersItems(env), ...await enabledEarningsCallItems(env), ...await enabledHankyungItems(env)].map(raw => {
     const item = cleanItem(raw, names, true);
     // Only the new feed may use the existing widget's company-movement category.
     if (!item) return null;
@@ -446,6 +474,7 @@ export async function macroFeed({ env }, original = false, withKrPopular = false
       ...(raw.provider === 'Reuters' ? { provider: 'Reuters', main_category: raw.main_category,
         source_published_at: raw.source_published_at, markets: list(raw.markets,10,30),
         tickers: raw.main_category === '시장' ? [] : list(raw.tickers,20,12), url: /^https:\/\/kr\.tradingview\.com\/news\//.test(raw.url || '') ? raw.url : '' } : {}),
+      ...(raw.provider === 'Hankyung' ? { provider:'Hankyung', main_category:raw.main_category, market:'kr', source_published_at:raw.source_published_at, markets:list(raw.markets,10,30), tickers:list(raw.tickers,20,12), stock_name:text(raw.stock_name,80), issues:[text(raw.keyword,60)], url:rawUrl(raw) } : {}),
       ...(raw.provider === 'Quartr' ? {provider:'Quartr', main_category:'종목',source_published_at:raw.source_published_at,
         issues:[text(raw.keyword,60)],url:/^https:\/\/www\.tradingview\.com\/news\//.test(raw.url || '')?raw.url:''} : {}) };
   }).filter(row => row && !seen.has(row.id) && seen.add(row.id));
