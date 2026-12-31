@@ -7,7 +7,7 @@
   "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css",
   "/theme/theme.css?v=20261215-quote-text-size-v1",
   "/css/app.css?v=20261216-chat-play-v1",
-  "/shell/center-chat/widget-dock/widget-dock.css?v=20261220-center-drag-v1-before-today-layout-market-columns-nasdaq-two-rows-shell-lines-dark-surfaces-narrow-column-broadcast-latest-market-keyword-rising-sector-v9-side-spacing-nasdaq-news-v5-five-lines-own-stock-taxonomy-v1",
+  "/shell/center-chat/widget-dock/widget-dock.css?v=20261220-center-drag-v1-before-today-layout-market-columns-nasdaq-two-rows-shell-lines-dark-surfaces-narrow-column-broadcast-latest-market-keyword-rising-sector-v9-side-spacing-nasdaq-news-v6-bottom-stack-own-stock-taxonomy-v1",
   "/widgets/trading-value/trading-value.css?v=20261220-shared-rank-card-v1-right-uses-turnover-height-market-keyword-16px-trading-age-broadcast-only-v3",
   "/widgets/kr-popular/kr-popular.css?v=18-side-spacing-us-company-news-v8",
   "/shell/left-market-sidebar/market-sidebar.css?v=20261217-industry-navy-down-v1",
