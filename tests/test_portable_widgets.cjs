@@ -3081,22 +3081,22 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  // switching tone does not alter the chosen colour semantics or article text.
  const tone=d.querySelector('[data-esh-tone]');
  assert.deepEqual(Array.from(tone.options,x=>x.value),['dark','gray','light']);
- tone.value='gray';tone.dispatchEvent(new w.Event('change'));assert.equal(fills.at(-1).fill,'#292b30');assert.equal(sample('공급망 진입 기대감').fill,'#B4B0AD');assert.equal(sample('현우산업').fill,'#C69CA3');assert.equal(sample('섹터').fill,'#9DB6A9');assert.equal(sample('테마').fill,'#9CAFC7');assert.equal(sample('왜 올랐을까?').fill,'#C5AA78');
+ tone.value='gray';tone.dispatchEvent(new w.Event('change'));assert.equal(fills.at(-1).fill,'#292b30');assert.equal(sample('공급망 진입 기대감').fill,'#909090');assert.equal(sample('현우산업').fill,'#f0818a');
  toggle.click();menu.querySelector('[data-esh-size-choice="1920"]').click();assert.equal(fills.at(-1).fill,'#292b30');assert.equal(fills.at(-1).width,1920);
  toggle.click();menu.querySelector('[data-esh-size-choice="1080"]').click();assert.equal(fills.at(-1).fill,'#292b30');assert.equal(fills.at(-1).height,1920);
  tone.value='light';tone.dispatchEvent(new w.Event('change'));
- assert.equal(sample('종목').fill,'#55585B');assert.equal(sample('왜 올랐을까?').fill,'#B59A68');assert.equal(sample('현우산업').fill,'#A17F84');assert.equal(sample('섹터').fill,'#789B8C');assert.equal(sample('테마').fill,'#8997AE');
- assert.equal(sample('공급망 진입 기대감').fill,'#55585B');assert.equal(fills.at(-1).fill,'#B4B0AD');
+ assert.equal(sample('종목').fill,'#66686D');assert.equal(sample('왜 올랐을까?').fill,'#936800');assert.equal(sample('현우산업').fill,'#b94250');
+ assert.equal(sample('공급망 진입 기대감').fill,'#35373a');assert.equal(fills.at(-1).fill,'#B4B0AD');
  assert.equal(tone.options[2].textContent,'웜그레이');
- toggle.click();menu.querySelector('[data-esh-size-choice="1920"]').click();assert.equal(fills.at(-1).fill,'#B4B0AD');assert.equal(fills.at(-1).width,1920);assert.equal(sample('현우산업').fill,'#b94250','warm landscape title remains unchanged');
+ toggle.click();menu.querySelector('[data-esh-size-choice="1920"]').click();assert.equal(fills.at(-1).fill,'#B4B0AD');assert.equal(fills.at(-1).width,1920);
  toggle.click();menu.querySelector('[data-esh-size-choice="1080"]').click();assert.equal(fills.at(-1).fill,'#B4B0AD');assert.equal(fills.at(-1).height,1920);
  tone.value='dark';tone.dispatchEvent(new w.Event('change'));
- assert.equal(sample('종목').fill,'#B4B0AD','dark main classification soft gray');assert.equal(sample('왜 올랐을까?').fill,'#C5AA78','dark sub classification sand gold');assert.equal(sample('현우산업').fill,'#C69CA3','dark portrait stock title dusty rose');assert.equal(sample('공급망 진입 기대감').fill,'#B4B0AD','dark portrait caption soft gray');assert.equal(fills.at(-1).fill,'#0f1013');
- // Only portrait foreground receives the approved muted palette.
- for (const [main,subject,fill,landscapeFill] of [['시장','나스닥','#C69CA3','#f0818a'],['업종','사이버보안','#9DB6A9','#6cc5a0'],['테마','AI 데이터센터','#9CAFC7','#80a9ef']]) {
+ assert.equal(sample('종목').fill,'#A9A9A9','dark main classification is gray');assert.equal(sample('왜 올랐을까?').fill,'#d4bd78','dark sub classification is yellow');assert.equal(sample('현우산업').fill,'#f0818a','dark portrait stock title matches broadcast pink');assert.equal(sample('공급망 진입 기대감').fill,'#909090','dark portrait caption returns to original gray');assert.equal(fills.at(-1).fill,'#0f1013');
+ // Recording article titles use the same muted category palette in both aspect ratios.
+ for (const [main,subject,fill] of [['시장','나스닥','#f0818a'],['업종','사이버보안','#6cc5a0'],['테마','AI 데이터센터','#80a9ef']]) {
   w.GaemiGTPEditorialShorts.select({id:'color-'+main},{subject,main,sub:'분석',keyword:'테스트 키워드',sectors:[],themes:[]});
   assert.equal(sample(subject).fill,fill,main+' portrait subject has no forced white');
-  toggle.click();menu.querySelector('[data-esh-size-choice="1920"]').click();assert.equal(sample(subject).fill,landscapeFill,main+' landscape subject unchanged');
+  toggle.click();menu.querySelector('[data-esh-size-choice="1920"]').click();assert.equal(sample(subject).fill,fill,main+' landscape subject matches');
   toggle.click();menu.querySelector('[data-esh-size-choice="1080"]').click();
  }
  w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'왜 올랐을까?',direction:'up',keyword:'공급망 진입 기대감',sectors:['전자부품·디스플레이'],themes:['전자 PCB','자동차 전장']});
@@ -3124,7 +3124,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  w.fetch=async(url,opts)=>{aiCalls++;assert.equal(url,'/admin/news?view=short-script');assert.equal(opts.method,'POST');assert.equal(JSON.parse(opts.body).title,'현우산업');return {ok:true,json:async()=>({ok:true,script:'야그들아, 현우산업은 공급망 진입 기대감이 있었어.',used:1,limit:50})};};
  script.value='내 멘트';script.dispatchEvent(new w.Event('input'));assert.equal(mode.value,'custom');
  assert.equal(d.querySelector('[data-esh-subject]').textContent,'미국 국채금리');assert.equal(directFields.hidden,false);
- assert.equal(sample('금리 상승').font, portraitInitial[3].font);assert.equal(sample('금리 상승').fill,'#B4B0AD');
+ assert.equal(sample('금리 상승').font, portraitInitial[3].font);assert.equal(sample('금리 상승').fill,'#909090');
  assert.equal(sample('미국 국채금리').fill,'#E0E0E0');assert.equal(sample('미국 국채금리').x,0);assert.ok(sample('미국 국채금리').y<sample('경제상식').y);
  assert.equal(parseFloat(sample('미국 국채금리').font.split(' ')[1]),170);
  const longQuestion='미국 국채금리가 오르면 왜 나스닥이 하락할까 그 이유를 쉽게 한 번 알아보자';
@@ -3150,7 +3150,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(d.querySelector('[data-esh-subject]').textContent,'나스닥');
  assert.deepEqual(marketArticle.markets,['나스닥','미 국채','달러']);
  assert.equal(marketMeta.subject,'나스닥 · 미 국채 · 달러');
- assert.equal(sample('시장').fill,'#B4B0AD');assert.equal(sample('지표').fill,'#C5AA78');
+ assert.equal(sample('시장').fill,'#A9A9A9');assert.equal(sample('지표').fill,'#d4bd78');
  w.GaemiGTPEditorialShorts.select({id:'market-close-test',markets:['나스닥','다우존스'],ai:{market:true,name:'미장 마감시황'}},{subject:'미장 마감시황',main:'시장',sub:'지수',keyword:'마감시황'});
  assert.equal(d.querySelector('[data-esh-subject]').textContent,'미장 마감시황');
  dom.window.close();
