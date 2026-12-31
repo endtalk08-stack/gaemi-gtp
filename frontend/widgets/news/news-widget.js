@@ -32,10 +32,7 @@
   };
   const subOf = item => {
     if (item && item.source === 'FinancialJuice') return wireSubOf(item);
-    // Economic calendar alerts are market indicators, not company schedules.
-    // Preserve their stored 일정 category for the existing prayer/TTS presentation.
-    if (item.source === '개미지티피' && item.category === '일정' && !(item.tickers || []).length &&
-        (item.article_format === 'indicator_schedule_pair' || String(item.indicator_intro || '').trim() || (item.markets || []).length)) return '지표';
+    // All upcoming schedules share 일정; the actual release keeps its stored 지표/금리 category.
     if (item.category === '시장' &&
         (item.article_format === 'bitcoin_two_sentence_summary' || item.ai?.asset === 'btc')) return '가상자산';
     const category = LEGACY[item.category] || item.category;
