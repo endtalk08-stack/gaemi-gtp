@@ -2625,6 +2625,8 @@ test('broadcast US right cards keep individual news, exact taxonomy, newest orde
  assert.match(css,/\.kr-popular--typography \.kr-popular__group-end,\.kr-popular--typography \.kr-popular__group-news-label\{color:var\(--gtp-faint\);font-size:clamp\(16px,5cqi,26px\)/);
  assert.match(css,/kr-popular--us-news #krPopularRows > \.kr-popular__hero \.kr-popular__left-group\{justify-content:center\}/);
  assert.match(css,/kr-popular--us-news #krPopularRows > \.kr-popular__hero \.kr-popular__issue\{text-align:center\}/);
+ assert.match(css,/kr-popular--us-news #krPopularRows > \.market-stock-row\{--rank-rate-units:4\.2;\}/);
+ assert.doesNotMatch(css,/kr-popular--us-news #krPopularRows > \.market-stock-row\{--rank-reserve:/);
  assert.ok(roll);roll();assert.equal(cards()[0].dataset.popularStock,'story3');assert.deepEqual(cards().map(x=>x.querySelector('.market-stock-rank').textContent),['5','6','7','8']);assert.equal(calls,0);
  d.querySelector('[data-kr-popular-toggle]').click();assert.equal(d.querySelector('[data-kr-popular-group-head]').hidden,true);
  dom.window.close();
