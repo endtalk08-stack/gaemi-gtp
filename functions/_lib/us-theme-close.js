@@ -46,7 +46,8 @@ function validate(raw,now) {
   for(const m of memberRows)if(!articles.some(a=>a.url===m.url))articles.push({title:m.name+' 마감 등락률',url:m.url});
   return {id:'macro:us-theme-close-'+day,source:'개미지티피',provider:'GoLong',category:'테마',article_format:'us_theme_close',
     title:body,body,summary:body,body_only:true,issues:[keyword],keyword,headline_keyword:keyword,
-    related_themes:[name],tickers:[],markets:[],url:source,source_articles:articles,published_at:new Date(at).toISOString()};
+    related_themes:[name],tickers:[],markets:[],url:source,source_articles:articles,published_at:new Date(at).toISOString(),
+    ...(reason&&pct!==0?{theme_movement:pct>0?'up':'down'}:{})};
 }
 export async function readUsThemeClose(env,now=Date.now()) {
   try{
