@@ -161,7 +161,8 @@
 
 /* US news-only cards keep the existing typography, tags and check line. */
 .gtv.kr-popular--us-news .kr-popular__group-rank-line{display:none!important}
-.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .market-stock-row{--rank-reserve:calc(8px + clamp(11px,3cqi,15px)*.6*var(--popular-rank-digits,1));--rank-rate-units:0;}
+/* Keep the original popularity-name type calculation even though rates are not displayed. */
+.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .market-stock-row{--rank-rate-units:4.2;}
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__headline,
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__hero .kr-popular__headline{grid-template-columns:minmax(0,1fr);justify-content:stretch}
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__taxonomy{padding-inline-start:0}
