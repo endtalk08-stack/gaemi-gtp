@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"ops/systemd/gaemigtp-us-sector-why-up.service","target":"ops/systemd/gaemigtp-us-sector-why-up.service"}
+{"operation":"deploy","path":"ops/systemd/gaemigtp-us-sector-why-up.timer","target":"ops/systemd/gaemigtp-us-sector-why-up.timer"}
