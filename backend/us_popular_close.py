@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 from backend.kr_popular_full10_test import KST, MODEL, PROMPT, FEATURE_TITLE_PROMPT, clean, stamp, sources, storage_environment, private_upload, feature_article_lines, feature_article_title
 from backend.us_news_shared import news_item, merge_news, read_r2_json, upload_json, us_trading_day
 from backend.us_popular_surge import profiles, session_day
-from backend.broadcast_us_popular import OBJECT_KEY as RANK_KEY
+from backend.broadcast_us_popular import OBJECT_KEY as RANK_KEY, ANALYSIS_SLOTS, analysis_slot, slot_identity, snapshot_matches_slot
 
 NY=ZoneInfo("America/New_York")
 PUBLIC_KEY="news/stocks/us/POPULAROWN.json"
@@ -29,7 +29,9 @@ SYMBOL=re.compile(r"[A-Z][A-Z0-9.\-]{0,14}")
 MARKET_SOURCE={"SOXL":"sox","SOXS":"sox","SOXX":"sox","QQQ":"nasdaq","TQQQ":"nasdaq","SQQQ":"nasdaq","SPY":"sp500","SPXL":"sp500","DIA":"dow","GLD":"gold","IBIT":"btc","TLT":"us10y"}
 # Other ETFs have their own news and actual constituent news, not a generic Nasdaq fallback.
 ETF_PROMPT="""\nETF라면 실제 추종 지수·기초자산과 일일 레버리지/인버스 방향, 기사에 나타난 시장·업종 및 주요 구성종목 이슈를 함께 설명해. 시장·업종 기사가 실제 추종 지수와 동일하다고 단정하지 마. 기사 시각과 관측 시각의 등락률은 구분하고 기사에 없는 구성종목 움직임이나 기여도를 만들지 마. 신용등급 등 수치는 원문 그대로 적고 확인할 수 없으면 수치 대신 사건을 설명해. 구성종목이 실제 펀드 편입인지 추종 지수의 구성인지 구분해. 기사로 설명한 주요 구성종목 티커는 related_tickers에 적어. 본문은 시장과 ETF의 관계가 이해되도록 필요한 분량으로 구체적으로 쓰고 키워드는 핵심 원인과 관측된 ETF 방향을 한 문구로 써. 소개글은 별도이므로 반복하지 마."""
-def select_rank(data,now):
+def select_rank(data,now,slot=None):
+    if slot is not None and not snapshot_matches_slot(data,(now.astimezone(NY).date().isoformat(),slot)):
+        raise ValueError("ranking_wrong_analysis_slot")
     at=stamp(data.get("rank_as_of"))
     rows=data.get("items",[])
     if not at or data.get("ok") is not True or data.get("market")!="us" or data.get("window")!="1m" or session_day(at)!=session_day(now) or not -30<=(now-at).total_seconds()<=180:
@@ -109,18 +111,27 @@ def save_private_report(report,key,write=private_upload):
                     mini.pop(field,None)
     write(manifest,key)
 
-def run(now, slot="close"):
+def attempted_before(day,slot,read=None):
+    read=read or optional
+    attempted=set()
+    # Preserve once-per-symbol/day across all newly scheduled slots and legacy mid.
+    for previous in (*ANALYSIS_SLOTS[:ANALYSIS_SLOTS.index(slot)],"mid"):
+        prior=read("private/broadcast-popular/us-popular-"+previous+"-"+day+".json")
+        attempted.update(r["ticker"] for r in (prior or {}).get("rows",[]) if isinstance(r,dict) and r.get("ticker") and r.get("called_at"))
+    return attempted
+
+def run(now, slot="close", rank_data=None):
     from backend.services.news_feed import fetch_stock_news
     from backend.services.news_detail import read_selected_article_details
     from backend.analysis.news.catalog import canonical_us_news_name
     from backend.us_market_ai import read_stored_market_news
     day=now.astimezone(NY).date().isoformat()
-    if slot not in {"mid","close"}:raise ValueError("invalid_slot")
+    if slot not in ANALYSIS_SLOTS:raise ValueError("invalid_slot")
     key="private/broadcast-popular/us-popular-"+slot+"-"+day+".json"
     if optional(key) is not None:return
-    prior=optional("private/broadcast-popular/us-popular-mid-"+day+".json") if slot=="close" else None
-    attempted={r["ticker"] for r in (prior or {}).get("rows",[]) if isinstance(r,dict) and r.get("ticker") and r.get("called_at")}
-    observed,rows=select_rank(read_r2_json(RANK_KEY),now)
+    # Pin this slot's one rank snapshot; no separate Kiwoom request here.
+    observed,rows=select_rank(rank_data if rank_data is not None else read_r2_json(RANK_KEY),now,slot)
+    attempted=attempted_before(day,slot)
     etfs={x["ticker"]:x for x in json.loads(ETF_FILE.read_text())["items"]}
     known=profiles(read_r2_json,session_day(observed))
     by_symbol={x["symbol"]:x for x in rows}
@@ -222,31 +233,28 @@ def run(now, slot="close"):
             if row.get("called_at"):last=time.monotonic()
     report["completed"]=True;save()
     print("US_POPULAR_CLOSE_RESULT="+json.dumps({"session":day,"calls":report["calls"],"tokens":report["total_tokens"],"published":sum(bool(x.get("published")) for x in report["rows"]),"stopped":report.get("stopped")}),flush=True)
-def analysis_slot(now):
-    ny=now.astimezone(NY)
-    if us_trading_day(now) is None:return None
-    kst=now.astimezone(KST)
-    if kst.hour==1 and 0<=kst.minute<=10:return "mid"
-    # NYSE confirms Dec 24, 2026 is an early close at 13:00 ET.
-    # https://www.nyse.com/trade/hours-calendars
-    close_hour=13 if ny.date().isoformat() in {"2026-12-24","2027-11-26","2028-11-24"} else 16
-    if ny.hour==close_hour and 2<=ny.minute<=10:return "close"
-    return None
-
 def start_window(now):
     return analysis_slot(now) is not None
+
 def main():
     storage_environment()
     print("US_POPULAR_CLOSE_READY",flush=True)
     last=None
     while True:
         now=dt.datetime.now(KST)
-        slot=analysis_slot(now)
-        identity=(now.astimezone(NY).date(),slot)
-        if slot and last!=identity:
+        identity=slot_identity(now)
+        if identity and last!=identity:
             try:
-                run(now,slot)
-                last=identity
+                # The collector owns the one Kiwoom query. Wait for its same-slot
+                # snapshot instead of consuming a previous slot's rank.
+                rank_data=read_r2_json(RANK_KEY)
+                select_rank(rank_data,now,identity[1])
+            except Exception:
+                time.sleep(30)
+                continue
+            last=identity
+            try:
+                run(now,identity[1],rank_data)
             except Exception as exc:
                 print("US_POPULAR_CLOSE_ERROR="+type(exc).__name__,flush=True)
         time.sleep(30)

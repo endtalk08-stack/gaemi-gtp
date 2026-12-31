@@ -1,4 +1,4 @@
-"""US one-minute viewing popularity. Independent owner-only data, no AI or orders.
+"""US scheduled two-hour viewing popularity snapshots. Independent owner-only data, no AI or orders.
 
 Kiwoom usa01980 B281 returns ranked stock/ETF identities, price and signed rate
 in one response. Preserve the vendor's explicit ranking; never substitute turnover.
@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import json
 import math
+import urllib.error
 import os
 import re
 import time
@@ -31,6 +32,32 @@ def market_open(now):
     if local.hour < 8:
         return (local.date() - dt.timedelta(days=1)).weekday() < 5
     return False
+
+# The raw rank endpoint still returns a one-minute popularity window, but
+# the caller requests exactly one snapshot per scheduled analysis slot.
+ANALYSIS_SLOTS = ("10", "12", "14", "close")
+EARLY_CLOSE_DAYS = {"2026-12-24", "2027-11-26", "2028-11-24"}
+
+def analysis_slot(now):
+    from backend.us_news_shared import us_trading_day
+    if us_trading_day(now) is None:
+        return None
+    ny = now.astimezone(NY)
+    close_hour = 13 if ny.date().isoformat() in EARLY_CLOSE_DAYS else 16
+    if ny.hour == close_hour and 2 <= ny.minute <= 10:
+        return "close"
+    if ny.hour in (10, 12, 14) and ny.hour < close_hour and 0 <= ny.minute <= 10:
+        return str(ny.hour)
+    return None
+
+def slot_identity(now):
+    slot = analysis_slot(now)
+    return (now.astimezone(NY).date().isoformat(), slot) if slot else None
+
+def snapshot_matches_slot(data, identity):
+    return (identity is not None and isinstance(data, dict) and data.get("ok") is True
+            and data.get("session_date") == identity[0] and data.get("analysis_slot") == identity[1]
+            and data.get("market") == "us" and data.get("window") == "1m")
 
 def source_timestamp(data, now):
     date = re.sub(r"[-/]", "", str(data.get("base_date", "")).strip())
@@ -200,44 +227,45 @@ def upload_snapshot(data, *, uploader=None, put=None):
 
 def main():
     from backend.providers.kiwoom_us_quotes import issue_access_token
-    token, token_until, last, last_error = None, 0, None, None
-    auth_retry_after = 0
+    from backend.us_news_shared import read_r2_json
+    token, token_until, last_slot = None, 0, None
     while True:
-        started = time.monotonic()
         now = dt.datetime.now(KST)
-        if not market_open(now):
-            token = None
-            time.sleep(30)
-            continue
-        raw = {}
-        try:
-            if not token or started >= token_until:
-                token = issue_access_token()
-                token_until = started + 8 * 3600
-            raw = fetch_rank(token)
-            data = snapshot(raw, dt.datetime.now(KST))
-            # Never publish on a tick finishing outside the approved window.
-            if market_open(dt.datetime.now(KST)) and data["rank_as_of"] != last:
-                upload_snapshot(data)
-                last = data["rank_as_of"]
-                print("US_POPULAR_READY=" + json.dumps({"rank_as_of": last, "rows": 20,
-                    "valid_prices": sum(x["price"] is not None for x in data["items"]),
-                    "valid_rates": sum(x["change_pct"] is not None for x in data["items"])}), flush=True)
-            last_error = None
-        except Exception as exc:
-            msg = str(exc)
-            if not re.fullmatch(r"us_popular_(?:http|rejected)_[0-9a-z-]+|missing_rank_time|stale_rank_time|rank_unavailable|incomplete_us_top20|invalid_rank_identity|r2_http_\d{3}", msg):
-                msg = type(exc).__name__
-            if should_recover_auth(msg, started, auth_retry_after):
-                token = None
-                auth_retry_after = started + AUTH_RECOVERY_COOLDOWN_SECONDS
-                print("US_POPULAR_AUTH_RECOVERY=scheduled_next_tick", flush=True)
-            if msg != last_error:
-                fields = {k: str(raw.get(k,""))[:20] for k in ("base_date","base_time")
-                          if re.fullmatch(r"[\d:/-]{1,20}", str(raw.get(k,"")))}
-                print("US_POPULAR_ERROR=" + json.dumps({"reason":msg,"rows":len(raw.get("result_list",[])) if isinstance(raw.get("result_list"),list) else 0,**fields}), flush=True)
-                last_error = msg
-        time.sleep(max(1, 60 - (time.monotonic()-started)))
+        identity = slot_identity(now)
+        if identity and identity != last_slot:
+            # Set before the request. A failed capture is not retried every minute.
+            last_slot = identity
+            try:
+                try:
+                    prior = read_r2_json(OBJECT_KEY)
+                except urllib.error.HTTPError as exc:
+                    if exc.code != 404:
+                        raise
+                    prior = None
+                if not snapshot_matches_slot(prior, identity):
+                    started = time.monotonic()
+                    if not token or started >= token_until:
+                        token = issue_access_token()
+                        token_until = started + 8 * 3600
+                    raw = fetch_rank(token)
+                    observed_now = dt.datetime.now(KST)
+                    data = snapshot(raw, observed_now)
+                    if slot_identity(observed_now) != identity:
+                        raise ValueError("rank_finished_outside_slot")
+                    data.update(session_date=identity[0], analysis_slot=identity[1])
+                    upload_snapshot(data)
+                    print("US_POPULAR_READY=" + json.dumps({"rank_as_of": data["rank_as_of"], "slot": identity[1], "rows": 20,
+                        "valid_prices": sum(x["price"] is not None for x in data["items"]),
+                        "valid_rates": sum(x["change_pct"] is not None for x in data["items"])}), flush=True)
+            except Exception as exc:
+                msg = str(exc)
+                if not re.fullmatch(r"us_popular_(?:http|rejected)_[0-9a-z-]+|missing_rank_time|stale_rank_time|rank_unavailable|incomplete_us_top20|invalid_rank_identity|r2_http_\\d{3}|rank_finished_outside_slot", msg):
+                    msg = type(exc).__name__
+                if should_recover_auth(msg, time.monotonic(), 0):
+                    token = None
+                print("US_POPULAR_ERROR=" + json.dumps({"slot": identity[1], "reason": msg}), flush=True)
+        # No provider or R2 polling outside the short analysis windows.
+        time.sleep(30)
 
 if __name__ == "__main__":
     main()
