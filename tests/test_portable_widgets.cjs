@@ -888,6 +888,16 @@ test('native Bitget and market widgets remain available without external Trading
   dock.remove('nasdaq-cfd-chart');assert.equal(dock.isActive('skhynix-chart'),true);
 });
 
+test('Nasdaq USDT percent alone uses the five-minute candle colors, preserving other widgets', () => {
+  const css = readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8');
+  const js = readFileSync('frontend/widgets/perpetual-quotes/perpetual-quotes.js','utf8');
+  assert.match(css,/\.gtp-perp-widget\[data-direction="up"\] \.gtp-perp-widget__change \{ color: #C5A65C; \}/);
+  assert.match(css,/\.gtp-perp-widget\[data-direction="down"\] \.gtp-perp-widget__change \{ color: #7F9CD6; \}/);
+  assert.match(css,/\[data-perp-symbol="NDX100USDT"\]\[data-direction="up"\] \.gtp-perp-widget__change \{ color: #26a69a; \}/);
+  assert.match(css,/\[data-perp-symbol="NDX100USDT"\]\[data-direction="down"\] \.gtp-perp-widget__change \{ color: #ef5350; \}/);
+  assert.match(js,/up: '#26a69a', down: '#ef5350'/);
+});
+
 test('large Nasdaq chart matches two market rows and their gap', () => {
   const css=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8');
   const frame=css.match(/\n\.central-widget-card--tv-nasdaq-cfd\s*\{([^}]*)\}/);
