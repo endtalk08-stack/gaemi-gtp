@@ -41,33 +41,13 @@
   }
   let card=null,market=readMarket(),cache={},index=0,loadTimer=0,rollTimer=0,pending=null,serial=0,lastAttempt={},resize=null;
   let krRetryAt=0,krRetries=0;
-  let unsubscribeNews=null,newsByTicker=new Map(),newsByName=new Map(),sectorSourceRows=[];
+  let unsubscribeNews=null,sectorSourceRows=[];
   const sectorNewsContext=new WeakMap();
   const stockTicker=value=>{
     const ticker=String(value||'').trim().replace(/^\$/,'').replace(/^(?:US|KR):/i,'').replace(/\.(?:O|N|K|KS|KQ)$/i,'').toUpperCase();
     return ticker==='GOOG'?'GOOGL':ticker;
   };
   const stockName=value=>String(value||'').normalize('NFKC').replace(/\s+/g,'').trim().toUpperCase();
-  function buildStockNewsIndex(rows){
-    const tickerIndex=new Map(),nameIndex=new Map();
-    const now=Date.now(),remember=(map,key,entry)=>{
-      if(!key)return;
-      const used=new Set();
-      map.set(key,[...(map.get(key)||[]),entry].sort((a,b)=>b.at-a.at).filter(e=>{
-        const k=e.text.replace(/[^0-9A-Za-z가-힣]/g,'').toLowerCase();if(!k||used.has(k))return false;used.add(k);return true;
-      }).slice(0,2));
-    };
-    for(const row of Array.isArray(rows)?rows:[]){
-      if(!row||['업종','섹터','시장','테마'].includes(row.main_category)||['ETF','업종','시장','테마'].includes(row.category))continue;
-      const at=Date.parse(row?.published_at)||Number(row?.sort_timestamp);
-      const keyword=[row?.keyword,row?.ai?.headline_keyword,...(Array.isArray(row?.issues)?row.issues:[])].find(v=>typeof v==='string'&&v.trim());
-      if(!keyword||!Number.isFinite(at)||at>now||now-at>=86400000)continue;
-      const entry={at,text:keyword.replace(/^#+/,'').trim()};if(!entry.text)continue;
-      for(const ticker of [...(Array.isArray(row.tickers)?row.tickers:[]),row.symbol])remember(tickerIndex,stockTicker(ticker),entry);
-      remember(nameIndex,stockName(row.stock_name),entry);
-    }
-    return {tickerIndex,nameIndex};
-  }
   // Show only published own sector upward-cause analysis, never a company
   // article that happens to mention a constituent or carry a sector tag.
   function selectSectorNews(context,rows,now=Date.now()){
@@ -98,7 +78,7 @@
       if(key)entries.push({at,key,text:keyword});
     }
     const seen=new Set();
-    return entries.sort((a,b)=>b.at-a.at).filter(entry=>!seen.has(entry.key)&&seen.add(entry.key)).slice(0,2);
+    return entries.sort((a,b)=>b.at-a.at).filter(entry=>!seen.has(entry.key)&&seen.add(entry.key)).slice(0,1);
   }
   function paintSectorNews(target=card,rows=sectorSourceRows){
     if(!target?.isConnected)return;
@@ -119,32 +99,18 @@
       block.hidden=!news.length;
     }
   }
-  function indexStockNews(rows){
-    const indexed=buildStockNewsIndex(rows);newsByTicker=indexed.tickerIndex;newsByName=indexed.nameIndex;
+  function indexSectorNews(rows){
     sectorSourceRows=Array.isArray(rows)?rows:[];
-    paintStockNews();paintSectorNews();
+    paintSectorNews();
   }
-  function paintStockNews(target=card,tickerIndex=newsByTicker,nameIndex=newsByName){
-    if(!target?.isConnected)return;
-    const now=Date.now();
-    target.querySelectorAll('[data-gswr-news]').forEach(node=>{
-      const ticker=node.dataset.gswrNewsSymbol,name=node.dataset.gswrNewsName;
-      const usStock=node.dataset.gswrStockMarket==='us';
-      const candidates=usStock?(tickerIndex.get(stockTicker(ticker))||[]):[...(tickerIndex.get(stockTicker(ticker))||[]),...(nameIndex.get(stockName(name))||[])];
-      const seen=new Set();const distinct=candidates.filter(e=>now-e.at<86400000).sort((a,b)=>b.at-a.at).filter(e=>!seen.has(e.text)&&seen.add(e.text));
-      const text=distinct[Number(node.dataset.gswrNewsIndex)||0]?.text||'';
-      if(node.textContent!==text)node.textContent=text;
-      node.title=text;node.classList.toggle('is-empty',!text);if(usStock)node.hidden=!text;
-    });
-  }
-  function syncStockNews(){
+  function syncSectorNews(){
     const isActive=!!card?.isConnected&&card.dataset.gswrFolded!=='true'&&!document.hidden&&card.getClientRects().length>0;
     if(!isActive){unsubscribeNews?.();unsubscribeNews=null;return;}
     if(unsubscribeNews)return;
     const data=window.GaemiGTPNewsData;
     if(!data?.subscribe)return;
-    unsubscribeNews=data.subscribe(indexStockNews);
-    indexStockNews(data.getItems());
+    unsubscribeNews=data.subscribe(indexSectorNews);
+    indexSectorNews(data.getItems());
   }
   function el(tag,cls,value){const n=document.createElement(tag);n.className=cls;if(value!==undefined)n.textContent=value;return n;}
   const rateUnits=label=>String(Math.max(3.5,[...label].reduce((n,ch)=>n+(ch==='%'?.9:ch==='.'?.3:.62),0)));
@@ -172,7 +138,7 @@
     if(!rows||!rows.length){box.replaceChildren(el('div','gswr-empty',rows?'상승 섹터 없음':'순위 불러오는 중…'));return;}
     index=((index%rows.length)+rows.length)%rows.length;
     const row=rows[index];
-    box.replaceChildren(renderGroup(row,data));paintStockNews();paintSectorNews();
+    box.replaceChildren(renderGroup(row,data));paintSectorNews();
   }
   function renderGroup(row,data){
     const wrap=el('div','gswr-group');
@@ -194,12 +160,6 @@
         sectorTag.hidden=!ownSector;themeTag.hidden=!ownThemes.length;
         taxonomy.title=[ownSector,...ownThemes].filter(Boolean).join(' · ');
         taxonomy.append(sectorTag,themeTag);label.append(taxonomy);
-      }
-      for(let i=0;i<(data.market==='us'?2:1);i++){
-        const issue=el('span','gswr-stock-issue is-empty');issue.dataset.gswrNews='true';issue.dataset.gswrNewsSymbol=stock.symbol||'';issue.dataset.gswrNewsName=stock.name;
-        issue.dataset.gswrNewsIndex=String(i);issue.dataset.gswrStockMarket=data.market;
-        if(data.market==='us')issue.hidden=true;
-        label.append(issue);
       }
       paintRate(rate,stock.change_pct);names.append(label);
     });
@@ -223,7 +183,7 @@
     measureCard(host);
     content.classList.add('gswr-shared-roll');
     content.replaceChildren(renderGroup(rows[((page%rows.length)+rows.length)%rows.length],data));
-    const indexed=buildStockNewsIndex(newsRows);paintStockNews(host,indexed.tickerIndex,indexed.nameIndex);paintSectorNews(host,newsRows);
+    paintSectorNews(host,newsRows);
     return true;
   }
   function adopt(data,selected){
@@ -243,7 +203,7 @@
     return true;
   }
   async function load(){
-    syncStockNews();
+    syncSectorNews();
     if(!card?.isConnected||card.dataset.gswrFolded==='true'||document.hidden||!card.getClientRects().length)return;
     measure();
     const selected=market,adapter=window.GaemiGTPIndustryWidget;
@@ -305,7 +265,7 @@
       e.stopPropagation();closeMenu();const folded=next.dataset.gswrFolded!=='true';
       next.dataset.gswrFolded=String(folded);content.hidden=folded;
       fold.setAttribute('aria-expanded',String(!folded));fold.setAttribute('aria-label',folded?'상승 섹터 펼치기':'상승 섹터 접기');fold.title=folded?'펼치기':'접기';
-      if(folded){pending?.abort();pending=null;++serial;syncStockNews();}else{measure();draw();void load();}
+      if(folded){pending?.abort();pending=null;++serial;syncSectorNews();}else{measure();draw();void load();}
     });
     next.querySelectorAll('[data-gswr-market]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();closeMenu();toggle?.focus();const selected=b.dataset.gswrMarket;if(selected===market)return;market=selected;index=0;try{localStorage.setItem(KEY,selected);}catch(_){}pending?.abort();pending=null;++serial;draw();void load();}));
     if(window.ResizeObserver){resize=new ResizeObserver(measure);resize.observe(next.parentElement);}
@@ -320,7 +280,7 @@
       });
     }else rollTimer=setInterval(()=>{if(canRoll()){index++;draw();}},10000);
   }
-  document.addEventListener('visibilitychange',syncStockNews);
+  document.addEventListener('visibilitychange',syncSectorNews);
   window.GaemiGTPRisingSectorWidget={mount,parse,renderSnapshot,
     peekRank:selected=>cache[selected],rankPolling:selected=>Boolean(market===selected&&loadTimer&&card?.isConnected&&card.dataset.gswrFolded!=='true'&&card.getClientRects().length)};
 })();
