@@ -52,7 +52,7 @@
   const list = values => [...new Set((Array.isArray(values)?values:[]).filter(v=>typeof v==='string'&&v.trim()).map(v=>v.trim()))];
   let roster = null;
   try { roster=JSON.parse(localStorage.getItem(rosterKey)||'null'); } catch (_) {}
-  function setUsMajorCompanyRoster(stocks,at) {
+  function setUsMajorCompanyRoster(stocks,at,announce=true) {
     if (!Number.isFinite(at)||at>Date.now()||Date.now()-at>maxAge||!Array.isArray(stocks))return;
     const bySymbol=new Map();
     for(const item of stocks){
@@ -67,11 +67,39 @@
     if(JSON.stringify(next)===JSON.stringify(roster))return;
     roster=next;
     try{localStorage.setItem(rosterKey,JSON.stringify(roster));}catch(_){}
-    notify();
+    if(announce)notify();
+  }
+  // The same visible approved broadcast roster, excluding CRWD/APP/LNG/IREN
+  // as in market-sidebar.js. The raw map may predate the new roster cache.
+  // Restrict fallback to actual named/capped rows, never a fabricated ranking.
+  const visibleBoardGroups={
+    '반도체':'NVDA MU SNDK AMD AVGO INTC TSM MRVL ASML LRCX AMAT SKHY',
+    '정보기술':'ANT AAPL MSFT PANW ORCL CSCO PLTR',
+    '커뮤니케이션':'SPCX META GOOGL',
+    '경기소비재':'TSLA AMZN HD BKNG',
+    '비트코인':'MSTR COIN HOOD',
+    '산업재':'BE UBER CAT VRT',
+    '에너지':'GEV XOM CVX',
+    '금융':'JPM V BRKB MA',
+    '헬스케어':'LLY GILD MRNA UNH',
+    '필수소비재':'WMT COST KO PEP'
+  };
+  function recoverVisibleRoster(now){
+    try{
+      const saved=JSON.parse(localStorage.getItem('gaemiGTP_us_heatmap_last_verified_v1')||'null');
+      if(!saved||saved.data?.ok!==true||!Array.isArray(saved.data.items)||!Number.isFinite(saved.savedAt)||
+        now<saved.savedAt||now-saved.savedAt>maxAge||(roster?.at||0)>=saved.savedAt)return;
+      const valid=saved.data.items.flatMap(r=>[...(r?.stocks||[]),...(r?.featured_stocks||[])])
+        .filter(r=>typeof r?.symbol==='string'&&typeof r.name==='string'&&Number.isFinite(r.market_cap_usd)&&r.market_cap_usd>0&&Number.isFinite(r.change_pct));
+      if(new Set(valid.map(r=>symbolOf(r.symbol))).size<40)return;
+      const allowed=new Map(Object.entries(visibleBoardGroups).flatMap(([sector,symbols])=>symbols.split(' ').map(s=>[s,sector])));
+      setUsMajorCompanyRoster(valid.filter(r=>allowed.has(symbolOf(r.symbol))).map(r=>({...r,sector:allowed.get(symbolOf(r.symbol))})),saved.savedAt,false);
+    }catch(_){}
   }
   function getUsMajorCompanyNews(now=Date.now()) {
     // A recording desk on the same origin can use the last actual verified map.
     try{const saved=JSON.parse(localStorage.getItem(rosterKey)||'null');if(saved?.at>=(roster?.at||0))roster=saved;}catch(_){}
+    recoverVisibleRoster(now);
     const valid=roster&&Number.isFinite(roster.at)&&now>=roster.at&&now-roster.at<=maxAge&&Array.isArray(roster.items)&&roster.items.length===20;
     const members=new Map(valid?roster.items.map(r=>[r.symbol,r]):[]);
     const rows=getItems().sort((a,b)=>Date.parse(b.published_at)-Date.parse(a.published_at));
