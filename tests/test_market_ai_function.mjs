@@ -45,15 +45,14 @@ test('index analysis keeps its body and uses exactly one body-grounded keyword',
     { ...analysis, asset: 'btc', lines: ['비트코인 가격이 달러 강세와 금리 인상 우려로 하락했다.', '위험자산 매도세가 이어졌다.'] }
   ] }) });
   const body = await response.json();
-  assert.deepEqual(body.items.map(i => i.asset), ['nasdaq', 'nasdaq', 'sox', 'dxy', 'btc']);
+  assert.deepEqual(body.items.map(i => i.asset), ['nasdaq', 'nasdaq', 'dxy', 'btc']);
   for (const item of body.items.slice(0, 2)) {
     assert.deepEqual(item.lines, lines);
     assert.deepEqual(item.keywords, ['반도체 주 반등으로 상승']);
     assert.equal(item.headline, item.keywords[0]);
   }
-  assert.deepEqual(body.items[2].keywords, ['AI 데이터센터 투자 차질 우려가 완화되면서 반등']);
-  assert.deepEqual(body.items[3].keywords, ['중동 긴장 완화 기대와 유가 급락으로 하락']);
-  assert.deepEqual(body.items[4].keywords, ['달러 강세와 금리 인상 우려로 하락']);
+  assert.deepEqual(body.items[2].keywords, ['중동 긴장 완화 기대와 유가 급락으로 하락']);
+  assert.deepEqual(body.items[3].keywords, ['달러 강세와 금리 인상 우려로 하락']);
 });
 
 test('new completed AI keyword is returned verbatim without rebuilding from the body', async () => {
@@ -123,12 +122,12 @@ test('combined Korean close is one article with both index links and all lines',
   assert.equal(result.items[0].headline,keyword);
 });
 
-test('only individual Dow and S&P500 close articles are excluded; other assets and original view remain intact', async () => {
+test('individual Dow, S&P500, and duplicate SOX close articles are excluded; other assets and original view remain intact', async () => {
   const {marketFeed} = await import('../functions/news/ai/us/market.js');
   const row = asset => ({asset,status:'ok',keywords:['금리 우려로 하락'],headline:'금리 우려로 하락',lines:['금리 우려로 하락했다.']});
   const input = {ok:true,items:['nasdaq','sp500','dow','sox','btc','us10y','dxy','gold','wti','usdkrw'].map(row)};
   for (const original of [false,true]) {
     const result = await (await marketFeed({env:env(input)}, original)).json();
-    assert.deepEqual(result.items.map(i=>i.asset), ['nasdaq','sox','btc','us10y','dxy','gold','wti','usdkrw']);
+    assert.deepEqual(result.items.map(i=>i.asset), ['nasdaq','btc','us10y','dxy','gold','wti','usdkrw']);
   }
 });
