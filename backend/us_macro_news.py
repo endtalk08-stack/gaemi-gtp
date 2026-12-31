@@ -689,7 +689,7 @@ def generate_gemini_wire_keywords(rows, *, state, now, state_path=STATE_PATH,
             "영어 제목을 번역하지 마세요. title 필드에는 입력의 영어 title을 글자 그대로 복사하세요. "
         )
         prompt = title_instruction + (
-            "headline_keyword는 헤드라인에 쓸 수 있도록 핵심 주체와 핵심 사실을 포함한 한국어 문구 하나로 요약해. 키워드는 3~6어절로 작성해. "
+            "headline_keyword는 제목의 핵심 주체와 핵심 사실을 3~6어절 한국어 문구 하나로 요약해. 긴 제목은 부수 설명을 덜어내고 사건·행위·상태를 유지해. 조사를 억지로 생략하거나 글자를 자르지 말고 자연스러운 완결된 문구로 써. 주체와 행위 방향이 원문과 일치하는지 확인해.  이미 포함된 의미를 반복하지 말고 원문의 중요한 사건 상태와 주체를 보존한 채 3~6어절로 다시 읽고 다듬어. "
             "검토, 전망, 발언, 확정 등 제목의 표현을 유지하고 새로운 정보나 해석을 추가하지 마. "
             "title과 headline_keyword에 원문에 없는 인물의 이름을 추정하거나 임의로 추가하지 마. "
             "한국 대통령을 가리키는 Lee(South Korea's Lee, South Korean President Lee, President Lee 등)는 이재명 대통령으로 표기해. "
