@@ -24,7 +24,7 @@ class TestSector(unittest.TestCase):
         self.assertIsNone(m.slot_at(NOW.replace(hour=11)))
         self.assertIsNone(m.slot_at(NOW.replace(day=31)))
     def test_rank(self):
-        self.assertEqual(len(m.select_rank(snapshot(),NOW)),2)
+        self.assertEqual(len(m.select_rank(snapshot(),NOW)),5)
         d=snapshot();d["session_date"]="2026-12-29"
         self.assertEqual(m.select_rank(d,NOW),[])
         self.assertEqual(m.select_rank(snapshot(NOW-dt.timedelta(minutes=4)),NOW),[])
@@ -54,7 +54,7 @@ class TestSector(unittest.TestCase):
             return copy.deepcopy(db[k])
         def write(v,k):db[k]=copy.deepcopy(v)
         def collector(s,now):
-            if s["rank"]==2:return []
+            if s["rank"]!=1 or m.down(s):return []
             return [{"id":1,"title":"업종 보도 1","body":"실제 기사", "url":"https://a.example/one"},
                     {"id":2,"title":"업종 보도 2","body":"실제 기사", "url":"https://b.example/two"}]
         def model(s,p,n):calls.append(s["rank"]);return {"kind":"news","title":"반도체 업종 공급 확대로 강세","headline_keyword":"공급 확대 기대에 상승","lines":["반도체 수요 확대 기대가 주가에 반영됐다.","관련 기업 투자 개선 기대가 확산됐다.","공급 계약 규모 확대가 투자 기대를 뒷받침했다."],"source_ids":[1,2]}
@@ -65,6 +65,15 @@ class TestSector(unittest.TestCase):
         n=NOW.replace(hour=12)
         r=m.run(n,snapshot(n),read=read,write=write,collect=collector,model=model,clock=lambda:n)
         self.assertEqual(r["calls"],0)
+    def test_weak_rank_and_validation(self):
+        selected=m.select_rank(snapshot(),NOW)
+        self.assertEqual([(s["rank"],s["change_pct"]) for s in selected],[(1,2),(2,1),(1,-3),(2,-2),(3,-1)])
+        s=selected[2]
+        papers=[{"id":i,"title":"약세 원인","url":f"https://{i}.example/a"} for i in (1,2)]
+        answer={"kind":"news","title":"업종 수요 전망 악화","headline_keyword":"수요 전망 악화로 하락","lines":["수요 전망이 악화됐다."],"source_ids":[1,2]}
+        self.assertIsNotNone(m.validated(answer,s,papers,"10",NOW))
+        self.assertIsNone(m.validated(dict(answer,headline_keyword="수요 전망 개선으로 상승"),s,papers,"10",NOW))
+        self.assertIn("왜 떨어졌는지",m.prompt_for(s))
     def test_reject_single_source(self):
         self.assertIsNone(m.validated({"kind":"news","title":"반도체 업종 투자 확대","headline_keyword":"투자 확대 기대 상승","lines":["기사","기사"],"source_ids":[1]},m.select_rank(snapshot(),NOW)[0],[{"id":1,"title":"a","url":"https://a.example"}],"10",NOW))
 
