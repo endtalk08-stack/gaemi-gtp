@@ -1092,7 +1092,7 @@ test('news widget selects and remembers an anchor voice for each news category',
     'the breaking category preview uses its own selected voice');
 
   const saved = JSON.parse(w.localStorage.getItem('gaemiGTP_news_anchor_voices_v1'));
-  assert.deepEqual(saved, { 속보: 'F4', 시장: 'M2', 업종: 'F2', 종목: 'F5' },
+  assert.deepEqual(saved, { 속보: 'F4', 시장: 'M2', 업종: 'F2', 종목: 'F5', 경제:'F1' },
     'all category voice selections are persisted on this PC/browser');
 
   const macroLoader = w.GaemiGTPUsMacroNews;
@@ -1428,10 +1428,10 @@ test('시장 shows its 소분류 and maps older macro categories into them', asy
   root.querySelector('[data-gnw-cat="시장"]').click();
   // Both parts of the shared middle-filter block remain enabled without duplicated labels.
   const subs = [...root.querySelectorAll('[data-gnw-sub]:not([disabled])')].map(b => b.textContent);
-  assert.equal(subs.length, 22);
-  assert.equal(new Set(subs).size,22);
+  assert.equal(subs.length, 27);
+  assert.equal(new Set(subs).size,27);
   assert.ok(subs.includes('일정') && subs.includes('왜 올랐어?') && subs.includes('지표'));
-  assert.equal(root.querySelectorAll('[data-gnw-sub]').length, 22);
+  assert.equal(root.querySelectorAll('[data-gnw-sub]').length, 27);
   const titles = () => [...root.querySelectorAll('.gnw-item .gnw-title')].map(n => n.textContent);
   assert.deepEqual(titles(), ['연준, FOMC 성명 발표', '2026년 3분기 국내총생산(GDP, 2차 추정치)']);
   root.querySelector('[data-gnw-sub="금리"]').click();
