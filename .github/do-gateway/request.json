@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"deploy","path":"backend/broadcast_us_popular.py","target":"backend/broadcast_us_popular.py"}
