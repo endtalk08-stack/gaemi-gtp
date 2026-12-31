@@ -9,15 +9,16 @@ NOW=dt.datetime(2026,12,30,10,1,tzinfo=m._NY)
 def snapshot(now=NOW, rates=(3,1,-.1),mode="live"):
     day=now.astimezone(m._NY).date().isoformat()
     rows=[]
-    for i,((code,name),rate) in enumerate(zip(m.us.US_ETFS.items(),[*rates,-1,-2,-3])):
+    for i,((code,name),rate) in enumerate(zip(m.us.US_ETFS.items(),[*rates,-3,-2,-1])):
         rows.append({"code":code,"name":name,"rank":[1,2,3,22,21,20][i],"change_pct":rate,"stocks":[]})
     return {"ok":True,"market":"us","source":m.us.US_SOURCE,"mode":mode,"session_date":day,"stale":False,
             "members_partial":True,"sector_count":22,"valid_count":22,"as_of":now.isoformat(),"fetched_at":now.isoformat(),"items":rows[:3],"weak_items":rows[3:]}
 
 def papers(sector, event="a"):
-    return [{"id":i,"title":"미국 "+sector["name"]+" 업종 상승 원인","body":"미국 "+sector["name"]+" 업종이 공급 확대 소식에 상승했다.",
+    return [{"id":i,"title":"미국 "+sector["name"]+" 업종 "+("하락" if m.down(sector) else "상승")+" 원인","body":"미국 "+sector["name"]+" 업종이 "+("수요 둔화 소식에 하락했다." if m.down(sector) else "공급 확대 소식에 상승했다."),
             "url":f"https://{host}.example/{event}","at":NOW.isoformat()} for i,host in ((1,"first"),(2,"second"))]
 def answer(sector,keyword="공급계약 확대 기대에 상승"):
+    if m.down(sector):return {"kind":"news","title":sector["name"]+" 업종 수요 둔화에 약세","headline_keyword":"수요 전망 둔화로 하락","lines":["수요 둔화가 업종에 반영됐다."],"source_ids":[1,2]}
     return {"kind":"news","title":sector["name"]+" 업종 공급 확대에 강세","headline_keyword":keyword,
             "lines":["공급계약 확대 기대가 업종에 반영됐다.","관련 기업의 수요 개선 기대가 확산됐다.","신규 주문 사실이 확인됐다."],"source_ids":[1,2]}
 
@@ -41,7 +42,7 @@ class USSector(unittest.TestCase):
         summer=dt.datetime(2026,7,1,14,0,tzinfo=dt.timezone.utc)
         self.assertEqual(m.slot_at(summer),"10")
     def test_rank_only_verified_current_positive_cached(self):
-        self.assertEqual(len(m.select_rank(snapshot(),NOW)),2)
+        self.assertEqual(len(m.select_rank(snapshot(),NOW)),5)
         self.assertEqual(m.select_rank(snapshot(NOW-dt.timedelta(minutes=5)),NOW),[])
         for field,value in (("session_date","2026-12-29"),("stale",True),("sector_count",21),("market","kr")):
             self.assertEqual(m.select_rank(dict(snapshot(),**{field:value}),NOW),[])
@@ -63,7 +64,7 @@ class USSector(unittest.TestCase):
         self.assertTrue(m.verified_rank(data,now))
         negative=snapshot(rates=(-1,-2,-3))
         m.get_scheduled_rank(NOW,read=lambda _:negative,refresh=lambda:self.fail("valid cache must not refresh"))
-        self.assertEqual(m.select_rank(negative,NOW),[])
+        self.assertEqual(len(m.select_rank(negative,NOW)),3)
     def test_gather_actual_bodies_current_session_distinct_us_evidence(self):
         sector=m.select_rank(snapshot(),NOW)[0]
         raw=[{"title":p["title"]+str(p["id"]),"url":p["url"],"published_at":NOW.isoformat()} for p in papers(sector)]
@@ -83,7 +84,7 @@ class USSector(unittest.TestCase):
             if k not in db:raise urllib.error.HTTPError(k,404,"missing",{},None)
             return copy.deepcopy(db[k])
         def write(v,k):db[k]=copy.deepcopy(v)
-        def collect(s,now):return papers(s,"b" if now.hour==14 else "a") if s["rank"]==1 else []
+        def collect(s,now):return papers(s,"b" if now.hour==14 else "a") if s["rank"]==1 and not m.down(s) else []
         def model(s,p,n):
             calls.append((s["code"],n.hour))
             return answer(s,"새 수요 전망에 상승" if n.hour==14 else "공급계약 확대 기대에 상승")
@@ -97,7 +98,7 @@ class USSector(unittest.TestCase):
         self.assertEqual(m.run(n,snapshot(n),read=read,write=write,collect=collect,model=model,clock=lambda:n)["published"],1)
         self.assertEqual(len(calls),2)
         self.assertEqual(len(db[m.PUBLIC_KEY]["items"]),3)
-    def test_rate_limit_stops_and_max_three_with_spacing(self):
+    def test_rate_limit_stops_and_max_six_with_spacing(self):
         for stopped in (True,False):
             db={};calls=[]
             def read(k):return copy.deepcopy(db.get(k))
@@ -111,9 +112,16 @@ class USSector(unittest.TestCase):
             if stopped:
                 self.assertEqual((r["status"],len(calls)),("provider_stop",1))
             else:
-                self.assertEqual((r["calls"],r["published"],len(calls)),(3,3,3))
-                self.assertEqual(sleep.call_count,2)
+                self.assertEqual((r["calls"],r["published"],len(calls)),(6,6,6))
+                self.assertEqual(sleep.call_count,5)
                 self.assertTrue(all(c.args[0]>64 for c in sleep.call_args_list))
+    def test_weak_evidence_and_rank(self):
+        sector=m.select_rank(snapshot(),NOW)[2]
+        self.assertEqual((sector["rank"],sector["change_pct"]),(1,-3))
+        self.assertTrue(m.market_evidence(sector,papers(sector)[0]))
+        self.assertIsNotNone(m.validated(answer(sector),sector,papers(sector),"10",NOW))
+        self.assertIsNone(m.validated(dict(answer(sector),headline_keyword="수요 전망 개선으로 상승"),sector,papers(sector),"10",NOW))
+        self.assertFalse(m.market_evidence(sector,{"title":"미국 "+sector["name"]+" 상승","body":"업종이 상승했다."}))
     def test_validation_sources_and_storage_scope(self):
         sector=m.select_rank(snapshot(),NOW)[0]
         self.assertIsNone(m.validated(dict(answer(sector),source_ids=[1]),sector,papers(sector),"10",NOW))

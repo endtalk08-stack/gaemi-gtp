@@ -56,7 +56,7 @@
   const OWN_MAIN = ['ETF'];   // ETF + 비트코인 news: 대분류 업종 (no 소분류)
   // FinancialJuice wire news is 대분류 속보 only, whatever label it carries (owner 2026-12-06).
   const isThemeClose = item => item?.article_format === 'us_theme_close';
-  const isSectorWhyUp = item => item?.source==='개미지티피' && ['us_sector_why_up','kr_sector_why_up'].includes(item?.article_format) && item?.main_category==='업종' && item?.category===WHY_UP;
+  const isSectorWhyUp = item => item?.source==='개미지티피' && ['us_sector_why_up','kr_sector_why_up','us_sector_why_down','kr_sector_why_down'].includes(item?.article_format) && item?.main_category==='업종' && [WHY_UP,WHY_DOWN].includes(item?.category);
   // A calendar event without a company ticker is a market schedule (Fed and macro).
   // The calendar's explicit corporate earnings keyword stays corporate even if its ticker is missing.
   const isMarketSchedule = item => item?.source === '개미지티피' && item.category === '일정' &&

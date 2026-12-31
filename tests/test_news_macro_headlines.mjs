@@ -674,6 +674,10 @@ test('confirmed US sector analysis reaches news as one exact sector, separate ti
  const payload={ok:true,version:1,publication_enabled:true,items:[record,record,{...record,sector_code:'SOXX'},{...record,keyword:'단순 키워드'},{...record,session_date:'2026-12-28'}]};
  const env={DATA_R2:{get:async key=>key==='news/stocks/us/SECTOR_WHY_UP.json'?{size:1000,json:async()=>payload}:key==='news/stocks/us/MACROFEED.json'?{json:async()=>({ok:true,items:[]})}:null}};
  const direct=await readUsSectorWhyUp(env,fixed);assert.equal(direct.length,1);
+ const weak={...record,sector_code:'SOXX',sector_name:'반도체',change_pct:-2.1,rank:1,title:'반도체 수요 둔화로 약세',keyword:'반도체 수요 둔화로 하락'};
+ payload.items.push(weak,{...weak,keyword:'반도체 수요 둔화로 상승'});
+ const both=await readUsSectorWhyUp(env,fixed);
+ assert.equal(both.length,2);assert.equal(both.find(r=>r.sector_code==='SOXX').category,'왜 떨어졌어?');
  const data=await (await getMacroNews({env})).json();
  const item=data.items.find(x=>x.article_format==='us_sector_why_up');assert.ok(item);
  assert.equal(item.main_category,'업종');assert.equal(item.category,'왜 올랐어?');assert.equal(item.keyword,record.keyword);
@@ -699,4 +703,16 @@ test('domestic sector analysis is published without crossing markets or duplicat
  assert.equal(rows.length,1);const item=rows[0];assert.equal(item.market,'kr');assert.equal(item.main_category,'업종');assert.equal(item.category,'왜 올랐어?');assert.deepEqual(item.tickers,[]);assert.equal(item.keyword,record.keyword);assert.equal(item.sector_name,'2차전지');
  const window={};runInNewContext(readFileSync(new URL('../frontend/widgets/news/us-macro-news.js',import.meta.url),'utf8'),{window});
  const shaped=window.GaemiGTPUsMacroNews.shape(item);assert.equal(shaped.market,'kr');assert.equal(shaped.sector_code,'305720');assert.equal(shaped.body,record.lines.join('\n\n'));
+});
+
+test('weak sector feed preserves exact sector and downward subcategory across markets',async t=>{
+ const fixed=Date.parse('2026-12-30T03:20:00Z');t.mock.method(Date,'now',()=>fixed);
+ const record={status:'confirmed',market:'kr',session_date:'2026-12-30',slot:'12',sector_code:'305720',sector_name:'2차전지',rank:1,change_pct:-2.1,title:'수요 둔화로 업종 약세',keyword:'전기차 수요 둔화로 하락',lines:['수요 둔화가 주가에 반영됐다.'],published_at:'2026-12-30T03:10:00Z',sources:[{title:'산업 기사',url:'https://a.example/news'},{title:'증시 기사',url:'https://b.example/news'}]};
+ const payload={ok:true,version:1,publication_enabled:true,items:[record,{...record,keyword:'전기차 수요 회복에 상승'}]};
+ const env={DATA_R2:{get:async key=>key==='news/stocks/kr/SECTOR_WHY_UP.json'?{size:1000,json:async()=>payload}:key==='news/stocks/us/MACROFEED.json'?{json:async()=>({ok:true,items:[]})}:null}};
+ const data=await (await getMacroNews({env})).json();
+ const rows=data.items.filter(x=>x.article_format==='kr_sector_why_down');assert.equal(rows.length,1);
+ const item=rows[0];assert.equal(item.category,'왜 떨어졌어?');assert.equal(item.sector_code,'305720');assert.deepEqual(item.tickers,[]);
+ const window={};runInNewContext(readFileSync(new URL('../frontend/widgets/news/us-macro-news.js',import.meta.url),'utf8'),{window});
+ const shaped=window.GaemiGTPUsMacroNews.shape(item);assert.equal(shaped.market,'kr');assert.equal(shaped.sector_name,'2차전지');assert.equal(shaped.category,'왜 떨어졌어?');
 });
