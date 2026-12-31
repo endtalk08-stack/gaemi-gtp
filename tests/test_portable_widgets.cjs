@@ -2639,7 +2639,7 @@ test('broadcast US right cards keep individual news, exact taxonomy, newest orde
  assert.match(css,/kr-popular--us-news #krPopularRows > \.kr-popular__hero \.market-stock-name\{font-size:21px!important;line-height:24px!important\}/);
  assert.match(css,/kr-popular--us-news #krPopularRows > \.kr-popular__hero \.kr-popular__taxonomy\{grid-column:2;grid-row:1;justify-content:flex-start/);
  assert.match(css,/grid-row:2;min-height:20px;text-align:left;white-space:normal;[^}]*-webkit-line-clamp:2/);
- assert.match(css,/kr-popular--us-news #krPopularRows\{gap:8px/);
+ assert.match(css,/kr-popular--us-news #krPopularRows\{gap:8px[^}]*align-content:space-between;min-height:var\(--us-news-fill-height,0px\)/);
  assert.equal(roll,undefined);assert.equal(cards().length,10);assert.equal(calls,0);
  rows.unshift({...rows[0],id:'newest',keyword:'새 기사',published_at:new Date(now).toISOString()});news.notify();
  assert.equal(cards()[0].dataset.popularStock,'newest');assert.equal(cards()[0].querySelector('.kr-popular__ticker').textContent,'X0');assert.equal(cards()[0].querySelector('.kr-popular__article-age').textContent,'방금');
@@ -2657,6 +2657,7 @@ test('US compact right news keeps the latest ten even when panel dimensions chan
  w.HTMLElement.prototype.getBoundingClientRect=function(){
   if(this.id==='rightPanelContent'||this.id==='rightPanel')return rect(panelHeight);
   if(this.hasAttribute('data-kr-popular-target'))return rect(40+this.querySelectorAll('#krPopularRows>li').length*53,340);
+  if(this.id==='krPopularRows')return rect(this.children.length*53,380);
   if(this.classList.contains('market-stock-row'))return rect(49,380+[...this.parentElement.children].indexOf(this)*53);
   return rect(0);
  };
@@ -2668,7 +2669,11 @@ test('US compact right news keeps the latest ten even when panel dimensions chan
  const tickers=()=>[...d.querySelectorAll('#krPopularRows .kr-popular__ticker')].map(r=>r.textContent);
  assert.deepEqual(tickers(),Array.from({length:10},(_,i)=>'FIX'+i));
  assert.equal(d.querySelectorAll('#krPopularRows .market-stock-rank').length,0);
+ const list=d.querySelector('#krPopularRows');assert.equal(list.style.getPropertyValue('--us-news-fill-height'),'146px');
  panelHeight=1000;w.dispatchEvent(new w.Event('resize'));
+ assert.equal(list.style.getPropertyValue('--us-news-fill-height'),'596px');
+ assert.deepEqual(tickers(),Array.from({length:10},(_,i)=>'FIX'+i));
+ panelHeight=1080;w.dispatchEvent(new w.Event('resize'));assert.equal(list.style.getPropertyValue('--us-news-fill-height'),'676px');
  assert.deepEqual(tickers(),Array.from({length:10},(_,i)=>'FIX'+i));
  assert.equal(roll,undefined);
  dom.window.close();
