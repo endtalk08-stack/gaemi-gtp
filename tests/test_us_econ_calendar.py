@@ -1365,3 +1365,35 @@ class ScheduleNewsPruneTest(unittest.TestCase):
         schedule = [payload for key, payload in uploads if key == job.OBJECT_KEY][-1]["items"]
         self.assertEqual([item["id"] for item in schedule if item.get("id") in {"dv:AVGO:1", "ipo:X"}], ["ipo:X"])
         self.assertEqual([row["id"] for row in job.read_state(state_path)["corp"]], ["ipo:X"])
+
+
+class NewsImpactTests(unittest.TestCase):
+    def test_indicator_impact_uses_actual_forecast_and_does_not_guess(self):
+        def item(en, a, f):
+            return {"en": en, "raw":{"actual":a,"forecast":f}}
+        self.assertIn("하락 압력", job.indicator_impact(item("EIA Crude Oil Stocks Change",496,-45)))
+        self.assertIn("상승 압력", job.indicator_impact(item("EIA Crude Oil Stocks Change",-10,20)))
+        self.assertIn("확장 기준선인 50을 웃돌지만", job.indicator_impact(item("Chicago PMI",53.9,56)))
+        self.assertIn("긴축 장기화", job.indicator_impact(item("Inflation Rate YoY",3,2)))
+        self.assertIn("금리 인상 부담을 완화", job.indicator_impact(item("Core PCE Price Index MoM",0.1,0.2)))
+        self.assertIn("고용 둔화", job.indicator_impact(item("Initial Jobless Claims",21,20)))
+        self.assertEqual(job.indicator_impact(item("Inflation Rate YoY",2,2)), "")
+        self.assertEqual(job.indicator_impact(item("Inflation Rate YoY",2,None)), "")
+        self.assertEqual(job.indicator_impact(item("Inflation Rate YoY",float("nan"),2)), "")
+        self.assertEqual(job.indicator_impact(item("Unsupported Indicator",3,2)), "")
+        self.assertIn("엇갈려", job.indicator_impact({"en":"Inflation Rate MoM","periods":[item("Inflation Rate MoM",0.3,0.2),item("Inflation Rate YoY",2,3)]}))
+    def test_earnings_do_not_invent_a_direction_when_mixed_or_unknown(self):
+        self.assertIn("긍정적인", job.earnings_impact({"eps_actual":1.2,"eps_forecast":1}))
+        self.assertIn("부정적인", job.earnings_impact({"revenue":80,"revenue_forecast":100}))
+        self.assertIn("엇갈린다", job.earnings_impact({"eps_actual":1.2,"eps_forecast":1,"revenue":80,"revenue_forecast":100}))
+        self.assertEqual(job.earnings_impact({"eps_actual":1.2}), "")
+        self.assertEqual(job.earnings_impact({"eps_actual":1.2,"eps_forecast":1.2}), "")
+    def test_raw_release_and_earnings_keep_the_existing_title(self):
+        row={"id":"oil","time":NOW.isoformat(),"title":"EIA 원유재고","en":"EIA Crude Oil Stocks Change","raw":{"actual":496,"forecast":-45,"previous":82.8}}
+        article=job.release_news(row, NOW)
+        self.assertEqual(article["title"],job.release_body("미국 EIA 원유재고",row["raw"],"496","-45","82.8"))
+        self.assertIn("하락 압력",article["market_impact"])
+        earnings={"id":"earn","time":NOW.isoformat(),"title":"테스트","eps_actual":2,"eps_forecast":1}
+        article=job.earnings_news(earnings,NOW)
+        self.assertEqual(article["title"],job.earnings_body(earnings))
+        self.assertIn("긍정적인",article["market_impact"])

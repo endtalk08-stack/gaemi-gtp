@@ -234,6 +234,18 @@ def one_issue(act, rating_to, rating_from, p0, p1, pact):
     return target or "투자의견"
 
 
+def analyst_impact(rating_action="", target_action=""):
+    """Direction of a reported analyst revision, not a measured stock-price reaction."""
+    changes = {v for v in (rating_action, target_action) if v in ("상향", "하향")}
+    if len(changes) == 2:
+        return "투자의견과 목표주가의 수정 방향이 엇갈려 주가에 미치는 영향을 한쪽으로 판단하기 어렵다."
+    if changes == {"상향"}:
+        return "이번 상향 조정은 해당 종목의 실적 기대나 투자심리에 긍정적인 영향을 줄 수 있다."
+    if changes == {"하향"}:
+        return "이번 하향 조정은 해당 종목의 실적 기대나 투자심리에 부정적인 영향을 줄 수 있다."
+    return ""
+
+
 def build(item):
     """One TradingView analyst item -> our news row, or None when it is not one we use."""
     from backend.us_earnings_names import KO
@@ -264,6 +276,7 @@ def build(item):
             keyword = "투자의견 " + act
         source_note = "TradingView"
         issues = [one_issue(act, m.group("to"), m.group("from"), p0, p1, pact)]
+        impact = analyst_impact(act if m.group("to") else "", pact if p1 else "")
     else:
         m = CONSENSUS.match(title)
         if not m or ticker not in KO:
@@ -274,12 +287,14 @@ def build(item):
         keyword = "목표가 상향" if up else "목표가 하향"
         source_note = "FactSet"
         issues = ["평균 목표주가 %s달러 %s" % (m.group("price"), m.group("act"))]
+        impact = analyst_impact(target_action=m.group("act"))
     return {
         "id": hashlib.sha1(("analyst:" + str(item.get("id") or title)).encode()).hexdigest()[:16],
         "source": "개미지티피", "category": "투자의견", "title": text,
         "summary": "", "url": "", "published_at": when,
         "data_source": source_note,
         "tickers": [ticker], "issues": issues or ["투자의견"], "markets": [], "keyword": keyword,
+        "market_impact": impact,
     }
 
 

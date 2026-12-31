@@ -308,12 +308,15 @@ function cleanItem(raw, names, alpaca = false) {
   const relatedSectors = wire || alpaca ? list(raw.related_sectors, 20, 80) : [];
   const relatedThemes = wire || alpaca ? list(raw.related_themes, 20, 80) : [];
   const stockTags = stockTaxonomyTags(raw);
+  // Published deterministic release/opinion narratives retain all existing facts and labels.
+  const impact = own && ['지표','실적','투자의견'].includes(raw.category) ? text(raw.market_impact, 300) : '';
+  const articleTitle = impact && !title.endsWith(impact) ? `${title} ${impact}` : title;
   return {
     ...(relatedSectors.length ? { related_sectors: relatedSectors, related_sector_ids: list(raw.related_sector_ids, 20, 80) } : {}),
     ...(relatedThemes.length ? { related_themes: relatedThemes, related_theme_ids: list(raw.related_theme_ids, 20, 80) } : {}),
     ...((wire || alpaca) && (relatedSectors.length || relatedThemes.length) ? { taxonomy_version: text(raw.taxonomy_version, 40) } : {}),
     ...(stockTags || {}),
-    id: 'macro:' + raw.id, title, title_en: text(raw.title_en, 300),
+    id: 'macro:' + raw.id, title: articleTitle, title_en: text(raw.title_en, 300),
     summary: fedBodyOnly ? '' : rawSummary,
     ...(fedBodyOnly ? { body: rawSummary, body_only: true } : {}),
     ...(indicatorPair ? {article_format:raw.article_format} : {}),
