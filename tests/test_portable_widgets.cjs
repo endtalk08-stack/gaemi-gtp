@@ -2889,10 +2889,10 @@ test('popular rank routes reuse exact registered sector and theme metadata in bo
 
 test('administrator recording preserves exact pixel dimensions, waits for voice, and captures only its audio',async()=>{
  const dom=new JSDOM('<section data-central-widget-id="editorial-shorts"><div id="host"></div></section>',{url:'https://example.test/editorial',runScripts:'outside-only',pretendToBeVisual:true});
- const w=dom.window,d=w.document;let callback,report,starts=0,stops=0,tts=0,downloaded=[],trackStops=0,streams=[],connects=0,painted=[],fontSamples=[],drawn=[],drawLog=[],translations=[],lastDirect='';
+ const w=dom.window,d=w.document;let callback,report,starts=0,stops=0,tts=0,downloaded=[],trackStops=0,streams=[],connects=0,painted=[],fontSamples=[],drawn=[],drawLog=[],translations=[],fills=[],lastDirect='';
  w.ResizeObserver=class{observe(){}};
  w.HTMLImageElement.prototype.decode=async()=>{};
- w.HTMLCanvasElement.prototype.getContext=function(){return {wordSpacing:'0px',filter:'none',globalAlpha:1,save(){(this.filters??=[]).push([this.filter,this.globalAlpha]);},restore(){const [filter,alpha]=this.filters.pop();this.filter=filter;this.globalAlpha=alpha;},beginPath(){},rect(){},clip(){},translate(x,y){translations.push([x,y]);},scale(){},createLinearGradient(){return {addColorStop(){}}},fillRect(){},fillText(t,x,y){painted.push(t);fontSamples.push({t,font:this.font,x,y,wordSpacing:this.wordSpacing,fill:this.fillStyle,filter:this.filter,alpha:this.globalAlpha});},drawImage(image,...args){drawn.push(image);drawLog.push({image,args,filter:this.filter,alpha:this.globalAlpha});},measureText(t){return {width:t.length*30};}}};
+ w.HTMLCanvasElement.prototype.getContext=function(){return {wordSpacing:'0px',filter:'none',globalAlpha:1,save(){(this.filters??=[]).push([this.filter,this.globalAlpha]);},restore(){const [filter,alpha]=this.filters.pop();this.filter=filter;this.globalAlpha=alpha;},beginPath(){},rect(){},clip(){},translate(x,y){translations.push([x,y]);},scale(){},createLinearGradient(){return {addColorStop(){}}},fillRect(x,y,width,height){fills.push({fill:this.fillStyle,x,y,width,height});},fillText(t,x,y){painted.push(t);fontSamples.push({t,font:this.font,x,y,wordSpacing:this.wordSpacing,fill:this.fillStyle,filter:this.filter,alpha:this.globalAlpha});},drawImage(image,...args){drawn.push(image);drawLog.push({image,args,filter:this.filter,alpha:this.globalAlpha});},measureText(t){return {width:t.length*30};}}};
  const v={kind:'video',stop(){trackStops++;}},a={kind:'audio',stop(){trackStops++;}};
  w.HTMLCanvasElement.prototype.captureStream=function(fps){assert.equal(fps,30);streams.push([this.width,this.height]);return {getVideoTracks:()=>[v]};};
  w.MediaStream=class{constructor(tracks){this.tracks=tracks;}getTracks(){return this.tracks;}};
@@ -3078,11 +3078,15 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  // The original card header controls are functional in preview only;
  // switching tone does not alter the chosen colour semantics or article text.
  const tone=d.querySelector('[data-esh-tone]');
+ assert.deepEqual(Array.from(tone.options,x=>x.value),['dark','gray','light']);
+ tone.value='gray';tone.dispatchEvent(new w.Event('change'));assert.equal(fills.at(-1).fill,'#292b30');assert.equal(sample('공급망 진입 기대감').fill,'#909090');assert.equal(sample('현우산업').fill,'#f0818a');
+ toggle.click();menu.querySelector('[data-esh-size-choice="1920"]').click();assert.equal(fills.at(-1).fill,'#292b30');assert.equal(fills.at(-1).width,1920);
+ toggle.click();menu.querySelector('[data-esh-size-choice="1080"]').click();assert.equal(fills.at(-1).fill,'#292b30');assert.equal(fills.at(-1).height,1920);
  tone.value='light';tone.dispatchEvent(new w.Event('change'));
  assert.equal(sample('종목').fill,'#66686D');assert.equal(sample('왜 올랐을까?').fill,'#936800');assert.equal(sample('현우산업').fill,'#b94250');
- assert.equal(sample('공급망 진입 기대감').fill,'#35373a');
+ assert.equal(sample('공급망 진입 기대감').fill,'#35373a');assert.equal(fills.at(-1).fill,'#ffffff');
  tone.value='dark';tone.dispatchEvent(new w.Event('change'));
- assert.equal(sample('종목').fill,'#A9A9A9','dark main classification is gray');assert.equal(sample('왜 올랐을까?').fill,'#d4bd78','dark sub classification is yellow');assert.equal(sample('현우산업').fill,'#f0818a','dark portrait stock title matches broadcast pink');assert.equal(sample('공급망 진입 기대감').fill,'#909090','dark portrait caption returns to original gray');
+ assert.equal(sample('종목').fill,'#A9A9A9','dark main classification is gray');assert.equal(sample('왜 올랐을까?').fill,'#d4bd78','dark sub classification is yellow');assert.equal(sample('현우산업').fill,'#f0818a','dark portrait stock title matches broadcast pink');assert.equal(sample('공급망 진입 기대감').fill,'#909090','dark portrait caption returns to original gray');assert.equal(fills.at(-1).fill,'#0f1013');
  // Recording article titles use the same muted category palette in both aspect ratios.
  for (const [main,subject,fill] of [['시장','나스닥','#f0818a'],['업종','사이버보안','#6cc5a0'],['테마','AI 데이터센터','#80a9ef']]) {
   w.GaemiGTPEditorialShorts.select({id:'color-'+main},{subject,main,sub:'분석',keyword:'테스트 키워드',sectors:[],themes:[]});
@@ -3476,4 +3480,17 @@ test('rising sector rotates strong 1 to 3 and weak 1 to 3, matches direction-spe
   assert.equal(widget.parse({...data,weak_items:data.weak_items.map(r=>({...r,change_pct:0}))},market).length,3);
  }
  dom.window.close();
+});
+
+test('gray recording snapshot has isolated charcoal surfaces, while other tones stay unchanged',()=>{
+ const src=readFileSync('frontend/editorial-widget-snapshot.js','utf8');
+ const make=Function('const indexCSS=[],scripts={sector:[]},captureScript="";'+src.slice(src.indexOf('function contents('),src.indexOf('function timed('))+';return contents;')();
+ const layout={where:'left',width:360};
+ for(const tone of ['gray','dark','light']){
+  const markup=make('sector',layout,'<div></div>',tone);
+  assert.equal(markup.includes('--gtp-bg:#292b30'),tone==='gray');
+  assert.equal(markup.includes('data-theme="light"'),tone==='light');
+  assert.equal(markup.includes('class="dark"'),tone!=='light');
+ }
+ assert.match(src,/const limit=gray\?64:35/);
 });
