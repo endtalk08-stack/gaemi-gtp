@@ -56,7 +56,8 @@ function normalizeBackground(kind,market,data,now=Date.now(),schedulePeriod='wee
   return {kind,market,asOf:data.rank_as_of,stale:data.stale===true,rows};
  }
  if(kind==='sector'){
-  const rows=data.items.slice(0,3).filter(r=>Number.isInteger(r.rank)&&typeof r.name==='string'&&Number.isFinite(r.change_pct)&&r.change_pct>0&&Array.isArray(r.stocks)&&r.stocks.every(s=>typeof s.name==='string'&&Number.isFinite(s.change_pct)));
+  const valid=r=>Number.isInteger(r.rank)&&typeof r.name==='string'&&Number.isFinite(r.change_pct)&&Array.isArray(r.stocks)&&r.stocks.every(s=>typeof s.name==='string'&&Number.isFinite(s.change_pct));
+  const rows=[...data.items.slice(0,3).filter(r=>valid(r)&&r.change_pct>0),...(Array.isArray(data.weak_items)?data.weak_items.slice(0,3).filter(r=>valid(r)&&r.change_pct<0):[])];
   if(data.market!==market||!Number.isFinite(Date.parse(data.as_of)))return null;
   return {kind,market,asOf:data.as_of,stale:data.stale===true,rows};
  }

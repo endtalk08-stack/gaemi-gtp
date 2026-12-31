@@ -46,7 +46,7 @@ export async function onRequestGet(context) {
   try {
     const data=await response.clone().json();
     if(data?.ok!==true||data.market!==market||!Array.isArray(data.items))return response;
-    const targets=data.items.slice(0,3).filter(row=>row?.change_pct>0&&Array.isArray(row.stocks));
+    const targets=[...data.items.slice(0,3).filter(row=>row?.change_pct>0),...(Array.isArray(data.weak_items)?data.weak_items.slice(0,3).filter(row=>row?.change_pct<0):[])].filter(row=>Array.isArray(row.stocks));
     const needsRegistry=targets.some(row=>row.stocks.some(stock=>{
       const symbol=symbolOf(stock);
       return symbol&&!Object.hasOwn(STOCK_TAXONOMY,symbol);
