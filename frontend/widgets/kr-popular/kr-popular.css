@@ -260,3 +260,12 @@
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__issue:not([hidden])::before {
   content:none;display:none;margin:0;
 }
+
+/* More news is a one-step expansion of the already-loaded feed; keep the
+   surrounding scroll container and do not squeeze 20 articles into 10 slots. */
+.gtv.kr-popular--typography.kr-popular--us-news .kr-popular__more:not([hidden]) {
+  display:block!important;font-size:15px;color:var(--gtp-text);min-height:32px;
+}
+.gtv.kr-popular--typography.kr-popular--us-news.kr-popular--us-news-expanded #krPopularRows {
+  min-height:0;align-content:start;
+}

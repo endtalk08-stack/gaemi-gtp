@@ -2859,6 +2859,9 @@ test('US compact right news keeps the latest ten even when panel dimensions chan
  assert.deepEqual(tickers(),Array.from({length:10},(_,i)=>'FIX'+i));
  panelHeight=1080;w.dispatchEvent(new w.Event('resize'));assert.equal(list.style.getPropertyValue('--us-news-fill-height'),'676px');
  assert.deepEqual(tickers(),Array.from({length:10},(_,i)=>'FIX'+i));
+ const moreButton=d.querySelector('[data-kr-popular-more]');assert.equal(moreButton.hidden,false);assert.equal(moreButton.textContent,'더보기');
+ moreButton.click();assert.deepEqual(tickers(),Array.from({length:20},(_,i)=>'FIX'+i));assert.equal(moreButton.textContent,'접기');assert.equal(list.style.getPropertyValue('--us-news-fill-height'),'');
+ moreButton.click();assert.deepEqual(tickers(),Array.from({length:10},(_,i)=>'FIX'+i));assert.equal(moreButton.textContent,'더보기');
  assert.equal(roll,undefined);
  dom.window.close();
 });
