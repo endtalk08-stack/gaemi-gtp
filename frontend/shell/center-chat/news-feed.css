@@ -499,7 +499,7 @@
    lines stay single-row with distributed spacing even on a narrow phone. */
 .gaemi-news-page #mainHeroView .gaemi-home-slogan {
   position:absolute; top:clamp(12px,2.5vh,26px); left:0; right:0;
-  display:flex; flex-direction:column; gap:6px; container-type:inline-size;
+  display:flex; flex-direction:column; gap:0; container-type:inline-size;
   color:var(--gtp-text-2,var(--gtp-text)); pointer-events:none;
 }
 .gaemi-news-page #mainHeroView .gaemi-home-slogan__row {
@@ -513,18 +513,18 @@
 }
 .gaemi-news-page #mainHeroView .fm-home-typography.is-active {top:clamp(80px,15vh,132px)}
 @media(max-width:640px) {
-  .gaemi-news-page #mainHeroView .gaemi-home-slogan {top:12px;gap:4px}
+  .gaemi-news-page #mainHeroView .gaemi-home-slogan {top:12px;gap:0}
   .gaemi-news-page #mainHeroView .fm-home-typography.is-active {top:76px}
 }
 @media(max-height:540px) {
-  .gaemi-news-page #mainHeroView .gaemi-home-slogan {top:6px;gap:3px}
+  .gaemi-news-page #mainHeroView .gaemi-home-slogan {top:6px;gap:0}
   .gaemi-news-page #mainHeroView .gaemi-home-slogan__row {font-size:clamp(11px,4.4cqw,24px)}
   .gaemi-news-page #mainHeroView .fm-home-typography.is-active {top:62px}
 }
 
 /* The long second line fits independently without shrinking the first row. */
 .gaemi-news-page #mainHeroView .gaemi-home-slogan .gaemi-home-slogan__row--brand {
-  font-size:clamp(9px,4.14cqw,29px);
+  font-size:clamp(9px,4.14cqw,29px); margin-top:-.18em;
 }
 @media(max-height:540px) {
   .gaemi-news-page #mainHeroView .gaemi-home-slogan .gaemi-home-slogan__row--brand {font-size:clamp(9px,3.8cqw,22px)}
