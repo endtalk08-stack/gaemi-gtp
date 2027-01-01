@@ -310,35 +310,22 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
  }
  function stockMentionPop(mention){
   if(!portrait||!mention?.symbol||!mention.name||!Number.isFinite(mention.age))return;
-  const icon=window.GaemiGTPStockMarks?.[mention.symbol],ticker=window.GaemiGTPTickerMarks?.stock?.(mention.symbol);
-  if(!icon&&!ticker)return;
   const enter=Math.max(0,Math.min(1,mention.age/.16));
   const scalePop=enter<.65?.84+.25*(enter/.65):1.09-.09*((enter-.65)/.35);
   const alpha=Math.min(1,mention.age/.05,mention.interrupted?1:mention.remaining/.18);
   if(!(alpha>0))return;
-  const symbolSize=114*scale,gap=22*scale,max=W*.92;let px=116*scale;
+  // A single oversized issuer name, not a logo/name pair. Keep the same
+  // lower-caption clearance and prevent even the pop overshoot from clipping.
+  const max=W*.96;let px=260*scale;
   font(px,900);
-  while(px>56*scale&&ctx.measureText(mention.name).width+symbolSize+gap>max){px-=2*scale;font(px,900);}
-  const nameWidth=Math.min(ctx.measureText(mention.name).width,max-symbolSize-gap),total=symbolSize+gap+nameWidth;
-  ctx.save();ctx.globalAlpha=alpha;ctx.translate(W/2,H*.645-8*scale*(1-enter));ctx.scale(scalePop,scalePop);
-  let logoDrawn=false;const left=-total/2;
-  if(icon?.path&&typeof Path2D==='function'){
-   const box=String(icon.viewBox||'0 0 24 24').split(/\s+/).map(Number);
-   if(box.length===4&&box.every(Number.isFinite)&&box[2]>0&&box[3]>0){
-    try{
-     const path=new Path2D(icon.path),ratio=symbolSize/Math.max(box[2],box[3]);
-     ctx.save();try{ctx.translate(left+(symbolSize-box[2]*ratio)/2,-box[3]*ratio/2);ctx.scale(ratio,ratio);ctx.translate(-box[0],-box[1]);ctx.fillStyle='#'+String(icon.color||'909090').replace(/^#/,'');ctx.fill(path);logoDrawn=true;}finally{ctx.restore();}
-    }catch(_){}
-   }
-  }
-  if(!logoDrawn&&ticker){
-   ctx.fillStyle=ticker.color;
-   if(typeof ctx.roundRect==='function'){ctx.beginPath();ctx.roundRect(left,-symbolSize*.36,symbolSize,symbolSize*.72,14*scale);ctx.fill();}
-   else ctx.fillRect(left,-symbolSize*.36,symbolSize,symbolSize*.72);
-   const tickerPx=Math.min(42*scale,symbolSize*.89/Math.max(1,ticker.label.length)*1.65);
-   font(tickerPx,800);ctx.fillStyle='#d8d8d8';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(ticker.label,left+symbolSize/2,0,symbolSize*.9);
-  }
-  if(logoDrawn||ticker){font(px,900);ctx.fillStyle=light?'#35373a':'#c4c4c4';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(mention.name,left+symbolSize+gap,0,nameWidth);}
+  const initial=ctx.measureText(mention.name).width;
+  if(initial>max){px*=max/initial;font(px,900);}
+  const width=Math.max(1,ctx.measureText(mention.name).width);
+  const stretch=Math.min(1.22,max/width);
+  ctx.save();ctx.globalAlpha=alpha;ctx.translate(W/2,H*.615-8*scale*(1-enter));
+  ctx.scale(Math.min(scalePop*stretch,max/width),scalePop);
+  ctx.fillStyle=light?'#35373a':'#c4c4c4';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(mention.name,0,0,max);
   ctx.restore();
  }
  function mascot(x,y,w,h){

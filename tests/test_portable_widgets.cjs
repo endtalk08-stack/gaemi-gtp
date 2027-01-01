@@ -3146,7 +3146,8 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(d.querySelector('[data-esh-stock-effects]').checked,true);
  let effectAt=painted.length;
  report('mouth','half',{symbol:'NVDA',name:'엔비디아',age:.12,remaining:.8,interrupted:true});
- assert.ok(painted.slice(effectAt).includes('엔비디아'));assert.ok(painted.slice(effectAt).includes('NVDA'));
+ assert.ok(painted.slice(effectAt).includes('엔비디아'));assert.ok(!painted.slice(effectAt).includes('NVDA'),'stock name only, no logo or ticker chip');
+ assert.ok(parseFloat(sample('엔비디아').font.split(' ')[1])>=250,'short name is substantially enlarged');assert.ok(translations.some(([x,y])=>x===540&&y>1920*.605&&y<=1920*.615),'pop raised above prior 64.5% height');
  effectAt=painted.length;
  report('mouth','half',{symbol:'AMD',name:'AMD',age:.12,remaining:1.8,interrupted:false});
  assert.ok(painted.slice(effectAt).includes('AMD'));assert.ok(!painted.slice(effectAt).includes('엔비디아'));
