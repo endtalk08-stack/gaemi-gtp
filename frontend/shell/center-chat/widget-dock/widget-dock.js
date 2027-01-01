@@ -1231,7 +1231,7 @@
       const id = card.dataset.centralWidgetId;
       cards.set(id, card);
       if (onEditorialPage()) catalog()[id]?.mount?.(card.querySelector('[data-editorial-widget-mount]'));
-      if (onNewsPage()) card.querySelectorAll('[data-schedule-toggle],[data-schedule-close],[data-watchlist-toggle],[data-watchlist-close]').forEach(control => control.remove());
+      if (onNewsPage()) card.querySelectorAll('[data-schedule-close],[data-watchlist-close]').forEach(control => control.remove());
       addCardActions(card, id);
       if (embeddedHost && isEmbeddedMarket(id)) {
         card.dataset.industryMarketEmbedded = 'true';
