@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>모바일 미국 업종맵 4단 검증 (테스트 데이터)</title><style>body{margin:0;background:#151515;color:#ddd;font:15px Arial,sans-serif}h2,p{margin:12px}main{display:flex;gap:12px;align-items:start;overflow:auto;padding:0 12px}iframe{border:1px solid #555;flex:none}section{flex:none}h3{margin:8px 0}</style><h2>모바일 미국 업종맵 실제 렌더러 미리보기</h2><p>검증용 가상 시총·등락률입니다. 실제 시장 데이터가 아닙니다. 각 화면은 독립적으로 세로 스크롤됩니다.</p><main id="proof"></main><script>
+const fixtureCode = async function(){
+ window.GaemiGTPPageMode='broadcast';
+ const roster={software:['ANT','AAPL','MSFT','PANW','CRWD','ORCL','CSCO','PLTR'],semiconductors:['NVDA','MU','SNDK','AMD','AVGO','INTC','TSM','MRVL','ASML','LRCX','AMAT','SKHY'],healthcare:['LLY','GILD','MRNA','UNH'],bitcoin_related:['MSTR','COIN','HOOD','IREN'],energy:['GEV','LNG','XOM','CVX'],communication:['SPCX','META','GOOGL','APP'],finance:['JPM','V','BRKB','MA'],consumer_staples:['WMT','COST','KO','PEP'],industrials:['BE','UBER','CAT','VRT'],consumer_discretionary:['TSLA','AMZN','HD','BKNG']};
+ const names={ANT:'앤트로픽',AAPL:'애플',MSFT:'마이크로소프트',PANW:'팔로알토',CRWD:'크라우드스트라이크',ORCL:'오라클',CSCO:'시스코',PLTR:'팔란티어',NVDA:'엔비디아',MU:'마이크론',SNDK:'샌디스크',AVGO:'브로드컴',INTC:'인텔',MRVL:'마벨',LRCX:'램리서치',AMAT:'어플라이드',SKHY:'SK하이닉스',LLY:'일라이 릴리',GILD:'길리어드',MRNA:'모더나',UNH:'유나이티드헬스',MSTR:'스트래티지',COIN:'코인베이스',HOOD:'로빈후드',IREN:'아이렌',GEV:'GE버노바',LNG:'셰니어',XOM:'엑슨모빌',CVX:'셰브론',SPCX:'스페이스X',META:'메타',GOOGL:'알파벳',APP:'앱러빈',JPM:'JP모건',V:'비자',BRKB:'버크셔',MA:'마스터카드',WMT:'월마트',COST:'코스트코',KO:'코카콜라',PEP:'펩시코',BE:'블룸에너지',UBER:'우버',CAT:'캐터필러',VRT:'버티브',TSLA:'테슬라',AMZN:'아마존',HD:'홈디포',BKNG:'부킹홀딩스'};
+ const cap=[100,78,67,41,24,21,15,12,10,9,8,7];
+ const data={items:Object.entries(roster).map(([key,tickers])=>({key,stocks:tickers.map((symbol,i)=>({symbol,name:names[symbol]||symbol,market_cap_usd:1e9*cap[i],change_pct:(i%2? -1:1)*(1+i/10)}))}))};
+ const js=await fetch('/shell/left-market-sidebar/market-sidebar.js').then(r=>r.text());
+ const geometry=js.slice(js.indexOf('    const TREEMAP_MIN_WIDTH ='),js.indexOf('    const bindIndustryTreemapResize ='));
+ const render=js.slice(js.indexOf('    const renderIndustryMapFor ='),js.indexOf('    const renderIndustryMap ='));
+ const stubs="let requestedIndustryHeight=0,industryTreemapSizeKey='',industryRestQuotes=[],industryMapVerifiedAt=0;const bindIndustryTreemapResize=()=>{},canonicalCompanyTicker=x=>x,canonicalMarkTicker=x=>x,industrySymbol=x=>x,industryTickerMark=()=>document.createElement('span'),tradingValueDisplayName=x=>x.name,industryQuoteFor=s=>['XLK','SOXX','XLC','XLY','XLF','XLP','XLE','XLV','IBIT','XLI'].includes(s)?{change_pct:-.92}:null,closeExpired=()=>false,formatChange=x=>x==null?'':(x>0?'+':'')+x.toFixed(2)+'%',mapTileColor=x=>({tone:(x>0?'is-up':'is-down')+' heat-mid'}),rememberIndustryEtfQuotes=()=>{},verifiedHeatmap=()=>false;";
+ const paint=eval('(()=>{'+stubs+geometry+render+';return renderIndustryMapFor;})()');
+ paint(data,document.getElementById('marketIndustryMap'));
+};
+for(const width of [500,375,1440]){
+ const s=document.createElement('section');s.innerHTML='<h3>'+width+'px</h3>';
+ const f=document.createElement('iframe');f.width=width;f.height=width===1440?810:975;
+ f.srcdoc='<!doctype html><meta charset=utf-8><link rel=stylesheet href="/shell/left-market-sidebar/market-sidebar.css"><link rel=stylesheet href="/widgets/industry/industry-widget.css"><style>html,body{margin:0;background:#151515;color:#ddd;font:15px Arial,sans-serif}#mainContent{height:auto}#marketIndustryMap{width:100%;box-sizing:border-box}.industry-map-stock,.industry-map-sector{color:#ded8cb!important;background:var(--industry-tile-bg,#4c383e)!important}</style><main id="mainContent"><div id="centralWidgetDockBody"><div data-central-widget-id="industry"><div class="industry-sector-us-standard" data-industry-widget-target><div id="marketIndustryMap"></div></div></div></div></main><scr'+'ipt>('+fixtureCode.toString()+')().catch(e=>document.body.append(String(e)))<\/scr'+'ipt>';
+ s.append(f);document.getElementById('proof').append(s);
+}
+</script>
