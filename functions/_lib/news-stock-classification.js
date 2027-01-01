@@ -10,8 +10,12 @@ const valid=s=>/^(?:[A-Z][A-Z0-9.\-]{0,14}|[0-9][A-Z0-9]{5})$/.test(s);
 export function indexStockClassifications(data){
   if(data?.schema_version!==1||typeof data.taxonomy_version!=='string'||!Array.isArray(data.groups))throw Error('invalid_stock_registry');
   const indices={KR:new Map(),US:new Map()};
+  const sectors=new Set(),industries=new Map();
   for(const group of data.groups){
     if(typeof group.sector!=='string'||!group.sector||typeof group.industry!=='string'||!group.industry)throw Error('invalid_stock_classification');
+    sectors.add(group.sector);
+    if(!industries.has(group.industry))industries.set(group.industry,new Set());
+    industries.get(group.industry).add(group.sector);
     for(const market of ['KR','US']){
       if(!Array.isArray(group[market]))throw Error('invalid_stock_group');
       for(const raw of group[market]){
@@ -25,7 +29,14 @@ export function indexStockClassifications(data){
       }
     }
   }
-  return {version:data.taxonomy_version,lookup(value){
+  return {version:data.taxonomy_version,related(values){
+    const sector=new Set(),industry=new Set();
+    for(const label of values){
+      if(sectors.has(label))sector.add(label);
+      if(industries.has(label)){industry.add(label);for(const parent of industries.get(label))sector.add(parent);}
+    }
+    return {sectors:[...sector],industries:[...industry]};
+  },lookup(value){
     const symbol=symbolOf(value);
     const market=/^[0-9][A-Z0-9]{5}$/.test(symbol)?'KR':'US';
     return indices[market].get(symbol)||null;
@@ -47,11 +58,13 @@ async function readStockClassifications(env){
   return value;
 }
 export async function attachStockClassifications(env,rows){
-  if(!rows.some(row=>Array.isArray(row.tickers)&&row.tickers.length))return rows;
+  if(!rows.length)return rows;
   const registry=await readStockClassifications(env);
   if(!registry)return rows;
   return rows.map(row=>{
     const stocks=[...new Map((Array.isArray(row.tickers)?row.tickers:[]).map(t=>registry.lookup(t)).filter(Boolean).map(s=>[s.symbol,s])).values()];
-    return stocks.length?{...row,stock_classifications:stocks}:row;
+    const labels=[row.related_sectors,row.related_themes,row.industries,[row.sector_name,row.theme_name,row.theme_label]].flatMap(x=>Array.isArray(x)?x:[]).filter(x=>typeof x==='string').map(x=>x.trim());
+    const related=registry.related(labels);
+    return {...row,related_classifications:related,...(stocks.length?{stock_classifications:stocks}:{})};
   });
 }

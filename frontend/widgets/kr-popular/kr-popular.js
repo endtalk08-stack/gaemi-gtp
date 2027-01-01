@@ -186,12 +186,13 @@
         const left=document.createElement('span');left.className='kr-popular__left-group';
         const nameGroup=document.createElement('span');nameGroup.className='kr-popular__name-group';
         const ticker=label('kr-popular__ticker','');const name=label('market-stock-name','');nameGroup.append(ticker,name);left.append(nameGroup);
+        const category=label('kr-popular__news-category','');left.append(category);
         const taxonomy=document.createElement('span');taxonomy.className='kr-popular__taxonomy';
         const taxonomySector=label('kr-popular__taxonomy-sector',''),taxonomyThemes=label('kr-popular__taxonomy-themes','');taxonomy.append(taxonomySector,taxonomyThemes);
         const issue=label('market-stock-issue kr-popular__issue','');
         const age=label('kr-popular__article-age','');
-        headline.append(left,age,taxonomy,issue);content.append(headline);row.append(content);
-        parts={ticker,name,age,issue,taxonomy,taxonomySector,taxonomyThemes};rowParts.set(row,parts);
+        headline.append(left,issue,taxonomy,age);content.append(headline);row.append(content);
+        parts={ticker,name,category,age,issue,taxonomy,taxonomySector,taxonomyThemes};rowParts.set(row,parts);
       }
       row.dataset.popularStock=item.id;
       updateUsTicker(parts.ticker,item.symbol,item.mark,item.kind||'stock');
@@ -203,11 +204,12 @@
       const published=Date.parse(item.published_at);
       parts.age.title=Number.isFinite(published)?new Date(published).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'';
       updateArticleAge(parts.age);
-      setText(parts.taxonomySector,item.sector||'');parts.taxonomySector.hidden=!parts.taxonomySector.textContent;
-      setText(parts.taxonomyThemes,(item.themes||[]).join(' · '));parts.taxonomyThemes.hidden=!parts.taxonomyThemes.textContent;
+      setText(parts.category,item.category||'');parts.category.hidden=!parts.category.textContent;
+      setText(parts.taxonomySector,(item.relatedSectors||[item.sector]).filter(Boolean).join(' · '));parts.taxonomySector.hidden=!parts.taxonomySector.textContent;
+      setText(parts.taxonomyThemes,(item.industries||item.themes||[]).join(' · '));parts.taxonomyThemes.hidden=!parts.taxonomyThemes.textContent;
       parts.taxonomy.title=[parts.taxonomySector.textContent,parts.taxonomyThemes.textContent].filter(Boolean).join(' · ');
       parts.taxonomy.hidden=!parts.taxonomy.title;
-      setText(parts.issue,item.keyword);parts.issue.title=item.keyword;parts.issue.hidden=false;
+      setText(parts.issue,item.title||item.keyword);parts.issue.title=item.title||item.keyword;parts.issue.hidden=false;
       ordered.push(row);
     }
     const keep=new Set(ordered);for(const node of Array.from(out.children))if(!keep.has(node))node.remove();

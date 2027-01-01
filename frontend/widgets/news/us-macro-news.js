@@ -17,7 +17,7 @@
       .then(response => (response.ok ? response.json() : null))
       .then(data => {
         if (data?.ok === true && Array.isArray(data.items)) {
-          const sig = r => r && [r.id, r.title, r.keyword, r.editorial_edited ? r.body : '', r.image_url || '', r.indicator_intro || '', r.article_format || '', r.stock_classifications || []];
+          const sig = r => r && [r.id, r.title, r.keyword, r.editorial_edited ? r.body : '', r.image_url || '', r.indicator_intro || '', r.article_format || '', r.stock_classifications || [], r.related_classifications || null];
           const changed = JSON.stringify(data.items.map(sig)) !== JSON.stringify(rows.map(sig));
           rows = data.items;
           fetchedAt = Date.now();
@@ -84,6 +84,7 @@
       ...(taxonomy && Array.isArray(row.related_themes) && row.related_themes.length
         ? { related_themes: row.related_themes.filter(x => typeof x === 'string' && x.trim()) } : {}),
       ...(Array.isArray(row.stock_classifications) ? {stock_classifications:row.stock_classifications} : {}),
+      ...(row.related_classifications ? {related_classifications:row.related_classifications} : {}),
       translated_at: String(row.translated_at || ''), time: '', url: row.url,
       // 관련 종목 / 이슈 / 시장 labelled on the server by fixed rules (backend/news_rules.py).
       tickers: (Array.isArray(row.tickers) ? row.tickers : []).map(t => '$' + String(t).replace(/^\$/, '')),

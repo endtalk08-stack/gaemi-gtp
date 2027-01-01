@@ -2706,7 +2706,7 @@ test('optional rising-sector widget uses the existing ETF snapshot, keeps positi
   const card=w.document.querySelector('[data-central-widget-id="rising-sector"]');
   assert.equal(card.parentElement.dataset.portableWidgetSlot,'left');
   assert.equal(card.querySelector('.gswr-name').textContent,'헬스케어');
-  assert.equal(card.querySelector('.gswr-strong').textContent,'강세 섹터');
+  assert.equal(card.querySelector('.gswr-strong').textContent,'강세 업종');
   assert.deepEqual([...card.querySelectorAll('.gswr-rate')].map(x=>x.textContent),['+2.09%','+1.00%','+1.00%','+1.00%']);
   snapshot.items[0].stocks[1].change_pct=-1.23;
   [...timers.values()].find(x=>x.delay===5000).fn();
@@ -2748,8 +2748,8 @@ test('broadcast US right cards keep individual news, exact taxonomy, newest orde
  w.localStorage.setItem('gaemiGTP_broadcast_popular_market_v1','us');w.HTMLElement.prototype.getClientRects=()=>[{}];
  let roll,ageTick,calls=0;w.setInterval=(fn,ms)=>{if(ms===10000)roll=fn;if(ms===30000)ageTick=fn;return 1;};w.clearInterval=()=>{};
  w.fetch=async()=>{calls++;throw Error('unexpected request');};
- const now=Date.now(),rows=Array.from({length:22},(_,i)=>({id:'story'+i,source:'개미지티피',category:'실적',main_category:'종목',tickers:['X'+i],stock_name:i===0?'회사0(ADR)':i===1?'회사1 ADR':'회사'+i,keyword:'기사 '+i,published_at:new Date(now-61000-i*1000).toISOString(),related_sectors:['사이버보안'],related_themes:['AI 가속기','팹리스'],stock_classifications:[{symbol:'X'+i,sector:'정보기술',industry:'반도체'}]}));
- rows.unshift({...rows[0],id:'story-repeat',keyword:'두 번째 실제 기사',published_at:new Date(now-61000).toISOString()});
+ const now=Date.now(),rows=Array.from({length:22},(_,i)=>({id:'story'+i,source:'개미지티피',category:'실적',main_category:'종목',tickers:['X'+i],stock_name:i===0?'회사0(ADR)':i===1?'회사1 ADR':'회사'+i,title:'기사 제목 '+i,keyword:'기사 '+i,published_at:new Date(now-61000-i*1000).toISOString(),related_sectors:['사이버보안'],related_themes:['AI 가속기','팹리스'],stock_classifications:[{symbol:'X'+i,sector:'정보기술',industry:'반도체'}]}));
+ rows.unshift({...rows[0],id:'story-repeat',title:'두 번째 실제 기사 제목',keyword:'두 번째 실제 기사',published_at:new Date(now-61000).toISOString()});
  rows.push({...rows[21],id:'feature',tickers:['EXTRA'],stock_name:'특집회사',article_format:'us_popular_close',category:'왜 올랐어?',keyword:'특집 원인'});
  rows.push({...rows[0],id:'fake',article_format:'us_popular_surge',keyword:'급등 알림'});
  w.eval(readFileSync('frontend/widgets/news/news-data.js','utf8'));
@@ -2761,7 +2761,7 @@ test('broadcast US right cards keep individual news, exact taxonomy, newest orde
  await new Promise(r=>setTimeout(r,20));d.querySelector('[data-kr-popular-toggle]').click();
  const cards=()=>[...d.querySelectorAll('#krPopularRows > li')];
  assert.equal(cards().length,10);assert.equal(cards()[0].querySelector('.market-stock-name').textContent,'회사0');assert.equal(cards()[1].querySelector('.market-stock-name').textContent,'회사0');
- assert.equal(cards()[0].querySelector('.kr-popular__issue').textContent,'두 번째 실제 기사');
+ assert.equal(cards()[0].querySelector('.kr-popular__issue').textContent,'두 번째 실제 기사 제목');
  assert.equal(cards()[2].querySelector('.market-stock-name').textContent,'회사1');
  assert.equal(cards()[3].querySelector('.market-stock-name').textContent,'짧은 이름');
  assert.equal(cards()[0].querySelector('.kr-popular__article-age').textContent,'1분전');
@@ -2816,7 +2816,8 @@ test('broadcast US right cards keep individual news, exact taxonomy, newest orde
  assert.equal(cards()[1].querySelector('.kr-popular__taxonomy-sector').textContent,'정보기술');
  assert.equal(cards()[1].querySelector('.kr-popular__taxonomy-themes').textContent,'반도체');
  assert.equal(cards()[2].querySelector('.market-stock-name').textContent,'나스닥100');
- assert.equal(cards()[2].querySelector('.kr-popular__taxonomy-sector').textContent,'정책');
+ assert.equal(cards()[2].querySelector('.kr-popular__news-category').textContent,'정책');
+ assert.equal(cards()[2].querySelector('.kr-popular__taxonomy').hidden,true);
  assert.equal(cards()[5].querySelector('.market-stock-name').textContent,'국제유가');
  assert.equal(cards()[5].querySelector('.kr-popular__ticker').querySelector('svg'),null);
  assert.equal(cards()[5].querySelector('.kr-popular__ticker').style.backgroundColor,'rgb(55, 65, 81)');
@@ -3651,7 +3652,7 @@ test('rising sector rotates strong 1 to 3 and weak 1 to 3, matches direction-spe
   const news=[{...own,category:'왜 올랐어?',keyword:'상승 원인 제외'},{...own,category:'왜 하락했어?',keyword:'수요 둔화로 하락'}];
   for(let i=0;i<7;i++){
    assert.equal(widget.renderSnapshot(card,data,market,i,news),true);
-   const j=i%6;assert.equal(card.querySelector('.gswr-strong').textContent,j<3?'강세 섹터':'약세 섹터');
+   const j=i%6;assert.equal(card.querySelector('.gswr-strong').textContent,j<3?'강세 업종':'약세 업종');
    assert.equal(card.querySelector('.gswr-rank').textContent,(j%3+1)+'위');
    assert.equal(card.querySelector('.gswr-name').textContent,(j<3?'강':'약')+(j%3+1));
    assert.equal(card.querySelector('.gswr-sector-news').hidden,j!==3);
