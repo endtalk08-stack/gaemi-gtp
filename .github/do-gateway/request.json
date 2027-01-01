@@ -1,1 +1,1 @@
-{"operation":"enable-timer","unit":"gaemigtp-us-sector-why-up.timer"}
+{"operation":"run","path":"ops/do-gateway/verify_industry_source_state_20270102.py","request_id":"industry_source_state_20270102_0900_timer","timeout":45}
