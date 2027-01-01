@@ -69,6 +69,8 @@ test('GOOG and GOOGL selections both find the same Alphabet company news', async
     w.GaemiGTPFirstReplyActions = { appendFirstReplyActions() {} };
     w.eval(read('js/ticker-marks.js'));
     w.eval(read('js/news-app.js'));
+  const realSearchTimeout = w.setTimeout.bind(w);
+  w.setTimeout = (fn,ms,...args) => realSearchTimeout(fn,ms===5000?2000:ms,...args);
     w.GaemiGTPApp.requestStock('알파벳', { name: '알파벳', symbol, market: 'us' });
     await new Promise(resolve => setTimeout(resolve, 2100));
     const articles = [...w.document.querySelectorAll('[data-chat-news-article]')];
@@ -125,7 +127,7 @@ test('production retains the original UI and runs news search without legacy AI 
   w.addEventListener('gaemi:news-search',e=>queries.push(e.detail.query));
   w.openStockInChat('엔비디아',{name:'엔비디아',symbol:'NVDA',market:'us'});
   assert.deepEqual(queries,['엔비디아']);
-  assert.match(d.getElementById('chatArea').textContent,/생각중/);
+  assert.match(d.getElementById('chatArea').textContent,/생각중 \.\.\./);
   assert.doesNotMatch(d.getElementById('chatArea').textContent,/뭐가 궁금해|미국장 어땠어|왜 빨간불일까/);
   w.eval(read('js/first-reply-actions.js'));
   w.eval(read('js/daily-fortune.js'));
@@ -173,8 +175,8 @@ test('all-news preview has no query bubble and retains the five original article
   w.eval(read('shell/center-chat/news-search-controls.js'));
   w.eval(read('js/first-reply-actions.js'));
   w.eval(read('js/news-app.js'));
-  let finish;
-  w.setTimeout=(fn,ms)=>{assert.equal(ms,4000);finish=fn;return 1;};
+  let finish, expectedWait=4000;
+  w.setTimeout=(fn,ms)=>{assert.equal(ms,expectedWait);finish=fn;return 1;};
   w.GaemiGTPApp.showAllNews();
   assert.equal(area.querySelector('.gtp-chat-user'),null);
   assert.match(area.textContent,/조회 중입니다/);
@@ -183,9 +185,12 @@ test('all-news preview has no query bubble and retains the five original article
   assert.deepEqual([...area.querySelectorAll('[data-first-reply-action]')].map(b=>b.dataset.firstReplyAction),['copy','share','read','like','dislike']);
   area.querySelector('[data-first-reply-action="like"]').click();
   assert.equal(area.querySelector('[data-first-reply-action="like"]').getAttribute('aria-pressed'),'true');
+  expectedWait=5000;
   w.GaemiGTPApp.requestStock('엔비디아');
   assert.equal(area.querySelector('.gtp-chat-user').textContent,'엔비디아');
+  assert.equal(area.querySelector('.analysis-loading-message.is-shimmer').textContent,'생각중 ...');
   finish();
+  assert.equal(area.querySelector('.analysis-loading-message.is-shimmer'),null);
   assert.match(area.textContent,/뉴스 데이터를 불러올 수 없습니다/);
   assert.equal(area.querySelectorAll('[data-first-reply-action]').length,0);
   assert.ok(d.getElementById('bottomStockInput'));
@@ -302,7 +307,7 @@ test('home News displays all actual articles with independent original actions a
   w.GaemiGTPNewsData.notify();
   assert.equal(articles().length,0);
   assert.equal(area.querySelector('.gtp-chat-user').textContent,'엔비디아');
-  assert.match(area.textContent,/생각중/);
+  assert.match(area.textContent,/생각중 \.\.\./);
   assert.equal(d.querySelectorAll('[data-center-mode="news"]').length,2);
 });
 
@@ -377,11 +382,12 @@ test('main and bottom search reuse the same news data, with ordered animated art
   hero.value='서비스나우';w.handleHeroSearch();
   assert.equal(hero.value,'');
   assert.equal(area.querySelector('.gtp-chat-user').textContent,'서비스나우');
-  assert.match(area.textContent,/생각중/);
-  assert.equal(area.querySelectorAll('.fm-news-search-dots span').length,6);
-  assert.equal(area.querySelector('.fm-news-search-dots').getAttribute('aria-hidden'),'true');
-  assert.equal(advance(),2000);
+  assert.match(area.textContent,/생각중 \.\.\./);
+  assert.equal(area.querySelectorAll('.analysis-loading-sequence > *').length,1);
+  assert.equal(area.querySelector('.analysis-loading-message.is-visible.is-shimmer').textContent,'생각중 ...');
   assert.equal(area.querySelector('.fm-news-search-dots'),null);
+  assert.equal(advance(),5000);
+  assert.equal(area.querySelector('.analysis-loading-message.is-shimmer'),null);
   const articles=()=>[...area.querySelectorAll('[data-chat-news-article]')];
   assert.deepEqual(articles().map(a=>a.dataset.chatNewsArticle),['now2','now1']);
   assert.equal(articles()[1].hidden,true);
@@ -578,6 +584,8 @@ test('FM NEWS approved article layout uses existing metadata, actions, search an
   w.eval(read('shell/left-market-sidebar/stock-marks.js'));
   w.eval(read('js/ticker-marks.js'));w.eval(read('js/first-reply-actions.js'));
   w.eval(read('js/news-app.js'));
+  const realSearchTimeout = w.setTimeout.bind(w);
+  w.setTimeout = (fn,ms,...args) => realSearchTimeout(fn,ms===5000?2000:ms,...args);
   const homeRead=w.GaemiGTPApp.getHomeNewsArticlesForPlay();
   assert.equal(homeRead.length,7);
   assert.ok(homeRead.every(x=>x.article===null));
@@ -759,6 +767,8 @@ test('analyst headline and issue chip reuse the different stored keyword when id
   const article={id:'intel-analyst',source:'개미지티피',title:raw,display_body:raw,keyword:'목표가 하향',issues:['평균 목표주가 84.69달러 하향'],category:'투자의견',main_category:'종목',display_category:'투자의견',tickers:['$INTC'],related_sectors:['반도체'],related_themes:['파운드리'],published_at:new Date().toISOString()};
   w.eval(read('widgets/news/news-data.js'));w.GaemiGTPNewsData.registerReader(()=>[article]);
   w.eval(read('shell/left-market-sidebar/stock-marks.js'));w.eval(read('js/ticker-marks.js'));w.eval(read('js/first-reply-actions.js'));w.eval(read('js/news-app.js'));
+  const realSearchTimeout = w.setTimeout.bind(w);
+  w.setTimeout = (fn,ms,...args) => realSearchTimeout(fn,ms===5000?2000:ms,...args);
   w.GaemiGTPApp.showAllNews();
   const card=d.querySelector('[data-chat-news-article="intel-analyst"]');
   assert.equal(card.querySelector('.fm-news-title').textContent,'인텔 평균 목표주가 84.69달러 하향');
@@ -787,6 +797,8 @@ test('sector and theme chips filter actual taxonomy, even when a tag is a listed
   ];
   w.eval(read('widgets/news/news-data.js'));w.GaemiGTPNewsData.registerReader(()=>rows);
   w.eval(read('js/ticker-marks.js'));w.eval(read('js/first-reply-actions.js'));w.eval(read('js/news-app.js'));
+  const realSearchTimeout = w.setTimeout.bind(w);
+  w.setTimeout = (fn,ms,...args) => realSearchTimeout(fn,ms===5000?2000:ms,...args);
   const resultIds=()=>[...d.querySelectorAll('[data-chat-news-article]')].map(x=>x.dataset.chatNewsArticle);
   const settle=()=>new Promise(resolve=>setTimeout(resolve,2100));
   w.GaemiGTPApp.showAllNews();
@@ -818,6 +830,8 @@ test('literal sector and theme queries use the existing main-category filter, no
   ];
   w.eval(read('widgets/news/news-data.js'));w.GaemiGTPNewsData.registerReader(()=>rows);
   w.eval(read('js/ticker-marks.js'));w.eval(read('js/first-reply-actions.js'));w.eval(read('js/news-app.js'));
+  const realSearchTimeout = w.setTimeout.bind(w);
+  w.setTimeout = (fn,ms,...args) => realSearchTimeout(fn,ms===5000?2000:ms,...args);
   const ids=()=>[...d.querySelectorAll('[data-chat-news-article]')].map(x=>x.dataset.chatNewsArticle);
   const settle=()=>new Promise(resolve=>setTimeout(resolve,2100));
   for(const term of ['섹터','섹터 분류','업종']){
