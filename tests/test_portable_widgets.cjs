@@ -3141,6 +3141,18 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(parseFloat(sample('종목').font.split(' ')[1]),100);
  w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'왜 올랐을까?',direction:'up',keyword:'공급망 진입 기대감',sectors:['전자부품·디스플레이'],themes:['전자 PCB','자동차 전장']});
  d.querySelector('[data-esh-play]').click();assert.equal(tts,2);report('speaking');now+=800;report('mouth','half');
+ // Real portrait canvas draw path: the same callback drives preview and recording.
+ w.GaemiGTPTickerMarks={stock:symbol=>({label:symbol,color:'#548b16'})};
+ assert.equal(d.querySelector('[data-esh-stock-effects]').checked,true);
+ let effectAt=painted.length;
+ report('mouth','half',{symbol:'NVDA',name:'엔비디아',age:.12,remaining:.8,interrupted:true});
+ assert.ok(painted.slice(effectAt).includes('엔비디아'));assert.ok(painted.slice(effectAt).includes('NVDA'));
+ effectAt=painted.length;
+ report('mouth','half',{symbol:'AMD',name:'AMD',age:.12,remaining:1.8,interrupted:false});
+ assert.ok(painted.slice(effectAt).includes('AMD'));assert.ok(!painted.slice(effectAt).includes('엔비디아'));
+ effectAt=painted.length;report('mouth','half',null);
+ assert.ok(!painted.slice(effectAt).includes('AMD')&&!painted.slice(effectAt).includes('엔비디아'));
+
  const portraitMoving=['현우산업','섹터','테마','공급망 진입 기대감'].map(sample);
  const dx=portraitMoving[0].x-portraitInitial[0].x,dy=portraitMoving[0].y-portraitInitial[0].y;
  assert.ok(Math.abs(dx-16*Math.sin(Math.PI/6))<.01&&Math.abs(dy)<.01,'portrait headline drifts horizontally only');

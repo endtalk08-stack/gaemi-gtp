@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
+import {runInNewContext} from 'node:vm';
 const read=path=>readFileSync('frontend/'+path,'utf8');
 const index=read('index.html'),desk=read('editorial.html'),edit=read('editorial.js');
 const ui=read('editorial-shorts.js'),css=read('editorial-shorts.css'),news=read('widgets/news/news-widget.js');
@@ -22,7 +23,7 @@ test('shorts read the selected detail with existing voice/character and do not e
   assert.match(local,/broadcastText\(article\)/);
   assert.match(local,/voiceForBroadcastItem\(directText \?/);
   assert.doesNotMatch(local,/startBroadcast|broadcast\.queue|showBroadcastCaption|BroadcastChannel/);
-  assert.match(ui,/playEditorialShort\?\.\(selected\?\.article,setPhase,\{directText:text\}\)/);
+  assert.match(ui,/playEditorialShort\?\.\(selected\?\.article,setPhase,\{directText:text,stockEffects:/);
   assert.match(ui,/data-esh-script maxlength="1200"/);
   assert.match(local,/directText \|\| \(article \? broadcastText\(article\)/);
   assert.match(ui,/mouth_open\.webp/);
@@ -39,10 +40,33 @@ test('Shorts controls belong to the draggable widget header and redundant guidan
   const head=ui.match(/head\.innerHTML=.*$/m)?.[0]||'';
   assert.match(head,/data-widget-drag-handle="editorial-shorts"/);
   assert.match(head,/data-esh-play/);
-  assert.match(head,/data-esh-full/);
+  assert.doesNotMatch(head,/data-esh-full/);
   assert.match(head,/aria-controls="editorialShortsBody"/);
   assert.match(css,/\.esh-head \.gsc-head__title\{flex:1/);
   assert.match(css,/editorial-shorts"\] \{[^}]*background:none/);
   assert.doesNotMatch(ui,/data-esh-dimensions|뉴스 위젯에서 기사를 선택하거나 멘트를 쓰세요/);
   assert.doesNotMatch(edit,/준비됐어요\. 저장한 초안은 자동으로 발행되지 않아요/);
+});
+
+test('admin-only stock pops use the actual WAV duration, switch immediately, and expire',()=>{
+ const sandbox={window:{}};runInNewContext(read('js/editorial-stock-mentions.js'),sandbox);
+ const api=sandbox.window.GaemiGTPEditorialStockMentions;
+ const entries=[{symbol:'NVDA',name:'엔비디아'},{symbol:'AMD',name:'AMD',explicit:true},{symbol:'AVGO',name:'브로드컴'},{symbol:'MU',name:'마이크론'},{symbol:'AAPL',name:'애플'},{symbol:'AI',name:'AI'}];
+ const spoken='엔비디아, AMD, 브로드컴, 마이크론';
+ const found=api.collect(spoken,entries);
+ assert.deepEqual(Array.from(found,x=>x.symbol),['NVDA','AMD','AVGO','MU']);
+ const timed=api.cues(spoken,found,3.3437);
+ assert.equal(timed.length,4);assert.equal(timed[0].start,0);
+ for(let i=0;i<timed.length;i++){
+  const cue=timed[i];assert.ok(cue.end-cue.start<=2.000001);
+  assert.equal(api.active(timed,cue.start).symbol,cue.symbol);
+  if(i<timed.length-1){assert.equal(cue.end,timed[i+1].start);assert.equal(cue.interrupted,true);}
+ }
+ assert.equal(api.active(timed,3.3437),null);
+ assert.deepEqual(Array.from(api.collect('AI ETF 애플리케이션 엔비디아와 엔비디아 브로드컴',entries),x=>x.symbol),['NVDA','AVGO']);
+ const single=api.cues('엔비디아 실적에 대한 설명이 이어집니다',api.collect('엔비디아 실적에 대한 설명이 이어집니다',entries),9);
+ assert.equal(single[0].end,2);assert.equal(api.active(single,2),null);
+ assert.match(desk,/editorial-stock-mentions\.js/);assert.doesNotMatch(index,/editorial-stock-mentions\.js/);
+ assert.match(ui,/if\(!portrait\|\|!mention\?\.symbol/);
+ assert.match(news,/stockEffects\.active\(mentionCues,audio\.currentTime\)/);
 });
