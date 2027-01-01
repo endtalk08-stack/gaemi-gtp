@@ -2040,7 +2040,7 @@ test('news homepage centers greeting, anchors composer at bottom and centers mas
     assert.equal(Boolean(homeCaption),news);
     const slogan=w.document.querySelector('#mainHeroView .gaemi-home-slogan');
     assert.equal(Boolean(slogan),news);
-    if(news){assert.deepEqual(Array.from(slogan.querySelectorAll('.gaemi-home-slogan__row'),row=>Array.from(row.children,x=>x.textContent)),[['gaemiGTP NEWS'],['시장을 읽고'],['섹터를 읽고'],['재료를 읽고']]);assert.equal(slogan.querySelector('.gaemi-home-slogan__note').textContent,'나스닥은 시장이고 코스피는 종목이다');assert.match(css,/\.gaemi-home-slogan\[data-layout="poster"\] \.gaemi-home-slogan__row \{[^}]*line-height:\.78/);}
+    if(news){assert.deepEqual(Array.from(slogan.querySelectorAll('.gaemi-home-slogan__row'),row=>Array.from(row.children,x=>x.textContent)),[['gaemiGTP NEWS'],['시장을 읽고'],['섹터를 읽고'],['재료를 읽고']]);assert.equal(slogan.querySelector('.gaemi-home-slogan__quote').textContent,'나스닥은 시장이고 코스피는 종목이다');assert.equal(slogan.querySelector('.gaemi-home-slogan__author').textContent,'CHARTIST MJ');assert.equal(w.document.querySelector('#mainHeroView .fm-gaemi-home-news-label').textContent,'NEWS');assert.equal(w.document.querySelector('.gaemi-chat-top .fm-gaemi-home-news-label'),null);assert.match(css,/\.gaemi-home-slogan\[data-layout="poster"\] \.gaemi-home-slogan__row \{[^}]*line-height:\.78/);}
     if (news) {
       assert.equal(homeCaption.hidden,true);
       assert.deepEqual([...w.document.querySelectorAll('.gaemi-home-toolbar__left button')].map(b=>b.getAttribute('data-home-news-skip')||'play'),['previous','play','next']);
@@ -2048,6 +2048,46 @@ test('news homepage centers greeting, anchors composer at bottom and centers mas
     assert.match(w.document.querySelector('#mainHeroView .gaemi-home-composer').getAttribute('onsubmit'), /handleHeroSearch/);
     dom.window.close();
   }
+});
+
+
+// Ensure live caption size, including multiple lines, moves only mobile home ranks.
+test('mobile news home measures the real rank clearance for the mascot and caption',()=>{
+  const html=readFileSync('frontend/index.html','utf8');
+  const css=readFileSync('frontend/shell/center-chat/news-feed.css','utf8');
+  const dom=new JSDOM(html,{url:'https://example.test/',runScripts:'outside-only'});
+  const w=dom.window,d=w.document;
+  let observerCallback, captionTop=414, captionHeight=70;
+  w.matchMedia=q=>({matches:q.includes('orientation: portrait')});
+  w.requestAnimationFrame=callback=>{callback(0);return 1;};
+  w.ResizeObserver=class {constructor(fn){observerCallback=fn;} observe(){} disconnect(){}};
+  const rectangle=(top,bottom)=>({top,bottom,height:bottom-top,left:0,width:360,right:360});
+  w.Element.prototype.getBoundingClientRect=function(){
+    if(this.matches('.gaemi-home-center'))return rectangle(64,682);
+    if(this.matches('.gaemi-home-slogan'))return rectangle(76,199);
+    if(this.matches('.fm-gaemi-mascot'))return rectangle(500,548);
+    if(this.matches('.fm-home-caption')&&!this.hidden)return rectangle(captionTop,captionTop+captionHeight);
+    return rectangle(0,0);
+  };
+  w.eval(readFileSync('frontend/widgets/catalog/catalog.js','utf8'));
+  w.eval(readFileSync('frontend/shell/center-chat/news-feed.js','utf8'));
+  const center=d.querySelector('#mainHeroView .gaemi-home-center');
+  const caption=d.querySelector('#mainHeroView .fm-home-caption');
+  assert.equal(center.style.getPropertyValue('--gaemi-home-rank-top'),'147px');
+  assert.equal(center.style.getPropertyValue('--gaemi-home-rank-bottom'),'204px');
+  caption.hidden=false;
+  observerCallback([]);
+  assert.equal(center.style.getPropertyValue('--gaemi-home-rank-bottom'),'282px');
+  captionTop=390;captionHeight=94;
+  observerCallback([]);
+  assert.equal(center.style.getPropertyValue('--gaemi-home-rank-bottom'),'306px');
+  caption.hidden=true;
+  observerCallback([]);
+  assert.equal(center.style.getPropertyValue('--gaemi-home-rank-bottom'),'204px');
+  assert.match(css,/--gaemi-home-mobile-type:clamp\(28px,8vw,42px\)/);
+  assert.match(css,/bottom:var\(--gaemi-home-rank-bottom,190px\)/);
+  assert.match(css,/font-size:var\(--gaemi-home-mobile-type\)/);
+  dom.window.close();
 });
 
 test('news home has no latest-article rows; broadcast prompts and existing news entry remain', () => {
