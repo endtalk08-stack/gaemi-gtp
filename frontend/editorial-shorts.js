@@ -308,7 +308,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    ctx.fillText(line,x+shift.x,top+headingPx*1.15+gap+i*rowStep+.5*lineHeight+shift.y,w);
   });
  }
- function stockMentionPop(mention){
+ function stockMentionPop(mention,fullWord=false){
   if(!portrait||!mention?.symbol||!mention.name||!Number.isFinite(mention.age))return;
   const enter=Math.max(0,Math.min(1,mention.age/.16));
   const scalePop=enter<.65?.84+.25*(enter/.65):1.09-.09*((enter-.65)/.35);
@@ -321,35 +321,11 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   const initial=ctx.measureText(mention.name).width;
   if(initial>max){px*=max/initial;font(px,900);}
   const width=Math.max(1,ctx.measureText(mention.name).width);
-  const stretch=Math.min(1.22,max/width);
+  const stretch=fullWord?max/width:Math.min(1.22,max/width);
   ctx.save();ctx.globalAlpha=alpha;ctx.translate(W/2,H*.615-8*scale*(1-enter));
   ctx.scale(Math.min(scalePop*stretch,max/width),scalePop);
   ctx.fillStyle=light?'#35373a':'#c4c4c4';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.fillText(mention.name,0,0,max);
-  ctx.restore();
- }
- // Full-article experiment uses the existing lower headline region, so no
- // second floating caption or box competes with the title and mascot.
- function fullSpeechPop(cue){
-  if(!portrait||!cue?.name)return;
-  const name=cue.name.trim();if(!name)return;
-  const max=W*.94,words=name.split(/\s+/).filter(Boolean);
-  let px=200*scale,lines=[name];font(px,900);
-  const candidates=[[name],...words.slice(1).map((_,i)=>[words.slice(0,i+1).join(' '),words.slice(i+1).join(' ')])];
-  function widthOf(lines){return Math.max(...lines.map(line=>ctx.measureText(line).width));}
-  while(px>90*scale){
-   font(px,900);
-   const fits=candidates.filter(rows=>widthOf(rows)<=max);
-   if(fits.length){lines=fits.sort((a,b)=>a.length-b.length||widthOf(a)-widthOf(b))[0];break;}
-   px-=2*scale;
-  }
-  font(px,900);if(widthOf(lines)>max)lines=candidates.sort((a,b)=>widthOf(a)-widthOf(b))[0];
-  const age=Math.max(0,Number(cue.age)||0),kick=age<.09?.80+.30*(1-Math.pow(1-age/.09,3)):age<.20?1+.10*Math.pow(1-(age-.09)/.11,2):1;
-  const measured=widthOf(lines),xs=Math.min(kick,max/Math.max(1,measured));
-  ctx.save();ctx.translate(W/2,H*.835);ctx.scale(xs,kick);
-  ctx.fillStyle=light?'#35373a':'#c4c4c4';ctx.textAlign='center';ctx.textBaseline='middle';ctx.wordSpacing='0px';
-  const step=px*1.12;
-  lines.forEach((line,i)=>ctx.fillText(line,0,(i-(lines.length-1)/2)*step,max));
   ctx.restore();
  }
  function mascot(x,y,w,h){
@@ -479,9 +455,9 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   const tagHeight=captionY-tagY; // all five spaced lines fit above the fixed caption
   tags(model.sectors,model.sectorHeading??'섹터',sectorX,tagY,sectorX,tagHeight,colors.sector,'right',subjectSize,headingSize);
   tags(model.themes,model.themeHeading??'테마',themeX,tagY,W-themeX,tagHeight,colors.theme,'left',subjectSize,headingSize);
-  if(model.fullSpeechCue)fullSpeechPop(model.fullSpeechCue);else stockMentionPop(model.stockMention);
+  if(model.fullSpeechCue)stockMentionPop(model.fullSpeechCue,true);else stockMentionPop(model.stockMention);
   // Fixed 170px caption, with three reserved lines and no horizontal padding.
-  if(captionText&&!model.fullSpeechCue){
+  if(captionText){
    font(cap.px,900);ctx.fillStyle=colors.keyword;ctx.textAlign='left';ctx.textBaseline='middle';
    cap.lines.forEach((line,i)=>{
     const y=captionY+(i+.5)*captionStep,x=0,words=line.split(/\s+/).filter(Boolean);
@@ -611,7 +587,7 @@ function mount(host){
  const images=Object.fromEntries([...character.querySelectorAll('img')].map(img=>[img.dataset.mouth,img]));
  const contextAvailable=(()=>{try{return Boolean(canvas.getContext('2d'));}catch(_){return false;}})();
  if(contextAvailable)frame.classList.add('esh-canvas-active');
- function draw(previewTime=null){if(contextAvailable)renderCanvas(canvas,{...model,images,tone:tone.value,stockMention:phase==='speaking'&&stockEffects.checked&&!fullSpeech.checked?activeStockMention:null,fullSpeechCue:phase==='speaking'&&size.value==='1080'&&fullSpeech.checked?activeStockMention:null,background:size.value==='1080'&&backgroundData?{...backgroundData,positionY:widgetOffsets.get(backgroundData.kind)||0,positionX:widgetXOffsets.get(backgroundData.kind)||0,blur:widgetBlurs.get(backgroundData.kind)||0,transparency:widgetTransparencies.get(backgroundData.kind)||0}:null,hideWidgetChrome:phase==='loading'||phase==='speaking'||Boolean(recording)||finalizing},mouth,phase==='speaking'?Math.max(0,Date.now()-speakingStartedAt):Number.isFinite(previewTime)?previewTime:null);}
+ function draw(previewTime=null){if(contextAvailable)renderCanvas(canvas,{...model,images,tone:tone.value,stockMention:phase==='speaking'&&stockEffects.checked&&!(size.value==='1080'&&fullSpeech.checked)?activeStockMention:null,fullSpeechCue:phase==='speaking'&&size.value==='1080'&&fullSpeech.checked?activeStockMention:null,background:size.value==='1080'&&backgroundData?{...backgroundData,positionY:widgetOffsets.get(backgroundData.kind)||0,positionX:widgetXOffsets.get(backgroundData.kind)||0,blur:widgetBlurs.get(backgroundData.kind)||0,transparency:widgetTransparencies.get(backgroundData.kind)||0}:null,hideWidgetChrome:phase==='loading'||phase==='speaking'||Boolean(recording)||finalizing},mouth,phase==='speaking'?Math.max(0,Date.now()-speakingStartedAt):Number.isFinite(previewTime)?previewTime:null);}
  function motionVisible(){return !host.hidden&&!document.hidden&&(phase==='speaking'||Boolean(model.sectors?.length||model.themes?.length||(size.value==='1080'&&(backgroundData?.frames?.length||backgroundData?.kind==='video'))));}
  function animate(){
    if(frameRequest||!motionVisible())return;
