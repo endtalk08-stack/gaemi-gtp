@@ -1452,6 +1452,73 @@
     }
     return [...entries.values()];
   }
+  function registeredMentionTerms(article) {
+    const terms=[...(window.GaemiGTPTickerMarks?.mentionTerms?.()||[]),...(window.GaemiGTPMentionTaxonomy||[])];
+    for(const [label,symbol] of Object.entries(MARKET_SYMBOLS))terms.push({kind:'market',label,aliases:[symbol]});
+    // Article metadata already uses the registered classification vocabulary.
+    for(const [kind,field] of [['sector','related_sectors'],['sector','industries'],['theme','related_themes']]){
+      for(const label of taxonomyLabels(article,field))terms.push({kind,label});
+    }
+    for(const label of taxonomyLabels(article,'markets')){
+      if(window.GaemiGTPTickerMarks?.market?.(label))terms.push({kind:'market',label});
+    }
+    return terms;
+  }
+  function speechMentionMatches(api,spoken,article){
+    if(!api)return [];
+    try{return api.collect(spoken,editorialMentionEntries(article),registeredMentionTerms(article))||[];}
+    catch(_){return [];}
+  }
+  // Same pop as the vertical recorder, only while the live broadcast voice plays.
+  // This is a transparent layer anchored above the existing caption, not a widget.
+  const liveMention={audio:null,timer:null,node:null};
+  function stopBroadcastMention(audio=null){
+    if(audio&&liveMention.audio!==audio)return;
+    clearInterval(liveMention.timer);liveMention.timer=null;liveMention.audio=null;
+    if(liveMention.node)liveMention.node.hidden=true;
+  }
+  function startBroadcastMention(audio,spoken,item){
+    if(!IS_BROADCAST_PAGE)return;
+    stopBroadcastMention();
+    const api=window.GaemiGTPEditorialStockMentions;
+    const matches=speechMentionMatches(api,spoken,item);
+    if(!matches.length)return;
+    liveMention.audio=audio;
+    let timings=null,lastName='',lastWidth=0,measuredWidth=1;
+    function paint(){
+      if(liveMention.audio!==audio||!broadcast.running||audio.paused||audio.ended){
+        if(liveMention.node)liveMention.node.hidden=true;return;
+      }
+      const envelope=talker.audio===audio?talker.envelope:null;
+      const duration=Number.isFinite(audio.duration)&&audio.duration>0?audio.duration:envelope?.length*BROADCAST_TALKER_STEP_S;
+      if(!timings&&Number.isFinite(duration)&&duration>0)timings=api.cues(spoken,matches,duration,envelope,BROADCAST_TALKER_STEP_S);
+      const cue=api.active(timings,Number(audio.currentTime));
+      if(!cue){if(liveMention.node)liveMention.node.hidden=true;return;}
+      let node=liveMention.node;
+      if(!node){
+        node=document.createElement('div');node.className='gnw-onair-mention-pop';node.setAttribute('data-gnw-onair-mention-pop','');node.setAttribute('aria-hidden','true');
+        node.appendChild(document.createElement('span'));node.hidden=true;document.body.appendChild(node);liveMention.node=node;
+      }
+      node.hidden=false;
+      const span=node.firstElementChild,max=window.innerWidth*.96;
+      if(lastName!==cue.name||lastWidth!==max){
+        span.textContent=cue.name;span.style.fontSize='';span.style.transform='';
+        let px=parseFloat(window.getComputedStyle(span).fontSize);
+        if(!Number.isFinite(px))px=Math.min(window.innerWidth*260/1080,window.innerHeight*.1354);
+        measuredWidth=Math.max(1,span.offsetWidth||cue.name.length*px*.8);
+        if(measuredWidth>max){px*=max/measuredWidth;span.style.fontSize=px+'px';measuredWidth=Math.max(1,span.offsetWidth||max);}
+        lastName=cue.name;lastWidth=max;
+      }
+      const enter=Math.max(0,Math.min(1,cue.age/.16));
+      const scalePop=enter<.65?.84+.25*(enter/.65):1.09-.09*((enter-.65)/.35);
+      const alpha=Math.max(0,Math.min(1,cue.age/.05,cue.interrupted?1:cue.remaining/.18));
+      const xScale=Math.min(scalePop*Math.min(1.22,max/measuredWidth),max/measuredWidth);
+      span.style.transform='translateY('+(-8*(1-enter)/1080*window.innerWidth)+'px) scale('+xScale+','+scalePop+')';
+      node.style.opacity=String(alpha);
+    }
+    const safePaint=()=>{try{paint();}catch(_){stopBroadcastMention(audio);}};
+    safePaint();if(liveMention.audio===audio)liveMention.timer=setInterval(safePaint,BROADCAST_TALKER_TICK_MS);
+  }
   // The Shorts widget has its own one-shot audio and mouth state. It never
   // enters the regular broadcast queue or creates the bottom caption.
   let editorialShortSession = null;
@@ -1475,7 +1542,7 @@
     if (!text) { report('failed'); return null; }
     const spoken = broadcastSpeechText(text);
     const stockEffects = options.stockEffects === true ? window.GaemiGTPEditorialStockMentions : null;
-    const mentions = stockEffects?.collect(spoken,editorialMentionEntries(directText ? null : article)) || [];
+    const mentions = speechMentionMatches(stockEffects,spoken,directText ? null : article);
     let mentionCues = null;
     const request = new AbortController();
     let audio = null, url = null, mouthTimer = null, envelope = null, ended = false;
@@ -1719,6 +1786,7 @@
     const intro = BROADCAST_CATEGORY_INTROS[category];
     const spokenText = continuation ? text : breaking ? `속보입니다. ${text}`
       : intro && (isLive || categoryChanged || silentLongEnough) ? `${intro} ${text}` : text;
+    const spoken = broadcastSpeechText(spokenText);
     const controller = new AbortController();
     broadcast.abortController = controller;
     const response = await fetch(TTS_ENDPOINT, {
@@ -1726,7 +1794,7 @@
       mode: 'cors',
       targetAddressSpace: 'loopback',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: broadcastSpeechText(spokenText), voice: voiceForBroadcastItem(item), lang: 'ko', response_format: 'wav' }),
+      body: JSON.stringify({ text: spoken, voice: voiceForBroadcastItem(item), lang: 'ko', response_format: 'wav' }),
       signal: controller.signal
     });
     if (broadcast.abortController === controller) broadcast.abortController = null;
@@ -1774,7 +1842,7 @@
       showBroadcastTaxonomy(item);
       showBroadcastHeadline(item);
       Promise.resolve(audio.play()).then(() => {
-        if (broadcast.session === session && broadcast.running) notifyDeskAudio('speaking');
+        if (broadcast.session === session && broadcast.running) {try{startBroadcastMention(audio,spoken,item);}catch(_){stopBroadcastMention(audio);}notifyDeskAudio('speaking');}
       }).catch(fail);
     });
     try {
@@ -1784,6 +1852,7 @@
         broadcast.lastSpokenAt = Date.now();
       }
     } finally {
+      stopBroadcastMention(audio);
       hideBroadcastTaxonomy();
       hideBroadcastCaption();
       hideBroadcastBreakingCharacter();
@@ -1954,6 +2023,7 @@
   }
   function stopBroadcast() {
     if (!broadcast.running) return;
+    stopBroadcastMention();
     hideBroadcastTaxonomy();
     ++broadcast.session;
     broadcast.running = false;

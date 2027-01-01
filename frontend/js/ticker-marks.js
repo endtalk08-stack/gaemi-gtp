@@ -116,5 +116,6 @@
     });
     return el;
   }
-  window.GaemiGTPTickerMarks = Object.freeze({stock,market,forNews,forNewsList,forMainCategory,forCategory,create});
+  const mentionTerms=()=>markets.map(row=>({kind:'market',label:row[2],aliases:[...row[3]]}));
+  window.GaemiGTPTickerMarks = Object.freeze({mentionTerms,stock,market,forNews,forNewsList,forMainCategory,forCategory,create});
 }());
