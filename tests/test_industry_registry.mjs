@@ -18,7 +18,7 @@ assert.equal(r.lookup('KR','NVDA'),null);
 assert.equal(r.lookup('US','madeup'),null);
 assert.equal(r.lookup('US','BKAIF'),null);
 if(supplemented){assert.ok(r.lookup('US','GOOG'));assert.ok(r.lookup('US','BRK.B'));for (const t of ['ASML','NVO','TSM','SKHY','BRKB'])assert.equal(r.lookup('US',t),null);}
-assert.equal(r.tags('KR',['005930','000660']).related_sectors.length,1);
+assert.equal(r.tags('KR',['005930','000660']).related_industries.length,1);
 assert.deepEqual(r.tags('US',['madeup']).related_sectors,[]);
 assert.deepEqual(r.tags('US',['NVDA']).related_themes,[]);
 assert.equal(r.groups('US').reduce((n,x)=>n+x.count,0),supplemented?7841:7839);
@@ -36,7 +36,7 @@ console.log('PASS: actual verified registry, 130 industries, exact ticker matchi
 
 const oldArticle={tickers:['NVDA'],title:'preserve title',body:'preserve body',keyword:'preserve keyword',url:'https://example.com',related_sectors:['wrong sector'],related_themes:['wrong theme']};
 const newArticle=canonicalArticle(oldArticle,r);
-assert.equal(newArticle.related_sector_ids[0],nvda.industry_id);
+assert.equal(newArticle.related_industry_ids[0],nvda.industry_id);
 assert.deepEqual(newArticle.related_themes,[]);
 assert.equal(newArticle.body,oldArticle.body);
 assert.equal(newArticle.title,oldArticle.title);
@@ -47,3 +47,19 @@ assert.equal(canonicalStock({sector:'old',price:10},'US','NO_MATCH',r).sector,un
 assert.equal(canonicalStock({sector:'old',price:10},'US','NVDA',r).price,10);
 assert.equal(canonicalStock({sector:'old'},'KR','005930',r).industry_id,nvda.industry_id);
 console.log('PASS: article contents preserved; missing ticker/taxonomy cannot resurrect legacy labels');
+
+if(registry.broad_sectors){
+  for(const market of ['US','KR'])assert.equal(r.broadGroups(market).length,11);
+  assert.equal(r.lookup('US','NVDA').sector,'정보기술');
+  assert.equal(r.lookup('KR','005930').sector_id,'information_technology');
+  assert.equal(r.broadGroups('US').reduce((n,x)=>n+x.count,0),7840);
+  assert.equal(r.broadGroups('KR').reduce((n,x)=>n+x.count,0),2634);
+  assert.equal(r.lookup('US','TVC').sector,undefined);
+  assert.equal(newArticle.related_sector_ids[0],'information_technology');
+  assert.equal(canonicalStock({sector:'old'},'KR','005930',r).sector,'정보기술');
+  const req=new Request('https://gaemigtp-main.pages.dev/admin/industry?market=US&view=sectors');
+  const response=await serveIndustry({request:req,env:{}},async()=>true,async()=>r);
+  const overview=await response.json();assert.equal(overview.items.length,11);
+  assert.ok(overview.items.find(x=>x.sector_id==='information_technology').industries.some(x=>x.industry_id===nvda.industry_id));
+  console.log('PASS: 11 broad sectors, 129 industry mappings, 10,474 broad-mapped stocks; unmapped no guess');
+}

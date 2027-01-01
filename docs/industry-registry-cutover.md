@@ -15,8 +15,13 @@ are explicitly unavailable until the market-session snapshots are validated.
   instrument is registered. No automatic alias or classification guesses.
 - The raw source puts FCX and SCCO in Other Metals/Minerals. Do not silently
   create a copper industry or pretend it is the SAVE 144-industry taxonomy.
-- The 11 high-level display groups are a separate, later crosswalk, not an
-  arbitrary membership assignment. Keep source parent to audit the mapping.
+- The 11 user-approved high-level display groups now use the explicitly cited
+  Solactive v2.0 §7.3 crosswalk: 129 industries, 10,474 stocks map to 11 sectors.
+  General Government remains unassigned (one instrument). Keep the original
+  provider parent and exact labels; broad sectors and detailed industries are
+  separate fields. The private admin endpoint supports view=sectors, sector=ID,
+  industry=ID. Widget display uses the 11 broad sectors; detailed rank and
+  constituents remain accessible as separate data.
 - The existing user-facing site and prior taxonomy are not changed by this branch.
 
 ## Cutover checklist
