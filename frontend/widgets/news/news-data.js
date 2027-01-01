@@ -111,7 +111,7 @@
       // Actual US feature articles are independent of membership; surge-only
       // alerts and KR article formats are not the requested feature analysis.
       const feature=row.source==='개미지티피'&&row.main_category==='종목'&&
-        ['왜 올랐어?','왜 떨어졌어?','왜 올랐을까?','왜 하락했을까?'].includes(row.category)&&
+        ['왜 올랐어?','왜 하락했어?','왜 떨어졌어?','왜 올랐을까?','왜 하락했을까?'].includes(row.category)&&
         !/^(?:kr_|us_popular_surge)/.test(row.article_format||'')&&
         symbols.some(s=>/^[A-Z][A-Z0-9.\-]{0,14}$/.test(s));
       if(/^(?:kr_|us_popular_surge)/.test(row.article_format||''))continue;
