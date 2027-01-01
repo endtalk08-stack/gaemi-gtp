@@ -6,6 +6,7 @@ import math
 import time
 
 from backend import us_market_ai as market
+from backend.broadcast_kr_popular import trading_day
 from backend.us_news_shared import published_at, upload_json
 
 ASSETS = ("kospi", "kosdaq")
@@ -31,7 +32,7 @@ def current_close(row, now):
     except (KeyError, ValueError, TypeError, OverflowError, OSError):
         return False
     local = now.astimezone(market.KST)
-    return stamp.date() == local.date() and stamp.time() >= CLOSE and stamp <= local
+    return trading_day(local) and stamp.date() == local.date() and stamp.time() >= CLOSE and stamp <= local
 
 
 def same_day_news(asset, now, read=market.read_stored_market_news):
@@ -46,7 +47,7 @@ def run(*, now=None, quotes=market.fetch_quotes, collect=market.collect_asset,
         clock=lambda: dt.datetime.now(dt.timezone.utc), sleeper=time.sleep, publish=True):
     now = now or clock()
     local = now.astimezone(market.KST)
-    if local.weekday() >= 5 or not ANALYZE_FROM <= local.time() < ANALYZE_UNTIL:
+    if not trading_day(local) or not ANALYZE_FROM <= local.time() < ANALYZE_UNTIL:
         print("[kr-market-close] skipped=outside_close_window", flush=True)
         return {}
     data = quotes(ASSETS)

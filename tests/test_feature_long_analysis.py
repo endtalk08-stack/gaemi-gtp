@@ -102,6 +102,12 @@ class FeatureLongTest(unittest.TestCase):
         self.assertIsNone(project(dict(row,change_pct=5,selected_sources=[]),"2026-12-23",at))
         self.assertIsNone(project(dict(row,change_pct=4.999),"2026-12-23",at))
 
+    def test_kr_holiday_skips_slots_and_rank(self):
+        for stamp in (datetime(2026,12,31,15,30,tzinfo=kr.KST), datetime(2027,1,1,10,0,tzinfo=kr.KST)):
+            self.assertIsNone(kr.scheduled_slot(stamp))
+            with self.assertRaises(ValueError):
+                kr.rank10(self._kr_board(stamp), stamp, limit=20)
+
     def test_kr_six_slots_and_existing_close(self):
         at=lambda hour, minute=0:datetime(2026,12,30,hour,minute,tzinfo=kr.KST)
         self.assertEqual(kr.INTRADAY_SLOTS,{10,12,14,16,18,20})

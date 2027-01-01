@@ -18,6 +18,20 @@ def fixture(now):
 class TestKoreanPopularity(unittest.TestCase):
     now = dt.datetime(2026, 12, 21, 9, 27, tzinfo=KST)
 
+    def test_holiday_and_new_year_delayed_open(self):
+        for day in (dt.datetime(2026, 12, 31, 8, 3, tzinfo=KST),
+                    dt.datetime(2027, 1, 1, 8, 3, tzinfo=KST)):
+            self.assertFalse(market_open(day))
+            self.assertFalse(regular_session(day))
+            with self.assertRaises(ValueError):
+                snapshot(fixture(day), day)
+        special = dt.datetime(2027, 1, 4, 9, 59, tzinfo=KST)
+        self.assertFalse(market_open(special))
+        self.assertTrue(market_open(special.replace(hour=10, minute=0)))
+        self.assertTrue(regular_session(special.replace(hour=10, minute=0)))
+        self.assertTrue(market_open(special.replace(hour=20, minute=0)))
+        self.assertTrue(market_open(special + dt.timedelta(days=1)))
+
     def test_normalizes_20_and_has_no_prices(self):
         result = snapshot(fixture(self.now), self.now)
         self.assertEqual([x["rank"] for x in result["items"]], list(range(1, 21)))
