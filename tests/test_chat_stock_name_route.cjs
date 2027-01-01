@@ -173,8 +173,8 @@ test('all-news preview has no query bubble and retains the five original article
   w.eval(read('shell/center-chat/news-search-controls.js'));
   w.eval(read('js/first-reply-actions.js'));
   w.eval(read('js/news-app.js'));
-  let finish;
-  w.setTimeout=(fn,ms)=>{assert.equal(ms,4000);finish=fn;return 1;};
+  let finish, expectedWait=4000;
+  w.setTimeout=(fn,ms)=>{assert.equal(ms,expectedWait);finish=fn;return 1;};
   w.GaemiGTPApp.showAllNews();
   assert.equal(area.querySelector('.gtp-chat-user'),null);
   assert.match(area.textContent,/조회 중입니다/);
@@ -183,9 +183,12 @@ test('all-news preview has no query bubble and retains the five original article
   assert.deepEqual([...area.querySelectorAll('[data-first-reply-action]')].map(b=>b.dataset.firstReplyAction),['copy','share','read','like','dislike']);
   area.querySelector('[data-first-reply-action="like"]').click();
   assert.equal(area.querySelector('[data-first-reply-action="like"]').getAttribute('aria-pressed'),'true');
+  expectedWait=5000;
   w.GaemiGTPApp.requestStock('엔비디아');
   assert.equal(area.querySelector('.gtp-chat-user').textContent,'엔비디아');
+  assert.ok(area.querySelector('.fm-news-thinking-mascot'));
   finish();
+  assert.equal(area.querySelector('.fm-news-thinking-mascot'),null);
   assert.match(area.textContent,/뉴스 데이터를 불러올 수 없습니다/);
   assert.equal(area.querySelectorAll('[data-first-reply-action]').length,0);
   assert.ok(d.getElementById('bottomStockInput'));
