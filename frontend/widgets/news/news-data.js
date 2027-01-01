@@ -142,7 +142,8 @@
       const id=String(row.id||''),at=Date.parse(row.published_at);
       if(!id||seen.has(id)||!Number.isFinite(at)||at>now||now-at>=86400000||/^(?:kr|us)_popular_surge$/.test(row.article_format||''))continue;
       const main=categories[row.main_category];if(!main)continue;
-      const keyword=clean(row.keyword||row.ai?.headline_keyword||list(row.issues)[0]||row.title);
+      // A missing keyword is not a license to substitute the headline or an unrelated issue.
+      const keyword=clean(row.keyword||row.ai?.headline_keyword);
       if(!keyword)continue;
       const symbols=unique(list(row.tickers).map(symbolOf)).filter(validTicker),sectors=list(row.related_sectors),themes=list(row.related_themes);
       let name=main,symbol='',kind='category',mark=null,sector='',shownThemes=[];

@@ -266,8 +266,8 @@ function cleanMarkets(raw, title, issues) {
 // Own analyst/earnings news carries one ticker; its sector and themes come from the
 // per-ticker table (backend/data/stock_sector_theme.json), not from AI.
 const STOCK_TAGGED_CATEGORIES = new Set(['실적', '투자의견', '어닝콜']);
-function stockTaxonomyTags(raw) {
-  if (raw?.source !== OWN_SOURCE || !STOCK_TAGGED_CATEGORIES.has(raw?.category)) return null;
+function stockTaxonomyTags(raw, registeredOnly = false) {
+  if (raw?.source !== OWN_SOURCE || (!registeredOnly && !STOCK_TAGGED_CATEGORIES.has(raw?.category))) return null;
   const ticker = list(raw.tickers, 5, 12).map(t => t.replace(/^\$/, '').toUpperCase())
     .find(t => Object.hasOwn(STOCK_TAXONOMY, t));
   if (!ticker) return null;
@@ -305,9 +305,11 @@ function cleanItem(raw, names, alpaca = false) {
   const displayKeyword = wire ? financialJuiceDisplayKeyword(raw, headlineKeyword) : '';
   const issues = wire ? (displayKeyword ? [displayKeyword] : factIssue ? [factIssue] : [])
     : dividend ? [dividend] : indicatorPair ? list(raw.issues, 5, 100) : own && raw.category === '실적' ? earningsIssues(raw) : indicatorIssues(raw, title);
-  const relatedSectors = wire || alpaca ? list(raw.related_sectors, 20, 80) : [];
-  const relatedThemes = wire || alpaca ? list(raw.related_themes, 20, 80) : [];
-  const stockTags = stockTaxonomyTags(raw);
+  // Ordinary stock articles are classified by the existing registered company, not by incident words.
+  const registeredOnly = alpaca && !raw.provider;
+  const relatedSectors = wire || (alpaca && !registeredOnly) ? list(raw.related_sectors, 20, 80) : [];
+  const relatedThemes = wire || (alpaca && !registeredOnly) ? list(raw.related_themes, 20, 80) : [];
+  const stockTags = stockTaxonomyTags(raw, registeredOnly);
   // Published deterministic release/opinion narratives retain all existing facts and labels.
   const impact = own && ['지표','실적','투자의견'].includes(raw.category) ? text(raw.market_impact, 300) : '';
   const articleTitle = impact && !title.endsWith(impact) ? `${title} ${impact}` : title;

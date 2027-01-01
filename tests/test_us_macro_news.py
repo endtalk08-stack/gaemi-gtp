@@ -1005,7 +1005,7 @@ class AlpacaTaxonomyTests(unittest.TestCase):
                 self.assertEqual(exporter.grounded_keyword(title, "\n".join(lines), correct), correct)
         self.assertEqual(exporter.grounded_keyword("B200 가격 인상", "실제 칩 가격 상승", "B200 가격 인상"), "B200 가격 인상")
 
-    def test_optional_classification_does_not_change_article_or_add_model_call(self):
+    def test_alpaca_model_does_not_classify_registered_companies(self):
         import io
         from collections import Counter
         from backend import us_alpaca_private as alpaca
@@ -1035,23 +1035,23 @@ class AlpacaTaxonomyTests(unittest.TestCase):
             model.assert_called_once()
             request=json.loads(model.call_args.args[0].data)
             self.assertTrue(request["messages"][0]["content"].startswith(alpaca.PROMPT))
-            self.assertIn("related_sectors",request["messages"][0]["content"])
-            self.assertIn("related_themes",request["messages"][0]["content"])
+            self.assertNotIn("related_sectors",request["messages"][0]["content"])
+            self.assertNotIn("related_themes",request["messages"][0]["content"])
             self.assertEqual(request["max_completion_tokens"],alpaca.MAX_OUTPUT)
             self.assertEqual(db.execute("SELECT count(*) FROM usage").fetchone()[0],1)
             status,raw=db.execute("SELECT status,result FROM news").fetchone()
             result=json.loads(raw)
             self.assertEqual(status,"private_ready")
             self.assertEqual({k:result[k] for k in original},original)
-            self.assertEqual(result["related_sectors"],["반도체"])
-            self.assertEqual(result["related_themes"],["DRAM"])
+            self.assertNotIn("related_sectors",result)
+            self.assertNotIn("related_themes",result)
             db.close()
             article=exporter.build_feed(path)["items"][0]
             self.assertEqual(article["title"],original["title"])
             self.assertEqual(article["body"],"\n\n".join(original["lines"]))
             self.assertEqual(article["keyword"],original["keyword"])
-            self.assertEqual(article["related_sector_ids"],["semiconductor"])
-            self.assertEqual(article["related_theme_ids"],["dram"])
+            self.assertNotIn("related_sector_ids",article)
+            self.assertNotIn("related_theme_ids",article)
 
     def test_alpaca_full_original_and_variable_paragraphs_are_preserved(self):
         import io
@@ -1104,13 +1104,13 @@ class AlpacaTaxonomyTests(unittest.TestCase):
         self.assertEqual(exporter.taxonomy_metadata(result),{})
         self.assertEqual(exporter.taxonomy_metadata({"related_sectors":["반도체"]}),{})
 
-    def test_long_article_keeps_enriched_prompt_without_local_byte_cap(self):
+    def test_long_article_uses_original_prompt_without_ai_taxonomy(self):
         from backend import us_alpaca_private as alpaca
         inp={"headline":"Micron expands production","body":"A"*20000}
         base,raw,tax=alpaca.request_payload([inp])
-        self.assertTrue(tax)
-        self.assertNotEqual(raw,base)
-        self.assertIn("related_sectors",json.loads(raw)["messages"][0]["content"])
+        self.assertEqual(tax,{})
+        self.assertEqual(raw,base)
+        self.assertNotIn("related_sectors",json.loads(raw)["messages"][0]["content"])
 
     def test_missing_taxonomy_keeps_original_prompt(self):
         from backend import us_alpaca_private as alpaca
