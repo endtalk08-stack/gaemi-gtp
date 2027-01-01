@@ -211,6 +211,25 @@ class RunTest(unittest.TestCase):
         self.assertEqual(len(self.translated), 1)
         self.assertEqual(len(self.uploads), 1)
 
+    def test_tariff_wording_correction_preserves_existing_id_and_valid_keywords(self):
+        old = dict(self.rows[0], source="FinancialJuice", category="속보",
+                   title_en="White House posts revised proclamation removing reference to 35% tariffs on Canadian passenger vehicles and core auto parts",
+                   title="백악관이 캐나다산 자동차 및 부품 35% 관세 언급을 삭제한 수정 포고문을 게시했다",
+                   want_summary=False, headline_keyword="백악관 캐나다산 자동차 관세 삭제")
+        valid = dict(old, id="b"*16, headline_keyword="캐나다산 자동차 관세 문구 삭제")
+        self.state.write_text(json.dumps({"items": [old, valid]}))
+        self.rows = [old, valid]
+        self.assertEqual(self.run_job()["status"], "published")
+        rows = self.uploads[-1][1]["items"]
+        expected = dict(old, headline_keyword="캐나다산 자동차 35% 관세 문구 삭제")
+        self.assertEqual(rows, [expected, valid])
+        self.assertEqual(json.loads(self.state.read_text())["items"], rows)
+        self.assertEqual(self.run_job()["status"], "unchanged")
+        self.assertEqual(self.translated, [])
+        self.assertEqual(len(self.uploads), 1)
+        self.assertEqual(job.grounded_wire_keyword("Canada removes tariffs", "캐나다가 자동차 관세를 삭제했다",
+                                                   "캐나다산 자동차 관세 삭제"), "캐나다산 자동차 관세 삭제")
+
     def test_legacy_local_daily_budget_does_not_block_google_fallback(self):
         self.state.write_text(json.dumps({"translate_budget": {
             "day": "2026-11-27", "chars": 16129, "limit": 500000
@@ -935,6 +954,57 @@ class WireReleaseFormatTests(unittest.TestCase):
             {"source": "연준", "title_en": "US 3-Month Bill High Yield Actual 4.28% (Forecast -, Previous 4.255%)"}))
 
 class AlpacaTaxonomyTests(unittest.TestCase):
+    def test_verified_event_qualifiers_corrected_on_analysis_and_export(self):
+        import io
+        from collections import Counter
+        from backend import us_alpaca_private as alpaca
+        from backend import us_alpaca_public_export as exporter
+        now = dt.datetime.now(dt.timezone.utc)
+        cases = [
+            ("SpaceX, Anthropic 모델 접근 일시 중단 후 복원",
+             ["머스크 CEO가 모델 접근 권한을 차단했다고 밝혔다.", "해당 접근 권한은 며칠 만에 복원되었다."],
+             "Anthropic 모델 접근 일시 중단", "모델 접근 중단 후 복원"),
+            ("아마존, 2027년 1월 Nvidia B200 예약 용량 가격 인상",
+             ["AWS가 예약된 Nvidia B200 GPU 용량에 대한 가격 체계를 조정한다고 밝혔다.",
+              "신규 요금은 GPU당 시간당 15.629달러다."],
+             "Nvidia B200 가격 인상", "AWS B200 예약 요금 인상"),
+        ]
+        for title, lines, wrong, correct in cases:
+            with self.subTest(title=title), tempfile.TemporaryDirectory() as tmp:
+                path=Path(tmp)/"pilot.sqlite3"
+                db=alpaca.connect_db(path)
+                stats=Counter()
+                original={"id":1,"publish":True,"title":title,"lines":lines,
+                          "category":"제품","keyword":wrong,"company_profiles":{}}
+                response=io.BytesIO(json.dumps({"choices":[{"finish_reason":"stop","message":{
+                    "content":json.dumps({"items":[original]},ensure_ascii=False)}}],
+                    "usage":{"total_tokens":300}}).encode())
+                response.headers={}
+                alpaca.accept(db,{"id":1,"headline":"verified event","symbols":["AMZN"],
+                    "created_at":now.isoformat(),"summary":"verified event","url":"https://example.com/one"},
+                    {"AMZN":"아마존"}, now.timestamp(),stats)
+                with patch.object(alpaca,"ranking",return_value={"AMZN":"아마존"}), \
+                        patch.object(alpaca,"shared_profiles",return_value={}), \
+                        patch.object(alpaca,"own_news",return_value=[]), \
+                        patch.object(alpaca.urllib.request,"urlopen",return_value=response) as model:
+                    alpaca.process(db,"test",stats)
+                model.assert_called_once()
+                status, raw=db.execute("SELECT status,result FROM news").fetchone()
+                result=json.loads(raw)
+                self.assertEqual(status,"private_ready")
+                self.assertEqual(result["keyword"],correct)
+                # A previously published wrong keyword is corrected in the exporter too.
+                db.execute("UPDATE news SET result=?", (json.dumps(dict(result,keyword=wrong)),))
+                db.commit()
+                db.close()
+                row=exporter.build_feed(path)["items"][0]
+                self.assertEqual(row["keyword"],correct)
+                self.assertEqual(row["issues"],[correct])
+                self.assertEqual(row["title"],title)
+                self.assertEqual(row["body"],"\n\n".join(lines))
+                self.assertEqual(exporter.grounded_keyword(title, "\n".join(lines), correct), correct)
+        self.assertEqual(exporter.grounded_keyword("B200 가격 인상", "실제 칩 가격 상승", "B200 가격 인상"), "B200 가격 인상")
+
     def test_optional_classification_does_not_change_article_or_add_model_call(self):
         import io
         from collections import Counter
