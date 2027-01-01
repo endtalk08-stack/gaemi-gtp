@@ -21,7 +21,9 @@ export function indexIndustryRegistry(data) {
       byIndustry.get(group).push(row);
     }
   }
-  if(counts.US!==data.snapshot.america_total || counts.KR!==data.snapshot.korea_total)
+  const added = data.supplement?.symbols || [];
+  if(!Array.isArray(added)||new Set(added).size!==added.length||added.some(symbol=>data.instruments[symbol]?.market!=='US'))throw Error('invalid_supplement');
+  if(counts.US!==data.snapshot.america_total+added.length || counts.KR!==data.snapshot.korea_total)
     throw Error('incomplete_registry');
   function lookup(market,ticker,exchange) {
     if(!markets.has(market)||typeof ticker!=='string')return null;

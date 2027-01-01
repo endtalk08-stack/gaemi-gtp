@@ -8,10 +8,11 @@ no public exposure, no automatic write or deployment. The owner-only endpoint
 are explicitly unavailable until the market-session snapshots are validated.
 
 ## Current coverage audit
-- 11,051 instrument records; 10,473 industrial memberships, 130 unique industries.
-- 155 of 162 old ticker rows match exactly. ASML, BRK.B, BRKB, GOOG, NVO, SKHY,
-  TSM require verification through exact symbol mode or authorized primary source.
-  No automatic alias, ADR or classification guesses.
+- 11,051 source scan records; 6 exact-symbol supplements; 11,057 unique instrument records and 10,475 industrial memberships, 130 unique industries.
+- 155 of 162 old ticker rows matched the initial snapshot. Exact-symbol query
+  resolved GOOG and BRK.B as stock, ASML/NVO/SKHY/TSM as DR (kept separately),
+  BRKB not returned; old alias explicitly points to BRK.B, but no independent
+  instrument is registered. No automatic alias or classification guesses.
 - The raw source puts FCX and SCCO in Other Metals/Minerals. Do not silently
   create a copper industry or pretend it is the SAVE 144-industry taxonomy.
 - The 11 high-level display groups are a separate, later crosswalk, not an
@@ -19,7 +20,7 @@ are explicitly unavailable until the market-session snapshots are validated.
 - The existing user-facing site and prior taxonomy are not changed by this branch.
 
 ## Cutover checklist
-1. Complete exact-symbol reconciliation and source/usage rights verification.
+1. Exact-symbol reconciliation completed for old unmatched tickers; verify remaining upstream usage rights and wider coverage.
 2. Version and back up old R2 company profiles, article tag records and static
    dictionaries. Retain existing company descriptions and source links; do not
    preserve their AI-made industry labels as active fallback.

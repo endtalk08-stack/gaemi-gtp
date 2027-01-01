@@ -5,7 +5,8 @@ import {serveIndustry} from '../functions/admin/industry.js';
 const p=process.argv[2];if(!p)throw Error('usage: node --experimental-default-type=module tests/test_industry_registry.mjs registry.json');
 const registry=JSON.parse(fs.readFileSync(p,'utf8'));
 const r=indexIndustryRegistry(registry);
-assert.equal(r.counts.US,8400);
+const supplemented=Boolean(registry.supplement);
+assert.equal(r.counts.US,supplemented?8406:8400);
 assert.equal(r.counts.KR,2651);
 assert.equal(r.groups('US').length,130);
 assert.equal(r.groups('KR').length,114);
@@ -16,10 +17,11 @@ assert.equal(nvda.source_industry,'Semiconductors');
 assert.equal(r.lookup('KR','NVDA'),null);
 assert.equal(r.lookup('US','madeup'),null);
 assert.equal(r.lookup('US','BKAIF'),null);
+if(supplemented){assert.ok(r.lookup('US','GOOG'));assert.ok(r.lookup('US','BRK.B'));for (const t of ['ASML','NVO','TSM','SKHY','BRKB'])assert.equal(r.lookup('US',t),null);}
 assert.equal(r.tags('KR',['005930','000660']).related_sectors.length,1);
 assert.deepEqual(r.tags('US',['madeup']).related_sectors,[]);
 assert.deepEqual(r.tags('US',['NVDA']).related_themes,[]);
-assert.equal(r.groups('US').reduce((n,x)=>n+x.count,0),7839);
+assert.equal(r.groups('US').reduce((n,x)=>n+x.count,0),supplemented?7841:7839);
 assert.equal(r.groups('KR').reduce((n,x)=>n+x.count,0),2634);
 let request=new Request('https://gaemigtp-main.pages.dev/admin/industry?market=US');
 let res=await serveIndustry({request,env:{}},async()=>false,async()=>{throw Error('must not read')});
@@ -30,4 +32,4 @@ let body=await res.json();assert.equal(body.items.length,130);assert.equal(body.
 request=new Request('https://gaemigtp-main.pages.dev/admin/industry?market=KR&industry='+samsung.industry_id);
 res=await serveIndustry({request,env:{}},async()=>true,async()=>r);body=await res.json();
 assert.ok(body.items.some(x=>x.ticker==='005930'));assert.ok(body.items.every(x=>x.industry_id===samsung.industry_id&&x.market==='KR'));
-console.log('PASS: actual 11,051-row registry, 130 industries, exact ticker matching, authorization, groups, constituents, no guessed missing prices');
+console.log('PASS: actual verified registry, 130 industries, exact ticker matching, authorization, groups, constituents, no guessed missing prices');
