@@ -3663,3 +3663,19 @@ test('repeat mentions restart the large stock pop on each spoken occurrence',()=
  assert.equal(api.active(quick,quick[1].start).age,0);
  assert.equal(api.active(quick,1.9),null);
 });
+
+test('registered market, sector and theme words share the stock cue stream',()=>{
+ const sandbox={window:{}};const vm=require('node:vm');
+ for(const file of ['editorial-stock-mentions.js','editorial-mention-taxonomy.js','ticker-marks.js'])vm.runInNewContext(readFileSync('frontend/js/'+file,'utf8'),sandbox);
+ const api=sandbox.window.GaemiGTPEditorialStockMentions;
+ const taxonomy=JSON.parse(readFileSync('backend/data/sector_theme.json','utf8'));
+ const expected=[...taxonomy.sectors.map(x=>({kind:'sector',label:x.label,aliases:x.aliases||[]})),...taxonomy.themes.map(x=>({kind:'theme',label:x.label,aliases:x.aliases||[]}))];
+ assert.deepEqual(JSON.parse(JSON.stringify(sandbox.window.GaemiGTPMentionTaxonomy)),expected,'all and only registered vocabulary');
+ const terms=[...sandbox.window.GaemiGTPTickerMarks.mentionTerms(),...sandbox.window.GaemiGTPMentionTaxonomy];
+ const spoken='나스닥은 반도체와 HBM, 엔비디아, 브로드컴, 엔비디아. 투자액은 30억 달러. 달러가 약세다.';
+ const matches=api.collect(spoken,[{symbol:'NVDA',name:'엔비디아'},{symbol:'AVGO',name:'브로드컴'}],terms);
+ assert.deepEqual(Array.from(matches,m=>m.name),['나스닥','반도체','HBM','엔비디아','브로드컴','엔비디아','달러']);
+ const overlaps=api.collect('AI 데이터센터와 데이터센터, 필라델피아 반도체',[],terms);
+ assert.deepEqual(Array.from(overlaps,m=>m.name),['AI 데이터센터','데이터센터','필라델피아 반도체']);
+ assert.ok(api.cues(spoken,matches,15).every(c=>c.end-c.start<=2.000001));
+});
