@@ -1454,7 +1454,9 @@
   }
   function registeredMentionTerms(article) {
     const terms=[...(window.GaemiGTPTickerMarks?.mentionTerms?.()||[]),...(window.GaemiGTPMentionTaxonomy||[]),...(window.GaemiGTPMentionIndicators||[]),
-      {kind:'theme',label:'DRAM',aliases:['D램','디램','모바일 D램','모바일D램','모바일 디램','모바일 DRAM']}];
+      {kind:'theme',label:'DRAM',aliases:['D램','디램','모바일 D램','모바일D램','모바일 디램','모바일 DRAM']},
+      {kind:'keyword',label:'연준'},{kind:'keyword',label:'매파',aliases:['매파적']},{kind:'keyword',label:'비둘기파',aliases:['비둘기파적']},
+      {kind:'keyword',label:'AI 투자',aliases:['AI투자']}];
     for(const [label,symbol] of Object.entries(MARKET_SYMBOLS))terms.push({kind:'market',label,aliases:[symbol]});
     // Article metadata already uses the registered classification vocabulary.
     for(const [kind,field] of [['sector','related_sectors'],['sector','industries'],['theme','related_themes']]){
