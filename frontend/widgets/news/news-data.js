@@ -50,6 +50,10 @@
   const maxAge = 72*60*60*1000;
   const symbolOf = value => {const s=String(value||'').trim().replace(/^\$/,'').replace(/\.(?:O|N|K)$/i,'').toUpperCase();return s==='GOOG'?'GOOGL':s==='BRK.B'||s==='BRK-B'?'BRKB':s;};
   const list = values => [...new Set((Array.isArray(values)?values:[]).filter(v=>typeof v==='string'&&v.trim()).map(v=>v.trim()))];
+  const stockIndustry=(row,symbol)=>{
+    const x=(Array.isArray(row.stock_classifications)?row.stock_classifications:[]).find(c=>symbolOf(c?.symbol)===symbol);
+    return {sector:typeof x?.sector==='string'?x.sector.trim():'',themes:typeof x?.industry==='string'&&x.industry.trim()?[x.industry.trim()]:[]};
+  };
   let roster = null;
   try { roster=JSON.parse(localStorage.getItem(rosterKey)||'null'); } catch (_) {}
   function setUsMajorCompanyRoster(stocks,at,announce=true) {
@@ -122,8 +126,7 @@
       const name=String(row.stock_name||member?.name||window.GaemiGTPNewsWidget?.relatedStockName?.(symbol)||'').trim();
       const keyword=String(row.keyword||row.ai?.headline_keyword||list(row.issues)[0]||'').replace(/^#+/,'').trim();
       if(!name||!keyword)continue;
-      const sectors=list(row.related_sectors),themes=list(row.related_themes);
-      items.push({id,symbol,name,keyword,sector:sectors.join(' · ')||member?.sector||'',themes,published_at:row.published_at});
+      items.push({id,symbol,name,keyword,...stockIndustry(row,symbol),published_at:row.published_at});
       seen.add(id);
     }
     return {ok:true,market:'us',mode:'company_news',roster_available:Boolean(valid),as_of:valid?new Date(roster.at).toISOString():null,items};
@@ -167,7 +170,7 @@
         name=storedName||registeredName(symbol);
         if(!name)continue;
         kind='stock';mark=marks?.stock?.(symbol)||{label:symbol,color:'#475569',name:symbol};
-        sector=sectors.join(' · ');shownThemes=themes;
+        ({sector,themes:shownThemes}=stockIndustry(row,symbol));
       }else if(main==='섹터'||main==='테마'){
         name=main==='섹터'?clean(row.sector_name)||only(list(row.industries))||only(sectors):clean(row.theme_name||row.theme_label)||only(themes);
         const code=clean(row.sector_code);

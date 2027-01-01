@@ -1,3 +1,4 @@
+import { attachStockClassifications } from '../../_lib/news-stock-classification.js';
 import { readUsThemeClose } from '../../_lib/us-theme-close.js';
 import { readUsSectorWhyUp } from '../../_lib/us-sector-why-up.js';
 import { readKrSectorWhyUp } from '../../_lib/kr-sector-why-up.js';
@@ -460,7 +461,7 @@ export async function macroFeed({ env }, original = false, withKrPopular = false
   const krSectorWhyUp = await readKrSectorWhyUp(env);
   const rows = [...existing, ...extra, ...(withKrPopular ? krPopularPublished() : []), ...intraday, ...surges, ...usSurges, ...usClose, ...krIpos, ...themeClose, ...sectorWhyUp, ...krSectorWhyUp].sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
   const items = (original ? rows : applyMacroEditorial(rows, await readPublicDesk(env))).slice(0, 500);
-  return Response.json({ ok: true, generated_at: macro.generated_at, items }, { headers: CACHE });
+  return Response.json({ ok: true, generated_at: macro.generated_at, items: original ? items : await attachStockClassifications(env,items) }, { headers: CACHE });
 }
 export async function onRequestGet(context) {
   const withKrPopular = context.request ? new URL(context.request.url).searchParams.get('include') === 'kr-popular' : false;
