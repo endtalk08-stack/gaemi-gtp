@@ -3646,3 +3646,20 @@ test('recording snapshots apply only the chosen charcoal or warm-gray surfaces',
  assert.match(src,/const limit=gray\?64:35/);
  assert.match(src,/pixels\[p\]>155&&pixels\[p\+1\]>155&&pixels\[p\+2\]>155/);
 });
+
+test('repeat mentions restart the large stock pop on each spoken occurrence',()=>{
+ const sandbox={window:{}};require('node:vm').runInNewContext(readFileSync('frontend/js/editorial-stock-mentions.js','utf8'),sandbox);
+ const api=sandbox.window.GaemiGTPEditorialStockMentions;
+ const entries=[{symbol:'NVDA',name:'엔비디아',aliases:['엔비디아','NVDA']},{symbol:'AVGO',name:'브로드컴'}];
+ const text='엔비디아와 브로드컴은 하락했다. 엔비디아가 다시 움직이면 엔비디아의 주가도 살펴보자.';
+ const mentions=api.collect(text,entries);
+ assert.deepEqual(Array.from(mentions,m=>m.symbol),['NVDA','AVGO','NVDA','NVDA']);
+ const cues=api.cues(text,mentions,12);
+ assert.equal(cues.length,4);
+ for(const cue of cues){assert.equal(api.active(cues,cue.start).symbol,cue.symbol);assert.equal(api.active(cues,cue.start).age,0);assert.ok(cue.end-cue.start<=2.000001);}
+ const adjacent='엔비디아 엔비디아';
+ const quick=api.cues(adjacent,api.collect(adjacent,entries),1.9);
+ assert.equal(quick.length,2);assert.equal(quick[0].end,quick[1].start);
+ assert.equal(api.active(quick,quick[1].start).age,0);
+ assert.equal(api.active(quick,1.9),null);
+});
