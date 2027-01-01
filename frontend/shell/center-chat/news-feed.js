@@ -64,10 +64,15 @@
         const slogan=document.createElement('div');
         slogan.className='gaemi-home-slogan';
         slogan.setAttribute('aria-label','시장을 읽고, 섹터를 읽고, 재료를 읽고, 나스닥은 시장이고 코스피는 종목이다. gaemiGTP NEWS');
-        const compact=new URLSearchParams(location.search).get('masthead')==='two';
-        slogan.dataset.layout=compact?'two':'three';
+        const choice=new URLSearchParams(location.search).get('masthead');
+        const layout=choice==='two'||choice==='three'?choice:'poster';
+        slogan.dataset.layout=layout;
         const first='<div class="gaemi-home-slogan__row"><span>시장을 읽고,</span><span>섹터를 읽고,</span><span>재료를 읽고,</span></div>';
-        slogan.innerHTML=first+(compact?'<div class="gaemi-home-slogan__row gaemi-home-slogan__row--brand"><span>나스닥은 시장이고 코스피는 종목이다</span><strong>gaemiGTP NEWS</strong></div>':'<div class="gaemi-home-slogan__row gaemi-home-slogan__row--motto"><span>나스닥은 시장이고</span><span>코스피는 종목이다</span></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--wordmark"><strong>gaemiGTP NEWS</strong></div>');
+        if(layout==='poster'){
+          slogan.innerHTML='<div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-brand"><strong>gaemiGTP NEWS</strong></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-motto"><span>시장을 읽고</span></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-motto"><span>섹터를 읽고</span></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-motto"><span>재료를 읽고</span></div><div class="gaemi-home-slogan__note">나스닥은 시장이고 코스피는 종목이다</div>';
+        }else{
+          slogan.innerHTML=first+(layout==='two'?'<div class="gaemi-home-slogan__row gaemi-home-slogan__row--brand"><span>나스닥은 시장이고 코스피는 종목이다</span><strong>gaemiGTP NEWS</strong></div>':'<div class="gaemi-home-slogan__row gaemi-home-slogan__row--motto"><span>나스닥은 시장이고</span><span>코스피는 종목이다</span></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--wordmark"><strong>gaemiGTP NEWS</strong></div>');
+        }
         homeCenter.prepend(slogan);
       }
     }
