@@ -1539,14 +1539,10 @@ test('news page (/) shows the 개미 FM icon instead of the top tabs and it retu
     assert.equal(navs.length, 2);
     for (const nav of navs) {
       const visible=[...nav.querySelectorAll('button')].filter(b=>!b.hidden&&!b.hasAttribute('data-chat-play'));
-      if(url.endsWith('/') && nav.closest('#mainHeroView')) {
-        assert.equal(nav.hidden,true);
-        assert.equal(visible.length,0);
-        continue;
-      }
       assert.equal(visible.length,1);
       if(url.endsWith('/')) {
-        assert.equal(visible[0].getAttribute('aria-label'),'개미 FM 첫 화면');
+        assert.equal(nav.hidden,false);
+        assert.equal(visible[0].getAttribute('aria-label'),nav.closest('#mainHeroView')?'전체 뉴스 열기':'개미 FM 첫 화면');
         assert.equal(nav.querySelector('.fm-gaemi-wordmark'),null);
         assert.equal(visible[0].querySelectorAll('.fm-gaemi-round-lid').length,2);
         assert.match(visible[0].querySelector('img').getAttribute('src'),/assets\/gaemi-playing\.png/);
@@ -1562,7 +1558,7 @@ test('news page (/) shows the 개미 FM icon instead of the top tabs and it retu
       let opened=0;
       w.GaemiGTPApp={showAllNews(){opened++;w.document.getElementById('mainHeroView').classList.add('hidden');}};
       assert.equal(w.document.getElementById('heroNewsButton'),null);
-      w.GaemiCenterNews.showAllNews();
+      navs[0].querySelector('.gaemi-center-brand').click();
       assert.equal(opened,1);
       assert.equal(w.document.getElementById('mainHeroView').classList.contains('hidden'),true);
       navs[1].querySelector('.gaemi-center-brand').click();
@@ -2042,6 +2038,9 @@ test('news homepage centers greeting, anchors composer at bottom and centers mas
     assert.ok(w.document.querySelector('#mainHeroView .gaemi-home-search #heroStockInput'));
     const homeCaption = w.document.querySelector('#mainHeroView [data-home-news-caption]');
     assert.equal(Boolean(homeCaption),news);
+    const slogan=w.document.querySelector('#mainHeroView .gaemi-home-slogan');
+    assert.equal(Boolean(slogan),news);
+    if(news){assert.deepEqual(Array.from(slogan.querySelectorAll('.gaemi-home-slogan__row'),row=>Array.from(row.children,x=>x.textContent)),[['시장을 읽고,','섹터를 읽고,','재료를 읽고,'],['원칙을 지킨다','gaemiGTP NEWS']]);assert.match(css,/\.gaemi-home-slogan__row\s*\{[^}]*justify-content:space-between[^}]*white-space:nowrap/);}
     if (news) {
       assert.equal(homeCaption.hidden,true);
       assert.deepEqual([...w.document.querySelectorAll('.gaemi-home-toolbar__left button')].map(b=>b.getAttribute('data-home-news-skip')||'play'),['previous','play','next']);
@@ -2568,7 +2567,7 @@ test('gaemi navigation and default news playback have no separate voice or botto
     const logos=d.querySelectorAll('.gaemi-center-brand .fm-gaemi-floating-picture');
     assert.equal(Boolean(idle),isNews);
     assert.equal(floating,null);
-    assert.equal(logos.length,isNews?1:0);
+    assert.equal(logos.length,isNews?2:0);
     assert.equal(d.querySelectorAll('[data-chat-play]').length,isNews?2:1);
     const player=d.querySelector(isNews ? '.gaemi-chat-bottom [data-chat-play]' : '.gaemi-chat-top [data-chat-play]');
     assert.ok(player);
