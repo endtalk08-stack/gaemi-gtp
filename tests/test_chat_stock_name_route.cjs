@@ -378,10 +378,12 @@ test('main and bottom search reuse the same news data, with ordered animated art
   assert.equal(hero.value,'');
   assert.equal(area.querySelector('.gtp-chat-user').textContent,'서비스나우');
   assert.match(area.textContent,/Thinking \.\.\./);
-  assert.equal(area.querySelectorAll('.analysis-loading-sequence > *').length,1);
+  assert.equal(area.querySelectorAll('.fm-news-thinking > *').length,2);
+  assert.equal(area.querySelector('.fm-news-thinking > :first-child').classList.contains('fm-news-thinking-mascot'),true);
+  assert.equal(area.querySelectorAll('.fm-news-thinking-mascot .fm-gaemi-round-lid').length,2);
   assert.equal(area.querySelector('.analysis-loading-message.is-visible.is-shimmer').textContent,'Thinking ...');
   assert.equal(area.querySelector('.fm-news-search-dots'),null);
-  assert.equal(advance(),2000);
+  assert.equal(advance(),5000);
   assert.equal(area.querySelector('.analysis-loading-message.is-shimmer'),null);
   const articles=()=>[...area.querySelectorAll('[data-chat-news-article]')];
   assert.deepEqual(articles().map(a=>a.dataset.chatNewsArticle),['now2','now1']);
