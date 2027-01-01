@@ -7,6 +7,16 @@ import { serveKoreanPopularity } from '../functions/broadcast-data/popular/kr.js
 
 const req = () => new Request('https://gaemigtp-main.pages.dev/broadcast-data/popular/kr');
 
+test('reader rejects closed-day rankings and delayed-open false snapshots',async()=>{
+  for(const stamp of ['2026-12-31T15:30:00+09:00','2027-01-01T09:21:00+09:00','2027-01-04T09:59:00+09:00']){
+    const now=Date.parse(stamp);
+    const data={ok:true,market:'kr',window:'1m',rank_as_of:stamp,items:Array.from({length:20},(_,i)=>({rank:i+1,name:'Test '+i,change_pct:1}))};
+    const env={DATA_R2:{get:async()=>({size:1000,json:async()=>data})}};
+    const res=await serveKoreanPopularity({request:req(),env},async()=>true,now);
+    assert.equal(res.status,503);
+  }
+});
+
 test('anonymous callers cannot read R2 or popularity rows', async () => {
   const response = await serveKoreanPopularity({request:req(),env:{DATA_R2:{get(){assert.fail('private R2 read');}}}});
   assert.equal(response.status,403);
