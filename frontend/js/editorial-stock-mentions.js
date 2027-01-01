@@ -147,7 +147,8 @@ function fullRegistryStocks(source,entries){
    }else if(!prior)aliases.set(key,{symbol,alias,explicit:Boolean(entry.explicit)});
   }
  }
- const tail='(?=$|[^가-힣A-Za-z0-9]|(?:'+popParticle.source.slice(1,-1)+'|주식|주가|주)(?=$|[^가-힣A-Za-z0-9]))';
+ const suffix=popParticle.source.slice(1,-1);
+ const tail='(?=$|[^가-힣A-Za-z0-9]|(?:'+suffix+'|(?:주식|주가|주)(?:'+suffix+')?)(?=$|[^가-힣A-Za-z0-9]))';
  const out=[];
  for(const hit of aliases.values()){
   if(hit.ambiguous)continue;
@@ -181,7 +182,11 @@ function fullSpeechMentions(text,registered=[],entries=[]){
    let last=k;while(tokens[last+1]&&tokens[last+1].start<stockEnd)last++;
    const name=source.slice(stock.offset,stockEnd);
    const tokenEnd=tokens[last].offset+tokens[last].length;
-   out.push({symbol:'word:'+offset,name,offset,length:tokenEnd-offset});
+   const attached=source.slice(stockEnd,tokens[last].end).match(/^(주가|주식)(.*)$/u);
+   if(attached&&(!attached[2]||popParticle.test(attached[2]))){
+    out.push({symbol:'word:'+offset,name,offset,length:stockEnd-offset});
+    out.push({symbol:'word:'+stockEnd,name:attached[1],offset:stockEnd,length:tokenEnd-stockEnd});
+   }else out.push({symbol:'word:'+offset,name,offset,length:tokenEnd-offset});
    k=last;continue;
   }
   // A genuine noun, a verified registry token, or a number/unit is
