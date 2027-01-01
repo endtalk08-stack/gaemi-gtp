@@ -2690,7 +2690,7 @@ test('optional rising-sector widget uses the existing ETF snapshot, keeps positi
   w.fetch=async url=>{requests.push(url);return {ok:false};};
   w.HTMLElement.prototype.getClientRects=function(){return [{}];};
   w.localStorage.setItem('gaemiGTP_rising_sector_market_v1','kr');
-  const snapshot={ok:true,market:'kr',source:'kis:etf-multprice+component-stock-price',sector_count:17,valid_count:17,fetched_at:new Date().toISOString(),as_of:new Date().toISOString(),items:[
+  const snapshot={ok:true,market:'kr',source:'kis:industry-etf-registered-v1',sector_count:33,valid_count:33,fetched_at:new Date().toISOString(),as_of:new Date().toISOString(),items:[
     {rank:1,name:'헬스케어',change_pct:2.09,stocks:['삼성에피스홀딩스','삼천당제약','셀트리온'].map(name=>({name,change_pct:1}))},
     {rank:2,name:'2차전지',change_pct:0.87,stocks:['포스코퓨처엠','에코프로비엠','엘앤에프'].map(name=>({name,change_pct:1}))},
     {rank:3,name:'에너지화학',change_pct:-0.45,stocks:['금호석유화학','OCI홀딩스','LG화학'].map(name=>({name,change_pct:1}))},
@@ -2878,7 +2878,7 @@ test('strong sector keeps constituent names and rates but never duplicates const
   const now=Date.now(),rows=[{published_at:new Date(now-2000).toISOString(),tickers:['005930'],keyword:'반도체 공급 계약'},{published_at:new Date(now-1000).toISOString(),stock_name:'SK하이닉스',keyword:'HBM 양산 확대'},{published_at:new Date(now-86400001).toISOString(),tickers:['000270'],keyword:'오래된 뉴스'}];
   w.GaemiGTPNewsData={subscribe:()=>()=>{},getItems:()=>rows};
   const stock=(symbol,name)=>({symbol,name,change_pct:1});
-  const data={ok:true,market:'kr',source:'kis:etf-multprice+component-stock-price',sector_count:17,valid_count:17,fetched_at:new Date(now).toISOString(),items:[1,2,3].map(i=>({rank:i,name:'반도체',change_pct:4-i,stocks:[stock('005930','삼성전자'),stock('000660','SK하이닉스'),stock('000270','기아')]}))};
+  const data={ok:true,market:'kr',source:'kis:industry-etf-registered-v1',sector_count:33,valid_count:33,fetched_at:new Date(now).toISOString(),items:[1,2,3].map(i=>({rank:i,name:'반도체',change_pct:4-i,stocks:[stock('005930','삼성전자'),stock('000660','SK하이닉스'),stock('000270','기아')]}))};
   w.GaemiGTPIndustryWidget={peekRank:()=>data,rankPolling:()=>true};w.fetch=()=>{throw Error('existing rank snapshot must be reused')};
   w.eval(readFileSync('frontend/widgets/industry/rising-sector-widget.js','utf8'));
   w.GaemiGTPRisingSectorWidget.mount(d.querySelector('.card'));
@@ -2940,7 +2940,7 @@ test('both broadcast typography sides use one clock for synchronized exit and ne
   w.setInterval=(fn,delay)=>{intervals.set(++id,{fn,delay});return id;};w.clearInterval=n=>intervals.delete(n);
   const nativeTimeout=w.setTimeout.bind(w);w.setTimeout=(fn,ms)=>{if(ms===780){finishTransition=fn;return 99;}return nativeTimeout(fn,ms);};
   w.HTMLElement.prototype.animate=function(frames,options){animations.push({node:this.className,frames,options});return {cancel(){}};};
-  const data={ok:true,market:'kr',source:'kis:etf-multprice+component-stock-price',sector_count:17,valid_count:17,fetched_at:new Date().toISOString(),items:[1,2,3].map(i=>({rank:i,name:'섹터'+i,change_pct:4-i,stocks:['회사A','회사B','회사C'].map(name=>({name,change_pct:1}))}))};
+  const data={ok:true,market:'kr',source:'kis:industry-etf-registered-v1',sector_count:33,valid_count:33,fetched_at:new Date().toISOString(),items:[1,2,3].map(i=>({rank:i,name:'섹터'+i,change_pct:4-i,stocks:['회사A','회사B','회사C'].map(name=>({name,change_pct:1}))}))};
   w.GaemiGTPIndustryWidget={peekRank:()=>data,rankPolling:()=>true};
   const items=Array.from({length:20},(_,i)=>({rank:i+1,name:'종목'+(i+1),symbol:'X'+(i+1),change_pct:i+1}));let calls=0;
   w.fetch=async url=>{assert.equal(url,'/broadcast-data/popular/kr');calls++;return {ok:true,json:async()=>({ok:true,market:'kr',items})};};
@@ -3581,12 +3581,12 @@ test('KR rising sector polls one-minute rank-only data and reads one asynchronou
  w.HTMLElement.prototype.getClientRects=()=>[{}];
  w.localStorage.setItem('gaemiGTP_rising_sector_market_v1','kr');
  const rows=[1,2,3].map(rank=>({rank,name:'섹터'+rank,change_pct:5-rank,stocks:[1,2,3].map(i=>({name:'종목'+i,change_pct:1}))}));
- const krURL='/market/us-industries?view=kr-etf-ranks&part=rank',usURL='/market/us-industries?view=us-etf-ranks';
+ const krURL='/market/us-industries?view=kr-industry-etf-ranks',usURL='/market/us-industries?view=us-industry-etf-ranks';
  w.fetch=async url=>{
   if(url!==krURL&&url!==usURL)return {ok:false};
   calls.push(url);const kr=url===krURL,n=calls.filter(x=>x===url).length;
   const stale=kr&&n===1;
-  return {ok:true,json:async()=>({ok:true,market:kr?'kr':'us',source:kr?'kis:etf-multprice+component-stock-price':'kis:regular-etf+registered-cap-holdings',sector_count:kr?17:22,valid_count:kr?17:22,fetched_at:new Date(stale?initial-60000:kr&&n===2?initial:now).toISOString(),stale,items:rows})};
+  return {ok:true,json:async()=>({ok:true,market:kr?'kr':'us',source:'kis:industry-etf-registered-v1',sector_count:kr?33:36,valid_count:kr?33:36,fetched_at:new Date(stale?initial-60000:kr&&n===2?initial:now).toISOString(),stale,items:rows})};
  };
  for(const p of ['frontend/widgets/catalog/catalog.js','frontend/widgets/industry/rising-sector-widget.js','frontend/shell/center-chat/widget-dock/widget-dock.js'])w.eval(readFileSync(p,'utf8'));
  const dock=w.GaemiGTPWidgetDock;dock.initialize();dock.add('rising-sector');
@@ -3842,4 +3842,16 @@ test('cue onset leads the estimated speech by 150ms without changing duration li
  const short=api.cues(text,mentions,.3,null,.06,true);assert.equal(short.length,3);
  assert.ok(short.every((x,i)=>!i||x.start>short[i-1].start&&x.start===short[i-1].end));
  assert.equal(short.at(-1).end,.3);assert.equal(api.active(short,.3),null);
+});
+
+test('new industry rank routes read only the independently verified R2 snapshots',async()=>{
+ const {onRequestGet}=await import('../functions/market/us-industries.js');
+ for(const market of ['kr','us']){
+  const count=market==='kr'?33:36,now=Date.now(),data={ok:true,market,source:'kis:industry-etf-registered-v1',sector_count:count,valid_count:count,fetched_at:new Date(now).toISOString(),valid_until_ms:now+60000,items:[],weak_items:[]};
+  const keys=[],env={DATA_R2:{get:async k=>{keys.push(k);return {json:async()=>data}}},NEWS_QUOTES:{fetch:()=>{throw Error('must not call old rank provider')}}};
+  const request=new Request('https://example.test/market/us-industries?view='+market+'-industry-etf-ranks');
+  const response=await onRequestGet({request,env});assert.equal(response.status,200);assert.deepEqual(keys,['private/broadcast-industry-ranks/'+market+'.json']);assert.equal((await response.json()).stale,false);
+  data.valid_until_ms=now-1;assert.equal((await (await onRequestGet({request,env})).json()).stale,true);
+  data.valid_count=count-1;assert.equal((await onRequestGet({request,env})).status,503);
+ }
 });

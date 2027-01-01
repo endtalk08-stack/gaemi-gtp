@@ -38,7 +38,7 @@ function createRecording(canvas){
 // the original broadcast widgets and their polling are untouched.
 function backgroundPath(kind,market) {
  if(kind==='popular')return market==='kr'?'/broadcast-data/popular/kr':'';
- if(kind==='sector')return '/market/us-industries?view='+market+'-etf-ranks';
+ if(kind==='sector')return '/market/us-industries?view='+market+'-industry-etf-ranks';
  if(kind==='schedule')return '/news/calendar/us';
  if(kind==='market')return '/news/ai/us/market?include=kr';
  return '';
