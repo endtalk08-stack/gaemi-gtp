@@ -78,6 +78,16 @@ class TwoHourPopularityTest(unittest.TestCase):
         self.assertEqual(requests,["10","12","14","close"])
         self.assertEqual(saved["analysis_slot"],"close")
 
+    def test_close_snapshot_never_accepts_preclose_clock(self):
+        before=moment(15,59,31)
+        after=moment(16,2,31)
+        data=rank.snapshot(sample(before),after)
+        data.update(session_date="2026-12-31",analysis_slot="close")
+        self.assertFalse(rank.snapshot_matches_slot(data,rank.slot_identity(after)))
+        at_close=rank.snapshot(sample(moment(16,0,31)),after)
+        at_close.update(session_date="2026-12-31",analysis_slot="close")
+        self.assertTrue(rank.snapshot_matches_slot(at_close,rank.slot_identity(after)))
+
     def test_close_auth_rejected_8005_retries_once_with_fresh_token(self):
         for succeeds in (True,False):
             ticks=[moment(16,2,31),moment(16,3,31),moment(16,4,31),moment(16,5,31),moment(16,11,31)]
