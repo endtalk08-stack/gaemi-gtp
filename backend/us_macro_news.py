@@ -858,6 +858,20 @@ def wire_title_ends_with_da(title):
     return normalized.endswith("다")
 
 
+def grounded_wire_keyword(title_en, title, keyword):
+    """Do not turn deletion of tariff wording into withdrawal of the tariff."""
+    if (
+        re.search(r"remov(?:e|es|ed|ing) (?:the )?reference to 35% tariffs", title_en, re.I)
+        and re.search(r"Canadian passenger vehicles", title_en, re.I)
+        and re.search(r"캐나다산 자동차", title)
+        and re.search(r"35%.*관세.*(?:언급|문구).*삭제", title)
+        and re.search(r"캐나다산.*관세.*삭제", keyword)
+        and not re.search(r"문구|언급|표현", keyword)
+    ):
+        return "캐나다산 자동차 35% 관세 문구 삭제"
+    return keyword
+
+
 def run(now=None, *, collector=collect, translator=translate, wire_translator=translate_google_only,
         keyword_translator=None, wire_batch_translator=None, upload=upload_json, state_path=STATE_PATH,
         page_fetcher=fetch, econ_path=ECON_STATE_PATH):
@@ -879,6 +893,15 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
         if row.get("source") == "FinancialJuice" and row.get("category") != WIRE_CATEGORY:
             row["rule_category"] = row.get("rule_category") or row.get("category") or ""
             row["category"] = WIRE_CATEGORY
+    # Repair only previously saved, positively identified misleading keywords.
+    for row in items:
+        if row.get("source") != "FinancialJuice" or not row.get("headline_keyword"):
+            continue
+        previous = row["headline_keyword"]
+        corrected = grounded_wire_keyword(row.get("title_en") or "", row.get("title") or "", previous)
+        if corrected != previous:
+            row["headline_keyword"] = corrected
+            removed_wire_posts = True  # ensure corrected snapshot is uploaded even with no new rows
     releases = own_releases(econ_path)
     items = [row for row in items if not duplicate_of_own(row, releases)]
     fresh, seen = [], set()
@@ -1035,7 +1058,7 @@ def run(now=None, *, collector=collect, translator=translate, wire_translator=tr
                     row[field] = generated[field]
             generated_keyword = generated.get("headline_keyword")
             if generated_keyword:
-                row["headline_keyword"] = clean(generated_keyword)[:60]
+                row["headline_keyword"] = grounded_wire_keyword(row["title_en"], row["title"], clean(generated_keyword))[:60]
                 row["headline_keyword_generated_at"] = now.isoformat()
                 # The new Gemini keyword already includes its core subject.
                 row["headline_keyword_includes_subject"] = True
