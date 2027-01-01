@@ -1,4 +1,4 @@
-/* Admin Shorts only: known company mentions, one short name cue per spoken occurrence.
+/* Registered stock, market, sector and theme mentions: one short name cue per spoken occurrence.
  * Supertonic returns a WAV, not word timestamps. Timing is estimated from the
  * actual spoken text, duration and available speech envelope, and rendered from
  * the audio element's currentTime rather than a wall-clock timer. */
@@ -9,7 +9,7 @@ const ambiguousSymbols=new Set(['AI','IT','US','UK','EU','ETF','CEO','CFO','GPU'
 const norm=s=>String(s||'').trim().toUpperCase().replace(/^\$/,'').replace(/\.(?:O|N|K)$/,'');
 const escaped=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const particle='(?:의|은|는|이|가|을|를|와|과|도|에|에서|로|으로|께|에게|보다|만|까지|부터|에선|이랑|랑|등|주식|주가|주)';
-function collect(text, entries){
+function collect(text, entries, terms=[]){
  const spoken=String(text||''), candidates=new Map();
  for(const entry of entries||[]){
   const symbol=norm(entry.symbol),name=String(entry.name||'').trim();
@@ -43,6 +43,30 @@ function collect(text, entries){
   for(const m of spoken.matchAll(pattern)){
    const offset=m.index+m[1].length;
    matches.push({symbol:v.symbol,name:v.name,offset,length:m[2].length});
+  }
+ }
+ // Market/sector/theme terms come only from the existing registry or verified
+ // article labels. Display the actual spoken label/alias, not a guess.
+ const termAliases=new Map();
+ for(const entry of terms||[]){
+  if(!['market','sector','theme'].includes(entry?.kind))continue;
+  for(const raw of [entry.label,...(entry.aliases||[])]){
+   const label=String(raw||'').trim();if(!label)continue;
+   for(const alias of [label,label.replace(/[·ㆍ]/g,' ')]){
+    const key=alias.toLowerCase();if(!termAliases.has(key))termAliases.set(key,{alias,kind:entry.kind});
+   }
+  }
+ }
+ for(const {alias,kind} of termAliases.values()){
+  const ascii=/^[A-Za-z0-9.\-&]+$/.test(alias);
+  const head='(^|[^가-힣A-Za-z0-9])';
+  const tail=ascii?'(?=$|[^A-Za-z0-9])':'(?=$|[^가-힣A-Za-z0-9]|'+particle+'(?=$|[^가-힣A-Za-z0-9]))';
+  const pattern=new RegExp(head+'('+escaped(alias)+')'+tail,'gi');
+  for(const m of spoken.matchAll(pattern)){
+   const offset=m.index+m[1].length;
+   // A currency amount is not itself a dollar-market mention.
+   if(kind==='market'&&m[2]==='달러'&&/(?:\d|[억만조천백십])\s*$/.test(spoken.slice(0,offset)))continue;
+   matches.push({symbol:kind+':'+alias,name:m[2],offset,length:m[2].length});
   }
  }
  matches.sort((a,b)=>a.offset-b.offset||b.length-a.length);
