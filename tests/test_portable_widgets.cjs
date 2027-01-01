@@ -3695,3 +3695,12 @@ test('speech pop uses individual compound sector words and registered economic i
  const timed=api.cues(spoken,found,22);
  assert.equal(timed.length,found.length);assert.ok(timed.every(c=>c.end-c.start<=2.000001));
 });
+
+test('generic 인증 and 데이터 never pop alone; verified specific names still do',()=>{
+ const sandbox={window:{}};const vm=require('node:vm');
+ for(const file of ['editorial-stock-mentions.js','editorial-mention-taxonomy.js'])vm.runInNewContext(readFileSync('frontend/js/'+file,'utf8'),sandbox);
+ const api=sandbox.window.GaemiGTPEditorialStockMentions;
+ const terms=[...sandbox.window.GaemiGTPMentionTaxonomy,{kind:'theme',label:'데이터'},{kind:'theme',label:'인증'}];
+ const actual=api.collect('데이터가 발표되고 인증을 받았다. 데이터센터와 데이터 보안, 인증·접근관리와 국방 사이버보안 인증.',[],terms);
+ assert.deepEqual(Array.from(actual,m=>m.name),['데이터센터','데이터 보안','접근관리','국방 사이버보안 인증']);
+});
