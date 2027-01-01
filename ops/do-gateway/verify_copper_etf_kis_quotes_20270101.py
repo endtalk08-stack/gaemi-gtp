@@ -7,6 +7,14 @@ sys.path.insert(0,"/opt/gaemigtp-news/app")
 from backend.providers.broadcast_etf_ranks import auth, kr_daily_change
 from backend.kis_broadcast_sector_etfs import _request_header_closes, _regular_header_close_row
 
+# Reuse existing service credentials by the established read-only probe pattern.
+import os, shlex
+from pathlib import Path
+for line in Path("/var/lib/gaemigtp-news/kis.env").read_text().splitlines():
+    for part in shlex.split(line,comments=True):
+        if "=" in part:
+            name,value=part.split("=",1)
+            if name in ("KIS_APP_KEY","KIS_APP_SECRET"):os.environ.setdefault(name,value)
 creds=auth()
 day=dt.date(2026,12,31)
 for ticker,exchange in [('COPX','AMS'),('CPER','AMS'),('COPJ','NAS'),('COPP','NAS'),('XLE','AMS')]:
