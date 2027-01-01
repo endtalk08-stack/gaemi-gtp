@@ -507,6 +507,7 @@
       url: typeof raw.url === 'string' && /^https:\/\//.test(raw.url) ? raw.url : '',
       tickers: Array.isArray(raw.tickers) ? raw.tickers.filter(x=>typeof x === 'string').slice(0,20) : [],
       issues: Array.isArray(raw.issues) ? raw.issues.filter(x=>typeof x === 'string').slice(0,20) : [],
+      stock_classifications: Array.isArray(raw.stock_classifications)?raw.stock_classifications:[],
       related_sectors: taxonomyLabels(raw, 'related_sectors'),
       related_themes: taxonomyLabels(raw, 'related_themes'),
       industries: Array.isArray(raw.industries) ? raw.industries.filter(x=>typeof x === 'string').slice(0,20) : [],

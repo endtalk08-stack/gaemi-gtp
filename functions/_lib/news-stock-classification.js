@@ -1,0 +1,57 @@
+/* Display-only projection of the versioned 11-sector/industry registry.
+   Article topics are never overwritten; only already-registered tickers are resolved. */
+export const STOCK_CLASSIFICATIONS_KEY='private/industry/stock-classifications-v1.json';
+const cache=new WeakMap();
+const symbolOf=value=>{
+  const s=String(value||'').trim().replace(/^\$/,'').replace(/\.(?:O|N|K)$/i,'').toUpperCase();
+  return s==='GOOG'?'GOOGL':s==='BRK.B'||s==='BRK-B'?'BRKB':s;
+};
+const valid=s=>/^(?:[A-Z][A-Z0-9.\-]{0,14}|[0-9][A-Z0-9]{5})$/.test(s);
+export function indexStockClassifications(data){
+  if(data?.schema_version!==1||typeof data.taxonomy_version!=='string'||!Array.isArray(data.groups))throw Error('invalid_stock_registry');
+  const indices={KR:new Map(),US:new Map()};
+  for(const group of data.groups){
+    if(typeof group.sector!=='string'||!group.sector||typeof group.industry!=='string'||!group.industry)throw Error('invalid_stock_classification');
+    for(const market of ['KR','US']){
+      if(!Array.isArray(group[market]))throw Error('invalid_stock_group');
+      for(const raw of group[market]){
+        const symbol=symbolOf(raw);
+        if(!valid(symbol))continue;
+        const previous=indices[market].get(symbol);
+        // Share-class aliases are merged only if both resolve to the same labels.
+        const item={symbol,sector:group.sector,industry:group.industry};
+        if(indices[market].has(symbol)&&(!previous||previous.sector!==item.sector||previous.industry!==item.industry))indices[market].set(symbol,null);
+        else indices[market].set(symbol,item);
+      }
+    }
+  }
+  return {version:data.taxonomy_version,lookup(value){
+    const symbol=symbolOf(value);
+    const market=/^[0-9][A-Z0-9]{5}$/.test(symbol)?'KR':'US';
+    return indices[market].get(symbol)||null;
+  }};
+}
+async function readStockClassifications(env){
+  const binding=env?.DATA_R2;
+  if(!binding||typeof binding.get!=='function')return null;
+  const existing=cache.get(binding),now=Date.now();
+  if(existing?.until>now)return existing.value;
+  const value=(async()=>{
+    try{
+      const object=await binding.get(STOCK_CLASSIFICATIONS_KEY);
+      if(!object||object.size>600000)return null;
+      return indexStockClassifications(await object.json());
+    }catch{return null;}
+  })();
+  cache.set(binding,{until:now+300000,value});
+  return value;
+}
+export async function attachStockClassifications(env,rows){
+  if(!rows.some(row=>Array.isArray(row.tickers)&&row.tickers.length))return rows;
+  const registry=await readStockClassifications(env);
+  if(!registry)return rows;
+  return rows.map(row=>{
+    const stocks=[...new Map((Array.isArray(row.tickers)?row.tickers:[]).map(t=>registry.lookup(t)).filter(Boolean).map(s=>[s.symbol,s])).values()];
+    return stocks.length?{...row,stock_classifications:stocks}:row;
+  });
+}
