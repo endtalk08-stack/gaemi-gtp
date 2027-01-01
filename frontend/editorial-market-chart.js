@@ -2,6 +2,7 @@
  * by the existing broadcast widgets. Never mount live widgets or subscriptions. */
 (function(){
  'use strict';
+ const fontFamily='"Pretendard", "Noto Sans CJK KR", sans-serif';
  const specs=Object.freeze({
   nasdaq:{name:'나스닥선물 100',symbol:'NDX100USDT',interval:'5분봉',unit:'USDT',precision:1,candles:true,url:'https://api.bitget.com/api/v2/mix/market/candles?productType=USDT-FUTURES&symbol=NDX100USDT&granularity=5m&limit=60'},
   wti:{name:'WTI 유가',symbol:'USOIL',interval:'1분봉',unit:'USD',precision:2,url:'https://biquote.io/api/USOIL/ohlc?interval=1m&limit=60'},
@@ -47,14 +48,14 @@
   ctx.save();ctx.globalAlpha*=.72;
   charts.forEach((chart,i)=>{
    const rows=chart.rows||[],y=top+i*h,last=rows.at(-1);
-   ctx.font='700 '+fontSize+'px sans-serif';
+   ctx.font='700 '+fontSize+'px '+fontFamily;
    ctx.textBaseline='middle';ctx.fillStyle=muted;ctx.textAlign='left';
    ctx.fillText(chart.name,left,y+h*.065,right-left);
    if(rows.length<2||!last){
-    ctx.font='500 '+fontSize*.65+'px sans-serif';ctx.fillText('차트 데이터 없음',left,y+h*.22);return;
+    ctx.font='500 '+fontSize*.65+'px '+fontFamily;ctx.fillText('차트 데이터 없음',left,y+h*.22);return;
    }
    ctx.textAlign='right';ctx.fillText(last.close.toLocaleString('ko-KR',{minimumFractionDigits:chart.precision,maximumFractionDigits:chart.precision})+(chart.unit?' '+chart.unit:''),right,y+h*.065);
-   ctx.font='500 '+fontSize*.62+'px sans-serif';ctx.fillText(chart.symbol+' · '+chart.interval+' · '+kst.format(new Date(last.at))+' KST 기준',right,y+h*.16,right-left);
+   ctx.font='500 '+fontSize*.62+'px '+fontFamily;ctx.fillText(chart.symbol+' · '+chart.interval+' · '+kst.format(new Date(last.at))+' KST 기준',right,y+h*.16,right-left);
    const a=y+h*.23,b=y+h*.91,low=Math.min(...rows.map(r=>chart.candles?r.low:r.close)),high=Math.max(...rows.map(r=>chart.candles?r.high:r.close)),span=high-low;
    const point=v=>span===0?(a+b)/2:b-(v-low)/span*(b-a);
    ctx.strokeStyle=grid;ctx.lineWidth=Math.max(1,W*.0012);
