@@ -3753,3 +3753,36 @@ test('full article opt-in timeline displays individual words and preserves exist
 });
 
 
+
+test('full Shorts mode preserves observed company spans, middle-dot nouns and mixed amounts without touching regular pops',()=>{
+ const sandbox={window:{}};require('node:vm').runInNewContext(readFileSync('frontend/js/editorial-stock-mentions.js','utf8'),sandbox);
+ const api=sandbox.window.GaemiGTPEditorialStockMentions;
+ const widget=readFileSync('frontend/widgets/news/news-widget.js','utf8');
+ const begin=widget.indexOf('  function broadcastSpeechText(text)');
+ const end=widget.indexOf('\n  function broadcastCategory(',begin);
+ const speech=new Function(widget.slice(begin,end)+';return broadcastSpeechText')();
+ const entries=[{symbol:'MSFT',name:'마이크로소프트',explicit:true},{symbol:'TSM',name:'TSMC',explicit:true},{symbol:'GEV',name:'GE 버노바'},{symbol:'ANT',name:'앤트로픽'},{symbol:'005930',name:'삼성전자'},{symbol:'AAPL',name:'애플'}];
+ const sample=(text)=>{
+  const spoken=speech(text),registered=api.collect(spoken,entries);
+  const full=Array.from(api.fullSpeechMentions(spoken,registered,entries));
+  assert.ok(full.every((x,i)=>x.offset>=0&&x.length>0&&x.offset+x.length<=spoken.length&&(!i||full[i-1].offset+full[i-1].length<=x.offset)));
+  assert.ok(full.every(x=>spoken.slice(x.offset,x.offset+x.length).includes(x.name)), 'exact spoken slices, not invented substitutes');
+  const a=api.cues(spoken,registered,20);
+  assert.ok(a.every(x=>x.end-x.start<=2.000001));
+  assert.deepEqual(Array.from(api.collect(spoken,entries)),Array.from(registered),'full mode does not mutate regular collection');
+  return full.map(x=>x.name);
+ };
+ // Three actual stored news excerpts (ALPACAOWN 9d4eb2741863decc;
+ // MACROFEED d2a696143bade3a2, dc26ba4388318a99).
+ const data=sample('NexusTek의 서비스는 Azure 클라우드 준비도 및 데이터·AI 평가 등을 포함하며, 고객의 Azure Consumption Commitment(MACC) 계약과 정렬되도록 설계되었다.');
+ assert.ok(data.includes('NexusTek')&&data.includes('데이터')&&data.includes('AI'));
+ const amounts=sample('한국의 12월 무역수지는 615억 8천만 달러로 11월 486억 5천만 달러 대비 증가했다');
+ assert.ok(amounts.includes('8천만')&&amounts.includes('5천만')&&amounts.includes('무역수지'));
+ const taiwan=sample('라이칭더 대만 총통은 TSMC의 미국 투자가 대만과 중국의 별개성을 입증한다고 밝혔다');
+ assert.deepEqual(taiwan,['라이칭더','대만','총통','TSMC','미국','투자','대만','중국','별개성']);
+ const company='GE 버노바의 GE버노바가 앤스로픽은 Anthropic의 앤트로픽에게도 삼성전자와 삼성전자주가를 애플이 애플이 대만과';
+ assert.deepEqual(sample(company),['GE 버노바','GE버노바','앤스로픽','Anthropic','앤트로픽','삼성전자','삼성전자','주가','애플','애플','대만']);
+ assert.deepEqual(sample('약 30% 증가했다 전해졌다 밝혔다 가운데 모호하게'),['약','삼십','퍼센트','증가']);
+ const generic=sample('아무렇게나 모르는 단어인데 되는 가운데 말했습니다 전해졌다');
+ assert.deepEqual(generic,[]);
+});
