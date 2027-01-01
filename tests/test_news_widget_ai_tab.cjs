@@ -2829,7 +2829,7 @@ test('live voice updates the same text-only pop for markets, stocks, sectors and
   addEventListener(n,f){this.listeners[n]=f;}
   play(){this.paused=false;return Promise.resolve();}pause(){this.paused=true;}
  };
- const now=Date.now(),body='나스닥, 반도체, HBM, 엔비디아, 브로드컴, 엔비디아.';
+ const now=Date.now(),body='나스닥, 반도체, HBM, 엔비디아, 브로드컴, 엔비디아, AI 소프트웨어, 모바일 D램, CPI, 관세.';
  w.GaemiGTPUsNewsAi.newsItems=()=>[];
  w.GaemiGTPUsMacroNews.newsItems=()=>[{id:'wire:pop-fixture',source:'FinancialJuice',category:'속보',title:'시장 테스트',body,body_only:true,keyword:'반도체 테스트',tickers:['NVDA','AVGO'],markets:['나스닥'],related_sectors:['반도체'],related_themes:['HBM'],published_at:new Date(now).toISOString()}];
  root.querySelector('[data-gnw-cat="전체"]').click();
@@ -2839,9 +2839,9 @@ test('live voice updates the same text-only pop for markets, stocks, sectors and
  for(let i=0;i<20&&(!audio||audio.paused);i++)await new Promise(r=>setTimeout(r,50));
  assert.ok(audio&&!audio.paused);
  const api=w.GaemiGTPEditorialStockMentions;
- const terms=[...w.GaemiGTPTickerMarks.mentionTerms(),...w.GaemiGTPMentionTaxonomy];
+ const terms=[...w.GaemiGTPTickerMarks.mentionTerms(),...w.GaemiGTPMentionTaxonomy,...w.GaemiGTPMentionIndicators,{kind:'theme',label:'DRAM',aliases:['모바일 D램']}];
  const matches=api.collect(voice,[{symbol:'NVDA',name:'엔비디아'},{symbol:'AVGO',name:'브로드컴'}],terms);
- assert.deepEqual(Array.from(matches,m=>m.name),['나스닥','반도체','HBM','엔비디아','브로드컴','엔비디아']);
+ assert.deepEqual(Array.from(matches,m=>m.name),['나스닥','반도체','HBM','엔비디아','브로드컴','엔비디아','AI','소프트웨어','모바일 D램','CPI','관세']);
  const cues=api.cues(voice,matches,audio.duration);
  for(const cue of cues){
    audio.currentTime=cue.start+Math.min(.12,(cue.end-cue.start)/2);
