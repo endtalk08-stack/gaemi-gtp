@@ -63,12 +63,8 @@
       if(homeCenter&&!homeCenter.querySelector('.gaemi-home-slogan')){
         const slogan=document.createElement('div');
         slogan.className='gaemi-home-slogan';
-        const variant=new URLSearchParams(location.search).get('slogan');
-        const secondLine={nvidia:'엔비디아는 시장이고 코스피는 종목이다',nasdaq:'나스닥은 시장이고 코스피는 종목이다'}[variant]||'원칙을 지킨다';
-        slogan.dataset.sloganVariant=variant==='nvidia'||variant==='nasdaq'?variant:'original';
-        slogan.setAttribute('aria-label','시장을 읽고, 섹터를 읽고, 재료를 읽고, '+secondLine+'. gaemiGTP NEWS');
-        slogan.innerHTML='<div class="gaemi-home-slogan__row"><span>시장을 읽고,</span><span>섹터를 읽고,</span><span>재료를 읽고,</span></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--brand"><span></span><strong>gaemiGTP NEWS</strong></div>';
-        slogan.querySelector('.gaemi-home-slogan__row--brand span').textContent=secondLine;
+        slogan.setAttribute('aria-label','시장을 읽고, 섹터를 읽고, 재료를 읽고, 나스닥은 시장이고 코스피는 종목이다. gaemiGTP NEWS');
+        slogan.innerHTML='<div class="gaemi-home-slogan__row"><span>시장을 읽고,</span><span>섹터를 읽고,</span><span>재료를 읽고,</span></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--brand"><span>나스닥은 시장이고 코스피는 종목이다</span><strong>gaemiGTP NEWS</strong></div>';
         homeCenter.prepend(slogan);
       }
     }
