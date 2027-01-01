@@ -149,6 +149,17 @@
     if (logo) return logo.cloneNode(true);
     const mark = document.createElement('span');
     mark.className = 'market-stock-logo';
+    const icon=window.GaemiGTPStockMarks?.[symbol];
+    if(icon?.path && icon?.color){
+      const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      svg.setAttribute('class','market-stock-logo-image');
+      svg.setAttribute('viewBox',icon.viewBox||'0 0 24 24');
+      svg.setAttribute('aria-hidden','true');
+      const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+      path.setAttribute('d',icon.path);
+      path.setAttribute('fill','#'+icon.color);
+      svg.appendChild(path);mark.appendChild(svg);return mark;
+    }
     const fallback = document.createElement('span');
     fallback.className = 'market-stock-logo-fallback';
     fallback.textContent = symbol.slice(0, 6);

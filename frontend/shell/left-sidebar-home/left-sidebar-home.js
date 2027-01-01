@@ -150,6 +150,7 @@
   }
 
   function toggleMenu() {
+    if (window.GaemiGTPPageMode === 'news') return;
     const menu = document.getElementById('leftSidebarHomeMenu');
     const button = document.querySelector('[data-left-sidebar-home-menu-toggle]');
     if (!menu || !button) return;
@@ -160,6 +161,7 @@
   const sectionOrigins = new Map();
 
   function showSection(section = 'home') {
+    if (window.GaemiGTPPageMode === 'news') section = 'home';
     if (typeof window.workspaceUIReady !== 'undefined' && !window.workspaceUIReady) return;
     const homeDefault = document.getElementById('leftSidebarHomeDefault');
     const host = document.getElementById('leftSidebarHomeSectionContent');

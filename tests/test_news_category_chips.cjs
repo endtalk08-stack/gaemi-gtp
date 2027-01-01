@@ -37,7 +37,7 @@ test('news page (/) right panel header has no ··· menu and no maximize button
   assert.match(readFileSync('frontend/index.html', 'utf8'), /news-feed\.css\?v=20261221-latest-gap-v1/);
 });
 
-test('news page (/) 주요일정 has its X again like the other widgets; a removed widget comes back from the plugin list (민재 2026-12-19)', () => {
+test('news page schedule has no X, remains fixed, and cannot be removed', () => {
   const html = '<aside id="leftSidebarHome"><div id="leftSidebarHomeDefault"><div class="left-sidebar-home__sections"></div></div></aside><aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside><div id="leftPluginContent"></div>';
   const dom = new JSDOM(html, { url: 'https://example.test/', runScripts: 'outside-only' });
   const w = dom.window;
@@ -48,14 +48,10 @@ test('news page (/) 주요일정 has its X again like the other widgets; a remov
   w.eval(readFileSync('frontend/shell/left-plugin-sidebar/plugin-sidebar.js', 'utf8'));
   w.GaemiGTPWidgetDock.initialize();
   w.document.dispatchEvent(new w.Event('DOMContentLoaded'));
-  assert.ok(w.document.querySelector('[data-central-widget-id="schedule"] [data-schedule-close]'));
-  assert.equal(w.GaemiGTPWidgetDock.remove('schedule'), true);
-  w.GaemiGTPPluginSidebar.render();
-  const item = w.document.querySelector('[data-plugin-widget-id="schedule"]');
-  assert.equal(item.querySelector('.plugin-widget-status').textContent, '추가');
-  item.click();
-  assert.equal(w.GaemiGTPWidgetDock.isActive('schedule'), true);
-  assert.equal(w.GaemiGTPWidgetDock.getPlacement('schedule'), 'left');
+  assert.equal(w.document.querySelector('[data-central-widget-id="schedule"] [data-schedule-close]'),null);
+  assert.equal(w.GaemiGTPWidgetDock.remove('schedule'),false);
+  assert.equal(w.GaemiGTPWidgetDock.isActive('schedule'),true);
+  assert.equal(w.GaemiGTPWidgetDock.getPlacement('schedule'),'left');
   dom.window.close();
   assert.ok(!readFileSync('frontend/shell/left-plugin-sidebar/plugin-sidebar.js', 'utf8').includes("'기본'"));
 });
@@ -89,9 +85,9 @@ test('news page (/) 관심종목 card drops the dock card background, padding an
   assert.match(readFileSync('frontend/index.html', 'utf8'), /watchlist\.css\?v=20261219-watchlist-style-v1/);
 });
 
-test('news page (/) widgets in the 일정 menu start folded (head only) on every load; /broadcast folds 주요일정 too (민재 2026-12-19)', () => {
+test('news widgets remain expanded; broadcast schedule retains folded default', () => {
   const html = '<aside id="leftSidebarHome"><div id="leftSidebarHomeDefault"><div class="left-sidebar-home__sections"></div></div></aside><aside id="leftMarketSidebar"><div class="flex-1 overflow-y-auto"></div></aside><main id="mainContent"><section id="centralWidgetDock"><div id="centralWidgetDockBody"></div></section></main><aside id="rightPanel"><div id="rightPanelContent"></div></aside>';
-  for (const [url, folded] of [['https://example.test/', true], ['https://example.test/broadcast', true]]) {
+  for (const [url, folded] of [['https://example.test/', false], ['https://example.test/broadcast', true]]) {
     const dom = new JSDOM(html, { url, runScripts: 'outside-only' });
     const w = dom.window;
     w.setInterval = () => 0;
@@ -103,16 +99,12 @@ test('news page (/) widgets in the 일정 menu start folded (head only) on every
     w.eval(readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.js', 'utf8'));
     w.GaemiGTPWidgetDock.initialize();
     const toggle = w.document.querySelector('[data-schedule-toggle]');
-    assert.equal(toggle.getAttribute('aria-expanded'), folded ? 'false' : 'true', url);
     assert.equal(w.document.getElementById('scheduleWidgetBody').hidden, folded, url);
-    assert.equal(toggle.getAttribute('aria-label'), '주요일정 펼치기');
-    if (!url.endsWith('/broadcast')) {
-      assert.equal(w.document.querySelector('[data-watchlist-toggle]').getAttribute('aria-expanded'), 'false');
-      assert.equal(w.document.getElementById('gwlBody').hidden, true);
-    }
+    if(folded){assert.equal(toggle.getAttribute('aria-expanded'),'false');assert.equal(toggle.getAttribute('aria-label'),'주요일정 펼치기');}
+    else {assert.equal(toggle,null);assert.equal(w.document.querySelector('[data-watchlist-toggle]'),null);assert.equal(w.document.getElementById('gwlBody').hidden,false);}
     dom.window.close();
   }
-  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261219-broadcast-folded-v1/);
+  assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261221-kr-popular-mount-v1/);
 });
 
 test('거래대금 widget head reads just "거래대금" on both pages (민재 2026-12-19)', () => {
