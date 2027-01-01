@@ -963,7 +963,7 @@ class AlpacaTaxonomyTests(unittest.TestCase):
         cases = [
             ("SpaceX, Anthropic 모델 접근 일시 중단 후 복원",
              ["머스크 CEO가 모델 접근 권한을 차단했다고 밝혔다.", "해당 접근 권한은 며칠 만에 복원되었다."],
-             "Anthropic 모델 접근 일시 중단", "모델 접근 중단 후 복원"),
+             "Anthropic 모델 접근 일시 중단", "앤트로픽 모델 접근 중단 후 복원"),
             ("아마존, 2027년 1월 Nvidia B200 예약 용량 가격 인상",
              ["AWS가 예약된 Nvidia B200 GPU 용량에 대한 가격 체계를 조정한다고 밝혔다.",
               "신규 요금은 GPU당 시간당 15.629달러다."],
