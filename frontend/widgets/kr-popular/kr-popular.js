@@ -191,7 +191,8 @@
         const taxonomySector=label('kr-popular__taxonomy-sector',''),taxonomyThemes=label('kr-popular__taxonomy-themes','');taxonomy.append(taxonomySector,taxonomyThemes);
         const issue=label('market-stock-issue kr-popular__issue','');
         const age=label('kr-popular__article-age','');
-        headline.append(left,issue,taxonomy,age);content.append(headline);row.append(content);
+        const firstLine=document.createElement('div');firstLine.className='kr-popular__first-line';firstLine.append(left,issue);
+        headline.append(firstLine,taxonomy,age);content.append(headline);row.append(content);
         parts={ticker,name,category,age,issue,taxonomy,taxonomySector,taxonomyThemes};rowParts.set(row,parts);
       }
       row.dataset.popularStock=item.id;
