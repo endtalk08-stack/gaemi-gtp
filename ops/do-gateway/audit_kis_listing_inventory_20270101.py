@@ -8,7 +8,8 @@ def rows(filename):
     if len(raw)>20000000: raise ValueError("download_too_large")
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         members=[i for i in z.infolist() if not i.is_dir() and i.filename.replace("\\","/").split("/")[-1].casefold()==filename.casefold()]
-        if not members: members=[i for i in z.infolist() if not i.is_dir() and i.filename.casefold().endswith((".cod",".mst"))]\n        if len(members)!=1 or members[0].file_size>30000000: raise ValueError("unexpected_archive:"+str([(i.filename,i.file_size) for i in z.infolist()])[:120])
+        if not members: members=[i for i in z.infolist() if not i.is_dir() and i.filename.casefold().endswith((".cod",".mst"))]
+        if len(members)!=1 or members[0].file_size>30000000: raise ValueError("unexpected_archive:"+str([(i.filename,i.file_size) for i in z.infolist()])[:120])
         return z.read(members[0]).decode("cp949").splitlines()
 def emit(key,obj):print(key+"="+json.dumps(obj,ensure_ascii=False),flush=True)
 for m in ("nas","nys","ams"):
