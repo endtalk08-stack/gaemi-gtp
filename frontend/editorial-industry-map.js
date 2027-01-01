@@ -2,6 +2,7 @@
  * the existing heatmap endpoint. The live sidebar stays untouched. */
 (function(){
  'use strict';
+ const fontFamily='"Pretendard", "Noto Sans CJK KR", sans-serif';
  const endpoint='/market/us-industries?include_stocks=1&view=heatmap';
  // Mirror the existing broadcast map's approved roster (including its four
  // hidden broadcast-only tiles). Do not synthesize missing quote/cap values.
@@ -85,8 +86,8 @@
   rows.forEach((row,i)=>{
    const y=top+block*i;
    ctx.fillStyle=Number.isFinite(row.rate)?color(row.rate):'#292b30';ctx.fillRect(x,y,w,head);
-   ctx.fillStyle='#bcbab8';ctx.font='700 '+W*.043+'px sans-serif';ctx.textAlign='left';ctx.fillText(row.name+(Number.isFinite(row.rate)?' '+(row.rate>0?'+':'')+row.rate.toFixed(2)+'%':''),x+gap*2,y+head/2,w*.76);
-   if(row.missing){ctx.textAlign='right';ctx.font='500 '+W*.025+'px sans-serif';ctx.fillText('미확인 '+row.missing+'종목',x+w-gap,y+head/2);}
+   ctx.fillStyle='#bcbab8';ctx.font='700 '+W*.043+'px '+fontFamily;ctx.textAlign='left';ctx.fillText(row.name+(Number.isFinite(row.rate)?' '+(row.rate>0?'+':'')+row.rate.toFixed(2)+'%':''),x+gap*2,y+head/2,w*.76);
+   if(row.missing){ctx.textAlign='right';ctx.font='500 '+W*.025+'px '+fontFamily;ctx.fillText('미확인 '+row.missing+'종목',x+w-gap,y+head/2);}
    const cells=boxes(row.stocks,x,y+head+gap,w,block-head-gap*3);
    if(!cells.length){ctx.textAlign='center';ctx.fillText('확정 데이터 없음',W/2,y+block/2);return;}
    for(const cell of cells){
@@ -95,14 +96,14 @@
     ctx.fillStyle=color(s.rate);ctx.fillRect(cell.x,cell.y,bw,bh);
     const change=Number.isFinite(s.rate)?(s.rate>0?'+':'')+s.rate.toFixed(2)+'%':'—';
     let px=Math.min(W*.058,bh*.40);
-    ctx.font='700 '+px+'px sans-serif';
-    while(px>W*.016&&Math.max(ctx.measureText(s.name).width,ctx.measureText(change).width)>bw-gap*2){px-=1;ctx.font='700 '+px+'px sans-serif';}
+    ctx.font='700 '+px+'px '+fontFamily;
+    while(px>W*.016&&Math.max(ctx.measureText(s.name).width,ctx.measureText(change).width)>bw-gap*2){px-=1;ctx.font='700 '+px+'px '+fontFamily;}
     if(px<W*.024||bh<px*2.4||ctx.measureText(s.name).width>bw-gap*2)continue;
     ctx.fillStyle='#c8c5c0';ctx.textAlign='center';ctx.fillText(s.name,cell.x+bw/2,cell.y+bh*.39,bw-gap*2);
-    ctx.font='600 '+px*.8+'px sans-serif';ctx.fillText(change,cell.x+bw/2,cell.y+bh*.69,bw-gap*2);
+    ctx.font='600 '+px*.8+'px '+fontFamily;ctx.fillText(change,cell.x+bw/2,cell.y+bh*.69,bw-gap*2);
    }
   });
-  if(Number.isFinite(asOf)){const stamp=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(asOf));ctx.font='500 '+W*.022+'px sans-serif';ctx.fillStyle='#aaa7a4';ctx.textAlign='right';ctx.fillText('업종맵 조회 '+stamp+' KST',x+w,top+height);}
+  if(Number.isFinite(asOf)){const stamp=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(asOf));ctx.font='500 '+W*.022+'px '+fontFamily;ctx.fillStyle='#aaa7a4';ctx.textAlign='right';ctx.fillText('업종맵 조회 '+stamp+' KST',x+w,top+height);}
   ctx.restore();return true;
  }
  window.GaemiGTPEditorialIndustryMap={groups,select,load,boxes,color,draw};
