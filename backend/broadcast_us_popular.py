@@ -228,12 +228,13 @@ def upload_snapshot(data, *, uploader=None, put=None):
 def main():
     from backend.providers.kiwoom_us_quotes import issue_access_token
     from backend.us_news_shared import read_r2_json
-    token, token_until, last_slot = None, 0, None
+    token, token_until, last_slot, auth_retried_slot = None, 0, None, None
     while True:
         now = dt.datetime.now(KST)
         identity = slot_identity(now)
         if identity and identity != last_slot:
-            # Set before the request. A failed capture is not retried every minute.
+            # Set before the request. One bounded auth-recovery retry is allowed
+            # within the same slot only, never another successful capture.
             last_slot = identity
             try:
                 try:
@@ -263,6 +264,11 @@ def main():
                     msg = type(exc).__name__
                 if should_recover_auth(msg, time.monotonic(), 0):
                     token = None
+                    # 8005 was observed at the 2026-12-31 close. Invalidate the
+                    # rejected token and permit one same-slot recovery request.
+                    if auth_retried_slot != identity:
+                        auth_retried_slot = identity
+                        last_slot = None
                 print("US_POPULAR_ERROR=" + json.dumps({"slot": identity[1], "reason": msg}), flush=True)
         # No provider or R2 polling outside the short analysis windows.
         time.sleep(30)
