@@ -7,6 +7,8 @@ import time
 from urllib.error import HTTPError
 from zoneinfo import ZoneInfo
 
+from backend.broadcast_kr_popular import market_open, trading_day
+
 KST = ZoneInfo("Asia/Seoul")
 PUBLIC_KEY = "news/stocks/kr/POPULARSURGE.json"
 LEVELS = {"10": 1, "down10": 1, "20": 2, "limit_up": 3}
@@ -104,7 +106,7 @@ class SurgePublisher:
     def process(self, raw, snapshot, token, now=None):
         now = (now or datetime.now(KST)).astimezone(KST)
         mark = timestamp(snapshot.get("rank_as_of"))
-        if (mark is None or mark.date() != now.date()
+        if (mark is None or not trading_day(now) or not market_open(mark) or mark.date() != now.date()
                 or not -30 <= (now - mark).total_seconds() <= 180):
             return {"published": 0}
         day = now.date()

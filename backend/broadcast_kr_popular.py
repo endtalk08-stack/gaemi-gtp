@@ -12,6 +12,8 @@ import sys
 import time
 from zoneinfo import ZoneInfo
 
+from backend.providers.broadcast_etf_ranks import KR_HOLIDAYS
+
 KST = ZoneInfo("Asia/Seoul")
 MAX_RANK = 20
 RANK_PATTERN = r"0*(?:[1-9]|1[0-9]|20)"
@@ -22,15 +24,26 @@ RANK_REAUTH_COOLDOWN_SECONDS = 300
 DIRECTIONS = {"1": 1, "2": 1, "3": 0, "4": -1, "5": -1, "+": 1, "-": -1, "−": -1}
 
 
+# KRX and NXT share these closed days; use the same calendar as the ETF feed.
+def trading_day(now):
+    local = now.astimezone(KST)
+    return local.weekday() < 5 and local.date().isoformat() not in KR_HOLIDAYS
+
+
+def session_open_time(now):
+    # KRX first-session opening is delayed; NXT's premarket is not held.
+    return dt.time(10) if now.astimezone(KST).date().isoformat() == "2027-01-04" else dt.time(8)
+
+
 def market_open(now):
     now = now.astimezone(KST)
-    return now.weekday() < 5 and dt.time(8) <= now.time() < dt.time(20, 1)
+    return trading_day(now) and session_open_time(now) <= now.time() < dt.time(20, 1)
 
 
 def regular_session(now):
     # Keep the existing regular-session closing snapshot and news schedule intact.
     now = now.astimezone(KST)
-    return now.weekday() < 5 and dt.time(8) <= now.time() < dt.time(15, 31)
+    return trading_day(now) and session_open_time(now) <= now.time() < dt.time(15, 31)
 
 
 def normalize_rate(row):
@@ -74,6 +87,8 @@ def rank_needs_reauth(phase, exc, now, previous):
 
 
 def snapshot(data, now):
+    if not market_open(now):
+        raise ValueError("invalid_rank")
     if (not isinstance(data, dict) or str(data.get("return_code")) not in ("0", "0000")
             or not isinstance(data.get("item_inq_rank"), list)):
         raise RankUnavailable(data)
@@ -86,7 +101,7 @@ def snapshot(data, now):
         rank = int(rank)
         name = str(row.get("stk_nm") or "").strip()
         date = rank_timestamp(row)
-        if rank in rows or not name or len(name) > 80 or not -30 <= (now - date).total_seconds() <= 180:
+        if rank in rows or not name or len(name) > 80 or not market_open(date) or not -30 <= (now - date).total_seconds() <= 180:
             raise ValueError("invalid_rank")
         rows[rank] = {"rank": rank, "name": name, "change_pct": normalize_rate(row)}
         stamps.append(date)

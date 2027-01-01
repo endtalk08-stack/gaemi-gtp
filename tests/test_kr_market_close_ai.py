@@ -14,6 +14,16 @@ NEWS = {"title": "코스피·코스닥, 외국인 매수에 상승 마감",
 
 
 class KoreanMarketClose(unittest.TestCase):
+    def test_closed_days_do_not_query_or_publish_even_if_quote_looks_fresh(self):
+        for day in (dt.datetime(2026, 12, 31, 16, 10, tzinfo=us.KST),
+                    dt.datetime(2027, 1, 1, 16, 10, tzinfo=us.KST)):
+            quote, upload, analyze = Mock(), Mock(), Mock()
+            self.assertFalse(kr.current_close({**ROW, "at": day.replace(hour=15, minute=30).timestamp()}, day))
+            self.assertEqual(kr.run(now=day, quotes=quote, upload=upload, analyze=analyze), {})
+            quote.assert_not_called()
+            upload.assert_not_called()
+            analyze.assert_not_called()
+
     def test_only_fresh_same_day_close(self):
         self.assertTrue(kr.current_close(ROW, NOW))
         self.assertTrue(kr.current_close({**ROW, "at": STAMP * 1000}, NOW))

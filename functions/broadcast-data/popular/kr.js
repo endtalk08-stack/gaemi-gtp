@@ -5,6 +5,16 @@ import { readKrCompanyRegistry } from '../../_lib/kr-company-registry.js';
 const key = 'private/broadcast-popular/kr.json';
 const afterHoursKey = 'private/broadcast-popular/kr-after-hours.json';
 const kst = at => new Date(at + 9 * 3600000).toISOString();
+// Same current KRX/NXT closure dates as the collector's shared ETF calendar.
+// Reject retained snapshots falsely stamped during closed sessions.
+const closedDays = new Set(['2026-12-25','2026-12-31','2027-01-01']);
+function validTradeTime(at) {
+  const local = kst(at);
+  const day = local.slice(0,10), time = local.slice(11,16);
+  const weekday = new Date(at + 9 * 3600000).getUTCDay();
+  return weekday !== 0 && weekday !== 6 && !closedDays.has(day)
+    && (day !== '2027-01-04' || time >= '10:00');
+}
 const reply = (body, status) => Response.json(body, {
   status, headers: { 'Cache-Control': 'private, no-store', 'Vary': 'Cookie' },
 });
@@ -16,7 +26,7 @@ async function readSnapshot(env, objectKey, now) {
     const data = await object.json();
     const asOf = Date.parse(data.rank_as_of);
     if (data.ok !== true || data.market !== 'kr' || data.window !== '1m' ||
-        !Number.isFinite(asOf) || asOf > now + 60000 || now - asOf > 7 * 86400000 ||
+        !Number.isFinite(asOf) || !validTradeTime(asOf) || asOf > now + 60000 || now - asOf > 7 * 86400000 ||
         !Array.isArray(data.items) || data.items.length < 10 || data.items.length > 20) return null;
     if (objectKey === afterHoursKey && (kst(asOf).slice(11,16) < '15:31' || kst(asOf).slice(11,16) > '20:00')) return null;
     const items = data.items.map((x, i) => {

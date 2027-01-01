@@ -51,6 +51,15 @@ class SurgeTests(unittest.TestCase):
         raw = {"return_code": 0, "item_inq_rank": base}
         return self.p.process(raw, snapshot(raw, rank_at), "test", at)
 
+    def test_closed_day_cannot_publish_even_if_rank_feed_marks_current(self):
+        for stamp in (dt.datetime(2026, 12, 31, 8, 0, tzinfo=KST),
+                      dt.datetime(2027, 1, 1, 8, 0, tzinfo=KST),
+                      dt.datetime(2027, 1, 4, 9, 59, tzinfo=KST)):
+            data = {"rank_as_of": stamp.isoformat(), "items": [{"rank": 1, "name": "한컴위드", "change_pct": 20}]}
+            self.assertEqual(self.p.process({}, data, "test", stamp)["published"], 0)
+        self.assertEqual(self.lookups, [])
+        self.assertEqual(self.writes, [])
+
     def test_thresholds_report_correct_rank_and_value(self):
         self.assertEqual(self.ingest(9.99)["published"], 0)
         self.assertEqual(self.lookups, [])

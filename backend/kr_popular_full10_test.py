@@ -18,6 +18,8 @@ import urllib.error
 import urllib.request
 from zoneinfo import ZoneInfo
 
+from backend.broadcast_kr_popular import trading_day, market_open as ranking_session_open
+
 KST = ZoneInfo("Asia/Seoul")
 MODEL = "openai/gpt-oss-120b"
 RANK_KEY = "private/broadcast-popular/kr.json"
@@ -96,7 +98,7 @@ def rank10(data, now, *, limit=10, include_rate=False):
     if limit not in (10, CLOSE_RANK_LIMIT):
         raise ValueError("invalid_rank_limit")
     observed = stamp(data.get("rank_as_of")) if isinstance(data, dict) else None
-    if (not observed or data.get("ok") is not True or data.get("market") != "kr"
+    if (not observed or not trading_day(now) or not ranking_session_open(observed) or data.get("ok") is not True or data.get("market") != "kr"
             or observed.date() != now.date() or not -30 <= (now - observed).total_seconds() <= 180):
         raise ValueError("ranking_unavailable_or_stale")
     selected = {}
@@ -116,7 +118,7 @@ def rank10(data, now, *, limit=10, include_rate=False):
 
 def scheduled_slot(now, expected_slot=None):
     now = now.astimezone(KST)
-    if now.date().isoformat() < INTRADAY_START or now.weekday() >= 5:
+    if now.date().isoformat() < INTRADAY_START or not trading_day(now):
         return None
     slot = f"{now.hour:02d}" if now.hour in INTRADAY_SLOTS and now.minute <= 12 else None
     if now.hour == 15 and 30 <= now.minute <= 42:
@@ -564,7 +566,7 @@ def publish_intraday(report, read, save, *, only_rank=None):
         return 0
     started = stamp(report.get("started_at"))
     published = stamp(report.get("updated_at"))
-    if not started or not published or started.date().isoformat() < INTRADAY_START:
+    if not started or not published or not trading_day(started) or started.date().isoformat() < INTRADAY_START:
         return 0
     if close and ((not feature and started.date().isoformat() not in PILOT_DAYS) or
                   (feature and started.weekday() >= 5) or
