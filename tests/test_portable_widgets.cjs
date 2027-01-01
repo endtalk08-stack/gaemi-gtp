@@ -1977,9 +1977,8 @@ test('news homepage centers greeting, anchors composer at bottom and centers mas
     assert.ok(w.document.querySelector('#mainHeroView .gaemi-home-search #heroStockInput'));
     const homeCaption = w.document.querySelector('#mainHeroView [data-home-news-caption]');
     assert.equal(Boolean(homeCaption),news);
-    const slogan=w.document.querySelector('#mainHeroView .gaemi-home-slogan');
-    assert.equal(Boolean(slogan),news);
-    if(news){assert.deepEqual(Array.from(slogan.querySelectorAll('.gaemi-home-slogan__row'),row=>Array.from(row.children,x=>{const copy=x.cloneNode(true);copy.querySelector('.gaemi-home-gtp-expansion')?.remove();return copy.textContent;})),[['gaemiGTP NEWS'],['시장을 읽고'],['섹터를 읽고'],['재료를 읽고']]);assert.equal(slogan.querySelector('.gaemi-home-slogan__quote').textContent,'나스닥은 시장이고 코스피는 종목이다');assert.equal(slogan.querySelector('.gaemi-home-slogan__author').textContent,'CHARTIST MJ');const expansion=slogan.querySelector('.gaemi-home-gtp-lockup > .gaemi-home-gtp-expansion');assert.equal(expansion.getAttribute('aria-hidden'),'true');assert.equal(expansion.querySelector('text').textContent,'GLOBAL TRADING PLATFORM');assert.equal(expansion.querySelector('text').getAttribute('textLength'),'286');assert.match(css,/\.gaemi-home-gtp-expansion \{[^}]*position:absolute;left:0;top:-\.30em;width:100%;height:\.28em/);assert.equal(w.document.querySelector('#mainHeroView .fm-gaemi-home-news-label'),null);assert.equal(w.document.querySelector('.gaemi-chat-top .fm-gaemi-home-news-label'),null);assert.match(css,/\.gaemi-home-slogan\[data-layout="poster"\] \.gaemi-home-slogan__row \{[^}]*line-height:\.78/);}
+    assert.equal(w.document.querySelector('#mainHeroView .gaemi-home-slogan'),null);
+    assert.equal(w.document.querySelector('#mainHeroView .gaemi-home-gtp-lockup'),null);
     if (news) {
       assert.equal(homeCaption.hidden,true);
       assert.deepEqual([...w.document.querySelectorAll('.gaemi-home-toolbar__left button')].map(b=>b.getAttribute('data-home-news-skip')||'play'),['previous','play','next']);
@@ -2003,7 +2002,6 @@ test('mobile news home measures the real rank clearance for the mascot and capti
   const rectangle=(top,bottom)=>({top,bottom,height:bottom-top,left:0,width:360,right:360});
   w.Element.prototype.getBoundingClientRect=function(){
     if(this.matches('.gaemi-home-center'))return rectangle(64,682);
-    if(this.matches('.gaemi-home-slogan'))return rectangle(76,199);
     if(this.matches('.fm-gaemi-mascot'))return rectangle(500,548);
     if(this.matches('.fm-home-caption')&&!this.hidden)return rectangle(captionTop,captionTop+captionHeight);
     return rectangle(0,0);
@@ -2012,7 +2010,7 @@ test('mobile news home measures the real rank clearance for the mascot and capti
   w.eval(readFileSync('frontend/shell/center-chat/news-feed.js','utf8'));
   const center=d.querySelector('#mainHeroView .gaemi-home-center');
   const caption=d.querySelector('#mainHeroView .fm-home-caption');
-  assert.equal(center.style.getPropertyValue('--gaemi-home-rank-top'),'147px');
+  assert.equal(center.style.getPropertyValue('--gaemi-home-rank-top'),'0px');
   assert.equal(center.style.getPropertyValue('--gaemi-home-rank-bottom'),'204px');
   caption.hidden=false;
   observerCallback([]);
@@ -2036,13 +2034,13 @@ test('desktop news home uses measured caption clearance and keeps mobile bounds 
   const dom=new JSDOM(html,{url:'https://example.test/',runScripts:'outside-only'});
   const w=dom.window,d=w.document;
   let observerCallback, captionTop=686, captionHeight=47, mobile=false;
+  Object.defineProperty(w,'innerHeight',{value:953});
   w.matchMedia=q=>({matches:mobile?q.includes('orientation: portrait'):q.includes('min-width: 641px')});
   w.requestAnimationFrame=cb=>{cb(0);return 1;};
   w.ResizeObserver=class {constructor(fn){observerCallback=fn;} observe(){} disconnect(){}};
   const rectangle=(top,bottom)=>({top,bottom,height:bottom-top,left:0,width:704,right:704});
   w.Element.prototype.getBoundingClientRect=function(){
     if(this.matches('.gaemi-home-center'))return rectangle(64,953);
-    if(this.matches('.gaemi-home-slogan'))return rectangle(88,304);
     if(this.matches('.fm-gaemi-mascot'))return rectangle(758,810);
     if(this.matches('.fm-home-caption')&&!this.hidden)return rectangle(captionTop,captionTop+captionHeight);
     return rectangle(0,0);
@@ -2051,18 +2049,17 @@ test('desktop news home uses measured caption clearance and keeps mobile bounds 
   w.eval(readFileSync('frontend/shell/center-chat/news-feed.js','utf8'));
   const center=d.querySelector('#mainHeroView .gaemi-home-center');
   const caption=d.querySelector('#mainHeroView .fm-home-caption');
-  center.querySelector('.gaemi-home-slogan__row').style.fontSize='59px';
   observerCallback([]);
-  assert.equal(center.style.getPropertyValue('--gaemi-home-rank-top'),'252px');
+  assert.equal(center.style.getPropertyValue('--gaemi-home-rank-top'),'0px');
   assert.equal(center.style.getPropertyValue('--gaemi-home-rank-bottom'),'217px');
-  assert.equal(center.style.getPropertyValue('--gaemi-home-rank-space'),'420px');
-  assert.equal(center.style.getPropertyValue('--gaemi-home-desktop-rank-base'),'59px');
+  assert.equal(center.style.getPropertyValue('--gaemi-home-rank-space'),'672px');
+  assert.ok(Math.abs(parseFloat(center.style.getPropertyValue('--gaemi-home-desktop-rank-base'))-59.086)<.01);
   caption.hidden=false;observerCallback([]);
   assert.equal(center.style.getPropertyValue('--gaemi-home-rank-bottom'),'281px');
-  assert.equal(center.style.getPropertyValue('--gaemi-home-rank-space'),'356px');
+  assert.equal(center.style.getPropertyValue('--gaemi-home-rank-space'),'608px');
   captionTop=662;captionHeight=71;observerCallback([]);
   assert.equal(center.style.getPropertyValue('--gaemi-home-rank-bottom'),'305px');
-  assert.equal(center.style.getPropertyValue('--gaemi-home-rank-space'),'332px');
+  assert.equal(center.style.getPropertyValue('--gaemi-home-rank-space'),'584px');
   caption.hidden=true;observerCallback([]);
   assert.equal(center.style.getPropertyValue('--gaemi-home-rank-bottom'),'217px');
   mobile=true;observerCallback([]);
