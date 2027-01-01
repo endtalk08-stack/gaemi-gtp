@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/probe_kr_capped_etf_holdings_20270102.py","request_id":"krindustrycapped20270102","timeout":90}
+{"operation":"deploy","path":"ops/systemd/gaemigtp-unified-industry-ranks.service","target":"ops/systemd/gaemigtp-unified-industry-ranks.service"}
