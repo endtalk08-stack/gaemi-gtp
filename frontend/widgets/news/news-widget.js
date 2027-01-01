@@ -1419,6 +1419,39 @@
       if (element.dataset.mouth !== mouth) element.dataset.mouth = mouth;
     }, BROADCAST_TALKER_TICK_MS);
   }
+  // Existing verified issuer registries only; no quote/news/model request.
+  function editorialMentionEntries(article) {
+    const entries = new Map();
+    const put = (raw, name, explicit=false) => {
+      const symbol = relatedSymbol(raw);
+      name = String(name || '').trim();
+      if (!symbol || !name) return;
+      const previous = entries.get(symbol);
+      if (previous) {
+        if (!previous.aliases.includes(name)) previous.aliases.push(name);
+        if (explicit) previous.explicit = true;
+        return;
+      }
+      entries.set(symbol,{symbol,name:relatedStockName(symbol)||name,aliases:[name],explicit});
+    };
+    for (const table of [RELATED_STOCK_NAMES,KR_RELATED_STOCK_NAMES,ALPACA_CAPTION_NAMES]) {
+      for (const [symbol,name] of Object.entries(table)) put(symbol,name);
+    }
+    for (const [symbol,name] of relatedRankingNames) put(symbol,name);
+    const tickers = [...new Set((Array.isArray(article?.tickers)?article.tickers:[]).map(relatedSymbol).filter(Boolean))];
+    for (const symbol of tickers) {
+      const name=relatedStockName(symbol)||(tickers.length===1?article.stock_name:'')||ALPACA_CAPTION_NAMES[symbol];
+      if(name) put(symbol,name,true);
+    }
+    // Sector articles often have no stock ticker array, but may already supply
+    // verified constituent metadata. Never invent tickers from text.
+    for(const member of Array.isArray(article?.related_members)?article.related_members:[]) {
+      const ticker=member?.ticker||member?.symbol;
+      const name=member?.name_ko||member?.name||relatedStockName(ticker);
+      if(ticker&&name)put(ticker,name,true);
+    }
+    return [...entries.values()];
+  }
   // The Shorts widget has its own one-shot audio and mouth state. It never
   // enters the regular broadcast queue or creates the bottom caption.
   let editorialShortSession = null;
@@ -1440,6 +1473,10 @@
     const directText = typeof options.directText === 'string' ? options.directText.trim().slice(0,1200) : '';
     const text = directText || (article ? broadcastText(article) : '');
     if (!text) { report('failed'); return null; }
+    const spoken = broadcastSpeechText(text);
+    const stockEffects = options.stockEffects === true ? window.GaemiGTPEditorialStockMentions : null;
+    const mentions = stockEffects?.collect(spoken,editorialMentionEntries(directText ? null : article)) || [];
+    let mentionCues = null;
     const request = new AbortController();
     let audio = null, url = null, mouthTimer = null, envelope = null, ended = false;
     const session = {stop:()=>finish('stopped')};
@@ -1460,7 +1497,7 @@
         const response = await fetch(TTS_ENDPOINT, {
           method:'POST', mode:'cors', targetAddressSpace:'loopback',
           headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({text:broadcastSpeechText(text),voice:voiceForBroadcastItem(directText ? {category:'종목'} : article),lang:'ko',response_format:'wav'}),
+          body:JSON.stringify({text:spoken,voice:voiceForBroadcastItem(directText ? {category:'종목'} : article),lang:'ko',response_format:'wav'}),
           signal:request.signal
         });
         if (!response.ok) throw Error('voice_unavailable');
@@ -1484,7 +1521,13 @@
           const mouth = audio.paused ? 'closed'
             : envelope ? (envelope[Math.floor(audio.currentTime/BROADCAST_TALKER_STEP_S)] || 'closed')
             : ['half','open','half','closed'][Math.floor((Date.now()-started)/120)%4];
-          report('mouth',mouth);
+          const duration=Number.isFinite(audio.duration)&&audio.duration>0?audio.duration:envelope?.length*BROADCAST_TALKER_STEP_S;
+          if (stockEffects&&mentions.length&&!mentionCues&&Number.isFinite(duration)&&duration>0) {
+            mentionCues=stockEffects.cues(spoken,mentions,duration,envelope,BROADCAST_TALKER_STEP_S);
+          }
+          // Both preview and recorder use the playing WAV's time, not Date.now().
+          const mention=!audio.paused&&stockEffects?stockEffects.active(mentionCues,audio.currentTime):null;
+          report('mouth',mouth,mention);
         },BROADCAST_TALKER_TICK_MS);
       } catch (_) { if(!ended)finish('failed'); }
     }
