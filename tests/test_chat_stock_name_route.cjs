@@ -607,7 +607,11 @@ test('FM NEWS approved article layout uses existing metadata, actions, search an
   assert.match(homeRead.find(x=>x.item.id==='us-feature').text,/그래픽 처리 장치를 설계하는 기업이다\.$/);
   w.GaemiGTPApp.showAllNews();
   const a=area.querySelector('[data-chat-news-article="meta-1"]');
-  assert.equal(a.querySelector('.fm-news-categories').textContent,'종목법률');
+  assert.equal(a.querySelector('.fm-news-categories').textContent,'종목법률12/25');
+  const dateNode=a.querySelector('.fm-news-categories [data-chat-news-date]');
+  assert.equal(dateNode.previousElementSibling.textContent,'법률');
+  assert.match(dateNode.style.marginInlineStart,/^0(?:px)?$/);
+  assert.equal(dateNode.dateTime,'2026-12-25T03:02:52.000Z');
   assert.equal(a.querySelector('.fm-news-title').textContent,stock.title);
   assert.equal(a.querySelector('.fm-news-issue-tags').textContent,w.GaemiGTPNewsWidget.captionOf(stock));
   assert.equal(a.querySelector('[data-chat-news-time]').textContent,'12:02');
@@ -629,8 +633,8 @@ test('FM NEWS approved article layout uses existing metadata, actions, search an
   assert.ok(a.querySelector('.fm-news-local-logo svg'));
   const actions=a.querySelector('[data-reply-actions]');
   assert.equal(actions.querySelectorAll('[data-first-reply-action]').length,5);
-  assert.equal(actions.lastElementChild.dataset.chatNewsDate,'true');
-  assert.equal(actions.lastElementChild.textContent,'12/25');
+  assert.equal(actions.querySelector('[data-chat-news-date]'),null);
+  assert.equal(a.querySelectorAll('[data-chat-news-date]').length,1);
   assert.equal(a.querySelector('.fm-news-related').nextElementSibling,actions);
   a.querySelector('[data-chat-news-stock-watch]').click();
   assert.equal(a.querySelector('[data-chat-news-stock-watch]').getAttribute('aria-pressed'),'true');
@@ -642,7 +646,9 @@ test('FM NEWS approved article layout uses existing metadata, actions, search an
   assert.equal(favorites.has('XAU'),false);
   const wireCard=area.querySelector('[data-chat-news-article="wire-1"]');
   assert.equal(wireCard.querySelector('[data-chat-news-body]').textContent,'짧은 속보');
-  assert.equal(wireCard.querySelector('.fm-news-categories').textContent,'외신');
+  assert.equal(wireCard.querySelector('.fm-news-categories').textContent,'외신12/25');
+  assert.equal(wireCard.querySelector('.fm-news-categories [data-chat-news-date]').previousElementSibling.textContent,'외신');
+  assert.equal(wireCard.querySelector('[data-reply-actions] [data-chat-news-date]'),null);
   assert.equal(wireCard.querySelector('.fm-news-title'),null);
   assert.equal(wireCard.querySelector('.fm-news-issue-tags'),null);
   assert.doesNotMatch(wireCard.textContent,/키워드 속보/);
@@ -660,6 +666,7 @@ test('FM NEWS approved article layout uses existing metadata, actions, search an
   assert.deepEqual([...area.querySelectorAll('[data-chat-news-article]')].map(x=>x.dataset.chatNewsArticle),['meta-1']);
   const css=read('shell/center-chat/news-feed.css');
   assert.match(css,/\.fm-news-article-feed \{ width:100%; max-width:680px/);
+  assert.match(css,/\.fm-news-categories \{[^}]*flex-wrap:wrap/);
   assert.match(css,/\.fm-news-related \{[^}]*border:0; background:transparent/);
   assert.match(css,/\.fm-news-tags \{[^}]*justify-content:flex-start/);
   assert.match(css,/\.fm-news-tag-group \{ display:contents; \}/);
