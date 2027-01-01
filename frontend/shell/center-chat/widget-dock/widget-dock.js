@@ -126,11 +126,11 @@
   // 뉴스 페이지(/)는 위젯 자리를 따로 저장한다(민재 2026-12-19): 주요일정·거래대금 모두 처음엔 왼쪽 메인(관심종목 아래). 가운데 칸은 없다.
   // 끌어서 옮긴 자리는 뉴스 페이지 몫으로만 저장돼서, 같은 브라우저의 방송 페이지(/broadcast) 배치는 그대로다.
   const NEWS_PLACEMENT_KEY = 'gaemiGTP_widget_placements_news_v1';
-  const NEWS_PAGE_DEFAULT = Object.freeze({ schedule: 'left', 'trading-value': 'left', watchlist: 'left' });
+  const NEWS_PAGE_DEFAULT = Object.freeze({ schedule: 'left', watchlist: 'right' });
   function onNewsPage() { return window.GaemiGTPPageMode === 'news'; }
   // 왼쪽 "일정" 메뉴의 기본 순서(민재 2026-12-19). 나중에 시장정보·섹터테마·인기종목 위젯이 생기면 이 줄에 끼워 넣는다
   // (계획 순서: 주요일정·시장정보·거래대금·섹터테마·인기종목). 바꾼 순서를 한 번 적용하려면 키 끝 번호를 올린다.
-  const NEWS_PAGE_ORDER = Object.freeze(['schedule', 'trading-value', 'watchlist']);
+  const NEWS_PAGE_ORDER = Object.freeze(['schedule', 'watchlist']);
   const NEWS_LAYOUT_KEY = 'gaemiGTP_news_layout_v2';
   function newsDefault(id) { return onNewsPage() ? NEWS_PAGE_DEFAULT[id] || '' : ''; }
   function placementFor(id) {
@@ -270,8 +270,8 @@
   }
 
   function moveWidget(id, where, { restoring = false, preserveWorkspace = false, beforeId = null } = {}) {
-    // 뉴스 페이지는 가운데 위젯 칸(옛 Plugin 탭)이 없어서, 가운데 자리는 왼쪽 메인으로 보낸다(민재 2026-12-19).
-    if (where === 'center' && onNewsPage()) where = 'left';
+    // News layout is fixed; only initialization can mount these two cards.
+    if (onNewsPage() && (!restoring || where !== newsDefault(id))) return false;
     if (!activeIds.includes(id) || !['left', 'center', 'right'].includes(where) || isEmbeddedMarket(id)) return false;
     if (id === 'daily-chart' && !['left', 'right'].includes(where)) return false;
     const card = cards.get(id);
@@ -641,6 +641,7 @@
       return [...(Array.isArray(saved) ? saved : ['news-feed']), ...required]
         .filter((id, index, list) => Object.hasOwn(catalog(), id) && list.indexOf(id) === index);
     }
+    if (onNewsPage()) return NEWS_PAGE_ORDER.filter(id => catalog()[id]);
     let sourceIds = saved;
     if (!Array.isArray(sourceIds)) {
       const ownPlacements = readPlacements();
@@ -1114,7 +1115,7 @@
             <button type="button" class="gsc-head__button" data-watchlist-toggle aria-expanded="true" aria-controls="gwlBody" aria-label="관심종목 접기" title="관심종목 접기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
             <button type="button" class="gsc-head__button" data-watchlist-close onclick="window.GaemiGTPWidgetDock.remove('watchlist')" aria-label="관심종목 위젯 닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
           </div>
-          <div id="gwlBody"><div class="gwl-list"></div><p class="gwl-empty">거래대금에서 ☆를 누르면 여기에 모여요</p></div>
+          <div id="gwlBody"><div class="gwl-list"></div><p class="gwl-empty">뉴스에서 하트를 누르면 여기에 모여요</p></div>
         </article>`;
       }
       if (id === 'schedule') return recordingWidgetCardMarkup(id);
@@ -1230,6 +1231,7 @@
       const id = card.dataset.centralWidgetId;
       cards.set(id, card);
       if (onEditorialPage()) catalog()[id]?.mount?.(card.querySelector('[data-editorial-widget-mount]'));
+      if (onNewsPage()) card.querySelectorAll('[data-schedule-toggle],[data-schedule-close],[data-watchlist-toggle],[data-watchlist-close]').forEach(control => control.remove());
       addCardActions(card, id);
       if (embeddedHost && isEmbeddedMarket(id)) {
         card.dataset.industryMarketEmbedded = 'true';
@@ -1281,7 +1283,7 @@
     mountTvDailyChart(cards.get('daily-chart'));
     window.GaemiGTPIndustryWidget?.mount?.();
     window.GaemiGTPRisingSectorWidget?.mount?.(cards.get('rising-sector'));
-    window.GaemiGTPTradingValueWidget?.mount?.();
+    if (!onNewsPage()) window.GaemiGTPTradingValueWidget?.mount?.();
     if (activeIds.includes('schedule')) window.GaemiGTPSchedule?.render?.();
     if (activeIds.includes('watchlist')) window.GaemiGTPWatchlistWidget?.refresh?.();
     window.dispatchEvent(new CustomEvent('gaemi:widget-change'));
@@ -1527,6 +1529,7 @@
   }
 
   function add(id) {
+    if (onNewsPage()) return false;
     const meta = catalog()[id];
     if (id === 'chart' || !meta || activeIds.includes(id)) return false;
     activeIds.push(id);
@@ -1570,6 +1573,7 @@
     }
   }
   function remove(id) {
+    if (onNewsPage()) return false;
     const next = activeIds.filter(item => item !== id);
     const changed = next.length !== activeIds.length;
     activeIds = next;
@@ -1622,7 +1626,7 @@
       } catch (_) {}
     }
     loadDailySize();
-    initializeWidgetDragging();
+    if (!onNewsPage()) initializeWidgetDragging();
     window.addEventListener('pagehide', () => {
       if (!onNewsPage() && activeIds.includes('daily-chart')) saveDailySize();
     });
@@ -1651,26 +1655,19 @@
         saveState();
       }
     } catch (_) {}
-    // 뉴스 페이지: 왼쪽 "일정" 메뉴를 기본 순서(주요일정·거래대금·관심종목)로 한 번 맞춘다(민재 2026-12-19).
-    // 그 뒤로 빼거나 옮긴 것은 그대로 둔다(빠진 위젯은 플러그인 목록에서 다시 넣는다).
+    // News retains its own storage keys, but placement and membership are fixed.
     if (onNewsPage()) {
-      try {
-        if (localStorage.getItem(NEWS_LAYOUT_KEY) !== 'true') {
-          const order = NEWS_PAGE_ORDER.filter(id => catalog()[id]);
-          order.forEach(id => placements.set(id, NEWS_PAGE_DEFAULT[id] || 'left'));
-          activeIds = [...order, ...activeIds.filter(id => !order.includes(id))];
-          localStorage.setItem(NEWS_LAYOUT_KEY, 'true');
-          savePlacements();
-          saveState();
-        }
-      } catch (_) {}
+      placements.clear();
+      for (const id of activeIds) placements.set(id, NEWS_PAGE_DEFAULT[id]);
+      savePlacements();
+      saveState();
     }
     render();
     if (!Array.isArray(storedJson(stateKey()))) {
       if (onNewsPage()) savePlacements();
       saveState();
     }
-    foldNewsWidgets(onNewsPage() ? FOLD_TOGGLES : BROADCAST_FOLD_TOGGLES);
+    if (!onNewsPage()) foldNewsWidgets(BROADCAST_FOLD_TOGGLES);
     // The plugin sidebar can initialize before the dock restores its saved widgets.
     // Re-sync its add/remove labels after the dock state is ready.
     window.GaemiGTPPluginSidebar?.render?.();
