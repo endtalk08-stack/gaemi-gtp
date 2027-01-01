@@ -101,7 +101,7 @@ test('news widgets remain expanded; broadcast schedule retains folded default', 
     const toggle = w.document.querySelector('[data-schedule-toggle]');
     assert.equal(w.document.getElementById('scheduleWidgetBody').hidden, folded, url);
     if(folded){assert.equal(toggle.getAttribute('aria-expanded'),'false');assert.equal(toggle.getAttribute('aria-label'),'주요일정 펼치기');}
-    else {assert.equal(toggle,null);assert.equal(w.document.querySelector('[data-watchlist-toggle]'),null);assert.equal(w.document.getElementById('gwlBody').hidden,false);}
+    else {assert.equal(toggle.getAttribute('aria-expanded'),'true');assert.equal(w.document.querySelector('[data-watchlist-toggle]').getAttribute('aria-expanded'),'true');assert.equal(w.document.getElementById('gwlBody').hidden,false);assert.equal(w.document.querySelector('[data-schedule-close],[data-watchlist-close]'),null);}
     dom.window.close();
   }
   assert.match(readFileSync('frontend/index.html', 'utf8'), /widget-dock\.js\?v=20261221-kr-popular-mount-v1/);
