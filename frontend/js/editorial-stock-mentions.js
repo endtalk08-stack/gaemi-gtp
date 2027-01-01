@@ -72,6 +72,7 @@ function collect(text, entries, terms=[]){
  }
  const head='(^|[^가-힣A-Za-z0-9])';
  const koreanTail='(?=$|[^가-힣A-Za-z0-9]|'+particle+'(?=$|[^가-힣A-Za-z0-9]))';
+ const keywordTail='(?=$|[^가-힣A-Za-z0-9]|'+particle+'(?=$|[^가-힣A-Za-z0-9])|(?:하|해|했|되|됐|당하|당해|당했)[가-힣]{0,7}(?=$|[^가-힣A-Za-z0-9]))';
  // A compound may be written with a dot, space, or no separator. Capture the
  // individual word offsets even in the joined spelling (e.g. 우주항공).
  for(const {parts,kind} of compounds.values()){
@@ -86,7 +87,7 @@ function collect(text, entries, terms=[]){
  }
  for(const {alias,kind} of termAliases.values()){
   const ascii=/^[A-Za-z0-9.\-&]+$/.test(alias);
-  const tail=ascii?'(?=$|[^A-Za-z0-9])':koreanTail;
+  const tail=ascii?'(?=$|[^A-Za-z0-9])':kind==='keyword'?keywordTail:koreanTail;
   const pattern=new RegExp(head+'('+escaped(alias)+')'+tail,'gi');
   for(const m of spoken.matchAll(pattern)){
    const offset=m.index+m[1].length;
@@ -98,6 +99,9 @@ function collect(text, entries, terms=[]){
  matches.sort((a,b)=>a.offset-b.offset||b.length-a.length);
  const out=[];let end=-1;
  for(const m of matches){
+  // The owner excludes this generic standalone word; specific registered
+  // phrases (e.g. 국방 사이버보안 인증) still keep their full label.
+  if(m.name.trim()==='인증')continue;
   if(m.offset<end)continue;
   end=m.offset+m.length;
   // Suppress overlapping aliases of the same written occurrence only.
