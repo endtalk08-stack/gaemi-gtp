@@ -4,7 +4,8 @@
   const AI_CATEGORY = '움직임';
   const WHY_UP = '왜 올랐어?', WHY_DOWN = '왜 하락했어?';
   // 대분류 (always one row) and 소분류 (shown under 종목 / 시장 only).
-  const MAIN = ['전체','속보','시장','업종','테마','종목'];
+  const MAIN = ['전체','속보','시장','업종','종목'];
+  const unifiedMain = value => value === '테마' || value === '섹터' ? '업종' : value;
   const SUBS = {
     // 종목 소분류 in the order things happen: 일정 -> 의견 -> 실적 -> 기술적 -> 움직임 -> 수급 -> 회사 소식.
     // 기술적(민재 2026-12-19): 나중 키움 조건검색 기술적 뉴스 자리. 경영: 임원 인사·이사회·CEO 계약·기부 같은 회사 경영 소식.
@@ -557,12 +558,13 @@
     return ['GOOG','GOOGL','GOOGLE','ALPHABET'].includes(symbol) ? 'alphabet' : raw;
   };
   // Taxonomy is an additional view of existing articles, never a new source or broadcast category.
-  const taxonomyField = (tab = selected) => tab === '업종' ? 'related_sectors' : tab === '테마' ? 'related_themes' : '';
+  const taxonomyField = (tab = selected) => unifiedMain(tab) === '업종' ? 'related_industries' : '';
   // 섹터·테마 tabs list only news the site writes for them (owner 2026-12-17): our own 업종 news
   // (ETF category). Stock news (analyst, earnings, Alpaca), wire and other outside articles keep
   // their sector/theme labels but stay in their own tabs, so one article never shows in both.
-  const ownSectorThemeNews = item => !isForeign(item) && (mainOf(item) === '업종' || isThemeClose(item) || (item?.ai?.reuters && mainOf(item) === '테마'));
+  const ownSectorThemeNews = item => !isForeign(item) && unifiedMain(mainOf(item)) === '업종';
   function taxonomyLabels(item, field) {
+    if (field === 'related_industries') return [...new Set([...taxonomyLabels(item,'related_sectors'), ...taxonomyLabels(item,'related_themes')])];
     return Array.isArray(item?.[field])
       ? [...new Set(item[field].filter(x => typeof x === 'string').map(x => x.trim()).filter(Boolean))]
       : [];
@@ -604,17 +606,15 @@
   }
   const subMatches = (item, part) => !part || subOf(item) === part || movementFilter(item) === part;
   function inCategory(item, view = { selected, sub, taxonomySelection }) {
-    const { selected: tab, sub: part, taxonomySelection: label } = view;
+    const { sub: part, taxonomySelection: label } = view;
+    const tab = unifiedMain(view.selected);
     if (tab === '전체') return subMatches(item, part);
     if (tab === '속보') return isWire(item) && (!part || subOf(item) === part);
-    const main = isWire(item) ? wireMainOf(item) : mainOf(item);
+    const main = unifiedMain(isWire(item) ? wireMainOf(item) : mainOf(item));
     const field = taxonomyField(tab);
     if (field) {
       if (!subMatches(item, part)) return false;
-      if (isSectorWhyUp(item) && tab!=='업종') return false;
-      if (item?.ai?.reuters && main !== tab) return false;
-      if (isThemeClose(item) && tab !== '테마') return false;
-      if (!ownSectorThemeNews(item)) return false;
+      if (main !== tab || !ownSectorThemeNews(item)) return false;
       const labels = taxonomyLabels(item, field);
       if (label) return labels.includes(label);
       // Keep existing ETF/industry news in the sector view even without new metadata.
@@ -717,8 +717,8 @@
       const text = aiBody ? (item.body || item.summary || item.title) :
         (articleBodyForDisplay(item) || item.title);
       return { ...item, display_body: marketDisplayCopy(item, text),
-        display_time: timeText(item), main_category: mainOf(item),
-        display_category: (isSectorWhyUp(item) || marketDirection(item)) ? subOf(item) : mainOf(item)==='업종' ? '섹터' : mainOf(item)==='속보' ? '외신' : (subOf(item) || mainOf(item)),
+        display_time: timeText(item), main_category: unifiedMain(mainOf(item)),
+        display_category: (isSectorWhyUp(item) || marketDirection(item)) ? subOf(item) : unifiedMain(mainOf(item))==='업종' ? '섹터' : mainOf(item)==='속보' ? '외신' : (subOf(item) || mainOf(item)),
         sort_timestamp: Number.isFinite(listTimestamp(item)) ? listTimestamp(item) : null };
     });
   }
@@ -1141,8 +1141,8 @@
   function showBroadcastTaxonomy(item) {
     if (!IS_BROADCAST_PAGE) return;
     // Use every saved sector/theme exactly as registered. No ranking or guessing.
-    const sectors = taxonomyLabels(item, 'related_sectors');
-    const themes = taxonomyLabels(item, 'related_themes');
+    const sectors = taxonomyLabels(item, 'related_industries');
+    const themes = [];
     let node = document.querySelector('[data-gnw-onair-taxonomy]');
     if (!node) {
       node = document.createElement('div');
@@ -2317,8 +2317,7 @@
       ${bodyHtml}
       ${item.indicator_intro ? `<section class="gnw-detail-section"><h4>지표 설명</h4><p class="gnw-stock-intro">${escape(item.indicator_intro)}</p></section>` : ''}
       ${item.issues?.length ? `<section class="gnw-detail-section"><h4>관련 이슈</h4><div class="gnw-chips">${issueChips(item.issues)}</div></section>` : ''}
-      ${item.related_sectors?.length ? `<section class="gnw-detail-section"><h4>관련 섹터</h4><div class="gnw-chips">${chips(item.related_sectors)}</div></section>` : ''}
-      ${item.related_themes?.length ? `<section class="gnw-detail-section"><h4>관련 테마</h4><div class="gnw-chips">${chips(item.related_themes)}</div></section>` : ''}
+      ${taxonomyLabels(item,'related_industries').length ? `<section class="gnw-detail-section"><h4>관련 산업</h4><div class="gnw-chips">${chips(taxonomyLabels(item,'related_industries'))}</div></section>` : ''}
       ${item.tickers?.length ? `<section class="gnw-detail-section"><h4>관련 종목</h4><div class="gnw-stock-list">${stockRows}</div></section>` : ''}
       ${item.markets?.length ? `<section class="gnw-detail-section"><h4>관련 시장</h4><div class="gnw-stock-list">${marketRows}</div></section>` : ''}
       ${item.industries?.length ? `<section class="gnw-detail-section"><h4>관련 산업·테마</h4><div class="gnw-chips">${chips(item.industries)}</div></section>` : ''}
@@ -2476,7 +2475,7 @@
       }
     }
     const sub = subOf(item);
-    if (sub) out.add(sub);
+    if (sub) out.add(tabLabel(unifiedMain(sub)));
     const movement = movementFilter(item);
     if (movement) out.add(movement);
     return [...out];

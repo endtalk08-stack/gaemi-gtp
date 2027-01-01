@@ -132,7 +132,7 @@
   // It is not a new collector, analysis, ranking or quote request.
   function getLatestBroadcastNews(now=Date.now()){
     const marks=window.GaemiGTPTickerMarks;
-    const categories={시장:'시장',업종:'섹터',섹터:'섹터',테마:'테마',종목:'종목',속보:'외신',외신:'외신'};
+    const categories={시장:'시장',업종:'섹터',섹터:'섹터',테마:'섹터',종목:'종목',속보:'외신',외신:'외신'};
     const clean=s=>String(s||'').replace(/^#+\s*/,'').replace(/\s+/g,' ').trim();
     const unique=values=>[...new Set(values.map(clean).filter(Boolean))];
     const only=values=>values.length===1?values[0]:'';
@@ -169,7 +169,7 @@
         kind='stock';mark=marks?.stock?.(symbol)||{label:symbol,color:'#475569',name:symbol};
         sector=sectors.join(' · ');shownThemes=themes;
       }else if(main==='섹터'||main==='테마'){
-        name=main==='섹터'?clean(row.sector_name)||only(list(row.industries))||only(sectors):clean(row.theme_name||row.theme_label)||only(themes);
+        name=clean(row.sector_name||row.theme_name||row.theme_label)||only(list(row.industries))||only(sectors)||only(themes);
         const code=clean(row.sector_code);
         if(!name||!validTicker(code))continue;
         mark=marks?.stock?.(code);if(!mark)continue;
