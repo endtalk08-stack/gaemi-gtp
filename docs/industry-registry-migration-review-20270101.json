@@ -1,0 +1,6223 @@
+{
+  "version": "draft-20270101",
+  "state": "not_deployed",
+  "sources": {
+    "legacy_stock_table": "backend/data/stock_sector_theme.json + existing KR/US registered profiles",
+    "legacy_taxonomy": "backend/data/sector_theme.json",
+    "listing_catalog": {
+      "source": "KIS official master",
+      "date": "2027-01-01",
+      "kr_listed_etfs": 1207,
+      "us_listed_etfs": 5822
+    }
+  },
+  "rules": {
+    "industry_tree": "one stable industry ID for both markets; no LLM-generated company memberships",
+    "rank": "only equal comparison scope and documented quote methodology; never rank leveraged or inverse ETFs as industry strength; do not force related ETF to be industry basket",
+    "company": "reuse existing registered company identity; actual fund holding and verified business exposure are distinct relations; unknown unassigned",
+    "news": "company industry from registry; independently evidenced event topics do not replace company membership",
+    "storage": "reuse existing registered sources; this is migration review, not a new production database"
+  },
+  "groups": [
+    {
+      "id": "technology",
+      "label": "기술·디지털"
+    },
+    {
+      "id": "manufacturing",
+      "label": "제조·산업재"
+    },
+    {
+      "id": "energy_materials",
+      "label": "에너지·소재"
+    },
+    {
+      "id": "health",
+      "label": "건강·생명과학"
+    },
+    {
+      "id": "consumer_services",
+      "label": "금융·소비·서비스"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "semiconductor",
+      "label": "반도체",
+      "parent_id": "technology",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 18,
+        "us": 20
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "software",
+      "label": "AI·소프트웨어",
+      "parent_id": "technology",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 18,
+        "us": 22
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "datacenter",
+      "label": "데이터센터",
+      "parent_id": "technology",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 8
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "electronics",
+      "label": "전자부품·디스플레이",
+      "parent_id": "technology",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 16,
+        "us": 5
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "network",
+      "label": "통신·네트워크",
+      "parent_id": "technology",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 7,
+        "us": 6
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "security",
+      "label": "사이버보안",
+      "parent_id": "technology",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 18,
+        "us": 6
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "internet",
+      "label": "인터넷·플랫폼",
+      "parent_id": "technology",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 8
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "automotive",
+      "label": "자동차·모빌리티",
+      "parent_id": "manufacturing",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 14,
+        "us": 3
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "battery",
+      "label": "2차전지",
+      "parent_id": "manufacturing",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 11,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "robotics",
+      "label": "로봇·자동화",
+      "parent_id": "manufacturing",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 8,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "machinery",
+      "label": "기계·산업장비",
+      "parent_id": "manufacturing",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 6,
+        "us": 6
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "construction",
+      "label": "건설·인프라",
+      "parent_id": "manufacturing",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 9,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "shipbuilding",
+      "label": "조선·해양",
+      "parent_id": "manufacturing",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 4,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "aerospace",
+      "label": "우주·항공",
+      "parent_id": "manufacturing",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 6,
+        "us": 6
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "defense",
+      "label": "방위산업",
+      "parent_id": "manufacturing",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 8,
+        "us": 4
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "power",
+      "label": "전력·전기설비",
+      "parent_id": "energy_materials",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 12,
+        "us": 4
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "nuclear",
+      "label": "원자력",
+      "parent_id": "energy_materials",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "oil_gas",
+      "label": "석유·가스",
+      "parent_id": "energy_materials",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 5
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "renewables",
+      "label": "신재생에너지·수소",
+      "parent_id": "energy_materials",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 4,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "metals",
+      "label": "철강·금속·광물",
+      "parent_id": "energy_materials",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 10,
+        "us": 5
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "chemicals",
+      "label": "화학·첨단소재",
+      "parent_id": "energy_materials",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 4,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "environment",
+      "label": "환경·자원순환",
+      "parent_id": "energy_materials",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "biopharma",
+      "label": "제약·바이오",
+      "parent_id": "health",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 26,
+        "us": 18
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "healthcare",
+      "label": "헬스케어·의료기기",
+      "parent_id": "health",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 17,
+        "us": 8
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "finance",
+      "label": "금융·핀테크",
+      "parent_id": "consumer_services",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 13,
+        "us": 21
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "digital_assets",
+      "label": "디지털자산·블록체인",
+      "parent_id": "consumer_services",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 8
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "food_agri",
+      "label": "식품·농축수산",
+      "parent_id": "consumer_services",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 10
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "consumer",
+      "label": "생활소비재",
+      "parent_id": "consumer_services",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 5,
+        "us": 5
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "retail",
+      "label": "유통·커머스",
+      "parent_id": "consumer_services",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 13
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "travel",
+      "label": "여행·레저",
+      "parent_id": "consumer_services",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 5
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "media",
+      "label": "콘텐츠·미디어",
+      "parent_id": "consumer_services",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 5
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "transport",
+      "label": "운송·물류",
+      "parent_id": "consumer_services",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 4
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "real_estate",
+      "label": "부동산",
+      "parent_id": "consumer_services",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "business_services",
+      "label": "기업·교육 서비스",
+      "parent_id": "consumer_services",
+      "kind": "industry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 6,
+        "us": 7
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "hbm",
+      "label": "HBM",
+      "parent_id": "semiconductor",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "dram",
+      "label": "DRAM",
+      "parent_id": "semiconductor",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 4,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "nand",
+      "label": "NAND·플래시",
+      "parent_id": "semiconductor",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 3
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "ai_accelerator",
+      "label": "AI 가속기",
+      "parent_id": "semiconductor",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "foundry",
+      "label": "파운드리",
+      "parent_id": "semiconductor",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "fabless",
+      "label": "팹리스",
+      "parent_id": "semiconductor",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 5
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "advanced_packaging",
+      "label": "첨단 패키징",
+      "parent_id": "semiconductor",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "wafer_equipment",
+      "label": "반도체 전공정 장비",
+      "parent_id": "semiconductor",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 8,
+        "us": 4
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "semiconductor_test",
+      "label": "반도체 검사·테스트",
+      "parent_id": "semiconductor",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 4,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "semiconductor_materials",
+      "label": "반도체 소재",
+      "parent_id": "semiconductor",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 6,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "chip_substrate",
+      "label": "반도체 기판",
+      "parent_id": "semiconductor",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "glass_substrate",
+      "label": "유리기판",
+      "parent_id": "semiconductor",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "memory_interface",
+      "label": "CXL·메모리 인터페이스",
+      "parent_id": "semiconductor",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "power_chip",
+      "label": "전력반도체",
+      "parent_id": "semiconductor",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "auto_chip",
+      "label": "차량용 반도체",
+      "parent_id": "semiconductor",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "custom_silicon",
+      "label": "맞춤형 반도체",
+      "parent_id": "semiconductor",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "on_device_ai",
+      "label": "온디바이스 AI",
+      "parent_id": "semiconductor",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "gen_ai",
+      "label": "생성형 AI",
+      "parent_id": "software",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 6,
+        "us": 6
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "ai_agent",
+      "label": "AI 에이전트",
+      "parent_id": "software",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 5,
+        "us": 4
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "enterprise_saas",
+      "label": "기업용 SaaS",
+      "parent_id": "software",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 10
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "erp",
+      "label": "ERP·업무 소프트웨어",
+      "parent_id": "software",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "ai_inference",
+      "label": "AI 추론",
+      "parent_id": "software",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "sovereign_ai",
+      "label": "소버린 AI",
+      "parent_id": "software",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "quantum",
+      "label": "양자컴퓨팅",
+      "parent_id": "software",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 3
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "digital_twin",
+      "label": "디지털 트윈",
+      "parent_id": "software",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "it_integration",
+      "label": "시스템통합",
+      "parent_id": "software",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 9,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "data_analytics",
+      "label": "데이터 분석",
+      "parent_id": "software",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 4
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "ai_development",
+      "label": "AI 개발 플랫폼",
+      "parent_id": "software",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 4,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "industrial_software",
+      "label": "산업용 소프트웨어",
+      "parent_id": "software",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "ai_datacenter",
+      "label": "AI 데이터센터",
+      "parent_id": "datacenter",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 5
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "cloud_infrastructure",
+      "label": "클라우드 인프라",
+      "parent_id": "datacenter",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 4,
+        "us": 4
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "server_hardware",
+      "label": "AI 서버",
+      "parent_id": "datacenter",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 4
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "liquid_cooling",
+      "label": "액체냉각",
+      "parent_id": "datacenter",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "thermal_management",
+      "label": "열관리",
+      "parent_id": "datacenter",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "ssd_storage",
+      "label": "기업용 SSD·스토리지",
+      "parent_id": "datacenter",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 3
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "dc_backup_power",
+      "label": "데이터센터 보조전원",
+      "parent_id": "datacenter",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "colo",
+      "label": "코로케이션",
+      "parent_id": "datacenter",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "edge_dc",
+      "label": "엣지 데이터센터",
+      "parent_id": "datacenter",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "hyperscale",
+      "label": "하이퍼스케일 데이터센터",
+      "parent_id": "datacenter",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "pcb",
+      "label": "전자 PCB",
+      "parent_id": "electronics",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 6,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "mlcc",
+      "label": "MLCC",
+      "parent_id": "electronics",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "oled",
+      "label": "OLED",
+      "parent_id": "electronics",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "microled",
+      "label": "마이크로LED",
+      "parent_id": "electronics",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "camera_module",
+      "label": "카메라 모듈",
+      "parent_id": "electronics",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "foldable",
+      "label": "폴더블 기기",
+      "parent_id": "electronics",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "smart_glasses",
+      "label": "스마트글라스",
+      "parent_id": "electronics",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "smartphone",
+      "label": "스마트폰",
+      "parent_id": "electronics",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 4,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "consumer_appliance",
+      "label": "생활가전",
+      "parent_id": "electronics",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "wearable",
+      "label": "웨어러블",
+      "parent_id": "electronics",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "led",
+      "label": "LED 조명",
+      "parent_id": "electronics",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "passive",
+      "label": "수동 전자부품",
+      "parent_id": "electronics",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "optical_comm",
+      "label": "광통신",
+      "parent_id": "network",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 4,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "fiber",
+      "label": "광섬유",
+      "parent_id": "network",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "5g",
+      "label": "5G",
+      "parent_id": "network",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "6g",
+      "label": "6G",
+      "parent_id": "network",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "cpo",
+      "label": "광집적·CPO",
+      "parent_id": "network",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "network_switch",
+      "label": "네트워크 스위치",
+      "parent_id": "network",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "rf_devices",
+      "label": "RF 통신부품",
+      "parent_id": "network",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "satellite_network",
+      "label": "위성 인터넷",
+      "parent_id": "network",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "private_network",
+      "label": "기업용 전용망",
+      "parent_id": "network",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "cmmc",
+      "label": "국방 사이버보안 인증",
+      "parent_id": "security",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "endpoint",
+      "label": "엔드포인트 보안",
+      "parent_id": "security",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "cloud_sec",
+      "label": "클라우드 보안",
+      "parent_id": "security",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 4
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "zero_trust",
+      "label": "제로트러스트",
+      "parent_id": "security",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "identity",
+      "label": "인증·접근관리",
+      "parent_id": "security",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 8,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "pqc",
+      "label": "양자내성암호",
+      "parent_id": "security",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "data_security",
+      "label": "데이터 보안",
+      "parent_id": "security",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 5,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "deepfake",
+      "label": "딥페이크 탐지",
+      "parent_id": "security",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "industrial_sec",
+      "label": "산업제어 보안",
+      "parent_id": "security",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "security_response",
+      "label": "사이버 침해 대응",
+      "parent_id": "security",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 6,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "search",
+      "label": "검색·포털",
+      "parent_id": "internet",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "social",
+      "label": "SNS",
+      "parent_id": "internet",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "adtech",
+      "label": "디지털 광고기술",
+      "parent_id": "internet",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 5
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "creator",
+      "label": "크리에이터 플랫폼",
+      "parent_id": "internet",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "platform_regulation",
+      "label": "플랫폼 규제",
+      "parent_id": "internet",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "online_subscription",
+      "label": "온라인 구독",
+      "parent_id": "internet",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "marketplace",
+      "label": "온라인 중개 플랫폼",
+      "parent_id": "internet",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "ev",
+      "label": "전기차",
+      "parent_id": "automotive",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 6,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "hybrid",
+      "label": "하이브리드차",
+      "parent_id": "automotive",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "autonomous",
+      "label": "자율주행",
+      "parent_id": "automotive",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "robotaxi",
+      "label": "로보택시",
+      "parent_id": "automotive",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "sdv",
+      "label": "소프트웨어 정의 차량",
+      "parent_id": "automotive",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "vehicle_electronics",
+      "label": "자동차 전장",
+      "parent_id": "automotive",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 7,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "vehicle_sensor",
+      "label": "차량 센서",
+      "parent_id": "automotive",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "lightweight",
+      "label": "차량 경량화",
+      "parent_id": "automotive",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "ev_charging",
+      "label": "전기차 충전",
+      "parent_id": "automotive",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "hydrogen_car",
+      "label": "수소차",
+      "parent_id": "automotive",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "auto_parts",
+      "label": "자동차 부품",
+      "parent_id": "automotive",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 14,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "tires",
+      "label": "타이어",
+      "parent_id": "automotive",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "battery_cell",
+      "label": "배터리 셀",
+      "parent_id": "battery",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "lfp",
+      "label": "LFP 배터리",
+      "parent_id": "battery",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "solid_state",
+      "label": "전고체 배터리",
+      "parent_id": "battery",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "sodium_ion",
+      "label": "나트륨이온 배터리",
+      "parent_id": "battery",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "cathode",
+      "label": "양극재",
+      "parent_id": "battery",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 7,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "anode",
+      "label": "음극재",
+      "parent_id": "battery",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "separator",
+      "label": "분리막",
+      "parent_id": "battery",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "electrolyte",
+      "label": "전해질·전해액",
+      "parent_id": "battery",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "cell_equipment",
+      "label": "배터리 생산장비",
+      "parent_id": "battery",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 5,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "pack_bms",
+      "label": "배터리팩·관리시스템",
+      "parent_id": "battery",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "battery_recycling",
+      "label": "폐배터리 재활용",
+      "parent_id": "battery",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "humanoid",
+      "label": "휴머노이드",
+      "parent_id": "robotics",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "physical_ai",
+      "label": "피지컬 AI",
+      "parent_id": "robotics",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "industrial_robot",
+      "label": "산업용 로봇",
+      "parent_id": "robotics",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "collaborative_robot",
+      "label": "협동로봇",
+      "parent_id": "robotics",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "robot_drive",
+      "label": "로봇 구동부",
+      "parent_id": "robotics",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "robot_sensing",
+      "label": "로봇 센서",
+      "parent_id": "robotics",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "factory_automation",
+      "label": "스마트팩토리",
+      "parent_id": "robotics",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 8,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "warehouse_robot",
+      "label": "물류 로봇",
+      "parent_id": "robotics",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "service_robot",
+      "label": "서비스 로봇",
+      "parent_id": "robotics",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 4
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "robot_component",
+      "label": "로봇 부품",
+      "parent_id": "robotics",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "construction_machine",
+      "label": "건설기계",
+      "parent_id": "machinery",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "machine_tool",
+      "label": "공작기계",
+      "parent_id": "machinery",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "valve",
+      "label": "밸브",
+      "parent_id": "machinery",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "fitting",
+      "label": "산업용 피팅",
+      "parent_id": "machinery",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "compressor",
+      "label": "압축기·펌프",
+      "parent_id": "machinery",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "hvac",
+      "label": "산업용 공조",
+      "parent_id": "machinery",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "metal_parts",
+      "label": "정밀금속부품",
+      "parent_id": "machinery",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "additive_mfg",
+      "label": "적층제조",
+      "parent_id": "machinery",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "industrial_mro",
+      "label": "산업설비 정비",
+      "parent_id": "machinery",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "gas_pipeline",
+      "label": "가스관",
+      "parent_id": "construction",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "rail",
+      "label": "철도",
+      "parent_id": "construction",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "plant_epc",
+      "label": "플랜트 건설",
+      "parent_id": "construction",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 6,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "housing",
+      "label": "주택 건설",
+      "parent_id": "construction",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 5,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "overseas_construction",
+      "label": "해외 건설",
+      "parent_id": "construction",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "cement",
+      "label": "시멘트·레미콘",
+      "parent_id": "construction",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "road",
+      "label": "도로·교량",
+      "parent_id": "construction",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "port_build",
+      "label": "항만·물류시설 건설",
+      "parent_id": "construction",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "reconstruction",
+      "label": "전후 재건",
+      "parent_id": "construction",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "industrial_park",
+      "label": "산업단지·공장 건설",
+      "parent_id": "construction",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "lng_carrier",
+      "label": "LNG 운반선",
+      "parent_id": "shipbuilding",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "ship_mro",
+      "label": "선박 MRO",
+      "parent_id": "shipbuilding",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "ship_parts",
+      "label": "조선 기자재",
+      "parent_id": "shipbuilding",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 5,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "marine_plant",
+      "label": "해양플랜트",
+      "parent_id": "shipbuilding",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "eco_ship",
+      "label": "친환경 선박",
+      "parent_id": "shipbuilding",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "lng_insulation",
+      "label": "LNG 보냉재",
+      "parent_id": "shipbuilding",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "naval_ship",
+      "label": "군함·특수선",
+      "parent_id": "shipbuilding",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "launch",
+      "label": "우주 발사체",
+      "parent_id": "aerospace",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "satellite",
+      "label": "인공위성",
+      "parent_id": "aerospace",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "space_services",
+      "label": "우주 서비스",
+      "parent_id": "aerospace",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "space_reuse",
+      "label": "재사용 발사체",
+      "parent_id": "aerospace",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "aircraft",
+      "label": "민간 항공기",
+      "parent_id": "aerospace",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "aircraft_parts",
+      "label": "항공 부품",
+      "parent_id": "aerospace",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 6,
+        "us": 3
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "uam",
+      "label": "도심항공모빌리티",
+      "parent_id": "aerospace",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "space_station",
+      "label": "우주정거장",
+      "parent_id": "aerospace",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "defense_export",
+      "label": "방산 수출",
+      "parent_id": "defense",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "defense_electronics",
+      "label": "방산 전자",
+      "parent_id": "defense",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 5,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "military_drone",
+      "label": "군용 무인기",
+      "parent_id": "defense",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "defense_mro",
+      "label": "군수 정비",
+      "parent_id": "defense",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "air_defense",
+      "label": "방공 시스템",
+      "parent_id": "defense",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "military_supply",
+      "label": "국방 공급망",
+      "parent_id": "defense",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "defense_space",
+      "label": "국방 우주",
+      "parent_id": "defense",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "grid",
+      "label": "전력망·스마트그리드",
+      "parent_id": "power",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 6,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "transformer",
+      "label": "변압기",
+      "parent_id": "power",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "power_cable",
+      "label": "전력 케이블",
+      "parent_id": "power",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "ess",
+      "label": "ESS",
+      "parent_id": "power",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 5,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "gas_turbine",
+      "label": "가스터빈",
+      "parent_id": "power",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "power_switch",
+      "label": "개폐기·차단기",
+      "parent_id": "power",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "hvdc",
+      "label": "직류송전",
+      "parent_id": "power",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "electric_utility",
+      "label": "전력 유틸리티",
+      "parent_id": "power",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 3
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "distributed_power",
+      "label": "분산발전",
+      "parent_id": "power",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "generator",
+      "label": "발전기·엔진",
+      "parent_id": "power",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "smr",
+      "label": "소형모듈원자로",
+      "parent_id": "nuclear",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "large_reactor",
+      "label": "대형원전",
+      "parent_id": "nuclear",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "uranium",
+      "label": "원전 연료·우라늄",
+      "parent_id": "nuclear",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "reactor_parts",
+      "label": "원전 기자재",
+      "parent_id": "nuclear",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "reactor_maintenance",
+      "label": "원전 정비",
+      "parent_id": "nuclear",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "decommission",
+      "label": "원전 해체",
+      "parent_id": "nuclear",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "fusion",
+      "label": "핵융합",
+      "parent_id": "nuclear",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "oil",
+      "label": "원유",
+      "parent_id": "oil_gas",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 4
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "gas",
+      "label": "천연가스",
+      "parent_id": "oil_gas",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "lng",
+      "label": "LNG",
+      "parent_id": "oil_gas",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "refining",
+      "label": "정유",
+      "parent_id": "oil_gas",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "shale",
+      "label": "셰일가스·셰일오일",
+      "parent_id": "oil_gas",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "oilfield_service",
+      "label": "유전 서비스",
+      "parent_id": "oil_gas",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "gas_distribution",
+      "label": "도시가스",
+      "parent_id": "oil_gas",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "lpg",
+      "label": "LPG",
+      "parent_id": "oil_gas",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "lng_terminal",
+      "label": "LNG 터미널",
+      "parent_id": "oil_gas",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "solar",
+      "label": "태양광",
+      "parent_id": "renewables",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 6,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "perovskite",
+      "label": "페로브스카이트",
+      "parent_id": "renewables",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "wind",
+      "label": "풍력",
+      "parent_id": "renewables",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "hydrogen",
+      "label": "수소",
+      "parent_id": "renewables",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "fuel_cell",
+      "label": "연료전지",
+      "parent_id": "renewables",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 5,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "biofuel",
+      "label": "바이오연료",
+      "parent_id": "renewables",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "hydro",
+      "label": "수력발전",
+      "parent_id": "renewables",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "renewable_grid",
+      "label": "재생에너지 연계설비",
+      "parent_id": "renewables",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "steel_pipe",
+      "label": "강관",
+      "parent_id": "metals",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "steel_sheet",
+      "label": "강판",
+      "parent_id": "metals",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "steel",
+      "label": "철강",
+      "parent_id": "metals",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 5,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "copper",
+      "label": "구리",
+      "parent_id": "metals",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 3
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "aluminum",
+      "label": "알루미늄",
+      "parent_id": "metals",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "rare_earth",
+      "label": "희토류",
+      "parent_id": "metals",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 6,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "critical_minerals",
+      "label": "핵심광물",
+      "parent_id": "metals",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 3
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "lithium",
+      "label": "리튬",
+      "parent_id": "metals",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "nickel",
+      "label": "니켈",
+      "parent_id": "metals",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "precious_metals",
+      "label": "귀금속 채굴",
+      "parent_id": "metals",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "alloy",
+      "label": "특수합금",
+      "parent_id": "metals",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 4,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "magnet",
+      "label": "영구자석",
+      "parent_id": "metals",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 6,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "petrochemical",
+      "label": "석유화학",
+      "parent_id": "chemicals",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "specialty_chemical",
+      "label": "정밀화학",
+      "parent_id": "chemicals",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "industrial_gas",
+      "label": "산업가스",
+      "parent_id": "chemicals",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "carbon_fiber",
+      "label": "탄소섬유",
+      "parent_id": "chemicals",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "graphene",
+      "label": "그래핀",
+      "parent_id": "chemicals",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "cnt",
+      "label": "탄소나노튜브",
+      "parent_id": "chemicals",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "engineering_plastic",
+      "label": "엔지니어링 플라스틱",
+      "parent_id": "chemicals",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "synthetic_rubber",
+      "label": "합성고무",
+      "parent_id": "chemicals",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "paper_packaging",
+      "label": "제지·포장재",
+      "parent_id": "chemicals",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "coatings",
+      "label": "도료·접착제",
+      "parent_id": "chemicals",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "advanced_ceramics",
+      "label": "첨단 세라믹",
+      "parent_id": "chemicals",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "superconductor",
+      "label": "초전도 소재",
+      "parent_id": "chemicals",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "waste",
+      "label": "폐기물 처리",
+      "parent_id": "environment",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "water",
+      "label": "수처리·수자원",
+      "parent_id": "environment",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "carbon_capture",
+      "label": "탄소포집",
+      "parent_id": "environment",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "carbon_market",
+      "label": "탄소배출권",
+      "parent_id": "environment",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "plastic_recycling",
+      "label": "플라스틱 재활용",
+      "parent_id": "environment",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "air_pollution",
+      "label": "대기오염 저감",
+      "parent_id": "environment",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "disaster_equipment",
+      "label": "재난 대응 설비",
+      "parent_id": "environment",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "water_desalination",
+      "label": "해수담수화",
+      "parent_id": "environment",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "obesity",
+      "label": "비만치료제",
+      "parent_id": "biopharma",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "oncology",
+      "label": "항암제",
+      "parent_id": "biopharma",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 8,
+        "us": 9
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "adc",
+      "label": "ADC",
+      "parent_id": "biopharma",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "cell_gene",
+      "label": "세포·유전자 치료",
+      "parent_id": "biopharma",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 4,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "cdmo",
+      "label": "CDMO",
+      "parent_id": "biopharma",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "biosimilar",
+      "label": "바이오시밀러",
+      "parent_id": "biopharma",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "vaccine",
+      "label": "백신",
+      "parent_id": "biopharma",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 3
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "stem_cell",
+      "label": "줄기세포",
+      "parent_id": "biopharma",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "rare_disease",
+      "label": "희귀질환 치료",
+      "parent_id": "biopharma",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "alzheimer",
+      "label": "치매 치료",
+      "parent_id": "biopharma",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "ai_drug",
+      "label": "AI 신약개발",
+      "parent_id": "biopharma",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "genomics",
+      "label": "유전체 분석",
+      "parent_id": "biopharma",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 6,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "drug_license",
+      "label": "신약 기술이전",
+      "parent_id": "biopharma",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "radiopharma",
+      "label": "방사성의약품",
+      "parent_id": "biopharma",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "drug_delivery",
+      "label": "약물전달",
+      "parent_id": "biopharma",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 4,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "med_ai",
+      "label": "의료 AI",
+      "parent_id": "healthcare",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 10,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "diagnostics",
+      "label": "진단키트",
+      "parent_id": "healthcare",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "telehealth",
+      "label": "원격의료",
+      "parent_id": "healthcare",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "medical_device",
+      "label": "의료기기",
+      "parent_id": "healthcare",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 12,
+        "us": 4
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "dental",
+      "label": "치과 의료",
+      "parent_id": "healthcare",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "surgical_robot",
+      "label": "수술로봇",
+      "parent_id": "healthcare",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "rehab",
+      "label": "재활의료",
+      "parent_id": "healthcare",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "aesthetic",
+      "label": "미용 의료",
+      "parent_id": "healthcare",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "health_data",
+      "label": "의료 데이터",
+      "parent_id": "healthcare",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 4,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "hospital",
+      "label": "병원·의료서비스",
+      "parent_id": "healthcare",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "bank",
+      "label": "은행",
+      "parent_id": "finance",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 4
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "brokerage",
+      "label": "증권사",
+      "parent_id": "finance",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 6
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "insurance",
+      "label": "보험",
+      "parent_id": "finance",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 6
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "asset_mgmt",
+      "label": "자산운용",
+      "parent_id": "finance",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "fintech",
+      "label": "핀테크",
+      "parent_id": "finance",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 6
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "payment",
+      "label": "전자결제",
+      "parent_id": "finance",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 3
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "local_currency",
+      "label": "지역화폐",
+      "parent_id": "finance",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "mydata",
+      "label": "마이데이터",
+      "parent_id": "finance",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "venture",
+      "label": "벤처투자",
+      "parent_id": "finance",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "financial_infra",
+      "label": "금융 인프라",
+      "parent_id": "finance",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "bitcoin",
+      "label": "비트코인",
+      "parent_id": "digital_assets",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 6
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "ethereum",
+      "label": "이더리움",
+      "parent_id": "digital_assets",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "stablecoin",
+      "label": "스테이블코인",
+      "parent_id": "digital_assets",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "sto",
+      "label": "토큰증권",
+      "parent_id": "digital_assets",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "crypto_exchange",
+      "label": "디지털자산 거래소",
+      "parent_id": "digital_assets",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "crypto_mining",
+      "label": "가상자산 채굴",
+      "parent_id": "digital_assets",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 5
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "blockchain",
+      "label": "블록체인",
+      "parent_id": "digital_assets",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "custody",
+      "label": "디지털자산 수탁",
+      "parent_id": "digital_assets",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "cbdc",
+      "label": "CBDC",
+      "parent_id": "digital_assets",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "food",
+      "label": "가공식품",
+      "parent_id": "food_agri",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 5
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "beverage",
+      "label": "음료·주류",
+      "parent_id": "food_agri",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 4
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "k_food",
+      "label": "K푸드",
+      "parent_id": "food_agri",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "grain",
+      "label": "곡물",
+      "parent_id": "food_agri",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "fertilizer",
+      "label": "비료",
+      "parent_id": "food_agri",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "feed",
+      "label": "사료",
+      "parent_id": "food_agri",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "livestock",
+      "label": "축산·육계",
+      "parent_id": "food_agri",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "fishery",
+      "label": "수산물",
+      "parent_id": "food_agri",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "smart_farm",
+      "label": "스마트팜",
+      "parent_id": "food_agri",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "agri_machine",
+      "label": "농기계",
+      "parent_id": "food_agri",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "food_safety",
+      "label": "식품안전",
+      "parent_id": "food_agri",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "animal_health",
+      "label": "동물 방역",
+      "parent_id": "food_agri",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "beauty",
+      "label": "화장품",
+      "parent_id": "consumer",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "beauty_odm",
+      "label": "화장품 ODM",
+      "parent_id": "consumer",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "apparel",
+      "label": "패션·의류",
+      "parent_id": "consumer",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 3,
+        "us": 3
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "luxury",
+      "label": "명품",
+      "parent_id": "consumer",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "personal_care",
+      "label": "생활용품",
+      "parent_id": "consumer",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "furniture",
+      "label": "가구·인테리어",
+      "parent_id": "consumer",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "suppl",
+      "label": "건강기능식품",
+      "parent_id": "consumer",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "baby",
+      "label": "유아용품",
+      "parent_id": "consumer",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "leisure_goods",
+      "label": "스포츠·레저용품",
+      "parent_id": "consumer",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "ecommerce",
+      "label": "이커머스",
+      "parent_id": "retail",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 6
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "department_store",
+      "label": "백화점",
+      "parent_id": "retail",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "convenience_store",
+      "label": "편의점",
+      "parent_id": "retail",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "duty_free",
+      "label": "면세점",
+      "parent_id": "retail",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "wholesale",
+      "label": "도매·식자재 유통",
+      "parent_id": "retail",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "home_shopping",
+      "label": "홈쇼핑",
+      "parent_id": "retail",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "retail_automation",
+      "label": "리테일 기술",
+      "parent_id": "retail",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "discount_retail",
+      "label": "할인점",
+      "parent_id": "retail",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 5
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "tourism",
+      "label": "여행·관광",
+      "parent_id": "travel",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "hotel",
+      "label": "호텔·리조트",
+      "parent_id": "travel",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 3
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "casino",
+      "label": "카지노",
+      "parent_id": "travel",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "restaurants",
+      "label": "외식",
+      "parent_id": "travel",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 3
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "theme_park",
+      "label": "테마파크·레저시설",
+      "parent_id": "travel",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "inbound",
+      "label": "외국인 관광",
+      "parent_id": "travel",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "events",
+      "label": "공연·행사 서비스",
+      "parent_id": "travel",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "game",
+      "label": "게임",
+      "parent_id": "media",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "entertainment",
+      "label": "엔터테인먼트",
+      "parent_id": "media",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "ott",
+      "label": "OTT·영상 콘텐츠",
+      "parent_id": "media",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "webtoon",
+      "label": "웹툰",
+      "parent_id": "media",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "film",
+      "label": "영화·드라마",
+      "parent_id": "media",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "broadcast",
+      "label": "방송·광고",
+      "parent_id": "media",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "publishing",
+      "label": "출판·전자책",
+      "parent_id": "media",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "animation",
+      "label": "애니메이션",
+      "parent_id": "media",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "ip",
+      "label": "콘텐츠 IP",
+      "parent_id": "media",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "shipping",
+      "label": "해운",
+      "parent_id": "transport",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "airline",
+      "label": "항공운송",
+      "parent_id": "transport",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "freight",
+      "label": "육상운송",
+      "parent_id": "transport",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "logistics",
+      "label": "물류",
+      "parent_id": "transport",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 1,
+        "us": 4
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "cold_chain",
+      "label": "콜드체인",
+      "parent_id": "transport",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "freight_rate",
+      "label": "운임",
+      "parent_id": "transport",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "port_logistics",
+      "label": "항만 물류",
+      "parent_id": "transport",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "reit",
+      "label": "리츠",
+      "parent_id": "real_estate",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "commercial_property",
+      "label": "상업용 부동산",
+      "parent_id": "real_estate",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "housing_rent",
+      "label": "주거임대",
+      "parent_id": "real_estate",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "property_development",
+      "label": "부동산 개발",
+      "parent_id": "real_estate",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "property_valuation",
+      "label": "부동산 자산가치",
+      "parent_id": "real_estate",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "logistics_property",
+      "label": "물류센터 임대",
+      "parent_id": "real_estate",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "education",
+      "label": "교육",
+      "parent_id": "business_services",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 2,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "staffing",
+      "label": "인력·채용 서비스",
+      "parent_id": "business_services",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 0
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "certification",
+      "label": "시험·인증 서비스",
+      "parent_id": "business_services",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "outsourcing",
+      "label": "기업 아웃소싱",
+      "parent_id": "business_services",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "facility",
+      "label": "시설관리",
+      "parent_id": "business_services",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 1
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "holding",
+      "label": "지주회사",
+      "parent_id": "business_services",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 13,
+        "us": 3
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    },
+    {
+      "id": "consulting",
+      "label": "전문 컨설팅",
+      "parent_id": "business_services",
+      "kind": "subindustry",
+      "status": "migration_review",
+      "existing_company_links": {
+        "kr": 0,
+        "us": 2
+      },
+      "quote_verification": {
+        "kr": "unverified_for_new_registry",
+        "us": "unverified_for_new_registry"
+      }
+    }
+  ],
+  "nonindustries": [
+    {
+      "id": "ai_infrastructure",
+      "label": "AI 인프라 투자",
+      "kind": "technology_trend"
+    },
+    {
+      "id": "alaska_lng",
+      "label": "알래스카 LNG 사업",
+      "kind": "project"
+    },
+    {
+      "id": "inter_korean",
+      "label": "남북경협",
+      "kind": "geopolitics"
+    },
+    {
+      "id": "dmz",
+      "label": "DMZ 평화공원",
+      "kind": "project"
+    },
+    {
+      "id": "inter_korean_rail",
+      "label": "남북 철도 연결",
+      "kind": "project"
+    },
+    {
+      "id": "inter_korean_gas",
+      "label": "남북러 가스관 사업",
+      "kind": "project"
+    },
+    {
+      "id": "kaesong",
+      "label": "개성공단",
+      "kind": "project"
+    },
+    {
+      "id": "export_control",
+      "label": "수출규제·완화",
+      "kind": "policy"
+    },
+    {
+      "id": "tariffs",
+      "label": "관세·무역정책",
+      "kind": "policy"
+    },
+    {
+      "id": "us_china",
+      "label": "미중 통상관계",
+      "kind": "geopolitics"
+    },
+    {
+      "id": "us_korea_coop",
+      "label": "한미 산업협력",
+      "kind": "geopolitics"
+    },
+    {
+      "id": "korea_japan_coop",
+      "label": "한일 산업협력",
+      "kind": "geopolitics"
+    },
+    {
+      "id": "us_korea_japan_coop",
+      "label": "한미일 산업협력",
+      "kind": "geopolitics"
+    },
+    {
+      "id": "supply_chain",
+      "label": "공급망 재편",
+      "kind": "technology_trend"
+    },
+    {
+      "id": "ukraine_rebuild",
+      "label": "우크라이나 재건",
+      "kind": "project"
+    },
+    {
+      "id": "middle_east_rebuild",
+      "label": "중동 재건",
+      "kind": "project"
+    },
+    {
+      "id": "korea_valueup",
+      "label": "기업 밸류업",
+      "kind": "policy"
+    },
+    {
+      "id": "china_consumption",
+      "label": "중국 소비 확대",
+      "kind": "policy"
+    },
+    {
+      "id": "k_content_china",
+      "label": "한한령 완화",
+      "kind": "policy"
+    },
+    {
+      "id": "digital_regulation",
+      "label": "디지털자산 규제",
+      "kind": "policy"
+    },
+    {
+      "id": "drug_price_policy",
+      "label": "약가 정책",
+      "kind": "policy"
+    },
+    {
+      "id": "energy_security",
+      "label": "에너지 안보",
+      "kind": "policy"
+    },
+    {
+      "id": "military_budget",
+      "label": "국방 예산",
+      "kind": "policy"
+    },
+    {
+      "id": "chips_policy",
+      "label": "반도체 산업정책",
+      "kind": "policy"
+    },
+    {
+      "id": "critical_mineral_policy",
+      "label": "핵심광물 안보",
+      "kind": "policy"
+    },
+    {
+      "id": "climate_policy",
+      "label": "탄소중립 정책",
+      "kind": "policy"
+    },
+    {
+      "id": "low_birthrate",
+      "label": "저출산 대응",
+      "kind": "policy"
+    },
+    {
+      "id": "housing_policy",
+      "label": "주택 정책",
+      "kind": "policy"
+    },
+    {
+      "id": "payment_policy",
+      "label": "소비지원 정책",
+      "kind": "policy"
+    },
+    {
+      "id": "space_policy",
+      "label": "우주 정책",
+      "kind": "policy"
+    },
+    {
+      "id": "auto_regulation",
+      "label": "자동차 안전·인증 규제",
+      "kind": "policy"
+    },
+    {
+      "id": "data_sovereignty",
+      "label": "데이터 주권",
+      "kind": "policy"
+    },
+    {
+      "id": "humanitarian_geopolitics",
+      "label": "국제 분쟁·외교",
+      "kind": "geopolitics"
+    }
+  ],
+  "legacy_proxy_links": [
+    {
+      "market": "us",
+      "ticker": "SOXX",
+      "exchange": "NAS",
+      "industry_id": "semiconductor",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "us",
+      "ticker": "IGV",
+      "exchange": "AMS",
+      "industry_id": "software",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "us",
+      "ticker": "CIBR",
+      "exchange": "NAS",
+      "industry_id": "security",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "us",
+      "ticker": "IYZ",
+      "exchange": "AMS",
+      "industry_id": "network",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "us",
+      "ticker": "FDN",
+      "exchange": "AMS",
+      "industry_id": "internet",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "us",
+      "ticker": "DRIV",
+      "exchange": "NAS",
+      "industry_id": "automotive",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "us",
+      "ticker": "UFO",
+      "exchange": "NAS",
+      "industry_id": "aerospace",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "us",
+      "ticker": "XRT",
+      "exchange": "AMS",
+      "industry_id": "retail",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "us",
+      "ticker": "AWAY",
+      "exchange": "AMS",
+      "industry_id": "travel",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "us",
+      "ticker": "VOLT",
+      "exchange": "NAS",
+      "industry_id": "power",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "us",
+      "ticker": "XBI",
+      "exchange": "AMS",
+      "industry_id": "biopharma",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "us",
+      "ticker": "XLV",
+      "exchange": "AMS",
+      "industry_id": "healthcare",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "us",
+      "ticker": "XLF",
+      "exchange": "AMS",
+      "industry_id": "finance",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "us",
+      "ticker": "XLE",
+      "exchange": "AMS",
+      "industry_id": "oil_gas",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "us",
+      "ticker": "XLRE",
+      "exchange": "AMS",
+      "industry_id": "real_estate",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "us",
+      "ticker": "XLP",
+      "exchange": "AMS",
+      "industry_id": "consumer",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "kr",
+      "ticker": "102970",
+      "industry_id": "finance",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "kr",
+      "ticker": "139220",
+      "industry_id": "construction",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "kr",
+      "ticker": "266360",
+      "industry_id": "media",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "kr",
+      "ticker": "266420",
+      "industry_id": "healthcare",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "kr",
+      "ticker": "305720",
+      "industry_id": "battery",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "kr",
+      "ticker": "445290",
+      "industry_id": "robotics",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "kr",
+      "ticker": "487240",
+      "industry_id": "power",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "kr",
+      "ticker": "091160",
+      "industry_id": "semiconductor",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "kr",
+      "ticker": "0105D0",
+      "industry_id": "software",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "kr",
+      "ticker": "0098F0",
+      "industry_id": "nuclear",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "kr",
+      "ticker": "091180",
+      "industry_id": "automotive",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "kr",
+      "ticker": "0115D0",
+      "industry_id": "shipbuilding",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "kr",
+      "ticker": "091170",
+      "industry_id": "finance",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    },
+    {
+      "market": "kr",
+      "ticker": "0008T0",
+      "industry_id": "consumer",
+      "role": "legacy_proxy_review",
+      "quote_status": "existing_feed",
+      "listed": true
+    }
+  ],
+  "legacy_broad_proxies": {
+    "us": [
+      "XLK",
+      "XLY",
+      "XLC",
+      "XLI",
+      "XLU",
+      "XLB"
+    ],
+    "kr": [
+      "463250",
+      "117460",
+      "138530"
+    ],
+    "reason": "broader or cross-industry exposure; do not assign as a single narrow industry automatically"
+  },
+  "source_company_counts": {
+    "kr": 255,
+    "us": 223
+  },
+  "quote_candidates": [
+    {
+      "market": "us",
+      "ticker": "BOTZ",
+      "exchange": "NAS",
+      "quote_verified": true,
+      "session_date": "2026-12-31",
+      "industry_assignment": "pending_product_mandate_review"
+    },
+    {
+      "market": "us",
+      "ticker": "ROBO",
+      "exchange": "AMS",
+      "quote_verified": true,
+      "session_date": "2026-12-31",
+      "industry_assignment": "pending_product_mandate_review"
+    },
+    {
+      "market": "us",
+      "ticker": "LIT",
+      "exchange": "AMS",
+      "quote_verified": true,
+      "session_date": "2026-12-31",
+      "industry_assignment": "pending_product_mandate_review"
+    },
+    {
+      "market": "us",
+      "ticker": "BATT",
+      "exchange": "AMS",
+      "quote_verified": true,
+      "session_date": "2026-12-31",
+      "industry_assignment": "pending_product_mandate_review"
+    },
+    {
+      "market": "us",
+      "ticker": "SRVR",
+      "exchange": "AMS",
+      "quote_verified": true,
+      "session_date": "2026-12-31",
+      "industry_assignment": "pending_product_mandate_review"
+    },
+    {
+      "market": "us",
+      "ticker": "ITA",
+      "exchange": "AMS",
+      "quote_verified": true,
+      "session_date": "2026-12-31",
+      "industry_assignment": "pending_product_mandate_review"
+    },
+    {
+      "market": "us",
+      "ticker": "PPA",
+      "exchange": "AMS",
+      "quote_verified": true,
+      "session_date": "2026-12-31",
+      "industry_assignment": "pending_product_mandate_review"
+    },
+    {
+      "market": "us",
+      "ticker": "NLR",
+      "exchange": "AMS",
+      "quote_verified": true,
+      "session_date": "2026-12-31",
+      "industry_assignment": "pending_product_mandate_review"
+    },
+    {
+      "market": "us",
+      "ticker": "URA",
+      "exchange": "AMS",
+      "quote_verified": true,
+      "session_date": "2026-12-31",
+      "industry_assignment": "pending_product_mandate_review"
+    },
+    {
+      "market": "us",
+      "ticker": "ICLN",
+      "exchange": "NAS",
+      "quote_verified": true,
+      "session_date": "2026-12-31",
+      "industry_assignment": "pending_product_mandate_review"
+    },
+    {
+      "market": "us",
+      "ticker": "XME",
+      "exchange": "AMS",
+      "quote_verified": true,
+      "session_date": "2026-12-31",
+      "industry_assignment": "pending_product_mandate_review"
+    },
+    {
+      "market": "us",
+      "ticker": "SLX",
+      "exchange": "AMS",
+      "quote_verified": true,
+      "session_date": "2026-12-31",
+      "industry_assignment": "pending_product_mandate_review"
+    },
+    {
+      "market": "us",
+      "ticker": "REMX",
+      "exchange": "AMS",
+      "quote_verified": true,
+      "session_date": "2026-12-31",
+      "industry_assignment": "pending_product_mandate_review"
+    },
+    {
+      "market": "us",
+      "ticker": "MOO",
+      "exchange": "AMS",
+      "quote_verified": true,
+      "session_date": "2026-12-31",
+      "industry_assignment": "pending_product_mandate_review"
+    },
+    {
+      "market": "us",
+      "ticker": "IYT",
+      "exchange": "AMS",
+      "quote_verified": true,
+      "session_date": "2026-12-31",
+      "industry_assignment": "pending_product_mandate_review"
+    },
+    {
+      "market": "us",
+      "ticker": "XHB",
+      "exchange": "AMS",
+      "quote_verified": true,
+      "session_date": "2026-12-31",
+      "industry_assignment": "pending_product_mandate_review"
+    },
+    {
+      "market": "us",
+      "ticker": "KRE",
+      "exchange": "AMS",
+      "quote_verified": true,
+      "session_date": "2026-12-31",
+      "industry_assignment": "pending_product_mandate_review"
+    },
+    {
+      "market": "us",
+      "ticker": "JETS",
+      "exchange": "AMS",
+      "quote_verified": true,
+      "session_date": "2026-12-31",
+      "industry_assignment": "pending_product_mandate_review"
+    },
+    {
+      "market": "us",
+      "ticker": "PHO",
+      "exchange": "NAS",
+      "quote_verified": true,
+      "session_date": "2026-12-31",
+      "industry_assignment": "pending_product_mandate_review"
+    },
+    {
+      "market": "us",
+      "ticker": "XOP",
+      "exchange": "AMS",
+      "quote_verified": true,
+      "session_date": "2026-12-31",
+      "industry_assignment": "pending_product_mandate_review"
+    },
+    {
+      "market": "us",
+      "ticker": "XHS",
+      "exchange": "AMS",
+      "quote_verified": true,
+      "session_date": "2026-12-31",
+      "industry_assignment": "pending_product_mandate_review"
+    },
+    {
+      "market": "us",
+      "ticker": "HACK",
+      "exchange": "AMS",
+      "quote_verified": true,
+      "session_date": "2026-12-31",
+      "industry_assignment": "pending_product_mandate_review"
+    },
+    {
+      "market": "us",
+      "ticker": "PAVE",
+      "exchange": "AMS",
+      "quote_verified": true,
+      "session_date": "2026-12-31",
+      "industry_assignment": "pending_product_mandate_review"
+    },
+    {
+      "market": "us",
+      "ticker": "XAR",
+      "exchange": "AMS",
+      "quote_verified": true,
+      "session_date": "2026-12-31",
+      "industry_assignment": "pending_product_mandate_review"
+    }
+  ],
+  "copper_pilot": {
+    "industry_id": "copper",
+    "state": "verified_quote_and_business_sample_not_published",
+    "ranking_rule": "COPX is one clearly labeled global-miner proxy; CPER commodity futures, leveraged funds and mixed exposures must not be treated as same stock-industry return. No Toss formula claim. KR physical and futures products are related but not domestic copper company indices.",
+    "etfs": [
+      {
+        "market": "us",
+        "ticker": "COPX",
+        "role": "equity_global_miners",
+        "quote_verified": true,
+        "source": "https://www.globalxetfs.com/funds/copx"
+      },
+      {
+        "market": "us",
+        "ticker": "COPJ",
+        "role": "equity_junior_miners",
+        "quote_verified": true,
+        "source": "https://api.sprott.com/copj-sprott-junior-copper-miners-etf/"
+      },
+      {
+        "market": "us",
+        "ticker": "COPP",
+        "role": "equity_miners_plus_physical",
+        "quote_verified": true,
+        "source": "https://api.sprott.com/copp-sprott-copper-miners-etf/"
+      },
+      {
+        "market": "us",
+        "ticker": "CPER",
+        "role": "commodity_futures",
+        "quote_verified": true,
+        "source": "KIS official product master; fund mandate detailed review pending"
+      },
+      {
+        "market": "us",
+        "ticker": "ICOP",
+        "role": "equity_copper_and_metals",
+        "quote_verified": true,
+        "source": "KIS official product master; fund mandate detailed review pending"
+      },
+      {
+        "market": "us",
+        "ticker": "CPXR",
+        "role": "leveraged_commodity_excluded_from_rank",
+        "quote_verified": true,
+        "source": "KIS official product master; fund mandate detailed review pending"
+      },
+      {
+        "market": "us",
+        "ticker": "CPMN",
+        "role": "mixed_commodity_and_miners",
+        "quote_verified": true,
+        "source": "KIS official product master; fund mandate detailed review pending"
+      },
+      {
+        "market": "kr",
+        "ticker": "160580",
+        "role": "commodity_physical",
+        "quote_verified": true,
+        "source": "https://investments.miraeasset.com/tigeretf/ko/product/search/detail/index.do?ksdFund=KR7160580007"
+      },
+      {
+        "market": "kr",
+        "ticker": "138910",
+        "role": "commodity_futures_currency_hedged",
+        "quote_verified": true,
+        "source": "https://m.samsungfund.com/etf/product/view.do?id=2ETF28"
+      }
+    ],
+    "business_links": [
+      {
+        "market": "kr",
+        "ticker": "103140",
+        "name": "풍산",
+        "role": "copper_processing",
+        "source": "https://www.poongsan.co.kr/company/about/present",
+        "quote_verified": true,
+        "industry_id": "copper",
+        "relationship": "documented_business_not_claimed_fund_holding"
+      },
+      {
+        "market": "kr",
+        "ticker": "025820",
+        "name": "이구산업",
+        "role": "copper_processing",
+        "source": "https://kind.krx.co.kr/external/2026/03/16/001980/20260316005735/11011.htm",
+        "quote_verified": true,
+        "industry_id": "copper",
+        "relationship": "documented_business_not_claimed_fund_holding"
+      },
+      {
+        "market": "kr",
+        "ticker": "012800",
+        "name": "대창",
+        "role": "copper_alloy_processing",
+        "source": "https://www.brassone.com/ko/about/overview/intro",
+        "quote_verified": true,
+        "industry_id": "copper",
+        "relationship": "documented_business_not_claimed_fund_holding"
+      },
+      {
+        "market": "us",
+        "ticker": "TGB",
+        "name": "타세코 마인스",
+        "role": "copper_miner",
+        "source": "https://tasekomines.com/_resources/news/nr-20260414.pdf",
+        "quote_verified": true,
+        "industry_id": "copper",
+        "relationship": "documented_business_not_claimed_fund_holding"
+      },
+      {
+        "market": "us",
+        "ticker": "ERO",
+        "name": "에로 코퍼",
+        "role": "copper_miner",
+        "source": "https://erocopper.com/site/assets/files/6610/ero-copper-press-release-2024-q4.pdf",
+        "quote_verified": true,
+        "industry_id": "copper",
+        "relationship": "documented_business_not_claimed_fund_holding"
+      },
+      {
+        "market": "us",
+        "ticker": "IE",
+        "name": "아이반호 일렉트릭",
+        "role": "copper_project_developer",
+        "source": "https://www.ivanhoeelectric.com/",
+        "quote_verified": true,
+        "industry_id": "copper",
+        "relationship": "documented_business_not_claimed_fund_holding"
+      }
+    ]
+  },
+  "quote_probe_summary": {
+    "checked": 40,
+    "successful": 40,
+    "etfs_excluding_control": 33,
+    "stocks": 6,
+    "control": "XLE"
+  }
+}
