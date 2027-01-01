@@ -75,6 +75,7 @@ def observed_move_text(text,row,*,title=False):
     suffix=text[subject.end():]
     m=_MOVE.search(suffix)
     if not m or m.start()>100 or _HISTORICAL.search(text[:subject.end()+m.start()]):return text
+    if title and not re.fullmatch(r"\s*(?:마감|세)?[.!?。！？]?\s*",suffix[m.end():]):return text
     # A separate constituent, financial figure or index with its own
     # subject is not the analyzed stock's move.
     prefix=suffix[:m.start()]
@@ -124,7 +125,7 @@ def project(row,day,at):
         title=observed_move_text(title,row,title=True) if title else ""
         words=[observed_move_text(w,row) for w in words]
         if title is None or any(w is None for w in words):return None
-        if row.get("etf",{}).get("leverage",0)<0:
+        if row.get("etf",{}).get("leverage",0)<0 and not any(re.search(r"매수|순유입|자금\s*유입",str(p.get("title",""))) for p in refs):
             words=[_INVALID_INVERSE_CAUSE.sub(".",w) for w in words]
     return {"id":f"us-popular-close-{day}-{ticker}","ticker":ticker,"stock_name":row["name"],"keyword":keyword,"lines":[same_grade_fix(w) for w in words],"sources":refs,"published_at":at.isoformat(),"ai_analyzed_at":row["called_at"],"company_intro":row.get("company_intro",""),"related_members":related,**({"feature_only":True,"change_pct":row["change_pct"]} if feature else {}),**({"title":title} if title else {})}
 def publish(row,day,now,read=read_r2_json,write=upload_json):
