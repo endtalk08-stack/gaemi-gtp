@@ -68,7 +68,7 @@
         slogan.innerHTML='<div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-brand"><strong>gaemiGTP NEWS</strong></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-motto"><span>시장을 읽고</span></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-motto"><span>섹터를 읽고</span></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-motto"><span>재료를 읽고</span></div><div class="gaemi-home-slogan__note"><span class="gaemi-home-slogan__quote">나스닥은 시장이고 코스피는 종목이다</span><span class="gaemi-home-slogan__author">CHARTIST MJ</span></div>';
         homeCenter.prepend(slogan);
         // Reserve the actual visible caption/mascot space, not a fixed viewport
-        // estimate. Only the news home's portrait-mobile CSS consumes these bounds.
+        // estimate. Portrait mobile retains its rules; desktop uses the same measured clearance.
         if (typeof window.ResizeObserver === 'function' && typeof window.requestAnimationFrame === 'function') {
           let pending = false;
           const syncRankSpace = () => {
@@ -76,7 +76,9 @@
             pending = true;
             window.requestAnimationFrame(() => {
               pending = false;
-              if (!window.matchMedia?.('(max-width: 640px) and (orientation: portrait)').matches) return;
+              const mobile = window.matchMedia?.('(max-width: 640px) and (orientation: portrait)').matches;
+              const desktop = window.matchMedia?.('(min-width: 641px) and (min-height: 541px)').matches;
+              if (!mobile && !desktop) return;
               const center = homeCenter.getBoundingClientRect();
               const top = slogan.getBoundingClientRect();
               const peek = mascot.getBoundingClientRect();
@@ -91,6 +93,15 @@
               const rankBottom = Math.max(0, Math.ceil(center.bottom - limit));
               homeCenter.style.setProperty('--gaemi-home-rank-top', rankTop + 'px');
               homeCenter.style.setProperty('--gaemi-home-rank-bottom', rankBottom + 'px');
+              if (desktop) {
+                const available = Math.max(0, center.height - rankTop - rankBottom);
+                homeCenter.style.setProperty('--gaemi-home-rank-space', available + 'px');
+                const row = slogan.querySelector('.gaemi-home-slogan__row');
+                const font = row && parseFloat(window.getComputedStyle(row).fontSize);
+                if (Number.isFinite(font) && font > 0) {
+                  homeCenter.style.setProperty('--gaemi-home-desktop-rank-base', font + 'px');
+                }
+              }
             });
           };
           const observer = new window.ResizeObserver(syncRankSpace);
