@@ -59,6 +59,14 @@
       caption.setAttribute('role','status');
       caption.hidden = true;
       homeSearch.prepend(caption, mascot);
+      const homeCenter=homeSearch.closest('.gaemi-home-center');
+      if(homeCenter&&!homeCenter.querySelector('.gaemi-home-slogan')){
+        const slogan=document.createElement('div');
+        slogan.className='gaemi-home-slogan';
+        slogan.setAttribute('aria-label','시장을 읽고, 섹터를 읽고, 재료를 읽고, 원칙을 지킨다. gaemiGTP NEWS');
+        slogan.innerHTML='<div class="gaemi-home-slogan__row"><span>시장을 읽고,</span><span>섹터를 읽고,</span><span>재료를 읽고,</span></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--brand"><span>원칙을 지킨다</span><strong>gaemiGTP NEWS</strong></div>';
+        homeCenter.prepend(slogan);
+      }
     }
     // 검색창 아래 바로가기 중 뉴스·실시간·프로젝트는 뺀다(민재 2026-12-19). 플러그인·관심종목은 그대로.
     // 뉴스는 상단 News 탭이 같은 화면을 연다.
@@ -86,24 +94,22 @@
     // from the composer; the shared broadcast surface is not changed.
     document.querySelectorAll('#mainHeroView .gaemi-home-toolbar__center').forEach(bar => bar.remove());
     document.getElementById('stockToolsMenu')?.remove();
-    // The home has no top branding; the news workspace retains one centered
-    // gaemi logo as the existing return-home control.
+    // Share the news workspace's exact floating character in the home header.
+    // The home opens all news; the workspace returns home.
     document.querySelectorAll('.gaemi-center-mode-nav').forEach(function (nav) {
-      if (nav.closest('#mainHeroView')) {
-        nav.hidden = true;
-        nav.setAttribute('aria-hidden', 'true');
-        nav.replaceChildren();
-        return;
-      }
+      const isHome=Boolean(nav.closest('#mainHeroView'));
       const brand = document.createElement('button');
       brand.type = 'button';
       brand.className = 'gaemi-center-brand';
       brand.innerHTML = '<span class="fm-gaemi-float-body"><img src="assets/gaemi-playing.png?v=20261226-bent" class="fm-gaemi-floating-picture" alt="" draggable="false"><span class="fm-gaemi-round-lid fm-gaemi-round-lid--left"></span><span class="fm-gaemi-round-lid fm-gaemi-round-lid--right"></span></span>';
-      brand.title = '개미 FM 첫 화면';
-      brand.setAttribute('aria-label', '개미 FM 첫 화면');
-      brand.addEventListener('click', showChat);
+      brand.title = isHome?'전체 뉴스 열기':'개미 FM 첫 화면';
+      brand.setAttribute('aria-label',brand.title);
+      brand.addEventListener('click',isHome?showAllNews:showChat);
+      nav.hidden=false;
+      nav.removeAttribute('aria-hidden');
       nav.classList.add('is-fm-brand');
       nav.replaceChildren(brand);
+      if(isHome)return;
       // The same reader and state are shared by the home and news composers.
       // The workspace button is the original node, moved into the former + slot.
       const player = nav.closest('.gaemi-chat-top')?.querySelector('[data-chat-play]');
