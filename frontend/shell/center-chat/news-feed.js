@@ -134,14 +134,6 @@
       brand.type = 'button';
       brand.className = 'gaemi-center-brand';
       brand.innerHTML = '<span class="fm-gaemi-float-body"><img src="assets/gaemi-playing.png?v=20261226-bent" class="fm-gaemi-floating-picture" alt="" draggable="false"><span class="fm-gaemi-round-lid fm-gaemi-round-lid--left"></span><span class="fm-gaemi-round-lid fm-gaemi-round-lid--right"></span></span>';
-      if(isHome){
-        brand.classList.add('gaemi-center-brand--home');
-        const label=document.createElement('span');
-        label.className='fm-gaemi-home-news-label';
-        label.textContent='NEWS';
-        label.setAttribute('aria-hidden','true');
-        brand.append(label);
-      }
       brand.title = isHome?'전체 뉴스 열기':'개미 FM 첫 화면';
       brand.setAttribute('aria-label',brand.title);
       brand.addEventListener('click',isHome?showAllNews:showChat);

@@ -554,14 +554,7 @@
 }
 
 
-/* Approved home-only editorial signature. The news workspace and broadcast
-   keep their current headers. The quote and author can wrap independently. */
-.gaemi-news-page #mainHeroView .gaemi-center-mode-nav.is-fm-brand > button.gaemi-center-brand--home {
-  flex-direction:column; gap:1px; height:48px;
-}
-.gaemi-news-page #mainHeroView .fm-gaemi-home-news-label {
-  font-size:9px; font-weight:800; letter-spacing:.12em; line-height:1; color:var(--gtp-text-2,var(--gtp-text));
-}
+/* Home-only editorial signature. The quote and author can wrap independently. */
 .gaemi-news-page #mainHeroView .gaemi-home-slogan__note {
   display:flex; flex-wrap:wrap; align-items:baseline; column-gap:10px; row-gap:2px;
 }
