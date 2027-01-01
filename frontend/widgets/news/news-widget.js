@@ -1521,11 +1521,9 @@
         if(measuredWidth>max){px*=max/measuredWidth;span.style.fontSize=px+'px';measuredWidth=Math.max(1,span.offsetWidth||max);}
         lastName=cue.name;lastWidth=max;
       }
-      const enter=Math.max(0,Math.min(1,cue.age/.16));
-      const scalePop=enter<.65?.84+.25*(enter/.65):1.09-.09*((enter-.65)/.35);
-      const alpha=Math.max(0,Math.min(1,cue.age/.05,cue.interrupted?1:cue.remaining/.18));
+      const {scale:scalePop,alpha}=api.popMotion(cue);
       const xScale=Math.min(scalePop*Math.min(1.22,max/measuredWidth),max/measuredWidth);
-      span.style.transform='translateY('+(-8*(1-enter)/1080*window.innerWidth)+'px) scale('+xScale+','+scalePop+')';
+      span.style.transform='scale('+xScale+','+scalePop+')';
       node.style.opacity=String(alpha);
     }
     const safePaint=()=>{try{paint();}catch(_){stopBroadcastMention(audio);}};
