@@ -110,44 +110,14 @@ function collect(text, entries, terms=[]){
  }
  return out;
 }
-// Experimental full-speech mode: every spoken word is retained in a compact
-// chronological phrase. This affects only opt-in administrator portrait Shorts.
-function fullSpeechMentions(text,lockedMentions=[]){
- const source=String(text||''),tokens=Array.from(source.matchAll(/\S+/gu),m=>({word:m[0],offset:m.index,end:m.index+m[0].length}));
- // Preserve registered multiword terms (모바일 D램, AI 데이터센터, 예상 상회)
- // while still showing every connective and inflection in the full narration.
- const units=[];
- for(let i=0;i<tokens.length;i++){
-  const first=tokens[i];let end=i;
-  for(const m of lockedMentions||[]){
-   if(m.offset<first.offset||m.offset>=first.end||m.offset+m.length<=first.end)continue;
-   while(end+1<tokens.length&&tokens[end+1].offset<m.offset+m.length)end++;
-  }
-  units.push({word:tokens.slice(i,end+1).map(t=>t.word).join(' '),offset:first.offset,end:tokens[end].end});i=end;
- }
- const out=[],chars=s=>Array.from(s).filter(x=>!/[\s.,!?;:…]/u.test(x)).length;
- let begin=0;
- function segment(block){
-  if(!block.length)return;
-  const size=block.length,cost=Array(size+1).fill(Infinity),choose=Array(size).fill(0);cost[size]=0;
-  for(let i=size-1;i>=0;i--)for(let j=i+1;j<=Math.min(size,i+4);j++){
-   const group=block.slice(i,j).map(x=>x.word).join(' '),len=chars(group),last=block[j-1].word,next=block[j]?.word||'';
-   if(j>i+1&&len>15)break;
-   let penalty=Math.pow((len-10)/4,2)+.25;
-   if(len<4&&j<size)penalty+=3;
-   if(j<size){
-    if(/[，,;]$/.test(last))penalty-=1.2;
-    if(/(?:의|약|및|또는|핵심|주요|모바일|삼십|이십|십|백)$/u.test(last))penalty+=3;
-    if(/^(?:퍼센트|달러|원|만|억|조|포인트|년|개월|명|건|개|배)(?:[.，,]|$)/u.test(next))penalty+=5;
-    if(/(?:지만|면서|이며|하며|했고|되는|는데|때문에|가운데)[,，]?$/u.test(last))penalty-=.65;
-   }
-   if(penalty+cost[j]<cost[i]){cost[i]=penalty+cost[j];choose[i]=j;}
-  }
-  for(let i=0;i<size;){const j=choose[i]||i+1,first=block[i],last=block[j-1];
-   out.push({symbol:'phrase:'+out.length,name:block.slice(i,j).map(x=>x.word).join(' '),offset:first.offset,length:last.end-first.offset});i=j;}
- }
- for(let i=0;i<units.length;i++){if(/[.!?;。！？…]$/.test(units[i].word)){segment(units.slice(begin,i+1));begin=i+1;}}
- segment(units.slice(begin));return out;
+// Opt-in full-article Shorts: replace the existing pop with one written
+// word at a time, in spoken order, without changing the fixed lower caption.
+function fullSpeechMentions(text){
+ const source=String(text||'');
+ return Array.from(source.matchAll(/\S+/gu),m=>{
+  const name=m[0].replace(/^[,.;:!?…，。！？]+|[,.;:!?…，。！？]+$/gu,'');
+  return {symbol:'word:'+m.index,name,offset:m.index,length:m[0].length};
+ }).filter(m=>m.name);
 }
 function weights(text){
  const prefix=[0];
