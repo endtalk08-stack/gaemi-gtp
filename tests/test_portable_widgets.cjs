@@ -3809,3 +3809,36 @@ test('full Shorts mode preserves observed company spans, middle-dot nouns and mi
  const generic=sample('아무렇게나 모르는 단어인데 되는 가운데 말했습니다 전해졌다');
  assert.deepEqual(generic,[]);
 });
+
+// Actual article forms seen on 2027-01-02: XOM Korean spelling and JPM English notice.
+test('stock pop handles verified spacing and English names without displaying English reporting verbs',()=>{
+ const sandbox={window:{}};require('node:vm').runInNewContext(readFileSync('frontend/js/editorial-stock-mentions.js','utf8'),sandbox);
+ const api=sandbox.window.GaemiGTPEditorialStockMentions;
+ const entries=[{symbol:'XOM',name:'엑슨모빌',aliases:['엑손모빌'],explicit:true},{symbol:'JPM',name:'JP모건',explicit:true},{symbol:'005930',name:'삼성전자'}];
+ const xom='엑슨 모빌, 일억 달러 규모 STEM 교육 지원 프로그램 발표. 엑슨 모빌이 과학·기술·공학·수학(STEM) 교육 지원 및 기술 분야 인력 양성 강화를 위해 일억 달러 규모의 신규 이니셔티브를 발표했다.';
+ const jpm='JPMorgan, Siltronic Voting Rights 오 점 영 오 퍼센트 Reached. JPMorgan Chase & Co. has filed a regulatory disclosure regarding its voting rights in the German semiconductor company Siltronic AG.';
+ const regular=api.collect(xom,entries);assert.deepEqual(Array.from(regular,x=>x.name),['엑슨모빌','엑슨모빌']);
+ const full=api.fullSpeechMentions(xom,regular,entries);assert.equal(full.filter(x=>x.name==='엑슨 모빌').length,2);
+ const recorded=api.collect(jpm,entries);assert.deepEqual(Array.from(recorded,x=>x.name),['JP모건','JP모건']);
+ const jpmWords=Array.from(api.fullSpeechMentions(jpm,recorded,entries),x=>x.name);
+ assert.deepEqual(jpmWords,['JPMorgan','오','점','영','오','퍼센트','JPMorgan Chase & Co.']);
+ const other='삼성 전자는 엑슨 모빌의 엑손 모빌과 엑슨 모빌홀딩스';
+ assert.deepEqual(Array.from(api.collect(other,entries),x=>x.symbol),['005930','XOM','XOM']);
+ // A spelling shared by different companies cannot silently assign an identity.
+ assert.equal(api.collect('삼성 전자는',[{symbol:'AAA',name:'삼성전자'},{symbol:'BBB',name:'삼성 전자'}]).length,0);
+ for(const [text,found] of [[xom,regular],[jpm,recorded]])for(const hit of found)assert.ok(hit.offset>=0&&hit.offset+hit.length<=text.length);
+});
+
+test('cue onset leads the estimated speech by 150ms without changing duration limits or skipping fast initial words',()=>{
+ const sandbox={window:{}};require('node:vm').runInNewContext(readFileSync('frontend/js/editorial-stock-mentions.js','utf8'),sandbox);
+ const api=sandbox.window.GaemiGTPEditorialStockMentions;
+ const text='애플 엔비디아 테슬라';const entries=[{symbol:'AAPL',name:'애플'},{symbol:'NVDA',name:'엔비디아'},{symbol:'TSLA',name:'테슬라'}];
+ const mentions=api.collect(text,entries);const timed=api.cues(text,mentions,10);
+ const weights=Array.from(text,c=>c===' '?.22:1),total=weights.reduce((a,b)=>a+b,0);
+ const originalStart=10*weights.slice(0,mentions[1].offset).reduce((a,b)=>a+b,0)/total;
+ assert.ok(Math.abs(originalStart-timed[1].start-.15)<.000001);
+ assert.equal(timed[0].start,0);assert.ok(timed.every(c=>c.end-c.start<=2.000001));
+ const short=api.cues(text,mentions,.3,null,.06,true);assert.equal(short.length,3);
+ assert.ok(short.every((x,i)=>!i||x.start>short[i-1].start&&x.start===short[i-1].end));
+ assert.equal(short.at(-1).end,.3);assert.equal(api.active(short,.3),null);
+});
