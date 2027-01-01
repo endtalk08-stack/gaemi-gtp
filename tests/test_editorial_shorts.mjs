@@ -63,7 +63,7 @@ test('admin-only stock pops use the actual WAV duration, switch immediately, and
   if(i<timed.length-1){assert.equal(cue.end,timed[i+1].start);assert.equal(cue.interrupted,true);}
  }
  assert.equal(api.active(timed,3.3437),null);
- assert.deepEqual(Array.from(api.collect('AI ETF 애플리케이션 엔비디아와 엔비디아 브로드컴',entries),x=>x.symbol),['NVDA','AVGO']);
+ assert.deepEqual(Array.from(api.collect('AI ETF 애플리케이션 엔비디아와 엔비디아 브로드컴',entries),x=>x.symbol),['NVDA','NVDA','AVGO']);
  const single=api.cues('엔비디아 실적에 대한 설명이 이어집니다',api.collect('엔비디아 실적에 대한 설명이 이어집니다',entries),9);
  assert.equal(single[0].end,2);assert.equal(api.active(single,2),null);
  assert.match(desk,/editorial-stock-mentions\.js/);assert.doesNotMatch(index,/editorial-stock-mentions\.js/);

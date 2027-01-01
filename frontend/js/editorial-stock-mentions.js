@@ -1,4 +1,4 @@
-/* Admin Shorts only: known company mentions, one short mark/name cue per issuer.
+/* Admin Shorts only: known company mentions, one short name cue per spoken occurrence.
  * Supertonic returns a WAV, not word timestamps. Timing is estimated from the
  * actual spoken text, duration and available speech envelope, and rendered from
  * the audio element's currentTime rather than a wall-clock timer. */
@@ -46,12 +46,13 @@ function collect(text, entries){
   }
  }
  matches.sort((a,b)=>a.offset-b.offset||b.length-a.length);
- const seen=new Set(),out=[];let end=-1;
+ const out=[];let end=-1;
  for(const m of matches){
   if(m.offset<end)continue;
   end=m.offset+m.length;
-  if(seen.has(m.symbol))continue;
-  seen.add(m.symbol);out.push(m);
+  // Suppress overlapping aliases of the same written occurrence only.
+  // The same company can be spoken more than once and must pop each time.
+  out.push(m);
  }
  return out;
 }
