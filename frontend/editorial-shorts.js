@@ -324,7 +324,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   const stretch=fullWord?max/width:Math.min(1.22,max/width);
   ctx.save();ctx.globalAlpha=alpha;ctx.translate(W/2,H*.615-8*scale*(1-enter));
   ctx.scale(Math.min(scalePop*stretch,max/width),scalePop);
-  ctx.fillStyle=light?'#35373a':'#c4c4c4';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle=light?'#35373a':fullWord?'#9a9a9a':'#c4c4c4';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.fillText(mention.name,0,0,max);
   ctx.restore();
  }
