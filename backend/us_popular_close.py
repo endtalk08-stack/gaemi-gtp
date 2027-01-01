@@ -56,6 +56,56 @@ def same_grade_fix(sentence):
         return "" if canonical(m[1])==canonical(m[2]) else m[0]
     return RATING_PAIR.sub(replace,sentence)
 
+# Only a percentage explicitly attributed to the analyzed ticker's current
+# move is normalized. Unrelated companies, financial metrics and historical
+# moves in source reports are untouched.
+_MOVE=re.compile(r"(?P<num>[+\-−]?\d+(?:\.\d+)?)\s*%\s*(?P<move>급등|급락|상승|하락|반등|오름|내림)")
+_HISTORICAL=re.compile(r"장\s*초반|개장\s*직후|보도\s*당시|기사\s*시점|전날|전일\s*장중|지난\s|작년|연초|연간")
+_PRICE=re.compile(r"(\s*(?:해|하여|하며|한 뒤)\s*)([0-9,]+(?:\.\d+)?)\s*달러(?=에\s*(?:거래|마감)|를\s*(?:기록|돌파))")
+_INVALID_INVERSE_CAUSE=re.compile(r",\s*이는\s*투자자들이[^.!?。！？]{0,120}(?:인버스|레버리지)[^.!?。！？]{0,80}매수한\s*결과(?:이다|다)[.!?。！？]?$")
+def observed_move_text(text,row,*,title=False):
+    names=[str(row.get(k) or "") for k in ("name","ticker")]
+    names=[re.escape(x) for x in sorted(set(names),key=len,reverse=True) if x]
+    if not names:return text
+    # Match only a subject at the beginning of the title or explicitly
+    # marked by a Korean subject particle in a body clause.
+    lead=r"^\s*(?:"+"|".join(names)+r")(?=\s|[,，:])" if title else r"(?:"+"|".join(names)+r")\s*(?:의\s*주가|은|는|이|가)\s*"
+    subject=re.search(lead,text)
+    if not subject:return text
+    suffix=text[subject.end():]
+    m=_MOVE.search(suffix)
+    if not m or m.start()>100 or _HISTORICAL.search(text[:subject.end()+m.start()]):return text
+    # A separate constituent, financial figure or index with its own
+    # subject is not the analyzed stock's move.
+    prefix=suffix[:m.start()]
+    if re.search(r"(?:매출|영업이익|순이익|점유율|금리|원가|배당률|국채|지수(?:는|가)|(?:종목|주식|ETF)(?:은|는|이|가))\s*$",prefix):return text
+    if re.search(r"(?:(?:[가-힣]{2,}|[A-Z]{2,})\s*(?:은|는|이|가)\s+)",prefix):return text
+    rate=float(row["change_pct"]);n=m["num"].replace("−","-")
+    down=m["move"] in ("급락","하락","내림")
+    if down!=(rate<0) or (n.startswith("-") and not down) or (n.startswith("+") and down):
+        return None
+    decimals=len(n.partition(".")[2])
+    # Allow normal rounding, but not a different source timestamp's rate.
+    if abs(abs(float(n))-abs(rate)) <= .5*10**(-decimals)+1e-8:
+        return text
+    value=f"{abs(rate):.2f}".rstrip("0").rstrip(".")
+    if n.startswith("-"):value="-"+value
+    elif n.startswith("+"):value="+"+value
+    a=subject.end()+m.start("num"); b=subject.end()+m.end("num")
+    fixed=text[:a]+value+text[b:]
+    # The paired current dollar price is likewise taken from the same snapshot,
+    # never from the old article. If not recorded, retain only the verified move.
+    pos=subject.end()+m.end()+len(value)-len(m["num"])
+    p=_PRICE.match(fixed[pos:])
+    if p:
+        price=row.get("observed_price")
+        if type(price) in (int,float) and math.isfinite(price) and price>0:
+            q=f"{price:.4f}".rstrip("0").rstrip(".")
+            fixed=fixed[:pos+p.start(2)]+q+fixed[pos+p.end(2):]
+        else:
+            return None
+    return fixed
+
 def project(row,day,at):
     reply=row.get("reply") or {}
     words=reply.get("lines")
@@ -70,6 +120,12 @@ def project(row,day,at):
     if not SYMBOL.fullmatch(ticker) or not valid_text(row["name"],80):return None
     related=[x for x in row.get("etf",{}).get("constituents",[]) if x.get("ticker") in (reply.get("related_tickers") if isinstance(reply.get("related_tickers"),list) else [])]
     title=feature_article_title(reply.get("title")) if feature else ""
+    if feature:
+        title=observed_move_text(title,row,title=True) if title else ""
+        words=[observed_move_text(w,row) for w in words]
+        if title is None or any(w is None for w in words):return None
+        if row.get("etf",{}).get("leverage",0)<0:
+            words=[_INVALID_INVERSE_CAUSE.sub(".",w) for w in words]
     return {"id":f"us-popular-close-{day}-{ticker}","ticker":ticker,"stock_name":row["name"],"keyword":keyword,"lines":[same_grade_fix(w) for w in words],"sources":refs,"published_at":at.isoformat(),"ai_analyzed_at":row["called_at"],"company_intro":row.get("company_intro",""),"related_members":related,**({"feature_only":True,"change_pct":row["change_pct"]} if feature else {}),**({"title":title} if title else {})}
 def publish(row,day,now,read=read_r2_json,write=upload_json):
     item=project(row,day,now)
@@ -80,7 +136,8 @@ def publish(row,day,now,read=read_r2_json,write=upload_json):
     return True
 def call(context,day,etf):
     prompt=PROMPT+FEATURE_TITLE_PROMPT+"\n미국 현지 거래일 "+day+"의 관측시점으로 분석해. 입력한 실제 미국 종목 또는 ETF의 방향이며 다른 시장의 등락과 혼동하지 마. 기사 시각과 내용을 함께 읽고 실제 원인을 설명해. 신용등급 변경 보도의 이전과 이후 등급이 동일하다고 적혀 있으면 등급을 나열하지 말고 기사에 나온 강등·상향 사실만 표현해. JSON 형태: {kind: news 또는 skip, title, headline_keyword, lines: 필요한 분량의 문장 배열, source_ids: 기사 번호 배열, related_tickers: ETF 관련 티커 배열(있을 때)}."
-    if etf:prompt+=ETF_PROMPT
+    prompt+="\n모든 종목·ETF의 현재 관측 등락률은 observed_change_pct, 가격은 observed_price를 기준으로 한다. 기사에 적힌 이전 시점 등락률·가격을 현재 값으로 쓰지 않는다. 출처의 과거 수치가 원인 설명에 필요하면 보도 시점 또는 과거라는 점을 명시한다. 다른 종목이나 실적 수치는 원문 그대로 유지한다."
+    if etf:prompt+=ETF_PROMPT+"\n인버스 ETF 등락은 기초지수 일일 수익률의 반대 배수 추종 구조로 설명하며 투자자가 매수한 결과라고 단정하지 않는다. 실제 자금 유입·매수 자료가 확인된 경우만 별도로 설명한다."
     payload={"model":MODEL,"temperature":0.2,"reasoning_effort":"low","max_completion_tokens":900,"response_format":{"type":"json_object"},"messages":[{"role":"system","content":prompt},{"role":"user","content":json.dumps(context,ensure_ascii=False)}]}
     req=urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",data=json.dumps(payload,ensure_ascii=False).encode(),headers={"Authorization":"Bearer "+os.environ["GROQ_API_KEY"],"Content-Type":"application/json","User-Agent":"gaemiGTP-market-ai/1.0"},method="POST")
     with urllib.request.urlopen(req,timeout=40) as r:
@@ -135,7 +192,7 @@ def run(now, slot="close", rank_data=None):
     etfs={x["ticker"]:x for x in json.loads(ETF_FILE.read_text())["items"]}
     known=profiles(read_r2_json,session_day(observed))
     by_symbol={x["symbol"]:x for x in rows}
-    report={"mode":"us_popular_close","slot":slot,"feature_only":True,"session_date":day,"rank_as_of":observed.isoformat(),"started_at":now.isoformat(),"model":MODEL,"calls":0,"total_tokens":0,"completed":False,"rows":[{"rank":x["rank"],"ticker":x["symbol"],"name":(x["symbol"] if x["symbol"] in etfs else (known.get(x["symbol"]) or {}).get("name") or x["name"]),"change_pct":x["change_pct"],"status":"waiting"} for x in rows]}
+    report={"mode":"us_popular_close","slot":slot,"feature_only":True,"session_date":day,"rank_as_of":observed.isoformat(),"started_at":now.isoformat(),"model":MODEL,"calls":0,"total_tokens":0,"completed":False,"rows":[{"rank":x["rank"],"ticker":x["symbol"],"name":(x["symbol"] if x["symbol"] in etfs else (known.get(x["symbol"]) or {}).get("name") or x["name"]),"change_pct":x["change_pct"],"observed_price":x.get("price"),"status":"waiting"} for x in rows]}
     def save():
         report["updated_at"]=dt.datetime.now(KST).isoformat()
         save_private_report(report,key)
@@ -204,7 +261,8 @@ def run(now, slot="close", rank_data=None):
             row["input_sources"]=[{k:p[k] for k in ("id","title","url","at","kind","related_ticker")} for p in papers]
             if not papers:row["status"]="no_collected_news";save();continue
             context={"name":row["name"],"ticker":row["ticker"],"direction":"상승" if row["change_pct"]>0 else "하락","observed_at":observed.isoformat(),"sources":[{k:v for k,v in p.items() if k!="url"} for p in papers]}
-            if etf:context.update(etf=etf,observed_change_pct=row["change_pct"])
+            context.update(observed_change_pct=row["change_pct"],observed_price=row.get("observed_price"))
+            if etf:context.update(etf=etf)
             if last is not None:
                 delay=300-(time.monotonic()-last)
                 if delay>0:time.sleep(delay)
