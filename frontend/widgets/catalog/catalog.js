@@ -32,14 +32,14 @@
     'us-2y': { title: '미국 2년물', icon: 'chart-no-axes-combined', description: '미국 2년물 국채 금리', defaultPlacement: 'center' },
     'us-10y': { title: '미국 10년물', icon: 'chart-no-axes-combined', description: '미국 10년물 국채 금리', defaultPlacement: 'center' },
     'wti': { title: 'WTI 유가', icon: 'chart-no-axes-combined', description: 'WTI 원유 실시간 시세', defaultPlacement: 'center' },
-    'watchlist': { title: '관심종목', icon: 'star', description: '거래대금에서 ☆를 누른 종목 (뉴스 키워드)', defaultPlacement: 'left' },
+    'watchlist': { title: '관심종목', icon: 'star', description: '뉴스에서 관심등록한 종목 (뉴스 키워드)', defaultPlacement: 'left' },
   });
   // 뉴스 페이지에만 있는 위젯. 방송 페이지 위젯 목록에는 안 보인다(저장값은 남는다).
   const NEWS_ONLY_WIDGETS = Object.freeze(['watchlist']);
 
   // 뉴스 페이지(/)에는 주요일정·거래대금·관심종목 위젯만 둔다(이 순서가 왼쪽 "일정" 메뉴의 기본 순서, 민재 2026-12-19).
   // 시세 위젯과 뉴스 위젯은 방송 페이지(/broadcast)에만. 주요일정·거래대금은 두 페이지가 같은 코드·같은 데이터를 쓴다.
-  const NEWS_PAGE_WIDGETS = Object.freeze(['schedule', 'trading-value', 'watchlist']);
+  const NEWS_PAGE_WIDGETS = Object.freeze(['schedule', 'watchlist']);
   const path = window.location.pathname;
   const isNewsPage = path === '/' || path === '/index.html';
   window.GaemiGTPPageMode = isNewsPage ? 'news' : 'broadcast';
