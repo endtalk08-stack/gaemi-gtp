@@ -358,7 +358,7 @@ def _source_topic_patterns(raw):
 
 def airline_service_headline(title):
     """Airlines operating flights are passenger transport, not aircraft manufacturing."""
-    return bool(re.search(r"(?<![가-힣A-Za-z0-9])항공사(?:들)?(?:은|는|이|가)?(?=$|[^가-힣A-Za-z0-9]).{0,55}(?:항공편.{0,24}(?:취소|중단)|운항\s*(?:취소|중단))", title))
+    return bool(re.search(r"(?<![가-힣A-Za-z0-9])(?:항공사들|(?:여러|다수)\s*항공사)(?:은|는|이|가)?(?=$|[^가-힣A-Za-z0-9]).{0,55}(?:항공편.{0,24}(?:취소|중단)|운항\s*(?:취소|중단))", title))
 
 
 def source_topic(headline,taxonomy=None):
