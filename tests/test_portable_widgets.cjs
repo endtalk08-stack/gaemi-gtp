@@ -2878,7 +2878,7 @@ test('strong sector keeps constituent names and rates but never duplicates const
   const now=Date.now(),rows=[{published_at:new Date(now-2000).toISOString(),tickers:['005930'],keyword:'반도체 공급 계약'},{published_at:new Date(now-1000).toISOString(),stock_name:'SK하이닉스',keyword:'HBM 양산 확대'},{published_at:new Date(now-86400001).toISOString(),tickers:['000270'],keyword:'오래된 뉴스'}];
   w.GaemiGTPNewsData={subscribe:()=>()=>{},getItems:()=>rows};
   const stock=(symbol,name)=>({symbol,name,change_pct:1});
-  const data={ok:true,market:'kr',source:'kis:etf-multprice+component-stock-price',sector_count:17,valid_count:17,fetched_at:new Date(now).toISOString(),items:[1,2,3].map(i=>({rank:i,name:'반도체',change_pct:4-i,stocks:[stock('005930','삼성전자'),stock('000660','SK하이닉스'),stock('000270','기아')]}))};
+  const data={ok:true,market:'kr',source:'kis:industry-etf-registered-v1',sector_count:33,valid_count:33,fetched_at:new Date(now).toISOString(),items:[1,2,3].map(i=>({rank:i,name:'반도체',change_pct:4-i,stocks:[stock('005930','삼성전자'),stock('000660','SK하이닉스'),stock('000270','기아')]}))};
   w.GaemiGTPIndustryWidget={peekRank:()=>data,rankPolling:()=>true};w.fetch=()=>{throw Error('existing rank snapshot must be reused')};
   w.eval(readFileSync('frontend/widgets/industry/rising-sector-widget.js','utf8'));
   w.GaemiGTPRisingSectorWidget.mount(d.querySelector('.card'));
@@ -2940,7 +2940,7 @@ test('both broadcast typography sides use one clock for synchronized exit and ne
   w.setInterval=(fn,delay)=>{intervals.set(++id,{fn,delay});return id;};w.clearInterval=n=>intervals.delete(n);
   const nativeTimeout=w.setTimeout.bind(w);w.setTimeout=(fn,ms)=>{if(ms===780){finishTransition=fn;return 99;}return nativeTimeout(fn,ms);};
   w.HTMLElement.prototype.animate=function(frames,options){animations.push({node:this.className,frames,options});return {cancel(){}};};
-  const data={ok:true,market:'kr',source:'kis:etf-multprice+component-stock-price',sector_count:17,valid_count:17,fetched_at:new Date().toISOString(),items:[1,2,3].map(i=>({rank:i,name:'섹터'+i,change_pct:4-i,stocks:['회사A','회사B','회사C'].map(name=>({name,change_pct:1}))}))};
+  const data={ok:true,market:'kr',source:'kis:industry-etf-registered-v1',sector_count:33,valid_count:33,fetched_at:new Date().toISOString(),items:[1,2,3].map(i=>({rank:i,name:'섹터'+i,change_pct:4-i,stocks:['회사A','회사B','회사C'].map(name=>({name,change_pct:1}))}))};
   w.GaemiGTPIndustryWidget={peekRank:()=>data,rankPolling:()=>true};
   const items=Array.from({length:20},(_,i)=>({rank:i+1,name:'종목'+(i+1),symbol:'X'+(i+1),change_pct:i+1}));let calls=0;
   w.fetch=async url=>{assert.equal(url,'/broadcast-data/popular/kr');calls++;return {ok:true,json:async()=>({ok:true,market:'kr',items})};};
