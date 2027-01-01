@@ -63,10 +63,41 @@
       if(homeCenter&&!homeCenter.querySelector('.gaemi-home-slogan')){
         const slogan=document.createElement('div');
         slogan.className='gaemi-home-slogan';
-        slogan.setAttribute('aria-label','시장을 읽고, 섹터를 읽고, 재료를 읽고, 나스닥은 시장이고 코스피는 종목이다. gaemiGTP NEWS');
+        slogan.setAttribute('aria-label','시장을 읽고, 섹터를 읽고, 재료를 읽고, 나스닥은 시장이고 코스피는 종목이다. CHARTIST MJ. gaemiGTP NEWS');
         slogan.dataset.layout='poster';
-        slogan.innerHTML='<div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-brand"><strong>gaemiGTP NEWS</strong></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-motto"><span>시장을 읽고</span></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-motto"><span>섹터를 읽고</span></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-motto"><span>재료를 읽고</span></div><div class="gaemi-home-slogan__note">나스닥은 시장이고 코스피는 종목이다</div>';
+        slogan.innerHTML='<div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-brand"><strong>gaemiGTP NEWS</strong></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-motto"><span>시장을 읽고</span></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-motto"><span>섹터를 읽고</span></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-motto"><span>재료를 읽고</span></div><div class="gaemi-home-slogan__note"><span class="gaemi-home-slogan__quote">나스닥은 시장이고 코스피는 종목이다</span><span class="gaemi-home-slogan__author">CHARTIST MJ</span></div>';
         homeCenter.prepend(slogan);
+        // Reserve the actual visible caption/mascot space, not a fixed viewport
+        // estimate. Only the news home's portrait-mobile CSS consumes these bounds.
+        if (typeof window.ResizeObserver === 'function' && typeof window.requestAnimationFrame === 'function') {
+          let pending = false;
+          const syncRankSpace = () => {
+            if (pending) return;
+            pending = true;
+            window.requestAnimationFrame(() => {
+              pending = false;
+              if (!window.matchMedia?.('(max-width: 640px) and (orientation: portrait)').matches) return;
+              const center = homeCenter.getBoundingClientRect();
+              const top = slogan.getBoundingClientRect();
+              const peek = mascot.getBoundingClientRect();
+              if (!center.height || !top.height || !peek.height) return;
+              const captionRect = caption.getBoundingClientRect();
+              const speaking = !caption.hidden && captionRect.height > 0;
+              const short = window.matchMedia('(max-height: 580px)').matches;
+              const limit = speaking
+                ? Math.min(captionRect.top - (short ? 8 : 14), peek.top - 4)
+                : peek.top - 22;
+              const rankTop = Math.max(0, Math.ceil(top.bottom - center.top + 12));
+              const rankBottom = Math.max(0, Math.ceil(center.bottom - limit));
+              homeCenter.style.setProperty('--gaemi-home-rank-top', rankTop + 'px');
+              homeCenter.style.setProperty('--gaemi-home-rank-bottom', rankBottom + 'px');
+            });
+          };
+          const observer = new window.ResizeObserver(syncRankSpace);
+          for (const target of [homeCenter, slogan, homeSearch, mascot, caption]) observer.observe(target);
+          window.addEventListener('resize', syncRankSpace, { passive:true });
+          syncRankSpace();
+        }
       }
     }
     // 검색창 아래 바로가기 중 뉴스·실시간·프로젝트는 뺀다(민재 2026-12-19). 플러그인·관심종목은 그대로.
@@ -103,6 +134,14 @@
       brand.type = 'button';
       brand.className = 'gaemi-center-brand';
       brand.innerHTML = '<span class="fm-gaemi-float-body"><img src="assets/gaemi-playing.png?v=20261226-bent" class="fm-gaemi-floating-picture" alt="" draggable="false"><span class="fm-gaemi-round-lid fm-gaemi-round-lid--left"></span><span class="fm-gaemi-round-lid fm-gaemi-round-lid--right"></span></span>';
+      if(isHome){
+        brand.classList.add('gaemi-center-brand--home');
+        const label=document.createElement('span');
+        label.className='fm-gaemi-home-news-label';
+        label.textContent='NEWS';
+        label.setAttribute('aria-hidden','true');
+        brand.append(label);
+      }
       brand.title = isHome?'전체 뉴스 열기':'개미 FM 첫 화면';
       brand.setAttribute('aria-label',brand.title);
       brand.addEventListener('click',isHome?showAllNews:showChat);
