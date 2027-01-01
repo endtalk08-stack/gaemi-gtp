@@ -1,0 +1,13 @@
+[Unit]
+Description=Refresh verified industry ETF ranking only during trading and settlement windows
+
+[Timer]
+OnBootSec=45s
+OnCalendar=Mon..Fri *-*-* 09..15:*:30 Asia/Seoul
+OnCalendar=Mon..Fri *-*-* 09..16:*:30 America/New_York
+AccuracySec=10s
+Persistent=false
+Unit=gaemigtp-unified-industry-ranks.service
+
+[Install]
+WantedBy=timers.target

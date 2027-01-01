@@ -27,20 +27,22 @@
   const KEY='gaemiGTP_rising_sector_market_v1';
   const SOURCE={kr:'kis:etf-multprice+component-stock-price',us:'kis:regular-etf+registered-cap-holdings'};
   const COUNT={kr:17,us:22};
+  const NEW_SOURCE='kis:industry-etf-registered-v1',NEW_COUNT={kr:33,us:36};
   function readMarket(){
     try{const saved=localStorage.getItem(KEY);if(saved==='kr'||saved==='us')return saved;
       return localStorage.getItem('gaemiGTP_broadcast_sector_market_v1')==='kr'?'kr':'us';
     }catch(_){return 'us';}
   }
   function parse(data,market){
-    if(!data||data.ok!==true||data.market!==market||data.source!==SOURCE[market]||data.sector_count!==COUNT[market]||data.valid_count!==COUNT[market]||!Number.isFinite(Date.parse(data.fetched_at))||!Array.isArray(data.items)||data.items.length<3)return null;
+    const count=data?.source===NEW_SOURCE?NEW_COUNT[market]:COUNT[market];
+    if(!data||data.ok!==true||data.market!==market||![NEW_SOURCE,SOURCE[market]].includes(data.source)||data.sector_count!==count||data.valid_count!==count||!Number.isFinite(Date.parse(data.fetched_at))||!Array.isArray(data.items)||data.items.length<3)return null;
     const rows=data.items.slice(0,3);
     if(rows.some((r,i)=>r.rank!==i+1||typeof r.name!=='string'||!r.name||!Number.isFinite(r.change_pct)||!Array.isArray(r.stocks)||(data.members_partial===true?r.stocks.length>3:r.stocks.length!==3)||r.stocks.some(s=>typeof s.name!=='string'||!s.name||!Number.isFinite(s.change_pct))))return null;
     if(rows.some((r,i)=>i&&r.change_pct>rows[i-1].change_pct))return null;
     const strong=rows.filter(r=>r.change_pct>0).map(r=>({...r,direction:'up',displayRank:r.rank}));
     const weak=Array.isArray(data.weak_items)?data.weak_items.slice(0,3):[];
-    const validWeak=weak.every((r,i)=>r.rank===COUNT[market]-i&&typeof r.name==='string'&&r.name&&Number.isFinite(r.change_pct)&&Array.isArray(r.stocks)&&(data.members_partial===true?r.stocks.length<=3:r.stocks.length===3)&&r.stocks.every(s=>typeof s.name==='string'&&s.name&&Number.isFinite(s.change_pct)))&&weak.every((r,i)=>!i||r.change_pct>=weak[i-1].change_pct);
-    return [...strong,...(validWeak?weak.filter(r=>r.change_pct<0).map(r=>({...r,direction:'down',displayRank:COUNT[market]-r.rank+1})):[])];
+    const validWeak=weak.every((r,i)=>r.rank===count-i&&typeof r.name==='string'&&r.name&&Number.isFinite(r.change_pct)&&Array.isArray(r.stocks)&&(data.members_partial===true?r.stocks.length<=3:r.stocks.length===3)&&r.stocks.every(s=>typeof s.name==='string'&&s.name&&Number.isFinite(s.change_pct)))&&weak.every((r,i)=>!i||r.change_pct>=weak[i-1].change_pct);
+    return [...strong,...(validWeak?weak.filter(r=>r.change_pct<0).map(r=>({...r,direction:'down',displayRank:count-r.rank+1})):[])];
   }
   let card=null,market=readMarket(),cache={},index=0,loadTimer=0,rollTimer=0,pending=null,serial=0,lastAttempt={},resize=null;
   let krRetryAt=0,krRetries=0;
@@ -145,7 +147,7 @@
   }
   function renderGroup(row,data){
     const wrap=el('div','gswr-group');wrap.dataset.direction=row.direction;
-    wrap.title=(data.stale?'마지막 확인 시세 · ':'')+row.name+' '+row.change_pct.toFixed(2)+'% · '+data.as_of;
+    wrap.title=(data.mode==='close'?'정규장 종가 '+data.session_date+' · ':data.stale?'마지막 확인 시세 · ':'')+row.name+' '+row.change_pct.toFixed(2)+'% · '+row.code+' · '+data.as_of;
     const rank=el('div','gswr-rank',String(row.displayRank));rank.append(el('small','','위'));
     const sector=el('div','gswr-sector-line');sector.style.setProperty('--gswr-stock-units',stockUnits(row.name));sector.append(el('div','gswr-name',row.name),rateNode(row.change_pct));paintRate(sector.lastElementChild,row.change_pct);
     const names=el('div','gswr-stocks');
@@ -210,9 +212,9 @@
     if(!card?.isConnected||card.dataset.gswrFolded==='true'||document.hidden||!card.getClientRects().length)return;
     measure();
     const selected=market,adapter=window.GaemiGTPIndustryWidget;
+    // Reuse only the exact new rank source, never the existing 11-sector map.
     const shared=adapter?.peekRank?.(selected);
-    adopt(shared,selected);
-    if(adapter?.rankPolling?.(selected))return; // reuse the actual map subscription
+    if(shared?.source===NEW_SOURCE){adopt(shared,selected);if(adapter?.rankPolling?.(selected))return;}
     const now=Date.now(),interval=selected==='kr'?60000:120000;
     if(pending)return;
     const retry=selected==='kr'&&krRetryAt>0;
@@ -236,11 +238,11 @@
     const id=++serial,controller=new AbortController();pending=controller;
     const timeout=setTimeout(()=>controller.abort(),20000);
     try{
-      const response=await fetch('/market/us-industries?view='+selected+'-etf-ranks'+(selected==='kr'?'&part=rank':''),{cache:'no-store',signal:controller.signal});
+      const response=await fetch('/market/us-industries?view='+selected+'-industry-etf-ranks',{cache:'no-store',signal:controller.signal});
       if(!response.ok)throw Error('rank unavailable');
       const data=await response.json();
       if(!controller.signal.aborted&&id===serial&&card?.isConnected){
-        if(!adopt(data,selected)||data.stale)retryKr();
+        if(data.source!==NEW_SOURCE||!adopt(data,selected)||data.stale)retryKr();
       }
     }catch(_){if(!controller.signal.aborted&&id===serial)retryKr();/* keep last valid snapshot */}finally{clearTimeout(timeout);if(pending===controller)pending=null;}
   }

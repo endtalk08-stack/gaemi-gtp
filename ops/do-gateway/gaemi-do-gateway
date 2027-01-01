@@ -456,12 +456,17 @@ PY
                     "$1" == "gaemigtp-us-reuters-own-news.timer" ||
                     "$1" == "gaemigtp-us-option-flow-news.timer" ||
                     "$1" == "gaemigtp-us-ta-premarket-news.timer" ||
-                    "$1" == "gaemigtp-kiwoom-us-daily.timer" ) ]] || fail "invalid_kiwoom_us_market_unit"
+                    "$1" == "gaemigtp-kiwoom-us-daily.timer" ||
+                    "$1" == "gaemigtp-unified-industry-ranks.timer" ) ]] || fail "invalid_kiwoom_us_market_unit"
     [[ -f /etc/systemd/system/"$1" ]] || fail "market_unit_not_installed"
     if [[ "$1" == "gaemigtp-kr-market-close-ai.timer" ]]; then
       [[ -f "$app/backend/kr_market_close_ai.py" ]] || fail "kr_market_close_code_missing"
       [[ -f /etc/systemd/system/gaemigtp-kr-market-close-ai.service ]] || fail "kr_market_close_service_missing"
       systemd-analyze verify "/etc/systemd/system/$1" /etc/systemd/system/gaemigtp-kr-market-close-ai.service
+    fi
+    if [[ "$1" == "gaemigtp-unified-industry-ranks.timer" ]]; then
+      [[ -f "$app/backend/providers/unified_industry_etf_ranks.py" && -f "$app/backend/data/industry_etf_rank_registry.json" ]] || fail "industry_rank_files_missing"
+      systemd-analyze verify /etc/systemd/system/gaemigtp-unified-industry-ranks.timer /etc/systemd/system/gaemigtp-unified-industry-ranks.service
     fi
     systemctl enable --now "$1"
     systemctl is-enabled --quiet "$1" || fail "timer_not_enabled"

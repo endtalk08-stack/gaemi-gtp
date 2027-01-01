@@ -38,9 +38,21 @@ function ownLabels(stock,market,profiles) {
   const profile=row?{sector:row.s[1],themes:row.t.map(t=>t[1])}:profiles.get(symbol);
   return {...(profile?.sector?{sector:profile.sector}:{}),...(profile?.themes?.length?{themes:profile.themes}:{})};
 }
+const NEW_SOURCE='kis:industry-etf-registered-v1';
+async function industryRank(context,market){
+  const unavailable=()=>Response.json({ok:false,error:'industry_rank_unavailable',items:[]},{status:503,headers:{'Cache-Control':'no-store'}});
+  try{
+    const object=await context.env.DATA_R2?.get('private/broadcast-industry-ranks/'+market+'.json');
+    if(!object)return unavailable();
+    const data=await object.json(),count=market==='us'?36:33;
+    if(data?.ok!==true||data.market!==market||data.source!==NEW_SOURCE||data.sector_count!==count||data.valid_count!==count||!Number.isFinite(Date.parse(data.fetched_at))||!Number.isFinite(data.valid_until_ms)||!Array.isArray(data.items)||!Array.isArray(data.weak_items))return unavailable();
+    return Response.json({...data,stale:data.stale===true||Date.now()>=data.valid_until_ms},{headers:{'Cache-Control':'no-store'}});
+  }catch{return unavailable();}
+}
 export async function onRequestGet(context) {
-  const response=await forwardNewsQuotes(context);
   const url=new URL(context.request.url),view=url.searchParams.get('view'),part=url.searchParams.get('part');
+  if(view==='us-industry-etf-ranks'||view==='kr-industry-etf-ranks')return industryRank(context,view.slice(0,2));
+  const response=await forwardNewsQuotes(context);
   const market=view==='us-etf-ranks'?'us':view==='kr-etf-ranks'&&(!part||part==='rank'||part==='combined')?'kr':null;
   if(!market||!response.ok)return response;
   try {
