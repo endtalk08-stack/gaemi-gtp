@@ -3734,7 +3734,11 @@ test('full article opt-in timeline displays individual words and preserves exist
  const voice='애플이 삼성전자의 모바일 D램 칩 구매 가격을 약 삼십 퍼센트 인상하는 데 합의했다고 전해졌다. 반도체 수요가 늘어났다.';
  const found=api.collect(voice,[{symbol:'AAPL',name:'애플',explicit:true},{symbol:'005930',name:'삼성전자'}],[{kind:'theme',label:'DRAM',aliases:['모바일 D램']}]);
  const phrases=api.fullSpeechMentions(voice,found);
- assert.deepEqual(Array.from(phrases,x=>x.name),voice.replace(/[.]/g,'').split(' '),'each word is separate, in order');
+ assert.deepEqual(Array.from(phrases,x=>x.name),['애플','삼성전자','모바일','D램','칩','구매','가격','약','삼십','퍼센트','인상하는','데','합의했다고','전해졌다','반도체','수요','늘어났다'],'one word at a time; remove supported particles only');
+ assert.equal(Array.from(phrases,p=>voice.slice(p.offset,p.offset+p.length)).join(' '),voice,'original spoken timing unchanged');
+ const ambiguous='주가 유가 평가 국가 매출은 가격을 인상은 삼성전자의 기업가는 인상하는 늘어나는 미래 거래소';
+ const detected=api.collect(ambiguous,[{symbol:'005930',name:'삼성전자'}]);
+ assert.deepEqual(Array.from(api.fullSpeechMentions(ambiguous,detected),x=>x.name),['주가','유가','평가','국가','매출','가격','인상','삼성전자','기업가','인상하는','늘어나는','미래','거래소']);
  assert.deepEqual(Array.from(phrases,x=>x.name).slice(7,10),['약','삼십','퍼센트']);
  const full=api.cues(voice,phrases,17,null,.06,true);
  assert.equal(full.length,phrases.length);assert.equal(full[0].start,0);assert.equal(full.at(-1).end,17);
