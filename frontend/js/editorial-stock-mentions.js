@@ -45,22 +45,48 @@ function collect(text, entries, terms=[]){
    matches.push({symbol:v.symbol,name:v.name,offset,length:m[2].length});
   }
  }
- // Market/sector/theme terms come only from the existing registry or verified
- // article labels. Display the actual spoken label/alias, not a guess.
- const termAliases=new Map();
+ // Registered compounds are spoken as separate concepts, not one giant pop.
+ // The market/indicator names remain whole (e.g. 원·달러 환율, 시카고 PMI).
+ const termAliases=new Map(),compounds=new Map();
+ const allowedKinds=['market','sector','theme','indicator','keyword'];
+ const compact=label=>label.replace(/[·ㆍ\s]/g,'').toLowerCase();
+ const onlyWithinCompound=new Set(['기업','서비스','완화','정책','관리','기술']);
+ const addAlias=(alias,kind)=>{
+  alias=String(alias||'').trim();if(!alias)return;
+  const key=alias.toLowerCase();if(!termAliases.has(key))termAliases.set(key,{alias,kind});
+ };
  for(const entry of terms||[]){
-  if(!['market','sector','theme'].includes(entry?.kind))continue;
+  if(!['sector','theme'].includes(entry?.kind))continue;
+  const label=String(entry.label||'').trim(),parts=label.split(/[·ㆍ]/).map(x=>x.trim()).filter(Boolean);
+  if(parts.length<2)continue;
+  const key=compact(label);if(!compounds.has(key))compounds.set(key,{parts,kind:entry.kind});
+  for(const part of parts)if(!onlyWithinCompound.has(part))addAlias(part,entry.kind);
+ }
+ for(const entry of terms||[]){
+  if(!allowedKinds.includes(entry?.kind))continue;
   for(const raw of [entry.label,...(entry.aliases||[])]){
    const label=String(raw||'').trim();if(!label)continue;
-   for(const alias of [label,label.replace(/[·ㆍ]/g,' ')]){
-    const key=alias.toLowerCase();if(!termAliases.has(key))termAliases.set(key,{alias,kind:entry.kind});
+   if(['sector','theme'].includes(entry.kind)&&compounds.has(compact(label)))continue;
+   for(const alias of [label,label.replace(/[·ㆍ]/g,' ')])addAlias(alias,entry.kind);
+  }
+ }
+ const head='(^|[^가-힣A-Za-z0-9])';
+ const koreanTail='(?=$|[^가-힣A-Za-z0-9]|'+particle+'(?=$|[^가-힣A-Za-z0-9]))';
+ // A compound may be written with a dot, space, or no separator. Capture the
+ // individual word offsets even in the joined spelling (e.g. 우주항공).
+ for(const {parts,kind} of compounds.values()){
+  const pattern=new RegExp(head+'('+parts.map(p=>'('+escaped(p)+')').join('[·ㆍ\\s]*')+')'+koreanTail,'gi');
+  for(const m of spoken.matchAll(pattern)){
+   let from=0;const base=m.index+m[1].length;
+   for(let i=0;i<parts.length;i++){
+    const word=m[i+3],index=m[2].indexOf(word,from);
+    matches.push({symbol:kind+':'+parts[i],name:word,offset:base+index,length:word.length});from=index+word.length;
    }
   }
  }
  for(const {alias,kind} of termAliases.values()){
   const ascii=/^[A-Za-z0-9.\-&]+$/.test(alias);
-  const head='(^|[^가-힣A-Za-z0-9])';
-  const tail=ascii?'(?=$|[^A-Za-z0-9])':'(?=$|[^가-힣A-Za-z0-9]|'+particle+'(?=$|[^가-힣A-Za-z0-9]))';
+  const tail=ascii?'(?=$|[^A-Za-z0-9])':koreanTail;
   const pattern=new RegExp(head+'('+escaped(alias)+')'+tail,'gi');
   for(const m of spoken.matchAll(pattern)){
    const offset=m.index+m[1].length;
