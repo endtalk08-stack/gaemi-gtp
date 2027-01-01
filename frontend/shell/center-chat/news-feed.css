@@ -504,17 +504,17 @@
 }
 .gaemi-news-page #mainHeroView .gaemi-home-slogan__row {
   display:flex; align-items:baseline; justify-content:space-between;
-  gap:0; width:100%; white-space:nowrap; font-size:clamp(11px,4.75cqw,32px);
+  gap:0; width:100%; white-space:nowrap; font-size:clamp(11px,5.8cqw,40px);
   font-weight:500; line-height:1.18; letter-spacing:-.055em;
 }
 .gaemi-news-page #mainHeroView .gaemi-home-slogan__row > * { flex:none; }
 .gaemi-news-page #mainHeroView .gaemi-home-slogan__row--brand strong {
   font-size:.88em; font-weight:800; letter-spacing:-.035em; color:var(--gtp-text);
 }
-.gaemi-news-page #mainHeroView .fm-home-typography.is-active {top:clamp(65px,12vh,112px)}
+.gaemi-news-page #mainHeroView .fm-home-typography.is-active {top:clamp(80px,15vh,132px)}
 @media(max-width:640px) {
   .gaemi-news-page #mainHeroView .gaemi-home-slogan {top:12px;gap:4px}
-  .gaemi-news-page #mainHeroView .fm-home-typography.is-active {top:62px}
+  .gaemi-news-page #mainHeroView .fm-home-typography.is-active {top:76px}
 }
 @media(max-height:540px) {
   .gaemi-news-page #mainHeroView .gaemi-home-slogan {top:6px;gap:3px}
@@ -525,5 +525,9 @@
 /* The longer two alternative lines keep their own width without shrinking
    the original first line or the layout beneath it. Preview choices only. */
 .gaemi-news-page #mainHeroView .gaemi-home-slogan:not([data-slogan-variant="original"]) .gaemi-home-slogan__row--brand {
-  font-size:clamp(9px,3.45cqw,25px);
+  font-size:clamp(9px,4.14cqw,29px);
+}
+@media(max-height:540px) {
+  .gaemi-news-page #mainHeroView .gaemi-home-slogan:not([data-slogan-variant="original"]) .gaemi-home-slogan__row--brand {font-size:clamp(9px,3.8cqw,22px)}
+  .gaemi-news-page #mainHeroView .fm-home-typography.is-active {top:72px}
 }
