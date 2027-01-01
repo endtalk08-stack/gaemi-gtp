@@ -70,7 +70,7 @@ test('GOOG and GOOGL selections both find the same Alphabet company news', async
     w.eval(read('js/ticker-marks.js'));
     w.eval(read('js/news-app.js'));
     w.GaemiGTPApp.requestStock('알파벳', { name: '알파벳', symbol, market: 'us' });
-    await new Promise(resolve => setTimeout(resolve, 430));
+    await new Promise(resolve => setTimeout(resolve, 2100));
     const articles = [...w.document.querySelectorAll('[data-chat-news-article]')];
     assert.equal(articles.length, 1, symbol);
     assert.match(articles[0].textContent, /알파벳의 AI 광고 사업 소식/, symbol);
@@ -378,7 +378,7 @@ test('main and bottom search reuse the same news data, with ordered animated art
   assert.equal(hero.value,'');
   assert.equal(area.querySelector('.gtp-chat-user').textContent,'서비스나우');
   assert.match(area.textContent,/조회 중입니다/);
-  assert.equal(advance(),350);
+  assert.equal(advance(),2000);
   const articles=()=>[...area.querySelectorAll('[data-chat-news-article]')];
   assert.deepEqual(articles().map(a=>a.dataset.chatNewsArticle),['now2','now1']);
   assert.equal(articles()[1].hidden,true);
@@ -628,11 +628,11 @@ test('FM NEWS approved article layout uses existing metadata, actions, search an
   assert.equal(m.querySelector('.fm-news-title').textContent,w.GaemiGTPNewsWidget.captionOf(gold));
   assert.equal(m.querySelector('.fm-news-issue-tags').textContent,w.GaemiGTPNewsWidget.captionOf(gold));
   m.querySelector('.fm-news-target-name').click();
-  await new Promise(resolve=>setTimeout(resolve,450));
+  await new Promise(resolve=>setTimeout(resolve,2100));
   assert.deepEqual([...area.querySelectorAll('[data-chat-news-article]')].map(x=>x.dataset.chatNewsArticle),['gold-1']);
   w.GaemiGTPApp.showAllNews();
   area.querySelector('[data-chat-news-article="meta-1"] .fm-news-target-name').click();
-  await new Promise(resolve=>setTimeout(resolve,450));
+  await new Promise(resolve=>setTimeout(resolve,2100));
   assert.deepEqual([...area.querySelectorAll('[data-chat-news-article]')].map(x=>x.dataset.chatNewsArticle),['meta-1']);
   const css=read('shell/center-chat/news-feed.css');
   assert.match(css,/\.fm-news-article-feed \{ width:100%; max-width:680px/);
@@ -763,7 +763,7 @@ test('analyst headline and issue chip reuse the different stored keyword when id
   assert.equal(card.querySelector('.fm-news-tags').textContent,'반도체파운드리인텔 목표가 하향');
   assert.equal(w.GaemiGTPNewsWidget.captionOf(article),'인텔 평균 목표주가 84.69달러 하향');
   card.querySelector('.fm-news-issue-tags button').click();
-  await new Promise(resolve=>setTimeout(resolve,450));
+  await new Promise(resolve=>setTimeout(resolve,2100));
   assert.ok(d.querySelector('[data-chat-news-article="intel-analyst"]'));
 });
 
@@ -785,7 +785,7 @@ test('sector and theme chips filter actual taxonomy, even when a tag is a listed
   w.eval(read('widgets/news/news-data.js'));w.GaemiGTPNewsData.registerReader(()=>rows);
   w.eval(read('js/ticker-marks.js'));w.eval(read('js/first-reply-actions.js'));w.eval(read('js/news-app.js'));
   const resultIds=()=>[...d.querySelectorAll('[data-chat-news-article]')].map(x=>x.dataset.chatNewsArticle);
-  const settle=()=>new Promise(resolve=>setTimeout(resolve,430));
+  const settle=()=>new Promise(resolve=>setTimeout(resolve,2100));
   w.GaemiGTPApp.showAllNews();
   d.querySelector('[data-chat-news-article="memory"] .fm-news-sector-tags button').click();
   await settle();assert.deepEqual(resultIds(),['memory','gpu']);
@@ -816,7 +816,7 @@ test('literal sector and theme queries use the existing main-category filter, no
   w.eval(read('widgets/news/news-data.js'));w.GaemiGTPNewsData.registerReader(()=>rows);
   w.eval(read('js/ticker-marks.js'));w.eval(read('js/first-reply-actions.js'));w.eval(read('js/news-app.js'));
   const ids=()=>[...d.querySelectorAll('[data-chat-news-article]')].map(x=>x.dataset.chatNewsArticle);
-  const settle=()=>new Promise(resolve=>setTimeout(resolve,430));
+  const settle=()=>new Promise(resolve=>setTimeout(resolve,2100));
   for(const term of ['섹터','섹터 분류','업종']){
     w.GaemiGTPApp.requestStock(term);await settle();assert.deepEqual(ids(),['sector'],term);
     assert.equal(d.querySelector('[data-chat-news-article="sector"] .fm-news-category-major').textContent,'섹터');
