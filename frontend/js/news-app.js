@@ -677,7 +677,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       const line = document.createElement('div');
       line.className = all ? 'gtp-chat-copy font-semibold animate-pulse' : 'analysis-loading-message is-visible is-shimmer';
       line.setAttribute('aria-live','polite');
-      line.textContent = all ? '조회 중입니다' : 'Thinking ...';
+      line.textContent = all ? '조회 중입니다' : '생각중 ...';
       if (!all) {
         const mascot = document.createElement('span');
         mascot.className = 'fm-gaemi-float-body fm-news-thinking-mascot';
