@@ -633,7 +633,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         loadingTimer = setTimeout(() => {
           waitingForSearch = false;
           if (session?.id === id && loading.isConnected) update(source.getItems());
-        }, initial.length ? 350 : 4000);
+        }, initial.length ? 2000 : 4000);
       } else {
         if (initial.length) update(initial);
         else loadingTimer = setTimeout(() => {
