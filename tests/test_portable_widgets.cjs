@@ -3783,6 +3783,8 @@ test('full Shorts mode preserves observed company spans, middle-dot nouns and mi
  const company='GE 버노바의 GE버노바가 앤스로픽은 Anthropic의 앤트로픽에게도 삼성전자와 삼성전자주가를 애플이 애플이 대만과';
  assert.deepEqual(sample(company),['GE 버노바','GE버노바','앤스로픽','Anthropic','앤트로픽','삼성전자','삼성전자','주가','애플','애플','대만']);
  assert.deepEqual(sample('약 30% 증가했다 전해졌다 밝혔다 가운데 모호하게'),['약','삼십','퍼센트','증가']);
+ assert.deepEqual(sample('시간당 15.629달러 비용으로'),['시간당','십오','점','육','이','구','달러','비용']);
+ assert.deepEqual(sample('대만과 미국의 관계, 양안 평화 희망을 밝혔다'),['대만','미국','관계','양안','평화','희망']);
  const generic=sample('아무렇게나 모르는 단어인데 되는 가운데 말했습니다 전해졌다');
  assert.deepEqual(generic,[]);
 });
