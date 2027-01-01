@@ -185,8 +185,8 @@
         const headline=document.createElement('span');headline.className='kr-popular__headline';
         const left=document.createElement('span');left.className='kr-popular__left-group';
         const nameGroup=document.createElement('span');nameGroup.className='kr-popular__name-group';
-        const ticker=label('kr-popular__ticker','');const name=label('market-stock-name','');nameGroup.append(ticker,name);left.append(nameGroup);
-        const category=label('kr-popular__news-category','');left.append(category);
+        const ticker=label('kr-popular__ticker','');const name=label('market-stock-name','');nameGroup.append(ticker,name);
+        const category=label('kr-popular__news-category','');left.append(category,nameGroup);
         const taxonomy=document.createElement('span');taxonomy.className='kr-popular__taxonomy';
         const taxonomySector=label('kr-popular__taxonomy-sector',''),taxonomyThemes=label('kr-popular__taxonomy-themes','');taxonomy.append(taxonomySector,taxonomyThemes);
         const issue=label('market-stock-issue kr-popular__issue','');

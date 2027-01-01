@@ -254,3 +254,9 @@
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero .kr-popular__article-age {
   grid-row:2;grid-column:2;justify-self:end;
 }
+
+/* Latest article titles are not checklist items. Keep the domestic popularity
+   widget's separate treatment and remove only the news-card check mark. */
+.gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__issue:not([hidden])::before {
+  content:none;display:none;margin:0;
+}
