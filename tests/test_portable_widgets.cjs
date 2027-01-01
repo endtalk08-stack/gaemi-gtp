@@ -3282,7 +3282,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  full.checked=true;full.dispatchEvent(new w.Event('change'));
  playButton.click();assert.equal(lastFull,true);assert.equal(lastStock,false);assert.equal(full.disabled,true);
  report('speaking');let phraseAt=painted.length,positionAt=translations.length;report('mouth','open',{symbol:'word:0',name:'삼십',age:.12,remaining:1});
- assert.ok(painted.slice(phraseAt).includes('삼십'));assert.ok(painted.slice(phraseAt).includes('공급망 진입 기대감'),'full word mode preserves the fixed lower caption');assert.ok(translations.slice(positionAt).some(([x,y])=>x===540&&Math.abs(y-1920*.615)<8),'word uses the existing stock pop position');
+ assert.ok(painted.slice(phraseAt).includes('삼십'));assert.equal(sample('삼십').fill,'#9a9a9a','only full-word pop uses hoodie gray');assert.ok(painted.slice(phraseAt).includes('공급망 진입 기대감'),'full word mode preserves the fixed lower caption');assert.ok(translations.slice(positionAt).some(([x,y])=>x===540&&Math.abs(y-1920*.615)<8),'word uses the existing stock pop position');
  report('mouth','open',{symbol:'word:1',name:'퍼센트',age:.12,remaining:1});assert.ok(painted.includes('퍼센트'));
  report('finished');assert.equal(full.disabled,false);assert.ok(painted.includes('공급망 진입 기대감'));
  full.checked=false;full.dispatchEvent(new w.Event('change'));
