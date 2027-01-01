@@ -1,3 +1,4 @@
+import { canonicalIndustry, canonicalStock } from '../../_lib/industry-registry.js';
 import { authorizeEditor } from '../../_lib/editorial-auth.js';
 import { krPopularCompanyMetadata } from '../../_lib/kr-popular-company-profiles.js';
 import { readKrCompanyRegistry } from '../../_lib/kr-company-registry.js';
@@ -51,11 +52,16 @@ export async function serveKoreanPopularity({ request, env }, authorize = author
   }
   if (!latest) return reply({ok:false},503);
   // Reuse existing company classifications for the owner-authorized rank response. No new feed.
+  const unified = await canonicalIndustry(env);
   const registry = await readKrCompanyRegistry(env);
   for (const item of latest.data.items) {
     const name = item.name.trim();
     const saved = krPopularCompanyMetadata(name);
     const profile = saved.related_sectors?.length ? saved : registry.get(name);
+    if (unified!==undefined) {
+      Object.assign(item,canonicalStock(item,'KR',profile?.tickers?.[0],unified));
+      continue;
+    }
     const sector = profile?.related_sectors?.[0];
     if (sector) item.sector = sector;
     const themes = profile?.related_themes;

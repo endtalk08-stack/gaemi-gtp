@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {indexIndustryRegistry} from '../functions/_lib/industry-registry.js';
+import {indexIndustryRegistry,canonicalArticle,canonicalStock} from '../functions/_lib/industry-registry.js';
 import {serveIndustry} from '../functions/admin/industry.js';
 const p=process.argv[2];if(!p)throw Error('usage: node --experimental-default-type=module tests/test_industry_registry.mjs registry.json');
 const registry=JSON.parse(fs.readFileSync(p,'utf8'));
@@ -33,3 +33,17 @@ request=new Request('https://gaemigtp-main.pages.dev/admin/industry?market=KR&in
 res=await serveIndustry({request,env:{}},async()=>true,async()=>r);body=await res.json();
 assert.ok(body.items.some(x=>x.ticker==='005930'));assert.ok(body.items.every(x=>x.industry_id===samsung.industry_id&&x.market==='KR'));
 console.log('PASS: actual verified registry, 130 industries, exact ticker matching, authorization, groups, constituents, no guessed missing prices');
+
+const oldArticle={tickers:['NVDA'],title:'preserve title',body:'preserve body',keyword:'preserve keyword',url:'https://example.com',related_sectors:['wrong sector'],related_themes:['wrong theme']};
+const newArticle=canonicalArticle(oldArticle,r);
+assert.equal(newArticle.related_sector_ids[0],nvda.industry_id);
+assert.deepEqual(newArticle.related_themes,[]);
+assert.equal(newArticle.body,oldArticle.body);
+assert.equal(newArticle.title,oldArticle.title);
+assert.equal(newArticle.keyword,oldArticle.keyword);
+assert.equal(newArticle.url,oldArticle.url);
+assert.equal(canonicalArticle(oldArticle,null).related_sectors,undefined);
+assert.equal(canonicalStock({sector:'old',price:10},'US','NO_MATCH',r).sector,undefined);
+assert.equal(canonicalStock({sector:'old',price:10},'US','NVDA',r).price,10);
+assert.equal(canonicalStock({sector:'old'},'KR','005930',r).industry_id,nvda.industry_id);
+console.log('PASS: article contents preserved; missing ticker/taxonomy cannot resurrect legacy labels');

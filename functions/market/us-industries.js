@@ -1,3 +1,4 @@
+import { canonicalIndustry, canonicalStock } from '../_lib/industry-registry.js';
 import { forwardNewsQuotes } from '../_lib/news-quotes.js';
 import { STOCK_TAXONOMY } from '../_lib/stock-taxonomy.js';
 import { readKrCompanyRegistry } from '../_lib/kr-company-registry.js';
@@ -47,13 +48,15 @@ export async function onRequestGet(context) {
     const data=await response.clone().json();
     if(data?.ok!==true||data.market!==market||!Array.isArray(data.items))return response;
     const targets=[...data.items.slice(0,3).filter(row=>row?.change_pct>0),...(Array.isArray(data.weak_items)?data.weak_items.slice(0,3).filter(row=>row?.change_pct<0):[])].filter(row=>Array.isArray(row.stocks));
-    const needsRegistry=targets.some(row=>row.stocks.some(stock=>{
+    const unified=await canonicalIndustry(context.env);
+    const needsRegistry=unified===undefined && targets.some(row=>row.stocks.some(stock=>{
       const symbol=symbolOf(stock);
       return symbol&&!Object.hasOwn(STOCK_TAXONOMY,symbol);
     }));
     const profiles=needsRegistry?await registered(context.env,market):new Map();
     let changed=false;
     for(const row of targets)row.stocks=row.stocks.map(stock=>{
+      if(unified!==undefined){changed=true;return canonicalStock(stock,market.toUpperCase(),symbolOf(stock),unified);}
       const labels=ownLabels(stock,market,profiles);
       if(!labels.sector&&!labels.themes?.length)return stock;
       changed=true;return {...stock,...(labels.sector?{own_sector:labels.sector}:{}),...(labels.themes?.length?{own_themes:labels.themes}:{})};

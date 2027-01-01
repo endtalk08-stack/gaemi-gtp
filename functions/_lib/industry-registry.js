@@ -60,3 +60,33 @@ export async function readIndustryRegistry(env) {
   const value=indexIndustryRegistry(await object.json());
   cache.set(env.DATA_R2,{until:now+60000,value});return value;
 }
+
+// Explicit cutover switch. In new mode failed registry reads never fall back to
+// legacy classifications. Article text, prices, source links and keywords stay intact.
+export async function canonicalIndustry(env) {
+  if(env?.INDUSTRY_REGISTRY_ENABLED!=='true')return undefined;
+  try{return await readIndustryRegistry(env);}catch{return null;}
+}
+export function canonicalArticle(row,registry) {
+  if(registry===undefined)return row;
+  const {related_sectors,related_sector_ids,related_themes,related_theme_ids,taxonomy_version,...rest}=row;
+  const tickers=Array.isArray(row.tickers)?row.tickers:[];
+  // Korean and US identities are resolved separately by exchange-format; never infer a
+  // company from words in article content. Non-stock market tickers remain unassigned.
+  if(!registry)return rest;
+  const matches=tickers.flatMap(t=>{
+    if(typeof t!=='string')return [];
+    const market=/^[0-9][A-Z0-9]{5}$/.test(t)?'KR':'US';
+    const metadata=registry.lookup(market,t);
+    return metadata?[metadata]:[];
+  });
+  const unique=[...new Map(matches.map(r=>[r.industry_id,r])).values()];
+  return {...rest,related_sectors:unique.map(r=>r.industry),related_sector_ids:unique.map(r=>r.industry_id),
+    related_themes:[],related_theme_ids:[],taxonomy_version:registry.snapshot.snapshot_id};
+}
+export function canonicalStock(row,market,ticker,registry) {
+  if(registry===undefined)return row;
+  const {sector,themes,own_sector,own_themes,...rest}=row;
+  const metadata=registry?.lookup(market,ticker);
+  return metadata?{...rest,sector:metadata.industry,industry_id:metadata.industry_id,own_sector:metadata.industry}:rest;
+}

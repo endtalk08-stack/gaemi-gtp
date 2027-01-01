@@ -1,3 +1,4 @@
+import { canonicalIndustry, canonicalArticle } from '../../_lib/industry-registry.js';
 import { readUsThemeClose } from '../../_lib/us-theme-close.js';
 import { readUsSectorWhyUp } from '../../_lib/us-sector-why-up.js';
 import { readKrSectorWhyUp } from '../../_lib/kr-sector-why-up.js';
@@ -459,7 +460,8 @@ export async function macroFeed({ env }, original = false, withKrPopular = false
   const sectorWhyUp = await readUsSectorWhyUp(env);
   const krSectorWhyUp = await readKrSectorWhyUp(env);
   const rows = [...existing, ...extra, ...(withKrPopular ? krPopularPublished() : []), ...intraday, ...surges, ...usSurges, ...usClose, ...krIpos, ...themeClose, ...sectorWhyUp, ...krSectorWhyUp].sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
-  const items = (original ? rows : applyMacroEditorial(rows, await readPublicDesk(env))).slice(0, 500);
+  const registry = await canonicalIndustry(env);
+  const items = (original ? rows : applyMacroEditorial(rows, await readPublicDesk(env))).slice(0, 500).map(row => canonicalArticle(row,registry));
   return Response.json({ ok: true, generated_at: macro.generated_at, items }, { headers: CACHE });
 }
 export async function onRequestGet(context) {
