@@ -78,4 +78,57 @@ class TwoHourPopularityTest(unittest.TestCase):
         self.assertEqual(requests,["10","12","14","close"])
         self.assertEqual(saved["analysis_slot"],"close")
 
+    def test_close_auth_rejected_8005_retries_once_with_fresh_token(self):
+        for succeeds in (True,False):
+            ticks=[moment(16,2,31),moment(16,3,31),moment(16,4,31),moment(16,5,31),moment(16,11,31)]
+            idx=0
+            saved={"ok":True,"market":"us","window":"1m","session_date":"2026-12-31","analysis_slot":"14"}
+            requests=[]
+            real_datetime=dt.datetime
+            class Clock(real_datetime):
+                @classmethod
+                def now(cls,tz=None):
+                    return ticks[idx].astimezone(tz) if tz else ticks[idx].replace(tzinfo=None)
+            class Finished(Exception):pass
+            def sleep(_):
+                nonlocal idx
+                idx+=1
+                if idx==len(ticks):raise Finished()
+            def fetch(token):
+                requests.append(token)
+                if len(requests)==1 or not succeeds:raise RuntimeError("us_popular_rejected_8005")
+                return sample(ticks[idx])
+            def upload(data):
+                saved.clear();saved.update(data)
+            with patch.object(rank.dt,"datetime",Clock), patch.object(rank.time,"sleep",sleep), patch.object(quotes,"issue_access_token",side_effect=["expired","renewed"]), patch.object(shared,"read_r2_json",side_effect=lambda _:dict(saved)), patch.object(rank,"fetch_rank",side_effect=fetch), patch.object(rank,"upload_snapshot",side_effect=upload):
+                with self.assertRaises(Finished):rank.main()
+            self.assertEqual(requests,["expired","renewed"])
+            self.assertEqual(saved["analysis_slot"],"close" if succeeds else "14")
+            if succeeds:self.assertEqual(saved["rank_as_of"],ticks[1].isoformat())
+
+    def test_feature_observed_rate_not_old_article_quote(self):
+        row={"ticker":"ANT","name":"앤트로픽","change_pct":-7.0,"observed_price":142.60}
+        self.assertEqual(close.observed_move_text("앤트로픽, 국제유가 급등과 지정학적 긴장으로 인한 시장 전반 하락에 5.9% 급락",row,title=True),
+                         "앤트로픽, 국제유가 급등과 지정학적 긴장으로 인한 시장 전반 하락에 7% 급락")
+        self.assertEqual(close.observed_move_text("특히 인공지능 기업인 앤트로픽은 5.91% 급락해 144.30달러에 거래되었다.",row),
+                         "특히 인공지능 기업인 앤트로픽은 7% 급락해 142.6달러에 거래되었다.")
+        self.assertEqual(close.observed_move_text("보도 당시 앤트로픽은 5.91% 급락했다.",row),"보도 당시 앤트로픽은 5.91% 급락했다.")
+        self.assertEqual(close.observed_move_text("마이크론과 엔비디아는 각각 2.23%, 1.31% 하락했다.",row),"마이크론과 엔비디아는 각각 2.23%, 1.31% 하락했다.")
+        self.assertEqual(close.observed_move_text("앤트로픽은 매출 5% 상승을 발표했다.",row),"앤트로픽은 매출 5% 상승을 발표했다.")
+        self.assertEqual(close.observed_move_text("앤트로픽은 7% 하락했다.",row),"앤트로픽은 7% 하락했다.")
+        self.assertIsNone(close.observed_move_text("앤트로픽은 5.91% 상승했다.",row))
+        self.assertEqual(close.observed_move_text("앤트로픽, 다른 종목 2% 하락에 약세",row,title=True),"앤트로픽, 다른 종목 2% 하락에 약세")
+
+    def test_projection_corrects_snapshot_and_inverse_mechanism(self):
+        at=moment(12,5,31)
+        row={"ticker":"ANT","name":"앤트로픽","change_pct":-7,"observed_price":142.6,"called_at":at.isoformat(),
+             "status":"raw_response","selected_sources":[{"title":"관련 기사","url":"https://example.com/a"}],
+             "reply":{"title":"앤트로픽, 5.9% 하락","headline_keyword":"AI 업종 약세로 하락","lines":["앤트로픽은 5.91% 급락해 144.30달러에 거래되었다.","원유 가격은 6% 올랐다."]}}
+        item=close.project(row,"2026-12-31",at)
+        self.assertEqual(item["title"],"앤트로픽, 7% 하락")
+        self.assertEqual(item["lines"],["앤트로픽은 7% 급락해 142.6달러에 거래되었다.","원유 가격은 6% 올랐다."])
+        row.update(ticker="SOXS",name="SOXS",change_pct=5.75,etf={"leverage":-3,"constituents":[]})
+        row["reply"]={"title":"SOXS 상승","headline_keyword":"반도체 약세 인버스 상승","lines":["반도체 섹터의 약세가 SOXS의 5.75% 상승으로 연결되었으며, 이는 투자자들이 하락 기대에 따라 인버스 레버리지 상품을 매수한 결과이다."]}
+        self.assertEqual(close.project(row,"2026-12-31",at)["lines"],["반도체 섹터의 약세가 SOXS의 5.75% 상승으로 연결되었으며."])
+
 if __name__=="__main__":unittest.main()
