@@ -59,7 +59,7 @@
       if(row?.source!=='개미지티피')continue;
       const main=String(row.main_category||row.category||'').trim();
       const movement=String(row.sub_category||row.subcategory||row.category||'').replace(/[?？\s]/g,'');
-      if(main!=='업종'||!(context.direction==='down'?['왜떨어졌어','왜하락했을까','왜떨어졌을까']:['왜올랐어','왜올랐을까']).includes(movement))continue;
+      if(main!=='업종'||!(context.direction==='down'?['왜하락했어','왜떨어졌어','왜하락했을까','왜떨어졌을까']:['왜올랐어','왜올랐을까']).includes(movement))continue;
       const at=Date.parse(row.published_at)||Number(row.sort_timestamp);
       if(!Number.isFinite(at)||at>now||now-at>=86400000)continue;
       const savedCode=stockTicker(row.sector_code||row.industry_code||row.ai?.sector_code||row.ai?.asset);
