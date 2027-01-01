@@ -65,6 +65,42 @@ class USSector(unittest.TestCase):
         negative=snapshot(rates=(-1,-2,-3))
         m.get_scheduled_rank(NOW,read=lambda _:negative,refresh=lambda:self.fail("valid cache must not refresh"))
         self.assertEqual(len(m.select_rank(negative,NOW)),3)
+    def test_close_retry_after_initial_incomplete_settlement_without_browser(self):
+        start=NOW.replace(hour=16,minute=15)
+        current=start
+        cache={}
+        attempts=[]
+        def read(at):
+            return cache
+        def refresh():
+            nonlocal cache
+            attempts.append(current)
+            if len(attempts)==1:
+                raise RuntimeError("rank_http_503")
+            # Simulate a shared rank builder started by the retry request.
+            cache=snapshot(current,mode="close")
+            return cache
+        def sleep(seconds):
+            nonlocal current
+            current+=dt.timedelta(seconds=seconds)
+        at,data=m.get_scheduled_rank(start,read=read,refresh=refresh,clock=lambda:current,sleeper=sleep)
+        self.assertEqual(attempts,[start,start+dt.timedelta(seconds=120)])
+        self.assertTrue(m.verified_rank(data,at))
+
+    def test_close_missing_cache_stops_at_slot_boundary(self):
+        current=NOW.replace(hour=16,minute=34)
+        attempts=[]
+        def sleep(seconds):
+            nonlocal current
+            current+=dt.timedelta(seconds=seconds)
+        def refresh():
+            attempts.append(current)
+            return {"ok":False}
+        at,data=m.get_scheduled_rank(current,read=lambda _: {},refresh=refresh,clock=lambda:current,sleeper=sleep)
+        self.assertEqual(len(attempts),1)
+        self.assertIsNone(m.slot_at(at))
+        self.assertEqual(data,{})
+
     def test_gather_actual_bodies_current_session_distinct_us_evidence(self):
         sector=m.select_rank(snapshot(),NOW)[0]
         raw=[{"title":p["title"]+str(p["id"]),"url":p["url"],"published_at":NOW.isoformat()} for p in papers(sector)]

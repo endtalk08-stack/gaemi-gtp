@@ -117,17 +117,27 @@ def select_rank(data,now):
             for i,row in enumerate(verified_rank(data,now)) if (i<TOP and row["change_pct"]>0) or (i>=TOP and row["change_pct"]<0)]
 
 def get_scheduled_rank(now,*,read=get_rank,refresh=refresh_shared_rank,clock=lambda:dt.datetime.now(dt.timezone.utc),sleeper=time.sleep):
-    """Refresh once only if shared cache is missing/stale; poll cache thereafter."""
+    """Refresh only if the shared cache is missing/stale.
+
+    At close, KIS waits for the daily candle to settle. The shared builder
+    can fail before all regular-session closes are available and then backs
+    off for 120 seconds. Retry the shared endpoint within the close slot so
+    a closed browser cannot leave the disk cache permanently stale.
+    """
     slot=slot_at(now)
     data=read(now)
     if not slot or verified_rank(data,now):return now,data
-    try:
-        candidate=refresh()
-        now=clock()
-        if slot_at(now)==slot and verified_rank(candidate,now):return now,candidate
-    except (OSError,RuntimeError,ValueError,http.client.HTTPException):
-        pass
+    next_refresh=now
     while slot_at(now)==slot:
+        if next_refresh is not None and now>=next_refresh:
+            try:
+                candidate=refresh()
+                now=clock()
+                if slot_at(now)==slot and verified_rank(candidate,now):return now,candidate
+            except (OSError,RuntimeError,ValueError,http.client.HTTPException):
+                now=clock()
+            next_refresh=now+dt.timedelta(seconds=120) if slot=="close" else None
+        if slot_at(now)!=slot:break
         data=read(now)
         if verified_rank(data,now):return now,data
         sleeper(30)
