@@ -3695,3 +3695,11 @@ test('speech pop uses individual compound sector words and registered economic i
  const timed=api.cues(spoken,found,22);
  assert.equal(timed.length,found.length);assert.ok(timed.every(c=>c.end-c.start<=2.000001));
 });
+
+test('rate news includes standalone interest rates and specific rate terms without changing market or indicator names',()=>{
+ const sandbox={window:{}};const vm=require('node:vm');
+ for(const file of ['editorial-stock-mentions.js','editorial-mention-taxonomy.js','ticker-marks.js'])vm.runInNewContext(readFileSync('frontend/js/'+file,'utf8'),sandbox);
+ const api=sandbox.window.GaemiGTPEditorialStockMentions;
+ const terms=[...sandbox.window.GaemiGTPTickerMarks.mentionTerms(),...sandbox.window.GaemiGTPMentionIndicators,{kind:'keyword',label:'금리',aliases:['기준금리','국채금리','국채 금리','기준 금리']}];
+ assert.deepEqual(Array.from(api.collect('금리가 상승했다. 미국 국채금리와 기준금리, 금리 인하, 연준 기준금리 결정.',[],terms),m=>m.name),['금리','국채금리','기준금리','금리','연준 기준금리 결정']);
+});
