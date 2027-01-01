@@ -1453,7 +1453,8 @@
     return [...entries.values()];
   }
   function registeredMentionTerms(article) {
-    const terms=[...(window.GaemiGTPTickerMarks?.mentionTerms?.()||[]),...(window.GaemiGTPMentionTaxonomy||[])];
+    const terms=[...(window.GaemiGTPTickerMarks?.mentionTerms?.()||[]),...(window.GaemiGTPMentionTaxonomy||[]),...(window.GaemiGTPMentionIndicators||[]),
+      {kind:'theme',label:'DRAM',aliases:['D램','디램','모바일 D램','모바일D램','모바일 디램','모바일 DRAM']}];
     for(const [label,symbol] of Object.entries(MARKET_SYMBOLS))terms.push({kind:'market',label,aliases:[symbol]});
     // Article metadata already uses the registered classification vocabulary.
     for(const [kind,field] of [['sector','related_sectors'],['sector','industries'],['theme','related_themes']]){
