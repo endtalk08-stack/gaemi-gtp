@@ -15,19 +15,23 @@ from backend.us_news_shared import upload_json, read_r2_json
 REGISTRY=Path(__file__).resolve().parents[1]/'data'/'industry_etf_rank_registry.json'
 STATE=Path('/var/lib/gaemigtp-news/industry-etf-rank-state.json')
 SOURCE='kis:industry-etf-registered-v1'
+MEMBER_SELECTION='session-movers-v2'
 KEY='private/broadcast-industry-ranks/{market}.json'
 COUNTS={'us':36,'kr':33}
 TTL={'us':300,'kr':120}
 
 def load_registry(path=REGISTRY):
     data=json.loads(path.read_text())
+    if data.get('schema_version')!=2:raise ValueError('registry_schema_mismatch')
     for market,count in COUNTS.items():
         rows=data['markets'][market]
+        catalog=data['member_catalog'][market]
         if len(rows)!=count or len({r['code'] for r in rows})!=count or len({r['name'] for r in rows})!=count:
             raise ValueError('registry_count_mismatch')
         for r in rows:
-            if not r['code'] or not r['name'] or not isinstance(r.get('members'),list) or len(r['members'])>3:
+            if not r['code'] or not r['name'] or not isinstance(r.get('members'),list) or len(r['members'])!=len(set(r['members'])) or len(r['members'])!=r['eligible_members'] or any(sym not in catalog for sym in r['members']):
                 raise ValueError('bad_registry')
+            r['members']=[catalog[sym] for sym in r['members']]
     return data
 
 def kr_open_time(day):
@@ -97,16 +101,17 @@ def us_live(row,baseline,credentials,request=read):
 def selected_rank(rows, rates, member_rates):
     if set(rates)!={r['code'] for r in rows} or any(number(v) is None for v in rates.values()):raise ValueError('etf_price_coverage_incomplete')
     ranked=sorted(rows,key=lambda r:(-rates[r['code']],r['code']));count=len(ranked)
-    # The ranking is ETF performance. Three stocks are the largest verified
-    # ordinary equity holdings by market cap, not the biggest gainers.
-    def pack(row,rank):
+    # ETF performance ranks sectors; each sector's constituents rank by their own return.
+    def pack(row,rank,descending):
         stocks=[]
         for h in row['members']:
             rate=member_rates.get(h['symbol'])
             if number(rate) is None:continue
             stocks.append({'symbol':h['symbol'],'name':h['name'],'change_pct':rate,**({'own_sector':h['sector']} if h.get('sector') else {}),**({'own_themes':[h['industry']]} if h.get('industry') else {})})
-        return {'rank':rank,'code':row['code'],'name':row['name'],'market_name':row['etf_name']+' · ETF 등락률','change_pct':rates[row['code']],'stocks':stocks,'registered_count':len(row['members']),'member_valid_count':len(stocks)}
-    return [pack(r,i+1) for i,r in enumerate(ranked[:3])],[pack(r,count-i) for i,r in enumerate(reversed(ranked[-3:]))]
+        valid=len(stocks)
+        stocks=sorted((s for s in stocks if s['change_pct']>0),key=lambda s:(-s['change_pct'],s['symbol']))[:3] if descending else sorted((s for s in stocks if s['change_pct']<0),key=lambda s:(s['change_pct'],s['symbol']))[:3]
+        return {'rank':rank,'code':row['code'],'name':row['name'],'market_name':row['etf_name']+' · ETF 등락률','change_pct':rates[row['code']],'stocks':stocks,'registered_count':len(row['members']),'member_valid_count':valid,'holdings_coverage':row.get('fund_holdings_coverage','unknown')}
+    return [pack(r,i+1,True) for i,r in enumerate(ranked[:3])],[pack(r,count-i,False) for i,r in enumerate(reversed(ranked[-3:]))]
 
 def build(market,now,registry,state,credentials,request=read,clock_now=lambda:datetime.now(timezone.utc)):
     rows=registry['markets'][market];mode,day=phase(market,now);reference=close_day(market,now);base_cache=state.setdefault('baselines',{}).setdefault(market,{})
@@ -141,14 +146,14 @@ def build(market,now,registry,state,credentials,request=read,clock_now=lambda:da
         for sym,h in members.items():
             try:
                 if market=='kr':rate=kr_daily_change(sym,day,credentials,request)
-                else:rate=_read_stock(h,mode,day,credentials,request,reference_day=reference)['change_pct']
+                else:rate=_read_stock({**h,'symbol':h.get('quote_symbol',sym)},mode,day,credentials,request,reference_day=reference)['change_pct']
                 member_rates[sym]=rate
             except (OSError,ValueError,TypeError,RuntimeError,KeyError):continue
     strong,weak=selected_rank(rows,rates,member_rates)
     finished=clock_now()
     # Do not carry a snapshot across a market session transition.
     if phase(market,finished)!=(mode,day):raise ValueError('session_changed')
-    return {'ok':True,'market':market,'source':SOURCE,'mode':mode,'session_date':day,'as_of':finished.isoformat(),'fetched_at':finished.isoformat(),'valid_until_ms':valid_until(market,mode,finished),'stale':False,'sector_count':len(rows),'valid_count':len(rows),'registry_as_of':registry['registry_as_of'],'items':strong,'weak_items':weak,'members_partial':any(len(r['stocks'])!=3 for r in strong+weak)}
+    return {'ok':True,'market':market,'source':SOURCE,'mode':mode,'session_date':day,'as_of':finished.isoformat(),'fetched_at':finished.isoformat(),'valid_until_ms':valid_until(market,mode,finished),'stale':False,'sector_count':len(rows),'valid_count':len(rows),'registry_as_of':registry['registry_as_of'],'member_selection':MEMBER_SELECTION,'items':strong,'weak_items':weak,'members_partial':any(len(r['stocks'])!=3 or r['member_valid_count']!=r['registered_count'] for r in strong+weak)}
 
 def read_state():
     try:return json.loads(STATE.read_text())
@@ -163,13 +168,14 @@ def main():
     registry=load_registry();state=read_state();snapshots=state.setdefault('snapshots',{});credentials=None
     for market in ('kr','us'):
         now=datetime.now(timezone.utc);mode,day=phase(market,now);previous=snapshots.get(market,{})
+        if previous.get('member_selection')!=MEMBER_SELECTION:previous={}
         if not previous and mode=='close':
             # The first holiday snapshot was verified and published in advance.
             # Reuse it rather than pay for identical historical quotes twice.
             try:
                 seed=read_r2_json(KEY.format(market=market))
-                if seed.get('source')==SOURCE and seed.get('market')==market and seed.get('mode')=='close' and seed.get('session_date')==day and seed.get('valid_count')==COUNTS[market]:
-                    previous={'mode':mode,'session_date':day,'fetched_at':seed['fetched_at']};snapshots[market]=previous;save_state(state)
+                if seed.get('source')==SOURCE and seed.get('market')==market and seed.get('mode')=='close' and seed.get('session_date')==day and seed.get('valid_count')==COUNTS[market] and seed.get('member_selection')==MEMBER_SELECTION:
+                    previous={'mode':mode,'session_date':day,'fetched_at':seed['fetched_at'],'member_selection':MEMBER_SELECTION};snapshots[market]=previous;save_state(state)
             except (OSError,ValueError,TypeError,KeyError,AttributeError):pass
         if previous.get('session_date')==day and previous.get('mode')==mode:
             if mode=='close':continue
@@ -188,7 +194,7 @@ def main():
                 if day not in calendar:
                     calendar[day]=kr_today_open(day,credentials);save_state(state)
                 if not calendar[day]:continue
-            data=build(market,now,registry,state,credentials);upload_json(data,KEY.format(market=market));snapshots[market]={'mode':mode,'session_date':day,'fetched_at':data['fetched_at']};save_state(state)
+            data=build(market,now,registry,state,credentials);upload_json(data,KEY.format(market=market));snapshots[market]={'mode':mode,'session_date':day,'fetched_at':data['fetched_at'],'member_selection':MEMBER_SELECTION};save_state(state)
             print('INDUSTRY_RANK_PUBLISHED',market,day,mode,data['valid_count'],[(r['code'],r['change_pct'],len(r['stocks'])) for r in data['items']+data['weak_items']],flush=True)
         except (OSError,ValueError,RuntimeError,TypeError,KeyError) as e:print('INDUSTRY_RANK_FAILED',market,type(e).__name__,str(e)[:130],flush=True)
 
