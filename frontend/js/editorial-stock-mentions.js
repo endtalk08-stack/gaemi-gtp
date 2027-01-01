@@ -134,12 +134,22 @@ function cues(text,mentions,duration,envelope,step=.06){
   return Math.min(duration,lo*step);
  }
  const out=(mentions||[]).map(m=>({...m,start:at((prefix[m.offset]||0)/total)}));
- return out.map((m,i)=>({...m,end:Math.min(duration,m.start+2,out[i+1]?.start??Infinity),interrupted:Boolean(out[i+1]&&out[i+1].start<m.start+2)})).filter(m=>m.end>m.start);
+ // Keep the previous word on screen until the next spoken registered word,
+ // or the WAV finishes. No gap and no two-second timeout.
+ return out.map((m,i)=>({...m,end:Math.min(duration,out[i+1]?.start??duration),interrupted:Boolean(out[i+1]),replacing:i>0})).filter(m=>m.end>m.start);
 }
 function active(cues,time){
  if(!Number.isFinite(time)||time<0)return null;
  const cue=(cues||[]).find(c=>c.start<=time&&time<c.end);if(!cue)return null;
- return {symbol:cue.symbol,name:cue.name,age:time-cue.start,remaining:cue.end-time,interrupted:cue.interrupted===true};
+ return {symbol:cue.symbol,name:cue.name,age:time-cue.start,remaining:cue.end-time,interrupted:cue.interrupted===true,replacing:cue.replacing===true};
 }
-window.GaemiGTPEditorialStockMentions=Object.freeze({collect,cues,active});
+// One shared, clock-driven snap for the canvas and live overlay. The word
+// remains fully visible, at the same center, until replacement or voice end.
+function popMotion(cue){
+ const age=Math.max(0,Number(cue?.age)||0),start=cue?.replacing?1:.68,peak=1.18;
+ if(age<.09){const t=age/.09;return {scale:start+(peak-start)*(1-Math.pow(1-t,3)),alpha:1};}
+ if(age<.22){const t=(age-.09)/.13;return {scale:peak-(peak-1)*(1-Math.pow(1-t,3)),alpha:1};}
+ return {scale:1,alpha:1};
+}
+window.GaemiGTPEditorialStockMentions=Object.freeze({collect,cues,active,popMotion});
 }());
