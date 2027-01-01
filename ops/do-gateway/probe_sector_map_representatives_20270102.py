@@ -1,9 +1,18 @@
 """One-time read-only representative stock selection for the registered 11-sector map.
 Exactly two existing TradingView Data API calls; no live quote polling or writes."""
-import json,sys,urllib.request,urllib.error,collections
+import json,sys,urllib.request,urllib.error,collections,os
+from pathlib import Path
 sys.path.insert(0,"/opt/gaemigtp-news/app")
 from backend.tv_news_collect import api_key
 from backend.us_news_shared import read_r2_json
+# Use the same existing R2 service credentials as the approved read-only
+# retention probe. Never print keys or include them in outputs.
+for line in Path("/var/lib/gaemigtp-news/r2.env").read_text().splitlines():
+    line=line.strip()
+    if line and not line.startswith("#") and "=" in line:
+        name,value=line.removeprefix("export ").split("=",1)
+        if name.strip() in ("R2_ACCESS_KEY_ID","R2_SECRET_ACCESS_KEY"):
+            os.environ.setdefault(name.strip(),value.strip().strip("'\""))
 key=api_key()
 if not key:raise SystemExit("no configured key")
 registry=read_r2_json("private/industry/stock-classifications-v1.json")
@@ -17,6 +26,7 @@ for market,count_key in [('america','US'),('korea','KR')]:
         print("SECTOR_CAP_STOP",e.code);break
     groups=collections.defaultdict(list)
     rows=data.get("data",{}).get("data",[])
+    if not data.get("success") or not isinstance(rows,list) or not rows:raise ValueError("empty_or_invalid_response")
     last=None;seen=set()
     for row in rows:
         ticker=row.get("name");cap=row.get("market_cap_basic")
