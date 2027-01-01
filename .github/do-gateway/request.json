@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/verify_copper_etf_kis_quotes_20270101.py","request_id":"copperkisquotes20270101","timeout":100}
