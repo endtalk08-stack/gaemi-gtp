@@ -336,7 +336,7 @@
 .gaemi-news-page #chatArea .fm-news-article-feed { width:100%; max-width:680px; margin-inline:auto; gap:36px; }
 .gaemi-news-page #chatArea .fm-news-article { --gtp-type-body:16px; font-size:16px; line-height:1.65; min-width:0; border:0; }
 .gaemi-news-page #chatArea .fm-news-article .gtp-chat-copy { font-size:16px; }
-.gaemi-news-page #chatArea .fm-news-article .fm-news-categories { display:flex; align-items:center; gap:10px; margin:0 0 7px; }
+.gaemi-news-page #chatArea .fm-news-article .fm-news-categories { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; margin:0 0 7px; }
 .gaemi-news-page #chatArea .fm-news-article .fm-news-link { font:inherit; font-size:16px; letter-spacing:inherit; text-align:start; color:inherit; padding:0; border:0; background:none; cursor:pointer; }
 .gaemi-news-page #chatArea .fm-news-article .fm-news-link:hover { color:var(--gtp-text); text-decoration:underline; }
 .gaemi-news-page #chatArea .fm-news-article .fm-news-category-major { color:var(--gtp-text); background:var(--gtp-surface-3); padding:0 8px; border-radius:5px; font-weight:600; }

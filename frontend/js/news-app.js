@@ -143,15 +143,15 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         needsSector: Boolean(mark && !isMarket && !sector) };
     }
     // Hashtags are internal metadata (search, later the Play caption) and are not
-    // drawn in Chat (owner 2026-12-16). Only the date stays, at the right end of the icon row.
-    function createNewsDate(date) {
+    // drawn in legacy Chat (owner 2026-12-16). News mode places the date beside the category.
+    function createNewsDate(date, besideCategory = false) {
       if (!date?.label) return null;
       const time = document.createElement('time');
       time.dataset.chatNewsDate = 'true';
       time.className = 'inline-block whitespace-nowrap text-[#64748b] dark:text-[#a1a1aa]';
       // Same type as the article text (.gtp-chat-copy), set inline so the grey stays.
       Object.assign(time.style, {fontSize:'var(--gtp-type-body)', fontWeight:'var(--gtp-weight-body)',
-        lineHeight:'1.65', letterSpacing:'-0.018em', marginInlineStart:'auto', flex:'0 0 auto'});
+        lineHeight:'1.65', letterSpacing:'-0.018em', marginInlineStart:besideCategory?'0':'auto', flex:'0 0 auto'});
       time.textContent = date.label;
       if (date.iso) time.dateTime = date.iso;
       return time;
@@ -273,11 +273,12 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       const b=document.createElement('button');b.type='button';b.className='fm-news-link '+className;b.textContent=label;
       b.addEventListener('click',action);return b;
     }
-    function fmCategoryRow(p) {
-      if(!p.main&&!p.sub)return null;
+    function fmCategoryRow(p, dateNode) {
+      if(!p.main&&!p.sub&&!dateNode)return null;
       const row=document.createElement('div');row.className='fm-news-categories';
       if(p.main)row.appendChild(fmLink(p.main,()=>requestNews('뉴스',null,{record:false,all:true,category:p.main}),'fm-news-category-major'));
       if(p.sub)row.appendChild(fmLink(p.sub,()=>requestNews('뉴스',null,{record:false,all:true,category:p.sub}),'fm-news-category-minor'));
+      if(dateNode)row.appendChild(dateNode);
       return row;
     }
     function fmLogo(target) {
@@ -556,16 +557,16 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
               headline.textContent = item.title;
               article.appendChild(headline);
             }
-            // Keep the full-width body flow; the date follows the last line
-            // at the right edge, wrapping only when there is insufficient room.
+            // Keep the full-width body flow and existing headline clock.
             const copy = document.createElement('div');
             copy.className = 'gtp-chat-copy break-words';
             copy.style.display = 'flow-root';
             copy.style.textAlign = 'justify';
             copy.style.textAlignLast = 'start';
             const heading = fm ? document.createElement('div') : copy;
+            const dateNode = createNewsDate(date, Boolean(fm));
             if(fm){
-              const categories=fmCategoryRow(fm);if(categories)copy.appendChild(categories);
+              const categories=fmCategoryRow(fm,dateNode);if(categories)copy.appendChild(categories);
               heading.className='fm-news-heading';copy.appendChild(heading);
             }
             if (date?.clock) {
@@ -603,8 +604,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
             }
             chatArticleText.set(article, body);
             chatArticleItem.set(article, item);
-            const dateNode = createNewsDate(date);
-            if (dateNode) (actions || article).appendChild(dateNode);
+            if (!fm && dateNode) (actions || article).appendChild(dateNode);
             entries.set(key, article);
           }
           if (host.children[index] !== article) host.insertBefore(article, host.children[index] || null);
