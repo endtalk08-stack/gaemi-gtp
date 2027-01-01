@@ -146,7 +146,7 @@ test('popularity starts folded on reload and fetches as soon as the panel can be
   reloaded.timeout();
   await new Promise(setImmediate);
   assert.equal(reloaded.requests[0].signal.aborted,true);
-  assert.match(reloaded.message.textContent,/아직 키움/);
+  assert.equal(reloaded.message.textContent,'데이터 없음');
   reloaded.click();
   assert.equal(reloaded.message.hidden,true);
 });
