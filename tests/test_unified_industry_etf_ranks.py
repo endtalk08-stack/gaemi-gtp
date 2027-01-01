@@ -13,6 +13,9 @@ class TestIndustryRanks(unittest.TestCase):
     self.assertEqual(row['eligible_members'],len(row['members']))
     self.assertEqual(len(row['members']),len({h['symbol'] for h in row['members']}))
   self.assertEqual(len(next(x for x in self.reg['markets']['kr'] if x['code']=='462010')['members']),19)
+  for code,expected in [('244580',50),('385510',85),('117460',32)]:
+   row=next(x for x in self.reg['markets']['kr'] if x['code']==code)
+   self.assertEqual(len(row['members']),expected);self.assertEqual(row['fund_holdings_coverage'],'reported_complete')
   for code in ('XBI','IGV','KBE','KRE'):
    row=next(x for x in self.reg['markets']['us'] if x['code']==code)
    self.assertGreater(len(row['members']),100);self.assertEqual(row['fund_holdings_coverage'],'issuer_complete')
