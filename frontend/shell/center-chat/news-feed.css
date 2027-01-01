@@ -553,3 +553,30 @@
   .gaemi-news-page #mainHeroView .gaemi-home-slogan[data-layout="three"] .gaemi-home-slogan__row {font-size:clamp(12px,5.3cqw,28px)}
   .gaemi-news-page #mainHeroView .gaemi-home-center:has(.gaemi-home-slogan[data-layout="three"]) .fm-home-typography.is-active {top:86px}
 }
+
+/* Chartist-like poster: large, deliberate overlap, not horizontally stretched.
+   The investor motto is a quiet explanatory line below the three large lines. */
+.gaemi-news-page #mainHeroView .gaemi-home-slogan[data-layout="poster"] .gaemi-home-slogan__row {
+  justify-content:flex-start; gap:0; font-size:clamp(24px,min(8cqw,5.6vh),56px);
+  font-weight:200; line-height:.78; letter-spacing:-.06em;
+}
+.gaemi-news-page #mainHeroView .gaemi-home-slogan__row--poster-brand strong {
+  font-size:1em; font-weight:900; letter-spacing:-.055em; color:var(--gtp-text);
+}
+.gaemi-news-page #mainHeroView .gaemi-home-slogan[data-layout="poster"] .gaemi-home-slogan__row--poster-motto {color:var(--gtp-text-2)}
+.gaemi-news-page #mainHeroView .gaemi-home-slogan__note {
+  margin-top:12px; font-size:clamp(12px,2.25cqw,16px); font-weight:400;
+  line-height:1.4; letter-spacing:-.025em; color:var(--gtp-text-2);
+}
+.gaemi-news-page #mainHeroView .gaemi-home-center:has(.gaemi-home-slogan[data-layout="poster"]) .fm-home-typography.is-active {
+  top:clamp(118px,24vh,236px)
+}
+@media(max-width:640px) {
+  .gaemi-news-page #mainHeroView .gaemi-home-slogan__note {margin-top:8px}
+  .gaemi-news-page #mainHeroView .gaemi-home-center:has(.gaemi-home-slogan[data-layout="poster"]) .fm-home-typography.is-active {top:clamp(120px,17vh,155px)}
+}
+@media(max-height:540px) {
+  .gaemi-news-page #mainHeroView .gaemi-home-slogan[data-layout="poster"] .gaemi-home-slogan__row {font-size:clamp(17px,min(7cqw,4.8vh),28px)}
+  .gaemi-news-page #mainHeroView .gaemi-home-slogan__note {margin-top:5px;font-size:11px}
+  .gaemi-news-page #mainHeroView .gaemi-home-center:has(.gaemi-home-slogan[data-layout="poster"]) .fm-home-typography.is-active {top:108px}
+}
