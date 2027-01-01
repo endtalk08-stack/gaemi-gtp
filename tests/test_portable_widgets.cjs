@@ -3703,3 +3703,19 @@ test('rate news includes standalone interest rates and specific rate terms witho
  const terms=[...sandbox.window.GaemiGTPTickerMarks.mentionTerms(),...sandbox.window.GaemiGTPMentionIndicators,{kind:'keyword',label:'금리',aliases:['기준금리','국채금리','국채 금리','기준 금리']}];
  assert.deepEqual(Array.from(api.collect('금리가 상승했다. 미국 국채금리와 기준금리, 금리 인하, 연준 기준금리 결정.',[],terms),m=>m.name),['금리','국채금리','기준금리','금리','연준 기준금리 결정']);
 });
+
+test('security and data headlines pop independent requested keywords without breaking registered longer names',()=>{
+ const sandbox={window:{}};const vm=require('node:vm');
+ for(const file of ['editorial-stock-mentions.js','editorial-mention-taxonomy.js'])vm.runInNewContext(readFileSync('frontend/js/'+file,'utf8'),sandbox);
+ const api=sandbox.window.GaemiGTPEditorialStockMentions;
+ const terms=[...sandbox.window.GaemiGTPMentionTaxonomy,{kind:'keyword',label:'보안'},{kind:'keyword',label:'해킹'},{kind:'keyword',label:'데이터'},{kind:'keyword',label:'투자'},{kind:'keyword',label:'트럼프'}];
+ assert.deepEqual(Array.from(api.collect('보안 위협과 해킹 피해로 데이터 유출이 있었다. 데이터 보안과 사이버보안, 데이터센터에 투자했다. 투자 확대. 트럼프가 언급했다. 기업이 해킹당했다. 투자자는 기다렸다. 인증을 받고 인증·접근관리, 국방 사이버보안 인증.',[],terms),m=>m.name),['보안','해킹','데이터','데이터 보안','사이버보안','데이터센터','투자','투자','트럼프','해킹','접근관리','국방 사이버보안 인증']);
+});
+
+test('earnings pop words highlight actually spoken metrics and comparisons without generic 발표',()=>{
+ const sandbox={window:{}};require('node:vm').runInNewContext(readFileSync('frontend/js/editorial-stock-mentions.js','utf8'),sandbox);
+ const api=sandbox.window.GaemiGTPEditorialStockMentions;
+ const terms=[{kind:'keyword',label:'실적',aliases:['실적 발표']},{kind:'keyword',label:'매출',aliases:['매출액']},{kind:'keyword',label:'영업이익',aliases:['영업 이익']},{kind:'keyword',label:'순이익'},{kind:'keyword',label:'EPS',aliases:['주당순이익','주당 순이익']},{kind:'keyword',label:'상회',aliases:['예상 상회','예상치를 상회']},{kind:'keyword',label:'하회',aliases:['예상 하회','예상치를 하회']},{kind:'keyword',label:'부합',aliases:['예상 부합']},{kind:'keyword',label:'가이던스'},{kind:'keyword',label:'전망 상향',aliases:['전망을 상향']},{kind:'keyword',label:'전망 하향'}];
+ const text='실적 발표에서 매출액과 영업이익은 예상치를 상회했다. 순이익은 예상 하회, 주당 순이익은 예상 부합이었다. EPS와 가이던스, 전망을 상향했다. 전망 하향은 없었다. 별도 발표.';
+ assert.deepEqual(Array.from(api.collect(text,[],terms),m=>m.name),['실적 발표','매출액','영업이익','예상치를 상회','순이익','예상 하회','주당 순이익','예상 부합','EPS','가이던스','전망을 상향','전망 하향']);
+});

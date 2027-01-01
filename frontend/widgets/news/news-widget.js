@@ -1457,7 +1457,15 @@
       {kind:'theme',label:'DRAM',aliases:['D램','디램','모바일 D램','모바일D램','모바일 디램','모바일 DRAM']},
       {kind:'keyword',label:'연준'},{kind:'keyword',label:'매파',aliases:['매파적']},{kind:'keyword',label:'비둘기파',aliases:['비둘기파적']},
       {kind:'keyword',label:'AI 투자',aliases:['AI투자']},
-      {kind:'keyword',label:'금리',aliases:['기준금리','국채금리','국채 금리','기준 금리']}];
+      {kind:'keyword',label:'금리',aliases:['기준금리','국채금리','국채 금리','기준 금리']},
+      {kind:'keyword',label:'보안'},{kind:'keyword',label:'해킹'},{kind:'keyword',label:'데이터'},{kind:'keyword',label:'투자'},{kind:'keyword',label:'트럼프'},
+      {kind:'keyword',label:'실적',aliases:['실적 발표']},{kind:'keyword',label:'매출',aliases:['매출액']},
+      {kind:'keyword',label:'영업이익',aliases:['영업 이익']},{kind:'keyword',label:'순이익',aliases:['순 이익']},
+      {kind:'keyword',label:'EPS',aliases:['주당순이익','주당 순이익']},
+      {kind:'keyword',label:'상회',aliases:['예상 상회','예상치 상회','예상을 상회','예상치를 상회']},
+      {kind:'keyword',label:'하회',aliases:['예상 하회','예상치 하회','예상을 하회','예상치를 하회']},
+      {kind:'keyword',label:'부합',aliases:['예상 부합','예상치 부합','예상과 부합','예상치에 부합']},
+      {kind:'keyword',label:'가이던스'},{kind:'keyword',label:'전망 상향',aliases:['전망을 상향']},{kind:'keyword',label:'전망 하향',aliases:['전망을 하향']}];
     for(const [label,symbol] of Object.entries(MARKET_SYMBOLS))terms.push({kind:'market',label,aliases:[symbol]});
     // Article metadata already uses the registered classification vocabulary.
     for(const [kind,field] of [['sector','related_sectors'],['sector','industries'],['theme','related_themes']]){
