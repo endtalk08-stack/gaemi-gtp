@@ -425,7 +425,7 @@ test('main and bottom search reuse the same news data, with ordered animated art
   assert.equal(articles().length,0);
   assert.equal(advance(),5000);
   assert.equal(area.querySelector('.analysis-loading-message.is-shimmer'),null);
-  assert.deepEqual(articles().map(a=>a.dataset.chatNewsArticle),['now2','nvda','now1']);
+  assert.deepEqual(articles().map(a=>a.dataset.chatNewsArticle),['now1','nvda','now2'],'all-news keeps the original source order');
   assert.ok(articles().every(a=>!a.hidden));
   assert.equal(pending.size,0);
   dom.window.close();
