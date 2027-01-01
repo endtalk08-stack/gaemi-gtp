@@ -125,7 +125,7 @@ test('production retains the original UI and runs news search without legacy AI 
   w.addEventListener('gaemi:news-search',e=>queries.push(e.detail.query));
   w.openStockInChat('엔비디아',{name:'엔비디아',symbol:'NVDA',market:'us'});
   assert.deepEqual(queries,['엔비디아']);
-  assert.match(d.getElementById('chatArea').textContent,/조회 중입니다/);
+  assert.match(d.getElementById('chatArea').textContent,/생각중/);
   assert.doesNotMatch(d.getElementById('chatArea').textContent,/뭐가 궁금해|미국장 어땠어|왜 빨간불일까/);
   w.eval(read('js/first-reply-actions.js'));
   w.eval(read('js/daily-fortune.js'));
@@ -302,7 +302,7 @@ test('home News displays all actual articles with independent original actions a
   w.GaemiGTPNewsData.notify();
   assert.equal(articles().length,0);
   assert.equal(area.querySelector('.gtp-chat-user').textContent,'엔비디아');
-  assert.match(area.textContent,/조회 중입니다/);
+  assert.match(area.textContent,/생각중/);
   assert.equal(d.querySelectorAll('[data-center-mode="news"]').length,2);
 });
 
@@ -377,8 +377,11 @@ test('main and bottom search reuse the same news data, with ordered animated art
   hero.value='서비스나우';w.handleHeroSearch();
   assert.equal(hero.value,'');
   assert.equal(area.querySelector('.gtp-chat-user').textContent,'서비스나우');
-  assert.match(area.textContent,/조회 중입니다/);
+  assert.match(area.textContent,/생각중/);
+  assert.equal(area.querySelectorAll('.fm-news-search-dots span').length,6);
+  assert.equal(area.querySelector('.fm-news-search-dots').getAttribute('aria-hidden'),'true');
   assert.equal(advance(),2000);
+  assert.equal(area.querySelector('.fm-news-search-dots'),null);
   const articles=()=>[...area.querySelectorAll('[data-chat-news-article]')];
   assert.deepEqual(articles().map(a=>a.dataset.chatNewsArticle),['now2','now1']);
   assert.equal(articles()[1].hidden,true);
