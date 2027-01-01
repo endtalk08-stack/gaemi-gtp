@@ -3688,10 +3688,10 @@ test('speech pop uses individual compound sector words and registered economic i
  const calendarNames=JSON.parse(calendar.match(/\nNAMES = (\{[\s\S]*?\n\})/)[1].replace(/,\s*}/g,'}'));
  const expected=[...new Set(Object.values(calendarNames).map(x=>x.replace(/\s+\([^)]*\)$/,'').trim()))];
  assert.deepEqual(Array.from(sandbox.window.GaemiGTPMentionIndicators,x=>x.label),expected,'every existing indicator name is included');
- const terms=[...sandbox.window.GaemiGTPTickerMarks.mentionTerms(),...sandbox.window.GaemiGTPMentionTaxonomy,...sandbox.window.GaemiGTPMentionIndicators,{kind:'theme',label:'DRAM',aliases:['D램','디램','모바일 D램','모바일D램','모바일 디램','모바일 DRAM']},{kind:'sector',label:'AI 소프트웨어'}];
- const spoken='AI 소프트웨어, 우주 항공, 전자부품·디스플레이, 우주항공, 관세가 올랐다. 모바일 D램과 디램, 시카고 PMI, CPI, 신규 실업수당, FOMC 의사록, 원·달러 환율.';
+ const terms=[...sandbox.window.GaemiGTPTickerMarks.mentionTerms(),...sandbox.window.GaemiGTPMentionTaxonomy,...sandbox.window.GaemiGTPMentionIndicators,{kind:'theme',label:'DRAM',aliases:['D램','디램','모바일 D램','모바일D램','모바일 디램','모바일 DRAM']},{kind:'sector',label:'AI 소프트웨어'},{kind:'keyword',label:'연준'},{kind:'keyword',label:'매파',aliases:['매파적']},{kind:'keyword',label:'비둘기파'},{kind:'keyword',label:'AI 투자'}];
+ const spoken='AI 소프트웨어, 우주 항공, 전자부품·디스플레이, 우주항공, 관세가 올랐다. 모바일 D램과 디램, 시카고 PMI, CPI, 신규 실업수당, FOMC 의사록, 원·달러 환율. 연준의 매파적 기조와 비둘기파, AI 투자.';
  const found=api.collect(spoken,[],terms);
- assert.deepEqual(Array.from(found,m=>m.name),['AI','소프트웨어','우주','항공','전자부품','디스플레이','우주','항공','관세','모바일 D램','디램','시카고 PMI','CPI','신규 실업수당','FOMC 의사록','원·달러 환율']);
+ assert.deepEqual(Array.from(found,m=>m.name),['AI','소프트웨어','우주','항공','전자부품','디스플레이','우주','항공','관세','모바일 D램','디램','시카고 PMI','CPI','신규 실업수당','FOMC 의사록','원·달러 환율','연준','매파적','비둘기파','AI 투자']);
  const timed=api.cues(spoken,found,22);
  assert.equal(timed.length,found.length);assert.ok(timed.every(c=>c.end-c.start<=2.000001));
 });
