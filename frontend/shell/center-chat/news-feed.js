@@ -119,20 +119,15 @@
       const input = document.getElementById(id);
       if (input) input.placeholder = 'gaemiGTP에게 물어보세요';
     }
-    // 왼쪽 사이드바 첫 화면(일정) 머리줄도 "일정"(민재 2026-12-19). 메뉴 단추의 aria 이름도 같이.
-    document.querySelectorAll('#leftSidebarHome .left-sidebar-home__title').forEach(function (title) {
-      if (title.textContent.trim() !== 'gaemiGTP') return;
-      title.textContent = 'gaemiGTP';
-      title.classList.add('is-gaemifm-brand');
-      const toggle = title.closest('[data-left-sidebar-home-menu-toggle]');
-      if (toggle) { toggle.setAttribute('aria-label', '일정 메뉴'); toggle.setAttribute('title', '일정 메뉴'); }
-    });
-    // 왼쪽 위 메뉴 이름: 메인→일정, 실시간→거래대금(민재 2026-12-19). 순서는 원래대로 일정·거래대금·관심종목·플러그인.
-    document.querySelectorAll('#leftSidebarHomeMenu > button').forEach(function (button) {
-      const label = button.querySelector('span') || button;
-      const rename = { '메인': '일정', '실시간': '거래대금' }[label.textContent.trim()];
-      if (rename) label.textContent = rename;
-    });
+    // News-only fixed layout: retain the brand, remove navigation dropdown.
+    const brandTitle = document.querySelector('#leftSidebarHome .left-sidebar-home__title');
+    if (brandTitle) {
+      brandTitle.textContent = 'gaemiGTP';
+      brandTitle.classList.add('is-gaemifm-brand');
+      const toggle = brandTitle.closest('[data-left-sidebar-home-menu-toggle]');
+      if (toggle) toggle.replaceWith(brandTitle);
+    }
+    document.getElementById('leftSidebarHomeMenu')?.remove();
     // News site: remove the home shortcuts and calculator/memo/sketch/fortune menu
     // from the composer; the shared broadcast surface is not changed.
     document.querySelectorAll('#mainHeroView .gaemi-home-toolbar__center').forEach(bar => bar.remove());
@@ -214,7 +209,7 @@
     window.GaemiGTPWorkspaceShellState?.apply?.();
     // 뉴스 페이지(/): Plugin 탭을 여는 순간 거래대금 순위를 바로 읽는다(민재 2026-12-19).
     // 원래는 3초마다 도는 확인을 기다려 늦게 떴다. 읽는 주소·횟수 제한(15초·60초)은 그대로라 서버 부담은 같다.
-    if (window.GaemiGTPPageMode === 'news') window.GaemiGTPMarketSidebar?.refreshRanking?.();
+
   }
 
   function showChat() {
