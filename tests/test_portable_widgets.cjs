@@ -3736,9 +3736,9 @@ test('full article opt-in timeline displays individual words and preserves exist
  const phrases=api.fullSpeechMentions(voice,found);
  assert.deepEqual(Array.from(phrases,x=>x.name),['애플','삼성전자','모바일','D램','칩','구매','가격','약','삼십','퍼센트','인상하는','데','합의했다고','전해졌다','반도체','수요','늘어났다'],'one word at a time; remove supported particles only');
  assert.equal(Array.from(phrases,p=>voice.slice(p.offset,p.offset+p.length)).join(' '),voice,'original spoken timing unchanged');
- const ambiguous='주가 유가 평가 국가 매출은 가격을 인상은 삼성전자의 기업가는 인상하는 늘어나는 미래 거래소';
+ const ambiguous='주가 유가 평가 국가 매출은 가격을 인상은 삼성전자의 기업가는 인상하는 늘어나는 미래 거래소 Sigmaintell에 것으로 상승이라는 하이퍼스케일러와의';
  const detected=api.collect(ambiguous,[{symbol:'005930',name:'삼성전자'}]);
- assert.deepEqual(Array.from(api.fullSpeechMentions(ambiguous,detected),x=>x.name),['주가','유가','평가','국가','매출','가격','인상','삼성전자','기업가','인상하는','늘어나는','미래','거래소']);
+ assert.deepEqual(Array.from(api.fullSpeechMentions(ambiguous,detected),x=>x.name),['주가','유가','평가','국가','매출','가격','인상','삼성전자','기업가','인상하는','늘어나는','미래','거래소','Sigmaintell','것','상승','하이퍼스케일러']);
  assert.deepEqual(Array.from(phrases,x=>x.name).slice(7,10),['약','삼십','퍼센트']);
  const full=api.cues(voice,phrases,17,null,.06,true);
  assert.equal(full.length,phrases.length);assert.equal(full[0].start,0);assert.equal(full.at(-1).end,17);
