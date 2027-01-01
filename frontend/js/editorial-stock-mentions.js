@@ -48,7 +48,7 @@ function collect(text, entries, terms=[]){
  // Registered compounds are spoken as separate concepts, not one giant pop.
  // The market/indicator names remain whole (e.g. 원·달러 환율, 시카고 PMI).
  const termAliases=new Map(),compounds=new Map();
- const allowedKinds=['market','sector','theme','indicator'];
+ const allowedKinds=['market','sector','theme','indicator','keyword'];
  const compact=label=>label.replace(/[·ㆍ\s]/g,'').toLowerCase();
  const onlyWithinCompound=new Set(['기업','서비스','완화','정책','관리','기술']);
  const addAlias=(alias,kind)=>{
