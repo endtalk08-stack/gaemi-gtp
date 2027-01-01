@@ -127,7 +127,7 @@ test('production retains the original UI and runs news search without legacy AI 
   w.addEventListener('gaemi:news-search',e=>queries.push(e.detail.query));
   w.openStockInChat('엔비디아',{name:'엔비디아',symbol:'NVDA',market:'us'});
   assert.deepEqual(queries,['엔비디아']);
-  assert.match(d.getElementById('chatArea').textContent,/생각중 \.\.\./);
+  assert.match(d.getElementById('chatArea').textContent,/Thinking/);
   assert.doesNotMatch(d.getElementById('chatArea').textContent,/뭐가 궁금해|미국장 어땠어|왜 빨간불일까/);
   w.eval(read('js/first-reply-actions.js'));
   w.eval(read('js/daily-fortune.js'));
@@ -188,7 +188,7 @@ test('all-news preview has no query bubble and retains the five original article
   expectedWait=5000;
   w.GaemiGTPApp.requestStock('엔비디아');
   assert.equal(area.querySelector('.gtp-chat-user').textContent,'엔비디아');
-  assert.equal(area.querySelector('.analysis-loading-message.is-shimmer').textContent,'생각중 ...');
+  assert.equal(area.querySelector('.analysis-loading-message.is-shimmer').textContent,'Thinking');
   finish();
   assert.equal(area.querySelector('.analysis-loading-message.is-shimmer'),null);
   assert.match(area.textContent,/뉴스 데이터를 불러올 수 없습니다/);
@@ -307,7 +307,7 @@ test('home News displays all actual articles with independent original actions a
   w.GaemiGTPNewsData.notify();
   assert.equal(articles().length,0);
   assert.equal(area.querySelector('.gtp-chat-user').textContent,'엔비디아');
-  assert.match(area.textContent,/생각중 \.\.\./);
+  assert.match(area.textContent,/Thinking/);
   assert.equal(d.querySelectorAll('[data-center-mode="news"]').length,2);
 });
 
@@ -382,9 +382,9 @@ test('main and bottom search reuse the same news data, with ordered animated art
   hero.value='서비스나우';w.handleHeroSearch();
   assert.equal(hero.value,'');
   assert.equal(area.querySelector('.gtp-chat-user').textContent,'서비스나우');
-  assert.match(area.textContent,/생각중 \.\.\./);
+  assert.match(area.textContent,/Thinking/);
   assert.equal(area.querySelectorAll('.analysis-loading-sequence > *').length,1);
-  assert.equal(area.querySelector('.analysis-loading-message.is-visible.is-shimmer').textContent,'생각중 ...');
+  assert.equal(area.querySelector('.analysis-loading-message.is-visible.is-shimmer').textContent,'Thinking');
   assert.equal(area.querySelector('.fm-news-search-dots'),null);
   assert.equal(advance(),5000);
   assert.equal(area.querySelector('.analysis-loading-message.is-shimmer'),null);
@@ -415,6 +415,19 @@ test('main and bottom search reuse the same news data, with ordered animated art
   assert.match(area.textContent,/관련 뉴스가 없습니다/);
   assert.equal(area.querySelector('.gtp-chat-user').textContent,'없는검색어');
   assert.equal(area.querySelectorAll('[data-first-reply-action]').length,0);
+  // Explicit home mascot entry has no user bubble, holds the current snapshot
+  // until the same 5-second Thinking transition finishes, then updates live.
+  w.GaemiGTPApp.showAllNews({thinking:true});
+  assert.equal(area.querySelector('.gtp-chat-user'),null);
+  assert.equal(area.querySelector('.analysis-loading-message.is-visible.is-shimmer').textContent,'Thinking');
+  assert.equal(articles().length,0);
+  w.GaemiGTPNewsData.notify();
+  assert.equal(articles().length,0);
+  assert.equal(advance(),5000);
+  assert.equal(area.querySelector('.analysis-loading-message.is-shimmer'),null);
+  assert.deepEqual(articles().map(a=>a.dataset.chatNewsArticle),['now1','nvda','now2'],'all-news keeps the original source order');
+  assert.ok(articles().every(a=>!a.hidden));
+  assert.equal(pending.size,0);
   dom.window.close();
 });
 

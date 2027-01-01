@@ -1556,7 +1556,7 @@ test('news page (/) shows the 개미 FM icon instead of the top tabs and it retu
     }
     if (url.endsWith('/')) {
       let opened=0;
-      w.GaemiGTPApp={showAllNews(){opened++;w.document.getElementById('mainHeroView').classList.add('hidden');}};
+      w.GaemiGTPApp={showAllNews(options){opened++;assert.equal(options.thinking,true);w.document.getElementById('mainHeroView').classList.add('hidden');}};
       assert.equal(w.document.getElementById('heroNewsButton'),null);
       navs[0].querySelector('.gaemi-center-brand').click();
       assert.equal(opened,1);
@@ -2676,7 +2676,7 @@ test('gaemi navigation and default news playback have no separate voice or botto
       assert.equal(d.getElementById('bottomModeBtn').hidden,true);
       assert.equal(d.getElementById('bottomModeMenu').hidden,true);
       let opened=0;
-      w.GaemiGTPApp={getNewsArticlesForPlay:()=>[],showAllNews(){opened++;}};
+      w.GaemiGTPApp={getNewsArticlesForPlay:()=>[],showAllNews(options){opened++;if(opened===1)assert.equal(options.thinking,true);}};
       w.eval(readFileSync('frontend/js/news-play.js','utf8'));
       idle.click();
       assert.equal(opened,1);

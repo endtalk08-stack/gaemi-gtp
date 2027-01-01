@@ -51,7 +51,7 @@
       mascot.className = 'fm-gaemi-mascot fm-gaemi-mascot--home';
       mascot.setAttribute('aria-label', '전체 뉴스 열기');
       mascot.title = '전체 뉴스';
-      mascot.addEventListener('click', showAllNews);
+      mascot.addEventListener('click', () => showAllNews(true));
       mascot.innerHTML = '<svg class="fm-gaemi-drawing" viewBox="0 0 580 440" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><path d="M58 105 L140 18 L204 151 M376 151 L442 18 L523 103"/><path d="M112 348 A181 181 0 1 1 468 348"/><path d="M9 397 H85 M187 397 H393 M495 397 H571"/><ellipse cx="136" cy="387" rx="45" ry="42"/><ellipse cx="444" cy="387" rx="45" ry="42"/></g><g fill="currentColor"><circle class="fm-gaemi-eye" cx="212" cy="326" r="17"/><circle class="fm-gaemi-eye" cx="368" cy="326" r="17"/></g></svg>';
       const caption = document.createElement('div');
       caption.className = 'fm-home-caption';
@@ -147,7 +147,7 @@
       brand.innerHTML = '<span class="fm-gaemi-float-body"><img src="assets/gaemi-playing.png?v=20261226-bent" class="fm-gaemi-floating-picture" alt="" draggable="false"><span class="fm-gaemi-round-lid fm-gaemi-round-lid--left"></span><span class="fm-gaemi-round-lid fm-gaemi-round-lid--right"></span></span>';
       brand.title = isHome?'전체 뉴스 열기':'개미 FM 첫 화면';
       brand.setAttribute('aria-label',brand.title);
-      brand.addEventListener('click',isHome?showAllNews:showChat);
+      brand.addEventListener('click',isHome?()=>showAllNews(true):showChat);
       nav.hidden=false;
       nav.removeAttribute('aria-hidden');
       nav.classList.add('is-fm-brand');
@@ -232,10 +232,10 @@
   }
 
   // 뉴스 페이지의 News 탭: 검색창 아래 "뉴스" 버튼이 여는 전체 뉴스를 그대로 연다.
-  function showAllNews() {
+  function showAllNews(thinking = false) {
     main.classList.remove('is-news-view');
     feed.hidden = true;
-    window.GaemiGTPApp?.showAllNews?.();
+    window.GaemiGTPApp?.showAllNews?.({thinking});
     setActiveTab('all-news');
     window.GaemiGTPWorkspaceState?.save?.();
     window.GaemiGTPWorkspaceShellState?.apply?.();
