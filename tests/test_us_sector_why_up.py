@@ -9,10 +9,10 @@ NOW=dt.datetime(2026,12,30,10,1,tzinfo=m._NY)
 def snapshot(now=NOW, rates=(3,1,-.1),mode="live"):
     day=now.astimezone(m._NY).date().isoformat()
     rows=[]
-    for i,((code,name),rate) in enumerate(zip(m.us.US_ETFS.items(),[*rates,-3,-2,-1])):
-        rows.append({"code":code,"name":name,"rank":[1,2,3,22,21,20][i],"change_pct":rate,"stocks":[]})
-    return {"ok":True,"market":"us","source":m.us.US_SOURCE,"mode":mode,"session_date":day,"stale":False,
-            "members_partial":True,"sector_count":22,"valid_count":22,"as_of":now.isoformat(),"fetched_at":now.isoformat(),"items":rows[:3],"weak_items":rows[3:]}
+    for i,((code,name),rate) in enumerate(zip([(r["code"],r["name"]) for r in m.unified.load_registry()["markets"]["us"]],[*rates,-3,-2,-1])):
+        rows.append({"code":code,"name":name,"rank":[1,2,3,36,35,34][i],"change_pct":rate,"stocks":[]})
+    return {"ok":True,"market":"us","source":m.unified.SOURCE,"mode":mode,"session_date":day,"stale":False,
+            "members_partial":True,"sector_count":36,"valid_count":36,"member_selection":m.unified.MEMBER_SELECTION,"valid_until_ms":int((now+dt.timedelta(hours=2)).timestamp()*1000),"as_of":now.isoformat(),"fetched_at":now.isoformat(),"items":rows[:3],"weak_items":rows[3:]}
 
 def papers(sector, event="a"):
     return [{"id":i,"title":"미국 "+sector["name"]+" 업종 "+("하락" if m.down(sector) else "상승")+" 원인","body":"미국 "+sector["name"]+" 업종이 "+("수요 둔화 소식에 하락했다." if m.down(sector) else "공급 확대 소식에 상승했다."),
@@ -48,9 +48,9 @@ class USSector(unittest.TestCase):
             self.assertEqual(m.select_rank(dict(snapshot(),**{field:value}),NOW),[])
         self.assertEqual(m.select_rank(snapshot(NOW.replace(hour=16,minute=3),mode="close"),NOW.replace(hour=16,minute=3))[0]["mode"],"close")
         self.assertEqual(m.select_rank(snapshot(NOW.replace(hour=15,minute=59),mode="close"),NOW.replace(hour=16,minute=3)),[])
-        with patch.object(m.ranks,"_read_saved",return_value=snapshot()) as read:
+        with patch.object(m,"read_r2_json",return_value=snapshot()) as read:
             self.assertEqual(m.get_rank(NOW),snapshot())
-            read.assert_called_once_with("us",m.us.US_SOURCE,22,NOW)
+            read.assert_called_once_with(m.unified.KEY.format(market="us"))
     def test_shared_rank_refresh_only_once_and_only_if_cache_unverified(self):
         calls=[]
         def read(at):
@@ -107,7 +107,7 @@ class USSector(unittest.TestCase):
         raw.append({"title":"미국 기술주 상승 어제", "url":"https://old.example/a","published_at":(NOW-dt.timedelta(days=1)).isoformat()})
         def details(items,**kwargs):
             self.assertEqual(len(items),2)
-            return [{"text":("미국 정보기술 업종이 공급계약 확대에 상승했다. ")*12,"source":"article_or_main_paragraphs"} for _ in items]
+            return [{"text":("미국 구리 광산 업종이 공급계약 확대에 상승했다. ")*12,"source":"article_or_main_paragraphs"} for _ in items]
         got=m.gather(sector,NOW,fetch=lambda *a,**k:raw,details=details)
         self.assertEqual(len(got),2)
         self.assertEqual(m.gather(sector,NOW,fetch=lambda *a,**k:raw,details=lambda *a,**k:[{"text":"snippet","source":"description"}]*2),[])

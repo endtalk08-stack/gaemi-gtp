@@ -8,14 +8,14 @@ from backend.providers import broadcast_etf_ranks as ranks
 
 NOW=dt.datetime(2026,12,30,10,1,tzinfo=ranks.KST)
 def snapshot(now=NOW):
-    source=iter(ranks.KR_ETFS.items())
+    source=iter((r["code"],r["name"]) for r in m.unified.load_registry()["markets"]["kr"])
     rows=[]
     for i in range(6):
         code,name=next(source)
-        rows.append({"code":code,"name":name,"rank":[1,2,3,17,16,15][i],"change_pct":[2,1,-.3,-3,-2,-1][i],
+        rows.append({"code":code,"name":name,"rank":[1,2,3,33,32,31][i],"change_pct":[2,1,-.3,-3,-2,-1][i],
             "stocks":[]})
-    return {"ok":True,"market":"kr","source":ranks.KR_SOURCE,"mode":"live","session_date":"2026-12-30","stale":False,
-        "members_partial":True,"sector_count":17,"valid_count":17,"as_of":now.isoformat(),"fetched_at":now.isoformat(),"items":rows[:3],"weak_items":rows[3:]}
+    return {"ok":True,"market":"kr","source":m.unified.SOURCE,"mode":"live","session_date":"2026-12-30","stale":False,
+        "members_partial":True,"sector_count":33,"valid_count":33,"member_selection":m.unified.MEMBER_SELECTION,"valid_until_ms":int((now+dt.timedelta(hours=2)).timestamp()*1000),"as_of":now.isoformat(),"fetched_at":now.isoformat(),"items":rows[:3],"weak_items":rows[3:]}
 
 class TestSector(unittest.TestCase):
     def test_slots(self):

@@ -21,6 +21,7 @@ from backend import kr_popular_full10_test as common
 from backend.providers import broadcast_etf_ranks as ranks, broadcast_us_etf_ranks as us
 from backend.kis_broadcast_sector_etfs import _NY, _header_close_time, _header_trading_day
 from backend.us_news_shared import read_r2_json
+from backend.providers import unified_industry_etf_ranks as unified
 from backend.services.news_feed import _fetch_queries
 from backend.services.news_detail import read_selected_article_details
 
@@ -76,30 +77,20 @@ def read_optional(key, read=read_r2_json):
         raise
 
 def get_rank(now):
-    # Reading the existing on-disk cache never calls the quote builder or KIS.
-    return ranks._read_saved("us",us.US_SOURCE,len(us.US_ETFS),now) or {}
+    # Read the same stored snapshot as the strong/weak industry widget.
+    return read_optional(unified.KEY.format(market="us"),read=read_r2_json) or {}
 
 def refresh_shared_rank():
-    """One ordinary authenticated request to the existing shared rank cache."""
-    class Origin(http.client.HTTPSConnection):
-        def connect(self):
-            self.sock=self._context.wrap_socket(socket.create_connection(("127.0.0.1",443),timeout=12),server_hostname=self.host)
-    ctx=ssl.create_default_context(cafile="/var/lib/gaemigtp-news/quotes-origin.crt")
-    ctx.verify_flags|=ssl.VERIFY_X509_PARTIAL_CHAIN
-    conn=Origin("quotes.gaemigtp.com",timeout=25,context=ctx)
-    try:
-        conn.request("GET","/market/us-industries?view=us-etf-ranks",headers={"Origin":"https://gaemigtp-main.pages.dev"})
-        response=conn.getresponse()
-        if response.status not in (200,503):raise RuntimeError("rank_http_"+str(response.status))
-        return json.loads(response.read(4_000_000))
-    finally:conn.close()
+    # The independent timer owns collection. Never refresh a different legacy rank.
+    return get_rank(dt.datetime.now(dt.timezone.utc))
 
 def verified_rank(data, now):
-    mode,day=us.us_phase(now)
+    mode,day=unified.phase("us",now)
     today=now.astimezone(_NY).date().isoformat()
     if not isinstance(data,dict) or day!=today or data.get("mode")!=mode or data.get("session_date")!=day or data.get("stale") is not False:
         return []
-    if not ranks.valid_snapshot(data,"us",us.US_SOURCE,len(us.US_ETFS),now):return []
+    if not ranks.valid_snapshot(data,"us",unified.SOURCE,unified.COUNTS["us"],now):return []
+    if data.get("member_selection")!=unified.MEMBER_SELECTION or not isinstance(data.get("valid_until_ms"),(int,float)) or data["valid_until_ms"]<=now.timestamp()*1000:return []
     observed=common.stamp(data.get("as_of"))
     if not observed or observed.astimezone(_NY).date().isoformat()!=day or observed>now:return []
     if mode=="close" and observed.astimezone(_NY).time()<_header_close_time(observed.astimezone(_NY).date()):return []
@@ -108,7 +99,8 @@ def verified_rank(data, now):
     if mode=="live" and now-dt.datetime.fromisoformat(data["fetched_at"])>=dt.timedelta(minutes=5):return []
     strong=data["items"][:TOP];weak=data["weak_items"][:TOP]
     chosen=strong+weak
-    if any(us.US_ETFS.get(row["code"])!=row["name"] or type(row["change_pct"]) not in (int,float) for row in chosen):return []
+    registered={r["code"]:r["name"] for r in unified.load_registry()["markets"]["us"]}
+    if any(registered.get(row["code"])!=row["name"] or type(row["change_pct"]) not in (int,float) for row in chosen):return []
     if any(strong[i]["change_pct"]<strong[i+1]["change_pct"] or weak[i]["change_pct"]>weak[i+1]["change_pct"] for i in range(TOP-1)):return []
     return chosen
 
@@ -146,7 +138,7 @@ def get_scheduled_rank(now,*,read=get_rank,refresh=refresh_shared_rank,clock=lam
 
 def market_evidence(sector,paper):
     text=paper.get("title","")+" "+paper.get("body","")
-    aliases=(*SECTOR_ALIASES[sector["code"]],sector["code"])
+    aliases=(sector["name"],*SECTOR_ALIASES.get(sector["code"],()),sector["code"])
     # A market article must explicitly discuss the named US sector/holding
     # group moving in the corresponding direction; an isolated constituent headline alone isn't evidence.
     if not US_MARKET.search(text) and not re.search(r"(?<![A-Za-z])"+sector["code"]+r"(?![A-Za-z])",text,re.I):return False

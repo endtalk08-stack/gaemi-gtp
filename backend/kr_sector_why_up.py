@@ -20,6 +20,7 @@ from urllib.parse import urlsplit
 from backend import kr_popular_full10_test as common
 from backend.providers import broadcast_etf_ranks as ranks
 from backend.us_news_shared import read_r2_json
+from backend.providers import unified_industry_etf_ranks as unified
 from backend.services.news_feed import _fetch_queries
 from backend.services.news_detail import read_selected_article_details
 
@@ -60,36 +61,25 @@ def read_optional(key, read=read_r2_json):
         raise
 
 def get_rank():
-    # Same authenticated local origin and cache used by the existing broadcast.
-    class Origin(http.client.HTTPSConnection):
-        def connect(self):
-            self.sock = self._context.wrap_socket(socket.create_connection(("127.0.0.1", 443), timeout=12), server_hostname=self.host)
-    ctx = ssl.create_default_context(cafile="/var/lib/gaemigtp-news/quotes-origin.crt")
-    ctx.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
-    conn = Origin("quotes.gaemigtp.com", timeout=25, context=ctx)
-    try:
-        conn.request("GET", "/market/us-industries?view=kr-etf-ranks&part=rank", headers={"Origin":"https://gaemigtp-main.pages.dev"})
-        response = conn.getresponse()
-        if response.status != 200:
-            raise RuntimeError("rank_http_" + str(response.status))
-        return json.loads(response.read(4_000_000))
-    finally:
-        conn.close()
+    # Read the same stored snapshot as the strong/weak industry widget.
+    return read_optional(unified.KEY.format(market="kr"),read=read_r2_json) or {}
 
 def select_rank(data, now):
-    mode, day = ranks.kr_phase(now)
+    mode, day = unified.phase("kr",now)
     today = now.astimezone(ranks.KST).date().isoformat()
     if day != today or data.get("mode") != mode or data.get("session_date") != day or data.get("stale") is not False:
         return []
-    if not ranks.valid_snapshot(data, "kr", ranks.KR_SOURCE, len(ranks.KR_ETFS), now):
+    if not ranks.valid_snapshot(data, "kr", unified.SOURCE, unified.COUNTS["kr"], now):
         return []
+    if data.get("member_selection")!=unified.MEMBER_SELECTION or not isinstance(data.get("valid_until_ms"),(int,float)) or data["valid_until_ms"]<=now.timestamp()*1000:return []
     if mode == "live" and now - dt.datetime.fromisoformat(data["fetched_at"]) > dt.timedelta(minutes=3):
         return []
     strong=data["items"][:TOP]
     weak=data["weak_items"][:TOP]
     if any(strong[i]["change_pct"]<strong[i+1]["change_pct"] or weak[i]["change_pct"]>weak[i+1]["change_pct"] for i in range(TOP-1)):return []
     selected = [r for r in strong if r["change_pct"]>0]+[{**r,"rank":i+1} for i,r in enumerate(weak) if r["change_pct"]<0]
-    if any(ranks.KR_ETFS.get(row["code"]) != row["name"] for row in selected):
+    registered={r["code"]:r["name"] for r in unified.load_registry()["markets"]["kr"]}
+    if any(registered.get(row["code"]) != row["name"] for row in selected):
         return []
     return [{k: row[k] for k in ("code","name","rank","change_pct")} for row in selected]
 
