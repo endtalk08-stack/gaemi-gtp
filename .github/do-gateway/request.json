@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/probe_etf_batched_market_bars_20270101.py","request_id":"etf-batched-market-bars-20270101-1312","timeout":150}
