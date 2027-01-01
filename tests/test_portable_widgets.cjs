@@ -3043,6 +3043,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  w.URL.createObjectURL=()=>'blob:recording';w.URL.revokeObjectURL=()=>{};
  w.HTMLAnchorElement.prototype.click=function(){downloaded.push(this.download);};
  w.GaemiGTPNewsWidget={playEditorialShort(article,cb,opts){tts++;assert.equal(article.id,'real-article');lastDirect=opts.directText;report=cb;callback=opts.prepareAudio;cb('loading');return {stop:()=>cb('stopped')};}};
+ w.eval(readFileSync('frontend/js/editorial-stock-mentions.js','utf8'));
  w.eval(readFileSync('frontend/editorial-shorts.js','utf8'));
  w.GaemiGTPEditorialShorts.mount(d.querySelector('#host'));
  assert.equal(painted.includes('개미 FM'),false);
@@ -3149,8 +3150,8 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.ok(painted.slice(effectAt).includes('엔비디아'));assert.ok(!painted.slice(effectAt).includes('NVDA'),'stock name only, no logo or ticker chip');
  assert.ok(parseFloat(sample('엔비디아').font.split(' ')[1])>=250,'short name is substantially enlarged');assert.ok(translations.some(([x,y])=>x===540&&y>1920*.605&&y<=1920*.615),'pop raised above prior 64.5% height');
  effectAt=painted.length;
- report('mouth','half',{symbol:'AMD',name:'AMD',age:.12,remaining:1.8,interrupted:false});
- assert.ok(painted.slice(effectAt).includes('AMD'));assert.ok(!painted.slice(effectAt).includes('엔비디아'));
+ report('mouth','half',{symbol:'AMD',name:'AMD',age:0,remaining:1.8,interrupted:false,replacing:true});
+ assert.ok(painted.slice(effectAt).includes('AMD'));assert.ok(!painted.slice(effectAt).includes('엔비디아'));assert.equal(sample('AMD').alpha,1,'replacement is immediately visible');
  effectAt=painted.length;report('mouth','half',null);
  assert.ok(!painted.slice(effectAt).includes('AMD')&&!painted.slice(effectAt).includes('엔비디아'));
 
@@ -3656,7 +3657,7 @@ test('repeat mentions restart the large stock pop on each spoken occurrence',()=
  assert.deepEqual(Array.from(mentions,m=>m.symbol),['NVDA','AVGO','NVDA','NVDA']);
  const cues=api.cues(text,mentions,12);
  assert.equal(cues.length,4);
- for(const cue of cues){assert.equal(api.active(cues,cue.start).symbol,cue.symbol);assert.equal(api.active(cues,cue.start).age,0);assert.ok(cue.end-cue.start<=2.000001);}
+ for(const cue of cues){assert.equal(api.active(cues,cue.start).symbol,cue.symbol);assert.equal(api.active(cues,cue.start).age,0);assert.ok(cue.end>cue.start);}
  const adjacent='엔비디아 엔비디아';
  const quick=api.cues(adjacent,api.collect(adjacent,entries),1.9);
  assert.equal(quick.length,2);assert.equal(quick[0].end,quick[1].start);
@@ -3677,7 +3678,7 @@ test('registered market, sector and theme words share the stock cue stream',()=>
  assert.deepEqual(Array.from(matches,m=>m.name),['나스닥','반도체','HBM','엔비디아','브로드컴','엔비디아','달러']);
  const overlaps=api.collect('AI 데이터센터와 데이터센터, 필라델피아 반도체',[],terms);
  assert.deepEqual(Array.from(overlaps,m=>m.name),['AI 데이터센터','데이터센터','필라델피아 반도체']);
- assert.ok(api.cues(spoken,matches,15).every(c=>c.end-c.start<=2.000001));
+ const held=api.cues(spoken,matches,15);assert.equal(held.at(-1).end,15);assert.ok(held.every((c,i)=>i===held.length-1||c.end===held[i+1].start));
 });
 
 test('speech pop uses individual compound sector words and registered economic indicators',()=>{
@@ -3693,7 +3694,7 @@ test('speech pop uses individual compound sector words and registered economic i
  const found=api.collect(spoken,[],terms);
  assert.deepEqual(Array.from(found,m=>m.name),['AI','소프트웨어','우주','항공','전자부품','디스플레이','우주','항공','관세','모바일 D램','디램','시카고 PMI','CPI','신규 실업수당','FOMC 의사록','원·달러 환율','연준','매파적','비둘기파','AI 투자']);
  const timed=api.cues(spoken,found,22);
- assert.equal(timed.length,found.length);assert.ok(timed.every(c=>c.end-c.start<=2.000001));
+ assert.equal(timed.length,found.length);assert.equal(timed.at(-1).end,22);assert.ok(timed.every((c,i)=>i===timed.length-1||c.end===timed[i+1].start));
 });
 
 test('rate news includes standalone interest rates and specific rate terms without changing market or indicator names',()=>{
@@ -3718,4 +3719,20 @@ test('earnings pop words highlight actually spoken metrics and comparisons witho
  const terms=[{kind:'keyword',label:'실적',aliases:['실적 발표']},{kind:'keyword',label:'매출',aliases:['매출액']},{kind:'keyword',label:'영업이익',aliases:['영업 이익']},{kind:'keyword',label:'순이익'},{kind:'keyword',label:'EPS',aliases:['주당순이익','주당 순이익']},{kind:'keyword',label:'상회',aliases:['예상 상회','예상치를 상회']},{kind:'keyword',label:'하회',aliases:['예상 하회','예상치를 하회']},{kind:'keyword',label:'부합',aliases:['예상 부합']},{kind:'keyword',label:'가이던스'},{kind:'keyword',label:'전망 상향',aliases:['전망을 상향']},{kind:'keyword',label:'전망 하향'}];
  const text='실적 발표에서 매출액과 영업이익은 예상치를 상회했다. 순이익은 예상 하회, 주당 순이익은 예상 부합이었다. EPS와 가이던스, 전망을 상향했다. 전망 하향은 없었다. 별도 발표.';
  assert.deepEqual(Array.from(api.collect(text,[],terms),m=>m.name),['실적 발표','매출액','영업이익','예상치를 상회','순이익','예상 하회','주당 순이익','예상 부합','EPS','가이던스','전망을 상향','전망 하향']);
+});
+
+test('large speech typography stays in place until the next name or news end and snaps without a blank frame',()=>{
+ const sandbox={window:{}};require('node:vm').runInNewContext(readFileSync('frontend/js/editorial-stock-mentions.js','utf8'),sandbox);
+ const api=sandbox.window.GaemiGTPEditorialStockMentions;
+ const text='테슬라에 대해 설명하는 아주 긴 이야기가 이어지다가 엔비디아가 등장한다.';
+ const found=api.collect(text,[{symbol:'TSLA',name:'테슬라'},{symbol:'NVDA',name:'엔비디아'}]);
+ const cues=api.cues(text,found,12);
+ assert.equal(cues.length,2);assert.ok(cues[1].start>2);assert.equal(cues[0].end,cues[1].start);
+ assert.equal(api.active(cues,2.5).name,'테슬라');
+ assert.equal(api.active(cues,cues[1].start-.001).name,'테슬라');
+ const next=api.active(cues,cues[1].start);assert.equal(next.name,'엔비디아');assert.equal(next.replacing,true);
+ assert.equal(api.popMotion(next).alpha,1);assert.equal(api.popMotion(next).scale,1);
+ assert.ok(api.popMotion({...next,age:.09}).scale>1.15);
+ assert.equal(api.popMotion({...next,age:.25}).scale,1);
+ assert.equal(api.active(cues,11.99).name,'엔비디아');assert.equal(api.active(cues,12),null);
 });
