@@ -530,3 +530,25 @@
   .gaemi-news-page #mainHeroView .gaemi-home-slogan__note {margin-top:5px;font-size:11px}
   .gaemi-news-page #mainHeroView .gaemi-home-center:has(.gaemi-home-slogan[data-layout="poster"]) .fm-home-typography.is-active {top:108px}
 }
+
+/* Keep the entire existing question + three ranks between the new masthead
+   and the unchanged composer on shorter desktop displays. Tall layouts and
+   portrait phones keep the original rank typography. */
+@media(min-width:641px) and (min-height:541px) and (max-height:850px) {
+  .gaemi-news-page #mainHeroView .gaemi-home-center:has(.gaemi-home-slogan) .fm-home-typography.is-active {gap:clamp(8px,1.6vh,16px);padding:4px 5px 12px}
+  .gaemi-news-page #mainHeroView .gaemi-home-center:has(.gaemi-home-slogan) .fm-home-typography.is-active .gaemi-home-heading {font-size:clamp(17px,min(1.7vw,3vh),30px)}
+  .gaemi-news-page #mainHeroView .gaemi-home-center:has(.gaemi-home-slogan) .fm-home-topics {gap:clamp(6px,1.2vh,12px)}
+  .gaemi-news-page #mainHeroView .gaemi-home-center:has(.gaemi-home-slogan) .fm-home-topic {font-size:clamp(25px,min(4vw,5.5vh),66px)}
+  .gaemi-news-page #mainHeroView .gaemi-home-center:has(.gaemi-home-slogan) .fm-home-topic[data-rank="2"] {font-size:clamp(20px,min(3vw,4vh),48px)}
+  .gaemi-news-page #mainHeroView .gaemi-home-center:has(.gaemi-home-slogan) .fm-home-topic[data-rank="3"] {font-size:clamp(17px,min(2.3vw,3.1vh),38px)}
+}
+@media(min-width:641px) and (min-height:541px) and (max-height:680px) {
+  .gaemi-news-page #mainHeroView .gaemi-home-slogan[data-layout="poster"] .gaemi-home-slogan__row {font-size:clamp(24px,min(10cqw,5.1vh),68px)}
+  .gaemi-news-page #mainHeroView .gaemi-home-center:has(.gaemi-home-slogan) .fm-home-typography.is-active {top:clamp(108px,24vh,160px);bottom:192px;gap:6px}
+}
+/* When a phone is held sideways there is no room for the extra masthead.
+   Retain existing search/topic interactions instead of overlapping them. */
+@media(max-height:480px) and (orientation:landscape) {
+  .gaemi-news-page #mainHeroView .gaemi-home-slogan {display:none}
+  .gaemi-news-page #mainHeroView .gaemi-home-center:has(.gaemi-home-slogan) .fm-home-typography.is-active {top:0}
+}
