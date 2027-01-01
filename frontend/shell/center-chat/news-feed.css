@@ -643,11 +643,7 @@
   font-family:inherit;font-size:14px;font-weight:400;letter-spacing:0;
 }
 
-/* News search: the original blinking mascot beside the original text shimmer. */
-.gaemi-news-page #chatArea .analysis-loading-sequence.fm-news-thinking {flex-direction:row;align-items:center;gap:8px}
-.gaemi-news-page #chatArea .fm-news-thinking-mascot{width:30px;flex:0 0 30px}
-.gaemi-news-page #chatArea .fm-news-thinking-mascot .fm-gaemi-round-lid{animation-delay:-2.5s}
-.gaemi-news-page #chatArea .fm-news-thinking .analysis-loading-message{white-space:nowrap}
+/* News search: reuse the original text-only shimmer. */
 @media(prefers-reduced-motion:reduce){
   .gaemi-news-page #chatArea .analysis-loading-message.is-shimmer{animation:none;background:none;color:var(--gtp-text)}
 }
