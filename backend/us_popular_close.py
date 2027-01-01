@@ -79,7 +79,7 @@ def observed_move_text(text,row,*,title=False):
     # subject is not the analyzed stock's move.
     prefix=suffix[:m.start()]
     if re.search(r"(?:매출|영업이익|순이익|점유율|금리|원가|배당률|국채|지수(?:는|가)|(?:종목|주식|ETF)(?:은|는|이|가))\s*$",prefix):return text
-    if re.search(r"(?:(?:[가-힣]{2,}|[A-Z]{2,})\s*(?:은|는|이|가)\s+)",prefix):return text
+    if not title and re.search(r"(?:(?:[가-힣]{2,}|[A-Z]{2,})\s*(?:은|는|이|가)\s+)",prefix):return text
     rate=float(row["change_pct"]);n=m["num"].replace("−","-")
     down=m["move"] in ("급락","하락","내림")
     if down!=(rate<0) or (n.startswith("-") and not down) or (n.startswith("+") and down):
