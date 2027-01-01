@@ -183,6 +183,37 @@ class ReutersWeekendTest(unittest.TestCase):
         db.execute("UPDATE news SET status='private_ready'")
         self.assertEqual(r.feed(db,now,scope={"AAPL":{"symbol":"NASDAQ:AAPL","name":"애플","aliases":["애플"]}})["items"],[])
 
+    def test_airline_flight_suspension_has_registered_sector_and_theme(self):
+        title="미군 공습 이후 항공사들, 쿠바행 항공편 중단"
+        headline="미군의 공습 이후 항공사들, 쿠바행 항공편 운항 중단"
+        self.assertEqual(r.source_topic(headline),("업종","transport","airline"))
+        self.assertEqual(r.classify_reuters({"headline":headline}),("업종","업종"))
+        self.assertIsNone(r.source_topic("항공사들의 의견을 청취했다"))
+        self.assertIsNone(r.source_topic("항공기 제조업체의 신제품 공개"))
+        self.assertEqual(r.classify_reuters({"headline":"뉴욕 증시 하락, 항공사들 쿠바행 항공편 중단"}),("시장","지수"))
+        now=max(time.time(),r.RESUME_AFTER+1);db=p.connect_db(":memory:")
+        inp={"headline":headline,"body":"항공사들이 쿠바행 항공편을 중단했다.","tickers":[]}
+        out={"publish":True,"title":title,"keyword":"쿠바 항공편 중단",
+             "lines":["항공사들이 쿠바행 항공편을 중단했다."],"markets":[]}
+        db.execute("INSERT INTO news(id,created,title,status,input,result,analyzed_at,source_url) VALUES(?,?,?,?,?,?,?,?)",
+                   ("airline",now,title,"private_ready",json.dumps(inp),json.dumps(out),now,"https://kr.tradingview.com/news/reuters.com,2026:test:0/"))
+        row=r.feed(db,now)["items"][0]
+        self.assertEqual(row["main_category"],"업종")
+        self.assertEqual(row["category"],"업종")
+        self.assertEqual(row["related_sector_ids"],["transport"])
+        self.assertEqual(row["related_sectors"],["운송·물류"])
+        self.assertEqual(row["related_theme_ids"],["airline"])
+        self.assertEqual(row["related_themes"],["항공운송"])
+        self.assertEqual(row["tickers"],[])
+        self.assertEqual(row["markets"],[])
+        self.assertEqual(row["keyword"],"항공사 쿠바행 항공편 중단")
+        self.assertEqual(row["issues"],[row["keyword"]])
+        self.assertEqual(row["title"],title)
+        self.assertEqual(row["body"],out["lines"][0])
+        self.assertEqual(row["id"],p.digest("reuters:airline")[:16])
+        self.assertEqual(r.feed(db,now)["items"][0],row)
+        self.assertEqual(json.loads(db.execute("SELECT result FROM news").fetchone()[0]),out)
+
     def test_explicit_source_sector_and_theme_codes(self):
         for title,pair in [
             ("사이버보안 관련주",("업종","업종")),
