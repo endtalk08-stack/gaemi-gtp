@@ -38,7 +38,7 @@
     '종목':'종목 뉴스입니다.',
     '업종':'섹터 뉴스입니다.',
     '섹터':'섹터 뉴스입니다.',
-    '테마':'테마 뉴스입니다.'
+    '테마':'업종 뉴스입니다.'
   });
   function articleSpeech(current,item,text) {
     if(window.GaemiGTPPageMode!=='news')return text;

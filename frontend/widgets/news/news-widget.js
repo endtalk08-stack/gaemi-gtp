@@ -105,7 +105,7 @@
   const BROADCAST_CATEGORIES = ['속보', '시장', '업종', '종목'];
   const DEFAULT_CATEGORY_VOICES = { 속보: 'M1', 시장: 'F1', 업종: 'F1', 종목: 'F1' };
   const categoryLabel = category => category === '속보' ? '외신' : category === '업종' ? '섹터' : category;
-  const tabLabel = categoryLabel;
+  const tabLabel = category => category === '테마' ? '업종' : categoryLabel(category);
   const IS_EDITORIAL = /^\/editorial(?:\.html)?\/?$/.test(window.location.pathname);
   const IS_BROADCAST_PAGE = !IS_EDITORIAL && window.GaemiGTPPageMode === 'broadcast';
   const VOICE_PREFS_KEY = IS_EDITORIAL ? 'gaemiGTP_editorial_anchor_voices_v1' : 'gaemiGTP_news_anchor_voices_v1';
@@ -564,6 +564,12 @@
   // (ETF category). Stock news (analyst, earnings, Alpaca), wire and other outside articles keep
   // their sector/theme labels but stay in their own tabs, so one article never shows in both.
   const ownSectorThemeNews = item => !isForeign(item) && (mainOf(item) === '업종' || isThemeClose(item) || (item?.ai?.reuters && mainOf(item) === '테마'));
+  function articleTaxonomyLabels(item,kind) {
+    const field=kind==='sector'?'sectors':'industries';
+    // Existing archives may predate the new projection. Do not erase their search metadata.
+    const values=item?.related_classifications ? item.related_classifications[field] : item?.[kind==='sector'?'related_sectors':'related_themes'];
+    return Array.isArray(values)?[...new Set(values.filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim()))]:[];
+  }
   function taxonomyLabels(item, field) {
     return Array.isArray(item?.[field])
       ? [...new Set(item[field].filter(x => typeof x === 'string').map(x => x.trim()).filter(Boolean))]
@@ -576,7 +582,7 @@
   function taxonomyOptions(field) {
     return [...new Set([
       ...currentItems().filter(eligibleNews), ...(ai()?.newsItems() || [])
-    ].filter(ownSectorThemeNews).flatMap(item => taxonomyLabels(item, field)))].sort((a,b) => a.localeCompare(b,'ko'));
+    ].filter(ownSectorThemeNews).flatMap(item => articleTaxonomyLabels(item,field==='related_sectors'?'sector':'industry')))].sort((a,b) => a.localeCompare(b,'ko'));
   }
   function taxonomyFilterMarkup() {
     const field = taxonomyField();
@@ -592,7 +598,7 @@
   function matches(item) {
     const c=eligibleNews(item) && inCategory(item);
     const q=normalizeNewsSearch(query);
-    const fields=[item.title,item.summary,item.body,item.source,item.category,...(item.tickers||[]),...taxonomyLabels(item,'related_sectors'),...taxonomyLabels(item,'related_themes')];
+    const fields=[item.title,item.summary,item.body,item.source,item.category,...(item.tickers||[]),...taxonomyLabels(item,'related_sectors'),...taxonomyLabels(item,'related_themes'),...articleTaxonomyLabels(item,'sector'),...articleTaxonomyLabels(item,'industry')];
     return c && (!q || fields.map(normalizeNewsSearch).join(' ').includes(q));
   }
   // Theme movements may also match directional filters; market movement is now the display subcategory.
@@ -613,11 +619,19 @@
     const field = taxonomyField(tab);
     if (field) {
       if (!subMatches(item, part)) return false;
+      if (item.related_classifications) {
+        // New canonical article classification: broad sector and detailed industry
+        // are distinct views of the same saved article, not AI-created memberships.
+        if (!ownSectorThemeNews(item)) return false;
+        const labels=articleTaxonomyLabels(item,tab==='업종'?'sector':'industry');
+        if(label)return labels.includes(label);
+        return labels.length>0 || (tab==='테마' && (isSectorWhyUp(item)||isThemeClose(item)||main==='테마'||main==='업종'));
+      }
       if (isSectorWhyUp(item) && tab!=='업종') return false;
       if (item?.ai?.reuters && main !== tab) return false;
       if (isThemeClose(item) && tab !== '테마') return false;
       if (!ownSectorThemeNews(item)) return false;
-      const labels = taxonomyLabels(item, field);
+      const labels = articleTaxonomyLabels(item,field==='related_sectors'?'sector':'industry');
       if (label) return labels.includes(label);
       // Keep existing ETF/industry news in the sector view even without new metadata.
       return labels.length > 0 || (tab === '업종' && main === '업종') || (item?.ai?.reuters && main === tab);
@@ -1121,7 +1135,7 @@
       node.innerHTML = '<div class="gnw-onair-subject" data-gnw-onair-subject></div><div class="gnw-onair-classification"><span data-gnw-onair-main></span><span data-gnw-onair-sub></span></div>';
       document.body.appendChild(node);
     }
-    const displayMain = categoryLabel(meta.main);
+    const displayMain = isSectorWhyUp(item)||isThemeClose(item)||meta.main==='테마'?'업종':categoryLabel(meta.main);
     node.querySelector('[data-gnw-onair-subject]').textContent = meta.subject || displayMain;
     node.querySelector('[data-gnw-onair-main]').textContent = meta.subject ? displayMain : '';
     node.querySelector('[data-gnw-onair-sub]').textContent = meta.sub;
@@ -1143,8 +1157,8 @@
   function showBroadcastTaxonomy(item) {
     if (!IS_BROADCAST_PAGE) return;
     // Use every saved sector/theme exactly as registered. No ranking or guessing.
-    const sectors = taxonomyLabels(item, 'related_sectors');
-    const themes = taxonomyLabels(item, 'related_themes');
+    const sectors = articleTaxonomyLabels(item,'sector');
+    const themes = articleTaxonomyLabels(item,'industry');
     let node = document.querySelector('[data-gnw-onair-taxonomy]');
     if (!node) {
       node = document.createElement('div');
@@ -1170,7 +1184,7 @@
       const heading = document.createElement('div');
       heading.className = 'gnw-onair-taxonomy-title';
       heading.setAttribute('data-gnw-onair-side-title', kind);
-      heading.textContent = kind === 'sector' ? '섹터' : '테마';
+      heading.textContent = kind === 'sector' ? '섹터' : '업종';
       side.replaceChildren(heading);
       for (const label of labels) {
         const tag = document.createElement('span');
@@ -1540,12 +1554,12 @@
     // Use the same verified subject, category, movement and taxonomy as the live character.
     // The recorder reuses data without mutating the article or the broadcast presentation.
     const meta = broadcastHeadlineMetadata(item);
-    const sectors = taxonomyLabels(item,'related_sectors');
-    const themes = taxonomyLabels(item,'related_themes');
+    const sectors = articleTaxonomyLabels(item,'sector');
+    const themes = articleTaxonomyLabels(item,'industry');
     const caption = String(broadcastCaption(item)||'');
     const subject = meta.subject || categoryLabel(meta.main) || '개미 FM';
     const keyword = subject && caption.startsWith(subject+' ') ? caption.slice(subject.length+1) : caption;
-    return {subject,market:'',main:meta.subject?categoryLabel(meta.main):'',sub:meta.sub,direction:meta.direction,keyword,
+    return {subject,market:'',main:meta.subject?(isSectorWhyUp(item)||isThemeClose(item)||meta.main==='테마'?'업종':categoryLabel(meta.main)):'',sub:meta.sub,direction:meta.direction,keyword,
       sectors,themes,tags:[...sectors,...themes]};
   }
   function playEditorialShort(article, report, options = {}) {
@@ -2319,11 +2333,11 @@
       ${bodyHtml}
       ${item.indicator_intro ? `<section class="gnw-detail-section"><h4>지표 설명</h4><p class="gnw-stock-intro">${escape(item.indicator_intro)}</p></section>` : ''}
       ${item.issues?.length ? `<section class="gnw-detail-section"><h4>관련 이슈</h4><div class="gnw-chips">${issueChips(item.issues)}</div></section>` : ''}
-      ${item.related_sectors?.length ? `<section class="gnw-detail-section"><h4>관련 섹터</h4><div class="gnw-chips">${chips(item.related_sectors)}</div></section>` : ''}
-      ${item.related_themes?.length ? `<section class="gnw-detail-section"><h4>관련 테마</h4><div class="gnw-chips">${chips(item.related_themes)}</div></section>` : ''}
+      ${articleTaxonomyLabels(item,'sector').length ? `<section class="gnw-detail-section"><h4>관련 섹터</h4><div class="gnw-chips">${chips(articleTaxonomyLabels(item,'sector'))}</div></section>` : ''}
+      ${articleTaxonomyLabels(item,'industry').length ? `<section class="gnw-detail-section"><h4>관련 업종</h4><div class="gnw-chips">${chips(articleTaxonomyLabels(item,'industry'))}</div></section>` : ''}
       ${item.tickers?.length ? `<section class="gnw-detail-section"><h4>관련 종목</h4><div class="gnw-stock-list">${stockRows}</div></section>` : ''}
       ${item.markets?.length ? `<section class="gnw-detail-section"><h4>관련 시장</h4><div class="gnw-stock-list">${marketRows}</div></section>` : ''}
-      ${item.industries?.length ? `<section class="gnw-detail-section"><h4>관련 산업·테마</h4><div class="gnw-chips">${chips(item.industries)}</div></section>` : ''}
+      ${item.industries?.length ? `<section class="gnw-detail-section"><h4>기사 관련 이슈</h4><div class="gnw-chips">${chips(item.industries)}</div></section>` : ''}
       ${item.article_format === 'us_popular_close' && item.related_members?.length ? `<section class="gnw-detail-section"><h4>관련 구성종목</h4><div class="gnw-chips">${chips(item.related_members.map(m=>m.name))}</div></section>` : ''}
       ${isThemeClose(item) && !IS_EDITORIAL ? '' : (item.article_format === 'us_popular_close' || isThemeClose(item)) && item.source_articles?.length ? item.source_articles.filter(r=>/^https?:\/\//.test(r.url)).map(r=>`<a class="gnw-source-link" href="${escape(r.url)}" target="_blank" rel="noopener noreferrer">${escape(r.title)} ↗</a>`).join('<br>') : item.url ? `<a class="gnw-source-link" href="${escape(item.url)}" target="_blank" rel="noopener noreferrer">기사 원문 ↗</a>` : ''}
     `;
@@ -2484,7 +2498,7 @@
     return [...out];
   }
   // captionOf: the same keyword caption the broadcast shows while reading an article (뉴스 페이지 첫 화면 최신 기사 5줄, 민재 2026-12-21).
-  window.GaemiGTPNewsWidget={mount,setItems,relatedStockName,loadRelatedRankingNames,showChatCaption,hideChatCaption,categoriesOf,
+  window.GaemiGTPNewsWidget={mount,setItems,articleTaxonomyLabels,relatedStockName,loadRelatedRankingNames,showChatCaption,hideChatCaption,categoriesOf,
     captionOf: broadcastCaption,
     ...(IS_BROADCAST_PAGE?{toggleHeaderBroadcast,stopBroadcastReading:stopBroadcast,isHeaderLiveActive,updateHeaderBroadcastUI}:{}),
     playEditorialShort, configureEditorial(control){if (IS_EDITORIAL) { deskControl=control;render(); }}};

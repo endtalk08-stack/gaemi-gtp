@@ -69,7 +69,7 @@ jobs:
           test -s frontend/index.html
           test -s functions/market/us-daily-chart.js
           test -s functions/stocks/us/instruments.json.js
-          grep -Fq '오늘 미국 상승 테마 뭐야?' frontend/index.html
+          grep -Fq '오늘 미국 강세 업종 뭐야?' frontend/index.html
           grep -Fq '전일 대비 거래량 폭증한 미국 종목 알려줘' frontend/index.html
           grep -Fq '52주 신고가 신저가 종목 알려줘' frontend/index.html
           grep -Eq 'market-sidebar\.js\?v=[^"]+' frontend/index.html

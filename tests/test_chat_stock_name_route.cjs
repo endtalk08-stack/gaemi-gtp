@@ -717,7 +717,7 @@ test('FM NEWS continuous listening introduces a changed category only, without c
   w.eval(fs.readFileSync(path.join(__dirname,'..','frontend/js/news-play.js'),'utf8'));
   w.GaemiGTPNewsPlay.toggle();
   for(let i=0;i<entries.length;i++){callback('done');timers.shift()?.();}
-  assert.deepEqual(spoken,['외신입니다. 본문 0','본문 1','종목 뉴스입니다. 본문 2','시장 뉴스입니다. 본문 3','섹터 뉴스입니다. 본문 4','테마 뉴스입니다. 본문 5','본문 6']);
+  assert.deepEqual(spoken,['외신입니다. 본문 0','본문 1','종목 뉴스입니다. 본문 2','시장 뉴스입니다. 본문 3','섹터 뉴스입니다. 본문 4','업종 뉴스입니다. 본문 5','본문 6']);
   assert.deepEqual(entries.map(e=>e.text),entries.map((_,i)=>'본문 '+i));
   w.GaemiGTPPageMode='broadcast';
   w.GaemiGTPNewsPlay.toggle();
@@ -854,12 +854,12 @@ test('literal sector and theme queries use the existing main-category filter, no
   w.setTimeout = (fn,ms,...args) => realSearchTimeout(fn,ms===5000?2000:ms,...args);
   const ids=()=>[...d.querySelectorAll('[data-chat-news-article]')].map(x=>x.dataset.chatNewsArticle);
   const settle=()=>new Promise(resolve=>setTimeout(resolve,2100));
-  for(const term of ['섹터','섹터 분류','업종']){
+  for(const term of ['섹터','섹터 분류']){
     w.GaemiGTPApp.requestStock(term);await settle();assert.deepEqual(ids(),['sector'],term);
     assert.equal(d.querySelector('[data-chat-news-article="sector"] .fm-news-category-major').textContent,'섹터');
     assert.equal(d.querySelector('[data-chat-news-article="sector"] .fm-news-category-minor'),null);
   }
-  w.GaemiGTPApp.requestStock('테마');await settle();assert.deepEqual(ids(),['theme']);
+  for(const term of ['업종','테마']){w.GaemiGTPApp.requestStock(term);await settle();assert.deepEqual(ids(),['theme'],term);}
   w.GaemiGTPApp.requestStock('HBM');await settle();assert.deepEqual(ids(),['stock']);
   rows=rows.filter(x=>x.id!=='sector');w.GaemiGTPApp.requestStock('섹터');await settle();
   assert.deepEqual(ids(),[]);assert.match(d.getElementById('chatArea').textContent,/관련 뉴스가 없습니다/);

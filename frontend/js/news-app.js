@@ -233,9 +233,10 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
     }
     function fmNewsArticle(item,body,marks) {
       const targets=fmNewsTargets(item,marks);
-      const sectors=fmLabels(item.related_sectors),themes=fmLabels(item.related_themes);
-      const categoryName=value=>fmText(value)==='업종'?'섹터':fmText(value)==='속보'?'외신':fmText(value);
-      const main=categoryName(item.main_category),sub=categoryName(item.display_category);
+      const sectors=window.GaemiGTPNewsWidget?.articleTaxonomyLabels?.(item,'sector')||fmLabels(item.related_sectors),themes=window.GaemiGTPNewsWidget?.articleTaxonomyLabels?.(item,'industry')||fmLabels(item.related_themes);
+      const categoryName=value=>fmText(value)==='업종'?'섹터':fmText(value)==='테마'?'업종':fmText(value)==='속보'?'외신':fmText(value);
+      const industry=['us_sector_why_up','kr_sector_why_up','us_sector_why_down','kr_sector_why_down','us_theme_close'].includes(item.article_format);
+      const main=industry?'업종':categoryName(item.main_category),sub=categoryName(item.display_category);
 
       // The saved editorial headline belongs to the article, while the existing
       // issue keyword remains the shared widget/caption label. Some legacy
@@ -333,7 +334,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
             if(!key||seen.has(key))continue;
             seen.add(key);
             const chip=fmLink(value,()=>requestNews(value,kind==='issue'?null:{newsTag:{kind,value}}),'fm-news-tag');
-            chip.title=({issue:'이슈',sector:'섹터',theme:'테마'})[kind]+': '+value;
+            chip.title=({issue:'이슈',sector:'섹터',theme:'업종'})[kind]+': '+value;
             group.appendChild(chip);
           }
           if(group.childElementCount)tags.appendChild(group);
@@ -369,7 +370,8 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
     function hasNewsTaxonomy(item,kind,value) {
       const key=fmComparable(value);
       const field=kind==='sector'?'related_sectors':kind==='theme'?'related_themes':'';
-      return Boolean(field&&key&&fmLabels(item[field]).some(label=>fmComparable(label)===key));
+      const labels=window.GaemiGTPNewsWidget?.articleTaxonomyLabels?.(item,kind==='sector'?'sector':'industry')||fmLabels(item[field]);
+      return Boolean(field&&key&&labels.some(label=>fmComparable(label)===key));
     }
     function findNews(rows, query, selection) {
       const term = searchNorm(query);
@@ -388,8 +390,8 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       if (fmNewsMode() && !selection?.symbol && !selection?.newsMarket) {
         // Literal category names are different from article-level tags. Use
         // exactly the existing news category view (업종 is displayed as 섹터).
-        const group=['섹터','섹터분류','업종','업종분류'].includes(term) ? '섹터'
-          : ['테마','테마분류'].includes(term) ? '테마' : '';
+        const group=['섹터','섹터분류'].includes(term) ? '섹터'
+          : ['업종','업종분류','테마','테마분류'].includes(term) ? '업종' : '';
         if(group)return newest(rows.filter(item=>(window.GaemiGTPNewsWidget?.categoriesOf?.(item)||[]).includes(group)));
         const taxonomyMatches=rows.filter(item=>['sector','theme'].some(kind=>hasNewsTaxonomy(item,kind,query)));
         if(taxonomyMatches.length)return newest(taxonomyMatches);

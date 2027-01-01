@@ -15,7 +15,7 @@ test('news categories follow the news widget tabs exactly: wire news = 외신 (+
   assert.deepEqual(of({ source: '개미지티피', category: '실적' }), ['실적', '전체', '종목'].sort());
   assert.deepEqual(of({ source: '개미지티피', category: '경제지표' }), ['시장', '전체', '지표'].sort());
   assert.deepEqual(of({ source: '개미지티피', category: 'ETF', related_sectors: ['반도체'] }), ['ETF', '섹터', '전체'].sort());
-  assert.deepEqual(of({ source: '개미지티피', category: 'ETF', related_themes: ['AI 반도체'] }), ['ETF', '섹터', '전체', '테마'].sort());
+  assert.deepEqual(of({ source: '개미지티피', category: 'ETF', related_themes: ['AI 반도체'] }), ['ETF', '섹터', '전체', '업종'].sort());
   assert.deepEqual(of({source:'개미지티피',category:'왜 올랐어?',article_format:'kr_popular_published_summary'}), ['왜 올랐어?','전체','종목'].sort());
   assert.deepEqual(of({source:'개미지티피',category:'왜 떨어졌어?',article_format:'us_popular_close'}), ['왜 하락했어?','전체','종목'].sort());
   assert.deepEqual(of({source:'개미지티피',category:'왜 하락했어?',article_format:'us_popular_close'}), ['왜 하락했어?','전체','종목'].sort());
@@ -188,8 +188,8 @@ test('home topics cycle three ranked entries per kind without extra data request
   d.querySelector('.fm-home-topic--stock').click();
   cycle();assert.ok(d.querySelector('.is-rolling-out'));finishRoll();
   assert.deepEqual(words(),['HBM','자율주행','스마트폰']);
-  assert.equal(heading(),'어떤 테마를 듣고 싶으세요?');
-  assert.equal(d.querySelector('.fm-home-topic-noun').textContent,'테마');assert.equal(d.querySelector('.fm-home-topic-particle').textContent,'를');
+  assert.equal(heading(),'어떤 업종을 듣고 싶으세요?');
+  assert.equal(d.querySelector('.fm-home-topic-noun').textContent,'업종');assert.equal(d.querySelector('.fm-home-topic-particle').textContent,'을');
   d.querySelector('.fm-home-topic--theme').click();
   assert.equal(clicks[0].selection.newsTag.kind,'sector');assert.equal(clicks[0].selection.newsTag.value,'반도체');
   assert.equal(clicks[1].selection.symbol,'SPCX');

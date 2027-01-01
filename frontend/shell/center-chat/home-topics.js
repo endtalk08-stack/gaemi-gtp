@@ -26,7 +26,7 @@
       seen.add(id);
       for(const [kind,field] of [['sector','related_sectors'],['theme','related_themes']]){
         const tags=new Map();
-        for(const v of Array.isArray(row[field])?row[field]:[]){
+        for(const v of window.GaemiGTPNewsWidget?.articleTaxonomyLabels?.(row,kind==='sector'?'sector':'industry')||(Array.isArray(row[field])?row[field]:[])){
           const label=clean(v),key=label.normalize('NFKC').replace(/\s+/g,'').toLowerCase();
           if(key)tags.set(key,label);
         }
@@ -51,7 +51,7 @@
   panel.className='fm-home-typography is-loading';
   const area=document.createElement('div');
   area.className='fm-home-topics';
-  area.setAttribute('aria-label','최근 24시간 뉴스에 자주 등장한 섹터·종목·테마');
+  area.setAttribute('aria-label','최근 24시간 뉴스에 자주 등장한 섹터·종목·업종');
   area.setAttribute('data-home-topics','');
   area.hidden=true;
   heading.before(panel);
@@ -59,8 +59,8 @@
   const fallbackHeading='어떤 섹터를 듣고 싶으세요?';
   heading.textContent=fallbackHeading;
   const kinds=['sector','stock','theme'];
-  const labels={sector:'섹터',stock:'종목',theme:'테마'};
-  const particles={sector:'를',stock:'을',theme:'를'};
+  const labels={sector:'섹터',stock:'종목',theme:'업종'};
+  const particles={sector:'를',stock:'을',theme:'을'};
   let painted='', ranked={sector:[],stock:[],theme:[]}, phase=0, cycle=0, transition=0;
   function draw(){
     if(transition){clearTimeout(transition);transition=0;}
