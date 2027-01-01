@@ -37,6 +37,11 @@
       document.body.classList.toggle('left-context-open', !!saved?.leftContextOpen);
       document.body.classList.toggle('left-plugin-open', !!saved?.leftPluginOpen);
 
+      if (window.GaemiGTPPageMode === 'news') {
+        // Old menu entries now return to the fixed schedule sidebar. Keep the user's outer panel visibility.
+        document.body.classList.toggle('left-home-open', !!(saved?.leftHomeOpen || saved?.leftMarketOpen || saved?.leftContextOpen || saved?.leftPluginOpen));
+        document.body.classList.remove('left-market-open','left-context-open','left-plugin-open','right-panel-maximized');
+      }
       if (saved?.leftContextOpen || saved?.leftPluginOpen) document.body.classList.remove('left-market-open');
       if (saved?.leftContextOpen) document.body.classList.remove('left-plugin-open');
       if (saved?.leftPluginOpen) document.body.classList.remove('left-context-open');
