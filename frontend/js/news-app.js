@@ -535,6 +535,8 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
             entries.clear();
           }
           line.classList.remove('animate-pulse','is-shimmer');
+          loading.classList.remove('fm-news-thinking');
+          loading.querySelector('.fm-news-thinking-mascot')?.remove();
           line.textContent = search ? '관련 뉴스가 없습니다' : '표시할 뉴스가 없습니다';
           return;
         }
@@ -633,7 +635,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         loadingTimer = setTimeout(() => {
           waitingForSearch = false;
           if (session?.id === id && loading.isConnected) update(source.getItems());
-        }, initial.length ? 2000 : 4000);
+        }, 5000);
       } else {
         if (initial.length) update(initial);
         else loadingTimer = setTimeout(() => {
@@ -670,12 +672,29 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         area.appendChild(row);
       }
       const loading = document.createElement('div');
-      loading.className = 'analysis-loading-sequence';
+      loading.className = all ? 'analysis-loading-sequence' : 'analysis-loading-sequence fm-news-thinking';
       loading.setAttribute('role','status');
       const line = document.createElement('div');
       line.className = all ? 'gtp-chat-copy font-semibold animate-pulse' : 'analysis-loading-message is-visible is-shimmer';
       line.setAttribute('aria-live','polite');
       line.textContent = all ? '조회 중입니다' : 'Thinking ...';
+      if (!all) {
+        const mascot = document.createElement('span');
+        mascot.className = 'fm-gaemi-float-body fm-news-thinking-mascot';
+        mascot.setAttribute('aria-hidden','true');
+        const image = document.createElement('img');
+        image.className = 'fm-gaemi-floating-picture';
+        image.src = 'assets/gaemi-playing.png?v=20261226-bent';
+        image.alt = '';
+        image.draggable = false;
+        mascot.appendChild(image);
+        for (const side of ['left','right']) {
+          const lid = document.createElement('span');
+          lid.className = 'fm-gaemi-round-lid fm-gaemi-round-lid--' + side;
+          mascot.appendChild(lid);
+        }
+        loading.appendChild(mascot);
+      }
       loading.appendChild(line);
       area.appendChild(loading);
       const id = session.id;
@@ -684,10 +703,12 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       if (!connectNewsPreview(loading, line, id, all ? null : {query, selection}, session.category)) loadingTimer = setTimeout(() => {
         if (session?.id !== id || !loading.isConnected) return;
         line.classList.remove('animate-pulse','is-shimmer');
+          loading.classList.remove('fm-news-thinking');
+          loading.querySelector('.fm-news-thinking-mascot')?.remove();
         line.textContent = all ? '뉴스 검색 기능 준비 중' : '뉴스 데이터를 불러올 수 없습니다';
         // Preview the existing article actions below the body, without fabricating an article.
         if (all) window.GaemiGTPFirstReplyActions?.appendFirstReplyActions?.(line, line.textContent, 'news-preview-' + id, '뉴스');
-      }, 4000);
+      }, all ? 4000 : 5000);
       if (record) {
         const key = 'news-search:' + Date.now().toString(36) + '-' + id;
         const recentId = window.GaemiGTPSidebarHome?.recordRecent?.('stock', query, key, currentAppMode);
