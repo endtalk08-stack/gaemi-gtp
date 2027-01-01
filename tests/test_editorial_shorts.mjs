@@ -71,3 +71,28 @@ test('admin-only stock pops use the actual WAV duration, switch immediately, and
  assert.match(ui,/if\(!portrait\|\|!mention\?\.symbol/);
  assert.match(news,/stockEffects\.active\(mentionCues,audio\.currentTime\)/);
 });
+
+test('opt-in Shorts playback invokes full-word matcher with the actual issuer registry and refreshed scripts',()=>{
+ assert.match(desk,/editorial-stock-mentions\.js\?v=20270101-full-word-noun-strict-v9/);
+ assert.match(desk,/news-widget\.js\?v=[^"]+full-word-noun-strict-v9/);
+ const real=news.slice(news.indexOf('function playEditorialShort('),news.indexOf('function hideBroadcastTalker('));
+ const registry=[{symbol:'GEV',name:'GE 버노바'}],article={title:'GE 버노바의 공급 확대'};
+ const seen=[];
+ const api={fullSpeechMentions(text,registered,entries){seen.push({text,registered,entries});return [];}};
+ const collect=[{symbol:'GEV',name:'GE 버노바',offset:0,length:6}];
+ const invoke=new Function('api','registry','collect','article',`
+   const IS_EDITORIAL=true,deskControl={},broadcast={running:false,previewing:false};
+   const window={GaemiGTPEditorialStockMentions:api};
+   let editorialShortSession=null;
+   const broadcastText=item=>item.title,broadcastSpeechText=text=>text;
+   const editorialMentionEntries=item=>{if(item!==article)throw Error('wrong article');return registry;};
+   const speechMentionMatches=(api,text,item)=>collect;
+   const TTS_ENDPOINT='unused',voiceForBroadcastItem=()=>'',fetch=()=>new Promise(()=>{});
+   ${real}
+   return playEditorialShort(article,()=>{},{fullSpeechEffects:true});
+ `);
+ const handle=invoke(api,registry,collect,article);
+ assert.ok(handle);
+ assert.deepEqual(seen,[{text:article.title,registered:collect,entries:registry}]);
+ handle.stop();
+});
