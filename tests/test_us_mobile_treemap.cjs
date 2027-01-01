@@ -55,3 +55,43 @@ test('desktop, non-broadcast pages and non-standard maps never enter phone layou
     assert.equal(api.useMobileUsBands(list),false);
   }
 });
+
+// Real production renderer in a DOM using explicit synthetic cap/return fixtures.
+// No live quote or API is requested by this regression.
+test('actual US heatmap renderer retains every fixture stock at 500, 375 and desktop',()=>{
+  const {JSDOM}=require('jsdom');
+  const css=readFileSync('frontend/widgets/industry/industry-widget.css','utf8');
+  const geometry=js.slice(js.indexOf('    const TREEMAP_MIN_WIDTH ='),js.indexOf('    const bindIndustryTreemapResize ='));
+  const render=js.slice(js.indexOf('    const renderIndustryMapFor ='),js.indexOf('    const renderIndustryMap ='));
+  const roster={software:['ANT','AAPL','MSFT','PANW','CRWD','ORCL','CSCO','PLTR'],semiconductors:['NVDA','MU','SNDK','AMD','AVGO','INTC','TSM','MRVL','ASML','LRCX','AMAT','SKHY'],healthcare:['LLY','GILD','MRNA','UNH'],bitcoin_related:['MSTR','COIN','HOOD','IREN'],energy:['GEV','LNG','XOM','CVX'],communication:['SPCX','META','GOOGL','APP'],finance:['JPM','V','BRKB','MA'],consumer_staples:['WMT','COST','KO','PEP'],industrials:['BE','UBER','CAT','VRT'],consumer_discretionary:['TSLA','AMZN','HD','BKNG']};
+  const data={items:Object.entries(roster).map(([key,tickers])=>({key,stocks:tickers.map((symbol,i)=>({symbol,name:symbol,market_cap_usd:1e9*(30-i),change_pct:1+i/10}))}))};
+  const count=Object.values(roster).flat().length;
+  for(const [viewport,width] of [[500,500],[375,375],[1440,1156]]){
+    const dom=new JSDOM('<style>'+css+'</style><main id="mainContent"><div id="centralWidgetDockBody"><div data-central-widget-id="industry"><div class="industry-sector-us-standard" data-industry-widget-target><div id="marketIndustryMap"></div></div></div></div></main>',{url:'https://example.test/broadcast',runScripts:'outside-only'});
+    const w=dom.window,d=w.document;w.GaemiGTPPageMode='broadcast';
+    Object.defineProperty(w,'innerWidth',{value:viewport});Object.defineProperty(w,'innerHeight',{value:975});
+    const map=d.getElementById('marketIndustryMap');Object.defineProperty(map,'clientWidth',{value:width});
+    map.getBoundingClientRect=()=>({top:50});d.getElementById('mainContent').getBoundingClientRect=()=>({top:0,bottom:975});
+    const stubs="let requestedIndustryHeight=0,industryTreemapSizeKey='',industryRestQuotes=[],industryMapVerifiedAt=0;const bindIndustryTreemapResize=()=>{},canonicalCompanyTicker=x=>x,canonicalMarkTicker=x=>x,industrySymbol=x=>x,industryTickerMark=()=>document.createElement('span'),tradingValueDisplayName=x=>x.symbol,industryQuoteFor=()=>null,closeExpired=()=>false,formatChange=x=>x==null?'':x.toFixed(2)+'%',mapTileColor=()=>({tone:'is-up heat-mid'}),rememberIndustryEtfQuotes=()=>{},verifiedHeatmap=()=>false;";
+    const paint=w.eval('(()=>{'+stubs+geometry+render+';return renderIndustryMapFor;})()');
+    paint(data,map);
+    const rows=[...map.querySelectorAll('.industry-map-treemap-sector')],tiles=[...map.querySelectorAll('[data-industry-symbol]')];
+    assert.equal(rows.length,10);assert.equal(tiles.length,count);assert.equal(new Set(tiles.map(x=>x.dataset.industrySymbol)).size,count);
+    assert.ok(tiles.every(tile=>parseFloat(tile.style.width)>0&&parseFloat(tile.style.height)>0));
+    assert.ok(rows.every(row=>row.querySelector('.industry-map-sector-name').textContent));
+    if(viewport<=767){
+      assert.ok(map.classList.contains('industry-map-mobile-bands'));
+      assert.ok(parseFloat(map.style.height)>975);
+      assert.ok(rows.slice(0,2).every(row=>parseFloat(row.style.width)===width));
+      assert.equal(rows[0].dataset.industrySectorKey,'information_technology');assert.equal(rows[1].dataset.industrySectorKey,'theme_semiconductors');
+      assert.ok(rows.every(row=>parseFloat(row.querySelector('.industry-map-sector').style.getPropertyValue('--us-board-sector-head-font'))>=9));
+      assert.ok(rows.every(row=>parseFloat(row.style.top)+parseFloat(row.style.height)<=parseFloat(map.style.height)));
+      assert.ok(tiles.filter(tile=>!tile.classList.contains('industry-map-stock-no-text')&&!tile.classList.contains('industry-map-stock-rate-only')).every(tile=>parseFloat(tile.style.getPropertyValue('--industry-treemap-font'))>=9));
+    }else{
+      assert.equal(map.classList.contains('industry-map-mobile-bands'),false);
+      assert.equal(parseFloat(map.style.height),662);
+      assert.ok(rows.every(row=>!row.hasAttribute('data-industry-mobile-band')));
+    }
+    dom.window.close();
+  }
+});
