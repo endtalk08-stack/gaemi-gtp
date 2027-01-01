@@ -40,7 +40,7 @@ test('Shorts controls belong to the draggable widget header and redundant guidan
   const head=ui.match(/head\.innerHTML=.*$/m)?.[0]||'';
   assert.match(head,/data-widget-drag-handle="editorial-shorts"/);
   assert.match(head,/data-esh-play/);
-  assert.doesNotMatch(head,/data-esh-full/);
+  assert.doesNotMatch(head,/data-esh-full(?:\s|=|>)/); // obsolete full-screen control, not full-speech pop
   assert.match(head,/aria-controls="editorialShortsBody"/);
   assert.match(css,/\.esh-head \.gsc-head__title\{flex:1/);
   assert.match(css,/editorial-shorts"\] \{[^}]*background:none/);
@@ -73,7 +73,7 @@ test('admin-only stock pops use the actual WAV duration, switch immediately, and
 });
 
 test('opt-in Shorts playback invokes full-word matcher with the actual issuer registry and refreshed scripts',()=>{
- assert.match(desk,/editorial-stock-mentions\.js\?v=20270101-full-word-noun-strict-v9/);
+ assert.match(desk,/editorial-stock-mentions\.js\?v=20270102-all-spoken-v11/);
  assert.match(desk,/news-widget\.js\?v=[^"]+full-word-noun-strict-v9/);
  const real=news.slice(news.indexOf('function playEditorialShort('),news.indexOf('function hideBroadcastTalker('));
  const registry=[{symbol:'GEV',name:'GE 버노바'}],article={title:'GE 버노바의 공급 확대'};

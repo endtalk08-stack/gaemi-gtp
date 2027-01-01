@@ -23,6 +23,24 @@ def paragraphs(result):
     parts = [s.strip() for s in re.split(r"\n\s*\n|(?<=[다요죠음됨함]\.)\s+", summary) if s.strip()]
     return [parts[0], " ".join(parts[1:])] if len(parts) >= 2 else parts
 
+def korean_article(title, paragraphs, keyword):
+    """Reject untranslated model output, not English company/model identifiers.
+
+    The product is a Korean article. Every text field must contain Hangul,
+    and substantial paragraphs must not be predominantly Latin prose.
+    Do not change or delete the original private record.
+    """
+    fields = [title, *paragraphs, keyword]
+    if not paragraphs:
+        return False
+    for field in fields:
+        hangul = len(re.findall(r"[가-힣]", str(field or "")))
+        latin = len(re.findall(r"[A-Za-z]", str(field or "")))
+        if not hangul or latin > max(40, 2 * hangul):
+            return False
+    return True
+
+
 def valid_profile(value):
     return isinstance(value, str) and 5 <= len(value.strip()) <= 160 and "\n" not in value and "\r" not in value
 
@@ -118,7 +136,7 @@ def build_feed(db_path=DB, now=None):
             summary = "\n\n".join(lines)
             keyword = grounded_keyword(title, summary, keyword)
             category = result.get("category")
-            if result.get("publish") is not True or not all((title, summary, keyword)) or category not in CATEGORIES:
+            if result.get("publish") is not True or not all((title, summary, keyword)) or category not in CATEGORIES or not korean_article(title, lines, keyword):
                 continue
             tickers = raw.get("tickers") or [ticker]
             tickers = list(dict.fromkeys(s for s in tickers if isinstance(s,str) and
