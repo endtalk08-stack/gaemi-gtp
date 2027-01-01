@@ -3,7 +3,7 @@ import asyncio, datetime as dt, hashlib, html, json, os, re, sqlite3, time, fcnt
 import urllib.request, urllib.parse, urllib.error
 from pathlib import Path
 from collections import Counter
-from backend.us_alpaca_public_export import valid_profile, shared_profiles, cached_profiles
+from backend.us_alpaca_public_export import valid_profile, shared_profiles, cached_profiles, grounded_keyword
 from backend.us_stock_news_scope import US_NEWS_NAMES, US_NEWS_SYMBOLS, ALPACA_NEWS_SYMBOLS, canonical_news_symbol
 
 MODEL="qwen/qwen3.8-27b"
@@ -232,6 +232,8 @@ def process(db,groq,stats):
             title=clean(x.get("title"));lines=x.get("lines");keyword=clean(x.get("keyword"))
             lines=[clean(s) for s in lines] if isinstance(lines,list) and bool(lines) and all(isinstance(s,str) for s in lines) else []
             summary="\n\n".join(lines) if lines and all(lines) else ""
+            keyword=grounded_keyword(title,summary,keyword)
+            x["keyword"]=keyword
             x["lines"]=lines; x["summary"]=summary
             cat=x.get("category");state="rejected";event=None
             if x.get("publish") is True and title and summary and keyword and cat in CATEGORIES and len(keyword)<=100:
