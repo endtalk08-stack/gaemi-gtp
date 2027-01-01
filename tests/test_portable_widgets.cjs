@@ -1682,13 +1682,20 @@ test('news page has schedule on left, watchlist on right and no widget drop zone
   broadcast.window.close();
 });
 
-test('fixed news cards are always expanded, have no close or fold controls, and restore after legacy empty state',()=>{
+test('fixed news cards start expanded, have only fold controls, and restore after legacy empty state',()=>{
   const dom=openNewsPageTest('https://example.test/',{[NEWS_OWN_STATE_KEY]:JSON.stringify([]),'gaemiGTP_widget_placements_news_v1':JSON.stringify({schedule:'right',watchlist:'left'})});
   const w=dom.window,d=w.document;
   assert.deepEqual(Array.from(w.GaemiGTPWidgetDock.getActiveIds()),['schedule','watchlist']);
   assert.equal(d.getElementById('scheduleWidgetBody').hidden,false);
   assert.equal(d.getElementById('gwlBody').hidden,false);
-  for(const selector of ['[data-schedule-toggle]','[data-schedule-close]','[data-watchlist-toggle]','[data-watchlist-close]'])assert.equal(d.querySelector(selector),null);
+  for(const selector of ['[data-schedule-close]','[data-watchlist-close]'])assert.equal(d.querySelector(selector),null);
+  w.eval(readFileSync('frontend/widgets/schedule/schedule.js','utf8'));
+  w.eval(readFileSync('frontend/widgets/watchlist/watchlist.js','utf8'));
+  for(const [selector,bodyId] of [['[data-schedule-toggle]','scheduleWidgetBody'],['[data-watchlist-toggle]','gwlBody']]){
+    const toggle=d.querySelector(selector); assert.ok(toggle); assert.equal(toggle.parentElement.lastElementChild,toggle); assert.equal(toggle.getAttribute('aria-expanded'),'true');
+    toggle.click();assert.equal(d.getElementById(bodyId).hidden,true);assert.equal(toggle.getAttribute('aria-expanded'),'false');
+    toggle.click();assert.equal(d.getElementById(bodyId).hidden,false);assert.equal(toggle.getAttribute('aria-expanded'),'true');
+  }
   assert.ok(d.querySelector('#gwlBody .gwl-list'));
   assert.equal(d.querySelector('#gwlCard .gsc-head__title').textContent,'관심종목');
   dom.window.close();
@@ -1813,7 +1820,7 @@ test('news page (/) 관심종목 widget: star registration, bell alerts and exac
   const card = w.document.getElementById('gwlCard');
   assert.ok(card);
   assert.equal(card.querySelector('.gsc-head__title').textContent, '관심종목');
-  assert.equal(card.querySelector('[data-watchlist-toggle]'),null);
+  assert.ok(card.querySelector('[data-watchlist-toggle]'));
   assert.ok(w.document.documentElement.classList.contains('gaemi-watchlist-on'));
   assert.ok(card.closest('#rightPanelContent'));
   assert.equal(card.querySelector('.gwl-empty').hidden, false);
@@ -1855,7 +1862,7 @@ test('news page (/) 관심종목 widget: star registration, bell alerts and exac
   assert.equal(card.querySelectorAll('.gwl-row').length, 0);
   assert.equal(list.querySelector('[data-watch-star="NVDA"]').textContent, '☆');
 
-  // News watchlist is always expanded, even after registration and alert actions.
+  // News watchlist starts expanded; user can fold it without deleting it.
   assert.equal(w.document.getElementById('gwlBody').hidden, false);
   dom.window.close();
 
