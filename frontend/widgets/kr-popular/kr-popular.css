@@ -227,7 +227,7 @@
   grid-template-columns:minmax(0,1fr) max-content;column-gap:6px;row-gap:2px;align-items:baseline;
 }
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__first-line {
-  grid-row:1;grid-column:1/-1;display:block;min-width:0;white-space:normal;overflow:visible;
+  grid-row:1;grid-column:1;display:block;min-width:0;white-space:normal;overflow:visible;
 }
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__left-group,
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero .kr-popular__left-group {
@@ -243,7 +243,7 @@
 }
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__taxonomy,
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero .kr-popular__taxonomy {
-  grid-row:2;grid-column:1;justify-content:flex-start;text-align:left;min-width:0;overflow:visible;white-space:normal;
+  grid-row:2;grid-column:1/-1;justify-content:flex-start;text-align:left;min-width:0;overflow:visible;white-space:normal;
   height:auto;min-height:0;flex-wrap:wrap;
 }
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__taxonomy-sector,
@@ -252,7 +252,7 @@
 }
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows .kr-popular__article-age,
 .gtv.kr-popular--typography.kr-popular--us-news #krPopularRows > .kr-popular__hero .kr-popular__article-age {
-  grid-row:2;grid-column:2;justify-self:end;
+  grid-row:1;grid-column:2;justify-self:end;align-self:start;
 }
 
 /* Latest article titles are not checklist items. Keep the domestic popularity
