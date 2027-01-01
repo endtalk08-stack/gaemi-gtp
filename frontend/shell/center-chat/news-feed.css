@@ -521,3 +521,9 @@
   .gaemi-news-page #mainHeroView .gaemi-home-slogan__row {font-size:clamp(11px,4.4cqw,24px)}
   .gaemi-news-page #mainHeroView .fm-home-typography.is-active {top:62px}
 }
+
+/* The longer two alternative lines keep their own width without shrinking
+   the original first line or the layout beneath it. Preview choices only. */
+.gaemi-news-page #mainHeroView .gaemi-home-slogan:not([data-slogan-variant="original"]) .gaemi-home-slogan__row--brand {
+  font-size:clamp(9px,3.45cqw,25px);
+}
