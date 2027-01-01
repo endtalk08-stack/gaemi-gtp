@@ -494,7 +494,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       return items;
     }
     // Both all-news and search follow the same live snapshot as the news widget.
-    function connectNewsPreview(loading, line, id, search = null, category = '') {
+    function connectNewsPreview(loading, line, id, search = null, category = '', thinking = Boolean(search)) {
       const source = window.GaemiGTPNewsData;
       if (!source?.getItems) return false;
       const host = document.createElement('div');
@@ -624,12 +624,12 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         }
       };
       const initial = source.getItems();
-      let waitingForSearch = Boolean(search);
+      let waitingForSearch = thinking;
       stopNewsPreview = source.subscribe?.(rows => {
         if (!waitingForSearch) update(rows);
       }) || null;
-      if (search) {
-        // Preserve the initial search transition; subsequent updates never reanimate.
+      if (thinking) {
+        // Initial search and requested home mascot entry share the transition; live updates never reanimate.
         loadingTimer = setTimeout(() => {
           waitingForSearch = false;
           if (session?.id === id && loading.isConnected) update(source.getItems());
@@ -643,7 +643,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       return true;
     }
 
-    function requestNews(query, selection = null, { record = true, all = false, category = '' } = {}) {
+    function requestNews(query, selection = null, { record = true, all = false, category = '', thinking = !all } = {}) {
       query = String(query || '').trim();
       const area = document.getElementById('chatArea');
       if (!query || !area) return false;
@@ -673,21 +673,21 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       loading.className = 'analysis-loading-sequence';
       loading.setAttribute('role','status');
       const line = document.createElement('div');
-      line.className = all ? 'gtp-chat-copy font-semibold animate-pulse' : 'analysis-loading-message is-visible is-shimmer';
+      line.className = thinking ? 'analysis-loading-message is-visible is-shimmer' : 'gtp-chat-copy font-semibold animate-pulse';
       line.setAttribute('aria-live','polite');
-      line.textContent = all ? '조회 중입니다' : '생각중 ...';
+      line.textContent = thinking ? 'Thinking' : '조회 중입니다';
       loading.appendChild(line);
       area.appendChild(loading);
       const id = session.id;
       // Both inputs share the existing news source and result renderer.
       // No requests to price, analysis, model, or chart endpoints.
-      if (!connectNewsPreview(loading, line, id, all ? null : {query, selection}, session.category)) loadingTimer = setTimeout(() => {
+      if (!connectNewsPreview(loading, line, id, all ? null : {query, selection}, session.category, thinking)) loadingTimer = setTimeout(() => {
         if (session?.id !== id || !loading.isConnected) return;
         line.classList.remove('animate-pulse','is-shimmer');
         line.textContent = all ? '뉴스 검색 기능 준비 중' : '뉴스 데이터를 불러올 수 없습니다';
         // Preview the existing article actions below the body, without fabricating an article.
         if (all) window.GaemiGTPFirstReplyActions?.appendFirstReplyActions?.(line, line.textContent, 'news-preview-' + id, '뉴스');
-      }, all ? 4000 : 5000);
+      }, thinking ? 5000 : 4000);
       if (record) {
         const key = 'news-search:' + Date.now().toString(36) + '-' + id;
         const recentId = window.GaemiGTPSidebarHome?.recordRecent?.('stock', query, key, currentAppMode);
@@ -712,7 +712,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       stopNewsPreview?.();
       stopNewsPreview = null;
     }
-    function showAllNews() { return requestNews('뉴스', null, {record:false, all:true}); }
+    function showAllNews({thinking = false} = {}) { return requestNews('뉴스', null, {record:false, all:true, thinking}); }
     function showNewsCategory(category) { return requestNews('뉴스', null, {record:false, all:true, category}); }
     function requestStock(stock, selection = null) { return requestNews(stock,selection); }
     function submitQuestion(query) { return requestNews(query); }
