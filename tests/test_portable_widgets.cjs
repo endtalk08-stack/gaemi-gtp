@@ -3281,8 +3281,9 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  const full=d.querySelector('[data-esh-full-speech]');assert.equal(full.checked,false);
  full.checked=true;full.dispatchEvent(new w.Event('change'));
  playButton.click();assert.equal(lastFull,true);assert.equal(lastStock,false);assert.equal(full.disabled,true);
- report('speaking');let phraseAt=painted.length;report('mouth','open',{symbol:'phrase:0',name:'테스트 전체 멘트',age:.12,remaining:1});
- assert.ok(painted.slice(phraseAt).includes('테스트 전체 멘트'));assert.ok(!painted.slice(phraseAt).includes('공급망 진입 기대감'),'full mode replaces only the old lower caption');
+ report('speaking');let phraseAt=painted.length,positionAt=translations.length;report('mouth','open',{symbol:'word:0',name:'삼십',age:.12,remaining:1});
+ assert.ok(painted.slice(phraseAt).includes('삼십'));assert.ok(painted.slice(phraseAt).includes('공급망 진입 기대감'),'full word mode preserves the fixed lower caption');assert.ok(translations.slice(positionAt).some(([x,y])=>x===540&&Math.abs(y-1920*.615)<8),'word uses the existing stock pop position');
+ report('mouth','open',{symbol:'word:1',name:'퍼센트',age:.12,remaining:1});assert.ok(painted.includes('퍼센트'));
  report('finished');assert.equal(full.disabled,false);assert.ok(painted.includes('공급망 진입 기대감'));
  full.checked=false;full.dispatchEvent(new w.Event('change'));
  mode.value='gaemirong';mode.dispatchEvent(new w.Event('change'));assert.equal(playButton.disabled,true);assert.equal(aiCalls,0);
@@ -3727,14 +3728,14 @@ test('earnings pop words highlight actually spoken metrics and comparisons witho
  assert.deepEqual(Array.from(api.collect(text,[],terms),m=>m.name),['실적 발표','매출액','영업이익','예상치를 상회','순이익','예상 하회','주당 순이익','예상 부합','EPS','가이던스','전망을 상향','전망 하향']);
 });
 
-test('full article opt-in timeline preserves all spoken words, registered phrases and existing two-second keyword mode',()=>{
+test('full article opt-in timeline displays individual words and preserves existing two-second keyword mode',()=>{
  const sandbox={window:{}};require('node:vm').runInNewContext(readFileSync('frontend/js/editorial-stock-mentions.js','utf8'),sandbox);
  const api=sandbox.window.GaemiGTPEditorialStockMentions;
  const voice='애플이 삼성전자의 모바일 D램 칩 구매 가격을 약 삼십 퍼센트 인상하는 데 합의했다고 전해졌다. 반도체 수요가 늘어났다.';
  const found=api.collect(voice,[{symbol:'AAPL',name:'애플',explicit:true},{symbol:'005930',name:'삼성전자'}],[{kind:'theme',label:'DRAM',aliases:['모바일 D램']}]);
  const phrases=api.fullSpeechMentions(voice,found);
- assert.equal(Array.from(phrases,x=>x.name).join(' '),voice,'no spoken words dropped or reordered');
- assert.ok(phrases.some(p=>p.name.includes('모바일 D램')),'keep the registered compound intact');
+ assert.deepEqual(Array.from(phrases,x=>x.name),voice.replace(/[.]/g,'').split(' '),'each word is separate, in order');
+ assert.deepEqual(Array.from(phrases,x=>x.name).slice(7,10),['약','삼십','퍼센트']);
  const full=api.cues(voice,phrases,17,null,.06,true);
  assert.equal(full.length,phrases.length);assert.equal(full[0].start,0);assert.equal(full.at(-1).end,17);
  assert.ok(full.every((cue,i)=>i===full.length-1||cue.end===full[i+1].start));
