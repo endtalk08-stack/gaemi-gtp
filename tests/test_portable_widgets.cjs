@@ -3751,3 +3751,14 @@ test('full article opt-in timeline displays individual words and preserves exist
  assert.equal(api.active(full,17),null);
  const stock=api.cues(voice,found,17);assert.ok(stock.every(c=>c.end-c.start<=2.000001),'production keyword timing unchanged');
 });
+
+test('news home slogan preview variants keep the original brand and news mascot',()=>{
+ for(const [variant,expected] of [['nvidia','엔비디아는 시장이고 코스피는 종목이다'],['nasdaq','나스닥은 시장이고 코스피는 종목이다']]){
+  const dom=new JSDOM(readFileSync('frontend/index.html','utf8'),{url:'https://example.test/?slogan='+variant,runScripts:'outside-only'});
+  const w=dom.window;w.eval(readFileSync('frontend/widgets/catalog/catalog.js','utf8'));w.eval(readFileSync('frontend/shell/center-chat/news-feed.js','utf8'));
+  const slogan=w.document.querySelector('.gaemi-home-slogan');assert.equal(slogan.dataset.sloganVariant,variant);
+  assert.equal(slogan.querySelector('.gaemi-home-slogan__row--brand span').textContent,expected);
+  assert.equal(slogan.querySelector('strong').textContent,'gaemiGTP NEWS');
+  assert.ok(w.document.querySelector('#mainHeroView .gaemi-center-brand img'));dom.window.close();
+ }
+});
