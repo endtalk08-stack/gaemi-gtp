@@ -3023,7 +3023,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  const w=dom.window,d=w.document;let callback,report,starts=0,stops=0,tts=0,downloaded=[],trackStops=0,streams=[],connects=0,painted=[],fontSamples=[],drawn=[],drawLog=[],translations=[],fills=[],lastDirect='';
  w.ResizeObserver=class{observe(){}};
  w.HTMLImageElement.prototype.decode=async()=>{};
- w.HTMLCanvasElement.prototype.getContext=function(){return {wordSpacing:'0px',filter:'none',globalAlpha:1,save(){(this.filters??=[]).push([this.filter,this.globalAlpha]);},restore(){const [filter,alpha]=this.filters.pop();this.filter=filter;this.globalAlpha=alpha;},beginPath(){},rect(){},clip(){},translate(x,y){translations.push([x,y]);},scale(){},createLinearGradient(){return {addColorStop(){}}},fillRect(x,y,width,height){fills.push({fill:this.fillStyle,x,y,width,height});},fillText(t,x,y){painted.push(t);fontSamples.push({t,font:this.font,x,y,wordSpacing:this.wordSpacing,fill:this.fillStyle,filter:this.filter,alpha:this.globalAlpha,shadowColor:this.shadowColor||'rgba(0,0,0,0)',shadowBlur:this.shadowBlur||0,shadowOffsetY:this.shadowOffsetY||0});},drawImage(image,...args){drawn.push(image);drawLog.push({image,args,filter:this.filter,alpha:this.globalAlpha});},measureText(t){return {width:t.length*30};}}};
+ w.HTMLCanvasElement.prototype.getContext=function(){return {wordSpacing:'0px',filter:'none',globalAlpha:1,save(){(this.filters??=[]).push([this.filter,this.globalAlpha]);},restore(){const [filter,alpha]=this.filters.pop();this.filter=filter;this.globalAlpha=alpha;},beginPath(){},moveTo(){},lineTo(){},stroke(){},rect(){},clip(){},translate(x,y){translations.push([x,y]);},scale(){},createLinearGradient(){return {addColorStop(){}}},fillRect(x,y,width,height){fills.push({fill:this.fillStyle,x,y,width,height});},fillText(t,x,y){painted.push(t);fontSamples.push({t,font:this.font,x,y,wordSpacing:this.wordSpacing,fill:this.fillStyle,filter:this.filter,alpha:this.globalAlpha,shadowColor:this.shadowColor||'rgba(0,0,0,0)',shadowBlur:this.shadowBlur||0,shadowOffsetY:this.shadowOffsetY||0});},drawImage(image,...args){drawn.push(image);drawLog.push({image,args,filter:this.filter,alpha:this.globalAlpha});},measureText(t){return {width:t.length*30};}}};
  const v={kind:'video',stop(){trackStops++;}},a={kind:'audio',stop(){trackStops++;}};
  w.HTMLCanvasElement.prototype.captureStream=function(fps){assert.equal(fps,30);streams.push([this.width,this.height]);return {getVideoTracks:()=>[v]};};
  w.MediaStream=class{constructor(tracks){this.tracks=tracks;}getTracks(){return this.tracks;}};
@@ -3043,6 +3043,8 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  w.URL.createObjectURL=()=>'blob:recording';w.URL.revokeObjectURL=()=>{};
  w.HTMLAnchorElement.prototype.click=function(){downloaded.push(this.download);};
  w.GaemiGTPNewsWidget={playEditorialShort(article,cb,opts){tts++;assert.equal(article.id,'real-article');lastDirect=opts.directText;report=cb;callback=opts.prepareAudio;cb('loading');return {stop:()=>cb('stopped')};}};
+ w.eval(readFileSync('frontend/editorial-market-chart.js','utf8'));
+ w.eval(readFileSync('frontend/editorial-industry-map.js','utf8'));
  w.eval(readFileSync('frontend/editorial-shorts.js','utf8'));
  w.GaemiGTPEditorialShorts.mount(d.querySelector('#host'));
  assert.equal(painted.includes('개미 FM'),false);
@@ -3284,6 +3286,31 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(sample('시장').fill,'#A9A9A9');assert.equal(sample('지표').fill,'#d4bd78');
  w.GaemiGTPEditorialShorts.select({id:'market-close-test',markets:['나스닥','다우존스'],ai:{market:true,name:'미장 마감시황'}},{subject:'미장 마감시황',main:'시장',sub:'지수',keyword:'마감시황'});
  assert.equal(d.querySelector('[data-esh-subject]').textContent,'미장 마감시황');
+
+ // Actual administrator preview draws these new layers into the same canvas
+ // that captureStream sees when the local mocked recorder begins.
+ w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'나스닥',main:'시장',sub:'지수',keyword:'차트 배경 확인'});
+ now=Date.parse('2027-01-01T05:00:00Z');
+ let chartRequests=[],chartPainted=painted.length;
+ w.fetch=async(url)=>{chartRequests.push(url);return {ok:true,json:async()=>({code:'00000',data:[[now-600000,'100','104','99','103'],[now-300000,'103','107','102','106']]})};};
+ d.querySelector('[data-esh-chart-select]').value='nasdaq';backdrop.value='market-chart';await backdrop.onchange();
+ assert.deepEqual(chartRequests,['https://api.bitget.com/api/v2/mix/market/candles?productType=USDT-FUTURES&symbol=NDX100USDT&granularity=5m&limit=60']);
+ assert.ok(painted.slice(chartPainted).includes('나스닥선물 100'));assert.equal(rec.disabled,false);
+ assert.ok(sample('나스닥선물 100').alpha<1);assert.equal(sample('차트 배경 확인').alpha,1);
+ const preChartStart=starts,beforeChartRecord=painted.length;
+ rec.click();await callback({id:'existing-local-tts'});assert.equal(starts,preChartStart+1);assert.deepEqual(streams.at(-1),[1080,1920]);
+ assert.ok(painted.slice(beforeChartRecord).includes('나스닥선물 100'));assert.equal(chartRequests.length,1);
+ report('finished');await new Promise(r=>setTimeout(r,20));assert.match(downloaded.at(-1),/나스닥_1080x1920.*\.mp4$/);
+ let industryRequests=[];
+ w.fetch=async(url)=>{industryRequests.push(url);return {ok:true,json:async()=>({ok:true,items:[{key:'software',stocks:[{symbol:'MSFT',name:'마이크로소프트',market_cap_usd:300,change_pct:-2}]},{key:'semiconductors',stocks:[{symbol:'NVDA',name:'엔비디아',market_cap_usd:350,change_pct:-1.4}]}]})};};
+ w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'반도체',main:'업종',sub:'분석',keyword:'업종 배경 확인'});
+ backdrop.value='industry-map';await backdrop.onchange();assert.equal(industryRequests.length,1);
+ assert.ok(sample('정보기술'));assert.ok(sample('마이크로소프트'));assert.ok(sample('엔비디아'));
+ assert.equal(rec.disabled,false);assert.equal(sample('업종 배경 확인').alpha,1);
+ const preIndustryStart=starts,beforeIndustryRecord=painted.length;
+ rec.click();await callback({id:'existing-local-tts'});assert.equal(starts,preIndustryStart+1);assert.deepEqual(streams.at(-1),[1080,1920]);
+ assert.ok(painted.slice(beforeIndustryRecord).includes('정보기술'));assert.ok(painted.slice(beforeIndustryRecord).includes('엔비디아'));assert.equal(industryRequests.length,1);
+ report('finished');await new Promise(r=>setTimeout(r,20));assert.match(downloaded.at(-1),/반도체_1080x1920.*\.mp4$/);
  dom.window.close();
 });
 
