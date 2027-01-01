@@ -145,6 +145,7 @@
       const id=String(row.id||''),at=Date.parse(row.published_at);
       if(!id||seen.has(id)||!Number.isFinite(at)||at>now||now-at>=86400000||/^(?:kr|us)_popular_surge$/.test(row.article_format||''))continue;
       const main=categories[row.main_category];if(!main)continue;
+      const title=clean(row.title);
       const keyword=clean(row.keyword||row.ai?.headline_keyword||list(row.issues)[0]||row.title);
       if(!keyword)continue;
       const symbols=unique(list(row.tickers).map(symbolOf)).filter(validTicker),sectors=list(row.related_sectors),themes=list(row.related_themes);
@@ -180,7 +181,10 @@
         sector=clean(row.display_category);if(!sector||sector===name)sector=main;
       }else continue;
       if(!mark?.label||!symbol||!name)continue;
-      items.push({id,symbol,name,kind,mark,keyword,sector,themes:shownThemes,published_at:row.published_at});
+      const category=clean(row.rule_category||row.display_category||row.category||main);
+      const relatedSectors=list(row.related_classifications?.sectors);
+      const industries=list(row.related_classifications?.industries);
+      items.push({id,symbol,name,kind,mark,keyword,title:title||keyword,category,relatedSectors,industries,sector,themes:shownThemes,published_at:row.published_at});
       seen.add(id);
     }
     return {ok:true,market:'us',mode:'latest_news',as_of:items[0]?.published_at||null,items};
