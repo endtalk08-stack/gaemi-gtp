@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/probe_kr_etf_industry_holdings_20270102.py","request_id":"kr-etf-holdings-retry-20270102-0136","timeout":360}
