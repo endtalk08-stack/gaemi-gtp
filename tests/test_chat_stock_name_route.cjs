@@ -188,9 +188,9 @@ test('all-news preview has no query bubble and retains the five original article
   expectedWait=5000;
   w.GaemiGTPApp.requestStock('엔비디아');
   assert.equal(area.querySelector('.gtp-chat-user').textContent,'엔비디아');
-  assert.ok(area.querySelector('.fm-news-thinking-mascot'));
+  assert.equal(area.querySelector('.analysis-loading-message.is-shimmer').textContent,'생각중 ...');
   finish();
-  assert.equal(area.querySelector('.fm-news-thinking-mascot'),null);
+  assert.equal(area.querySelector('.analysis-loading-message.is-shimmer'),null);
   assert.match(area.textContent,/뉴스 데이터를 불러올 수 없습니다/);
   assert.equal(area.querySelectorAll('[data-first-reply-action]').length,0);
   assert.ok(d.getElementById('bottomStockInput'));
@@ -383,9 +383,7 @@ test('main and bottom search reuse the same news data, with ordered animated art
   assert.equal(hero.value,'');
   assert.equal(area.querySelector('.gtp-chat-user').textContent,'서비스나우');
   assert.match(area.textContent,/생각중 \.\.\./);
-  assert.equal(area.querySelectorAll('.fm-news-thinking > *').length,2);
-  assert.equal(area.querySelector('.fm-news-thinking > :first-child').classList.contains('fm-news-thinking-mascot'),true);
-  assert.equal(area.querySelectorAll('.fm-news-thinking-mascot .fm-gaemi-round-lid').length,2);
+  assert.equal(area.querySelectorAll('.analysis-loading-sequence > *').length,1);
   assert.equal(area.querySelector('.analysis-loading-message.is-visible.is-shimmer').textContent,'생각중 ...');
   assert.equal(area.querySelector('.fm-news-search-dots'),null);
   assert.equal(advance(),5000);
