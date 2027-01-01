@@ -3703,3 +3703,11 @@ test('rate news includes standalone interest rates and specific rate terms witho
  const terms=[...sandbox.window.GaemiGTPTickerMarks.mentionTerms(),...sandbox.window.GaemiGTPMentionIndicators,{kind:'keyword',label:'금리',aliases:['기준금리','국채금리','국채 금리','기준 금리']}];
  assert.deepEqual(Array.from(api.collect('금리가 상승했다. 미국 국채금리와 기준금리, 금리 인하, 연준 기준금리 결정.',[],terms),m=>m.name),['금리','국채금리','기준금리','금리','연준 기준금리 결정']);
 });
+
+test('security and data headlines pop independent requested keywords without breaking registered longer names',()=>{
+ const sandbox={window:{}};const vm=require('node:vm');
+ for(const file of ['editorial-stock-mentions.js','editorial-mention-taxonomy.js'])vm.runInNewContext(readFileSync('frontend/js/'+file,'utf8'),sandbox);
+ const api=sandbox.window.GaemiGTPEditorialStockMentions;
+ const terms=[...sandbox.window.GaemiGTPMentionTaxonomy,{kind:'keyword',label:'보안'},{kind:'keyword',label:'해킹'},{kind:'keyword',label:'데이터'},{kind:'keyword',label:'투자'},{kind:'keyword',label:'트럼프'}];
+ assert.deepEqual(Array.from(api.collect('보안 위협과 해킹 피해로 데이터 유출이 있었다. 데이터 보안과 사이버보안, 데이터센터에 투자했다. 투자 확대. 트럼프가 언급했다. 기업이 해킹당했다. 투자자는 기다렸다. 인증을 받고 인증·접근관리, 국방 사이버보안 인증.',[],terms),m=>m.name),['보안','해킹','데이터','데이터 보안','사이버보안','데이터센터','투자','투자','트럼프','해킹','접근관리','국방 사이버보안 인증']);
+});
