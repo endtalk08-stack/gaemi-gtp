@@ -1556,7 +1556,7 @@
     const fullSpeech = options.fullSpeechEffects === true;
     const stockEffects = options.stockEffects === true || fullSpeech ? window.GaemiGTPEditorialStockMentions : null;
     const registered = speechMentionMatches(stockEffects,spoken,directText ? null : article);
-    const mentions = fullSpeech ? (stockEffects?.fullSpeechMentions?.(spoken)||[]) : registered;
+    const mentions = fullSpeech ? (stockEffects?.fullSpeechMentions?.(spoken,registered)||[]) : registered;
     let mentionCues = null;
     const request = new AbortController();
     let audio = null, url = null, mouthTimer = null, envelope = null, ended = false;
