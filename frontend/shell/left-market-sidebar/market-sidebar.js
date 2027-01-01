@@ -647,6 +647,32 @@
         dockBody?.children?.length === 1 && dockBody.children[0].dataset?.centralWidgetId === 'industry' &&
         !sidebarsOpen);
     };
+    // Phone broadcast only: four vertical bands using the same existing sector
+    // memberships and the same market-cap weighted stock tile renderer.
+    const useMobileUsBands = (list) => window.innerWidth <= 767 &&
+      window.GaemiGTPPageMode === 'broadcast' &&
+      list.parentElement?.classList?.contains('industry-sector-us-standard') &&
+      Boolean(broadcastTreemapPane(list));
+    const mobileUsBandLayout = width => {
+      const first = Math.max(230, Math.round(width * .56));
+      const second = Math.max(260, Math.round(width * .61));
+      const third = Math.max(230, Math.round(width * .54));
+      const lower = Math.max(240, Math.round(width * .56));
+      const top3 = first + second, top4 = top3 + third;
+      const lowerKeys = ['finance', 'consumer_staples', 'energy', 'healthcare', 'theme_bitcoin', 'industrials'];
+      // A narrow phone must not squeeze three multi-stock groups into 125px
+      // columns. Keep band four as one cluster, wrapping at two groups per row.
+      const columns = width < 430 ? 2 : 3;
+      const groups = [
+        ['information_technology', 0, 0, width, first, 1],
+        ['theme_semiconductors', 0, first, width, second, 2],
+        ['communication_services', 0, top3, width * .53, third, 3],
+        ['consumer_discretionary', width * .53, top3, width * .47, third, 3],
+        ...lowerKeys.map((key,index)=>[key, (index % columns) * width / columns,
+          top4 + Math.floor(index / columns) * lower, width / columns, lower, 4])
+      ];
+      return { height: top4 + lower * Math.ceil(lowerKeys.length / columns), groups };
+    };
     const industryTreemapSize = (list) => {
       const pane = broadcastTreemapPane(list);
       const main = document.getElementById('mainContent') || pane;
@@ -670,6 +696,11 @@
         const row=Math.floor(Math.min(room,manual));
         host.style.setProperty('--us-board-row-height',row+'px');
         return {width,height:row*2};
+      }
+      if (width > 0 && useMobileUsBands(list)) {
+        main?.classList?.toggle('gaemi-industry-windowed-fill', false);
+        const {height} = mobileUsBandLayout(width);
+        return {width,height};
       }
       const compactBroadcast=window.GaemiGTPPageMode==='broadcast' && width>0 && width<TREEMAP_MIN_WIDTH;
       const normalHeight = compactBroadcast ? Math.max(domestic?540:340,Math.round(width*TREEMAP_ASPECT)) : Math.round(width * TREEMAP_ASPECT);
@@ -1060,19 +1091,24 @@
         sectors.sort((a, b) => b.value - a.value);
         list.classList.add('industry-map-treemap');
         const compactMap=keepBroadcastMap&&width<TREEMAP_MIN_WIDTH;
+        const mobileBands = useMobileUsBands(list);
         list.classList.toggle('industry-map-compact-treemap',compactMap);
+        list.classList.toggle('industry-map-mobile-bands',mobileBands);
         list.style.setProperty('height', height + 'px', 'important');
         // Pack the same map as before fullscreen fitting, then compress Y only.
         // Packing against the fitted height changes which sector and company is above another.
         const board=broadcastBoard;
-        const referenceHeight = keepBroadcastMap&&width<TREEMAP_MIN_WIDTH ? Math.max(340,2*Math.round(width*TREEMAP_ASPECT/2)) : Math.round(width * TREEMAP_ASPECT);
+        const referenceHeight = mobileBands ? height : keepBroadcastMap&&width<TREEMAP_MIN_WIDTH ? Math.max(340,2*Math.round(width*TREEMAP_ASPECT/2)) : Math.round(width * TREEMAP_ASPECT);
         const scaledY = y => Math.round(y * height / referenceHeight);
         // Fixed sector blocks match the approved two halves, not a new
         // market-cap arrangement on each quote. Stock sizing remains by cap.
         const slots={information_technology:[0,0,.5,.5],communication_services:[.5,0,.304,.5],consumer_discretionary:[.804,0,.196,.5],
           theme_semiconductors:[0,.5,.5,.5],finance:[.5,.5,.157,.5],consumer_staples:[.657,.5,.178,.25],healthcare:[.657,.75,.178,.25],
           energy:[.835,.5,.165,.185],theme_bitcoin:[.835,.685,.165,.155],industrials:[.835,.84,.165,.16]};
-        const boxes=board?sectors.map(item=>{const [x,y,w,h]=slots[item.sector.key];return {item,x:x*width,y:y*referenceHeight,w:w*width,h:h*referenceHeight};})
+        const boxes=mobileBands ? mobileUsBandLayout(width).groups.flatMap(([key,x,y,w,h,band]) => {
+          const item=sectors.find(row=>row.sector.key===key);
+          return item ? [{item,x,y,w,h,band}] : [];
+        }) : board?sectors.map(item=>{const [x,y,w,h]=slots[item.sector.key];return {item,x:x*width,y:y*referenceHeight,w:w*width,h:h*referenceHeight};})
           :alignTreemapSeams(squarify(sectors,0,0,width,referenceHeight),referenceHeight);
         boxes.forEach((box, index) => {
           const { sector, stocks: ranked } = box.item;
@@ -1089,13 +1125,14 @@
           const row = document.createElement('div');
           row.className = 'industry-map-row industry-map-treemap-sector';
           row.dataset.industrySectorKey = sector.key;
+          if (mobileBands) row.dataset.industryMobileBand = String(box.band);
           placeTreemapBox(row, left, top, blockW, blockH);
           const heading = makeSectorHeading(sector, sectorPctFor(sector), index);
           const stocks = document.createElement('div');
           stocks.className = 'industry-map-stocks';
           // In the US broadcast board the heading follows the domestic
           // 12% header rule. Smaller nested sectors retain enough room for stocks.
-          const head = board
+          const head = mobileBands ? 26 : board
             ? Math.min(Math.max(width<TREEMAP_MIN_WIDTH?14:24,Math.round(blockH*.12)),Math.floor(blockH*.4))
             : height === referenceHeight ? TREEMAP_HEAD
               : Math.min(TREEMAP_HEAD, Math.max(0, Math.floor(blockH * 0.45)));
@@ -1104,7 +1141,7 @@
             const name=heading.querySelector('.industry-map-sector-name')?.textContent||'';
             const change=heading.querySelector('.industry-map-sector-change')?.textContent||'';
             const widthFit=(blockW-(width<TREEMAP_MIN_WIDTH?4:14))/Math.max(1,treemapTextEm(name)+treemapTextEm(change));
-            const size=Math.max(width<TREEMAP_MIN_WIDTH?7:10,Math.floor(Math.min(21,window.innerWidth*.0105,(head-4)/1.13,widthFit)));
+            const size=mobileBands ? Math.max(9,Math.floor(Math.min(15,(head-4)/1.13,widthFit))) : Math.max(width<TREEMAP_MIN_WIDTH?7:10,Math.floor(Math.min(21,window.innerWidth*.0105,(head-4)/1.13,widthFit)));
             heading.style.setProperty('--us-board-sector-head-font',size+'px');
           }
           const areaH = Math.max(0, blockH - head);
@@ -1112,7 +1149,7 @@
             Boolean(broadcastTreemapPane(list));
           if (readableSemi) row.classList.add('industry-map-semi-readable');
           const referenceAreaH = Math.max(0, naturalBottom - naturalTop
-            - (naturalBottom < referenceHeight ? 3 : 0) - TREEMAP_HEAD);
+            - (naturalBottom < referenceHeight ? 3 : 0) - (mobileBands ? head : TREEMAP_HEAD));
           const scaledTileY = y => referenceAreaH ? Math.round(y * areaH / referenceAreaH) : 0;
           squarify(ranked.map(stock => ({ stock, value: capOf(stock) })), 0, 0, blockW, referenceAreaH)
             .forEach(cell => {
@@ -1166,8 +1203,12 @@
                 }else{
                   // Fit the two lines independently: a long name must not shrink its return.
                   const pctSize=changeText?Math.floor(Math.min(40,height*.50,space/Math.max(1,treemapTextEm(changeText)))):0;
-                  const nameSize=Math.floor(Math.min(40,height*.43,space/Math.max(1,treemapTextEm(text))));
-                  const minSize=compactMap?6:8;
+                  let nameSize=Math.floor(Math.min(40,height*.43,space/Math.max(1,treemapTextEm(text))));
+                  const minSize=mobileBands?9:compactMap?6:8;
+                  if(mobileBands&&nameSize<minSize&&nameSpan&&ticker){
+                    const tickerSize=Math.floor(Math.min(40,height*.43,space/Math.max(1,treemapTextEm(ticker))));
+                    if(tickerSize>nameSize){nameSpan.textContent=ticker;nameSize=tickerSize;}
+                  }
                   if(nameSize>=minSize&&(!changeText||pctSize>=minSize)){
                     tile.style.setProperty('--industry-treemap-font',nameSize+'px');
                     tile.style.setProperty('--industry-treemap-rate-font',pctSize+'px');
@@ -1238,7 +1279,7 @@
       industryTreemapSizeKey = treemapSizeKey(size);
       bindIndustryTreemapResize(list);
       if (renderTreemap()) {list.replaceChildren(...nextRows);if(broadcastBoard)list.dataset.usBoardGeometryKey=boardGeometryKey;return;}
-      list.classList?.remove?.('industry-map-treemap','industry-map-compact-treemap');
+      list.classList?.remove?.('industry-map-treemap','industry-map-compact-treemap','industry-map-mobile-bands');
       list.style?.removeProperty?.('height');
       displayRows.forEach(({ sector, stocks: ranked }, index) => {
         const sectorPct = sectorPctFor(sector);

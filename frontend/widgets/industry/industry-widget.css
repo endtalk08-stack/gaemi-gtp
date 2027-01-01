@@ -1301,3 +1301,17 @@
 @media(prefers-reduced-motion:reduce){
   .industry-sector-us-standard #marketIndustryMap .us-standard-paired-float>:is(.industry-map-stock-name,.industry-map-stock-change){animation:none}
 }
+
+/* US phone broadcast only: four bands retain their full calculated height in
+   the existing scrolling dock rather than being squeezed to the viewport. */
+@media(max-width:767px){
+ .industry-sector-us-standard > #marketIndustryMap.industry-map-mobile-bands {
+  flex-shrink:0;max-height:none!important;touch-action:pan-y;
+ }
+ .industry-sector-us-standard > #marketIndustryMap.industry-map-mobile-bands .industry-map-treemap-sector > .industry-map-sector {
+  padding:0 5px!important;gap:4px;justify-content:flex-start!important;
+ }
+ .industry-sector-us-standard > #marketIndustryMap.industry-map-mobile-bands .industry-map-treemap-sector .industry-map-stock {
+  touch-action:pan-y;
+ }
+}
