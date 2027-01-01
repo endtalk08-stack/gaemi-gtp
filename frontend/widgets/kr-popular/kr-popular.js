@@ -97,7 +97,7 @@
     return String(value||'').replace(/\s*\(\s*ADR\s*\)\s*$/i,'').replace(/\s+ADR\s*$/i,'').trim();
   }
   function usNewsDisplayName(item){
-    return stripUsAdr((!item.kind||item.kind==='stock')?window.GaemiGTPTradingValueNames?.nameFor?.(item.symbol)||item.name:item.name);
+    return item.kind==='market'&&item.name==='국제유가'?'유가':stripUsAdr((!item.kind||item.kind==='stock')?window.GaemiGTPTradingValueNames?.nameFor?.(item.symbol)||item.name:item.name);
   }
   // Match the news page's existing local company logo/color mark.
   // Keep it one name-line tall; never download an image or request a quote.
@@ -195,8 +195,11 @@
         const taxonomySector=label('kr-popular__taxonomy-sector',''),taxonomyThemes=label('kr-popular__taxonomy-themes','');taxonomy.append(taxonomySector,taxonomyThemes);
         const issue=label('market-stock-issue kr-popular__issue','');
         const age=label('kr-popular__article-age','');
-        const firstLine=document.createElement('div');firstLine.className='kr-popular__first-line';firstLine.append(left,issue);
-        headline.append(firstLine,taxonomy,age);content.append(headline);row.append(content);
+        const firstLine=document.createElement('div');firstLine.className='kr-popular__first-line';
+        const viewport=document.createElement('span');viewport.className='kr-popular__article-viewport';
+        const track=document.createElement('span');track.className='kr-popular__article-track';track.append(issue,taxonomy);viewport.append(track);
+        firstLine.append(left,viewport,age);
+        headline.append(firstLine);content.append(headline);row.append(content);
         parts={ticker,name,category,age,issue,taxonomy,taxonomySector,taxonomyThemes};rowParts.set(row,parts);
       }
       row.dataset.popularStock=item.id;
