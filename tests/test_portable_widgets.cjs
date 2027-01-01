@@ -1632,7 +1632,7 @@ test('news page (/) hides the three suggested questions under the search box; th
   const css = readFileSync('frontend/shell/center-chat/news-feed.css', 'utf8');
   assert.match(css, /\.gaemi-news-page \.gaemi-home-prompts \{ display: none !important; \}/);
   const html = readFileSync('frontend/index.html', 'utf8');
-  assert.ok(html.includes('오늘 미국 상승 테마 뭐야?'));
+  assert.ok(html.includes('오늘 미국 강세 업종 뭐야?'));
 });
 
 test('news page (/) fixes the two side positions, excludes turnover, and preserves broadcast placements', () => {
@@ -2085,7 +2085,7 @@ test('news home has no latest-article rows; broadcast prompts and existing news 
     assert.equal(w.document.querySelectorAll('.gaemi-latest-news').length, 0);
     assert.ok(w.document.getElementById('heroStockInput'));
     if (url.endsWith('/broadcast')) {
-      assert.deepEqual([...w.document.querySelectorAll('#mainHeroView .gaemi-home-prompts button')].map(b=>b.textContent), ['오늘 미국 상승 테마 뭐야?', '전일 대비 거래량 폭증한 미국 종목 알려줘', '52주 신고가 신저가 종목 알려줘']);
+      assert.deepEqual([...w.document.querySelectorAll('#mainHeroView .gaemi-home-prompts button')].map(b=>b.textContent), ['오늘 미국 강세 업종 뭐야?', '전일 대비 거래량 폭증한 미국 종목 알려줘', '52주 신고가 신저가 종목 알려줘']);
     }
     dom.window.close();
   }
@@ -3088,9 +3088,9 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  await callback({id:'existing-local-tts'});assert.equal(starts,1);assert.deepEqual(streams,[[1920,1080]]);assert.equal(connects,2);
  let now=10000;w.Date.now=()=>now;
  const sample=t=>fontSamples.filter(x=>x.t===t).at(-1);
- const initial=['현우산업','왜 올랐을까?','공급망 진입 기대감','섹터','테마','전자부품·디스플레이','전자 PCB'].map(sample);
+ const initial=['현우산업','왜 올랐을까?','공급망 진입 기대감','섹터','업종','전자부품·디스플레이','전자 PCB'].map(sample);
  report('speaking');now+=800;report('mouth','open');
- const moving=['현우산업','왜 올랐을까?','공급망 진입 기대감','섹터','테마','전자부품·디스플레이','전자 PCB'].map(sample);
+ const moving=['현우산업','왜 올랐을까?','공급망 진입 기대감','섹터','업종','전자부품·디스플레이','전자 PCB'].map(sample);
  assert.equal(moving[0].y,initial[0].y,'PC subject remains static');
  assert.equal(moving[1].y,initial[1].y);
  assert.equal(moving[2].y,initial[2].y);assert.equal(moving[2].x,initial[2].x);
@@ -3113,7 +3113,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(d.querySelector('[data-esh-subject]').textContent,'미국 국채금리');
  assert.equal(d.querySelector('[data-esh-keyword]').textContent,'금리 상승');
  for(const label of ['미국 국채금리','경제상식','나스닥','원인','영향','채권','금리','기술주','현재 가치','금리 상승'])assert.ok(painted.slice(before).includes(label),label);
- assert.equal(sample('원인').fill,sample('섹터').fill);assert.equal(sample('영향').fill,sample('테마').fill);
+ assert.equal(sample('원인').fill,sample('섹터').fill);assert.equal(sample('영향').fill,sample('업종').fill);
  assert.equal(sample('금리 상승').font,sample('공급망 진입 기대감').font);
  assert.equal(sample('미국 국채금리').fill,'#E0E0E0');assert.equal(sample('금리 상승').fill,'#909090');
 
@@ -3121,7 +3121,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(directFields.hidden,true);assert.equal(d.querySelector('[data-esh-custom-subject]').value,'미국 국채금리');
  assert.equal(stops,1);assert.equal(trackStops,2);assert.equal(downloaded.length,1);assert.match(downloaded[0],/현우산업_1920x1080.*\.mp4$/);
  toggle.click();menu.querySelector('[data-esh-size-choice="1080"]').click();assert.equal(canvas.width,1080);assert.equal(canvas.height,1920);
- const portraitInitial=['현우산업','섹터','테마','공급망 진입 기대감'].map(sample);
+ const portraitInitial=['현우산업','섹터','업종','공급망 진입 기대감'].map(sample);
  for(const p of [...portraitInitial,sample('전자'),sample('종목'),sample('왜 올랐을까?')]){assert.equal(p.shadowColor,'rgba(0,0,0,0)');assert.equal(p.shadowBlur,0);assert.equal(p.shadowOffsetY,0);}
  assert.equal(initial[0].shadowBlur,0,'landscape unchanged');
  assert.equal(parseFloat(portraitInitial[0].font.split(' ')[1]),200,'only the foreground subject is enlarged above existing background type');
@@ -3144,9 +3144,9 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.ok(Math.abs(sameFont.y-portraitInitial[2].y-(96*1.15-96/2+32+pxOf(sameFont)*1.12/2))<.01);
  assert.ok(Math.abs(pcb.y-sameFont.y-(pxOf(pcb)+pxOf(sameFont))*1.12/2)<.01,'split lines grouped');
  const car=sample('자동차');assert.ok(Math.abs(car.y-pcb.y-(pxOf(car)+pxOf(pcb))*1.12/2-16)<.01,'separate names preserve 16px gap');
- const locked=['현우산업','섹터','테마','전자'].map(sample);
+ const locked=['현우산업','섹터','업종','전자'].map(sample);
  w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'왜 올랐을까?',direction:'up',keyword:'아일리아 바이오시밀러 임상 자금조달 기대감 상승 아주 긴 뉴스의 원인 설명 추가',sectors:['전자부품·디스플레이'],themes:['전자 PCB','자동차 전장']});
- ['현우산업','섹터','테마','전자'].forEach((s,i)=>{const p=sample(s);assert.deepEqual([p.x,p.y,p.font],[locked[i].x,locked[i].y,locked[i].font],'caption line count does not shift foreground');});
+ ['현우산업','섹터','업종','전자'].forEach((s,i)=>{const p=sample(s);assert.deepEqual([p.x,p.y,p.font],[locked[i].x,locked[i].y,locked[i].font],'caption line count does not shift foreground');});
  // Mock measurements use 30px per character, so these cases require two and three fixed lines.
  for(const [count,keyword] of [[2,'가나다라마바사아자차 가나다라마바서아자차 가나다라바사아자차 가나다라마바서아자차'],[3,Array(8).fill('가나다라마바사아자차').join(' ')]]) {
   const at=fontSamples.length;
@@ -3155,7 +3155,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
   const lines=new Map(samples.map(x=>[x.y,x]));assert.equal(lines.size,count);
   for(const x of lines.values()){assert.equal(x.x,0);assert.ok(x.y>=1920*.705&&x.y<1920);}
   assert.equal([...lines.values()].map(x=>x.t).join(' '),keyword,'all caption words preserved');
-  ['현우산업','섹터','테마','전자'].forEach((s,i)=>{const p=sample(s);assert.deepEqual([p.x,p.y,p.font],[locked[i].x,locked[i].y,locked[i].font]);});
+  ['현우산업','섹터','업종','전자'].forEach((s,i)=>{const p=sample(s);assert.deepEqual([p.x,p.y,p.font],[locked[i].x,locked[i].y,locked[i].font]);});
  }
  const five=['바이오시밀러','비만치료제','장기테마이름이아주길어도폭에딱맞춰서표시하기','전자부품·디스플레이','데이터센터'];
  w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'현우산업',main:'종목',sub:'왜 올랐을까?',direction:'up',keyword:'공급망 진입 기대감',sectors:['전자부품·디스플레이'],themes:five});
@@ -3183,7 +3183,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  effectAt=painted.length;report('mouth','half',null);
  assert.ok(!painted.slice(effectAt).includes('AMD')&&!painted.slice(effectAt).includes('엔비디아'));
 
- const portraitMoving=['현우산업','섹터','테마','공급망 진입 기대감'].map(sample);
+ const portraitMoving=['현우산업','섹터','업종','공급망 진입 기대감'].map(sample);
  const dx=portraitMoving[0].x-portraitInitial[0].x,dy=portraitMoving[0].y-portraitInitial[0].y;
  assert.ok(Math.abs(dx-16*Math.sin(Math.PI/6))<.01&&Math.abs(dy)<.01,'portrait headline drifts horizontally only');
  assert.deepEqual(sample('종목'),categoryMain,'main category remains stationary');
@@ -3321,10 +3321,10 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  mode.value='article';mode.dispatchEvent(new w.Event('change'));assert.equal(playButton.disabled,false);assert.equal(aiCalls,1);
  mode.value='gaemirong';mode.dispatchEvent(new w.Event('change'));assert.match(ai.value,/야그들아/);assert.equal(aiCalls,1);
  mode.value='article';mode.dispatchEvent(new w.Event('change'));
- const stationary=sample('전자'),staticHeading=sample('테마');
+ const stationary=sample('전자'),staticHeading=sample('업종');
  await new Promise(r=>setTimeout(r,70));
  assert.notEqual(sample('전자').y,stationary.y,'visible idle preview animates even without local TTS');
- assert.equal(sample('테마').y,staticHeading.y,'idle animation leaves headings fixed');
+ assert.equal(sample('업종').y,staticHeading.y,'idle animation leaves headings fixed');
  const marketArticle={id:'market-indicator-test',markets:['나스닥','미 국채','달러']};
  const marketMeta={subject:'나스닥 · 미 국채 · 달러',main:'시장',sub:'지표',keyword:'시카고 PMI 발표'};
  w.GaemiGTPEditorialShorts.select(marketArticle,marketMeta);
@@ -3375,7 +3375,7 @@ test('recording rank snapshot renders the same PC widget DOM without mounting or
  const logo=pop.querySelector('.kr-popular__ticker');assert.equal(logo.title,'TSLA');assert.ok(logo.classList.contains('kr-popular__ticker--logo'));assert.equal(logo.querySelector('path').getAttribute('d'),w.GaemiGTPStockMarks.TSLA.path);
  const secData={ok:true,market:'us',source:'kis:regular-etf+registered-cap-holdings',sector_count:22,valid_count:22,fetched_at:new Date().toISOString(),as_of:new Date().toISOString(),items:[1,2,3].map(rank=>({rank,name:'섹터'+rank,change_pct:4-rank,stocks:rows.slice(0,3)}))};
  const sec=d.querySelector('#sec [data-central-widget-id]');assert.equal(w.GaemiGTPRisingSectorWidget.renderSnapshot(sec,secData,'us',2,[]),true);
- assert.ok(sec.querySelector('.gswr-shared-roll'));assert.equal(sec.querySelector('.gswr-head .gsc-head__title').textContent,'상승 섹터');assert.ok(sec.querySelector('[data-central-widget-remove]'));assert.equal(sec.querySelector('[data-gswr-market=us]').getAttribute('aria-pressed'),'true');assert.equal(sec.querySelector('.gswr-rank').textContent,'3위');assert.equal(sec.querySelector('.gswr-name').textContent,'섹터3');assert.equal(sec.querySelectorAll('.gswr-stock').length,3);
+ assert.ok(sec.querySelector('.gswr-shared-roll'));assert.equal(sec.querySelector('.gswr-head .gsc-head__title').textContent,'강세·약세 업종');assert.ok(sec.querySelector('[data-central-widget-remove]'));assert.equal(sec.querySelector('[data-gswr-market=us]').getAttribute('aria-pressed'),'true');assert.equal(sec.querySelector('.gswr-rank').textContent,'3위');assert.equal(sec.querySelector('.gswr-name').textContent,'섹터3');assert.equal(sec.querySelectorAll('.gswr-stock').length,3);
  assert.equal(w.GaemiGTPRisingSectorWidget.renderSnapshot(sec,{...secData,market:'kr'},'us',0,[]),false);
  const schedule=d.querySelector('#sched [data-schedule-root]');
  assert.equal(w.GaemiGTPSchedule.renderSnapshot(schedule,[{time:'2027-01-04T01:00:00Z',title:'경제지표 테스트',actual:'2.1%',forecast:'2.0%',previous:'1.9%'}],Date.parse('2027-01-04T01:00:00Z')),true);
@@ -3459,7 +3459,7 @@ test('recording news-topic snapshot reuses original center card, ranker and thre
  const target=d.querySelector('[data-industry-widget-target]');
  const now=new Date().toISOString(),rows=[0,1,2].map(i=>({id:'topic-'+i,published_at:now,related_sectors:['반도체','반도체',i===2?'전력·전기설비':'AI·소프트웨어'],related_themes:['HBM',i===2?'전력망':'AI 가속기'],tickers:[i===2?'AAPL':'NVDA'],stock_name:i===2?'애플':'엔비디아'}));
  const ranked=w.GaemiGTPNewsTopicRanking.rank(rows,Date.now());
- for(const [kind,label] of [['sector','섹터'],['theme','테마'],['stock','종목']]){
+ for(const [kind,label] of [['sector','섹터'],['theme','업종'],['stock','종목']]){
   assert.equal(w.GaemiGTPIndustryWidget.renderNewsTopicSnapshot(target,ranked,kind),true);
   assert.equal(target.querySelector('.industry-news-topic-question').textContent,'어떤 '+label+' 뉴스가 가장 많았나요?');
   assert.equal(target.querySelectorAll('.industry-news-topic-line').length,ranked[kind].length);
