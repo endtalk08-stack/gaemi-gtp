@@ -233,8 +233,8 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
     }
     function fmNewsArticle(item,body,marks) {
       const targets=fmNewsTargets(item,marks);
-      const sectors=fmLabels(item.related_sectors),themes=fmLabels(item.related_themes);
-      const categoryName=value=>fmText(value)==='업종'?'섹터':fmText(value)==='속보'?'외신':fmText(value);
+      const sectors=fmLabels([...fmLabels(item.related_sectors),...fmLabels(item.related_themes)]),themes=[];
+      const categoryName=value=>['업종','테마'].includes(fmText(value))?'섹터':fmText(value)==='속보'?'외신':fmText(value);
       const main=categoryName(item.main_category),sub=categoryName(item.display_category);
 
       // The saved editorial headline belongs to the article, while the existing
@@ -368,8 +368,8 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
     };
     function hasNewsTaxonomy(item,kind,value) {
       const key=fmComparable(value);
-      const field=kind==='sector'?'related_sectors':kind==='theme'?'related_themes':'';
-      return Boolean(field&&key&&fmLabels(item[field]).some(label=>fmComparable(label)===key));
+      const labels=['sector','theme'].includes(kind)?[...fmLabels(item.related_sectors),...fmLabels(item.related_themes)]:[];
+      return Boolean(key&&labels.some(label=>fmComparable(label)===key));
     }
     function findNews(rows, query, selection) {
       const term = searchNorm(query);
@@ -389,7 +389,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
         // Literal category names are different from article-level tags. Use
         // exactly the existing news category view (업종 is displayed as 섹터).
         const group=['섹터','섹터분류','업종','업종분류'].includes(term) ? '섹터'
-          : ['테마','테마분류'].includes(term) ? '테마' : '';
+          : ['테마','테마분류'].includes(term) ? '섹터' : '';
         if(group)return newest(rows.filter(item=>(window.GaemiGTPNewsWidget?.categoriesOf?.(item)||[]).includes(group)));
         const taxonomyMatches=rows.filter(item=>['sector','theme'].some(kind=>hasNewsTaxonomy(item,kind,query)));
         if(taxonomyMatches.length)return newest(taxonomyMatches);
