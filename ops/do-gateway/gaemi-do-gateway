@@ -457,12 +457,20 @@ PY
                     "$1" == "gaemigtp-us-option-flow-news.timer" ||
                     "$1" == "gaemigtp-us-ta-premarket-news.timer" ||
                     "$1" == "gaemigtp-kiwoom-us-daily.timer" ||
-                    "$1" == "gaemigtp-unified-industry-ranks.timer" ) ]] || fail "invalid_kiwoom_us_market_unit"
+                    "$1" == "gaemigtp-unified-industry-ranks.timer" ||
+                    "$1" == "gaemigtp-us-sector-why-up.timer" ) ]] || fail "invalid_kiwoom_us_market_unit"
     [[ -f /etc/systemd/system/"$1" ]] || fail "market_unit_not_installed"
     if [[ "$1" == "gaemigtp-kr-market-close-ai.timer" ]]; then
       [[ -f "$app/backend/kr_market_close_ai.py" ]] || fail "kr_market_close_code_missing"
       [[ -f /etc/systemd/system/gaemigtp-kr-market-close-ai.service ]] || fail "kr_market_close_service_missing"
       systemd-analyze verify "/etc/systemd/system/$1" /etc/systemd/system/gaemigtp-kr-market-close-ai.service
+    fi
+    if [[ "$1" == "gaemigtp-us-sector-why-up.timer" ]]; then
+      [[ -f "$app/backend/us_sector_why_up.py" && -f "$app/backend/data/industry_etf_rank_registry.json" ]] || fail "us_industry_cause_files_missing"
+      [[ -f /etc/systemd/system/gaemigtp-us-sector-why-up.service ]] || fail "us_industry_cause_service_missing"
+      [[ "$(blob_sha /etc/systemd/system/gaemigtp-us-sector-why-up.timer)" == "dd3df968385cab6c3eeee3476bbeb69e5145aabe" ]] || fail "us_industry_cause_timer_not_approved"
+      [[ "$(blob_sha /etc/systemd/system/gaemigtp-us-sector-why-up.service)" == "e5de22284343c2226ba362b1f4c3f227a2cc81bf" ]] || fail "us_industry_cause_service_not_approved"
+      systemd-analyze verify /etc/systemd/system/gaemigtp-us-sector-why-up.timer /etc/systemd/system/gaemigtp-us-sector-why-up.service
     fi
     if [[ "$1" == "gaemigtp-unified-industry-ranks.timer" ]]; then
       [[ -f "$app/backend/providers/unified_industry_etf_ranks.py" && -f "$app/backend/data/industry_etf_rank_registry.json" ]] || fail "industry_rank_files_missing"
