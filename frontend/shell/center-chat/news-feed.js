@@ -63,9 +63,9 @@
       if(homeCenter&&!homeCenter.querySelector('.gaemi-home-slogan')){
         const slogan=document.createElement('div');
         slogan.className='gaemi-home-slogan';
-        slogan.setAttribute('aria-label','시장을 읽고, 섹터를 읽고, 재료를 읽고, 나스닥은 시장이고 코스피는 종목이다. CHARTIST MJ. gaemiGTP NEWS');
+        slogan.setAttribute('aria-label','시장을 읽고, 섹터를 읽고, 재료를 읽고, 나스닥은 시장이고 코스피는 종목이다. CHARTIST MJ. gaemiGTP NEWS. Global Trading Platform');
         slogan.dataset.layout='poster';
-        slogan.innerHTML='<div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-brand"><strong>gaemiGTP NEWS</strong></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-motto"><span>시장을 읽고</span></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-motto"><span>섹터를 읽고</span></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-motto"><span>재료를 읽고</span></div><div class="gaemi-home-slogan__note"><span class="gaemi-home-slogan__quote">나스닥은 시장이고 코스피는 종목이다</span><span class="gaemi-home-slogan__author">CHARTIST MJ</span></div>';
+        slogan.innerHTML='<div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-brand"><strong>gaemi<span class="gaemi-home-gtp-lockup">GTP NEWS<svg class="gaemi-home-gtp-expansion" viewBox="0 0 286 18" preserveAspectRatio="none" aria-hidden="true" focusable="false"><text x="0" y="14" textLength="286" lengthAdjust="spacing" fill="currentColor">GLOBAL TRADING PLATFORM</text></svg></span></strong></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-motto"><span>시장을 읽고</span></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-motto"><span>섹터를 읽고</span></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-motto"><span>재료를 읽고</span></div><div class="gaemi-home-slogan__note"><span class="gaemi-home-slogan__quote">나스닥은 시장이고 코스피는 종목이다</span><span class="gaemi-home-slogan__author">CHARTIST MJ</span></div>';
         homeCenter.prepend(slogan);
         // Reserve the actual visible caption/mascot space, not a fixed viewport
         // estimate. Portrait mobile retains its rules; desktop uses the same measured clearance.
