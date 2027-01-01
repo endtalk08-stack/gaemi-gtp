@@ -60,7 +60,12 @@ def grounded_keyword(title, summary, keyword):
         and re.search(r"(?:접근|모델).{0,18}(?:중단|차단)", keyword)
         and not re.search(r"복원|복구|재개", keyword)
     ):
-        return "모델 접근 중단 후 복원"
+        restored = re.sub(r"\b일시\s+", "", keyword).strip() + " 후 복원"
+        # Keep the specific model rather than discarding its name.
+        restored = re.sub(r"\bAnthropic\b", "앤트로픽", restored, flags=re.I)
+        if 3 <= len(restored.split()) <= 6:
+            return restored
+        return keyword
     if (
         re.search(r"아마존|AWS", title)
         and re.search(r"B200.{0,25}예약.{0,20}(?:가격|요금).{0,8}인상", title, re.I)
