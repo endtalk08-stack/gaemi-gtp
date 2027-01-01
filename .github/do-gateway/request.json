@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"deploy","path":"backend/data/industry_etf_rank_registry.json","target":"backend/data/industry_etf_rank_registry.json"}
