@@ -10,16 +10,29 @@
   theme_semiconductors:{name:'반도체',sources:['semiconductors'],symbols:['NVDA','MU','SNDK','AMD','AVGO','INTC','TSM','MRVL','ASML','LRCX','AMAT','SKHY']},
   communication_services:{name:'커뮤니케이션',sources:['communication','internet_platforms'],symbols:['SPCX','META','GOOGL']},
   consumer_discretionary:{name:'경기소비',sources:['consumer_discretionary'],symbols:['TSLA','AMZN','HD','BKNG']},
-  theme_bitcoin:{name:'비트코인',sources:['bitcoin_related'],symbols:['MSTR','COIN','HOOD']},
-  industrials:{name:'산업재',sources:['industrials'],symbols:['BE','UBER','CAT','VRT']},
-  energy:{name:'에너지',sources:['energy'],symbols:['GEV','XOM','CVX']},
   finance:{name:'금융',sources:['finance'],symbols:['JPM','V','BRKB','MA']},
+  consumer_staples:{name:'필수소비',sources:['consumer_staples'],symbols:['WMT','COST','KO','PEP']},
+  energy:{name:'에너지',sources:['energy'],symbols:['GEV','XOM','CVX']},
   healthcare:{name:'헬스케어',sources:['healthcare','biotech'],symbols:['LLY','GILD','MRNA','UNH']},
-  consumer_staples:{name:'필수소비',sources:['consumer_staples'],symbols:['WMT','COST','KO','PEP']}
+  industrials:{name:'산업재',sources:['industrials'],symbols:['BE','UBER','CAT','VRT']},
+  theme_bitcoin:{name:'비트코인',sources:['bitcoin_related'],symbols:['MSTR','COIN','HOOD']}
  });
+ const etfs={information_technology:'XLK',theme_semiconductors:'SOXX',communication_services:'XLC',consumer_discretionary:'XLY',theme_bitcoin:'IBIT',industrials:'XLI',energy:'XLE',finance:'XLF',healthcare:'XLV',consumer_staples:'XLP'};
  const ticker=v=>String(v||'').trim().toUpperCase().replace(/\.(?:O|N|K)$/,'').replace(/^US:/,'').replace(/^GOOG$/,'GOOGL');
  function select(data,ids,now=Date.now(),shortName=()=>null){
   if(data?.ok!==true||!Array.isArray(data.items))return [];
+  const rates=new Map();
+  for(const q of [...(Array.isArray(data.etf_quotes)?data.etf_quotes:[]),...(Array.isArray(data.proxy_etf_quotes)?data.proxy_etf_quotes:[])]){
+   const symbol=ticker(q?.symbol),at=q?.received_at_ms;
+   const expired=q?.market_session==='after_hours_close'&&!(Number.isFinite(q.close_display_until_ms)&&now<q.close_display_until_ms);
+   if(!Number.isFinite(q?.change_pct)||!Number.isFinite(at)||at>now+5000||now-at>72*3600000||q.stale===true||expired)continue;
+   if(!rates.has(symbol)||rates.get(symbol).at<=at)rates.set(symbol,{rate:q.change_pct,at});
+  }
+  const header=data.sector_etf_header,headerRows=header?.mode==='close'?header.items:[];
+  for(const q of Array.isArray(headerRows)?headerRows:[]){
+   // Only the exact completed session may supply closed-session header rates.
+   if(q?.session_date===header.session_date&&Number.isFinite(q.change_pct))rates.set(ticker(q.symbol),{rate:q.change_pct,at:now});
+  }
   const byKey=new Map(data.items.filter(r=>r&&typeof r.key==='string').map(r=>[r.key,r]));
   return [...new Set(ids)].slice(0,2).filter(id=>groups[id]).map(id=>{
    const g=groups[id],bySymbol=new Map();
@@ -35,7 +48,7 @@
     }
    }
    const stocks=[...bySymbol.values()].sort((a,b)=>b.value-a.value);
-   return {id,name:g.name,stocks,missing:g.symbols.length-stocks.length};
+   return {id,name:g.name,rate:rates.get(etfs[id])?.rate??null,stocks,missing:g.symbols.length-stocks.length};
   });
  }
  async function load(fetcher=fetch){
@@ -71,8 +84,8 @@
   ctx.save();ctx.globalAlpha*=.72;ctx.textBaseline='middle';
   rows.forEach((row,i)=>{
    const y=top+block*i;
-   ctx.fillStyle='#292b30';ctx.fillRect(x,y,w,head);
-   ctx.fillStyle='#bcbab8';ctx.font='700 '+W*.043+'px sans-serif';ctx.textAlign='left';ctx.fillText(row.name,x+gap*2,y+head/2,w*.55);
+   ctx.fillStyle=Number.isFinite(row.rate)?color(row.rate):'#292b30';ctx.fillRect(x,y,w,head);
+   ctx.fillStyle='#bcbab8';ctx.font='700 '+W*.043+'px sans-serif';ctx.textAlign='left';ctx.fillText(row.name+(Number.isFinite(row.rate)?' '+(row.rate>0?'+':'')+row.rate.toFixed(2)+'%':''),x+gap*2,y+head/2,w*.76);
    if(row.missing){ctx.textAlign='right';ctx.font='500 '+W*.025+'px sans-serif';ctx.fillText('미확인 '+row.missing+'종목',x+w-gap,y+head/2);}
    const cells=boxes(row.stocks,x,y+head+gap,w,block-head-gap*3);
    if(!cells.length){ctx.textAlign='center';ctx.fillText('확정 데이터 없음',W/2,y+block/2);return;}
