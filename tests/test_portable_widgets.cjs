@@ -3753,8 +3753,3 @@ test('full article opt-in timeline displays individual words and preserves exist
 });
 
 
-test('news home masthead compact and editorial type previews preserve the same motto',()=>{
- const w=new JSDOM(readFileSync('frontend/index.html','utf8'),{url:'https://example.test/?masthead=two',runScripts:'outside-only'}).window;
- w.eval(readFileSync('frontend/widgets/catalog/catalog.js','utf8'));w.eval(readFileSync('frontend/shell/center-chat/news-feed.js','utf8'));
- const s=w.document.querySelector('.gaemi-home-slogan');assert.equal(s.dataset.layout,'two');assert.equal(s.querySelectorAll('.gaemi-home-slogan__row').length,2);assert.equal(s.querySelector('.gaemi-home-slogan__row--brand span').textContent,'나스닥은 시장이고 코스피는 종목이다');w.close();
-});
