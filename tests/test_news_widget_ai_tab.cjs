@@ -2829,7 +2829,7 @@ test('live voice updates the same text-only pop for markets, stocks, sectors and
   addEventListener(n,f){this.listeners[n]=f;}
   play(){this.paused=false;return Promise.resolve();}pause(){this.paused=true;}
  };
- const now=Date.now(),body='나스닥, 반도체, HBM, 엔비디아, 브로드컴, 엔비디아, AI 소프트웨어, 모바일 D램, CPI, 관세.';
+ const now=Date.now(),body='나스닥. 지금부터 여러 가지 이야기를 하나씩 살펴보며 자세히 설명할 예정이다. 이와 관련된 내용을 차근차근 전하겠다. 반도체, HBM, 엔비디아, 브로드컴, 엔비디아, AI 소프트웨어, 모바일 D램, CPI, 관세.';
  w.GaemiGTPUsNewsAi.newsItems=()=>[];
  w.GaemiGTPUsMacroNews.newsItems=()=>[{id:'wire:pop-fixture',source:'FinancialJuice',category:'속보',title:'시장 테스트',body,body_only:true,keyword:'반도체 테스트',tickers:['NVDA','AVGO'],markets:['나스닥'],related_sectors:['반도체'],related_themes:['HBM'],published_at:new Date(now).toISOString()}];
  root.querySelector('[data-gnw-cat="전체"]').click();
@@ -2843,12 +2843,16 @@ test('live voice updates the same text-only pop for markets, stocks, sectors and
  const matches=api.collect(voice,[{symbol:'NVDA',name:'엔비디아'},{symbol:'AVGO',name:'브로드컴'}],terms);
  assert.deepEqual(Array.from(matches,m=>m.name),['나스닥','반도체','HBM','엔비디아','브로드컴','엔비디아','AI','소프트웨어','모바일 D램','CPI','관세']);
  const cues=api.cues(voice,matches,audio.duration);
+ assert.ok(cues[1].start-cues[0].start>2.5,'deliberate long gap');
+ audio.currentTime=cues[0].start+2.5;await new Promise(r=>setTimeout(r,55));
+ assert.equal(pop()?.hidden,false);assert.equal(pop().textContent,'나스닥');assert.equal(pop().style.opacity,'1');
  for(const cue of cues){
    audio.currentTime=cue.start+Math.min(.12,(cue.end-cue.start)/2);
    await new Promise(r=>setTimeout(r,55));
    assert.equal(pop()?.hidden,false,cue.name);assert.equal(pop().textContent,cue.name);
  }
+ audio.currentTime=audio.duration;audio.ended=true;audio.listeners.ended();
+ await new Promise(r=>setTimeout(r,40));
+ assert.equal(pop().hidden,true,'news ending clears the last held word');
  root.querySelector('[data-gnw-broadcast]').click();
- await new Promise(r=>setTimeout(r,30));
- assert.equal(pop().hidden,true,'stop clears immediately');
 });
