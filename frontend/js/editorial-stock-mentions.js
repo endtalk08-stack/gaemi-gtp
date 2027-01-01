@@ -95,9 +95,13 @@ function collect(text, entries, terms=[]){
    matches.push({symbol:kind+':'+alias,name:m[2],offset,length:m[2].length});
   }
  }
+ // Owner explicitly excludes generic words from all speech pop paths, while
+ // retaining specific longer names such as 데이터센터 and 데이터 보안.
+ const ignoredGenericMentions=new Set(['인증','데이터']);
  matches.sort((a,b)=>a.offset-b.offset||b.length-a.length);
  const out=[];let end=-1;
  for(const m of matches){
+  if(ignoredGenericMentions.has(m.name.trim()))continue;
   if(m.offset<end)continue;
   end=m.offset+m.length;
   // Suppress overlapping aliases of the same written occurrence only.
