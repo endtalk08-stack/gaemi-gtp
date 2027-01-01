@@ -129,6 +129,6 @@ class TwoHourPopularityTest(unittest.TestCase):
         self.assertEqual(item["lines"],["앤트로픽은 7% 급락해 142.6달러에 거래되었다.","원유 가격은 6% 올랐다."])
         row.update(ticker="SOXS",name="SOXS",change_pct=5.75,etf={"leverage":-3,"constituents":[]})
         row["reply"]={"title":"SOXS 상승","headline_keyword":"반도체 약세 인버스 상승","lines":["반도체 섹터의 약세가 SOXS의 5.75% 상승으로 연결되었으며, 이는 투자자들이 하락 기대에 따라 인버스 레버리지 상품을 매수한 결과이다."]}
-        self.assertEqual(close.project(row,"2026-12-31",at)["lines"],["반도체 섹터의 약세가 SOXS의 5.75% 상승으로 연결되었으며."])
+        self.assertEqual(close.project(row,"2026-12-31",at)["lines"],["반도체 섹터의 약세가 SOXS의 5.75% 상승으로 연결되었다."])
 
 if __name__=="__main__":unittest.main()
