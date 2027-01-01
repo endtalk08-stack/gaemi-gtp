@@ -60,13 +60,7 @@
       caption.hidden = true;
       homeSearch.prepend(caption, mascot);
       const homeCenter=homeSearch.closest('.gaemi-home-center');
-      if(homeCenter&&!homeCenter.querySelector('.gaemi-home-slogan')){
-        const slogan=document.createElement('div');
-        slogan.className='gaemi-home-slogan';
-        slogan.setAttribute('aria-label','시장을 읽고, 섹터를 읽고, 재료를 읽고, 나스닥은 시장이고 코스피는 종목이다. CHARTIST MJ. gaemiGTP NEWS. Global Trading Platform');
-        slogan.dataset.layout='poster';
-        slogan.innerHTML='<div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-brand"><strong>gaemi<span class="gaemi-home-gtp-lockup">GTP NEWS<svg class="gaemi-home-gtp-expansion" viewBox="0 0 286 18" preserveAspectRatio="none" aria-hidden="true" focusable="false"><text x="0" y="14" textLength="286" lengthAdjust="spacing" fill="currentColor">GLOBAL TRADING PLATFORM</text></svg></span></strong></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-motto"><span>시장을 읽고</span></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-motto"><span>섹터를 읽고</span></div><div class="gaemi-home-slogan__row gaemi-home-slogan__row--poster-motto"><span>재료를 읽고</span></div><div class="gaemi-home-slogan__note"><span class="gaemi-home-slogan__quote">나스닥은 시장이고 코스피는 종목이다</span><span class="gaemi-home-slogan__author">CHARTIST MJ</span></div>';
-        homeCenter.prepend(slogan);
+      if(homeCenter){
         // Reserve the actual visible caption/mascot space, not a fixed viewport
         // estimate. Portrait mobile retains its rules; desktop uses the same measured clearance.
         if (typeof window.ResizeObserver === 'function' && typeof window.requestAnimationFrame === 'function') {
@@ -80,24 +74,23 @@
               const desktop = window.matchMedia?.('(min-width: 641px) and (min-height: 541px)').matches;
               if (!mobile && !desktop) return;
               const center = homeCenter.getBoundingClientRect();
-              const top = slogan.getBoundingClientRect();
               const peek = mascot.getBoundingClientRect();
-              if (!center.height || !top.height || !peek.height) return;
+              if (!center.height || !peek.height) return;
               const captionRect = caption.getBoundingClientRect();
               const speaking = !caption.hidden && captionRect.height > 0;
               const short = window.matchMedia('(max-height: 580px)').matches;
               const limit = speaking
                 ? Math.min(captionRect.top - (short ? 8 : 14), peek.top - 4)
                 : peek.top - 22;
-              const rankTop = Math.max(0, Math.ceil(top.bottom - center.top + 12));
+              const rankTop = 0;
               const rankBottom = Math.max(0, Math.ceil(center.bottom - limit));
               homeCenter.style.setProperty('--gaemi-home-rank-top', rankTop + 'px');
               homeCenter.style.setProperty('--gaemi-home-rank-bottom', rankBottom + 'px');
               if (desktop) {
                 const available = Math.max(0, center.height - rankTop - rankBottom);
                 homeCenter.style.setProperty('--gaemi-home-rank-space', available + 'px');
-                const row = slogan.querySelector('.gaemi-home-slogan__row');
-                const font = row && parseFloat(window.getComputedStyle(row).fontSize);
+                // Preserve the previously approved typography scale without rendering a masthead.
+                const font = Math.max(24, Math.min(68, center.width * .10, window.innerHeight * (window.innerHeight <= 680 ? .051 : .062)));
                 if (Number.isFinite(font) && font > 0) {
                   homeCenter.style.setProperty('--gaemi-home-desktop-rank-base', font + 'px');
                 }
@@ -105,7 +98,7 @@
             });
           };
           const observer = new window.ResizeObserver(syncRankSpace);
-          for (const target of [homeCenter, slogan, homeSearch, mascot, caption]) observer.observe(target);
+          for (const target of [homeCenter, homeSearch, mascot, caption]) observer.observe(target);
           window.addEventListener('resize', syncRankSpace, { passive:true });
           syncRankSpace();
         }
