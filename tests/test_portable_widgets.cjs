@@ -3020,7 +3020,7 @@ test('popular rank routes reuse exact registered sector and theme metadata in bo
 
 test('administrator recording preserves exact pixel dimensions, waits for voice, and captures only its audio',async()=>{
  const dom=new JSDOM('<section data-central-widget-id="editorial-shorts"><div id="host"></div></section>',{url:'https://example.test/editorial',runScripts:'outside-only',pretendToBeVisual:true});
- const w=dom.window,d=w.document;let callback,report,starts=0,stops=0,tts=0,downloaded=[],trackStops=0,streams=[],connects=0,painted=[],fontSamples=[],drawn=[],drawLog=[],translations=[],fills=[],lastDirect='';
+ const w=dom.window,d=w.document;let callback,report,starts=0,stops=0,tts=0,downloaded=[],trackStops=0,streams=[],connects=0,painted=[],fontSamples=[],drawn=[],drawLog=[],translations=[],fills=[],lastDirect='',lastFull=false,lastStock=false;
  w.ResizeObserver=class{observe(){}};
  w.HTMLImageElement.prototype.decode=async()=>{};
  w.HTMLCanvasElement.prototype.getContext=function(){return {wordSpacing:'0px',filter:'none',globalAlpha:1,save(){(this.filters??=[]).push([this.filter,this.globalAlpha]);},restore(){const [filter,alpha]=this.filters.pop();this.filter=filter;this.globalAlpha=alpha;},beginPath(){},rect(){},clip(){},translate(x,y){translations.push([x,y]);},scale(){},createLinearGradient(){return {addColorStop(){}}},fillRect(x,y,width,height){fills.push({fill:this.fillStyle,x,y,width,height});},fillText(t,x,y){painted.push(t);fontSamples.push({t,font:this.font,x,y,wordSpacing:this.wordSpacing,fill:this.fillStyle,filter:this.filter,alpha:this.globalAlpha,shadowColor:this.shadowColor||'rgba(0,0,0,0)',shadowBlur:this.shadowBlur||0,shadowOffsetY:this.shadowOffsetY||0});},drawImage(image,...args){drawn.push(image);drawLog.push({image,args,filter:this.filter,alpha:this.globalAlpha});},measureText(t){return {width:t.length*30};}}};
@@ -3042,7 +3042,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  };
  w.URL.createObjectURL=()=>'blob:recording';w.URL.revokeObjectURL=()=>{};
  w.HTMLAnchorElement.prototype.click=function(){downloaded.push(this.download);};
- w.GaemiGTPNewsWidget={playEditorialShort(article,cb,opts){tts++;assert.equal(article.id,'real-article');lastDirect=opts.directText;report=cb;callback=opts.prepareAudio;cb('loading');return {stop:()=>cb('stopped')};}};
+ w.GaemiGTPNewsWidget={playEditorialShort(article,cb,opts){tts++;assert.equal(article.id,'real-article');lastDirect=opts.directText;lastFull=opts.fullSpeechEffects;lastStock=opts.stockEffects;report=cb;callback=opts.prepareAudio;cb('loading');return {stop:()=>cb('stopped')};}};
  w.eval(readFileSync('frontend/editorial-shorts.js','utf8'));
  w.GaemiGTPEditorialShorts.mount(d.querySelector('#host'));
  assert.equal(painted.includes('개미 FM'),false);
@@ -3278,6 +3278,14 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.ok([...directFields.querySelectorAll('input,textarea')].every(el=>!el.disabled));
  mode.value='article';mode.dispatchEvent(new w.Event('change'));assert.equal(script.value,'내 멘트');assert.equal(d.querySelector('[data-esh-subject]').textContent,'현우산업');assert.equal(aiCalls,0);
  playButton.click();assert.equal(lastDirect,'');report('finished');
+ const full=d.querySelector('[data-esh-full-speech]');assert.equal(full.checked,false);
+ full.checked=true;full.dispatchEvent(new w.Event('change'));
+ playButton.click();assert.equal(lastFull,true);assert.equal(lastStock,false);assert.equal(full.disabled,true);
+ report('speaking');let phraseAt=painted.length,positionAt=translations.length;report('mouth','open',{symbol:'word:0',name:'삼십',age:.12,remaining:1});
+ assert.ok(painted.slice(phraseAt).includes('삼십'));assert.equal(sample('삼십').fill,'#9a9a9a','only full-word pop uses hoodie gray');assert.ok(painted.slice(phraseAt).includes('공급망 진입 기대감'),'full word mode preserves the fixed lower caption');assert.ok(translations.slice(positionAt).some(([x,y])=>x===540&&Math.abs(y-1920*.615)<8),'word uses the existing stock pop position');
+ report('mouth','open',{symbol:'word:1',name:'퍼센트',age:.12,remaining:1});assert.ok(painted.includes('퍼센트'));
+ report('finished');assert.equal(full.disabled,false);assert.ok(painted.includes('공급망 진입 기대감'));
+ full.checked=false;full.dispatchEvent(new w.Event('change'));
  mode.value='gaemirong';mode.dispatchEvent(new w.Event('change'));assert.equal(playButton.disabled,true);assert.equal(aiCalls,0);
  await gen.onclick();assert.equal(aiCalls,1);assert.match(ai.value,/야그들아/);assert.equal(d.querySelector('[data-esh-subject]').textContent,'현우산업');assert.equal(d.querySelector('[data-esh-keyword]').textContent,'공급망 진입 기대감');
  playButton.click();assert.equal(lastDirect,ai.value);report('finished');assert.equal(aiCalls,1);
@@ -3718,4 +3726,26 @@ test('earnings pop words highlight actually spoken metrics and comparisons witho
  const terms=[{kind:'keyword',label:'실적',aliases:['실적 발표']},{kind:'keyword',label:'매출',aliases:['매출액']},{kind:'keyword',label:'영업이익',aliases:['영업 이익']},{kind:'keyword',label:'순이익'},{kind:'keyword',label:'EPS',aliases:['주당순이익','주당 순이익']},{kind:'keyword',label:'상회',aliases:['예상 상회','예상치를 상회']},{kind:'keyword',label:'하회',aliases:['예상 하회','예상치를 하회']},{kind:'keyword',label:'부합',aliases:['예상 부합']},{kind:'keyword',label:'가이던스'},{kind:'keyword',label:'전망 상향',aliases:['전망을 상향']},{kind:'keyword',label:'전망 하향'}];
  const text='실적 발표에서 매출액과 영업이익은 예상치를 상회했다. 순이익은 예상 하회, 주당 순이익은 예상 부합이었다. EPS와 가이던스, 전망을 상향했다. 전망 하향은 없었다. 별도 발표.';
  assert.deepEqual(Array.from(api.collect(text,[],terms),m=>m.name),['실적 발표','매출액','영업이익','예상치를 상회','순이익','예상 하회','주당 순이익','예상 부합','EPS','가이던스','전망을 상향','전망 하향']);
+});
+
+test('full article opt-in timeline displays individual words and preserves existing two-second keyword mode',()=>{
+ const sandbox={window:{}};require('node:vm').runInNewContext(readFileSync('frontend/js/editorial-stock-mentions.js','utf8'),sandbox);
+ const api=sandbox.window.GaemiGTPEditorialStockMentions;
+ const voice='애플이 삼성전자의 모바일 D램 칩 구매 가격을 약 삼십 퍼센트 인상하는 데 합의했다고 전해졌다. 반도체 수요가 늘어났다.';
+ const found=api.collect(voice,[{symbol:'AAPL',name:'애플',explicit:true},{symbol:'005930',name:'삼성전자'}],[{kind:'theme',label:'DRAM',aliases:['모바일 D램']}]);
+ const phrases=api.fullSpeechMentions(voice,found);
+ assert.deepEqual(Array.from(phrases,x=>x.name),['애플','삼성전자','모바일','D램','칩','구매','가격','약','삼십','퍼센트','인상','합의','반도체','수요','늘어났다'],'one word at a time; remove supported particles only');
+ assert.equal(Array.from(phrases,p=>voice.slice(p.offset,p.offset+p.length)).join(' '),voice.replace(' 데','').replace(' 전해졌다.',''),'only reporting/filler terms removed; offsets still reference original speech');
+ const ambiguous='주가 유가 평가 국가 매출은 가격을 인상은 삼성전자의 기업가는 인상하는 늘어나는 미래 거래소 Sigmaintell에 것으로 상승이라는 하이퍼스케일러와의';
+ const detected=api.collect(ambiguous,[{symbol:'005930',name:'삼성전자'}]);
+ assert.deepEqual(Array.from(api.fullSpeechMentions(ambiguous,detected),x=>x.name),['주가','유가','평가','국가','매출','가격','인상','삼성전자','기업가','인상','늘어나는','미래','거래소','Sigmaintell','상승','하이퍼스케일러']);
+ const actions='심화되는 가운데 인상했다 전해졌다 상승하지 않았다 증가했다 것으로 하락했다';
+ assert.deepEqual(Array.from(api.fullSpeechMentions(actions),x=>x.name),['심화','인상','상승하지','않았다','증가','하락']);
+ const ac=api.cues(actions,api.fullSpeechMentions(actions),10,null,.06,true);assert.ok(ac.every((cue,i)=>i===ac.length-1||cue.end===ac[i+1].start),'skipped filler holds preceding actual word');
+ assert.deepEqual(Array.from(phrases,x=>x.name).slice(7,10),['약','삼십','퍼센트']);
+ const full=api.cues(voice,phrases,17,null,.06,true);
+ assert.equal(full.length,phrases.length);assert.equal(full[0].start,0);assert.equal(full.at(-1).end,17);
+ assert.ok(full.every((cue,i)=>i===full.length-1||cue.end===full[i+1].start));
+ assert.equal(api.active(full,17),null);
+ const stock=api.cues(voice,found,17);assert.ok(stock.every(c=>c.end-c.start<=2.000001),'production keyword timing unchanged');
 });

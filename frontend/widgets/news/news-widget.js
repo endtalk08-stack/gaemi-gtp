@@ -1553,8 +1553,10 @@
     const text = directText || (article ? broadcastText(article) : '');
     if (!text) { report('failed'); return null; }
     const spoken = broadcastSpeechText(text);
-    const stockEffects = options.stockEffects === true ? window.GaemiGTPEditorialStockMentions : null;
-    const mentions = speechMentionMatches(stockEffects,spoken,directText ? null : article);
+    const fullSpeech = options.fullSpeechEffects === true;
+    const stockEffects = options.stockEffects === true || fullSpeech ? window.GaemiGTPEditorialStockMentions : null;
+    const registered = speechMentionMatches(stockEffects,spoken,directText ? null : article);
+    const mentions = fullSpeech ? (stockEffects?.fullSpeechMentions?.(spoken,registered)||[]) : registered;
     let mentionCues = null;
     const request = new AbortController();
     let audio = null, url = null, mouthTimer = null, envelope = null, ended = false;
@@ -1602,7 +1604,7 @@
             : ['half','open','half','closed'][Math.floor((Date.now()-started)/120)%4];
           const duration=Number.isFinite(audio.duration)&&audio.duration>0?audio.duration:envelope?.length*BROADCAST_TALKER_STEP_S;
           if (stockEffects&&mentions.length&&!mentionCues&&Number.isFinite(duration)&&duration>0) {
-            mentionCues=stockEffects.cues(spoken,mentions,duration,envelope,BROADCAST_TALKER_STEP_S);
+            mentionCues=stockEffects.cues(spoken,mentions,duration,envelope,BROADCAST_TALKER_STEP_S,fullSpeech);
           }
           // Both preview and recorder use the playing WAV's time, not Date.now().
           const mention=!audio.paused&&stockEffects?stockEffects.active(mentionCues,audio.currentTime):null;
