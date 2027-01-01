@@ -2040,7 +2040,7 @@ test('news homepage centers greeting, anchors composer at bottom and centers mas
     assert.equal(Boolean(homeCaption),news);
     const slogan=w.document.querySelector('#mainHeroView .gaemi-home-slogan');
     assert.equal(Boolean(slogan),news);
-    if(news){assert.deepEqual(Array.from(slogan.querySelectorAll('.gaemi-home-slogan__row'),row=>Array.from(row.children,x=>x.textContent)),[['시장을 읽고,','섹터를 읽고,','재료를 읽고,'],['나스닥은 시장이고 코스피는 종목이다','gaemiGTP NEWS']]);assert.match(css,/\.gaemi-home-slogan__row\s*\{[^}]*justify-content:space-between[^}]*white-space:nowrap/);}
+    if(news){assert.deepEqual(Array.from(slogan.querySelectorAll('.gaemi-home-slogan__row'),row=>Array.from(row.children,x=>x.textContent)),[['시장을 읽고,','섹터를 읽고,','재료를 읽고,'],['나스닥은 시장이고','코스피는 종목이다'],['gaemiGTP NEWS']]);assert.match(css,/\.gaemi-home-slogan__row\s*\{[^}]*justify-content:space-between[^}]*white-space:nowrap/);}
     if (news) {
       assert.equal(homeCaption.hidden,true);
       assert.deepEqual([...w.document.querySelectorAll('.gaemi-home-toolbar__left button')].map(b=>b.getAttribute('data-home-news-skip')||'play'),['previous','play','next']);
@@ -3752,3 +3752,9 @@ test('full article opt-in timeline displays individual words and preserves exist
  const stock=api.cues(voice,found,17);assert.ok(stock.every(c=>c.end-c.start<=2.000001),'production keyword timing unchanged');
 });
 
+
+test('news home masthead compact and editorial type previews preserve the same motto',()=>{
+ const w=new JSDOM(readFileSync('frontend/index.html','utf8'),{url:'https://example.test/?masthead=two',runScripts:'outside-only'}).window;
+ w.eval(readFileSync('frontend/widgets/catalog/catalog.js','utf8'));w.eval(readFileSync('frontend/shell/center-chat/news-feed.js','utf8'));
+ const s=w.document.querySelector('.gaemi-home-slogan');assert.equal(s.dataset.layout,'two');assert.equal(s.querySelectorAll('.gaemi-home-slogan__row').length,2);assert.equal(s.querySelector('.gaemi-home-slogan__row--brand span').textContent,'나스닥은 시장이고 코스피는 종목이다');w.close();
+});
