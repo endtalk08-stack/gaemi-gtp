@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"ops/systemd/gaemigtp-unified-industry-ranks.timer","target":"ops/systemd/gaemigtp-unified-industry-ranks.timer"}
+{"operation":"upgrade","path":"ops/do-gateway/gaemi-do-gateway"}
