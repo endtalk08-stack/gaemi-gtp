@@ -417,7 +417,7 @@
     }
     let notice = '';
     if (preview) notice = '예시 데이터';
-    else if (!rows.length) notice = error ? '아직 키움 데이터를 받지 못했어요.' : '불러오는 중…';
+    else if (!rows.length) notice = error ? '데이터 없음' : '불러오는 중…';
     message.textContent = notice;
     message.hidden = !notice || host.classList.contains('is-folded');
   }
