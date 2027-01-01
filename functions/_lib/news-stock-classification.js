@@ -30,10 +30,13 @@ export function indexStockClassifications(data){
     }
   }
   return {version:data.taxonomy_version,related(values){
-    const sector=new Set(),industry=new Set();
+    const sector=new Set(values.filter(label=>sectors.has(label))),industry=new Set();
     for(const label of values){
-      if(sectors.has(label))sector.add(label);
-      if(industries.has(label)){industry.add(label);for(const parent of industries.get(label))sector.add(parent);}
+      const parents=industries.get(label);
+      if(!parents)continue;
+      const matched=Array.from(parents).filter(parent=>sector.has(parent));
+      const parent=parents.size===1?Array.from(parents)[0]:matched.length===1?matched[0]:null;
+      if(parent){industry.add(label);sector.add(parent);}
     }
     return {sectors:[...sector],industries:[...industry]};
   },lookup(value){
@@ -64,7 +67,8 @@ export async function attachStockClassifications(env,rows){
   return rows.map(row=>{
     const stocks=[...new Map((Array.isArray(row.tickers)?row.tickers:[]).map(t=>registry.lookup(t)).filter(Boolean).map(s=>[s.symbol,s])).values()];
     // Separate explicit article-analysis labels from a company profile's attached taxonomy.
-    const labels=(Array.isArray(row.article_related_labels)?[row.article_related_labels]:[row.related_sectors,row.related_themes,row.industries,[row.sector_name,row.theme_name,row.theme_label]]).flatMap(x=>Array.isArray(x)?x:[]).filter(x=>typeof x==='string').map(x=>x.trim());
+    const staticOnly=['us_popular_close','kr_popular_published_summary','kr_popular_surge','us_popular_surge','kr_ipo'].includes(row.article_format);
+    const labels=(Array.isArray(row.article_related_labels)?[row.article_related_labels]:staticOnly?[]:[row.related_sectors,row.related_themes,row.industries,[row.sector_name,row.theme_name,row.theme_label]]).flatMap(x=>Array.isArray(x)?x:[]).filter(x=>typeof x==='string').map(x=>x.trim());
     const related=registry.related(labels);
     return {...row,related_classifications:related,...(stocks.length?{stock_classifications:stocks}:{})};
   });

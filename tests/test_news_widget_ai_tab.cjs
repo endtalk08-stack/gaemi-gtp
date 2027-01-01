@@ -58,7 +58,7 @@ function keepNewsWithinRepeatWindow(w) {
 test('tabs and 소분류 order, and the loader asks for market AI, intros and macro news only', async (t) => {
   const { requested, root } = await widget(t);
   const tabs = [...root.querySelectorAll('[data-gnw-cat]')].map(b => b.textContent);
-  assert.deepEqual(tabs, ['전체', '외신', '시장', '섹터', '테마', '종목']);
+  assert.deepEqual(tabs, ['전체', '외신', '시장', '섹터', '업종', '종목']);
   const subs = [...root.querySelectorAll('[data-gnw-sub]')].map(b => b.textContent);
   assert.equal(subs[0], '일정');                        // no 전체 chip; 종목 소분류 in time order
   assert.deepEqual(subs.slice(0, 15), ['일정', '투자의견', '실적', '어닝콜', '기술적', '왜 올랐어?', '왜 하락했어?', '움직임', '수급', '계약', '제품', '재무', '인수합병', '경영', '법률']);
@@ -2004,7 +2004,7 @@ test('wire detail displays sector and theme separately, and omits empty sections
   const sections = () => [...root.querySelectorAll('.gnw-detail-section')].map(section =>
     [section.querySelector('h4')?.textContent, [...section.querySelectorAll('.gnw-chip')].map(chip => chip.textContent)]);
   assert.deepEqual(sections(), [['관련 이슈', ['농산물 관세 철폐']],
-    ['관련 섹터', ['식품·농축수산']], ['관련 테마', ['관세·무역정책']]]);
+    ['관련 섹터', ['식품·농축수산']], ['관련 업종', ['관세·무역정책']]]);
   root.querySelector('[data-gnw-back]').click();
   root.querySelector('[data-gnw-open="macro:taxonomy-blank"]').click();
   assert.deepEqual(sections(), [['관련 이슈', ['농산물 관세 철폐']]]);
@@ -2024,7 +2024,7 @@ test('Alpaca detail retains body and issue with optional sector and theme sectio
   const sections=()=>[...root.querySelectorAll('.gnw-detail-section')].map(section=>
     [section.querySelector('h4')?.textContent,[...section.querySelectorAll('.gnw-chip')].map(chip=>chip.textContent)]);
   assert.equal(root.querySelector('.gnw-detail-title').textContent,base.summary);
-  assert.deepEqual(sections(),[['관련 이슈',['메모리 생산 확대']],['관련 섹터',['반도체']],['관련 테마',['DRAM']]]);
+  assert.deepEqual(sections(),[['관련 이슈',['메모리 생산 확대']],['관련 섹터',['반도체']],['관련 업종',['DRAM']]]);
   root.querySelector('[data-gnw-back]').click();
   root.querySelector('[data-gnw-open="macro:alpaca-taxonomy-blank"]').click();
   assert.deepEqual(sections(),[['관련 이슈',['메모리 생산 확대']]]);
@@ -2063,7 +2063,7 @@ test('sector and theme tabs list only our own sector news, not stock or wire new
   assert.deepEqual(ids(), ['tax:sector']);
   root.querySelector('[data-gnw-open="tax:sector"]').click();
   assert.match(root.textContent, /관련 섹터.*반도체/s);
-  assert.match(root.textContent, /관련 테마.*메모리 반도체/s);
+  assert.match(root.textContent, /관련 업종.*메모리 반도체/s);
   root.querySelector('[data-gnw-back]').click();
   assert.equal(filter().value, '메모리 반도체');
   // Stock and wire news keep their labels and stay in their own tabs.
@@ -2073,7 +2073,7 @@ test('sector and theme tabs list only our own sector news, not stock or wire new
   assert.equal(filter(), null);
   assert.deepEqual(ids(), ['tax:unclassified','tax:wire','tax:wire-etf']);
   root.querySelector('[data-gnw-open="tax:wire"]').click();
-  assert.match(root.textContent, /관련 테마.*알래스카 LNG/s);
+  assert.match(root.textContent, /관련 업종.*알래스카 LNG/s);
   root.querySelector('[data-gnw-back]').click();
   root.querySelector('[data-gnw-cat="테마"]').click();
   loader.newsItems = () => [];
@@ -2614,13 +2614,13 @@ test('broadcast actual audio shows sector left and theme right beside the on-air
   assert.equal(node(),null,'no classification before actual voice');
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(r=>setTimeout(r,160));
-  assert.deepEqual(frames[0],{talker:true,sector:['전력·전기설비'],theme:['전력 케이블','전력망·스마트그리드','희토류'],hidden:false,sectorTitle:'섹터',themeTitle:'테마'});
+  assert.deepEqual(frames[0],{talker:true,sector:['전력·전기설비'],theme:['전력 케이블','전력망·스마트그리드','희토류'],hidden:false,sectorTitle:'섹터',themeTitle:'업종'});
   enders[0]();await new Promise(r=>setTimeout(r,100));
   assert.deepEqual(frames[1],{talker:true,sector:[],theme:[],hidden:true,sectorTitle:'',themeTitle:''});
   enders[1]();await new Promise(r=>setTimeout(r,100));
   assert.deepEqual(frames[2],{talker:true,sector:['반도체'],theme:[],hidden:false,sectorTitle:'섹터',themeTitle:''});
   enders[2]();await new Promise(r=>setTimeout(r,100));
-  assert.deepEqual(frames[3],{talker:true,sector:[],theme:['희토류'],hidden:false,sectorTitle:'',themeTitle:'테마'});
+  assert.deepEqual(frames[3],{talker:true,sector:[],theme:['희토류'],hidden:false,sectorTitle:'',themeTitle:'업종'});
   root.querySelector('[data-gnw-broadcast]').click();
   await new Promise(r=>setTimeout(r,10));
   assert.equal(node().hidden,true);

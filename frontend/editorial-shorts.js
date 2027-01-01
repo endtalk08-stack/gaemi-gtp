@@ -352,7 +352,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
    ctx.save();try{ctx.translate(widgetLeft(W,bg.positionX),0);ctx.globalAlpha=1-Math.max(0,Math.min(100,Number(bg.transparency)||0))/100;const blur=Math.max(0,Math.min(20,Number(bg.blur)||0))*scale;if(blur>0)ctx.filter='blur('+blur+'px)';drawWidgetBackground(ctx,bg,W,H,animationTime??0,model.hideWidgetChrome===true);}finally{ctx.restore();}
   }else if(hasBackground){
    const marketLabel=bg.market==='kr'?'국내':'해외';
-   const label={popular:'인기 종목',sector:'강세 섹터',schedule:'다음 주 주요일정',market:'시장 분석'}[bg.kind];
+   const label={popular:'인기 종목',sector:'강세 업종',schedule:'다음 주 주요일정',market:'시장 분석'}[bg.kind];
    const featureColor=bg.kind==='popular'?colors.subject:bg.kind==='sector'?colors.sector:colors.text;
    const percentage=v=>(v>0?'+':'')+v.toFixed(2)+'%';
    const phase=animationTime===null?0:Math.floor(animationTime/10000);
@@ -454,7 +454,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   const tagY=mascotY-4*scale;
   const tagHeight=captionY-tagY; // all five spaced lines fit above the fixed caption
   tags(model.sectors,model.sectorHeading??'섹터',sectorX,tagY,sectorX,tagHeight,colors.sector,'right',subjectSize,headingSize);
-  tags(model.themes,model.themeHeading??'테마',themeX,tagY,W-themeX,tagHeight,colors.theme,'left',subjectSize,headingSize);
+  tags(model.themes,model.themeHeading??'업종',themeX,tagY,W-themeX,tagHeight,colors.theme,'left',subjectSize,headingSize);
   if(model.fullSpeechCue)stockMentionPop(model.fullSpeechCue,true);else stockMentionPop(model.stockMention);
   // Fixed 170px caption, with three reserved lines and no horizontal padding.
   if(captionText){
@@ -482,7 +482,7 @@ function renderCanvas(canvas,model,mouth,animationTime=null){
   // Actual broadcast aligns text toward the mascot, beginning near its antenna.
   const columnGap=H*.18/2+12*scale,sideWidth=Math.min(W*.82,1200*scale)/2-columnGap;
   tags(model.sectors,model.sectorHeading??'섹터',W/2-columnGap,H*.345,sideWidth,H*.37,colors.sector,'right');
-  tags(model.themes,model.themeHeading??'테마',W/2+columnGap,H*.345,sideWidth,H*.37,colors.theme,'left');
+  tags(model.themes,model.themeHeading??'업종',W/2+columnGap,H*.345,sideWidth,H*.37,colors.theme,'left');
   // Same lower caption centre as the current recording; larger type, using the
   // available width rather than moving the caption or resizing the mascot.
   block(model.keyword,W/2,H*.755,W*.94,H*.17,130,colors.keyword,900);
