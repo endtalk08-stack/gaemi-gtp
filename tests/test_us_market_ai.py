@@ -358,6 +358,31 @@ class MarketAiTests(unittest.TestCase):
         # A standalone quote is never sufficient reason to publish.
         self.assertIsNone(m.sanitize_primary_figures("wti",{"keywords":["수요 둔화로 하락"],"lines":[wti_line]},cases[1][1]))
 
+    def test_wti_production_self_cause_is_removed_without_losing_evidence(self):
+        from unittest.mock import patch
+        quote={"price":80.87,"change_pct":4.15,"change":3.21}
+        answer={"keywords":["미국과 이란 긴장 고조·국제유가 급등으로 상승"],
+                "lines":["WTI 선물은 오늘 상승한 80.87달러 수준을 기록하며 급등세를 이어갔다.",
+                         "미국과 이란 간 지정학적 긴장이 재점화되면서 국제유가가 큰 폭으로 상승했으며, 이는 WTI 가격 상승의 직접적인 원인으로 작용했다.",
+                         "특히 뉴욕증시가 금리 인상 우려와 위험자산 위축에도 불구하고 원유 공급 차질 우려에 따라 원유 가격이 급등하면서 WTI가 상승세를 보였다."],
+                "source_ids":[1]}
+        head={"title":"뉴욕증시 하락 마감...유가 급등·금리 인상 우려","body":" ".join(answer["lines"]),
+              "url":"https://example.com/today","source":"시험","_published":NOW}
+        with patch.object(m,"collect_naver",return_value=([head],{})):
+            calls=[]
+            def groq(message):
+                calls.append(message)
+                return answer,10
+            result=m.analyze("wti",now=NOW,quotes={"wti":quote},groq=groq)
+        self.assertEqual(len(calls),1)
+        self.assertEqual(result["status"],"ok")
+        self.assertEqual(result["keywords"],["미국과 이란 긴장 고조 영향으로 상승"])
+        self.assertEqual(result["lines"],["미국과 이란 간 지정학적 긴장이 재점화되면서 국제유가가 큰 폭으로 상승했다.",answer["lines"][2]])
+        self.assertEqual(m.site_item(result,NOW.isoformat())["change_pct"],4.15)
+        self.assertIsNone(m.repair_wti_redundancy({"keywords":["국제유가 급등으로 상승"],"lines":[answer["lines"][0]]}))
+        normal={"keywords":["원유 재고 증가로 하락"],"lines":["원유 재고가 200만 배럴 늘면서 가격이 하락했다."],"source_ids":[1]}
+        self.assertEqual(m.repair_wti_redundancy(normal),normal)
+
     def test_long_horizon_only_sources_are_not_current_market_reasons(self):
         from unittest.mock import patch
         quote={"price":1440,"change_pct":-0.02,"change":-.29}
@@ -465,3 +490,4 @@ class CombinedUsCloseTest(unittest.TestCase):
         called=[]
         m.collect(list(m.US_CLOSE_INDEXES)+["gold"],collect_one=lambda a:called.append(a) or 1,sleeper=lambda _:None)
         self.assertEqual(called,["nasdaq","sp500","dow","gold"])
+
