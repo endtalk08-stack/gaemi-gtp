@@ -502,6 +502,55 @@ _REVERSED_SAFE_CAUSE = re.compile(r"(?:금리|수익률)(?:이|가|은|는)?\s*(
                                   r"(?:안전\s*자산|국채|채권)\s*(?:수요|선호|매수세|매수)\s*(?:증가|확대|강화)", re.I)
 
 
+# WTI is the oil price itself. A movement in the same oil price is a
+# result, not an additional independent cause. Only repair a clearly
+# redundant alias; never substitute an unverified cause or change direction.
+_WTI_SELF_KEYWORD = re.compile(
+    r"(?:\s*[·,]\s*)(?:국제\s*유가|원유\s*가격|WTI(?:\s*가격)?)\s*"
+    r"(?:급등|급락|상승|하락)(?:으로|로|에)\s*(상승|하락)$", re.I)
+_WTI_SELF_ONLY = re.compile(
+    r"^(?:국제\s*유가|원유\s*가격|WTI(?:\s*가격)?)\s*"
+    r"(?:급등|급락|상승|하락)(?:으로|로|에)\s*(상승|하락)$", re.I)
+_WTI_REDUNDANT_CLAUSE = re.compile(
+    r"(?P<move>상승|하락|급등|급락)했으며,\s*이는\s*WTI\s*(?:가격\s*)?"
+    r"(?:상승|하락|급등|급락)의\s*직접적인\s*원인으로\s*작용했다[.]?$", re.I)
+_WTI_QUOTE_ONLY = re.compile(
+    r"^\s*WTI\s*(?:선물|가격)?(?:은|는|이|가)?\s*(?:오늘|금일|장중)?\s*"
+    r"(?:상승한|하락한|급등한|급락한)\s*\d+(?:,\d{3})*(?:\.\d+)?\s*"
+    r"달러\s*수준을\s*기록하며\s*(?:급등세|급락세|상승세|하락세)를\s*이어갔다[.]?$", re.I)
+
+
+def repair_wti_redundancy(result):
+    if not isinstance(result, dict):
+        return result
+    out = dict(result)
+    labels = result.get("keywords")
+    lines = result.get("lines")
+    if not isinstance(labels, list) or not isinstance(lines, list):
+        return result
+    label = labels[0] if len(labels) == 1 else ""
+    if not isinstance(label, str):
+        return result
+    if _WTI_SELF_ONLY.fullmatch(label.strip()):
+        return None
+    match = _WTI_SELF_KEYWORD.search(label)
+    if match:
+        # The preceding explicit cause stays exactly as the model wrote it.
+        cause = label[:match.start()].strip()
+        if not cause:
+            return None
+        label = f"{cause} 영향으로 {match.group(1)}"
+    corrected = [
+        _WTI_REDUNDANT_CLAUSE.sub(lambda m: m.group("move") + "했다.", line)
+        for line in lines if isinstance(line, str) and not _WTI_QUOTE_ONLY.fullmatch(line)
+    ]
+    if not corrected:
+        return None
+    out["keywords"] = [label] if len(labels) == 1 else labels
+    out["lines"] = corrected
+    return out
+
+
 def sanitize_primary_figures(asset_id, result, quote=None):
     """Keep valid cause facts; remove only safely identifiable quote figures.
 
@@ -695,6 +744,8 @@ def analyze(asset_id, *, now, quotes, groq=call_groq, fetch=None, reader=None):
         return {**out, "status": "invalid", "tokens": tokens, "problems": problems}
     if historical_only_sources(asset_id, result, headlines):
         return {**out, "status": "no_reason", "tokens": tokens}
+    if asset_id == "wti":
+        result = repair_wti_redundancy(result)
     result = sanitize_primary_figures(asset_id, result, quote)
     if result is None or percent_off(asset_id, quote, result):
         return {**out, "status": "wrong_number", "tokens": tokens}
@@ -876,3 +927,4 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
