@@ -55,9 +55,21 @@ def slot_identity(now):
     return (now.astimezone(NY).date().isoformat(), slot) if slot else None
 
 def snapshot_matches_slot(data, identity):
-    return (identity is not None and isinstance(data, dict) and data.get("ok") is True
+    if not (identity is not None and isinstance(data, dict) and data.get("ok") is True
             and data.get("session_date") == identity[0] and data.get("analysis_slot") == identity[1]
-            and data.get("market") == "us" and data.get("window") == "1m")
+            and data.get("market") == "us" and data.get("window") == "1m"):
+        return False
+    if identity[1] == "close":
+        try:
+            observed = dt.datetime.fromisoformat(data.get("rank_as_of", ""))
+            if observed.tzinfo is None:
+                return False
+            ny = observed.astimezone(NY)
+        except (TypeError, ValueError):
+            return False
+        hour = 13 if identity[0] in EARLY_CLOSE_DAYS else 16
+        return ny.date().isoformat() == identity[0] and ny.hour == hour and ny.minute <= 10
+    return True
 
 def source_timestamp(data, now):
     date = re.sub(r"[-/]", "", str(data.get("base_date", "")).strip())
@@ -228,12 +240,13 @@ def upload_snapshot(data, *, uploader=None, put=None):
 def main():
     from backend.providers.kiwoom_us_quotes import issue_access_token
     from backend.us_news_shared import read_r2_json
-    token, token_until, last_slot = None, 0, None
+    token, token_until, last_slot, auth_retried_slot = None, 0, None, None
     while True:
         now = dt.datetime.now(KST)
         identity = slot_identity(now)
         if identity and identity != last_slot:
-            # Set before the request. A failed capture is not retried every minute.
+            # Set before the request. One bounded auth-recovery retry is allowed
+            # within the same slot only, never another successful capture.
             last_slot = identity
             try:
                 try:
@@ -253,16 +266,23 @@ def main():
                     if slot_identity(observed_now) != identity:
                         raise ValueError("rank_finished_outside_slot")
                     data.update(session_date=identity[0], analysis_slot=identity[1])
+                    if not snapshot_matches_slot(data, identity):
+                        raise ValueError("ranking_wrong_analysis_slot")
                     upload_snapshot(data)
                     print("US_POPULAR_READY=" + json.dumps({"rank_as_of": data["rank_as_of"], "slot": identity[1], "rows": 20,
                         "valid_prices": sum(x["price"] is not None for x in data["items"]),
                         "valid_rates": sum(x["change_pct"] is not None for x in data["items"])}), flush=True)
             except Exception as exc:
                 msg = str(exc)
-                if not re.fullmatch(r"us_popular_(?:http|rejected)_[0-9a-z-]+|missing_rank_time|stale_rank_time|rank_unavailable|incomplete_us_top20|invalid_rank_identity|r2_http_\\d{3}|rank_finished_outside_slot", msg):
+                if not re.fullmatch(r"us_popular_(?:http|rejected)_[0-9a-z-]+|missing_rank_time|stale_rank_time|rank_unavailable|incomplete_us_top20|invalid_rank_identity|r2_http_\\d{3}|rank_finished_outside_slot|ranking_wrong_analysis_slot", msg):
                     msg = type(exc).__name__
                 if should_recover_auth(msg, time.monotonic(), 0):
                     token = None
+                    # 8005 was observed at the 2026-12-31 close. Invalidate the
+                    # rejected token and permit one same-slot recovery request.
+                    if auth_retried_slot != identity:
+                        auth_retried_slot = identity
+                        last_slot = None
                 print("US_POPULAR_ERROR=" + json.dumps({"slot": identity[1], "reason": msg}), flush=True)
         # No provider or R2 polling outside the short analysis windows.
         time.sleep(30)
