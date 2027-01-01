@@ -48,6 +48,31 @@ def cached_profiles(db):
         return {}
 
 
+def grounded_keyword(title, summary, keyword):
+    """Correct only positively identified omissions of the event's object/final state.
+
+    The complete title and body must agree. All other model keywords are left
+    intact (no second AI request, broad rewrite, truncation or new rejection).
+    """
+    if (
+        re.search(r"모델 접근.{0,20}(?:중단|차단).{0,12}(?:복원|복구|재개)", title)
+        and re.search(r"(?:접근|권한).{0,45}(?:복원|복구|재개)", summary)
+        and re.search(r"(?:접근|모델).{0,18}(?:중단|차단)", keyword)
+        and not re.search(r"복원|복구|재개", keyword)
+    ):
+        return "모델 접근 중단 후 복원"
+    if (
+        re.search(r"아마존|AWS", title)
+        and re.search(r"B200.{0,25}예약.{0,20}(?:가격|요금).{0,8}인상", title, re.I)
+        and re.search(r"예약.{0,60}(?:가격|요금)", summary)
+        and re.search(r"시간당", summary)
+        and re.search(r"B200.{0,18}가격.{0,8}인상", keyword, re.I)
+        and not re.search(r"예약|용량|요금", keyword)
+    ):
+        return "AWS B200 예약 요금 인상"
+    return keyword
+
+
 def taxonomy_metadata(result):
     # Only normalized name/ID pairs stamped by the collector are exported.
     version=result.get("taxonomy_version")
@@ -86,6 +111,7 @@ def build_feed(db_path=DB, now=None):
             title, keyword = (str(result.get(k) or "").strip() for k in ("title", "keyword"))
             lines = paragraphs(result)
             summary = "\n\n".join(lines)
+            keyword = grounded_keyword(title, summary, keyword)
             category = result.get("category")
             if result.get("publish") is not True or not all((title, summary, keyword)) or category not in CATEGORIES:
                 continue
