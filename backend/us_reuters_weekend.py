@@ -356,6 +356,11 @@ def _source_topic_patterns(raw):
     return group(taxonomy.get("themes",[]),"테마"),group(taxonomy.get("sectors",[]),"업종")
 
 
+def airline_service_headline(title):
+    """Airlines operating flights are passenger transport, not aircraft manufacturing."""
+    return bool(re.search(r"(?<![가-힣A-Za-z0-9])항공사(?:들)?(?:은|는|이|가)?(?=$|[^가-힣A-Za-z0-9]).{0,55}(?:항공편.{0,24}(?:취소|중단)|운항\s*(?:취소|중단))", title))
+
+
 def source_topic(headline,taxonomy=None):
     """Explicit registered sector/theme as subject; not a mere mention."""
     title=p.clean(headline)
@@ -367,6 +372,10 @@ def source_topic(headline,taxonomy=None):
         else:
             raw=json.dumps(taxonomy,ensure_ascii=False,sort_keys=True)
         themes,sectors=_source_topic_patterns(raw)
+        # Existing source event rule handles airlines as 업종; resolve its precise
+        # registered sector/theme even without the generic related-stock suffix.
+        if airline_service_headline(title) and any(row.get("id")=="transport" for row in json.loads(raw).get("sectors",[])) and any(pair[1:]==("transport","airline") for pair,_ in themes):
+            return ("업종","transport","airline")
     except (OSError,ValueError,TypeError):
         return None
     matches=[pair for pair,patterns in themes if any(regex.search(title) for regex in patterns)]
@@ -583,6 +592,13 @@ def feed(db,now,*,scope=None):
                 if th:
                     x["related_theme_ids"]=[tid];x["related_themes"]=[th["label"]]
                 x["taxonomy_version"]=taxonomy.get("version","")
+        # Preserve the actual subject and direction in this confirmed event. Do not
+        # rewrite other keywords or infer a company from a broad group of airlines.
+        if (pair[0]=="업종" and topic==("업종","transport","airline")
+                and p.clean(x["keyword"]) in {"쿠바 항공편 중단","쿠바행 항공편 중단"}
+                and re.search(r"쿠바행\s*항공편(?:\s*운항)?\s*중단",p.clean(r.get("headline","")))
+                and re.search(r"쿠바행\s*항공편(?:\s*운항)?\s*중단",p.clean(x["title"]))):
+            x["keyword"]="항공사 쿠바행 항공편 중단"
         body="\n\n".join(p.clean(s) for s in x["lines"])
         iso=lambda t:dt.datetime.fromtimestamp(t,dt.timezone.utc).isoformat()
         items.append({**reuters_taxonomy(x,taxonomy),"id":p.digest("reuters:"+ident)[:16],"source":"개미지티피","provider":"Reuters","publication_enabled":True,"title":p.clean(x["title"]),"category":x["category"],"main_category":x["main_category"],"article_format":"ai_body","body":body,"summary":body,"keyword":p.clean(x["keyword"])[:100],"issues":[p.clean(x["keyword"])[:100]],"tickers":r.get("tickers",[])[:20],"markets":[s for s in x.get("markets",[]) if isinstance(s,str) and s in MARKETS][:10] if isinstance(x.get("markets"),list) else [],"published_at":iso(analyzed),"source_published_at":iso(created),"ai_analyzed_at":iso(analyzed),"url":url})
