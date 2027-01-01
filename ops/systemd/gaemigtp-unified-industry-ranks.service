@@ -13,7 +13,7 @@ EnvironmentFile=/var/lib/gaemigtp-news/r2.env
 Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WorkingDirectory=/opt/gaemigtp-news/app
 ExecStart=/opt/gaemigtp-news/venv/bin/python -m backend.providers.unified_industry_etf_ranks
-TimeoutStartSec=180
+TimeoutStartSec=720
 UMask=0077
 NoNewPrivileges=true
 PrivateTmp=true
