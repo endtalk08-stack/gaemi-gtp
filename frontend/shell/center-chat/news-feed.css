@@ -495,7 +495,7 @@
   }
 }
 
-/* News home masthead experiment. Same center width as the composer; both
+/* News home masthead. Same center width as the composer; both
    lines stay single-row with distributed spacing even on a narrow phone. */
 .gaemi-news-page #mainHeroView .gaemi-home-slogan {
   position:absolute; top:clamp(12px,2.5vh,26px); left:0; right:0;
@@ -522,12 +522,11 @@
   .gaemi-news-page #mainHeroView .fm-home-typography.is-active {top:62px}
 }
 
-/* The longer two alternative lines keep their own width without shrinking
-   the original first line or the layout beneath it. Preview choices only. */
-.gaemi-news-page #mainHeroView .gaemi-home-slogan:not([data-slogan-variant="original"]) .gaemi-home-slogan__row--brand {
+/* The long second line fits independently without shrinking the first row. */
+.gaemi-news-page #mainHeroView .gaemi-home-slogan .gaemi-home-slogan__row--brand {
   font-size:clamp(9px,4.14cqw,29px);
 }
 @media(max-height:540px) {
-  .gaemi-news-page #mainHeroView .gaemi-home-slogan:not([data-slogan-variant="original"]) .gaemi-home-slogan__row--brand {font-size:clamp(9px,3.8cqw,22px)}
+  .gaemi-news-page #mainHeroView .gaemi-home-slogan .gaemi-home-slogan__row--brand {font-size:clamp(9px,3.8cqw,22px)}
   .gaemi-news-page #mainHeroView .fm-home-typography.is-active {top:72px}
 }
