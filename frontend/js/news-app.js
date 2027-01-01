@@ -675,7 +675,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       const line = document.createElement('div');
       line.className = all ? 'gtp-chat-copy font-semibold animate-pulse' : 'analysis-loading-message is-visible is-shimmer';
       line.setAttribute('aria-live','polite');
-      line.textContent = all ? '조회 중입니다' : '생각중';
+      line.textContent = all ? '조회 중입니다' : 'Thinking ...';
       loading.appendChild(line);
       area.appendChild(loading);
       const id = session.id;
