@@ -534,9 +534,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
             host.replaceChildren();
             entries.clear();
           }
-          line.classList.remove('animate-pulse');
-          const dots = loading.querySelector('.fm-news-search-dots');
-          if (dots) dots.hidden = true;
+          line.classList.remove('animate-pulse','is-shimmer');
           line.textContent = search ? '관련 뉴스가 없습니다' : '표시할 뉴스가 없습니다';
           return;
         }
@@ -675,16 +673,9 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       loading.className = 'analysis-loading-sequence';
       loading.setAttribute('role','status');
       const line = document.createElement('div');
-      line.className = 'gtp-chat-copy font-semibold animate-pulse';
+      line.className = all ? 'gtp-chat-copy font-semibold animate-pulse' : 'analysis-loading-message is-visible is-shimmer';
       line.setAttribute('aria-live','polite');
       line.textContent = all ? '조회 중입니다' : '생각중';
-      if (!all) {
-        const dots = document.createElement('div');
-        dots.className = 'fm-news-search-dots';
-        dots.setAttribute('aria-hidden','true');
-        for (let i=0;i<6;i++) dots.appendChild(document.createElement('span'));
-        loading.appendChild(dots);
-      }
       loading.appendChild(line);
       area.appendChild(loading);
       const id = session.id;
@@ -692,9 +683,7 @@ const BACKEND_URL = window.location.hostname.endsWith('github.io')
       // No requests to price, analysis, model, or chart endpoints.
       if (!connectNewsPreview(loading, line, id, all ? null : {query, selection}, session.category)) loadingTimer = setTimeout(() => {
         if (session?.id !== id || !loading.isConnected) return;
-        line.classList.remove('animate-pulse');
-        const dots = loading.querySelector('.fm-news-search-dots');
-        if (dots) dots.hidden = true;
+        line.classList.remove('animate-pulse','is-shimmer');
         line.textContent = all ? '뉴스 검색 기능 준비 중' : '뉴스 데이터를 불러올 수 없습니다';
         // Preview the existing article actions below the body, without fabricating an article.
         if (all) window.GaemiGTPFirstReplyActions?.appendFirstReplyActions?.(line, line.textContent, 'news-preview-' + id, '뉴스');
