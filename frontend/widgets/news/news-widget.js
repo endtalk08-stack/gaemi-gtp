@@ -1457,7 +1457,8 @@
       {kind:'theme',label:'DRAM',aliases:['D램','디램','모바일 D램','모바일D램','모바일 디램','모바일 DRAM']},
       {kind:'keyword',label:'연준'},{kind:'keyword',label:'매파',aliases:['매파적']},{kind:'keyword',label:'비둘기파',aliases:['비둘기파적']},
       {kind:'keyword',label:'AI 투자',aliases:['AI투자']},
-      {kind:'keyword',label:'금리',aliases:['기준금리','국채금리','국채 금리','기준 금리']}];
+      {kind:'keyword',label:'금리',aliases:['기준금리','국채금리','국채 금리','기준 금리']},
+      {kind:'keyword',label:'보안'},{kind:'keyword',label:'해킹'},{kind:'keyword',label:'데이터'},{kind:'keyword',label:'투자'},{kind:'keyword',label:'트럼프'}];
     for(const [label,symbol] of Object.entries(MARKET_SYMBOLS))terms.push({kind:'market',label,aliases:[symbol]});
     // Article metadata already uses the registered classification vocabulary.
     for(const [kind,field] of [['sector','related_sectors'],['sector','industries'],['theme','related_themes']]){
