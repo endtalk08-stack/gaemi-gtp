@@ -69,6 +69,8 @@ test('GOOG and GOOGL selections both find the same Alphabet company news', async
     w.GaemiGTPFirstReplyActions = { appendFirstReplyActions() {} };
     w.eval(read('js/ticker-marks.js'));
     w.eval(read('js/news-app.js'));
+  const realSearchTimeout = w.setTimeout.bind(w);
+  w.setTimeout = (fn,ms,...args) => realSearchTimeout(fn,ms===5000?2000:ms,...args);
     w.GaemiGTPApp.requestStock('알파벳', { name: '알파벳', symbol, market: 'us' });
     await new Promise(resolve => setTimeout(resolve, 2100));
     const articles = [...w.document.querySelectorAll('[data-chat-news-article]')];
@@ -584,6 +586,8 @@ test('FM NEWS approved article layout uses existing metadata, actions, search an
   w.eval(read('shell/left-market-sidebar/stock-marks.js'));
   w.eval(read('js/ticker-marks.js'));w.eval(read('js/first-reply-actions.js'));
   w.eval(read('js/news-app.js'));
+  const realSearchTimeout = w.setTimeout.bind(w);
+  w.setTimeout = (fn,ms,...args) => realSearchTimeout(fn,ms===5000?2000:ms,...args);
   const homeRead=w.GaemiGTPApp.getHomeNewsArticlesForPlay();
   assert.equal(homeRead.length,7);
   assert.ok(homeRead.every(x=>x.article===null));
@@ -765,6 +769,8 @@ test('analyst headline and issue chip reuse the different stored keyword when id
   const article={id:'intel-analyst',source:'개미지티피',title:raw,display_body:raw,keyword:'목표가 하향',issues:['평균 목표주가 84.69달러 하향'],category:'투자의견',main_category:'종목',display_category:'투자의견',tickers:['$INTC'],related_sectors:['반도체'],related_themes:['파운드리'],published_at:new Date().toISOString()};
   w.eval(read('widgets/news/news-data.js'));w.GaemiGTPNewsData.registerReader(()=>[article]);
   w.eval(read('shell/left-market-sidebar/stock-marks.js'));w.eval(read('js/ticker-marks.js'));w.eval(read('js/first-reply-actions.js'));w.eval(read('js/news-app.js'));
+  const realSearchTimeout = w.setTimeout.bind(w);
+  w.setTimeout = (fn,ms,...args) => realSearchTimeout(fn,ms===5000?2000:ms,...args);
   w.GaemiGTPApp.showAllNews();
   const card=d.querySelector('[data-chat-news-article="intel-analyst"]');
   assert.equal(card.querySelector('.fm-news-title').textContent,'인텔 평균 목표주가 84.69달러 하향');
@@ -793,6 +799,8 @@ test('sector and theme chips filter actual taxonomy, even when a tag is a listed
   ];
   w.eval(read('widgets/news/news-data.js'));w.GaemiGTPNewsData.registerReader(()=>rows);
   w.eval(read('js/ticker-marks.js'));w.eval(read('js/first-reply-actions.js'));w.eval(read('js/news-app.js'));
+  const realSearchTimeout = w.setTimeout.bind(w);
+  w.setTimeout = (fn,ms,...args) => realSearchTimeout(fn,ms===5000?2000:ms,...args);
   const resultIds=()=>[...d.querySelectorAll('[data-chat-news-article]')].map(x=>x.dataset.chatNewsArticle);
   const settle=()=>new Promise(resolve=>setTimeout(resolve,2100));
   w.GaemiGTPApp.showAllNews();
@@ -824,6 +832,8 @@ test('literal sector and theme queries use the existing main-category filter, no
   ];
   w.eval(read('widgets/news/news-data.js'));w.GaemiGTPNewsData.registerReader(()=>rows);
   w.eval(read('js/ticker-marks.js'));w.eval(read('js/first-reply-actions.js'));w.eval(read('js/news-app.js'));
+  const realSearchTimeout = w.setTimeout.bind(w);
+  w.setTimeout = (fn,ms,...args) => realSearchTimeout(fn,ms===5000?2000:ms,...args);
   const ids=()=>[...d.querySelectorAll('[data-chat-news-article]')].map(x=>x.dataset.chatNewsArticle);
   const settle=()=>new Promise(resolve=>setTimeout(resolve,2100));
   for(const term of ['섹터','섹터 분류','업종']){
