@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/verify_industry_movers_20270102.py","request_id":"industrymovers20270102v2","timeout":360}
