@@ -1181,7 +1181,7 @@
                 const ticker=canonicalMarkTicker(cell.item.stock.symbol);
                 if(ticker==='COIN'&&nameSpan)nameSpan.textContent='코인베이스';
                 const text=nameSpan?.textContent||displayName;
-                const space=Math.max(0,w-(compactMap?2:8)),height=Math.max(0,h-(compactMap?2:5));
+                const space=Math.max(0,w-(mobileBands?8:compactMap?2:8)),height=Math.max(0,h-(compactMap?2:5));
                 if(board){
                   // The broadcast stock name and return share one font size.
                   // Wrapping a long name is preferable to a tiny percentage.
@@ -1203,10 +1203,10 @@
                 }else{
                   // Fit the two lines independently: a long name must not shrink its return.
                   const pctSize=changeText?Math.floor(Math.min(40,height*.50,space/Math.max(1,treemapTextEm(changeText)))):0;
-                  let nameSize=Math.floor(Math.min(40,height*.43,space/Math.max(1,treemapTextEm(text))));
+                  let nameSize=Math.floor(Math.min(40,height*.43,space/Math.max(1,treemapTextEm(text)*(mobileBands?1.08:1))));
                   const minSize=mobileBands?9:compactMap?6:8;
                   if(mobileBands&&nameSize<minSize&&nameSpan&&ticker){
-                    const tickerSize=Math.floor(Math.min(40,height*.43,space/Math.max(1,treemapTextEm(ticker))));
+                    const tickerSize=Math.floor(Math.min(40,height*.43,space/Math.max(1,treemapTextEm(ticker)*1.08)));
                     if(tickerSize>nameSize){nameSpan.textContent=ticker;nameSize=tickerSize;}
                   }
                   if(nameSize>=minSize&&(!changeText||pctSize>=minSize)){

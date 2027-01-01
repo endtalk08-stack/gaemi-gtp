@@ -10,7 +10,9 @@ const fixtureCode = async function(){
  const render=js.slice(js.indexOf('    const renderIndustryMapFor ='),js.indexOf('    const renderIndustryMap ='));
  const stubs="let requestedIndustryHeight=0,industryTreemapSizeKey='',industryRestQuotes=[],industryMapVerifiedAt=0;const bindIndustryTreemapResize=()=>{},canonicalCompanyTicker=x=>x,canonicalMarkTicker=x=>x,industrySymbol=x=>x,industryTickerMark=()=>document.createElement('span'),tradingValueDisplayName=x=>x.name,industryQuoteFor=s=>['XLK','SOXX','XLC','XLY','XLF','XLP','XLE','XLV','IBIT','XLI'].includes(s)?{change_pct:-.92}:null,closeExpired=()=>false,formatChange=x=>x==null?'':(x>0?'+':'')+x.toFixed(2)+'%',mapTileColor=x=>({tone:(x>0?'is-up':'is-down')+' heat-mid'}),rememberIndustryEtfQuotes=()=>{},verifiedHeatmap=()=>false;";
  const paint=eval('(()=>{'+stubs+geometry+render+';return renderIndustryMapFor;})()');
- paint(data,document.getElementById('marketIndustryMap'));
+ const map=document.getElementById('marketIndustryMap');
+ let lastWidth=map.clientWidth;paint(data,map);
+ new ResizeObserver(()=>{const width=map.clientWidth;if(width!==lastWidth){lastWidth=width;paint(data,map);}}).observe(map);
 };
 for(const width of [500,375,1440]){
  const s=document.createElement('section');s.innerHTML='<h3>'+width+'px</h3>';
