@@ -3754,17 +3754,17 @@ test('full article opt-in timeline displays individual words and preserves exist
  const voice='애플이 삼성전자의 모바일 D램 칩 구매 가격을 약 삼십 퍼센트 인상하는 데 합의했다고 전해졌다. 반도체 수요가 늘어났다.';
  const found=api.collect(voice,[{symbol:'AAPL',name:'애플',explicit:true},{symbol:'005930',name:'삼성전자'}],[{kind:'theme',label:'DRAM',aliases:['모바일 D램']}]);
  const phrases=api.fullSpeechMentions(voice,found);
- assert.deepEqual(Array.from(phrases,x=>x.name),['애플','삼성전자','모바일','D램','칩','구매','가격','약','삼십','퍼센트','인상','합의','반도체','수요'],'one word at a time; remove supported particles only');
- assert.equal(Array.from(phrases,p=>voice.slice(p.offset,p.offset+p.length)).join(' '),voice.replace(' 데','').replace(' 전해졌다.','').replace(' 늘어났다.',''),'only reporting/filler terms removed; offsets still reference original speech');
+ assert.deepEqual(Array.from(phrases,x=>x.name),['애플','삼성전자','모바일','D램','칩','구매','가격을','약','삼십','퍼센트','인상하는','데','합의했다고','전해졌다','반도체','수요가','늘어났다'],'display every spoken word; keep verified company spans');
+ assert.equal(Array.from(phrases,p=>voice.slice(p.offset,p.offset+p.length)).join(' '),voice,'all original speech words have offsets');
  const ambiguous='주가 유가 평가 국가 매출은 가격을 인상은 삼성전자의 기업가는 인상하는 늘어나는 미래 거래소 Sigmaintell에 것으로 상승이라는 하이퍼스케일러와의';
  const detected=api.collect(ambiguous,[{symbol:'005930',name:'삼성전자'}]);
- assert.deepEqual(Array.from(api.fullSpeechMentions(ambiguous,detected),x=>x.name),['주가','유가','평가','국가','매출','가격','인상','삼성전자','기업가','인상','미래','거래소','Sigmaintell','상승','하이퍼스케일러']);
+ assert.deepEqual(Array.from(api.fullSpeechMentions(ambiguous,detected),x=>x.name),['주가','유가','평가','국가','매출은','가격을','인상은','삼성전자','기업가는','인상하는','늘어나는','미래','거래소','Sigmaintell에','것으로','상승이라는','하이퍼스케일러와의']);
  const actions='심화되는 가운데 인상했다 전해졌다 상승하지 않았다 증가했다 것으로 하락했다';
- assert.deepEqual(Array.from(api.fullSpeechMentions(actions),x=>x.name),['심화','인상','증가','하락']);
+ assert.deepEqual(Array.from(api.fullSpeechMentions(actions),x=>x.name),actions.split(' '));
  const alphabet='알파벳이 최근 발생한 해킹 캠페인의 표적으로 지목되었다. 이번 보안 위협은 앤트로픽을 포함한 다른 주요 기술 기업들에게도 유사하게 시도된 것으로 알려졌다. 알파벳은 이러한 사이버 위협에 대응하며 보안 문제를 관리하고 있다. 주요 기술 플랫폼을 겨냥한 광범위한 사이버 위협 환경 속에서 발생한 이번 사건은 기업의 보안 체계에 대한 우려를 불러일으킬 수 있으며, 이는 단기적으로 투자 심리에 부정적 영향을 미칠 가능성이 있다.';
  const nouns=Array.from(api.fullSpeechMentions(alphabet),x=>x.name);
- assert.deepEqual(nouns,['알파벳','최근','발생','해킹','캠페인','표적','지목','이번','보안','위협','앤트로픽','포함','기술','기업들','유사','시도','알파벳','사이버','위협','대응','보안','문제','관리','기술','플랫폼','겨냥','사이버','위협','환경','발생','이번','사건','기업','보안','체계','우려','단기적','투자','심리','부정적','영향','가능성'],'actual Alphabet article: only identified nouns/action roots');
- const ac=api.cues(actions,api.fullSpeechMentions(actions),10,null,.06,true);assert.ok(ac.every((cue,i)=>i===ac.length-1||cue.end===ac[i+1].start),'skipped filler holds preceding actual word');
+ assert.deepEqual(nouns,alphabet.split(/\s+/).map(x=>x.replace(/[.,]$/,'')),'all spoken words, no noun dictionary');
+ const ac=api.cues(actions,api.fullSpeechMentions(actions),10,null,.06,true);assert.ok(ac.every((cue,i)=>i===ac.length-1||cue.end===ac[i+1].start),'each word holds exactly until the next spoken word');
  assert.deepEqual(Array.from(phrases,x=>x.name).slice(7,10),['약','삼십','퍼센트']);
  const full=api.cues(voice,phrases,17,null,.06,true);
  assert.equal(full.length,phrases.length);assert.equal(full[0].start,0);assert.equal(full.at(-1).end,17);
@@ -3796,22 +3796,23 @@ test('full Shorts mode preserves observed company spans, middle-dot nouns and mi
  // Three actual stored news excerpts (ALPACAOWN 9d4eb2741863decc;
  // MACROFEED d2a696143bade3a2, dc26ba4388318a99).
  const data=sample('NexusTek의 서비스는 Azure 클라우드 준비도 및 데이터·AI 평가 등을 포함하며, 고객의 Azure Consumption Commitment(MACC) 계약과 정렬되도록 설계되었다.');
- assert.ok(data.includes('NexusTek')&&data.includes('데이터')&&data.includes('AI'));
+ assert.ok(data.includes('NexusTek의')&&data.includes('데이터')&&data.includes('AI'));
  const amounts=sample('한국의 12월 무역수지는 615억 8천만 달러로 11월 486억 5천만 달러 대비 증가했다');
- assert.ok(amounts.includes('8천만')&&amounts.includes('5천만')&&amounts.includes('무역수지'));
+ assert.ok(amounts.includes('8천만')&&amounts.includes('5천만')&&amounts.includes('무역수지는'));
  const taiwan=sample('라이칭더 대만 총통은 TSMC의 미국 투자가 대만과 중국의 별개성을 입증한다고 밝혔다');
- assert.deepEqual(taiwan,['라이칭더','대만','총통','TSMC','미국','투자','대만','중국','별개성']);
+ assert.deepEqual(taiwan,['라이칭더','대만','총통은','TSMC','미국','투자가','대만과','중국의','별개성을','입증한다고','밝혔다']);
  const company='GE 버노바의 GE버노바가 앤스로픽은 Anthropic의 앤트로픽에게도 삼성전자와 삼성전자주가를 애플이 애플이 대만과';
- assert.deepEqual(sample(company),['GE 버노바','GE버노바','앤스로픽','Anthropic','앤트로픽','삼성전자','삼성전자','주가','애플','애플','대만']);
- assert.deepEqual(sample('약 30% 증가했다 전해졌다 밝혔다 가운데 모호하게'),['약','삼십','퍼센트','증가']);
- assert.deepEqual(sample('시간당 15.629달러 비용으로'),['시간당','십오','점','육','이','구','달러','비용']);
- assert.deepEqual(sample('대만과 미국의 관계, 양안 평화 희망을 밝혔다'),['대만','미국','관계','양안','평화','희망']);
+ assert.deepEqual(sample(company),['GE 버노바','GE버노바','앤스로픽','Anthropic','앤트로픽','삼성전자','삼성전자','주가','애플','애플','대만과']);
+ assert.deepEqual(sample('약 30% 증가했다 전해졌다 밝혔다 가운데 모호하게'),['약','삼십','퍼센트','증가했다','전해졌다','밝혔다','가운데','모호하게']);
+ assert.deepEqual(sample('시간당 15.629달러 비용으로'),['시간당','십오','점','육','이','구','달러','비용으로']);
+ assert.deepEqual(sample('대만과 미국의 관계, 양안 평화 희망을 밝혔다'),['대만과','미국의','관계','양안','평화','희망을','밝혔다']);
  const generic=sample('아무렇게나 모르는 단어인데 되는 가운데 말했습니다 전해졌다');
- assert.deepEqual(generic,[]);
+ assert.deepEqual(generic,['아무렇게나','모르는','단어인데','되는','가운데','말했습니다','전해졌다']);
+ assert.deepEqual(sample('계약 분쟁 잠정 합의 청구 거절 건수를 둘러싼 양사 간 갈등을 해소하는 것을'),['계약','분쟁','잠정','합의','청구','거절','건수를','둘러싼','양사','간','갈등을','해소하는','것을']);
 });
 
 // Actual article forms seen on 2027-01-02: XOM Korean spelling and JPM English notice.
-test('stock pop handles verified spacing and English names without displaying English reporting verbs',()=>{
+test('stock pop handles verified spacing and company names; full mode preserves speech without filtering',()=>{
  const sandbox={window:{}};require('node:vm').runInNewContext(readFileSync('frontend/js/editorial-stock-mentions.js','utf8'),sandbox);
  const api=sandbox.window.GaemiGTPEditorialStockMentions;
  const entries=[{symbol:'XOM',name:'엑슨모빌',aliases:['엑손모빌'],explicit:true},{symbol:'JPM',name:'JP모건',explicit:true},{symbol:'005930',name:'삼성전자'}];
@@ -3821,7 +3822,7 @@ test('stock pop handles verified spacing and English names without displaying En
  const full=api.fullSpeechMentions(xom,regular,entries);assert.equal(full.filter(x=>x.name==='엑슨 모빌').length,2);
  const recorded=api.collect(jpm,entries);assert.deepEqual(Array.from(recorded,x=>x.name),['JP모건','JP모건']);
  const jpmWords=Array.from(api.fullSpeechMentions(jpm,recorded,entries),x=>x.name);
- assert.deepEqual(jpmWords,['JPMorgan','오','점','영','오','퍼센트','JPMorgan Chase & Co.']);
+ assert.deepEqual(jpmWords,['JPMorgan','Siltronic','Voting','Rights','오','점','영','오','퍼센트','Reached','JPMorgan Chase & Co.','has','filed','a','regulatory','disclosure','regarding','its','voting','rights','in','the','German','semiconductor','company','Siltronic','AG']);
  const other='삼성 전자는 엑슨 모빌의 엑손 모빌과 엑슨 모빌홀딩스';
  assert.deepEqual(Array.from(api.collect(other,entries),x=>x.symbol),['005930','XOM','XOM']);
  // A spelling shared by different companies cannot silently assign an identity.

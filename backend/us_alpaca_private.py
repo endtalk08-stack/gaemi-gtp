@@ -3,7 +3,7 @@ import asyncio, datetime as dt, hashlib, html, json, os, re, sqlite3, time, fcnt
 import urllib.request, urllib.parse, urllib.error
 from pathlib import Path
 from collections import Counter
-from backend.us_alpaca_public_export import valid_profile, shared_profiles, cached_profiles, grounded_keyword
+from backend.us_alpaca_public_export import valid_profile, shared_profiles, cached_profiles, grounded_keyword, korean_article, paragraphs
 from backend.us_stock_news_scope import US_NEWS_NAMES, US_NEWS_SYMBOLS, ALPACA_NEWS_SYMBOLS, canonical_news_symbol
 
 MODEL="qwen/qwen3.8-27b"
@@ -164,11 +164,11 @@ def process(db,groq,stats):
                        f"UPPER(TRIM(COALESCE(ticker,''))) NOT IN ({marks})",stored_symbols).rowcount
     db.commit()
     if retired:stats["outside_scope"]+=retired
-    rows=db.execute("SELECT id,input,ticker FROM news WHERE status='queued' AND created>? ORDER BY created ASC LIMIT 1",(time.time()-DAY,)).fetchall()
+    rows=db.execute("SELECT id,input,ticker,result FROM news WHERE status='queued' AND created>? ORDER BY created ASC LIMIT 1",(time.time()-DAY,)).fetchall()
     if not rows:return
     profiles={**cached_profiles(db), **shared_profiles(ROOT/"pilot.sqlite3")}
     inputs=[]
-    for i,(ident,raw_input,ticker) in enumerate(rows):
+    for i,(ident,raw_input,ticker,old_result) in enumerate(rows):
         inp=json.loads(raw_input)
         primary=canonical_news_symbol(ticker)
         syms=sorted({primary} | {canonical_news_symbol(s) for s in inp.get("tickers",[]) if canonical_news_symbol(s) in names})
@@ -229,6 +229,7 @@ def process(db,groq,stats):
         for x in output:
             ident=rows[x["id"]-1][0];inp=inputs[x["id"]-1]
             normalize_taxonomy(x,inp,taxonomy)
+            x.pop("_language_retry",None)
             title=clean(x.get("title"));lines=x.get("lines");keyword=clean(x.get("keyword"))
             lines=[clean(s) for s in lines] if isinstance(lines,list) and bool(lines) and all(isinstance(s,str) for s in lines) else []
             summary="\n\n".join(lines) if lines and all(lines) else ""
@@ -237,7 +238,15 @@ def process(db,groq,stats):
             x["lines"]=lines; x["summary"]=summary
             cat=x.get("category");state="rejected";event=None
             if x.get("publish") is True and title and summary and keyword and cat in CATEGORIES and len(keyword)<=100:
-                if norm(keyword) not in {"호재","악재","ai악재","ai호재","이슈","시장불안"}:
+                if not korean_article(title,lines,keyword):
+                    # Retry just once through the same minute-limited queue. Keep
+                    # the rejected output private and never publish English prose.
+                    try: previous=json.loads(rows[x["id"]-1][3] or "{}")
+                    except (TypeError,ValueError): previous={}
+                    retry=bool(isinstance(previous,dict) and previous.get("_language_retry"))
+                    x["_language_retry"]=True
+                    state="review_language" if retry else "queued"
+                elif norm(keyword) not in {"호재","악재","ai악재","ai호재","이슈","시장불안"}:
                     event=digest(inp["ticker"]+"|"+str(cat)+"|"+norm(keyword))
                     prior=db.execute("SELECT 1 FROM news WHERE event=? AND status='private_ready' AND created>?",(event,time.time()-DAY)).fetchone()
                     state="review_duplicate" if prior else "private_ready"
@@ -400,6 +409,30 @@ def selftest():
     assert reserve(db,10,n+130) is None
     assert reserve(db,10,n+201) is not None
     log("PRIVATE_SELFTEST",{"duplicate":True,"excluded_category":True,"scope":"turnover_top100","one_call_per_minute":True,"retry_after_pause":True,"cross_source_exact_match":True})
+def requeue_untranslated(db, now=None):
+    """Recover already stored untranslated articles once, without deleting them."""
+    now = time.time() if now is None else now
+    count = 0
+    rows = db.execute("SELECT id,input,result FROM news WHERE status='private_ready' AND created>? AND created<=?", (now-DAY,now)).fetchall()
+    for ident, raw_input, raw_result in rows:
+        try:
+            inp, result = json.loads(raw_input), json.loads(raw_result)
+            if not isinstance(inp,dict) or not isinstance(result,dict) or not (inp.get("summary") or inp.get("body")):
+                continue
+            lines=paragraphs(result)
+            if not lines or korean_article(result.get("title"),lines,result.get("keyword")):
+                continue
+            if result.get("_language_retry"):
+                state="review_language"
+            else:
+                result["_language_retry"]=True
+                state="queued"
+            count += db.execute("UPDATE news SET status=?, result=? WHERE id=? AND status='private_ready'", (state,json.dumps(result,ensure_ascii=False),ident)).rowcount
+        except (ValueError,TypeError,AttributeError):
+            continue
+    db.commit()
+    return count
+
 def main():
     selftest()
     key=first("APCA_API_KEY_ID","ALPACA_API_KEY_ID","ALPACA_API_KEY","ALPACA_KEY_ID","ALPACA_KEY")
@@ -417,7 +450,9 @@ def main():
     except BlockingIOError:raise SystemExit("private_pilot_already_running")
     try:
         db=connect_db(path)
+        recovered=requeue_untranslated(db)
         db.close()
+        if recovered: log("PRIVATE_LANGUAGE_RECOVERY",{"count":recovered})
         log("PRIVATE_DAEMON_START",{"mode":"private","model":MODEL,"publication_enabled":os.environ.get("ALPACA_PUBLIC_NEWS_ENABLED")=="true","state_permissions":oct(path.stat().st_mode&0o777)})
         asyncio.run(serve(path,key,secret,groq))
     finally:os.close(fd)
