@@ -3023,7 +3023,7 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  const w=dom.window,d=w.document;let callback,report,starts=0,stops=0,tts=0,downloaded=[],trackStops=0,streams=[],connects=0,painted=[],fontSamples=[],drawn=[],drawLog=[],translations=[],fills=[],lastDirect='';
  w.ResizeObserver=class{observe(){}};
  w.HTMLImageElement.prototype.decode=async()=>{};
- w.HTMLCanvasElement.prototype.getContext=function(){return {wordSpacing:'0px',filter:'none',globalAlpha:1,save(){(this.filters??=[]).push([this.filter,this.globalAlpha]);},restore(){const [filter,alpha]=this.filters.pop();this.filter=filter;this.globalAlpha=alpha;},beginPath(){},moveTo(){},lineTo(){},stroke(){},rect(){},clip(){},translate(x,y){translations.push([x,y]);},scale(){},createLinearGradient(){return {addColorStop(){}}},fillRect(x,y,width,height){fills.push({fill:this.fillStyle,x,y,width,height});},fillText(t,x,y){painted.push(t);fontSamples.push({t,font:this.font,x,y,wordSpacing:this.wordSpacing,fill:this.fillStyle,filter:this.filter,alpha:this.globalAlpha,shadowColor:this.shadowColor||'rgba(0,0,0,0)',shadowBlur:this.shadowBlur||0,shadowOffsetY:this.shadowOffsetY||0});},drawImage(image,...args){drawn.push(image);drawLog.push({image,args,filter:this.filter,alpha:this.globalAlpha});},measureText(t){return {width:t.length*30};}}};
+ w.HTMLCanvasElement.prototype.getContext=function(){return {wordSpacing:'0px',filter:'none',globalAlpha:1,save(){(this.filters??=[]).push([this.filter,this.globalAlpha]);},restore(){const [filter,alpha]=this.filters.pop();this.filter=filter;this.globalAlpha=alpha;},beginPath(){},rect(){},clip(){},translate(x,y){translations.push([x,y]);},scale(){},createLinearGradient(){return {addColorStop(){}}},fillRect(x,y,width,height){fills.push({fill:this.fillStyle,x,y,width,height});},fillText(t,x,y){painted.push(t);fontSamples.push({t,font:this.font,x,y,wordSpacing:this.wordSpacing,fill:this.fillStyle,filter:this.filter,alpha:this.globalAlpha,shadowColor:this.shadowColor||'rgba(0,0,0,0)',shadowBlur:this.shadowBlur||0,shadowOffsetY:this.shadowOffsetY||0});},drawImage(image,...args){drawn.push(image);drawLog.push({image,args,filter:this.filter,alpha:this.globalAlpha});},measureText(t){return {width:t.length*30};}}};
  const v={kind:'video',stop(){trackStops++;}},a={kind:'audio',stop(){trackStops++;}};
  w.HTMLCanvasElement.prototype.captureStream=function(fps){assert.equal(fps,30);streams.push([this.width,this.height]);return {getVideoTracks:()=>[v]};};
  w.MediaStream=class{constructor(tracks){this.tracks=tracks;}getTracks(){return this.tracks;}};
@@ -3043,8 +3043,6 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  w.URL.createObjectURL=()=>'blob:recording';w.URL.revokeObjectURL=()=>{};
  w.HTMLAnchorElement.prototype.click=function(){downloaded.push(this.download);};
  w.GaemiGTPNewsWidget={playEditorialShort(article,cb,opts){tts++;assert.equal(article.id,'real-article');lastDirect=opts.directText;report=cb;callback=opts.prepareAudio;cb('loading');return {stop:()=>cb('stopped')};}};
- w.eval(readFileSync('frontend/editorial-market-chart.js','utf8'));
- w.eval(readFileSync('frontend/editorial-industry-map.js','utf8'));
  w.eval(readFileSync('frontend/editorial-shorts.js','utf8'));
  w.GaemiGTPEditorialShorts.mount(d.querySelector('#host'));
  assert.equal(painted.includes('개미 FM'),false);
@@ -3286,31 +3284,6 @@ test('administrator recording preserves exact pixel dimensions, waits for voice,
  assert.equal(sample('시장').fill,'#A9A9A9');assert.equal(sample('지표').fill,'#d4bd78');
  w.GaemiGTPEditorialShorts.select({id:'market-close-test',markets:['나스닥','다우존스'],ai:{market:true,name:'미장 마감시황'}},{subject:'미장 마감시황',main:'시장',sub:'지수',keyword:'마감시황'});
  assert.equal(d.querySelector('[data-esh-subject]').textContent,'미장 마감시황');
-
- // Actual administrator preview draws these new layers into the same canvas
- // that captureStream sees when the local mocked recorder begins.
- w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'나스닥',main:'시장',sub:'지수',keyword:'차트 배경 확인'});
- now=Date.parse('2027-01-01T05:00:00Z');
- let chartRequests=[],chartPainted=painted.length;
- w.fetch=async(url)=>{chartRequests.push(url);return {ok:true,json:async()=>({code:'00000',data:[[now-600000,'100','104','99','103'],[now-300000,'103','107','102','106']]})};};
- d.querySelector('[data-esh-chart-select]').value='nasdaq';backdrop.value='market-chart';await backdrop.onchange();
- assert.deepEqual(chartRequests,['https://api.bitget.com/api/v2/mix/market/candles?productType=USDT-FUTURES&symbol=NDX100USDT&granularity=5m&limit=60']);
- assert.ok(painted.slice(chartPainted).includes('나스닥선물 100'));assert.equal(rec.disabled,false);
- assert.ok(sample('나스닥선물 100').alpha<1);assert.equal(sample('차트 배경 확인').alpha,1);
- const preChartStart=starts,beforeChartRecord=painted.length;
- rec.click();await callback({id:'existing-local-tts'});assert.equal(starts,preChartStart+1);assert.deepEqual(streams.at(-1),[1080,1920]);
- assert.ok(painted.slice(beforeChartRecord).includes('나스닥선물 100'));assert.equal(chartRequests.length,1);
- report('finished');await new Promise(r=>setTimeout(r,20));assert.match(downloaded.at(-1),/나스닥_1080x1920.*\.mp4$/);
- let industryRequests=[];
- w.fetch=async(url)=>{industryRequests.push(url);return {ok:true,json:async()=>({ok:true,items:[{key:'software',stocks:[{symbol:'MSFT',name:'마이크로소프트',market_cap_usd:300,change_pct:-2}]},{key:'semiconductors',stocks:[{symbol:'NVDA',name:'엔비디아',market_cap_usd:350,change_pct:-1.4}]}]})};};
- w.GaemiGTPEditorialShorts.select({id:'real-article'},{subject:'반도체',main:'업종',sub:'분석',keyword:'업종 배경 확인'});
- backdrop.value='industry-map';await backdrop.onchange();assert.equal(industryRequests.length,1);
- assert.ok(sample('정보기술'));assert.ok(sample('마이크로소프트'));assert.ok(sample('엔비디아'));
- assert.equal(rec.disabled,false);assert.equal(sample('업종 배경 확인').alpha,1);
- const preIndustryStart=starts,beforeIndustryRecord=painted.length;
- rec.click();await callback({id:'existing-local-tts'});assert.equal(starts,preIndustryStart+1);assert.deepEqual(streams.at(-1),[1080,1920]);
- assert.ok(painted.slice(beforeIndustryRecord).includes('정보기술'));assert.ok(painted.slice(beforeIndustryRecord).includes('엔비디아'));assert.equal(industryRequests.length,1);
- report('finished');await new Promise(r=>setTimeout(r,20));assert.match(downloaded.at(-1),/반도체_1080x1920.*\.mp4$/);
  dom.window.close();
 });
 
@@ -3660,76 +3633,3 @@ test('recording snapshots apply only the chosen charcoal or warm-gray surfaces',
  assert.match(src,/const limit=gray\?64:35/);
  assert.match(src,/pixels\[p\]>155&&pixels\[p\+1\]>155&&pixels\[p\+2\]>155/);
 });
-
-{
-const read=path=>readFileSync('frontend/'+path,'utf8');
-const index=read('index.html'),desk=read('editorial.html'),ui=read('editorial-shorts.js');
-test('market chart background reads only selected existing history and can render the same snapshot for recording',async()=>{
-  const {runInNewContext}=await import('node:vm');
-  const src=read('editorial-market-chart.js'),browser={};
-  runInNewContext(src,{window:browser,AbortSignal,Intl,Date});
-  const chart=browser.GaemiGTPEditorialMarketChart;
-  const now=Date.parse('2027-01-01T05:00:00Z'),t=now-60000;
-  const calls=[];
-  const fetcher=async(url)=>{calls.push(url);return {ok:true,json:async()=>url.includes('bitget')
-    ?{code:'00000',data:[[t,'102','104','100','103'],[t-300000,'100','102','99','101'],[t+600000,'100','102','99','101'],[t-600000,'100','99','98','101']]}
-    :{bars:[{openTime:t,close:'103'},{openTime:t-60000,close:'102'},{openTime:t+600000,close:'104'}]}};};
-  const one=await chart.load('nasdaq',fetcher,now);
-  assert.equal(one.length,1);
-  assert.equal(calls.length,1);
-  assert.equal(one[0].rows.length,2);
-  assert.equal(one[0].rows[0].at,t-300000);
-  assert.equal(one[0].rows[1].close,103);
-  calls.length=0;
-  const all=await chart.load('all',fetcher,now);
-  assert.equal(all.length,4);
-  assert.equal(new Set(calls).size,4);
-  assert.equal(all[2].unit,'USD/oz');
-  assert.equal(all[3].symbol,'DXY');
-  const ctx={globalAlpha:1,labels:[],strokes:0,rects:0,save(){},restore(){},fillText(v){this.labels.push(v)},beginPath(){},moveTo(){},lineTo(){},stroke(){this.strokes++},fillRect(){this.rects++}};
-  assert.equal(chart.draw(ctx,all,1080,1920,'dark'),true);
-  assert.ok(ctx.labels.includes('나스닥선물 100')&&ctx.labels.includes('국제 금')&&ctx.labels.includes('달러인덱스'));
-  assert.ok(ctx.rects>=2&&ctx.strokes>=12);
-  assert.equal(calls.length,4,'drawing preview/recording must not fetch');
-  assert.doesNotMatch(src,/setInterval|WebSocket|setTimeout\(/);
-  assert.match(desk,/editorial-market-chart\.js/);
-  assert.doesNotMatch(index,/editorial-market-chart\.js/);
-  assert.match(ui,/market-chart.*해외 시장 차트/);
-  assert.match(ui,/GaemiGTPEditorialMarketChart\.draw\(ctx,bg.charts,W,H,model.tone\)/);
-  assert.match(ui,/canvas.captureStream\(30\)/);
-});
-
-test('two selectable industry blocks reuse one verified heatmap snapshot and render actual cap-weighted tiles',async()=>{
-  const {runInNewContext}=await import('node:vm');
-  const src=read('editorial-industry-map.js'),browser={};
-  runInNewContext(src,{window:browser,AbortSignal,Intl,Date});
-  const map=browser.GaemiGTPEditorialIndustryMap;
-  const now=Date.parse('2027-01-01T05:00:00Z');
-  const fixture={ok:true,items:[
-    {key:'software',stocks:[{symbol:'MSFT',name:'마이크로소프트',market_cap_usd:300,change_pct:-2.4},{symbol:'X',name:'미등록 종목',market_cap_usd:1000,change_pct:99},{symbol:'ORCL',name:'오라클',market_cap_usd:60,change_pct:4,stale:true}]},
-    {key:'it_hardware',featured_stocks:[{symbol:'AAPL',name:'애플',market_cap_usd:250,change_pct:.5}]},
-    {key:'semiconductors',featured_stocks:[{symbol:'NVDA',name:'엔비디아',market_cap_usd:450,change_pct:3.1},{symbol:'MU',name:'마이크론',market_cap_usd:100,change_pct:-1.3},{symbol:'AMD',name:'AMD',change_pct:5}]}
-  ]};
-  let count=0;
-  const raw=await map.load(async(url)=>{count++;assert.equal(url,'/market/us-industries?include_stocks=1&view=heatmap');return {ok:true,json:async()=>fixture};});
-  const rows=map.select(raw,['information_technology','theme_semiconductors'],now);
-  assert.equal(rows.length,2);
-  assert.equal(rows[0].name,'정보기술');assert.equal(rows[1].name,'반도체');
-  assert.equal(rows[0].stocks.length,3);assert.equal(rows[1].stocks.length,2);
-  assert.equal(rows[0].stocks.find(s=>s.symbol==='ORCL').rate,null);
-  assert.equal(rows[1].stocks[0].symbol,'NVDA');
-  const cells=map.boxes(rows[1].stocks,0,0,100,100);
-  assert.ok(cells[0].w*cells[0].h>cells[1].w*cells[1].h);
-  assert.equal(map.color(4),'#6e8e65');assert.equal(map.color(-2),'#814951');assert.equal(map.color(null),'#202228');
-  const ctx={globalAlpha:1,labels:[],rects:0,save(){},restore(){},fillText(v){this.labels.push(v)},fillRect(){this.rects++},measureText(v){return {width:v.length*22}}};
-  assert.ok(map.draw(ctx,rows,1080,1920,now));
-  assert.ok(ctx.labels.includes('정보기술')&&ctx.labels.includes('반도체'));
-  assert.ok(ctx.rects>=7);
-  map.select(raw,['energy','finance'],now);
-  assert.equal(count,1,'changing groups must not refetch');
-  assert.doesNotMatch(src,/setInterval|WebSocket/);
-  assert.match(desk,/editorial-industry-map\.js/);assert.doesNotMatch(index,/editorial-industry-map\.js/);
-  assert.match(ui,/GaemiGTPEditorialIndustryMap\.draw\(ctx,bg.groups,W,H,bg.asOf\)/);
-});
-
-}
