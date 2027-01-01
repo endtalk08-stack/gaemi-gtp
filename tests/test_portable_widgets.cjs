@@ -2051,7 +2051,7 @@ test('news homepage centers greeting, anchors composer at bottom and centers mas
 });
 
 
-// Ensure live caption size, including multiple lines, moves only mobile home ranks.
+// Ensure mobile live caption measurements remain unchanged.
 test('mobile news home measures the real rank clearance for the mascot and caption',()=>{
   const html=readFileSync('frontend/index.html','utf8');
   const css=readFileSync('frontend/shell/center-chat/news-feed.css','utf8');
@@ -2087,6 +2087,51 @@ test('mobile news home measures the real rank clearance for the mascot and capti
   assert.match(css,/--gaemi-home-mobile-type:clamp\(28px,8vw,42px\)/);
   assert.match(css,/bottom:var\(--gaemi-home-rank-bottom,190px\)/);
   assert.match(css,/font-size:var\(--gaemi-home-mobile-type\)/);
+  dom.window.close();
+});
+
+
+test('desktop news home uses measured caption clearance and keeps mobile bounds independent',()=>{
+  const html=readFileSync('frontend/index.html','utf8');
+  const css=readFileSync('frontend/shell/center-chat/news-feed.css','utf8');
+  const dom=new JSDOM(html,{url:'https://example.test/',runScripts:'outside-only'});
+  const w=dom.window,d=w.document;
+  let observerCallback, captionTop=686, captionHeight=47, mobile=false;
+  w.matchMedia=q=>({matches:mobile?q.includes('orientation: portrait'):q.includes('min-width: 641px')});
+  w.requestAnimationFrame=cb=>{cb(0);return 1;};
+  w.ResizeObserver=class {constructor(fn){observerCallback=fn;} observe(){} disconnect(){}};
+  const rectangle=(top,bottom)=>({top,bottom,height:bottom-top,left:0,width:704,right:704});
+  w.Element.prototype.getBoundingClientRect=function(){
+    if(this.matches('.gaemi-home-center'))return rectangle(64,953);
+    if(this.matches('.gaemi-home-slogan'))return rectangle(88,304);
+    if(this.matches('.fm-gaemi-mascot'))return rectangle(758,810);
+    if(this.matches('.fm-home-caption')&&!this.hidden)return rectangle(captionTop,captionTop+captionHeight);
+    return rectangle(0,0);
+  };
+  w.eval(readFileSync('frontend/widgets/catalog/catalog.js','utf8'));
+  w.eval(readFileSync('frontend/shell/center-chat/news-feed.js','utf8'));
+  const center=d.querySelector('#mainHeroView .gaemi-home-center');
+  const caption=d.querySelector('#mainHeroView .fm-home-caption');
+  center.querySelector('.gaemi-home-slogan__row').style.fontSize='59px';
+  observerCallback([]);
+  assert.equal(center.style.getPropertyValue('--gaemi-home-rank-top'),'252px');
+  assert.equal(center.style.getPropertyValue('--gaemi-home-rank-bottom'),'217px');
+  assert.equal(center.style.getPropertyValue('--gaemi-home-rank-space'),'420px');
+  assert.equal(center.style.getPropertyValue('--gaemi-home-desktop-rank-base'),'59px');
+  caption.hidden=false;observerCallback([]);
+  assert.equal(center.style.getPropertyValue('--gaemi-home-rank-bottom'),'281px');
+  assert.equal(center.style.getPropertyValue('--gaemi-home-rank-space'),'356px');
+  captionTop=662;captionHeight=71;observerCallback([]);
+  assert.equal(center.style.getPropertyValue('--gaemi-home-rank-bottom'),'305px');
+  assert.equal(center.style.getPropertyValue('--gaemi-home-rank-space'),'332px');
+  caption.hidden=true;observerCallback([]);
+  assert.equal(center.style.getPropertyValue('--gaemi-home-rank-bottom'),'217px');
+  mobile=true;observerCallback([]);
+  assert.equal(center.style.getPropertyValue('--gaemi-home-rank-bottom'),'217px');
+  assert.match(css, /@media\(min-width:641px\) and \(min-height:541px\) \{/);
+  assert.match(css, /justify-content:safe flex-end; gap:14px; padding:0 4px 5px/);
+  assert.match(css, /--gaemi-home-desktop-rank-type/);
+  assert.match(css, /font-size:var\(--gaemi-home-mobile-type\)/);
   dom.window.close();
 });
 
