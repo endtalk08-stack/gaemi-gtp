@@ -2762,6 +2762,8 @@ test('broadcast US right cards keep individual news, exact taxonomy, newest orde
  const cards=()=>[...d.querySelectorAll('#krPopularRows > li')];
  assert.equal(cards().length,10);assert.equal(cards()[0].querySelector('.market-stock-name').textContent,'회사0');assert.equal(cards()[1].querySelector('.market-stock-name').textContent,'회사0');
  assert.equal(cards()[0].querySelector('.kr-popular__issue').textContent,'두 번째 실제 기사 제목');
+ assert.ok(cards()[0].querySelector('.kr-popular__first-line').contains(cards()[0].querySelector('.kr-popular__issue')));
+ assert.ok(cards()[0].querySelector('.kr-popular__first-line').contains(cards()[0].querySelector('.kr-popular__news-category')));
  assert.equal(cards()[2].querySelector('.market-stock-name').textContent,'회사1');
  assert.equal(cards()[3].querySelector('.market-stock-name').textContent,'짧은 이름');
  assert.equal(cards()[0].querySelector('.kr-popular__article-age').textContent,'1분전');
