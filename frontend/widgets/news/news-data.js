@@ -182,8 +182,8 @@
       }else continue;
       if(!mark?.label||!symbol||!name)continue;
       const category=clean(row.rule_category||row.display_category||row.category||main);
-      const relatedSectors=kind==='stock'?(sector?[sector]:[]):list(row.related_classifications?.sectors);
-      const industries=kind==='stock'?shownThemes:list(row.related_classifications?.industries);
+      const relatedSectors=list(row.related_classifications?.sectors);
+      const industries=list(row.related_classifications?.industries);
       items.push({id,symbol,name,kind,mark,keyword,title:title||keyword,category,relatedSectors,industries,sector,themes:shownThemes,published_at:row.published_at});
       seen.add(id);
     }

@@ -63,7 +63,8 @@ export async function attachStockClassifications(env,rows){
   if(!registry)return rows;
   return rows.map(row=>{
     const stocks=[...new Map((Array.isArray(row.tickers)?row.tickers:[]).map(t=>registry.lookup(t)).filter(Boolean).map(s=>[s.symbol,s])).values()];
-    const labels=[row.related_sectors,row.related_themes,row.industries,[row.sector_name,row.theme_name,row.theme_label]].flatMap(x=>Array.isArray(x)?x:[]).filter(x=>typeof x==='string').map(x=>x.trim());
+    // Separate explicit article-analysis labels from a company profile's attached taxonomy.
+    const labels=(Array.isArray(row.article_related_labels)?[row.article_related_labels]:[row.related_sectors,row.related_themes,row.industries,[row.sector_name,row.theme_name,row.theme_label]]).flatMap(x=>Array.isArray(x)?x:[]).filter(x=>typeof x==='string').map(x=>x.trim());
     const related=registry.related(labels);
     return {...row,related_classifications:related,...(stocks.length?{stock_classifications:stocks}:{})};
   });

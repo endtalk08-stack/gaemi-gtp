@@ -2748,7 +2748,7 @@ test('broadcast US right cards keep individual news, exact taxonomy, newest orde
  w.localStorage.setItem('gaemiGTP_broadcast_popular_market_v1','us');w.HTMLElement.prototype.getClientRects=()=>[{}];
  let roll,ageTick,calls=0;w.setInterval=(fn,ms)=>{if(ms===10000)roll=fn;if(ms===30000)ageTick=fn;return 1;};w.clearInterval=()=>{};
  w.fetch=async()=>{calls++;throw Error('unexpected request');};
- const now=Date.now(),rows=Array.from({length:22},(_,i)=>({id:'story'+i,source:'개미지티피',category:'실적',main_category:'종목',tickers:['X'+i],stock_name:i===0?'회사0(ADR)':i===1?'회사1 ADR':'회사'+i,title:'기사 제목 '+i,keyword:'기사 '+i,published_at:new Date(now-61000-i*1000).toISOString(),related_sectors:['사이버보안'],related_themes:['AI 가속기','팹리스'],stock_classifications:[{symbol:'X'+i,sector:'정보기술',industry:'반도체'}]}));
+ const now=Date.now(),rows=Array.from({length:22},(_,i)=>({id:'story'+i,source:'개미지티피',category:'실적',main_category:'종목',tickers:['X'+i],stock_name:i===0?'회사0(ADR)':i===1?'회사1 ADR':'회사'+i,title:'기사 제목 '+i,keyword:'기사 '+i,published_at:new Date(now-61000-i*1000).toISOString(),related_sectors:['사이버보안'],related_themes:['AI 가속기','팹리스'],related_classifications:{sectors:['정보기술'],industries:['반도체']},stock_classifications:[{symbol:'X'+i,sector:'금융',industry:'주요 은행'}]}));
  rows.unshift({...rows[0],id:'story-repeat',title:'두 번째 실제 기사 제목',keyword:'두 번째 실제 기사',published_at:new Date(now-61000).toISOString()});
  rows.push({...rows[21],id:'feature',tickers:['EXTRA'],stock_name:'특집회사',article_format:'us_popular_close',category:'왜 올랐어?',keyword:'특집 원인'});
  rows.push({...rows[0],id:'fake',article_format:'us_popular_surge',keyword:'급등 알림'});
@@ -2804,7 +2804,7 @@ test('broadcast US right cards keep individual news, exact taxonomy, newest orde
   {id:'wire-new',main_category:'속보',display_category:'외신',title:'새로운 외신 제목',published_at:new Date(now+3).toISOString()},
   {id:'mixed-market',main_category:'시장',ai:{asset:'nasdaq'},markets:['나스닥','국제유가'],keyword:'나스닥 분석',published_at:new Date(now+4).toISOString()},
   {id:'wire-policy',main_category:'속보',source:'FinancialJuice',rule_category:'정책',markets:['나스닥100','S&P500'],keyword:'백악관 관세 뉴스',published_at:new Date(now+5).toISOString()},
-  {id:'kr-stock',main_category:'종목',stock_name:'삼성전자',tickers:['005930'],stock_classifications:[{symbol:'005930',sector:'정보기술',industry:'반도체'}],related_sectors:['자동차'],keyword:'국내 종목 뉴스',published_at:new Date(now+6).toISOString()},
+  {id:'kr-stock',main_category:'종목',stock_name:'삼성전자',tickers:['005930'],stock_classifications:[{symbol:'005930',sector:'정보기술',industry:'반도체'}],related_classifications:{sectors:['경기소비재'],industries:['자동차']},related_sectors:['자동차'],keyword:'국내 종목 뉴스',published_at:new Date(now+6).toISOString()},
   {id:'kr-market',main_category:'시장',markets:['코스피'],keyword:'국장 뉴스',published_at:new Date(now+7).toISOString()},
   {id:'untagged-stock',main_category:'종목',keyword:'태그 없는 기업',published_at:new Date(now+8).toISOString()},
   {id:'untagged-market',main_category:'시장',keyword:'태그 없는 시장',published_at:new Date(now+9).toISOString()});
@@ -2813,8 +2813,8 @@ test('broadcast US right cards keep individual news, exact taxonomy, newest orde
  assert.ok(latest.items.some(x=>x.id==='story21'),'latest feed no longer tied to cap roster');
  assert.ok(!latest.items.some(x=>['fake','wire-new','untagged-stock','untagged-market'].includes(x.id)),'untagged and raw surge alerts do not appear');
  assert.deepEqual(cards().slice(0,6).map(x=>x.querySelector('.kr-popular__ticker').title),['KOSPI','005930','NDX','NDX','CIBR','WTI']);
- assert.equal(cards()[1].querySelector('.kr-popular__taxonomy-sector').textContent,'정보기술');
- assert.equal(cards()[1].querySelector('.kr-popular__taxonomy-themes').textContent,'반도체');
+ assert.equal(cards()[1].querySelector('.kr-popular__taxonomy-sector').textContent,'경기소비재');
+ assert.equal(cards()[1].querySelector('.kr-popular__taxonomy-themes').textContent,'자동차');
  assert.equal(cards()[2].querySelector('.market-stock-name').textContent,'나스닥100');
  assert.equal(cards()[2].querySelector('.kr-popular__news-category').textContent,'정책');
  assert.equal(cards()[2].querySelector('.kr-popular__taxonomy').hidden,true);

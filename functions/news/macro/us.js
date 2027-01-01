@@ -317,6 +317,7 @@ function cleanItem(raw, names, alpaca = false) {
     ...(relatedThemes.length ? { related_themes: relatedThemes, related_theme_ids: list(raw.related_theme_ids, 20, 80) } : {}),
     ...((wire || alpaca) && (relatedSectors.length || relatedThemes.length) ? { taxonomy_version: text(raw.taxonomy_version, 40) } : {}),
     ...(stockTags || {}),
+    article_related_labels:[...relatedSectors,...relatedThemes],
     id: 'macro:' + raw.id, title: articleTitle, title_en: text(raw.title_en, 300),
     summary: fedBodyOnly ? '' : rawSummary,
     ...(fedBodyOnly ? { body: rawSummary, body_only: true } : {}),
