@@ -677,7 +677,7 @@ test('confirmed US sector analysis reaches news as one exact sector, separate ti
  const weak={...record,sector_code:'SOXX',sector_name:'반도체',change_pct:-2.1,rank:1,title:'반도체 수요 둔화로 약세',keyword:'반도체 수요 둔화로 하락'};
  payload.items.push(weak,{...weak,keyword:'반도체 수요 둔화로 상승'});
  const both=await readUsSectorWhyUp(env,fixed);
- assert.equal(both.length,2);assert.equal(both.find(r=>r.sector_code==='SOXX').category,'왜 떨어졌어?');
+ assert.equal(both.length,2);assert.equal(both.find(r=>r.sector_code==='SOXX').category,'왜 하락했어?');
  const data=await (await getMacroNews({env})).json();
  const item=data.items.find(x=>x.article_format==='us_sector_why_up');assert.ok(item);
  assert.equal(item.main_category,'업종');assert.equal(item.category,'왜 올랐어?');assert.equal(item.keyword,record.keyword);
@@ -712,7 +712,7 @@ test('weak sector feed preserves exact sector and downward subcategory across ma
  const env={DATA_R2:{get:async key=>key==='news/stocks/kr/SECTOR_WHY_UP.json'?{size:1000,json:async()=>payload}:key==='news/stocks/us/MACROFEED.json'?{json:async()=>({ok:true,items:[]})}:null}};
  const data=await (await getMacroNews({env})).json();
  const rows=data.items.filter(x=>x.article_format==='kr_sector_why_down');assert.equal(rows.length,1);
- const item=rows[0];assert.equal(item.category,'왜 떨어졌어?');assert.equal(item.sector_code,'305720');assert.deepEqual(item.tickers,[]);
+ const item=rows[0];assert.equal(item.category,'왜 하락했어?');assert.equal(item.sector_code,'305720');assert.deepEqual(item.tickers,[]);
  const window={};runInNewContext(readFileSync(new URL('../frontend/widgets/news/us-macro-news.js',import.meta.url),'utf8'),{window});
- const shaped=window.GaemiGTPUsMacroNews.shape(item);assert.equal(shaped.market,'kr');assert.equal(shaped.sector_name,'2차전지');assert.equal(shaped.category,'왜 떨어졌어?');
+ const shaped=window.GaemiGTPUsMacroNews.shape(item);assert.equal(shaped.market,'kr');assert.equal(shaped.sector_name,'2차전지');assert.equal(shaped.category,'왜 하락했어?');
 });

@@ -3605,7 +3605,7 @@ test('rising sector rotates strong 1 to 3 and weak 1 to 3, matches direction-spe
   w.eval(readFileSync('frontend/widgets/industry/rising-sector-widget.js','utf8'));
   const widget=w.GaemiGTPRisingSectorWidget,card=d.querySelector('.card');
   const own={source:'개미지티피',main_category:'업종',market,sector_code:'W1',industries:['약1'],session_date:day,published_at:at};
-  const news=[{...own,category:'왜 올랐어?',keyword:'상승 원인 제외'},{...own,category:'왜 떨어졌어?',keyword:'수요 둔화로 하락'}];
+  const news=[{...own,category:'왜 올랐어?',keyword:'상승 원인 제외'},{...own,category:'왜 하락했어?',keyword:'수요 둔화로 하락'}];
   for(let i=0;i<7;i++){
    assert.equal(widget.renderSnapshot(card,data,market,i,news),true);
    const j=i%6;assert.equal(card.querySelector('.gswr-strong').textContent,j<3?'강세 섹터':'약세 섹터');

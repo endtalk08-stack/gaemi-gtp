@@ -315,7 +315,7 @@ test('KR feature analysis keeps arbitrary sentences and classifies by saved obse
   const up={id:'kr-popular-intraday-2026-12-24-19-17',stock_name:'테스트',keyword:'계약 기대감에 상승',lines,published_at:at,url:'https://example.com/feature',feature_only:true,change_pct:12};
   const down={...up,id:'kr-popular-intraday-2026-12-24-19-18',change_pct:-13};
   const rows=await readKrPopularIntraday({DATA_R2:{get:async key=>key==='news/stocks/kr/POPULAROWN.json'?{size:500,json:async()=>({ok:true,publication_enabled:true,mode:'kr_popular_intraday_public',items:[up,down]})}:null}},Date.parse(at));
-  assert.equal(rows.length,2);assert.equal(rows[0].category,'왜 올랐어?');assert.equal(rows[1].category,'왜 떨어졌어?');assert.equal(rows[0].body,lines.join('\n\n'));
+  assert.equal(rows.length,2);assert.equal(rows[0].category,'왜 올랐어?');assert.equal(rows[1].category,'왜 하락했어?');assert.equal(rows[0].body,lines.join('\n\n'));
 });
 
 
@@ -348,7 +348,7 @@ test('public feed projects independent feature headlines and directional keyword
       assert.equal(out.headline_keyword,row.keyword);
       assert.deepEqual(out.issues,[row.keyword]);
       assert.equal(out.body,row.lines.join('\n\n'));
-      assert.equal(out.category,row.change_pct>0?'왜 올랐어?':'왜 떨어졌어?');
+      assert.equal(out.category,row.change_pct>0?'왜 올랐어?':'왜 하락했어?');
       assert.notEqual(out.title,out.keyword);
     }
     for(const row of [krOld,usOld,krLegacy,usLegacy]){
@@ -372,6 +372,6 @@ test('all six Korean regular analysis slots and preserved close appear only as q
   const env={DATA_R2:{get:async key=>key==='news/stocks/kr/POPULAROWN.json'?{size:1024,json:async()=>({ok:true,publication_enabled:true,mode:'kr_popular_intraday_public',items})}:null}};
   const rows=await readKrPopularIntraday(env,Date.parse(at));
   assert.deepEqual(rows.map(row=>row.id),good.map(row=>'macro:'+row.id));
-  assert.deepEqual(rows.map(row=>row.category),good.map(row=>row.change_pct>0?'왜 올랐어?':'왜 떨어졌어?'));
+  assert.deepEqual(rows.map(row=>row.category),good.map(row=>row.change_pct>0?'왜 올랐어?':'왜 하락했어?'));
   assert.equal(rows[0].keyword,base.keyword);
 });

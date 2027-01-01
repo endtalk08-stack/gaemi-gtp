@@ -61,7 +61,7 @@ test('tabs and 소분류 order, and the loader asks for market AI, intros and ma
   assert.deepEqual(tabs, ['전체', '외신', '시장', '섹터', '테마', '종목']);
   const subs = [...root.querySelectorAll('[data-gnw-sub]')].map(b => b.textContent);
   assert.equal(subs[0], '일정');                        // no 전체 chip; 종목 소분류 in time order
-  assert.deepEqual(subs.slice(0, 15), ['일정', '투자의견', '실적', '어닝콜', '기술적', '왜 올랐어?', '왜 떨어졌어?', '움직임', '수급', '계약', '제품', '재무', '인수합병', '경영', '법률']);
+  assert.deepEqual(subs.slice(0, 15), ['일정', '투자의견', '실적', '어닝콜', '기술적', '왜 올랐어?', '왜 하락했어?', '움직임', '수급', '계약', '제품', '재무', '인수합병', '경영', '법률']);
   // The 120b TOP20 stock analysis (/news/ai/us/top20) was removed on 2026-12-15.
   assert.deepEqual([...new Set(requested)].sort(),
     ['/news/ai/us/market?include=kr', '/news/ai/us/profiles', '/news/macro/us']);
@@ -2577,7 +2577,7 @@ test('feature reason tabs isolate upside and downside without changing surge ale
   root.querySelector('[data-gnw-cat="종목"]').click();
   root.querySelector('[data-gnw-sub="왜 올랐어?"]').click();
   assert.deepEqual([...root.querySelectorAll('[data-gnw-open]')].map(el=>el.dataset.gnwOpen),['up']);
-  root.querySelector('[data-gnw-sub="왜 떨어졌어?"]').click();
+  root.querySelector('[data-gnw-sub="왜 하락했어?"]').click();
   assert.deepEqual([...root.querySelectorAll('[data-gnw-open]')].map(el=>el.dataset.gnwOpen),['down']);
   root.querySelector('[data-gnw-sub="움직임"]').click();
   assert.deepEqual([...root.querySelectorAll('[data-gnw-open]')].map(el=>el.dataset.gnwOpen),['surge']);
@@ -2661,9 +2661,9 @@ test('broadcast move badge uses saved market direction and stock classification 
   await new Promise(r=>setTimeout(r,160));
   for(let i=0;i<4;i++){assert.equal(typeof ends[i],'function');ends[i]();await new Promise(r=>setTimeout(r,130));}
   assert.deepEqual(frames.slice(0,5),[
-    {label:'왜 올랐을까?',move:true,breaking:false},
-    {label:'왜 하락했을까?',move:true,breaking:false},
-    {label:'왜 하락했을까?',move:true,breaking:false},
+    {label:'왜 올랐어?',move:true,breaking:false},
+    {label:'왜 하락했어?',move:true,breaking:false},
+    {label:'왜 하락했어?',move:true,breaking:false},
     {label:'속보',move:false,breaking:false},
     {label:'외신',move:false,breaking:false}
   ]);
@@ -2755,7 +2755,7 @@ test('directional analyses have why subcategories while preserving source data, 
   const sub=name=>root.querySelector('[data-gnw-sub="'+name+'"]').click();
   cat('시장');sub('왜 올랐어?');
   assert.deepEqual(ids(),['ai:market:nasdaq']);
-  cat('시장');sub('왜 떨어졌어?');
+  cat('시장');sub('왜 하락했어?');
   assert.deepEqual(ids(),['ai:market:gold','ai:market:krclose']);
   cat('시장');sub('지수');
   assert.deepEqual(ids(),['ai:market:usclose']);
@@ -2807,7 +2807,7 @@ test('every main tab exposes the identical enabled middle filters; taxonomy rema
   root.querySelector('[data-gnw-sub="왜 올랐어?"]').click();
   assert.deepEqual(ids(),['check:theme-up']);
   select('배터리');assert.deepEqual(ids(),[]);
-  select('');root.querySelector('[data-gnw-sub="왜 떨어졌어?"]').click();
+  select('');root.querySelector('[data-gnw-sub="왜 하락했어?"]').click();
   assert.deepEqual(ids(),['check:theme-down']);
   assert.ok(w.GaemiGTPNewsWidget.categoriesOf(rows[2]).includes('왜 올랐어?'));
   assert.ok(!w.GaemiGTPNewsWidget.categoriesOf(rows[3]).includes('왜 올랐어?'));

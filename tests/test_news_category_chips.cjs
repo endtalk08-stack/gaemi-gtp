@@ -17,7 +17,8 @@ test('news categories follow the news widget tabs exactly: wire news = 외신 (+
   assert.deepEqual(of({ source: '개미지티피', category: 'ETF', related_sectors: ['반도체'] }), ['ETF', '섹터', '전체'].sort());
   assert.deepEqual(of({ source: '개미지티피', category: 'ETF', related_themes: ['AI 반도체'] }), ['ETF', '섹터', '전체', '테마'].sort());
   assert.deepEqual(of({source:'개미지티피',category:'왜 올랐어?',article_format:'kr_popular_published_summary'}), ['왜 올랐어?','전체','종목'].sort());
-  assert.deepEqual(of({source:'개미지티피',category:'왜 떨어졌어?',article_format:'us_popular_close'}), ['왜 떨어졌어?','전체','종목'].sort());
+  assert.deepEqual(of({source:'개미지티피',category:'왜 떨어졌어?',article_format:'us_popular_close'}), ['왜 하락했어?','전체','종목'].sort());
+  assert.deepEqual(of({source:'개미지티피',category:'왜 하락했어?',article_format:'us_popular_close'}), ['왜 하락했어?','전체','종목'].sort());
   assert.deepEqual(of({source:'개미지티피',category:'움직임'}), ['움직임','전체','종목'].sort());
   dom.window.close();
 });

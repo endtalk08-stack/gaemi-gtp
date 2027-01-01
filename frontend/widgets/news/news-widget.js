@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const AI_CATEGORY = '움직임';
-  const WHY_UP = '왜 올랐어?', WHY_DOWN = '왜 떨어졌어?';
+  const WHY_UP = '왜 올랐어?', WHY_DOWN = '왜 하락했어?';
   // 대분류 (always one row) and 소분류 (shown under 종목 / 시장 only).
   const MAIN = ['전체','속보','시장','업종','테마','종목'];
   const SUBS = {
@@ -18,7 +18,7 @@
     '계약·수주':'계약','계약·제휴':'계약','제품·기술':'제품','재무·주주환원':'재무','인수합병·경영':'인수합병',
     '법률·규제':'법률','수급·내부자':'수급','지수·마감':'지수','경제지표':'지표','연준·금리':'연준',
     '정책·규제':'정책','정책·관세':'정책','관세':'정책','국제정세':'국제','채권·환율':'채권','분석':AI_CATEGORY,
-    '왜 움직였을까?':AI_CATEGORY,'코인':'ETF'};
+    '왜 움직였을까?':AI_CATEGORY,'코인':'ETF','왜 떨어졌어?':WHY_DOWN,'왜 하락했을까?':WHY_DOWN,'왜 올랐을까?':WHY_UP};
   // Display-only market grouping: keep source categories and keyword routing unchanged.
   // 외신 (FinancialJuice) rows keep 대분류 속보 and also take the 소분류 that the server's fixed
   // rules (backend/news_rules.py, no AI) saved as rule_category. Headlines with no rule label stay
@@ -56,7 +56,7 @@
   const OWN_MAIN = ['ETF'];   // ETF + 비트코인 news: 대분류 업종 (no 소분류)
   // FinancialJuice wire news is 대분류 속보 only, whatever label it carries (owner 2026-12-06).
   const isThemeClose = item => item?.article_format === 'us_theme_close';
-  const isSectorWhyUp = item => item?.source==='개미지티피' && ['us_sector_why_up','kr_sector_why_up','us_sector_why_down','kr_sector_why_down'].includes(item?.article_format) && item?.main_category==='업종' && [WHY_UP,WHY_DOWN].includes(item?.category);
+  const isSectorWhyUp = item => item?.source==='개미지티피' && ['us_sector_why_up','kr_sector_why_up','us_sector_why_down','kr_sector_why_down'].includes(item?.article_format) && item?.main_category==='업종' && [WHY_UP,WHY_DOWN].includes(LEGACY[item?.category] || item?.category);
   // A calendar event without a company ticker is a market schedule (Fed and macro).
   // The calendar's explicit corporate earnings keyword stays corporate even if its ticker is missing.
   const isMarketSchedule = item => item?.source === '개미지티피' && item.category === '일정' &&
@@ -451,7 +451,7 @@
   const isUsPopularSurge = item => item?.source === '개미지티피' && item?.article_format === 'us_popular_surge';
   const isPopularSurge = item => isKrPopularSurge(item) || isUsPopularSurge(item);
   const isFreeMarketSummary = item => item?.ai?.market === true && (item.article_format === 'market_free_summary' || item.ai.asset === 'usclose');
-  const isLongFeatureArticle = item => ['kr_popular_published_summary','us_popular_close'].includes(item?.article_format) && [WHY_UP,WHY_DOWN].includes(item?.category);
+  const isLongFeatureArticle = item => ['kr_popular_published_summary','us_popular_close'].includes(item?.article_format) && [WHY_UP,WHY_DOWN].includes(LEGACY[item?.category] || item?.category);
   const isKrPopularArticle = item => item?.article_format === 'kr_ipo' || item?.article_format === 'kr_popular_published_summary' || item?.article_format === 'us_popular_close' || isPopularSurge(item);
   function prepareOwnFlash(item) {
     if (!item || item.source !== '개미지티피' || item.ai?.alpaca || isKrPopularArticle(item) || isIndicatorPair(item) || isThemeClose(item) || isSectorWhyUp(item)) return item;
@@ -600,7 +600,7 @@
       return item.theme_movement === 'up' ? WHY_UP : item.theme_movement === 'down' ? WHY_DOWN : '';
     }
     const badge = broadcastMoveBadge(item);
-    return badge === '왜 올랐을까?' ? WHY_UP : badge === '왜 하락했을까?' ? WHY_DOWN : '';
+    return [WHY_UP,WHY_DOWN].includes(badge) ? badge : '';
   }
   const subMatches = (item, part) => !part || subOf(item) === part || movementFilter(item) === part;
   function inCategory(item, view = { selected, sub, taxonomySelection }) {
@@ -967,10 +967,9 @@
   // The badge follows the analysis's saved direction, never the current quote or a cause word.
   function broadcastMoveBadge(item) {
     if (item?.source !== '개미지티피') return '';
-    if (item.category === WHY_UP) return '왜 올랐을까?';
-    if (item.category === WHY_DOWN) return '왜 하락했을까?';
-    const direction = marketDirection(item);
-    return direction === WHY_UP ? '왜 올랐을까?' : direction === WHY_DOWN ? '왜 하락했을까?' : '';
+    const category = LEGACY[item.category] || item.category;
+    if ([WHY_UP,WHY_DOWN].includes(category)) return category;
+    return marketDirection(item);
   }
   // breaking: the same flag that makes the broadcast say "속보입니다" (new news during a repeat broadcast).
   function showBroadcastCaption(item, breaking, chatReading = false) {
@@ -1106,7 +1105,7 @@
     } else if (main === '속보') {
       subject = labels(item.markets).join(' · ');
     }
-    return {subject, main, sub, direction: movement === '왜 올랐을까?' ? 'up' : movement === '왜 하락했을까?' ? 'down' : ''};
+    return {subject, main, sub, direction: movement === WHY_UP ? 'up' : movement === WHY_DOWN ? 'down' : ''};
   }
   function showBroadcastHeadline(item) {
     if (!IS_BROADCAST_PAGE) return;

@@ -46,7 +46,7 @@ function project(raw,now){
   if(sources.length<2)return null;
   const body=lines.join('\n\n');
   return {id:'macro:us-sector-why-'+(down?'down':'up')+'-'+raw.session_date+'-'+(raw.slot?raw.slot+'-':'')+raw.sector_code,source:'개미지티피',provider:'개미 FM',
-    main_category:'업종',category:down?'왜 떨어졌어?':'왜 올랐어?',article_format:down?'us_sector_why_down':'us_sector_why_up',market:'us',session_date:raw.session_date,...(raw.slot?{slot:raw.slot,rank_as_of:raw.rank_as_of}:{}),
+    main_category:'업종',category:down?'왜 하락했어?':'왜 올랐어?',article_format:down?'us_sector_why_down':'us_sector_why_up',market:'us',session_date:raw.session_date,...(raw.slot?{slot:raw.slot,rank_as_of:raw.rank_as_of}:{}),
     sector_code:raw.sector_code,sector_name:raw.sector_name,sector_rank:raw.rank,sector_change_pct:raw.change_pct,
     industries:[raw.sector_name],related_sectors:[raw.sector_name],related_themes:[],markets:['미국'],tickers:[],
     title,keyword,headline_keyword:keyword,issues:[keyword],body,summary:body,body_only:true,
