@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/cnbc_market_source_probe_20270102.py",
-  "request_id": "cnbcmarket20270102a",
-  "timeout": 90
+  "path": "ops/do-gateway/dowjones_market_source_probe_20270102.py",
+  "request_id": "djmarket20270102a",
+  "timeout": 100
 }
