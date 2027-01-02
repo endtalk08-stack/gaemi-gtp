@@ -59,14 +59,14 @@ test('desktop, non-broadcast pages and non-standard maps never enter phone layou
 
 // Real production renderer in a DOM using explicit synthetic cap/return fixtures.
 // No live quote or API is requested by this regression.
-test('actual US heatmap renderer retains every fixture stock at 500, 375 and desktop',()=>{
+test('actual US heatmap renderer excludes selected legacy stocks at 500, 375 and desktop',()=>{
   const {JSDOM}=require('jsdom');
   const css=readFileSync('frontend/widgets/industry/industry-widget.css','utf8');
   const geometry=js.slice(js.indexOf('    const TREEMAP_MIN_WIDTH ='),js.indexOf('    const bindIndustryTreemapResize ='));
   const render=js.slice(js.indexOf('    const renderIndustryMapFor ='),js.indexOf('    const renderIndustryMap ='));
   const roster={software:['ANT','AAPL','MSFT','PANW','CRWD','ORCL','CSCO','PLTR'],semiconductors:['NVDA','MU','SNDK','AMD','AVGO','INTC','TSM','MRVL','ASML','LRCX','AMAT','SKHY'],healthcare:['LLY','GILD','MRNA','UNH'],bitcoin_related:['MSTR','COIN','HOOD','IREN'],energy:['GEV','LNG','XOM','CVX'],communication:['SPCX','META','GOOGL','APP'],finance:['JPM','V','BRKB','MA'],consumer_staples:['WMT','COST','KO','PEP'],industrials:['BE','UBER','CAT','VRT'],consumer_discretionary:['TSLA','AMZN','HD','BKNG']};
   const data={items:Object.entries(roster).map(([key,tickers])=>({key,stocks:tickers.map((symbol,i)=>({symbol,name:symbol,market_cap_usd:1e9*(30-i),change_pct:1+i/10}))}))};
-  const count=Object.values(roster).flat().length;
+  const count=Object.values(roster).flat().length-2;
   for(const [viewport,width] of [[500,500],[375,375],[1440,1156]]){
     const dom=new JSDOM('<style>'+css+'</style><main id="mainContent"><div id="centralWidgetDockBody"><div data-central-widget-id="industry"><div class="industry-sector-us-standard" data-industry-widget-target><div id="marketIndustryMap"></div></div></div></div></main>',{url:'https://example.test/broadcast',runScripts:'outside-only'});
     const w=dom.window,d=w.document;w.GaemiGTPPageMode='broadcast';
@@ -77,7 +77,7 @@ test('actual US heatmap renderer retains every fixture stock at 500, 375 and des
     const paint=w.eval('(()=>{'+stubs+registryHelpers+geometry+render+';return renderIndustryMapFor;})()');
     paint(data,map);
     const rows=[...map.querySelectorAll('.industry-map-treemap-sector')],tiles=[...map.querySelectorAll('[data-industry-symbol]')];
-    assert.equal(rows.length,10);assert.equal(tiles.length,count);assert.equal(new Set(tiles.map(x=>x.dataset.industrySymbol)).size,count);
+    assert.equal(rows.length,10);assert.equal(tiles.length,count);assert.ok(tiles.every(tile=>!['HOOD','CAT'].includes(tile.dataset.industrySymbol)));assert.equal(new Set(tiles.map(x=>x.dataset.industrySymbol)).size,count);
     assert.ok(tiles.every(tile=>parseFloat(tile.style.width)>0&&parseFloat(tile.style.height)>0));
     assert.ok(rows.every(row=>row.querySelector('.industry-map-sector-name').textContent));
     if(viewport<=767){
@@ -112,7 +112,7 @@ test('registered 11-sector map uses all four mobile bands without overlaps',()=>
   }
 });
 
-test('actual registered heatmap renders all 11 sectors and 33 verified fixture rows on desktop and phone',()=>{
+test('actual registered heatmap renders 8 populated sectors and 21 permitted fixture rows on desktop and phone',()=>{
   const {JSDOM}=require('jsdom');
   const roster=JSON.parse(readFileSync('backend/data/sector_map_representatives_v2.json','utf8'));
   const css=readFileSync('frontend/widgets/industry/industry-widget.css','utf8');
@@ -130,9 +130,10 @@ test('actual registered heatmap renders all 11 sectors and 33 verified fixture r
     const paint=w.eval('(()=>{'+stubs+registryHelpers+geometry+render+';return renderIndustryMapFor;})()');
     paint(data,map);
     const rows=[...map.querySelectorAll('.industry-map-treemap-sector')],tiles=[...map.querySelectorAll('[data-industry-symbol]')];
-    assert.equal(rows.length,11,viewport+' '+board);
-    assert.equal(tiles.length,33);
-    assert.equal(new Set(tiles.map(x=>x.dataset.industrySymbol)).size,33);
+    assert.equal(rows.length,8,viewport+' '+board);
+    assert.equal(tiles.length,21);
+    assert.equal(new Set(tiles.map(x=>x.dataset.industrySymbol)).size,21);
+    assert.ok(tiles.every(tile=>!['RTX','CAT','LIN','WELL','NEE','COP','SCCO','PLD','NEM','SO','EQIX','DUK'].includes(tile.dataset.industrySymbol)));
     assert.ok(tiles.every(tile=>parseFloat(tile.style.width)>0&&parseFloat(tile.style.height)>0));
     assert.ok(rows.every(row=>row.querySelector('.industry-map-sector-name').textContent));
     dom.window.close();
