@@ -1,1 +1,1 @@
-{"operation":"deploy","path":"backend/data/us_legacy_map_cap_reference_20270102.json","target":"backend/data/us_legacy_map_cap_reference_20270102.json"}
+{"operation":"deploy","path":"backend/providers/sector_map_registry.py","target":"backend/providers/sector_map_registry.py"}
