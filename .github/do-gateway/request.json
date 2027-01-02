@@ -1,1 +1,1 @@
-{"operation":"run","path":"ops/do-gateway/migrate_kr_company_registry_v2_20270102.py","request_id":"deterministic_kr_company_profiles_20270102_0943","timeout":120}
+{"operation":"deploy","path":"backend/data/industry_etf_rank_registry.json","target":"backend/data/industry_etf_rank_registry.json"}
