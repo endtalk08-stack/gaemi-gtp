@@ -1,5 +1,5 @@
 {
   "operation": "deploy",
-  "path": "backend/us_reuters_weekend.py",
-  "target": "backend/us_reuters_weekend.py"
+  "path": "backend/us_earnings_calls.py",
+  "target": "backend/us_earnings_calls.py"
 }
