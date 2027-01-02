@@ -875,6 +875,7 @@ _FEATURED_CAPS = {"loaded": False, "day": None, "caps": {}, "done": set()}
 def _featured_approved():
     from backend.providers.sector_map_registry import us_roster
     groups=us_roster() or _FEATURED_INDUSTRY_STOCKS
+    groups={**groups,"bitcoin_related":_FEATURED_INDUSTRY_STOCKS["bitcoin_related"]}
     return {symbol: exchange for group in groups.values()
             for symbol, exchange in group.items()}
 
@@ -1145,12 +1146,27 @@ def _get_us_industry_map_with_stocks(view="legacy", *, resolve_featured=False):
         result["sector_etf_header"]=header_snapshot()
     if view == "heatmap":
         featured = _get_featured_stock_rows(result["items"], resolve_missing=resolve_featured,
-                                            **({"wanted_groups":roster} if roster else {}))
+                                            **({"wanted_groups":{**roster,"bitcoin_related":_FEATURED_INDUSTRY_STOCKS["bitcoin_related"]}} if roster else {}))
         for row in result["items"]:
             if row.get("key") in featured:
                 row["featured_stocks"] = featured[row["key"]]
         if roster:
             caps = _featured_caps()
+            # Preserve the original Bitcoin related-company widget separately from the eleven-sector master.
+            names={"MSTR":"스트래티지","COIN":"코인베이스 글로벌","IREN":"아이렌"}
+            btc=next((row for row in result["items"] if row.get("key")=="bitcoin_related"),None)
+            if btc is None:
+                btc={"key":"bitcoin_related","name":"비트코인 관련 종목","stocks":[]}
+                result["items"].append(btc)
+            known_btc={r["symbol"]:r for r in btc.get("stocks",[]) + featured.get("bitcoin_related",[]) if isinstance(r,dict) and r.get("symbol") in names}
+            bitcoin_rows=[]
+            for symbol,exchange in _FEATURED_INDUSTRY_STOCKS["bitcoin_related"].items():
+                row=dict(known_btc.get(symbol) or {"symbol":symbol,"name":names[symbol],"exchange":exchange})
+                cap=caps.get(symbol) or row.get("market_cap_usd")
+                if _valid_cap(cap):row["market_cap_usd"]=cap
+                bitcoin_rows.append(row)
+            btc["featured_stocks"]=bitcoin_rows
+            btc["stocks"]=[row for row in btc.get("stocks",[]) if row.get("symbol") in names]
             for group in registered["groups"]:
                 known = {r["symbol"]:r for r in featured.get(group["key"],[])}
                 rows=[]
@@ -1274,7 +1290,7 @@ def get_us_industry_stock_symbols():
     from backend.providers.sector_map_registry import us_roster
     roster=us_roster()
     if roster:
-        return {**_TARGETED_LIVE_STOCKS, **{symbol:exchange for group in roster.values() for symbol,exchange in group.items()}}
+        return {**_TARGETED_LIVE_STOCKS, **_FEATURED_INDUSTRY_STOCKS["bitcoin_related"], **{symbol:exchange for group in roster.values() for symbol,exchange in group.items()}}
     result = _get_us_industry_map_with_stocks("heatmap", resolve_featured=True)
     approved = _featured_approved()
     approved.update(_TARGETED_LIVE_STOCKS)
