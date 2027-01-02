@@ -274,6 +274,7 @@
         taxonomy.append(taxonomyThemes);
         const issue=label('market-stock-issue kr-popular__issue',''),age=label('kr-popular__article-age','');
         const viewport=elSpan('kr-popular__article-viewport'),track=elSpan('kr-popular__article-track');
+        viewport.tabIndex=0;viewport.setAttribute('aria-label','관련 섹터와 기사');
         const newsLine=elSpan('kr-popular__related-news');newsLine.append(issue,age);
         track.append(taxonomy,newsLine);viewport.append(track);
         line.append(left,viewport);headline.append(line);content.append(headline);row.append(content);
