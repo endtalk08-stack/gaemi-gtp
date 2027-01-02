@@ -4184,3 +4184,16 @@ test('domestic live popularity uses the overseas compact rows, verified codes, t
  direction='down';w.dispatchEvent(new w.CustomEvent('gaemi:industry-rank-direction',{detail:{direction}}));assert.deepEqual(ranks(),Array.from({length:10},(_,i)=>i+11));tick('in');assert.equal(calls,1);
  dom.window.close();
 });
+
+test('domestic popularity falls back to an exact legacy name only when canonical registration has no name match',async()=>{
+ const {serveKoreanPopularity}=await import('../functions/broadcast-data/popular/kr.js');
+ const at='2026-12-30T11:00:00Z',now=Date.parse(at)+1000;
+ const rank={ok:true,market:'kr',window:'1m',rank_as_of:at,items:Array.from({length:10},(_,i)=>({rank:i+1,name:i===0?'LS에코에너지':i===1?'삼성전자':'미등록'+i,change_pct:i}))};
+ const record=(ticker,name,sector_label)=>({ticker,name,intro:'기존 종목 설명',sector_id:'power',sector_label,theme_ids:['power_cable'],theme_labels:['전력 케이블']});
+ const canonical={ok:true,schema_version:2,taxonomy_version:'tv-20270102-11-sector',items:{'005930':record('005930','삼성전자','정보기술')}};
+ const legacy={ok:true,taxonomy_version:'0.1.0-review',items:{'229640':record('229640','LS에코에너지','전력·전기설비')}};
+ const fixed={schema_version:1,taxonomy_version:'registered',groups:[{sector:'산업재',industry:'전기 제품',KR:['229640'],US:[]}]};
+ const reads=[];const env={DATA_R2:{get:async k=>{reads.push(k);return {size:3000,json:async()=>k.endsWith('kr-company-profiles-v2.json')?canonical:k.endsWith('kr-company-profiles.json')?legacy:k.includes('stock-classifications-v2')?fixed:rank}}}};
+ const res=await serveKoreanPopularity({request:new Request('https://example.test/broadcast-data/popular/kr'),env},async()=>true,now);const data=await res.json();
+ assert.equal(res.status,200);assert.equal(data.items[0].symbol,'229640');assert.deepEqual(data.items[0].themes,['전기 제품']);assert.equal(data.items[2].symbol,undefined);assert.equal(reads.filter(k=>k.endsWith('kr-company-profiles.json')).length,1);
+});
