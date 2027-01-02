@@ -227,6 +227,19 @@
     message.hidden=collapsed||!message.textContent;
     if(!snapshot&&!collapsed)fitUsNewsSpacing(host);
   }
+  // Display-only short names for actual issuers in the existing rank feed.
+  // The full source name remains in the tooltip and the ticker never changes.
+  const popularNameAliases=Object.freeze({WNW:'메이우',CDTG:'CDT',JEM:'707케이맨',COPR:'아이다호코퍼',CPOP:'팝컬처',APVO:'앱티보',MU:'마이크론',GOOG:'알파벳',GOOGL:'알파벳'});
+  function popularShortName(item){
+    const symbol=String(item.symbol||'').toUpperCase(),original=stripUsAdr(item.name);
+    // Retain the verified ETF ticker label, not a truncated fund title.
+    if(item.display_name===symbol||/\bETF\s*$/i.test(original))return symbol;
+    const shared=window.GaemiGTPTradingValueNames?.nameFor?.(symbol);
+    if(shared)return shared;
+    if(Object.hasOwn(popularNameAliases,symbol))return popularNameAliases[symbol];
+    const name=stripUsAdr(item.display_name||original);
+    return name.replace(/\s+(?:주식회사|유한회사|인코퍼레이티드|리미티드|Inc\.?|Ltd\.?|Corp\.?)$/i,'').trim()||name;
+  }
   function paintUsPopular(host,data,collapsed,animatePage,snapshot,error=false){
     const out=host.querySelector('.kr-popular__rows'),message=host.querySelector('.kr-popular__message');
     host.classList.add('kr-popular--us-news','kr-popular--typography','kr-popular--us-popular-rank');
@@ -256,27 +269,27 @@
         const left=elSpan('kr-popular__left-group'),nameGroup=elSpan('kr-popular__name-group');
         const rank=label('kr-popular__news-category kr-popular__rank-label',''),ticker=label('kr-popular__ticker',''),name=label('market-stock-name',''),rate=label('kr-popular__rate','');
         nameGroup.append(ticker,name);left.append(rank,nameGroup,rate);
-        const taxonomy=elSpan('kr-popular__taxonomy'),taxonomySector=label('kr-popular__taxonomy-sector',''),taxonomyThemes=label('kr-popular__taxonomy-themes','');
-        taxonomy.append(taxonomySector,taxonomyThemes);
+        const taxonomy=elSpan('kr-popular__taxonomy'),taxonomyThemes=label('kr-popular__taxonomy-themes','');
+        taxonomy.append(taxonomyThemes);
         const issue=label('market-stock-issue kr-popular__issue',''),age=label('kr-popular__article-age','');
         const viewport=elSpan('kr-popular__article-viewport'),track=elSpan('kr-popular__article-track');
         track.append(taxonomy,issue,age);viewport.append(track);
         line.append(left,viewport);headline.append(line);content.append(headline);row.append(content);
-        parts={rank,ticker,name,rate,taxonomy,taxonomySector,taxonomyThemes,issue,age};rowParts.set(row,parts);
+        parts={rank,ticker,name,rate,taxonomy,taxonomyThemes,issue,age};rowParts.set(row,parts);
       }
       row.dataset.popularStock=item.symbol;row.dataset.popularRank=String(item.rank);
       row.classList.toggle('kr-popular__hero',item.rank===rows[0]?.rank);
       setText(parts.rank,item.rank+'위');
       updateUsTicker(parts.ticker,item.symbol);
-      const name=stripUsAdr(item.display_name||window.GaemiGTPTradingValueNames?.nameFor?.(item.symbol)||item.name);
+      const name=popularShortName(item);
       setText(parts.name,name);parts.name.title=item.name;
       const rate=item.change_pct,displayed=missing(rate)?'—':(rate>0?'+':'')+rate.toFixed(2)+'%';
       setText(parts.rate,displayed);parts.rate.dataset.direction=missing(rate)?'none':rate>0?'up':rate<0?'down':'flat';
       row.dataset.popularRate=displayed;
-      const sector=typeof item.sector==='string'?item.sector.trim():'',industries=Array.isArray(item.themes)?[...new Set(item.themes.filter(x=>typeof x==='string'&&x.trim()))].join(' · '):'';
-      setText(parts.taxonomySector,sector);setText(parts.taxonomyThemes,industries);
-      parts.taxonomySector.hidden=!sector;parts.taxonomyThemes.hidden=!industries;parts.taxonomy.hidden=!sector&&!industries;
-      parts.taxonomy.title=[sector,industries].filter(Boolean).join(' · ');
+      const industries=Array.isArray(item.themes)?[...new Set(item.themes.filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim()))].join(' · '):'';
+      setText(parts.taxonomyThemes,industries);
+      parts.taxonomyThemes.hidden=!industries;parts.taxonomy.hidden=!industries;
+      parts.taxonomy.title=industries;
       const article=item.related_article;
       setText(parts.issue,article?.title||'');parts.issue.title=parts.issue.textContent;parts.issue.hidden=!parts.issue.textContent;
       parts.age.dataset.usNewsPublishedAt=String(article?.published_at||'');

@@ -34,7 +34,7 @@ test('US widget preserves source ranks and exact ETF classification, displays co
  const etf=rows.find(row=>row.dataset.popularStock==='TQQQ');
  assert.equal(etf.querySelector('.kr-popular__rank-label').textContent,'3위');
  assert.equal(etf.querySelector('.market-stock-name').textContent,'TQQQ');
- assert.equal(etf.querySelector('.kr-popular__taxonomy-sector').textContent,'나스닥100');
+ assert.equal(etf.querySelector('.kr-popular__taxonomy-sector'),null);
  assert.equal(etf.querySelector('.kr-popular__rate').textContent,'-3.00%');
  assert.equal(etf.querySelector('.kr-popular__issue').hidden,true);
  assert.equal(root.querySelector('[data-kr-popular-more]').hidden,true);
