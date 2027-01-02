@@ -69,7 +69,7 @@
         ai_analyzed_at: String(row.ai_analyzed_at || '') } : {}),
       source: row.source, published_at: row.published_at,
       ...(aiBody && row.main_category ? {main_category:row.main_category} : {}),
-      ...(['Reuters','Quartr'].includes(row.provider) ? {provider:row.provider,main_category:row.main_category,source_published_at:row.source_published_at} : {}),
+      ...(['Reuters','Quartr','BeInCrypto'].includes(row.provider) ? {provider:row.provider,main_category:row.main_category,source_published_at:row.source_published_at} : {}),
       ...(['indicator_release_pair','indicator_schedule_pair'].includes(row.article_format) ? {article_format:row.article_format} : {}),
       ...(typeof row.indicator_intro === 'string' && row.indicator_intro.trim() ? {indicator_intro:row.indicator_intro} : {}),
       ...(row.article_format === 'us_popular_close' ? {source_articles: row.source_articles || [], related_members: row.related_members || []} : {}),
