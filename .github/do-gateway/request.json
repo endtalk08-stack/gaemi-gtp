@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/reuters_weekend_coverage_probe_20270102.py",
-  "request_id": "reuterscoverage20270102a",
-  "timeout": 180
+  "path": "ops/do-gateway/financialjuice_weekend_coverage_probe_20270102.py",
+  "request_id": "fjcoverage20270102a",
+  "timeout": 90
 }
