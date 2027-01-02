@@ -1,4 +1,4 @@
 {
   "operation": "restart",
-  "unit": "gaemigtp-alpaca-private.service"
+  "unit": "gaemigtp-us-reuters-weekend.service"
 }
