@@ -148,3 +148,23 @@ class SeoulFxClose(unittest.TestCase):
         self.assertEqual(statuses["usdkrw"],"no_current_close")
         analyze.assert_not_called()
         upload.assert_not_called()
+
+
+    def test_indexes_are_published_before_the_optional_fx_analysis(self):
+        snapshots = []
+        def upload(payload, key):
+            snapshots.append([item["asset"] for item in payload["items"]])
+        def read(asset):
+            return self.news if asset == "usdkrw" else [NEWS]
+        def analyze(asset, **kwargs):
+            if asset == "usdkrw":
+                self.assertEqual(snapshots, [["kospi", "kosdaq"]])
+                raise TimeoutError("simulated FX model failure")
+            return {"status":"ok", "asset":asset, "name":asset,"quote":ROW,
+                    "headlines":[NEWS], "keywords":["기관 매수로 상승"],
+                    "lines":["지수는 기관 매수로 상승했다."], "source_ids":[1]}
+        statuses = kr.run(now=NOW, quotes=lambda _:dict.fromkeys(kr.ASSETS, ROW),
+                          read=read, collect=Mock(), analyze=analyze, upload=upload,
+                          sleeper=lambda _:None, clock=lambda:NOW)
+        self.assertEqual(statuses, {"kospi":"ok","kosdaq":"ok","usdkrw":"error"})
+        self.assertEqual(snapshots, [["kospi", "kosdaq"]])

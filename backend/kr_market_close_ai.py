@@ -144,8 +144,22 @@ def run(*, now=None, quotes=market.fetch_quotes, collect=market.collect_asset,
     data = quotes(ASSETS)
     statuses, items = {}, []
     called = False
+    index_published = False
+
+    def publish_snapshot():
+        upload({"ok": True, "generated_at": clock().isoformat(), "items": list(items)}, MARKET_KEY)
+        print(f"[kr-market-close] published items={len(items)}", flush=True)
+
     assets = (*ASSETS, FX_ASSET) if include_fx else ASSETS
     for asset in assets:
+        if asset == FX_ASSET and publish:
+            # Preserve the old index publication point. The extra FX analysis
+            # may hit the service timeout or a model error; neither should
+            # delay/discard the already completed index articles.
+            valid_indexes = any(current_close(data.get(index), now) for index in ASSETS)
+            if valid_indexes and (items or "error" not in statuses.values()):
+                publish_snapshot()
+                index_published = True
         # The USD/KRW collector already ran at 16:00; no extra paid quote or
         # news query. Never borrow the US-close price or live 16:10 quote.
         eligible = None
@@ -199,8 +213,8 @@ def run(*, now=None, quotes=market.fetch_quotes, collect=market.collect_asset,
     # snapshot when today's valid session produced no publishable articles.
     valid_session = any(current_close(data.get(asset), now) for asset in assets)
     if publish and valid_session and (items or "error" not in statuses.values()):
-        upload({"ok": True, "generated_at": clock().isoformat(), "items": items}, MARKET_KEY)
-        print(f"[kr-market-close] published items={len(items)}", flush=True)
+        if not index_published or any(item.get("asset") == FX_ASSET for item in items):
+            publish_snapshot()
     return statuses
 
 
