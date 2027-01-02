@@ -298,7 +298,7 @@ class ReutersWeekendTest(unittest.TestCase):
         inp={"headline":headline,"body":"검증된 원문 내용.","tickers":[]}
         out={"id":1,"title":"미국·이스라엘 이란 공습 재개","lines":["원문에 근거한 기사 요약."],"publish":True}
         for ident,body,lines in [("complete",inp["body"],out["lines"]),("empty_source","",out["lines"]),("empty_output",inp["body"],[])]:
-            db.execute("INSERT INTO news(id,title,created,status,input,result,analyzed_at,source_url) VALUES(?,?,?,?,?,?,?,?)",(ident,headline,now,"needs_editorial_review",json.dumps({**inp,"body":body}),json.dumps({**out,"lines":lines}),now,"https://kr.tradingview.com/news/example/"))
+            db.execute("INSERT INTO news(id,title,created,status,input,result,analyzed_at,source_url) VALUES(?,?,?,?,?,?,?,?)",(ident,headline,now,"needs_editorial_review",json.dumps({**inp,"body":body}),json.dumps({**out,"lines":lines}),now,"https://kr.tradingview.com/news/example/"+ident))
         db.commit();r.recover_complete_market_articles(db,now,{},stats)
         self.assertEqual(stats["market_complete_recovered"],1)
         items=r.feed(db,now)["items"];self.assertEqual(len(items),1)
