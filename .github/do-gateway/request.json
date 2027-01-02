@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/foreign_crypto_titles_probe_20270102.py",
-  "request_id": "foreigncryptotitles20270102",
-  "timeout": 60
+  "path": "ops/do-gateway/crypto_korean_edition_probe_20270102.py",
+  "request_id": "foreigncryptoko20270102",
+  "timeout": 45
 }
