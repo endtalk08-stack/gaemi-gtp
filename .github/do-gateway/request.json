@@ -1,6 +1,5 @@
 {
-  "operation": "run",
-  "path": "ops/do-gateway/dowjones_market_source_probe_20270102.py",
-  "request_id": "djmarket20270102a",
-  "timeout": 100
+  "operation": "deploy",
+  "path": "backend/us_reuters_weekend.py",
+  "target": "backend/us_reuters_weekend.py"
 }
