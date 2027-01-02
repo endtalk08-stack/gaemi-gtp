@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/activate_beincrypto_source_20270102.py",
-  "request_id": "activatebein20270102",
-  "timeout": 75
+  "path": "ops/do-gateway/beincrypto_korean_rss_probe_20270102.py",
+  "request_id": "beinrss20270102",
+  "timeout": 45
 }
