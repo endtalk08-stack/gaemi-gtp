@@ -21,6 +21,7 @@ from backend import kr_popular_full10_test as common
 from backend.providers import broadcast_etf_ranks as ranks, broadcast_us_etf_ranks as us
 from backend.kis_broadcast_sector_etfs import _NY, _header_close_time, _header_trading_day
 from backend.us_news_shared import read_r2_json
+from backend.us_macro_news import _load_wire_taxonomy, _wire_taxonomy_instruction, _wire_classification
 from backend.providers import unified_industry_etf_ranks as unified
 from backend.services.news_feed import _fetch_queries
 from backend.services.news_detail import read_selected_article_details
@@ -185,6 +186,8 @@ def analyze(sector, papers, now):
         article = max(context["articles"],key=lambda a:len(a["body"]))
         if len(article["body"]) <= 180:return {"kind":"skip"}
         article["body"] = article["body"][:-50]
+    # Keep the original evidence budget and add only compact optional labels; no extra call.
+    prompt += _wire_taxonomy_instruction(_load_wire_taxonomy(), context["articles"])
     secret = os.getenv("GROQ_API_KEY","").strip()
     if not secret:raise RuntimeError("groq_key_missing")
     payload = {"model":MODEL,"temperature":0.2,"reasoning_effort":"low","max_completion_tokens":1200,"response_format":{"type":"json_object"},
@@ -215,7 +218,9 @@ def validated(answer, sector, papers, slot, now):
     if len({(urlsplit(p["url"]).hostname or "").lower().removeprefix("www.") for p in cited})<2 or not any(market_evidence(sector,p) for p in cited):return None
     sources=[{"title":byid[i]["title"],"url":byid[i]["url"]} for i in dict.fromkeys(ids)]
     day=now.astimezone(_NY).date().isoformat()
-    return {"status":"confirmed","market":"us","session_date":day,"slot":slot,"rank_as_of":sector["rank_as_of"],"rank_mode":sector["mode"],"sector_code":sector["code"],"sector_name":sector["name"],
+    classification=_wire_classification(answer,title,_load_wire_taxonomy())
+    related=[*classification.get("related_sectors",[]),*classification.get("related_themes",[])]
+    return {**classification,"article_related_labels":related,"status":"confirmed","market":"us","session_date":day,"slot":slot,"rank_as_of":sector["rank_as_of"],"rank_mode":sector["mode"],"sector_code":sector["code"],"sector_name":sector["name"],
         "rank":sector["rank"],"change_pct":sector["change_pct"],"title":title,"keyword":keyword,
         "lines":[x.strip() for x in lines],"sources":sources,"published_at":now.isoformat(),"ai_analyzed_at":now.isoformat()}
 
