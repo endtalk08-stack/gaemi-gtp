@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "as_of": "2027-01-02T14:37:00+09:00",
+  "cap_currency": "USD",
+  "source": "Existing exact-symbol metadata; reference cap only, never a quote",
+  "caps": {
+    "KO": 401109365341,
+    "LNG": 63666692690,
+    "VRT": 67820689126
+  }
+}

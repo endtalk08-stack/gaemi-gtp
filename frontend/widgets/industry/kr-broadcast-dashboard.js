@@ -34,6 +34,22 @@
   }
   function resolvedGroups(data){
     const rows=data?.fixed_groups;
+    if(data?.fixed_selection_view==='hts-cap30-presentation'&&Array.isArray(rows)){
+      const expected=[['반도체',2],['금융·디지털자산',7],['지주·복합기업',4],['정보기술',3],['산업재',3],['소비·유통',3],['에너지·전력',3],['헬스케어',2],['소재·2차전지',2],['커뮤니케이션',1]];
+      const seen=new Set(),out=[];
+      if(rows.length!==expected.length)return groups;
+      for(let i=0;i<expected.length;i++){
+        const [label,count]=expected[i],row=rows[i];
+        if(row?.label!==label||!Array.isArray(row.stocks)||row.stocks.length!==count)return groups;
+        const stocks=[];
+        for(const stock of row.stocks){const code=stock?.ticker,name=stock?.name,cap=stock?.market_cap;
+          if(typeof code!=='string'||!(/^[0-9][A-Z0-9]{5}$/).test(code)||seen.has(code)||typeof name!=='string'||!name.trim()||!finite(cap)||cap<=0)return groups;
+          seen.add(code);stocks.push([code,name,null,cap]);
+        }
+        out.push([label,'200','top',stocks]);
+      }
+      return seen.size===30?out:groups;
+    }
     const sectorNames=['정보기술','커뮤니케이션','경기소비재','금융','헬스케어','산업재','필수소비재','에너지','기초소재','유틸리티','부동산'];
     if(Array.isArray(rows)&&rows.length===11&&rows.every((r,i)=>r?.label===sectorNames[i])){
       const seen=new Set(),out=[];
@@ -115,18 +131,19 @@
   }
   const registeredLayouts=new WeakMap();
   const krShortNames={373220:'LG엔솔',207940:'삼성바이오',329180:'HD현대중공업',402340:'SK스퀘어', '012450':'한화에어로',105560:'KB금융','034020':'두산에너빌리티',267260:'HD현대일렉트릭','003670':'포스코퓨처엠','010120':'LS일렉트릭','018260':'삼성SDS','005490':'포스코홀딩스',316140:'우리금융',138040:'메리츠금융','035420':'네이버'};
-  function registeredCenter(center,selected,quotes){
+  function registeredCenter(center,selected,quotes,htsPresentation=false){
     const layout=window.GaemiGTPRegisteredSectorLayout;
-    if(!layout||selected.length!==11||!selected.every(g=>g[3].every(s=>finite(s[3])&&s[3]>0)))return false;
+    if(!layout||(!htsPresentation&&selected.length!==11)||(htsPresentation&&selected.length!==10)||!selected.every(g=>g[3].every(s=>finite(s[3])&&s[3]>0)))return false;
     const rows=layout.weightedGroups(selected.map(g=>({label:g[0],stocks:g[3].map(([id,label,split,cap])=>({id,label:krShortNames[id]||label,fullName:label,cap}))})),'kr',s=>s.cap);
-    if(rows.length!==11)return false;
+    if(rows.length!==selected.length)return false;
+    if(htsPresentation)center.dataset.htsCapMap='true';
     center.classList.add('krbd-cap-center');
     for(const row of rows){
-      const group=el('section','krbd-group'),head=el('header','krbd-group-head',shortSector(row.label)),grid=el('div','krbd-stock-grid');
+      const group=el('section','krbd-group'),head=el('header','krbd-group-head',htsPresentation?row.label:shortSector(row.label)),grid=el('div','krbd-stock-grid');
       head.title=row.label;group.title=row.label;group.dataset.sectorName=row.label;
       row.element=group;row.grid=grid;row.head=head;
       for(const stock of row.stocks){
-        const t=tile(stock.label,quotes[stock.id]?.change_pct,null,stock.id);t.title=stock.fullName+' · '+stock.id+' · '+fmt(quotes[stock.id]?.change_pct);stock.element=t;
+        const t=tile(stock.label,quotes?.[stock.id]?.change_pct,null,stock.id);t.title=stock.fullName+' · '+stock.id+' · '+fmt(quotes[stock.id]?.change_pct);stock.element=t;
         grid.append(t);
       }
       group.append(head,grid);center.append(group);
@@ -148,8 +165,17 @@
       group.head.style.fontSize=Math.max(1,Math.floor(Math.min(15,(head-2)/1.12,(box.width-5)/Math.max(1,measure(group.head.textContent)))))+'px';
       for(const cell of layout.treemapRects(group.stocks,Math.max(0,box.width-1),Math.max(0,box.height-head-1))){
         const stock=cell.item,t=stock.element,rate=t.querySelector('.krbd-rate'),name=t.querySelector('.krbd-name');place(t,cell);
-        const fit=layout.fitQuote(stock.label,rate.textContent,cell.width,cell.height,measure,true);
-        name.textContent=fit.text;name.style.fontSize=fit.nameSize+'px';rate.style.fontSize=fit.rateSize+'px';
+        if(center.dataset.htsCapMap==='true'){
+          // Same independent single-line sizing as the HTS sample; long names do not shrink the percentage.
+          const space=Math.max(1,cell.width-6),available=Math.max(1,cell.height-7);
+          const pct=Math.min(38,space/Math.max(1,measure(rate.textContent))*.96);
+          const nm=Math.min(38,pct,space/Math.max(1,measure(stock.label))*.96);
+          const scale=Math.min(1,available/(1.14*(nm+pct)));
+          name.textContent=stock.label;name.style.whiteSpace='nowrap';name.style.fontSize=Math.max(1,Math.floor(nm*scale*10)/10)+'px';rate.style.fontSize=Math.max(1,Math.floor(pct*scale*10)/10)+'px';
+        }else{
+          const fit=layout.fitQuote(stock.label,rate.textContent,cell.width,cell.height,measure,true);
+          name.textContent=fit.text;name.style.fontSize=fit.nameSize+'px';rate.style.fontSize=fit.rateSize+'px';
+        }
       }
     }
     return true;
@@ -328,7 +354,7 @@
     const center=el('div','krbd-center'),top=el('div','krbd-markets'),selected=resolvedGroups(data);
     if(stocksOnly){
       stopSideRoll();
-      const responsive=registeredCenter(center,selected,data.fixed_quotes);
+      const responsive=registeredCenter(center,selected,data.fixed_quotes,data.fixed_selection_view==='hts-cap30-presentation');
       if(responsive){root.classList.add('krbd-cap-treemap');root.dataset.capSignature=selected.flatMap(g=>g[3].map(s=>s[0]+':'+s[3])).sort().join('|');}
       else{delete root.dataset.capSignature;center.append(groupRow(selected.slice(0,5),data.fixed_quotes,true),groupRow(selected.slice(5),data.fixed_quotes,true));}
       root.replaceChildren(center);fit(root);

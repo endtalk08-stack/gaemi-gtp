@@ -106,8 +106,8 @@ CENTER_GROUP_COUNTS = (
 def center_representatives(path=None):
     """Reject incomplete, duplicate or unsorted selections; no remote reads."""
     if path is None:
-        from backend.providers.sector_map_registry import korean_selection
-        selected=korean_selection()
+        from backend.providers.sector_map_registry import korean_selection, korean_hts_presentation
+        selected=korean_hts_presentation() or korean_selection()
         if selected:return selected
     try:
         p = path or CENTER_REP_PATH
@@ -429,8 +429,14 @@ def center_stocks_snapshot():
         try:
             quotes=unified_fixed_quotes(symbols=symbols) if selection else unified_fixed_quotes()
         except Exception:
-            if not previous:raise
-            _center_cache={**previous,"dashboard_stale":True,"fixed_quotes_mode":phase[0]}
+            if selection and selection.get('view')=='hts-cap30-presentation':
+                # Keep the verified HTS sample membership even if a holiday quote batch fails.
+                # Never copy a percentage from a different ticker or refill from another roster.
+                quotes={code:q for code,q in previous.get('fixed_quotes',{}).items() if code in symbols}
+                _center_cache={**previous,'fixed_quotes':quotes,'fixed_groups':selection['groups'],'fixed_selection_as_of':selection['as_of'],'fixed_selection_view':selection['view'],'dashboard_stale':True,'fixed_quotes_mode':phase[0]}
+            else:
+                if not previous:raise
+                _center_cache={**previous,"dashboard_stale":True,"fixed_quotes_mode":phase[0]}
             _center_at=time.monotonic();_center_key=key
             return _center_cache
         _center_cache={"fixed_quotes":quotes,
@@ -439,6 +445,7 @@ def center_stocks_snapshot():
                        **({"benchmarks":previous["benchmarks"]} if "benchmarks" in previous else {})}
         if selection:
             _center_cache.update(fixed_groups=selection['groups'],fixed_selection_as_of=selection['as_of'])
+            if selection.get('view'):_center_cache['fixed_selection_view']=selection['view']
         _center_at=time.monotonic();_center_key=key
         return _center_cache
 
