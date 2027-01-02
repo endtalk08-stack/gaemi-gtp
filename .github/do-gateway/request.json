@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/crypto_korean_edition_probe_20270102.py",
-  "request_id": "foreigncryptoko20270102",
-  "timeout": 45
+  "path": "ops/do-gateway/beincrypto_market_body_probe_20270102.py",
+  "request_id": "beinmarketbody20270102",
+  "timeout": 60
 }
