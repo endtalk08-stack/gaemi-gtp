@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/beincrypto_korean_rss_probe_20270102.py",
-  "request_id": "beinrss20270102",
-  "timeout": 45
+  "path": "ops/do-gateway/beincrypto_rss_breaking_metadata_20270102.py",
+  "request_id": "beinrssbreakinglabels20270102",
+  "timeout": 35
 }
