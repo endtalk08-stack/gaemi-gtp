@@ -2339,6 +2339,7 @@ test('broadcast industry map returns from left to the visible center blank area,
     w.GaemiGTPIndustryWidget.mount();
     const grip=target.querySelector('[data-widget-drag-handle="industry"]');
     assert.ok(grip);
+    assert.equal(grip.querySelector('.industry-sector-drag-title')?.textContent,'');
     const previous=card.parentElement;
     d.body.classList.add('left-home-open','right-panel-open');
     if(maximized)d.body.classList.add('left-home-maximized');

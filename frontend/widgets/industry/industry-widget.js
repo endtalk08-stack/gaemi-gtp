@@ -189,7 +189,7 @@
   function createIndustrySectorControl(){
     const header = node('div','industry-sector-control'); header.dataset.sectorControl='true';
     header.dataset.widgetDragHandle='industry';
-    const title=node('span','industry-sector-drag-title','섹터맵');title.title='끌어서 위젯 이동';
+    const title=node('span','industry-sector-drag-title');title.setAttribute('aria-hidden','true');
     const menuHost=node('div','industry-sector-menu-host');
     const toggle=node('button','gnw-settings-toggle industry-sector-toggle','⋯');
     toggle.type='button'; toggle.setAttribute('aria-label','섹터 위젯 보기 선택'); toggle.setAttribute('aria-expanded','false');
