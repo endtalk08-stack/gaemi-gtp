@@ -1727,7 +1727,7 @@ test('market own news keeps the existing list and adds a blank line only in deta
   assert.match(read('frontend/widgets/news/news-widget.css'),/\.gnw-detail-title\.gnw-market-paragraphs\s*\{\s*white-space:pre-wrap;/);
 });
 
-test('Reuters widget detail separates each Korean sentence without changing shared news or other articles', async t => {
+test('All generated article displays separate Korean sentences without changing stored text', async t => {
   let readShared;
   const {root,w}=await widget(t,snapshot,undefined,reader=>{readShared=reader;});
   const lines=[
@@ -1743,7 +1743,8 @@ test('Reuters widget detail separates each Korean sentence without changing shar
   const rows=[
     {id:'reuters-market-long',provider:'Reuters',main_category:'시장',category:'원자재'},
     {id:'reuters-stock-long',provider:'Reuters',main_category:'종목',category:'움직임'},
-    {id:'alpaca-stock-long',main_category:'종목',category:'움직임'}
+    {id:'alpaca-stock-long',main_category:'종목',category:'움직임'},
+    {id:'bein-market-long',provider:'BeInCrypto',main_category:'시장',category:'국제'}
   ].map(row=>loader.shape({source:'개미지티피',article_format:'ai_body',published_at:stamp,title:body,body,...row}));
   loader.newsItems=()=>[...prior(),...rows];
   root.querySelector('[data-gnw-cat="전체"]').click();
@@ -1752,9 +1753,9 @@ test('Reuters widget detail separates each Korean sentence without changing shar
     assert.ok(list,row.id);
     assert.equal(list.querySelector('.gnw-title').textContent,body);
     list.click();
-    assert.equal(root.querySelector('.gnw-detail-title').textContent,row.provider==='Reuters'?lines.join('\n\n'):body);
+    assert.equal(root.querySelector('.gnw-detail-title').textContent,lines.join('\n\n'));
     assert.equal(row.body,body);
-    assert.equal(readShared().find(item=>item.id===row.id).display_body,body);
+    assert.equal(readShared().find(item=>item.id===row.id).display_body,lines.join('\n\n'));
     root.querySelector('[data-gnw-back]').click();
   }
   assert.match(read('frontend/widgets/news/news-widget.css'),/\.gnw-ai-detail-body\s*\{\s*white-space:pre-line/);

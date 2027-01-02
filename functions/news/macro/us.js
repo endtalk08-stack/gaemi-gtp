@@ -348,11 +348,6 @@ async function readItems(env, key) {
   return { items: data.items, generated_at: text(data.generated_at, 40) || null };
 }
 
-// Preserve article wording and restore Korean sentence paragraph breaks in every AI body.
-export function articleParagraphs(value) {
-  return String(value || '').trim().replace(/([가-힣][”’"'」』)]*[.!?。！？][”’"'」』)]*)[ \t\r\n]+(?=\S)/gu, '$1\n\n');
-}
-
 async function enabledAlpacaItems(env) {
   // An explicit false provides an emergency display switch. The exporter opts in via its feed flag.
   if (env.ALPACA_PUBLIC_NEWS_ENABLED === 'false') return [];
@@ -472,7 +467,7 @@ export async function macroFeed({ env }, original = false, withKrPopular = false
     const item = cleanItem(raw, names, true);
     // Only the new feed may use the existing widget's company-movement category.
     if (!item) return null;
-    const body = articleParagraphs(text(raw.body || raw.summary, 6000));
+    const body = text(raw.body || raw.summary, 6000);
     const company_profiles = Object.fromEntries(item.tickers.flatMap(symbol => {
       const intro = text(raw.company_profiles?.[symbol], 160);
       return intro ? [[symbol, intro]] : [];

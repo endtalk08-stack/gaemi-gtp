@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { cleanItems as cleanHeadlines, onRequestGet as getHeadlines } from '../functions/news/headlines.js';
-import { onRequestGet as getMacroNews, withRelatedIndustryMarket, articleParagraphs } from '../functions/news/macro/us.js';
+import { onRequestGet as getMacroNews, withRelatedIndustryMarket } from '../functions/news/macro/us.js';
 import { readUsSectorWhyUp } from '../functions/_lib/us-sector-why-up.js';
 
 const now = Date.now();
@@ -738,5 +738,3 @@ test('BeInCrypto whole-provider news preserves classified market and original li
  const env={DATA_R2:{get:async key=>key.endsWith('/BICOWN.json')?{json:async()=>({ok:true,provider:'BeInCrypto',publication_enabled:true,items:[record,{...record,id:'8'.repeat(16),source_published_at:new Date(Date.now()-25*3600000).toISOString()}]})}:key.endsWith('/MACROFEED.json')?{json:async()=>({ok:true,items:[]})}:null}};
  const body=await (await getMacroNews({env})).json();const a=body.items.filter(x=>x.provider==='BeInCrypto');assert.equal(a.length,1);assert.equal(a[0].main_category,'시장');assert.equal(a[0].url,record.url);assert.deepEqual(a[0].markets,['비트코인']);assert.deepEqual(a[0].issues,[]);
 });
-
-test('AI article paragraphs are separated without changing words, numbers or existing spacing',()=>{const a='첫 문장이다. 다음 문장이다. 1.25%로 올랐다.';assert.equal(articleParagraphs(a),'첫 문장이다.\n\n다음 문장이다.\n\n1.25%로 올랐다.');assert.equal(articleParagraphs('이미 구분했다.\n\n다음 문장이다.'),'이미 구분했다.\n\n다음 문장이다.');});
