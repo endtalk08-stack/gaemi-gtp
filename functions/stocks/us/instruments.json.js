@@ -1,3 +1,4 @@
+import { stockSectorLabels } from '../../_lib/canonical-sector-labels.js';
 import { readStockClassifications } from '../../_lib/news-stock-classification.js';
 // Serve the existing R2 instrument/industry snapshot to the Pages sidebar.
 // No collection, Neon query, or R2 writes.
@@ -23,13 +24,13 @@ export async function onRequestGet({ env }) {
     const items = snapshot.items
       .filter(item => typeof item?.symbol === 'string' &&
         typeof item?.industry === 'string' && item.industry.trim())
-      .map(item => ({ symbol: item.symbol, industry: registry?.lookup(item.symbol)?.industry || (registry ? "" : item.industry.trim()) })).filter(item=>item.industry);
+      .map(item => ({ symbol: item.symbol, industry: registry?.lookup(item.symbol)?.industry || (registry ? "" : item.industry.trim()),...(registry?.sectorLabels(item.symbol)||stockSectorLabels(item.symbol)) })).filter(item=>item.industry);
 
     // Walmart's issuer lists WMT under All Other General Merchandise Stores.
     // https://stock.walmart.com/company-information
     if (!items.some(item => item.symbol === 'WMT')) {
       const row=registry?.lookup('WMT');
-      if(row||!registry)items.push({ symbol: 'WMT', industry: row?.industry||'종합 소매' });
+      if(row||!registry)items.push({ symbol: 'WMT', industry: row?.industry||'종합 소매',...(registry?.sectorLabels('WMT')||stockSectorLabels('WMT')) });
     }
     return Response.json({ ok: true, items }, {
       headers: { 'Cache-Control': 'public, max-age=300, s-maxage=300' }
