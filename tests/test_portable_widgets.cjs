@@ -4131,10 +4131,12 @@ test('broadcast grouped market quotes preserve exactly one adapter and the saved
   const dock=w.GaemiGTPWidgetDock;dock.initialize();
   const card=id=>d.querySelector('[data-central-widget-id="'+id+'"]');
   const cells=id=>Array.from(card(id).querySelectorAll('[data-market-group-cell]')).map(n=>n.dataset.marketGroupCell);
-  assert.deepEqual(cells('us-10y'),['us-10y','us-2y']);
+  assert.deepEqual(cells('us-10y'),['us-2y','us-10y']);
   assert.deepEqual(cells('qqq'),['qqq','spy','dia']);
+  assert.deepEqual(Array.from(card('qqq').querySelectorAll('.gtp-market-group-title span'),n=>n.textContent),['QQQ','SPY','DIA']);
   assert.deepEqual(cells('usdkrw'),['dollar-index','usdkrw']);
   assert.deepEqual(cells('kospi-index'),['kospi-index','kosdaq-index','night-futures']);
+  assert.equal(d.querySelector('[data-market-group-cell="night-futures"] .gtp-market-group-title span').textContent,'야간');
   for(const id of ['us-2y','spy','dia','dollar-index','kosdaq-index','night-futures']){
     assert.equal(d.querySelectorAll('[data-central-widget-id="'+id+'"]').length,1);
     assert.equal(card(id).parentElement.hidden,true);assert.equal(dock.isActive(id),true);

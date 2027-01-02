@@ -34,14 +34,14 @@
   // sole adapters, so grouping never creates a second subscription or changes
   // saved positions in the news or recording workspaces.
   const MARKET_GROUPS = Object.freeze({
-    'us-10y': ['us-10y','us-2y'],
+    'us-10y': ['us-2y','us-10y'],
     qqq: ['qqq','spy','dia'],
     usdkrw: ['dollar-index','usdkrw'],
     'kospi-index': ['kospi-index','kosdaq-index','night-futures']
   });
   const MARKET_GROUP_NAMES = Object.freeze({
-    'us-10y':'미국 10년물','us-2y':'미국 2년물',qqq:'QQQ',spy:'SPY S&P500',dia:'DIA 다우',
-    'dollar-index':'달러인덱스',usdkrw:'달러/원','kospi-index':'코스피','kosdaq-index':'코스닥','night-futures':'코스피야간'
+    'us-10y':'미국 10년물','us-2y':'미국 2년물',qqq:'QQQ',spy:'SPY',dia:'DIA',
+    'dollar-index':'달러인덱스',usdkrw:'달러/원','kospi-index':'코스피','kosdaq-index':'코스닥','night-futures':'야간'
   });
   function marketGroupingEnabled() {
     return window.GaemiGTPPageMode === 'broadcast' && !onEditorialPage();
@@ -1253,7 +1253,7 @@
       }
       // The formerly retired KOSPI200 night quote is an internal member, not
       // a separate selectable chart. Actual prices come only from the relay.
-      if(id==='night-futures') return `<article class="central-widget-card central-widget-card--kospi central-widget-card--qqq-muted" data-central-widget-id="night-futures" data-night-futures-widget><div class="central-widget-card__kospi-title"><span>코스피야간</span></div><div class="central-widget-card__kospi-body"><div class="central-widget-card__kospi-copy"><div class="central-widget-card__kospi-row central-widget-card__kospi-market"><strong data-night-futures-price>—</strong><span class="central-widget-card__kospi-change" data-night-futures-change>—</span></div></div></div></article>`;
+      if(id==='night-futures') return `<article class="central-widget-card central-widget-card--kospi central-widget-card--qqq-muted" data-central-widget-id="night-futures" data-night-futures-widget><div class="central-widget-card__kospi-title"><span>야간</span></div><div class="central-widget-card__kospi-body"><div class="central-widget-card__kospi-copy"><div class="central-widget-card__kospi-row central-widget-card__kospi-market"><strong data-night-futures-price>—</strong><span class="central-widget-card__kospi-change" data-night-futures-change>—</span></div></div></div></article>`;
       if (['dollar-index', 'wti', 'us-2y', 'us-10y', 'sox', 'btc-usd', 'btc-krw','kospi-index','kosdaq-index'].includes(id)) {
         const meta = catalog()[id];
         const marketNames = { 'dollar-index': 'DXY 달러인덱스', wti: 'WTI 유가', sox: '반도체 USDT', 'btc-usd': '비트코인 USD', 'btc-krw': 'BTC/KRW', 'kospi-index':'코스피', 'kosdaq-index':'코스닥', 'us-2y': '미국 2년물', 'us-10y': '미국 10년물' };
