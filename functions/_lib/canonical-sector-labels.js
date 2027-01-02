@@ -95,6 +95,13 @@ for(const [market,code,raw,members] of ETF_SECTOR_GROUPS){
 // https://www.idaho-copper.com/investor-presentation/
 const BUSINESS=Object.freeze({IONQ:{label:'양자컴퓨터',source:'verified_business',evidence:'https://www.ionq.com/company'},COPR:{label:'구리',source:'verified_business',evidence:'https://www.idaho-copper.com/investor-presentation/'}});
 const explicitFundAliases=Object.freeze({SOXL:'반도체',SOXS:'반도체'});
+// Existing 11 registered broad business sectors, backed by the representative ETF
+// codes already used in frontend/shell/left-market-sidebar/market-sidebar.js.
+// A representative ETF is evidence of the category, NOT holding membership.
+const BROAD_REPRESENTATIVES=Object.freeze({
+ '정보기술':'XLK','헬스케어':'XLV','금융':'XLF','경기소비재':'XLY','커뮤니케이션':'XLC',
+ '산업재':'XLI','필수소비재':'XLP','에너지':'XLE','유틸리티':'XLU','부동산':'XLRE','기초소재':'XLB'
+});
 const result=rows=>({sector_labels:[...new Set(rows.map(row=>row.label))],sector_label_provenance:rows.map(row=>({...row}))});
 export function stockSectorLabels(value,registration=null){
  const symbol=symbolOf(value),market=/^[0-9][A-Z0-9]{5}$/.test(symbol)?'KR':'US';
@@ -111,6 +118,9 @@ export function stockSectorLabels(value,registration=null){
  // retaining all verified fund memberships and provenance (e.g. TSLA 자동차 first).
  const matching=registration&&names.has(label);
  const businessRows=matching?[{label,source:'registered_business',industry:registration.industry}]:[];
+ const broad=registration?.sector;
+ if(!businessRows.length&&!rows.length&&Object.hasOwn(BROAD_REPRESENTATIVES,broad))
+  return result([{label:broad,source:'registered_broad_sector',representative_etf_code:BROAD_REPRESENTATIVES[broad]}]);
  return result(label==='금속·광산'&&rows.length?[...rows,...businessRows]:[...businessRows,...rows]);
 }
 // Article-related labels are based exclusively on the article's own analysis.
