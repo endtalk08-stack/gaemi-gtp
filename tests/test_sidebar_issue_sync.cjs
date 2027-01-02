@@ -474,7 +474,7 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
     ['커뮤니케이션', ['SPCX','META','GOOG','APP'], ['APP']],
     ['금융', ['JPM','V','BRKB','MA'], ['V','MA']],
     ['필수소비재', ['WMT','COST','KO','PEP'], ['WMT']],
-    ['산업재', ['BE','UBER','CAT','VRT'], ['VRT']],
+    ['산업재', ['BE','UBER','VRT'], ['VRT']],
     ['경기소비재', ['TSLA','AMZN','HD','BKNG'], ['AMZN','HD','BKNG']]
   ];
   for (const [name, symbols, pending] of approvedRows) {
@@ -499,9 +499,9 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
     'a GOOG/Class C AI news item must be rendered against the unified Alphabet keyword identity');
   assert.equal(alphabetCell.children[1]?.textContent, '제미나이 광고 확대');
   const allTiles = app.industryMap.children.flatMap(row => row.children[1].children);
-  assert.equal(allTiles.length, 52);
-  assert.equal(new Set(allTiles.map(tile => tile.dataset.industrySymbol)).size, 52);
-  assert.ok(app.industryMap.children.every(row => row.children[1].children.length % 4 === 0));
+  assert.equal(allTiles.length, 50);
+  assert.equal(new Set(allTiles.map(tile => tile.dataset.industrySymbol)).size, 50);
+  assert.ok(app.industryMap.children.every(row => ['산업재','비트코인'].includes(row.children[0]?.children[0]?.textContent) ? row.children[1].children.length === 3 : row.children[1].children.length % 4 === 0));
   const themeRows = app.industryMap.children.filter((row) =>
     ['반도체', '비트코인'].includes(row.children[0]?.children[0]?.textContent));
   assert.deepEqual(themeRows.map((row) => row.children[0].children[0].textContent), ['반도체', '비트코인']);
@@ -522,9 +522,8 @@ test('industry tab uses the dedicated Kiwoom industry market-cap endpoint, never
   assert.ok(!themeRows[0].className.includes('industry-map-row-has-news'));
   assert.ok(!themeRows[0].querySelector('.industry-map-stock-issue'));
   assert.equal(app.industryMap.children.some(row => row.children[0]?.children[0]?.textContent === '바이오'), false);
-  assert.deepEqual(themeRows[1].children[1].children.map(tile => tile.dataset.industrySymbol), ['MSTR','COIN','HOOD','IREN']);
+  assert.deepEqual(themeRows[1].children[1].children.map(tile => tile.dataset.industrySymbol), ['MSTR','COIN','IREN']);
   assert.equal(themeRows[1].children[1].children[2].children[1].textContent, '—');
-  assert.equal(themeRows[1].children[1].children[3].children[1].textContent, '—');
 });
 
 test('featured industries expand only from complete Kiwoom stock lists and reuse live quotes', async () => {
@@ -645,7 +644,7 @@ test('domestic selection prevents hidden US industry reads even when the old map
   assert.ok(app.calls.slice(before).some(call=>call.url.startsWith('/market/us-industries')));
 });
 
-test('wide industry map with Kiwoom market caps draws the treemap: 10 sector blocks, 52 sized tiles', async () => {
+test('wide industry map with Kiwoom market caps draws the treemap: 10 sector blocks, 50 sized tiles', async () => {
   const app = setup({ industries: treemapIndustries() });
   app.industryMap.clientWidth = 1156;
   await flush();
@@ -655,7 +654,7 @@ test('wide industry map with Kiwoom market caps draws the treemap: 10 sector blo
   assert.equal(app.industryMap.style.height, '662px', 'height follows the 1156x662 broadcast slot');
   const blocks = treemapBlocks(app);
   assert.equal(blocks.length, 10);
-  assert.equal(treemapTiles(app).length, 52);
+  assert.equal(treemapTiles(app).length, 50);
   // Largest sector first, at the top-left corner; every block carries its header strip.
   assert.equal(blocks[0].dataset.industrySectorKey, 'information_technology');
   assert.equal(blocks[0].style.left, '0px');
@@ -717,7 +716,7 @@ test('optional US board aligns the market band and two map halves to equal third
   const blocks=treemapBlocks(app),it=blocks.find(x=>x.dataset.industrySectorKey==='information_technology'),semi=blocks.find(x=>x.dataset.industrySectorKey==='theme_semiconductors');
   assert.equal(it.style.top,'0px');assert.equal(semi.style.top,'349px');
   assert.equal(parseInt(it.style.height)+3,349);assert.equal(parseInt(semi.style.height),349);
-  assert.equal(blocks.length,10);assert.equal(treemapTiles(app).length,48);
+  assert.equal(blocks.length,10);assert.equal(treemapTiles(app).length,46);
   host.classList.add('industry-sector-us-board-separate');
   app.window.GaemiGTPMarketSidebar.setBroadcastIndustryHeight(2000);
   assert.equal(host.style['--us-board-row-height'],'524px');
@@ -726,7 +725,7 @@ test('optional US board aligns the market band and two map halves to equal third
   assert.equal(app.industryMap.style.height,'800px');
 });
 
-test('narrow US broadcast keeps the fixed treemap and all 48 stock tiles without a more button', async () => {
+test('narrow US broadcast keeps the fixed treemap and all 46 stock tiles without a more button', async () => {
   for(const [width,viewport] of [[369,500],[620,1000],[500,1600]]){
     const app=setup({industries:treemapIndustries()});
     app.window.GaemiGTPPageMode='broadcast';app.window.innerWidth=viewport;app.window.innerHeight=907;
@@ -736,7 +735,7 @@ test('narrow US broadcast keeps the fixed treemap and all 48 stock tiles without
     await flush();app.industryTab.click();await flush();
     assert.equal(app.industryMap.classList.contains('industry-map-treemap'),true);
     assert.equal(treemapBlocks(app).length,10);
-    assert.equal(treemapTiles(app).length,48);
+    assert.equal(treemapTiles(app).length,46);
     assert.equal(app.industryMap.querySelector('.industry-map-mobile-semiconductor-toggle'),null);
     const blocks=treemapBlocks(app),it=blocks.find(x=>x.dataset.industrySectorKey==='information_technology'),semi=blocks.find(x=>x.dataset.industrySectorKey==='theme_semiconductors');
     assert.equal(it.style.top,'0px');
@@ -763,7 +762,7 @@ test('central broadcast fits all treemap sectors and reserves the caption lane o
   function check() {
     const height = parseInt(app.industryMap.style.height, 10);
     assert.equal(treemapBlocks(app).length, 10);
-    assert.equal(treemapTiles(app).length, 52);
+    assert.equal(treemapTiles(app).length, 50);
     assert.equal(Math.max(...treemapBlocks(app).map(x => parseInt(x.style.top,10)+parseInt(x.style.height,10))), height);
     assert.ok(height + 74 + 211 <= app.window.innerHeight);
     return height;
@@ -824,7 +823,7 @@ test('a solo desktop broadcast map retains controls in both a window and F11', a
   assert.equal(pane.classList.contains('gaemi-industry-fullscreen'), false);
   assert.equal(pane.classList.contains('gaemi-industry-windowed-fill'), true);
   assert.equal(app.industryMap.style.height, '1006px');
-  assert.equal(treemapTiles(app).length, 52);
+  assert.equal(treemapTiles(app).length, 50);
   assert.equal(Math.max(...treemapBlocks(app).map(x => parseInt(x.style.left) + parseInt(x.style.width))), 1896);
   assert.equal(Math.max(...treemapBlocks(app).map(x => parseInt(x.style.top) + parseInt(x.style.height))), 1006);
 
@@ -888,7 +887,7 @@ test('ordinary US broadcast mode stays a complete treemap on narrow screens',asy
     await flush();app.industryTab.click();await flush();
     assert.equal(app.industryMap.classList.contains('industry-map-compact-treemap'),true);
     assert.equal(treemapBlocks(app).length,10);
-    assert.equal(treemapTiles(app).length,52);
+    assert.equal(treemapTiles(app).length,50);
     assert.equal(app.industryMap.querySelector('.industry-map-mobile-semiconductor-toggle'),null);
     const communication=treemapBlocks(app).find(x=>x.dataset.industrySectorKey==='communication_services');
     assert.equal(communication.children[0].children[0].textContent,'통신·미디어');
@@ -1484,7 +1483,7 @@ test('broadcast market cards over the heatmap fill remaining height but leave th
 });
 
 
-test('restored broad broadcast map retains all 52 original stocks and stable geometry', async () => {
+test('restored broad broadcast map retains all 50 permitted stocks and stable geometry', async () => {
   const setupWide = async mode => {
     const app = setup({ industries: treemapIndustries() });
     const pane = { getBoundingClientRect: () => ({ top: 0, bottom: app.window.innerHeight }) };
@@ -1500,8 +1499,8 @@ test('restored broad broadcast map retains all 52 original stocks and stable geo
   const app = await setupWide('broadcast'), original = await setupWide('news');
   const blocks = treemapBlocks(app);
   assert.equal(blocks.length,10);
-  assert.equal(treemapTiles(app).length,52);
-  assert.equal(new Set(treemapTiles(app).map(x=>x.dataset.industrySymbol)).size,52);
+  assert.equal(treemapTiles(app).length,50);
+  assert.equal(new Set(treemapTiles(app).map(x=>x.dataset.industrySymbol)).size,50);
   const membership = app => treemapBlocks(app).map(row=>[row.dataset.industrySectorKey,row.children[1].children.map(tile=>tile.dataset.industrySymbol).sort()]);
   assert.deepEqual(membership(app),membership(original));
   const expected = {
@@ -1580,10 +1579,10 @@ test('US broadcast center sector headings reserve domestic proportions and show 
   app.industryMap.closest=selector=>['#centralWidgetDockBody','#mainContent'].includes(selector)?pane:null;
   app.industryMap.getBoundingClientRect=()=>({top:381});
   await flush();app.industryTab.click();await flush();
-  const rows=treemapBlocks(app);assert.equal(rows.length,10);assert.equal(treemapTiles(app).length,48);
+  const rows=treemapBlocks(app);assert.equal(rows.length,10);assert.equal(treemapTiles(app).length,46);
   const symbols = new Set(treemapTiles(app).map(tile => tile.dataset.industrySymbol));
   for (const symbol of ['CRWD','APP','LNG','IREN']) assert.ok(!symbols.has(symbol), symbol);
-  for (const symbol of ['AAPL','META','GEV','HOOD','COIN','MSTR']) assert.ok(symbols.has(symbol), symbol);
+  for (const symbol of ['AAPL','META','GEV','COIN','MSTR']) assert.ok(symbols.has(symbol), symbol);
   const semi=rows.find(r=>r.dataset.industrySectorKey==='theme_semiconductors');
   assert.ok(parseInt(semi.style['--industry-treemap-head'])>=38);
   assert.ok(parseInt(semi.children[0].style['--us-board-sector-head-font'])>=19);
@@ -1626,14 +1625,14 @@ test('refresh restores verified map immediately and single-flights new snapshot'
   app.industryMap.clientWidth=1156;
   await flush();
   app.industryTab.click();
-  assert.equal(treemapTiles(app).length,52,'cached verified quotes paint before network resolves');
+  assert.equal(treemapTiles(app).length,50,'cached verified quotes paint before network resolves');
   const first=treemapTiles(app)[0];
   app.industryTab.click();app.industryTab.click();
   await flush();
   assert.equal(app.calls.filter(c=>c.url==='/market/us-industries?include_stocks=1&view=heatmap').length,1);
   assert.equal(treemapTiles(app)[0],first,'unchanged widget checks do not replace tiles');
   app.resolveMap();await flush();
-  assert.equal(treemapTiles(app).length,52);
+  assert.equal(treemapTiles(app).length,50);
   assert.ok(app.storage.get('gaemiGTP_us_heatmap_last_verified_v1'));
   const frame=[{symbol:'ORCL.O',price:100,change_pct:5,received_at_ms:1000000,stale:false}];
   app.industryQuotes(frame);const tile=treemapTiles(app)[0];
@@ -1653,12 +1652,12 @@ test('narrow vertical broadcast resizes regular US and domestic maps with the av
   app.industryMap.closest=sel=>sel==='#centralWidgetDockBody'?dock:sel==='#mainContent'?pane:sel==='[data-central-widget-id="industry"]'?mapCard:null;
   await flush();app.industryTab.click();await flush();
   assert.equal(app.industryMap.style.height,'790px','normal US fills available portrait height');
-  assert.equal(treemapTiles(app).length,52);
+  assert.equal(treemapTiles(app).length,50);
   app.window.innerHeight=700;app.window.dispatchEvent({type:'resize'});
   assert.equal(app.industryMap.style.height,'590px');
   app.window.innerHeight=1000;app.window.dispatchEvent({type:'resize'});
   assert.equal(app.industryMap.style.height,'890px');
-  assert.equal(treemapTiles(app).length,52);
+  assert.equal(treemapTiles(app).length,50);
   host.classList.add('industry-sector-domestic');app.window.dispatchEvent({type:'gaemi:widget-change'});
   assert.equal(host.style['--industry-kr-board-height'],'890px','domestic board fills the same remaining height');
   app.window.innerHeight=740;app.window.dispatchEvent({type:'resize'});
