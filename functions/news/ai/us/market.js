@@ -1,3 +1,4 @@
+import { attachStockClassifications } from '../../../_lib/news-stock-classification.js';
 import { applyMarketEditorial, readPublicDesk } from '../../../_lib/editorial-store.js';
 // Cloudflare Pages: serve the market AI move analysis (나스닥, 금, 유가 ...) written to R2 by
 // the DigitalOcean job (backend/us_market_ai.py --publish). Read-only.
@@ -53,6 +54,7 @@ function cleanItem(raw) {
   const headline = market && !completed ? marketLabel(raw.asset, lines) : savedHeadline;
   if (!keywords.length && (!headline || !/[가-힣]/.test(headline))) return null;
   return {
+    ...(Array.isArray(raw.article_related_labels)?{article_related_labels:raw.article_related_labels.filter(x=>typeof x==='string'&&x.length<=80).slice(0,40)}:{}),
     ...(headline ? { headline } : {}),
     asset: raw.asset, name: text(raw.name, 40) || raw.asset, status: 'ok',
     change_pct: number(raw.change_pct), change: number(raw.change),
@@ -97,9 +99,11 @@ export async function marketFeed({ env, request }, original = false, withKorea =
   try {
     const data = object ? await object.json() : null;
     const rows = (object ? snapshotRows(data, false) : []).concat(await kr);
+    const projected=original?rows:applyMarketEditorial(rows,await readPublicDesk(env));
+    const items=!original&&projected.some(row=>Array.isArray(row.article_related_labels))?await attachStockClassifications(env,projected):projected;
     return Response.json({
       ok: true, generated_at: text(data?.generated_at, 40) || null,
-      items: original ? rows : applyMarketEditorial(rows, await readPublicDesk(env))
+      items
     }, { headers: { 'Cache-Control': 'public, max-age=60, s-maxage=60' } });
   } catch (_) {
     return Response.json({ ok: false, error: 'invalid_analysis_snapshot', items: [] }, { status: 502 });

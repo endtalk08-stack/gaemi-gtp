@@ -306,8 +306,9 @@ function cleanItem(raw, names, alpaca = false) {
   const displayKeyword = wire ? financialJuiceDisplayKeyword(raw, headlineKeyword) : '';
   const issues = wire ? (displayKeyword ? [displayKeyword] : factIssue ? [factIssue] : [])
     : dividend ? [dividend] : indicatorPair ? list(raw.issues, 5, 100) : own && raw.category === '실적' ? earningsIssues(raw) : indicatorIssues(raw, title);
-  const relatedSectors = wire || alpaca ? list(raw.related_sectors, 20, 80) : [];
-  const relatedThemes = wire || alpaca ? list(raw.related_themes, 20, 80) : [];
+  const explicit=raw.taxonomy_version==='tv-20270102-11-sector' && Array.isArray(raw.article_related_labels);
+  const relatedSectors = wire || alpaca || explicit ? list(raw.related_sectors, 20, 80) : [];
+  const relatedThemes = wire || alpaca || explicit ? list(raw.related_themes, 20, 80) : [];
   const stockTags = stockTaxonomyTags(raw);
   // Published deterministic release/opinion narratives retain all existing facts and labels.
   const impact = own && ['지표','실적','투자의견'].includes(raw.category) ? text(raw.market_impact, 300) : '';
@@ -315,9 +316,9 @@ function cleanItem(raw, names, alpaca = false) {
   return {
     ...(relatedSectors.length ? { related_sectors: relatedSectors, related_sector_ids: list(raw.related_sector_ids, 20, 80) } : {}),
     ...(relatedThemes.length ? { related_themes: relatedThemes, related_theme_ids: list(raw.related_theme_ids, 20, 80) } : {}),
-    ...((wire || alpaca) && (relatedSectors.length || relatedThemes.length) ? { taxonomy_version: text(raw.taxonomy_version, 40) } : {}),
+    ...((wire || alpaca || explicit) && (relatedSectors.length || relatedThemes.length) ? { taxonomy_version: text(raw.taxonomy_version, 40) } : {}),
     ...(stockTags || {}),
-    article_related_labels:[...relatedSectors,...relatedThemes],
+    article_related_labels:explicit?list(raw.article_related_labels,40,80):[...relatedSectors,...relatedThemes],
     id: 'macro:' + raw.id, title: articleTitle, title_en: text(raw.title_en, 300),
     summary: fedBodyOnly ? '' : rawSummary,
     ...(fedBodyOnly ? { body: rawSummary, body_only: true } : {}),

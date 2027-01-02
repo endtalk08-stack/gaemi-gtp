@@ -28,6 +28,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 KST = ZoneInfo("Asia/Seoul")
+from backend.us_macro_news import _load_wire_taxonomy, _wire_taxonomy_instruction, article_related_fields
 MODEL = "openai/gpt-oss-120b"   # shared stock / market movement analysis
 TV_API = "https://api.tradingviewapi.com/api/"
 TV_KEY_PATH = Path("/var/lib/gaemigtp-news/tradingview.env")
@@ -317,11 +318,13 @@ RESPONSE_SCHEMA = {
     "name": "market_move_analysis", "strict": True,
     "schema": {
         "type": "object", "additionalProperties": False,
-        "required": ["keywords", "lines", "source_ids"],
+        "required": ["keywords", "lines", "source_ids", "related_sectors", "related_themes"],
         "properties": {
             "keywords": {"type": "array", "items": {"type": "string"}},
             "lines": {"type": "array", "items": {"type": "string"}},
             "source_ids": {"type": "array", "items": {"type": "integer"}},
+            "related_sectors": {"type":"array","items":{"type":"string"}},
+            "related_themes": {"type":"array","items":{"type":"string"}},
         },
     },
 }
@@ -378,7 +381,7 @@ def call_groq(user_message, *, api_key=None, opener=urllib.request.urlopen, syst
     payload = {
         "model": MODEL, "temperature": 0.2, "max_completion_tokens": 1500, "reasoning_effort": "low",
         "response_format": {"type": "json_schema", "json_schema": RESPONSE_SCHEMA},
-        "messages": [{"role": "system", "content": system_prompt or SYSTEM_PROMPT},
+        "messages": [{"role": "system", "content": (system_prompt or SYSTEM_PROMPT)+_wire_taxonomy_instruction(_load_wire_taxonomy(),[{"body":user_message}])},
                      {"role": "user", "content": user_message}],
     }
     request = urllib.request.Request(
@@ -749,7 +752,7 @@ def analyze(asset_id, *, now, quotes, groq=call_groq, fetch=None, reader=None):
     result = sanitize_primary_figures(asset_id, result, quote)
     if result is None or percent_off(asset_id, quote, result):
         return {**out, "status": "wrong_number", "tokens": tokens}
-    return {**out, "status": "ok", "tokens": tokens,
+    return {**out, **article_related_fields(result), "status": "ok", "tokens": tokens,
             "keywords": [result["keywords"][0].strip()], "lines": [l.strip() for l in result["lines"]],
             "source_ids": result.get("source_ids")}
 
@@ -823,7 +826,7 @@ def analyze_usclose(*, now, quotes, groq=None, fetch=read_stored_market_news, re
         result = sanitize_primary_figures(a, result, quotes[a])
         if result is None or percent_off(a, quotes[a], result):
             return {**out,"status":"wrong_number","tokens":tokens}
-    return {**out,"status":"ok","tokens":tokens,"keywords":[result["keywords"][0].strip()],
+    return {**out,**article_related_fields(result),"status":"ok","tokens":tokens,"keywords":[result["keywords"][0].strip()],
             "lines":[l.strip() for l in result["lines"]],"source_ids":result["source_ids"],
             "session_date":day.isoformat(),"related_assets":list(US_CLOSE_INDEXES),
             **({"market_direction":{"상승":"up","하락":"down"}[movement]} if movement in {"상승","하락"} else {})}
@@ -838,7 +841,7 @@ def site_item(result, generated_at):
     heads = result.get("headlines") or []
     sources = [heads[i - 1] for i in result.get("source_ids") or [] if 1 <= i <= len(heads)]
     label = result["keywords"][0]
-    return {"asset": result["asset"], "name": result["name"], "status": "ok",
+    return {**{k:result[k] for k in ("related_sectors","related_themes","related_sector_ids","related_theme_ids","taxonomy_version","article_related_labels") if k in result},"asset": result["asset"], "name": result["name"], "status": "ok",
             "change_pct": quote.get("change_pct"), "change": quote.get("change"),
             "unit": ASSETS.get(result["asset"], {}).get("unit") or "%",
             "article_format": "market_free_summary",

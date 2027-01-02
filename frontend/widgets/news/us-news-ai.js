@@ -38,6 +38,7 @@
           source: '개미지티피', published_at: item.generated_at, time: '', url: '',
           tickers: [], markets: item.asset === 'krclose' ? ['코스피','코스닥'] : item.asset === 'usclose' ? ['나스닥100','S&P500','다우존스'] : [MARKET_NAME[item.asset] || item.name].filter(Boolean),
           issues: (item.keywords || []).map(k => '#' + String(k).replace(/^#+/, '')),
+          ...(item.related_classifications?{related_classifications:item.related_classifications}:{}),
           industries: [], ai: { market: true, asset: item.asset, name: item.name,
             change_pct: item.change_pct, change: item.change, unit: item.unit, market_direction:item.market_direction, story: { type: 'market', lines } }
         };

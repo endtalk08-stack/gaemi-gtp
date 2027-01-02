@@ -131,3 +131,12 @@ test('individual Dow, S&P500, and duplicate SOX close articles are excluded; oth
     assert.deepEqual(result.items.map(i=>i.asset), ['nasdaq','btc','us10y','dxy','gold','wti','usdkrw']);
   }
 });
+
+test('article-specific market labels are validated without changing narration or keyword',async()=>{
+ const keyword='반도체 수요 확대에 상승',lines=['나스닥은 반도체 수요 확대에 상승했다.'];
+ const row={asset:'nasdaq',status:'ok',headline:keyword,keywords:[keyword],lines,article_related_labels:['반도체','정보기술','미등록'],generated_at:new Date().toISOString()};
+ const context={env:{DATA_R2:{get:async key=>key==='news/ai/us/MARKET.json'?{json:async()=>({ok:true,items:[row]})}:key==='private/industry/stock-classifications-v2.json'?{size:1000,json:async()=>({schema_version:1,taxonomy_version:'registered',groups:[{sector:'정보기술',industry:'반도체',KR:[],US:[]}]})}:null}}};
+ const {items}=await (await onRequestGet(context)).json();
+ assert.deepEqual(items[0].lines,lines);assert.deepEqual(items[0].keywords,[keyword]);
+ assert.deepEqual(items[0].related_classifications,{sectors:['정보기술'],industries:['반도체']});
+});
