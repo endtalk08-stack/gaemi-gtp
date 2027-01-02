@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/beincrypto_market_body_probe_20270102.py",
-  "request_id": "beinmarketbody20270102",
-  "timeout": 60
+  "path": "ops/do-gateway/three_top_foreign_provider_titles_20270102.py",
+  "request_id": "topforeignlist20270102",
+  "timeout": 45
 }
