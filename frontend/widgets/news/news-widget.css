@@ -51,7 +51,7 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 .gnw-item:hover,.gnw-item:focus-visible { background:var(--gtp-hover); outline:none; }
 /* Only time, title, source and summary are visible on list cards. */
 .gnw-list-row { display:flex; align-items:baseline; justify-content:space-between; gap:16px; min-width:0; width:100%; }
-.gnw-list-heading { display:block; flex:1 1 auto; min-width:0; white-space:normal; overflow-wrap:anywhere; line-height:1.55; }
+.gnw-list-heading { display:block; flex:1 1 auto; min-width:0; white-space:normal; overflow-wrap:anywhere; line-height:1.55; text-align:justify; text-align-last:left; }
 .gnw-list-time { display:inline; margin-inline-end:6px; color:var(--gtp-muted); font-size:15px; line-height:20px; font-weight:400; font-variant-numeric:tabular-nums; white-space:nowrap; }
 /* Single-line rows share the 32px minimum; longer headlines grow without clipping. */
 .gnw-list-heading .gnw-title { display:inline; min-width:0; white-space:normal; overflow-wrap:anywhere; word-break:normal; }
@@ -62,11 +62,6 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 .dark .gnw-list-sector { color:#6cc5a0; }
 .dark .gnw-list-industry { color:#80a9ef; }
 .gnw-list-mark { display:inline-flex; width:40px; min-width:40px; max-width:40px; height:18px; align-items:center; justify-content:center; vertical-align:middle; box-sizing:border-box; padding:0 2px; margin-inline-end:4px; border-radius:2px; color:#fff; font-size:10px; font-weight:700; line-height:1; white-space:nowrap; }
-.gnw-selectable-row { display:flex; align-items:stretch; min-width:0; width:100%; background:var(--gtp-surface); }
-.gnw-selectable-row .gnw-item { flex:1 1 auto; width:auto; min-width:0; padding-inline-end:6px; }
-.gnw-select-article { flex:0 0 26px; border:0; background:transparent; color:var(--gtp-muted); font-size:15px; cursor:pointer; }
-.gnw-selectable-row.is-selected .gnw-select-article { color:#C5A65C; font-weight:700; }
-.gnw-select-article:disabled { cursor:default; opacity:.55; }
 .gnw-replay-selection { display:flex; align-items:center; justify-content:space-between; padding:3px 8px; margin:0 0 4px; color:var(--gtp-muted); font-size:13px; }
 .gnw-replay-selection button { color:var(--gtp-muted); background:transparent; border:0; cursor:pointer; font:inherit; }
 .gnw-list-row .gnw-source { flex:0 1 auto; max-width:32%; text-align:right; }
@@ -258,12 +253,26 @@ html:not(.dark) .gnw-category.is-active,html:not(.dark) .gnw-subcategory.is-acti
 }
 .gnw-broadcast-status[hidden] { display:none !important; }
 .gnw-detail-toolbar {
-  position:relative; display:flex; align-items:center;
-  justify-content:space-between; gap:8px; min-height:32px; margin-bottom:10px;
+  position:relative; display:flex; flex-direction:column; gap:6px;
+  min-height:32px; margin-bottom:10px;
 }
-.gnw-detail-toolbar .gnw-back { margin-bottom:0; flex:0 0 32px; }
+.gnw-detail-nav { display:grid; grid-template-columns:32px minmax(0,1fr) 32px; align-items:center; min-height:32px; }
+.gnw-detail-nav .gnw-back { grid-column:1; margin-bottom:0; width:32px; }
+.gnw-detail-choice,.gnw-next { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; padding:0; border:0; background:transparent; color:var(--gtp-muted); font-family:inherit; font-weight:500; font-size:15px; line-height:20px; cursor:pointer; }
+.gnw-detail-choice { grid-column:2; justify-self:center; font-size:18px; }
+.gnw-detail-choice.is-selected { color:#C5A65C; font-weight:700; }
+.gnw-detail-choice[hidden] { display:none!important; }
+.gnw-next { grid-column:3; justify-self:end; font-size:17px; }
+.gnw-detail-choice:hover,.gnw-next:hover { background:var(--gtp-hover); color:var(--gtp-text); }
+.gnw-detail-choice:disabled,.gnw-next:disabled { opacity:.35; cursor:default; }
+.gnw-detail-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .gnw-detail-toolbar .gnw-broadcast-settings {
   position:relative; top:auto; right:auto; margin-left:auto;
+}
+/* Match the existing latest-news desktop headline 21px / 24px, only the list. */
+@media (min-width:768px) {
+  .gnw-list-heading { line-height:24px; }
+  .gnw-list-heading .gnw-title { font-size:21px; line-height:24px; }
 }
 @media (max-width:760px) {
   .gnw-categories { gap:6px; }
