@@ -1,4 +1,5 @@
 {
-  "operation": "restart",
-  "unit": "gaemigtp-us-reuters-weekend.service"
+  "operation": "logs",
+  "unit": "gaemigtp-us-reuters-weekend.service",
+  "lines": 35
 }
