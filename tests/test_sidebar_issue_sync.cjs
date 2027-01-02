@@ -135,7 +135,7 @@ function setup({ deferred = false, initialOrder = [], sidebarOpen = true, featur
   const storage = new Map([[
     'gaemiGTP_market_sidebar_order_us_value_v1', JSON.stringify(initialOrder)
   ]]);
-  if(initialHeatmapCache)storage.set('gaemiGTP_us_heatmap_last_verified_v1',JSON.stringify(initialHeatmapCache));
+  if(initialHeatmapCache)storage.set('gaemiGTP_us_heatmap_last_verified_cap30_v2',JSON.stringify(initialHeatmapCache));
   const localStorage = {
     getItem(key) { return storage.get(key) || null; },
     setItem(key, value) { storage.set(key, value); }
@@ -1433,7 +1433,7 @@ test('market-cap treemap fills the outer right and bottom edges while preserving
   const source = fs.readFileSync('frontend/shell/left-market-sidebar/market-sidebar.js', 'utf8');
   assert.match(source, /const blockW = right - left - \(right < width \? 3 : 0\);/);
   assert.match(source, /const blockH = bottom - top - \(bottom < height \? 3 : 0\);/);
-  assert.match(source, /squarify\(ranked\.map\(stock => \(\{ stock, value: capOf\(stock\) \}\)\), 0, 0, blockW, referenceAreaH\)/);
+  assert.match(source, /squarify\(ranked\.map\(stock => \(\{ stock, value: cap30Rows \? groupCap\*\.45\/ranked\.length\+capOf\(stock\)\*\.55 : capOf\(stock\) \}\)\), 0, 0, blockW, referenceAreaH\)/);
   assert.match(source, /cellRight - x0 - \(cellRight < blockW \? 1 : 0\)/);
   assert.match(source, /cellBottom - y0 - \(cellBottom < areaH \? 1 : 0\)/);
 });
@@ -1633,7 +1633,7 @@ test('refresh restores verified map immediately and single-flights new snapshot'
   assert.equal(treemapTiles(app)[0],first,'unchanged widget checks do not replace tiles');
   app.resolveMap();await flush();
   assert.equal(treemapTiles(app).length,50);
-  assert.ok(app.storage.get('gaemiGTP_us_heatmap_last_verified_v1'));
+  assert.ok(app.storage.get('gaemiGTP_us_heatmap_last_verified_cap30_v2'));
   const frame=[{symbol:'ORCL.O',price:100,change_pct:5,received_at_ms:1000000,stale:false}];
   app.industryQuotes(frame);const tile=treemapTiles(app)[0];
   app.industryQuotes(frame);assert.equal(treemapTiles(app)[0],tile,'identical live frame does not repaint map');
@@ -1661,7 +1661,7 @@ test('narrow vertical broadcast resizes regular US and domestic maps with the av
   host.classList.add('industry-sector-domestic');app.window.dispatchEvent({type:'gaemi:widget-change'});
   assert.equal(host.style['--industry-kr-board-height'],'890px','domestic board fills the same remaining height');
   app.window.innerHeight=740;app.window.dispatchEvent({type:'resize'});
-  assert.equal(host.style['--industry-kr-board-height'],'630px');
+  assert.equal(host.style['--industry-kr-board-height'],'840px','four readable domestic bands scroll rather than squash');
   host.classList.remove('industry-sector-domestic');app.window.dispatchEvent({type:'gaemi:widget-change'});
   dock.children.push(new Element('section'));app.window.dispatchEvent({type:'gaemi:widget-change'});
   assert.equal(app.industryMap.style.height,'340px','leave room for an existing widget below');

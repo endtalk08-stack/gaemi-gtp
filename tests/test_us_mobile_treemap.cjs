@@ -119,3 +119,44 @@ test('registered eleven-sector catalog remains independent from the legacy rende
   const rows=vm.runInNewContext(registryHelpers+';registeredRows(data)',{data,canonicalMarkTicker:x=>x});
   assert.equal(rows.length,8);assert.equal(rows.flatMap(row=>row.stocks).length,21);
 });
+
+test('actual cap-30 heatmap renders all 30 ordinary stocks and three Bitcoin names, no hidden cells',()=>{
+  const {JSDOM}=require('jsdom');
+  const css=readFileSync('frontend/widgets/industry/industry-widget.css','utf8');
+  const geometry=js.slice(js.indexOf('    const TREEMAP_MIN_WIDTH ='),js.indexOf('    const bindIndustryTreemapResize ='));
+  const render=js.slice(js.indexOf('    const renderIndustryMapFor ='),js.indexOf('    const renderIndustryMap ='));
+  const manifest=JSON.parse(readFileSync('backend/data/us_cap30_presentation_20270102.json','utf8'));
+  const presentation_groups=[...manifest.groups,manifest.supplemental_bitcoin].map(g=>({key:g.key,name:g.label,stocks:g.stocks.map(s=>({symbol:s.ticker,name:s.name,rank:s.rank,exchange:s.exchange,market_cap_usd:s.market_cap_usd,change_pct:1}))}));
+  const data={ok:true,presentation_version:'us-cap30-presentation-v1',items:presentation_groups,presentation_groups};
+  const count=33;
+  for(const [viewport,width] of [[500,500],[375,375],[1440,464],[1440,1156]]){
+    const dom=new JSDOM('<style>'+css+'</style><main id="mainContent"><div id="centralWidgetDockBody"><div data-central-widget-id="industry"><div class="industry-sector-us-standard" data-industry-widget-target><div id="marketIndustryMap"></div></div></div></div></main>',{url:'https://example.test/broadcast',runScripts:'outside-only'});
+    const w=dom.window,d=w.document;w.GaemiGTPPageMode='broadcast';w.eval(readFileSync('frontend/widgets/industry/registered-sector-layout.js','utf8'));
+    Object.defineProperty(w,'innerWidth',{value:viewport});Object.defineProperty(w,'innerHeight',{value:975});
+    const map=d.getElementById('marketIndustryMap');Object.defineProperty(map,'clientWidth',{value:width});
+    map.getBoundingClientRect=()=>({top:50});d.getElementById('mainContent').getBoundingClientRect=()=>({top:0,bottom:975});
+    const stubs="let requestedIndustryHeight=0,industryTreemapSizeKey='',industryRestQuotes=[],industryMapVerifiedAt=0;const bindIndustryTreemapResize=()=>{},canonicalCompanyTicker=x=>x,canonicalMarkTicker=x=>x,industrySymbol=x=>x,industryTickerMark=()=>document.createElement('span'),tradingValueDisplayName=x=>x.symbol,industryQuoteFor=()=>null,closeExpired=()=>false,formatChange=x=>x==null?'':x.toFixed(2)+'%',mapTileColor=()=>({tone:'is-up heat-mid'}),rememberIndustryEtfQuotes=()=>{},verifiedHeatmap=()=>false;";
+    const paint=w.eval('(()=>{'+stubs+registryHelpers+geometry+render+';return renderIndustryMapFor;})()');
+    paint(data,map);
+    const rows=[...map.querySelectorAll('.industry-map-treemap-sector')],tiles=[...map.querySelectorAll('[data-industry-symbol]')];
+    assert.equal(rows.length,10);assert.equal(tiles.length,count);assert.ok(tiles.every(tile=>!['HOOD','CAT','HD','CIEN','LNG','VRT','INTC','GILD','MRNA'].includes(tile.dataset.industrySymbol)));
+    assert.ok(tiles.every(tile=>!tile.classList.contains('industry-map-stock-no-text')&&!tile.classList.contains('industry-map-stock-rate-only')));assert.ok(rows.some(row=>row.dataset.industrySectorKey==='theme_semiconductors'));assert.ok(rows.some(row=>row.dataset.industrySectorKey==='theme_bitcoin'));assert.equal(new Set(tiles.map(x=>x.dataset.industrySymbol)).size,count);
+    assert.ok(tiles.every(tile=>parseFloat(tile.style.width)>0&&parseFloat(tile.style.height)>0));
+    assert.ok(rows.every(row=>row.querySelector('.industry-map-sector-name').textContent));
+    if(width<700){
+      assert.ok(map.classList.contains('industry-map-mobile-bands'));
+      assert.ok(parseFloat(map.style.height)>975);
+      assert.ok(rows.slice(0,2).every(row=>parseFloat(row.style.width)===width));
+      assert.equal(rows[0].dataset.industrySectorKey,'information_technology');assert.equal(rows[1].dataset.industrySectorKey,'theme_semiconductors');
+      assert.ok(rows.every(row=>parseFloat(row.querySelector('.industry-map-sector').style.getPropertyValue('--us-board-sector-head-font'))>=9));
+      assert.ok(rows.every(row=>parseFloat(row.style.top)+parseFloat(row.style.height)<=parseFloat(map.style.height)));
+      assert.ok(tiles.filter(tile=>!tile.classList.contains('industry-map-stock-no-text')&&!tile.classList.contains('industry-map-stock-rate-only')).every(tile=>parseFloat(tile.style.getPropertyValue('--industry-treemap-font'))>=9));
+    }else{
+      assert.equal(map.classList.contains('industry-map-mobile-bands'),false);
+      assert.equal(parseFloat(map.style.height),662);
+      assert.ok(rows.every(row=>!row.hasAttribute('data-industry-mobile-band')));
+    }
+    dom.window.close();
+  }
+});
+

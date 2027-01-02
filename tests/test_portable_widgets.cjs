@@ -3931,3 +3931,25 @@ test('provider branding is absent from public quote status, widget labels and ch
  assert.ok(!indicators.includes("'키움 국내 지수"));
  assert.ok(!engine.includes('키움 실시간 시세를 확인하지 못했어'));
 });
+
+test('narrow HTS domestic presentation uses four cap-weighted bands and retains all thirty stocks',()=>{
+ const {JSDOM}=require('jsdom');
+ const sample=JSON.parse(readFileSync('backend/data/kr_hts_cap30_presentation_20270102.json','utf8'));
+ const dom=new JSDOM('<main><div id="map"></div></main>',{url:'https://example.test/broadcast',runScripts:'outside-only'});
+ const w=dom.window;
+ w.eval(readFileSync('frontend/widgets/industry/registered-sector-layout.js','utf8'));
+ w.eval(readFileSync('frontend/widgets/industry/kr-broadcast-dashboard.js','utf8'));
+ const root=w.document.querySelector('#map');
+ Object.defineProperty(w.HTMLElement.prototype,'clientWidth',{get(){return 464},configurable:true});
+ Object.defineProperty(w.HTMLElement.prototype,'clientHeight',{get(){return 965},configurable:true});
+ const wanted=sample.groups.flatMap(g=>g.stocks.map(s=>s.ticker)).sort();
+ w.GaemiGTPKrBroadcastDashboard.paint(root,{fixed_selection_view:sample.view,fixed_groups:sample.groups,fixed_quotes:{}},true);
+ assert.equal(root.querySelectorAll('.krbd-cap-center .krbd-group').length,10);
+ assert.deepEqual([...new Set([...root.querySelectorAll('.krbd-cap-center .krbd-group')].map(x=>x.dataset.htsBand))].sort(),['1','2','3','4']);
+ const actual=[...root.querySelectorAll('.krbd-cap-center [data-quote-id]')].map(x=>x.dataset.quoteId).sort();
+ assert.deepEqual(actual,wanted);
+ assert.deepEqual([...root.querySelectorAll('.krbd-cap-center .krbd-group-head')].map(x=>x.textContent).sort(),sample.groups.map(g=>g.label).sort());
+ assert.ok([...root.querySelectorAll('.krbd-cap-center .krbd-rate')].every(x=>x.textContent==='—'));
+ assert.equal(JSON.parse(readFileSync('backend/data/sector_map_representatives_v2.json','utf8')).groups.length,11);
+ dom.window.close();
+});

@@ -25,3 +25,13 @@ def test_hts_presentation_is_separate_from_the_eleven_sector_registry():
     assert not {"395400", "012630"} & symbols
     assert len(korean_selection()["groups"]) == 11
     assert set(us_legacy_cap_reference()["caps"]) == {"KO", "LNG", "VRT"}
+
+def test_cap30_presentation_keeps_exact_ranked_stocks_and_separate_bitcoin_group():
+    from backend.providers.sector_map_registry import us_cap30_presentation
+    p=us_cap30_presentation()
+    assert p is not None
+    members={s["ticker"]:s for group in p["groups"] for s in group["stocks"]}
+    assert len(members)==30 and {s["rank"] for s in members.values()}==set(range(1,31))
+    assert {"NVDA","AMD","AVGO","MU","LLY","JNJ","ABBV"}<=set(members)
+    assert not {"HOOD","HD","INTC","GILD","MRNA","UNH","LNG","VRT"}&set(members)
+    assert [s["ticker"] for s in p["supplemental_bitcoin"]["stocks"]]==["MSTR","COIN","IREN"]

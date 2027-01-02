@@ -299,7 +299,7 @@
     let industryMapData = null;
     let industryMapFetchedAt = 0;
     let industryMapVerifiedAt = 0;
-    const INDUSTRY_CACHE_KEY='gaemiGTP_us_heatmap_last_verified_v1';
+    const INDUSTRY_CACHE_KEY='gaemiGTP_us_heatmap_last_verified_cap30_v2';
     const INDUSTRY_CACHE_MAX_AGE=72*60*60*1000;
     let industryMapFromCache=false;
     let lastIndustryQuoteSignature='';
@@ -323,7 +323,22 @@
       }
       return rows;
     };
+    const cap30DisplayRows=data=>{
+      if(data?.presentation_version!=='us-cap30-presentation-v1'||!Array.isArray(data.presentation_groups)||data.presentation_groups.length!==10)return null;
+      const keys={software:'information_technology',semiconductors:'theme_semiconductors',communication:'communication_services',bitcoin_related:'theme_bitcoin',healthcare:'healthcare',energy:'energy',finance:'finance',consumer_staples:'consumer_staples',industrials:'industrials',consumer_discretionary:'consumer_discretionary'};
+      const seen=new Set(),ranks=new Set(),groups=new Map();
+      for(const g of data.presentation_groups){if(!keys[g?.key]||groups.has(keys[g.key])||!Array.isArray(g.stocks)||!g.stocks.length)return null;
+        const stocks=[];for(const row of g.stocks){const symbol=canonicalMarkTicker(row?.symbol);if(!symbol||seen.has(symbol)||excludedMapSymbols.has(symbol)||symbol==='HOOD'||!row?.name||!Number.isFinite(row.market_cap_usd)||row.market_cap_usd<=0)return null;
+          seen.add(symbol);if(g.key!=='bitcoin_related'){if(!Number.isInteger(row.rank)||row.rank<1||row.rank>30||ranks.has(row.rank))return null;ranks.add(row.rank);}stocks.push(row);}
+        if(g.key==='bitcoin_related'&&(stocks.length!==3||!['MSTR','COIN','IREN'].every(x=>stocks.some(s=>s.symbol===x))))return null;
+        groups.set(keys[g.key],{sector:{key:keys[g.key],name:g.key==='bitcoin_related'?'비트코인':g.name,hideChange:g.key==='bitcoin_related'||g.key==='semiconductors'},stocks});
+      }
+      if(ranks.size!==30||seen.size!==33||groups.size!==10)return null;
+      const order=['information_technology','theme_semiconductors','communication_services','consumer_discretionary','finance','consumer_staples','energy','healthcare','theme_bitcoin','industrials'];
+      return order.map(k=>groups.get(k));
+    };
     const verifiedHeatmap = data => {
+      if(data?.presentation_version==='us-cap30-presentation-v1')return Boolean(cap30DisplayRows(data)?.every(row=>row.stocks.every(stock=>Number.isFinite(stock.change_pct))));
       if (data?.ok !== true || !Array.isArray(data.items)) return false;
       const symbols=new Set(data.items.flatMap(row=>[...(row?.stocks||[]),...(row?.featured_stocks||[])])
         .filter(stock=>typeof stock?.symbol==='string' && Number.isFinite(stock.market_cap_usd) && stock.market_cap_usd>0 && Number.isFinite(stock.change_pct))
@@ -720,6 +735,13 @@
         if(list.dataset.registeredBitcoinCaps==="true")keys.add("theme_bitcoin");
         return {width,height:mobileUsBandLayout(width,true,keys).height};
       }
+      if(domestic && width>0 && width<TREEMAP_MIN_WIDTH){
+        main?.classList?.toggle('gaemi-industry-windowed-fill',false);
+        const viewport=Math.min(window.innerHeight||0,window.visualViewport?.height||Infinity);
+        const box=pane?.getBoundingClientRect?.(),top=list.parentElement.getBoundingClientRect?.().top+32;
+        const fit=Number.isFinite(top)&&Number.isFinite(box?.bottom)?Math.floor(Math.min(viewport,box.bottom)-Math.max(top,box.top||0))-10:0;
+        return {width,height:Math.max(840,Math.round(width*2.08),fit)};
+      }
       // In the optional broadcast board the market strip and the two map
       // halves share the same exact row size as the three side groups.
       if(pane && width>0 && list.parentElement?.classList?.contains('industry-sector-us-board')){
@@ -996,7 +1018,8 @@
       const bitcoinRow=byIndustry.has("bitcoin_related")?rowsByKey.get("theme_bitcoin"):null;
       const bitcoinHasCaps=Boolean(bitcoinRow?.stocks?.length&&bitcoinRow.stocks.every(stock=>Number.isFinite(stock.market_cap_usd)&&stock.market_cap_usd>0));
       if(canonicalRows&&bitcoinHasCaps)list.dataset.registeredBitcoinCaps="true";else delete list.dataset.registeredBitcoinCaps;
-      const orderedRows = canonicalRows ? [...canonicalRows,...(bitcoinRow?[bitcoinRow]:[])] : sectorOrder.map(key => rowsByKey.get(key)).filter(Boolean);
+      const cap30Rows=cap30DisplayRows(data);
+      const orderedRows = cap30Rows || (canonicalRows ? [...canonicalRows,...(bitcoinRow?[bitcoinRow]:[])] : sectorOrder.map(key => rowsByKey.get(key)).filter(Boolean));
       // Sector labels follow the existing verified ETF feed in every supported session.
       const sectorQuoteFor = (sector) => industryQuoteFor(sectorEtfs[sector.key]);
       const sectorPctFor = (sector) => {
@@ -1061,7 +1084,7 @@
           stockTile.className = 'industry-map-stock ' + color.tone
             + (stock.themeTone ? ' industry-map-stock-theme' : '');
           const sourceName = String(stock.source_name || stock.name || '');
-          const displayName = tradingValueDisplayName({
+          const displayName = cap30Rows ? stock.name : tradingValueDisplayName({
             ...stock,
             name: sourceName || stock.name
           });
@@ -1110,14 +1133,14 @@
       const hiddenBoardStocks = new Set(['CRWD', 'APP', 'LNG', 'IREN']);
       const displayRows = orderedRows.map(row => ({...row, stocks:row.stocks.filter(stock => {
         const symbol=industrySymbol(stock.symbol);
-        return !excludedMapSymbols.has(symbol) && !(row.sector.key==='bitcoin_related' && symbol==='HOOD') && !(broadcastBoard && !canonicalRows && hiddenBoardStocks.has(symbol));
+        return !excludedMapSymbols.has(symbol) && !(row.sector.key==='bitcoin_related' && symbol==='HOOD') && !(broadcastBoard && !canonicalRows && !cap30Rows && hiddenBoardStocks.has(symbol));
       })})).filter(row=>row.stocks.length);
       if (broadcastBoard && verifiedHeatmap(data)) {
         window.GaemiGTPNewsData?.setUsMajorCompanyRoster?.(displayRows.flatMap(row=>row.stocks.map(stock=>({
           symbol:stock.symbol,name:stock.name,sector:row.sector.name,market_cap_usd:stock.market_cap_usd
         }))),industryMapVerifiedAt);
       }
-      industryTreemapHasData = displayRows.reduce((n, row) => n + row.stocks.filter(capOf).length, 0) >= (canonicalRows?21:TREEMAP_MIN_CAPS);
+      industryTreemapHasData = displayRows.reduce((n, row) => n + row.stocks.filter(capOf).length, 0) >= (cap30Rows?33:canonicalRows?21:TREEMAP_MIN_CAPS);
       const size = industryTreemapSize(list);
       if (requestedIndustryHeight && broadcastTreemapPane(list) && window.innerWidth >= 1024) {
         list.style.setProperty('--industry-domestic-height', size.height + 'px');
@@ -1135,7 +1158,7 @@
           .filter(row => row.total > 0);
         const grand = sectors.reduce((sum, row) => sum + row.total, 0);
         // A sector too small for its header strip is drawn at a minimum share.
-        sectors.forEach(row => { row.value = Math.max(row.total, grand * TREEMAP_SECTOR_FLOOR); });
+        sectors.forEach(row => { row.value = cap30Rows ? Math.max(grand*TREEMAP_SECTOR_FLOOR, grand*.45*row.stocks.length/33 + row.total*.55) : Math.max(row.total, grand * TREEMAP_SECTOR_FLOOR); });
         sectors.sort((a, b) => b.value - a.value);
         list.classList.add('industry-map-treemap');
         const compactMap=(keepBroadcastMap||canonicalRows)&&width<TREEMAP_MIN_WIDTH;
@@ -1164,6 +1187,8 @@
           return item ? [{item,x,y,w,h,band}] : [];
         }) : canonicalRows ? alignTreemapSeams(squarify(sectors,0,0,width,referenceHeight),referenceHeight) : board?sectors.map(item=>{const [x,y,w,h]=registeredSlots[item.sector.key];return {item,x:x*width,y:y*referenceHeight,w:w*width,h:h*referenceHeight};})
           :alignTreemapSeams(squarify(sectors,0,0,width,referenceHeight),referenceHeight);
+        let fitMeasure=treemapTextEm;
+        if(cap30Rows){try{const ctx=document.createElement('canvas').getContext('2d');if(ctx){ctx.font='700 100px '+(window.getComputedStyle(list).fontFamily||'sans-serif');fitMeasure=text=>ctx.measureText(String(text)).width/100;}}catch(_){}}
         boxes.forEach((box, index) => {
           const { sector, stocks: ranked } = box.item;
           const left = Math.round(box.x);
@@ -1205,7 +1230,8 @@
           const referenceAreaH = Math.max(0, naturalBottom - naturalTop
             - (naturalBottom < referenceHeight ? 3 : 0) - (mobileBands ? head : TREEMAP_HEAD));
           const scaledTileY = y => referenceAreaH ? Math.round(y * areaH / referenceAreaH) : 0;
-          squarify(ranked.map(stock => ({ stock, value: capOf(stock) })), 0, 0, blockW, referenceAreaH)
+          const groupCap=ranked.reduce((sum,stock)=>sum+capOf(stock),0);
+          squarify(ranked.map(stock => ({ stock, value: cap30Rows ? groupCap*.45/ranked.length+capOf(stock)*.55 : capOf(stock) })), 0, 0, blockW, referenceAreaH)
             .forEach(cell => {
               const { tile, displayName, changeText } = makeStockTile(cell.item.stock, sector);
               const x0 = Math.round(cell.x);
@@ -1218,7 +1244,7 @@
               const h = cellBottom - y0 - (cellBottom < areaH ? 1 : 0);
               placeTreemapBox(tile, x0, y0, w, h);
               let label = treemapLabelLayout(displayName, changeText, w, h, readableSemi);
-              if (readableSemi && label.size < 15) {
+              if (!cap30Rows && readableSemi && label.size < 15) {
                 const ticker = canonicalMarkTicker(cell.item.stock.symbol);
                 const shorter = ticker && treemapTextEm(ticker) < treemapTextEm(displayName)
                   ? treemapLabelLayout(ticker, changeText, w, h, true) : null;
@@ -1230,7 +1256,15 @@
                   }
                 }
               }
-              if (board||compactMap) {
+              if(cap30Rows && window.GaemiGTPRegisteredSectorLayout){
+                const nameSpan=tile.querySelector('.industry-map-stock-name');
+                const fit=window.GaemiGTPRegisteredSectorLayout.fitQuote(displayName,changeText,w,h,fitMeasure,false);
+                if(nameSpan)nameSpan.textContent=fit.text;
+                tile.classList.add('industry-map-stock-cap-fit');
+                tile.style.setProperty('--industry-treemap-font',fit.nameSize+'px');
+                tile.style.setProperty('--industry-treemap-rate-font',fit.rateSize+'px');
+                label={mode:'full',size:fit.nameSize};
+              } else if (board||compactMap) {
                 const nameSpan=tile.querySelector('.industry-map-stock-name');
                 const ticker=canonicalMarkTicker(cell.item.stock.symbol);
                 if(ticker==='COIN'&&nameSpan)nameSpan.textContent='코인베이스';
@@ -1439,7 +1473,7 @@
         if (data?.ok !== true || !Array.isArray(data.items)) {
           throw new Error('invalid_us_industry_marketcap');
         }
-        if (verifiedHeatmap(industryMapData) && !verifiedHeatmap(data)) {
+        if (verifiedHeatmap(industryMapData) && !verifiedHeatmap(data) && !(cap30DisplayRows(data)&&!cap30DisplayRows(industryMapData))) {
           industryMapFetchedAt=Date.now();
           return industryMapData;
         }
