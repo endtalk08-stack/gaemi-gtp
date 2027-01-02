@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/three_top_foreign_provider_titles_20270102.py",
-  "request_id": "topforeignlist20270102",
+  "path": "ops/do-gateway/coinness_tokenpost_top_provider_titles_20270102.py",
+  "request_id": "topcrypto20270102",
   "timeout": 45
 }
