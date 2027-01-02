@@ -142,6 +142,31 @@
   function refreshUsArticleAges(){
     if(folded||!active?.isConnected||!visible(active)||!active.classList.contains('kr-popular--us-popular-rank'))return;
     active.querySelectorAll('[data-us-news-published-at]').forEach(updateArticleAge);
+    fitCompactText(active);
+  }
+  // Fit only the text which has a real one-line overflow. Keep the original
+  // quote and timestamp columns and the original line heights untouched.
+  function fitCompactText(host){
+    if(!host?.classList.contains('kr-popular--us-popular-rank')||host.classList.contains('is-folded'))return;
+    const fit=(node,property,min)=>{
+      if(!node||node.hidden||!node.textContent||node.clientWidth<=0)return;
+      node.style.removeProperty(property);
+      const width=node.clientWidth,required=node.scrollWidth;
+      const base=parseFloat(window.getComputedStyle(node).fontSize);
+      if(width<=0||required<=width+1||!Number.isFinite(base)||base<=min)return;
+      let size=Math.max(min,Math.floor(base*width/required*10)/10);
+      node.style.setProperty(property,size+'px');
+      // Browser font/letter spacing and pixel rounding can still leave a
+      // small overflow after proportional fitting. Confirm the actual width.
+      for(let i=0;i<12&&node.scrollWidth>node.clientWidth+1&&size>min;i++){
+        size=Math.max(min,Math.round((size-.25)*100)/100);
+        node.style.setProperty(property,size+'px');
+      }
+    };
+    for(const row of host.querySelectorAll('#krPopularRows > .market-stock-row')){
+      fit(row.querySelector('.market-stock-name'),'--popular-name-fit',11);
+      fit(row.querySelector('.kr-popular__related-news .kr-popular__issue'),'--popular-article-fit',10);
+    }
   }
   // Fill the remaining visible right-sidebar height with spacing, never with
   // larger text or extra stories. Long headlines keep their own two-line height.
@@ -151,7 +176,7 @@
     const clear=()=>list.style.removeProperty('--us-news-fill-height');
     // Actual popularity rows always use their natural spacing. The legacy
     // news-only cards may still fill the right sidebar when used separately.
-    if(host.classList.contains('kr-popular--us-popular-rank')){clear();return;}
+    if(host.classList.contains('kr-popular--us-popular-rank')){clear();fitCompactText(host);return;}
     const panel=host.closest('#rightPanelContent');
     if(!grouped(host)||!panel||host.classList.contains('kr-popular--us-news-expanded')||!host.classList.contains('kr-popular--us-news')||list.hidden||list.children.length<2){clear();return;}
     const card=host.closest('[data-central-widget-id="kr-popular"]')||host;
@@ -708,6 +733,7 @@
     }
   });
   window.addEventListener('resize',()=>fitUsNewsSpacing(active));
+  document.fonts?.ready?.then(()=>fitUsNewsSpacing(active));
   window.addEventListener('gaemi:us-news-ai', refreshVisibleKeywords);
   window.addEventListener('gaemi:news-data-changed', refreshVisibleKeywords);
   window.addEventListener('gaemi:widget-change', sync);

@@ -297,14 +297,22 @@
 /* Override the older hero/second-row typography with one shared quote scale.
    Retain the original compact stock-name size and the signed quote colors. */
 .gtv.kr-popular--us-popular-rank {
-  --popular-quote-font:var(--gtp-quote-size,16px);--popular-quote-line:20px;
+  --popular-quote-font:var(--gtp-quote-size,16px);--popular-quote-line:20px;--popular-article-font:15px;
 }
 @media(min-width:768px){
- .gtv.kr-popular--us-popular-rank{--popular-quote-font:21px;--popular-quote-line:24px}
+ .gtv.kr-popular--us-popular-rank{--popular-quote-font:21px;--popular-quote-line:24px;--popular-article-font:21px}
 }
 .gtv.kr-popular--typography.kr-popular--us-news.kr-popular--us-popular-rank #krPopularRows > .market-stock-row :is(.market-stock-name,.kr-popular__rate) {
   font-size:var(--popular-quote-font)!important;line-height:var(--popular-quote-line)!important;
   font-weight:var(--gtp-quote-weight,700)!important;letter-spacing:-.3px;
+}
+/* One-line fitting affects only names and related article titles; rates keep
+   the exact original quote scale and age retains its fixed right edge. */
+.gtv.kr-popular--typography.kr-popular--us-news.kr-popular--us-popular-rank #krPopularRows > .market-stock-row .market-stock-name{
+  flex:1 1 auto;min-width:0;font-size:var(--popular-name-fit,var(--popular-quote-font))!important;
+}
+.gtv.kr-popular--typography.kr-popular--us-news.kr-popular--us-popular-rank #krPopularRows > .market-stock-row .kr-popular__related-news .kr-popular__issue{
+  font-size:var(--popular-article-fit,var(--popular-article-font))!important;line-height:var(--popular-quote-line)!important;
 }
 .gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__taxonomy{margin-left:0;margin-right:5px}
 .gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__article-age{margin:0 0 0 6px}
