@@ -2872,7 +2872,7 @@ test('broadcast US popularity uses verified 1–20 rank, exact own tags and arti
  assert.match(css,/--popular-quote-font:var\(--gtp-quote-size,16px\);--popular-quote-line:20px/);
  assert.match(css,/--popular-quote-font:21px;--popular-quote-line:24px/);
  assert.match(css,/display:inline-grid;grid-template-columns:2\.1em minmax\(0,1fr\) 4\.9em/);
- assert.match(css,/width:clamp\(260px,66cqi,304px\);max-width:100%/);
+ assert.match(css,/width:clamp\(225px,60cqi,304px\);max-width:100%/);
  assert.match(css,/display:block;justify-self:end;text-align:right;white-space:nowrap;vertical-align:baseline;font-variant-numeric:tabular-nums/);
  assert.equal(first.querySelector('.kr-popular__taxonomy-sector'),null);
  assert.match(css,/\.gtv\.kr-popular--us-popular-rank #krPopularRows \.kr-popular__rate\[data-direction="up"\]\{color:var\(--gtp-market-up,#26a69a\)\}/);
@@ -4058,7 +4058,7 @@ test('display industry vocabulary preserves exact registered data and resolves v
 });
 
 
-test('US broadcast quote and sector rate colors share Nasdaq palette, and related news gets its own checked line',()=>{
+test('US broadcast quote and sector rate colors share Nasdaq palette, and related news stays on one unchecked line',()=>{
  const theme=readFileSync('frontend/theme/theme.css','utf8'),dock=readFileSync('frontend/shell/center-chat/widget-dock/widget-dock.css','utf8'),pop=readFileSync('frontend/widgets/kr-popular/kr-popular.css','utf8');
  assert.match(theme,/--gtp-market-up: #26a69a;/);assert.match(theme,/--gtp-market-down: #ef5350;/);
  for(const [direction,color] of [['up','#26a69a'],['down','#ef5350']]){
@@ -4068,8 +4068,12 @@ test('US broadcast quote and sector rate colors share Nasdaq palette, and relate
   assert.ok(dock.includes('.gtp-perp-widget__change{color:'+token));
   assert.ok(pop.includes('.kr-popular__rate[data-direction="'+direction+'"]{color:'+token));
  }
- assert.match(pop,/\.kr-popular__related-news\{\s*display:block/);
- assert.match(pop,/\.kr-popular__related-news \.kr-popular__issue:not\(\[hidden\]\)::before\{\s*content:'✓'/);
+ assert.match(pop,/\.kr-popular__related-news\{\s*display:inline-flex/);
+ assert.match(pop,/\.kr-popular__first-line\{\s*display:flex;align-items:center;justify-content:space-between/);
+ assert.match(pop,/min-height:calc\(2 \* var\(--popular-quote-line\)\)/);
+ assert.match(pop,/\.kr-popular__article-viewport\{\s*display:flex;flex:1 1 0;min-width:0;align-items:center;overflow-x:auto/);
+ assert.match(pop,/width:max-content;margin-inline-start:auto;white-space:nowrap/);
+ assert.match(pop,/\.kr-popular__related-news \.kr-popular__issue:not\(\[hidden\]\)::before\{\s*content:none;display:none/);
 });
 
 
