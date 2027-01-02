@@ -61,11 +61,12 @@
   // The calendar's explicit corporate earnings keyword stays corporate even if its ticker is missing.
   const isMarketSchedule = item => item?.source === '개미지티피' && item.category === '일정' &&
     !(item.tickers || []).length && !item.ai?.alpaca && item.keyword !== '실적 발표 예정';
-  const mainOf = item => isMarketSchedule(item) ? '시장' : isSectorWhyUp(item) ? '업종' : item?.source==='개미지티피' && item.ai?.market === true ? (OWN_MAIN.includes(item.category) ? '업종' : '시장') : item?.ai?.reuters && ['시장','종목','업종','테마'].includes(item.main_category) ? item.main_category : isThemeClose(item) ? '테마' : item?.editorial_manual && ['속보','시장','업종','테마','종목'].includes(item.category)
+  const mainOf = item => isMarketSchedule(item) ? '시장' : isSectorWhyUp(item) ? '업종' : item?.source==='개미지티피' && item.ai?.market === true ? (OWN_MAIN.includes(item.category) ? '업종' : '시장') : item?.ai?.alpaca && ['시장','종목','업종','테마'].includes(item.main_category) ? item.main_category : isThemeClose(item) ? '테마' : item?.editorial_manual && ['속보','시장','업종','테마','종목'].includes(item.category)
     ? item.category : (item && item.source === 'FinancialJuice') ? '속보' : OWN_MAIN.includes(subOf(item)) ? '업종' : (subOf(item) === '시장' || SUBS['시장'].includes(subOf(item))) ? '시장' : '종목';
   // The 시장 / 업종 / 종목 tab that also lists a 외신 row ('' when it has no rule label).
   const wireMainOf = item => {
     const category = wireSubOf(item);
+    if(category==='수급' && !(item.tickers||[]).length && (item.markets||[]).length) return '시장';
     return !category ? '' : OWN_MAIN.includes(category) ? '업종'
       : SUBS['시장'].includes(category) ? '시장' : SUBS['종목'].includes(category) ? '종목' : '';
   };

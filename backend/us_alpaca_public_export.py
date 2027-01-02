@@ -11,7 +11,54 @@ from backend.us_stock_news_scope import US_NEWS_SYMBOLS, canonical_news_symbol
 DB = Path("/var/lib/gaemigtp-news/alpaca-private/pilot.sqlite3")
 KEY = "news/stocks/us/ALPACAOWN.json"
 # 움직임은 이미 저장된 기사용으로 남긴다(새 기사는 us_alpaca_private.py가 경영으로 분류).
-CATEGORIES = {"계약", "제품", "재무", "인수합병", "경영", "법률", "수급", "움직임", "일정"}
+# Shared middle labels; main category is stored independently.
+MIDDLE_CATEGORIES = ["일정","투자의견","실적","어닝콜","기술적","왜 올랐어?","왜 하락했어?","움직임","수급","계약","제품","재무","인수합병","경영","법률","지수","가상자산","지표","금리","정책","국제","원자재","경제","ETF"]
+CATEGORIES = set(MIDDLE_CATEGORIES)
+
+# A tagged company, holding disclosure, or physical supply/demand is not a trade.
+# Require the central headline event and evidence of an actual transaction.
+FLOW_EVENT = re.compile(r"""순\s*(?:매수|매도|유입|유출)|(?:주식|지분|보유주식|보유\s*지분|\d[\d,만천백억.\s]*주).{0,25}(?:매수|매도|매입)|(?:매수|매도|매입).{0,24}(?:주식|지분|\d[\d,만천백억.\s]*주)|(?:ETF|펀드|기관|외국인|개인|투자자).{0,24}(?:매수|매도|매입)\s*(?:액|량|세)|미결제\s*약정|공매도\s*(?:잔고|거래량|비중)|(?:옵션|콜|풋).{0,24}(?:거래량|거래\s*계약)|\bnet\s+(?:inflows?|outflows?|buying|selling)\b|\b(?:bought|sold|buys?|sells?|purchased|purchases?|dump(?:s|ed)?|offload(?:s|ed)?|unload(?:s|ed)?)\b.{0,55}\b(?:shares?|stocks?|equity stake)\b|\b(?:shares?|stocks?)\b.{0,30}\b(?:bought|sold|purchased)\b|\bshort interest\b|\b(?:options?|calls?|puts?)\b.{0,24}\b(?:contracts traded|volume|open interest)\b""", re.I)
+FLOW_TOPIC = re.compile(r"(?:지분|보유주식|보유\s*지분).{0,22}(?:축소|확대|감소|증가|매도|매수|매입)|\b(?:trim(?:s|med)?|reduce[sd]?|increase[sd]?|cut[st]?|boost[sed]*)\b.{0,50}\b(?:stake|holdings?|position)\b|\b(?:fund|invest(?:ment|s)?|capital|asset management)\b.{0,80}\b(?:buys?|sells?|bought|sold|dump(?:s|ed)?|offload(?:s|ed)?)\b",re.I)
+FLOW_NONACTUAL = re.compile(r"매수\s*추천|매도\s*추천|매수\s*의견|매도\s*의견|(?:매수|매도|매입).{0,12}(?:계획|예정|검토|전망|권고|추천|의향)|\b(?:plans?\s+to|intends?\s+to|may|could)\s+(?:buy|sell|purchase)\b|\b(?:buy|sell)\s+rating\b|자사주|인수합병|경영권|\b(?:buybacks?|repurchases?|mergers?|takeovers?|buyouts?)\b",re.I)
+POLICY_HEAD = re.compile(r"(?:(?:정부|행정부|대통령|의회|트럼프|연방|백악관|미국|美).{0,100}(?:관세|수입\s*규제|수출\s*통제)|(?:tariffs?|import duties).{0,80}(?:government|president|administration|Trump)|(?:government|president|administration|Trump|U\.?S\.?\s).{0,100}(?:tariffs?|import duties))",re.I)
+OWNERSHIP_DISCLOSURE = re.compile(r"의결권|지분율.{0,20}공시|\bvoting rights?\b|\b(?:notification|disclosure) of (?:major )?(?:holdings|voting rights)\b",re.I)
+
+def financial_flow(headline, evidence=""):
+    headline=str(headline or "")
+    evidence=str(evidence or "")
+    if FLOW_NONACTUAL.search(headline):
+        return False
+    if re.search(r"순\s*(?:유입|유출)|\bnet\s+(?:inflows?|outflows?)\b",headline,re.I) and not re.search(r"ETF|펀드|주식|채권|증권|자금|가상자산|비트코인|거래소|투자자|\b(?:funds?|stocks?|bonds?|equities|capital|bitcoin|crypto|exchanges?|investors?)\b",headline+" "+evidence[:700],re.I):
+        return False
+    if not (FLOW_EVENT.search(headline) or FLOW_TOPIC.search(headline)):
+        return False
+    # A title that names a real transaction is sufficient for headline-only
+    # sources. A change of holdings needs explicit transaction evidence.
+    return bool(FLOW_EVENT.search(headline) or FLOW_EVENT.search(evidence))
+
+def alpaca_category(result, raw, title, summary, keyword):
+    category=result.get("category")
+    source_title=str(raw.get("headline") or "")
+    source_body=" ".join(str(raw.get(k) or "") for k in ("summary","body"))
+    if re.match(r"^(?:미(?:국)?\s*(?:정부|행정부|대통령|의회)|美\s*(?:정부|행정부|대통령)|미국\s*[,，]|(?:도널드\s+)?트럼프|백악관|미국\s+(?:관세|수입|수출))",title) and POLICY_HEAD.search(title) and (not source_title or POLICY_HEAD.search(source_title) or (
+        re.search(r"관세|수입\s*규제|수출\s*통제|\btariffs?\b|\bimport duties\b",source_title,re.I)
+        and POLICY_HEAD.search(source_title+" "+source_body[:700]))):
+        return "원자재" if re.search(r"정제동|구리|알루미늄|원유|천연가스|금값|은값|대두|옥수수|\bcopper\b|\balumini?um\b|\bcrude oil\b|\bnatural gas\b",title+" "+source_title,re.I) else "정책"
+    # The source headline/lead and the generated article must both support an
+    # actual trading event. Do not let incidental flow in a different story win.
+    if financial_flow(title, summary) and (
+        not source_title or financial_flow(source_title,source_body)):
+        return "수급"
+    if category=="수급":
+        if re.match(r"^(?:정제동|구리|알루미늄|원유|천연가스|금값|은값|대두|옥수수)(?:\s|,|가|의)",title) and re.search(r"공급|수요|수입|수출|생산|재고|가격|선물|관세",title) and (not source_title or re.search(r"\b(?:copper|alumini?um|crude oil|natural gas|gold|silver|soybeans?|corn)\b",source_title,re.I)):
+            return "원자재"
+        if OWNERSHIP_DISCLOSURE.search(title+" "+keyword+" "+summary) and (
+            not source_title or OWNERSHIP_DISCLOSURE.search(source_title+" "+source_body)):
+            return "경영"
+        return None
+    return category
+
+
 
 
 def paragraphs(result):
@@ -135,7 +182,7 @@ def build_feed(db_path=DB, now=None):
             lines = paragraphs(result)
             summary = "\n\n".join(lines)
             keyword = grounded_keyword(title, summary, keyword)
-            category = result.get("category")
+            category = alpaca_category(result, raw, title, summary, keyword)
             if result.get("publish") is not True or not all((title, summary, keyword)) or category not in CATEGORIES or not korean_article(title, lines, keyword):
                 continue
             tickers = raw.get("tickers") or [ticker]
@@ -143,8 +190,14 @@ def build_feed(db_path=DB, now=None):
                 (dynamic and re.fullmatch(r"[A-Z][A-Z0-9.-]{0,14}",s) or canonical_news_symbol(s) in US_NEWS_SYMBOLS)))[:5]
             if not tickers:
                 continue
+            # The source may tag related companies, but a commodity/government
+            # article does not acquire a stock identity from that tag alone.
+            # Keep a verified related company only if named in the article.
+            if category in {"정책","원자재","금리","지표","지수","국제","경제","가상자산","ETF"}:
+                names={ticker:str(raw.get("name") or "")}
+                tickers=[s for s in tickers if names.get(s) and re.sub(r"\s+","",names[s]) in re.sub(r"\s+","",title+" "+summary)]
             items.append({**taxonomy_metadata(result), "id": hashlib.sha256(("alpaca:"+str(ident)).encode()).hexdigest()[:16],
-                          "source": "개미지티피", "category": category, "title": title,
+                          "source": "개미지티피", "main_category": "종목", "category": category, "title": title,
                           "summary": summary, "body": summary, "article_format": "ai_body",
                           "company_profiles": {s:profiles[s] for s in tickers if s in profiles},
                           "keyword": keyword[:60], "issues": [keyword[:40]],

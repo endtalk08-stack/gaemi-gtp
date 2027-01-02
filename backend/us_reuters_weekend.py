@@ -6,6 +6,7 @@ from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 from backend import us_alpaca_private as p
+from backend.us_alpaca_public_export import FLOW_EVENT, financial_flow, MIDDLE_CATEGORIES
 from backend.tv_news_collect import api_key
 from backend.us_alpaca_public_export import taxonomy_metadata, cached_profiles, shared_profiles
 from backend.us_stock_news_scope import canonical_news_symbol, US_NEWS_NAMES
@@ -307,7 +308,9 @@ def reserve(db,amount,now):
 _REUTERS_CATEGORY_RULES = [
     ("종목","투자의견",r"투자\s*의견|목표\s*(?:주가|가)|증권사\s*등급|애널리스트.{0,24}(?:등급|목표가)"),
     ("종목","재무",r"회계\s*(?:오류|부정|조작)|재무\s*제표\s*(?:수정|재작성)|감사\s*의견|(?:최대\s*)?(?:\d[\d,.억조만\s]*달러\s*)?차입|채권\s*발행"),
-    ("종목","수급",r"지수\s*(?:신규\s*)?편입|지수\s*편출|S\s*&\s*P\s*(?:MidCap|미드캡)\s*400\s*편입|(?:주식|지분|수백만\s*주|\d[\d,만천백억.\s]*주).{0,18}(?:매입|매수|매도)|자사주\s*(?:매입|소각)|주식\s*(?:분할|병합)"),
+    ("종목","재무",r"자사주\s*(?:매입|소각)|주식\s*(?:분할|병합)"),
+    ("종목","일정",r"지수\s*(?:신규\s*)?편입|지수\s*편출|S\s*&\s*P\s*(?:MidCap|미드캡)\s*400\s*편입"),
+    ("종목","수급",FLOW_EVENT.pattern),
     ("종목","제품",r"제품\s*리콜|차량.{0,32}리콜|카메라.{0,32}리콜|리콜.{0,32}(?:차량|제품)|신제품\s*(?:출시|공개)|(?:생산|출시)\s*착수|(?:위성망|달\s*통신망)\s*구축.{0,25}승인\s*(?:추진|신청)"),
     ("종목","법률",r"(?:판사|법원).{0,35}(?:SEC|증권거래위원회|합의|소송|판결)|(?:차량|도어\s*핸들).{0,24}조사|조사.{0,24}(?:차량|도어\s*핸들)|반독점\s*(?:소송|조사)|기업\s*소송|특허.{0,20}(?:소송|배상|청구|합의)|(?:탈크|활석).{0,20}합의|소송.{0,20}(?:합의|해결)|FDA.{0,30}경고|판사.{0,30}(?:주식\s*영구선물|퍼페추얼\s*거래)"),
     ("종목","실적",r"(?:분기|연간)\s*(?:실적|매출|순이익|영업이익).{0,25}(?:발표|예상|증가|감소|상회|하회)|실적\s*(?:발표|전망)|가이던스\s*(?:상향|하향)|인도량.{0,25}(?:부진|증가|감소|전망)|매출.{0,18}(?:사상\s*최대|전년\s*수준\s*유지)"),
@@ -389,7 +392,10 @@ def classify_reuters(inp):
     """Classify source evidence only, deterministically, without a model call."""
     headline=p.clean(inp.get("headline"))
     for main,cat,rule in _REUTERS_CATEGORY_RULES:
-        if rule.search(headline):
+        if rule.search(headline) and (cat != '수급' or financial_flow(headline,p.clean(inp.get('body')))):
+            if cat=="수급" and re.search(r"(?:ETF|펀드|비트코인|이더리움|가상자산|증시|기관|외국인).{0,45}(?:순\s*(?:유입|유출|매수|매도))",headline,re.I):
+                topic=source_topic(headline)
+                return (topic[0] if topic else "시장"),cat
             if main=="업종":
                 topic=source_topic(headline)
                 if topic:return topic[0],topic[0]
@@ -407,9 +413,9 @@ def classify_reuters(inp):
     if buzz and (len(headline.split())<=8 or "," in headline):
         pairs=set()
         for section in buzz:
-            pair=next(((main,cat) for main,cat,rule in _REUTERS_CATEGORY_RULES if rule.search(section)),None)
+            pair=next(((main,cat) for main,cat,rule in _REUTERS_CATEGORY_RULES if rule.search(section) and (cat != '수급' or financial_flow(section))),None)
             if pair:pairs.add(pair)
-        if len(pairs)==1 and all(any(rule.search(section) for _,_,rule in _REUTERS_CATEGORY_RULES) for section in buzz):
+        if len(pairs)==1 and all(any(rule.search(section) and (cat != '수급' or financial_flow(section)) for _,cat,rule in _REUTERS_CATEGORY_RULES) for section in buzz):
             return next(iter(pairs))
     # Broad market summaries sometimes use a comma-list of featured stocks
     # in the title. Their first source paragraph explicitly names the index.
@@ -437,7 +443,7 @@ def valid_content(x):
 
 def valid(x):
     main=x.get("main_category");cat=x.get("category")
-    if main not in MAINS or not (cat in MARKET if main=="시장" else cat in STOCK if main=="종목" else cat==main):return False
+    if main not in MAINS or cat not in set(MIDDLE_CATEGORIES) | {"업종","테마"}:return False
     return valid_content(x)
 
 

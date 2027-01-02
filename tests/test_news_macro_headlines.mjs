@@ -716,3 +716,14 @@ test('weak sector feed preserves exact sector and downward subcategory across ma
  const window={};runInNewContext(readFileSync(new URL('../frontend/widgets/news/us-macro-news.js',import.meta.url),'utf8'),{window});
  const shaped=window.GaemiGTPUsMacroNews.shape(item);assert.equal(shaped.market,'kr');assert.equal(shaped.sector_name,'2차전지');assert.equal(shaped.category,'왜 하락했어?');
 });
+
+test('Alpaca shared middle classifications retain independent stock main category', async () => {
+  const base={source:'개미지티피',summary:'실제 기사 본문이다.',keyword:'핵심 사실',issues:['핵심 사실'],published_at:new Date(now-30000).toISOString(),article_format:'ai_body'};
+  const rows=[{...base,id:'1'.repeat(16),title:'미 정부, 정제동 수입 관세 부과',category:'원자재',main_category:'종목',tickers:[]},{...base,id:'2'.repeat(16),title:'ARK 팔란티어 지분 매도',category:'수급',tickers:['PLTR']}];
+  const env={DATA_R2:{get:async key=>key.endsWith('/MACROFEED.json')?{json:async()=>({ok:true,items:[]})}:key.endsWith('/ALPACAOWN.json')?{json:async()=>({ok:true,publication_enabled:true,items:rows})}:null}};
+  const data=await (await getMacroNews({env})).json();
+  const policy=data.items.find(row=>row.id==='macro:'+rows[0].id);
+  assert.equal(policy.category,'원자재');assert.equal(policy.main_category,'종목');assert.deepEqual(policy.tickers,[]);
+  const trade=data.items.find(row=>row.id==='macro:'+rows[1].id);
+  assert.equal(trade.category,'수급');assert.deepEqual(trade.tickers,['PLTR']);
+});

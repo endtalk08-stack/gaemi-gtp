@@ -13,6 +13,7 @@ import hashlib
 import re
 
 from backend import news_rules
+from backend.us_alpaca_public_export import FLOW_EVENT, OWNERSHIP_DISCLOSURE, financial_flow
 
 OBJECT_KEY = "news/stocks/us/TVNEWS.json"
 PUBLISH = 300
@@ -23,13 +24,13 @@ TRANSLATE_WINDOW = dt.timedelta(hours=6)  # never translate an old backlog
 PRIORITY = ("crypto", "etf", "futures", "bond", "index", "stock", "economic", "forex")
 DEFAULT = {"crypto": "ETF", "etf": "ETF", "stock": "종목", "bond": "채권", "futures": "원자재",
            "index": "지수", "economic": "시장", "forex": "시장"}
-STOCK_SUBS = {"실적", "투자의견", "계약", "재무", "인수합병", "법률", "수급"}
+STOCK_SUBS = {"실적", "투자의견", "계약", "재무", "인수합병", "법률", "수급", "경영"}
 MARKET_SUBS = {"지수", "지표", "연준", "정책", "국제", "채권", "원자재"}
 
 KO_STOCK = [("실적", r"실적|매출|영업이익|순이익|EPS|가이던스"), ("투자의견", r"목표주가|투자의견|목표가"),
             ("인수합병", r"인수|합병|M&A|선임|사임|사퇴|감원|구조조정"),
             ("재무", r"자사주|배당|유상증자|증자|회사채|주식\s*분할"),
-            ("법률", r"소송|제소|조사|벌금|과징금|반독점|리콜|해킹"), ("수급", r"지분|내부자|대량\s*매|공매도"),
+            ("법률", r"소송|제소|조사|벌금|과징금|반독점|리콜|해킹"), ("수급", FLOW_EVENT.pattern), ("경영", OWNERSHIP_DISCLOSURE.pattern),
             ("계약", r"계약|수주|제휴|협력|공급")]
 KO_MARKET = [("연준", r"연준|FOMC|파월|기준금리|금리\s*(인하|인상|동결)"),
              ("지표", r"물가|CPI|PCE|고용|실업|GDP|성장률|소매판매|PMI|무역\s*(수지|적자)"),
@@ -59,12 +60,14 @@ def category_of(row):
     cats = [c for c in PRIORITY if c in row.get("categories", [])]
     base = DEFAULT[cats[0]] if cats else "시장"
     en, ko = row.get("title_en", ""), row.get("title_ko", "")
+    if financial_flow(en or ko):
+        return "수급"
     if base == "종목":
         if en:
-            sub = next((n for n, p in news_rules.STOCK_RULES if n in STOCK_SUBS and p.search(en)), None)
+            sub = next((n for n, p in news_rules.STOCK_RULES if n in STOCK_SUBS and p.search(en) and (n != "수급" or financial_flow(en))), None)
             if sub:
                 return sub
-        return _first(KO_STOCK, ko) or "종목"
+        return next((name for name, pattern in KO_STOCK if re.search(pattern,ko,re.I) and (name != "수급" or financial_flow(ko))),"종목")
     if base == "시장":
         if en:
             sub = next((n for n, p in news_rules.MARKET_RULES if n in MARKET_SUBS and p.search(en)), None)
