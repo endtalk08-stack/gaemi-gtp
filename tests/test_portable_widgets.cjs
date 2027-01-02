@@ -2871,6 +2871,9 @@ test('broadcast US popularity uses verified 1–20 rank, exact own tags and arti
  assert.match(css,/\.gtv\.kr-popular--typography\.kr-popular--us-news\.kr-popular--us-popular-rank #krPopularRows > \.market-stock-row :is\(\.market-stock-name,\.kr-popular__rate\)\s*\{\s*font-size:var\(--popular-quote-font\)!important;line-height:var\(--popular-quote-line\)!important;\s*font-weight:var\(--gtp-quote-weight,700\)!important;letter-spacing:-\.3px/);
  assert.match(css,/--popular-quote-font:var\(--gtp-quote-size,16px\);--popular-quote-line:20px/);
  assert.match(css,/--popular-quote-font:21px;--popular-quote-line:24px/);
+ assert.match(css,/display:inline-grid;grid-template-columns:2\.1em minmax\(0,1fr\) 4\.9em/);
+ assert.match(css,/width:clamp\(260px,66cqi,304px\);max-width:100%/);
+ assert.match(css,/display:block;justify-self:end;text-align:right;white-space:nowrap;vertical-align:baseline;font-variant-numeric:tabular-nums/);
  assert.equal(first.querySelector('.kr-popular__taxonomy-sector'),null);
  assert.match(css,/\.gtv\.kr-popular--us-popular-rank #krPopularRows \.kr-popular__rate\[data-direction="up"\]\{color:#26a69a\}/);
  assert.match(css,/\.gtv\.kr-popular--us-popular-rank #krPopularRows \.kr-popular__rate\[data-direction="down"\]\{color:#ef5350\}/);
