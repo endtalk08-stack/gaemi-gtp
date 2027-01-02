@@ -40,7 +40,7 @@
     'kospi-index': ['kospi-index','kosdaq-index','night-futures']
   });
   const MARKET_GROUP_NAMES = Object.freeze({
-    'us-10y':'미국 10년물','us-2y':'미국 2년물',qqq:'QQQ',spy:'SPY S&P500',dia:'DIA 다우',
+    'us-10y':'미국 10년물','us-2y':'미국 2년물',qqq:'QQQ',spy:'SPY',dia:'DIA',
     'dollar-index':'달러인덱스',usdkrw:'달러/원','kospi-index':'코스피','kosdaq-index':'코스닥','night-futures':'야간'
   });
   function marketGroupingEnabled() {

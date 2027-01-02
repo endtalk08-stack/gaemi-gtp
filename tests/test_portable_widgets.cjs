@@ -4133,6 +4133,7 @@ test('broadcast grouped market quotes preserve exactly one adapter and the saved
   const cells=id=>Array.from(card(id).querySelectorAll('[data-market-group-cell]')).map(n=>n.dataset.marketGroupCell);
   assert.deepEqual(cells('us-10y'),['us-10y','us-2y']);
   assert.deepEqual(cells('qqq'),['qqq','spy','dia']);
+  assert.deepEqual(Array.from(card('qqq').querySelectorAll('.gtp-market-group-title span'),n=>n.textContent),['QQQ','SPY','DIA']);
   assert.deepEqual(cells('usdkrw'),['dollar-index','usdkrw']);
   assert.deepEqual(cells('kospi-index'),['kospi-index','kosdaq-index','night-futures']);
   assert.equal(d.querySelector('[data-market-group-cell="night-futures"] .gtp-market-group-title span').textContent,'야간');
