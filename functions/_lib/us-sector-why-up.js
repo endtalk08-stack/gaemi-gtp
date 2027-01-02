@@ -1,7 +1,8 @@
 // Verified, evidence-backed US directional sector analysis; never restore the old hourly rank feed.
+import { REGISTERED_INDUSTRY_ETFS } from './registered-industry-etfs.js';
 const KEY='news/stocks/us/SECTOR_WHY_UP.json';
 const DAY=86400000;
-const ETFS={XLK:'정보기술',XLV:'헬스케어',XLF:'금융',XLY:'경기소비재',XLC:'커뮤니케이션',XLI:'산업재',XLP:'필수소비재',XLE:'에너지',XLU:'유틸리티',XLRE:'부동산',XLB:'소재',SOXX:'반도체',XBI:'바이오',IGV:'AI·소프트웨어',CIBR:'사이버보안',IYZ:'통신·네트워크',FDN:'인터넷',UFO:'우주',XRT:'유통',DRIV:'자동차·모빌리티',AWAY:'여행',VOLT:'전력설비'};
+const LEGACY_ETFS={XLK:'정보기술',XLV:'헬스케어',XLF:'금융',XLY:'경기소비재',XLC:'커뮤니케이션',XLI:'산업재',XLP:'필수소비재',XLE:'에너지',XLU:'유틸리티',XLRE:'부동산',XLB:'소재',SOXX:'반도체',XBI:'바이오',IGV:'AI·소프트웨어',CIBR:'사이버보안',IYZ:'통신·네트워크',FDN:'인터넷',UFO:'우주',XRT:'유통',DRIV:'자동차·모빌리티',AWAY:'여행',VOLT:'전력설비'};
 const clock=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const EARLY_CLOSE=new Set(['2026-11-27','2026-12-24','2027-11-26','2028-07-03','2028-11-24']);
 function local(at){
@@ -32,7 +33,9 @@ function articleLink(ref){
   }catch{return null;}
 }
 function project(raw,now){
-  if(raw?.status!=='confirmed'||raw.market!=='us'||!Object.hasOwn(ETFS,raw.sector_code)||ETFS[raw.sector_code]!==raw.sector_name||
+  const current=REGISTERED_INDUSTRY_ETFS.us;
+  const expected=raw?.session_date<'2027-01-02'?(current[raw?.sector_code]===raw?.sector_name?current:LEGACY_ETFS):current;
+  if(raw?.status!=='confirmed'||raw.market!=='us'||!Object.hasOwn(expected,raw.sector_code)||expected[raw.sector_code]!==raw.sector_name||
     !Number.isInteger(raw.rank)||raw.rank<1||raw.rank>3||!Number.isFinite(raw.change_pct)||raw.change_pct===0||!/^\d{4}-\d{2}-\d{2}$/.test(raw.session_date||''))return null;
   const down=raw.change_pct<0;
   const at=Date.parse(raw.published_at);
@@ -48,7 +51,7 @@ function project(raw,now){
   return {id:'macro:us-sector-why-'+(down?'down':'up')+'-'+raw.session_date+'-'+(raw.slot?raw.slot+'-':'')+raw.sector_code,source:'개미지티피',provider:'개미 FM',
     main_category:'업종',category:down?'왜 하락했어?':'왜 올랐어?',article_format:down?'us_sector_why_down':'us_sector_why_up',market:'us',session_date:raw.session_date,...(raw.slot?{slot:raw.slot,rank_as_of:raw.rank_as_of}:{}),
     sector_code:raw.sector_code,sector_name:raw.sector_name,sector_rank:raw.rank,sector_change_pct:raw.change_pct,
-    industries:[raw.sector_name],related_sectors:[raw.sector_name],related_themes:[],markets:['미국'],tickers:[],
+    industries:[raw.sector_name],related_sectors:Array.isArray(raw.related_sectors)?raw.related_sectors:[],related_themes:Array.isArray(raw.related_themes)?raw.related_themes:[],...(raw.taxonomy_version?{taxonomy_version:raw.taxonomy_version}:{}),...(Array.isArray(raw.article_related_labels)?{article_related_labels:raw.article_related_labels}:{}),markets:['미국'],tickers:[],
     title,keyword,headline_keyword:keyword,issues:[keyword],body,summary:body,body_only:true,
     published_at:new Date(at).toISOString(),ai_analyzed_at:raw.ai_analyzed_at||'',url:sources[0].url,source_articles:sources};
 }
