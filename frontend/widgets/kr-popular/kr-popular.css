@@ -275,19 +275,26 @@
 /* Keep the existing compact article typography; only change the data order.
    Rank, logo, name, quote, own classifications, actual title, article age. */
 .gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__first-line .kr-popular__left-group {
-  display:inline;max-width:100%;margin-right:4px;
+  /* The percent column has one right edge across every rank, independent of
+     issuer name length or signs/digits. Keep article text in the existing flow. */
+  display:inline-grid;grid-template-columns:2.1em minmax(0,1fr) 4.9em;
+  font-size:var(--popular-quote-font);width:clamp(260px,66cqi,304px);max-width:100%;
+  column-gap:4px;align-items:baseline;vertical-align:baseline;box-sizing:border-box;margin-right:6px;
+}
+@container kr-popular (max-width:380px){
+  .gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__first-line .kr-popular__left-group{width:100%;margin-right:0}
 }
 .gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__rank-label {
-  display:inline-block;margin-right:5px;white-space:nowrap;
+  display:inline-block;margin-right:0;white-space:nowrap;
 }
 .gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__name-group {
-  display:inline-flex;align-items:center;gap:4px;vertical-align:middle;max-width:100%;margin-right:4px;
+  display:inline-flex;align-items:baseline;gap:4px;min-width:0;max-width:100%;margin-right:0;
 }
 .gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .market-stock-name {
   white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;
 }
 .gtv.kr-popular--typography.kr-popular--us-popular-rank #krPopularRows .kr-popular__rate {
-  display:inline-block;white-space:nowrap;vertical-align:baseline;font-variant-numeric:tabular-nums;
+  display:block;justify-self:end;text-align:right;white-space:nowrap;vertical-align:baseline;font-variant-numeric:tabular-nums;
 }
 /* Override the older hero/second-row typography with one shared quote scale.
    Retain the original compact stock-name size and the signed quote colors. */
