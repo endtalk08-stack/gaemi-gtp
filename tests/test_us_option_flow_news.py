@@ -148,6 +148,30 @@ class RunAndHandOffTest(unittest.TestCase):
         self.assertIn("6,000계약", rows[0]["title"])
         self.assertIn("약 6배", rows[0]["title"])
 
+    def test_one_news_item_per_stock_per_day(self):
+        class TwoContracts(FakeClient):
+            scanned = []
+            def open_interest(self, symbol, from_day):
+                self.calls += 1
+                self.oi_reads += 1
+                return {"MSFT270219C00480000": (1089.0, "2026-12-16"),
+                        "MSFT270219P00400000": (1000.0, "2026-12-16")} if symbol == "MSFT" else {}
+            def snapshots(self, symbol, from_day):
+                self.calls += 1
+                self.scanned.append(symbol)
+                if symbol != "MSFT":
+                    return {}
+                return {"MSFT270219C00480000": bar(44023, 13.41),     # 40x, bigger amount
+                        "MSFT270219P00400000": bar(9000, 2.0)}        # 9x, put
+        client = TwoContracts()
+        self.assertEqual(self.run_at(0, client)["new"], 1)          # call and put pass; one item
+        rows = job.read_state(self.state)["rows"]
+        self.assertEqual(rows[0]["option"]["contract"], "MSFT270219C00480000")
+        client.scanned.clear()
+        self.assertEqual(self.run_at(10, client)["new"], 0)
+        self.assertNotIn("MSFT", client.scanned)                     # not scanned again today
+        self.assertEqual(job.read_state(self.state)["days"]["2026-12-17"]["stocks"], ["MSFT"])
+
     def test_restart_does_not_repeat(self):
         self.run_at(0, FakeClient())
         again = self.run_at(10, FakeClient())        # new process, state from file
