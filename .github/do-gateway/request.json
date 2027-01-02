@@ -1,6 +1,6 @@
 {
   "operation": "run",
-  "path": "ops/do-gateway/financialjuice_weekend_coverage_probe_20270102.py",
-  "request_id": "fjcoverage20270102a",
+  "path": "ops/do-gateway/cnbc_market_source_probe_20270102.py",
+  "request_id": "cnbcmarket20270102a",
   "timeout": 90
 }
