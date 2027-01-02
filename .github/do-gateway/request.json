@@ -1,1 +1,1 @@
-{"operation":"status"}
+{"operation":"run","path":"ops/do-gateway/verify_us_cap30_presentation_20270102.py","request_id":"verify_us_cap30_presentation_warm_20270102_1514","timeout":70}
