@@ -2318,6 +2318,7 @@ test('broadcast industry map returns from left to the visible center blank area,
   for (const {maximized, populated, missingHit} of [
     {maximized:false,populated:false,missingHit:false},
     {maximized:false,populated:true,missingHit:false},
+    {maximized:false,populated:true,missingHit:true},
     {maximized:true,populated:false,missingHit:false},
     {maximized:true,populated:false,missingHit:true}
   ]) {
@@ -3874,4 +3875,25 @@ test('new industry rank routes read only the independently verified R2 snapshots
   data.valid_until_ms=now-1;assert.equal((await (await onRequestGet({request,env})).json()).stale,true);
   data.valid_count=count-1;assert.equal((await onRequestGet({request,env})).status,503);
  }
+});
+
+
+test('registered HTS-style cap map fills narrow and wide rectangles without losing the 11 sectors or stocks',()=>{
+ const dom=new JSDOM('',{runScripts:'outside-only'});const w=dom.window;
+ try{w.eval(readFileSync('frontend/widgets/industry/registered-sector-layout.js','utf8'));
+ const layout=w.GaemiGTPRegisteredSectorLayout,registry=JSON.parse(readFileSync('backend/data/sector_map_representatives_v2.json','utf8'));
+ for(const market of ['KR','US']){
+   const groups=registry.groups.map(g=>({label:g.label,stocks:g[market].map(s=>({...s}))}));
+   const count=market==='KR'?30:33;
+   for(const width of [960,464,320]){
+     const height=width<700?layout.compactHeight(width):580;
+     const weighted=layout.weightedGroups(groups,market.toLowerCase(),s=>s.market_cap,width);
+     const rects=layout.treemapRects(weighted,width,height);
+     assert.equal(rects.length,11);assert.equal(rects.reduce((sum,r)=>sum+r.item.stocks.length,0),count);
+     assert.ok(Math.abs(rects.reduce((sum,r)=>sum+r.width*r.height,0)-width*height)<1e-3);
+     for(const r of rects){assert.ok(r.width>0&&r.height>0&&r.x>=0&&r.y>=0&&r.x+r.width<=width+1e-5&&r.y+r.height<=height+1e-5);const stocks=layout.treemapRects(r.item.stocks,r.width,Math.max(0,r.height-layout.headerHeight(r.height)));assert.equal(stocks.length,r.item.stocks.length);assert.ok(stocks.every(s=>s.width>0&&s.height>0));}
+     assert.ok(weighted.every(g=>g.stocks.every((s,i)=>i===0||s.market_cap<=g.stocks[i-1].market_cap)));
+   }
+ }
+ }finally{dom.window.close();}
 });

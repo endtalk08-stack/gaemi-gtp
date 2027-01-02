@@ -45,7 +45,7 @@
         for(const stock of row.stocks){
           const code=stock?.ticker,name=stock?.name;
           if(typeof code!=='string'||!(/^[0-9][A-Z0-9]{5}$/).test(code)||seen.has(code)||typeof name!=='string'||!name.trim()||!finite(data.fixed_quotes?.[code]?.change_pct))return groups;
-          seen.add(code);stocks.push([code,name]);
+          seen.add(code);stocks.push([code,name,null,finite(stock.market_cap)&&stock.market_cap>0?stock.market_cap:null]);
         }
         out.push([row.label,String(widths[i]),count===2?'vertical':i===0?'left':'top',stocks]);
       }
@@ -113,10 +113,52 @@
       row.append(g);
     }return row;
   }
+  const registeredLayouts=new WeakMap();
+  const krShortNames={373220:'LG엔솔',207940:'삼성바이오',329180:'HD현대중공업',402340:'SK스퀘어', '012450':'한화에어로',105560:'KB금융','034020':'두산에너빌리티',267260:'HD현대일렉트릭','003670':'포스코퓨처엠','010120':'LS일렉트릭','018260':'삼성SDS','005490':'포스코홀딩스',316140:'우리금융',138040:'메리츠금융','035420':'네이버'};
+  function registeredCenter(center,selected,quotes){
+    const layout=window.GaemiGTPRegisteredSectorLayout;
+    if(!layout||selected.length!==11||!selected.every(g=>g[3].every(s=>finite(s[3])&&s[3]>0)))return false;
+    const rows=layout.weightedGroups(selected.map(g=>({label:g[0],stocks:g[3].map(([id,label,split,cap])=>({id,label:krShortNames[id]||label,fullName:label,cap}))})),'kr',s=>s.cap);
+    if(rows.length!==11)return false;
+    center.classList.add('krbd-cap-center');
+    for(const row of rows){
+      const group=el('section','krbd-group'),head=el('header','krbd-group-head',shortSector(row.label)),grid=el('div','krbd-stock-grid');
+      head.title=row.label;group.title=row.label;group.dataset.sectorName=row.label;
+      row.element=group;row.grid=grid;row.head=head;
+      for(const stock of row.stocks){
+        const t=tile(stock.label,quotes[stock.id]?.change_pct,null,stock.id);t.title=stock.fullName+' · '+stock.id+' · '+fmt(quotes[stock.id]?.change_pct);stock.element=t;
+        grid.append(t);
+      }
+      group.append(head,grid);center.append(group);
+    }
+    registeredLayouts.set(center,rows);return true;
+  }
+  function fitRegistered(root){
+    const center=root.querySelector('.krbd-cap-center'),rows=registeredLayouts.get(center),layout=window.GaemiGTPRegisteredSectorLayout;
+    if(!center||!rows||!layout)return false;
+    const w=center.clientWidth,h=center.clientHeight;if(!(w>0&&h>0))return true;
+    let ctx;try{ctx=document.createElement('canvas').getContext('2d');}catch(_){}
+    const f=window.getComputedStyle(center).fontFamily||'sans-serif';
+    if(ctx)ctx.font='700 100px '+f;
+    const measure=text=>ctx?ctx.measureText(String(text)).width/100:[...String(text)].reduce((sum,ch)=>sum+(/[가-힣]/.test(ch)?1:.64),0);
+    const place=(node,r)=>{node.style.left=r.x+'px';node.style.top=r.y+'px';node.style.width=Math.max(0,r.width-1)+'px';node.style.height=Math.max(0,r.height-1)+'px';};
+    for(const box of layout.treemapRects(rows,w,h)){
+      const group=box.item,head=Math.round(layout.headerHeight(box.height));
+      place(group.element,box);group.element.style.setProperty('--krbd-cap-head',head+'px');
+      group.head.style.fontSize=Math.max(1,Math.floor(Math.min(15,(head-2)/1.12,(box.width-5)/Math.max(1,measure(group.head.textContent)))))+'px';
+      for(const cell of layout.treemapRects(group.stocks,Math.max(0,box.width-1),Math.max(0,box.height-head-1))){
+        const stock=cell.item,t=stock.element,rate=t.querySelector('.krbd-rate'),name=t.querySelector('.krbd-name');place(t,cell);
+        const fit=layout.fitQuote(stock.label,rate.textContent,cell.width,cell.height,measure,true);
+        name.textContent=fit.text;name.style.fontSize=fit.nameSize+'px';rate.style.fontSize=fit.rateSize+'px';
+      }
+    }
+    return true;
+  }
   const market=[['sox','반도체'],['nasdaq','나스닥 선물'],['kospi','코스피'],['kosdaq','코스닥'],['usdkrw','달러/원'],['btc-krw','비트코인'],['wti','유가'],['gold','금']];
   let marketQuotes={}, lastRead=0, pending=null, observer=null;
   function fit(root){
     if(!root.isConnected)return;
+    if(root.classList.contains('krbd-cap-treemap')&&fitRegistered(root))return;
     const compact=root.clientWidth>0&&root.clientWidth<700, minFont=compact?6:10;
     root.classList.toggle('krbd-compact',compact);
     let canvas;
@@ -227,7 +269,9 @@
     if(data.dashboard_stale)return true;
     const actual=[...root.querySelectorAll('.krbd-stock-grid [data-quote-id]')].map(e=>e.dataset.quoteId);
     const expected=resolvedGroups(data).flatMap(g=>g[3].map(x=>x[0]));
-    if(actual.length!==expected.length||actual.some((x,i)=>x!==expected[i]))return false;
+    const capMap=root.classList.contains('krbd-cap-treemap');
+    if(actual.length!==expected.length||(capMap?actual.slice().sort().some((x,i)=>x!==expected.slice().sort()[i]):actual.some((x,i)=>x!==expected[i])))return false;
+    if(capMap){const next=resolvedGroups(data).flatMap(g=>g[3].map(s=>s[0]+':'+s[3])).sort().join('|');if(next!==root.dataset.capSignature)return false;}
     let refit=false;
     for(const t of root.querySelectorAll('.krbd-stock-grid [data-quote-id]')){
       const q=data.fixed_quotes[t.dataset.quoteId], rate=t.querySelector('.krbd-rate');
@@ -280,10 +324,13 @@
     const before=new Map([...root.querySelectorAll('[data-rank-key]')].map(t=>[t.dataset.rankKey,t.getBoundingClientRect()]));
     root.dataset.layout='broadcast-dashboard';
     root.classList.toggle('krbd-stocks-only',stocksOnly);
+    root.classList.remove('krbd-cap-treemap');
     const center=el('div','krbd-center'),top=el('div','krbd-markets'),selected=resolvedGroups(data);
     if(stocksOnly){
       stopSideRoll();
-      center.append(groupRow(selected.slice(0,5),data.fixed_quotes,true),groupRow(selected.slice(5),data.fixed_quotes,true));
+      const responsive=registeredCenter(center,selected,data.fixed_quotes);
+      if(responsive){root.classList.add('krbd-cap-treemap');root.dataset.capSignature=selected.flatMap(g=>g[3].map(s=>s[0]+':'+s[3])).sort().join('|');}
+      else{delete root.dataset.capSignature;center.append(groupRow(selected.slice(0,5),data.fixed_quotes,true),groupRow(selected.slice(5),data.fixed_quotes,true));}
       root.replaceChildren(center);fit(root);
       if(typeof ResizeObserver!=='undefined'){observer?.disconnect();observer=new ResizeObserver(()=>fit(root));observer.observe(root);}
       return;

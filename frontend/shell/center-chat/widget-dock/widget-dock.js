@@ -351,7 +351,8 @@
   function dropWhereAt(x, y) {
     const point = document.elementFromPoint?.(x, y);
     const zone = point?.closest?.('[data-widget-drop-zone]');
-    const where = zone?.dataset.widgetDropZone || '';
+    let where = zone?.dataset.widgetDropZone || '';
+    if(!where&&dragState?.id==='industry'&&window.GaemiGTPPageMode==='broadcast'&&containsDropPoint(document.getElementById('mainContent'),x,y))where='center';
     return dragState?.id === 'daily-chart' && !['left', 'right'].includes(where) ? '' : where;
   }
 
@@ -373,10 +374,8 @@
     const emptyBoard = !grid.children.length && main?.classList.contains('is-news-view');
     // The empty dock is display:none. When returning the industry map from the
     // left sidebar, accept the visible center workspace, including its blank area.
-    const returningIndustry = id === 'industry' && placementFor(id) === 'left' &&
-      window.GaemiGTPPageMode === 'broadcast' && window.innerWidth >= 1024 &&
-      acceptedDrop && (point?.closest?.('[data-widget-drop-zone]') === main ||
-        (!point && containsDropPoint(main, x, y)));
+    const returningIndustry = id === 'industry' && placementFor(id) !== 'center' &&
+      window.GaemiGTPPageMode === 'broadcast' && acceptedDrop && containsDropPoint(main,x,y);
     if (hit?.parentElement !== grid && !grid.contains(point) && !emptyBoard && !returningIndustry &&
       !(acceptedDrop && containsDropPoint(grid, x, y))) return false;
 
@@ -435,6 +434,7 @@
       return handle && dailyCard.contains(handle) ? { id: 'daily-chart', handle } : null;
     }
     const explicit = origin.closest('[data-widget-drag-handle]');
+    if(explicit?.dataset.widgetDragHandle==='industry'&&origin.closest('button,a,input,textarea,select'))return null;
     if (explicit) return { id: explicit.dataset.widgetDragHandle, handle: explicit };
 
     const card = origin.closest('[data-central-widget-id]');

@@ -1315,3 +1315,34 @@
   touch-action:pan-y;
  }
 }
+
+/* Registered eleven-sector map: one responsive HTS-style treemap, independent of placement. */
+.industry-sector-control {cursor:grab;touch-action:none}
+.industry-sector-control .industry-sector-drag-title {font-size:14px;font-weight:600;color:var(--gtp-text);flex:1 1 auto;min-width:0;cursor:grab;padding-left:8px;white-space:nowrap}
+.industry-sector-control .industry-sector-drag-title:active {cursor:grabbing}
+#marketIndustryMap.industry-map-list.industry-map-treemap.registered-cap-treemap {
+  position:relative;display:block;flex-shrink:0;max-height:none!important;overflow:hidden;
+}
+#marketIndustryMap.industry-map-list.industry-map-treemap.registered-cap-treemap .industry-map-treemap-sector .industry-map-sector{
+  justify-content:flex-start!important;gap:3px;padding:0 4px!important;
+}
+#marketIndustryMap.industry-map-list.industry-map-treemap.registered-cap-treemap .industry-map-treemap-sector .industry-map-sector :is(.industry-map-sector-name,.industry-map-sector-change){
+  font-size:var(--us-board-sector-head-font,12px)!important;line-height:1.1!important;
+}
+#marketIndustryMap.industry-map-list.industry-map-treemap.registered-cap-treemap .industry-map-stock.industry-map-stock-cap-fit {
+  padding:0 2px!important;
+}
+#marketIndustryMap.industry-map-list.industry-map-treemap.registered-cap-treemap .industry-map-stock-cap-fit .industry-map-stock-name {
+  font-size:var(--industry-treemap-font,12px)!important;white-space:pre!important;overflow-wrap:normal!important;word-break:normal!important;line-height:1.08!important;
+}
+#marketIndustryMap.industry-map-list.industry-map-treemap.registered-cap-treemap .industry-map-stock-cap-fit .industry-map-stock-change {
+  font-size:var(--industry-treemap-rate-font,12px)!important;line-height:1.08!important;
+}
+.kr-sector-grid[data-layout="broadcast-dashboard"].krbd-cap-treemap {display:block!important;position:relative;min-height:0;overflow:hidden}
+.krbd-cap-treemap .krbd-cap-center {position:relative;display:block!important;width:100%;height:100%;min-height:0;overflow:hidden}
+.krbd-cap-treemap .krbd-cap-center .krbd-group {position:absolute;display:block!important;overflow:hidden}
+.krbd-cap-treemap .krbd-group-head {height:var(--krbd-cap-head,20px)!important;justify-content:flex-start!important;padding:0 3px;white-space:nowrap;line-height:1.08}
+.krbd-cap-treemap .krbd-stock-grid {position:absolute;inset:var(--krbd-cap-head,20px) 0 0 0;display:block!important;overflow:hidden}
+.krbd-cap-treemap .krbd-tile {position:absolute;box-sizing:border-box;padding:0 2px;overflow:hidden}
+.krbd-cap-treemap :is(.krbd-name,.krbd-rate) {line-height:1.08;max-width:100%;overflow:hidden}
+.krbd-cap-treemap .krbd-name {white-space:pre-line;overflow-wrap:normal}
