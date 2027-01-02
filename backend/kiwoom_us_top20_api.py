@@ -2436,6 +2436,7 @@ class Handler(BaseHTTPRequestHandler):
             last_top20_message = None
             last_industry_message = None
             last_market_widget_message = None
+            last_night_futures_message = None
             while True:
                 quote = _qqq_snapshot()
                 signature = ((quote["received_at_ms"], quote["stale"], quote.get("market_session"))
@@ -2471,6 +2472,13 @@ class Handler(BaseHTTPRequestHandler):
                     if latest_market_widgets != last_market_widget_message:
                         self.connection.sendall(_websocket_text_frame(latest_market_widgets))
                         last_market_widget_message = latest_market_widgets
+                    latest_night_futures = json.dumps(
+                        {"type": "night-futures-quote", "quote": _night_futures_snapshot()},
+                        separators=(",", ":"), allow_nan=False,
+                    ).encode("utf-8")
+                    if latest_night_futures != last_night_futures_message:
+                        self.connection.sendall(_websocket_text_frame(latest_night_futures))
+                        last_night_futures_message = latest_night_futures
                     last_top20_at = now
                 with _QQQ_CHANGED:
                     _QQQ_CHANGED.wait(timeout=1.0)
@@ -2550,7 +2558,8 @@ def main():
         if tls:
             _start_qqq_feed()
             _start_industry_warmer()
-            # Retired night-futures widget: no KIS night feed or polling.
+            # Restore the existing read-only KIS night-futures feed, once on TLS only.
+            _start_kis_night_futures_feed()
             from backend.kis_broadcast_sector_etfs import start as start_sector_etfs
             start_sector_etfs()
         server.serve_forever()

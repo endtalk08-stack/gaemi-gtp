@@ -87,7 +87,22 @@ class BroadcastQuoteCleanupTest(TestCase):
         self.assertEqual(set(result),{"benchmarks"})
         self.assertEqual([x["change_pct"] for x in result["benchmarks"]],[1.2,1.2,None])
 
-    def test_night_futures_no_longer_started_or_serialized(self):
+    def test_night_futures_started_once_and_serialized_with_shared_socket(self):
         import inspect
-        self.assertNotIn("_start_kis_night_futures_feed()",inspect.getsource(api.main))
-        self.assertNotIn("night-futures-quote",inspect.getsource(api.Handler._serve_qqq_websocket))
+        self.assertEqual(inspect.getsource(api.main).count("_start_kis_night_futures_feed()"), 1)
+        self.assertIn('"type": "night-futures-quote", "quote": _night_futures_snapshot()', inspect.getsource(api.Handler._serve_qqq_websocket))
+
+    def test_night_futures_snapshot_preserves_last_quote_and_filters_private_fields(self):
+        with patch.object(api, "_NIGHT_FUTURES_STATE", {
+            "connected": False, "status": "waiting", "symbol": "",
+            "price": None, "change_pct": None, "received_at_ms": 0,
+        }), patch.object(api.time, "time", return_value=1000):
+            api._publish_night_futures({"connected": True, "status": "live", "symbol": "A01703",
+                                       "price": 700.25, "change_pct": -0.15, "received_at_ms": 999000,
+                                       "app_secret": "must_not_be_public"})
+            quote = api._night_futures_snapshot()
+            self.assertEqual((quote["price"], quote["change_pct"], quote["stale"]), (700.25, -0.15, False))
+            self.assertNotIn("app_secret", quote)
+            api._publish_night_futures({"connected": False, "status": "disconnected"})
+            quote = api._night_futures_snapshot()
+            self.assertEqual((quote["price"], quote["change_pct"], quote["stale"]), (700.25, -0.15, True))
