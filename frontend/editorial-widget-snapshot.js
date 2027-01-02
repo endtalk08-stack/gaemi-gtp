@@ -19,7 +19,7 @@
 ];
  const scripts={
   popular:['/shell/left-market-sidebar/stock-marks.js?v=20261022-visible-logos-v2','/js/ticker-marks.js?v=20261220-ta-premarket-caption-v1-foreign-label-v2-market-aliases','/widgets/kr-popular/kr-popular.js?v=recording-full-card-v1-latest-mixed-v1-neutral-status-v1'],
-  sector:['/widgets/industry/rising-sector-widget.js?v=20270102-industry-rank-v1'],
+  sector:['/js/industry-display-labels.js?v=20270102-common-display-v1','/widgets/industry/rising-sector-widget.js?v=20270102-industry-rank-v1-common-display-v1'],
   schedule:['/widgets/schedule/schedule.js?v=recording-schedule-full-v2'],
   topics:['/shell/center-chat/home-topics.js?v=recording-topic-rank-v1','/widgets/industry/industry-widget.js?v=recording-topic-rank-v1']
  };
